@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "7b550d743ab7f3a19388e91a58d1ed3619af2a7c",
+ "base_sha": "b9cf2f472737bb1e302338414f3cb1b669c96f19",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:6c59e83a-fe97-4c3f-9f69-d607fd9a1af7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:rpc-api:S1:81c2b054a547",
+   "coder:rpc-api:T1:37e6de06e037"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "998886cf7aa8283174698f91533f2f493cc04d4433549382c539d86c6a2242b9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-653217005/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat b9cf2f472737bb1e302338414f3cb1b669c96f19..7b550d743ab7f3a19388e91a58d1ed3619af2a7c | tail -60; git log --oneline b9cf2f472737bb1e302338414f3cb1b669c96f19..7b550d743ab7f3a19388e91a58d1ed3619af2a7c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c5458cc5dcd57bfc41a6356c25398d166467780a1dcc5f03ce14031d54b708a8",
+   "output_tail": " test_cases/stress/report.md                        |   22 +\n test_cases/stress/run.sh                           |   37 +\n 72 files changed, 10455 insertions(+), 18 deletions(-)\n7b550d7 merge: S1 同步最新 main 时冲突\n81c2b05 fix(docs): 删除合并残留的过期压测不适用声明\nf9446bc Merge remote-tracking branch 'origin/main' into agents/feature/rpc-api-2\n3959d8e merge: T1 ConnectRPC 接口\n37e6de0 feat(proto): 新增会话等 ConnectRPC 接口与本地接口并实现鉴权"
+  },
+  {
+   "cmd": "make ci-local 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e985831f46c09c0354db24cd3e4d2d61ee6e0d5db0ea9e75d2289e5b2383461f",
+   "output_tail": "=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py -v 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "99df95a17d2f04314912ee868fde4b01bb5483f7d6326e71982f0a37f583f09b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t0.734s\n\n=== RUN   TestProbeSwitchOffKeepsSessionAlive\n    probe_remoteapi_test.go:28: PROBE switch-off: heartbeatErr=<nil> switchErr=<nil> isActive=true\n--- PASS: TestProbeSwitchOffKeepsSessionAlive (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t0.468s\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/localservice/service.go",
+   "line": 132,
+   "description": "PRD 3.7 要求关闭'允许被远程控制'时立即断开当前会话，但 SetRemoteControlAllowed(false) 只持久化开关，不结束 session.Manager 中的会话，已签发的会话令牌继续有效，可继续调用 Heartbeat / SwitchDisplay 等会话内接口。docs/modules/proto/local-api.md:88 已明确把断开会话推迟到会话与 Sunshine 管理任务，属已记录的延后项，所以不算 blocking；不过 session.Manager 就在本 PR 中，补一行 End 的成本很低。建议在本 PR 补上，或在后续任务中登记跟踪。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_switch_off_keeps_session_alive 实跑输出：'PROBE switch-off: heartbeatErr=<nil> switchErr=<nil> isActive=true'（先开会话，再 provider.SetRemoteControlAllowed(false)，之后用同一令牌调用 Heartbeat 与 SwitchDisplay 都成功，会话仍为 active）。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/server.go",
+   "line": 64,
+   "description": "tailnet 接口的 Handler 没有设置 connect.WithReadMaxBytes，http.Server 也没有请求体上限。RequestSession 对传输层公开，任意 tailnet 对端（以后 PRD 3.5 的局域网监听上还包括任意局域网主机）不需要任何凭据，就能让服务把任意大小的消息整块读进内存，存在内存耗尽风险。建议给远程接口设置合理的最大读取字节数，例如 1 MiB；文件流按分块大小单独设定。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_public_request_session_body_unbounded 实跑输出：'PROBE body-limit: code=unimplemented err=unimplemented: 连接码与固定密码认证尚未实现'。来源设为非同账号，credential 为 32 MiB，请求被完整读取并解码，到业务层才返回，没有返回 ResourceExhausted。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 76,
+   "description": "决策 16 写明 Windows 上'由安装器给 Users 组授予 ProgramData\\DeskLink 的读取权限'。但 tsnet 状态目录 ProgramData\\DeskLink\\tailnet（options.go 中的 tailnetDirName）位于同一目录下，会继承该 ACL，所有本机普通用户都能读到 tailnet 节点私钥。另外 remote-control.json 等文件同样会被所有用户读取。本 PR 未改安装器，不构成当前缺陷，但这条设计落地时会扩大密钥暴露面。建议只给 local-api.json 单独授予读取 ACL，或者把发现文件放进单独的子目录。",
+   "evidence": "docs/decisions.md:76 原文'Windows 新建文件继承目录 ACL，由安装器给 Users 组授予 `ProgramData\\DeskLink` 的读取权限'；apps/host-service/internal/daemon/options.go 中的 StateDir 为 filepath.Join(dataDir, tailnetDirName)，与发现文件位于同一数据目录；在 apps/installer 中检索 icacls|ACL|ProgramData 无匹配，说明尚未实现。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 54,
+   "description": "Open 返回 ErrSessionActive 之后，代码再调用一次 GetActive 取 ClientName，两次调用之间没有加锁。如果旧会话恰好在这段时间过期或被结束，active 是零值，错误文案就成了'对方正在被  控制'，名称为空。影响的只是文案，属于小概率边界问题；建议在 Open 返回错误时一并带回当前会话的名称。",
+   "evidence": "session_service.go:51-54：先调用 service.sessions.Open(...)，errors.Is(err, session.ErrSessionActive) 成立后才执行 active, _ := service.sessions.GetActive()，并忽略了 hasActive 返回值。"
+  }
+ ],
+ "created_at": "2026-12-04T19:14:13Z"
+}
