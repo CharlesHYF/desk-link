@@ -3,7 +3,7 @@
 # 修改日期：2026-12-04
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-all lint lint-all check test ci author commit rebase
+.PHONY: help setup verify verify-all lint lint-all check test ci ci-local author commit rebase
 .PHONY: frontend-install frontend-dev build build-desktop build-host-service build-installer run-desktop run-host-service
 .PHONY: proto proto-lint proto-check
 
@@ -32,6 +32,8 @@ verify: ## 增量校验和测试
 verify-all: ## 全量校验和测试
 	bash scripts/check.sh --all
 	bash scripts/test.sh
+ci-local: ## 推送前在本机复现 GitHub CI（规范、测试、Protobuf、本机与 Windows 交叉编译）
+	bash scripts/ci-local.sh
 ci: ## 团队模式的 CI 闸门（增量规范校验 + 测试）
 	bash scripts/check.sh --changed
 	bash scripts/test.sh

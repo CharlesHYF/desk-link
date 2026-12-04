@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 推送前交付闸门
 # 创建日期：2026-09-21
-# 修改日期：2026-12-02
+# 修改日期：2026-12-04
 
 set -uo pipefail
 
@@ -52,10 +52,10 @@ if [ "${PUSH_TO_MAIN}" = "1" ]; then
 		exit 1
 	fi
 else
-	echo "=== 推送非主干分支，执行增量规范校验 ==="
+	echo "=== 推送非主干分支，先在本机跑完整 CI，避免远端 CI 失败 ==="
 
-	if ! bash scripts/check.sh --changed; then
-		echo "[NG] 本次改动存在规范违规，推送已中止。"
+	if ! bash scripts/ci-local.sh; then
+		echo "[NG] 本地 CI 未通过，推送已中止。"
 		exit 1
 	fi
 fi
