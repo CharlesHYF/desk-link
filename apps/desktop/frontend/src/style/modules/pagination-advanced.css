@@ -1,0 +1,121 @@
+.ch-pager {
+	gap: 6px;
+}
+.ch-pager__pages {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+.ch-pager__ink {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 100%;
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-primary);
+	box-shadow: 0 2px 8px -2px color-mix(in oklch, var(--ch-primary) 60%, transparent);
+	pointer-events: none;
+}
+.ch-pager__ink.is-ready {
+	transition:
+		transform var(--ch-d-spring) var(--ch-spring),
+		width var(--ch-d-spring) var(--ch-spring);
+}
+.ch-pager__pages .ch-pager__btn.is-active {
+	position: relative;
+	z-index: 1;
+	background: transparent;
+	animation: none;
+	color: var(--ch-on-primary);
+}
+.ch-pager__more {
+	position: relative;
+	color: var(--ch-text-3);
+}
+.ch-pager__more > span {
+	display: grid;
+	place-items: center;
+	transition:
+		opacity var(--ch-d),
+		transform var(--ch-d-spring) var(--ch-spring);
+	grid-area: 1 / 1;
+}
+.ch-pager__more .ch-pager__jump {
+	opacity: 0;
+	transform: scale(0.6);
+	color: var(--ch-primary);
+}
+.ch-pager__more:hover .ch-pager__dots {
+	opacity: 0;
+	transform: scale(0.6);
+}
+.ch-pager__more:hover .ch-pager__jump {
+	opacity: 1;
+	transform: none;
+}
+.ch-pager__jump svg {
+	width: 15px;
+	height: 15px;
+}
+.ch-pager__input {
+	width: 52px;
+	height: 32px;
+	padding: 0 6px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	color: var(--ch-text);
+	font-size: 13.5px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	outline: none;
+	transition:
+		border-color var(--ch-d),
+		box-shadow var(--ch-d);
+}
+.ch-pager__input:focus {
+	border-color: var(--ch-primary);
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-pager__jumper,
+.ch-pager__simple {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: var(--ch-text-2);
+	white-space: nowrap;
+}
+.ch-pager__sizes {
+	width: 112px;
+}
+.ch-pager__sizes .ch-select__trigger {
+	height: 32px;
+	font-size: 13px;
+	padding: 0 10px;
+}
+.ch-pager.is-small .ch-pager__btn {
+	min-width: 26px;
+	height: 26px;
+	font-size: 12.5px;
+}
+.ch-pager.is-small .ch-pager__input {
+	height: 26px;
+	width: 44px;
+}
+.ch-pager.is-small .ch-pager__sizes .ch-select__trigger {
+	height: 26px;
+}
+.ch-pager.is-disabled {
+	opacity: 0.5;
+	pointer-events: none;
+}
+.ch-pager.is-bg .ch-pager__btn:not(.is-active):not(:disabled) {
+	background: var(--ch-surface-2);
+}
+@media (pointer: coarse) {
+	.ch-pager__input {
+		height: 40px;
+	}
+}

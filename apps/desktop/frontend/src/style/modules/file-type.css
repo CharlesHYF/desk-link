@@ -1,0 +1,28 @@
+.ch-ft--image {
+	--c: #12a150;
+}
+.ch-ft--pdf {
+	--c: #e5484d;
+}
+.ch-ft--video {
+	--c: #7c5cff;
+}
+.ch-ft--audio {
+	--c: #e8590c;
+}
+.ch-ft--text {
+	--c: #5f6b7a;
+}
+.ch-ft--doc {
+	--c: #3d63f5;
+}
+.ch-ft--sheet {
+	--c: #0f9d7a;
+}
+.ch-ft--slide {
+	--c: #d9480f;
+}
+.ch-ft--zip,
+.ch-ft--other {
+	--c: #8f8d87;
+}

@@ -1,0 +1,62 @@
+.ch-pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+}
+.ch-pager__info {
+	margin-right: 8px;
+	font-size: 13px;
+	color: var(--ch-text-3);
+}
+.ch-pager__btn {
+	min-width: 32px;
+	height: 32px;
+	padding: 0 6px;
+	display: inline-grid;
+	place-items: center;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	background: transparent;
+	color: var(--ch-text-2);
+	font-size: 13.5px;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition:
+		background var(--ch-d-fast),
+		color var(--ch-d-fast),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-pager__btn svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-pager__btn:hover:not(:disabled):not(.is-active) {
+	background: var(--ch-surface-2);
+	color: var(--ch-text);
+}
+.ch-pager__btn:active:not(:disabled) {
+	transform: scale(0.9);
+	transition-duration: 90ms;
+}
+.ch-pager__btn:disabled {
+	opacity: 0.35;
+	cursor: not-allowed;
+}
+.ch-pager__btn.is-active {
+	background: var(--ch-primary);
+	color: var(--ch-on-primary);
+	font-weight: 500;
+	animation: ch-press-in var(--ch-d-spring) var(--ch-spring);
+}
+.ch-pager__dots {
+	min-width: 24px;
+	text-align: center;
+	color: var(--ch-text-3);
+}
+@media (pointer: coarse) {
+	.ch-pager__btn {
+		min-width: 40px;
+		height: 40px;
+	}
+}

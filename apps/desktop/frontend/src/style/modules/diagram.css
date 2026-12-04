@@ -1,0 +1,996 @@
+@font-face {
+	font-family: "Excalifont";
+	src: url("../../assets/fonts/excalifont/Excalifont-Regular.woff2") format("woff2");
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	unicode-range: U+20-7E, U+A0-A3, U+A5-A6, U+A8-AB, U+AD-B1, U+B4, U+B6-B8, U+BA-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2020, U+2022, U+2024-2026, U+2030, U+2039-203A, U+20AC, U+2122, U+2212;
+}
+
+.ch-diagram {
+	--dg-stagger: calc(110ms * var(--ch-speed));
+	--dg-grid: 16px;
+	--dg-line: color-mix(in oklch, var(--ch-text) 70%, var(--ch-surface));
+	--dg-stroke: color-mix(in oklch, var(--ch-text) 30%, var(--ch-border-strong));
+	--dg-fill: var(--ch-surface);
+	--dg-text: var(--ch-text);
+	--dg-tone: var(--ch-text-3);
+	--dg-hachure: transparent;
+	--dg-label-text: var(--ch-text-2);
+	--dg-font: var(--ch-font);
+	--dg-font-size: 14px;
+	--dg-label-size: 12px;
+	--dg-dot: color-mix(in oklch, var(--ch-border-strong) 80%, transparent);
+	--dg-stroke-default: var(--dg-stroke);
+	--dg-stroke-gray: #868e96;
+	--dg-stroke-red: #e03131;
+	--dg-stroke-orange: #e8590c;
+	--dg-stroke-yellow: #e0a100;
+	--dg-stroke-green: #2f9e44;
+	--dg-stroke-blue: #1971c2;
+	--dg-stroke-violet: #7048e8;
+	--dg-fill-mix: 14%;
+	--dg-fill-default: var(--dg-fill);
+	--dg-fill-gray: color-mix(in oklch, var(--dg-stroke-gray) var(--dg-fill-mix), var(--ch-surface));
+	--dg-fill-red: color-mix(in oklch, var(--dg-stroke-red) var(--dg-fill-mix), var(--ch-surface));
+	--dg-fill-orange: color-mix(in oklch, var(--dg-stroke-orange) var(--dg-fill-mix), var(--ch-surface));
+	--dg-fill-yellow: color-mix(in oklch, var(--dg-stroke-yellow) var(--dg-fill-mix), var(--ch-surface));
+	--dg-fill-green: color-mix(in oklch, var(--dg-stroke-green) var(--dg-fill-mix), var(--ch-surface));
+	--dg-fill-blue: color-mix(in oklch, var(--dg-stroke-blue) var(--dg-fill-mix), var(--ch-surface));
+	--dg-fill-violet: color-mix(in oklch, var(--dg-stroke-violet) var(--dg-fill-mix), var(--ch-surface));
+	position: relative;
+	width: 100%;
+	height: 420px;
+	overflow: hidden;
+	container-type: inline-size;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius);
+	background-color: var(--ch-bg);
+	background-image: radial-gradient(var(--dg-dot) 1px, transparent 1.3px);
+	background-size: calc(var(--dg-grid) * var(--dg-zoom, 1)) calc(var(--dg-grid) * var(--dg-zoom, 1));
+	background-position: var(--dg-pan-x, 0px) var(--dg-pan-y, 0px);
+	color: var(--dg-text);
+	outline: none;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	cursor: grab;
+}
+[data-ch-theme="dark"] .ch-diagram {
+	--dg-stroke-gray: #adb5bd;
+	--dg-stroke-red: #ff8787;
+	--dg-stroke-orange: #ffa94d;
+	--dg-stroke-yellow: #ffd43b;
+	--dg-stroke-green: #69db7c;
+	--dg-stroke-blue: #74c0fc;
+	--dg-stroke-violet: #b197fc;
+	--dg-fill-mix: 22%;
+}
+.ch-diagram:focus-visible {
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-diagram.is-sketch {
+	--dg-line: color-mix(in oklch, var(--ch-text) 82%, var(--ch-surface));
+	--dg-stroke: color-mix(in oklch, var(--ch-text) 86%, var(--ch-surface));
+	--dg-label-text: var(--ch-text);
+	--dg-font: Excalifont, "Kaiti SC", "STKaiti", "KaiTi", var(--ch-font);
+	--dg-font-size: 16px;
+	--dg-label-size: 15px;
+	--dg-dot: color-mix(in oklch, var(--ch-border-strong) 42%, transparent);
+	background-color: var(--ch-surface);
+}
+.ch-diagram.is-panning {
+	cursor: grabbing;
+}
+.ch-diagram.is-dragging,
+.ch-diagram.is-connecting {
+	cursor: grabbing;
+}
+.ch-diagram__svg {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+.ch-diagram__node,
+.ch-diagram__edge {
+	--dg-w: 1.5px;
+}
+.ch-diagram .is-width-thin {
+	--dg-w: 1px;
+}
+.ch-diagram.is-formal .is-width-bold {
+	--dg-w: 2.5px;
+}
+.ch-diagram.is-sketch .is-width-regular {
+	--dg-w: 2px;
+}
+.ch-diagram.is-sketch .is-width-bold {
+	--dg-w: 4px;
+}
+.ch-diagram__node {
+	--dg-node-stroke: var(--dg-stroke);
+	--dg-node-fill: var(--dg-fill);
+	--dg-node-hachure: var(--dg-hachure);
+	cursor: default;
+}
+.ch-diagram.is-editable .ch-diagram__node {
+	cursor: move;
+}
+.ch-diagram__node.is-tone-primary {
+	--dg-tone: var(--ch-primary);
+}
+.ch-diagram__node.is-tone-success {
+	--dg-tone: var(--ch-success);
+}
+.ch-diagram__node.is-tone-warning {
+	--dg-tone: var(--ch-warning);
+}
+.ch-diagram__node.is-tone-danger {
+	--dg-tone: var(--ch-danger);
+}
+.ch-diagram.is-formal .ch-diagram__node:not(.is-tone-default) {
+	--dg-node-stroke: color-mix(in oklch, var(--dg-tone) 78%, var(--ch-text));
+	--dg-node-fill: color-mix(in oklch, var(--dg-tone) 9%, var(--ch-surface));
+}
+.ch-diagram.is-sketch .ch-diagram__node:not(.is-tone-default) {
+	--dg-node-stroke: color-mix(in oklch, var(--dg-tone) 62%, var(--ch-text));
+	--dg-node-hachure: color-mix(in oklch, var(--dg-tone) 46%, var(--ch-surface));
+}
+.ch-diagram__node-body {
+	opacity: 0;
+	transform: translateY(6px) scale(0.97);
+	transform-box: fill-box;
+	transform-origin: center;
+	transition: opacity var(--ch-d-slow) var(--ch-ease-out) calc(var(--dg-order, 0) * var(--dg-stagger)), transform var(--ch-d-slow) var(--ch-ease-out) calc(var(--dg-order, 0) * var(--dg-stagger));
+}
+.ch-diagram.is-in .ch-diagram__node-body {
+	opacity: 1;
+	transform: none;
+}
+.ch-diagram__shape-fill {
+	fill: var(--dg-node-fill);
+	stroke: none;
+}
+.ch-diagram.is-formal .ch-diagram__shape-fill {
+	filter: drop-shadow(0 1px 1.5px rgba(20, 20, 15, 0.06));
+}
+.ch-diagram__shape-hachure {
+	fill: none;
+	stroke: var(--dg-node-hachure);
+	stroke-width: 1px;
+	stroke-linecap: round;
+}
+.ch-diagram__shape-stroke {
+	fill: none;
+	stroke: var(--dg-node-stroke);
+	stroke-width: var(--dg-w);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: stroke var(--ch-d-fast) var(--ch-ease);
+}
+.ch-diagram .is-dash-dashed > .ch-diagram__node-body > .ch-diagram__shape-stroke,
+.ch-diagram .is-dash-dashed > .ch-diagram__edge-line {
+	stroke-dasharray: calc(var(--dg-w) * 3 + 4px) calc(var(--dg-w) * 2 + 4px);
+}
+.ch-diagram .is-dash-dotted > .ch-diagram__node-body > .ch-diagram__shape-stroke,
+.ch-diagram .is-dash-dotted > .ch-diagram__edge-line {
+	stroke-dasharray: 0 calc(var(--dg-w) * 2 + 3px);
+}
+.ch-diagram__text,
+.ch-diagram__label-text {
+	fill: var(--dg-text);
+	font-family: var(--dg-font);
+	font-size: var(--dg-font-size);
+	font-weight: 500;
+	text-anchor: middle;
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-diagram.is-sketch .ch-diagram__text,
+.ch-diagram.is-sketch .ch-diagram__label-text {
+	font-weight: 400;
+}
+.ch-diagram__label-text {
+	fill: var(--dg-label-text);
+	font-size: var(--dg-label-size);
+}
+.ch-diagram__node.is-connect-target .ch-diagram__shape-stroke {
+	stroke: var(--ch-primary);
+}
+.ch-diagram__selection {
+	fill: none;
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	stroke-dasharray: 4 3;
+	vector-effect: non-scaling-stroke;
+}
+.ch-diagram__node.is-connect-target .ch-diagram__shape-fill {
+	fill: color-mix(in oklch, var(--ch-primary) 12%, var(--ch-surface));
+}
+.ch-diagram__ports {
+	opacity: 0;
+	transition: opacity var(--ch-d-fast) var(--ch-ease);
+}
+.ch-diagram__node:hover .ch-diagram__ports,
+.ch-diagram__node.is-selected .ch-diagram__ports {
+	opacity: 1;
+}
+.ch-diagram.is-dragging .ch-diagram__ports,
+.ch-diagram.is-panning .ch-diagram__ports {
+	opacity: 0;
+}
+.ch-diagram__port {
+	fill: var(--ch-surface);
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	cursor: crosshair;
+	r: 3px;
+	vector-effect: non-scaling-stroke;
+	transition: r var(--ch-d-fast) var(--ch-ease);
+}
+.ch-diagram__port:hover {
+	r: 4px;
+	fill: var(--ch-primary);
+}
+.ch-diagram__edge {
+	--dg-edge-width: 1.75px;
+	--dg-edge-color: var(--dg-line);
+	cursor: default;
+}
+.ch-diagram.is-editable .ch-diagram__edge {
+	cursor: pointer;
+}
+.ch-diagram__edge-hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 12px;
+	vector-effect: non-scaling-stroke;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: stroke var(--ch-d-fast) var(--ch-ease);
+}
+.ch-diagram__edge-line {
+	fill: none;
+	stroke: var(--dg-edge-color);
+	stroke-width: var(--dg-edge-width);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--dg-order, 0) * var(--dg-stagger));
+}
+.ch-diagram__edge-line.is-draw {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	opacity: 1;
+	transition: stroke-dashoffset var(--ch-d-slow) var(--ch-ease) calc(var(--dg-order, 0) * var(--dg-stagger));
+}
+.ch-diagram.is-in .ch-diagram__edge-line {
+	opacity: 1;
+	stroke-dashoffset: 0;
+}
+.ch-diagram__edge-head,
+.ch-diagram__edge-head-fill {
+	stroke: var(--dg-edge-color);
+	stroke-width: var(--dg-edge-width);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity var(--ch-d-fast) var(--ch-ease) calc(var(--dg-order, 0) * var(--dg-stagger) + var(--ch-d-slow) * 0.7);
+}
+.ch-diagram__edge-head {
+	fill: none;
+}
+.ch-diagram__edge-head-fill {
+	fill: var(--dg-edge-color);
+	stroke-width: 1px;
+}
+.ch-diagram__edge-label {
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--dg-order, 0) * var(--dg-stagger) + var(--ch-d-slow) * 0.5);
+}
+.ch-diagram.is-in .ch-diagram__edge-head,
+.ch-diagram.is-in .ch-diagram__edge-head-fill,
+.ch-diagram.is-in .ch-diagram__edge-label {
+	opacity: 1;
+}
+.ch-diagram__edge-label > rect {
+	fill: var(--ch-surface);
+	stroke: none;
+}
+.ch-diagram.is-formal .ch-diagram__edge-label > rect {
+	fill: var(--ch-bg);
+}
+.ch-diagram.is-editable .ch-diagram__edge:hover .ch-diagram__edge-hit {
+	stroke: color-mix(in oklch, var(--ch-primary) 10%, transparent);
+}
+.ch-diagram__edge.is-selected .ch-diagram__edge-hit {
+	stroke: color-mix(in oklch, var(--ch-primary) 20%, transparent);
+}
+.ch-diagram.is-formal .ch-diagram__edge.is-selected .ch-diagram__edge-hit {
+	stroke-width: 12px;
+}
+.ch-diagram__marquee {
+	fill: color-mix(in oklch, var(--ch-primary) 8%, transparent);
+	stroke: var(--ch-primary);
+	stroke-width: 1px;
+	stroke-dasharray: 4 3;
+	vector-effect: non-scaling-stroke;
+}
+.ch-diagram__connector {
+	fill: none;
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	stroke-dasharray: 5 4;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
+}
+.ch-diagram__toolbar,
+.ch-diagram__zoom,
+.ch-diagram__panel {
+	position: absolute;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	border: 1px solid var(--ch-border);
+	border-radius: calc(var(--ch-radius-sm) + 3px);
+	background: color-mix(in oklch, var(--ch-surface) 94%, transparent);
+	box-shadow: var(--ch-shadow-sm);
+	cursor: default;
+}
+.ch-diagram__toolbar {
+	top: 10px;
+	left: 10px;
+	max-width: calc(100% - 20px);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.ch-diagram__zoom {
+	right: 10px;
+	bottom: 10px;
+}
+.ch-diagram__tool {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	background: transparent;
+	color: var(--ch-text-2);
+	cursor: pointer;
+	transition: background-color var(--ch-d-fast) var(--ch-ease), color var(--ch-d-fast) var(--ch-ease);
+}
+.ch-diagram__tool[data-tree-add] {
+	width: auto;
+	padding: 0 10px;
+	font-family: var(--ch-font);
+	font-size: 12px;
+	white-space: nowrap;
+}
+.ch-diagram__tool:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+.ch-diagram__toolbar[hidden] {
+	display: none;
+}
+.ch-diagram__tool > svg {
+	width: 18px;
+	height: 18px;
+}
+.ch-diagram__zoom .ch-diagram__tool > svg {
+	width: 15px;
+	height: 15px;
+}
+.ch-diagram__tool:hover {
+	background: var(--ch-surface-2);
+	color: var(--ch-text);
+}
+.ch-diagram__tool:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--ch-primary-ring);
+}
+.ch-diagram__tool.is-active {
+	background: var(--ch-primary-soft);
+	color: var(--ch-primary);
+}
+.ch-diagram__zoom-label {
+	min-width: 44px;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	color: var(--ch-text-2);
+}
+.ch-diagram__empty {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 13px;
+	color: var(--ch-text-3);
+	pointer-events: none;
+}
+.ch-diagram__editor {
+	position: absolute;
+	z-index: 4;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 4px 6px;
+	border: 1.5px solid var(--ch-primary);
+	border-radius: 6px;
+	background: var(--ch-surface);
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+	color: var(--ch-text);
+	font-family: var(--ch-font);
+	font-weight: 500;
+	line-height: 1.45;
+	text-align: center;
+	resize: none;
+	overflow: hidden;
+	outline: none;
+	user-select: text;
+	-webkit-user-select: text;
+	cursor: text;
+}
+.ch-diagram__editor.is-sketch {
+	font-family: Excalifont, "Kaiti SC", "STKaiti", "KaiTi", var(--ch-font);
+	font-weight: 400;
+}
+.ch-diagram__panel {
+	top: 58px;
+	left: 10px;
+	z-index: 3;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 10px;
+	width: 214px;
+	max-height: calc(100% - 68px);
+	padding: 10px;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	box-shadow: var(--ch-shadow-md);
+	animation: ch-diagram-panel-in var(--ch-d-fast) var(--ch-ease-out);
+}
+.ch-diagram__panel-row[hidden],
+.ch-diagram__panel[hidden],
+.ch-diagram__panel-section[hidden] {
+	display: none;
+}
+.ch-diagram.is-dragging .ch-diagram__panel,
+.ch-diagram.is-panning .ch-diagram__panel {
+	opacity: 0.4;
+}
+.ch-diagram__panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.ch-diagram__panel-title,
+.ch-diagram__panel-section-title {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--ch-text);
+}
+.ch-diagram__panel-section-title {
+	color: var(--ch-text-3);
+	font-weight: 500;
+}
+.ch-diagram__panel-reset {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 8px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	color: var(--ch-text-2);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+.ch-diagram__panel-reset:hover {
+	color: var(--ch-text);
+	background: var(--ch-surface-2);
+}
+.ch-diagram__panel-reset > svg {
+	width: 14px;
+	height: 14px;
+}
+.ch-diagram__panel-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--ch-border);
+}
+.ch-diagram__panel-row {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.ch-diagram__panel-label {
+	font-size: 11.5px;
+	color: var(--ch-text-3);
+}
+.ch-diagram__panel-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.ch-diagram__panel-option {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-width: 28px;
+	height: 28px;
+	padding: 0 4px;
+	border: 1px solid transparent;
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface-2);
+	color: var(--ch-text-2);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color var(--ch-d-fast) var(--ch-ease), color var(--ch-d-fast) var(--ch-ease), border-color var(--ch-d-fast) var(--ch-ease);
+}
+.ch-diagram__panel-option.is-wide {
+	padding: 0 8px;
+	font-weight: 500;
+}
+.ch-diagram__panel-option > svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.ch-diagram__panel-row.is-start .ch-diagram__panel-option > svg {
+	transform: scaleX(-1);
+}
+.ch-diagram__panel-option:hover {
+	color: var(--ch-text);
+	background: var(--ch-surface-3);
+}
+.ch-diagram__panel-option.is-active {
+	border-color: var(--ch-primary);
+	background: var(--ch-primary-soft);
+	color: var(--ch-primary);
+}
+.ch-diagram__panel-option.is-size {
+	min-width: 30px;
+}
+.ch-diagram__size-dot {
+	display: block;
+	width: var(--dg-size-dot, 10px);
+	height: var(--dg-size-dot, 10px);
+	border-radius: 50%;
+	background: currentColor;
+}
+.ch-diagram__panel-option:focus-visible,
+.ch-diagram__swatch:focus-visible,
+.ch-diagram__swatch:focus-within {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--ch-primary-ring);
+}
+.ch-diagram__swatch {
+	--dg-swatch: var(--dg-stroke-default);
+	position: relative;
+	display: inline-block;
+	flex: none;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 1px solid color-mix(in oklch, var(--ch-text) 14%, transparent);
+	border-radius: 6px;
+	background: var(--dg-swatch);
+	cursor: pointer;
+	box-sizing: border-box;
+}
+.ch-diagram__swatch.is-active {
+	box-shadow: 0 0 0 2px var(--ch-surface), 0 0 0 3.5px var(--ch-primary);
+}
+.ch-diagram__swatch.is-stroke.is-gray {
+	--dg-swatch: var(--dg-stroke-gray);
+}
+.ch-diagram__swatch.is-stroke.is-red {
+	--dg-swatch: var(--dg-stroke-red);
+}
+.ch-diagram__swatch.is-stroke.is-orange {
+	--dg-swatch: var(--dg-stroke-orange);
+}
+.ch-diagram__swatch.is-stroke.is-yellow {
+	--dg-swatch: var(--dg-stroke-yellow);
+}
+.ch-diagram__swatch.is-stroke.is-green {
+	--dg-swatch: var(--dg-stroke-green);
+}
+.ch-diagram__swatch.is-stroke.is-blue {
+	--dg-swatch: var(--dg-stroke-blue);
+}
+.ch-diagram__swatch.is-stroke.is-violet {
+	--dg-swatch: var(--dg-stroke-violet);
+}
+.ch-diagram__swatch.is-fill.is-default {
+	--dg-swatch: var(--dg-fill-default);
+}
+.ch-diagram__swatch.is-fill.is-gray {
+	--dg-swatch: var(--dg-fill-gray);
+}
+.ch-diagram__swatch.is-fill.is-red {
+	--dg-swatch: var(--dg-fill-red);
+}
+.ch-diagram__swatch.is-fill.is-orange {
+	--dg-swatch: var(--dg-fill-orange);
+}
+.ch-diagram__swatch.is-fill.is-yellow {
+	--dg-swatch: var(--dg-fill-yellow);
+}
+.ch-diagram__swatch.is-fill.is-green {
+	--dg-swatch: var(--dg-fill-green);
+}
+.ch-diagram__swatch.is-fill.is-blue {
+	--dg-swatch: var(--dg-fill-blue);
+}
+.ch-diagram__swatch.is-fill.is-violet {
+	--dg-swatch: var(--dg-fill-violet);
+}
+.ch-diagram__swatch.is-fill.is-transparent {
+	background: repeating-conic-gradient(var(--ch-surface-3) 0 25%, var(--ch-surface) 0 50%) 0 0 / 8px 8px;
+}
+.ch-diagram__swatch.is-custom {
+	overflow: hidden;
+	background: conic-gradient(#ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b);
+}
+.ch-diagram__swatch.is-custom.is-active {
+	background: var(--dg-swatch);
+}
+.ch-diagram__swatch.is-custom > input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+@container (max-width: 479px) {
+	.ch-diagram__panel {
+		top: auto;
+		right: 8px;
+		bottom: 56px;
+		left: 8px;
+		flex-direction: row;
+		align-items: flex-start;
+		width: auto;
+		max-height: none;
+		padding: 8px;
+		overflow-x: auto;
+		overflow-y: hidden;
+	}
+	.ch-diagram__panel-head {
+		flex-direction: column;
+		align-items: flex-start;
+		flex: none;
+	}
+	.ch-diagram__panel-section {
+		flex-direction: row;
+		flex: none;
+		padding-top: 0;
+		padding-left: 8px;
+		border-top: 0;
+		border-left: 1px solid var(--ch-border);
+	}
+	.ch-diagram__panel-section-title {
+		writing-mode: vertical-rl;
+	}
+	.ch-diagram__panel-row {
+		flex: none;
+	}
+	.ch-diagram__panel-options {
+		flex-wrap: nowrap;
+	}
+}
+@keyframes ch-diagram-panel-in {
+	from {
+		opacity: 0;
+		transform: translateX(-6px);
+	}
+}
+
+.ch-diagram__edge-controls {
+	pointer-events: none;
+}
+
+.ch-diagram__edge-control {
+	fill: var(--ch-surface);
+	stroke: var(--ch-primary);
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+	pointer-events: all;
+	cursor: move;
+}
+
+.ch-diagram__edge-control.is-segment {
+	fill: var(--ch-primary);
+	fill-opacity: 1;
+}
+
+.ch-diagram__edge-control.is-waypoint {
+	fill: var(--ch-primary);
+}
+
+.ch-diagram.is-editable .ch-diagram__edge.is-selected .ch-diagram__edge-label {
+	cursor: move;
+}
+
+.ch-diagram__edge-control.is-from,
+.ch-diagram__edge-control.is-to {
+	fill: var(--ch-primary);
+	fill-opacity: 1;
+}
+
+.ch-diagram.has-edge-controls .ch-diagram__ports {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.ch-diagram__export-tools {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	z-index: 5;
+	display: flex;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+}
+.ch-diagram__export-trigger:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+.ch-diagram__export-trigger > svg {
+	width: 20px;
+	height: 20px;
+}
+.ch-diagram__export-panel {
+	position: fixed;
+	z-index: 1400;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 12px;
+	width: 320px;
+	max-width: calc(100vw - 16px);
+	max-height: calc(100vh - 16px);
+	overflow: auto;
+	padding: 16px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface);
+	color: var(--ch-text);
+	box-shadow: var(--ch-shadow-lg);
+	font-family: var(--ch-font);
+}
+.ch-diagram__export-field {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 13px;
+}
+.ch-diagram__export-segments {
+	display: flex;
+	gap: 4px;
+	padding: 3px;
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface-2);
+}
+.ch-diagram__export-segments > button {
+	padding: 6px 12px;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	background: transparent;
+	color: var(--ch-text-2);
+	font: inherit;
+	cursor: pointer;
+}
+.ch-diagram__export-segments > .is-active {
+	background: var(--ch-surface);
+	color: var(--ch-text);
+	box-shadow: var(--ch-shadow-sm);
+}
+.ch-diagram__export-preview {
+	grid-column: 1 / -1;
+	width: 100%;
+	height: 180px;
+	object-fit: contain;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+}
+.ch-diagram__export-panel > p {
+	grid-column: 1 / -1;
+	margin: 0;
+	font-size: 12px;
+	color: var(--ch-text-2);
+}
+.ch-diagram__export-panel [hidden] {
+	display: none;
+}
+.ch-diagram__export-panel.is-modal {
+	position: static;
+	width: 100%;
+	max-width: none;
+	max-height: none;
+	padding: 0;
+	border: 0;
+	box-shadow: none;
+}
+.ch-diagram__export-segments-host .ch-tabs__nav {
+	margin: 0;
+}
+.ch-gantt .ch-gantt__topbar {
+	padding-right: 50px;
+}
+
+.ch-diagram__edge.is-width-thin {
+	--dg-edge-width: 1px;
+}
+
+.ch-diagram__edge.is-width-bold {
+	--dg-edge-width: 2.5px;
+}
+
+.ch-diagram__edge:hover {
+	--dg-edge-width: 2.25px;
+}
+
+.ch-diagram__edge.is-selected {
+	--dg-edge-color: var(--ch-primary) !important;
+}
+
+.ch-diagram__node.is-connect-target .ch-diagram__ports,
+.ch-diagram.has-edge-controls .ch-diagram__node.is-connect-target .ch-diagram__ports {
+	opacity: 1;
+	pointer-events: all;
+}
+
+.ch-diagram__port.is-port-target {
+	r: 4px;
+	fill: var(--ch-primary);
+}
+
+.ch-diagram__edge-control-hit {
+	fill: transparent;
+	stroke: none;
+	pointer-events: all;
+	cursor: move;
+}
+
+.ch-diagram__bezier-guide,
+.ch-diagram__edge-guide {
+	fill: none;
+	stroke: var(--ch-primary);
+	stroke-width: 1px;
+	stroke-dasharray: 4 3;
+	pointer-events: none;
+	vector-effect: non-scaling-stroke;
+}
+
+.ch-diagram__connection-menu button {
+	overflow: hidden;
+	white-space: nowrap;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+
+.ch-diagram__node.is-edge-hover .ch-diagram__ports,
+.ch-diagram.has-edge-controls .ch-diagram__node.is-edge-hover .ch-diagram__ports {
+	opacity: 1;
+}
+
+.ch-diagram .ch-diagram__ports[data-reconnect-only] {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.ch-diagram .is-connect-target .ch-diagram__ports[data-reconnect-only],
+.ch-diagram .is-edge-hover .ch-diagram__ports[data-reconnect-only] {
+	opacity: 1;
+}
+
+.ch-diagram__panel-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 24px;
+	height: 24px;
+	padding: 3px;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	color: var(--ch-text-2);
+	background: transparent;
+	cursor: pointer;
+}
+.ch-diagram__panel-toggle:hover {
+	background: var(--ch-surface-2);
+}
+.ch-diagram__panel-toggle > svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-diagram__panel.is-collapsed {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: var(--ch-radius-sm);
+	box-shadow: var(--ch-shadow-sm);
+	overflow: visible;
+}
+.ch-diagram__panel.is-collapsed .ch-diagram__panel-head {
+	gap: 0;
+	width: 100%;
+	height: 100%;
+}
+.ch-diagram__panel.is-collapsed .ch-diagram__panel-title,
+.ch-diagram__panel.is-collapsed .ch-diagram__panel-reset,
+.ch-diagram__panel.is-collapsed .ch-diagram__panel-section {
+	display: none;
+}
+.ch-diagram__panel.is-collapsed .ch-diagram__panel-toggle {
+	width: 100%;
+	height: 100%;
+	padding: 0;
+}
+.ch-diagram__panel-toggle-label {
+	display: none;
+}
+@container (max-width: 479px) {
+	.ch-diagram__panel.is-collapsed {
+		width: auto;
+	}
+	.ch-diagram__panel.is-collapsed .ch-diagram__panel-head {
+		flex-direction: row;
+		align-items: center;
+	}
+	.ch-diagram__panel.is-collapsed .ch-diagram__panel-toggle {
+		gap: 6px;
+		font: inherit;
+		font-size: 12px;
+	}
+	.ch-diagram__panel.is-collapsed .ch-diagram__panel-toggle-label {
+		display: inline;
+	}
+}
+
+.ch-diagram__panel-options.is-icon-grid {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ch-diagram__panel-options.is-icon-grid .ch-diagram__panel-option {
+	width: 100%;
+}
+
+.ch-diagram__panel-row[data-key="fromCardinality"] .ch-diagram__panel-option,
+.ch-diagram__panel-row[data-key="toCardinality"] .ch-diagram__panel-option {
+	width: auto;
+	min-width: 28px;
+	padding-inline: 6px;
+}

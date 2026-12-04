@@ -1,0 +1,8 @@
+# 每行一个路径片段，命中的文件跳过全部规范检查
+# 用于文档里的反例、测试 fixture、第三方拷贝进来的代码
+# buf generate 生成的 Protobuf 代码，改 .proto 后重新生成，不手改
+packages/proto/gen/
+# macOS 图标是二进制文件，规范检查按文本读取会报编码错误
+.icns
+# npm 锁文件由 npm 生成，完整性哈希里的 // 会被误判为注释
+package-lock.json

@@ -1,0 +1,25 @@
+.ch-card.is-spot {
+	position: relative;
+	overflow: hidden;
+}
+.ch-card.is-spot::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	background: radial-gradient(
+		280px circle at var(--mx, 50%) var(--my, 50%),
+		color-mix(in oklch, var(--ch-primary) 13%, transparent),
+		transparent 70%
+	);
+	opacity: 0;
+	transition: opacity var(--ch-d-slow) var(--ch-ease);
+}
+.ch-card.is-spot:hover::before {
+	opacity: 1;
+}
+.ch-card.is-spot > * {
+	position: relative;
+	z-index: 1;
+}

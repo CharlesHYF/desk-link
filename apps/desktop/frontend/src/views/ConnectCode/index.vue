@@ -1,0 +1,377 @@
+<!--
+连接码连接：输入对方 IP 与临时连接码或固定密码后发起连接
+创建日期：2026-12-04
+修改日期：2026-12-04
+-->
+<template>
+	<div
+		class="code-page"
+	>
+		<header
+			class="code-page__head"
+		>
+			<h2
+				class="code-page__title"
+			>
+				用连接码连接
+			</h2>
+
+			<p
+				class="desk-muted code-page__lead"
+			>
+				对方没有登录同一账号时使用。请对方打开 DeskLink，在首页把"IP + 临时连接码"告诉你。
+			</p>
+		</header>
+
+		<ChCard
+			class="code-page__card"
+			:reveal="false"
+		>
+			<form
+				class="code-page__form"
+				novalidate
+				@submit.prevent="submit"
+			>
+				<ChInput
+					v-model="ipInput"
+					label="对方 IP 地址"
+					placeholder="例如 192.168.1.41 或 100.88.41.17"
+					:error="ipError"
+					:disabled="phase === 'connecting'"
+					data-testid="ip-input"
+				/>
+
+				<ChTabs
+					v-model="credentialType"
+					:items="CREDENTIAL_ITEMS"
+					variant="pill"
+				/>
+
+				<Transition
+					name="desk-swap"
+					mode="out-in"
+				>
+					<ChInput
+						v-if="credentialType === 'code'"
+						key="code"
+						v-model="secretInput"
+						label="6 位临时连接码"
+						placeholder="000000"
+						:error="secretError"
+						:disabled="phase === 'connecting'"
+						data-testid="code-input"
+					/>
+
+					<ChInput
+						v-else
+						key="password"
+						v-model="secretInput"
+						label="固定密码"
+						type="password"
+						show-password
+						:error="secretError"
+						:disabled="phase === 'connecting'"
+					/>
+				</Transition>
+
+				<div
+					class="desk-expand"
+					:class="{
+						'is-open': phase === 'error' || phase === 'success',
+					}"
+				>
+					<div
+						class="desk-expand__inner"
+					>
+						<div
+							class="desk-expand__content"
+						>
+							<Transition
+								name="desk-swap"
+								mode="out-in"
+							>
+								<ChAlert
+									v-if="phase === 'error'"
+									key="error"
+									type="danger"
+									:title="`无法连接到 ${ipInput || '对方'}`"
+								>
+									请确认连接码没有过期。连接码方式只能连到同一局域网或有公网 IP 的电脑；对方在路由器或公司网络后面时，请双方登录同一 Tailscale 账号。
+								</ChAlert>
+
+								<ChAlert
+									v-else
+									key="success"
+									type="success"
+									title="已连接"
+								>
+									对方已接受连接，正在打开串流窗口。
+								</ChAlert>
+							</Transition>
+						</div>
+					</div>
+				</div>
+
+				<div
+					class="code-page__actions"
+				>
+					<span
+						class="desk-faint"
+					>
+						连续输错 5 次，对方的连接码会自动刷新
+					</span>
+
+					<ChButton
+						native-type="submit"
+						:loading="phase === 'connecting'"
+						:success="phase === 'success'"
+						data-action="submit-code"
+					>
+						{{ phase === "connecting" ? "连接中" : "连接" }}
+					</ChButton>
+				</div>
+			</form>
+		</ChCard>
+
+		<section
+			class="code-page__recent"
+		>
+			<h3
+				class="code-page__sub"
+			>
+				最近连接
+			</h3>
+
+			<DeskStatePane
+				:skeleton-count="2"
+				empty-title="还没有连接记录"
+				empty-description="用连接码连过的电脑会出现在这里，方便下次填写"
+			>
+				<TransitionGroup
+					name="desk-row"
+					tag="div"
+					class="code-page__list"
+				>
+					<ChCard
+						v-for="record in recentRecords"
+						:key="record.id"
+						class="code-page__item"
+						:reveal="false"
+						hoverable
+						@click="fillRecord(record.peerIp)"
+					>
+						<div
+							class="code-page__item-row"
+						>
+							<span
+								class="code-page__item-name"
+							>
+								{{ record.peerName }}
+							</span>
+
+							<span
+								class="desk-mono desk-faint"
+							>
+								{{ record.peerIp }}
+							</span>
+
+							<span
+								class="desk-faint"
+							>
+								{{ record.startedAt }}
+							</span>
+						</div>
+					</ChCard>
+				</TransitionGroup>
+			</DeskStatePane>
+		</section>
+	</div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+
+import { CONNECT_CODE_LENGTH } from "@/constants";
+import { deskData, prototypeState } from "@/store";
+
+import type { ConnectionRecord, ViewState } from "@/types";
+
+type CodePhase = "form" | "connecting" | "success" | "error";
+
+const CREDENTIAL_ITEMS = [
+	{
+		label: "临时连接码",
+		value: "code",
+	},
+
+	{
+		label: "固定密码",
+		value: "password",
+	},
+];
+
+const IPV4_PATTERN = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
+
+const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
+
+const CONNECT_WAIT_MS = 1600;
+
+const VIEW_TO_PHASE: Record<ViewState, CodePhase> = {
+	empty: "form",
+	loading: "connecting",
+	success: "form",
+	error: "error",
+};
+
+const router = useRouter();
+
+const ipInput = ref("");
+
+const secretInput = ref("");
+
+const credentialType = ref<string | number | boolean>("code");
+
+const ipError = ref("");
+
+const secretError = ref("");
+
+const phase = ref<CodePhase>("form");
+
+const recentRecords = computed(() => {
+	const result: ConnectionRecord[] = [];
+
+	for (const record of deskData.connectionRecords) {
+		if (record.isSuccess) {
+			result.push(record);
+		}
+	}
+
+	return result;
+});
+
+watch(() => prototypeState.viewState, (state) => {
+	phase.value = VIEW_TO_PHASE[state];
+
+	if (state === "empty") {
+		ipInput.value = "";
+		secretInput.value = "";
+	}
+});
+
+watch(credentialType, () => {
+	secretInput.value = "";
+	secretError.value = "";
+});
+
+/**
+ * 用历史记录填入 IP
+ * @param ip 对方 IP
+ */
+function fillRecord(ip: string): void {
+	ipInput.value = ip;
+	ipError.value = "";
+}
+
+/**
+ * 校验输入，返回是否通过
+ */
+function validate(): boolean {
+	ipError.value = IPV4_PATTERN.test(ipInput.value.trim()) ? "" : "请输入有效的 IPv4 地址";
+
+	if (credentialType.value === "code") {
+		secretError.value = CODE_PATTERN.test(secretInput.value.trim()) ? "" : "连接码是 6 位数字";
+	} else {
+		secretError.value = secretInput.value ? "" : "请输入固定密码";
+	}
+
+	return !ipError.value && !secretError.value;
+}
+
+/**
+ * 发起连接，错误状态下模拟失败
+ */
+function submit(): void {
+	if (phase.value === "connecting" || !validate()) {
+		return;
+	}
+
+	phase.value = "connecting";
+	const shouldFail = prototypeState.viewState === "error";
+	setTimeout(() => {
+		if (shouldFail) {
+			phase.value = "error";
+
+			return;
+		}
+
+		phase.value = "success";
+		setTimeout(() => {
+			router.push("/stream/office-pc");
+		}, 700);
+	}, CONNECT_WAIT_MS);
+}
+</script>
+
+<style scoped>
+.code-page {
+	display: grid;
+	align-content: start;
+	gap: 20px;
+	max-width: 620px;
+	margin: 0 auto;
+	padding: var(--desk-space-8) var(--desk-space-7) var(--desk-space-7);
+}
+
+.code-page__title {
+	margin: 0 0 6px;
+	font-size: 20px;
+}
+
+.code-page__lead {
+	margin: 0;
+	line-height: 1.6;
+}
+
+.code-page__form {
+	display: grid;
+	gap: 16px;
+}
+
+.code-page__actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.code-page__sub {
+	margin: 0 0 10px;
+	font-size: 14px;
+}
+
+.code-page__list {
+	position: relative;
+	display: grid;
+	gap: 6px;
+}
+
+.code-page__item {
+	cursor: pointer;
+}
+
+.code-page__item :deep(.ch-card__body) {
+	padding: 10px 14px;
+}
+
+.code-page__item-row {
+	display: grid;
+	grid-template-columns: 1fr auto auto;
+	gap: 16px;
+	align-items: center;
+}
+
+.code-page__item-name {
+	font-weight: 500;
+}
+</style>

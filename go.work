@@ -1,0 +1,9 @@
+go 1.26.0
+
+use (
+	./apps/desktop
+	./apps/host-service
+	./apps/installer
+	./packages/core
+	./packages/proto
+)

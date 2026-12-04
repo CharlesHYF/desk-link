@@ -1,0 +1,81 @@
+.ch-progress {
+	--c: var(--ch-primary);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+}
+.ch-progress.is-success {
+	--c: var(--ch-success);
+}
+.ch-progress.is-warning {
+	--c: var(--ch-warning);
+}
+.ch-progress.is-danger {
+	--c: var(--ch-danger);
+}
+.ch-progress__track {
+	position: relative;
+	flex: 1;
+	height: 8px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ch-surface-3);
+}
+.ch-progress__bar {
+	position: relative;
+	overflow: hidden;
+	height: 100%;
+	width: var(--p);
+	border-radius: inherit;
+	background: var(--c);
+	transition:
+		width var(--ch-d-slow) var(--ch-ease),
+		background var(--ch-d);
+}
+.ch-progress__bar::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+	animation: ch-sweep 1.8s var(--ch-ease) infinite;
+}
+.ch-progress.is-indeterminate .ch-progress__bar {
+	position: absolute;
+	width: 40%;
+	animation: ch-indet 1.3s var(--ch-ease) infinite;
+}
+.ch-progress__text {
+	min-width: 3em;
+	font-size: 13px;
+	color: var(--ch-text-2);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.ch-progress--circle {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	width: auto;
+}
+.ch-progress--circle svg {
+	transform: rotate(-90deg);
+	display: block;
+}
+.ch-progress--circle .ch-progress__ring-track {
+	stroke: var(--ch-surface-3);
+}
+.ch-progress--circle .ch-progress__ring {
+	stroke: var(--c);
+	stroke-linecap: round;
+	transition:
+		stroke-dashoffset var(--ch-d-slow) var(--ch-ease),
+		stroke var(--ch-d);
+}
+.ch-progress--circle .ch-progress__text {
+	position: absolute;
+	min-width: 0;
+	text-align: center;
+	font-weight: 600;
+	color: var(--ch-text);
+}

@@ -1,0 +1,22 @@
+.ch-sidebar__nav {
+	scrollbar-width: none;
+}
+.ch-sidebar__nav::-webkit-scrollbar {
+	display: none;
+}
+.ch-sidebar.is-collapsed .ch-sidebar__item {
+	padding: 0 14px;
+}
+.ch-sidebar.is-toggle-top.is-collapsed .ch-sidebar__head {
+	gap: 0;
+	padding: 0;
+	justify-content: center;
+}
+.ch-sidebar__htoggle:focus-visible,
+.ch-sidebar__toggle:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-sidebar.is-collapsed .ch-sidebar__foot {
+	align-items: center;
+}

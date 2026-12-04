@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# 推送前交付闸门
+# 创建日期：2026-09-21
+# 修改日期：2026-12-02
+
+set -uo pipefail
+
+# CI 环境不跑本地钩子，避免与流水线重复执行
+if [ -n "${CI:-}" ]; then
+	exit 0
+fi
+
+# 推主干的规范校验范围：新项目全量；老项目接入时安装器改为 changed，只查本次推送的改动，存量违规不阻塞
+TRUNK_SCOPE="all"
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}" || exit 1
+
+# 从 stdin 读取本次推送的引用，判断是否推向主干
+# 格式：<local ref> <local sha> <remote ref> <remote sha>
+PUSH_TO_MAIN=0
+TRUNK_REMOTE_SHA=""
+
+while read -r _ _ remote_ref remote_sha; do
+
+	case "${remote_ref}" in
+		refs/heads/main | refs/heads/master)
+			PUSH_TO_MAIN=1
+			TRUNK_REMOTE_SHA="${remote_sha}"
+			;;
+	esac
+
+done
+
+if [ "${PUSH_TO_MAIN}" = "1" ]; then
+	TRUNK_ARGS="--all"
+
+	if [ "${TRUNK_SCOPE}" = "changed" ] && [ -n "${TRUNK_REMOTE_SHA}" ] && [ "${TRUNK_REMOTE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+		TRUNK_ARGS="--changed ${TRUNK_REMOTE_SHA}"
+	fi
+
+	echo "=== 推送主干，执行交付闸门（规范校验 ${TRUNK_ARGS}）==="
+
+	# shellcheck disable=SC2086
+	if ! bash scripts/check.sh ${TRUNK_ARGS}; then
+		echo "[NG] 规范校验未通过，推送已中止。"
+		exit 1
+	fi
+
+	if [ -f scripts/test.sh ] && ! bash scripts/test.sh; then
+		echo "[NG] 测试未通过，推送已中止。"
+		exit 1
+	fi
+else
+	echo "=== 推送非主干分支，执行增量规范校验 ==="
+
+	if ! bash scripts/check.sh --changed; then
+		echo "[NG] 本次改动存在规范违规，推送已中止。"
+		exit 1
+	fi
+fi
+
+echo "[OK] 交付闸门通过。"
+exit 0

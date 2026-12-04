@@ -1,0 +1,8 @@
+.ch-table .is-ellipsis {
+	max-width: 280px;
+	min-width: 180px;
+}
+.ch-table-scroll.is-noscroll .is-ellipsis {
+	min-width: 0;
+	max-width: none;
+}

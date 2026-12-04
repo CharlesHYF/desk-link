@@ -1,0 +1,51 @@
+.ch-mind-map {
+	min-height: 260px;
+}
+.ch-mind-map .ch-diagram__node.is-center .ch-diagram__text {
+	fill: var(--ch-on-primary);
+	font-weight: 600;
+}
+.ch-mind-map .ch-diagram__node.is-leaf .ch-diagram__text {
+	fill: var(--ch-text-2);
+}
+.ch-mind-map .ch-mm-underline {
+	fill: none;
+	stroke: var(--dg-node-stroke);
+	stroke-width: 1.5px;
+	stroke-linecap: round;
+	opacity: 0.85;
+}
+.ch-mind-map .ch-mm-collapse {
+	cursor: pointer;
+}
+.ch-mind-map .ch-mm-collapse-hit {
+	fill: transparent;
+}
+.ch-mind-map .ch-mm-collapse-ring {
+	fill: var(--ch-surface);
+	stroke: var(--dg-node-stroke);
+	stroke-width: 1.5px;
+	transition: fill var(--ch-d-fast) var(--ch-ease), stroke var(--ch-d-fast) var(--ch-ease);
+}
+.ch-mind-map .ch-mm-collapse:hover .ch-mm-collapse-ring {
+	fill: var(--ch-primary-soft);
+	stroke: var(--ch-primary);
+}
+.ch-mind-map .ch-mm-collapse-icon {
+	fill: none;
+	stroke: var(--dg-node-stroke);
+	stroke-width: 1.5px;
+	stroke-linecap: round;
+	pointer-events: none;
+	transition: stroke var(--ch-d-fast) var(--ch-ease);
+}
+.ch-mind-map .ch-mm-collapse:hover .ch-mm-collapse-icon {
+	stroke: var(--ch-primary);
+}
+.ch-mind-map .ch-mm-collapse-count {
+	fill: var(--ch-text-3);
+	font-family: var(--dg-font);
+	font-size: 11px;
+	dominant-baseline: central;
+	pointer-events: none;
+}

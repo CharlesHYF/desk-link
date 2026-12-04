@@ -1,0 +1,28 @@
+# Protobuf 代码生成配置，插件版本固定在本文件
+# 创建日期：2026-12-04
+# 修改日期：2026-12-04
+version: v2
+clean: true
+plugins:
+  - local:
+      - go
+      - run
+      - google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+    out: gen/go
+    opt:
+      - paths=source_relative
+  - local:
+      - go
+      - run
+      - connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
+    out: gen/go
+    opt:
+      - paths=source_relative
+  - local:
+      - npx
+      - --yes
+      - --package=@bufbuild/protoc-gen-es@2.17.0
+      - protoc-gen-es
+    out: gen/ts
+    opt:
+      - target=ts

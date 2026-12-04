@@ -1,0 +1,30 @@
+.ch-sidebar.is-toggle-top.is-collapsed .ch-sidebar__htoggle {
+	margin: 0 auto;
+}
+.ch-sidebar.is-collapsed .ch-sidebar__item {
+	justify-content: center;
+	padding: 0;
+	width: 44px;
+	margin-left: auto;
+	margin-right: auto;
+}
+.ch-sidebar.is-collapsed .ch-sidebar__label,
+.ch-sidebar.is-collapsed .ch-sidebar__arrow,
+.ch-sidebar.is-collapsed .ch-sidebar__badge {
+	position: absolute;
+	width: 0;
+	overflow: hidden;
+}
+.ch-sidebar.is-collapsed .ch-sidebar__nav,
+.ch-sidebar.is-collapsed .ch-sidebar__foot {
+	padding-left: 0;
+	padding-right: 0;
+}
+.ch-sidebar.is-collapsed .ch-sidebar__group {
+	margin-left: 14px;
+	margin-right: 14px;
+}
+.ch-sidebar.is-collapsed .demo-me {
+	justify-content: center;
+	padding: 6px 0 4px;
+}

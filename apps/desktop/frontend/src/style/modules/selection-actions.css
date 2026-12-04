@@ -1,0 +1,186 @@
+.ch-selact {
+	position: relative;
+	color: var(--ch-text);
+	line-height: 1.8;
+}
+.ch-selact ::selection {
+	background: var(--ch-primary-soft-hover);
+}
+::highlight(ch-selection) {
+	background-color: var(--ch-primary-soft-hover);
+}
+.ch-selact__bar {
+	position: fixed;
+	z-index: 1300;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	height: 42px;
+	padding: 4px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-full);
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-lg);
+	color: var(--ch-text);
+	font-family: var(--ch-font);
+	font-size: 13px;
+	line-height: 1;
+	transform-origin: center top;
+	animation: ch-selact-in-down var(--ch-d) var(--ch-spring) both;
+}
+.ch-selact__bar.is-up {
+	transform-origin: center bottom;
+	animation-name: ch-selact-in-up;
+}
+.ch-selact__bar.is-leaving {
+	pointer-events: none;
+	animation: ch-selact-out var(--ch-d-fast) var(--ch-ease) both;
+}
+.ch-selact__input {
+	flex: 1 1 auto;
+	width: 132px;
+	min-width: 72px;
+	height: 32px;
+	padding: 0 8px 0 12px;
+	border: 0;
+	border-radius: var(--ch-radius-full);
+	outline: none;
+	background: transparent;
+	color: var(--ch-text);
+	font: inherit;
+}
+.ch-selact__input::placeholder {
+	color: var(--ch-text-3);
+}
+.ch-selact__divider {
+	flex: none;
+	width: 1px;
+	height: 18px;
+	margin: 0 4px;
+	background: var(--ch-border);
+}
+.ch-selact__action,
+.ch-selact__more,
+.ch-selact__menu-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	border: 0;
+	background: transparent;
+	color: var(--ch-text);
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color var(--ch-d-fast) var(--ch-ease), color var(--ch-d-fast) var(--ch-ease);
+}
+.ch-selact__action {
+	flex: none;
+	height: 32px;
+	padding: 0 10px;
+	border-radius: var(--ch-radius-full);
+}
+.ch-selact__more {
+	flex: none;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: var(--ch-radius-full);
+	color: var(--ch-text-2);
+}
+.ch-selact__action:hover,
+.ch-selact__more:hover,
+.ch-selact__more.is-open,
+.ch-selact__menu-item:hover {
+	background: var(--ch-surface-2);
+	color: var(--ch-text);
+}
+.ch-selact__action:focus-visible,
+.ch-selact__more:focus-visible,
+.ch-selact__menu-item:focus-visible {
+	outline: 2px solid var(--ch-primary-ring);
+	outline-offset: 1px;
+}
+.ch-selact__icon {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 15px;
+	height: 15px;
+	color: var(--ch-text-2);
+}
+.ch-selact__icon > svg {
+	width: 100%;
+	height: 100%;
+}
+.ch-selact__more > .ch-selact__icon {
+	transition: transform var(--ch-d) var(--ch-ease);
+}
+.ch-selact__more.is-open > .ch-selact__icon {
+	transform: rotate(90deg);
+}
+.ch-selact__menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	min-width: 136px;
+	padding: 4px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-lg);
+	transform-origin: right top;
+	animation: ch-selact-menu-in var(--ch-d) var(--ch-ease-out) both;
+}
+.ch-selact__bar.is-up .ch-selact__menu {
+	top: auto;
+	bottom: calc(100% + 6px);
+	transform-origin: right bottom;
+}
+.ch-selact__menu-item {
+	height: 34px;
+	padding: 0 10px;
+	border-radius: var(--ch-radius-sm);
+	text-align: left;
+}
+@keyframes ch-selact-in-down {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -6px, 0) scale3d(0.96, 0.96, 1);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+	}
+}
+@keyframes ch-selact-in-up {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 6px, 0) scale3d(0.96, 0.96, 1);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+	}
+}
+@keyframes ch-selact-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+@keyframes ch-selact-menu-in {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -4px, 0) scale3d(0.97, 0.97, 1);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+	}
+}

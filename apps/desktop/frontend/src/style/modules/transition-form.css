@@ -1,0 +1,13 @@
+.ch-modal-enter-active {
+	transition:
+		opacity var(--ch-d) var(--ch-ease),
+		visibility 0s linear var(--ch-d-spring);
+}
+.ch-drawer-enter-active .ch-drawer__panel {
+	transition-duration: var(--ch-d-spring);
+}
+.ch-drawer-enter-active {
+	transition:
+		opacity var(--ch-d-slow) var(--ch-ease),
+		visibility 0s linear var(--ch-d-spring);
+}

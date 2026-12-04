@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64" role="img" aria-label="DeskLink">
+<title>DeskLink</title>
+<g transform="translate(36 28)">
+<defs>
+<mask id="mark-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+<rect width="1024" height="1024" fill="#FFFFFF"/>
+<path d="M260 548H300A72 72 0 0 0 372 476A72 72 0 0 1 444 404H604" fill="none" stroke="#000000" stroke-width="120" stroke-linecap="round"/>
+</mask>
+</defs>
+<g mask="url(#mark-gap)">
+<rect x="384" y="368" width="528" height="336" rx="72" fill="#00BFB6"/>
+</g>
+<rect x="624" y="700" width="48" height="44" fill="#00BFB6"/>
+<rect x="536" y="740" width="224" height="44" rx="22" fill="#00BFB6"/>
+<path d="M604 344V292A72 72 0 0 0 532 220H148A72 72 0 0 0 76 292V476A72 72 0 0 0 148 548H300A72 72 0 0 0 372 476A72 72 0 0 1 444 404H604" fill="none" stroke="#0168EF" stroke-width="72" stroke-linejoin="round"/>
+<circle cx="604" cy="404" r="36" fill="#0168EF"/>
+<rect x="236" y="580" width="40" height="44" fill="#0168EF"/>
+<rect x="168" y="620" width="176" height="40" rx="20" fill="#0168EF"/>
+<path d="M720 480Q734 542 796 556Q734 570 720 632Q706 570 644 556Q706 542 720 480Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+<path d="M764 460V428M801 475L823 453M816 512H848" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+</g>
+</svg>

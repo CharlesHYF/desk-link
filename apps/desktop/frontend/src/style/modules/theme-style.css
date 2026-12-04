@@ -1,0 +1,493 @@
+:root,
+[data-ch-glass-scope] {
+	--ch-primary-adjacent: color-mix(in oklch, var(--ch-primary) 55%, #b23cf0);
+	--ch-primary-adjacent-hover: color-mix(in oklch, var(--ch-primary-adjacent) 86%, #000);
+	--ch-danger-adjacent: color-mix(in oklch, var(--ch-danger) 60%, #f08c00);
+	--ch-primary-gradient: linear-gradient(135deg, var(--ch-primary), var(--ch-primary-adjacent));
+	--ch-primary-gradient-x: linear-gradient(90deg, var(--ch-primary), var(--ch-primary-adjacent));
+	--ch-primary-gradient-hover: linear-gradient(
+		135deg,
+		var(--ch-primary-hover),
+		var(--ch-primary-adjacent-hover)
+	);
+	--ch-gradient-pill-base: var(--ch-surface);
+	--ch-gradient-page: linear-gradient(
+		160deg,
+		color-mix(in oklch, var(--ch-primary) 7%, transparent),
+		transparent 42%,
+		color-mix(in oklch, var(--ch-primary-adjacent) 6%, transparent)
+	);
+
+	--ch-glass-fill: rgba(255, 255, 255, 0.09);
+	--ch-glass-fill-hover: rgba(255, 255, 255, 0.14);
+	--ch-glass-fill-active: rgba(255, 255, 255, 0.16);
+	--ch-glass-fill-thumb: rgba(255, 255, 255, 0.72);
+	--ch-glass-fill-card: rgba(255, 255, 255, 0.42);
+	--ch-glass-fill-bar: rgba(255, 255, 255, 0.1);
+	--ch-glass-fill-float: rgba(255, 255, 255, 0.5);
+	--ch-glass-fill-tip: color-mix(in oklch, var(--ch-text) 80%, transparent);
+	--ch-glass-fill-solid: color-mix(in oklch, var(--ch-surface) 90%, transparent);
+	--ch-glass-tint: color-mix(in oklch, var(--ch-primary) 85%, transparent);
+	--ch-glass-tint-hover: color-mix(in oklch, var(--ch-primary-hover) 90%, transparent);
+	--ch-glass-tint-danger: color-mix(in oklch, var(--ch-danger) 85%, transparent);
+	--ch-glass-tint-danger-hover: color-mix(in oklch, var(--ch-danger) 92%, transparent);
+	--ch-glass-tint-soft: color-mix(in oklch, var(--ch-primary) 12%, rgba(255, 255, 255, 0.18));
+	--ch-glass-line: rgba(0, 0, 0, 0.075);
+	--ch-glass-line-hover: rgba(0, 0, 0, 0.08);
+	--ch-glass-sheen:
+		radial-gradient(
+			ellipse at var(--ch-glass-pointer-x, 18%) var(--ch-glass-pointer-y, 0%),
+			rgba(255, 255, 255, 0.4),
+			transparent 65%
+		),
+		linear-gradient(135deg, rgba(255, 255, 255, 0.22), transparent 45%, rgba(255, 255, 255, 0.06));
+	--ch-glass-top:
+		inset 1px 1px 0 rgba(255, 255, 255, 0.72), inset -1px -1px 0 rgba(255, 255, 255, 0.26),
+		inset 0 -3px 6px rgba(0, 0, 0, 0.07);
+	--ch-glass-top-hover: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+	--ch-glass-top-tint: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+	--ch-glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.045), 0 4px 12px rgba(0, 0, 0, 0.075);
+	--ch-glass-shadow-hover: 0 1px 2px rgba(0, 0, 0, 0.045), 0 5px 12px rgba(0, 0, 0, 0.08);
+	--ch-glass-shadow-well: 0 1px 2px rgba(0, 0, 0, 0.045);
+	--ch-glass-shadow-float: 0 1px 2px rgba(0, 0, 0, 0.045), 0 12px 32px rgba(0, 0, 0, 0.12);
+	--ch-glass-blur-control: blur(3px) saturate(128%);
+	--ch-glass-blur-card: blur(16px) saturate(128%);
+	--ch-glass-blur-bar: blur(3px) saturate(128%);
+	--ch-glass-blur-float: blur(16px) saturate(128%);
+	--ch-glass-refraction: url(#ch-liquid-glass);
+	--ch-glass-radius: calc(var(--ch-radius-lg) + 4px);
+	--ch-glass-d: calc(140ms * var(--ch-speed, 1));
+	--ch-glass-d-press: calc(90ms * var(--ch-speed, 1));
+}
+
+@supports (color: oklch(from red l c h)) {
+	:root {
+		--ch-primary-adjacent: oklch(from var(--ch-primary) l c calc(h + 40));
+		--ch-danger-adjacent: oklch(from var(--ch-danger) l c calc(h + 30));
+	}
+}
+
+[data-ch-theme="dark"],
+[data-ch-theme="dark"] [data-ch-glass-scope] {
+	--ch-primary-adjacent-hover: color-mix(in oklch, var(--ch-primary-adjacent) 84%, #fff);
+	--ch-gradient-pill-base: var(--ch-surface-3);
+	--ch-gradient-page: linear-gradient(
+		160deg,
+		color-mix(in oklch, var(--ch-primary) 10%, transparent),
+		transparent 42%,
+		color-mix(in oklch, var(--ch-primary-adjacent) 8%, transparent)
+	);
+	--ch-glass-fill: rgba(12, 16, 22, 0.09);
+	--ch-glass-fill-hover: rgba(12, 16, 22, 0.14);
+	--ch-glass-fill-active: rgba(12, 16, 22, 0.1);
+	--ch-glass-fill-thumb: rgba(255, 255, 255, 0.16);
+	--ch-glass-fill-card: rgba(12, 16, 22, 0.38);
+	--ch-glass-fill-bar: rgba(12, 16, 22, 0.1);
+	--ch-glass-fill-float: rgba(12, 16, 22, 0.4);
+	--ch-glass-fill-tip: color-mix(in oklch, var(--ch-surface-3) 86%, transparent);
+	--ch-glass-fill-solid: color-mix(in oklch, var(--ch-surface) 88%, transparent);
+	--ch-glass-tint-soft: color-mix(in oklch, var(--ch-primary) 20%, rgba(255, 255, 255, 0.06));
+	--ch-glass-line: rgba(255, 255, 255, 0.1);
+	--ch-glass-line-hover: rgba(255, 255, 255, 0.13);
+	--ch-glass-sheen:
+		radial-gradient(
+			ellipse at var(--ch-glass-pointer-x, 18%) var(--ch-glass-pointer-y, 0%),
+			rgba(255, 255, 255, 0.16),
+			transparent 65%
+		),
+		linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent 45%, rgba(255, 255, 255, 0.025));
+	--ch-glass-top:
+		inset 1px 1px 0 rgba(255, 255, 255, 0.3), inset -1px -1px 0 rgba(255, 255, 255, 0.12),
+		inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+	--ch-glass-top-hover: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+	--ch-glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.35);
+	--ch-glass-shadow-hover: 0 1px 2px rgba(0, 0, 0, 0.3), 0 5px 12px rgba(0, 0, 0, 0.4);
+	--ch-glass-shadow-well: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--ch-glass-shadow-float: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-card {
+	border-color: var(--ch-glass-line);
+	border-radius: var(--ch-glass-radius);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-card);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow);
+	-webkit-backdrop-filter: var(--ch-glass-blur-card);
+	backdrop-filter: var(--ch-glass-blur-card);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-card.is-hoverable:hover {
+	box-shadow: var(--ch-glass-top-hover), var(--ch-glass-shadow-hover);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-sidebar,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-navbar,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabbar,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-appbar {
+	border-color: var(--ch-glass-line);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-bar);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow-well);
+	-webkit-backdrop-filter: var(--ch-glass-blur-bar);
+	backdrop-filter: var(--ch-glass-blur-bar);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-menu,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-select__menu,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tree-select__menu,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-pop,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tour__pop,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-sidebar__fly,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-navbar__panel,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-navbar__mega,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-navbar__sub,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-modal__panel,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-drawer__panel,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-sheet,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-toast {
+	border-color: var(--ch-glass-line);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-float);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow-float);
+	-webkit-backdrop-filter: var(--ch-glass-blur-float);
+	backdrop-filter: var(--ch-glass-blur-float);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-modal__panel {
+	border-radius: var(--ch-glass-radius);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tooltip__pop {
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-tip);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow);
+	-webkit-backdrop-filter: var(--ch-glass-blur-control);
+	backdrop-filter: var(--ch-glass-blur-control);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tooltip__pop::after {
+	border-top-color: var(--ch-glass-fill-tip);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tooltip__pop.is-bottom::after {
+	border-top-color: transparent;
+	border-bottom-color: var(--ch-glass-fill-tip);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn {
+	border-radius: var(--ch-radius-full);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--ghost,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--secondary,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--soft,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--primary,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--danger,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-backtop__btn,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-convo__down,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-suggest button {
+	border-color: var(--ch-glass-line);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow);
+	-webkit-backdrop-filter: var(--ch-glass-blur-control);
+	backdrop-filter: var(--ch-glass-blur-control);
+	transition:
+		background var(--ch-glass-d) ease,
+		border-color var(--ch-glass-d) ease,
+		box-shadow var(--ch-glass-d) ease,
+		color var(--ch-glass-d) ease,
+		transform var(--ch-glass-d) ease;
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--soft {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint-soft);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--primary {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint);
+	box-shadow: var(--ch-glass-top-tint), var(--ch-glass-shadow);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--danger {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint-danger);
+	box-shadow: var(--ch-glass-top-tint), var(--ch-glass-shadow);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--secondary:hover:not(:disabled),
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--soft:hover:not(:disabled),
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--ghost:hover:not(:disabled),
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-backtop__btn:hover,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-convo__down:hover,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-suggest button:hover {
+	border-color: var(--ch-glass-line-hover);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-hover);
+	box-shadow: var(--ch-glass-top-hover), var(--ch-glass-shadow-hover);
+	transform: translateY(-1px);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--primary:hover:not(:disabled) {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint-hover);
+	box-shadow: var(--ch-glass-top-tint), var(--ch-glass-shadow-hover);
+	transform: translateY(-1px);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--danger:hover:not(:disabled) {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint-danger-hover);
+	box-shadow: var(--ch-glass-top-tint), var(--ch-glass-shadow-hover);
+	transform: translateY(-1px);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--secondary:active:not(:disabled),
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn--ghost:active:not(:disabled),
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-backtop__btn:active,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-convo__down:active,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-suggest button:active {
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-active);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn:active:not(:disabled),
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-backtop__btn:active,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-convo__down:active,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-suggest button:active {
+	transform: scale(1.04);
+	transition-duration: var(--ch-glass-d-press);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-input,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-select__trigger,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tree-select__trigger,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tabs__nav,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-switch__track,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-prompt {
+	border-color: var(--ch-glass-line);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill);
+	-webkit-backdrop-filter: var(--ch-glass-blur-control);
+	backdrop-filter: var(--ch-glass-blur-control);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-input,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-select__trigger,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tree-select__trigger,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tabs__nav,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-switch__track,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-prompt:not(.is-focused, .is-drag) {
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow-well);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-input:hover,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-select__trigger:hover,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tree-select__trigger:hover {
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-hover);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-switch.is-on .ch-switch__track {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tabs__nav {
+	border-radius: var(--ch-radius-full);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tab,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tabs__ink {
+	border-radius: var(--ch-radius-full);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tabs__ink {
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-thumb);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tabs--pill .ch-tabs__nav,
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-switch__track {
+	box-shadow:
+		inset 0 0 0 1px var(--ch-glass-line),
+		var(--ch-glass-top),
+		var(--ch-glass-shadow-well);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-tool {
+	border-color: var(--ch-glass-line);
+	background: var(--ch-glass-fill-card);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-sidebar,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-navbar,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-tabbar,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-appbar {
+	backdrop-filter: var(--ch-glass-blur-bar) var(--ch-glass-refraction);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-menu,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-select__menu,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-tree-select__menu,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-pop,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-tour__pop,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-sidebar__fly,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-navbar__panel,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-navbar__mega,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-navbar__sub,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-modal__panel,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-drawer__panel,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-sheet,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-toast {
+	backdrop-filter: var(--ch-glass-blur-float) var(--ch-glass-refraction);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-tooltip__pop,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-btn--ghost,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-btn--secondary,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-btn--soft,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-btn--primary,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-btn--danger,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-backtop__btn,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-convo__down,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-suggest button,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-input,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-select__trigger,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-tree-select__trigger,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction]
+	.ch-tabs--pill
+	.ch-tabs__nav,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-switch__track,
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction] .ch-prompt {
+	backdrop-filter: var(--ch-glass-blur-control) var(--ch-glass-refraction);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-card:has(.ch-shelf, .ch-deck) {
+	background: var(--ch-glass-fill-solid);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+[data-ch-style="gradient"] body {
+	background-color: var(--ch-bg);
+	background-image: var(--ch-gradient-page);
+	background-attachment: fixed;
+}
+[data-ch-style="gradient"] .ch-btn--primary,
+[data-ch-style="gradient"] .ch-pager__btn.is-active,
+[data-ch-style="gradient"] .ch-navbar__badge,
+[data-ch-style="gradient"] .ch-sidebar__item.is-active .ch-sidebar__badge,
+[data-ch-style="gradient"] .ch-switch.is-on .ch-switch__track,
+[data-ch-style="gradient"] .ch-step.is-done .ch-step__dot,
+[data-ch-style="gradient"] .ch-timeline__item.is-active .ch-timeline__dot {
+	background: var(--ch-primary-gradient);
+}
+[data-ch-style="gradient"] .ch-btn--primary:hover:not(:disabled) {
+	background: var(--ch-primary-gradient-hover);
+}
+[data-ch-style="gradient"] .ch-check.is-checked .ch-check__box,
+[data-ch-style="gradient"] .ch-check.is-indeterminate .ch-check__box,
+[data-ch-style="gradient"] .ch-radio.is-checked .ch-radio__dot {
+	background: var(--ch-primary-gradient) border-box;
+	border-color: transparent;
+}
+[data-ch-style="gradient"] .ch-tabs__ink,
+[data-ch-style="gradient"] .ch-navbar__ink,
+[data-ch-style="gradient"] .ch-pager__ink,
+[data-ch-style="gradient"] .ch-slider__fill,
+[data-ch-style="gradient"] .ch-progress:not(.is-success, .is-warning, .is-danger) .ch-progress__bar,
+[data-ch-style="gradient"] .ch-step__line::after {
+	background: var(--ch-primary-gradient-x);
+}
+[data-ch-style="gradient"] .ch-sidebar__bar,
+[data-ch-style="gradient"] .ch-toc__bar {
+	background: linear-gradient(180deg, var(--ch-primary), var(--ch-primary-adjacent));
+}
+[data-ch-style="gradient"] .ch-tabs--pill .ch-tabs__ink {
+	background: linear-gradient(
+		135deg,
+		color-mix(in oklch, var(--ch-primary) 16%, var(--ch-gradient-pill-base)),
+		color-mix(in oklch, var(--ch-primary-adjacent) 16%, var(--ch-gradient-pill-base))
+	);
+}
+[data-ch-style="gradient"] .ch-navbar--pill .ch-navbar__ink {
+	background: linear-gradient(
+		135deg,
+		var(--ch-primary-soft),
+		color-mix(in oklch, var(--ch-primary-adjacent) 14%, transparent)
+	);
+}
+[data-ch-style="gradient"] .ch-badge__sup {
+	background: linear-gradient(135deg, var(--ch-danger), var(--ch-danger-adjacent));
+}
+
+:is([data-ch-style="glass"], [data-ch-glass-scope])
+	:is(.ch-slider__thumb, .ch-switch__thumb, .ch-tabs--pill .ch-tabs__ink) {
+	border-color: var(--ch-glass-line);
+	background: var(--ch-glass-sheen), var(--ch-glass-fill);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow);
+	-webkit-backdrop-filter: var(--ch-glass-blur-control);
+	backdrop-filter: var(--ch-glass-blur-control);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction]
+	:is(.ch-slider__thumb, .ch-switch__thumb, .ch-tabs--pill .ch-tabs__ink) {
+	backdrop-filter: var(--ch-glass-blur-control) var(--ch-glass-refraction);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope])
+	:is(.ch-slider.is-active .ch-slider__thumb, .ch-switch:active:not(:disabled) .ch-switch__thumb) {
+	transform: scale(1.4);
+	background: var(--ch-glass-sheen), rgba(255, 255, 255, 0.04);
+	box-shadow: var(--ch-glass-top), var(--ch-glass-shadow-float);
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope])[data-ch-refraction]
+	:is(.ch-slider.is-active .ch-slider__thumb, .ch-switch:active:not(:disabled) .ch-switch__thumb) {
+	backdrop-filter: var(--ch-glass-lens, var(--ch-glass-refraction));
+}
+:is([data-ch-style="glass"], [data-ch-glass-scope]) .ch-btn:active:not(:disabled) {
+	box-shadow:
+		inset 0 0 18px rgba(255, 255, 255, 0.4),
+		var(--ch-glass-top),
+		var(--ch-glass-shadow);
+}
+[data-ch-glass-scope] .ch-tabs--pill .ch-tabs__ink,
+[data-ch-glass-scope] .ch-slider__fill {
+	background: var(--ch-glass-sheen), var(--ch-glass-fill-thumb);
+}
+[data-ch-glass-scope] .ch-switch.is-on .ch-switch__track,
+[data-ch-glass-scope] .ch-btn--primary {
+	background: var(--ch-glass-sheen), var(--ch-glass-tint);
+}
+[data-ch-motion="off"] :is([data-ch-style="glass"], [data-ch-glass-scope]) *,
+[data-ch-style="glass"][data-ch-motion="off"]
+	:is(.ch-btn, .ch-switch__thumb, .ch-slider__thumb, .ch-tabs__ink) {
+	animation: none;
+	transition: none;
+}
+
+:is([data-ch-style="glass"], [data-ch-glass-scope])
+	:is(
+		.ch-card,
+		.ch-sidebar,
+		.ch-navbar,
+		.ch-appbar,
+		.ch-tabbar,
+		.ch-menu,
+		.ch-modal__panel,
+		.ch-drawer__panel,
+		.ch-sheet,
+		.ch-pop,
+		.ch-toast,
+		.ch-input,
+		.ch-select__trigger,
+		.ch-select__menu,
+		.ch-tree-select__trigger,
+		.ch-tree-select__menu,
+		.ch-btn,
+		.ch-tabs__nav,
+		.ch-tabs__ink,
+		.ch-switch__track,
+		.ch-switch__thumb,
+		.ch-slider__thumb,
+		.demo-header
+	) {
+	--ch-glass-sheen:
+		radial-gradient(
+			ellipse at var(--ch-glass-pointer-x, 18%) var(--ch-glass-pointer-y, 0%),
+			rgba(255, 255, 255, 0.4),
+			transparent 65%
+		),
+		linear-gradient(135deg, rgba(255, 255, 255, 0.22), transparent 45%, rgba(255, 255, 255, 0.06));
+}
+[data-ch-theme="dark"]
+	:is([data-ch-glass-scope], body)
+	:is(
+		.ch-card,
+		.ch-sidebar,
+		.ch-navbar,
+		.ch-appbar,
+		.ch-tabbar,
+		.ch-menu,
+		.ch-modal__panel,
+		.ch-drawer__panel,
+		.ch-sheet,
+		.ch-pop,
+		.ch-toast,
+		.ch-input,
+		.ch-select__trigger,
+		.ch-select__menu,
+		.ch-tree-select__trigger,
+		.ch-tree-select__menu,
+		.ch-btn,
+		.ch-tabs__nav,
+		.ch-tabs__ink,
+		.ch-switch__track,
+		.ch-switch__thumb,
+		.ch-slider__thumb,
+		.demo-header
+	) {
+	--ch-glass-sheen:
+		radial-gradient(
+			ellipse at var(--ch-glass-pointer-x, 18%) var(--ch-glass-pointer-y, 0%),
+			rgba(255, 255, 255, 0.16),
+			transparent 65%
+		),
+		linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent 45%, rgba(255, 255, 255, 0.025));
+}

@@ -1,0 +1,67 @@
+.ch-tooltip {
+	position: relative;
+	display: inline-flex;
+}
+.ch-tooltip__pop {
+	position: absolute;
+	z-index: 70;
+	left: 50%;
+	bottom: calc(100% + 8px);
+	transform: translateX(-50%);
+	padding: 6px 10px;
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-text);
+	color: var(--ch-surface);
+	font-size: 12.5px;
+	line-height: 1.4;
+	white-space: nowrap;
+	pointer-events: none;
+	box-shadow: var(--ch-shadow-md);
+}
+.ch-tooltip__pop::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	left: 50%;
+	margin-left: -5px;
+	border: 5px solid transparent;
+	border-top-color: var(--ch-text);
+}
+.ch-tooltip__pop.is-bottom {
+	bottom: auto;
+	top: calc(100% + 8px);
+}
+.ch-tooltip__pop.is-bottom::after {
+	top: auto;
+	bottom: 100%;
+	border-top-color: transparent;
+	border-bottom-color: var(--ch-text);
+}
+.ch-tip-enter-active,
+.ch-tip-leave-active {
+	transition:
+		opacity var(--ch-d-fast) var(--ch-ease),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-tip-enter-from,
+.ch-tip-leave-to {
+	opacity: 0;
+	transform: translateX(-50%) translateY(5px) scale(0.92);
+}
+.ch-tip-enter-from.is-bottom,
+.ch-tip-leave-to.is-bottom {
+	transform: translateX(-50%) translateY(-5px) scale(0.92);
+}
+
+.ch-tooltip__pop.is-floating {
+	position: fixed;
+	z-index: 10000;
+	bottom: auto;
+	max-width: calc(100vw - 16px);
+	white-space: normal;
+	overflow-wrap: anywhere;
+	transform: none;
+}
+.ch-tooltip__pop.is-floating::after {
+	display: none;
+}

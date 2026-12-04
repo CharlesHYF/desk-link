@@ -1,0 +1,105 @@
+/**
+ * 原型路由表，按窗口布局区分主界面、全屏页和安装器
+ * 创建日期：2026-12-04
+ * 修改日期：2026-12-04
+ */
+import { createRouter, createWebHashHistory } from "vue-router";
+
+import { prototypeState } from "@/store";
+
+import type { RouteRecordRaw } from "vue-router";
+
+declare module "vue-router" {
+	interface RouteMeta {
+		layout: "main" | "bare" | "installer";
+		title: string;
+	}
+}
+
+const ROUTES: RouteRecordRaw[] = [
+	{
+		path: "/",
+		redirect: "/devices",
+	},
+
+	{
+		path: "/onboarding",
+		name: "onboarding",
+		component: () => import("@/views/Onboarding/index.vue"),
+		meta: {
+			layout: "bare",
+			title: "首次启动",
+		},
+	},
+
+	{
+		path: "/devices",
+		name: "devices",
+		component: () => import("@/views/Devices/index.vue"),
+		meta: {
+			layout: "main",
+			title: "设备",
+		},
+	},
+
+	{
+		path: "/connect-code",
+		name: "connect-code",
+		component: () => import("@/views/ConnectCode/index.vue"),
+		meta: {
+			layout: "main",
+			title: "连接码连接",
+		},
+	},
+
+	{
+		path: "/stream/:deviceId",
+		name: "stream",
+		component: () => import("@/views/Stream/index.vue"),
+		meta: {
+			layout: "bare",
+			title: "串流中",
+		},
+	},
+
+	{
+		path: "/settings/:section?",
+		name: "settings",
+		component: () => import("@/views/Settings/index.vue"),
+		meta: {
+			layout: "main",
+			title: "设置",
+		},
+	},
+
+	{
+		path: "/installer",
+		name: "installer",
+		component: () => import("@/views/Installer/index.vue"),
+		meta: {
+			layout: "installer",
+			title: "DeskLink 安装程序",
+		},
+	},
+
+	{
+		path: "/uninstaller",
+		name: "uninstaller",
+		component: () => import("@/views/Uninstaller/index.vue"),
+		meta: {
+			layout: "installer",
+			title: "卸载 DeskLink",
+		},
+	},
+];
+
+export const router = createRouter({
+	history: createWebHashHistory(),
+	routes: ROUTES,
+});
+
+router.afterEach((to, from) => {
+	if (to.name !== from.name) {
+		prototypeState.viewState = "success";
+	}
+});

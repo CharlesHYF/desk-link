@@ -1,0 +1,144 @@
+.ch-btn {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: var(--ch-control-h);
+	padding: 0 18px;
+	border: 1px solid transparent;
+	border-radius: var(--ch-radius);
+	font-size: var(--ch-font-size);
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background var(--ch-d) var(--ch-ease),
+		color var(--ch-d) var(--ch-ease),
+		border-color var(--ch-d) var(--ch-ease),
+		box-shadow var(--ch-d) var(--ch-ease),
+		transform var(--ch-d-spring) var(--ch-spring),
+		border-radius var(--ch-d) var(--ch-ease);
+	will-change: transform;
+}
+.ch-btn:active:not(:disabled) {
+	transform: scale(0.96);
+	transition-duration: 90ms;
+}
+.ch-btn.is-success {
+	background: var(--ch-success);
+	color: #fff;
+	border-color: transparent;
+}
+.ch-btn__ok {
+	display: flex;
+}
+.ch-btn__ok svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-btn:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.ch-btn.is-loading {
+	cursor: progress;
+	opacity: 0.85;
+}
+.ch-btn--primary {
+	background: var(--ch-primary);
+	color: var(--ch-on-primary);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.18),
+		var(--ch-shadow-sm);
+}
+.ch-btn--primary:hover:not(:disabled) {
+	background: var(--ch-primary-hover);
+}
+.ch-btn--primary:active:not(:disabled) {
+	background: var(--ch-primary-active);
+}
+.ch-btn--secondary {
+	background: var(--ch-surface);
+	color: var(--ch-text);
+	border-color: var(--ch-border);
+	box-shadow: var(--ch-shadow-sm);
+}
+.ch-btn--secondary:hover:not(:disabled) {
+	border-color: var(--ch-border-strong);
+	background: var(--ch-surface-2);
+}
+.ch-btn--soft {
+	background: var(--ch-primary-soft);
+	color: var(--ch-primary);
+}
+.ch-btn--soft:hover:not(:disabled) {
+	background: var(--ch-primary-soft-hover);
+}
+.ch-btn--ghost {
+	background: transparent;
+	color: var(--ch-text);
+}
+.ch-btn--ghost:hover:not(:disabled) {
+	background: var(--ch-surface-2);
+}
+.ch-btn--danger {
+	background: var(--ch-danger);
+	color: #fff;
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.18),
+		var(--ch-shadow-sm);
+}
+.ch-btn--danger:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--ch-danger) 86%, #000);
+}
+.ch-btn--sm {
+	height: calc(var(--ch-control-h) - 8px);
+	padding: 0 12px;
+	font-size: 13px;
+	border-radius: var(--ch-radius-sm);
+}
+.ch-btn--lg {
+	height: calc(var(--ch-control-h) + 8px);
+	padding: 0 24px;
+	font-size: 15px;
+}
+.ch-btn.is-icon {
+	padding: 0;
+	width: var(--ch-control-h);
+}
+.ch-btn.is-block {
+	display: flex;
+	width: 100%;
+}
+.ch-btn__fx {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+}
+.ch-btn__label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.ch-ripple {
+	position: absolute;
+	border-radius: 50%;
+	background: currentColor;
+	opacity: 0.22;
+	transform: translate(-50%, -50%) scale(0);
+	animation: ch-ripple calc(650ms * var(--ch-speed)) var(--ch-ease) forwards;
+}
+.ch-btn .ch-pending {
+	background: currentColor;
+	opacity: 0.5;
+}

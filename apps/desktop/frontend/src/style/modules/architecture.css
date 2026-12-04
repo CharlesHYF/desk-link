@@ -1,0 +1,97 @@
+.ch-architecture {
+	min-height: 240px;
+}
+.ch-architecture__group {
+	--dg-node-fill: transparent;
+}
+.ch-architecture__group-body {
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease-out);
+}
+.ch-diagram.is-in .ch-architecture__group-body {
+	opacity: 1;
+}
+.ch-architecture__group-fill {
+	fill: color-mix(in oklch, var(--ch-surface-2) 72%, transparent);
+	stroke: none;
+}
+.ch-diagram.is-sketch .ch-architecture__group-fill {
+	fill: transparent;
+}
+.ch-architecture__group-stroke {
+	fill: none;
+	stroke: var(--dg-stroke);
+	stroke-width: 1.5px;
+	stroke-dasharray: 5 5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-diagram.is-sketch .ch-architecture__group-stroke {
+	stroke-width: 1.2px;
+	stroke-dasharray: 6 6;
+}
+.ch-architecture__group.is-selected .ch-architecture__group-stroke {
+	stroke: var(--ch-primary);
+}
+.ch-architecture__group-title {
+	fill: var(--ch-text-2);
+	font-family: var(--dg-font);
+	font-size: 13px;
+	font-weight: 600;
+	pointer-events: none;
+}
+.ch-diagram.is-sketch .ch-architecture__group-title {
+	font-size: 15px;
+	font-weight: 400;
+}
+.ch-architecture__icon {
+	color: var(--dg-node-stroke);
+}
+.ch-architecture__icon path {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6px;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-architecture__name {
+	font-weight: 600;
+}
+.ch-diagram.is-sketch .ch-architecture__name {
+	font-weight: 400;
+}
+.ch-architecture__desc {
+	fill: var(--ch-text-3);
+	font-family: var(--dg-font);
+	font-size: 11px;
+	text-anchor: middle;
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-diagram.is-sketch .ch-architecture__desc {
+	font-size: 13px;
+}
+.ch-architecture__toolbar-sep {
+	flex: none;
+	width: 1px;
+	height: 20px;
+	margin: 0 4px;
+	background: var(--ch-border);
+}
+.ch-diagram__edge.is-animated .ch-diagram__edge-line {
+	stroke-dasharray: 6 7;
+	animation: ch-architecture-flow 0.9s linear infinite;
+}
+[data-ch-motion="off"] .ch-diagram__edge.is-animated .ch-diagram__edge-line {
+	animation: none;
+}
+@keyframes ch-architecture-flow {
+	to {
+		stroke-dashoffset: -13;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.ch-diagram__edge.is-animated .ch-diagram__edge-line {
+		animation: none;
+	}
+}

@@ -1,0 +1,61 @@
+# --- 编译与构建 ---
+# Wails v3 的 build/ 目录存放打包配置，只忽略仓库根的 build/ 与各处的 bin/
+/build/
+bin/
+dist/
+out/
+*.class
+*.jar
+*.war
+*.exe
+*.dll
+
+# --- 依赖 ---
+node_modules/
+.pnpm-store/
+vendor/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyc
+*.egg-info/
+.venv/
+.venv-brand/
+venv/
+
+# --- Go ---
+*.test
+*.out
+
+# --- 环境与 IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- AI 工具残留 ---
+.superpower/
+.claude/
+.cursor/
+.codex/
+.agents/
+.opencode/
+
+# --- 操作系统 ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.lnk
+
+# --- 日志 ---
+*.log
+logs/
+
+# --- 运行时 ---
+.env
+.env.local
+.env.*.local
+*.pid
+coverage/

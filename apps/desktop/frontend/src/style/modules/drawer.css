@@ -1,0 +1,132 @@
+.ch-drawer {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	color: var(--ch-text);
+	transition: opacity var(--ch-d-slow) var(--ch-ease);
+}
+.ch-drawer__overlay {
+	position: absolute;
+	inset: 0;
+	background: var(--ch-overlay);
+	backdrop-filter: blur(3px);
+}
+.ch-drawer__panel {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-lg);
+	transition: transform var(--ch-d-slow) var(--ch-ease);
+}
+.ch-drawer--right .ch-drawer__panel {
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: min(var(--size, 380px), calc(100vw - 40px));
+	border-left: 1px solid var(--ch-border);
+}
+.ch-drawer--left .ch-drawer__panel {
+	top: 0;
+	left: 0;
+	bottom: 0;
+	width: min(var(--size, 380px), calc(100vw - 40px));
+	border-right: 1px solid var(--ch-border);
+}
+.ch-drawer--bottom .ch-drawer__panel {
+	left: 0;
+	right: 0;
+	bottom: 0;
+	max-height: 88vh;
+	border-radius: var(--ch-radius-lg) var(--ch-radius-lg) 0 0;
+	padding-bottom: env(safe-area-inset-bottom);
+}
+.ch-drawer-enter-from,
+.ch-drawer-leave-to {
+	opacity: 0;
+}
+.ch-drawer-enter-from.ch-drawer--right .ch-drawer__panel,
+.ch-drawer-leave-to.ch-drawer--right .ch-drawer__panel {
+	transform: translateX(100%);
+}
+.ch-drawer-enter-from.ch-drawer--left .ch-drawer__panel,
+.ch-drawer-leave-to.ch-drawer--left .ch-drawer__panel {
+	transform: translateX(-100%);
+}
+.ch-drawer-enter-from.ch-drawer--bottom .ch-drawer__panel,
+.ch-drawer-leave-to.ch-drawer--bottom .ch-drawer__panel {
+	transform: translateY(100%);
+}
+.ch-drawer__grip {
+	display: flex;
+	justify-content: center;
+	padding: 10px 0 2px;
+	cursor: grab;
+	touch-action: none;
+}
+.ch-drawer__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 20px;
+	border-bottom: 1px solid var(--ch-border);
+}
+.ch-drawer--bottom .ch-drawer__head {
+	padding-top: 8px;
+	touch-action: none;
+}
+.ch-drawer__title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+}
+.ch-drawer__body {
+	flex: 1;
+	overflow: auto;
+	padding: 20px;
+}
+.ch-drawer__foot {
+	display: flex;
+	gap: 8px;
+	padding: 14px 20px;
+	border-top: 1px solid var(--ch-border);
+}
+.ch-drawer__foot > * {
+	flex: 1;
+}
+
+.ch-icon-btn {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	background: transparent;
+	color: var(--ch-text-3);
+	cursor: pointer;
+	transition:
+		background var(--ch-d-fast),
+		color var(--ch-d-fast),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-icon-btn:hover {
+	background: var(--ch-surface-2);
+	color: var(--ch-text);
+}
+.ch-icon-btn:active {
+	transform: scale(0.9);
+}
+.ch-icon-btn svg {
+	width: 16px;
+	height: 16px;
+}
+@media (pointer: coarse) {
+	.ch-icon-btn {
+		width: 40px;
+		height: 40px;
+	}
+}

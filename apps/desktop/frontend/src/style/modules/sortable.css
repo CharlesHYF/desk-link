@@ -1,0 +1,111 @@
+ch-sortable,
+.ch-sortable {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 40px;
+	border-radius: var(--ch-radius);
+	transition:
+		background var(--ch-d) var(--ch-ease),
+		box-shadow var(--ch-d);
+}
+ch-sortable[layout="grid"],
+.ch-sortable.is-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	gap: 10px;
+}
+ch-sortable > *,
+.ch-sortable > * {
+	touch-action: none;
+	cursor: grab;
+}
+ch-sortable[handle] > *,
+.ch-sortable.has-handle > * {
+	touch-action: auto;
+	cursor: auto;
+}
+ch-sortable [data-handle],
+.ch-sortable [data-handle] {
+	touch-action: none;
+	cursor: grab;
+}
+ch-sortable.is-over,
+.ch-sortable.is-over {
+	background: color-mix(in oklch, var(--ch-primary) 6%, transparent);
+	box-shadow: 0 0 0 2px color-mix(in oklch, var(--ch-primary) 30%, transparent);
+}
+.is-placeholder {
+	opacity: 0.3;
+	filter: grayscale(0.4);
+}
+.ch-sortable__ghost {
+	position: fixed;
+	z-index: 2100;
+	margin: 0 !important;
+	pointer-events: none;
+	overflow: hidden;
+	box-shadow: var(--ch-shadow-lg) !important;
+	transition:
+		transform 0s,
+		rotate var(--ch-d-spring) var(--ch-spring),
+		scale var(--ch-d-spring) var(--ch-spring);
+}
+.ch-sortable__ghost.is-lift {
+	scale: 1.03;
+}
+.ch-sortable__ghost.is-drop {
+	transition:
+		transform var(--ch-d) var(--ch-ease),
+		rotate var(--ch-d) var(--ch-ease),
+		scale var(--ch-d) var(--ch-ease);
+}
+body.ch-dragging,
+body.ch-dragging * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+.ch-dnd-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface);
+	font-size: 14px;
+}
+.ch-dnd-item [data-handle] {
+	display: flex;
+	color: var(--ch-text-3);
+}
+.ch-dnd-item [data-handle] svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-dnd-item small {
+	margin-left: auto;
+	color: var(--ch-text-3);
+	font-size: 12px;
+}
+.ch-dnd-img {
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface-2);
+}
+.ch-dnd-img img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	pointer-events: none;
+	border-radius: inherit;
+}
+.ch-kanban__col ch-sortable,
+.ch-kanban__col .ch-sortable {
+	flex: 1;
+	min-height: 60px;
+	padding: 2px;
+	margin: -2px;
+}
