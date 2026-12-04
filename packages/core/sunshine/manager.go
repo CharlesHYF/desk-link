@@ -1,0 +1,451 @@
+// 启动、停止并检查 DeskLink 自有 Sunshine 子进程的健康状态
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package sunshine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
+)
+
+// 启动与停止的默认等待时间。
+const (
+	defaultStartTimeout = 30 * time.Second
+	defaultStopTimeout  = 10 * time.Second
+)
+
+// healthPollInterval 是启动期间轮询 serverinfo 的间隔。
+const healthPollInterval = 200 * time.Millisecond
+
+// healthRequestTimeout 是单次健康检查请求的超时。
+const healthRequestTimeout = 2 * time.Second
+
+// killWaitTimeout 是强制结束进程后等待其退出的上限。
+const killWaitTimeout = 5 * time.Second
+
+// outputTailBytes 是保留的子进程输出尾部大小，用于启动失败时给出原因。
+const outputTailBytes = 4096
+
+// Options 是 Manager 的构造参数。
+type Options struct {
+	// BinaryPath 是 Sunshine 可执行文件的绝对路径。
+	BinaryPath string
+	// ConfigDir 是独立配置目录，规则见 NewLayout。
+	ConfigDir string
+	// StartTimeout 为 0 时使用默认 30 秒。
+	StartTimeout time.Duration
+	// StopTimeout 为 0 时使用默认 10 秒。
+	StopTimeout time.Duration
+	// IsPortSetFree 为 nil 时使用 IsPortSetFree。
+	IsPortSetFree func(ports.PortSet) bool
+}
+
+// Manager 管理一个 Sunshine 子进程。
+type Manager struct {
+	options Options
+	layout  Layout
+	mutex   sync.Mutex
+	current *runningInstance
+}
+
+// runningInstance 是一次启动产生的进程与连接信息。
+type runningInstance struct {
+	command  *exec.Cmd
+	done     chan struct{}
+	output   *tailBuffer
+	portSet  ports.PortSet
+	instance Instance
+}
+
+// tailBuffer 只保留写入内容的尾部，并发安全。
+type tailBuffer struct {
+	mutex   sync.Mutex
+	content []byte
+}
+
+// Write 追加内容并丢弃超出上限的头部。
+func (buffer *tailBuffer) Write(content []byte) (int, error) {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+
+	buffer.content = append(buffer.content, content...)
+
+	if len(buffer.content) > outputTailBytes {
+		buffer.content = buffer.content[len(buffer.content)-outputTailBytes:]
+	}
+
+	return len(content), nil
+}
+
+// String 返回当前保留的内容。
+func (buffer *tailBuffer) String() string {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+
+	return strings.TrimSpace(string(buffer.content))
+}
+
+// NewManager 校验二进制与配置目录后创建 Manager，不会启动进程。
+func NewManager(options Options) (*Manager, error) {
+	if options.BinaryPath == "" || !filepath.IsAbs(options.BinaryPath) {
+		return nil, fmt.Errorf("二进制路径需要绝对路径 %q: %w", options.BinaryPath, ErrBinaryInvalid)
+	}
+
+	info, err := os.Stat(options.BinaryPath)
+
+	if err != nil {
+		return nil, fmt.Errorf("读取二进制失败 %s: %w: %w", options.BinaryPath, err, ErrBinaryInvalid)
+	}
+
+	if info.IsDir() {
+		return nil, fmt.Errorf("二进制路径是目录 %s: %w", options.BinaryPath, ErrBinaryInvalid)
+	}
+
+	layout, err := NewLayout(options.ConfigDir)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if options.StartTimeout <= 0 {
+		options.StartTimeout = defaultStartTimeout
+	}
+
+	if options.StopTimeout <= 0 {
+		options.StopTimeout = defaultStopTimeout
+	}
+
+	if options.IsPortSetFree == nil {
+		options.IsPortSetFree = IsPortSetFree
+	}
+
+	return &Manager{
+		options: options,
+		layout:  layout,
+	}, nil
+}
+
+// Layout 返回实例的配置目录布局。
+func (manager *Manager) Layout() Layout {
+	return manager.layout
+}
+
+// Start 选择端口、写入配置与凭据、启动进程并等待健康检查通过，返回实际使用的端口组。
+func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
+	manager.mutex.Lock()
+	defer manager.mutex.Unlock()
+
+	if manager.current != nil && !manager.current.isExited() {
+		return ports.PortSet{}, ErrAlreadyRunning
+	}
+
+	manager.current = nil
+
+	instance, err := manager.layout.LoadOrCreateInstance()
+
+	if err != nil {
+		return ports.PortSet{}, err
+	}
+
+	portSet, err := ports.SelectPortSet(instance.LastBase, manager.options.IsPortSetFree)
+
+	if err != nil {
+		return ports.PortSet{}, fmt.Errorf("选择端口组失败: %w", err)
+	}
+
+	if err := manager.layout.WriteConfig(portSet.Base); err != nil {
+		return ports.PortSet{}, err
+	}
+
+	if err := manager.writeCredentials(ctx, instance); err != nil {
+		return ports.PortSet{}, err
+	}
+
+	started, err := manager.spawn(portSet, instance)
+
+	if err != nil {
+		return ports.PortSet{}, err
+	}
+
+	if err := manager.waitHealthy(ctx, started); err != nil {
+		return ports.PortSet{}, err
+	}
+
+	if instance.LastBase != portSet.Base {
+		instance.LastBase = portSet.Base
+
+		if err := manager.layout.SaveInstance(instance); err != nil {
+			abortProcess(started)
+
+			return ports.PortSet{}, err
+		}
+	}
+
+	manager.current = started
+
+	return portSet, nil
+}
+
+// Stop 停止自己启动的子进程：Windows 直接结束，其他系统先发 SIGTERM，超时再强制结束。
+func (manager *Manager) Stop(ctx context.Context) error {
+	manager.mutex.Lock()
+	defer manager.mutex.Unlock()
+
+	if manager.current == nil {
+		return ErrNotRunning
+	}
+
+	stopping := manager.current
+	manager.current = nil
+
+	if stopping.isExited() {
+		return nil
+	}
+
+	return stopProcess(ctx, stopping, manager.options.StopTimeout)
+}
+
+// CheckHealth 检查进程仍在运行且 serverinfo 返回 200。
+func (manager *Manager) CheckHealth(ctx context.Context) error {
+	running, err := manager.getCurrent()
+
+	if err != nil {
+		return err
+	}
+
+	if running.isExited() {
+		return fmt.Errorf("%w: %s", ErrProcessExited, running.output.String())
+	}
+
+	client := NewClientForPorts(manager.layout, running.instance, running.portSet)
+
+	checkCtx, cancel := context.WithTimeout(ctx, healthRequestTimeout)
+	defer cancel()
+
+	if _, err := client.GetServerInfo(checkCtx); err != nil {
+		return fmt.Errorf("%w: %w", ErrUnhealthy, err)
+	}
+
+	return nil
+}
+
+// IsRunning 返回子进程是否仍在运行。
+func (manager *Manager) IsRunning() bool {
+	running, err := manager.getCurrent()
+
+	return err == nil && !running.isExited()
+}
+
+// PortSet 返回运行中实例使用的端口组，没有运行时第二个返回值为 false。
+func (manager *Manager) PortSet() (ports.PortSet, bool) {
+	running, err := manager.getCurrent()
+
+	if err != nil || running.isExited() {
+		return ports.PortSet{}, false
+	}
+
+	return running.portSet, true
+}
+
+// NewClient 返回访问运行中实例的接口客户端。
+func (manager *Manager) NewClient() (*Client, error) {
+	running, err := manager.getCurrent()
+
+	if err != nil {
+		return nil, err
+	}
+
+	if running.isExited() {
+		return nil, ErrProcessExited
+	}
+
+	return NewClientForPorts(manager.layout, running.instance, running.portSet), nil
+}
+
+// getCurrent 在锁内读取当前实例，没有时返回 ErrNotRunning。
+func (manager *Manager) getCurrent() (*runningInstance, error) {
+	manager.mutex.Lock()
+	defer manager.mutex.Unlock()
+
+	if manager.current == nil {
+		return nil, ErrNotRunning
+	}
+
+	return manager.current, nil
+}
+
+// writeCredentials 执行 sunshine <配置文件> --creds <用户名> <密码>，把凭据写入独立状态文件。
+func (manager *Manager) writeCredentials(ctx context.Context, instance Instance) error {
+	command := exec.CommandContext(ctx, manager.options.BinaryPath, manager.layout.ConfigFile(), "--creds", instance.Username, instance.Password)
+	command.Dir = manager.layout.ConfigDir()
+	command.Env = manager.buildEnvironment()
+
+	output, err := command.CombinedOutput()
+
+	if err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("写入 Sunshine 凭据被中断: %w", ctx.Err())
+		}
+
+		message := strings.ReplaceAll(strings.TrimSpace(string(output)), instance.Password, "***")
+
+		return fmt.Errorf("%w: %w: %s", ErrCredentialsFailed, err, message)
+	}
+
+	return nil
+}
+
+// spawn 启动 Sunshine 子进程并开始监听其退出。
+func (manager *Manager) spawn(portSet ports.PortSet, instance Instance) (*runningInstance, error) {
+	command := exec.Command(manager.options.BinaryPath, manager.layout.ConfigFile())
+	command.Dir = manager.layout.ConfigDir()
+	command.Env = manager.buildEnvironment()
+
+	output := &tailBuffer{}
+	command.Stdout = output
+	command.Stderr = output
+
+	if err := command.Start(); err != nil {
+		return nil, fmt.Errorf("启动 Sunshine 失败: %w", err)
+	}
+
+	started := &runningInstance{
+		command:  command,
+		done:     make(chan struct{}),
+		output:   output,
+		portSet:  portSet,
+		instance: instance,
+	}
+
+	go func() {
+		_ = command.Wait()
+
+		close(started.done)
+	}()
+
+	return started, nil
+}
+
+// buildEnvironment 在继承环境上把 HOME 与 XDG 目录重定向到配置目录，避免读写用户自己的 Sunshine 目录。
+func (manager *Manager) buildEnvironment() []string {
+	home := manager.layout.HomeDir()
+
+	overrides := []string{
+		"HOME=" + home,
+		"USERPROFILE=" + home,
+		"APPDATA=" + home,
+		"LOCALAPPDATA=" + home,
+		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+		"XDG_DATA_HOME=" + filepath.Join(home, ".local", "share"),
+		"XDG_STATE_HOME=" + filepath.Join(home, ".local", "state"),
+		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"),
+	}
+
+	return append(os.Environ(), overrides...)
+}
+
+// waitHealthy 轮询 serverinfo 直到通过；进程提前退出或超时时结束进程并返回错误。
+func (manager *Manager) waitHealthy(ctx context.Context, started *runningInstance) error {
+	startCtx, cancel := context.WithTimeout(ctx, manager.options.StartTimeout)
+	defer cancel()
+
+	client := NewClientForPorts(manager.layout, started.instance, started.portSet)
+	ticker := time.NewTicker(healthPollInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-started.done:
+			return fmt.Errorf("%w: %s", ErrProcessExited, started.output.String())
+		case <-startCtx.Done():
+			abortProcess(started)
+
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+
+			return fmt.Errorf("%w: %s", ErrStartTimeout, started.output.String())
+		case <-ticker.C:
+			requestCtx, requestCancel := context.WithTimeout(startCtx, healthRequestTimeout)
+			_, err := client.GetServerInfo(requestCtx)
+
+			requestCancel()
+
+			if err == nil {
+				return nil
+			}
+		}
+	}
+}
+
+// isExited 判断子进程是否已退出。
+func (running *runningInstance) isExited() bool {
+	select {
+	case <-running.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// stopProcess 请求进程退出，超过 stopTimeout 或 ctx 取消后强制结束。
+func stopProcess(ctx context.Context, running *runningInstance, stopTimeout time.Duration) error {
+	if err := requestExit(running.command.Process); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return killProcess(running)
+	}
+
+	timer := time.NewTimer(stopTimeout)
+	defer timer.Stop()
+
+	select {
+	case <-running.done:
+		return nil
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+
+	return killProcess(running)
+}
+
+// requestExit 请求进程退出：Windows 没有 SIGTERM，直接结束进程。
+func requestExit(process *os.Process) error {
+	if runtime.GOOS == "windows" {
+		return process.Kill()
+	}
+
+	return process.Signal(syscall.SIGTERM)
+}
+
+// abortProcess 启动失败时强制结束进程并等待其退出。
+func abortProcess(running *runningInstance) {
+	_ = killProcess(running)
+}
+
+// killProcess 强制结束进程并最多等待 killWaitTimeout。
+func killProcess(running *runningInstance) error {
+	if err := running.command.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return fmt.Errorf("强制结束 Sunshine 失败: %w", err)
+	}
+
+	timer := time.NewTimer(killWaitTimeout)
+	defer timer.Stop()
+
+	select {
+	case <-running.done:
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("强制结束后进程仍未退出: %w", ErrProcessExited)
+	}
+}
