@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "fba0ffab7ec654d0403d68f2746cbfdfa3846049",
+ "base_sha": "06a6359569e2d4ba7518c3bb6e560d546497f686",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f60877e2-bb51-4bb4-8423-dacf94e9ec01",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T1:fba0ffab7ec6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "bdb63f4dcc73b10da3678ab273cc1f1e75a1ad483a61b5ba60a4487936b4fca5",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3046431190/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 06a6359569e2d4ba7518c3bb6e560d546497f686..fba0ffab7ec654d0403d68f2746cbfdfa3846049",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a023dbdef74c34e1ff1fd9e39cfb9505258ad2a68b0b5352fe20cacb7b35e30d",
+   "output_tail": " apps/installer/internal/progress/progress.go      | 123 ++++++\n apps/installer/internal/progress/progress_test.go |  78 ++++\n docs/modules/installer/layout.md                  | 140 +++++++\n docs/modules/installer/overview.md                |  13 +\n docs/modules/installer/payload.md                 | 138 +++++++\n test_cases/installer/unit/layout_test_cases.md    |  37 ++\n test_cases/installer/unit/payload_test_cases.md   |  55 +++\n 20 files changed, 3286 insertions(+)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b89505f69b5f3ecd66892306ddabd72c50c4c4c2b4aa73cd7272d7d91135d876",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1405785598/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "6c4948102f5ae3377ea165e29a39d2bee07dc51729dc227945f026ae726eeb4c",
+   "output_tail": "    zz_probe_test.go:111: component {ID:sunshine Name:Sunshine Version: License:GPL-3.0 LicenseFile:}\n    zz_probe_test.go:111: component {ID:moonlight Name:Moonlight Version: License:GPL-3.0 LicenseFile:}\n--- PASS: TestProbeHiddenFiles (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/installer/cmd/desklink-bundle\t0.745s\nFAIL\n\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 302,
+   "description": "resolveComponentLicense 在显式传入的 -sunshine-license / -moonlight-license 路径不存在时，会退回到组件目录中查找；找不到就返回空串，组件不登记许可文件，命令仍以退出码 0 成功。参数拼错时生成的组件包会缺少 Moonlight/Sunshine 许可，而 PRD 3.1 Windows 安装第 2 条要求许可页展示所含组件及各自的许可。显式指定的路径不存在时应返回错误，并按缺项列出。",
+   "evidence": "探测 TestProbeSpecifiedLicenseMissing(verify_probe/test_probe_verify.py)：MoonlightLicense 指向不存在的文件，buildBundle 返回 err=<nil>，随后 LicenseText(moonlight) 返回 '组件没有许可文件: moonlight'，输出 PROBE-FAIL。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 341,
+   "description": "Sunshine/Moonlight 的组件许可文件和版本号都是可选项（未传 -sunshine-version、-moonlight-version、组件许可时仍成功出包，Version 与 LicenseFile 为空），payload.Open 也接受 LicenseFile 为空的组件。子任务说明的必需文件清单不含这些项，所以不算违反方案；但 PRD 要求列出各组件的许可，建议在 release 构建时把组件许可和版本设为必填。",
+   "evidence": "探测 TestProbeNoComponentLicenses：未提供任何组件许可时 err=<nil>；TestProbeHiddenFiles 输出 component {ID:sunshine ... Version: License:GPL-3.0 LicenseFile:}。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 152,
+   "description": "NormalizeInstallDir 拒绝网络路径，IsOwnedDir 却对 UNC 路径 \\\\server\\share\\DeskLink 返回 true，两者判定口径不一致。IsOwnedDir 是卸载时删除目录前的所有权判断，建议同样拒绝 \\\\ 开头的路径。",
+   "evidence": "探测 TestProbeOwnedDirUNC 输出：IsOwnedDir(UNC DeskLink)=true。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 265,
+   "description": "collectDirSources 会把组件目录里的全部普通文件打包，包括 .DS_Store 这类系统隐藏文件，随后安装到用户机器上。",
+   "evidence": "探测 TestProbeHiddenFiles 输出：file sunshine/.DS_Store comp=sunshine。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/payload/extract.go",
+   "line": 185,
+   "description": "注释写'压缩数据读取失败只可能来自压缩包损坏'，但用 os.DirFS 打开组件包时，底层文件 I/O 错误同样会走到这个分支，并被归类为 ErrChecksumMismatch。注释的说法不准确，错误分类可能误导排查。",
+   "evidence": "代码阅读：Bundle 可由任意 fs.FS 打开(payload.go:47)，zipFile.Open 读取的是底层 ReaderAt。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/payload/extract.go",
+   "line": 98,
+   "description": "Extract 返回的路径列表只包含文件，不包含解压时新建的 sunshine/、moonlight/、licenses/ 目录。调用方按列表回滚后会留下空目录。模块文档 payload.md:100 已说明这一行为，T3 回滚时需要另行清理。",
+   "evidence": "探测 TestProbeExtractReturnsDirs：按返回列表删除文件后仍残留 DeskLink、DeskLink/licenses、DeskLink/moonlight、DeskLink/sunshine。"
+  }
+ ],
+ "created_at": "2026-12-04T07:22:58Z"
+}
