@@ -15,6 +15,7 @@ apps/installer/
   cmd/desklink-setup/main.go   安装器入口，创建 Wails 应用与窗口
   internal/ui/ui.go            用 go:embed 内嵌页面文件
   internal/ui/index.html       占位页面
+  internal/winsys/             Windows 系统适配层，见 winsys.md
 ```
 
 ## 安装器窗口
@@ -53,3 +54,6 @@ apps/installer/
 ```
 
 详见 `layout.md`（layout 与 progress）与 `payload.md`（payload 与 desklink-bundle）。
+
+## Windows 系统适配层
+安装与卸载引擎通过 `internal/winsys` 的接口操作服务、防火墙、注册表、快捷方式、进程与文件权限，真实实现只在 Windows 编译，引擎测试使用 `winsysfake`。接口、行为与测试见 `docs/modules/installer/winsys.md`，用例见 `test_cases/installer/unit/winsys_test_cases.md`。
