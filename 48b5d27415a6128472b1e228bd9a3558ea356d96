@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "48b5d27415a6128472b1e228bd9a3558ea356d96",
+ "base_sha": "df258538f581055911355a90de2cb438e66ba587",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f0008b09-5b83-473c-a78e-9b07eb1e1cc9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T1:48b5d27415a6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "061c42bb7a5c2e0d62a1b3ff49757aa659b92df8f5af5244a142991c70bf4406",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-713985377/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat df258538f581055911355a90de2cb438e66ba587..48b5d27415a6128472b1e228bd9a3558ea356d96",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0da6e865d9c967e29157974565458f0304a5585e1758f85cdbabfe40b69d3aa7",
+   "output_tail": " apps/installer/internal/progress/progress.go      | 123 ++++++\n apps/installer/internal/progress/progress_test.go |  78 ++++\n docs/modules/installer/layout.md                  | 140 +++++++\n docs/modules/installer/overview.md                |  13 +\n docs/modules/installer/payload.md                 | 138 +++++++\n test_cases/installer/unit/layout_test_cases.md    |  37 ++\n test_cases/installer/unit/payload_test_cases.md   |  55 +++\n 22 files changed, 3295 insertions(+), 9 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local 2>&1 | tail -40; echo EXIT=${pipestatus[1]}",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b16b06d836ae6593d76f4fb89cb35ce7094ee1dc3f9ef1a0e9157b7ecc3284c5",
+   "output_tail": "=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。\nEXIT="
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py; echo EXIT=$?",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d0a2f2e13c7e24cc847dab789b6485c7a7665a08a94810b31f0d5ab93fe0b762",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/payload\t1.612s\n=== RUN   TestProbeMissingSpecifiedLicenseIsSilent\n    zz_probe_test.go:20: buildBundle err=<nil>\n    zz_probe_test.go:30: LicenseText(sunshine) err=组件没有许可文件: sunshine\n--- PASS: TestProbeMissingSpecifiedLicenseIsSilent (0.01s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/cmd/desklink-bundle\t1.219s\nEXIT=0"
+  },
+  {
+   "cmd": "make verify 2>&1 | grep -v \"ld: warning\" | tail -15; echo EXIT=${pipestatus[1]}",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "49a6854464ab463bfbe6ddf9fde62c2587a9c3b083d4aab595752584167d4326",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 89.7% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\nEXIT="
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/payload/extract.go",
+   "line": 81,
+   "description": "Extract 只按字符串校验路径会不会逃出 destDir（validateRelativePath + filepath.Rel），不检查 destDir 下已经存在的子目录是不是符号链接或 junction。MkdirAll、CreateTemp 和 Rename 都会顺着链接走，把文件写到安装目录外面。用户自选的目录（如 D:\\Apps\\DeskLink）普通用户也能写，以管理员身份运行的安装器可能因此被诱导往系统目录写文件。方案只要求拒绝 zip-slip，所以不算违反方案，建议 T3 接入前在 Extract 里对父目录做 Lstat 校验，或先清空目标目录",
+   "evidence": "探测测试 TestProbeExtractFollowsSymlinkedParent（verify_probe/payload_probe_test.go）：destDir/sunshine 是指向 outside 的符号链接，输出 extractErr=<nil>; file written outside destDir=true"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 303,
+   "description": "resolveComponentLicense 在 -sunshine-license / -moonlight-license 指向的文件不存在时不报错，直接回退到组件目录里找，找不到就不登记许可文件。路径写错会生成不带 Sunshine 许可文本的包。docs/prd.md:126 要求欢迎页展示所含组件清单与各自许可，这类包到安装时 LicenseText 只能返回 ErrLicenseMissing",
+   "evidence": "探测测试 TestProbeMissingSpecifiedLicenseIsSilent：SunshineLicense 指向不存在的文件，输出 buildBundle err=<nil>，LicenseText(sunshine) err=组件没有许可文件: sunshine"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 152,
+   "description": "IsOwnedDir 不要求绝对路径，相对路径 \"DeskLink\" 也返回 true。卸载要用它判断能不能删目录，传入相对路径时实际删的是当前工作目录下的目录，判定失去意义。建议和 NormalizeInstallDir 一样先要求绝对路径",
+   "evidence": "探测测试 TestProbeIsOwnedDirRelative 输出：IsOwnedDir(\"DeskLink\")=true"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/unit/payload_test_cases.md",
+   "line": 42,
+   "description": "用例编号重复：EXT-010 同时用于\"翻转压缩数据字节\"和\"ctx 已取消\"两条用例，后面的编号需要顺延",
+   "evidence": "grep -n EXT-010 输出第 41、42 行都是 EXT-010"
+  }
+ ],
+ "created_at": "2026-12-04T07:14:06Z"
+}
