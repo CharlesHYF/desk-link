@@ -156,6 +156,8 @@ RequestSession
 | `Aborted` | 对方已有其他设备的会话，且未超过租约 | "正在被 {另一设备名} 控制" |
 | `Unimplemented` | 连接码或固定密码校验尚未接入 | 后续任务补实现后不再出现 |
 
+`Aborted` 错误附带 `SessionBusyDetail`（`desklink.v1.SessionBusyDetail`）作为 connect 错误详情，字段 `active_client_name` 是占用被控端的控制端名称，控制端据此填入 `ConnectFailure.busy_client_name`，不必解析错误文案。`SessionBusyDetail` 是只增不改的新增消息，旧控制端忽略详情，仍按错误码与文案处理。
+
 对方缺少系统权限的判断（PRD 3.4）依赖权限检测任务，接入后在被控开关检查之后增加，返回 `FailedPrecondition` 并在错误信息里写明缺少的权限；控制端也可以先读 `GetHostInfo` 的 `permissions` 判断。
 
 ## SubmitPairingPin

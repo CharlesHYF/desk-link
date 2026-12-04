@@ -730,6 +730,52 @@ func (x *HeartbeatResponse) GetLeaseSeconds() uint32 {
 	return 0
 }
 
+// SessionBusyDetail 是被控端已有会话时的错误详情，以 connect 错误详情附在 Aborted 错误上。
+type SessionBusyDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 占用被控端的控制端名称
+	ActiveClientName string `protobuf:"bytes,1,opt,name=active_client_name,json=activeClientName,proto3" json:"active_client_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SessionBusyDetail) Reset() {
+	*x = SessionBusyDetail{}
+	mi := &file_desklink_v1_session_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionBusyDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionBusyDetail) ProtoMessage() {}
+
+func (x *SessionBusyDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_session_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionBusyDetail.ProtoReflect.Descriptor instead.
+func (*SessionBusyDetail) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_session_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SessionBusyDetail) GetActiveClientName() string {
+	if x != nil {
+		return x.ActiveClientName
+	}
+	return ""
+}
+
 var File_desklink_v1_session_proto protoreflect.FileDescriptor
 
 const file_desklink_v1_session_proto_rawDesc = "" +
@@ -780,7 +826,9 @@ const file_desklink_v1_session_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"8\n" +
 	"\x11HeartbeatResponse\x12#\n" +
-	"\rlease_seconds\x18\x01 \x01(\rR\fleaseSeconds*\x87\x01\n" +
+	"\rlease_seconds\x18\x01 \x01(\rR\fleaseSeconds\"A\n" +
+	"\x11SessionBusyDetail\x12,\n" +
+	"\x12active_client_name\x18\x01 \x01(\tR\x10activeClientName*\x87\x01\n" +
 	"\n" +
 	"AuthMethod\x12\x1b\n" +
 	"\x17AUTH_METHOD_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -814,7 +862,7 @@ func file_desklink_v1_session_proto_rawDescGZIP() []byte {
 }
 
 var file_desklink_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_desklink_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_desklink_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_desklink_v1_session_proto_goTypes = []any{
 	(AuthMethod)(0),                  // 0: desklink.v1.AuthMethod
 	(QualityPreset)(0),               // 1: desklink.v1.QualityPreset
@@ -830,6 +878,7 @@ var file_desklink_v1_session_proto_goTypes = []any{
 	(*EndSessionResponse)(nil),       // 11: desklink.v1.EndSessionResponse
 	(*HeartbeatRequest)(nil),         // 12: desklink.v1.HeartbeatRequest
 	(*HeartbeatResponse)(nil),        // 13: desklink.v1.HeartbeatResponse
+	(*SessionBusyDetail)(nil),        // 14: desklink.v1.SessionBusyDetail
 }
 var file_desklink_v1_session_proto_depIdxs = []int32{
 	0,  // 0: desklink.v1.RequestSessionRequest.auth_method:type_name -> desklink.v1.AuthMethod
@@ -864,7 +913,7 @@ func file_desklink_v1_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_desklink_v1_session_proto_rawDesc), len(file_desklink_v1_session_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
