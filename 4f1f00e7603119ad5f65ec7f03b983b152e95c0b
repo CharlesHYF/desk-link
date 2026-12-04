@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "4f1f00e7603119ad5f65ec7f03b983b152e95c0b",
+ "base_sha": "5dc73c144b02aabdec76665bb84cf19adfdff151",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:b73c11a7-65ff-4cda-a3b0-a194253d2915",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:sunshine-manager:T1:4f1f00e76031",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "798256293565754a1c58b1b2b79f7bd7d30603de873c1e36778169fcd64c28c2",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3604076172/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5dc73c144b02aabdec76665bb84cf19adfdff151..4f1f00e7603119ad5f65ec7f03b983b152e95c0b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "765907d19eefca53749077e3b0e6eb3a60750a5dc08f36afbdd3f4839a890132",
+   "output_tail": " packages/core/sunshine/layout_test.go       | 282 +++++++++++++++++\n packages/core/sunshine/manager.go           | 451 ++++++++++++++++++++++++++\n packages/core/sunshine/manager_test.go      | 434 +++++++++++++++++++++++++\n packages/core/sunshine/portprobe.go         |  72 +++++\n packages/core/sunshine/sunshine.go          |  53 ++++\n packages/core/sunshine/testutil_test.go     | 108 +++++++\n test_cases/core/unit/sunshine_test_cases.md |  60 ++++\n 16 files changed, 3351 insertions(+), 2 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "693d07af4983fae6fec26819cd02a4fa82c484e7fb85df6a834e1a004e9c7163",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2991495106/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd packages/core && go test ./sunshine -race -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "687b6d9904fdb85e8632ad0b04668c12fc4fe4d26d9e5957a78d748ce469c420",
+   "output_tail": "PASS\nok  \tverifyprobe\t0.821s\n\n...\n----------------------------------------------------------------------\nRan 3 tests in 1.357s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/layout.go",
+   "line": 58,
+   "description": "NewLayout 防误用校验只要求路径里有任意一级目录名以 desklink 开头（不区分大小写）。上级目录名碰巧符合时，用户自己的 Sunshine 配置目录也会被当作独立配置目录接受，起不到\"不读写用户自己的 Sunshine\"的防护作用。实际部署路径由调用方固定传入（PRD 3.1），所以不阻塞。建议改为要求配置目录的末级或倒数第二级是 DeskLink 目录，或把 PRD 规定的两个系统路径列为白名单。",
+   "evidence": "探测 TestProbeLayoutAcceptsUserSunshineDirUnderDesklinkNamedHome 输出：PROBE-CONFIRMED: /Users/desklinkdev/.config/sunshine 被接受为独立配置目录；/home/desklink/.config/sunshine 被接受为独立配置目录"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/client.go",
+   "line": 368,
+   "description": "validateAdminStatus 遇到无法解析为 JSON 的响应体时直接返回 nil。管理接口返回 200 加 HTML（例如前端页面兜底路由或接口路径不对）时，SubmitPin、Unpair 会被当作成功，配对失败的原因因此被掩盖。/api/pin 的响应字段还没有用真实二进制核对，这种宽松处理会让接口不匹配无法被发现。",
+   "evidence": "探测 TestProbeSubmitPinTreatsHTMLAsSuccess：TLS 服务端返回 200 和 <html>login</html>，SubmitPin 返回 nil（PROBE-CONFIRMED: 200 + HTML 响应被 SubmitPin 视为成功）"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager_test.go",
+   "line": 121,
+   "description": "TestStartListensOnlyOnLoopback 名为\"只监听回环\"，实际只断言 127.0.0.1 上的 P 和 P+1 能连上，没有断言非回环地址连不上。而且监听地址由测试替身自己决定，所以这个用例不能证明\"只监听 127.0.0.1\"。用例文档 SUN-038 已注明要等真实 Sunshine 验证，但测试名与断言强度不符。",
+   "evidence": "manager_test.go:132-136 只对 LoopbackHost 做 DialTimeout 并 require.NoError，没有反向断言；fakesunshine_test.go:221-231 按 settings[\"bind_address\"] 监听"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 137,
+   "description": "模块文档的业务流程写着\"超过 StartTimeout 或 ctx 取消 -> 结束进程，ErrStartTimeout\"，但实现里 ctx 取消时返回 ctx.Err()（context.Canceled 或 DeadlineExceeded），不返回 ErrStartTimeout。测试 TestStartHonorsContextCancel 断言的也是 context.DeadlineExceeded。文档与实现不一致。",
+   "evidence": "manager.go:375-377 `if ctx.Err() != nil { return ctx.Err() }`；manager_test.go:258 require.ErrorIs(t, err, context.DeadlineExceeded)"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 380,
+   "description": "启动期间轮询与 CheckHealth 只要求 /serverinfo 返回 status_code=200，没有核对响应来自自己的实例（例如 hostname 为 DeskLink、uniqueid 或 HTTPS 证书）。端口探测与 spawn 之间如果被其他程序抢占了 P，Start 可能把对方的响应当作自己健康。这是低概率竞态。",
+   "evidence": "manager.go:381-388 只判断 GetServerInfo 的 err == nil；client.go:218 只校验 StatusCode"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 2,
+   "description": "本次新增了会执行写操作的管理接口客户端（POST /api/pin、unpair），但压测说明的理由仍写着\"本次只建立工程结构\"，没有同步说明 sunshine 包为什么不适用压测（只是访问本机单实例的库，不对外提供接口）。结论\"不适用\"本身成立，只是理由过期。",
+   "evidence": "git diff 5dc73c1..4f1f00e --stat 中没有 test_cases/stress/README.md；该文件内容仍是工程初始化时的理由"
+  }
+ ],
+ "created_at": "2026-12-04T06:32:02Z"
+}
