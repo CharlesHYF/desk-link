@@ -57,3 +57,6 @@ apps/installer/
 
 ## Windows 系统适配层
 安装与卸载引擎通过 `internal/winsys` 的接口操作服务、防火墙、注册表、快捷方式、进程与文件权限，真实实现只在 Windows 编译，引擎测试使用 `winsysfake`。接口、行为与测试见 `docs/modules/installer/winsys.md`，用例见 `test_cases/installer/unit/winsys_test_cases.md`。
+
+## 安装引擎
+`internal/setup` 实现全新安装、覆盖安装与失败回滚，按 `internal/progress` 的步骤 ID 上报进度，通过 `winsys` 接口操作系统，尚未接入安装器界面。步骤、回滚与错误见 `docs/modules/installer/setup.md`，用例见 `test_cases/installer/unit/setup_test_cases.md`。
