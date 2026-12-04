@@ -1,0 +1,15 @@
+.ch-spinner {
+	display: inline-block;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	animation: ch-spin 0.7s linear infinite;
+}
+.ch-spinner--xs {
+	width: 12px;
+	height: 12px;
+	border-width: 1.5px;
+}

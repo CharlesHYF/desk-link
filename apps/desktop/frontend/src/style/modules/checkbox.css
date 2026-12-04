@@ -1,0 +1,66 @@
+.ch-check {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 32px;
+	color: var(--ch-text);
+	font-size: var(--ch-font-size);
+	cursor: pointer;
+	user-select: none;
+}
+.ch-check__box {
+	position: relative;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	display: grid;
+	place-items: center;
+	border: 1.5px solid var(--ch-border-strong);
+	border-radius: calc(var(--ch-radius-sm) * 0.75);
+	background: var(--ch-surface);
+	transition:
+		background var(--ch-d) var(--ch-ease),
+		border-color var(--ch-d) var(--ch-ease),
+		transform var(--ch-d-spring) var(--ch-spring),
+		box-shadow var(--ch-d-fast);
+}
+.ch-check:hover .ch-check__box {
+	border-color: var(--ch-primary);
+}
+.ch-check:active .ch-check__box {
+	transform: scale(0.85);
+}
+.ch-check.is-checked .ch-check__box,
+.ch-check.is-indeterminate .ch-check__box {
+	background: var(--ch-primary);
+	border-color: var(--ch-primary);
+}
+.ch-check__box svg {
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: var(--ch-on-primary);
+	stroke-width: 2.2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-check__box path {
+	stroke-dasharray: 16;
+	stroke-dashoffset: 16;
+	transition: stroke-dashoffset var(--ch-d) var(--ch-ease);
+}
+.ch-check.is-checked path,
+.ch-check.is-indeterminate path {
+	stroke-dashoffset: 0;
+	transition-delay: calc(60ms * var(--ch-speed));
+}
+.ch-sr:focus-visible + .ch-check__box,
+.ch-sr:focus-visible + .ch-radio__dot {
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-check.is-disabled,
+.ch-radio.is-disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}

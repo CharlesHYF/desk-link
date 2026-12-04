@@ -1,0 +1,66 @@
+.ch-field.is-floating .ch-input {
+	height: calc(var(--ch-control-h) + 12px);
+}
+.ch-field.is-floating .ch-input__el {
+	padding-top: 14px;
+}
+.ch-input__float {
+	position: absolute;
+	left: 13px;
+	top: 50%;
+	transform: translateY(-50%);
+	transform-origin: left center;
+	color: var(--ch-text-3);
+	font-size: var(--ch-font-size);
+	pointer-events: none;
+	transition:
+		transform var(--ch-d) var(--ch-ease),
+		color var(--ch-d);
+}
+.ch-field.is-floating.is-filled .ch-input__float,
+.ch-field.is-floating.is-focused .ch-input__float {
+	transform: translateY(-115%) scale(0.78);
+}
+.ch-field.is-floating.is-focused .ch-input__float {
+	color: var(--ch-primary);
+}
+.ch-field.is-error .ch-input__float {
+	color: var(--ch-danger);
+}
+.ch-field__foot {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 0;
+}
+.ch-field__count {
+	margin-left: auto;
+	font-size: 12px;
+	color: var(--ch-text-3);
+	font-variant-numeric: tabular-nums;
+	transition: color var(--ch-d);
+}
+.ch-field__count.is-near {
+	color: var(--ch-warning);
+}
+.ch-field__count.is-full {
+	color: var(--ch-danger);
+}
+.ch-input--area {
+	height: auto;
+	align-items: stretch;
+	padding: 9px 12px;
+}
+.ch-input--area .ch-input__el {
+	height: auto;
+	min-height: 64px;
+	resize: none;
+	line-height: 1.6;
+	transition: height var(--ch-d) var(--ch-ease);
+}
+.ch-field__extra {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	margin-left: auto;
+}

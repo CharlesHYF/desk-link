@@ -1,0 +1,136 @@
+.ch-pyramid {
+	min-height: 200px;
+	background-color: var(--ch-surface);
+	background-image: none;
+	cursor: default;
+	touch-action: pan-y;
+}
+.ch-pyramid.is-formal {
+	--dg-stroke-width: 1px;
+}
+.ch-pyramid.is-editable .ch-pyramid__level {
+	touch-action: none;
+}
+.ch-pyramid.is-formal .ch-diagram__shape-fill {
+	filter: none;
+}
+.ch-pyramid__shape {
+	transition: transform var(--ch-d) var(--ch-ease-out);
+}
+.ch-pyramid__level:hover .ch-pyramid__shape,
+.ch-pyramid__level.is-selected .ch-pyramid__shape {
+	transform: translateX(4px);
+}
+.ch-pyramid.is-dragging .ch-pyramid__shape {
+	transform: none;
+	transition: none;
+}
+.ch-pyramid__level:hover .ch-diagram__shape-fill {
+	filter: brightness(1.06) saturate(1.08);
+}
+.ch-pyramid__level.is-dash-dashed .ch-diagram__shape-stroke {
+	stroke-dasharray: 6 5;
+}
+.ch-pyramid__level.is-dash-dotted .ch-diagram__shape-stroke {
+	stroke-dasharray: 0.5 4;
+}
+.ch-pyramid.is-dragging .ch-pyramid__level.is-selected {
+	opacity: 0.88;
+}
+.ch-pyramid__hit {
+	fill: transparent;
+}
+.ch-pyramid__label,
+.ch-pyramid__description {
+	font-family: var(--dg-font);
+	pointer-events: none;
+}
+.ch-pyramid__label {
+	fill: var(--ch-text);
+	font-weight: 600;
+	text-anchor: middle;
+	dominant-baseline: central;
+}
+.ch-pyramid__label.is-inverse {
+	fill: var(--ch-on-primary);
+}
+.ch-pyramid__description {
+	fill: var(--ch-text-2);
+	font-size: 13px;
+	dominant-baseline: central;
+	transition: fill var(--ch-d-fast) var(--ch-ease);
+}
+.ch-pyramid__level:hover .ch-pyramid__description,
+.ch-pyramid__level.is-selected .ch-pyramid__description,
+.ch-pyramid__item:hover .ch-pyramid__description {
+	fill: var(--ch-text);
+}
+.ch-pyramid__item-label {
+	fill: var(--ch-text);
+	font-weight: 600;
+}
+.ch-pyramid__leader {
+	fill: none;
+	stroke: var(--ch-border-strong);
+	stroke-width: 1px;
+	stroke-linecap: round;
+	transition: stroke var(--ch-d-fast) var(--ch-ease);
+}
+.ch-pyramid__leader-dot {
+	fill: var(--ch-border-strong);
+	transition: fill var(--ch-d-fast) var(--ch-ease);
+}
+.ch-pyramid__level:hover .ch-pyramid__leader,
+.ch-pyramid__level.is-selected .ch-pyramid__leader {
+	stroke: var(--ch-primary);
+}
+.ch-pyramid__level:hover .ch-pyramid__leader-dot,
+.ch-pyramid__level.is-selected .ch-pyramid__leader-dot {
+	fill: var(--ch-primary);
+}
+.ch-pyramid__marker {
+	fill: var(--dg-node-fill);
+	stroke: var(--dg-node-stroke);
+	stroke-width: 1px;
+}
+.ch-pyramid__list {
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) var(--ch-d-slow);
+}
+.ch-diagram.is-in .ch-pyramid__list {
+	opacity: 1;
+}
+.ch-pyramid__drop {
+	fill: color-mix(in oklch, var(--ch-primary) 7%, transparent);
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	stroke-dasharray: 4 3;
+	opacity: 0;
+	pointer-events: none;
+}
+.ch-pyramid__drop.is-visible {
+	opacity: 1;
+}
+.ch-pyramid.is-sketch .ch-pyramid__label,
+.ch-pyramid.is-sketch .ch-pyramid__item-label {
+	font-weight: 400;
+}
+.ch-pyramid.is-sketch .ch-pyramid__label {
+	paint-order: stroke;
+	stroke: var(--ch-surface);
+	stroke-width: 4px;
+	stroke-linejoin: round;
+}
+.ch-pyramid.is-sketch .ch-pyramid__description {
+	fill: var(--ch-text);
+	font-size: 15px;
+}
+.ch-pyramid.is-sketch .ch-pyramid__leader {
+	stroke: var(--ch-text-3);
+}
+.ch-pyramid.is-sketch .ch-pyramid__leader-dot {
+	fill: var(--ch-text-3);
+}
+.ch-pyramid.is-sketch .ch-pyramid__marker {
+	fill: var(--dg-node-hachure);
+}

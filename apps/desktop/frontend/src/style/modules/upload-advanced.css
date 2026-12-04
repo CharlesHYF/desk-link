@@ -1,0 +1,168 @@
+.ch-upload__btnrow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 12px;
+}
+.ch-upload__btnrow .ch-upload__hint {
+	flex: 1;
+	min-width: 160px;
+}
+.ch-upload__btnrow .ch-btn svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-pics {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	gap: 10px;
+}
+.ch-pic {
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface-2);
+	border: 1px solid var(--ch-border);
+}
+.ch-pic img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	transition:
+		transform var(--ch-d-slow) var(--ch-ease),
+		filter var(--ch-d-slow);
+}
+.ch-pic.is-uploading img {
+	filter: blur(2px) brightness(0.85);
+	transform: scale(1.04);
+}
+.ch-pic__mask {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	background: rgba(0, 0, 0, 0.42);
+	color: #fff;
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease);
+}
+.ch-pic:hover .ch-pic__mask,
+.ch-pic:focus-within .ch-pic__mask {
+	opacity: 1;
+}
+.ch-pic__mask button {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.14);
+	color: #fff;
+	cursor: pointer;
+	transform: translateY(6px);
+	transition:
+		background var(--ch-d-fast),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-pic:hover .ch-pic__mask button {
+	transform: none;
+}
+.ch-pic__mask button:hover {
+	background: rgba(255, 255, 255, 0.28);
+}
+.ch-pic__mask svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-pic__progress {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: #fff;
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.ch-pic__progress .ch-file__bar {
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+	width: auto;
+	height: 3px;
+	border-radius: 3px;
+	background: #fff;
+}
+.ch-pic.is-error {
+	border-color: var(--ch-danger);
+}
+.ch-pic.is-error .ch-pic__progress {
+	background: rgba(229, 72, 77, 0.55);
+	font-size: 12px;
+}
+.ch-pic__add {
+	aspect-ratio: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	border: 1.5px dashed var(--ch-border-strong);
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface);
+	color: var(--ch-text-3);
+	font-size: 12.5px;
+	cursor: pointer;
+	transition:
+		border-color var(--ch-d),
+		color var(--ch-d),
+		background var(--ch-d),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-pic__add:hover,
+.ch-pic__add.is-drag {
+	border-color: var(--ch-primary);
+	color: var(--ch-primary);
+	background: color-mix(in oklch, var(--ch-primary) 4%, var(--ch-surface));
+}
+.ch-pic__add.is-drag {
+	transform: scale(1.04);
+}
+.ch-pic__add:active {
+	transform: scale(0.96);
+	transition-duration: 90ms;
+}
+.ch-pic__add svg {
+	width: 22px;
+	height: 22px;
+}
+@keyframes ch-pic-in {
+	from {
+		opacity: 0;
+		transform: scale(0.82);
+	}
+}
+@keyframes ch-pic-out {
+	to {
+		opacity: 0;
+		transform: scale(0.82);
+	}
+}
+.ch-pic-enter-active {
+	animation: ch-pic-in var(--ch-d-spring) var(--ch-spring) backwards;
+}
+.ch-pic-leave-active {
+	position: absolute;
+	animation: ch-pic-out var(--ch-d) var(--ch-ease) forwards;
+}
+.ch-pic-move {
+	transition: transform var(--ch-d-slow) var(--ch-ease);
+}

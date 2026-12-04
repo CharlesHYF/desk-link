@@ -1,0 +1,157 @@
+:root {
+	--ch-chart-1: var(--ch-primary);
+	--ch-chart-2: #14b8a6;
+	--ch-chart-3: #f59e0b;
+	--ch-chart-4: #ec4899;
+	--ch-chart-5: #8b5cf6;
+	--ch-chart-6: #64748b;
+	--ch-primary: #0168ef;
+	--ch-on-primary: #ffffff;
+	--ch-primary-hover: #045bd2;
+	--ch-primary-active: #004dbb;
+	--ch-primary-soft: color-mix(in oklch, var(--ch-primary) 12%, transparent);
+	--ch-primary-soft-hover: color-mix(in oklch, var(--ch-primary) 20%, transparent);
+	--ch-primary-ring: color-mix(in oklch, var(--ch-primary) 28%, transparent);
+
+	--ch-success: #12a150;
+	--ch-warning: #d98a00;
+	--ch-danger: #e5484d;
+	--ch-info: #3c70c6;
+	--ch-danger-ring: color-mix(in oklch, var(--ch-danger) 26%, transparent);
+	--ch-success-soft: color-mix(in oklch, var(--ch-success) 12%, var(--ch-surface));
+	--ch-warning-soft: color-mix(in oklch, var(--ch-warning) 13%, var(--ch-surface));
+	--ch-danger-soft: color-mix(in oklch, var(--ch-danger) 11%, var(--ch-surface));
+	--ch-info-soft: color-mix(in oklch, var(--ch-info) 11%, var(--ch-surface));
+
+	--ch-bg: #f6f6f3;
+	--ch-surface: #ffffff;
+	--ch-surface-2: #f1f0ec;
+	--ch-surface-3: #e6e5e0;
+	--ch-border: #e4e3dd;
+	--ch-border-strong: #cfcdc6;
+	--ch-text: #18181a;
+	--ch-text-2: #5f5e5a;
+	--ch-text-3: #8f8d87;
+	--ch-overlay: rgba(16, 16, 18, 0.42);
+
+	--ch-radius: 12px;
+	--ch-radius-sm: calc(var(--ch-radius) * 0.66);
+	--ch-radius-lg: calc(var(--ch-radius) * 1.4);
+	--ch-radius-full: 999px;
+
+	--ch-shadow-sm: 0 1px 2px rgba(20, 20, 15, 0.06), 0 1px 1px rgba(20, 20, 15, 0.03);
+	--ch-shadow-md: 0 6px 16px -4px rgba(20, 20, 15, 0.1), 0 2px 4px rgba(20, 20, 15, 0.04);
+	--ch-shadow-lg: 0 24px 48px -12px rgba(20, 20, 15, 0.24), 0 8px 16px -8px rgba(20, 20, 15, 0.1);
+
+	--ch-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+	--ch-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+	--ch-font-size: 14px;
+	--ch-control-h: 40px;
+
+	--ch-speed: 1;
+	--ch-d-fast: calc(180ms * var(--ch-speed));
+	--ch-d: calc(280ms * var(--ch-speed));
+	--ch-d-slow: calc(460ms * var(--ch-speed));
+	--ch-d-spring: calc(620ms * var(--ch-speed));
+	--ch-ease: cubic-bezier(0.32, 0.72, 0, 1);
+	--ch-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--ch-spring: cubic-bezier(0.34, 1.25, 0.64, 1);
+	--ch-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+	:root {
+		--ch-spring: linear(
+			0,
+			0.006,
+			0.025 2.8%,
+			0.101 6.1%,
+			0.539 18.9%,
+			0.721 25.3%,
+			0.849 31.5%,
+			0.937 38.1%,
+			0.968 41.8%,
+			0.991 45.7%,
+			1.006 50.1%,
+			1.015 55%,
+			1.017 63.9%,
+			1.001 85.9%,
+			1
+		);
+		--ch-bounce: linear(
+			0,
+			0.07 2.5%,
+			0.27 5.5%,
+			0.63 10.5%,
+			0.9 15.5%,
+			1.04 20.5%,
+			1.1 25%,
+			1.1 29%,
+			1.07 33%,
+			1.02 39%,
+			0.99 45%,
+			0.98 51%,
+			0.99 60%,
+			1 72%,
+			1
+		);
+	}
+}
+[data-ch-density="compact"] {
+	--ch-control-h: 34px;
+	--ch-font-size: 13px;
+}
+[data-ch-motion="off"] {
+	--ch-speed: 0;
+}
+
+[data-ch-theme="dark"] {
+	--ch-primary-hover: #0e6ff6;
+	--ch-primary-active: #0360dd;
+	--ch-primary-soft: color-mix(in oklch, var(--ch-primary) 20%, transparent);
+	--ch-primary-soft-hover: color-mix(in oklch, var(--ch-primary) 30%, transparent);
+	--ch-primary-ring: color-mix(in oklch, var(--ch-primary) 40%, transparent);
+	--ch-bg: #0f0f11;
+	--ch-surface: #18181b;
+	--ch-surface-2: #222226;
+	--ch-surface-3: #2d2d33;
+	--ch-border: #2a2a30;
+	--ch-border-strong: #3c3c44;
+	--ch-text: #f2f2f0;
+	--ch-text-2: #a7a7ac;
+	--ch-text-3: #75757c;
+	--ch-overlay: rgba(0, 0, 0, 0.6);
+	--ch-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+	--ch-shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.5);
+	--ch-shadow-lg: 0 28px 56px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04);
+	color-scheme: dark;
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+	:root {
+		--ch-control-h: 44px;
+		--ch-font-size: 15px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--ch-speed: 0;
+	}
+}
+
+[class*="ch-"] {
+	box-sizing: border-box;
+	font-family: var(--ch-font);
+	-webkit-tap-highlight-color: transparent;
+}
+.ch-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+	opacity: 0;
+}

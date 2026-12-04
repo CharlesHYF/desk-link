@@ -1,0 +1,13 @@
+# Go 静态检查配置，scripts/test.sh 在每个 Go 模块内执行
+# 创建日期：2026-12-04
+# 修改日期：2026-12-04
+version: "2"
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - misspell
+    - unconvert
+formatters:
+  enable:
+    - gofmt

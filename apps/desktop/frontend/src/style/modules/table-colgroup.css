@@ -1,0 +1,48 @@
+.ch-table {
+	table-layout: fixed;
+}
+.ch-table .is-ellipsis {
+	max-width: none !important;
+	min-width: 0 !important;
+}
+.ch-table th,
+.ch-table td {
+	overflow: hidden;
+}
+.ch-table td:not(.is-ellipsis) {
+	overflow-wrap: anywhere;
+}
+.ch-table .is-fixed-right,
+.ch-table-wrap.has-more-right .is-fixed-right,
+[data-ch-theme="dark"] .ch-table-wrap.has-more-right .is-fixed-right {
+	box-shadow: none;
+}
+.ch-table .is-fixed-right::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: -14px;
+	width: 14px;
+	pointer-events: none;
+	background: linear-gradient(to left, rgba(20, 20, 15, 0.1), transparent);
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease);
+}
+.ch-table-wrap.has-more-right .is-fixed-right::after {
+	opacity: 1;
+}
+[data-ch-theme="dark"] .ch-table .is-fixed-right::after {
+	background: linear-gradient(to left, rgba(0, 0, 0, 0.45), transparent);
+}
+.ch-table .is-fixed-right {
+	overflow: visible;
+}
+.ch-table-scroll.is-noscroll .ch-table {
+	width: 100%;
+}
+@media (max-width: 640px) {
+	.ch-table--responsive .is-fixed-right::after {
+		display: none;
+	}
+}

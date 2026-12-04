@@ -1,0 +1,103 @@
+.ch-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	width: 100%;
+	min-width: 0;
+}
+.ch-field__label {
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--ch-text-2);
+}
+.ch-field__msg {
+	font-size: 12.5px;
+	color: var(--ch-text-3);
+}
+.ch-field.is-error .ch-field__msg {
+	color: var(--ch-danger);
+}
+.ch-input {
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: var(--ch-control-h);
+	padding: 0 12px;
+	background: var(--ch-surface);
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius);
+	transition:
+		border-color var(--ch-d) var(--ch-ease),
+		box-shadow var(--ch-d) var(--ch-ease),
+		background var(--ch-d);
+}
+.ch-input:hover {
+	border-color: var(--ch-border-strong);
+}
+.ch-field.is-focused .ch-input {
+	border-color: var(--ch-primary);
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-field.is-error .ch-input {
+	border-color: var(--ch-danger);
+	animation: ch-shake calc(400ms * var(--ch-speed)) var(--ch-ease);
+}
+.ch-field.is-error.is-focused .ch-input {
+	box-shadow: 0 0 0 3px var(--ch-danger-ring);
+}
+.ch-field.is-disabled .ch-input {
+	background: var(--ch-surface-2);
+	opacity: 0.6;
+}
+.ch-input__el {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	color: var(--ch-text);
+	font-size: var(--ch-font-size);
+}
+.ch-input__el::placeholder {
+	color: var(--ch-text-3);
+}
+.ch-input__affix {
+	display: inline-flex;
+	color: var(--ch-text-3);
+}
+.ch-input__clear {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--ch-surface-3);
+	color: var(--ch-text-2);
+	cursor: pointer;
+	transition:
+		background var(--ch-d-fast),
+		color var(--ch-d-fast);
+}
+.ch-input__clear:hover {
+	background: var(--ch-border-strong);
+	color: var(--ch-text);
+}
+.ch-input__clear svg {
+	width: 11px;
+	height: 11px;
+}
+@media (pointer: coarse) {
+	.ch-input__el {
+		font-size: 16px;
+	}
+}
+.ch-input__eye-icon {
+	display: flex;
+}

@@ -1,0 +1,74 @@
+# 设备信息接口（proto / HostInfoService）
+> 模块职责：定义被控端设备信息与串流能力的 Protobuf 与 ConnectRPC 接口，并维护生成代码
+> 负责人：Claude Sonnet 5.5
+> 所属应用：packages/proto（共享库，被 host-service 与桌面应用引用）
+> 关联表：无
+> 关联服务：host-service 后续实现服务端，控制端与将来的手机端调用
+> 需求来源：docs/prd.md 3.15 手机控制端接口预留、3.6 串流与画质中的能力上报
+
+## 当前状态
+只有接口定义与生成代码，host-service 还没有实现服务端。SessionService、ClipboardService、FileService、WakeService 按 PRD 3.15 在后续任务补充，不在本文件范围。接口包名 `desklink.v1`，向后兼容只加不改。
+
+## 目录结构
+```text
+packages/proto/
+  buf.yaml                            模块、lint 与兼容性检查配置
+  buf.gen.yaml                        代码生成配置，插件版本固定
+  desklink/v1/host_info.proto         接口定义
+  gen/go/desklink/v1/                 Go 消息与 ConnectRPC 代码
+  gen/ts/desklink/v1/                 TypeScript 消息代码
+```
+
+## GetHostInfo
+### 功能描述
+获取被控端当前的设备信息与串流能力快照。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 服务 | `desklink.v1.HostInfoService` |
+| 方法 | `GetHostInfo`，一元调用 |
+| 传输 | ConnectRPC，监听在被控端 tailnet 地址上 |
+
+### 入参要求
+`GetHostInfoRequest` 没有字段。
+
+### 返回
+`GetHostInfoResponse.host_info` 为 `HostInfo`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| device_name | string | 设备名 |
+| os | OperatingSystem | WINDOWS 或 MACOS，UNSPECIFIED 表示未知 |
+| is_remote_control_allowed | bool | 是否允许被控 |
+| permissions | HostPermissions | 屏幕录制与辅助功能的授权状态，取值 GRANTED、DENIED、NOT_REQUIRED（当前系统不需要该权限） |
+| features | HostFeatures | 是否支持防窥、是否可代发唤醒包 |
+| displays | repeated Display | 每块显示器的编号、名称、是否主屏、原生模式、全部显示模式、最高刷新率、是否开启 HDR |
+| encoder | Encoder | 编码器支持的格式（H264、HEVC、AV1 及是否支持 10bit）与各分辨率下的最高帧率 |
+
+### 异常与错误码
+当前接口定义不产生错误。认证由被控端对请求来源做 WhoIs 或校验会话令牌（PRD 3.15），具体使用的 Connect 错误码在服务端实现任务确定后回写本节。
+
+## WatchHostInfo
+### 功能描述
+先推送一次当前信息，之后在显示器插拔或模式变化、HDR 开关、会话中切换显示器时推送更新后的完整快照。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 方法 | `WatchHostInfo`，服务端流 |
+
+### 入参要求
+`WatchHostInfoRequest` 没有字段。
+
+### 返回
+流中每条 `WatchHostInfoResponse.host_info` 都是完整 `HostInfo`，字段含义同 `GetHostInfo`；调用方用最新一条替换本地状态。
+
+### 异常与错误码
+错误码同 `GetHostInfo`，待服务端实现任务确定；调用方取消请求或连接断开时流结束，调用方按需重新订阅。
+
+## 生成代码
+修改 `.proto` 后执行 `make proto` 重新生成，生成代码随提交；`make proto-check` 重新生成并确认提交的生成代码没有过期。生成代码不手改。
+
+## 测试
+接口定义没有可独立运行的单元测试，由 `make proto-check`（lint 加生成代码一致性）与引用方的编译保证。服务端实现任务补契约测试与 `test_cases/proto/` 用例。

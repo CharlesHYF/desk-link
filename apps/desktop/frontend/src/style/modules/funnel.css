@@ -1,0 +1,187 @@
+.ch-funnel {
+	min-height: 200px;
+	background-color: var(--ch-surface);
+	background-image: none;
+	cursor: default;
+	touch-action: pan-y;
+}
+.ch-funnel.is-formal {
+	--dg-stroke-width: 1px;
+}
+.ch-funnel.is-editable .ch-funnel__stage {
+	touch-action: none;
+}
+.ch-funnel .ch-diagram__node-body {
+	transform: none;
+}
+.ch-funnel__segment {
+	transform: scaleX(0.2);
+	transform-box: fill-box;
+	transform-origin: center;
+	transition: transform var(--ch-d-slow) var(--ch-ease-out) calc(var(--dg-order, 0) * var(--dg-stagger));
+}
+.ch-diagram.is-in .ch-funnel__segment {
+	transform: none;
+}
+.ch-funnel.is-formal .ch-diagram__shape-fill {
+	filter: none;
+}
+.ch-funnel__stage.is-dash-dashed .ch-diagram__shape-stroke {
+	stroke-dasharray: 6 5;
+}
+.ch-funnel__stage.is-dash-dotted .ch-diagram__shape-stroke {
+	stroke-dasharray: 0.5 4;
+}
+.ch-funnel__stage.is-hovered .ch-diagram__shape-fill {
+	filter: brightness(1.06) saturate(1.08);
+}
+.ch-funnel.is-dragging .ch-funnel__stage.is-selected {
+	opacity: 0.88;
+}
+.ch-funnel__hit {
+	fill: transparent;
+}
+.ch-funnel__label,
+.ch-funnel__value,
+.ch-funnel__rate-text,
+.ch-funnel__total {
+	font-family: var(--dg-font);
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-funnel__label {
+	fill: var(--ch-text-2);
+	font-weight: 500;
+	text-anchor: end;
+	transition: fill var(--ch-d-fast) var(--ch-ease);
+}
+.ch-funnel__stage.is-hovered .ch-funnel__label,
+.ch-funnel__stage.is-selected .ch-funnel__label {
+	fill: var(--ch-text);
+}
+.ch-funnel__value {
+	fill: var(--ch-text);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-anchor: middle;
+}
+.ch-funnel__value.is-inverse {
+	fill: var(--ch-on-primary);
+}
+.ch-funnel__value.is-outside {
+	text-anchor: start;
+}
+.ch-funnel__leader {
+	fill: none;
+	stroke: var(--ch-border-strong);
+	stroke-width: 1px;
+	stroke-dasharray: 1 3;
+	stroke-linecap: round;
+}
+.ch-funnel__rate-icon {
+	fill: none;
+	stroke: var(--ch-text-3);
+	stroke-width: 1.3px;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-funnel__rate-text {
+	fill: var(--ch-text-2);
+	font-size: 12px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+.ch-funnel__rate-text.is-stacked {
+	text-anchor: middle;
+}
+.ch-funnel__total {
+	font-size: 13px;
+	text-anchor: middle;
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--ch-d-slow) + 2 * var(--dg-stagger));
+}
+.ch-diagram.is-in .ch-funnel__total {
+	opacity: 1;
+}
+.ch-funnel__total-label {
+	fill: var(--ch-text-3);
+}
+.ch-funnel__total-value {
+	fill: var(--ch-text);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.ch-funnel__drop {
+	fill: color-mix(in oklch, var(--ch-primary) 7%, transparent);
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	stroke-dasharray: 4 3;
+	opacity: 0;
+	pointer-events: none;
+}
+.ch-funnel__drop.is-visible {
+	opacity: 1;
+}
+.ch-funnel__tip {
+	position: absolute;
+	z-index: 3;
+	display: grid;
+	gap: 2px;
+	min-width: 120px;
+	padding: 8px 10px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-md);
+	color: var(--ch-text-2);
+	font-size: 12px;
+	line-height: 1.5;
+	pointer-events: none;
+	transform: translate(-50%, calc(-100% - 8px));
+	animation: ch-diagram-menu-in var(--ch-d-fast) var(--ch-ease-out);
+}
+.ch-funnel__tip-title {
+	color: var(--ch-text);
+	font-weight: 600;
+}
+.ch-funnel__tip-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+}
+.ch-funnel__tip-row > b {
+	color: var(--ch-text);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.ch-funnel.is-sketch .ch-funnel__tip {
+	border: 1.5px solid var(--ch-text);
+	border-radius: 4px;
+	box-shadow: 2px 2px 0 color-mix(in oklch, var(--ch-text) 18%, transparent);
+	font-family: var(--dg-font);
+	font-size: 14px;
+}
+.ch-funnel.is-sketch .ch-funnel__label,
+.ch-funnel.is-sketch .ch-funnel__value,
+.ch-funnel.is-sketch .ch-funnel__total-value {
+	font-weight: 400;
+}
+.ch-funnel.is-sketch .ch-funnel__value {
+	paint-order: stroke;
+	stroke: var(--ch-surface);
+	stroke-width: 4px;
+	stroke-linejoin: round;
+}
+.ch-funnel.is-sketch .ch-funnel__leader {
+	stroke: var(--ch-text-3);
+	stroke-dasharray: none;
+}
+.ch-funnel.is-sketch .ch-funnel__rate-text {
+	font-size: 14px;
+}
+.ch-funnel.is-sketch .ch-funnel__total {
+	font-size: 16px;
+}
+.ch-funnel.is-dragging .ch-funnel__tip {
+	display: none;
+}

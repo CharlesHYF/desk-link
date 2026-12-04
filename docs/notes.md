@@ -1,0 +1,109 @@
+# 笔记
+
+## 需求确认记录
+设备主人于 2026-12-04 确认以下结论。设备主人授权：细节由执行方调研决定，标"调研决定"的数值依据见下一节。
+
+| 轮次 | 问题 | 结论 | 落点 |
+| --- | --- | --- | --- |
+| 1 | 支持哪些平台 | 1.0 只做 macOS 与 Windows，双向互控；Linux 与手机 App 不做，但预留手机控制端接口 | prd.md 1、2、3.15 |
+| 1 | 技术栈 | Go + Wails v3（最新稳定版）+ Vue 3 + TypeScript；组件复用 ch-template；ConnectRPC + Protobuf | prd.md 1 形态、decisions.md 11 |
+| 1 | 网络方案 | 内嵌 tsnet，官方账号登录；不做 Headscale 与自建中继；关闭 tsnet 日志上传 | prd.md 3.3、3.13、decisions.md 3、4 |
+| 1 | Sunshine 怎么用 | 维护分支；独立实例 `desk-link-sunshine`，只监听 127.0.0.1 | prd.md 3.1 组件隔离、decisions.md 5 |
+| 1 | 端口冲突怎么办 | 弹性端口；对端始终看到标准端口；控制端回环转发，端口变化不重新配对 | prd.md 3.13、验收 13 至 15 |
+| 1 | Moonlight 怎么集成 | 打包 moonlight-qt，独立进程加命令行启动；记录 GPL 义务，建议法律审阅 | prd.md 3.0、风险表、decisions.md 2 |
+| 1 | 安装、卸载、更新 | Windows 自研安装器、离线打包、规范卸载；macOS DMG + 首次部署；随 DeskLink 统一更新，会话中延迟安装 | prd.md 3.1、3.11、decisions.md 8 |
+| 1 | 签名公证 | 不做；做打开指引与更新后重新授权检测 | prd.md 3.1、3.2、decisions.md 7 |
+| 2 | 登录后的连接方式 | 同账号设备自动出现，免 IP 免 PIN；WhoIs 校验；自动配对；无人值守，有被控提示与本地断开 | prd.md 3.3、3.4、3.7 |
+| 2 | 未登录的连接方式 | IP + 6 位临时码（每次连接后刷新）+ 可设固定密码；说明只限局域网或公网 IP | prd.md 3.5 |
+| 2 | 临时码是否要本机确认 | 交执行方决定：临时码需本机确认（30 秒超时拒绝，可关），固定密码不确认 | prd.md 3.5、decisions.md 9 |
+| 2 | 跨账号长期共享 | 1.0 不做，用连接码 | prd.md 2 Out of Scope |
+| 2 | 直连与中继 | Tailscale 自动；界面显示直连/中继与延迟；中继自动降到流畅档 | prd.md 3.3、3.6 |
+| 2 | 画质 | 三档预设加自定义，档位数值交执行方决定（设备主人此前倾向 15/30/60 Mbps） | prd.md 3.6 |
+| 2 | "延迟几乎为 0" | 改成可测目标并定义测量方法 | prd.md 3.6、验收 16 |
+| 2 | 功能清单 | 多显示器、剪贴板、文件传输、网络唤醒、防窥、被控端安全、权限引导、诊断、设置 | prd.md 3.6 至 3.14 |
+| 2 | 防窥做法 | Windows 虚拟显示器 + 关物理屏；macOS 先预研两条路线再定 | prd.md 3.10、decisions.md 待定项 |
+| 2 | macOS 被控延迟优化 | 在 Sunshine 分支里逐项做，前后对比测量 | prd.md 3.12、验收 19 |
+| 2 | 不做的事 | AI 助手（彻底移除）、自建中继、Linux、手机 App、跨账号共享、签名、自有账号、遥测 | prd.md 2 Out of Scope、decisions.md 10、12 |
+| 3 | 参考产品 | 设备列表与连接流程参考 Parsec；登录参考 Tailscale 官方登录；设置参考 Raycast；界面组件用 ch-template | 下方调查记录 R1 至 R3；原型由单独的 Vue 原型维护 |
+| 4 | macOS 卸载方式 | 不做应用内卸载菜单；删除 DeskLink.app 即卸载，应用包外的服务监视应用包，等待期后确认没有其他副本再清理全部服务、文件与各用户数据；放回或移动则不删 | prd.md 3.1 macOS 卸载、验收 3、4、decisions.md 8 |
+| 4 | 画质选项依据 | 按目标设备现算：被控端上报每块显示器与编码器能力，与控制端屏幕和解码能力取交集；不可用项置灰写原因；三档预设自适应并显示具体数值，默认码率随分辨率与帧率变化；中继仍强制流畅。是否超出原生分辨率与能力探测方式交执行方按对用户最方便且可行的方式决定 | prd.md 3.6 能力上报、可选项的计算、预设档位，3.15 GetHostInfo 与 WatchHostInfo，验收 17 至 17d，decisions.md 13 至 15 |
+| 4 | 文档形式 | 本项目文档为普通 Markdown，不采用 charles-prd 规范，不做静态 HTML 原型与 PDF | README.md 协作约定 |
+
+## 调查记录
+2026-12-04 查证。链接均实际打开过，打不开的已注明。
+
+### 参考产品
+| 编号 | 内容 | 来源 | 结论 |
+| --- | --- | --- | --- |
+| R1 | Parsec 的电脑列表与连接 | https://support.parsec.app/hc/en-us/articles/32381268136596-Unable-To-See-a-Computer-in-the-Computers-Tab | 列表包含本机、同账号电脑与被分享的电脑；本机卡片是"分享"，其他是"连接"；被控端需开启 Hosting。DeskLink 设备列表照此组织：本机置顶、同账号自动出现、对方关闭被控时不可连 |
+| R1b | Parsec 防窥与虚拟显示器 | https://support.parsec.app/hc/en-us/articles/4421515077773-Privacy-Mode、https://support.parsec.app/hc/en-us/articles/360054478211-Parsec-Virtual-Displays | 页面对抓取返回 403，只读到搜索摘要：防窥依赖 Parsec 虚拟显示驱动。Windows 防窥方案据此确定，细节以实现时验证为准 |
+| R2 | Tailscale 登录 | https://login.tailscale.com/start、https://tailscale.com/kb/1013/sso-providers | 支持 Google、Microsoft、GitHub、Apple 与自定义 OIDC，不支持邮箱注册。DeskLink 只放一个"登录 Tailscale"按钮，跳浏览器 |
+| R3 | Raycast 设置窗口 | https://manual.raycast.com/settings | 左侧分组（通用、快捷键、高级、关于等），通用里有开机启动、菜单栏图标。DeskLink 设置分组照此组织 |
+
+### 技术事实
+| 编号 | 内容 | 来源 | 结论与用到的地方 |
+| --- | --- | --- | --- |
+| T1 | Sunshine 端口与配置项 | https://docs.lizardbyte.dev/projects/sunshine/latest/md_docs_2configuration.html、https://docs.lizardbyte.dev/projects/sunshine/v0.18.0/about/advanced_usage.html | `port` 默认 47989，取值 1029 到 65514；推导：TCP 47984(-5)、47989(0)、47990 管理网页(+1)、48010(+21)，UDP 47998(+9)、47999(+10)、48000(+11)。另有 `bind_address`、`address_family`、`origin_web_ui_allowed`。用于 prd.md 3.13 |
+| T2 | Sunshine 配对接口 | https://raw.githubusercontent.com/LizardByte/Sunshine/master/src/confighttp.cpp | `/api/pin`：GET 列出待配对请求，POST 提交 `pairing_id`、`pin`（4 位数字）、`name`（1 到 128 字节），DELETE 取消。用于 prd.md 3.4 |
+| T3 | Moonlight 命令行 | https://github.com/moonlight-stream/moonlight-qt/blob/master/app/cli/commandlineparser.cpp | `pair --pin`；`stream` 支持 `--resolution`、`--fps`、`--bitrate`、`--display-mode`、`--quit-after` 等；码率 500 到 500000 Kbps、帧率 10 到 480，越界只告警。用于 prd.md 3.6 |
+| T4 | macOS 上游问题 | https://github.com/LizardByte/Sunshine/issues/2745、https://github.com/LizardByte/Sunshine/issues/2272、https://github.com/LizardByte/Sunshine/pull/5267 | #2745 macOS 被控请求 120 fps 只跑到 90（VideoToolbox 受限）；#2272 Ventura 上硬件编码初始化失败回落软件编码（已由 #2485 修复）；#5267 ScreenCaptureKit + VideoToolbox 高帧率路径，上游未合并、改走另一方案。说明 macOS 编码与帧节奏是优化重点，用于 prd.md 3.12 |
+| T5 | Sunshine macOS 源码 | https://github.com/LizardByte/Sunshine/tree/master/src/platform/macos | `vt_encoder.mm`、`display.mm`、`sc_capture.mm` 等存在。抓取时页面显示的仓库归属疑似已更名，引用前再确认 |
+| T6 | App Nap 与活动声明 | https://developer.apple.com/documentation/foundation/processinfo/beginactivity(options:reason:)、https://developer.apple.com/documentation/foundation/processinfo/activityoptions | `beginActivity` 返回令牌；选项 `userInitiated`、`latencyCritical`、`idleDisplaySleepDisabled`、`idleSystemSleepDisabled`。用于 prd.md 3.12 |
+| T7 | tsnet 与对端状态 | https://pkg.go.dev/tailscale.com/tsnet、https://pkg.go.dev/tailscale.com/ipn/ipnstate | `Server` 有 `Dir`、`Hostname`、`Ephemeral`、`AuthKey`、`ControlURL`、`Logf`，`LocalClient()` 是方法；`PeerStatus.CurAddr` 为当前直连地址，`Relay` 为 DERP 区域。用于 prd.md 3.3 |
+| T8 | 关闭日志上传 | https://tailscale.com/docs/features/logging | `TS_NO_LOGS_NO_SUPPORT` 关闭遥测；代价是放弃 Tailscale 的技术支持。Go 侧有 `envknob.SetNoLogsNoSupport()`（非稳定接口）。用于 prd.md 3.13 |
+| T9 | DERP 区域 | https://tailscale.com/kb/1232/derp-servers | 有香港、东京区域；多数区域至少 3 台服务器。用于中继说明 |
+| T10 | Wails v3 | https://github.com/wailsapp/wails/releases、https://raw.githubusercontent.com/wailsapp/wails/v3.1.0/v3/go.mod | v3.0.0（2026-10-26）、v3.1.0 为最新稳定（2026-11-01）；go.mod 要求 Go 1.26。用于 decisions.md 11 |
+| T11 | ConnectRPC | https://connectrpc.com/docs/go/getting-started | 轻量库，同时兼容浏览器与 gRPC。用于 prd.md 3.15 |
+| T12 | GPL 单纯聚合 | https://www.gnu.org/licenses/gpl-faq.html#MereAggregation（官网抓取失败，从镜像 https://ftp.gwdg.de/pub/gnu/www/licenses/gpl-faq.html 读到） | 单纯聚合指两个程序并排放在同一介质上，GPL 对另一个程序没有影响；合成为一个更大的程序则不同。用于风险表，发布前以官网原文为准 |
+| T13 | Windows 虚拟显示驱动 | https://learn.microsoft.com/en-us/windows-hardware/drivers/display/indirect-display-driver-model-overview | IDD 是用户态驱动模型，适用于远程串流与虚拟显示器。用于 prd.md 3.10 |
+| T14 | 抓屏排除窗口 | https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init(display:excludingwindows:) | 可创建"抓取整个显示器但排除指定窗口"的过滤器，macOS 12.3 起。用于 macOS 防窥路线 B |
+| T15 | 网络唤醒 | https://en.wikipedia.org/wiki/Wake-on-LAN | 魔术包 6 个 0xFF 加 16 次 MAC，共 102 字节，通常 UDP 广播到端口 7 或 9。用于 prd.md 3.9 |
+| T16 | Windows 卸载注册表项 | https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key | `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\<产品>`，含 DisplayName、DisplayVersion、Publisher、UninstallString、InstallLocation（图标项 DisplayIcon 为通行做法，此文档未列）。用于 prd.md 3.1 |
+| T17 | Gatekeeper"仍要打开" | https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac | 系统设置 → 隐私与安全性 → 仍要打开 → 输入密码；按钮只在尝试打开后约一小时内可用。用于 prd.md 3.1 |
+| T18 | SmartScreen"仍要运行" | https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation | 未签名应用显示"Windows 已保护你的电脑"，用户需选"仍要运行"；Windows 11 的智能应用控制可能直接拦截未签名文件（见风险）。用于 prd.md 3.1 |
+| T20 | Sunshine 能否提供显示器与编码能力 | https://raw.githubusercontent.com/LizardByte/Sunshine/master/src/nvhttp.cpp、https://raw.githubusercontent.com/LizardByte/Sunshine/master/src/confighttp.cpp | `/serverinfo` 只有编码格式位掩码 `ServerCodecModeSupport`（H.264、HEVC、AV1 及 10 位、4:4:4 标志）与 `MaxLumaPixelsHEVC`，没有显示器列表、显示模式与刷新率；管理接口 `/api/*` 中也没有显示器或编码能力查询（`/api/config` 只返回配置文件值）。所以显示器由 desk-link 问系统，编码上限由 Sunshine 分支扩展探测。用于 prd.md 3.6、decisions.md 15 |
+| T21 | Moonlight 默认码率算法 | https://raw.githubusercontent.com/moonlight-stream/moonlight-qt/master/app/settings/streamingpreferences.cpp | `getDefaultBitrate`：分辨率系数按像素数插值（360p 1、480p 2、720p 5、1080p 10、1440p 20、4K 40），帧率系数 ≤60 时为 fps/30，>60 时为 √(fps/60)×60/30，4:4:4 时分辨率系数乘 2，结果 ×1000 Kbps。用于 prd.md 3.6 默认码率 |
+| T22 | 系统显示器接口 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-querydisplayconfig、https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsexw、https://developer.apple.com/documentation/coregraphics/cgdisplaycopyalldisplaymodes(_:_:) | QueryDisplayConfig 返回活动显示路径与模式，配合 DisplayConfigGetDeviceInfo 取显示器名称等信息；EnumDisplaySettingsEx 从 0 递增序号列出全部模式，含宽、高、刷新率；CGDisplayCopyAllDisplayModes 返回显示器支持的全部模式（Apple 页面抓取只拿到标题，内容按接口文档常识，实现时核对）。HDR 状态在 Windows 用高级色彩信息查询、在 macOS 用屏幕扩展动态范围能力，具体接口实现时查证 |
+| T23 | 编码器能力查询 | https://developer.apple.com/documentation/videotoolbox/vtcopyvideoencoderlist(_:_:)、https://docs.nvidia.com/video-technologies/video-codec-sdk/13.0/nvenc-video-encoder-api-prog-guide/index.html | VideoToolbox 可列出编码器及其是否硬件加速（Apple 页面只拿到标题）；NVENC 提供 `NvEncGetEncodeCaps` 查询能力，但各厂商接口不同，所以采用试建编码会话的统一探测方式 |
+| T19 | 串流延迟公开数据 | 未找到可信的一手测量 | Moonlight 统计叠加层（Ctrl+Alt+Shift+S）可显示主机处理、网络、解码延迟，但没有找到可引用的局域网实测数字。prd.md 的延迟目标是项目目标值，必须实测修正 |
+
+### 执行方决定的数值
+| 数值 | 决定 | 依据 |
+| --- | --- | --- |
+| 画质三档 | 高清 = 原生分辨率加最高共同帧率；均衡 = 低一级、不低于 1080p、最高 60 fps（默认）；流畅 = 再低一级、不高于 1080p、最高 60 fps | 档位随设备变化（设备主人要求）；均衡默认兼顾跨网直连的常见上行带宽 |
+| 默认码率 | 沿用 moonlight-qt 默认码率算法，限制在 1 到 150 Mbps；均衡与高清同分辨率时取 60% | 见 T21；1080p60 = 20、1440p60 = 40、4K60 = 80 Mbps，与设备主人此前倾向的 15/30/60 同量级 |
+| 中继码率上限 | 10 Mbps | 中继服务器面向众多用户共享，带宽有限；待实测后修正 |
+| 高于原生分辨率 | 不提供，Windows 防窥虚拟显示器除外 | 放大不增加清晰度只增加开销；虚拟显示器本就要新建 |
+| 能力变化推送 | 控制端 2 秒内更新可选项 | 切屏或插拔后用户立刻会看画质选项 |
+| 自定义码率上限 | 150 Mbps | 设备主人此前确认；Moonlight 接受到 500 Mbps，远程桌面场景 150 已足够 |
+| 端口候选 | 被控端 48989 起每次加 100 共 20 个；控制端回环 49989 起每次加 100 | 避开 Sunshine 默认 47989 给用户自己的 Sunshine；两组区间不重叠；步长 100 保证 P-5 到 P+21 不跨组 |
+| 链路刷新 | 每 5 秒读状态与测延迟，显示最近 3 次中位数 | 既能及时反映直连/中继切换，又不产生明显流量 |
+| 配对锁超时 | 30 秒 | Moonlight 配对通常数秒完成，30 秒足够且不长时间阻塞下一个请求 |
+| 临时码 | 6 位，成功连接后刷新，不按时间过期 | 电话报码时不因过期重来；安全靠本机确认与限速 |
+| 输错限制 | 同一来源 5 次锁 5 分钟；全局 1 小时 20 次暂停连接码连接并刷新 | 6 位码共一百万种组合，此限速下暴力破解不可行 |
+| 本机确认超时 | 30 秒按拒绝 | 足够在场的人点击，不在场时不让请求悬挂 |
+| 固定密码 | 8 到 64 位，含字母与数字，argon2id 哈希存储 | 常见口令下限；固定密码用于无人值守，风险高于临时码 |
+| 剪贴板 | 文本 1 MB、PNG 图片 16 MB，300 ms 去抖 | 覆盖日常文本与截图；更大内容用文件传输 |
+| 文件传输 | 单次 1000 个文件，不限总大小但先查空间，不做断点续传 | 覆盖常见批量传输；断点续传复杂度高，1.0 不做 |
+| 唤醒等待 | 120 秒，端口 9 与 7 各发一次 | 多数电脑从睡眠或关机唤醒到网络在线在两分钟内；7 与 9 是常用端口 |
+| 防窥断开恢复 | 3 秒内恢复物理屏 | 避免网络断开后本地一直黑屏 |
+| 连接记录 | 180 天或 5000 条 | 足以回溯半年内的异常访问，本地占用很小 |
+| 更新检查 | 每 24 小时及每次启动 | 不频繁请求 GitHub，又能在一天内发现新版本 |
+| macOS 删除后清理等待期 | 60 秒，之后查找废纸篓外的副本再清理 | 覆盖误删后立即放回的时间；用 Spotlight 查副本排除"只是移动了位置"，所以等待期不需要很长 |
+
+## 待实测（M? 实测后修正）
+- 串流延迟目标：Windows 被控 15 ms、macOS 被控 25 ms，以及端到端延迟的首轮基线。
+- 自动配对耗时（首次 8 秒、再次 4 秒）与成功率。
+- 切换显示器、中继降档时重启串流的黑屏时长（目标 5 秒内）。
+- Tailscale 官方中继的实际可用带宽，决定中继码率上限 10 Mbps 是否要调整。
+- Sunshine 分支编码上限探测的耗时与准确性（试建会话的组合是否足够，是否会误判）。
+- 千兆局域网文件传输速度目标 50 MB/s。
+- macOS 防窥开关生效时间（2 秒）与对延迟的影响（2 ms）。
+- Windows 防火墙对 tsnet 打洞流量的行为：是否需要为 DeskLink 程序加入站规则才能直连。
+- Moonlight 修改主机地址（端口变化）后是否保持配对，以及便携/独立配置目录的可行方式。
+- Windows 11 智能应用控制开启时，未签名安装器是否被直接拦截，以及对应的引导文案。
+
+- macOS 上 root 服务能否用 `tccutil reset` 清除指定应用的屏幕录制与辅助功能授权记录。
+
+## 交付记录
+暂无。

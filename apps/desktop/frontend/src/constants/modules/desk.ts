@@ -1,0 +1,387 @@
+/**
+ * DeskLink 原型的选项、阶段与导航配置
+ * 创建日期：2026-12-04
+ * 修改日期：2026-12-04
+ */
+import { ICONS } from "@/utils/icons";
+
+import type { ConnectStage, SideGroup } from "@/types";
+
+export const VIEW_STATE_OPTIONS = [
+	{
+		label: "空",
+		value: "empty",
+	},
+
+	{
+		label: "加载",
+		value: "loading",
+	},
+
+	{
+		label: "成功",
+		value: "success",
+	},
+
+	{
+		label: "错误",
+		value: "error",
+	},
+] as const;
+
+export const LINK_MODE_OPTIONS = [
+	{
+		label: "直连",
+		tag: "success",
+		value: "direct",
+	},
+
+	{
+		label: "中继",
+		tag: "warning",
+		value: "relay",
+	},
+] as const;
+
+export const LINK_MODE_MAP: Record<string, string> = {};
+
+for (const option of LINK_MODE_OPTIONS) {
+	LINK_MODE_MAP[option.value] = option.label;
+}
+
+export const OS_OPTIONS = [
+	{
+		label: "Windows",
+		tag: "windows",
+		value: "windows",
+	},
+
+	{
+		label: "macOS",
+		tag: "macos",
+		value: "macos",
+	},
+] as const;
+
+export const OS_MAP: Record<string, string> = {};
+
+for (const option of OS_OPTIONS) {
+	OS_MAP[option.value] = option.label;
+}
+
+export const DEVICE_FILTER_OPTIONS = [
+	{
+		label: "全部",
+		value: "all",
+	},
+
+	{
+		label: "在线",
+		value: "online",
+	},
+
+	{
+		label: "离线",
+		value: "offline",
+	},
+] as const;
+
+export const QUALITY_PRESET_OPTIONS = [
+	{
+		label: "流畅",
+		value: "smooth",
+	},
+
+	{
+		label: "均衡",
+		value: "balanced",
+	},
+
+	{
+		label: "高清",
+		value: "hd",
+	},
+
+	{
+		label: "自定义",
+		value: "custom",
+	},
+] as const;
+
+export const RESOLUTION_OPTIONS = [
+	{
+		label: "720p",
+		value: "720p",
+		height: 720,
+		pixels: 1280 * 720,
+	},
+
+	{
+		label: "1080p",
+		value: "1080p",
+		height: 1080,
+		pixels: 1920 * 1080,
+	},
+
+	{
+		label: "2K",
+		value: "1440p",
+		height: 1440,
+		pixels: 2560 * 1440,
+	},
+
+	{
+		label: "4K",
+		value: "2160p",
+		height: 2160,
+		pixels: 3840 * 2160,
+	},
+] as const;
+
+export const RESOLUTION_LABEL_MAP: Record<string, string> = {};
+
+for (const option of RESOLUTION_OPTIONS) {
+	RESOLUTION_LABEL_MAP[option.value] = option.label;
+}
+
+export const FRAME_RATE_VALUES = [
+	30,
+	60,
+	90,
+	120,
+	144,
+];
+
+export const VIDEO_CODEC_VALUES = [
+	"H.264",
+	"HEVC",
+	"AV1",
+] as const;
+
+export const BITRATE_RESOLUTION_POINTS = [
+	{
+		pixels: 1280 * 720,
+		mbps: 5,
+	},
+
+	{
+		pixels: 1920 * 1080,
+		mbps: 10,
+	},
+
+	{
+		pixels: 2560 * 1440,
+		mbps: 20,
+	},
+
+	{
+		pixels: 3840 * 2160,
+		mbps: 40,
+	},
+];
+
+export const RELAY_MAX_BITRATE_MBPS = 10;
+
+export const BALANCED_SAME_RESOLUTION_RATIO = 0.6;
+
+export const PRESET_MAX_FPS = 60;
+
+export const BITRATE_MIN_MBPS = 1;
+
+export const BITRATE_MAX_MBPS = 150;
+
+export const BITRATE_STEP_MBPS = 0.5;
+
+export const CONNECT_STAGES: Array<{ key: ConnectStage; title: string; desc: string; failText: string }> = [
+	{
+		key: "network",
+		title: "组网",
+		desc: "通过 Tailscale 建立加密通道",
+		failText: "无法与对方建立网络连接，对方可能已离线或网络受限",
+	},
+
+	{
+		key: "pairing",
+		title: "自动配对",
+		desc: "交换凭据，无需输入 PIN",
+		failText: "配对被拒绝，对方可能关闭了'允许本机被远程控制'",
+	},
+
+	{
+		key: "streaming",
+		title: "启动串流",
+		desc: "启动 Sunshine 并等待首帧画面",
+		failText: "串流服务没有响应，可在对方电脑上重启 DeskLink",
+	},
+];
+
+export const CONNECT_STAGE_DELAY_MS = 900;
+
+export const CONNECT_CODE_LENGTH = 6;
+
+export const MAIN_NAV_GROUPS: SideGroup[] = [
+	{
+		group: "远程",
+		children: [
+			{
+				label: "设备",
+				value: "devices",
+				icon: ICONS.monitor,
+			},
+
+			{
+				label: "连接码连接",
+				value: "connect-code",
+				icon: ICONS.key,
+			},
+		],
+	},
+
+	{
+		group: "应用",
+		children: [
+			{
+				label: "设置",
+				value: "settings",
+				icon: ICONS.settings,
+			},
+		],
+	},
+];
+
+export const SETTINGS_NAV_GROUPS: SideGroup[] = [
+	{
+		group: "基础",
+		children: [
+			{
+				label: "通用",
+				value: "general",
+				icon: ICONS.settings,
+			},
+
+			{
+				label: "网络",
+				value: "network",
+				icon: ICONS.globe,
+			},
+
+			{
+				label: "被控",
+				value: "host",
+				icon: ICONS.shield,
+			},
+		],
+	},
+
+	{
+		group: "串流",
+		children: [
+			{
+				label: "画质",
+				value: "quality",
+				icon: ICONS.sliders,
+			},
+
+			{
+				label: "防窥",
+				value: "privacy",
+				icon: ICONS.eyeOff,
+			},
+
+			{
+				label: "剪贴板与文件",
+				value: "clipboard",
+				icon: ICONS.clipboard,
+			},
+
+			{
+				label: "唤醒",
+				value: "wake",
+				icon: ICONS.power,
+			},
+		],
+	},
+
+	{
+		group: "维护",
+		children: [
+			{
+				label: "更新",
+				value: "update",
+				icon: ICONS.download,
+			},
+
+			{
+				label: "诊断导出",
+				value: "diagnostics",
+				icon: ICONS.file,
+			},
+
+			{
+				label: "关于",
+				value: "about",
+				icon: ICONS.info,
+			},
+		],
+	},
+];
+
+export const ONBOARDING_STEPS = [
+	{
+		title: "欢迎",
+	},
+
+	{
+		title: "登录",
+	},
+
+	{
+		title: "系统权限",
+	},
+
+	{
+		title: "被控设置",
+	},
+
+	{
+		title: "完成",
+	},
+];
+
+export const INSTALLER_STEPS = [
+	{
+		title: "欢迎",
+	},
+
+	{
+		title: "安装位置",
+	},
+
+	{
+		title: "组件",
+	},
+
+	{
+		title: "安装",
+	},
+
+	{
+		title: "完成",
+	},
+];
+
+export const UNINSTALLER_STEPS = [
+	{
+		title: "确认",
+	},
+
+	{
+		title: "卸载",
+	},
+
+	{
+		title: "完成",
+	},
+];
+
+export const INSTALL_TICK_MS = 120;

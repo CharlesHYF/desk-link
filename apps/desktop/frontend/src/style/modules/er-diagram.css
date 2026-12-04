@@ -1,0 +1,245 @@
+.ch-erdiagram {
+	min-height: 240px;
+}
+.ch-erdiagram .ch-diagram__node {
+	--dg-node-fill: var(--ch-surface);
+	--dg-header-fill: color-mix(in oklch, var(--ch-primary) var(--dg-fill-mix), var(--ch-surface));
+}
+.ch-erdiagram__header-fill {
+	fill: var(--dg-header-fill);
+}
+.ch-erdiagram__separator {
+	fill: none;
+	stroke: color-mix(in oklch, var(--ch-text) 14%, var(--ch-surface));
+	stroke-width: 1px;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+.ch-erdiagram.is-sketch .ch-erdiagram__separator {
+	stroke: color-mix(in oklch, var(--ch-text) 40%, var(--ch-surface));
+}
+.ch-erdiagram__title {
+	font-weight: 600;
+}
+.ch-erdiagram.is-sketch .ch-erdiagram__title {
+	font-weight: 400;
+}
+.ch-erdiagram__field-name {
+	font-size: var(--dg-field-font-size);
+}
+.ch-erdiagram__field-type {
+	fill: var(--ch-text-2);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: var(--dg-field-font-size);
+	font-weight: 400;
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-erdiagram__key > rect {
+	stroke: none;
+}
+.ch-erdiagram__key > text {
+	fill: #fff;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 10px;
+	font-weight: 600;
+	text-anchor: middle;
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-erdiagram__key.is-pk > rect {
+	fill: var(--ch-primary);
+}
+.ch-erdiagram__key.is-fk > rect {
+	fill: var(--ch-warning);
+}
+.ch-erdiagram__key.is-uk > rect {
+	fill: var(--ch-success);
+}
+.ch-erdiagram__field-bg {
+	fill: transparent;
+	pointer-events: none;
+}
+.ch-erdiagram__field:hover .ch-erdiagram__field-bg,
+.ch-erdiagram__field.is-selected .ch-erdiagram__field-bg,
+.ch-erdiagram__field.is-highlighted .ch-erdiagram__field-bg {
+	fill: color-mix(in oklch, var(--ch-primary) 9%, transparent);
+}
+.ch-erdiagram__field-ring {
+	fill: none;
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
+}
+.ch-erdiagram__relation.is-highlighted .ch-diagram__edge-line {
+	stroke: var(--ch-primary);
+}
+.ch-erdiagram__anchor {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	gap: 4px;
+	padding: 3px;
+	border: 1px solid var(--ch-border);
+	border-radius: calc(var(--ch-radius-sm) + 3px);
+	background: color-mix(in oklch, var(--ch-surface) 94%, transparent);
+	box-shadow: var(--ch-shadow-md);
+	transform: translate(-50%, 8px);
+}
+.ch-erdiagram__anchor-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 26px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	background: transparent;
+	color: var(--ch-text-2);
+	font: inherit;
+	font-size: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color var(--ch-d-fast) var(--ch-ease),
+		color var(--ch-d-fast) var(--ch-ease);
+}
+.ch-erdiagram__anchor-btn:hover {
+	background: var(--ch-surface-2);
+	color: var(--ch-text);
+}
+.ch-erdiagram__anchor-btn:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--ch-primary-ring);
+}
+
+.ch-erdiagram__anchor[hidden],
+.ch-erdiagram .ch-diagram__empty[hidden],
+.ch-erdiagram .ch-diagram__toolbar[hidden] {
+	display: none;
+}
+.ch-erdiagram.is-chen .ch-erdiagram__chen-node.is-entity {
+	--dg-node-fill: var(--dg-fill-blue);
+}
+.ch-erdiagram.is-chen .ch-erdiagram__chen-node.is-relation {
+	--dg-node-fill: var(--dg-fill-orange);
+}
+.ch-erdiagram__chen-underline {
+	fill: none;
+	stroke: var(--dg-text);
+	stroke-width: 1px;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+.ch-erdiagram__chen-node.is-selected > .ch-diagram__node-body > .ch-diagram__shape-stroke {
+	stroke: var(--ch-primary);
+}
+.ch-erdiagram__chen-node.is-selected > .ch-diagram__node-body > .ch-diagram__shape-fill {
+	filter: drop-shadow(0 0 4px var(--ch-primary-ring));
+}
+.ch-erdiagram__notation {
+	display: inline-flex;
+	gap: 3px;
+	padding: 3px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface-2);
+}
+.ch-erdiagram__notation button[aria-pressed="true"] {
+	background: var(--ch-surface);
+	color: var(--ch-primary);
+}
+@media (max-width: 600px) {
+	.ch-erdiagram__notation {
+		flex-shrink: 0;
+	}
+}
+
+.ch-erdiagram__types .ch-diagram__panel-options {
+	flex-wrap: wrap;
+}
+.ch-erdiagram__types button[aria-pressed="true"] {
+	background: var(--ch-primary);
+	color: var(--ch-on-primary, #fff);
+}
+.ch-erdiagram__legend {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	z-index: 2;
+	max-width: calc(100% - 160px);
+	max-height: calc(100% - 64px);
+	overflow: auto;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	color: var(--ch-text);
+	font-size: 11px;
+	box-shadow: var(--ch-shadow-sm);
+}
+.ch-erdiagram__legend summary {
+	padding: 6px 10px;
+	cursor: pointer;
+	font-weight: 600;
+}
+.ch-erdiagram__legend-items {
+	display: grid;
+	gap: 6px;
+	padding: 2px 10px 10px;
+}
+.ch-erdiagram__legend-item {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	white-space: nowrap;
+}
+.ch-erdiagram__legend-symbol {
+	position: relative;
+	display: inline-block;
+	flex: none;
+	width: 22px;
+	height: 12px;
+	border: 1px solid currentColor;
+}
+.ch-erdiagram__legend-symbol.is-attribute,
+.ch-erdiagram__legend-symbol.is-multiple,
+.ch-erdiagram__legend-symbol.is-derived,
+.ch-erdiagram__legend-symbol.is-primary {
+	border-radius: 50%;
+}
+.ch-erdiagram__legend-symbol.is-derived {
+	border-style: dashed;
+}
+.ch-erdiagram__legend-symbol.is-primary::after {
+	position: absolute;
+	inset: 6px 5px 3px;
+	border-bottom: 1px solid currentColor;
+	content: "";
+}
+.ch-erdiagram__legend-symbol.is-weak::after,
+.ch-erdiagram__legend-symbol.is-multiple::after,
+.ch-erdiagram__legend-symbol.is-identifying::after {
+	position: absolute;
+	inset: 2px;
+	border: 1px solid currentColor;
+	border-radius: inherit;
+	content: "";
+}
+.ch-erdiagram__legend-symbol.is-relation,
+.ch-erdiagram__legend-symbol.is-identifying {
+	width: 16px;
+	height: 12px;
+	margin-inline: 3px;
+	transform: rotate(-35deg) skew(18deg);
+}
+.ch-erdiagram__legend-symbol.is-partial,
+.ch-erdiagram__legend-symbol.is-total {
+	height: 0;
+	border: 0;
+	border-top: 1px solid currentColor;
+}
+.ch-erdiagram__legend-symbol.is-total {
+	height: 4px;
+	border-bottom: 1px solid currentColor;
+}

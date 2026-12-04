@@ -1,0 +1,110 @@
+// 被控端设备信息与串流能力接口
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// HostInfoService 由被控端提供，控制端与将来的手机端用它获取设备信息与串流能力。
+service HostInfoService {
+  // GetHostInfo 获取被控端当前的设备信息与串流能力。
+  rpc GetHostInfo(GetHostInfoRequest) returns (GetHostInfoResponse);
+  // WatchHostInfo 先推送一次当前信息，之后在显示器、HDR 或会话显示器变化时推送更新。
+  rpc WatchHostInfo(WatchHostInfoRequest) returns (stream WatchHostInfoResponse);
+}
+
+message GetHostInfoRequest {}
+
+message GetHostInfoResponse {
+  HostInfo host_info = 1;
+}
+
+message WatchHostInfoRequest {}
+
+message WatchHostInfoResponse {
+  HostInfo host_info = 1;
+}
+
+enum OperatingSystem {
+  OPERATING_SYSTEM_UNSPECIFIED = 0;
+  OPERATING_SYSTEM_WINDOWS = 1;
+  OPERATING_SYSTEM_MACOS = 2;
+}
+
+enum PermissionState {
+  PERMISSION_STATE_UNSPECIFIED = 0;
+  PERMISSION_STATE_GRANTED = 1;
+  PERMISSION_STATE_DENIED = 2;
+  // 当前系统不需要该权限，例如 Windows 上的屏幕录制
+  PERMISSION_STATE_NOT_REQUIRED = 3;
+}
+
+enum VideoCodec {
+  VIDEO_CODEC_UNSPECIFIED = 0;
+  VIDEO_CODEC_H264 = 1;
+  VIDEO_CODEC_HEVC = 2;
+  VIDEO_CODEC_AV1 = 3;
+}
+
+// HostInfo 是被控端设备信息与串流能力的完整快照。
+message HostInfo {
+  string device_name = 1;
+  OperatingSystem os = 2;
+  bool is_remote_control_allowed = 3;
+  HostPermissions permissions = 4;
+  HostFeatures features = 5;
+  repeated Display displays = 6;
+  Encoder encoder = 7;
+}
+
+// HostPermissions 是被控所需系统权限的授权状态。
+message HostPermissions {
+  PermissionState screen_recording = 1;
+  PermissionState accessibility = 2;
+}
+
+// HostFeatures 是被控端支持的附加功能。
+message HostFeatures {
+  bool supports_privacy_mode = 1;
+  bool can_send_wake_packet = 2;
+}
+
+// DisplayMode 是显示器支持的一种分辨率与刷新率组合。
+message DisplayMode {
+  uint32 width = 1;
+  uint32 height = 2;
+  uint32 refresh_hz = 3;
+}
+
+// Display 是被控端的一块显示器。
+message Display {
+  string id = 1;
+  string name = 2;
+  bool is_primary = 3;
+  DisplayMode native_mode = 4;
+  repeated DisplayMode modes = 5;
+  uint32 max_refresh_hz = 6;
+  bool is_hdr_enabled = 7;
+}
+
+// CodecSupport 是编码器对一种格式的支持情况。
+message CodecSupport {
+  VideoCodec codec = 1;
+  bool supports_10bit = 2;
+}
+
+// EncodeLimit 是编码器在某个分辨率下的最高帧率。
+message EncodeLimit {
+  uint32 width = 1;
+  uint32 height = 2;
+  uint32 max_fps = 3;
+}
+
+// Encoder 是被控端 Sunshine 实际可用的编码能力。
+message Encoder {
+  repeated CodecSupport codecs = 1;
+  repeated EncodeLimit limits = 2;
+}

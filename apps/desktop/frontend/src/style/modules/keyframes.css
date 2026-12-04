@@ -1,0 +1,141 @@
+@keyframes ch-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes ch-ripple {
+	to {
+		transform: translate(-50%, -50%) scale(1);
+		opacity: 0;
+	}
+}
+@keyframes ch-pending {
+	from {
+		transform: scaleX(1);
+	}
+	to {
+		transform: scaleX(0);
+	}
+}
+@keyframes ch-shake {
+	0%,
+	100% {
+		transform: none;
+	}
+	20% {
+		transform: translateX(-5px);
+	}
+	40% {
+		transform: translateX(5px);
+	}
+	60% {
+		transform: translateX(-3px);
+	}
+	80% {
+		transform: translateX(2px);
+	}
+}
+@keyframes ch-shimmer {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+@keyframes ch-sweep {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(200%);
+	}
+}
+@keyframes ch-indet {
+	from {
+		left: -40%;
+	}
+	to {
+		left: 100%;
+	}
+}
+@keyframes ch-opt-in {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+@keyframes ch-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+@keyframes ch-pop-out {
+	from {
+		max-width: 240px;
+	}
+	to {
+		opacity: 0;
+		transform: scale(0.6);
+		max-width: 0;
+		padding-left: 0;
+		padding-right: 0;
+		margin-right: -10px;
+		border-width: 0;
+	}
+}
+@keyframes ch-press-in {
+	from {
+		transform: scale(0.8);
+		opacity: 0.4;
+	}
+}
+@keyframes ch-row-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+@keyframes ch-toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(-18px) scale(0.95);
+	}
+}
+@keyframes ch-toast-out {
+	to {
+		opacity: 0;
+		transform: scale(0.94);
+		grid-template-rows: 0fr;
+		padding-bottom: 0;
+	}
+}
+@keyframes ch-list-in {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+		grid-template-rows: 0fr;
+		padding-bottom: 0;
+	}
+}
+@keyframes ch-list-out {
+	to {
+		opacity: 0;
+		transform: scale(0.97);
+		grid-template-rows: 0fr;
+		padding-bottom: 0;
+	}
+}
+@keyframes ch-pulse {
+	0% {
+		box-shadow:
+			0 0 0 2px var(--ch-surface),
+			0 0 0 2px color-mix(in oklch, var(--ch-danger) 55%, transparent);
+	}
+	100% {
+		box-shadow:
+			0 0 0 2px var(--ch-surface),
+			0 0 0 10px transparent;
+	}
+}

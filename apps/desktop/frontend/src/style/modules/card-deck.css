@@ -1,0 +1,291 @@
+.ch-deck {
+	position: relative;
+	min-width: 0;
+	user-select: none;
+}
+.ch-deck__arc {
+	position: relative;
+	height: 44px;
+}
+.ch-deck__arc > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.ch-deck__arc path {
+	fill: none;
+	stroke: var(--ch-border-strong);
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+.ch-deck__handle {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 1.5px solid var(--ch-primary);
+	border-radius: 50%;
+	background: var(--ch-surface);
+	color: var(--ch-primary);
+	box-shadow: 0 0 0 4px var(--ch-primary-ring);
+	cursor: grab;
+	touch-action: none;
+}
+.ch-deck__handle svg {
+	display: block;
+	width: 11px;
+	height: 11px;
+}
+.ch-deck__handle:focus-visible {
+	outline: 2px solid var(--ch-primary);
+	outline-offset: 3px;
+}
+.ch-deck.is-dragging .ch-deck__handle,
+.ch-deck.is-dragging .ch-deck__stage {
+	cursor: grabbing;
+}
+.ch-deck__stage {
+	position: relative;
+	height: 300px;
+	overflow: hidden;
+	perspective: 900px;
+	perspective-origin: 50% 40%;
+	touch-action: pan-y;
+	cursor: grab;
+}
+.ch-deck__stage::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 64px;
+	background: linear-gradient(transparent, color-mix(in srgb, var(--ch-text) 5%, transparent));
+	pointer-events: none;
+}
+.ch-deck__track {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d;
+}
+.ch-deck__card {
+	position: absolute;
+	top: 34px;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	width: 150px;
+	height: 210px;
+	padding: 16px 14px;
+	border: 1px solid color-mix(in srgb, var(--ch-text) 16%, transparent);
+	border-radius: 10px;
+	background: linear-gradient(155deg, color-mix(in srgb, var(--ch-surface) 90%, transparent), color-mix(in srgb, var(--ch-surface) 50%, transparent));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.45),
+		0 14px 30px -18px rgba(0, 0, 0, 0.45);
+	color: var(--ch-text);
+	text-align: left;
+	cursor: pointer;
+	transition:
+		transform var(--ch-d-slow) var(--ch-ease),
+		border-color var(--ch-d) var(--ch-ease),
+		box-shadow var(--ch-d) var(--ch-ease),
+		background var(--ch-d) var(--ch-ease);
+}
+.ch-deck__card::after {
+	content: "";
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 6%;
+	right: 6%;
+	height: 44px;
+	border-radius: 10px 10px 0 0;
+	background: linear-gradient(color-mix(in srgb, var(--deck-color, var(--ch-text)) 12%, transparent), transparent);
+	pointer-events: none;
+}
+.ch-deck.is-moving .ch-deck__card {
+	transition:
+		border-color var(--ch-d) var(--ch-ease),
+		box-shadow var(--ch-d) var(--ch-ease),
+		background var(--ch-d) var(--ch-ease);
+}
+.ch-deck__card.is-right {
+	align-items: flex-end;
+	text-align: right;
+}
+.ch-deck__card.is-right .ch-deck__lines {
+	background-position: 100% 4px, 100% 16px, 100% 28px;
+}
+.ch-deck__card.is-active {
+	border-color: var(--deck-color, var(--ch-primary));
+	background: linear-gradient(155deg, color-mix(in srgb, var(--deck-color, var(--ch-primary)) 30%, var(--ch-surface)), color-mix(in srgb, var(--deck-color, var(--ch-primary)) 12%, transparent));
+	box-shadow:
+		0 0 0 1px var(--deck-color, var(--ch-primary)),
+		0 0 36px -6px color-mix(in srgb, var(--deck-color, var(--ch-primary)) 70%, transparent);
+}
+.ch-deck__card:focus-visible {
+	outline: 2px solid var(--deck-color, var(--ch-primary));
+	outline-offset: 3px;
+}
+.ch-deck__card.is-out {
+	visibility: hidden;
+}
+.ch-deck__icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--deck-color, var(--ch-primary)) 18%, transparent);
+	color: var(--deck-color, var(--ch-primary));
+}
+.ch-deck__icon svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+}
+.ch-deck__lines {
+	order: 1;
+	flex: 1;
+	align-self: stretch;
+	margin: 8px 0 4px;
+	background:
+		linear-gradient(color-mix(in srgb, var(--ch-text) 12%, transparent) 0 0) 0 4px / 82% 4px no-repeat,
+		linear-gradient(color-mix(in srgb, var(--ch-text) 12%, transparent) 0 0) 0 16px / 58% 4px no-repeat,
+		linear-gradient(color-mix(in srgb, var(--ch-text) 12%, transparent) 0 0) 0 28px / 70% 4px no-repeat;
+}
+.ch-deck__title {
+	order: 2;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.ch-deck__subtitle {
+	order: 3;
+	font-size: 12px;
+	color: var(--ch-text-3);
+}
+.ch-deck__layer {
+	position: fixed;
+	inset: 0;
+	z-index: 1200;
+	display: grid;
+	place-items: center;
+	perspective: 1600px;
+}
+.ch-deck__mask {
+	position: absolute;
+	inset: 0;
+	background: rgba(12, 12, 16, 0.55);
+	animation: ch-deck-mask-in var(--ch-d-slow) var(--ch-ease) both;
+}
+.ch-deck__layer.is-closing .ch-deck__mask {
+	animation: ch-deck-mask-out var(--ch-d-spring) var(--ch-ease) both;
+}
+@keyframes ch-deck-mask-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes ch-deck-mask-out {
+	to {
+		opacity: 0;
+	}
+}
+.ch-deck__sheet {
+	position: relative;
+	will-change: transform;
+	display: flex;
+	flex-direction: column;
+	width: min(380px, calc(100vw - 32px), calc((100vh - 64px) * 5 / 7));
+	aspect-ratio: 5 / 7;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--deck-color, var(--ch-primary)) 55%, transparent);
+	border-radius: 25px;
+	background: var(--ch-surface);
+	box-shadow:
+		var(--ch-shadow-lg),
+		0 0 60px -20px color-mix(in srgb, var(--deck-color, var(--ch-primary)) 60%, transparent);
+}
+.ch-deck__cover {
+	position: relative;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 24px;
+	background: linear-gradient(155deg, color-mix(in srgb, var(--deck-color, var(--ch-primary)) 32%, var(--ch-surface)), color-mix(in srgb, var(--deck-color, var(--ch-primary)) 10%, var(--ch-surface)));
+	color: var(--ch-text);
+}
+.ch-deck__cover .ch-deck__icon {
+	width: 40px;
+	height: 40px;
+	border-radius: 12px;
+}
+.ch-deck__cover .ch-deck__icon svg {
+	width: 22px;
+	height: 22px;
+}
+.ch-deck__cover .ch-deck__title {
+	margin-top: 16px;
+	font-size: 22px;
+}
+.ch-deck__cover .ch-deck__subtitle {
+	font-size: 13px;
+}
+.ch-deck__close {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--ch-text) 10%, transparent);
+	color: var(--ch-text);
+	cursor: pointer;
+	transition: background var(--ch-d-fast);
+}
+.ch-deck__close:hover {
+	background: color-mix(in srgb, var(--ch-text) 18%, transparent);
+}
+.ch-deck__close:focus-visible {
+	outline: 2px solid var(--deck-color, var(--ch-primary));
+	outline-offset: 2px;
+}
+.ch-deck__close svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+}
+.ch-deck__detail {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 20px 24px;
+	color: var(--ch-text);
+	opacity: 0;
+	transform: translateY(8px);
+	transition:
+		opacity var(--ch-d) var(--ch-ease),
+		transform var(--ch-d) var(--ch-ease);
+}
+.ch-deck__layer.is-open .ch-deck__detail {
+	opacity: 1;
+	transform: none;
+}

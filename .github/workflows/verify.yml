@@ -1,0 +1,202 @@
+# CI 交付闸门
+# 创建日期：2026-08-10
+# 修改日期：2026-12-04
+name: verify
+
+# 云端交付闸门：汇总 job ci 是默认分支 ruleset 要求的 required check
+# push 默认分支必须在列：PR 合并后在默认分支上再跑一次，发现问题走 revert 流程
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+      - "agents/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 主干 push 的规范校验范围：新项目 all
+env:
+  TRUNK_SCOPE: all
+  GO_VERSION: "1.26"
+  NODE_VERSION: "24"
+  GOLANGCI_LINT_VERSION: v2.15.0
+  FRONTEND_DIR: apps/desktop/frontend
+
+jobs:
+  lint:
+    name: 规范校验
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 选择检查范围
+        id: scope
+        run: |
+          # 主干与 PR 走全量，功能分支走增量：越接近交付，检查越全
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "args=--changed ${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${TRUNK_SCOPE}" = "changed" ]; then
+            echo "args=--changed ${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "args=--all" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            echo "args=--all" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=--changed ${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: scripts/check.sh
+        run: bash scripts/check.sh ${{ steps.scope.outputs.args }}
+
+  commit-scan:
+    name: 提交信息扫描
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 扫描破折号/引号/Emoji/AI 署名
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            range="${{ github.event.before }}..${{ github.sha }}"
+          fi
+          msgs=$(git log --format='%B' "${range}" 2>/dev/null || git log --format='%B' -1)
+          fail=0
+          if printf '%s' "${msgs}" | perl -CSD -e 'while(<>){exit 0 if /[\x{2010}-\x{2015}\x{2212}\x{2e3a}\x{2e3b}\x{ff0d}\x{2018}\x{2019}\x{201c}\x{201d}\x{300c}-\x{300f}\x{ff02}\x{ff07}\x{1F300}-\x{1FAFF}\x{1F1E6}-\x{1F1FF}\x{2600}-\x{27BF}\x{FE0F}]/} exit 1'; then
+            echo "[NG] 提交信息含被禁字符(Unicode 破折号/引号/Emoji),请改用半角。"
+            fail=1
+          fi
+          if printf '%s' "${msgs}" | grep -iEq 'co-authored-by:.*(claude|gpt|copilot|cursor|gemini|anthropic)|generated with .*(claude|copilot|cursor)|noreply@anthropic'; then
+            echo "[NG] 提交信息含 AI 联合署名/水印,须仅署名提交者本人。"
+            fail=1
+          fi
+          if [ "${fail}" = "0" ]; then
+            echo "[OK] 提交信息干净。"
+          fi
+          exit "${fail}"
+
+  # 与本地 make verify 的测试部分一致：前端测试与构建、Go 工作区 vet / test / golangci-lint
+  test:
+    name: 测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      # Wails v3 在 Linux 上默认通过 cgo 链接 GTK4 与 WebKitGTK 6.0，go vet 也需要这些头文件
+      - name: 安装 Wails Linux 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
+
+      - name: 安装 golangci-lint
+        run: go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
+
+      - name: 安装前端依赖
+        run: npm ci --no-audit --no-fund
+        working-directory: ${{ env.FRONTEND_DIR }}
+
+      - name: scripts/test.sh
+        run: bash scripts/test.sh
+
+  # 目标平台编译：Windows 与 macOS 不签名，只确认三个应用都能编译、Go 测试在目标系统上通过
+  build:
+    name: 构建 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      - name: 构建桌面前端
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+        working-directory: ${{ env.FRONTEND_DIR }}
+
+      - name: Go 测试
+        run: |
+          for module in $(go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p'); do
+            echo "Go 测试(${module})..."
+            (cd "${module}" && go vet ./... && go test ./...)
+          done
+
+      - name: 编译全部应用
+        run: go build -o bin/ ./apps/desktop/cmd/desklink ./apps/host-service/cmd/desk-link ./apps/installer/cmd/desklink-setup
+
+  # 生成代码随仓库提交，这里重新生成并确认没有过期
+  proto:
+    name: Protobuf 生成检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: "**/go.sum"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: make proto-check
+        run: make proto-check
+
+  # 合并条件之一：ruleset 的 required check 只认名为 ci 的检查，汇总上面全部 job 的结论
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    needs:
+      - lint
+      - commit-scan
+      - test
+      - build
+      - proto
+    if: ${{ always() }}
+    steps:
+      - name: 汇总交付闸门结论
+        run: |
+          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.commit-scan.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.build.result }}" != "success" ] || [ "${{ needs.proto.result }}" != "success" ]; then
+            echo "[NG] 交付闸门未全部通过：lint=${{ needs.lint.result }} commit-scan=${{ needs.commit-scan.result }} test=${{ needs.test.result }} build=${{ needs.build.result }} proto=${{ needs.proto.result }}"
+            exit 1
+          fi
+          echo "[OK] 交付闸门全部通过"

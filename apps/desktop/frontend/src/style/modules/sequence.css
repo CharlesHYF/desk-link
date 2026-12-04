@@ -1,0 +1,113 @@
+.ch-sequence .ch-sequence__participant {
+	--dg-node-stroke: var(--dg-stroke);
+	--dg-node-fill: var(--dg-fill);
+	--dg-node-hachure: transparent;
+}
+.ch-diagram.is-sketch .ch-sequence__participant {
+	--dg-node-hachure: color-mix(in oklch, var(--ch-text) 16%, var(--ch-surface));
+}
+.ch-sequence__actor-head {
+	fill: var(--dg-node-fill);
+	stroke: var(--dg-node-stroke);
+	stroke-width: var(--dg-w);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-sequence__actor-body {
+	fill: none;
+	stroke: var(--dg-node-stroke);
+	stroke-width: var(--dg-w);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-sequence__lifeline {
+	stroke: var(--dg-line);
+	stroke-width: 1px;
+	stroke-dasharray: 6 4;
+	fill: none;
+	pointer-events: none;
+}
+.ch-diagram.is-sketch .ch-sequence__lifeline {
+	stroke-width: 1.4px;
+	stroke-dasharray: 7 5;
+}
+.ch-sequence__message-text {
+	fill: var(--dg-text);
+	font-family: var(--dg-font);
+	font-size: var(--dg-label-size);
+	font-weight: 500;
+	cursor: default;
+}
+.ch-diagram.is-sketch .ch-sequence__message-text {
+	font-weight: 400;
+}
+.ch-sequence__activation {
+	fill: color-mix(in oklch, var(--ch-primary) 14%, var(--ch-surface));
+	stroke: color-mix(in oklch, var(--ch-primary) 34%, var(--ch-surface));
+	stroke-width: 1px;
+	pointer-events: none;
+}
+.ch-sequence__fragment-frame {
+	fill: none;
+	stroke: var(--dg-line);
+	stroke-width: 1.2px;
+	pointer-events: none;
+}
+.ch-sequence__fragment-label {
+	fill: var(--ch-surface);
+	stroke: var(--dg-line);
+	stroke-width: 1.2px;
+}
+.ch-sequence__fragment-label-text {
+	fill: var(--dg-text);
+	font-family: var(--dg-font);
+	font-size: var(--dg-label-size);
+	font-weight: 600;
+	pointer-events: none;
+}
+.ch-sequence__fragment-divider {
+	stroke: var(--dg-line);
+	stroke-width: 1px;
+	stroke-dasharray: 5 4;
+	pointer-events: none;
+}
+.ch-sequence__fragment-condition {
+	fill: var(--dg-label-text);
+	font-family: var(--dg-font);
+	font-size: var(--dg-label-size);
+	font-weight: 500;
+	cursor: default;
+}
+.ch-sequence__note-shape {
+	fill: color-mix(in oklch, var(--ch-warning) 10%, var(--ch-surface));
+	stroke: var(--dg-line);
+	stroke-width: 1.2px;
+}
+.ch-sequence__note-connector {
+	stroke: var(--dg-line);
+	stroke-width: 1px;
+	stroke-dasharray: 4 3;
+	fill: none;
+	pointer-events: none;
+}
+.ch-sequence__note-text {
+	fill: var(--dg-text);
+	font-family: var(--dg-font);
+	font-size: var(--dg-label-size);
+	cursor: default;
+}
+.ch-sequence__participant-name {
+	pointer-events: auto;
+}
+.ch-sequence__port {
+	fill: var(--ch-surface);
+	stroke: var(--ch-primary);
+	stroke-width: 1.5px;
+	cursor: crosshair;
+	opacity: 0;
+	transition: opacity var(--ch-d-fast) var(--ch-ease);
+}
+.ch-sequence__participant:hover .ch-sequence__port,
+.ch-sequence__participant.is-selected .ch-sequence__port {
+	opacity: 1;
+}

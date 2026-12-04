@@ -1,0 +1,462 @@
+<!--
+本机被控信息卡片：IP、临时连接码、固定密码与允许被控开关
+创建日期：2026-12-04
+修改日期：2026-12-04
+-->
+<template>
+	<ChCard
+		class="local"
+		:reveal="false"
+	>
+		<div
+			class="local__grid"
+		>
+			<div
+				class="local__identity"
+			>
+				<span
+					class="local__os"
+					v-html="deskData.localMachine.os === 'macos' ? ICONS.apple : ICONS.windows"
+				>
+				</span>
+
+				<div>
+					<div
+						class="local__name"
+					>
+						本机 · {{ deskData.localMachine.name }}
+					</div>
+
+					<div
+						class="local__ips"
+					>
+						<span
+							class="desk-faint"
+						>
+							局域网
+						</span>
+
+						<span
+							class="desk-mono"
+						>
+							{{ deskData.localMachine.lanIp }}
+						</span>
+
+						<span
+							class="desk-faint"
+						>
+							Tailscale
+						</span>
+
+						<span
+							class="desk-mono"
+						>
+							{{ prototypeState.isSignedIn ? deskData.localMachine.tailnetIp : "未登录" }}
+						</span>
+					</div>
+				</div>
+			</div>
+
+			<div
+				class="local__code-col"
+			>
+				<div
+					class="local__code-head"
+				>
+					<span
+						class="desk-faint"
+					>
+						临时连接码
+					</span>
+
+					<span
+						class="desk-faint"
+					>
+						每次连接成功后自动更换
+					</span>
+				</div>
+
+				<div
+					class="local__code-row"
+					:class="{
+						'is-disabled': !prototypeState.isAllowRemote,
+					}"
+				>
+					<div
+						class="local__code desk-mono"
+						data-testid="connect-code"
+					>
+						<span
+							v-for="(digit, digitIndex) in codeDigits"
+							:key="digitIndex"
+							class="desk-digit"
+						>
+							<Transition
+								name="desk-digit"
+							>
+								<span
+									:key="`${digitIndex}-${digit}`"
+									:style="{
+										transitionDelay: `${digitIndex * 30}ms`,
+									}"
+								>
+									{{ digit }}
+								</span>
+							</Transition>
+						</span>
+					</div>
+
+					<ChTooltip
+						content="刷新连接码"
+					>
+						<ChButton
+							icon
+							size="sm"
+							variant="ghost"
+							aria-label="刷新连接码"
+							data-action="refresh-code"
+							@click="refreshCode"
+						>
+							<span
+								class="local__refresh"
+								:style="{
+									transform: `rotate(${refreshTurns * 360}deg)`,
+								}"
+								v-html="ICONS.rotate"
+							>
+							</span>
+						</ChButton>
+					</ChTooltip>
+
+					<ChTooltip
+						content="复制 IP 与连接码"
+					>
+						<ChButton
+							icon
+							size="sm"
+							variant="ghost"
+							aria-label="复制"
+							data-action="copy-code"
+							@click="copyCode"
+						>
+							<Transition
+								name="desk-swap"
+								mode="out-in"
+							>
+								<span
+									:key="String(isCopied)"
+									class="local__copy"
+									v-html="isCopied ? ICONS.check : ICONS.copy"
+								>
+								</span>
+							</Transition>
+						</ChButton>
+					</ChTooltip>
+				</div>
+			</div>
+
+			<div
+				class="local__controls"
+			>
+				<ChSwitch
+					v-model="prototypeState.isAllowRemote"
+					data-testid="allow-remote"
+					@change="announceAllowRemote"
+				>
+					允许本机被远程控制
+				</ChSwitch>
+
+				<div
+					class="local__password"
+				>
+					<span
+						class="desk-faint"
+					>
+						固定密码
+					</span>
+
+					<Transition
+						name="desk-swap"
+						mode="out-in"
+					>
+						<ChTag
+							:key="String(prototypeState.hasFixedPassword)"
+							:type="prototypeState.hasFixedPassword ? 'primary' : 'default'"
+						>
+							{{ prototypeState.hasFixedPassword ? "已设置" : "未设置" }}
+						</ChTag>
+					</Transition>
+
+					<ChButton
+						size="sm"
+						variant="ghost"
+						data-action="password"
+						@click="openPasswordDialog"
+					>
+						{{ prototypeState.hasFixedPassword ? "重置" : "设置" }}
+					</ChButton>
+				</div>
+			</div>
+		</div>
+
+		<ChModal
+			v-model="isPasswordOpen"
+			:title="prototypeState.hasFixedPassword ? '重置固定密码' : '设置固定密码'"
+			width="420px"
+		>
+			<div
+				class="local__form"
+			>
+				<p
+					class="desk-muted local__form-tip"
+				>
+					设置后，其他电脑可以用"本机 IP + 固定密码"长期连接，无需每次询问临时连接码。
+				</p>
+
+				<ChInput
+					v-model="passwordInput"
+					label="新密码"
+					type="password"
+					show-password
+					placeholder="至少 8 位，包含字母和数字"
+					:error="passwordError"
+				/>
+
+				<ChInput
+					v-model="passwordConfirm"
+					label="再次输入"
+					type="password"
+					show-password
+					:error="confirmError"
+				/>
+			</div>
+
+			<template
+				#footer
+			>
+				<ChButton
+					v-if="prototypeState.hasFixedPassword"
+					variant="ghost"
+					@click="clearPassword"
+				>
+					清除密码
+				</ChButton>
+
+				<ChButton
+					variant="secondary"
+					@click="isPasswordOpen = false"
+				>
+					取消
+				</ChButton>
+
+				<ChButton
+					data-action="save-password"
+					@click="savePassword"
+				>
+					保存
+				</ChButton>
+			</template>
+		</ChModal>
+	</ChCard>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+
+import { toast } from "@/components";
+import { deskData, prototypeState, regenerateConnectCode } from "@/store";
+import { ICONS } from "@/utils/icons";
+
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+
+const refreshTurns = ref(0);
+
+const isCopied = ref(false);
+
+const isPasswordOpen = ref(false);
+
+const passwordInput = ref("");
+
+const passwordConfirm = ref("");
+
+const passwordError = ref("");
+
+const confirmError = ref("");
+
+const codeDigits = computed(() => prototypeState.connectCode.split(""));
+
+/**
+ * 手动刷新临时连接码
+ */
+function refreshCode(): void {
+	regenerateConnectCode();
+	refreshTurns.value++;
+}
+
+/**
+ * 复制本机 IP 与连接码
+ */
+function copyCode(): void {
+	const text = `${deskData.localMachine.lanIp} / ${prototypeState.connectCode}`;
+
+	navigator.clipboard?.writeText(text).catch(() => undefined);
+	isCopied.value = true;
+	toast.success("已复制 IP 与连接码");
+	setTimeout(() => {
+		isCopied.value = false;
+	}, 1600);
+}
+
+/**
+ * 提示允许被控开关的结果
+ * @param isAllowed 是否允许
+ */
+function announceAllowRemote(isAllowed: boolean): void {
+	if (isAllowed) {
+		toast.success("已允许本机被远程控制");
+	} else {
+		toast.info("已关闭被控，其他设备将无法连接本机");
+	}
+}
+
+/**
+ * 打开固定密码弹窗并清空输入
+ */
+function openPasswordDialog(): void {
+	passwordInput.value = "";
+	passwordConfirm.value = "";
+	passwordError.value = "";
+	confirmError.value = "";
+	isPasswordOpen.value = true;
+}
+
+/**
+ * 清除固定密码
+ */
+function clearPassword(): void {
+	prototypeState.hasFixedPassword = false;
+	isPasswordOpen.value = false;
+	toast.info("已清除固定密码，只能使用临时连接码连接");
+}
+
+/**
+ * 校验并保存固定密码
+ */
+function savePassword(): void {
+	passwordError.value = PASSWORD_PATTERN.test(passwordInput.value) ? "" : "至少 8 位，需同时包含字母和数字";
+	confirmError.value = passwordInput.value === passwordConfirm.value ? "" : "两次输入不一致";
+
+	if (passwordError.value || confirmError.value) {
+		return;
+	}
+
+	prototypeState.hasFixedPassword = true;
+	isPasswordOpen.value = false;
+	toast.success("固定密码已保存");
+}
+</script>
+
+<style scoped>
+.local__grid {
+	display: grid;
+	grid-template-columns: 1.2fr 1fr 1fr;
+	gap: 24px;
+	align-items: center;
+}
+
+.local__identity {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.local__os {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 44px;
+	height: 44px;
+	border-radius: 12px;
+	background: var(--ch-primary-soft);
+	color: var(--ch-primary);
+}
+
+.local__os :deep(svg) {
+	width: 22px;
+	height: 22px;
+}
+
+.local__name {
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.local__ips {
+	display: grid;
+	grid-template-columns: auto auto;
+	gap: 2px 8px;
+	margin-top: 6px;
+	font-size: 13px;
+}
+
+.local__code-head {
+	display: flex;
+	justify-content: space-between;
+}
+
+.local__code-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 4px;
+	transition: opacity var(--desk-d) var(--desk-ease);
+}
+
+.local__code-row.is-disabled {
+	opacity: 0.35;
+}
+
+.local__code {
+	flex: 1;
+	display: flex;
+	gap: 2px;
+	font-size: 28px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+}
+
+.local__refresh,
+.local__copy {
+	display: flex;
+	transition: transform var(--desk-d-slow) var(--desk-spring);
+}
+
+.local__refresh :deep(svg),
+.local__copy :deep(svg) {
+	width: 16px;
+	height: 16px;
+}
+
+.local__controls {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+}
+
+.local__password {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.local__form {
+	display: grid;
+	gap: 14px;
+}
+
+.local__form-tip {
+	margin: 0;
+	line-height: 1.6;
+}
+</style>

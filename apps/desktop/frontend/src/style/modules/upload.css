@@ -1,0 +1,105 @@
+.ch-upload {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.ch-upload__zone {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 28px 20px;
+	background: var(--ch-surface);
+	border: 1.5px dashed var(--ch-border-strong);
+	border-radius: var(--ch-radius-lg);
+	text-align: center;
+	cursor: pointer;
+	transition:
+		border-color var(--ch-d) var(--ch-ease),
+		background var(--ch-d) var(--ch-ease),
+		transform var(--ch-d-spring) var(--ch-spring),
+		box-shadow var(--ch-d);
+}
+.ch-upload__zone:hover {
+	border-color: var(--ch-primary);
+	background: color-mix(in oklch, var(--ch-primary) 4%, var(--ch-surface));
+}
+.ch-upload__zone:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+}
+.ch-upload__zone.is-drag {
+	border-color: var(--ch-primary);
+	border-style: solid;
+	background: var(--ch-primary-soft);
+	transform: scale(1.015);
+}
+.ch-upload__zone:active {
+	transform: scale(0.99);
+	transition-duration: 90ms;
+}
+.ch-upload.is-disabled .ch-upload__zone {
+	opacity: 0.5;
+	cursor: not-allowed;
+	pointer-events: none;
+}
+.ch-upload__icon {
+	width: 46px;
+	height: 46px;
+	display: grid;
+	place-items: center;
+	border-radius: var(--ch-radius);
+	background: var(--ch-primary-soft);
+	color: var(--ch-primary);
+	transition: transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-upload__icon svg {
+	width: 22px;
+	height: 22px;
+}
+.ch-upload__zone:hover .ch-upload__icon {
+	transform: translateY(-3px);
+}
+.ch-upload__zone.is-drag .ch-upload__icon {
+	transform: translateY(-6px) scale(1.1);
+}
+.ch-upload__title {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--ch-text);
+}
+.ch-upload__title em {
+	font-style: normal;
+	color: var(--ch-primary);
+}
+.ch-upload__hint {
+	font-size: 12.5px;
+	color: var(--ch-text-3);
+}
+.ch-upload__list {
+	display: flex;
+	flex-direction: column;
+}
+.ch-list-item {
+	display: grid;
+	grid-template-rows: 1fr;
+	padding-bottom: 8px;
+}
+.ch-list-clip {
+	min-height: 0;
+	overflow: hidden;
+}
+.ch-list-enter-active {
+	animation: ch-list-in var(--ch-d-slow) var(--ch-ease) backwards;
+}
+.ch-list-leave-active {
+	animation: ch-list-out var(--ch-d) var(--ch-ease) forwards;
+}
+.ch-list-move {
+	transition: transform var(--ch-d-slow) var(--ch-ease);
+}
+.ch-upload__btn-icon {
+	display: flex;
+}
