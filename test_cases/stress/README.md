@@ -19,3 +19,5 @@
 | 全局 | 全部检查项 | 通过率 > 99% |
 
 报告见 `report.md`。
+
+端口转发（`packages/core/ports`）是 tailnet 与本机之间的 TCP 与 UDP 透明转发，不是 HTTP 或 RPC 接口，也没有写操作与批量导入导出，压测：不适用。附加延迟由 `forward_latency_test.go` 的中位数对比测试与 `BenchmarkForwardTCPRoundTrip` 覆盖。
