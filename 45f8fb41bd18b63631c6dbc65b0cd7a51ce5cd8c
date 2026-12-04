@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "45f8fb41bd18b63631c6dbc65b0cd7a51ce5cd8c",
+ "base_sha": "b44a80c2149c0425731d1a81bf8028a8018dbd68",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:bd6a1372-6511-41c8-af25-3c30a108f851",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T1:45f8fb41bd18",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "23631f97fa963ef194429c37f27346eb529348fa535f4007fa5ab13b07bfda42",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1555783221/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4f685ebfbe70e2227cda92472484efc014849f950d9f8b16333234ae9f204c44",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2720497904/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "go test -count=1 -race ./packages/core/tailnet/... ./packages/core/localapi/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "98bc9c5eabb119825822c13db661a24c72a24923e51762a567884a11060bb444",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t8.198s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/localapi\t2.219s"
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys\nsys.path.insert(0, 'verify_probe')\nimport test_probe_verify as probe\nfor name in ['test_probe_tsnet_listen_packet_requires_explicit_ip','test_probe_closed_node_errors_match_listen','test_probe_generated_field_numbers','test_probe_localservice_maps_device_id']:\n    try:\n        getattr(probe, name)(); print('PASS', name)\n    except AssertionError as error:\n        print('FAIL', name, str(error)[-600:])\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2301a746602582f911f87cb2b1ffad732d0bac9c7a040d42ca03a267a50f3956",
+   "output_tail": "2026/12/05 03:42:22 INFO tailnet 节点已停止\n--- PASS: TestProbeClosedNodeMatchesListenError (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t0.469s\n\nPASS test_probe_closed_node_errors_match_listen\nPASS test_probe_generated_field_numbers\nFAIL test_probe_localservice_maps_device_id localservice 未填充 device_id，local-api.md 描述的字段当前恒为空"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/tailnet/transport.go",
+   "line": 48,
+   "description": "ListenPacket 的注释给出的示例地址 \":47998\" 在真实后端上会失败：tsnet.Server.ListenPacket 要求地址里写明 IP。docs/modules/core/tailnet.md 入参表也写成 \"ListenPacket 为本机监听地址，如 `:47998`\"，transport_test.go 用的也是这个地址，假后端照样接受，所以测试发现不了。目前真正的调用方 ports.BuildHostRoutes 传的是带 tailnet IP 的地址，暂时不会出错，但后续任务如果照着注释或文档写，在真实 tsnet 上会直接报错。建议把注释和文档的示例改成 \"100.64.0.1:47998\" 这种带 IP 的写法，并写明必须带 IP。",
+   "evidence": "探测 test_probe_tsnet_listen_packet_requires_explicit_ip（临时写入的 Go 用例 TestProbeTSNetListenPacketRejectsAddressWithoutIP）实跑输出：tsnet.ListenPacket(\"udp\", \":47998\"): address must be a valid IP；源码 /Users/hola/go/pkg/mod/tailscale.com@v1.102.4/tsnet/tsnet.go:1307-1319 要求 IP must be specified"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/local-api.md",
+   "line": 78,
+   "description": "文档说 GetLocalStatus 的 NodeStatus 和 ListPeerLinks 的 PeerLink 已有 device_id，还写了\"界面用它发起连接\"。但 host-service 的 localservice 并没有把 tailnet 的 DeviceID 写进 proto 响应，这两个字段现在一直是空字符串。这部分实现不在本任务允许修改的范围内，问题在于文档没有说明\"服务端填充属于后续任务\"。另外接口表第 75 行 ListPeerLinks 的出参列表也没有加上 device_id。",
+   "evidence": "探测 test_probe_localservice_maps_device_id 失败：apps/host-service/internal/localservice/service.go 中没有 DeviceId 赋值（service.go:167 只填了 LatencyMs，service.go:181 只填了 AccountLoginName 等字段）"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/remote-api.md",
+   "line": 159,
+   "description": "文档用现在时写\"Aborted 错误附带 SessionBusyDetail 作为 connect 错误详情\"，但被控端 session_service.go 返回 Aborted 时只带了错误文案，没有附 SessionBusyDetail。本任务只要求定义这个消息，所以不算实现缺陷，但文档应注明附带详情由后续任务实现，否则读文档的人会以为现在已经能拿到 active_client_name。",
+   "evidence": "apps/host-service/internal/remoteapi/session_service.go:54 为 connect.NewError(connect.CodeAborted, fmt.Errorf(\"对方正在被 %s 控制\", ...))，没有调用 AddDetail；在 apps 下 grep SessionBusyDetail 没有任何命中"
+  }
+ ],
+ "created_at": "2026-12-04T19:42:22Z"
+}
