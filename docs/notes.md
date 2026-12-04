@@ -102,6 +102,10 @@
 - Windows 防火墙对 tsnet 打洞流量的行为：是否需要为 DeskLink 程序加入站规则才能直连。
 - Moonlight 修改主机地址（端口变化）后是否保持配对，以及便携/独立配置目录的可行方式。
 - Windows 11 智能应用控制开启时，未签名安装器是否被直接拦截，以及对应的引导文案。
+- desk-link-sunshine 服务入口 `sunshinesvc.exe` 与配置参数在 Sunshine 分支中的实际形式，决定 `ServiceSpec.BinaryPath` 与 `Args` 的取值。
+- 按程序放行的入站规则能否消除 tsnet 首次监听时的 Windows 防火墙弹窗（安装时已创建规则的前提下，用未放行与已放行两种状态各测一次首次启动）。
+- `LaunchUnelevated` 在 UAC 提权账号与登录账号不同时的行为：桌面 Shell 属于登录用户，预期以登录用户启动，需在标准用户经管理员账号提权的场景实测；同时实测 `FindWindowSW` 经 IDispatch 调用是否可用，以及带参数时没有 explorer.exe 退回路径的影响。
+- `winsys` 在真实 Windows 上的全部集成用例（`winsys_windows_test.go` 与 `winservice_windows_test.go`）：本次只在 macOS 上做了 Windows 交叉编译与 go vet，没有在 Windows 上实跑。
 
 - macOS 上 root 服务能否用 `tccutil reset` 清除指定应用的屏幕录制与辅助功能授权记录。
 

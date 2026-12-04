@@ -12,14 +12,21 @@ import (
 	"syscall"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/daemon"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/winservice"
 )
+
+const serviceName = "desk-link"
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
-	if err := daemon.Run(ctx, logger); err != nil {
+	err := winservice.Run(serviceName, func(ctx context.Context) error {
+		signalCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer stop()
+
+		return daemon.Run(signalCtx, logger)
+	})
+	if err != nil {
 		logger.Error("desk-link 服务异常退出", "error", err)
 		os.Exit(1)
 	}
