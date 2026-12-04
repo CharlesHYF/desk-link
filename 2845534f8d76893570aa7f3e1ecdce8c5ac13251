@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "2845534f8d76893570aa7f3e1ecdce8c5ac13251",
+ "base_sha": "cb7c44e89913495ddb38a97e0d193d14ea440821",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:17be1b76-c7e2-4162-9685-ffbfbece680f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:project-foundation:T1:06bbec5f0918"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "ef8eeb2c2743b272e3fc64ee8cc0303cc16c8a7e5ca3e681920c5e65c2407b2d",
+  "output_tail": "[OK] 测试执行完毕(实际执行 6 类)。\nnpm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation\nnpm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+ },
+ "commands": [
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fe92f51d78f1db25092246959d2e5688e333823b64f93a971b133c41be3317e5",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "eafde84b95780839a4ae5e86cb858d825a513ebd0b0c0fa4afe733747d4815b7",
+   "output_tail": "在临时克隆中加入缺文件头且含弯引号的源码，核验 check.sh 增量校验失败 ... ok\ntest_select_port_set_edges (__main__.ProbeTest.test_select_port_set_edges)\n在临时克隆中运行 Go 探测测试，核验 SelectPortSet 边界行为 ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 4.791s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 79,
+   "description": "文档写的是被控端候选端口与控制端回环端口\"两组区间不重叠\"，这个结论不成立。被控端 20 组候选覆盖 48984 到 50910，控制端回环第一组基准 49989 推出的 49984 到 50010 落在这个区间里。当前代码只实现了被控端，暂不影响结果；后续按这条结论实现回环端口时，同时做被控端和控制端的机器会出现两组候选互相占用。建议把回环起点移出 48984 到 50910，或者把这条结论改掉。",
+   "evidence": "python3 verify_probe/test_probe_pr.py -v 输出：host 48984-50910, first loopback group 49984-50010, overlap=True；docs/prd.md:461 写回环 49989 起每次加 100，packages/core/ports/ports.go:17-24 定义的候选为 48989 起步长 100 共 20 个"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 33,
+   "description": "桌面应用设了 ApplicationShouldTerminateAfterLastWindowClosed: true，关掉最后一个窗口进程就退出。docs/prd.md:475 要求\"关闭窗口时最小化到托盘/菜单栏(默认开)\"，两者相反。本任务只要求搭骨架，所以不算 blocking；后续做托盘任务时需要改掉，否则关窗口会直接退出。",
+   "evidence": "apps/desktop/cmd/desklink/main.go:33；docs/prd.md:475"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 3,
+   "description": "5 份模块文档的\"负责人\"一栏填的是 AI 模型名(Claude Opus 5.5 / Claude Sonnet 5.5)，不是人。这不属于提交署名，但出问题时找不到能负责的人，也接近\"禁止 AI 署名\"的本意。建议改填项目负责人。",
+   "evidence": "grep -rn 负责人 docs/modules 命中 docs/modules/core/ports.md:3、proto/host-info.md:3、desktop/overview.md:3、host-service/overview.md:3、installer/overview.md:3"
+  }
+ ],
+ "created_at": "2026-12-04T05:16:27Z"
+}
