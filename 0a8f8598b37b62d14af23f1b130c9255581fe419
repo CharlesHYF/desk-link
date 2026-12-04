@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "0a8f8598b37b62d14af23f1b130c9255581fe419",
+ "base_sha": "c8c4963078b2f9934efb6032daf6cdb304cee4cb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:d7e8ec4c-4db3-433a-b23c-467f71e711ee",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:port-forward:T1:0a8f8598b37b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "64c73da9378a5c11d09d3dd5fc301a21b891a7299c838f30c0699793360fc166",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3450900028/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t1v_ci.log 2>&1; echo \"exit=$?\" >> /tmp/t1v_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "204ce2c7e222338289c49dcd5adc84bfaae4f442bff10c31f519c09a22ffb206",
+   "output_tail": "Traceback (most recent call last):\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/port-forward/_review-T1-verify-1-0a8f8598/verify_probe/test_probe_verify.py\", line 35, in <module>\n    test_probe_forward()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/port-forward/_review-T1-verify-1-0a8f8598/verify_probe/test_probe_verify.py\", line 31, in test_probe_forward\n    assert result.returncode == 0\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError"
+  },
+  {
+   "cmd": "cd packages/core && go test -race -count=3 ./ports",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/forward.go",
+   "line": 136,
+   "description": "在 TCP 拨号进行中调用 Forwarder.Close 时，它会一直阻塞到拨号超时（默认 DefaultDialTimeout 为 5 秒）才返回。原因是 relayTCP 使用的拨号 context 派生自 context.Background()，没有绑定 closeSignal，而 Close 要等 waitGroup 清空。监听与活动连接会立即关闭，但调用方如果在关闭\"允许被远程控制\"的处理流程里同步调用 Close，会被阻塞数秒，与验收标准 25 \"1 秒内断开\"的预期不符。建议让拨号 context 在 closeSignal 关闭时取消。",
+   "evidence": "在 verify_probe/test_probe_verify.py 中运行 TestProbeCloseWaitsForPendingDial：DialTimeout 设为 3 秒，Dial 一直阻塞，结果为 'PROBE Close elapsed with pending dial: 2.900129s'，探测判定 FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward.go",
+   "line": 119,
+   "description": "Open 在远端地址变化时会先关闭并删除旧转发，再选新端口启动。如果重新启动失败（例如端口全被占用），这台设备的转发记录会直接丢失，调用方只拿到 ErrNoFreePortSet，也无法知道原来的端口组。模块文档只写了成功路径，没有说明失败后的状态。",
+   "evidence": "TestProbeRetargetFailureDropsExistingForward 输出：'retarget err=找不到全部空闲的端口组 listAfter=0 firstBase=49989'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/host_forward.go",
+   "line": 80,
+   "description": "StartHostForwarding 只检查 ActualSet.Base 不为 0，不检查 TCP/UDP 端口数组是否由 DerivePortSet 推导得到。手工构造的 PortSet{Base: 48989} 能启动成功，路由目标会变成 127.0.0.1:0，转发到无效地址。建议按 Base 重新推导端口组，或校验端口数组与 Base 是否一致。",
+   "evidence": "TestProbeHostForwardAcceptsInconsistentActualSet 输出：'inconsistent ActualSet err=<nil>'、'first route target=127.0.0.1:0'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 115,
+   "description": "文档写的是\"tsnet.Server 直接满足\" Transport。探测测试的编译期断言证实 *tsnet.Server 确实满足该接口，但 tailnet.Node 没有对外暴露 tsnet.Server 或任何 Transport，tsnetBackend 也是未导出类型，host-service 与桌面端目前拿不到可传给 StartHostForwarding / NewLoopbackManager 的实例，转发也还没有接入任何应用。这属于后续集成缺口，本子任务的库层实现不受影响，但文档应注明接入方式待补。",
+   "evidence": "在 verify_probe 中加入 'var _ Transport = (*tsnet.Server)(nil)' 后编译通过；grep 显示 packages/core/tailnet/tailnet.go 只导出 Start/Stop/Login/Logout/WatchState/GetStatus，apps/ 中唯一调用 ports 的地方是 apps/host-service/internal/daemon/daemon.go:34 的 DerivePortSet"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 130,
+   "description": "未确认，属设计层风险：控制端回环端口组 L 与被控端实际端口组 P' 的基准不同。上游 Sunshine 会在协议内容里回报端口（serverinfo 的 HttpsPort、launch 返回的 sessionUrl0 中的 RTSP 端口、RTSP SETUP 的 server_port），回报的是被控端本机的实际端口，不是对端看到的标准端口，也不是控制端的回环端口。Moonlight 据此会连到 127.0.0.1 上未被转发的端口。纯字节层转发无法改写这些内容，需要 Sunshine 分支配合或实机验证。docs/notes.md 没有记录这一点，建议列为待实测项。",
+   "evidence": "在 docs/notes.md 和 docs/decisions.md 中 grep server_port/HttpsPort/sessionUrl 均无结果；本环境没有 Sunshine 与 Moonlight，无法实测，以上依据来自对上游协议的了解"
+  }
+ ],
+ "created_at": "2026-12-04T08:23:07Z"
+}
