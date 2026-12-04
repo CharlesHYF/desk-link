@@ -42,5 +42,18 @@ apps/installer/
 ## 测试
 当前没有单元测试：骨架里没有可独立验证的业务逻辑，窗口创建依赖 Wails 运行时。验收方式是 `make build` 能编译出 `desklink-setup`，由 CI 构建矩阵在 Windows 与 macOS 上覆盖。安装流程接入后按 `test_cases/installer/` 补用例。
 
+## 安装布局、进度与离线组件包
+安装器的纯 Go 基础包，不依赖 Windows API，已有单元测试；安装与卸载流程、系统调用层与界面接入后复用它们。
+
+```text
+apps/installer/
+  internal/layout/             安装路径、服务与防火墙规则定义、所有权判定
+  internal/progress/           安装与卸载共用的进度类型与步骤标题
+  internal/payload/            离线组件包：清单、打开校验、逐文件校验解压、go:embed 入口
+  cmd/desklink-bundle/main.go  组装离线组件包的命令行工具
+```
+
+详见 `layout.md`（layout 与 progress）与 `payload.md`（payload 与 desklink-bundle）。
+
 ## Windows 系统适配层
 安装与卸载引擎通过 `internal/winsys` 的接口操作服务、防火墙、注册表、快捷方式、进程与文件权限，真实实现只在 Windows 编译，引擎测试使用 `winsysfake`。接口、行为与测试见 `docs/modules/installer/winsys.md`，用例见 `test_cases/installer/unit/winsys_test_cases.md`。

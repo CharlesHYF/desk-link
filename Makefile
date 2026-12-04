@@ -6,6 +6,7 @@
 .PHONY: help setup verify verify-all lint lint-all check test ci ci-local author commit rebase
 .PHONY: frontend-install frontend-dev build build-desktop build-host-service build-installer run-desktop run-host-service
 .PHONY: proto proto-lint proto-check
+.PHONY: bundle
 
 FRONTEND_DIR := apps/desktop/frontend
 BIN_DIR := bin
@@ -53,6 +54,8 @@ build-host-service: ## 编译 desk-link 后台服务
 	go build -o $(BIN_DIR)/desk-link ./apps/host-service/cmd/desk-link
 build-installer: ## 编译 Windows 安装器
 	go build -o $(BIN_DIR)/desklink-setup ./apps/installer/cmd/desklink-setup
+bundle: ## 组装 Windows 安装器的离线组件包，参数经 BUNDLE_ARGS 传入
+	go run ./apps/installer/cmd/desklink-bundle $(BUNDLE_ARGS)
 run-desktop: build-desktop ## 构建并启动桌面应用
 	./$(BIN_DIR)/desklink
 run-host-service: ## 前台运行 desk-link 后台服务
