@@ -4,6 +4,7 @@
 > **本文件内联了硬约束原文，不是指针。** 无论主 agent 还是子 agent，动手写代码前必须读完本文件；不得以"稍后去读 skill"代替。完整细则见 charles-coding Skill 各分册，但下方清单即为交付红线。
 
 ## 0. 交付红线(必须满足，否则不算完成)
+- **推送到 GitHub 前必须本机跑通 `make ci-local`**，远端 CI 失败会给仓库主人发通知邮件，不允许把失败留给远端 CI 发现。
 - 交付前必须跑 `make verify`(先规范校验 `scripts/check.sh`，再跑测试 `scripts/test.sh`)，**全绿才算完成**。
 - 测试必须实跑并全部通过，禁止"看起来对"就交付。
 - 每个任务一个 `feature/<任务>` 分支（只接收合并，用它对 `main` 开 PR）；AI 写的代码提交到 `agents/feature/<任务>-<n>`，禁止直接推 `main`，禁止任何 AI 联合署名；AI 可以审查与合并（含经 PR 合并到 `main`），但必须同时满足：CI 全绿、非作者且换模型的 agent 独立验证并附实跑证据、`main` 的 ruleset 已强制 `ci` 与 `independent-verification` 两项检查；任一条件不满足时只发起 PR，由项目负责人合并。
@@ -227,6 +228,7 @@
 ```bash
 make verify            # 交付前总闸门：增量规范校验 + 测试(全绿才算完成)
 make verify-all        # 全量闸门：全量规范校验 + 测试(推主干与 CI 用)
+make ci-local          # 推送前必跑：本机复现 GitHub CI，全绿才允许推送(pre-push 钩子自动执行)
 make lint              # 仅规范校验，只查本次改动(禁用字符/文件头/注释语法/注释篇幅/注释黑话/必需文件/命名/模块边界/样式注释/import 排版/测试位置/压测/集合写法/类型注解/错误处理)
 make lint-all          # 仅规范校验，全量扫描
 make check             # 仅跑测试：前端单元测试与构建、Go 工作区 vet / test / golangci-lint
