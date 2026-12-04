@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "72e2b0ee4b058029bb728cc01cbe647b8376c302",
+ "base_sha": "62b4ce9cfba7ce66d674b4447f6892ba1e1d4d5d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:c5999d6f-0d19-43de-a041-323b725fe564",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T4:72e2b0ee4b05",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "681d9fe5da53d00fd87cc301913b3c96a138bf0d4a6c94746cad104cc3244337",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-751996997/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "295bdd8d7c74701602b9f37f9f95bd2ac4807fc85f4c020c4db44f1daed773fb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2784928573/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "58ae614fcbc8179961ebb1ee858b07b84a5e416b2cdaba004a28d0099af76996",
+   "output_tail": "        \tMessages:   \t目录残留不应标为文件\n--- FAIL: TestProbeLockedSubdirLabelledAsFile (0.00s)\n=== RUN   TestProbeFileRemovalInterleavesWithSystemCalls\n    zz_probe_verify_test.go:82: program=8 lastFirewall=7 firstShortcut=8 data=13 registry=11\n--- PASS: TestProbeFileRemovalInterleavesWithSystemCalls (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/installer/internal/teardown\t0.409s\nFAIL"
+  },
+  {
+   "cmd": "git diff --stat 62b4ce9cfba7ce66d674b4447f6892ba1e1d4d5d..72e2b0ee4b058029bb728cc01cbe647b8376c302",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9fdcd1a044b7144a1e11ba96d4cd7d71a2d3eb04c0cdbaa8dc7f02e4c86b36c1",
+   "output_tail": " apps/installer/internal/teardown/session.go       |  42 ++\n apps/installer/internal/teardown/steps.go         | 580 ++++++++++++++++++++++\n apps/installer/internal/teardown/teardown.go      | 199 ++++++++\n apps/installer/internal/teardown/teardown_test.go | 376 ++++++++++++++\n docs/modules/installer/overview.md                |   3 +\n docs/modules/installer/teardown.md                | 130 +++++\n test_cases/installer/unit/teardown_test_cases.md  |  33 ++\n 8 files changed, 1682 insertions(+)"
+  },
+  {
+   "cmd": "git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 351,
+   "description": "KeepData=true 且 Info.UserAppDataDirs() 出错时，remove-data 仍上报 skipped，但同时返回一条残留，ManualAction 为\"手动删除每个用户的 %APPDATA%\\DeskLink 目录\"。这与用户\"保留数据\"的选择相反：界面会提示用户去删他们选择保留的配对数据，照做就会丢数据。同时 KeptDataDirs 只含 DataDir，缺了用户目录也没有说明。方案只要求 KeepData=true 时上报 skipped 并填写 KeptDataDirs，没有要求生成删除类残留。修改方法：KeepData=true 时丢弃 listLeftovers，或改成只说明\"无法列出各用户的 %APPDATA%\\DeskLink，这些目录已保留\"，不要给出删除指令；并补测试覆盖 KeepData=true + UserAppDataDirs 出错。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeKeepDataWithUserListErrorAsksToDeleteKeptData FAIL: KeptDataDirs=[.../ProgramData/DeskLink] Leftovers=[{Item:各用户的 %APPDATA%\\DeskLink Reason:读取用户列表失败 ManualAction:手动删除每个用户的 %APPDATA%\\DeskLink 目录}]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 454,
+   "description": "逐个删除后，某个目录的 RemoveAll 失败时，走的是 scheduleReboot(dirPath)，而 scheduleReboot 固定把 Item 写成 \"文件 \" + path，结果目录残留被标成\"文件 <目录>\"，与残留处理表的项目分类不一致，用户看到的是错误类型。修改方法：给 scheduleReboot 增加项目类型参数，或为目录单独组装 \"目录 \" 前缀。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeLockedSubdirLabelledAsFile FAIL: Leftovers=[{Item:文件 .../Program Files/DeskLink/sunshine Reason:文件正在被占用 ManualAction:重启电脑后自动删除}]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown_test.go",
+   "line": 203,
+   "description": "验收点要求调用顺序为\"结束进程、sunshine 服务、core 服务、规则、程序文件、快捷方式、卸载项、数据\"，但 TestRunCallsSystemInDocumentedOrder 只比对 fake 调用记录，没有记录 RemoveAll 删除程序文件与数据的时机，所以只能间接证明\"程序文件在规则之后、快捷方式之前\"和\"数据在卸载项之后\"。探测测试确认实现顺序正确，只是验收测试本身断言不完整。修改方法：在测试里注入 RemoveAll，把删除路径写进同一条时间线后再整体比对。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeFileRemovalInterleavesWithSystemCalls PASS: program=8 lastFirewall=7 firstShortcut=8 data=13 registry=11(实现顺序正确，原测试未覆盖)"
+  }
+ ],
+ "created_at": "2026-12-04T07:47:15Z"
+}
