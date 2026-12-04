@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "f674794b7138064489ea413eac204ba9fffc853d",
+ "base_sha": "c8c4963078b2f9934efb6032daf6cdb304cee4cb",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:14200a16-888d-446b-876d-f34a3c5cae5c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:rpc-api:T1:f674794b7138",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1c29d4329dbf5933efde70784a4dee9dde4f064c39738400abe9dac5c31ede19",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3849560836/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat c8c4963078b2f9934efb6032daf6cdb304cee4cb..f674794b7138064489ea413eac204ba9fffc853d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e69336e5c96d66dedd27b01fddd320d3fe824809d19620da88a2184d03c3b2a8",
+   "output_tail": " test_cases/core/unit/localapi_test_cases.md        |  24 +\n .../host-service/unit/local_api_test_cases.md      |  23 +\n .../host-service/unit/remote_api_test_cases.md     |  39 +\n test_cases/stress/README.md                        |  21 +-\n test_cases/stress/remote_api.js                    | 117 +++\n test_cases/stress/report.md                        |  22 +\n test_cases/stress/run.sh                           |  37 +\n 68 files changed, 9192 insertions(+), 18 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6b261ec979f46e40cfed901c71b032da2dda12a3396cb9be5017d410b83588d7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4267450678/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "ab8773680c66e029bc4bafccf047f01b6493515ab4bdaf90896a17ba2c2e9179",
+   "output_tail": "    self.assertEqual(result.returncode, 0, \"remoteapi 探测发现问题\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : remoteapi 探测发现问题\n\n----------------------------------------------------------------------\nRan 2 tests in 2.470s\n\nFAILED (failures=2)"
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/session/manager.go",
+   "line": 52,
+   "description": "会话没有过期、心跳或回收机制。控制端只要没调用 EndSession 就断开（崩溃、断网、Moonlight 被强制结束），被控端后续所有 RequestSession 都会返回 Aborted \"对方正在被 X 控制\"，同一个 client_id 重连也一样，只有重启服务才能恢复。LocalService 里也没有让本机用户断开会话的方法。PRD 3.11 第 408 行写明会话结束含异常断开；mobile-client.md 第 6 步说可以\"让被控端本地断开\"，代码里没有这个能力。remote-api.md 和 local-api.md 都没把异常断开的回收登记为后续任务。",
+   "evidence": "探测 TestProbeSameClientCanReconnectAfterAbnormalDisconnect 失败：openSession 后用同一个 client_id 再次 RequestSession 返回 \"aborted: 对方正在被 home-pc 控制\"。apps/host-service/internal/session/manager.go:56 有会话时直接返回 ErrSessionActive。local.proto 中 LocalService 只有 GetLocalStatus/WatchNodeState/Login/Logout/SetRemoteControlAllowed/ListPeerLinks。"
+  },
+  {
+   "severity": "blocking",
+   "file": "packages/core/localapi/discovery.go",
+   "line": 78,
+   "description": "本地接口的令牌分发方案在 macOS 上走不通。decisions.md 第 16 条和 local-api.md 取舍第 3 条写的是由安装器把 local-api.json 的属组改为 admin、权限改为 0640，让普通用户的桌面应用能读到。但服务每次启动都用 os.WriteFile(..., 0600) 新建临时文件再 rename 覆盖，属组读权限每次都会被重置为 0600，所以只改安装器修不了。以 root 运行的 LaunchDaemon 写出的令牌文件，桌面应用读不到，本地接口在正式环境不可用。",
+   "evidence": "探测 TestProbeInstallerGroupPermissionSurvivesRestart 失败：chmod 0640 后再调用 WriteDiscovery，权限期望 0x1a0(0640)，实际为 0x180(0600)。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/auth.go",
+   "line": 131,
+   "description": "关闭\"允许被远程控制\"后，已签发的会话令牌仍然有效，SwitchDisplay 等会话内操作照常放行。文档把这一项登记为会话管理任务的后续工作，但目前没有测试覆盖这条边界，也没有 TODO 标记，以后容易漏掉。",
+   "evidence": "探测 TestProbeTokenRejectedAfterRemoteControlDisabled 失败：SetRemoteControlAllowed(false) 后带旧令牌调用 SwitchDisplay 返回成功。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 34,
+   "description": "client_name 没有长度上限。它是公开接口的入参，原样写进其他控制端看到的 Aborted 错误文案，后续还会显示在提示条上。",
+   "evidence": "代码阅读：只做了 strings.TrimSpace 判空，没有长度校验。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/deps.go",
+   "line": 1,
+   "description": "文件头用了\"哨兵错误\"。AGENTS.md 第 2 节把\"哨兵\"列为须改写的抽象表达，正式技术术语除外。Go 的 sentinel error 可以算术语，但写成\"预定义错误\"更稳妥。",
+   "evidence": "grep 命中 deps.go:1 \"tailnet 接口依赖的外部能力接口与哨兵错误\"。"
+  }
+ ],
+ "created_at": "2026-12-04T14:28:11Z"
+}
