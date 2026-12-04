@@ -18,8 +18,7 @@ echo "运行测试..."
 if [ -f "${FRONTEND_DIR}/package.json" ]; then
 	echo "桌面前端 Lint、单元测试、类型检查与构建(${FRONTEND_DIR})..."
 
-	# 依赖目录缺失或锁文件比已安装依赖新(合并后新增依赖)时重新安装
-	if [ ! -f "${FRONTEND_DIR}/node_modules/.package-lock.json" ] || [ "${FRONTEND_DIR}/package-lock.json" -nt "${FRONTEND_DIR}/node_modules/.package-lock.json" ]; then
+	if [ ! -d "${FRONTEND_DIR}/node_modules" ]; then
 		(cd "${FRONTEND_DIR}" && npm ci --no-audit --no-fund)
 	fi
 
