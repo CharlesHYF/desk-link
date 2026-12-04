@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "ba0ca355d01234bf4385adb909e955441adf9d2c",
+ "base_sha": "c8c4963078b2f9934efb6032daf6cdb304cee4cb",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:deb88416-392c-4c9e-9c9e-1cb3507d1114",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:rpc-api:T1:ba0ca355d012",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b3dfe59d43921c52fb65afac6928cd9589cd3d79c78a502fc944fe80106ab0cb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-375766038/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat c8c4963078b2f9934efb6032daf6cdb304cee4cb..ba0ca355d01234bf4385adb909e955441adf9d2c; git log -3 --format='%H %an %s%n%b'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3b62d9eccbe7583dfba8dc145dd36cba24b166ba7e877369a94b81d5c6a2bda0",
+   "output_tail": "- 独立配置目录：目录必须位于 DeskLink 目录下，状态、证书、日志、应用列表全部用配置目录下的绝对路径，子进程 HOME 与 XDG 目录重定向到配置目录\n- 独立凭据：随机生成并保存 API 凭据与上次基准端口，启动时执行 sunshine <配置文件> --creds <用户名> <密码>\n- 写入配置：port、bind_address=127.0.0.1、address_family=ipv4、origin_web_ui_allowed=pc、upnp=off\n- Manager：启动前用 ports.SelectPortSet 选端口，启动后轮询 /serverinfo；停止只结束自己启动的子进程，超时强制结束\n- Client：访问 /serverinfo、/api/pin、/api/clients/*，管理接口证书必须与配置目录证书一致\n- 补充模块文档、53 条测试用例文档与单元测试，用测试二进制冒充 Sunshine 做端到端验证\n\n暂用上游 Sunshine 发行版二进制集成；/api/pin 与 /api/clients/list 的响应字段未联网核对，客户端按宽松规则解析，待真实二进制实测。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-verify3.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/ci-local-verify3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cd673eba2cb25db9cdfc5235c62a33ec53b9c0d852359ec382e8bd47d71134b6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2707325299/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e0a41660cf9254163c5b57fa86d0e0841b3a3d15f1fb6d6f5f5e32fff3204620",
+   "output_tail": "=== RUN   TestProbeDisableRemoteControlKeepsSession\n--- PASS: TestProbeDisableRemoteControlKeepsSession (0.00s)\n=== RUN   TestProbeWatchHostInfoSurvivesEndSession\n--- PASS: TestProbeWatchHostInfoSurvivesEndSession (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t0.530s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/remoteapi/auth.go",
+   "line": 105,
+   "description": "WrapStreamingHandler checks the session token only once, when a stream opens. Nothing ends the stream when the session later ends. EndSession, the local EndActiveSession, lease expiry and same-device replacement all invalidate the token, but an open WatchHostInfo stream keeps sending host info to a caller that is not on the same account. ClipboardService.Sync and FileService.Upload/Download use the same token policy and are long-lived streams. Once those handlers are implemented, the controller can keep syncing the clipboard or transferring files after the local user has disconnected. This contradicts PRD 3.15 (the session token is only valid for this session) and remote-api.md's design note 4 (the token stops working when the session ends or the lease expires). No existing test covers streams after a session ends.",
+   "evidence": "Probe TestProbeWatchHostInfoSurvivesEndSession (python3 verify_probe/test_probe_verify.py): a caller on a different account opens WatchHostInfo with a token, then calls EndSession. GetHostInfo with the same token now returns Unauthenticated, as expected. Then SetRemoteControlAllowed(false) runs, and the old stream still receives a new snapshot (stream.Receive()==true, is_remote_control_allowed=false). Result: --- PASS, which confirms the defect."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/localservice/service.go",
+   "line": 134,
+   "description": "SetRemoteControlAllowed(false) only saves the setting. It does not end the current session, so the token stays valid and Heartbeat, SetPrivacyMode, SwitchDisplay and the other in-session calls keep working. PRD 3.7 says turning off remote control must disconnect the current session immediately. local-api.md defers this explicitly to the session-management task, and Sunshine streaming is not wired up yet, so it is minor for now. This task already provides session.Manager and EndActiveSession, so the fix is to call End here as well.",
+   "evidence": "Probe TestProbeDisableRemoteControlKeepsSession: after provider.SetRemoteControlAllowed(false), Heartbeat and SetPrivacyMode with the old token both return no error, and sessions.GetActive() is still true. --- PASS confirms the behavior."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 52,
+   "description": "If Open returns ErrSessionActive and the lease expires before GetActive runs, GetActive returns an empty Session. The Aborted message then becomes 'the other side is being controlled by (blank)'. The second return value of GetActive is ignored. It is a narrow race and does not affect access control.",
+   "evidence": "Code reading: active, _ := service.sessions.GetActive() ignores the found flag, and active.ClientName is used directly in the message. No probe was run."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/remote-api.md",
+   "line": 20,
+   "description": "PRD 3.15 asks for the interface to listen on the LAN address when not logged in. This task listens only on tailnet, and the document defers LAN listening to the connection-code task. The TEMPORARY_CODE and FIXED_PASSWORD auth methods return Unimplemented. Both deferrals are documented, but 3.15 is only partly delivered and this needs follow-up.",
+   "evidence": "remote-api.md 'Listening and transport' section; apiservers.go startRemoteAPI only calls node.Listen (tailnet)."
+  }
+ ],
+ "created_at": "2026-12-04T14:38:07Z"
+}
