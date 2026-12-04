@@ -1,0 +1,60 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "1f9670dd0884c5664ea662d34a2f2bebaffc8df8",
+ "base_sha": "df258538f581055911355a90de2cb438e66ba587",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:41208416-1c32-413e-91f9-08150c46b3b7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:tailnet-node:S1:673b4af1bf66",
+   "coder:tailnet-node:T1:827f8af67430"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "09b005db251325e34b601445a5bbb8d0031be97c164850b75962221129e52adf",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1507886417/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci_local_tailnet_review.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci_local_tailnet_review.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "973903b092405d6ef7bdf4a0496724a53de124526e030d4d435a4764f94e2c5f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2240363140/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | grep \"PROBE\\|^ok\\|FAIL\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c98365df09dfa22bbdc77cc6749a79e71d1bccd75c00bd9178dc8b0da840c915",
+   "output_tail": "    zz_probe_test.go:38: PROBE restart Start err=<nil>\n    zz_probe_test.go:42: PROBE GetStatus after restart err=读取节点状态失败: Get \"http://local-tailscaled.sock/localapi/v0/status?peers=false\": use of closed network connection\n    zz_probe_test.go:44: PROBE second Stop err=停止 tailnet 节点失败: tsnet: use of closed network connection\n    zz_probe_test.go:54: PROBE idle relay peer kind=unknown region=\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t0.544s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/tailnet/tailnet.go",
+   "line": 96,
+   "description": "在真实 tsnet 后端上，Node 先 Stop 再 Start 时会报告成功，但节点其实已经不能用。tsnet.Server 关闭后无法再启动：它的 Start 依赖 initOnce，关闭后再调仍返回 nil，LocalClient 返回的也是已关闭的客户端。Node.Stop 把 isStarted 改回 false，因此 Node.Start 能再次通过，之后 GetStatus、Login 等调用全部失败，再次 Stop 返回 net.ErrClosed。模块文档的返回表没有说明 Stop 之后能否重启。daemon 目前每个进程只启停一次，所以现在不会触发，但以后设置页改设备名、重启节点时会出问题。建议二选一：Stop 后让 Start 返回 ErrNotStarted 或新增 ErrClosed 错误；或者 Start 时重新创建 tsnet.Server。两种都要在文档中注明。",
+   "evidence": "python3 verify_probe/test_probe_pr.py 输出：PROBE restart Start err=<nil>；PROBE GetStatus after restart err=读取节点状态失败: Get \"http://local-tailscaled.sock/localapi/v0/status?peers=false\": use of closed network connection；PROBE second Stop err=停止 tailnet 节点失败: tsnet: use of closed network connection。tsnet 源码 /Users/hola/go/pkg/mod/tailscale.com@v1.102.4/tsnet/tsnet.go:411 LocalClient 调用 s.Start()，:603 Close 由 closeOnce 控制"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/tailnet/link.go",
+   "line": 96,
+   "description": "链路判定比 PRD 3.3 多了一个条件：对端在线、没有 CurAddr、Relay 有值，但从未发包且 ping 失败时，判为 unknown，而不是 PRD 字面要求的'中继·区域'。这样做有源码依据：Relay 是对端的归属中继区域，直连时也有值，见 docs/modules/core/tailnet.md:195-206。不过模块文档自己写了'PRD 3.3 需要补充'，PRD 本身却没有改，界面也还没有 unknown 对应的显示文案。建议后续由产品负责人确认后回写 PRD 3.3，并补上 unknown 的界面显示。",
+   "evidence": "PROBE idle relay peer kind=unknown region=；源码 /Users/hola/go/pkg/mod/tailscale.com@v1.102.4/ipn/ipnstate/ipnstate.go:265-272 字段注释为 CurAddr 'one of Addrs'、Relay 'DERP region'；docs/modules/core/tailnet.md:202 写明'PRD 3.3 中...需要补充'"
+  }
+ ],
+ "created_at": "2026-12-04T06:54:39Z"
+}
