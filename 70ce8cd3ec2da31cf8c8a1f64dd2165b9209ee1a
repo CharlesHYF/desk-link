@@ -1,0 +1,136 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "70ce8cd3ec2da31cf8c8a1f64dd2165b9209ee1a",
+ "base_sha": "df258538f581055911355a90de2cb438e66ba587",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:06aca385-54c5-4c1f-89d9-efe9f061cc3e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T2:70ce8cd3ec2d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "221fa53e04c71452d1e60f3cd1639e6a46b89ce8665446ed752401345b513b85",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1713968669/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b4cf36030efc3e5d751101f976961c356d3b565e1f334782c5a52b1b6fddff4c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-887782024/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat df258538f581055911355a90de2cb438e66ba587..70ce8cd3ec2da31cf8c8a1f64dd2165b9209ee1a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "28b52f0be581d67041980637c1c290739cadc0cd9a14b1e77fbc8ae4632bf762",
+   "output_tail": " .../internal/winsys/winsysfake/fake_test.go        | 317 +++++++++\n docs/modules/host-service/overview.md              |  73 +-\n docs/modules/installer/overview.md                 |   4 +\n docs/modules/installer/winsys.md                   | 223 +++++++\n docs/notes.md                                      |   4 +\n .../host-service/unit/winservice_test_cases.md     |  12 +\n test_cases/installer/unit/winsys_test_cases.md     |  48 ++\n 27 files changed, 4082 insertions(+), 22 deletions(-)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9398ce3002538fbb1c38effac70f42358561edfcba913f4db795a358c91c4103",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && go test ./internal/winsys/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c3b73643e2980b38af90597df20db8ad34405f6ccd178f41cf2ae37e30a76e7a",
+   "output_tail": "    probe_verify_test.go:34: fake Delete(missing, canceled ctx) err=context canceled\n--- PASS: TestProbeStopMissingServiceWithCanceledCtx (0.00s)\n=== RUN   TestProbeWriteUninstallEntryWithoutDisplayName\n    probe_verify_test.go:41: fake Write(empty DisplayName) err=<nil>\n--- PASS: TestProbeWriteUninstallEntryWithoutDisplayName (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/winsys/winsysfake\t2.054s\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsysfake/fake.go",
+   "line": 384,
+   "description": "winsysfake 的 Delete 对运行中的服务直接删除。真实 SCM 中运行中的服务被 DeleteService 标记后不会消失，真实 Delete 会等到超时(service_windows.go:196)。T3/T4 引擎测试因此发现不了没先 Stop 就 Delete 的顺序错误。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeDeleteRunningServiceSucceedsInFake: fake Delete(running) err=<nil> hasService=false"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsysfake/fake.go",
+   "line": 461,
+   "description": "fake 防火墙规则名按原样区分大小写存放与删除，真实实现(firewall_windows.go hasRuleName 使用 EqualFold)不区分大小写，两者语义不一致。",
+   "evidence": "TestProbeFirewallDeleteCaseSensitivity: fake FirewallNames after case-variant delete+add: [DESKLINK APP DeskLink App]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsysfake/fake.go",
+   "line": 367,
+   "description": "fake 在判断服务是否存在之前先检查 ctx：服务不存在且 ctx 已取消时 Stop/Delete 返回 context.Canceled，真实实现返回 nil。fake 的 WriteUninstallEntry 也不校验空 DisplayName/KeyName，真实实现会报错。",
+   "evidence": "TestProbeStopMissingServiceWithCanceledCtx: fake Stop(missing, canceled ctx) err=context canceled; TestProbeWriteUninstallEntryWithoutDisplayName: err=<nil>"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/winservice/winservice_windows.go",
+   "line": 83,
+   "description": "run 返回错误时 finishStop 只返回退出码 1，错误内容不记录，也不经 Run 返回给 main。以服务方式运行时 daemon 启动失败的原因完全丢失。",
+   "evidence": "代码审查：finishStop(runErr) 直接 return false, runFailedExitCode；svc.Run 返回 nil，main 不会记录 runErr"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 294,
+   "description": "assert.Nil(t, outside.ProcessState) 是弱断言：没调用 Wait 时 ProcessState 恒为 nil，测不出目录外的进程被误杀。SecureDataDir 用例(line 306)只断言目录存在，没有核对 SDDL，凭据访问控制这一安全要求未被测试覆盖；真实 Start 也没有集成用例。",
+   "evidence": "代码审查：exec.Cmd.ProcessState 仅在 Wait 后赋值；TestSecureDataDirCreatesDirectory 只有 os.Stat 断言"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/elevation_windows.go",
+   "line": 76,
+   "description": "LaunchUnelevated 带参数时不退回 explorer.exe，直接返回错误，与子任务说明'失败时退回 explorer.exe <path>'不一致；已在 docs/notes.md 记为待实测，需设备主人确认取舍。",
+   "evidence": "代码审查：if len(args) > 0 { return fmt.Errorf(... 带参数时无法退回 explorer.exe ...) }"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/system_windows.go",
+   "line": 70,
+   "description": "isPlatformFileInUse 只识别 *fs.PathError 包装的 ERROR_ACCESS_DENIED，os.Rename 返回的 *os.LinkError(覆盖正在运行的 exe)识别不到。另外 WriteUninstallEntry 覆盖已有键时不清除已变为空的旧值(registry_windows.go:47)；UserAppDataDirs 未排除 ProfileList 中 .bak 结尾的 SID 键，可能返回重复目录。",
+   "evidence": "代码审查：errors.As(err, *fs.PathError) 对 *os.LinkError 为 false；buildUninstallValues 跳过空值，CreateKey 打开已有键不清理旧值"
+  }
+ ],
+ "created_at": "2026-12-04T07:11:29Z"
+}
