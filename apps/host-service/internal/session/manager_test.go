@@ -1,0 +1,282 @@
+// 会话管理器的单元测试
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package session
+
+import (
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestOpenCreatesSessionWithUniqueToken(t *testing.T) {
+	manager := NewManager()
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	assert.NotEmpty(t, opened.ID)
+	assert.Len(t, opened.Token, tokenByteLength*2)
+	assert.Equal(t, "work-mac", opened.ClientName)
+
+	require.NoError(t, manager.End(opened.ID))
+
+	reopened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	assert.NotEqual(t, opened.Token, reopened.Token)
+	assert.NotEqual(t, opened.ID, reopened.ID)
+}
+
+func TestOpenRejectsSecondSessionWhileActive(t *testing.T) {
+	manager := NewManager()
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	_, err = manager.Open("client-2", "home-pc", "100.64.0.1")
+
+	assert.ErrorIs(t, err, ErrSessionActive)
+}
+
+func TestValidateTokenAcceptsOnlyCurrentToken(t *testing.T) {
+	manager := NewManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	found, isValid := manager.ValidateToken(opened.Token)
+	assert.True(t, isValid)
+	assert.Equal(t, opened.ID, found.ID)
+
+	_, isValid = manager.ValidateToken("wrong-token")
+	assert.False(t, isValid)
+
+	_, isValid = manager.ValidateToken("")
+	assert.False(t, isValid)
+}
+
+func TestValidateTokenRejectsWithoutSession(t *testing.T) {
+	manager := NewManager()
+
+	_, isValid := manager.ValidateToken("any-token")
+
+	assert.False(t, isValid)
+}
+
+func TestEndInvalidatesToken(t *testing.T) {
+	manager := NewManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.NoError(t, manager.End(opened.ID))
+
+	_, isValid := manager.ValidateToken(opened.Token)
+	assert.False(t, isValid)
+
+	_, hasActive := manager.GetActive()
+	assert.False(t, hasActive)
+}
+
+func TestEndRejectsUnknownSession(t *testing.T) {
+	manager := NewManager()
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, manager.End("other-id"), ErrSessionNotFound)
+
+	_, hasActive := manager.GetActive()
+	assert.True(t, hasActive)
+}
+
+// fakeClock 是可手动推进的测试时钟。
+type fakeClock struct {
+	mu      sync.Mutex
+	current time.Time
+}
+
+func (clock *fakeClock) Now() time.Time {
+	clock.mu.Lock()
+	defer clock.mu.Unlock()
+
+	return clock.current
+}
+
+func (clock *fakeClock) Advance(duration time.Duration) {
+	clock.mu.Lock()
+	defer clock.mu.Unlock()
+
+	clock.current = clock.current.Add(duration)
+}
+
+// newClockedManager 创建租约 30 秒、使用测试时钟的管理器。
+func newClockedManager() (*Manager, *fakeClock) {
+	clock := &fakeClock{current: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+
+	return NewManagerWithLease(30*time.Second, clock.Now), clock
+}
+
+func TestSessionExpiresAfterLeaseWithoutActivity(t *testing.T) {
+	manager, clock := newClockedManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	clock.Advance(31 * time.Second)
+
+	_, hasActive := manager.GetActive()
+	assert.False(t, hasActive)
+
+	_, isValid := manager.ValidateToken(opened.Token)
+	assert.False(t, isValid)
+
+	_, err = manager.Open("client-2", "home-pc", "100.64.0.2")
+	assert.NoError(t, err)
+}
+
+func TestValidateTokenRenewsLease(t *testing.T) {
+	manager, clock := newClockedManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	for round := 0; round < 4; round++ {
+		clock.Advance(20 * time.Second)
+
+		_, isValid := manager.ValidateToken(opened.Token)
+		require.True(t, isValid, "第 %d 次续约后会话应仍然有效", round)
+	}
+
+	_, hasActive := manager.GetActive()
+	assert.True(t, hasActive)
+}
+
+func TestGetActiveDoesNotRenewLease(t *testing.T) {
+	manager, clock := newClockedManager()
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	clock.Advance(20 * time.Second)
+	_, hasActive := manager.GetActive()
+	require.True(t, hasActive)
+
+	clock.Advance(20 * time.Second)
+	_, hasActive = manager.GetActive()
+	assert.False(t, hasActive, "只读查询不能延长租约")
+}
+
+func TestSameDeviceReconnectReplacesSession(t *testing.T) {
+	manager, _ := newClockedManager()
+	first, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	second, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	assert.NotEqual(t, first.ID, second.ID)
+
+	_, isValid := manager.ValidateToken(first.Token)
+	assert.False(t, isValid, "旧令牌必须在重连后失效")
+
+	_, isValid = manager.ValidateToken(second.Token)
+	assert.True(t, isValid)
+}
+
+func TestReconnectRequiresSameClientIDAndPeerHost(t *testing.T) {
+	manager, _ := newClockedManager()
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	_, err = manager.Open("client-1", "work-mac", "100.64.0.9")
+	assert.ErrorIs(t, err, ErrSessionActive, "同 client_id 不同来源主机不能顶替")
+
+	_, err = manager.Open("client-2", "work-mac", "100.64.0.1")
+	assert.ErrorIs(t, err, ErrSessionActive, "同来源主机不同 client_id 不能顶替")
+
+	_, err = manager.Open("", "work-mac", "100.64.0.1")
+	assert.ErrorIs(t, err, ErrSessionActive, "空 client_id 不能顶替")
+}
+
+func TestEndRejectsExpiredSession(t *testing.T) {
+	manager, clock := newClockedManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	clock.Advance(31 * time.Second)
+
+	assert.ErrorIs(t, manager.End(opened.ID), ErrSessionNotFound)
+}
+
+func TestGetLeaseDurationReturnsConfiguredValue(t *testing.T) {
+	assert.Equal(t, DefaultLeaseDuration, NewManager().GetLeaseDuration())
+}
+
+func TestWatchEndClosesWhenSessionEnds(t *testing.T) {
+	manager := NewManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	ended := manager.WatchEnd(opened.ID)
+
+	select {
+	case <-ended:
+		t.Fatal("会话仍在进行，结束通道不应关闭")
+	default:
+	}
+
+	require.NoError(t, manager.End(opened.ID))
+
+	select {
+	case <-ended:
+	default:
+		t.Fatal("会话结束后结束通道应已关闭")
+	}
+}
+
+func TestWatchEndClosesWhenLeaseExpires(t *testing.T) {
+	manager, clock := newClockedManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	ended := manager.WatchEnd(opened.ID)
+	clock.Advance(31 * time.Second)
+	_, _ = manager.GetActive()
+
+	select {
+	case <-ended:
+	default:
+		t.Fatal("租约到期回收后结束通道应已关闭")
+	}
+}
+
+func TestWatchEndClosesWhenSameDeviceReplacesSession(t *testing.T) {
+	manager := NewManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	ended := manager.WatchEnd(opened.ID)
+
+	replaced, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	select {
+	case <-ended:
+	default:
+		t.Fatal("同设备替换后旧会话的结束通道应已关闭")
+	}
+
+	select {
+	case <-manager.WatchEnd(replaced.ID):
+		t.Fatal("新会话的结束通道不应关闭")
+	default:
+	}
+}
+
+func TestWatchEndReturnsClosedForUnknownSession(t *testing.T) {
+	manager := NewManager()
+
+	select {
+	case <-manager.WatchEnd("missing"):
+	default:
+		t.Fatal("不存在的会话应返回已关闭的通道")
+	}
+}

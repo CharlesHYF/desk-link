@@ -8,7 +8,9 @@ require (
 )
 
 require (
+	connectrpc.com/connect v1.21.1
 	filippo.io/edwards25519 v1.2.0 // indirect
+	github.com/CharlesHYF/desk-link/packages/proto v0.0.0
 	github.com/akutz/memconn v0.1.0 // indirect
 	github.com/alexbrainman/sspi v0.0.0-20231016080023-1a75b4708caa // indirect
 	github.com/coder/websocket v1.8.14 // indirect
@@ -51,8 +53,11 @@ require (
 	golang.org/x/time v0.15.0 // indirect
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
 	golang.zx2c4.com/wireguard/windows v0.5.3 // indirect
+	google.golang.org/protobuf v1.36.12
 	gvisor.dev/gvisor v0.0.0-20260224225140-573d5e7127a8 // indirect
 	tailscale.com v1.102.4 // indirect
 )
 
 replace github.com/CharlesHYF/desk-link/packages/core => ../../packages/core
+
+replace github.com/CharlesHYF/desk-link/packages/proto => ../../packages/proto

@@ -1,0 +1,236 @@
+// SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package remoteapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+// pairingPinLength 是 Sunshine 要求的配对 PIN 位数。
+const pairingPinLength = 4
+
+// sessionService 实现 SessionService，可选依赖为 nil 时对应接口返回未实现。
+type sessionService struct {
+	sessions    *session.Manager
+	settings    RemoteControlSettings
+	credentials CredentialVerifier
+	pairing     PairingSubmitter
+	operator    SessionOperator
+}
+
+func (service *sessionService) RequestSession(ctx context.Context, request *connect.Request[desklinkv1.RequestSessionRequest]) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
+	message := request.Msg
+	clientName := strings.TrimSpace(message.GetClientName())
+
+	if clientName == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_name 不能为空"))
+	}
+
+	if err := service.verifyRequester(ctx, message); err != nil {
+		return nil, err
+	}
+
+	if !service.settings.IsRemoteControlAllowed() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("对方没有开启允许被远程控制"))
+	}
+
+	opened, err := service.sessions.Open(message.GetClientId(), clientName, parsePeerHost(getCaller(ctx).RemoteAddr))
+
+	if errors.Is(err, session.ErrSessionActive) {
+		active, _ := service.sessions.GetActive()
+
+		return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("对方正在被 %s 控制", active.ClientName))
+	}
+
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	return connect.NewResponse(&desklinkv1.RequestSessionResponse{
+		SessionId:        opened.ID,
+		SessionToken:     opened.Token,
+		SunshineBasePort: ports.StandardBase,
+	}), nil
+}
+
+func (service *sessionService) SubmitPairingPin(ctx context.Context, request *connect.Request[desklinkv1.SubmitPairingPinRequest]) (*connect.Response[desklinkv1.SubmitPairingPinResponse], error) {
+	message := request.Msg
+
+	if err := requireOwnSession(ctx, message.GetSessionId()); err != nil {
+		return nil, err
+	}
+
+	if !isValidPairingPin(message.GetPin()) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("pin 必须是 4 位数字"))
+	}
+
+	clientName := strings.TrimSpace(message.GetClientName())
+
+	if clientName == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_name 不能为空"))
+	}
+
+	if service.pairing == nil {
+		return nil, newUnimplementedError("自动配对")
+	}
+
+	if err := service.pairing.SubmitPairingPin(ctx, message.GetPin(), clientName); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("提交配对 PIN 失败: %w", err))
+	}
+
+	return connect.NewResponse(&desklinkv1.SubmitPairingPinResponse{}), nil
+}
+
+func (service *sessionService) SwitchDisplay(ctx context.Context, request *connect.Request[desklinkv1.SwitchDisplayRequest]) (*connect.Response[desklinkv1.SwitchDisplayResponse], error) {
+	message := request.Msg
+
+	if err := requireOwnSession(ctx, message.GetSessionId()); err != nil {
+		return nil, err
+	}
+
+	if strings.TrimSpace(message.GetDisplayId()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("display_id 不能为空"))
+	}
+
+	if service.operator == nil {
+		return nil, newUnimplementedError("切换显示器")
+	}
+
+	if err := service.operator.SwitchDisplay(ctx, message.GetDisplayId()); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("切换显示器失败: %w", err))
+	}
+
+	return connect.NewResponse(&desklinkv1.SwitchDisplayResponse{}), nil
+}
+
+func (service *sessionService) SetPrivacyMode(ctx context.Context, request *connect.Request[desklinkv1.SetPrivacyModeRequest]) (*connect.Response[desklinkv1.SetPrivacyModeResponse], error) {
+	message := request.Msg
+
+	if err := requireOwnSession(ctx, message.GetSessionId()); err != nil {
+		return nil, err
+	}
+
+	if service.operator == nil {
+		return nil, newUnimplementedError("防窥模式")
+	}
+
+	if err := service.operator.SetPrivacyMode(ctx, message.GetIsEnabled()); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("设置防窥模式失败: %w", err))
+	}
+
+	return connect.NewResponse(&desklinkv1.SetPrivacyModeResponse{}), nil
+}
+
+func (service *sessionService) EndSession(ctx context.Context, request *connect.Request[desklinkv1.EndSessionRequest]) (*connect.Response[desklinkv1.EndSessionResponse], error) {
+	sessionID := request.Msg.GetSessionId()
+
+	if err := requireOwnSession(ctx, sessionID); err != nil {
+		return nil, err
+	}
+
+	if err := service.sessions.End(sessionID); err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+
+	return connect.NewResponse(&desklinkv1.EndSessionResponse{}), nil
+}
+
+func (service *sessionService) Heartbeat(ctx context.Context, request *connect.Request[desklinkv1.HeartbeatRequest]) (*connect.Response[desklinkv1.HeartbeatResponse], error) {
+	if err := requireOwnSession(ctx, request.Msg.GetSessionId()); err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(&desklinkv1.HeartbeatResponse{
+		LeaseSeconds: uint32(service.sessions.GetLeaseDuration().Seconds()),
+	}), nil
+}
+
+// parsePeerHost 从 host:port 形式的来源地址取出主机部分，无法解析时原样返回。
+func parsePeerHost(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
+
+	if err != nil {
+		return remoteAddr
+	}
+
+	return host
+}
+
+// verifyRequester 按认证方式核验申请人：同账号看 WhoIs 结果，连接码与固定密码交给凭据校验器。
+func (service *sessionService) verifyRequester(ctx context.Context, message *desklinkv1.RequestSessionRequest) error {
+	switch message.GetAuthMethod() {
+	case desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT:
+		if getCaller(ctx).IsSameAccount {
+			return nil
+		}
+
+		return connect.NewError(connect.CodePermissionDenied, errors.New("连接来源不是同一 Tailscale 账号"))
+	case desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD:
+		return service.verifyCredential(ctx, message)
+	default:
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("auth_method 取值无效"))
+	}
+}
+
+// verifyCredential 校验临时码或固定密码，凭据校验器未接入时返回未实现。
+func (service *sessionService) verifyCredential(ctx context.Context, message *desklinkv1.RequestSessionRequest) error {
+	if service.credentials == nil {
+		return newUnimplementedError("连接码与固定密码认证")
+	}
+
+	err := service.credentials.VerifyCredential(ctx, message.GetAuthMethod(), message.GetCredential(), getCaller(ctx).RemoteAddr)
+
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrCredentialLocked):
+		return connect.NewError(connect.CodeResourceExhausted, err)
+	case errors.Is(err, ErrCredentialRejected):
+		return connect.NewError(connect.CodeUnauthenticated, err)
+	default:
+		return connect.NewError(connect.CodeInternal, fmt.Errorf("校验凭据失败: %w", err))
+	}
+}
+
+// requireOwnSession 要求请求体中的会话编号与令牌对应的会话一致。
+func requireOwnSession(ctx context.Context, sessionID string) error {
+	info := getCaller(ctx)
+
+	if info.Session == nil || info.Session.ID != sessionID {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("会话编号与令牌不匹配"))
+	}
+
+	return nil
+}
+
+// isValidPairingPin 判断 PIN 是否为 4 位数字。
+func isValidPairingPin(pin string) bool {
+	if len(pin) != pairingPinLength {
+		return false
+	}
+
+	for _, character := range pin {
+		if character < '0' || character > '9' {
+			return false
+		}
+	}
+
+	return true
+}
+
+// newUnimplementedError 创建某项能力尚未接入的错误。
+func newUnimplementedError(capability string) error {
+	return connect.NewError(connect.CodeUnimplemented, fmt.Errorf("%s尚未实现", capability))
+}

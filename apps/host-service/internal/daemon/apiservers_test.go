@@ -1,0 +1,296 @@
+// 接口服务启动与停止的单元测试
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/user"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// apiWaitTimeout 是等待接口服务就绪或退出的上限。
+const apiWaitTimeout = 3 * time.Second
+
+// fakeServiceNode 在假节点上补齐接口服务需要的能力，Listen 落在本机回环地址。
+type fakeServiceNode struct {
+	*fakeTailnetNode
+	listenErr error
+	listener  net.Listener
+}
+
+func (node *fakeServiceNode) GetStatus(_ context.Context) (tailnet.NodeStatus, error) {
+	return tailnet.NodeStatus{State: tailnet.LoginStateRunning, Hostname: "work-mac"}, nil
+}
+
+func (node *fakeServiceNode) Login(_ context.Context) error {
+	return nil
+}
+
+func (node *fakeServiceNode) Logout(_ context.Context) error {
+	return nil
+}
+
+func (node *fakeServiceNode) VerifySameAccount(_ context.Context, _ string) (tailnet.PeerIdentity, error) {
+	return tailnet.PeerIdentity{LoginName: "owner@example.com"}, nil
+}
+
+func (node *fakeServiceNode) Listen(_ string, _ string) (net.Listener, error) {
+	if node.listenErr != nil {
+		return nil, node.listenErr
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	node.listener = listener
+
+	return listener, err
+}
+
+func newServiceOptions(node *fakeServiceNode, discoveryPath string, remoteAddress string) Options {
+	return Options{
+		TailnetConfig:         tailnet.Config{Hostname: "work-mac", StateDir: "/tmp/desklink/tailnet"},
+		NewTailnetNode:        func(_ tailnet.Config) (TailnetNode, error) { return node, nil },
+		RemoteAPIAddress:      remoteAddress,
+		LocalAPIDiscoveryPath: discoveryPath,
+	}
+}
+
+// waitForFile 等待文件出现。
+func waitForFile(t *testing.T, path string) {
+	t.Helper()
+
+	deadline := time.Now().Add(apiWaitTimeout)
+
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("文件 %s 没有在限定时间内出现", path)
+}
+
+func TestRunStartsLocalAndRemoteAPIs(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	discoveryPath := filepath.Join(t.TempDir(), localapi.DiscoveryFileName)
+	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+
+	go func() {
+		done <- Run(ctx, logger, newServiceOptions(node, discoveryPath, ":47980"))
+	}()
+
+	waitForFile(t, discoveryPath)
+
+	discovery, err := localapi.ReadDiscovery(discoveryPath)
+	require.NoError(t, err)
+
+	localClient := localapi.NewClient(nil, discovery)
+	status, err := localClient.GetLocalStatus(ctx, connect.NewRequest(&desklinkv1.GetLocalStatusRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, desklinkv1.NodeState_NODE_STATE_RUNNING, status.Msg.GetNode().GetState())
+	assert.True(t, status.Msg.GetIsRemoteControlAllowed())
+
+	wrongClient := localapi.NewClient(nil, localapi.Discovery{Address: discovery.Address, Token: "wrong"})
+	_, err = wrongClient.GetLocalStatus(ctx, connect.NewRequest(&desklinkv1.GetLocalStatusRequest{}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	remoteClient := desklinkv1connect.NewHostInfoServiceClient(http.DefaultClient, "http://"+node.listener.Addr().String())
+	hostInfo, err := remoteClient.GetHostInfo(ctx, connect.NewRequest(&desklinkv1.GetHostInfoRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, "work-mac", hostInfo.Msg.GetHostInfo().GetDeviceName())
+
+	_, err = localClient.SetRemoteControlAllowed(ctx, connect.NewRequest(&desklinkv1.SetRemoteControlAllowedRequest{IsAllowed: false}))
+	require.NoError(t, err)
+
+	hostInfo, err = remoteClient.GetHostInfo(ctx, connect.NewRequest(&desklinkv1.GetHostInfoRequest{}))
+	require.NoError(t, err)
+	assert.False(t, hostInfo.Msg.GetHostInfo().GetIsRemoteControlAllowed())
+
+	cancel()
+
+	select {
+	case runErr := <-done:
+		require.NoError(t, runErr)
+	case <-time.After(apiWaitTimeout):
+		t.Fatal("取消 ctx 后 Run 没有退出")
+	}
+
+	_, statErr := os.Stat(discoveryPath)
+	assert.True(t, os.IsNotExist(statErr), "退出后应删除发现文件")
+	assert.Equal(t, 1, node.getStopCount())
+}
+
+func TestRunSkipsAPIsWhenAddressesAreEmpty(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	discoveryPath := filepath.Join(t.TempDir(), localapi.DiscoveryFileName)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	require.NoError(t, Run(ctx, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), newServiceOptions(node, "", "")))
+
+	assert.Nil(t, node.listener)
+
+	_, statErr := os.Stat(discoveryPath)
+	assert.True(t, os.IsNotExist(statErr))
+}
+
+func TestRunReturnsErrorWhenTailnetListenFails(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode(), listenErr: errors.New("端口被占用")}
+	discoveryPath := filepath.Join(t.TempDir(), localapi.DiscoveryFileName)
+
+	err := Run(context.Background(), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), newServiceOptions(node, discoveryPath, ":47980"))
+
+	require.ErrorIs(t, err, node.listenErr)
+	assert.Contains(t, err.Error(), "启动接口服务失败")
+	assert.Equal(t, 1, node.getStopCount())
+
+	_, statErr := os.Stat(discoveryPath)
+	assert.True(t, os.IsNotExist(statErr), "没有启动的服务不应写发现文件")
+}
+
+func TestRunStopsAPIsWhenWatchStateFails(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	node.watchErr = errors.New("订阅失败")
+	discoveryPath := filepath.Join(t.TempDir(), localapi.DiscoveryFileName)
+	done := make(chan error, 1)
+
+	go func() {
+		done <- Run(context.Background(), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), newServiceOptions(node, discoveryPath, ":47980"))
+	}()
+
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, node.watchErr)
+	case <-time.After(apiWaitTimeout):
+		t.Fatal("订阅失败后 Run 应停止接口服务并返回")
+	}
+
+	_, statErr := os.Stat(discoveryPath)
+	assert.True(t, os.IsNotExist(statErr))
+}
+
+func TestRunReturnsErrorWhenDiscoveryPathIsNotWritable(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, []byte("x"), 0o600))
+
+	err := Run(context.Background(), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), newServiceOptions(node, filepath.Join(blocker, localapi.DiscoveryFileName), ":47980"))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "启动接口服务失败")
+	assert.Equal(t, 1, node.getStopCount())
+}
+
+// runUntilLocalAPIReady 启动 Run 并返回本地客户端与停止函数，停止后等待 Run 退出。
+func runUntilLocalAPIReady(t *testing.T, options Options) (desklinkv1connect.LocalServiceClient, func()) {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+
+	go func() {
+		done <- Run(ctx, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), options)
+	}()
+
+	waitForFile(t, options.LocalAPIDiscoveryPath)
+
+	discovery, err := localapi.ReadDiscovery(options.LocalAPIDiscoveryPath)
+	require.NoError(t, err)
+
+	return localapi.NewClient(nil, discovery), func() {
+		cancel()
+
+		select {
+		case runErr := <-done:
+			require.NoError(t, runErr)
+		case <-time.After(apiWaitTimeout):
+			t.Fatal("取消 ctx 后 Run 没有退出")
+		}
+	}
+}
+
+func TestRunAppliesDiscoveryAccessOnEveryStart(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 不使用 Unix 权限位与属组")
+	}
+
+	group, err := user.LookupGroupId(strconv.Itoa(os.Getgid()))
+	require.NoError(t, err)
+
+	discoveryPath := filepath.Join(t.TempDir(), localapi.DiscoveryFileName)
+
+	for start := 0; start < 2; start++ {
+		node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+		options := newServiceOptions(node, discoveryPath, "")
+		options.LocalAPIAccess = localapi.DiscoveryAccess{Mode: 0o640, GroupName: group.Name}
+
+		_, stop := runUntilLocalAPIReady(t, options)
+
+		info, statErr := os.Stat(discoveryPath)
+		require.NoError(t, statErr)
+		assert.Equal(t, os.FileMode(0o640), info.Mode().Perm(), "第 %d 次启动后发现文件应为 0640", start)
+
+		stop()
+	}
+}
+
+func TestRunKeepsRemoteSwitchOffAfterRestart(t *testing.T) {
+	dataDir := t.TempDir()
+	discoveryPath := filepath.Join(dataDir, localapi.DiscoveryFileName)
+	options := newServiceOptions(&fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}, discoveryPath, "")
+	options.RemoteSettingsPath = filepath.Join(dataDir, hostinfo.SettingsFileName)
+
+	firstClient, stopFirst := runUntilLocalAPIReady(t, options)
+	_, err := firstClient.SetRemoteControlAllowed(context.Background(), connect.NewRequest(&desklinkv1.SetRemoteControlAllowedRequest{IsAllowed: false}))
+	require.NoError(t, err)
+	stopFirst()
+
+	options = newServiceOptions(&fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}, discoveryPath, "")
+	options.RemoteSettingsPath = filepath.Join(dataDir, hostinfo.SettingsFileName)
+
+	secondClient, stopSecond := runUntilLocalAPIReady(t, options)
+	defer stopSecond()
+
+	status, err := secondClient.GetLocalStatus(context.Background(), connect.NewRequest(&desklinkv1.GetLocalStatusRequest{}))
+	require.NoError(t, err)
+	assert.False(t, status.Msg.GetIsRemoteControlAllowed(), "关闭被控后重启服务，开关应保持关闭")
+}
+
+func TestRunReturnsErrorWhenSettingsFileIsCorrupt(t *testing.T) {
+	dataDir := t.TempDir()
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(dataDir, localapi.DiscoveryFileName), "")
+	options.RemoteSettingsPath = filepath.Join(dataDir, hostinfo.SettingsFileName)
+	require.NoError(t, os.WriteFile(options.RemoteSettingsPath, []byte("not json"), 0o600))
+
+	err := Run(context.Background(), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), options)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "加载被控开关失败")
+	assert.Equal(t, 1, node.getStopCount())
+}

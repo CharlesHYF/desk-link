@@ -11,6 +11,9 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
 
@@ -19,6 +22,12 @@ const DataDirEnv = "DESKLINK_DATA_DIR"
 
 // HostnameEnv 是覆盖 tailnet 设备名的环境变量，为空时使用电脑名。
 const HostnameEnv = "DESKLINK_HOSTNAME"
+
+// macOSLocalAPIGroup 是 macOS 上发现文件的属组，管理员用户运行的桌面应用凭它读取令牌。
+const macOSLocalAPIGroup = "admin"
+
+// macOSLocalAPIFileMode 是 macOS 上发现文件的权限，所有者读写、属组只读。
+const macOSLocalAPIFileMode = 0o640
 
 // tailnetDirName 是数据目录下保存 tsnet 状态的子目录名。
 const tailnetDirName = "tailnet"
@@ -42,11 +51,27 @@ func DefaultOptions() (Options, error) {
 	}
 
 	return Options{
+		LocalAPIAccess: getLocalAPIAccess(),
 		TailnetConfig: tailnet.Config{
 			Hostname: hostname,
 			StateDir: filepath.Join(dataDir, tailnetDirName),
 		},
+		RemoteAPIAddress:      fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LocalAPIDiscoveryPath: filepath.Join(dataDir, localapi.DiscoveryFileName),
+		RemoteSettingsPath:    filepath.Join(dataDir, hostinfo.SettingsFileName),
 	}, nil
+}
+
+// getLocalAPIAccess 返回发现文件的权限与属组：只有 macOS 系统数据目录需要开放给 admin 组，覆盖数据目录时说明在开发环境，保持只有所有者可读。
+func getLocalAPIAccess() localapi.DiscoveryAccess {
+	if runtime.GOOS != "darwin" || os.Getenv(DataDirEnv) != "" {
+		return localapi.DiscoveryAccess{}
+	}
+
+	return localapi.DiscoveryAccess{
+		Mode:      macOSLocalAPIFileMode,
+		GroupName: macOSLocalAPIGroup,
+	}
 }
 
 // getDataDir 返回服务数据目录：优先环境变量，其次 Windows 的 ProgramData、macOS 的系统 Application Support，其他系统用用户配置目录。
