@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "19c1b42ebeb5d1488df8e412ab5afdd0d1e72a9a",
+ "base_sha": "89daf087cccfb44cc88fb138a3429fd24514eb2c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:dfa9e7df-2eac-42c1-94da-e2ba422684b2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T4:19c1b42ebeb5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "88202b7d272c1f389d758dcbf1404cc2e5036124cc99046d93b55bd6e966d20e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169139703/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 89daf087cccfb44cc88fb138a3429fd24514eb2c..19c1b42ebeb5d1488df8e412ab5afdd0d1e72a9a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9fdcd1a044b7144a1e11ba96d4cd7d71a2d3eb04c0cdbaa8dc7f02e4c86b36c1",
+   "output_tail": " apps/installer/internal/teardown/session.go       |  42 ++\n apps/installer/internal/teardown/steps.go         | 580 ++++++++++++++++++++++\n apps/installer/internal/teardown/teardown.go      | 199 ++++++++\n apps/installer/internal/teardown/teardown_test.go | 376 ++++++++++++++\n docs/modules/installer/overview.md                |   3 +\n docs/modules/installer/teardown.md                | 130 +++++\n test_cases/installer/unit/teardown_test_cases.md  |  33 ++\n 8 files changed, 1682 insertions(+)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2dbe6204870ecc570563215aa12c337d9fa2da390ca31aca8d36108e52844e73",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1767676258/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8df244f5a302061a367e84c78ff262daef08c17e01d4f1b5bbb5457510acf608",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "cd apps/installer && go test -count=1 -race ./internal/teardown/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "4416a87ff93fefab7680e9d57ee3033d0dd79bc9f8d617a7dc7f97b3d2c015bc",
+   "output_tail": "    zz_probe_test.go:60: call 10 shortcut.delete /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeRemoveAllOrder2293042245/001/Programs/DeskLink/卸载 DeskLink.lnk\n    zz_probe_test.go:60: call 11 shortcut.delete /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeRemoveAllOrder2293042245/001/Desktop/DeskLink.lnk\n    zz_probe_test.go:60: call 12 registry.delete DeskLink\n    zz_probe_test.go:60: call 13 info.user-appdata-dirs\n--- PASS: TestProbeRemoveAllOrder (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/installer/internal/teardown\t0.408s\nFAIL"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 351,
+   "description": "When KeepData=true and Info.UserAppDataDirs() fails, runRemoveData still adds the leftover from listDataDirs to the report. That leftover's ManualAction is '手动删除每个用户的 %APPDATA%\\DeskLink 目录', which tells the user to delete data they chose to keep. KeptDataDirs also lists only DataDir, and the step still reports skipped. Expected: with KeepData=true, a list failure should only be logged, or the leftover should describe the uncounted directories without telling the user to delete them. No test covers KeepData=true combined with a list failure.",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeKeepDataListFailureAdvisesDeletion: remove-data state=skipped kept=[.../ProgramData/DeskLink]; leftover item=\"各用户的 %APPDATA%\\\\DeskLink\" action=\"手动删除每个用户的 %APPDATA%\\\\DeskLink 目录\"; PROBE: KeepData=true 仍产生 1 条残留"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown_test.go",
+   "line": 197,
+   "description": "TestRunCallsSystemInDocumentedOrder checks only the winsysfake call log. Program-file and data deletion go through Options.RemoveAll, which does not appear in that log, so the test cannot verify the acceptance order '程序文件 -> 快捷方式 -> 卸载项 -> 数据'. If the implementation deleted the data directory during the program-files step, the test would still pass. The probe confirms the current order is correct (RemoveAll(install dir) runs after call 8, the start menu directory after call 11, and the data directories after call 13). The test should inject a RemoveAll recorder and assert the combined sequence.",
+   "evidence": "TestProbeRemoveAllOrder: removeAll Program Files/DeskLink after-calls=8; removeAll Programs/DeskLink after-calls=11; removeAll ProgramData/DeskLink after-calls=13; the original test's expected list has no RemoveAll entries"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown_test.go",
+   "line": 274,
+   "description": "The '目录名不以 DeskLink 开头' rejection case uses a zero-value layout.Layout{} (install dir is the empty string). It does not cover a real non-DeskLink directory that contains desklink-install.json. layout.New always appends a DeskLink path segment, so such a layout cannot be built from outside the package. The acceptance scenario is therefore covered only through the empty-path case.",
+   "evidence": "teardown_test.go:274-276 emptyLayout.layout = layout.Layout{}; layout.go:115-119 NormalizeInstallDir appends DeskLink when the last path segment does not start with DeskLink"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 454,
+   "description": "When a directory cannot be deleted during per-file removal, it is passed to scheduleReboot, which names the leftover '文件 <路径>' (line 471). The same happens when the root cannot be stat'ed and is treated as a file. The report then labels a directory as a file, which differs from the '目录' wording the document uses. The directory loop also has no ctx cancellation check, unlike the file loop.",
+   "evidence": "steps.go:448-454 RemoveAll(dirPath) fails -> scheduleReboot(dirPath, ...); steps.go:471 item := \"文件 \" + path"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/overview.md",
+   "line": 51,
+   "description": "overview.md adds a 'Windows 卸载引擎' section, but its directory tree lists only layout, progress, payload, and desklink-bundle. internal/teardown/ is missing from the tree, so the structure diagram does not match the code after this change.",
+   "evidence": "git diff 89daf087..19c1b42e -- docs/modules/installer/overview.md adds only the 3-line text section; the text blocks at overview.md lines 18-24 and 49-55 do not contain teardown"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/session.go",
+   "line": 36,
+   "description": "CheckActiveSession writes its log through the global slog, not a logger the caller can inject. Probe-failure warnings therefore do not go to the uninstall log at Options.LogPath. The function also always returns a nil error, so the error in its signature is never non-nil. The document states this, but callers could easily assume they need error handling.",
+   "evidence": "session.go:29,36 slog.Warn(...); session.go:38 return false, nil"
+  }
+ ],
+ "created_at": "2026-12-04T07:42:54Z"
+}
