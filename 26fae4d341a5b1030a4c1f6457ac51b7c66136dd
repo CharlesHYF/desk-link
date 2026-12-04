@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "26fae4d341a5b1030a4c1f6457ac51b7c66136dd",
+ "base_sha": "b44a80c2149c0425731d1a81bf8028a8018dbd68",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:1c80a0b1-3f94-4324-88a0-44eb5cfdf8a5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T2:26fae4d341a5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ea9676f385642c42fa69f7b8c55fba7cd842e82707b5ca4f8149f6171821c804",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3394085661/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat b44a80c2149c0425731d1a81bf8028a8018dbd68..26fae4d341a5b1030a4c1f6457ac51b7c66136dd",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c018806babb1cc9f3b7c026393559550c81b9d3011566547ddb008aa861e6f37",
+   "output_tail": " apps/host-service/internal/pairing/pairing.go      | 268 +++++++++++\n apps/host-service/internal/pairing/pairing_test.go | 502 +++++++++++++++++++++\n docs/modules/README.md                             |   2 +-\n docs/modules/host-service/pairing.md               | 103 +++++\n test_cases/host-service/unit/pairing_test_cases.md |  23 +\n 5 files changed, 897 insertions(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5bef4a2d06bbb9153428cd57482a1e671ff866a832c1bfd72827ed8b2a4d09eb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-828597303/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./internal/pairing/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "651449c8a00eab5a2be0fa301671391eeaea2479ce785ff14578a0712b79f79b",
+   "output_tail": "=== RUN   TestProbeCallerDeadlineNotReportedAsPairingTimeout\n--- PASS: TestProbeCallerDeadlineNotReportedAsPairingTimeout (0.02s)\n=== RUN   TestProbeListBlockingHonorsTimeout\n--- PASS: TestProbeListBlockingHonorsTimeout (0.03s)\n=== RUN   TestProbeSunshineClientSatisfiedByRealClient\n--- PASS: TestProbeSunshineClientSatisfiedByRealClient (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/pairing\t1.516s"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=20 ./internal/pairing/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ad651c96f6ed0177b7ce22792e14b3ce7f51dac24f761d052402cd546baff267",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing_test.go",
+   "line": 453,
+   "description": "排队取消用例用 time.Sleep(shortWait) 假定第二个请求已经阻塞在锁上。机器慢时 goroutine 可能还没进入 select，cancel 会先命中 acquireLock 里的 ctx.Err() 预检查分支。这时用例照样通过，但没有覆盖排队阻塞中被取消这条路径。",
+   "evidence": "代码审阅：pairing.go:153 的预检查与 pairing.go:157 的 select 都返回 context.Canceled，断言区分不了这两条路径。go test -race -count=20 连续通过，没有出现不稳定。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing_test.go",
+   "line": 359,
+   "description": "单元测试没有覆盖\"排队时间不计入 30 秒超时\"（拿到锁后才开始计时）。后续如果有人把 context.WithTimeout 挪到 acquireLock 之前，现有测试发现不了。",
+   "evidence": "探测 TestProbeQueueTimeNotCountedInTimeout（verify_probe/test_probe_verify.py）：超时设为 100ms，第二个请求排队 60ms 后仍能成功，说明实现正确，只是缺回归用例。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing.go",
+   "line": 56,
+   "description": "注释声明 Submitter 实现 remoteapi.PairingSubmitter，但代码里没有编译期断言（例如在测试中写 var _ remoteapi.PairingSubmitter = (*Submitter)(nil)）。目前两者签名一致，只是接口变更后要到 T4 接线时才会暴露不一致。",
+   "evidence": "remoteapi/deps.go:45-46 的签名为 SubmitPairingPin(ctx context.Context, pin string, clientName string) error，与 pairing.go:90 一致。探测 TestProbeSunshineClientSatisfiedByRealClient 确认 *sunshine.Client 满足 SunshineClient。"
+  }
+ ],
+ "created_at": "2026-12-04T19:38:43Z"
+}
