@@ -1,0 +1,141 @@
+// 渲染并原子写入 Sunshine 实例的配置文件与目录结构
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package sunshine
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
+)
+
+// 配置目录与配置文件的权限，状态与凭据只允许当前账户读写。
+const (
+	dirPermission  os.FileMode = 0o700
+	filePermission os.FileMode = 0o600
+)
+
+// webUIOrigin 限制管理网页只接受本机来源。
+const webUIOrigin = "pc"
+
+// instanceHostName 是该实例在 Moonlight 中显示的主机名，与用户自己的 Sunshine 区分。
+const instanceHostName = "DeskLink"
+
+// EnsureDirs 创建配置目录、证书目录与子进程 HOME 目录。
+func (layout Layout) EnsureDirs() error {
+	dirs := []string{
+		layout.configDir,
+		filepath.Dir(layout.CertFile()),
+		layout.HomeDir(),
+	}
+
+	for _, dir := range dirs {
+		if err := os.MkdirAll(dir, dirPermission); err != nil {
+			return fmt.Errorf("创建目录失败 %s: %w", dir, err)
+		}
+	}
+
+	return nil
+}
+
+// RenderConfig 渲染 sunshine.conf 内容，路径项全部使用配置目录下的绝对路径。
+func (layout Layout) RenderConfig(base int) (string, error) {
+	if _, err := ports.DerivePortSet(base); err != nil {
+		return "", err
+	}
+
+	entries := []struct {
+		key   string
+		value string
+	}{
+		{"port", strconv.Itoa(base)},
+		{"bind_address", LoopbackHost},
+		{"address_family", "ipv4"},
+		{"origin_web_ui_allowed", webUIOrigin},
+		{"upnp", "off"},
+		{"sunshine_name", instanceHostName},
+		{"file_state", layout.StateFile()},
+		{"credentials_file", layout.StateFile()},
+		{"pkey", layout.KeyFile()},
+		{"cert", layout.CertFile()},
+		{"log_path", layout.LogFile()},
+		{"file_apps", layout.AppsFile()},
+	}
+
+	var builder strings.Builder
+
+	for _, entry := range entries {
+		if strings.ContainsAny(entry.value, "\r\n") {
+			return "", fmt.Errorf("配置项 %s 含换行: %w", entry.key, ErrConfigDirInvalid)
+		}
+
+		builder.WriteString(entry.key)
+		builder.WriteString(" = ")
+		builder.WriteString(entry.value)
+		builder.WriteString("\n")
+	}
+
+	return builder.String(), nil
+}
+
+// WriteConfig 创建目录并写入 sunshine.conf。
+func (layout Layout) WriteConfig(base int) error {
+	content, err := layout.RenderConfig(base)
+
+	if err != nil {
+		return err
+	}
+
+	if err := layout.EnsureDirs(); err != nil {
+		return err
+	}
+
+	return writeFileAtomic(layout.ConfigFile(), []byte(content))
+}
+
+// writeFileAtomic 先写同目录临时文件再重命名，避免进程中断时留下半个文件。
+func writeFileAtomic(path string, content []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.part")
+
+	if err != nil {
+		return fmt.Errorf("创建临时文件失败 %s: %w", path, err)
+	}
+
+	partPath := file.Name()
+
+	if err := writePartFile(file, content); err != nil {
+		_ = os.Remove(partPath)
+
+		return fmt.Errorf("写入临时文件失败 %s: %w", path, err)
+	}
+
+	if err := os.Rename(partPath, path); err != nil {
+		_ = os.Remove(partPath)
+
+		return fmt.Errorf("替换文件失败 %s: %w", path, err)
+	}
+
+	return nil
+}
+
+// writePartFile 写入内容、设置权限并关闭文件。
+func writePartFile(file *os.File, content []byte) error {
+	if _, err := file.Write(content); err != nil {
+		_ = file.Close()
+
+		return err
+	}
+
+	if err := file.Chmod(filePermission); err != nil {
+		_ = file.Close()
+
+		return err
+	}
+
+	return file.Close()
+}

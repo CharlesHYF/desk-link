@@ -25,7 +25,7 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 | 桌面应用 | `apps/desktop` | Wails v3 窗口，界面为 Vue 3 + TypeScript |
 | desk-link 服务 | `apps/host-service` | 后台常驻服务：内嵌 tsnet、ConnectRPC 接口、端口转发、自动配对 |
 | Windows 安装器 | `apps/installer` | Go + Wails 写的安装与卸载程序 |
-| 共享库 | `packages/core` | 各应用共用的 Go 代码，如弹性端口 |
+| 共享库 | `packages/core` | 各应用共用的 Go 代码，如弹性端口、Sunshine 实例管理 |
 | 接口定义 | `packages/proto` | DeskLink 之间与手机端将来使用的 Protobuf 与 ConnectRPC 接口 |
 | Sunshine 分支 | 独立仓库（后续接入） | 被控端抓屏、编码、注入键鼠 |
 | Moonlight | 打包上游 moonlight-qt（后续接入） | 控制端解码与显示 |
