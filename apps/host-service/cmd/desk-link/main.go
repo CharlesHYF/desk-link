@@ -19,7 +19,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := daemon.Run(ctx, logger); err != nil {
+	options, err := daemon.DefaultOptions()
+
+	if err != nil {
+		logger.Error("解析 desk-link 运行配置失败", "error", err)
+		os.Exit(1)
+	}
+
+	if err := daemon.Run(ctx, logger, options); err != nil {
 		logger.Error("desk-link 服务异常退出", "error", err)
 		os.Exit(1)
 	}
