@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "e8d8e03ac8b1737bd59527720f8902fc963f22b7",
+ "base_sha": "5dc73c144b02aabdec76665bb84cf19adfdff151",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:601081b0-23ff-4e4b-b42d-143ec8a125c6",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:sunshine-manager:T1:4f1f00e76031"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "26795ec19c161684f2b7045bbab3a1b716f7468c09c24c6d163ef16d46d7af2c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2329092031/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5dc73c144b02aabdec76665bb84cf19adfdff151..e8d8e03ac8b1737bd59527720f8902fc963f22b7; git log --format='%H %an %s%n%b' 5dc73c1..e8d8e03",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f9e60a7fecf2df8c9b22e203464bb33a89bd7b7a25b58a5c955ad5670d62595d",
+   "output_tail": "- 独立凭据：随机生成并保存 API 凭据与上次基准端口，启动时执行 sunshine <配置文件> --creds <用户名> <密码>\n- 写入配置：port、bind_address=127.0.0.1、address_family=ipv4、origin_web_ui_allowed=pc、upnp=off\n- Manager：启动前用 ports.SelectPortSet 选端口，启动后轮询 /serverinfo；停止只结束自己启动的子进程，超时强制结束\n- Client：访问 /serverinfo、/api/pin、/api/clients/*，管理接口证书必须与配置目录证书一致\n- 补充模块文档、53 条测试用例文档与单元测试，用测试二进制冒充 Sunshine 做端到端验证\n\n暂用上游 Sunshine 发行版二进制集成；/api/pin 与 /api/clients/list 的响应字段未联网核对，客户端按宽松规则解析，待真实二进制实测。\n"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-manager/_review-pr-review-1-a1 && make ci-local > /tmp/review-ci-local-a1.log 2>&1; echo EXIT=$? >> /tmp/review-ci-local-a1.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-manager/_review-pr-review-1-a1/packages/core && go test ./sunshine -race -count=1 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-manager/_review-pr-review-1-a1 && python3 verify_probe/test_probe_pr.py 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/client.go",
+   "line": 365,
+   "description": "validateAdminStatus 在响应体不是 JSON 时直接返回 nil，http.Client 默认又会跟随重定向。因此 POST /api/pin、/api/clients/unpair、/api/clients/unpair-all 只要最终拿到 2xx 的 HTML 页面（例如 Sunshine 未设置凭据时 307 跳到 /welcome），就会被当作成功。另外 status 为数字 0 时也算成功。配对或忘记配对可能实际没有生效，调用方却拿到成功结果。建议：为 secure 客户端设置 CheckRedirect 返回 http.ErrUseLastResponse；写操作要求响应体是 JSON，并且 status 为 true。",
+   "evidence": "python3 verify_probe/test_probe_pr.py 的输出：'PROBE SubmitPin over redirect+HTML err=<nil>'、'PROBE UnpairAll over redirect+HTML err=<nil>'、'PROBE status 0 err=<nil>'。触发条件：每次启动都会先执行 --creds，正常流程下不容易出现，所以标为 minor。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/layout.go",
+   "line": 60,
+   "description": "hasInstanceSegment 只要求路径中任意一级目录名以 desklink 开头。用户名以 desklink 开头时，用户自己的 Sunshine 配置目录也能通过校验，例如 /Users/desklinkadmin/.config/sunshine。之后 WriteConfig 会覆盖用户自己的 sunshine.conf，--creds 会改写用户自己的凭据，违反'不读写用户自己的 Sunshine'这条防线。建议：改为要求末级目录或其父目录名为 DeskLink，或者明确拒绝 .config/sunshine 这类已知的 Sunshine 目录。",
+   "evidence": "探测输出：'PROBE accepted user sunshine dir, ConfigFile=/Users/desklinkadmin/.config/sunshine/sunshine.conf'。配置目录由服务方传入固定路径，实际触发概率低。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 146,
+   "description": "模块文档的业务流程写着'超过 StartTimeout 或 ctx 取消 -> 结束进程，ErrStartTimeout'。实际上 ctx 取消时 waitHealthy 返回的是 ctx.Err()（manager.go:375-377），测试 TestStartHonorsContextCancel 断言的也是 context.DeadlineExceeded，文档与实现不一致。",
+   "evidence": "packages/core/sunshine/manager.go:375-377 `if ctx.Err() != nil { return ctx.Err() }`；manager_test.go:258 `require.ErrorIs(t, err, context.DeadlineExceeded)`"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/portprobe.go",
+   "line": 62,
+   "description": "UDP 端口探测只在 127.0.0.1 上尝试绑定，没有像 TCP 那样做连接探测。Windows 默认不排他绑定，其他程序占用 0.0.0.0 的同一 UDP 端口时，探测仍会判定空闲，可能导致端口冲突或流量被抢。模块文档没有说明这个限制，建议记入待实测项。",
+   "evidence": "isUDPPortFree 只调用 net.ListenPacket(\"udp\", \"127.0.0.1:port\")；TCP 的同类情况由 isTCPPortFree 的 DialTimeout 覆盖（portprobe.go:39-46），UDP 没有对应处理。本机为 macOS，Windows 行为未实测。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 147,
+   "description": "Start 在整个启动过程中都持有 manager.mutex，最长可达 StartTimeout，默认 30 秒；Stop 最长会持锁 StopTimeout 加 killWaitTimeout。这期间 IsRunning、PortSet、CheckHealth、NewClient 都会阻塞，host-service 的状态查询接口可能因此卡住。目前只能通过取消 ctx 中断。",
+   "evidence": "manager.go:147-148 加锁后才执行 writeCredentials 与 waitHealthy；getCurrent（manager.go:278-279）使用同一把锁。"
+  }
+ ],
+ "created_at": "2026-12-04T06:38:27Z"
+}
