@@ -97,3 +97,6 @@ SelectPortSet(previousBase, isFree)
 
 ## 测试
 单元测试在 `packages/core/ports/ports_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`。
+
+## RemoteAPIPort
+`ports.RemoteAPIPort`（47980）是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，固定不随 Sunshine 基准端口变化，控制端与手机端按这个端口连接。它不在 Sunshine 的端口组（TCP 47984、47989、47990、48010，UDP 47998 至 48000）内，也不在候选基准端口 48989 起的范围内。

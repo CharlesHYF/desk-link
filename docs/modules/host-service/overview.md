@@ -1,19 +1,24 @@
 # desk-link 后台服务总览（host-service）
-> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点
+> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
-> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，后续接入 ConnectRPC（packages/proto）与端口转发
+> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，端口转发后续接入
 > 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务
 
 ## 当前状态
-启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），记录节点状态变化，之后阻塞到收到停止信号，退出前停止节点。ConnectRPC 接口实现、端口转发、自动配对、剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。
+启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件），记录节点状态变化，之后阻塞到收到停止信号，退出前先停接口再停节点。端口转发、自动配对、剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。
 
 ## 目录结构
 ```text
 apps/host-service/
   cmd/desk-link/main.go           进程入口，解析默认配置，监听 SIGINT 与 SIGTERM 并调用 daemon.Run
   internal/daemon/daemon.go       服务运行主流程与 tailnet 节点接口
+  internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口
+  internal/remoteapi/             tailnet 接口：鉴权拦截器与各服务实现
+  internal/localservice/          本地接口 LocalService 实现
+  internal/session/               当前会话、令牌与租约回收
+  internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
   internal/daemon/options.go      数据目录、设备名等默认运行配置
   internal/daemon/daemon_test.go  运行主流程单元测试
   internal/daemon/options_test.go 默认运行配置单元测试
@@ -28,6 +33,8 @@ apps/host-service/
 | 数据目录 | 环境变量 `DESKLINK_DATA_DIR`；否则 Windows 为 `%ProgramData%\DeskLink`，macOS 为 `/Library/Application Support/DeskLink`，其他系统为用户配置目录下的 `DeskLink` |
 | tsnet 状态目录 | 数据目录下的 `tailnet` 子目录 |
 | 设备名 | 环境变量 `DESKLINK_HOSTNAME`；为空时用电脑名 |
+| tailnet 接口监听地址 | `:47980`（`ports.RemoteAPIPort`），在节点 tailnet 地址上监听 |
+| 本地接口发现文件 | 数据目录下的 `local-api.json` |
 
 macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
 
@@ -68,7 +75,8 @@ macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指�
 | 推导标准端口组失败 | 包装后的错误，文案"推导标准端口组失败" |
 | 创建节点失败（含配置缺项） | 包装后的错误，文案"创建 tailnet 节点失败" |
 | 启动节点失败 | 包装后的错误，文案"启动 tailnet 节点失败"，不调用 Stop |
-| 订阅状态失败 | 包装后的错误，文案"订阅 tailnet 状态失败"，已启动的节点会被停止 |
+| 订阅状态失败 | 包装后的错误，文案"订阅 tailnet 状态失败"，已启动的接口服务与节点会被停止 |
+| 启动接口服务失败 | 包装后的错误，文案"启动接口服务失败"，节点会被停止 |
 
 ### 业务流程
 ```text
@@ -88,6 +96,11 @@ main
         |
         +-- defer node.Stop()
         |
+        +-- startAPIServers: 节点实现 ServiceNode 时     失败 --> 返回错误, 节点被停止
+        |     tailnet 接口 node.Listen(:47980)
+        |     本地接口 127.0.0.1:0 + 写 local-api.json
+        |     defer 先取消并等待两个服务退出
+        |
         +-- node.WatchState(ctx)               失败 --> 返回错误, 节点被停止
         |
         +-- 记录"desk-link 服务已启动"
@@ -105,4 +118,4 @@ main
 | 创建或启动 tailnet 节点失败 | 配置缺项、状态目录不可写、tsnet 启动失败 | 同上 |
 
 ## 测试
-单元测试在 `apps/host-service/internal/daemon/daemon_test.go` 与 `options_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md`。
+单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go` 与 `apiservers_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。

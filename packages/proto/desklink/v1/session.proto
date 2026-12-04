@@ -1,0 +1,100 @@
+// 会话申请、配对与会话内操作接口
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// SessionService 由被控端提供，控制端用它申请会话、提交配对 PIN 并在会话中操作。
+service SessionService {
+  // RequestSession 申请会话，校验通过后返回只对本次会话有效的会话令牌。
+  rpc RequestSession(RequestSessionRequest) returns (RequestSessionResponse);
+  // SubmitPairingPin 提交控制端生成的 PIN 与客户端名，由被控端代为提交给 Sunshine。
+  rpc SubmitPairingPin(SubmitPairingPinRequest) returns (SubmitPairingPinResponse);
+  // SwitchDisplay 会话中切换被控端串流的显示器。
+  rpc SwitchDisplay(SwitchDisplayRequest) returns (SwitchDisplayResponse);
+  // SetPrivacyMode 会话中开启或关闭防窥模式。
+  rpc SetPrivacyMode(SetPrivacyModeRequest) returns (SetPrivacyModeResponse);
+  // EndSession 结束会话并使会话令牌失效。
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse);
+  // Heartbeat 续约会话，超过租约时间没有任何会话内调用时被控端回收会话。
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+}
+
+enum AuthMethod {
+  AUTH_METHOD_UNSPECIFIED = 0;
+  // 同一 Tailscale 账号，由被控端对请求来源做 WhoIs
+  AUTH_METHOD_SAME_ACCOUNT = 1;
+  AUTH_METHOD_TEMPORARY_CODE = 2;
+  AUTH_METHOD_FIXED_PASSWORD = 3;
+}
+
+enum QualityPreset {
+  QUALITY_PRESET_UNSPECIFIED = 0;
+  QUALITY_PRESET_HIGH = 1;
+  QUALITY_PRESET_BALANCED = 2;
+  QUALITY_PRESET_SMOOTH = 3;
+}
+
+message RequestSessionRequest {
+  // 控制端设备 ID，用于绑定配对记录
+  string client_id = 1;
+  string client_name = 2;
+  AuthMethod auth_method = 3;
+  // 临时码或固定密码，同账号方式留空
+  string credential = 4;
+  QualityPreset quality_preset = 5;
+  // 请求串流的显示器编号，留空表示主屏
+  string display_id = 6;
+}
+
+message RequestSessionResponse {
+  string session_id = 1;
+  // 后续会话内调用放在请求头 x-desklink-session-token 中
+  string session_token = 2;
+  // Sunshine 标准基准端口，控制端按它推导 tailnet 地址上的端口组
+  uint32 sunshine_base_port = 3;
+  // Sunshine 证书指纹，Sunshine 接入前为空
+  string certificate_fingerprint = 4;
+}
+
+message SubmitPairingPinRequest {
+  string session_id = 1;
+  // 必须是 4 位数字
+  string pin = 2;
+  string client_name = 3;
+}
+
+message SubmitPairingPinResponse {}
+
+message SwitchDisplayRequest {
+  string session_id = 1;
+  string display_id = 2;
+}
+
+message SwitchDisplayResponse {}
+
+message SetPrivacyModeRequest {
+  string session_id = 1;
+  bool is_enabled = 2;
+}
+
+message SetPrivacyModeResponse {}
+
+message EndSessionRequest {
+  string session_id = 1;
+}
+
+message EndSessionResponse {}
+
+message HeartbeatRequest {
+  string session_id = 1;
+}
+
+message HeartbeatResponse {
+  // 会话租约时间，控制端应在该时间的三分之一内再次发送心跳
+  uint32 lease_seconds = 1;
+}
