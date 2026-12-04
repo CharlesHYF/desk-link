@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "e9aa11a499392c81477f2fce070e9bb6804a0d41",
+ "base_sha": "072c4e45effb65edd332fe271f3f577567146de6",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:33855436-f6a5-4053-b07e-f0fbe5bb8ec7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-local:T1:e8b3bcc28a89"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "81ac34a6df8a161478a571e5e66a04a5327df023d396794eb8791659dadfc178",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3031277294/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 072c4e45effb65edd332fe271f3f577567146de6..e9aa11a499392c81477f2fce070e9bb6804a0d41 --stat; git diff 072c4e45effb65edd332fe271f3f577567146de6..e9aa11a499392c81477f2fce070e9bb6804a0d41",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4f6b4c7702b3fc37e8a9926bddf236d22f68fcc75b9913dd4f3603c3a28a158a",
+   "output_tail": " \n-\tif ! bash scripts/check.sh --changed; then\n-\t\techo \"[NG] 本次改动存在规范违规，推送已中止。\"\n+\tif ! bash scripts/ci-local.sh; then\n+\t\techo \"[NG] 本地 CI 未通过，推送已中止。\"\n \t\texit 1\n \tfi\n fi"
+  },
+  {
+   "cmd": "git rev-parse main 2>&1; git status --short | head; make ci-local 2>&1 | tail -60; echo \"EXIT=${pipestatus[1]}\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git status --short; git diff --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -l \"golang.org/x/sys v0.48.0 h1\" apps/*/go.sum packages/*/go.sum; grep -l \"golang.org/x/term v0.46.0 h1\" apps/*/go.sum packages/*/go.sum; grep -c \"\" go.work.sum; GOTOOLCHAIN=go1.26.0 go version 2>&1 | head -2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0a9d4d198e6e6188d226957fadcd272c44a629b0183ee02187c3c0f15e6cdcdb",
+   "output_tail": "apps/desktop/go.sum\napps/installer/go.sum\napps/desktop/go.sum\napps/installer/go.sum\n136\ngo version go1.26.0 darwin/arm64"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5096aba3bc3404a6972f1a030034af3e1ecf2422053e923a9d95d7e0ede68013",
+   "output_tail": "=== 本机构建 ===\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n[NG] Windows go vet ./packages/core 未通过，请修复后再推送。\n"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py 2>&1 | grep -E '^(Ran|OK|FAILED)'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2bf7ca27833f2e4af9bc4c06328d7827929aef790879cda382152fea000bfe04",
+   "output_tail": "Ran 2 tests in 68.027s\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "scripts/ci-local.sh",
+   "line": 25,
+   "description": "ci-local 没有复现 verify.yml 的 commit-scan job，也就是提交信息里的禁用字符和 AI 联合署名扫描。规范校验范围也与远端不一致：本地用 `--changed`，比对基线是与本地 main 的 merge-base；远端推新分支时 before 为全 0，走 `--all`。所以本地全绿之后，远端 CI 仍可能失败，与 AGENTS.md 新增红线里\"不允许把失败留给远端 CI 发现\"的目标不完全一致。任务说明列出的步骤里没有提交信息扫描，因此不算 blocking。",
+   "evidence": ".github/workflows/verify.yml 中的 commit-scan job 扫描 `git log --format='%B' range` 里的 co-authored-by 等内容，ci-local.sh 中没有对应步骤；verify.yml lint job 的 scope 步骤遇到 `github.event.before` 为全 0 时走 `--all`，而 scripts/ci-local.sh:25 固定为 `bash scripts/check.sh --changed`"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/ci-local.sh",
+   "line": 34,
+   "description": "Windows 交叉编译固定 `CGO_ENABLED=0`，而 windows-latest runner 自带 gcc，cgo 默认开启，两边带 cgo 构建标签的文件集合会不同。另外远端在 Windows 上会实跑 `go test`，本地只能用 go vet 覆盖编译期错误，运行期差异拦不住。这一局限在脚本注释里只写了\"覆盖编译期错误\"。",
+   "evidence": "scripts/ci-local.sh:34 `env GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ...`；verify.yml build job 在 windows-latest 上执行 `go vet ./... && go test ./...`，没有设置 CGO_ENABLED"
+  },
+  {
+   "severity": "minor",
+   "file": "go.work.sum",
+   "line": 1,
+   "description": "提交里夹带了与任务无关的 go.work.sum 大量改动：新增约 136 行，内容是 go.mod 校验和；同时删除了 x/sys、x/term 的 h1 行。这些很可能是本机 go1.27.2 工具链（项目声明 go 1.26）重写的结果，提交信息也没有说明，不符合 8.1 提交粒度。已经核实被删除的 h1 校验和仍存在于 apps/desktop/go.sum 与 apps/installer/go.sum，不会导致构建失败。",
+   "evidence": "git diff 072c4e4..e9aa11a --stat 显示 `go.work.sum | 140 +++++++++++++++++++++++++++++++++++++++++++++++--`；`go version` 输出 go1.27.2；`grep -l \"golang.org/x/sys v0.48.0 h1\" apps/*/go.sum packages/*/go.sum` 命中 apps/desktop/go.sum 与 apps/installer/go.sum"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/hooks/pre-push",
+   "line": 57,
+   "description": "pre-push 钩子对工作区执行 ci-local，而不是对实际被推送的提交执行。工作区里有未提交的修复时，坏提交仍可能通过本地检查后被推上去；反过来，未提交的半成品也会误拦推送。",
+   "evidence": "scripts/hooks/pre-push:57 `bash scripts/ci-local.sh`，执行前没有 stash 或检出被推送的 sha；ci-local.sh 中的 go build 与 check.sh 都读取工作区"
+  }
+ ],
+ "created_at": "2026-12-04T05:53:26Z"
+}
