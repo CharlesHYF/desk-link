@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "06bbec5f091866910016eee185fd9a807577accd",
+ "base_sha": "cb7c44e89913495ddb38a97e0d193d14ea440821",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:b9f743fd-2def-4167-8b1e-2b1067758248",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:project-foundation:T1:06bbec5f0918",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "6303ca4a47eb956c6d6cad53cc27234437b0de1b2d75ddd735cb475c0f1bdd07",
+  "output_tail": "[OK] 测试执行完毕(实际执行 6 类)。\nnpm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation\nnpm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+ },
+ "commands": [
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "869a02bf67d721cb4eb58caa47efbf5b960b476376f96aad7cf08c80bbac292a",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "uvx --quiet pytest -q verify_probe/test_probe_verify.py -p no:cacheprovider -k \"header or quote or map or placeholder\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "git check-ignore -v verify_probe/x.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 42,
+   "description": "注释写'主干与 PR 走全量'，但第 44 行 pull_request 实际走 --changed base.sha，注释与代码不一致",
+   "evidence": "grep -n 输出：42 行注释'主干与 PR 走全量'，44 行 echo \"args=--changed ${{ github.event.pull_request.base.sha }}\""
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/ports.go",
+   "line": 83,
+   "description": "SelectPortSet 未校验 isFree 为 nil，传 nil 会直接 panic；模块文档只写'不为 nil'，没有防御代码，也没有测试覆盖",
+   "evidence": "阅读 ports.go:79-101，isFree(previous) 与 isFree(candidate) 直接调用；ports_test.go 无 nil 用例"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/ports.go",
+   "line": 79,
+   "description": "previousBase 在 1029-65514 范围内都会被沿用，包括 Sunshine 标准端口 47989；PRD 3.13 要求被控端默认不用 47989，配置残留或被篡改时会与用户自己的 Sunshine 争端口",
+   "evidence": "PRD docs/prd.md:454；SelectPortSet 只用 DerivePortSet 校验范围，没有排除 StandardBase"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/README.md",
+   "line": 9,
+   "description": "目录树列出 test_cases/installer/ 与 test_cases/proto/，但仓库中这两个目录不存在",
+   "evidence": "ls test_cases 输出：README.md core desktop host-service stress"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 3,
+   "description": "5 个模块文档的'负责人'写的是 AI 模型名(Claude Opus 5.5 / Claude Sonnet 5.5)，与'禁止任何 AI 联合署名'的意图可能冲突，建议改为项目负责人",
+   "evidence": "grep 输出：ports.md:3、proto/host-info.md:3、desktop/overview.md:3、host-service/overview.md:3、installer/overview.md:3"
+  }
+ ],
+ "created_at": "2026-12-04T05:09:52Z"
+}
