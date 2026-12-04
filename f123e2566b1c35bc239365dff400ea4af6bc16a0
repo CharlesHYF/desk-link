@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "f123e2566b1c35bc239365dff400ea4af6bc16a0",
+ "base_sha": "c8c4963078b2f9934efb6032daf6cdb304cee4cb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:f9425b0e-343a-4c83-8b1d-a1c0c966a952",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:port-forward:T1:0a8f8598b37b"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5ab51eb10f3f0de61f2f24121f547a33e141a4ef0614638e061b39c21b4cb86c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4099509512/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/port-forward/_review-pr-review-1-a1 && make ci-local > /tmp/pr_review_ci_local.log 2>&1; echo EXIT=$? >> /tmp/pr_review_ci_local.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c10506c53f43f64dfc14cf81226146ec66ae93fffabc7724b684ad1079dad95c",
+   "output_tail": "=== RUN   TestProbeCandidateRangesOverlap\n    zz_probe_pr_test.go:49: 被控端候选与回环候选重叠 10 个\n--- PASS: TestProbeCandidateRangesOverlap (0.00s)\n=== RUN   TestProbeCloseWaitsForHangingDial\n    zz_probe_pr_test.go:74: Close 耗时 1.8995685s（拨号超时 2s）\n--- PASS: TestProbeCloseWaitsForHangingDial (2.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t2.470s"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=3 -race ./ports/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/ports.go",
+   "line": 20,
+   "description": "被控端候选基准端口与控制端回环候选基准端口有 10 个重叠，与 docs/notes.md:79 写的“两组区间不重叠”不符。被控端候选是 48989 到 50889，回环候选是 49989 到 51889，重叠部分是 49989 到 50889。一台机器同时做被控端和控制端时，两边的探测会自动避开对方已占用的端口组，所以不会出错，但文档描述与实现不一致。建议二选一：改 notes 的描述，或把回环候选移到 50989 起。",
+   "evidence": "探测 TestProbeCandidateRangesOverlap 输出“被控端候选与回环候选重叠 10 个”。依据：ports.go:17 FirstCandidateBase=48989，ports.go:20 LoopbackFirstCandidateBase=49989，CandidateCount=20，CandidateStep=100。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/forward.go",
+   "line": 281,
+   "description": "relayTCP 拨号用的 context 来自 context.Background()，Forwarder 关闭时这个 context 不会被取消。如果 Close 发生在目标拨号还没返回的时候（比如 tailnet 对端不可达），Close 要一直等到 DialTimeout（默认 5 秒）到期才返回，关闭“允许被远程控制”或 CloseAll 会因此卡住。建议从 closeSignal 派生拨号 context。",
+   "evidence": "探测 TestProbeCloseWaitsForHangingDial 中，Transport.Dial 会阻塞到 ctx 结束，DialTimeout 设为 2 秒，实测输出“Close 耗时 1.90039875s（拨号超时 2s）”。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/host_forward_test.go",
+   "line": 89,
+   "description": "TestStartHostForwardingDeliversTrafficOnStandardPorts 在实际端口上起的都是相同的回显服务，即使标准端口转发到了错误偏移（比如 P-5 转发到 P'），这个测试也照样通过。偏移映射目前只靠 BuildHostRoutes 的纯函数测试覆盖。建议让每个回显服务带上端口号作回复前缀，端到端测试就能核验映射关系。",
+   "evidence": "host_forward_test.go:89-97：所有端口统一调用 startTCPEchoServer/startUDPEchoServer 原样回显，断言只比较回显内容。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 131,
+   "description": "转发只把端口按偏移映射，但 Moonlight 的 HTTPS、RTSP、UDP 端口是从 Sunshine 的 serverinfo 和 RTSP 应答中读取的，Sunshine 报的是它自己的实际端口 P'，不是控制端的回环端口 L。如果 Sunshine 分支不改写这些上报值，控制端 Moonlight 可能连到 127.0.0.1:P'-5 等错误端口。这一点不在本 PR 范围内（Sunshine 分支不在本仓库），状态为未确认，需要在 PRD 验收 14、15 的实机测试中核验，建议在模块文档里登记为待实测项。",
+   "evidence": "docs/modules/core/ports.md 只描述了按偏移转发，没有说明 Moonlight 如何得到非基准端口；docs/notes.md 和 docs/decisions.md 中搜不到 HttpsPort、server_port、sessionUrl 的相关记录（命令 grep -n -i \"HttpsPort\\|server_port\\|sessionUrl\\|map_port\" docs/notes.md docs/decisions.md docs/prd.md 无相关命中）。"
+  }
+ ],
+ "created_at": "2026-12-04T08:28:35Z"
+}
