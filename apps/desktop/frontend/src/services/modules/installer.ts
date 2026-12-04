@@ -3,8 +3,6 @@
  * 创建日期：2026-12-04
  * 修改日期：2026-12-04
  */
-import { Call, Events } from "@wailsio/runtime";
-
 import type {
 	InstallerDataSource,
 	InstallerEventHandler,
@@ -20,6 +18,8 @@ import type {
 	ValidateInstallDirReqVO,
 	ValidateInstallDirRespVO,
 } from "@/types";
+
+type WailsRuntime = typeof import("@wailsio/runtime");
 
 export const INSTALLER_SERVICE_NAME = "github.com/CharlesHYF/desk-link/apps/installer/internal/app.InstallerService";
 
@@ -50,13 +50,28 @@ export function isWailsEnvironment(): boolean {
 	return Boolean(wailsGlobal?.environment);
 }
 
+let wailsRuntimePromise: Promise<WailsRuntime> | null = null;
+
+/**
+ * 首次使用时才加载 Wails 运行时，浏览器开发模式与单元测试不会启动它的轮询定时器
+ */
+function loadWailsRuntime(): Promise<WailsRuntime> {
+	if (wailsRuntimePromise === null) {
+		wailsRuntimePromise = import("@wailsio/runtime");
+	}
+
+	return wailsRuntimePromise;
+}
+
 /**
  * 按方法名调用 InstallerService
  * @param methodName 服务方法名，不含包路径
  * @param args 方法参数
  */
 async function callService<TResult>(methodName: string, ...args: unknown[]): Promise<TResult> {
-	return await Call.ByName(`${INSTALLER_SERVICE_NAME}.${methodName}`, ...args) as TResult;
+	const runtime = await loadWailsRuntime();
+
+	return await runtime.Call.ByName(`${INSTALLER_SERVICE_NAME}.${methodName}`, ...args) as TResult;
 }
 
 /**
@@ -65,9 +80,26 @@ async function callService<TResult>(methodName: string, ...args: unknown[]): Pro
  * @param handler 收到载荷后的处理函数
  */
 function subscribeEvent<TPayload>(eventName: string, handler: InstallerEventHandler<TPayload>): InstallerUnsubscribe {
-	return Events.On(eventName, (event) => {
-		handler(event.data as TPayload);
+	let isCancelled = false;
+	let cancelSubscription: (() => void) | null = null;
+
+	void loadWailsRuntime().then((runtime) => {
+		if (isCancelled) {
+			return;
+		}
+
+		cancelSubscription = runtime.Events.On(eventName, (event) => {
+			handler(event.data as TPayload);
+		});
 	});
+
+	return () => {
+		isCancelled = true;
+
+		if (cancelSubscription !== null) {
+			cancelSubscription();
+		}
+	};
 }
 
 /**

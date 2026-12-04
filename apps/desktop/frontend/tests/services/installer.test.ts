@@ -164,6 +164,10 @@ describe("Wails 环境下订阅事件", () => {
 		wailsDataSource.onUninstallProgress((payload) => uninstallProgress.push(payload));
 		wailsDataSource.onUninstallFinished((payload) => uninstallFinished.push(payload));
 
+		await vi.waitFor(() => {
+			expect(wailsRuntime.eventsOn).toHaveBeenCalledTimes(4);
+		});
+
 		const subscribedNames: string[] = [];
 
 		for (const call of wailsRuntime.eventsOn.mock.calls) {
