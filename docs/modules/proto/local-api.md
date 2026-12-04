@@ -1,0 +1,105 @@
+# 桌面界面与本机服务的本地接口（proto / LocalService）
+> 模块职责：定义并实现桌面界面调用本机 desk-link 服务的 ConnectRPC 接口，只在本机回环地址监听，用访问令牌鉴权
+> 负责人：Claude Sonnet 5.5
+> 所属应用：packages/proto（接口定义）、packages/core/localapi（令牌、发现文件、请求校验、客户端）、apps/host-service/internal/localservice（服务端实现）
+> 关联表：无
+> 关联服务：桌面应用通过 `localapi.NewClient` 调用；host-service 调用 tailnet 节点与被控开关
+> 需求来源：docs/prd.md 3.0 整体架构（界面 -> desk-link 服务）、3.3 账号与设备列表、3.7 允许被远程控制
+
+## 当前状态
+接口、服务端、客户端与鉴权已实现。桌面应用尚未接入客户端（属于桌面端任务），接入时只需读取发现文件并调用 `localapi.NewClient`。
+
+## 总览
+```ascii
+桌面应用 Go 侧                              desk-link 服务
++----------------+  127.0.0.1:随机端口   +-------------------------------+
+| localapi.      | ------------------->  | Guard: 回环 + Host + Origin   |
+| NewClient      |  Authorization:       |        + Bearer 令牌          |
++----------------+  Bearer <令牌>        |   |                           |
+        ^                                |   v                           |
+        |  读取                          | LocalService                  |
++----------------+  启动时写入           +-------------------------------+
+| local-api.json | <---------------------+
++----------------+
+```
+
+### 目录结构
+```text
+packages/proto/desklink/v1/local.proto           接口定义
+packages/core/localapi/discovery.go               令牌生成、发现文件读写删除
+packages/core/localapi/guard.go                   请求校验中间件
+packages/core/localapi/client.go                  带令牌的 LocalService 客户端
+apps/host-service/internal/localservice/          服务端实现
+apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启停
+```
+
+## 鉴权方式
+### 功能描述
+本地接口不走 tailnet，也不使用 WhoIs，鉴权由四层检查组成，任一层不通过请求都不会到达处理器：
+
+| 顺序 | 检查 | 防御对象 | 失败响应 |
+| --- | --- | --- | --- |
+| 1 | 连接的远端地址必须是回环地址 | 局域网或 tailnet 上的其他主机（即使监听地址被误改） | 403 |
+| 2 | 请求头 Host 的主机名必须是 127.0.0.1、localhost 或 ::1 | DNS 重绑定：恶意网页把域名解析到 127.0.0.1 | 403 |
+| 3 | 请求不能带 Origin 头 | 浏览器发起的跨域请求，原生客户端不会发送 Origin | 403 |
+| 4 | `Authorization: Bearer <令牌>`，常量时间比较 | 本机上没有读取令牌权限的其他进程与网页 | 401 |
+
+令牌与地址的传递：
+1. 服务启动时生成 32 字节随机令牌（十六进制 64 字符），监听 `127.0.0.1:0` 取得系统分配的端口。
+2. 把 `{"address":"127.0.0.1:<端口>","token":"<令牌>"}` 原子写入数据目录下的 `local-api.json`，文件权限默认 0600（macOS 系统数据目录为属组 admin 的 0640，见取舍第 3 条）；每次服务启动重新生成，服务退出时删除文件。
+3. 桌面应用启动时读取该文件，创建客户端；服务重启后令牌变化，客户端收到 `Unauthenticated` 时重新读取文件。
+
+### 取舍与已知边界
+1. 不用 Unix 域套接字与命名管道：Windows 命名管道需要额外依赖与 ACL 处理，回环加令牌在两个系统上行为一致。
+2. 浏览器前端不直接访问本地接口：Wails 前端发出的请求带 Origin，会被第 3 层拒绝；前端的数据经桌面应用 Go 侧调用 `localapi.Client` 后转交，令牌不暴露给网页脚本。
+3. 令牌文件的读取权限决定谁能控制本机服务。服务以系统账户运行，桌面应用（普通用户）需要读取它。每次启动写文件都会新建文件再替换，之前设置的属组与权限不会保留，所以不能依赖安装器事后修改，改由服务自己在每次写入时设置：macOS 系统数据目录下属组设为 `admin`、权限 0640（`daemon.getLocalAPIAccess`，经 `Options.LocalAPIAccess` 传给 `localapi.WriteDiscoveryWithAccess`），在替换前完成，不存在权限错误的窗口；设置失败（例如属组不存在）时服务启动失败，不留下发现文件。覆盖了 `DESKLINK_DATA_DIR` 的开发环境保持 0600 只有所有者可读。Windows 不使用 Unix 权限位，新建文件继承目录 ACL，由安装器给"Users"组授予 `ProgramData\DeskLink` 目录的读取权限（PRD 3.1，属于安装器任务）。
+4. 同一台电脑上已能读取令牌文件的用户，本来就能管理该服务，所以不再做更细的区分。
+
+### 异常与错误码
+| HTTP 状态 | 触发条件 | 客户端表现 |
+| --- | --- | --- |
+| 401 | 缺少、格式错误或错误的令牌 | Connect 错误码 `Unauthenticated`，客户端重新读取发现文件 |
+| 403 | 来源非回环、Host 不在允许范围、带 Origin | Connect 错误码 `PermissionDenied` |
+
+## 接口一览
+所有方法在 `desklink.v1.LocalService` 下，入参为空消息的方法不再列字段。
+
+| 方法 | 类型 | 入参 | 返回 | 说明 |
+| --- | --- | --- | --- | --- |
+| GetLocalStatus | 一元 | 无 | `node`（NodeStatus）、`is_remote_control_allowed`、`has_active_session`、`active_client_name` | 本机节点状态、被控开关与当前会话 |
+| WatchNodeState | 服务端流 | 无 | state、auth_url、is_login_finished、error_message | 先推送当前状态，之后状态或登录链接变化时推送；流在调用方取消或节点事件流结束时关闭 |
+| Login | 一元 | 无 | 空 | 发起 Tailscale 登录，登录链接经 WatchNodeState 的 auth_url 返回，界面用系统浏览器打开 |
+| Logout | 一元 | 无 | 空 | 退出登录并清除凭据 |
+| SetRemoteControlAllowed | 一元 | is_allowed | 空 | 设置允许被远程控制，立即反映到 `HostInfoService` 与 `RequestSession`，并通过 `WatchHostInfo` 推送 |
+| EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话；没有会话时返回 `NotFound` |
+| ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
+
+NodeStatus 字段：state（NodeState）、auth_url、hostname、dns_name、tailscale_ips、account_login_name、tailnet_name，未登录时只有 state 与 auth_url 有值。LinkKind 取值 DIRECT、RELAY、PEER_RELAY、OFFLINE，UNSPECIFIED 表示暂时无法判断。
+
+### 异常与错误码
+| 错误码 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `Unavailable` | tailnet 节点未启动 | 界面显示服务启动中并重试 |
+| `NotFound` | `EndActiveSession` 时没有进行中的会话（含已因租约到期回收） | 界面刷新状态，不报错 |
+| `Internal` | 节点操作失败（控制服务器不可达、状态存储异常），或被控开关文件写入失败 | 界面显示"无法连接 Tailscale 服务器"或"设置保存失败" |
+
+`SetRemoteControlAllowed` 先把开关写入数据目录下的 `remote-control.json`（原子替换，权限 0600），写入成功后才更新内存并推送 `WatchHostInfo`；写入失败返回 `Internal`，开关保持原值。服务重启后读取该文件恢复开关，文件不存在时默认开启，内容损坏时服务启动失败并提示删除或修复该文件，不静默恢复为开启。
+
+关闭时断开当前会话、停止 Sunshine 属于会话与 Sunshine 管理任务，本任务只持久化开关并让接口按开关应答。
+
+## 发现文件与客户端
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 包 | `github.com/CharlesHYF/desk-link/packages/core/localapi` |
+| 文件名 | `localapi.DiscoveryFileName`，即 `local-api.json`，位于数据目录 |
+| 读取 | `func ReadDiscovery(path string) (Discovery, error)`，缺少地址或令牌返回 `ErrInvalidDiscovery` |
+| 写入 | `func WriteDiscovery(path string, discovery Discovery) error`，原子替换，权限 0600 |
+| 带权限写入 | `func WriteDiscoveryWithAccess(path string, discovery Discovery, access DiscoveryAccess) error`，替换前设置 `access.Mode` 与属组 `access.GroupName`，每次写入都重新设置 |
+| 删除 | `func RemoveDiscovery(path string) error`，文件不存在不报错 |
+| 令牌 | `func GenerateToken() (string, error)` |
+| 校验 | `func NewGuard(token string, next http.Handler) http.Handler` |
+| 客户端 | `func NewClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.LocalServiceClient`，自动携带令牌 |
+
+## 测试
+测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。

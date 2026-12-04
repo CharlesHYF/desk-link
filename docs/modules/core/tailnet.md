@@ -30,6 +30,7 @@ packages/core/tailnet/
   backend.go            Backend 与 EventStream 接口、LoginState 与 StateEvent
   state.go              ipn 状态与通知到 StateEvent 的转换
   identity.go           VerifySameAccount：WhoIs 同账号核验
+  listen.go             Listen：在 tailnet 地址上监听
   link.go               ClassifyLink、区域名、LatencyTracker
   monitor.go            LinkMonitor：周期读取对端状态并 ping
   tsnet_backend.go      tsnet 真实后端与 DisableLogUpload
@@ -186,6 +187,22 @@ VerifySameAccount(remoteAddr)
 | `ErrPeerNotFound` | 远端地址不属于 tailnet | 拒绝，按连接码流程处理 |
 | `ErrNotSameAccount` | 上述任一不通过条件 | 拒绝免码连接 |
 
+## 在 tailnet 上监听
+### 功能描述
+`Listen` 在节点的 tailnet 地址上创建监听器，host-service 用它提供 ConnectRPC 接口。监听器由后端实现：真实 tsnet 后端调用 `tsnet.Server.Listen`，没有实现监听的后端（如单元测试的假后端）返回 `ErrListenUnsupported`。节点未登录时监听器仍可创建。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 函数 | `func (node *Node) Listen(network, address string) (net.Listener, error)` |
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrNotStarted` | 节点未启动 | 调用方先 Start |
+| `ErrListenUnsupported` | 后端不支持监听 | 只会出现在测试后端 |
+| 包装的后端错误 | 端口被占用、tsnet 内部错误 | 调用方记录并停止服务 |
+
 ## 对端链路类型与延迟
 ### 功能描述
 设备列表需要显示"直连 12 ms"或"中继·香港 86 ms"。判定依据来自 Tailscale 源码（v1.102.4），不能只照字段名理解：
@@ -251,4 +268,4 @@ Run: 立即 Refresh 一次，之后每 interval 一次；失败时记录日志�
 | 包装的后端错误 | 读取状态失败（如控制服务器不可达） | `Run` 记录日志并保留上一次列表，界面显示"无法连接 Tailscale 服务器，设备列表可能不是最新的" |
 
 ## 测试
-单元测试在 `packages/core/tailnet/*_test.go`，用例清单见 `test_cases/core/unit/tailnet_test_cases.md`。真实 tsnet 后端需要 Tailscale 账号与网络，单元测试覆盖其配置构造、日志上传关闭与登录链接不进日志(用 testcontrol 控制服务器跑真实后端)，登录、WhoIs、ping 的真实行为需要实机验证。
+单元测试在 `packages/core/tailnet/*_test.go`（监听见 `listen_test.go`），用例清单见 `test_cases/core/unit/tailnet_test_cases.md`。真实 tsnet 后端需要 Tailscale 账号与网络，单元测试覆盖其配置构造、日志上传关闭与登录链接不进日志(用 testcontrol 控制服务器跑真实后端)，登录、WhoIs、ping 的真实行为需要实机验证。

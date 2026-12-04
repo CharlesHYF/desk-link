@@ -118,3 +118,6 @@ func SelectPortSetFrom(previousBase int, candidateBases []int, isFree func(PortS
 
 	return PortSet{}, ErrNoFreePortSet
 }
+
+// RemoteAPIPort 是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，避开 Sunshine 标准端口组。
+const RemoteAPIPort = 47980

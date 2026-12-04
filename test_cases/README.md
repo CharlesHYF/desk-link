@@ -7,8 +7,8 @@ test_cases/
   host-service/unit/    desk-link 服务单元测试用例
   core/unit/            共享库单元测试用例
   installer/            安装器暂无单元测试，见 docs/modules/installer/overview.md
-  proto/                接口定义暂无单元测试，见 docs/modules/proto/host-info.md
-  stress/               压测脚本与报告，当前不适用，理由见 stress/README.md
+  proto/                接口定义由 make proto-check 校验，接口行为测试在 host-service 与 core 的用例中
+  stress/               压测脚本与报告，见 stress/README.md
 ```
 
 ## 要求

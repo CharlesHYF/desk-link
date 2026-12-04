@@ -1,0 +1,234 @@
+// remoteapi 包测试共用的假依赖与测试服务器
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package remoteapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeVerifier 按开关返回同账号核验结果。
+type fakeVerifier struct {
+	mu            sync.Mutex
+	isSameAccount bool
+}
+
+func (verifier *fakeVerifier) VerifySameAccount(_ context.Context, _ string) (tailnet.PeerIdentity, error) {
+	verifier.mu.Lock()
+	defer verifier.mu.Unlock()
+
+	if verifier.isSameAccount {
+		return tailnet.PeerIdentity{LoginName: "owner@example.com", NodeName: "work-mac"}, nil
+	}
+
+	return tailnet.PeerIdentity{}, tailnet.ErrNotSameAccount
+}
+
+func (verifier *fakeVerifier) setSameAccount(isSameAccount bool) {
+	verifier.mu.Lock()
+	defer verifier.mu.Unlock()
+
+	verifier.isSameAccount = isSameAccount
+}
+
+// fakeCredentials 返回预设的凭据校验结果并记录最近一次调用。
+type fakeCredentials struct {
+	result         error
+	lastMethod     desklinkv1.AuthMethod
+	lastCredential string
+}
+
+func (credentials *fakeCredentials) VerifyCredential(_ context.Context, method desklinkv1.AuthMethod, credential string, _ string) error {
+	credentials.lastMethod = method
+	credentials.lastCredential = credential
+
+	return credentials.result
+}
+
+// fakePairing 记录提交的 PIN。
+type fakePairing struct {
+	result     error
+	lastPin    string
+	lastClient string
+}
+
+func (pairing *fakePairing) SubmitPairingPin(_ context.Context, pin string, clientName string) error {
+	pairing.lastPin = pin
+	pairing.lastClient = clientName
+
+	return pairing.result
+}
+
+// fakeOperator 记录会话内操作。
+type fakeOperator struct {
+	result        error
+	lastDisplayID string
+	lastIsPrivacy bool
+}
+
+func (operator *fakeOperator) SwitchDisplay(_ context.Context, displayID string) error {
+	operator.lastDisplayID = displayID
+
+	return operator.result
+}
+
+func (operator *fakeOperator) SetPrivacyMode(_ context.Context, isEnabled bool) error {
+	operator.lastIsPrivacy = isEnabled
+
+	return operator.result
+}
+
+// fakeClock 是可手动推进的测试时钟。
+type fakeClock struct {
+	mu      sync.Mutex
+	current time.Time
+}
+
+func (clock *fakeClock) Now() time.Time {
+	clock.mu.Lock()
+	defer clock.mu.Unlock()
+
+	return clock.current
+}
+
+func (clock *fakeClock) Advance(duration time.Duration) {
+	clock.mu.Lock()
+	defer clock.mu.Unlock()
+
+	clock.current = clock.current.Add(duration)
+}
+
+// testEnv 是一个运行中的测试接口服务与它的依赖。
+type testEnv struct {
+	server      *httptest.Server
+	verifier    *fakeVerifier
+	sessions    *session.Manager
+	clock       *fakeClock
+	provider    *hostinfo.Provider
+	credentials *fakeCredentials
+	pairing     *fakePairing
+	operator    *fakeOperator
+}
+
+// newTestEnv 创建测试服务，默认来源是同账号，withOptional 为 true 时接入凭据、配对与会话操作假实现。
+func newTestEnv(t *testing.T, withOptional bool) *testEnv {
+	t.Helper()
+
+	clock := &fakeClock{current: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+	env := &testEnv{
+		verifier:    &fakeVerifier{isSameAccount: true},
+		clock:       clock,
+		sessions:    session.NewManagerWithLease(session.DefaultLeaseDuration, clock.Now),
+		provider:    hostinfo.NewProvider("work-mac"),
+		credentials: &fakeCredentials{},
+		pairing:     &fakePairing{},
+		operator:    &fakeOperator{},
+	}
+	deps := Dependencies{
+		Verifier: env.verifier,
+		Sessions: env.sessions,
+		HostInfo: env.provider,
+		Settings: env.provider,
+
+		StreamCheckInterval: 10 * time.Millisecond,
+	}
+
+	if withOptional {
+		deps.Credentials = env.credentials
+		deps.Pairing = env.pairing
+		deps.Operator = env.operator
+	}
+
+	handler, err := NewHandler(deps)
+	require.NoError(t, err)
+
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+
+	env.server = httptest.NewUnstartedServer(handler)
+	env.server.Config.Protocols = protocols
+	env.server.Start()
+	t.Cleanup(env.server.Close)
+
+	return env
+}
+
+// withToken 返回携带会话令牌的请求。
+func withToken[T any](message *T, token string) *connect.Request[T] {
+	request := connect.NewRequest(message)
+
+	if token != "" {
+		request.Header().Set(SessionTokenHeader, token)
+	}
+
+	return request
+}
+
+func (env *testEnv) sessionClient() desklinkv1connect.SessionServiceClient {
+	return desklinkv1connect.NewSessionServiceClient(http.DefaultClient, env.server.URL)
+}
+
+func (env *testEnv) hostInfoClient() desklinkv1connect.HostInfoServiceClient {
+	return desklinkv1connect.NewHostInfoServiceClient(http.DefaultClient, env.server.URL)
+}
+
+// requireCode 断言错误是指定的 Connect 错误码。
+func requireCode(t *testing.T, err error, code connect.Code) {
+	t.Helper()
+
+	require.Error(t, err)
+
+	var connectErr *connect.Error
+
+	require.True(t, errors.As(err, &connectErr), "不是 Connect 错误: %v", err)
+	require.Equal(t, code, connectErr.Code(), connectErr.Error())
+}
+
+// openSession 以同账号方式申请会话并返回编号与令牌。
+func (env *testEnv) openSession(t *testing.T) (string, string) {
+	t.Helper()
+
+	response, err := env.sessionClient().RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "home-pc",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+	require.NoError(t, err)
+
+	return response.Msg.GetSessionId(), response.Msg.GetSessionToken()
+}
+
+// openSessionAsSameAccount 临时切换为同账号申请会话，结束后恢复原来的来源身份。
+func openSessionAsSameAccount(t *testing.T, env *testEnv) (string, string) {
+	t.Helper()
+
+	env.verifier.setSameAccount(true)
+	defer env.verifier.setSameAccount(false)
+
+	return env.openSession(t)
+}
+
+// httpClientForTest 返回支持明文 HTTP/2 的客户端，双向流需要 HTTP/2。
+func httpClientForTest() *http.Client {
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+
+	return &http.Client{Transport: &http.Transport{Protocols: protocols}}
+}

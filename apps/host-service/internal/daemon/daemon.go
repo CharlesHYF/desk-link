@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
@@ -27,9 +28,17 @@ type Options struct {
 	TailnetConfig tailnet.Config
 	// NewTailnetNode 创建 tailnet 节点，为 nil 时创建真实的 tsnet 节点。
 	NewTailnetNode func(config tailnet.Config) (TailnetNode, error)
+	// RemoteAPIAddress 是 tailnet 接口的监听地址，为空时不启动该接口。
+	RemoteAPIAddress string
+	// LocalAPIDiscoveryPath 是本地接口发现文件的路径，为空时不启动本地接口。
+	LocalAPIDiscoveryPath string
+	// LocalAPIAccess 是发现文件的权限与属组，零值表示只有所有者可读。
+	LocalAPIAccess localapi.DiscoveryAccess
+	// RemoteSettingsPath 是被控开关文件的路径，为空时开关只保存在内存，重启后恢复为开启。
+	RemoteSettingsPath string
 }
 
-// Run 启动 tailnet 节点并阻塞到 ctx 取消，退出前停止节点；ConnectRPC 与端口转发在后续任务接入。
+// Run 启动 tailnet 节点与 ConnectRPC 接口并阻塞到 ctx 取消，退出前先停接口再停节点；端口转发在后续任务接入。
 func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 	standard, err := ports.DerivePortSet(ports.StandardBase)
 
@@ -50,6 +59,14 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 	}
 
 	defer stopTailnetNode(node, logger)
+
+	stopAPIServers, err := startAPIServers(ctx, logger, node, options)
+
+	if err != nil {
+		return fmt.Errorf("启动接口服务失败: %w", err)
+	}
+
+	defer stopAPIServers()
 
 	events, err := node.WatchState(ctx)
 
