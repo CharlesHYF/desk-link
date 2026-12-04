@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1",
+ "verified_sha": "f9446bc1f01bb7b87ca328366bb56038ba744306",
+ "base_sha": "b9cf2f472737bb1e302338414f3cb1b669c96f19",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:4ef7680b-3235-467e-9021-8af0d014e124",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:rpc-api:S1:f9446bc1f01b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ccd4b43103197cb9d204233c26d605cdc6cfd0ce05f7ab35e8133a6c9f2b1861",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-235369795/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git show --cc HEAD -- docs/modules/core/ports.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "453029dce6d3ae42f9cae54ba685e95aee561aee24618d72b13e03f1bef89d11",
+   "output_tail": "+ | 附加延迟 | 本机回环实测中位附加延迟远低于 1 ms，测试上限 2 ms，见 `TestForward*MedianOverheadWithinBudget` |\n+ \n  ## 测试\n- 单元测试在 `packages/core/ports/ports_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`。\n+ 单元测试在 `packages/core/ports/*_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`。\n +\n +## RemoteAPIPort\n +`ports.RemoteAPIPort`（47980）是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，固定不随 Sunshine 基准端口变化，控制端与手机端按这个端口连接。它不在 Sunshine 的端口组（TCP 47984、47989、47990、48010，UDP 47998 至 48000）内，也不在候选基准端口 48989 起的范围内。"
+  },
+  {
+   "cmd": "git merge-tree --write-tree --name-only HEAD^1 HEAD^2",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff c8c4963078b2f9934efb6032daf6cdb304cee4cb HEAD^1 -- test_cases/stress/README.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2733c1e260c321d950b30764a3d828749f253c73da6bd1431f2b7662552dcdd2",
+   "output_tail": "+| --- | --- | --- |\n+| host_info | GetHostInfo，恒定 200 请求每秒，20 秒 | p95 < 50 ms，失败率 < 1% |\n+| session_cycle | 1 个虚拟用户循环 RequestSession 加 EndSession（同一时刻只允许一个会话，不并发） | p95 < 50 ms，失败率 < 1% |\n+| local_status | 本地接口 GetLocalStatus（带令牌），恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |\n+| local_without_token | 本地接口不带令牌，期望全部 401，恒定 50 请求每秒 | p95 < 50 ms |\n+| 全局 | 全部检查项 | 通过率 > 99% |\n+\n+报告见 `report.md`。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e078cc422aa4d87cbc688ca93d8a98cae478d507d8b35007f890771220d6a272",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1725874014/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "uvx --with pytest pytest -q verify_probe/test_probe_verify.py -p no:cacheprovider",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n '^## ' docs/modules/core/ports.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d6c59bde819c68f599122801b6bda5f5609372203585a6d8f308b921277c50e1",
+   "output_tail": "9:## 推导端口组\n45:## 候选基准端口\n58:## 选择端口组\n98:## 被控端转发\n129:## 控制端回环转发\n161:## 转发行为\n169:## 测试\n172:## RemoteAPIPort"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/stress/README.md",
+   "line": 22,
+   "description": "合并结果把一行已经过期的话又带了回来：'压测：不适用。本次只建立工程结构与交付闸门：desk-link 服务还没有对外接口、写操作或批量导入导出，ConnectRPC 只有接口定义没有实现...'。T1 分支（37e6de0）已经把这行删掉，换成了 HostInfoService/SessionService/LocalService 的 k6 压测说明。git 自动合并时，这行与 main 在它下方新增的端口转发段落相邻，结果被保留下来，合并者没有检查自动合并文件。现在同一份文档上半部分在讲对外接口的 k6 脚本与阈值，下半部分又说服务没有对外接口、压测不适用，自相矛盾，等于撤销了 T1 有意做的删除。另外第 21 行和第 22 行之间缺一个空行。修复方法：删除第 22 行，只保留 main 新增的端口转发'压测：不适用'段落，并补上段间空行。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_stress_readme_has_no_stale_not_applicable_line 失败（uvx --with pytest pytest 输出：1 failed, 2 passed）。git diff c8c4963 HEAD^1 -- test_cases/stress/README.md 显示 T1 删除了这行（'-压测：不适用。本次只建立工程结构...'）；git merge-tree 的自动合并结果 8ca2a14 与提交的合并结果中都保留了这行。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 172,
+   "description": "冲突解决时，本分支的 '## RemoteAPIPort' 章节被放在了 '## 测试' 章节之后。按模块文档的惯例，测试章节应在最后，RemoteAPIPort 应移到 '## 转发行为' 之后、'## 测试' 之前。内容本身两边都保留了，没有丢失。",
+   "evidence": "grep -n '^## ' docs/modules/core/ports.md 输出：161:## 转发行为、169:## 测试、172:## RemoteAPIPort。探测测试 test_merge_keeps_both_sides_of_ports_doc 通过（两侧章节都在，没有冲突标记，git diff --check 干净）。"
+  }
+ ],
+ "created_at": "2026-12-04T19:05:42Z"
+}
