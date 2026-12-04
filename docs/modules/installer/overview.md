@@ -1,46 +1,115 @@
 # Windows 安装器总览（installer）
-> 模块职责：DeskLink Windows 安装器的 Wails 窗口骨架与占位页面
+> 模块职责：DeskLink Windows 安装器的入口、Wails 绑定服务，以及复用桌面前端的安装与卸载界面
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/installer
 > 关联表：无
-> 关联服务：后续安装与卸载 desk-link、desk-link-sunshine 两个 Windows 服务
+> 关联服务：安装与卸载 desk-link、desk-link-sunshine 两个 Windows 服务
 > 需求来源：docs/prd.md 3.1 安装、卸载与组件管理中的 Windows 安装与卸载
 
 ## 当前状态
-只有窗口骨架：启动后打开 720 x 520 不可缩放的窗口，加载内嵌的占位页面，提示"安装流程将在后续版本中接入"。欢迎与许可、安装位置、安装进度、完成四步，服务创建、防火墙规则、卸载项、覆盖安装与失败回滚均未实现。后续计划复用桌面前端的 `/installer` 与 `/uninstaller` 页面，替换占位页面。
+入口、Wails 绑定服务 `InstallerService` 与界面接入已完成：窗口加载桌面前端的 `/#/installer` 与 `/#/uninstaller` 页面（四步安装向导与卸载向导），安装与卸载引擎经服务异步执行并向界面推送进度。离线组件包由 `make bundle` 生成后内嵌，没有内嵌组件包时安装页显示"没有可用的离线组件包"。会话探测目前用 `teardown.NoSessionProbe`，host-service 暴露会话状态接口后替换。
 
 ## 目录结构
 ```text
 apps/installer/
-  cmd/desklink-setup/main.go   安装器入口，创建 Wails 应用与窗口
-  internal/ui/ui.go            用 go:embed 内嵌页面文件
-  internal/ui/index.html       占位页面
+  cmd/desklink-setup/main.go   安装器入口：参数解析、提权、临时副本卸载、日志、Wails 应用与窗口
+  internal/app/service.go      InstallerService：绑定到前端的安装、卸载与目录校验服务
+  internal/app/types.go        服务的请求、响应与事件载荷类型
+  internal/app/relaunch.go     卸载程序复制到临时目录所需的路径判断与文件复制
   internal/winsys/             Windows 系统适配层，见 winsys.md
 ```
+界面不在本应用内：`apps/desktop` 的 `desktop.FrontendAssets()` 提供内嵌的前端页面，`apps/installer/go.mod` 用 `replace ../desktop` 引用它，`make build-installer` 先构建前端。
 
-## 安装器窗口
+## 安装器入口
 ### 功能描述
-入口创建名为"DeskLink 安装程序"的 Wails v3 应用，资源由 `ui.Pages` 提供，窗口关闭后应用退出；运行失败时记录"安装器异常退出"并以退出码 1 结束。
-
-### 接口信息
-| 项 | 值 |
-| --- | --- |
-| 可执行文件 | `desklink-setup`，由 `make build-installer` 构建到 `bin/` |
-| 嵌入资源 | `ui.Pages`（`embed.FS`），入口页面 `index.html` |
+入口按命令行参数决定模式，必要时先以管理员身份重新启动，再创建 720 x 520 不可缩放的 Wails 窗口：安装模式加载 `/#/installer`，卸载模式加载 `/#/uninstaller`。
 
 ### 入参要求
-无命令行参数。
+| 参数 | 模式 | 说明 |
+| --- | --- | --- |
+| 无 | 安装 | 加载 `/#/installer` |
+| `--uninstall` | 卸载 | 加载 `/#/uninstaller`，由开始菜单与"应用和功能"的卸载命令传入 |
+| `--uninstall --from-temp` | 临时副本卸载 | 内部参数，表示当前进程已是复制到临时目录的副本 |
+
+其他参数或单独的 `--from-temp` 报错，退出码 2。参数解析与模式判定是纯函数 `parseLaunchMode`。
+
+### 业务流程
+```text
+解析参数 --> 创建日志 --> 未提权? --是--> RelaunchElevated(同参数) --> 退出
+                              |                 |
+                              否                用户拒绝 UAC: 记日志，退出码 1
+                              v
+          卸载模式且自身在安装目录内? --是--> 复制自身到 %TEMP%\DeskLink-Uninstall-<pid>.exe
+                              |                 以 --uninstall --from-temp 启动副本 --> 退出
+                              否
+                              v
+                   创建 Wails 应用与窗口 --> 窗口关闭
+                              |
+          --from-temp? --是--> ScheduleDeleteOnReboot(自身)
+```
+- 非 Windows 平台不提权，便于在开发机上查看界面；此时 `winsys.NewSystem` 失败，安装与卸载推送 Reason 为"仅支持 Windows"的失败事件
+- 日志写到 `%TEMP%\DeskLink\setup-<YYYYMMDD-HHMMSS>.log`（安装）或 `uninstall-<YYYYMMDD-HHMMSS>.log`（卸载），回滚不会删除；日志无法创建时只写标准错误，失败事件的 LogPath 为空
+- 卸载程序自身位置的判断：优先取卸载项登记的 InstallLocation，没有登记时取自身所在目录并要求存在 `desklink-install.json`
+- 复制副本或启动副本失败时记录日志并直接在原位置运行，此时引擎会把自身登记为重启后删除
 
 ### 返回
-无返回值，进程退出码 0 表示正常关闭，1 表示 Wails 应用运行失败。
+进程退出码：0 正常关闭或已交给提权后的新进程，1 用户拒绝 UAC、无法读取自身路径、前端页面读取失败或 Wails 运行失败，2 命令行参数错误。
+
+## InstallerService
+### 功能描述
+`internal/app` 的 `InstallerService` 通过 Wails v3 绑定给前端，前端用 `Call.ByName("github.com/CharlesHYF/desk-link/apps/installer/internal/app.InstallerService.<方法>")` 调用，不生成绑定代码。依赖全部经 `app.Options` 注入：`winsys.System`、离线组件包 `app.Payload`、会话探测器 `teardown.SessionProbe`、事件推送、目录选择、启动进程与退出函数。同一时刻只执行一个安装或卸载，重复调用返回 `ErrBusy`。
+
+### 接口信息
+| 方法 | 入参 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| GetInstallInfo | 无 | InstallInfoResponse{ProductVersion, DefaultInstallDir, IsUpgrade, PreviousVersion, RequiredBytes, Components[]{ID, Name, Version, License}} | 已安装时 IsUpgrade 为 true，DefaultInstallDir 为已有安装目录 |
+| GetLicenseText | componentID | string | componentID 为 product 返回产品 GPL-3.0 全文，其余返回组件许可文本 |
+| ValidateInstallDir | ValidateInstallDirRequest{Path} | ValidateInstallDirResponse{NormalizedPath, FreeBytes, IsEnough, ErrorMessage} | 归一化目录（D:\Apps 变为 D:\Apps\DeskLink）并查询空间；目录不可用时 ErrorMessage 非空 |
+| BrowseInstallDir | 无 | string | 目录选择对话框，用户取消返回空字符串 |
+| Install | InstallRequest{InstallDir, CreateDesktopShortcut} | error | 异步执行 `setup.Run`，已有任务时返回 ErrBusy |
+| LaunchDesktop | 无 | error | 经 `winsys.LaunchUnelevated` 以普通权限启动 `Layout.DesktopExe`，不使用管理员身份 |
+| GetUninstallInfo | 无 | UninstallInfoResponse{HasActiveSession, InstallDir} | 安装目录取自卸载项登记，会话探测失败按没有会话处理 |
+| Uninstall | UninstallRequest{KeepData} | error | 异步执行 `teardown.Run`，已有任务时返回 ErrBusy |
+| Quit | 无 | 无 | 退出安装器 |
+
+### 事件
+| 事件 | 载荷 | 说明 |
+| --- | --- | --- |
+| installer:progress | progress.Progress（字段名为 StepID、Title、State、Percent、Message） | 每个安装步骤开始、完成、失败、跳过各推送一次 |
+| installer:finished | InstallFinishedResponse{IsSuccess, Reason, FailedStepID, LogPath} | 失败时 Reason 为面向用户的原因，LogPath 为诊断日志路径 |
+| uninstaller:progress | progress.Progress | 同安装 |
+| uninstaller:finished | UninstallFinishedResponse{IsSuccess, Reason, Leftovers[]{Item, Reason, ManualAction}, KeptDataDirs, RebootRequired, LogPath} | 前置校验失败（例如不是 DeskLink 安装目录）时 IsSuccess 为 false 且 Reason 非空 |
+
+前端用 JSON 键：响应与结束事件为 camelCase（如 `isSuccess`、`failedStepId`），进度事件沿用 `progress.Progress` 的 Go 字段名，由前端适配器转换。
+
+### 业务流程
+```text
+前端 Install --> acquire 任务位 --失败--> ErrBusy
+                      |
+                      v
+              goroutine: 取组件包与系统接口 --> layout.New --> setup.Run
+                      |                                           |
+                      |                              进度 --> installer:progress
+                      v
+        成功: 记录安装目录          失败: setup.InstallError 取 Reason/StepID/LogPath
+                      |
+                      v
+              installer:finished --> 释放任务位
+```
+- 组件包不可用、非 Windows 平台、安装目录无效都不返回 error，而是推送失败的结束事件，界面统一在进度页显示原因
+- goroutine 内的 panic 被捕获并按失败事件推送
+- 应用退出时 `ServiceShutdown` 取消正在执行的任务，安装引擎会回滚，卸载引擎把未执行步骤记为残留
+- `ValidateInstallDir` 的可用空间判断为组件包大小加 64 MiB 余量，与安装引擎的检查一致；已有安装时选择其他目录会返回"覆盖安装必须使用原安装目录"
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |
-| 安装器异常退出 | `app.Run` 返回错误 | 记录日志并以退出码 1 结束 |
+| ErrBusy | 已有安装或卸载正在执行 | Install 与 Uninstall 直接返回 |
+| ErrPayloadUnavailable | 没有内嵌离线组件包 | GetInstallInfo 等返回错误，Install 推送失败事件 |
+| ErrSystemUnavailable | `winsys.NewSystem` 失败（非 Windows） | Install 与 Uninstall 推送 Reason 为"仅支持 Windows"的失败事件 |
 
 ## 测试
-当前没有单元测试：骨架里没有可独立验证的业务逻辑，窗口创建依赖 Wails 运行时。验收方式是 `make build` 能编译出 `desklink-setup`，由 CI 构建矩阵在 Windows 与 macOS 上覆盖。安装流程接入后按 `test_cases/installer/` 补用例。
+单元测试与源码同目录：`cmd/desklink-setup/main_test.go` 覆盖参数解析、日志文件名、页面地址与提权判断，`internal/app/service_test.go` 用 `winsysfake` 与假组件包覆盖服务，用例见 `test_cases/installer/unit/app_test_cases.md`。窗口创建与提权依赖 Wails 运行时和 Windows，验收方式是 `GOOS=windows go build ./apps/installer/cmd/desklink-setup` 与 CI 构建矩阵。
 
 ## 安装布局、进度与离线组件包
 安装器的纯 Go 基础包，不依赖 Windows API，已有单元测试；安装与卸载流程、系统调用层与界面接入后复用它们。
@@ -62,4 +131,4 @@ apps/installer/
 卸载引擎在 `internal/teardown`，按卸载步骤停止并删除 DeskLink 的服务、防火墙规则、程序文件、快捷方式、卸载项与数据，单步失败时继续并返回残留报告。步骤表、残留处理与会话探测见 `docs/modules/installer/teardown.md`，用例见 `test_cases/installer/unit/teardown_test_cases.md`。
 
 ## 安装引擎
-`internal/setup` 实现全新安装、覆盖安装与失败回滚，按 `internal/progress` 的步骤 ID 上报进度，通过 `winsys` 接口操作系统，尚未接入安装器界面。步骤、回滚与错误见 `docs/modules/installer/setup.md`，用例见 `test_cases/installer/unit/setup_test_cases.md`。
+`internal/setup` 实现全新安装、覆盖安装与失败回滚，按 `internal/progress` 的步骤 ID 上报进度，通过 `winsys` 接口操作系统，由 `InstallerService.Install` 调用。步骤、回滚与错误见 `docs/modules/installer/setup.md`，用例见 `test_cases/installer/unit/setup_test_cases.md`。

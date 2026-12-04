@@ -52,7 +52,8 @@ build-desktop: ## 构建前端并编译桌面应用
 	go build -o $(BIN_DIR)/desklink ./apps/desktop/cmd/desklink
 build-host-service: ## 编译 desk-link 后台服务
 	go build -o $(BIN_DIR)/desk-link ./apps/host-service/cmd/desk-link
-build-installer: ## 编译 Windows 安装器
+build-installer: ## 构建前端并编译 Windows 安装器
+	cd $(FRONTEND_DIR) && npm run build
 	go build -o $(BIN_DIR)/desklink-setup ./apps/installer/cmd/desklink-setup
 bundle: ## 组装 Windows 安装器的离线组件包，参数经 BUNDLE_ARGS 传入
 	go run ./apps/installer/cmd/desklink-bundle $(BUNDLE_ARGS)
