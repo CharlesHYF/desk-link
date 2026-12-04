@@ -1,0 +1,143 @@
+.ch-venn {
+	height: auto;
+	background-image: none;
+	cursor: default;
+}
+.ch-venn.is-panning,
+.ch-venn.is-dragging {
+	cursor: default;
+}
+.ch-venn__set {
+	--venn-line: var(--venn-stroke, color-mix(in oklch, var(--venn-color) 74%, var(--ch-text)));
+	cursor: default;
+}
+.ch-venn.is-editable .ch-venn__set {
+	cursor: pointer;
+}
+.ch-venn__set-body {
+	opacity: 0;
+	transform: translate(var(--venn-from-x, 0px), var(--venn-from-y, 0px)) scale(0.35);
+	transform-box: fill-box;
+	transform-origin: center;
+	transition: opacity var(--ch-d-slow) var(--ch-ease-out), transform var(--ch-d-spring) var(--ch-ease-out);
+}
+.ch-venn.is-in .ch-venn__set-body {
+	opacity: 1;
+	transform: none;
+}
+.ch-venn__fill {
+	fill: color-mix(in oklch, var(--venn-color) 15%, transparent);
+	stroke: none;
+}
+.ch-venn.is-sketch .ch-venn__fill {
+	fill: transparent;
+}
+.ch-venn.is-sketch .ch-venn__set.is-fill-solid .ch-venn__fill {
+	fill: color-mix(in oklch, var(--venn-color) 30%, transparent);
+}
+.ch-venn__set.is-fill-none .ch-venn__fill {
+	fill: transparent;
+}
+.ch-venn__hachure {
+	fill: none;
+	stroke: color-mix(in oklch, var(--venn-color) 72%, var(--ch-surface));
+	stroke-width: 1px;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+.ch-venn__stroke {
+	fill: none;
+	stroke: var(--venn-line);
+	stroke-width: var(--venn-stroke-width, 1.5px);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+	transition: stroke var(--ch-d-fast) var(--ch-ease);
+}
+.ch-venn__set.is-dash-dashed .ch-venn__stroke {
+	stroke-dasharray: 8 6;
+}
+.ch-venn__set.is-dash-dotted .ch-venn__stroke {
+	stroke-dasharray: 0.5 5;
+}
+.ch-venn__set.is-selected .ch-venn__stroke {
+	stroke: var(--ch-primary);
+}
+.ch-venn__set .ch-diagram__selection {
+	pointer-events: none;
+}
+.ch-venn__highlight {
+	fill: color-mix(in oklch, var(--ch-primary) 16%, transparent);
+	pointer-events: none;
+	animation: ch-venn-highlight-in var(--ch-d-fast) var(--ch-ease);
+}
+.ch-venn.is-sketch .ch-venn__highlight {
+	fill: color-mix(in oklch, var(--ch-text) 12%, transparent);
+}
+.ch-venn__region-text,
+.ch-venn__label-text {
+	font-family: var(--dg-font);
+	text-anchor: middle;
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-venn__region-text {
+	fill: var(--dg-text);
+	font-size: var(--dg-font-size);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--ch-d-slow) * 0.8);
+}
+.ch-venn__label-text {
+	fill: color-mix(in oklch, var(--venn-color) 62%, var(--ch-text));
+	font-size: 14px;
+	font-weight: 600;
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--ch-d-slow) * 0.6);
+}
+.ch-venn.is-sketch .ch-venn__region-text,
+.ch-venn.is-sketch .ch-venn__label-text {
+	font-weight: 400;
+}
+.ch-venn.is-sketch .ch-venn__label-text {
+	font-size: 18px;
+}
+.ch-venn.is-in .ch-venn__region-text,
+.ch-venn.is-in .ch-venn__label-text {
+	opacity: 1;
+}
+.ch-venn__label-hit {
+	fill: transparent;
+}
+.ch-venn.is-editable .ch-venn__label {
+	cursor: pointer;
+}
+.ch-venn__tip {
+	position: absolute;
+	z-index: 3;
+	max-width: 220px;
+	padding: 6px 10px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-md);
+	color: var(--ch-text);
+	font-size: 12px;
+	line-height: 1.5;
+	pointer-events: none;
+	transform: translate(-50%, calc(-100% - 14px));
+	animation: ch-venn-highlight-in var(--ch-d-fast) var(--ch-ease);
+}
+.ch-venn__tip-title {
+	color: var(--ch-text-2);
+	white-space: nowrap;
+}
+.ch-venn__tip-text {
+	font-weight: 600;
+}
+@keyframes ch-venn-highlight-in {
+	from {
+		opacity: 0;
+	}
+}

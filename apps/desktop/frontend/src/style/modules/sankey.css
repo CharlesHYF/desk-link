@@ -1,0 +1,124 @@
+.ch-sankey {
+	background-image: none;
+	cursor: default;
+}
+.ch-sankey.is-panning,
+.ch-sankey.is-dragging,
+.ch-sankey.is-connecting {
+	cursor: default;
+}
+.ch-sankey__node {
+	cursor: default;
+}
+.ch-sankey.is-editable .ch-sankey__node {
+	cursor: ns-resize;
+}
+.ch-sankey__link {
+	--sankey-link-color: var(--dg-line);
+	cursor: default;
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--dg-order, 0) * var(--dg-stagger) * 0.5);
+}
+.ch-sankey.is-in .ch-sankey__link {
+	opacity: 1;
+}
+.ch-sankey.is-in .ch-sankey__link.is-dimmed {
+	opacity: 0.12;
+}
+.ch-sankey.is-editable .ch-sankey__link {
+	cursor: pointer;
+}
+.ch-sankey__link-hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 12px;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ch-sankey__link-fill {
+	fill: color-mix(in oklch, var(--sankey-link-color) 42%, transparent);
+	stroke: none;
+	pointer-events: none;
+}
+.ch-sankey__link-stroke {
+	fill: none;
+	stroke: color-mix(in oklch, var(--sankey-link-color) 72%, transparent);
+	stroke-width: 1px;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+.ch-sankey__link-hachure {
+	fill: none;
+	stroke: color-mix(in oklch, var(--sankey-link-color) 58%, var(--ch-surface));
+	stroke-width: 1px;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+.ch-sankey.is-sketch .ch-sankey__link-fill {
+	fill: color-mix(in oklch, var(--sankey-link-color) 10%, transparent);
+}
+.ch-sankey.is-sketch .ch-sankey__link-stroke {
+	stroke: color-mix(in oklch, var(--sankey-link-color) 72%, var(--ch-surface));
+	stroke-width: 1.2px;
+}
+.ch-sankey__link.is-hovered .ch-sankey__link-fill {
+	fill: color-mix(in oklch, var(--sankey-link-color) 62%, transparent);
+}
+.ch-sankey__link.is-selected .ch-sankey__link-hit {
+	stroke: color-mix(in oklch, var(--ch-primary) 22%, transparent);
+}
+.ch-sankey__label-bg {
+	fill: color-mix(in oklch, var(--ch-surface) 84%, transparent);
+	pointer-events: none;
+}
+.ch-sankey__label-hit {
+	fill: transparent;
+}
+.ch-sankey__label-name,
+.ch-sankey__label-value {
+	font-family: var(--dg-font);
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-sankey__label-name {
+	fill: color-mix(in oklch, var(--sankey-node-color) 62%, var(--ch-text));
+	font-size: 13px;
+	font-weight: 600;
+}
+.ch-sankey__label-value {
+	fill: var(--ch-text-2);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.ch-sankey.is-sketch .ch-sankey__label-name {
+	font-size: 16px;
+	font-weight: 400;
+}
+.ch-sankey.is-sketch .ch-sankey__label-value {
+	font-size: 15px;
+	font-weight: 400;
+}
+.ch-sankey.is-editable .ch-sankey__label {
+	cursor: text;
+}
+.ch-sankey__tip {
+	position: absolute;
+	z-index: 3;
+	padding: 6px 10px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-md);
+	color: var(--ch-text);
+	font-size: 12px;
+	line-height: 1.5;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translate(-50%, calc(-100% - 14px));
+	animation: ch-sankey-tip-in var(--ch-d-fast) var(--ch-ease);
+}
+@keyframes ch-sankey-tip-in {
+	from {
+		opacity: 0;
+	}
+}

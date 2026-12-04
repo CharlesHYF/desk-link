@@ -1,0 +1,174 @@
+.ch-convo {
+	position: relative;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.ch-convo__scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scroll-behavior: auto;
+	overscroll-behavior: contain;
+}
+.ch-convo__content {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+	padding: 20px;
+}
+.ch-convo__down {
+	position: absolute;
+	left: 50%;
+	bottom: 14px;
+	z-index: 2;
+	width: 36px;
+	height: 36px;
+	margin-left: -18px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 1px solid var(--ch-border);
+	border-radius: 50%;
+	background: var(--ch-surface);
+	color: var(--ch-text);
+	box-shadow: var(--ch-shadow-md);
+	cursor: pointer;
+	transition: transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-convo__down:hover {
+	transform: translateY(-2px);
+}
+.ch-convo__down svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-convo__empty {
+	margin: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 40px 20px;
+	text-align: center;
+	color: var(--ch-text-3);
+	font-size: 13.5px;
+}
+.ch-convo__empty b {
+	font-size: 18px;
+	color: var(--ch-text);
+	letter-spacing: -0.01em;
+}
+.ch-convo__empty > span:first-child {
+	width: 44px;
+	height: 44px;
+	display: grid;
+	place-items: center;
+	border-radius: 14px;
+	background: var(--ch-primary-soft);
+	color: var(--ch-primary);
+}
+.ch-convo__empty > span:first-child svg {
+	width: 22px;
+	height: 22px;
+}
+.ch-msg {
+	display: flex;
+	gap: 12px;
+	animation: ch-row-in var(--ch-d-slow) var(--ch-ease);
+}
+.ch-msg--user {
+	flex-direction: row-reverse;
+}
+.ch-msg__avatar {
+	flex: none;
+}
+.ch-msg__avatar .ch-avatar {
+	box-shadow: none;
+}
+.ch-msg__bot {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	background: var(--ch-primary);
+	color: var(--ch-on-primary);
+}
+.ch-msg__bot svg {
+	width: 17px;
+	height: 17px;
+}
+.ch-msg__main {
+	min-width: 0;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.ch-msg--user .ch-msg__main {
+	align-items: flex-end;
+}
+.ch-msg__name {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--ch-text-2);
+}
+.ch-msg__bubble {
+	max-width: min(80%, 560px);
+	padding: 10px 14px;
+	border-radius: 18px 18px 6px 18px;
+	background: var(--ch-primary-soft);
+	color: var(--ch-text);
+	font-size: 14.5px;
+	line-height: 1.65;
+	white-space: pre-wrap;
+	word-wrap: break-word;
+}
+.ch-msg__files {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 6px;
+}
+.ch-msg-actions {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: -6px;
+	animation: ch-opt-in var(--ch-d-slow) var(--ch-ease);
+}
+.ch-msg-actions button {
+	width: 30px;
+	height: 30px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ch-radius-sm);
+	background: transparent;
+	color: var(--ch-text-3);
+	cursor: pointer;
+	transition:
+		background var(--ch-d-fast),
+		color var(--ch-d-fast),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-msg-actions button:hover {
+	background: var(--ch-surface-2);
+	color: var(--ch-text);
+}
+.ch-msg-actions button:active {
+	transform: scale(0.86);
+	transition-duration: 90ms;
+}
+.ch-msg-actions button.is-on {
+	color: var(--ch-primary);
+}
+.ch-msg-actions button.is-done {
+	color: var(--ch-success);
+}
+.ch-msg-actions svg {
+	width: 15px;
+	height: 15px;
+}

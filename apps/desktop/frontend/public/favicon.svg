@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="DeskLink">
+<title>DeskLink</title>
+<defs>
+<linearGradient id="icon-bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#10264A"/>
+<stop offset="1" stop-color="#060D1C"/>
+</linearGradient>
+<radialGradient id="icon-glow-blue" cx="0.38" cy="0.44" r="0.42">
+<stop offset="0" stop-color="#0168EF" stop-opacity="0.42"/>
+<stop offset="1" stop-color="#0168EF" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="icon-glow-teal" cx="0.62" cy="0.58" r="0.40">
+<stop offset="0" stop-color="#00BFB6" stop-opacity="0.34"/>
+<stop offset="1" stop-color="#00BFB6" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="icon-rim" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.04"/>
+<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+</linearGradient>
+<clipPath id="icon-clip">
+<path d="M348.5 0H675.5C775.8 0 826 5.1 880 17.1C939 38.5 985.5 85 1006.9 144C1018.9 198 1024 248.2 1024 348.5V675.5C1024 775.8 1018.9 826 1006.9 880C985.5 939 939 985.5 880 1006.9C826 1018.9 775.8 1024 675.5 1024H348.5C248.2 1024 198 1018.9 144 1006.9C85 985.5 38.5 939 17.1 880C5.1 826 0 775.8 0 675.5V348.5C0 248.2 5.1 198 17.1 144C38.5 85 85 38.5 144 17.1C198 5.1 248.2 0 348.5 0Z"/>
+</clipPath>
+</defs>
+<path d="M348.5 0H675.5C775.8 0 826 5.1 880 17.1C939 38.5 985.5 85 1006.9 144C1018.9 198 1024 248.2 1024 348.5V675.5C1024 775.8 1018.9 826 1006.9 880C985.5 939 939 985.5 880 1006.9C826 1018.9 775.8 1024 675.5 1024H348.5C248.2 1024 198 1018.9 144 1006.9C85 985.5 38.5 939 17.1 880C5.1 826 0 775.8 0 675.5V348.5C0 248.2 5.1 198 17.1 144C38.5 85 85 38.5 144 17.1C198 5.1 248.2 0 348.5 0Z" fill="url(#icon-bg)"/>
+<g clip-path="url(#icon-clip)">
+<rect x="0" y="0" width="1024" height="1024" fill="url(#icon-glow-blue)"/>
+<rect x="0" y="0" width="1024" height="1024" fill="url(#icon-glow-teal)"/>
+</g>
+<path d="M348.5 0H675.5C775.8 0 826 5.1 880 17.1C939 38.5 985.5 85 1006.9 144C1018.9 198 1024 248.2 1024 348.5V675.5C1024 775.8 1018.9 826 1006.9 880C985.5 939 939 985.5 880 1006.9C826 1018.9 775.8 1024 675.5 1024H348.5C248.2 1024 198 1018.9 144 1006.9C85 985.5 38.5 939 17.1 880C5.1 826 0 775.8 0 675.5V348.5C0 248.2 5.1 198 17.1 144C38.5 85 85 38.5 144 17.1C198 5.1 248.2 0 348.5 0Z" fill="none" stroke="url(#icon-rim)" stroke-width="4"/>
+<g transform="translate(512 512) scale(0.8699) translate(-476 -484)">
+<defs>
+<mask id="icon-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+<rect width="1024" height="1024" fill="#FFFFFF"/>
+<path d="M260 548H300A72 72 0 0 0 372 476A72 72 0 0 1 444 404H604" fill="none" stroke="#000000" stroke-width="120" stroke-linecap="round"/>
+</mask>
+</defs>
+<g mask="url(#icon-gap)">
+<rect x="384" y="368" width="528" height="336" rx="72" fill="#00BFB6"/>
+</g>
+<rect x="624" y="700" width="48" height="44" fill="#00BFB6"/>
+<rect x="536" y="740" width="224" height="44" rx="22" fill="#00BFB6"/>
+<path d="M604 344V292A72 72 0 0 0 532 220H148A72 72 0 0 0 76 292V476A72 72 0 0 0 148 548H300A72 72 0 0 0 372 476A72 72 0 0 1 444 404H604" fill="none" stroke="#0168EF" stroke-width="72" stroke-linejoin="round"/>
+<circle cx="604" cy="404" r="36" fill="#0168EF"/>
+<rect x="236" y="580" width="40" height="44" fill="#0168EF"/>
+<rect x="168" y="620" width="176" height="40" rx="20" fill="#0168EF"/>
+<path d="M720 480Q734 542 796 556Q734 570 720 632Q706 570 644 556Q706 542 720 480Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+<path d="M764 460V428M801 475L823 453M816 512H848" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+</g>
+</svg>

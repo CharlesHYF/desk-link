@@ -1,0 +1,58 @@
+.ch-swimlane {
+	min-height: 240px;
+}
+.ch-swimlane .ch-diagram__lane {
+	fill: color-mix(in oklch, var(--ch-text) 3%, transparent);
+	stroke: none;
+	opacity: 0;
+	transition: opacity var(--ch-d-fast) var(--ch-ease-out);
+}
+.ch-swimlane .ch-diagram__lane.is-alt {
+	fill: color-mix(in oklch, var(--ch-text) 6%, transparent);
+}
+.ch-swimlane .ch-diagram__lane.is-selected {
+	fill: color-mix(in oklch, var(--ch-primary) 12%, transparent);
+}
+.ch-swimlane .ch-diagram__lane.is-drop-target {
+	fill: color-mix(in oklch, var(--ch-primary) 18%, transparent);
+}
+.ch-swimlane.is-in .ch-diagram__lane {
+	opacity: 1;
+}
+.ch-swimlane .ch-diagram__lane-divider {
+	stroke: var(--dg-line);
+	stroke-width: 1px;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
+}
+.ch-swimlane .ch-diagram__lane-title {
+	cursor: default;
+}
+.ch-swimlane.is-editable .ch-diagram__lane-title {
+	cursor: grab;
+}
+.ch-swimlane .ch-diagram__lane-title-bg {
+	fill: color-mix(in oklch, var(--ch-text) 5%, transparent);
+	stroke: none;
+}
+.ch-swimlane .ch-diagram__lane-title-text {
+	fill: var(--dg-text);
+	font-family: var(--dg-font);
+	font-size: 13px;
+	font-weight: 600;
+	text-anchor: middle;
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-swimlane.is-sketch .ch-diagram__lane-title-text {
+	font-weight: 400;
+}
+.ch-swimlane.is-sketch .ch-diagram__lane {
+	fill: color-mix(in oklch, var(--ch-text) 4%, var(--ch-surface));
+}
+.ch-swimlane.is-sketch .ch-diagram__lane.is-alt {
+	fill: color-mix(in oklch, var(--ch-text) 7%, var(--ch-surface));
+}
+.ch-swimlane.is-sketch .ch-diagram__lane-title-bg {
+	fill: color-mix(in oklch, var(--ch-text) 6%, var(--ch-surface));
+}

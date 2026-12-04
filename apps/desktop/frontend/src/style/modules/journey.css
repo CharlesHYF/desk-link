@@ -1,0 +1,239 @@
+.ch-journey {
+	background: var(--ch-surface);
+	cursor: default;
+	min-width: 0;
+	container-type: inline-size;
+}
+
+.ch-journey__scroll {
+	overflow: auto;
+	position: relative;
+	max-width: 100%;
+	touch-action: pan-x pan-y;
+	scrollbar-width: thin;
+}
+
+.ch-journey .ch-diagram__toolbar {
+	position: relative;
+	inset: auto;
+	padding: 10px 12px;
+	min-height: 52px;
+	box-sizing: border-box;
+	border-bottom: 1px solid var(--ch-border);
+}
+
+.ch-journey .ch-diagram__toolbar[hidden] {
+	display: none;
+}
+
+.ch-journey__svg {
+	display: block;
+	max-width: none;
+	position: static;
+	width: auto;
+	min-width: 100%;
+	background: var(--ch-surface);
+}
+
+.ch-journey.has-journey-selection .ch-journey__scroll {
+	margin-left: 236px;
+	max-width: calc(100% - 236px);
+}
+
+.ch-journey .ch-diagram__panel {
+	top: 64px;
+}
+
+.ch-journey__stage,
+.ch-journey__column {
+	--dg-w: 1.5px;
+	--dg-node-stroke: var(--journey-color);
+	--dg-node-fill: color-mix(in oklch, var(--journey-color) 12%, var(--ch-surface));
+	--dg-node-hachure: color-mix(in oklch, var(--journey-color) 55%, var(--ch-surface));
+}
+
+.ch-journey__point .ch-diagram__shape-fill {
+	fill: var(--dg-node-fill);
+}
+
+.ch-journey__stage .ch-diagram__shape-fill {
+	fill: var(--dg-node-fill);
+}
+
+.ch-journey__text {
+	fill: var(--ch-text);
+	font-size: var(--dg-font-size, 14px);
+}
+
+.ch-journey__stage .ch-journey__text {
+	font-weight: 600;
+}
+
+.ch-journey__grid-line {
+	fill: none;
+	stroke: var(--ch-border);
+	stroke-dasharray: 3 5;
+}
+
+.ch-journey__face {
+	fill: none;
+	stroke: var(--ch-text-3);
+	stroke-width: 1.2;
+	stroke-linecap: round;
+}
+
+.ch-journey__tick-label {
+	fill: var(--ch-text-3);
+	stroke: none;
+	font-size: 11px;
+}
+
+.ch-journey__curve-group {
+	pointer-events: none;
+}
+
+.ch-journey__curve {
+	fill: none;
+	stroke: var(--ch-primary);
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.ch-journey__point-hit,
+.ch-journey__text-hit {
+	fill: transparent;
+	stroke: none;
+}
+
+.ch-journey__column-highlight {
+	fill: var(--ch-primary);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.ch-journey__column.is-hovered .ch-journey__column-highlight {
+	opacity: 0.035;
+}
+
+.ch-journey__column.is-selected .ch-journey__column-highlight {
+	opacity: 0.07;
+}
+
+.ch-journey__cell-hit {
+	fill: transparent;
+	stroke: var(--ch-border);
+	stroke-width: 0.6;
+}
+
+.ch-journey__cell .ch-journey__text,
+.ch-journey__row-label .ch-journey__text {
+	fill: var(--ch-text-2);
+}
+
+.ch-journey__stage.is-selected .ch-diagram__shape-stroke,
+.ch-journey__stage.is-drop-target .ch-diagram__shape-stroke {
+	stroke: var(--ch-primary);
+	stroke-width: 2.5;
+}
+
+.ch-journey.is-editable .ch-journey__stage,
+.ch-journey.is-editable .ch-journey__cell {
+	cursor: pointer;
+}
+
+.ch-journey.is-editable .ch-journey__step-label {
+	cursor: grab;
+}
+
+.ch-journey.is-editable .ch-journey__point {
+	cursor: ns-resize;
+}
+
+.ch-journey.is-journey-dragging .ch-journey__scroll {
+	touch-action: none;
+	user-select: none;
+}
+
+.ch-journey:not(.is-in) .ch-journey__stage,
+.ch-journey:not(.is-in) .ch-journey__curve-group {
+	opacity: 0;
+}
+
+.ch-journey.is-in .ch-journey__stage {
+	animation: ch-journey-enter 320ms both;
+	animation-delay: calc(var(--dg-order, 0) * 60ms);
+}
+
+.ch-journey.is-in .ch-journey__curve {
+	animation: ch-journey-draw 700ms 120ms both;
+}
+
+@keyframes ch-journey-enter {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes ch-journey-draw {
+	from {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 0;
+	}
+}
+
+[data-ch-motion="off"] .ch-journey .ch-journey__stage,
+[data-ch-motion="off"] .ch-journey .ch-journey__curve {
+	animation: none;
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ch-journey .ch-journey__stage,
+	.ch-journey .ch-journey__curve {
+		animation: none;
+		opacity: 1;
+	}
+}
+
+@container (max-width: 479px) {
+	.ch-journey.has-journey-selection .ch-journey__scroll {
+		margin-left: 0;
+		max-width: 100%;
+		margin-bottom: 112px;
+	}
+
+	.ch-journey .ch-diagram__panel {
+		top: auto;
+		bottom: 12px;
+	}
+}
+
+.ch-journey .is-dash-dashed .ch-diagram__shape-stroke {
+	stroke-dasharray: calc(var(--dg-w) * 3 + 4px) calc(var(--dg-w) * 2 + 4px);
+}
+
+.ch-journey .is-dash-dotted .ch-diagram__shape-stroke {
+	stroke-dasharray: 0 calc(var(--dg-w) * 2 + 3px);
+}
+
+.ch-journey__text {
+	dominant-baseline: auto;
+}
+
+.ch-journey .ch-journey__tool {
+	width: auto;
+	padding: 0 10px;
+	font-family: var(--ch-font);
+	font-size: 12px;
+}
+
+.ch-journey.is-journey-dragging .ch-diagram__panel {
+	visibility: hidden;
+}

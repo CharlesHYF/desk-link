@@ -1,0 +1,55 @@
+.ch-fade-enter-active,
+.ch-fade-leave-active {
+	transition: opacity var(--ch-d) var(--ch-ease);
+}
+.ch-fade-enter-from,
+.ch-fade-leave-to {
+	opacity: 0;
+}
+.ch-fade-scale-enter-active,
+.ch-fade-scale-leave-active {
+	transition:
+		opacity var(--ch-d-fast) var(--ch-ease),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-fade-scale-enter-from,
+.ch-fade-scale-leave-to {
+	opacity: 0;
+	transform: scale(0.7);
+}
+.ch-slide-down-enter-active,
+.ch-slide-down-leave-active {
+	transition:
+		opacity var(--ch-d) var(--ch-ease),
+		transform var(--ch-d) var(--ch-ease);
+}
+.ch-slide-down-enter-from,
+.ch-slide-down-leave-to {
+	opacity: 0;
+	transform: translateY(-4px);
+}
+.ch-pop-enter-active {
+	animation: ch-pop-in var(--ch-d-spring) var(--ch-spring) backwards;
+}
+.ch-pop-leave-active {
+	animation: ch-pop-out var(--ch-d) var(--ch-ease) forwards;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.ch-pop-move {
+	transition: transform var(--ch-d-slow) var(--ch-ease);
+}
+.ch-badge-num-enter-active,
+.ch-badge-num-leave-active {
+	transition:
+		transform var(--ch-d-fast) var(--ch-ease),
+		opacity var(--ch-d-fast);
+}
+.ch-badge-num-enter-from {
+	transform: translateY(70%);
+	opacity: 0;
+}
+.ch-badge-num-leave-to {
+	transform: translateY(-70%);
+	opacity: 0;
+}

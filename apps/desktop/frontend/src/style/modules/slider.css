@@ -1,0 +1,111 @@
+.ch-slider {
+	--pn: 0;
+	position: relative;
+	display: flex;
+	align-items: center;
+	height: 32px;
+	width: 100%;
+}
+.ch-slider__rail {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 6px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ch-surface-3);
+}
+.ch-slider__fill {
+	height: 100%;
+	width: calc(10px + (100% - 20px) * var(--pn));
+	background: var(--ch-primary);
+	border-radius: inherit;
+	transition: width var(--ch-d) var(--ch-ease);
+}
+.ch-slider__input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+	touch-action: pan-y;
+}
+.ch-slider__input::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 20px;
+	height: 32px;
+}
+.ch-slider__input::-moz-range-thumb {
+	width: 20px;
+	height: 32px;
+	border: 0;
+}
+.ch-slider__thumb {
+	position: absolute;
+	top: 50%;
+	left: calc(10px + (100% - 20px) * var(--pn));
+	width: 20px;
+	height: 20px;
+	margin: -10px 0 0 -10px;
+	border-radius: 50%;
+	background: #fff;
+	border: 2px solid var(--ch-primary);
+	box-shadow: var(--ch-shadow-md);
+	pointer-events: none;
+	transition:
+		left var(--ch-d) var(--ch-ease),
+		transform var(--ch-d-spring) var(--ch-spring),
+		box-shadow var(--ch-d-fast);
+}
+.ch-slider:hover .ch-slider__thumb {
+	box-shadow:
+		0 0 0 6px var(--ch-primary-soft),
+		var(--ch-shadow-md);
+}
+.ch-slider.is-active .ch-slider__thumb {
+	transform: scale(1.15);
+	box-shadow:
+		0 0 0 8px var(--ch-primary-soft),
+		var(--ch-shadow-md);
+}
+.ch-slider.is-active .ch-slider__fill,
+.ch-slider.is-active .ch-slider__thumb {
+	transition-property: transform, box-shadow;
+}
+.ch-slider__input:focus-visible ~ .ch-slider__thumb {
+	box-shadow: 0 0 0 4px var(--ch-primary-ring);
+}
+.ch-slider__tip {
+	position: absolute;
+	bottom: calc(100% + 10px);
+	left: 50%;
+	padding: 3px 8px;
+	border-radius: 6px;
+	background: var(--ch-text);
+	color: var(--ch-surface);
+	font-size: 12px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	opacity: 0;
+	transform: translateX(-50%) translateY(4px) scale(0.8);
+	transition:
+		opacity var(--ch-d-fast),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-slider.is-active .ch-slider__tip {
+	opacity: 1;
+	transform: translateX(-50%);
+}
+.ch-slider.is-disabled {
+	opacity: 0.5;
+	pointer-events: none;
+}
+.ch-slider .ch-pending {
+	bottom: 4px;
+	border-radius: 2px;
+}

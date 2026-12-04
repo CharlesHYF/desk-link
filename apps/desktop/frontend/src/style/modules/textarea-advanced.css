@@ -1,0 +1,73 @@
+.ch-stepper {
+	align-self: flex-start;
+	width: max-content;
+	max-width: 100%;
+}
+.ch-stepper.is-disabled {
+	opacity: 0.5;
+	pointer-events: none;
+}
+.ch-input__el[readonly] {
+	cursor: default;
+}
+.ch-field.is-readonly .ch-input {
+	background: var(--ch-surface-2);
+}
+.ch-input__eye {
+	flex: none;
+	display: flex;
+	padding: 2px;
+	border: 0;
+	background: none;
+	color: var(--ch-text-3);
+	cursor: pointer;
+	transition: color var(--ch-d-fast);
+}
+.ch-input__eye:hover {
+	color: var(--ch-text);
+}
+.ch-input__eye svg {
+	width: 16px;
+	height: 16px;
+}
+.ch-input--area {
+	position: relative;
+}
+.ch-input--area .ch-input__el {
+	overflow-y: auto;
+	scrollbar-width: thin;
+}
+.ch-input--area.is-resize .ch-input__el {
+	resize: vertical;
+}
+.ch-input--area .ch-input__clear {
+	position: absolute;
+	top: 9px;
+	right: 9px;
+}
+.ch-field__kbd {
+	font-size: 12px;
+	color: var(--ch-text-3);
+}
+.ch-field__kbd kbd {
+	padding: 1px 5px;
+	border: 1px solid var(--ch-border);
+	border-bottom-width: 2px;
+	border-radius: 4px;
+	background: var(--ch-surface);
+	font-family: var(--ch-font-mono);
+	font-size: 11px;
+}
+.ch-input--area .ch-input__el {
+	scrollbar-gutter: stable;
+	border-radius: calc(var(--ch-radius) * 0.5);
+}
+.ch-input--area .ch-input__clear {
+	z-index: 1;
+}
+.ch-field__extra {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	margin-left: auto;
+}

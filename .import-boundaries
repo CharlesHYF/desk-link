@@ -1,0 +1,11 @@
+# 模块访问边界 -- 每行一条规则，由 scripts/check.sh 检查八强制执行
+# 格式：受保护模块路径片段 | 允许引用它的文件路径片段（多个用逗号分隔）
+# 作用：防止绕过唯一入口直接引用底层实现，规则说明见 charles-coding 的 rules/architecture.md
+#
+# 路径片段里的 / 会同时按 . 匹配；受保护模块自身与白名单内的文件不会被判违规
+#
+# 桌面前端：模拟数据只能由数据源入口与测试引用，接入真实接口时只替换 services/index.ts
+services/modules/mock | frontend/src/services/index, frontend/tests/
+#
+# 桌面前端：数据源只能由界面数据状态读取，页面与组件一律从 @/store 取数据
+@/services | frontend/src/store/modules/desk, frontend/src/services/, frontend/tests/

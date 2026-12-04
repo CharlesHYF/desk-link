@@ -1,0 +1,165 @@
+.ch-quadrant {
+	height: auto;
+	background-image: none;
+	cursor: default;
+}
+.ch-quadrant.is-panning {
+	cursor: default;
+}
+.ch-quadrant__area {
+	fill: color-mix(in oklch, var(--quadrant-color) 7%, var(--ch-surface));
+	opacity: 0;
+	transition: opacity var(--ch-d-slow) var(--ch-ease);
+}
+.ch-quadrant.is-sketch .ch-quadrant__area {
+	fill: color-mix(in oklch, var(--quadrant-color) 9%, var(--ch-surface));
+}
+.ch-quadrant.is-in .ch-quadrant__area {
+	opacity: 1;
+}
+.ch-quadrant__midline {
+	fill: none;
+	stroke: var(--ch-border-strong);
+	stroke-width: 1px;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+.ch-quadrant.is-sketch .ch-quadrant__midline {
+	stroke: color-mix(in oklch, var(--ch-text) 45%, var(--ch-surface));
+	stroke-width: 1.2px;
+}
+.ch-quadrant__axis,
+.ch-quadrant__axis-head {
+	fill: none;
+	stroke: var(--dg-line);
+	stroke-width: var(--dg-stroke-width);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+.ch-quadrant.is-formal .ch-quadrant__axis-head {
+	fill: var(--dg-line);
+	stroke-width: 1px;
+}
+.ch-quadrant__hit {
+	fill: transparent;
+}
+.ch-quadrant__name-text,
+.ch-quadrant__axis-text,
+.ch-quadrant__label-text {
+	font-family: var(--dg-font);
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-quadrant__name-text {
+	fill: color-mix(in oklch, var(--quadrant-color) 58%, var(--ch-text));
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+.ch-quadrant__axis-text {
+	fill: var(--ch-text-2);
+	font-size: 12px;
+	font-weight: 500;
+}
+.ch-quadrant.is-sketch .ch-quadrant__name-text {
+	font-size: 16px;
+	font-weight: 400;
+}
+.ch-quadrant.is-sketch .ch-quadrant__axis-text {
+	fill: var(--ch-text);
+	font-size: 15px;
+	font-weight: 400;
+}
+.ch-quadrant.is-editable .ch-quadrant__name,
+.ch-quadrant.is-editable .ch-quadrant__axis-label {
+	cursor: text;
+}
+.ch-quadrant__point {
+	cursor: default;
+}
+.ch-quadrant.is-editable .ch-quadrant__point {
+	cursor: move;
+}
+.ch-quadrant__dot {
+	opacity: 0;
+	transform: scale(0.2);
+	transform-box: fill-box;
+	transform-origin: center;
+	transition: opacity var(--ch-d) var(--ch-ease-out) calc(var(--dg-order, 0) * var(--dg-stagger) * 0.5 + var(--ch-d)), transform var(--ch-d-spring) cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--dg-order, 0) * var(--dg-stagger) * 0.5 + var(--ch-d));
+}
+.ch-quadrant.is-in .ch-quadrant__dot {
+	opacity: 1;
+	transform: none;
+}
+.ch-quadrant__dot-fill {
+	fill: var(--quadrant-point);
+	stroke: var(--ch-surface);
+	stroke-width: 2px;
+}
+.ch-quadrant__dot-stroke {
+	fill: none;
+	stroke: none;
+}
+.ch-quadrant.is-formal .ch-quadrant__dot-fill {
+	filter: drop-shadow(0 1px 2px rgba(20, 20, 15, 0.18));
+}
+.ch-quadrant.is-sketch .ch-quadrant__dot-fill {
+	fill: color-mix(in oklch, var(--quadrant-point) 70%, var(--ch-surface));
+	stroke: none;
+}
+.ch-quadrant.is-sketch .ch-quadrant__dot-stroke {
+	stroke: color-mix(in oklch, var(--quadrant-point) 70%, var(--ch-text));
+	stroke-width: 1.4px;
+	stroke-linecap: round;
+}
+.ch-quadrant__point:hover .ch-quadrant__dot-fill,
+.ch-quadrant__point.is-selected .ch-quadrant__dot-fill {
+	stroke: color-mix(in oklch, var(--quadrant-point) 30%, var(--ch-surface));
+}
+.ch-quadrant__point .ch-diagram__selection {
+	pointer-events: none;
+}
+.ch-quadrant__label {
+	opacity: 0;
+	transition: opacity var(--ch-d) var(--ch-ease) calc(var(--dg-order, 0) * var(--dg-stagger) * 0.5 + var(--ch-d-slow));
+}
+.ch-quadrant.is-in .ch-quadrant__label {
+	opacity: 1;
+}
+.ch-quadrant__label-text {
+	fill: var(--ch-text);
+	font-size: var(--quadrant-label-size, 12px);
+	font-weight: 500;
+}
+.ch-quadrant.is-sketch .ch-quadrant__label-text {
+	font-weight: 400;
+}
+.ch-quadrant__tip {
+	position: absolute;
+	z-index: 3;
+	padding: 6px 10px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+	box-shadow: var(--ch-shadow-md);
+	color: var(--ch-text);
+	font-size: 12px;
+	line-height: 1.5;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translate(-50%, -100%);
+	animation: ch-quadrant-tip-in var(--ch-d-fast) var(--ch-ease);
+}
+.ch-quadrant__tip-title {
+	font-weight: 600;
+}
+.ch-quadrant__tip-values {
+	color: var(--ch-text-2);
+	font-variant-numeric: tabular-nums;
+}
+@keyframes ch-quadrant-tip-in {
+	from {
+		opacity: 0;
+	}
+}

@@ -1,0 +1,104 @@
+.ch-steps {
+	display: flex;
+}
+.ch-step {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.ch-step__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ch-step__dot {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	border: 1.5px solid var(--ch-border-strong);
+	background: var(--ch-surface);
+	color: var(--ch-text-3);
+	font-size: 13px;
+	font-weight: 600;
+	transition:
+		background var(--ch-d),
+		color var(--ch-d),
+		border-color var(--ch-d),
+		box-shadow var(--ch-d),
+		transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-step__dot svg {
+	width: 14px;
+	height: 14px;
+	animation: ch-pop-in var(--ch-d-spring) var(--ch-spring);
+}
+.ch-step.is-active .ch-step__dot {
+	border-color: var(--ch-primary);
+	color: var(--ch-primary);
+	box-shadow: 0 0 0 4px var(--ch-primary-soft);
+	transform: scale(1.06);
+}
+.ch-step.is-done .ch-step__dot {
+	background: var(--ch-primary);
+	border-color: var(--ch-primary);
+	color: var(--ch-on-primary);
+}
+.ch-step__line {
+	flex: 1;
+	height: 2px;
+	margin-right: 8px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: var(--ch-surface-3);
+}
+.ch-step__line::after {
+	content: "";
+	display: block;
+	height: 100%;
+	background: var(--ch-primary);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform var(--ch-d-slow) var(--ch-ease);
+}
+.ch-step.is-done .ch-step__line::after {
+	transform: scaleX(1);
+}
+.ch-step:last-child {
+	flex: none;
+}
+.ch-step:last-child .ch-step__line {
+	display: none;
+}
+.ch-step__title {
+	font-size: 13.5px;
+	font-weight: 500;
+	color: var(--ch-text-3);
+	transition: color var(--ch-d);
+}
+.ch-step.is-active .ch-step__title,
+.ch-step.is-done .ch-step__title {
+	color: var(--ch-text);
+}
+.ch-step__desc {
+	margin-top: -4px;
+	font-size: 12px;
+	color: var(--ch-text-3);
+	padding-right: 12px;
+}
+@media (max-width: 640px) {
+	.ch-step__desc {
+		display: none;
+	}
+	.ch-step__title {
+		font-size: 12.5px;
+	}
+}
+.ch-step__check {
+	display: flex;
+}

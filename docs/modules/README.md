@@ -1,0 +1,18 @@
+# docs/modules/ 目录说明
+> 每个功能模块一个 `.md`，按应用分子目录，目录名与 `apps/<应用名>/` 一致；共享库 `packages/<库名>/` 用库名作目录名。
+
+```text
+docs/modules/
+  README.md
+  desktop/        apps/desktop 的模块文档(overview.md)
+  host-service/   apps/host-service 的模块文档(overview.md)
+  installer/      apps/installer 的模块文档(overview.md)
+  core/           packages/core 的模块文档(ports.md)
+  proto/          packages/proto 的模块文档(host-info.md)
+```
+
+## 要求
+- 编码前先写模块文档，评审通过后再进入编码
+- 文档模板见 charles-coding skill 的 `templates/module-doc.md`
+- 每个功能包含：功能描述、接口信息、入参要求、返回、业务流程、异常与错误码
+- 文档随功能变更同步更新，代码实现须与文档一致

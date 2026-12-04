@@ -1,0 +1,64 @@
+.ch-radio-group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.ch-radio-group.is-horizontal {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+}
+.ch-radio {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 32px;
+	color: var(--ch-text);
+	font-size: var(--ch-font-size);
+	cursor: pointer;
+	user-select: none;
+}
+.ch-radio__dot {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	display: grid;
+	place-items: center;
+	border: 1.5px solid var(--ch-border-strong);
+	border-radius: 50%;
+	background: var(--ch-surface);
+	transition:
+		border-color var(--ch-d),
+		background var(--ch-d),
+		transform var(--ch-d-spring) var(--ch-spring),
+		box-shadow var(--ch-d-fast);
+}
+.ch-radio__dot::after {
+	content: "";
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--ch-on-primary);
+	transform: scale(0);
+	transition: transform var(--ch-d-spring) var(--ch-spring);
+}
+.ch-radio:hover .ch-radio__dot {
+	border-color: var(--ch-primary);
+}
+.ch-radio:active .ch-radio__dot {
+	transform: scale(0.85);
+}
+.ch-radio.is-checked .ch-radio__dot {
+	border-color: var(--ch-primary);
+	background: var(--ch-primary);
+}
+.ch-radio.is-checked .ch-radio__dot::after {
+	transform: scale(1);
+}
+.ch-radio__label small {
+	display: block;
+	margin-top: 1px;
+	font-size: 12.5px;
+	color: var(--ch-text-3);
+}

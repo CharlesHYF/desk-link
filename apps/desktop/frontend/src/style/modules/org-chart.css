@@ -1,0 +1,135 @@
+.ch-org-chart {
+	min-height: 240px;
+}
+.ch-org-chart__link {
+	fill: none;
+	stroke: var(--dg-line);
+	stroke-width: 1.5px;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
+}
+.ch-org-chart.is-sketch .ch-org-chart__link {
+	stroke-width: 2px;
+}
+.ch-org-chart__name,
+.ch-org-chart__title,
+.ch-org-chart__department,
+.ch-org-chart__avatar-text {
+	font-family: var(--dg-font);
+	dominant-baseline: central;
+}
+.ch-org-chart__name,
+.ch-org-chart__title,
+.ch-org-chart__department {
+	pointer-events: all;
+}
+.ch-org-chart__name {
+	fill: var(--dg-text);
+	font-size: var(--dg-font-size);
+	font-weight: 600;
+}
+.ch-org-chart.is-sketch .ch-org-chart__name {
+	font-weight: 400;
+}
+.ch-org-chart__title {
+	fill: var(--dg-label-text);
+	font-size: 12px;
+	font-weight: 400;
+}
+.ch-org-chart.is-sketch .ch-org-chart__title {
+	font-size: 15px;
+}
+.ch-org-chart__department {
+	fill: var(--dg-tone);
+	font-size: 11px;
+	font-weight: 400;
+}
+.ch-org-chart.is-sketch .ch-org-chart__department {
+	font-size: 14px;
+}
+.ch-org-chart__avatar-text {
+	fill: var(--dg-stroke);
+	font-size: 14px;
+	font-weight: 600;
+	text-anchor: middle;
+	pointer-events: none;
+}
+.ch-org-chart.is-sketch .ch-org-chart__avatar-text {
+	font-size: 17px;
+	font-weight: 400;
+}
+.ch-org-chart__avatar-img {
+	pointer-events: none;
+}
+.ch-org-chart__color-bar {
+	pointer-events: none;
+}
+.ch-org-chart__toggle {
+	cursor: pointer;
+}
+.ch-org-chart__toggle-bg {
+	fill: var(--ch-surface);
+	stroke: var(--ch-border-strong);
+	stroke-width: 1px;
+}
+.ch-org-chart__toggle:hover .ch-org-chart__toggle-bg {
+	fill: var(--ch-surface-2);
+}
+.ch-org-chart__toggle-icon {
+	fill: none;
+	stroke: var(--ch-text-2);
+	stroke-width: 1.5px;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+.ch-org-chart__toggle-count {
+	fill: var(--ch-text-2);
+	font-size: 12px;
+	font-family: var(--ch-font);
+	dominant-baseline: central;
+	pointer-events: none;
+}
+.ch-org-chart__toggle.is-collapsed .ch-org-chart__toggle-bg {
+	fill: var(--ch-primary-soft);
+	stroke: var(--ch-primary);
+}
+.ch-org-chart__toggle.is-collapsed .ch-org-chart__toggle-count {
+	fill: var(--ch-primary);
+}
+.ch-org-chart__avatar-input {
+	position: absolute;
+	z-index: 4;
+	transform: translateY(8px);
+}
+.ch-org-chart__avatar-input > input {
+	box-sizing: border-box;
+	width: 180px;
+	padding: 6px 8px;
+	border: 1.5px solid var(--ch-primary);
+	border-radius: 6px;
+	background: var(--ch-surface);
+	box-shadow: 0 0 0 3px var(--ch-primary-ring);
+	color: var(--ch-text);
+	font-family: var(--ch-font);
+	font-size: 12px;
+	outline: none;
+}
+.ch-org-chart .ch-diagram__node-body.is-shake {
+	animation: ch-org-chart-shake 0.3s var(--ch-ease);
+}
+@keyframes ch-org-chart-shake {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+
+	25% {
+		transform: translateX(-3px);
+	}
+
+	75% {
+		transform: translateX(3px);
+	}
+}

@@ -1,0 +1,211 @@
+<!--
+网络设置：Tailscale 账号与直连、中继说明
+创建日期：2026-12-04
+修改日期：2026-12-04
+-->
+<template>
+	<div
+		class="network"
+	>
+		<ChCard
+			title="账号"
+			:reveal="false"
+		>
+			<Transition
+				name="desk-swap"
+				mode="out-in"
+			>
+				<div
+					v-if="prototypeState.isSignedIn"
+					key="in"
+					class="network__account"
+				>
+					<ChAvatar
+						:name="deskData.account.email"
+						:size="40"
+					/>
+
+					<div
+						class="network__account-text"
+					>
+						<b>
+							{{ deskData.account.email }}
+						</b>
+
+						<span
+							class="desk-faint"
+						>
+							网络 {{ deskData.account.tailnetName }} · 本机 {{ deskData.localMachine.tailnetIp }}
+						</span>
+					</div>
+
+					<ChButton
+						variant="secondary"
+						size="sm"
+						data-action="sign-out"
+						@click="isSignOutOpen = true"
+					>
+						退出登录
+					</ChButton>
+				</div>
+
+				<div
+					v-else
+					key="out"
+					class="network__account"
+				>
+					<div
+						class="network__account-text"
+					>
+						<b>
+							未登录
+						</b>
+
+						<span
+							class="desk-faint"
+						>
+							只能用"IP + 连接码"连接局域网或公网可达的电脑
+						</span>
+					</div>
+
+					<ChButton
+						size="sm"
+						@click="signIn"
+					>
+						登录 Tailscale
+					</ChButton>
+				</div>
+			</Transition>
+		</ChCard>
+
+		<ChCard
+			title="连接方式"
+			:reveal="false"
+		>
+			<SettingRow
+				title="优先使用局域网直连"
+				desc="两台电脑在同一网络时不经过 Tailscale"
+			>
+				<ChSwitch
+					v-model="isLanFirst"
+				/>
+			</SettingRow>
+
+			<ChCollapse
+				class="network__collapse"
+			>
+				<ChCollapseItem
+					name="direct"
+					title="什么是直连？"
+				>
+					两台电脑之间直接建立加密通道，延迟最低，通常在 1 到 20 ms。DeskLink 会自动尝试打洞，大多数家庭和办公网络都能直连。
+				</ChCollapseItem>
+
+				<ChCollapseItem
+					name="relay"
+					title="为什么会变成中继？"
+				>
+					双方都在严格的防火墙或运营商 NAT 后面时，无法直接连通，流量会经过 Tailscale 的 DERP 中继服务器。中继下画面仍然加密，但延迟会升高到 30 到 100 ms，DeskLink 会强制使用流畅画质，码率不超过 10 Mbps。
+				</ChCollapseItem>
+
+				<ChCollapseItem
+					name="improve"
+					title="怎样提高直连成功率？"
+				>
+					在路由器上开启 UPnP，或让其中一台电脑使用有公网 IP 的网络。公司网络限制 UDP 时只能使用中继。
+				</ChCollapseItem>
+			</ChCollapse>
+		</ChCard>
+
+		<ChModal
+			v-model="isSignOutOpen"
+			title="退出 Tailscale 登录？"
+			width="400px"
+		>
+			<p
+				class="desk-muted network__tip"
+			>
+				退出后本机会从同账号设备列表中消失，其他设备只能用连接码连接本机。
+			</p>
+
+			<template
+				#footer
+			>
+				<ChButton
+					variant="secondary"
+					@click="isSignOutOpen = false"
+				>
+					取消
+				</ChButton>
+
+				<ChButton
+					variant="danger"
+					data-action="confirm-sign-out"
+					@click="signOut"
+				>
+					退出登录
+				</ChButton>
+			</template>
+		</ChModal>
+	</div>
+</template>
+
+<script setup lang="ts">
+import { ref } from "vue";
+
+import { toast } from "@/components";
+import { deskData, prototypeState } from "@/store";
+import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
+
+const isLanFirst = ref(true);
+
+const isSignOutOpen = ref(false);
+
+/**
+ * 退出登录
+ */
+function signOut(): void {
+	prototypeState.isSignedIn = false;
+	isSignOutOpen.value = false;
+	toast.info("已退出 Tailscale 登录");
+}
+
+/**
+ * 模拟登录成功
+ */
+function signIn(): void {
+	toast.info("已在浏览器中打开登录页");
+	setTimeout(() => {
+		prototypeState.isSignedIn = true;
+		toast.success(`已登录 ${deskData.account.email}`);
+	}, 1500);
+}
+</script>
+
+<style scoped>
+.network {
+	display: grid;
+	gap: var(--desk-space-4);
+}
+
+.network__account {
+	display: flex;
+	align-items: center;
+	gap: var(--desk-space-3);
+}
+
+.network__account-text {
+	flex: 1;
+	display: grid;
+	gap: var(--desk-space-1);
+}
+
+.network__collapse {
+	margin-top: var(--desk-space-2);
+}
+
+.network__tip {
+	margin: 0;
+	line-height: 1.6;
+}
+</style>

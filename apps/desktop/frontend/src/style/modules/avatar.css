@@ -1,0 +1,46 @@
+.ch-avatar {
+	--c: var(--ch-primary);
+	flex: none;
+	position: relative;
+	width: var(--s, 36px);
+	height: var(--s, 36px);
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 50%;
+	background: color-mix(in oklch, var(--c) 14%, var(--ch-surface));
+	color: var(--c);
+	font-size: calc(var(--s, 36px) * 0.38);
+	font-weight: 600;
+	box-shadow: 0 0 0 2px var(--ch-surface);
+	transition:
+		transform var(--ch-d-spring) var(--ch-spring),
+		margin var(--ch-d-spring) var(--ch-spring);
+}
+.ch-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.ch-avatar-group {
+	display: flex;
+	align-items: center;
+}
+.ch-avatar-group > .ch-avatar + .ch-avatar {
+	margin-left: calc(var(--s, 36px) * -0.3);
+}
+.ch-avatar-group:hover > .ch-avatar + .ch-avatar {
+	margin-left: 4px;
+}
+.ch-avatar-group > .ch-avatar:hover {
+	transform: translateY(-3px);
+	z-index: 1;
+}
+.ch-avatar.is-more {
+	--c: var(--ch-text-2);
+	background: var(--ch-surface-2);
+	font-size: 12px;
+}
+.ch-badge__sup.is-pulse {
+	animation: ch-pulse 1.8s var(--ch-ease) infinite;
+}

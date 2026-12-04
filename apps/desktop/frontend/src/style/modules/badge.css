@@ -1,0 +1,44 @@
+.ch-badge {
+	position: relative;
+	display: inline-flex;
+}
+.ch-badge__sup {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 1;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--ch-danger);
+	color: #fff;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	box-shadow: 0 0 0 2px var(--ch-surface);
+	transform: translate(45%, -45%);
+}
+.ch-badge__sup span {
+	display: inline-block;
+}
+.ch-badge__sup.is-dot {
+	min-width: 0;
+	width: 10px;
+	height: 10px;
+	padding: 0;
+}
+.ch-badge-enter-active,
+.ch-badge-leave-active {
+	transition:
+		transform var(--ch-d-spring) var(--ch-spring),
+		opacity var(--ch-d);
+}
+.ch-badge-enter-from,
+.ch-badge-leave-to {
+	transform: translate(45%, -45%) scale(0);
+	opacity: 0;
+}

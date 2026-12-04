@@ -1,0 +1,80 @@
+ch-toc {
+	display: block;
+}
+.ch-toc {
+	font-size: 13.5px;
+}
+.ch-toc__title {
+	margin-bottom: 10px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	color: var(--ch-text-3);
+}
+.ch-toc__list {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	border-left: 1.5px solid var(--ch-border);
+}
+.ch-toc__bar {
+	position: absolute;
+	left: -1.5px;
+	top: 0;
+	width: 2px;
+	height: 0;
+	border-radius: 2px;
+	background: var(--ch-primary);
+}
+.ch-toc__bar.is-ready {
+	transition:
+		transform var(--ch-d-spring) var(--ch-spring),
+		height var(--ch-d-spring) var(--ch-spring);
+}
+.ch-toc__item {
+	display: block;
+	padding: 6px 0 6px 14px;
+	color: var(--ch-text-2);
+	text-decoration: none;
+	line-height: 1.45;
+	animation: ch-opt-in var(--ch-d-slow) var(--ch-ease) backwards;
+	transition:
+		color var(--ch-d),
+		transform var(--ch-d) var(--ch-ease);
+}
+.ch-toc__item.is-h3 {
+	padding-left: 28px;
+	font-size: 13px;
+}
+.ch-toc__item:hover {
+	color: var(--ch-text);
+	transform: translateX(2px);
+}
+.ch-toc__item.is-active {
+	color: var(--ch-primary);
+	font-weight: 500;
+}
+.ch-toc__progress {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 14px;
+	font-size: 12px;
+	color: var(--ch-text-3);
+	font-variant-numeric: tabular-nums;
+}
+.ch-toc__progress > span {
+	flex: 1;
+	height: 3px;
+	overflow: hidden;
+	border-radius: 3px;
+	background: var(--ch-surface-3);
+}
+.ch-toc__progress i {
+	display: block;
+	height: 100%;
+	background: var(--ch-primary);
+	transform-origin: left;
+	transform: scaleX(0);
+	transition: transform var(--ch-d) var(--ch-ease);
+}
