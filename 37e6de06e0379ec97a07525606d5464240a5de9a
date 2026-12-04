@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "37e6de06e0379ec97a07525606d5464240a5de9a",
+ "base_sha": "c8c4963078b2f9934efb6032daf6cdb304cee4cb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fa7cacf0-8d42-46f0-a14f-6e1c83a6e971",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:rpc-api:T1:37e6de06e037",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "daf8e514b6bdd787601856d9ddb7358f7af99fca9f7bd05e6a0c4bea790ed2d1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2941993588/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T1.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-T1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "da2d72e4db0c28b1e1df570386b8ebc28b90d1148130a3c2162da92fcfcefdf4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-992964930/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "794ebbadfbd88a934b4a6db21465b87b58329423922c3f7a5040275f6a62473d",
+   "output_tail": "=== RUN   TestProbeGuardRejectsLookalikeHosts\n--- PASS: TestProbeGuardRejectsLookalikeHosts (0.00s)\n=== RUN   TestProbeGuardRejectsTokenVariants\n--- PASS: TestProbeGuardRejectsTokenVariants (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/localapi\t0.382s\n\n"
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git status --short --ignored",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "021c9bbf4091e7e2d076ce238f62db8338cb3ba404031fcdc3a9e642e0b9b8cd",
+   "output_tail": "!! apps/desktop/frontend/dist/\n!! apps/desktop/frontend/node_modules/\n!! verify_probe/"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 35,
+   "description": "startAPIServers only starts the APIs if the node passes a runtime type assertion to ServiceNode. If it fails, the function returns a no-op with no log, and there is no compile-time `var _ ServiceNode = (*tailnet.Node)(nil)` check. If the tailnet.Node method signatures change later, both the tailnet API and the local API would silently stop starting in production. Every existing test uses fakeServiceNode, so none would catch it.",
+   "evidence": "verify_probe/test_probe_verify.py, TestProbeRealNodeIsServiceNode: PASS. The current real node does satisfy ServiceNode, so there is no bug today, but nothing in the repo guards against a regression."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/auth_test.go",
+   "line": 127,
+   "description": "TestClipboardAndFileRequireTokenThenReportUnimplemented only checks the anonymous rejection on FileService.Download. It never checks that ClipboardService.Sync (bidi stream) or FileService.Upload (client stream) rejects a call with no token, so the rejection path for those two stream types has no test.",
+   "evidence": "verify_probe/test_probe_verify.py, TestProbeClipboardAndUploadRejectAnonymous: PASS. Both return Unauthenticated, so the implementation is correct; only the test is missing."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/local-api.md",
+   "line": 55,
+   "description": "Trade-off 3 says that on Windows the installer gives the Users group read access to ProgramData\\DeskLink. That lets any standard user read the token and call Logout, SetRemoteControlAllowed or EndActiveSession. Trade-off 4 justifies this with \"users who can read the token file can already manage the service\", but on Windows standard users normally cannot manage services, so the reasoning does not match the Windows setup. macOS limits access to the admin group, so the two platforms grant different levels of access.",
+   "evidence": "Code: options.go getLocalAPIAccess applies 0640 + the admin group only on darwin. On other platforms DiscoveryAccess is left at its zero value and access depends on the directory ACL, which the doc assigns to the installer task."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/deps.go",
+   "line": 1,
+   "description": "The file header uses the word \"哨兵错误\". Section 2 of AGENTS.md lists \"哨兵\" as an abstract term that must not stand in for a concrete responsibility. It is acceptable as the Go term \"sentinel error\", but a plain description such as \"可用 errors.Is 判断的错误值\" would avoid the ambiguity.",
+   "evidence": "Searching the diff for banned terms finds only this line: +// tailnet 接口依赖的外部能力接口与哨兵错误"
+  }
+ ],
+ "created_at": "2026-12-04T14:45:54Z"
+}
