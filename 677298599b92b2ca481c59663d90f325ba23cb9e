@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "677298599b92b2ca481c59663d90f325ba23cb9e",
+ "base_sha": "89daf087cccfb44cc88fb138a3429fd24514eb2c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:8d570e45-fbb7-46b0-880c-ac6b92675827",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T3:677298599b92",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ad0b9e4fc1628dd840b3a9b8542805fa9b5035f13387aecb336c60ab10b874b3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3979886080/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3603d68634b9d64322ab568506501023b108144ac637b075946083bf64a909b0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1782419607/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "355bbd6b9ba2f381370c059acce0761b12a920829fccf9f6abd9ad62919ef389",
+   "output_tail": "=== RUN   TestProbeFreshRollbackStopsPreExistingRunningService\n    probe_verify_test.go:63: pre-existing running desk-link state after rollback=stopped\n--- PASS: TestProbeFreshRollbackStopsPreExistingRunningService (0.00s)\n=== RUN   TestProbeDiskInsufficientMessage\n    probe_verify_test.go:72: err=安装失败(check-space): 磁盘空间不足，请释放空间或更换安装位置后重试: 磁盘空间不足: 需要 77594624 字节(74 MiB)，可用 1024 字节(0 MiB) calls=[registry.read DeskLink info.free-bytes /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeDiskInsufficientMessage1476149209/001/ProgramFiles/DeskLink]\n--- PASS: TestProbeDiskInsufficientMessage (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/setup\t0.606s"
+  },
+  {
+   "cmd": "git diff --name-only 89daf08..6772985",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dd135b0ef127cecd54e9979fe47404182b8e80786125e933c3c18277f6d61eb9",
+   "output_tail": "apps/installer/internal/setup/rollback_test.go\napps/installer/internal/setup/setup.go\napps/installer/internal/setup/setup_test.go\napps/installer/internal/setup/steps.go\napps/installer/internal/setup/upgrade_test.go\ndocs/modules/installer/overview.md\ndocs/modules/installer/setup.md\ntest_cases/installer/unit/setup_test_cases.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/rollback.go",
+   "line": 113,
+   "description": "Fresh install into an existing install directory (no uninstall entry) writes over any existing file that has the same name as a payload file. Rollback then deletes it through removeWrittenFiles, so the original file is lost and the directory is not restored to its pre-install state. The spec says rollback touches only objects written by this run. This file was written by this run, but it had been overwritten, and the content from before the install is gone.",
+   "evidence": "Probe TestProbeFreshRollbackDeletesPreExistingSameNameFile: put DeskLink/desklink.exe ('pre-existing') in place, inject a start-services failure, then stat the file -> 'no such file or directory'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/steps.go",
+   "line": 149,
+   "description": "In an upgrade, stopServices adds every service that exists to servicesToRestart, whatever its state. If the user had stopped the old services before upgrading, undoStopServices starts them during rollback, so the post-rollback state does not match the pre-install state. The spec says 'restart the old services', which is ambiguous here. Suggest recording only services that were in running state.",
+   "evidence": "Probe TestProbeUpgradeRollbackStartsPreviouslyStoppedService: stop both services after installing 1.0.0, make the 2.0.0 upgrade fail at start-services -> 'sunshine state after rollback=running core=running (before: stopped)'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/rollback.go",
+   "line": 258,
+   "description": "In an upgrade where the old version had no desktop shortcut and CreateDesktopShortcut is set this time, the new desktop shortcut stays after rollback. undoCreateShortcuts returns early for upgrades and deletes nothing it created, so this is a leftover.",
+   "evidence": "Probe TestProbeUpgradeRollbackLeavesNewDesktopShortcut: install 1.0.0 with false, upgrade to 2.0.0 with true and fail at start-services -> 'desktop shortcut present after upgrade rollback: true'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/rollback.go",
+   "line": 274,
+   "description": "Fresh install (no uninstall entry) where a desk-link service already exists and is running: rollback restores the BinaryPath, but undoStartServices stops the service and nothing starts it again, so it ends up stopped. Rollback restores the old service's path but not its running state. In addition, ServiceStatus has no Args, DisplayName, or Description, so previousSpec carries the new values for these fields and the old service config is only partly restored (BinaryPath only).",
+   "evidence": "Probe TestProbeFreshRollbackStopsPreExistingRunningService: seed desk-link as running, fresh install fails at start-services -> 'pre-existing running desk-link state after rollback=stopped'"
+  }
+ ],
+ "created_at": "2026-12-04T07:42:01Z"
+}
