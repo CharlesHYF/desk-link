@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "378eafd9c2499c12a5858c2e0b62fbcca76b3114",
+ "base_sha": "62b4ce9cfba7ce66d674b4447f6892ba1e1d4d5d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a8172004-b456-4501-90e1-30795b7f17a2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T4:378eafd9c249",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "72bc8d21678f4a40a321c449d34c8e989ff4cc1bc491a389b3b9e27b32ad283c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3247737395/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 62b4ce9cfba7ce66d674b4447f6892ba1e1d4d5d..378eafd9c2499c12a5858c2e0b62fbcca76b3114",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d634ca352607c3f924809d1f4efcc1a9bac7397dbc18e152aafb1ce56f97ce2a",
+   "output_tail": " apps/installer/internal/teardown/session.go       |  42 ++\n apps/installer/internal/teardown/steps.go         | 585 ++++++++++++++++++++++\n apps/installer/internal/teardown/teardown.go      | 199 ++++++++\n apps/installer/internal/teardown/teardown_test.go | 376 ++++++++++++++\n docs/modules/installer/overview.md                |   3 +\n docs/modules/installer/teardown.md                | 130 +++++\n test_cases/installer/unit/teardown_test_cases.md  |  34 ++\n 8 files changed, 1705 insertions(+)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5b3ffb3247febacaef4039d6e91fe2e57fc89a5628ea7d5e40d0d4ee2f070595",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786031968/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/installer && go test -overlay /tmp/t4v3probe/overlay.json -run 'TestProbe' -v ./internal/teardown/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log 62b4ce9..378eafd --format='%H %an%n%B---'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a392449594a0bc5339653645c73c6513a9b3b6f3e5b62556a09091fcb8814618",
+   "output_tail": "服务名、规则名与目录删除前都再用 layout 的所有权判定校验，不触碰 SunshineService、\nTailscale 与 Moonlight 的任何资源。\n\n单步失败时上报 failed 并记录带中文手动处理方法的残留后继续；文件被占用时逐个删除，\n删不掉的文件与目录按先文件后目录登记重启后删除。安装目录缺少 desklink-install.json\n或目录名不属于 DeskLink 时返回 ErrNotDeskLinkInstall，不执行任何删除。\n同时提供 SessionProbe 与 CheckActiveSession，供确认页判断是否有进行中的远程会话。\n---"
+  },
+  {
+   "cmd": "cd apps/installer && go test -count=1 -race ./internal/teardown/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 347,
+   "description": "KeepData=true 时 listDataDirs 返回的目录不经 IsOwnedDir 过滤就写入 KeptDataDirs。KeepData=false 分支会过滤，两条分支不一致。如果 UserAppDataDirs 返回了不属于 DeskLink 的目录，界面会把它显示成\"已保留的 DeskLink 数据\"。",
+   "evidence": "探测测试 TestProbeKeepDataWithForeignDir（经 go test -overlay 注入，未改动检出）：kept=[.../ProgramData/DeskLink .../Program Files/Sunshine/Roaming .../Users/alice/AppData/Roaming/DeskLink]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 112,
+   "description": "KeepData=true 且 ctx 在 remove-data 之前被取消时，cancelled 回调返回 nil，KeptDataDirs 也没有填写。数据实际仍保留在磁盘上，但报告里看不到保留了哪些目录。",
+   "evidence": "探测测试 TestProbeCancelledWithKeepData：kept=[] leftovers=7"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 416,
+   "description": "removeTree 在 RemoveAll 返回任何错误时都会改为逐个文件删除。删不掉的文件一律登记重启后删除，ManualAction 写\"重启电脑后自动删除\"。代码没有用 winsys.IsFileInUse 区分占用和其他错误（例如权限不足），而子任务说明写的是\"遇占用时\"。",
+   "evidence": "steps.go:409-417 只判断 err == nil；winsys.go:205 提供了 IsFileInUse，但 teardown 包没有引用"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown_test.go",
+   "line": 197,
+   "description": "TestRunCallsSystemInDocumentedOrder 只断言 winsysfake 的调用顺序，没有覆盖验收点要求的\"程序文件\"和\"数据\"两步（它们通过 Options.RemoveAll 删除）在序列中的位置。另外缺少\"服务或规则已不存在视为成功\"的显式用例。",
+   "evidence": "探测测试 TestProbeRemoveAllOrderRelativeToFakeCalls 显示安装目录在第 8 次 fake 调用后删除（规则之后、快捷方式之前），数据目录在第 13 次之后删除，实现顺序正确，但现有测试发现不了顺序回归；TestProbeServicesAlreadyAbsentIsSuccess 通过"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown.go",
+   "line": 1,
+   "description": "本任务在 agents 分支上有 19c1b42 feat 和 378eafd fix 两个提交，不符合\"一个任务交付时整理为一个 commit\"。合并进 feature 分支前需要 squash。",
+   "evidence": "git log 62b4ce9..378eafd：19c1b42 feat(installer): 新增 Windows 卸载引擎；378eafd fix(installer): 保留数据时用户目录列表失败不再生成删除类残留"
+  }
+ ],
+ "created_at": "2026-12-04T07:52:05Z"
+}
