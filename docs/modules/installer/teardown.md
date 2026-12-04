@@ -82,7 +82,7 @@ apps/installer/internal/teardown/
 | 6 | `remove-program-files` | `RemoveAll(安装目录)`，失败时逐个文件删除，删不掉的登记重启后删除 | 登记失败记需要手动删除的残留 |
 | 7 | `remove-shortcuts` | 删除开始菜单快捷方式、卸载快捷方式、公共桌面快捷方式，再删除开始菜单 DeskLink 目录 | 记残留 |
 | 8 | `remove-uninstall-entry` | `DeleteUninstallEntry("DeskLink")` | 记残留 |
-| 9 | `remove-data` | `KeepData=false` 删除 DataDir 与 `Info.UserAppDataDirs()` 返回的各目录；`KeepData=true` 上报 skipped 并填写 `KeptDataDirs` | 记残留 |
+| 9 | `remove-data` | `KeepData=false` 删除 DataDir 与 `Info.UserAppDataDirs()` 返回的各目录；`KeepData=true` 上报 skipped 并填写 `KeptDataDirs`，用户目录列表失败时只在步骤消息说明这些目录保留，不记删除类残留 | `KeepData=false` 时记残留 |
 
 步骤状态：没有残留为 `done`，有残留为 `failed`，ctx 取消后未执行的步骤为 `skipped`，消息为"卸载已取消，该步骤没有执行"。
 
@@ -115,7 +115,7 @@ RemoveAll(目录) --成功--> 结束
 | 重启后删除也登记失败 | 文件 <路径> | 关闭占用它的程序后手动删除 <路径> |
 | 快捷方式删除失败 | 快捷方式 <路径> | 手动删除文件 <路径> |
 | 卸载项删除失败 | 卸载项 DeskLink | 在注册表编辑器中删除 HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\DeskLink |
-| 用户目录列表失败 | 各用户的 %APPDATA%\DeskLink | 手动删除每个用户的 %APPDATA%\DeskLink 目录 |
+| 用户目录列表失败（KeepData=false） | 各用户的 %APPDATA%\DeskLink | 手动删除每个用户的 %APPDATA%\DeskLink 目录 |
 | 目录名不属于 DeskLink | 数据目录 <路径> | 确认目录内容后手动删除 <路径>，引擎不会删除 |
 | ctx 取消 | 对应步骤的项目 | 与上面同类的手动处理方法，Reason 为"卸载已取消，该步骤没有执行" |
 

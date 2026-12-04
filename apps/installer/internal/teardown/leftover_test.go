@@ -317,3 +317,20 @@ func TestRunStopsDeletingTreeWhenContextCancelledDuringFileRemoval(t *testing.T)
 	assert.True(t, pathExists(env.layout.UninstallerExe()))
 	assert.Empty(t, env.fake.RebootDeletePaths())
 }
+
+func TestRunKeepDataWithUserAppDataListFailureDoesNotAskToDeleteData(t *testing.T) {
+	env := newFixture(t)
+	env.fake.SetError(winsysfake.MethodInfoUserAppDataDirs, "", errors.New("读取用户列表失败"))
+	reporter, events := collectProgress()
+
+	report, err := Run(context.Background(), env.options(true), env.dependencies(), reporter)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+	assert.Equal(t, []string{env.layout.DataDir()}, report.KeptDataDirs)
+	assert.True(t, pathExists(env.layout.DataDir()))
+	assert.True(t, pathExists(env.userDataDir))
+
+	states, _ := finalStates(*events)
+	assert.Equal(t, progress.StateSkipped, states[progress.StepRemoveData])
+}

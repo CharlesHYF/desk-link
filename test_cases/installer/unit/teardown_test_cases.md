@@ -31,3 +31,4 @@
 | TDN-024 | P1 | 用户目录列表失败 | UserAppDataDirs 注入错误 | KeepData=false | 残留一条，ManualAction 含 %APPDATA%\DeskLink；DataDir 被删除，用户目录保留 | 与预计一致 | Pass | TestRunReportsLeftoverWhenUserAppDataListFails |
 | TDN-025 | P0 | 步骤之间取消 | 删除 sunshine 服务完成后取消 ctx | KeepData=false | desk-link 服务、规则、安装目录保留；残留六条，包含 desk-link 服务、程序目录、数据目录 | 与预计一致 | Pass | TestRunStopsRemainingStepsWhenContextCancelledMidway |
 | TDN-026 | P1 | 删除文件过程中取消 | 删除第一个文件时取消 ctx，SelfExePath 在安装目录内 | KeepData=false | 残留含"目录 <安装目录>"；自身文件保留；不登记重启后删除 | 与预计一致 | Pass | TestRunStopsDeletingTreeWhenContextCancelledDuringFileRemoval |
+| TDN-027 | P0 | 保留数据且用户目录列表失败 | UserAppDataDirs 注入错误 | KeepData=true | Leftovers 为空，不出现删除指令；KeptDataDirs 只含 DataDir；DataDir 与 AppData\DeskLink 仍在；remove-data 为 skipped | 与预计一致 | Pass | TestRunKeepDataWithUserAppDataListFailureDoesNotAskToDeleteData |

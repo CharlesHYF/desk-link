@@ -348,7 +348,12 @@ func (runner *engine) runRemoveData(ctx context.Context) stepOutcome {
 		runner.report.KeptDataDirs = append(runner.report.KeptDataDirs, dataDirs...)
 		runner.logger.Info("按用户选择保留数据", "dirs", strings.Join(dataDirs, ";"))
 
-		return stepOutcome{state: progress.StateSkipped, message: "已按选择保留数据", leftovers: listLeftovers}
+		keepMessage := "已按选择保留数据"
+		if len(listLeftovers) > 0 {
+			keepMessage = `已按选择保留数据，无法列出各用户的 %APPDATA%\DeskLink，这些目录同样保留`
+		}
+
+		return stepOutcome{state: progress.StateSkipped, message: keepMessage}
 	}
 
 	leftovers := listLeftovers
