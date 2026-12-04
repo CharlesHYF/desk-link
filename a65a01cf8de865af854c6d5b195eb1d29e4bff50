@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "a65a01cf8de865af854c6d5b195eb1d29e4bff50",
+ "base_sha": "e71056e754968bffb23d2f4c8a25858753a1401d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:aa227519-cfa7-41db-97fd-04a2fe40eb4a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T5:a65a01cf8de8",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5d08d87fc4cff088ed73be3be5764eba575c418095f92b185675f2404c947fab",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-664929939/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat e71056e754968bffb23d2f4c8a25858753a1401d..a65a01cf8de865af854c6d5b195eb1d29e4bff50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c10d4bf2b0d2ece92dbd76ae331c84d5fd75aec0ef8abba955e98ad809d89f5f",
+   "output_tail": " .../frontend/src/services/modules/installer.ts     | 42 ++++++++++--\n .../frontend/tests/services/installer.test.ts      | 79 +++++++++++++++++++++-\n test_cases/desktop/unit/frontend_test_cases.md     |  1 +\n 3 files changed, 115 insertions(+), 7 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "df92b5ba7579998e73cbb626dacc2648ca4becfaae846759ce7ef98f8378fb86",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4134285217/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "72096804847c4bf7cd08add0310f58502fa2c012ea211376d72fd283eb28ab02",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3188215820/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test -count=1 -v ./apps/installer/internal/app/ ./apps/installer/cmd/desklink-setup/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bc5bc7651e3c98188fce13e02853ebdd41480852a4211e04d96c4868f814de84",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-410266486/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/probe.config.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git show e71056e:apps/desktop/frontend/src/services/modules/installer.ts > apps/desktop/frontend/src/services/modules/installer.ts && (cd apps/desktop/frontend && npx vitest run tests/services/installer.test.ts 2>&1 | grep -nE \"✓|×|Tests |Errors|window is not defined\" | head -30); git checkout -- apps/desktop/frontend/src/services/modules/installer.ts && git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1142f203b8d7f409f916fee1f2431af5b6e90ed8b4a028450883d64053e11cff",
+   "output_tail": "12:   ✓ 浏览器开发模式的模拟实现 > 安装按步骤推送进度，最后推送成功的结束事件 2ms\n13:   ✓ 浏览器开发模式的模拟实现 > 路径含 fail 时模拟注册服务失败并带原因与日志路径 1ms\n14:   ✓ 浏览器开发模式的模拟实现 > 卸载保留数据时结束事件带数据目录，取消订阅后不再收到事件 1ms\n15:   × 安装器数据源按需加载 Wails 运行时 > 非 Wails 环境导入数据源入口与适配器不加载运行时 4ms\n17:   × 安装器数据源按需加载 Wails 运行时 > Wails 环境导入适配器时不加载运行时，首次调用才加载 1ms\n19:   ✓ 安装器数据源按需加载 Wails 运行时 > 多次调用与订阅事件共用同一次运行时加载 0ms\n21:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n63:      Tests  2 failed | 11 passed (13)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/services/installer.test.ts",
+   "line": 343,
+   "description": "subscribeEvent now has a branch for cancelling before the runtime finishes loading (installer.ts:87-89, isCancelled), but no test in the repo covers it. If that branch broke, cancelling before load would leave a listener behind and every test would still pass.",
+   "evidence": "Covered only by the verifier probe verify_probe/lazy_runtime.probe.test.ts 'cancel before load registers no listener', which passes (Tests 2 passed). tests/services/installer.test.ts has no matching case."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/installer.ts",
+   "line": 86,
+   "description": "subscribeEvent calls `void loadWailsRuntime().then(...)` with no catch. If the dynamic import fails (for example the chunk fails to load), the rejection goes unhandled and the subscriber gets no error.",
+   "evidence": "Code review: installer.ts:86-94 has no .catch. callService passes errors to the caller; subscribeEvent swallows them silently."
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/frontend_test_cases.md",
+   "line": 30,
+   "description": "This round is a bug fix (static import of @wailsio/runtime caused a jsdom uncaught exception). AGENTS.md §8 requires writing the reproduction test first, confirming it fails, then changing the code, and putting the case doc under test_cases/desktop/regression/. The fix (4890e9d) was committed before the regression test (cdad1ed), and the case FE-024 went into the unit doc. test_cases/desktop/regression/ is outside this subtask's allowed files, so this is a process deviation only.",
+   "evidence": "git log: 4890e9d 2026-12-04 22:45 fix, then cdad1ed 2026-12-05 03:44 test. Swapping installer.ts back to the e71056e version made 2 of the 3 new cases fail ('Tests 2 failed | 11 passed (13)'), so the test does reproduce the bug."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 94,
+   "description": "The module doc still describes the adapter calling `Call.ByName` and `Events.On` from `@wailsio/runtime` directly. It does not say the runtime is now loaded lazily on first use (to avoid the polling timer in browser mode and unit tests), nor that subscriptions become active asynchronously. AGENTS.md says the reasoning behind a design choice belongs in docs/modules.",
+   "evidence": "Grep of docs/ for 'wailsio|运行时' finds only overview.md:94/97/115, none of which mention lazy loading."
+  }
+ ],
+ "created_at": "2026-12-04T19:51:12Z"
+}
