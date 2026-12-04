@@ -27,4 +27,4 @@
 | FE-021 | P0 | Wails 环境按服务方法名调用 | Wails 运行时被替换为桩 | 调用全部服务方法 | Call.ByName 的方法名为 github.com/CharlesHYF/desk-link/apps/installer/internal/app.InstallerService.<方法>，请求对象原样传入；服务返回错误时抛给调用方 | 与预计一致 | Pass | 同上 |
 | FE-022 | P0 | Wails 环境订阅事件 | Events.On 被替换为桩 | 订阅安装与卸载的进度与结束事件 | 订阅 installer:progress、installer:finished、uninstaller:progress、uninstaller:finished；进度载荷由 StepID 等字段转为 stepId 等驼峰字段；取消订阅调用运行时返回的函数 | 与预计一致 | Pass | 同上 |
 | FE-023 | P1 | 浏览器开发模式的模拟实现 | 非 Wails 环境，使用假定时器 | 读取安装信息、校验目录、安装、卸载 | 目录归一化与按盘符模拟空间不足；安装按步骤推送进度与成功事件，路径含 fail 时在 register-services 失败；卸载保留数据时带数据目录；取消订阅后不再收到事件 | 与预计一致 | Pass | 同上 |
-| FE-024 | P0 | 按需加载 Wails 运行时 | Wails 运行时被替换为带加载计数的桩 | 非 Wails 环境导入入口与适配器；Wails 环境导入适配器后多次调用并订阅事件 | 非 Wails 环境不加载运行时；Wails 环境导入时不加载，首次调用才加载，多次调用与订阅共用同一次加载（加载次数为 1） | 与预计一致 | Pass | `tests/services/installer-lazy-load.test.ts` |
+| FE-024 | P0 | 按需加载 Wails 运行时 | Wails 运行时被替换为带加载计数的桩 | 非 Wails 环境导入入口与适配器；Wails 环境导入适配器后多次调用并订阅事件 | 非 Wails 环境不加载运行时；Wails 环境导入时不加载，首次调用才加载，多次调用与订阅共用同一次加载（加载次数为 1） | 与预计一致 | Pass | `tests/services/installer.test.ts` |
