@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "3011987667b002cb8450ce09f306e58b1d4f95f6",
+ "base_sha": "c8c4963078b2f9934efb6032daf6cdb304cee4cb",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:4ee44841-b190-4763-b801-84a8b304c781",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:rpc-api:T1:3011987667b0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "63fbcb7ca0edde555c331a55a3fdb714a935c63c24b6ecd68520142e28e35932",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-662314004/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "afdf38d4e43477fcf50171fd939205a1ab153b5fe6670211692c44e5422aae0a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-792570543/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "c90975ab5bac7571dcefc43f1027df03dbc18d9e3ea577fd918800c86a1edcf5",
+   "output_tail": "        \tMessages:   \t残留临时文件导致令牌文件权限放宽\n--- FAIL: TestProbeStaleTemporaryFileKeepsLoosePermission (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/localapi\t0.412s\nFAIL\n\n\n探测失败数: 3"
+  },
+  {
+   "cmd": "git diff --stat c8c4963078b2f9934efb6032daf6cdb304cee4cb..3011987667b002cb8450ce09f306e58b1d4f95f6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "861ffc71f0f32929e5aaf4132e36f468a481f20a933d5dcc1df7979284e37c0f",
+   "output_tail": " test_cases/core/unit/localapi_test_cases.md        |  24 +\n .../host-service/unit/local_api_test_cases.md      |  21 +\n .../host-service/unit/remote_api_test_cases.md     |  39 +\n test_cases/stress/README.md                        |  21 +-\n test_cases/stress/remote_api.js                    | 117 +++\n test_cases/stress/report.md                        |  22 +\n test_cases/stress/run.sh                           |  37 +\n 68 files changed, 8941 insertions(+), 18 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/hostinfo/provider.go",
+   "line": 27,
+   "description": "The \"允许被远程控制\" switch is only kept in memory. NewProvider always sets isRemoteAllowed=true and nothing writes the value to disk. If the user turns it off through the local API SetRemoteControlAllowed(false), restarting desk-link or rebooting turns it back on, so same-account devices can request sessions and control the host again. This breaks PRD 3.7 (the switch is a persistent setting) and PRD section 4, the security baseline that says nothing can connect while remote control is off. It also contradicts docs/modules/proto/local-api.md:84 (\"本任务只保存开关\"), which says the switch is saved. No document says persistence is left to a later task.",
+   "evidence": "Probe TestProbeRemoteSwitchSurvivesRestart (verify_probe/test_probe_verify.py): first Run, local client SetRemoteControlAllowed(false), GetLocalStatus returns false; second Run with the same data directory, GetLocalStatus returns is_remote_control_allowed=true. Assertion failed: 'Should be false ... 关闭被控后重启服务，开关恢复为开启'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/auth.go",
+   "line": 128,
+   "description": "Turning off remote control does not revoke the current session token. Session-scoped calls (SetPrivacyMode, SwitchDisplay, EndSession, clipboard, file) still pass authentication. PRD 3.7 and acceptance criterion 25 require the current session to disconnect within 1 second and no connection to work afterwards. local-api.md:84 hands disconnecting the session to a later task, but the auth layer could already refuse token calls while the switch is off.",
+   "evidence": "Probe TestProbeDisablingSwitchRevokesSessionToken: open a session, call provider.SetRemoteControlAllowed(false), then call SetPrivacyMode with the token. The call returns unimplemented (it passed auth) instead of Unauthenticated or PermissionDenied."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/localapi/discovery.go",
+   "line": 67,
+   "description": "WriteDiscovery uses os.WriteFile on the fixed temp path path+\".new\". If that file is left over from a crash or created by someone else with looser permissions, os.WriteFile keeps the old mode, and after Rename the local-api.json holding the token is 0644. The file should be created with os.CreateTemp or opened with O_EXCL plus an explicit Chmod. Also, every startup writes 0600 and overwrites whatever permissions the installer set, which contradicts decisions.md 16 (\"安装器要把令牌文件授权给当前用户组...0640\"): the installer cannot fix permissions on this file.",
+   "evidence": "Probe TestProbeStaleTemporaryFileKeepsLoosePermission: create local-api.json.new with mode 0644, call WriteDiscovery, final file mode is 644 (expected 600)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 40,
+   "description": "RequestSession runs verifyRequester (credential check) before checking the remote-control switch. While remote control is off, a code/password attempt still uses up lockout attempts, and the different responses (Unauthenticated vs FailedPrecondition) reveal whether the credential is correct. PRD 3.7 says that when the switch is off the host stops responding to any connection request. The switch should be checked first.",
+   "evidence": "Code reading of session_service.go:40-46: verifyRequester runs before IsRemoteControlAllowed; remote-api.md:139 lists the switch check after authentication."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/session/manager.go",
+   "line": 57,
+   "description": "A session never expires and has no heartbeat. The local API has no way to end the current session from the host (LocalService has no disconnect method and does not return session_id). If the controller crashes or loses network without calling EndSession, every later RequestSession gets Aborted (\"正在被 X 控制\") until desk-link restarts. PRD 3.7 \"本地断开\" and the disconnect reason \"网络中断\" both need this. mobile-client.md:41 says the session can end \"让被控端本地断开\", but the interface does not exist.",
+   "evidence": "Code reading: Manager.Open returns ErrSessionActive whenever current!=nil, and current is cleared only by End(sessionID). local.proto:12-25 has no method to end a session."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/deps.go",
+   "line": 1,
+   "description": "The file header uses \"哨兵错误\". AGENTS.md section 2 lists \"哨兵\" as an abstract expression that must be rewritten unless it is a formal term. Suggested wording: \"可识别的错误值\".",
+   "evidence": "deps.go:1 '// tailnet 接口依赖的外部能力接口与哨兵错误'"
+  }
+ ],
+ "created_at": "2026-12-04T14:21:24Z"
+}
