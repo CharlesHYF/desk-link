@@ -1,0 +1,647 @@
+// 连接编排流程的单元测试，使用假 ConnectionService 与假 Moonlight 启动器
+// 创建日期：2026-12-05
+// 修改日期：2026-12-05
+
+package connector
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+// testWait 是等待异步结果的上限，只在测试失败时才会耗尽。
+const testWait = 2 * time.Second
+
+// testDeviceID 是测试用的对端设备 ID。
+const testDeviceID = "node-b"
+
+// fakeClient 是可编排的假 ConnectionService 客户端。
+type fakeClient struct {
+	mutex           sync.Mutex
+	connectResponse *desklinkv1.ConnectDeviceResponse
+	connectError    error
+	connectFunc     func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error)
+	pairFunc        func(ctx context.Context) error
+	endError        error
+	pairCallCount   int
+	endCallCount    int
+	endDeviceIDs    []string
+}
+
+func (fake *fakeClient) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	if fake.connectFunc != nil {
+		response, err := fake.connectFunc(ctx)
+
+		if err != nil {
+			return nil, err
+		}
+
+		return connect.NewResponse(response), nil
+	}
+
+	if fake.connectError != nil {
+		return nil, fake.connectError
+	}
+
+	return connect.NewResponse(fake.connectResponse), nil
+}
+
+func (fake *fakeClient) PairDevice(ctx context.Context, request *connect.Request[desklinkv1.PairDeviceRequest]) (*connect.Response[desklinkv1.PairDeviceResponse], error) {
+	fake.mutex.Lock()
+	fake.pairCallCount++
+	fake.mutex.Unlock()
+
+	if fake.pairFunc != nil {
+		if err := fake.pairFunc(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	return connect.NewResponse(&desklinkv1.PairDeviceResponse{}), nil
+}
+
+func (fake *fakeClient) EndConnection(ctx context.Context, request *connect.Request[desklinkv1.EndConnectionRequest]) (*connect.Response[desklinkv1.EndConnectionResponse], error) {
+	fake.mutex.Lock()
+	fake.endCallCount++
+	fake.endDeviceIDs = append(fake.endDeviceIDs, request.Msg.GetDeviceId())
+	fake.mutex.Unlock()
+
+	if fake.endError != nil {
+		return nil, fake.endError
+	}
+
+	return connect.NewResponse(&desklinkv1.EndConnectionResponse{}), nil
+}
+
+func (fake *fakeClient) ForgetPairing(ctx context.Context, request *connect.Request[desklinkv1.ForgetPairingRequest]) (*connect.Response[desklinkv1.ForgetPairingResponse], error) {
+	return connect.NewResponse(&desklinkv1.ForgetPairingResponse{}), nil
+}
+
+func (fake *fakeClient) getEndCallCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.endCallCount
+}
+
+func (fake *fakeClient) getPairCallCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.pairCallCount
+}
+
+// fakeRunner 是可编排的假 Moonlight 启动器。
+type fakeRunner struct {
+	mutex          sync.Mutex
+	pairFunc       func(ctx context.Context) error
+	streamError    error
+	handle         *fakeHandle
+	pairCalls      []string
+	streamCalls    []string
+	pairCallCount  int
+	streamCallSeen bool
+}
+
+func (fake *fakeRunner) Pair(ctx context.Context, address string, pin string) error {
+	fake.mutex.Lock()
+	fake.pairCallCount++
+	fake.pairCalls = append(fake.pairCalls, address+"|"+pin)
+	fake.mutex.Unlock()
+
+	if fake.pairFunc != nil {
+		return fake.pairFunc(ctx)
+	}
+
+	return nil
+}
+
+func (fake *fakeRunner) Stream(ctx context.Context, address string, appName string) (StreamHandle, error) {
+	fake.mutex.Lock()
+	fake.streamCallSeen = true
+	fake.streamCalls = append(fake.streamCalls, address+"|"+appName)
+	fake.mutex.Unlock()
+
+	if fake.streamError != nil {
+		return nil, fake.streamError
+	}
+
+	return fake.handle, nil
+}
+
+func (fake *fakeRunner) getStreamCallSeen() bool {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.streamCallSeen
+}
+
+// fakeHandle 是假串流进程，Stop 或 exit 都会让 Wait 返回。
+type fakeHandle struct {
+	exited        chan struct{}
+	exitOnce      sync.Once
+	stopCallCount int
+	mutex         sync.Mutex
+	waitError     error
+}
+
+func newFakeHandle() *fakeHandle {
+	return &fakeHandle{exited: make(chan struct{})}
+}
+
+func (handle *fakeHandle) exit() {
+	handle.exitOnce.Do(func() { close(handle.exited) })
+}
+
+func (handle *fakeHandle) Wait() error {
+	<-handle.exited
+
+	return handle.waitError
+}
+
+func (handle *fakeHandle) Stop() error {
+	handle.mutex.Lock()
+	handle.stopCallCount++
+	handle.mutex.Unlock()
+	handle.exit()
+
+	return nil
+}
+
+func (handle *fakeHandle) getStopCallCount() int {
+	handle.mutex.Lock()
+	defer handle.mutex.Unlock()
+
+	return handle.stopCallCount
+}
+
+// newUnpairedClient 创建尚未配对的假服务端，返回设备名为 办公室电脑。
+func newUnpairedClient() *fakeClient {
+	return &fakeClient{connectResponse: &desklinkv1.ConnectDeviceResponse{
+		MoonlightAddress: "127.0.0.1:47984",
+		IsPaired:         false,
+		PairingPin:       "4821",
+		DeviceName:       "办公室电脑",
+	}}
+}
+
+// newPairedClient 创建已配对的假服务端。
+func newPairedClient() *fakeClient {
+	return &fakeClient{connectResponse: &desklinkv1.ConnectDeviceResponse{
+		MoonlightAddress: "127.0.0.1:47984",
+		IsPaired:         true,
+		DeviceName:       "办公室电脑",
+	}}
+}
+
+// recordStages 返回记录上报步骤的函数与读取结果的函数。
+func recordStages() (ProgressReporter, func() []Stage) {
+	var mutex sync.Mutex
+	var stages []Stage
+
+	report := func(stage Stage) {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		stages = append(stages, stage)
+	}
+	read := func() []Stage {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		return append([]Stage(nil), stages...)
+	}
+
+	return report, read
+}
+
+// newFailure 创建带 ConnectFailure 详情的 connect 错误。
+func newFailure(t *testing.T, code connect.Code, reason desklinkv1.ConnectFailureReason, busyClientName string) error {
+	t.Helper()
+
+	connectErr := connect.NewError(code, errors.New("服务端错误"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:         reason,
+		BusyClientName: busyClientName,
+	})
+	require.NoError(t, err)
+	connectErr.AddDetail(detail)
+
+	return connectErr
+}
+
+func TestConnectReportsFourStagesInOrderWhenUnpaired(t *testing.T) {
+	client := newUnpairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	report, readStages := recordStages()
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+
+	require.NoError(t, err)
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing, StageStartStream}, readStages())
+	assert.Equal(t, []string{"127.0.0.1:47984|4821"}, runner.pairCalls)
+	assert.Equal(t, []string{"127.0.0.1:47984|Desktop"}, runner.streamCalls)
+	assert.Equal(t, 1, client.getPairCallCount())
+	assert.Equal(t, 0, client.getEndCallCount())
+	assert.Equal(t, "办公室电脑", active.DeviceName())
+	assert.Equal(t, testDeviceID, active.DeviceID())
+}
+
+func TestConnectSkipsPairingWhenAlreadyPaired(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	report, readStages := recordStages()
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+
+	require.NoError(t, err)
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StageStartStream}, readStages())
+	assert.Zero(t, runner.pairCallCount)
+	assert.Zero(t, client.getPairCallCount())
+}
+
+func TestConnectAcceptsNilReporter(t *testing.T) {
+	_, err := New(newPairedClient(), &fakeRunner{handle: newFakeHandle()}).Connect(context.Background(), testDeviceID, nil)
+
+	assert.NoError(t, err)
+}
+
+func TestConnectCancelsPairDeviceAndEndsConnectionWhenMoonlightPairFails(t *testing.T) {
+	client := newUnpairedClient()
+	pairDeviceCanceled := make(chan struct{})
+	client.pairFunc = func(ctx context.Context) error {
+		<-ctx.Done()
+		close(pairDeviceCanceled)
+
+		return ctx.Err()
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			return moonlight.ErrPairFailed
+		},
+	}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StagePairing, connectError.Stage)
+	assert.Equal(t, ReasonPairingFailed, connectError.Reason)
+	assert.ErrorIs(t, err, moonlight.ErrPairFailed)
+
+	select {
+	case <-pairDeviceCanceled:
+	case <-time.After(testWait):
+		t.Fatal("PairDevice 没有被取消")
+	}
+
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, []string{testDeviceID}, client.endDeviceIDs)
+	assert.False(t, runner.getStreamCallSeen())
+}
+
+func TestConnectCancelsMoonlightPairAndEndsConnectionWhenPairDeviceFails(t *testing.T) {
+	client := newUnpairedClient()
+	client.pairFunc = func(ctx context.Context) error {
+		return newFailure(t, connect.CodeDeadlineExceeded, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT, "")
+	}
+	moonlightPairCanceled := make(chan struct{})
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			<-ctx.Done()
+			close(moonlightPairCanceled)
+
+			return ctx.Err()
+		},
+	}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, ReasonPairingTimeout, connectError.Reason)
+	assert.Equal(t, "自动配对超时，请重试；多次失败可导出诊断信息", connectError.Message)
+
+	select {
+	case <-moonlightPairCanceled:
+	case <-time.After(testWait):
+		t.Fatal("Moonlight 配对没有被取消")
+	}
+
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.False(t, runner.getStreamCallSeen())
+}
+
+func TestConnectRequiresBothPairingSidesToSucceed(t *testing.T) {
+	client := newUnpairedClient()
+	releasePairDevice := make(chan struct{})
+	client.pairFunc = func(ctx context.Context) error {
+		<-releasePairDevice
+
+		return nil
+	}
+	runner := &fakeRunner{handle: newFakeHandle()}
+
+	connected := make(chan error, 1)
+
+	go func() {
+		_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+		connected <- err
+	}()
+
+	select {
+	case unexpected := <-connected:
+		t.Fatalf("PairDevice 未完成时不应继续串流: %v", unexpected)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	assert.False(t, runner.getStreamCallSeen())
+
+	close(releasePairDevice)
+
+	select {
+	case err := <-connected:
+		assert.NoError(t, err)
+	case <-time.After(testWait):
+		t.Fatal("两侧都完成后 Connect 没有返回")
+	}
+}
+
+func TestConnectReturnsPairingTimeoutWhenDeadlineExceeded(t *testing.T) {
+	client := newUnpairedClient()
+	client.pairFunc = func(ctx context.Context) error {
+		<-ctx.Done()
+
+		return ctx.Err()
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			<-ctx.Done()
+
+			return ctx.Err()
+		},
+	}
+	deskConnector := New(client, runner)
+	deskConnector.pairingTimeout = 100 * time.Millisecond
+
+	_, err := deskConnector.Connect(context.Background(), testDeviceID, nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StagePairing, connectError.Stage)
+	assert.Equal(t, ReasonPairingTimeout, connectError.Reason)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestPairingTimeoutDefaultIsSeventySeconds(t *testing.T) {
+	deskConnector := New(newPairedClient(), &fakeRunner{})
+
+	assert.Equal(t, 70*time.Second, deskConnector.pairingTimeout)
+}
+
+func TestConnectMapsConnectDeviceFailuresToMessages(t *testing.T) {
+	tests := []struct {
+		name        string
+		reason      desklinkv1.ConnectFailureReason
+		busyName    string
+		wantStage   Stage
+		wantReason  Reason
+		wantMessage string
+	}{
+		{"对端不在线", desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "", StageCheckNetwork, ReasonPeerOffline, "node-b 已离线"},
+		{"对端关闭被控", desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED, "", StageVerifyIdentity, ReasonRemoteControlDisabled, "node-b 没有开启'允许被远程控制'"},
+		{"账号不一致", desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH, "", StageVerifyIdentity, ReasonAccountMismatch, "node-b 不属于当前账号，请改用连接码连接"},
+		{"对端正被控", desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, "客厅电脑", StageVerifyIdentity, ReasonPeerBusy, "node-b 正在被 客厅电脑 控制"},
+		{"对端缺权限", desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING, "", StageVerifyIdentity, ReasonPeerPermissionMissing, "node-b 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权"},
+		{"配对超时", desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT, "", StagePairing, ReasonPairingTimeout, "自动配对超时，请重试；多次失败可导出诊断信息"},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := &fakeClient{connectError: newFailure(t, connect.CodeFailedPrecondition, testCase.reason, testCase.busyName)}
+
+			active, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, nil)
+
+			require.Nil(t, active)
+
+			var connectError *ConnectError
+			require.ErrorAs(t, err, &connectError)
+			assert.Equal(t, testCase.wantStage, connectError.Stage)
+			assert.Equal(t, testCase.wantReason, connectError.Reason)
+			assert.Equal(t, testCase.wantMessage, connectError.Message)
+			assert.Equal(t, testCase.wantMessage, err.Error())
+			assert.Equal(t, 1, client.getEndCallCount())
+		})
+	}
+}
+
+func TestConnectReturnsLaunchFailedMessageWhenStreamFails(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{streamError: moonlight.ErrStreamLaunchFailed}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageStartStream, connectError.Stage)
+	assert.Equal(t, ReasonMoonlightLaunchFailed, connectError.Reason)
+	assert.Equal(t, "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息", connectError.Message)
+	assert.ErrorIs(t, err, moonlight.ErrStreamLaunchFailed)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectUsesDeviceNameFromResponseWhenPairDeviceFails(t *testing.T) {
+	client := newUnpairedClient()
+	client.pairFunc = func(ctx context.Context) error {
+		return newFailure(t, connect.CodeAborted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, "客厅电脑")
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			<-ctx.Done()
+
+			return ctx.Err()
+		},
+	}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "办公室电脑 正在被 客厅电脑 控制", connectError.Message)
+}
+
+func TestConnectUsesDeviceIDWhenResponseHasNoDeviceName(t *testing.T) {
+	client := newUnpairedClient()
+	client.connectResponse.DeviceName = ""
+	runner := &fakeRunner{handle: newFakeHandle(), pairFunc: func(ctx context.Context) error {
+		<-ctx.Done()
+
+		return ctx.Err()
+	}}
+	client.pairFunc = func(ctx context.Context) error {
+		return newFailure(t, connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED, "")
+	}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "node-b 没有开启'允许被远程控制'", connectError.Message)
+}
+
+func TestConnectReturnsUnknownReasonWhenErrorHasNoDetail(t *testing.T) {
+	client := &fakeClient{connectError: connect.NewError(connect.CodeUnavailable, errors.New("tailnet 未启动"))}
+
+	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, ReasonUnknown, connectError.Reason)
+	assert.Equal(t, StageCheckNetwork, connectError.Stage)
+	assert.Equal(t, "node-b 连接失败，请重试；多次失败可导出诊断信息", connectError.Message)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectReturnsCancelErrorWhenContextCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	client := &fakeClient{
+		connectFunc: func(callCtx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+			cancel()
+			<-callCtx.Done()
+
+			return nil, callCtx.Err()
+		},
+	}
+
+	_, err := New(client, &fakeRunner{}).Connect(ctx, testDeviceID, nil)
+
+	require.ErrorIs(t, err, context.Canceled)
+
+	var connectError *ConnectError
+	assert.False(t, errors.As(err, &connectError))
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestWaitEndsConnectionAfterMoonlightExits(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	waited := make(chan error, 1)
+
+	go func() {
+		waited <- active.Wait()
+	}()
+
+	select {
+	case unexpected := <-waited:
+		t.Fatalf("Moonlight 未退出时 Wait 不应返回: %v", unexpected)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	assert.Equal(t, 0, client.getEndCallCount())
+
+	handle.exit()
+
+	select {
+	case waitErr := <-waited:
+		assert.NoError(t, waitErr)
+	case <-time.After(testWait):
+		t.Fatal("Moonlight 退出后 Wait 没有返回")
+	}
+
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, []string{testDeviceID}, client.endDeviceIDs)
+}
+
+func TestWaitReturnsProcessAndEndConnectionErrors(t *testing.T) {
+	client := newPairedClient()
+	client.endError = connect.NewError(connect.CodeInternal, errors.New("清理失败"))
+	handle := newFakeHandle()
+	handle.waitError = errors.New("exit status 3")
+	handle.exit()
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	waitErr := active.Wait()
+
+	require.Error(t, waitErr)
+	assert.Contains(t, waitErr.Error(), "exit status 3")
+	assert.Contains(t, waitErr.Error(), "结束连接失败")
+}
+
+func TestStopTerminatesMoonlightAndEndsConnectionOnce(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	require.NoError(t, active.Stop())
+	require.NoError(t, active.Stop())
+
+	assert.Equal(t, 2, handle.getStopCallCount())
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestWaitAndStopTogetherEndConnectionOnce(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	waited := make(chan error, 1)
+
+	go func() {
+		waited <- active.Wait()
+	}()
+
+	require.NoError(t, active.Stop())
+
+	select {
+	case waitErr := <-waited:
+		assert.NoError(t, waitErr)
+	case <-time.After(testWait):
+		t.Fatal("Stop 之后 Wait 没有返回")
+	}
+
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestMoonlightRunnerReturnsNilHandleWhenStreamFails(t *testing.T) {
+	launcher := moonlight.NewLauncher(moonlight.Options{
+		BinaryPath: filepath.Join(t.TempDir(), "missing"),
+		ConfigDir:  t.TempDir(),
+	})
+
+	handle, err := NewMoonlightRunner(launcher).Stream(context.Background(), "127.0.0.1:47984", moonlight.DefaultAppName)
+
+	require.ErrorIs(t, err, moonlight.ErrStreamLaunchFailed)
+	assert.True(t, handle == nil)
+}
+
+func TestStageStringsMatchProgressNames(t *testing.T) {
+	assert.Equal(t, "检查网络", StageCheckNetwork.String())
+	assert.Equal(t, "验证身份", StageVerifyIdentity.String())
+	assert.Equal(t, "配对", StagePairing.String())
+	assert.Equal(t, "启动画面", StageStartStream.String())
+}

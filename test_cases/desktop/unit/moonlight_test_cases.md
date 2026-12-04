@@ -1,0 +1,52 @@
+# Moonlight 管理与连接流程单元测试用例
+> 测试代码：`apps/desktop/internal/moonlight/`、`apps/desktop/internal/connector/`（Go 测试与源码同目录）
+> 执行命令：`cd apps/desktop && go test -race ./internal/...`
+
+| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MO-001 | P0 | 环境变量指定 Moonlight 路径 | 设置 DESKLINK_MOONLIGHT_BIN | 调用 Locate() | BinaryPath 为环境变量值，不检查文件存在 | 与预计一致 | Pass | TestLocateUsesBinaryFromEnv（`moonlight_test.go`） |
+| MO-002 | P0 | 配置目录位置 | HOME 等指向临时目录 | 调用 Locate() | ConfigDir 为 UserConfigDir/DeskLink/moonlight | 与预计一致 | Pass | TestLocateBuildsConfigDirUnderUserConfigDir（`moonlight_test.go`） |
+| MO-003 | P0 | 按平台默认位置查找与找不到 | 注入系统名、环境变量与文件检查 | macOS 与 Windows 存在、不存在，Windows 缺 ProgramFiles，Linux | 存在返回默认路径；其余返回 ErrMoonlightNotFound | 与预计一致 | Pass | TestLocateBinaryInPlatformDefaults（`moonlight_test.go`） |
+| MO-004 | P1 | 环境变量优先于默认位置 | 环境变量非空且默认位置不存在 | 调用 locateBinaryIn | 返回环境变量值 | 与预计一致 | Pass | TestLocateBinaryInPrefersEnvOverDefault（`moonlight_test.go`） |
+| MO-005 | P0 | EnsureConfigDir 写出 portable.dat | 配置目录不存在 | 连续调用两次 | 目录与空文件 portable.dat 存在，重复调用不报错 | 与预计一致 | Pass | TestEnsureConfigDirWritesEmptyPortableFile（`moonlight_test.go`） |
+| MO-006 | P1 | EnsureConfigDir 目录不可创建 | 配置目录的父路径是普通文件 | 调用 EnsureConfigDir | 返回错误 | 与预计一致 | Pass | TestEnsureConfigDirFailsWhenParentIsFile（`moonlight_test.go`） |
+| MO-007 | P0 | pair 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Pair(地址 127.0.0.1:47989，PIN 4821) | 参数为 pair、地址、--pin、4821，工作目录为配置目录，portable.dat 已写出 | 与预计一致 | Pass | TestPairPassesArgumentsAndRunsInConfigDir（`moonlight_test.go`） |
+| MO-008 | P0 | pair 失败且不泄露 PIN | 假 Moonlight 退出码 1 并输出含 PIN 的文本 | Pair | 返回 ErrPairFailed，含退出码，错误信息不含 PIN，保留其余输出 | 与预计一致 | Pass | TestPairReturnsErrPairFailedWithoutLeakingPin（`moonlight_test.go`） |
+| MO-009 | P0 | pair 启动失败 | 可执行文件不存在 | Pair | 返回 ErrStreamLaunchFailed，错误信息不含 PIN | 与预计一致 | Pass | TestPairReturnsLaunchFailedWhenBinaryMissing（`moonlight_test.go`） |
+| MO-010 | P1 | pair 被取消 | 假 Moonlight 一直不退出，ctx 200 毫秒超时 | Pair | 返回 context.DeadlineExceeded 并终止进程 | 与预计一致 | Pass | TestPairStopsWhenContextCanceled（`moonlight_test.go`） |
+| MO-011 | P0 | stream 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Stream(地址，DefaultAppName) | 参数为 stream、地址、Desktop，工作目录为配置目录 | 与预计一致 | Pass | TestStreamPassesArgumentsAndRunsInConfigDir（`process_test.go`） |
+| MO-012 | P0 | stream exec 失败 | 可执行文件不存在 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenBinaryMissing（`process_test.go`） |
+| MO-013 | P0 | stream 观察期内非零退出 | 假 Moonlight 立即以退出码 3 退出 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenExitsNonZeroWithinGrace（`process_test.go`） |
+| MO-014 | P1 | stream 观察期内零退出 | 假 Moonlight 立即以退出码 0 退出 | Stream 后 Wait | Stream 不报错，Wait 返回 nil | 与预计一致 | Pass | TestStreamAcceptsZeroExitWithinGrace（`process_test.go`） |
+| MO-015 | P1 | 观察期之后的非零退出不算启动失败 | 假 Moonlight 运行 600 毫秒后以退出码 3 退出 | Stream 后 Wait | Stream 成功，Wait 返回 ExitError 且退出码为 3 | 与预计一致 | Pass | TestStreamIgnoresNonZeroExitAfterGrace（`process_test.go`） |
+| MO-016 | P1 | 观察期内取消 | 假 Moonlight 一直不退出，观察期 5 秒，ctx 200 毫秒超时 | Stream | 返回 context.DeadlineExceeded，进程被终止 | 与预计一致 | Pass | TestStreamStopsWhenContextCanceledDuringGrace（`process_test.go`） |
+| MO-017 | P0 | Stop 终止进程 | 假 Moonlight 一直不退出，另一个 goroutine 在 Wait | Stop | Wait 返回 nil，进程已退出，再次 Stop 不报错 | 与预计一致 | Pass | TestStopTerminatesRunningProcess（`process_test.go`） |
+| MO-018 | P1 | Stop 强制结束忽略 SIGTERM 的进程 | 假 Moonlight 忽略 SIGTERM | Stop | 等待结束时长后强制结束，进程非成功退出（Windows 跳过） | 与预计一致 | Pass | TestStopKillsProcessThatIgnoresTerminate（`process_test.go`） |
+| MO-019 | P2 | 进程已退出后 Stop | 进程已正常退出 | Stop | 立即返回 nil | 与预计一致 | Pass | TestStopAfterProcessExitedReturnsImmediately（`process_test.go`） |
+| MO-020 | P2 | 默认观察时长与应用名 | - | NewLauncher | 观察时长 3 秒，DefaultAppName 为 Desktop | 与预计一致 | Pass | TestLauncherDefaultsMatchSpecification（`process_test.go`） |
+| CN-001 | P0 | 未配对时四步进度顺序 | 假服务端 is_paired 为 false，PIN 4821 | Connect | 进度依次为检查网络、验证身份、配对、启动画面；Pair 参数为地址与 PIN，Stream 参数为地址与 Desktop；PairDevice 调用 1 次，未调用 EndConnection | 与预计一致 | Pass | TestConnectReportsFourStagesInOrderWhenUnpaired（`connector_test.go`） |
+| CN-002 | P0 | 已配对跳过配对阶段 | 假服务端 is_paired 为 true | Connect | 进度为检查网络、验证身份、启动画面；不调用 Moonlight pair 与 PairDevice | 与预计一致 | Pass | TestConnectSkipsPairingWhenAlreadyPaired（`connector_test.go`） |
+| CN-003 | P2 | 进度回调为 nil | - | Connect(report 为 nil) | 不 panic，连接成功 | 与预计一致 | Pass | TestConnectAcceptsNilReporter（`connector_test.go`） |
+| CN-004 | P0 | Moonlight 配对失败取消 PairDevice | Moonlight pair 返回 ErrPairFailed，PairDevice 阻塞到 ctx 结束 | Connect | PairDevice 的 ctx 被取消；返回配对阶段的 ConnectError；EndConnection 调用 1 次；不调用 Stream | 与预计一致 | Pass | TestConnectCancelsPairDeviceAndEndsConnectionWhenMoonlightPairFails（`connector_test.go`） |
+| CN-005 | P0 | PairDevice 失败取消 Moonlight 配对 | PairDevice 返回 PAIRING_TIMEOUT 详情，Moonlight pair 阻塞到 ctx 结束 | Connect | Moonlight 配对的 ctx 被取消；原因为配对超时；EndConnection 调用 1 次 | 与预计一致 | Pass | TestConnectCancelsMoonlightPairAndEndsConnectionWhenPairDeviceFails（`connector_test.go`） |
+| CN-006 | P0 | 配对需要两侧都成功 | PairDevice 暂不返回 | Connect | PairDevice 返回前不调用 Stream；放行后连接成功 | 与预计一致 | Pass | TestConnectRequiresBothPairingSidesToSucceed（`connector_test.go`） |
+| CN-007 | P0 | 配对总时长上限 | 总时长设为 100 毫秒，两侧都阻塞 | Connect | 返回配对阶段的配对超时；EndConnection 调用 1 次 | 与预计一致 | Pass | TestConnectReturnsPairingTimeoutWhenDeadlineExceeded（`connector_test.go`） |
+| CN-008 | P1 | 默认配对上限为 70 秒 | - | New | pairingTimeout 为 70 秒 | 与预计一致 | Pass | TestPairingTimeoutDefaultIsSeventySeconds（`connector_test.go`） |
+| CN-009 | P0 | ConnectDevice 失败的六种原因 | ConnectDevice 返回带 ConnectFailure 详情的错误 | 离线、关闭被控、账号不一致、正被控、缺权限、配对超时 | Stage、Reason 与文案逐条匹配 PRD 表；EndConnection 各调用 1 次 | 与预计一致 | Pass | TestConnectMapsConnectDeviceFailuresToMessages（`connector_test.go`） |
+| CN-010 | P0 | Moonlight 启动失败文案 | Stream 返回 ErrStreamLaunchFailed | Connect | 启动画面阶段，文案为画面组件启动失败；EndConnection 调用 1 次 | 与预计一致 | Pass | TestConnectReturnsLaunchFailedMessageWhenStreamFails（`connector_test.go`） |
+| CN-011 | P1 | 设备名取自 ConnectDevice 响应 | 响应 device_name 为办公室电脑，PairDevice 返回正被控 | Connect | 文案为 办公室电脑 正在被 客厅电脑 控制 | 与预计一致 | Pass | TestConnectUsesDeviceNameFromResponseWhenPairDeviceFails（`connector_test.go`） |
+| CN-012 | P1 | 响应没有设备名时用设备 ID | 响应 device_name 为空，PairDevice 返回关闭被控 | Connect | 文案中的设备名为 device_id | 与预计一致 | Pass | TestConnectUsesDeviceIDWhenResponseHasNoDeviceName（`connector_test.go`） |
+| CN-013 | P1 | 错误没有详情 | ConnectDevice 返回无详情的 Unavailable | Connect | 原因为未知，文案为连接失败请重试；EndConnection 调用 1 次 | 与预计一致 | Pass | TestConnectReturnsUnknownReasonWhenErrorHasNoDetail（`connector_test.go`） |
+| CN-014 | P1 | 调用方取消 | ConnectDevice 期间取消 ctx | Connect | 返回包装 context.Canceled 的普通错误，不是 ConnectError；仍调用 EndConnection | 与预计一致 | Pass | TestConnectReturnsCancelErrorWhenContextCanceled（`connector_test.go`） |
+| CN-015 | P0 | Moonlight 退出后清理 | 连接成功，Moonlight 运行中 | Wait | 退出前 Wait 不返回、不调用 EndConnection；退出后调用 EndConnection 1 次且设备 ID 正确 | 与预计一致 | Pass | TestWaitEndsConnectionAfterMoonlightExits（`connector_test.go`） |
+| CN-016 | P1 | Wait 合并进程与清理错误 | 进程退出错误与 EndConnection 错误同时存在 | Wait | 返回错误同时包含两者 | 与预计一致 | Pass | TestWaitReturnsProcessAndEndConnectionErrors（`connector_test.go`） |
+| CN-017 | P0 | Stop 终止并清理 | 连接成功 | 连续调用 Stop 两次 | 进程被终止，EndConnection 只调用 1 次 | 与预计一致 | Pass | TestStopTerminatesMoonlightAndEndsConnectionOnce（`connector_test.go`） |
+| CN-018 | P1 | Wait 与 Stop 并发 | Wait 在等待 | 同时调用 Stop | Wait 返回 nil，EndConnection 只调用 1 次 | 与预计一致 | Pass | TestWaitAndStopTogetherEndConnectionOnce（`connector_test.go`） |
+| CN-019 | P1 | 适配器 Stream 失败返回 nil 句柄 | 可执行文件不存在 | NewMoonlightRunner(...).Stream | 返回 ErrStreamLaunchFailed，句柄接口值为 nil | 与预计一致 | Pass | TestMoonlightRunnerReturnsNilHandleWhenStreamFails（`connector_test.go`） |
+| CN-020 | P2 | 步骤名称 | - | Stage.String() | 依次为检查网络、验证身份、配对、启动画面 | 与预计一致 | Pass | TestStageStringsMatchProgressNames（`connector_test.go`） |
+| FL-001 | P0 | 失败文案对照 PRD 表 | - | 七种原因、补充的配对被拒绝、未知原因与正被控无名称 | 文案逐条与文案表一致 | 与预计一致 | Pass | TestBuildFailureMessageMatchesPRDTable（`failure_test.go`） |
+| FL-002 | P0 | 解析 ConnectFailure 详情 | 错误被外层包装 | parseConnectFailure | 取得原因与 busy_client_name | 与预计一致 | Pass | TestParseConnectFailureReadsDetailFromWrappedError（`failure_test.go`） |
+| FL-003 | P1 | 忽略无关错误 | 普通错误、带其他类型详情的 connect 错误、nil | parseConnectFailure | 返回 nil | 与预计一致 | Pass | TestParseConnectFailureIgnoresOtherErrors（`failure_test.go`） |
+| FL-004 | P1 | 接口原因转换 | - | convertReason | 六个取值与未指定都转换到对应 Reason | 与预计一致 | Pass | TestConvertReasonMapsEveryReason（`failure_test.go`） |
+| FL-005 | P2 | 已是 ConnectError 的错误不重复包装 | 错误链里已有 ConnectError | newConnectError | 返回原来的 ConnectError | 与预计一致 | Pass | TestNewConnectErrorKeepsExistingConnectError（`failure_test.go`） |
+| FL-006 | P2 | ConnectError 保留底层错误 | - | errors.Is 与 Error() | 能匹配底层错误，Error() 等于文案 | 与预计一致 | Pass | TestConnectErrorUnwrapsCause（`failure_test.go`） |

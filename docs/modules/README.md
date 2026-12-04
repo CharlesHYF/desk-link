@@ -4,7 +4,7 @@
 ```text
 docs/modules/
   README.md
-  desktop/        apps/desktop 的模块文档(overview.md)
+  desktop/        apps/desktop 的模块文档(overview.md、moonlight.md)
   host-service/   apps/host-service 的模块文档(overview.md、pairing.md)
   installer/      apps/installer 的模块文档(overview.md)
   core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md；localapi 见 proto/local-api.md)

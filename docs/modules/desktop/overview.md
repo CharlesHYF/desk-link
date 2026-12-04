@@ -14,6 +14,9 @@
 apps/desktop/
   assets.go               内嵌 frontend/dist，供 Go 入口读取
   cmd/desklink/main.go    Wails 应用入口，创建 1200 x 780 主窗口
+  cmd/desklink-connect/   无界面控制端连接命令，用于真机实测
+  internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
+  internal/connector/     四步连接流程、失败文案与会话结束清理
   frontend/
     src/
       assets/             品牌图标、字体与许可文件
@@ -102,7 +105,11 @@ main.ts
 
 Go 入口用 `go:embed` 内嵌 `frontend/dist`，编译前必须先执行 `npm run build`。
 
+## Moonlight 管理与连接流程
+Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面尚未接入，当前通过 `desklink-connect` 命令实测。
+
 ## 后续任务
+- 界面数据源接入 `internal/connector`，用四步进度与失败文案替换模拟的连接过程
 - 用 Wails 原生窗口替换 Shell 中模拟的窗口外框与红绿灯
 - `prototypeState` 改为按业务拆分的界面状态，去掉原型阶段的 `viewState` 等模拟字段
 - 实现调用本机 desk-link 服务的 `DeskDataSource`
