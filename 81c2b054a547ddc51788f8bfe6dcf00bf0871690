@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1",
+ "verified_sha": "81c2b054a547ddc51788f8bfe6dcf00bf0871690",
+ "base_sha": "b9cf2f472737bb1e302338414f3cb1b669c96f19",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fa73476a-aabd-4025-a587-cb36c12f8a05",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:rpc-api:S1:81c2b054a547",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "8346c78f4fd8f1f28b0a4f9f7d1393f2c7c3cb136e93b0643ed851a838a28b96",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-861484735/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git show --stat HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "63dfb6fb0c13795a17882823f19658cc19cfdba658870dc8abac431d9da4758d",
+   "output_tail": "    且报告行与不适用段之间缺少空行。\n    修复：删除过期行，保留端口转发的不适用段落并补空行。\n    新增回归测试 stress_readme_test.go 与用例说明，修复前会失败。\n\n .../internal/daemon/stress_readme_test.go          | 37 ++++++++++++++++++++++\n .../regression/stress_readme_test_cases.md         | 12 +++++++\n test_cases/stress/README.md                        |  1 -\n 3 files changed, 49 insertions(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "git diff b9cf2f472737bb1e302338414f3cb1b669c96f19..81c2b054a547ddc51788f8bfe6dcf00bf0871690 -- docs/modules/core/ports.md packages/core/ports/ports.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "797a83517524804587b5c97703b4e41aeadfe7b56f59ef6638c3da68917c4f6a",
+   "output_tail": "+++ b/packages/core/ports/ports.go\n@@ -118,3 +118,6 @@ func SelectPortSetFrom(previousBase int, candidateBases []int, isFree func(PortS\n \n \treturn PortSet{}, ErrNoFreePortSet\n }\n+\n+// RemoteAPIPort 是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，避开 Sunshine 标准端口组。\n+const RemoteAPIPort = 47980"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "42be8e7d3827bc670b591effd69e632821f485bf83895c153115899f62fb426c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3663814007/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git show --remerge-diff f9446bc",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a316200d210b68c0d8519f0cf0074704369068d7193928ef212b3f081c293319",
+   "output_tail": "-单元测试在 `packages/core/ports/ports_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`。\n+单元测试在 `packages/core/ports/*_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`。\n \n ## RemoteAPIPort\n `ports.RemoteAPIPort`（47980）是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，固定不随 Sunshine 基准端口变化，控制端与手机端按这个端口连接。它不在 Sunshine 的端口组（TCP 47984、47989、47990、48010，UDP 47998 至 48000）内，也不在候选基准端口 48989 起的范围内。\n-=======\n-单元测试在 `packages/core/ports/*_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`。\n->>>>>>> b9cf2f4 (feat(core): 新增被控端 tailnet 转发与控制端弹性回环转发 (#6))"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as probe; probe.test_pre_fix_readme_has_stale_line(); probe.test_pre_fix_missing_blank_line_detectable(); probe.test_r03_loop_matches_some_line()\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "79a9120fa8cc686d9bffcf91b4ea67673b3b85bffc04dda2480f5aca68944340",
+   "output_tail": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as probe; probe.test_pre_fix_readme_has_stale_line(); probe.test_pre_fix_missing_blank_line_detectable(); probe.test_r03_loop_matches_some_line()\n                                                                                                                                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/rpc-api/_review-S1-verify-2-81c2b054/verify_probe/test_probe_verify.py\", line 28, in test_r03_loop_matches_some_line\n    assert matched_count > 0, \"HEAD 中没有以'压测：不适用'开头的行，R-03 断言为死代码\"\n           ^^^^^^^^^^^^^^^^^\nAssertionError: HEAD 中没有以'压测：不适用'开头的行，R-03 断言为死代码"
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/ -run TestStressReadme -count=1 -v",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/stress_readme_test.go",
+   "line": 28,
+   "description": "R-03 的空行断言循环在修复后从不执行：HEAD 的 README 里没有任何一行以'压测：不适用'开头（剩下的那段不适用说明以'端口转发'开头），所以循环体里的 require.Empty 是死代码。循环内的 require.NotEmpty(t, line) 也是空断言，因为 HasPrefix 已经保证 line 非空。回归测试真正起作用的只有两条 NotContains。以后如果再出现'压测：不适用'开头但缺空行的段落，可以检出；但用例文档 R-03 说'不适用段落前一行为空行'，对当前文档并没有验证任何东西。",
+   "evidence": "探测函数 test_r03_loop_matches_some_line 失败，输出 'HEAD 中没有以'压测：不适用'开头的行，R-03 断言为死代码'；test_pre_fix_missing_blank_line_detectable 通过，说明修复前 f9446bc 的缺空行问题能被检出"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/stress_readme_test.go",
+   "line": 16,
+   "description": "测试函数上方的注释写的是历史 Bug（'合并冲突曾把...带回压测文档'），AGENTS.md 第 6 节要求删除历史 Bug 注释，应改成说明测试校验了什么。另外，在 daemon 包里用 Go 测试校验 test_cases 下的 Markdown 文档，归属不太合适。",
+   "evidence": "stress_readme_test.go:16 '// 合并冲突曾把已删除的\"服务没有对外接口\"说明带回压测文档'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 173,
+   "description": "冲突文件 ports.md 的解决方式正确：保留了 main 的 '*_test.go' 测试说明和 T1 的 RemoteAPIPort 段落，没有残留冲突标记。但文档声称 47980 不和 Sunshine 端口组及候选基准范围重叠，这一点没有任何单元测试覆盖；同时文档没有提到控制端回环候选范围（49984 到 51910）。按现有数值核对不重叠，所以不影响正确性。",
+   "evidence": "git show --remerge-diff f9446bc 只显示 ports.md 测试小节的冲突，解决结果与 main 一致；grep RemoteAPIPort 在任何 *_test.go 中都没有命中"
+  }
+ ],
+ "created_at": "2026-12-04T19:09:28Z"
+}
