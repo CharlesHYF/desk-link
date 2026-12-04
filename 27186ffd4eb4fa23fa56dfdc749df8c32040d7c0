@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "27186ffd4eb4fa23fa56dfdc749df8c32040d7c0",
+ "base_sha": "5dc73c144b02aabdec76665bb84cf19adfdff151",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:d99a664f-d183-4bbf-8236-6125b6b7c761",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:tailnet-node:T1:27186ffd4eb4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e39ab672c39424ba86f1b5b50197be5f1945b26c8dea51846fe8088fda2102fa",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3841671782/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "51315a2f610846971d8fd4951cedfacc1494fbe3cabd86126aeb602063a60524",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4088441734/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat 5dc73c144b02aabdec76665bb84cf19adfdff151..27186ffd4eb4fa23fa56dfdc749df8c32040d7c0",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e9d8020a8419e3cad3a58c060b39fd172087e3bb41ea72d451e091adaa3c2fe0",
+   "output_tail": " packages/core/tailnet/state_test.go               |  82 +++++++\n packages/core/tailnet/tailnet.go                  | 254 +++++++++++++++++++++\n packages/core/tailnet/tailnet_test.go             | 266 ++++++++++++++++++++++\n packages/core/tailnet/tsnet_backend.go            | 147 ++++++++++++\n packages/core/tailnet/tsnet_backend_test.go       | 120 ++++++++++\n test_cases/core/unit/tailnet_test_cases.md        |  52 +++++\n test_cases/host-service/unit/daemon_test_cases.md |  15 +-\n 31 files changed, 3605 insertions(+), 37 deletions(-)"
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/tailnet/tsnet_backend.go",
+   "line": 50,
+   "description": "newTSNetServer 没有设置 tsnet.Server.UserLogf。tsnet v1.102.4 在 UserLogf 为 nil 时用 log.Printf 输出(tsnet/tsnet.go:1104-1114)，printAuthURLLoop 在 NeedsLogin 状态下每 5 秒打印一次完整登录链接(tsnet/tsnet.go:1143-1145)。host-service 的 slog 与标准库 log 都写到 stderr(cmd/desk-link/main.go:18)，所以带一次性凭据的登录链接会反复写进服务日志。这违反 PRD 第 4 章'日志里不出现...令牌'，也与 daemon.go 的 logTailnetEvents 注释、docs/modules/core/tailnet.md:101 和 docs/modules/host-service/overview.md:50 中'登录链接不写入日志'的说法矛盾。daemon_test 的 TestRunLogsTailnetStateWithoutLoginURL 只检查了 slog，没有覆盖这条输出路径。修复方式：把 UserLogf 设为过滤或丢弃登录链接的 logger，并补一条用测试控制服务器跑真实后端的测试。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_server_user_logf_is_set 失败：'PROBE: tsnet.Server.UserLogf 为 nil'；test_auth_url_not_in_standard_log 失败：用 testcontrol(RequireAuth) 启动真实 NewTSNetNode，标准日志中捕获到 '2026/12/04 14:22:28 To start this tsnet server, restart with TS_AUTHKEY set, or go to: http://127.0.0.1:64375/auth/5fac495e34cf599d2eae'，与 GetStatus 返回的 AuthURL 相同"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/tailnet/tailnet.go",
+   "line": 96,
+   "description": "Node.Stop 之后可以再次调用 Start：Start 返回 nil 并把 isStarted 置为 true，但 tsnet.Server 在 Close 之后不能重启，LocalClient 已关闭，之后所有操作都会失败。正确做法是在 Stop 后拒绝再次 Start(返回明确错误)，或者重新创建后端，并在文档中写明。目前 daemon 不会重启节点，暂不影响现有流程。",
+   "evidence": "探测 test_restart_after_stop 失败：'restart Start err=<nil>'，随后 GetStatus 返回 'use of closed network connection'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/tailnet.md",
+   "line": 89,
+   "description": "文档写的是 TestDisableLogUploadStopsLogtailBuffering 做了对照验证('不调用 Disable 时 3 条日志被写入缓冲区')，提交信息也这么写，但测试只覆盖调用 Disable 之后写入 0 条，没有不调用 Disable 的对照组。logtail.Disable 是进程级、不可撤销的开关，同一进程内也做不出这个对照。文档和提交信息对测试内容的描述与实际不符。",
+   "evidence": "packages/core/tailnet/tsnet_backend_test.go:85-110 只断言 writeCount==0 与 requestCount==0，全文件没有写入 3 条的断言"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 76,
+   "description": "tailnet 状态事件流中断后(channel 关闭)，logTailnetEvents 只会等到 ctx 取消，不会重新订阅。服务继续运行，但之后的状态变化不再记录，也没有任何告警。",
+   "evidence": "代码阅读：事件 channel 关闭后的分支只执行 <-ctx.Done() 然后 return；TestRunWaitsForCancelWhenEventStreamEnds 断言的正是这种行为"
+  }
+ ],
+ "created_at": "2026-12-04T06:24:31Z"
+}
