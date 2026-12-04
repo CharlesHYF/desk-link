@@ -160,6 +160,19 @@ func TestSelectPortSet(t *testing.T) {
 	}
 }
 
+func TestSelectPortSetFromUsesGivenCandidates(t *testing.T) {
+	isFree := func(set PortSet) bool {
+		return set.Base != 50089
+	}
+
+	got, err := SelectPortSetFrom(0, []int{50089, 50189}, isFree)
+	require.NoError(t, err)
+	assert.Equal(t, 50189, got.Base)
+
+	_, err = SelectPortSetFrom(0, []int{50089}, isFree)
+	require.ErrorIs(t, err, ErrNoFreePortSet)
+}
+
 // busyRange 返回从 first 到 last（含）按 CandidateStep 递增的基准端口。
 func busyRange(first int, last int) []int {
 	bases := make([]int, 0)
