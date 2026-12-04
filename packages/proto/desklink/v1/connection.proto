@@ -1,0 +1,87 @@
+// 控制端本机的连接编排接口，供桌面界面发起连接、配对与断开
+// 创建日期：2026-12-05
+// 修改日期：2026-12-05
+
+syntax = "proto3";
+
+package desklink.v1;
+
+import "desklink/v1/session.proto";
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// ConnectionService 只在控制端本机回环地址上监听，与 LocalService 共用本机访问令牌。
+service ConnectionService {
+  // ConnectDevice 向被控端申请会话并准备本机回环转发，返回 Moonlight 应连接的地址。
+  // 失败时以 ConnectFailure 作为 connect 错误详情返回。
+  rpc ConnectDevice(ConnectDeviceRequest) returns (ConnectDeviceResponse);
+  // PairDevice 把 ConnectDevice 生成的 PIN 交给被控端，由被控端代为提交给 Sunshine。
+  rpc PairDevice(PairDeviceRequest) returns (PairDeviceResponse);
+  // EndConnection 结束与指定设备的连接并释放本机回环转发，重复调用或没有连接时也成功。
+  rpc EndConnection(EndConnectionRequest) returns (EndConnectionResponse);
+  // ForgetPairing 删除本机保存的指定设备配对记录，下次连接需要重新配对。
+  rpc ForgetPairing(ForgetPairingRequest) returns (ForgetPairingResponse);
+}
+
+// ConnectFailureReason 是连接失败的原因，界面按它显示对应提示。
+enum ConnectFailureReason {
+  CONNECT_FAILURE_REASON_UNSPECIFIED = 0;
+  // 对端设备不在线
+  CONNECT_FAILURE_REASON_PEER_OFFLINE = 1;
+  // 被控端没有开启允许被远程控制
+  CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED = 2;
+  // 两台设备不属于同一个 Tailscale 账号
+  CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH = 3;
+  // 被控端已有其他控制端在使用
+  CONNECT_FAILURE_REASON_PEER_BUSY = 4;
+  // 被控端缺少串流所需的系统权限
+  CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING = 5;
+  // 配对 PIN 在时限内没有完成配对
+  CONNECT_FAILURE_REASON_PAIRING_TIMEOUT = 6;
+}
+
+// ConnectFailure 以 connect 错误详情返回，附在 ConnectDevice 与 PairDevice 的失败错误上。
+message ConnectFailure {
+  ConnectFailureReason reason = 1;
+  // 仅 reason 为 PEER_BUSY 时有值，是占用被控端的控制端名称
+  string busy_client_name = 2;
+}
+
+message ConnectDeviceRequest {
+  // 对端设备 ID，取 Tailscale StableNodeID
+  string device_id = 1;
+  QualityPreset quality_preset = 2;
+}
+
+message ConnectDeviceResponse {
+  string session_id = 1;
+  // 形如 127.0.0.1:<回环基准端口>，Moonlight 连接这个地址
+  string moonlight_address = 2;
+  uint32 loopback_base_port = 3;
+  // 复用了同一设备已有的回环转发
+  bool is_loopback_reused = 4;
+  // 本机与该设备已经配对过
+  bool is_paired = 5;
+  // 仅 is_paired 为 false 时有值，是 4 位数字，输入 Moonlight 的配对界面
+  string pairing_pin = 6;
+  string device_name = 7;
+  string certificate_fingerprint = 8;
+}
+
+message PairDeviceRequest {
+  string device_id = 1;
+}
+
+message PairDeviceResponse {}
+
+message EndConnectionRequest {
+  string device_id = 1;
+}
+
+message EndConnectionResponse {}
+
+message ForgetPairingRequest {
+  string device_id = 1;
+}
+
+message ForgetPairingResponse {}

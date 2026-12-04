@@ -98,3 +98,9 @@ message HeartbeatResponse {
   // 会话租约时间，控制端应在该时间的三分之一内再次发送心跳
   uint32 lease_seconds = 1;
 }
+
+// SessionBusyDetail 是被控端已有会话时的错误详情，以 connect 错误详情附在 Aborted 错误上。
+message SessionBusyDetail {
+  // 占用被控端的控制端名称
+  string active_client_name = 1;
+}
