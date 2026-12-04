@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "ef17d9b94430b2431d4e18aab7cab0560fec0e0a",
+ "base_sha": "cb7c44e89913495ddb38a97e0d193d14ea440821",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:7b5e25eb-1aef-4005-9463-c57210999ea2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:project-foundation:T1:ef17d9b94430",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "c95a74c57efbb5f19c6a9d4b81c4bc5b4f1da1df356fcba341c1e4a23fe24ca3",
+  "output_tail": "[OK] 测试执行完毕(实际执行 6 类)。\nnpm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation\nnpm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+ },
+ "commands": [
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a91d670d962b2512446ea5e6a9b893e411915867bf18fcce94d86bdb31ca2b0",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd /tmp/dlprobe.b5Fh && make lint",
+   "claimed_exit": 2,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/dlprobe.b5Fh && make proto-check",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as m\nfor name in ['test_standard_base_not_reused','test_overlapping_previous_not_reused','test_nil_is_free_no_panic']:\n    try:\n        getattr(m,name)(); print(name,'PASS')\n    except AssertionError as error:\n        print(name,'FAIL', [line for line in str(error).splitlines() if 'PROBE' in line or 'panic' in line][:2])\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f748c0b1c7e3671a7c898fd9b83bd4d19ff76cda4597456c07923664e8770644",
+   "output_tail": "test_standard_base_not_reused FAIL ['    probe_test.go:12: PROBE: 上次记录为 StandardBase 时被沿用 47989']\ntest_overlapping_previous_not_reused FAIL ['    probe_test.go:23: PROBE: 非候选基准 48999 被沿用']\ntest_nil_is_free_no_panic FAIL ['    probe_test.go:30: PROBE: isFree 为 nil 时 panic: runtime error: invalid memory address or nil pointer dereference']"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "AGENTS.md",
+   "line": 246,
+   "description": "AGENTS.md section 10, the README and both module docs name docs/prd.md, docs/decisions.md and docs/notes.md as the requirement source, the decision record and the research log. None of these three files is in the commit, and none exists in the main repo checkout either. The rule \"需求以 docs/prd.md 为准\" cannot be followed, and the module docs' requirement sources (prd 3.13, notes) cannot be traced. Agents that follow AGENTS.md will be pointed at files that do not exist.",
+   "evidence": "git ls-files | grep -E '^(docs|\\.github)/' lists only docs/ch-ui-changes.md, docs/modules/README.md, docs/modules/core/ports.md and docs/modules/desktop/overview.md. ls /Library/CodeProject/desk-link/docs returns No such file or directory. References: README.md:55, docs/modules/core/ports.md:7, docs/modules/desktop/overview.md:7, AGENTS.md:278."
+  },
+  {
+   "severity": "blocking",
+   "file": "docs/modules/README.md",
+   "line": 8,
+   "description": "The AGENTS.md section 8 change-type gate says every new module or feature must have a module doc. Only desktop and core/ports have one. apps/host-service, apps/installer and packages/proto (which defines the public RPC interface HostInfoService with GetHostInfo and WatchHostInfo) have none. docs/modules/README.md:8-9 lists host-service/ and installer/ directories that do not exist, so the documented directory layout does not match the repo.",
+   "evidence": "ls docs/modules/* shows only core/ports.md and desktop/overview.md. packages/proto/desklink/v1/host_info.proto:13-17 defines the service, but no doc describes its inputs, outputs or error cases."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/ports.go",
+   "line": 80,
+   "description": "SelectPortSet reuses any in-range previousBase, including StandardBase 47989 and non-candidate values whose port group overlaps the candidates (for example 48999). The module doc says the host does not use 47989 so it stays free for the user's own Sunshine. A leftover config value would break that rule, and the existing tests do not cover the case.",
+   "evidence": "verify_probe/test_probe_verify.py: test_standard_base_not_reused FAIL 'PROBE: 上次记录为 StandardBase 时被沿用 47989'; test_overlapping_previous_not_reused FAIL 'PROBE: 非候选基准 48999 被沿用'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/ports.go",
+   "line": 79,
+   "description": "Passing a nil isFree makes SelectPortSet panic with a nil pointer dereference. The doc says the argument must not be nil, but the function neither checks this nor returns an error.",
+   "evidence": "verify_probe/test_probe_verify.py: test_nil_is_free_no_panic FAIL 'PROBE: isFree 为 nil 时 panic: runtime error: invalid memory address or nil pointer dereference'"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 42,
+   "description": "The comment says trunk and PRs get a full lint scan, but the code runs an incremental scan for PRs (--changed base.sha), so comment and behaviour disagree. Also, on the first push of a new branch, github.event.before is all zeros, so commit-scan's git log range fails and it falls back to checking only the last commit.",
+   "evidence": "verify.yml:42 comment '主干与 PR 走全量' vs verify.yml:44 'args=--changed ${{ github.event.pull_request.base.sha }}'"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/test.sh",
+   "line": 38,
+   "description": "If golangci-lint is not installed locally, test.sh skips the Go static check and make verify still passes. The task defines make verify as including golangci-lint, so the local gate is weaker than specified and only CI enforces it.",
+   "evidence": "scripts/test.sh:33-39 prints '[SKIP] 本机未安装 golangci-lint' and continues. On this machine golangci-lint is installed and reported 0 issues."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/host_info.proto",
+   "line": 13,
+   "description": "The .proto file uses 2-space indentation, but .editorconfig does not exempt *.proto from its default Tab rule, so the config and the actual formatting disagree.",
+   "evidence": ".editorconfig [*] indent_style = tab, with no [*.proto] section. host_info.proto lines are indented with two spaces."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/utils/streamQuality.test.ts",
+   "line": 23,
+   "description": "The function name deviceById is not verb + noun, which violates the naming rule in AGENTS.md section 1. It should be something like getDeviceById.",
+   "evidence": "streamQuality.test.ts:23 function deviceById(id: string): DeskDevice"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ports.md",
+   "line": 3,
+   "description": "The module docs list the owner as Claude Opus 5.5, which works like AI attribution and conflicts with the spirit of the no-AI-co-authorship rule. It should name the project owner.",
+   "evidence": "docs/modules/core/ports.md:3 and docs/modules/desktop/overview.md:3 '负责人：Claude Opus 5.5'"
+  }
+ ],
+ "created_at": "2026-12-04T04:52:30Z"
+}
