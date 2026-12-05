@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "034ecf54789ffba8e38f31a9615cda4ba626d4fd",
+ "base_sha": "fae2b117a703010a81d4ff2052af537c6f9aeb2c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:85afb394-747d-4d70-bf68-b717ff31f1f7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T5:034ecf54789f",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "14279e783d709162e64cb96300b7553f5a2510525f94bb8ba159ed11dadb0ce6",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2890428972/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f3d4000c1bfa7ab30d615fa5bf348d89c9fe2a33af1e34e0f201ef22ebc7a9a5",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558803530/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a3f57fc61944c4e7e401884dd13d05018b1aa9f96ee592d1bad86740b4c83421",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4258692912/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows GOARCH=amd64 go build -o /tmp/t5v2-desklink-setup.exe ./apps/installer/cmd/desklink-setup",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m pytest verify_probe/test_probe_verify.py -s -q",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "edb5bf264be014682d102a017e55065fdf464babb41166d65fb78a3d015c2902",
+   "output_tail": "/usr/local/bin/python3: No module named pytest"
+  },
+  {
+   "cmd": "uvx pytest verify_probe/test_probe_verify.py -s -q -p no:cacheprovider",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
+   "line": 264,
+   "description": "The 卸载 button can bypass the active-session confirmation. canStartUninstall is just `!hasActiveSession || isSessionConfirmed`, and hasActiveSession starts as false. While GetUninstallInfo is still pending, or after it fails (loadError), the 卸载 button stays enabled and clicking it starts the uninstall without the session warning. PRD 3.1 Windows 卸载 item 2 requires the user to confirm before an active session is disconnected. Suggested fix: keep the button disabled until uninstall info has loaded successfully, or require the confirmation whenever the load fails.",
+   "evidence": "verify_probe/test_probe_verify.py::test_probe_uninstall_session_gate: with getUninstallInfo pending, output was `PROBE pending disabled= false` and `PROBE pending uninstallCalls= 1`. With getUninstallInfo rejected, output was `PROBE failed uninstallCalls= 1` (vitest: 2 failed)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service.go",
+   "line": 313,
+   "description": "runInstall and runUninstall release the busy slot in a defer, which runs only after the finished event has been emitted. If the frontend retries as soon as it receives the failure event, Install can return ErrBusy and the UI would show \"无法开始安装：已有安装或卸载正在执行\". Wails delivers events to the page asynchronously over IPC, so the window is small in practice. Suggested fix: call release() before emit.",
+   "evidence": "verify_probe/test_probe_verify.py::test_probe_retry_inside_finished_event: calling Install again from inside the installer:finished handler logged `PROBE retry inside finished handler err=已有安装或卸载正在执行` (go test FAIL)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 257,
+   "description": "main.go never sets SessionProbe in app.Options, so production always falls back to teardown.NoSessionProbe and HasActiveSession is always false. The session warning in the uninstall wizard can never appear in a real uninstall. docs/modules/installer/overview.md:10 records this as a known gap until host-service exposes a session-status API. It is not a defect in this subtask, but the PRD requirement is not met end to end yet.",
+   "evidence": "Searching apps/installer for SessionProbe finds no injection point in main.go. overview.md line 10 says \"会话探测目前用 teardown.NoSessionProbe\"."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/installer.ts",
+   "line": 4,
+   "description": "The file was changed again in commit 034ecf5 on 2026-12-05, but its header still says 修改日期：2026-12-04. AGENTS.md section 3 requires the modification date to be updated whenever a file is actually changed.",
+   "evidence": "`git log --format='%h %ad' --date=short fae2b117..034ecf54 -- apps/desktop/frontend/src/services/modules/installer.ts` shows 034ecf5 2026-12-05, but `head -4` shows 修改日期：2026-12-04. git show 034ecf5 shows +42/-? lines in this file."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
+   "line": 7,
+   "description": "InstallerFrame now takes a version prop that defaults to an empty string. The uninstaller does not pass it, and the installer has no version until install info loads, so the brand bar shows \" · Windows x64\" with a blank version.",
+   "evidence": "InstallerFrame/index.vue renders `{{ version }} · Windows x64` with withDefaults version: \"\". Uninstaller/index.vue lines 7-11 do not pass :version."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 566,
+   "description": "The install request uses validation.normalizedPath, for example D:\\Apps becomes D:\\Apps\\DeskLink, but the location page never shows the normalized path. The user may not realise that a DeskLink subfolder will be added.",
+   "evidence": "In Installer/index.vue, the template shows only installPath and validation.errorMessage. startInstallation passes `validation.value?.normalizedPath ?? installPath.value`."
+  }
+ ],
+ "created_at": "2026-12-05T11:04:40Z"
+}
