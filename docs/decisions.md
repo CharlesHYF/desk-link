@@ -70,5 +70,17 @@
 **理由**：设备主人授权按对用户最方便且可行的方式选择。查证结果是 Sunshine 的接口里没有显示器列表、显示模式与编码上限（见 notes.md T20），只能从别处取。用户完全无感：不需要手动填写或测速。编码格式以 Sunshine 自己的判断为准，提供的选项一定是串流时真能用的。编码上限由 Sunshine 用同一套编码器试出来，比按显卡型号查表更准，也不用维护型号表。
 **放弃的方案**：解析 Sunshine 日志里的显示器信息，格式不稳定，跨版本容易坏；按显卡型号与厂商文档查表，维护成本高，且覆盖不到虚拟机和少见显卡。
 
+## 16. Windows 安装器实现取舍（2026-12-06 补充）
+**选择**：
+- 离线包格式：`manifest.json` 加 `payload.zip`（deflate），清单逐文件记录大小与 SHA-256，由 `desklink-bundle` 组装后用 `go:embed` 内嵌进安装器；解压逐文件校验，校验不过即失败并回滚。
+- 安装目录名必须以 `DeskLink` 开头：用户选的目录名不符时自动追加 `DeskLink` 子目录。卸载、回滚与清理 `.backup` 删除目录前都核对 `IsOwnedDir`，保证不会误删用户自己的目录。
+- `uninstall.exe` 是安装器自身的副本，卸载时先复制到 `%TEMP%\DeskLink-Uninstall-<pid>.exe` 再用 `--uninstall --from-temp` 运行，使安装目录能被完整删除；临时副本登记为重启后删除。
+- 防火墙按程序放行，只建两条规则：`DeskLink Service`（desk-link.exe）与 `DeskLink Desktop`（desklink.exe）。Sunshine 只监听回环地址，不建规则；规则名以 `DeskLink` 开头，卸载只删这个前缀。
+- `ProgramData\DeskLink` 用保护型 DACL 只授权 SYSTEM 与管理员，不继承上级权限，因为目录里放 Sunshine 凭据与证书。
+- 活动会话探测暂用 `NoSessionProbe`（始终报告没有会话）：host-service 还没有暴露会话状态接口，接口就绪后替换，此前卸载确认页不会出现"有远程会话正在进行"的提示。
+**理由**：安装与卸载必须规范且不碰用户自己的 Sunshine、Tailscale、Moonlight（第 8 条）；离线打包保证安装过程不联网；其余几条都是为了让失败可回滚、卸载可删净。
+**代价**：安装包体积等于全部组件之和；`NoSessionProbe` 期间卸载会直接断开正在进行的远程会话；真实 Windows 系统调用尚未在真机端到端实跑（见 notes.md 待实测项）。
+**影响**：会话探测接入后改 `teardown.SessionProbe` 的生产实现并更新 `docs/modules/installer/teardown.md`；安装目录命名规则变更必须同步 `layout.IsOwnedDir` 与卸载校验。
+
 ## 待定：macOS 防窥路线
 预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。

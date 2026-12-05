@@ -6,7 +6,7 @@ test_cases/
   desktop/unit/         桌面前端单元测试用例
   host-service/unit/    desk-link 服务单元测试用例
   core/unit/            共享库单元测试用例
-  installer/            安装器暂无单元测试，见 docs/modules/installer/overview.md
+  installer/unit/       Windows 安装器单元测试用例(app、layout、payload、setup、teardown、winsys)
   proto/                接口定义暂无单元测试，见 docs/modules/proto/host-info.md
   stress/               压测脚本与报告，当前不适用，理由见 stress/README.md
 ```
