@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "1ecdb3339a903eb66324363e00807e82e158cc2a",
+ "base_sha": "e41d67dcb18cdda09e95cf36762f40ffc019395d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:460feb3c-9348-4ef7-bb7a-17eee7784ac3",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:frontend-deps-sync:T1:4dd6ce7e9f73"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e9646c0a366553f34785ed6be765b9b3e6027add50de9e85e9b843ea964947d3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078270204/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff e41d67dcb18cdda09e95cf36762f40ffc019395d..1ecdb3339a903eb66324363e00807e82e158cc2a --stat; git diff e41d67dcb18cdda09e95cf36762f40ffc019395d..1ecdb3339a903eb66324363e00807e82e158cc2a; git log --format='%H %an %s%n%b' e41d67dc..1ecdb33",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a57c406b999a21d7e84a4afb9284ae350c7d87389f815fc873cf9c328ae0c926",
+   "output_tail": "\n修复：记录 package-lock.json 的 SHA-256，摘要与已安装依赖不一致时执行 npm ci，一致时跳过。\n判断逻辑抽到 scripts/sync-frontend-deps.sh，npm ci 失败时退出且不写摘要，下次仍会重装。\n\n测试：apps/desktop/frontend/tests/scripts/syncFrontendDeps.test.ts 用假 npm 覆盖缺失、\n摘要不一致、无摘要文件、摘要一致、npm ci 失败、锁文件再次变化 6 种情况，\n用例说明见 test_cases/desktop/regression/frontend_deps_sync_test_cases.md。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-ci-local.log 2>&1; echo EXIT=$?; grep -n \"前端依赖\\|syncFrontendDeps\\|Test Files\\|Tests \\|NG\\|FAIL\" /tmp/review-ci-local.log | head -20",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "25f4d3db9071ab1037e8f77ab5b872bfb24ab0485394c7f64e4814a32055dee9",
+   "output_tail": "EXIT=0\n26:前端依赖与锁文件一致，跳过安装。\n40: ✓ tests/scripts/syncFrontendDeps.test.ts (7 tests) 2570ms\n48: Test Files  3 passed (3)\n49:      Tests  16 passed (16)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a36a8194561bf9936f4c81488cf010d8ce6c2304d2e1db1dc84eb659a3f63f1e",
+   "output_tail": "模拟 CI 先执行 npm ci 或 make frontend-install，再执行 test.sh 的场景 ... ok\ntest_vitest_detects_reverted_logic (__main__.SyncFrontendDepsProbe.test_vitest_detects_reverted_logic)\n把脚本改回只检查 node_modules 是否存在的旧逻辑，确认原测试会失败 ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.901s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 115,
+   "description": "CI 的 test job 在\"安装前端依赖\"这一步已经执行过一次 npm ci，但那一步不写摘要文件 node_modules/.desklink-lock-sha256。随后 scripts/test.sh 调用 sync-frontend-deps.sh 时找不到摘要，会再执行一次 npm ci，每次远端 CI 都要重复安装一遍。Makefile:43 的 make frontend-install 也一样，不写摘要，所以下一次 make verify 也会多装一次。结果仍然正确，只是浪费时间。建议去掉 workflow 里单独的安装步骤，或者让 frontend-install 改为调用 sync-frontend-deps.sh。",
+   "evidence": "探测测试 verify_probe/test_probe_pr.py::test_plain_npm_ci_without_stamp_triggers_second_install：node_modules 存在、没有摘要文件时，假 npm 被调用 1 次，测试通过。verify.yml:115-117 执行 `npm ci --no-audit --no-fund`，紧接着 verify.yml:119-120 执行 `bash scripts/test.sh`。"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/sync-frontend-deps.sh",
+   "line": 8,
+   "description": "脚本用 shasum 计算摘要。shasum 依赖 perl，在 macOS 和 ubuntu-latest 上都有；但在没有 perl 的精简 Linux 镜像里，set -e 会让脚本直接退出，报错信息也不直观。当前 CI 与本机环境不受影响，仅作提示。",
+   "evidence": "scripts/sync-frontend-deps.sh:8 `LOCK_HASH=\"$(shasum -a 256 \"${FRONTEND_DIR}/package-lock.json\" | cut -d' ' -f1)\"`"
+  }
+ ],
+ "created_at": "2026-12-05T20:16:13Z"
+}
