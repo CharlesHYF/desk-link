@@ -3,6 +3,7 @@ module github.com/CharlesHYF/desk-link/apps/installer
 go 1.26.0
 
 require (
+	github.com/CharlesHYF/desk-link/apps/desktop v0.0.0
 	github.com/go-ole/go-ole v1.3.0
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v3 v3.1.0
@@ -16,3 +17,5 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/term v0.46.0 // indirect
 )
+
+replace github.com/CharlesHYF/desk-link/apps/desktop => ../desktop

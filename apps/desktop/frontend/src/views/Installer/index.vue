@@ -1,5 +1,5 @@
 <!--
-Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
+Windows 安装向导：欢迎与许可、安装位置、安装进度、完成
 创建日期：2026-12-04
 修改日期：2026-12-04
 -->
@@ -8,6 +8,7 @@ Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
 		:steps="INSTALLER_STEPS"
 		:current="step"
 		:direction="direction"
+		:version="productVersion"
 	>
 		<template
 			v-if="step === 0"
@@ -18,17 +19,47 @@ Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
 				欢迎安装 DeskLink
 			</h2>
 
-			<p
-				class="desk-muted installer__text"
+			<ChAlert
+				v-if="loadError"
+				type="danger"
+				data-testid="load-error"
 			>
-				DeskLink 让你在自己的电脑之间远程控制。安装包已内置 Tailscale、Sunshine 和 Moonlight，全程无需联网。
-			</p>
+				{{ loadError }}
+			</ChAlert>
+
+			<div
+				class="installer__license"
+				data-testid="license-text"
+			>
+				{{ licenseText }}
+			</div>
+
+			<ul
+				class="installer__components"
+				data-testid="component-list"
+			>
+				<li
+					v-for="component in components"
+					:key="component.id"
+					class="installer__component"
+				>
+					<span>
+						{{ component.name }} {{ component.version }}
+					</span>
+
+					<span
+						class="desk-faint"
+					>
+						{{ component.license }}
+					</span>
+				</li>
+			</ul>
 
 			<ChCheckbox
 				v-model="isLicenseAccepted"
 				data-testid="accept-license"
 			>
-				我已阅读并同意许可协议（含 GPL-3.0 开源组件声明）
+				我已阅读并同意许可协议（GPL-3.0 与上述组件的许可）
 			</ChCheckbox>
 		</template>
 
@@ -47,26 +78,55 @@ Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
 				<ChInput
 					v-model="installPath"
 					label="安装到"
+					:readonly="isUpgrade"
+					data-testid="install-path"
 				/>
 
 				<ChButton
 					variant="secondary"
-					@click="installPath = 'D:\\Apps\\DeskLink'"
+					:disabled="isUpgrade"
+					data-action="installer-browse"
+					@click="browseDir"
 				>
 					浏览
 				</ChButton>
 			</div>
 
+			<ChAlert
+				v-if="isUpgrade"
+				type="info"
+				data-testid="upgrade-notice"
+			>
+				检测到已安装 DeskLink {{ previousVersion }}，将在原位置覆盖安装，用户数据会保留。
+			</ChAlert>
+
+			<ChAlert
+				v-if="validation && validation.errorMessage"
+				type="danger"
+				data-testid="path-error"
+			>
+				{{ validation.errorMessage }}
+			</ChAlert>
+
 			<ChDescriptions
-				:items="SPACE_ITEMS"
+				:items="spaceItems"
 				:columns="2"
 			/>
 
 			<ChAlert
-				type="info"
+				v-if="validation && !validation.errorMessage && !validation.isEnough"
+				type="warning"
+				data-testid="space-warning"
 			>
-				用户配置保存在 %APPDATA%\DeskLink，与安装位置无关。
+				所选位置的可用空间不足，请释放空间或更换安装位置。
 			</ChAlert>
+
+			<ChCheckbox
+				v-model="isDesktopShortcut"
+				data-testid="desktop-shortcut"
+			>
+				创建桌面快捷方式
+			</ChCheckbox>
 		</template>
 
 		<template
@@ -75,83 +135,55 @@ Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
 			<h2
 				class="installer__title"
 			>
-				组件
+				{{ failure ? "安装没有完成" : "正在安装" }}
 			</h2>
 
-			<p
-				class="desk-muted installer__text"
-			>
-				以下组件随安装包离线内置，必须一起安装。
-			</p>
-
-			<div
-				class="installer__components"
-			>
-				<div
-					v-for="component in BUNDLED_COMPONENTS"
-					:key="component.name"
-					class="installer__component"
-				>
-					<ChCheckbox
-						:model-value="true"
-						disabled
-					>
-						{{ component.name }}
-					</ChCheckbox>
-
-					<span
-						class="desk-faint"
-					>
-						{{ component.desc }}
-					</span>
-				</div>
-			</div>
-
-			<ChCheckbox
-				v-model="isDesktopShortcut"
-			>
-				创建桌面快捷方式
-			</ChCheckbox>
-		</template>
-
-		<template
-			v-else-if="step === 3"
-		>
-			<h2
-				class="installer__title"
-			>
-				{{ installFailedTask ? "安装没有完成" : "正在安装" }}
-			</h2>
-
-			<TaskProgress
-				:tasks="deskData.installTasks"
-				:run-key="runKey"
-				:fail-task-id="failTaskId"
-				@done="finishInstall"
-				@failed="installFailedTask = $event.title"
+			<ChProgress
+				:value="overallPercent"
+				:status="failure ? 'danger' : ''"
 			/>
 
-			<div
-				class="desk-expand"
-				:class="{
-					'is-open': Boolean(installFailedTask),
-				}"
+			<ol
+				class="installer__steps"
+				data-testid="progress-steps"
 			>
-				<div
-					class="desk-expand__inner"
+				<li
+					v-for="row in stepRows"
+					:key="row.stepId"
+					class="installer__step"
+					:class="`is-${row.state}`"
+					:data-state="row.state"
 				>
-					<div
-						class="desk-expand__content"
+					<span
+						class="installer__mark"
 					>
-						<ChAlert
-							type="danger"
-							:title="`${installFailedTask}失败`"
+						<ChSpinner
+							v-if="row.state === 'running'"
+							:size="14"
+						/>
+
+						<span
+							v-else
+							class="installer__icon"
+							v-html="STATE_ICONS[row.state]"
 						>
-							服务 desk-link-sunshine 无法启动，可能被安全软件拦截。已回滚本次更改，可以重试或查看安装日志。
-						</ChAlert>
-					</div>
-				</div>
-			</div>
+						</span>
+					</span>
+
+					<span>
+						{{ row.title }}
+					</span>
+				</li>
+			</ol>
+
+			<ChAlert
+				v-if="failure"
+				type="danger"
+				:title="failure.reason"
+				data-testid="install-failure"
+			>
+				已回滚本次更改，可以重试。诊断日志：{{ failure.logPath }}
+			</ChAlert>
 		</template>
 
 		<template
@@ -172,53 +204,64 @@ Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
 			<p
 				class="desk-muted installer__text"
 			>
-				服务 desk-link 与 desk-link-sunshine 已启动，防火墙规则已添加。
+				DeskLink 已安装，后台服务已启动，防火墙规则已添加。
 			</p>
 
 			<ChCheckbox
 				v-model="isLaunchAfter"
+				data-testid="launch-after"
 			>
 				立即启动 DeskLink
 			</ChCheckbox>
+
+			<ChAlert
+				v-if="launchError"
+				type="danger"
+				data-testid="launch-error"
+			>
+				{{ launchError }}
+			</ChAlert>
 		</template>
 
 		<template
 			#footer
 		>
 			<ChButton
-				v-if="step > 0 && step < 3"
+				v-if="step === 1"
 				variant="ghost"
+				data-action="installer-prev"
 				@click="goPrev"
 			>
 				上一步
 			</ChButton>
 
 			<ChButton
-				v-if="step < 3"
-				:disabled="step === 0 && !isLicenseAccepted"
+				v-if="step < 2"
+				:disabled="!canGoNext"
 				data-action="installer-next"
 				@click="goNext"
 			>
-				{{ step === 2 ? "安装" : "下一步" }}
+				{{ step === 1 ? "安装" : "下一步" }}
 			</ChButton>
 
 			<template
-				v-else-if="step === 3"
+				v-else-if="step === 2"
 			>
 				<ChButton
-					v-if="installFailedTask"
+					v-if="failure"
 					variant="ghost"
-					@click="toast.info('已打开 install.log')"
+					data-action="installer-quit"
+					@click="quit"
 				>
-					查看日志
+					退出
 				</ChButton>
 
 				<ChButton
-					:disabled="!installFailedTask"
+					:disabled="!failure"
 					data-action="installer-retry"
-					@click="retryInstall"
+					@click="startInstallation"
 				>
-					{{ installFailedTask ? "重试" : "安装中…" }}
+					{{ failure ? "重试" : "安装中…" }}
 				</ChButton>
 			</template>
 
@@ -234,76 +277,256 @@ Windows 安装向导：欢迎、安装位置、组件、安装进度、完成
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
-import { toast } from "@/components";
 import { INSTALLER_STEPS } from "@/constants";
-import { deskData, prototypeState } from "@/store";
+import {
+	browseInstallDir,
+	getInstallInfo,
+	getLicenseText,
+	launchDesktop,
+	quitInstaller,
+	startInstall,
+	subscribeInstallFinished,
+	subscribeInstallProgress,
+	validateInstallDir,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
 import InstallerFrame from "@/views/Installer/components/InstallerFrame/index.vue";
-import TaskProgress from "@/views/Installer/components/TaskProgress/index.vue";
 
-const SPACE_ITEMS = [
-	{
-		label: "所需空间",
-		value: "312 MB",
-	},
+import type {
+	InstallComponentRespVO,
+	InstallerUnsubscribe,
+	InstallFinishedRespVO,
+	InstallProgressRespVO,
+	InstallStepState,
+	ValidateInstallDirRespVO,
+} from "@/types";
 
-	{
-		label: "可用空间",
-		value: "86.4 GB",
-	},
-];
+const PRODUCT_LICENSE_ID = "product";
 
-const BUNDLED_COMPONENTS = [
-	{
-		name: "DeskLink 主程序",
-		desc: "界面、配对与服务管理",
-	},
+const BYTES_PER_UNIT = 1024;
 
-	{
-		name: "Tailscale（内置）",
-		desc: "组网，不会单独出现在系统托盘",
-	},
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 
-	{
-		name: "Sunshine",
-		desc: "被控端串流服务",
-	},
+const FINISHED_STEP = 3;
 
-	{
-		name: "Moonlight",
-		desc: "控制端串流客户端",
-	},
-];
-
-const router = useRouter();
+const STATE_ICONS: Record<InstallStepState, string> = {
+	running: "",
+	done: ICONS.check,
+	failed: ICONS.x,
+	skipped: "",
+	"rolled-back": ICONS.x,
+};
 
 const step = ref(0);
 
 const direction = ref<"next" | "prev">("next");
 
+const loadError = ref("");
+
+const licenseText = ref("");
+
+const components = ref<InstallComponentRespVO[]>([]);
+
+const productVersion = ref("");
+
+const requiredBytes = ref(0);
+
+const isUpgrade = ref(false);
+
+const previousVersion = ref("");
+
 const isLicenseAccepted = ref(false);
 
-const installPath = ref("C:\\Program Files\\DeskLink");
+const installPath = ref("");
+
+const validation = ref<ValidateInstallDirRespVO | null>(null);
+
+const isValidating = ref(false);
 
 const isDesktopShortcut = ref(true);
 
 const isLaunchAfter = ref(true);
 
-const runKey = ref(0);
+const launchError = ref("");
 
-const installFailedTask = ref("");
+const stepRows = ref<InstallProgressRespVO[]>([]);
 
-const failTaskId = computed(() => (prototypeState.viewState === "error" ? "service-sunshine" : ""));
+const overallPercent = ref(0);
+
+const failure = ref<InstallFinishedRespVO | null>(null);
+
+const unsubscribeHandlers: InstallerUnsubscribe[] = [];
+
+let validationSequence = 0;
+
+const spaceItems = computed(() => [
+	{
+		label: "所需空间",
+		value: formatBytes(requiredBytes.value),
+	},
+
+	{
+		label: "可用空间",
+		value: validation.value && !validation.value.errorMessage ? formatBytes(validation.value.freeBytes) : "--",
+	},
+]);
+
+const canGoNext = computed(() => {
+	if (step.value === 0) {
+		return isLicenseAccepted.value && loadError.value === "";
+	}
+
+	if (step.value === 1) {
+		return validation.value !== null && validation.value.isEnough && validation.value.errorMessage === "" && !isValidating.value;
+	}
+
+	return false;
+});
+
+watch(installPath, () => {
+	void validatePath();
+});
+
+onMounted(() => {
+	unsubscribeHandlers.push(subscribeInstallProgress(applyProgress));
+	unsubscribeHandlers.push(subscribeInstallFinished(applyFinished));
+	void loadInstallerInfo();
+});
+
+onUnmounted(() => {
+	for (const unsubscribe of unsubscribeHandlers) {
+		unsubscribe();
+	}
+});
 
 /**
- * 前进一步
+ * 把字节数换算为带单位的文字
+ * @param bytes 字节数
  */
-function goNext(): void {
-	direction.value = "next";
-	step.value++;
+function formatBytes(bytes: number): string {
+	let value = bytes;
+	let unitIndex = 0;
+
+	while (value >= BYTES_PER_UNIT && unitIndex < BYTE_UNITS.length - 1) {
+		value /= BYTES_PER_UNIT;
+		unitIndex++;
+	}
+
+	const text = unitIndex === 0 ? String(value) : value.toFixed(1);
+
+	return `${text} ${BYTE_UNITS[unitIndex]}`;
+}
+
+/**
+ * 把未知错误转换为可显示的文字
+ * @param error 捕获到的错误
+ */
+function describeError(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 读取安装信息与产品许可全文，失败时在欢迎页显示原因
+ */
+async function loadInstallerInfo(): Promise<void> {
+	try {
+		const info = await getInstallInfo();
+
+		productVersion.value = info.productVersion;
+		components.value = info.components;
+		requiredBytes.value = info.requiredBytes;
+		isUpgrade.value = info.isUpgrade;
+		previousVersion.value = info.previousVersion;
+		installPath.value = info.defaultInstallDir;
+		licenseText.value = await getLicenseText(PRODUCT_LICENSE_ID);
+	} catch (error) {
+		loadError.value = `读取安装信息失败：${describeError(error)}`;
+	}
+}
+
+/**
+ * 校验当前输入的安装目录，丢弃已被后续输入取代的结果
+ */
+async function validatePath(): Promise<void> {
+	validationSequence++;
+
+	const currentSequence = validationSequence;
+
+	isValidating.value = true;
+
+	try {
+		const response = await validateInstallDir({
+			path: installPath.value,
+		});
+
+		if (currentSequence === validationSequence) {
+			validation.value = response;
+		}
+	} catch (error) {
+		if (currentSequence === validationSequence) {
+			validation.value = {
+				normalizedPath: "",
+				freeBytes: 0,
+				isEnough: false,
+				errorMessage: `校验安装目录失败：${describeError(error)}`,
+			};
+		}
+	} finally {
+		if (currentSequence === validationSequence) {
+			isValidating.value = false;
+		}
+	}
+}
+
+/**
+ * 打开目录选择对话框，选中目录后写入安装位置
+ */
+async function browseDir(): Promise<void> {
+	try {
+		const chosenDir = await browseInstallDir();
+
+		if (chosenDir !== "") {
+			installPath.value = chosenDir;
+		}
+	} catch (error) {
+		loadError.value = `打开目录选择对话框失败：${describeError(error)}`;
+	}
+}
+
+/**
+ * 把后台推送的步骤进度合并到步骤列表，同一步骤只保留最新状态
+ * @param event 步骤进度事件
+ */
+function applyProgress(event: InstallProgressRespVO): void {
+	overallPercent.value = event.percent;
+
+	for (const [index, row] of stepRows.value.entries()) {
+		if (row.stepId === event.stepId) {
+			stepRows.value[index] = event;
+
+			return;
+		}
+	}
+
+	stepRows.value.push(event);
+}
+
+/**
+ * 处理安装结束事件：成功进入完成页，失败留在进度页显示原因与日志路径
+ * @param event 安装结束事件
+ */
+function applyFinished(event: InstallFinishedRespVO): void {
+	if (event.isSuccess) {
+		failure.value = null;
+		direction.value = "next";
+		step.value = FINISHED_STEP;
+
+		return;
+	}
+
+	failure.value = event;
 }
 
 /**
@@ -315,33 +538,68 @@ function goPrev(): void {
 }
 
 /**
- * 安装完成后进入最后一步
+ * 前进一步，安装位置页前进时开始安装
  */
-function finishInstall(): void {
-	setTimeout(goNext, 400);
-}
-
-/**
- * 重试安装，重试时不再模拟失败
- */
-function retryInstall(): void {
-	installFailedTask.value = "";
-	prototypeState.viewState = "success";
-	runKey.value++;
-}
-
-/**
- * 关闭安装器，按选择打开应用
- */
-function finish(): void {
-	if (isLaunchAfter.value) {
-		router.push("/onboarding");
+function goNext(): void {
+	if (step.value === 1) {
+		void startInstallation();
 
 		return;
 	}
 
-	toast.success("DeskLink 已安装");
-	step.value = 0;
+	direction.value = "next";
+	step.value++;
+}
+
+/**
+ * 清空上一次的进度并请求后台开始安装
+ */
+async function startInstallation(): Promise<void> {
+	failure.value = null;
+	stepRows.value = [];
+	overallPercent.value = 0;
+	direction.value = "next";
+	step.value = 2;
+
+	try {
+		await startInstall({
+			installDir: validation.value?.normalizedPath ?? installPath.value,
+			createDesktopShortcut: isDesktopShortcut.value,
+		});
+	} catch (error) {
+		failure.value = {
+			isSuccess: false,
+			reason: `无法开始安装：${describeError(error)}`,
+			failedStepId: "",
+			logPath: "",
+		};
+	}
+}
+
+/**
+ * 退出安装器
+ */
+async function quit(): Promise<void> {
+	await quitInstaller();
+}
+
+/**
+ * 点完成：按选择以普通权限启动 DeskLink，然后退出安装器
+ */
+async function finish(): Promise<void> {
+	launchError.value = "";
+
+	if (isLaunchAfter.value) {
+		try {
+			await launchDesktop();
+		} catch (error) {
+			launchError.value = `启动 DeskLink 失败：${describeError(error)}。可取消勾选后直接完成。`;
+
+			return;
+		}
+	}
+
+	await quitInstaller();
 }
 </script>
 
@@ -356,6 +614,33 @@ function finish(): void {
 	line-height: 1.6;
 }
 
+.installer__license {
+	max-height: 140px;
+	padding: 10px 12px;
+	overflow-y: auto;
+	border: 1px solid var(--ch-border);
+	border-radius: 8px;
+	background: var(--ch-surface-2);
+	font-size: 12px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+
+.installer__components {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+}
+
+.installer__component {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
 .installer__path {
 	display: flex;
 	align-items: flex-end;
@@ -366,15 +651,37 @@ function finish(): void {
 	flex: 1;
 }
 
-.installer__components {
+.installer__steps {
 	display: grid;
-	gap: 4px;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
-.installer__component {
+.installer__step {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: 10px;
+	font-size: 13px;
+}
+
+.installer__step.is-failed {
+	color: var(--ch-danger);
+}
+
+.installer__mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+}
+
+.installer__icon {
+	display: inline-flex;
+	width: 14px;
+	height: 14px;
 }
 
 .installer__ok {

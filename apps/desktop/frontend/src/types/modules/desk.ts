@@ -146,6 +146,102 @@ export interface DeskSnapshot {
 	uninstallTasks: InstallTask[];
 }
 
+export type InstallStepState = "running" | "done" | "failed" | "skipped" | "rolled-back";
+
+export interface InstallComponentRespVO {
+	id: string;
+	name: string;
+	version: string;
+	license: string;
+}
+
+export interface InstallInfoRespVO {
+	productVersion: string;
+	defaultInstallDir: string;
+	isUpgrade: boolean;
+	previousVersion: string;
+	requiredBytes: number;
+	components: InstallComponentRespVO[];
+}
+
+export interface ValidateInstallDirReqVO {
+	path: string;
+}
+
+export interface ValidateInstallDirRespVO {
+	normalizedPath: string;
+	freeBytes: number;
+	isEnough: boolean;
+	errorMessage: string;
+}
+
+export interface InstallReqVO {
+	installDir: string;
+	createDesktopShortcut: boolean;
+}
+
+export interface InstallProgressRespVO {
+	stepId: string;
+	title: string;
+	state: InstallStepState;
+	percent: number;
+	message: string;
+}
+
+export interface InstallFinishedRespVO {
+	isSuccess: boolean;
+	reason: string;
+	failedStepId: string;
+	logPath: string;
+}
+
+export interface UninstallInfoRespVO {
+	hasActiveSession: boolean;
+	installDir: string;
+}
+
+export interface UninstallReqVO {
+	keepData: boolean;
+}
+
+export interface UninstallLeftoverRespVO {
+	item: string;
+	reason: string;
+	manualAction: string;
+}
+
+export interface UninstallFinishedRespVO {
+	isSuccess: boolean;
+	reason: string;
+	leftovers: UninstallLeftoverRespVO[];
+	keptDataDirs: string[];
+	rebootRequired: boolean;
+	logPath: string;
+}
+
+export type InstallerEventHandler<TPayload> = (payload: TPayload) => void;
+
+export type InstallerUnsubscribe = () => void;
+
+/**
+ * 安装器与卸载器的数据来源，Wails 环境调用后台服务，浏览器开发模式使用模拟实现
+ */
+export interface InstallerDataSource {
+	getInstallInfo(): Promise<InstallInfoRespVO>;
+	getLicenseText(componentId: string): Promise<string>;
+	validateInstallDir(request: ValidateInstallDirReqVO): Promise<ValidateInstallDirRespVO>;
+	browseInstallDir(): Promise<string>;
+	install(request: InstallReqVO): Promise<void>;
+	onInstallProgress(handler: InstallerEventHandler<InstallProgressRespVO>): InstallerUnsubscribe;
+	onInstallFinished(handler: InstallerEventHandler<InstallFinishedRespVO>): InstallerUnsubscribe;
+	launchDesktop(): Promise<void>;
+	getUninstallInfo(): Promise<UninstallInfoRespVO>;
+	uninstall(request: UninstallReqVO): Promise<void>;
+	onUninstallProgress(handler: InstallerEventHandler<InstallProgressRespVO>): InstallerUnsubscribe;
+	onUninstallFinished(handler: InstallerEventHandler<UninstallFinishedRespVO>): InstallerUnsubscribe;
+	quit(): Promise<void>;
+}
+
 /**
  * 界面数据来源，当前由模拟数据实现，接入后台服务后替换为真实接口
  */
