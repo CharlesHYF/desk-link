@@ -1,0 +1,220 @@
+// 校验部署状态查询在各种部署情况下的返回
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+package macdeploy
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// commandCall 记录一次假命令调用。
+type commandCall struct {
+	name string
+	args []string
+}
+
+// fakeRunner 按命令名返回预设结果，并记录调用。
+type fakeRunner struct {
+	helperOutput  string
+	helperErr     error
+	failedLabels  map[string]bool
+	recordedCalls []commandCall
+}
+
+// Run 实现 CommandRunner。
+func (runner *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	runner.recordedCalls = append(runner.recordedCalls, commandCall{name: name, args: args})
+
+	if name == "launchctl" {
+		if len(args) == 2 && runner.failedLabels[args[1]] {
+			return nil, errors.New("命令 launchctl 退出码 113")
+		}
+
+		return []byte("service = {}"), nil
+	}
+
+	if runner.helperErr != nil {
+		return nil, runner.helperErr
+	}
+
+	return []byte(runner.helperOutput), nil
+}
+
+// writeDeployedFiles 在临时布局中创建服务程序与两个 plist。
+func writeDeployedFiles(t *testing.T, layout Layout) {
+	t.Helper()
+
+	files := []string{layout.HelperBinary(), layout.CorePlist(), layout.SunshinePlist()}
+	for _, file := range files {
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		require.NoError(t, os.WriteFile(file, []byte("x"), 0o755))
+	}
+}
+
+func newTestLayout(t *testing.T) Layout {
+	t.Helper()
+
+	layout, err := NewLayout(t.TempDir())
+	require.NoError(t, err)
+
+	return layout
+}
+
+func skipUnlessDarwin(t *testing.T) {
+	t.Helper()
+
+	if runtime.GOOS != "darwin" {
+		t.Skip("部署状态查询只在 macOS 上执行")
+	}
+}
+
+func TestQueryStatusUnsupportedOffDarwin(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("本用例只在非 macOS 上断言")
+	}
+
+	status, err := QueryStatus(context.Background(), newTestLayout(t), &fakeRunner{}, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, StateUnsupported, status.State)
+}
+
+func TestQueryStatusNotDeployedWithoutResidue(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	status, err := QueryStatus(context.Background(), newTestLayout(t), &fakeRunner{}, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, DeployStatus{State: StateNotDeployed, HasResidue: false}, status)
+}
+
+func TestQueryStatusNotDeployedWithResidue(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	testCases := []struct {
+		name       string
+		residueDir func(layout Layout) string
+	}{
+		{name: "数据目录残留", residueDir: func(layout Layout) string { return layout.DataDir() }},
+		{name: "日志目录残留", residueDir: func(layout Layout) string { return layout.LogDir() }},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			layout := newTestLayout(t)
+			require.NoError(t, os.MkdirAll(testCase.residueDir(layout), 0o755))
+
+			status, err := QueryStatus(context.Background(), layout, &fakeRunner{}, "1.0.0")
+			require.NoError(t, err)
+
+			assert.Equal(t, StateNotDeployed, status.State)
+			assert.True(t, status.HasResidue)
+		})
+	}
+}
+
+func TestQueryStatusNotDeployedWhenPlistMissing(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	require.NoError(t, os.Remove(layout.SunshinePlist()))
+
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, DeployStatus{State: StateNotDeployed, HasResidue: false}, status)
+}
+
+func TestQueryStatusOutdatedWhenVersionDiffers(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "0.9.0\nextra\n"}, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, StateOutdated, status.State)
+	assert.Equal(t, "0.9.0", status.ServiceVersion)
+}
+
+func TestQueryStatusOutdatedWhenHelperFails(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperErr: errors.New("exec format error")}, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, StateOutdated, status.State)
+	assert.Empty(t, status.ServiceVersion)
+}
+
+func TestQueryStatusStoppedWhenLaunchctlFails(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	for _, failedLabel := range []string{CoreLabel, SunshineLabel} {
+		t.Run(failedLabel, func(t *testing.T) {
+			layout := newTestLayout(t)
+			writeDeployedFiles(t, layout)
+			runner := &fakeRunner{helperOutput: "1.0.0\n", failedLabels: map[string]bool{"system/" + failedLabel: true}}
+
+			status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+			require.NoError(t, err)
+
+			assert.Equal(t, StateStopped, status.State)
+			assert.Equal(t, "1.0.0", status.ServiceVersion)
+		})
+	}
+}
+
+func TestQueryStatusReady(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	runner := &fakeRunner{helperOutput: " 1.0.0 \n"}
+
+	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, DeployStatus{State: StateReady, ServiceVersion: "1.0.0"}, status)
+	assert.Equal(t, commandCall{name: layout.HelperBinary(), args: []string{"version"}}, runner.recordedCalls[0])
+	assert.Equal(t, commandCall{name: "launchctl", args: []string{"print", "system/" + CoreLabel}}, runner.recordedCalls[1])
+	assert.Equal(t, commandCall{name: "launchctl", args: []string{"print", "system/" + SunshineLabel}}, runner.recordedCalls[2])
+}
+
+func TestExecRunnerReturnsStdoutAndStderrSummary(t *testing.T) {
+	runner := ExecRunner{}
+
+	stdout, err := runner.Run(context.Background(), "sh", "-c", "echo hello")
+	require.NoError(t, err)
+	assert.Equal(t, "hello\n", string(stdout))
+
+	_, err = runner.Run(context.Background(), "sh", "-c", "echo boom >&2; exit 3")
+	require.Error(t, err)
+
+	var exitError *ExitError
+	require.ErrorAs(t, err, &exitError)
+	assert.Equal(t, 3, exitError.ExitCode)
+	assert.Contains(t, err.Error(), "boom")
+
+	_, err = runner.Run(context.Background(), "/nonexistent/desklink-command")
+	assert.Error(t, err)
+}
+
+func TestParseServiceVersionTakesFirstLine(t *testing.T) {
+	assert.Equal(t, "1.2.3", parseServiceVersion([]byte("  1.2.3  \nsecond\n")))
+	assert.Equal(t, "", parseServiceVersion(nil))
+}

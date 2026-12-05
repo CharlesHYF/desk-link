@@ -105,5 +105,10 @@
 
 - macOS 上 root 服务能否用 `tccutil reset` 清除指定应用的屏幕录制与辅助功能授权记录。
 
+## 调查记录：launchctl 权限（T1 macdeploy）
+- 2026-12-05 在 macOS 26（Darwin 25.5.0）用普通用户（uid 501）实测：`launchctl print system/com.apple.syslogd` 退出码 0 并输出 `state = running`；`launchctl print system/com.desklink.core`（未加载）退出码 113，输出 `Could not find service "com.desklink.core" in domain for system`。
+- 结论：普通用户可以查询 system 域服务，不会被权限拒绝，`QueryStatus` 直接用 `launchctl print system/<label>` 的退出码判断服务是否加载，不需要改用 `launchctl list`。
+- 局限：`print` 退出码 0 只说明服务已加载，不说明进程在运行；"已加载但进程已退出"的情况由服务自己的 KeepAlive 处理，部署页不区分。
+
 ## 交付记录
 暂无。
