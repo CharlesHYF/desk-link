@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "f8c5db5543ed88fbf73c7151128a18fbf9f8c656",
+ "base_sha": "4946afa013e5701d702834bd0adf17a1972f3b1d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:8789ae08-2d42-49b7-be24-f4f15c702f99",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T5:f8c5db5543ed",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "614372c0273494e395b45bb6bd996917416182dc506abfdd9ca402117b094ec0",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3001215215/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 4946afa013e5701d702834bd0adf17a1972f3b1d..f8c5db5543ed88fbf73c7151128a18fbf9f8c656",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "639b15f8ff93ea4ed6b18ef6b5d2fda003a4eda835845acba36bdde3ed84f1ca",
+   "output_tail": " apps/desktop/frontend/src/views/Shell/index.vue    |  49 +-\n apps/desktop/frontend/tests/services/wails.test.ts | 216 +++++++\n apps/desktop/frontend/tests/store/setup.test.ts    | 236 ++++++++\n .../frontend/tests/views/onboarding.test.ts        | 658 +++++++++++++++++++++\n docs/modules/desktop/overview.md                   |  62 +-\n docs/notes.md                                      |  10 +\n test_cases/desktop/unit/frontend_test_cases.md     |  16 +\n 24 files changed, 2220 insertions(+), 225 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9a549b3b4e269b7666684e66601dd540f4fb7d80a6475651bf94d237262c5377",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-641497090/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd verify_probe && python3 test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/services/index.ts",
+   "line": 10,
+   "description": "Wails 环境判断在模块求值时一次性执行(isWailsRuntime 为模块常量)。Wails v3.1.0 在 macOS 上只在 WebViewDidFinishNavigation 钩子里注入 runtime.Core(其中才执行 window._wails=window._wails||{}),晚于 Vite 模块脚本执行;没有任何 document-start 脚本定义 _wails(唯一的 document-start 脚本是 darwinBodyFetchShimJS,不含 _wails),index.html 也未引入 runtime。因此真实 macOS 应用中 deskSetupSource 恒为 mockDeskSetupSource(unsupported),部署步骤、权限授权项、启动检查(服务需更新/重新授权弹窗)全部失效,T4 绑定永远不会被调用。作者在 docs/notes.md 也把此点列为待实测;现有 tests/services/wails.test.ts 只在导入前设置 window._wails,无法发现该问题。",
+   "evidence": "探测 verify_probe/wails_timing.probe.ts 'probe: _wails injected after bundle evaluation still selects wails source' 失败:导入 @/services 后再设置 window._wails,deskSetupSource 仍不是 wailsDeskSetupSource。源码依据:~/go/pkg/mod/github.com/wailsapp/wails/v3@v3.1.0/pkg/application/webview_window_darwin.go:1449-1454 (RegisterHook(events.Mac.WebViewDidFinishNavigation ... runtime.Core ...)), internal/runtime/runtime.go:9 runtimeInit 定义 window._wails;grep UserScript/DocumentStart 仅命中 darwinBodyFetchShimJS(webview_window_darwin.go:1646-1647)。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 290,
+   "description": "启动检查 Promise.all 等待 loadDeployStatus/refreshPermissionStatus 没有超时,后端调用卡住时启动检查永不结束,验收 5 的 10 秒时限在前端没有任何保障。",
+   "evidence": "探测 'probe: startup check with a hanging getDeployStatus never finishes within 10s' 失败:推进 10000ms 假时钟后 loadDeployStatus 仍未 settle。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/setup.ts",
+   "line": 79,
+   "description": "loadDeployStatus 查询失败把错误写入 deployError,引导部署页随后显示\"部署失败：<查询错误>\"、ServiceUpdateDialog 显示\"更新没有完成\",用户尚未部署却看到部署失败提示。",
+   "evidence": "代码阅读:loadDeployStatus catch 中 setupState.deployError = getErrorText(error);Onboarding/index.vue:123-130 在 deployError 非空时渲染 deploy-error。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 301,
+   "description": "not-deployed 时仅在 route.name !== 'onboarding' 才跳转;应用以 /onboarding(无 step 参数)启动时停留在欢迎步骤,未按方案定位到部署步骤。",
+   "evidence": "代码阅读:if (deployState === \"not-deployed\" && route.name !== \"onboarding\");Onboarding stepKey 仅在初始化时读取 route.query.step。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 813,
+   "description": "deploy() 成功但返回 stopped/outdated 等非 ready 状态时,部署页既不前进也不显示任何提示,用户无反馈。",
+   "evidence": "代码阅读:continueDeploy 只在 state === 'ready' 且 deployError 为空时 goNext,其余情况无提示分支。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 80,
+   "description": "模板排版:同级 </section> 与 <section> 之间缺少空行(80-81 行),310-311 行出现连续两个空行,违反元素多行书写规则。",
+   "evidence": "cat -n src/views/Onboarding/index.vue 第 80-81 行、310-311 行。"
+  }
+ ],
+ "created_at": "2026-12-05T16:09:50Z"
+}
