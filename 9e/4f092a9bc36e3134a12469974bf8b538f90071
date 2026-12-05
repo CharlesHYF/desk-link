@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "9e4f092a9bc36e3134a12469974bf8b538f90071",
+ "base_sha": "e38be841b157083454d764f601713c968b40b3db",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:ceaaaa0c-3bff-4026-a3ac-a54fbaccf6e0",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:windows-installer:R1-1:ce8a3ea5d6f8",
+   "coder:windows-installer:S1-1:72dd9eb6b0d3",
+   "coder:windows-installer:T1:fba0ffab7ec6",
+   "coder:windows-installer:T2:70ce8cd3ec2d",
+   "coder:windows-installer:T3:677298599b92",
+   "coder:windows-installer:T4:378eafd9c249",
+   "coder:windows-installer:T5:8050363a6035",
+   "coder:windows-installer:T6:ad611f4b68f6"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e1b132d6b66488d18c30f669035ea8366a5550c730857352fc5b209f098d4cd0",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1035963782/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-pr-review-1-a1 && make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-pr-review-1-a1 && grep -n \"MethodFirewallAdd\\|MethodServiceStart \" apps/installer/internal/winsys/winsysfake/fake.go | head -3; python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | grep -E \"PROBE|ok|FAIL|Error|Ran\" ",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 282,
+   "description": "问题描述：卸载时 runRemoveProgramFiles 对安装目录整体执行 RemoveAll。layout.IsOwnedDir 只校验目录名是否以 DeskLink 开头，不校验目录里的文件是否由安装器写入（desklink-install.json 已记录 Files 列表，但卸载没有使用）。用户选了一个已存在、名称以 DeskLink 开头的目录（如 D:\\DeskLinkPhotos）安装时，NormalizeInstallDir 会原样保留这个目录，卸载会连同用户自己的文件一起删除。存在的隐患：用户数据被误删，与 docs/decisions.md 第 20 条\"保证不会误删用户自己的目录\"的说法不符。解决方案：卸载时按安装记录 Files 逐个删除，再删除变空的目录；或者安装时拒绝非空且没有安装标记的目录。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_uninstall_preexisting_owned_dir 实跑输出：\"zz_probe_test.go:40: PROBE user file still exists after uninstall: false\"，即预先放入 DeskLinkPhotos 的 holiday.jpg 在卸载后被删除"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/steps.go",
+   "line": 149,
+   "description": "问题描述：stopServices 把所有已存在的服务都记进 servicesToRestart，没有记录服务原来的状态。覆盖安装失败回滚时，undoStopServices（rollback.go:60）会启动全部记录的服务，用户事先手动停止的 desk-link 和 desk-link-sunshine 也会被启动。存在的隐患：回滚后系统状态和安装前不一致，违背\"回滚已写入的改动\"的语义。解决方案：Query 时只把状态为 running 或 start-pending 的服务加入 servicesToRestart。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_upgrade_rollback_service_state：先停止两个服务，再注入 firewall.add 失败让覆盖安装回滚，实跑输出 \"PROBE core state after rollback: running (stopped=stopped)\" 与 \"PROBE sunshine state after rollback: running\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/session.go",
+   "line": 18,
+   "description": "问题描述：生产环境的会话探测固定使用 NoSessionProbe，始终返回\"没有会话\"（app/service.go:136 是缺省值，cmd/desklink-setup/main.go 没有注入其他实现）。PRD 3.1 Windows 卸载第 2 条要求的\"有一个远程会话正在进行\"提示在真机上永远不会出现。存在的隐患：卸载会在没有提示的情况下直接断开进行中的会话。docs/decisions.md 第 20 条已登记为已知代价，所以不判 blocking。解决方案：host-service 暴露会话状态接口后，用本地接口实现 SessionProbe 并在 main.go 注入，同时更新 docs/modules/installer/teardown.md。",
+   "evidence": "apps/installer/internal/app/service.go:135-137 `if options.SessionProbe == nil { options.SessionProbe = teardown.NoSessionProbe{} }`；cmd/desklink-setup/main.go 的 serviceOptions 没有设置 SessionProbe；docs/decisions.md 第 20 条\"NoSessionProbe 期间卸载会直接断开正在进行的远程会话\""
+  }
+ ],
+ "created_at": "2026-12-05T21:30:07Z"
+}
