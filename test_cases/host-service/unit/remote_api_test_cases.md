@@ -56,3 +56,7 @@
 | RA-050 | P0 | 会话结束处理函数各触发一次 | 注册处理函数，假时钟 | End；租约过期后 GetActive、ValidateToken、Open；同设备重连替换 | 前两种各一次且会话编号正确，重复 End 不再触发，替换不触发；传 nil 取消 | 与预计一致 | Pass | session：TestEndHandlerCalledOnceWhenSessionEnds、TestEndHandlerCalledOnceWhenLeaseExpires、TestEndHandlerNotCalledWhenSameDeviceReplacesSession、TestEndHandlerCanBeCleared |
 | RA-051 | P0 | 结束处理函数在锁外执行 | 处理函数内再调用 GetActive | End | 不死锁，处理函数收到调用 | 与预计一致 | Pass | session：TestEndHandlerRunsOutsideLock |
 | RA-052 | P0 | 定时回收过期会话 | 假时钟，RunExpiryCheck 间隔 5 毫秒 | 推进 31 秒 | 无人访问也被回收，结束通道关闭，处理函数一次，ctx 取消后函数返回；间隔为 0 立即返回 | 与预计一致 | Pass | session：TestRunExpiryCheckReclaimsExpiredSession、TestRunExpiryCheckReturnsImmediatelyForNonPositiveInterval |
+| RA-053 | P0 | RequestSession 记录已有待配对请求 | 已接入配对提交器 | 同账号 RequestSession | 返回响应前调用一次 RecordExistingPairings，sessionID 等于返回的 session_id | 与预计一致 | Pass | TestRequestSessionRecordsExistingPairingsBeforeResponse |
+| RA-054 | P1 | 申请被拒绝时不记录基线 | 已接入配对提交器，来源不是同账号 | RequestSession | 返回 `PermissionDenied`，没有调用 RecordExistingPairings | 与预计一致 | Pass | TestRequestSessionSkipsRecordWhenRejected |
+| RA-055 | P0 | 未接入配对提交器时仍可申请会话 | 没有配对提交器 | RequestSession | 申请成功并返回会话编号，不 panic | 与预计一致 | Pass | TestRequestSessionSucceedsWithoutPairingSubmitter |
+| RA-056 | P0 | SubmitPairingPin 传递会话编号 | 已有会话 | 带令牌与匹配 session_id 调用 SubmitPairingPin | 提交器收到的 sessionID 等于请求中的 session_id | 与预计一致 | Pass | TestSubmitPairingPinForwardsSessionID |

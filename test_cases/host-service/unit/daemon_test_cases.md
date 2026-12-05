@@ -19,7 +19,7 @@
 | HS-013 | P0 | 环境变量与默认路径 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_SUNSHINE_BIN | DefaultOptions | SunshineBinaryPath 取环境变量，SunshineConfigDir 为数据目录下的 sunshine，ConnectionStatePath 为数据目录下的 connections.json | 与预计一致 | Pass | options_test.go |
 | HS-014 | P1 | 未设置 Sunshine 环境变量 | DESKLINK_SUNSHINE_BIN 为空 | DefaultOptions | SunshineBinaryPath 为空 | 与预计一致 | Pass | TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment |
 | HS-015 | P0 | 未配置 Sunshine 时配对保持未实现 | SunshineBinaryPath 为空，假 Sunshine 工厂 | Run 后申请会话并 SubmitPairingPin | `Unimplemented`，证书指纹为空，没有创建或启动 Sunshine | 与预计一致 | Pass | TestSubmitPairingPinIsUnimplementedWithoutSunshineBinary |
-| HS-016 | P0 | 配置后经注入的提交器配对成功 | 假 Sunshine 返回一个待配对请求 | 申请会话后 SubmitPairingPin(4321) | 成功，假 Sunshine 收到 pairing_id、PIN 与客户端名；工厂收到二进制路径与配置目录 | 与预计一致 | Pass | TestSubmitPairingPinSucceedsThroughInjectedSubmitter |
+| HS-016 | P0 | 配置后经注入的提交器配对成功 | 假 Sunshine 申请会话时没有待配对请求，之后出现一个 | 申请会话后 SubmitPairingPin(4321) | 成功，假 Sunshine 收到 pairing_id、PIN 与客户端名；工厂收到二进制路径与配置目录 | 与预计一致 | Pass | TestSubmitPairingPinSucceedsThroughInjectedSubmitter |
 | HS-017 | P0 | 证书指纹填充 | 配置文件含一张 PEM 证书 | RequestSession | certificate_fingerprint 等于证书 DER 的 SHA-256 小写十六进制 | 与预计一致 | Pass | TestRequestSessionReturnsSunshineCertificateFingerprint |
 | HS-018 | P0 | Sunshine 启动失败不影响服务 | 假 Sunshine Start 返回错误 | Run，申请会话，SubmitPairingPin，推送 Running 事件 | 服务照常运行，日志含"启动 Sunshine 失败"，配对 `Unavailable`，指纹为空，不转发 | 与预计一致 | Pass | TestSunshineStartFailureKeepsServiceRunningAndPairingUnavailable |
 | HS-019 | P1 | Sunshine 创建失败不影响服务 | 工厂返回错误 | Run | 日志含"创建 Sunshine 实例失败"，仍可申请会话 | 与预计一致 | Pass | TestSunshineCreateFailureKeepsServiceRunning |
