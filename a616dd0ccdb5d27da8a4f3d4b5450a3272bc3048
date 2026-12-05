@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "a616dd0ccdb5d27da8a4f3d4b5450a3272bc3048",
+ "base_sha": "d15e273a6908c68e056edd72565c9097baf8bcc2",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:5c4ceac3-8c2d-47c3-a4ce-fb1e784a3db6",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T5:a616dd0ccdb5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a8fc4d063dde77f3f9cd39008df568641e808c52cd2f37aa5a198fd43caca322",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3959139990/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "019c5547013e1162b73cd56a83c006754d026e482b134065c0228c7f3b84471a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2319186892/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test -race -count=1 ./apps/desktop/internal/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aa94f1117cc97237ec986621ddebdf9273cf46ead2679b6da476644d5066e215",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.960s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t7.430s"
+  },
+  {
+   "cmd": "go build -o /dev/null ./apps/desktop/cmd/desklink-connect",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "70be4c04770bf12cf745f3e52978fe3385c2357b01901a5d1c89ad5ed6e868f1",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "71032c3e2b8dea89394f6d43c6f9e775aed9603141beb89b4e29ed72d46a0f25",
+   "output_tail": "=== RUN   TestProbeEmptyPinGarblesOutput\n    zz_probe_moonlight_test.go:33: err=执行 Moonlight 配对失败: 退出码 1: ****a****b****c****\n    zz_probe_moonlight_test.go:35: PROBE: PIN 为空时 ReplaceAll 在每个字符间插入 ****\n--- FAIL: TestProbeEmptyPinGarblesOutput (0.03s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t0.841s\nFAIL\n "
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/failure.go",
+   "line": 150,
+   "description": "getReasonStage 按失败原因改写 ConnectError.Stage，结果可能是一个从未上报过的步骤。配对阶段 Moonlight 可执行文件缺失时（Pair 的 exec 失败也包装 ErrStreamLaunchFailed），Stage 被改成启动画面，而进度只上报到配对。界面接入后，失败标记会落在第 4 步，但进度条还停在第 3 步。",
+   "evidence": "verify_probe/probe_connector_test.go TestProbePairLaunchFailureStage: reported=[检查网络 验证身份 配对] errStage=启动画面 reason=8"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/failure.go",
+   "line": 146,
+   "description": "ConnectDevice 本身失败时（对端关闭被控、账号不一致、正被控、缺权限），Stage 被映射为验证身份，但按方案验证身份要在 ConnectDevice 成功后才上报，所以失败步骤与进度不一致。模块文档的文案表写了这种映射，可视为有意设计，不过界面接入时要处理这个不一致。",
+   "evidence": "verify_probe/probe_connector_test.go TestProbeConnectDeviceFailureStage: reported=[检查网络] errStage=验证身份"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/process.go",
+   "line": 101,
+   "description": "Stop 不论进程是否已经退出，都会先把 isStopped 置为 true。如果串流进程在观察期之后以非零状态崩溃，而 Stop 在读取 Wait 结果之前被调用，Wait 会返回 nil，崩溃被掩盖（ActiveConnection.Wait 与 Stop 并发时可能遇到）。",
+   "evidence": "verify_probe/probe_moonlight_test.go TestProbeStopAfterCrashMasksExitError: 进程以退出码 3 崩溃，Stop 之后 Wait 返回 nil"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight.go",
+   "line": 184,
+   "description": "strings.ReplaceAll(output, pin, \"****\") 没有处理 pin 为空的情况。服务端异常返回空 PIN 时，诊断输出被改成每个字符之间插入 ****。另外 limitedBuffer 在 512 字节处截断，PIN 跨过截断边界时，残留的半段不会被替换。",
+   "evidence": "verify_probe/probe_moonlight_test.go TestProbeEmptyPinGarblesOutput: err=执行 Moonlight 配对失败: 退出码 1: ****a****b****c****"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/failure.go",
+   "line": 79,
+   "description": "新增了 PRD 3.4 表格之外的文案：ReasonPairingFailed（自动配对失败）与 ReasonUnknown（{设备名} 连接失败）。模块文档标注了「PRD 未列出，本任务补充」，但没有按 AGENTS.md 10.3 把依据记入 docs/notes.md，也没有回写 PRD 表格。",
+   "evidence": "failure_test.go TestBuildFailureMessageMatchesPRDTable 列出 9 种文案；docs/prd.md 3.4 表格只有 7 行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 1,
+   "description": "本任务在 agents 分支上有 3 个提交（b4757d5 feat、675178a test、a616dd0 test）。AGENTS.md 8.1 要求一个任务交付时整理为一个 commit，合并进 feature 分支前应当压成一个提交。",
+   "evidence": "git log d15e273..a616dd0 显示 3 个提交，均无 AI 联合署名"
+  }
+ ],
+ "created_at": "2026-12-05T05:08:38Z"
+}
