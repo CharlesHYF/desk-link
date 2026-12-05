@@ -1,13 +1,13 @@
 # 控制端连接编排接口（proto / ConnectionService）
 > 模块职责：定义控制端桌面界面调用本机 desk-link 服务发起连接、配对、断开与删除配对记录的 ConnectRPC 接口，并约定连接失败原因的返回方式
 > 负责人：Claude Sonnet 5.5
-> 所属应用：packages/proto（接口定义）、packages/core/localapi（客户端）、apps/host-service（服务端实现，属后续任务）
+> 所属应用：packages/proto（接口定义）、packages/core/localapi（客户端）、apps/host-service/internal/connection（服务端实现）
 > 关联表：无
 > 关联服务：packages/core/tailnet（FindPeer、Dial）、packages/core/ports（回环转发）、SessionService（被控端会话与配对 PIN 提交）
 > 需求来源：docs/prd.md 3.4 同账号连接、3.13 端口与网络
 
 ## 当前状态
-接口定义、生成代码与带令牌的客户端 `localapi.NewConnectionClient` 已完成；服务端实现与业务流程属于后续任务，实现前对这四个方法调用只会得到 `Unimplemented`。接口包名 `desklink.v1`，向后兼容只加不改。
+接口定义、生成代码、带令牌的客户端 `localapi.NewConnectionClient` 与服务端实现均已完成：四个方法由 desk-link 服务的 `apps/host-service/internal/connection` 实现，桌面端经 `apps/desktop/internal/connector` 调用。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii
@@ -23,6 +23,8 @@
 packages/proto/desklink/v1/connection.proto    接口定义
 packages/proto/desklink/v1/session.proto       SessionBusyDetail
 packages/core/localapi/client.go               NewConnectionClient
+apps/host-service/internal/connection/         服务端实现
+apps/desktop/internal/connector/               桌面端调用与失败文案
 ```
 
 ## 鉴权方式
@@ -107,23 +109,24 @@ packages/core/localapi/client.go               NewConnectionClient
 | busy_client_name | string | 仅 reason 为 `CONNECT_FAILURE_REASON_PEER_BUSY` 时有值，来自被控端 `SessionBusyDetail.active_client_name` |
 
 ### ConnectFailureReason 取值
-| 取值 | 含义 | 建议的 connect 错误码 | 界面文案对应（PRD 3.4） |
+界面文案以 `apps/desktop/internal/connector/failure.go` 的 `BuildFailureMessage` 为准，`{设备名}` 取 `device_name`，未拿到时用 `device_id`。
+
+| 取值 | 含义 | 建议的 connect 错误码 | 界面文案 |
 | --- | --- | --- | --- |
 | `CONNECT_FAILURE_REASON_UNSPECIFIED` | 未指定，不应出现在失败详情里 | - | - |
-| `CONNECT_FAILURE_REASON_PEER_OFFLINE` | 对端设备不在线 | `Unavailable` | "设备不在线" |
-| `CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED` | 被控端没有开启允许被远程控制 | `FailedPrecondition` | "没有开启允许被远程控制" |
-| `CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH` | 不属于同一个 Tailscale 账号 | `PermissionDenied` | "不属于当前账号，请改用连接码连接" |
-| `CONNECT_FAILURE_REASON_PEER_BUSY` | 被控端已有其他控制端在使用 | `Aborted` | "正在被 {busy_client_name} 控制" |
-| `CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING` | 被控端缺少串流所需的系统权限 | `FailedPrecondition` | "对方缺少系统权限" |
-| `CONNECT_FAILURE_REASON_PAIRING_TIMEOUT` | 配对 PIN 在时限内没有完成配对 | `DeadlineExceeded` | "配对超时，请重试" |
+| `CONNECT_FAILURE_REASON_PEER_OFFLINE` | 对端设备不在线：设备不在对端列表、标记离线、没有可用地址或探测拨号不通，都按不在线返回 | `Unavailable` | {设备名} 已离线 |
+| `CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED` | 被控端没有开启允许被远程控制 | `FailedPrecondition` | {设备名} 没有开启'允许被远程控制' |
+| `CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH` | 不属于同一个 Tailscale 账号 | `PermissionDenied` | {设备名} 不属于当前账号，请改用连接码连接 |
+| `CONNECT_FAILURE_REASON_PEER_BUSY` | 被控端已有其他控制端在使用 | `Aborted` | {设备名} 正在被 {busy_client_name} 控制；`busy_client_name` 为空时为 {设备名} 正在被其他设备控制 |
+| `CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING` | 被控端缺少串流所需的系统权限；目前没有远端错误来源，本模块不产生 | `FailedPrecondition` | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
+| `CONNECT_FAILURE_REASON_PAIRING_TIMEOUT` | 配对 PIN 在时限内没有完成配对 | `DeadlineExceeded` | 自动配对超时，请重试；多次失败可导出诊断信息 |
 
 ### 其他错误码
 | 错误码 | 触发条件 | 处理方式 |
 | --- | --- | --- |
 | `InvalidArgument` | device_id 为空 | 内部错误，不展示 |
-| `NotFound` | 对端列表里没有该设备（`tailnet.ErrPeerNotFound`） | 界面刷新设备列表 |
 | `Unauthenticated` | 本机访问令牌缺失或错误 | 重新读取发现文件 |
-| `Unavailable` | tailnet 节点未启动 | 界面显示服务启动中并重试 |
+| `Unavailable` | 没有 ConnectFailure 详情时表示 tailnet 节点未启动或本机状态读取失败，带 `PEER_OFFLINE` 详情时表示对端不在线 | 无详情时界面显示服务启动中并重试，有详情时按文案表显示 |
 
 ### 被控端忙的传递路径
 ```ascii
@@ -134,4 +137,7 @@ packages/core/localapi/client.go               NewConnectionClient
 ```
 
 ## 测试
-客户端测试在 `packages/core/localapi/localapi_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md`（LP-022 至 LP-024）。接口方法的服务端行为测试随服务端实现任务补充。
+客户端测试在 `packages/core/localapi/localapi_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md`（LP-022 至 LP-024）。
+服务端行为测试在 `apps/host-service/internal/connection`，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。
+桌面端调用与失败文案测试在 `apps/desktop/internal/connector`，用例清单见 `test_cases/desktop/unit/moonlight_test_cases.md`。
+本文档与实现一致性的回归测试为 `apps/host-service/internal/connection/connection_api_doc_test.go`，用例清单见 `test_cases/host-service/regression/connection_api_doc_test_cases.md`。
