@@ -3,7 +3,7 @@
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
-> 关联服务：通过 `sunshine.Client` 调用本机 Sunshine 的 `GET /api/pin` 与 `POST /api/pin`（见 docs/modules/core/sunshine.md），实现 `remoteapi.PairingSubmitter`（见 docs/modules/proto/remote-api.md），接入 daemon 在后续任务完成
+> 关联服务：通过 `sunshine.Client` 调用本机 Sunshine 的 `GET /api/pin` 与 `POST /api/pin`（见 docs/modules/core/sunshine.md），实现 `remoteapi.PairingSubmitter`（见 docs/modules/proto/remote-api.md），daemon 接入见本文 daemon 接入一节
 > 需求来源：docs/prd.md 3.4 同账号连接与自动配对第 2、3 条，配对锁超时见 docs/notes.md
 
 ## 总览

@@ -3,7 +3,7 @@
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无，设备记录保存在本机 JSON 文件
-> 关联服务：实现 `desklinkv1connect.ConnectionServiceHandler`（接口见 docs/modules/proto/connection-api.md），调用被控端 `SessionService`（见 docs/modules/proto/remote-api.md），回环转发见 docs/modules/core/ports.md，daemon 注册在后续任务完成
+> 关联服务：实现 `desklinkv1connect.ConnectionServiceHandler`（接口见 docs/modules/proto/connection-api.md），调用被控端 `SessionService`（见 docs/modules/proto/remote-api.md），回环转发见 docs/modules/core/ports.md，daemon 注册见本文 daemon 接入一节
 > 需求来源：docs/prd.md 3.4 同账号连接与自动配对、3.13 回环端口变化不重新配对
 
 ## 总览
@@ -240,14 +240,10 @@ releaseConnection(releaseByHeartbeat)
 - 心跳判定会话结束后只清理控制端一侧：对端已拒绝或不可达，不再通知被控端。
 - 被控端侧的收尾由租约过期回收完成：会话管理器 `RunExpiryCheck` 每 5 秒检查，过期后调用结束处理函数请求 Sunshine 关闭串流。
 
-## 已知限制
-- 当前被控端 `remoteapi` 的 `RequestSession` 返回 `Aborted` 时没有附带 `SessionBusyDetail`，`busy_client_name` 暂为空，待被控端补充详情后自动生效。
-- 当前被控端把配对超时（`pairing.ErrPairingTimeout`）包成 `Unavailable` 返回，而不是 `DeadlineExceeded`；此时 PairDevice 返回 `Unavailable` 而非 `PAIRING_TIMEOUT`，本地 70 秒上限到期时仍返回 `PAIRING_TIMEOUT`。
-
 ## daemon 接入
 本地接口的 mux 在 LocalService 之外注册 `NewConnectionServiceHandler(connection.NewService(...))`：`Peers` 为 tailnet 节点（`daemon.ServiceNode` 要求节点同时满足 `PeerDirectory` 与 `ports.Transport`），`Loopback` 为 `ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: node})`，`StatePath` 为 `daemon.Options.ConnectionStatePath`（默认数据目录下的 `connections.json`）。与 LocalService 共用同一个 `localapi.NewGuard` 令牌，无令牌返回 HTTP 401。本地接口服务退出后 daemon 调用 `Service.Close` 结束进行中的连接，再调用 `LoopbackManager.CloseAll` 关闭全部回环转发。
 
-接线任务补齐了被控端两处行为，已知限制中对应的两条不再成立：`RequestSession` 的 `Aborted` 错误已附带 `SessionBusyDetail`，`busy_client_name` 会被填充；被控端把配对超时映射为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 映射为 `InvalidArgument`，其余提交失败仍为 `Unavailable`。
+被控端 `RequestSession` 返回 `Aborted` 时附带 `SessionBusyDetail`，`busy_client_name` 会被填充；`SubmitPairingPin` 把配对超时映射为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 映射为 `InvalidArgument`，其余提交失败为 `Unavailable`。
 
 ## 测试
 单元测试在 `apps/host-service/internal/connection/` 下，远端用 `httptest` 起假 SessionService，回环转发与对端目录用假实现，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/connection/...`。
