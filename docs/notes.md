@@ -90,6 +90,10 @@
 | 连接记录 | 180 天或 5000 条 | 足以回溯半年内的异常访问，本地占用很小 |
 | 更新检查 | 每 24 小时及每次启动 | 不频繁请求 GitHub，又能在一天内发现新版本 |
 | macOS 删除后清理等待期 | 60 秒，之后查找废纸篓外的副本再清理 | 覆盖误删后立即放回的时间；用 Spotlight 查副本排除"只是移动了位置"，所以等待期不需要很长 |
+| Moonlight 独立配置目录 | 目录为 `<用户配置目录>/DeskLink/moonlight`，里面放空文件 `portable.dat`，并把它设为 Moonlight 进程的工作目录 | 目的是不读写用户自己安装的 Moonlight 配置；做法依据 moonlight-qt 的便携模式约定（工作目录里有 `portable.dat` 时配置保存在该目录），此约定本次没有联网核对上游源码，实现在 `apps/desktop/internal/moonlight/moonlight.go`，是否生效以真机实测为准，见下方待实测与 `test_cases/desktop/manual/same_account_auto_pair.md` M-012 |
+| 配对 PIN 由控制端服务生成 | 控制端 desk-link 服务用 `crypto/rand` 生成 4 位数字（补零），连同回环地址在 `ConnectDevice` 返回，未配对时才生成 | Moonlight `pair --pin` 要求控制端自己持有 PIN；放在服务而不是界面，是因为 PIN 要同时交给 `PairDevice` 转交被控端，界面与命令行共用一份逻辑；实现见 `apps/host-service/internal/connection/pin.go`，格式要求见 T2 |
+| 待配对请求取最后一个并跳过已提交 ID | 被控端轮询 `GET /api/pin`，取列表最后一个没提交过的 `pairing_id`，提交前先记录，最多保留 64 个 | 所有控制端经转发后在 Sunshine 看来都来自 127.0.0.1，无法按来源区分；Sunshine 按追加顺序返回，最新的请求在最后，上一次被放弃的请求留在前面，不能把新 PIN 提交给它；实现见 `apps/host-service/internal/pairing/pairing.go`，用例 PR-005、PR-006 |
+| 串流应用名 Desktop | `moonlight stream <地址> Desktop` | 与 Sunshine 默认应用列表里的桌面应用同名；Sunshine 分支改了应用名时需要同步 `moonlight.DefaultAppName`，真机实测时确认能按此名启动 |
 
 ## 待实测（M? 实测后修正）
 - 串流延迟目标：Windows 被控 15 ms、macOS 被控 25 ms，以及端到端延迟的首轮基线。
@@ -100,7 +104,8 @@
 - 千兆局域网文件传输速度目标 50 MB/s。
 - macOS 防窥开关生效时间（2 秒）与对延迟的影响（2 ms）。
 - Windows 防火墙对 tsnet 打洞流量的行为：是否需要为 DeskLink 程序加入站规则才能直连。
-- Moonlight 修改主机地址（端口变化）后是否保持配对，以及便携/独立配置目录的可行方式。
+- Moonlight 修改主机地址（端口变化）后是否保持配对：回环端口被占用换端口后，Moonlight 是否仍认为已配对，对应 `test_cases/desktop/manual/same_account_auto_pair.md` M-010。
+- Moonlight 独立配置目录：`portable.dat` 加工作目录是否让 Moonlight 使用 DeskLink 自己的配置、是否不影响用户自己的 Moonlight，两个平台分别验证，对应同一文档 M-012；结论写回本文件并修正 `docs/modules/desktop/moonlight.md`。
 - Windows 11 智能应用控制开启时，未签名安装器是否被直接拦截，以及对应的引导文案。
 
 - macOS 上 root 服务能否用 `tccutil reset` 清除指定应用的屏幕录制与辅助功能授权记录。

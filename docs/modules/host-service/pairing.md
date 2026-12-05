@@ -97,6 +97,50 @@
 
 轮询中 `ListPendingPairings` 的瞬时错误不立即返回，继续重试直到出现请求或超时。
 
+## 配对时序
+### 功能描述
+下图是一次配对在被控端的时间线：控制端同时运行 Moonlight `pair --pin`，Sunshine 因此出现待配对请求，`Submitter` 在持有配对锁期间轮询并提交 PIN。第二个请求排队等待，只受自己的 ctx 约束。
+
+```ascii
+调用方(remoteapi)    Submitter(配对锁)             Sunshine
+       |                    |                          |
+       | SubmitPairingPin   |                          |
+       |------------------->| validateRequest          |
+       |                    | acquireLock (获得)       |
+       |                    | 开始 30 秒计时           |
+       |                    | ClientSource()           |
+       |                    |                          |
+       |                    | GET /api/pin             |
+       |                    |------------------------->|
+       |                    |<-------------------------| 列表为空
+       |                    | 等 PollInterval 500 毫秒 |
+       |                    | GET /api/pin             |
+       |                    |------------------------->|
+       |                    |<-------------------------| 待配对列表
+       |                    | pickPairingID: 取最后一个未提交过的
+       |                    | recordSubmitted(pairing_id)
+       |                    | POST /api/pin            |
+       |                    |   (pairing_id, pin, name)|
+       |                    |------------------------->|
+       |<-------------------|<-------------------------| 成功
+       |                    | releaseLock              |
+```
+
+- 另一个控制端的请求在 `acquireLock` 排队，不计入自己的 30 秒；上面的请求释放锁后它才获得锁并开始计时。
+
+### 超时与释放
+```ascii
+轮询期间
+  |
+  +-- 出现未提交的 pairing_id  --> POST /api/pin --> 成功返回 nil, 失败返回包装错误
+  |
+  +-- 30 秒内没有出现          --> ErrPairingTimeout (附最后一次查询错误)
+  |
+  +-- 调用方 ctx 取消          --> 返回 ctx 错误, 不按超时处理
+
+以上三种出口都经 defer releaseLock, 下一个排队请求随即获得锁
+```
+
 ## daemon 接入
 daemon 在配置了 `DESKLINK_SUNSHINE_BIN` 时用 `pairing.NewSubmitter(clientSource, pairing.Options{})` 创建提交器并注入 `remoteapi.Dependencies.Pairing`，`clientSource` 每次从当前 Sunshine 实例取客户端。Sunshine 创建或启动失败时 `clientSource` 返回错误，提交器返回 `ErrSunshineUnavailable`，接口映射为 `Unavailable`。接口错误码映射：`ErrPairingTimeout` 为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 为 `InvalidArgument`，其余为 `Unavailable`，详见 docs/modules/proto/remote-api.md。没有配置 Sunshine 二进制时不注入提交器。
 

@@ -168,6 +168,36 @@ desklink-connect -device <device_id> [-discovery <local-api.json 路径>] [-forg
 
 输出：逐行打印 `[1/4] 检查网络` 到 `[4/4] 启动画面`；失败时在标准错误打印步骤与失败文案，并附底层详情；连接成功后等待 Moonlight 退出，收到 SIGINT 或 SIGTERM 时调用 `Stop` 后退出。退出码：成功 0，失败 1，缺少 `-device` 为 2。Moonlight 路径取 `Locate()`，开发时可用 `DESKLINK_MOONLIGHT_BIN` 覆盖。
 
+## 进度与进程生命周期
+### 功能描述
+下图把四步进度与 Moonlight 进程的生命周期放在同一条时间线上：`pair` 是一次性命令，`stream` 是长期进程，会话清理由 `ActiveConnection` 在 Moonlight 退出或 `Stop` 时触发。
+
+```ascii
+步骤进度              ConnectionService 调用              Moonlight 进程
+--------              ----------------------              --------------
+[1/4] 检查网络        ConnectDevice
+[2/4] 验证身份        (ConnectDevice 成功, 得到 address、pin、is_paired)
+                      |
+                      +-- is_paired 为 false:
+[3/4] 配对            PairDevice  <--- 并发, 上限 70 秒 --->  moonlight pair <address> --pin <pin>
+                      |                                       |
+                      +-- 二者都成功才继续, 任一失败取消另一方, pair 命令随之结束
+                      |
+[4/4] 启动画面        |                                       moonlight stream <address> Desktop
+                      |                                       |
+                      |                                       +-- 3 秒观察期内非零退出: ErrStreamLaunchFailed
+                      |                                       +-- 观察期后继续运行, 画面出现
+                      |
+返回 ActiveConnection  |
+                      |                                       Moonlight 退出: 用户关闭窗口
+                      |                                       或 StreamProcess.Stop:
+                      |                                         SIGTERM(Windows 直接结束), 3 秒未退出则强制结束
+                      |
+                      EndConnection (只调用一次, 独立 10 秒超时)
+```
+
+任一步骤失败都会先调用 `EndConnection` 再返回 `*ConnectError`，此时 `stream` 进程尚未启动或已被终止。
+
 ## 测试
 Go 测试与源码同目录。Moonlight 用 `TestMain` 重入当前测试二进制模拟，ConnectionService 用假实现，都不依赖真实 Moonlight。用例清单见 `test_cases/desktop/unit/moonlight_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/...`。
 

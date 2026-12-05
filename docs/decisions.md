@@ -82,5 +82,11 @@
 **租约取舍**：控制端异常断开时不会调用 `EndSession`，没有回收机制会让被控端一直返回"正在被控制"，只能重启服务；30 秒是心跳间隔 10 秒的三倍，容忍两次丢包，又不让对方等太久。替换时同时核对 `client_id` 与来源主机，避免另一台同账号设备冒用设备编号抢占会话。
 **影响**：新增接口必须同时在 `accessPolicies` 登记，测试 `TestEveryRemoteMethodHasAccessPolicy` 会拦截遗漏；连接码、配对提交、会话操作的真实实现通过依赖注入接入，接入前对应调用返回 `Unimplemented`。
 
+## 18. 控制端连接流程放在 desk-link 服务，Moonlight 在用户会话里由桌面端启动（2026-12-05）
+**选择**：控制端的查找对端、申请会话、回环转发、PIN 生成、心跳与结束清理放在 desk-link 服务的 `ConnectionService`；启动 Moonlight、并发执行 `pair` 与 `PairDevice`、四步进度与失败文案放在桌面端 Go 侧的 `connector` 与 `moonlight` 包，另提供无界面命令 `desklink-connect` 供真机实测。
+**理由**：只有 desk-link 服务持有 tsnet 节点，能拨号对端并维持回环转发与心跳；desk-link 服务以系统身份运行，起的进程不在用户登录会话里，Moonlight 需要显示窗口与输入，必须由用户会话里的桌面端启动。两部分都由控制端本机的 ConnectRPC 本地接口衔接，界面、命令行与手机端将来可以共用。
+**影响**：Moonlight 退出或 `Stop` 时由桌面端调用 `EndConnection` 清理服务端，桌面端异常退出时没有人调用 `EndConnection`，服务端连接会保留，需要同一设备再次连接（先清理旧连接）或调用 `EndConnection` 清理，该缺口待界面接入时处理；Moonlight 路径与独立配置目录由桌面端管理，不进 host-service。
+**放弃的方案**：全部放进 desk-link 服务，服务无法在用户会话里显示 Moonlight 窗口；全部放进桌面端，桌面端要自己持有 tsnet 节点，与服务重复且桌面端关闭后回环转发会消失。
+
 ## 待定：macOS 防窥路线
 预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
