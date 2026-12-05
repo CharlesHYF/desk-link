@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "d1b767b70df9059c1cacffcf538b14c1bc759c3f",
+ "base_sha": "b44a80c2149c0425731d1a81bf8028a8018dbd68",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:a8b7bee4-26b0-4a0c-ad20-ea6d9e81ccc8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:auto-pair-stream:P1-1:04ca8b341635",
+   "coder:auto-pair-stream:R1-1:d3e5423563f5",
+   "coder:auto-pair-stream:R1-2:5fce1f2f9166",
+   "coder:auto-pair-stream:R1-3:71b704f742d4",
+   "coder:auto-pair-stream:R2-1:9613dd28fb57",
+   "coder:auto-pair-stream:R2-2:6ff11df312e4",
+   "coder:auto-pair-stream:T1:45f8fb41bd18",
+   "coder:auto-pair-stream:T2:26fae4d341a5",
+   "coder:auto-pair-stream:T3:cd8ce0d58553",
+   "coder:auto-pair-stream:T4:c5cd699ba7f8",
+   "coder:auto-pair-stream:T5:a616dd0ccdb5",
+   "coder:auto-pair-stream:T6:eb7c63850c44"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7277fd3ed6de5519d14650823336c070bf734c793503f12cbce8db98bb23b76a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4245790068/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-2-a1 && make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-2-a1 && python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -30; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing.go",
+   "line": 226,
+   "description": "If the baseline was not recorded (Sunshine was unavailable or the query timed out during RequestSession, or the session ID did not match), pollPendingPairing uses the first successful query after taking the lock as the baseline. Moonlight pair and PairDevice start concurrently, so Moonlight's request may already be pending at that first query. It then goes into the baseline, is never picked, and the attempt waits the full 30 seconds before reporting a pairing timeout. This conservative trade-off is documented in docs/modules/host-service/pairing.md:91, and a retry records a fresh baseline, so it does not violate the plan. It is a degraded-path experience risk.",
+   "evidence": "The probe verify_probe/test_probe_pr.py, case TestProbeMissingBaselineMissesAlreadyPendingRequest, makes the first source() call fail and the request already pending at the first poll. Result: 'err=等待配对超时: 300ms 内没有出现待配对请求 submitted=[]'. TestProbeBaselineRecordedPicksNewRequest confirms the normal path submits moonlight-new correctly."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 301,
+   "description": "ForgetPairing only sets the control side's is_paired to false. It does not delete the client certificate in the host's Sunshine or the pairing in DeskLink's own Moonlight configuration. If the moonlight-qt CLI treats running pair against an already-paired host as a failure, then after 'forget pairing', or after the R1-1 rollback when Moonlight had actually paired, every reconnect would fail with 'Automatic pairing failed'. The rollback would also call ForgetPairing again, so the device could never recover. This is unconfirmed: there is no moonlight-qt source available locally and the network was not used. The manual test case M-011 already lists this risk and needs a real-device test.",
+   "evidence": "docs/modules/host-service/connection.md:143-145 says ForgetPairing only sets is_paired to false. test_cases/desktop/manual/same_account_auto_pair.md:294-309 (M-011) says: 'If DeskLink's own Moonlight configuration still keeps the host's old certificate and pairing misbehaves, record what happens.' connector.go:154-158 calls ForgetPairing to roll back when pairing fails."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight.go",
+   "line": 136,
+   "description": "Using portable.dat plus the working directory to keep a separate Moonlight configuration has not been checked against moonlight-qt's source. If the upstream only detects it next to the executable or only on Windows, the macOS control side will read and write the user's own Moonlight configuration, which goes against the 'separate configuration directory' requirement. The documentation states this honestly as pending a real-device test (M-012).",
+   "evidence": "docs/notes.md:93 says 'this convention was not checked against the upstream source online this time ... whether it takes effect depends on a real-device test'. docs/modules/desktop/moonlight.md:49 says the same."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing.go",
+   "line": 125,
+   "description": "Formatting is inconsistent with the rest of the PR. In pairing.go, assignment statements are followed directly by `if err != nil {` blocks with no blank line between them, for example `name, err := validateRequest(...)` at lines 125-126. hoststream.go, connector.go and service.go leave a blank line in the same spot. AGENTS.md section 5 requires a blank line between a complete code block and the statement next to it. check.sh does not catch this; it is a style nit.",
+   "evidence": "apps/host-service/internal/pairing/pairing.go:125-128 and 102-108, compared with apps/host-service/internal/daemon/hoststream.go:62-66, which has the blank line."
+  }
+ ],
+ "created_at": "2026-12-05T10:33:37Z"
+}
