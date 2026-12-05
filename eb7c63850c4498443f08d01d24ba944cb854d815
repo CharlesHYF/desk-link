@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "eb7c63850c4498443f08d01d24ba944cb854d815",
+ "base_sha": "9a0d5814e13e9407cc42a96b2bbb40c465b0d5e4",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:c9eddd54-4740-4f47-891e-90f50e56b48b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T6:eb7c63850c44",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b70287e5b0a9453a56b76ff7dea98596249d999bab6552fbc6d249cf497ae0df",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3091453014/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 9a0d5814e13e9407cc42a96b2bbb40c465b0d5e4..eb7c63850c4498443f08d01d24ba944cb854d815",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "70bc6fcdaa4b0c6b8fd7765a08be3c555358043f5b576c066003be21c176b2f1",
+   "output_tail": " docs/diagrams/auto-pair.png                        | Bin 0 -> 545850 bytes\n docs/modules/desktop/moonlight.md                  |  30 ++\n docs/modules/host-service/connection.md            |  66 ++++\n docs/modules/host-service/overview.md              |  44 +++\n docs/modules/host-service/pairing.md               |  44 +++\n docs/notes.md                                      |   7 +-\n .../desktop/manual/same_account_auto_pair.md       | 339 +++++++++++++++++++++\n 10 files changed, 619 insertions(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "28e8cce06d496e3a3f9cf5e37759dd7a94095eedbf27817c8927b765ffe1a085",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3174538953/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bbb9751a681299e03f132f2c473f9d4b190fc6cd137ed52b41d4492819ce2d5c",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "16f55644502907ea6d1500592f0f1d6d6ff68ef4a8a4f12485d481caf44ddb44",
+   "output_tail": "test_manual_doc_covers_all_cases_with_record_table (__main__.ProbeVerifyTest.test_manual_doc_covers_all_cases_with_record_table) ... ok\ntest_remote_control_disabled_output_matches_manual_doc (__main__.ProbeVerifyTest.test_remote_control_disabled_output_matches_manual_doc)\nM-005 文档写 [2/4] 验证身份之后失败且文案含设备名，实跑连接器核对实际进度与文案 ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.864s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/manual/same_account_auto_pair.md",
+   "line": 168,
+   "description": "M-005, M-006 and M-007 say the expected failure appears 'after [2/4] 验证身份' and show `<设备名>` in the message. In the code, when ConnectDevice fails, Connector only prints [1/4] and calls `abort(ctx, deviceID, deviceID, StageCheckNetwork, err)` (apps/desktop/internal/connector/connector.go:137). So the message shows the device_id (a StableNodeID), not the device name, and [2/4] is never printed. A tester following the doc would see output that does not match the expected result.",
+   "evidence": "probe verify_probe/test_probe_verify.py::test_remote_control_disabled_output_matches_manual_doc output: `PROBE stages=[检查网络] stage=验证身份 message=nPROBEID 没有开启'允许被远程控制'`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 243,
+   "description": "The existing '已知限制' bullet in the file T6 edited still says the controlled side returns pairing.ErrPairingTimeout as Unavailable. In the code, remoteapi convertPairingError maps it to DeadlineExceeded (apps/host-service/internal/remoteapi/session_service.go:199-200), and connection.isPairingTimeoutError then produces PAIRING_TIMEOUT. This contradicts pairing.md and the M-008 expectation. T6 added diagrams to this file but did not fix this stale statement.",
+   "evidence": "grep output: session_service.go:199 `case errors.Is(err, pairing.ErrPairingTimeout):` / :200 `return connect.NewError(connect.CodeDeadlineExceeded, wrapped)`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/auto-pair.drawio",
+   "line": 1,
+   "description": "The step notes list 1,2,3,4,6,7,8,9 but have no entry for 5. Step 5 ('5 pair --pin') appears only as an edge label, and the note for step 4 also covers starting Moonlight pair. The numbering is inconsistent. The PNG matches the drawio, so both have the gap.",
+   "evidence": "grep -o 'value=\"...\"' docs/diagrams/auto-pair.drawio: the step-notes value has lines starting 1,2,3,4,6,7,8,9; the PNG (4669x2513) shows the same"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/pairing.md",
+   "line": 134,
+   "description": "The '超时与释放' diagram says a failed POST returns a 'wrapped error'. In the code, a POST that fails because pairCtx hit its deadline returns ErrPairingTimeout (buildSubmitError, pairing.go:263-264). The diagram also leaves out the ErrSunshineUnavailable exit from getClient while the lock is held, so 'three exits' is incomplete.",
+   "evidence": "apps/host-service/internal/pairing/pairing.go:105-108 getClient error return; :262-265 buildSubmitError returns ErrPairingTimeout on DeadlineExceeded"
+  }
+ ],
+ "created_at": "2026-12-05T05:28:49Z"
+}
