@@ -1,6 +1,6 @@
 // 服务默认运行配置解析的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package daemon
 
@@ -19,6 +19,7 @@ func TestDefaultOptionsUsesEnvironmentOverrides(t *testing.T) {
 	dataDir := t.TempDir()
 	t.Setenv(DataDirEnv, dataDir)
 	t.Setenv(HostnameEnv, "office-pc")
+	t.Setenv(SunshineBinaryEnv, "/opt/sunshine/sunshine")
 
 	options, err := DefaultOptions()
 
@@ -30,6 +31,19 @@ func TestDefaultOptionsUsesEnvironmentOverrides(t *testing.T) {
 	assert.Equal(t, filepath.Join(dataDir, "local-api.json"), options.LocalAPIDiscoveryPath)
 	assert.Equal(t, filepath.Join(dataDir, "remote-control.json"), options.RemoteSettingsPath)
 	assert.Equal(t, localapi.DiscoveryAccess{}, options.LocalAPIAccess, "覆盖数据目录时发现文件只有所有者可读")
+	assert.Equal(t, "/opt/sunshine/sunshine", options.SunshineBinaryPath)
+	assert.Equal(t, filepath.Join(dataDir, "sunshine"), options.SunshineConfigDir)
+	assert.Equal(t, filepath.Join(dataDir, "connections.json"), options.ConnectionStatePath)
+}
+
+func TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment(t *testing.T) {
+	t.Setenv(DataDirEnv, t.TempDir())
+	t.Setenv(SunshineBinaryEnv, "")
+
+	options, err := DefaultOptions()
+
+	require.NoError(t, err)
+	assert.Empty(t, options.SunshineBinaryPath, "未设置环境变量时不启动 Sunshine")
 }
 
 func TestGetLocalAPIAccessOpensFileToAdminGroupOnlyOnMacOSSystemDirectory(t *testing.T) {

@@ -1,6 +1,6 @@
 // 周期读取对端状态并 ping，维护各对端的链路类型与延迟中位数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package tailnet
 
@@ -104,6 +104,7 @@ func (monitor *LinkMonitor) Refresh(ctx context.Context) ([]PeerLink, error) {
 	addresses := make([]netip.Addr, 0, len(peers))
 
 	for index, peer := range peers {
+		links[index].DeviceID = string(peer.ID)
 		links[index].Name = pickPeerName(peer)
 		links[index].DNSName = strings.TrimSuffix(peer.DNSName, ".")
 		links[index].LinkInfo = ClassifyLink(*peer, pingResults[index])

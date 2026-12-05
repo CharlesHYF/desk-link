@@ -52,6 +52,8 @@ message NodeStatus {
   repeated string tailscale_ips = 5;
   string account_login_name = 6;
   string tailnet_name = 7;
+  // 本机的 Tailscale StableNodeID，未登录时为空
+  string device_id = 8;
 }
 
 message GetLocalStatusRequest {}
@@ -104,4 +106,6 @@ message PeerLink {
   LinkKind kind = 3;
   string region_name = 4;
   uint32 latency_ms = 5;
+  // 对端的 Tailscale StableNodeID，与 ConnectionService 的 device_id 一致
+  string device_id = 6;
 }

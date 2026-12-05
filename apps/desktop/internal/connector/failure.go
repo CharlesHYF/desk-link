@@ -1,0 +1,187 @@
+// 解析连接失败原因并生成界面显示的失败文案
+// 创建日期：2026-12-05
+// 修改日期：2026-12-05
+
+package connector
+
+import (
+	"errors"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+// Reason 是连接失败的原因。
+type Reason int
+
+const (
+	// ReasonUnknown 表示没有可识别的失败详情。
+	ReasonUnknown Reason = iota
+	// ReasonPeerOffline 表示对端设备不在线。
+	ReasonPeerOffline
+	// ReasonRemoteControlDisabled 表示对端没有开启允许被远程控制。
+	ReasonRemoteControlDisabled
+	// ReasonAccountMismatch 表示两台设备不属于同一个账号。
+	ReasonAccountMismatch
+	// ReasonPeerBusy 表示对端正在被其他设备控制。
+	ReasonPeerBusy
+	// ReasonPeerPermissionMissing 表示对端缺少屏幕录制或辅助功能权限。
+	ReasonPeerPermissionMissing
+	// ReasonPairingTimeout 表示自动配对没有在时限内完成。
+	ReasonPairingTimeout
+	// ReasonPairingFailed 表示 Moonlight 或被控端明确拒绝了配对。
+	ReasonPairingFailed
+	// ReasonMoonlightLaunchFailed 表示 Moonlight 进程无法启动。
+	ReasonMoonlightLaunchFailed
+)
+
+// ConnectError 是连接失败的结构化结果，Message 可直接显示给用户。
+type ConnectError struct {
+	// Stage 是失败发生的步骤。
+	Stage Stage
+	// Reason 是失败原因。
+	Reason Reason
+	// Message 是界面显示的失败文案。
+	Message string
+	// Cause 是底层错误，只用于诊断，不显示给用户。
+	Cause error
+}
+
+// Error 返回失败文案。
+func (connectError *ConnectError) Error() string {
+	return connectError.Message
+}
+
+// Unwrap 返回底层错误，供 errors.Is 与 errors.As 使用。
+func (connectError *ConnectError) Unwrap() error {
+	return connectError.Cause
+}
+
+// BuildFailureMessage 按失败原因生成文案，deviceName 为空时调用方应传入设备 ID，busyClientName 只在对端正被控制时使用。
+func BuildFailureMessage(reason Reason, deviceName string, busyClientName string) string {
+	switch reason {
+	case ReasonPeerOffline:
+		return deviceName + " 已离线"
+	case ReasonRemoteControlDisabled:
+		return deviceName + " 没有开启'允许被远程控制'"
+	case ReasonAccountMismatch:
+		return deviceName + " 不属于当前账号，请改用连接码连接"
+	case ReasonPeerBusy:
+		if busyClientName == "" {
+			return deviceName + " 正在被其他设备控制"
+		}
+
+		return deviceName + " 正在被 " + busyClientName + " 控制"
+	case ReasonPeerPermissionMissing:
+		return deviceName + " 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权"
+	case ReasonPairingTimeout:
+		return "自动配对超时，请重试；多次失败可导出诊断信息"
+	case ReasonPairingFailed:
+		return "自动配对失败，请重试；多次失败可导出诊断信息"
+	case ReasonMoonlightLaunchFailed:
+		return "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息"
+	default:
+		return deviceName + " 连接失败，请重试；多次失败可导出诊断信息"
+	}
+}
+
+// parseConnectFailure 从 connect 错误详情里取出 ConnectFailure，没有时返回 nil。
+func parseConnectFailure(err error) *desklinkv1.ConnectFailure {
+	var connectErr *connect.Error
+
+	if !errors.As(err, &connectErr) {
+		return nil
+	}
+
+	for _, detail := range connectErr.Details() {
+		message, valueErr := detail.Value()
+
+		if valueErr != nil {
+			continue
+		}
+
+		failure, isFailure := message.(*desklinkv1.ConnectFailure)
+
+		if isFailure {
+			return failure
+		}
+	}
+
+	return nil
+}
+
+// convertReason 把接口的失败原因转换为本包的 Reason。
+func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
+	switch reason {
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE:
+		return ReasonPeerOffline
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED:
+		return ReasonRemoteControlDisabled
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH:
+		return ReasonAccountMismatch
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY:
+		return ReasonPeerBusy
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING:
+		return ReasonPeerPermissionMissing
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT:
+		return ReasonPairingTimeout
+	default:
+		return ReasonUnknown
+	}
+}
+
+// getReasonStage 返回失败原因对应的步骤，没有对应关系时返回 fallbackStage。
+func getReasonStage(reason Reason, fallbackStage Stage) Stage {
+	switch reason {
+	case ReasonPeerOffline:
+		return StageCheckNetwork
+	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing:
+		return StageVerifyIdentity
+	case ReasonPairingTimeout, ReasonPairingFailed:
+		return StagePairing
+	case ReasonMoonlightLaunchFailed:
+		return StageStartStream
+	default:
+		return fallbackStage
+	}
+}
+
+// newConnectError 把某一步的错误组装为 ConnectError，失败原因无法识别时步骤取 fallbackStage。
+func newConnectError(fallbackStage Stage, deviceName string, cause error) *ConnectError {
+	var existing *ConnectError
+
+	if errors.As(cause, &existing) {
+		return existing
+	}
+
+	reason := ReasonUnknown
+	busyClientName := ""
+
+	failure := parseConnectFailure(cause)
+
+	if failure != nil {
+		reason = convertReason(failure.GetReason())
+		busyClientName = failure.GetBusyClientName()
+	}
+
+	if errors.Is(cause, moonlight.ErrStreamLaunchFailed) {
+		reason = ReasonMoonlightLaunchFailed
+	}
+
+	if errors.Is(cause, moonlight.ErrPairFailed) {
+		reason = ReasonPairingFailed
+	}
+
+	if errors.Is(cause, errPairingDeadline) {
+		reason = ReasonPairingTimeout
+	}
+
+	return &ConnectError{
+		Stage:   getReasonStage(reason, fallbackStage),
+		Reason:  reason,
+		Message: BuildFailureMessage(reason, deviceName, busyClientName),
+		Cause:   cause,
+	}
+}

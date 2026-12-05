@@ -28,7 +28,7 @@
 packages/proto/desklink/v1/local.proto           接口定义
 packages/core/localapi/discovery.go               令牌生成、发现文件读写删除
 packages/core/localapi/guard.go                   请求校验中间件
-packages/core/localapi/client.go                  带令牌的 LocalService 客户端
+packages/core/localapi/client.go                  带令牌的 LocalService 与 ConnectionService 客户端
 apps/host-service/internal/localservice/          服务端实现
 apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启停
 ```
@@ -74,7 +74,8 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话；没有会话时返回 `NotFound` |
 | ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
 
-NodeStatus 字段：state（NodeState）、auth_url、hostname、dns_name、tailscale_ips、account_login_name、tailnet_name，未登录时只有 state 与 auth_url 有值。LinkKind 取值 DIRECT、RELAY、PEER_RELAY、OFFLINE，UNSPECIFIED 表示暂时无法判断。
+NodeStatus 字段：state（NodeState）、auth_url、hostname、dns_name、tailscale_ips、account_login_name、tailnet_name、device_id（本机 Tailscale StableNodeID），未登录时只有 state 与 auth_url 有值。
+ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与 `ConnectionService` 的 `device_id` 对应，界面用它发起连接。两个字段均为只增不改的新增字段，旧客户端读到空字符串。LinkKind 取值 DIRECT、RELAY、PEER_RELAY、OFFLINE，UNSPECIFIED 表示暂时无法判断。
 
 ### 异常与错误码
 | 错误码 | 触发条件 | 处理方式 |
@@ -100,6 +101,7 @@ NodeStatus 字段：state（NodeState）、auth_url、hostname、dns_name、tail
 | 令牌 | `func GenerateToken() (string, error)` |
 | 校验 | `func NewGuard(token string, next http.Handler) http.Handler` |
 | 客户端 | `func NewClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.LocalServiceClient`，自动携带令牌 |
+| 连接客户端 | `func NewConnectionClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.ConnectionServiceClient`，自动携带令牌，与 LocalService 共用同一个监听端口与令牌，接口见 `connection-api.md` |
 
 ## 测试
 测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。

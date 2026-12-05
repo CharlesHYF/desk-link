@@ -1,6 +1,6 @@
 // Node 生命周期、登录登出、状态读取与事件订阅的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package tailnet
 
@@ -110,6 +110,9 @@ func TestOperationsRequireStartedNode(t *testing.T) {
 
 	_, refreshErr := NewLinkMonitor(node, time.Second).Refresh(ctx)
 	assert.ErrorIs(t, refreshErr, ErrNotStarted)
+
+	_, findErr := node.FindPeer(ctx, "nPeer1CNTRL")
+	assert.ErrorIs(t, findErr, ErrNotStarted)
 }
 
 func TestLoginAndLogoutDelegateToBackend(t *testing.T) {
@@ -147,6 +150,7 @@ func TestGetStatusWhenNeedsLogin(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, LoginStateNeedsLogin, status.State)
 	assert.Equal(t, "https://login.tailscale.com/a/abc", status.AuthURL)
+	assert.Empty(t, status.DeviceID)
 	assert.Empty(t, status.AccountLoginName)
 	assert.Empty(t, status.Hostname)
 }
@@ -160,6 +164,7 @@ func TestGetStatusWhenRunning(t *testing.T) {
 			Name: "alice@example.com",
 		},
 		Self: &ipnstate.PeerStatus{
+			ID:       "nSelf123CNTRL",
 			HostName: "work-mac",
 			DNSName:  "work-mac.tail1234.ts.net.",
 			UserID:   7,
@@ -174,6 +179,7 @@ func TestGetStatusWhenRunning(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, LoginStateRunning, status.State)
+	assert.Equal(t, "nSelf123CNTRL", status.DeviceID)
 	assert.Equal(t, "work-mac", status.Hostname)
 	assert.Equal(t, "work-mac.tail1234.ts.net", status.DNSName)
 	assert.Equal(t, "alice@example.com", status.AccountLoginName)

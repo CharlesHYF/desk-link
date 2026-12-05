@@ -148,8 +148,10 @@ type NodeStatus struct {
 	TailscaleIps     []string               `protobuf:"bytes,5,rep,name=tailscale_ips,json=tailscaleIps,proto3" json:"tailscale_ips,omitempty"`
 	AccountLoginName string                 `protobuf:"bytes,6,opt,name=account_login_name,json=accountLoginName,proto3" json:"account_login_name,omitempty"`
 	TailnetName      string                 `protobuf:"bytes,7,opt,name=tailnet_name,json=tailnetName,proto3" json:"tailnet_name,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 本机的 Tailscale StableNodeID，未登录时为空
+	DeviceId      string `protobuf:"bytes,8,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NodeStatus) Reset() {
@@ -227,6 +229,13 @@ func (x *NodeStatus) GetAccountLoginName() string {
 func (x *NodeStatus) GetTailnetName() string {
 	if x != nil {
 		return x.TailnetName
+	}
+	return ""
+}
+
+func (x *NodeStatus) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
 	}
 	return ""
 }
@@ -818,12 +827,14 @@ func (x *ListPeerLinksResponse) GetPeerLinks() []*PeerLink {
 
 // PeerLink 是一台对端的链路类型与最近延迟。
 type PeerLink struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	DnsName       string                 `protobuf:"bytes,2,opt,name=dns_name,json=dnsName,proto3" json:"dns_name,omitempty"`
-	Kind          LinkKind               `protobuf:"varint,3,opt,name=kind,proto3,enum=desklink.v1.LinkKind" json:"kind,omitempty"`
-	RegionName    string                 `protobuf:"bytes,4,opt,name=region_name,json=regionName,proto3" json:"region_name,omitempty"`
-	LatencyMs     uint32                 `protobuf:"varint,5,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Name       string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	DnsName    string                 `protobuf:"bytes,2,opt,name=dns_name,json=dnsName,proto3" json:"dns_name,omitempty"`
+	Kind       LinkKind               `protobuf:"varint,3,opt,name=kind,proto3,enum=desklink.v1.LinkKind" json:"kind,omitempty"`
+	RegionName string                 `protobuf:"bytes,4,opt,name=region_name,json=regionName,proto3" json:"region_name,omitempty"`
+	LatencyMs  uint32                 `protobuf:"varint,5,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	// 对端的 Tailscale StableNodeID，与 ConnectionService 的 device_id 一致
+	DeviceId      string `protobuf:"bytes,6,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -893,11 +904,18 @@ func (x *PeerLink) GetLatencyMs() uint32 {
 	return 0
 }
 
+func (x *PeerLink) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
 var File_desklink_v1_local_proto protoreflect.FileDescriptor
 
 const file_desklink_v1_local_proto_rawDesc = "" +
 	"\n" +
-	"\x17desklink/v1/local.proto\x12\vdesklink.v1\"\x82\x02\n" +
+	"\x17desklink/v1/local.proto\x12\vdesklink.v1\"\x9f\x02\n" +
 	"\n" +
 	"NodeStatus\x12,\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x16.desklink.v1.NodeStateR\x05state\x12\x19\n" +
@@ -906,7 +924,8 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\bdns_name\x18\x04 \x01(\tR\adnsName\x12#\n" +
 	"\rtailscale_ips\x18\x05 \x03(\tR\ftailscaleIps\x12,\n" +
 	"\x12account_login_name\x18\x06 \x01(\tR\x10accountLoginName\x12!\n" +
-	"\ftailnet_name\x18\a \x01(\tR\vtailnetName\"\x17\n" +
+	"\ftailnet_name\x18\a \x01(\tR\vtailnetName\x12\x1b\n" +
+	"\tdevice_id\x18\b \x01(\tR\bdeviceId\"\x17\n" +
 	"\x15GetLocalStatusRequest\"\xdc\x01\n" +
 	"\x16GetLocalStatusResponse\x12+\n" +
 	"\x04node\x18\x01 \x01(\v2\x17.desklink.v1.NodeStatusR\x04node\x129\n" +
@@ -932,7 +951,7 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\x14ListPeerLinksRequest\"M\n" +
 	"\x15ListPeerLinksResponse\x124\n" +
 	"\n" +
-	"peer_links\x18\x01 \x03(\v2\x15.desklink.v1.PeerLinkR\tpeerLinks\"\xa4\x01\n" +
+	"peer_links\x18\x01 \x03(\v2\x15.desklink.v1.PeerLinkR\tpeerLinks\"\xc1\x01\n" +
 	"\bPeerLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bdns_name\x18\x02 \x01(\tR\adnsName\x12)\n" +
@@ -940,7 +959,8 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\vregion_name\x18\x04 \x01(\tR\n" +
 	"regionName\x12\x1d\n" +
 	"\n" +
-	"latency_ms\x18\x05 \x01(\rR\tlatencyMs*\xaf\x01\n" +
+	"latency_ms\x18\x05 \x01(\rR\tlatencyMs\x12\x1b\n" +
+	"\tdevice_id\x18\x06 \x01(\tR\bdeviceId*\xaf\x01\n" +
 	"\tNodeState\x12\x1a\n" +
 	"\x16NODE_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13NODE_STATE_STARTING\x10\x01\x12\x1a\n" +

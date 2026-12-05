@@ -25,3 +25,6 @@
 | LP-019 | P0 | 重启后权限与属组保持 | 非 Windows，权限 0640 与当前用户所在属组 | 同一路径连续三次 WriteDiscoveryWithAccess | 每次写入后权限为 0640、属组为指定属组 | 与预计一致 | Pass | TestWriteDiscoveryWithAccessKeepsGroupAndModeAcrossRestarts |
 | LP-020 | P0 | 属组不存在 | 非 Windows | WriteDiscoveryWithAccess 指定不存在的属组 | 返回错误，不留下发现文件与 `.new` 临时文件 | 与预计一致 | Pass | TestWriteDiscoveryWithAccessRejectsUnknownGroupWithoutLeavingFile |
 | LP-021 | P0 | 覆盖时重置过宽权限 | 旧文件被改为 0666 | WriteDiscovery | 新文件权限为 0600 | 与预计一致 | Pass | TestWriteDiscoveryResetsLooseModeFromPreviousFile |
+| LP-022 | P0 | 连接客户端携带令牌 | 带校验的 ConnectionService 测试服务 | NewConnectionClient 以正确令牌、错误令牌、空令牌调用 EndConnection | 正确令牌成功，其余 `Unauthenticated` | 与预计一致 | Pass | TestConnectionClientCarriesTokenToGuardedServer |
+| LP-023 | P0 | 无令牌的原始请求被拒绝 | 同上 | 不带 Authorization 的 HTTP POST 到 EndConnection | HTTP 401 | 与预计一致 | Pass | TestConnectionClientRawRequestWithoutTokenIsRejectedWith401 |
+| LP-024 | P1 | 自定义 HTTP 客户端仍携带令牌 | 记录请求头的测试服务 | NewConnectionClient 传入 server.Client() | 服务端收到 `Authorization: Bearer <令牌>` | 与预计一致 | Pass | TestConnectionClientKeepsCustomHTTPClient |
