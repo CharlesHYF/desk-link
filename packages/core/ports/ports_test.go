@@ -1,6 +1,6 @@
 // Sunshine 弹性端口推导与选择的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package ports
 
@@ -28,8 +28,8 @@ func TestDerivePortSet(t *testing.T) {
 		{
 			name:    "第一个候选基准端口",
 			base:    FirstCandidateBase,
-			wantTCP: [4]int{48984, 48989, 48990, 49010},
-			wantUDP: [3]int{48998, 48999, 49000},
+			wantTCP: [4]int{41984, 41989, 41990, 42010},
+			wantUDP: [3]int{41998, 41999, 42000},
 		},
 		{
 			name:    "最小合法基准端口",
@@ -77,9 +77,9 @@ func TestCandidateBases(t *testing.T) {
 	bases := CandidateBases()
 
 	require.Len(t, bases, CandidateCount)
-	assert.Equal(t, 48989, bases[0])
-	assert.Equal(t, 49089, bases[1])
-	assert.Equal(t, 50889, bases[len(bases)-1])
+	assert.Equal(t, 41989, bases[0])
+	assert.Equal(t, 42089, bases[1])
+	assert.Equal(t, 43889, bases[len(bases)-1])
 
 	// 相邻候选端口组不重叠：上一组最大端口 P+21 小于下一组最小端口 P'-5
 	for index := 1; index < len(bases); index++ {
@@ -102,34 +102,34 @@ func TestSelectPortSet(t *testing.T) {
 		{
 			name:         "没有上次记录时取第一个候选",
 			previousBase: 0,
-			wantBase:     48989,
+			wantBase:     41989,
 		},
 		{
 			name:         "上次端口组空闲时沿用",
-			previousBase: 49589,
-			wantBase:     49589,
+			previousBase: 43589,
+			wantBase:     43589,
 		},
 		{
 			name:         "上次端口组被占用时取第一个空闲候选",
-			previousBase: 48989,
-			busyBases:    []int{48989, 49089},
-			wantBase:     49189,
+			previousBase: 41989,
+			busyBases:    []int{41989, 42089},
+			wantBase:     42189,
 		},
 		{
 			name:         "上次记录超出范围时忽略并取候选",
 			previousBase: 70000,
-			wantBase:     48989,
+			wantBase:     41989,
 		},
 		{
 			name:         "只剩最后一个候选空闲",
 			previousBase: 0,
-			busyBases:    busyRange(48989, 50789),
-			wantBase:     50889,
+			busyBases:    busyRange(41989, 43789),
+			wantBase:     43889,
 		},
 		{
 			name:         "全部候选都被占用",
 			previousBase: 0,
-			busyBases:    busyRange(48989, 50889),
+			busyBases:    busyRange(41989, 43889),
 			wantErr:      ErrNoFreePortSet,
 		},
 	}
@@ -158,6 +158,19 @@ func TestSelectPortSet(t *testing.T) {
 			assert.Equal(t, tc.wantBase, got.Base)
 		})
 	}
+}
+
+func TestSelectPortSetFromUsesGivenCandidates(t *testing.T) {
+	isFree := func(set PortSet) bool {
+		return set.Base != 42089
+	}
+
+	got, err := SelectPortSetFrom(0, []int{42089, 42189}, isFree)
+	require.NoError(t, err)
+	assert.Equal(t, 42189, got.Base)
+
+	_, err = SelectPortSetFrom(0, []int{42089}, isFree)
+	require.ErrorIs(t, err, ErrNoFreePortSet)
 }
 
 // busyRange 返回从 first 到 last（含）按 CandidateStep 递增的基准端口。

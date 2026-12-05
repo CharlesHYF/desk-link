@@ -49,8 +49,8 @@
 | T4 | macOS 上游问题 | https://github.com/LizardByte/Sunshine/issues/2745、https://github.com/LizardByte/Sunshine/issues/2272、https://github.com/LizardByte/Sunshine/pull/5267 | #2745 macOS 被控请求 120 fps 只跑到 90（VideoToolbox 受限）；#2272 Ventura 上硬件编码初始化失败回落软件编码（已由 #2485 修复）；#5267 ScreenCaptureKit + VideoToolbox 高帧率路径，上游未合并、改走另一方案。说明 macOS 编码与帧节奏是优化重点，用于 prd.md 3.12 |
 | T5 | Sunshine macOS 源码 | https://github.com/LizardByte/Sunshine/tree/master/src/platform/macos | `vt_encoder.mm`、`display.mm`、`sc_capture.mm` 等存在。抓取时页面显示的仓库归属疑似已更名，引用前再确认 |
 | T6 | App Nap 与活动声明 | https://developer.apple.com/documentation/foundation/processinfo/beginactivity(options:reason:)、https://developer.apple.com/documentation/foundation/processinfo/activityoptions | `beginActivity` 返回令牌；选项 `userInitiated`、`latencyCritical`、`idleDisplaySleepDisabled`、`idleSystemSleepDisabled`。用于 prd.md 3.12 |
-| T7 | tsnet 与对端状态 | https://pkg.go.dev/tailscale.com/tsnet、https://pkg.go.dev/tailscale.com/ipn/ipnstate | `Server` 有 `Dir`、`Hostname`、`Ephemeral`、`AuthKey`、`ControlURL`、`Logf`，`LocalClient()` 是方法；`PeerStatus.CurAddr` 为当前直连地址，`Relay` 为 DERP 区域。用于 prd.md 3.3 |
-| T8 | 关闭日志上传 | https://tailscale.com/docs/features/logging | `TS_NO_LOGS_NO_SUPPORT` 关闭遥测；代价是放弃 Tailscale 的技术支持。Go 侧有 `envknob.SetNoLogsNoSupport()`（非稳定接口）。用于 prd.md 3.13 |
+| T7 | tsnet 与对端状态 | https://pkg.go.dev/tailscale.com/tsnet、https://pkg.go.dev/tailscale.com/ipn/ipnstate | `Server` 有 `Dir`、`Hostname`、`Ephemeral`、`AuthKey`、`ControlURL`、`Logf`，`LocalClient()` 是方法；`PeerStatus.CurAddr` 为当前直连地址，`Relay` 为 DERP 区域。用于 prd.md 3.3。源码核实（tailscale.com v1.102.4 `wgengine/magicsock/endpoint.go` populatePeerStatus）：`Relay` 是对端的归属区域，直连时也有值；`CurAddr` 只在有发包记录且当前走可信直连地址时才有值，信任期 6.5 秒，所以空闲的直连会暂时显示为空，判定细节见 docs/modules/core/tailnet.md |
+| T8 | 关闭日志上传 | https://tailscale.com/docs/features/logging | `TS_NO_LOGS_NO_SUPPORT` 关闭遥测；代价是放弃 Tailscale 的技术支持。Go 侧有 `envknob.SetNoLogsNoSupport()`（非稳定接口）。用于 prd.md 3.13。源码核实（v1.102.4 `tsnet/tsnet.go` startLogger）：tsnet 的日志器不检查该环境变量，需要同时调用 `logtail.Disable()` 才不会缓冲与上传，单元测试已对照验证 |
 | T9 | DERP 区域 | https://tailscale.com/kb/1232/derp-servers | 有香港、东京区域；多数区域至少 3 台服务器。用于中继说明 |
 | T10 | Wails v3 | https://github.com/wailsapp/wails/releases、https://raw.githubusercontent.com/wailsapp/wails/v3.1.0/v3/go.mod | v3.0.0（2026-10-26）、v3.1.0 为最新稳定（2026-11-01）；go.mod 要求 Go 1.26。用于 decisions.md 11 |
 | T11 | ConnectRPC | https://connectrpc.com/docs/go/getting-started | 轻量库，同时兼容浏览器与 gRPC。用于 prd.md 3.15 |
@@ -76,7 +76,7 @@
 | 高于原生分辨率 | 不提供，Windows 防窥虚拟显示器除外 | 放大不增加清晰度只增加开销；虚拟显示器本就要新建 |
 | 能力变化推送 | 控制端 2 秒内更新可选项 | 切屏或插拔后用户立刻会看画质选项 |
 | 自定义码率上限 | 150 Mbps | 设备主人此前确认；Moonlight 接受到 500 Mbps，远程桌面场景 150 已足够 |
-| 端口候选 | 被控端 48989 起每次加 100 共 20 个；控制端回环 49989 起每次加 100 | 避开 Sunshine 默认 47989 给用户自己的 Sunshine；两组区间不重叠；步长 100 保证 P-5 到 P+21 不跨组 |
+| 端口候选 | 被控端 41989 起每次加 100 共 20 个（到 43889）；控制端回环 44989 起每次加 100 共 20 个（到 46889） | 避开 Sunshine 默认 47989 给用户自己的 Sunshine；全部派生端口 P-5 到 P+21 低于系统动态端口段 49152；两组区间不重叠；步长 100 保证 P-5 到 P+21 不跨组 |
 | 链路刷新 | 每 5 秒读状态与测延迟，显示最近 3 次中位数 | 既能及时反映直连/中继切换，又不产生明显流量 |
 | 配对锁超时 | 30 秒 | Moonlight 配对通常数秒完成，30 秒足够且不长时间阻塞下一个请求 |
 | 临时码 | 6 位，成功连接后刷新，不按时间过期 | 电话报码时不因过期重来；安全靠本机确认与限速 |
@@ -90,6 +90,10 @@
 | 连接记录 | 180 天或 5000 条 | 足以回溯半年内的异常访问，本地占用很小 |
 | 更新检查 | 每 24 小时及每次启动 | 不频繁请求 GitHub，又能在一天内发现新版本 |
 | macOS 删除后清理等待期 | 60 秒，之后查找废纸篓外的副本再清理 | 覆盖误删后立即放回的时间；用 Spotlight 查副本排除"只是移动了位置"，所以等待期不需要很长 |
+| Moonlight 独立配置目录 | 目录为 `<用户配置目录>/DeskLink/moonlight`，里面放空文件 `portable.dat`，并把它设为 Moonlight 进程的工作目录 | 目的是不读写用户自己安装的 Moonlight 配置；做法依据 moonlight-qt 的便携模式约定（工作目录里有 `portable.dat` 时配置保存在该目录），此约定本次没有联网核对上游源码，实现在 `apps/desktop/internal/moonlight/moonlight.go`，是否生效以真机实测为准，见下方待实测与 `test_cases/desktop/manual/same_account_auto_pair.md` M-012 |
+| 配对 PIN 由控制端服务生成 | 控制端 desk-link 服务用 `crypto/rand` 生成 4 位数字（补零），连同回环地址在 `ConnectDevice` 返回，未配对时才生成 | Moonlight `pair --pin` 要求控制端自己持有 PIN；放在服务而不是界面，是因为 PIN 要同时交给 `PairDevice` 转交被控端，界面与命令行共用一份逻辑；实现见 `apps/host-service/internal/connection/pin.go`，格式要求见 T2 |
+| 待配对请求只取基线之后新出现的最后一个 | RequestSession 时被控端记录 Sunshine 里已有的 pairing_id 作为该会话的基线；被控端轮询 `GET /api/pin`，取不在基线且没提交过的最后一个 `pairing_id`，提交前先记录，最多保留 64 个；基线缺失时把拿锁后第一次成功查询的结果作为基线 | 所有控制端经转发后在 Sunshine 看来都来自 127.0.0.1，无法按来源区分；控制端并发启动 Moonlight pair 与 PairDevice，PairDevice 往往先到，Sunshine 里留着上一次放弃的请求时，拿锁后立即查询只会看到旧请求，PIN 会提交给它；基线必须在 Moonlight 启动之前记录，而 ConnectDevice 返回之后控制端才启动 Moonlight，所以放在 RequestSession，不改 proto 与控制端；拿锁时记录基线会把先到的新请求当成旧请求导致超时，所以不采用；实现见 `apps/host-service/internal/pairing/pairing.go`，用例 PR-005、PR-006、PR-018 至 PR-029，回归用例 RG-STALE-001 至 RG-STALE-005 |
+| 串流应用名 Desktop | `moonlight stream <地址> Desktop` | 与 Sunshine 默认应用列表里的桌面应用同名；Sunshine 分支改了应用名时需要同步 `moonlight.DefaultAppName`，真机实测时确认能按此名启动 |
 
 ## 待实测（M? 实测后修正）
 - 串流延迟目标：Windows 被控 15 ms、macOS 被控 25 ms，以及端到端延迟的首轮基线。
@@ -100,7 +104,8 @@
 - 千兆局域网文件传输速度目标 50 MB/s。
 - macOS 防窥开关生效时间（2 秒）与对延迟的影响（2 ms）。
 - Windows 防火墙对 tsnet 打洞流量的行为：是否需要为 DeskLink 程序加入站规则才能直连。
-- Moonlight 修改主机地址（端口变化）后是否保持配对，以及便携/独立配置目录的可行方式。
+- Moonlight 修改主机地址（端口变化）后是否保持配对：回环端口被占用换端口后，Moonlight 是否仍认为已配对，对应 `test_cases/desktop/manual/same_account_auto_pair.md` M-010。
+- Moonlight 独立配置目录：`portable.dat` 加工作目录是否让 Moonlight 使用 DeskLink 自己的配置、是否不影响用户自己的 Moonlight，两个平台分别验证，对应同一文档 M-012；结论写回本文件并修正 `docs/modules/desktop/moonlight.md`。
 - Windows 11 智能应用控制开启时，未签名安装器是否被直接拦截，以及对应的引导文案。
 - desk-link-sunshine 服务入口 `sunshinesvc.exe` 与配置参数在 Sunshine 分支中的实际形式，决定 `ServiceSpec.BinaryPath` 与 `Args` 的取值。
 - 按程序放行的入站规则能否消除 tsnet 首次监听时的 Windows 防火墙弹窗（安装时已创建规则的前提下，用未放行与已放行两种状态各测一次首次启动）。

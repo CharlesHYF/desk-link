@@ -1,0 +1,111 @@
+// 桌面界面与本机 desk-link 服务之间的本地接口
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// LocalService 只在本机回环地址上监听，请求必须携带本机访问令牌。
+service LocalService {
+  // GetLocalStatus 获取本机节点状态与被控开关。
+  rpc GetLocalStatus(GetLocalStatusRequest) returns (GetLocalStatusResponse);
+  // WatchNodeState 先推送当前节点状态，之后在状态、登录链接变化时推送。
+  rpc WatchNodeState(WatchNodeStateRequest) returns (stream WatchNodeStateResponse);
+  // Login 发起 Tailscale 登录，登录链接经 WatchNodeState 推送。
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout 退出 Tailscale 账号并清除本机登录凭据。
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // SetRemoteControlAllowed 设置是否允许被远程控制。
+  rpc SetRemoteControlAllowed(SetRemoteControlAllowedRequest) returns (SetRemoteControlAllowedResponse);
+  // EndActiveSession 由本机用户断开当前会话，没有会话时返回 NotFound。
+  rpc EndActiveSession(EndActiveSessionRequest) returns (EndActiveSessionResponse);
+  // ListPeerLinks 获取同一 tailnet 中各对端的链路类型与延迟。
+  rpc ListPeerLinks(ListPeerLinksRequest) returns (ListPeerLinksResponse);
+}
+
+enum NodeState {
+  NODE_STATE_UNSPECIFIED = 0;
+  NODE_STATE_STARTING = 1;
+  NODE_STATE_NEEDS_LOGIN = 2;
+  NODE_STATE_NEEDS_MACHINE_AUTH = 3;
+  NODE_STATE_RUNNING = 4;
+  NODE_STATE_STOPPED = 5;
+}
+
+enum LinkKind {
+  LINK_KIND_UNSPECIFIED = 0;
+  LINK_KIND_DIRECT = 1;
+  LINK_KIND_RELAY = 2;
+  LINK_KIND_PEER_RELAY = 3;
+  LINK_KIND_OFFLINE = 4;
+}
+
+// NodeStatus 是内嵌 tailnet 节点的状态摘要，未登录时只有 state 与 auth_url 有值。
+message NodeStatus {
+  NodeState state = 1;
+  string auth_url = 2;
+  string hostname = 3;
+  string dns_name = 4;
+  repeated string tailscale_ips = 5;
+  string account_login_name = 6;
+  string tailnet_name = 7;
+  // 本机的 Tailscale StableNodeID，未登录时为空
+  string device_id = 8;
+}
+
+message GetLocalStatusRequest {}
+
+message GetLocalStatusResponse {
+  NodeStatus node = 1;
+  bool is_remote_control_allowed = 2;
+  bool has_active_session = 3;
+  // 当前会话的控制端名称，没有会话时为空
+  string active_client_name = 4;
+}
+
+message WatchNodeStateRequest {}
+
+message WatchNodeStateResponse {
+  NodeState state = 1;
+  string auth_url = 2;
+  bool is_login_finished = 3;
+  string error_message = 4;
+}
+
+message LoginRequest {}
+
+message LoginResponse {}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message SetRemoteControlAllowedRequest {
+  bool is_allowed = 1;
+}
+
+message SetRemoteControlAllowedResponse {}
+
+message EndActiveSessionRequest {}
+
+message EndActiveSessionResponse {}
+
+message ListPeerLinksRequest {}
+
+message ListPeerLinksResponse {
+  repeated PeerLink peer_links = 1;
+}
+
+// PeerLink 是一台对端的链路类型与最近延迟。
+message PeerLink {
+  string name = 1;
+  string dns_name = 2;
+  LinkKind kind = 3;
+  string region_name = 4;
+  uint32 latency_ms = 5;
+  // 对端的 Tailscale StableNodeID，与 ConnectionService 的 device_id 一致
+  string device_id = 6;
+}

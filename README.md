@@ -30,6 +30,10 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 | Sunshine 分支 | 独立仓库（后续接入） | 被控端抓屏、编码、注入键鼠 |
 | Moonlight | 打包上游 moonlight-qt（后续接入） | 控制端解码与显示 |
 
+同账号设备的自动配对与串流路径如下，对应 [docs/prd.md](docs/prd.md) 3.4，可编辑源文件为 [docs/diagrams/auto-pair.drawio](docs/diagrams/auto-pair.drawio)：
+
+![同账号自动配对与串流路径](docs/diagrams/auto-pair.png)
+
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
 ## 快速开始

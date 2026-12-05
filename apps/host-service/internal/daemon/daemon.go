@@ -1,6 +1,6 @@
 // desk-link 后台服务的运行主流程
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 // Package daemon 负责 desk-link 后台服务的启动、运行与退出。
 package daemon
@@ -8,22 +8,148 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
+	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
 
-// Run 启动服务并阻塞到 ctx 取消；当前只记录启动信息，tsnet、ConnectRPC 与端口转发在后续任务接入。
-func Run(ctx context.Context, logger *slog.Logger) error {
+// TailnetNode 是服务依赖的 tailnet 节点能力，由 tailnet.Node 实现，测试用假实现替换。
+type TailnetNode interface {
+	Start(ctx context.Context) error
+	Stop() error
+	WatchState(ctx context.Context) (<-chan tailnet.StateEvent, error)
+}
+
+// Options 是服务的运行配置。
+type Options struct {
+	// TailnetConfig 是内嵌 tsnet 节点的配置。
+	TailnetConfig tailnet.Config
+	// NewTailnetNode 创建 tailnet 节点，为 nil 时创建真实的 tsnet 节点。
+	NewTailnetNode func(config tailnet.Config) (TailnetNode, error)
+	// RemoteAPIAddress 是 tailnet 接口的监听地址，为空时不启动该接口。
+	RemoteAPIAddress string
+	// LocalAPIDiscoveryPath 是本地接口发现文件的路径，为空时不启动本地接口。
+	LocalAPIDiscoveryPath string
+	// LocalAPIAccess 是发现文件的权限与属组，零值表示只有所有者可读。
+	LocalAPIAccess localapi.DiscoveryAccess
+	// RemoteSettingsPath 是被控开关文件的路径，为空时开关只保存在内存，重启后恢复为开启。
+	RemoteSettingsPath string
+	// SunshineBinaryPath 是 Sunshine 可执行文件的绝对路径，为空时不启动 Sunshine 与端口转发，自动配对保持未实现。
+	SunshineBinaryPath string
+	// SunshineConfigDir 是 Sunshine 的独立配置目录，路径中需要有以 DeskLink 开头的目录名。
+	SunshineConfigDir string
+	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。
+	ConnectionStatePath string
+	// NewSunshine 创建 Sunshine 实例，为 nil 时创建真实的 Sunshine 子进程管理器，测试用它替换。
+	NewSunshine func(options sunshine.Options) (SunshineInstance, error)
+	// StartHostForwarding 开始被控端端口转发，为 nil 时使用 ports.StartHostForwarding，测试用它替换。
+	StartHostForwarding func(config ports.HostForwardConfig) (io.Closer, error)
+}
+
+// Run 启动 tailnet 节点、Sunshine 与 ConnectRPC 接口并阻塞到 ctx 取消。
+// tailnet 进入 Running 后开始端口转发，退出时依次停止接口、端口转发、Sunshine 与节点。
+func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 	standard, err := ports.DerivePortSet(ports.StandardBase)
 
 	if err != nil {
 		return fmt.Errorf("推导标准端口组失败: %w", err)
 	}
 
+	options.TailnetConfig.Logger = logger
+
+	node, err := createTailnetNode(options)
+
+	if err != nil {
+		return fmt.Errorf("创建 tailnet 节点失败: %w", err)
+	}
+
+	if err := node.Start(ctx); err != nil {
+		return fmt.Errorf("启动 tailnet 节点失败: %w", err)
+	}
+
+	defer stopTailnetNode(node, logger)
+
+	stream := newHostStream(logger, node, options)
+
+	defer stream.Stop()
+
+	stopAPIServers, err := startAPIServers(ctx, logger, node, options, stream)
+
+	if err != nil {
+		return fmt.Errorf("启动接口服务失败: %w", err)
+	}
+
+	defer stopAPIServers()
+
+	stream.Start(ctx)
+
+	events, err := node.WatchState(ctx)
+
+	if err != nil {
+		return fmt.Errorf("订阅 tailnet 状态失败: %w", err)
+	}
+
 	logger.Info("desk-link 服务已启动", "standardTCP", standard.TCP, "standardUDP", standard.UDP)
-	<-ctx.Done()
+	logTailnetEvents(ctx, logger, events, stream)
 	logger.Info("desk-link 服务已停止")
 
 	return nil
+}
+
+// createTailnetNode 按配置创建 tailnet 节点。
+func createTailnetNode(options Options) (TailnetNode, error) {
+	if options.NewTailnetNode != nil {
+		return options.NewTailnetNode(options.TailnetConfig)
+	}
+
+	return tailnet.NewTSNetNode(options.TailnetConfig)
+}
+
+// logTailnetEvents 记录 tailnet 状态变化并通知被控端串流，直到 ctx 取消或事件流结束，登录链接含一次性凭据，不写入日志。
+func logTailnetEvents(ctx context.Context, logger *slog.Logger, events <-chan tailnet.StateEvent, stream *hostStream) {
+	for {
+		select {
+		case event, isOpen := <-events:
+			if !isOpen {
+				<-ctx.Done()
+
+				return
+			}
+
+			logTailnetEvent(logger, event)
+			stream.HandleTailnetEvent(ctx)
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// logTailnetEvent 记录一条 tailnet 状态事件。
+func logTailnetEvent(logger *slog.Logger, event tailnet.StateEvent) {
+	if event.State != tailnet.LoginStateUnknown {
+		logger.Info("tailnet 状态变化", "state", string(event.State))
+	}
+
+	if event.AuthURL != "" {
+		logger.Info("tailnet 需要登录，已生成登录链接")
+	}
+
+	if event.IsLoginFinished {
+		logger.Info("tailnet 登录完成")
+	}
+
+	if event.ErrMessage != "" {
+		logger.Warn("tailnet 后端报告错误", "message", event.ErrMessage)
+	}
+}
+
+// stopTailnetNode 停止 tailnet 节点，失败时只记录日志。
+func stopTailnetNode(node TailnetNode, logger *slog.Logger) {
+	if err := node.Stop(); err != nil {
+		logger.Error("停止 tailnet 节点失败", "error", err)
+	}
 }

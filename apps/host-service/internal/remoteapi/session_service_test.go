@@ -1,0 +1,395 @@
+// SessionService 服务端实现的单元测试
+// 创建日期：2026-12-04
+// 修改日期：2026-12-05
+
+package remoteapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// newRequestSession 构造申请会话请求。
+func newRequestSession(method desklinkv1.AuthMethod, credential string) *connect.Request[desklinkv1.RequestSessionRequest] {
+	return connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "home-pc",
+		AuthMethod: method,
+		Credential: credential,
+	})
+}
+
+func TestRequestSessionSameAccountReturnsTokenAndPort(t *testing.T) {
+	env := newTestEnv(t, false)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, response.Msg.GetSessionId())
+	assert.Len(t, response.Msg.GetSessionToken(), 64)
+	assert.EqualValues(t, ports.StandardBase, response.Msg.GetSunshineBasePort())
+
+	active, hasActive := env.sessions.GetActive()
+	require.True(t, hasActive)
+	assert.Equal(t, "home-pc", active.ClientName)
+}
+
+func TestRequestSessionSameAccountRejectsOtherAccount(t *testing.T) {
+	env := newTestEnv(t, false)
+	env.verifier.setSameAccount(false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	requireCode(t, err, connect.CodePermissionDenied)
+
+	_, hasActive := env.sessions.GetActive()
+	assert.False(t, hasActive)
+}
+
+func TestRequestSessionValidatesArguments(t *testing.T) {
+	env := newTestEnv(t, false)
+	client := env.sessionClient()
+
+	_, err := client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+		ClientName: "  ",
+	}))
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED, ""))
+	requireCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestRequestSessionRejectsWhenRemoteControlDisabled(t *testing.T) {
+	env := newTestEnv(t, false)
+	require.NoError(t, env.provider.SetRemoteControlAllowed(false))
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	requireCode(t, err, connect.CodeFailedPrecondition)
+}
+
+func TestRequestSessionRejectsSecondSessionWithActiveClientName(t *testing.T) {
+	env := newTestEnv(t, false)
+	env.openSession(t)
+
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.ClientId = "client-2"
+	request.Msg.ClientName = "other-pc"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	requireCode(t, err, connect.CodeAborted)
+	assert.Contains(t, err.Error(), "home-pc")
+
+	var connectErr *connect.Error
+
+	require.True(t, errors.As(err, &connectErr))
+	require.Len(t, connectErr.Details(), 1)
+
+	value, err := connectErr.Details()[0].Value()
+	require.NoError(t, err)
+
+	busyDetail, isBusyDetail := value.(*desklinkv1.SessionBusyDetail)
+	require.True(t, isBusyDetail, "详情类型应为 SessionBusyDetail")
+	assert.Equal(t, "home-pc", busyDetail.GetActiveClientName())
+}
+
+func TestRequestSessionFillsCertificateFingerprint(t *testing.T) {
+	env := newTestEnv(t, true)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, testFingerprint, response.Msg.GetCertificateFingerprint())
+}
+
+func TestRequestSessionLeavesFingerprintEmptyWithoutSourceOrOnError(t *testing.T) {
+	withoutSource := newTestEnv(t, false)
+
+	response, err := withoutSource.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+	assert.Empty(t, response.Msg.GetCertificateFingerprint())
+
+	failing := newTestEnv(t, true)
+	failing.certificate.err = errors.New("证书文件不存在")
+	failing.certificate.fingerprint = testFingerprint
+
+	response, err = failing.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err, "指纹读取失败不应拒绝会话申请")
+	assert.Empty(t, response.Msg.GetCertificateFingerprint())
+}
+
+func TestRequestSessionSameDeviceReconnectReplacesAbandonedSession(t *testing.T) {
+	env := newTestEnv(t, false)
+	_, oldToken := env.openSession(t)
+
+	newSessionID, newToken := env.openSession(t)
+
+	assert.NotEqual(t, oldToken, newToken)
+
+	active, hasActive := env.sessions.GetActive()
+	require.True(t, hasActive)
+	assert.Equal(t, newSessionID, active.ID)
+
+	_, err := env.sessionClient().EndSession(context.Background(), withToken(&desklinkv1.EndSessionRequest{SessionId: newSessionID}, oldToken))
+	requireCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestRequestSessionSucceedsAfterLeaseExpires(t *testing.T) {
+	env := newTestEnv(t, false)
+	env.openSession(t)
+
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.ClientId = "client-2"
+	request.Msg.ClientName = "other-pc"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+	requireCode(t, err, connect.CodeAborted)
+
+	env.clock.Advance(session.DefaultLeaseDuration + time.Second)
+
+	_, err = env.sessionClient().RequestSession(context.Background(), request)
+	require.NoError(t, err)
+}
+
+func TestHeartbeatRenewsLeaseAndReturnsLeaseSeconds(t *testing.T) {
+	env := newTestEnv(t, false)
+	sessionID, token := env.openSession(t)
+	client := env.sessionClient()
+
+	for round := 0; round < 3; round++ {
+		env.clock.Advance(20 * time.Second)
+
+		response, err := client.Heartbeat(context.Background(), withToken(&desklinkv1.HeartbeatRequest{SessionId: sessionID}, token))
+		require.NoError(t, err)
+		assert.EqualValues(t, 30, response.Msg.GetLeaseSeconds())
+	}
+
+	_, hasActive := env.sessions.GetActive()
+	assert.True(t, hasActive)
+}
+
+func TestHeartbeatRejectsMissingTokenWrongSessionAndExpiredSession(t *testing.T) {
+	env := newTestEnv(t, false)
+	sessionID, token := env.openSession(t)
+	client := env.sessionClient()
+
+	_, err := client.Heartbeat(context.Background(), connect.NewRequest(&desklinkv1.HeartbeatRequest{SessionId: sessionID}))
+	requireCode(t, err, connect.CodeUnauthenticated)
+
+	_, err = client.Heartbeat(context.Background(), withToken(&desklinkv1.HeartbeatRequest{SessionId: "other"}, token))
+	requireCode(t, err, connect.CodePermissionDenied)
+
+	env.clock.Advance(session.DefaultLeaseDuration + time.Second)
+
+	_, err = client.Heartbeat(context.Background(), withToken(&desklinkv1.HeartbeatRequest{SessionId: sessionID}, token))
+	requireCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestParsePeerHostStripsPort(t *testing.T) {
+	assert.Equal(t, "100.64.0.1", parsePeerHost("100.64.0.1:51820"))
+	assert.Equal(t, "fd7a::1", parsePeerHost("[fd7a::1]:51820"))
+	assert.Equal(t, "no-port", parsePeerHost("no-port"))
+}
+
+func TestRequestSessionCredentialMethodsMapVerifierResults(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+	client := env.sessionClient()
+
+	env.credentials.result = ErrCredentialLocked
+	_, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"))
+	requireCode(t, err, connect.CodeResourceExhausted)
+
+	env.credentials.result = ErrCredentialRejected
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "000000"))
+	requireCode(t, err, connect.CodeUnauthenticated)
+
+	env.credentials.result = errors.New("存储损坏")
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1"))
+	requireCode(t, err, connect.CodeInternal)
+
+	env.credentials.result = nil
+	response, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1"))
+	require.NoError(t, err)
+	assert.NotEmpty(t, response.Msg.GetSessionToken())
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.lastMethod)
+	assert.Equal(t, "secret-pass1", env.credentials.lastCredential)
+}
+
+func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testing.T) {
+	env := newTestEnv(t, false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"))
+
+	requireCode(t, err, connect.CodeUnimplemented)
+}
+
+func TestRequestSessionRecordsExistingPairingsBeforeResponse(t *testing.T) {
+	env := newTestEnv(t, true)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, env.pairing.recordCount)
+	assert.Equal(t, response.Msg.GetSessionId(), env.pairing.recordedSessionID)
+}
+
+func TestRequestSessionSkipsRecordWhenRejected(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	requireCode(t, err, connect.CodePermissionDenied)
+	assert.Zero(t, env.pairing.recordCount)
+}
+
+func TestRequestSessionSucceedsWithoutPairingSubmitter(t *testing.T) {
+	env := newTestEnv(t, false)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, response.Msg.GetSessionId())
+	assert.Zero(t, env.pairing.recordCount)
+}
+
+func TestSubmitPairingPinForwardsSessionID(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, sessionID, env.pairing.lastSessionID)
+}
+
+func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+	client := env.sessionClient()
+
+	_, err := client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: "other", Pin: "1234", ClientName: "home-pc"}, token))
+	requireCode(t, err, connect.CodePermissionDenied)
+
+	badPins := []string{"", "123", "12345", "12a4", "１２３４"}
+
+	for _, badPin := range badPins {
+		_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: badPin, ClientName: "home-pc"}, token))
+		requireCode(t, err, connect.CodeInvalidArgument)
+	}
+
+	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "1234"}, token))
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+	require.NoError(t, err)
+	assert.Equal(t, "0420", env.pairing.lastPin)
+	assert.Equal(t, "home-pc", env.pairing.lastClient)
+
+	env.pairing.result = errors.New("Sunshine 未启动")
+	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+	requireCode(t, err, connect.CodeUnavailable)
+}
+
+func TestSubmitPairingPinMapsPairingErrors(t *testing.T) {
+	cases := []struct {
+		name       string
+		result     error
+		expectCode connect.Code
+	}{
+		{"超时", fmt.Errorf("%w: 30s 内没有出现待配对请求", pairing.ErrPairingTimeout), connect.CodeDeadlineExceeded},
+		{"参数不合法", fmt.Errorf("%w: 客户端名不能为空", pairing.ErrInvalidPairingRequest), connect.CodeInvalidArgument},
+		{"Sunshine 不可用", fmt.Errorf("%w: 未启动", pairing.ErrSunshineUnavailable), connect.CodeUnavailable},
+		{"其他错误", errors.New("连接被重置"), connect.CodeUnavailable},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			sessionID, token := env.openSession(t)
+			env.pairing.result = testCase.result
+
+			_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+
+			requireCode(t, err, testCase.expectCode)
+		})
+	}
+}
+
+func TestSubmitPairingPinIsUnimplementedWithoutSubmitter(t *testing.T) {
+	env := newTestEnv(t, false)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "1234", ClientName: "home-pc"}, token))
+
+	requireCode(t, err, connect.CodeUnimplemented)
+}
+
+func TestSwitchDisplayAndPrivacyModeForwardToOperator(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+	client := env.sessionClient()
+
+	_, err := client.SwitchDisplay(context.Background(), withToken(&desklinkv1.SwitchDisplayRequest{SessionId: sessionID}, token))
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, err = client.SwitchDisplay(context.Background(), withToken(&desklinkv1.SwitchDisplayRequest{SessionId: sessionID, DisplayId: "display-2"}, token))
+	require.NoError(t, err)
+	assert.Equal(t, "display-2", env.operator.lastDisplayID)
+
+	_, err = client.SetPrivacyMode(context.Background(), withToken(&desklinkv1.SetPrivacyModeRequest{SessionId: sessionID, IsEnabled: true}, token))
+	require.NoError(t, err)
+	assert.True(t, env.operator.lastIsPrivacy)
+
+	env.operator.result = errors.New("显示器已断开")
+	_, err = client.SwitchDisplay(context.Background(), withToken(&desklinkv1.SwitchDisplayRequest{SessionId: sessionID, DisplayId: "display-3"}, token))
+	requireCode(t, err, connect.CodeUnavailable)
+
+	_, err = client.SetPrivacyMode(context.Background(), withToken(&desklinkv1.SetPrivacyModeRequest{SessionId: sessionID}, token))
+	requireCode(t, err, connect.CodeUnavailable)
+}
+
+func TestSessionOperationsAreUnimplementedWithoutOperator(t *testing.T) {
+	env := newTestEnv(t, false)
+	sessionID, token := env.openSession(t)
+	client := env.sessionClient()
+
+	_, err := client.SwitchDisplay(context.Background(), withToken(&desklinkv1.SwitchDisplayRequest{SessionId: sessionID, DisplayId: "display-2"}, token))
+	requireCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.SetPrivacyMode(context.Background(), withToken(&desklinkv1.SetPrivacyModeRequest{SessionId: sessionID}, token))
+	requireCode(t, err, connect.CodeUnimplemented)
+}
+
+func TestEndSessionInvalidatesTokenAndAllowsNextSession(t *testing.T) {
+	env := newTestEnv(t, false)
+	sessionID, token := env.openSession(t)
+	client := env.sessionClient()
+
+	_, err := client.EndSession(context.Background(), withToken(&desklinkv1.EndSessionRequest{SessionId: "other"}, token))
+	requireCode(t, err, connect.CodePermissionDenied)
+
+	_, err = client.EndSession(context.Background(), withToken(&desklinkv1.EndSessionRequest{SessionId: sessionID}, token))
+	require.NoError(t, err)
+
+	_, err = client.EndSession(context.Background(), withToken(&desklinkv1.EndSessionRequest{SessionId: sessionID}, token))
+	requireCode(t, err, connect.CodeUnauthenticated)
+
+	_, nextToken := env.openSession(t)
+	assert.NotEqual(t, token, nextToken)
+}
