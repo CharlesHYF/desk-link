@@ -527,6 +527,69 @@ func TestShutdownCancelsRunningInstall(t *testing.T) {
 	assert.NotEmpty(t, finished.Reason)
 }
 
+// slowFinishEmitter 在推送结束事件前等待一段时间，模拟耗时的回滚。
+type slowFinishEmitter struct {
+	recordingEmitter
+	delay time.Duration
+}
+
+func (emitter *slowFinishEmitter) Emit(name string, data ...any) bool {
+	if name == EventInstallFinished || name == EventUninstallFinished {
+		time.Sleep(emitter.delay)
+	}
+
+	return emitter.recordingEmitter.Emit(name, data...)
+}
+
+func TestShutdownWaitsForRunningInstallToFinish(t *testing.T) {
+	emitter := &slowFinishEmitter{delay: 300 * time.Millisecond}
+	payloadFake := &fakePayload{blockExtract: make(chan struct{})}
+	service := NewInstallerService(Options{
+		SystemError: winsys.ErrUnsupportedPlatform,
+		Payload:     payloadFake,
+		Emitter:     emitter,
+		LogPath:     testLogPath,
+	})
+
+	require.NoError(t, service.Install(InstallRequest{}))
+	require.NoError(t, service.ServiceShutdown())
+
+	assert.Len(t, emitter.eventsNamed(EventInstallFinished), 1, "ServiceShutdown 返回时安装任务必须已结束")
+	assert.ErrorIs(t, service.Install(InstallRequest{}), ErrShuttingDown)
+	assert.ErrorIs(t, service.Uninstall(UninstallRequest{}), ErrShuttingDown)
+}
+
+func TestShutdownWaitsForRunningUninstallToFinish(t *testing.T) {
+	emitter := &slowFinishEmitter{delay: 300 * time.Millisecond}
+	service := NewInstallerService(Options{
+		SystemError: winsys.ErrUnsupportedPlatform,
+		Emitter:     emitter,
+		LogPath:     testLogPath,
+	})
+
+	require.NoError(t, service.Uninstall(UninstallRequest{}))
+	require.NoError(t, service.ServiceShutdown())
+
+	assert.Len(t, emitter.eventsNamed(EventUninstallFinished), 1, "ServiceShutdown 返回时卸载任务必须已结束")
+}
+
+func TestShutdownGivesUpAfterTimeout(t *testing.T) {
+	emitter := &slowFinishEmitter{delay: 2 * time.Second}
+	service := NewInstallerService(Options{
+		SystemError:     winsys.ErrUnsupportedPlatform,
+		Emitter:         emitter,
+		ShutdownTimeout: 50 * time.Millisecond,
+		LogPath:         testLogPath,
+	})
+
+	require.NoError(t, service.Uninstall(UninstallRequest{}))
+
+	startedAt := time.Now()
+	require.NoError(t, service.ServiceShutdown())
+
+	assert.Less(t, time.Since(startedAt), time.Second, "超过等待上限后必须返回")
+}
+
 func TestGetUninstallInfoReportsSessionAndDir(t *testing.T) {
 	env := newServiceEnvironment(t, true)
 	installLayout := env.seedInstalled("1.0.0")

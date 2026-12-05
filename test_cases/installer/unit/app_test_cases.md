@@ -41,3 +41,6 @@
 | APP-034 | P1 | 会话探测失败按无会话处理 | 已安装；探测器返回错误 | GetUninstallInfo | 不返回 error，HasActiveSession 为 false，InstallDir 为已有安装目录 | 与预计一致 | Pass | TestGetUninstallInfoTreatsProbeFailureAsNoSession |
 | APP-035 | P1 | 组件包缺失时读取许可文本 | 服务未注入 payload，PayloadError 为 ErrBundleMissing | GetLicenseText product | 返回错误，同时匹配 ErrPayloadUnavailable 与 ErrBundleMissing | 与预计一致 | Pass | TestGetLicenseTextFailsWithoutPayload |
 | APP-036 | P1 | 不支持的平台读取卸载信息 | 系统操作接口创建失败，错误为 ErrUnsupportedPlatform | GetUninstallInfo | 返回错误，同时匹配 ErrSystemUnavailable 与 ErrUnsupportedPlatform | 与预计一致 | Pass | TestGetUninstallInfoFailsOnUnsupportedPlatform |
+| APP-037 | P0 | 退出时等待安装结束 | 安装进行中，结束事件推送耗时 300ms | ServiceShutdown | 返回时结束事件已推送；之后 Install 与 Uninstall 返回 ErrShuttingDown | 与预计一致 | Pass | TestShutdownWaitsForRunningInstallToFinish |
+| APP-038 | P0 | 退出时等待卸载结束 | 卸载进行中，结束事件推送耗时 300ms | ServiceShutdown | 返回时结束事件已推送 | 与预计一致 | Pass | TestShutdownWaitsForRunningUninstallToFinish |
+| APP-039 | P1 | 退出等待超时 | 卸载进行中且长时间不结束，ShutdownTimeout 为 50ms | ServiceShutdown | 超过上限后返回，不阻塞窗口关闭 | 与预计一致 | Pass | TestShutdownGivesUpAfterTimeout |

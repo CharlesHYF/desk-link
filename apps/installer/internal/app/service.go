@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/CharlesHYF/desk-link/apps/installer/internal/layout"
 	"github.com/CharlesHYF/desk-link/apps/installer/internal/payload"
@@ -35,11 +36,15 @@ const (
 	reasonPanicSuffix     = "过程中出现意外错误，请查看诊断日志"
 	// installMarginBytes 与安装引擎检查磁盘空间时在组件包大小之外多留的余量一致。
 	installMarginBytes uint64 = 64 << 20
+	// defaultShutdownTimeout 是应用退出时等待安装或卸载结束(含回滚)的默认上限。
+	defaultShutdownTimeout = 2 * time.Minute
 )
 
 var (
 	// ErrBusy 表示已有安装或卸载正在执行。
 	ErrBusy = errors.New("已有安装或卸载正在执行")
+	// ErrShuttingDown 表示应用正在退出，不再接受新的安装或卸载。
+	ErrShuttingDown = errors.New("应用正在退出")
 	// ErrPayloadUnavailable 表示安装器没有可用的离线组件包。
 	ErrPayloadUnavailable = errors.New("没有可用的离线组件包")
 	// ErrSystemUnavailable 表示当前平台没有 Windows 系统操作实现。
@@ -73,6 +78,8 @@ type Options struct {
 	SelfExePath   string
 	LogPath       string
 	Logger        *slog.Logger
+	// ShutdownTimeout 是退出时等待任务结束的上限，为 0 时取 defaultShutdownTimeout。
+	ShutdownTimeout time.Duration
 }
 
 // BundlePayload 把 *payload.Bundle 适配为服务使用的 Payload。
@@ -110,7 +117,9 @@ type InstallerService struct {
 
 	mutex         sync.Mutex
 	isBusy        bool
+	isClosing     bool
 	installedPath string
+	tasks         sync.WaitGroup
 }
 
 // NewInstallerService 创建服务，缺省的日志丢弃、事件与会话探测按空实现处理。
@@ -126,12 +135,37 @@ func NewInstallerService(options Options) *InstallerService {
 
 	baseCtx, cancelBase := context.WithCancel(context.Background())
 
+	if options.ShutdownTimeout <= 0 {
+		options.ShutdownTimeout = defaultShutdownTimeout
+	}
+
 	return &InstallerService{options: options, logger: logger, baseCtx: baseCtx, cancelBase: cancelBase}
 }
 
-// ServiceShutdown 在应用退出时取消正在执行的安装或卸载。
+// ServiceShutdown 在应用退出时拒绝新任务、取消正在执行的安装或卸载，并等待其回滚或汇总残留结束。
+// 等待超过 ShutdownTimeout 时记录日志后返回，避免窗口无法关闭。
 func (service *InstallerService) ServiceShutdown() error {
+	service.mutex.Lock()
+	service.isClosing = true
+	service.mutex.Unlock()
+
 	service.cancelBase()
+
+	done := make(chan struct{})
+
+	go func() {
+		service.tasks.Wait()
+		close(done)
+	}()
+
+	timer := time.NewTimer(service.options.ShutdownTimeout)
+	defer timer.Stop()
+
+	select {
+	case <-done:
+	case <-timer.C:
+		service.logger.Error("等待安装或卸载结束超时，强制退出", "timeout", service.options.ShutdownTimeout)
+	}
 
 	return nil
 }
@@ -237,8 +271,8 @@ func (service *InstallerService) BrowseInstallDir() (string, error) {
 
 // Install 在后台执行安装，进度经 installer:progress 推送，结束经 installer:finished 推送，已有任务执行中时返回 ErrBusy。
 func (service *InstallerService) Install(request InstallRequest) error {
-	if !service.acquire() {
-		return ErrBusy
+	if err := service.acquire(); err != nil {
+		return err
 	}
 
 	go service.runInstall(request)
@@ -292,8 +326,8 @@ func (service *InstallerService) GetUninstallInfo() (UninstallInfoResponse, erro
 
 // Uninstall 在后台执行卸载，进度经 uninstaller:progress 推送，结束经 uninstaller:finished 推送，已有任务执行中时返回 ErrBusy。
 func (service *InstallerService) Uninstall(request UninstallRequest) error {
-	if !service.acquire() {
-		return ErrBusy
+	if err := service.acquire(); err != nil {
+		return err
 	}
 
 	go service.runUninstall(request)
@@ -515,26 +549,32 @@ func (service *InstallerService) emit(name string, data any) {
 	service.options.Emitter.Emit(name, data)
 }
 
-// acquire 占用唯一的任务位，已被占用时返回 false。
-func (service *InstallerService) acquire() bool {
+// acquire 占用唯一的任务位，已被占用时返回 ErrBusy，应用退出中返回 ErrShuttingDown。
+func (service *InstallerService) acquire() error {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 
+	if service.isClosing {
+		return ErrShuttingDown
+	}
+
 	if service.isBusy {
-		return false
+		return ErrBusy
 	}
 
 	service.isBusy = true
+	service.tasks.Add(1)
 
-	return true
+	return nil
 }
 
-// release 释放任务位。
+// release 释放任务位并通知退出流程该任务已结束。
 func (service *InstallerService) release() {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 
 	service.isBusy = false
+	service.tasks.Done()
 }
 
 // getInstalledPath 返回本次运行中安装成功的目录。

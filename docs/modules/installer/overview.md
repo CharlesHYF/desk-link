@@ -98,13 +98,14 @@ apps/installer/
 ```
 - 组件包不可用、非 Windows 平台、安装目录无效都不返回 error，而是推送失败的结束事件，界面统一在进度页显示原因
 - goroutine 内的 panic 被捕获并按失败事件推送
-- 应用退出时 `ServiceShutdown` 取消正在执行的任务，安装引擎会回滚，卸载引擎把未执行步骤记为残留
+- 应用退出时 `ServiceShutdown` 先拒绝新任务并取消正在执行的任务，再等待任务结束(含安装回滚、卸载残留汇总)，等待上限为 `Options.ShutdownTimeout`(默认 2 分钟)，超时记录日志后返回；回滚使用不受取消影响的上下文，保证已写入的文件、服务、规则与注册表项被撤销
 - `ValidateInstallDir` 的可用空间判断为组件包大小加 64 MiB 余量，与安装引擎的检查一致；已有安装时选择其他目录会返回"覆盖安装必须使用原安装目录"
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |
 | ErrBusy | 已有安装或卸载正在执行 | Install 与 Uninstall 直接返回 |
+| ErrShuttingDown | 应用已进入退出流程 | Install 与 Uninstall 直接返回 |
 | ErrPayloadUnavailable | 没有内嵌离线组件包 | GetInstallInfo 等返回错误，Install 推送失败事件 |
 | ErrSystemUnavailable | `winsys.NewSystem` 失败（非 Windows） | Install 与 Uninstall 推送 Reason 为"仅支持 Windows"的失败事件 |
 
