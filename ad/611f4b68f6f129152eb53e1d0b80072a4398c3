@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "ad611f4b68f6f129152eb53e1d0b80072a4398c3",
+ "base_sha": "a4bcc395aeab346ca074da258aa8e2d02eff3513",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:12296ca1-3d8e-44bf-b39f-31f8d9c74ce8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T6:ad611f4b68f6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0ee838a6e19bd33559585fecde03feea292cf7790f90006b28da7bdd8cbe5a4d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628615019/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat a4bcc395aeab346ca074da258aa8e2d02eff3513..ad611f4b68f6f129152eb53e1d0b80072a4398c3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "80cb7a5cce2f5c97bc64669f6addcfd41e44464840a68f8321000c1fdafd1100",
+   "output_tail": " docs/diagrams/installer-flow.drawio | 167 ++++++++++++++++++++++++++++\n docs/diagrams/installer-flow.png    | Bin 0 -> 588841 bytes\n docs/guides/windows-install.md      |  67 +++++++++++\n docs/modules/README.md              |   2 +-\n docs/modules/installer/overview.md  | 215 ++++++++++++++++++++++++++++++++++++\n test_cases/README.md                |   2 +-\n test_cases/stress/README.md         |   3 +\n 9 files changed, 506 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t6-verify-ci-local.log 2>&1; echo \"EXIT=$?\" >> /tmp/t6-verify-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make verify > /tmp/t6-verify-make-verify.log 2>&1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "d3f4f0a2b1232b658871e0d766a721675b33fa4567eff3427f07c8710c9218b3",
+   "output_tail": "    self.assertIn(\"make installer-bundle\", readme_text)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'make installer-bundle' not found in '<h1 align=\"center\">DeskLink</h1>\\n<p align=\"center\">一个安装包、零配置的 macOS 与 Windows 低延迟远程桌面</p>\\n\\n<div align=\"center\">\\n\\n![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8) ![Wails](https://img.shields.io/badge/Wails-v3.1.0-red) ![Vue](https://img.shields.io/badge/Vue-3-42b883) ![CI](https://github.com/CharlesHYF/desk-link/actions/workflows/verify.yml/badge.svg) ![License](https://img.shields.io/badge/license-GPL--3.0-blue) ![Version](https://img.shields.io/badge/version-0.1.0-blue)\\n\\n</div>\\n\\n## 简介\\nDeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一个桌面应用：两台电脑各装一次、登录同一个 Tailscale 账号，就能在设备列表里一键远程控制另一台，不需要配 IP、开端口或输 PIN。没有登录时也可以用 IP 加临时连接码连接局域网内的电脑。\\n\\n当前状态：1.0 开发中，已完成工程结构与交付闸门，界面使用模拟数据。\\n\\n## 特性\\n- 同账号设备自动出现，免 IP、免 PIN 一键连接，直连或中继自动选择\\n- 画质按两端显示器与编码能力现算，三档预设加自定义\\n- 与用户自己的 Sunshine、Tailscale、Moonlight 共存，端口冲突时自动换端口\\n- 剪贴板、文件传输、网络唤醒、防窥模式\\n- 没有自己的账号体系，没有遥测，诊断包只导出到本地\\n\\n## 架构\\n| 组件 | 位置 | 职责 |\\n| --- | --- | --- |\\n| 桌面应用 | `apps/desktop` | Wails v3 窗口，界面为 Vue 3 + TypeScript |\\n| desk-link 服务 | `apps/host-service` | 后台常驻服务：内嵌 tsnet、ConnectRPC 接口、端口转发、自动配对 |\\n| Windows 安装器 | `apps/installer` | Go + Wails 写的安装与卸载程序 |\\n| 共享库 | `packages/core` | 各应用共用的 Go 代码，如弹性端口、Sunshine 实例管理 |\\n| 接口定义 | `packages/proto` | DeskLink 之间与手机端将来使用的 Protobuf 与 ConnectRPC 接口 |\\n| Sunshine 分支 | 独立仓库（后续接入） | 被控端抓屏、编码、注入键鼠 |\\n| Moonlight | 打包上游 moonlight-qt（后续接入） | 控制端解码与显示 |\\n\\nSunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。\\n\\n## 快速开始\\n### 前置要求\\n- Go 1.26 或更高\\n- Node.js 24 与 npm\\n- macOS：Xcode 命令行工具（Wails 通过 cgo 链接 WebKit）\\n- Linux 开发机：`libgtk-4-dev`、`libwebkitgtk-6.0-dev`\\n- 可选：golangci-lint v2（`make verify` 检测到时执行，CI 必须执行）\\n\\n### 安装与运行\\n```bash\\ngit clone https://github.com/CharlesHYF/desk-link.git\\ncd desk-link\\nmake setup               # 安装 pre-push 钩子\\nmake frontend-install    # 安装桌面前端依赖\\nmake frontend-dev        # 在浏览器中预览界面（模拟数据）\\nmake run-desktop         # 构建前端并启动桌面应用\\nmake run-host-service    # 前台运行 desk-link 服务\\n```\\n\\n### 构建 Windows 安装器\\n安装器内嵌离线组件包，先用 `make bundle` 组装组件包，再用 `make build-installer` 构建，顺序不能反。组件包需要已构建的 `desklink.exe`、`desk-link.exe`、图标，以及 Sunshine 分支与 Moonlight 的 Windows 程序目录。\\n\\n```bash\\nmake bundle BUNDLE_ARGS=\"-version 1.0.0 -desktop-exe bin/windows/desklink.exe -core-exe bin/windows/desk-link.exe -icon apps/desktop/frontend/src/assets/brand/export/desklink.ico -sunshine-dir <Sunshine 目录> -sunshine-version <版本> -moonlight-dir <Moonlight 目录> -moonlight-version <版本>\"\\nmake build-installer     # 构建前端并编译 bin/desklink-setup\\n```\\n\\n`BUNDLE_ARGS` 的全部参数见 [docs/modules/installer/payload.md](docs/modules/installer/payload.md)。没有组装组件包时安装器可以编译，但安装页提示\"没有可用的离线组件包\"。\\n\\n## Windows 安装\\n从 [GitHub Releases](https://github.com/CharlesHYF/desk-link/releases) 下载 `DeskLink-Setup-<版本>-windows-x64.exe`，双击运行。安装过程完全离线，不会联网下载任何组件。\\n\\n![DeskLink Windows 安装与卸载主流程](docs/diagrams/installer-flow.png)\\n\\n### SmartScreen 拦截时怎么办\\nDeskLink 没有做代码签名，Windows 首次运行时可能弹出\"Windows 已保护你的电脑\"：\\n\\n1. 点击提示中的\"更多信息\"。\\n2. 窗口里出现\"仍要运行\"按钮，点击它。\\n3. 在\"用户帐户控制\"提示里点\"是\"，安装器需要管理员权限来创建服务和防火墙规则。\\n\\nWindows 11 开启\"智能应用控制\"时，未签名文件可能被直接拦截，提示里没有\"仍要运行\"（依据 [docs/notes.md](docs/notes.md) T18，真机行为待实测）。这种情况下需要先在\"Windows 安全中心 > 应用和浏览器控制 > 智能应用控制设置\"里调整该功能，再重新运行安装器，调整前请先阅读微软的官方说明。截图与更详细的步骤见 [docs/guides/windows-install.md](docs/guides/windows-install.md)。\\n\\n### 安装位置与更新\\n- 默认安装到 `C:\\\\Program Files\\\\DeskLink`，可以改位置；所选目录名必须以 `DeskLink` 开头，不是时安装器自动在其下追加 `DeskLink` 子目录。\\n- 已安装旧版时再运行新安装器即为覆盖安装，必须使用原安装目录，数据保留，失败会回滚到旧版本。\\n- 数据放在 `C:\\\\ProgramData\\\\DeskLink`，只有 SYSTEM 与管理员可以访问。\\n\\n### 卸载\\n- 入口：设置 > 应用 > 已安装的应用 > DeskLink > 卸载，或开始菜单里的\"卸载 DeskLink\"。\\n- 确认页有\"保留我的数据（设置、连接记录、配对信息）\"选项，默认不勾选；勾选后保留 `C:\\\\ProgramData\\\\DeskLink` 与各用户的 `%APPDATA%\\\\DeskLink`，重装后可以继续使用。\\n- 某一步没删干净时卸载会继续其余步骤，最后列出残留项目和手动处理方法；被占用的文件在下次重启时删除。\\n\\n### 不会动你自己的软件\\n安装与卸载只处理名字明确属于 DeskLink 的服务（`desk-link`、`desk-link-sunshine`）、名称以 `DeskLink` 开头的防火墙规则和 `DeskLink` 开头的目录。你自己安装的 Sunshine（服务名 `SunshineService`）、Tailscale、Moonlight 不会被修改、停止或删除。\\n\\n## 文档\\n- 产品需求、关键决策与调查记录：[docs/prd.md](docs/prd.md)、[docs/decisions.md](docs/decisions.md)、[docs/notes.md](docs/notes.md)\\n- 模块文档：[docs/modules/](docs/modules/)，安装器总览与流程图见 [docs/modules/installer/overview.md](docs/modules/installer/overview.md)\\n- Windows 安装指引：[docs/guides/windows-install.md](docs/guides/windows-install.md)\\n- 测试用例：[test_cases/](test_cases/)\\n- 组件库改动记录：[docs/ch-ui-changes.md](docs/ch-ui-changes.md)\\n- 品牌资源生成：[tools/brand/README.md](tools/brand/README.md)\\n\\n## 开发\\n### 项目结构\\n```text\\napps/\\n  desktop/          Wails 桌面应用，前端在 frontend/\\n  host-service/     desk-link 后台服务\\n  installer/        Windows 安装器\\npackages/\\n  core/             共享 Go 库\\n  proto/            Protobuf 定义与生成代码\\ndocs/modules/       模块文档，按应用分目录\\ntest_cases/         测试用例文档，按应用与测试类型分目录\\ntools/brand/        品牌资源生成脚本与源文件\\nscripts/            规范校验、测试与 Git 钩子\\ngo.work             Go 工作区，包含全部 Go 模块\\n```\\n\\n各 Go 模块之间用 `replace` 指向仓库内路径，单独构建某个模块时不依赖 `go.work`。\\n\\n### 常用命令\\n运行 `make` 查看全部命令。\\n\\n```bash\\nmake verify          # 交付闸门：增量规范校验 + 前端测试与构建 + Go vet / test / golangci-lint\\nmake verify-all      # 全量规范校验 + 测试\\nmake build           # 构建全部应用到 bin/\\nmake bundle          # 组装 Windows 安装器的离线组件包，参数经 BUNDLE_ARGS 传入\\nmake proto           # 修改 .proto 后重新生成 Go 与 TypeScript 代码\\nmake proto-check     # 确认提交的生成代码没有过期\\n```\\n\\n### Protobuf 生成代码\\n`packages/proto/gen/` 下的生成代码随仓库提交：Go 模块可以直接引用，不要求每台机器都装 buf 和插件，评审时也能看到接口变化。插件版本固定在 `packages/proto/buf.gen.yaml`，buf 版本固定在 `Makefile`，都通过 `go run` 与 `npx` 按版本拉取。CI 的\"Protobuf 生成检查\"会重新生成并在有差异时失败。\\n\\n### CI\\n`.github/workflows/verify.yml` 在 push 与 PR 上运行：规范校验、提交信息扫描、Ubuntu 上的测试、Windows 与 macOS 上的编译和 Go 测试、Protobuf 生成检查，最后由 `ci` 汇总。`independent-verification` 校验非作者 agent 的独立验证证据。合并 `main` 的 ruleset 要求 `ci` 与 `independent-verification` 两项检查。\\n\\n## 贡献\\n分支、提交与合并约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。\\n\\n## 许可证\\n[GPL-3.0](LICENSE)。\\n'\n\n----------------------------------------------------------------------\nRan 8 tests in 0.002s\n\nFAILED (failures=1)"
+  },
+  {
+   "cmd": "git diff --name-only a4bcc395aeab346ca074da258aa8e2d02eff3513..ad611f4b68f6f129152eb53e1d0b80072a4398c3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cb6e497085b433516418e5c309e0ac1e937ea1bcfa2bd807d8b636baa378ad76",
+   "output_tail": "docs/decisions.md\ndocs/diagrams/installer-flow.drawio\ndocs/diagrams/installer-flow.png\ndocs/guides/windows-install.md\ndocs/modules/README.md\ndocs/modules/installer/overview.md\ntest_cases/README.md\ntest_cases/stress/README.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 55,
+   "description": "子任务说明要求 README 补 `make installer-bundle` 用法，实际写的是 `make bundle`（快速开始与常用命令两处）。Makefile 里真实存在的目标是 `bundle`（Makefile:58），没有 `installer-bundle`，所以文档与代码一致，只是和方案文字不同。建议方案方确认目标名：要么改方案，要么在 Makefile 增加 installer-bundle 别名后同步 README。",
+   "evidence": "verify_probe/test_probe_verify.py::test_spec_installer_bundle_target_documented FAIL: 'make installer-bundle' not found in README；test_documented_make_targets_exist ok（README 里的 make 目标在 Makefile 中都存在）；Makefile:58 `bundle: ## 组装 Windows 安装器的离线组件包`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/overview.md",
+   "line": 336,
+   "description": "卸载流程 ASCII 图中\"有残留\"分支到 Leftovers 框后就结束了，没有画出仍会推送 uninstaller:finished；只有\"空\"分支画到了 uninstaller:finished。代码里结束事件不论有无残留都会推送，图会让人误以为有残留时不推送结束事件。",
+   "evidence": "apps/installer/internal/app/service.go:444 service.emit(EventUninstallFinished, finished) 在 executeUninstall 汇总 Report 后统一推送"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/installer-flow.drawio",
+   "line": 1,
+   "description": "drawio 与 PNG 的卸载确认页写着\"有远程会话时提示会被断开\"，但当前生产实现是 NoSessionProbe（始终报告没有会话），这个提示在当前版本不会出现。guide 与 decisions.md 已注明，图里没有注明。另外安装主流程中覆盖安装分支直接跳到复制文件，略过了 check-space，也没画出目录不同时被 ErrInstallDirMismatch 拒绝的分支。drawio 与 PNG 两者一致，属于简化表达。",
+   "evidence": "grep drawio labels: value=\"确认页:有远程会话时提示会被断开,可勾选\"保留我的数据\"\"；apps/installer/internal/teardown/session.go:19 type NoSessionProbe struct{}；setup.go:161-167 DetectExisting/ErrInstallDirMismatch"
+  },
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 58,
+   "description": "make bundle 示例里的 `bin/windows/desklink.exe`、`bin/windows/desk-link.exe` 不是任何 Makefile 目标的产出（build-desktop/build-host-service 只输出 bin/desklink、bin/desk-link 本机产物），照抄示例会找不到文件。建议注明这是 Windows 交叉编译产物的示意路径，或给出生成命令。",
+   "evidence": "grep -rn 'bin/windows' Makefile scripts/ 无结果；Makefile:50-54 只输出 $(BIN_DIR)/desklink 与 $(BIN_DIR)/desk-link"
+  }
+ ],
+ "created_at": "2026-12-05T20:44:22Z"
+}
