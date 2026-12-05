@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
 	"testing"
@@ -43,10 +44,12 @@ func TestStoreWritesDocumentedJsonWithOwnerOnlyPermission(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":49989,"is_paired":true}}}`, string(content))
 
-	info, err := os.Stat(path)
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(path)
 
-	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 }
 
 func TestStoreReloadsRecordsFromFile(t *testing.T) {
