@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "1769c3201e83618a3c9877223046691de947b11b",
+ "base_sha": "665d307002d1b84c7fab7cad64a91c3ad3e801cb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ecb4b0d9-3986-45ff-9b70-af4f0b1ff508",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T2:1769c3201e83",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b9e4fec496d0555fea95ceb50ab2a5078a762dbd3f4c8af6f760787da0d228c4",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4002572004/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 665d307002d1b84c7fab7cad64a91c3ad3e801cb..1769c3201e83618a3c9877223046691de947b11b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "05d1a2120a01e5b8da363530a6a4b625ccc163476dd11b3f08d20fd18f070583",
+   "output_tail": " docs/modules/host-service/appwatch.md              | 148 +++++\n docs/modules/host-service/cleanup.md               |  79 +++\n docs/modules/host-service/overview.md              |   2 +\n docs/notes.md                                      |  10 +\n .../host-service/unit/appwatch_test_cases.md       |  44 ++\n test_cases/host-service/unit/cleanup_test_cases.md |  28 +\n test_cases/stress/README.md                        |   2 +\n 25 files changed, 3505 insertions(+), 2 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t2verify_ci.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/t2verify_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ec957b5be779844fc60ba5cee0c372dd7dde4171988812b2bdc339e6be18b34a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3676184640/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=linux go test -c -o /dev/null ./internal/appwatch && GOOS=windows go test -c -o /dev/null ./internal/cleanup && echo compiled",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/_review-T2-verify-1-1769c320 && python3 verify_probe/test_probe_verify.py 2>&1 | grep -vE \"^\\s*$\" | tail -60",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/cleanup/steps_test.go",
+   "line": 80,
+   "description": "未确认：这个测试在远端 Windows CI 上可能失败。测试把 etc/pf.anchors 建成普通文件，指望 os.Stat(pf.anchors/com.desklink) 返回 ENOTDIR，再由 removePacketFilterAnchor 记一条失败。Windows 上，路径中间段是文件时通常返回 ERROR_PATH_NOT_FOUND，而 Go 把它当成 ErrNotExist，于是该步骤直接返回、不记失败，require.Len(report.FailedSteps, 1) 就会失败。verify.yml 的 build job 会在 windows-latest 上对全部 go.work 模块跑 go test ./...，make ci-local 在 Windows 上只做交叉编译和 go vet，覆盖不到这一点。同类风险：cleanup_test.go:277 用 os.Chmod(0o500) 构造删除失败，Windows 上只会设置只读属性，行为也未确认。",
+   "evidence": "$(go env GOROOT)/src/syscall/syscall_windows.go:201-205: ErrNotExist 匹配 ERROR_FILE_NOT_FOUND || _ERROR_BAD_NETPATH || ERROR_PATH_NOT_FOUND || ENOENT；.github/workflows/verify.yml:123-160 的 matrix os 含 windows-latest，执行 go vet ./... && go test ./...；本机 make ci-local 只输出 '=== Windows go vet ./apps/host-service ==='，没有在 Windows 上跑测试。确认方法：在 Windows 上运行 cd apps/host-service && go test ./internal/cleanup，或给这两个测试加 runtime.GOOS != \"darwin\" && != \"linux\" 时跳过。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/cleanup/steps.go",
+   "line": 99,
+   "description": "pfctl 失败后仍会删除 anchor 文件。下次重试时 os.Stat 返回 ErrNotExist，整个 pf 步骤被跳过，不会再执行 pfctl，所以重试无法补救 pf 规则清理。docs/decisions.md 第 16 条已记录这个取舍（规则只存在内存里，重启后失效），在这里列出只为提示后果。",
+   "evidence": "探测 TestProbePfctlFailureDeletesAnchorSoRetrySkipsPfctl 输出：'pfctl 失败后 anchor 文件是否仍存在: false'、'重试是否执行 pfctl: false，失败项数 0'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/appwatch/watcher.go",
+   "line": 293,
+   "description": "记录的应用包路径被同名普通文件替换时，ReadFile 返回 ENOTDIR，不属于 os.ErrNotExist，isAppPresent 于是按在位处理，监视器永远不会进入等待期。这与'无法确认按在位处理'的设计一致，但这种情况其实可以确定应用包已不存在。",
+   "evidence": "探测 TestProbeWatcherAppPathReplacedByRegularFile 输出：'ENOTDIR 时是否进入等待期: false'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/appwatch/events_darwin.go",
+   "line": 27,
+   "description": "注释和日志文案多处使用'兜底'。AGENTS.md 第 2 节要求非正式术语的'兜底'须改写成具体行为，例如'由 10 秒轮询重新检查'。涉及 appwatch.go:23、events_darwin.go:27/154/204、finder.go:37、watcher.go:260/264。",
+   "evidence": "grep -nE '兜底' 命中 appwatch.go:23, events_darwin.go:27,154,204, finder.go:37, watcher.go:260,264；scripts/check.sh 检查七没有拦截这些位置（make ci-local 通过）"
+  }
+ ],
+ "created_at": "2026-12-05T16:05:18Z"
+}
