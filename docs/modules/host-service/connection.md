@@ -173,6 +173,72 @@ JSON 文件，路径由 `Options.StatePath` 指定：
 - 读取：首次访问时加载并缓存在内存；文件不存在按空处理；内容损坏时记录日志并按空处理，不阻塞连接，下次写入会用有效内容覆盖。
 - 并发：全部读写由同一把互斥锁保护。
 
+## 连接时序与心跳
+### 功能描述
+控制端一次完整连接涉及 ConnectDevice、PairDevice、心跳与 EndConnection，下图按时间从上到下，PairDevice 与 Moonlight `pair` 命令的并发由桌面端 `Connector` 负责（见 docs/modules/desktop/moonlight.md）。
+
+```ascii
+Connector      ConnectionService       被控端 SessionService       LoopbackManager
+    |                  |                         |                        |
+    | ConnectDevice    |                         |                        |
+    |----------------->| FindPeer、探测拨号      |                        |
+    |                  | GetStatus(client_id)    |                        |
+    |                  | RequestSession          |                        |
+    |                  |------------------------>|                        |
+    |                  |<------------------------| session_id、token      |
+    |                  | Open(deviceID, remote, previousBase)             |
+    |                  |------------------------------------------------->|
+    |                  | 未配对时生成 PIN，保存 loopback_base             |
+    |                  | 启动心跳协程                                     |
+    |<-----------------| moonlight_address、pairing_pin、is_paired        |
+    |                  |                         |                        |
+    | PairDevice       | (is_paired 为 false 才调用)                      |
+    |----------------->| SubmitPairingPin(session_id, pin, client_name)   |
+    |                  |------------------------>|                        |
+    |                  |<------------------------| 成功                   |
+    |<-----------------| 保存 is_paired=true     |                        |
+    |                  |                         |                        |
+    |                  | Heartbeat(session_id)   | 每 lease/3 秒一次      |
+    |                  |------------------------>|                        |
+    |                  |<------------------------| lease_seconds          |
+    |                  |                         |                        |
+    | EndConnection    |                         |                        |
+    |----------------->| 停止心跳                |                        |
+    |                  | EndSession              |                        |
+    |                  |------------------------>|                        |
+    |                  | Close(deviceID)         |                        |
+    |                  |------------------------------------------------->|
+    |<-----------------| 成功                    |                        |
+```
+
+### 心跳失败分支
+```ascii
+runHeartbeat 每轮
+  |
+  +-- sendHeartbeat(单次超时 10 秒)
+        |
+        +-- 成功            --> failureCount 清零, 间隔取 lease_seconds / 3
+        |
+        +-- PermissionDenied --> 立即判定会话结束 --> releaseConnection(releaseByHeartbeat)
+        |                      (被控端只在 session_id 与令牌不匹配时返回)
+        |
+        +-- 其他错误        --> failureCount 加 1
+              |
+              +-- 小于 3 次 --> 沿用间隔, 继续下一轮
+              |
+              +-- 达到 3 次 --> releaseConnection(releaseByHeartbeat)
+
+releaseConnection(releaseByHeartbeat)
+  |
+  +-- 取消连接 context, 从内存移除连接
+  +-- 仅当它仍是当前连接: LoopbackForwarder.Close(deviceID)
+  +-- 不调用 EndSession
+```
+
+- 被控端会话正常结束（EndSession、本机断开、租约过期）后令牌失效，Heartbeat 在鉴权阶段返回 `Unauthenticated`（`remoteapi/auth.go`），不会出现 `PermissionDenied`；控制端按普通失败计数，连续 3 次后清理，从会话结束起约 20 至 35 秒。只识别 `PermissionDenied` 为立即结束是当前实现的已知缺口，待代码任务改为同时识别会话令牌失效。
+- 心跳判定会话结束后只清理控制端一侧：对端已拒绝或不可达，不再通知被控端。
+- 被控端侧的收尾由租约过期回收完成：会话管理器 `RunExpiryCheck` 每 5 秒检查，过期后调用结束处理函数请求 Sunshine 关闭串流。
+
 ## 已知限制
 - 当前被控端 `remoteapi` 的 `RequestSession` 返回 `Aborted` 时没有附带 `SessionBusyDetail`，`busy_client_name` 暂为空，待被控端补充详情后自动生效。
 - 当前被控端把配对超时（`pairing.ErrPairingTimeout`）包成 `Unavailable` 返回，而不是 `DeadlineExceeded`；此时 PairDevice 返回 `Unavailable` 而非 `PAIRING_TIMEOUT`，本地 70 秒上限到期时仍返回 `PAIRING_TIMEOUT`。

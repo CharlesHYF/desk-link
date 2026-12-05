@@ -151,6 +151,50 @@ main
 | 启动转发失败 | 日志"启动被控端端口转发失败"，下一个状态事件重试 |
 | CloseApp 失败或 Sunshine 不可用 | 日志告警，不影响会话结束 |
 
+## 启动与停止顺序图
+### 功能描述
+下图是 `daemon.Run` 加入 Sunshine 与被控端转发后的启动和停止顺序，函数名与 `internal/daemon/daemon.go`、`hoststream.go` 一致。
+
+```ascii
+启动(自上而下)                                       停止(ctx 取消后, 自下而上)
++------------------------------+                     +------------------------------+
+| createTailnetNode            |                     | 1. stopAPIServers            |
+| node.Start                   |                     |    取消并等待两个接口服务    |
++------------------------------+                     +------------------------------+
+               |                                                    ^
+               v                                                    |
++------------------------------+                     +------------------------------+
+| newHostStream                |                     | 2. stream.Stop               |
+| (无 Sunshine 二进制则空操作) |                     |    先关转发, 再停 Sunshine   |
++------------------------------+                     +------------------------------+
+               |                                                    ^
+               v                                                    |
++------------------------------+                     +------------------------------+
+| startAPIServers              |                     | 3. node.Stop                 |
+| 注册会话结束处理 + 两个接口  |                     |    停止 tailnet 节点         |
++------------------------------+                     +------------------------------+
+               |
+               v
++------------------------------+
+| stream.Start                 |
+| 启动 Sunshine, 失败只记日志  |
++------------------------------+
+               |
+               v
++------------------------------+
+| node.WatchState              |
+| 事件循环 logTailnetEvents    |
++------------------------------+
+               |
+               | 每个状态事件
+               v
++------------------------------+
+| stream.HandleTailnetEvent    |
+| Running 且有 IPv4 且未转发:  |
+| ports.StartHostForwarding    |
++------------------------------+
+```
+
 ## 本地接口的连接服务
 本地接口的 mux 除 LocalService 外还注册 `connection.NewService`（见 connection.md）：`Peers` 为 tailnet 节点，`Loopback` 为 `ports.NewLoopbackManager`（传输层为同一节点），`StatePath` 为 `ConnectionStatePath`。两个服务共用同一个 `localapi.NewGuard` 令牌，无令牌或令牌错误一律被校验中间件拒绝（HTTP 401），请求不会进入服务。`ServiceNode` 因此包含 `connection.PeerDirectory` 与 `ports.Transport`。退出时本地接口服务停止后调用 `Service.Close` 结束进行中的连接并通知被控端，再关闭全部回环转发。
 
