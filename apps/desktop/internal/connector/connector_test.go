@@ -645,3 +645,154 @@ func TestStageStringsMatchProgressNames(t *testing.T) {
 	assert.Equal(t, "配对", StagePairing.String())
 	assert.Equal(t, "启动画面", StageStartStream.String())
 }
+
+func TestConnectEndsConnectionWhenMoonlightPairSucceedsButPairDeviceFails(t *testing.T) {
+	client := newUnpairedClient()
+	moonlightPaired := make(chan struct{})
+	client.pairFunc = func(ctx context.Context) error {
+		<-moonlightPaired
+
+		return newFailure(t, connect.CodeDeadlineExceeded, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT, "")
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			close(moonlightPaired)
+
+			return nil
+		},
+	}
+	report, readStages := recordStages()
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StagePairing, connectError.Stage)
+	assert.Equal(t, ReasonPairingTimeout, connectError.Reason)
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing}, readStages())
+	assert.False(t, runner.getStreamCallSeen())
+	assert.Equal(t, 1, client.getPairCallCount())
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, []string{testDeviceID}, client.endDeviceIDs)
+}
+
+func TestConnectEndsConnectionWhenPairDeviceSucceedsButMoonlightPairFails(t *testing.T) {
+	client := newUnpairedClient()
+	pairDeviceDone := make(chan struct{})
+	client.pairFunc = func(ctx context.Context) error {
+		close(pairDeviceDone)
+
+		return nil
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			<-pairDeviceDone
+
+			return moonlight.ErrPairFailed
+		},
+	}
+	report, readStages := recordStages()
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StagePairing, connectError.Stage)
+	assert.Equal(t, ReasonPairingFailed, connectError.Reason)
+	assert.ErrorIs(t, err, moonlight.ErrPairFailed)
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing}, readStages())
+	assert.False(t, runner.getStreamCallSeen())
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectEndsConnectionWithoutRepairingWhenStreamFailsAfterPairing(t *testing.T) {
+	client := newUnpairedClient()
+	runner := &fakeRunner{streamError: moonlight.ErrStreamLaunchFailed}
+	report, readStages := recordStages()
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageStartStream, connectError.Stage)
+	assert.Equal(t, ReasonMoonlightLaunchFailed, connectError.Reason)
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing, StageStartStream}, readStages())
+	assert.Equal(t, 1, runner.pairCallCount)
+	assert.Equal(t, 1, client.getPairCallCount())
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestWaitEndsConnectionWhenMoonlightCrashesDuringStream(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	handle.waitError = errors.New("exit status 139")
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	waited := make(chan error, 1)
+
+	go func() {
+		waited <- active.Wait()
+	}()
+
+	assert.Equal(t, 0, client.getEndCallCount())
+
+	handle.exit()
+
+	select {
+	case waitErr := <-waited:
+		require.Error(t, waitErr)
+		assert.Contains(t, waitErr.Error(), "exit status 139")
+		assert.NotContains(t, waitErr.Error(), "结束连接失败")
+	case <-time.After(testWait):
+		t.Fatal("Moonlight 异常退出后 Wait 没有返回")
+	}
+
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, []string{testDeviceID}, client.endDeviceIDs)
+}
+
+func TestStopAfterMoonlightCrashDoesNotEndConnectionAgain(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	handle.waitError = errors.New("exit status 139")
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	handle.exit()
+
+	require.Error(t, active.Wait())
+	require.NoError(t, active.Stop())
+
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestWaitReportsEndConnectionErrorEvenWhenProcessExitedCleanly(t *testing.T) {
+	client := newPairedClient()
+	client.endError = connect.NewError(connect.CodeUnavailable, errors.New("服务不可用"))
+	handle := newFakeHandle()
+	handle.exit()
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	require.NoError(t, err)
+
+	waitErr := active.Wait()
+
+	require.Error(t, waitErr)
+	assert.Contains(t, waitErr.Error(), "结束连接失败")
+	assert.Equal(t, 1, client.getEndCallCount())
+
+	// 清理失败后再次 Stop 返回同一个错误，不重复调用服务端
+	stopErr := active.Stop()
+
+	require.Error(t, stopErr)
+	assert.Contains(t, stopErr.Error(), "结束连接失败")
+	assert.Equal(t, 1, client.getEndCallCount())
+}
