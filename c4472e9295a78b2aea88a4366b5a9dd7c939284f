@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "c4472e9295a78b2aea88a4366b5a9dd7c939284f",
+ "base_sha": "665d307002d1b84c7fab7cad64a91c3ad3e801cb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:6e4ea51b-ee17-4fbd-b55a-a4328b5ffa59",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T4:c4472e9295a7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "723034556c2157f2b0d168418b6bd99e0f7e2c3e00ea770c31a83424b6df5798",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3705892433/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 665d307002d1b84c7fab7cad64a91c3ad3e801cb..c4472e9295a78b2aea88a4366b5a9dd7c939284f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0aba4c830c4521dee553da77e2c37a4230176a8926ca37db5c0bf4757d22bb18",
+   "output_tail": " apps/desktop/internal/setup/service_test.go      | 210 ++++++++++++++\n apps/desktop/internal/setup/setup.go             |  88 ++++++\n docs/modules/README.md                           |   2 +-\n docs/modules/desktop/setup.md                    | 227 +++++++++++++++\n docs/notes.md                                    |  12 +\n test_cases/desktop/unit/setup_test_cases.md      |  42 +++\n test_cases/stress/README.md                      |   2 +\n 19 files changed, 1872 insertions(+), 12 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "87925c7f46d63a498adc147e62fec981b896f949e1f76ad200cc1e39e64be6df",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "10d0a06712c96f3f22672c669d691c791c8d66a3c270da4de310396d58637826",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "make build",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "16556eb0ae1032f190faea62187c4ef3bd80024f03e9930aaefe5e7301aaae20",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-543684937/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as m; m.test_probe_setup(); print('PROBE PASS')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b6b2ea71d341da2366c6796399f175dc937fef48d37f87575417fe0c869b1edc",
+   "output_tail": "--- PASS: TestProbeAppleScriptRealExecution (0.92s)\n=== RUN   TestProbeCancelFalsePositive\n    zz_probe_setup_test.go:43: PROBE-NOTE: non-cancel failure containing -1280 misclassified as canceled\n--- PASS: TestProbeCancelFalsePositive (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/setup\t1.285s\n\nPROBE PASS"
+  },
+  {
+   "cmd": "cd apps/desktop && OUT=$(mktemp -d) && wails3 generate bindings -d \"$OUT\" ./cmd/desklink",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/service.go",
+   "line": 27,
+   "description": "子任务说明要求 Service 依赖全部可注入，列出了 Layout、Runner、PermissionProbe、ReauthStore、BundlePathResolver、Now。实现里没有 Now 字段，改成注入 GOOS 和 GetVersion。代码没有用到当前时间，所以不影响正确性，但和说明的字段清单不一致。",
+   "evidence": "service.go:27-35 的 Service 字段为 Layout/Runner/PermissionProbe/ReauthStore/BundlePathResolver/GOOS/GetVersion，没有 Now；grep 不到 time.Now 的用法"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/deploy.go",
+   "line": 170,
+   "description": "classifyDeployError 只按子串匹配 \"-128\"，helper 的错误输出里只要出现 -1280、-12800 这类数字，就会被误判为用户取消授权，前端会显示\"已取消管理员授权\"，看不到真实的失败原因。建议改成匹配 \"(-128)\" 结尾的 osascript 错误格式。",
+   "evidence": "探测 TestProbeCancelFalsePositive：classifyDeployError(nil, errors.New(\"命令 osascript 退出码 1: install: ... errno -1280\")) 返回 ErrDeployCanceled（PROBE-NOTE: non-cancel failure containing -1280 misclassified as canceled）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/permission.go",
+   "line": 30,
+   "description": "状态文件读写失败（权限不足、父路径是普通文件等）时，GetPermissionStatus 整体返回错误，两项权限的检测结果也一起丢掉，权限引导页拿不到 granted/missing。按文档这是有意设计，但更稳妥的做法是：判定失败时仍返回权限状态，isReauthRequired 取 false 并记录日志。",
+   "evidence": "permission.go:30-33 中 judgeReauth 出错时直接 return PermissionStatusResponse{}, err；setup.md 异常表写明状态文件读写失败返回包装后的错误"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/deploy.go",
+   "line": 137,
+   "description": "发布构建同样读取 DESKLINK_HELPER_BINARY 环境变量，而该路径下的程序会以 root 身份执行。说明里写的是开发时可覆盖，没有限定只在开发构建生效。用户本来就要输入管理员密码，风险有限，但建议只在 0.0.0-dev 下生效。",
+   "evidence": "deploy.go:136-143 的 resolveHelperPath 无条件读取 os.Getenv(helperBinaryEnvName)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/deploy_test.go",
+   "line": 186,
+   "description": "TestDeployUsesBundleHelperByDefaultAndEnvOverride 第一次调用 Deploy 前没有用 t.Setenv 清空 DESKLINK_HELPER_BINARY。如果开发者本机 shell 已设置这个变量，断言默认路径的那一步会失败，测试结果依赖环境。",
+   "evidence": "deploy_test.go:186-200：第一次 Deploy 前没有 t.Setenv(helperBinaryEnvName, \"\")；对照 TestResolveHelperPathDefault 在 :337 有显式清空"
+  }
+ ],
+ "created_at": "2026-12-05T00:54:34Z"
+}
