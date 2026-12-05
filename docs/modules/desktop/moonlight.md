@@ -1,0 +1,176 @@
+# Moonlight 管理与连接流程（desktop / moonlight、connector）
+> 模块职责：在桌面应用的 Go 侧于用户会话内启动 Moonlight，完成自动配对与串流，并在会话结束时清理服务端连接
+> 负责人：Claude Sonnet 5.5
+> 所属应用：apps/desktop
+> 关联表：无
+> 关联服务：本机 desk-link 服务的 `ConnectionService`（见 `docs/modules/proto/connection-api.md`）
+> 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接与自动配对
+
+## 当前状态
+Go 侧能力与无界面命令 `desklink-connect` 已完成，用于两台真机实测。Vue 界面与 Wails 绑定不在本任务内，后续由界面数据源调用 `connector.Connector`。
+
+Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行，不启动 Moonlight，所以这部分放在桌面应用而不是 host-service。
+
+## 目录结构
+```text
+apps/desktop/internal/moonlight/moonlight.go   Options、Locate、Launcher、EnsureConfigDir、Pair
+apps/desktop/internal/moonlight/process.go     Stream、StreamProcess（Wait、Stop）
+apps/desktop/internal/connector/connector.go   Stage、Connector、ActiveConnection
+apps/desktop/internal/connector/failure.go     ConnectError、Reason、失败文案
+apps/desktop/cmd/desklink-connect/main.go      无界面控制端命令
+```
+
+## 总览
+```ascii
++-----------+  Connect   +-----------+  ConnectDevice 等  +--------------------+
+| 界面或    | ---------> | Connector | -----------------> | ConnectionService  |
+| 命令行    |            |           |                    | (本机 desk-link)   |
++-----------+            +-----------+                    +--------------------+
+                               |
+                               | Pair、Stream
+                               v
+                         +-----------+   pair / stream   +-----------+
+                         | Launcher  | ----------------> | Moonlight |
+                         +-----------+                   +-----------+
+```
+Moonlight 的工作目录为 DeskLink 独立配置目录。
+
+## 独立配置目录
+### 功能描述
+DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。
+
+### 路径
+| 项 | 值 |
+| --- | --- |
+| 配置目录 | `os.UserConfigDir()/DeskLink/moonlight`，目录权限 0700 |
+| 标记文件 | 配置目录下的 `portable.dat`，空文件，已存在时不改动 |
+| 工作目录 | 与配置目录相同，`exec.Cmd.Dir` 设为该目录 |
+
+Moonlight 是否在工作目录里识别 `portable.dat`，以真机实测为准（待实测，结论补入 `docs/notes.md`）。
+
+## Locate
+### 功能描述
+返回 `Options{BinaryPath, ConfigDir}`。可执行文件路径按下表顺序确定。
+
+| 顺序 | 来源 | 说明 |
+| --- | --- | --- |
+| 1 | 环境变量 `DESKLINK_MOONLIGHT_BIN` | 非空时直接使用，不检查文件是否存在 |
+| 2 | macOS | `/Applications/Moonlight.app/Contents/MacOS/Moonlight`，文件存在才使用 |
+| 2 | Windows | `%ProgramFiles%\Moonlight Game Streaming\Moonlight.exe`，文件存在才使用；`ProgramFiles` 为空视为找不到 |
+| 2 | 其他系统 | 没有默认位置 |
+
+### 异常
+| 错误 | 触发条件 |
+| --- | --- |
+| `ErrMoonlightNotFound` | 环境变量为空且默认位置不存在或系统没有默认位置 |
+
+## 命令行
+### 功能描述
+| 方法 | 命令 | 说明 |
+| --- | --- | --- |
+| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 等待命令结束，退出码 0 为成功 |
+| `Stream(ctx, address, appName)` | `<bin> stream <address> <appName>` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"` |
+
+PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
+
+### 返回与异常
+| 错误 | 触发条件 |
+| --- | --- |
+| `ErrStreamLaunchFailed` | `Stream` 的 exec 失败，或进程启动后 3 秒内以非零状态退出；`Pair` 的 exec 失败也包装它 |
+| `ErrPairFailed` | `Pair` 命令以非零状态退出，信息含退出码与前 512 字节输出 |
+| `context` 错误 | 调用方取消 ctx：`Pair` 终止命令，`Stream` 在启动观察期内终止进程 |
+
+`Stream` 在 3 秒观察期内以退出码 0 结束视为正常，返回的句柄 `Wait` 立即返回。观察期结束后进程继续运行，退出不再算启动失败。`Stream` 启动的进程不随 ctx 取消结束，只由 `Stop` 或用户关闭窗口结束。
+
+### StreamProcess
+| 方法 | 说明 |
+| --- | --- |
+| `Wait() error` | 阻塞到进程退出；正常退出与被 `Stop` 终止返回 nil，其余返回退出错误 |
+| `Stop() error` | 先请求正常结束（macOS 发 SIGTERM，Windows 直接结束进程），3 秒内未退出则强制结束；可重复调用 |
+
+## 连接流程
+### 功能描述
+`Connector.Connect(ctx, deviceID, report)` 完成一次连接，`report` 在每步开始时被调用（可为 nil）。步骤对应 PRD 3.4 第 6 条的四步进度。
+
+| Stage | 进度文案 | 触发时机 |
+| --- | --- | --- |
+| `StageCheckNetwork` | 检查网络 | 调用 `ConnectDevice` 之前 |
+| `StageVerifyIdentity` | 验证身份 | `ConnectDevice` 成功之后 |
+| `StagePairing` | 配对 | `is_paired` 为 false 时，开始配对之前 |
+| `StageStartStream` | 启动画面 | 调用 `Stream` 之前 |
+
+### 业务流程
+```ascii
+Connect
+  |
+  +-- report(CheckNetwork)
+  +-- ConnectDevice(device_id) --失败--> EndConnection, 返回 ConnectError
+  +-- report(VerifyIdentity)
+  |
+  +-- is_paired == false ?
+  |     +-- report(Pairing)
+  |     +-- 并发: Moonlight pair 与 PairDevice (上限 70 秒)
+  |           二者都成功才继续, 任一失败取消另一方 --> EndConnection, 返回 ConnectError
+  |
+  +-- report(StartStream)
+  +-- Stream(address, "Desktop") --失败--> EndConnection, 返回 ConnectError
+  |
+  +-- 返回 ActiveConnection
+```
+
+### 配对并发规则
+- Moonlight `pair` 与 `PairDevice` 同时发起：Moonlight 等被控端 Sunshine 收到 PIN，`PairDevice` 让被控端提交 PIN，二者缺一不可
+- 先返回错误的一方决定失败原因，另一方随即被取消，取消带来的错误不覆盖原因
+- 总时长上限 70 秒（`pairingTimeout`，覆盖被控端 30 秒配对窗口加网络往返），超过后取消两方，失败原因为配对超时
+- 调用方取消 ctx 时返回包装了 `context.Canceled` 的普通错误，不是 `ConnectError`
+
+### ActiveConnection
+| 方法 | 说明 |
+| --- | --- |
+| `Wait() error` | 等待 Moonlight 退出，然后调用 `EndConnection`；返回进程退出错误与清理错误的合并结果 |
+| `Stop() error` | 终止 Moonlight，然后调用 `EndConnection`，会话结束清理；可重复调用 |
+| `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名，未取得显示名时为设备 ID |
+
+`EndConnection` 只调用一次，`Wait` 与 `Stop` 同时调用也不会重复。清理使用独立于调用方 ctx 的 10 秒超时，因为会话结束时调用方的 ctx 可能已经取消。
+
+## 失败文案
+### 功能描述
+连接失败返回 `*ConnectError{Stage, Reason, Message, Cause}`，`Message` 可直接显示，`Cause` 保留底层错误供诊断，不显示。原因取自 `ConnectDevice` 或 `PairDevice` 错误详情里的 `ConnectFailure`，不解析错误字符串；Moonlight 侧的失败由 `moonlight` 包的错误决定。
+
+`{设备名}` 取 `ConnectDeviceResponse.device_name`，未拿到时用 `device_id`。`ConnectDevice` 自身失败时还没有响应，所以这一步的文案里是 `device_id`。
+
+### 文案表
+| Reason | 来源 | Stage | 文案 |
+| --- | --- | --- | --- |
+| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线 |
+| `ReasonRemoteControlDisabled` | `REMOTE_CONTROL_DISABLED` | 验证身份 | {设备名} 没有开启'允许被远程控制' |
+| `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用连接码连接 |
+| `ReasonPeerBusy` | `PEER_BUSY` | 验证身份 | {设备名} 正在被 {另一设备名} 控制；`busy_client_name` 为空时为"正在被其他设备控制" |
+| `ReasonPeerPermissionMissing` | `PEER_PERMISSION_MISSING` | 验证身份 | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
+| `ReasonPairingTimeout` | `PAIRING_TIMEOUT` 或 70 秒总时长耗尽 | 配对 | 自动配对超时，请重试；多次失败可导出诊断信息 |
+| `ReasonMoonlightLaunchFailed` | `ErrStreamLaunchFailed` | 启动画面 | 画面组件启动失败，请重新安装 DeskLink 或导出诊断信息 |
+| `ReasonPairingFailed` | `ErrPairFailed`（PRD 未列出，本任务补充） | 配对 | 自动配对失败，请重试；多次失败可导出诊断信息 |
+| `ReasonUnknown` | 没有可识别的详情，如 tailnet 未启动 | 当前步骤 | {设备名} 连接失败，请重试；多次失败可导出诊断信息 |
+
+## desklink-connect 命令
+### 功能描述
+无界面的控制端命令，用于两台真机实测，不依赖 Vue 界面。
+
+```text
+desklink-connect -device <device_id> [-discovery <local-api.json 路径>] [-forget]
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `-device` | 必填，对端 StableNodeID，可由 `LocalService.ListPeerLinks` 获取 |
+| `-discovery` | 本地接口发现文件路径；默认按 host-service 数据目录规则拼接：`DESKLINK_DATA_DIR` 优先，否则 Windows 为 `%ProgramData%\DeskLink`，macOS 为 `/Library/Application Support/DeskLink`，其他系统为用户配置目录下的 `DeskLink` |
+| `-forget` | 调用 `ForgetPairing` 删除该设备的配对记录后退出 |
+
+输出：逐行打印 `[1/4] 检查网络` 到 `[4/4] 启动画面`；失败时在标准错误打印步骤与失败文案，并附底层详情；连接成功后等待 Moonlight 退出，收到 SIGINT 或 SIGTERM 时调用 `Stop` 后退出。退出码：成功 0，失败 1，缺少 `-device` 为 2。Moonlight 路径取 `Locate()`，开发时可用 `DESKLINK_MOONLIGHT_BIN` 覆盖。
+
+## 测试
+Go 测试与源码同目录。Moonlight 用 `TestMain` 重入当前测试二进制模拟，ConnectionService 用假实现，都不依赖真实 Moonlight。用例清单见 `test_cases/desktop/unit/moonlight_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/...`。
+
+## 后续任务
+- 界面数据源调用 `Connector`，把 `Stage` 映射到连接进度界面，失败文案对应"重试"按钮
+- 真机实测 `portable.dat` 的识别方式与 Moonlight 命令行参数在两个平台上的行为

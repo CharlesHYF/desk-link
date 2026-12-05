@@ -1,0 +1,142 @@
+// 启动 Moonlight 串流进程并提供等待与终止操作
+// 创建日期：2026-12-05
+// 修改日期：2026-12-05
+
+package moonlight
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// defaultLaunchGrace 是启动后判定失败的观察时长，期间以非零状态退出视为启动失败。
+const defaultLaunchGrace = 3 * time.Second
+
+// defaultStopGrace 是请求终止后等待进程自行退出的时长，超时后强制结束。
+const defaultStopGrace = 3 * time.Second
+
+// StreamProcess 是运行中的 Moonlight 串流进程。
+type StreamProcess struct {
+	command   *exec.Cmd
+	done      chan struct{}
+	exitError error
+	stopGrace time.Duration
+	stopOnce  sync.Once
+	isStopped bool
+	stopMutex sync.Mutex
+}
+
+// Stream 执行 <bin> stream <address> <appName>，启动失败返回 ErrStreamLaunchFailed。
+// 进程在启动观察时长内以非零状态退出也算启动失败；退出码为 0 视为已正常结束，返回的句柄 Wait 立即返回。
+func (launcher *Launcher) Stream(ctx context.Context, address string, appName string) (*StreamProcess, error) {
+	if err := launcher.EnsureConfigDir(); err != nil {
+		return nil, err
+	}
+
+	command := exec.Command(launcher.options.BinaryPath, "stream", address, appName)
+	command.Dir = launcher.options.ConfigDir
+
+	if err := command.Start(); err != nil {
+		return nil, fmt.Errorf("启动 Moonlight 串流失败: %w: %w", ErrStreamLaunchFailed, err)
+	}
+
+	process := &StreamProcess{
+		command:   command,
+		done:      make(chan struct{}),
+		stopGrace: launcher.stopGrace,
+	}
+
+	go process.waitExit()
+
+	timer := time.NewTimer(launcher.launchGrace)
+	defer timer.Stop()
+
+	select {
+	case <-process.done:
+		if process.exitError != nil {
+			return nil, fmt.Errorf("串流进程提前退出: %w: %w", ErrStreamLaunchFailed, process.exitError)
+		}
+
+		return process, nil
+	case <-timer.C:
+		return process, nil
+	case <-ctx.Done():
+		_ = process.Stop()
+
+		return nil, fmt.Errorf("启动串流被取消: %w", ctx.Err())
+	}
+}
+
+// waitExit 等待进程退出并记录退出结果。
+func (process *StreamProcess) waitExit() {
+	process.exitError = process.command.Wait()
+	close(process.done)
+}
+
+// Wait 阻塞到进程退出，正常退出或被 Stop 终止返回 nil，其余情况返回退出错误。
+func (process *StreamProcess) Wait() error {
+	<-process.done
+
+	process.stopMutex.Lock()
+	isStopped := process.isStopped
+	process.stopMutex.Unlock()
+
+	if isStopped {
+		return nil
+	}
+
+	return process.exitError
+}
+
+// Stop 终止进程并等待其退出，先请求正常结束，超过等待时长后强制结束，可重复调用。
+func (process *StreamProcess) Stop() error {
+	process.stopOnce.Do(func() {
+		process.stopMutex.Lock()
+		process.isStopped = true
+		process.stopMutex.Unlock()
+
+		select {
+		case <-process.done:
+			return
+		default:
+		}
+
+		process.requestStop()
+
+		timer := time.NewTimer(process.stopGrace)
+		defer timer.Stop()
+
+		select {
+		case <-process.done:
+		case <-timer.C:
+			_ = process.command.Process.Kill()
+			<-process.done
+		}
+	})
+
+	<-process.done
+
+	return nil
+}
+
+// requestStop 请求进程正常结束，Windows 不支持信号，直接强制结束。
+func (process *StreamProcess) requestStop() {
+	if runtime.GOOS == "windows" {
+		_ = process.command.Process.Kill()
+
+		return
+	}
+
+	err := process.command.Process.Signal(syscall.SIGTERM)
+
+	if err != nil && !errors.Is(err, os.ErrProcessDone) {
+		_ = process.command.Process.Kill()
+	}
+}

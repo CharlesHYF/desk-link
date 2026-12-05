@@ -6,6 +6,8 @@ docs/modules/
   README.md
   desktop/        apps/desktop 的模块文档(overview.md)
   host-service/   apps/host-service 的模块文档(overview.md、pairing.md、connection.md)
+  desktop/        apps/desktop 的模块文档(overview.md、moonlight.md)
+  host-service/   apps/host-service 的模块文档(overview.md、pairing.md)
   installer/      apps/installer 的模块文档(overview.md)
   core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md；localapi 见 proto/local-api.md)
   proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md)
