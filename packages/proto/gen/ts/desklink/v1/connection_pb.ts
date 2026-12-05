@@ -104,7 +104,7 @@ export type ConnectDeviceResponse = Message<"desklink.v1.ConnectDeviceResponse">
   isPaired: boolean;
 
   /**
-   * 仅 is_paired 为 false 时有值，是 4 位数字，输入 Moonlight 的配对界面
+   * 仅 is_paired 为 false 时有值，是 4 位数字，由桌面应用经 moonlight pair --pin 传给 Moonlight，用户不需要输入
    *
    * @generated from field: string pairing_pin = 6;
    */

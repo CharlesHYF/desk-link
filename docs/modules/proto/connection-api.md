@@ -58,13 +58,13 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | loopback_base_port | uint32 | 本机回环基准端口 |
 | is_loopback_reused | bool | 复用了该设备已有的回环转发 |
 | is_paired | bool | 本机与该设备已经配对过 |
-| pairing_pin | string | 仅 `is_paired` 为 false 时有值，4 位数字，输入 Moonlight 的配对界面 |
+| pairing_pin | string | 仅 `is_paired` 为 false 时有值，4 位数字，由桌面应用经 `moonlight pair --pin` 传给 Moonlight，用户不需要输入 |
 | device_name | string | 对端设备显示名 |
-| certificate_fingerprint | string | 被控端 Sunshine 证书指纹，Sunshine 接入前为空 |
+| certificate_fingerprint | string | 被控端 Sunshine 证书 DER 的 SHA-256；被控端没有配置 Sunshine、Sunshine 没有运行或读取失败时为空 |
 
 ## PairDevice
 ### 功能描述
-把 ConnectDevice 生成的 PIN 交给被控端。用户在 Moonlight 输入 PIN 后调用，服务端经 `SessionService.SubmitPairingPin` 转交，等待配对完成。
+把 ConnectDevice 生成的 PIN 交给被控端。桌面应用拿到 PIN 后与 `moonlight pair --pin` 并发调用，服务端经 `SessionService.SubmitPairingPin` 转交给被控端并等待配对完成，全程不需要用户输入。
 
 ### 入参要求
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
