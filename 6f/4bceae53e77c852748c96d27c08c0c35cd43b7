@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "6f4bceae53e77c852748c96d27c08c0c35cd43b7",
+ "base_sha": "e41d67dcb18cdda09e95cf36762f40ffc019395d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:736119cf-02af-4631-9cb4-3dbdc1720193",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:frontend-deps-sync:T1:6f4bceae53e7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "45189b4d7f57735eb63d2918878ffade082cdb383c94cc658395980c7733459b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1216462858/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff e41d67dcb18cdda09e95cf36762f40ffc019395d..6f4bceae53e77c852748c96d27c08c0c35cd43b7",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c72d275f54073836a9881b5fc89f8636fefe173e3411bea6d102a50e5a22434c",
+   "output_tail": "+\tLOCK_STAMP=\"${FRONTEND_DIR}/node_modules/.desklink-lock-sha256\"\n+\n+\tif [ ! -d \"${FRONTEND_DIR}/node_modules\" ] || [ \"$(cat \"${LOCK_STAMP}\" 2>/dev/null)\" != \"${LOCK_HASH}\" ]; then\n+\t\t(cd \"${FRONTEND_DIR}\" && npm ci --no-audit --no-fund) || exit 1\n+\t\techo \"${LOCK_HASH}\" > \"${LOCK_STAMP}\"\n \tfi\n \n \t(cd \"${FRONTEND_DIR}\" && npm run lint && npm test && npm run build)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c9ed4974ce23b6b0528d963fdb34073781c7cae6ef319bf7c4169c908de0879a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2103962720/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2d6b55e24267ad7df3ea6ed5228019460be5cdb52698bbc481ad0744a1445cdf",
+   "output_tail": "test_reinstall_when_lock_changes (__main__.LockStampProbeTest.test_reinstall_when_lock_changes) ... ok\ntest_reinstall_when_stamp_missing_but_node_modules_exists (__main__.LockStampProbeTest.test_reinstall_when_stamp_missing_but_node_modules_exists) ... ok\ntest_skip_when_hash_matches (__main__.LockStampProbeTest.test_skip_when_hash_matches) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 2.208s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "scripts/test.sh",
+   "line": 21,
+   "description": "这个提交只改了 scripts/test.sh，没有任何自动化测试覆盖新逻辑：摘要不一致时重装、一致时跳过、npm ci 失败时退出且不写摘要文件，这几种情况都没有测试。验收点要求'任务说明中的全部要求实现且有测试覆盖'。提交类型是 fix，AGENTS.md 第 8 节要求 Bug 修复先写复现测试，并在 test_cases/<应用名>/regression/ 写用例说明，但本次没有新增复现测试，也没有回归用例文档。",
+   "evidence": "git diff e41d67d..6f4bcea --stat 只列出 scripts/test.sh，8 行新增、3 行删除；test_cases/*/regression/ 下没有新增文件。验证者自写的探测测试 verify_probe/test_probe_verify.py 共 5 个用例，全部通过，说明当前行为正确，但仓库里没有对应测试防止回归。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 120,
+   "description": "CI 的 test job 先在'安装前端依赖'步骤执行一次 npm ci，这一步不写 .desklink-lock-sha256。随后 scripts/test.sh 发现摘要文件缺失，会再执行一次 npm ci，每次 CI 都重复安装依赖。make frontend-install 也不写摘要文件，下一次 make verify 同样会多装一次。",
+   "evidence": "探测用例 test_reinstall_when_stamp_missing_but_node_modules_exists 通过：node_modules 已存在但没有摘要文件时，npm ci 被调用 1 次。"
+  }
+ ],
+ "created_at": "2026-12-05T20:07:05Z"
+}
