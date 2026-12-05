@@ -4,3 +4,5 @@
 端口转发（`packages/core/ports`）是 tailnet 与本机之间的 TCP 与 UDP 透明转发，不是 HTTP 或 RPC 接口，也没有写操作与批量导入导出，压测：不适用。附加延迟由 `forward_latency_test.go` 的中位数对比测试与 `BenchmarkForwardTCPRoundTrip` 覆盖。
 
 macOS 部署（`packages/core/macdeploy`）只生成 plist、读写本机小文件并调用 launchctl，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
+
+macOS 部署与权限服务（`apps/desktop/internal/setup`）是桌面进程内的 Wails 本机绑定，调用 osascript、open 与系统权限接口，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
