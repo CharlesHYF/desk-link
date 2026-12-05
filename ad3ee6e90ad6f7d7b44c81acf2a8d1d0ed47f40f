@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "ad3ee6e90ad6f7d7b44c81acf2a8d1d0ed47f40f",
+ "base_sha": "b44a80c2149c0425731d1a81bf8028a8018dbd68",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:6922c6f5-57ba-48ee-b662-ce0c885c57dd",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:fix-loopback-test:T1:ad3ee6e90ad6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "76d26dd4194a48723ee46576c6d0962656bcd64eab2b6229fe6ce6d4fe08669a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013056288/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff b44a80c2149c0425731d1a81bf8028a8018dbd68..ad3ee6e90ad6f7d7b44c81acf2a8d1d0ed47f40f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8285f79548982ff21044bcbdd75625abbb4b23ddcbd0eaa67ea1fc7e509de036",
+   "output_tail": "+## 用例\n+| 编号 | 场景 | 步骤 | 期望 |\n+| --- | --- | --- | --- |\n+| R1 | 第一组候选探测空闲但绑定失败 | 占用第一组的一个 TCP 端口后打开回环转发 | 不选第一组，选中的基准端口属于候选列表 |\n+| R2 | 第二组候选同时被系统占用 | 同 R1，且第二组端口被其他进程占用 | 继续回退到后续候选，测试不失败 |\n+\n+## 结论\n+产品代码的回退逻辑正确，缺陷在测试的写死期望值；改为断言\"跳过第一组且属于候选列表\"。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T1-ad3ee6e9.log 2>&1; echo \"exit=$?\"; tail -30 /tmp/ci-local-T1-ad3ee6e9.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "410802b22b0e0c41af493d2c6b7f4c76bc106412233389830aecb6da0afab4f4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3779292441/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "uvx pytest -q -s verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward_test.go",
+   "line": 73,
+   "description": "有两个同级测试仍然假设第一组候选（49984-50010）空闲且能绑定，偶发失败的根因和本任务相同。49989 同样落在 Windows 动态端口段（49152-65535）内，第一组被系统占用时，TestLoopbackManagerOpenUsesFirstCandidateAndReachesRemote（第 73 行，使用默认探测）会因回退到后续候选而断言失败；TestLoopbackManagerOpenSkipsBusyPreviousBase（第 114 行，注入的 isFree 对第一组返回 true，但会真实绑定）在绑定失败回退后也会断言失败。本任务只要求修复回退测试，所以不算越界，但这两个用例在 Windows CI 上还会偶发失败。",
+   "evidence": "loopback_forward_test.go:73 assert.Equal(t, LoopbackFirstCandidateBase, forward.PortSet.Base)（manager 的 isFree 为 nil，走真实探测）；loopback_forward_test.go:114 同样写死第一组；loopback_forward.go:179-191 绑定失败后会排除该组并换下一组。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/loopback-fallback-flaky.md",
+   "line": 4,
+   "description": "回归用例说明的背景有事实错误。原文写'第二组候选里的端口(50289 一带)'，实际第二组的基准端口是 50089，端口范围约 50084-50110；50289 是第四组的基准端口。实际值为 50289，说明第二、三组都没能用上。commit message 里'第二组候选端口位于系统动态端口段'的说法也不准确：全部候选（包括第一组）都在 Windows 动态端口段内。",
+   "evidence": "LoopbackCandidateBases() = 49989 + 100*index，可见 50089 是 index 1，50289 是 index 3；探测复现时占用 50089 和 50189，旧测试的失败输出为 expected: 50089 actual: 50289。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward_test.go",
+   "line": 142,
+   "description": "验收点'GitHub Windows 构建通过'本次未确认。make ci-local 只做了 Windows 交叉编译和 go vet，没有在 Windows 上实际运行测试；查询 GitHub Actions 运行记录的命令被拒绝。确认方法：查看该提交在 GitHub 上的 verify.yml Windows job。",
+   "evidence": "make ci-local 日志只有 '=== Windows 交叉编译 ===' 和 '=== Windows go vet ... ==='，没有 Windows go test；gh run list 权限被拒绝。"
+  }
+ ],
+ "created_at": "2026-12-05T10:54:33Z"
+}
