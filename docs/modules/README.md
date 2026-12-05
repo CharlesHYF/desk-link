@@ -4,11 +4,11 @@
 ```text
 docs/modules/
   README.md
-  desktop/        apps/desktop 的模块文档(overview.md)
-  host-service/   apps/host-service 的模块文档(overview.md)
+  desktop/        apps/desktop 的模块文档(overview.md、moonlight.md)
+  host-service/   apps/host-service 的模块文档(overview.md、pairing.md、connection.md)
   installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
-  core/           packages/core 的模块文档(ports.md、sunshine.md)
-  proto/          packages/proto 的模块文档(host-info.md)
+  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md；localapi 见 proto/local-api.md)
+  proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md)
 ```
 
 ## 要求

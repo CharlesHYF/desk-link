@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 测试总入口，覆盖桌面前端与 Go 工作区全部模块
 # 创建日期：2026-07-29
-# 修改日期：2026-12-04
+# 修改日期：2026-12-06
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,9 +18,7 @@ echo "运行测试..."
 if [ -f "${FRONTEND_DIR}/package.json" ]; then
 	echo "桌面前端 Lint、单元测试、类型检查与构建(${FRONTEND_DIR})..."
 
-	if [ ! -d "${FRONTEND_DIR}/node_modules" ]; then
-		(cd "${FRONTEND_DIR}" && npm ci --no-audit --no-fund)
-	fi
+	bash scripts/sync-frontend-deps.sh "${FRONTEND_DIR}"
 
 	(cd "${FRONTEND_DIR}" && npm run lint && npm test && npm run build)
 	RAN=$((RAN + 1))

@@ -7,14 +7,14 @@
 > 需求来源：docs/prd.md 3.15 手机控制端接口预留、3.6 串流与画质中的能力上报
 
 ## 当前状态
-只有接口定义与生成代码，host-service 还没有实现服务端。SessionService、ClipboardService、FileService、WakeService 按 PRD 3.15 在后续任务补充，不在本文件范围。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 的服务端已在 host-service 实现：提供者 `hostinfo.Provider` 目前返回设备名、系统与被控开关（开关持久化到数据目录，重启后保持），权限、功能、显示器与编码器字段由后续任务接入，接入前为空或 UNSPECIFIED。SessionService、ClipboardService、FileService、WakeService 的接口见 remote-api.md，本地接口见 local-api.md，手机端接入见 mobile-client.md。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 目录结构
 ```text
 packages/proto/
   buf.yaml                            模块、lint 与兼容性检查配置
   buf.gen.yaml                        代码生成配置，插件版本固定
-  desklink/v1/host_info.proto         接口定义
+  desklink/v1/*.proto                 接口定义，host_info、session、clipboard、file、wake、local
   gen/go/desklink/v1/                 Go 消息与 ConnectRPC 代码
   gen/ts/desklink/v1/                 TypeScript 消息代码
 ```
@@ -28,7 +28,7 @@ packages/proto/
 | --- | --- |
 | 服务 | `desklink.v1.HostInfoService` |
 | 方法 | `GetHostInfo`，一元调用 |
-| 传输 | ConnectRPC，监听在被控端 tailnet 地址上 |
+| 传输 | ConnectRPC，监听在被控端 tailnet 地址的 TCP 47980 上，鉴权见 remote-api.md |
 
 ### 入参要求
 `GetHostInfoRequest` 没有字段。
@@ -47,7 +47,12 @@ packages/proto/
 | encoder | Encoder | 编码器支持的格式（H264、HEVC、AV1 及是否支持 10bit）与各分辨率下的最高帧率 |
 
 ### 异常与错误码
-当前接口定义不产生错误。认证由被控端对请求来源做 WhoIs 或校验会话令牌（PRD 3.15），具体使用的 Connect 错误码在服务端实现任务确定后回写本节。
+| 错误码 | 触发条件 |
+| --- | --- |
+| `Unauthenticated` | 来源不是同账号，且没有携带有效的会话令牌 |
+| `Internal` | 设备信息提供者读取失败 |
+
+鉴权由 remote-api.md 的拦截器完成：同一 Tailscale 账号（WhoIs）或有效会话令牌即可调用。
 
 ## WatchHostInfo
 ### 功能描述
@@ -65,10 +70,10 @@ packages/proto/
 流中每条 `WatchHostInfoResponse.host_info` 都是完整 `HostInfo`，字段含义同 `GetHostInfo`；调用方用最新一条替换本地状态。
 
 ### 异常与错误码
-错误码同 `GetHostInfo`，待服务端实现任务确定；调用方取消请求或连接断开时流结束，调用方按需重新订阅。
+错误码同 `GetHostInfo`，鉴权失败时流立即以 `Unauthenticated` 结束；调用方取消请求或连接断开时流结束，调用方按需重新订阅。变化通知合并：连续多次变化只保证最后一条快照到达。
 
 ## 生成代码
 修改 `.proto` 后执行 `make proto` 重新生成，生成代码随提交；`make proto-check` 重新生成并确认提交的生成代码没有过期。生成代码不手改。
 
 ## 测试
-接口定义没有可独立运行的单元测试，由 `make proto-check`（lint 加生成代码一致性）与引用方的编译保证。服务端实现任务补契约测试与 `test_cases/proto/` 用例。
+接口定义本身由 `make proto-check`（lint 加生成代码一致性）保证。服务端行为的测试在 `apps/host-service/internal/remoteapi/hostinfo_service_test.go` 与 `auth_test.go`，用例见 `test_cases/host-service/unit/remote_api_test_cases.md`。
