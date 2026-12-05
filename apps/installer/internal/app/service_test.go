@@ -671,6 +671,26 @@ func TestGetUninstallInfoTreatsProbeFailureAsNoSession(t *testing.T) {
 	assert.Equal(t, installLayout.InstallDir(), info.InstallDir)
 }
 
+func TestGetLicenseTextFailsWithoutPayload(t *testing.T) {
+	service := NewInstallerService(Options{System: winsysfake.New().System(), PayloadError: payload.ErrBundleMissing})
+
+	_, err := service.GetLicenseText(ProductLicenseComponent)
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrPayloadUnavailable)
+	assert.ErrorIs(t, err, payload.ErrBundleMissing)
+}
+
+func TestGetUninstallInfoFailsOnUnsupportedPlatform(t *testing.T) {
+	service := NewInstallerService(Options{SystemError: winsys.ErrUnsupportedPlatform})
+
+	_, err := service.GetUninstallInfo()
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrSystemUnavailable)
+	assert.ErrorIs(t, err, winsys.ErrUnsupportedPlatform)
+}
+
 func TestBrowseInstallDirAndQuitUseInjectedActions(t *testing.T) {
 	env := newServiceEnvironment(t, false)
 

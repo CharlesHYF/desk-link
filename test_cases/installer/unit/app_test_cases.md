@@ -39,3 +39,5 @@
 | APP-032 | P1 | 查询可用空间失败 | 可用空间查询返回错误 | ValidateInstallDir D:\Apps | 不返回 error，NormalizedPath 为 D:\Apps\DeskLink，ErrorMessage 含"可用空间失败"与底层原因，IsEnough 为 false，FreeBytes 为 0 | 与预计一致 | Pass | TestValidateInstallDirReportsFreeSpaceQueryFailure |
 | APP-033 | P1 | 未注入启动函数 | 已安装；服务未配置 LaunchProcess | LaunchDesktop | 返回错误，不启动任何进程 | 与预计一致 | Pass | TestLaunchDesktopFailsWithoutLaunchAction |
 | APP-034 | P1 | 会话探测失败按无会话处理 | 已安装；探测器返回错误 | GetUninstallInfo | 不返回 error，HasActiveSession 为 false，InstallDir 为已有安装目录 | 与预计一致 | Pass | TestGetUninstallInfoTreatsProbeFailureAsNoSession |
+| APP-035 | P1 | 组件包缺失时读取许可文本 | 服务未注入 payload，PayloadError 为 ErrBundleMissing | GetLicenseText product | 返回错误，同时匹配 ErrPayloadUnavailable 与 ErrBundleMissing | 与预计一致 | Pass | TestGetLicenseTextFailsWithoutPayload |
+| APP-036 | P1 | 不支持的平台读取卸载信息 | 系统操作接口创建失败，错误为 ErrUnsupportedPlatform | GetUninstallInfo | 返回错误，同时匹配 ErrSystemUnavailable 与 ErrUnsupportedPlatform | 与预计一致 | Pass | TestGetUninstallInfoFailsOnUnsupportedPlatform |
