@@ -110,5 +110,17 @@
 - 结论：普通用户可以查询 system 域服务，不会被权限拒绝，`QueryStatus` 直接用 `launchctl print system/<label>` 的退出码判断服务是否加载，不需要改用 `launchctl list`。
 - 局限：`print` 退出码 0 只说明服务已加载，不说明进程在运行；"已加载但进程已退出"的情况由服务自己的 KeepAlive 处理，部署页不区分。
 
+## 调查记录：TCC 权限检测、系统设置深链与管理员授权（T4 desktop setup）
+- 屏幕录制：`CGPreflightScreenCaptureAccess()`（CoreGraphics，macOS 10.15 起）只返回当前进程是否已获授权，不弹系统框；`CGRequestScreenCaptureAccess()` 才会弹框，本项目不用。依据：本机 SDK 头文件 `CoreGraphics.framework/Headers/CGWindow.h:295` 声明 `bool CGPreflightScreenCaptureAccess(void) API_AVAILABLE(macos(10.15))`，cgo 编译与调用通过；函数不弹框的行为来自 Apple 文档，未单独在未授权环境验证。
+- 辅助功能：`AXIsProcessTrusted()`（ApplicationServices，HIServices 子框架）只检测不弹框；`AXIsProcessTrustedWithOptions` 带 `kAXTrustedCheckOptionPrompt` 才会弹框，本项目不用。
+- 系统设置深链：`x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` 与 `?Privacy_Accessibility`，用 `open` 打开。这两个深链来自 Apple 文档与社区通行用法，macOS 13 起系统设置界面改版后是否仍直达对应页面、macOS 26 上的跳转效果均未在本机验证，见待实测。
+- 管理员授权：`osascript -e 'do shell script ... with administrator privileges'` 弹出系统密码框，命令以 root 运行；用户点取消时 osascript 以退出码 1 结束，stderr 形如 `execution error: User canceled. (-128)`，据此识别取消。2026-12-05 本机用 `osascript -e 'error "User canceled." number -128'` 复现该输出与退出码 1；真实授权框点取消的输出未在本机点击验证。`quoted form of` 负责把路径按 shell 规则加引号，AppleScript 字符串层只需转义反斜杠与双引号。
+- 本次实现于 2026-12-05 在 macOS 26（Darwin 25.5.0）本机编译运行 cgo 检测函数，单元测试断言两项返回 granted 或 missing；osascript 与 open 只在假 Runner 下验证参数，未在测试中真实执行。
+
+## 待实测（T4 desktop setup）
+- Sunshine 以 LaunchDaemon 运行时，屏幕录制与辅助功能授权被系统归到 Sunshine 还是 DeskLink.app，桌面应用的检测结果能否代表被控端实际状态；若不一致，需改为检测 Sunshine 或由服务回报。
+- 未签名应用更新后，`CGPreflightScreenCaptureAccess` 与 `AXIsProcessTrusted` 是否立即返回 false（无需重启应用）。
+- 系统设置深链在 macOS 26 上是否仍直达对应页面。
+
 ## 交付记录
 暂无。
