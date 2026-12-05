@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-1",
+ "verified_sha": "72dd9eb6b0d3983e972bc8f1bd4a95efcce9e1ad",
+ "base_sha": "e38be841b157083454d764f601713c968b40b3db",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:7fb2f2b1-ea55-4c53-bd1d-026eab8dfe9d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:S1-1:72dd9eb6b0d3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "34288c7be846956fd54518e31167c8afce3462a99fd66ed2c09f213ad8661a85",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3187920213/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat $(git merge-tree --write-tree a8f2f43 e38be84 2>/dev/null | head -1) HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6d5b4576b721b44e5b88436994d2de12d528d20a00f8c1fc5ad0dcc3a2c45012",
+   "output_tail": " .../internal/daemon/decisions_doc_test.go          |  65 ++++++++++++\n docs/decisions.md                                  |  23 ++---\n docs/modules/README.md                             |   7 +-\n docs/modules/host-service/overview.md              | 109 ++++++++-------------\n test_cases/README.md                               |   6 --\n .../regression/decisions_numbering_test_cases.md   |  13 +++\n test_cases/stress/README.md                        |   8 +-\n 10 files changed, 152 insertions(+), 117 deletions(-)"
+  },
+  {
+   "cmd": "git grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)' -- apps docs test_cases",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "75b929f956be6936321b1ed5361fbbbdaf74cd2641167a35287aa36806d05c23",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-893049755/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "mkdir -p /tmp/s11_repro_a && git archive HEAD | tar -x -C /tmp/s11_repro_a && git show 3af00bac9f137c39b02a9b4ecc226955518e0101:docs/decisions.md > /tmp/s11_repro_a/docs/decisions.md && cd /tmp/s11_repro_a/apps/host-service && go test ./internal/daemon/ -run 'TestDecisions' -v 2>&1 | tail -20",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go mod tidy && git diff --exit-code go.mod go.sum && go build ./... && GOOS=windows go build ./... && GOOS=windows go vet ./... && go test ./internal/daemon/ -run 'TestModulesReadme|TestStressReadme|TestDecisions' -v 2>&1 | grep -E '^(--- |ok|FAIL)'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-S1-1-verify-1-72dd9eb6 && make verify > /tmp/s11_verify.log 2>&1; echo \"exit=$?\"; tail -3 /tmp/s11_verify.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_decisions_numbers_are_one_to_twenty(); print('decisions ok'); p.test_entry_exits_with_code_one_when_daemon_fails(); print('entry ok')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "801876274d9aba93ec40c8460f72f17425863c14d4ab5837e99ab3a26ef810f3",
+   "output_tail": "decisions ok\nentry ok"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/decisions_doc_test.go",
+   "line": 59,
+   "description": "测试只断言编号不重复、严格递增，没有断言编号从 1 开始连续，也没有断言安装器取舍是第 20 条。验收点要求的是 \"1..20 不重复且递增，安装器取舍为第 20 条\"。例如出现跳号(19 之后直接是 21)，这个测试拦不住。当前文档本身是正确的。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_decisions_numbers_are_one_to_twenty 用 numbers == list(range(1, 21)) 加末条标题以 'Windows 安装器实现取舍' 开头做补充校验，结果通过；仓库内测试没有这层断言。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/overview.md",
+   "line": 276,
+   "description": "\"测试\" 一节没有列出本次新增的 decisions_doc_test.go 及对应回归用例文档。main 原有的 modules_readme_test.go 与 stress_readme_test.go 在这一节同样没有列出，属于沿用现状，不影响正确性。",
+   "evidence": "grep -n 'decisions_doc_test' docs/modules/host-service/overview.md 无匹配；用例文档 test_cases/host-service/regression/decisions_numbering_test_cases.md 已存在"
+  }
+ ],
+ "created_at": "2026-12-05T21:25:09Z"
+}
