@@ -1,6 +1,6 @@
 // 安装引擎的全新安装流程测试与三个测试文件共用的测试辅助
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package setup
 
@@ -35,6 +35,8 @@ const (
 	foreignServiceName        = "SunshineService"
 	foreignFirewallName       = "Tailscale-In"
 	selfExeContent            = "installer-binary"
+	largeSelfExeBytes   int64 = 100 << 20
+	smallSelfExeBytes   int64 = 1 << 20
 )
 
 // fakePayload 是测试用组件包，把 files 写入目标目录，可在写入指定数量的文件后失败。
@@ -314,7 +316,7 @@ func TestRunFreshInstall(t *testing.T) {
 		Publisher:       "DeskLink 项目",
 		UninstallString: env.layout.UninstallString(),
 		InstallLocation: env.layout.InstallDir(),
-		EstimatedSizeKB: uint32(testRequiredBytes / 1024),
+		EstimatedSizeKB: uint32((testRequiredBytes + int64(len(selfExeContent))) / 1024),
 	}, entry)
 
 	assertShortcuts(t, env, true)
@@ -443,7 +445,8 @@ func sortedStrings(values []string) []string {
 func TestRunDiskInsufficientWritesNothing(t *testing.T) {
 	env := newTestEnvironment(t)
 	payload := newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"})
-	env.fake.SetFreeBytes(uint64(payload.requiredBytes+diskMarginBytes) - 1)
+	neededBytes := payload.requiredBytes + int64(len(selfExeContent)) + diskMarginBytes
+	env.fake.SetFreeBytes(uint64(neededBytes) - 1)
 
 	_, err := env.install(payload, true)
 	require.Error(t, err)
@@ -455,8 +458,8 @@ func TestRunDiskInsufficientWritesNothing(t *testing.T) {
 	assert.Equal(t, progress.StepCheckSpace, installError.StepID)
 	assert.Equal(t, ReasonDiskInsufficient, installError.Reason)
 	assert.Equal(t, filepath.Join(env.root, "setup.log"), installError.LogPath)
-	assert.Contains(t, installError.Cause.Error(), fmt.Sprint(payload.requiredBytes+diskMarginBytes))
-	assert.Contains(t, installError.Cause.Error(), fmt.Sprint(payload.requiredBytes+diskMarginBytes-1))
+	assert.Contains(t, installError.Cause.Error(), fmt.Sprint(neededBytes))
+	assert.Contains(t, installError.Cause.Error(), fmt.Sprint(neededBytes-1))
 
 	assert.NoDirExists(t, env.layout.InstallDir())
 	assert.NoDirExists(t, env.layout.DataDir())
@@ -469,11 +472,123 @@ func TestRunDiskInsufficientWritesNothing(t *testing.T) {
 func TestRunDiskExactlyEnoughSucceeds(t *testing.T) {
 	env := newTestEnvironment(t)
 	payload := newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"})
-	env.fake.SetFreeBytes(uint64(payload.requiredBytes + diskMarginBytes))
+	neededBytes := payload.requiredBytes + int64(len(selfExeContent)) + diskMarginBytes
+	env.fake.SetFreeBytes(uint64(neededBytes))
 
 	_, err := env.install(payload, true)
 
 	require.NoError(t, err)
+}
+
+// resizeSelfExe 把安装器自身文件扩展为 sizeBytes 字节的稀疏文件，返回文件大小。
+func resizeSelfExe(t *testing.T, env *testEnvironment, sizeBytes int64) int64 {
+	t.Helper()
+
+	require.NoError(t, os.Truncate(env.selfExePath, sizeBytes))
+
+	return sizeBytes
+}
+
+func TestRunDiskInsufficientCountsUninstallerCopy(t *testing.T) {
+	env := newTestEnvironment(t)
+	payload := newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"})
+	resizeSelfExe(t, env, largeSelfExeBytes)
+	env.fake.SetFreeBytes(uint64(payload.requiredBytes + diskMarginBytes))
+
+	_, err := env.install(payload, true)
+	require.Error(t, err)
+
+	assert.ErrorIs(t, err, ErrDiskInsufficient)
+
+	var installError *InstallError
+	require.ErrorAs(t, err, &installError)
+	assert.Equal(t, progress.StepCheckSpace, installError.StepID)
+	assert.Equal(t, ReasonDiskInsufficient, installError.Reason)
+	assert.NoDirExists(t, env.layout.InstallDir())
+	assert.NoDirExists(t, env.layout.DataDir())
+}
+
+func TestRunDiskBoundaryIncludesSelfExeSize(t *testing.T) {
+	env := newTestEnvironment(t)
+	payload := newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"})
+	selfExeBytes := resizeSelfExe(t, env, smallSelfExeBytes)
+	neededBytes := payload.requiredBytes + selfExeBytes + diskMarginBytes
+
+	env.fake.SetFreeBytes(uint64(neededBytes) - 1)
+
+	_, err := env.install(payload, true)
+	require.Error(t, err)
+
+	var installError *InstallError
+	require.ErrorAs(t, err, &installError)
+	assert.ErrorIs(t, err, ErrDiskInsufficient)
+	assert.Equal(t, progress.StepCheckSpace, installError.StepID)
+	assert.Contains(t, installError.Cause.Error(), fmt.Sprint(neededBytes))
+	assert.Contains(t, installError.Cause.Error(), fmt.Sprint(neededBytes-1))
+	assert.NoDirExists(t, env.layout.InstallDir())
+
+	env.fake.SetFreeBytes(uint64(neededBytes))
+
+	_, err = env.install(payload, true)
+
+	require.NoError(t, err)
+}
+
+func TestRunWritesUninstallEntrySizeIncludingSelfExe(t *testing.T) {
+	env := newTestEnvironment(t)
+	payload := newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"})
+	selfExeBytes := resizeSelfExe(t, env, smallSelfExeBytes)
+
+	_, err := env.install(payload, true)
+	require.NoError(t, err)
+
+	entry, isFound := env.fake.UninstallEntry(layout.UninstallKeyName)
+	require.True(t, isFound)
+	assert.Equal(t, uint32((payload.requiredBytes+selfExeBytes)/1024), entry.EstimatedSizeKB)
+}
+
+func TestRequiredInstallBytesAddsSelfExeSize(t *testing.T) {
+	env := newTestEnvironment(t)
+	payload := newFakePayload("1.0.0", nil)
+	selfExeBytes := resizeSelfExe(t, env, smallSelfExeBytes)
+
+	requiredBytes, err := RequiredInstallBytes(payload, env.selfExePath)
+	require.NoError(t, err)
+	assert.Equal(t, payload.requiredBytes+selfExeBytes, requiredBytes)
+
+	payload.requiredBytes = -5
+
+	requiredBytes, err = RequiredInstallBytes(payload, env.selfExePath)
+	require.NoError(t, err)
+	assert.Equal(t, selfExeBytes, requiredBytes)
+}
+
+func TestRequiredInstallBytesFailsWithoutReadableSelfExe(t *testing.T) {
+	env := newTestEnvironment(t)
+	payload := newFakePayload("1.0.0", nil)
+
+	_, err := RequiredInstallBytes(payload, "")
+	assert.Error(t, err)
+
+	_, err = RequiredInstallBytes(payload, filepath.Join(env.root, "missing-setup.exe"))
+	require.Error(t, err)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	assert.NotErrorIs(t, err, ErrDiskInsufficient)
+}
+
+func TestRunFailsWhenSelfExeFileMissing(t *testing.T) {
+	env := newTestEnvironment(t)
+	options := env.options(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
+	options.SelfExePath = filepath.Join(env.root, "missing-setup.exe")
+
+	_, err := Run(context.Background(), options, env.deps, nil)
+
+	var installError *InstallError
+	require.ErrorAs(t, err, &installError)
+	assert.Equal(t, progress.StepCheckSpace, installError.StepID)
+	assert.NotErrorIs(t, err, ErrDiskInsufficient)
+	assert.NotEqual(t, ReasonDiskInsufficient, installError.Reason)
+	assert.NoDirExists(t, env.layout.InstallDir())
 }
 
 func TestRunQueryFreeBytesFailureFailsCheckSpace(t *testing.T) {
@@ -531,7 +646,8 @@ func TestRunFailsWhenSelfExePathMissing(t *testing.T) {
 
 	var installError *InstallError
 	require.ErrorAs(t, err, &installError)
-	assert.Equal(t, progress.StepCopyFiles, installError.StepID)
+	assert.Equal(t, progress.StepCheckSpace, installError.StepID)
+	assert.NotErrorIs(t, err, ErrDiskInsufficient)
 	assert.NoDirExists(t, env.layout.InstallDir())
 }
 

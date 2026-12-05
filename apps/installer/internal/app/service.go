@@ -1,6 +1,6 @@
 // 安装器与卸载器的 Wails 服务，向前端提供安装信息、目录校验、安装与卸载动作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 // Package app 实现安装器窗口调用的后端服务与自提权、临时副本卸载的辅助函数。
 package app
@@ -34,7 +34,7 @@ const (
 	reasonInstallPrefix   = "安装失败："
 	reasonUninstallPrefix = "卸载失败："
 	reasonPanicSuffix     = "过程中出现意外错误，请查看诊断日志"
-	// installMarginBytes 与安装引擎检查磁盘空间时在组件包大小之外多留的余量一致。
+	// installMarginBytes 与安装引擎检查磁盘空间时在组件包与 uninstall.exe 大小之外多留的余量一致。
 	installMarginBytes uint64 = 64 << 20
 	// defaultShutdownTimeout 是应用退出时等待安装或卸载结束(含回滚)的默认上限。
 	defaultShutdownTimeout = 2 * time.Minute
@@ -182,12 +182,17 @@ func (service *InstallerService) GetInstallInfo() (InstallInfoResponse, error) {
 		return InstallInfoResponse{}, err
 	}
 
+	requiredBytes, err := setup.RequiredInstallBytes(bundle, service.options.SelfExePath)
+	if err != nil {
+		return InstallInfoResponse{}, err
+	}
+
 	response := InstallInfoResponse{
 		ProductVersion:    bundle.ProductVersion(),
 		DefaultInstallDir: installLayout.InstallDir(),
 		IsUpgrade:         isUpgrade,
 		PreviousVersion:   existing.Version,
-		RequiredBytes:     bundle.RequiredBytes(),
+		RequiredBytes:     requiredBytes,
 		Components:        []ComponentInfo{},
 	}
 
@@ -254,8 +259,15 @@ func (service *InstallerService) ValidateInstallDir(request ValidateInstallDirRe
 		return response, nil
 	}
 
+	requiredBytes, err := setup.RequiredInstallBytes(bundle, service.options.SelfExePath)
+	if err != nil {
+		response.ErrorMessage = fmt.Sprintf("计算安装所需磁盘空间失败: %s", err)
+
+		return response, nil
+	}
+
 	response.FreeBytes = freeBytes
-	response.IsEnough = freeBytes >= uint64(bundle.RequiredBytes())+installMarginBytes
+	response.IsEnough = freeBytes >= uint64(requiredBytes)+installMarginBytes
 
 	return response, nil
 }
