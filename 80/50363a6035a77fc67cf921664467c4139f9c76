@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "8050363a6035a77fc67cf921664467c4139f9c76",
+ "base_sha": "fae2b117a703010a81d4ff2052af537c6f9aeb2c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:69e2a198-e1e2-4839-bdb8-05deb083fbec",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T5:8050363a6035",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2168afc77b079be7aa1b72e7b3e06c3d78aab76a135967bcad1545964e6063ee",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2268500554/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "573e4e450ff92a91217678300d1248b9f2ff0a19dc942fdea862e82ba5ea5469",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-763156754/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..8050363a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d12f37279f9d85b5625ce50ffaf4d63f0a5a21257f159a8149dc8e8a467c80ac",
+   "output_tail": " apps/installer/internal/app/types.go               |  86 +++\n apps/installer/internal/ui/index.html              |  43 --\n apps/installer/internal/ui/ui.go                   |  13 -\n docs/modules/desktop/overview.md                   |  36 +-\n docs/modules/installer/overview.md                 | 108 ++-\n test_cases/desktop/unit/frontend_test_cases.md     |  15 +\n test_cases/installer/unit/app_test_cases.md        |  47 ++\n 29 files changed, 4992 insertions(+), 313 deletions(-)"
+  },
+  {
+   "cmd": "git log --format='%h %ad %s' --date=iso fae2b117..8050363a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "08a0fb3d9da50c838a893f1a537ffb0072311b260650b4c7ed9128f29392405e",
+   "output_tail": "034ecf5 2026-12-05 18:58:28 +0800 fix(desktop): 安装器数据源在调用时才选择，等待 Wails 注入 environment\n21a8799 2026-12-05 18:49:55 +0800 test(installer): 补充目录空间查询失败、未注入启动函数与会话探测失败的边界测试\na65a01c 2026-12-05 03:45:28 +0800 test(desktop): 并入安装器按需加载运行时的回归测试到 installer.test.ts，删除范围外测试文件\ncdad1ed 2026-12-05 03:44:22 +0800 test(desktop): 补充安装器数据源按需加载 Wails 运行时的回归测试\n4890e9d 2026-12-04 22:45:14 +0800 fix(desktop): 安装器数据源按需加载 Wails 运行时\ne71056e 2026-12-04 17:26:00 +0800 revert(scripts): 还原 scripts/test.sh，不属于 T5 文件范围\n2f0b354 2026-12-04 17:24:24 +0800 fix(scripts): 锁文件比已安装依赖新时重新安装前端依赖\n83fd4c1 2026-12-04 17:15:00 +0800 feat(installer): 接入安装器入口、Wails 服务与安装卸载向导界面"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "22186e301be8906b3123fec4fba192c5f5302c434eb900be1fad446e7e2a3848",
+   "output_tail": " Test Files  1 passed (1)\n      Tests  1 passed (1)\n   Start at  04:31:00\n   Duration  1.59s (transform 1.03s, setup 5ms, collect 1.29s, tests 20ms, environment 112ms, prepare 24ms)\n\n\n\ngo_exit=0 vitest_exit=0"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "43770cebed8a2f0a06e44690f0dafc24d142febade080be18bba0e2afdda6f6b",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1588610672/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows GOARCH=amd64 go build -o /tmp/t5v-desklink-setup.exe ./apps/installer/cmd/desklink-setup",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 494,
+   "description": "在安装位置页点\"浏览\"失败时，browseDir 把错误写进 loadError，但 loadError 只在欢迎页（step 0，第 22-28 行）显示，所以在安装位置页看不到任何提示。canGoNext 在 step 0 又要求 loadError === \"\"（第 378 行），用户这时点\"上一步\"回到欢迎页，即使许可已勾选，\"下一步\"也会一直禁用，只能重启安装器。只有目录选择对话框本身报错时才会触发，不影响正常流程。建议给安装位置页的错误单独用一个状态并在该页显示，或者不让它影响 step 0 的 canGoNext。",
+   "evidence": "探测测试 verify_probe/installer_probe.test.ts（由 python3 verify_probe/test_probe_verify.py 运行）输出：PROBE isErrorVisibleOnLocation=false isLicenseChecked=true isNextDisabled=true，1 passed"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service.go",
+   "line": 258,
+   "description": "IsEnough 的判定条件是 freeBytes >= RequiredBytes + 64MB 余量，但 GetInstallInfo 返回、页面\"所需空间\"显示的是不含余量的 RequiredBytes。当可用空间在 RequiredBytes 到 RequiredBytes+64MB 之间时，页面显示的可用空间大于所需空间，却提示\"可用空间不足\"并禁止下一步，用户会困惑。另外 installMarginBytes 与 setup.diskMarginBytes（setup/setup.go:25）各定义了一份，以后容易改得不一致。建议在 RequiredBytes 中计入余量，或在页面注明，并让两处共用同一个常量。",
+   "evidence": "探测测试 TestProbeRequiredBytesExcludesMargin 输出：RequiredBytes=10485760 FreeBytes=44040192 IsEnough=false ErrorMessage=\"\"，PASS"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service.go",
+   "line": 3,
+   "description": "文件头修改日期没有更新：service.go 在 b63bbd7（2026-12-05）中改过，文件头仍是 2026-12-04；apps/desktop/frontend/src/services/modules/installer.ts 在 4890e9d 与 034ecf5（2026-12-05）中改过，文件头也仍是 2026-12-04。这不符合 AGENTS.md 第 3 节\"真改了文件时把修改日期更新为当天\"的要求，scripts/check.sh 不检查这一项。",
+   "evidence": "git log --format='%h %ad %s' --date=iso 显示 b63bbd7 2026-12-05 改了 service.go；grep 修改日期 显示 service.go 与 installer.ts 都是 2026-12-04"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
+   "line": 294,
+   "description": "GetUninstallInfo 失败时只显示 loadError，hasActiveSession 保持 false，canStartUninstall 为 true，用户可以在不知道是否有会话的情况下直接卸载，不会看到会话警告。目前生产环境用的是 NoSessionProbe，影响有限，但等接入真实探测器后，PRD 卸载第 2 条（有会话时提示并确认后才继续）在读取失败时会被绕过。",
+   "evidence": "代码阅读：Uninstaller/index.vue 第 264 行 canStartUninstall = !hasActiveSession || isSessionConfirmed，catch 分支（第 294-296 行）只设置 loadError"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 1,
+   "description": "区间 fae2b117..8050363a 共 11 个提交，其中包括一对相互抵消的 scripts/test.sh 修改与还原（2f0b354/e71056e）。AGENTS.md 8.1 要求一个任务交付时整理为一个 commit，合并进 feature 分支前需要 squash。",
+   "evidence": "git log --oneline fae2b117a703010a81d4ff2052af537c6f9aeb2c..8050363a 列出 11 个提交"
+  }
+ ],
+ "created_at": "2026-12-05T20:31:19Z"
+}
