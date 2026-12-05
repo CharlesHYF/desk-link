@@ -6,7 +6,7 @@
  "base_sha": "b44a80c2149c0425731d1a81bf8028a8018dbd68",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "pr-reviewer:4b14d8ed-686b-4ae3-abcd-cfaefc2243f0",
+  "agent_id": "pr-reviewer:b2d023c0-e25e-4a9a-b075-c50d2a322ab7",
   "model": "opus"
  },
  "author": {
@@ -30,53 +30,50 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "479eba97ebfa0c15d54d89cd1856af9864158c4e9810cb615ea677522107e12a",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4146665511/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "1a7ebe2792679ff89ffb7a5937b87c643aae1f8c8ec64b26809bc160e6249724",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2537267655/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-3-a1 && git diff --stat b44a80c2149c0425731d1a81bf8028a8018dbd68..d793c79da9e69f5cde15418ce3f2abcb393b40fc && git log --oneline b44a80c2149c0425731d1a81bf8028a8018dbd68..d793c79da9e69f5cde15418ce3f2abcb393b40fc | head -50",
+   "cmd": "make ci-local > /tmp/ci-local-review4a1.log 2>&1; echo \"EXIT=$?\" >> /tmp/ci-local-review4a1.log",
    "claimed_exit": 0,
-   "replayed": false
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
   },
   {
-   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-3-a1 && make ci-local > /tmp/review3a1_ci.log 2>&1; echo EXIT=$? >> /tmp/review3a1_ci.log",
+   "cmd": "bash scripts/check.sh --changed b44a80c2149c0425731d1a81bf8028a8018dbd68",
    "claimed_exit": 0,
-   "replayed": false
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
   },
   {
-   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-3-a1 && python3 verify_probe/test_probe_pr.py; echo EXIT=$?; git status --short",
+   "cmd": "python3 verify_probe/test_probe_pr.py",
    "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-3-a1 && git log --format='%H %an %ae%n%b' b44a80c2149c0425731d1a81bf8028a8018dbd68..d793c79da9e69f5cde15418ce3f2abcb393b40fc | grep -i \"co-authored\\|claude\\|anthropic\" | head; git check-ignore -v verify_probe/test_probe_pr.py",
-   "claimed_exit": 0,
-   "replayed": false
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3c9ce43e576c9732b40925a59a4de8c15bc2993edcf9181e51f02357c579f1da",
+   "output_tail": "\n\n=== RUN   TestProbeEndHandlerCounts\n--- PASS: TestProbeEndHandlerCounts (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/session\t0.341s\n\n"
   }
  ],
  "findings": [
   {
    "severity": "minor",
    "file": "apps/host-service/internal/pairing/pairing.go",
-   "line": 229,
-   "description": "问题描述：被控端在 RequestSession 时记录基线失败（查询 Sunshine 超时或出错），或者基线所属会话不一致时，pollPendingPairing 会把拿到锁后第一次成功查询的结果当作基线。如果此时 Moonlight 的待配对请求已经出现在 Sunshine 里，这个请求会被算进基线，永远不会被选中。\n存在的隐患：只在基线缺失这条降级路径上，30 秒后返回 ErrPairingTimeout，用户看到'自动配对超时'。正常路径不受影响。docs/modules/host-service/pairing.md:91 已写明这是有意的安全取舍：不退回去接受任意一个未提交的 ID。\n解决方案：可保持现状。若要改进，可在基线缺失时把'第一次查询结果里只有一个未提交的 ID'的情况单独处理并记录告警，或在 RequestSession 时对基线查询做一次重试。",
-   "evidence": "探测脚本 verify_probe/test_probe_pr.py 中的 TestProbeBaselineMissingAndMoonlightAlreadyPending 输出：PROBE baseline-missing result err=等待配对超时: 100ms 内没有出现待配对请求 submitted=[]。代码位置：pairing.go:229-235，case baseline == nil 时执行 baseline = buildPairingIDSet(pairings)。"
+   "line": 237,
+   "description": "基线缺失（RequestSession 时 ListPendingPairings 失败或超过 2 秒）时，pollPendingPairing 把第一次成功查询结果整体作为基线；若 Moonlight 的待配对请求在首次轮询前已到达，会被当作旧请求排除，导致必然超时，用户只看到配对超时文案。仅影响 Sunshine 当时异常的降级路径。",
+   "evidence": "python3 verify_probe/test_probe_pr.py -> TestProbeMissingBaselineAbsorbsEarlyRequest: 'PROBE missing-baseline early request: err=等待配对超时: 300ms 内没有出现待配对请求 submitted=[]'"
   },
   {
    "severity": "minor",
-   "file": "apps/desktop/internal/connector/connector.go",
-   "line": 149,
-   "description": "问题描述：控制端只按 connections.json 里的 is_paired 判断要不要配对。如果 Sunshine 已经清除了配对（例如被控端解除了全部配对），或者 DeskLink 的 Moonlight 配置目录被删掉，ConnectDevice 仍然返回 is_paired=true，连接流程会跳过配对直接启动串流。\n存在的隐患：串流会以非零状态退出，界面显示的是'画面组件启动失败，请重新安装 DeskLink'，提示和真正原因不符；系统不会自动恢复，用户需要自己找到'忘记配对'。\n解决方案：可以在串流启动失败、且这次连接没有走配对步骤时，自动调用 ForgetPairing 并重新配对一次，或者把提示改成建议先'忘记配对'再重试。也可以把这一场景加进真机实测文档。",
-   "evidence": "connector.go:136-153：只有 !response.Msg.GetIsPaired() 时才执行 pair，Stream 失败时调用 abort(..., StageStartStream, err)；failure.go 把 ErrStreamLaunchFailed 映射为 ReasonMoonlightLaunchFailed，文案是'画面组件启动失败，请重新安装 DeskLink 或导出诊断信息'。"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/host-service/internal/connection/pin.go",
-   "line": 1,
-   "description": "问题描述：文件头写的是'生成控制端展示给用户的 4 位数字配对 PIN'。实际上 PIN 只经过 moonlight pair --pin 和 PairDevice 在程序内部传递，用户不需要看到也不需要输入。\n存在的隐患：文件头描述与 docs/modules/proto/connection-api.md:61 的'用户不需要输入'不一致，会误导后来的读者。\n解决方案：把文件头改为'生成控制端自动配对使用的 4 位数字 PIN'。",
-   "evidence": "pin.go:1 的文件头为'生成控制端展示给用户的 4 位数字配对 PIN'；connection-api.md:61 写的是'由桌面应用经 moonlight pair --pin 传给 Moonlight，用户不需要输入'。"
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 300,
+   "description": "ForgetPairing 只把控制端 is_paired 置为 false，DeskLink 独立 Moonlight 配置中的主机记录与 Sunshine 中的客户端证书仍保留；connector.go:156 配对失败回滚也进入同样状态。若 Moonlight 对已配对主机执行 pair 时报错或不发起请求，忘记配对后每次连接都会失败且无法自愈。该行为未实测，手工用例 M-011 已列为待观察项。",
+   "evidence": "service.go:308-310 只更新 record.IsPaired=false；test_cases/desktop/manual/same_account_auto_pair.md M-011 预期结果写明 '若 Moonlight 独立配置里仍保留被控端旧证书导致配对异常，记录现象并补入 docs/notes.md'"
   }
  ],
- "created_at": "2026-12-05T10:44:34Z"
+ "created_at": "2026-12-05T10:57:44Z"
 }
