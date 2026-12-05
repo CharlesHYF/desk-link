@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "d738ac73a772cc5e9064122ff106619776b0f885",
+ "base_sha": "b44a80c2149c0425731d1a81bf8028a8018dbd68",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:e432537c-1f5c-49cb-9f2b-4feb7b5aecc4",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:auto-pair-stream:R1-1:d3e5423563f5",
+   "coder:auto-pair-stream:R1-2:5fce1f2f9166",
+   "coder:auto-pair-stream:R1-3:71b704f742d4",
+   "coder:auto-pair-stream:R2-1:9613dd28fb57",
+   "coder:auto-pair-stream:R2-2:6ff11df312e4",
+   "coder:auto-pair-stream:T1:45f8fb41bd18",
+   "coder:auto-pair-stream:T2:26fae4d341a5",
+   "coder:auto-pair-stream:T3:cd8ce0d58553",
+   "coder:auto-pair-stream:T4:c5cd699ba7f8",
+   "coder:auto-pair-stream:T5:a616dd0ccdb5",
+   "coder:auto-pair-stream:T6:eb7c63850c44"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "20b253ae1d54b0e493bebd1078c5b83ee0b0a576458f8cce843e2c8527f0559b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2903099504/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-1-a1 && make ci-local > /tmp/review-pr1-a1-ci.log 2>&1; echo \"EXIT=$?\" >> /tmp/review-pr1-a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-1-a1 && git diff b44a80c2149c0425731d1a81bf8028a8018dbd68..d738ac73a772cc5e9064122ff106619776b0f885 --stat | tail -1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-pr-review-1-a1 && python3 verify_probe/test_probe_pr.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/pairing/pairing.go",
+   "line": 195,
+   "description": "如果本次 Moonlight 请求出现前，Sunshine 里还留着上一次放弃的待配对请求，被控端会把新 PIN 提交给这个旧请求。pollPendingPairing 拿到锁后立即查询，pickPairingID 选的是列表中最后一个未提交过的 pairing_id。被控端无法判断这个 ID 是不是本次 Moonlight pair 发起的。docs/notes.md:95 明确写了'上一次被放弃的请求留在前面，不能把新 PIN 提交给它'，但现有实现只在新请求已经出现时才能避开旧请求。控制端 connector.pair 同时启动 Moonlight pair 和 PairDevice RPC。PairDevice 只需一次网络往返；Moonlight 要先启动进程、请求 serverinfo，然后才进入 getservercert。所以被控端第一次轮询很可能只能看到旧请求。后果：被控端返回成功，控制端写入 is_paired=true；本次 Moonlight 请求一直拿不到 PIN，等满 70 秒后报'自动配对超时'。典型触发路径是用户在配对阶段按 Ctrl+C 或取消后立即重试。这不符合 PRD 3.4 第 2 条'查到这次待配对请求的 pairing_id'。现有用例 PR-005/PR-006（TestSubmitPairingPinSkipsSubmittedPairingIDs、TestSubmitPairingPinPicksLastPendingPairing）只覆盖新旧请求同时在列表里的情况，没有覆盖新请求晚到的时序。建议修改：拿到锁时先记录当时已存在且未提交的 pairing_id 快照，只接受快照之后新出现的 ID；或者由控制端在 Moonlight 发出请求后再调用 PairDevice。同时补一条新请求晚于旧请求出现的复现测试。",
+   "evidence": "探测测试 verify_probe/probe_stale_pairing_test.go.txt 通过 go overlay 注入 pairing 包，不改动检出文件。假 Sunshine 前两次查询只返回 [stale]，之后返回 [stale, fresh]。实跑 `python3 verify_probe/test_probe_pr.py` 输出：`zz_probe_test.go:57: submitted pairing ids: [stale]`、`PIN 提交给了 [stale]，而不是本次 Moonlight 发起的 fresh 请求`、`--- FAIL: TestProbeSubmitsToStalePendingPairingBeforeFreshArrives`。相关代码：pairing.go:195-215 首次立即查询，pairing.go:218-236 取最后一个未提交 ID；connector.go:181-205 并发启动 Pair 与 PairDevice。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 266,
+   "description": "ForgetPairing 和 desklink-connect -forget 只把控制端 connections.json 里的 is_paired 改为 false。它不撤销被控端 Sunshine 中已信任的客户端证书，也不清理 DeskLink 独立 Moonlight 配置中保存的主机配对信息。下次连接会重新执行 `moonlight pair --pin`。Moonlight 很可能认为这台主机已经配对，从而拒绝配对或不发起新请求，这样被控端等不到待配对请求，30 秒后超时。结果是'忘记配对'之后反而无法连接，也没有真正达到 PRD 3.4 第 4 条'可以清除配对'的效果。作者已在手工用例 M-011 中把它标为待实测风险，这里先记录。",
+   "evidence": "service.go:266-280 的 ForgetPairing 只执行 store.updateRecord 并设置 record.IsPaired=false；desklink-connect/main.go:72-83 的 -forget 只调用该 RPC。test_cases/desktop/manual/same_account_auto_pair.md 的 M-011 写有'若 Moonlight 独立配置里仍保留被控端旧证书导致配对异常，记录现象并补入 docs/notes.md'。我手头没有 moonlight-qt 源码可以核对 pair 命令遇到已配对主机时的行为，所以本条为未确认，需要真机执行 M-011 来确认。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight.go",
+   "line": 143,
+   "description": "DeskLink 独立 Moonlight 配置依赖 moonlight-qt 在工作目录下识别 portable.dat 的约定，作者没有核对上游源码。如果约定不成立，DeskLink 会读写用户自己的 Moonlight 配置，这违反了任务说明中'DeskLink 管理的 Moonlight 配置'这一要求。作者已在 docs/notes.md 与 M-012 标为待实测，不阻塞合并，但真机实测前不能认为这项能力已经完成。",
+   "evidence": "docs/notes.md:93 写有'此约定本次没有联网核对上游源码……是否生效以真机实测为准'；docs/modules/desktop/moonlight.md:49 标注为待实测。"
+  }
+ ],
+ "created_at": "2026-12-05T10:09:45Z"
+}
