@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "75ad7c2f2e2252dde19b6debfb648254772d7436",
+ "base_sha": "b9cf2f472737bb1e302338414f3cb1b669c96f19",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:c3c69e59-0bb9-4d15-b56f-28601ffcc46e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T1:75ad7c2f2e22",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1d1863bc50e7086577745e8812646fcd010ff4ae4e94615a3c9f1be40cd7a8eb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1867098708/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "671b0c3afaa3fe9bc9bc97056bf0750dd4982207c173e07e965f5e441ffadee9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1778022312/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0a1668879c6f5b6e6b2cb5a28278ee9b0b45f60bdda7c54e6930be97cffde2dd",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "launchctl print system/com.desklink.core",
+   "claimed_exit": 113,
+   "replayed": false
+  },
+  {
+   "cmd": "launchctl print system/com.apple.syslogd",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/_review-T1-verify-1-75ad7c2f && python3 -c \"import sys; sys.path.insert(0, 'verify_probe'); import test_probe_verify as probe; probe.test_go_probe(); print('PROBE_OK')\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make -n build-host-service",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e833e6a07d64ea81df55b554b7f2eb81f1f9547e0d710c40a5a96b96ac21e238",
+   "output_tail": "go build -ldflags \"-X github.com/CharlesHYF/desk-link/packages/core/version.Version=75ad7c2\" -o bin/desk-link ./apps/host-service/cmd/desk-link"
+  },
+  {
+   "cmd": "make -n build-desktop VERSION=1.2.3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59d36daf5b60be055a0b0c995d78e791e013ed6fb80b3b77389eb8e4142e879c",
+   "output_tail": "cd apps/desktop/frontend && npm run build\ngo build -ldflags \"-X github.com/CharlesHYF/desk-link/packages/core/version.Version=1.2.3\" -o bin/desklink ./apps/desktop/cmd/desklink"
+  },
+  {
+   "cmd": "git diff --stat b9cf2f472737bb1e302338414f3cb1b669c96f19..75ad7c2f2e2252dde19b6debfb648254772d7436",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4ccf4bf3e407b1090bbf77e457df8992f0fa3d6654c8ca3380dac401d9c612c0",
+   "output_tail": " packages/core/macdeploy/runner.go            |  71 +++++++++\n packages/core/macdeploy/status.go            | 137 +++++++++++++++++\n packages/core/macdeploy/status_test.go       | 220 +++++++++++++++++++++++++++\n packages/core/version/version.go             |  14 ++\n packages/core/version/version_test.go        |  38 +++++\n test_cases/core/unit/macdeploy_test_cases.md |  37 +++++\n test_cases/stress/README.md                  |   2 +\n 20 files changed, 1666 insertions(+), 3 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/layout.go",
+   "line": 131,
+   "description": "ValidateOwnedPath 只要求任一路径段以 desklink 开头（不区分大小写），所以 /Users/desklink-admin（整个用户主目录）、/Volumes/DeskLinkBackup、/desklinkfoo 这类路径也能通过。这符合子任务说明的字面规则，但它是清理逻辑删除前唯一的安全校验：如果后续调用方的 home 参数出错，或用户名恰好以 desklink 开头，就可能删掉不属于 DeskLink 的目录。建议在 T 后续的清理任务里改为白名单（只放行 Layout 与 UserDataPaths 给出的确切路径），或者要求最后一段属于 DeskLink。",
+   "evidence": "探测 TestProbeValidateOwnedPathOverBroad：/Users/desklink-admin -> <nil>，/Volumes/DeskLinkBackup -> <nil>，/desklinkfoo -> <nil>"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/pause.go",
+   "line": 73,
+   "description": "IsWatchPaused 没有限制 until 的上限。MaxPauseDuration 只在写入时截断，读取时不再判断 until-now 是否超过 30 分钟。系统时钟回拨、旧版本写入或文件被手工修改时，until 可能落在很远的将来，服务会长期不监视应用包，和 MaxPauseDuration 注释里'防止服务永久不再监视'的目的相矛盾。",
+   "evidence": "探测 TestProbePauseFarFuture：标记写 {\"until\":\"2099-01-01T00:00:00Z\"}，now=2026-12-05 -> paused=true err=<nil>"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/pause.go",
+   "line": 33,
+   "description": "说明要求标记内容为 {\"until\":RFC3339}。实际直接序列化 time.Time，now 带纳秒时会写成 RFC3339Nano 并保留本地时区偏移。测试 TestPauseMarkerContentFormat 只用整秒 UTC 时间，覆盖不到这种情况。Go 的读取方能解析这种格式，但非 Go 的读取方或严格格式校验可能失败。建议写入前做 .UTC().Truncate(time.Second)，或者用 Format(time.RFC3339)。",
+   "evidence": "探测 TestProbePauseFormatWithNanos：pause content: {\"until\":\"2026-12-05T10:01:00.123456789+08:00\"}"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/version/version_test.go",
+   "line": 18,
+   "description": "TestGetReturnsInjectedVersion 把包路径写死在测试里，没有读取 Makefile 的 VERSION_PACKAGE/LDFLAGS。所以 Makefile 里的变量名或包路径即使写错，这个测试也照样通过，达不到验收点'校验 Makefile ldflags 变量名正确'的目的。人工核对 make -n 的输出确认当前 Makefile 是正确的。",
+   "evidence": "make -n build-host-service 输出：go build -ldflags \"-X github.com/CharlesHYF/desk-link/packages/core/version.Version=75ad7c2\" ...；测试源码第 18 行 const versionPackagePath 为硬编码"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/macdeploy_test_cases.md",
+   "line": 11,
+   "description": "MAC-003 写的是由 TestLayoutPathsUseRootPrefix 覆盖'SystemPath 还原系统路径'，但这个测试并不调用 SystemPath，实际覆盖 SystemPath 的是 TestLayoutSystemPathStripsRoot。用例文档和测试的对应关系不准确。",
+   "evidence": "layout_test.go:39-62 没有调用 SystemPath；layout_test.go:64-71 TestLayoutSystemPathStripsRoot 才调用"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/layout.go",
+   "line": 45,
+   "description": "SystemPath 传入不在 root 下的路径时，不报错也不做判断，直接返回 /../xxx 这种路径。目前只有包内用 Layout 自己的方法调用，没有影响；但它是导出方法，外部误用时会悄悄生成错误路径。",
+   "evidence": "探测 TestProbeSystemPathOutsideRoot：NewLayout(/tmp/root).SystemPath(/tmp/rootother/x)=/../rootother/x"
+  }
+ ],
+ "created_at": "2026-12-05T00:41:59Z"
+}
