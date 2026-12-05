@@ -6,7 +6,7 @@
  "base_sha": "fae2b117a703010a81d4ff2052af537c6f9aeb2c",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "task-verifier:fcee6780-c6fd-4cf3-b2de-17f6661d19f1",
+  "agent_id": "task-verifier:976c6715-2eb2-48bb-9d3d-4fcba9167a2e",
   "model": "opus"
  },
  "author": {
@@ -16,72 +16,80 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "f87d5b62b99a9c5048f44c010adb24a3a578f258596991b55a5abb090965b831",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "ec81b608e78789891019a227f4a4f712cd9410513577bcf90f8034a5345f5496",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4165394538/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "make ci-local",
+   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..55749dbcc76b534afa451d641c019335344f8ee9; git log --oneline fae2b117a703010a81d4ff2052af537c6f9aeb2c..HEAD",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "22431c9a3e3bf85d948f728c8f2c644c97357687da5bf3930c664ff8027faeab",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+   "output_sha256": "6f68c0ed9bfab1cbc7db7cb6d283f4244827ffcde8981dbabce191d21f00abf8",
+   "output_tail": "034ecf5 fix(desktop): 安装器数据源在调用时才选择，等待 Wails 注入 environment\n21a8799 test(installer): 补充目录空间查询失败、未注入启动函数与会话探测失败的边界测试\na65a01c test(desktop): 并入安装器按需加载运行时的回归测试到 installer.test.ts，删除范围外测试文件\ncdad1ed test(desktop): 补充安装器数据源按需加载 Wails 运行时的回归测试\n4890e9d fix(desktop): 安装器数据源按需加载 Wails 运行时\ne71056e revert(scripts): 还原 scripts/test.sh，不属于 T5 文件范围\n2f0b354 fix(scripts): 锁文件比已安装依赖新时重新安装前端依赖\n83fd4c1 feat(installer): 接入安装器入口、Wails 服务与安装卸载向导界面"
   },
   {
-   "cmd": "make verify",
+   "cmd": "make ci-local > /tmp/t5v1_ci.log 2>&1; echo EXIT=$?; tail -40 /tmp/t5v1_ci.log",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "fa9501a47667a2137579f8003f1525647f77d51cfc2a293043db46670530e79c",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+   "output_sha256": "15186d1d43e26c1dffb550020bb7730cba2bdedfc755cd921171812edbef6571",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2241472617/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
   },
   {
-   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..55749dbcc76b534afa451d641c019335344f8ee9",
+   "cmd": "go test -count=1 -v ./apps/installer/internal/app/ ./apps/installer/cmd/desklink-setup/",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "276c2391509c19ada6e17a028961865684c6e281ebaaff58dc24a548d1d7beea",
-   "output_tail": " apps/installer/internal/app/types.go               |  86 +++\n apps/installer/internal/ui/index.html              |  43 --\n apps/installer/internal/ui/ui.go                   |  13 -\n docs/modules/desktop/overview.md                   |  36 +-\n docs/modules/installer/overview.md                 | 107 ++-\n test_cases/desktop/unit/frontend_test_cases.md     |  15 +\n test_cases/installer/unit/app_test_cases.md        |  43 ++\n 29 files changed, 4862 insertions(+), 313 deletions(-)"
+   "output_sha256": "06b04103586af87b6ab9441847341bbb15a7a6525a1366a3264e89ce8f2f7e63",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3086575665/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   },
   {
-   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
    "claimed_exit": 1,
    "exit_code": 1,
    "replayed": true,
-   "output_sha256": "e6bf58eac69143e57d6f8fccea01e823f580cb34532c643e63fd60439a592868",
-   "output_tail": "Traceback (most recent call last):\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-T5-verify-1-55749dbc/verify_probe/test_probe_verify.py\", line 45, in <module>\n    test_uninstaller_session_probe()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-T5-verify-1-55749dbc/verify_probe/test_probe_verify.py\", line 41, in test_uninstaller_session_probe\n    assert completed.returncode == 0\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError"
+   "output_sha256": "cf69c1097820f567065a4adefc62d76fb10d0d8d11804844e28458a757731e33",
+   "output_tail": "    probe_unsupported_platform_test.go:38: Reason = \"安装失败：没有可用的离线组件包: 离线组件包不存在\", 期望 \"仅支持 Windows\"\n--- FAIL: TestProbeInstallReasonWhenPlatformAndPayloadUnavailable (0.01s)\n=== RUN   TestProbeGetInstallInfoErrorWhenPlatformAndPayloadUnavailable\n    probe_unsupported_platform_test.go:49: GetInstallInfo error = 没有可用的离线组件包: 离线组件包不存在\n--- PASS: TestProbeGetInstallInfoErrorWhenPlatformAndPayloadUnavailable (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/installer/internal/app\t0.388s\nFAIL"
+  },
+  {
+   "cmd": "make lint > /tmp/t5v1_lint.log 2>&1; echo EXIT=$?; tail -5 /tmp/t5v1_lint.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4449bf093c93d7103c61e52b35e8ed18a589e390a459a6923becb0deb1394977",
+   "output_tail": "EXIT=0\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
   }
  ],
  "findings": [
   {
    "severity": "minor",
-   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
-   "line": 271,
-   "description": "canStartUninstall 只看 hasActiveSession 当前值。hasActiveSession 初值为 false，GetUninstallInfo 返回前确认页的'卸载'按钮就已可用，用户在这段时间点击会跳过 PRD 卸载第 2 条要求的'有会话时确认后才继续'。GetUninstallInfo 读取失败时按钮同样可用，也不显示会话警告。生产环境目前用 teardown.NoSessionProbe，会话结果恒为 false，所以暂时没有实际影响；host-service 接入真实会话探测后（探测要多一次 IPC 或网络往返）这个时间窗会扩大。建议加载完成前禁用卸载按钮。",
-   "evidence": "python3 verify_probe/test_probe_verify.py：probe_info_pending 失败，输出 'PROBE info_pending disabled=false uninstallCalls=1'（会话信息未返回时点击卸载，uninstall 以 {keepData:false} 被调用，之后返回的 hasActiveSession=true 已来不及拦截）；probe_info_failed 输出 'PROBE info_failed disabled=false'"
+   "file": "apps/installer/internal/app/service.go",
+   "line": 335,
+   "description": "非 Windows 平台且缺少内嵌组件包时（默认开发构建 bundle/ 只有 .gitkeep），executeInstall 与 GetInstallInfo 先检查组件包再检查系统，失败原因为'安装失败：没有可用的离线组件包'而不是方案要求的'仅支持 Windows'；现有测试 TestInstallFailsOnUnsupportedPlatform 注入了假组件包，没有覆盖这种情况",
+   "evidence": "python3 -I verify_probe/test_probe_verify.py -> TestProbeInstallReasonWhenPlatformAndPayloadUnavailable FAIL: Reason = \"安装失败：没有可用的离线组件包: 离线组件包不存在\", 期望 \"仅支持 Windows\"；GetInstallInfo error = 没有可用的离线组件包: 离线组件包不存在"
   },
   {
    "severity": "minor",
    "file": "apps/desktop/frontend/src/services/modules/installer.ts",
    "line": 4,
-   "description": "提交 034ecf5（2026-12-05）改过这个文件（+42 行），文件头的修改日期仍是 2026-12-04，不符合 AGENTS.md 第 3 节'真改了文件时修改日期更新为当天'。同一提交改的 services/index.ts 已更新为 2026-12-05。",
-   "evidence": "git log --format='%h %ad %s' --date=iso 显示 034ecf5 的提交时间为 2026-12-05 18:58；git show --stat 034ecf5 列出 src/services/modules/installer.ts | 42；head -5 显示 '修改日期：2026-12-04'"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
-   "line": 185,
-   "description": "安装失败提示固定写'已回滚本次更改，可以重试'。但'仅支持 Windows'、'已安装在其他位置'、'无法开始安装'（Install 调用本身被拒）这几类失败在任何写入之前就已发生，并没有回滚，这句文案与实际情况不符。",
-   "evidence": "service.go:393-400 buildInstallFailure 对 ErrUnsupportedPlatform、ErrInstallDirMismatch 直接返回 Reason，不经过 setup.Run 回滚；Installer/index.vue:569-575 的 catch 分支也复用同一个 failure 提示"
+   "description": "提交 034ecf5（2026-12-05）新增 isWailsHost / waitForWailsEnvironment 并修改了注释，但文件头修改日期仍为 2026-12-04，违反 AGENTS.md 第 3 节的修改日期规则",
+   "evidence": "git show 034ecf5 -- apps/desktop/frontend/src/services/modules/installer.ts 显示有实质改动；head -5 显示 '修改日期：2026-12-04'"
   },
   {
    "severity": "minor",
    "file": "apps/desktop/frontend/src/views/Installer/index.vue",
    "line": 53,
-   "description": "欢迎页的组件清单只显示各组件的许可证名称（component.license），没有提供查看组件许可全文的入口。后端 GetLicenseText(componentID) 已实现，但界面从未用组件 ID 调用它。PRD 中'所含组件清单与各自许可'若理解为许可文本，则这里不完整，需由需求方确认。",
-   "evidence": "Installer/index.vue 里只有 loadInstallerInfo 调用 getLicenseText(PRODUCT_LICENSE_ID)（第 443 行）；grep 未发现其他 getLicenseText 调用点"
+   "description": "欢迎页只显示组件的许可证名称，从没有用组件 ID 调用 GetLicenseText 读取各组件许可文本；PRD 3.1 第 2 条要求'所含组件清单与各自许可'，如果指许可全文则没有满足",
+   "evidence": "index.vue 只调用 getLicenseText(PRODUCT_LICENSE_ID)（第 443 行），组件列表项只渲染 component.license"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service.go",
+   "line": 224,
+   "description": "IsEnough 按 RequiredBytes + 64MB 余量判断，界面'所需空间'显示的是不含余量的 RequiredBytes，可用空间只比显示值多出不到 64MB 时，用户看到可用大于所需却被禁止下一步",
+   "evidence": "service.go:224 freeBytes >= RequiredBytes+installMarginBytes；views/Installer/index.vue:367 formatBytes(requiredBytes)；TestValidateInstallDirRequiresSafetyMargin 确认了余量行为"
   }
  ],
- "created_at": "2026-12-05T15:37:03Z"
+ "created_at": "2026-12-05T15:43:06Z"
 }
