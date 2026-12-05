@@ -1,6 +1,6 @@
 // 安装流程的十个步骤实现与步骤间共享的安装状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package setup
 
@@ -58,6 +58,8 @@ type installation struct {
 	isUpgrade    bool
 	currentIndex int
 
+	requiredInstallBytes int64
+
 	backupDir           string
 	isBackupMade        bool
 	isInstallDirCreated bool
@@ -108,13 +110,14 @@ func (run *installation) emit(stepID string, state progress.StepState, percent i
 	})
 }
 
-// checkSpace 校验安装目录所在磁盘的可用空间不少于组件包大小加余量。
+// checkSpace 校验安装目录所在磁盘的可用空间不少于组件包、uninstall.exe 大小之和加余量。
 func (run *installation) checkSpace(_ context.Context) error {
-	requiredBytes := run.options.Payload.RequiredBytes()
-	if requiredBytes < 0 {
-		requiredBytes = 0
+	requiredBytes, err := RequiredInstallBytes(run.options.Payload, run.options.SelfExePath)
+	if err != nil {
+		return fmt.Errorf("计算安装所需磁盘空间失败: %w", err)
 	}
 
+	run.requiredInstallBytes = requiredBytes
 	neededBytes := uint64(requiredBytes + diskMarginBytes)
 
 	freeBytes, err := run.deps.Info.FreeBytes(run.layout.InstallDir())
@@ -474,7 +477,7 @@ func (run *installation) writeUninstallEntry(_ context.Context) error {
 		Publisher:       layout.Publisher,
 		UninstallString: run.layout.UninstallString(),
 		InstallLocation: run.layout.InstallDir(),
-		EstimatedSizeKB: estimateSizeKB(run.options.Payload.RequiredBytes()),
+		EstimatedSizeKB: estimateSizeKB(run.requiredInstallBytes),
 	}
 
 	if err = run.deps.Registry.WriteUninstallEntry(entry); err != nil {
@@ -583,7 +586,7 @@ func (run *installation) removeBackup() {
 	}
 }
 
-// estimateSizeKB 把组件包字节数换算为卸载项的 KB 大小，超出 uint32 时取最大值。
+// estimateSizeKB 把安装总字节数换算为卸载项的 KB 大小，超出 uint32 时取最大值。
 func estimateSizeKB(requiredBytes int64) uint32 {
 	if requiredBytes <= 0 {
 		return 0

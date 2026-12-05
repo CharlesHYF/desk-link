@@ -31,6 +31,7 @@ const (
 	testWaitTimeout         = 5 * time.Second
 	testPollInterval        = 10 * time.Millisecond
 	testLogPath             = "setup-test.log"
+	testSelfExeBytes  int64 = 1 << 20
 )
 
 // fakePayload 是测试用组件包，把 files 写入目标目录，blockExtract 非空时先等待它关闭。
@@ -159,6 +160,7 @@ type serviceEnvironment struct {
 	t           *testing.T
 	root        string
 	roots       layout.Roots
+	selfExePath string
 	fake        *winsysfake.Fake
 	payload     *fakePayload
 	emitter     *recordingEmitter
@@ -195,10 +197,11 @@ func newServiceEnvironment(t *testing.T, hasSession bool) *serviceEnvironment {
 	})
 
 	env := &serviceEnvironment{
-		t:     t,
-		root:  root,
-		roots: roots,
-		fake:  fake,
+		t:           t,
+		root:        root,
+		roots:       roots,
+		selfExePath: selfExePath,
+		fake:        fake,
 		payload: &fakePayload{files: map[string]string{
 			"desklink.exe":             "desktop",
 			"desk-link.exe":            "core",
@@ -284,7 +287,7 @@ func TestGetInstallInfoFreshInstall(t *testing.T) {
 	assert.Equal(t, env.defaultLayout().InstallDir(), info.DefaultInstallDir)
 	assert.False(t, info.IsUpgrade)
 	assert.Empty(t, info.PreviousVersion)
-	assert.Equal(t, testRequiredBytes, info.RequiredBytes)
+	assert.Equal(t, testRequiredBytes+int64(len("installer-binary")), info.RequiredBytes)
 	assert.Equal(t, []ComponentInfo{
 		{ID: "desklink", Name: "DeskLink", Version: "1.2.0", License: "GPL-3.0"},
 		{ID: "sunshine", Name: "Sunshine", Version: "2025.1", License: "GPL-3.0"},
@@ -328,6 +331,15 @@ func TestGetLicenseText(t *testing.T) {
 	assert.ErrorIs(t, err, payload.ErrComponentNotFound)
 }
 
+// resizeSelfExe 把安装器自身文件扩展为 testSelfExeBytes 字节的稀疏文件，返回文件大小。
+func (env *serviceEnvironment) resizeSelfExe() int64 {
+	env.t.Helper()
+
+	require.NoError(env.t, os.Truncate(env.selfExePath, testSelfExeBytes))
+
+	return testSelfExeBytes
+}
+
 func TestValidateInstallDirNormalizesAndChecksSpace(t *testing.T) {
 	env := newServiceEnvironment(t, false)
 
@@ -353,6 +365,7 @@ func TestValidateInstallDirNormalizesAndChecksSpace(t *testing.T) {
 
 func TestValidateInstallDirRequiresSafetyMargin(t *testing.T) {
 	env := newServiceEnvironment(t, false)
+	selfExeBytes := env.resizeSelfExe()
 
 	env.fake.SetFreeBytes(uint64(testRequiredBytes))
 
@@ -366,7 +379,65 @@ func TestValidateInstallDirRequiresSafetyMargin(t *testing.T) {
 	response, err = env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\Apps`})
 	require.NoError(t, err)
 
+	assert.False(t, response.IsEnough)
+
+	env.fake.SetFreeBytes(uint64(testRequiredBytes+selfExeBytes) + installMarginBytes - 1)
+
+	response, err = env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\Apps`})
+	require.NoError(t, err)
+
+	assert.False(t, response.IsEnough)
+
+	env.fake.SetFreeBytes(uint64(testRequiredBytes+selfExeBytes) + installMarginBytes)
+
+	response, err = env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\Apps`})
+	require.NoError(t, err)
+
 	assert.True(t, response.IsEnough)
+	assert.Empty(t, response.ErrorMessage)
+}
+
+func TestValidateInstallDirReportsMissingSelfExe(t *testing.T) {
+	fake := winsysfake.New()
+	service := NewInstallerService(Options{
+		System:      fake.System(),
+		Payload:     &fakePayload{},
+		SelfExePath: filepath.Join(t.TempDir(), "missing-setup.exe"),
+	})
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+
+	fake.SetFreeBytes(1 << 40)
+
+	response, err := service.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\Apps`})
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, response.ErrorMessage)
+	assert.False(t, response.IsEnough)
+	assert.Equal(t, `D:\Apps\DeskLink`, response.NormalizedPath)
+}
+
+func TestGetInstallInfoRequiredBytesIncludesSelfExe(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	selfExeBytes := env.resizeSelfExe()
+
+	info, err := env.service.GetInstallInfo()
+	require.NoError(t, err)
+
+	assert.Equal(t, testRequiredBytes+selfExeBytes, info.RequiredBytes)
+}
+
+func TestGetInstallInfoFailsWhenSelfExeMissing(t *testing.T) {
+	fake := winsysfake.New()
+	service := NewInstallerService(Options{
+		System:      fake.System(),
+		Payload:     &fakePayload{},
+		SelfExePath: filepath.Join(t.TempDir(), "missing-setup.exe"),
+	})
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+
+	_, err := service.GetInstallInfo()
+
+	require.Error(t, err)
 }
 
 func TestValidateInstallDirRejectsInvalidPaths(t *testing.T) {

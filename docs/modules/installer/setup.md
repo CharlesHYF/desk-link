@@ -56,7 +56,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | `Options.Layout` | 安装布局，覆盖安装时安装目录必须与已有安装一致 |
 | `Options.Payload` | 组件包，提供 `ProductVersion`、`RequiredBytes`、`Extract` |
 | `Options.CreateDesktopShortcut` | 是否创建公共桌面快捷方式 |
-| `Options.SelfExePath` | 复制为 `uninstall.exe` 的安装器自身路径，不能为空 |
+| `Options.SelfExePath` | 复制为 `uninstall.exe` 的安装器自身路径，不能为空，其文件大小计入所需磁盘空间；导出函数 `RequiredInstallBytes(payload, selfExePath)` 是"组件包大小 + uninstall.exe 大小"的唯一计算入口 |
 | `Options.Logger` | 诊断日志，为空时丢弃 |
 | `Options.LogPath` | 写入 `InstallError.LogPath`，供界面提示诊断日志位置 |
 | `Dependencies` | 七个 `winsys` 接口，缺任一个返回 `ErrOptionsInvalid` |
@@ -70,7 +70,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 
 | 序号 | 步骤 ID | 全新安装 | 覆盖安装 | 动作 |
 | --- | --- | --- | --- | --- |
-| 1 | check-space | 执行 | 执行 | 取安装目录所在卷的可用字节数，小于 `RequiredBytes + 64 MiB` 时失败，错误含所需与可用字节数 |
+| 1 | check-space | 执行 | 执行 | 读取 `SelfExePath` 文件大小，取安装目录所在卷的可用字节数，小于"组件包大小 + uninstall.exe 大小 + 64 MiB"时失败，错误含所需与可用字节数；`SelfExePath` 为空或读取失败时按普通错误失败，不归为磁盘不足 |
 | 2 | stop-services | 跳过 | 执行 | 记录已存在的服务，按 desk-link-sunshine、desk-link 顺序停止，每个最多 30 秒 |
 | 3 | stop-processes | 跳过 | 执行 | `TerminateUnderDir` 结束安装目录下的进程，覆盖桌面界面与 Moonlight |
 | 4 | copy-files | 执行 | 执行 | 覆盖安装先把安装目录改名为 `<目录>.backup`；`Extract` 到安装目录；复制 `SelfExePath` 为 `uninstall.exe`；写入 `desklink-install.json` |
@@ -93,7 +93,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | Publisher | `DeskLink 项目` |
 | UninstallString | `Layout.UninstallString()` |
 | InstallLocation | 安装目录 |
-| EstimatedSizeKB | `RequiredBytes / 1024`，超出 uint32 时取最大值 |
+| EstimatedSizeKB | (组件包大小 + uninstall.exe 大小) / 1024，超出 uint32 时取最大值 |
 
 ### desklink-install.json
 ```json

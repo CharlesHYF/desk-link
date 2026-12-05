@@ -1,6 +1,6 @@
 // Windows 安装引擎的入口、选项、结果与错误类型，负责按步骤执行安装并在失败时触发回滚
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 // Package setup 实现 DeskLink 的全新安装、覆盖安装与失败回滚。
 package setup
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/CharlesHYF/desk-link/apps/installer/internal/layout"
@@ -21,7 +22,7 @@ import (
 
 // 安装引擎的时间与空间限制。
 const (
-	// diskMarginBytes 是可用空间在组件包大小之外必须多留的余量。
+	// diskMarginBytes 是可用空间在组件包与 uninstall.exe 大小之外必须多留的余量。
 	diskMarginBytes int64 = 64 << 20
 	// startServiceTimeout 是启动单个服务的等待时间上限。
 	startServiceTimeout = 30 * time.Second
@@ -132,6 +133,26 @@ func (adapter *BundlePayload) RequiredBytes() int64 {
 // Extract 把组件包解压到 destDir。
 func (adapter *BundlePayload) Extract(ctx context.Context, destDir string, onProgress func(written int64, total int64)) ([]string, error) {
 	return adapter.bundle.Extract(ctx, destDir, onProgress)
+}
+
+// RequiredInstallBytes 返回一次安装写入磁盘的总字节数，即组件包解压大小加安装器自身(uninstall.exe 副本)大小。
+// 界面展示、目录校验与引擎检查都以它为准，selfExePath 为空或无法读取时返回错误。
+func RequiredInstallBytes(payload Payload, selfExePath string) (int64, error) {
+	if selfExePath == "" {
+		return 0, errors.New("未指定安装器自身路径，无法计算所需磁盘空间")
+	}
+
+	selfInfo, err := os.Stat(selfExePath)
+	if err != nil {
+		return 0, fmt.Errorf("读取安装器自身 %s 的大小失败: %w", selfExePath, err)
+	}
+
+	payloadBytes := payload.RequiredBytes()
+	if payloadBytes < 0 {
+		payloadBytes = 0
+	}
+
+	return payloadBytes + selfInfo.Size(), nil
 }
 
 // installStep 是安装流程中的一个步骤：isApplicable 为 false 时上报跳过，undo 为空表示没有可撤销的改动。
