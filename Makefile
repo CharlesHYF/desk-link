@@ -11,6 +11,9 @@ FRONTEND_DIR := apps/desktop/frontend
 BIN_DIR := bin
 BUF_VERSION := v1.76.0
 BUF := go run github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
+VERSION_PACKAGE := github.com/CharlesHYF/desk-link/packages/core/version
+LDFLAGS := -X $(VERSION_PACKAGE).Version=$(VERSION)
 COMMAND_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
 
 # ---------------------- 通用 ----------------------
@@ -48,9 +51,9 @@ frontend-dev: ## 在浏览器中启动桌面前端开发服务（使用模拟数
 build: build-desktop build-host-service build-installer ## 构建全部应用到 bin/
 build-desktop: ## 构建前端并编译桌面应用
 	cd $(FRONTEND_DIR) && npm run build
-	go build -o $(BIN_DIR)/desklink ./apps/desktop/cmd/desklink
+	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/desklink ./apps/desktop/cmd/desklink
 build-host-service: ## 编译 desk-link 后台服务
-	go build -o $(BIN_DIR)/desk-link ./apps/host-service/cmd/desk-link
+	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/desk-link ./apps/host-service/cmd/desk-link
 build-installer: ## 编译 Windows 安装器
 	go build -o $(BIN_DIR)/desklink-setup ./apps/installer/cmd/desklink-setup
 run-desktop: build-desktop ## 构建并启动桌面应用
