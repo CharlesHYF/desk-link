@@ -24,7 +24,10 @@ vi.mock("@wailsio/runtime", () => ({
 
 const SERVICE_PREFIX = "github.com/CharlesHYF/desk-link/apps/installer/internal/app.InstallerService";
 
-type WailsWindow = { _wails?: { environment?: { OS: string } } };
+type WailsWindow = {
+	_wails?: { environment?: { OS: string } };
+	chrome?: { webview?: { postMessage: () => void } };
+};
 
 /**
  * 重置模块缓存后重新加载数据源入口与两个实现
@@ -50,32 +53,100 @@ beforeEach(() => {
 
 afterEach(() => {
 	delete (window as unknown as WailsWindow)._wails;
+	delete (window as unknown as WailsWindow).chrome;
 	vi.useRealTimers();
 });
 
 describe("安装器数据源选择", () => {
 	it("非 Wails 环境使用模拟实现，不调用 Wails 运行时", async () => {
-		delete (window as unknown as WailsWindow)._wails;
+		const { installerDataSource } = await loadModules();
 
-		const { installerDataSource, mockDataSource } = await loadModules();
+		const info = await installerDataSource.getInstallInfo();
 
-		expect(installerDataSource).toBe(mockDataSource);
-
-		await installerDataSource.getInstallInfo();
-
+		expect(info.defaultInstallDir).toBe("C:\\Program Files\\DeskLink");
 		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
 	});
 
-	it("Wails 环境使用真实服务适配器", async () => {
+	it("environment 已注入时调用真实服务", async () => {
 		(window as unknown as WailsWindow)._wails = {
 			environment: {
 				OS: "windows",
 			},
 		};
+		wailsRuntime.callByName.mockResolvedValue({
+			productVersion: "1.0.0",
+		});
 
-		const { installerDataSource, wailsDataSource } = await loadModules();
+		const { installerDataSource } = await loadModules();
 
-		expect(installerDataSource).toBe(wailsDataSource);
+		const info = await installerDataSource.getInstallInfo();
+
+		expect(info.productVersion).toBe("1.0.0");
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.GetInstallInfo`);
+	});
+
+	it("Wails 窗口在模块加载之后才注入 environment，调用等待注入完成再走真实服务", async () => {
+		const hostWindow = window as unknown as WailsWindow;
+
+		hostWindow.chrome = {
+			webview: {
+				postMessage: vi.fn(),
+			},
+		};
+		wailsRuntime.callByName.mockResolvedValue({
+			productVersion: "1.0.0",
+		});
+
+		const { installerDataSource } = await loadModules();
+		const pendingInfo = installerDataSource.getInstallInfo();
+
+		await Promise.resolve();
+
+		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
+
+		hostWindow._wails = {
+			environment: {
+				OS: "windows",
+			},
+		};
+		window.dispatchEvent(new Event("wails:runtime-config-ready"));
+
+		const info = await pendingInfo;
+
+		expect(info.productVersion).toBe("1.0.0");
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.GetInstallInfo`);
+	});
+
+	it("Wails 窗口注入前订阅的事件在注入后订阅真实事件，注入前取消的订阅不再订阅", async () => {
+		const hostWindow = window as unknown as WailsWindow;
+
+		hostWindow.chrome = {
+			webview: {
+				postMessage: vi.fn(),
+			},
+		};
+		wailsRuntime.eventsOn.mockReturnValue(vi.fn());
+
+		const { installerDataSource } = await loadModules();
+
+		installerDataSource.onInstallFinished(vi.fn());
+
+		const cancelProgress = installerDataSource.onInstallProgress(vi.fn());
+
+		cancelProgress();
+
+		hostWindow._wails = {
+			environment: {
+				OS: "windows",
+			},
+		};
+		window.dispatchEvent(new Event("wails:runtime-config-ready"));
+
+		await vi.waitFor(() => {
+			expect(wailsRuntime.eventsOn).toHaveBeenCalledTimes(1);
+		});
+
+		expect(wailsRuntime.eventsOn.mock.calls[0][0]).toBe("installer:finished");
 	});
 });
 

@@ -91,7 +91,7 @@ main.ts
 ## 安装器与卸载器数据源
 ### 功能描述
 安装向导与卸载向导经 `@/store` 的动作函数调用 `InstallerDataSource`（`src/types/modules/desk.ts`），入口 `src/services/index.ts` 的 `installerDataSource` 按环境选择实现：
-- Wails 窗口内（原生层注入了 `window._wails.environment`）使用 `services/modules/installer.ts`，用 `@wailsio/runtime` 的 `Call.ByName` 调用 `InstallerService`，用 `Events.On` 订阅事件，不生成绑定代码
+- Wails 窗口内使用 `services/modules/installer.ts`：原生层在页面导航完成后才注入 `window._wails.environment`，晚于页面脚本，因此 `services/index.ts` 在每次调用与订阅时才选择数据源；environment 已注入则用真实服务，页面由 Wails 原生窗口承载（存在 `chrome.webview` 或 `webkit.messageHandlers.external`）但尚未注入时等待 `wails:runtime-config-ready` 事件，其余情况使用模拟实现。真实服务用 `@wailsio/runtime` 的 `Call.ByName` 调用 `InstallerService`，用 `Events.On` 订阅事件，不生成绑定代码
 - 浏览器开发模式（`make frontend-dev`）使用 `services/modules/mock.ts` 的 `mockInstallerDataSource`，按定时器模拟进度；目录含 fail 时模拟注册服务失败，盘符 Z: 模拟空间不足
 
 服务方法、事件名与载荷见 `docs/modules/installer/overview.md` 的 InstallerService 一节。`@wailsio/runtime` 版本与 Wails v3.1.0 一致（3.1.0）。

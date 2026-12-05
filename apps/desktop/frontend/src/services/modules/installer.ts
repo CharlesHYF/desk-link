@@ -41,13 +41,53 @@ interface RawProgressPayload {
 	Message: string;
 }
 
+export const WAILS_CONFIG_READY_EVENT = "wails:runtime-config-ready";
+
 /**
- * 判断当前页面是否运行在 Wails 窗口内，原生层会在页面脚本之前注入 environment
+ * 判断 Wails 是否已注入 environment，原生层在页面导航完成后才注入，页面脚本执行时通常还没有
  */
 export function isWailsEnvironment(): boolean {
 	const wailsGlobal = (window as unknown as { _wails?: { environment?: unknown } })._wails;
 
 	return Boolean(wailsGlobal?.environment);
+}
+
+/**
+ * 判断页面是否由 Wails 原生窗口承载，依据与 Wails 运行时发送消息所用的宿主对象一致
+ */
+export function isWailsHost(): boolean {
+	const hostWindow = window as unknown as {
+		chrome?: { webview?: { postMessage?: unknown } };
+		webkit?: { messageHandlers?: { external?: { postMessage?: unknown } } };
+	};
+
+	if (hostWindow.chrome?.webview?.postMessage) {
+		return true;
+	}
+
+	return Boolean(hostWindow.webkit?.messageHandlers?.external?.postMessage);
+}
+
+/**
+ * 等待 Wails 注入 environment，已注入时立即返回，否则等待 wails:runtime-config-ready 事件
+ */
+export function waitForWailsEnvironment(): Promise<void> {
+	if (isWailsEnvironment()) {
+		return Promise.resolve();
+	}
+
+	return new Promise((resolve) => {
+		const handleReady = () => {
+			window.removeEventListener(WAILS_CONFIG_READY_EVENT, handleReady);
+			resolve();
+		};
+
+		window.addEventListener(WAILS_CONFIG_READY_EVENT, handleReady);
+
+		if (isWailsEnvironment()) {
+			handleReady();
+		}
+	});
 }
 
 let wailsRuntimePromise: Promise<WailsRuntime> | null = null;

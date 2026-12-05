@@ -23,7 +23,7 @@
 | FE-017 | P0 | 有活动会话需再次确认 | getUninstallInfo 返回 hasActiveSession 为 true | 进入确认页，勾选确认 | 显示"有一个远程会话正在进行，卸载会立即断开它"，卸载按钮先禁用，确认后可用；无活动会话时无警告且可直接卸载 | 与预计一致 | Pass | 同上 |
 | FE-018 | P0 | 完成页列出残留项 | 推送带 Leftovers、KeptDataDirs、RebootRequired 的 finished 事件 | 进入完成页 | 列出每项残留的项目、原因与手动处理方法，显示需要重启提示与保留的数据目录；无残留时不显示列表 | 与预计一致 | Pass | 同上 |
 | FE-019 | P1 | 卸载进度与失败 | 进入卸载进度页 | 推送 running 进度；推送 isSuccess 为 false 的 finished 事件 | 步骤按事件显示；失败页显示原因与日志路径，关闭按钮调用退出 | 与预计一致 | Pass | 同上 |
-| FE-020 | P0 | 数据源选择 | 分别在无 _wails.environment 与有该字段的环境加载 services/index.ts | 读取 installerDataSource | 非 Wails 环境为模拟实现且不调用 Wails 运行时；Wails 环境为真实适配器 | 与预计一致 | Pass | `tests/services/installer.test.ts` |
+| FE-020 | P0 | 数据源选择 | 分别模拟无 Wails 宿主、environment 已注入、宿主存在但模块加载后才注入 environment 并触发 wails:runtime-config-ready | 调用 installerDataSource 的方法与订阅事件 | 非 Wails 环境为模拟实现且不调用 Wails 运行时；已注入时调用真实服务；晚注入时调用等待注入完成后才走真实服务，注入前取消的订阅不再订阅 | 与预计一致 | Pass | `tests/services/installer.test.ts` |
 | FE-021 | P0 | Wails 环境按服务方法名调用 | Wails 运行时被替换为桩 | 调用全部服务方法 | Call.ByName 的方法名为 github.com/CharlesHYF/desk-link/apps/installer/internal/app.InstallerService.<方法>，请求对象原样传入；服务返回错误时抛给调用方 | 与预计一致 | Pass | 同上 |
 | FE-022 | P0 | Wails 环境订阅事件 | Events.On 被替换为桩 | 订阅安装与卸载的进度与结束事件 | 订阅 installer:progress、installer:finished、uninstaller:progress、uninstaller:finished；进度载荷由 StepID 等字段转为 stepId 等驼峰字段；取消订阅调用运行时返回的函数 | 与预计一致 | Pass | 同上 |
 | FE-023 | P1 | 浏览器开发模式的模拟实现 | 非 Wails 环境，使用假定时器 | 读取安装信息、校验目录、安装、卸载 | 目录归一化与按盘符模拟空间不足；安装按步骤推送进度与成功事件，路径含 fail 时在 register-services 失败；卸载保留数据时带数据目录；取消订阅后不再收到事件 | 与预计一致 | Pass | 同上 |
