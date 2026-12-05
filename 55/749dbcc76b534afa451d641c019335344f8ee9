@@ -6,7 +6,7 @@
  "base_sha": "fae2b117a703010a81d4ff2052af537c6f9aeb2c",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "task-verifier:78222635-418e-49dc-ad6d-6b5290eab925",
+  "agent_id": "task-verifier:fcee6780-c6fd-4cf3-b2de-17f6661d19f1",
   "model": "opus"
  },
  "author": {
@@ -16,115 +16,72 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "695ed2cce8f2e22dac50c3d443773e035d887cf19634f9549536e00a8a6a7dac",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "f87d5b62b99a9c5048f44c010adb24a3a578f258596991b55a5abb090965b831",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4124617943/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..55749dbcc76b534afa451d641c019335344f8ee9; git log --oneline fae2b117a703010a81d4ff2052af537c6f9aeb2c..HEAD",
+   "cmd": "make ci-local",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "6f68c0ed9bfab1cbc7db7cb6d283f4244827ffcde8981dbabce191d21f00abf8",
-   "output_tail": "034ecf5 fix(desktop): 安装器数据源在调用时才选择，等待 Wails 注入 environment\n21a8799 test(installer): 补充目录空间查询失败、未注入启动函数与会话探测失败的边界测试\na65a01c test(desktop): 并入安装器按需加载运行时的回归测试到 installer.test.ts，删除范围外测试文件\ncdad1ed test(desktop): 补充安装器数据源按需加载 Wails 运行时的回归测试\n4890e9d fix(desktop): 安装器数据源按需加载 Wails 运行时\ne71056e revert(scripts): 还原 scripts/test.sh，不属于 T5 文件范围\n2f0b354 fix(scripts): 锁文件比已安装依赖新时重新安装前端依赖\n83fd4c1 feat(installer): 接入安装器入口、Wails 服务与安装卸载向导界面"
+   "output_sha256": "22431c9a3e3bf85d948f728c8f2c644c97357687da5bf3930c664ff8027faeab",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1173564764/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   },
   {
-   "cmd": "make ci-local > /tmp/ci-local-t5v1.log 2>&1; echo exit=$?; tail -40 /tmp/ci-local-t5v1.log",
+   "cmd": "make verify",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "addf93250e3027d2be189b457cdb52e1d6948039401bb5e402704a770d0d8ede",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3479944964/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+   "output_sha256": "fa9501a47667a2137579f8003f1525647f77d51cfc2a293043db46670530e79c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-113384720/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   },
   {
-   "cmd": "make verify > /tmp/verify-t5v1.log 2>&1; echo verify_exit=$?; grep -v \"ld: warning\" /tmp/verify-t5v1.log | tail -15",
+   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..55749dbcc76b534afa451d641c019335344f8ee9",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "48006ac9986d59adb571b233cc10e968af285019733bba23fcae29ebe4776845",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t(cached)\tcoverage: 94.4% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 89.7% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
-  },
-  {
-   "cmd": "bash scripts/check.sh --all > /tmp/lintall-t5v1.log 2>&1; echo lintall_exit=$?; tail -8 /tmp/lintall-t5v1.log",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "c4d37f57383792da147cbd130c9edd2f7170b02ac4219f63eea659514eb49d52",
-   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
-  },
-  {
-   "cmd": "GOOS=windows GOARCH=amd64 go build -o /tmp/desklink-setup-t5v1.exe ./apps/installer/cmd/desklink-setup",
-   "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "cd apps/desktop/frontend && npm run lint",
-   "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "cd apps/desktop/frontend && npm test",
-   "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "cd apps/desktop/frontend && npm run build",
-   "claimed_exit": 0,
-   "replayed": false
+   "output_sha256": "276c2391509c19ada6e17a028961865684c6e281ebaaff58dc24a548d1d7beea",
+   "output_tail": " apps/installer/internal/app/types.go               |  86 +++\n apps/installer/internal/ui/index.html              |  43 --\n apps/installer/internal/ui/ui.go                   |  13 -\n docs/modules/desktop/overview.md                   |  36 +-\n docs/modules/installer/overview.md                 | 107 ++-\n test_cases/desktop/unit/frontend_test_cases.md     |  15 +\n test_cases/installer/unit/app_test_cases.md        |  43 ++\n 29 files changed, 4862 insertions(+), 313 deletions(-)"
   },
   {
    "cmd": "python3 verify_probe/test_probe_verify.py",
    "claimed_exit": 1,
    "exit_code": 1,
    "replayed": true,
-   "output_sha256": "f24fbb5248790765e527584dc10335d1558adbc9e4ed5f8a48fac60299fcb43f",
-   "output_tail": "    self.assertEqual(completed.returncode, 0, \"卸载按钮在会话信息返回前可点击\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : 卸载按钮在会话信息返回前可点击\n\n----------------------------------------------------------------------\nRan 2 tests in 2.022s\n\nFAILED (failures=2)"
-  },
-  {
-   "cmd": "git log --format='%h %ad' --date=iso -- apps/desktop/frontend/src/services/modules/installer.ts",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "a73af5923991ea8c4188dfb6cb776a8a2d591c61628a0eb9766fcca87fcfde09",
-   "output_tail": "034ecf5 2026-12-05 18:58:28 +0800\n4890e9d 2026-12-04 22:45:14 +0800\n83fd4c1 2026-12-04 17:15:00 +0800"
+   "output_sha256": "e6bf58eac69143e57d6f8fccea01e823f580cb34532c643e63fd60439a592868",
+   "output_tail": "Traceback (most recent call last):\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-T5-verify-1-55749dbc/verify_probe/test_probe_verify.py\", line 45, in <module>\n    test_uninstaller_session_probe()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-T5-verify-1-55749dbc/verify_probe/test_probe_verify.py\", line 41, in test_uninstaller_session_probe\n    assert completed.returncode == 0\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError"
   }
  ],
  "findings": [
   {
    "severity": "minor",
    "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
-   "line": 264,
-   "description": "卸载确认页在 GetUninstallInfo 返回之前就允许点“卸载”。canStartUninstall 的计算是 !hasActiveSession || isSessionConfirmed，而 hasActiveSession 初值为 false，所以会话信息还没返回时按钮已可点击。用户在这段时间点击会跳过 PRD 3.1 Windows 卸载第 2 条要求的“确认后才继续”。目前生产环境用的是 NoSessionProbe，时间窗口很短；host-service 接入真实探测后窗口会变长。建议增加“信息加载中”状态，加载完成前禁用卸载按钮。",
-   "evidence": "python3 verify_probe/test_probe_verify.py -> test_probe_uninstall_button_disabled_before_session_info FAIL: getUninstallInfo 挂起未返回时，[data-action=\"uninstall-start\"] 的 disabled 为 undefined（AssertionError: expected undefined to be defined）"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
-   "line": 53,
-   "description": "欢迎与许可页只读取了产品 GPL-3.0 全文（第 443 行 getLicenseText(PRODUCT_LICENSE_ID)），各组件只显示许可证名称（component.license）。后端的 GetLicenseText(componentID) 能返回组件许可全文，但界面从未调用，用户在安装器里看不到 Sunshine、Moonlight 等组件的许可原文。PRD 中“所含组件清单与各自许可”是否要求展示全文没有说明，建议加展开查看组件许可文本的入口，或由负责人确认只显示名称即可。",
-   "evidence": "python3 verify_probe/test_probe_verify.py -> test_probe_component_license_text_is_fetched FAIL: Installer/index.vue 中 getLicenseText 的调用参数只有 ['PRODUCT_LICENSE_ID']"
+   "line": 271,
+   "description": "canStartUninstall 只看 hasActiveSession 当前值。hasActiveSession 初值为 false，GetUninstallInfo 返回前确认页的'卸载'按钮就已可用，用户在这段时间点击会跳过 PRD 卸载第 2 条要求的'有会话时确认后才继续'。GetUninstallInfo 读取失败时按钮同样可用，也不显示会话警告。生产环境目前用 teardown.NoSessionProbe，会话结果恒为 false，所以暂时没有实际影响；host-service 接入真实会话探测后（探测要多一次 IPC 或网络往返）这个时间窗会扩大。建议加载完成前禁用卸载按钮。",
+   "evidence": "python3 verify_probe/test_probe_verify.py：probe_info_pending 失败，输出 'PROBE info_pending disabled=false uninstallCalls=1'（会话信息未返回时点击卸载，uninstall 以 {keepData:false} 被调用，之后返回的 hasActiveSession=true 已来不及拦截）；probe_info_failed 输出 'PROBE info_failed disabled=false'"
   },
   {
    "severity": "minor",
    "file": "apps/desktop/frontend/src/services/modules/installer.ts",
    "line": 4,
-   "description": "本文件在 2026-12-05 的提交 034ecf5 中实际改过（新增 WAILS_CONFIG_READY_EVENT、isWailsHost、waitForWailsEnvironment），但文件头修改日期仍是 2026-12-04，违反 AGENTS.md 第 3 节“真改了文件时修改日期更新为当天”。同一提交里的 services/index.ts 已正确更新为 2026-12-05。",
-   "evidence": "git log --format='%h %ad' --date=iso -- apps/desktop/frontend/src/services/modules/installer.ts -> 034ecf5 2026-12-05 18:58:28；文件第 4 行为“修改日期：2026-12-04”"
+   "description": "提交 034ecf5（2026-12-05）改过这个文件（+42 行），文件头的修改日期仍是 2026-12-04，不符合 AGENTS.md 第 3 节'真改了文件时修改日期更新为当天'。同一提交改的 services/index.ts 已更新为 2026-12-05。",
+   "evidence": "git log --format='%h %ad %s' --date=iso 显示 034ecf5 的提交时间为 2026-12-05 18:58；git show --stat 034ecf5 列出 src/services/modules/installer.ts | 42；head -5 显示 '修改日期：2026-12-04'"
   },
   {
    "severity": "minor",
-   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
-   "line": 120,
-   "description": "卸载失败提示固定写“没有删除任何内容”。但 executeUninstall 在 teardown.Run 执行中途 panic 时，也会通过 newUninstallFailure 推送 IsSuccess=false，这时部分步骤可能已经删除了文件或服务，提示与实际情况不符。建议把提示改为中性说法，或由后端区分“前置校验失败”和“执行中失败”。",
-   "evidence": "代码审阅：apps/installer/internal/app/service.go 中 executeUninstall 的 recover 分支调用 newUninstallFailure(reasonUninstallPrefix+reasonPanicSuffix, ...)，前端对所有 !isSuccess 一律显示“没有删除任何内容”"
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 185,
+   "description": "安装失败提示固定写'已回滚本次更改，可以重试'。但'仅支持 Windows'、'已安装在其他位置'、'无法开始安装'（Install 调用本身被拒）这几类失败在任何写入之前就已发生，并没有回滚，这句文案与实际情况不符。",
+   "evidence": "service.go:393-400 buildInstallFailure 对 ErrUnsupportedPlatform、ErrInstallDirMismatch 直接返回 Reason，不经过 setup.Run 回滚；Installer/index.vue:569-575 的 catch 分支也复用同一个 failure 提示"
   },
   {
    "severity": "minor",
-   "file": "Makefile",
-   "line": 55,
-   "description": "提交粒度不符合“一个任务交付时整理为一个 commit”：本子任务共 9 个提交，其中 2f0b354 改了范围外的 scripts/test.sh，随后由 e71056e 还原，最终 diff 中没有范围外文件。合并进 feature 分支前需要压成一个提交。另外已核实这些提交中没有 AI 联合署名。",
-   "evidence": "git log --format='%h %ad %s' --date=short fae2b117..HEAD 共 9 条；git diff --stat fae2b117..HEAD 中没有 scripts/ 文件"
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 53,
+   "description": "欢迎页的组件清单只显示各组件的许可证名称（component.license），没有提供查看组件许可全文的入口。后端 GetLicenseText(componentID) 已实现，但界面从未用组件 ID 调用它。PRD 中'所含组件清单与各自许可'若理解为许可文本，则这里不完整，需由需求方确认。",
+   "evidence": "Installer/index.vue 里只有 loadInstallerInfo 调用 getLicenseText(PRODUCT_LICENSE_ID)（第 443 行）；grep 未发现其他 getLicenseText 调用点"
   }
  ],
- "created_at": "2026-12-05T15:30:37Z"
+ "created_at": "2026-12-05T15:37:03Z"
 }
