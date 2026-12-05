@@ -1,6 +1,6 @@
 // 控制端回环转发管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package ports
 
@@ -138,7 +138,9 @@ func TestLoopbackManagerOpenFallsBackWhenBindFailsAfterProbe(t *testing.T) {
 	forward, err := manager.Open("laptop", testRemoteAddress, 0)
 	require.NoError(t, err)
 
-	assert.Equal(t, LoopbackCandidateBases()[1], forward.PortSet.Base)
+	// 第二组候选也可能被系统占用(Windows 动态端口段)，只断言跳过了被占用的第一组并选中后续候选
+	assert.NotEqual(t, LoopbackFirstCandidateBase, forward.PortSet.Base)
+	assert.Contains(t, LoopbackCandidateBases(), forward.PortSet.Base)
 }
 
 func TestLoopbackManagerOpenFailsWhenNoFreePortSet(t *testing.T) {
