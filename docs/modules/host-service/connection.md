@@ -1,0 +1,181 @@
+# 控制端连接服务（connection）
+> 模块职责：控制端本机的 ConnectionService 服务端实现，向被控端申请会话、开启回环转发、生成并转交配对 PIN、维护心跳与结束清理
+> 负责人：Claude Sonnet 5.5
+> 所属应用：apps/host-service
+> 关联表：无，设备记录保存在本机 JSON 文件
+> 关联服务：实现 `desklinkv1connect.ConnectionServiceHandler`（接口见 docs/modules/proto/connection-api.md），调用被控端 `SessionService`（见 docs/modules/proto/remote-api.md），回环转发见 docs/modules/core/ports.md，daemon 注册在后续任务完成
+> 需求来源：docs/prd.md 3.4 同账号连接与自动配对、3.13 回环端口变化不重新配对
+
+## 总览
+```ascii
++----------+  ConnectRPC  +-----------+  SessionService  +----------+
+| 桌面应用 | -----------> |  Service  | ---------------> | 被控端   |
++----------+              +-----------+   (经 tailnet)   +----------+
+                            |   |   |
+          FindPeer / Dial   |   |   |  Open / Close
+         +------------------+   |   +------------------+
+         v                      | 读写                 v
+   +-----------+                v               +-----------+
+   | tailnet   |          +-----------+          | 回环转发  |
+   | 节点      |          | 设备记录  |          | 管理器    |
+   +-----------+          | JSON 文件 |          +-----------+
+                          +-----------+
+```
+
+- 只有控制端的 desk-link 服务持有 tsnet 节点，所以连接编排放在这里，桌面应用只经本机 ConnectRPC 调用。
+- 同一设备同一时刻只保留一个连接；重复连接先按 EndConnection 清理旧连接再重建。
+- 同一设备的 ConnectDevice 与 EndConnection 由设备级锁串行，不同设备互不阻塞；PairDevice 不持有设备锁，所以等待配对期间仍可 EndConnection。
+
+## 依赖注入
+| 项 | 值 |
+| --- | --- |
+| 包 | `github.com/CharlesHYF/desk-link/apps/host-service/internal/connection` |
+| 构造 | `func NewService(options Options) (*Service, error)`，`Peers` 或 `Loopback` 为空返回 `ErrInvalidOptions` |
+| 关闭 | `func (service *Service) Close(ctx context.Context)`，结束全部连接并拒绝后续 ConnectDevice，daemon 退出时调用 |
+| 对端目录 | `PeerDirectory`：`FindPeer`、`GetStatus`、`Dial`，`*tailnet.Node` 已满足 |
+| 回环转发 | `LoopbackForwarder`：`Open(deviceID, remoteAddress, previousBase)`、`Close(deviceID)`，`*ports.LoopbackManager` 已满足 |
+
+`Options`：
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| Peers | 必填 | 对端目录 |
+| Loopback | 必填 | 回环转发 |
+| StatePath | 空 | 设备记录 JSON 文件路径，为空时只在内存中保存 |
+| NewSessionClient | 经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort` | 按对端 tailnet 地址创建 SessionService 客户端，测试用于指向假被控端 |
+| PairingTimeout | 70 秒 | PairDevice 等待上限：被控端排队最长 30 秒、30 秒配对锁，再留 10 秒余量 |
+| Logger | 丢弃日志 | 日志输出 |
+
+## ConnectDevice
+### 功能描述
+查找并探测对端，申请被控端会话，开启回环转发，尚未配对时生成 PIN，启动心跳。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 去掉首尾空白后非空 | 对端 StableNodeID |
+| quality_preset | QualityPreset | 否 | 无 | 原样传给 RequestSession |
+
+### 返回
+| 字段 | 取值 |
+| --- | --- |
+| session_id | 被控端返回的会话 ID |
+| moonlight_address | `127.0.0.1:<PortSet.Base>` |
+| loopback_base_port | `PortSet.Base` |
+| is_loopback_reused | `LoopbackForward.IsReused` |
+| is_paired | 设备记录中的 `is_paired` |
+| pairing_pin | 仅 `is_paired` 为 false 时有值，4 位数字，`crypto/rand` 生成并补零 |
+| device_name | `PeerInfo.Name` |
+| certificate_fingerprint | 被控端 `RequestSessionResponse.certificate_fingerprint` 原样透传 |
+
+### 业务流程
+```ascii
++----------+     +----------+     +----------+     +----------+
+| 校验参数 | --> | 查找并   | --> | 读取本机 | --> | 清理旧   |
+|          |     | 探测对端 |     | 节点状态 |     | 连接     |
++----------+     +----------+     +----------+     +----------+
+                                                        |
+                                                        v
++----------+     +----------+     +----------+     +----------+
+| 启动心跳 | <-- | 生成 PIN | <-- | 开启回环 | <-- | 申请会话 |
+| 返回结果 |     | 保存端口 |     | 转发     |     |          |
++----------+     +----------+     +----------+     +----------+
+```
+
+1. 查找对端：`FindPeer` 失败、`IsOnline` 为 false、没有 IPv4 地址，或探测拨号 `tcp <peer>:RemoteAPIPort` 失败，一律返回 `Unavailable` 加 `PEER_OFFLINE`。
+2. 读取本机 `NodeStatus`：`DeviceID` 作 `client_id`，`Hostname` 作 `client_name`；读取失败返回 `Unavailable`，`DeviceID` 为空（未登录）返回 `FailedPrecondition`，都不带 `ConnectFailure`。
+3. 同设备已有连接时先清理（等同 EndConnection），再调用远端 `RequestSession(auth_method=SAME_ACCOUNT)`。
+4. 以记录中的 `loopback_base` 作 `previousBase` 调用 `Loopback.Open`；失败时尽力对远端 `EndSession` 并返回 `Internal`。
+5. 仅 `is_paired` 为 false 时生成 PIN；保存新的 `loopback_base`，端口变化只更新端口，不清除 `is_paired`。
+6. 登记连接并启动心跳协程，返回结果。
+
+### 异常与错误码
+| 触发条件 | connect 错误码 | ConnectFailure.reason | 说明 |
+| --- | --- | --- | --- |
+| device_id 为空 | `InvalidArgument` | 无 | |
+| 服务已 Close | `Unavailable` | 无 | |
+| FindPeer 失败、对端离线、拨号失败 | `Unavailable` | `PEER_OFFLINE` | |
+| 远端 `FailedPrecondition` | `FailedPrecondition` | `REMOTE_CONTROL_DISABLED` | 被控端没有开启允许被远程控制 |
+| 远端 `PermissionDenied` | `PermissionDenied` | `ACCOUNT_MISMATCH` | 不属于同一 Tailscale 账号 |
+| 远端 `Aborted` | `Aborted` | `PEER_BUSY` | `busy_client_name` 取错误详情 `SessionBusyDetail.active_client_name`，没有详情时为空 |
+| 远端 `Unavailable`、`DeadlineExceeded` 或非 connect 的网络错误 | `Unavailable` | `PEER_OFFLINE` | |
+| 远端其余错误码 | `Internal` | 无 | 不附原因 |
+| 回环转发失败、PIN 生成失败 | `Internal` | 无 | 回环失败时已通知远端结束会话 |
+
+`PEER_PERMISSION_MISSING` 目前没有对应的远端错误来源，本模块不产生；`UNSPECIFIED` 不会出现在失败详情里。
+
+## PairDevice
+### 功能描述
+把 ConnectDevice 生成的 PIN 交给被控端，被控端代为提交给 Sunshine，成功后记录该设备已配对。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+空消息。
+
+### 业务流程
+1. 该设备没有连接返回 `FailedPrecondition`。
+2. 记录中已配对直接返回成功，不调用远端。
+3. 没有可用 PIN（例如连接后调用了 ForgetPairing）返回 `FailedPrecondition`，需要重新连接。
+4. 以 `PairingTimeout` 为上限调用远端 `SubmitPairingPin(session_id, pin, client_name)`，会话令牌放请求头 `x-desklink-session-token`；连接在等待期间被结束时立即中止并返回 `FailedPrecondition`。
+5. 成功后保存 `is_paired=true` 并清除内存中的 PIN；保存失败只记录日志，不影响本次结果。
+
+### 异常与错误码
+| 触发条件 | connect 错误码 | ConnectFailure.reason |
+| --- | --- | --- |
+| device_id 为空 | `InvalidArgument` | 无 |
+| 没有连接或没有可用 PIN | `FailedPrecondition` | 无 |
+| 远端 `DeadlineExceeded` 或本地等待超时 | `DeadlineExceeded` | `PAIRING_TIMEOUT` |
+| 远端 `Unavailable` | `Unavailable` | 无 |
+| 其余远端错误 | `Internal` | 无 |
+| 调用方取消请求 | `Canceled` | 无 |
+
+超时失败后 PIN 仍保留，用户可以重试 PairDevice。
+
+## EndConnection
+### 功能描述
+停止心跳、尽力调用远端 `EndSession`（失败只记日志）、关闭回环转发。未知设备直接成功，重复调用幂等。device_id 为空返回 `InvalidArgument`。
+
+## ForgetPairing
+### 功能描述
+把设备记录中的 `is_paired` 置为 false，不影响 `loopback_base`。device_id 为空返回 `InvalidArgument`，设备没有记录时也成功。
+
+## 心跳
+- 间隔：首次未知时 10 秒；每次心跳成功后取远端 `lease_seconds` 的三分之一，租约为 0 时沿用上次间隔。
+- 请求：带 `session_id` 与请求头 `x-desklink-session-token`，单次超时 10 秒。
+- 会话结束判定：远端返回 `PermissionDenied` 立即判定；其余错误连续 3 次失败判定，成功一次清零计数。
+- 判定后清理该连接：从内存移除并关闭回环转发，不再通知远端（对端已拒绝或不可达）。仅当它仍是该设备的当前连接时才关闭回环转发，避免旧连接的清理误关新连接的转发。
+- 心跳协程由连接自己的 context 控制，EndConnection、Close 或判定会话结束时退出。
+
+## 存储
+JSON 文件，路径由 `Options.StatePath` 指定：
+
+```json
+{
+  "devices": {
+    "<device_id>": {
+      "loopback_base": 49989,
+      "is_paired": true
+    }
+  }
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| loopback_base | 上次使用的回环基准端口，0 表示没有记录 |
+| is_paired | 本机与该设备是否已经配对 |
+
+- 写入：同目录创建临时文件，写入、`chmod 0600`、`fsync` 后 `rename` 覆盖；失败时删除临时文件，原文件不变。目录权限 0700。
+- 读取：首次访问时加载并缓存在内存；文件不存在按空处理；内容损坏时记录日志并按空处理，不阻塞连接，下次写入会用有效内容覆盖。
+- 并发：全部读写由同一把互斥锁保护。
+
+## 已知限制
+- 当前被控端 `remoteapi` 的 `RequestSession` 返回 `Aborted` 时没有附带 `SessionBusyDetail`，`busy_client_name` 暂为空，待被控端补充详情后自动生效。
+- 当前被控端把配对超时（`pairing.ErrPairingTimeout`）包成 `Unavailable` 返回，而不是 `DeadlineExceeded`；此时 PairDevice 返回 `Unavailable` 而非 `PAIRING_TIMEOUT`，本地 70 秒上限到期时仍返回 `PAIRING_TIMEOUT`。
+
+## 测试
+单元测试在 `apps/host-service/internal/connection/` 下，远端用 `httptest` 起假 SessionService，回环转发与对端目录用假实现，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/connection/...`。
