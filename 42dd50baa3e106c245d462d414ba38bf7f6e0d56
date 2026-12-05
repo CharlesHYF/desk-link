@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "42dd50baa3e106c245d462d414ba38bf7f6e0d56",
+ "base_sha": "e937ee521b1ccaea75c5ad91f62fff1279787e96",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:0cf5e304-b43b-481c-9499-82b8a26e06b7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:fix-loopback-test:T1:ad3ee6e90ad6"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "6f5411951ba22fce2b0afe6dfdba6075f451cdb2181dfce0fb1c7d40a194e44e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2825732686/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff e937ee521b1ccaea75c5ad91f62fff1279787e96..42dd50baa3e106c245d462d414ba38bf7f6e0d56",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8285f79548982ff21044bcbdd75625abbb4b23ddcbd0eaa67ea1fc7e509de036",
+   "output_tail": "+## 用例\n+| 编号 | 场景 | 步骤 | 期望 |\n+| --- | --- | --- | --- |\n+| R1 | 第一组候选探测空闲但绑定失败 | 占用第一组的一个 TCP 端口后打开回环转发 | 不选第一组，选中的基准端口属于候选列表 |\n+| R2 | 第二组候选同时被系统占用 | 同 R1，且第二组端口被其他进程占用 | 继续回退到后续候选，测试不失败 |\n+\n+## 结论\n+产品代码的回退逻辑正确，缺陷在测试的写死期望值；改为断言\"跳过第一组且属于候选列表\"。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-ci-local-42dd50b.log 2>&1; echo \"exit=$?\" >> /tmp/review-ci-local-42dd50b.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0, 'verify_probe'); import test_probe_pr as probe; probe.test_new_assertion_passes_when_second_and_third_sets_busy(); print('PROBE1 PASS'); probe.test_old_assertion_fails_when_second_and_third_sets_busy(); print('PROBE2 PASS')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e2a750f4e59693da2f8b53f6a2aa19797115337053bd5ffc2487451d16f94bc8",
+   "output_tail": "        \t            \tactual  : 50289\n        \tTest:       \tTestLoopbackManagerOpenFallsBackWhenBindFailsAfterProbe\n--- FAIL: TestLoopbackManagerOpenFallsBackWhenBindFailsAfterProbe (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/ports\t0.371s\nFAIL\n\nPROBE2 PASS"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=3 -race ./ports/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/loopback-fallback-flaky.md",
+   "line": 4,
+   "description": "背景段把端口写错了。文中说第二组候选的端口在 50289 一带，但第二组的基准端口是 50089，按 DerivePortSet 推导出的端口是 TCP 50084/50089/50090/50110、UDP 50098-50100。50289 其实是第四组的基准端口，也就是管理器最终选中的那个值。这里描述的是事实，结论不受影响。",
+   "evidence": "packages/core/ports/ports.go:20 LoopbackFirstCandidateBase = 49989，ports.go:23 CandidateStep = 100，ports.go:49-67 DerivePortSet 按 P-5、P、P+1、P+21 / P+9..P+11 推导端口；探测输出 expected: 50089 actual: 50289"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/loopback-fallback-flaky.md",
+   "line": 1,
+   "description": "文件名和已有的回归用例文档命名不一致。现有文件都用 <主题>_test_cases.md（下划线加 _test_cases 后缀），这个文件用的是连字符，而且没有后缀。",
+   "evidence": "ls test_cases/*/regression/：pairing_rollback_test_cases.md、stale_pending_pairing_test_cases.md、stress_readme_test_cases.md 等"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/loopback-fallback-flaky.md",
+   "line": 10,
+   "description": "R2（第二组候选被占用后继续回退）只写在用例文档里，仓库里没有专门覆盖它的自动化测试，现有测试只在 CI 碰巧遇到端口被占时才会走到这条路径。本次审查用探测脚本手动验证过 R2 的行为是对的。是否把 R2 写成独立测试由作者决定，不影响合并。",
+   "evidence": "verify_probe/test_probe_pr.py 占用 50089、50189 后运行新测试：PASS；用 -overlay 换回基线版本的测试：FAIL expected 50089 actual 50289"
+  }
+ ],
+ "created_at": "2026-12-05T11:06:53Z"
+}
