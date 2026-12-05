@@ -25,3 +25,4 @@
 | CLN-018 | P0 | 枚举用户主目录 | alice 有 Library；bob 无；carol 的 Library 是文件；.localized 是文件 | listUserHomes | 只返回 alice；根目录不存在返回空；根路径是文件时返回错误 | 与预计一致 | Pass | TestListUserHomesReturnsOnlyDirectoriesWithLibrary、TestListUserHomesMissingRootReturnsEmpty、TestListUserHomesReportsUnreadableRoot |
 | CLN-019 | P0 | 删除每个用户的 DeskLink 数据 | 两个用户各有四个 DeskLink 路径与 Tailscale、Moonlight 数据 | removeUserData | DeskLink 路径删除，其他保留，无失败；UsersRoot 不可读时记一条失败 | 与预计一致 | Pass | TestRemoveUserDataDeletesEveryUserDeskLinkPath、TestRemoveUserDataRecordsFailureWhenUsersRootUnreadable |
 | CLN-020 | P2 | UsersRoot 默认值 | 未设置 UsersRoot | newCleaner | 取部署根目录下的 Users | 与预计一致 | Pass | TestNewCleanerDefaultsUsersRootUnderLayoutRoot |
+| CLN-021 | P1 | pf anchor 目录无法检查 | /etc/pf.anchors 是普通文件，stat 返回非不存在错误 | Run | 报告一条失败（清除 pf 规则），不执行 pfctl 与 bootout core，用户数据仍被删除 | 与预计一致 | Pass | TestRunRecordsFailureWhenPacketFilterAnchorDirectoryIsNotReadable |

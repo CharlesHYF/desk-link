@@ -648,3 +648,69 @@ func TestPollOnlySourceNeverSignals(t *testing.T) {
 	require.NoError(t, source.Watch("/anything"))
 	require.NoError(t, source.Close())
 }
+
+func TestWatcherPauseMarkerAtWaitExpiryCancelsWithoutFindingCopies(t *testing.T) {
+	fixture := newWatcherFixture(t)
+	fixture.writeRecord(t, filepath.Join(fixture.layout.Root(), "Applications", "DeskLink.app"))
+	fixture.start(t)
+
+	waitDeadline := watcherTestStart.Add(DeleteConfirmWait)
+	fixture.waitForActiveTimer(t, waitDeadline)
+
+	require.NoError(t, macdeploy.WritePauseMarker(fixture.layout, 10*time.Minute, fixture.clock.Now()))
+	fixture.clock.Advance(DeleteConfirmWait)
+
+	fixture.waitForActiveTimer(t, waitDeadline.Add(PollInterval))
+	fixture.expectNoConfirm(t)
+	assert.Equal(t, 0, fixture.finder.getCallCount(), "等待期满时处于暂停监视不得查找副本")
+
+	fixture.stop(t)
+}
+
+func TestWatcherAppPutBackAtWaitExpiryWithoutEventDoesNotDelete(t *testing.T) {
+	fixture := newWatcherFixture(t)
+	appPath := filepath.Join(fixture.layout.Root(), "Applications", "DeskLink.app")
+	fixture.writeRecord(t, appPath)
+	fixture.start(t)
+
+	waitDeadline := watcherTestStart.Add(DeleteConfirmWait)
+	fixture.waitForActiveTimer(t, waitDeadline)
+
+	writeBundle(t, appPath, macdeploy.AppBundleID)
+	fixture.clock.Advance(DeleteConfirmWait)
+
+	fixture.waitForActiveTimer(t, waitDeadline.Add(PollInterval))
+	fixture.expectNoConfirm(t)
+	assert.Equal(t, 0, fixture.finder.getCallCount(), "等待期满时应用包已放回不得查找副本")
+
+	fixture.stop(t)
+}
+
+func TestWatcherBinaryInfoPlistIsTreatedAsPresent(t *testing.T) {
+	fixture := newWatcherFixture(t)
+	appPath := filepath.Join(fixture.layout.Root(), "Applications", "DeskLink.app")
+	contentsDir := filepath.Join(appPath, "Contents")
+	require.NoError(t, os.MkdirAll(contentsDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(contentsDir, "Info.plist"), []byte("bplist00\x00\x01\x02"), 0o644))
+	fixture.writeRecord(t, appPath)
+	fixture.start(t)
+
+	fixture.waitForActiveTimer(t, watcherTestStart.Add(PollInterval))
+	assert.False(t, fixture.clock.hasActiveTimerAt(watcherTestStart.Add(DeleteConfirmWait)), "无法解析 plist 时不得启动等待期")
+	fixture.expectNoConfirm(t)
+
+	fixture.stop(t)
+}
+
+func TestWatcherCorruptPauseMarkerIsTreatedAsNotPaused(t *testing.T) {
+	fixture := newWatcherFixture(t)
+	fixture.writeRecord(t, filepath.Join(fixture.layout.Root(), "Applications", "DeskLink.app"))
+	require.NoError(t, os.MkdirAll(filepath.Dir(fixture.layout.PauseMarkerFile()), 0o755))
+	require.NoError(t, os.WriteFile(fixture.layout.PauseMarkerFile(), []byte("{broken"), 0o644))
+	fixture.start(t)
+
+	fixture.waitForActiveTimer(t, watcherTestStart.Add(DeleteConfirmWait))
+	fixture.clock.Advance(DeleteConfirmWait)
+
+	fixture.expectConfirm(t)
+}

@@ -38,3 +38,7 @@
 | APW-031 | P1 | 构造参数校验 | 缺 Layout、Finder 或回调 | NewWatcher | 均返回错误；完整参数成功 | 与预计一致 | Pass | TestNewWatcherValidatesOptions |
 | APW-032 | P0 | kqueue 监视应用包与父目录 | macOS，临时目录 | 删除应用包；在父目录创建应用包 | 3 秒内收到信号；路径不存在与空路径不报错 | 与预计一致 | Pass | 非 macOS 跳过；TestKqueueSourceSignalsWhenAppDirectoryIsRemoved、TestKqueueSourceSignalsWhenAppIsCreatedInWatchedParent |
 | APW-033 | P2 | 纯轮询信号源 | - | Signals、Watch、Close | 通道为 nil，其余不报错 | 与预计一致 | Pass | TestPollOnlySourceNeverSignals |
+| APW-034 | P0 | 等待期满时已进入暂停监视 | 应用包缺失，等待期内写入暂停标记且不发信号 | 推进 60 秒 | 不查找副本、不触发清理，状态机取消等待并回到轮询 | 与预计一致 | Pass | TestWatcherPauseMarkerAtWaitExpiryCancelsWithoutFindingCopies |
+| APW-035 | P0 | 等待期满时应用包已放回且无事件 | 应用包缺失，等待期内重建应用包且不发信号 | 推进 60 秒 | 到期复查发现在位，不查找副本、不触发清理 | 与预计一致 | Pass | TestWatcherAppPutBackAtWaitExpiryWithoutEventDoesNotDelete |
+| APW-036 | P1 | Info.plist 为二进制格式 | 记录指向的应用包 Info.plist 无法按 XML 解析 | 启动 | 无法确认标识时按在位处理，不启动等待期、不触发清理 | 与预计一致 | Pass | TestWatcherBinaryInfoPlistIsTreatedAsPresent |
+| APW-037 | P1 | 暂停标记内容损坏 | 暂停标记文件为非法 JSON，应用包缺失 | 启动并推进 60 秒 | 按未暂停处理，等待期满触发清理 | 与预计一致 | Pass | TestWatcherCorruptPauseMarkerIsTreatedAsNotPaused |

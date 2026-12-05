@@ -5,6 +5,7 @@
 package cleanup
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -74,4 +75,19 @@ func TestIsExitCodeUnwrapsWrappedErrors(t *testing.T) {
 	assert.True(t, isExitCode(wrapped, 1))
 	assert.False(t, isExitCode(wrapped, 2))
 	assert.False(t, isExitCode(nil, 1))
+}
+
+func TestRunRecordsFailureWhenPacketFilterAnchorDirectoryIsNotReadable(t *testing.T) {
+	state := newDeployment(t)
+	require.NoError(t, os.RemoveAll(filepath.Join(state.layout.Root(), "etc", "pf.anchors")))
+	writeTestFile(t, filepath.Join(state.layout.Root(), "etc", "pf.anchors"))
+	runner := &fakeRunner{}
+
+	report := Run(context.Background(), state.options(runner))
+
+	require.Len(t, report.FailedSteps, 1)
+	assert.Equal(t, stepRemovePacketFilter, report.FailedSteps[0].Step)
+	assert.False(t, runner.hasCommand(pfctlCommand), "无法确认 anchor 文件时不执行 pfctl")
+	assert.False(t, runner.hasCommand(bootoutCoreCommand))
+	assertPathsRemoved(t, state.userPaths)
 }
