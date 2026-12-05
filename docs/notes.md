@@ -122,5 +122,15 @@
 - 未签名应用更新后，`CGPreflightScreenCaptureAccess` 与 `AXIsProcessTrusted` 是否立即返回 false（无需重启应用）。
 - 系统设置深链在 macOS 26 上是否仍直达对应页面。
 
+## 调查记录：前端 @wailsio/runtime 版本（T5 desktop frontend）
+- 依赖 `@wailsio/runtime` 固定为 3.1.0（`apps/desktop/frontend/package.json`，锁文件记录来源 registry.npmjs.org 的 3.1.0 压缩包），与 `apps/desktop/go.mod` 中 `github.com/wailsapp/wails/v3 v3.1.0` 一致；npm 包自带的 package.json 写明 repository 目录为 wails 仓库 `v3/internal/runtime/desktop/@wailsio/runtime`，与 Go 端同源发布。
+- `Call.ByName(methodName: string, ...args)` 在 3.1.0 的类型声明（`types/calls.d.ts`）中存在，方法名格式为 `package.struct.method`，T4 文档的完整绑定名即按此格式给出；调用失败时 Promise 拒绝，Go 返回的 error 文本在拒绝对象的 message 中。
+- 该包导入时执行 `window._wails = window._wails || {}`（`dist/calls.js:16`），所以运行环境判断不能在静态导入该包之后再检测 `window._wails`；`wails.ts` 改为首次调用时动态导入。
+- 2026-12-05 在本机用 vitest 模拟 `Call.ByName` 验证了绑定全名与参数；真实 Wails 窗口内的调用、取消授权时拒绝对象 message 是否恰为"已取消管理员授权"，未在真实窗口验证。
+
+## 待实测（T5 desktop frontend）
+- 真实 Wails 窗口中 `window._wails` 在页面脚本执行前已存在，以及 `Deploy` 取消授权时前端收到的错误文案。
+- macOS 未签名应用切换到系统设置后返回，window focus 事件是否稳定触发（兜底为每 2 秒轮询）。
+
 ## 交付记录
 暂无。

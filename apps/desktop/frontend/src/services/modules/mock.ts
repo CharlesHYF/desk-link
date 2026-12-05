@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import type {
 	ComponentVersion,
@@ -10,8 +10,11 @@ import type {
 	DeskAccount,
 	DeskDataSource,
 	DeskDevice,
+	DeskSetupSource,
+	DeployStatusRespVO,
 	InstallTask,
 	LocalMachine,
+	PermissionStatusRespVO,
 	TransferItem,
 } from "@/types";
 
@@ -413,3 +416,107 @@ export const mockDeskDataSource: DeskDataSource = {
 		});
 	},
 };
+
+const MOCK_APP_VERSION = "0.0.0-dev";
+
+const MOCK_SETTINGS_ENTRY_NAME = "DeskLink";
+
+const MOCK_CANCELED_TEXT = "已取消管理员授权";
+
+const MOCK_DEPLOY_MESSAGES = {
+	"not-deployed": "后台服务尚未部署",
+	outdated: "后台服务需要更新",
+	stopped: "后台服务已部署但没有运行",
+	ready: "后台服务运行正常",
+	unsupported: "",
+	"bundle-not-installed": "请先把 DeskLink 拖进'应用程序'再打开",
+} as const;
+
+export interface MockSetupOptions {
+	deployState: DeployStatusRespVO["state"];
+	permissions: Pick<PermissionStatusRespVO, "screenRecording" | "accessibility" | "isReauthRequired">;
+	isDeployCanceled: boolean;
+}
+
+/**
+ * 创建可调整初始状态的模拟部署与权限数据源，部署成功后变为 ready，打开系统设置后对应权限变为 granted
+ * @param options 初始部署状态、权限状态与是否模拟取消授权
+ */
+export function createMockDeskSetupSource(options: MockSetupOptions): DeskSetupSource {
+	let deployState = options.deployState;
+	let screenRecording = options.permissions.screenRecording;
+	let accessibility = options.permissions.accessibility;
+	let isReauthRequired = options.permissions.isReauthRequired;
+
+	/**
+	 * 组装当前部署状态响应
+	 */
+	function buildDeployStatus(): DeployStatusRespVO {
+		return {
+			state: deployState,
+			appVersion: MOCK_APP_VERSION,
+			serviceVersion: deployState === "not-deployed" ? "" : MOCK_APP_VERSION,
+			message: MOCK_DEPLOY_MESSAGES[deployState],
+		};
+	}
+
+	/**
+	 * 组装当前权限状态响应
+	 */
+	function buildPermissionStatus(): PermissionStatusRespVO {
+		return {
+			screenRecording,
+			accessibility,
+			isReauthRequired,
+			settingsEntryName: MOCK_SETTINGS_ENTRY_NAME,
+		};
+	}
+
+	return {
+		async getDeployStatus() {
+			return buildDeployStatus();
+		},
+
+		async deploy() {
+			if (options.isDeployCanceled) {
+				throw new Error(MOCK_CANCELED_TEXT);
+			}
+
+			if (deployState !== "unsupported" && deployState !== "bundle-not-installed") {
+				deployState = "ready";
+			}
+
+			return buildDeployStatus();
+		},
+
+		async getPermissionStatus() {
+			return buildPermissionStatus();
+		},
+
+		async openPermissionSettings(request) {
+			if (request.kind === "screen-recording" && screenRecording === "missing") {
+				screenRecording = "granted";
+			}
+
+			if (request.kind === "accessibility" && accessibility === "missing") {
+				accessibility = "granted";
+			}
+		},
+
+		async acknowledgeReauth() {
+			isReauthRequired = false;
+
+			return buildPermissionStatus();
+		},
+	};
+}
+
+export const mockDeskSetupSource: DeskSetupSource = createMockDeskSetupSource({
+	deployState: "unsupported",
+	permissions: {
+		screenRecording: "not-required",
+		accessibility: "not-required",
+		isReauthRequired: false,
+	},
+	isDeployCanceled: false,
+});

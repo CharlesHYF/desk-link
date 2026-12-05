@@ -1,7 +1,7 @@
 <!--
 本机被控信息卡片：IP、临时连接码、固定密码与允许被控开关
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<ChCard
@@ -166,6 +166,14 @@
 					允许本机被远程控制
 				</ChSwitch>
 
+				<ChTag
+					v-if="!isHostReady"
+					type="warning"
+					data-testid="host-permission-missing"
+				>
+					缺少权限，不能被控制
+				</ChTag>
+
 				<div
 					class="local__password"
 				>
@@ -264,7 +272,7 @@
 import { computed, ref } from "vue";
 
 import { toast } from "@/components";
-import { deskData, prototypeState, regenerateConnectCode } from "@/store";
+import { deskData, isHostReady, prototypeState, regenerateConnectCode } from "@/store";
 import { ICONS } from "@/utils/icons";
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
