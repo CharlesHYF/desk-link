@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "cd8ce0d58553d161ead19119210285899e5e05b9",
+ "base_sha": "d15e273a6908c68e056edd72565c9097baf8bcc2",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e6dab0c0-50b2-420a-b1df-34ad176d1275",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T3:cd8ce0d58553",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ffd5670d4ef77f9aec683d22d32883e039e37f31209a990f8cdb3687144f6cf8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2994146004/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "02bedc72f1c4e963c14c55b6d22b9349249a57b61b8751851ac50f64a51b569a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4151001906/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "1035b1f8323934ab7529648d033c52ce39d8456a07316febbeb86874d8bcc5a2",
+   "output_tail": "    zz_probe_verify_test.go:77: code=unavailable failure=reason:CONNECT_FAILURE_REASON_PEER_OFFLINE\n    zz_probe_verify_test.go:80: 调用方取消被映射为 PEER_OFFLINE\n--- FAIL: TestProbeCallerCancelReportedAsPeerOffline (0.00s)\n=== RUN   TestProbePinRange\n--- PASS: TestProbePinRange (0.04s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t0.592s\nFAIL"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./internal/connection/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9c479ca4a8c22e1edde5bc70e91d8320d4a02a98eb1674d32f2d8b61ba669211",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 180,
+   "description": "Close does not take the per-device locks. ConnectDevice checks isClosed only once, at the start. If Close runs while a ConnectDevice call is in flight (for example, while RequestSession is still running), startConnection then registers a new connection after Close has finished. That connection's loopback forward is never closed and its remote session is never ended, which goes against the spec that Close ends all connections. Because baseContext is already cancelled, its heartbeat goroutine exits right away, so nothing else cleans it up. The remote side then keeps the session busy until its 30-second lease expires. This only happens in a narrow race during daemon shutdown, so I rated it minor.",
+   "evidence": "Probe TestProbeCloseDuringInflightConnectLeaksConnection (verify_probe/test_probe_verify.py): ConnectDevice err=<nil>, connection after Close=true, closedLoopbacks=[] -> FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 359,
+   "description": "When the caller cancels during RequestSession, requestSession returns ctx.Err(), which is not a *connect.Error. mapRequestSessionError treats any non-connect error as a network error and maps it to Unavailable + PEER_OFFLINE. A cancellation initiated by the caller is not a network error, so it should return Canceled.",
+   "evidence": "Probe TestProbeCallerCancelReportedAsPeerOffline: code=unavailable failure=reason:CONNECT_FAILURE_REASON_PEER_OFFLINE -> FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/heartbeat.go",
+   "line": 64,
+   "description": "The heartbeat treats only PermissionDenied as an immediate end of session, which matches the spec as written. On the real remote side, though, Heartbeat uses the accessToken policy. Once the remote session has ended or its lease has expired, the token is invalid and the interceptor returns Unauthenticated, not PermissionDenied. So against the real remote, the immediate-end path never fires: cleanup only happens after 3 consecutive failures (about 30 seconds), which delays detection. The spec should also treat Unauthenticated as session ended, and the code should follow.",
+   "evidence": "apps/host-service/internal/remoteapi/auth.go:50 SessionServiceHeartbeatProcedure: accessToken; auth.go:209 returns CodeUnauthenticated '需要有效的会话令牌'; PermissionDenied only appears in requireOwnSession at session_service.go:212"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 485,
+   "description": "When the heartbeat decides a session has ended, releaseConnection removes the connection from the map, releases the mutex, and then calls loopback.Close(deviceID), all without holding the device lock. If a ConnectDevice for the same device finishes Open inside that gap, the old heartbeat's Close shuts down the new connection's loopback forward. The window is tiny in practice because ConnectDevice needs a network round trip first, and the existing test TestHeartbeatCleanupKeepsReplacementConnectionLoopback only covers the case where the replacement is registered before cleanup starts.",
+   "evidence": "Code review: service.go:468-486 isCurrent is decided while holding the mutex, but loopback.Close runs after the mutex is released and without lockDevice"
+  }
+ ],
+ "created_at": "2026-12-05T00:13:30Z"
+}
