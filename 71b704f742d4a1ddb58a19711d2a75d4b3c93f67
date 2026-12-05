@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-3",
+ "verified_sha": "71b704f742d4a1ddb58a19711d2a75d4b3c93f67",
+ "base_sha": "43f2f416337ea4e74296f9ffcdcbee96e3ba4538",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a62bec00-3b62-4e1e-a3ca-1072e01e0e43",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:R1-3:71b704f742d4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2e28173439dd46b2ba6707b9b372d2a7a424b7bc8627c6e5df152b2a334b77b3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389708175/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 43f2f416337ea4e74296f9ffcdcbee96e3ba4538..71b704f742d4a1ddb58a19711d2a75d4b3c93f67",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cc2c55986044f42ffc5af90ae29ad57b1ca4d8d5c4a6230e2f37f2eb21a8805d",
+   "output_tail": " .../internal/connection/connection_api_doc_test.go | 183 +++++++++++++++++++++\n docs/modules/proto/connection-api.md               |  30 ++--\n .../regression/connection_api_doc_test_cases.md    |  14 ++\n 3 files changed, 215 insertions(+), 12 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9b9dfae2455ad73e545d887ca5992564e32e107611e567c813fa7d19f2c06574",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3628345526/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go -C apps/host-service test ./internal/connection/... -run 'ConnectionAPIDoc|PeerOfflineWhenPeerNotFound' -v -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go -C /tmp/r13_prefix_a/apps/host-service test ./internal/connection/... -run 'ConnectionAPIDoc|PeerOfflineWhenPeerNotFound' -count=1",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f8c55f5fcb6022f5fbb48cdc953f052a37c5d00def9374043d86d570837f2e0a",
+   "output_tail": "test_probe_no_forbidden_chars (__main__.ProbeConnectionApiDoc.test_probe_no_forbidden_chars) ... ok\ntest_probe_referenced_paths_exist (__main__.ProbeConnectionApiDoc.test_probe_referenced_paths_exist) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 0.000s\n\nOK"
+  },
+  {
+   "cmd": "go -C /tmp/r13_prefix_a/apps/host-service test ./internal/connection/... -run TestProbeNotStarted -v -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a4e3e2e8f5ffa427920fbc0df3cfa2bc34d9cdf15b749b7168b142f0b46f2263",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "go -C apps/host-service test ./internal/connection/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/connection-api.md",
+   "line": 129,
+   "description": "Unavailable 行写着\"没有 ConnectFailure 详情时表示 tailnet 节点未启动\"，这句话与实现不符。tailnet 节点未启动时 FindPeer 返回 tailnet.ErrNotStarted（packages/core/tailnet/peer.go:30），getReachablePeer 会把 FindPeer 的任何错误都转成 Unavailable + PEER_OFFLINE 详情（service.go:321-322），所以用户看到的是\"{设备名} 已离线\"，不会是不带详情的 Unavailable。实际不带详情的 Unavailable 只来自三处：连接服务已关闭（service.go:181）、读取本机状态失败（service.go:196）、PairDevice 提交 PIN 时远端返回 Unavailable（service.go:446-447）。这句措辞是子任务说明本身要求写的，按\"以方案为准\"不算 blocking，但文档仍有一处与实现不一致，建议在后续任务里修正方案和文档。",
+   "evidence": "探测测试 TestProbeNotStartedReturnsPeerOfflineDetail（放在 /tmp/r13_prefix_a 的临时副本里）：findError = tailnet.ErrNotStarted 时，requireFailure(CodeUnavailable, PEER_OFFLINE) 结果为 PASS"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/connection-api.md",
+   "line": 119,
+   "description": "PEER_OFFLINE 含义列列出了\"不在对端列表、标记离线、没有可用地址、探测拨号不通\"四种情况，漏了 FindPeer 的其他错误（tailnet 节点未启动、读取对端状态失败），这些情况同样按 PEER_OFFLINE 返回。另外\"其他错误码\"表没有列出不带详情的 FailedPrecondition（本机尚未登录 tailnet、没有进行中的连接、没有可用 PIN）、Internal 和 Canceled，这几项是原文档就缺的，本次没有补上。",
+   "evidence": "grep -n \"connect.Code[A-Za-z]*\" apps/host-service/internal/connection/*.go 的输出：service.go:200/256/266 为 FailedPrecondition，218/227/311/450 为 Internal，439 为 Canceled"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/connection_api_doc_test.go",
+   "line": 52,
+   "description": "PEER_BUSY 的文案只断言了带 busy_client_name 的分支。文档写了 busy_client_name 为空时显示\"正在被其他设备控制\"，但没有测试覆盖，这部分以后和 failure.go 不一致时测试发现不了。",
+   "evidence": "failureMessageCases 只有 `deviceName + \" 正在被 \" + busyClientName + \" 控制\"` 一条，没有断言 `\" 正在被其他设备控制\"`"
+  }
+ ],
+ "created_at": "2026-12-05T05:58:57Z"
+}
