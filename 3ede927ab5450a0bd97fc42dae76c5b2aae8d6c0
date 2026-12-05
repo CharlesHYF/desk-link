@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "3ede927ab5450a0bd97fc42dae76c5b2aae8d6c0",
+ "base_sha": "7f1833a0eabc75a05c36f81cff8f20e845638b17",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:1ad0dfc4-5c1e-41ef-84e2-2c10615a6e80",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:fix-port-range:T1:3ede927ab545",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "91be1c2bbfc4d3c036b93d7239fca910730c089fe8f2f1c25e401c0bd93ef310",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2982217648/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 7f1833a0eabc75a05c36f81cff8f20e845638b17..3ede927ab5450a0bd97fc42dae76c5b2aae8d6c0",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1ab8047d20c43744d855c901d0b90d0a0a9b036b53013c8c176329513d25bd13",
+   "output_tail": " packages/core/ports/host_forward_test.go           |  14 ++---\n packages/core/ports/loopback_forward_test.go       |  69 ++++++++++++++-------\n packages/core/ports/ports.go                       |  10 +--\n packages/core/ports/ports_test.go                  |  40 ++++++------\n .../regression/port-candidates-dynamic-range.md    |  16 +++++\n test_cases/core/unit/ports_test_cases.md           |  30 ++++-----\n .../desktop/manual/same_account_auto_pair.md       |   4 +-\n 15 files changed, 201 insertions(+), 88 deletions(-)"
+  },
+  {
+   "cmd": "git diff 7f1833a..3ede927 -- packages/ test_cases/ docs/*.md docs/modules",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "782337d2e427725987e8062da48ffd5dd4e3142e542dfa7a02a377218acd2c2f",
+   "output_tail": "   4. 结束连接并停止占用程序，再连接一次。\n \n ### 预期结果\n-- 步骤 2 不出现 `[3/4] 配对`，直接出画面：Moonlight 地址的端口已换成新的基准端口（候选从 49989 起每次加 100），`is_paired` 仍为 true。\n+- 步骤 2 不出现 `[3/4] 配对`，直接出画面：Moonlight 地址的端口已换成新的基准端口（候选从 44989 起每次加 100），`is_paired` 仍为 true。\n - 被控端没有新的配对提交。\n - 步骤 4 端口恢复后仍不重新配对。\n - 该用例同时验证 `docs/notes.md` 待实测项：Moonlight 改主机地址（端口变化）后是否保持配对；若 Moonlight 要求重新配对，记录实际现象并回改文档。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7febfefe9f46d25780466cc14b22a79e5fec5f5d2620158601a6ac0f230a9898",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4226337712/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "D=$(mktemp -d /tmp/t1old.XXXX); git archive 3ede927 packages | tar -x -C \"$D\"; cd \"$D/packages/core\" && sed -i '' 's/^const FirstCandidateBase = 41989/const FirstCandidateBase = 48989/; s/^const LoopbackFirstCandidateBase = 44989/const LoopbackFirstCandidateBase = 49989/' ports/ports.go && grep -n 'CandidateBase = ' ports/ports.go && GOWORK=off GOFLAGS=-mod=mod go test ./ports -run 'TestCandidatePortsStayBelowDynamicPortRange|TestHostAndLoopbackCandidateRangesDoNotOverlap|TestCandidateRangesAvoidStandardPortsAndRemoteAPIPort' -count=1 2>&1 | grep -E 'FAIL|ok|Error:|落入' | head -15",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go test ./ports -run 'TestLoopbackManager|TestCandidate|TestHostAndLoopback|TestSelectPortSet' -count=20 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/ports_test_cases.md",
+   "line": 16,
+   "description": "PORT-010 的用例文档仍写 previousBase = 49589（旧范围，在动态端口段内），但 ports_test.go 里对应的 TestSelectPortSet 用例已改成 43589。用例文档和测试对不上。",
+   "evidence": "grep 输出 ports_test_cases.md:16 '| PORT-010 | ... previousBase = 49589 | 选中 49589 |'；diff 显示 ports_test.go 中 previousBase: 43589, wantBase: 43589"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 161,
+   "description": "存储示例 JSON 的 loopback_base 仍是 49989，这是旧的回环默认值，位于动态端口段。按模块文档的同步要求应改成 44989。(apps/host-service/internal/connection 测试里的 49989/50089 只是假管理器返回的值，不影响正确性。)",
+   "evidence": "sed -n 150,170p docs/modules/host-service/connection.md 显示 \"loopback_base\": 49989"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward_test.go",
+   "line": 104,
+   "description": "TestLoopbackManagerOpenSkipsBusyPreviousBase 的 isFree 仍包含真实探测 IsForwardPortSetFree，UsesFirstCandidate/ReusesPreviousBase 用的也是真实探测：先由 findFreeLoopbackPortSet 找空闲组，再由管理器重新探测，两次之间仍有 TOCTOU 窗口。这些用例都要真实绑定，属于任务允许的“运行时先找空闲组”做法，但没有完全去随机化。此外 TestLoopbackManagerOpenUsesFirstCandidateAndReachesRemote 现在断言的是“第一个空闲候选”，函数名已不准确。新范围 41984-46910 落在 Linux 默认临时端口段 32768-60999 内，ubuntu 上跑测试仍可能偶发撞端口，但运行时找空闲组能缓解大部分。",
+   "evidence": "diff 第 319-323 行 isFree 返回 portSet.Base != previousBase && IsForwardPortSetFree(portSet)；在 packages/core 下运行 go test ./ports -run 'TestLoopbackManager|TestCandidate|TestHostAndLoopback|TestSelectPortSet' -count=20 结果 ok"
+  }
+ ],
+ "created_at": "2026-12-05T15:09:42Z"
+}
