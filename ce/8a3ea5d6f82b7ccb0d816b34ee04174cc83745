@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "ce8a3ea5d6f82b7ccb0d816b34ee04174cc83745",
+ "base_sha": "7287e7c7940d27533194620d54853438f98766ba",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:68c2a857-d844-43f5-805e-6bd6cb35435d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:R1-1:ce8a3ea5d6f8",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c027df4548a0e02c40dbaddb5821b1ce2558b5fa052f3273af9ca5cacf0bf71d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3595433454/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 7287e7c7940d27533194620d54853438f98766ba..ce8a3ea5d6f82b7ccb0d816b34ee04174cc83745 --stat; git diff 7287e7c7940d27533194620d54853438f98766ba..ce8a3ea5d6f82b7ccb0d816b34ee04174cc83745 -- '*.go'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ae3cf24ba0451850a7ddb2921cd5805b83604d2c597a66e8425430adda0c64a4",
+   "output_tail": " \t}\n }\n \n-// estimateSizeKB 把组件包字节数换算为卸载项的 KB 大小，超出 uint32 时取最大值。\n+// estimateSizeKB 把安装总字节数换算为卸载项的 KB 大小，超出 uint32 时取最大值。\n func estimateSizeKB(requiredBytes int64) uint32 {\n \tif requiredBytes <= 0 {\n \t\treturn 0"
+  },
+  {
+   "cmd": "cd apps/installer && go test ./... 2>&1 | tail -15",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-R1-1-verify-1-ce8a3ea5 && make ci-local 2>&1 | tail -30; echo EXIT=${pipestatus[1]}",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify 2>&1 | grep -v 'ld: warning' | tail -12; echo EXIT=${pipestatus[1]}",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e0fc6e513e6feed0608a09c1a3c358a7102c999967dd4f880d9a96460a6fcce5",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 89.7% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\nEXIT="
+  },
+  {
+   "cmd": "bash scripts/check.sh --all 2>&1 | tail -8; echo EXIT=${pipestatus[1]}",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c4bbfaaf314f7b56624b74149a3b2bd489bf93f9683f63c223d178fcb4bdeb25",
+   "output_tail": "[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。\nEXIT="
+  },
+  {
+   "cmd": "set -e; D=$(mktemp -d)/old; git worktree add --detach $D 7287e7c >/dev/null 2>&1; cp apps/installer/internal/setup/setup_test.go $D/apps/installer/internal/setup/; cp apps/installer/internal/app/service_test.go $D/apps/installer/internal/app/; cat >> $D/apps/installer/internal/setup/setup.go <<'EOF'\n\nfunc RequiredInstallBytes(payload Payload, selfExePath string) (int64, error) {\n\tinfo, err := os.Stat(selfExePath)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\treturn payload.RequiredBytes() + info.Size(), nil\n}\nEOF\nsed -i '' 's#^\\t\"log/slog\"#\\t\"log/slog\"\\n\\t\"os\"#' $D/apps/installer/internal/setup/setup.go\ncd $D/apps/installer && (go test ./internal/setup ./internal/app 2>&1 | grep -E '^(--- FAIL|ok|FAIL)' ); echo DIR=$D",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n -A6 '^ci-local\\|^verify' Makefile; git worktree remove --force /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/tmp.uhV2WRG8vr/old; git worktree list | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e5ba12f2c88e4015e0058a5b5990855cda5d59982da0e5829f8f16c3c057d632",
+   "output_tail": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/_integration                         47a799d [feature/macos-deploy]\n/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/T1                                   75ad7c2 [agents/feature/macos-deploy-1]\n/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/T2                                   1769c32 [agents/feature/macos-deploy-2]\n/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/T3                                   47a799d [agents/feature/macos-deploy-3]\n/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/T4                                   c4472e9 [agents/feature/macos-deploy-4]\n/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/T5                                   21b5361 [agents/feature/macos-deploy-5]\n/Library/CodeProject/desk-link/.charles-coding/wt/privacy-windows/_integration                      9a6aad6 [feature/privacy-windows]\nfatal: '/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/tmp.uhV2WRG8vr/old' is not a working tree"
+  },
+  {
+   "cmd": "set -e; D=$(mktemp -d)/probe; git worktree add --detach $D HEAD >/dev/null 2>&1; mkdir -p $D/verify_probe; cat > $D/apps/installer/internal/app/probe_verify_test.go <<'EOF'\npackage app\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n\t\"testing\"\n\n\t\"github.com/CharlesHYF/desk-link/apps/installer/internal/winsys/winsysfake\"\n)\n\nfunc TestProbeControlExistingSelfExe(t *testing.T) {\n\tfake := winsysfake.New()\n\tselfExe := filepath.Join(t.TempDir(), \"setup.exe\")\n\t_ = os.WriteFile(selfExe, []byte(\"x\"), 0o600)\n\tservice := NewInstallerService(Options{System: fake.System(), Payload: &fakePayload{}, SelfExePath: selfExe})\n\tt.Cleanup(func() { _ = service.ServiceShutdown() })\n\tfake.SetFreeBytes(1 << 40)\n\tresponse, err := service.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\\Apps`})\n\tt.Logf(\"validate control: err=%v msg=%q enough=%v\", err, response.ErrorMessage, response.IsEnough)\n\t_, err = service.GetInstallInfo()\n\tt.Logf(\"getinfo control: err=%v\", err)\n\tmissing := NewInstallerService(Options{System: fake.System(), Payload: &fakePayload{}, SelfExePath: filepath.Join(t.TempDir(), \"missing.exe\")})\n\tt.Cleanup(func() { _ = missing.ServiceShutdown() })\n\tresponse, err = missing.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\\Apps`})\n\tt.Logf(\"validate missing: err=%v msg=%q\", err, response.ErrorMessage)\n\t_, err = missing.GetInstallInfo()\n\tt.Logf(\"getinfo missing: err=%v\", err)\n}\nEOF\ncd $D/apps/installer && go test ./internal/app -run TestProbe -v 2>&1 | grep -v 'ld: warning'; cd /; git -C /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-R1-1-verify-1-ce8a3ea5 worktree remove --force $D",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "sed -n 240,275p apps/installer/internal/app/service.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -rn \"RequiredBytes\\|64 MiB\\|所需空间\\|EstimatedSize\" docs README.md apps/installer --include='*.md' --include='*.drawio' 2>/dev/null | head -20",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f4e6e0150405e18638784b2a438e00b150e985b2052cc0f3736ee9436a1a0f95",
+   "output_tail": "docs/modules/installer/overview.md:102:- `ValidateInstallDir` 的可用空间判断为\"组件包大小 + uninstall.exe 大小 + 64 MiB\"，与安装引擎的检查一致；`GetInstallInfo.RequiredBytes` 为\"组件包大小 + uninstall.exe 大小\"，三处都经 `setup.RequiredInstallBytes` 计算；已有安装时选择其他目录会返回\"覆盖安装必须使用原安装目录\"\ndocs/modules/installer/payload.md:6:> 关联服务：安装流程在复制文件步骤调用 Extract，欢迎与许可页调用 LicenseText，磁盘空间检查调用 RequiredBytes\ndocs/modules/installer/payload.md:77:| `RequiredBytes()` | 全部文件大小合计，用于磁盘空间检查 |\ndocs/modules/installer/payload.md:97:| onProgress | func(written, total int64) | 否 | 可为 nil | 每写入一个分块（256 KiB）回调一次，written 为累计字节，total 为 `RequiredBytes()` |\ndocs/modules/installer/setup.md:57:| `Options.Payload` | 组件包，提供 `ProductVersion`、`RequiredBytes`、`Extract` |\ndocs/modules/installer/setup.md:73:| 1 | check-space | 执行 | 执行 | 读取 `SelfExePath` 文件大小，取安装目录所在卷的可用字节数，小于\"组件包大小 + uninstall.exe 大小 + 64 MiB\"时失败，错误含所需与可用字节数；`SelfExePath` 为空或读取失败时按普通错误失败，不归为磁盘不足 |\ndocs/modules/installer/setup.md:96:| EstimatedSizeKB | (组件包大小 + uninstall.exe 大小) / 1024，超出 uint32 时取最大值 |\ndocs/modules/installer/winsys.md:139:| EstimatedSizeKB | EstimatedSize | REG_DWORD | 单位 KB，0 不写入 |"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/regression/install_size_regression.md",
+   "line": 17,
+   "description": "REG-SIZE-008 列了 3 个可用空间取值（RequiredBytes + 64 MiB、所需 - 1、恰好等于所需），但 TestValidateInstallDirRequiresSafetyMargin 实际测了 4 个，第一个是不含余量的 RequiredBytes，文档漏写了这一个。不影响结论正确性。",
+   "evidence": "apps/installer/internal/app/service_test.go:366-397 依次调用 SetFreeBytes(testRequiredBytes)、(testRequiredBytes)+installMarginBytes、(+selfExe)+margin-1、(+selfExe)+margin；用例表只列了后 3 个"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service_test.go",
+   "line": 400,
+   "description": "TestValidateInstallDirReportsMissingSelfExe 只断言 ErrorMessage 非空，TestGetInstallInfoFailsWhenSelfExeMissing 只断言 require.Error，都没有确认失败原因是读不到安装器文件（比如检查 errors.Is(err, os.ErrNotExist) 或错误信息包含路径）。探测测试已确认：SelfExePath 存在、其他条件相同时两个调用都成功，所以这两个测试不是空跑。但断言偏弱，以后如果别的失败原因先触发，测试仍会通过。",
+   "evidence": "探测测试 TestProbeControlExistingSelfExe：文件存在时 validate err=<nil> msg=\"\" enough=true，getinfo err=<nil>；文件缺失时 msg 和 err 都是 '读取安装器自身 ... 的大小失败: stat ...: no such file or directory'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/payload.md",
+   "line": 77,
+   "description": "payload.md 仍写着 RequiredBytes 是'全部文件大小合计，用于磁盘空间检查'（第 6、77 行）。现在磁盘检查用的是 RequiredInstallBytes（RequiredBytes + uninstall.exe），这句话不算错但容易让人误读。该文件不在本子任务的允许修改范围内，记一条，留给后续处理。",
+   "evidence": "grep 结果：docs/modules/installer/payload.md:6 '磁盘空间检查调用 RequiredBytes'，:77 '全部文件大小合计，用于磁盘空间检查'"
+  }
+ ],
+ "created_at": "2026-12-05T21:01:18Z"
+}
