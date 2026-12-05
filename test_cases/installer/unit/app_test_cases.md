@@ -44,3 +44,4 @@
 | APP-037 | P0 | 退出时等待安装结束 | 安装进行中，结束事件推送耗时 300ms | ServiceShutdown | 返回时结束事件已推送；之后 Install 与 Uninstall 返回 ErrShuttingDown | 与预计一致 | Pass | TestShutdownWaitsForRunningInstallToFinish |
 | APP-038 | P0 | 退出时等待卸载结束 | 卸载进行中，结束事件推送耗时 300ms | ServiceShutdown | 返回时结束事件已推送 | 与预计一致 | Pass | TestShutdownWaitsForRunningUninstallToFinish |
 | APP-039 | P1 | 退出等待超时 | 卸载进行中且长时间不结束，ShutdownTimeout 为 50ms | ServiceShutdown | 超过上限后返回，不阻塞窗口关闭 | 与预计一致 | Pass | TestShutdownGivesUpAfterTimeout |
+| APP-040 | P1 | 不支持的平台与未注入系统接口时读取安装信息 | 组件包可用；系统操作接口创建失败为 ErrUnsupportedPlatform，或根本未注入 | GetInstallInfo | 返回错误并匹配 ErrSystemUnavailable；前者同时匹配 ErrUnsupportedPlatform | 与预计一致 | Pass | TestGetInstallInfoFailsOnUnsupportedPlatform、TestGetInstallInfoFailsWithoutInjectedSystem |

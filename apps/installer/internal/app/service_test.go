@@ -1,6 +1,6 @@
 // InstallerService 的安装信息、目录校验、安装、卸载与并发控制，以及临时副本辅助函数的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-06
 
 package app
 
@@ -752,6 +752,28 @@ func TestGetUninstallInfoFailsOnUnsupportedPlatform(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrSystemUnavailable)
 	assert.ErrorIs(t, err, winsys.ErrUnsupportedPlatform)
+}
+
+func TestGetInstallInfoFailsOnUnsupportedPlatform(t *testing.T) {
+	service := NewInstallerService(Options{
+		Payload:     &fakePayload{},
+		SystemError: winsys.ErrUnsupportedPlatform,
+	})
+
+	_, err := service.GetInstallInfo()
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrSystemUnavailable)
+	assert.ErrorIs(t, err, winsys.ErrUnsupportedPlatform)
+}
+
+func TestGetInstallInfoFailsWithoutInjectedSystem(t *testing.T) {
+	service := NewInstallerService(Options{Payload: &fakePayload{}})
+
+	_, err := service.GetInstallInfo()
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrSystemUnavailable)
 }
 
 func TestBrowseInstallDirAndQuitUseInjectedActions(t *testing.T) {
