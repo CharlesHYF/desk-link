@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "role": "revert-verifier",
+ "scope": "revert",
+ "verified_sha": "0ff2c57aa735c90df6813d9b2db92e74b98c435b",
+ "base_sha": "9a6aad62d93b767298ac30256510803497a5ad64",
+ "reverts": "9a6aad62d93b767298ac30256510803497a5ad64",
+ "verdict": "pass",
+ "exact_inverse": true,
+ "reason": "合并后 main CI 失败：{'ci': 'failure'}",
+ "verifier": {
+  "agent_id": "engine:mechanical",
+  "model": null
+ },
+ "author": {
+  "agent_id": "engine:git-revert"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-104912778/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [],
+ "findings": [],
+ "created_at": "2026-12-05T11:18:03Z"
+}
