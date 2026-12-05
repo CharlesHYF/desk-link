@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "d4b11d4f706c2cc1e2fc328092500a7b2019e43d",
+ "base_sha": "9a0d5814e13e9407cc42a96b2bbb40c465b0d5e4",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:5b8bf752-c0ad-47db-b5ef-6bc1eb041a57",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T6:d4b11d4f706c",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "19e8f7dea9b5c0c97071ae26b6b1645bc157c83a09a6729bc2c8d33ec917af3a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-109995284/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 9a0d5814e13e9407cc42a96b2bbb40c465b0d5e4..d4b11d4f706c2cc1e2fc328092500a7b2019e43d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "79f912f9794d38c94b86e336935b37c9683c137d1f6639ce83258569fa4eb019",
+   "output_tail": " docs/diagrams/auto-pair.png                        | Bin 0 -> 545850 bytes\n docs/modules/desktop/moonlight.md                  |  30 ++\n docs/modules/host-service/connection.md            |  64 ++++\n docs/modules/host-service/overview.md              |  44 +++\n docs/modules/host-service/pairing.md               |  44 +++\n docs/notes.md                                      |   7 +-\n .../desktop/manual/same_account_auto_pair.md       | 339 +++++++++++++++++++++\n 10 files changed, 617 insertions(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "51eb8e32ae19b0ddcff05111116a1680a2aff6b05927c0786ae752f15f8f9a52",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1704230280/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -overlay ../../verify_probe/overlay.json -run TestProbeHeartbeatAfterLocalEndActiveSession -v ./internal/remoteapi/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -overlay ../../verify_probe/overlay_moonlight.json -run TestProbePairReturnsPromptlyAfterCancelWithShellSleepScript -v ./internal/moonlight/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "611f7b71ed4becebadede6b26355ab019f753086d223fb3b3e9f898f502a813e",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/desktop/manual/same_account_auto_pair.md",
+   "line": 145,
+   "description": "M-004 的预期结果与实现不符。文档写被控端本机断开后，控制端会在一个心跳间隔内（10 秒以内）收到 PermissionDenied，并且不用等 3 次失败就清理。实际上 Heartbeat 的访问策略是 accessToken（apps/host-service/internal/remoteapi/auth.go:50）。会话结束后令牌失效，checkAccess 在鉴权阶段就返回 Unauthenticated（auth.go:209），docs/modules/proto/remote-api.md:199 也是这样写的。控制端 runHeartbeat 只把 PermissionDenied 当作会话已结束（heartbeat.go:63），Unauthenticated 只算普通失败，要连续 3 次才清理，大约需要 30 秒。照文档实测这条必然不通过，测试人员还会被误导。connection.md 新增的心跳分支图与说明也没有指出 PermissionDenied 在会话结束时根本不会出现。解决方案：改正 M-004 的预期（Unauthenticated、3 次失败、约 30 秒），或者把控制端只识别 PermissionDenied 这个实现缺陷登记为已知问题，交给代码任务修复。",
+   "evidence": "探测 verify_probe/heartbeat_after_local_end_probe_test.go 的 TestProbeHeartbeatAfterLocalEndActiveSession 输出：heartbeat after local end: code=unauthenticated err=unauthenticated: 需要有效的会话令牌；expected 0x7 (PermissionDenied) actual 0x10 (Unauthenticated)，FAIL"
+  },
+  {
+   "severity": "blocking",
+   "file": "test_cases/desktop/manual/same_account_auto_pair.md",
+   "line": 227,
+   "description": "M-008 推荐的假 Moonlight 脚本（#!/bin/sh 加 sleep 120）在当前实现下会让配对阻塞到 sleep 结束，无法得到“约 30 秒失败、最长不超过 70 秒”的预期。原因：moonlight.Launcher.Pair 把 Stdout/Stderr 接到 limitedBuffer（apps/desktop/internal/moonlight/moonlight.go:166-173），而且没有设置 cmd.WaitDelay。ctx 取消后只杀掉 sh，子进程 sleep 仍持有输出管道，command.Run 会一直等到 sleep 退出。connector.pair 又要等两个结果都返回（connector.go:193），整条失败路径约需 120 秒。解决方案：把脚本改为 exec sleep 120，或者把 Pair 缺少 WaitDelay 记为实现缺陷。",
+   "evidence": "探测 verify_probe/pair_fake_script_probe_test.go 的 TestProbePairReturnsPromptlyAfterCancelWithShellSleepScript（脚本 sleep 8，ctx 1 秒超时）输出：Pair 返回耗时 8.4170925s, err=配对被取消: context deadline exceeded，FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/manual/same_account_auto_pair.md",
+   "line": 168,
+   "description": "M-005 写“步骤 2 在 [2/4] 验证身份之后失败”，M-006、M-007 写“在 [2/4] 验证身份失败”，都暗示终端会打印 [2/4]。实际上 Connector.Connect 只有在 ConnectDevice 成功后才上报 StageVerifyIdentity（connector.go:135-147）。被控端关闭被控、账号不一致、正被控这三种情况都在 ConnectDevice 内失败，终端只打印 [1/4] 检查网络。之后的失败行因为 getReasonStage 映射（failure.go:140）显示“失败（验证身份）”。解决方案：把预期改为“只打印 [1/4]，随后打印 失败（验证身份）：...”。",
+   "evidence": "apps/desktop/internal/connector/connector.go:133-147：reportStage(StageCheckNetwork) → ConnectDevice 失败直接 abort，reportStage(StageVerifyIdentity) 在其后"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/auto-pair.drawio",
+   "line": 99,
+   "description": "步骤说明列出 1、2、3、4、6、7、8、9，缺第 5 步。图中连线标注了“5 pair --pin”，说明区没有对应条目，与连线编号不一一对应。PNG 与 drawio 内容一致。",
+   "evidence": "drawio steps 单元格 value 中无以“5 ”开头的条目；PNG 底部说明同样缺 5"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 143,
+   "description": "进度图只画了“3 秒观察期内非零退出: ErrStreamLaunchFailed”和“观察期后继续运行”两条分支。漏了观察期内以退出码 0 结束的情况：此时视为正常结束并返回句柄，Wait 立即返回（process.go:62-67）。图与实现不完全对应。",
+   "evidence": "apps/desktop/internal/moonlight/process.go:62-67"
+  }
+ ],
+ "created_at": "2026-12-05T05:22:05Z"
+}
