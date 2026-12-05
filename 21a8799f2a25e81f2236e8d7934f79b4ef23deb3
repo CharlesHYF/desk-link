@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "21a8799f2a25e81f2236e8d7934f79b4ef23deb3",
+ "base_sha": "fae2b117a703010a81d4ff2052af537c6f9aeb2c",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:c9fa9ab9-154b-4a96-880a-a1f6e63baee2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T5:21a8799f2a25",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "01778c6574ace1a4d672bda97dfb637a9462a24c55252e165e9f59050f90f802",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-785378951/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..21a8799f2a25e81f2236e8d7934f79b4ef23deb3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "69496c9c7817ef48c172a37dab0812cee1c9c28ce7c205cbc87afadb87e6aa9c",
+   "output_tail": " apps/installer/internal/app/types.go               |  86 +++\n apps/installer/internal/ui/index.html              |  43 --\n apps/installer/internal/ui/ui.go                   |  13 -\n docs/modules/desktop/overview.md                   |  36 +-\n docs/modules/installer/overview.md                 | 107 ++-\n test_cases/desktop/unit/frontend_test_cases.md     |  15 +\n test_cases/installer/unit/app_test_cases.md        |  41 ++\n 29 files changed, 4626 insertions(+), 312 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "db37970ba12251e17facc978eda607e083addf1fb9137ce4e580dbecd3de3247",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2095781662/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "26d03a8f7295703d2dbb5316609e3b8937ea8c2bc2889d373fa3757b2dd86e17",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-59704106/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows GOARCH=amd64 go build -o /tmp/t5v-desklink-setup.exe ./apps/installer/cmd/desklink-setup",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uvx pytest verify_probe/test_probe_verify.py -q -s",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/services/index.ts",
+   "line": 13,
+   "description": "The installer data source is picked once, when the module loads: `isWailsEnvironment() ? wailsInstallerDataSource : mockInstallerDataSource`. Wails v3.1.0 only sets `window._wails.environment` after navigation finishes (WebView2 NavigationCompleted / macOS WebViewDidFinishNavigation). By then the page scripts have already run. So inside the real Windows installer window, isWailsEnvironment() returns false at load time and installerDataSource stays on the mock for good. The installer and uninstaller pages would show mock data and run a mock install/uninstall, and InstallerService would never be called. This defeats the core goal of the task: connecting the installer pages to the real service.",
+   "evidence": "Wails source: in pkg/application/webview_window_windows.go:2902, runtime.Core(...) (which carries environment, see internal/runtime/runtime.go:21 and runtime_prod.go:8) runs inside the navigationCompleted handler and is injected with execJS. The macOS side does the same at webview_window_darwin.go:1449-1453 (WebViewDidFinishNavigation hook). No AddScriptToExecuteOnDocumentCreated is used. Wails' own @wailsio/runtime/dist/appregion.js:170-198 explicitly handles environment being undefined and waits for the wails:runtime-config-ready event. Probe verify_probe/test_probe_verify.py::test_data_source_selected_after_late_environment_injection (runs verify_probe/data_source_timing.probe.ts: import first, then inject environment and dispatch wails:runtime-config-ready, matching the real order) fails: isWailsEnvironment() is true, but services.installerDataSource is still the mock (the diff shows onInstallFinished: [Function subscribe], which is the mock implementation)."
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/tests/services/installer.test.ts",
+   "line": 69,
+   "description": "The test 'Wails 环境使用真实服务适配器' sets window._wails.environment before importing @/services. That is the opposite of Wails' real injection order, so it cannot catch the bug above and gives a false pass on the acceptance item 'Wails 环境按服务方法名调用'. The comment at src/services/modules/installer.ts:45 (原生层会在页面脚本之前注入 environment) and docs/modules/desktop/overview.md:94 state the same incorrect premise.",
+   "evidence": "tests/services/installer.test.ts:69-80 assigns _wails before calling loadModules(). Wails webview_window_windows.go:2899-2908 only injects after NavigationCompleted. The probe that reverses the order fails."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 494,
+   "description": "If the browse dialog fails, the error goes into loadError. That message is only rendered on step 0 (欢迎页), so the user sees nothing on the install-location page. Also, step 0's canGoNext requires loadError === \"\", so if the user goes back to step 0, 下一步 stays disabled for good.",
+   "evidence": "index.vue:22-28 renders loadError only when step === 0. canGoNext at :377-379 depends on loadError. browseDir at :486-496 writes loadError while on step 1."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 41,
+   "description": "The welcome page lists components with only their license name (component.license). It never calls GetLicenseText(componentID) to show each component's license text, so the backend GetLicenseText is only used for product. Whether this meets the PRD's '所含组件清单与各自许可' is unclear; showing or linking each component's license text is recommended.",
+   "evidence": "In index.vue, getLicenseText is called only at :443 with PRODUCT_LICENSE_ID."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service.go",
+   "line": 146,
+   "description": "GetInstallInfo needs getSystem() to succeed, so on non-Windows (when NewSystem fails) it returns an error and the welcome page shows '读取安装信息失败', with no license or component list. The task only requires Install/Uninstall to push a '仅支持 Windows' failure event, so this is not a violation, but it hurts previewing the UI on a development machine.",
+   "evidence": "service.go:146 resolveLayout -> getSystem -> ErrSystemUnavailable when SystemError != nil."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
+   "line": 264,
+   "description": "If GetUninstallInfo fails, hasActiveSession stays false and the 卸载 button is clickable right away. The user gets no warning or second confirmation about a possibly active session, even though session state is unknown.",
+   "evidence": "Uninstaller/index.vue:289-297 only sets loadError in the catch. canStartUninstall depends only on hasActiveSession/isSessionConfirmed."
+  }
+ ],
+ "created_at": "2026-12-05T10:56:23Z"
+}
