@@ -19,7 +19,7 @@
 | FE-013 | P1 | bundle-not-installed 与查询失败 | deploy 返回 bundle-not-installed；getDeployStatus 拒绝 | runDeploy()、loadDeployStatus() | 保留后端 message 且无错误；查询失败记录 deployError 并保留原状态 | 与预计一致 | Pass | 同上 |
 | FE-014 | P0 | isHostReady 判定 | 设置两项权限状态 | granted/granted、not-required/not-required、混合、任一 missing | 前三种为 true，任一 missing 为 false | 与预计一致 | Pass | 同上 |
 | FE-015 | P1 | 权限动作的成功与失败 | 模拟数据源成功或拒绝 | refreshPermissionStatus、openPermissionSettings、acknowledgeReauth | 成功时更新状态并以 kind 调用；失败时记录 permissionError 并保留原状态 | 与预计一致 | Pass | 同上 |
-| FE-016 | P0 | 数据源选择 | mock window._wails 与 @wailsio/runtime | 有无 window._wails 时导入 services/index.ts | 有则调用 Call.ByName 且使用 T4 绑定全名；无则使用模拟实现，不调用 Wails | 与预计一致 | Pass | `tests/services/wails.test.ts` |
+| FE-016 | P0 | 数据源选择 | mock window._wails、window.webkit.messageHandlers.external 与 @wailsio/runtime | 有无 window._wails 时导入 services/index.ts；模块加载后才注入 window._wails；仅存在 WebView 消息通道 | 有则调用 Call.ByName 且使用 T4 绑定全名；无则使用模拟实现，不调用 Wails；检测在每次调用时进行 | 与预计一致 | Pass | `tests/services/wails.test.ts` |
 | FE-017 | P1 | Wails 实现的绑定调用 | mock Call.ByName | deploy、getPermissionStatus、openPermissionSettings、acknowledgeReauth | 每个方法以对应绑定全名调用，openPermissionSettings 传请求对象，失败原样抛出 | 与预计一致 | Pass | 同上 |
 | FE-018 | P1 | 模拟数据源状态流转 | createMockDeskSetupSource | 部署、取消授权、打开系统设置、确认重新授权 | not-deployed 变 ready；取消时抛出取消文案；missing 变 granted；isReauthRequired 变 false | 与预计一致 | Pass | 同上 |
 | FE-019 | P0 | 引导步骤顺序 | 部署状态为 not-deployed | 挂载 Onboarding | macOS 步骤为 欢迎、部署、系统权限、登录、允许被控、完成；unsupported 去掉部署 | 与预计一致 | Pass | `tests/views/onboarding.test.ts` |

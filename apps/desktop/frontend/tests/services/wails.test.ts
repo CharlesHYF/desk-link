@@ -1,7 +1,7 @@
 /**
  * 部署数据源选择与 Wails 绑定调用的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,11 +56,47 @@ describe("deskSetupSource 选择", () => {
 		expect(mocks.callByName).not.toHaveBeenCalled();
 	});
 
-	it("没有 window._wails 时模拟实现与导出的模拟数据源是同一个", async () => {
-		const { deskSetupSource } = await import("@/services");
-		const { mockDeskSetupSource: freshMock } = await import("@/services/modules/mock");
+	it("模块加载后才注入 window._wails 时仍选择 Wails 实现", async () => {
+		mocks.callByName.mockResolvedValue(READY_RESPONSE);
 
-		expect(deskSetupSource).toBe(freshMock);
+		const { deskSetupSource } = await import("@/services");
+
+		Reflect.set(window, "_wails", {});
+
+		const status = await deskSetupSource.getDeployStatus();
+
+		expect(status).toEqual(READY_RESPONSE);
+		expect(mocks.callByName).toHaveBeenCalledWith(`${BINDING_PREFIX}.GetDeployStatus`);
+	});
+
+	it("存在 WebView 消息通道但尚无 window._wails 时选择 Wails 实现", async () => {
+		Reflect.set(window, "webkit", {
+			messageHandlers: {
+				external: {},
+			},
+		});
+		mocks.callByName.mockResolvedValue(READY_RESPONSE);
+
+		try {
+			const { deskSetupSource } = await import("@/services");
+			const status = await deskSetupSource.getDeployStatus();
+
+			expect(status).toEqual(READY_RESPONSE);
+		} finally {
+			Reflect.deleteProperty(window, "webkit");
+		}
+	});
+
+	it("模拟实现下 openPermissionSettings 与 acknowledgeReauth 可正常调用", async () => {
+		const { deskSetupSource } = await import("@/services");
+
+		await deskSetupSource.openPermissionSettings({
+			kind: "screen-recording",
+		});
+		const status = await deskSetupSource.acknowledgeReauth();
+
+		expect(status.isReauthRequired).toBe(false);
+		expect(mocks.callByName).not.toHaveBeenCalled();
 	});
 });
 

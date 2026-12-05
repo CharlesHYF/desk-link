@@ -128,8 +128,14 @@
 - 该包导入时执行 `window._wails = window._wails || {}`（`dist/calls.js:16`），所以运行环境判断不能在静态导入该包之后再检测 `window._wails`；`wails.ts` 改为首次调用时动态导入。
 - 2026-12-05 在本机用 vitest 模拟 `Call.ByName` 验证了绑定全名与参数；真实 Wails 窗口内的调用、取消授权时拒绝对象 message 是否恰为"已取消管理员授权"，未在真实窗口验证。
 
+## 调查记录：Wails 运行环境检测时机（T5 desktop frontend）
+- Wails v3.1.0 在 macOS 上于 `WebViewDidFinishNavigation` 钩子里注入 runtime.Core（`pkg/application/webview_window_darwin.go:1449-1454`），其中才执行 `window._wails=window._wails||{}`（`internal/runtime/runtime.go:9`），晚于 Vite 模块脚本执行，所以模块加载时检测 `window._wails` 在真实 macOS 窗口中恒为 false。
+- WebView 创建时就注册了名为 external 的脚本消息通道（macOS `webview_window_darwin.go:193`，Linux `linux_cgo.go:1152`），页面脚本执行前 `window.webkit.messageHandlers.external` 已存在；Windows 对应 `window.chrome.webview`。
+- `@wailsio/runtime` 的 Call 默认走 fetch 传输（`dist/runtime.js:105-127`），不依赖 `window._wails.invoke`，所以先于注入调用也可工作。
+- 处理：`services/index.ts` 的 `deskSetupSource` 改为每次调用时重新检测（`window._wails`、`window.webkit.messageHandlers.external`、`window.chrome.webview` 任一存在即选 Wails 实现）。
+
 ## 待实测（T5 desktop frontend）
-- 真实 Wails 窗口中 `window._wails` 在页面脚本执行前已存在，以及 `Deploy` 取消授权时前端收到的错误文案。
+- `Deploy` 取消授权时前端收到的错误文案是否恰为"已取消管理员授权"，需在真实窗口验证。
 - macOS 未签名应用切换到系统设置后返回，window focus 事件是否稳定触发（兜底为每 2 秒轮询）。
 
 ## 交付记录
