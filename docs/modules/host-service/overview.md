@@ -17,6 +17,8 @@ apps/host-service/
   internal/daemon/options.go      数据目录、设备名等默认运行配置
   internal/daemon/daemon_test.go  运行主流程单元测试
   internal/daemon/options_test.go 默认运行配置单元测试
+  internal/appwatch/              应用包删除监视（见 appwatch.md）
+  internal/cleanup/               卸载清理执行器（见 cleanup.md）
 ```
 
 ## 运行配置
