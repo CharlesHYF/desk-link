@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1-1",
+ "verified_sha": "04ca8b341635ea9d2e6c05e7432e4f18ba220922",
+ "base_sha": "d738ac73a772cc5e9064122ff106619776b0f885",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:856da273-94c1-482c-84c1-20b389a7d1a5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:P1-1:04ca8b341635",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "742b7bac264fa5aacdce76c9a5bf51181cf7fb6131b65734576e3eb77279ba25",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1651355767/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e6c61f4ac35ef0295f1393a8a55e5cfc965f29fdbd9bb46e8b2101c424111799",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2274160122/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/pairing/... ./internal/remoteapi/... ./internal/daemon/... -race -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3b68b9253d1d876df0a95ba2d9a74f5023110bc398d9a6997c059ba54c3d57f0",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_old_implementation_submits_stale(); p.test_new_implementation_probes(); print('PROBES OK')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "34ff4a41b82372a33b9c13821b1c7bd3303bae7e1aa0788174f67810a34351ce",
+   "output_tail": "--- PASS: TestProbeFallbackEmptyFirstQueryThenFresh (0.00s)\n=== RUN   TestProbeConcurrentRecordDuringSubmitRace\n--- PASS: TestProbeConcurrentRecordDuringSubmitRace (0.03s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/_probe_new_44gu7y2q\t3.586s\n\n\nPROBES OK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_test.go",
+   "line": 91,
+   "description": "The commit changes apps/host-service/internal/daemon/hoststream_test.go and test_cases/host-service/unit/daemon_test_cases.md. Neither file is on the allowed list. The change is needed: the HS-016 fake Sunshine always returned pair-1, so the new baseline would contain pair-1 and the test would time out. The assertions were not weakened and the commit message explains the change. It is still a scope expansion the task did not list, so the owner should confirm it.",
+   "evidence": "git diff --stat d738ac7..04ca8b3 lists daemon/hoststream_test.go (+11) and daemon_test_cases.md (HS-016 precondition only). go test ./internal/daemon/... -race passes."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing_test.go",
+   "line": 706,
+   "description": "TestRecordExistingPairingsReturnsWhenQueryHangs (PR-029) relies on the caller's 50 ms ctx. It never exercises baselineQueryTimeout. If the 2-second cap were removed or broken, no unit test would fail. The probe confirmed the cap works today.",
+   "evidence": "Probe TestProbeRecordUsesTwoSecondCap: with context.Background and a list call that blocks, RecordExistingPairings returned after 2.00s, the baseline was missing, and a WARN was logged: '查询已有待配对请求失败，该会话基线缺失'."
+  }
+ ],
+ "created_at": "2026-12-05T10:28:57Z"
+}
