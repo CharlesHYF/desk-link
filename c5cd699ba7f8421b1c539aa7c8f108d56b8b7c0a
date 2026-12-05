@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "c5cd699ba7f8421b1c539aa7c8f108d56b8b7c0a",
+ "base_sha": "52845bd62529776e4e0842f31d231ed0452f96d8",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ef2689d3-9d34-4a71-a410-a60f33b94b6b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:T4:c5cd699ba7f8",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5cc9833b07689a97c867e149ed0fd77cfe3b25374ebf5f0105a5d3ba841fb85f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3742236138/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 52845bd62529776e4e0842f31d231ed0452f96d8..c5cd699ba7f8421b1c539aa7c8f108d56b8b7c0a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "877f883de117db8f9c163679774814ccf4578b2d88e1dc7ea37360a2192a1a53",
+   "output_tail": " packages/core/sunshine/client_test.go              |  44 +-\n packages/core/sunshine/fakesunshine_test.go        |  38 +-\n test_cases/core/unit/sunshine_test_cases.md        |   3 +\n test_cases/host-service/unit/daemon_test_cases.md  |  17 +-\n .../host-service/unit/local_api_test_cases.md      |   3 +\n .../host-service/unit/remote_api_test_cases.md     |   7 +\n test_cases/stress/README.md                        |   2 +\n 30 files changed, 1794 insertions(+), 77 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t4-ci-local.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/t4-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e194300595f644e66bf91d0afb393cfd19cd3e9334b23c8e3a46f21737a7f52a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1837700707/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "go test -race -count=1 ./apps/host-service/... ./packages/core/sunshine/... 2>&1 | grep -v \"ld: warning\" | tail -20; echo \"exit=${pipestatus[1]}\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b9f8b3084b65a22166c60df90e21a0efa4543029c6b2402e573703d1e152cec8",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t3.173s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo\t1.990s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/localservice\t3.046s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/pairing\t4.723s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t3.953s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/session\t4.174s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t26.493s\nexit="
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py 2>&1 | tail -40; echo \"exit=${pipestatus[1]}\"; git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b4c64b2065b375c1c766b5f1dcd0775cf51c1a25556d413c5da6ccba7b3eabac",
+   "output_tail": "=== RUN   TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4\n--- PASS: TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4 (0.18s)\n=== RUN   TestHostForwardingRetriesAfterStartFailure\n--- PASS: TestHostForwardingRetriesAfterStartFailure (0.03s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t1.763s\ndaemon_probe_exit=0 session_probe_exit=0 existing_exit=0\nexit="
+  },
+  {
+   "cmd": "go test -race -count=30 -run 'TestRequestSessionReturnsSunshineCertificateFingerprint|TestSubmitPairingPinSucceedsThroughInjectedSubmitter|TestSunshineCreateFailureKeepsServiceRunning|TestHostForwarding' ./apps/host-service/internal/daemon/ 2>&1 | grep -v \"ld: warning\" | tail -15; echo \"exit=${pipestatus[1]}\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d9895bd53aa25b35d3010969eee707a3b806ef48948937d4aa1d464de6375e3f",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t9.178s\nexit="
+  },
+  {
+   "cmd": "make verify > /tmp/t4-verify.log 2>&1; echo \"exit=$?\"; grep -v \"ld: warning\" /tmp/t4-verify.log | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "98298aea5cbd1a6bf6117008fa23b0fa81413b67d4d23f127e0ae15eb188be3a",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 89.8% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t(cached)\tcoverage: 89.1% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 88,
+   "description": "stream.Start(ctx) 在 startAPIServers 之后才执行，tailnet 接口与本地接口已经开放而 Sunshine 仍在启动/健康检查。这段窗口内 RequestSession 成功但 certificate_fingerprint 为空，SubmitPairingPin 立即返回 Unavailable。真实 Sunshine 健康检查可能持续数秒，控制端会拿到空指纹的会话。文档允许指纹为空，所以不是错误结果，但启动窗口里的体验和指纹核对会变弱。可以先启动 Sunshine 再开放接口，或在 Sunshine 启动中时让 RequestSession 返回 Unavailable。",
+   "evidence": "探测 TestProbeSlowSunshineStartWindow（verify_probe/test_probe_verify.py，假 Sunshine 的 Start 延迟 300ms）的日志：'启动期间指纹=\"\"'、'启动期间配对错误码=unavailable 耗时=1.00075ms'；Start 完成后再申请，指纹非空。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_test.go",
+   "line": 402,
+   "description": "TestSunshineCreateFailureKeepsServiceRunning 在 runFixture 看到发现文件后立即断言日志含\"创建 Sunshine 实例失败\"。发现文件由 startAPIServers 写入，而 stream.Start 在它之后才在 Run 的 goroutine 里执行并写这条日志，两者存在竞态。机器负载高时这个用例可能偶发失败，应改用 waitUntil 等待日志出现。",
+   "evidence": "daemon.go 中 startAPIServers（写 local-api.json）先于 stream.Start(ctx) 执行；go test -race -count=30 重复 30 次本次全部通过，但时序上没有同步保证。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 1,
+   "description": "文件头描述列出了全部能力（启动 Sunshine、转发端口、提交配对 PIN、关闭串流），违反 AGENTS.md 第 3 节\"不得罗列全部能力，只写核心职责\"。check.sh 只拦截 `--` 形式的罗列，没有拦住这种写法。建议改成\"管理被控端本机 Sunshine 串流\"这类一句话的核心职责。",
+   "evidence": "第 1 行：'// 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/connection-api.md",
+   "line": 61,
+   "description": "certificate_fingerprint 的说明仍是\"Sunshine 接入前为空\"，与本次接入后的语义（DER 的 SHA-256 小写十六进制；未配置、未运行或读取失败时为空）不一致。该文件不在本子任务允许修改的范围内，建议由后续任务同步。",
+   "evidence": "grep 输出：docs/modules/proto/connection-api.md:61:| certificate_fingerprint | string | 被控端 Sunshine 证书指纹，Sunshine 接入前为空 |"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 273,
+   "description": "结束处理函数在 End/Open/ValidateToken 的调用方里同步执行 CloseApp，最长 5 秒。Sunshine 无响应时，EndSession、EndActiveSession，以及恰好触发过期回收的 RequestSession 或鉴权请求都会被阻塞最多 5 秒。这符合方案中\"锁外调用\"的约定，结果正确，只影响延迟。",
+   "evidence": "session/manager.go 中 notifyEnded 在调用方 goroutine 里同步调用 handler；hoststream.go:273 使用 context.WithTimeout(closeStreamTimeout=5s)。"
+  }
+ ],
+ "created_at": "2026-12-05T00:32:01Z"
+}
