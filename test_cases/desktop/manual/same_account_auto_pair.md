@@ -270,7 +270,7 @@
 优先级：P0
 
 ### 前置与步骤
-- 前置：M-001 已通过并结束会话，`connections.json` 里记录了 `loopback_base`（默认 49989）。
+- 前置：M-001 已通过并结束会话，`connections.json` 里记录了 `loopback_base`（默认从 44989 起）。
 - 步骤：
   1. 在控制端用任意程序占用该端口，如 `python3 -m http.server <loopback_base> --bind 127.0.0.1`，保持运行。
   2. 执行 `desklink-connect -device <device_id>`。
@@ -278,7 +278,7 @@
   4. 结束连接并停止占用程序，再连接一次。
 
 ### 预期结果
-- 步骤 2 不出现 `[3/4] 配对`，直接出画面：Moonlight 地址的端口已换成新的基准端口（候选从 49989 起每次加 100），`is_paired` 仍为 true。
+- 步骤 2 不出现 `[3/4] 配对`，直接出画面：Moonlight 地址的端口已换成新的基准端口（候选从 44989 起每次加 100），`is_paired` 仍为 true。
 - 被控端没有新的配对提交。
 - 步骤 4 端口恢复后仍不重新配对。
 - 该用例同时验证 `docs/notes.md` 待实测项：Moonlight 改主机地址（端口变化）后是否保持配对；若 Moonlight 要求重新配对，记录实际现象并回改文档。
