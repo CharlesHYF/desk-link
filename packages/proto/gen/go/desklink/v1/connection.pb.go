@@ -210,7 +210,7 @@ type ConnectDeviceResponse struct {
 	IsLoopbackReused bool `protobuf:"varint,4,opt,name=is_loopback_reused,json=isLoopbackReused,proto3" json:"is_loopback_reused,omitempty"`
 	// 本机与该设备已经配对过
 	IsPaired bool `protobuf:"varint,5,opt,name=is_paired,json=isPaired,proto3" json:"is_paired,omitempty"`
-	// 仅 is_paired 为 false 时有值，是 4 位数字，输入 Moonlight 的配对界面
+	// 仅 is_paired 为 false 时有值，是 4 位数字，由桌面应用经 moonlight pair --pin 传给 Moonlight，用户不需要输入
 	PairingPin             string `protobuf:"bytes,6,opt,name=pairing_pin,json=pairingPin,proto3" json:"pairing_pin,omitempty"`
 	DeviceName             string `protobuf:"bytes,7,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
 	CertificateFingerprint string `protobuf:"bytes,8,opt,name=certificate_fingerprint,json=certificateFingerprint,proto3" json:"certificate_fingerprint,omitempty"`
