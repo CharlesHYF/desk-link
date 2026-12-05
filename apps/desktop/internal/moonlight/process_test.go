@@ -17,6 +17,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestStreamFailsWithoutLaunchingWhenConfigDirUnavailable(t *testing.T) {
+	launcher, recordPath := newTestLauncher(t)
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
+	launcher.options.ConfigDir = filepath.Join(blocker, "moonlight")
+
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47984", DefaultAppName)
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrStreamLaunchFailed)
+	assert.Nil(t, process)
+	assert.NoFileExists(t, recordPath)
+}
+
 func TestStreamPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	launcher, recordPath := newTestLauncher(t)
 	t.Setenv(helperHangEnv, "1")

@@ -7,6 +7,7 @@ package connector
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -637,6 +638,43 @@ func TestMoonlightRunnerReturnsNilHandleWhenStreamFails(t *testing.T) {
 
 	require.ErrorIs(t, err, moonlight.ErrStreamLaunchFailed)
 	assert.True(t, handle == nil)
+}
+
+func TestMoonlightRunnerPairReturnsLaunchFailedWhenBinaryMissing(t *testing.T) {
+	launcher := moonlight.NewLauncher(moonlight.Options{
+		BinaryPath: filepath.Join(t.TempDir(), "missing"),
+		ConfigDir:  t.TempDir(),
+	})
+
+	err := NewMoonlightRunner(launcher).Pair(context.Background(), "127.0.0.1:47989", "4821")
+
+	require.ErrorIs(t, err, moonlight.ErrStreamLaunchFailed)
+	assert.NotContains(t, err.Error(), "4821")
+}
+
+func TestConnectEndsConnectionWhenMoonlightConfigDirUnavailable(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
+
+	launcher := moonlight.NewLauncher(moonlight.Options{
+		BinaryPath: filepath.Join(t.TempDir(), "missing"),
+		ConfigDir:  filepath.Join(blocker, "moonlight"),
+	})
+	client := newPairedClient()
+	stages, getStages := recordStages()
+
+	active, err := New(client, NewMoonlightRunner(launcher)).Connect(context.Background(), testDeviceID, stages)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageStartStream, connectError.Stage)
+	assert.Equal(t, ReasonUnknown, connectError.Reason)
+	assert.NotErrorIs(t, err, moonlight.ErrStreamLaunchFailed)
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StageStartStream}, getStages())
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, []string{testDeviceID}, client.endDeviceIDs)
 }
 
 func TestStageStringsMatchProgressNames(t *testing.T) {

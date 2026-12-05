@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
 	"testing"
@@ -232,6 +233,35 @@ func TestEnsureConfigDirFailsWhenParentIsFile(t *testing.T) {
 	launcher := NewLauncher(Options{ConfigDir: filepath.Join(blocker, "moonlight")})
 
 	assert.Error(t, launcher.EnsureConfigDir())
+}
+
+func TestPairFailsWithoutLaunchingWhenConfigDirUnavailable(t *testing.T) {
+	launcher, recordPath := newTestLauncher(t)
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
+	launcher.options.ConfigDir = filepath.Join(blocker, "moonlight")
+
+	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrPairFailed)
+	assert.NotContains(t, err.Error(), "4821")
+	assert.NoFileExists(t, recordPath)
+}
+
+func TestLocateReturnsErrorWhenUserConfigDirUnavailable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 的用户配置目录取自 AppData，此用例按 HOME 构造")
+	}
+
+	t.Setenv(BinaryEnv, "/custom/moonlight")
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+
+	options, err := Locate()
+
+	require.Error(t, err)
+	assert.Equal(t, Options{}, options)
 }
 
 func TestPairPassesArgumentsAndRunsInConfigDir(t *testing.T) {

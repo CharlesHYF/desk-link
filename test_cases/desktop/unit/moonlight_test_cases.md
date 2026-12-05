@@ -24,6 +24,9 @@
 | MO-018 | P1 | Stop 强制结束忽略 SIGTERM 的进程 | 假 Moonlight 忽略 SIGTERM | Stop | 等待结束时长后强制结束，进程非成功退出（Windows 跳过） | 与预计一致 | Pass | TestStopKillsProcessThatIgnoresTerminate（`process_test.go`） |
 | MO-019 | P2 | 进程已退出后 Stop | 进程已正常退出 | Stop | 立即返回 nil | 与预计一致 | Pass | TestStopAfterProcessExitedReturnsImmediately（`process_test.go`） |
 | MO-020 | P2 | 默认观察时长与应用名 | - | NewLauncher | 观察时长 3 秒，DefaultAppName 为 Desktop | 与预计一致 | Pass | TestLauncherDefaultsMatchSpecification（`process_test.go`） |
+| MO-021 | P1 | pair 时配置目录不可创建 | 配置目录的父路径是普通文件 | Pair | 返回错误且不是 ErrPairFailed，不含 PIN，Moonlight 进程未被启动 | 与预计一致 | Pass | TestPairFailsWithoutLaunchingWhenConfigDirUnavailable（`moonlight_test.go`） |
+| MO-022 | P1 | stream 时配置目录不可创建 | 配置目录的父路径是普通文件 | Stream | 返回错误且不是 ErrStreamLaunchFailed，句柄为 nil，Moonlight 进程未被启动 | 与预计一致 | Pass | TestStreamFailsWithoutLaunchingWhenConfigDirUnavailable（`process_test.go`） |
+| MO-023 | P2 | 用户配置目录不可取得 | 环境变量已指定 Moonlight 路径，HOME 与 XDG_CONFIG_HOME 为空（Windows 跳过） | Locate | 返回错误，Options 为零值 | 与预计一致 | Pass | TestLocateReturnsErrorWhenUserConfigDirUnavailable（`moonlight_test.go`） |
 | CN-001 | P0 | 未配对时四步进度顺序 | 假服务端 is_paired 为 false，PIN 4821 | Connect | 进度依次为检查网络、验证身份、配对、启动画面；Pair 参数为地址与 PIN，Stream 参数为地址与 Desktop；PairDevice 调用 1 次，未调用 EndConnection | 与预计一致 | Pass | TestConnectReportsFourStagesInOrderWhenUnpaired（`connector_test.go`） |
 | CN-002 | P0 | 已配对跳过配对阶段 | 假服务端 is_paired 为 true | Connect | 进度为检查网络、验证身份、启动画面；不调用 Moonlight pair 与 PairDevice | 与预计一致 | Pass | TestConnectSkipsPairingWhenAlreadyPaired（`connector_test.go`） |
 | CN-003 | P2 | 进度回调为 nil | - | Connect(report 为 nil) | 不 panic，连接成功 | 与预计一致 | Pass | TestConnectAcceptsNilReporter（`connector_test.go`） |
@@ -50,6 +53,8 @@
 | CN-024 | P0 | Moonlight 串流中异常退出 | 连接成功，Moonlight 以 exit status 139 退出 | Wait | Wait 返回含退出状态的错误且不含清理失败；EndConnection 调用 1 次，由服务端释放本次会话的回环转发端口 | 与预计一致 | Pass | TestWaitEndsConnectionWhenMoonlightCrashesDuringStream（`connector_test.go`） |
 | CN-025 | P1 | 异常退出后再 Stop | Moonlight 已异常退出且 Wait 已清理 | 调用 Stop | Stop 返回 nil，EndConnection 仍只调用 1 次 | 与预计一致 | Pass | TestStopAfterMoonlightCrashDoesNotEndConnectionAgain（`connector_test.go`） |
 | CN-026 | P1 | 清理失败时不重复调用 | Moonlight 正常退出，EndConnection 返回 Unavailable | Wait 后再 Stop | 两次都返回含 结束连接失败 的错误；EndConnection 只调用 1 次 | 与预计一致 | Pass | TestWaitReportsEndConnectionErrorEvenWhenProcessExitedCleanly（`connector_test.go`） |
+| CN-027 | P1 | 适配器 Pair 委托启动器 | 可执行文件不存在 | NewMoonlightRunner(...).Pair | 返回 ErrStreamLaunchFailed，错误信息不含 PIN | 与预计一致 | Pass | TestMoonlightRunnerPairReturnsLaunchFailedWhenBinaryMissing（`connector_test.go`） |
+| CN-028 | P0 | Moonlight 配置目录不可创建 | 已配对，真实适配器的配置目录不可创建 | Connect | 启动画面阶段的 ConnectError，原因为未知，不是 ErrStreamLaunchFailed；进度止于启动画面；EndConnection 调用 1 次且设备 ID 正确 | 与预计一致 | Pass | TestConnectEndsConnectionWhenMoonlightConfigDirUnavailable（`connector_test.go`） |
 | FL-001 | P0 | 失败文案对照 PRD 表 | - | 七种原因、补充的配对被拒绝、未知原因与正被控无名称 | 文案逐条与文案表一致 | 与预计一致 | Pass | TestBuildFailureMessageMatchesPRDTable（`failure_test.go`） |
 | FL-002 | P0 | 解析 ConnectFailure 详情 | 错误被外层包装 | parseConnectFailure | 取得原因与 busy_client_name | 与预计一致 | Pass | TestParseConnectFailureReadsDetailFromWrappedError（`failure_test.go`） |
 | FL-003 | P1 | 忽略无关错误 | 普通错误、带其他类型详情的 connect 错误、nil | parseConnectFailure | 返回 nil | 与预计一致 | Pass | TestParseConnectFailureIgnoresOtherErrors（`failure_test.go`） |
