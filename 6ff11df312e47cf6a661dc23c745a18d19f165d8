@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-2",
+ "verified_sha": "6ff11df312e47cf6a661dc23c745a18d19f165d8",
+ "base_sha": "be540934e057beeaa76981d1b7e0cd457ca0d8bb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:04eff907-0458-4466-b1bc-eb2f4e984b41",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:R2-2:6ff11df312e4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "eca8d46bc85922012ed50278f8a620b6f96999964e7469c9e786bcfd141e120f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2275620086/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff be540934e057beeaa76981d1b7e0cd457ca0d8bb..6ff11df312e47cf6a661dc23c745a18d19f165d8 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "eb9afc7214b7afb6f3f635fe3910e5084e5fb852ce5acfd4f95c72214cf77466",
+   "output_tail": " packages/proto/desklink/v1/connection.proto                         | 2 +-\n packages/proto/desklink/v1/session.proto                            | 4 ++--\n packages/proto/gen/go/desklink/v1/connection.pb.go                  | 2 +-\n .../proto/gen/go/desklink/v1/desklinkv1connect/session.connect.go   | 2 +-\n packages/proto/gen/go/desklink/v1/session.pb.go                     | 4 ++--\n packages/proto/gen/ts/desklink/v1/connection_pb.ts                  | 2 +-\n packages/proto/gen/ts/desklink/v1/session_pb.ts                     | 4 ++--\n 8 files changed, 13 insertions(+), 13 deletions(-)"
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f1919caa58cca73e5c05ffc34930470908c57506c8a2d1872ac2f165d5d79689",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044917516/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b00380e6381dc59f5547be2d35d521b1f62c5d04dc734995152b87f2c2849f97",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "git log -1 --format=%B 6ff11df",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "af436352d63889b6e89c64738018c83f50a9ac431ba0761f1a68bfe89415b2b5",
+   "output_tail": "根因：R1-3 只修正了错误码与失败文案，没有修正配对流程描述。实际流程中桌面应用拿到\npairing_pin 后与 moonlight pair --pin 并发调用 PairDevice，用户全程不输入；证书指纹\n在被控端配置 Sunshine 后已由 RequestSession 返回。\n\n- connection-api.md：pairing_pin、certificate_fingerprint 与 PairDevice 描述改为实际流程\n- connection.proto、session.proto：同步字段注释，文件头修改日期更新为 2026-12-05\n- 运行 make proto 重新生成代码；session.connect.go 仅文件头修改日期随 session.proto 同步变化\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/proto/gen/go/desklink/v1/desklinkv1connect/session.connect.go",
+   "line": 3,
+   "description": "这个文件不在允许修改的范围内，但它是 make proto 生成的文件。它的文件头复制自 session.proto，所以修改日期跟着变成 2026-12-05。这是重新生成代码的必然结果，不是手改，commit message 也写明了原因。不影响正确性，作为记录列出。",
+   "evidence": "git diff be54093..6ff11df 只改了第 3 行修改日期；make proto-check 退出码 0，git diff --exit-code -- packages/proto/gen 没有差异"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/connection.proto",
+   "line": 3,
+   "description": "子任务要求把 connection.proto 的修改日期更新为 2026-12-05。本次 diff 没有改这一行，因为该文件的创建日期和修改日期原本就是 2026-12-05（今天新建），结果符合要求，不需要改动。",
+   "evidence": "head -4 packages/proto/desklink/v1/connection.proto 输出：创建日期：2026-12-05 / 修改日期：2026-12-05"
+  }
+ ],
+ "created_at": "2026-12-05T06:36:10Z"
+}
