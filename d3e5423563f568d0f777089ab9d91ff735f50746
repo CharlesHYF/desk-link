@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "d3e5423563f568d0f777089ab9d91ff735f50746",
+ "base_sha": "7dcf6c5beeb12a3182aa6e96c6ca912523032468",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:66f5b5be-8583-4e4e-a5ed-c58657add556",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:R1-1:d3e5423563f5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ca1cb5a46e4c78c738ceed9c64d2f71a08cca9cc68e94cb1e35d40f9e1e8495c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230884426/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 7dcf6c5beeb12a3182aa6e96c6ca912523032468..d3e5423563f568d0f777089ab9d91ff735f50746 --stat; git diff 7dcf6c5beeb12a3182aa6e96c6ca912523032468..d3e5423563f568d0f777089ab9d91ff735f50746",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6665f1b2a0275faebc45e3238d7558329c272d9f0eca7ba2b79259d4e6ce06a9",
+   "output_tail": "+| R-01 | PairDevice 成功，Moonlight Pair 返回 `ErrPairFailed` | `ForgetPairing` 调用 1 次且 deviceID 为 node-b，`EndConnection` 调用 1 次，不启动串流 |\n+| R-02 | 配对阶段调用方取消 ctx | `ForgetPairing` 仍调用 1 次且收到的 ctx 未取消，`EndConnection` 调用 1 次，返回包装了 `context.Canceled` 的错误 |\n+| R-03 | Moonlight 配对失败且 `ForgetPairing` 返回错误 | `Connect` 返回的 `ConnectError` 仍为 `StagePairing` 与 `ReasonPairingFailed`，错误文案不含回滚错误 |\n+| R-04 | 服务端返回 `is_paired=true`，跳过配对 | `ForgetPairing` 调用 0 次 |\n+| R-05 | 配对成功后 `Stream` 失败 | `ForgetPairing` 调用 0 次，`EndConnection` 调用 1 次 |\n+| R-06 | PairDevice 成功后 Moonlight Pair 失败的既有用例 | 保留，并增加 `ForgetPairing` 调用 1 次的断言 |\n+\n+测试代码：`apps/desktop/internal/connector/connector_test.go`，对应 `TestConnectForgetsPairingWhenPairDeviceSucceedsButMoonlightPairFails`、`TestConnectForgetsPairingWhenContextCanceledDuringPairing`、`TestConnectKeepsPairingErrorWhenForgetPairingFails`、`TestConnectSkipsPairingWhenAlreadyPaired`、`TestConnectEndsConnectionWithoutRepairingWhenStreamFailsAfterPairing`、`TestConnectEndsConnectionWhenPairDeviceSucceedsButMoonlightPairFails`。"
+  },
+  {
+   "cmd": "head -8 apps/desktop/internal/connector/connector.go apps/desktop/internal/connector/connector_test.go; cat test_cases/host-service/regression/stress_readme_test_cases.md; git log --format='%H %an %ae%n%B' -1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5e527620c45ce84f398d898432a12085c014ea5d91f21b49ab2f83fea5867d67",
+   "output_tail": "而 Moonlight 配对可能随后失败、超时或被取消，Connector 只调用\nEndConnection，不回滚记录，下次 ConnectDevice 返回 is_paired=true\n并跳过配对直接串流，设备一直连不上。\n\n修复：Connect 配对分支返回错误时，先用 context.WithoutCancel 加\n超时调用 ForgetPairing 回滚，再调用 abort；回滚错误不覆盖原始配对错误。\n补充复现测试、取消与回滚失败用例、回归用例文档，并更新模块文档。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/r11_ci_local.log 2>&1; echo exit=$?; tail -30 /tmp/r11_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b4b7d534c9ce774c0b178a65db37aac5d5f844de5bcc25b7d222925c2a436833",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2504972860/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make verify > /tmp/r11_verify.log 2>&1; echo exit=$?; tail -5 /tmp/r11_verify.log; cd apps/desktop && go test -race -count=3 ./internal/connector/... 2>&1 | tail -3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f93b26fcf2134628d267865432b0c71f2b52d44b6bdc1970f1aa595770114a5b",
+   "output_tail": "exit=0\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t2.626s"
+  },
+  {
+   "cmd": "mkdir -p /tmp/r11_prefix_a && git -C /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-R1-1-verify-1-d3e54235 archive d3e5423563f568d0f777089ab9d91ff735f50746 | tar -x -C /tmp/r11_prefix_a && git -C /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-R1-1-verify-1-d3e54235 show 7dcf6c5beeb12a3182aa6e96c6ca912523032468:apps/desktop/internal/connector/connector.go > /tmp/r11_prefix_a/apps/desktop/internal/connector/connector.go && echo ok",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go -C /tmp/r11_prefix_a/apps/desktop test -count=1 -run 'TestConnectForgets|TestConnectKeepsPairing|TestConnectEndsConnectionWhenPairDeviceSucceeds' ./internal/connector/... 2>&1 | grep -E \"^(--- |FAIL|ok)|Error:|expected|actual\" | head -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git -C /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-R1-1-verify-1-d3e54235 show d3e5423563f568d0f777089ab9d91ff735f50746:apps/desktop/internal/connector/connector.go | sed 's/_ = forgetPairing(context.WithoutCancel(ctx), /_ = forgetPairing(ctx, /' > /tmp/r11_prefix_a/apps/desktop/internal/connector/connector.go && grep -n \"forgetPairing(ctx\" /tmp/r11_prefix_a/apps/desktop/internal/connector/connector.go && go -C /tmp/r11_prefix_a/apps/desktop test -count=1 -run 'TestConnectForgetsPairingWhenContextCanceledDuringPairing' ./internal/connector/... 2>&1 | grep -E \"^(--- |FAIL|ok)|Error Trace|expected|actual\" | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-R1-1-verify-1-d3e54235 && grep -o 'value=\"[^\"]*\"' docs/diagrams/auto-pair.drawio",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector_test.go",
+   "line": 798,
+   "description": "Two requirements have no test behind them: ForgetPairing must run before EndConnection, and the failure path must call forgetPairing before abort. The fake only counts ForgetPairing and EndConnection calls and never records their order. If a later change swapped the order (abort first, then forgetPairing), every test would still pass.",
+   "evidence": "In the new tests, the only assertions on these two calls are getForgetCallCount()==1 and getEndCallCount()==1. No shared call sequence is recorded. The current implementation at connector.go:155-158 does call them in the right order."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 156,
+   "description": "There is still a small race outside this task's scope. On the server, PairDevice (service.go:270-276) writes is_paired=true as soon as submitPairingPin returns, and it holds no device lock. Suppose the client has already cancelled PairDevice and sent ForgetPairing, but the server's submitPairingPin has already succeeded. The server can then write true after ForgetPairing has set false, and the stale record comes back. The task said not to change service.go, so this does not block. Real-device testing should watch for it.",
+   "evidence": "From reading the code: service.go:270-276 calls updateRecord(IsPaired=true) with no lockDevice and no check that the connection is still active; ForgetPairing (service.go:301-315) also takes no lock."
+  }
+ ],
+ "created_at": "2026-12-05T05:43:07Z"
+}
