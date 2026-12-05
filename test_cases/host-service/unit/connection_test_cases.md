@@ -1,0 +1,51 @@
+# 控制端连接服务单元测试用例
+> 测试代码：`apps/host-service/internal/connection/` 下的 `service_test.go`、`heartbeat_test.go`、`store_test.go`、`pin_test.go`、`remote_client_test.go`
+> 执行命令：`cd apps/host-service && go test -race ./internal/connection/... -v`
+
+| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CN-001 | P0 | 缺少依赖时创建失败 | 无 | Options 缺 Peers 或 Loopback | 返回 ErrInvalidOptions | 与预计一致 | Pass | TestNewServiceRejectsMissingDependencies |
+| CN-002 | P0 | device_id 为空 | 假依赖 | ConnectDevice("  ") | InvalidArgument，不调用远端 | 与预计一致 | Pass | TestConnectDeviceRejectsEmptyDeviceID |
+| CN-003 | P0 | 连接成功返回回环地址与 PIN | 假依赖，无设备记录 | ConnectDevice | 地址为 127.0.0.1:基准端口，未配对且返回 4 位 PIN，指纹透传；远端收到本机 ID、主机名、SAME_ACCOUNT、画质；状态文件写入端口且 is_paired 为 false | 与预计一致 | Pass | TestConnectDeviceReturnsLoopbackAddressAndPin |
+| CN-004 | P0 | 对端不可达 | 找不到对端、对端离线、无 IPv4 地址、拨号失败四种 | ConnectDevice | Unavailable 加 PEER_OFFLINE，不申请会话不开回环 | 与预计一致 | Pass | TestConnectDeviceReportsPeerOffline |
+| CN-005 | P1 | 探测拨号目标 | 假依赖 | ConnectDevice | 拨号 tcp 对端地址:RemoteAPIPort | 与预计一致 | Pass | TestConnectDeviceProbesRemoteApiPort |
+| CN-006 | P1 | 本机节点异常 | 本机 DeviceID 为空，或 GetStatus 返回错误 | ConnectDevice | 分别返回 FailedPrecondition 与 Unavailable，均无 ConnectFailure | 与预计一致 | Pass | TestConnectDeviceRejectsLocalNodeWithoutIdentity |
+| CN-007 | P0 | 远端错误映射 | 远端分别返回 FailedPrecondition、PermissionDenied、Aborted 带详情、Unavailable | ConnectDevice | 分别为 REMOTE_CONTROL_DISABLED、ACCOUNT_MISMATCH、PEER_BUSY 且带出对方设备名、PEER_OFFLINE，错误码一一对应，不开回环 | 与预计一致 | Pass | TestConnectDeviceMapsRemoteErrors |
+| CN-008 | P0 | 远端其余错误 | 远端返回 NotFound | ConnectDevice | Internal，不附 ConnectFailure | 与预计一致 | Pass | TestConnectDeviceMapsUnexpectedRemoteErrorToInternal |
+| CN-009 | P0 | 远端网络不通 | 假被控端服务器已关闭 | ConnectDevice | Unavailable 加 PEER_OFFLINE | 与预计一致 | Pass | TestConnectDeviceReportsPeerOfflineWhenRemoteUnreachable |
+| CN-010 | P0 | 回环失败回收远端会话 | Loopback.Open 返回错误 | ConnectDevice | Internal，远端收到带令牌头的 EndSession，内存无连接 | 与预计一致 | Pass | TestConnectDeviceEndsRemoteSessionWhenLoopbackFails |
+| CN-011 | P0 | 已配对不返回 PIN | 记录 is_paired 为 true、基准端口 49989 | ConnectDevice | is_paired 为 true，PIN 为空，Open 的 previousBase 为 49989 | 与预计一致 | Pass | TestConnectDeviceDoesNotReturnPinWhenPaired |
+| CN-012 | P0 | 回环端口变化不重新配对 | 记录已配对，Open 返回新基准 50089 | ConnectDevice | 仍为已配对且无 PIN，状态文件端口更新为 50089 且 is_paired 保持 true | 与预计一致 | Pass | TestConnectDeviceKeepsPairedWhenLoopbackPortChanges |
+| CN-013 | P0 | 同设备重连先清理旧连接 | 已有连接 | 再次 ConnectDevice | 顺序为远端 EndSession、Loopback.Close、新的 RequestSession，新连接会话为 session-2 | 与预计一致 | Pass | TestConnectDeviceReplacesExistingConnectionAfterCleaningOldOne |
+| CN-014 | P0 | PairDevice 需要连接 | 无连接 | PairDevice，device_id 为空 | FailedPrecondition；空 ID 为 InvalidArgument | 与预计一致 | Pass | TestPairDeviceRequiresConnection |
+| CN-015 | P0 | 配对成功写入状态 | 已连接且未配对 | PairDevice 两次，再次 ConnectDevice | 远端收到会话 ID、同一 PIN、客户端名与令牌头；状态文件 is_paired 为 true；第二次不再调用远端；重连后已配对且无 PIN；内存 PIN 被清除 | 与预计一致 | Pass | TestPairDeviceSubmitsPinAndSavesPairedState |
+| CN-016 | P0 | 已配对直接成功 | 记录已配对且已连接 | PairDevice | 成功，不调用远端 | 与预计一致 | Pass | TestPairDeviceReturnsSuccessWithoutRemoteCallWhenPaired |
+| CN-017 | P0 | 配对超时 | 远端返回 DeadlineExceeded，或阻塞到本地 100 毫秒超时 | PairDevice | DeadlineExceeded 加 PAIRING_TIMEOUT，is_paired 仍为 false，PIN 保留 | 与预计一致 | Pass | TestPairDeviceReportsPairingTimeout |
+| CN-018 | P1 | 配对其它远端错误 | 远端返回 Unavailable、InvalidArgument | PairDevice | 分别为 Unavailable 与 Internal | 与预计一致 | Pass | TestPairDeviceMapsOtherRemoteErrors |
+| CN-019 | P1 | 等待配对时结束连接 | 远端阻塞配对 | 并发 PairDevice 后 EndConnection | PairDevice 立即返回 FailedPrecondition | 与预计一致 | Pass | TestPairDeviceStopsWaitingWhenConnectionEnds |
+| CN-020 | P0 | EndConnection 幂等并释放资源 | 未知设备与已连接设备 | EndConnection 多次，空 ID | 未知设备成功且不调用远端；已连接时远端只收到一次带令牌头的 EndSession，回环只关闭一次，心跳停止；空 ID 为 InvalidArgument | 与预计一致 | Pass | TestEndConnectionIsIdempotentAndReleasesResources |
+| CN-021 | P1 | 远端结束失败不影响清理 | 远端 EndSession 返回 Unavailable | EndConnection | 成功，回环已关闭，内存无连接 | 与预计一致 | Pass | TestEndConnectionClosesLoopbackWhenRemoteEndFails |
+| CN-022 | P0 | 忘记配对保留端口 | 记录已配对 | ForgetPairing，再 ConnectDevice | is_paired 为 false 且 loopback_base 不变；重连返回新 PIN；空 ID 为 InvalidArgument；未知设备成功 | 与预计一致 | Pass | TestForgetPairingClearsPairedFlagAndKeepsLoopbackBase |
+| CN-023 | P0 | Close 结束全部连接 | 两台设备已连接 | Close，再 ConnectDevice | 两个远端会话被结束，回环各关闭一次；之后连接返回 Unavailable | 与预计一致 | Pass | TestCloseEndsAllConnectionsAndRejectsNewOnes |
+| CN-024 | P1 | 默认客户端经 Dial 访问远端 | NewSessionClient 为空，Dial 重定向到假被控端 | ConnectDevice | 申请成功，Dial 目标为对端地址:RemoteAPIPort，且探测与 RPC 各拨号一次 | 与预计一致 | Pass | TestConnectDeviceUsesTailnetDialWhenNoSessionClientGiven |
+| CN-025 | P1 | 并发安全 | 多设备并发连接、配对、忘记、结束 | go test -race | 无竞态 | 与预计一致 | Pass | TestConcurrentConnectionsAcrossDevicesAreRaceFree |
+| CN-026 | P0 | 心跳间隔 | 租约 30、60、1、0 秒 | getHeartbeatInterval | 租约三分之一，租约为 0 沿用上次间隔 | 与预计一致 | Pass | TestGetHeartbeatIntervalUsesOneThirdOfLease |
+| CN-027 | P1 | 默认参数 | 不设 PairingTimeout 与心跳 | NewService | 首次心跳间隔 10 秒，配对上限 70 秒 | 与预计一致 | Pass | TestNewServiceUsesTenSecondInitialHeartbeatInterval |
+| CN-028 | P0 | 心跳携带会话信息 | 已连接 | 等待心跳 | 请求带 session_id 与令牌头，持续发送 | 与预计一致 | Pass | TestHeartbeatCarriesSessionIDAndToken |
+| CN-029 | P0 | 连续失败自动清理 | 远端心跳持续返回 Unavailable | ConnectDevice 后等待 | 第 3 次失败后连接移除、回环关闭、不再通知远端，PairDevice 返回 FailedPrecondition | 与预计一致 | Pass | TestHeartbeatCleansConnectionAfterConsecutiveFailures |
+| CN-030 | P0 | 远端拒绝会话自动清理 | 远端心跳返回 PermissionDenied | ConnectDevice 后等待 | 第 1 次心跳后立即清理连接并关闭回环 | 与预计一致 | Pass | TestHeartbeatCleansConnectionWhenRemoteDeniesSession |
+| CN-031 | P1 | 非连续失败不清理 | 每三次心跳成功一次 | 等待 9 次心跳 | 连接保留，回环未关闭 | 与预计一致 | Pass | TestHeartbeatKeepsConnectionWhenFailuresAreNotConsecutive |
+| CN-032 | P1 | 旧连接清理不误关新转发 | 重连后对旧连接执行心跳清理 | releaseConnection(旧连接, 心跳) | 不调用 Loopback.Close，新连接仍在 | 与预计一致 | Pass | TestHeartbeatCleanupKeepsReplacementConnectionLoopback |
+| CN-033 | P0 | PIN 恒为 4 位数字 | 无 | 生成 5000 个 PIN | 全部匹配 ^[0-9]{4}$，且不是固定值 | 与预计一致 | Pass | TestGeneratePinAlwaysReturnsFourDigits |
+| CN-034 | P0 | 文件不存在视为空 | 无状态文件 | getRecord | 返回零值 | 与预计一致 | Pass | TestStoreTreatsMissingFileAsEmpty |
+| CN-035 | P0 | 存储格式与权限 | 无 | updateRecord | JSON 为 devices 下 loopback_base 与 is_paired，权限 0600 | 与预计一致 | Pass | TestStoreWritesDocumentedJsonWithOwnerOnlyPermission |
+| CN-036 | P1 | 重新加载 | 已写入记录 | 新建存储读取 | 记录一致 | 与预计一致 | Pass | TestStoreReloadsRecordsFromFile |
+| CN-037 | P0 | 原子写不留临时文件 | 连续写 5 次 | updateRecord | 目录里只有目标文件 | 与预计一致 | Pass | TestStoreLeavesNoTempFilesAfterRepeatedWrites |
+| CN-038 | P0 | 替换失败不留临时文件 | 目标路径是目录 | updateRecord | 返回错误，目录里没有临时文件 | 与预计一致 | Pass | TestStoreKeepsOldFileWhenReplaceFails |
+| CN-039 | P0 | 损坏文件按空处理 | 文件内容不是合法 JSON | getRecord，再 updateRecord | 返回零值并记录"已损坏"日志；写入后文件恢复为合法 JSON | 与预计一致 | Pass | TestStoreTreatsCorruptFileAsEmptyAndRecovers |
+| CN-040 | P1 | 更新一台不影响其他 | 两台设备 | 分别更新 | 两台记录互不覆盖 | 与预计一致 | Pass | TestStoreKeepsOtherDevicesWhenUpdatingOne |
+| CN-041 | P2 | 无路径只存内存 | StatePath 为空 | updateRecord | 不报错，内存可读回 | 与预计一致 | Pass | TestStoreWithoutPathOnlyKeepsRecordsInMemory |
+| CN-042 | P1 | 存储并发安全 | 20 个 goroutine 并发更新 | go test -race | 无竞态，重新加载后记录完整 | 与预计一致 | Pass | TestStoreConcurrentUpdatesAreRaceFree |
+| CN-043 | P0 | 远端错误映射表 | 七类错误输入 | mapRequestSessionError | 错误码与 ConnectFailure 原因一一对应，其余错误码为 Internal 无详情 | 与预计一致 | Pass | TestMapRequestSessionErrorCoversEveryReason |
+| CN-044 | P0 | 提取对方设备名 | Aborted 带 SessionBusyDetail | mapRequestSessionError | busy_client_name 为 office-pc | 与预计一致 | Pass | TestMapRequestSessionErrorExtractsBusyClientName |
+| CN-045 | P1 | 配对超时判定 | 远端 DeadlineExceeded、本地 context 超时、其它错误 | isPairingTimeoutError | 前两者为 true，其余为 false | 与预计一致 | Pass | TestIsPairingTimeoutError |
