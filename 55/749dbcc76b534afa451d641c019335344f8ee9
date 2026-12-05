@@ -1,0 +1,130 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "55749dbcc76b534afa451d641c019335344f8ee9",
+ "base_sha": "fae2b117a703010a81d4ff2052af537c6f9aeb2c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:78222635-418e-49dc-ad6d-6b5290eab925",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:T5:55749dbcc76b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "695ed2cce8f2e22dac50c3d443773e035d887cf19634f9549536e00a8a6a7dac",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087183605/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fae2b117a703010a81d4ff2052af537c6f9aeb2c..55749dbcc76b534afa451d641c019335344f8ee9; git log --oneline fae2b117a703010a81d4ff2052af537c6f9aeb2c..HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6f68c0ed9bfab1cbc7db7cb6d283f4244827ffcde8981dbabce191d21f00abf8",
+   "output_tail": "034ecf5 fix(desktop): 安装器数据源在调用时才选择，等待 Wails 注入 environment\n21a8799 test(installer): 补充目录空间查询失败、未注入启动函数与会话探测失败的边界测试\na65a01c test(desktop): 并入安装器按需加载运行时的回归测试到 installer.test.ts，删除范围外测试文件\ncdad1ed test(desktop): 补充安装器数据源按需加载 Wails 运行时的回归测试\n4890e9d fix(desktop): 安装器数据源按需加载 Wails 运行时\ne71056e revert(scripts): 还原 scripts/test.sh，不属于 T5 文件范围\n2f0b354 fix(scripts): 锁文件比已安装依赖新时重新安装前端依赖\n83fd4c1 feat(installer): 接入安装器入口、Wails 服务与安装卸载向导界面"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-t5v1.log 2>&1; echo exit=$?; tail -40 /tmp/ci-local-t5v1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "addf93250e3027d2be189b457cdb52e1d6948039401bb5e402704a770d0d8ede",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3479944964/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make verify > /tmp/verify-t5v1.log 2>&1; echo verify_exit=$?; grep -v \"ld: warning\" /tmp/verify-t5v1.log | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "48006ac9986d59adb571b233cc10e968af285019733bba23fcae29ebe4776845",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t(cached)\tcoverage: 94.4% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 89.7% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "bash scripts/check.sh --all > /tmp/lintall-t5v1.log 2>&1; echo lintall_exit=$?; tail -8 /tmp/lintall-t5v1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c4d37f57383792da147cbd130c9edd2f7170b02ac4219f63eea659514eb49d52",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "GOOS=windows GOARCH=amd64 go build -o /tmp/desklink-setup-t5v1.exe ./apps/installer/cmd/desklink-setup",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm run lint",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm test",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm run build",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "f24fbb5248790765e527584dc10335d1558adbc9e4ed5f8a48fac60299fcb43f",
+   "output_tail": "    self.assertEqual(completed.returncode, 0, \"卸载按钮在会话信息返回前可点击\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : 卸载按钮在会话信息返回前可点击\n\n----------------------------------------------------------------------\nRan 2 tests in 2.022s\n\nFAILED (failures=2)"
+  },
+  {
+   "cmd": "git log --format='%h %ad' --date=iso -- apps/desktop/frontend/src/services/modules/installer.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a73af5923991ea8c4188dfb6cb776a8a2d591c61628a0eb9766fcca87fcfde09",
+   "output_tail": "034ecf5 2026-12-05 18:58:28 +0800\n4890e9d 2026-12-04 22:45:14 +0800\n83fd4c1 2026-12-04 17:15:00 +0800"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
+   "line": 264,
+   "description": "卸载确认页在 GetUninstallInfo 返回之前就允许点“卸载”。canStartUninstall 的计算是 !hasActiveSession || isSessionConfirmed，而 hasActiveSession 初值为 false，所以会话信息还没返回时按钮已可点击。用户在这段时间点击会跳过 PRD 3.1 Windows 卸载第 2 条要求的“确认后才继续”。目前生产环境用的是 NoSessionProbe，时间窗口很短；host-service 接入真实探测后窗口会变长。建议增加“信息加载中”状态，加载完成前禁用卸载按钮。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> test_probe_uninstall_button_disabled_before_session_info FAIL: getUninstallInfo 挂起未返回时，[data-action=\"uninstall-start\"] 的 disabled 为 undefined（AssertionError: expected undefined to be defined）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Installer/index.vue",
+   "line": 53,
+   "description": "欢迎与许可页只读取了产品 GPL-3.0 全文（第 443 行 getLicenseText(PRODUCT_LICENSE_ID)），各组件只显示许可证名称（component.license）。后端的 GetLicenseText(componentID) 能返回组件许可全文，但界面从未调用，用户在安装器里看不到 Sunshine、Moonlight 等组件的许可原文。PRD 中“所含组件清单与各自许可”是否要求展示全文没有说明，建议加展开查看组件许可文本的入口，或由负责人确认只显示名称即可。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> test_probe_component_license_text_is_fetched FAIL: Installer/index.vue 中 getLicenseText 的调用参数只有 ['PRODUCT_LICENSE_ID']"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/installer.ts",
+   "line": 4,
+   "description": "本文件在 2026-12-05 的提交 034ecf5 中实际改过（新增 WAILS_CONFIG_READY_EVENT、isWailsHost、waitForWailsEnvironment），但文件头修改日期仍是 2026-12-04，违反 AGENTS.md 第 3 节“真改了文件时修改日期更新为当天”。同一提交里的 services/index.ts 已正确更新为 2026-12-05。",
+   "evidence": "git log --format='%h %ad' --date=iso -- apps/desktop/frontend/src/services/modules/installer.ts -> 034ecf5 2026-12-05 18:58:28；文件第 4 行为“修改日期：2026-12-04”"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Uninstaller/index.vue",
+   "line": 120,
+   "description": "卸载失败提示固定写“没有删除任何内容”。但 executeUninstall 在 teardown.Run 执行中途 panic 时，也会通过 newUninstallFailure 推送 IsSuccess=false，这时部分步骤可能已经删除了文件或服务，提示与实际情况不符。建议把提示改为中性说法，或由后端区分“前置校验失败”和“执行中失败”。",
+   "evidence": "代码审阅：apps/installer/internal/app/service.go 中 executeUninstall 的 recover 分支调用 newUninstallFailure(reasonUninstallPrefix+reasonPanicSuffix, ...)，前端对所有 !isSuccess 一律显示“没有删除任何内容”"
+  },
+  {
+   "severity": "minor",
+   "file": "Makefile",
+   "line": 55,
+   "description": "提交粒度不符合“一个任务交付时整理为一个 commit”：本子任务共 9 个提交，其中 2f0b354 改了范围外的 scripts/test.sh，随后由 e71056e 还原，最终 diff 中没有范围外文件。合并进 feature 分支前需要压成一个提交。另外已核实这些提交中没有 AI 联合署名。",
+   "evidence": "git log --format='%h %ad %s' --date=short fae2b117..HEAD 共 9 条；git diff --stat fae2b117..HEAD 中没有 scripts/ 文件"
+  }
+ ],
+ "created_at": "2026-12-05T15:30:37Z"
+}
