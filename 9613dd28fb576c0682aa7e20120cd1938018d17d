@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-1",
+ "verified_sha": "9613dd28fb576c0682aa7e20120cd1938018d17d",
+ "base_sha": "422a2fc073453bb034dcd47c263e85865c1a77f1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:62a0a024-12d7-4f9b-8a08-d8e82107a726",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:R2-1:9613dd28fb57",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "cada112416f853d64065898fb3dabf8aaa5af7398e9e6c09ea8a8887ee7c2225",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1997639682/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 422a2fc073453bb034dcd47c263e85865c1a77f1..9613dd28fb576c0682aa7e20120cd1938018d17d --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b2b75349e82dfdcd9ef6c9e24faf6e54c1b191a6365672ee8b3aa05b847e120d",
+   "output_tail": " docs/modules/host-service/connection.md | 8 ++------\n docs/modules/host-service/pairing.md    | 2 +-\n 2 files changed, 3 insertions(+), 7 deletions(-)"
+  },
+  {
+   "cmd": "grep -n \"func newSessionBusyError\\|func convertPairingError\" -A25 apps/host-service/internal/remoteapi/session_service.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a603d7b404bbe14c32dbec759b25c1ae1d8b3564846b88817d88b328bb29a13d",
+   "output_tail": "213-\t\treturn remoteAddr\n214-\t}\n215-\n216-\treturn host\n217-}\n218-\n219-// verifyRequester 按认证方式核验申请人：同账号看 WhoIs 结果，连接码与固定密码交给凭据校验器。\n220-func (service *sessionService) verifyRequester(ctx context.Context, message *desklinkv1.RequestSessionRequest) error {"
+  },
+  {
+   "cmd": "grep -n \"CodeDeadlineExceeded\\|CodeAborted\\|CodeUnavailable\" apps/host-service/internal/connection/remote_client.go apps/host-service/internal/connection/service.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "50a0176dfdb3162704ac46cf0f916b9818bf5e6eaf0b5a5a5b6f5124a716bbfa",
+   "output_tail": "apps/host-service/internal/connection/service.go:181:\t\treturn nil, connect.NewError(connect.CodeUnavailable, errors.New(\"连接服务已关闭\"))\napps/host-service/internal/connection/service.go:196:\t\treturn nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf(\"读取本机状态失败: %w\", err))\napps/host-service/internal/connection/service.go:322:\t\treturn tailnet.PeerInfo{}, newConnectFailureError(connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, \"\", fmt.Errorf(\"查找设备失败: %w\", err))\napps/host-service/internal/connection/service.go:326:\t\treturn tailnet.PeerInfo{}, newConnectFailureError(connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, \"\", errors.New(\"设备不在线\"))\napps/host-service/internal/connection/service.go:336:\t\treturn tailnet.PeerInfo{}, newConnectFailureError(connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, \"\", fmt.Errorf(\"连接设备失败: %w\", err))\napps/host-service/internal/connection/service.go:443:\t\treturn newConnectFailureError(connect.CodeDeadlineExceeded, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT, \"\", err)\napps/host-service/internal/connection/service.go:446:\tif connect.CodeOf(err) == connect.CodeUnavailable {\napps/host-service/internal/connection/service.go:447:\t\treturn connect.NewError(connect.CodeUnavailable, fmt.Errorf(\"提交配对 PIN 失败: %w\", err))"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as t; [getattr(t,n)() for n in ['test_connection_doc_header_not_stale','test_connection_doc_known_limits_not_stale','test_pairing_doc_header_not_stale','test_connection_doc_mapping_matches_code']]; print('ALL PASS')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8a3279e783a1623353792c9ae9ed02ad87b41c4c4f1dcf094ae8632c8fea2ad6",
+   "output_tail": "ALL PASS"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5cd130cf82d7846dc167b6683787cd00861a0ee0dcc1b15a63173a9ff2d91276",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2335848993/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "41afd9d5c83d78447d2e58c156751b1b8ca3bbe803a591e8fc08ae45ea3f4257",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  }
+ ],
+ "findings": [],
+ "created_at": "2026-12-05T06:11:14Z"
+}
