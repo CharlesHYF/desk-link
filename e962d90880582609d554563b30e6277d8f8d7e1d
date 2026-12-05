@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "e962d90880582609d554563b30e6277d8f8d7e1d",
+ "base_sha": "7f1833a0eabc75a05c36f81cff8f20e845638b17",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:5c3f26ee-8e98-4704-a198-d00917ecc4ba",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:fix-port-range:T1:3ede927ab545"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "946af8962e7c0561ef22a777f94c52101a6d6b6d5842df04f03e8f3b017474b6",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4276467492/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 7f1833a0eabc75a05c36f81cff8f20e845638b17..e962d90880582609d554563b30e6277d8f8d7e1d; git log --format='%H %an %s%n%b' 7f1833a..e962d90",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4afe4b8bd3877a21d0eb02acdd6239160ed8c71908f005f605f0656a953b1f43",
+   "output_tail": "先写复现测试确认在旧常量下失败(49189 起的候选 P+21 为 49210)。\n\n测试去随机化：断言具体候选的回环用例改为运行时查找空闲端口组或注入假探测器，\n公共标准端口组起点 testFirstBase 改为 20000，低于全部系统动态端口段。\n\n文档：同步 prd 3.13、decisions 决定 19、notes、模块文档 ports.md、用例文档、\nauto-pair 图及 PNG，新增 test_cases/core/regression/port-candidates-dynamic-range.md。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-ci-local.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/review-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "302af69e387167ab7f92f9c8a4e0995b6eb6ded98057f2edd5979d56a1f60a9d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2575327344/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8bfe0579cbe18efe2ef0e994a3441b0a02115ef54d73eaaa27f98100a51c7b6a",
+   "output_tail": "test_loopback_tests_pass_when_first_candidate_occupied (verify_probe.test_probe_pr.PortRangeProbeTest.test_loopback_tests_pass_when_first_candidate_occupied) ... ok\ntest_loopback_tests_stable_across_repeats (verify_probe.test_probe_pr.PortRangeProbeTest.test_loopback_tests_stable_across_repeats) ... ok\ntest_regression_test_fails_with_old_constants (verify_probe.test_probe_pr.PortRangeProbeTest.test_regression_test_fails_with_old_constants) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 4.988s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/ports_test_cases.md",
+   "line": 16,
+   "description": "PORT-010 用例文档仍写 previousBase = 49589、选中 49589，而对应测试 TestSelectPortSet 已改为 43589，用例文档与测试不一致，且 49589 本身落在动态端口段，与本次修复结论矛盾。",
+   "evidence": "grep 输出: ./test_cases/core/unit/ports_test_cases.md:16:| PORT-010 | ... | previousBase = 49589 | 选中 49589 |；packages/core/ports/ports_test.go 中该分支改为 previousBase: 43589, wantBase: 43589"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 161,
+   "description": "状态文件示例 loopback_base 仍为 49989（旧默认起点）；host-service 测试 testLoopback = 49989、nextBase = 50089 等仍用旧范围值。这些测试用假回环管理器不真实绑定，不影响结果，但示例与新候选范围 44989 起不一致。",
+   "evidence": "docs/modules/host-service/connection.md:161 \"loopback_base\": 49989；apps/host-service/internal/connection/testutil_test.go:36 testLoopback = 49989"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward_test.go",
+   "line": 294,
+   "description": "真实绑定的回环用例先用 findFreeLoopbackPortSet 探测，再由 manager.Open 绑定，两步之间仍有检查与使用之间的竞态窗口；新范围低于 Windows/macOS 动态端口段后风险已大幅降低，但 Linux CI 的临时端口段 32768-60999 仍覆盖 44984-46910。属于残余风险，不影响本次修复结论。",
+   "evidence": "findFreeLoopbackPortSet 调用 IsForwardPortSetFree 后即释放端口，随后 Open 才绑定；探测测试在占用 44989/44999 的情况下及 -count=20 重复运行均通过"
+  }
+ ],
+ "created_at": "2026-12-05T15:14:16Z"
+}
