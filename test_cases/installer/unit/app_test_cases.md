@@ -36,3 +36,6 @@
 | APP-029 | P1 | 临时副本路径 | - | 进程号 4321 | 文件名为 DeskLink-Uninstall-4321.exe | 与预计一致 | Pass | TestBuildTempCopyPathIncludesProcessID |
 | APP-030 | P0 | 复制自身到临时目录 | 临时目录已有同名旧文件 | CopySelfToTemp | 副本内容等于自身并覆盖旧文件；源文件不存在时返回错误 | 与预计一致 | Pass | TestCopySelfToTempCopiesAndOverwrites |
 | APP-031 | P1 | 解析卸载程序所属安装目录 | 有卸载项；无卸载项但同目录有标记文件；两者都没有 | ResolveSelfInstallDir | 依次取卸载项登记目录、自身所在目录、未找到 | 与预计一致 | Pass | TestResolveSelfInstallDirPrefersRegistryThenMarker |
+| APP-032 | P1 | 查询可用空间失败 | 可用空间查询返回错误 | ValidateInstallDir D:\Apps | 不返回 error，NormalizedPath 为 D:\Apps\DeskLink，ErrorMessage 含"可用空间失败"与底层原因，IsEnough 为 false，FreeBytes 为 0 | 与预计一致 | Pass | TestValidateInstallDirReportsFreeSpaceQueryFailure |
+| APP-033 | P1 | 未注入启动函数 | 已安装；服务未配置 LaunchProcess | LaunchDesktop | 返回错误，不启动任何进程 | 与预计一致 | Pass | TestLaunchDesktopFailsWithoutLaunchAction |
+| APP-034 | P1 | 会话探测失败按无会话处理 | 已安装；探测器返回错误 | GetUninstallInfo | 不返回 error，HasActiveSession 为 false，InstallDir 为已有安装目录 | 与预计一致 | Pass | TestGetUninstallInfoTreatsProbeFailureAsNoSession |

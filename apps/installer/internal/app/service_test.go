@@ -1,6 +1,6 @@
 // InstallerService 的安装信息、目录校验、安装、卸载与并发控制，以及临时副本辅助函数的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package app
 
@@ -145,6 +145,13 @@ type stubSessionProbe struct {
 
 func (probe stubSessionProbe) HasActiveSession(context.Context) (bool, error) {
 	return probe.hasSession, nil
+}
+
+// failingSessionProbe 始终返回探测错误。
+type failingSessionProbe struct{}
+
+func (probe failingSessionProbe) HasActiveSession(context.Context) (bool, error) {
+	return false, errors.New("探测失败")
 }
 
 // serviceEnvironment 汇总一个服务测试需要的目录、内存系统、事件记录与启动记录。
@@ -372,6 +379,20 @@ func TestValidateInstallDirRejectsInvalidPaths(t *testing.T) {
 		assert.NotEmpty(t, response.ErrorMessage, path)
 		assert.False(t, response.IsEnough, path)
 	}
+}
+
+func TestValidateInstallDirReportsFreeSpaceQueryFailure(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	env.fake.SetError(winsysfake.MethodInfoFreeBytes, "", errors.New("磁盘不可读"))
+
+	response, err := env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: `D:\Apps`})
+	require.NoError(t, err)
+
+	assert.Equal(t, `D:\Apps\DeskLink`, response.NormalizedPath)
+	assert.Contains(t, response.ErrorMessage, "可用空间失败")
+	assert.Contains(t, response.ErrorMessage, "磁盘不可读")
+	assert.False(t, response.IsEnough)
+	assert.Zero(t, response.FreeBytes)
 }
 
 func TestValidateInstallDirRejectsOtherLocationWhenInstalled(t *testing.T) {
@@ -622,6 +643,32 @@ func TestLaunchDesktopPropagatesLaunchError(t *testing.T) {
 	env.launchErr = errors.New("启动失败")
 
 	assert.ErrorIs(t, env.service.LaunchDesktop(), env.launchErr)
+}
+
+func TestLaunchDesktopFailsWithoutLaunchAction(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	env.seedInstalled("1.0.0")
+
+	bare := NewInstallerService(Options{System: env.fake.System()})
+
+	assert.Error(t, bare.LaunchDesktop())
+	assert.Empty(t, env.launchedExe)
+}
+
+func TestGetUninstallInfoTreatsProbeFailureAsNoSession(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	installLayout := env.seedInstalled("1.0.0")
+
+	failing := NewInstallerService(Options{
+		System:       env.fake.System(),
+		SessionProbe: failingSessionProbe{},
+	})
+
+	info, err := failing.GetUninstallInfo()
+	require.NoError(t, err)
+
+	assert.False(t, info.HasActiveSession)
+	assert.Equal(t, installLayout.InstallDir(), info.InstallDir)
 }
 
 func TestBrowseInstallDirAndQuitUseInjectedActions(t *testing.T) {
