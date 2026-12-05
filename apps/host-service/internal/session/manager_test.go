@@ -1,10 +1,11 @@
 // 会话管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package session
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -278,5 +279,159 @@ func TestWatchEndReturnsClosedForUnknownSession(t *testing.T) {
 	case <-manager.WatchEnd("missing"):
 	default:
 		t.Fatal("不存在的会话应返回已关闭的通道")
+	}
+}
+
+// endRecorder 记录结束处理函数收到的会话。
+type endRecorder struct {
+	mu       sync.Mutex
+	sessions []Session
+}
+
+func (recorder *endRecorder) handle(ended Session) {
+	recorder.mu.Lock()
+	defer recorder.mu.Unlock()
+
+	recorder.sessions = append(recorder.sessions, ended)
+}
+
+func (recorder *endRecorder) getSessions() []Session {
+	recorder.mu.Lock()
+	defer recorder.mu.Unlock()
+
+	return append([]Session(nil), recorder.sessions...)
+}
+
+func TestEndHandlerCalledOnceWhenSessionEnds(t *testing.T) {
+	manager, _ := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.NoError(t, manager.End(opened.ID))
+	require.ErrorIs(t, manager.End(opened.ID), ErrSessionNotFound)
+
+	assert.Equal(t, []Session{opened}, recorder.getSessions())
+}
+
+func TestEndHandlerCalledOnceWhenLeaseExpires(t *testing.T) {
+	manager, clock := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	clock.Advance(31 * time.Second)
+
+	_, _ = manager.GetActive()
+	_, _ = manager.ValidateToken(opened.Token)
+	_, err = manager.Open("client-2", "home-pc", "100.64.0.2")
+	require.NoError(t, err)
+
+	sessions := recorder.getSessions()
+	require.Len(t, sessions, 1)
+	assert.Equal(t, opened.ID, sessions[0].ID)
+}
+
+func TestEndHandlerNotCalledWhenSameDeviceReplacesSession(t *testing.T) {
+	manager, _ := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	_, err = manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	assert.Empty(t, recorder.getSessions())
+}
+
+func TestEndHandlerRunsOutsideLock(t *testing.T) {
+	manager, _ := newClockedManager()
+	callCount := 0
+
+	manager.SetEndHandler(func(Session) {
+		callCount++
+
+		_, hasActive := manager.GetActive()
+		assert.False(t, hasActive)
+	})
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.NoError(t, manager.End(opened.ID))
+
+	assert.Equal(t, 1, callCount)
+}
+
+func TestEndHandlerCanBeCleared(t *testing.T) {
+	manager, _ := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+	manager.SetEndHandler(nil)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.NoError(t, manager.End(opened.ID))
+
+	assert.Empty(t, recorder.getSessions())
+}
+
+func TestRunExpiryCheckReclaimsExpiredSession(t *testing.T) {
+	manager, clock := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	ended := manager.WatchEnd(opened.ID)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		manager.RunExpiryCheck(ctx, 5*time.Millisecond)
+	}()
+
+	clock.Advance(31 * time.Second)
+
+	select {
+	case <-ended:
+	case <-time.After(2 * time.Second):
+		t.Fatal("定时检查没有回收过期会话")
+	}
+
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("取消 ctx 后 RunExpiryCheck 没有退出")
+	}
+
+	sessions := recorder.getSessions()
+	require.Len(t, sessions, 1)
+	assert.Equal(t, opened.ID, sessions[0].ID)
+}
+
+func TestRunExpiryCheckReturnsImmediatelyForNonPositiveInterval(t *testing.T) {
+	manager, _ := newClockedManager()
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		manager.RunExpiryCheck(context.Background(), 0)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("interval 为 0 时应立即返回")
 	}
 }

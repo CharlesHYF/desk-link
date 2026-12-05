@@ -1,6 +1,6 @@
 // LocalService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package localservice
 
@@ -108,6 +108,7 @@ func TestGetLocalStatusReportsNodeSwitchAndActiveSession(t *testing.T) {
 	env := newLocalEnv(t, nil)
 	env.node.status = tailnet.NodeStatus{
 		State:            tailnet.LoginStateRunning,
+		DeviceID:         "nodeself123",
 		Hostname:         "work-mac",
 		DNSName:          "work-mac.tail1.ts.net",
 		TailscaleIPs:     []netip.Addr{netip.MustParseAddr("100.64.0.1")},
@@ -119,6 +120,7 @@ func TestGetLocalStatusReportsNodeSwitchAndActiveSession(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, desklinkv1.NodeState_NODE_STATE_RUNNING, response.Msg.GetNode().GetState())
+	assert.Equal(t, "nodeself123", response.Msg.GetNode().GetDeviceId())
 	assert.Equal(t, []string{"100.64.0.1"}, response.Msg.GetNode().GetTailscaleIps())
 	assert.Equal(t, "owner@example.com", response.Msg.GetNode().GetAccountLoginName())
 	assert.True(t, response.Msg.GetIsRemoteControlAllowed())
@@ -258,6 +260,7 @@ func TestWatchNodeStateReportsNodeError(t *testing.T) {
 func TestListPeerLinksConvertsLinks(t *testing.T) {
 	links := &fakeLinks{links: []tailnet.PeerLink{
 		{
+			DeviceID: "nodehome456",
 			Name:     "home-pc",
 			DNSName:  "home-pc.tail1.ts.net",
 			LinkInfo: tailnet.LinkInfo{Kind: tailnet.LinkKindRelay, RegionName: "香港"},
@@ -274,6 +277,8 @@ func TestListPeerLinksConvertsLinks(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, response.Msg.GetPeerLinks(), 2)
+	assert.Equal(t, "nodehome456", response.Msg.GetPeerLinks()[0].GetDeviceId())
+	assert.Empty(t, response.Msg.GetPeerLinks()[1].GetDeviceId())
 	assert.Equal(t, desklinkv1.LinkKind_LINK_KIND_RELAY, response.Msg.GetPeerLinks()[0].GetKind())
 	assert.Equal(t, "香港", response.Msg.GetPeerLinks()[0].GetRegionName())
 	assert.EqualValues(t, 86, response.Msg.GetPeerLinks()[0].GetLatencyMs())

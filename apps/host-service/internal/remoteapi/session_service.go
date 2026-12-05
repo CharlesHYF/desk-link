@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package remoteapi
 
@@ -8,11 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"strings"
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -27,6 +29,8 @@ type sessionService struct {
 	settings    RemoteControlSettings
 	credentials CredentialVerifier
 	pairing     PairingSubmitter
+	certificate CertificateSource
+	logger      *slog.Logger
 	operator    SessionOperator
 }
 
@@ -51,7 +55,7 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 	if errors.Is(err, session.ErrSessionActive) {
 		active, _ := service.sessions.GetActive()
 
-		return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("对方正在被 %s 控制", active.ClientName))
+		return nil, newSessionBusyError(active.ClientName)
 	}
 
 	if err != nil {
@@ -59,9 +63,10 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 	}
 
 	return connect.NewResponse(&desklinkv1.RequestSessionResponse{
-		SessionId:        opened.ID,
-		SessionToken:     opened.Token,
-		SunshineBasePort: ports.StandardBase,
+		SessionId:              opened.ID,
+		SessionToken:           opened.Token,
+		SunshineBasePort:       ports.StandardBase,
+		CertificateFingerprint: service.getCertificateFingerprint(),
 	}), nil
 }
 
@@ -87,7 +92,7 @@ func (service *sessionService) SubmitPairingPin(ctx context.Context, request *co
 	}
 
 	if err := service.pairing.SubmitPairingPin(ctx, message.GetPin(), clientName); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("提交配对 PIN 失败: %w", err))
+		return nil, convertPairingError(err)
 	}
 
 	return connect.NewResponse(&desklinkv1.SubmitPairingPinResponse{}), nil
@@ -155,6 +160,49 @@ func (service *sessionService) Heartbeat(ctx context.Context, request *connect.R
 	return connect.NewResponse(&desklinkv1.HeartbeatResponse{
 		LeaseSeconds: uint32(service.sessions.GetLeaseDuration().Seconds()),
 	}), nil
+}
+
+// getCertificateFingerprint 返回 Sunshine 证书指纹，未接入或读取失败时返回空串并记录日志。
+func (service *sessionService) getCertificateFingerprint() string {
+	if service.certificate == nil {
+		return ""
+	}
+
+	fingerprint, err := service.certificate.GetCertificateFingerprint()
+
+	if err != nil {
+		service.logger.Warn("读取 Sunshine 证书指纹失败", "error", err)
+
+		return ""
+	}
+
+	return fingerprint
+}
+
+// newSessionBusyError 创建会话被占用的 Aborted 错误，并附带占用方名称详情。
+func newSessionBusyError(activeClientName string) error {
+	busyError := connect.NewError(connect.CodeAborted, fmt.Errorf("对方正在被 %s 控制", activeClientName))
+	detail, err := connect.NewErrorDetail(&desklinkv1.SessionBusyDetail{ActiveClientName: activeClientName})
+
+	if err == nil {
+		busyError.AddDetail(detail)
+	}
+
+	return busyError
+}
+
+// convertPairingError 把配对提交错误转换为 Connect 错误：超时为 DeadlineExceeded，参数不合法为 InvalidArgument，其余为 Unavailable。
+func convertPairingError(err error) error {
+	wrapped := fmt.Errorf("提交配对 PIN 失败: %w", err)
+
+	switch {
+	case errors.Is(err, pairing.ErrPairingTimeout):
+		return connect.NewError(connect.CodeDeadlineExceeded, wrapped)
+	case errors.Is(err, pairing.ErrInvalidPairingRequest):
+		return connect.NewError(connect.CodeInvalidArgument, wrapped)
+	default:
+		return connect.NewError(connect.CodeUnavailable, wrapped)
+	}
 }
 
 // parsePeerHost 从 host:port 形式的来源地址取出主机部分，无法解析时原样返回。

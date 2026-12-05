@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii
@@ -120,7 +120,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | session_id | string | 会话编号，会话内调用的请求体里带上 |
 | session_token | string | 会话令牌，会话内调用放在请求头 `x-desklink-session-token` |
 | sunshine_base_port | uint32 | Sunshine 标准基准端口 47989，控制端据此推导 tailnet 地址上的标准端口组 |
-| certificate_fingerprint | string | Sunshine 证书指纹，Sunshine 接入前为空 |
+| certificate_fingerprint | string | Sunshine 证书 DER 的 SHA-256，小写十六进制且没有分隔符；没有配置 Sunshine、Sunshine 没有运行或读取证书失败时为空，不影响会话申请 |
 
 ### 业务流程
 ```ascii
@@ -162,7 +162,7 @@ RequestSession
 
 ## SubmitPairingPin
 ### 功能描述
-控制端把自己生成的 4 位 PIN 与客户端名交给被控端，由被控端代为提交给本机 Sunshine（PRD 3.4 第 2 步）。配对串行化与 30 秒超时由提交器实现。
+控制端把自己生成的 4 位 PIN 与客户端名交给被控端，由被控端代为提交给本机 Sunshine（PRD 3.4 第 2 步）。配对串行化与 30 秒超时由提交器实现（见 docs/modules/host-service/pairing.md），daemon 配置了 Sunshine 二进制时用 `pairing.NewSubmitter` 注入；没有配置时保持未接入，返回 `Unimplemented`。
 
 ### 接口信息
 | 项 | 值 |
@@ -177,7 +177,15 @@ RequestSession
 | client_name | string | 是 | 去掉首尾空白后非空 | 提交给 Sunshine 的客户端名 |
 
 ### 返回
-空消息。提交失败返回 `Unavailable`；未接入提交器返回 `Unimplemented`。
+空消息。错误码映射：
+
+| 错误码 | 触发条件 |
+| --- | --- |
+| `PermissionDenied` | session_id 与令牌对应的会话不一致 |
+| `InvalidArgument` | PIN 不是 4 位数字、客户端名为空，或提交器返回 `pairing.ErrInvalidPairingRequest` |
+| `DeadlineExceeded` | 提交器返回 `pairing.ErrPairingTimeout`：拿到配对锁后 30 秒内没有出现待配对请求或提交没有完成 |
+| `Unavailable` | 其余提交失败，包括 Sunshine 没有运行或启动失败（`pairing.ErrSunshineUnavailable`）与 Sunshine 拒绝 |
+| `Unimplemented` | 没有配置 Sunshine 二进制，未接入提交器 |
 
 ## SwitchDisplay、SetPrivacyMode、EndSession 与 Heartbeat
 ### 功能描述
@@ -201,7 +209,7 @@ RequestSession
 4. 同一设备崩溃重启后立即重连，不必等待租约到期：`client_id` 与来源主机都相同时直接替换旧会话。`client_id` 为空或来源主机无法判断时不替换，避免另一台同账号设备冒用设备编号抢占会话。
 5. 本机用户也可以经本地接口 `EndActiveSession` 主动断开当前会话，见 local-api.md。
 
-回收只清理会话记录与令牌；会话结束后恢复防窥显示器、停止 Sunshine 会话等副作用属于后续任务，它们需要订阅会话结束事件，届时在 `session.Manager` 增加回调，不改变本接口。
+回收清理会话记录与令牌，并触发会话结束处理：`session.Manager.SetEndHandler` 注册的函数在 `EndSession`、租约过期回收、本机 `EndActiveSession` 三种情况下于锁外各调用一次，同一设备重连替换旧会话不触发。daemon 注册的处理函数调用 Sunshine `CloseApp`（`POST /api/apps/close`）结束串流，失败只记录日志，不影响会话结束；没有配置 Sunshine 二进制时不注册处理函数。租约过期由 `Manager.RunExpiryCheck` 每 5 秒主动回收，串流不会因为没人再访问接口而一直保留。恢复防窥显示器等其他副作用属于后续任务，可复用同一处理函数。
 
 ## 其他服务
 | 服务 | 方法 | 策略 | 当前行为 |
@@ -214,4 +222,4 @@ RequestSession
 这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只实现处理器，不改接口。
 
 ## 测试
-测试代码在 `apps/host-service/internal/remoteapi/*_test.go`、`session/manager_test.go`、`hostinfo/provider_test.go`，用例清单见 `test_cases/host-service/unit/remote_api_test_cases.md`。压测见 `test_cases/stress/`。
+测试代码在 `apps/host-service/internal/remoteapi/*_test.go`、`session/manager_test.go`、`hostinfo/provider_test.go`、`daemon/hoststream_test.go`，用例清单见 `test_cases/host-service/unit/remote_api_test_cases.md`。压测见 `test_cases/stress/`。

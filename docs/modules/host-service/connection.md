@@ -177,5 +177,10 @@ JSON 文件，路径由 `Options.StatePath` 指定：
 - 当前被控端 `remoteapi` 的 `RequestSession` 返回 `Aborted` 时没有附带 `SessionBusyDetail`，`busy_client_name` 暂为空，待被控端补充详情后自动生效。
 - 当前被控端把配对超时（`pairing.ErrPairingTimeout`）包成 `Unavailable` 返回，而不是 `DeadlineExceeded`；此时 PairDevice 返回 `Unavailable` 而非 `PAIRING_TIMEOUT`，本地 70 秒上限到期时仍返回 `PAIRING_TIMEOUT`。
 
+## daemon 接入
+本地接口的 mux 在 LocalService 之外注册 `NewConnectionServiceHandler(connection.NewService(...))`：`Peers` 为 tailnet 节点（`daemon.ServiceNode` 要求节点同时满足 `PeerDirectory` 与 `ports.Transport`），`Loopback` 为 `ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: node})`，`StatePath` 为 `daemon.Options.ConnectionStatePath`（默认数据目录下的 `connections.json`）。与 LocalService 共用同一个 `localapi.NewGuard` 令牌，无令牌返回 HTTP 401。本地接口服务退出后 daemon 调用 `Service.Close` 结束进行中的连接，再调用 `LoopbackManager.CloseAll` 关闭全部回环转发。
+
+接线任务补齐了被控端两处行为，已知限制中对应的两条不再成立：`RequestSession` 的 `Aborted` 错误已附带 `SessionBusyDetail`，`busy_client_name` 会被填充；被控端把配对超时映射为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 映射为 `InvalidArgument`，其余提交失败仍为 `Unavailable`。
+
 ## 测试
 单元测试在 `apps/host-service/internal/connection/` 下，远端用 `httptest` 起假 SessionService，回环转发与对端目录用假实现，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/connection/...`。
