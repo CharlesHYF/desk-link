@@ -38,7 +38,7 @@
 | CN-032 | P1 | 旧连接清理不误关新转发 | 重连后对旧连接执行心跳清理 | releaseConnection(旧连接, 心跳) | 不调用 Loopback.Close，新连接仍在 | 与预计一致 | Pass | TestHeartbeatCleanupKeepsReplacementConnectionLoopback |
 | CN-033 | P0 | PIN 恒为 4 位数字 | 无 | 生成 5000 个 PIN | 全部匹配 ^[0-9]{4}$，且不是固定值 | 与预计一致 | Pass | TestGeneratePinAlwaysReturnsFourDigits |
 | CN-034 | P0 | 文件不存在视为空 | 无状态文件 | getRecord | 返回零值 | 与预计一致 | Pass | TestStoreTreatsMissingFileAsEmpty |
-| CN-035 | P0 | 存储格式与权限 | 无 | updateRecord | JSON 为 devices 下 loopback_base 与 is_paired，权限 0600 | 与预计一致 | Pass | TestStoreWritesDocumentedJsonWithOwnerOnlyPermission |
+| CN-035 | P0 | 存储格式与权限 | 无 | updateRecord | JSON 为 devices 下 loopback_base 与 is_paired，权限 0600，Windows 不校验 Unix 权限位 | 与预计一致 | Pass | TestStoreWritesDocumentedJsonWithOwnerOnlyPermission |
 | CN-036 | P1 | 重新加载 | 已写入记录 | 新建存储读取 | 记录一致 | 与预计一致 | Pass | TestStoreReloadsRecordsFromFile |
 | CN-037 | P0 | 原子写不留临时文件 | 连续写 5 次 | updateRecord | 目录里只有目标文件 | 与预计一致 | Pass | TestStoreLeavesNoTempFilesAfterRepeatedWrites |
 | CN-038 | P0 | 替换失败不留临时文件 | 目标路径是目录 | updateRecord | 返回错误，目录里没有临时文件 | 与预计一致 | Pass | TestStoreKeepsOldFileWhenReplaceFails |
