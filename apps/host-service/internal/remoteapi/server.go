@@ -1,6 +1,6 @@
 // 组装 tailnet 接口的路由并在监听器上提供服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package remoteapi
 
@@ -28,7 +28,7 @@ const shutdownTimeout = 5 * time.Second
 // ErrInvalidDependencies 表示创建接口时缺少必填依赖。
 var ErrInvalidDependencies = errors.New("tailnet 接口依赖无效")
 
-// Dependencies 是 tailnet 接口的依赖，Credentials、Pairing、Operator 为后续任务接入的可选项。
+// Dependencies 是 tailnet 接口的依赖，Credentials、Pairing、Certificate、Operator 为可选项，为 nil 时对应能力返回未实现或留空。
 type Dependencies struct {
 	Verifier    AccountVerifier
 	Sessions    *session.Manager
@@ -36,6 +36,7 @@ type Dependencies struct {
 	Settings    RemoteControlSettings
 	Credentials CredentialVerifier
 	Pairing     PairingSubmitter
+	Certificate CertificateSource
 	Operator    SessionOperator
 	Logger      *slog.Logger
 
@@ -70,6 +71,8 @@ func NewHandler(deps Dependencies) (http.Handler, error) {
 		settings:    deps.Settings,
 		credentials: deps.Credentials,
 		pairing:     deps.Pairing,
+		certificate: deps.Certificate,
+		logger:      logger,
 		operator:    deps.Operator,
 	}, option))
 	mux.Handle(desklinkv1connect.NewClipboardServiceHandler(desklinkv1connect.UnimplementedClipboardServiceHandler{}, option))

@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package daemon
 
@@ -23,6 +23,9 @@ const DataDirEnv = "DESKLINK_DATA_DIR"
 // HostnameEnv 是覆盖 tailnet 设备名的环境变量，为空时使用电脑名。
 const HostnameEnv = "DESKLINK_HOSTNAME"
 
+// SunshineBinaryEnv 是指定 Sunshine 可执行文件绝对路径的环境变量，为空时不启动 Sunshine。
+const SunshineBinaryEnv = "DESKLINK_SUNSHINE_BIN"
+
 // macOSLocalAPIGroup 是 macOS 上发现文件的属组，管理员用户运行的桌面应用凭它读取令牌。
 const macOSLocalAPIGroup = "admin"
 
@@ -31,6 +34,12 @@ const macOSLocalAPIFileMode = 0o640
 
 // tailnetDirName 是数据目录下保存 tsnet 状态的子目录名。
 const tailnetDirName = "tailnet"
+
+// sunshineDirName 是数据目录下保存 Sunshine 独立配置的子目录名。
+const sunshineDirName = "sunshine"
+
+// connectionStateFileName 是数据目录下保存控制端设备记录的文件名。
+const connectionStateFileName = "connections.json"
 
 // DefaultOptions 按当前系统解析默认运行配置。
 func DefaultOptions() (Options, error) {
@@ -59,6 +68,9 @@ func DefaultOptions() (Options, error) {
 		RemoteAPIAddress:      fmt.Sprintf(":%d", ports.RemoteAPIPort),
 		LocalAPIDiscoveryPath: filepath.Join(dataDir, localapi.DiscoveryFileName),
 		RemoteSettingsPath:    filepath.Join(dataDir, hostinfo.SettingsFileName),
+		SunshineBinaryPath:    os.Getenv(SunshineBinaryEnv),
+		SunshineConfigDir:     filepath.Join(dataDir, sunshineDirName),
+		ConnectionStatePath:   filepath.Join(dataDir, connectionStateFileName),
 	}, nil
 }
 

@@ -1,6 +1,6 @@
 // remoteapi 包测试共用的假依赖与测试服务器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package remoteapi
 
@@ -22,6 +22,9 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 	"github.com/stretchr/testify/require"
 )
+
+// testFingerprint 是假证书源返回的 SHA-256 指纹。
+const testFingerprint = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // fakeVerifier 按开关返回同账号核验结果。
 type fakeVerifier struct {
@@ -75,6 +78,16 @@ func (pairing *fakePairing) SubmitPairingPin(_ context.Context, pin string, clie
 	return pairing.result
 }
 
+// fakeCertificate 返回预设的证书指纹。
+type fakeCertificate struct {
+	fingerprint string
+	err         error
+}
+
+func (certificate *fakeCertificate) GetCertificateFingerprint() (string, error) {
+	return certificate.fingerprint, certificate.err
+}
+
 // fakeOperator 记录会话内操作。
 type fakeOperator struct {
 	result        error
@@ -123,6 +136,7 @@ type testEnv struct {
 	provider    *hostinfo.Provider
 	credentials *fakeCredentials
 	pairing     *fakePairing
+	certificate *fakeCertificate
 	operator    *fakeOperator
 }
 
@@ -138,6 +152,7 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		provider:    hostinfo.NewProvider("work-mac"),
 		credentials: &fakeCredentials{},
 		pairing:     &fakePairing{},
+		certificate: &fakeCertificate{fingerprint: testFingerprint},
 		operator:    &fakeOperator{},
 	}
 	deps := Dependencies{
@@ -152,6 +167,7 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 	if withOptional {
 		deps.Credentials = env.credentials
 		deps.Pairing = env.pairing
+		deps.Certificate = env.certificate
 		deps.Operator = env.operator
 	}
 

@@ -35,3 +35,26 @@ func TestStressReadmeHasNoStaleNotApplicableLine(t *testing.T) {
 		require.Empty(t, lines[index-1], "第 %d 行的不适用段落前必须空一行", index+1)
 	}
 }
+
+// ConnectionService 与 SubmitPairingPin 不做压测，说明必须写在同一段并带上不适用结论
+func TestStressReadmeExplainsConnectionAndPairingNotApplicable(t *testing.T) {
+	readmePath := filepath.Join("..", "..", "..", "..", "test_cases", "stress", "README.md")
+	content, err := os.ReadFile(readmePath)
+	require.NoError(t, err)
+
+	paragraphs := strings.Split(string(content), "\n\n")
+	foundParagraph := ""
+
+	for _, paragraph := range paragraphs {
+		if strings.Contains(paragraph, "ConnectionService") && strings.Contains(paragraph, "SubmitPairingPin") {
+			foundParagraph = paragraph
+
+			break
+		}
+	}
+
+	require.NotEmpty(t, foundParagraph, "没有说明 ConnectionService 与 SubmitPairingPin 的压测结论")
+	require.Contains(t, foundParagraph, "压测：不适用")
+	require.Contains(t, foundParagraph, "Sunshine 与 Moonlight 握手")
+	require.Contains(t, foundParagraph, "本机回环")
+}

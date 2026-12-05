@@ -25,3 +25,6 @@
 | LA-019 | P1 | 没有会话时断开 | 无会话 | EndActiveSession | `NotFound` | 与预计一致 | Pass | TestEndActiveSessionReportsNotFoundWithoutSession |
 | LA-020 | P0 | 每次启动都设置发现文件权限与属组 | 非 Windows，权限 0640 与当前用户所在属组 | 同一路径连续两次 Run | 每次启动后文件权限都是 0640 | 与预计一致 | Pass | TestRunAppliesDiscoveryAccessOnEveryStart |
 | LA-021 | P0 | macOS 系统数据目录开放给 admin 组 | 清空 DESKLINK_DATA_DIR；再设置为临时目录 | getLocalAPIAccess | macOS 为 admin 组 0640，其他系统为零值；覆盖数据目录时为零值 | 与预计一致 | Pass | TestGetLocalAPIAccessOpensFileToAdminGroupOnlyOnMacOSSystemDirectory、TestDefaultOptionsUsesEnvironmentOverrides |
+| LA-022 | P0 | 本地接口可调用 ConnectionService | 假 ServiceNode，临时发现文件 | 带令牌调用 ConnectDevice（device_id 为空；设备不存在）；错误令牌调用 | 空 device_id 为 `InvalidArgument`，设备不存在为 `Unavailable`，错误令牌为 `Unauthenticated` | 与预计一致 | Pass | TestRunLocalAPIServesConnectionServiceWithSharedToken |
+| LA-023 | P0 | ConnectionService 无令牌被拒绝 | 同上 | 不带 Authorization 头 POST ConnectDevice | HTTP 401 | 与预计一致 | Pass | TestRunLocalAPIRejectsConnectionServiceWithoutToken |
+| LA-024 | P0 | 本机状态与对端链路返回 device_id | 节点状态 DeviceID 为 nodeself123；链路 DeviceID 为 nodehome456 与空 | GetLocalStatus、ListPeerLinks | node.device_id 与第一条链路 device_id 对应填充，空值保持为空 | 与预计一致 | Pass | TestGetLocalStatusReportsNodeSwitchAndActiveSession、TestListPeerLinksConvertsLinks |

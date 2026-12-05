@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package daemon
 
@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,10 +40,40 @@ type fakeServiceNode struct {
 	*fakeTailnetNode
 	listenErr error
 	listener  net.Listener
+
+	statusMu sync.Mutex
+	status   *tailnet.NodeStatus
 }
 
 func (node *fakeServiceNode) GetStatus(_ context.Context) (tailnet.NodeStatus, error) {
-	return tailnet.NodeStatus{State: tailnet.LoginStateRunning, Hostname: "work-mac"}, nil
+	node.statusMu.Lock()
+	defer node.statusMu.Unlock()
+
+	if node.status != nil {
+		return *node.status, nil
+	}
+
+	return tailnet.NodeStatus{State: tailnet.LoginStateRunning, DeviceID: "node-self", Hostname: "work-mac"}, nil
+}
+
+// setStatus 设置 GetStatus 返回的节点状态。
+func (node *fakeServiceNode) setStatus(status tailnet.NodeStatus) {
+	node.statusMu.Lock()
+	defer node.statusMu.Unlock()
+
+	node.status = &status
+}
+
+func (node *fakeServiceNode) FindPeer(_ context.Context, _ string) (tailnet.PeerInfo, error) {
+	return tailnet.PeerInfo{}, tailnet.ErrPeerNotFound
+}
+
+func (node *fakeServiceNode) Dial(_ context.Context, _ string, _ string) (net.Conn, error) {
+	return nil, errors.New("测试节点不支持拨号")
+}
+
+func (node *fakeServiceNode) ListenPacket(_ string, _ string) (net.PacketConn, error) {
+	return nil, errors.New("测试节点不支持监听 UDP")
 }
 
 func (node *fakeServiceNode) Login(_ context.Context) error {
@@ -62,9 +94,24 @@ func (node *fakeServiceNode) Listen(_ string, _ string) (net.Listener, error) {
 	}
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
+
+	node.statusMu.Lock()
 	node.listener = listener
+	node.statusMu.Unlock()
 
 	return listener, err
+}
+
+// getListenURL 返回 tailnet 接口监听地址对应的 HTTP 地址，尚未监听时返回空串。
+func (node *fakeServiceNode) getListenURL() string {
+	node.statusMu.Lock()
+	defer node.statusMu.Unlock()
+
+	if node.listener == nil {
+		return ""
+	}
+
+	return "http://" + node.listener.Addr().String()
 }
 
 func newServiceOptions(node *fakeServiceNode, discoveryPath string, remoteAddress string) Options {
@@ -143,6 +190,52 @@ func TestRunStartsLocalAndRemoteAPIs(t *testing.T) {
 	_, statErr := os.Stat(discoveryPath)
 	assert.True(t, os.IsNotExist(statErr), "退出后应删除发现文件")
 	assert.Equal(t, 1, node.getStopCount())
+}
+
+func TestRunLocalAPIServesConnectionServiceWithSharedToken(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), "")
+	options.ConnectionStatePath = filepath.Join(t.TempDir(), "connections.json")
+	_, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	discovery, err := localapi.ReadDiscovery(options.LocalAPIDiscoveryPath)
+	require.NoError(t, err)
+
+	connectionClient := localapi.NewConnectionClient(nil, discovery)
+	_, err = connectionClient.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{DeviceId: "unknown-device"}))
+	assert.Equal(t, connect.CodeUnavailable, connect.CodeOf(err), "带令牌应进入 ConnectionService，找不到设备返回 Unavailable")
+
+	_, err = connectionClient.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	wrongClient := localapi.NewConnectionClient(nil, localapi.Discovery{Address: discovery.Address, Token: "wrong"})
+	_, err = wrongClient.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{DeviceId: "unknown-device"}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestRunLocalAPIRejectsConnectionServiceWithoutToken(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), "")
+	_, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	discovery, err := localapi.ReadDiscovery(options.LocalAPIDiscoveryPath)
+	require.NoError(t, err)
+
+	procedure := desklinkv1connect.ConnectionServiceConnectDeviceProcedure
+	request, err := http.NewRequest(http.MethodPost, "http://"+discovery.Address+procedure, strings.NewReader("{}"))
+	require.NoError(t, err)
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := http.DefaultClient.Do(request)
+	require.NoError(t, err)
+
+	defer func() {
+		_ = response.Body.Close()
+	}()
+
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
 }
 
 func TestRunSkipsAPIsWhenAddressesAreEmpty(t *testing.T) {

@@ -97,6 +97,9 @@
 
 轮询中 `ListPendingPairings` 的瞬时错误不立即返回，继续重试直到出现请求或超时。
 
+## daemon 接入
+daemon 在配置了 `DESKLINK_SUNSHINE_BIN` 时用 `pairing.NewSubmitter(clientSource, pairing.Options{})` 创建提交器并注入 `remoteapi.Dependencies.Pairing`，`clientSource` 每次从当前 Sunshine 实例取客户端。Sunshine 创建或启动失败时 `clientSource` 返回错误，提交器返回 `ErrSunshineUnavailable`，接口映射为 `Unavailable`。接口错误码映射：`ErrPairingTimeout` 为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 为 `InvalidArgument`，其余为 `Unavailable`，详见 docs/modules/proto/remote-api.md。没有配置 Sunshine 二进制时不注入提交器。
+
 ## 测试
 - 用例文档：`test_cases/host-service/unit/pairing_test_cases.md`
 - 测试代码：`apps/host-service/internal/pairing/pairing_test.go`，用假 Sunshine 客户端与毫秒级超时，不等待真实 30 秒。

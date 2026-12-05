@@ -1,11 +1,12 @@
 // 被控端会话的创建、令牌校验、租约回收与结束，同一时刻只允许一个会话
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 // Package session 管理被控端的当前会话与会话令牌。
 package session
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -48,6 +49,7 @@ type Manager struct {
 	lastSeenAt    time.Time
 	leaseDuration time.Duration
 	now           func() time.Time
+	endHandler    func(Session)
 }
 
 // NewManager 创建没有会话的管理器，租约时间为 DefaultLeaseDuration。
@@ -68,13 +70,47 @@ func (manager *Manager) GetLeaseDuration() time.Duration {
 	return manager.leaseDuration
 }
 
-// Open 创建新会话。
-// 已有会话时，同一 client_id 且来源主机相同视为同一设备重连并替换旧会话，否则返回 ErrSessionActive。
-func (manager *Manager) Open(clientID string, clientName string, peerHost string) (Session, error) {
+// SetEndHandler 设置会话结束处理函数，End、租约过期回收各调用一次，同一设备重连替换旧会话不调用。
+// 处理函数在锁外由触发结束的调用方同步执行，传 nil 取消。
+func (manager *Manager) SetEndHandler(handler func(Session)) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
-	manager.expireLocked()
+	manager.endHandler = handler
+}
+
+// RunExpiryCheck 每隔 interval 回收一次已过租约的会话，阻塞到 ctx 取消，interval 小于等于 0 时直接返回。
+func (manager *Manager) RunExpiryCheck(ctx context.Context, interval time.Duration) {
+	if interval <= 0 {
+		return
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			manager.GetActive()
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// Open 创建新会话。
+// 已有会话时，同一 client_id 且来源主机相同视为同一设备重连并替换旧会话，否则返回 ErrSessionActive。
+func (manager *Manager) Open(clientID string, clientName string, peerHost string) (Session, error) {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	ended = manager.expireLocked(ended)
 
 	if manager.current != nil && !isSameDevice(*manager.current, clientID, peerHost) {
 		return Session{}, ErrSessionActive
@@ -109,10 +145,16 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 
 // ValidateToken 用常量时间比较校验令牌，通过时返回对应会话并续约，已过租约的会话先回收。
 func (manager *Manager) ValidateToken(token string) (Session, bool) {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
-	manager.expireLocked()
+	ended = manager.expireLocked(ended)
 
 	if manager.current == nil || token == "" {
 		return Session{}, false
@@ -129,10 +171,16 @@ func (manager *Manager) ValidateToken(token string) (Session, bool) {
 
 // GetActive 返回当前会话，没有会话或已过租约时第二个返回值为 false，不续约。
 func (manager *Manager) GetActive() (Session, bool) {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
-	manager.expireLocked()
+	ended = manager.expireLocked(ended)
 
 	if manager.current == nil {
 		return Session{}, false
@@ -143,15 +191,22 @@ func (manager *Manager) GetActive() (Session, bool) {
 
 // End 结束指定会话并使令牌失效，编号与当前会话不符时返回 ErrSessionNotFound。
 func (manager *Manager) End(sessionID string) error {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
-	manager.expireLocked()
+	ended = manager.expireLocked(ended)
 
 	if manager.current == nil || manager.current.ID != sessionID {
 		return ErrSessionNotFound
 	}
 
+	ended = append(ended, *manager.current)
 	manager.clearCurrentLocked()
 
 	return nil
@@ -160,10 +215,16 @@ func (manager *Manager) End(sessionID string) error {
 // WatchEnd 返回指定会话结束时关闭的通道，会话已结束或不是当前会话时返回已关闭的通道。
 // 回收过期租约发生在下一次访问时，监听方需要定期调用 GetActive 触发回收。
 func (manager *Manager) WatchEnd(sessionID string) <-chan struct{} {
+	var endedSessions []Session
+
+	defer func() {
+		manager.notifyEnded(endedSessions)
+	}()
+
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
-	manager.expireLocked()
+	endedSessions = manager.expireLocked(endedSessions)
 
 	if manager.current != nil && manager.current.ID == sessionID {
 		return manager.currentEnded
@@ -175,14 +236,38 @@ func (manager *Manager) WatchEnd(sessionID string) <-chan struct{} {
 	return ended
 }
 
-// expireLocked 回收已过租约的会话，调用方必须持有锁。
-func (manager *Manager) expireLocked() {
+// expireLocked 回收已过租约的会话并把它追加到 ended 后返回，调用方必须持有锁。
+func (manager *Manager) expireLocked(ended []Session) []Session {
 	if manager.current == nil {
+		return ended
+	}
+
+	if manager.now().Sub(manager.lastSeenAt) <= manager.leaseDuration {
+		return ended
+	}
+
+	ended = append(ended, *manager.current)
+	manager.clearCurrentLocked()
+
+	return ended
+}
+
+// notifyEnded 在锁外对每个已结束的会话调用一次结束处理函数。
+func (manager *Manager) notifyEnded(ended []Session) {
+	if len(ended) == 0 {
 		return
 	}
 
-	if manager.now().Sub(manager.lastSeenAt) > manager.leaseDuration {
-		manager.clearCurrentLocked()
+	manager.mu.Lock()
+	handler := manager.endHandler
+	manager.mu.Unlock()
+
+	if handler == nil {
+		return
+	}
+
+	for _, endedSession := range ended {
+		handler(endedSession)
 	}
 }
 
