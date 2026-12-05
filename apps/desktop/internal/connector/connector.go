@@ -152,6 +152,9 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, report
 		reportStage(report, StagePairing)
 
 		if err := connector.pair(ctx, deviceID, address, response.Msg.GetPairingPin()); err != nil {
+			// 服务端可能已在 PIN 被接受后写入 is_paired，配对失败必须回滚，否则下次连接会跳过配对。
+			_ = forgetPairing(context.WithoutCancel(ctx), connector.client, deviceID)
+
 			return nil, connector.abort(ctx, deviceID, deviceName, StagePairing, err)
 		}
 	}
@@ -231,6 +234,20 @@ func endConnection(ctx context.Context, client desklinkv1connect.ConnectionServi
 
 	if err != nil {
 		return fmt.Errorf("结束连接失败: %w", err)
+	}
+
+	return nil
+}
+
+// forgetPairing 调用 ForgetPairing 把服务端的配对记录回滚为未配对，返回调用错误。
+func forgetPairing(ctx context.Context, client desklinkv1connect.ConnectionServiceClient, deviceID string) error {
+	forgetCtx, cancel := context.WithTimeout(ctx, endConnectionTimeout)
+	defer cancel()
+
+	_, err := client.ForgetPairing(forgetCtx, connect.NewRequest(&desklinkv1.ForgetPairingRequest{DeviceId: deviceID}))
+
+	if err != nil {
+		return fmt.Errorf("回滚配对记录失败: %w", err)
 	}
 
 	return nil

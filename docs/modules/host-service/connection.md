@@ -122,6 +122,7 @@
 3. 没有可用 PIN（例如连接后调用了 ForgetPairing）返回 `FailedPrecondition`，需要重新连接。
 4. 以 `PairingTimeout` 为上限调用远端 `SubmitPairingPin(session_id, pin, client_name)`，会话令牌放请求头 `x-desklink-session-token`；连接在等待期间被结束时立即中止并返回 `FailedPrecondition`。
 5. 成功后保存 `is_paired=true` 并清除内存中的 PIN；保存失败只记录日志，不影响本次结果。
+6. `is_paired` 在被控端接受 PIN 后即写入，此时控制端的 Moonlight 配对可能尚未成功；Moonlight 配对失败、超时或调用方取消时，控制端 `Connector` 先调用 `ForgetPairing` 把记录回滚为 false，再调用 `EndConnection`，否则下次 `ConnectDevice` 会因 `is_paired=true` 跳过配对而无法串流。
 
 ### 异常与错误码
 | 触发条件 | connect 错误码 | ConnectFailure.reason |

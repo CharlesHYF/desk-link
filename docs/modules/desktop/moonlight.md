@@ -110,7 +110,8 @@ Connect
   +-- is_paired == false ?
   |     +-- report(Pairing)
   |     +-- 并发: Moonlight pair 与 PairDevice (上限 70 秒)
-  |           二者都成功才继续, 任一失败取消另一方 --> EndConnection, 返回 ConnectError
+  |           二者都成功才继续, 任一失败(含超时与调用方取消)取消另一方
+  |           --> ForgetPairing(回滚 is_paired) --> EndConnection, 返回 ConnectError
   |
   +-- report(StartStream)
   +-- Stream(address, "Desktop") --失败--> EndConnection, 返回 ConnectError
@@ -182,6 +183,7 @@ desklink-connect -device <device_id> [-discovery <local-api.json 路径>] [-forg
 [3/4] 配对            PairDevice  <--- 并发, 上限 70 秒 --->  moonlight pair <address> --pin <pin>
                       |                                       |
                       +-- 二者都成功才继续, 任一失败取消另一方, pair 命令随之结束
+                      +-- 配对失败或取消: 先 ForgetPairing 回滚 is_paired, 再 EndConnection
                       |
 [4/4] 启动画面        |                                       moonlight stream <address> Desktop
                       |                                       |

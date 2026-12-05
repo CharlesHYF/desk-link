@@ -38,6 +38,12 @@ type fakeClient struct {
 	pairCallCount   int
 	endCallCount    int
 	endDeviceIDs    []string
+	forgetError     error
+	forgetCallCount int
+	forgetDeviceIDs []string
+
+	// forgetCanceledCount 记录收到时 ctx 已取消的 ForgetPairing 调用次数。
+	forgetCanceledCount int
 }
 
 func (fake *fakeClient) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
@@ -86,6 +92,23 @@ func (fake *fakeClient) EndConnection(ctx context.Context, request *connect.Requ
 }
 
 func (fake *fakeClient) ForgetPairing(ctx context.Context, request *connect.Request[desklinkv1.ForgetPairingRequest]) (*connect.Response[desklinkv1.ForgetPairingResponse], error) {
+	fake.mutex.Lock()
+	fake.forgetCallCount++
+	fake.forgetDeviceIDs = append(fake.forgetDeviceIDs, request.Msg.GetDeviceId())
+	fake.mutex.Unlock()
+
+	if ctxError := ctx.Err(); ctxError != nil {
+		fake.mutex.Lock()
+		fake.forgetCanceledCount++
+		fake.mutex.Unlock()
+
+		return nil, ctxError
+	}
+
+	if fake.forgetError != nil {
+		return nil, fake.forgetError
+	}
+
 	return connect.NewResponse(&desklinkv1.ForgetPairingResponse{}), nil
 }
 
@@ -94,6 +117,27 @@ func (fake *fakeClient) getEndCallCount() int {
 	defer fake.mutex.Unlock()
 
 	return fake.endCallCount
+}
+
+func (fake *fakeClient) getForgetCallCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.forgetCallCount
+}
+
+func (fake *fakeClient) getForgetCanceledCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.forgetCanceledCount
+}
+
+func (fake *fakeClient) getForgetDeviceIDs() []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return append([]string(nil), fake.forgetDeviceIDs...)
 }
 
 func (fake *fakeClient) getPairCallCount() int {
@@ -270,6 +314,7 @@ func TestConnectSkipsPairingWhenAlreadyPaired(t *testing.T) {
 	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StageStartStream}, readStages())
 	assert.Zero(t, runner.pairCallCount)
 	assert.Zero(t, client.getPairCallCount())
+	assert.Zero(t, client.getForgetCallCount())
 }
 
 func TestConnectAcceptsNilReporter(t *testing.T) {
@@ -747,6 +792,87 @@ func TestConnectEndsConnectionWhenPairDeviceSucceedsButMoonlightPairFails(t *tes
 	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing}, readStages())
 	assert.False(t, runner.getStreamCallSeen())
 	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, 1, client.getForgetCallCount())
+}
+
+func TestConnectForgetsPairingWhenPairDeviceSucceedsButMoonlightPairFails(t *testing.T) {
+	client := newUnpairedClient()
+	pairDeviceDone := make(chan struct{})
+	client.pairFunc = func(ctx context.Context) error {
+		close(pairDeviceDone)
+
+		return nil
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			<-pairDeviceDone
+
+			return moonlight.ErrPairFailed
+		},
+	}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	require.Nil(t, active)
+	require.Error(t, err)
+	assert.Equal(t, 1, client.getForgetCallCount())
+	assert.Equal(t, []string{testDeviceID}, client.getForgetDeviceIDs())
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.False(t, runner.getStreamCallSeen())
+}
+
+func TestConnectForgetsPairingWhenContextCanceledDuringPairing(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	client := newUnpairedClient()
+	client.pairFunc = func(pairCtx context.Context) error {
+		<-pairCtx.Done()
+
+		return pairCtx.Err()
+	}
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(pairCtx context.Context) error {
+			cancel()
+			<-pairCtx.Done()
+
+			return pairCtx.Err()
+		},
+	}
+
+	active, err := New(client, runner).Connect(ctx, testDeviceID, nil)
+
+	require.Nil(t, active)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, 1, client.getForgetCallCount())
+	assert.Zero(t, client.getForgetCanceledCount())
+	assert.Equal(t, []string{testDeviceID}, client.getForgetDeviceIDs())
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.False(t, runner.getStreamCallSeen())
+}
+
+func TestConnectKeepsPairingErrorWhenForgetPairingFails(t *testing.T) {
+	client := newUnpairedClient()
+	client.forgetError = errors.New("回滚失败")
+	runner := &fakeRunner{
+		handle: newFakeHandle(),
+		pairFunc: func(ctx context.Context) error {
+			return moonlight.ErrPairFailed
+		},
+	}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StagePairing, connectError.Stage)
+	assert.Equal(t, ReasonPairingFailed, connectError.Reason)
+	assert.ErrorIs(t, err, moonlight.ErrPairFailed)
+	assert.NotContains(t, err.Error(), "回滚失败")
+	assert.Equal(t, 1, client.getForgetCallCount())
+	assert.Equal(t, 1, client.getEndCallCount())
 }
 
 func TestConnectEndsConnectionWithoutRepairingWhenStreamFailsAfterPairing(t *testing.T) {
@@ -766,6 +892,7 @@ func TestConnectEndsConnectionWithoutRepairingWhenStreamFailsAfterPairing(t *tes
 	assert.Equal(t, 1, runner.pairCallCount)
 	assert.Equal(t, 1, client.getPairCallCount())
 	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Zero(t, client.getForgetCallCount())
 }
 
 func TestWaitEndsConnectionWhenMoonlightCrashesDuringStream(t *testing.T) {
