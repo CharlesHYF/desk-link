@@ -62,6 +62,11 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	// 在返回响应前记录已有待配对请求，控制端收到响应后才会启动 Moonlight 配对。
+	if service.pairing != nil {
+		service.pairing.RecordExistingPairings(ctx, opened.ID)
+	}
+
 	return connect.NewResponse(&desklinkv1.RequestSessionResponse{
 		SessionId:              opened.ID,
 		SessionToken:           opened.Token,
@@ -91,7 +96,7 @@ func (service *sessionService) SubmitPairingPin(ctx context.Context, request *co
 		return nil, newUnimplementedError("自动配对")
 	}
 
-	if err := service.pairing.SubmitPairingPin(ctx, message.GetPin(), clientName); err != nil {
+	if err := service.pairing.SubmitPairingPin(ctx, message.GetSessionId(), message.GetPin(), clientName); err != nil {
 		return nil, convertPairingError(err)
 	}
 

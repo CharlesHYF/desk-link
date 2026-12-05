@@ -43,7 +43,9 @@ type CredentialVerifier interface {
 
 // PairingSubmitter 把 PIN 与客户端名提交给本机 Sunshine，未接入时返回未实现。
 type PairingSubmitter interface {
-	SubmitPairingPin(ctx context.Context, pin string, clientName string) error
+	// RecordExistingPairings 在申请会话时记录 Sunshine 里已有的待配对请求，失败时不返回错误。
+	RecordExistingPairings(ctx context.Context, sessionID string)
+	SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string) error
 }
 
 // CertificateSource 提供本机 Sunshine 证书的指纹，未接入或读取失败时申请会话的响应不带指纹。

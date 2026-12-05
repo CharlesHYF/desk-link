@@ -238,6 +238,46 @@ func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testi
 	requireCode(t, err, connect.CodeUnimplemented)
 }
 
+func TestRequestSessionRecordsExistingPairingsBeforeResponse(t *testing.T) {
+	env := newTestEnv(t, true)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, env.pairing.recordCount)
+	assert.Equal(t, response.Msg.GetSessionId(), env.pairing.recordedSessionID)
+}
+
+func TestRequestSessionSkipsRecordWhenRejected(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	requireCode(t, err, connect.CodePermissionDenied)
+	assert.Zero(t, env.pairing.recordCount)
+}
+
+func TestRequestSessionSucceedsWithoutPairingSubmitter(t *testing.T) {
+	env := newTestEnv(t, false)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, response.Msg.GetSessionId())
+	assert.Zero(t, env.pairing.recordCount)
+}
+
+func TestSubmitPairingPinForwardsSessionID(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, sessionID, env.pairing.lastSessionID)
+}
+
 func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
 	env := newTestEnv(t, true)
 	sessionID, token := env.openSession(t)

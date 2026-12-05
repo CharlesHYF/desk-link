@@ -83,10 +83,21 @@ type fakeSunshineAPI struct {
 	mutex      sync.Mutex
 	closeErr   error
 	closeCount int
+	listCount  int
 	submits    []sunshine.SubmitPinRequest
 }
 
+// ListPendingPairings 第一次查询（申请会话时记录基线）返回空，之后返回一个新出现的待配对请求。
 func (api *fakeSunshineAPI) ListPendingPairings(_ context.Context) ([]sunshine.PendingPairing, error) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.listCount++
+
+	if api.listCount == 1 {
+		return nil, nil
+	}
+
 	return []sunshine.PendingPairing{{PairingID: "pair-1", Name: "Control Mac"}}, nil
 }
 

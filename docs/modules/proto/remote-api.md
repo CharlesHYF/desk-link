@@ -122,6 +122,8 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | sunshine_base_port | uint32 | Sunshine 标准基准端口 47989，控制端据此推导 tailnet 地址上的标准端口组 |
 | certificate_fingerprint | string | Sunshine 证书 DER 的 SHA-256，小写十六进制且没有分隔符；没有配置 Sunshine、Sunshine 没有运行或读取证书失败时为空，不影响会话申请 |
 
+创建会话成功后、返回响应前，已接入配对提交器时调用 `RecordExistingPairings` 记录 Sunshine 里已有的待配对请求，作为该会话的基线供 `SubmitPairingPin` 区分新旧请求；查询失败只记录日志，不影响会话申请，最多多等 2 秒。
+
 ### 业务流程
 ```ascii
 RequestSession
@@ -162,7 +164,7 @@ RequestSession
 
 ## SubmitPairingPin
 ### 功能描述
-控制端把自己生成的 4 位 PIN 与客户端名交给被控端，由被控端代为提交给本机 Sunshine（PRD 3.4 第 2 步）。配对串行化与 30 秒超时由提交器实现（见 docs/modules/host-service/pairing.md），daemon 配置了 Sunshine 二进制时用 `pairing.NewSubmitter` 注入；没有配置时保持未接入，返回 `Unimplemented`。
+控制端把自己生成的 4 位 PIN 与客户端名交给被控端，由被控端代为提交给本机 Sunshine（PRD 3.4 第 2 步）。配对串行化与 30 秒超时由提交器实现（见 docs/modules/host-service/pairing.md），daemon 配置了 Sunshine 二进制时用 `pairing.NewSubmitter` 注入；没有配置时保持未接入，返回 `Unimplemented`。提交器把 `session_id` 对应的基线之后新出现的待配对请求作为提交对象，不会把 PIN 提交给申请会话之前就存在的旧请求。
 
 ### 接口信息
 | 项 | 值 |

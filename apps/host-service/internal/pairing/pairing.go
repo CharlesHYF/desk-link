@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
@@ -26,6 +28,9 @@ const maxSubmittedCount = 64
 
 // pinLength 是 Sunshine 要求的 PIN 位数。
 const pinLength = 4
+
+// baselineQueryTimeout 是申请会话时查询已有待配对请求的超时，Sunshine 无响应时不能拖住 RequestSession。
+const baselineQueryTimeout = 2 * time.Second
 
 // ErrPairingTimeout 表示在超时内没有出现待配对请求或提交没有完成。
 var ErrPairingTimeout = errors.New("等待配对超时")
@@ -62,6 +67,11 @@ type Submitter struct {
 	lock           chan struct{}
 	submittedOrder []string
 	submittedSet   map[string]struct{}
+	// baselineLock 只保护下面两个基线字段，不占用配对锁，申请会话不等待正在进行的配对。
+	baselineLock sync.Mutex
+	// baselineSessionID 是最近一次记录基线的会话，baselineIDs 为 nil 表示该会话基线缺失。
+	baselineSessionID string
+	baselineIDs       map[string]struct{}
 }
 
 // NewSubmitter 创建提交器，Options 中小于等于 0 的字段取默认值。
@@ -85,9 +95,34 @@ func NewSubmitter(source ClientSource, options Options) *Submitter {
 	}
 }
 
-// SubmitPairingPin 在配对锁内等待 Sunshine 出现待配对请求并提交 PIN。
+// RecordExistingPairings 在申请会话时记录 Sunshine 里已有的 pairing_id 作为该会话的基线。
+// 获取客户端或查询失败时该会话基线缺失，只记录日志，不向调用方返回错误。
+func (submitter *Submitter) RecordExistingPairings(ctx context.Context, sessionID string) {
+	client, err := submitter.getClient()
+	if err != nil {
+		submitter.saveBaseline(sessionID, nil)
+		slog.Warn("获取 Sunshine 客户端失败，该会话基线缺失", "session_id", sessionID, "error", err)
+
+		return
+	}
+
+	queryCtx, cancel := context.WithTimeout(ctx, baselineQueryTimeout)
+	defer cancel()
+
+	pairings, err := client.ListPendingPairings(queryCtx)
+	if err != nil {
+		submitter.saveBaseline(sessionID, nil)
+		slog.Warn("查询已有待配对请求失败，该会话基线缺失", "session_id", sessionID, "error", err)
+
+		return
+	}
+
+	submitter.saveBaseline(sessionID, buildPairingIDSet(pairings))
+}
+
+// SubmitPairingPin 在配对锁内等待该会话之后新出现的待配对请求并提交 PIN。
 // 排队等锁只受 ctx 约束，拿到锁后才开始超时计时。
-func (submitter *Submitter) SubmitPairingPin(ctx context.Context, pin string, clientName string) error {
+func (submitter *Submitter) SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string) error {
 	name, err := validateRequest(pin, clientName)
 	if err != nil {
 		return err
@@ -107,7 +142,9 @@ func (submitter *Submitter) SubmitPairingPin(ctx context.Context, pin string, cl
 		return err
 	}
 
-	pairingID, err := submitter.pollPendingPairing(ctx, pairCtx, client)
+	baseline := submitter.getBaseline(sessionID)
+
+	pairingID, err := submitter.pollPendingPairing(ctx, pairCtx, client, baseline)
 	if err != nil {
 		return err
 	}
@@ -123,6 +160,8 @@ func (submitter *Submitter) SubmitPairingPin(ctx context.Context, pin string, cl
 	if err != nil {
 		return submitter.buildSubmitError(ctx, pairCtx, err)
 	}
+
+	submitter.clearBaseline(sessionID)
 
 	return nil
 }
@@ -185,17 +224,20 @@ func (submitter *Submitter) getClient() (SunshineClient, error) {
 	return client, nil
 }
 
-// pollPendingPairing 按间隔查询待配对请求，返回列表中最后一个未提交过的 pairing_id。
-// 查询出错时继续重试，直到出现请求、超时或调用方取消。
-func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx context.Context, client SunshineClient) (string, error) {
+// pollPendingPairing 按间隔查询待配对请求，返回基线之后新出现且未提交过的最后一个 pairing_id。
+// baseline 为 nil 表示基线缺失，此时把第一次成功查询的结果作为基线，查询出错时继续重试。
+func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx context.Context, client SunshineClient, baseline map[string]struct{}) (string, error) {
 	var lastListErr error
 
 	for {
 		pairings, err := client.ListPendingPairings(pairCtx)
-		if err != nil {
+		switch {
+		case err != nil:
 			lastListErr = err
-		} else {
-			pairingID := submitter.pickPairingID(pairings)
+		case baseline == nil:
+			baseline = buildPairingIDSet(pairings)
+		default:
+			pairingID := submitter.pickPairingID(pairings, baseline)
 			if pairingID != "" {
 				return pairingID, nil
 			}
@@ -209,11 +251,16 @@ func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx cont
 	}
 }
 
-// pickPairingID 取列表中最后一个未提交过的 pairing_id，没有时返回空串。
-func (submitter *Submitter) pickPairingID(pairings []sunshine.PendingPairing) string {
+// pickPairingID 取列表中最后一个不在基线且未提交过的 pairing_id，没有时返回空串。
+func (submitter *Submitter) pickPairingID(pairings []sunshine.PendingPairing, baseline map[string]struct{}) string {
 	for index := len(pairings) - 1; index >= 0; index-- {
 		pairingID := pairings[index].PairingID
 		if pairingID == "" {
+			continue
+		}
+
+		_, isExisting := baseline[pairingID]
+		if isExisting {
 			continue
 		}
 
@@ -226,6 +273,55 @@ func (submitter *Submitter) pickPairingID(pairings []sunshine.PendingPairing) st
 	}
 
 	return ""
+}
+
+// buildPairingIDSet 汇总列表中非空的 pairing_id，列表为空时返回空集合而不是 nil。
+func buildPairingIDSet(pairings []sunshine.PendingPairing) map[string]struct{} {
+	pairingIDs := make(map[string]struct{}, len(pairings))
+
+	for _, pending := range pairings {
+		if pending.PairingID == "" {
+			continue
+		}
+
+		pairingIDs[pending.PairingID] = struct{}{}
+	}
+
+	return pairingIDs
+}
+
+// saveBaseline 保存该会话的基线并覆盖旧会话的基线，baselineIDs 传 nil 表示基线缺失。
+func (submitter *Submitter) saveBaseline(sessionID string, baselineIDs map[string]struct{}) {
+	submitter.baselineLock.Lock()
+	defer submitter.baselineLock.Unlock()
+
+	submitter.baselineSessionID = sessionID
+	submitter.baselineIDs = baselineIDs
+}
+
+// getBaseline 读取该会话的基线，会话不匹配或基线缺失时返回 nil。
+func (submitter *Submitter) getBaseline(sessionID string) map[string]struct{} {
+	submitter.baselineLock.Lock()
+	defer submitter.baselineLock.Unlock()
+
+	if submitter.baselineSessionID != sessionID {
+		return nil
+	}
+
+	return submitter.baselineIDs
+}
+
+// clearBaseline 清除该会话的基线，保存的是其他会话的基线时保持不变。
+func (submitter *Submitter) clearBaseline(sessionID string) {
+	submitter.baselineLock.Lock()
+	defer submitter.baselineLock.Unlock()
+
+	if submitter.baselineSessionID != sessionID {
+		return
+	}
+
+	submitter.baselineSessionID = ""
+	submitter.baselineIDs = nil
 }
 
 // recordSubmitted 记录已提交的 pairing_id，超过上限时丢弃最早的一个。

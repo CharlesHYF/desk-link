@@ -64,14 +64,23 @@ func (credentials *fakeCredentials) VerifyCredential(_ context.Context, method d
 	return credentials.result
 }
 
-// fakePairing 记录提交的 PIN。
+// fakePairing 记录基线记录与提交的 PIN。
 type fakePairing struct {
-	result     error
-	lastPin    string
-	lastClient string
+	result            error
+	recordedSessionID string
+	recordCount       int
+	lastSessionID     string
+	lastPin           string
+	lastClient        string
 }
 
-func (pairing *fakePairing) SubmitPairingPin(_ context.Context, pin string, clientName string) error {
+func (pairing *fakePairing) RecordExistingPairings(_ context.Context, sessionID string) {
+	pairing.recordedSessionID = sessionID
+	pairing.recordCount++
+}
+
+func (pairing *fakePairing) SubmitPairingPin(_ context.Context, sessionID string, pin string, clientName string) error {
+	pairing.lastSessionID = sessionID
 	pairing.lastPin = pin
 	pairing.lastClient = clientName
 
