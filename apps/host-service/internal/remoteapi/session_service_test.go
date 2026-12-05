@@ -1,17 +1,19 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package remoteapi
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -91,6 +93,43 @@ func TestRequestSessionRejectsSecondSessionWithActiveClientName(t *testing.T) {
 
 	requireCode(t, err, connect.CodeAborted)
 	assert.Contains(t, err.Error(), "home-pc")
+
+	var connectErr *connect.Error
+
+	require.True(t, errors.As(err, &connectErr))
+	require.Len(t, connectErr.Details(), 1)
+
+	value, err := connectErr.Details()[0].Value()
+	require.NoError(t, err)
+
+	busyDetail, isBusyDetail := value.(*desklinkv1.SessionBusyDetail)
+	require.True(t, isBusyDetail, "详情类型应为 SessionBusyDetail")
+	assert.Equal(t, "home-pc", busyDetail.GetActiveClientName())
+}
+
+func TestRequestSessionFillsCertificateFingerprint(t *testing.T) {
+	env := newTestEnv(t, true)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, testFingerprint, response.Msg.GetCertificateFingerprint())
+}
+
+func TestRequestSessionLeavesFingerprintEmptyWithoutSourceOrOnError(t *testing.T) {
+	withoutSource := newTestEnv(t, false)
+
+	response, err := withoutSource.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+	assert.Empty(t, response.Msg.GetCertificateFingerprint())
+
+	failing := newTestEnv(t, true)
+	failing.certificate.err = errors.New("证书文件不存在")
+	failing.certificate.fingerprint = testFingerprint
+
+	response, err = failing.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err, "指纹读取失败不应拒绝会话申请")
+	assert.Empty(t, response.Msg.GetCertificateFingerprint())
 }
 
 func TestRequestSessionSameDeviceReconnectReplacesAbandonedSession(t *testing.T) {
@@ -199,6 +238,46 @@ func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testi
 	requireCode(t, err, connect.CodeUnimplemented)
 }
 
+func TestRequestSessionRecordsExistingPairingsBeforeResponse(t *testing.T) {
+	env := newTestEnv(t, true)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, env.pairing.recordCount)
+	assert.Equal(t, response.Msg.GetSessionId(), env.pairing.recordedSessionID)
+}
+
+func TestRequestSessionSkipsRecordWhenRejected(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	requireCode(t, err, connect.CodePermissionDenied)
+	assert.Zero(t, env.pairing.recordCount)
+}
+
+func TestRequestSessionSucceedsWithoutPairingSubmitter(t *testing.T) {
+	env := newTestEnv(t, false)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, response.Msg.GetSessionId())
+	assert.Zero(t, env.pairing.recordCount)
+}
+
+func TestSubmitPairingPinForwardsSessionID(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, sessionID, env.pairing.lastSessionID)
+}
+
 func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
 	env := newTestEnv(t, true)
 	sessionID, token := env.openSession(t)
@@ -225,6 +304,31 @@ func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
 	env.pairing.result = errors.New("Sunshine 未启动")
 	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
 	requireCode(t, err, connect.CodeUnavailable)
+}
+
+func TestSubmitPairingPinMapsPairingErrors(t *testing.T) {
+	cases := []struct {
+		name       string
+		result     error
+		expectCode connect.Code
+	}{
+		{"超时", fmt.Errorf("%w: 30s 内没有出现待配对请求", pairing.ErrPairingTimeout), connect.CodeDeadlineExceeded},
+		{"参数不合法", fmt.Errorf("%w: 客户端名不能为空", pairing.ErrInvalidPairingRequest), connect.CodeInvalidArgument},
+		{"Sunshine 不可用", fmt.Errorf("%w: 未启动", pairing.ErrSunshineUnavailable), connect.CodeUnavailable},
+		{"其他错误", errors.New("连接被重置"), connect.CodeUnavailable},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			sessionID, token := env.openSession(t)
+			env.pairing.result = testCase.result
+
+			_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
+
+			requireCode(t, err, testCase.expectCode)
+		})
+	}
 }
 
 func TestSubmitPairingPinIsUnimplementedWithoutSubmitter(t *testing.T) {

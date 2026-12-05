@@ -1,6 +1,6 @@
 // 访问本机 Sunshine 的 serverinfo、配对 PIN 与已配对客户端接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package sunshine
 
@@ -291,6 +291,13 @@ func (client *Client) UnpairClient(ctx context.Context, uuid string) error {
 // UnpairAllClients 请求 POST /api/clients/unpair-all 忘记全部客户端。
 func (client *Client) UnpairAllClients(ctx context.Context) error {
 	_, err := client.callAdmin(ctx, http.MethodPost, "/api/clients/unpair-all", nil)
+
+	return err
+}
+
+// CloseApp 请求 POST /api/apps/close 结束正在进行的串流，没有串流时 Sunshine 也返回成功。
+func (client *Client) CloseApp(ctx context.Context) error {
+	_, err := client.callAdmin(ctx, http.MethodPost, "/api/apps/close", nil)
 
 	return err
 }

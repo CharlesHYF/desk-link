@@ -1,6 +1,6 @@
 // 内嵌 tsnet 节点的生命周期、登录登出与状态读取
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 // Package tailnet 封装 DeskLink 内嵌的 tsnet 节点，提供登录、同账号核验与对端链路类型。
 package tailnet
@@ -43,8 +43,10 @@ type Config struct {
 
 // NodeStatus 是节点当前状态的摘要。
 type NodeStatus struct {
-	State            LoginState
-	AuthURL          string
+	State   LoginState
+	AuthURL string
+	// DeviceID 是本机的 Tailscale StableNodeID，未登录时为空。
+	DeviceID         string
 	Hostname         string
 	DNSName          string
 	TailscaleIPs     []netip.Addr
@@ -201,6 +203,7 @@ func (node *Node) GetStatus(ctx context.Context) (NodeStatus, error) {
 		return result, nil
 	}
 
+	result.DeviceID = string(status.Self.ID)
 	result.Hostname = status.Self.HostName
 	result.DNSName = strings.TrimSuffix(status.Self.DNSName, ".")
 

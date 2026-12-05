@@ -1,6 +1,6 @@
 // 本地接口发现文件、请求校验与客户端的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package localapi
 
@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -274,4 +275,70 @@ func TestClientCarriesTokenOnStreamingCalls(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, stream.Receive())
 	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(stream.Err()))
+}
+
+// endConnectionService 是只实现 EndConnection 的最小服务，用于端到端验证连接客户端令牌。
+type endConnectionService struct {
+	desklinkv1connect.UnimplementedConnectionServiceHandler
+}
+
+func (service endConnectionService) EndConnection(_ context.Context, _ *connect.Request[desklinkv1.EndConnectionRequest]) (*connect.Response[desklinkv1.EndConnectionResponse], error) {
+	return connect.NewResponse(&desklinkv1.EndConnectionResponse{}), nil
+}
+
+func TestConnectionClientCarriesTokenToGuardedServer(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(endConnectionService{}))
+	server := httptest.NewServer(NewGuard(testToken, mux))
+	t.Cleanup(server.Close)
+
+	address := server.Listener.Addr().String()
+	client := NewConnectionClient(nil, Discovery{Address: address, Token: testToken})
+
+	_, err := client.EndConnection(context.Background(), connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: "nOffice1CNTRL"}))
+	require.NoError(t, err)
+
+	wrongClient := NewConnectionClient(nil, Discovery{Address: address, Token: "wrong"})
+	_, err = wrongClient.EndConnection(context.Background(), connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: "nOffice1CNTRL"}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	emptyTokenClient := NewConnectionClient(nil, Discovery{Address: address})
+	_, err = emptyTokenClient.EndConnection(context.Background(), connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: "nOffice1CNTRL"}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestConnectionClientRawRequestWithoutTokenIsRejectedWith401(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(endConnectionService{}))
+	server := httptest.NewServer(NewGuard(testToken, mux))
+	t.Cleanup(server.Close)
+
+	request, err := http.NewRequest(http.MethodPost, server.URL+desklinkv1connect.ConnectionServiceEndConnectionProcedure, strings.NewReader("{}"))
+	require.NoError(t, err)
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := http.DefaultClient.Do(request)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = response.Body.Close() })
+
+	assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+}
+
+func TestConnectionClientKeepsCustomHTTPClient(t *testing.T) {
+	var receivedAuthorization string
+
+	handler := http.NewServeMux()
+	handler.Handle(desklinkv1connect.NewConnectionServiceHandler(endConnectionService{}))
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		receivedAuthorization = request.Header.Get("Authorization")
+		handler.ServeHTTP(writer, request)
+	}))
+	t.Cleanup(server.Close)
+
+	client := NewConnectionClient(server.Client(), Discovery{Address: server.Listener.Addr().String(), Token: testToken})
+
+	_, err := client.EndConnection(context.Background(), connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: "nOffice1CNTRL"}))
+
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer "+testToken, receivedAuthorization)
 }

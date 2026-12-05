@@ -49,6 +49,19 @@
 | TN-043 | P0 | 关闭日志上传后不缓冲不上传 | 已调用 DisableLogUpload | 向 logtail 日志器写 2 条日志后 Shutdown | 缓冲区写入 0 次，日志服务器收到 0 个请求；去掉 Disable 时缓冲区写入 3 次 | 与预计一致 | Pass | TestDisableLogUploadStopsLogtailBuffering，已做对照验证 |
 | TN-044 | P0 | tsnet 用户日志过滤登录链接 | 已创建 slog 日志器 | 调用 newUserLogf 返回的函数，分别传入含链接与不含链接的消息 | 含链接的行被丢弃，普通行写入调试日志；日志器为 nil 不 panic | 与预计一致 | Pass | TestNewUserLogfDropsLinesWithURL、TestNewUserLogfAcceptsNilLogger、TestNewTSNetServerSetsUserLogf |
 | TN-045 | P0 | 真实后端不把登录链接写入日志 | testcontrol 要求登录，真实 NewTSNetNode 已启动 | 等到 AuthURL 出现后再等 6 秒覆盖一次重复打印，检查标准日志与 slog | 两处日志都不含 AuthURL；去掉 UserLogf 时标准日志含该链接 | 与预计一致 | Pass | TestTSNetBackendKeepsAuthURLOutOfLogs，已做对照验证 |
+| TN-046 | P0 | 未启动时拒绝拨号与监听 UDP | 节点未 Start | Dial、ListenPacket、FindPeer | 全部返回 ErrNotStarted | 与预计一致 | Pass | TestDialAndListenPacketRequireStartedNode、TestOperationsRequireStartedNode |
+| TN-047 | P0 | 后端不支持拨号 | 假后端未实现 Dial | Dial | ErrDialUnsupported | 与预计一致 | Pass | TestDialRejectsBackendWithoutDialSupport |
+| TN-048 | P1 | 后端不支持监听 UDP | 假后端未实现 ListenPacket | ListenPacket | ErrListenUnsupported | 与预计一致 | Pass | TestListenPacketRejectsBackendWithoutSupport |
+| TN-049 | P0 | 拨号与监听转调后端 | 支持传输的假后端 | Dial("tcp", "100.64.0.2:47989")、ListenPacket("udp", ":47998") | 后端收到相同的网络名与地址，返回其连接与 PacketConn | 与预计一致 | Pass | TestDialPassesArgumentsToBackend、TestListenPacketReturnsBackendPacketConn |
+| TN-050 | P1 | 拨号与监听 UDP 的后端错误 | 后端返回错误 | Dial、ListenPacket | 返回包装错误，errors.Is 命中原错误 | 与预计一致 | Pass | TestDialWrapsBackendError、TestListenPacketWrapsBackendError |
+| TN-051 | P0 | *Node 满足 ports.Transport | - | 编译期断言 `var _ ports.Transport = (*Node)(nil)`，真实后端实现 dialBackend 与 listenPacketBackend | 编译通过 | 与预计一致 | Pass | transport_test.go 顶部断言 |
+| TN-052 | P0 | FindPeer 命中在线对端 | 假后端含三台对端 | FindPeer("nOffice1CNTRL") | 返回设备 ID、短名、去点的 DNS 名、IPv4 地址、IsOnline 为 true | 与预计一致 | Pass | TestFindPeerReturnsOnlinePeer |
+| TN-053 | P0 | FindPeer 标记离线 | 同上 | FindPeer("nPhone1CNTRL") | 正常返回，IsOnline 为 false | 与预计一致 | Pass | TestFindPeerMarksOfflinePeer |
+| TN-054 | P0 | FindPeer 未命中 | 同上 | FindPeer("nMissingCNTRL")，以及本机自己的 ID | ErrPeerNotFound | 与预计一致 | Pass | TestFindPeerReturnsNotFoundForUnknownID、TestFindPeerDoesNotMatchSelf |
+| TN-055 | P0 | FindPeer 空 ID | 节点已启动 | FindPeer("")、FindPeer("   ") | ErrInvalidDeviceID | 与预计一致 | Pass | TestFindPeerRejectsEmptyID |
+| TN-056 | P0 | FindPeer 只取 IPv4 | 对端地址依次为 IPv6、两个 IPv4；另一对端只有 IPv6 | FindPeer | 前者取第一个 IPv4，后者 Address 为零值 | 与预计一致 | Pass | TestFindPeerPicksFirstIPv4Address |
+| TN-057 | P1 | FindPeer 读取状态失败 | 后端状态读取失败 | FindPeer | 返回包装错误 | 与预计一致 | Pass | TestFindPeerWrapsStatusError |
+| TN-058 | P0 | 设备 ID 填充 | Self 与对端带 StableNodeID | GetStatus、Refresh；未登录时 GetStatus | NodeStatus.DeviceID 为本机 ID，未登录为空；PeerLink.DeviceID 为各对端 ID | 与预计一致 | Pass | TestGetStatusWhenRunning、TestGetStatusWhenNeedsLogin、TestRefreshBuildsLinksSortedByName |
 
 ## 未覆盖
 - 真实 tsnet 后端的登录、WhoIs、ping 需要 Tailscale 账号与网络，单元测试不覆盖，实机验证见 docs/notes.md 待实测项。

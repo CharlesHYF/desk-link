@@ -1,6 +1,6 @@
 // 测试用 Sunshine 替身，由测试二进制自身按 Sunshine 命令行约定冒充
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package sunshine
 
@@ -177,10 +177,11 @@ func runFakeCredentials(mode string, settings map[string]string, credentialArgs 
 
 // fakeServer 保存替身的内存状态。
 type fakeServer struct {
-	mutex   sync.Mutex
-	state   fakeState
-	pinPath string
-	clients []PairedClient
+	mutex     sync.Mutex
+	state     fakeState
+	pinPath   string
+	closePath string
+	clients   []PairedClient
 }
 
 // serveFakeSunshine 在 bind_address 的 port 与 port+1 上提供 serverinfo 与管理接口，直到被结束。
@@ -202,8 +203,9 @@ func serveFakeSunshine(configFile string, settings map[string]string) int {
 	}
 
 	server := &fakeServer{
-		pinPath: filepath.Join(filepath.Dir(configFile), "fake-pins.jsonl"),
-		clients: []PairedClient{{Name: "Laptop", UUID: "uuid-1"}, {Name: "Phone", UUID: "uuid-2"}},
+		pinPath:   filepath.Join(filepath.Dir(configFile), "fake-pins.jsonl"),
+		closePath: filepath.Join(filepath.Dir(configFile), "fake-closes.log"),
+		clients:   []PairedClient{{Name: "Laptop", UUID: "uuid-1"}, {Name: "Phone", UUID: "uuid-2"}},
 	}
 
 	if err := json.Unmarshal(content, &server.state); err != nil {
@@ -244,6 +246,7 @@ func serveFakeSunshine(configFile string, settings map[string]string) int {
 	secureMux.HandleFunc("/api/clients/list", server.requireAuth(server.handleClientList))
 	secureMux.HandleFunc("/api/clients/unpair", server.requireAuth(server.handleUnpair))
 	secureMux.HandleFunc("/api/clients/unpair-all", server.requireAuth(server.handleUnpairAll))
+	secureMux.HandleFunc("/api/apps/close", server.requireAuth(server.handleCloseApp))
 
 	go func() {
 		_ = http.Serve(plainListener, plainMux)
@@ -367,6 +370,27 @@ func (server *fakeServer) handleUnpairAll(writer http.ResponseWriter, _ *http.Re
 	defer server.mutex.Unlock()
 
 	server.clients = nil
+
+	_, _ = fmt.Fprint(writer, `{"status":true}`)
+}
+
+// handleCloseApp 只接受 POST，并记录一次结束串流调用。
+func (server *fakeServer) handleCloseApp(writer http.ResponseWriter, request *http.Request) {
+	if request.Method != http.MethodPost {
+		http.Error(writer, "method not allowed", http.StatusMethodNotAllowed)
+
+		return
+	}
+
+	server.mutex.Lock()
+	defer server.mutex.Unlock()
+
+	file, err := os.OpenFile(server.closePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+
+	if err == nil {
+		_, _ = file.WriteString("close\n")
+		_ = file.Close()
+	}
 
 	_, _ = fmt.Fprint(writer, `{"status":true}`)
 }

@@ -1,6 +1,6 @@
 // LocalService 的服务端实现，把本机节点与被控开关暴露给桌面界面
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 // Package localservice 实现桌面界面调用的本地接口，鉴权由 packages/core/localapi 的校验中间件完成。
 package localservice
@@ -160,6 +160,7 @@ func (service *Service) ListPeerLinks(_ context.Context, _ *connect.Request[desk
 
 	for _, link := range service.links.GetLinks() {
 		response.PeerLinks = append(response.PeerLinks, &desklinkv1.PeerLink{
+			DeviceId:   link.DeviceID,
 			Name:       link.Name,
 			DnsName:    link.DNSName,
 			Kind:       convertLinkKind(link.Kind),
@@ -176,6 +177,7 @@ func buildNodeStatus(status tailnet.NodeStatus) *desklinkv1.NodeStatus {
 	result := &desklinkv1.NodeStatus{
 		State:            convertLoginState(status.State),
 		AuthUrl:          status.AuthURL,
+		DeviceId:         status.DeviceID,
 		Hostname:         status.Hostname,
 		DnsName:          status.DNSName,
 		AccountLoginName: status.AccountLoginName,

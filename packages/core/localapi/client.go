@@ -1,6 +1,6 @@
 // 本地接口的 ConnectRPC 客户端，自动携带访问令牌
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package localapi
 
@@ -25,6 +25,19 @@ func NewClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.L
 	}
 
 	return desklinkv1connect.NewLocalServiceClient(
+		httpClient,
+		"http://"+discovery.Address,
+		connect.WithInterceptors(&tokenInterceptor{token: discovery.Token}),
+	)
+}
+
+// NewConnectionClient 按发现信息创建 ConnectionService 客户端，httpClient 为 nil 时使用 http.DefaultClient。
+func NewConnectionClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.ConnectionServiceClient {
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+
+	return desklinkv1connect.NewConnectionServiceClient(
 		httpClient,
 		"http://"+discovery.Address,
 		connect.WithInterceptors(&tokenInterceptor{token: discovery.Token}),

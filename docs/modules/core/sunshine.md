@@ -167,6 +167,7 @@ Start(ctx)
 | `ListClients(ctx) ([]PairedClient, error)` | `GET /api/clients/list` | 已配对客户端 |
 | `UnpairClient(ctx, uuid string) error` | `POST /api/clients/unpair` | 忘记一个客户端 |
 | `UnpairAllClients(ctx) error` | `POST /api/clients/unpair-all` | 忘记全部客户端 |
+| `CloseApp(ctx) error` | `POST /api/apps/close` | 结束正在进行的串流，不带请求体；会话结束时由 desk-link 服务调用，没有串流时 Sunshine 也返回成功 |
 
 ### 入参要求
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
@@ -188,10 +189,11 @@ Start(ctx)
 | --- | --- | --- |
 | `ErrInvalidPin` | PIN 不是 4 位数字 | 调用前拦截，不发请求 |
 | `ErrInvalidArgument` | PairingID、Name、uuid 不合法 | 同上 |
-| `ErrAPIRejected` | HTTP 状态码非 2xx，或响应体 `status` 为 false | 包装接口路径与状态码，不含密码 |
+| `ErrAPIRejected` | HTTP 状态码非 2xx，或响应体 `status` 为 false（`CloseApp` 同样沿用 `validateAdminStatus` 校验） | 包装接口路径与状态码，不含密码 |
 | `ErrCertificateMismatch` | 管理接口证书与 `cacert.pem` 不一致，或证书文件不存在 | 视为不是我们的实例，拒绝请求 |
 
 ### 待实测
+- `POST /api/apps/close` 的请求体与响应字段来自上游文档，`CloseApp` 不带请求体，只按状态码与 `status` 字段判定，发布 Sunshine 分支前用真实二进制验证会话结束后串流确实被关闭。
 - 上游 Sunshine 当前版本 `GET /api/pin` 与 `/api/clients/list` 的响应字段名未能联网核对，客户端对 `GET /api/pin` 采用宽松解析：顶层数组，或对象中第一个元素带 `pairing_id` 的数组字段。发布 Sunshine 分支前用真实二进制跑一遍。
 - `sunshine <conf> --creds <user> <pass>` 的参数顺序与 `bind_address`、`origin_web_ui_allowed` 的实际行为按上游文档与源码结构确定，同样需要真实二进制验证。
 

@@ -1,6 +1,6 @@
 // 会话申请、配对与会话内操作接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 syntax = "proto3";
 
@@ -57,7 +57,7 @@ message RequestSessionResponse {
   string session_token = 2;
   // Sunshine 标准基准端口，控制端按它推导 tailnet 地址上的端口组
   uint32 sunshine_base_port = 3;
-  // Sunshine 证书指纹，Sunshine 接入前为空
+  // Sunshine 证书 DER 的 SHA-256，被控端没有配置 Sunshine、Sunshine 没有运行或读取失败时为空
   string certificate_fingerprint = 4;
 }
 
@@ -97,4 +97,10 @@ message HeartbeatRequest {
 message HeartbeatResponse {
   // 会话租约时间，控制端应在该时间的三分之一内再次发送心跳
   uint32 lease_seconds = 1;
+}
+
+// SessionBusyDetail 是被控端已有会话时的错误详情，以 connect 错误详情附在 Aborted 错误上。
+message SessionBusyDetail {
+  // 占用被控端的控制端名称
+  string active_client_name = 1;
 }

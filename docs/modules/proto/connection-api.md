@@ -1,0 +1,143 @@
+# 控制端连接编排接口（proto / ConnectionService）
+> 模块职责：定义控制端桌面界面调用本机 desk-link 服务发起连接、配对、断开与删除配对记录的 ConnectRPC 接口，并约定连接失败原因的返回方式
+> 负责人：Claude Sonnet 5.5
+> 所属应用：packages/proto（接口定义）、packages/core/localapi（客户端）、apps/host-service/internal/connection（服务端实现）
+> 关联表：无
+> 关联服务：packages/core/tailnet（FindPeer、Dial）、packages/core/ports（回环转发）、SessionService（被控端会话与配对 PIN 提交）
+> 需求来源：docs/prd.md 3.4 同账号连接、3.13 端口与网络
+
+## 当前状态
+接口定义、生成代码、带令牌的客户端 `localapi.NewConnectionClient` 与服务端实现均已完成：四个方法由 desk-link 服务的 `apps/host-service/internal/connection` 实现，桌面端经 `apps/desktop/internal/connector` 调用。接口包名 `desklink.v1`，向后兼容只加不改。
+
+## 总览
+```ascii
++--------------------+          +--------------------+          +--------------------+
+| 桌面应用 Go 侧     |          | ConnectionService  |          | SessionService     |
+| NewConnection-     | -------> | 与 LocalService    | -------> | 被控端             |
+| Client             |          | 同端口             |          +--------------------+
++--------------------+          +--------------------+                                
+```
+
+### 目录结构
+```text
+packages/proto/desklink/v1/connection.proto    接口定义
+packages/proto/desklink/v1/session.proto       SessionBusyDetail
+packages/core/localapi/client.go               NewConnectionClient
+apps/host-service/internal/connection/         服务端实现
+apps/desktop/internal/connector/               桌面端调用与失败文案
+```
+
+## 鉴权方式
+`ConnectionService` 只在控制端本机回环地址上提供，与 `LocalService` 挂在同一个监听端口，经同一个 `Guard`（回环、Host、Origin、Bearer 令牌四层检查，见 `local-api.md`），共用本机访问令牌。令牌缺失或错误返回 HTTP 401，客户端表现为 `Unauthenticated`。
+
+## 接口一览
+所有方法在 `desklink.v1.ConnectionService` 下，均为一元调用。`device_id` 一律是对端的 Tailscale StableNodeID，取自 `LocalService.ListPeerLinks` 的 `device_id` 或 `tailnet.PeerInfo.DeviceID`。
+
+| 方法 | 说明 |
+| --- | --- |
+| ConnectDevice | 向被控端申请会话并准备本机回环转发，返回 Moonlight 应连接的本机地址，尚未配对时同时生成 PIN |
+| PairDevice | 把 ConnectDevice 生成的 PIN 交给被控端，由被控端代为提交给 Sunshine |
+| EndConnection | 结束与指定设备的连接并释放回环转发，幂等 |
+| ForgetPairing | 删除本机保存的该设备配对记录 |
+
+## ConnectDevice
+### 功能描述
+发起一次连接。服务端查找对端、向被控端申请会话、为该设备准备本机回环转发，把 Moonlight 需要的地址与配对状态一次返回。同一设备已有回环转发时复用，`is_loopback_reused` 为 true。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+| quality_preset | QualityPreset | 否 | 取值见 `session.proto`，UNSPECIFIED 由服务端取默认档 | 画质预设 |
+
+### 返回
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| session_id | string | 被控端返回的会话 ID |
+| moonlight_address | string | 形如 `127.0.0.1:<回环基准端口>`，Moonlight 连接这个地址 |
+| loopback_base_port | uint32 | 本机回环基准端口 |
+| is_loopback_reused | bool | 复用了该设备已有的回环转发 |
+| is_paired | bool | 本机与该设备已经配对过 |
+| pairing_pin | string | 仅 `is_paired` 为 false 时有值，4 位数字，由桌面应用经 `moonlight pair --pin` 传给 Moonlight，用户不需要输入 |
+| device_name | string | 对端设备显示名 |
+| certificate_fingerprint | string | 被控端 Sunshine 证书 DER 的 SHA-256；被控端没有配置 Sunshine、Sunshine 没有运行或读取失败时为空 |
+
+## PairDevice
+### 功能描述
+把 ConnectDevice 生成的 PIN 交给被控端。桌面应用拿到 PIN 后与 `moonlight pair --pin` 并发调用，服务端经 `SessionService.SubmitPairingPin` 转交给被控端并等待配对完成，全程不需要用户输入。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空，且该设备有进行中的 ConnectDevice | 对端 StableNodeID |
+
+### 返回
+空消息，成功表示配对完成。
+
+## EndConnection
+### 功能描述
+结束与指定设备的连接，结束被控端会话并释放本机回环转发。幂等：没有连接、已经结束或重复调用都返回成功。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+空消息。
+
+## ForgetPairing
+### 功能描述
+删除本机保存的该设备配对记录，下次 ConnectDevice 时 `is_paired` 为 false 并重新生成 PIN。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+空消息。
+
+## 错误码与 ConnectFailure 约定
+### 功能描述
+业务失败以 connect 错误返回，错误详情携带 `ConnectFailure`（`desklink.v1.ConnectFailure`），界面按 `reason` 显示文案，不解析错误信息字符串。入参错误、内部错误等与业务原因无关的失败不带 `ConnectFailure`。
+
+### ConnectFailure 字段
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| reason | ConnectFailureReason | 失败原因 |
+| busy_client_name | string | 仅 reason 为 `CONNECT_FAILURE_REASON_PEER_BUSY` 时有值，来自被控端 `SessionBusyDetail.active_client_name` |
+
+### ConnectFailureReason 取值
+界面文案以 `apps/desktop/internal/connector/failure.go` 的 `BuildFailureMessage` 为准，`{设备名}` 取 `device_name`，未拿到时用 `device_id`。
+
+| 取值 | 含义 | 建议的 connect 错误码 | 界面文案 |
+| --- | --- | --- | --- |
+| `CONNECT_FAILURE_REASON_UNSPECIFIED` | 未指定，不应出现在失败详情里 | - | - |
+| `CONNECT_FAILURE_REASON_PEER_OFFLINE` | 对端设备不在线：设备不在对端列表、标记离线、没有可用地址或探测拨号不通，都按不在线返回 | `Unavailable` | {设备名} 已离线 |
+| `CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED` | 被控端没有开启允许被远程控制 | `FailedPrecondition` | {设备名} 没有开启'允许被远程控制' |
+| `CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH` | 不属于同一个 Tailscale 账号 | `PermissionDenied` | {设备名} 不属于当前账号，请改用连接码连接 |
+| `CONNECT_FAILURE_REASON_PEER_BUSY` | 被控端已有其他控制端在使用 | `Aborted` | {设备名} 正在被 {busy_client_name} 控制；`busy_client_name` 为空时为 {设备名} 正在被其他设备控制 |
+| `CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING` | 被控端缺少串流所需的系统权限；目前没有远端错误来源，本模块不产生 | `FailedPrecondition` | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
+| `CONNECT_FAILURE_REASON_PAIRING_TIMEOUT` | 配对 PIN 在时限内没有完成配对 | `DeadlineExceeded` | 自动配对超时，请重试；多次失败可导出诊断信息 |
+
+### 其他错误码
+| 错误码 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `InvalidArgument` | device_id 为空 | 内部错误，不展示 |
+| `Unauthenticated` | 本机访问令牌缺失或错误 | 重新读取发现文件 |
+| `Unavailable` | 没有 ConnectFailure 详情时表示 tailnet 节点未启动或本机状态读取失败，带 `PEER_OFFLINE` 详情时表示对端不在线 | 无详情时界面显示服务启动中并重试，有详情时按文案表显示 |
+
+### 被控端忙的传递路径
+```ascii
+被控端 RequestSession                控制端 ConnectDevice
+  Aborted + SessionBusyDetail  --->    解析详情
+  (active_client_name)                 返回 Aborted + ConnectFailure
+                                       (PEER_BUSY, busy_client_name)
+```
+
+## 测试
+客户端测试在 `packages/core/localapi/localapi_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md`（LP-022 至 LP-024）。
+服务端行为测试在 `apps/host-service/internal/connection`，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。
+桌面端调用与失败文案测试在 `apps/desktop/internal/connector`，用例清单见 `test_cases/desktop/unit/moonlight_test_cases.md`。
+本文档与实现一致性的回归测试为 `apps/host-service/internal/connection/connection_api_doc_test.go`，用例清单见 `test_cases/host-service/regression/connection_api_doc_test_cases.md`。
