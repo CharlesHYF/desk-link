@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1-1",
+ "verified_sha": "8b43382b917e684776bf4f348e7f9cb764c1031f",
+ "base_sha": "d1b767b70df9059c1cacffcf538b14c1bc759c3f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:57cc0227-6cbe-4718-9ad6-b164310f9a3e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:auto-pair-stream:C1-1:8b43382b917e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "de33b2ffd3595ccd3e639c840418f92ee7cf78e4e40606d3ae1deb28956a3bc2",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3982345132/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d1b767b70df9059c1cacffcf538b14c1bc759c3f..8b43382b917e684776bf4f348e7f9cb764c1031f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d24eaa31adbd972f40f186107d5fda8beac70d5d1fb3e8e356c3d6edd8df0822",
+   "output_tail": " | CN-032 | P1 | 旧连接清理不误关新转发 | 重连后对旧连接执行心跳清理 | releaseConnection(旧连接, 心跳) | 不调用 Loopback.Close，新连接仍在 | 与预计一致 | Pass | TestHeartbeatCleanupKeepsReplacementConnectionLoopback |\n | CN-033 | P0 | PIN 恒为 4 位数字 | 无 | 生成 5000 个 PIN | 全部匹配 ^[0-9]{4}$，且不是固定值 | 与预计一致 | Pass | TestGeneratePinAlwaysReturnsFourDigits |\n | CN-034 | P0 | 文件不存在视为空 | 无状态文件 | getRecord | 返回零值 | 与预计一致 | Pass | TestStoreTreatsMissingFileAsEmpty |\n-| CN-035 | P0 | 存储格式与权限 | 无 | updateRecord | JSON 为 devices 下 loopback_base 与 is_paired，权限 0600 | 与预计一致 | Pass | TestStoreWritesDocumentedJsonWithOwnerOnlyPermission |\n+| CN-035 | P0 | 存储格式与权限 | 无 | updateRecord | JSON 为 devices 下 loopback_base 与 is_paired，权限 0600，Windows 不校验 Unix 权限位 | 与预计一致 | Pass | TestStoreWritesDocumentedJsonWithOwnerOnlyPermission |\n | CN-036 | P1 | 重新加载 | 已写入记录 | 新建存储读取 | 记录一致 | 与预计一致 | Pass | TestStoreReloadsRecordsFromFile |\n | CN-037 | P0 | 原子写不留临时文件 | 连续写 5 次 | updateRecord | 目录里只有目标文件 | 与预计一致 | Pass | TestStoreLeavesNoTempFilesAfterRepeatedWrites |\n | CN-038 | P0 | 替换失败不留临时文件 | 目标路径是目录 | updateRecord | 返回错误，目录里没有临时文件 | 与预计一致 | Pass | TestStoreKeepsOldFileWhenReplaceFails |"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-C1-1-verify-1-8b43382b/apps/host-service && go test ./internal/connection/ -run TestStoreWritesDocumentedJsonWithOwnerOnlyPermission -count=1 -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-C1-1-verify-1-8b43382b/apps/host-service && GOOS=windows go vet ./internal/connection/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-C1-1-verify-1-8b43382b/apps/host-service && sed -i '' 's/^const stateFileMode = 0o600$/const stateFileMode = 0o644/' internal/connection/store.go && go test ./internal/connection/ -run TestStoreWritesDocumentedJsonWithOwnerOnlyPermission -count=1 -v; git checkout -- internal/connection/store.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-C1-1-verify-1-8b43382b/apps/host-service && go test ./... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-C1-1-verify-1-8b43382b && make ci-local",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/auto-pair-stream/_review-C1-1-verify-1-8b43382b && make verify",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/store_test.go",
+   "line": 47,
+   "description": "本机无法确认 Windows 上的实际运行结果。PR CI 的 构建 (windows-latest) 中这条用例是否通过，以及 apps/installer、packages/core、packages/proto 的 Windows 测试能否跑完，都要等远端 CI。目前只核对到：同仓库其余依赖 Unix 权限位的断言均已按平台跳过，包括 daemon/apiservers_test.go:330、core/localapi/localapi_test.go:74 与 :106、core/sunshine/layout_test.go:145 与 :175，以及仅在 Unix 构建的 discovery_unix_test.go。",
+   "evidence": "GOOS=windows go vet ./internal/connection/ 退出码 0；make ci-local 中 Windows go vet 覆盖 5 个模块，全部通过；用 grep 查找 *_test.go 里的 Perm() 断言，除本用例外均已有 runtime.GOOS == windows 跳过"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/",
+   "description": "这是 Bug 修复，但没有在 test_cases/host-service/regression/ 下新增复现用例说明。提交信息已写明原因：改动对象就是测试条件本身，Windows 失败只能由远端 CI 复现。子任务允许范围也不含 regression 目录，所以不判 blocking。",
+   "evidence": "git diff d1b767b..8b43382 只改了 store_test.go 与 connection_test_cases.md 两个文件"
+  }
+ ],
+ "created_at": "2026-12-05T10:40:33Z"
+}
