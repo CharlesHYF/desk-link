@@ -467,7 +467,8 @@ export function openPermissionSettings(permission: PermissionKind): Promise<void
 export async function connectDevice(deviceId: string): Promise<void> {
 	lastConnectDeviceId = deviceId;
 	deskStatus.connect.deviceId = deviceId;
-	deskStatus.connect.deviceName = getDeviceName(deviceId);
+	const deviceName = getDeviceName(deviceId);
+	deskStatus.connect.deviceName = deviceName;
 	deskStatus.connect.stage = "network";
 	deskStatus.connect.status = "running";
 	deskStatus.connect.reason = "";
@@ -476,6 +477,7 @@ export async function connectDevice(deviceId: string): Promise<void> {
 	try {
 		await deskDataSource.connectDevice({
 			deviceId,
+			deviceName,
 		});
 	} catch (error) {
 		deskStatus.connect.status = "failed";

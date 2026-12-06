@@ -1,6 +1,6 @@
 // 设备连接、取消、结束会话与连接事件推送的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deskservice
 
@@ -19,6 +19,9 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
+
+// testDeviceName 是测试用的对端设备名。
+const testDeviceName = "家里 NUC"
 
 // fakeConnection 是可编排的假 ConnectionService 客户端。
 type fakeConnection struct {
@@ -233,7 +236,7 @@ func (fix *fixture) blockConnectUntilCancelled(entered chan struct{}) {
 func TestConnectDeviceEmitsProgressAndSuccess(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	assert.Equal(t, []any{
@@ -254,7 +257,7 @@ func TestConnectDevicePairedSkipsPairingStage(t *testing.T) {
 		return newConnectResponse(true), nil
 	}
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	assert.Equal(t, []any{
@@ -267,7 +270,7 @@ func TestConnectDevicePairedSkipsPairingStage(t *testing.T) {
 func TestConnectDeviceEmitsSessionEndedWhenMoonlightExits(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	fix.waitForHandle(t, 0).exit(nil)
@@ -277,13 +280,13 @@ func TestConnectDeviceEmitsSessionEndedWhenMoonlightExits(t *testing.T) {
 	assert.Equal(t, 1, fix.connection.getEndCalls(), "会话结束后清理服务端会话")
 
 	fix.waitForIdle(t)
-	assert.NoError(t, fix.service.ConnectDevice(testDeviceID), "会话结束后可以再次连接")
+	assert.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName), "会话结束后可以再次连接")
 }
 
 func TestConnectDeviceSessionEndedCarriesExitError(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	fix.waitForHandle(t, 0).exit(errors.New("exit status 3"))
@@ -322,16 +325,21 @@ func TestConnectDeviceMapsConnectErrors(t *testing.T) {
 				return nil, failure
 			}
 
-			require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+			require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 			fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
-			assert.Equal(t, []any{ConnectFinishedEvent{
-				DeviceID:  testDeviceID,
-				IsSuccess: false,
-				Stage:     testCase.wantStage,
-				Reason:    testCase.wantReason,
-				Message:   connector.BuildFailureMessage(testCase.wantReasonValue, testDeviceID, testCase.busyClient),
-			}}, fix.emitter.getNamed(EventConnectFinished))
+			event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+			require.True(t, isEvent)
+			assert.Equal(t, ConnectFinishedEvent{
+				DeviceID:   testDeviceID,
+				DeviceName: testDeviceName,
+				IsSuccess:  false,
+				Stage:      testCase.wantStage,
+				Reason:     testCase.wantReason,
+				Message:    connector.BuildFailureMessage(testCase.wantReasonValue, testDeviceName, testCase.busyClient),
+			}, event)
+			assert.NotContains(t, event.Message, testDeviceID)
 			assert.Empty(t, fix.emitter.getNamed(EventSessionEnded))
 
 			fix.waitForIdle(t)
@@ -346,13 +354,31 @@ func TestConnectDevicePeerOfflineMessageText(t *testing.T) {
 		return nil, failure
 	}
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "家里 NUC 已离线", event.Message)
+	assert.Equal(t, testDeviceName, event.DeviceName)
+}
+
+func TestConnectDeviceEmptyDeviceNameFallsBackToDeviceID(t *testing.T) {
+	fix := newFixture(t)
+	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, failure
+	}
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
 
 	require.True(t, isEvent)
 	assert.Equal(t, "node-b 已离线", event.Message)
+	assert.Equal(t, testDeviceID, event.DeviceName)
 }
 
 func TestConnectDeviceMapsMoonlightErrors(t *testing.T) {
@@ -377,7 +403,7 @@ func TestConnectDeviceMapsMoonlightErrors(t *testing.T) {
 				return newConnectResponse(testCase.wantStage != "pairing"), nil
 			}
 
-			require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+			require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 			fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 			event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
@@ -397,7 +423,7 @@ func TestConnectDeviceUnexpectedErrorUsesUnknownReason(t *testing.T) {
 		return nil, errors.New("连接中断")
 	}
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
@@ -405,14 +431,14 @@ func TestConnectDeviceUnexpectedErrorUsesUnknownReason(t *testing.T) {
 	require.True(t, isEvent)
 	assert.Equal(t, "network", event.Stage)
 	assert.Equal(t, "unknown", event.Reason)
-	assert.Equal(t, "node-b 连接失败，请重试；多次失败可导出诊断信息", event.Message)
+	assert.Equal(t, "家里 NUC 连接失败，请重试；多次失败可导出诊断信息", event.Message)
 }
 
 func TestConnectDeviceRunnerCreationFailureEmitsLaunchFailed(t *testing.T) {
 	fix := newFixture(t)
 	fix.runnerError = errors.New("找不到 Moonlight")
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
@@ -421,14 +447,15 @@ func TestConnectDeviceRunnerCreationFailureEmitsLaunchFailed(t *testing.T) {
 	assert.False(t, event.IsSuccess)
 	assert.Equal(t, "streaming", event.Stage)
 	assert.Equal(t, "moonlight-launch-failed", event.Reason)
-	assert.Equal(t, connector.BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, testDeviceID, ""), event.Message)
+	assert.Equal(t, connector.BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, testDeviceName, ""), event.Message)
+	assert.Equal(t, testDeviceName, event.DeviceName)
 	assert.Empty(t, fix.emitter.getNamed(EventConnectProgress))
 }
 
 func TestConnectDeviceRejectsEmptyDeviceID(t *testing.T) {
 	fix := newFixture(t)
 
-	err := fix.service.ConnectDevice("")
+	err := fix.service.ConnectDevice("", testDeviceName)
 
 	require.Error(t, err)
 	assert.Equal(t, 0, fix.connection.connectCalls)
@@ -439,7 +466,7 @@ func TestConnectDeviceWithoutDiscoveryReturnsUnavailable(t *testing.T) {
 	fix := newFixture(t)
 	fix.discoveryError = errors.New("文件不存在")
 
-	err := fix.service.ConnectDevice(testDeviceID)
+	err := fix.service.ConnectDevice(testDeviceID, testDeviceName)
 
 	assert.Equal(t, ErrServiceUnavailable, err)
 	assert.Equal(t, 0, fix.connection.connectCalls)
@@ -448,7 +475,7 @@ func TestConnectDeviceWithoutDiscoveryReturnsUnavailable(t *testing.T) {
 	fix.discoveryError = nil
 	fix.mutex.Unlock()
 
-	assert.NoError(t, fix.service.ConnectDevice(testDeviceID), "失败后没有残留占用")
+	assert.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName), "失败后没有残留占用")
 }
 
 func TestConnectDeviceSecondCallReturnsBusy(t *testing.T) {
@@ -456,10 +483,10 @@ func TestConnectDeviceSecondCallReturnsBusy(t *testing.T) {
 	entered := make(chan struct{})
 	fix.blockConnectUntilCancelled(entered)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	<-entered
 
-	err := fix.service.ConnectDevice("node-c")
+	err := fix.service.ConnectDevice("node-c", testDeviceName)
 
 	require.Error(t, err)
 	assert.Equal(t, "已有连接正在进行", err.Error())
@@ -469,10 +496,10 @@ func TestConnectDeviceSecondCallReturnsBusy(t *testing.T) {
 func TestConnectDeviceDuringSessionReturnsBusy(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
-	err := fix.service.ConnectDevice("node-c")
+	err := fix.service.ConnectDevice("node-c", testDeviceName)
 
 	require.Error(t, err)
 	assert.Equal(t, "已有连接正在进行", err.Error())
@@ -489,7 +516,7 @@ func TestConnectDeviceConcurrentCallsAllowExactlyOne(t *testing.T) {
 
 	for range callCount {
 		go func() {
-			results <- fix.service.ConnectDevice(testDeviceID)
+			results <- fix.service.ConnectDevice(testDeviceID, testDeviceName)
 		}()
 	}
 
@@ -511,16 +538,17 @@ func TestCancelConnectEmitsCancelledAndReleases(t *testing.T) {
 	entered := make(chan struct{})
 	fix.blockConnectUntilCancelled(entered)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	<-entered
 
 	require.NoError(t, fix.service.CancelConnect())
 
 	assert.Equal(t, []any{ConnectFinishedEvent{
-		DeviceID: testDeviceID,
-		Stage:    "network",
-		Reason:   "cancelled",
-		Message:  "连接已取消",
+		DeviceID:   testDeviceID,
+		DeviceName: testDeviceName,
+		Stage:      "network",
+		Reason:     "cancelled",
+		Message:    "连接已取消",
 	}}, fix.emitter.getNamed(EventConnectFinished))
 
 	fix.waitForIdle(t)
@@ -531,7 +559,7 @@ func TestCancelConnectEmitsCancelledAndReleases(t *testing.T) {
 
 	fix.connection.connectFunc = nil
 
-	assert.NoError(t, fix.service.ConnectDevice(testDeviceID), "取消后可以再次连接")
+	assert.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName), "取消后可以再次连接")
 }
 
 func TestCancelConnectWithoutConnectionReturnsNil(t *testing.T) {
@@ -546,7 +574,7 @@ func TestCancelConnectTwiceEmitsOnce(t *testing.T) {
 	entered := make(chan struct{})
 	fix.blockConnectUntilCancelled(entered)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	<-entered
 
 	require.NoError(t, fix.service.CancelConnect())
@@ -558,7 +586,7 @@ func TestCancelConnectTwiceEmitsOnce(t *testing.T) {
 func TestCancelConnectDuringSessionDoesNothing(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	require.NoError(t, fix.service.CancelConnect())
@@ -572,7 +600,7 @@ func TestCancelConnectDuringSessionDoesNothing(t *testing.T) {
 func TestEndConnectionStopsSessionAndEmitsSessionEnded(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	handle := fix.waitForHandle(t, 0)
@@ -596,7 +624,7 @@ func TestEndConnectionWhileConnectingReturnsNil(t *testing.T) {
 	entered := make(chan struct{})
 	fix.blockConnectUntilCancelled(entered)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	<-entered
 
 	assert.NoError(t, fix.service.EndConnection())
@@ -607,7 +635,7 @@ func TestEndConnectionReturnsCleanupError(t *testing.T) {
 	fix := newFixture(t)
 	fix.connection.endError = connect.NewError(connect.CodeInternal, errors.New("清理失败"))
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 	fix.waitForHandle(t, 0)
 
@@ -617,7 +645,7 @@ func TestEndConnectionReturnsCleanupError(t *testing.T) {
 func TestServiceShutdownEndsSessionWithoutEvents(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	handle := fix.waitForHandle(t, 0)
@@ -634,7 +662,7 @@ func TestServiceShutdownCancelsConnectingWithoutEvents(t *testing.T) {
 	entered := make(chan struct{})
 	fix.blockConnectUntilCancelled(entered)
 
-	require.NoError(t, fix.service.ConnectDevice(testDeviceID))
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	<-entered
 
 	require.NoError(t, fix.service.ServiceShutdown())

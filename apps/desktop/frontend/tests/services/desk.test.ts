@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录与连接
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -128,9 +128,10 @@ describe("Wails 数据源方法调用", () => {
 		{
 			method: "connectDevice",
 			serviceMethod: "ConnectDevice",
-			args: ["peer-1"],
+			args: ["peer-1", "家里 NUC"],
 			call: (source) => source.connectDevice({
 				deviceId: "peer-1",
+				deviceName: "家里 NUC",
 			}),
 		},
 
@@ -186,6 +187,7 @@ describe("Wails 数据源方法调用", () => {
 
 		await expect(wailsDataSource.connectDevice({
 			deviceId: "peer-1",
+			deviceName: "家里 NUC",
 		})).rejects.toThrow("已有连接正在进行");
 	});
 });
@@ -477,6 +479,7 @@ describe("浏览器模拟实现", () => {
 
 		await mockDataSource.connectDevice({
 			deviceId: "office-pc",
+			deviceName: "office-pc",
 		});
 		await vi.advanceTimersByTimeAsync(5000);
 
@@ -517,6 +520,7 @@ describe("浏览器模拟实现", () => {
 
 			await mockDataSource.connectDevice({
 				deviceId: peerId,
+				deviceName: peerId,
 			});
 			await vi.advanceTimersByTimeAsync(5000);
 			cancelSubscription();
@@ -534,10 +538,12 @@ describe("浏览器模拟实现", () => {
 
 		await mockDataSource.connectDevice({
 			deviceId: "office-pc",
+			deviceName: "office-pc",
 		});
 
 		await expect(mockDataSource.connectDevice({
 			deviceId: "home-studio",
+			deviceName: "home-studio",
 		})).rejects.toThrow("已有连接正在进行");
 
 		await mockDataSource.cancelConnect();
@@ -549,6 +555,7 @@ describe("浏览器模拟实现", () => {
 
 		await mockDataSource.connectDevice({
 			deviceId: "office-pc",
+			deviceName: "office-pc",
 		});
 		await mockDataSource.cancelConnect();
 		await vi.advanceTimersByTimeAsync(5000);
@@ -572,6 +579,7 @@ describe("浏览器模拟实现", () => {
 
 		await mockDataSource.connectDevice({
 			deviceId: "office-pc",
+			deviceName: "office-pc",
 		});
 		await vi.advanceTimersByTimeAsync(5000);
 		await mockDataSource.endConnection();
