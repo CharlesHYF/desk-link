@@ -49,3 +49,9 @@
 | APP-042 | P0 | 目录校验接受空目录与不存在的目录 | 无已有安装；一个已存在的空目录，一个不存在的目录 | ValidateInstallDir | ErrorMessage 为空，NormalizedPath 正确，IsEnough 为 true | 与预计一致 | Pass | 边界，TestValidateInstallDirAcceptsEmptyAndMissingDir |
 | APP-043 | P0 | 已有安装且目录相同时不报非空 | 已安装且安装目录含文件 | ValidateInstallDir 传入已有安装目录 | ErrorMessage 为空，IsEnough 为 true | 与预计一致 | Pass | TestValidateInstallDirAllowsNonEmptyDirWhenSameInstallExists |
 | APP-044 | P0 | 安装拒绝非空的已有目录 | 无已有安装；Documents/DeskLinkNotes 下已有 my-notes.txt | Install 传入该目录 | 结束事件 IsSuccess 为 false，Reason 等于 reasonDirNotEmpty，FailedStepID 为空，LogPath 为日志路径；my-notes.txt 内容不变且目录只有该文件 | 与预计一致 | Pass | TestInstallRejectsNonEmptyExistingDir |
+| APP-045 | P0 | 静默覆盖安装沿用原目录 | 已安装 1.0.0，组件包 1.2.0 | UpgradeSilently | IsSuccess 为 true；卸载项版本 1.2.0，InstallLocation 不变；桌面程序已被新文件覆盖 | 与预计一致 | Pass | TestUpgradeSilentlyOverwritesExistingInstallInPlace |
+| APP-046 | P0 | 静默覆盖保持桌面快捷方式现状 | 分别有、没有桌面快捷方式 | UpgradeSilently | 有则保留，没有则不新建 | 与预计一致 | Pass | TestUpgradeSilentlyKeepsDesktopShortcutState |
+| APP-047 | P0 | 没有已有安装时静默更新失败 | 未安装 | UpgradeSilently | IsSuccess 为 false，Reason 等于 reasonNoExisting，没有写入任何安装文件 | 与预计一致 | Pass | TestUpgradeSilentlyFailsWithoutExistingInstall |
+| APP-048 | P0 | 静默更新失败回滚到旧版本 | 已安装 1.0.0，创建服务失败 | UpgradeSilently | IsSuccess 为 false，Reason 含服务创建失败；卸载项仍为 1.0.0，旧文件还原 | 与预计一致 | Pass | TestUpgradeSilentlyRollsBackToOldVersionOnFailure |
+| APP-049 | P1 | 静默更新与其他任务互斥 | 已有任务占用 | UpgradeSilently | IsSuccess 为 false，Reason 含 ErrBusy 文案 | 与预计一致 | Pass | TestUpgradeSilentlyRejectsConcurrentTask |
+| APP-050 | P0 | 命令行参数 --silent | - | parseLaunchMode | --silent 为静默覆盖安装；与 --uninstall 或 --from-temp 同时出现报 errUnknownArgument；日志文件名为 setup-<时间>.log | 与预计一致 | Pass | TestParseLaunchMode、TestParseLaunchModeRejectsInvalidArguments、TestBuildLogFileName（apps/installer/cmd/desklink-setup） |

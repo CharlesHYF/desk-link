@@ -1,6 +1,6 @@
 // InstallerService 的安装信息、目录校验、安装、卸载与并发控制，以及临时副本辅助函数的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package app
 
@@ -827,6 +827,87 @@ func TestUninstallFailsOnUnsupportedPlatform(t *testing.T) {
 
 	assert.False(t, finished.IsSuccess)
 	assert.Equal(t, "仅支持 Windows", finished.Reason)
+}
+
+func TestUpgradeSilentlyOverwritesExistingInstallInPlace(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	installLayout := env.seedInstalled("1.0.0")
+
+	finished := env.service.UpgradeSilently()
+
+	assert.True(t, finished.IsSuccess, finished.Reason)
+	assert.Equal(t, testLogPath, finished.LogPath)
+
+	entry, isFound := env.fake.UninstallEntry(layout.UninstallKeyName)
+	require.True(t, isFound)
+	assert.Equal(t, "1.2.0", entry.DisplayVersion)
+	assert.Equal(t, installLayout.InstallDir(), entry.InstallLocation, "必须沿用原安装目录")
+
+	content, err := os.ReadFile(installLayout.DesktopExe())
+	require.NoError(t, err)
+	assert.Equal(t, "desktop", string(content), "桌面程序应已被新版本覆盖")
+}
+
+func TestUpgradeSilentlyKeepsDesktopShortcutState(t *testing.T) {
+	withShortcut := newServiceEnvironment(t, false)
+	withLayout := withShortcut.seedInstalled("1.0.0")
+	require.NoError(t, os.MkdirAll(filepath.Dir(withLayout.DesktopShortcut()), 0o755))
+	require.NoError(t, os.WriteFile(withLayout.DesktopShortcut(), []byte("link"), 0o644))
+
+	require.True(t, withShortcut.service.UpgradeSilently().IsSuccess)
+	_, hasShortcut := withShortcut.fake.Shortcut(withLayout.DesktopShortcut())
+	assert.True(t, hasShortcut, "原有桌面快捷方式必须保留")
+
+	withoutShortcut := newServiceEnvironment(t, false)
+	withoutLayout := withoutShortcut.seedInstalled("1.0.0")
+
+	require.True(t, withoutShortcut.service.UpgradeSilently().IsSuccess)
+	_, hasShortcut = withoutShortcut.fake.Shortcut(withoutLayout.DesktopShortcut())
+	assert.False(t, hasShortcut, "原本没有桌面快捷方式时不得新建")
+}
+
+func TestUpgradeSilentlyFailsWithoutExistingInstall(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+
+	finished := env.service.UpgradeSilently()
+
+	assert.False(t, finished.IsSuccess)
+	assert.Equal(t, reasonNoExisting, finished.Reason)
+
+	_, err := os.Stat(env.defaultLayout().DesktopExe())
+	assert.True(t, os.IsNotExist(err), "没有已有安装时不得全新安装")
+}
+
+func TestUpgradeSilentlyRollsBackToOldVersionOnFailure(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	installLayout := env.seedInstalled("1.0.0")
+	env.fake.SetError(winsysfake.MethodServiceCreate, "", errors.New("创建服务被拒绝"))
+
+	finished := env.service.UpgradeSilently()
+
+	assert.False(t, finished.IsSuccess)
+	assert.Contains(t, finished.Reason, "服务创建失败")
+
+	entry, isFound := env.fake.UninstallEntry(layout.UninstallKeyName)
+	require.True(t, isFound)
+	assert.Equal(t, "1.0.0", entry.DisplayVersion, "失败后卸载项必须仍是旧版本")
+
+	content, err := os.ReadFile(installLayout.DesktopExe())
+	require.NoError(t, err)
+	assert.Equal(t, "x", string(content), "失败后旧文件必须还原")
+}
+
+func TestUpgradeSilentlyRejectsConcurrentTask(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	env.seedInstalled("1.0.0")
+
+	require.NoError(t, env.service.acquire())
+	defer env.service.release()
+
+	finished := env.service.UpgradeSilently()
+
+	assert.False(t, finished.IsSuccess)
+	assert.Contains(t, finished.Reason, ErrBusy.Error())
 }
 
 func TestLaunchDesktopStartsInstalledDesktopUnelevated(t *testing.T) {

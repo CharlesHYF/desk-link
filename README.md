@@ -18,6 +18,7 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 - 与用户自己的 Sunshine、Tailscale、Moonlight 共存，端口冲突时自动换端口
 - 剪贴板、文件传输、网络唤醒、防窥模式
 - 没有自己的账号体系，没有遥测，诊断包只导出到本地
+- 每 24 小时检查 GitHub Releases，更新包经 SHA-256 校验，DeskLink 与内置的 Sunshine、Moonlight 一起升级，串流中推迟到会话结束后安装
 
 ## 架构
 | 组件 | 位置 | 职责 |
@@ -88,6 +89,9 @@ DeskLink 没有开发者签名与公证，首次打开会被系统拦截，按�
 
 首次启动会进入"部署"页，点"继续"后输入管理员密码，DeskLink 安装两个后台服务，随后进入权限引导与登录。
 
+### macOS 更新
+自动更新下载 DMG 并校验后，经一次管理员授权替换"应用程序"中的 DeskLink，替换期间暂停应用包删除监视，完成后自动重新打开，随后按"更新后需要重新授权"提示处理系统权限。DeskLink 必须在"应用程序"里才能更新。
+
 ### macOS 卸载
 卸载：把 DeskLink 从'应用程序'中删除即可，后台服务与数据会在一分钟左右后自动清理。
 
@@ -123,6 +127,7 @@ Windows 11 开启"智能应用控制"时，未签名文件可能被直接拦截�
 - 默认安装到 `C:\Program Files\DeskLink`，可以改位置；所选目录名必须以 `DeskLink` 开头，不是时安装器自动在其下追加 `DeskLink` 子目录。
 - 已安装旧版时再运行新安装器即为覆盖安装，必须使用原安装目录，数据保留，失败会回滚到旧版本。
 - 数据放在 `C:\ProgramData\DeskLink`，只有 SYSTEM 与管理员可以访问。
+- 自动更新：DeskLink 启动时与之后每 24 小时检查一次最新正式版，设置里可关闭自动检查。点"下载并安装"后下载新安装包并核对同一 Release 的 `SHA256SUMS`，有会话时等会话结束再以 `desklink-setup --silent` 静默覆盖（UAC 一次）；安装失败保留旧版本并提示到 Releases 手动下载。
 
 ### 卸载
 - 入口：设置 > 应用 > 已安装的应用 > DeskLink > 卸载，或开始菜单里的"卸载 DeskLink"。
@@ -137,6 +142,7 @@ Windows 11 开启"智能应用控制"时，未签名文件可能被直接拦截�
 - 模块文档：[docs/modules/](docs/modules/)，安装器总览与流程图见 [docs/modules/installer/overview.md](docs/modules/installer/overview.md)
 - 架构图源文件与导出图：[docs/diagrams/](docs/diagrams/)
 - Windows 安装指引：[docs/guides/windows-install.md](docs/guides/windows-install.md)
+- 自动更新：[docs/modules/core/updater.md](docs/modules/core/updater.md)；发布 Release 时必须上传 `DeskLink-Setup-<版本>-windows-x64.exe`、`DeskLink-<版本>-macos-universal.dmg` 与 `SHA256SUMS`，版本号不带 `v`
 - 测试用例：[test_cases/](test_cases/)
 - 组件库改动记录：[docs/ch-ui-changes.md](docs/ch-ui-changes.md)
 - 品牌资源生成：[tools/brand/README.md](tools/brand/README.md)

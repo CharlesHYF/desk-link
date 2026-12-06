@@ -17,6 +17,7 @@ apps/desktop/
   cmd/desklink-connect/   无界面控制端连接命令，用于真机实测
   internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
   internal/connector/     四步连接流程、失败文案与会话结束清理
+  internal/update/        自动更新的 Wails 服务、本机会话探测与平台安装器选择，见 update.md
   frontend/
     src/
       assets/             品牌图标、字体与许可文件
@@ -96,7 +97,7 @@ main.ts
 macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）并授予屏幕录制与辅助功能权限。前端通过 `DeskSetupSource`（`src/types/modules/setup.ts`）读写，后端接口与绑定名以 `docs/modules/desktop/setup.md` 为准。
 
 ### 数据源选择
-`src/services/index.ts` 导出 `deskSetupSource`，每次调用时重新检测环境：存在 `window._wails`、`window.webkit.messageHandlers.external`（macOS/Linux WebView）或 `window.chrome.webview`（Windows）任一项即运行在 Wails 中，用 `services/modules/wails.ts`，否则用 `services/modules/mock.ts` 的 `mockDeskSetupSource`。不在模块加载时一次性判断，因为 macOS 的 `window._wails` 在页面加载完成后才注入。`deskDataSource` 仍是模拟数据，不受影响。
+`src/services/index.ts` 导出 `deskSetupSource`，每次调用时重新检测环境：存在 `window._wails`、`window.webkit.messageHandlers.external`（macOS/Linux WebView）或 `window.chrome.webview`（Windows）任一项即运行在 Wails 中，用 `services/modules/wails.ts`，否则用 `services/modules/mock.ts` 的 `mockDeskSetupSource`。不在模块加载时一次性判断，因为 macOS 的 `window._wails` 在页面加载完成后才注入。`deskDataSource` 仍是模拟数据，不受影响。更新数据源 `updateDataSource` 同样按环境选择 Wails 实现或模拟实现，见 [update.md](update.md)。
 
 | 方法 | Wails 绑定（前缀 `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.`） | 返回 |
 | --- | --- | --- |
