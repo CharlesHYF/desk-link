@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "1b695fd4c9af892eba43c924e2b5c55f77c30068",
+ "base_sha": "7fe0cf6c074f86343adf47707b48f626621425bd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:f4b73f96-5b23-482c-a952-0e15b2e4d2a7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:updater:T1:1b695fd4c9af",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "4f35d508c1fdc9de9ed71d5d532eb55738da094ef7df2300a2f5cdb40543cd28",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147143006/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/verify_t1_ci.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/verify_t1_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d5644204255636898066e0f731e7a3225794397f1818389d47b98e365c52bc9a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-140523177/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "33a9508e04590f58602edcbab679ff7349232e4520101d03cca6e4d9106deb2b",
+   "output_tail": "    self.assertEqual(completed.returncode, 0, \"启动核对的提示被首次检查覆盖\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : 启动核对的提示被首次检查覆盖\n\n----------------------------------------------------------------------\nRan 1 test in 0.967s\n\nFAILED (failures=1)"
+  },
+  {
+   "cmd": "git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/updater/updater.go",
+   "line": 287,
+   "description": "启动核对待确认安装记录得到的失败提示（errorMessage \"上次更新到 X 没有完成...请到 Releases 手动下载\"）会被 Start 触发的首次自动检查立即清空：check() 进入 checking 时把 ErrorMessage 置空，finishCheck 成功路径不恢复。Windows 安装器会结束发起更新的桌面进程，下次启动的这条提示是唯一的失败告知途径，因此违反 PRD 3.11 \"安装失败时保留旧版本运行并提示到 Releases 手动下载\"。成功提示 \"已更新到 X\" 同样被覆盖。现有测试 TestStartupReportsIncompletePreviousInstall 只在 New 后断言、未调用 Start，覆盖不到。",
+   "evidence": "python3 -m unittest verify_probe/test_probe_verify.py -> TestProbePendingFailureHintSurvivesStartupCheck: New 之后 errorMessage=\"上次更新到 1.1.0 没有完成...\"，首次检查之后 state=available message=\"有新版本 1.1.0\" errorMessage=\"\"；TestProbePendingFailureHintSurvivesStartupCheckNoUpdate: state=idle errorMessage=\"\"，两项均 FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/windows_installer.go",
+   "line": 27,
+   "description": "桌面进程以非提权身份运行安装包，desklink-setup 走 relaunchElevated：ShellExecute runas 启动提权副本后立即返回 0（apps/installer/cmd/desklink-setup/main.go:196、internal/winsys/elevation_windows.go:60），所以 WindowsInstaller 只能发现 UAC 被拒，真实安装失败只能靠下次启动判定（又受上面的 blocking 问题影响）。docs/modules/core/updater.md:85 写的\"等待进程退出，退出码非 0 视为失败\"与实际不符。另外安装包名含 Setup 且未找到 manifest，Windows 的安装程序检测可能让 exec 直接失败（错误 740），这一点未确认，需在 Windows 真机实测。",
+   "evidence": "代码阅读：main.go:196-198 shouldElevate -> relaunchElevated 返回 0；elevation_windows.go:60 ShellExecute 不等待子进程；apps/installer 下 grep requestedExecutionLevel 无结果"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 31,
+   "description": "PRD 要求本机是控制端时也推迟安装，但 SessionCounter.Begin 在生产代码中没有调用方，目前只有被控端会话生效。控制端连接（internal/connector、cmd/desklink-connect）尚未接入桌面界面，这个缺口已在决定 22 和 docs/modules/desktop/update.md 写明。",
+   "evidence": "Grep '\\.Begin\\(\\)|Sessions\\b' apps -> 仅 update_test.go:147 调用 Begin"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 151,
+   "description": "文档与代码不一致：决定 22 的代价写\"前端更新界面尚未接入真实服务\"，但本提交已经接入；updater.md 业务规则 3 写检查失败\"状态回到 idle\"，代码 finishCheck 会保留 available/failed；业务规则 1 写版本\"等于\"目标版本即成功，代码用的是 >=。",
+   "evidence": "git diff 7fe0cf6..HEAD -- docs/decisions.md；updater.go:299-302、524"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 44,
+   "description": "更新服务创建失败（如 ProgramData 为空、macdeploy.NewLayout 失败）时整个桌面应用 os.Exit(1)，非核心功能导致应用无法启动。",
+   "evidence": "代码阅读 main.go 新增段：NewDefaultService 出错后 logger.Error 并 os.Exit(1)"
+  }
+ ],
+ "created_at": "2026-12-06T21:19:48Z"
+}
