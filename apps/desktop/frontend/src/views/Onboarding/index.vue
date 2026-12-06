@@ -1,7 +1,7 @@
 <!--
 首次启动引导：欢迎、登录 Tailscale、系统权限、被控设置、完成
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<div
@@ -11,8 +11,8 @@
 			class="onboard__steps"
 		>
 			<ChSteps
-				:items="ONBOARDING_STEPS"
-				:current="step"
+				:items="stepItems"
+				:current="stepCurrent"
 			/>
 		</div>
 
@@ -111,9 +111,10 @@
 								<ChButton
 									size="lg"
 									data-action="login"
-									@click="startLogin"
+									:disabled="!deskStatus.isServiceAvailable"
+									@click="beginLogin"
 								>
-									使用浏览器登录
+									登录 Tailscale
 								</ChButton>
 
 								<span
@@ -133,34 +134,43 @@
 								/>
 
 								<b>
-									已在浏览器中打开登录页
+									请在浏览器中完成登录
 								</b>
 
 								<span
 									class="desk-faint"
 								>
-									完成登录后会自动回到这里
+									完成登录后会自动进入下一步
 								</span>
 
-								<div
-									class="onboard__row"
+								<ChButton
+									size="sm"
+									variant="ghost"
+									data-action="reopen-login"
+									@click="reopenLogin"
 								>
-									<ChButton
-										size="sm"
-										variant="ghost"
-										@click="startLogin"
-									>
-										重新打开浏览器
-									</ChButton>
+									重新打开登录页
+								</ChButton>
+							</div>
 
-									<ChButton
-										size="sm"
-										variant="ghost"
-										@click="setLoginPhase('idle')"
-									>
-										取消
-									</ChButton>
-								</div>
+							<div
+								v-else-if="loginPhase === 'approval'"
+								key="approval"
+								class="onboard__login-box"
+							>
+								<ChSpinner
+									:size="28"
+								/>
+
+								<b>
+									等待 tailnet 管理员批准本设备
+								</b>
+
+								<span
+									class="desk-faint"
+								>
+									批准后会自动进入下一步
+								</span>
 							</div>
 
 							<div
@@ -209,25 +219,36 @@
 
 								<span
 									class="desk-faint"
+									data-testid="login-error"
 								>
-									浏览器中取消了授权，或等待超过 5 分钟
+									{{ loginErrorText }}
 								</span>
 
 								<ChButton
-									@click="startLogin"
+									data-action="retry-login"
+									:disabled="!deskStatus.isServiceAvailable"
+									@click="beginLogin"
 								>
-									重新登录
+									重试
 								</ChButton>
 							</div>
 						</Transition>
 					</div>
+
+					<p
+						v-if="!deskStatus.isServiceAvailable"
+						class="onboard__service-tip"
+						data-testid="service-message"
+					>
+						{{ serviceTipText }}
+					</p>
 
 					<ChButton
 						variant="ghost"
 						data-action="skip-login"
 						@click="skipLogin"
 					>
-						跳过，不登录（仅使用 IP + 连接码）
+						不登录，用连接码连接
 					</ChButton>
 				</section>
 
@@ -236,139 +257,108 @@
 					key="permission"
 					class="onboard__panel"
 				>
-					<div
-						class="onboard__panel-head"
-					>
-						<div>
-							<h2
-								class="onboard__title"
-							>
-								系统权限
-							</h2>
+					<div>
+						<h2
+							class="onboard__title"
+						>
+							系统权限
+						</h2>
 
-							<p
-								class="onboard__lead onboard__lead--left"
-							>
-								被远程控制时需要读取屏幕画面并接收键鼠输入。
-							</p>
-						</div>
-
-						<ChTabs
-							v-model="previewOs"
-							:items="osItems"
-							variant="pill"
-						/>
+						<p
+							class="onboard__lead onboard__lead--left"
+						>
+							被远程控制时需要读取屏幕画面并接收键鼠输入。
+						</p>
 					</div>
 
-					<Transition
-						name="desk-swap"
-						mode="out-in"
+					<div
+						class="onboard__perm-list"
 					>
-						<div
-							v-if="previewOs === 'macos'"
-							key="macos"
-							class="onboard__perm-list"
+						<ChCard
+							v-for="permission in PERMISSIONS"
+							:key="permission.key"
+							:reveal="false"
 						>
-							<ChCard
-								v-for="permission in permissions"
-								:key="permission.key"
-								:reveal="false"
+							<div
+								class="onboard__perm"
 							>
-								<div
-									class="onboard__perm"
+								<span
+									class="onboard__perm-icon"
+									v-html="permission.icon"
 								>
+								</span>
+
+								<div
+									class="onboard__perm-text"
+								>
+									<b>
+										{{ permission.title }}
+									</b>
+
 									<span
-										class="onboard__perm-icon"
-										v-html="permission.icon"
+										class="desk-faint"
 									>
+										{{ permission.desc }}
 									</span>
 
-									<div
-										class="onboard__perm-text"
+									<span
+										class="desk-faint"
 									>
-										<b>
-											{{ permission.title }}
-										</b>
+										无法自动检测，请在系统设置中确认
+									</span>
 
-										<span
-											class="desk-faint"
-										>
-											{{ permission.desc }}
-										</span>
-									</div>
-
-									<Transition
-										name="desk-swap"
-										mode="out-in"
+									<span
+										class="desk-faint"
 									>
-										<ChTag
-											:key="permission.status"
-											:type="permission.status === 'granted' ? 'success' : 'warning'"
-										>
-											{{ PERMISSION_STATUS_TEXT[permission.status] }}
-										</ChTag>
-									</Transition>
-
-									<ChButton
-										size="sm"
-										variant="secondary"
-										:loading="permission.status === 'checking'"
-										:disabled="permission.status === 'granted'"
-										:data-action="`grant-${permission.key}`"
-										@click="grantPermission(permission)"
-									>
-										打开系统设置
-									</ChButton>
+										在系统设置中勾选条目 <b>DeskLink</b>
+									</span>
 								</div>
-							</ChCard>
 
-							<ChCollapse>
-								<ChCollapseItem
-									name="unsigned"
-									title="提示'无法打开 DeskLink，因为无法验证开发者'？"
+								<ChButton
+									size="sm"
+									variant="secondary"
+									:data-action="`grant-${permission.key}`"
+									@click="grantPermission(permission.key)"
 								>
-									<ol
-										class="onboard__guide"
-									>
-										<li>
-											在"应用程序"里按住 Control 点击 DeskLink，选择"打开"。
-										</li>
+									去授权
+								</ChButton>
+							</div>
+						</ChCard>
 
-										<li>
-											或者打开 系统设置 > 隐私与安全性，在页面底部点"仍要打开"。
-										</li>
-
-										<li>
-											再次确认"打开"，之后就不会再提示。
-										</li>
-									</ol>
-								</ChCollapseItem>
-
-								<ChCollapseItem
-									name="update"
-									title="更新后权限失效了？"
-								>
-									<p
-										class="onboard__guide-text"
-									>
-										未签名的应用每次更新后，macOS 会把它当成新应用。请在 系统设置 > 隐私与安全性 中先移除旧的 DeskLink，再重新勾选一次"屏幕录制"和"辅助功能"。DeskLink 检测到权限失效时会自动弹出这个页面。
-									</p>
-								</ChCollapseItem>
-							</ChCollapse>
-						</div>
-
-						<div
-							v-else
-							key="windows"
-						>
-							<ChAlert
-								type="success"
-								title="Windows 无需额外授权"
+						<ChCollapse>
+							<ChCollapseItem
+								name="unsigned"
+								title="提示'无法打开 DeskLink，因为无法验证开发者'？"
 							>
-								安装器已注册 desk-link 服务并添加防火墙规则。如果 Windows 防火墙弹窗询问，请选择"允许访问"。
-							</ChAlert>
-						</div>
-					</Transition>
+								<ol
+									class="onboard__guide"
+								>
+									<li>
+										在"应用程序"里按住 Control 点击 DeskLink，选择"打开"。
+									</li>
+
+									<li>
+										或者打开 系统设置 > 隐私与安全性，在页面底部点"仍要打开"。
+									</li>
+
+									<li>
+										再次确认"打开"，之后就不会再提示。
+									</li>
+								</ol>
+							</ChCollapseItem>
+
+							<ChCollapseItem
+								name="update"
+								title="更新后权限失效了？"
+							>
+								<p
+									class="onboard__guide-text"
+								>
+									未签名的应用每次更新后，macOS 会把它当成新应用。请在 系统设置 > 隐私与安全性 中先移除旧的 DeskLink，再重新勾选一次"屏幕录制"和"辅助功能"。DeskLink 检测到权限失效时会自动弹出这个页面。
+								</p>
+							</ChCollapseItem>
+						</ChCollapse>
+					</div>
 
 					<div
 						class="onboard__nav"
@@ -380,12 +370,24 @@
 							上一步
 						</ChButton>
 
-						<ChButton
-							data-action="next"
-							@click="goNext"
+						<div
+							class="onboard__row"
 						>
-							{{ isAllGranted || previewOs === 'windows' ? "继续" : "稍后授权，继续" }}
-						</ChButton>
+							<ChButton
+								variant="ghost"
+								data-action="skip-permission"
+								@click="skipPermission"
+							>
+								暂不授权
+							</ChButton>
+
+							<ChButton
+								data-action="next"
+								@click="goNext"
+							>
+								继续
+							</ChButton>
+						</div>
 					</div>
 				</section>
 
@@ -410,8 +412,9 @@
 						:reveal="false"
 					>
 						<ChSwitch
-							v-model="prototypeState.isAllowRemote"
+							:model-value="deskStatus.isRemoteControlAllowed"
 							data-testid="onboard-allow"
+							@update:model-value="changeRemoteControl"
 						>
 							允许本机被远程控制
 						</ChSwitch>
@@ -419,7 +422,7 @@
 						<div
 							class="desk-expand"
 							:class="{
-								'is-open': prototypeState.isAllowRemote,
+								'is-open': deskStatus.isRemoteControlAllowed,
 							}"
 						>
 							<div
@@ -500,7 +503,7 @@
 					<ChButton
 						size="lg"
 						data-action="finish"
-						@click="router.push('/devices')"
+						@click="finishOnboarding"
 					>
 						进入设备列表
 					</ChButton>
@@ -511,24 +514,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
-import { ONBOARDING_STEPS, OS_OPTIONS } from "@/constants";
-import { deskData, prototypeState } from "@/store";
+import { toast } from "@/components";
+import { ONBOARDING_STEPS } from "@/constants";
+import { ONBOARDING_COMPLETED_KEY } from "@/router";
+import {
+	deskData,
+	deskStatus,
+	openPermissionSettings,
+	prototypeState,
+	reopenLoginPage,
+	setRemoteControlAllowed,
+	startLogin,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
 
-import type { ViewState } from "@/types";
+import type { PermissionKind } from "@/types";
 
-type LoginPhase = "idle" | "waiting" | "success" | "error";
-
-interface PermissionItem {
-	key: string;
-	title: string;
-	desc: string;
-	icon: string;
-	status: "missing" | "checking" | "granted";
-}
+type LoginPhase = "idle" | "waiting" | "approval" | "success" | "error";
 
 const FEATURES = [
 	{
@@ -550,42 +555,17 @@ const FEATURES = [
 	},
 ];
 
-const VIEW_TO_LOGIN: Record<ViewState, LoginPhase> = {
-	empty: "idle",
-	loading: "waiting",
-	success: "success",
-	error: "error",
-};
-
-const PERMISSION_STATUS_TEXT: Record<PermissionItem["status"], string> = {
-	missing: "未授权",
-	checking: "等待授权",
-	granted: "已授权",
-};
-
-const LOGIN_WAIT_MS = 2200;
-
-const PERMISSION_WAIT_MS = 1200;
-
-const router = useRouter();
-
-const step = ref(0);
-
-const direction = ref<"next" | "prev">("next");
-
-const loginPhase = ref<LoginPhase>("idle");
-
-const previewOs = ref<string | number | boolean>("macos");
-
-const osItems = [...OS_OPTIONS];
-
-const permissions = reactive<PermissionItem[]>([
+const PERMISSIONS: Array<{
+	key: PermissionKind;
+	title: string;
+	desc: string;
+	icon: string;
+}> = [
 	{
-		key: "screen",
+		key: "screen-recording",
 		title: "屏幕录制",
 		desc: "让远端看到本机画面",
 		icon: ICONS.monitor,
-		status: "missing",
 	},
 
 	{
@@ -593,103 +573,242 @@ const permissions = reactive<PermissionItem[]>([
 		title: "辅助功能",
 		desc: "让远端的键盘和鼠标操作生效",
 		icon: ICONS.sliders,
-		status: "missing",
 	},
-]);
+];
 
-let loginTimer: ReturnType<typeof setTimeout> | null = null;
+const PERMISSION_STEP = 2;
 
-const isAllGranted = computed(() => {
-	for (const permission of permissions) {
-		if (permission.status !== "granted") {
-			return false;
-		}
+const HOST_STEP = 3;
+
+const DEFAULT_SERVICE_TIP = "后台服务不可用，暂时无法登录";
+
+const PERMISSION_UNKNOWN_TEXT = "无法自动检测，请在系统设置中确认";
+
+const router = useRouter();
+
+const step = ref(0);
+
+const direction = ref<"next" | "prev">("next");
+
+const hasRequestedLogin = ref(false);
+
+const localLoginError = ref("");
+
+const isWindows = computed(() => deskData.localMachine.os === "windows");
+
+const stepItems = computed(() => {
+	if (!isWindows.value) {
+		return ONBOARDING_STEPS;
 	}
 
-	return true;
+	const items: Array<{ title: string }> = [];
+
+	for (let index = 0; index < ONBOARDING_STEPS.length; index++) {
+		if (index === PERMISSION_STEP) {
+			continue;
+		}
+
+		items.push(ONBOARDING_STEPS[index]);
+	}
+
+	return items;
+});
+
+const stepCurrent = computed(() => {
+	if (isWindows.value && step.value > PERMISSION_STEP) {
+		return step.value - 1;
+	}
+
+	return step.value;
+});
+
+const loginErrorText = computed(() => {
+	if (deskStatus.loginError !== "") {
+		return deskStatus.loginError;
+	}
+
+	return localLoginError.value;
+});
+
+const serviceTipText = computed(() => {
+	if (deskStatus.serviceMessage !== "") {
+		return deskStatus.serviceMessage;
+	}
+
+	return DEFAULT_SERVICE_TIP;
+});
+
+const loginPhase = computed<LoginPhase>(() => {
+	if (deskStatus.nodeState === "running") {
+		return "success";
+	}
+
+	if (deskStatus.nodeState === "needs-machine-auth") {
+		return "approval";
+	}
+
+	if (loginErrorText.value !== "") {
+		return "error";
+	}
+
+	if (deskStatus.isLoginPending || hasRequestedLogin.value) {
+		return "waiting";
+	}
+
+	return "idle";
 });
 
 const summaryItems = computed(() => [
 	{
 		label: "账号",
-		value: prototypeState.isSignedIn ? deskData.account.email : "未登录（仅连接码）",
+		value: deskStatus.nodeState === "running" ? deskData.account.email : "未登录（仅连接码）",
 	},
 
 	{
 		label: "系统权限",
-		value: isAllGranted.value ? "已全部授权" : "部分未授权，被控时会再次提示",
+		value: isWindows.value ? "无需额外授权" : PERMISSION_UNKNOWN_TEXT,
 	},
 
 	{
 		label: "允许被远程控制",
-		value: prototypeState.isAllowRemote ? "已开启" : "已关闭",
+		value: deskStatus.isRemoteControlAllowed ? "已开启" : "已关闭",
 	},
 ]);
 
-watch(() => prototypeState.viewState, (state) => {
-	if (step.value === 1) {
-		setLoginPhase(VIEW_TO_LOGIN[state]);
+watch(() => deskStatus.nodeState, (state) => {
+	if (step.value === 1 && state === "running") {
+		goNext();
+	}
+});
+
+watch(isWindows, (isWindowsNow) => {
+	if (isWindowsNow && step.value === PERMISSION_STEP) {
+		step.value = HOST_STEP;
 	}
 });
 
 /**
- * 前进到下一步
+ * 获取错误的可读文案
+ * @param error 捕获到的错误
  */
-function goNext(): void {
-	direction.value = "next";
-	step.value = Math.min(step.value + 1, ONBOARDING_STEPS.length - 1);
-}
-
-/**
- * 回到上一步
- */
-function goPrev(): void {
-	direction.value = "prev";
-	step.value = Math.max(step.value - 1, 0);
-}
-
-/**
- * 设置登录阶段并清理等待计时器
- * @param phase 登录阶段
- */
-function setLoginPhase(phase: LoginPhase): void {
-	if (loginTimer) {
-		clearTimeout(loginTimer);
-		loginTimer = null;
+function getErrorText(error: unknown): string {
+	if (error instanceof Error) {
+		return error.message;
 	}
 
-	loginPhase.value = phase;
+	return String(error);
 }
 
 /**
- * 模拟打开浏览器登录，等待后成功
+ * 写入引导已完成标记，本地存储不可用时跳过
  */
-function startLogin(): void {
-	setLoginPhase("waiting");
-	loginTimer = setTimeout(() => {
-		loginPhase.value = "success";
-		prototypeState.isSignedIn = true;
-	}, LOGIN_WAIT_MS);
+function markOnboardingCompleted(): void {
+	try {
+		localStorage.setItem(ONBOARDING_COMPLETED_KEY, "1");
+	} catch {
+		// 本地存储不可用时只影响下次启动是否再次进入引导
+	}
 }
 
 /**
- * 跳过登录，只使用连接码
+ * 前进到下一步，Windows 跳过系统权限步骤
+ */
+function goNext(): void {
+	let nextStep = step.value + 1;
+
+	if (isWindows.value && nextStep === PERMISSION_STEP) {
+		nextStep += 1;
+	}
+
+	direction.value = "next";
+	step.value = Math.min(nextStep, ONBOARDING_STEPS.length - 1);
+}
+
+/**
+ * 回到上一步，Windows 跳过系统权限步骤
+ */
+function goPrev(): void {
+	let previousStep = step.value - 1;
+
+	if (isWindows.value && previousStep === PERMISSION_STEP) {
+		previousStep -= 1;
+	}
+
+	direction.value = "prev";
+	step.value = Math.max(previousStep, 0);
+}
+
+/**
+ * 发起 Tailscale 登录，异常时记录错误文案允许重试
+ */
+async function beginLogin(): Promise<void> {
+	localLoginError.value = "";
+	hasRequestedLogin.value = true;
+
+	try {
+		await startLogin();
+	} catch (error) {
+		localLoginError.value = getErrorText(error);
+	}
+}
+
+/**
+ * 重新用浏览器打开登录页，异常时记录错误文案
+ */
+async function reopenLogin(): Promise<void> {
+	try {
+		await reopenLoginPage();
+	} catch (error) {
+		localLoginError.value = getErrorText(error);
+	}
+}
+
+/**
+ * 跳过登录并跳转连接码页面
  */
 function skipLogin(): void {
-	setLoginPhase("idle");
-	prototypeState.isSignedIn = false;
+	markOnboardingCompleted();
+	void router.push("/connect-code");
+}
+
+/**
+ * 打开系统设置中对应的权限页，失败时提示原因
+ * @param permission 权限类型
+ */
+async function grantPermission(permission: PermissionKind): Promise<void> {
+	try {
+		await openPermissionSettings(permission);
+	} catch (error) {
+		toast.error(`无法打开系统设置：${getErrorText(error)}`);
+	}
+}
+
+/**
+ * 暂不授权，直接进入下一步
+ */
+function skipPermission(): void {
+	markOnboardingCompleted();
 	goNext();
 }
 
 /**
- * 模拟跳到系统设置授权，等待后变为已授权
- * @param permission 权限项
+ * 修改是否允许被远程控制，失败时提示原因，开关由 store 回滚
+ * @param isAllowed 是否允许
  */
-function grantPermission(permission: PermissionItem): void {
-	permission.status = "checking";
-	setTimeout(() => {
-		permission.status = "granted";
-	}, PERMISSION_WAIT_MS);
+async function changeRemoteControl(isAllowed: boolean): Promise<void> {
+	try {
+		await setRemoteControlAllowed(isAllowed);
+	} catch (error) {
+		toast.error(`设置失败，已恢复原状态：${getErrorText(error)}`);
+	}
+}
+
+/**
+ * 完成引导并进入设备列表
+ */
+function finishOnboarding(): void {
+	markOnboardingCompleted();
+	void router.push("/devices");
 }
 </script>
 
@@ -820,6 +939,11 @@ function grantPermission(permission: PermissionItem): void {
 .onboard__row {
 	display: flex;
 	gap: 4px;
+}
+
+.onboard__service-tip {
+	margin: 0;
+	color: var(--ch-danger);
 }
 
 .onboard__ok,

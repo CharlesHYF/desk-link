@@ -1,7 +1,7 @@
 <!--
 网络设置：Tailscale 账号与直连、中继说明
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<div
@@ -16,7 +16,7 @@
 				mode="out-in"
 			>
 				<div
-					v-if="prototypeState.isSignedIn"
+					v-if="deskStatus.nodeState === 'running'"
 					key="in"
 					class="network__account"
 				>
@@ -70,6 +70,8 @@
 
 					<ChButton
 						size="sm"
+						data-action="sign-in"
+						:disabled="!deskStatus.isServiceAvailable"
 						@click="signIn"
 					>
 						登录 Tailscale
@@ -125,7 +127,7 @@
 			<p
 				class="desk-muted network__tip"
 			>
-				退出后本机会从同账号设备列表中消失，其他设备只能用连接码连接本机。
+				退出后同账号设备将无法免码连接本机，正在进行的会话会断开
 			</p>
 
 			<template
@@ -141,6 +143,7 @@
 				<ChButton
 					variant="danger"
 					data-action="confirm-sign-out"
+					:loading="isSigningOut"
 					@click="signOut"
 				>
 					退出登录
@@ -154,31 +157,64 @@
 import { ref } from "vue";
 
 import { toast } from "@/components";
-import { deskData, prototypeState } from "@/store";
+import { deskData, deskStatus, logout, startLogin } from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
 const isLanFirst = ref(true);
 
 const isSignOutOpen = ref(false);
 
+const isSigningOut = ref(false);
+
 /**
- * 退出登录
+ * 获取错误的可读文案
+ * @param error 捕获到的错误
  */
-function signOut(): void {
-	prototypeState.isSignedIn = false;
-	isSignOutOpen.value = false;
-	toast.info("已退出 Tailscale 登录");
+function getErrorText(error: unknown): string {
+	if (error instanceof Error) {
+		return error.message;
+	}
+
+	return String(error);
 }
 
 /**
- * 模拟登录成功
+ * 发起 Tailscale 登录，失败时提示原因
  */
-function signIn(): void {
-	toast.info("已在浏览器中打开登录页");
-	setTimeout(() => {
-		prototypeState.isSignedIn = true;
-		toast.success(`已登录 ${deskData.account.email}`);
-	}, 1500);
+async function signIn(): Promise<void> {
+	toast.info("请在浏览器中完成登录");
+
+	try {
+		await startLogin();
+	} catch (error) {
+		toast.error(`登录失败：${getErrorText(error)}`);
+
+		return;
+	}
+
+	if (deskStatus.loginError !== "") {
+		toast.error(`登录失败：${deskStatus.loginError}`);
+	}
+}
+
+/**
+ * 退出登录，失败时保留确认框并提示原因
+ */
+async function signOut(): Promise<void> {
+	isSigningOut.value = true;
+
+	try {
+		await logout();
+	} catch (error) {
+		toast.error(`退出登录失败：${getErrorText(error)}`);
+
+		return;
+	} finally {
+		isSigningOut.value = false;
+	}
+
+	isSignOutOpen.value = false;
+	toast.info("已退出 Tailscale 登录");
 }
 </script>
 

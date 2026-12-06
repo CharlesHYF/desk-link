@@ -41,11 +41,11 @@ apps/desktop/
 ## 页面
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
-| `/onboarding` | 首次启动引导 | 欢迎、登录 Tailscale、系统权限、允许被控、完成 |
+| `/onboarding` | 首次启动引导 | 欢迎、登录 Tailscale、系统权限、允许被控、完成；见下文"首次启动引导与账号登录" |
 | `/devices` | 设备列表 | 本机卡片、同账号设备、连接进度 |
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
-| `/settings/:section` | 设置 | 通用、网络、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
+| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
 | `/installer` | 安装向导 | 四步：欢迎与许可、安装位置、安装进度、完成，由 Windows 安装器窗口加载 |
 | `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
@@ -129,6 +129,31 @@ main.ts
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
 - `@/services` 只能被 `src/store/modules/desk.ts` 与 `tests/` 引用
 - `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk` 与 `tests/` 引用
+
+## 首次启动引导与账号登录
+### 功能描述
+引导页与设置页网络分区的登录、退出登录、权限与被控开关只经 `@/store` 的动作与状态，不再有模拟计时。需求来源：`docs/prd.md` 3.2、3.3 登录小节。
+
+### 引导流程
+| 步骤 | 行为 |
+| --- | --- |
+| 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"跳转 `/connect-code` |
+| 系统权限 | 仅 macOS。后台尚无权限检测接口，每项显示"无法自动检测，请在系统设置中确认"与要勾选的条目 DeskLink，不显示"已授权"；"去授权"调用 `openPermissionSettings("screen-recording" 或 "accessibility")`；"暂不授权"跳过。`deskData.localMachine.os` 为 `windows` 时整步跳过，步骤条也不显示该步 |
+| 允许被控 | 开关调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚 |
+| 完成 | 点"进入设备列表"跳转 `/devices` |
+
+### 引导完成标记与路由守卫
+- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点"进入设备列表"、"暂不授权"、"不登录，用连接码连接"
+- `router.beforeEach` 对 `/` 与 `/devices`：无完成标记且 `deskStatus.nodeState` 不是 `running` 时重定向到 `/onboarding`；`/installer`、`/uninstaller` 及其他路由不受影响
+- 本地存储不可用（读取抛出异常）时视为已完成，避免进入设备列表后被循环跳回引导页
+
+### 设置页账号
+| 状态 | 显示 |
+| --- | --- |
+| `nodeState` 为 `running` | `deskData.account.email`、`tailnetName` 与本机 tailnet IP；"退出登录"二次确认文案为"退出后同账号设备将无法免码连接本机，正在进行的会话会断开"，确认后调用 `logout`，失败时 toast 提示并保留确认框 |
+| 其他 | "未登录"；"登录 Tailscale"调用 `startLogin` 并提示"请在浏览器中完成登录"，登录失败时 toast 提示原因，后台服务不可用时置灰 |
+
+用例见 `test_cases/desktop/unit/onboarding_login_test_cases.md`。
 
 ## 安装器与卸载器数据源
 ### 功能描述
