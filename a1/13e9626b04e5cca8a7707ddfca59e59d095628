@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "a113e9626b04e5cca8a7707ddfca59e59d095628",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0701b9f9-a46a-489e-afb7-6bea89846887",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T1:a113e9626b04",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9eadc70de934cea18a819f256be574d973859c8e3d6824ea9c4fb2f4aa842212",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748239927/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T1v2.log 2>&1; echo EXIT=$? >> /tmp/ci-local-T1v2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/desktop-wiring/_review-T1-verify-2-a113e962/apps/desktop && go test -race -count=2 ./internal/deskservice/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/desktop-wiring/_review-T1-verify-2-a113e962/apps/desktop && CGO_ENABLED=0 GOOS=linux go build -o /dev/null ./cmd/desklink-connect",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/desktop-wiring/_review-T1-verify-2-a113e962 && uv run --no-project --with pytest python -m pytest -q -s verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 90,
+   "description": "CancelConnect checks whether the connection is still in progress (active==nil && !isCancelled) and sets isCancelled in attempt.stop() under two separate locks, so the check and the set are not atomic. If runConnect sets active and pushes the success event between the two, CancelConnect still stops the session and pushes reason=cancelled. One connection then gets success, cancelled and session-ended events in turn. This contradicts the module doc docs/modules/desktop/desk-service.md, which says the finished event is pushed only once and a cancel right as the connection succeeds pushes only cancelled. The window is very narrow, so this is rated minor. Fix: in CancelConnect, check active and set isCancelled while holding attempt.mutex once.",
+   "evidence": "The probe TestProbeCancelRacesWithSuccess in verify_probe/test_probe_verify.py runs CancelConnect concurrently with a successful connect 3000 times. The first run printed PROBE_RACE_MIXED=1/3000 (success and cancelled both pushed) and the second printed 0/3000. The race is intermittent but the probe reproduced it."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 108,
+   "description": "The cancelled finished event pushed by CancelConnect always has stage set to network. It does not reflect the actual stage the connection had reached, such as pairing. The UI cannot tell from this event which step was cancelled, and it contradicts the progress events already pushed. The spec does not define stage for cancellation, so this is minor.",
+   "evidence": "Probe TestProbeCancelDuringPairingReportsStage: PROBE_PAIRING_PROGRESS=[{node-b network} {node-b identity} {node-b pairing}], PROBE_PAIRING_FINISHED=[{node-b  false network cancelled 连接已取消}]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink-connect/main.go",
+   "line": 20,
+   "description": "desklink-connect now imports deskservice to call GetDataDir, and deskservice/watch.go imports the Wails application package. The headless CLI therefore depends on Wails transitively, and building it with CGO_ENABLED=0 fails. At the parent commit 1704708 it builds normally. Run-time behavior is unchanged and the spec requires datadir.go to live in deskservice, so this is a build-dependency side effect, not a behavior regression. Consider moving GetDataDir into a separate subpackage that does not depend on Wails.",
+   "evidence": "At HEAD, CGO_ENABLED=0 GOOS=linux go build ./cmd/desklink-connect -> wails/v3/internal/buildguard: undefined: requires_CGO_ENABLED_1_or_build_tag_purego, exit=1. The same command at parent commit 1704708 exits 0 for both GOOS=darwin and GOOS=linux."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/client.go",
+   "line": 148,
+   "description": "The second comment line on isRetryable, '服务已响应的 Unavailable(如节点未启动)不重试；Windows 的 ECONNREFUSED 与 Errno 不等价，故以拨号失败判断。', explains a design tradeoff ('why not the other approach'). AGENTS.md section 2 asks for this kind of content to go in the module doc. The module doc already has the retry rules table, so this line can be deleted.",
+   "evidence": "Code review; scripts/check.sh does not flag it ([OK] 规范校验通过)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 59,
+   "description": "ConnectDevice calls provider.reload() (reads the discovery file from disk) while holding service.mutex. emit, handleNodeState, OpenLoginPage and other paths all need this lock, so slow disk IO briefly blocks event pushes and other bound calls. Also, the unary calls inside connector.Connect do not go through callWithRetry: if the token rotates during a connection, the connection fails with no retry. The spec requires 'retry once on Unauthenticated' for unary calls, but this path relies only on re-reading the discovery file before connecting.",
+   "evidence": "Code review: connect.go:59 reload happens between service.mutex.Lock and Unlock; connect.go:176 calls deskConnector.Connect(ctx, ...) directly with clients.Connection."
+  }
+ ],
+ "created_at": "2026-12-06T11:34:50Z"
+}
