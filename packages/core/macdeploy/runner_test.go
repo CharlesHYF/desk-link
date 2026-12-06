@@ -1,6 +1,8 @@
+//go:build !windows
+
 // 校验 launchctl 服务未加载错误的判定规则
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package macdeploy
 

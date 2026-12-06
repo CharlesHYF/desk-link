@@ -1,6 +1,8 @@
+//go:build !windows
+
 // 校验 LaunchDaemon plist 的结构与路径转义
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package macdeploy
 
