@@ -168,6 +168,16 @@
 - macOS：应用包替换期间正在运行的旧进程退出是否稳定，`open -n` 延迟 1 秒是否足够。
 - 真实 Release 上传 `SHA256SUMS` 与安装包后端到端更新一次，确认文件名约定与发布流程一致。
 
+## 调查记录：Sunshine 服务模式（T1 core/sunshine）
+- launchd 启动用 `launchctl kickstart system/<label>`，服务未加载时先 `launchctl bootstrap system <plist>`；停止用 `launchctl kill SIGTERM system/<label>` 并轮询 `launchctl print` 的 `pid = N` 行。未加载判定复用 `macdeploy.IsServiceNotLoaded`（退出码 3、5、113 与两段 stderr 文本）。2026-12-07 只在假 runner 下验证了命令参数与顺序，没有在真实 launchd 上执行。
+- Windows 实现使用 `golang.org/x/sys/windows/svc/mgr`（`Connect`、`OpenService`、`Query`、`Start`、`Control(svc.Stop)`），`golang.org/x/sys` 由 indirect 改为 `packages/core/go.mod` 的直接依赖。本机是 macOS，只做了 `GOOS=windows GOARCH=amd64 go vet ./...`，没有在真实 Windows 服务上运行。
+
+## 待实测（T1 core/sunshine 服务模式）
+- macOS：真机上 `kickstart` 对已运行服务是否保持不重启、`bootstrap` 对已加载服务的返回码，以及 `launchctl print` 输出的 `pid = N` 行格式在目标系统版本上是否一致。
+- macOS：当前 sunshine plist 的 `KeepAlive` 为 true，`kill SIGTERM` 后会被拉起，与手动启动模型冲突，需部署侧改 plist（见 `docs/modules/core/sunshine.md` 服务模式待确认）。
+- 服务模式下 `--creds` 的执行方未定，host-service 接入前需要决定，否则管理接口（自动配对）无法鉴权。
+- Windows：真机上 `sunshinesvc.exe` 服务从 Stopped 到 Running 的耗时是否在默认 StartTimeout 30 秒内，Stop 后 `sunshine.exe` 是否随服务一起退出。
+
 ## 交付记录
 暂无。
 
@@ -179,3 +189,9 @@
 - 确认方法：读上游 `tools/sunshinesvc.cpp` 里构造 sunshine.exe 命令行与查找 sunshine.exe 路径的部分；解压两个压缩包列出目录；真机在 Windows 上 `sc start desk-link-sunshine` 后用 `wmic process where name="sunshine.exe" get commandline` 看实际命令行。
 - 已做的兼容：`desklink-bundle` 先找 `-sunshine-dir` 根目录的 sunshinesvc.exe，没有再找 `tools\sunshinesvc.exe` 并额外登记为 `sunshine/sunshinesvc.exe`，`tools\` 下原文件保留；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
 - 推荐版本已写入 `desklink-bundle -h` 与 `docs/modules/installer/payload.md`：Sunshine LizardByte v2026.914.233613（Sunshine-Windows-AMD64-lite.zip）、Moonlight moonlight-qt v6.2.0。
+## 调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）
+- 未确认：2026-12-07 计划下载 LizardByte/Sunshine v2026.914.233613 的 `Sunshine-macOS-arm64.dmg`，用 `hdiutil attach -nobrowse -readonly` 挂载后执行 `plutil -extract CFBundleExecutable raw -o - /Volumes/<卷名>/Sunshine.app/Contents/Info.plist` 读取，但当前执行环境拒绝了 `gh release view` 与 `curl` 的网络请求，没有取得 DMG，也没有实跑上述命令，所以没有任何命令输出可作依据。
+- 暂定值：`macdeploy.SunshineExecutableName = "sunshine"`，来源是对上游构建目标名的推测，不是查证结果。
+- 降级方案（已实现）：部署时先检查 `Sunshine.app/Contents/MacOS/sunshine` 是否存在，不存在则执行 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 取实际名称，经 `Layout.WithSunshineExecutable` 写入 Sunshine plist；名称为空、含 `/` 或对应文件不存在时返回 `ErrSunshineExecutableMissing`，该检查位于停止旧服务之前。
+- 确认方法：在可联网的 macOS 上执行 `hdiutil attach -nobrowse -readonly -mountpoint <空目录> Sunshine-macOS-arm64.dmg` 后读取上面的 `CFBundleExecutable` 并 `ls Sunshine.app/Contents/MacOS`，把输出写回本节，必要时修改 `SunshineExecutableName` 与 `docs/modules/core/macdeploy.md`。
+- 其他未验证项：DataDir/bin/Sunshine.app 整包复制后在真实机器上 `codesign --verify --deep --strict` 是否通过，以及 root 以 LaunchDaemon 方式启动公证应用包内可执行文件是否被 Gatekeeper 拦截，本次只用假 Sunshine.app 验证了符号链接、权限与目录结构被保留。

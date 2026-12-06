@@ -71,7 +71,9 @@
 | SunshinePlist | `/Library/LaunchDaemons/com.desklink.sunshine.plist` |
 | DataDir | `/Library/Application Support/DeskLink` |
 | SunshineBinDir | `<DataDir>/bin` |
-| SunshineBinary | `<DataDir>/bin/sunshine` |
+| SunshineAppBundle | `<DataDir>/bin/Sunshine.app` |
+| SunshineBinary | `<SunshineAppBundle>/Contents/MacOS/<SunshineExecutableName>` |
+| WithSunshineExecutable(name) | 返回改用指定可执行文件名的布局，名称取自 Sunshine.app 的 `CFBundleExecutable`，只在约定名称不存在时由部署流程使用 |
 | SunshineConfigDir | `<DataDir>/sunshine` |
 | SunshineConfigFile | `<DataDir>/sunshine/sunshine.conf` |
 | LogDir | `/Library/Logs/DeskLink` |
@@ -93,7 +95,9 @@
       |    +-- com.desklink.sunshine.plist    SunshinePlist
       |
       +-- Application Support/DeskLink/       DataDir
-      |    +-- bin/sunshine                   SunshineBinDir 与 SunshineBinary
+      |    +-- bin/                           SunshineBinDir，部署时整个删除后重建
+      |    |    +-- Sunshine.app/             SunshineAppBundle，完整的上游应用包
+      |    |         +-- Contents/MacOS/<exe> SunshineBinary
       |    +-- sunshine/sunshine.conf         SunshineConfigDir 与 SunshineConfigFile
       |    +-- install.json                   InstallRecordFile，应用包路径与版本
       |    +-- watch-pause.json               PauseMarkerFile，更新期间的暂停标记
@@ -108,6 +112,8 @@
 ```
 
 图注：DeskLink.app 本身不在 Layout 内，路径由 `install.json` 的 `appBundlePath` 记录。
+
+Sunshine 常量：`SunshineBundleRelativePath = "Contents/Resources/Sunshine.app"` 是完整 Sunshine.app 在 DeskLink.app 内的相对路径；`SunshineExecutableName` 是其 `Contents/MacOS` 下的可执行文件名，当前值 `sunshine` 未经上游安装包核实（见 `docs/notes.md` 调查记录：Sunshine.app 可执行文件名），部署时找不到该文件会读取 `CFBundleExecutable` 解析实际名称。上游 Sunshine.app 已签名公证且依赖 `../Frameworks`，只能整包使用，不能拆出可执行文件单独复制。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
@@ -135,9 +141,11 @@
 | --- | --- | --- |
 | Label | `com.desklink.core` | `com.desklink.sunshine` |
 | ProgramArguments | `[HelperBinary, "run"]` | `[SunshineBinary, SunshineConfigFile]` |
-| RunAtLoad / KeepAlive | true / true | true / true |
+| RunAtLoad / KeepAlive | true / true | false / false |
 | WorkingDirectory | 不写 | SunshineConfigDir |
 | StandardOutPath / StandardErrorPath | `<LogDir>/core.log` | `<LogDir>/sunshine.log` |
+
+Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 desk-link 写好配置后启停（见 `docs/decisions.md`）。
 
 ### 异常与错误码
 内容含 XML 不允许的字符时返回错误，不生成残缺内容。
