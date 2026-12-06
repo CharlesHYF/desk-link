@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-2",
+ "verified_sha": "6ab095122d8a092d440eac7f4ce95bf4f1bd311a",
+ "base_sha": "ab34ac9cbb2acd35578e8ca764ed5181d7092be0",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f03f45af-a165-4833-abea-d4132dc9027d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R4-2:6ab095122d8a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "28ff6715eddac8b7d9f2296eb193359160f5bf85832ac4fa53170a18c63788e8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3257688762/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff ab34ac9cbb2acd35578e8ca764ed5181d7092be0..6ab095122d8a092d440eac7f4ce95bf4f1bd311a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a5f1e8a8c5b5202b9f3789205b18ee082c75f0f6827fbb3331b9cfa48dc411da",
+   "output_tail": "+| LP-04 | `getLocalStatus` 第一次 reject，推进两个间隔 | 调用 2 次，说明失败后刷新标记已复位，第二次成功后 `isServiceAvailable` 为 true | `tests/store/desk.test.ts` 的\"请求失败后下一次触发仍继续请求\" |\n+| LP-05 | 开始后立即 `stopLocalStatusPolling`，推进五个间隔 | 不调用 `getLocalStatus` | `tests/store/desk.test.ts` 的\"停止后不再请求\" |\n+| LP-06 | 连续两次 `startLocalStatusPolling`，推进一个间隔，停止后再推进三个间隔 | 只调用 1 次，停止后不再增加 | `tests/store/desk.test.ts` 的\"重复开始只建立一个定时器\" |\n+| LP-07 | 挂载 main 或 bare 布局的 Shell，随后卸载 | 挂载时 `startLocalStatusPolling` 调用 1 次，卸载时调用 `stopLocalStatusPolling` | `tests/views/shell.test.ts` 的\"main 布局挂载时启动本机状态轮询，卸载时停止\"与\"bare 布局挂载时启动本机状态轮询，卸载时停止\" |\n+| LP-08 | 挂载 installer 布局的 Shell | 不调用 `startLocalStatusPolling`，调用 `stopLocalStatusPolling` | `tests/views/shell.test.ts` 的\"installer 布局不启动本机状态轮询并保持停止\" |\n+\n+## 复现测试先失败的记录\n+- LP-01 至 LP-08 在修复前失败：9 个用例失败，原因是 `TypeError: startLocalStatusPolling is not a function`，store 没有本机状态轮询，Shell 也不启动。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "769e422458b24b697707e20e2679583a01ae2cde1eb03581875dbb948b7f100d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4045978781/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "be2f1039a9b353fa335a5393fd1fe8a9a22c2e8a8d5687644003984495266e2b",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-13699364/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "npx vitest run --config ../../../verify_probe/vitest.probe.config.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "npx vitest run tests/views/shell.test.ts tests/store/desk.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/store/desk.test.ts",
+   "line": 645,
+   "description": "用例'请求失败后下一次触发仍继续请求'名义上验证失败后 isLocalStatusRefreshing 已复位，但 refreshLocalStatus 内部 catch 了所有异常、从不 reject，所以 .finally 的拒绝分支没有被覆盖；回归文档 LP-04 里'说明失败后刷新标记已复位'的说法比测试实际验证的范围更宽。当前实现行为正确，只是断言覆盖面不足。",
+   "evidence": "src/store/modules/desk.ts:357-366 refreshLocalStatus 用 try/catch 吞掉 getLocalStatus 的错误；测试第一次调用 mockRejectedValueOnce 只经过 catch 分支，最后断言 isServiceAvailable=true，只能说明第二次调用成功"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/shell.test.ts",
+   "line": 2,
+   "description": "新增了本机状态轮询的启动/停止用例，但文件头描述仍是'三种布局都不渲染模拟窗口框'，没有覆盖本次新增的职责（上一个子任务新增的断开按钮用例同样没覆盖到）。",
+   "evidence": "文件头第 2 行：'桌面窗口外壳的单元测试：三种布局都不渲染模拟窗口框'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/shell.test.ts",
+   "line": 228,
+   "description": "新增的轮询用例里手动调用 shell.unmount()，afterEach 又会对同一个 wrapper 再执行一次 unmount，存在重复卸载。本次实跑没有出现警告，测试通过，但写法冗余。",
+   "evidence": "npx vitest run tests/views/shell.test.ts tests/store/desk.test.ts -- 64 passed，无 warn 输出；afterEach 里的 wrapper?.unmount() 与用例内的 shell.unmount() 卸载的是同一实例"
+  }
+ ],
+ "created_at": "2026-12-06T21:29:15Z"
+}
