@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。数据全部来自模拟数据源，没有真实网络请求；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。设备等界面数据来自模拟数据源，没有真实网络请求；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService，浏览器开发模式仍使用模拟实现；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -23,7 +23,7 @@ apps/desktop/
       components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           界面数据源入口与模拟实现
+      services/           数据源入口、模拟实现与安装器真实适配器（modules/installer.ts）
       store/              界面数据 deskData 与界面状态 prototypeState
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
@@ -40,7 +40,8 @@ apps/desktop/
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
 | `/settings/:section` | 设置 | 通用、网络、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
-| `/installer`、`/uninstaller` | 安装器与卸载器界面 | Windows 安装器后续复用这两个页面 |
+| `/installer` | 安装向导 | 四步：欢迎与许可、安装位置、安装进度、完成，由 Windows 安装器窗口加载 |
+| `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
 路由用 hash 模式：Wails 资源服务只对根路径回退到 index.html，history 模式下刷新子路由会得到 404。
 
@@ -69,7 +70,7 @@ apps/desktop/
 | controller | ControllerCapability | 本机屏幕与解码能力 |
 | componentVersions | ComponentVersion[] | 打包组件版本 |
 | releaseNotes | string[] | 新版本更新说明 |
-| installTasks、uninstallTasks | InstallTask[] | 安装与卸载步骤 |
+| installTasks、uninstallTasks | InstallTask[] | 原型阶段的安装与卸载步骤，安装器页面已改用真实进度事件，不再读取 |
 
 ### 业务流程
 ```text
@@ -89,6 +90,32 @@ main.ts
 - `@/services` 只能被 `src/store/modules/desk.ts` 与 `tests/` 引用
 
 接入真实接口时只新增一个 `DeskDataSource` 实现并替换 `services/index.ts` 的导出，页面不改。
+
+## 安装器与卸载器数据源
+### 功能描述
+安装向导与卸载向导经 `@/store` 的动作函数调用 `InstallerDataSource`（`src/types/modules/desk.ts`），入口 `src/services/index.ts` 的 `installerDataSource` 按环境选择实现：
+- Wails 窗口内使用 `services/modules/installer.ts`：原生层在页面导航完成后才注入 `window._wails.environment`，晚于页面脚本，因此 `services/index.ts` 在每次调用与订阅时才选择数据源；environment 已注入则用真实服务，页面由 Wails 原生窗口承载（存在 `chrome.webview` 或 `webkit.messageHandlers.external`）但尚未注入时等待 `wails:runtime-config-ready` 事件，其余情况使用模拟实现。真实服务用 `@wailsio/runtime` 的 `Call.ByName` 调用 `InstallerService`，用 `Events.On` 订阅事件，不生成绑定代码
+- 浏览器开发模式（`make frontend-dev`）使用 `services/modules/mock.ts` 的 `mockInstallerDataSource`，按定时器模拟进度；目录含 fail 时模拟注册服务失败，盘符 Z: 模拟空间不足
+
+服务方法、事件名与载荷见 `docs/modules/installer/overview.md` 的 InstallerService 一节。`@wailsio/runtime` 版本与 Wails v3.1.0 一致（3.1.0）。
+
+### 安装向导
+| 步骤 | 内容 |
+| --- | --- |
+| 欢迎与许可 | GPL-3.0 全文（`GetLicenseText("product")`）、所含组件及各自许可，勾选同意后才能下一步 |
+| 安装位置 | 默认 `C:\Program Files\DeskLink`，可手输或点浏览；显示所需与可用空间，空间不足或目录无效时禁止下一步；创建桌面快捷方式默认勾选；覆盖安装时路径只读并显示旧版本 |
+| 安装进度 | 按 `installer:progress` 显示步骤状态；失败时显示原因与诊断日志路径，可重试或退出 |
+| 完成 | 立即启动 DeskLink 默认勾选，点完成调用 `LaunchDesktop`（普通权限）后退出；启动失败时显示原因并停留 |
+
+### 卸载向导
+| 步骤 | 内容 |
+| --- | --- |
+| 确认 | "保留我的数据（设置、连接记录、配对信息）"默认不勾选；有活动会话时显示"有一个远程会话正在进行，卸载会立即断开它"，勾选确认后才能卸载 |
+| 卸载 | 按 `uninstaller:progress` 显示步骤状态 |
+| 完成 | 列出残留项的项目、原因与手动处理方法，需要重启时提示，保留数据时列出数据目录；前置校验失败时显示原因与日志路径 |
+
+### 访问边界
+`.import-boundaries` 增加一条规则：`@wailsio/runtime` 只能被 `services/modules/installer` 与 `tests/` 引用；页面只经 `@/store` 取数据与调用动作。
 
 ## 品牌与设计令牌
 - 主色品牌蓝 `#0168EF`，悬停与按下色见 `src/style/modules/tokens.css`，页面不写颜色值
@@ -113,6 +140,7 @@ Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `Con
 - 用 Wails 原生窗口替换 Shell 中模拟的窗口外框与红绿灯
 - `prototypeState` 改为按业务拆分的界面状态，去掉原型阶段的 `viewState` 等模拟字段
 - 实现调用本机 desk-link 服务的 `DeskDataSource`
+- 清理原型阶段不再使用的 `TaskProgress` 组件与 `installTasks`、`uninstallTasks` 数据
 - 用 wails3 CLI 生成 `build/` 打包配置，产出 macOS DMG 与 Windows 安装包
 
 ## 测试

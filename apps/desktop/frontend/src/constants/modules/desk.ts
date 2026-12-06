@@ -350,7 +350,7 @@ export const ONBOARDING_STEPS = [
 
 export const INSTALLER_STEPS = [
 	{
-		title: "欢迎",
+		title: "欢迎与许可",
 	},
 
 	{
@@ -358,11 +358,7 @@ export const INSTALLER_STEPS = [
 	},
 
 	{
-		title: "组件",
-	},
-
-	{
-		title: "安装",
+		title: "安装进度",
 	},
 
 	{

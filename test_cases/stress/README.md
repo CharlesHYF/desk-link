@@ -23,3 +23,7 @@
 端口转发（`packages/core/ports`）是 tailnet 与本机之间的 TCP 与 UDP 透明转发，不是 HTTP 或 RPC 接口，也没有写操作与批量导入导出，压测：不适用。附加延迟由 `forward_latency_test.go` 的中位数对比测试与 `BenchmarkForwardTCPRoundTrip` 覆盖。
 
 ConnectionService（本地接口）只在本机回环上供本机界面调用，每次连接都依赖真实的被控端与 tailnet；SubmitPairingPin（tailnet 接口）按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，压测不能代表真实负载，压测：不适用。会话结束后关闭 Sunshine 串流只由 EndSession、租约过期与本机断开触发，没有额外对外接口。
+
+## Windows 安装器
+
+压测：不适用。安装器是本地一次性执行的安装与卸载流程，没有对外 HTTP 或 RPC 接口，也没有批量导入导出；`InstallerService` 只经 Wails 绑定给同进程的界面调用，同一时刻只允许一个任务，重复调用直接返回 `ErrBusy`，不存在并发吞吐场景。安装与卸载的正确性由 `test_cases/installer/unit/` 的单元用例覆盖。

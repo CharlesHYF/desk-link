@@ -3,6 +3,8 @@
  * 创建日期：2026-12-04
  * 修改日期：2026-12-04
  */
+import { INSTALL_TICK_MS } from "@/constants";
+
 import type {
 	ComponentVersion,
 	ConnectionRecord,
@@ -10,9 +12,21 @@ import type {
 	DeskAccount,
 	DeskDataSource,
 	DeskDevice,
+	InstallerEventHandler,
+	InstallerUnsubscribe,
+	InstallFinishedRespVO,
+	InstallInfoRespVO,
+	InstallProgressRespVO,
+	InstallReqVO,
+	InstallerDataSource,
 	InstallTask,
 	LocalMachine,
 	TransferItem,
+	UninstallFinishedRespVO,
+	UninstallInfoRespVO,
+	UninstallReqVO,
+	ValidateInstallDirReqVO,
+	ValidateInstallDirRespVO,
 } from "@/types";
 
 const MOCK_ACCOUNT: DeskAccount = {
@@ -412,4 +426,296 @@ export const mockDeskDataSource: DeskDataSource = {
 			uninstallTasks: MOCK_UNINSTALL_TASKS,
 		});
 	},
+};
+
+const MOCK_PRODUCT_VERSION = "1.0.0";
+
+const MOCK_DEFAULT_INSTALL_DIR = "C:\\Program Files\\DeskLink";
+
+const MOCK_REQUIRED_BYTES = 312 * 1024 * 1024;
+
+const MOCK_FREE_BYTES = 86.4 * 1024 * 1024 * 1024;
+
+const MOCK_BROWSE_DIR = "D:\\Apps";
+
+const MOCK_FAIL_KEYWORD = "fail";
+
+const MOCK_LICENSE_TEXT = [
+	"GNU GENERAL PUBLIC LICENSE",
+	"Version 3, 29 June 2007",
+	"",
+	"Copyright (C) 2007 Free Software Foundation, Inc.",
+	"Everyone is permitted to copy and distribute verbatim copies of this license document, but changing it is not allowed.",
+	"",
+	"（浏览器开发模式的节选文本，真实安装包内置 GPL-3.0 全文。）",
+].join("\n");
+
+const MOCK_INSTALL_COMPONENTS = [
+	{
+		id: "desklink",
+		name: "DeskLink 主程序",
+		version: "1.0.0",
+		license: "GPL-3.0",
+	},
+
+	{
+		id: "desk-link",
+		name: "DeskLink 后台服务",
+		version: "1.0.0",
+		license: "GPL-3.0",
+	},
+
+	{
+		id: "sunshine",
+		name: "Sunshine",
+		version: "2025.1.0",
+		license: "GPL-3.0",
+	},
+
+	{
+		id: "moonlight",
+		name: "Moonlight",
+		version: "6.0.0",
+		license: "GPL-3.0",
+	},
+];
+
+const MOCK_INSTALL_STEPS = [
+	{
+		stepId: "check-space",
+		title: "检查磁盘空间",
+	},
+
+	{
+		stepId: "copy-files",
+		title: "复制程序文件",
+	},
+
+	{
+		stepId: "register-services",
+		title: "注册后台服务",
+	},
+
+	{
+		stepId: "add-firewall-rules",
+		title: "添加防火墙规则",
+	},
+
+	{
+		stepId: "create-shortcuts",
+		title: "创建快捷方式",
+	},
+
+	{
+		stepId: "start-services",
+		title: "启动后台服务",
+	},
+];
+
+const MOCK_UNINSTALL_STEPS = [
+	{
+		stepId: "stop-processes",
+		title: "结束相关进程",
+	},
+
+	{
+		stepId: "remove-service-core",
+		title: "删除 DeskLink 服务",
+	},
+
+	{
+		stepId: "remove-firewall-rules",
+		title: "删除防火墙规则",
+	},
+
+	{
+		stepId: "remove-program-files",
+		title: "删除程序文件",
+	},
+
+	{
+		stepId: "remove-data",
+		title: "删除数据目录",
+	},
+];
+
+const MOCK_INSTALL_LOG_PATH = "C:\\Users\\Lin\\AppData\\Local\\Temp\\DeskLink\\setup-20261204-101500.log";
+
+const MOCK_UNINSTALL_LOG_PATH = "C:\\Users\\Lin\\AppData\\Local\\Temp\\DeskLink\\uninstall-20261204-101500.log";
+
+/**
+ * 创建一组事件处理函数的登记表
+ */
+function createHandlerRegistry<TPayload>() {
+	const handlers = new Set<InstallerEventHandler<TPayload>>();
+
+	return {
+		subscribe(handler: InstallerEventHandler<TPayload>): InstallerUnsubscribe {
+			handlers.add(handler);
+
+			return () => {
+				handlers.delete(handler);
+			};
+		},
+
+		emit(payload: TPayload): void {
+			for (const handler of handlers) {
+				handler(payload);
+			}
+		},
+	};
+}
+
+/**
+ * 等待一个模拟步骤的耗时
+ */
+function waitStepTime(): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(resolve, INSTALL_TICK_MS);
+	});
+}
+
+const installProgressRegistry = createHandlerRegistry<InstallProgressRespVO>();
+
+const installFinishedRegistry = createHandlerRegistry<InstallFinishedRespVO>();
+
+const uninstallProgressRegistry = createHandlerRegistry<InstallProgressRespVO>();
+
+const uninstallFinishedRegistry = createHandlerRegistry<UninstallFinishedRespVO>();
+
+/**
+ * 逐步推送模拟进度，failStepId 非空时在该步骤失败并停止
+ * @returns 失败的步骤 ID，全部成功时为空字符串
+ */
+async function playMockSteps(
+	steps: Array<{ stepId: string; title: string }>,
+	emitProgress: (payload: InstallProgressRespVO) => void,
+	failStepId: string,
+): Promise<string> {
+	for (const [index, step] of steps.entries()) {
+		emitProgress({
+			stepId: step.stepId,
+			title: step.title,
+			state: "running",
+			percent: Math.floor(index * 100 / steps.length),
+			message: "",
+		});
+
+		await waitStepTime();
+
+		if (step.stepId === failStepId) {
+			emitProgress({
+				stepId: step.stepId,
+				title: step.title,
+				state: "failed",
+				percent: Math.floor(index * 100 / steps.length),
+				message: "服务创建失败，请确认以管理员身份运行且没有冲突的同名服务",
+			});
+
+			return step.stepId;
+		}
+
+		emitProgress({
+			stepId: step.stepId,
+			title: step.title,
+			state: "done",
+			percent: Math.floor((index + 1) * 100 / steps.length),
+			message: "",
+		});
+	}
+
+	return "";
+}
+
+/**
+ * 浏览器开发模式使用的安装器模拟实现，路径含 fail 时模拟注册服务失败
+ */
+export const mockInstallerDataSource: InstallerDataSource = {
+	async getInstallInfo(): Promise<InstallInfoRespVO> {
+		return structuredClone({
+			productVersion: MOCK_PRODUCT_VERSION,
+			defaultInstallDir: MOCK_DEFAULT_INSTALL_DIR,
+			isUpgrade: false,
+			previousVersion: "",
+			requiredBytes: MOCK_REQUIRED_BYTES,
+			components: MOCK_INSTALL_COMPONENTS,
+		});
+	},
+
+	async getLicenseText(): Promise<string> {
+		return MOCK_LICENSE_TEXT;
+	},
+
+	async validateInstallDir(request: ValidateInstallDirReqVO): Promise<ValidateInstallDirRespVO> {
+		const trimmedPath = request.path.trim().replace(/[\\/]+$/, "");
+
+		if (trimmedPath === "") {
+			return {
+				normalizedPath: "",
+				freeBytes: 0,
+				isEnough: false,
+				errorMessage: "安装目录无效: 目录为空",
+			};
+		}
+
+		const lastSegment = trimmedPath.split(/[\\/]/).pop() ?? "";
+		const normalizedPath = lastSegment.toLowerCase().startsWith("desklink") ? trimmedPath : `${trimmedPath}\\DeskLink`;
+		const isTinyDisk = normalizedPath.toLowerCase().startsWith("z:");
+
+		return {
+			normalizedPath,
+			freeBytes: isTinyDisk ? MOCK_REQUIRED_BYTES : MOCK_FREE_BYTES,
+			isEnough: !isTinyDisk,
+			errorMessage: "",
+		};
+	},
+
+	async browseInstallDir(): Promise<string> {
+		return MOCK_BROWSE_DIR;
+	},
+
+	async install(request: InstallReqVO): Promise<void> {
+		const failStepId = request.installDir.toLowerCase().includes(MOCK_FAIL_KEYWORD) ? "register-services" : "";
+
+		void playMockSteps(MOCK_INSTALL_STEPS, installProgressRegistry.emit, failStepId).then((failedStepId) => {
+			installFinishedRegistry.emit({
+				isSuccess: failedStepId === "",
+				reason: failedStepId === "" ? "" : "服务创建失败，请确认以管理员身份运行且没有冲突的同名服务",
+				failedStepId,
+				logPath: MOCK_INSTALL_LOG_PATH,
+			});
+		});
+	},
+
+	onInstallProgress: installProgressRegistry.subscribe,
+
+	onInstallFinished: installFinishedRegistry.subscribe,
+
+	async launchDesktop(): Promise<void> {},
+
+	async getUninstallInfo(): Promise<UninstallInfoRespVO> {
+		return {
+			hasActiveSession: false,
+			installDir: MOCK_DEFAULT_INSTALL_DIR,
+		};
+	},
+
+	async uninstall(request: UninstallReqVO): Promise<void> {
+		void playMockSteps(MOCK_UNINSTALL_STEPS, uninstallProgressRegistry.emit, "").then(() => {
+			uninstallFinishedRegistry.emit({
+				isSuccess: true,
+				reason: "",
+				leftovers: [],
+				keptDataDirs: request.keepData ? ["C:\\ProgramData\\DeskLink"] : [],
+				rebootRequired: false,
+				logPath: MOCK_UNINSTALL_LOG_PATH,
+			});
+		});
+	},
+
+	onUninstallProgress: uninstallProgressRegistry.subscribe,
+
+	onUninstallFinished: uninstallFinishedRegistry.subscribe,
+
+	async quit(): Promise<void> {},
 };
