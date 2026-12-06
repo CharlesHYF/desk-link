@@ -15,6 +15,7 @@ import type {
 	ConnectProgressRespVO,
 	ConnectStage,
 	DeskDevice,
+	DeskSessionEnded,
 	DeskSnapshot,
 	InstallerEventHandler,
 	InstallerUnsubscribe,
@@ -86,6 +87,7 @@ export interface DeskStatus {
 	activeClientName: string;
 	devicesError: string;
 	connect: DeskConnectStatus;
+	sessionEnded: DeskSessionEnded;
 }
 
 export const deskStatus = reactive<DeskStatus>({
@@ -105,6 +107,11 @@ export const deskStatus = reactive<DeskStatus>({
 		stage: "network",
 		status: "idle",
 		reason: "",
+		message: "",
+	},
+	sessionEnded: {
+		nonce: 0,
+		deviceId: "",
 		message: "",
 	},
 });
@@ -280,7 +287,9 @@ function handleConnectFinished(payload: ConnectFinishedRespVO): void {
 function handleSessionEnded(payload: SessionEndedRespVO): void {
 	deskStatus.connect.status = "idle";
 	deskStatus.connect.message = payload.errorMessage;
-	prototypeState.connectionLostNonce += 1;
+	deskStatus.sessionEnded.deviceId = payload.deviceId;
+	deskStatus.sessionEnded.message = payload.errorMessage;
+	deskStatus.sessionEnded.nonce += 1;
 }
 
 /**

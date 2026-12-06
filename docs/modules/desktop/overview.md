@@ -169,7 +169,9 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | `refreshDevices` 失败 | 保留上次列表，写入 `devicesError` |
 | `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
 | `desk:connect-finished` | 成功写 `success`，用户取消回到 `idle`，其余写 `failed` 与原因 |
-| `desk:session-ended` | `connectionLostNonce` 加 1，`connect.status` 回到 `idle` |
+| `desk:session-ended` | `connect.status` 回到 `idle`，`sessionEnded.nonce` 加 1 并写入 `sessionEnded.deviceId` 与 `sessionEnded.message`；原型的 `connectionLostNonce` 与模拟重连已作废并删除 |
+| 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
+| 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后关闭防窥、`toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
 
 `refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
 

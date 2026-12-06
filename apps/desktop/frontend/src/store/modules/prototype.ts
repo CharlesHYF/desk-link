@@ -1,7 +1,7 @@
 /**
  * 原型全局状态：页面展示状态、账号与被控开关、画质选择和模拟事件
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { reactive, watch } from "vue";
 
@@ -27,7 +27,6 @@ export interface PrototypeState {
 	isClipboardSync: boolean;
 	streamLinkMode: LinkMode;
 	isUpdateDialogOpen: boolean;
-	connectionLostNonce: number;
 }
 
 export const prototypeState = reactive<PrototypeState>({
@@ -50,7 +49,6 @@ export const prototypeState = reactive<PrototypeState>({
 	isClipboardSync: true,
 	streamLinkMode: "direct",
 	isUpdateDialogOpen: false,
-	connectionLostNonce: 0,
 });
 
 /**
