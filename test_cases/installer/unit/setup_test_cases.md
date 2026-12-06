@@ -24,6 +24,13 @@
 | SET-017 | P0 | 失败原因归类 | 磁盘不足、文件占用、服务创建、取消、其他、占用与服务创建并存 | classifyReason | 分别返回对应 Reason，占用优先于服务创建 | 与预计一致 | Pass | 表驱动 |
 | SET-018 | P0 | 真实组件包经适配器安装 | payload.Open 打开内存组件包 | NewBundlePayload 后 Run | 版本取自清单，文件按清单内容写入，卸载项版本为清单版本 | 与预计一致 | Pass | - |
 | SET-019 | P2 | InstallError 文本与 Unwrap | - | Error、Unwrap、errors.Is | 文本含步骤与原因，能识别 ErrDiskInsufficient | 与预计一致 | Pass | - |
+| SET-020 | P0 | 全新安装拒绝非空的已有目录 | 无已有安装；Documents/DeskLinkNotes 下已有 my-notes.txt | 以该目录建布局后 Run | errors.Is ErrInstallDirNotEmpty，Result 为空；my-notes.txt 内容不变且目录只有该文件；无 desklink-install.json、uninstall.exe、.backup 与数据目录；无进度事件；调用记录只有 registry.read DeskLink；无服务、规则、快捷方式与卸载项写入 | 与预计一致 | Pass | TestRunRejectsNonEmptyExistingInstallDir |
+| SET-021 | P0 | 已有 desklink-install.json 的目录也拒绝 | 无注册表记录；安装目录内只有 desklink-install.json | Run | errors.Is ErrInstallDirNotEmpty，不写入 desklink.exe | 与预计一致 | Pass | 边界，TestRunRejectsExistingInstallDirContainingMarkerFile |
+| SET-022 | P0 | 安装路径是普通文件 | 安装目录路径上是一个文件 | Run | errors.Is ErrInstallDirNotEmpty，文件内容不变 | 与预计一致 | Pass | 异常，TestRunRejectsInstallDirThatIsAFile |
+| SET-023 | P0 | 全新安装到已存在的空目录 | 安装目录已存在且为空 | Run | 安装成功，IsUpgrade 为 false，写入 desklink.exe 与 desklink-install.json | 与预计一致 | Pass | 边界，TestRunInstallsIntoExistingEmptyDir |
+| SET-024 | P1 | 全新安装到不存在的目录 | 安装目录不存在 | Run | 安装成功，写入 desklink.exe | 与预计一致 | Pass | TestRunInstallsIntoMissingInstallDir |
+| SET-025 | P0 | 覆盖安装的非空目录不受影响 | 已装 1.0.0，安装目录含旧版本文件 | Run 2.0.0 | 安装成功，IsUpgrade 为 true，旧版本独有文件被替换，新增文件存在 | 与预计一致 | Pass | TestRunUpgradeIntoNonEmptyDirStillSucceeds，现有 upgrade_test.go 全部用例同时回归 |
+| SET-026 | P0 | ValidateFreshInstallDir 判定 | 不存在、空目录、含文件、只含空子目录、普通文件 | ValidateFreshInstallDir | 前两种返回 nil，后三种返回 ErrInstallDirNotEmpty 且错误含路径 | 与预计一致 | Pass | 边界，TestValidateFreshInstallDir |
 | UPG-001 | P0 | 覆盖安装的停止与启动顺序 | 已装 1.0.0，预置安装目录下两个进程与目录外一个进程 | Run 2.0.0 | 先停 desk-link-sunshine 再停 desk-link，再结束安装目录进程，再 UpdateConfig，最后启动；无 Create 与 Delete；目录外进程保留；Result 为 IsUpgrade 与 PreviousVersion 1.0.0 | 与预计一致 | Pass | - |
 | UPG-002 | P0 | 覆盖安装的步骤事件与文件替换 | 同上 | Run 2.0.0 | 十个步骤均为 running 与 done；文件为新版本内容，旧版独有文件消失，新增文件存在；.backup 已删除；卸载项版本为 2.0.0；安装记录为新版本 | 与预计一致 | Pass | - |
 | UPG-003 | P0 | 保留数据目录 | DataDir 下有用户数据与日志 | Run 2.0.0 | 文件内容不变 | 与预计一致 | Pass | - |

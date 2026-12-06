@@ -482,6 +482,86 @@ func TestValidateInstallDirRejectsOtherLocationWhenInstalled(t *testing.T) {
 	assert.True(t, same.IsEnough)
 }
 
+// seedUserNotesDir 在临时目录下创建含 my-notes.txt 的 Documents/DeskLinkNotes，返回目录路径。
+func (env *serviceEnvironment) seedUserNotesDir() string {
+	env.t.Helper()
+
+	notesDir := filepath.Join(env.root, "Documents", "DeskLinkNotes")
+	require.NoError(env.t, os.MkdirAll(notesDir, 0o755))
+	require.NoError(env.t, os.WriteFile(filepath.Join(notesDir, "my-notes.txt"), []byte("my private notes"), 0o644))
+
+	return notesDir
+}
+
+func TestValidateInstallDirRejectsNonEmptyExistingDir(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	notesDir := env.seedUserNotesDir()
+
+	env.fake.SetFreeBytes(1 << 40)
+
+	response, err := env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: notesDir})
+	require.NoError(t, err)
+
+	assert.Equal(t, reasonDirNotEmpty, response.ErrorMessage)
+	assert.Equal(t, notesDir, response.NormalizedPath)
+	assert.False(t, response.IsEnough)
+}
+
+func TestValidateInstallDirAcceptsEmptyAndMissingDir(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	emptyDir := filepath.Join(env.root, "Documents", "DeskLinkEmpty")
+	require.NoError(t, os.MkdirAll(emptyDir, 0o755))
+
+	env.fake.SetFreeBytes(1 << 40)
+
+	empty, err := env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: emptyDir})
+	require.NoError(t, err)
+
+	assert.Empty(t, empty.ErrorMessage)
+	assert.Equal(t, emptyDir, empty.NormalizedPath)
+	assert.True(t, empty.IsEnough)
+
+	missing, err := env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: filepath.Join(env.root, "Documents", "DeskLinkMissing")})
+	require.NoError(t, err)
+
+	assert.Empty(t, missing.ErrorMessage)
+	assert.True(t, missing.IsEnough)
+}
+
+func TestValidateInstallDirAllowsNonEmptyDirWhenSameInstallExists(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	installLayout := env.seedInstalled("1.0.0")
+
+	response, err := env.service.ValidateInstallDir(ValidateInstallDirRequest{Path: installLayout.InstallDir()})
+	require.NoError(t, err)
+
+	assert.Empty(t, response.ErrorMessage)
+	assert.True(t, response.IsEnough)
+}
+
+func TestInstallRejectsNonEmptyExistingDir(t *testing.T) {
+	env := newServiceEnvironment(t, false)
+	notesDir := env.seedUserNotesDir()
+
+	require.NoError(t, env.service.Install(InstallRequest{InstallDir: notesDir}))
+
+	finished, isFinished := env.waitFinished(EventInstallFinished).(InstallFinishedResponse)
+	require.True(t, isFinished)
+
+	assert.False(t, finished.IsSuccess)
+	assert.Equal(t, reasonDirNotEmpty, finished.Reason)
+	assert.Empty(t, finished.FailedStepID)
+	assert.Equal(t, testLogPath, finished.LogPath)
+
+	content, err := os.ReadFile(filepath.Join(notesDir, "my-notes.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "my private notes", string(content))
+
+	entries, err := os.ReadDir(notesDir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1)
+}
+
 func TestInstallSuccessPushesProgressAndFinished(t *testing.T) {
 	env := newServiceEnvironment(t, false)
 	installLayout := env.defaultLayout()

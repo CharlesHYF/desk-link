@@ -100,6 +100,7 @@ apps/installer/
 - goroutine 内的 panic 被捕获并按失败事件推送
 - 应用退出时 `ServiceShutdown` 先拒绝新任务并取消正在执行的任务，再等待任务结束(含安装回滚、卸载残留汇总)，等待上限为 `Options.ShutdownTimeout`(默认 2 分钟)，超时记录日志后返回；回滚使用不受取消影响的上下文，保证已写入的文件、服务、规则与注册表项被撤销
 - `ValidateInstallDir` 的可用空间判断为"组件包大小 + uninstall.exe 大小 + 64 MiB"，与安装引擎的检查一致；`GetInstallInfo.RequiredBytes` 为"组件包大小 + uninstall.exe 大小"，三处都经 `setup.RequiredInstallBytes` 计算；已有安装时选择其他目录会返回"覆盖安装必须使用原安装目录"
+- 全新安装时 `ValidateInstallDir` 与 `setup.Run` 都拒绝已存在且非空的安装目录（`ErrInstallDirNotEmpty`，界面提示"所选目录已存在且不为空"），因为卸载会整体删除安装目录；覆盖安装不受影响，详见 `setup.md`
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |

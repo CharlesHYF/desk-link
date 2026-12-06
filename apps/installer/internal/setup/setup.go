@@ -53,6 +53,9 @@ var ErrDiskInsufficient = errors.New("磁盘空间不足")
 // ErrInstallDirMismatch 表示已有安装的位置与本次选择的安装目录不同。
 var ErrInstallDirMismatch = errors.New("覆盖安装必须使用已有安装目录")
 
+// ErrInstallDirNotEmpty 表示全新安装的目标目录已存在且不为空，卸载会整体删除安装目录，必须拒绝。
+var ErrInstallDirNotEmpty = errors.New("安装目录已存在且不为空")
+
 // ErrOptionsInvalid 表示安装选项缺少必需项。
 var ErrOptionsInvalid = errors.New("安装选项不完整")
 
@@ -155,6 +158,34 @@ func RequiredInstallBytes(payload Payload, selfExePath string) (int64, error) {
 	return payloadBytes + selfInfo.Size(), nil
 }
 
+// ValidateFreshInstallDir 校验全新安装的目标目录：不存在或是空目录返回 nil，其余情况返回 ErrInstallDirNotEmpty。
+// 卸载会整体删除安装目录，安装前已有的用户文件会随之丢失，所以不做任何例外。
+func ValidateFreshInstallDir(installDir string) error {
+	info, err := os.Stat(installDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("读取安装目录 %s 失败: %w", installDir, err)
+	}
+
+	if !info.IsDir() {
+		return fmt.Errorf("%w: %s 是文件", ErrInstallDirNotEmpty, installDir)
+	}
+
+	entries, err := os.ReadDir(installDir)
+	if err != nil {
+		return fmt.Errorf("读取安装目录 %s 的内容失败: %w", installDir, err)
+	}
+
+	if len(entries) > 0 {
+		return fmt.Errorf("%w: %s", ErrInstallDirNotEmpty, installDir)
+	}
+
+	return nil
+}
+
 // installStep 是安装流程中的一个步骤：isApplicable 为 false 时上报跳过，undo 为空表示没有可撤销的改动。
 type installStep struct {
 	id           string
@@ -164,7 +195,7 @@ type installStep struct {
 }
 
 // Run 按步骤执行全新安装或覆盖安装，任一步失败时逆序回滚并返回 *InstallError。
-// 已有安装的目录与本次选择不同时，在执行任何步骤前返回 ErrInstallDirMismatch。
+// 已有安装的目录与本次选择不同时返回 ErrInstallDirMismatch，全新安装目录非空时返回 ErrInstallDirNotEmpty，均在执行任何步骤前返回。
 func Run(ctx context.Context, opts Options, deps Dependencies, report progress.Reporter) (Result, error) {
 	if err := validateOptions(opts, deps); err != nil {
 		return Result{}, err
@@ -186,6 +217,12 @@ func Run(ctx context.Context, opts Options, deps Dependencies, report progress.R
 
 	if isFound && !isSameDir(existing.InstallDir, opts.Layout.InstallDir()) {
 		return Result{}, fmt.Errorf("%w: 已安装在 %s，本次选择 %s", ErrInstallDirMismatch, existing.InstallDir, opts.Layout.InstallDir())
+	}
+
+	if !isFound {
+		if err := ValidateFreshInstallDir(opts.Layout.InstallDir()); err != nil {
+			return Result{}, err
+		}
 	}
 
 	run := &installation{
