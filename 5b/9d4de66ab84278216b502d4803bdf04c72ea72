@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "5b9d4de66ab84278216b502d4803bdf04c72ea72",
+ "base_sha": "e38be841b157083454d764f601713c968b40b3db",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:55423c45-3848-4ef8-9796-c3617431db4e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:windows-installer:C1-1:a3d04f57fdf0",
+   "coder:windows-installer:P1-1:a4bae58afb07",
+   "coder:windows-installer:R1-1:ce8a3ea5d6f8",
+   "coder:windows-installer:S1-1:72dd9eb6b0d3",
+   "coder:windows-installer:T1:fba0ffab7ec6",
+   "coder:windows-installer:T2:70ce8cd3ec2d",
+   "coder:windows-installer:T3:677298599b92",
+   "coder:windows-installer:T4:378eafd9c249",
+   "coder:windows-installer:T5:8050363a6035",
+   "coder:windows-installer:T6:ad611f4b68f6"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a1601ed9771a81dd392623f53c5dece955e43a09cc4b1ba2b3187ec667dd10a8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1558810687/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-pr-review-3-a1 && git log --oneline e38be841b157083454d764f601713c968b40b3db..5b9d4de66ab84278216b502d4803bdf04c72ea72 | head -50 && git diff --stat e38be841b157083454d764f601713c968b40b3db..5b9d4de66ab84278216b502d4803bdf04c72ea72 | tail -80",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-pr-review-3-a1 && make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/windows-installer/_review-pr-review-3-a1 && python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/winsys/system_windows.go",
+   "line": 28,
+   "description": "问题描述：安装器给 ProgramData\\DeskLink 设置的保护型 DACL 只有 SYSTEM 和管理员（D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)），没有给 Users 读取权限。这与 main 上已经定下的 docs/decisions.md 决定 16（第 76 行）直接冲突：该决定写明「Windows 新建文件继承目录 ACL，由安装器给 Users 组授予 ProgramData\\DeskLink 的读取权限」。本 PR 新增的决定 20（docs/decisions.md:103）改成只授权 SYSTEM 与管理员，但没有说明它推翻了决定 16，也没有给出替代办法。\n存在的隐患：desk-link 服务把 local-api.json（本地接口地址和令牌）写在这个目录里，Windows 上新文件会继承这个 DACL。桌面应用以普通权限运行：安装完成后「立即启动」用的是 winsys.LaunchUnelevated；即使是管理员账号，UAC 过滤后的令牌里 BA 组也是 deny-only，同样读不到。结果是 desklink-connect（apps/desktop/cmd/desklink-connect/main.go:58 读取 ProgramData\\DeskLink\\local-api.json）以及今后接入本地接口的桌面界面在 Windows 上都会因拒绝访问而连不上本机服务。\n解决方案：根目录或 local-api.json 给 BU 授予读取，凭据和证书所在的 sunshine 子目录单独加保护型 DACL；或者先改决定 16 并给出新的发现文件授权方案，两个决定保持一致。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_data_dir_dacl_grants_users_read_per_decision_16 失败：AssertionError: ';;;BU)' not found in '\\tsecureDataDirSDDL = \"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)\"'；docs/decisions.md:76 原文「由安装器给 Users 组授予 `ProgramData\\DeskLink` 的读取权限」；docs/decisions.md:103「用保护型 DACL 只授权 SYSTEM 与管理员」。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/setup.go",
+   "line": 222,
+   "description": "问题描述：全新安装时，只要目录不存在或为空，就允许把安装目录选成数据目录 ProgramData\\DeskLink（最后一级以 DeskLink 开头，NormalizeInstallDir 会原样使用）。之后卸载并勾选「保留我的数据」，remove-program-files 步骤会对安装目录执行 removeTree，也就是把数据目录整个删掉。\n存在的隐患：用户手动输入这个路径时，Sunshine 凭据、配对信息、连接记录会被删除，违反 PRD 3.1 卸载第 3 条「按用户选择删除或保留」。安装目录还会继承数据目录的保护型 DACL。\n解决方案：在 ValidateFreshInstallDir 或 NormalizeInstallDir 中拒绝等于或位于 DataDir、StartMenuDir 之下的安装目录，并补充回归测试。",
+   "evidence": "探测 TestReviewProbeInstallIntoDataDirLosesKeptData：安装成功（require.NoError 通过）；随后以 teardown.Run KeepData=true 卸载，结果 stat .../ProgramData/DeskLink/sunshine/credentials.json: no such file or directory -- 「KeepData=true but data under ProgramData\\DeskLink was deleted」。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/session.go",
+   "line": 19,
+   "description": "问题描述：生产环境只注入了 NoSessionProbe，它始终报告没有会话，所以 PRD 3.1 卸载第 2 条「有会话时提示会立即断开」实际上不会出现。docs/decisions.md:104 已经把这一点记为已知缺口。\n存在的隐患：卸载时会直接断开正在进行的远程会话，事先没有任何提示。\n解决方案：host-service 提供会话状态接口后替换生产实现，并在 PRD 验收前把这一项列为阻断项跟踪。",
+   "evidence": "apps/installer/internal/app/service.go:133-134 缺省注入 teardown.NoSessionProbe{}；docs/decisions.md:104 原文「此前卸载确认页不会出现\"有远程会话正在进行\"的提示」。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/steps.go",
+   "line": 423,
+   "description": "问题描述：覆盖安装时会更新已有服务的配置，但回滚记录的 previousSpec 是由新 spec 复制后只改回 BinaryPath 得到的，旧的 DisplayName、Description、Args 都没有保存。\n存在的隐患：如果新旧版本的服务参数不同（比如 Sunshine 配置路径变了），覆盖安装失败回滚后，旧服务会带着新参数运行。\n解决方案：Query 时读取完整的旧服务配置，回滚按原值恢复。",
+   "evidence": "steps.go:422-423 `previousSpec := spec` 后只执行 `previousSpec.BinaryPath = status.BinaryPath`。"
+  }
+ ],
+ "created_at": "2026-12-06T01:44:19Z"
+}
