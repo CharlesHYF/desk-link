@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1-1",
+ "verified_sha": "fe51ca6a6ae7176ce39349afa2e1226719b2cc3c",
+ "base_sha": "9e4f092a9bc36e3134a12469974bf8b538f90071",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:49dc0696-1e53-4bf3-9c89-5ff4465a3298",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:C1-1:fe51ca6a6ae7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b251cd896b8c75b02596f64579cb981214b22b418e29033944d9e5b6fe87b09a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-968841648/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 9e4f092a9bc36e3134a12469974bf8b538f90071..fe51ca6a6ae7176ce39349afa2e1226719b2cc3c --stat; git diff 9e4f092a9bc36e3134a12469974bf8b538f90071..fe51ca6a6ae7176ce39349afa2e1226719b2cc3c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "00679da9914dd6e9cf8834b8ab42e5d3dce0d31581bebea1eefa72bb441180bf",
+   "output_tail": "+\n+| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n+| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n+| REG-LNK-001 | P0 | 文件名与父目录含中文 | 临时目录下尚无 \"子目录\" | Create，Path 为 \"子目录\\卸载 DeskLink.lnk\"，目标目录与参数含中文，IconPath 为 \"cmd.exe,0\" | 返回 nil，文件存在；Load 后目标、参数、图标路径与索引 0 与输入一致；Delete 两次均为 nil，文件不存在 | 未确认，需在 Windows 实跑 | 未确认 | TestShortcutSavesNonAnsiPathAndTarget |\n+| REG-LNK-002 | P1 | 同路径覆盖且空字段不设置 | 已创建带参数的快捷方式 | 同路径再次 Create，Arguments 为空 | 返回 nil，目标为新值，参数为空 | 未确认，需在 Windows 实跑 | 未确认 | 边界，TestShortcutOverwritesExistingFileAndSkipsEmptyFields |\n+| REG-LNK-003 | P1 | 父目录路径被文件占用 | 父目录位置是一个普通文件 | Create | 返回错误且含 \"创建快捷方式目录失败\" | 未确认，需在 Windows 实跑 | 未确认 | 异常，TestShortcutCreateFailsWhenParentIsFile |\n+| REG-LNK-004 | P1 | 图标位置拆分 | 无 | 带索引、非零索引、负索引、无逗号、逗号后非数字、路径含逗号 | 路径与索引按规则拆开，无有效索引时索引为 0 | 未确认，需在 Windows 实跑 | 未确认 | 边界，TestParseIconLocationSplitsPathAndIndex |\n+| REG-LNK-005 | P1 | E_ACCESSDENIED 映射 | 无 | checkHResult 传入 0、1、0x80070005、0x80004005 | 成功码返回 nil；0x80070005 经 mapAccessDenied 满足 errors.Is ErrAccessDenied；其他失败码不满足 | 未确认，需在 Windows 实跑 | 未确认 | 异常，TestCheckHResultMapsAccessDenied |"
+  },
+  {
+   "cmd": "set -o pipefail; make ci-local > /tmp/ci-local-c11.log 2>&1; echo \"exit=$?\"; grep -E \"OK|FAIL|失败|issues\" /tmp/ci-local-c11.log | tail -15",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows go vet ./... ; echo \"vet=$?\"; GOOS=windows go test -c -o /dev/null ./internal/winsys; echo \"testc=$?\"; GOOS=windows golangci-lint run ./... 2>&1 | tail -5; echo \"lint=$?\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows golangci-lint run ./... 2>&1 | grep -E \"^[a-z].*\\.go:[0-9]+\"",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/installer/regression/shortcut_unicode_regression.md",
+   "line": 9,
+   "description": "这个子任务的核心验收点和 Bug 修复闸门都没有证据。验收点要求在 ANSI 代码页不是 936 的 Windows 上，新增用例和原用例都通过，并且新增用例在修复前的 WScript.Shell 实现上失败。作者自己写的回归文档里，REG-LNK-001 到 005 的实际结果和是否通过全部标为 '未确认，需在 Windows 实跑'，说明新增的 5 个 Windows 测试从没在 Windows 上跑过，也没有 '先写复现测试并确认它失败' 的记录。这违反 AGENTS.md 第 0 节 '测试必须实跑并全部通过' 和第 8 节 Bug 修复闸门。验证环境是 darwin，跑不了 Windows 测试，gh 查询远端 CI 的命令也被拒绝，所以 windows-latest 上的结果查不到。",
+   "evidence": "回归文档第 9-13 行每行都是 '未确认，需在 Windows 实跑 | 未确认'。make ci-local 在 macOS 上只做 Windows 交叉编译和 vet，不执行 *_windows_test.go。`gh run list --commit fe51ca6...` 的权限被拒，没有远端 CI 证据。"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 381,
+   "description": "新用例 TestShortcutSavesNonAnsiPathAndTarget 把 GetPath(SLGP_RAWPATH) 读回的目标路径和 filepath.Join(t.TempDir(), \"安装目录\", \"uninstall.exe\") 逐字比较，这条断言从没在 Windows 上跑过。GitHub windows-latest 的 TEMP 一般是 8.3 短名 C:\\Users\\RUNNER~1\\AppData\\Local\\Temp。IShellLinkW::SetPath 解析已存在的父目录时，可能按文件系统的长名存 PIDL，读回 C:\\Users\\runneradmin\\...，与短名字符串不相等。图标路径的比较也有类似风险：SetIconLocation 会额外存一份环境变量形式（%SystemRoot%）的数据块。这两个风险都只是推断，没有实跑确认。如果断言不成立，验收点要求的 PR CI '构建 (windows-latest) Go 测试步骤通过' 就会失败。",
+   "evidence": "推断，未实跑：断言写的是 `assert.Equal(t, targetPath, content.targetPath)`，targetPath 取自 t.TempDir()，目标文件本身不存在，父目录存在。本机是 darwin，无法执行 Windows 测试来确认或排除。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 519,
+   "description": "验收点要求 GOOS=windows 时 golangci-lint 没有告警，但在 apps/installer 下以 GOOS=windows 实跑，报了 23 条 errcheck。告警全部落在本次没有改动的代码上（elevation/firewall/process/registry/service/system_windows.go，以及测试文件原有的 source.Close，原本在第 338 行左右，因为新增代码下移到 519 行），新增的 shortcut_windows.go 没有告警。属于已有问题，不在本次范围内，只记录。make ci-local 里 golangci-lint 跑的是宿主平台，所以显示 0 issues。",
+   "evidence": "`GOOS=windows golangci-lint run ./...` 输出 '23 issues: * errcheck: 23'，其中没有 shortcut_windows.go。"
+  }
+ ],
+ "created_at": "2026-12-06T01:12:09Z"
+}
