@@ -51,87 +51,120 @@
 				</div>
 
 				<div
-					v-if="windowKind === 'main'"
-					class="shell__body"
+					class="shell__stage"
 				>
-					<ChSidebar
-						class="shell__nav"
-						:model-value="activeNav"
-						:items="MAIN_NAV_GROUPS"
-						width="180px"
-						collapsed-width="60px"
-						toggle-text="收起"
-						@select="openNav"
+					<ChButton
+						v-if="windowKind !== 'installer' && hasNewVersion"
+						class="shell__update"
+						size="sm"
+						data-action="open-update-badge"
+						@click="openUpdateDialog"
 					>
-						<template
-							#header="{ collapsed }"
-						>
-							<div
-								class="shell__brand"
-							>
-								<Transition
-									name="desk-swap"
-									mode="out-in"
-								>
-									<img
-										v-if="collapsed"
-										key="mark"
-										class="shell__mark"
-										:src="markUrl"
-										alt="DeskLink"
-										draggable="false"
-									/>
+						有新版本 {{ updateState.status.latestVersion }}
+					</ChButton>
 
-									<DeskBrandLogo
-										v-else
-										key="logo"
-									/>
-								</Transition>
-							</div>
-						</template>
-
-						<template
-							#footer="{ collapsed }"
+					<div
+						v-if="windowKind === 'main'"
+						class="shell__body"
+					>
+						<ChSidebar
+							class="shell__nav"
+							:model-value="activeNav"
+							:items="MAIN_NAV_GROUPS"
+							width="180px"
+							collapsed-width="60px"
+							toggle-text="收起"
+							@select="openNav"
 						>
-							<ChTooltip
-								class="shell__account-tip"
-								:content="accountText"
-								placement="right"
+							<template
+								#header="{ collapsed }"
 							>
 								<div
-									class="shell__account"
-									:class="{
-										'is-collapsed': collapsed,
-									}"
+									class="shell__brand"
 								>
-									<ChAvatar
-										:name="prototypeState.isSignedIn ? deskData.account.email : '未登录'"
-										:size="28"
-									/>
-
-									<div
-										class="shell__account-text"
-										:aria-hidden="collapsed"
+									<Transition
+										name="desk-swap"
+										mode="out-in"
 									>
-										<Transition
-											name="desk-swap"
-											mode="out-in"
-										>
-											<span
-												:key="String(prototypeState.isSignedIn)"
-												class="shell__account-name"
-											>
-												{{ accountText }}
-											</span>
-										</Transition>
-									</div>
-								</div>
-							</ChTooltip>
-						</template>
-					</ChSidebar>
+										<img
+											v-if="collapsed"
+											key="mark"
+											class="shell__mark"
+											:src="markUrl"
+											alt="DeskLink"
+											draggable="false"
+										/>
 
-					<main
-						class="shell__content"
+										<DeskBrandLogo
+											v-else
+											key="logo"
+										/>
+									</Transition>
+								</div>
+							</template>
+
+							<template
+								#footer="{ collapsed }"
+							>
+								<ChTooltip
+									class="shell__account-tip"
+									:content="accountText"
+									placement="right"
+								>
+									<div
+										class="shell__account"
+										:class="{
+											'is-collapsed': collapsed,
+										}"
+									>
+										<ChAvatar
+											:name="prototypeState.isSignedIn ? deskData.account.email : '未登录'"
+											:size="28"
+										/>
+
+										<div
+											class="shell__account-text"
+											:aria-hidden="collapsed"
+										>
+											<Transition
+												name="desk-swap"
+												mode="out-in"
+											>
+												<span
+													:key="String(prototypeState.isSignedIn)"
+													class="shell__account-name"
+												>
+													{{ accountText }}
+												</span>
+											</Transition>
+										</div>
+									</div>
+								</ChTooltip>
+							</template>
+						</ChSidebar>
+
+						<main
+							class="shell__content"
+						>
+							<RouterView
+								v-slot="{ Component, route: currentRoute }"
+							>
+								<Transition
+									name="desk-route"
+									mode="out-in"
+								>
+									<component
+										:is="Component"
+										:key="currentRoute.name"
+									/>
+								</Transition>
+							</RouterView>
+						</main>
+					</div>
+
+					<div
+						v-else
+						class="shell__body shell__body--bare"
 					>
 						<RouterView
 							v-slot="{ Component, route: currentRoute }"
@@ -142,30 +175,11 @@
 							>
 								<component
 									:is="Component"
-									:key="currentRoute.name"
+									:key="currentRoute.fullPath"
 								/>
 							</Transition>
 						</RouterView>
-					</main>
-				</div>
-
-				<div
-					v-else
-					class="shell__body shell__body--bare"
-				>
-					<RouterView
-						v-slot="{ Component, route: currentRoute }"
-					>
-						<Transition
-							name="desk-route"
-							mode="out-in"
-						>
-							<component
-								:is="Component"
-								:key="currentRoute.fullPath"
-							/>
-						</Transition>
-					</RouterView>
+					</div>
 				</div>
 			</section>
 		</Transition>
@@ -179,7 +193,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
@@ -188,12 +202,15 @@ import markUrl from "@/assets/brand/desklink-mark.svg";
 import {
 	deskData,
 	endActiveSession,
+	hasNewVersion,
 	loadDeployStatus,
 	prototypeState,
 	refreshPermissionStatus,
 	setupState,
 	startLocalStatusPolling,
+	startUpdateWatch,
 	stopLocalStatusPolling,
+	updateState,
 } from "@/store";
 import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
 import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
@@ -214,6 +231,8 @@ const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 
 const isDisconnecting = ref(false);
+
+const stopUpdateWatch = startUpdateWatch();
 
 watch(windowKind, (kind) => {
 	if (kind === "installer") {
@@ -237,6 +256,10 @@ onMounted(() => {
 	}
 
 	void runStartupCheck();
+});
+
+onBeforeUnmount(() => {
+	stopUpdateWatch();
 });
 
 /**
@@ -286,6 +309,13 @@ function openNav(item: NavItem): void {
 }
 
 /**
+ * 打开新版本弹窗，展示更新说明与下载安装入口
+ */
+function openUpdateDialog(): void {
+	prototypeState.isUpdateDialogOpen = true;
+}
+
+/**
  * 经后台结束正在控制本机的会话，横幅是否消失以刷新后的后台状态为准
  */
 async function disconnectController(): Promise<void> {
@@ -326,6 +356,21 @@ async function disconnectController(): Promise<void> {
 	height: 100%;
 	overflow: hidden;
 	background: var(--ch-bg);
+}
+
+.shell__stage {
+	position: relative;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.shell__update {
+	position: absolute;
+	top: 12px;
+	right: 16px;
+	z-index: 3;
 }
 
 .shell__banner-wrap {

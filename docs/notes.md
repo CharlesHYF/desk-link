@@ -157,5 +157,16 @@
 - `Deploy` 取消授权时前端收到的错误文案是否恰为"已取消管理员授权"，需在真实窗口验证。
 - macOS 未签名应用切换到系统设置后返回，window focus 事件是否稳定触发（兜底为每 2 秒轮询）。
 
+## 调查记录：自动更新（T1 updater）
+- GitHub `GET /repos/{owner}/{repo}/releases/latest` 返回最新的已发布、非草稿、非预发布 Release，没有 Release 时返回 404（依据 GitHub REST 文档，本次未实际请求线上仓库，单元测试用 httptest 模拟）。未认证请求有每小时 60 次的限额，每 24 小时一次远低于限额；403 与 429 在代码里提示"请求过于频繁"。
+- 请求只带通用 User-Agent `DeskLink-Updater` 与 Accept 头，不带版本、设备或令牌信息，符合"不做遥测"（决定 10）。
+- macOS 挂载与替换命令参考 `man hdiutil`（`attach -nobrowse -readonly -mountpoint`）与 `man ditto`；AppleScript 取消授权的输出沿用 T4 的 `-128` 判断。2026-12-07 只在假执行器下验证命令参数与顺序，未真实挂载 DMG。
+
+## 待实测（T1 updater）
+- Windows：真机上 `desklink-setup --silent` 只出现一次 UAC，覆盖安装后桌面应用被重新启动，失败时回滚并启动旧版本，下次启动提示"上次更新没有完成"。
+- macOS：真机上 osascript 一次授权内完成 pause-watch、替换、resume-watch，更新后应用重新打开并进入"更新后重新授权"流程；`stat -f '%u:%g'` 与 `chown -R` 对 `/Applications` 下应用包属主的还原效果。
+- macOS：应用包替换期间正在运行的旧进程退出是否稳定，`open -n` 延迟 1 秒是否足够。
+- 真实 Release 上传 `SHA256SUMS` 与安装包后端到端更新一次，确认文件名约定与发布流程一致。
+
 ## 交付记录
 暂无。
