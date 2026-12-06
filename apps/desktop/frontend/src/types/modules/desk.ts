@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -290,6 +290,12 @@ export interface ConnectFinishedRespVO {
 export interface SessionEndedRespVO {
 	deviceId: string;
 	errorMessage: string;
+}
+
+export interface DeskSessionEnded {
+	nonce: number;
+	deviceId: string;
+	message: string;
 }
 
 export interface ConnectDeviceReqVO {

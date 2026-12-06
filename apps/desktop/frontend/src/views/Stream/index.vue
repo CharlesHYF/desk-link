@@ -41,7 +41,7 @@
 						<span
 							class="stream__overlay-desc"
 						>
-							{{ overlayKind === "reconnecting" ? `第 ${reconnectAttempt} 次重连，最多尝试 5 次` : OVERLAY_TEXT[overlayKind].desc }}
+							{{ OVERLAY_TEXT[overlayKind].desc }}
 						</span>
 
 						<ChButton
@@ -317,7 +317,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskData, prototypeState } from "@/store";
+import { deskData, deskStatus, endConnection, prototypeState } from "@/store";
 import { ICONS } from "@/utils/icons";
 import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
@@ -364,7 +364,7 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 
 	reconnecting: {
 		title: "连接中断，正在重连",
-		desc: "",
+		desc: "可以等待恢复，也可以放弃并断开",
 	},
 
 	empty: {
@@ -376,8 +376,6 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 const STATS_TICK_MS = 1000;
 
 const HISTORY_LENGTH = 20;
-
-const RECONNECT_MS = 2600;
 
 const route = useRoute();
 
@@ -395,9 +393,7 @@ const jitterMs = ref(0);
 
 const isClipFlash = ref(false);
 
-const isReconnecting = ref(false);
-
-const reconnectAttempt = ref(1);
+const isEndingByUser = ref(false);
 
 let statsTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -442,7 +438,7 @@ const monitorOptions = computed(() => {
 });
 
 const overlayKind = computed<OverlayKind | null>(() => {
-	if (isReconnecting.value || prototypeState.viewState === "error") {
+	if (prototypeState.viewState === "error") {
 		return "reconnecting";
 	}
 
@@ -457,16 +453,21 @@ const overlayKind = computed<OverlayKind | null>(() => {
 	return null;
 });
 
-watch(() => prototypeState.connectionLostNonce, () => {
-	isReconnecting.value = true;
-	reconnectAttempt.value = 1;
-	setTimeout(() => {
-		reconnectAttempt.value = 2;
-	}, RECONNECT_MS / 2);
-	setTimeout(() => {
-		isReconnecting.value = false;
-		toast.success("已重新连接");
-	}, RECONNECT_MS);
+watch(() => deskStatus.sessionEnded.nonce, () => {
+	if (isEndingByUser.value || !device.value || deskStatus.sessionEnded.deviceId !== device.value.id) {
+		return;
+	}
+
+	const endedMessage = deskStatus.sessionEnded.message;
+
+	if (endedMessage === "") {
+		toast.info(`与 ${device.value.name} 的连接已断开`);
+	} else {
+		toast.error(`与 ${device.value.name} 的连接已断开：${endedMessage}`);
+	}
+
+	prototypeState.isPrivacyOn = false;
+	router.push("/devices");
 });
 
 watch(device, (value) => {
@@ -566,9 +567,24 @@ function collapseToolbar(): void {
 }
 
 /**
- * 断开串流并回到设备列表
+ * 结束远程会话并回到设备列表，结束失败时提示原因并留在串流页
  */
-function disconnect(): void {
+async function disconnect(): Promise<void> {
+	if (isEndingByUser.value) {
+		return;
+	}
+
+	isEndingByUser.value = true;
+
+	try {
+		await endConnection();
+	} catch (error) {
+		isEndingByUser.value = false;
+		toast.error(`断开失败：${error instanceof Error ? error.message : String(error)}`);
+
+		return;
+	}
+
 	prototypeState.isPrivacyOn = false;
 
 	if (device.value) {

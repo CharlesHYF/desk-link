@@ -647,16 +647,37 @@ describe("连接", () => {
 		expect(deskStatus.connect.status).toBe("idle");
 	});
 
-	it("收到 session-ended 使 connectionLostNonce 加 1 并回到空闲", () => {
+	it("收到 session-ended 回到空闲并更新会话结束状态，不再修改 connectionLostNonce", () => {
 		deskStatus.connect.status = "success";
-		const nonceBefore = prototypeState.connectionLostNonce;
+		const nonceBefore = deskStatus.sessionEnded.nonce;
+		const prototypeBefore = JSON.stringify(prototypeState);
+
+		emit("sessionEnded", {
+			deviceId: "peer-9",
+			errorMessage: "对端退出了 Moonlight",
+		});
+
+		expect(deskStatus.connect.status).toBe("idle");
+		expect(deskStatus.sessionEnded.nonce).toBe(nonceBefore + 1);
+		expect(deskStatus.sessionEnded.deviceId).toBe("peer-9");
+		expect(deskStatus.sessionEnded.message).toBe("对端退出了 Moonlight");
+		expect(JSON.stringify(prototypeState)).toBe(prototypeBefore);
+		expect("connectionLostNonce" in prototypeState).toBe(false);
+	});
+
+	it("连续收到 session-ended 时每次都递增会话结束计数", () => {
+		const nonceBefore = deskStatus.sessionEnded.nonce;
 
 		emit("sessionEnded", {
 			deviceId: "peer-9",
 			errorMessage: "",
 		});
+		emit("sessionEnded", {
+			deviceId: "peer-9",
+			errorMessage: "",
+		});
 
-		expect(prototypeState.connectionLostNonce).toBe(nonceBefore + 1);
-		expect(deskStatus.connect.status).toBe("idle");
+		expect(deskStatus.sessionEnded.nonce).toBe(nonceBefore + 2);
+		expect(deskStatus.sessionEnded.message).toBe("");
 	});
 });
