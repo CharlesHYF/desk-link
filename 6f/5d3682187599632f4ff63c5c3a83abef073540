@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "6f5d3682187599632f4ff63c5c3a83abef073540",
+ "base_sha": "7fe0cf6c074f86343adf47707b48f626621425bd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:53d1b2ec-7d8e-45b9-a3e3-f59a27b29496",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:updater:T1:6f5d36821875",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "be161a1bc4d1bc7a9bd3c319e9f9ff6f186cb49e4a808322847ab666888f8a9b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212300043/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 7fe0cf6c074f86343adf47707b48f626621425bd..6f5d3682187599632f4ff63c5c3a83abef073540; grep -n \"3.11\" -A40 docs/prd.md | head -80",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "94d8a8e3837a47b1f1fa5dceb82dcae14f7a5269e901b750a8b58e69505f8c0f",
+   "output_tail": "456-4. 在 tsnet 节点的 100.x 地址上，desk-link 监听 Sunshine 标准端口（TCP 47984、47989、48010，UDP 47998、47999、48000），转发到本机实际端口。对端看到的永远是标准端口。管理网页端口（P+1）只在本机回环上，不转发。\n457-\n458-#### 控制端回环转发\n459-Moonlight 访问不了 tsnet 的地址，所以控制端为每台远端设备开一组回环转发端口，用 `127.0.0.1:<端口>` 启动 Moonlight。\n460-\n461-1. 每台远端设备有自己固定的一组回环端口，优先沿用上次的；被占用时在 44989 起每次加 100 的候选（共 20 个，到 46889）中另找一组（调研决定，与被控端候选不重叠且低于动态端口段）。\n462-2. 端口变了时，DeskLink 更新自己管理的 Moonlight 主机条目的地址，使用户不需要重新配对（Moonlight 以证书识别主机，实现时验证改地址后无需重新配对，见验收标准）。\n463-"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-verify-T1.log 2>&1; echo EXIT=$? >> /tmp/ci-local-verify-T1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/updater/_review-T1-verify-1-6f5d3682 && printf '{\"Replace\":{\"%s/packages/core/updater/zz_verify_probe_test.go\":\"%s/verify_probe/updater_probe_test.go\"}}' \"$PWD\" \"$PWD\" > verify_probe/overlay.json && cd packages/core && go test -overlay ../../verify_probe/overlay.json -run TestProbe -count=1 ./updater/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/updater/_review-T1-verify-1-6f5d3682/packages/core && go test -overlay ../../verify_probe/overlay.json -run TestProbeGitDescribe -count=1 -v ./updater/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/updater/updater.go",
+   "line": 458,
+   "description": "安装成功后，更新流程会卡死。install() 在 runUpdate 协程里同步调用 QuitApp，而这个协程已计入 updater.tasks（第 244 行 go updater.runUpdate）。桌面端的 QuitApp 是 Wails 的 App.Quit()，它通过 InvokeSync 在主线程上同步执行 destroy。macOS 上的路径是 [NSApp terminate] -> applicationShouldTerminate -> cleanup -> shutdownServices；Windows 上是 destroy -> cleanup -> shutdownServices。两条路径都会同步调用 update.Service.ServiceShutdown -> updater.Close() -> tasks.Wait()（updater.go:197、apps/desktop/internal/update/service.go:59）。tasks.Wait() 要等 runUpdate 协程结束，而这个协程正卡在 InvokeSync 里等主线程执行完，两边互相等待，形成死锁。后果：macOS 上 osascript 替换成功后，旧进程主线程永久阻塞、界面无响应、进程不退出；StartDetachedRelaunch 的 `open -n` 又会另开一个新版本实例，结果同时存在一个冻结的旧进程和一个新进程。Windows 上只是因为安装引擎会强制结束安装目录下的进程，这个问题才被掩盖。现有单元测试的 QuitApp 只做计数，没有覆盖真实的关闭链路。修复方向：在新协程里异步调用 QuitApp，或者把 runUpdate 的 tasks.Done 放在调用 QuitApp 之前。",
+   "evidence": "探测测试 verify_probe/updater_probe_test.go::TestProbeQuitAppThatClosesUpdaterDoesNotDeadlock 失败，输出 \"QuitApp 内同步调用 Close 3 秒未返回：runUpdate 协程在 tasks 中等待自身，发生死锁\"（该测试用 go test -overlay 挂入 updater 包运行，不修改检出目录中的源码）。Wails v3.1.0 源码依据：application.go:1002-1005 中 Quit 为 InvokeSync(a.impl.destroy)；application_darwin.go:137-139 中 destroyApp 为 [NSApp terminate:nil]；application_darwin_delegate.m:60-68 中 applicationShouldTerminate 调用 cleanup()；application.go:953-975 中 cleanup 经 InvokeSync 调用 shutdownServices；application.go:836-855 中 shutdownServices 同步调用 ServiceShutdown；application_windows.go:200-204 中 destroy 调用 cleanup()。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/windows_installer.go",
+   "line": 27,
+   "description": "文档与 Windows 安装器的实际行为不一致。docs/modules/core/updater.md:85 写的是\"等待进程退出；退出码非 0 视为失败\"。实际上更新器以普通权限启动 desklink-setup --silent 后，安装器走 relaunchElevated：winsys.RelaunchElevated 用 ShellExecute 启动提权进程后不等它结束，直接返回 0（apps/installer/cmd/desklink-setup/main.go:206、228）。因此 Install 返回 nil 只说明用户同意了 UAC，并不代表安装成功，提权进程中的安装失败无法通过退出码传回。当前靠下次启动时读取\"待确认的安装\"记录来提示，最终结果仍然正确，但界面会先显示\"更新已安装，DeskLink 即将重启\"。文档和这条提示都应改成与实际语义一致。",
+   "evidence": "代码阅读：apps/installer/internal/winsys/elevation_windows.go:60 windows.ShellExecute 后直接 return nil；main.go:196-197 在 shouldElevate 为真时 return relaunchElevated(...)；relaunchElevated 在 err == nil 时 return 0。当前机器是 macOS，无法实跑 Windows。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/wiring.go",
+   "line": 68,
+   "description": "下载器使用的是没有超时的 &http.Client{}，下载的 context 也只在 Close 时取消。一旦下载连接停滞，状态会一直停在 downloading，之后每次 CheckNow 和 StartUpdate 都返回 ErrBusy，只能重启应用才能恢复。",
+   "evidence": "代码阅读：download.go 的 saveAsset 在 io.Copy 时没有空闲超时；updater.go 的 runUpdate 使用 baseCtx。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 1,
+   "description": "PRD 3.11 中这两项需求在端到端上还没有生效：(1) 前端的\"有新版本\"弹窗和设置页（views/Settings/components/UpdateSection）仍使用模拟数据，用户无法在真实界面触发 StartUpdate；(2) 控制端会话的推迟安装依赖 SessionCounter.Begin，但目前没有任何调用方，PRD 要求\"无论本机是控制端还是被控端\"都推迟，现在只有被控端生效。这两项都已在 docs/modules/desktop/update.md 和 decisions.md 22 中登记为已知缺口，后端核心逻辑有测试覆盖。",
+   "evidence": "grep 结果：apps/desktop/cmd/desklink 中没有 connector 或 Sessions.Begin 的调用；docs/modules/desktop/update.md:28 写明\"Service.Sessions.Begin 暂无调用方\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/version.go",
+   "line": 1,
+   "description": "Makefile 的默认 VERSION 取自 git describe。打过 tag 之后的提交构建出的版本形如 v1.0.0-3-gabc1234，被解析成 1.0.0 的预发布版，比 v1.0.0 低，于是会提示\"更新\"到 1.0.0，实际是降级。没有 tag 时 git describe --always 输出提交哈希，ParseVersion 解析失败，每次检查都会报错。只有严格按 tag 构建的正式版不受影响。",
+   "evidence": "探测测试 TestProbeGitDescribeVersionIsBelowItsTag 的输出：CompareVersions(git describe 构建, v1.0.0) = -1；ParseVersion(\"abc1234\") error = 版本号格式无效。"
+  }
+ ],
+ "created_at": "2026-12-06T20:31:40Z"
+}
