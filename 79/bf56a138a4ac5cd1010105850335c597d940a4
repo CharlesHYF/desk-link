@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "79bf56a138a4ac5cd1010105850335c597d940a4",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:b09c1384-17c2-41d0-b51a-5e1429c49707",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:macos-deploy:R1-1:191cf1e35d50",
+   "coder:macos-deploy:R1-2:9be28fe034d6",
+   "coder:macos-deploy:R1-3:5b17cb08fc4c",
+   "coder:macos-deploy:R1-4:3c11aa78e7f3",
+   "coder:macos-deploy:R2-1:b4333a916ba2",
+   "coder:macos-deploy:S1-1:e7174ab77c7b",
+   "coder:macos-deploy:T1:75ad7c2f2e22",
+   "coder:macos-deploy:T2:1769c3201e83",
+   "coder:macos-deploy:T3:0dd4b0049695",
+   "coder:macos-deploy:T4:c4472e9295a7",
+   "coder:macos-deploy:T5:69fb9868a76a",
+   "coder:macos-deploy:T6:3de48760b92a"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "79d16a817c641c8c3eb057f1471cf33a03b08722a09fd01b76afcacfeac332e7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033241247/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 1704708bef6e50d9ab4c627428c1630bf3be187d..79bf56a138a4ac5cd1010105850335c597d940a4 | tail -80; git log --oneline 1704708bef6e50d9ab4c627428c1630bf3be187d..79bf56a138a4ac5cd1010105850335c597d940a4 | wc -l",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ce25d28e293c8db6df01f7a48dd98a4cbfaf03fe0ff40163552cd1cd33e99ad7",
+   "output_tail": " test_cases/desktop/unit/setup_test_cases.md        |  42 ++\n .../host-service/unit/appwatch_test_cases.md       |  44 ++\n test_cases/host-service/unit/cleanup_test_cases.md |  28 +\n test_cases/host-service/unit/daemon_test_cases.md  |   7 +\n test_cases/host-service/unit/deploy_test_cases.md  |  38 ++\n test_cases/stress/README.md                        |   6 +\n 96 files changed, 12218 insertions(+), 276 deletions(-)\n      31"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8ccc244931a5fa2e13790a586074e541b124992b8640830c8d42b3ee877873fa",
+   "output_tail": "install non-root: 1 install 失败: 需要管理员权限\npause-watch non-root: 1 pause-watch 失败: 需要管理员权限\n=== RUN   TestProbeAppWatchSkippedWhenNodeStartFails\n    probe_gate_test.go:29: PROBE appwatch runCount after node start failure = 0\n--- PASS: TestProbeAppWatchSkippedWhenNodeStartFails (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.568s\n "
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 103,
+   "description": "问题描述：startAppWatch 在 node.Start、startAPIServers、WatchState 全部成功后才调用，应用包删除监视依赖 tailnet 与本地接口启动成功。存在的隐患：如果 tsnet 启动或接口监听一直失败（例如状态目录损坏、端口被占用），daemon.Run 会提前返回，launchd 按 KeepAlive 反复拉起进程，但 Watcher 一次都不会运行。用户删除 DeskLink.app 后服务和数据永远不会被清理，不符合 PRD 3.1 macOS 卸载第 1 条“系统启动和服务每次启动时各检查一次”。解决方案：在 daemon.Run 开头、创建 tailnet 节点之前启动应用包监视，或在入口层让监视独立于 tailnet 运行。同时补一个“节点启动失败时监视仍运行”的测试。",
+   "evidence": "探测测试 verify_probe/test_probe_pr.py::test_daemon_gates_appwatch_on_tailnet 实跑输出：`probe_gate_test.go:29: PROBE appwatch runCount after node start failure = 0`，`--- PASS`。另见 daemon.go:73-103：node.Start 失败时在第 78 行 return，此时 startAppWatch(第 103 行)还没有执行。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/appwatch.md",
+   "line": 165,
+   "description": "问题描述：模块文档的“待接入”小节仍写着“daemon.Run 尚未启动 Watcher，也未把 OnConfirmDelete 接到 cleanup.Run，接入由后续任务完成”，但 T3 已经在 daemon/options.go 的 createAppWatch 中完成接入。存在的隐患：文档与实现不一致，后续维护者可能误以为删除清理没有生效。解决方案：删除该小节，或改为指向 docs/modules/host-service/overview.md 中的接入说明。",
+   "evidence": "docs/modules/host-service/appwatch.md:165-166 写“`daemon.Run` 尚未启动 Watcher……”；apps/host-service/internal/daemon/options.go 的 createAppWatch 已创建 appwatch.Watcher，并把 OnConfirmDelete 接到 cleanup.Run；docs/modules/host-service/overview.md:154 也已描述该接入。"
+  }
+ ],
+ "created_at": "2026-12-06T16:07:44Z"
+}
