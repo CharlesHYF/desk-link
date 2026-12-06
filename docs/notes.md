@@ -131,5 +131,21 @@
 - tccutil reset：`man tccutil` 说明 `tccutil reset <服务> [<bundle_id>]` 只重置指定应用，服务名 `ScreenCapture` 与 `Accessibility` 的 root 下实际效果未验证，原因：本次未在有授权记录的机器上以 root 执行。确认方法：已授权的 DeskLink 部署机上以 root 执行两条命令后查看系统设置的屏幕录制与辅助功能列表。代码按 PRD 约定处理为失败只记日志、不计入失败步骤、不阻止移除自身。
 - Info.plist 解析：只支持 XML 格式。二进制 plist 无法解析时，应用在位判定按"在位"处理，避免误删；Spotlight 返回的副本同样接受；目录扫描得到的副本拒绝。Wails 生成的 Info.plist 是 XML，如打包流程改为二进制格式，需要补充解析。
 
+## 调查记录：前端 @wailsio/runtime 版本（T5 desktop frontend）
+- 依赖 `@wailsio/runtime` 固定为 3.1.0（`apps/desktop/frontend/package.json`，锁文件记录来源 registry.npmjs.org 的 3.1.0 压缩包），与 `apps/desktop/go.mod` 中 `github.com/wailsapp/wails/v3 v3.1.0` 一致；npm 包自带的 package.json 写明 repository 目录为 wails 仓库 `v3/internal/runtime/desktop/@wailsio/runtime`，与 Go 端同源发布。
+- `Call.ByName(methodName: string, ...args)` 在 3.1.0 的类型声明（`types/calls.d.ts`）中存在，方法名格式为 `package.struct.method`，T4 文档的完整绑定名即按此格式给出；调用失败时 Promise 拒绝，Go 返回的 error 文本在拒绝对象的 message 中。
+- 该包导入时执行 `window._wails = window._wails || {}`（`dist/calls.js:16`），所以运行环境判断不能在静态导入该包之后再检测 `window._wails`；`wails.ts` 改为首次调用时动态导入。
+- 2026-12-05 在本机用 vitest 模拟 `Call.ByName` 验证了绑定全名与参数；真实 Wails 窗口内的调用、取消授权时拒绝对象 message 是否恰为"已取消管理员授权"，未在真实窗口验证。
+
+## 调查记录：Wails 运行环境检测时机（T5 desktop frontend）
+- Wails v3.1.0 在 macOS 上于 `WebViewDidFinishNavigation` 钩子里注入 runtime.Core（`pkg/application/webview_window_darwin.go:1449-1454`），其中才执行 `window._wails=window._wails||{}`（`internal/runtime/runtime.go:9`），晚于 Vite 模块脚本执行，所以模块加载时检测 `window._wails` 在真实 macOS 窗口中恒为 false。
+- WebView 创建时就注册了名为 external 的脚本消息通道（macOS `webview_window_darwin.go:193`，Linux `linux_cgo.go:1152`），页面脚本执行前 `window.webkit.messageHandlers.external` 已存在；Windows 对应 `window.chrome.webview`。
+- `@wailsio/runtime` 的 Call 默认走 fetch 传输（`dist/runtime.js:105-127`），不依赖 `window._wails.invoke`，所以先于注入调用也可工作。
+- 处理：`services/index.ts` 的 `deskSetupSource` 改为每次调用时重新检测（`window._wails`、`window.webkit.messageHandlers.external`、`window.chrome.webview` 任一存在即选 Wails 实现）。
+
+## 待实测（T5 desktop frontend）
+- `Deploy` 取消授权时前端收到的错误文案是否恰为"已取消管理员授权"，需在真实窗口验证。
+- macOS 未签名应用切换到系统设置后返回，window focus 事件是否稳定触发（兜底为每 2 秒轮询）。
+
 ## 交付记录
 暂无。

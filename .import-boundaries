@@ -7,5 +7,8 @@
 # 桌面前端：模拟数据只能由数据源入口与测试引用，接入真实接口时只替换 services/index.ts
 services/modules/mock | frontend/src/services/index, frontend/tests/
 #
+# 桌面前端：Wails 绑定实现只能由数据源入口与测试引用
+services/modules/wails | frontend/src/services/index, frontend/tests/
+#
 # 桌面前端：数据源只能由界面数据状态读取，页面与组件一律从 @/store 取数据
-@/services | frontend/src/store/modules/desk, frontend/src/services/, frontend/tests/
+@/services | frontend/src/store/modules/desk, frontend/src/store/modules/setup, frontend/src/services/, frontend/tests/

@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<div
@@ -237,19 +237,25 @@
 		</Transition>
 
 		<UpdateDialog />
+
+		<ServiceUpdateDialog />
+
+		<ReauthDialog />
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { MAIN_NAV_GROUPS } from "@/constants";
 import appIconUrl from "@/assets/brand/desklink-app-icon.svg";
 import markUrl from "@/assets/brand/desklink-mark.svg";
-import { deskData, prototypeState } from "@/store";
+import { deskData, loadDeployStatus, prototypeState, refreshPermissionStatus, setupState } from "@/store";
 import { ICONS } from "@/utils/icons";
+import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
+import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 
 import type { NavItem } from "@/types";
@@ -273,6 +279,43 @@ const activeNav = computed(() => String(route.name ?? ""));
 const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用连接码"));
 
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
+
+onMounted(() => {
+	runStartupCheck();
+});
+
+/**
+ * 启动检查：并行查询部署状态与权限，未部署跳转到引导的部署步骤，需要更新或重新授权时弹窗
+ */
+async function runStartupCheck(): Promise<void> {
+	await Promise.all([
+		loadDeployStatus(),
+		refreshPermissionStatus(),
+	]);
+
+	const deployState = setupState.deployStatus.state;
+
+	if (deployState === "unsupported") {
+		return;
+	}
+
+	if (deployState === "not-deployed" && route.name !== "onboarding") {
+		await router.replace({
+			name: "onboarding",
+			query: {
+				step: "deploy",
+			},
+		});
+	}
+
+	if (deployState === "outdated" || deployState === "stopped") {
+		setupState.isServiceUpdateOpen = true;
+	}
+
+	if (setupState.permissionStatus.isReauthRequired) {
+		setupState.isReauthOpen = true;
+	}
+}
 
 /**
  * 侧边导航跳转
