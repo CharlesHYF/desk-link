@@ -1,6 +1,6 @@
 // 把 DeskLink 后台服务与 Sunshine 部署为 macOS LaunchDaemon
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deploy
 
@@ -31,8 +31,8 @@ const (
 	// appBundleSuffix 是应用包目录名后缀。
 	appBundleSuffix = ".app"
 
-	// sunshinePayloadRelativePath 是 Sunshine 程序目录在应用包内的相对路径。
-	sunshinePayloadRelativePath = "Contents/Resources/sunshine"
+	// bundleExecutableKey 是 Info.plist 中记录可执行文件名的键。
+	bundleExecutableKey = "CFBundleExecutable"
 
 	// helperFileMode 是服务程序的权限。
 	helperFileMode = 0o755
@@ -50,8 +50,11 @@ var ErrBundleNotInstalled = errors.New("请先把 DeskLink 拖进'应用程序'�
 // ErrBundleInvalid 表示应用包路径或标识不符合要求。
 var ErrBundleInvalid = errors.New("应用包无效")
 
-// ErrSunshinePayloadMissing 表示应用包内缺少 Sunshine 程序目录。
+// ErrSunshinePayloadMissing 表示应用包内缺少 Sunshine.app。
 var ErrSunshinePayloadMissing = errors.New("应用包缺少 Sunshine 程序")
+
+// ErrSunshineExecutableMissing 表示 Sunshine.app 内找不到可执行文件。
+var ErrSunshineExecutableMissing = errors.New("应用包内的 Sunshine.app 缺少可执行文件")
 
 // InstallOptions 是部署流程的依赖与参数。
 type InstallOptions struct {
@@ -63,7 +66,7 @@ type InstallOptions struct {
 	AppBundlePath string
 	// HelperSource 是待复制的服务程序，为空时取当前可执行文件。
 	HelperSource string
-	// IsSunshineOptional 为 true 时应用包缺少 Sunshine 程序则跳过 Sunshine 部署。
+	// IsSunshineOptional 为 true 时应用包缺少 Sunshine.app 则跳过 Sunshine 部署。
 	IsSunshineOptional bool
 	// Now 为 nil 时使用系统时间。
 	Now func() time.Time
@@ -93,11 +96,18 @@ func Install(ctx context.Context, options InstallOptions) error {
 		return err
 	}
 
-	sunshineSource := filepath.Join(options.AppBundlePath, sunshinePayloadRelativePath)
+	sunshineSource := filepath.Join(options.AppBundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))
 
 	hasSunshine, err := current.checkSunshinePayload(sunshineSource)
 	if err != nil {
 		return err
+	}
+
+	if hasSunshine {
+		err = current.resolveSunshineExecutable(ctx, sunshineSource)
+		if err != nil {
+			return err
+		}
 	}
 
 	err = current.cleanResidue(ctx)
@@ -212,7 +222,7 @@ func (current *installer) validateAppBundle() error {
 	return nil
 }
 
-// checkSunshinePayload 检查应用包内的 Sunshine 目录；缺失且允许跳过时返回 false 并记警告。
+// checkSunshinePayload 检查应用包内的 Sunshine.app；缺失且允许跳过时返回 false 并记警告。
 func (current *installer) checkSunshinePayload(sunshineSource string) (bool, error) {
 	info, err := os.Stat(sunshineSource)
 	if err == nil && info.IsDir() {
@@ -220,16 +230,56 @@ func (current *installer) checkSunshinePayload(sunshineSource string) (bool, err
 	}
 
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, fmt.Errorf("部署失败: 检查 Sunshine 程序目录失败: %w", err)
+		return false, fmt.Errorf("部署失败: 检查 Sunshine.app 失败: %w", err)
 	}
 
 	if !current.options.IsSunshineOptional {
 		return false, fmt.Errorf("部署失败: %s 不存在: %w", sunshineSource, ErrSunshinePayloadMissing)
 	}
 
-	current.logger.Warn("应用包缺少 Sunshine 程序，已跳过 Sunshine 部署", "path", sunshineSource)
+	current.logger.Warn("应用包缺少 Sunshine.app，已跳过 Sunshine 部署", "path", sunshineSource)
 
 	return false, nil
+}
+
+// resolveSunshineExecutable 确认 Sunshine.app 内存在约定名称的可执行文件，否则读取 CFBundleExecutable 解析实际名称并更新布局。
+func (current *installer) resolveSunshineExecutable(ctx context.Context, sunshineSource string) error {
+	macosDir := filepath.Join(sunshineSource, "Contents", "MacOS")
+
+	isDefaultPresent, err := checkRegularFile(filepath.Join(macosDir, macdeploy.SunshineExecutableName))
+	if err != nil {
+		return fmt.Errorf("部署失败: 检查 Sunshine 可执行文件失败: %w", err)
+	}
+
+	if isDefaultPresent {
+		return nil
+	}
+
+	infoPlistPath := filepath.Join(sunshineSource, "Contents", "Info.plist")
+
+	output, err := current.runner.Run(ctx, "plutil", "-extract", bundleExecutableKey, "raw", "-o", "-", infoPlistPath)
+	if err != nil {
+		return fmt.Errorf("部署失败: 读取 %s 失败 %w: %w", bundleExecutableKey, err, ErrSunshineExecutableMissing)
+	}
+
+	executableName := strings.TrimSpace(string(output))
+	if executableName == "" || executableName == "." || executableName == ".." || strings.ContainsRune(executableName, '/') {
+		return fmt.Errorf("部署失败: %s 的值 %q 不是有效的文件名: %w", bundleExecutableKey, executableName, ErrSunshineExecutableMissing)
+	}
+
+	isResolvedPresent, err := checkRegularFile(filepath.Join(macosDir, executableName))
+	if err != nil {
+		return fmt.Errorf("部署失败: 检查 Sunshine 可执行文件失败: %w", err)
+	}
+
+	if !isResolvedPresent {
+		return fmt.Errorf("部署失败: %s 下没有 %s: %w", macosDir, executableName, ErrSunshineExecutableMissing)
+	}
+
+	current.logger.Warn("Sunshine.app 的可执行文件名与约定不同，改用 Info.plist 记录的名称", "expected", macdeploy.SunshineExecutableName, "actual", executableName)
+	current.options.Layout = current.options.Layout.WithSunshineExecutable(executableName)
+
+	return nil
 }
 
 // cleanResidue 在服务程序或 plist 缺失而数据或日志目录仍在时清理旧残留，清理失败只记警告。
@@ -308,23 +358,23 @@ func (current *installer) installHelper() error {
 	return nil
 }
 
-// installSunshine 删除旧的 Sunshine 程序目录后复制应用包内的新目录。
+// installSunshine 删除旧的 Sunshine 程序目录后整包复制应用包内的 Sunshine.app，保留符号链接与权限。
 func (current *installer) installSunshine(sunshineSource string) error {
-	targetDir := current.options.Layout.SunshineBinDir()
+	layout := current.options.Layout
 
-	err := macdeploy.ValidateOwnedPath(targetDir)
+	err := macdeploy.ValidateOwnedPath(layout.SunshineBinDir())
 	if err != nil {
 		return fmt.Errorf("部署失败: Sunshine 程序目录不合法: %w", err)
 	}
 
-	err = os.RemoveAll(targetDir)
+	err = os.RemoveAll(layout.SunshineBinDir())
 	if err != nil {
 		return fmt.Errorf("部署失败: 删除旧 Sunshine 程序目录失败: %w", err)
 	}
 
-	err = copyDirectory(sunshineSource, targetDir)
+	err = copyDirectory(sunshineSource, layout.SunshineAppBundle())
 	if err != nil {
-		return fmt.Errorf("部署失败: 复制 Sunshine 程序目录失败: %w", err)
+		return fmt.Errorf("部署失败: 复制 Sunshine.app 失败: %w", err)
 	}
 
 	return nil
@@ -542,6 +592,20 @@ func copyRegularFile(sourcePath string, targetPath string, mode os.FileMode) err
 	}
 
 	return os.Chmod(targetPath, mode)
+}
+
+// checkRegularFile 判断路径是否为普通文件，路径不存在返回 false。
+func checkRegularFile(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if err == nil {
+		return info.Mode().IsRegular(), nil
+	}
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+
+	return false, err
 }
 
 // checkPathMissing 判断路径是否不存在。

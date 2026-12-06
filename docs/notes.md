@@ -170,3 +170,10 @@
 
 ## 交付记录
 暂无。
+
+## 调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）
+- 未确认：2026-12-07 计划下载 LizardByte/Sunshine v2026.914.233613 的 `Sunshine-macOS-arm64.dmg`，用 `hdiutil attach -nobrowse -readonly` 挂载后执行 `plutil -extract CFBundleExecutable raw -o - /Volumes/<卷名>/Sunshine.app/Contents/Info.plist` 读取，但当前执行环境拒绝了 `gh release view` 与 `curl` 的网络请求，没有取得 DMG，也没有实跑上述命令，所以没有任何命令输出可作依据。
+- 暂定值：`macdeploy.SunshineExecutableName = "sunshine"`，来源是对上游构建目标名的推测，不是查证结果。
+- 降级方案（已实现）：部署时先检查 `Sunshine.app/Contents/MacOS/sunshine` 是否存在，不存在则执行 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 取实际名称，经 `Layout.WithSunshineExecutable` 写入 Sunshine plist；名称为空、含 `/` 或对应文件不存在时返回 `ErrSunshineExecutableMissing`，该检查位于停止旧服务之前。
+- 确认方法：在可联网的 macOS 上执行 `hdiutil attach -nobrowse -readonly -mountpoint <空目录> Sunshine-macOS-arm64.dmg` 后读取上面的 `CFBundleExecutable` 并 `ls Sunshine.app/Contents/MacOS`，把输出写回本节，必要时修改 `SunshineExecutableName` 与 `docs/modules/core/macdeploy.md`。
+- 其他未验证项：DataDir/bin/Sunshine.app 整包复制后在真实机器上 `codesign --verify --deep --strict` 是否通过，以及 root 以 LaunchDaemon 方式启动公证应用包内可执行文件是否被 Gatekeeper 拦截，本次只用假 Sunshine.app 验证了符号链接、权限与目录结构被保留。

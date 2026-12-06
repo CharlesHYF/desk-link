@@ -1,6 +1,6 @@
 // 生成 desk-link 与 Sunshine 两个 LaunchDaemon 的 plist 内容
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package macdeploy
 
@@ -28,7 +28,7 @@ func BuildCorePlist(layout Layout) ([]byte, error) {
 	var buffer bytes.Buffer
 	buffer.WriteString(plistHeader)
 
-	err := writeDaemonEntries(&buffer, CoreLabel, []string{layout.SystemPath(layout.HelperBinary()), "run"}, "", logFile)
+	err := writeDaemonEntries(&buffer, CoreLabel, []string{layout.SystemPath(layout.HelperBinary()), "run"}, "", logFile, true)
 	if err != nil {
 		return nil, fmt.Errorf("生成 desk-link 服务 plist 失败: %w", err)
 	}
@@ -46,7 +46,7 @@ func BuildSunshinePlist(layout Layout) ([]byte, error) {
 	var buffer bytes.Buffer
 	buffer.WriteString(plistHeader)
 
-	err := writeDaemonEntries(&buffer, SunshineLabel, arguments, layout.SystemPath(layout.SunshineConfigDir()), logFile)
+	err := writeDaemonEntries(&buffer, SunshineLabel, arguments, layout.SystemPath(layout.SunshineConfigDir()), logFile, false)
 	if err != nil {
 		return nil, fmt.Errorf("生成 Sunshine 服务 plist 失败: %w", err)
 	}
@@ -57,7 +57,8 @@ func BuildSunshinePlist(layout Layout) ([]byte, error) {
 }
 
 // writeDaemonEntries 写入 LaunchDaemon 的各个键值，workingDirectory 为空时不写 WorkingDirectory。
-func writeDaemonEntries(buffer *bytes.Buffer, label string, arguments []string, workingDirectory string, logFile string) error {
+// isAlwaysRunning 为 true 时 RunAtLoad 与 KeepAlive 写 true，否则写 false，由 desk-link 按需启停。
+func writeDaemonEntries(buffer *bytes.Buffer, label string, arguments []string, workingDirectory string, logFile string, isAlwaysRunning bool) error {
 	err := writeStringEntry(buffer, "Label", label)
 	if err != nil {
 		return err
@@ -75,8 +76,13 @@ func writeDaemonEntries(buffer *bytes.Buffer, label string, arguments []string, 
 	}
 
 	buffer.WriteString("\t</array>\n")
-	buffer.WriteString("\t<key>RunAtLoad</key>\n\t<true/>\n")
-	buffer.WriteString("\t<key>KeepAlive</key>\n\t<true/>\n")
+	autoStartValue := "<false/>"
+	if isAlwaysRunning {
+		autoStartValue = "<true/>"
+	}
+
+	buffer.WriteString("\t<key>RunAtLoad</key>\n\t" + autoStartValue + "\n")
+	buffer.WriteString("\t<key>KeepAlive</key>\n\t" + autoStartValue + "\n")
 
 	if workingDirectory != "" {
 		err = writeStringEntry(buffer, "WorkingDirectory", workingDirectory)

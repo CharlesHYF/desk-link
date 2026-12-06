@@ -92,13 +92,13 @@ cleanup.Run (非残留模式)
 ```
 
 1. 校验 `--app-bundle`：必须是绝对路径、以 `.app` 结尾；路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 返回 `ErrBundleNotInstalled`（文案"请先把 DeskLink 拖进'应用程序'再打开"），避免 DMG 弹出或系统随机转移路径被误判为删除；`Contents/Info.plist` 的 `CFBundleIdentifier` 必须是 `com.desklink.app`，否则返回 `ErrBundleInvalid`。
-2. 检查 `<应用包>/Contents/Resources/sunshine/`：缺失且未带 `--allow-missing-sunshine` 返回 `ErrSunshinePayloadMissing`；带该参数则记警告并跳过 Sunshine 的复制、plist 与加载。该检查放在停止旧服务之前，避免失败时已停掉正在运行的服务。
+2. 检查 `<应用包>/Contents/Resources/Sunshine.app`（目录）：缺失且未带 `--allow-missing-sunshine` 返回 `ErrSunshinePayloadMissing`；带该参数则记警告并跳过 Sunshine 的复制、plist 与加载。随后确认其 `Contents/MacOS/<macdeploy.SunshineExecutableName>` 存在；不存在时用 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 解析实际文件名并改用它生成 plist，仍找不到返回 `ErrSunshineExecutableMissing`。以上检查都放在停止旧服务之前，避免失败时已停掉正在运行的服务。
 3. 残留检测：服务程序或 desk-link plist 缺失而数据目录或日志目录存在时，以残留模式调用 `cleanup.Run`；清理中的失败步骤只记警告，不阻止部署。
 4. 对 Sunshine 与 desk-link 两个 label 执行 `launchctl bootout system/<label>`，未加载（退出码 3、5、113，或 stderr 含 Could not find、No such process）视为成功。
 5. 复制 `HelperSource`（默认当前可执行文件，即应用包内的 desk-link）到 `HelperBinary`：先写同目录临时文件，权限 0755，所有者 root:wheel，再重命名。
-6. 删除旧的 Sunshine 程序目录后复制应用包内的 sunshine 目录，保留文件权限与符号链接。
-7. 创建日志目录与 Sunshine 配置目录，用 `macdeploy.BuildCorePlist` 与 `BuildSunshinePlist` 写入两个 plist（权限 0644，所有者 root:wheel）。
-8. 写入安装记录（应用包路径、`version.Get()`、安装时间，跳过 Sunshine 时还写入 `isSunshineSkipped: true`，供 `macdeploy.QueryStatus` 不再要求 Sunshine plist 与服务），删除暂停标记，再依次 `launchctl bootstrap system <plist>`：先 Sunshine 后 desk-link。
+6. 删除旧的 `<DataDir>/bin` 后把应用包内的 Sunshine.app 整包复制到 `<DataDir>/bin/Sunshine.app`，保留文件权限、符号链接（`Frameworks` 相对链接）与 `_CodeSignature` 目录结构，不得改动包内任何文件，否则签名失效。
+7. 创建日志目录与 Sunshine 配置目录，用 `macdeploy.BuildCorePlist` 与 `BuildSunshinePlist` 写入两个 plist（权限 0644，所有者 root:wheel）；Sunshine plist 的 `RunAtLoad` 与 `KeepAlive` 为 false。
+8. 写入安装记录（应用包路径、`version.Get()`、安装时间，跳过 Sunshine 时还写入 `isSunshineSkipped: true`，供 `macdeploy.QueryStatus` 不再要求 Sunshine plist 与服务），删除暂停标记，再依次 `launchctl bootstrap system <plist>`：先 Sunshine 后 desk-link；Sunshine 只加载不启动，由 desk-link 写好配置后启停。
 
 任一步失败立即返回带"部署失败"前缀的中文错误，已复制的新文件保留，下次部署覆盖。覆盖安装（更新）走同一流程。
 
