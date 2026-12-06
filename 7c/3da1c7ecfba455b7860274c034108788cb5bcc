@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-1",
+ "verified_sha": "7c3da1c7ecfba455b7860274c034108788cb5bcc",
+ "base_sha": "98f2d428aaa3e4f228909617a5a6282bc730f83e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:86b5b11c-3b3a-486b-9253-55e00218751f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R4-1:7c3da1c7ecfb",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "439fd405628fdcbc464e4e9797de1ab2e67c7fc6922c942fcb948f44887082ea",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3401900485/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 98f2d428aaa3e4f228909617a5a6282bc730f83e..7c3da1c7ecfba455b7860274c034108788cb5bcc",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a02cde26c1d79e9f1377ed09e7fc8da3cb0228588ff1cc8b52e3c1f53cfd291e",
+   "output_tail": " apps/desktop/frontend/tests/views/shell.test.ts    | 93 +++++++++++++++++++++-\n apps/desktop/internal/deskservice/client.go        |  3 +-\n apps/desktop/internal/deskservice/service.go       | 17 +++-\n apps/desktop/internal/deskservice/service_test.go  | 76 ++++++++++++++----\n docs/modules/desktop/desk-service.md               |  3 +-\n docs/modules/desktop/overview.md                   |  5 +-\n .../regression/end_active_session_test_cases.md    | 27 +++++++\n 15 files changed, 315 insertions(+), 31 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fe2d8100f30848a3e6463ecdc63a3e2e36ded00afcc924777c74522c50fe3bcb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-112325384/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9e5574931c12ecb893ae82ce23eb9ff2f9552a4410a44ecd44987f2df94b37a1",
+   "output_tail": "FAIL\n # github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice [github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.test]\ninternal/deskservice/service_test.go:570:33: fix.service.EndActiveSession undefined (type *DeskService has no field or method EndActiveSession)\ninternal/deskservice/service_test.go:581:32: fix.service.EndActiveSession undefined (type *DeskService has no field or method EndActiveSession)\ninternal/deskservice/service_test.go:592:21: fix.service.EndActiveSession undefined (type *DeskService has no field or method EndActiveSession)\n\nPROBE PASS\nPreparing worktree (detached HEAD 98f2d42)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f7a0a1a28dcdc4889f7079828e6b780f56b4b05101c3a6f53f76b2430004dd29",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-618243841/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -count=1 -run 'EndActiveSession' -v ./internal/deskservice/ && go test ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/shell.test.ts",
+   "line": 312,
+   "description": "The test file imports from \"@/components\" twice in a row: ChUI on line 312 and toast on line 315. They should be merged into one import statement. The file header description \"三种布局都不渲染模拟窗口框\" also no longer covers what the file tests now, since it includes the banner disconnect cases.",
+   "evidence": "git diff 98f2d42..7c3da1c shows `import { ChUI } from \"@/components\";` and `import { toast } from \"@/components\";` as two separate lines; make verify lint still passes, so this does not affect the gate."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/shell.test.ts",
+   "line": 365,
+   "description": "The spec requires the controller name to be saved before the call so it does not become empty after the refresh. The success test mocks endActiveSession with mockResolvedValue, which never clears prototypeState.controllerName. If the implementation read prototypeState.controllerName after the await, this test would still pass, so the requirement is not covered.",
+   "evidence": "In shell.test.ts, beforeEach sets `vi.mocked(endActiveSession).mockReset().mockResolvedValue()` and the mock does not modify controllerName. The implementation is correct (Shell/index.vue:220 saves `const controllerName` before the call), but no test guards it."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/store/desk.test.ts",
+   "line": 273,
+   "description": "The spec says not to set isBeingControlled to false optimistically before the call. In the failure test, refreshLocalStatus overwrites the value at the end, so an implementation that set false first and then refreshed it back to true would also pass. There is no assertion on the state while the call is in progress. The current implementation does not set it optimistically.",
+   "evidence": "In store/desk.test.ts, the failure case only asserts that the final value `prototypeState.isBeingControlled` is true. Reading store/modules/desk.ts:475-481 shows it only does try/finally with refreshLocalStatus and has no optimistic assignment."
+  }
+ ],
+ "created_at": "2026-12-06T21:12:34Z"
+}
