@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1",
+ "verified_sha": "91704a2ae432bff9af0d73c3430fb4e211981b2e",
+ "base_sha": "fcc820b2ccc17c7cae571cd502f4c438b8e1318e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:50506c9b-ba6a-48e2-9040-cdee89cd5597",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:updater:C1:91704a2ae432",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1c7302cd3d4b255f864ca03fd14df2eeb04fee55fd66b5714307070c2ffa3d9f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-155418566/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff fcc820b2ccc17c7cae571cd502f4c438b8e1318e..91704a2ae432bff9af0d73c3430fb4e211981b2e; git log --format='%H %an %s%n%b' fcc820b..91704a2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "354910851cbc5b4ed8c0ba9f6ea4948f7830253777edebd634fc0425c4acfdb4",
+   "output_tail": "\n修复：断言改为比对 escapeAppleScriptString 后的路径，新增 Windows 风格路径的转义测试，补充用例与回归文档。生产代码不变。\n\nde2ca0147100c655385eaba005095a1b628923e9 CharlesHYF fix(update): 安装器选择测试的辅助程序路径断言兼容 Windows\n根因：layout.HelperBinary() 经 filepath.Join 返回平台分隔符路径，Windows 上为反斜杠，\n测试却硬编码了 POSIX 斜杠，导致 windows-latest 的 Go 测试失败、ci 汇总失败。\n修复：断言改用 filepath.FromSlash 转换期望值，生产代码不变。\n"
+  },
+  {
+   "cmd": "for m in apps/desktop apps/host-service apps/installer packages/core packages/proto; do echo \"== $m\"; (cd $m && GOOS=windows GOARCH=amd64 go vet ./... 2>&1 | tail -5); done",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-c1v2.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/ci-local-c1v2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aa98d1f9125c6d36272772a311b61492bd62d56c0c9a3a083b25103f8040269a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1251518968/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py; echo \"exit=$?\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "27dc348718403e6f654d779d55575f06d1ce0bfb57d33018fbbff43144335237",
+   "output_tail": "--- PASS: TestMacInstallerReportsAttachFailure (0.00s)\n=== RUN   TestProbeOldAssertionFailsOnWindowsPath\n--- PASS: TestProbeOldAssertionFailsOnWindowsPath (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t0.574s\n\n\nexit=0"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/update_test.go",
+   "line": 233,
+   "description": "de2ca01 修复了 CI 日志里实际失败的断言（TestNewInstallerSelectsPlatformFlow 的 HelperPath），但没有对应的回归用例文档。项目已有同类先例 test_cases/desktop/regression/macos_deploy_tests_windows_regression.md，新增的 test_cases/core/regression/updater_mac_installer_windows_path_regression.md 只记录了 packages/core 那一处。",
+   "evidence": "ls test_cases/desktop/regression/ 中没有更新相关文档；git diff fcc820b..91704a2 里只新增了 core 的回归文档。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/updater_mac_installer_windows_path_regression.md",
+   "line": 26,
+   "description": "R-02 写的是'在 Windows 与 POSIX 上都通过'，但 Windows 上没有实跑记录，make ci-local 在 Windows 上只做交叉编译和 go vet。packages/core、apps/installer、apps/host-service 的新增测试以前从未在 windows-latest 上运行，因为 apps/desktop 排在第一个且先失败，所以是否还有其他只在 Windows 出现的失败未确认，要等远端 CI 重跑才能确定。代码审查和交叉 vet 都没有发现新的问题（download/store/checksum 的文件句柄都在 rename/remove 前关闭，updater 测试显式设置 GOOS=windows）。",
+   "evidence": "每个模块执行 GOOS=windows GOARCH=amd64 go vet ./... 均无输出；make ci-local 输出 '=== Windows go vet ... ===' 后显示 '[OK] 本地 CI 全部通过'。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/mac_installer_test.go",
+   "line": 93,
+   "description": "修复分成 de2ca01 和 91704a2 两个提交，按 8.1 节一个任务交付时应整理为一个 commit；合并进 feature 分支前需要 squash。",
+   "evidence": "git log fcc820b..91704a2 显示两个 fix 提交。"
+  }
+ ],
+ "created_at": "2026-12-06T21:52:08Z"
+}
