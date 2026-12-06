@@ -1,6 +1,6 @@
 // 安装流程的十个步骤实现与步骤间共享的安装状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package setup
 
@@ -398,6 +398,7 @@ func (run *installation) registerServices(_ context.Context) error {
 			Description: definition.Description,
 			BinaryPath:  definition.BinaryPath,
 			Args:        definition.Args,
+			StartType:   convertStartType(definition.StartType),
 		}
 
 		status, err := run.deps.Services.Query(definition.Name)
@@ -421,10 +422,20 @@ func (run *installation) registerServices(_ context.Context) error {
 
 		previousSpec := spec
 		previousSpec.BinaryPath = status.BinaryPath
+		previousSpec.StartType = status.StartType
 		run.serviceChanges = append(run.serviceChanges, serviceChange{name: definition.Name, previousSpec: previousSpec})
 	}
 
 	return nil
+}
+
+// convertStartType 把布局里的服务启动类型转换为 winsys 的启动类型。
+func convertStartType(startType layout.ServiceStartType) winsys.ServiceStartType {
+	if startType == layout.ServiceStartManual {
+		return winsys.ServiceStartManual
+	}
+
+	return winsys.ServiceStartAutomatic
 }
 
 // addFirewallRules 逐条添加防火墙规则，并记录添加前不存在的规则供回滚删除。
@@ -557,9 +568,13 @@ func (run *installation) removeDesktopShortcut(desktopShortcut winsys.Shortcut) 
 	return nil
 }
 
-// startServices 按 desk-link-sunshine、desk-link 的顺序启动服务，每个服务最多等待 30 秒。
+// startServices 只启动自动启动的服务，手动启动的 desk-link-sunshine 由 desk-link 写好配置后启动。
 func (run *installation) startServices(ctx context.Context) error {
 	for _, definition := range run.layout.Services() {
+		if definition.StartType != layout.ServiceStartAutomatic {
+			continue
+		}
+
 		run.attemptedStarts = append(run.attemptedStarts, definition.Name)
 
 		startCtx, cancel := context.WithTimeout(ctx, startServiceTimeout)

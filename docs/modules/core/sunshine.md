@@ -199,3 +199,6 @@ Start(ctx)
 
 ## 测试
 单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
+
+### Windows 服务启动方式（T4 installer）
+Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。

@@ -1,6 +1,6 @@
 // 安装引擎的失败回滚测试，覆盖全新安装与覆盖安装的各步骤失败
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package setup
 
@@ -367,6 +367,27 @@ func TestRunUpgradeRollsBackStartFailureAndRestoresOldVersion(t *testing.T) {
 
 	assert.Equal(t, -1, firstIndexOfPrefix(env.fake.Calls(), "service.delete"), "覆盖安装回滚不应删除已有服务")
 	assertForeignUntouched(t, env)
+}
+
+func TestRunUpgradeRollbackRestoresPreviousServiceStartType(t *testing.T) {
+	env := newTestEnvironment(t)
+	installVersionOne(t, env)
+
+	oldSunshine, isFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isFound)
+
+	oldSunshine.StartType = winsys.ServiceStartAutomatic
+	env.fake.SeedService(oldSunshine, winsys.ServiceStateRunning)
+
+	flaky := &failingStartServices{ServiceController: env.deps.Services, failName: layout.ServiceCoreName, failCount: 1}
+	env.deps.Services = flaky
+
+	_, err := env.install(newVersionTwoPayload(), true)
+	require.Error(t, err)
+
+	sunshineSpec, isSunshineFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isSunshineFound)
+	assert.Equal(t, winsys.ServiceStartAutomatic, sunshineSpec.StartType, "回滚应恢复覆盖安装前的启动类型")
 }
 
 func TestRunUpgradeRollsBackCopyFilesFailureAndRestoresOldVersion(t *testing.T) {

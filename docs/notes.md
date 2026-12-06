@@ -170,3 +170,12 @@
 
 ## 交付记录
 暂无。
+
+## 调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）
+- 未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe。本次环境拒绝了对 raw.githubusercontent.com 的下载请求，没有读到上游 `tools/sunshinesvc.cpp`，也没有下载 Sunshine-Windows-AMD64-lite.zip（v2026.914.233613）与 moonlight-qt v6.2.0 便携包，所以 moonlight-qt 便携包的目录结构未确认。
+- 部分确认：本机另一个会话的临时目录里有一份 `Sunshine-Windows-AMD64-lite.zip`（38060196 字节，条目日期 2026-09-15，文件名不含版本，无法证明就是 v2026.914.233613），`unzip -l` 列表显示：全部内容在顶层目录 `Sunshine/` 下，`Sunshine/sunshine.exe` 在该目录根，`Sunshine/tools/` 下有 `audio-info.exe`、`dxgi-info.exe`、`sunshinesvc.exe`，根目录没有 `sunshinesvc.exe`，另有 `assets/`、`scripts/`、`zlib1.dll`。因此 `-sunshine-dir` 要指向解压出的 `Sunshine` 子目录，而不是压缩包解压位置；本次未执行其中任何程序。
+- 影响（若不转交）：`desk-link-sunshine` 的 Args 里的 sunshine.conf 路径不会传到 sunshine.exe，Sunshine 会读自己的默认配置，desk-link 写入的端口、凭据与只监听回环地址的设置全部不生效。按任务要求不改服务参数，列为交付待确认项。
+- 影响（若 sunshinesvc.exe 按自身所在目录定位 sunshine.exe）：它在上游压缩包的 `tools\` 下时，定位的是 `tools\` 的上一级或同级，而 bundle 把它额外放到 `sunshine/sunshinesvc.exe`，与 `sunshine.exe` 同目录；这一点同样未确认，真机启动 desk-link-sunshine 后核对。
+- 确认方法：读上游 `tools/sunshinesvc.cpp` 里构造 sunshine.exe 命令行与查找 sunshine.exe 路径的部分；解压两个压缩包列出目录；真机在 Windows 上 `sc start desk-link-sunshine` 后用 `wmic process where name="sunshine.exe" get commandline` 看实际命令行。
+- 已做的兼容：`desklink-bundle` 先找 `-sunshine-dir` 根目录的 sunshinesvc.exe，没有再找 `tools\sunshinesvc.exe` 并额外登记为 `sunshine/sunshinesvc.exe`，`tools\` 下原文件保留；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
+- 推荐版本已写入 `desklink-bundle -h` 与 `docs/modules/installer/payload.md`：Sunshine LizardByte v2026.914.233613（Sunshine-Windows-AMD64-lite.zip）、Moonlight moonlight-qt v6.2.0。

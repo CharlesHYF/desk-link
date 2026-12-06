@@ -1,6 +1,6 @@
 // 安装引擎的覆盖安装流程测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package setup
 
@@ -88,9 +88,35 @@ func TestRunUpgradeStopsServicesThenProcessesThenStartsServices(t *testing.T) {
 	require.Len(t, remaining, 1)
 	assert.Equal(t, uint32(13), remaining[0].PID, "只应结束安装目录下的进程")
 
-	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceSunshineName))
+	assert.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName), "desk-link-sunshine 升级时被停止后不再由安装器启动")
 	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceCoreName))
+	assert.Equal(t, 1, countCallsWithPrefix(calls, "service.start"), "升级只应启动 desk-link")
+	assert.Equal(t, -1, indexOfCall(calls, "service.start desk-link-sunshine"))
 	assertForeignUntouched(t, env)
+}
+
+func TestRunUpgradeChangesSunshineServiceFromAutomaticToManual(t *testing.T) {
+	env := newTestEnvironment(t)
+	installVersionOne(t, env)
+
+	oldSunshine, isFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isFound)
+
+	oldSunshine.StartType = winsys.ServiceStartAutomatic
+	env.fake.SeedService(oldSunshine, winsys.ServiceStateRunning)
+
+	_, err := env.install(newVersionTwoPayload(), true)
+	require.NoError(t, err)
+
+	sunshineSpec, isSunshineFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isSunshineFound)
+	assert.Equal(t, winsys.ServiceStartManual, sunshineSpec.StartType, "覆盖安装应把旧版的自动启动改为手动")
+	assert.Equal(t, env.layout.SunshineServiceExe(), sunshineSpec.BinaryPath)
+	assert.Equal(t, []string{env.layout.SunshineConfigFile()}, sunshineSpec.Args)
+
+	coreSpec, isCoreFound := env.fake.ServiceSpec(layout.ServiceCoreName)
+	require.True(t, isCoreFound)
+	assert.Equal(t, winsys.ServiceStartAutomatic, coreSpec.StartType)
 }
 
 func TestRunUpgradeReportsStopStepsAndReplacesFiles(t *testing.T) {
