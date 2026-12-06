@@ -1,13 +1,14 @@
 <!--
-同账号设备卡片，展示在线状态、连接方式与连接或唤醒操作
+同账号设备卡片，展示在线状态、链路文案与连接操作
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<ChCard
 		class="device"
 		:class="{
 			'is-offline': !device.isOnline,
+			'is-relay': isRelay,
 		}"
 		:reveal="false"
 		hoverable
@@ -17,7 +18,8 @@
 		>
 			<span
 				class="device__os"
-				v-html="device.os === 'windows' ? ICONS.windows : ICONS.apple"
+				:data-os="device.os"
+				v-html="osIcon"
 			>
 			</span>
 
@@ -28,7 +30,7 @@
 					class="desk-pulse-dot"
 					:class="{
 						'is-off': !device.isOnline,
-						'is-warn': isWaking,
+						'is-warn': isRelay,
 					}"
 				>
 				</span>
@@ -40,6 +42,7 @@
 					<span
 						:key="statusText"
 						class="desk-faint"
+						data-testid="device-status"
 					>
 						{{ statusText }}
 					</span>
@@ -54,12 +57,15 @@
 		</div>
 
 		<div
+			v-if="metaText !== ''"
 			class="device__meta desk-faint"
+			data-testid="device-meta"
 		>
-			{{ device.osVersion }} · {{ device.tailnetIp }}
+			{{ metaText }}
 		</div>
 
 		<div
+			v-if="device.displays.length > 0"
 			class="device__caps"
 		>
 			<span
@@ -77,56 +83,36 @@
 			<div
 				class="device__badge"
 			>
-				<LinkBadge
-					v-if="device.isOnline"
-					:mode="device.linkMode"
-					:latency-ms="device.latencyMs"
-				/>
-
-				<span
-					v-else
-					class="desk-faint"
+				<ChTooltip
+					v-if="isRelay"
+					:content="RELAY_TIP_TEXT"
+					data-testid="relay-tip"
 				>
-					{{ device.canWake ? wakeHint : "不支持网络唤醒" }}
-				</span>
+					<LinkBadge
+						:mode="device.linkMode"
+						:text="linkText"
+						:is-online="device.isOnline"
+						:is-known="device.isLinkKnown"
+					/>
+				</ChTooltip>
+
+				<LinkBadge
+					v-else
+					:mode="device.linkMode"
+					:text="linkText"
+					:is-online="device.isOnline"
+					:is-known="device.isLinkKnown"
+				/>
 			</div>
 
-			<Transition
-				name="desk-swap"
-				mode="out-in"
+			<ChButton
+				v-if="device.isOnline"
+				size="sm"
+				data-action="connect"
+				@click="startConnect"
 			>
-				<ChButton
-					v-if="device.isOnline"
-					key="connect"
-					size="sm"
-					data-action="connect"
-					@click="emit('connect', device)"
-				>
-					连接
-				</ChButton>
-
-				<ChButton
-					v-else-if="device.canWake"
-					key="wake"
-					size="sm"
-					variant="secondary"
-					:loading="isWaking"
-					data-action="wake"
-					@click="emit('wake', device)"
-				>
-					{{ isWaking ? "唤醒中" : "唤醒" }}
-				</ChButton>
-
-				<ChButton
-					v-else
-					key="disabled"
-					size="sm"
-					variant="ghost"
-					disabled
-				>
-					离线
-				</ChButton>
-			</Transition>
+				连接
+			</ChButton>
 		</div>
 	</ChCard>
 </template>
@@ -134,6 +120,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { OS_MAP } from "@/constants";
+import { connectDevice } from "@/store";
+import { buildLinkText } from "@/utils/deskDevice";
 import { ICONS } from "@/utils/icons";
 import { summarizeHost } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
@@ -142,35 +131,69 @@ import type { DeskDevice } from "@/types";
 
 interface DeviceCardProps {
 	device: DeskDevice;
-	isWaking?: boolean;
 }
 
-const props = withDefaults(defineProps<DeviceCardProps>(), {
-	isWaking: false,
-});
+const RELAY_TIP_TEXT = "无法直连，正在通过 Tailscale 中继服务器转发，延迟较高，画质会自动降到流畅档";
+
+const props = defineProps<DeviceCardProps>();
 
 const emit = defineEmits<{
 	connect: [device: DeskDevice];
-	wake: [device: DeskDevice];
 }>();
 
-const statusText = computed(() => {
-	if (props.isWaking) {
-		return "正在唤醒…";
+const isRelay = computed(() => props.device.isOnline && props.device.isLinkKnown && props.device.linkMode === "relay");
+
+const linkText = computed(() => buildLinkText(props.device));
+
+const osIcon = computed(() => {
+	if (props.device.os === "windows") {
+		return ICONS.windows;
 	}
 
-	return props.device.isOnline ? "在线" : `离线 · ${props.device.lastSeen}`;
+	if (props.device.os === "macos") {
+		return ICONS.apple;
+	}
+
+	return ICONS.monitor;
+});
+
+const statusText = computed(() => {
+	if (props.device.isOnline) {
+		return "在线";
+	}
+
+	const lastSeen = props.device.lastSeen;
+
+	if (lastSeen === "" || lastSeen === "离线" || lastSeen === "在线") {
+		return "离线";
+	}
+
+	return `离线 · ${lastSeen}`;
+});
+
+const metaText = computed(() => {
+	const parts: string[] = [];
+
+	if (props.device.os !== "unknown") {
+		parts.push(`${OS_MAP[props.device.os]} ${props.device.osVersion}`.trim());
+	}
+
+	if (props.device.tailnetIp !== "") {
+		parts.push(props.device.tailnetIp);
+	}
+
+	return parts.join(" · ");
 });
 
 const capabilityText = computed(() => summarizeHost(props.device));
 
-const wakeHint = computed(() => {
-	if (props.device.wakeRelayName) {
-		return `可经 ${props.device.wakeRelayName} 唤醒`;
-	}
-
-	return "可网络唤醒";
-});
+/**
+ * 发起连接并通知页面打开连接进度
+ */
+function startConnect(): void {
+	void connectDevice(props.device.id);
+	emit("connect", props.device);
+}
 </script>
 
 <style scoped>
@@ -179,6 +202,10 @@ const wakeHint = computed(() => {
 		opacity var(--desk-d) var(--desk-ease),
 		transform var(--desk-d) var(--desk-ease),
 		box-shadow var(--desk-d) var(--desk-ease);
+}
+
+.device.is-relay {
+	border-color: var(--ch-warning);
 }
 
 .device.is-offline .device__os,

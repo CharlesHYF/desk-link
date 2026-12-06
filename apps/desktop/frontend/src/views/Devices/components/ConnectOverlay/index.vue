@@ -1,7 +1,7 @@
 <!--
-连接进度遮罩，依次展示组网、自动配对、启动串流三个阶段及失败状态
+连接进度遮罩，按后台推送的阶段展示检查网络、验证身份、配对、启动画面四步与失败原因
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<Transition
@@ -26,7 +26,7 @@
 					>
 						<span
 							class="connect__os"
-							v-html="device.os === 'windows' ? ICONS.windows : ICONS.apple"
+							v-html="osIcon"
 						>
 						</span>
 
@@ -40,7 +40,7 @@
 							<div
 								class="desk-faint"
 							>
-								{{ device.tailnetIp }} · {{ summarizeHost(device) }}
+								{{ deviceSubtitle }}
 							</div>
 						</div>
 					</div>
@@ -53,6 +53,7 @@
 							:key="stage.key"
 							class="connect__stage"
 							:class="`is-${stageStatus(index)}`"
+							:data-stage="stage.key"
 						>
 							<span
 								class="connect__marker"
@@ -111,6 +112,7 @@
 						:class="{
 							'is-open': failedIndex >= 0,
 						}"
+						data-testid="connect-failure"
 					>
 						<div
 							class="desk-expand__inner"
@@ -122,7 +124,7 @@
 									type="danger"
 									title="连接失败"
 								>
-									{{ failedIndex >= 0 ? CONNECT_STAGES[failedIndex].failText : "" }}
+									{{ failureMessage }}
 								</ChAlert>
 							</div>
 						</div>
@@ -134,7 +136,7 @@
 						<ChButton
 							variant="ghost"
 							data-action="cancel-connect"
-							@click="cancel"
+							@click="closeOrCancel"
 						>
 							{{ failedIndex >= 0 ? "关闭" : "取消" }}
 						</ChButton>
@@ -145,7 +147,7 @@
 							<ChButton
 								v-if="failedIndex >= 0"
 								data-action="retry-connect"
-								@click="start"
+								@click="retry"
 							>
 								重试
 							</ChButton>
@@ -158,12 +160,12 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
-import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES } from "@/constants";
-import { prototypeState } from "@/store";
+import { CONNECT_STAGES } from "@/constants";
+import { cancelConnect, deskStatus, retryConnect } from "@/store";
+import { buildLinkText } from "@/utils/deskDevice";
 import { ICONS } from "@/utils/icons";
-import { summarizeHost } from "@/utils/streamQuality";
 
 import type { DeskDevice } from "@/types";
 
@@ -173,6 +175,8 @@ interface ConnectOverlayProps {
 	device: DeskDevice | null;
 }
 
+const CANCELLED_REASON = "cancelled";
+
 const props = defineProps<ConnectOverlayProps>();
 
 const emit = defineEmits<{
@@ -180,32 +184,93 @@ const emit = defineEmits<{
 	connected: [device: DeskDevice];
 }>();
 
-const activeIndex = ref(0);
+const failureMessage = ref("");
 
-const failedIndex = ref(-1);
-
-const failRotation = ref(0);
-
-let stageTimer: ReturnType<typeof setTimeout> | null = null;
-
-watch(() => props.device, (device) => {
-	if (device) {
-		start();
-	} else {
-		stopTimer();
+const activeIndex = computed(() => {
+	if (deskStatus.connect.status === "success") {
+		return CONNECT_STAGES.length;
 	}
+
+	for (const [stageIndex, stage] of CONNECT_STAGES.entries()) {
+		if (stage.key === deskStatus.connect.stage) {
+			return stageIndex;
+		}
+	}
+
+	return 0;
 });
 
-onUnmounted(stopTimer);
+const failedIndex = computed(() => deskStatus.connect.status === "failed" ? activeIndex.value : -1);
+
+const osIcon = computed(() => {
+	if (props.device?.os === "windows") {
+		return ICONS.windows;
+	}
+
+	if (props.device?.os === "macos") {
+		return ICONS.apple;
+	}
+
+	return ICONS.monitor;
+});
+
+const deviceSubtitle = computed(() => {
+	if (!props.device) {
+		return "";
+	}
+
+	const parts: string[] = [];
+
+	if (props.device.tailnetIp !== "") {
+		parts.push(props.device.tailnetIp);
+	}
+
+	parts.push(buildLinkText(props.device));
+
+	return parts.join(" · ");
+});
+
+watch(() => deskStatus.connect.status, (status) => {
+	if (!props.device) {
+		return;
+	}
+
+	if (status === "failed") {
+		failureMessage.value = getFailureMessage();
+
+		return;
+	}
+
+	if (status === "success") {
+		emit("connected", props.device);
+
+		return;
+	}
+
+	if (status === "idle" && deskStatus.connect.reason === CANCELLED_REASON) {
+		emit("close");
+	}
+}, {
+	flush: "sync",
+});
+
+watch(() => deskStatus.connect.message, () => {
+	if (deskStatus.connect.status === "failed") {
+		failureMessage.value = getFailureMessage();
+	}
+}, {
+	flush: "sync",
+});
 
 /**
- * 清除阶段推进计时器
+ * 获取失败提示，后台没有给出原因时使用失败步骤的默认文案
  */
-function stopTimer(): void {
-	if (stageTimer) {
-		clearTimeout(stageTimer);
-		stageTimer = null;
+function getFailureMessage(): string {
+	if (deskStatus.connect.message !== "") {
+		return deskStatus.connect.message;
 	}
+
+	return CONNECT_STAGES[activeIndex.value]?.failText ?? "";
 }
 
 /**
@@ -251,7 +316,7 @@ function markerIcon(index: number): string {
 }
 
 /**
- * 阶段说明文案，网络阶段按直连或中继给出不同提示
+ * 阶段说明文案，网络阶段完成后显示直连或中继与延迟
  * @param index 阶段下标
  */
 function stageDesc(index: number): string {
@@ -259,7 +324,7 @@ function stageDesc(index: number): string {
 	const status = stageStatus(index);
 
 	if (stage.key === "network" && status === "done" && props.device) {
-		return props.device.linkMode === "direct" ? `已直连 · ${props.device.latencyMs} ms` : `直连失败，已改用中继 · ${props.device.latencyMs} ms`;
+		return buildLinkText(props.device);
 	}
 
 	if (status === "failed") {
@@ -270,45 +335,24 @@ function stageDesc(index: number): string {
 }
 
 /**
- * 从第一个阶段开始推进；原型处于错误状态时，在当前阶段失败，每次重试换一个阶段
+ * 重试上一次连接
  */
-function start(): void {
-	stopTimer();
-	activeIndex.value = 0;
-	failedIndex.value = -1;
-	const failAt = failRotation.value % CONNECT_STAGES.length;
-
-	const advance = (): void => {
-		if (prototypeState.viewState === "error" && activeIndex.value >= failAt) {
-			failedIndex.value = activeIndex.value;
-			failRotation.value++;
-
-			return;
-		}
-
-		activeIndex.value++;
-
-		if (activeIndex.value >= CONNECT_STAGES.length) {
-			stageTimer = setTimeout(() => {
-				if (props.device) {
-					emit("connected", props.device);
-				}
-			}, CONNECT_STAGE_DELAY_MS / 2);
-
-			return;
-		}
-
-		stageTimer = setTimeout(advance, CONNECT_STAGE_DELAY_MS);
-	};
-
-	stageTimer = setTimeout(advance, CONNECT_STAGE_DELAY_MS);
+function retry(): void {
+	void retryConnect();
 }
 
 /**
- * 取消或关闭连接遮罩
+ * 失败时直接关闭遮罩，进行中先取消连接再关闭
  */
-function cancel(): void {
-	stopTimer();
+async function closeOrCancel(): Promise<void> {
+	if (deskStatus.connect.status === "running") {
+		try {
+			await cancelConnect();
+		} catch {
+			// 取消请求失败时仍关闭遮罩，后台连接结束后状态会被下一次连接重置
+		}
+	}
+
 	emit("close");
 }
 </script>

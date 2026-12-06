@@ -1,7 +1,7 @@
 <!--
 首次启动引导：欢迎、部署后台服务、系统权限、登录 Tailscale、允许被控、完成
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -234,6 +234,15 @@
 						</ChCard>
 
 						<ChAlert
+							v-if="setupState.permissionError !== ''"
+							type="error"
+							title="系统设置没有打开或权限检测失败"
+							data-testid="permission-error"
+						>
+							{{ setupState.permissionError }}
+						</ChAlert>
+
+						<ChAlert
 							v-if="isHostReady"
 							type="success"
 							title="可以被远程控制了"
@@ -308,7 +317,6 @@
 					</div>
 				</section>
 
-
 				<section
 					v-else-if="stepKey === 'login'"
 					key="login"
@@ -341,9 +349,10 @@
 								<ChButton
 									size="lg"
 									data-action="login"
-									@click="startLogin"
+									:disabled="!deskStatus.isServiceAvailable"
+									@click="beginLogin"
 								>
-									使用浏览器登录
+									登录 Tailscale
 								</ChButton>
 
 								<span
@@ -363,34 +372,43 @@
 								/>
 
 								<b>
-									已在浏览器中打开登录页
+									请在浏览器中完成登录
 								</b>
 
 								<span
 									class="desk-faint"
 								>
-									完成登录后会自动回到这里
+									完成登录后会自动进入下一步
 								</span>
 
-								<div
-									class="onboard__row"
+								<ChButton
+									size="sm"
+									variant="ghost"
+									data-action="reopen-login"
+									@click="reopenLogin"
 								>
-									<ChButton
-										size="sm"
-										variant="ghost"
-										@click="startLogin"
-									>
-										重新打开浏览器
-									</ChButton>
+									重新打开登录页
+								</ChButton>
+							</div>
 
-									<ChButton
-										size="sm"
-										variant="ghost"
-										@click="setLoginPhase('idle')"
-									>
-										取消
-									</ChButton>
-								</div>
+							<div
+								v-else-if="loginPhase === 'approval'"
+								key="approval"
+								class="onboard__login-box"
+							>
+								<ChSpinner
+									:size="28"
+								/>
+
+								<b>
+									等待 tailnet 管理员批准本设备
+								</b>
+
+								<span
+									class="desk-faint"
+								>
+									批准后会自动进入下一步
+								</span>
 							</div>
 
 							<div
@@ -439,25 +457,36 @@
 
 								<span
 									class="desk-faint"
+									data-testid="login-error"
 								>
-									浏览器中取消了授权，或等待超过 5 分钟
+									{{ loginErrorText }}
 								</span>
 
 								<ChButton
-									@click="startLogin"
+									data-action="retry-login"
+									:disabled="!deskStatus.isServiceAvailable"
+									@click="beginLogin"
 								>
-									重新登录
+									重试
 								</ChButton>
 							</div>
 						</Transition>
 					</div>
+
+					<p
+						v-if="!deskStatus.isServiceAvailable"
+						class="onboard__service-tip"
+						data-testid="service-message"
+					>
+						{{ serviceTipText }}
+					</p>
 
 					<ChButton
 						variant="ghost"
 						data-action="skip-login"
 						@click="skipLogin"
 					>
-						跳过，不登录（仅使用 IP + 连接码）
+						不登录，用连接码连接
 					</ChButton>
 				</section>
 
@@ -482,8 +511,9 @@
 						:reveal="false"
 					>
 						<ChSwitch
-							v-model="prototypeState.isAllowRemote"
+							:model-value="deskStatus.isRemoteControlAllowed"
 							data-testid="onboard-allow"
+							@update:model-value="changeRemoteControl"
 						>
 							允许本机被远程控制
 						</ChSwitch>
@@ -491,7 +521,7 @@
 						<div
 							class="desk-expand"
 							:class="{
-								'is-open': prototypeState.isAllowRemote,
+								'is-open': deskStatus.isRemoteControlAllowed,
 							}"
 						>
 							<div
@@ -572,7 +602,7 @@
 					<ChButton
 						size="lg"
 						data-action="finish"
-						@click="router.push('/devices')"
+						@click="finishOnboarding"
 					>
 						进入设备列表
 					</ChButton>
@@ -586,13 +616,27 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { toast } from "@/components";
 import { ONBOARDING_STEPS, PERMISSION_POLL_MS } from "@/constants";
-import { deskData, isHostReady, openPermissionSettings, prototypeState, refreshPermissionStatus, runDeploy, setupState } from "@/store";
+import { ONBOARDING_COMPLETED_KEY } from "@/router";
+import {
+	deskData,
+	deskStatus,
+	isHostReady,
+	openPermissionSettings,
+	prototypeState,
+	refreshPermissionStatus,
+	reopenLoginPage,
+	runDeploy,
+	setRemoteControlAllowed,
+	setupState,
+	startLogin,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
 
-import type { PermissionKind, PermissionState, ViewState } from "@/types";
+import type { PermissionKind, PermissionState } from "@/types";
 
-type LoginPhase = "idle" | "waiting" | "success" | "error";
+type LoginPhase = "idle" | "waiting" | "approval" | "success" | "error";
 
 type StepKey = (typeof ONBOARDING_STEPS)[number]["key"];
 
@@ -625,13 +669,6 @@ const FEATURES = [
 	},
 ];
 
-const VIEW_TO_LOGIN: Record<ViewState, LoginPhase> = {
-	empty: "idle",
-	loading: "waiting",
-	success: "success",
-	error: "error",
-};
-
 const PERMISSION_STATUS_TEXT: Record<PermissionState, string> = {
 	missing: "未授权",
 	granted: "已授权",
@@ -640,7 +677,7 @@ const PERMISSION_STATUS_TEXT: Record<PermissionState, string> = {
 
 const DEPLOY_CANCELED_TEXT = "已取消管理员授权";
 
-const LOGIN_WAIT_MS = 2200;
+const DEFAULT_SERVICE_TIP = "后台服务不可用，暂时无法登录";
 
 const route = useRoute();
 
@@ -650,9 +687,9 @@ const stepKey = ref<StepKey>(route.query.step === "deploy" ? "deploy" : "welcome
 
 const direction = ref<"next" | "prev">("next");
 
-const loginPhase = ref<LoginPhase>("idle");
+const hasRequestedLogin = ref(false);
 
-let loginTimer: ReturnType<typeof setTimeout> | null = null;
+const localLoginError = ref("");
 
 let permissionTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -706,10 +743,46 @@ const deployErrorText = computed(() => {
 	return `部署失败：${setupState.deployError}`;
 });
 
+const loginErrorText = computed(() => {
+	if (deskStatus.loginError !== "") {
+		return deskStatus.loginError;
+	}
+
+	return localLoginError.value;
+});
+
+const serviceTipText = computed(() => {
+	if (deskStatus.serviceMessage !== "") {
+		return deskStatus.serviceMessage;
+	}
+
+	return DEFAULT_SERVICE_TIP;
+});
+
+const loginPhase = computed<LoginPhase>(() => {
+	if (deskStatus.nodeState === "running") {
+		return "success";
+	}
+
+	if (deskStatus.nodeState === "needs-machine-auth") {
+		return "approval";
+	}
+
+	if (loginErrorText.value !== "") {
+		return "error";
+	}
+
+	if (deskStatus.isLoginPending || hasRequestedLogin.value) {
+		return "waiting";
+	}
+
+	return "idle";
+});
+
 const summaryItems = computed(() => [
 	{
 		label: "账号",
-		value: prototypeState.isSignedIn ? deskData.account.email : "未登录（仅连接码）",
+		value: deskStatus.nodeState === "running" ? deskData.account.email : "未登录（仅连接码）",
 	},
 
 	{
@@ -719,13 +792,13 @@ const summaryItems = computed(() => [
 
 	{
 		label: "允许被远程控制",
-		value: prototypeState.isAllowRemote ? "已开启" : "已关闭",
+		value: deskStatus.isRemoteControlAllowed ? "已开启" : "已关闭",
 	},
 ]);
 
-watch(() => prototypeState.viewState, (state) => {
-	if (stepKey.value === "login") {
-		setLoginPhase(VIEW_TO_LOGIN[state]);
+watch(() => deskStatus.nodeState, (state) => {
+	if (stepKey.value === "login" && state === "running") {
+		goNext();
 	}
 });
 
@@ -748,7 +821,6 @@ onBeforeUnmount(() => {
 	window.removeEventListener("focus", handleWindowFocus);
 	document.removeEventListener("visibilitychange", handleVisibilityChange);
 	stopPermissionPolling();
-	setLoginPhase("idle");
 });
 
 /**
@@ -821,44 +893,87 @@ async function continueDeploy(): Promise<void> {
 }
 
 /**
- * 打开系统设置中对应权限的页面
+ * 打开系统设置中对应权限的页面，失败原因由 setupState.permissionError 呈现
  * @param kind 权限类型
  */
 function grantPermission(kind: PermissionKind): void {
-	openPermissionSettings(kind);
+	void openPermissionSettings(kind);
 }
 
 /**
- * 设置登录阶段并清理等待计时器
- * @param phase 登录阶段
+ * 获取错误的可读文案
+ * @param error 捕获到的错误
  */
-function setLoginPhase(phase: LoginPhase): void {
-	if (loginTimer) {
-		clearTimeout(loginTimer);
-		loginTimer = null;
+function getErrorText(error: unknown): string {
+	if (error instanceof Error) {
+		return error.message;
 	}
 
-	loginPhase.value = phase;
+	return String(error);
 }
 
 /**
- * 模拟打开浏览器登录，等待后成功
+ * 写入引导已完成标记，本地存储不可用时跳过
  */
-function startLogin(): void {
-	setLoginPhase("waiting");
-	loginTimer = setTimeout(() => {
-		loginPhase.value = "success";
-		prototypeState.isSignedIn = true;
-	}, LOGIN_WAIT_MS);
+function markOnboardingCompleted(): void {
+	try {
+		localStorage.setItem(ONBOARDING_COMPLETED_KEY, "1");
+	} catch {
+		// 本地存储不可用时只影响下次启动是否再次进入引导
+	}
 }
 
 /**
- * 跳过登录，只使用连接码
+ * 发起 Tailscale 登录，异常时记录错误文案允许重试
+ */
+async function beginLogin(): Promise<void> {
+	localLoginError.value = "";
+	hasRequestedLogin.value = true;
+
+	try {
+		await startLogin();
+	} catch (error) {
+		localLoginError.value = getErrorText(error);
+	}
+}
+
+/**
+ * 重新用浏览器打开登录页，异常时记录错误文案
+ */
+async function reopenLogin(): Promise<void> {
+	try {
+		await reopenLoginPage();
+	} catch (error) {
+		localLoginError.value = getErrorText(error);
+	}
+}
+
+/**
+ * 跳过登录并跳转连接码页面
  */
 function skipLogin(): void {
-	setLoginPhase("idle");
-	prototypeState.isSignedIn = false;
-	goNext();
+	markOnboardingCompleted();
+	void router.push("/connect-code");
+}
+
+/**
+ * 修改是否允许被远程控制，失败时提示原因，开关由 store 回滚
+ * @param isAllowed 是否允许
+ */
+async function changeRemoteControl(isAllowed: boolean): Promise<void> {
+	try {
+		await setRemoteControlAllowed(isAllowed);
+	} catch (error) {
+		toast.error(`设置失败，已恢复原状态：${getErrorText(error)}`);
+	}
+}
+
+/**
+ * 完成引导并进入设备列表
+ */
+function finishOnboarding(): void {
+	markOnboardingCompleted();
+	void router.push("/devices");
 }
 </script>
 
@@ -989,6 +1104,11 @@ function skipLogin(): void {
 .onboard__row {
 	display: flex;
 	gap: 4px;
+}
+
+.onboard__service-tip {
+	margin: 0;
+	color: var(--ch-danger);
 }
 
 .onboard__ok,

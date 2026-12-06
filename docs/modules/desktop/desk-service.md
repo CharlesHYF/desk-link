@@ -1,0 +1,222 @@
+# 桌面应用 DeskService（desktop / deskservice）
+> 模块职责：桌面应用 Go 侧持有本地接口令牌，经 Wails 绑定把本机服务的账号、设备与连接流程转交给界面
+> 负责人：Claude Sonnet 5.5
+> 所属应用：apps/desktop
+> 关联表：无
+> 关联服务：本机 desk-link 服务的 `LocalService` 与 `ConnectionService`（见 `docs/modules/proto/local-api.md`、`docs/modules/proto/connection-api.md`）
+> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对
+
+## 当前状态
+Go 侧已实现并注册到 `cmd/desklink/main.go`，界面数据层已按本文的方法名、事件名与 JSON 字段名接入（`apps/desktop/frontend/src/services/modules/desk.ts`）。这三项是调用契约，不得改名。
+
+权限的检测与打开系统设置不属于 DeskService：`OpenPermissionSettings` 方法已作废并删除，统一经 `setup.Service`（`GetPermissionStatus`、`OpenPermissionSettings`，见 `setup.md`）。
+
+前端请求带 Origin，会被本地接口的 Guard 拒绝，令牌也不能暴露给网页脚本，所以界面数据经桌面应用 Go 侧转交（见 `local-api.md` 取舍第 2 条）。
+
+## 目录结构
+```text
+apps/desktop/internal/deskservice/service.go    DeskService、可注入依赖、登录与被控相关方法
+apps/desktop/internal/deskservice/types.go      返回结构、事件载荷、取值转换
+apps/desktop/internal/deskservice/client.go     发现文件读取、客户端缓存、令牌失效重试
+apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节点状态监视与退避重连
+apps/desktop/internal/deskservice/connect.go    异步连接、取消、结束会话
+apps/desktop/internal/deskservice/datadir.go    GetDataDir，desklink-connect 共用
+```
+
+## 总览
+### 组件关系
+```ascii
++-----------+  Call.ByName    +-------------+  localapi 客户端  +--------------------------+
+| Vue 界面  | --------------> | DeskService | ----------------> | desk-link 服务           |
+| store/    |                 | (Wails 绑定)|  ConnectRPC       |  LocalService            |
+| services/ | <-------------- |             |  + Bearer 令牌    |  ConnectionService       |
++-----------+  desk:* 事件    +-------------+                   +--------------------------+
+  Events.On        |                |
+                   |                | connector.Connect
+                   |                v
+                   |          +-----------+
+                   |          | Moonlight |
+                   |          +-----------+
+                   |
+                   +-- 读取 local-api.json 获取地址与令牌
+```
+Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。界面经 `@wailsio/runtime` 的 `Call.ByName` 调用方法，经 `Events.On` 订阅 `desk:*` 事件；`LocalService` 的 `GetLocalStatus`、`WatchNodeState`、`Login`、`Logout`、`SetRemoteControlAllowed`、`EndActiveSession`、`ListPeerLinks` 由 DeskService 的同名方法转交，`ConnectionService` 的 `ConnectDevice`、`PairDevice`、`EndConnection` 由 `connector` 在连接流程中调用。
+
+### 登录时序
+```ascii
+Vue 界面          DeskService            LocalService        系统浏览器
+  |  StartLogin       |                       |                   |
+  |------------------>|  Login                |                   |
+  |                   |---------------------->|                   |
+  |                   |  WatchNodeState 推送(authUrl)             |
+  |                   |<----------------------|                   |
+  |  desk:node-state  |                       |                   |
+  |<------------------|  OpenURL(authUrl)     |                   |
+  |  显示等待登录     |---------------------------------------->  |
+  |                   |                       |   用户完成登录    |
+  |                   |  WatchNodeState 推送(running, isLoginFinished)
+  |                   |<----------------------|                   |
+  |  desk:node-state  |                       |                   |
+  |<------------------|                       |                   |
+  |  isLoginFinished: 刷新本机状态与设备列表，进入下一步或设备列表
+```
+`StartLogin` 在调用 `Login` 之前先置位，第一个非空 authUrl 只打开一次浏览器，界面可用 `OpenLoginPage` 重新打开。状态变为 `running` 或收到 `isLoginFinished` 后，store 把 `isLoginPending` 置为 false 并调用 `refreshLocalStatus` 与 `refreshDevices`（`apps/desktop/frontend/src/store/modules/desk.ts` 的 `handleNodeState`），引导页检测到 `nodeState` 为 `running` 进入下一步，点"进入设备列表"后跳转 `/devices`。
+
+### 连接时序
+```ascii
+Vue 界面          DeskService          connector / ConnectionService      Moonlight
+  |  ConnectDevice    |                          |                           |
+  |------------------>|  Connect                 |                           |
+  |  立即返回         |------------------------->|                           |
+  |                   |  stage: network   (ConnectDevice 申请会话)           |
+  |  desk:connect-progress                       |                           |
+  |<------------------|                          |                           |
+  |                   |  stage: identity  (确认同账号)                       |
+  |<------------------|                          |                           |
+  |                   |  stage: pairing   (已配对设备跳过)                   |
+  |<------------------|  PairDevice + pair --pin |-------------------------->|
+  |                   |  stage: streaming (启动画面)                         |
+  |<------------------|                          |  stream                   |
+  |                   |                          |-------------------------->|
+  |  desk:connect-finished(isSuccess=true)       |                           |
+  |<------------------|                          |                           |
+  |                   |                          |    Moonlight 退出         |
+  |                   |<-------------------------------------------------------|
+  |                   |  Wait 返回，EndConnection 清理服务端会话             |
+  |  desk:session-ended                          |                           |
+  |<------------------|                          |                           |
+```
+任一步失败时推送 `desk:connect-finished(isSuccess=false, stage, reason, message)`，不再有后续步骤事件与会话结束事件；`CancelConnect` 推送 `reason=cancelled` 的结束事件。
+
+## 发现文件与客户端
+### 功能描述
+首次调用时读取数据目录下的 `local-api.json`（数据目录由 `GetDataDir` 解析：环境变量 `DESKLINK_DATA_DIR` 优先，之后与 `daemon.getDataDir` 一致），用 `localapi.NewClient` 与 `localapi.NewConnectionClient` 创建客户端并缓存。
+
+### 重试规则
+| 情况 | 行为 |
+| --- | --- |
+| 一元调用返回 `Unauthenticated` 或拨号失败(错误链含 `*net.OpError` 且 Op 为 dial，含连接被拒绝) | 重新读取发现文件并重试一次 |
+| 服务已响应的 `Unavailable`(如 tailnet 节点未启动) | 不重试，原样返回 |
+| 重试后仍是 `Unauthenticated` 或拨号失败 | 返回 `未连接到 DeskLink 后台服务，请确认服务已启动` |
+| 发现文件不存在或无法读取 | 同上，不发起调用 |
+| 其他错误 | 原样返回，不重试 |
+| `WatchNodeState` 每次建立流、`ConnectDevice` 每次开始连接 | 先重新读取发现文件，使用最新令牌 |
+
+## 返回结构
+全部带 camelCase json tag，Go 类型名为 XxxResponse 或 XxxEvent。
+
+### LocalStatusResponse
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| state | string | `starting`、`needs-login`、`needs-machine-auth`、`running`、`stopped`、`unknown` |
+| authUrl | string | 登录链接，没有时为空 |
+| hostname、dnsName | string | 本机主机名与 tailnet DNS 名 |
+| tailscaleIps | string[] | 本机 Tailscale 地址，没有时为空数组 |
+| accountLoginName、tailnetName | string | 当前账号与 tailnet 名称 |
+| deviceId | string | 本机 Tailscale StableNodeID |
+| os | string | 由 `runtime.GOOS` 转换：`macos`、`windows`，其他系统为 `unknown` |
+| isRemoteControlAllowed | bool | 是否允许被远程控制 |
+| hasActiveSession | bool | 是否有控制端连入 |
+| activeClientName | string | 当前控制端名称，没有会话时为空 |
+
+### PeerLinkResponse
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| deviceId、name、dnsName、regionName | string | 对端标识与名称，regionName 仅中继时有值 |
+| kind | string | `direct`、`relay`、`peer-relay`、`offline`、`unknown`（接口值为 UNSPECIFIED 时） |
+| latencyMs | number | 最近延迟，毫秒 |
+
+### 事件载荷
+| 事件名 | 载荷 | 说明 |
+| --- | --- | --- |
+| `desk:node-state` | `NodeStateEvent{state, authUrl, isLoginFinished, errorMessage}` | `WatchNodeState` 的每条消息各推送一次 |
+| `desk:service-status` | `ServiceStatusEvent{isAvailable, message}` | 后台服务可用性变化时推送，不可用时 message 为上表的未连接文案；界面收到 `isAvailable` 为 true 时重新读取本机状态，已登录时再刷新设备列表 |
+| `desk:connect-progress` | `ConnectProgressEvent{deviceId, stage}` | stage 取 `network`、`identity`、`pairing`、`streaming`，依次对应 `StageCheckNetwork`、`StageVerifyIdentity`、`StagePairing`、`StageStartStream`；已配对设备没有 `pairing` |
+| `desk:connect-finished` | `ConnectFinishedEvent{deviceId, deviceName, isSuccess, stage, reason, message}` | 连接成功或失败各推送一次，成功时 stage 为 `streaming`、reason 与 message 为空；message 直接使用 `ConnectError.Message` |
+| `desk:session-ended` | `SessionEndedEvent{deviceId, errorMessage}` | Moonlight 退出或会话被结束时推送，正常结束 errorMessage 为空 |
+
+reason 取值：`peer-offline`、`remote-control-disabled`、`account-mismatch`、`peer-busy`、`peer-permission-missing`、`pairing-timeout`、`pairing-failed`、`moonlight-launch-failed`、`cancelled`、`unknown`。
+
+## 方法
+Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
+
+| 方法 | 入参 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| GetLocalStatus | 无 | LocalStatusResponse | 本机节点状态、被控开关与当前会话 |
+| ListPeerLinks | 无 | PeerLinkResponse[] | 对端链路与延迟，没有对端返回空数组而不是 null |
+| StartLogin | 无 | 无 | 调用 Login，此后收到的第一个非空 authUrl 自动用系统浏览器打开一次 |
+| OpenLoginPage | 无 | 无 | 用浏览器重新打开最近一次 authUrl，没有时报错 `还没有登录链接，请先点击登录 Tailscale` |
+| Logout | 无 | 无 | 退出账号并清除最近的登录链接 |
+| SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
+| EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
+| ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
+| CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
+| EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
+
+### ConnectDevice 业务流程
+```ascii
+ConnectDevice(deviceId, deviceName)
+  |
+  +-- deviceId 为空 ---------------> 返回错误 设备 ID 不能为空
+  +-- 已有连接或会话 --------------> 返回错误 已有连接正在进行
+  +-- 发现文件读取失败 ------------> 返回错误 未连接到 DeskLink 后台服务...
+  |
+  v
+后台 goroutine: connector.Connect(deviceId, deviceName)
+  |  每步推送 desk:connect-progress
+  +-- 失败 --> desk:connect-finished(isSuccess=false, reason, message)
+  +-- 成功 --> desk:connect-finished(isSuccess=true)
+                 |
+                 v
+              ActiveConnection.Wait 返回
+                 |
+                 v
+              desk:session-ended
+```
+`deviceName` 由界面按设备列表传入，用于第一步失败（对端离线、关闭被控、账号不一致、正被控、缺权限）的文案 `{设备名} 已离线` 等，为空时退回 `deviceId`；失败与取消事件的 `deviceName` 同样取该值。成功后 `deviceName` 仍优先取服务端响应里的设备名。
+连接与会话期间一直占用 DeskService，Moonlight 退出或失败后才允许下一次 `ConnectDevice`。`CancelConnect` 返回后占用要等服务端会话清理完成才释放，期间再次连接会得到 `已有连接正在进行`。
+
+### 错误文案
+| 场景 | 文案 |
+| --- | --- |
+| 发现文件不存在或重试后仍连不上 | 未连接到 DeskLink 后台服务，请确认服务已启动 |
+| 没有登录链接 | 还没有登录链接，请先点击登录 Tailscale |
+| 已有连接或会话 | 已有连接正在进行 |
+| 设备 ID 为空 | 设备 ID 不能为空 |
+| 连接失败 | 使用 `connector.BuildFailureMessage` 生成的文案，不重复定义 |
+| 创建 Moonlight 启动器失败（找不到 Moonlight） | 按 `moonlight-launch-failed` 推送结束事件，文案同连接失败 |
+
+## 节点状态监视
+### 功能描述
+实现 Wails v3 服务生命周期：`ServiceStartup` 在应用启动后创建后台循环，`ServiceShutdown` 在应用退出时取消循环并结束进行中的连接，之后不再推送任何事件。
+
+### 重连规则
+| 项 | 值 |
+| --- | --- |
+| 起始等待 | 1 秒（`watchInitialBackoff`） |
+| 增长 | 每次失败翻倍 |
+| 上限 | 10 秒（`watchMaxBackoff`） |
+| 重置 | 收到消息后回到起始等待 |
+| 推送 | 流结束、出错或读不到发现文件时，从可用转为不可用只推送一次 `isAvailable=false`；重连后收到第一条消息推送 `isAvailable=true` |
+
+每次重连前重新读取发现文件，服务重启后令牌变化也能恢复。后台循环内的 panic 会被捕获并记录，不会拖垮进程。
+
+## 登录链接处理
+节点状态监视收到每条非空 authUrl 时都记录为最近链接。`StartLogin` 在调用 Login 之前先置位，所以 Login 返回前或返回后收到的第一个非空 authUrl 都会触发一次浏览器打开；Login 失败时撤销置位。打开浏览器失败只记录日志，界面仍能通过 `OpenLoginPage` 重试。
+
+## 可注入依赖
+`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、重连等待、日志与系统名都可注入。`LocalClient` 与 `NodeStateStream` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
+
+## 异常与边界
+| 情况 | 行为 |
+| --- | --- |
+| 连接途中调用 `ServiceShutdown` | 取消连接并清理服务端会话，不推送结束事件 |
+| 连接成功瞬间被取消 | 立即终止刚启动的 Moonlight，只推送 `cancelled` |
+| `CancelConnect` 重复调用 | 只推送一次 `cancelled` |
+| 会话进行中调用 `CancelConnect` | 返回 nil，不影响会话，结束会话用 `EndConnection` |
+
+## 测试
+用例见 `test_cases/desktop/unit/desk_service_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/deskservice/`。
+
+## 前端对接
+真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。数据流总图见 `docs/diagrams/desktop-wiring.drawio`。

@@ -1,7 +1,7 @@
 /**
  * 原型全局状态：页面展示状态、账号与被控开关、画质选择和模拟事件
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 import { reactive, watch } from "vue";
 
@@ -27,15 +27,14 @@ export interface PrototypeState {
 	isClipboardSync: boolean;
 	streamLinkMode: LinkMode;
 	isUpdateDialogOpen: boolean;
-	connectionLostNonce: number;
 }
 
 export const prototypeState = reactive<PrototypeState>({
 	viewState: "success",
-	isSignedIn: true,
+	isSignedIn: false,
 	isAllowRemote: true,
 	isBeingControlled: false,
-	controllerName: "办公室台式机",
+	controllerName: "",
 	connectCode: "",
 	hasFixedPassword: false,
 	qualityHostId: "office-pc",
@@ -50,7 +49,6 @@ export const prototypeState = reactive<PrototypeState>({
 	isClipboardSync: true,
 	streamLinkMode: "direct",
 	isUpdateDialogOpen: false,
-	connectionLostNonce: 0,
 });
 
 /**

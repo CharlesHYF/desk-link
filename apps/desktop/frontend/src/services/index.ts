@@ -3,18 +3,23 @@
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
+import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
 import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
 import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
+	ConnectDeviceReqVO,
 	DeskDataSource,
+	DeskRealSnapshot,
 	DeskSetupSource,
+	DeskSnapshot,
 	InstallerDataSource,
 	InstallerUnsubscribe,
 	InstallReqVO,
 	OpenPermissionSettingsReqVO,
+	SetRemoteControlReqVO,
 	UninstallReqVO,
 	UpdateDataSource,
 	UpdateStatusRespVO,
@@ -112,7 +117,116 @@ function subscribeInstallerWhenResolved(subscribe: (dataSource: InstallerDataSou
 	return subscribeWhenResolved(resolveInstallerDataSource, subscribe);
 }
 
-export const deskDataSource: DeskDataSource = mockDeskDataSource;
+function resolveDeskDataSource(): Promise<typeof wailsDeskDataSource | DeskDataSource> {
+	return resolveSource<typeof wailsDeskDataSource | DeskDataSource>(wailsDeskDataSource, mockDeskDataSource);
+}
+
+/**
+ * 读取界面快照：Wails 窗口内账号、本机名称与系统、tailnet IP、设备列表来自真实服务，其余字段暂用模拟数据
+ * 真实服务不可用时这些字段为空，由 store 的本机状态读取记录不可用原因
+ */
+async function loadDeskSnapshot(): Promise<DeskSnapshot> {
+	const mockSnapshot = await mockDeskDataSource.loadSnapshot();
+
+	if ((await resolveDeskDataSource()) !== wailsDeskDataSource) {
+		return mockSnapshot;
+	}
+
+	let realSnapshot: DeskRealSnapshot;
+
+	try {
+		realSnapshot = await wailsDeskDataSource.loadRealSnapshot();
+	} catch {
+		realSnapshot = {
+			account: {
+				email: "",
+				tailnetName: "",
+			},
+			localMachine: {
+				name: "",
+				os: "unknown",
+				tailnetIp: "",
+			},
+			devices: [],
+		};
+	}
+
+	return {
+		...mockSnapshot,
+		account: realSnapshot.account,
+		localMachine: {
+			...mockSnapshot.localMachine,
+			name: realSnapshot.localMachine.name,
+			os: realSnapshot.localMachine.os,
+			tailnetIp: realSnapshot.localMachine.tailnetIp,
+		},
+		devices: realSnapshot.devices,
+	};
+}
+
+export const deskDataSource: DeskDataSource = {
+	loadSnapshot: loadDeskSnapshot,
+
+	async getLocalStatus() {
+		return (await resolveDeskDataSource()).getLocalStatus();
+	},
+
+	async listPeerLinks() {
+		return (await resolveDeskDataSource()).listPeerLinks();
+	},
+
+	async startLogin() {
+		await (await resolveDeskDataSource()).startLogin();
+	},
+
+	async openLoginPage() {
+		await (await resolveDeskDataSource()).openLoginPage();
+	},
+
+	async logout() {
+		await (await resolveDeskDataSource()).logout();
+	},
+
+	async setRemoteControlAllowed(request: SetRemoteControlReqVO) {
+		await (await resolveDeskDataSource()).setRemoteControlAllowed(request);
+	},
+
+	async endActiveSession() {
+		await (await resolveDeskDataSource()).endActiveSession();
+	},
+
+	async connectDevice(request: ConnectDeviceReqVO) {
+		await (await resolveDeskDataSource()).connectDevice(request);
+	},
+
+	async cancelConnect() {
+		await (await resolveDeskDataSource()).cancelConnect();
+	},
+
+	async endConnection() {
+		await (await resolveDeskDataSource()).endConnection();
+	},
+
+	onNodeState(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onNodeState(handler));
+	},
+
+	onServiceStatus(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onServiceStatus(handler));
+	},
+
+	onConnectProgress(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onConnectProgress(handler));
+	},
+
+	onConnectFinished(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onConnectFinished(handler));
+	},
+
+	onSessionEnded(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onSessionEnded(handler));
+	},
+};
 
 export const deskSetupSource: DeskSetupSource = {
 	getDeployStatus() {

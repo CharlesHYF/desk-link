@@ -1,27 +1,53 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
-import { ChUI } from "@/components";
+import { ChUI, toast } from "@/components";
+import ChSwitch from "@/components/ChSwitch/index.vue";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
 import { PERMISSION_POLL_MS } from "@/constants";
 import { deskSetupSource } from "@/services";
-import { deskData, loadDeskData, setupState } from "@/store";
+import {
+	deskData,
+	deskStatus,
+	loadDeskData,
+	prototypeState,
+	reopenLoginPage,
+	setRemoteControlAllowed,
+	setupState,
+	startLogin,
+} from "@/store";
 import LocalMachineCard from "@/views/Devices/components/LocalMachineCard/index.vue";
 import OnboardingView from "@/views/Onboarding/index.vue";
 import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
+import type { Router } from "vue-router";
 import type { DeployState, PermissionState, PermissionStatusRespVO } from "@/types";
+
+vi.mock("@/store", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/store")>();
+
+	return {
+		...original,
+		startLogin: vi.fn(),
+		reopenLoginPage: vi.fn(),
+		setRemoteControlAllowed: vi.fn(),
+	};
+});
 
 const STUB_COMPONENT = {
 	template: "<div></div>",
 };
+
+const COMPLETED_KEY = "desklink.onboarding.completed";
+
+let lastRouter: Router | null = null;
 
 /**
  * 组装测试用的权限状态
@@ -70,6 +96,16 @@ function createTestRouter() {
 			},
 
 			{
+				path: "/connect-code",
+				name: "connect-code",
+				component: STUB_COMPONENT,
+				meta: {
+					layout: "main",
+					title: "连接码连接",
+				},
+			},
+
+			{
 				path: "/devices",
 				name: "devices",
 				component: STUB_COMPONENT,
@@ -89,6 +125,7 @@ function createTestRouter() {
 async function mountOnboarding(query: Record<string, string> = {}): Promise<VueWrapper> {
 	const router = createTestRouter();
 
+	lastRouter = router;
 	await router.push({
 		name: "onboarding",
 		query,
@@ -138,6 +175,40 @@ async function clickAction(wrapper: VueWrapper, action: string): Promise<void> {
 	await flushPromises();
 }
 
+/**
+ * 挂载引导页并经部署步骤进入系统权限步骤
+ */
+async function mountAtPermissionStep(): Promise<VueWrapper> {
+	setDeployState("ready", "后台服务运行正常");
+
+	const wrapper = await mountOnboarding({
+		step: "deploy",
+	});
+
+	await clickAction(wrapper, "deploy");
+
+	return wrapper;
+}
+
+/**
+ * 挂载引导页并经权限步骤的下一步进入登录步骤
+ */
+async function mountAtLoginStep(): Promise<VueWrapper> {
+	const wrapper = await mountAtPermissionStep();
+
+	await clickAction(wrapper, "next");
+
+	return wrapper;
+}
+
+/**
+ * 在登录步骤把节点状态置为已登录，引导页自动进入允许被控步骤
+ */
+async function finishLoginStep(): Promise<void> {
+	deskStatus.nodeState = "running";
+	await flushPromises();
+}
+
 beforeEach(async () => {
 	await loadDeskData();
 	setDeployState("not-deployed", "后台服务尚未部署");
@@ -149,6 +220,22 @@ beforeEach(async () => {
 	setupState.isReauthOpen = false;
 	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus("missing", "missing"));
 	vi.spyOn(deskSetupSource, "getDeployStatus").mockImplementation(async () => setupState.deployStatus);
+	localStorage.clear();
+	deskData.account.email = "owner@example.com";
+	deskData.account.tailnetName = "example.ts.net";
+	prototypeState.connectCode = "123456";
+	deskStatus.nodeState = "needs-login";
+	deskStatus.isLoginPending = false;
+	deskStatus.loginError = "";
+	deskStatus.isServiceAvailable = true;
+	deskStatus.serviceMessage = "";
+	deskStatus.isRemoteControlAllowed = false;
+	vi.mocked(startLogin).mockReset();
+	vi.mocked(reopenLoginPage).mockReset();
+	vi.mocked(setRemoteControlAllowed).mockReset();
+	vi.mocked(startLogin).mockResolvedValue();
+	vi.mocked(reopenLoginPage).mockResolvedValue();
+	vi.mocked(setRemoteControlAllowed).mockResolvedValue();
 });
 
 afterEach(() => {
@@ -305,21 +392,6 @@ describe("部署步骤", () => {
 });
 
 describe("系统权限步骤", () => {
-	/**
-	 * 挂载引导页并进入系统权限步骤
-	 */
-	async function mountAtPermissionStep(): Promise<VueWrapper> {
-		setDeployState("ready", "后台服务运行正常");
-
-		const wrapper = await mountOnboarding({
-			step: "deploy",
-		});
-
-		await clickAction(wrapper, "deploy");
-
-		return wrapper;
-	}
-
 	it("每项权限显示未授权与要勾选的条目名称", async () => {
 		const wrapper = await mountAtPermissionStep();
 
@@ -633,6 +705,240 @@ describe("Shell 启动检查", () => {
 
 		expect(router.currentRoute.value.name).toBe("devices");
 		expect(setupState.isServiceUpdateOpen).toBe(false);
+
+		wrapper.unmount();
+	});
+});
+
+describe("系统权限步骤的真实检测", () => {
+	it("缺少权限时不出现无法自动检测文案，每项显示未授权", async () => {
+		const wrapper = await mountAtPermissionStep();
+
+		expect(wrapper.text()).not.toContain("无法自动检测");
+		expect(wrapper.text()).not.toContain("已授权");
+		expect(wrapper.text()).toContain("未授权");
+
+		wrapper.unmount();
+	});
+
+	it("打开系统设置失败时不抛异常，原因显示在权限页", async () => {
+		vi.spyOn(deskSetupSource, "openPermissionSettings").mockRejectedValue(new Error("无法打开"));
+
+		const wrapper = await mountAtPermissionStep();
+
+		await clickAction(wrapper, "grant-accessibility");
+
+		expect(setupState.permissionError).toBe("无法打开");
+		expect(wrapper.find('[data-testid="permission-error"]').text()).toContain("无法打开");
+
+		wrapper.unmount();
+	});
+});
+
+describe("引导页登录步骤", () => {
+	it("点击登录调用 startLogin 并显示等待浏览器与重新打开登录页", async () => {
+		vi.mocked(startLogin).mockImplementation(async () => {
+			deskStatus.isLoginPending = true;
+		});
+
+		const wrapper = await mountAtLoginStep();
+
+		expect(wrapper.find('[data-action="login"]').text()).toBe("登录 Tailscale");
+
+		await clickAction(wrapper, "login");
+
+		expect(startLogin).toHaveBeenCalledTimes(1);
+		expect(wrapper.text()).toContain("请在浏览器中完成登录");
+		expect(wrapper.find('[data-action="reopen-login"]').text()).toBe("重新打开登录页");
+
+		await clickAction(wrapper, "reopen-login");
+
+		expect(reopenLoginPage).toHaveBeenCalledTimes(1);
+
+		wrapper.unmount();
+	});
+
+	it("点击登录后不会由定时器模拟登录成功", async () => {
+		vi.useFakeTimers();
+
+		const wrapper = await mountAtLoginStep();
+
+		await clickAction(wrapper, "login");
+		await vi.advanceTimersByTimeAsync(10000);
+
+		expect(startLogin).toHaveBeenCalledTimes(1);
+		expect(deskStatus.nodeState).toBe("needs-login");
+		expect(wrapper.text()).toContain("请在浏览器中完成登录");
+		expect(wrapper.text()).not.toContain("已登录");
+
+		wrapper.unmount();
+	});
+
+	it("登录请求发出后即使状态尚未推送也进入等待", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		await clickAction(wrapper, "login");
+
+		expect(wrapper.text()).toContain("请在浏览器中完成登录");
+
+		wrapper.unmount();
+	});
+
+	it("nodeState 变为 running 时自动进入允许被控步骤", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		await clickAction(wrapper, "login");
+		await finishLoginStep();
+
+		expect(wrapper.text()).toContain("允许本机被远程控制？");
+
+		wrapper.unmount();
+	});
+
+	it("已登录再回到登录步骤时显示账号并由用户点继续", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+
+		const backButton = wrapper.findAll("button").find((button) => button.text() === "上一步");
+
+		await backButton?.trigger("click");
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("已登录 owner@example.com");
+		expect(wrapper.text()).toContain("example.ts.net");
+
+		wrapper.unmount();
+	});
+
+	it("登录出错时显示 loginError 并允许重试", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		deskStatus.loginError = "连接 Tailscale 控制面失败";
+		await flushPromises();
+
+		expect(wrapper.find('[data-testid="login-error"]').text()).toBe("连接 Tailscale 控制面失败");
+
+		await clickAction(wrapper, "retry-login");
+
+		expect(startLogin).toHaveBeenCalledTimes(1);
+
+		wrapper.unmount();
+	});
+
+	it("startLogin 抛出异常时显示异常消息并允许重试", async () => {
+		vi.mocked(startLogin).mockRejectedValueOnce(new Error("服务未响应"));
+
+		const wrapper = await mountAtLoginStep();
+
+		await clickAction(wrapper, "login");
+
+		expect(wrapper.find('[data-testid="login-error"]').text()).toBe("服务未响应");
+
+		await clickAction(wrapper, "retry-login");
+
+		expect(startLogin).toHaveBeenCalledTimes(2);
+		expect(wrapper.find('[data-testid="login-error"]').exists()).toBe(false);
+		expect(wrapper.text()).toContain("请在浏览器中完成登录");
+
+		wrapper.unmount();
+	});
+
+	it("节点需要设备批准时显示等待管理员批准", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		deskStatus.nodeState = "needs-machine-auth";
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("等待 tailnet 管理员批准本设备");
+
+		wrapper.unmount();
+	});
+
+	it("后台服务不可用时登录按钮置灰并显示服务提示", async () => {
+		deskStatus.isServiceAvailable = false;
+		deskStatus.serviceMessage = "无法连接 desk-link 服务";
+
+		const wrapper = await mountAtLoginStep();
+
+		expect(wrapper.find('[data-action="login"]').attributes("disabled")).toBeDefined();
+		expect(wrapper.find('[data-testid="service-message"]').text()).toBe("无法连接 desk-link 服务");
+
+		wrapper.unmount();
+	});
+
+	it("不登录用连接码连接时跳转 /connect-code 并写入完成标记", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		expect(wrapper.find('[data-action="skip-login"]').text()).toBe("不登录，用连接码连接");
+
+		await clickAction(wrapper, "skip-login");
+
+		expect(lastRouter?.currentRoute.value.path).toBe("/connect-code");
+		expect(localStorage.getItem(COMPLETED_KEY)).not.toBeNull();
+
+		wrapper.unmount();
+	});
+});
+
+describe("引导页被控设置与完成", () => {
+	it("开关调用 setRemoteControlAllowed", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		wrapper.findComponent(ChSwitch).vm.$emit("update:modelValue", true);
+		await flushPromises();
+
+		expect(setRemoteControlAllowed).toHaveBeenCalledWith(true);
+
+		wrapper.unmount();
+	});
+
+	it("开关设置失败时 toast 提示且状态保持原值", async () => {
+		vi.mocked(setRemoteControlAllowed).mockRejectedValueOnce(new Error("服务未响应"));
+
+		const errorSpy = vi.spyOn(toast, "error").mockReturnValue(() => {});
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		wrapper.findComponent(ChSwitch).vm.$emit("update:modelValue", true);
+		await flushPromises();
+
+		expect(errorSpy).toHaveBeenCalledWith("设置失败，已恢复原状态：服务未响应");
+		expect(deskStatus.isRemoteControlAllowed).toBe(false);
+
+		wrapper.unmount();
+	});
+
+	it("完成页汇总不出现已授权并进入设备列表", async () => {
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await clickAction(wrapper, "next");
+
+		expect(wrapper.text()).toContain("设置完成");
+		expect(wrapper.text()).toContain("owner@example.com");
+		expect(wrapper.text()).not.toContain("已授权");
+		expect(prototypeState.connectCode).toBe("123456");
+
+		localStorage.clear();
+		await clickAction(wrapper, "finish");
+
+		expect(lastRouter?.currentRoute.value.path).toBe("/devices");
+		expect(localStorage.getItem(COMPLETED_KEY)).not.toBeNull();
+
+		wrapper.unmount();
+	});
+
+	it("权限全部通过时完成页汇总系统权限为已全部授权", async () => {
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "granted"));
+
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await clickAction(wrapper, "next");
+
+		expect(wrapper.text()).toContain("已全部授权");
 
 		wrapper.unmount();
 	});
