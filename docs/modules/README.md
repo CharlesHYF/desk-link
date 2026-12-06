@@ -16,3 +16,6 @@ docs/modules/
 - 文档模板见 charles-coding skill 的 `templates/module-doc.md`
 - 每个功能包含：功能描述、接口信息、入参要求、返回、业务流程、异常与错误码
 - 文档随功能变更同步更新，代码实现须与文档一致
+
+## 索引追加
+- `desktop/desk-service.md`：桌面应用 DeskService，Wails 绑定、本地接口转交、节点状态事件与设备连接流程

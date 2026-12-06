@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package main
 
@@ -11,7 +11,23 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 )
+
+// appBridge 在 Wails 应用创建后，为 DeskService 提供事件推送与浏览器打开。
+type appBridge struct {
+	application *application.App
+}
+
+// Emit 向界面推送事件。
+func (bridge *appBridge) Emit(name string, data ...any) bool {
+	return bridge.application.Event.Emit(name, data...)
+}
+
+// OpenURL 用系统默认方式打开地址。
+func (bridge *appBridge) OpenURL(url string) error {
+	return bridge.application.Browser.OpenURL(url)
+}
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -22,10 +38,20 @@ func main() {
 		os.Exit(1)
 	}
 
+	bridge := &appBridge{}
+	deskService := deskservice.NewDeskService(deskservice.Options{
+		Emitter: bridge,
+		Browser: bridge,
+		Logger:  logger,
+	})
+
 	app := application.New(application.Options{
 		Name:        "DeskLink",
 		Description: "低延迟远程桌面",
 		Logger:      logger,
+		Services: []application.Service{
+			application.NewService(deskService),
+		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -33,6 +59,8 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+
+	bridge.application = app
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "DeskLink",

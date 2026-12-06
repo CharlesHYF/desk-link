@@ -17,6 +17,7 @@ apps/desktop/
   cmd/desklink-connect/   无界面控制端连接命令，用于真机实测
   internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
   internal/connector/     四步连接流程、失败文案与会话结束清理
+  internal/deskservice/   Wails 服务 DeskService，转交本机服务数据并推送事件，见 desk-service.md
   frontend/
     src/
       assets/             品牌图标、字体与许可文件

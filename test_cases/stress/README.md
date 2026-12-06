@@ -27,3 +27,7 @@ ConnectionService（本地接口）只在本机回环上供本机界面调用，
 ## Windows 安装器
 
 压测：不适用。安装器是本地一次性执行的安装与卸载流程，没有对外 HTTP 或 RPC 接口，也没有批量导入导出；`InstallerService` 只经 Wails 绑定给同进程的界面调用，同一时刻只允许一个任务，重复调用直接返回 `ErrBusy`，不存在并发吞吐场景。安装与卸载的正确性由 `test_cases/installer/unit/` 的单元用例覆盖。
+
+## DeskService（桌面应用 Go 侧）
+
+压测：不适用。`DeskService` 只经 Wails 绑定供同进程的界面调用，没有对外 HTTP 或 RPC 接口，也没有批量导入导出；它转交的本地接口调用由 host-service 的压测覆盖（见 local_status 项）。同一时刻只允许一个连接，重复调用直接返回 `已有连接正在进行`，不存在并发吞吐场景，正确性由 `test_cases/desktop/unit/desk_service_test_cases.md` 覆盖。
