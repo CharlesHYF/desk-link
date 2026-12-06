@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P2-1",
+ "verified_sha": "9ba55d1e6555d5a0bbebe0aa7a86469d823d7be4",
+ "base_sha": "5b9d4de66ab84278216b502d4803bdf04c72ea72",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:2839aff0-f927-45fb-a1d5-9cdcc31e87c5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:P2-1:9ba55d1e6555",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "dd9351da2d5a7d7abb1f98b410e1c80b2a67e376b6272de8c8c51ec7998e46cc",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-853200332/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 5b9d4de66ab84278216b502d4803bdf04c72ea72..9ba55d1e6555d5a0bbebe0aa7a86469d823d7be4",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8a1cff996d574dc974b8d7707e41398bd891f1b8bd9dfcbbe7fbae9270e3453f",
+   "output_tail": " | WS-027 | P0 | 只结束目录内的进程 | Windows | 在两个目录各复制 cmd.exe 并启动，对其中一个目录调用 TerminateUnderDir | 只返回并结束目录内进程，另一个仍运行 | 未验证（未在 Windows 实跑） | 未验证 | 非提权也能跑 |\n | WS-028 | P1 | 登记重启后删除 | Windows 管理员 | 对已存在的临时文件调用 | 返回 nil | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过，文件会在重启后删除 |\n-| WS-029 | P1 | 保护数据目录 | Windows 管理员 | 对不存在的多级目录调用 SecureDataDir | 目录被创建且无错误 | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |\n+| WS-029 | P1 | 保护数据目录 | Windows 管理员 | 对不存在的多级目录调用 SecureDataDir | 目录被创建且无错误，DACL 为保护型：SYSTEM 与管理员完全控制，Users 只读根目录下的文件 | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |\n+| WS-030 | P0 | 数据目录只给 Users 授予根目录文件读取 | Windows 管理员；根目录与 sunshine 子目录下各有预先存在的文件 | SecureDataDir 后在根目录与 sunshine 下各新建一个文件，读取各对象的 DACL | 根目录 DACL 为保护型；根目录及其下已有与新建文件都有 Users 允许 FILE_GENERIC_READ 的 ACE 且无写入权限位；sunshine 子目录及其文件没有 Users ACE | 未验证（未在 Windows 实跑） | 未验证 | 回归，TestSecureDataDirGrantsUsersReadOnRootFilesOnly，非提权时跳过 |\n | WF-001 | P0 | 调用记录按调用顺序 | - | Stop、Create、Start、防火墙 Add、卸载项 Write、快捷方式 Create、SecureDataDir、Folders | Calls 顺序与格式一致，ResetCalls 后为空 | 与预计一致 | Pass | winsysfake |\n | WF-002 | P0 | 按方法名与对象注入错误 | - | 对 desk-link-sunshine 注入、对方法整体注入、清除 | 只影响匹配的调用；清除后恢复；调用仍被记录 | 与预计一致 | Pass | - |\n | WF-003 | P1 | 注入错误时不改变状态 | - | 对 Create 注入错误 | 返回注入的错误且服务不存在 | 与预计一致 | Pass | - |"
+  },
+  {
+   "cmd": "gofmt -l apps/installer/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows go vet ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows go test -c -o /tmp/winsys_p21.test.exe ./internal/winsys/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "gofmt -d apps/installer/internal/winsys/winsys_windows_test.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "115bd55621704f37f884f47a5878c34e8ec378f4ed59cfd59f4d2cb77e115625",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3565006121/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows golangci-lint run ./internal/winsys/...",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "uvx pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6b8c395645f227286202e1caa3268c183da2d318f11612e3469e2ba818b72ee7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705099323/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' 9ba55d1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "674bec7a04dae73bb16729462efa12b485034fc998501e74e6ccf20b88d94b12",
+   "output_tail": "根因:secureDataDirSDDL 只授权 SYSTEM 与管理员,desk-link 服务写入的 local-api.json 继承该 ACL,以非提权令牌运行的桌面应用与 desklink-connect 读取时被拒绝访问,与决定 16 要求的 Users 读取权限不一致,决定 20 也没有说明推翻了决定 16。\n\n修复:SDDL 增加 (A;;0x1200a9;;;BU) 与 (A;OINP;FR;;;BU)。前者让 Users 列出并遍历根目录且不继承,后者只传播到根目录下的文件,NP 阻止继续往下传播,tailnet、sunshine、logs 子目录及其文件仍只限 SYSTEM 与管理员。SY、BA 的完全控制与保护标志不变,Users 没有写入权限。SetNamedSecurityInfo 会把可继承 ACE 传播到已有子对象,覆盖安装时已有的 local-api.json 同样获得读取权限。\n\n新增 TestSecureDataDirGrantsUsersReadOnRootFilesOnly 覆盖预先存在与新建的根目录文件、sunshine 子目录及其文件、根目录保护型 DACL。同步决定 16 与决定 20、winsys.md、overview.md、用例文档与回归用例 data_dir_acl.md。\n\n本机为 macOS,新增的 Windows 测试只做了交叉编译,没有在旧 SDDL 上实跑确认失败。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 39,
+   "description": "拆分 const 块后 testShellLinkTextCapacity 的对齐空格少了一个，文件不符合 gofmt；基线 5b9d4de 的同一文件 gofmt 干净，说明是本次引入。该文件只在 Windows 下编译，Linux 上的 golangci-lint 与 make ci-local 都不会加载它，CI 拦不住；违反第 6 节 '完成后实跑格式化' 和 .golangci.yml 启用的 gofmt formatter。不影响正确性。",
+   "evidence": "gofmt -l 报告该文件；GOOS=windows golangci-lint run ./internal/winsys/... 输出 'winsys_windows_test.go:39:1: File is not properly formatted (gofmt)'；探测 verify_probe/test_probe_verify.py::test_windows_test_file_is_gofmt_clean 失败"
+  }
+ ],
+ "created_at": "2026-12-06T01:54:13Z"
+}
