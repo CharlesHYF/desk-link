@@ -285,7 +285,8 @@ onMounted(() => {
 });
 
 /**
- * 启动检查：并行查询部署状态与权限，未部署跳转到引导的部署步骤，需要更新或重新授权时弹窗
+ * 启动检查：并行查询部署状态与权限，需要更新或重新授权时弹窗
+ * 未部署或应用不在应用程序目录时跳转到引导的部署步骤
  */
 async function runStartupCheck(): Promise<void> {
 	await Promise.all([
@@ -299,7 +300,9 @@ async function runStartupCheck(): Promise<void> {
 		return;
 	}
 
-	if (deployState === "not-deployed" && route.name !== "onboarding") {
+	const isDeployStepRequired = deployState === "not-deployed" || deployState === "bundle-not-installed";
+
+	if (isDeployStepRequired && route.name !== "onboarding") {
 		await router.replace({
 			name: "onboarding",
 			query: {

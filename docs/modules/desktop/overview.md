@@ -136,7 +136,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 1. 并行调用 `loadDeployStatus` 与 `refreshPermissionStatus`，不串行等待，两个调用都是本机进程内调用，远小于验收要求的 10 秒。
 2. `unsupported`：结束，不显示任何部署与权限界面。
-3. `not-deployed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`。
+3. `not-deployed` 或 `bundle-not-installed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`；`bundle-not-installed` 时部署页显示后端文案（请先把 DeskLink 拖进应用程序再打开）并禁用继续。
 4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。
 5. `isReauthRequired` 为 true：打开 `ReauthDialog`"更新后需要重新授权"，文案写明先移除旧的 DeskLink 条目再重新添加并勾选；"去授权"打开屏幕录制设置，"稍后"调用 `acknowledgeReauth` 并关闭；弹窗打开期间窗口重新获得焦点会重新检测，授权恢复后自动关闭。
 6. 查询失败不阻塞界面，错误写入 `deployError` 或 `permissionError`。

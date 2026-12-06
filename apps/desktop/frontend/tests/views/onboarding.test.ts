@@ -512,6 +512,23 @@ describe("Shell 启动检查", () => {
 		wrapper.unmount();
 	});
 
+	it("bundle-not-installed 时跳转到引导部署步骤并显示拖进应用程序提示", async () => {
+		setDeployState("bundle-not-installed", "请先把 DeskLink 拖进'应用程序'再打开");
+
+		const { wrapper, router } = await mountShell("/devices");
+
+		expect(router.currentRoute.value.name).toBe("onboarding");
+		expect(router.currentRoute.value.query.step).toBe("deploy");
+		expect(setupState.isServiceUpdateOpen).toBe(false);
+
+		const bundleHint = wrapper.find('[data-testid="deploy-bundle-hint"]');
+
+		expect(bundleHint.exists()).toBe(true);
+		expect(bundleHint.text()).toContain("拖进");
+
+		wrapper.unmount();
+	});
+
 	it("outdated 时显示后台服务需要更新弹窗，点更新触发部署并关闭", async () => {
 		setDeployState("outdated", "后台服务需要更新");
 		vi.spyOn(deskSetupSource, "deploy").mockImplementation(async () => {
