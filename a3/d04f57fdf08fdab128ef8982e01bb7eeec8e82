@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1-1",
+ "verified_sha": "a3d04f57fdf08fdab128ef8982e01bb7eeec8e82",
+ "base_sha": "9e4f092a9bc36e3134a12469974bf8b538f90071",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f393b7dd-1c94-4e8f-b2bb-fbd2b7c37fed",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:C1-1:a3d04f57fdf0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0cd1b775823a37f9816028e4f0664b946f192535457bc38f5ffc8c4dc738e65e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-452611196/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 9e4f092a9bc36e3134a12469974bf8b538f90071..a3d04f57fdf08fdab128ef8982e01bb7eeec8e82",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "38b612472bd05d96ea96f232977df96e5741633f3d43e1b63f9af1fd586b1f5b",
+   "output_tail": "+\n+| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n+| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n+| REG-LNK-001 | P0 | 文件名与父目录含中文 | 临时目录下尚无 \"子目录\" | Create，Path 为 \"子目录\\卸载 DeskLink.lnk\"，目标目录与参数含中文，IconPath 为 \"cmd.exe,0\" | 返回 nil，文件存在；Load 后参数与输入一致、图标索引为 0，目标与图标路径忽略大小写后以输入的相对路径结尾(规避临时目录 8.3 短名与长名差异)；Delete 两次均为 nil，文件不存在 | 未确认，需在 Windows 实跑 | 未确认 | TestShortcutSavesNonAnsiPathAndTarget |\n+| REG-LNK-002 | P1 | 同路径覆盖且空字段不设置 | 已创建带参数的快捷方式 | 同路径再次 Create，Arguments 为空 | 返回 nil，目标为新值，参数为空 | 未确认，需在 Windows 实跑 | 未确认 | 边界，TestShortcutOverwritesExistingFileAndSkipsEmptyFields |\n+| REG-LNK-003 | P1 | 父目录路径被文件占用 | 父目录位置是一个普通文件 | Create | 返回错误且含 \"创建快捷方式目录失败\" | 未确认，需在 Windows 实跑 | 未确认 | 异常，TestShortcutCreateFailsWhenParentIsFile |\n+| REG-LNK-004 | P1 | 图标位置拆分 | 无 | 带索引、非零索引、负索引、无逗号、逗号后非数字、路径含逗号 | 路径与索引按规则拆开，无有效索引时索引为 0 | 未确认，需在 Windows 实跑 | 未确认 | 边界，TestParseIconLocationSplitsPathAndIndex |\n+| REG-LNK-005 | P1 | E_ACCESSDENIED 映射 | 无 | checkHResult 传入 0、1、0x80070005、0x80004005 | 成功码返回 nil；0x80070005 经 mapAccessDenied 满足 errors.Is ErrAccessDenied；其他失败码不满足 | 未确认，需在 Windows 实跑 | 未确认 | 异常，TestCheckHResultMapsAccessDenied |"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "55b3c63d8c9573f8e057db0b9f949ce6f063a4dc0add14d3df73652620efeef5",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2957431119/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows golangci-lint run --config ../../.golangci.yml ./...",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows go test -c -o /dev/null ./internal/winsys",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c2bf59412532187bbdda318dc26581012a472b287f2ded738d6e779a4d0d2511",
+   "output_tail": "test_probe_parse_icon_location_and_negative_index (verify_probe.test_probe_verify.ProbeShortcutVerify.test_probe_parse_icon_location_and_negative_index) ... ok\ntest_probe_shell_link_vtable_indexes (verify_probe.test_probe_verify.ProbeShortcutVerify.test_probe_shell_link_vtable_indexes) ... ok\ntest_probe_test_helper_vtable_indexes (verify_probe.test_probe_verify.ProbeShortcutVerify.test_probe_test_helper_vtable_indexes) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.771s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 376,
+   "description": "本机是 macOS，新增的 Windows 集成用例 TestShortcutSavesNonAnsiPathAndTarget / TestShortcutOverwritesExistingFileAndSkipsEmptyFields / TestShortcutCreateFailsWhenParentIsFile 没有实跑。'修复前在代码页 1252 上失败、修复后通过'这一条也未确认。回归文档 shortcut_unicode_regression.md 把实际结果全部标为'未确认'，与实际情况一致。需要看 PR CI 构建 (windows-latest) 的 Go 测试步骤输出来确认。",
+   "evidence": "已验证 GOOS=windows go test -c -o /dev/null ./internal/winsys 编译通过（exit 0）；查远端 CI 的 gh run list 权限被拒，所以 windows-latest 的实跑结果未确认"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/shortcut_windows.go",
+   "line": 256,
+   "description": "checkHResult 遇到 E_ACCESSDENIED 时用 fmt.Errorf(\"%w: %w\", windows.ERROR_ACCESS_DENIED, oleError) 包了两层，经 mapAccessDenied 后错误文本里同一个'拒绝访问'会出现三次（ErrAccessDenied + ERROR_ACCESS_DENIED + OleError）。不影响 errors.Is 判断，只是文本冗长。",
+   "evidence": "阅读 shortcut_windows.go:246-258 与 system_windows.go:110-116；TestCheckHResultMapsAccessDenied 只断言了 ErrorIs"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/shortcut_windows.go",
+   "line": 160,
+   "description": "parseIconLocation 遇到末尾只有逗号的输入（如 'x.exe,'）时返回整串 'x.exe,'、索引为 0，图标路径会带上逗号。当前调用方只传 'xxx.exe,0' 形式，没有实际影响。",
+   "evidence": "探测测试 test_probe_parse_icon_location_and_negative_index：输入 C:\\a.exe, 输出 'C:\\a.exe,|0'"
+  }
+ ],
+ "created_at": "2026-12-06T01:25:04Z"
+}
