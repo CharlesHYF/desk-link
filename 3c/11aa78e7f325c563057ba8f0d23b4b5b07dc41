@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-4",
+ "verified_sha": "3c11aa78e7f325c563057ba8f0d23b4b5b07dc41",
+ "base_sha": "8c57d883b5ad1aac3b3704213ce3f1ae5f6ea9ef",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a58bed13-c3e7-4eda-a35e-c84ccab4b985",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:R1-4:3c11aa78e7f3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7bfbabb746a7d262fa00310a3a9f3ea193cfcb0f267ebbb524bbcc20582173e5",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-137462489/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 8c57d883b5ad1aac3b3704213ce3f1ae5f6ea9ef..3c11aa78e7f325c563057ba8f0d23b4b5b07dc41; ls docs/modules/desktop docs/modules/host-service docs/modules/core docs/modules/installer docs/modules/proto; cat docs/modules/README.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "eaaa01c523ddf80387fd84d47293e8fccd2c9e3ca08d51e6974dce8beb65b26f",
+   "output_tail": "  proto/          packages/proto 的模块文档(host-info.md)\n```\n\n## 要求\n- 编码前先写模块文档，评审通过后再进入编码\n- 文档模板见 charles-coding skill 的 `templates/module-doc.md`\n- 每个功能包含：功能描述、接口信息、入参要求、返回、业务流程、异常与错误码\n- 文档随功能变更同步更新，代码实现须与文档一致"
+  },
+  {
+   "cmd": "ls -a docs/modules; git diff --stat 8c57d883b5ad1aac3b3704213ce3f1ae5f6ea9ef..3c11aa78e7f325c563057ba8f0d23b4b5b07dc41; git log -1 --format=%B 3c11aa78",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6a2984023750001372374fd01dd3b8772424a5d28dfb10bbdae736f4e1569e18",
+   "output_tail": "proto\n docs/modules/README.md | 2 --\n 1 file changed, 2 deletions(-)\ndocs(modules): 删除目录树中合并遗留的重复 desktop 与 host-service 行\n\n根因：多个子任务合并共享文件 docs/modules/README.md 时，旧版 desktop/ 与 host-service/ 两行被保留，导致两个目录各出现两次且文件清单过期。\n修复：删除过期的两行，保留与 ls 输出一致的条目，其余目录清单已核对一致。仅文档笔误，无代码改动，未新增测试。\n"
+  },
+  {
+   "cmd": "make ci-local 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aa835da1b23406bbe34d677aaab227a1234f28e71438477ced78769529ad4a45",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1998479662/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make lint > /tmp/r14-lint.log 2>&1; echo \"lint exit=$?\"; tail -5 /tmp/r14-lint.log; make ci-local > /tmp/r14-ci.log 2>&1; echo \"ci exit=$?\"; tail -3 /tmp/r14-ci.log; grep -c 'desktop/ \\|host-service/ ' docs/modules/README.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a31b42150d20d59252855f6492e6844d73be7ed9d234ad32deaf6b7841c20de7",
+   "output_tail": "[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。\nci exit=0\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。\n2"
+  }
+ ],
+ "findings": [],
+ "created_at": "2026-12-06T07:11:13Z"
+}
