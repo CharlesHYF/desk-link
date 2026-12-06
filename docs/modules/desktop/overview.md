@@ -32,6 +32,11 @@ apps/desktop/
     tests/                Vitest 单元测试
 ```
 
+## 窗口外观
+主窗口与安装器窗口都使用 Wails 的系统原生标题栏，`views/Shell/index.vue` 不再渲染模拟的红绿灯、Windows 标题栏按钮与窗口外圆角、阴影，main、bare、installer 三种布局的界面铺满原生窗口内容区，浏览器开发模式同样不渲染模拟窗口框。窗口标题由 Go 入口设置，不随路由变化。
+
+画质折叠行与中继提示的收起过渡依赖 `.desk-expand` 的 `grid-template-rows` 过渡，收起时内容节点必须保留在 DOM 中，根因与用例见 `test_cases/desktop/regression/quality_collapse_test_cases.md`。
+
 ## 页面
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
@@ -137,7 +142,6 @@ Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `Con
 
 ## 后续任务
 - 界面数据源接入 `internal/connector`，用四步进度与失败文案替换模拟的连接过程
-- 用 Wails 原生窗口替换 Shell 中模拟的窗口外框与红绿灯
 - `prototypeState` 改为按业务拆分的界面状态，去掉原型阶段的 `viewState` 等模拟字段
 - 实现调用本机 desk-link 服务的 `DeskDataSource`
 - 清理原型阶段不再使用的 `TaskProgress` 组件与 `installTasks`、`uninstallTasks` 数据

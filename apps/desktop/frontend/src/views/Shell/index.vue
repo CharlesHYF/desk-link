@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<div
@@ -16,73 +16,6 @@
 				class="shell__window"
 				:class="`shell__window--${windowKind}`"
 			>
-				<header
-					class="shell__titlebar"
-					:class="{
-						'is-windows': windowKind === 'installer',
-					}"
-				>
-					<div
-						v-if="windowKind !== 'installer'"
-						class="shell__lights"
-					>
-						<span
-							class="shell__light shell__light--close"
-						>
-						</span>
-
-						<span
-							class="shell__light shell__light--min"
-						>
-						</span>
-
-						<span
-							class="shell__light shell__light--max"
-						>
-						</span>
-					</div>
-
-					<img
-						v-if="windowKind === 'installer'"
-						class="shell__win-icon"
-						:src="appIconUrl"
-						alt=""
-						draggable="false"
-					/>
-
-					<div
-						class="shell__title"
-					>
-						<Transition
-							name="desk-swap"
-							mode="out-in"
-						>
-							<span
-								:key="titleText"
-							>
-								{{ titleText }}
-							</span>
-						</Transition>
-					</div>
-
-					<div
-						v-if="windowKind === 'installer'"
-						class="shell__win-buttons"
-					>
-						<span
-							class="shell__win-button"
-							v-html="ICONS.minus"
-						>
-						</span>
-
-						<span
-							class="shell__win-button"
-							v-html="ICONS.x"
-						>
-						</span>
-					</div>
-				</header>
-
 				<div
 					class="desk-expand shell__banner-wrap"
 					:class="{
@@ -246,10 +179,8 @@ import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { MAIN_NAV_GROUPS } from "@/constants";
-import appIconUrl from "@/assets/brand/desklink-app-icon.svg";
 import markUrl from "@/assets/brand/desklink-mark.svg";
 import { deskData, prototypeState } from "@/store";
-import { ICONS } from "@/utils/icons";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 
 import type { NavItem } from "@/types";
@@ -259,14 +190,6 @@ const route = useRoute();
 const router = useRouter();
 
 const windowKind = computed(() => route.meta.layout ?? "main");
-
-const titleText = computed(() => {
-	if (windowKind.value === "installer") {
-		return route.meta.title;
-	}
-
-	return `DeskLink · ${route.meta.title ?? ""}`;
-});
 
 const activeNav = computed(() => String(route.name ?? ""));
 
@@ -295,116 +218,17 @@ function disconnectController(): void {
 
 <style scoped>
 .shell {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 100%;
-	padding: 24px;
-	box-sizing: border-box;
-}
-
-@media (min-width: 1540px) {
-	.shell {
-		padding-right: 320px;
-	}
+	height: 100%;
 }
 
 .shell__window {
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	width: min(var(--desk-window-w), 100%);
-	height: min(var(--desk-window-h), calc(100vh - 48px));
+	width: 100%;
+	height: 100%;
 	overflow: hidden;
-	border: 1px solid var(--ch-border-strong);
-	border-radius: 12px;
 	background: var(--ch-bg);
-	box-shadow: var(--ch-shadow-lg);
-}
-
-.shell__window--installer {
-	width: min(var(--desk-installer-w), 100%);
-	height: min(var(--desk-installer-h), calc(100vh - 48px));
-	border-radius: 8px;
-}
-
-.shell__titlebar {
-	position: relative;
-	z-index: 3;
-	flex: none;
-	display: flex;
-	align-items: center;
-	height: 38px;
-	padding: 0 14px;
-	border-bottom: 1px solid var(--ch-border);
-	background: var(--ch-surface);
-	user-select: none;
-}
-
-.shell__titlebar.is-windows {
-	justify-content: space-between;
-	padding-right: 0;
-}
-
-.shell__lights {
-	display: flex;
-	gap: 8px;
-}
-
-.shell__light {
-	width: 12px;
-	height: 12px;
-	border-radius: 50%;
-}
-
-.shell__light--close {
-	background: var(--ch-danger);
-}
-
-.shell__light--min {
-	background: var(--ch-warning);
-}
-
-.shell__light--max {
-	background: var(--ch-success);
-}
-
-.shell__title {
-	position: absolute;
-	left: 50%;
-	transform: translateX(-50%);
-	color: var(--ch-text-2);
-	font-size: 13px;
-	font-weight: 500;
-}
-
-.shell__titlebar.is-windows .shell__title {
-	position: static;
-	transform: none;
-}
-
-.shell__win-buttons {
-	display: flex;
-	height: 100%;
-}
-
-.shell__win-button {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 46px;
-	height: 100%;
-	color: var(--ch-text-2);
-	transition: background var(--desk-d-fast) var(--desk-ease);
-}
-
-.shell__win-button:hover {
-	background: var(--ch-surface-2);
-}
-
-.shell__win-button :deep(svg) {
-	width: 12px;
-	height: 12px;
 }
 
 .shell__banner-wrap {
@@ -484,12 +308,6 @@ function disconnectController(): void {
 	width: 28px;
 	height: 28px;
 	user-select: none;
-}
-
-.shell__win-icon {
-	width: 16px;
-	height: 16px;
-	margin-right: 8px;
 }
 
 .shell__account-tip {
