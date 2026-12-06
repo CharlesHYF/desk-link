@@ -3,32 +3,38 @@
 > 负责人：Claude Sonnet 5.5
 > 所属应用：packages/core（共享库，被 host-service 与 desktop 同时引用）
 > 关联表：无
-> 关联服务：desktop 部署页调用 QueryStatus 与 BuildXxxPlist、WriteInstallRecord；host-service 清理与监视逻辑调用 ReadInstallRecord、IsWatchPaused、ValidateOwnedPath
+> 关联服务：desktop 部署页调用 NewLayout、QueryStatus；host-service internal/deploy 调用 BuildCorePlist、BuildSunshinePlist、WriteInstallRecord、RemovePauseMarker、WritePauseMarker、IsServiceNotLoaded、ValidateOwnedPath；internal/appwatch 调用 ReadInstallRecord、WriteInstallRecord、IsWatchPaused；internal/cleanup 调用 ValidateOwnedPath、IsServiceNotLoaded
 > 需求来源：docs/prd.md 3.0 服务表、3.1 macOS 安装与卸载
 
 ## 总览
 ```ascii
-+---------+      +--------------+
-| desktop |      | host-service |
-+---------+      +--------------+
-     |                  |
-     | QueryStatus      | ReadInstallRecord
-     | Build*Plist      | IsWatchPaused
-     | WritePauseMarker |
-     v                  v
-+----------------------------+
-|          macdeploy         |
-+----------------------------+
-     |                  |
-     | 读写             | exec
-     v                  v
-+-------------+    +------------------+
-| install.json|    | launchctl/helper |
-+-------------+    +------------------+
++----------------------------------------+     +------------+
+| desktop (internal/setup)               | --> |            |
+| NewLayout, QueryStatus                 |     |            |
++----------------------------------------+     |            |
+                                               |            |
++----------------------------------------+     |            |
+| host-service internal/deploy           |     |            |
+| BuildCorePlist, BuildSunshinePlist,    | --> |            |
+| WriteInstallRecord, RemovePauseMarker, |     |            |
+| WritePauseMarker, IsServiceNotLoaded,  |     |            |
+| ValidateOwnedPath                      |     |            |
++----------------------------------------+     | macdeploy  |
+                                               |            |
++----------------------------------------+     |            |
+| host-service internal/appwatch         |     |            |
+| ReadInstallRecord, WriteInstallRecord, |     |            |
+| IsWatchPaused                          | --> |            |
++----------------------------------------+     |            |
+                                               |            |
++----------------------------------------+     |            |
+| host-service internal/cleanup          |     |            |
+| ValidateOwnedPath, IsServiceNotLoaded  | --> |            |
++----------------------------------------+     +------------+
 ```
 
 - 本包是纯 Go，不引用 tailscale 相关包，desktop 可以直接引用。
-- 本包只生成内容与读写 DeskLink 自己的文件，不执行 launchctl load 或提权复制，部署动作由 desktop 与 host-service 完成。
+- 本包只生成内容与读写 DeskLink 自己的文件，不执行 launchctl load 或提权复制，desktop 只通过 osascript 以管理员权限调用 desk-link install，复制文件、写 plist 与 launchctl 加载由 host-service 完成。
 - 版本号来自同级包 `packages/core/version`，`Makefile` 的 build 目标用 `-ldflags "-X .../version.Version=$(VERSION)"` 注入，`VERSION` 缺省取 `git describe --tags --always --dirty`，取不到为 `0.0.0-dev`。
 
 ## 常量与错误
