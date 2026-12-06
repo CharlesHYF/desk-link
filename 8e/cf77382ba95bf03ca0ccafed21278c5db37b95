@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "8ecf77382ba95bf03ca0ccafed21278c5db37b95",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:5e8a95da-6a49-4073-87ba-e69e5a68d1f7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T5:8ecf77382ba9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2b5c1713ad85cb9624ef998ec53150721d13a46ae3d9ed88bb702e7b61ee36d3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2636300823/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "113e37b858874a63d228859558ef876cc41166e0ab0604251a9d4db6a6416607",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-854172300/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "68053d5066443c117279083765a613ead3f2f73a7d0f6b0877515640c62bde4a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-78128731/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "ece9db011a926ce6c84a9eb6d25638cf976cac005683e064f5eab58bdf0d145f",
+   "output_tail": "- passed\n+ failed\n\n\n----------------------------------------------------------------------\nRan 3 tests in 5.417s\n\nFAILED (failures=1)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/components/deskQualityPicker.test.ts",
+   "line": 81,
+   "description": "验收点要求 'compact 模式从 custom 切回预设' 的复现测试先失败后通过，但这条用例在修复前的提交上就已通过，没有满足先失败的要求。提交说明与 quality_collapse_test_cases.md 已如实说明详情行路径没有被 v-if 卸载，这条用例只用于防回退。真正先失败的是中继提示的两条用例。我在源码层面也没找到详情行收起无动画的其他根因(presetKey 与 capabilityKey 不随预设变化，详情行不在 Transition 内，content 没有 padding)，所以作者的结论可信。不过这条验收点字面上没有达成，需要负责人确认是否接受。",
+   "evidence": "python3 verify_probe/test_probe_verify.py：在 1704708 上运行新测试，'compact 模式从自定义切回预设时详情行移除 is-open 且内容节点保留在 DOM 中' 结果为 passed。中继提示两条、main/bare/installer 三条 Shell 用例、滚动条槽位用例为 failed，与文档记录一致。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 505,
+   "description": "提示区原来的 gap:8px 改成了第二条提示 content 上的 padding-top:8px，但这条 padding 不管第一条中继提示是否展开都会生效。只开防窥虚拟显示器、没有中继时(或中继收起之后)，防窥提示上方会多出 8px 空白。改动前用 v-if 只渲染一条提示，没有这段空白。",
+   "evidence": "代码推演：relayLimited=false、isVirtualDisplay=true 时，第一个 .desk-expand 为 0fr、高度 0，第二个 .desk-expand 的 .desk-expand__content 仍匹配 '.quality__notes .desk-expand + .desk-expand .desk-expand__content { padding-top: 8px }'。jsdom 不计算布局，没有实测像素。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/style/modules/desk-app.css",
+   "line": 26,
+   "description": "任务限定 desk-app.css 只改 .desk-expand 规则和 shell 相关类，这次却新增了全局 html { scrollbar-gutter: auto } 规则，用来覆盖 CH UI overlay.css 里的 scrollbar-gutter: stable。这条规则超出了约定范围，也改变了 CH UI 样式的全局行为，但没有登记到 docs/ch-ui-changes.md。理由(Q-05 右侧灰色空隙)写进了回归文档，修改本身合理，只是越界了。",
+   "evidence": "git diff 1704708..8ecf773 -- apps/desktop/frontend/src/style/modules/desk-app.css 新增 html { scrollbar-gutter: auto; }；overlay.css:1-3 为 html { scrollbar-gutter: stable; }。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/shell.test.ts",
+   "line": 125,
+   "description": "用例标题写的是 '被控提示条在 main 与 bare 布局展开，installer 布局不展开'，实际只挂载了 /main 和 /installer，没有覆盖 bare 布局。标题与断言不一致，bare 布局的提示条行为也就没有被测到。",
+   "evidence": "shell.test.ts:125-137 只调用 mountShell('/main') 与 mountShell('/installer')。"
+  }
+ ],
+ "created_at": "2026-12-06T11:27:45Z"
+}
