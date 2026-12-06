@@ -1,6 +1,6 @@
 // 安装器与卸载器的 Wails 服务，向前端提供安装信息、目录校验、安装与卸载动作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 // Package app 实现安装器窗口调用的后端服务与自提权、临时副本卸载的辅助函数。
 package app
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ const (
 
 	reasonDirMismatch     = "已安装在其他位置，覆盖安装必须使用原安装目录"
 	reasonDirNotEmpty     = "所选目录已存在且不为空，请选择空目录或不存在的目录；若是上次卸载的残留，请重启电脑或手动删除后重试"
+	reasonNoExisting      = "静默更新只支持覆盖安装，没有找到已安装的 DeskLink"
 	reasonInstallPrefix   = "安装失败："
 	reasonUninstallPrefix = "卸载失败："
 	reasonPanicSuffix     = "过程中出现意外错误，请查看诊断日志"
@@ -306,6 +308,36 @@ func (service *InstallerService) Install(request InstallRequest) error {
 	go service.runInstall(request)
 
 	return nil
+}
+
+// UpgradeSilently 同步执行覆盖安装：沿用已有安装目录与桌面快捷方式现状，不要求用户操作。
+// 没有已有安装时返回失败结果，进度只写日志。
+func (service *InstallerService) UpgradeSilently() InstallFinishedResponse {
+	if err := service.acquire(); err != nil {
+		return service.buildInstallFailure(err)
+	}
+	defer service.release()
+
+	installLayout, _, isUpgrade, err := service.resolveLayout("")
+	if err != nil {
+		return service.buildInstallFailure(err)
+	}
+
+	if !isUpgrade {
+		service.logger.Error("静默更新失败", "reason", reasonNoExisting)
+
+		return InstallFinishedResponse{Reason: reasonNoExisting, LogPath: service.options.LogPath}
+	}
+
+	hasDesktopShortcut := false
+	if _, statErr := os.Stat(installLayout.DesktopShortcut()); statErr == nil {
+		hasDesktopShortcut = true
+	}
+
+	return service.executeInstall(InstallRequest{
+		InstallDir:            installLayout.InstallDir(),
+		CreateDesktopShortcut: hasDesktopShortcut,
+	})
 }
 
 // LaunchDesktop 以普通权限启动已安装的 DeskLink 桌面应用，不使用管理员身份。

@@ -1,7 +1,7 @@
 <!--
-更新设置：检查更新、组件版本与串流中推迟安装
+更新设置：检查更新、组件版本、自动检查开关与串流中推迟安装
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -18,23 +18,26 @@
 					mode="out-in"
 				>
 					<div
-						:key="checkPhase"
+						:key="statusText.title"
 						class="update-section__status"
 					>
-						<b>
-							{{ CHECK_TEXT[checkPhase].title }}
+						<b
+							data-test="update-title"
+						>
+							{{ statusText.title }}
 						</b>
 
 						<span
 							class="desk-faint"
+							data-test="update-desc"
 						>
-							{{ CHECK_TEXT[checkPhase].desc }}
+							{{ statusText.desc }}
 						</span>
 					</div>
 				</Transition>
 
 				<ChButton
-					v-if="checkPhase === 'available'"
+					v-if="hasNewVersion"
 					data-action="open-update"
 					@click="prototypeState.isUpdateDialogOpen = true"
 				>
@@ -44,11 +47,11 @@
 				<ChButton
 					v-else
 					variant="secondary"
-					:loading="checkPhase === 'checking'"
+					:loading="isCheckRunning"
 					data-action="check-update"
-					@click="checkUpdate"
+					@click="checkUpdateNow"
 				>
-					检查更新
+					立即检查
 				</ChButton>
 			</div>
 		</ChCard>
@@ -80,10 +83,10 @@
 					mode="out-in"
 				>
 					<ChTag
-						:key="`${component.name}-${checkPhase}`"
-						:type="hasUpdate(component.current, component.latest) ? 'primary' : 'success'"
+						:key="`${component.name}-${hasNewVersion}`"
+						:type="hasNewVersion ? 'primary' : 'success'"
 					>
-						{{ hasUpdate(component.current, component.latest) ? `可更新到 ${component.latest}` : "已是最新" }}
+						{{ hasNewVersion ? `随 DeskLink ${updateState.status.latestVersion} 更新` : "已是最新" }}
 					</ChTag>
 				</Transition>
 			</div>
@@ -93,74 +96,119 @@
 			:reveal="false"
 		>
 			<SettingRow
-				title="自动下载更新"
+				title="自动检查更新"
+				desc="启动时与每 24 小时检查一次 GitHub Releases"
 			>
 				<ChSwitch
-					v-model="isAutoDownload"
+					:model-value="updateState.status.isAutoCheckEnabled"
+					data-action="toggle-auto-check"
+					@update:model-value="changeAutoCheck"
 				/>
 			</SettingRow>
 
 			<SettingRow
-				title="串流中推迟安装"
-				desc="正在控制或被控制时不会重启服务，断开后再安装"
+				title="会话中推迟安装"
+				desc="正在控制或被控制时只下载，会话结束后再安装"
 			>
-				<ChSwitch
-					v-model="isDeferDuringStream"
-				/>
+				<ChTag
+					type="success"
+				>
+					始终开启
+				</ChTag>
 			</SettingRow>
 		</ChCard>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed } from "vue";
 
-import { deskData, prototypeState } from "@/store";
+import { changeAutoCheck, checkUpdateNow, deskData, hasNewVersion, prototypeState, updateDownloadPercent, updateState } from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
-type CheckPhase = "idle" | "checking" | "available";
+interface StatusText {
+	title: string;
+	desc: string;
+}
 
-const CHECK_TEXT: Record<CheckPhase, { title: string; desc: string }> = {
-	idle: {
-		title: "DeskLink 1.0.0",
-		desc: "上次检查：今天 08:30",
-	},
+const MIN_VALID_YEAR = 2000;
 
-	checking: {
-		title: "正在检查更新…",
-		desc: "连接更新服务器",
-	},
-
-	available: {
-		title: "发现新版本 1.0.1",
-		desc: "包含 Tailscale 组件更新，约 46 MB",
-	},
-};
-
-const checkPhase = ref<CheckPhase>("idle");
-
-const isAutoDownload = ref(true);
-
-const isDeferDuringStream = ref(true);
+const isCheckRunning = computed(() => updateState.isChecking || updateState.status.state === "checking");
 
 /**
- * 判断组件是否有新版本，只有检查完成后才显示
- * @param current 当前版本
- * @param latest 最新版本
+ * 把后端的检查时间转换为月-日 时:分，零值或无法解析时视为没有检查过
+ * @param checkedAt 后端返回的检查时间
  */
-function hasUpdate(current: string, latest: string): boolean {
-	return checkPhase.value === "available" && current !== latest;
+function formatCheckedAt(checkedAt: string): string {
+	const checkedDate = new Date(checkedAt);
+
+	if (Number.isNaN(checkedDate.getTime()) || checkedDate.getFullYear() < MIN_VALID_YEAR) {
+		return "尚未检查";
+	}
+
+	const month = String(checkedDate.getMonth() + 1).padStart(2, "0");
+	const day = String(checkedDate.getDate()).padStart(2, "0");
+	const hour = String(checkedDate.getHours()).padStart(2, "0");
+	const minute = String(checkedDate.getMinutes()).padStart(2, "0");
+
+	return `上次检查：${month}-${day} ${hour}:${minute}`;
 }
 
 /**
- * 模拟检查更新
+ * 按更新阶段生成顶部状态的标题与说明
  */
-function checkUpdate(): void {
-	checkPhase.value = "checking";
-	setTimeout(() => {
-		checkPhase.value = "available";
-	}, 1400);
-}
+const statusText = computed<StatusText>(() => {
+	const { state, currentVersion, latestVersion, message, errorMessage, lastCheckedAt } = updateState.status;
+
+	if (isCheckRunning.value) {
+		return {
+			title: "正在检查更新…",
+			desc: "连接 GitHub Releases",
+		};
+	}
+
+	if (state === "available") {
+		return {
+			title: `有新版本 ${latestVersion}`,
+			desc: `当前 ${currentVersion}，DeskLink 与内置组件一起升级`,
+		};
+	}
+
+	if (state === "downloading") {
+		return {
+			title: `正在下载 ${latestVersion}`,
+			desc: `已完成 ${updateDownloadPercent.value}%，下载后会校验 SHA-256`,
+		};
+	}
+
+	if (state === "waiting-session") {
+		return {
+			title: `${latestVersion} 已下载`,
+			desc: message,
+		};
+	}
+
+	if (state === "installing") {
+		return {
+			title: `正在安装 ${latestVersion}`,
+			desc: message,
+		};
+	}
+
+	if (state === "failed") {
+		return {
+			title: "更新失败",
+			desc: message,
+		};
+	}
+
+	const failureText = updateState.actionError !== "" ? updateState.actionError : errorMessage;
+
+	return {
+		title: `DeskLink ${currentVersion}`,
+		desc: failureText !== "" ? failureText : formatCheckedAt(lastCheckedAt),
+	};
+});
 </script>
 
 <style scoped>

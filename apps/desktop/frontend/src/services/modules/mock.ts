@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { INSTALL_TICK_MS } from "@/constants";
 
@@ -28,6 +28,8 @@ import type {
 	UninstallFinishedRespVO,
 	UninstallInfoRespVO,
 	UninstallReqVO,
+	UpdateDataSource,
+	UpdateStatusRespVO,
 	ValidateInstallDirReqVO,
 	ValidateInstallDirRespVO,
 } from "@/types";
@@ -824,3 +826,112 @@ export const mockInstallerDataSource: InstallerDataSource = {
 
 	async quit(): Promise<void> {},
 };
+
+const MOCK_UPDATE_TOTAL_BYTES = 48000000;
+
+const MOCK_UPDATE_STEP_COUNT = 10;
+
+/**
+ * 创建更新模拟数据源：检查后发现 1.0.1，下载按步骤推进到安装阶段
+ * @param currentVersion 模拟的当前版本
+ */
+export function createMockUpdateDataSource(currentVersion: string): UpdateDataSource {
+	const registry = createHandlerRegistry<UpdateStatusRespVO>();
+
+	let status: UpdateStatusRespVO = {
+		state: "idle",
+		currentVersion,
+		latestVersion: "",
+		releaseNotes: "",
+		releaseUrl: "",
+		downloadedBytes: 0,
+		totalBytes: 0,
+		lastCheckedAt: "0001-01-01T00:00:00Z",
+		isAutoCheckEnabled: true,
+		message: "",
+		errorMessage: "",
+	};
+
+	/**
+	 * 合并字段、保存快照并通知订阅者
+	 */
+	function publish(changes: Partial<UpdateStatusRespVO>): void {
+		status = {
+			...status,
+			...changes,
+		};
+		registry.emit({
+			...status,
+		});
+	}
+
+	/**
+	 * 模拟下载进度，结束后进入安装阶段
+	 */
+	async function playDownload(): Promise<void> {
+		for (let step = 1; step <= MOCK_UPDATE_STEP_COUNT; step++) {
+			await waitStepTime();
+			publish({
+				downloadedBytes: Math.floor(MOCK_UPDATE_TOTAL_BYTES * step / MOCK_UPDATE_STEP_COUNT),
+			});
+		}
+
+		publish({
+			state: "installing",
+			message: "正在安装更新",
+		});
+	}
+
+	return {
+		async getStatus() {
+			return {
+				...status,
+			};
+		},
+
+		async checkNow() {
+			publish({
+				state: "checking",
+				errorMessage: "",
+			});
+			await waitStepTime();
+			publish({
+				state: "available",
+				latestVersion: "1.0.1",
+				releaseNotes: MOCK_RELEASE_NOTES.join("\n"),
+				totalBytes: MOCK_UPDATE_TOTAL_BYTES,
+				lastCheckedAt: new Date().toISOString(),
+				message: "有新版本 1.0.1",
+			});
+
+			return {
+				...status,
+			};
+		},
+
+		async startUpdate() {
+			if (status.state !== "available") {
+				throw new Error("没有可安装的新版本");
+			}
+
+			publish({
+				state: "downloading",
+				downloadedBytes: 0,
+				message: "正在下载更新",
+			});
+			void playDownload();
+		},
+
+		async setAutoCheck(isEnabled: boolean) {
+			publish({
+				isAutoCheckEnabled: isEnabled,
+			});
+		},
+
+		onStatusChanged(handler) {
+			return registry.subscribe(handler);
+		},
+	};
+}
+
+export const mockUpdateDataSource: UpdateDataSource = createMockUpdateDataSource("1.0.0");

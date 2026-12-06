@@ -1,6 +1,6 @@
 // DeskLink Windows 安装器与卸载器入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package main
 
@@ -27,6 +27,7 @@ import (
 const (
 	argUninstall = "--uninstall"
 	argFromTemp  = "--from-temp"
+	argSilent    = "--silent"
 
 	installerPageURL   = "/#/installer"
 	uninstallerPageURL = "/#/uninstaller"
@@ -52,6 +53,8 @@ const (
 	launchModeUninstall
 	// launchModeUninstallFromTemp 是 --uninstall --from-temp 的临时副本卸载模式。
 	launchModeUninstallFromTemp
+	// launchModeSilentInstall 是 --silent 的静默覆盖安装模式，由自动更新启动。
+	launchModeSilentInstall
 )
 
 // errUnknownArgument 表示命令行含有不认识的参数或不合法的参数组合。
@@ -86,10 +89,11 @@ func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-// parseLaunchMode 解析命令行参数：无参数为安装，--uninstall 为卸载，--uninstall --from-temp 为临时副本卸载，其余报错。
+// parseLaunchMode 解析命令行参数得到运行模式：安装、静默覆盖安装、卸载或临时副本卸载，其余报错。
 func parseLaunchMode(args []string) (launchMode, error) {
 	isUninstall := false
 	isFromTemp := false
+	isSilent := false
 
 	for _, arg := range args {
 		switch arg {
@@ -97,6 +101,8 @@ func parseLaunchMode(args []string) (launchMode, error) {
 			isUninstall = true
 		case argFromTemp:
 			isFromTemp = true
+		case argSilent:
+			isSilent = true
 		default:
 			return launchModeInstall, fmt.Errorf("%w: %s", errUnknownArgument, arg)
 		}
@@ -104,6 +110,14 @@ func parseLaunchMode(args []string) (launchMode, error) {
 
 	if isFromTemp && !isUninstall {
 		return launchModeInstall, fmt.Errorf("%w: %s 必须与 %s 一起使用", errUnknownArgument, argFromTemp, argUninstall)
+	}
+
+	if isSilent && (isUninstall || isFromTemp) {
+		return launchModeInstall, fmt.Errorf("%w: %s 不能与卸载参数一起使用", errUnknownArgument, argSilent)
+	}
+
+	if isSilent {
+		return launchModeSilentInstall, nil
 	}
 
 	if isFromTemp {
@@ -120,7 +134,7 @@ func parseLaunchMode(args []string) (launchMode, error) {
 // buildLogFileName 返回诊断日志文件名，安装为 setup-<时间>.log，卸载为 uninstall-<时间>.log。
 func buildLogFileName(mode launchMode, now time.Time) string {
 	prefix := setupLogPrefix
-	if mode != launchModeInstall {
+	if mode == launchModeUninstall || mode == launchModeUninstallFromTemp {
 		prefix = uninstallLogPrefix
 	}
 
@@ -192,6 +206,10 @@ func run(args []string) int {
 		return 0
 	}
 
+	if mode == launchModeSilentInstall {
+		return runSilentUpgrade(logger, system, systemErr, selfExePath, logPath)
+	}
+
 	exitCode := runWindow(logger, mode, system, systemErr, selfExePath, logPath)
 
 	if mode == launchModeUninstallFromTemp && systemErr == nil {
@@ -242,6 +260,53 @@ func relaunchFromTemp(logger *slog.Logger, system winsys.System, selfExePath str
 	logger.Info("已启动临时卸载程序", "path", tempCopyPath)
 
 	return true
+}
+
+// discardEmitter 丢弃全部前端事件，静默模式没有窗口。
+type discardEmitter struct{}
+
+// Emit 不做任何事并报告已处理。
+func (discardEmitter) Emit(string, ...any) bool {
+	return true
+}
+
+// runSilentUpgrade 无窗口覆盖安装，结束后无论成败都启动桌面应用：成功是新版本，失败时已回滚为旧版本。
+func runSilentUpgrade(logger *slog.Logger, system winsys.System, systemErr error, selfExePath string, logPath string) int {
+	bundle, err := payload.Embedded()
+	if err != nil {
+		logger.Error("打开内嵌组件包失败", "error", err)
+
+		return exitCodeFailure
+	}
+	defer func() { _ = bundle.Close() }()
+
+	service := app.NewInstallerService(app.Options{
+		System:        system,
+		SystemError:   systemErr,
+		Payload:       app.NewBundlePayload(bundle),
+		Emitter:       discardEmitter{},
+		LaunchProcess: winsys.LaunchUnelevated,
+		SelfExePath:   selfExePath,
+		LogPath:       logPath,
+		Logger:        logger,
+	})
+	defer func() { _ = service.ServiceShutdown() }()
+
+	finished := service.UpgradeSilently()
+
+	if err := service.LaunchDesktop(); err != nil {
+		logger.Warn("启动桌面应用失败", "error", err)
+	}
+
+	if !finished.IsSuccess {
+		logger.Error("静默更新失败，保留旧版本", "reason", finished.Reason, "step", finished.FailedStepID)
+
+		return exitCodeFailure
+	}
+
+	logger.Info("静默更新完成")
+
+	return 0
 }
 
 // runWindow 创建 Wails 应用与安装窗口并运行到窗口关闭，返回退出码。

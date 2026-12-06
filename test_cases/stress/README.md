@@ -33,3 +33,7 @@ ConnectionService（本地接口）只在本机回环上供本机界面调用，
 ## Windows 安装器
 
 压测：不适用。安装器是本地一次性执行的安装与卸载流程，没有对外 HTTP 或 RPC 接口，也没有批量导入导出；`InstallerService` 只经 Wails 绑定给同进程的界面调用，同一时刻只允许一个任务，重复调用直接返回 `ErrBusy`，不存在并发吞吐场景。安装与卸载的正确性由 `test_cases/installer/unit/` 的单元用例覆盖。
+
+## 自动更新
+
+压测：不适用。更新器（`packages/core/updater`）与桌面更新服务（`apps/desktop/internal/update`）是桌面进程内的后台任务：每 24 小时请求一次 GitHub Releases，同一时刻只允许一个检查、下载或安装流程，重复调用直接返回 `ErrBusy`；不是对外 HTTP 或 RPC 接口，也没有批量导入导出，不存在并发吞吐场景。安装器 `--silent` 模式是一次性命令行流程，同样不适用。正确性由 `test_cases/core/unit/updater_test_cases.md`、`test_cases/desktop/unit/update_test_cases.md` 与 `test_cases/installer/unit/app_test_cases.md` 覆盖。
