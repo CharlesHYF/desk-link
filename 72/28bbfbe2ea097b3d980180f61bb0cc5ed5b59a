@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "7228bbfbe2ea097b3d980180f61bb0cc5ed5b59a",
+ "base_sha": "e38be841b157083454d764f601713c968b40b3db",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:2fb673a4-75b2-46a9-a8b4-df9f82669aac",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:windows-installer:C1-1:a3d04f57fdf0",
+   "coder:windows-installer:R1-1:ce8a3ea5d6f8",
+   "coder:windows-installer:S1-1:72dd9eb6b0d3",
+   "coder:windows-installer:T1:fba0ffab7ec6",
+   "coder:windows-installer:T2:70ce8cd3ec2d",
+   "coder:windows-installer:T3:677298599b92",
+   "coder:windows-installer:T4:378eafd9c249",
+   "coder:windows-installer:T5:8050363a6035",
+   "coder:windows-installer:T6:ad611f4b68f6"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d7468aa33c24d35c6dc20ab326206f09c7e2a9b8b37481fd5ea46d7ab5c0e126",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2745863782/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/pr2a1_ci.log 2>&1; echo EXIT=$? >> /tmp/pr2a1_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py -v 2>&1 | tail -25; ls apps/installer/internal/ | grep zz || echo \"probe dir cleaned\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "190c6703ee44ecde6aaed639f6432a02e54c53444b3eb15cd7a008b93a35faf6",
+   "output_tail": "\nFAILED (failures=1)\n--- FAIL: TestUninstallKeepsPreexistingUserFiles (0.00s)\n    probe_test.go:79: PROBE-HIT: 卸载删除了安装前就存在、安装器没有写入的用户文件 /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestUninstallKeepsPreexistingUserFiles3880442837/001/Documents/DeskLinkNotes/my-notes.txt: stat /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestUninstallKeepsPreexistingUserFiles3880442837/001/Documents/DeskLinkNotes/my-notes.txt: no such file or directory\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/installer/internal/zzreviewprobe\t0.381s\nFAIL\nprobe dir cleaned"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 284,
+   "description": "全新安装允许复用一个已存在且非空、名字以 DeskLink 开头的目录作为安装目录。卸载时却不按 desklink-install.json 记录的文件清单删除，而是对整个安装目录执行 RemoveAll，安装前就在目录里的用户文件会被永久删除（不进回收站）。根因有两处：setup.prepareInstallDir（apps/installer/internal/setup/steps.go:237）在非覆盖安装且目录已存在时直接返回 nil；ValidateInstallDir（apps/installer/internal/app/service.go:226）也不检查目录是否为空。用户选 D:\\DeskLink 或 D:\\Documents\\DeskLinkNotes 这类已有内容的目录时，归一化后原样使用（layout.go:115），卸载就会把整个目录清空。这违背 PRD 3.1 卸载只清理 DeskLink 自己内容的意图，属于不可逆的数据丢失。修复方案二选一：(1) 全新安装时拒绝已存在且非空的目录，ValidateInstallDir 与 setup.Run 都要拦截；(2) 卸载只删除标记文件清单里的文件和清空后的子目录，目录有清单外文件时列为残留。",
+   "evidence": "探测测试 verify_probe/test_probe_pr.py 实跑：在临时根目录下建 Documents/DeskLinkNotes/my-notes.txt，以该目录调用 layout.New，安装路径未被改写；setup.Run 成功，teardown.Run 结束后该文件不存在。输出：`probe_test.go:79: PROBE-HIT: 卸载删除了安装前就存在、安装器没有写入的用户文件 .../Documents/DeskLinkNotes/my-notes.txt: stat ...: no such file or directory`，`FAILED (failures=1)`。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/guides/windows-install.md",
+   "line": 67,
+   "description": "PRD 3.1 Windows 安装第 1 条要求下载页和 README 写明 SmartScreen \"更多信息 -> 仍要运行\" 的图文步骤。目前只有文字步骤，截图标为待补。",
+   "evidence": "docs/guides/windows-install.md:67 \"截图待真机补充：SmartScreen 拦截窗口、\\\"仍要运行\\\"按钮、UAC 提示、四步安装向导、卸载确认页。\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/setup.go",
+   "line": 187,
+   "description": "判断覆盖安装目录是否一致的逻辑写了两套：setup 用 isSameDir，app 用 isSameInstallDir/normalizeDirKey（apps/installer/internal/app/service.go:650）。两处规则一旦改得不一致，界面校验与引擎校验的结论就会不同。",
+   "evidence": "apps/installer/internal/setup/setup.go:187 `!isSameDir(existing.InstallDir, opts.Layout.InstallDir())`；apps/installer/internal/app/service.go:249 `!isSameInstallDir(existing.InstallDir, normalized)`，两者是各自实现的比较函数。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 1,
+   "description": "Windows 系统调用层的测试（SCM、防火墙 COM、注册表、IShellLinkW 快捷方式）带 windows 构建标签，make ci-local 在本机 macOS 上只对它做交叉编译与 go vet，没有实际运行。PRD 验收第 1、2 条（断网安装、卸载后 sc query 与防火墙规则清空）也没有真机证据。",
+   "evidence": "make ci-local 输出只有 `=== Windows 交叉编译 ===` 与 `=== Windows go vet ./apps/installer ===`，没有 Windows 下的 go test 记录。"
+  }
+ ],
+ "created_at": "2026-12-06T01:29:42Z"
+}
