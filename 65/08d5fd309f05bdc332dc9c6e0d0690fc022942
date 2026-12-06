@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "6508d5fd309f05bdc332dc9c6e0d0690fc022942",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:45a00e69-3e7b-4020-9cdc-332726da68c5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:macos-deploy:C1-1:4ade8bcf4988",
+   "coder:macos-deploy:R1-1:191cf1e35d50",
+   "coder:macos-deploy:R1-2:9be28fe034d6",
+   "coder:macos-deploy:R1-3:5b17cb08fc4c",
+   "coder:macos-deploy:R1-4:3c11aa78e7f3",
+   "coder:macos-deploy:R2-1:b4333a916ba2",
+   "coder:macos-deploy:S1-1:e7174ab77c7b",
+   "coder:macos-deploy:T1:75ad7c2f2e22",
+   "coder:macos-deploy:T2:1769c3201e83",
+   "coder:macos-deploy:T3:0dd4b0049695",
+   "coder:macos-deploy:T4:c4472e9295a7",
+   "coder:macos-deploy:T5:69fb9868a76a",
+   "coder:macos-deploy:T6:3de48760b92a"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "104e253ff4d5986351512615572bad673268cb1cb834d4f377667af40fd23199",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-439209756/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 1704708bef6e50d9ab4c627428c1630bf3be187d..6508d5fd309f05bdc332dc9c6e0d0690fc022942 | tail -80; git log --oneline 1704708bef6e50d9ab4c627428c1630bf3be187d..6508d5fd309f05bdc332dc9c6e0d0690fc022942 | head -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "420d02e280e513e46c5bbdeed729beaae183f33b707f8b17639d65461558f3f9",
+   "output_tail": "47a799d merge: T2 host-service 应用包删除监视、60 秒判定与清理执行器\nf8c5db5 feat(desktop): 前端接入 macOS 部署步骤、真实权限引导与启动检查\n1769c32 test(host-service): 补充 appwatch 与 cleanup 的边界分支测试\n8b300df feat(host-service): 新增应用包删除监视 appwatch 与卸载清理执行器 cleanup\n4946afa merge: T4 desktop Go 侧部署与权限服务（部署状态、管理员授权部署、TCC 检测、打开系统设置、更新后重新授权判定）\nc4472e9 feat(desktop): 新增 macOS 部署与权限服务 setup\n665d307 merge: T1 core/macdeploy：macOS 部署布局、plist 生成、部署状态查询、安装记录与暂停监视标记\n75ad7c2 feat(core): 新增 macOS 部署包 macdeploy 与版本包 version"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/_review-pr-review-5-a1 && make ci-local > /tmp/ci-local-review5.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review5.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/_review-pr-review-5-a1 && git log --format='%H %an <%ae>%n%B' 1704708bef6e50d9ab4c627428c1630bf3be187d..6508d5fd309f05bdc332dc9c6e0d0690fc022942 | grep -in \"co-authored\\|claude\\|anthropic\\|openai\\|codex\\|generated\" | head; git log --format='%an %ae' 1704708bef6e50d9ab4c627428c1630bf3be187d..6508d5fd309f05bdc332dc9c6e0d0690fc022942 | sort | uniq -c",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy/_review-pr-review-5-a1 && python3 verify_probe/test_probe_pr.py -v 2>&1 | grep -E \"PROBE|ok|FAIL|PASS|Error|error\" | head -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 103,
+   "description": "问题描述：应用包删除监视 startAppWatch 只在 tailnet 节点 Start、接口服务启动、WatchState 订阅全部成功后才启动。存在的隐患：PRD 3.1 macOS 卸载第 1 条要求服务每次启动时都检查一次应用包；只要 tsnet 启动失败（例如状态文件损坏、端口被占），服务每次启动都会提前返回，launchd KeepAlive 反复重启，但删除检查永远不会执行，应用删除后的服务与数据会一直残留。解决方案：把 startAppWatch 移到 createTailnetNode/node.Start 之前（或在 Run 失败路径上仍独立运行监视），让清理不依赖 tailnet 是否可用。",
+   "evidence": "探测测试 verify_probe/test_probe_pr.py::test_daemon_probe 实跑输出：`PROBE run error=启动 tailnet 节点失败: tsnet 启动失败 appWatchRunCount=0`；daemon.go:77 `if err := node.Start(ctx); err != nil { return ... }` 位于 daemon.go:103 `startAppWatch(...)` 之前。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/deploy/install.go",
+   "line": 104,
+   "description": "问题描述：Install 先 bootoutServices 卸载正在运行的两个服务，再复制服务程序、Sunshine、写 plist；其后任何一步失败都直接返回，不重新加载旧服务。存在的隐患：在\"后台服务需要更新\"的覆盖部署路径上，一次复制失败（磁盘满、源文件读失败）就会让原本正常运行的旧服务停止，本机无法被控，直到用户再次部署成功。docs/decisions.md 只说明 Sunshine 载荷检查前置，没有覆盖其余失败点。解决方案：失败时尝试对已有 plist 执行 launchctl bootstrap 恢复旧服务，或把复制与写入前移到 bootout 之前（写临时文件，bootout 后再 rename）。",
+   "evidence": "探测测试 test_deploy_probe::TestProbeInstallFailureAfterBootoutLeavesServicesUnloaded 实跑输出：`PROBE err=部署失败: 复制服务程序失败: ... no such file or directory bootout=2 bootstrap=0`。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/components/ReauthDialog/index.vue",
+   "line": 18,
+   "description": "问题描述：更新后重新授权弹窗文案只写\"之前的屏幕录制授权失效\"，\"去授权\"按钮固定打开 screen-recording 页面（openSettings 调用 openPermissionSettings(\"screen-recording\")）。存在的隐患：PRD 3.2 要求更新后检测两项权限并引导重新授权；只有辅助功能失效时，用户会被带到屏幕录制页，找不到需要处理的条目，弹窗在焦点回来后也不会关闭。解决方案：按 permissionStatus 中实际为 missing 的项分别显示文案与按钮，或同时提供两个权限页的入口。",
+   "evidence": "ReauthDialog/index.vue:18 `DeskLink 更新后，系统会让之前的屏幕录制授权失效`；ReauthDialog/index.vue:91-93 `function openSettings(): void { openPermissionSettings(\"screen-recording\"); }`；judgeReauth 用两项权限是否都满足来决定 isReauthRequired（apps/desktop/internal/setup/reauth.go:118-134）。"
+  }
+ ],
+ "created_at": "2026-12-06T18:07:11Z"
+}
