@@ -18,7 +18,7 @@ apps/installer/internal/winsys/
   service_windows.go        服务控制管理器操作
   firewall_windows.go       防火墙规则（HNetCfg.FwPolicy2 COM）
   registry_windows.go       卸载项注册表
-  shortcut_windows.go       快捷方式（WScript.Shell COM）
+  shortcut_windows.go       快捷方式（IShellLinkW + IPersistFile）
   process_windows.go        进程枚举与结束
   elevation_windows.go      提权检测、提权重启、普通权限启动
   winsys_test.go            跨平台测试
@@ -143,7 +143,7 @@ Add 同名规则存在时先删除再添加，成功返回 nil；ListNames 返�
 Read 键不存在时第二个返回值为 false 且无错误；Delete 键不存在返回 nil；键名或显示名不合法时返回中文错误，不触碰注册表。
 
 ## 快捷方式（ShortcutController）
-Create 先创建父目录，再用 `WScript.Shell` 的 `CreateShortcut` 写入目标、参数、工作目录、图标与描述（空值不设置）并保存，同路径已有快捷方式时覆盖。Delete 删除文件，不存在返回 nil。
+Create 先创建父目录，再用 `IShellLinkW` 写入目标、参数、工作目录、图标与描述（空值不设置，图标位置 "路径,索引" 拆开传给 SetIconLocation），经 `IPersistFile.Save` 保存，同路径已有快捷方式时覆盖。不用 WScript.Shell 的原因：它保存时按 ANSI 代码页转换路径，非中文系统下含中文的文件名与目录保存失败。Delete 删除文件，不存在返回 nil。
 
 ## 进程（ProcessController）
 `TerminateUnderDir(ctx, dir)` 用 Toolhelp 快照枚举进程，读取每个进程的映像路径，只结束位于 `dir` 之下的进程，排除调用方自身，并等待进程真正退出（最多 5 秒）。某个进程无法打开或无法结束时继续处理其余进程，已结束的进程照常返回，失败原因用 `errors.Join` 汇总返回。路径比较由 `IsPathUnderDir` 完成：不区分大小写，同时接受正反斜杠，`dir` 自身与同名前缀的兄弟目录（如 `DeskLink2`）都不匹配。
