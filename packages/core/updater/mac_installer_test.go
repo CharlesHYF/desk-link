@@ -67,7 +67,7 @@ func TestMacInstallerReplacesBundleAndRelaunches(t *testing.T) {
 	scriptText := script.args[1]
 	assert.True(t, strings.HasSuffix(scriptText, `" with administrator privileges`))
 	assert.Contains(t, scriptText, "/Library/PrivilegedHelperTools/com.desklink.core")
-	assert.Contains(t, scriptText, filepath.Join(mountPoint, "DeskLink.app"))
+	assert.Contains(t, scriptText, escapeAppleScriptString(filepath.Join(mountPoint, "DeskLink.app")))
 
 	pauseIndex := strings.Index(scriptText, "pause-watch")
 	replaceIndex := strings.Index(scriptText, `mv \"$BUNDLE\" \"$BACKUP\"`)
@@ -88,6 +88,16 @@ func TestMacInstallerQuotesPathsWithSpacesAndQuotes(t *testing.T) {
 	assert.Contains(t, script, `BUNDLE='/Applications/Desk Link.app'`)
 	assert.Contains(t, script, `SOURCE='/Volumes/mount \"x\"/DeskLink.app'`)
 	assert.NotContains(t, script, "\n", "换行必须转义，整条脚本是一个 AppleScript 字符串")
+}
+
+func TestMacInstallerEscapesBackslashesInWindowsStylePaths(t *testing.T) {
+	sourceBundle := `C:\Users\RUNNER~1\AppData\Local\Temp\mount\DeskLink.app`
+
+	script := buildReplaceScript("/Library/PrivilegedHelperTools/com.desklink.core", testBundlePath, sourceBundle)
+
+	assert.Contains(t, script, escapeAppleScriptString(sourceBundle))
+	assert.NotContains(t, script, sourceBundle, "反斜杠必须转义为双反斜杠")
+	assert.Contains(t, script, `SOURCE='C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mount\\DeskLink.app'`)
 }
 
 func TestMacInstallerRefusesBundleOutsideApplications(t *testing.T) {
