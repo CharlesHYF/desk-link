@@ -1,0 +1,245 @@
+# macOS 部署模块（macdeploy）
+> 模块职责：描述 DeskLink 在 macOS 上的部署文件布局，生成两个 LaunchDaemon 的 plist，查询部署状态，保存安装记录与暂停监视标记
+> 负责人：Claude Sonnet 5.5
+> 所属应用：packages/core（共享库，被 host-service 与 desktop 同时引用）
+> 关联表：无
+> 关联服务：desktop 部署页调用 NewLayout、QueryStatus；host-service internal/deploy 调用 BuildCorePlist、BuildSunshinePlist、WriteInstallRecord、RemovePauseMarker、WritePauseMarker、IsServiceNotLoaded、ValidateOwnedPath；internal/appwatch 调用 ReadInstallRecord、WriteInstallRecord、IsWatchPaused；internal/cleanup 调用 ValidateOwnedPath、IsServiceNotLoaded
+> 需求来源：docs/prd.md 3.0 服务表、3.1 macOS 安装与卸载
+
+## 总览
+```ascii
++----------------------------------------+     +------------+
+| desktop (internal/setup)               | --> |            |
+| NewLayout, QueryStatus                 |     |            |
++----------------------------------------+     |            |
+                                               |            |
++----------------------------------------+     |            |
+| host-service internal/deploy           |     |            |
+| BuildCorePlist, BuildSunshinePlist,    | --> |            |
+| WriteInstallRecord, RemovePauseMarker, |     |            |
+| WritePauseMarker, IsServiceNotLoaded,  |     |            |
+| ValidateOwnedPath                      |     |            |
++----------------------------------------+     | macdeploy  |
+                                               |            |
++----------------------------------------+     |            |
+| host-service internal/appwatch         |     |            |
+| ReadInstallRecord, WriteInstallRecord, |     |            |
+| IsWatchPaused                          | --> |            |
++----------------------------------------+     |            |
+                                               |            |
++----------------------------------------+     |            |
+| host-service internal/cleanup          |     |            |
+| ValidateOwnedPath, IsServiceNotLoaded  | --> |            |
++----------------------------------------+     +------------+
+```
+
+- 本包是纯 Go，不引用 tailscale 相关包，desktop 可以直接引用。
+- 本包只生成内容与读写 DeskLink 自己的文件，不执行 launchctl load 或提权复制，desktop 只通过 osascript 以管理员权限调用 desk-link install，复制文件、写 plist 与 launchctl 加载由 host-service 完成。
+- 版本号来自同级包 `packages/core/version`，`Makefile` 的 build 目标用 `-ldflags "-X .../version.Version=$(VERSION)"` 注入，`VERSION` 缺省取 `git describe --tags --always --dirty`，取不到为 `0.0.0-dev`。
+
+## 常量与错误
+| 名称 | 值或含义 |
+| --- | --- |
+| `CoreLabel` | `com.desklink.core`，desk-link 服务的 LaunchDaemon 标签 |
+| `SunshineLabel` | `com.desklink.sunshine`，Sunshine 服务的标签 |
+| `AppBundleID` | `com.desklink.app`，应用标识 |
+| `PrivacyLabel` | `com.desklink.privacy`，防窥辅助程序预留标签，清理时处理 |
+| `ErrPathInvalid` | 路径不是 DeskLink 自己的路径，或部署根目录不是绝对路径 |
+| `ErrNotDeployed` | 后台服务未部署，供调用方使用 |
+| `ErrRecordMissing` | 安装记录文件不存在 |
+
+## 部署布局
+### 功能描述
+`NewLayout(root)` 返回各部署文件的绝对路径。root 为空表示系统根 `/`，测试传临时目录。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 包 | `github.com/CharlesHYF/desk-link/packages/core/macdeploy` |
+| 函数 | `func NewLayout(root string) (Layout, error)` |
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| root | string | 否 | 为空表示 `/`；非空必须是绝对路径 | 只在测试中使用非空值 |
+
+### 返回
+| 方法 | 路径（相对 root） |
+| --- | --- |
+| HelperBinary | `/Library/PrivilegedHelperTools/com.desklink.core` |
+| CorePlist | `/Library/LaunchDaemons/com.desklink.core.plist` |
+| SunshinePlist | `/Library/LaunchDaemons/com.desklink.sunshine.plist` |
+| DataDir | `/Library/Application Support/DeskLink` |
+| SunshineBinDir | `<DataDir>/bin` |
+| SunshineBinary | `<DataDir>/bin/sunshine` |
+| SunshineConfigDir | `<DataDir>/sunshine` |
+| SunshineConfigFile | `<DataDir>/sunshine/sunshine.conf` |
+| LogDir | `/Library/Logs/DeskLink` |
+| InstallRecordFile | `<DataDir>/install.json` |
+| PauseMarkerFile | `<DataDir>/watch-pause.json` |
+| UserDataPaths(home) | `<home>/Library/Application Support/DeskLink`、`<home>/Library/Caches/com.desklink.app`、`<home>/Library/Logs/DeskLink`、`<home>/Library/Preferences/com.desklink.app.plist`，不加 root 前缀 |
+| SystemPath(path) | 把带 root 的路径还原为系统根下的路径，plist 内容使用 |
+
+部署后的文件布局（路径相对 root，括号内为 Layout 方法名）：
+
+```ascii
+<root>/
+ +-- Library/
+      +-- PrivilegedHelperTools/
+      |    +-- com.desklink.core              HelperBinary，desk-link 服务程序，应用包外
+      |
+      +-- LaunchDaemons/
+      |    +-- com.desklink.core.plist        CorePlist
+      |    +-- com.desklink.sunshine.plist    SunshinePlist
+      |
+      +-- Application Support/DeskLink/       DataDir
+      |    +-- bin/sunshine                   SunshineBinDir 与 SunshineBinary
+      |    +-- sunshine/sunshine.conf         SunshineConfigDir 与 SunshineConfigFile
+      |    +-- install.json                   InstallRecordFile，应用包路径与版本
+      |    +-- watch-pause.json               PauseMarkerFile，更新期间的暂停标记
+      |
+      +-- Logs/DeskLink/                      LogDir，core.log 与 sunshine.log
+
+<home>/Library/                               UserDataPaths(home)，不加 root 前缀
+ +-- Application Support/DeskLink
+ +-- Caches/com.desklink.app
+ +-- Logs/DeskLink
+ +-- Preferences/com.desklink.app.plist
+```
+
+图注：DeskLink.app 本身不在 Layout 内，路径由 `install.json` 的 `appBundlePath` 记录。
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrPathInvalid` | root 是相对路径 | 调用方修正，不继续 |
+
+## 自有路径校验
+### 功能描述
+`ValidateOwnedPath(path)` 供清理逻辑在删除前调用，保证只删除名字明确属于 DeskLink 的路径。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 |
+| --- | --- | --- | --- |
+| path | string | 是 | 绝对路径；任何一段都不是 `..`；至少一段以 `desklink` 或 `com.desklink` 开头（不区分大小写） |
+
+### 返回
+通过返回 nil，否则返回包装了 `ErrPathInvalid` 的错误。`/Library/Application Support`、`/Applications/Sunshine.app` 与含 `..` 的路径都被拒绝。
+
+## 生成 plist
+### 功能描述
+`BuildCorePlist(layout)` 与 `BuildSunshinePlist(layout)` 返回 XML plist 内容，字符串值经 `encoding/xml` 转义。plist 内路径一律是系统根下的路径，不含测试 root 前缀。
+
+### 返回
+| 键 | core | sunshine |
+| --- | --- | --- |
+| Label | `com.desklink.core` | `com.desklink.sunshine` |
+| ProgramArguments | `[HelperBinary, "run"]` | `[SunshineBinary, SunshineConfigFile]` |
+| RunAtLoad / KeepAlive | true / true | true / true |
+| WorkingDirectory | 不写 | SunshineConfigDir |
+| StandardOutPath / StandardErrorPath | `<LogDir>/core.log` | `<LogDir>/sunshine.log` |
+
+### 异常与错误码
+内容含 XML 不允许的字符时返回错误，不生成残缺内容。
+
+## 查询部署状态
+### 功能描述
+`QueryStatus(ctx, layout, runner, expectedVersion)` 判断后台服务的部署状态，供启动时的部署页决定显示什么。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 函数 | `func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expectedVersion string) (DeployStatus, error)` |
+| 返回 | `DeployStatus{State, ServiceVersion, HasResidue}` |
+
+### 状态
+| State | 条件 |
+| --- | --- |
+| `unsupported` | 当前系统不是 darwin |
+| `not-deployed` | HelperBinary 或任一必需 plist 缺失；此时 DataDir 或 LogDir 存在则 HasResidue 为 true |
+| `outdated` | 执行 `<HelperBinary> version` 失败，或输出首行去空白后与 expectedVersion 不同 |
+| `stopped` | 版本一致，但 `launchctl print system/<label>` 对任一必需 label 非零退出 |
+| `ready` | 以上都不满足 |
+
+查询前先用 `ReadInstallRecord` 读取安装记录：读取成功且 `isSunshineSkipped` 为 true 时，必需文件只有 HelperBinary 与 CorePlist，只检查 CoreLabel，不检查 Sunshine plist 与 `system/com.desklink.sunshine`。记录缺失（`ErrRecordMissing`）、读取或解析失败、`isSunshineSkipped` 为 false 时，仍严格要求两个 plist 与两个 label；读取记录失败不会让 `QueryStatus` 返回 error。
+
+### 业务流程
+```ascii
++----------+  否   +----------------+
+| darwin ? | ----> | unsupported    |
++----------+       +----------------+
+     | 是
+     v
++----------------+  缺失  +----------------------+
+| 程序与 plist   | -----> | not-deployed(+残留)  |
++----------------+        +----------------------+
+     | 齐全
+     v
++----------------+  失败或不同  +----------+
+| helper version | -----------> | outdated |
++----------------+              +----------+
+     | 一致
+     v
++----------------+  非零  +---------+
+| launchctl 两个 | -----> | stopped |
++----------------+        +---------+
+     | 都成功
+     v
+   ready
+```
+
+### launchctl 权限
+2026-12-05 在 macOS 26（Darwin 25.5.0）用普通用户（uid 501）实测：`launchctl print system/<label>` 对已加载的系统服务退出码 0，对未加载的服务退出码 113 并输出 `Could not find service`，不会因权限被拒。因此直接使用 `launchctl print`，不需要回退到 `launchctl list`。详见 `docs/notes.md`。`print` 只能区分"已加载"与"未加载"，不检查进程是否在运行。
+
+### 异常与错误码
+| 情况 | 处理方式 |
+| --- | --- |
+| 执行 helper 失败 | 返回 `outdated` 状态，不返回 error |
+| 检查文件时遇到不存在以外的错误（如权限不足） | 返回 error |
+
+## 命令执行
+`CommandRunner` 接口的 exec 实现 `ExecRunner`：非零退出返回 `*ExitError`（含命令名、退出码、stderr 前 256 字节摘要），其他失败的错误信息同样带 stderr 摘要。
+
+`IsServiceNotLoaded(err error) bool` 判断 `launchctl bootout` 的错误是否表示服务未加载，deploy 与 cleanup 共用这一条规则：
+
+| 条件 | 结果 |
+| --- | --- |
+| 错误链中有 `*ExitError` 且退出码为 3、5 或 113 | true |
+| `*ExitError` 的 stderr 含 Could not find 或 No such process | true |
+| 其他 `*ExitError`、非 `*ExitError` 的错误、nil | false |
+
+## 安装记录
+### 功能描述
+部署时保存 DeskLink.app 的路径与版本，服务据此监视应用包。文件为 `install.json`，权限 0644。
+
+### 接口信息
+| 函数 | 说明 |
+| --- | --- |
+| `ReadInstallRecord(layout) (InstallRecord, error)` | 读取；文件不存在返回 `ErrRecordMissing`，内容损坏返回解析错误 |
+| `WriteInstallRecord(layout, record) error` | 先写同目录临时文件再 rename 覆盖，自动创建 DataDir |
+
+### 返回
+JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt`（RFC3339 时间）、`isSunshineSkipped`（bool，可选）。
+
+`isSunshineSkipped` 为 true 表示部署时有意跳过 Sunshine（`install --allow-missing-sunshine` 且应用包缺少 Sunshine 程序），为 false 时不写入该字段；旧记录没有该字段，读取为 false，状态查询保持严格检查。appwatch 更新监视路径时整条读改写，该字段自动保留。
+
+## 暂停监视标记
+### 功能描述
+应用自我更新替换应用包前，写入暂停标记，服务在标记有效期内不把应用包消失判定为删除（prd 3.1 macOS 卸载第 8 条）。文件为 `watch-pause.json`，内容 `{"until":"<RFC3339>"}`。
+
+### 接口信息
+| 函数 | 说明 |
+| --- | --- |
+| `WritePauseMarker(layout, duration, now) error` | 写入 `now+duration`；duration 超过 `MaxPauseDuration`（30 分钟）截断；不大于 0 返回错误且不写文件 |
+| `RemovePauseMarker(layout) error` | 更新完成后删除；文件不存在不报错 |
+| `IsWatchPaused(layout, now) (bool, error)` | 文件不存在或已过期返回 false；内容损坏或缺 until 返回 false 与包装错误 |
+
+### 业务流程
+1. 应用更新前调用 `WritePauseMarker`，最长 30 分钟。
+2. 服务每次检查应用包前调用 `IsWatchPaused`，为 true 则跳过本次判定。
+3. 替换完成后调用 `RemovePauseMarker`；应用异常退出时标记到期自动失效。
+
+### 异常与错误码
+| 情况 | 处理方式 |
+| --- | --- |
+| 标记损坏 | `IsWatchPaused` 返回 false 与错误，调用方记录日志后按未暂停处理 |

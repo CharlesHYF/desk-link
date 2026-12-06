@@ -1,19 +1,55 @@
 /**
- * 界面数据源的唯一入口，桌面数据当前指向模拟数据，安装器在 Wails 窗口内使用真实服务
+ * 界面数据源、部署权限数据源与安装器数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
- * 修改日期：2026-12-05
+ * 修改日期：2026-12-06
  */
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
-import { mockDeskDataSource, mockInstallerDataSource } from "@/services/modules/mock";
+import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource } from "@/services/modules/mock";
+import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
 	DeskDataSource,
+	DeskSetupSource,
 	InstallerDataSource,
 	InstallerUnsubscribe,
 	InstallReqVO,
+	OpenPermissionSettingsReqVO,
 	UninstallReqVO,
 	ValidateInstallDirReqVO,
 } from "@/types";
+
+interface WebviewMessageBridge {
+	chrome?: {
+		webview?: unknown;
+	};
+	webkit?: {
+		messageHandlers?: {
+			external?: unknown;
+		};
+	};
+}
+
+/**
+ * 判断当前页面是否运行在 Wails 窗口中，每次调用时重新检测
+ * macOS 的 window._wails 在页面加载完成后才注入，所以同时检测 WebView 在页面脚本执行前就存在的消息通道
+ */
+function isWailsRuntime(): boolean {
+	if (typeof window === "undefined") {
+		return false;
+	}
+
+	if ("_wails" in window) {
+		return true;
+	}
+
+	const bridge = window as unknown as WebviewMessageBridge;
+
+	return bridge.webkit?.messageHandlers?.external !== undefined || bridge.chrome?.webview !== undefined;
+}
+
+function selectSetupSource(): DeskSetupSource {
+	return isWailsRuntime() ? wailsDeskSetupSource : mockDeskSetupSource;
+}
 
 /**
  * 每次调用时才选择安装器数据源，因为 Wails 窗口在页面脚本之后才注入 environment
@@ -59,6 +95,28 @@ function subscribeWhenResolved(subscribe: (dataSource: InstallerDataSource) => I
 }
 
 export const deskDataSource: DeskDataSource = mockDeskDataSource;
+
+export const deskSetupSource: DeskSetupSource = {
+	getDeployStatus() {
+		return selectSetupSource().getDeployStatus();
+	},
+
+	deploy() {
+		return selectSetupSource().deploy();
+	},
+
+	getPermissionStatus() {
+		return selectSetupSource().getPermissionStatus();
+	},
+
+	openPermissionSettings(request: OpenPermissionSettingsReqVO) {
+		return selectSetupSource().openPermissionSettings(request);
+	},
+
+	acknowledgeReauth() {
+		return selectSetupSource().acknowledgeReauth();
+	},
+};
 
 export const installerDataSource: InstallerDataSource = {
 	async getInstallInfo() {

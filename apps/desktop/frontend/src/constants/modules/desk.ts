@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { ICONS } from "@/utils/icons";
 
@@ -328,25 +328,35 @@ export const SETTINGS_NAV_GROUPS: SideGroup[] = [
 
 export const ONBOARDING_STEPS = [
 	{
+		key: "welcome",
 		title: "欢迎",
 	},
 
 	{
-		title: "登录",
+		key: "deploy",
+		title: "部署",
 	},
 
 	{
+		key: "permission",
 		title: "系统权限",
 	},
 
 	{
-		title: "被控设置",
+		key: "login",
+		title: "登录",
 	},
 
 	{
+		key: "host",
+		title: "允许被控",
+	},
+
+	{
+		key: "done",
 		title: "完成",
 	},
-];
+] as const;
 
 export const INSTALLER_STEPS = [
 	{

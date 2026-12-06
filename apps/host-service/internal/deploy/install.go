@@ -1,0 +1,566 @@
+// 把 DeskLink 后台服务与 Sunshine 部署为 macOS LaunchDaemon
+// 创建日期：2026-12-06
+// 修改日期：2026-12-06
+
+package deploy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
+	"github.com/CharlesHYF/desk-link/packages/core/version"
+)
+
+const (
+	// volumesPrefix 是挂载卷路径前缀，从 DMG 直接运行时应用包位于此处。
+	volumesPrefix = "/Volumes/"
+
+	// translocationSegment 是系统随机转移路径的特征片段，隔离属性未清除的应用会被放到这里。
+	translocationSegment = "/AppTranslocation/"
+
+	// appBundleSuffix 是应用包目录名后缀。
+	appBundleSuffix = ".app"
+
+	// sunshinePayloadRelativePath 是 Sunshine 程序目录在应用包内的相对路径。
+	sunshinePayloadRelativePath = "Contents/Resources/sunshine"
+
+	// helperFileMode 是服务程序的权限。
+	helperFileMode = 0o755
+
+	// plistFileMode 是 LaunchDaemon plist 的权限，launchd 要求 root 所有且他人不可写。
+	plistFileMode = 0o644
+
+	// directoryMode 是新建目录的权限。
+	directoryMode = 0o755
+)
+
+// ErrBundleNotInstalled 表示应用包不在稳定位置，从 DMG 或随机转移路径运行时拒绝部署。
+var ErrBundleNotInstalled = errors.New("请先把 DeskLink 拖进'应用程序'再打开")
+
+// ErrBundleInvalid 表示应用包路径或标识不符合要求。
+var ErrBundleInvalid = errors.New("应用包无效")
+
+// ErrSunshinePayloadMissing 表示应用包内缺少 Sunshine 程序目录。
+var ErrSunshinePayloadMissing = errors.New("应用包缺少 Sunshine 程序")
+
+// InstallOptions 是部署流程的依赖与参数。
+type InstallOptions struct {
+	Layout macdeploy.Layout
+	Runner macdeploy.CommandRunner
+	// Logger 为 nil 时丢弃日志。
+	Logger *slog.Logger
+	// AppBundlePath 是 DeskLink.app 的绝对路径。
+	AppBundlePath string
+	// HelperSource 是待复制的服务程序，为空时取当前可执行文件。
+	HelperSource string
+	// IsSunshineOptional 为 true 时应用包缺少 Sunshine 程序则跳过 Sunshine 部署。
+	IsSunshineOptional bool
+	// Now 为 nil 时使用系统时间。
+	Now func() time.Time
+	// ChangeOwner 把文件改为 root:wheel，为 nil 时调用 os.Chown，测试传入假实现。
+	ChangeOwner func(path string) error
+}
+
+// installer 保存一次部署补全后的依赖，非并发安全。
+type installer struct {
+	options     InstallOptions
+	runner      macdeploy.CommandRunner
+	logger      *slog.Logger
+	now         func() time.Time
+	changeOwner func(path string) error
+}
+
+// Install 校验应用包后部署服务程序、Sunshine、plist 与安装记录并加载服务，覆盖安装走同一流程。
+// 任一步失败立即返回错误，已复制的新文件保留，下次部署覆盖。
+func Install(ctx context.Context, options InstallOptions) error {
+	current, err := newInstaller(options)
+	if err != nil {
+		return err
+	}
+
+	err = current.validateAppBundle()
+	if err != nil {
+		return err
+	}
+
+	sunshineSource := filepath.Join(options.AppBundlePath, sunshinePayloadRelativePath)
+
+	hasSunshine, err := current.checkSunshinePayload(sunshineSource)
+	if err != nil {
+		return err
+	}
+
+	err = current.cleanResidue(ctx)
+	if err != nil {
+		return err
+	}
+
+	err = current.bootoutServices(ctx)
+	if err != nil {
+		return err
+	}
+
+	err = current.installHelper()
+	if err != nil {
+		return err
+	}
+
+	if hasSunshine {
+		err = current.installSunshine(sunshineSource)
+		if err != nil {
+			return err
+		}
+	}
+
+	err = current.createDirectories()
+	if err != nil {
+		return err
+	}
+
+	err = current.writePlists(hasSunshine)
+	if err != nil {
+		return err
+	}
+
+	err = current.recordInstall(hasSunshine)
+	if err != nil {
+		return err
+	}
+
+	return current.bootstrapServices(ctx, hasSunshine)
+}
+
+// newInstaller 校验必填项并补全默认依赖。
+func newInstaller(options InstallOptions) (*installer, error) {
+	if options.Layout.Root() == "" {
+		return nil, errors.New("部署失败: 缺少部署布局")
+	}
+
+	runner := options.Runner
+	if runner == nil {
+		runner = macdeploy.ExecRunner{}
+	}
+
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
+
+	changeOwner := options.ChangeOwner
+	if changeOwner == nil {
+		changeOwner = changeOwnerToRoot
+	}
+
+	if options.HelperSource == "" {
+		executablePath, err := os.Executable()
+		if err != nil {
+			return nil, fmt.Errorf("部署失败: 获取当前服务程序路径失败: %w", err)
+		}
+
+		options.HelperSource = executablePath
+	}
+
+	return &installer{
+		options:     options,
+		runner:      runner,
+		logger:      logger,
+		now:         now,
+		changeOwner: changeOwner,
+	}, nil
+}
+
+// validateAppBundle 校验应用包路径为稳定的绝对 .app 路径且 CFBundleIdentifier 为 com.desklink.app。
+func (current *installer) validateAppBundle() error {
+	appBundlePath := current.options.AppBundlePath
+
+	if !filepath.IsAbs(appBundlePath) {
+		return fmt.Errorf("部署失败: 应用包路径不是绝对路径 %q: %w", appBundlePath, ErrBundleInvalid)
+	}
+
+	if !strings.HasSuffix(appBundlePath, appBundleSuffix) {
+		return fmt.Errorf("部署失败: 应用包路径不以 .app 结尾 %q: %w", appBundlePath, ErrBundleInvalid)
+	}
+
+	if strings.HasPrefix(appBundlePath, volumesPrefix) || strings.Contains(appBundlePath, translocationSegment) {
+		return fmt.Errorf("部署失败: 应用包位于 %q: %w", appBundlePath, ErrBundleNotInstalled)
+	}
+
+	identifier, err := appwatch.ReadBundleIdentifier(appBundlePath)
+	if err != nil {
+		return fmt.Errorf("部署失败: 读取应用包标识失败: %w", err)
+	}
+
+	if identifier != macdeploy.AppBundleID {
+		return fmt.Errorf("部署失败: 应用包标识为 %q，应为 %q: %w", identifier, macdeploy.AppBundleID, ErrBundleInvalid)
+	}
+
+	return nil
+}
+
+// checkSunshinePayload 检查应用包内的 Sunshine 目录；缺失且允许跳过时返回 false 并记警告。
+func (current *installer) checkSunshinePayload(sunshineSource string) (bool, error) {
+	info, err := os.Stat(sunshineSource)
+	if err == nil && info.IsDir() {
+		return true, nil
+	}
+
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("部署失败: 检查 Sunshine 程序目录失败: %w", err)
+	}
+
+	if !current.options.IsSunshineOptional {
+		return false, fmt.Errorf("部署失败: %s 不存在: %w", sunshineSource, ErrSunshinePayloadMissing)
+	}
+
+	current.logger.Warn("应用包缺少 Sunshine 程序，已跳过 Sunshine 部署", "path", sunshineSource)
+
+	return false, nil
+}
+
+// cleanResidue 在服务程序或 plist 缺失而数据或日志目录仍在时清理旧残留，清理失败只记警告。
+func (current *installer) cleanResidue(ctx context.Context) error {
+	layout := current.options.Layout
+
+	isHelperMissing, err := checkPathMissing(layout.HelperBinary())
+	if err != nil {
+		return fmt.Errorf("部署失败: 检查服务程序失败: %w", err)
+	}
+
+	isPlistMissing, err := checkPathMissing(layout.CorePlist())
+	if err != nil {
+		return fmt.Errorf("部署失败: 检查服务 plist 失败: %w", err)
+	}
+
+	if !isHelperMissing && !isPlistMissing {
+		return nil
+	}
+
+	isDataDirPresent, err := checkPathPresent(layout.DataDir())
+	if err != nil {
+		return fmt.Errorf("部署失败: 检查数据目录失败: %w", err)
+	}
+
+	isLogDirPresent, err := checkPathPresent(layout.LogDir())
+	if err != nil {
+		return fmt.Errorf("部署失败: 检查日志目录失败: %w", err)
+	}
+
+	if !isDataDirPresent && !isLogDirPresent {
+		return nil
+	}
+
+	current.logger.Info("检测到旧残留，先执行清理")
+
+	report := cleanup.Run(ctx, cleanup.Options{
+		Layout:        layout,
+		Runner:        current.runner,
+		Logger:        current.logger,
+		IsResidueMode: true,
+	})
+
+	for _, failure := range report.FailedSteps {
+		current.logger.Warn("清理旧残留的步骤失败", "step", failure.Step, "error", failure.Err)
+	}
+
+	return nil
+}
+
+// bootoutServices 卸载两个已加载的服务，未加载视为成功。
+func (current *installer) bootoutServices(ctx context.Context) error {
+	labels := []string{macdeploy.SunshineLabel, macdeploy.CoreLabel}
+
+	for _, label := range labels {
+		_, err := current.runner.Run(ctx, "launchctl", "bootout", "system/"+label)
+		if err == nil || macdeploy.IsServiceNotLoaded(err) {
+			continue
+		}
+
+		return fmt.Errorf("部署失败: 卸载旧服务 %s 失败: %w", label, err)
+	}
+
+	return nil
+}
+
+// installHelper 把服务程序复制到固定安装路径。
+func (current *installer) installHelper() error {
+	helperPath := current.options.Layout.HelperBinary()
+
+	err := current.copyFileAtomic(current.options.HelperSource, helperPath, helperFileMode)
+	if err != nil {
+		return fmt.Errorf("部署失败: 复制服务程序失败: %w", err)
+	}
+
+	return nil
+}
+
+// installSunshine 删除旧的 Sunshine 程序目录后复制应用包内的新目录。
+func (current *installer) installSunshine(sunshineSource string) error {
+	targetDir := current.options.Layout.SunshineBinDir()
+
+	err := macdeploy.ValidateOwnedPath(targetDir)
+	if err != nil {
+		return fmt.Errorf("部署失败: Sunshine 程序目录不合法: %w", err)
+	}
+
+	err = os.RemoveAll(targetDir)
+	if err != nil {
+		return fmt.Errorf("部署失败: 删除旧 Sunshine 程序目录失败: %w", err)
+	}
+
+	err = copyDirectory(sunshineSource, targetDir)
+	if err != nil {
+		return fmt.Errorf("部署失败: 复制 Sunshine 程序目录失败: %w", err)
+	}
+
+	return nil
+}
+
+// createDirectories 创建日志目录与 Sunshine 配置目录。
+func (current *installer) createDirectories() error {
+	layout := current.options.Layout
+	directories := []string{layout.LogDir(), layout.SunshineConfigDir()}
+
+	for _, directory := range directories {
+		err := os.MkdirAll(directory, directoryMode)
+		if err != nil {
+			return fmt.Errorf("部署失败: 创建目录 %s 失败: %w", directory, err)
+		}
+	}
+
+	return nil
+}
+
+// writePlists 写入 desk-link 与 Sunshine 的 plist，没有 Sunshine 时只写 desk-link。
+func (current *installer) writePlists(hasSunshine bool) error {
+	layout := current.options.Layout
+
+	corePlist, err := macdeploy.BuildCorePlist(layout)
+	if err != nil {
+		return fmt.Errorf("部署失败: %w", err)
+	}
+
+	err = current.writeFileAtomic(layout.CorePlist(), corePlist, plistFileMode)
+	if err != nil {
+		return fmt.Errorf("部署失败: 写入服务 plist 失败: %w", err)
+	}
+
+	if !hasSunshine {
+		return nil
+	}
+
+	sunshinePlist, err := macdeploy.BuildSunshinePlist(layout)
+	if err != nil {
+		return fmt.Errorf("部署失败: %w", err)
+	}
+
+	err = current.writeFileAtomic(layout.SunshinePlist(), sunshinePlist, plistFileMode)
+	if err != nil {
+		return fmt.Errorf("部署失败: 写入 Sunshine plist 失败: %w", err)
+	}
+
+	return nil
+}
+
+// recordInstall 写入安装记录并删除遗留的暂停标记，没有 Sunshine 时标记为已跳过。
+func (current *installer) recordInstall(hasSunshine bool) error {
+	layout := current.options.Layout
+
+	err := macdeploy.WriteInstallRecord(layout, macdeploy.InstallRecord{
+		AppBundlePath:     current.options.AppBundlePath,
+		Version:           version.Get(),
+		InstalledAt:       current.now(),
+		IsSunshineSkipped: !hasSunshine,
+	})
+	if err != nil {
+		return fmt.Errorf("部署失败: 写入安装记录失败: %w", err)
+	}
+
+	err = macdeploy.RemovePauseMarker(layout)
+	if err != nil {
+		return fmt.Errorf("部署失败: %w", err)
+	}
+
+	return nil
+}
+
+// bootstrapServices 先加载 Sunshine 再加载 desk-link 服务。
+func (current *installer) bootstrapServices(ctx context.Context, hasSunshine bool) error {
+	layout := current.options.Layout
+	plistPaths := []string{layout.CorePlist()}
+
+	if hasSunshine {
+		plistPaths = []string{layout.SunshinePlist(), layout.CorePlist()}
+	}
+
+	for _, plistPath := range plistPaths {
+		_, err := current.runner.Run(ctx, "launchctl", "bootstrap", "system", plistPath)
+		if err != nil {
+			return fmt.Errorf("部署失败: 加载服务 %s 失败: %w", plistPath, err)
+		}
+	}
+
+	return nil
+}
+
+// copyFileAtomic 复制文件到目标路径，先写同目录临时文件，设置权限与所有者后再重命名。
+func (current *installer) copyFileAtomic(sourcePath string, targetPath string, mode os.FileMode) error {
+	content, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return fmt.Errorf("读取 %s 失败: %w", sourcePath, err)
+	}
+
+	return current.writeFileAtomic(targetPath, content, mode)
+}
+
+// writeFileAtomic 写入文件，先写同目录临时文件，设置权限与所有者后再重命名。
+func (current *installer) writeFileAtomic(targetPath string, content []byte, mode os.FileMode) error {
+	directory := filepath.Dir(targetPath)
+
+	err := os.MkdirAll(directory, directoryMode)
+	if err != nil {
+		return fmt.Errorf("创建目录 %s 失败: %w", directory, err)
+	}
+
+	tempFile, err := os.CreateTemp(directory, filepath.Base(targetPath)+".*.part")
+	if err != nil {
+		return fmt.Errorf("创建临时文件失败: %w", err)
+	}
+
+	tempPath := tempFile.Name()
+
+	_, err = tempFile.Write(content)
+	if err != nil {
+		_ = tempFile.Close()
+		_ = os.Remove(tempPath)
+
+		return fmt.Errorf("写入临时文件失败: %w", err)
+	}
+
+	err = tempFile.Close()
+	if err != nil {
+		_ = os.Remove(tempPath)
+
+		return fmt.Errorf("关闭临时文件失败: %w", err)
+	}
+
+	err = os.Chmod(tempPath, mode)
+	if err != nil {
+		_ = os.Remove(tempPath)
+
+		return fmt.Errorf("设置权限失败: %w", err)
+	}
+
+	err = current.changeOwner(tempPath)
+	if err != nil {
+		_ = os.Remove(tempPath)
+
+		return fmt.Errorf("设置所有者失败: %w", err)
+	}
+
+	err = os.Rename(tempPath, targetPath)
+	if err != nil {
+		_ = os.Remove(tempPath)
+
+		return fmt.Errorf("重命名临时文件失败: %w", err)
+	}
+
+	return nil
+}
+
+// changeOwnerToRoot 把路径改为 root:wheel 所有，root 与 wheel 的 uid 与 gid 都是 0。
+func changeOwnerToRoot(path string) error {
+	return os.Chown(path, 0, 0)
+}
+
+// copyDirectory 递归复制目录，保留文件权限与符号链接。
+func copyDirectory(sourceDir string, targetDir string) error {
+	return filepath.WalkDir(sourceDir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		relativePath, err := filepath.Rel(sourceDir, path)
+		if err != nil {
+			return err
+		}
+
+		targetPath := filepath.Join(targetDir, relativePath)
+
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+
+		switch {
+		case entry.IsDir():
+			return os.MkdirAll(targetPath, directoryMode)
+		case info.Mode()&fs.ModeSymlink != 0:
+			return copySymlink(path, targetPath)
+		case info.Mode().IsRegular():
+			return copyRegularFile(path, targetPath, info.Mode().Perm())
+		default:
+			return fmt.Errorf("不支持的文件类型 %s", path)
+		}
+	})
+}
+
+// copySymlink 在目标位置重建符号链接。
+func copySymlink(sourcePath string, targetPath string) error {
+	linkTarget, err := os.Readlink(sourcePath)
+	if err != nil {
+		return err
+	}
+
+	return os.Symlink(linkTarget, targetPath)
+}
+
+// copyRegularFile 复制普通文件并设置权限。
+func copyRegularFile(sourcePath string, targetPath string, mode os.FileMode) error {
+	content, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return err
+	}
+
+	err = os.WriteFile(targetPath, content, mode)
+	if err != nil {
+		return err
+	}
+
+	return os.Chmod(targetPath, mode)
+}
+
+// checkPathMissing 判断路径是否不存在。
+func checkPathMissing(path string) (bool, error) {
+	isPresent, err := checkPathPresent(path)
+
+	return !isPresent, err
+}
+
+// checkPathPresent 判断路径是否存在，其他错误原样返回。
+func checkPathPresent(path string) (bool, error) {
+	_, err := os.Lstat(path)
+	if err == nil {
+		return true, nil
+	}
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+
+	return false, err
+}

@@ -1,6 +1,6 @@
 // desk-link 后台服务运行主流程的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package daemon
 
@@ -232,4 +232,136 @@ func TestRunWaitsForCancelWhenEventStreamEnds(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("取消 ctx 后 Run 没有退出")
 	}
+}
+
+// fakeAppWatch 记录启动与退出，Run 阻塞到 ctx 取消或返回预设错误。
+type fakeAppWatch struct {
+	mu       sync.Mutex
+	runErr   error
+	started  chan struct{}
+	exited   bool
+	runCount int
+}
+
+func newFakeAppWatch(runErr error) *fakeAppWatch {
+	return &fakeAppWatch{runErr: runErr, started: make(chan struct{}, 1)}
+}
+
+func (watch *fakeAppWatch) Run(ctx context.Context) error {
+	watch.mu.Lock()
+	watch.runCount++
+	watch.mu.Unlock()
+
+	watch.started <- struct{}{}
+
+	defer func() {
+		watch.mu.Lock()
+		watch.exited = true
+		watch.mu.Unlock()
+	}()
+
+	if watch.runErr != nil {
+		return watch.runErr
+	}
+
+	<-ctx.Done()
+
+	return nil
+}
+
+func (watch *fakeAppWatch) hasExited() bool {
+	watch.mu.Lock()
+	defer watch.mu.Unlock()
+
+	return watch.exited
+}
+
+func TestRunStartsAppWatchAndWaitsForItToExit(t *testing.T) {
+	var output bytes.Buffer
+	node := newFakeTailnetNode()
+	watch := newFakeAppWatch(nil)
+	options := newTestOptions(node, nil)
+	options.AppWatch = watch
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+
+	go func() {
+		done <- Run(ctx, slog.New(slog.NewTextHandler(&output, nil)), options)
+	}()
+
+	select {
+	case <-watch.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Run 没有启动应用包监视")
+	}
+
+	assert.False(t, watch.hasExited())
+
+	cancel()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("取消 ctx 后 Run 没有退出")
+	}
+
+	assert.True(t, watch.hasExited())
+}
+
+func TestRunKeepsRunningWhenAppWatchFails(t *testing.T) {
+	var output bytes.Buffer
+	node := newFakeTailnetNode()
+	watch := newFakeAppWatch(errors.New("监视失败"))
+	options := newTestOptions(node, nil)
+	options.AppWatch = watch
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	logger := slog.New(slog.NewTextHandler(&syncWriter{buffer: &output}, nil))
+
+	go func() {
+		done <- Run(ctx, logger, options)
+	}()
+
+	<-watch.started
+
+	select {
+	case err := <-done:
+		t.Fatalf("监视返回错误后 Run 不应退出，返回: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	cancel()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("取消 ctx 后 Run 没有退出")
+	}
+
+	assert.Contains(t, output.String(), "应用包监视异常退出，服务继续运行")
+	assert.Equal(t, 1, node.getStopCount())
+}
+
+func TestRunWithoutAppWatchStartsNothing(t *testing.T) {
+	var output bytes.Buffer
+	node := newFakeTailnetNode()
+
+	runUntilCanceled(t, node, &output, nil)
+
+	assert.Contains(t, output.String(), "desk-link 服务已启动")
+}
+
+// syncWriter 串行化写入，避免日志 goroutine 与测试读取竞争。
+type syncWriter struct {
+	mu     sync.Mutex
+	buffer *bytes.Buffer
+}
+
+func (writer *syncWriter) Write(content []byte) (int, error) {
+	writer.mu.Lock()
+	defer writer.mu.Unlock()
+
+	return writer.buffer.Write(content)
 }
