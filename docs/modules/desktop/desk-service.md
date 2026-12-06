@@ -128,7 +128,7 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
 | 事件名 | 载荷 | 说明 |
 | --- | --- | --- |
 | `desk:node-state` | `NodeStateEvent{state, authUrl, isLoginFinished, errorMessage}` | `WatchNodeState` 的每条消息各推送一次 |
-| `desk:service-status` | `ServiceStatusEvent{isAvailable, message}` | 后台服务可用性变化时推送，不可用时 message 为上表的未连接文案 |
+| `desk:service-status` | `ServiceStatusEvent{isAvailable, message}` | 后台服务可用性变化时推送，不可用时 message 为上表的未连接文案；界面收到 `isAvailable` 为 true 时重新读取本机状态，已登录时再刷新设备列表 |
 | `desk:connect-progress` | `ConnectProgressEvent{deviceId, stage}` | stage 取 `network`、`identity`、`pairing`、`streaming`，依次对应 `StageCheckNetwork`、`StageVerifyIdentity`、`StagePairing`、`StageStartStream`；已配对设备没有 `pairing` |
 | `desk:connect-finished` | `ConnectFinishedEvent{deviceId, deviceName, isSuccess, stage, reason, message}` | 连接成功或失败各推送一次，成功时 stage 为 `streaming`、reason 与 message 为空；message 直接使用 `ConnectError.Message` |
 | `desk:session-ended` | `SessionEndedEvent{deviceId, errorMessage}` | Moonlight 退出或会话被结束时推送，正常结束 errorMessage 为空 |
