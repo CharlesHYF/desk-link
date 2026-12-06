@@ -5,7 +5,7 @@
  */
 import { reactive } from "vue";
 
-import { DEVICE_POLL_INTERVAL_MS } from "@/constants";
+import { DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
 import { deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
 import { buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
@@ -123,6 +123,10 @@ const UNKNOWN_REASON = "unknown";
 let eventUnsubscribers: InstallerUnsubscribe[] = [];
 
 let devicePollTimer: ReturnType<typeof setInterval> | null = null;
+
+let localStatusPollTimer: ReturnType<typeof setInterval> | null = null;
+
+let isLocalStatusRefreshing = false;
 
 let lastConnectDeviceId = "";
 
@@ -408,6 +412,38 @@ export function stopDevicePolling(): void {
 
 	clearInterval(devicePollTimer);
 	devicePollTimer = null;
+}
+
+/**
+ * 开始定时读取本机状态，上一次读取未结束时跳过本次
+ */
+export function startLocalStatusPolling(): void {
+	if (localStatusPollTimer !== null) {
+		return;
+	}
+
+	localStatusPollTimer = setInterval(() => {
+		if (isLocalStatusRefreshing) {
+			return;
+		}
+
+		isLocalStatusRefreshing = true;
+		void refreshLocalStatus().finally(() => {
+			isLocalStatusRefreshing = false;
+		});
+	}, LOCAL_STATUS_POLL_INTERVAL_MS);
+}
+
+/**
+ * 停止定时读取本机状态
+ */
+export function stopLocalStatusPolling(): void {
+	if (localStatusPollTimer === null) {
+		return;
+	}
+
+	clearInterval(localStatusPollTimer);
+	localStatusPollTimer = null;
 }
 
 /**

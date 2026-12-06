@@ -86,7 +86,7 @@ apps/desktop/
 | 登录与权限 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`、`openPermissionSettings(permission)` |
 | 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()`、`endActiveSession()` |
 | 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
-| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
 
 ### 字段来源
 Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
@@ -131,8 +131,13 @@ main.ts
   +-- createApp(App).use(ChUI).use(router).mount("#app")
 
 页面挂载 --> startDevicePolling()  每 5 秒 refreshDevices()，未登录时跳过
+
+Shell 挂载 --> startLocalStatusPolling()  每 2 秒 refreshLocalStatus()，installer 窗口不轮询
 ```
 读取快照失败时仍读取本机状态，随后错误由 `main.ts` 记录并继续挂载。
+
+### 本机状态读取时机
+除 `loadDeskData`、登录完成、服务恢复可用与退出登录时各读取一次外，Shell 挂载后每 `LOCAL_STATUS_POLL_INTERVAL_MS`(2000 ms)读取一次本机状态，被控横幅随 `hasActiveSession` 更新，控制端在会话中途连上或断开时横幅随之出现或消失。上一次读取未结束时跳过本次；窗口布局为 `installer` 时不轮询，Shell 卸载时停止。后台没有推送会话变化的事件，所以只能轮询；设备列表轮询的间隔与条件不受影响。
 
 ### 真实数据源路径
 ```ascii

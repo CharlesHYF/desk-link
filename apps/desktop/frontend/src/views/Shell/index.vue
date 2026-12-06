@@ -175,13 +175,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { MAIN_NAV_GROUPS } from "@/constants";
 import markUrl from "@/assets/brand/desklink-mark.svg";
-import { deskData, endActiveSession, prototypeState } from "@/store";
+import {
+	deskData,
+	endActiveSession,
+	prototypeState,
+	startLocalStatusPolling,
+	stopLocalStatusPolling,
+} from "@/store";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 
 import type { NavItem } from "@/types";
@@ -199,6 +205,22 @@ const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 
 const isDisconnecting = ref(false);
+
+watch(windowKind, (kind) => {
+	if (kind === "installer") {
+		stopLocalStatusPolling();
+
+		return;
+	}
+
+	startLocalStatusPolling();
+}, {
+	immediate: true,
+});
+
+onUnmounted(() => {
+	stopLocalStatusPolling();
+});
 
 /**
  * 侧边导航跳转

@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
 import {
 	cancelConnect,
 	connectDevice,
@@ -21,8 +22,10 @@ import {
 	retryConnect,
 	setRemoteControlAllowed,
 	startDevicePolling,
+	startLocalStatusPolling,
 	startLogin,
 	stopDevicePolling,
+	stopLocalStatusPolling,
 } from "@/store";
 
 import type { LocalStatusRespVO, PeerLinkRespVO } from "@/types";
@@ -571,6 +574,103 @@ describe("设备轮询", () => {
 		await vi.advanceTimersByTimeAsync(15000);
 
 		expect(fakeSource.listPeerLinks).not.toHaveBeenCalled();
+	});
+});
+
+describe("本机状态轮询", () => {
+	afterEach(() => {
+		stopLocalStatusPolling();
+	});
+
+	it("会话中途开始与结束时被控状态随之更新", async () => {
+		fakeSource.getLocalStatus.mockClear();
+		startLocalStatusPolling();
+
+		expect(prototypeState.isBeingControlled).toBe(false);
+
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			hasActiveSession: true,
+			activeClientName: "家里 NUC",
+		}));
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS);
+
+		expect(prototypeState.isBeingControlled).toBe(true);
+		expect(prototypeState.controllerName).toBe("家里 NUC");
+
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			hasActiveSession: false,
+		}));
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS);
+
+		expect(prototypeState.isBeingControlled).toBe(false);
+	});
+
+	it("间隔不足时不请求，到点每次请求一次", async () => {
+		fakeSource.getLocalStatus.mockClear();
+		startLocalStatusPolling();
+
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS - 1);
+
+		expect(fakeSource.getLocalStatus).not.toHaveBeenCalled();
+
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(2);
+	});
+
+	it("上一次请求未返回时不发起第二次请求，返回后恢复", async () => {
+		let resolveStatus: (status: LocalStatusRespVO) => void = () => undefined;
+
+		fakeSource.getLocalStatus.mockClear();
+		fakeSource.getLocalStatus.mockReturnValueOnce(new Promise<LocalStatusRespVO>((resolve) => {
+			resolveStatus = resolve;
+		}));
+		startLocalStatusPolling();
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS * 3);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+
+		resolveStatus(buildStatus({}));
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(2);
+	});
+
+	it("请求失败后下一次触发仍继续请求", async () => {
+		fakeSource.getLocalStatus.mockClear();
+		fakeSource.getLocalStatus.mockRejectedValueOnce(new Error("服务未响应"));
+		startLocalStatusPolling();
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS * 2);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(2);
+		expect(deskStatus.isServiceAvailable).toBe(true);
+	});
+
+	it("停止后不再请求", async () => {
+		fakeSource.getLocalStatus.mockClear();
+		startLocalStatusPolling();
+		stopLocalStatusPolling();
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS * 5);
+
+		expect(fakeSource.getLocalStatus).not.toHaveBeenCalled();
+	});
+
+	it("重复开始只建立一个定时器", async () => {
+		fakeSource.getLocalStatus.mockClear();
+		startLocalStatusPolling();
+		startLocalStatusPolling();
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+
+		stopLocalStatusPolling();
+		await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS * 3);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
 	});
 });
 
