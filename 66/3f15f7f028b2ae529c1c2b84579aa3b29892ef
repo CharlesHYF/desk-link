@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "663f15f7f028b2ae529c1c2b84579aa3b29892ef",
+ "base_sha": "9a6aad62d93b767298ac30256510803497a5ad64",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:002ca601-88a5-4782-b66b-836d7617960b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:T1:663f15f7f028",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "babba52c16f87296a8f7cde37a5f535db41d052a1ee9ef19019c2c8a44baf9c7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2552636437/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 9a6aad62d93b767298ac30256510803497a5ad64..663f15f7f028b2ae529c1c2b84579aa3b29892ef",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b0a5d9d5b82b972331cce280f77827d158cfe3638dfa8420c63d2bdaf51fbd09",
+   "output_tail": " .../desklink/v1/desklinkv1connect/local.connect.go | 264 ++++++-\n packages/proto/gen/go/desklink/v1/local.pb.go      | 837 ++++++++++++++++++++-\n packages/proto/gen/ts/desklink/v1/local_pb.ts      | 370 ++++++++-\n .../host-service/unit/connect_code_test_cases.md   |  45 ++\n test_cases/stress/README.md                        |   6 +-\n test_cases/stress/remote_api.js                    |  83 +-\n test_cases/stress/report.md                        |  15 +-\n 43 files changed, 4808 insertions(+), 138 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "29c45bcd06b8f97b659750e7ed4a83e78fd137f0bb7352a7469a55ead018b498",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169755410/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "784eb81b95b1356c221c3fe22c193b21a8436de08f088b7d6e973e1ac8437896",
+   "output_tail": "        \tMessages:   \t未开启被控时连接失败，临时码却被更换\n--- FAIL: TestProbeRemoteControlDisabledStillConsumesCode (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t0.472s\nFAIL\n\n\nRESULT TestProbeRemoteControlDisabledStillConsumesCode FAIL"
+  },
+  {
+   "cmd": "git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 255,
+   "description": "When local confirmation is turned off, a successful temporary-code connection refreshes the code (refreshCodeLocked) but sends no event. The frontend reloads GetConnectCodeInfo only on startup or when a confirm request ends (desk.ts:150), and it has no polling. The old frontend watch on isBeingControlled that changed the code was deleted. So after a successful connection the local machine card keeps showing the old, now invalid code. The next person who reads that code off the screen gets it wrong, and the attempt counts as a failure. This breaks PRD 3.5's 'code changes automatically after each successful connection' as seen on screen.",
+   "evidence": "Probe TestProbeCodeRefreshWithoutConfirmNotifiesUI FAIL: 临时码已在服务端刷新，但界面订阅未收到任何事件; grep found that loadConnectCodeInfo is called only from desk.ts:56/116/151, with no setInterval polling"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 365,
+   "description": "Global suspension (20 failures within 1 hour) sets isSuspended and refreshes the code, but nothing pushes this to the UI. The 'connect-code connections paused' warning and the 'resume connection' button in LocalMachineCard only appear after the app restarts or a confirm request ends. PRD 3.5 requires that the host show a notice until the owner manually resumes; the owner sees neither the notice nor the new code.",
+   "evidence": "Probe TestProbeSuspendNotifiesUI FAIL: 已暂停全部连接码连接，但界面订阅未收到任何事件"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 237,
+   "description": "The source-lock check (checkAllowed) and failure recording (recordFailure) run as two separate locked steps, with credential matching in between and outside the lock. Concurrent wrong attempts from the same source all pass checkAllowed, which breaks the rule '5 consecutive failures from one source IP lock it for 5 minutes'. A single IP can try up to 19 times and then trigger the global suspension. With fixed passwords, each concurrent attempt runs argon2id at 19 MiB, so concurrent requests also multiply memory use. The stress report's claim that the lockout rule limits the rate does not hold. Existing tests only cover sequential attempts.",
+   "evidence": "Probe TestProbeConcurrentFailuresBypassSourceLock FAIL: 15 次并发输错中被核验并返回凭据错误的次数: 12 (expected <= 4)"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 45,
+   "description": "RequestSession verifies the credential (showing the local confirm dialog and refreshing the code once it passes) before checking IsRemoteControlAllowed and before session.Open. If 'allow remote control' is off or another session is in progress, the owner still gets the confirm dialog and clicks allow, the connection then fails with FailedPrecondition/Aborted, and the temporary code has already been replaced. This contradicts PRD 3.5's 'refresh only after a successful connection' and the module doc's flow.",
+   "evidence": "Probe TestProbeRemoteControlDisabledStillConsumesCode FAIL: 是否弹出确认: true, 临时码是否被更换: true; expected \"474321\" actual \"791443\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 300,
+   "description": "RespondRequest sends to the decision channel (buffer of 1) while holding mu. When the same request gets several responses (3 concurrent, or 2 when a response races a timeout), the extra send blocks while still holding mu. finishConfirm can then never take the lock, which deadlocks the whole Manager: VerifyCredential and every LocalService connect-code call hang. The frontend sends only once per request, but the local API can be called directly.",
+   "evidence": "Probe TestProbeRepeatedRespondDoesNotDeadlock FAIL: 第 4 轮: 三次响应后 VerifyCredential 未返回，管理器死锁"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 496,
+   "description": "startWatchConnectRequests subscribes once, when the Shell mounts. If the stream fails because the service has not started yet (503) or later disconnects because the service restarted, the .catch swallows the error and it never reconnects. After that, temporary-code connections never show the confirm dialog and all time out after 30 seconds. No test covers reconnecting.",
+   "evidence": "Code review: desk.ts:499-511 watchConnectRequests(...).catch(() => undefined) has no retry; local.ts:223 throws on a non-ok response"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/components/LocalMachineCard/index.vue",
+   "line": 54,
+   "description": "PRD 3.5 asks to show both the tailnet IP and the LAN IP when signed in, and the LAN IP plus the detected public IP when signed out. The tailnet IP still comes from the mock snapshot (createLocalDeskDataSource keeps baseSource=mock, so a production build shows the fake 100.101.12.8), and public IP is not implemented. The module doc's known limit 2 lists public IP as pending product confirmation, but the tailnet IP is not wired to the real interface (GetLocalStatus) either.",
+   "evidence": "services/index.ts: createLocalDeskDataSource(mockDeskDataSource); local.ts:257 only overrides lanIp; mock.ts:28 tailnetIp: \"100.101.12.8\""
+  }
+ ],
+ "created_at": "2026-12-06T22:06:38Z"
+}
