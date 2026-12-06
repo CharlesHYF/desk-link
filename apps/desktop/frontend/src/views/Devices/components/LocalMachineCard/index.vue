@@ -1,7 +1,7 @@
 <!--
-本机被控信息卡片：IP、临时连接码、固定密码与允许被控开关
+本机卡片：本机名称与 IP、临时连接码、固定密码与允许被控开关
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<ChCard
@@ -24,7 +24,18 @@
 					<div
 						class="local__name"
 					>
-						本机 · {{ deskData.localMachine.name }}
+						<ChTag
+							type="primary"
+							data-testid="local-tag"
+						>
+							本机
+						</ChTag>
+
+						<span
+							data-testid="local-name"
+						>
+							{{ deskData.localMachine.name }}
+						</span>
 					</div>
 
 					<div
@@ -51,7 +62,7 @@
 						<span
 							class="desk-mono"
 						>
-							{{ prototypeState.isSignedIn ? deskData.localMachine.tailnetIp : "未登录" }}
+							{{ tailnetIpText }}
 						</span>
 					</div>
 				</div>
@@ -159,11 +170,11 @@
 				class="local__controls"
 			>
 				<ChSwitch
-					v-model="prototypeState.isAllowRemote"
+					:model-value="prototypeState.isAllowRemote"
 					data-testid="allow-remote"
-					@change="announceAllowRemote"
+					@change="changeAllowRemote"
 				>
-					允许本机被远程控制
+					允许被远程控制
 				</ChSwitch>
 
 				<div
@@ -264,7 +275,7 @@
 import { computed, ref } from "vue";
 
 import { toast } from "@/components";
-import { deskData, prototypeState, regenerateConnectCode } from "@/store";
+import { deskData, prototypeState, regenerateConnectCode, setRemoteControlAllowed } from "@/store";
 import { ICONS } from "@/utils/icons";
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -284,6 +295,14 @@ const passwordError = ref("");
 const confirmError = ref("");
 
 const codeDigits = computed(() => prototypeState.connectCode.split(""));
+
+const tailnetIpText = computed(() => {
+	if (!prototypeState.isSignedIn) {
+		return "未登录";
+	}
+
+	return deskData.localMachine.tailnetIp === "" ? "获取中" : deskData.localMachine.tailnetIp;
+});
 
 /**
  * 手动刷新临时连接码
@@ -308,10 +327,20 @@ function copyCode(): void {
 }
 
 /**
- * 提示允许被控开关的结果
+ * 保存允许被控开关，失败时由 store 回滚开关并在此提示原因
  * @param isAllowed 是否允许
  */
-function announceAllowRemote(isAllowed: boolean): void {
+async function changeAllowRemote(isAllowed: boolean): Promise<void> {
+	try {
+		await setRemoteControlAllowed(isAllowed);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+
+		toast.error(`设置失败：${reason}`);
+
+		return;
+	}
+
 	if (isAllowed) {
 		toast.success("已允许本机被远程控制");
 	} else {
@@ -388,6 +417,9 @@ function savePassword(): void {
 }
 
 .local__name {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	font-size: 15px;
 	font-weight: 600;
 }
