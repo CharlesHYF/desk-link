@@ -1,6 +1,6 @@
 // Sunshine 弹性端口的推导与选择
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 // Package ports 由基准端口推导 Sunshine 使用的整组端口，并在候选基准中选出全部空闲的一组。
 package ports
@@ -13,11 +13,11 @@ import (
 // StandardBase 是 Sunshine 默认基准端口，tailnet 地址上始终按它对外监听。
 const StandardBase = 47989
 
-// FirstCandidateBase 是被控端候选基准端口的起点，避开 StandardBase 给用户自己的 Sunshine 使用。
-const FirstCandidateBase = 48989
+// FirstCandidateBase 是被控端候选基准端口的起点，避开 StandardBase 给用户自己的 Sunshine 使用，且全部候选低于动态端口段 49152。
+const FirstCandidateBase = 41989
 
-// LoopbackFirstCandidateBase 是控制端回环转发候选基准端口的起点。
-const LoopbackFirstCandidateBase = 49989
+// LoopbackFirstCandidateBase 是控制端回环转发候选基准端口的起点，与被控端候选不重叠且低于动态端口段 49152。
+const LoopbackFirstCandidateBase = 44989
 
 // CandidateStep 是相邻候选基准端口的间隔，保证 P-5 到 P+21 的端口组互不重叠。
 const CandidateStep = 100
@@ -118,3 +118,6 @@ func SelectPortSetFrom(previousBase int, candidateBases []int, isFree func(PortS
 
 	return PortSet{}, ErrNoFreePortSet
 }
+
+// RemoteAPIPort 是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，避开 Sunshine 标准端口组。
+const RemoteAPIPort = 47980

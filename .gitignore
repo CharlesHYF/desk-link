@@ -10,6 +10,11 @@ out/
 *.exe
 *.dll
 
+# --- 安装器离线组件包 ---
+# 由 make bundle 生成，只提交占位文件
+apps/installer/internal/payload/bundle/*
+!apps/installer/internal/payload/bundle/.gitkeep
+
 # --- 依赖 ---
 node_modules/
 .pnpm-store/

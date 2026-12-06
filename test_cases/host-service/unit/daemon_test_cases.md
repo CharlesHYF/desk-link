@@ -1,5 +1,5 @@
 # desk-link 后台服务单元测试用例
-> 测试代码：`apps/host-service/internal/daemon/daemon_test.go`、`options_test.go`
+> 测试代码：`apps/host-service/internal/daemon/daemon_test.go`、`options_test.go`、`hoststream_test.go`
 > 执行命令：`cd apps/host-service && go test ./... -v`
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
@@ -16,10 +16,25 @@
 | HS-010 | P0 | 环境变量覆盖默认配置 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_HOSTNAME | DefaultOptions | 状态目录为数据目录下的 tailnet，设备名取环境变量 | 与预计一致 | Pass | options_test.go |
 | HS-011 | P1 | 设备名默认取电脑名 | DESKLINK_HOSTNAME 为空 | DefaultOptions | 设备名等于 os.Hostname | 与预计一致 | Pass | options_test.go |
 | HS-012 | P2 | 数据目录系统默认位置 | 未设置 DESKLINK_DATA_DIR | getDataDir | macOS 为 /Library/Application Support/DeskLink，Windows 为 ProgramData 下的 DeskLink | 与预计一致 | Pass | options_test.go |
-| HS-013 | P0 | 应用包监视随服务启动并随 ctx 退出 | 注入假 AppWatch，阻塞到 ctx 取消 | 启动 Run 后取消 ctx | AppWatch.Run 被调用一次，取消后 Run 等待其退出再返回 nil | 与预计一致 | Pass | TestRunStartsAppWatchAndWaitsForItToExit |
-| HS-014 | P0 | 应用包监视出错不拖垮服务 | 假 AppWatch.Run 立即返回错误 | 启动 Run | 100 毫秒内 Run 不退出，日志含"应用包监视异常退出，服务继续运行"，取消后返回 nil 且节点被停止 | 与预计一致 | Pass | TestRunKeepsRunningWhenAppWatchFails |
-| HS-015 | P1 | 未注入监视时不启动 | Options.AppWatch 为 nil | 启动并取消 Run | 服务正常启动与退出 | 与预计一致 | Pass | TestRunWithoutAppWatchStartsNothing |
-| HS-016 | P0 | 设置 DESKLINK_DATA_DIR 时不监视 | 设置 DESKLINK_DATA_DIR | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDataDirOverride |
-| HS-017 | P0 | DESKLINK_DISABLE_APPWATCH=1 时不监视 | 设置该环境变量为 1 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDisableEnv |
-| HS-018 | P1 | 当前程序不是已部署服务程序时不监视 | 未设置两个环境变量，测试程序不在 HelperBinary 路径 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath |
-| HS-019 | P0 | 创建监视的系统与路径条件 | 临时目录布局 | createAppWatch 传入 darwin 与 HelperBinary、windows、linux、应用包内路径 | 仅 darwin 且路径等于 HelperBinary 时返回非 nil | 与预计一致 | Pass | TestCreateAppWatchRequiresDarwinAndHelperPath |
+| HS-013 | P0 | 环境变量与默认路径 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_SUNSHINE_BIN | DefaultOptions | SunshineBinaryPath 取环境变量，SunshineConfigDir 为数据目录下的 sunshine，ConnectionStatePath 为数据目录下的 connections.json | 与预计一致 | Pass | options_test.go |
+| HS-014 | P1 | 未设置 Sunshine 环境变量 | DESKLINK_SUNSHINE_BIN 为空 | DefaultOptions | SunshineBinaryPath 为空 | 与预计一致 | Pass | TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment |
+| HS-015 | P0 | 未配置 Sunshine 时配对保持未实现 | SunshineBinaryPath 为空，假 Sunshine 工厂 | Run 后申请会话并 SubmitPairingPin | `Unimplemented`，证书指纹为空，没有创建或启动 Sunshine | 与预计一致 | Pass | TestSubmitPairingPinIsUnimplementedWithoutSunshineBinary |
+| HS-016 | P0 | 配置后经注入的提交器配对成功 | 假 Sunshine 申请会话时没有待配对请求，之后出现一个 | 申请会话后 SubmitPairingPin(4321) | 成功，假 Sunshine 收到 pairing_id、PIN 与客户端名；工厂收到二进制路径与配置目录 | 与预计一致 | Pass | TestSubmitPairingPinSucceedsThroughInjectedSubmitter |
+| HS-017 | P0 | 证书指纹填充 | 配置文件含一张 PEM 证书 | RequestSession | certificate_fingerprint 等于证书 DER 的 SHA-256 小写十六进制 | 与预计一致 | Pass | TestRequestSessionReturnsSunshineCertificateFingerprint |
+| HS-018 | P0 | Sunshine 启动失败不影响服务 | 假 Sunshine Start 返回错误 | Run，申请会话，SubmitPairingPin，推送 Running 事件 | 服务照常运行，日志含"启动 Sunshine 失败"，配对 `Unavailable`，指纹为空，不转发 | 与预计一致 | Pass | TestSunshineStartFailureKeepsServiceRunningAndPairingUnavailable |
+| HS-019 | P1 | Sunshine 创建失败不影响服务 | 工厂返回错误 | Run | 日志含"创建 Sunshine 实例失败"，仍可申请会话 | 与预计一致 | Pass | TestSunshineCreateFailureKeepsServiceRunning |
+| HS-020 | P0 | Running 且有 IPv4 后才转发 | Sunshine 已启动，假节点状态依次为未登录、Running 只有 IPv6、Running 有 100.64.0.5 | 每步推送状态事件 | 前两步不转发；第三步转发一次，参数为节点、IPv4 地址与 Sunshine 实际端口组；再推事件不重复转发；退出时顺序为转发关闭、Sunshine 停止 | 与预计一致 | Pass | TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4 |
+| HS-021 | P1 | 转发启动失败后重试 | 转发工厂第一次返回错误 | 推送两次 Running 事件 | 第一次日志含"启动被控端端口转发失败"，第二次转发成功 | 与预计一致 | Pass | TestHostForwardingRetriesAfterStartFailure |
+| HS-022 | P0 | 远端结束会话关闭串流 | 已有会话 | EndSession | 假 Sunshine 的 CloseApp 恰好一次 | 与预计一致 | Pass | TestSessionEndedByRemoteCloseStreaming |
+| HS-023 | P0 | 本机断开关闭串流 | 已有会话 | 本地接口 EndActiveSession | CloseApp 恰好一次 | 与预计一致 | Pass | TestSessionEndedLocallyClosesStreaming |
+| HS-024 | P0 | 租约过期定时回收并关闭串流 | 假时钟，会话管理器注册结束处理函数 | 时钟推进 31 秒，RunExpiryCheck 间隔 5 毫秒 | 会话被回收，CloseApp 恰好一次 | 与预计一致 | Pass | TestExpiredSessionClosesStreamingThroughEndHandler |
+| HS-025 | P1 | 关闭串流失败只记录日志 | CloseApp 返回错误；Sunshine 尚未启动 | HandleSessionEnd | 不 panic，日志含"关闭 Sunshine 串流失败"或"Sunshine 不可用" | 与预计一致 | Pass | TestHandleSessionEndLogsFailureWithoutPanic |
+| HS-026 | P1 | 证书指纹读取失败 | Sunshine 没有运行；证书文件不存在；文件不含 CERTIFICATE | GetCertificateFingerprint | 均返回错误 | 与预计一致 | Pass | TestGetCertificateFingerprintReportsErrors |
+| HS-027 | P1 | 未配置二进制时串流为空操作 | SunshineBinaryPath 为空 | Start、HandleTailnetEvent、Stop | 无任何调用，配对提交器与证书来源为 nil | 与预计一致 | Pass | TestHostStreamIsInertWithoutSunshineBinary |
+| HS-028 | P0 | 应用包监视随服务启动并随 ctx 退出 | 注入假 AppWatch，阻塞到 ctx 取消 | 启动 Run 后取消 ctx | AppWatch.Run 被调用一次，取消后 Run 等待其退出再返回 nil | 与预计一致 | Pass | TestRunStartsAppWatchAndWaitsForItToExit |
+| HS-029 | P0 | 应用包监视出错不拖垮服务 | 假 AppWatch.Run 立即返回错误 | 启动 Run | 100 毫秒内 Run 不退出，日志含"应用包监视异常退出，服务继续运行"，取消后返回 nil 且节点被停止 | 与预计一致 | Pass | TestRunKeepsRunningWhenAppWatchFails |
+| HS-030 | P1 | 未注入监视时不启动 | Options.AppWatch 为 nil | 启动并取消 Run | 服务正常启动与退出 | 与预计一致 | Pass | TestRunWithoutAppWatchStartsNothing |
+| HS-031 | P0 | 设置 DESKLINK_DATA_DIR 时不监视 | 设置 DESKLINK_DATA_DIR | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDataDirOverride |
+| HS-032 | P0 | DESKLINK_DISABLE_APPWATCH=1 时不监视 | 设置该环境变量为 1 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDisableEnv |
+| HS-033 | P1 | 当前程序不是已部署服务程序时不监视 | 未设置两个环境变量，测试程序不在 HelperBinary 路径 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath |
+| HS-034 | P0 | 创建监视的系统与路径条件 | 临时目录布局 | createAppWatch 传入 darwin 与 HelperBinary、windows、linux、应用包内路径 | 仅 darwin 且路径等于 HelperBinary 时返回非 nil | 与预计一致 | Pass | TestCreateAppWatchRequiresDarwinAndHelperPath |

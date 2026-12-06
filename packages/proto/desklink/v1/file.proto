@@ -1,0 +1,47 @@
+// 会话期间的文件上传与下载接口
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// FileService 由被控端提供，用于控制端与被控端之间传输文件。
+service FileService {
+  // Upload 控制端向被控端发送文件，客户端流，首条消息携带文件信息。
+  rpc Upload(stream UploadRequest) returns (UploadResponse);
+  // Download 控制端从被控端接收文件，服务端流。
+  rpc Download(DownloadRequest) returns (stream DownloadResponse);
+}
+
+// FileInfo 描述一个待传输的文件。
+message FileInfo {
+  // 相对于接收目录的路径，文件夹内的文件保留子目录
+  string relative_path = 1;
+  uint64 size_bytes = 2;
+}
+
+message UploadRequest {
+  oneof payload {
+    FileInfo file_info = 1;
+    bytes chunk = 2;
+  }
+}
+
+message UploadResponse {
+  // 接收方实际保存的路径，重名时带 (1) 后缀
+  string saved_path = 1;
+}
+
+message DownloadRequest {
+  string relative_path = 1;
+}
+
+message DownloadResponse {
+  oneof payload {
+    FileInfo file_info = 1;
+    bytes chunk = 2;
+  }
+}

@@ -1,6 +1,6 @@
 // 对端链路监视器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package tailnet
 
@@ -29,6 +29,7 @@ func newPeerBackend() *fakeBackend {
 		BackendState: "Running",
 		Peer: map[key.NodePublic]*ipnstate.PeerStatus{
 			key.NewNode().Public(): {
+				ID:           "nOffice1CNTRL",
 				HostName:     "office-pc",
 				DNSName:      "office-pc.tail1234.ts.net.",
 				TailscaleIPs: []netip.Addr{netip.MustParseAddr("fd7a::2"), directAddress},
@@ -38,6 +39,7 @@ func newPeerBackend() *fakeBackend {
 				LastWrite:    testLastWrite,
 			},
 			key.NewNode().Public(): {
+				ID:           "nLaptop1CNTRL",
 				HostName:     "laptop",
 				DNSName:      "laptop.tail1234.ts.net.",
 				TailscaleIPs: []netip.Addr{relayedAddress},
@@ -46,6 +48,7 @@ func newPeerBackend() *fakeBackend {
 				LastWrite:    testLastWrite,
 			},
 			key.NewNode().Public(): {
+				ID:           "nPhone1CNTRL",
 				HostName:     "old-phone",
 				DNSName:      "old-phone.tail1234.ts.net.",
 				TailscaleIPs: []netip.Addr{offlineAddress},
@@ -69,17 +72,20 @@ func TestRefreshBuildsLinksSortedByName(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, links, 3)
 
+	assert.Equal(t, "nLaptop1CNTRL", links[0].DeviceID)
 	assert.Equal(t, "laptop", links[0].Name)
 	assert.Equal(t, "laptop.tail1234.ts.net", links[0].DNSName)
 	assert.Equal(t, relayedAddress, links[0].Address)
 	assert.Equal(t, LinkInfo{Kind: LinkKindRelay, RegionCode: "tok", RegionName: "东京"}, links[0].LinkInfo)
 	assert.Equal(t, 86*time.Millisecond, links[0].Latency)
 
+	assert.Equal(t, "nOffice1CNTRL", links[1].DeviceID)
 	assert.Equal(t, "office-pc", links[1].Name)
 	assert.Equal(t, directAddress, links[1].Address)
 	assert.Equal(t, LinkInfo{Kind: LinkKindDirect, Endpoint: "1.2.3.4:41641"}, links[1].LinkInfo)
 	assert.Equal(t, 12*time.Millisecond, links[1].Latency)
 
+	assert.Equal(t, "nPhone1CNTRL", links[2].DeviceID)
 	assert.Equal(t, "old-phone", links[2].Name)
 	assert.Equal(t, LinkInfo{Kind: LinkKindOffline}, links[2].LinkInfo)
 	assert.Equal(t, time.Duration(0), links[2].Latency)

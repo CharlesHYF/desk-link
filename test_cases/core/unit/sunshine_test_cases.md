@@ -58,3 +58,6 @@
 | SUN-051 | P1 | 崩溃后 Stop | 进程已崩溃 | Stop | 返回 nil | 与预计一致 | Pass | - |
 | SUN-052 | P0 | 端到端客户端调用 | 启动替身并 NewClient | GetServerInfo、ListPendingPairings、SubmitPin、ListClients、UnpairClient、UnpairAllClients | 每个调用结果正确，PIN 提交内容被替身收到；未知 pairing_id 返回 ErrAPIRejected | 与预计一致 | Pass | prd 3.4 |
 | SUN-053 | P1 | 错误密码 | 启动成功 | 用错误密码的客户端调用 | 返回 ErrAPIRejected | 与预计一致 | Pass | 异常 |
+| SUN-054 | P0 | 结束串流 | 管理接口返回 `{"status":true}` | CloseApp | 发出 POST /api/apps/close，不带请求体，带 Basic 认证 | 与预计一致 | Pass | TestCloseAppSendsPostWithoutBody |
+| SUN-055 | P1 | 结束串流被拒绝 | 返回 `{"status":false}`；返回 500 | CloseApp | 均返回 ErrAPIRejected | 与预计一致 | Pass | TestCloseAppReportsRejection，异常 |
+| SUN-056 | P0 | 端到端结束串流 | 启动替身并 NewClient | CloseApp | 替身收到一次 POST /api/apps/close 并返回成功 | 与预计一致 | Pass | TestCloseAppReachesFakeSunshine（client_test.go） |

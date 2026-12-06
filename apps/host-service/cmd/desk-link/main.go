@@ -15,7 +15,10 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/daemon"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/deploy"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/winservice"
 )
+
+const serviceName = "desk-link"
 
 const (
 	// exitCodeFailure 是运行或部署失败的退出码。
@@ -38,7 +41,7 @@ func main() {
 // dispatch 按第一个参数分发子命令并返回进程退出码，无参数或 run 运行后台服务。
 func dispatch(ctx context.Context, logger *slog.Logger, args []string) int {
 	if len(args) == 0 || args[0] == "run" {
-		return runDaemon(ctx, logger)
+		return runDaemon(logger)
 	}
 
 	switch args[0] {
@@ -60,16 +63,21 @@ func dispatch(ctx context.Context, logger *slog.Logger, args []string) int {
 	}
 }
 
-// runDaemon 解析默认配置并运行后台服务直到收到停止信号。
-func runDaemon(ctx context.Context, logger *slog.Logger) int {
-	options, err := daemon.DefaultOptions()
-	if err != nil {
-		logger.Error("解析 desk-link 运行配置失败", "error", err)
+// runDaemon 经 winservice.Run 解析默认配置并运行后台服务，Windows 由 SCM 启动时接管停止信号。
+func runDaemon(logger *slog.Logger) int {
+	err := winservice.Run(serviceName, func(ctx context.Context) error {
+		options, err := daemon.DefaultOptions()
+		if err != nil {
+			logger.Error("解析 desk-link 运行配置失败", "error", err)
 
-		return exitCodeFailure
-	}
+			return err
+		}
 
-	err = daemon.Run(ctx, logger, options)
+		signalCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer stop()
+
+		return daemon.Run(signalCtx, logger, options)
+	})
 	if err != nil {
 		logger.Error("desk-link 服务异常退出", "error", err)
 

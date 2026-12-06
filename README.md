@@ -30,6 +30,10 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 | Sunshine 分支 | 独立仓库（后续接入） | 被控端抓屏、编码、注入键鼠 |
 | Moonlight | 打包上游 moonlight-qt（后续接入） | 控制端解码与显示 |
 
+同账号设备的自动配对与串流路径如下，对应 [docs/prd.md](docs/prd.md) 3.4，可编辑源文件为 [docs/diagrams/auto-pair.drawio](docs/diagrams/auto-pair.drawio)：
+
+![同账号自动配对与串流路径](docs/diagrams/auto-pair.png)
+
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
 ### macOS 部署与卸载
@@ -59,6 +63,16 @@ make frontend-dev        # 在浏览器中预览界面（模拟数据）
 make run-desktop         # 构建前端并启动桌面应用
 make run-host-service    # 前台运行 desk-link 服务
 ```
+
+### 构建 Windows 安装器
+安装器内嵌离线组件包，先用 `make bundle` 组装组件包，再用 `make build-installer` 构建，顺序不能反。组件包需要已构建的 `desklink.exe`、`desk-link.exe`、图标，以及 Sunshine 分支与 Moonlight 的 Windows 程序目录。
+
+```bash
+make bundle BUNDLE_ARGS="-version 1.0.0 -desktop-exe bin/windows/desklink.exe -core-exe bin/windows/desk-link.exe -icon apps/desktop/frontend/src/assets/brand/export/desklink.ico -sunshine-dir <Sunshine 目录> -sunshine-version <版本> -moonlight-dir <Moonlight 目录> -moonlight-version <版本>"
+make build-installer     # 构建前端并编译 bin/desklink-setup
+```
+
+`BUNDLE_ARGS` 的全部参数见 [docs/modules/installer/payload.md](docs/modules/installer/payload.md)。没有组装组件包时安装器可以编译，但安装页提示"没有可用的离线组件包"。
 
 ## 使用
 ### macOS 安装
@@ -91,10 +105,38 @@ DeskLink 没有开发者签名与公证，首次打开会被系统拦截，按�
 
 因为没有签名，每次更新后系统会让旧授权失效，DeskLink 启动时弹出"更新后需要重新授权"。请先在"屏幕录制"与"辅助功能"列表里选中旧的 DeskLink 条目并点"-"移除，再重新勾选新的条目；旧条目不移除时勾选无效。
 
+## Windows 安装
+从 [GitHub Releases](https://github.com/CharlesHYF/desk-link/releases) 下载 `DeskLink-Setup-<版本>-windows-x64.exe`，双击运行。安装过程完全离线，不会联网下载任何组件。
+
+![DeskLink Windows 安装与卸载主流程](docs/diagrams/installer-flow.png)
+
+### SmartScreen 拦截时怎么办
+DeskLink 没有做代码签名，Windows 首次运行时可能弹出"Windows 已保护你的电脑"：
+
+1. 点击提示中的"更多信息"。
+2. 窗口里出现"仍要运行"按钮，点击它。
+3. 在"用户帐户控制"提示里点"是"，安装器需要管理员权限来创建服务和防火墙规则。
+
+Windows 11 开启"智能应用控制"时，未签名文件可能被直接拦截，提示里没有"仍要运行"（依据 [docs/notes.md](docs/notes.md) T18，真机行为待实测）。这种情况下需要先在"Windows 安全中心 > 应用和浏览器控制 > 智能应用控制设置"里调整该功能，再重新运行安装器，调整前请先阅读微软的官方说明。截图与更详细的步骤见 [docs/guides/windows-install.md](docs/guides/windows-install.md)。
+
+### 安装位置与更新
+- 默认安装到 `C:\Program Files\DeskLink`，可以改位置；所选目录名必须以 `DeskLink` 开头，不是时安装器自动在其下追加 `DeskLink` 子目录。
+- 已安装旧版时再运行新安装器即为覆盖安装，必须使用原安装目录，数据保留，失败会回滚到旧版本。
+- 数据放在 `C:\ProgramData\DeskLink`，只有 SYSTEM 与管理员可以访问。
+
+### 卸载
+- 入口：设置 > 应用 > 已安装的应用 > DeskLink > 卸载，或开始菜单里的"卸载 DeskLink"。
+- 确认页有"保留我的数据（设置、连接记录、配对信息）"选项，默认不勾选；勾选后保留 `C:\ProgramData\DeskLink` 与各用户的 `%APPDATA%\DeskLink`，重装后可以继续使用。
+- 某一步没删干净时卸载会继续其余步骤，最后列出残留项目和手动处理方法；被占用的文件在下次重启时删除。
+
+### 不会动你自己的软件
+安装与卸载只处理名字明确属于 DeskLink 的服务（`desk-link`、`desk-link-sunshine`）、名称以 `DeskLink` 开头的防火墙规则和 `DeskLink` 开头的目录。你自己安装的 Sunshine（服务名 `SunshineService`）、Tailscale、Moonlight 不会被修改、停止或删除。
+
 ## 文档
 - 产品需求、关键决策与调查记录：[docs/prd.md](docs/prd.md)、[docs/decisions.md](docs/decisions.md)、[docs/notes.md](docs/notes.md)
-- 模块文档：[docs/modules/](docs/modules/)
+- 模块文档：[docs/modules/](docs/modules/)，安装器总览与流程图见 [docs/modules/installer/overview.md](docs/modules/installer/overview.md)
 - 架构图源文件与导出图：[docs/diagrams/](docs/diagrams/)
+- Windows 安装指引：[docs/guides/windows-install.md](docs/guides/windows-install.md)
 - 测试用例：[test_cases/](test_cases/)
 - 组件库改动记录：[docs/ch-ui-changes.md](docs/ch-ui-changes.md)
 - 品牌资源生成：[tools/brand/README.md](tools/brand/README.md)
@@ -125,6 +167,7 @@ go.work             Go 工作区，包含全部 Go 模块
 make verify          # 交付闸门：增量规范校验 + 前端测试与构建 + Go vet / test / golangci-lint
 make verify-all      # 全量规范校验 + 测试
 make build           # 构建全部应用到 bin/
+make bundle          # 组装 Windows 安装器的离线组件包，参数经 BUNDLE_ARGS 传入
 make proto           # 修改 .proto 后重新生成 Go 与 TypeScript 代码
 make proto-check     # 确认提交的生成代码没有过期
 ```

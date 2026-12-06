@@ -30,6 +30,9 @@ packages/core/tailnet/
   backend.go            Backend 与 EventStream 接口、LoginState 与 StateEvent
   state.go              ipn 状态与通知到 StateEvent 的转换
   identity.go           VerifySameAccount：WhoIs 同账号核验
+  listen.go             Listen：在 tailnet 地址上监听
+  transport.go          Dial、ListenPacket：拨号与监听 UDP，使 *Node 满足 ports.Transport
+  peer.go               FindPeer：按设备 ID 查找对端
   link.go               ClassifyLink、区域名、LatencyTracker
   monitor.go            LinkMonitor：周期读取对端状态并 ping
   tsnet_backend.go      tsnet 真实后端与 DisableLogUpload
@@ -114,7 +117,8 @@ Start
 
 ## 状态读取与状态事件
 ### 功能描述
-- `GetStatus` 返回 `NodeStatus`：状态、登录链接、设备名、DNS 名、tailnet IP、账号登录名、tailnet 名称。未登录时只有状态与登录链接有值。
+- `GetStatus` 返回 `NodeStatus`：状态、登录链接、设备 ID、设备名、DNS 名、tailnet IP、账号登录名、tailnet 名称。未登录时只有状态与登录链接有值。
+- `NodeStatus.DeviceID` 是本机的 Tailscale StableNodeID（取自 `Self.ID`），未登录时为空；全项目的设备 ID 一律取这个值。
 - `WatchState` 返回 `<-chan StateEvent`。首个事件是当前状态（后端以 `NotifyInitialState` 订阅），之后每次状态、登录链接、登录完成或后端错误变化推送一条。ctx 取消或后端事件流结束时关闭 channel。输出队列容量 16，消费者过慢时转发协程会等待，不丢事件。
 
 ### 状态取值
@@ -186,6 +190,98 @@ VerifySameAccount(remoteAddr)
 | `ErrPeerNotFound` | 远端地址不属于 tailnet | 拒绝，按连接码流程处理 |
 | `ErrNotSameAccount` | 上述任一不通过条件 | 拒绝免码连接 |
 
+## 在 tailnet 上监听
+### 功能描述
+`Listen` 在节点的 tailnet 地址上创建监听器，host-service 用它提供 ConnectRPC 接口。监听器由后端实现：真实 tsnet 后端调用 `tsnet.Server.Listen`，没有实现监听的后端（如单元测试的假后端）返回 `ErrListenUnsupported`。节点未登录时监听器仍可创建。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 函数 | `func (node *Node) Listen(network, address string) (net.Listener, error)` |
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrNotStarted` | 节点未启动 | 调用方先 Start |
+| `ErrListenUnsupported` | 后端不支持监听 | 只会出现在测试后端 |
+| 包装的后端错误 | 端口被占用、tsnet 内部错误 | 调用方记录并停止服务 |
+
+## 在 tailnet 上拨号与监听 UDP
+### 功能描述
+`Dial` 经 tailnet 连接对端，`ListenPacket` 在本机 tailnet 地址上监听 UDP。两者与 `Listen` 一起使 `*Node` 满足 `ports.Transport`，控制端与被控端的端口转发（`ports.Forwarder`）直接把节点当作传输层使用。实现方式与 `Listen` 一致：先校验节点已启动，再对后端做可选接口断言，真实 tsnet 后端分别转调 `tsnet.Server.Dial` 与 `tsnet.Server.ListenPacket`。
+
+tailnet 包不 import `ports`，避免反向依赖；`transport_test.go` 里的编译期断言 `var _ ports.Transport = (*Node)(nil)` 保证签名一致。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 拨号 | `func (node *Node) Dial(ctx context.Context, network string, address string) (net.Conn, error)` |
+| 监听 UDP | `func (node *Node) ListenPacket(network string, address string) (net.PacketConn, error)` |
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| ctx | context.Context | 是（Dial） | - | 取消或超时时中止拨号 |
+| network | string | 是 | `tcp`、`udp` 等 net 包网络名 | 原样交给后端 |
+| address | string | 是 | `host:port` | Dial 为对端 tailnet 地址与端口，如 `100.64.0.2:47989`；ListenPacket 为本机监听地址，如 `:47998` |
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrNotStarted` | 节点未启动 | 调用方先 Start |
+| `ErrDialUnsupported` | 后端不支持拨号 | 只会出现在测试后端 |
+| `ErrListenUnsupported` | 后端不支持监听 UDP | 只会出现在测试后端 |
+| 包装的后端错误 | 对端不可达、端口被占用 | 调用方记录并按场景降级或报错 |
+
+## 按设备 ID 查找对端
+### 功能描述
+`FindPeer` 在当前 tailnet 的对端列表中按设备 ID（Tailscale StableNodeID）查找一台对端，返回其名称、DNS 名、第一个 IPv4 tailnet 地址与在线状态。只读取状态，不发起网络探测，没有其他副作用。不匹配本机自己。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 函数 | `func (node *Node) FindPeer(ctx context.Context, deviceID string) (PeerInfo, error)` |
+| 数据来源 | `Backend.GetStatus(ctx, true)` 的对端列表，按 `PeerStatus.ID` 精确匹配 |
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| deviceID | string | 是 | 去掉首尾空白后非空 | 对端的 Tailscale StableNodeID，与 `PeerLink.DeviceID`、proto 的 `device_id` 一致 |
+
+### 返回
+`PeerInfo`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| DeviceID | string | 对端 StableNodeID |
+| Name | string | MagicDNS 短名，没有时用主机名 |
+| DNSName | string | 完整 DNS 名，去掉末尾的点 |
+| Address | netip.Addr | 对端第一个 IPv4 tailnet 地址；只有 IPv6 地址时为零值，调用方用 `Address.IsValid()` 判断 |
+| IsOnline | bool | 对端是否在线（与控制服务器保持连接） |
+
+### 业务流程
+```ascii
+FindPeer(deviceID)
+  |
+  +-- 节点未启动 ---------------------------> ErrNotStarted
+  +-- deviceID 为空 ------------------------> ErrInvalidDeviceID
+  |
+  +-- 读取状态（含对端）-- 失败 ------------> 包装的后端错误
+  |
+  +-- 遍历对端，StableID 相等
+  |     +-- 命中 ---------------------------> 返回 PeerInfo（离线对端也返回，IsOnline 为 false）
+  |
+  +-- 未命中 -------------------------------> ErrPeerNotFound
+```
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrNotStarted` | 节点未启动 | 调用方先 Start |
+| `ErrInvalidDeviceID` | deviceID 为空或只有空白 | 调用方检查入参 |
+| `ErrPeerNotFound` | 对端列表里没有该设备 | 界面提示设备已不在当前账号的 tailnet 中 |
+| 包装的后端错误 | 读取状态失败 | 调用方展示"无法连接 Tailscale 服务器" |
+
 ## 对端链路类型与延迟
 ### 功能描述
 设备列表需要显示"直连 12 ms"或"中继·香港 86 ms"。判定依据来自 Tailscale 源码（v1.102.4），不能只照字段名理解：
@@ -218,6 +314,7 @@ VerifySameAccount(remoteAddr)
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
+| DeviceID | string | 对端的 Tailscale StableNodeID，与 `FindPeer` 的 deviceID 一致 |
 | Name | string | MagicDNS 短名，没有时用主机名 |
 | DNSName | string | 完整 DNS 名，去掉末尾的点 |
 | Address | netip.Addr | 用于 ping 的对端地址，优先 IPv4；离线对端为零值 |
@@ -251,4 +348,4 @@ Run: 立即 Refresh 一次，之后每 interval 一次；失败时记录日志�
 | 包装的后端错误 | 读取状态失败（如控制服务器不可达） | `Run` 记录日志并保留上一次列表，界面显示"无法连接 Tailscale 服务器，设备列表可能不是最新的" |
 
 ## 测试
-单元测试在 `packages/core/tailnet/*_test.go`，用例清单见 `test_cases/core/unit/tailnet_test_cases.md`。真实 tsnet 后端需要 Tailscale 账号与网络，单元测试覆盖其配置构造、日志上传关闭与登录链接不进日志(用 testcontrol 控制服务器跑真实后端)，登录、WhoIs、ping 的真实行为需要实机验证。
+单元测试在 `packages/core/tailnet/*_test.go`（监听见 `listen_test.go`，拨号与 UDP 监听见 `transport_test.go`，对端查找见 `peer_test.go`），用例清单见 `test_cases/core/unit/tailnet_test_cases.md`。真实 tsnet 后端需要 Tailscale 账号与网络，单元测试覆盖其配置构造、日志上传关闭与登录链接不进日志(用 testcontrol 控制服务器跑真实后端)，登录、WhoIs、ping 的真实行为需要实机验证。
