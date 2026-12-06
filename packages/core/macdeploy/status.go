@@ -1,6 +1,6 @@
 // 查询 macOS 后台服务的部署与运行状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package macdeploy
 
@@ -46,7 +46,9 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 		return DeployStatus{State: StateUnsupported}, nil
 	}
 
-	isDeployed, err := checkDeployedFiles(layout)
+	isSunshineSkipped := checkSunshineSkipped(layout)
+
+	isDeployed, err := checkDeployedFiles(layout, isSunshineSkipped)
 	if err != nil {
 		return DeployStatus{}, err
 	}
@@ -70,7 +72,11 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 		return DeployStatus{State: StateOutdated, ServiceVersion: serviceVersion}, nil
 	}
 
-	labels := []string{CoreLabel, SunshineLabel}
+	labels := []string{CoreLabel}
+	if !isSunshineSkipped {
+		labels = append(labels, SunshineLabel)
+	}
+
 	for _, label := range labels {
 		_, printErr := runner.Run(ctx, "launchctl", "print", "system/"+label)
 		if printErr != nil {
@@ -88,9 +94,23 @@ func parseServiceVersion(output []byte) string {
 	return strings.TrimSpace(firstLine)
 }
 
-// checkDeployedFiles 检查服务程序与两个 plist 是否都存在。
-func checkDeployedFiles(layout Layout) (bool, error) {
-	requiredFiles := []string{layout.HelperBinary(), layout.CorePlist(), layout.SunshinePlist()}
+// checkSunshineSkipped 读取安装记录判断部署是否有意跳过 Sunshine，记录缺失或读取失败时按未跳过处理。
+func checkSunshineSkipped(layout Layout) bool {
+	record, err := ReadInstallRecord(layout)
+	if err != nil {
+		return false
+	}
+
+	return record.IsSunshineSkipped
+}
+
+// checkDeployedFiles 检查服务程序与 plist 是否都存在，跳过 Sunshine 时不检查 Sunshine plist。
+func checkDeployedFiles(layout Layout, isSunshineSkipped bool) (bool, error) {
+	requiredFiles := []string{layout.HelperBinary(), layout.CorePlist()}
+	if !isSunshineSkipped {
+		requiredFiles = append(requiredFiles, layout.SunshinePlist())
+	}
+
 	for _, requiredFile := range requiredFiles {
 		isExisting, err := checkPathExists(requiredFile)
 		if err != nil {

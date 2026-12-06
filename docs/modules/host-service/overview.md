@@ -86,7 +86,7 @@ cleanup.Run (非残留模式)
 5. 复制 `HelperSource`（默认当前可执行文件，即应用包内的 desk-link）到 `HelperBinary`：先写同目录临时文件，权限 0755，所有者 root:wheel，再重命名。
 6. 删除旧的 Sunshine 程序目录后复制应用包内的 sunshine 目录，保留文件权限与符号链接。
 7. 创建日志目录与 Sunshine 配置目录，用 `macdeploy.BuildCorePlist` 与 `BuildSunshinePlist` 写入两个 plist（权限 0644，所有者 root:wheel）。
-8. 写入安装记录（应用包路径、`version.Get()`、安装时间），删除暂停标记，再依次 `launchctl bootstrap system <plist>`：先 Sunshine 后 desk-link。
+8. 写入安装记录（应用包路径、`version.Get()`、安装时间，跳过 Sunshine 时还写入 `isSunshineSkipped: true`，供 `macdeploy.QueryStatus` 不再要求 Sunshine plist 与服务），删除暂停标记，再依次 `launchctl bootstrap system <plist>`：先 Sunshine 后 desk-link。
 
 任一步失败立即返回带"部署失败"前缀的中文错误，已复制的新文件保留，下次部署覆盖。覆盖安装（更新）走同一流程。
 

@@ -150,10 +150,12 @@
 | State | 条件 |
 | --- | --- |
 | `unsupported` | 当前系统不是 darwin |
-| `not-deployed` | HelperBinary 或任一 plist 缺失；此时 DataDir 或 LogDir 存在则 HasResidue 为 true |
+| `not-deployed` | HelperBinary 或任一必需 plist 缺失；此时 DataDir 或 LogDir 存在则 HasResidue 为 true |
 | `outdated` | 执行 `<HelperBinary> version` 失败，或输出首行去空白后与 expectedVersion 不同 |
-| `stopped` | 版本一致，但 `launchctl print system/<label>` 对两个 label 任一非零退出 |
+| `stopped` | 版本一致，但 `launchctl print system/<label>` 对任一必需 label 非零退出 |
 | `ready` | 以上都不满足 |
+
+查询前先用 `ReadInstallRecord` 读取安装记录：读取成功且 `isSunshineSkipped` 为 true 时，必需文件只有 HelperBinary 与 CorePlist，只检查 CoreLabel，不检查 Sunshine plist 与 `system/com.desklink.sunshine`。记录缺失（`ErrRecordMissing`）、读取或解析失败、`isSunshineSkipped` 为 false 时，仍严格要求两个 plist 与两个 label；读取记录失败不会让 `QueryStatus` 返回 error。
 
 ### 业务流程
 ```ascii
@@ -203,7 +205,9 @@
 | `WriteInstallRecord(layout, record) error` | 先写同目录临时文件再 rename 覆盖，自动创建 DataDir |
 
 ### 返回
-JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt`（RFC3339 时间）。
+JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt`（RFC3339 时间）、`isSunshineSkipped`（bool，可选）。
+
+`isSunshineSkipped` 为 true 表示部署时有意跳过 Sunshine（`install --allow-missing-sunshine` 且应用包缺少 Sunshine 程序），为 false 时不写入该字段；旧记录没有该字段，读取为 false，状态查询保持严格检查。appwatch 更新监视路径时整条读改写，该字段自动保留。
 
 ## 暂停监视标记
 ### 功能描述

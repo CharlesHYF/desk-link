@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -295,6 +296,69 @@ func TestInstallSkipsSunshineWhenOptional(t *testing.T) {
 		"launchctl bootout system/com.desklink.core",
 		"launchctl bootstrap system " + fixture.layout.CorePlist(),
 	}, fixture.runner.getCalls())
+}
+
+// statusRunner 对服务程序 version 返回固定版本，对 launchctl print 记录调用并成功。
+type statusRunner struct {
+	versionOutput string
+	printedLabels []string
+}
+
+func (runner *statusRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	if name == "launchctl" {
+		if len(args) == 2 && args[0] == "print" {
+			runner.printedLabels = append(runner.printedLabels, args[1])
+		}
+
+		return nil, nil
+	}
+
+	return []byte(runner.versionOutput), nil
+}
+
+func TestInstallRecordsSunshineSkippedWhenOptional(t *testing.T) {
+	fixture := newInstallFixture(t)
+	options := fixture.options()
+	options.IsSunshineOptional = true
+
+	require.NoError(t, Install(context.Background(), options))
+
+	record, err := macdeploy.ReadInstallRecord(fixture.layout)
+	require.NoError(t, err)
+	assert.True(t, record.IsSunshineSkipped)
+}
+
+func TestInstallRecordsSunshineNotSkippedWhenPayloadPresent(t *testing.T) {
+	fixture := newInstallFixture(t)
+	writeTestSunshine(t, fixture.appBundlePath)
+	options := fixture.options()
+	options.IsSunshineOptional = true
+
+	require.NoError(t, Install(context.Background(), options))
+
+	record, err := macdeploy.ReadInstallRecord(fixture.layout)
+	require.NoError(t, err)
+	assert.False(t, record.IsSunshineSkipped)
+}
+
+func TestQueryStatusReadyAfterInstallSkippedSunshine(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("部署状态查询只在 macOS 上执行")
+	}
+
+	fixture := newInstallFixture(t)
+	options := fixture.options()
+	options.IsSunshineOptional = true
+
+	require.NoError(t, Install(context.Background(), options))
+
+	runner := &statusRunner{versionOutput: version.Get() + "\n"}
+
+	status, err := macdeploy.QueryStatus(context.Background(), fixture.layout, runner, version.Get())
+	require.NoError(t, err)
+
+	assert.Equal(t, macdeploy.StateReady, status.State)
+	assert.Equal(t, []string{"system/" + macdeploy.CoreLabel}, runner.printedLabels)
 }
 
 func TestInstallCleansResidueWhenHelperMissing(t *testing.T) {

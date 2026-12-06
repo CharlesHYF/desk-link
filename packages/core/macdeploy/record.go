@@ -1,6 +1,6 @@
 // 读写 macOS 部署时保存的安装记录
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package macdeploy
 
@@ -18,6 +18,8 @@ type InstallRecord struct {
 	AppBundlePath string    `json:"appBundlePath"`
 	Version       string    `json:"version"`
 	InstalledAt   time.Time `json:"installedAt"`
+	// IsSunshineSkipped 为 true 表示部署时有意跳过 Sunshine，状态查询不再要求其 plist 与服务。
+	IsSunshineSkipped bool `json:"isSunshineSkipped,omitempty"`
 }
 
 // ReadInstallRecord 读取安装记录，文件不存在返回 ErrRecordMissing。

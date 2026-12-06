@@ -1,6 +1,6 @@
 // 校验部署状态查询在各种部署情况下的返回
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package macdeploy
 
@@ -58,6 +58,28 @@ func writeDeployedFiles(t *testing.T, layout Layout) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
 		require.NoError(t, os.WriteFile(file, []byte("x"), 0o755))
 	}
+}
+
+// writeSkippedSunshineFiles 在临时布局中只创建服务程序与 desk-link plist，模拟跳过 Sunshine 的部署。
+func writeSkippedSunshineFiles(t *testing.T, layout Layout) {
+	t.Helper()
+
+	files := []string{layout.HelperBinary(), layout.CorePlist()}
+	for _, file := range files {
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		require.NoError(t, os.WriteFile(file, []byte("x"), 0o755))
+	}
+}
+
+// hasPrintCall 判断假执行器是否收到过对指定服务的 launchctl print 调用。
+func hasPrintCall(runner *fakeRunner, label string) bool {
+	for _, call := range runner.recordedCalls {
+		if call.name == "launchctl" && len(call.args) == 2 && call.args[0] == "print" && call.args[1] == "system/"+label {
+			return true
+		}
+	}
+
+	return false
 }
 
 func newTestLayout(t *testing.T) Layout {
@@ -133,6 +155,92 @@ func TestQueryStatusNotDeployedWhenPlistMissing(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, DeployStatus{State: StateNotDeployed, HasResidue: false}, status)
+}
+
+func TestQueryStatusReadyWhenSunshineSkippedByRecord(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeSkippedSunshineFiles(t, layout)
+	require.NoError(t, WriteInstallRecord(layout, InstallRecord{Version: "1.0.0", IsSunshineSkipped: true}))
+	runner := &fakeRunner{helperOutput: "1.0.0\n", failedLabels: map[string]bool{"system/" + SunshineLabel: true}}
+
+	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, DeployStatus{State: StateReady, ServiceVersion: "1.0.0"}, status)
+	assert.True(t, hasPrintCall(runner, CoreLabel))
+	assert.False(t, hasPrintCall(runner, SunshineLabel))
+}
+
+func TestQueryStatusStoppedWhenSunshineSkippedAndCoreNotLoaded(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeSkippedSunshineFiles(t, layout)
+	require.NoError(t, WriteInstallRecord(layout, InstallRecord{Version: "1.0.0", IsSunshineSkipped: true}))
+	runner := &fakeRunner{helperOutput: "1.0.0\n", failedLabels: map[string]bool{"system/" + CoreLabel: true}}
+
+	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, StateStopped, status.State)
+}
+
+func TestQueryStatusStrictWhenRecordDoesNotSkipSunshine(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	testCases := []struct {
+		name        string
+		writeRecord func(t *testing.T, layout Layout)
+	}{
+		{
+			name:        "没有安装记录",
+			writeRecord: func(_ *testing.T, _ Layout) {},
+		},
+		{
+			name: "记录未跳过 Sunshine",
+			writeRecord: func(t *testing.T, layout Layout) {
+				require.NoError(t, WriteInstallRecord(layout, InstallRecord{Version: "1.0.0", IsSunshineSkipped: false}))
+			},
+		},
+		{
+			name: "记录无法解析",
+			writeRecord: func(t *testing.T, layout Layout) {
+				require.NoError(t, os.MkdirAll(layout.DataDir(), 0o755))
+				require.NoError(t, os.WriteFile(layout.InstallRecordFile(), []byte("{broken"), 0o644))
+			},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			layout := newTestLayout(t)
+			writeSkippedSunshineFiles(t, layout)
+			testCase.writeRecord(t, layout)
+
+			status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, "1.0.0")
+			require.NoError(t, err)
+
+			assert.Equal(t, StateNotDeployed, status.State)
+		})
+	}
+}
+
+func TestQueryStatusStrictLabelsWhenRecordCorrupted(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	require.NoError(t, os.MkdirAll(layout.DataDir(), 0o755))
+	require.NoError(t, os.WriteFile(layout.InstallRecordFile(), []byte("{broken"), 0o644))
+	runner := &fakeRunner{helperOutput: "1.0.0\n"}
+
+	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	require.NoError(t, err)
+
+	assert.Equal(t, StateReady, status.State)
+	assert.True(t, hasPrintCall(runner, SunshineLabel))
 }
 
 func TestQueryStatusOutdatedWhenVersionDiffers(t *testing.T) {

@@ -1,6 +1,6 @@
 // 校验安装记录的读写往返与缺失处理
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package macdeploy
 
@@ -78,4 +78,37 @@ func TestReadInstallRecordCorrupted(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, ErrRecordMissing)
+}
+
+func TestInstallRecordWithoutSunshineFieldReadsAsNotSkipped(t *testing.T) {
+	layout := newTestLayout(t)
+	require.NoError(t, os.MkdirAll(layout.DataDir(), 0o755))
+	oldRecord := `{"appBundlePath":"/Applications/DeskLink.app","version":"1.0.0","installedAt":"2026-12-04T10:30:00Z"}`
+	require.NoError(t, os.WriteFile(layout.InstallRecordFile(), []byte(oldRecord), 0o644))
+
+	loaded, err := ReadInstallRecord(layout)
+	require.NoError(t, err)
+
+	assert.False(t, loaded.IsSunshineSkipped)
+}
+
+func TestInstallRecordRoundTripKeepsSunshineSkipped(t *testing.T) {
+	layout := newTestLayout(t)
+	record := InstallRecord{Version: "1.0.0", IsSunshineSkipped: true}
+
+	require.NoError(t, WriteInstallRecord(layout, record))
+
+	content, err := os.ReadFile(layout.InstallRecordFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(content), `"isSunshineSkipped":true`)
+
+	loaded, err := ReadInstallRecord(layout)
+	require.NoError(t, err)
+	assert.True(t, loaded.IsSunshineSkipped)
+
+	require.NoError(t, WriteInstallRecord(layout, InstallRecord{Version: "1.0.0"}))
+
+	content, err = os.ReadFile(layout.InstallRecordFile())
+	require.NoError(t, err)
+	assert.NotContains(t, string(content), "isSunshineSkipped")
 }
