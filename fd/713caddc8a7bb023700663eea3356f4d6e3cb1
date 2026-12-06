@@ -1,0 +1,121 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "fd713caddc8a7bb023700663eea3356f4d6e3cb1",
+ "base_sha": "5a74411df1bcca6f17186da6d6c4d94105fcca5a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:0648c493-7875-49c4-93c7-f4fa20f785bd",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T4:fd713caddc8a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "95b6136c721938bdc773a3a039e08c10489409e4c649a6985f348b8c7dbdb05a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288366033/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5a74411df1bcca6f17186da6d6c4d94105fcca5a..fd713caddc8a7bb023700663eea3356f4d6e3cb1; git log --oneline -8 --graph",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8c8643c2224bec7671e3d37427e9aae07cc7dea55ab3e622f3d073cdac8c3748",
+   "output_tail": "| | |/  \n| |/|   \n| | * be85562 fix(macdeploy): macOS 部署改为整包内置 Sunshine.app\n| |/  \n* / 62d3c09 fix(installer): desk-link-sunshine 改为手动启动并兼容 tools 目录下的 sunshinesvc.exe\n|/  \n* 2e04124 feat(desktop-wiring): 桌面端接入真实数据 (#16)\n* 4b59c55 feat(updater): 更新 (#15)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t4verify_ci.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/t4verify_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8a4252bd3b587c6bc5c12ee756cc297a12ebbf8c5f7ea6b64de71c119f21eac4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-5726831/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make verify > /tmp/t4verify_verify.log 2>&1; echo \"exit=$?\"; grep -v \"ld: warning\" /tmp/t4verify_verify.log | tail -15; cd apps/installer && go test ./... -count=1 2>&1 | tail -12; GOOS=windows GOARCH=amd64 go vet ./... ; echo \"vet=$?\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6b2bbd14241aefb00d7a66fe589d12bb4401688aaebfaaaf18f11e47ef64bbb3",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/layout\t1.198s\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/payload\t3.330s\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/progress\t2.919s\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/setup\t1.605s\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/teardown\t1.963s\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/winsys\t2.236s\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/winsys/winsysfake\t2.581s\nvet=0"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v 2>&1 | grep -v \"ld: warning\" | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e8a806486f346a96369c8b519df6209fe20ee37962810b012654a3f4691aeadc",
+   "output_tail": "test_probe_missing_both_reports_two_paths (__main__.BundleProbeTest.test_probe_missing_both_reports_two_paths) ... ok\ntest_probe_missing_sunshine_dir_flag (__main__.BundleProbeTest.test_probe_missing_sunshine_dir_flag) ... ok\ntest_probe_tools_only_service_lands_at_sunshine_root (__main__.BundleProbeTest.test_probe_tools_only_service_lands_at_sunshine_root) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.630s\n\nOK"
+  },
+  {
+   "cmd": "set -e; D=$(mktemp -d /tmp/t4base.XXXX); git worktree add -q --detach \"$D\" 2e04124; cp apps/installer/cmd/desklink-bundle/main_test.go \"$D/apps/installer/cmd/desklink-bundle/main_test.go\"; cd \"$D/apps/installer\"; set +e; go test ./cmd/desklink-bundle -count=1 -run 'SunshineService|RecommendedVersions' 2>&1 | grep -E \"^(--- FAIL|ok|FAIL)\" ; cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-T4-verify-1-fd713cad; git worktree remove --force \"$D\"; echo done",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git status --short; git log -1 --format='%an <%ae>%n%B' 62d3c09 | tail -5; git log -1 --format='%B' fd713ca | tail -3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b22a64ea9b768d8948df153214d49c4f05676b31178aac8b574fd606a5d0ec97",
+   "output_tail": "- setup.startServices 只启动自动启动的服务，服务名、显示名、路径、参数与卸载行为不变。\n- desklink-bundle 在根目录没有 sunshinesvc.exe 时使用 tools 下的文件并登记为\n  sunshine/sunshinesvc.exe，两处都缺失时报错并写明查过的路径，帮助文案写明推荐版本。\n- 文档与用例同步，docs/notes.md 记录 sunshinesvc 参数转交与上游压缩包结构的未确认项。\n\n# Conflicts:\n#\tdocs/modules/core/sunshine.md\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/setup/rollback.go",
+   "line": 59,
+   "description": "覆盖安装失败回滚时，undoStopServices 会重新启动 stop-services 记录的所有已存在服务（steps.go:151 只要服务存在就加入 servicesToRestart，不看它当时是否在运行）。改成手动启动后，旧安装里的 desk-link-sunshine 平时处于 stopped，覆盖安装一旦失败，安装器会在回滚中主动 Start 它。这违背了'安装流程不启动 desk-link-sunshine'的要求，也重新引入了根因场景：sunshine.conf 由 desk-link 管理，安装器却在没有 desk-link 写配置的情况下启动 Sunshine。如果 sunshine.conf 不存在、服务启动失败，回滚还会额外报出 '重新启动旧服务 desk-link-sunshine 失败'，而这个服务原本就是停止的。现有用例 rollback_test.go:356 断言 sunshine 在回滚后为 Running（'旧服务应被重新启动'），但安装 1.0.0 后它其实是 stopped，所以这条断言把错误行为当成了预期；setup.md:153 也照此写进了文档。修复方法：stop-services 只记录 State 为 running 或 start-pending 的服务。注意子任务说明要求'回滚原有断言不改'，与本修复冲突，需要负责人确认。",
+   "evidence": "探测 verify_probe/go/rollback_probe_test.go（临时复制到 internal/setup 下运行后已删除）：TestProbeUpgradeRollbackStartsStoppedManualSunshine FAIL -- 升级前 desk-link-sunshine 为 stopped，回滚后 expected \"stopped\" actual \"running\"，调用记录第 24 条为 service.start desk-link-sunshine；TestProbeUpgradeRollbackReportsErrorWhenSunshineCannotStart FAIL -- RollbackErrors=[重新启动旧服务 desk-link-sunshine 失败: assert.AnError ...]"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/guides/windows-install.md",
+   "line": 43,
+   "description": "用户安装指南仍写'两个自动启动的服务：desk-link 与 desk-link-sunshine'，第 48 行也写覆盖安装后'再启动服务'，与 desk-link-sunshine 改为手动启动的新行为不一致。docs/prd.md:130 同样写'启动类型\"自动\"'。这两个文件不在允许修改范围内，但属于本改动影响到的文档，需要同步或列为待确认。",
+   "evidence": "Grep 'pattern=自动启动|...' docs -> docs/guides/windows-install.md:43 '- 两个自动启动的服务：`desk-link` 与 `desk-link-sunshine`。'；docs/prd.md:130 '创建 `desk-link` 与 `desk-link-sunshine` 两个服务，启动类型\"自动\"。'"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/unit/setup_test_cases.md",
+   "line": 8,
+   "description": "SET-001（两个服务自动启动且已运行）、SET-003（先 desk-link-sunshine 后 desk-link 启动）、UPG-001 的预计结果已经失效，但原文件里没有标注作废，只在新建的 regression 文档里写了取代关系。AGENTS.md 第 8 节要求在原文档的对应小节标注作废。该文件不在允许修改范围内。",
+   "evidence": "grep SET-001 test_cases/installer/unit/setup_test_cases.md:8 '两个服务自动启动且已运行'；regression/sunshine_service_manual_start.md:7 '取代关系：SET-001、SET-003、UPG-001 ... 作废'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 192,
+   "description": "合并后 T4 的调查记录不在 notes 末尾：T2 的'调查记录：Sunshine.app 可执行文件名'被接在它后面，而且第 191 行列表与第 192 行的 ## 标题之间缺少空行。子任务要求结论追加到 docs/notes.md 末尾，这里是合并产生的排版问题。",
+   "evidence": "docs/notes.md:191 '- 推荐版本已写入 ...'，下一行 192 直接是 '## 调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）'；git show 62d3c09:docs/notes.md 中 T4 节位于末尾"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 304,
+   "description": "sunshinesvc.exe 会不会把 sunshine.conf 参数转交给 sunshine.exe、会不会按自身所在目录（例如 tools\\ 的上一级）定位 sunshine.exe，目前都未确认。如果它按'自身目录的上一级'查找，复制到 sunshine/sunshinesvc.exe 后会去 <安装目录>\\sunshine.exe 找程序，服务将无法启动；如果它不转交参数，desk-link 写的配置不会生效。notes 已如实记为未确认，需要在交付说明里列为待确认，并在真机核对。",
+   "evidence": "本次尝试 curl https://raw.githubusercontent.com/LizardByte/Sunshine/master/tools/sunshinesvc.cpp 被环境拒绝（未执行），无法独立查证；docs/notes.md:185-189 记为未确认"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/service_windows.go",
+   "line": 618,
+   "description": "convertStartTypeFromSCM 把除手动以外的所有启动类型（包括 Disabled）都映射为自动。如果用户或管理员把旧版 desk-link-sunshine 设为禁用，覆盖安装失败回滚后会被恢复成自动启动，而不是禁用。",
+   "evidence": "service_windows.go:618-623 只有 mgr.StartManual 映射为 ServiceStartManual，其余一律返回 ServiceStartAutomatic；steps.go:425 previousSpec.StartType = status.StartType"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/steps.go",
+   "line": 425,
+   "description": "合并提交 fd713ca 的提交信息末尾保留了 '# Conflicts: docs/modules/core/sunshine.md' 注释行，属于提交信息里的冗余内容。",
+   "evidence": "git log -1 --format='%B' fd713ca | tail -3 -> '# Conflicts:' '#\\tdocs/modules/core/sunshine.md'"
+  }
+ ],
+ "created_at": "2026-12-06T23:47:07Z"
+}
