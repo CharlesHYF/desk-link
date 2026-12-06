@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "8df0a4002255fa48764ac95a4386716db8f6426b",
+ "base_sha": "7fe0cf6c074f86343adf47707b48f626621425bd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:744bb125-0a97-4af4-9f34-98d138d4e28e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:updater:T1:8df0a4002255",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "fd24794e97fac5eb249601b5c1e2fb842fd8291118427cc4529a12b8a6a7c882",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3464095398/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-verify2.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-verify2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1946f6de46f46728050c90aebe8e2c1cc4306b3a77e619cf4a19038d9934e4f6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1307079543/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4eaf3e5e557bb8d1c949e8fd7a065351641f63ae6495170bba9d8dee5a88061b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t2.132s\n\n\n.\n----------------------------------------------------------------------\nRan 1 test in 3.596s\n\nOK"
+  },
+  {
+   "cmd": "go test -race -count=1 ./packages/core/updater/... ./apps/desktop/internal/update/... ./apps/installer/internal/app/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3884c88e04ddeada3e0d83a617a6f797039a333a52b856fc04f031c86ff29869",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3072488170/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat 7fe0cf6c074f86343adf47707b48f626621425bd..8df0a4002255fa48764ac95a4386716db8f6426b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f52bc3dfa9afceafd9cc8937fd89140ab2e6351679c96eb5621b2a8d8daa16c1",
+   "output_tail": " packages/core/updater/version_test.go           |  80 +++\n packages/core/updater/windows_installer.go      |  32 +\n packages/core/updater/windows_installer_test.go |  61 ++\n test_cases/core/unit/updater_test_cases.md      |  71 +++\n test_cases/desktop/unit/update_test_cases.md    |  17 +\n test_cases/installer/unit/app_test_cases.md     |   6 +\n test_cases/stress/README.md                     |   4 +\n 42 files changed, 4489 insertions(+), 13 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/views/Settings/components/UpdateSection/index.vue",
+   "line": 158,
+   "description": "PRD 3.11 的界面部分没有实现：'有新版本 {版本号}' 提示、'下载并安装'/'稍后' 按钮、'会话结束后将自动安装更新' 提示、校验失败提示、设置里的自动检查开关和 '立即检查' 都仍是模拟数据（checkUpdate 用 setTimeout，状态文案写死为 '发现新版本 1.0.1'）。前端从不调用 update.Service 的绑定，也不订阅 update:status。StartUpdate 只能由用户点击触发，所以真实构建里下载、校验、安装都不会发生。program.json 里后续没有任务负责这部分（desktop-wiring 只负责 PRD 3.2/3.3/3.4，release 只负责第 5、6 章）。",
+   "evidence": "UpdateSection/index.vue:158-162 checkUpdate() { checkPhase.value = 'checking'; setTimeout(...) }；src/services/index.ts 只接了 setup 与 installer 两个数据源；docs/modules/desktop/update.md 写明 '前端更新弹窗与设置页目前仍使用模拟数据，本次未改'；program.json 中 desktop-wiring 的 spec 只写了 3.2、3.3、3.4"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 31,
+   "description": "控制端会话推迟没有生效：SessionCounter.Begin 全仓库没有调用方，只有被控端会话（GetLocalStatus）会推迟安装。PRD 要求无论本机是控制端还是被控端都推迟。目前桌面界面还不会发起控制端会话，所以暂时没有错误行为；但 desktop-wiring 任务不依赖 updater，可能不会接入 Begin。",
+   "evidence": "grep HasActiveSession/Begin：apps/desktop 内没有调用 Sessions.Begin 的地方；docs/modules/desktop/update.md 的 '已知缺口' 一节已注明"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/mac_installer.go",
+   "line": 84,
+   "description": "macOS 上应用包已替换成功、只是重新打开失败时，返回的是普通错误：Updater 进入失败状态，提示 '更新安装失败，当前版本继续运行'，并删除待确认的安装记录。实际新版本已经装好，提示与事实不符，下次启动也不会提示 '已更新'。",
+   "evidence": "探测 TestProbeMacRelaunchFailureReportedAsInstallFailure：PROBE1 message=\"更新安装失败，当前版本继续运行，请到 https://github.com/CharlesHYF/desk-link/releases 手动下载\" pendingKept=false"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 201,
+   "description": "启动时自动检查关闭、之后打开开关，不会立即检查，要等满一个间隔（默认 24 小时）。",
+   "evidence": "探测 TestProbeEnablingAutoCheckWaitsFullInterval：PROBE2 sourceCallsAfterEnable=0"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/overview.md",
+   "line": 37,
+   "description": "安装器 '业务流程' 的 ASCII 图没有加入新的 --silent 分支（UpgradeSilently -> LaunchDesktop），docs/diagrams/installer-flow.drawio 和同名 PNG 也没有更新，图与改动后的结构不一致。",
+   "evidence": "overview.md 37-50 行的流程图只有提权、临时副本卸载和窗口三条路径；git diff --stat 中没有 docs/diagrams 的改动"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/prd.md",
+   "line": 431,
+   "description": "PRD 3.11 要求关闭 Sunshine 与 Moonlight 自身的更新提醒，本次提交没有实现，仓库里也没有相关配置或待办说明。",
+   "evidence": "Grep '(?i)update_check|autoupdate|checkForUpdates|更新提醒' 只命中 docs/prd.md:431"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/mac_installer.go",
+   "line": 98,
+   "description": "checkBundleInstalled 只拒绝 /Volumes/ 和 AppTranslocation 路径。PRD 写的是替换 /Applications 中的应用，放在 ~/Downloads 等位置的应用包也会以管理员权限被替换。",
+   "evidence": "mac_installer.go:98-103 中只判断了 HasPrefix('/Volumes/') 和 Contains('/AppTranslocation/')"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/download.go",
+   "line": 161,
+   "description": "已知安装包大小时仍不限制下载写入字节数，服务端返回异常的超大响应会一直写到磁盘满，才因大小不一致失败。",
+   "evidence": "download.go:161 io.Copy(io.MultiWriter(file, hasher, counter), response.Body) 没有 LimitReader"
+  }
+ ],
+ "created_at": "2026-12-06T21:05:14Z"
+}
