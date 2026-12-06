@@ -26,9 +26,9 @@
 | 步骤 | 动作 | 成功判定 |
 | --- | --- | --- |
 | 1 结束界面与 Moonlight | `pkill -f 'DeskLink\.app/Contents/'`，只按应用包路径匹配，不碰用户自己的 Moonlight | 退出码 0 或 1（无匹配进程） |
-| 2 移除 Sunshine 服务 | `launchctl bootout system/com.desklink.sunshine`，再删除其 plist | 服务未加载（退出码 3、113 或 stderr 含 Could not find、No such process）视为成功 |
+| 2 移除 Sunshine 服务 | `launchctl bootout system/com.desklink.sunshine`，再删除其 plist | 服务未加载（退出码 3、5、113，或 stderr 含 Could not find、No such process，由 `macdeploy.IsServiceNotLoaded` 判定）视为成功 |
 | 3 删除数据与日志 | 删除 `/Library/Application Support/DeskLink` 与 `/Library/Logs/DeskLink` | 路径不存在视为成功 |
-| 4 移除防窥辅助程序 | `launchctl bootout system/com.desklink.privacy`，删除 `/Library/LaunchDaemons/com.desklink.privacy.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.privacy` | 不存在视为成功 |
+| 4 移除防窥辅助程序 | `launchctl bootout system/com.desklink.privacy`，删除 `/Library/LaunchDaemons/com.desklink.privacy.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.privacy` | 服务未加载（规则同步骤 2，退出码 3、5、113 等）与路径不存在均视为成功 |
 | 5 清除 pf 规则 | 仅当 `/etc/pf.anchors/com.desklink` 存在时执行 `pfctl -a com.desklink -F all` 并删除该文件 | pfctl 失败仍删除文件，失败计入报告 |
 | 6 删除用户数据 | 枚举 UsersRoot 下含 `Library` 目录的用户，删除 `Layout.UserDataPaths(home)` 的四个路径 | 路径不存在视为成功 |
 | 7 清除授权记录 | `tccutil reset ScreenCapture com.desklink.app` 与 `tccutil reset Accessibility com.desklink.app` | 失败只记日志，不计入失败步骤 |
@@ -95,6 +95,6 @@ Run
 ```text
 apps/host-service/internal/cleanup/
   cleanup.go   Options、Report、Run 与日志输出
-  steps.go     各清理步骤与路径删除、命令错误判断
+  steps.go     各清理步骤与路径删除、pkill 退出码判断
   users.go     用户主目录枚举与用户数据删除
 ```

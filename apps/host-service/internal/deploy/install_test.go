@@ -497,25 +497,3 @@ func TestInstallRejectsMissingLayout(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "缺少部署布局")
 }
-
-func TestIsServiceNotLoaded(t *testing.T) {
-	testCases := []struct {
-		name     string
-		err      error
-		expected bool
-	}{
-		{name: "退出码 3", err: &macdeploy.ExitError{ExitCode: 3}, expected: true},
-		{name: "退出码 5", err: &macdeploy.ExitError{ExitCode: 5}, expected: true},
-		{name: "退出码 113", err: &macdeploy.ExitError{ExitCode: 113}, expected: true},
-		{name: "stderr 含 Could not find", err: &macdeploy.ExitError{ExitCode: 1, Stderr: "Could not find service"}, expected: true},
-		{name: "stderr 含 No such process", err: &macdeploy.ExitError{ExitCode: 1, Stderr: "No such process"}, expected: true},
-		{name: "其他退出码", err: &macdeploy.ExitError{ExitCode: 1, Stderr: "denied"}, expected: false},
-		{name: "非退出错误", err: errors.New("启动失败"), expected: false},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			assert.Equal(t, testCase.expected, isServiceNotLoaded(testCase.err))
-		})
-	}
-}

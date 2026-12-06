@@ -1,6 +1,6 @@
 // 校验清理执行器的步骤顺序、保留范围、失败继续与残留模式
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-06
 
 package cleanup
 
@@ -255,7 +255,7 @@ func TestRunWithNothingDeployedSucceedsWithoutPfctl(t *testing.T) {
 
 func TestRunContinuesAfterCommandFailureAndSkipsSelfRemoval(t *testing.T) {
 	state := newDeployment(t)
-	sunshineErr := &macdeploy.ExitError{Name: "launchctl", ExitCode: 5, Stderr: "Input/output error"}
+	sunshineErr := &macdeploy.ExitError{Name: "launchctl", ExitCode: 1, Stderr: "Operation not permitted"}
 	runner := &fakeRunner{errorsByCommand: map[string]error{bootoutSunshineCommand: sunshineErr}}
 
 	report := Run(context.Background(), state.options(runner))
@@ -310,6 +310,20 @@ func TestRunTreatsNoMatchAndNotLoadedAsSuccess(t *testing.T) {
 
 	assert.Empty(t, report.FailedSteps)
 	assert.True(t, runner.hasCommand(bootoutCoreCommand))
+}
+
+func TestRunTreatsExitCodeFiveWithEmptyStderrAsNotLoadedAndRemovesSelf(t *testing.T) {
+	state := newDeployment(t)
+	runner := &fakeRunner{errorsByCommand: map[string]error{
+		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 5},
+	}}
+
+	report := Run(context.Background(), state.options(runner))
+
+	assert.Empty(t, report.FailedSteps)
+	assert.True(t, runner.hasCommand(bootoutCoreCommand), "隐私服务未加载不应阻止移除自身")
+	assert.NoFileExists(t, state.layout.CorePlist())
+	assert.NoFileExists(t, state.layout.HelperBinary())
 }
 
 func TestRunRecordsPkillFailureOtherThanNoMatch(t *testing.T) {
@@ -398,7 +412,7 @@ func TestRunWritesFailureToLoggerBeforeLogDirRemoved(t *testing.T) {
 func TestRunWritesFailureToSystemLogAfterLogDirRemoved(t *testing.T) {
 	state := newDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
-		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 5, Stderr: "boom"},
+		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 1, Stderr: "boom"},
 	}}
 	var logBuffer bytes.Buffer
 	options := state.options(runner)
@@ -423,7 +437,7 @@ func TestRunWritesFailureToSystemLogAfterLogDirRemoved(t *testing.T) {
 func TestRunFallsBackToLoggerWhenSystemLogCommandFails(t *testing.T) {
 	state := newDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
-		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 5, Stderr: "boom"},
+		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 1, Stderr: "boom"},
 	}}
 	runner.beforeRun = func(command string) {
 		if strings.HasPrefix(command, "logger ") {

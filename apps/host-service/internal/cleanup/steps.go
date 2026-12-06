@@ -1,6 +1,6 @@
 // 卸载清理的各个步骤，每个步骤对应 PRD 3.1 macOS 卸载第 5 条的一环
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-06
 
 package cleanup
 
@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
@@ -22,12 +21,6 @@ const (
 
 	// pkillNoMatchExitCode 是 pkill 没有匹配进程时的退出码。
 	pkillNoMatchExitCode = 1
-
-	// launchctlNoSuchProcessExitCode 是 launchctl 报告服务不存在的退出码之一。
-	launchctlNoSuchProcessExitCode = 3
-
-	// launchctlServiceNotFoundExitCode 是 launchctl 报告找不到服务的退出码。
-	launchctlServiceNotFoundExitCode = 113
 
 	// packetFilterAnchor 是 DeskLink 的 pf anchor 名称。
 	packetFilterAnchor = "com.desklink"
@@ -127,7 +120,7 @@ func (current *cleaner) removeSelf(ctx context.Context) {
 // bootoutService 卸载 system 域的 LaunchDaemon，服务未加载视为成功。
 func (current *cleaner) bootoutService(ctx context.Context, step string, label string) {
 	_, err := current.runner.Run(ctx, "launchctl", "bootout", "system/"+label)
-	if err == nil || isServiceNotLoaded(err) {
+	if err == nil || macdeploy.IsServiceNotLoaded(err) {
 		return
 	}
 
@@ -164,18 +157,4 @@ func isExitCode(err error, exitCode int) bool {
 	var exitError *macdeploy.ExitError
 
 	return errors.As(err, &exitError) && exitError.ExitCode == exitCode
-}
-
-// isServiceNotLoaded 判断 launchctl 的错误是否表示服务未加载。
-func isServiceNotLoaded(err error) bool {
-	if isExitCode(err, launchctlNoSuchProcessExitCode) || isExitCode(err, launchctlServiceNotFoundExitCode) {
-		return true
-	}
-
-	var exitError *macdeploy.ExitError
-	if !errors.As(err, &exitError) {
-		return false
-	}
-
-	return strings.Contains(exitError.Stderr, "Could not find") || strings.Contains(exitError.Stderr, "No such process")
 }

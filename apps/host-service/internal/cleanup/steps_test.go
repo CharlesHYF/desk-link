@@ -1,6 +1,6 @@
 // 校验清理步骤的路径校验与命令错误判断
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-06
 
 package cleanup
 
@@ -59,14 +59,6 @@ func TestRemoveOwnedPathDoesNotFollowSymlinkToForeignTarget(t *testing.T) {
 
 	assert.NoFileExists(t, link)
 	assert.FileExists(t, filepath.Join(foreignDir, "state.json"), "只删除符号链接本身，不删除指向的目录")
-}
-
-func TestIsServiceNotLoaded(t *testing.T) {
-	assert.True(t, isServiceNotLoaded(&macdeploy.ExitError{ExitCode: 113}))
-	assert.True(t, isServiceNotLoaded(&macdeploy.ExitError{ExitCode: 3}))
-	assert.True(t, isServiceNotLoaded(&macdeploy.ExitError{ExitCode: 5, Stderr: "Boot-out failed: Could not find specified service"}))
-	assert.False(t, isServiceNotLoaded(&macdeploy.ExitError{ExitCode: 1, Stderr: "Operation not permitted"}))
-	assert.False(t, isServiceNotLoaded(errors.New("启动命令失败")))
 }
 
 func TestIsExitCodeUnwrapsWrappedErrors(t *testing.T) {
