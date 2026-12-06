@@ -16,3 +16,10 @@
 | HS-010 | P0 | 环境变量覆盖默认配置 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_HOSTNAME | DefaultOptions | 状态目录为数据目录下的 tailnet，设备名取环境变量 | 与预计一致 | Pass | options_test.go |
 | HS-011 | P1 | 设备名默认取电脑名 | DESKLINK_HOSTNAME 为空 | DefaultOptions | 设备名等于 os.Hostname | 与预计一致 | Pass | options_test.go |
 | HS-012 | P2 | 数据目录系统默认位置 | 未设置 DESKLINK_DATA_DIR | getDataDir | macOS 为 /Library/Application Support/DeskLink，Windows 为 ProgramData 下的 DeskLink | 与预计一致 | Pass | options_test.go |
+| HS-013 | P0 | 应用包监视随服务启动并随 ctx 退出 | 注入假 AppWatch，阻塞到 ctx 取消 | 启动 Run 后取消 ctx | AppWatch.Run 被调用一次，取消后 Run 等待其退出再返回 nil | 与预计一致 | Pass | TestRunStartsAppWatchAndWaitsForItToExit |
+| HS-014 | P0 | 应用包监视出错不拖垮服务 | 假 AppWatch.Run 立即返回错误 | 启动 Run | 100 毫秒内 Run 不退出，日志含"应用包监视异常退出，服务继续运行"，取消后返回 nil 且节点被停止 | 与预计一致 | Pass | TestRunKeepsRunningWhenAppWatchFails |
+| HS-015 | P1 | 未注入监视时不启动 | Options.AppWatch 为 nil | 启动并取消 Run | 服务正常启动与退出 | 与预计一致 | Pass | TestRunWithoutAppWatchStartsNothing |
+| HS-016 | P0 | 设置 DESKLINK_DATA_DIR 时不监视 | 设置 DESKLINK_DATA_DIR | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDataDirOverride |
+| HS-017 | P0 | DESKLINK_DISABLE_APPWATCH=1 时不监视 | 设置该环境变量为 1 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDisableEnv |
+| HS-018 | P1 | 当前程序不是已部署服务程序时不监视 | 未设置两个环境变量，测试程序不在 HelperBinary 路径 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath |
+| HS-019 | P0 | 创建监视的系统与路径条件 | 临时目录布局 | createAppWatch 传入 darwin 与 HelperBinary、windows、linux、应用包内路径 | 仅 darwin 且路径等于 HelperBinary 时返回非 nil | 与预计一致 | Pass | TestCreateAppWatchRequiresDarwinAndHelperPath |
