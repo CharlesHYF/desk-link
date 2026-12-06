@@ -1,6 +1,6 @@
 // 会话管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package session
 
@@ -195,6 +195,24 @@ func TestReconnectRequiresSameClientIDAndPeerHost(t *testing.T) {
 
 	_, err = manager.Open("", "work-mac", "100.64.0.1")
 	assert.ErrorIs(t, err, ErrSessionActive, "空 client_id 不能顶替")
+}
+
+func TestCheckOpenableMatchesOpenWithoutCreatingSession(t *testing.T) {
+	manager, clock := newClockedManager()
+	require.NoError(t, manager.CheckOpenable("client-1", "100.64.0.1"))
+
+	_, hasActive := manager.GetActive()
+	assert.False(t, hasActive, "预检不能创建会话")
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.NoError(t, manager.CheckOpenable("client-1", "100.64.0.1"), "同一设备重连可以通过")
+	assert.ErrorIs(t, manager.CheckOpenable("client-2", "100.64.0.1"), ErrSessionActive)
+	assert.ErrorIs(t, manager.CheckOpenable("client-1", "100.64.0.9"), ErrSessionActive)
+
+	clock.Advance(31 * time.Second)
+	require.NoError(t, manager.CheckOpenable("client-2", "100.64.0.2"), "过期会话不再占用")
 }
 
 func TestEndRejectsExpiredSession(t *testing.T) {

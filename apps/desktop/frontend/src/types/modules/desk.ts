@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -147,8 +147,39 @@ export interface DeskSnapshot {
 }
 
 /**
- * 界面数据来源，当前由模拟数据实现，接入后台服务后替换为真实接口
+ * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo
+ */
+export interface ConnectCodeInfo {
+	temporaryCode: string;
+	hasFixedPassword: boolean;
+	isConfirmRequired: boolean;
+	isSuspended: boolean;
+	lanIps: string[];
+}
+
+/**
+ * 本机确认请求事件，isResolved 为 true 表示请求已结束，界面应关闭弹窗
+ * isStateChanged 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态
+ */
+export interface ConnectRequestEvent {
+	requestId: string;
+	sourceHost: string;
+	expiresAtMs: number;
+	isResolved: boolean;
+	isStateChanged: boolean;
+}
+
+/**
+ * 界面数据来源，连接码相关方法对接本机服务，其余数据当前由模拟数据实现
  */
 export interface DeskDataSource {
 	loadSnapshot(): Promise<DeskSnapshot>;
+	getConnectCodeInfo(): Promise<ConnectCodeInfo>;
+	refreshConnectCode(): Promise<string>;
+	setFixedPassword(password: string): Promise<void>;
+	clearFixedPassword(): Promise<void>;
+	setConfirmRequired(isRequired: boolean): Promise<void>;
+	resumeConnectCode(): Promise<void>;
+	respondConnectRequest(requestId: string, isAllowed: boolean): Promise<void>;
+	watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal): Promise<void>;
 }

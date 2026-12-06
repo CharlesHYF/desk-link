@@ -1,6 +1,6 @@
 // desk-link 后台服务的运行主流程
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package daemon 负责 desk-link 后台服务的启动、运行与退出。
 package daemon
@@ -42,6 +42,8 @@ type Options struct {
 	SunshineBinaryPath string
 	// SunshineConfigDir 是 Sunshine 的独立配置目录，路径中需要有以 DeskLink 开头的目录名。
 	SunshineConfigDir string
+	// ConnectCodeSettingsPath 是固定密码哈希与本机确认开关文件的路径，为空时只保存在内存。
+	ConnectCodeSettingsPath string
 	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。
 	ConnectionStatePath string
 	// NewSunshine 创建 Sunshine 实例，为 nil 时创建真实的 Sunshine 子进程管理器，测试用它替换。

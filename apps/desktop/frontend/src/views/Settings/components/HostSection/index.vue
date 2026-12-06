@@ -1,7 +1,7 @@
 <!--
 被控设置：允许控制、确认方式、固定密码与连接记录
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -43,22 +43,27 @@
 
 						<SettingRow
 							title="固定密码"
-							:desc="prototypeState.hasFixedPassword ? '已设置，其他人可用 IP + 固定密码长期连接' : '未设置，其他人只能用临时连接码'"
+							:desc="prototypeState.hasFixedPassword ? '已设置，其他人可用 IP + 固定密码长期连接' : '未设置，请在首页本机卡片中设置'"
 						>
 							<ChButton
+								v-if="prototypeState.hasFixedPassword"
 								size="sm"
 								variant="secondary"
-								@click="togglePassword"
+								data-action="clear-password"
+								@click="clearPassword"
 							>
-								{{ prototypeState.hasFixedPassword ? "清除" : "设置" }}
+								清除
 							</ChButton>
 						</SettingRow>
 
 						<SettingRow
-							title="连接码错误 5 次后自动刷新"
+							title="临时连接码连接需要本机确认"
+							desc="开启后，有人用临时连接码连接时需要在本机点击允许，30 秒无响应按拒绝处理；固定密码连接不弹确认"
 						>
 							<ChSwitch
-								v-model="isAutoRotate"
+								:model-value="prototypeState.isConfirmRequired"
+								data-testid="confirm-required"
+								@change="changeConfirmRequired"
 							/>
 						</SettingRow>
 					</div>
@@ -163,7 +168,7 @@
 import { reactive, ref, toRaw } from "vue";
 
 import { toast } from "@/components";
-import { deskData, prototypeState } from "@/store";
+import { clearFixedPassword, deskData, prototypeState, saveConfirmRequired } from "@/store";
 import { ICONS } from "@/utils/icons";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
@@ -183,16 +188,30 @@ const SAME_ACCOUNT_OPTIONS = [
 
 const sameAccountMode = ref<OptionValue>("direct");
 
-const isAutoRotate = ref(true);
-
 const records = reactive<ConnectionRecord[]>(structuredClone(toRaw(deskData.connectionRecords)));
 
 /**
- * 设置或清除固定密码
+ * 清除固定密码
  */
-function togglePassword(): void {
-	prototypeState.hasFixedPassword = !prototypeState.hasFixedPassword;
-	toast.success(prototypeState.hasFixedPassword ? "固定密码已设置" : "固定密码已清除");
+async function clearPassword(): Promise<void> {
+	try {
+		await clearFixedPassword();
+		toast.success("固定密码已清除");
+	} catch (error) {
+		toast.error(error instanceof Error ? error.message : "清除固定密码失败");
+	}
+}
+
+/**
+ * 保存临时连接码连接是否需要本机确认
+ * @param isRequired 是否需要确认
+ */
+async function changeConfirmRequired(isRequired: boolean): Promise<void> {
+	try {
+		await saveConfirmRequired(isRequired);
+	} catch (error) {
+		toast.error(error instanceof Error ? error.message : "保存设置失败");
+	}
 }
 
 /**

@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
@@ -71,6 +72,8 @@ func DefaultOptions() (Options, error) {
 		SunshineBinaryPath:    os.Getenv(SunshineBinaryEnv),
 		SunshineConfigDir:     filepath.Join(dataDir, sunshineDirName),
 		ConnectionStatePath:   filepath.Join(dataDir, connectionStateFileName),
+
+		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
 	}, nil
 }
 

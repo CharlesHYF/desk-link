@@ -1,10 +1,11 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 import type {
 	ComponentVersion,
+	ConnectCodeInfo,
 	ConnectionRecord,
 	ControllerCapability,
 	DeskAccount,
@@ -396,6 +397,29 @@ const MOCK_UNINSTALL_TASKS: InstallTask[] = [
 	},
 ];
 
+const MOCK_CODE_DIGITS = 6;
+
+const mockCodeState: ConnectCodeInfo = {
+	temporaryCode: MOCK_LOCAL_MACHINE.connectCode,
+	hasFixedPassword: false,
+	isConfirmRequired: true,
+	isSuspended: false,
+	lanIps: [MOCK_LOCAL_MACHINE.lanIp],
+};
+
+/**
+ * 生成模拟的 6 位临时连接码
+ */
+function buildMockCode(): string {
+	let code = "";
+
+	for (let index = 0; index < MOCK_CODE_DIGITS; index++) {
+		code += String(Math.floor(Math.random() * 10));
+	}
+
+	return code;
+}
+
 export const mockDeskDataSource: DeskDataSource = {
 	async loadSnapshot() {
 		return structuredClone({
@@ -412,4 +436,34 @@ export const mockDeskDataSource: DeskDataSource = {
 			uninstallTasks: MOCK_UNINSTALL_TASKS,
 		});
 	},
+
+	async getConnectCodeInfo() {
+		return structuredClone(mockCodeState);
+	},
+
+	async refreshConnectCode() {
+		mockCodeState.temporaryCode = buildMockCode();
+
+		return mockCodeState.temporaryCode;
+	},
+
+	async setFixedPassword() {
+		mockCodeState.hasFixedPassword = true;
+	},
+
+	async clearFixedPassword() {
+		mockCodeState.hasFixedPassword = false;
+	},
+
+	async setConfirmRequired(isRequired) {
+		mockCodeState.isConfirmRequired = isRequired;
+	},
+
+	async resumeConnectCode() {
+		mockCodeState.isSuspended = false;
+	},
+
+	async respondConnectRequest() {},
+
+	async watchConnectRequests() {},
 };

@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中连接码与固定密码校验已由 `connectcode.Manager` 接入（见 docs/modules/host-service/connect-code.md），拒绝本机确认与超时分别返回 `PermissionDenied` 与 `DeadlineExceeded`；Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii
@@ -152,11 +152,13 @@ RequestSession
 | --- | --- | --- |
 | `InvalidArgument` | client_name 为空、auth_method 未指定 | 内部错误，不展示 |
 | `PermissionDenied` | 同账号方式但来源不是同账号 | "不属于当前账号，请改用连接码连接" |
-| `Unauthenticated` | 连接码或密码不正确 | "连接码或密码不正确" |
-| `ResourceExhausted` | 来源被锁定 | "尝试次数过多" |
+| `Unauthenticated` | 连接码或密码不正确 | "连接码或密码不正确，还可以再试 {n} 次" |
+| `ResourceExhausted` | 来源被锁定或连接码连接被暂停 | "尝试次数过多，请 {m} 分钟后再试" |
+| `PermissionDenied` | 临时码连接时本机拒绝 | "对方拒绝了连接请求" |
+| `DeadlineExceeded` | 临时码连接时本机 30 秒无响应 | "对方没有响应，请让对方点击'允许'" |
 | `FailedPrecondition` | 对方关闭了允许被远程控制 | "没有开启允许被远程控制" |
 | `Aborted` | 对方已有其他设备的会话，且未超过租约 | "正在被 {另一设备名} 控制" |
-| `Unimplemented` | 连接码或固定密码校验尚未接入 | 后续任务补实现后不再出现 |
+| `Unimplemented` | 连接码或固定密码校验器未注入（daemon 已注入，仅测试装配可能出现） | 不会在正常运行中出现 |
 
 `Aborted` 错误附带 `SessionBusyDetail`（`desklink.v1.SessionBusyDetail`）作为 connect 错误详情，字段 `active_client_name` 是占用被控端的控制端名称，控制端据此填入 `ConnectFailure.busy_client_name`，不必解析错误文案。`SessionBusyDetail` 是只增不改的新增消息，旧控制端忽略详情，仍按错误码与文案处理。
 

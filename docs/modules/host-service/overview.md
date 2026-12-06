@@ -3,7 +3,7 @@
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
-> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md
+> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md，连接码与固定密码见 connect-code.md
 > 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务
 
 ## 当前状态
@@ -20,6 +20,7 @@ apps/host-service/
   internal/localservice/          本地接口 LocalService 实现
   internal/connection/            本地接口 ConnectionService 实现，见 connection.md
   internal/pairing/               被控端自动配对提交器，见 pairing.md
+  internal/connectcode/           临时连接码、固定密码、输错锁定与本机确认，见 connect-code.md
   internal/session/               当前会话、令牌与租约回收
   internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
   internal/daemon/options.go      数据目录、设备名等默认运行配置

@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -237,24 +237,29 @@
 		</Transition>
 
 		<UpdateDialog />
+
+		<ConnectRequestDialog />
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { MAIN_NAV_GROUPS } from "@/constants";
 import appIconUrl from "@/assets/brand/desklink-app-icon.svg";
 import markUrl from "@/assets/brand/desklink-mark.svg";
-import { deskData, prototypeState } from "@/store";
+import { deskData, prototypeState, startWatchConnectRequests } from "@/store";
 import { ICONS } from "@/utils/icons";
+import ConnectRequestDialog from "@/views/Shell/components/ConnectRequestDialog/index.vue";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 
 import type { NavItem } from "@/types";
 
 const route = useRoute();
+
+let stopWatchRequests: (() => void) | null = null;
 
 const router = useRouter();
 
@@ -271,6 +276,14 @@ const titleText = computed(() => {
 const activeNav = computed(() => String(route.name ?? ""));
 
 const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用连接码"));
+
+onMounted(() => {
+	stopWatchRequests = startWatchConnectRequests();
+});
+
+onBeforeUnmount(() => {
+	stopWatchRequests?.();
+});
 
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 

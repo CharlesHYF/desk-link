@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package main
 
@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/localproxy"
 )
 
 func main() {
@@ -22,12 +23,21 @@ func main() {
 		os.Exit(1)
 	}
 
+	assetHandler := application.AssetFileServerFS(assets)
+	discoveryPath, err := localproxy.ResolveDiscoveryPath()
+
+	if err != nil {
+		logger.Warn("解析本机服务发现文件失败，连接码功能不可用", "error", err)
+	} else {
+		assetHandler = localproxy.NewHandler(discoveryPath, assetHandler)
+	}
+
 	app := application.New(application.Options{
 		Name:        "DeskLink",
 		Description: "低延迟远程桌面",
 		Logger:      logger,
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: assetHandler,
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
