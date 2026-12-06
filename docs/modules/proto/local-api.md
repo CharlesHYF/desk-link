@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构（界面 -> desk-link 服务）、3.3 账号与设备列表、3.7 允许被远程控制
 
 ## 当前状态
-接口、服务端、客户端与鉴权已实现。桌面应用尚未接入客户端（属于桌面端任务），接入时只需读取发现文件并调用 `localapi.NewClient`。
+接口、服务端、客户端与鉴权已实现。桌面应用已经由 `apps/desktop/internal/deskservice` 接入客户端：DeskService 读取发现文件、调用 `localapi.NewClient` 与 `localapi.NewConnectionClient`，界面经 Wails 绑定使用，见 `docs/modules/desktop/desk-service.md`。
 
 ## 总览
 ```ascii
