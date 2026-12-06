@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "a88ad73a4800d65a2bceed2f11386152840375ef",
+ "base_sha": "4b59c5564ed1eca2bdae547318c1584a03bf876e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:df1e7021-d178-4bb3-ab7b-6664383f0af5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:desktop-wiring:R1-1:79a092589419",
+   "coder:desktop-wiring:R1-2:b3a024876c81",
+   "coder:desktop-wiring:R2-1:6c436c24c7f9",
+   "coder:desktop-wiring:R2-2:596c6878fe74",
+   "coder:desktop-wiring:R3-1:c3e5719adb8a",
+   "coder:desktop-wiring:R3-2:cb2b5f1fc107",
+   "coder:desktop-wiring:R4-1:7c3da1c7ecfb",
+   "coder:desktop-wiring:R4-2:6ab095122d8a",
+   "coder:desktop-wiring:S1-1:2ec674f640b8",
+   "coder:desktop-wiring:S2-1:548e0b627c6a",
+   "coder:desktop-wiring:T1:a113e9626b04",
+   "coder:desktop-wiring:T2:81b571f14faa",
+   "coder:desktop-wiring:T3:b9f8b72a8e82",
+   "coder:desktop-wiring:T4:f48ad6f582a3",
+   "coder:desktop-wiring:T5:8ecf77382ba9",
+   "coder:desktop-wiring:T6:8cd0147670b0"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1522cf0d536d3d03822611ffb8f50ca0e5246d883708a4fe9d6f1b4dcf1ceb90",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1256020160/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 4b59c5564ed1eca2bdae547318c1584a03bf876e..a88ad73a4800d65a2bceed2f11386152840375ef | tail -80",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "919b7a9e0765c368777f6095e2f6a7c44a73aa01e9315bb4bccf181eba400bf8",
+   "output_tail": " .../regression/settings_allow_remote_test_cases.md |  21 +\n test_cases/desktop/unit/desk_data_test_cases.md    |  40 +\n test_cases/desktop/unit/desk_service_test_cases.md |  44 +\n .../desktop/unit/devices_connect_test_cases.md     |  49 ++\n test_cases/desktop/unit/frontend_test_cases.md     |  22 +-\n .../desktop/unit/onboarding_login_test_cases.md    |  32 +\n test_cases/stress/README.md                        |   3 +\n 80 files changed, 11273 insertions(+), 956 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4c905fdd4f3c3f4c17dcf509a983410e23bc8f24c2655cab7953336128ba0319",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2669099019/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 - <<'EOF'\np=\"verify_probe/test_probe_pr.py\"\ns=open(p,encoding=\"utf-8\").read()\nstart=s.index('PROBE_SOURCE = \"\"\"')\nend=s.index('PROBE_BODY = \"\"\"')\ns=s[:start]+s[end:]\nopen(p,\"w\",encoding=\"utf-8\").write(s)\nEOF\npython3 verify_probe/test_probe_pr.py; echo EXIT=$?; git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c2e00ea9d9bb9c2451f31e98a57b03bcf2c2ded4b630361a036ecbbba3f19be7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1937328305/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n"
+  },
+  {
+   "cmd": "git log --no-merges --format=\"%h %ad %s\" --date=iso 4b59c55..a88ad73 | head -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "00cffd20da326ad015dbc2fe9a9f021c79513d3cbea13e09367eed1e56a2bc39",
+   "output_tail": "b3a0248 2026-12-07 03:12:46 +0800 fix(desktop): 串流页断开调用 EndConnection，会话结束时提示连接已断开并返回设备列表\n79a0925 2026-12-07 02:59:34 +0800 fix(desktop): 串流页与画质设置兼容真实设备的空显示器列表和空设备列表\n8cd0147 2026-12-07 02:40:21 +0800 docs(desktop): 补齐桌面界面接入本机服务的数据流图与取舍\n1e5ef8d 2026-12-07 00:59:55 +0800 feat(desktop): 设备列表与连接进度接入真实服务，修复未登录展示与去登录按钮位置\nb9f8b72 2026-12-07 00:56:44 +0800 feat(desktop): 引导页与设置页登录、退出登录、权限引导接入真实服务\n81b571f 2026-12-07 00:38:06 +0800 feat(desktop): 前端数据层接入 DeskService 真实数据源\na113e96 2026-12-06 19:19:08 +0800 feat(desktop): 新增 DeskService 转交本机服务数据并推送连接事件\n8ecf773 2026-12-06 19:10:10 +0800 fix(desktop): 移除模拟窗口框并修复中继提示收起无动画"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 177,
+   "description": "runConnect 的进度回调不检查 attempt.isCancelled，connector.Connect 的 reportStage 也不检查 ctx。CancelConnect 推送 cancelled 后仍会继续推送 connect-progress，前端 handleConnectProgress 会把已回到 idle 的 deskStatus.connect.status 改回 running，之后没有结束事件纠正。遮罩已关闭、下次连接会重置状态，目前不造成可见错误，但状态不一致。建议在进度回调中读取 isCancelled，已取消时不推送。",
+   "evidence": "python3 verify_probe/test_probe_pr.py 输出: 事件顺序: [desk:connect-progress desk:connect-finished desk:connect-progress desk:connect-progress desk:connect-progress]; PROBE-HIT: 取消事件之后仍推送了 connect-progress"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 59,
+   "description": "CancelConnect 推送 cancelled 后，service.attempt 要等后台 goroutine 中 connector.abort 的 EndConnection（最长 10 秒）结束、finishAttempt 执行后才释放。用户取消后立即重连会收到 errConnectBusy，前端遮罩显示失败'已有连接正在进行'。",
+   "evidence": "python3 verify_probe/test_probe_pr.py 输出: PROBE-HIT: 取消后立即重连返回 已有连接正在进行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/index.vue",
+   "line": 4,
+   "description": "13 个文件在 2026-12-07 的提交中有改动，文件头仍为 修改日期：2026-12-06，违反 AGENTS.md 第 3 节修改日期规则。涉及 src/router/index.ts、src/utils/deskDevice.ts、Devices/index.vue、ConnectOverlay、DeviceCard、LinkBadge、NetworkSection 及对应的 6 个测试文件。",
+   "evidence": "git log --no-merges: 1e5ef8d 2026-12-07 00:59:55 +0800 修改了 Devices/index.vue，b9f8b72 2026-12-07 00:56:44 +0800 修改了 router/index.ts，文件头仍为 修改日期：2026-12-06"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/desk-service.md",
+   "description": "PR 含 15 个非合并提交和多个 merge 提交，没有按 AGENTS.md 8.1 整理为一个 commit，合并时应使用 squash merge。",
+   "evidence": "git log --no-merges 4b59c55..a88ad73 列出 8ecf773 至 548e0b6 共 15 个提交"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 39,
+   "description": "新增的 DeskService 一节与下一个标题 '## 自动更新' 之间缺少空行，与文件其余小节格式不一致。",
+   "evidence": "git diff 显示 '+压测：不适用。`DeskService`...' 之后紧接 ' ## 自动更新'"
+  }
+ ],
+ "created_at": "2026-12-06T22:40:55Z"
+}
