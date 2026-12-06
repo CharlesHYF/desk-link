@@ -38,7 +38,7 @@ apps/desktop/internal/deskservice/datadir.go    GetDataDir，desklink-connect �
                    |
                    +-- 读取 local-api.json 获取地址与令牌
 ```
-Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。界面经 `@wailsio/runtime` 的 `Call.ByName` 调用方法，经 `Events.On` 订阅 `desk:*` 事件；`LocalService` 的 `GetLocalStatus`、`WatchNodeState`、`Login`、`Logout`、`SetRemoteControlAllowed`、`ListPeerLinks` 由 DeskService 的同名方法转交，`ConnectionService` 的 `ConnectDevice`、`PairDevice`、`EndConnection` 由 `connector` 在连接流程中调用。
+Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。界面经 `@wailsio/runtime` 的 `Call.ByName` 调用方法，经 `Events.On` 订阅 `desk:*` 事件；`LocalService` 的 `GetLocalStatus`、`WatchNodeState`、`Login`、`Logout`、`SetRemoteControlAllowed`、`EndActiveSession`、`ListPeerLinks` 由 DeskService 的同名方法转交，`ConnectionService` 的 `ConnectDevice`、`PairDevice`、`EndConnection` 由 `connector` 在连接流程中调用。
 
 ### 登录时序
 ```ascii
@@ -146,6 +146,7 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | OpenLoginPage | 无 | 无 | 用浏览器重新打开最近一次 authUrl，没有时报错 `还没有登录链接，请先点击登录 Tailscale` |
 | Logout | 无 | 无 | 退出账号并清除最近的登录链接 |
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
+| EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
 | OpenPermissionSettings | permission: string | 无 | `screen-recording` 或 `accessibility`，打开 macOS 系统设置隐私页；非 macOS 或未知取值报错 |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |

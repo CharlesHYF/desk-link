@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/constants";
 
@@ -1049,6 +1049,10 @@ export const mockDeskDataSource: DeskDataSource = {
 			deviceId: mockDeskState.activeDeviceId,
 			errorMessage: "",
 		});
+	},
+
+	async endActiveSession(): Promise<void> {
+		mockDeskState.hasActiveSession = false;
 	},
 
 	onNodeState: mockNodeStateRegistry.subscribe,

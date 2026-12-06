@@ -1,6 +1,6 @@
 // 读取本地接口发现文件并创建带令牌的客户端，令牌失效或连接被拒绝时重新读取并重试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deskservice
 
@@ -41,6 +41,7 @@ type LocalClient interface {
 	Login(ctx context.Context, request *connect.Request[desklinkv1.LoginRequest]) (*connect.Response[desklinkv1.LoginResponse], error)
 	Logout(ctx context.Context, request *connect.Request[desklinkv1.LogoutRequest]) (*connect.Response[desklinkv1.LogoutResponse], error)
 	SetRemoteControlAllowed(ctx context.Context, request *connect.Request[desklinkv1.SetRemoteControlAllowedRequest]) (*connect.Response[desklinkv1.SetRemoteControlAllowedResponse], error)
+	EndActiveSession(ctx context.Context, request *connect.Request[desklinkv1.EndActiveSessionRequest]) (*connect.Response[desklinkv1.EndActiveSessionResponse], error)
 	ListPeerLinks(ctx context.Context, request *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error)
 }
 

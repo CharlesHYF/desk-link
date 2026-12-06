@@ -1,6 +1,6 @@
 // 桌面界面经 Wails 绑定调用的 DeskService，转交本机 desk-link 服务的账号、设备与权限操作
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 // Package deskservice 在桌面应用 Go 侧持有本地接口令牌，把服务数据与连接流程转交给界面。
 package deskservice
@@ -275,6 +275,21 @@ func (service *DeskService) SetRemoteControlAllowed(ctx context.Context, isAllow
 
 		return struct{}{}, callErr
 	})
+
+	return err
+}
+
+// EndActiveSession 结束当前正在控制本机的会话，后台返回 NotFound 表示没有会话，按成功处理。
+func (service *DeskService) EndActiveSession(ctx context.Context) error {
+	_, err := callWithRetry(service.provider, func(clients Clients) (struct{}, error) {
+		_, callErr := clients.Local.EndActiveSession(ctx, connect.NewRequest(&desklinkv1.EndActiveSessionRequest{}))
+
+		return struct{}{}, callErr
+	})
+
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil
+	}
 
 	return err
 }

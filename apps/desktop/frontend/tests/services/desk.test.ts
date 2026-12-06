@@ -148,6 +148,13 @@ describe("Wails 数据源方法调用", () => {
 			args: [],
 			call: (source) => source.endConnection(),
 		},
+
+		{
+			method: "endActiveSession",
+			serviceMethod: "EndActiveSession",
+			args: [],
+			call: (source) => source.endActiveSession(),
+		},
 	];
 
 	for (const methodCase of METHOD_CASES) {
@@ -597,6 +604,17 @@ describe("浏览器模拟实现", () => {
 		await mockDataSource.logout();
 
 		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("endActiveSession 清除模拟本机状态的会话标记", async () => {
+		const { mockDataSource } = await loadModules();
+
+		await mockDataSource.endActiveSession();
+
+		const status = await mockDataSource.getLocalStatus();
+
+		expect(status.hasActiveSession).toBe(false);
+		expect(status.activeClientName).toBe("");
 	});
 
 	it("被控开关与本机状态一致", async () => {

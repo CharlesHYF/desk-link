@@ -1,7 +1,7 @@
 /**
  * 界面数据源的唯一入口，桌面数据与安装器在 Wails 窗口内使用真实服务，浏览器开发模式使用模拟实现
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
 import { wailsDeskDataSource } from "@/services/modules/desk";
@@ -178,6 +178,10 @@ export const deskDataSource: DeskDataSource = {
 
 	async setRemoteControlAllowed(request: SetRemoteControlReqVO) {
 		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).setRemoteControlAllowed(request);
+	},
+
+	async endActiveSession() {
+		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).endActiveSession();
 	},
 
 	async openPermissionSettings(permission: PermissionKind) {

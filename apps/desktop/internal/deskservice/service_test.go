@@ -1,6 +1,6 @@
 // DeskService 的测试替身与登录、退出、权限设置等方法的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deskservice
 
@@ -203,19 +203,21 @@ func (stream *fakeStream) finish(err error) {
 
 // fakeLocal 是可编排的假 LocalService 客户端，未设置的函数返回成功。
 type fakeLocal struct {
-	mutex         sync.Mutex
-	statusFunc    func(ctx context.Context) (*desklinkv1.GetLocalStatusResponse, error)
-	listFunc      func(ctx context.Context) (*desklinkv1.ListPeerLinksResponse, error)
-	loginFunc     func(ctx context.Context) error
-	logoutFunc    func(ctx context.Context) error
-	allowedFunc   func(ctx context.Context, isAllowed bool) error
-	watchFunc     func(ctx context.Context, callCount int) (NodeStateStream, error)
-	statusCalls   int
-	listCalls     int
-	loginCalls    int
-	logoutCalls   int
-	watchCalls    int
-	allowedValues []bool
+	mutex           sync.Mutex
+	statusFunc      func(ctx context.Context) (*desklinkv1.GetLocalStatusResponse, error)
+	listFunc        func(ctx context.Context) (*desklinkv1.ListPeerLinksResponse, error)
+	loginFunc       func(ctx context.Context) error
+	logoutFunc      func(ctx context.Context) error
+	allowedFunc     func(ctx context.Context, isAllowed bool) error
+	endSessionFunc  func(ctx context.Context) error
+	watchFunc       func(ctx context.Context, callCount int) (NodeStateStream, error)
+	statusCalls     int
+	listCalls       int
+	loginCalls      int
+	logoutCalls     int
+	endSessionCalls int
+	watchCalls      int
+	allowedValues   []bool
 }
 
 func (fake *fakeLocal) GetLocalStatus(ctx context.Context, request *connect.Request[desklinkv1.GetLocalStatusRequest]) (*connect.Response[desklinkv1.GetLocalStatusResponse], error) {
@@ -295,6 +297,20 @@ func (fake *fakeLocal) SetRemoteControlAllowed(ctx context.Context, request *con
 	}
 
 	return connect.NewResponse(&desklinkv1.SetRemoteControlAllowedResponse{}), nil
+}
+
+func (fake *fakeLocal) EndActiveSession(ctx context.Context, request *connect.Request[desklinkv1.EndActiveSessionRequest]) (*connect.Response[desklinkv1.EndActiveSessionResponse], error) {
+	fake.mutex.Lock()
+	fake.endSessionCalls++
+	fake.mutex.Unlock()
+
+	if fake.endSessionFunc != nil {
+		if err := fake.endSessionFunc(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	return connect.NewResponse(&desklinkv1.EndActiveSessionResponse{}), nil
 }
 
 func (fake *fakeLocal) ListPeerLinks(ctx context.Context, request *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error) {
@@ -546,6 +562,38 @@ func TestSetRemoteControlAllowedReturnsError(t *testing.T) {
 	}
 
 	assert.Error(t, fix.service.SetRemoteControlAllowed(context.Background(), true))
+}
+
+func TestEndActiveSessionCallsLocalService(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.EndActiveSession(context.Background()))
+
+	assert.Equal(t, 1, fix.local.endSessionCalls)
+}
+
+func TestEndActiveSessionTreatsNotFoundAsSuccess(t *testing.T) {
+	fix := newFixture(t)
+	fix.local.endSessionFunc = func(ctx context.Context) error {
+		return connect.NewError(connect.CodeNotFound, errors.New("没有活动会话"))
+	}
+
+	assert.NoError(t, fix.service.EndActiveSession(context.Background()))
+	assert.Equal(t, 1, fix.local.endSessionCalls)
+}
+
+func TestEndActiveSessionReturnsOtherErrorsUnchanged(t *testing.T) {
+	fix := newFixture(t)
+	backendErr := connect.NewError(connect.CodeInternal, errors.New("结束串流失败"))
+	fix.local.endSessionFunc = func(ctx context.Context) error {
+		return backendErr
+	}
+
+	err := fix.service.EndActiveSession(context.Background())
+
+	require.Error(t, err)
+	assert.Same(t, backendErr, err)
+	assert.Equal(t, connect.CodeInternal, connect.CodeOf(err))
 }
 
 func TestOpenPermissionSettings(t *testing.T) {

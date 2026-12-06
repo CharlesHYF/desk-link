@@ -345,6 +345,7 @@ export interface DeskDataSource {
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
+	endActiveSession(): Promise<void>;
 	onNodeState(handler: InstallerEventHandler<NodeStateRespVO>): InstallerUnsubscribe;
 	onServiceStatus(handler: InstallerEventHandler<ServiceStatusRespVO>): InstallerUnsubscribe;
 	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe;

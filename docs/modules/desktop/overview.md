@@ -84,9 +84,9 @@ apps/desktop/
 | 快照 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
 | 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
 | 登录与权限 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`、`openPermissionSettings(permission)` |
-| 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()` |
+| 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()`、`endActiveSession()` |
 | 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
-| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection` |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
 
 ### 字段来源
 Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
@@ -173,6 +173,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | `desk:connect-finished` | 成功写 `success`，用户取消回到 `idle`，其余写 `failed` 与原因 |
 | `desk:session-ended` | `connect.status` 回到 `idle`，`sessionEnded.nonce` 加 1 并写入 `sessionEnded.deviceId` 与 `sessionEnded.message`；原型的 `connectionLostNonce` 与模拟重连已作废并删除 |
 | 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
+| 被控横幅点击"断开" | 经 `store.endActiveSession` 调用 `DeskService.EndActiveSession` 结束后台会话，调用期间按钮禁用；无论成败都刷新本机状态，横幅以刷新后的 `hasActiveSession` 为准，不乐观隐藏；成功 `toast.success('已断开 <控制端名称> 的远程控制')`，失败 `toast.error('断开失败：<原因>')` |
 | 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后关闭防窥、`toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
 
 `refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
