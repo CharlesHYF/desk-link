@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "0708326f3df0f9e423d849b09c13286ebcc7146c",
+ "base_sha": "9a6aad62d93b767298ac30256510803497a5ad64",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0ae65d2a-a516-4a07-ae17-c210869ace6f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:T1:0708326f3df0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "6dfc98c88b50b8b217c7094d5c7897b28b8551d697fca4b4b8bcab060e9d778b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2640994856/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 9a6aad62d93b767298ac30256510803497a5ad64..0708326f3df0f9e423d849b09c13286ebcc7146c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c0c6efa0b87b2a8dc4382a85474cba283cc6891baa04f50282c6a4f9812e8f9b",
+   "output_tail": " test_cases/installer/unit/payload_test_cases.md    |   55 +\n test_cases/installer/unit/setup_test_cases.md      |   55 +\n test_cases/installer/unit/teardown_test_cases.md   |   34 +\n test_cases/installer/unit/winsys_test_cases.md     |   49 +\n test_cases/stress/README.md                        |   23 +-\n test_cases/stress/remote_api.js                    |   83 +-\n test_cases/stress/report.md                        |   15 +-\n 334 files changed, 54317 insertions(+), 1845 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "abc0f59db2201dbda83d695ff07a0236d6af8e3b5ad9faa7e952e1cb95489735",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-488188491/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "afdb91ce69503a2d928fab73b8e52046b3a69f4945176d0cc27126ed70c79f29",
+   "output_tail": "        \tTest:       \tTestProbeInFlightReservationReportsFalseLock\n        \tMessages:   \t未锁定的来源输对临时码却被告知 5 分钟后再试\n--- FAIL: TestProbeInFlightReservationReportsFalseLock (0.09s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t0.594s\nFAIL\n\nFAIL test_in_flight_reservation_false_lock 核验中名额导致未锁定来源收到锁定提示"
+  },
+  {
+   "cmd": "git log -m --oneline --diff-filter=A -- apps/.import-boundaries",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cce8280f18b1e293748959b75c726c3b14c6c57685fba898f65d8a5572b6ddba",
+   "output_tail": "0708326 (from dae9a8e) merge: 合入 main 的桌面端真实数据接入并保留连接码功能\n0708326 (from 2e04124) merge: 合入 main 的桌面端真实数据接入并保留连接码功能"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 272,
+   "description": "全局暂停没有作用到已在等待本机确认的请求。VerifyCredential 只在 reserveAttempt 里检查一次 isSuspended，waitConfirm 返回 nil 后不再检查。结果是：全局输错达到 20 次、已触发暂停并刷新临时码之后，用旧临时码发起、仍在等待确认的请求只要本机点了'允许'，照样放行。这与 PRD 3.5 的'暂停全部连接码连接...直到设备主人手动恢复'不一致。固定密码请求如果正在做 argon2id 核验时触发暂停，也存在同样的时间窗口。因为放行前仍需设备主人明确点'允许'，定为 minor。建议在 waitConfirm 或 matchCredential 返回后重新检查 isSuspended，并在 recordFailure 触发暂停时结束 pending。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeSuspendDuringPendingConfirmStillAllows: 'PROBE suspended=true codeChanged=true verifyErr=<nil>'（暂停且已换码后，旧码请求经允许仍返回 nil）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 356,
+   "description": "reserveAttempt 在'已输错次数 + 核验中次数 >= 5'时，直接返回 newLockedError(5 分钟)，但并没有写入 lockedUntil。同一来源已输错 4 次且有 1 个请求正在核验时，第 6 个请求即使带着正确的临时码，也会收到'尝试次数过多，请 5 分钟后再试'。核验中的请求一旦成功，该来源马上又能连上，说明这条锁定提示是假的，会误导控制端用户等 5 分钟。建议在这种情况下返回可重试的错误，或者按真实状态给出提示。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeInFlightReservationReportsFalseLock: 'PROBE correctCodeDuringInFlight=尝试次数过多，请 5 分钟后再试 isLocked=true afterInFlightSucceeded=<nil>'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 823,
+   "description": "订阅失败后的退避先把间隔翻倍、再等待，所以第一次失败后要等 2 秒才重连。这与模块文档 connect-code.md 和提交说明里写的'按 1 秒起、最长 10 秒的退避间隔'不一致。",
+   "evidence": "desk.ts:816 初始值为 WATCH_RETRY_MIN_MS=1000，desk.ts:823 在 catch 中先执行 Math.min(retryDelayMs * 2, ...)，desk.ts:834 才执行 waitDelay(retryDelayMs)，因此首次等待 2000ms"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/.import-boundaries",
+   "line": 1,
+   "description": "合并提交 0708326 新增了一个空文件 apps/.import-boundaries。项目约定的模块边界文件在仓库根 .import-boundaries，这个空文件没有作用，属于误提交的产物。",
+   "evidence": "git log -m --oneline --diff-filter=A -- apps/.import-boundaries -> '0708326 merge: 合入 main 的桌面端真实数据接入并保留连接码功能'；git ls-files apps/.import-boundaries 显示该文件已被跟踪，ls -la 显示大小为 0"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 77,
+   "description": "PRD 3.5 的'未登录只显示局域网 IP 和检测到的公网 IP'没有实现公网 IP 检测；被控端在局域网地址上监听 DeskLink 接口，以及控制端'用连接码连接'表单接入真实接口，也都没做。模块文档在'已知边界'里如实写明了这些，T1 的任务说明也没有明确列出它们。但缺少局域网监听意味着未登录的控制端暂时无法真正走通连接码连接，需要由后续任务或产品确认来收尾。",
+   "evidence": "connect-code.md 已知边界第 1、2 条；daemon/apiservers.go 中 startRemoteAPI 只在 options.RemoteAPIAddress（tailnet 地址）上把 Credentials 注入 remoteapi，未见局域网监听"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 560,
+   "description": "broadcastLocked 在订阅者通道（容量 8）已满时直接丢弃事件，其中也包括 IsResolved 事件。如果丢掉的是结束事件，界面的确认弹窗会一直留到下次断线重连才被清除。前端目前消费及时，风险较低。",
+   "evidence": "代码审阅：manager.go:560-566 select default 分支直接丢弃事件，没有补发机制"
+  }
+ ],
+ "created_at": "2026-12-06T23:21:50Z"
+}
