@@ -106,5 +106,34 @@
 **代价**：安装包体积等于全部组件之和；`NoSessionProbe` 期间卸载会直接断开正在进行的远程会话；真实 Windows 系统调用尚未在真机端到端实跑（见 notes.md 待实测项）。
 **影响**：会话探测接入后改 `teardown.SessionProbe` 的生产实现并更新 `docs/modules/installer/teardown.md`；安装目录命名规则变更必须同步 `layout.IsOwnedDir` 与卸载校验。
 
+## 21. macOS 卸载监视与清理的取舍（T2）
+**选择**：
+- 应用包在位判定无法确认时（Info.plist 是二进制格式、读取出错）按在位处理；副本查找出错时不删除，重新等待 60 秒。
+- 清理步骤 1 至 6 有失败时跳过移除自身，保留服务等下次开机重试；pf 的 anchor 文件无论 pfctl 是否成功都删除，避免因 pfctl 持续失败而永远无法移除服务。
+- 清理执行器没有 Runner 时回退到真实的命令执行，测试必须传假实现。
+**理由**：清理不可逆，宁可多残留一次也不误删用户数据；失败重试依赖服务保留，但 pf 规则只在内存里、重启后本就失效，没必要为它阻塞整个卸载。
+**影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
+
 ## 待定：macOS 防窥路线
 预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
+
+## macOS 部署子命令与删除监视接入（T3）
+**决定**：
+- Sunshine 载荷检查放在停止旧服务之前，缺失且不允许跳过时直接失败，不会让正在运行的服务被停掉后才报错。
+- 重新安装时的残留清理失败只记警告，不阻止部署，避免 pf 或授权重置等非关键步骤永久阻塞安装。
+- `launchctl bootout` 返回退出码 3、5、113 或 stderr 含 Could not find、No such process 一律视为服务未加载；5 是旧版 macOS 对未加载服务的返回值。
+- `InstallOptions` 增加可选的 `ChangeOwner`，默认 `os.Chown(path, 0, 0)`，测试注入假实现，避免非 root 环境失败。
+- 应用包监视通过 `Options.AppWatch` 注入；`daemon.Run` 返回前等待监视结束，监视返回错误只记日志。
+**理由**：部署是以管理员权限执行的一次性命令，失败信息要能指明步骤且不破坏正在运行的服务；监视是附属能力，不得拖垮主服务。
+**影响**：开发环境设置 `DESKLINK_DATA_DIR` 或 `DESKLINK_DISABLE_APPWATCH=1` 时不会启动删除监视，不会误触发卸载清理。
+
+## macOS 部署与卸载实现约定（T6）
+**决定**：
+- 命令行约定：`desk-link` 增加子命令 `version`、`install --app-bundle <路径> [--allow-missing-sunshine]`、`pause-watch [--minutes N]`、`resume-watch`；桌面应用经 osascript 以管理员权限调用 `install`，更新流程以管理员权限调用 `pause-watch` 与 `resume-watch`。`install`、`pause-watch`、`resume-watch` 先校验系统是 macOS 且有效用户是 root，再解析参数；退出码成功 0、失败 1、用法错误 2。命令名与参数名视为桌面应用与服务之间的约定，不得改动。
+- 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
+- AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
+- 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
+- Sunshine 载荷位置：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
+**理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
+**影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。

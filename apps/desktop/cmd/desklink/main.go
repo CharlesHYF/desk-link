@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package main
 
@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 )
 
 func main() {
@@ -26,6 +27,9 @@ func main() {
 		Name:        "DeskLink",
 		Description: "低延迟远程桌面",
 		Logger:      logger,
+		Services: []application.Service{
+			application.NewService(setup.NewService()),
+		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},

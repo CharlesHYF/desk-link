@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio">
+  <diagram name="macOS 删除监视与清理">
+    <mxGraphModel grid="1" gridSize="10" background="#ffffff" pageWidth="1200" pageHeight="820">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="macOS 删除应用后的监视判定与清理步骤" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="700" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="watch" value="删除监视与判定状态机 (appwatch)" style="swimlane;startSize=30;html=1;whiteSpace=wrap;fontSize=14;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="50" width="1120" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="watching" value="watching&#xa;应用包在位" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="watch">
+          <mxGeometry x="40" y="150" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="waiting" value="waiting&#xa;等待期 60 秒" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="watch">
+          <mxGeometry x="380" y="150" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="paused" value="paused&#xa;更新期间暂停" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="watch">
+          <mxGeometry x="380" y="300" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="copies" value="废纸篓外&#xa;有副本?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="watch">
+          <mxGeometry x="700" y="130" width="180" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="confirm" value="确认删除&#xa;ConfirmDelete" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" vertex="1" parent="watch">
+          <mxGeometry x="960" y="150" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="w1" value="应用包消失或进入废纸篓&#xa;StartWait" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="watch" source="watching" target="waiting">
+          <mxGeometry relative="1" as="geometry"><mxPoint as="offset" x="0" y="-30" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w2" value="放回原处 AppPresent&#xa;CancelWait" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="watch" source="waiting" target="watching">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="420" y="260" /><mxPoint x="168" y="260" /></Array><mxPoint as="offset" x="0" y="20" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w3" value="WaitExpired&#xa;查找副本" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="watch" source="waiting" target="copies">
+          <mxGeometry relative="1" as="geometry"><mxPoint as="offset" x="0" y="-30" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w4" value="是: 移动了位置&#xa;Rewatch 新路径，什么都不删" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="watch" source="copies" target="watching">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="790" y="70" /><mxPoint x="120" y="70" /></Array><mxPoint as="offset" x="0" y="-20" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w5" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="watch" source="copies" target="confirm">
+          <mxGeometry relative="1" as="geometry"><mxPoint as="offset" x="0" y="-15" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w6" value="PauseOn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="watch" source="watching" target="paused">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="72" y="342" /></Array><mxPoint as="offset" x="0" y="0" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w7" value="PauseOff&#xa;Recheck" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0;exitY=0.3;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="watch" source="paused" target="watching">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="120" y="318" /></Array><mxPoint as="offset" x="0" y="0" /></mxGeometry>
+        </mxCell>
+        <mxCell id="w8" value="PauseOn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="watch" source="waiting" target="paused">
+          <mxGeometry relative="1" as="geometry"><mxPoint as="offset" x="0" y="0" /></mxGeometry>
+        </mxCell>
+        <mxCell id="watch-note" value="在位判定：路径不在废纸篓内，且 Contents/Info.plist 的标识为 com.desklink.app。&#xa;副本查找：mdfind 按标识查询，再扫描 /Applications 与各用户的 Applications。&#xa;触发时机：服务每次启动立即检查一次，之后由 kqueue 事件加每 10 秒轮询驱动。&#xa;更新期间由 pause-watch 写入暂停标记，最长 30 分钟，resume-watch 删除标记。" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;" vertex="1" parent="watch">
+          <mxGeometry x="560" y="270" width="450" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="clean" value="清理步骤顺序 (cleanup.Run)，任一步失败都继续后续步骤" style="swimlane;startSize=30;html=1;whiteSpace=wrap;fontSize=14;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="530" width="1120" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="step1" value="1 结束界面与&#xa;Moonlight 进程&#xa;pkill 按应用包路径" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="10" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step2" value="2 移除 Sunshine 服务&#xa;bootout 并删除 plist" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="150" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step3" value="3 删除数据与日志&#xa;Application Support 与 Logs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="290" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step4" value="4 移除防窥辅助程序&#xa;bootout com.desklink.privacy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="430" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step5" value="5 清除 pf 规则&#xa;仅 anchor 文件存在时" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="570" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step6" value="6 删除用户数据&#xa;每个本地用户 4 个路径" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="710" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step7" value="7 清除授权记录&#xa;tccutil reset，失败只记日志" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="850" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step8" value="8 移除自身&#xa;删 plist 与 helper，最后 bootout" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="clean">
+          <mxGeometry x="990" y="50" width="120" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step1" target="step2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step2" target="step3">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step3" target="step4">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step4" target="step5">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step5" target="step6">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step6" target="step7">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="s7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="clean" source="step7" target="step8">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="clean-note" value="步骤 1 至 6 有失败时跳过步骤 8，服务保留，下次开机重新判定与清理。重新安装时的残留清理跳过步骤 1 与 8。" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;" vertex="1" parent="clean">
+          <mxGeometry x="10" y="150" width="1090" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="to-clean" value="进入清理" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.92;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="confirm" target="clean">
+          <mxGeometry relative="1" as="geometry"><mxPoint as="offset" x="0" y="0" /></mxGeometry>
+        </mxCell>
+        <mxCell id="legend-title" value="图例" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="750" width="50" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box-0" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="100" y="750" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-text-0" value="正常状态与清理动作" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="130" y="750" width="180" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box-1" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="320" y="750" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-text-1" value="等待与判定" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="350" y="750" width="180" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box-2" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="540" y="750" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-text-2" value="暂停" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="570" y="750" width="180" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box-3" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="760" y="750" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-text-3" value="删除确认与移除自身" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="790" y="750" width="180" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box-4" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="980" y="750" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-text-4" value="失败不影响其余步骤" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="750" width="180" height="20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
