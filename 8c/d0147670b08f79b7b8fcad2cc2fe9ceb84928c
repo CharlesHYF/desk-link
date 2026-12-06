@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "8cd0147670b08f79b7b8fcad2cc2fe9ceb84928c",
+ "base_sha": "d73cd6560c19db871f1e9eb383b82fd4ccb6a463",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:3eb7810f-fb19-4e13-a05b-63c6ec6707a1",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T6:8cd0147670b0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "aba66a05579bf81be45ade84223d22051d4657b1aa6d15b16f7aadfe92d6eba9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2969713736/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat d73cd6560c19db871f1e9eb383b82fd4ccb6a463..8cd0147670b08f79b7b8fcad2cc2fe9ceb84928c; git log -1 --format='%an %ae%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "000a0ac2bb10ad5bb194bf40206834e760aa7336c4ec914a3d8bb34e6b5622b4",
+   "output_tail": "docs(desktop): 补齐桌面界面接入本机服务的数据流图与取舍\n\ndesk-service.md 增加组件关系、登录时序与连接时序三张 ASCII 图，方法名与事件名对照 deskservice 代码。\noverview.md 补充真实数据源路径与已知缺口，消除 Moonlight 流程与后续任务中已过期的描述。\nlocal-api.md 当前状态改为 deskservice 已接入客户端。\n新增 docs/diagrams/desktop-wiring.drawio 与同名 PNG，README 增加引用。\ndecisions.md 追加第 21 至 24 条取舍：设备列表不过滤且不显示系统与被控状态、范围外字段用模拟数据、权限检测缺失时不伪造授权、原生标题栏替换模拟窗口框。\n"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b7210b04e36069c48503d8fa82c1b13635e39cd8fcce01e1c6a0b4ecfcc96342",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-998236585/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "47faeb87ff7f497a61359bd2a5a68ce9bfc44e9fbba86d12ef983d452197b80c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2802058810/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed d73cd6560c19db871f1e9eb383b82fd4ccb6a463",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "921b60a7fd52e978fbb551cacd29df2d6708879400278e1fcc70fceeb0c6f8e0",
+   "output_tail": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/desktop-wiring.drawio",
+   "line": 8,
+   "description": "The title cell's style sets fontSize twice (fontSize=12;fontSize=16). draw.io uses the last value, so the exported PNG is unaffected, but the duplicate is redundant and should be removed.",
+   "evidence": "git diff d73cd65..8cd0147 -- docs/diagrams/desktop-wiring.drawio, title cell style=\"text;html=1;align=left;verticalAlign=middle;fontSize=12;fontSize=16;fontStyle=1;\""
+  },
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 13,
+   "description": "The README status line lists only account, device list, login and connection as wired to the local service. It leaves out sign-out, the allow-remote-control switch and the permission settings entry, which overview.md 'current status' does list. This is incomplete but not wrong.",
+   "evidence": "Compared README.md:13 with docs/modules/desktop/overview.md:10. apps/desktop/internal/deskservice/service.go:252 Logout, :272 SetRemoteControlAllowed and :283 OpenPermissionSettings are implemented and used by the frontend."
+  }
+ ],
+ "created_at": "2026-12-06T18:47:49Z"
+}
