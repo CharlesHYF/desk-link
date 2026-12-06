@@ -101,6 +101,22 @@ describe("deskSetupSource 选择", () => {
 });
 
 describe("wailsDeskSetupSource", () => {
+	it("getDeployStatus 调用 GetDeployStatus 绑定且不带参数", async () => {
+		mocks.callByName.mockResolvedValue({
+			state: "outdated",
+			appVersion: "1.1.0",
+			serviceVersion: "1.0.0",
+			message: "后台服务需要更新",
+		});
+
+		const status = await wailsDeskSetupSource.getDeployStatus();
+
+		expect(status.state).toBe("outdated");
+		expect(status.serviceVersion).toBe("1.0.0");
+		expect(mocks.callByName).toHaveBeenCalledTimes(1);
+		expect(mocks.callByName).toHaveBeenCalledWith(`${BINDING_PREFIX}.GetDeployStatus`);
+	});
+
 	it("deploy 调用 Deploy 绑定", async () => {
 		mocks.callByName.mockResolvedValue(READY_RESPONSE);
 

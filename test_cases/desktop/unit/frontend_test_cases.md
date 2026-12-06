@@ -30,3 +30,4 @@
 | FE-024 | P0 | 更新后重新授权弹窗 | isReauthRequired 为 true | 挂载 Shell，点去授权与稍后 | 弹窗含"移除"旧条目说明；去授权打开屏幕录制设置；稍后调用 acknowledgeReauth 并关闭 | 与预计一致 | Pass | 同上 |
 | FE-025 | P0 | 本机卡片权限提示 | 设置权限状态 | 挂载 LocalMachineCard | 缺权限显示"缺少权限，不能被控制"，两项通过时不显示 | 与预计一致 | Pass | 同上 |
 | FE-026 | P1 | 权限动作失败与错误清除 | 重新授权标记为 true；权限错误已有值 | acknowledgeReauth 拒绝；refreshPermissionStatus 与 openPermissionSettings 成功 | 确认失败时保留 isReauthRequired 并记录 permissionError；后续成功动作清除 permissionError | 与预计一致 | Pass | `tests/store/setup.test.ts` |
+| FE-027 | P1 | 查询部署状态的 Wails 绑定调用 | mock Call.ByName 返回 outdated 响应 | wailsDeskSetupSource.getDeployStatus() | 以 setup.Service.GetDeployStatus 全名调用一次且不带参数，原样返回后端字段 | 与预计一致 | Pass | `tests/services/wails.test.ts` |
