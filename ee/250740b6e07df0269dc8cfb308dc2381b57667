@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "ee250740b6e07df0269dc8cfb308dc2381b57667",
+ "base_sha": "a8ab026bbbb63058f5e61b22b3d1443e710fcf17",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:7594106a-d08d-4917-b824-35f7572260d1",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T2:ee250740b6e0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "07b4ad6114ba0c1085f33901a27e5b784001189d77e718b2e67dfe8c69142f6a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2737561395/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat a8ab026bbbb63058f5e61b22b3d1443e710fcf17..ee250740b6e07df0269dc8cfb308dc2381b57667",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0a276bb2242b7f7128ce28958450e1d60c449052c033349d999c2b106c66d24c",
+   "output_tail": " apps/desktop/frontend/src/utils/deskDevice.ts      | 120 ++++\n apps/desktop/frontend/tests/services/desk.test.ts  | 603 ++++++++++++++++++++\n apps/desktop/frontend/tests/store/desk.test.ts     | 625 ++++++++++++++++++++-\n .../frontend/tests/utils/deskDevice.test.ts        | 238 ++++++++\n docs/modules/desktop/desk-service.md               |   3 +\n docs/modules/desktop/overview.md                   |  91 ++-\n test_cases/desktop/unit/desk_data_test_cases.md    |  40 ++\n 15 files changed, 2954 insertions(+), 77 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9f19fe6ca89d3457d70ccc398b8777841a6d1cd9be0ddae04ba4e79749b81c2c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-103869034/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "1191bf609473776cdc0680c53902cc83d90dba7ca175a7656a095fa2d0b3872e",
+   "output_tail": "Traceback (most recent call last):\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/desktop-wiring/_review-T2-verify-1-ee250740/verify_probe/test_probe_verify.py\", line 23, in <module>\n    test_probe_verify()\n    ~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/desktop-wiring/_review-T2-verify-1-ee250740/verify_probe/test_probe_verify.py\", line 19, in test_probe_verify\n    assert result.returncode == 0\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 253,
+   "description": "handleConnectFinished 无条件用 payload.deviceName 覆盖 deskStatus.connect.deviceName。T1 只在成功事件里填 DeviceName：reportConnectFailure（connect.go:228-245）、Moonlight 启动器创建失败（connect.go:160-165）和 CancelConnect（connect.go:106-111）都不设 DeviceName，JSON 里是空串。所以接真实服务时，连接一失败，connectDevice 之前写入的设备名就被清空，失败页拿到的设备名为空。store 测试里失败事件的载荷带了 deviceName='办公室台式机'，与 T1 实际载荷不符，掩盖了这个问题。修复：payload.deviceName 为空时保留原值（或用 getDeviceName(payload.deviceId) 兜底），并补一条载荷 deviceName 为空的用例。",
+   "evidence": "探测测试 verify_probe/desk_store.probe.ts（经 python3 verify_probe/test_probe_verify.py 运行）：先 connectDevice(deskData.devices[0].id)，再推送 connectFinished{deviceName:'', isSuccess:false, reason:'pairing-timeout'}，结果为 AssertionError: expected '' to be '办公室台式机'。T1 源码 apps/desktop/internal/deskservice/connect.go:228-245 的 ConnectFinishedEvent 没有 DeviceName 字段赋值。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/desk.ts",
+   "line": 111,
+   "description": "loadRealSnapshot 把 ListPeerLinks 的结果按后台返回顺序转换后直接返回，没有调用 sortDeskDevices。loadDeskData 也不调用 refreshDevices，所以 Wails 窗口内首屏设备列表不保证在线在前、按名称排序，要等第一次轮询（而本提交里还没有页面调用 startDevicePolling）才排好。这与子任务第 4/5 条的排序规则不一致。",
+   "evidence": "代码阅读：services/modules/desk.ts:108-112 只做 for+push(buildDeskDevice)；store/modules/desk.ts 的 loadDeskData 用 Object.assign 写入快照，不排序；Grep 确认 src 内没有 startDevicePolling 的调用方。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 108,
+   "description": "流程图写着 '页面挂载 --> startDevicePolling()'，但本提交的页面都没有调用 startDevicePolling（这项接线归 T3/T4），文档描述的是尚未实现的行为。浏览器模式下的 8 台失败演示设备只在 listPeerLinks 里出现、loadSnapshot 里没有，没有轮询时在 make frontend-dev 中看不到。建议在文档里写明轮询由后续页面任务接入。",
+   "evidence": "在 apps/desktop/frontend/src 下 Grep 'startDevicePolling|refreshDevices'，只在 store/modules/desk.ts 内部出现。"
+  }
+ ],
+ "created_at": "2026-12-06T16:42:56Z"
+}
