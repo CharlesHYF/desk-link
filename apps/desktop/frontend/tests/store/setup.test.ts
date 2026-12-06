@@ -1,7 +1,7 @@
 /**
  * 部署与权限界面状态的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -232,5 +232,34 @@ describe("权限相关动作", () => {
 		await acknowledgeReauth();
 
 		expect(setupState.permissionStatus.isReauthRequired).toBe(false);
+	});
+
+	it("acknowledgeReauth 失败时保留重新授权标记并记录错误", async () => {
+		setupState.permissionStatus = {
+			...buildPermissionStatus("missing", "missing"),
+			isReauthRequired: true,
+		};
+		vi.spyOn(deskSetupSource, "acknowledgeReauth").mockRejectedValue(new Error("确认失败"));
+
+		await acknowledgeReauth();
+
+		expect(setupState.permissionError).toBe("确认失败");
+		expect(setupState.permissionStatus.isReauthRequired).toBe(true);
+	});
+
+	it("权限动作成功后清除上一次的权限错误", async () => {
+		setupState.permissionError = "检测失败";
+		vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus("granted", "missing"));
+
+		await refreshPermissionStatus();
+
+		expect(setupState.permissionError).toBe("");
+
+		setupState.permissionError = "无法打开系统设置";
+		vi.spyOn(deskSetupSource, "openPermissionSettings").mockResolvedValue(undefined);
+
+		await openPermissionSettings("screen-recording");
+
+		expect(setupState.permissionError).toBe("");
 	});
 });
