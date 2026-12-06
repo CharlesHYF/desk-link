@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "fb18e38e306ef9b8a0c4f3c285882fee672a51a9",
+ "base_sha": "482ab04acba67d799d50e8bbff9ccf4004b1d17f",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:2c39f1a6-ac2d-4f06-a63b-40d8c9e7fd2a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T5:fb18e38e306e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "8aec868ca8d3cb562a712f0e9b4eb8d31c9f1d47d1fd6e62fe8928d589fe373d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589492060/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9f5b505eabe6283a700701c40f26510b9efc04c7e94700a951db76532bc31216",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-626366327/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat 482ab04acba67d799d50e8bbff9ccf4004b1d17f..fb18e38e306ef9b8a0c4f3c285882fee672a51a9",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2947c693e3db260f3e741f3e6c4abcc2ce787b5cc244ab0a136d45eeef3b9a25",
+   "output_tail": " apps/desktop/frontend/src/views/Shell/index.vue    |  49 +-\n apps/desktop/frontend/tests/services/wails.test.ts | 268 +++++++++\n apps/desktop/frontend/tests/store/setup.test.ts    | 265 +++++++++\n .../frontend/tests/views/onboarding.test.ts        | 658 +++++++++++++++++++++\n docs/modules/desktop/overview.md                   |  62 +-\n docs/notes.md                                      |  16 +\n test_cases/desktop/unit/frontend_test_cases.md     |  18 +\n 24 files changed, 2360 insertions(+), 225 deletions(-)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.mjs",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/store/modules/setup.ts",
+   "line": 139,
+   "description": "The acknowledgeReauth contract does not match T4. In apps/desktop/internal/setup/service.go:78 the Go method is `AcknowledgeReauth(ctx) error`, so it returns no result. The frontend types it as Promise<PermissionStatusRespVO> (types/modules/setup.ts and the wails.ts implementation), and the store writes the return value straight into setupState.permissionStatus. With Wails v3.1.0 (pkg/application/transport_http.go json(): writes \"{}\" when data == nil), clicking \"稍后\" in ReauthDialog sets permissionStatus to {}. After that, screenRecording, accessibility and settingsEntryName are all undefined. isHostReady becomes false. The permission page tag shows PERMISSION_STATUS_TEXT[undefined]. The dialog and the permission page render \"旧的 undefined 条目\". On the Devices page nothing refreshes the status, so the bad state lasts until the next refresh. docs/modules/desktop/overview.md also says the return type is PermissionStatusRespVO, which is wrong for the same reason. Fix: change acknowledgeReauth to Promise<void> and call refreshPermissionStatus after the acknowledgement succeeds.",
+   "evidence": "Probe verify_probe/probe_ack.test.ts (probe_ack_reauth_keeps_permission_status_shape) stubs fetch with the real Wails response for an error-only method (\"{}\", application/json). It fails with: permissionStatus after acknowledgeReauth: {} error: (empty) / AssertionError: expected undefined to be 'DeskLink'. Go side: apps/desktop/internal/setup/service.go:78 `func (service *Service) AcknowledgeReauth(ctx context.Context) error`; wails v3.1.0 bindings.go only collects non-error results, and transport_http.go json() writes \"{}\" when data is nil."
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/tests/services/wails.test.ts",
+   "line": 155,
+   "description": "The test makes Call.ByName for AcknowledgeReauth resolve to a full PermissionStatus object, which the T4 backend never returns. store/setup.test.ts:230 and views/onboarding.test.ts:579 make the same assumption. Because of this the tests cannot catch the contract mismatch with the Go binding, and the bug in the previous finding passes CI.",
+   "evidence": "tests/services/wails.test.ts:155-167 has mocks.callByName.mockResolvedValue({screenRecording:'granted',...}) and expects status.isReauthRequired to be false. The Go signature returns only error."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 290,
+   "description": "The startup check never times out. If launchctl or the helper version query inside GetDeployStatus hangs, Promise.all never resolves and the dialog never opens, so the 10-second limit in acceptance item 5 is not enforced. The doc only states that a local call takes far less than 10 seconds; nothing in the code guarantees it.",
+   "evidence": "runStartupCheck awaits Promise.all([loadDeployStatus(), refreshPermissionStatus()]) with no timeout or Promise.race."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 79,
+   "description": "Template layout does not follow the rule that adjacent sibling elements under the same parent are separated by one blank line. There is no blank line between the welcome section's </section> and the deploy section's <section>, and there are two blank lines before the login section (around line 287).",
+   "evidence": "Line 78 `</section>` is followed directly by line 79 `<section v-else-if=\"stepKey === 'deploy'\"`. Lines 285-286 are two consecutive blank lines."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 727,
+   "description": "\"ready 后自动进入权限页\" only works when the user clicks \"继续\" on the deploy step. If the user is already on the deploy step when the startup check sets deployStatus to ready, the page does not advance on its own. Also, when the user is already on /onboarding the startup check does not move them to the deploy step.",
+   "evidence": "continueDeploy is called only from @click; no watch on deployStatus.state switches stepKey. Shell/index.vue:300 redirects only when route.name !== 'onboarding'."
+  }
+ ],
+ "created_at": "2026-12-06T06:08:28Z"
+}
