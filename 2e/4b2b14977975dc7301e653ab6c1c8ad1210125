@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "2e4b2b14977975dc7301e653ab6c1c8ad1210125",
+ "base_sha": "5a74411df1bcca6f17186da6d6c4d94105fcca5a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:47e06013-4349-4494-960e-9f7f1f2c5698",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T3:2e4b2b149779",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "4dd668e240d3501e0510ad5f5461f2c4fb17c5c972a01d8eb2d7956319a21dda",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3837756131/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5a74411df1bcca6f17186da6d6c4d94105fcca5a..2e4b2b14977975dc7301e653ab6c1c8ad1210125",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "805f395b261dafd73968748696adf7b759eda0b40efea41c0fe936d608c7f5eb",
+   "output_tail": " docs/modules/host-service/overview.md              |  21 +-\n docs/modules/host-service/pairing.md               |   2 +-\n docs/modules/installer/setup.md                    |   3 +\n docs/modules/proto/remote-api.md                   |   2 +-\n docs/notes.md                                      |   5 +\n .../regression/sunshine_auto_locate.md             |  21 ++\n test_cases/host-service/unit/daemon_test_cases.md  |  17 +-\n 14 files changed, 478 insertions(+), 25 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d102d9faa93e107a2394cf256729c128c3e287a86e82eb30bd4a3d0b9f158b8f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-303534813/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "GOOS=windows go vet ./apps/host-service/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f9ef18600ff7876934feace985c21022aa8a505e24179a5189ed47967128976f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-240288847/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cp verify_probe/probe_verify_test.go apps/host-service/internal/daemon/zz_probe_verify_test.go && (cd apps/host-service && go test ./internal/daemon/ -run 'TestProbe' -v -count=1); rm -f apps/host-service/internal/daemon/zz_probe_verify_test.go",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 145,
+   "description": "resolveSunshineLaunch 没有考虑 DESKLINK_DATA_DIR。在已部署的 macOS 上，即使设置了 DESKLINK_DATA_DIR，仍然会进入 launchd 服务模式。此时 desk-link 把 sunshine.conf 写到 <覆盖目录>/sunshine，而 LaunchDaemon plist 固定读取 /Library/Application Support/DeskLink/sunshine/sunshine.conf，两边配置文件不一致。overview.md 写了“设置 DESKLINK_DATA_DIR ... 只用于开发的子进程模式”，但代码没有强制这一点（createDefaultAppWatch 遇到 DataDirEnv 会直接跳过，这里没有这样做）。",
+   "evidence": "探测测试 TestProbeDataDirOverrideStillUsesServiceMode：env DESKLINK_DATA_DIR=/tmp/DeskLinkDev、darwin、executable=HelperBinary、SunshineBinary 存在 -> 日志 'with DESKLINK_DATA_DIR override service mode=true'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 124,
+   "description": "已部署检查使用 macdeploy.NewLayout(\"\") 的默认可执行文件名 sunshine。部署侧在 CFBundleExecutable 不是 sunshine 时，会通过 WithSunshineExecutable 把实际名称写进 plist。遇到这种情况，daemon 找不到 SunshineBinary()，只记一条 Warn 后禁用 Sunshine，而部署侧其实已经装好了服务。该行为符合子任务规则 2 的字面要求，但 SunshineExecutableName 本身在 docs/notes.md 中标注为未核实。",
+   "evidence": "探测测试 TestProbeDeployedWithAlternativeExecutableName：只存在 WithSunshineExecutable(\"Sunshine\").SunshineBinary() 时 -> 'enabled=false'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options_test.go",
+   "line": 219,
+   "description": "服务模式的测试只断言 ServiceControl 非 nil 和 ServiceName 字符串，没有断言 ServiceControl 实际绑定的 launchd label 或 Windows 服务名。如果把 NewLaunchdServiceControl 的参数传错，例如传成 CoreLabel，现有测试发现不了。探测已确认当前实现正确。",
+   "evidence": "探测测试 TestProbeServiceControlNameMatchesLabel 通过 Name() 断言：darwin service name=com.desklink.sunshine，windows service name=desk-link-sunshine，PASS"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 130,
+   "description": "resolveDefaultSunshineLaunch 先调用 os.Executable()，然后才把结果交给纯函数检查环境变量。如果 os.Executable 失败，即使设置了 DESKLINK_SUNSHINE_BIN 这个开发覆盖，DefaultOptions 也会整体报错。规则 1 的优先级要求环境变量最先生效，按优先级应先读环境变量。",
+   "evidence": "代码阅读：options.go resolveDefaultSunshineLaunch 中 os.Executable 的错误先于 getenv(SunshineBinaryEnv) 返回"
+  }
+ ],
+ "created_at": "2026-12-06T23:57:07Z"
+}
