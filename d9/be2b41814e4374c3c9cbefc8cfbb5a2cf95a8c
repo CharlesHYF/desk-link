@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:f7f95e31-46d9-40f6-851d-3d10d11581eb",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:connect-code:T1:0708326f3df0"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "8319d011dfd078e732c03ba7d174889f5c04f01a3fdb8c616edd0793820cd70f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-715424078/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py; echo EXIT=$?",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a602de13aa213f8f5925b70645577a30b63ccc3b4f16b3f15216b14019910270",
+   "output_tail": "--- PASS: TestProbeSourceRecordsNeverPruned (0.00s)\n=== RUN   TestProbeGlobalSuspendRefreshesAndBlocksFixedPassword\n--- PASS: TestProbeGlobalSuspendRefreshesAndBlocksFixedPassword (1.06s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t2.957s\n\n\nEXIT=0"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 294,
+   "description": "任务说明要求\"前端连接码页面接真实接口\"，但这个 PR 没有改连接码页面（views/ConnectCode），submit() 仍然用 setTimeout 模拟连接成功或失败，然后跳转到写死的 /stream/office-pc。另外，被控端在未登录时也不在局域网地址上监听接口，所以 PRD 3.5 要求的\"未登录时用临时码或固定密码连接并由被控端代为完成配对\"无法端到端走通。模块文档的\"已知边界 1\"把这部分写成不在范围内，但任务说明并没有放宽这条要求。",
+   "evidence": "git diff 2e04124..d9be2b4 --stat 中没有 apps/desktop/frontend/src/views/ConnectCode/index.vue；该文件第 294-310 行的 submit() 用 setTimeout(CONNECT_WAIT_MS) 模拟结果，然后执行 router.push(\"/stream/office-pc\")；docs/modules/host-service/connect-code.md:81 写明\"控制端'用连接码连接'表单对真实接口的调用，不在本模块范围，当前表单仍为原型行为\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/local.ts",
+   "line": 125,
+   "description": "drainFrames 解析 Connect 流时，遇到结束帧（flags=2）直接跳过，不读取结束帧里的 error。按 Connect 协议，服务端流的错误放在 HTTP 200 的结束帧中返回，例如旧版服务返回 Unimplemented。这种情况下 watchConnectRequests 会正常 resolve，runConnectRequestWatch 把退避间隔重置为 1 秒，结果每 1 秒重连一次并调用一次 GetConnectCodeInfo，指数退避不起作用。",
+   "evidence": "local.ts:125 `if (flags === CONNECT_END_STREAM_FLAG) { continue; }` 没有解析结束帧内容；store/modules/desk.ts:821 在 watch 正常返回后执行 `retryDelayMs = WATCH_RETRY_MIN_MS;`；localservice/connect_code.go 的 WatchConnectRequests 在 codes==nil 时返回 Unimplemented。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 451,
+   "description": "来源输错记录只在输对或核验名额释放时清理。只输错 1 到 4 次的来源会一直留在 sources 表中，直到 Resume 才清空。全局 1 小时窗口过期后新的输错可以继续积累，所以表会随来源 IP 数量缓慢增长。",
+   "evidence": "探测 TestProbeSourceRecordsNeverPruned：1000 个不同来源各输错 1 次后保留 20 条记录（第 20 次触发全局暂停）；dropIdleRecordLocked 只在 failureCount==0 时删除记录。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 82,
+   "description": "PRD 3.5 要求未登录时显示局域网 IP 和检测到的公网 IP，登录时同时显示 tailnet IP 与局域网 IP。实现只显示第一个局域网 IP，公网 IP 被列为需要产品确认的已知边界，与 PRD 有差距。",
+   "evidence": "docs/modules/host-service/connect-code.md:82；store/modules/desk.ts 中 applyConnectCodeInfo 只取 `info.lanIps[0]`。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/.import-boundaries",
+   "description": "合并提交新增了一个空文件 apps/.import-boundaries。scripts/check.sh 只读取根目录的 .import-boundaries，这个文件没有作用，属于和任务无关的改动。",
+   "evidence": "git log --oneline --all -- apps/.import-boundaries 显示该文件由 0708326 merge 提交引入，diff 为 new file mode 100644 index 0000000..e69de29（空文件）；scripts/check.sh:740 `IMPORT_BOUNDARY_FILE='.import-boundaries'`。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "description": "提交粒度：这个 PR 包含 f4f03cf、5187eda、dae9a8e 三个非合并提交，以及两个 merge 提交，没有按 AGENTS.md 8.1\"一个任务交付时整理为一个 commit\"整理成一个提交。",
+   "evidence": "git log --oneline 2e04124..d9be2b4 共 5 个提交：f4f03cf feat、5187eda fix、dae9a8e fix、0708326 merge、d9be2b4 merge。"
+  }
+ ],
+ "created_at": "2026-12-06T23:31:48Z"
+}
