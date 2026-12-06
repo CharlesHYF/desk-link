@@ -1,6 +1,6 @@
 // 命令行模式判定、日志文件名、页面地址与提权判断的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package main
 
@@ -23,6 +23,7 @@ func TestParseLaunchMode(t *testing.T) {
 		{name: "--uninstall 为卸载", args: []string{"--uninstall"}, expectedMode: launchModeUninstall},
 		{name: "--uninstall --from-temp 为临时副本卸载", args: []string{"--uninstall", "--from-temp"}, expectedMode: launchModeUninstallFromTemp},
 		{name: "参数顺序不影响", args: []string{"--from-temp", "--uninstall"}, expectedMode: launchModeUninstallFromTemp},
+		{name: "--silent 为静默覆盖安装", args: []string{"--silent"}, expectedMode: launchModeSilentInstall},
 	}
 
 	for _, testCase := range testCases {
@@ -40,8 +41,10 @@ func TestParseLaunchModeRejectsInvalidArguments(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "未知参数", args: []string{"--silent"}},
-		{name: "未知参数与卸载同时出现", args: []string{"--uninstall", "--silent"}},
+		{name: "未知参数", args: []string{"--quiet"}},
+		{name: "未知参数与卸载同时出现", args: []string{"--uninstall", "--quiet"}},
+		{name: "静默与卸载同时出现", args: []string{"--uninstall", "--silent"}},
+		{name: "静默与临时副本同时出现", args: []string{"--silent", "--from-temp"}},
 		{name: "单独的 --from-temp", args: []string{"--from-temp"}},
 		{name: "位置参数", args: []string{"setup.exe"}},
 	}
@@ -62,6 +65,7 @@ func TestBuildLogFileName(t *testing.T) {
 	assert.Equal(t, "setup-20261204-090807.log", buildLogFileName(launchModeInstall, now))
 	assert.Equal(t, "uninstall-20261204-090807.log", buildLogFileName(launchModeUninstall, now))
 	assert.Equal(t, "uninstall-20261204-090807.log", buildLogFileName(launchModeUninstallFromTemp, now))
+	assert.Equal(t, "setup-20261204-090807.log", buildLogFileName(launchModeSilentInstall, now))
 }
 
 func TestBuildPageURL(t *testing.T) {

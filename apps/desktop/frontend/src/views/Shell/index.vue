@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -64,6 +64,16 @@
 							</span>
 						</Transition>
 					</div>
+
+					<ChButton
+						v-if="windowKind !== 'installer' && hasNewVersion"
+						class="shell__update"
+						size="sm"
+						data-action="open-update-badge"
+						@click="openUpdateDialog"
+					>
+						有新版本 {{ updateState.status.latestVersion }}
+					</ChButton>
 
 					<div
 						v-if="windowKind === 'installer'"
@@ -245,14 +255,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { MAIN_NAV_GROUPS } from "@/constants";
 import appIconUrl from "@/assets/brand/desklink-app-icon.svg";
 import markUrl from "@/assets/brand/desklink-mark.svg";
-import { deskData, loadDeployStatus, prototypeState, refreshPermissionStatus, setupState } from "@/store";
+import {
+	deskData,
+	hasNewVersion,
+	loadDeployStatus,
+	prototypeState,
+	refreshPermissionStatus,
+	setupState,
+	startUpdateWatch,
+	updateState,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
 import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
 import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
@@ -280,8 +299,14 @@ const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account
 
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 
+const stopUpdateWatch = startUpdateWatch();
+
 onMounted(() => {
 	runStartupCheck();
+});
+
+onBeforeUnmount(() => {
+	stopUpdateWatch();
 });
 
 /**
@@ -328,6 +353,13 @@ function openNav(item: NavItem): void {
 	router.push({
 		name: item.value,
 	});
+}
+
+/**
+ * 打开新版本弹窗，展示更新说明与下载安装入口
+ */
+function openUpdateDialog(): void {
+	prototypeState.isUpdateDialogOpen = true;
 }
 
 /**
@@ -427,6 +459,10 @@ function disconnectController(): void {
 .shell__titlebar.is-windows .shell__title {
 	position: static;
 	transform: none;
+}
+
+.shell__update {
+	margin-left: auto;
 }
 
 .shell__win-buttons {

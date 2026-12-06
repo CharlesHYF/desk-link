@@ -1,22 +1,23 @@
 <!--
-新版本提示弹窗，展示组件版本与更新内容，串流中推迟安装
+新版本提示弹窗，展示更新说明、下载进度、会话中推迟安装与失败提示
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<ChModal
 		v-model="prototypeState.isUpdateDialogOpen"
-		title="发现新版本 DeskLink 1.0.1"
+		:title="`发现新版本 DeskLink ${updateState.status.latestVersion}`"
 		width="480px"
 	>
 		<div
 			class="update"
 		>
 			<ul
+				v-if="noteLines.length > 0"
 				class="update__notes"
 			>
 				<li
-					v-for="note in deskData.releaseNotes"
+					v-for="note in noteLines"
 					:key="note"
 				>
 					{{ note }}
@@ -24,43 +25,46 @@
 			</ul>
 
 			<ChAlert
-				v-if="isStreaming"
-				type="warning"
-				title="正在串流"
+				v-if="stage === 'waiting-session'"
+				type="info"
+				title="正在会话中"
+				data-test="update-waiting"
 			>
-				安装更新需要重启串流服务，可以选择断开后再安装。
+				会话结束后将自动安装更新
+			</ChAlert>
+
+			<ChAlert
+				v-if="stage === 'failed'"
+				type="danger"
+				title="更新失败"
+				data-test="update-failed"
+			>
+				{{ updateState.status.message }}
+			</ChAlert>
+
+			<ChAlert
+				v-if="updateState.actionError !== ''"
+				type="danger"
+				title="操作失败"
+				data-test="update-action-error"
+			>
+				{{ updateState.actionError }}
 			</ChAlert>
 
 			<div
-				class="desk-expand"
-				:class="{
-					'is-open': phase !== 'idle',
-				}"
+				v-if="isProgressVisible"
+				class="update__progress"
 			>
-				<div
-					class="desk-expand__inner"
-				>
-					<div
-						class="desk-expand__content update__progress"
-					>
-						<ChProgress
-							:value="percent"
-							:status="phase === 'done' ? 'success' : ''"
-						/>
+				<ChProgress
+					:value="isInstallPhase ? 100 : updateDownloadPercent"
+					:status="isInstallPhase ? 'success' : ''"
+				/>
 
-						<Transition
-							name="desk-swap"
-							mode="out-in"
-						>
-							<span
-								:key="phase"
-								class="desk-faint"
-							>
-								{{ phase === "done" ? "下载完成，重启 DeskLink 后生效" : "正在下载更新包…" }}
-							</span>
-						</Transition>
-					</div>
-				</div>
+				<span
+					class="desk-faint"
+				>
+					{{ progressText }}
+				</span>
 			</div>
 		</div>
 
@@ -69,92 +73,73 @@
 		>
 			<ChButton
 				variant="ghost"
+				data-action="postpone-update"
 				@click="postpone"
 			>
-				{{ isStreaming ? "断开后安装" : "稍后" }}
+				{{ stage === "available" ? "稍后" : "关闭" }}
 			</ChButton>
 
 			<ChButton
-				:loading="phase === 'downloading'"
-				:success="phase === 'done'"
-				@click="startUpdate"
+				v-if="isStartVisible"
+				:loading="stage === 'downloading'"
+				data-action="start-update"
+				@click="startUpdateInstall"
 			>
-				{{ phase === "done" ? "重启并安装" : "立即更新" }}
+				{{ stage === "failed" ? "重试" : "下载并安装" }}
 			</ChButton>
 		</template>
 	</ChModal>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed } from "vue";
 
-import { toast } from "@/components";
-import { deskData, prototypeState } from "@/store";
+import { prototypeState, startUpdateInstall, updateDownloadPercent, updateState } from "@/store";
 
-const route = useRoute();
+const stage = computed(() => updateState.status.state);
 
-const phase = ref<"idle" | "downloading" | "done">("idle");
+const isStartVisible = computed(() => stage.value === "available" || stage.value === "failed");
 
-const percent = ref(0);
+const isInstallPhase = computed(() => stage.value === "waiting-session" || stage.value === "installing");
 
-let timer: ReturnType<typeof setInterval> | null = null;
+const isProgressVisible = computed(() => stage.value === "downloading" || isInstallPhase.value);
 
-const isStreaming = computed(() => route.name === "stream");
-
-watch(() => prototypeState.isUpdateDialogOpen, (isOpen) => {
-	if (isOpen) {
-		return;
+const progressText = computed(() => {
+	if (stage.value === "downloading") {
+		return `正在下载更新包 ${updateDownloadPercent.value}%`;
 	}
 
-	stopTimer();
-	phase.value = "idle";
-	percent.value = 0;
+	if (stage.value === "installing") {
+		return "正在安装更新，完成后 DeskLink 会自动重启";
+	}
+
+	return "更新包已下载并通过校验";
 });
 
 /**
- * 停止模拟下载计时器
+ * 把更新说明按行拆开，去掉空行与列表符号
  */
-function stopTimer(): void {
-	if (timer) {
-		clearInterval(timer);
-		timer = null;
+const noteLines = computed(() => {
+	const lines: string[] = [];
+
+	for (const rawLine of updateState.status.releaseNotes.split("\n")) {
+		const line = rawLine.trim().replace(/^[-*]\s+/, "");
+
+		if (line === "") {
+			continue;
+		}
+
+		lines.push(line);
 	}
-}
+
+	return lines;
+});
 
 /**
- * 推迟安装
+ * 关闭弹窗，下载与等待会话结束的流程在后台继续
  */
 function postpone(): void {
 	prototypeState.isUpdateDialogOpen = false;
-	toast.info(isStreaming.value ? "将在串流结束后安装更新" : "已推迟，可在 设置 > 更新 中随时安装");
-}
-
-/**
- * 开始模拟下载，完成后变为重启按钮
- */
-function startUpdate(): void {
-	if (phase.value === "done") {
-		prototypeState.isUpdateDialogOpen = false;
-		toast.success("DeskLink 已更新到 1.0.1");
-
-		return;
-	}
-
-	if (phase.value === "downloading") {
-		return;
-	}
-
-	phase.value = "downloading";
-	percent.value = 0;
-	timer = setInterval(() => {
-		percent.value = Math.min(100, percent.value + 9);
-
-		if (percent.value >= 100) {
-			stopTimer();
-			phase.value = "done";
-		}
-	}, 160);
 }
 </script>
 

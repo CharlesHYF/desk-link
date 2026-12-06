@@ -1,10 +1,11 @@
 /**
- * 界面数据源、部署权限数据源与安装器数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
+ * 界面数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
-import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource } from "@/services/modules/mock";
+import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
@@ -15,6 +16,8 @@ import type {
 	InstallReqVO,
 	OpenPermissionSettingsReqVO,
 	UninstallReqVO,
+	UpdateDataSource,
+	UpdateStatusRespVO,
 	ValidateInstallDirReqVO,
 } from "@/types";
 
@@ -52,32 +55,43 @@ function selectSetupSource(): DeskSetupSource {
 }
 
 /**
- * 每次调用时才选择安装器数据源，因为 Wails 窗口在页面脚本之后才注入 environment
+ * 每次调用时才选择数据源，因为 Wails 窗口在页面脚本之后才注入 environment
  * 已注入或页面由 Wails 原生窗口承载时使用真实服务，否则使用模拟实现
+ * @param wailsSource Wails 真实实现
+ * @param mockSource 浏览器预览用的模拟实现
  */
-async function resolveInstallerDataSource(): Promise<InstallerDataSource> {
+async function resolveSource<TSource>(wailsSource: TSource, mockSource: TSource): Promise<TSource> {
 	if (isWailsEnvironment()) {
-		return wailsInstallerDataSource;
+		return wailsSource;
 	}
 
 	if (!isWailsHost()) {
-		return mockInstallerDataSource;
+		return mockSource;
 	}
 
 	await waitForWailsEnvironment();
 
-	return wailsInstallerDataSource;
+	return wailsSource;
+}
+
+function resolveInstallerDataSource(): Promise<InstallerDataSource> {
+	return resolveSource(wailsInstallerDataSource, mockInstallerDataSource);
+}
+
+function resolveUpdateDataSource(): Promise<UpdateDataSource> {
+	return resolveSource(wailsUpdateDataSource, mockUpdateDataSource);
 }
 
 /**
  * 订阅事件时数据源可能尚未确定，确定后再订阅，取消订阅对两种时机都有效
+ * @param resolve 获取已确定的数据源
  * @param subscribe 在已确定的数据源上订阅事件并返回取消订阅函数
  */
-function subscribeWhenResolved(subscribe: (dataSource: InstallerDataSource) => InstallerUnsubscribe): InstallerUnsubscribe {
+function subscribeWhenResolved<TSource>(resolve: () => Promise<TSource>, subscribe: (dataSource: TSource) => InstallerUnsubscribe): InstallerUnsubscribe {
 	let isCancelled = false;
 	let cancelSubscription: InstallerUnsubscribe | null = null;
 
-	void resolveInstallerDataSource().then((dataSource) => {
+	void resolve().then((dataSource) => {
 		if (isCancelled) {
 			return;
 		}
@@ -92,6 +106,10 @@ function subscribeWhenResolved(subscribe: (dataSource: InstallerDataSource) => I
 			cancelSubscription();
 		}
 	};
+}
+
+function subscribeInstallerWhenResolved(subscribe: (dataSource: InstallerDataSource) => InstallerUnsubscribe): InstallerUnsubscribe {
+	return subscribeWhenResolved(resolveInstallerDataSource, subscribe);
 }
 
 export const deskDataSource: DeskDataSource = mockDeskDataSource;
@@ -140,11 +158,11 @@ export const installerDataSource: InstallerDataSource = {
 	},
 
 	onInstallProgress(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onInstallProgress(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onInstallProgress(handler));
 	},
 
 	onInstallFinished(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onInstallFinished(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onInstallFinished(handler));
 	},
 
 	async launchDesktop() {
@@ -160,14 +178,36 @@ export const installerDataSource: InstallerDataSource = {
 	},
 
 	onUninstallProgress(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onUninstallProgress(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onUninstallProgress(handler));
 	},
 
 	onUninstallFinished(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onUninstallFinished(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onUninstallFinished(handler));
 	},
 
 	async quit() {
 		await (await resolveInstallerDataSource()).quit();
+	},
+};
+
+export const updateDataSource: UpdateDataSource = {
+	async getStatus() {
+		return (await resolveUpdateDataSource()).getStatus();
+	},
+
+	async checkNow() {
+		return (await resolveUpdateDataSource()).checkNow();
+	},
+
+	async startUpdate() {
+		await (await resolveUpdateDataSource()).startUpdate();
+	},
+
+	async setAutoCheck(isEnabled: boolean) {
+		await (await resolveUpdateDataSource()).setAutoCheck(isEnabled);
+	},
+
+	onStatusChanged(handler: (status: UpdateStatusRespVO) => void) {
+		return subscribeWhenResolved(resolveUpdateDataSource, (dataSource) => dataSource.onStatusChanged(handler));
 	},
 };
