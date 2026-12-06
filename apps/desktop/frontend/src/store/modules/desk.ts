@@ -232,12 +232,29 @@ function handleNodeState(payload: NodeStateRespVO): void {
 }
 
 /**
- * 处理后台服务可用性事件
+ * 后台服务恢复可用后重新读取本机状态，读取成功且已登录时再刷新设备列表
+ */
+async function refreshAfterServiceRecovered(): Promise<void> {
+	await refreshLocalStatus();
+
+	if (!deskStatus.isServiceAvailable || deskStatus.nodeState !== "running") {
+		return;
+	}
+
+	await refreshDevices();
+}
+
+/**
+ * 处理后台服务可用性事件，恢复可用时重新读取桌面应用先启动时未取到的本机状态
  * @param payload 服务状态事件载荷
  */
 function handleServiceStatus(payload: ServiceStatusRespVO): void {
 	deskStatus.isServiceAvailable = payload.isAvailable;
 	deskStatus.serviceMessage = payload.message;
+
+	if (payload.isAvailable) {
+		void refreshAfterServiceRecovered();
+	}
 }
 
 /**

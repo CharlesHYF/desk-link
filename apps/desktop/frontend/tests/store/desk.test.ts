@@ -260,6 +260,102 @@ describe("服务状态事件", () => {
 
 		expect(deskStatus.isServiceAvailable).toBe(true);
 	});
+
+	it("后台服务晚于桌面应用启动时，恢复可用后重新读取本机状态", async () => {
+		fakeSource.getLocalStatus.mockReset().mockRejectedValueOnce(new Error("未连接到 DeskLink 后台服务，请确认服务已启动"));
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			state: "needs-login",
+			os: "windows",
+			hostname: "WIN-PC",
+			isRemoteControlAllowed: true,
+			accountLoginName: "",
+		}));
+
+		await loadDeskData();
+
+		expect(deskStatus.isServiceAvailable).toBe(false);
+		expect(deskData.localMachine.os).not.toBe("windows");
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+
+		emit("serviceStatus", {
+			isAvailable: true,
+			message: "",
+		});
+		emit("nodeState", {
+			state: "needs-login",
+			authUrl: "",
+			isLoginFinished: false,
+			errorMessage: "",
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(2);
+		expect(deskData.localMachine.os).toBe("windows");
+		expect(deskData.localMachine.name).toBe("WIN-PC");
+		expect(deskStatus.isRemoteControlAllowed).toBe(true);
+		expect(deskStatus.isServiceAvailable).toBe(true);
+	});
+
+	it("恢复可用后本机状态为 running 时读取设备列表并写入", async () => {
+		fakeSource.listPeerLinks.mockResolvedValue([buildPeer({
+			deviceId: "peer-recovered",
+		})]);
+
+		emit("serviceStatus", {
+			isAvailable: true,
+			message: "",
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.listPeerLinks).toHaveBeenCalledTimes(1);
+		expect(deskData.devices[0].id).toBe("peer-recovered");
+	});
+
+	it("恢复可用后本机状态为 needs-login 时不读取设备列表", async () => {
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			state: "needs-login",
+		}));
+		fakeSource.getLocalStatus.mockClear();
+
+		emit("serviceStatus", {
+			isAvailable: true,
+			message: "",
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+		expect(fakeSource.listPeerLinks).not.toHaveBeenCalled();
+	});
+
+	it("恢复可用后重新读取本机状态失败时不读取设备列表", async () => {
+		deskStatus.nodeState = "running";
+		fakeSource.getLocalStatus.mockRejectedValue(new Error("后台服务仍不可用"));
+
+		emit("serviceStatus", {
+			isAvailable: true,
+			message: "",
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.listPeerLinks).not.toHaveBeenCalled();
+		expect(deskStatus.isServiceAvailable).toBe(false);
+		expect(deskStatus.serviceMessage).toBe("后台服务仍不可用");
+	});
+
+	it("后台服务变为不可用时只记录状态，不读取本机状态与设备列表", async () => {
+		fakeSource.getLocalStatus.mockClear();
+
+		emit("serviceStatus", {
+			isAvailable: false,
+			message: "后台服务已停止",
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.getLocalStatus).not.toHaveBeenCalled();
+		expect(fakeSource.listPeerLinks).not.toHaveBeenCalled();
+		expect(deskStatus.isServiceAvailable).toBe(false);
+		expect(deskStatus.serviceMessage).toBe("后台服务已停止");
+	});
 });
 
 describe("登录", () => {

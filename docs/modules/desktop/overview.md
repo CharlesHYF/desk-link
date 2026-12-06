@@ -102,6 +102,8 @@ Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全�
 
 后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
 
+后台服务晚于桌面应用启动时，收到 `desk:service-status` 的 `isAvailable` 为 true 后，store 调用 `refreshAfterServiceRecovered`：先 `refreshLocalStatus`，读取成功且 `nodeState` 为 `running` 时再 `refreshDevices`，使本机系统、名称与被控开关恢复为后台真实状态。
+
 ### 设备转换
 `utils/deskDevice.ts` 的 `buildDeskDevice` 把 `PeerLinkRespVO` 转为 `DeskDevice`：
 
