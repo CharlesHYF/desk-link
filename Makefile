@@ -1,10 +1,10 @@
 # 项目交付校验、构建与代码生成命令入口
 # 创建日期：2026-07-29
-# 修改日期：2026-12-04
+# 修改日期：2026-12-07
 
 .DEFAULT_GOAL := help
 .PHONY: help setup verify verify-all lint lint-all check test ci ci-local author commit rebase
-.PHONY: frontend-install frontend-dev build build-desktop build-host-service build-installer run-desktop run-host-service
+.PHONY: frontend-install frontend-dev build build-desktop build-host-service build-installer build-macos-app run-desktop run-host-service
 .PHONY: proto proto-lint proto-check
 .PHONY: bundle
 
@@ -15,6 +15,8 @@ BUF := go run github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 VERSION_PACKAGE := github.com/CharlesHYF/desk-link/packages/core/version
 LDFLAGS := -X $(VERSION_PACKAGE).Version=$(VERSION)
+UNAME_SYSTEM := $(shell uname -s)
+RUN_DESKTOP_DEPENDENCY := $(if $(filter Darwin,$(UNAME_SYSTEM)),build-macos-app,build-desktop)
 COMMAND_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
 
 # ---------------------- 通用 ----------------------
@@ -60,8 +62,11 @@ build-installer: ## 构建前端并编译 Windows 安装器
 	go build -o $(BIN_DIR)/desklink-setup ./apps/installer/cmd/desklink-setup
 bundle: ## 组装 Windows 安装器的离线组件包，参数经 BUNDLE_ARGS 传入
 	go run ./apps/installer/cmd/desklink-bundle $(BUNDLE_ARGS)
-run-desktop: build-desktop ## 构建并启动桌面应用
-	./$(BIN_DIR)/desklink
+build-macos-app: ## 构建 bin/DeskLink.app，可用 SUNSHINE_APP、MOONLIGHT_APP 内置完整 .app（仅 macOS）
+	cd $(FRONTEND_DIR) && npm run build
+	BIN_DIR="$(CURDIR)/$(BIN_DIR)" VERSION="$(VERSION)" LDFLAGS="$(LDFLAGS)" SUNSHINE_APP="$(SUNSHINE_APP)" MOONLIGHT_APP="$(MOONLIGHT_APP)" bash scripts/build-macos-app.sh
+run-desktop: $(RUN_DESKTOP_DEPENDENCY) ## 构建并启动桌面应用（macOS 启动 bin/DeskLink.app）
+	if [ "$(UNAME_SYSTEM)" = "Darwin" ]; then open $(BIN_DIR)/DeskLink.app; else ./$(BIN_DIR)/desklink; fi
 run-host-service: ## 前台运行 desk-link 后台服务
 	go run ./apps/host-service/cmd/desk-link
 
