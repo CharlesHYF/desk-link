@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "de1e86c409e3c95bc8a2c77ccce193c0be80ebba",
+ "base_sha": "7fe0cf6c074f86343adf47707b48f626621425bd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:d841fd86-df14-452d-a6ee-44a5c40ee7d9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:updater:T1:de1e86c409e3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d9e4b1ac62f032cf4614dd81c4338f02fa165bdda8b02428750d49bb4bca106a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420720053/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b32756cee7f861e2d4337e171e54c2516c551b51e1880cd581f26232df570fdb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1230765877/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f5dbc0b6ed018757dc8281605a84fb11e119e953308def8a3724823c2a8f285c",
+   "output_tail": "--- PASS: TestProbeReleaseNotesStaleWhenUpToDate (0.00s)\n=== RUN   TestProbeRealDownloaderMismatchLeavesNoFiles\n--- PASS: TestProbeRealDownloaderMismatchLeavesNoFiles (0.01s)\n=== RUN   TestProbeDotSlashChecksumEntryIsMissingNotMismatch\n    zz_probe_verify_test.go:100: err=该版本缺少本平台安装包或 SHA-256 校验文件: SHA256SUMS 中没有 DeskLink-Setup-1.1.0-windows-x64.exe 的条目\n--- PASS: TestProbeDotSlashChecksumEntryIsMissingNotMismatch (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t2.649s"
+  },
+  {
+   "cmd": "git diff --stat 7fe0cf6c074f86343adf47707b48f626621425bd..de1e86c409e3c95bc8a2c77ccce193c0be80ebba",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "370ca5d1857f3c47280c49165e002dbbb4fc4b5bbb80a052a1c7d6e9dad24db9",
+   "output_tail": " packages/core/updater/windows_installer.go         |  32 +\n packages/core/updater/windows_installer_test.go    |  61 ++\n test_cases/core/unit/updater_test_cases.md         |  73 ++\n test_cases/desktop/unit/frontend_test_cases.md     |   7 +\n test_cases/desktop/unit/update_test_cases.md       |  17 +\n test_cases/installer/unit/app_test_cases.md        |   6 +\n test_cases/stress/README.md                        |   4 +\n 59 files changed, 6193 insertions(+), 182 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 30,
+   "description": "PRD 3.11 要求无论本机是控制端还是被控端都推迟安装。控制端会话计数器 Service.Sessions 没有调用方（Begin 只在测试里调用），所以只有被控端会话会推迟安装。控制端连接流程尚未接入，docs/modules/desktop/update.md:36 已登记为已知缺口。",
+   "evidence": "Grep 'Sessions\\.Begin|\\.Begin\\(\\)' 只匹配到 apps/desktop/internal/update/update_test.go:147 和 packages/core/updater/session_test.go:23"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/windows_installer.go",
+   "line": 26,
+   "description": "文档写的是 WindowsInstaller 等待安装器退出、退出码非 0 视为失败。实际上桌面端以普通权限启动 desklink-setup 时，安装器会经 ShellExecute runas 启动提权副本，自己立即以 0 退出（apps/installer/cmd/desklink-setup/main.go:196 relaunchElevated 返回 0；elevation_windows.go:60 ShellExecute 不等待副本）。桌面端只能识别用户拒绝 UAC 这一种失败，提权后安装失败只能在下次启动时靠待确认记录提示。最终效果满足 PRD，但 docs/modules/core/updater.md:85 的描述与实际不符。",
+   "evidence": "阅读 apps/installer/internal/winsys/elevation_windows.go:40-69 与 main.go:192-197"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 220,
+   "description": "DismissInstallResult 没有通过 Wails 服务暴露，前端也没有关闭入口。设置页的上次安装结果提示无法手动关闭，与 docs/modules/core/updater.md:70 '只在 DismissInstallResult 或下一次安装成功时清除' 的描述不符。",
+   "evidence": "Grep 'DismissInstallResult|dismiss' 在 apps/desktop/internal/update/service.go 与 apps/desktop/frontend/src 下都没有匹配"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 466,
+   "description": "安装成功且 QuitApp 为空时，状态一直停在 installing，之后检查都返回 ErrBusy。生产环境总会传入 QuitApp，属于防御性问题。",
+   "evidence": "TestProbeQuitAppNilLeavesInstallingForever: state=installing checkErr=更新正在进行"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 412,
+   "description": "总大小未知（totalBytes=0）时百分比恒为 -1，节流失效，每个数据块都推送一次 update:status 事件。",
+   "evidence": "TestProbeUnknownSizeNotifiesEveryChunk: notifications for 100 chunks with unknown size: 100"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/checksum.go",
+   "line": 47,
+   "description": "ParseChecksums 只去掉了 '*' 前缀，没有处理 './' 前缀。发布流程生成 './文件名' 格式的条目时会报缺少条目，该版本无法更新。",
+   "evidence": "TestProbeDotSlashChecksumEntryIsMissingNotMismatch: err=该版本缺少本平台安装包或 SHA-256 校验文件: SHA256SUMS 中没有 DeskLink-Setup-1.1.0-windows-x64.exe 的条目"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 150,
+   "description": "决定 22 的代价里写着'前端更新界面尚未接入真实服务'，但本次已通过 services/modules/update.ts 接入 Wails 绑定，文档过期。另外检查结果变为已是最新时，旧的 releaseNotes/releaseUrl 没有清空（updater.go:346）。",
+   "evidence": "TestProbeReleaseNotesStaleWhenUpToDate: state=idle latest=\"\" notes=\"更新说明\" url=\"https://example.test/releases/v1.1.0\""
+  }
+ ],
+ "created_at": "2026-12-06T21:32:01Z"
+}
