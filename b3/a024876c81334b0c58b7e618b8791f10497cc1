@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-2",
+ "verified_sha": "b3a024876c81334b0c58b7e618b8791f10497cc1",
+ "base_sha": "07f50ce3cd2755e4029ea054e745a4f40e01b84b",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:d76d9129-82d1-46fe-8f61-82d9b3a9c603",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R1-2:b3a024876c81",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9adb6b733685f8593df27b0f6026796cf140d1f2a72fdd71b246d16481d31135",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2247627231/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 07f50ce3cd2755e4029ea054e745a4f40e01b84b..b3a024876c81334b0c58b7e618b8791f10497cc1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "771dac7e19351b76f744c8b6d94ca8c7a1ef1c2ac5ebf9eadc1eb2d642700257",
+   "output_tail": " .../frontend/src/store/modules/prototype.ts        |   4 +-\n apps/desktop/frontend/src/types/modules/desk.ts    |   8 +-\n apps/desktop/frontend/src/views/Stream/index.vue   |  58 +++--\n apps/desktop/frontend/tests/store/desk.test.ts     |  29 ++-\n apps/desktop/frontend/tests/views/stream.test.ts   | 236 ++++++++++++++++++++-\n docs/modules/desktop/overview.md                   |   4 +-\n .../session_end_disconnect_test_cases.md           |  34 +++\n 8 files changed, 346 insertions(+), 38 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "acfdc7a1e9bfb74c4ff7319365bbdfbf2d612fd87de4dee530162f5bafdee8be",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3870823748/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "grep -rn connectionLostNonce apps/desktop/frontend/src",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git worktree add --detach /tmp/r12-old 07f50ce && cp apps/desktop/frontend/tests/views/stream.test.ts /tmp/r12-old/apps/desktop/frontend/tests/views/ && ln -s \"$PWD/apps/desktop/frontend/node_modules\" /tmp/r12-old/apps/desktop/frontend/node_modules && cd /tmp/r12-old/apps/desktop/frontend && npx vitest run tests/views/stream.test.ts",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/r12-old && git checkout -q b3a0248 -- apps/desktop/frontend/src && cd apps/desktop/frontend && npx vitest run tests/views/probe_verify.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git worktree remove --force /tmp/r12-old && git worktree prune",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/desk_data_test_cases.md",
+   "line": 38,
+   "description": "Case DD-032 still says 'connectionLostNonce 加 1' with status Pass, but that behavior and its test assertion were removed. It is not marked 作废. The new regression doc only notes the replacement on its line 27. This file is outside the allowed file list, so it is recorded here and not counted as a scope violation.",
+   "evidence": "grep -rn connectionLostNonce . -> ./test_cases/desktop/unit/desk_data_test_cases.md:38:| DD-032 | ... | connectionLostNonce 加 1，connect.status 回到 idle | 与预计一致 | Pass |"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/store/desk.test.ts",
+   "line": 650,
+   "description": "This commit rewrote the assertions of an existing store test (connectionLostNonce +1 is now sessionEnded). The acceptance list says existing assertions stay unchanged. The task itself requires deleting connectionLostNonce, so the rewrite was unavoidable, and the commit message says so. Recorded as a deviation for the record.",
+   "evidence": "git diff 07f50ce..b3a0248 -- tests/store/desk.test.ts: removed 'expect(prototypeState.connectionLostNonce).toBe(nonceBefore + 1)'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/stream.test.ts",
+   "line": 243,
+   "description": "`expect(expectedText).toContain(\"连接已断开\")` only checks the test's own parameter, not the code under test. It can never fail and adds nothing. The real check is the toHaveBeenCalledWith(expectedText) assertion just above it.",
+   "evidence": "stream.test.ts:240-243: endedSpy toHaveBeenCalledWith(expectedText); expect(expectedText).toContain('连接已断开')"
+  }
+ ],
+ "created_at": "2026-12-06T19:19:07Z"
+}
