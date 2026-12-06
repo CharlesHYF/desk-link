@@ -16,6 +16,16 @@
 				class="shell__window"
 				:class="`shell__window--${windowKind}`"
 			>
+				<ChButton
+					v-if="windowKind !== 'installer' && hasNewVersion"
+					class="shell__update"
+					size="sm"
+					data-action="open-update-badge"
+					@click="openUpdateDialog"
+				>
+					有新版本 {{ updateState.status.latestVersion }}
+				</ChButton>
+
 				<div
 					class="desk-expand shell__banner-wrap"
 					:class="{
@@ -179,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
@@ -188,12 +198,15 @@ import markUrl from "@/assets/brand/desklink-mark.svg";
 import {
 	deskData,
 	endActiveSession,
+	hasNewVersion,
 	loadDeployStatus,
 	prototypeState,
 	refreshPermissionStatus,
 	setupState,
 	startLocalStatusPolling,
+	startUpdateWatch,
 	stopLocalStatusPolling,
+	updateState,
 } from "@/store";
 import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
 import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
@@ -214,6 +227,8 @@ const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 
 const isDisconnecting = ref(false);
+
+const stopUpdateWatch = startUpdateWatch();
 
 watch(windowKind, (kind) => {
 	if (kind === "installer") {
@@ -237,6 +252,10 @@ onMounted(() => {
 	}
 
 	void runStartupCheck();
+});
+
+onBeforeUnmount(() => {
+	stopUpdateWatch();
 });
 
 /**
@@ -286,6 +305,13 @@ function openNav(item: NavItem): void {
 }
 
 /**
+ * 打开新版本弹窗，展示更新说明与下载安装入口
+ */
+function openUpdateDialog(): void {
+	prototypeState.isUpdateDialogOpen = true;
+}
+
+/**
  * 经后台结束正在控制本机的会话，横幅是否消失以刷新后的后台状态为准
  */
 async function disconnectController(): Promise<void> {
@@ -326,6 +352,13 @@ async function disconnectController(): Promise<void> {
 	height: 100%;
 	overflow: hidden;
 	background: var(--ch-bg);
+}
+
+.shell__update {
+	position: absolute;
+	top: 12px;
+	right: 16px;
+	z-index: 3;
 }
 
 .shell__banner-wrap {

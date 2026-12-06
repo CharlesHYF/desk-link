@@ -1,11 +1,12 @@
 /**
- * 界面数据源、部署权限数据源与安装器数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
+ * 界面数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
-import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
 import { wailsDeskDataSource } from "@/services/modules/desk";
-import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource } from "@/services/modules/mock";
+import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
+import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
@@ -20,6 +21,8 @@ import type {
 	OpenPermissionSettingsReqVO,
 	SetRemoteControlReqVO,
 	UninstallReqVO,
+	UpdateDataSource,
+	UpdateStatusRespVO,
 	ValidateInstallDirReqVO,
 } from "@/types";
 
@@ -57,32 +60,43 @@ function selectSetupSource(): DeskSetupSource {
 }
 
 /**
- * 每次调用时才选择安装器数据源，因为 Wails 窗口在页面脚本之后才注入 environment
+ * 每次调用时才选择数据源，因为 Wails 窗口在页面脚本之后才注入 environment
  * 已注入或页面由 Wails 原生窗口承载时使用真实服务，否则使用模拟实现
+ * @param wailsSource Wails 真实实现
+ * @param mockSource 浏览器预览用的模拟实现
  */
-async function resolveInstallerDataSource(): Promise<InstallerDataSource> {
+async function resolveSource<TSource>(wailsSource: TSource, mockSource: TSource): Promise<TSource> {
 	if (isWailsEnvironment()) {
-		return wailsInstallerDataSource;
+		return wailsSource;
 	}
 
 	if (!isWailsHost()) {
-		return mockInstallerDataSource;
+		return mockSource;
 	}
 
 	await waitForWailsEnvironment();
 
-	return wailsInstallerDataSource;
+	return wailsSource;
+}
+
+function resolveInstallerDataSource(): Promise<InstallerDataSource> {
+	return resolveSource(wailsInstallerDataSource, mockInstallerDataSource);
+}
+
+function resolveUpdateDataSource(): Promise<UpdateDataSource> {
+	return resolveSource(wailsUpdateDataSource, mockUpdateDataSource);
 }
 
 /**
  * 订阅事件时数据源可能尚未确定，确定后再订阅，取消订阅对两种时机都有效
+ * @param resolve 获取已确定的数据源
  * @param subscribe 在已确定的数据源上订阅事件并返回取消订阅函数
  */
-function subscribeWhenResolved(subscribe: (dataSource: InstallerDataSource) => InstallerUnsubscribe): InstallerUnsubscribe {
+function subscribeWhenResolved<TSource>(resolve: () => Promise<TSource>, subscribe: (dataSource: TSource) => InstallerUnsubscribe): InstallerUnsubscribe {
 	let isCancelled = false;
 	let cancelSubscription: InstallerUnsubscribe | null = null;
 
-	void resolveInstallerDataSource().then((dataSource) => {
+	void resolve().then((dataSource) => {
 		if (isCancelled) {
 			return;
 		}
@@ -99,49 +113,12 @@ function subscribeWhenResolved(subscribe: (dataSource: InstallerDataSource) => I
 	};
 }
 
-/**
- * 每次调用时才选择桌面数据源，选择规则与安装器一致
- * @returns 真实数据源或 null，null 表示使用模拟实现
- */
-async function resolveWailsDeskDataSource(): Promise<typeof wailsDeskDataSource | null> {
-	if (isWailsEnvironment()) {
-		return wailsDeskDataSource;
-	}
-
-	if (!isWailsHost()) {
-		return null;
-	}
-
-	await waitForWailsEnvironment();
-
-	return wailsDeskDataSource;
+function subscribeInstallerWhenResolved(subscribe: (dataSource: InstallerDataSource) => InstallerUnsubscribe): InstallerUnsubscribe {
+	return subscribeWhenResolved(resolveInstallerDataSource, subscribe);
 }
 
-/**
- * 订阅桌面事件时数据源可能尚未确定，确定后再订阅，取消订阅对两种时机都有效
- * @param subscribe 在已确定的数据源上订阅事件并返回取消订阅函数
- */
-function subscribeDeskWhenResolved(
-	subscribe: (dataSource: DeskDataSource | typeof wailsDeskDataSource) => InstallerUnsubscribe,
-): InstallerUnsubscribe {
-	let isCancelled = false;
-	let cancelSubscription: InstallerUnsubscribe | null = null;
-
-	void resolveWailsDeskDataSource().then((wailsSource) => {
-		if (isCancelled) {
-			return;
-		}
-
-		cancelSubscription = subscribe(wailsSource ?? mockDeskDataSource);
-	});
-
-	return () => {
-		isCancelled = true;
-
-		if (cancelSubscription !== null) {
-			cancelSubscription();
-		}
-	};
+function resolveDeskDataSource(): Promise<typeof wailsDeskDataSource | DeskDataSource> {
+	return resolveSource<typeof wailsDeskDataSource | DeskDataSource>(wailsDeskDataSource, mockDeskDataSource);
 }
 
 /**
@@ -150,16 +127,15 @@ function subscribeDeskWhenResolved(
  */
 async function loadDeskSnapshot(): Promise<DeskSnapshot> {
 	const mockSnapshot = await mockDeskDataSource.loadSnapshot();
-	const wailsSource = await resolveWailsDeskDataSource();
 
-	if (wailsSource === null) {
+	if ((await resolveDeskDataSource()) !== wailsDeskDataSource) {
 		return mockSnapshot;
 	}
 
 	let realSnapshot: DeskRealSnapshot;
 
 	try {
-		realSnapshot = await wailsSource.loadRealSnapshot();
+		realSnapshot = await wailsDeskDataSource.loadRealSnapshot();
 	} catch {
 		realSnapshot = {
 			account: {
@@ -192,63 +168,63 @@ export const deskDataSource: DeskDataSource = {
 	loadSnapshot: loadDeskSnapshot,
 
 	async getLocalStatus() {
-		return (await resolveWailsDeskDataSource() ?? mockDeskDataSource).getLocalStatus();
+		return (await resolveDeskDataSource()).getLocalStatus();
 	},
 
 	async listPeerLinks() {
-		return (await resolveWailsDeskDataSource() ?? mockDeskDataSource).listPeerLinks();
+		return (await resolveDeskDataSource()).listPeerLinks();
 	},
 
 	async startLogin() {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).startLogin();
+		await (await resolveDeskDataSource()).startLogin();
 	},
 
 	async openLoginPage() {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).openLoginPage();
+		await (await resolveDeskDataSource()).openLoginPage();
 	},
 
 	async logout() {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).logout();
+		await (await resolveDeskDataSource()).logout();
 	},
 
 	async setRemoteControlAllowed(request: SetRemoteControlReqVO) {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).setRemoteControlAllowed(request);
+		await (await resolveDeskDataSource()).setRemoteControlAllowed(request);
 	},
 
 	async endActiveSession() {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).endActiveSession();
+		await (await resolveDeskDataSource()).endActiveSession();
 	},
 
 	async connectDevice(request: ConnectDeviceReqVO) {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).connectDevice(request);
+		await (await resolveDeskDataSource()).connectDevice(request);
 	},
 
 	async cancelConnect() {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).cancelConnect();
+		await (await resolveDeskDataSource()).cancelConnect();
 	},
 
 	async endConnection() {
-		await (await resolveWailsDeskDataSource() ?? mockDeskDataSource).endConnection();
+		await (await resolveDeskDataSource()).endConnection();
 	},
 
 	onNodeState(handler) {
-		return subscribeDeskWhenResolved((dataSource) => dataSource.onNodeState(handler));
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onNodeState(handler));
 	},
 
 	onServiceStatus(handler) {
-		return subscribeDeskWhenResolved((dataSource) => dataSource.onServiceStatus(handler));
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onServiceStatus(handler));
 	},
 
 	onConnectProgress(handler) {
-		return subscribeDeskWhenResolved((dataSource) => dataSource.onConnectProgress(handler));
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onConnectProgress(handler));
 	},
 
 	onConnectFinished(handler) {
-		return subscribeDeskWhenResolved((dataSource) => dataSource.onConnectFinished(handler));
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onConnectFinished(handler));
 	},
 
 	onSessionEnded(handler) {
-		return subscribeDeskWhenResolved((dataSource) => dataSource.onSessionEnded(handler));
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onSessionEnded(handler));
 	},
 };
 
@@ -296,11 +272,11 @@ export const installerDataSource: InstallerDataSource = {
 	},
 
 	onInstallProgress(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onInstallProgress(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onInstallProgress(handler));
 	},
 
 	onInstallFinished(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onInstallFinished(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onInstallFinished(handler));
 	},
 
 	async launchDesktop() {
@@ -316,14 +292,36 @@ export const installerDataSource: InstallerDataSource = {
 	},
 
 	onUninstallProgress(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onUninstallProgress(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onUninstallProgress(handler));
 	},
 
 	onUninstallFinished(handler) {
-		return subscribeWhenResolved((dataSource) => dataSource.onUninstallFinished(handler));
+		return subscribeInstallerWhenResolved((dataSource) => dataSource.onUninstallFinished(handler));
 	},
 
 	async quit() {
 		await (await resolveInstallerDataSource()).quit();
+	},
+};
+
+export const updateDataSource: UpdateDataSource = {
+	async getStatus() {
+		return (await resolveUpdateDataSource()).getStatus();
+	},
+
+	async checkNow() {
+		return (await resolveUpdateDataSource()).checkNow();
+	},
+
+	async startUpdate() {
+		await (await resolveUpdateDataSource()).startUpdate();
+	},
+
+	async setAutoCheck(isEnabled: boolean) {
+		await (await resolveUpdateDataSource()).setAutoCheck(isEnabled);
+	},
+
+	onStatusChanged(handler: (status: UpdateStatusRespVO) => void) {
+		return subscribeWhenResolved(resolveUpdateDataSource, (dataSource) => dataSource.onStatusChanged(handler));
 	},
 };
