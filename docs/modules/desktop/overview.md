@@ -3,11 +3,11 @@
 > 负责人：Claude Opus 5.5
 > 所属应用：apps/desktop
 > 关联表：无
-> 关联服务：后续通过 Wails 绑定调用本机 desk-link 服务
+> 关联服务：经 Wails 绑定 DeskService 调用本机 desk-link 服务的 LocalService 与 ConnectionService，见 `desk-service.md`
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；连接记录、文件传输、控制端能力、组件版本、更新说明、本机局域网 IP 与连接码、固定密码状态仍是模拟数据（已知缺口）；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关、权限设置入口与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -130,6 +130,35 @@ main.ts
 ```
 读取快照失败时仍读取本机状态，随后错误由 `main.ts` 记录并继续挂载。
 
+### 真实数据源路径
+```ascii
+views/*.vue
+  |  读取 deskData、deskStatus，调用 store 动作
+  v
+store/modules/desk.ts
+  |  deskDataSource(每次调用时选择实现)
+  v
+services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
+  |                                      |  Call.ByName / Events.On
+  |                                      v
+  |                                   DeskService(Go)
+  |                                      |  localapi 客户端 + 令牌
+  |                                      v
+  |                                   desk-link 服务(LocalService / ConnectionService)
+  |
+  +--> 浏览器开发模式 --> services/modules/mock.ts(全部为模拟数据)
+```
+登录、连接两条流程的时序见 `desk-service.md`，含 drawio 图的数据流总图见 `docs/diagrams/desktop-wiring.drawio`。
+
+### 已知缺口
+| 缺口 | 现状 | 影响 |
+| --- | --- | --- |
+| 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
+| 权限检测 | 后台没有屏幕录制与辅助功能的检测接口 | 引导页不显示"已授权"，只提示在系统设置中确认 |
+| 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
+| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
+| 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
+
 ### 状态同步规则
 | 触发 | 行为 |
 | --- | --- |
@@ -200,7 +229,7 @@ main.ts
 | 完成 | 列出残留项的项目、原因与手动处理方法，需要重启时提示，保留数据时列出数据目录；前置校验失败时显示原因与日志路径 |
 
 ### 访问边界
-`.import-boundaries` 增加一条规则：`@wailsio/runtime` 只能被 `services/modules/installer` 与 `tests/` 引用；页面只经 `@/store` 取数据与调用动作。
+访问边界规则见"界面数据源"一节，页面只经 `@/store` 取数据与调用动作。
 
 ## 品牌与设计令牌
 - 主色品牌蓝 `#0168EF`，悬停与按下色见 `src/style/modules/tokens.css`，页面不写颜色值
@@ -218,13 +247,12 @@ main.ts
 Go 入口用 `go:embed` 内嵌 `frontend/dist`，编译前必须先执行 `npm run build`。
 
 ## Moonlight 管理与连接流程
-Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面尚未接入，当前通过 `desklink-connect` 命令实测。
+Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面已经由 DeskService 调用 `connector` 接入（见 `desk-service.md` 的连接时序），无界面的 `desklink-connect` 命令仍可用于真机实测。
 
 ## 后续任务
-- 界面数据源接入 `internal/connector`，用四步进度与失败文案替换模拟的连接过程
 - `prototypeState` 改为按业务拆分的界面状态，去掉原型阶段的 `viewState` 等模拟字段
-- 实现调用本机 desk-link 服务的 `DeskDataSource`
 - 清理原型阶段不再使用的 `TaskProgress` 组件与 `installTasks`、`uninstallTasks` 数据
+- 逐项消除"已知缺口"一节列出的模拟字段与后台接口缺口
 - 用 wails3 CLI 生成 `build/` 打包配置，产出 macOS DMG 与 Windows 安装包
 
 ## 测试

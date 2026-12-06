@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对
 
 ## 当前状态
-Go 侧已实现并注册到 `cmd/desklink/main.go`。界面对接由前端子任务按本文的方法名、事件名与 JSON 字段名调用，这三项是调用契约，不得改名。
+Go 侧已实现并注册到 `cmd/desklink/main.go`，界面数据层已按本文的方法名、事件名与 JSON 字段名接入（`apps/desktop/frontend/src/services/modules/desk.ts`）。这三项是调用契约，不得改名。
 
 前端请求带 Origin，会被本地接口的 Guard 拒绝，令牌也不能暴露给网页脚本，所以界面数据经桌面应用 Go 侧转交（见 `local-api.md` 取舍第 2 条）。
 
@@ -22,19 +22,69 @@ apps/desktop/internal/deskservice/datadir.go    GetDataDir，desklink-connect �
 ```
 
 ## 总览
+### 组件关系
 ```ascii
-+--------+  Wails 绑定调用   +-------------+  ConnectRPC + 令牌  +----------------+
-| Vue    | ----------------> | DeskService | ------------------> | desk-link 服务 |
-| 界面   | <---------------- | (Go 侧)     |                     +----------------+
-+--------+  desk:* 事件      +-------------+
-                                  |
-                                  | connector.Connect
-                                  v
-                            +-----------+
-                            | Moonlight |
-                            +-----------+
++-----------+  Call.ByName    +-------------+  localapi 客户端  +--------------------------+
+| Vue 界面  | --------------> | DeskService | ----------------> | desk-link 服务           |
+| store/    |                 | (Wails 绑定)|  ConnectRPC       |  LocalService            |
+| services/ | <-------------- |             |  + Bearer 令牌    |  ConnectionService       |
++-----------+  desk:* 事件    +-------------+                   +--------------------------+
+  Events.On        |                |
+                   |                | connector.Connect
+                   |                v
+                   |          +-----------+
+                   |          | Moonlight |
+                   |          +-----------+
+                   |
+                   +-- 读取 local-api.json 获取地址与令牌
 ```
-Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。
+Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。界面经 `@wailsio/runtime` 的 `Call.ByName` 调用方法，经 `Events.On` 订阅 `desk:*` 事件；`LocalService` 的 `GetLocalStatus`、`WatchNodeState`、`Login`、`Logout`、`SetRemoteControlAllowed`、`ListPeerLinks` 由 DeskService 的同名方法转交，`ConnectionService` 的 `ConnectDevice`、`PairDevice`、`EndConnection` 由 `connector` 在连接流程中调用。
+
+### 登录时序
+```ascii
+Vue 界面          DeskService            LocalService        系统浏览器
+  |  StartLogin       |                       |                   |
+  |------------------>|  Login                |                   |
+  |                   |---------------------->|                   |
+  |                   |  WatchNodeState 推送(authUrl)             |
+  |                   |<----------------------|                   |
+  |  desk:node-state  |                       |                   |
+  |<------------------|  OpenURL(authUrl)     |                   |
+  |  显示等待登录     |---------------------------------------->  |
+  |                   |                       |   用户完成登录    |
+  |                   |  WatchNodeState 推送(running, isLoginFinished)
+  |                   |<----------------------|                   |
+  |  desk:node-state  |                       |                   |
+  |<------------------|                       |                   |
+  |  isLoginFinished: 刷新本机状态与设备列表，进入下一步或设备列表
+```
+`StartLogin` 在调用 `Login` 之前先置位，第一个非空 authUrl 只打开一次浏览器，界面可用 `OpenLoginPage` 重新打开。状态变为 `running` 或收到 `isLoginFinished` 后，store 把 `isLoginPending` 置为 false 并调用 `refreshLocalStatus` 与 `refreshDevices`（`apps/desktop/frontend/src/store/modules/desk.ts` 的 `handleNodeState`），引导页检测到 `nodeState` 为 `running` 进入下一步，点"进入设备列表"后跳转 `/devices`。
+
+### 连接时序
+```ascii
+Vue 界面          DeskService          connector / ConnectionService      Moonlight
+  |  ConnectDevice    |                          |                           |
+  |------------------>|  Connect                 |                           |
+  |  立即返回         |------------------------->|                           |
+  |                   |  stage: network   (ConnectDevice 申请会话)           |
+  |  desk:connect-progress                       |                           |
+  |<------------------|                          |                           |
+  |                   |  stage: identity  (确认同账号)                       |
+  |<------------------|                          |                           |
+  |                   |  stage: pairing   (已配对设备跳过)                   |
+  |<------------------|  PairDevice + pair --pin |-------------------------->|
+  |                   |  stage: streaming (启动画面)                         |
+  |<------------------|                          |  stream                   |
+  |                   |                          |-------------------------->|
+  |  desk:connect-finished(isSuccess=true)       |                           |
+  |<------------------|                          |                           |
+  |                   |                          |    Moonlight 退出         |
+  |                   |<-------------------------------------------------------|
+  |                   |  Wait 返回，EndConnection 清理服务端会话             |
+  |  desk:session-ended                          |                           |
+  |<------------------|                          |                           |
+```
+任一步失败时推送 `desk:connect-finished(isSuccess=false, stage, reason, message)`，不再有后续步骤事件与会话结束事件；`CancelConnect` 推送 `reason=cancelled` 的结束事件。
 
 ## 发现文件与客户端
 ### 功能描述
@@ -168,4 +218,4 @@ ConnectDevice(deviceId)
 用例见 `test_cases/desktop/unit/desk_service_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/deskservice/`。
 
 ## 前端对接
-界面数据层已按本文的方法名、事件名与 JSON 字段名接入：真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。
+真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。数据流总图见 `docs/diagrams/desktop-wiring.drawio`。
