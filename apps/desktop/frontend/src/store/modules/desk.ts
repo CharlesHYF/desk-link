@@ -10,6 +10,9 @@ import { prototypeState } from "@/store/modules/prototype";
 
 import type { ConnectCodeInfo, ConnectRequestEvent, DeskSnapshot } from "@/types";
 
+const WATCH_RETRY_MIN_MS = 1000;
+const WATCH_RETRY_MAX_MS = 10000;
+
 export const deskData = reactive<DeskSnapshot>({
 	account: {
 		email: "",
@@ -132,30 +135,83 @@ export async function respondConnectRequest(isAllowed: boolean): Promise<void> {
 }
 
 /**
- * 订阅本机确认请求与连接码状态变化，请求结束或状态变化后同步刷新连接码状态，返回停止订阅的函数
+ * 等待指定毫秒数，signal 取消时提前结束
+ * @param delayMs 等待毫秒数
+ * @param signal 取消等待的信号
+ */
+function waitDelay(delayMs: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(resolve, delayMs);
+
+		signal.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(timer);
+				resolve();
+			},
+			{ once: true },
+		);
+	});
+}
+
+/**
+ * 处理一条本机确认请求事件，请求结束或状态变化后同步刷新连接码状态
+ * @param event 订阅收到的事件
+ */
+function applyConnectRequestEvent(event: ConnectRequestEvent): void {
+	if (event.isStateChanged) {
+		loadConnectCodeInfo().catch(() => undefined);
+
+		return;
+	}
+
+	if (!event.isResolved) {
+		connectRequestState.pending = event;
+
+		return;
+	}
+
+	if (connectRequestState.pending?.requestId === event.requestId) {
+		connectRequestState.pending = null;
+	}
+
+	loadConnectCodeInfo().catch(() => undefined);
+}
+
+/**
+ * 订阅本机确认请求，订阅失败或连接断开后按退避间隔自动重连，signal 取消后停止
+ * @param signal 停止订阅的信号
+ */
+async function runConnectRequestWatch(signal: AbortSignal): Promise<void> {
+	let retryDelayMs = WATCH_RETRY_MIN_MS;
+
+	while (!signal.aborted) {
+		try {
+			await deskDataSource.watchConnectRequests(applyConnectRequestEvent, signal);
+			retryDelayMs = WATCH_RETRY_MIN_MS;
+		} catch {
+			retryDelayMs = Math.min(retryDelayMs * 2, WATCH_RETRY_MAX_MS);
+		}
+
+		if (signal.aborted) {
+			return;
+		}
+
+		// 断开期间可能错过请求结束事件，清除旧弹窗并重新读取状态，重连后服务会重新推送等待中的请求
+		connectRequestState.pending = null;
+		loadConnectCodeInfo().catch(() => undefined);
+
+		await waitDelay(retryDelayMs, signal);
+	}
+}
+
+/**
+ * 订阅本机确认请求与连接码状态变化，断线后自动重连，返回停止订阅的函数
  */
 export function startWatchConnectRequests(): () => void {
 	const controller = new AbortController();
 
-	deskDataSource.watchConnectRequests((event) => {
-		if (event.isStateChanged) {
-			loadConnectCodeInfo().catch(() => undefined);
-
-			return;
-		}
-
-		if (!event.isResolved) {
-			connectRequestState.pending = event;
-
-			return;
-		}
-
-		if (connectRequestState.pending?.requestId === event.requestId) {
-			connectRequestState.pending = null;
-		}
-
-		loadConnectCodeInfo().catch(() => undefined);
-	}, controller.signal).catch(() => undefined);
+	runConnectRequestWatch(controller.signal).catch(() => undefined);
 
 	return () => controller.abort();
 }

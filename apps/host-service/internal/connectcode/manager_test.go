@@ -490,6 +490,42 @@ func TestSecondConfirmWhilePendingIsDenied(t *testing.T) {
 	require.NoError(t, <-first)
 }
 
+func TestRepeatedRespondReturnsUnknownRequestWithoutDeadlock(t *testing.T) {
+	manager, _ := newTestManager(t, Options{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events := manager.WatchRequests(ctx)
+	code := manager.GetInfo().TemporaryCode
+	result := make(chan error, 1)
+
+	go func() {
+		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+	}()
+
+	requested := <-events
+	require.NoError(t, manager.RespondRequest(requested.RequestID, true))
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		for range 3 {
+			assert.ErrorIs(t, manager.RespondRequest(requested.RequestID, false), ErrUnknownRequest)
+		}
+
+		manager.GetInfo()
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("重复响应导致管理器死锁")
+	}
+
+	require.NoError(t, <-result)
+}
+
 func TestRespondUnknownRequestFails(t *testing.T) {
 	manager, _ := newTestManager(t, Options{})
 

@@ -465,5 +465,15 @@ export const mockDeskDataSource: DeskDataSource = {
 
 	async respondConnectRequest() {},
 
-	async watchConnectRequests() {},
+	watchConnectRequests(_onEvent, signal) {
+		return new Promise<void>((resolve) => {
+			if (signal.aborted) {
+				resolve();
+
+				return;
+			}
+
+			signal.addEventListener("abort", () => resolve(), { once: true });
+		});
+	},
 };

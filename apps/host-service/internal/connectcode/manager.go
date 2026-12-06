@@ -83,8 +83,9 @@ type ConfirmEvent struct {
 
 // pendingConfirm 是等待本机用户响应的连接请求。
 type pendingConfirm struct {
-	event    ConfirmEvent
-	decision chan bool
+	event       ConfirmEvent
+	decision    chan bool
+	isResponded bool
 }
 
 // sourceRecord 是单个来源的输错记录。
@@ -311,7 +312,7 @@ func (manager *Manager) WatchRequests(ctx context.Context) <-chan ConfirmEvent {
 	return events
 }
 
-// RespondRequest 记录本机用户对确认请求的允许或拒绝。
+// RespondRequest 记录本机用户对确认请求的允许或拒绝，请求已被响应后再次响应返回 ErrUnknownRequest。
 func (manager *Manager) RespondRequest(requestID string, isAllowed bool) error {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
@@ -320,6 +321,11 @@ func (manager *Manager) RespondRequest(requestID string, isAllowed bool) error {
 		return ErrUnknownRequest
 	}
 
+	if manager.pending.isResponded {
+		return ErrUnknownRequest
+	}
+
+	manager.pending.isResponded = true
 	manager.pending.decision <- isAllowed
 
 	return nil

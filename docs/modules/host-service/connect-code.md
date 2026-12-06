@@ -65,14 +65,14 @@
 - 设置文件损坏时服务启动失败，不静默清除固定密码；保存失败时内存保持原值。
 
 ## 本机确认事件
-`WatchRequests(ctx)` 先推送等待中的请求，再推送新请求与结束事件（`IsResolved` 为 true）；临时码更换、全局暂停、恢复连接时推送 `IsStateChanged` 为 true 的事件（其余字段为空），界面据此重新读取 `GetConnectCodeInfo`；订阅者通道已满时丢弃事件，不阻塞校验。`RespondRequest(id, isAllowed)` 在请求不存在或已结束时返回 `ErrUnknownRequest`。
+`WatchRequests(ctx)` 先推送等待中的请求，再推送新请求与结束事件（`IsResolved` 为 true）；临时码更换、全局暂停、恢复连接时推送 `IsStateChanged` 为 true 的事件（其余字段为空），界面据此重新读取 `GetConnectCodeInfo`；订阅者通道已满时丢弃事件，不阻塞校验。`RespondRequest(id, isAllowed)` 在请求不存在、已结束或已被响应过时返回 `ErrUnknownRequest`，重复响应不会阻塞。
 
 ## 界面
 | 位置 | 行为 |
 | --- | --- |
 | 首页本机卡片 | 显示局域网 IP、临时码、刷新按钮；固定密码弹窗保存或清除，失败原因显示在密码框下；连接码被暂停时显示"恢复连接" |
 | 设置 被控 | "临时连接码连接需要本机确认"开关；固定密码已设置时可清除 |
-| 窗口外壳 | 订阅 `WatchConnectRequests`，状态变化事件到达后刷新本机卡片的临时码与暂停提示；`ConnectRequestDialog` 弹出"{IP} 正在请求控制这台电脑"，允许或拒绝，显示剩余秒数 |
+| 窗口外壳 | 订阅 `WatchConnectRequests`，状态变化事件到达后刷新本机卡片的临时码与暂停提示；`ConnectRequestDialog` 弹出"{IP} 正在请求控制这台电脑"，允许或拒绝，显示剩余秒数；订阅失败或流断开后按 1 秒起、最长 10 秒的退避间隔自动重连，断开时清除旧弹窗并重读状态 |
 
 ## 异常与错误码
 见"校验凭据"的返回表；本地接口错误见 docs/modules/proto/local-api.md。

@@ -27,6 +27,9 @@ const sourceCalls = vi.hoisted(() => ({
 	responses: [] as { requestId: string; isAllowed: boolean }[],
 	handler: null as WatchHandler | null,
 	signal: null as AbortSignal | null,
+	watchCount: 0,
+	nextWatchResult: "hang" as "resolve" | "reject" | "hang",
+	endWatch: null as (() => void) | null,
 }));
 
 vi.mock("@/services", () => {
@@ -53,6 +56,18 @@ vi.mock("@/services", () => {
 		async watchConnectRequests(onEvent, signal) {
 			sourceCalls.handler = onEvent;
 			sourceCalls.signal = signal;
+			sourceCalls.watchCount += 1;
+
+			if (sourceCalls.nextWatchResult === "reject") {
+				throw new Error("service unavailable");
+			}
+
+			if (sourceCalls.nextWatchResult === "hang") {
+				await new Promise<void>((resolve) => {
+					sourceCalls.endWatch = resolve;
+					signal.addEventListener("abort", () => resolve(), { once: true });
+				});
+			}
 		},
 	};
 
@@ -71,6 +86,9 @@ describe("连接码状态", () => {
 	beforeEach(() => {
 		sourceCalls.responses.length = 0;
 		sourceCalls.handler = null;
+		sourceCalls.watchCount = 0;
+		sourceCalls.nextWatchResult = "hang";
+		sourceCalls.endWatch = null;
 		connectRequestState.pending = null;
 	});
 
@@ -155,5 +173,61 @@ describe("连接码状态", () => {
 
 		expect(sourceCalls.responses).toEqual([{ requestId: "req-1", isAllowed: false }]);
 		expect(connectRequestState.pending).toBeNull();
+	});
+
+	it("订阅失败后按退避间隔重连，停止订阅后不再重连", async () => {
+		vi.useFakeTimers();
+
+		try {
+			sourceCalls.nextWatchResult = "reject";
+
+			const stop = startWatchConnectRequests();
+
+			await vi.advanceTimersByTimeAsync(0);
+			expect(sourceCalls.watchCount).toBe(1);
+
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(sourceCalls.watchCount).toBe(2);
+
+			sourceCalls.nextWatchResult = "resolve";
+			await vi.advanceTimersByTimeAsync(4000);
+			expect(sourceCalls.watchCount).toBe(3);
+
+			stop();
+
+			const countAfterStop = sourceCalls.watchCount;
+
+			await vi.advanceTimersByTimeAsync(60000);
+			expect(sourceCalls.watchCount).toBe(countAfterStop);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("订阅流结束后清除旧弹窗并重新订阅", async () => {
+		vi.useFakeTimers();
+
+		try {
+			const stop = startWatchConnectRequests();
+
+			await vi.advanceTimersByTimeAsync(0);
+			sourceCalls.handler?.(pendingRequest);
+			expect(sourceCalls.watchCount).toBe(1);
+			expect(connectRequestState.pending?.requestId).toBe("req-1");
+
+			sourceCalls.endWatch?.();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(connectRequestState.pending).toBeNull();
+
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(sourceCalls.watchCount).toBe(2);
+
+			sourceCalls.handler?.(pendingRequest);
+			expect(connectRequestState.pending?.requestId).toBe("req-1");
+
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
