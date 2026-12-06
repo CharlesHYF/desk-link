@@ -84,7 +84,7 @@ apps/desktop/
 | 快照 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
 | 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
 | 登录与权限 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`、`openPermissionSettings(permission)` |
-| 连接 | `connectDevice({deviceId})`、`cancelConnect()`、`endConnection()` |
+| 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()` |
 | 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
 | store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection` |
 
