@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1-1",
+ "verified_sha": "c0173a4d09f5b778fe9ada5a2a0588997f1b6e56",
+ "base_sha": "9e4f092a9bc36e3134a12469974bf8b538f90071",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:03cb36f3-c9dd-4b31-a8f7-c5cd8b8a97f2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:C1-1:c0173a4d09f5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b2cd6cefaf2e3f8b716fb4e2d12770a83515dc0a0fc167abf144cf255ee98c1e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2313577963/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 9e4f092a9bc36e3134a12469974bf8b538f90071..c0173a4d09f5b778fe9ada5a2a0588997f1b6e56",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e4a864acea2fa2af7e86a1146eee632dd5290eabdad8a357ae2be7f4875343f6",
+   "output_tail": "+\n+| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n+| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n+| REG-LNK-001 | P0 | 文件名与父目录含中文 | 临时目录下尚无 \"子目录\" | Create，Path 为 \"子目录\\卸载 DeskLink.lnk\"，目标目录与参数含中文，IconPath 为 \"cmd.exe,0\" | 返回 nil，文件存在；Load 后参数与输入一致、图标索引为 0，目标与图标路径忽略大小写后以输入的相对路径结尾(规避临时目录 8.3 短名与长名差异)；Delete 两次均为 nil，文件不存在 | 未确认，需在 Windows 实跑 | 未确认 | TestShortcutSavesNonAnsiPathAndTarget |\n+| REG-LNK-002 | P1 | 同路径覆盖且空字段不设置 | 已创建带参数的快捷方式 | 同路径再次 Create，Arguments 为空 | 返回 nil，目标为新值，参数为空 | 未确认，需在 Windows 实跑 | 未确认 | 边界，TestShortcutOverwritesExistingFileAndSkipsEmptyFields |\n+| REG-LNK-003 | P1 | 父目录路径被文件占用 | 父目录位置是一个普通文件 | Create | 返回错误且含 \"创建快捷方式目录失败\" | 未确认，需在 Windows 实跑 | 未确认 | 异常，TestShortcutCreateFailsWhenParentIsFile |\n+| REG-LNK-004 | P1 | 图标位置拆分 | 无 | 带索引、非零索引、负索引、无逗号、逗号后非数字、路径含逗号 | 路径与索引按规则拆开，无有效索引时索引为 0 | 未确认，需在 Windows 实跑 | 未确认 | 边界，TestParseIconLocationSplitsPathAndIndex |\n+| REG-LNK-005 | P1 | E_ACCESSDENIED 映射 | 无 | checkHResult 传入 0、1、0x80070005、0x80004005 | 成功码返回 nil；0x80070005 经 mapAccessDenied 满足 errors.Is ErrAccessDenied；其他失败码不满足 | 未确认，需在 Windows 实跑 | 未确认 | 异常，TestCheckHResultMapsAccessDenied |"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5368bd10e979bb7683ad54034bf2759fb4d5135e6eb47d84d932259789008af8",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2147866513/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows go vet ./apps/installer/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows golangci-lint run -c ../../.golangci.yml ./internal/winsys/...",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows go build -gcflags='-m' ./internal/winsys",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows go test -c -o /dev/null -gcflags='-m' ./internal/winsys",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd verify_probe/stackmove && GOWORK=off go run main.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd verify_probe && python3 -c \"import test_probe_verify as probe; probe.test_stack_out_pointer_lost_after_stack_growth()\"",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/winsys/shortcut_windows.go",
+   "line": 196,
+   "description": "queryPersistFile 先把栈上局部变量 persist 的地址转成 uintptr(unsafe.Pointer(&persist))，再传给 invokeComMethod。invokeComMethod 是普通 Go 函数，没有 //go:uintptrescapes，所以不适用 unsafe.Pointer 规则 4。逃逸分析显示 persist 留在栈上，没有 'moved to heap: persist' 这一行。只要在 invokeComMethod 的函数序言、make/append 或 SyscallN 之前发生 goroutine 栈增长，栈就会被复制，而这个 uintptr 仍指向旧栈。QueryInterface 会把 IPersistFile 指针写进已经释放的旧栈，调用方的 persist 仍是 nil。后果是随后 callTextMethod(persist, ...) 对 nil 解引用 panic，或者破坏复用了旧栈的内存。createShellLink 里的 link 经 LazyProc.Call 传出，Call 带 uintptrescapes，所以 link 已逃逸到堆，不受影响。只有 queryPersistFile 这条生产路径受影响。修复方式三选一：给 invokeComMethod 加 //go:uintptrescapes；或把出参改为堆上分配，例如 persist := new(*comObject)；或在调用处直接写 syscall.SyscallN 并在参数里就地转换。",
+   "evidence": "GOOS=windows go build -gcflags='-m' ./internal/winsys 的输出中，shortcut_windows.go:175 有 'moved to heap: link'，queryPersistFile 的 persist(:193) 没有 moved to heap。探测 verify_probe/stackmove/main.go 按相同模式写了一段代码：栈上出参经 uintptr 可变参数转发，期间发生栈增长后再写入。运行结果输出 persist=0x0，写入丢失。verify_probe/test_probe_verify.py 断言失败，报 AssertionError: 出参未写入调用方变量。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 318,
+   "description": "readTestShortcut 在 COM 闭包里一次申请了 3 个 2KB 缓冲区和 iconIndex，逃逸分析显示它们都分配在栈上。这些地址以 uintptr 形式经 invokeComMethod 转发给 GetPath/GetArguments/GetIconLocation，问题与上一条相同：栈增长后 COM 会写到旧栈，读回的是空串，测试会偶发失败或破坏内存。和上一条一起修复即可。",
+   "evidence": "GOOS=windows go test -c -o /dev/null -gcflags='-m' ./internal/winsys 的输出：winsys_windows_test.go:318:23/319:26/320:21 make([]uint16, 1024) does not escape"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/regression/shortcut_unicode_regression.md",
+   "line": 9,
+   "description": "验收点要求在 ANSI 代码页不是 936 的 Windows 上，新增用例修复前失败、修复后通过。用例表中 5 条的实际结果都写 '未确认'，本次验证也拿不到 windows-latest 的 CI 结果，所以 Windows 实跑通过和修复前失败这两项都缺证据。",
+   "evidence": "本机是 macOS，只能做 Windows 交叉编译和 vet，无法运行 TestShortcut*。查看远端 CI 的 gh 命令被拒绝执行。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/shortcut_windows.go",
+   "line": 1,
+   "description": "文件头第一行写了实现所用的接口名(IShellLinkW 与 IPersistFile)，规范要求文件头只写职责、不写实现。原文件头同样写了 WScript.Shell，属于沿袭原写法，不影响正确性。",
+   "evidence": "shortcut_windows.go:1 '// 通过 IShellLinkW 与 IPersistFile 创建和删除 .lnk 快捷方式'"
+  }
+ ],
+ "created_at": "2026-12-06T01:17:27Z"
+}
