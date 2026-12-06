@@ -24,6 +24,24 @@
 - 全部系统调用经接口注入：`macdeploy.CommandRunner`（osascript、open、launchctl）、`PermissionProbe`、`ReauthStore`、`BundlePathResolver`，单元测试不执行真实 osascript 与 open，也不读写真实用户目录。
 - 本模块没有网络接口与持久化业务数据，是桌面进程内的本机调用，不适用三层架构。
 
+部署调用链：
+
+```ascii
++-----------------+     +------------------------+     +----------------------+
+| 前端部署页      | --> | services/modules/      | --> | Wails 绑定           |
+| (store/desk)    |     | wails.ts Call.ByName   |     | setup.Service.Deploy |
++-----------------+     +------------------------+     +----------------------+
+                                                                  |
+                                                                  v
++------------------------------------------+     +-------------------------------+
+| <App>/Contents/Resources/desk-link       | <-- | osascript -e                  |
+| install --app-bundle <App>               |     | do shell script ... with      |
+| (root 权限，见 host-service/overview.md) |     | administrator privileges      |
++------------------------------------------+     +-------------------------------+
+```
+
+图注：`DESKLINK_HELPER_BINARY` 非空时替换 helper 路径；开发构建追加 `--allow-missing-sunshine`；Deploy 返回前重新调用 `macdeploy.QueryStatus` 取最终状态。
+
 ## Wails 绑定名
 `main.go` 用 `application.NewService(setup.NewService())` 注册。Wails v3 以 `<包路径>.<类型>.<方法>` 生成绑定名，前端用生成的绑定模块或 `Call.ByName` 调用；下表第一列是文档中统一使用的简称，第二列是完整名。
 

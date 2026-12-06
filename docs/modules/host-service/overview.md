@@ -37,6 +37,33 @@ apps/host-service/
 | `resume-watch` | 无 | 删除暂停监视标记 | 成功 0，失败 1，参数错误 2 |
 | 其他 | 无 | 向标准错误打印用法 | 2 |
 
+子命令分发与服务接入：
+
+```ascii
++------------------------------+
+| cmd/desk-link main.dispatch  |
++------------------------------+
+    |                 |                        |
+    | 无参数或 run    | version                | install / pause-watch / resume-watch
+    v                 v                        v
++-------------+   +-------------------+   +----------------------+
+| daemon.Run  |   | deploy.           |   | deploy.RunCommand    |
+|             |   | WriteVersion      |   +----------------------+
++-------------+   +-------------------+       |        |
+    |    |                                    |        | pause-watch / resume-watch
+    |    +--> tailnet 节点                    |        v
+    |                                         |   deploy.PauseWatch / ResumeWatch
+    | goroutine                               |   (写入或删除 watch-pause.json)
+    v                                         | install
+AppWatch.Run = appwatch.Watcher               v
+    |                                    deploy.Install
+    | OnConfirmDelete
+    v
+cleanup.Run (非残留模式)
+```
+
+图注：左列是 LaunchDaemon 启动的常驻进程，AppWatch 只在已部署的服务程序中创建；右列是管理员权限下的一次性命令，`install` 会在发现旧残留时以残留模式调用 `cleanup.Run`。
+
 `install`、`pause-watch`、`resume-watch` 先校验系统与权限再解析参数：非 macOS 返回"仅支持 macOS"，有效用户不是 root 返回"需要管理员权限"。`pause-watch` 与 `resume-watch` 供更新流程在替换应用包前后以管理员权限调用，更新器本身不在本模块范围。
 
 ### 部署流程

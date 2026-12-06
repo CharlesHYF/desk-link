@@ -74,6 +74,35 @@
 | UserDataPaths(home) | `<home>/Library/Application Support/DeskLink`、`<home>/Library/Caches/com.desklink.app`、`<home>/Library/Logs/DeskLink`、`<home>/Library/Preferences/com.desklink.app.plist`，不加 root 前缀 |
 | SystemPath(path) | 把带 root 的路径还原为系统根下的路径，plist 内容使用 |
 
+部署后的文件布局（路径相对 root，括号内为 Layout 方法名）：
+
+```ascii
+<root>/
+ +-- Library/
+      +-- PrivilegedHelperTools/
+      |    +-- com.desklink.core              HelperBinary，desk-link 服务程序，应用包外
+      |
+      +-- LaunchDaemons/
+      |    +-- com.desklink.core.plist        CorePlist
+      |    +-- com.desklink.sunshine.plist    SunshinePlist
+      |
+      +-- Application Support/DeskLink/       DataDir
+      |    +-- bin/sunshine                   SunshineBinDir 与 SunshineBinary
+      |    +-- sunshine/sunshine.conf         SunshineConfigDir 与 SunshineConfigFile
+      |    +-- install.json                   InstallRecordFile，应用包路径与版本
+      |    +-- watch-pause.json               PauseMarkerFile，更新期间的暂停标记
+      |
+      +-- Logs/DeskLink/                      LogDir，core.log 与 sunshine.log
+
+<home>/Library/                               UserDataPaths(home)，不加 root 前缀
+ +-- Application Support/DeskLink
+ +-- Caches/com.desklink.app
+ +-- Logs/DeskLink
+ +-- Preferences/com.desklink.app.plist
+```
+
+图注：DeskLink.app 本身不在 Layout 内，路径由 `install.json` 的 `appBundlePath` 记录。
+
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |

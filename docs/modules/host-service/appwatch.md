@@ -43,6 +43,24 @@
 
 其余组合（例如 watching 收到 WaitExpired、paused 收到 AppMissing）一律忽略，不产生动作。
 
+状态机示意：
+
+```ascii
++----------+  (1) AppMissing / StartWait   +---------+
+| watching | ----------------------------> | waiting | --(3) 副本非空 / Rewatch--> watching
+|          | <---------------------------- |         | --(4) 副本为空 / ConfirmDelete--> OnConfirmDelete
++----------+  (2) AppPresent / CancelWait  +---------+
+    |   ^                                       |
+    |   |                                       |
+(5) |   | (6)                               (7) |
+    v   |                                       v
++-----------------------------------------------------+
+|                       paused                        |
++-----------------------------------------------------+
+```
+
+图注：(3) 与 (4) 都发生在 WaitExpired，按副本是否为空区分；(5) 与 (7) 是 PauseOn，(7) 同时 CancelWait；(6) 是 PauseOff，动作为 Recheck 并回到 watching；paused 收到 PauseOn 不产生动作。
+
 ### 接口信息
 | 项 | 值 |
 | --- | --- |
