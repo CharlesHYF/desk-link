@@ -1,6 +1,6 @@
 // winsys Windows 真实实现的集成测试，需要管理员权限的用例在非提权时跳过
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package winsys
 
@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,16 @@ const (
 	testFirewallName  = "DeskLinkWinsysTestRule"
 	testUninstallKey  = "DeskLinkWinsysTestUninstall"
 	testOperationWait = 30 * time.Second
+)
+
+const (
+	testShellLinkTextCapacity     = 1024
+	testShellLinkRawPath          = 0x4
+	testShellLinkMethodGetPath    = 3
+	testShellLinkMethodGetArgs    = 10
+	testShellLinkMethodGetIcon    = 16
+	testPersistFileMethodLoad     = 5
+	testPersistFileLoadReadAccess = 0
 )
 
 func newTestSystem(t *testing.T) System {
@@ -273,6 +284,200 @@ func TestShortcutCreatesParentDirectoryAndDeletesFile(t *testing.T) {
 
 	_, err = os.Stat(shortcutPath)
 	assert.ErrorIs(t, err, fs.ErrNotExist)
+}
+
+type testShortcutContent struct {
+	targetPath string
+	arguments  string
+	iconPath   string
+	iconIndex  int
+}
+
+func readTestShortcut(t *testing.T, shortcutPath string) testShortcutContent {
+	t.Helper()
+
+	var content testShortcutContent
+
+	require.NoError(t, withCOM(func() error {
+		link, err := createShellLink()
+		if err != nil {
+			return err
+		}
+		defer releaseComObject(link)
+
+		persist, err := queryPersistFile(link)
+		if err != nil {
+			return err
+		}
+		defer releaseComObject(persist)
+
+		if err := callTextMethod(persist, testPersistFileMethodLoad, shortcutPath, testPersistFileLoadReadAccess); err != nil {
+			return fmt.Errorf("读取快捷方式 %s 失败: %w", shortcutPath, err)
+		}
+
+		targetBuffer := make([]uint16, testShellLinkTextCapacity)
+		argumentsBuffer := make([]uint16, testShellLinkTextCapacity)
+		iconBuffer := make([]uint16, testShellLinkTextCapacity)
+		var iconIndex int32
+
+		if err := checkHResult(invokeComMethod(
+			link,
+			testShellLinkMethodGetPath,
+			uintptr(unsafe.Pointer(&targetBuffer[0])),
+			testShellLinkTextCapacity,
+			0,
+			testShellLinkRawPath,
+		)); err != nil {
+			return err
+		}
+
+		if err := checkHResult(invokeComMethod(
+			link,
+			testShellLinkMethodGetArgs,
+			uintptr(unsafe.Pointer(&argumentsBuffer[0])),
+			testShellLinkTextCapacity,
+		)); err != nil {
+			return err
+		}
+
+		if err := checkHResult(invokeComMethod(
+			link,
+			testShellLinkMethodGetIcon,
+			uintptr(unsafe.Pointer(&iconBuffer[0])),
+			testShellLinkTextCapacity,
+			uintptr(unsafe.Pointer(&iconIndex)),
+		)); err != nil {
+			return err
+		}
+
+		content = testShortcutContent{
+			targetPath: windows.UTF16ToString(targetBuffer),
+			arguments:  windows.UTF16ToString(argumentsBuffer),
+			iconPath:   windows.UTF16ToString(iconBuffer),
+			iconIndex:  int(iconIndex),
+		}
+
+		return nil
+	}))
+
+	return content
+}
+
+// assertPathHasSuffix 忽略大小写校验路径以指定相对路径结尾，避免临时目录 8.3 短名与长名差异影响比较。
+func assertPathHasSuffix(t *testing.T, gotPath string, wantSuffix string) {
+	t.Helper()
+
+	assert.True(
+		t,
+		strings.HasSuffix(strings.ToLower(gotPath), strings.ToLower(string(filepath.Separator)+wantSuffix)),
+		"路径 %q 应以 %q 结尾",
+		gotPath,
+		wantSuffix,
+	)
+}
+
+func TestShortcutSavesNonAnsiPathAndTarget(t *testing.T) {
+	shortcuts := newTestSystem(t).Shortcuts
+	rootDir := t.TempDir()
+	shortcutPath := filepath.Join(rootDir, "子目录", "卸载 DeskLink.lnk")
+	targetPath := filepath.Join(rootDir, "安装目录", "uninstall.exe")
+	iconPath := filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe")
+
+	require.NoError(t, shortcuts.Create(Shortcut{
+		Path:        shortcutPath,
+		TargetPath:  targetPath,
+		Arguments:   "/uninstall 中文参数",
+		WorkingDir:  rootDir,
+		IconPath:    iconPath + ",0",
+		Description: "卸载 DeskLink",
+	}))
+
+	_, err := os.Stat(shortcutPath)
+	require.NoError(t, err)
+
+	content := readTestShortcut(t, shortcutPath)
+	assertPathHasSuffix(t, content.targetPath, filepath.Join("安装目录", "uninstall.exe"))
+	assert.Equal(t, "/uninstall 中文参数", content.arguments)
+	assertPathHasSuffix(t, content.iconPath, filepath.Join("System32", "cmd.exe"))
+	assert.Equal(t, 0, content.iconIndex)
+
+	require.NoError(t, shortcuts.Delete(shortcutPath))
+	require.NoError(t, shortcuts.Delete(shortcutPath))
+
+	_, err = os.Stat(shortcutPath)
+	assert.ErrorIs(t, err, fs.ErrNotExist)
+}
+
+func TestShortcutOverwritesExistingFileAndSkipsEmptyFields(t *testing.T) {
+	shortcuts := newTestSystem(t).Shortcuts
+	shortcutPath := filepath.Join(t.TempDir(), "覆盖.lnk")
+	cmdPath := filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe")
+
+	require.NoError(t, shortcuts.Create(Shortcut{
+		Path:       shortcutPath,
+		TargetPath: cmdPath,
+		Arguments:  "/c first",
+	}))
+	require.NoError(t, shortcuts.Create(Shortcut{
+		Path:       shortcutPath,
+		TargetPath: cmdPath,
+	}))
+
+	content := readTestShortcut(t, shortcutPath)
+	assertPathHasSuffix(t, content.targetPath, filepath.Join("System32", "cmd.exe"))
+	assert.Empty(t, content.arguments)
+}
+
+func TestShortcutCreateFailsWhenParentIsFile(t *testing.T) {
+	shortcuts := newTestSystem(t).Shortcuts
+	blockerPath := filepath.Join(t.TempDir(), "占位文件")
+
+	require.NoError(t, os.WriteFile(blockerPath, []byte("x"), 0o600))
+
+	err := shortcuts.Create(Shortcut{
+		Path:       filepath.Join(blockerPath, "DeskLink.lnk"),
+		TargetPath: filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe"),
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "创建快捷方式目录失败")
+}
+
+func TestParseIconLocationSplitsPathAndIndex(t *testing.T) {
+	cases := []struct {
+		name         string
+		iconLocation string
+		wantPath     string
+		wantIndex    int
+	}{
+		{"带索引", `C:\Windows\System32\cmd.exe,0`, `C:\Windows\System32\cmd.exe`, 0},
+		{"非零索引", `C:\app.exe,3`, `C:\app.exe`, 3},
+		{"负索引", `C:\app.exe,-101`, `C:\app.exe`, -101},
+		{"无逗号", `C:\app.ico`, `C:\app.ico`, 0},
+		{"逗号后不是数字", `C:\a,b\app.ico`, `C:\a,b\app.ico`, 0},
+		{"路径含逗号且带索引", `C:\a,b\app.exe,2`, `C:\a,b\app.exe`, 2},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			gotPath, gotIndex := parseIconLocation(testCase.iconLocation)
+
+			assert.Equal(t, testCase.wantPath, gotPath)
+			assert.Equal(t, testCase.wantIndex, gotIndex)
+		})
+	}
+}
+
+func TestCheckHResultMapsAccessDenied(t *testing.T) {
+	assert.NoError(t, checkHResult(0))
+	assert.NoError(t, checkHResult(1))
+
+	err := mapAccessDenied(checkHResult(uintptr(comAccessDeniedResult)))
+	assert.ErrorIs(t, err, ErrAccessDenied)
+
+	err = mapAccessDenied(checkHResult(uintptr(0x80004005)))
+	assert.Error(t, err)
+	assert.NotErrorIs(t, err, ErrAccessDenied)
 }
 
 func TestTerminateUnderDirEndsOnlyProcessesInsideDirectory(t *testing.T) {
