@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "1e5ef8dd2e3aee0a142ff7771aa9bf258c2bee36",
+ "base_sha": "45fbcc15cad3dfb0779f8d7fb42b193e244280aa",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:22af9f18-724f-48f4-b64a-5bdbff1841e7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T4:1e5ef8dd2e3a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "92dd887daa74d2f48d1a65350c36d9367654e8528541bff80a71515e070d7b62",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-736267586/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1d96e543eac6265b1d68517fa82fc6dd974ac2ef67154c0edb24c5957531015f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1177140863/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd /tmp/t4v2_old/apps/desktop/frontend && npx vitest run tests/views/devices.test.ts -t \"设备页未登录\"",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.ts ../../../verify_probe/probe_verify.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fa4c1a2397b4c6746e545601f8bdee10f536955b77534e232f8223df61912fa9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-658454234/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm run build",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/index.vue",
+   "line": 112,
+   "description": "空列表给 ChEmpty 传 title=\"\"，而 ChEmpty 无条件渲染 <b>{{ title }}</b>（ChEmpty/index.vue:16-18），会多出一个空的 <b>，只影响间距",
+   "evidence": "sed -n 10,20p apps/desktop/frontend/src/components/ChEmpty/index.vue 显示 <b> 没有 v-if"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/connectOverlay.test.ts",
+   "line": 19,
+   "description": "遮罩与设备页测试把 connectDevice/retryConnect/cancelConnect 都替换为桩，没有覆盖真实 store 下点击连接 -> 状态置为 running -> 遮罩打开 -> 事件推进的时序；探测测试用真实 store 验证该流程正确，但回归保护缺失",
+   "evidence": "verify_probe/probe_verify.test.ts 3 tests passed（立即失败显示原因、失败关闭后再连成功跳转 /stream/nuc、取消后 cancelled 关闭）"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/devices_signed_out_test_cases.md",
+   "line": 24,
+   "description": "R-04 记录的修复前失败输出与实跑不一致（实跑为 '本机 · Lin 的 MacBook Pro局域网Tailscale100…'）；另外原空列表中的'改用连接码连接'入口被删除，已登录用户在设备页没有连接码入口（PRD 3.5，不在本任务范围）",
+   "evidence": "在 /tmp/t4v2_old 基线上跑新 devices.test.ts：AssertionError: expected '本机 · Lin 的 MacBook Pro局域网Tailscale100…' not to contain '未登录 Tailscale'"
+  }
+ ],
+ "created_at": "2026-12-06T18:26:46Z"
+}
