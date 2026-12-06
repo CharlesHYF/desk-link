@@ -133,7 +133,7 @@ func (run *installation) checkSpace(_ context.Context) error {
 	return nil
 }
 
-// stopServices 记录已有服务并按 desk-link-sunshine、desk-link 的顺序停止。
+// stopServices 按 desk-link-sunshine、desk-link 的顺序停止已有服务，只记录原本在运行的服务供回滚重启。
 func (run *installation) stopServices(ctx context.Context) error {
 	for _, definition := range run.layout.Services() {
 		if !layout.IsOwnedServiceName(definition.Name) {
@@ -149,7 +149,9 @@ func (run *installation) stopServices(ctx context.Context) error {
 			continue
 		}
 
-		run.servicesToRestart = append(run.servicesToRestart, definition.Name)
+		if status.State == winsys.ServiceStateRunning || status.State == winsys.ServiceStateStartPending {
+			run.servicesToRestart = append(run.servicesToRestart, definition.Name)
+		}
 
 		stopCtx, cancel := context.WithTimeout(ctx, stopServiceTimeout)
 		err = run.deps.Services.Stop(stopCtx, definition.Name)

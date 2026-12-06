@@ -353,8 +353,8 @@ func TestRunUpgradeRollsBackStartFailureAndRestoresOldVersion(t *testing.T) {
 	specAfter, isServiceStillPresent := env.fake.ServiceSpec(layout.ServiceCoreName)
 	require.True(t, isServiceStillPresent)
 	assert.Equal(t, specBefore, specAfter)
-	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceSunshineName), "旧服务应被重新启动")
-	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceCoreName), "旧服务应被重新启动")
+	assert.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName), "手动启动且原本停止的旧服务不应被回滚启动")
+	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceCoreName), "原本运行的旧服务应被重新启动")
 
 	userData, readErr := os.ReadFile(userDataFile)
 	require.NoError(t, readErr)
@@ -367,6 +367,43 @@ func TestRunUpgradeRollsBackStartFailureAndRestoresOldVersion(t *testing.T) {
 
 	assert.Equal(t, -1, firstIndexOfPrefix(env.fake.Calls(), "service.delete"), "覆盖安装回滚不应删除已有服务")
 	assertForeignUntouched(t, env)
+}
+
+func TestRunUpgradeRollbackDoesNotStartStoppedSunshine(t *testing.T) {
+	env := newTestEnvironment(t)
+	installVersionOne(t, env)
+	require.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName))
+
+	flaky := &failingStartServices{ServiceController: env.deps.Services, failName: layout.ServiceCoreName, failCount: 1}
+	env.deps.Services = flaky
+
+	_, err := env.install(newVersionTwoPayload(), true)
+
+	var installError *InstallError
+	require.ErrorAs(t, err, &installError)
+	assert.Empty(t, installError.RollbackErrors)
+	assert.Equal(t, -1, firstIndexOfPrefix(env.fake.Calls(), "service.start "+layout.ServiceSunshineName), "回滚不应启动原本停止的 desk-link-sunshine")
+	assert.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName))
+}
+
+func TestRunUpgradeRollbackRestartsRunningSunshine(t *testing.T) {
+	env := newTestEnvironment(t)
+	installVersionOne(t, env)
+
+	oldSunshine, isFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isFound)
+
+	env.fake.SeedService(oldSunshine, winsys.ServiceStateRunning)
+
+	flaky := &failingStartServices{ServiceController: env.deps.Services, failName: layout.ServiceCoreName, failCount: 1}
+	env.deps.Services = flaky
+
+	_, err := env.install(newVersionTwoPayload(), true)
+
+	var installError *InstallError
+	require.ErrorAs(t, err, &installError)
+	assert.Empty(t, installError.RollbackErrors)
+	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceSunshineName), "原本运行的 desk-link-sunshine 应被回滚重新启动")
 }
 
 func TestRunUpgradeRollbackRestoresPreviousServiceStartType(t *testing.T) {
@@ -417,7 +454,7 @@ func TestRunUpgradeRollsBackCopyFilesFailureAndRestoresOldVersion(t *testing.T) 
 	entry, isFound := env.fake.UninstallEntry(layout.UninstallKeyName)
 	require.True(t, isFound)
 	assert.Equal(t, "1.0.0", entry.DisplayVersion)
-	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceSunshineName))
+	assert.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName), "手动启动且原本停止的服务不应被回滚启动")
 	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceCoreName))
 }
 

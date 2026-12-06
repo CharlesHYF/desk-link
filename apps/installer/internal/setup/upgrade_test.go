@@ -262,7 +262,8 @@ func TestRunUpgradeStopFailureRestartsAlreadyStoppedServices(t *testing.T) {
 	require.ErrorAs(t, err, &installError)
 	assert.Equal(t, progress.StepStopServices, installError.StepID)
 	assert.Empty(t, installError.RollbackErrors)
-	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceSunshineName))
+	assert.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName), "手动启动且原本停止的服务不应被回滚启动")
+	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceCoreName))
 
 	desktopContent, readErr := os.ReadFile(env.layout.DesktopExe())
 	require.NoError(t, readErr)

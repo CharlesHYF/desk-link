@@ -75,7 +75,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | 序号 | 步骤 ID | 全新安装 | 覆盖安装 | 动作 |
 | --- | --- | --- | --- | --- |
 | 1 | check-space | 执行 | 执行 | 读取 `SelfExePath` 文件大小，取安装目录所在卷的可用字节数，小于"组件包大小 + uninstall.exe 大小 + 64 MiB"时失败，错误含所需与可用字节数；`SelfExePath` 为空或读取失败时按普通错误失败，不归为磁盘不足 |
-| 2 | stop-services | 跳过 | 执行 | 记录已存在的服务，按 desk-link-sunshine、desk-link 顺序停止，每个最多 30 秒 |
+| 2 | stop-services | 跳过 | 执行 | 按 desk-link-sunshine、desk-link 顺序停止已存在的服务，每个最多 30 秒，只记录停止前处于运行中的服务供回滚重启 |
 | 3 | stop-processes | 跳过 | 执行 | `TerminateUnderDir` 结束安装目录下的进程，覆盖桌面界面与 Moonlight |
 | 4 | copy-files | 执行 | 执行 | 覆盖安装先把安装目录改名为 `<目录>.backup`；`Extract` 到安装目录；复制 `SelfExePath` 为 `uninstall.exe`；写入 `desklink-install.json` |
 | 5 | create-data-dir | 执行 | 执行 | `SecureDataDir(DataDir)`，再创建 `sunshine` 与 `logs` 子目录，已有数据不清空 |
@@ -121,7 +121,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | register-services | 停止并删除本次创建的服务；已存在的服务把启动路径与启动类型恢复为原值 | 同左 |
 | create-data-dir | 数据目录是本次创建的则删除，否则只删除本次创建且为空的子目录 | 同左，旧数据不动 |
 | copy-files | 删除本次写入的文件，安装目录是本次创建的则整个删除 | 删除新安装目录，把 `.backup` 改名回安装目录 |
-| stop-services | 无 | 重新启动覆盖安装前已存在的服务（最后执行） |
+| stop-services | 无 | 重新启动覆盖安装前处于运行中的服务（最后执行），原本停止的服务不启动 |
 
 回滚过程中某一步出错不会中止，其余撤销照常执行，错误收集到 `InstallError.RollbackErrors`，该步事件的 `Message` 提示出错数量。
 
@@ -150,7 +150,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 - 全新安装目标目录已存在时（只可能是空目录）不改名也不整体删除，回滚只删除本次写入的文件与变空的子目录。
 - 上次卸载因文件被占用留下的残留目录会被判为非空，需要重启电脑或手动删除后才能再次全新安装到同一目录；界面提示见 `app.reasonDirNotEmpty`。
 - 服务查询只能得到启动路径与启动类型，回滚时已有服务只恢复这两项，显示名与参数沿用新版本定义（同一安装目录下两者相同）。
-- 覆盖安装时 desk-link-sunshine 在 stop-services 被停止后不再由安装器启动，覆盖安装成功后它保持停止，由 desk-link 按需启动；覆盖安装失败回滚时仍按 stop-services 的撤销重新启动旧服务。
+- 覆盖安装时 desk-link-sunshine 在 stop-services 被停止后不再由安装器启动，覆盖安装成功后它保持停止，由 desk-link 按需启动；覆盖安装失败回滚时 stop-services 只记录停止前处于 running 或 start-pending 的服务，只重新启动这些服务，原本停止的 desk-link-sunshine 不会被回滚启动。
 - 覆盖安装回滚时是否恢复被删除的桌面快捷方式，依据删除前该路径上是否存在文件判断。
 - 压测：不适用，安装引擎不对外提供接口，见 `test_cases/stress/README.md`。
 
