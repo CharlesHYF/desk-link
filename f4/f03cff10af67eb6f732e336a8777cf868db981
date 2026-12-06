@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "f4f03cff10af67eb6f732e336a8777cf868db981",
+ "base_sha": "9a6aad62d93b767298ac30256510803497a5ad64",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:0b5efe69-aa12-4ff9-89d7-76a3dc7a1fa2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:T1:f4f03cff10af",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "75783a366cd90fca89f243791a9da8cf2559c375b83eba7f78bf225dd699acd4",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3121977188/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 9a6aad62d93b767298ac30256510803497a5ad64..f4f03cff10af67eb6f732e336a8777cf868db981",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3b1ad5c91b8efbc8cf99292a1fecca34f9e736c48fc4239e78d3b4c53e873d7d",
+   "output_tail": " .../desklink/v1/desklinkv1connect/local.connect.go | 264 ++++++-\n packages/proto/gen/go/desklink/v1/local.pb.go      | 847 ++++++++++++++++++++-\n packages/proto/gen/ts/desklink/v1/local_pb.ts      | 377 ++++++++-\n .../host-service/unit/connect_code_test_cases.md   |  54 ++\n test_cases/stress/README.md                        |   6 +-\n test_cases/stress/remote_api.js                    |  83 +-\n test_cases/stress/report.md                        |  15 +-\n 47 files changed, 5288 insertions(+), 146 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c70e21b45b3bc3ace475945700623be81bc6f6f2d24b2eda52f76ee2d56b126f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2514789555/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "6e3036353fc85de06c1ec1ee8015dadacf9460dde5fcc4bc9224fbda3d1793d4",
+   "output_tail": "    self.assertEqual(result.returncode, 0, \"RespondRequest 重复调用导致死锁\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : RespondRequest 重复调用导致死锁\n\n----------------------------------------------------------------------\nRan 1 test in 6.108s\n\nFAILED (failures=1)"
+  },
+  {
+   "cmd": "git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 323,
+   "description": "RespondRequest 持有 manager.mu 时对容量为 1 的 decision 通道做阻塞发送。同一请求被重复响应时（正常流程下第 3 次调用；如果 waitConfirm 已超时返回、finishConfirm 还没拿到锁，第 2 次调用就会触发），发送会一直阻塞且不释放 mu，finishConfirm 拿不到锁，整个 Manager 永久死锁：GetInfo、RefreshCode、VerifyCredential 等所有连接码操作和远端 RequestSession 都会卡住，只能重启服务。这也违反了接口约定：请求已结束时应返回 ErrUnknownRequest/NotFound。LocalService 的 RespondConnectRequest 对外暴露了这个方法，但没有任何去重或非阻塞保护。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_repeated_respond_does_not_deadlock（在包内临时生成 zz_probe_verify_test.go 并运行）输出：'zz_probe_verify_test.go:56: PROBE_RESULT deadlock: RespondRequest holds mu, GetInfo blocked'，--- FAIL: TestProbeRepeatedRespondDeadlocks (4.00s)。修复方向：改用 select { case decision <- v: default: }，或在第一次响应后把 pending 置为已响应状态，之后的响应返回 ErrUnknownRequest。"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 136,
+   "description": "startWatchConnectRequests 订阅失败或流断开后直接 .catch(() => undefined) 结束，没有任何重连；Shell 也只在 onMounted 时订阅一次。下面几种情况都会导致此后再也收不到本机确认请求：桌面应用先于 desk-link 服务启动（代理返回 503）、服务重启或升级、代理连接中断。此时确认开关默认开启，弹窗永远不会出现，每次临时码连接都会等满 30 秒后以'对方没有响应'失败，设备主人就坐在电脑前也无法放行。PRD 3.5 的本机确认功能在这些常见场景下失效，前端测试也没有覆盖流结束或失败后的重连。",
+   "evidence": "desk.ts:140-161 的 deskDataSource.watchConnectRequests(...).catch(() => undefined) 没有重试逻辑；Shell/index.vue:280-282 只在 onMounted 调用一次；local.ts:166-175 在 reader 返回 done 后直接 return；tests/store/connectCode.test.ts 没有'流结束后重连'的用例（只有 7 个 it，均为单次事件场景）。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/components/LocalMachineCard/index.vue",
+   "line": 54,
+   "description": "PRD 3.5 要求：登录时显示 tailnet IP 与局域网 IP，未登录时显示局域网 IP 与检测到的公网 IP。本次只接入了局域网 IP。打包后的应用里，tailnet IP 仍来自 mock 快照（固定为 100.101.12.8），而 prototypeState.isSignedIn 默认为 true，所以生产界面会显示一个虚假的 tailnet IP；公网 IP 没有实现，只在模块文档'已知边界'里列为待产品确认。",
+   "evidence": "mock.ts:28 tailnetIp: \"100.101.12.8\"；prototype.ts:37 isSignedIn: true；local.ts:191 只覆盖了 lanIp；docs/modules/host-service/connect-code.md 已知边界第 2 条。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/components/LocalMachineCard/index.vue",
+   "line": 287,
+   "description": "前后端的固定密码校验规则不一致：前端 PASSWORD_PATTERN 只认 [A-Za-z] 和 \\d，长度按 UTF-16 码元计算；后端 validatePassword 用 unicode.IsLetter / unicode.IsDigit（中文、全角数字等也算），长度按 rune 计算。例如'密码密码密码1234'前端拒绝、后端接受，含 Emoji 的密码长度判定也会出现分歧。",
+   "evidence": "LocalMachineCard/index.vue:287 /^(?=.*[A-Za-z])(?=.*\\d).{8,64}$/ 与 password.go:40-57 unicode.IsLetter/IsDigit、len([]rune(password))"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/local.ts",
+   "line": 187,
+   "description": "loadSnapshot 必须等 getConnectCodeInfo 成功才返回。服务未启动时整个快照加载失败，main.ts 吞掉异常后 deskData 停留在空默认值，设备列表、账号等原本来自 mock 的数据也全部丢失。连接码读取失败应该只影响本机卡片。另外 loadDeskData 之后又调用一次 loadConnectCodeInfo，GetConnectCodeInfo 被重复请求。",
+   "evidence": "local.ts:186-195；desk.ts:50-56 loadDeskData 中 loadSnapshot 与 loadConnectCodeInfo 各请求一次；main.ts:21-25 catch 后继续挂载。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 350,
+   "description": "同一来源的输错次数加上核验中的次数达到 5 时，即使来源实际没有被锁定，也会返回'尝试次数过多，请 5 分钟后再试'。并发请求在核验结束后可能并没有触发锁定，这个提示的分钟数与实际状态不符。",
+   "evidence": "manager.go:350-352 return newLockedError(ceilMinutes(sourceLockPeriod)) 时没有设置 lockedUntil。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 300,
+   "description": "控制端在等待本机确认期间断开或取消时，VerifyCredential 返回 ctx.Err()，被映射成 CodeInternal'校验凭据失败: context canceled'，并按内部错误处理，没有区分为取消（Canceled）。",
+   "evidence": "manager.go:537-538 返回 ctx.Err()；session_service.go 的 verifyCredential switch 没有处理 context.Canceled，落入 default 分支。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/report.md",
+   "line": 12,
+   "description": "压测报告的数据口径混杂：正文写'上表前四个场景的数字为 2026-12-04 的结果'，但表中 local_without_token 一行的 p95 已改成本次重跑的 560 us，另外三行仍是旧值。",
+   "evidence": "report.md 表格中 local_without_token 为 560 us，与'整体'段落中的本次重跑值一致，与说明文字矛盾。"
+  }
+ ],
+ "created_at": "2026-12-06T22:31:59Z"
+}
