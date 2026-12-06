@@ -230,7 +230,7 @@ func TestNewInstallerSelectsPlatformFlow(t *testing.T) {
 	typed, isMac := macInstaller.(*updater.MacInstaller)
 	require.True(t, isMac)
 	assert.Equal(t, "/Applications/DeskLink.app", typed.BundlePath)
-	assert.Equal(t, "/Library/PrivilegedHelperTools/com.desklink.core", typed.HelperPath)
+	assert.Equal(t, filepath.FromSlash("/Library/PrivilegedHelperTools/com.desklink.core"), typed.HelperPath)
 
 	notInBundle, err := newInstaller("darwin", fixedResolver{err: setup.ErrBundleNotFound})
 	require.NoError(t, err)

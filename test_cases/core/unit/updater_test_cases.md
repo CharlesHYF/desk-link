@@ -71,3 +71,4 @@
 | UPD-064 | P0 | 退出链路调用 Close 不死锁 | QuitApp 内同步调用 updater.Close | StartUpdate 安装成功 | QuitApp 在独立协程运行，Close 在超时内返回 | 与预计一致 | Pass | TestInstallInvokesQuitAppWhileUpdaterStaysClosable |
 | UPD-065 | P0 | 安装结果提示不被首次自动检查清空 | 记录未完成或已成功，检查结果为有新版本或无新版本共 4 组 | New 后 Start 并完成首次检查 | installResultMessage 与 isInstallResultFailed 保持，errorMessage 为空 | 与预计一致 | Pass | TestInstallResultSurvivesStartupCheck |
 | UPD-066 | P1 | 安装结果提示的清除时机 | 记录未完成 | DismissInstallResult；另一实例检查后安装成功 | 关闭提示后为空；检查后仍在，安装成功后清除 | 与预计一致 | Pass | TestInstallResultIsClearedByDismissAndSuccessfulInstall |
+| UPD-067 | P0 | Windows 风格路径写入脚本时转义反斜杠 | 挂载路径形如 C:\Users\RUNNER~1\...\DeskLink.app | buildReplaceScript | 脚本含转义后的路径，不含原始单反斜杠路径 | 与预计一致 | Pass | TestMacInstallerEscapesBackslashesInWindowsStylePaths |
