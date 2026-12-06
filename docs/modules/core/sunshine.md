@@ -119,6 +119,7 @@
 | Options.StartTimeout | time.Duration | 否 | 默认 30 秒 | 等待健康检查通过的上限 |
 | Options.StopTimeout | time.Duration | 否 | 默认 10 秒 | 等待进程退出的上限，超时强制结束 |
 | Options.IsPortSetFree | func(ports.PortSet) bool | 否 | 默认 `IsPortSetFree` | 端口探测，测试时注入 |
+| Options.ServiceControl | ServiceControl | 否 | nil 为子进程模式，非 nil 为服务模式 | 见下文"服务模式" |
 
 ### 业务流程
 ```ascii
@@ -153,6 +154,58 @@ Start(ctx)
 | `ErrStartTimeout` | 超时内健康检查未通过 | 已结束子进程后返回 |
 | `ErrNotRunning` | 未启动时 Stop | 调用方忽略或记录 |
 | `ErrUnhealthy` | 健康检查请求失败或状态码非 200 | 调用方决定是否重启 |
+
+## 服务模式
+### 功能描述
+安装与部署注册的 `desk-link-sunshine` 系统服务（macOS `com.desklink.sunshine`，Windows 经 `sunshinesvc.exe` 把 `sunshine.exe` 拉进用户会话）自己不带 `sunshine.conf`。服务注册为手动启动：desk-link 先选好端口、写好 `sunshine.conf`，再启动该服务；退出或关闭被控时停止该服务。`Options.ServiceControl` 非 nil 时 Manager 进入服务模式，为 nil 时保持子进程行为（`DESKLINK_SUNSHINE_BIN` 开发覆盖走子进程模式）。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 接口 | `type ServiceControl interface { Start(ctx context.Context) error; Stop(ctx context.Context) error }` |
+| macOS 实现 | `func NewLaunchdServiceControl(label string, plistPath string) ServiceControl` |
+| Windows 实现 | `func NewWindowsServiceControl(name string) ServiceControl`，非 Windows 构建的所有方法返回 `ErrServiceUnsupported` |
+| 可选方法 | 实现可提供 `Name() string`，Manager 用它给错误信息带上服务名，缺省为 `desk-link-sunshine` |
+
+- `Start`：等到服务进入运行状态或 ctx 到期。`Stop`：服务已停止时返回 nil。
+- launchd `Start`：`launchctl kickstart system/<label>`；错误被判定为服务未加载（退出码 3、5、113，或 stderr 含 `Could not find`、`No such process`，与 `macdeploy.IsServiceNotLoaded` 同一规则）时，先 `launchctl bootstrap system <plistPath>` 再 kickstart 一次；之后每 200 毫秒执行 `launchctl print system/<label>` 直到输出出现 `pid = N`。
+- launchd `Stop`：`launchctl kill SIGTERM system/<label>`，服务未加载或没有进程时直接返回 nil；否则轮询 `launchctl print` 直到没有 pid 或服务已卸载。命令通过 `macdeploy.CommandRunner` 注入，等待上限为 ctx 与 30 秒中较短者。
+- Windows `Start`：用 `golang.org/x/sys/windows/svc/mgr` 连接服务控制管理器，服务正在停止时先等到 Stopped，已是 Running 直接返回，否则 Start 并轮询到 Running。`Stop`：已是 Stopped 返回 nil，否则发送 `svc.Stop` 并轮询到 Stopped。
+
+### 业务流程
+```ascii
+Start(ctx)
+  |
+  +-- 已在运行 -----------------------------------------> ErrAlreadyRunning
+  +-- 创建配置目录，读取或生成凭据
+  +-- ports.SelectPortSet(LastBase, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
+  +-- WriteConfig(base)  ------------------------失败--> 返回，不调用 ServiceControl
+  +-- ServiceControl.Stop  清掉上次残留 ---------失败--> ErrServiceControlFailed
+  +-- ServiceControl.Start ---------------------失败--> ErrServiceControlFailed
+  +-- 每 200 毫秒请求 /serverinfo
+  |     +-- 返回 200 ---------------------------------> 记录 LastBase，返回端口组
+  |     +-- 超过 StartTimeout -----> ServiceControl.Stop，ErrStartTimeout
+  |     +-- ctx 取消 --------------> ServiceControl.Stop，返回 ctx 错误
+```
+
+- `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`，服务的启动参数必须指向该文件。
+- 服务模式下 Manager 不执行 `sunshine <conf> --creds`，也不启动任何进程：服务由系统拉起，凭据写入（`credentials_file`）需要在服务启动前由部署或服务侧准备，见"待确认"。
+- `Options.BinaryPath` 在服务模式下仅用于存在性校验：为空时不报错；非空时仍要求绝对路径、文件存在且不是目录，否则返回 `ErrBinaryInvalid`。子进程模式规则不变，仍必填。
+- `Stop`：调用 `ServiceControl.Stop`，受 `StopTimeout` 限制（超时返回包装的 `context.DeadlineExceeded`）；没有成功启动时返回 `ErrNotRunning`；无论成功与否 Manager 都回到未运行。
+- `CheckHealth`：服务模式没有子进程句柄，只请求 `/serverinfo`，不通返回 `ErrUnhealthy`。`IsRunning` 反映 Manager 是否成功启动过服务且没有被 Stop，不代表服务当前存活。
+- 服务模式没有子进程输出尾部，启动超时的错误信息改为指向日志：`<ErrStartTimeout>: 服务 <名称> 在 <StartTimeout> 内没有通过健康检查，请查看 Sunshine 服务日志 <Layout.LogFile()>`。如果停止服务也失败，错误里追加该失败原因。
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrServiceControlFailed` | 清残留 Stop 或 Start 失败，或 Manager.Stop 时服务控制失败；同时包装底层错误 | 写配置失败不会走到这里；Start 失败后 Manager 回到未运行，可重试 |
+| `ErrStartTimeout` | 超时内健康检查未通过，已调用 Stop | 查看 Sunshine 服务日志 |
+| `ErrServiceUnsupported` | 非 Windows 构建调用 `NewWindowsServiceControl` 的方法 | 调用方按平台选择实现 |
+| `ErrBinaryInvalid` | 服务模式下 BinaryPath 非空但无效 | 构造 Manager 时返回 |
+
+### 待确认
+- 服务模式下 `--creds` 由谁执行：当前 Manager 不执行。host-service 接入时需要决定在服务首次启动前如何生成 `sunshine_state.json`，否则管理接口调用会被拒绝（`serverinfo` 健康检查不受影响）。
+- macOS 的 plist 目前写了 `RunAtLoad` 与 `KeepAlive` 为 true（`docs/modules/core/macdeploy.md`），与手动启动模型冲突：开机会在没有 `sunshine.conf` 时被拉起，`kill SIGTERM` 后会被 launchd 重新拉起，`Stop` 会一直等到超时。需要部署侧把 sunshine plist 改为手动启动（不写 `RunAtLoad`、`KeepAlive`）。
 
 ## Sunshine 接口客户端
 ### 功能描述
@@ -198,4 +251,4 @@ Start(ctx)
 - `sunshine <conf> --creds <user> <pass>` 的参数顺序与 `bind_address`、`origin_web_ui_allowed` 的实际行为按上游文档与源码结构确定，同样需要真实二进制验证。
 
 ## 测试
-单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
+单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md` 与 `sunshine_service_control_test_cases.md`，服务模式写配置先于启动服务的回归见 `test_cases/core/regression/sunshine_service_config_order.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。

@@ -168,5 +168,15 @@
 - macOS：应用包替换期间正在运行的旧进程退出是否稳定，`open -n` 延迟 1 秒是否足够。
 - 真实 Release 上传 `SHA256SUMS` 与安装包后端到端更新一次，确认文件名约定与发布流程一致。
 
+## 调查记录：Sunshine 服务模式（T1 core/sunshine）
+- launchd 启动用 `launchctl kickstart system/<label>`，服务未加载时先 `launchctl bootstrap system <plist>`；停止用 `launchctl kill SIGTERM system/<label>` 并轮询 `launchctl print` 的 `pid = N` 行。未加载判定复用 `macdeploy.IsServiceNotLoaded`（退出码 3、5、113 与两段 stderr 文本）。2026-12-07 只在假 runner 下验证了命令参数与顺序，没有在真实 launchd 上执行。
+- Windows 实现使用 `golang.org/x/sys/windows/svc/mgr`（`Connect`、`OpenService`、`Query`、`Start`、`Control(svc.Stop)`），`golang.org/x/sys` 由 indirect 改为 `packages/core/go.mod` 的直接依赖。本机是 macOS，只做了 `GOOS=windows GOARCH=amd64 go vet ./...`，没有在真实 Windows 服务上运行。
+
+## 待实测（T1 core/sunshine 服务模式）
+- macOS：真机上 `kickstart` 对已运行服务是否保持不重启、`bootstrap` 对已加载服务的返回码，以及 `launchctl print` 输出的 `pid = N` 行格式在目标系统版本上是否一致。
+- macOS：当前 sunshine plist 的 `KeepAlive` 为 true，`kill SIGTERM` 后会被拉起，与手动启动模型冲突，需部署侧改 plist（见 `docs/modules/core/sunshine.md` 服务模式待确认）。
+- 服务模式下 `--creds` 的执行方未定，host-service 接入前需要决定，否则管理接口（自动配对）无法鉴权。
+- Windows：真机上 `sunshinesvc.exe` 服务从 Stopped 到 Running 的耗时是否在默认 StartTimeout 30 秒内，Stop 后 `sunshine.exe` 是否随服务一起退出。
+
 ## 交付记录
 暂无。
