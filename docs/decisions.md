@@ -73,7 +73,7 @@
 ## 16. 本地接口用回环地址加访问令牌鉴权（2026-12-04）
 **选择**：桌面界面到本机 desk-link 服务的接口监听 127.0.0.1 随机端口，请求必须同时满足：来源是回环地址、Host 是回环主机名、没有 Origin 头、带正确的 Bearer 令牌。令牌每次服务启动随机生成，连同地址写入数据目录的 `local-api.json`（默认权限 0600；macOS 系统数据目录下由服务在每次写入时设为属组 admin、权限 0640），退出时删除。前端网页不直接访问，由桌面应用 Go 侧调用共享客户端。
 **理由**：Windows 与 macOS 上行为一致，不需要命名管道的额外依赖与 ACL 代码；Host 与 Origin 检查挡住 DNS 重绑定与网页发起的请求；令牌文件的读取权限决定谁能控制服务，与"能读文件的本机用户本来就能管理服务"的信任边界一致。
-**影响**：每次启动写文件都会新建并替换，事后由安装器修改属组与权限会在下次启动被重置，所以 macOS 的属组与权限由服务自己在写入时设置，不依赖安装器；Windows 新建文件继承目录 ACL，由安装器给 Users 组授予 `ProgramData\DeskLink` 的读取权限。开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
+**影响**：每次启动写文件都会新建并替换，事后由安装器修改属组与权限会在下次启动被重置，所以 macOS 的属组与权限由服务自己在写入时设置，不依赖安装器；Windows 新建文件继承目录 ACL，由安装器给 Users 组授予 `ProgramData\DeskLink` 根目录的读取权限，具体是 ACE `(A;;0x1200a9;;;BU)` 与 `(A;OINP;FR;;;BU)`，只传播到根目录下的文件，`tailnet`、`sunshine`、`logs` 子目录仍只授权 SYSTEM 与管理员。开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
 **放弃的方案**：Unix 域套接字加命名管道，两套实现与测试成本高；固定端口，容易与其他程序冲突。
 
 ## 17. tailnet 接口按接口登记访问策略，监听不随被控开关起停（2026-12-04）
@@ -100,7 +100,7 @@
 - 安装目录名必须以 `DeskLink` 开头：用户选的目录名不符时自动追加 `DeskLink` 子目录。卸载、回滚与清理 `.backup` 删除目录前都核对 `IsOwnedDir`，保证不会误删用户自己的目录。
 - `uninstall.exe` 是安装器自身的副本，卸载时先复制到 `%TEMP%\DeskLink-Uninstall-<pid>.exe` 再用 `--uninstall --from-temp` 运行，使安装目录能被完整删除；临时副本登记为重启后删除。
 - 防火墙按程序放行，只建两条规则：`DeskLink Service`（desk-link.exe）与 `DeskLink Desktop`（desklink.exe）。Sunshine 只监听回环地址，不建规则；规则名以 `DeskLink` 开头，卸载只删这个前缀。
-- `ProgramData\DeskLink` 用保护型 DACL 只授权 SYSTEM 与管理员，不继承上级权限，因为目录里放 Sunshine 凭据与证书。
+- `ProgramData\DeskLink` 用保护型 DACL，不继承上级权限：根目录给 Users 读取（只传播到根目录下的文件），用于桌面端读取 `local-api.json`，与决定 16 一致；`tailnet`、`sunshine`、`logs` 子目录只授权 SYSTEM 与管理员，因为其中放 tsnet 节点私钥、Sunshine 凭据与证书。
 - 活动会话探测暂用 `NoSessionProbe`（始终报告没有会话）：host-service 还没有暴露会话状态接口，接口就绪后替换，此前卸载确认页不会出现"有远程会话正在进行"的提示。
 **理由**：安装与卸载必须规范且不碰用户自己的 Sunshine、Tailscale、Moonlight（第 8 条）；离线打包保证安装过程不联网；其余几条都是为了让失败可回滚、卸载可删净。
 **代价**：安装包体积等于全部组件之和；`NoSessionProbe` 期间卸载会直接断开正在进行的远程会话；真实 Windows 系统调用尚未在真机端到端实跑（见 notes.md 待实测项）。

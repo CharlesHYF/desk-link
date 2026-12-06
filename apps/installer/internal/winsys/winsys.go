@@ -1,6 +1,6 @@
 // Windows 系统操作接口、数据类型、错误与命令行及卸载项参数的组装函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 // Package winsys 为安装与卸载引擎提供可替换的 Windows 系统操作接口。
 package winsys
@@ -180,7 +180,7 @@ type SystemInfo interface {
 type FileController interface {
 	// ScheduleDeleteOnReboot 登记路径在下次重启时删除，目录需在登记其中的文件之后再登记。
 	ScheduleDeleteOnReboot(path string) error
-	// SecureDataDir 创建目录并限制为只有 SYSTEM 与管理员可访问。
+	// SecureDataDir 创建目录，Users 只能读根目录下的文件，子目录仍只限 SYSTEM 与管理员。
 	SecureDataDir(path string) error
 }
 

@@ -1,6 +1,6 @@
 // Windows 真实实现的系统入口、COM 初始化、系统目录查询与文件权限操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package winsys
 
@@ -24,8 +24,8 @@ const (
 	profileImagePathValue = "ProfileImagePath"
 	// userAppDataRelativePath 是用户配置目录下 DeskLink 界面设置的相对路径。
 	userAppDataRelativePath = `AppData\Roaming\DeskLink`
-	// secureDataDirSDDL 只授予 SYSTEM 与管理员完全控制，并禁止继承上级目录权限。
-	secureDataDirSDDL = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+	// secureDataDirSDDL 授予 SYSTEM 与管理员完全控制，Users 只读根目录下的文件，并禁止继承上级目录权限。
+	secureDataDirSDDL = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)"
 	// dataDirPermission 是创建数据目录时的基础权限位，Windows 上实际访问控制由 DACL 决定。
 	dataDirPermission = 0o700
 	// comFalseCode 是 CoInitializeEx 的 S_FALSE，表示线程已初始化过 COM，仍需配对调用 CoUninitialize。
@@ -247,7 +247,7 @@ func (fileController) ScheduleDeleteOnReboot(path string) error {
 	return nil
 }
 
-// SecureDataDir 创建目录并写入只允许 SYSTEM 与管理员访问的保护型 DACL。
+// SecureDataDir 创建目录并写入保护型 DACL，Users 只能读根目录下的文件，子目录仍只限 SYSTEM 与管理员。
 func (fileController) SecureDataDir(path string) error {
 	if err := os.MkdirAll(path, dataDirPermission); err != nil {
 		return fmt.Errorf("创建数据目录 %s 失败: %w", path, err)
