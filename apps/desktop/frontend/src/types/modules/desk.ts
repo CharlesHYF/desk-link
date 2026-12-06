@@ -235,8 +235,6 @@ export type NodeState = "starting" | "needs-login" | "needs-machine-auth" | "run
 
 export type PeerLinkKind = "direct" | "relay" | "peer-relay" | "offline" | "unknown";
 
-export type PermissionKind = "screen-recording" | "accessibility";
-
 export interface LocalStatusRespVO {
 	state: NodeState;
 	authUrl: string;
@@ -341,7 +339,6 @@ export interface DeskDataSource {
 	openLoginPage(): Promise<void>;
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
-	openPermissionSettings(permission: PermissionKind): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;

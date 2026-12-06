@@ -1,5 +1,5 @@
 # 桌面应用 DeskService（desktop / deskservice）
-> 模块职责：桌面应用 Go 侧持有本地接口令牌，经 Wails 绑定把本机服务的账号、设备、权限与连接流程转交给界面
+> 模块职责：桌面应用 Go 侧持有本地接口令牌，经 Wails 绑定把本机服务的账号、设备与连接流程转交给界面
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/desktop
 > 关联表：无
@@ -9,11 +9,13 @@
 ## 当前状态
 Go 侧已实现并注册到 `cmd/desklink/main.go`，界面数据层已按本文的方法名、事件名与 JSON 字段名接入（`apps/desktop/frontend/src/services/modules/desk.ts`）。这三项是调用契约，不得改名。
 
+权限的检测与打开系统设置不属于 DeskService：`OpenPermissionSettings` 方法已作废并删除，统一经 `setup.Service`（`GetPermissionStatus`、`OpenPermissionSettings`，见 `setup.md`）。
+
 前端请求带 Origin，会被本地接口的 Guard 拒绝，令牌也不能暴露给网页脚本，所以界面数据经桌面应用 Go 侧转交（见 `local-api.md` 取舍第 2 条）。
 
 ## 目录结构
 ```text
-apps/desktop/internal/deskservice/service.go    DeskService、可注入依赖、登录与权限相关方法
+apps/desktop/internal/deskservice/service.go    DeskService、可注入依赖、登录与被控相关方法
 apps/desktop/internal/deskservice/types.go      返回结构、事件载荷、取值转换
 apps/desktop/internal/deskservice/client.go     发现文件读取、客户端缓存、令牌失效重试
 apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节点状态监视与退避重连
@@ -147,7 +149,6 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | Logout | 无 | 无 | 退出账号并清除最近的登录链接 |
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
 | EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
-| OpenPermissionSettings | permission: string | 无 | `screen-recording` 或 `accessibility`，打开 macOS 系统设置隐私页；非 macOS 或未知取值报错 |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
@@ -182,8 +183,6 @@ ConnectDevice(deviceId, deviceName)
 | 没有登录链接 | 还没有登录链接，请先点击登录 Tailscale |
 | 已有连接或会话 | 已有连接正在进行 |
 | 设备 ID 为空 | 设备 ID 不能为空 |
-| 非 macOS 打开权限设置 | 仅 macOS 需要在系统设置中授权 |
-| 未知权限类型 | 未知的权限类型: <取值> |
 | 连接失败 | 使用 `connector.BuildFailureMessage` 生成的文案，不重复定义 |
 | 创建 Moonlight 启动器失败（找不到 Moonlight） | 按 `moonlight-launch-failed` 推送结束事件，文案同连接失败 |
 

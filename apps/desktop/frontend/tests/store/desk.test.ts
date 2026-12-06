@@ -15,7 +15,6 @@ import {
 	endConnection,
 	loadDeskData,
 	logout,
-	openPermissionSettings,
 	prototypeState,
 	refreshDevices,
 	reopenLoginPage,
@@ -39,7 +38,6 @@ const fakeSource = vi.hoisted(() => ({
 	openLoginPage: vi.fn(),
 	logout: vi.fn(),
 	setRemoteControlAllowed: vi.fn(),
-	openPermissionSettings: vi.fn(),
 	connectDevice: vi.fn(),
 	cancelConnect: vi.fn(),
 	endConnection: vi.fn(),
@@ -72,7 +70,6 @@ vi.mock("@/services", async () => {
 			openLoginPage: fakeSource.openLoginPage,
 			logout: fakeSource.logout,
 			setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
-			openPermissionSettings: fakeSource.openPermissionSettings,
 			connectDevice: fakeSource.connectDevice,
 			cancelConnect: fakeSource.cancelConnect,
 			endConnection: fakeSource.endConnection,
@@ -139,7 +136,6 @@ beforeEach(async () => {
 	fakeSource.openLoginPage.mockReset().mockResolvedValue(undefined);
 	fakeSource.logout.mockReset().mockResolvedValue(undefined);
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
-	fakeSource.openPermissionSettings.mockReset().mockResolvedValue(undefined);
 	fakeSource.connectDevice.mockReset().mockResolvedValue(undefined);
 	fakeSource.cancelConnect.mockReset().mockResolvedValue(undefined);
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
@@ -728,20 +724,6 @@ describe("endActiveSession", () => {
 		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
 		expect(prototypeState.isBeingControlled).toBe(true);
 		expect(prototypeState.controllerName).toBe("家里 NUC");
-	});
-});
-
-describe("openPermissionSettings", () => {
-	it("按权限类型转交数据源", async () => {
-		await openPermissionSettings("screen-recording");
-
-		expect(fakeSource.openPermissionSettings).toHaveBeenCalledWith("screen-recording");
-	});
-
-	it("失败时抛出错误", async () => {
-		fakeSource.openPermissionSettings.mockRejectedValue(new Error("仅 macOS 需要在系统设置中授权"));
-
-		await expect(openPermissionSettings("accessibility")).rejects.toThrow("仅 macOS");
 	});
 });
 

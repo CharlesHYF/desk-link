@@ -112,11 +112,12 @@
 **影响**：列表里可能出现不能被控制的对端，点连接时由 `ConnectDevice` 返回 `peer-offline` 等失败原因；host-service 后续在 `PeerLink` 增加这些字段（只增不改）后，界面再过滤并显示状态。
 
 ## 22. 范围外字段继续使用模拟数据（2026-12-07）
-**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关、权限设置入口与连接；连接记录、文件传输、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
+**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接；连接记录、文件传输、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
 **理由**：这些字段在后台没有对应接口，各有独立任务；接口缺失时清空字段会让页面退化为空白，保留模拟值至少不破坏界面结构。
 **影响**：Wails 窗口内可能显示与真实状态不符的连接码与局域网 IP，缺口清单见 `docs/modules/desktop/overview.md` 的"已知缺口"；对应接口接入时逐项替换，不再回退到模拟数据。
 
-## 23. 权限检测暂缺时不伪造授权状态（2026-12-07）
+## 23. 权限检测暂缺时不伪造授权状态（2026-12-07，已作废）
+**作废**：#14 的 `setup.Service` 提供真实的权限检测与打开系统设置，引导页逐项显示已授权或未授权并自动重新检测，`DeskService.OpenPermissionSettings` 与"无法自动检测"文案已删除，权限打开与检测统一经 `setup.Service`。以下为作废前的原文。
 **选择**：引导页的屏幕录制与辅助功能每项显示"无法自动检测，请在系统设置中确认"，不显示"已授权"；"去授权"经 `OpenPermissionSettings` 打开 macOS 系统设置隐私页。
 **理由**：后台没有权限检测接口，显示"已授权"会让用户在实际没授权时误以为可以被控，连接后才发现没有画面或键鼠无效；如实提示需要用户确认，代价只是多看一眼系统设置。
 **影响**：用户无法在界面确认授权结果；后台提供检测接口后，按检测结果显示已授权与未授权，并在 `docs/modules/desktop/overview.md` 的引导流程中更新。
@@ -125,6 +126,34 @@
 **选择**：去掉界面里模拟的红绿灯、Windows 标题栏按钮与窗口外圆角、阴影，窗口控制与标题交给 Wails 的系统原生标题栏，窗口标题由 Go 入口设置，不随路由变化；浏览器开发模式同样不再渲染模拟窗口框。
 **理由**：模拟窗口框在真实窗口里会和系统标题栏重复出现两层，且拖动、双击最大化、最小化与关闭的行为需要自己实现并保持与系统一致；原生标题栏在 macOS 与 Windows 上行为天然正确。
 **影响**：界面铺满原生窗口内容区，原型里的窗口框外观不再保留；视觉样式以原生标题栏为准，布局细节见 `docs/modules/desktop/overview.md` 的"窗口外观"。
+## 25. macOS 卸载监视与清理的取舍（T2）
+**选择**：
+- 应用包在位判定无法确认时（Info.plist 是二进制格式、读取出错）按在位处理；副本查找出错时不删除，重新等待 60 秒。
+- 清理步骤 1 至 6 有失败时跳过移除自身，保留服务等下次开机重试；pf 的 anchor 文件无论 pfctl 是否成功都删除，避免因 pfctl 持续失败而永远无法移除服务。
+- 清理执行器没有 Runner 时回退到真实的命令执行，测试必须传假实现。
+**理由**：清理不可逆，宁可多残留一次也不误删用户数据；失败重试依赖服务保留，但 pf 规则只在内存里、重启后本就失效，没必要为它阻塞整个卸载。
+**影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
 
 ## 待定：macOS 防窥路线
 预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
+
+## macOS 部署子命令与删除监视接入（T3）
+**决定**：
+- Sunshine 载荷检查放在停止旧服务之前，缺失且不允许跳过时直接失败，不会让正在运行的服务被停掉后才报错。
+- 重新安装时的残留清理失败只记警告，不阻止部署，避免 pf 或授权重置等非关键步骤永久阻塞安装。
+- `launchctl bootout` 返回退出码 3、5、113 或 stderr 含 Could not find、No such process 一律视为服务未加载；5 是旧版 macOS 对未加载服务的返回值。
+- `InstallOptions` 增加可选的 `ChangeOwner`，默认 `os.Chown(path, 0, 0)`，测试注入假实现，避免非 root 环境失败。
+- 应用包监视通过 `Options.AppWatch` 注入；`daemon.Run` 返回前等待监视结束，监视返回错误只记日志。
+**理由**：部署是以管理员权限执行的一次性命令，失败信息要能指明步骤且不破坏正在运行的服务；监视是附属能力，不得拖垮主服务。
+**影响**：开发环境设置 `DESKLINK_DATA_DIR` 或 `DESKLINK_DISABLE_APPWATCH=1` 时不会启动删除监视，不会误触发卸载清理。
+
+## macOS 部署与卸载实现约定（T6）
+**决定**：
+- 命令行约定：`desk-link` 增加子命令 `version`、`install --app-bundle <路径> [--allow-missing-sunshine]`、`pause-watch [--minutes N]`、`resume-watch`；桌面应用经 osascript 以管理员权限调用 `install`，更新流程以管理员权限调用 `pause-watch` 与 `resume-watch`。`install`、`pause-watch`、`resume-watch` 先校验系统是 macOS 且有效用户是 root，再解析参数；退出码成功 0、失败 1、用法错误 2。命令名与参数名视为桌面应用与服务之间的约定，不得改动。
+- 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
+- AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
+- 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
+- Sunshine 载荷位置：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
+**理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
+**影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。

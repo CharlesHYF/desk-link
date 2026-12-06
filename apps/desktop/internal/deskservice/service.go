@@ -21,18 +21,6 @@ import (
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
-// permissionScreenRecording 与 permissionAccessibility 是 OpenPermissionSettings 接受的取值。
-const (
-	permissionScreenRecording = "screen-recording"
-	permissionAccessibility   = "accessibility"
-)
-
-// screenRecordingSettingsURL 与 accessibilitySettingsURL 是 macOS 系统设置隐私页的地址。
-const (
-	screenRecordingSettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-	accessibilitySettingsURL   = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-)
-
 // errNoLoginURL 表示还没有收到过登录链接。
 var errNoLoginURL = errors.New("还没有登录链接，请先点击登录 Tailscale")
 
@@ -292,20 +280,4 @@ func (service *DeskService) EndActiveSession(ctx context.Context) error {
 	}
 
 	return err
-}
-
-// OpenPermissionSettings 打开 macOS 系统设置的隐私页，permission 取 screen-recording 或 accessibility。
-func (service *DeskService) OpenPermissionSettings(permission string) error {
-	if service.goos != "darwin" {
-		return errors.New("仅 macOS 需要在系统设置中授权")
-	}
-
-	switch permission {
-	case permissionScreenRecording:
-		return service.openURL(screenRecordingSettingsURL)
-	case permissionAccessibility:
-		return service.openURL(accessibilitySettingsURL)
-	default:
-		return fmt.Errorf("未知的权限类型: %s", permission)
-	}
 }

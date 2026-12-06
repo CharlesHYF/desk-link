@@ -16,7 +16,6 @@ import type {
 	LocalStatusRespVO,
 	NodeStateRespVO,
 	PeerLinkRespVO,
-	PermissionKind,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
 	SetRemoteControlReqVO,
@@ -157,10 +156,6 @@ export const wailsDeskDataSource = {
 
 	async endActiveSession(): Promise<void> {
 		await callService<void>("EndActiveSession");
-	},
-
-	async openPermissionSettings(permission: PermissionKind): Promise<void> {
-		await callService<void>("OpenPermissionSettings", permission);
 	},
 
 	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {

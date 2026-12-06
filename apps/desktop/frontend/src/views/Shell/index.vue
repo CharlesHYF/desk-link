@@ -171,11 +171,15 @@
 		</Transition>
 
 		<UpdateDialog />
+
+		<ServiceUpdateDialog />
+
+		<ReauthDialog />
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
@@ -184,10 +188,15 @@ import markUrl from "@/assets/brand/desklink-mark.svg";
 import {
 	deskData,
 	endActiveSession,
+	loadDeployStatus,
 	prototypeState,
+	refreshPermissionStatus,
+	setupState,
 	startLocalStatusPolling,
 	stopLocalStatusPolling,
 } from "@/store";
+import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
+import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 
 import type { NavItem } from "@/types";
@@ -221,6 +230,50 @@ watch(windowKind, (kind) => {
 onUnmounted(() => {
 	stopLocalStatusPolling();
 });
+
+onMounted(() => {
+	if (windowKind.value === "installer") {
+		return;
+	}
+
+	void runStartupCheck();
+});
+
+/**
+ * 启动检查：并行查询部署状态与权限，需要更新或重新授权时弹窗
+ * 未部署或应用不在应用程序目录时跳转到引导的部署步骤
+ */
+async function runStartupCheck(): Promise<void> {
+	await Promise.all([
+		loadDeployStatus(),
+		refreshPermissionStatus(),
+	]);
+
+	const deployState = setupState.deployStatus.state;
+
+	if (deployState === "unsupported") {
+		return;
+	}
+
+	const isDeployStepRequired = deployState === "not-deployed" || deployState === "bundle-not-installed";
+
+	if (isDeployStepRequired && route.name !== "onboarding") {
+		await router.replace({
+			name: "onboarding",
+			query: {
+				step: "deploy",
+			},
+		});
+	}
+
+	if (deployState === "outdated" || deployState === "stopped") {
+		setupState.isServiceUpdateOpen = true;
+	}
+
+	if (setupState.permissionStatus.isReauthRequired) {
+		setupState.isReauthOpen = true;
+	}
+}
 
 /**
  * 侧边导航跳转

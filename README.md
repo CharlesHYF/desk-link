@@ -40,6 +40,15 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
+### macOS 部署与卸载
+首次启动部署流程与部署后的文件位置（[drawio 源文件](docs/diagrams/macos-deploy.drawio)）：
+
+![macOS 首次启动部署](docs/diagrams/macos-deploy.png)
+
+删除应用后的监视判定与清理步骤（[drawio 源文件](docs/diagrams/macos-uninstall.drawio)）：
+
+![macOS 删除监视与清理](docs/diagrams/macos-uninstall.png)
+
 ## 快速开始
 ### 前置要求
 - Go 1.26 或更高
@@ -68,6 +77,37 @@ make build-installer     # 构建前端并编译 bin/desklink-setup
 ```
 
 `BUNDLE_ARGS` 的全部参数见 [docs/modules/installer/payload.md](docs/modules/installer/payload.md)。没有组装组件包时安装器可以编译，但安装页提示"没有可用的离线组件包"。
+
+## 使用
+### macOS 安装
+DeskLink 没有开发者签名与公证，首次打开会被系统拦截，按下面的步骤放行。
+
+1. 打开 DMG，把 DeskLink 拖进"应用程序"。必须先拖进"应用程序"再打开，不要直接在 DMG 里运行，否则部署会被拒绝。
+2. 在"应用程序"里打开一次 DeskLink，系统提示"无法验证开发者"时点"完成"。
+3. 打开"系统设置"，进入"隐私与安全性"。
+4. 滚动到页面底部，点"仍要打开"。
+5. 输入登录密码确认，DeskLink 随后启动。
+
+"仍要打开"按钮只在尝试打开后约一小时内出现。超过一小时按钮消失时，重新尝试打开一次 DeskLink，再回到"隐私与安全性"页面底部操作。
+
+首次启动会进入"部署"页，点"继续"后输入管理员密码，DeskLink 安装两个后台服务，随后进入权限引导与登录。
+
+### macOS 卸载
+卸载：把 DeskLink 从'应用程序'中删除即可，后台服务与数据会在一分钟左右后自动清理。
+
+删除后 60 秒内把应用放回原处或移到别的文件夹，不会触发清理，服务、数据与配对全部保留。
+
+### macOS 权限
+被控端需要两项系统权限，缺一项就不能被控。在"系统设置"的"隐私与安全性"中勾选 DeskLink：
+
+| 权限 | 用途 |
+| --- | --- |
+| 屏幕录制 | 抓取被控端屏幕 |
+| 辅助功能 | 注入键盘与鼠标，缺失时能看到画面但无法操作 |
+
+回到 DeskLink 时会自动重新检测，不需要手动刷新。
+
+因为没有签名，每次更新后系统会让旧授权失效，DeskLink 启动时弹出"更新后需要重新授权"。请先在"屏幕录制"与"辅助功能"列表里选中旧的 DeskLink 条目并点"-"移除，再重新勾选新的条目；旧条目不移除时勾选无效。
 
 ## Windows 安装
 从 [GitHub Releases](https://github.com/CharlesHYF/desk-link/releases) 下载 `DeskLink-Setup-<版本>-windows-x64.exe`，双击运行。安装过程完全离线，不会联网下载任何组件。
@@ -99,6 +139,7 @@ Windows 11 开启"智能应用控制"时，未签名文件可能被直接拦截�
 ## 文档
 - 产品需求、关键决策与调查记录：[docs/prd.md](docs/prd.md)、[docs/decisions.md](docs/decisions.md)、[docs/notes.md](docs/notes.md)
 - 模块文档：[docs/modules/](docs/modules/)，安装器总览与流程图见 [docs/modules/installer/overview.md](docs/modules/installer/overview.md)
+- 架构图源文件与导出图：[docs/diagrams/](docs/diagrams/)
 - Windows 安装指引：[docs/guides/windows-install.md](docs/guides/windows-install.md)
 - 测试用例：[test_cases/](test_cases/)
 - 组件库改动记录：[docs/ch-ui-changes.md](docs/ch-ui-changes.md)
