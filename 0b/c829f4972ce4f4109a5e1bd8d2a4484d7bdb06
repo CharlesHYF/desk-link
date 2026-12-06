@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "0bc829f4972ce4f4109a5e1bd8d2a4484d7bdb06",
+ "base_sha": "7fe0cf6c074f86343adf47707b48f626621425bd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:7247bdba-3267-413e-8e60-2acd49f22a2c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:updater:C1:91704a2ae432",
+   "coder:updater:T1:de1e86c409e3"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f895eded24552e178519f9e2472258eabf13315066210ca00de82204c18edffb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584929767/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -m pytest -q -s verify_probe/test_probe_pr.py 2>&1 | tail -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "edb5bf264be014682d102a017e55065fdf464babb41166d65fb78a3d015c2902",
+   "output_tail": "/usr/local/bin/python3: No module named pytest"
+  },
+  {
+   "cmd": "python3 -m unittest -v verify_probe/test_probe_pr.py 2>&1 | tail -60",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "31d5cb1ae090550b791ae6c4e725439161e2b55263834ebef23677942f6855e1",
+   "output_tail": "=== RUN   TestProbeChecksumFileNameWithSpaceRejectsWholeFile\n    zz_probe_overlay_test.go:118: 含空格文件名的校验文件解析结果：校验文件行格式无效: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  release notes.txt\"\n--- PASS: TestProbeChecksumFileNameWithSpaceRejectsWholeFile (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t1.745s\n\n\nWails 绑定方法： ['ServiceStartup', 'ServiceShutdown', 'GetUpdateStatus', 'CheckUpdate', 'StartUpdate', 'SetAutoCheck']"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 80,
+   "description": "Updater 有 DismissInstallResult，但 Wails 服务没有暴露它，前端无法关闭\"上次更新没有完成\"的提示。这条提示也只在设置页更新区的说明行显示（UpdateSection/index.vue:211），没有主动弹窗或 toast。Windows 上安装失败（已回滚）只能在下次启动时由 reconcilePending 判定，所以 PRD 3.11 要求的\"提示到 Releases 手动下载\"不会主动出现在用户面前，用户不进设置页就看不到。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_wails_service_exposes_dismiss_install_result 失败：'DismissInstallResult' not found in ['ServiceStartup', 'ServiceShutdown', 'GetUpdateStatus', 'CheckUpdate', 'StartUpdate', 'SetAutoCheck']；在 apps/desktop 下 grep installResultMessage，只有 UpdateSection/index.vue:211 使用"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/updater.md",
+   "line": 85,
+   "description": "文档写 WindowsInstaller\"等待进程退出；退出码非 0 视为失败\"，实际是：未提权的安装器在 run() 中调用 relaunchElevated（main.go:197），ShellExecute 成功后立即返回 0，不等提权子进程结束。所以只要用户接受 UAC，更新器就会显示\"更新已安装，DeskLink 即将重启\"并退出，这时真正的安装还没开始。行为与决定 22 的\"由下次启动核对记录\"一致，但第 1 条的描述有误导，应写明退出码只反映 UAC 是否通过。",
+   "evidence": "apps/installer/internal/winsys/elevation_windows.go:60-68 调用 ShellExecute 后直接 return nil；apps/installer/cmd/desklink-setup/main.go:196-197 在 shouldElevate 时 return relaunchElevated(...)，成功即 return 0"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/updater.md",
+   "line": 110,
+   "description": "PRD 3.11 要求\"Sunshine 与 Moonlight 自身的更新提醒全部关闭\"，本 PR 没有实现，也没有写进已知缺口或待实测，只写了\"不对 Sunshine 与 Moonlight 单独检查或提示更新\"，这句只说明了更新器自己不查组件，没有覆盖组件自身的更新提醒。",
+   "evidence": "全仓 grep 'update.?check|checkForUpdate|更新提醒' 只命中 docs/prd.md:431 与测试用例文档，没有任何实现或缺口记录"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 429,
+   "description": "会话探测出错一律按没有会话处理。macOS 上 local-api.json 的权限是 0640、属组 admin（apps/host-service/internal/daemon/options.go:37-41），标准用户（非 admin）运行桌面应用时读不到，探测会一直出错，被控会话中的推迟安装对这类用户实际失效，更新会在会话中途安装。",
+   "evidence": "probe.go:28 ReadDiscovery 失败返回错误；AnyProbe 中的 SessionCounter 不会出错，因此整体返回 false,nil；updater.go:426-433 出错时把 isActive 置为 false"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 412,
+   "description": "总大小未知（Asset.Size 与 Content-Length 都为 0）时 percent 固定为 -1，每个写入块都会通知一次前端，32KB 一块的下载会不停推送 update:status 事件。",
+   "evidence": "探测 TestProbeProgressNotifiesEveryChunkWhenTotalUnknown 输出：总大小未知时 100 次进度回调触发 100 次通知"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/checksum.go",
+   "line": 36,
+   "description": "SHA256SUMS 中只要有一行文件名含空格（sha256sum 允许），整个校验文件都会解析失败，本平台安装包的摘要明明存在也会导致下载失败。",
+   "evidence": "探测 TestProbeChecksumFileNameWithSpaceRejectsWholeFile 输出：校验文件行格式无效: \"aaaa...  release notes.txt\""
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 151,
+   "description": "决定 22 的代价写着\"前端更新界面尚未接入真实服务\"，但本 PR 已经接上（services/modules/update.ts、store/modules/update.ts、Shell 右上角入口），文档过期。",
+   "evidence": "apps/desktop/frontend/src/services/index.ts 新增 updateDataSource，Wails 环境下使用 wailsUpdateDataSource"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/updater.go",
+   "line": 1,
+   "description": "提交粒度：同一任务除合并提交外有 4 个提交（1b695fd feat，以及 de1e86c、de2ca01、91704a2 三个 fix），不符合 AGENTS.md 8.1 \"一个任务交付时整理为一个 commit\"。",
+   "evidence": "git log 7fe0cf6..0bc829f：1b695fd feat(updater)、de1e86c fix(updater)、de2ca01 fix(update)、91704a2 fix(updater)"
+  }
+ ],
+ "created_at": "2026-12-06T22:00:55Z"
+}
