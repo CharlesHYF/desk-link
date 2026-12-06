@@ -158,7 +158,7 @@ function formatCheckedAt(checkedAt: string): string {
  * 按更新阶段生成顶部状态的标题与说明
  */
 const statusText = computed<StatusText>(() => {
-	const { state, currentVersion, latestVersion, message, errorMessage, lastCheckedAt } = updateState.status;
+	const { state, currentVersion, latestVersion, message, errorMessage, installResultMessage, lastCheckedAt } = updateState.status;
 
 	if (isCheckRunning.value) {
 		return {
@@ -202,7 +202,14 @@ const statusText = computed<StatusText>(() => {
 		};
 	}
 
-	const failureText = updateState.actionError !== "" ? updateState.actionError : errorMessage;
+	let failureText = errorMessage;
+	if (updateState.actionError !== "") {
+		failureText = updateState.actionError;
+	}
+
+	if (failureText === "") {
+		failureText = installResultMessage;
+	}
 
 	return {
 		title: `DeskLink ${currentVersion}`,

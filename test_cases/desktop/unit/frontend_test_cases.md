@@ -53,4 +53,4 @@
 | FE-047 | P0 | 更新操作的成功与失败 | spy updateDataSource | checkUpdateNow、startUpdateInstall、changeAutoCheck | 检查成功写状态；失败记录 actionError 并重读状态；检查中重复调用只请求一次；开始更新被拒绝记录错误；开关保存失败时恢复后端实际值 | 与预计一致 | Pass | 同上 |
 | FE-048 | P0 | 右上角新版本入口 | 模拟更新状态，挂载 Shell | 无新版本、available、事件推送、点击入口 | 无新版本不显示；显示"有新版本 {版本号}"；收到事件后出现；点击打开弹窗并展示更新说明 | 与预计一致 | Pass | `tests/views/update.test.ts` |
 | FE-049 | P0 | 更新弹窗各阶段 | 设置 available、downloading、waiting-session、failed | 打开弹窗，点下载并安装、稍后、重试 | available 显示"下载并安装"与"稍后"，点下载调用 StartUpdate，点稍后只关闭；下载中显示百分比且无开始按钮；waiting-session 显示"会话结束后将自动安装更新"；failed 显示校验失败文案并可重试；StartUpdate 被拒绝时显示错误 | 与预计一致 | Pass | 同上 |
-| FE-050 | P0 | 设置页更新区 | 挂载 UpdateSection | 空闲、立即检查、检查失败、切换自动检查、发现新版本 | 显示当前版本与"尚未检查"；立即检查调用 CheckUpdate 并显示"查看更新"；失败显示后端原因；开关反映后端值并调用 SetAutoCheck；组件版本标注"随 DeskLink {版本} 更新" | 与预计一致 | Pass | 同上 |
+| FE-050 | P0 | 设置页更新区 | 挂载 UpdateSection | 空闲、立即检查、检查失败、切换自动检查、发现新版本 | 显示当前版本与"尚未检查"；立即检查调用 CheckUpdate 并显示"查看更新"；失败显示后端原因；没有检查错误时显示 installResultMessage；开关反映后端值并调用 SetAutoCheck；组件版本标注"随 DeskLink {版本} 更新" | 与预计一致 | Pass | 同上 |

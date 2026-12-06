@@ -71,6 +71,12 @@ type Status struct {
 	IsAutoCheckEnabled bool      `json:"isAutoCheckEnabled"`
 	Message            string    `json:"message"`
 	ErrorMessage       string    `json:"errorMessage"`
+
+	// InstallResultMessage 是启动时核对上次安装得到的结果提示，不受检查流程影响，只由关闭提示或下一次安装成功清除。
+	InstallResultMessage string `json:"installResultMessage"`
+
+	// IsInstallResultFailed 表示上次安装未完成，InstallResultMessage 是失败提示。
+	IsInstallResultFailed bool `json:"isInstallResultFailed"`
 }
 
 // Options 是创建 Updater 时注入的依赖与可调参数。
@@ -208,6 +214,14 @@ func (updater *Updater) SetAutoCheck(isEnabled bool) error {
 	}
 
 	return nil
+}
+
+// DismissInstallResult 关闭启动时核对上次安装得到的结果提示。
+func (updater *Updater) DismissInstallResult() {
+	updater.apply(func(status *Status) {
+		status.InstallResultMessage = ""
+		status.IsInstallResultFailed = false
+	})
 }
 
 // CheckNow 立即检查一次，不受自动检查开关影响，已有流程进行时返回 ErrBusy。
@@ -451,6 +465,8 @@ func (updater *Updater) install(selected Package, packagePath string) {
 	err := updater.options.Installer.Install(updater.baseCtx, packagePath, selected.Release)
 	if err == nil {
 		updater.apply(func(status *Status) {
+			status.InstallResultMessage = ""
+			status.IsInstallResultFailed = false
 			status.Message = "更新已安装，DeskLink 即将重启"
 		})
 
@@ -501,7 +517,7 @@ func (updater *Updater) failUpdate(selected Package, prefix string, err error) {
 	})
 }
 
-// reconcilePending 启动时核对上次的安装记录：版本已变为目标版本提示成功，否则提示未完成。
+// reconcilePending 启动时核对上次的安装记录：版本已变为目标版本提示成功，否则提示未完成，结果存入独立字段。
 func (updater *Updater) reconcilePending() {
 	pending, isFound, err := updater.options.Store.LoadPending()
 	if err != nil {
@@ -522,12 +538,13 @@ func (updater *Updater) reconcilePending() {
 	current, currentErr := ParseVersion(updater.options.CurrentVersion)
 
 	if targetErr == nil && currentErr == nil && CompareVersions(current, target) >= 0 {
-		updater.status.Message = "已更新到 " + updater.options.CurrentVersion
+		updater.status.InstallResultMessage = "已更新到 " + updater.options.CurrentVersion
 
 		return
 	}
 
-	updater.status.ErrorMessage = "上次更新到 " + pending.TargetVersion + " 没有完成，已保留当前版本，请到 " +
+	updater.status.IsInstallResultFailed = true
+	updater.status.InstallResultMessage = "上次更新到 " + pending.TargetVersion + " 没有完成，已保留当前版本，请到 " +
 		DefaultReleasesPageURL + " 手动下载"
 }
 

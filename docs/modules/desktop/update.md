@@ -28,7 +28,7 @@
 | --- | --- |
 | Shell 标题栏右侧 | 已发现新版本且流程未结束（available、downloading、waiting-session、installing、failed）时显示"有新版本 {版本号}"，点击打开更新弹窗 |
 | 更新弹窗 `Shell/components/UpdateDialog` | 展示更新说明；available 时"下载并安装"调用 `StartUpdate`、"稍后"关闭弹窗；downloading 显示下载百分比；waiting-session 显示"会话结束后将自动安装更新"；failed 显示后端失败文案（含校验失败的"下载的更新文件校验失败，已删除，请稍后重试"）并提供"重试" |
-| 设置页 `Settings/components/UpdateSection` | 显示当前版本与上次检查时间；"立即检查"调用 `CheckUpdate`；"自动检查更新"开关调用 `SetAutoCheck`；检查失败显示后端原因；"会话中推迟安装"为固定开启，不可关闭 |
+| 设置页 `Settings/components/UpdateSection` | 显示当前版本与上次检查时间；"立即检查"调用 `CheckUpdate`；"自动检查更新"开关调用 `SetAutoCheck`；检查失败显示后端原因，没有检查错误时显示启动核对上次安装的结果提示 `installResultMessage`；"会话中推迟安装"为固定开启，不可关闭 |
 
 关闭弹窗不会取消下载与等待会话结束，流程在后台继续。
 

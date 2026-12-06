@@ -36,6 +36,8 @@ function buildStatus(changes: Partial<UpdateStatusRespVO> = {}): UpdateStatusRes
 		isAutoCheckEnabled: true,
 		message: "",
 		errorMessage: "",
+		installResultMessage: "",
+		isInstallResultFailed: false,
 		...changes,
 	};
 }

@@ -55,8 +55,8 @@
 | UPD-048 | P0 | 取消管理员授权回到可更新 | 安装器返回 ErrInstallCanceled | StartUpdate | 状态 available，提示已取消管理员授权；可再次更新；不退出 | 与预计一致 | Pass | TestInstallCancelReturnsToAvailable |
 | UPD-049 | P1 | 没有新版本时不能更新 | - | StartUpdate | 返回 ErrNoUpdate | 与预计一致 | Pass | TestStartUpdateRequiresAvailableUpdate |
 | UPD-050 | P0 | 同一时刻只有一个流程 | 下载被阻塞 | 重复 StartUpdate、CheckNow | 均返回 ErrBusy，下载器只被调用 1 次 | 与预计一致 | Pass | TestOnlyOneUpdateFlowRunsAtATime |
-| UPD-051 | P0 | 启动时确认上次更新成功 | 记录目标 1.1.0，当前 1.1.0 | New | 提示已更新到 1.1.0，记录被清除 | 与预计一致 | Pass | TestStartupReportsSuccessfulPreviousInstall |
-| UPD-052 | P0 | 启动时发现上次更新未完成 | 记录目标 1.1.0，当前 1.0.0 | New | errorMessage 含上次更新没有完成、已保留当前版本与 Releases 地址；只提示一次 | 与预计一致 | Pass | TestStartupReportsIncompletePreviousInstall |
+| UPD-051 | P0 | 启动时确认上次更新成功 | 记录目标 1.1.0，当前 1.1.0 | New | installResultMessage 为已更新到 1.1.0，isInstallResultFailed 为假，记录被清除 | 与预计一致 | Pass | TestStartupReportsSuccessfulPreviousInstall |
+| UPD-052 | P0 | 启动时发现上次更新未完成 | 记录目标 1.1.0，当前 1.0.0 | New | installResultMessage 含上次更新没有完成、已保留当前版本与 Releases 地址，isInstallResultFailed 为真；只提示一次 | 与预计一致 | Pass | TestStartupReportsIncompletePreviousInstall |
 | UPD-053 | P0 | Windows 静默安装 | - | WindowsInstaller.Install | 以 <安装包> --silent 运行 | 与预计一致 | Pass | TestWindowsInstallerRunsSetupInSilentMode |
 | UPD-054 | P0 | Windows 安装器失败 | 安装器退出码非 0（含拒绝 UAC） | WindowsInstaller.Install | 返回含运行安装器失败的错误 | 与预计一致 | Pass | TestWindowsInstallerReportsNonZeroExit |
 | UPD-055 | P0 | macOS 替换流程 | 假执行器，DMG 内有 DeskLink.app | MacInstaller.Install | 依次 hdiutil attach、osascript、hdiutil detach；脚本先 pause-watch 再替换并以 trap 登记 resume-watch；最后重新打开应用 | 与预计一致 | Pass | TestMacInstallerReplacesBundleAndRelaunches |
@@ -69,3 +69,5 @@
 | UPD-062 | P1 | 挂载失败 | hdiutil attach 失败 | Install | 返回含挂载的错误，只执行 1 条命令 | 与预计一致 | Pass | TestMacInstallerReportsAttachFailure |
 | UPD-063 | P1 | 下载前清理旧版本目录 | 下载目录里有 1.0.0 目录与名为 notes 的无关目录 | Download 1.4.0 | 1.0.0 被删除，notes 保留，1.4.0 存在 | 与预计一致 | Pass | TestDownloadRemovesOldVersionDirsButKeepsUnrelatedEntries |
 | UPD-064 | P0 | 退出链路调用 Close 不死锁 | QuitApp 内同步调用 updater.Close | StartUpdate 安装成功 | QuitApp 在独立协程运行，Close 在超时内返回 | 与预计一致 | Pass | TestInstallInvokesQuitAppWhileUpdaterStaysClosable |
+| UPD-065 | P0 | 安装结果提示不被首次自动检查清空 | 记录未完成或已成功，检查结果为有新版本或无新版本共 4 组 | New 后 Start 并完成首次检查 | installResultMessage 与 isInstallResultFailed 保持，errorMessage 为空 | 与预计一致 | Pass | TestInstallResultSurvivesStartupCheck |
+| UPD-066 | P1 | 安装结果提示的清除时机 | 记录未完成 | DismissInstallResult；另一实例检查后安装成功 | 关闭提示后为空；检查后仍在，安装成功后清除 | 与预计一致 | Pass | TestInstallResultIsClearedByDismissAndSuccessfulInstall |

@@ -36,6 +36,8 @@ export const updateState = reactive<UpdateViewState>({
 		isAutoCheckEnabled: true,
 		message: "",
 		errorMessage: "",
+		installResultMessage: "",
+		isInstallResultFailed: false,
 	},
 	isChecking: false,
 	actionError: "",

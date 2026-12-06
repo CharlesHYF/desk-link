@@ -38,6 +38,8 @@ function buildStatus(changes: Partial<UpdateStatusRespVO> = {}): UpdateStatusRes
 		isAutoCheckEnabled: true,
 		message: "",
 		errorMessage: "",
+		installResultMessage: "",
+		isInstallResultFailed: false,
 		...changes,
 	};
 }
@@ -358,6 +360,19 @@ describe("设置页更新区", () => {
 		await wrapper.find('[data-action="open-update"]').trigger("click");
 
 		expect(prototypeState.isUpdateDialogOpen).toBe(true);
+
+		wrapper.unmount();
+	});
+
+	it("没有检查错误时显示启动核对上次安装的结果提示", async () => {
+		setUpdateStatus(buildStatus({
+			installResultMessage: "上次更新到 1.1.0 没有完成，已保留当前版本",
+			isInstallResultFailed: true,
+		}));
+
+		const wrapper = await mountSection();
+
+		expect(wrapper.find('[data-test="update-desc"]').text()).toBe("上次更新到 1.1.0 没有完成，已保留当前版本");
 
 		wrapper.unmount();
 	});

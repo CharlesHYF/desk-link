@@ -724,7 +724,8 @@ func TestStartupReportsSuccessfulPreviousInstall(t *testing.T) {
 	})
 
 	status := fixture.updater.GetStatus()
-	assert.Equal(t, "已更新到 1.1.0", status.Message)
+	assert.Equal(t, "已更新到 1.1.0", status.InstallResultMessage)
+	assert.False(t, status.IsInstallResultFailed)
 	assert.Empty(t, status.ErrorMessage)
 	assert.Nil(t, fixture.store.getPending())
 }
@@ -735,8 +736,73 @@ func TestStartupReportsIncompletePreviousInstall(t *testing.T) {
 	})
 
 	status := fixture.updater.GetStatus()
-	assert.Contains(t, status.ErrorMessage, "上次更新到 1.1.0 没有完成")
-	assert.Contains(t, status.ErrorMessage, "已保留当前版本")
-	assert.Contains(t, status.ErrorMessage, DefaultReleasesPageURL)
+	assert.True(t, status.IsInstallResultFailed)
+	assert.Contains(t, status.InstallResultMessage, "上次更新到 1.1.0 没有完成")
+	assert.Contains(t, status.InstallResultMessage, "已保留当前版本")
+	assert.Contains(t, status.InstallResultMessage, DefaultReleasesPageURL)
 	assert.Nil(t, fixture.store.getPending(), "只提示一次")
+}
+
+func TestInstallResultSurvivesStartupCheck(t *testing.T) {
+	testCases := []struct {
+		name             string
+		pendingTarget    string
+		currentVersion   string
+		latestVersion    string
+		expectedState    State
+		expectedMessage  string
+		isFailedExpected bool
+	}{
+		{"未完成且有新版本", "1.1.0", "1.0.0", "1.2.0", StateAvailable, "上次更新到 1.1.0 没有完成", true},
+		{"未完成且无新版本", "1.1.0", "1.0.0", "1.0.0", StateIdle, "上次更新到 1.1.0 没有完成", true},
+		{"成功且有新版本", "1.1.0", "1.1.0", "1.2.0", StateAvailable, "已更新到 1.1.0", false},
+		{"成功且无新版本", "1.1.0", "1.1.0", "1.1.0", StateIdle, "已更新到 1.1.0", false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newUpdaterFixture(t, func(options *Options, fixture *updaterFixture) {
+				options.CurrentVersion = testCase.currentVersion
+				fixture.store.pending = &PendingInstall{TargetVersion: testCase.pendingTarget}
+				fixture.source.set(buildTestRelease(testCase.latestVersion, "DeskLink-Setup-"+testCase.latestVersion+"-windows-x64.exe", "SHA256SUMS"), nil)
+			})
+
+			fixture.updater.Start()
+			defer fixture.updater.Close()
+
+			waitUntil(t, "首次检查完成", func() bool {
+				return !fixture.updater.GetStatus().LastCheckedAt.IsZero()
+			})
+
+			status := fixture.updater.GetStatus()
+			assert.Equal(t, testCase.expectedState, status.State)
+			assert.Contains(t, status.InstallResultMessage, testCase.expectedMessage)
+			assert.Equal(t, testCase.isFailedExpected, status.IsInstallResultFailed)
+			assert.Empty(t, status.ErrorMessage)
+		})
+	}
+}
+
+func TestInstallResultIsClearedByDismissAndSuccessfulInstall(t *testing.T) {
+	fixture := newUpdaterFixture(t, func(_ *Options, fixture *updaterFixture) {
+		fixture.store.pending = &PendingInstall{TargetVersion: "1.1.0"}
+	})
+
+	fixture.updater.DismissInstallResult()
+
+	status := fixture.updater.GetStatus()
+	assert.Empty(t, status.InstallResultMessage)
+	assert.False(t, status.IsInstallResultFailed)
+
+	retryFixture := newUpdaterFixture(t, func(_ *Options, fixture *updaterFixture) {
+		fixture.store.pending = &PendingInstall{TargetVersion: "1.1.0"}
+	})
+
+	_, err := retryFixture.updater.CheckNow(context.Background())
+	require.NoError(t, err)
+	assert.NotEmpty(t, retryFixture.updater.GetStatus().InstallResultMessage)
+
+	require.NoError(t, retryFixture.updater.StartUpdate())
+	waitUntil(t, "安装完成", func() bool { return len(retryFixture.installer.installedPaths()) == 1 })
+	waitUntil(t, "提示被清除", func() bool { return retryFixture.updater.GetStatus().InstallResultMessage == "" })
 }

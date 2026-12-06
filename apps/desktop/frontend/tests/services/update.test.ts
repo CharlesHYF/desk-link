@@ -38,6 +38,8 @@ const AVAILABLE_STATUS: UpdateStatusRespVO = {
 	isAutoCheckEnabled: true,
 	message: "有新版本 1.1.0",
 	errorMessage: "",
+	installResultMessage: "",
+	isInstallResultFailed: false,
 };
 
 beforeEach(() => {

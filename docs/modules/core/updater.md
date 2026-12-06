@@ -64,10 +64,10 @@
 | 下载地址 | 必须是 https，除非 `Downloader.IsInsecureAllowed` 为真（仅测试使用） |
 
 ## 返回
-`Status` 字段：`state`、`currentVersion`、`latestVersion`、`releaseNotes`、`releaseUrl`、`downloadedBytes`、`totalBytes`、`lastCheckedAt`、`isAutoCheckEnabled`、`message`、`errorMessage`。`message` 是可直接展示的中文提示。
+`Status` 字段：`state`、`currentVersion`、`latestVersion`、`releaseNotes`、`releaseUrl`、`downloadedBytes`、`totalBytes`、`lastCheckedAt`、`isAutoCheckEnabled`、`message`、`errorMessage`、`installResultMessage`、`isInstallResultFailed`。`message` 是可直接展示的中文提示；`installResultMessage` 是启动核对上次安装得到的结果提示，与检查状态分开存放。
 
 ## 业务规则
-1. 启动时先读取"待确认的安装"记录：记录的目标版本等于当前版本，提示"已更新到 {版本}"；不等于，提示"上次更新到 {版本} 没有完成，已保留当前版本，请到 Releases 手动下载"；之后清除记录。
+1. 启动时先读取"待确认的安装"记录：记录的目标版本等于当前版本，提示"已更新到 {版本}"；不等于，提示"上次更新到 {版本} 没有完成，已保留当前版本，请到 Releases 手动下载"；之后清除记录。结果写入 `installResultMessage`（未完成时 `isInstallResultFailed` 为真），检查、下载等流程不修改它，只在 `DismissInstallResult` 或下一次安装成功时清除。
 2. 自动检查关闭时，启动与定时都不检查；`CheckNow` 不受影响。
 3. 检查失败（网络、限流、缺少本平台安装包或校验文件）只更新 `errorMessage`，状态回到 idle，不弹出新版本提示。Release 不存在（404）视为没有新版本。
 4. 只有 `available` 状态（或检查后仍可用的 `failed`）才能 `StartUpdate`；同一时刻只有一个下载或安装流程，重复调用返回 `ErrBusy`。

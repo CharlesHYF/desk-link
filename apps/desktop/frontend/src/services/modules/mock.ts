@@ -850,6 +850,8 @@ export function createMockUpdateDataSource(currentVersion: string): UpdateDataSo
 		isAutoCheckEnabled: true,
 		message: "",
 		errorMessage: "",
+		installResultMessage: "",
+		isInstallResultFailed: false,
 	};
 
 	/**

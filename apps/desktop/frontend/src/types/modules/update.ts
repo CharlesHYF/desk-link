@@ -18,6 +18,8 @@ export interface UpdateStatusRespVO {
 	isAutoCheckEnabled: boolean;
 	message: string;
 	errorMessage: string;
+	installResultMessage: string;
+	isInstallResultFailed: boolean;
 }
 
 export type UpdateStatusHandler = (status: UpdateStatusRespVO) => void;
