@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-3",
+ "verified_sha": "5b17cb08fc4c3e2b531f57105167bcd84e2c5a53",
+ "base_sha": "ee8ad886f7d64278c28b87aaf4c765e477d85ee7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:c4d18b31-fc54-4cc7-8b1a-d5db367bd725",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:R1-3:5b17cb08fc4c",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "3b5834372b31da7b1cd672062d0f136c51587c661c2af5e8cfd2af6de9117f12",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-427356401/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff ee8ad886f7d64278c28b87aaf4c765e477d85ee7..5b17cb08fc4c3e2b531f57105167bcd84e2c5a53",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a9f4acc2e14a38af206a9b582f4d262cd1b1050c392a5a071212f0c2a1e7e148",
+   "output_tail": " ```\n \n - 本包是纯 Go，不引用 tailscale 相关包，desktop 可以直接引用。\n-- 本包只生成内容与读写 DeskLink 自己的文件，不执行 launchctl load 或提权复制，部署动作由 desktop 与 host-service 完成。\n+- 本包只生成内容与读写 DeskLink 自己的文件，不执行 launchctl load 或提权复制，desktop 只通过 osascript 以管理员权限调用 desk-link install，复制文件、写 plist 与 launchctl 加载由 host-service 完成。\n - 版本号来自同级包 `packages/core/version`，`Makefile` 的 build 目标用 `-ldflags \"-X .../version.Version=$(VERSION)\"` 注入，`VERSION` 缺省取 `git describe --tags --always --dirty`，取不到为 `0.0.0-dev`。\n \n ## 常量与错误"
+  },
+  {
+   "cmd": "grep -rnoE 'macdeploy\\.[A-Za-z]+' apps/desktop apps/host-service | sort -u",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "286ecbe1d665dc693ff17a2368e8746807ef8616ef4dde467a6f3148ce2e4197",
+   "output_tail": "apps/host-service/internal/deploy/pause.go:15:macdeploy.Layout\napps/host-service/internal/deploy/pause.go:16:macdeploy.WritePauseMarker\napps/host-service/internal/deploy/pause.go:25:macdeploy.Layout\napps/host-service/internal/deploy/pause.go:26:macdeploy.RemovePauseMarker\napps/host-service/internal/deploy/pause_test.go:17:macdeploy.Layout\napps/host-service/internal/deploy/pause_test.go:20:macdeploy.NewLayout\napps/host-service/internal/deploy/pause_test.go:32:macdeploy.IsWatchPaused\napps/host-service/internal/deploy/pause_test.go:36:macdeploy.IsWatchPaused"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b66abe8b914ab6f135d2c83301575b4b7b0812ab89a37eeebb64a6de12eb4684",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1081744712/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "43d0b35da2cbf7dc0b0ee3e3f6c955c05bb73ae6b819055bfe47032227a4fcf1",
+   "output_tail": "test_ascii_block_is_ascii (verify_probe.test_probe_verify.ProbeVerifyTest.test_ascii_block_is_ascii) ... ok\ntest_desktop_does_not_list_write_functions (verify_probe.test_probe_verify.ProbeVerifyTest.test_desktop_does_not_list_write_functions) ... ok\ntest_related_line_matches_callers (verify_probe.test_probe_verify.ProbeVerifyTest.test_related_line_matches_callers) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.023s\n\nOK"
+  },
+  {
+   "cmd": "make lint",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f521e4ecb5dff5cdb0f129115b7a75e7c7d8b002cddb467f1d70f06cbafb0feb",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "git diff --name-only ee8ad886f7d64278c28b87aaf4c765e477d85ee7..5b17cb08fc4c3e2b531f57105167bcd84e2c5a53",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8b30a2e917f5e2b6ababd636dbbbcda0837fbdca17e95c3750bc6b37077d7dc4",
+   "output_tail": "docs/modules/core/macdeploy.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/macdeploy.md",
+   "line": 6,
+   "description": "子任务说明要求把 ReadInstallRecord 列为 internal/cleanup 的调用，但实际代码里 cleanup 并不调用它。文档按真实 grep 结果写成 cleanup 只调用 ValidateOwnedPath、IsServiceNotLoaded，这是对的，不应该照子任务说明去改。说明里还漏了 internal/deploy 在 install.go:315 调用的 ValidateOwnedPath，文档已正确补上。这里记下这些偏差，供后续核对。",
+   "evidence": "grep -rnoE 'macdeploy\\.[A-Za-z]+' apps/desktop apps/host-service | sort -u：cleanup 非测试文件只有 steps.go:123 IsServiceNotLoaded 和 steps.go:142 ValidateOwnedPath，没有 ReadInstallRecord；deploy/install.go:315 有 ValidateOwnedPath"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/macdeploy.md",
+   "line": 6,
+   "description": "关联服务行和总览图都没有列出以下调用：desktop 的 ExecRunner（service.go:48）、host-service internal/daemon 的 NewLayout/ExecRunner（options.go:72/91）、deploy/command.go 的 NewLayout/ExecRunner。这些都是构造类辅助函数，验收点只要求已列出的名字存在且调用方对得上，所以不算 blocking。",
+   "evidence": "grep 输出包含 apps/host-service/internal/daemon/options.go:72:macdeploy.NewLayout、apps/desktop/internal/setup/service.go:48:macdeploy.ExecRunner"
+  }
+ ],
+ "created_at": "2026-12-06T07:04:35Z"
+}
