@@ -119,6 +119,17 @@ describe("本机服务客户端", () => {
 		expect(snapshot.localMachine.name).toBe("mock");
 	});
 
+	it("本机卡片的局域网 IP 取接口返回的第一个地址", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+			temporaryCode: "999000",
+			lanIps: ["192.168.8.167", "fd2d:94e5:7429:0:c84:595c:7e43:813b", "240e:3b5:d07d:9f0:1c94:eecb:e312:b5ee"],
+		})));
+
+		const snapshot = await createLocalDeskDataSource(baseSource).loadSnapshot();
+
+		expect(snapshot.localMachine.lanIp).toBe("192.168.8.167");
+	});
+
 	it("刷新、设置、清除与确认开关调用对应接口并带上请求体", async () => {
 		const fetchMock = vi.fn(async (url: string) => Response.json(url.endsWith("RefreshConnectCode") ? { temporaryCode: "777888" } : {}));
 

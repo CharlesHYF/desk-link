@@ -74,7 +74,7 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话；没有会话时返回 `NotFound` |
 | ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
 
-| GetConnectCodeInfo | 一元 | 无 | temporary_code、has_fixed_password、is_confirm_required、is_suspended、lan_ips | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地与 100.64.0.0/10 地址 |
+| GetConnectCodeInfo | 一元 | 无 | temporary_code、has_fixed_password、is_confirm_required、is_suspended、lan_ips | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地、100.64.0.0/10 与 fd7a:115c:a1e0::/48 地址，按私网 IPv4（192.168、10、172.16）、其他 IPv4、ULA、其他 IPv6 排序，界面只取第一个 |
 | RefreshConnectCode | 一元 | 无 | temporary_code | 手动刷新临时连接码 |
 | SetFixedPassword | 一元 | password | 空 | 设置或修改固定密码，不满足 8 到 64 位且含字母与数字时返回 `InvalidArgument` |
 | ClearFixedPassword | 一元 | 无 | 空 | 清除固定密码 |

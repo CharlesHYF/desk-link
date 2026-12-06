@@ -36,7 +36,11 @@
 | CC-030 | P0 | 未接入管理器返回未实现 | 未调用 WithConnectCodes | 全部连接码方法 | Unimplemented | 与预计一致 | Pass | TestConnectCodeRpcsReturnUnimplementedWithoutManager |
 | CC-031 | P0 | 订阅并响应本机确认 | 真实管理器 | 触发确认，WatchConnectRequests，RespondConnectRequest | 收到请求与结束事件，连接通过 | 与预计一致 | Pass | TestWatchConnectRequestsAndRespond |
 | CC-032 | P1 | 响应不存在的确认请求 | 无 | RespondConnectRequest("none") | NotFound | 与预计一致 | Pass | TestRespondUnknownConnectRequestReturnsNotFound |
-| CC-033 | P1 | 局域网 IP 过滤 | 无 | 回环、链路本地、100.64.0.0/10、私网地址 | 前三类被排除，私网地址保留 | 与预计一致 | Pass | TestIsExcludedLanIP |
+| CC-033 | P1 | 局域网 IP 过滤 | 无 | 回环、链路本地、100.64.0.0/10、fd7a:115c:a1e0::/48、私网地址、普通 ULA | 前四类被排除，私网与普通 ULA 保留 | 与预计一致 | Pass | TestIsExcludedLanIP |
+| CC-049 | P0 | 双栈网络局域网 IP 排序 | 无 | 多个全局 IPv6、ULA、Tailscale IPv6、Tailscale IPv4、回环、链路本地、192.168 IPv4 | 第一个是私网 IPv4，Tailscale 与回环等被排除，其后为 ULA 再到全局 IPv6 | 与预计一致 | Pass | TestSortLanIPsPutsPrivateIPv4FirstOnDualStack |
+| CC-050 | P1 | IPv4 网段排序与去重 | 无 | 公网 IPv4、172.16、10、重复的 192.168 | 顺序为 192.168、10、172.16、其他 IPv4，重复地址只保留一个 | 与预计一致 | Pass | TestSortLanIPsOrdersIPv4ByRange |
+| CC-051 | P2 | 全部地址被排除 | 无 | 仅回环、链路本地、Tailscale 地址 | 返回空列表 | 与预计一致 | Pass | TestSortLanIPsReturnsEmptyWhenAllExcluded |
+| CC-052 | P0 | 前端本机卡片取第一个局域网 IP | 接口返回多个地址 | 加载快照 | lanIp 为列表第一个地址 | 与预计一致 | Pass | local.test.ts：本机卡片的局域网 IP 取接口返回的第一个地址 |
 | CC-034 | P0 | 代理附加令牌并去掉 Origin | 假本机服务带 Guard | POST /api/local/desklink.v1.LocalService/GetConnectCodeInfo，带 Origin 与伪造令牌 | 转发到去掉前缀的路径，Guard 放行，返回响应体 | 与预计一致 | Pass | TestForwardsLocalServiceRequestWithTokenAndWithoutOrigin |
 | CC-035 | P0 | 代理只转发 LocalService | 无 | ConnectionService 路径、其他路径、含 .. 的路径 | 403 | 与预计一致 | Pass | TestRejectsServicesOtherThanLocalService 等三个用例 |
 | CC-036 | P1 | 代理异常与回落 | 无发现文件 / 服务已停 / 静态路径 | 请求 | 分别为 503、502，静态路径交给静态资源处理器 | 与预计一致 | Pass | TestReturnsUnavailableWhenServiceNotRunning 等 |

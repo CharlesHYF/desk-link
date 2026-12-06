@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
+	"sort"
 
 	"connectrpc.com/connect"
 
@@ -171,7 +173,7 @@ func newConnectCodeUnimplemented() error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("连接码功能尚未启用"))
 }
 
-// listLanIPs 获取本机网卡上的局域网 IP，跳过回环、链路本地与 tailnet 的 CGNAT 网段，读取失败时返回空列表。
+// listLanIPs 获取本机网卡上的局域网 IP，排除回环、链路本地与 Tailscale 网段，读取失败时返回空列表。
 func listLanIPs() []string {
 	addresses, err := net.InterfaceAddrs()
 
@@ -179,7 +181,7 @@ func listLanIPs() []string {
 		return nil
 	}
 
-	var lanIPs []string
+	var candidates []net.IP
 
 	for _, address := range addresses {
 		network, isNetwork := address.(*net.IPNet)
@@ -188,20 +190,96 @@ func listLanIPs() []string {
 			continue
 		}
 
-		if isExcludedLanIP(network.IP) {
+		candidates = append(candidates, network.IP)
+	}
+
+	return sortLanIPs(candidates)
+}
+
+// sortLanIPs 过滤不适合展示的地址并去重，按私网 IPv4、其他 IPv4、IPv6 的优先级稳定排序，界面只取第一个。
+func sortLanIPs(candidates []net.IP) []string {
+	var kept []net.IP
+
+	seen := make(map[string]bool)
+
+	for _, candidate := range candidates {
+		if isExcludedLanIP(candidate) {
 			continue
 		}
 
-		lanIPs = append(lanIPs, network.IP.String())
+		text := candidate.String()
+
+		if seen[text] {
+			continue
+		}
+
+		seen[text] = true
+		kept = append(kept, candidate)
+	}
+
+	sort.SliceStable(kept, func(left int, right int) bool {
+		return rankLanIP(kept[left]) < rankLanIP(kept[right])
+	})
+
+	lanIPs := make([]string, 0, len(kept))
+
+	for _, address := range kept {
+		lanIPs = append(lanIPs, address.String())
 	}
 
 	return lanIPs
 }
 
-// tailnetRange 是 Tailscale 使用的 CGNAT 网段，不属于局域网地址。
-var tailnetRange = &net.IPNet{
-	IP:   net.IPv4(100, 64, 0, 0),
-	Mask: net.CIDRMask(10, 32),
+// 局域网地址排序优先级，数值越小越靠前。
+const (
+	rankPrivate192 = iota
+	rankPrivate10
+	rankPrivate172
+	rankOtherIPv4
+	rankUniqueLocalIPv6
+	rankOtherIPv6
+)
+
+var (
+	// 手动输入 IP 的场景以 IPv4 为主，私网网段按常见家庭与办公网络的普及程度排序。
+	private192Range = netip.MustParsePrefix("192.168.0.0/16")
+	private10Range  = netip.MustParsePrefix("10.0.0.0/8")
+	private172Range = netip.MustParsePrefix("172.16.0.0/12")
+
+	// uniqueLocalRange 是 IPv6 唯一本地地址网段。
+	uniqueLocalRange = netip.MustParsePrefix("fc00::/7")
+
+	// tailnetRanges 是 Tailscale 使用的 CGNAT 网段与 IPv6 ULA 网段，不属于局域网地址。
+	tailnetRanges = []netip.Prefix{
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("fd7a:115c:a1e0::/48"),
+	}
+)
+
+// rankLanIP 计算地址的排序优先级。
+func rankLanIP(address net.IP) int {
+	parsed, isValid := netip.AddrFromSlice(address)
+
+	if !isValid {
+		return rankOtherIPv6
+	}
+
+	parsed = parsed.Unmap()
+
+	switch {
+	case private192Range.Contains(parsed):
+		return rankPrivate192
+	case private10Range.Contains(parsed):
+		return rankPrivate10
+	case private172Range.Contains(parsed):
+		return rankPrivate172
+	case parsed.Is4():
+		return rankOtherIPv4
+	case uniqueLocalRange.Contains(parsed):
+		return rankUniqueLocalIPv6
+	}
+
+	return rankOtherIPv6
 }
 
 // isExcludedLanIP 判断地址是否不应作为局域网 IP 展示。
@@ -210,5 +288,19 @@ func isExcludedLanIP(address net.IP) bool {
 		return true
 	}
 
-	return tailnetRange.Contains(address)
+	parsed, isValid := netip.AddrFromSlice(address)
+
+	if !isValid {
+		return true
+	}
+
+	parsed = parsed.Unmap()
+
+	for _, tailnetRange := range tailnetRanges {
+		if tailnetRange.Contains(parsed) {
+			return true
+		}
+	}
+
+	return false
 }
