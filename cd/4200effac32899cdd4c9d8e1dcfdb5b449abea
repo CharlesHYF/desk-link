@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "cd4200effac32899cdd4c9d8e1dcfdb5b449abea",
+ "base_sha": "47a799dec780dca1df4b18220493c1f65cbdab3e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:b000aeea-a50b-408d-af3c-df26f1591046",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T5:cd4200effac3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f806e4f93a02791e30a292be1b8724562573484b7cb1a3ae9a5c0efd441fb750",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3203293492/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 47a799dec780dca1df4b18220493c1f65cbdab3e..cd4200effac32899cdd4c9d8e1dcfdb5b449abea",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "885f6ad0c020a0dcd0b03e49429b3ac30919907cf7f271d3e326b7727269f72b",
+   "output_tail": " apps/desktop/frontend/src/views/Shell/index.vue    |  49 +-\n apps/desktop/frontend/tests/services/wails.test.ts | 252 ++++++++\n apps/desktop/frontend/tests/store/setup.test.ts    | 265 +++++++++\n .../frontend/tests/views/onboarding.test.ts        | 658 +++++++++++++++++++++\n docs/modules/desktop/overview.md                   |  62 +-\n docs/notes.md                                      |  16 +\n test_cases/desktop/unit/frontend_test_cases.md     |  17 +\n 24 files changed, 2343 insertions(+), 225 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "07a4bbd1235d46180952d8034868963d2b2c8d3d56b1e54dbcdd0e7732ce4d16",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1003461009/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4aa6ad941877098abddc0ac390881feb15413dc495bb3050106b1d4e7b67342f",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "17415ba5fe5b748ec8e6c5f05511d484a0cc4e415dca65ae880323fa2762544e",
+   "output_tail": " ✓ ../../../verify_probe/probe.probe.ts > probe > PROBE_deploy_query_fail_on_macos_shows_windows_text: 部署查询失败时 macOS 权限页显示 Windows 文案 10ms\n ✓ ../../../verify_probe/probe.probe.ts > probe > PROBE_reauth_later_closes_on_ack_failure: 确认重新授权失败时弹窗仍关闭且不显示错误 10ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n   Start at  10:21:37\n   Duration  1.67s (transform 1.09s, setup 5ms, collect 1.37s, tests 47ms, environment 122ms, prepare 31ms)\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 306,
+   "description": "启动检查用 Promise.all 同时等待 loadDeployStatus 和 refreshPermissionStatus，没有任何超时。Go 侧 macdeploy runner 用的 exec.CommandContext 也没有设截止时间。只要其中一个绑定调用卡住，启动检查就一直完成不了：权限查询早已返回 isReauthRequired=true，重新授权弹窗也被拖着显示不出来。子任务要求启动检查在 10 秒内完成（验收 5），但实现里没有任何机制保证这一点。overview.md 写的'远小于验收要求的 10 秒'也没有实测依据。",
+   "evidence": "PROBE_startup_check_hangs_past_10s：getDeployStatus 一直不返回，getPermissionStatus 返回 isReauthRequired=true，推进假计时器 15000ms 后 setupState.isReauthOpen 仍为 false，路由停在 devices。用例通过（缺陷已复现）。grep WithTimeout packages/core/macdeploy apps/desktop/internal/setup 无结果，只有 runner.go:41 的 exec.CommandContext(ctx, ...)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 616,
+   "description": "isMacos 由 deployStatus.state !== 'unsupported' 推出，而 setupState.deployStatus 的初始值就是 unsupported。在 macOS 上 GetDeployStatus 返回错误时（T4 文档写明读取可执行文件路径失败、检查路径失败都会返回错误），状态停在 unsupported：部署步骤被隐藏，启动检查不跳转，权限页显示'Windows 无需额外授权'，即使权限实际是 missing 也看不到授权项。",
+   "evidence": "PROBE_deploy_query_fail_on_macos_shows_windows_text：getDeployStatus 拒绝、getPermissionStatus 返回两项 missing，进入权限页后页面文本含'Windows 无需额外授权'，且 grant-screen 按钮不存在。用例通过"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/components/ReauthDialog/index.vue",
+   "line": 102,
+   "description": "点'稍后'时，acknowledgeReauth 失败（例如状态文件写入失败）也会关闭弹窗。弹窗不显示 permissionError，用户看不到失败；后端基线没写入，下次启动还会再弹。",
+   "evidence": "PROBE_reauth_later_closes_on_ack_failure：acknowledgeReauth 拒绝'状态文件写入失败'后，permissionError 已记录、isReauthRequired 仍为 true，但 isReauthOpen 为 false，页面文本里没有这条错误。用例通过"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/setup.ts",
+   "line": 82,
+   "description": "loadDeployStatus 成功时不清除之前写入的 deployError，refreshPermissionStatus 成功时会清除 permissionError，两者不一致。引导页 continueDeploy 要求 state 为 ready 且 deployError 为空才前进；state 已经是 ready 时又不会走 runDeploy 去清错误。所以只要残留一条旧错误，部署页就会卡住无法前进。",
+   "evidence": "代码阅读：setup.ts:82-88 的 try 分支没有 setupState.deployError = \"\"；Onboarding/index.vue continueDeploy 在 state === 'ready' 时跳过 runDeploy，前进又要求 deployError === ''"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 80,
+   "description": "模板排版不符合 AGENTS.md 第 5 节'同一父元素下相邻子元素之间空一行'：welcome 与 deploy 两个 section 之间没有空行（80/81 行），permission 与 login 两个 section 之间却有两个空行（310-311 行）。scripts/check.sh 没有拦截。",
+   "evidence": "grep -n '</section>' -A2：80:</section> 后紧接 81:<section；309:</section> 后是 310、311 两个空行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/index.ts",
+   "line": 28,
+   "description": "子任务说明要求按 window._wails 是否存在来检测 Wails 环境，实现另外把 window.webkit.messageHandlers.external 和 window.chrome.webview 也当作 Wails 环境。依据已写进 docs/notes.md 和 overview.md，但这超出了方案约定。只要是带这类 WebView 通道的宿主（非 Wails 的 WKWebView、Edge WebView2 内嵌页），都会走真实绑定调用。",
+   "evidence": "services/index.ts:28-38；docs/notes.md 新增'Wails 运行环境检测时机'记录；wails.test.ts 用例'存在 WebView 消息通道但尚无 window._wails 时选择 Wails 实现'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 1,
+   "description": "本任务有 4 个提交（feat、fix、test、merge），按 AGENTS.md 8.1，任务交付时应整理为 1 个 commit，合并前需要压缩。提交里没有 AI 联合署名。",
+   "evidence": "git log 47a799d..cd4200e：f8c5db5、21b5361、a1a0592、cd4200e；在提交信息里 grep co-authored/claude/anthropic 无匹配"
+  }
+ ],
+ "created_at": "2026-12-06T02:21:39Z"
+}
