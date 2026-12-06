@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "e4f926198f81b1c453a27a7027f2ab3ea86dcc16",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a17045da-d0e2-4d3b-8ca0-01f431471692",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T5:e4f926198f81",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7f65918e54fb7f806bc92146e73cc3e3ac36f1fc74b046554f26829ab6897cb9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3828091883/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 1704708bef6e50d9ab4c627428c1630bf3be187d..e4f926198f81b1c453a27a7027f2ab3ea86dcc16",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7f1f0544ed93598b5d66da831805f9a258309aa767145eda6e85df61cc43c7be",
+   "output_tail": "+| P-03 | 中继提示条件由 true 变 false | 提示区外层容器移除 `is-open`，提示文字仍在 DOM 中 | `tests/components/deskQualityPicker.test.ts` |\n+| P-04 | 中继提示自身容器 | 随 `relayLimited` 切换 `is-open` 与 `aria-hidden`，收起后文字保留 | `tests/components/deskQualityPicker.test.ts` |\n+| P-05 | compact 模式预设态切到自定义 | 详情行容器由收起变为带 `is-open` | `tests/components/deskQualityPicker.test.ts` |\n+\n+## 复现测试先失败的记录\n+- S-01 在修复前失败：`.shell__titlebar: expected true to be false`。\n+- P-03 在修复前失败：`expected '' to contain '中继连接'`，提示节点已被 `v-if` 卸载。\n+- P-02 在修复前已通过，说明详情行路径本身没有被 `v-if` 卸载；该用例作为防回退用例保留。jsdom 不执行 CSS 过渡，过渡视觉效果需在浏览器开发模式人工确认。"
+  },
+  {
+   "cmd": "make ci-local 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2997faaad506e0406cc2dda34988f73f2fab4ea5ef2547b4c8233027d08a1cec",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2900729644/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make verify > /tmp/t5verify.log 2>&1; echo \"exit=$?\"; grep -v \"ld: warning\" /tmp/t5verify.log | tail -25",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "76d3ce4fbd48cdc5366f5a4a99cd0626ed33bc7c7b1c66a8e3242316a71678ef",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 89.8% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t(cached)\tcoverage: 89.1% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "grep -n \"规范\\|检查\\|OK\\|FAIL\\|fail\" /tmp/t5verify.log | head -30; make lint-all > /tmp/t5lint.log 2>&1; echo \"exit=$?\"; tail -30 /tmp/t5lint.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "32dfef148c53d6bb2afff83988c7ad1a42c67b6de3c521055f734769dd096604",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "mkdir -p /tmp/t5old-run/apps/desktop/frontend/tests/components && cp apps/desktop/frontend/tests/components/deskQualityPicker.test.ts /tmp/t5old-run/apps/desktop/frontend/tests/components/ && ln -s \"$PWD/apps/desktop/frontend/node_modules\" /tmp/t5old-run/apps/desktop/frontend/node_modules && cd /tmp/t5old-run/apps/desktop/frontend && npx vitest run tests/views/shell.test.ts tests/components/deskQualityPicker.test.ts 2>&1 | grep -E \"✓|×|FAIL|Tests |expected\" | head -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd apps/desktop/frontend && npx vite --port 5191 --strictPort > /tmp/t5vite-new.log 2>&1 &) ; (cd /tmp/t5old-run/apps/desktop/frontend && npx vite --port 5192 --strictPort > /tmp/t5vite-old.log 2>&1 &) ; sleep 4; node /tmp/t5probe/probe_collapse.mjs http://localhost:5191 && node /tmp/t5probe/probe_collapse.mjs http://localhost:5192 && node /tmp/t5probe/probe_gutter.mjs http://localhost:5191 && node /tmp/t5probe/probe_notes_gap.mjs http://localhost:5191; probe_exit=$?; pkill -f \"vite --port 519[12]\"; exit $probe_exit",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 220,
+   "description": "The shell no longer draws the simulated frame, but it still doesn't fill the native window's content area. overlay.css:1-3 sets `html { scrollbar-gutter: stable }` globally. In engines with classic (non-overlay) scrollbars, such as Chromium and WebView2 on Windows where the installer runs, this reserves a ~15px strip on the right of every layout, painted with the stage background `--desk-stage-bg`. Before this change the simulated window sat centered on a padded stage, so the strip blended in. Now that the content is full-bleed, the strip shows as a gap. This misses the task requirement that the UI fill the native window's content area. Fix it in `desk-app.css` by resetting the root `scrollbar-gutter` to auto, or by setting the shell to fixed full-viewport positioning, and add a test that covers it.",
+   "evidence": "/tmp/t5probe/probe_shell.mjs on a 1200x780 viewport: on the /devices, /stream/office-pc, /installer and /settings/quality routes, .shell__window rect width = 1185 (innerWidth 1200), radius 0px, shadow none, hasTitlebar false. In /tmp/t5probe/probe_gutter.mjs, computed html scrollbarGutter='stable', .shell__window width 1185; after injecting `html{scrollbar-gutter:auto}` the width becomes 1200. Screenshot /tmp/t5probe/shot_installer.png shows a gray strip on the right edge."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/components/deskQualityPicker.test.ts",
+   "line": 81,
+   "description": "Acceptance point 2 requires the detail-row repro test to fail first and pass after the fix. This test already passed on the pre-fix code, so the fail-first step is not met. The real-browser probe shows the detail row already animated on collapse before the fix, so the bug isn't on this path, and the regression doc says so honestly. Still, Q-02 in the doc is listed as a problem while its root-cause column says 'the behavior is correct'. Q-02 should be marked as not reproduced / a regression guard only, not presented as a bug.",
+   "evidence": "Running the new tests on pre-fix code (/tmp/t5old-run): ✓ 'compact 模式从自定义切回预设时详情行移除 is-open 且内容节点保留在 DOM 中'. The probe_collapse detail custom->preset height sequence is identical in old and new code: [227,227,161,111,77,53,37,26,18,12,8,5,3,2,1,1,0...]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 505,
+   "description": "`.quality__notes .desk-expand + .desk-expand .desk-expand__content { padding-top: 8px }` ignores whether the first hint is expanded. When there is no relay hint and only the privacy virtual-display hint shows, the privacy hint still gets 8px of extra top spacing. Before the fix, the single child had no gap.",
+   "evidence": "probe_notes_gap.mjs (relay=false, isPrivacyOn=true): {\"notesTop\":157,\"privacyAlertTop\":165,\"privacyPaddingTop\":\"8px\"}"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/shell.test.ts",
+   "line": 114,
+   "description": "The test title says '被控提示条在 main 与 bare 布局展开', but it only asserts main and installer. The bare layout's banner behavior isn't covered, so the title overstates the coverage.",
+   "evidence": "Lines 114-127 only mount /main and /installer, never /bare"
+  }
+ ],
+ "created_at": "2026-12-06T11:19:48Z"
+}
