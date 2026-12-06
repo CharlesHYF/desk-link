@@ -194,6 +194,14 @@
 ## 命令执行
 `CommandRunner` 接口的 exec 实现 `ExecRunner`：非零退出返回 `*ExitError`（含命令名、退出码、stderr 前 256 字节摘要），其他失败的错误信息同样带 stderr 摘要。
 
+`IsServiceNotLoaded(err error) bool` 判断 `launchctl bootout` 的错误是否表示服务未加载，deploy 与 cleanup 共用这一条规则：
+
+| 条件 | 结果 |
+| --- | --- |
+| 错误链中有 `*ExitError` 且退出码为 3、5 或 113 | true |
+| `*ExitError` 的 stderr 含 Could not find 或 No such process | true |
+| 其他 `*ExitError`、非 `*ExitError` 的错误、nil | false |
+
 ## 安装记录
 ### 功能描述
 部署时保存 DeskLink.app 的路径与版本，服务据此监视应用包。文件为 `install.json`，权限 0644。

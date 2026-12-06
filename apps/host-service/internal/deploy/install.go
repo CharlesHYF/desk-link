@@ -34,15 +34,6 @@ const (
 	// sunshinePayloadRelativePath 是 Sunshine 程序目录在应用包内的相对路径。
 	sunshinePayloadRelativePath = "Contents/Resources/sunshine"
 
-	// launchctlNoSuchProcessExitCode 是 launchctl 报告服务不存在的退出码之一。
-	launchctlNoSuchProcessExitCode = 3
-
-	// launchctlIOErrorExitCode 是旧版 macOS 对未加载服务执行 bootout 时返回的退出码。
-	launchctlIOErrorExitCode = 5
-
-	// launchctlServiceNotFoundExitCode 是 launchctl 报告找不到服务的退出码。
-	launchctlServiceNotFoundExitCode = 113
-
 	// helperFileMode 是服务程序的权限。
 	helperFileMode = 0o755
 
@@ -295,7 +286,7 @@ func (current *installer) bootoutServices(ctx context.Context) error {
 
 	for _, label := range labels {
 		_, err := current.runner.Run(ctx, "launchctl", "bootout", "system/"+label)
-		if err == nil || isServiceNotLoaded(err) {
+		if err == nil || macdeploy.IsServiceNotLoaded(err) {
 			continue
 		}
 
@@ -572,19 +563,4 @@ func checkPathPresent(path string) (bool, error) {
 	}
 
 	return false, err
-}
-
-// isServiceNotLoaded 判断 launchctl 的错误是否表示服务未加载。
-func isServiceNotLoaded(err error) bool {
-	var exitError *macdeploy.ExitError
-	if !errors.As(err, &exitError) {
-		return false
-	}
-
-	switch exitError.ExitCode {
-	case launchctlNoSuchProcessExitCode, launchctlIOErrorExitCode, launchctlServiceNotFoundExitCode:
-		return true
-	}
-
-	return strings.Contains(exitError.Stderr, "Could not find") || strings.Contains(exitError.Stderr, "No such process")
 }
