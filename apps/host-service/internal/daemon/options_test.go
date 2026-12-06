@@ -1,15 +1,17 @@
 // 服务默认运行配置解析的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-06
 
 package daemon
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -55,5 +57,67 @@ func TestGetDataDirUsesSystemLocationWithoutOverride(t *testing.T) {
 		assert.Equal(t, filepath.Join(`C:\ProgramData`, "DeskLink"), dataDir)
 	default:
 		assert.Equal(t, "DeskLink", filepath.Base(dataDir))
+	}
+}
+
+func TestDefaultOptionsDisablesAppWatchWithDataDirOverride(t *testing.T) {
+	t.Setenv(DataDirEnv, t.TempDir())
+	t.Setenv(DisableAppWatchEnv, "")
+
+	options, err := DefaultOptions()
+
+	require.NoError(t, err)
+	assert.Nil(t, options.AppWatch)
+}
+
+func TestDefaultOptionsDisablesAppWatchWithDisableEnv(t *testing.T) {
+	t.Setenv(DataDirEnv, "")
+	t.Setenv(DisableAppWatchEnv, "1")
+
+	options, err := DefaultOptions()
+
+	require.NoError(t, err)
+	assert.Nil(t, options.AppWatch)
+}
+
+func TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath(t *testing.T) {
+	t.Setenv(DataDirEnv, "")
+	t.Setenv(DisableAppWatchEnv, "")
+
+	options, err := DefaultOptions()
+
+	require.NoError(t, err)
+	assert.Nil(t, options.AppWatch)
+}
+
+func TestCreateAppWatchRequiresDarwinAndHelperPath(t *testing.T) {
+	layout, err := macdeploy.NewLayout(t.TempDir())
+	require.NoError(t, err)
+
+	logger := slog.New(slog.DiscardHandler)
+	testCases := []struct {
+		name           string
+		goos           string
+		executablePath string
+		isCreated      bool
+	}{
+		{name: "darwin 且路径一致", goos: "darwin", executablePath: layout.HelperBinary(), isCreated: true},
+		{name: "非 darwin", goos: "windows", executablePath: layout.HelperBinary(), isCreated: false},
+		{name: "linux", goos: "linux", executablePath: layout.HelperBinary(), isCreated: false},
+		{name: "路径在应用包内", goos: "darwin", executablePath: "/Applications/DeskLink.app/Contents/Resources/desk-link", isCreated: false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			appWatch, createErr := createAppWatch(testCase.goos, testCase.executablePath, layout, logger)
+
+			require.NoError(t, createErr)
+
+			if testCase.isCreated {
+				assert.NotNil(t, appWatch)
+			} else {
+				assert.Nil(t, appWatch)
+			}
+		})
 	}
 }
