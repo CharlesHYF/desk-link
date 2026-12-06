@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "191cf1e35d5087924eb3ef9e709687e4fe72caba",
+ "base_sha": "f3c90c76d943537f346d2c0e80ff2f313344b631",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:669a05b2-f0a9-4136-a50c-9cbd4834e88c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:R1-1:191cf1e35d50",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "80156f8d1c80bb02432a1f6fe6d9a2bfb865bd6edf3280a0ce2e21e05f9f975f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4078984466/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff f3c90c76d943537f346d2c0e80ff2f313344b631..191cf1e35d5087924eb3ef9e709687e4fe72caba --stat; git diff f3c90c76d943537f346d2c0e80ff2f313344b631..191cf1e35d5087924eb3ef9e709687e4fe72caba -- '*.go'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ea39f67df2cfd472aa1975fdf9c18a8f0ef047eeef8a8db0e7e8930846d79b99",
+   "output_tail": "+\n+\tassert.Equal(t, StateReady, status.State)\n+\tassert.True(t, hasPrintCall(runner, SunshineLabel))\n+}\n+\n func TestQueryStatusOutdatedWhenVersionDiffers(t *testing.T) {\n \tskipUnlessDarwin(t)\n "
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0b3b50b80a095ebcbb467a79dc313b4bcd087c09f87f9f9d4fe348e9ff69ae6d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2355156260/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "mkdir -p verify_probe/unfixed && git archive f3c90c76d943537f346d2c0e80ff2f313344b631 | tar -x -C verify_probe/unfixed && for f in packages/core/macdeploy/record.go packages/core/macdeploy/record_test.go packages/core/macdeploy/status_test.go apps/host-service/internal/deploy/install.go apps/host-service/internal/deploy/install_test.go; do cp $f verify_probe/unfixed/$f; done; echo done",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd verify_probe/unfixed/packages/core && go test ./macdeploy/ 2>&1 | grep -E \"^(\\s*--- FAIL|FAIL|ok)\"; cd ../../apps/host-service && go test ./internal/deploy/ 2>&1 | grep -E \"^(\\s*--- FAIL|FAIL|ok)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aa42fd0b8fb46514f0afceb2f2ded7dc26105972c41bef91b8a53a579242316c",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "cd packages/core && go test -count=1 ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=1 ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/macdeploy.md",
+   "line": 176,
+   "description": "The QueryStatus ASCII flow diagram was not updated. It still says 'launchctl 两个' (check both labels) and the box '程序与 plist' still implies both plists are always required. The text and table above it now explain that when the record says Sunshine was skipped, only CoreLabel and CorePlist are checked. The diagram no longer matches the new logic.",
+   "evidence": "sed -n 160,200p docs/modules/core/macdeploy.md shows the '| launchctl 两个 | -----> | stopped |' box unchanged"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/overview.md",
+   "line": 88,
+   "description": "Deploy-flow step 7 still says it writes two plists, and step 8 still says it bootstraps 'Sunshine first, then desk-link'. Only the isSunshineSkipped note was added in step 8. The skipped-Sunshine case writes one plist and bootstraps only desk-link, so the doc is inconsistent with that case. The inaccuracy existed before this commit, but this change was a natural place to fix it.",
+   "evidence": "grep '两个 plist' docs/modules/host-service/overview.md:88; the step 8 text still contains '先 Sunshine 后 desk-link'"
+  },
+  {
+   "severity": "minor",
+   "file": "verify_probe/unfixed",
+   "line": 0,
+   "description": "Verification side effect: a copy of the unfixed code and probe_verify_test.go were left under verify_probe/unfixed in this checkout. The command to remove them was denied by the permission system, so they remain. They are untracked and not part of the commit under review. make verify was run with them present and passed.",
+   "evidence": "rm -rf verify_probe/unfixed was denied by the permission system"
+  }
+ ],
+ "created_at": "2026-12-06T06:47:20Z"
+}
