@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S2-1",
+ "verified_sha": "548e0b627c6acc41d2b6f6c3f196440caddea776",
+ "base_sha": "4b59c5564ed1eca2bdae547318c1584a03bf876e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:359de9c4-c9fe-417c-b247-dde4a9ae964a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:S2-1:548e0b627c6a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9d2da788f8bcd3f912a82aed91414aeda0f53c21868949b4134cddc10a727204",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1085814525/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/s21v2_ci.log 2>&1; echo EXIT=$? >> /tmp/s21v2_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git merge-tree --write-tree --name-only 417e759 4b59c55",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-base --is-ancestor 4b59c55 HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -n -E '^(<<<<<<<|=======|>>>>>>>)( |$)'",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat bb29a8e5f37649b9e1cf0d0e9c3a557cff7ef175 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "809fe725882a451a33ad290c02bbc75ff44253ac34fc5aa4ee5bbdfd569016f8",
+   "output_tail": " apps/desktop/frontend/src/services/index.ts        |  94 ++---\n apps/desktop/frontend/src/services/modules/mock.ts |   4 +-\n apps/desktop/frontend/src/views/Shell/index.vue    | 392 ++++++---------------\n docs/decisions.md                                  |   2 +-\n docs/modules/desktop/overview.md                   |   9 +-\n docs/modules/desktop/update.md                     |   2 +-\n test_cases/desktop/unit/frontend_test_cases.md     |  17 +-\n 9 files changed, 153 insertions(+), 393 deletions(-)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views/update.test.ts tests/views/shell.test.ts tests/services/update.test.ts tests/services/desk.test.ts tests/services/installer.test.ts tests/store/update.test.ts tests/store/desk.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vue-tsc --noEmit",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go build ./apps/desktop/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test ./apps/desktop/... ./packages/core/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fe0b6e93081c839c4d1a358c226788e102f011eeec5a519298c950b230f15016",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4097404264/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3981f5c03661ba5ec974285b9a3417e17826258cd67347187f84657a2be1d9ff",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1219554916/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "0437d9e7e181c7f5f1b6a1c1581f9aa0eda82bad9e04f01fea904bf16f1f7b4a",
+   "output_tail": "    self.assertIn(\"自动更新\", referenced_title, f\"updater.md 引用决定 {match.group(1)}，实际标题：{referenced_title}\")\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '自动更新' not found in '## 22. 范围外字段继续使用模拟数据（2026-12-07）' : updater.md 引用决定 22，实际标题：## 22. 范围外字段继续使用模拟数据（2026-12-07）\n\n----------------------------------------------------------------------\nRan 2 tests in 0.003s\n\nFAILED (failures=1)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/updater.md",
+   "line": 111,
+   "description": "合并时把 main 的'## 22. 自动更新实现取舍（T1）'改编号为 26，但 main 带来的 updater.md 仍写'见 decisions.md 决定 22'。现在决定 22 是'范围外字段继续使用模拟数据'，这条交叉引用指错了位置。应改为'决定 26'。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_updater_doc_decision_reference_points_to_update_decision 失败：AssertionError: '自动更新' not found in '## 22. 范围外字段继续使用模拟数据（2026-12-07）'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 161,
+   "description": "docs/decisions.md 不在本子任务允许修改的范围内（这个文件是自动合并的，不属于 7 处冲突），提交里却把决定编号 22 改成了 26。改动本身合理，能避免与集成分支已有的第 22 条重号，但属于越界修改，而且引用方没有同步（见上一条）。",
+   "evidence": "git diff bb29a8e5f37649b9e1cf0d0e9c3a557cff7ef175 HEAD --stat 列出 docs/decisions.md | 2 +-；diff 内容为 '-## 22. 自动更新实现取舍（T1）' '+## 26. 自动更新实现取舍（T1）'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 53,
+   "description": "后续提交 548e0b6 用 fix(shell) 修复新版本入口遮挡横幅断开按钮的问题，新增了 shell__stage 容器，但没有附复现测试，也没有写 test_cases/desktop/regression 用例说明（AGENTS.md 第 8 节对 Bug 修复的要求）。另外，子任务交付成了合并提交加修复提交两个 commit，不符合第 8.1 节'一个任务一个 commit'。这个问题是同一子任务交付前自己引入的，并且 jsdom 无法验证布局遮挡，所以只列为 minor。可以补一条断言：入口位于 .shell__stage 内，且在 .shell__banner-wrap 之后。",
+   "evidence": "git show --stat 548e0b6 只包含 apps/desktop/frontend/src/views/Shell/index.vue 与 docs/modules/desktop/update.md，没有 tests/ 或 test_cases/ 改动"
+  }
+ ],
+ "created_at": "2026-12-06T22:34:11Z"
+}
