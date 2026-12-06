@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "f48ad6f582a30c81cecdf6b9e82f4de435e06d1c",
+ "base_sha": "6a6de38ec3f9ab976a66d8d6dfb2611ed307ac70",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:b0f2bcd0-c801-469b-b07d-8ed7982ceaff",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T4:f48ad6f582a3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "79a6cfea7132c702945b99c8b62126afa291220e1a36f647515360e25e12fa04",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1730353970/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t4v2_ci.log 2>&1; echo EXIT=$? >> /tmp/t4v2_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "mkdir -p verify_probe && git show 6a6de38:apps/desktop/frontend/src/views/Devices/index.vue > verify_probe/OldDevices.vue && ls verify_probe",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ln -s ../apps/desktop/frontend/node_modules verify_probe/node_modules && cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.ts probe_verify",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify > /tmp/t4v2_verify.log 2>&1; echo EXIT=$?; grep -nE \"\\[OK\\]|Test Files|Tests |FAIL|\\[FAIL\\]\" /tmp/t4v2_verify.log | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9f2ca0e0e8f738e99f9fa99b298ecf02a1406312264abe21eb65ecd40e465b5a",
+   "output_tail": "EXIT=0\n21:[OK] 规范校验通过。\n60: Test Files  16 passed (16)\n61:      Tests  233 passed (233)\n188:[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "git diff --name-only 6a6de38..f48ad6f | grep -v -E \"^(apps/desktop/frontend/src/views/Devices/|apps/desktop/frontend/tests/views/(devices|deviceCard|connectOverlay)\\.test\\.ts|test_cases/desktop/(unit/devices_connect|regression/devices_signed_out)_test_cases\\.md|docs/modules/desktop/overview\\.md)\" ; echo scope-check-done",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a98a88adeac0b4a19328733b5fc048caeed80a41c883aae7edb303727b3e54c2",
+   "output_tail": "scope-check-done"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/components/ConnectOverlay/index.vue",
+   "line": 234,
+   "description": "ConnectOverlay 的 status watch 只看 deskStatus.connect.status/reason，没有核对 deskStatus.connect.deviceId 是否等于 props.device.id（store 的 handleConnectFinished 也不过滤 deviceId）。正在连接 B 时如果收到上一次连接 A 迟到的结束事件，会出现两种错误：A 的 cancelled 事件会关闭 B 的遮罩；A 的成功事件会让页面把 streamLinkMode 设成 B 的链路模式，并跳转到 /stream/device-b。正常路径不受影响，只有在取消后立刻连接另一台设备这种竞态下才会出现，因此记为 minor。建议在 watch 里先比较 deviceId，不一致就跳过，并补一条对应测试。",
+   "evidence": "探测测试 verify_probe/probe_verify.test.ts 用真实 store 和模拟事件源运行：\"连接 B 时收到上一次连接 A 的取消事件，遮罩不应关闭\" 失败，输出 expected false to be true（遮罩已关闭）；\"连接 B 时收到连接 A 的成功事件，不应跳转到 B 的串流页\" 失败，输出 expected '/stream/device-b' not to be '/stream/device-b'。同一文件中其余 5 条探测通过：复现测试在旧实现上确实失败（旧 Devices/index.vue 未登录时仍渲染 .devices__title 与 .devices__search，.ch-alert 内没有按钮）；发起连接即失败时显示后台错误原文；失败后重试再次失败仍显示原因；正常进度推进后跳转 /stream/device-b，streamLinkMode=relay。"
+  }
+ ],
+ "created_at": "2026-12-06T18:33:59Z"
+}
