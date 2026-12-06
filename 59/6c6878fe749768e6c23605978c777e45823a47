@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-2",
+ "verified_sha": "596c6878fe749768e6c23605978c777e45823a47",
+ "base_sha": "8b32a99a73cb419cf821ade9dd3c9574ea4ed0c7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:b6e2fbe2-27c7-432a-9cf0-747344057920",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R2-2:596c6878fe74",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c0873ef18d0f94fc7d3d8ca744c5b70625f62ecf701068206731154418b00261",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-299445175/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 8b32a99a73cb419cf821ade9dd3c9574ea4ed0c7..596c6878fe749768e6c23605978c777e45823a47; git diff 8b32a99a73cb419cf821ade9dd3c9574ea4ed0c7..596c6878fe749768e6c23605978c777e45823a47",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5e5f54ee0971bc1214cef127150355023a764378b474c2dd8a9dc77bdef3ed87",
+   "output_tail": "+| SR-04 | 恢复后重新读取本机状态失败，且此前 `nodeState` 为 `running` | 不调用 `listPeerLinks`，`isServiceAvailable` 为 false 并记录失败原因 | `tests/store/desk.test.ts` |\n+| SR-05 | 推送 `isAvailable` 为 false | 不调用 `getLocalStatus` 与 `listPeerLinks`，只写 `isServiceAvailable` 与 `serviceMessage` | `tests/store/desk.test.ts` |\n+\n+## 复现测试先失败的记录\n+- SR-01 在修复前失败：`expected \"spy\" to be called 2 times, but got 1 times`。\n+- SR-02 在修复前失败：`expected \"spy\" to be called 1 times, but got 0 times`。\n+- SR-04 在修复前失败：`expected true to be false`。\n+- SR-03、SR-05 在修复前已通过，作为防回退用例保留。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fc1968d0c19a6b15883a1a3a67a427ea2372962900af6c69c1f0a7dae2c0e8d9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2342146482/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d76cf7ea6453af1cf97c9096b5a9b696a5b8ab6503ba418619682207e9b106e3",
+   "output_tail": "    341|   expect(deskStatus.isServiceAvailable).toBe(false);\n       |                                         ^\n    342|   expect(deskStatus.serviceMessage).toBe(\"后台服务仍不可用\");\n    343|  });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯\n\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/service_recovery_refresh_test_cases.md",
+   "line": 23,
+   "description": "The pre-fix failure record says 'SR-03、SR-05 在修复前已通过'. That is wrong for SR-03. Its test asserts getLocalStatus is called once after recovery, so it also fails before the fix. The record leaves out the SR-03 failure.",
+   "evidence": "python3 verify_probe/test_probe_verify.py reverts desk.ts to 8b32a99 and runs the new tests. Output: '× 服务状态事件 > 恢复可用后本机状态为 needs-login 时不读取设备列表 -> expected \"spy\" to be called 1 times, but got 0 times'. Only SR-05 ('后台服务变为不可用时只记录状态...') and the existing tests pass before the fix."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/store/desk.test.ts",
+   "line": 246,
+   "description": "The existing test '记录后台服务可用性与提示' emits isAvailable:true. After this change that starts refreshAfterServiceRecovered, and the test does not await it. The async refresh can run past the end of the test. The next beforeEach calls mockReset and loadDeskData, so this does not affect results today. Adding await vi.advanceTimersByTimeAsync(0) would remove the leftover async state.",
+   "evidence": "desk.ts:254-256 calls void refreshAfterServiceRecovered(). The test is synchronous and never awaits the promise. All tests pass, so this is not a correctness problem."
+  }
+ ],
+ "created_at": "2026-12-06T20:01:21Z"
+}
