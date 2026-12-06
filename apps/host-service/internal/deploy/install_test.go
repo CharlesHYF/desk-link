@@ -38,6 +38,8 @@ type fakeRunner struct {
 	mu      sync.Mutex
 	calls   []string
 	handler func(call string) error
+	// outputHandler 为 nil 时所有命令输出为空。
+	outputHandler func(call string) []byte
 }
 
 func (runner *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -47,11 +49,16 @@ func (runner *fakeRunner) Run(_ context.Context, name string, args ...string) ([
 	runner.calls = append(runner.calls, call)
 	runner.mu.Unlock()
 
-	if runner.handler != nil {
-		return nil, runner.handler(call)
+	var output []byte
+	if runner.outputHandler != nil {
+		output = runner.outputHandler(call)
 	}
 
-	return nil, nil
+	if runner.handler != nil {
+		return output, runner.handler(call)
+	}
+
+	return output, nil
 }
 
 func (runner *fakeRunner) getCalls() []string {
@@ -103,14 +110,30 @@ func writeTestBundle(t *testing.T, appBundlePath string, identifier string) {
 	require.NoError(t, os.WriteFile(filepath.Join(contentsDir, "Info.plist"), []byte(plistContent), 0o644))
 }
 
+// writeTestSunshine 在应用包内构造含 Frameworks 相对符号链接与签名目录的假 Sunshine.app。
 func writeTestSunshine(t *testing.T, appBundlePath string) {
 	t.Helper()
 
-	sunshineDir := filepath.Join(appBundlePath, "Contents", "Resources", "sunshine")
-	require.NoError(t, os.MkdirAll(filepath.Join(sunshineDir, "assets"), 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(sunshineDir, "sunshine"), []byte("sunshine-binary"), 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(sunshineDir, "assets", "web.html"), []byte("web"), 0o644))
-	require.NoError(t, os.Symlink("sunshine", filepath.Join(sunshineDir, "sunshine-link")))
+	writeTestSunshineWithExecutable(t, appBundlePath, macdeploy.SunshineExecutableName)
+}
+
+// writeTestSunshineWithExecutable 构造假 Sunshine.app，可执行文件名可指定。
+func writeTestSunshineWithExecutable(t *testing.T, appBundlePath string, executableName string) {
+	t.Helper()
+
+	sunshineApp := filepath.Join(appBundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))
+	frameworkVersionDir := filepath.Join(sunshineApp, "Contents", "Frameworks", "Demo.framework", "Versions", "A")
+	require.NoError(t, os.MkdirAll(frameworkVersionDir, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(sunshineApp, "Contents", "MacOS"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(sunshineApp, "Contents", "_CodeSignature"), 0o755))
+
+	require.NoError(t, os.WriteFile(filepath.Join(sunshineApp, "Contents", "MacOS", executableName), []byte("sunshine-binary"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(sunshineApp, "Contents", "Info.plist"), []byte("info"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(sunshineApp, "Contents", "_CodeSignature", "CodeResources"), []byte("signature"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(frameworkVersionDir, "Demo"), []byte("framework-binary"), 0o755))
+
+	require.NoError(t, os.Symlink("../Frameworks", filepath.Join(sunshineApp, "Contents", "MacOS", "Frameworks")))
+	require.NoError(t, os.Symlink("A", filepath.Join(sunshineApp, "Contents", "Frameworks", "Demo.framework", "Versions", "Current")))
 }
 
 // markDeployed 写入旧版服务程序与 plist，使其不被判定为残留。
@@ -192,27 +215,148 @@ func TestInstallDeploysEverything(t *testing.T) {
 	assert.Len(t, fixture.ownedPaths, 3)
 }
 
-func TestInstallCopiesSunshineDirectoryReplacingOldOne(t *testing.T) {
+func TestInstallCopiesSunshineAppBundleReplacingOldBin(t *testing.T) {
 	fixture := newInstallFixture(t)
 	writeTestSunshine(t, fixture.appBundlePath)
 
 	staleFile := filepath.Join(fixture.layout.SunshineBinDir(), "stale.txt")
 	require.NoError(t, os.MkdirAll(filepath.Dir(staleFile), 0o755))
 	require.NoError(t, os.WriteFile(staleFile, []byte("old"), 0o644))
+	oldBinary := filepath.Join(fixture.layout.SunshineBinDir(), "sunshine")
+	require.NoError(t, os.WriteFile(oldBinary, []byte("old-binary"), 0o755))
 
 	require.NoError(t, Install(context.Background(), fixture.options()))
 
-	_, err := os.Stat(staleFile)
-	assert.ErrorIs(t, err, os.ErrNotExist)
+	assert.NoFileExists(t, staleFile)
+	assert.NoFileExists(t, oldBinary)
 
 	binaryInfo, err := os.Stat(fixture.layout.SunshineBinary())
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o755), binaryInfo.Mode().Perm())
-	assert.FileExists(t, filepath.Join(fixture.layout.SunshineBinDir(), "assets", "web.html"))
 
-	linkTarget, err := os.Readlink(filepath.Join(fixture.layout.SunshineBinDir(), "sunshine-link"))
+	binaryContent, err := os.ReadFile(fixture.layout.SunshineBinary())
 	require.NoError(t, err)
-	assert.Equal(t, "sunshine", linkTarget)
+	assert.Equal(t, "sunshine-binary", string(binaryContent))
+
+	assert.Equal(t, filepath.Join(fixture.layout.SunshineBinDir(), "Sunshine.app"), fixture.layout.SunshineAppBundle())
+	assert.FileExists(t, filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "_CodeSignature", "CodeResources"))
+	assert.FileExists(t, filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "Frameworks", "Demo.framework", "Versions", "A", "Demo"))
+}
+
+func TestInstallPreservesSunshineSymlinks(t *testing.T) {
+	fixture := newInstallFixture(t)
+	writeTestSunshine(t, fixture.appBundlePath)
+
+	require.NoError(t, Install(context.Background(), fixture.options()))
+
+	frameworksLink := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "Frameworks")
+	frameworksInfo, err := os.Lstat(frameworksLink)
+	require.NoError(t, err)
+	assert.NotZero(t, frameworksInfo.Mode()&os.ModeSymlink)
+
+	frameworksTarget, err := os.Readlink(frameworksLink)
+	require.NoError(t, err)
+	assert.Equal(t, "../Frameworks", frameworksTarget)
+	assert.FileExists(t, filepath.Join(frameworksLink, "Demo.framework", "Versions", "Current", "Demo"))
+
+	currentTarget, err := os.Readlink(filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "Frameworks", "Demo.framework", "Versions", "Current"))
+	require.NoError(t, err)
+	assert.Equal(t, "A", currentTarget)
+}
+
+func TestInstallWritesSunshinePlistThatOnlyLoads(t *testing.T) {
+	fixture := newInstallFixture(t)
+	writeTestSunshine(t, fixture.appBundlePath)
+
+	require.NoError(t, Install(context.Background(), fixture.options()))
+
+	content, err := os.ReadFile(fixture.layout.SunshinePlist())
+	require.NoError(t, err)
+	plistText := string(content)
+
+	assert.Contains(t, plistText, "/Contents/MacOS/"+macdeploy.SunshineExecutableName)
+	assert.Contains(t, plistText, "<key>RunAtLoad</key>\n\t<false/>")
+	assert.Contains(t, plistText, "<key>KeepAlive</key>\n\t<false/>")
+	assert.NotContains(t, plistText, fixture.layout.Root())
+}
+
+func TestInstallFallsBackToBundleExecutableName(t *testing.T) {
+	fixture := newInstallFixture(t)
+	writeTestSunshineWithExecutable(t, fixture.appBundlePath, "SunshineApp")
+	fixture.runner.outputHandler = func(call string) []byte {
+		if strings.HasPrefix(call, "plutil -extract CFBundleExecutable raw") {
+			return []byte("SunshineApp\n")
+		}
+
+		return nil
+	}
+
+	require.NoError(t, Install(context.Background(), fixture.options()))
+
+	sourceInfoPlist := filepath.Join(fixture.appBundlePath, "Contents", "Resources", "Sunshine.app", "Contents", "Info.plist")
+	assert.Contains(t, fixture.runner.getCalls(), "plutil -extract CFBundleExecutable raw -o - "+sourceInfoPlist)
+	assert.FileExists(t, filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "SunshineApp"))
+
+	content, err := os.ReadFile(fixture.layout.SunshinePlist())
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "/Contents/MacOS/SunshineApp")
+	assert.Contains(t, fixture.runner.getCalls(), "launchctl bootstrap system "+fixture.layout.SunshinePlist())
+}
+
+func TestInstallFailsWhenSunshineExecutableCannotBeResolved(t *testing.T) {
+	testCases := []struct {
+		name         string
+		plutilOutput string
+	}{
+		{name: "解析不到名称", plutilOutput: ""},
+		{name: "名称含路径分隔符", plutilOutput: "../evil\n"},
+		{name: "名称对应文件不存在", plutilOutput: "Missing\n"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newInstallFixture(t)
+			writeTestSunshineWithExecutable(t, fixture.appBundlePath, "SunshineApp")
+			fixture.runner.outputHandler = func(call string) []byte {
+				if strings.HasPrefix(call, "plutil ") {
+					return []byte(testCase.plutilOutput)
+				}
+
+				return nil
+			}
+
+			err := Install(context.Background(), fixture.options())
+
+			require.ErrorIs(t, err, ErrSunshineExecutableMissing)
+			assert.NoFileExists(t, fixture.layout.HelperBinary())
+			assert.NoFileExists(t, fixture.layout.SunshinePlist())
+			assert.Equal(t, []string{"plutil -extract CFBundleExecutable raw -o - " + filepath.Join(fixture.appBundlePath, "Contents", "Resources", "Sunshine.app", "Contents", "Info.plist")}, fixture.runner.getCalls())
+		})
+	}
+}
+
+func TestInstallFailsWhenOnlyOldSunshineDirectoryExists(t *testing.T) {
+	fixture := newInstallFixture(t)
+	oldPayload := filepath.Join(fixture.appBundlePath, "Contents", "Resources", "sunshine")
+	require.NoError(t, os.MkdirAll(oldPayload, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(oldPayload, "sunshine"), []byte("old"), 0o755))
+
+	err := Install(context.Background(), fixture.options())
+
+	require.ErrorIs(t, err, ErrSunshinePayloadMissing)
+	assert.Empty(t, fixture.runner.getCalls())
+}
+
+func TestInstallFailsWhenSunshinePayloadIsFile(t *testing.T) {
+	fixture := newInstallFixture(t)
+	payloadPath := filepath.Join(fixture.appBundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))
+	require.NoError(t, os.MkdirAll(filepath.Dir(payloadPath), 0o755))
+	require.NoError(t, os.WriteFile(payloadPath, []byte("not a directory"), 0o644))
+
+	err := Install(context.Background(), fixture.options())
+
+	require.ErrorIs(t, err, ErrSunshinePayloadMissing)
+	assert.Empty(t, fixture.runner.getCalls())
 }
 
 func TestInstallRejectsUnstableBundlePaths(t *testing.T) {
