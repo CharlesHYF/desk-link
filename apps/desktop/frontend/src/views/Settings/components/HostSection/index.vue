@@ -1,7 +1,7 @@
 <!--
 被控设置：允许控制、确认方式、固定密码与连接记录
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -15,7 +15,9 @@
 				desc="关闭后同账号设备和连接码都无法连接本机"
 			>
 				<ChSwitch
-					v-model="prototypeState.isAllowRemote"
+					:model-value="prototypeState.isAllowRemote"
+					data-testid="host-allow-remote"
+					@update:model-value="changeAllowRemote"
 				/>
 			</SettingRow>
 
@@ -163,7 +165,7 @@
 import { reactive, ref, toRaw } from "vue";
 
 import { toast } from "@/components";
-import { deskData, prototypeState } from "@/store";
+import { deskData, prototypeState, setRemoteControlAllowed } from "@/store";
 import { ICONS } from "@/utils/icons";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
@@ -186,6 +188,28 @@ const sameAccountMode = ref<OptionValue>("direct");
 const isAutoRotate = ref(true);
 
 const records = reactive<ConnectionRecord[]>(structuredClone(toRaw(deskData.connectionRecords)));
+
+/**
+ * 保存允许被控开关，失败时由 store 回滚开关并在此提示原因
+ * @param isAllowed 是否允许
+ */
+async function changeAllowRemote(isAllowed: boolean): Promise<void> {
+	try {
+		await setRemoteControlAllowed(isAllowed);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+
+		toast.error(`设置失败：${reason}`);
+
+		return;
+	}
+
+	if (isAllowed) {
+		toast.success("已允许本机被远程控制");
+	} else {
+		toast.info("已关闭被控，其他设备将无法连接本机");
+	}
+}
 
 /**
  * 设置或清除固定密码
