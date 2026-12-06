@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "34d81d2a6fc5797d4d4ecdb55beebe3ccac7fc52",
+ "base_sha": "e38be841b157083454d764f601713c968b40b3db",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:849fb02b-bb63-4afb-b790-1ca1c01bd619",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:windows-installer:C1-1:a3d04f57fdf0",
+   "coder:windows-installer:P1-1:a4bae58afb07",
+   "coder:windows-installer:P2-1:9ba55d1e6555",
+   "coder:windows-installer:R1-1:ce8a3ea5d6f8",
+   "coder:windows-installer:S1-1:72dd9eb6b0d3",
+   "coder:windows-installer:T1:fba0ffab7ec6",
+   "coder:windows-installer:T2:70ce8cd3ec2d",
+   "coder:windows-installer:T3:677298599b92",
+   "coder:windows-installer:T4:378eafd9c249",
+   "coder:windows-installer:T5:8050363a6035",
+   "coder:windows-installer:T6:ad611f4b68f6"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f6a875016866ea6386b38c6f37c6aee5264e6fd7b5591ff9fa8f5abff17c6239",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1190751395/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review4a1.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review4a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a93f3848717ff815cf6eebdc3fe9138f08e64873040daa4f1773e19ffea5ef2f",
+   "output_tail": "=== RUN   TestProbeUpgradeKeepsUserFilesInDataDirAndReplacesProgram\n--- PASS: TestProbeUpgradeKeepsUserFilesInDataDirAndReplacesProgram (0.00s)\n=== RUN   TestProbeFreshInstallIntoLeftoverInstallDirIsRejectedWithoutSideEffects\n--- PASS: TestProbeFreshInstallIntoLeftoverInstallDirIsRejectedWithoutSideEffects (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/setup\t0.430s\n\n"
+  },
+  {
+   "cmd": "gofmt -l apps/ packages/ 2>&1 | head; grep -n \"16\\.\\|20\\.\\|^## \\|^### 1[6-9]\\|^### 2[0-9]\" docs/decisions.md | head -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && (command -v golangci-lint && GOOS=windows golangci-lint run ./... 2>&1 | tail -20); cd ../host-service && GOOS=windows golangci-lint run ./internal/winservice/... ./cmd/... 2>&1 | tail -10",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat e38be841b157083454d764f601713c968b40b3db..34d81d2a6fc5797d4d4ecdb55beebe3ccac7fc52 | tail -60; git log --oneline e38be841b157083454d764f601713c968b40b3db..34d81d2a6fc5797d4d4ecdb55beebe3ccac7fc52 | head -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2f7892eb9194e2dc65c7b99bac46c023d3bf686ff13173a81b4cb54024741c40",
+   "output_tail": "62b4ce9 merge: T3 安装引擎：全新安装、覆盖安装与失败回滚\n6772985 feat(installer): 新增安装引擎，支持全新安装、覆盖安装与失败回滚\n19c1b42 feat(installer): 新增 Windows 卸载引擎\n89daf08 merge: T1 安装布局、所有权校验、进度类型与离线组件包(payload)\nfba0ffa Merge branch 'feature/windows-installer' into agents/feature/windows-installer-1\n06a6359 merge: T2 Windows 系统适配层(winsys)与 desk-link 服务的 Windows SCM 运行模式\n48b5d27 feat(installer): 新增安装布局、进度类型与离线组件包\n70ce8cd feat(installer): 新增 Windows 系统适配层与 desk-link 服务运行模式"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys_windows_test.go",
+   "line": 39,
+   "description": "文件未按 gofmt 格式化（9ba55d1 引入常量对齐错误）；CI 的 golangci-lint 只在 Linux 运行，不检查 Windows 专用文件，因此未被发现。",
+   "evidence": "gofmt -l apps/ packages/ 输出 apps/installer/internal/winsys/winsys_windows_test.go；gofmt -d 显示 -\ttestShellLinkTextCapacity    = 1024 / +\ttestShellLinkTextCapacity     = 1024；GOOS=windows golangci-lint run 报 winsys_windows_test.go:39:1: File is not properly formatted (gofmt)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/service_windows.go",
+   "line": 236,
+   "description": "以 GOOS=windows 运行 golangci-lint，apps/installer 报 23 个 errcheck（Close 返回值未检查等）；Windows 专用系统调用代码不在 CI 静态检查范围内。",
+   "evidence": "cd apps/installer && GOOS=windows golangci-lint run ./... 输出：service_windows.go:236:14: Error return value of `probe.Close` is not checked (errcheck)；system_windows.go:188:25 profileList.Close；system_windows.go:226:24 profileKey.Close；24 issues: errcheck: 23, gofmt: 1"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/rollback.go",
+   "line": 210,
+   "description": "覆盖安装时 Firewall.Add 先删同名规则再添加，回滚只删除本次新增的规则，安装前已存在的规则不会被恢复；若覆盖安装恰好在添加规则这一步失败，回滚后的旧版本会缺少原有的 DeskLink 规则。",
+   "evidence": "firewall_windows.go:42-53 Add 调用 removeRulesByName 后 addRule；steps.go:454 仅在 !existingSet[name] 时记入 addedRuleNames；rollback.go:210-225 只处理 addedRuleNames"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/app/service.go",
+   "line": 39,
+   "description": "installMarginBytes 与 setup.diskMarginBytes、isSameInstallDir 与 setup.isSameDir 各写了一份，以后只改一处会导致界面校验和安装引擎判断不一致。",
+   "evidence": "apps/installer/internal/app/service.go:39 installMarginBytes uint64 = 64 << 20；apps/installer/internal/setup/setup.go:26 diskMarginBytes int64 = 64 << 20；service.go:668-677 与 existing.go:41-50 实现相同"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 104,
+   "description": "PRD 3.1 卸载第 2 步（有远程会话时先提示）暂未实现，会话检查使用 NoSessionProbe（始终报告没有会话）；决定 20 已记录该取舍和代价，属已知缺口。",
+   "evidence": "docs/decisions.md 决定 20：活动会话探测暂用 NoSessionProbe（始终报告没有会话）...此前卸载确认页不会出现有远程会话正在进行的提示"
+  }
+ ],
+ "created_at": "2026-12-06T02:01:11Z"
+}
