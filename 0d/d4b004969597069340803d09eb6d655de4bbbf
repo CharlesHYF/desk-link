@@ -1,0 +1,130 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "0dd4b004969597069340803d09eb6d655de4bbbf",
+ "base_sha": "47a799dec780dca1df4b18220493c1f65cbdab3e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:9e40b389-29f1-4bed-9453-35a2eb0079d7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T3:0dd4b0049695",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1f5f7304566cade73c752cf1fb18f8a70f49b7c51f461a3e0165906876d4d5b6",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2262857909/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 47a799dec780dca1df4b18220493c1f65cbdab3e..0dd4b004969597069340803d09eb6d655de4bbbf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "550df7fda8586e237c908d09c4e71490e58bd68a35345122825008c421d8c50c",
+   "output_tail": " apps/host-service/internal/deploy/pause.go        |  32 ++\n apps/host-service/internal/deploy/pause_test.go   |  72 +++\n docs/decisions.md                                 |  10 +\n docs/modules/host-service/overview.md             |  80 ++-\n test_cases/host-service/unit/daemon_test_cases.md |   7 +\n test_cases/host-service/unit/deploy_test_cases.md |  38 ++\n test_cases/stress/README.md                       |   2 +\n 16 files changed, 2047 insertions(+), 14 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cc94a258c1f968c4e399f5f612cee97679ccd34bdf70aa32a8e89c6721eeef07",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039241016/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d3dad3141d5e2bc4906584afa63c0d0479517b783e4138e2fb0665623b67ce0e",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "make build-host-service VERSION=9.9.9-probe BIN_DIR=/tmp/t3verify-bin",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3e3be731102e507c7e221075853092bd6d4e0532a31d6c60fe6cf54c799782f8",
+   "output_tail": "go build -ldflags \"-X github.com/CharlesHYF/desk-link/packages/core/version.Version=9.9.9-probe\" -o /tmp/t3verify-bin/desk-link ./apps/host-service/cmd/desk-link"
+  },
+  {
+   "cmd": "/tmp/t3verify-bin/desk-link version",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "/tmp/t3verify-bin/desk-link bogus",
+   "claimed_exit": 2,
+   "replayed": false
+  },
+  {
+   "cmd": "/tmp/t3verify-bin/desk-link pause-watch",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "/tmp/t3verify-bin/desk-link install",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f074388ac041e459fa184529f612ab1ee45ccb69c4175f2112bc17ed9976d71c",
+   "output_tail": "test_probe_env_checks_removed_still_pass (__main__.ProbeT3.test_probe_env_checks_removed_still_pass) ... ok\ntest_probe_install_command_test_depends_on_chown_failure (__main__.ProbeT3.test_probe_install_command_test_depends_on_chown_failure) ... ok\ntest_probe_residue_cleanup_removed_is_caught (__main__.ProbeT3.test_probe_residue_cleanup_removed_is_caught) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 5.008s\n\nOK"
+  },
+  {
+   "cmd": "go test -count=1 -race ./apps/host-service/internal/daemon/... ./apps/host-service/internal/deploy/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6a3d9b29c680448ec222780c669e3683f9d498a7b587e9edde99016263c7a456",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t2.089s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t1.448s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options_test.go",
+   "line": 63,
+   "description": "测试 TestDefaultOptionsDisablesAppWatchWithDataDirOverride / TestDefaultOptionsDisablesAppWatchWithDisableEnv 实际上测不出问题：测试二进制的路径永远不等于 Layout.HelperBinary()，所以就算 options.go 里的 DESKLINK_DATA_DIR / DESKLINK_DISABLE_APPWATCH 判断被删掉，AppWatch 照样为 nil，测试照样通过。实现本身没错（options.go:69 已核对），但验收点「设置环境变量时 AppWatch 为 nil」没有被真正验证到。建议把环境变量判断和路径、系统判断拆开，比如抽出可注入 executablePath 和 goos 的函数，让测试在路径一致、系统为 darwin 的前提下验证环境变量单独起作用。",
+   "evidence": "verify_probe/test_probe_verify.py::test_probe_env_checks_removed_still_pass：把 options.go 的环境变量判断改成 `if false {` 后，`go test -run TestDefaultOptions ./apps/host-service/internal/daemon` 仍输出 ok（探测断言 returncode==0 通过）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/deploy/command_test.go",
+   "line": 180,
+   "description": "TestInstallCommandPassesArgumentsToInstall 第二次调用断言 require.Error，它能出错只是因为非 root 环境下真实的 os.Chown(path,0,0) 会失败。以 root 身份跑测试（sudo，或在容器里以 root 运行）时安装会成功，测试会误报失败。第 180 行重新给 isRoot 赋值 true 是多余的。建议在 commandEnvironment 里注入 ChangeOwner 假实现，并对 --allow-missing-sunshine 的成功路径断言 NoError、不生成 Sunshine plist。",
+   "evidence": "verify_probe/test_probe_verify.py::test_probe_install_command_test_depends_on_chown_failure：把 changeOwnerToRoot 改成 return nil 后，command_test.go:182 报错 \"An error is expected but got nil\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/cmd/desk-link/main.go",
+   "line": 39,
+   "description": "dispatch 的退出码映射（version 返回 0，未知子命令返回 2，ErrUsage 返回 2，其余错误返回 1）没有单元测试，回归时测试发现不了。我只用编译好的二进制手动跑过，确认行为符合方案。",
+   "evidence": "在 /tmp/t3verify-bin 下实跑：desk-link version 输出 9.9.9-probe，exit=0；desk-link bogus 打印用法，exit=2；desk-link pause-watch 输出\"需要管理员权限\"，exit=1"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 3,
+   "description": "子任务说明要求已有文件的修改日期写 2026-12-04，实际写的是 2026-12-06（main.go、daemon.go、options.go 和两个测试文件都一样）。2026-12-06 就是提交当天（git log 显示 Sun Dec 6 2026），符合 AGENTS.md「修改日期更新为当天」的要求，AGENTS.md 优先级更高，所以不算违规，只记录这处和子任务说明不一致。创建日期没有改动。",
+   "evidence": "git diff 47a799d..0dd4b00 中 main.go、daemon.go、options.go 的修改日期都从 2026-12-04 改成 2026-12-06；git log -1 显示 Sun Dec 6 10:13:15 2026"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/deploy/install.go",
+   "line": 371,
+   "description": "带 --allow-missing-sunshine 覆盖安装时（开发构建会自动带上），之前完整安装留下的 Sunshine plist 和 SunshineBinDir 不会被删除，下次开机 launchd 仍会按旧 plist 加载旧版 Sunshine。这符合子任务说明「跳过 sunshine 的复制、plist 写入与加载」的字面要求，只影响开发构建，但建议在模块文档里注明，或在跳过时删除旧的 Sunshine plist。",
+   "evidence": "阅读代码：writePlists 和 bootstrapServices 在 hasSunshine=false 时只处理 CorePlist，没有任何删除 SunshinePlist 的步骤（install.go:371-373、412-416）"
+  }
+ ],
+ "created_at": "2026-12-06T02:19:26Z"
+}
