@@ -31,6 +31,7 @@ const (
 	ProductLicenseComponent = "product"
 
 	reasonDirMismatch     = "已安装在其他位置，覆盖安装必须使用原安装目录"
+	reasonDirNotEmpty     = "所选目录已存在且不为空，请选择空目录或不存在的目录；若是上次卸载的残留，请重启电脑或手动删除后重试"
 	reasonInstallPrefix   = "安装失败："
 	reasonUninstallPrefix = "卸载失败："
 	reasonPanicSuffix     = "过程中出现意外错误，请查看诊断日志"
@@ -252,6 +253,21 @@ func (service *InstallerService) ValidateInstallDir(request ValidateInstallDirRe
 		return response, nil
 	}
 
+	if !isFound {
+		freshErr := setup.ValidateFreshInstallDir(normalized)
+		if errors.Is(freshErr, setup.ErrInstallDirNotEmpty) {
+			response.ErrorMessage = reasonDirNotEmpty
+
+			return response, nil
+		}
+
+		if freshErr != nil {
+			response.ErrorMessage = freshErr.Error()
+
+			return response, nil
+		}
+	}
+
 	freeBytes, err := system.Info.FreeBytes(normalized)
 	if err != nil {
 		response.ErrorMessage = fmt.Sprintf("查询 %s 的可用空间失败: %s", normalized, err)
@@ -441,6 +457,8 @@ func (service *InstallerService) buildInstallFailure(err error) InstallFinishedR
 		finished.Reason = ReasonUnsupportedPlatform
 	case errors.Is(err, setup.ErrInstallDirMismatch):
 		finished.Reason = reasonDirMismatch
+	case errors.Is(err, setup.ErrInstallDirNotEmpty):
+		finished.Reason = reasonDirNotEmpty
 	default:
 		finished.Reason = reasonInstallPrefix + err.Error()
 	}

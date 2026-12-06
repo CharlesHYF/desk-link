@@ -668,6 +668,160 @@ func TestRunInstallsIntoExistingEmptyDirWithoutDeletingIt(t *testing.T) {
 	assert.Empty(t, entries, "本次写入的文件与子目录应全部撤销")
 }
 
+// useInstallDir 把测试环境的安装布局换成以 installDir 为安装目录的布局。
+func useInstallDir(t *testing.T, env *testEnvironment, installDir string) {
+	t.Helper()
+
+	installLayout, err := layout.New(env.roots, installDir)
+	require.NoError(t, err)
+
+	env.layout = installLayout
+}
+
+func TestRunRejectsNonEmptyExistingInstallDir(t *testing.T) {
+	env := newTestEnvironment(t)
+	notesDir := filepath.Join(env.root, "Documents", "DeskLinkNotes")
+	notesFile := filepath.Join(notesDir, "my-notes.txt")
+	require.NoError(t, os.MkdirAll(notesDir, 0o755))
+	require.NoError(t, os.WriteFile(notesFile, []byte("my private notes"), 0o644))
+	useInstallDir(t, env, notesDir)
+	require.Equal(t, notesDir, env.layout.InstallDir())
+
+	result, err := env.install(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrInstallDirNotEmpty)
+	assert.Equal(t, Result{}, result)
+
+	content, readErr := os.ReadFile(notesFile)
+	require.NoError(t, readErr)
+	assert.Equal(t, "my private notes", string(content))
+
+	entries, readDirErr := os.ReadDir(notesDir)
+	require.NoError(t, readDirErr)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "my-notes.txt", entries[0].Name())
+	assert.NoFileExists(t, env.layout.MarkerFile())
+	assert.NoFileExists(t, env.layout.UninstallerExe())
+	assert.NoDirExists(t, notesDir+".backup")
+	assert.NoDirExists(t, env.layout.DataDir())
+
+	assert.Empty(t, env.events, "拒绝发生在任何步骤之前，不应上报进度")
+	assert.Equal(t, []string{"registry.read DeskLink"}, env.fake.Calls())
+	assert.Equal(t, []string{foreignServiceName}, env.fake.ServiceNames())
+	assert.Equal(t, []string{foreignFirewallName}, env.fake.FirewallNames())
+	assert.Empty(t, env.fake.ShortcutPaths())
+	assert.Empty(t, env.fake.SecuredDataDirs())
+
+	_, isEntryFound := env.fake.UninstallEntry(layout.UninstallKeyName)
+	assert.False(t, isEntryFound)
+}
+
+func TestRunRejectsExistingInstallDirContainingMarkerFile(t *testing.T) {
+	env := newTestEnvironment(t)
+	require.NoError(t, os.MkdirAll(env.layout.InstallDir(), 0o755))
+	require.NoError(t, os.WriteFile(env.layout.MarkerFile(), []byte("{}"), 0o644))
+
+	_, err := env.install(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
+
+	assert.ErrorIs(t, err, ErrInstallDirNotEmpty)
+	assert.NoFileExists(t, env.layout.DesktopExe())
+}
+
+func TestRunRejectsInstallDirThatIsAFile(t *testing.T) {
+	env := newTestEnvironment(t)
+	require.NoError(t, os.MkdirAll(filepath.Dir(env.layout.InstallDir()), 0o755))
+	require.NoError(t, os.WriteFile(env.layout.InstallDir(), []byte("not a dir"), 0o644))
+
+	_, err := env.install(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
+
+	assert.ErrorIs(t, err, ErrInstallDirNotEmpty)
+
+	content, readErr := os.ReadFile(env.layout.InstallDir())
+	require.NoError(t, readErr)
+	assert.Equal(t, "not a dir", string(content))
+}
+
+func TestRunInstallsIntoExistingEmptyDir(t *testing.T) {
+	env := newTestEnvironment(t)
+	require.NoError(t, os.MkdirAll(env.layout.InstallDir(), 0o755))
+
+	result, err := env.install(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
+	require.NoError(t, err)
+
+	assert.Equal(t, Result{IsUpgrade: false, PreviousVersion: "", InstallDir: env.layout.InstallDir()}, result)
+	assert.FileExists(t, env.layout.DesktopExe())
+	assert.FileExists(t, env.layout.MarkerFile())
+}
+
+func TestRunInstallsIntoMissingInstallDir(t *testing.T) {
+	env := newTestEnvironment(t)
+	require.NoDirExists(t, env.layout.InstallDir())
+
+	_, err := env.install(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
+
+	require.NoError(t, err)
+	assert.FileExists(t, env.layout.DesktopExe())
+}
+
+func TestRunUpgradeIntoNonEmptyDirStillSucceeds(t *testing.T) {
+	env := newTestEnvironment(t)
+	installVersionOne(t, env)
+
+	oldFile := filepath.Join(env.layout.InstallDir(), "legacy.txt")
+	require.FileExists(t, oldFile)
+
+	result, err := env.install(newVersionTwoPayload(), true)
+	require.NoError(t, err)
+
+	assert.True(t, result.IsUpgrade)
+	assert.NotErrorIs(t, err, ErrInstallDirNotEmpty)
+	assert.NoFileExists(t, oldFile)
+	assert.FileExists(t, filepath.Join(env.layout.InstallDir(), "new.txt"))
+}
+
+func TestValidateFreshInstallDir(t *testing.T) {
+	root := t.TempDir()
+	emptyDir := filepath.Join(root, "empty")
+	filledDir := filepath.Join(root, "filled")
+	subDirOnly := filepath.Join(root, "sub-only")
+	plainFile := filepath.Join(root, "plain.txt")
+
+	require.NoError(t, os.MkdirAll(emptyDir, 0o755))
+	require.NoError(t, os.MkdirAll(filledDir, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(subDirOnly, "child"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(filledDir, "a.txt"), []byte("a"), 0o644))
+	require.NoError(t, os.WriteFile(plainFile, []byte("x"), 0o644))
+
+	tests := []struct {
+		name       string
+		path       string
+		isRejected bool
+	}{
+		{name: "不存在", path: filepath.Join(root, "missing")},
+		{name: "空目录", path: emptyDir},
+		{name: "含文件", path: filledDir, isRejected: true},
+		{name: "只含空子目录", path: subDirOnly, isRejected: true},
+		{name: "是文件", path: plainFile, isRejected: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := ValidateFreshInstallDir(test.path)
+
+			if test.isRejected {
+				require.Error(t, err)
+				assert.ErrorIs(t, err, ErrInstallDirNotEmpty)
+				assert.Contains(t, err.Error(), test.path)
+
+				return
+			}
+
+			assert.NoError(t, err)
+		})
+	}
+}
+
 func TestDetectExisting(t *testing.T) {
 	tests := []struct {
 		name         string

@@ -45,3 +45,7 @@
 | APP-038 | P0 | 退出时等待卸载结束 | 卸载进行中，结束事件推送耗时 300ms | ServiceShutdown | 返回时结束事件已推送 | 与预计一致 | Pass | TestShutdownWaitsForRunningUninstallToFinish |
 | APP-039 | P1 | 退出等待超时 | 卸载进行中且长时间不结束，ShutdownTimeout 为 50ms | ServiceShutdown | 超过上限后返回，不阻塞窗口关闭 | 与预计一致 | Pass | TestShutdownGivesUpAfterTimeout |
 | APP-040 | P1 | 不支持的平台与未注入系统接口时读取安装信息 | 组件包可用；系统操作接口创建失败为 ErrUnsupportedPlatform，或根本未注入 | GetInstallInfo | 返回错误并匹配 ErrSystemUnavailable；前者同时匹配 ErrUnsupportedPlatform | 与预计一致 | Pass | TestGetInstallInfoFailsOnUnsupportedPlatform、TestGetInstallInfoFailsWithoutInjectedSystem |
+| APP-041 | P0 | 目录校验拒绝非空的已有目录 | 无已有安装；Documents/DeskLinkNotes 下已有 my-notes.txt | ValidateInstallDir | 不返回 error，ErrorMessage 等于 reasonDirNotEmpty，NormalizedPath 为该目录，IsEnough 为 false | 与预计一致 | Pass | TestValidateInstallDirRejectsNonEmptyExistingDir |
+| APP-042 | P0 | 目录校验接受空目录与不存在的目录 | 无已有安装；一个已存在的空目录，一个不存在的目录 | ValidateInstallDir | ErrorMessage 为空，NormalizedPath 正确，IsEnough 为 true | 与预计一致 | Pass | 边界，TestValidateInstallDirAcceptsEmptyAndMissingDir |
+| APP-043 | P0 | 已有安装且目录相同时不报非空 | 已安装且安装目录含文件 | ValidateInstallDir 传入已有安装目录 | ErrorMessage 为空，IsEnough 为 true | 与预计一致 | Pass | TestValidateInstallDirAllowsNonEmptyDirWhenSameInstallExists |
+| APP-044 | P0 | 安装拒绝非空的已有目录 | 无已有安装；Documents/DeskLinkNotes 下已有 my-notes.txt | Install 传入该目录 | 结束事件 IsSuccess 为 false，Reason 等于 reasonDirNotEmpty，FailedStepID 为空，LogPath 为日志路径；my-notes.txt 内容不变且目录只有该文件 | 与预计一致 | Pass | TestInstallRejectsNonEmptyExistingDir |

@@ -25,6 +25,9 @@ apps/installer/internal/setup/
 ```text
 Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任何步骤）
           |
+          | 全新安装且目录已存在并非空
+          +----------------------------> ErrInstallDirNotEmpty（不执行任何步骤）
+          |
           v
     按顺序执行步骤 --> 全部成功 --> 删除 .backup --> Result
           |
@@ -38,6 +41,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 - 回滚只操作本次写入的对象：服务名必须通过 `layout.IsOwnedServiceName`，防火墙规则名必须通过 `layout.IsOwnedFirewallRuleName`，删除目录前必须通过 `layout.IsOwnedDir`，任一判定为 false 时跳过或拒绝。
 - 写入对象在写入成功后才登记，登记过的对象才会被撤销，失败的那一步也会撤销它已经完成的部分。
 - 覆盖安装时已有安装目录固定为卸载项的 InstallLocation，比较不区分大小写，正反斜杠等价。
+- 全新安装拒绝已存在且非空的安装目录：`ValidateFreshInstallDir` 在 `Run` 的 `DetectExisting` 与目录一致性校验之后、任何步骤之前执行，目录不存在或是空目录才放行，目标路径是文件、含任何文件或子目录（包括已有 `desklink-install.json`）都返回 `ErrInstallDirNotEmpty`。原因是卸载会整体删除安装目录，安装前就在该目录里的用户文件会随之丢失；覆盖安装不受此校验影响。
 - 组件包由 `BundlePayload` 适配：`*payload.Bundle` 没有 `ProductVersion` 方法，适配器从 `Manifest().ProductVersion` 取版本。
 
 ## 安装入口（Run）
@@ -136,13 +140,15 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | --- | --- | --- |
 | `ErrDiskInsufficient` | 可用空间不足，信息含所需与可用字节数 | check-space，包在 `*InstallError` 里 |
 | `ErrInstallDirMismatch` | 已有安装的位置与本次选择不同 | `Run` 在执行任何步骤前直接返回 |
+| `ErrInstallDirNotEmpty` | 全新安装的目标目录已存在且不为空，或目标路径是文件 | `Run` 在执行任何步骤前直接返回，不写任何文件 |
 | `ErrOptionsInvalid` | 缺组件包、安装布局或某个系统接口 | `Run` 在执行任何步骤前直接返回 |
 | `*InstallError` | 某一步失败，已完成回滚 | `Run` 执行阶段 |
 
 ## 边界与已知限制
 - 覆盖安装用目录改名备份，旧安装目录里没有登记在组件包中的文件不会带到新版本；用户数据在 `ProgramData` 下，不受影响。
 - 上次失败遗留的 `.backup` 目录在下次覆盖安装开始时删除，名称不以 DeskLink 开头的目录一律拒绝删除。
-- 全新安装目标目录已存在时不改名也不整体删除，回滚只删除本次写入的文件与变空的子目录。
+- 全新安装目标目录已存在时（只可能是空目录）不改名也不整体删除，回滚只删除本次写入的文件与变空的子目录。
+- 上次卸载因文件被占用留下的残留目录会被判为非空，需要重启电脑或手动删除后才能再次全新安装到同一目录；界面提示见 `app.reasonDirNotEmpty`。
 - 服务查询只能得到启动路径，回滚时已有服务只恢复启动路径，显示名与参数沿用新版本定义（同一安装目录下两者相同）。
 - 覆盖安装回滚时是否恢复被删除的桌面快捷方式，依据删除前该路径上是否存在文件判断。
 - 压测：不适用，安装引擎不对外提供接口，见 `test_cases/stress/README.md`。
