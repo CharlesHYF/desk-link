@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "b9f8b72a8e82600d3672382b43ab33cc3d7543c8",
+ "base_sha": "45fbcc15cad3dfb0779f8d7fb42b193e244280aa",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e583be1f-0dfc-46ad-bb9a-62b370238df8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T3:b9f8b72a8e82",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9dbec00d86972bb9a01d3d0d4bae86c097f49f96ad10031b820d386e3ba092dc",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-444364447/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 45fbcc15cad3dfb0779f8d7fb42b193e244280aa..b9f8b72a8e82600d3672382b43ab33cc3d7543c8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "31bb9973d5258b9560ae2826c3d9955a07571a8977e5cdd8077f78f4b16414e2",
+   "output_tail": " .../frontend/src/views/Onboarding/index.vue        | 598 +++++++++++++--------\n .../Settings/components/NetworkSection/index.vue   |  68 ++-\n apps/desktop/frontend/tests/router/index.test.ts   | 103 ++++\n .../frontend/tests/views/networkSection.test.ts    | 156 ++++++\n .../frontend/tests/views/onboarding.test.ts        | 404 ++++++++++++++\n docs/modules/desktop/overview.md                   |  29 +-\n .../desktop/unit/onboarding_login_test_cases.md    |  32 ++\n 8 files changed, 1164 insertions(+), 257 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6e9bca1ab7015575641ae3aab784baf37cf83ed75e429f42e4dda72c29b02f77",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-29124551/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.ts --root .",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9e40c78fc8b1f66f25050a4884a8e1bd193f90db539f01b2df905c6c19247058",
+   "output_tail": "prd_sign_out_text: True\ncollection_callbacks: []\nwrong_modified_dates: []\ninline_text_with_element: ['Onboarding/index.vue:313: 在系统设置中勾选条目 <b>DeskLink</b>']\nno_fake_granted: True"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2848d71da0f1d3269442a279ca84ef5e57904a3f696bc239d54f808c25f746d7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634984984/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 313,
+   "description": "模板里文本和 <b> 元素写在同一行（'在系统设置中勾选条目 <b>DeskLink</b>'），不符合 AGENTS.md 第 5 节'文本单独占一行'的元素多行书写规则。check.sh 没有拦截。",
+   "evidence": "python3 -I verify_probe/test_probe_verify.py -> inline_text_with_element: ['Onboarding/index.vue:313: 在系统设置中勾选条目 <b>DeskLink</b>']"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Settings/components/NetworkSection/index.vue",
+   "line": 189,
+   "description": "signIn 在调用 startLogin 之前就提示'请在浏览器中完成登录'。后台失败时用户会先后看到这条提示和'登录失败'两条相互矛盾的 toast。建议在 startLogin 成功、loginError 为空之后再提示。",
+   "evidence": "verify_probe/probe.test.ts 'settings sign-in with failing backend toasts both info and error' -> PROBE settings info calls: [[\"请在浏览器中完成登录\"]] error calls: [[\"登录失败：no-browser\"]]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 678,
+   "description": "自动前进只监听 nodeState 的变化。进入登录步骤时节点如果已经是 running（例如已登录但没有完成标记，直接打开 /onboarding），页面停在'已登录'，要用户点'继续'，不会自动进入下一步。这符合子任务原文'变为 running'，但和 PRD 3.3'登录完成后界面自动进入'的体验不完全一致。",
+   "evidence": "verify_probe/probe.test.ts 'already running before entering login step' -> PROBE already-running: 屏幕录制= false 已登录= true"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/onboarding.test.ts",
+   "line": 372,
+   "description": "'开关设置失败时 toast 提示且状态保持原值'是弱断言：mock 的 setRemoteControlAllowed 从不修改 deskStatus，所以 isRemoteControlAllowed 必然是 false，这条断言不能证明回滚生效。回滚实际由 store 实现，我用真实 store 写探测测试另外核验过，回滚正确。",
+   "evidence": "读 tests/views/onboarding.test.ts:372-383；verify_probe/probe.test.ts 'real store: setRemoteControlAllowed failure rolls back and toasts' 通过"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 522,
+   "description": "引导页从 @/router 导入常量 ONBOARDING_COMPLETED_KEY。子任务要求'页面只从 @/store 导入'。这里导入的只是常量、不是数据，影响很小，但放进 @/constants 更符合前端 index 化与单一入口约定。另外 PERMISSION_UNKNOWN_TEXT 常量（585 行）和模板 307 行的同一字面量重复写了一遍。",
+   "evidence": "读 src/views/Onboarding/index.vue:307,522,585"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/scripts/syncFrontendDeps.test.ts",
+   "line": 111,
+   "description": "这个测试与本次改动无关，偶发超时：首次 make verify 时'npm ci 在前端目录内执行'用了 6032ms，超过 5000ms 默认超时而失败，重跑通过。本提交没有改动这个文件。",
+   "evidence": "第一次 make verify EXIT 2：'× sync-frontend-deps.sh > npm ci 在前端目录内执行 6032ms → Test timed out in 5000ms'；第二次 make verify EXIT 0，Tests 188 passed"
+  }
+ ],
+ "created_at": "2026-12-06T17:04:29Z"
+}
