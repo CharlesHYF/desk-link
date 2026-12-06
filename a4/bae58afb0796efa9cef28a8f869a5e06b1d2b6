@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1-1",
+ "verified_sha": "a4bae58afb0796efa9cef28a8f869a5e06b1d2b6",
+ "base_sha": "7228bbfbe2ea097b3d980180f61bb0cc5ed5b59a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:116030a2-9d33-4882-88d4-d8c484f3fde3",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:windows-installer:P1-1:a4bae58afb07",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "31b192d89a5206940b3a34656bf6c92a4ac7184f5b00e9da02df526af273221a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1547288018/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 7228bbfbe2ea097b3d980180f61bb0cc5ed5b59a..a4bae58afb0796efa9cef28a8f869a5e06b1d2b6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "39c1c3d8b29de3847ec35fbb670bffc68de35c358c71627a88e1b988d1309438",
+   "output_tail": " apps/installer/internal/setup/setup.go             |  39 +++++-\n apps/installer/internal/setup/setup_test.go        | 154 +++++++++++++++++++++\n docs/modules/installer/overview.md                 |   1 +\n docs/modules/installer/setup.md                    |   8 +-\n .../regression/install_dir_not_empty_regression.md |  16 +++\n test_cases/installer/unit/app_test_cases.md        |   4 +\n test_cases/installer/unit/setup_test_cases.md      |   7 +\n 9 files changed, 325 insertions(+), 2 deletions(-)"
+  },
+  {
+   "cmd": "git diff 7228bbfbe2ea097b3d980180f61bb0cc5ed5b59a..a4bae58afb0796efa9cef28a8f869a5e06b1d2b6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bf6cb0b8c36ea0cee20d9d56f2886f4bbb1880c5051afe5483e1f4323ea89ff3",
+   "output_tail": "+| SET-022 | P0 | 安装路径是普通文件 | 安装目录路径上是一个文件 | Run | errors.Is ErrInstallDirNotEmpty，文件内容不变 | 与预计一致 | Pass | 异常，TestRunRejectsInstallDirThatIsAFile |\n+| SET-023 | P0 | 全新安装到已存在的空目录 | 安装目录已存在且为空 | Run | 安装成功，IsUpgrade 为 false，写入 desklink.exe 与 desklink-install.json | 与预计一致 | Pass | 边界，TestRunInstallsIntoExistingEmptyDir |\n+| SET-024 | P1 | 全新安装到不存在的目录 | 安装目录不存在 | Run | 安装成功，写入 desklink.exe | 与预计一致 | Pass | TestRunInstallsIntoMissingInstallDir |\n+| SET-025 | P0 | 覆盖安装的非空目录不受影响 | 已装 1.0.0，安装目录含旧版本文件 | Run 2.0.0 | 安装成功，IsUpgrade 为 true，旧版本独有文件被替换，新增文件存在 | 与预计一致 | Pass | TestRunUpgradeIntoNonEmptyDirStillSucceeds，现有 upgrade_test.go 全部用例同时回归 |\n+| SET-026 | P0 | ValidateFreshInstallDir 判定 | 不存在、空目录、含文件、只含空子目录、普通文件 | ValidateFreshInstallDir | 前两种返回 nil，后三种返回 ErrInstallDirNotEmpty 且错误含路径 | 与预计一致 | Pass | 边界，TestValidateFreshInstallDir |\n | UPG-001 | P0 | 覆盖安装的停止与启动顺序 | 已装 1.0.0，预置安装目录下两个进程与目录外一个进程 | Run 2.0.0 | 先停 desk-link-sunshine 再停 desk-link，再结束安装目录进程，再 UpdateConfig，最后启动；无 Create 与 Delete；目录外进程保留；Result 为 IsUpgrade 与 PreviousVersion 1.0.0 | 与预计一致 | Pass | - |\n | UPG-002 | P0 | 覆盖安装的步骤事件与文件替换 | 同上 | Run 2.0.0 | 十个步骤均为 running 与 done；文件为新版本内容，旧版独有文件消失，新增文件存在；.backup 已删除；卸载项版本为 2.0.0；安装记录为新版本 | 与预计一致 | Pass | - |\n | UPG-003 | P0 | 保留数据目录 | DataDir 下有用户数据与日志 | Run 2.0.0 | 文件内容不变 | 与预计一致 | Pass | - |"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2ac7d8cd1454e879eefc14efb4aaeb490968a7c601d289cd478463f16fde73d7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-589030806/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "379ddef0dd62aadf24e448c0ac5908baff209328f0f461ab39ac7a1519c1571f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1385825234/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/installer && go test -count=1 ./internal/setup ./internal/teardown ./internal/app",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git worktree add --detach /tmp/p11_probe_wt a4bae58 >/dev/null 2>&1; cd /tmp/p11_probe_wt && git checkout 7228bbfbe2ea097b3d980180f61bb0cc5ed5b59a -- apps/installer/internal/setup/setup.go apps/installer/internal/app/service.go && git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/p11_probe_wt/apps/installer && go test ./internal/setup ./internal/app -run 'TestRunRejects|TestRunInstallsInto|TestRunUpgradeIntoNonEmpty|TestValidateInstallDir|TestInstallRejectsNonEmpty'",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git worktree remove --force /tmp/p11_probe_wt",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/setup_test.go",
+   "line": 757,
+   "description": "TestRunInstallsIntoMissingInstallDir repeats coverage TestRunFreshInstall (line 266) already has: a fresh install into a directory that does not exist. The task said not to add this test if an existing one covered it.",
+   "evidence": "grep 'func TestRun' setup_test.go: TestRunFreshInstall at line 266 already installs into the default ProgramFiles/DeskLink, which does not exist; the new test checks only NoError plus FileExists(DesktopExe)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/setup_test.go",
+   "line": 772,
+   "description": "In TestRunUpgradeIntoNonEmptyDirStillSucceeds, the assert.NotErrorIs(err, ErrInstallDirNotEmpty) check is redundant because require.NoError(err) runs just before it. It adds no detection power.",
+   "evidence": "Lines 768-772: require.NoError(t, err) is followed by assert.NotErrorIs(t, err, ErrInstallDirNotEmpty)."
+  }
+ ],
+ "created_at": "2026-12-06T01:38:43Z"
+}
