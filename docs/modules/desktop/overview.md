@@ -42,7 +42,7 @@ apps/desktop/
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
 | `/onboarding` | 首次启动引导 | 欢迎、登录 Tailscale、系统权限、允许被控、完成；见下文"首次启动引导与账号登录" |
-| `/devices` | 设备列表 | 本机卡片、同账号设备、连接进度 |
+| `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
 | `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
@@ -50,6 +50,27 @@ apps/desktop/
 | `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
 路由用 hash 模式：Wails 资源服务只对根路径回退到 index.html，history 模式下刷新子路由会得到 404。
+
+## 设备页
+### 功能描述
+`/devices` 只从 `@/store` 读取数据，需求来源 PRD 3.3 与 3.4：
+- 挂载时 `startDevicePolling()`，卸载时 `stopDevicePolling()`；列表来自 `deskData.devices`，用 `filterDeskDevices` 按设备名与 DNS 名过滤，再按在线、离线标签筛选
+- 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
+- 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
+- 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有主按钮（后台暂无唤醒数据，`canWake` 恒为 false，唤醒入口与模拟唤醒已移除）
+- 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `setRemoteControlAllowed`，失败时 store 回滚开关，卡片提示"设置失败：原因"
+
+### 连接进度
+`ConnectOverlay` 不再自带计时，四步（检查网络、验证身份、配对、启动画面）由 `deskStatus.connect` 驱动：
+
+| `connect.status` | 界面 |
+| --- | --- |
+| running（含 idle） | `stage` 之前的步骤为完成，`stage` 为进行中，其后为待处理；按钮"取消"调用 `cancelConnect` 后关闭遮罩 |
+| failed | `stage` 对应步骤标红，提示框显示后台 `message`（为空时用该步骤默认文案）；按钮"重试"调用 `retryConnect`，"关闭"只关闭遮罩 |
+| success | 四步全部完成，遮罩通知设备页，页面设置 `prototypeState.streamLinkMode` 为该设备 `linkMode` 并跳转 `/stream/:deviceId` |
+| idle 且 `reason` 为 `cancelled` | 直接关闭遮罩，不显示失败 |
+
+失败提示的容器始终保留在 DOM 中，只切换 `is-open`，以保留收起动画（见 `test_cases/desktop/regression/quality_collapse_test_cases.md` Q-03）。用例见 `test_cases/desktop/unit/devices_connect_test_cases.md`，未登录展示与按钮位置的回归用例见 `test_cases/desktop/regression/devices_signed_out_test_cases.md`。
 
 ## 界面数据源
 ### 功能描述
