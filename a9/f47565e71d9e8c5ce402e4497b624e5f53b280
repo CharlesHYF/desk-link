@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-1",
+ "verified_sha": "a9f47565e71d9e8c5ce402e4497b624e5f53b280",
+ "base_sha": "d785529a2151301d1aff9a262a66023a81aee6ec",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:582432e3-9093-492d-965b-ef69fe0a3e3b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R2-1:a9f47565e71d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c65d7f51906476d540838c2d43a263a30269331c8e9b2980429855fb470d8b7a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2373312757/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f8efa7957603437b68a264873d2a146216195e889d578e88522a965ba9402719",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1087052192/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat d785529a2151301d1aff9a262a66023a81aee6ec..a9f47565e71d9e8c5ce402e4497b624e5f53b280",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0dca2060aa816c36b172bbb3c45f8fab635f23e0e4df16c920a71c3fb10b5889",
+   "output_tail": " apps/desktop/frontend/tests/store/desk.test.ts     |  17 ++++\n apps/desktop/internal/connector/connector.go       |  19 ++--\n apps/desktop/internal/connector/connector_test.go  | 100 +++++++++++++------\n apps/desktop/internal/deskservice/connect.go       |  54 +++++-----\n apps/desktop/internal/deskservice/connect_test.go  | 110 +++++++++++++--------\n docs/modules/desktop/desk-service.md               |   7 +-\n .../connect_failure_device_name_test_cases.md      |  30 ++++++\n 12 files changed, 254 insertions(+), 108 deletions(-)"
+  },
+  {
+   "cmd": "mkdir -p verify_probe",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "set -e; D=$PWD; P=$D/verify_probe; sed 's/connector.abort(ctx, deviceID, deviceName, StageCheckNetwork, err)/connector.abort(ctx, deviceID, deviceID, StageCheckNetwork, err)/' apps/desktop/internal/connector/connector.go > $P/connector_mut.go; sed -e 's/BuildFailureMessage(connector.ReasonUnknown, attempt.deviceName, \"\")/BuildFailureMessage(connector.ReasonUnknown, attempt.deviceID, \"\")/' -e 's/BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, attempt.deviceName, \"\")/BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, deviceID, \"\")/' apps/desktop/internal/deskservice/connect.go > $P/connect_mut.go; printf '{\"Replace\":{\"%s\":\"%s\",\"%s\":\"%s\"}}' \"$D/apps/desktop/internal/connector/connector.go\" \"$P/connector_mut.go\" \"$D/apps/desktop/internal/deskservice/connect.go\" \"$P/connect_mut.go\" > $P/overlay.json",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -overlay \"$PWD/../../verify_probe/overlay.json\" ./internal/connector/ ./internal/deskservice/",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 141,
+   "description": "模块文档没有同步修改，现在与实现相反。moonlight.md:141 仍写着\"ConnectDevice 自身失败时还没有响应，所以这一步的文案里是 device_id\"，这正是本次修复要消除的行为；同一文件 :93 的签名仍是 `Connector.Connect(ctx, deviceID, report)`，缺少新增的 deviceName 参数。AGENTS.md 第 8 节规定 Bug 修复时\"文档与实现不符时回改\"。注意：子任务的允许修改范围漏列了 moonlight.md，修复时需要把该文件加入范围。",
+   "evidence": "grep -rn \"ConnectDevice\\|connectDevice\\|Connect(ctx\" docs test_cases 的输出：docs/modules/desktop/moonlight.md:93 为 `Connector.Connect(ctx, deviceID, report)`；moonlight.md:141 为 \"ConnectDevice 自身失败时还没有响应，所以这一步的文案里是 device_id\"。实现见 apps/desktop/internal/connector/connector.go:133（新签名）与 :145（abort 改用 deviceName）"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 87,
+   "description": "数据源接口表仍写 `connectDevice({deviceId})`，而 ConnectDeviceReqVO 已新增必填字段 deviceName（types/modules/desk.ts:303）。overview.md 在允许修改的共享文件范围内，但没有同步更新。",
+   "evidence": "sed -n 80,90p docs/modules/desktop/overview.md 的输出：| 连接 | `connectDevice({deviceId})`、`cancelConnect()`、`endConnection()` |"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/connect_failure_device_name_test_cases.md",
+   "line": 18,
+   "description": "C-04 写的期望是\"message 与 deviceName 使用传入的设备名\"，但 BuildFailureMessage(ReasonMoonlightLaunchFailed) 的文案固定为\"画面组件启动失败...\"，不含设备名（failure.go:83-84）。因此 TestConnectDeviceRunnerCreationFailureEmitsLaunchFailed 对 message 的断言无法发现设备名回退，只有 DeviceName 断言有效，用例说明与实际不符。",
+   "evidence": "变异探测：把 connect.go:172 改回传 deviceID，用 go test -overlay 运行后 TestConnectDeviceRunnerCreationFailureEmitsLaunchFailed 仍通过；其余变异使 TestConnectFailureMessageUsesRequestedDeviceName、TestConnectDeviceMapsConnectErrors、TestConnectDevicePeerOfflineMessageText、TestConnectDeviceUnexpectedErrorUsesUnknownReason 失败（例如 expected \"家里 NUC 已离线\"，actual \"node-b 已离线\"）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 133,
+   "description": "子任务说明规定签名为 Connect(ctx, deviceID, deviceName string, report)，实现的参数名是 requestedName，函数内再声明局部变量 deviceName。行为没有问题，但与方案约定的入参名不一致。",
+   "evidence": "git diff 中 connector.go 为 `func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter)`"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 238,
+   "description": "ConnectDevice 成功、后续步骤失败时（例如 PairDevice 返回未指定原因），ConnectError.Message 用的是响应里的设备名（connector.go:148-150），而事件的 DeviceName 用的是界面传入的 attempt.deviceName。两个名称可能不同。这符合方案中\"失败事件填上 DeviceName\"的字面要求，影响有限。",
+   "evidence": "代码阅读：connect.go:236-242 用 attempt.deviceName 填 DeviceName、用 connectError.Message 填 Message；connector.go:148-150 在响应带设备名时用响应值覆盖 deviceName"
+  }
+ ],
+ "created_at": "2026-12-06T19:35:14Z"
+}
