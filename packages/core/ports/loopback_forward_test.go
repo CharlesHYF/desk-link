@@ -20,13 +20,13 @@ func TestLoopbackCandidateBases(t *testing.T) {
 	bases := LoopbackCandidateBases()
 
 	require.Len(t, bases, CandidateCount)
-	assert.Equal(t, 49989, bases[0])
-	assert.Equal(t, 50089, bases[1])
-	assert.Equal(t, 51889, bases[len(bases)-1])
+	assert.Equal(t, 44989, bases[0])
+	assert.Equal(t, 45089, bases[1])
+	assert.Equal(t, 46889, bases[len(bases)-1])
 }
 
 func TestBuildLoopbackRoutesMapsLoopbackPortsToRemoteStandardPorts(t *testing.T) {
-	loopbackSet, err := DerivePortSet(49989)
+	loopbackSet, err := DerivePortSet(44989)
 	require.NoError(t, err)
 	standardSet, err := DerivePortSet(StandardBase)
 	require.NoError(t, err)
@@ -34,12 +34,12 @@ func TestBuildLoopbackRoutesMapsLoopbackPortsToRemoteStandardPorts(t *testing.T)
 	routes := BuildLoopbackRoutes(loopbackSet, testRemoteAddress, standardSet)
 
 	assert.Equal(t, []Route{
-		{Network: NetworkTCP, ListenAddress: "127.0.0.1:49984", TargetAddress: "100.64.0.2:47984"},
-		{Network: NetworkTCP, ListenAddress: "127.0.0.1:49989", TargetAddress: "100.64.0.2:47989"},
-		{Network: NetworkTCP, ListenAddress: "127.0.0.1:50010", TargetAddress: "100.64.0.2:48010"},
-		{Network: NetworkUDP, ListenAddress: "127.0.0.1:49998", TargetAddress: "100.64.0.2:47998"},
-		{Network: NetworkUDP, ListenAddress: "127.0.0.1:49999", TargetAddress: "100.64.0.2:47999"},
-		{Network: NetworkUDP, ListenAddress: "127.0.0.1:50000", TargetAddress: "100.64.0.2:48000"},
+		{Network: NetworkTCP, ListenAddress: "127.0.0.1:44984", TargetAddress: "100.64.0.2:47984"},
+		{Network: NetworkTCP, ListenAddress: "127.0.0.1:44989", TargetAddress: "100.64.0.2:47989"},
+		{Network: NetworkTCP, ListenAddress: "127.0.0.1:45010", TargetAddress: "100.64.0.2:48010"},
+		{Network: NetworkUDP, ListenAddress: "127.0.0.1:44998", TargetAddress: "100.64.0.2:47998"},
+		{Network: NetworkUDP, ListenAddress: "127.0.0.1:44999", TargetAddress: "100.64.0.2:47999"},
+		{Network: NetworkUDP, ListenAddress: "127.0.0.1:45000", TargetAddress: "100.64.0.2:48000"},
 	}, routes)
 }
 
@@ -65,12 +65,13 @@ func TestLoopbackManagerOpenUsesFirstCandidateAndReachesRemote(t *testing.T) {
 	tailnet := &fakeTailnet{}
 	startRemoteEchoServers(t, standardSet)
 
+	expectedSet := findFreeLoopbackPortSet(t, 0)
 	manager := newTestLoopbackManager(t, tailnet, standardSet, nil)
 
 	forward, err := manager.Open("laptop", testRemoteAddress, 0)
 	require.NoError(t, err)
 
-	assert.Equal(t, LoopbackFirstCandidateBase, forward.PortSet.Base)
+	assert.Equal(t, expectedSet.Base, forward.PortSet.Base)
 	assert.False(t, forward.IsReused)
 
 	for index, port := range ForwardedTCPPorts(forward.PortSet) {
@@ -92,7 +93,7 @@ func TestLoopbackManagerOpenUsesFirstCandidateAndReachesRemote(t *testing.T) {
 
 func TestLoopbackManagerOpenReusesPreviousBase(t *testing.T) {
 	manager := newTestLoopbackManager(t, &fakeTailnet{}, findFreePortSet(t, testFirstBase), nil)
-	previousBase := LoopbackCandidateBases()[5]
+	previousBase := findFreeLoopbackPortSet(t, 0).Base
 
 	forward, err := manager.Open("laptop", testRemoteAddress, previousBase)
 	require.NoError(t, err)
@@ -102,34 +103,33 @@ func TestLoopbackManagerOpenReusesPreviousBase(t *testing.T) {
 }
 
 func TestLoopbackManagerOpenSkipsBusyPreviousBase(t *testing.T) {
-	previousBase := LoopbackCandidateBases()[5]
+	previousBase := findFreeLoopbackPortSet(t, 0).Base
+	expectedSet := findFreeLoopbackPortSet(t, previousBase)
 	isFree := func(portSet PortSet) bool {
-		return portSet.Base != previousBase
+		return portSet.Base != previousBase && IsForwardPortSetFree(portSet)
 	}
 	manager := newTestLoopbackManager(t, &fakeTailnet{}, findFreePortSet(t, testFirstBase), isFree)
 
 	forward, err := manager.Open("laptop", testRemoteAddress, previousBase)
 	require.NoError(t, err)
 
-	assert.Equal(t, LoopbackFirstCandidateBase, forward.PortSet.Base)
+	assert.Equal(t, expectedSet.Base, forward.PortSet.Base)
 	assert.False(t, forward.IsReused)
 }
 
 func TestLoopbackManagerOpenFallsBackWhenBindFailsAfterProbe(t *testing.T) {
 	standardSet := findFreePortSet(t, testFirstBase)
-	firstSet, err := DerivePortSet(LoopbackFirstCandidateBase)
-	require.NoError(t, err)
+	firstSet := findFreeLoopbackPortSet(t, 0)
 
 	// 探测说空闲但实际端口已被占用，管理器应排除该组并换下一组
 	occupied, err := net.Listen(NetworkTCP, joinLoopback(firstSet.TCP[1]))
-
-	if err != nil {
-		t.Skipf("本机已占用 %d，无法构造绑定失败场景: %v", firstSet.TCP[1], err)
-	}
+	require.NoError(t, err)
 
 	defer func() {
 		_ = occupied.Close()
 	}()
+
+	expectedSet := findFreeLoopbackPortSet(t, firstSet.Base)
 
 	manager := newTestLoopbackManager(t, &fakeTailnet{}, standardSet, func(PortSet) bool {
 		return true
@@ -138,9 +138,8 @@ func TestLoopbackManagerOpenFallsBackWhenBindFailsAfterProbe(t *testing.T) {
 	forward, err := manager.Open("laptop", testRemoteAddress, 0)
 	require.NoError(t, err)
 
-	// 第二组候选也可能被系统占用(Windows 动态端口段)，只断言跳过了被占用的第一组并选中后续候选
-	assert.NotEqual(t, LoopbackFirstCandidateBase, forward.PortSet.Base)
-	assert.Contains(t, LoopbackCandidateBases(), forward.PortSet.Base)
+	assert.NotEqual(t, firstSet.Base, forward.PortSet.Base)
+	assert.Equal(t, expectedSet.Base, forward.PortSet.Base)
 }
 
 func TestLoopbackManagerOpenFailsWhenNoFreePortSet(t *testing.T) {
@@ -242,6 +241,28 @@ func newTestLoopbackManager(t *testing.T, tailnet Transport, standardSet PortSet
 	t.Cleanup(manager.CloseAll)
 
 	return manager
+}
+
+// findFreeLoopbackPortSet 按候选顺序找出运行时全部转发端口空闲的回环端口组，跳过 excludedBase。
+func findFreeLoopbackPortSet(t *testing.T, excludedBase int) PortSet {
+	t.Helper()
+
+	for _, base := range LoopbackCandidateBases() {
+		if base == excludedBase {
+			continue
+		}
+
+		portSet, err := DerivePortSet(base)
+		require.NoError(t, err)
+
+		if IsForwardPortSetFree(portSet) {
+			return portSet
+		}
+	}
+
+	require.FailNow(t, "找不到空闲的回环候选端口组")
+
+	return PortSet{}
 }
 
 // startRemoteEchoServers 在标准端口组上启动模拟远端 Sunshine 的回显服务。

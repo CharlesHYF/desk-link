@@ -29,15 +29,14 @@ export interface PrototypeState {
 	isClipboardSync: boolean;
 	streamLinkMode: LinkMode;
 	isUpdateDialogOpen: boolean;
-	connectionLostNonce: number;
 }
 
 export const prototypeState = reactive<PrototypeState>({
 	viewState: "success",
-	isSignedIn: true,
+	isSignedIn: false,
 	isAllowRemote: true,
 	isBeingControlled: false,
-	controllerName: "办公室台式机",
+	controllerName: "",
 	connectCode: "",
 	hasFixedPassword: false,
 	isConfirmRequired: true,
@@ -54,5 +53,4 @@ export const prototypeState = reactive<PrototypeState>({
 	isClipboardSync: true,
 	streamLinkMode: "direct",
 	isUpdateDialogOpen: false,
-	connectionLostNonce: 0,
 });

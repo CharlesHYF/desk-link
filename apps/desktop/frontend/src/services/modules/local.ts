@@ -3,7 +3,7 @@
  * 创建日期：2026-12-07
  * 修改日期：2026-12-07
  */
-import type { ConnectCodeInfo, ConnectRequestEvent, DeskDataSource } from "@/types";
+import type { ConnectCodeDataSource, ConnectCodeInfo, ConnectRequestEvent } from "@/types";
 
 const LOCAL_SERVICE_PATH = "/api/local/desklink.v1.LocalService";
 
@@ -176,55 +176,36 @@ async function watchConnectRequests(onEvent: (event: ConnectRequestEvent) => voi
 	}
 }
 
-/**
- * 创建数据源：连接码相关方法访问本机服务，其余数据沿用 baseSource，本机卡片的 IP 与连接码用真实状态覆盖
- * @param baseSource 尚未接入真实接口的数据来源
- */
-export function createLocalDeskDataSource(baseSource: DeskDataSource): DeskDataSource {
-	return {
-		...baseSource,
+export const localConnectCodeDataSource: ConnectCodeDataSource = {
+	async getConnectCodeInfo() {
+		return parseConnectCodeInfo(await callUnary<RawConnectCodeInfo>("GetConnectCodeInfo"));
+	},
 
-		async loadSnapshot() {
-			const snapshot = await baseSource.loadSnapshot();
-			const info = await this.getConnectCodeInfo();
+	async refreshConnectCode() {
+		const response = await callUnary<RawConnectCodeInfo>("RefreshConnectCode");
 
-			snapshot.localMachine.lanIp = info.lanIps[0] ?? "";
-			snapshot.localMachine.connectCode = info.temporaryCode;
-			snapshot.localMachine.hasFixedPassword = info.hasFixedPassword;
+		return response.temporaryCode ?? "";
+	},
 
-			return snapshot;
-		},
+	async setFixedPassword(password) {
+		await callUnary("SetFixedPassword", { password });
+	},
 
-		async getConnectCodeInfo() {
-			return parseConnectCodeInfo(await callUnary<RawConnectCodeInfo>("GetConnectCodeInfo"));
-		},
+	async clearFixedPassword() {
+		await callUnary("ClearFixedPassword");
+	},
 
-		async refreshConnectCode() {
-			const response = await callUnary<RawConnectCodeInfo>("RefreshConnectCode");
+	async setConfirmRequired(isRequired) {
+		await callUnary("SetConnectConfirmRequired", { isRequired });
+	},
 
-			return response.temporaryCode ?? "";
-		},
+	async resumeConnectCode() {
+		await callUnary("ResumeConnectCode");
+	},
 
-		async setFixedPassword(password) {
-			await callUnary("SetFixedPassword", { password });
-		},
+	async respondConnectRequest(requestId, isAllowed) {
+		await callUnary("RespondConnectRequest", { requestId, isAllowed });
+	},
 
-		async clearFixedPassword() {
-			await callUnary("ClearFixedPassword");
-		},
-
-		async setConfirmRequired(isRequired) {
-			await callUnary("SetConnectConfirmRequired", { isRequired });
-		},
-
-		async resumeConnectCode() {
-			await callUnary("ResumeConnectCode");
-		},
-
-		async respondConnectRequest(requestId, isAllowed) {
-			await callUnary("RespondConnectRequest", { requestId, isAllowed });
-		},
-
-		watchConnectRequests,
-	};
-}
+	watchConnectRequests,
+};

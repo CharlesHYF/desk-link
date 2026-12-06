@@ -1,6 +1,6 @@
 // 连接编排流程的单元测试，使用假 ConnectionService 与假 Moonlight 启动器
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package connector
 
@@ -291,7 +291,7 @@ func TestConnectReportsFourStagesInOrderWhenUnpaired(t *testing.T) {
 	runner := &fakeRunner{handle: newFakeHandle()}
 	report, readStages := recordStages()
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", report)
 
 	require.NoError(t, err)
 	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing, StageStartStream}, readStages())
@@ -308,7 +308,7 @@ func TestConnectSkipsPairingWhenAlreadyPaired(t *testing.T) {
 	runner := &fakeRunner{handle: newFakeHandle()}
 	report, readStages := recordStages()
 
-	_, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", report)
 
 	require.NoError(t, err)
 	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StageStartStream}, readStages())
@@ -318,7 +318,7 @@ func TestConnectSkipsPairingWhenAlreadyPaired(t *testing.T) {
 }
 
 func TestConnectAcceptsNilReporter(t *testing.T) {
-	_, err := New(newPairedClient(), &fakeRunner{handle: newFakeHandle()}).Connect(context.Background(), testDeviceID, nil)
+	_, err := New(newPairedClient(), &fakeRunner{handle: newFakeHandle()}).Connect(context.Background(), testDeviceID, "", nil)
 
 	assert.NoError(t, err)
 }
@@ -339,7 +339,7 @@ func TestConnectCancelsPairDeviceAndEndsConnectionWhenMoonlightPairFails(t *test
 		},
 	}
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	require.Nil(t, active)
 
@@ -376,7 +376,7 @@ func TestConnectCancelsMoonlightPairAndEndsConnectionWhenPairDeviceFails(t *test
 		},
 	}
 
-	_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	var connectError *ConnectError
 	require.ErrorAs(t, err, &connectError)
@@ -406,7 +406,7 @@ func TestConnectRequiresBothPairingSidesToSucceed(t *testing.T) {
 	connected := make(chan error, 1)
 
 	go func() {
-		_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+		_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 		connected <- err
 	}()
 
@@ -446,7 +446,7 @@ func TestConnectReturnsPairingTimeoutWhenDeadlineExceeded(t *testing.T) {
 	deskConnector := New(client, runner)
 	deskConnector.pairingTimeout = 100 * time.Millisecond
 
-	_, err := deskConnector.Connect(context.Background(), testDeviceID, nil)
+	_, err := deskConnector.Connect(context.Background(), testDeviceID, "", nil)
 
 	var connectError *ConnectError
 	require.ErrorAs(t, err, &connectError)
@@ -482,7 +482,7 @@ func TestConnectMapsConnectDeviceFailuresToMessages(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			client := &fakeClient{connectError: newFailure(t, connect.CodeFailedPrecondition, testCase.reason, testCase.busyName)}
 
-			active, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, nil)
+			active, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, "", nil)
 
 			require.Nil(t, active)
 
@@ -497,11 +497,55 @@ func TestConnectMapsConnectDeviceFailuresToMessages(t *testing.T) {
 	}
 }
 
+func TestConnectFailureMessageUsesRequestedDeviceName(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
+
+	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, "家里 NUC", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "家里 NUC 已离线", connectError.Message)
+	assert.Equal(t, []string{testDeviceID}, client.endDeviceIDs, "清理会话仍使用设备 ID")
+}
+
+func TestConnectFailureMessageFallsBackToDeviceIDWhenNameEmpty(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
+
+	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, "", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "node-b 已离线", connectError.Message)
+}
+
+func TestConnectActiveConnectionPrefersResponseDeviceName(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "家里 NUC", nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, "办公室电脑", active.DeviceName(), "响应带设备名时以响应为准")
+}
+
+func TestConnectActiveConnectionFallsBackToRequestedDeviceName(t *testing.T) {
+	client := &fakeClient{connectResponse: &desklinkv1.ConnectDeviceResponse{
+		MoonlightAddress: "127.0.0.1:47984",
+		IsPaired:         true,
+	}}
+	runner := &fakeRunner{handle: newFakeHandle()}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "家里 NUC", nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, "家里 NUC", active.DeviceName(), "响应没有设备名时使用传入的设备名")
+}
+
 func TestConnectReturnsLaunchFailedMessageWhenStreamFails(t *testing.T) {
 	client := newPairedClient()
 	runner := &fakeRunner{streamError: moonlight.ErrStreamLaunchFailed}
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	require.Nil(t, active)
 
@@ -528,7 +572,7 @@ func TestConnectUsesDeviceNameFromResponseWhenPairDeviceFails(t *testing.T) {
 		},
 	}
 
-	_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	var connectError *ConnectError
 	require.ErrorAs(t, err, &connectError)
@@ -547,7 +591,7 @@ func TestConnectUsesDeviceIDWhenResponseHasNoDeviceName(t *testing.T) {
 		return newFailure(t, connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED, "")
 	}
 
-	_, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	var connectError *ConnectError
 	require.ErrorAs(t, err, &connectError)
@@ -557,7 +601,7 @@ func TestConnectUsesDeviceIDWhenResponseHasNoDeviceName(t *testing.T) {
 func TestConnectReturnsUnknownReasonWhenErrorHasNoDetail(t *testing.T) {
 	client := &fakeClient{connectError: connect.NewError(connect.CodeUnavailable, errors.New("tailnet 未启动"))}
 
-	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, nil)
+	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, "", nil)
 
 	var connectError *ConnectError
 	require.ErrorAs(t, err, &connectError)
@@ -578,7 +622,7 @@ func TestConnectReturnsCancelErrorWhenContextCanceled(t *testing.T) {
 		},
 	}
 
-	_, err := New(client, &fakeRunner{}).Connect(ctx, testDeviceID, nil)
+	_, err := New(client, &fakeRunner{}).Connect(ctx, testDeviceID, "", nil)
 
 	require.ErrorIs(t, err, context.Canceled)
 
@@ -590,7 +634,7 @@ func TestConnectReturnsCancelErrorWhenContextCanceled(t *testing.T) {
 func TestWaitEndsConnectionAfterMoonlightExits(t *testing.T) {
 	client := newPairedClient()
 	handle := newFakeHandle()
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	waited := make(chan error, 1)
@@ -626,7 +670,7 @@ func TestWaitReturnsProcessAndEndConnectionErrors(t *testing.T) {
 	handle := newFakeHandle()
 	handle.waitError = errors.New("exit status 3")
 	handle.exit()
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	waitErr := active.Wait()
@@ -639,7 +683,7 @@ func TestWaitReturnsProcessAndEndConnectionErrors(t *testing.T) {
 func TestStopTerminatesMoonlightAndEndsConnectionOnce(t *testing.T) {
 	client := newPairedClient()
 	handle := newFakeHandle()
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	require.NoError(t, active.Stop())
@@ -652,7 +696,7 @@ func TestStopTerminatesMoonlightAndEndsConnectionOnce(t *testing.T) {
 func TestWaitAndStopTogetherEndConnectionOnce(t *testing.T) {
 	client := newPairedClient()
 	handle := newFakeHandle()
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	waited := make(chan error, 1)
@@ -708,7 +752,7 @@ func TestConnectEndsConnectionWhenMoonlightConfigDirUnavailable(t *testing.T) {
 	client := newPairedClient()
 	stages, getStages := recordStages()
 
-	active, err := New(client, NewMoonlightRunner(launcher)).Connect(context.Background(), testDeviceID, stages)
+	active, err := New(client, NewMoonlightRunner(launcher)).Connect(context.Background(), testDeviceID, "", stages)
 
 	require.Nil(t, active)
 
@@ -747,7 +791,7 @@ func TestConnectEndsConnectionWhenMoonlightPairSucceedsButPairDeviceFails(t *tes
 	}
 	report, readStages := recordStages()
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", report)
 
 	require.Nil(t, active)
 
@@ -780,7 +824,7 @@ func TestConnectEndsConnectionWhenPairDeviceSucceedsButMoonlightPairFails(t *tes
 	}
 	report, readStages := recordStages()
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", report)
 
 	require.Nil(t, active)
 
@@ -812,7 +856,7 @@ func TestConnectForgetsPairingWhenPairDeviceSucceedsButMoonlightPairFails(t *tes
 		},
 	}
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	require.Nil(t, active)
 	require.Error(t, err)
@@ -840,7 +884,7 @@ func TestConnectForgetsPairingWhenContextCanceledDuringPairing(t *testing.T) {
 		},
 	}
 
-	active, err := New(client, runner).Connect(ctx, testDeviceID, nil)
+	active, err := New(client, runner).Connect(ctx, testDeviceID, "", nil)
 
 	require.Nil(t, active)
 	require.ErrorIs(t, err, context.Canceled)
@@ -861,7 +905,7 @@ func TestConnectKeepsPairingErrorWhenForgetPairingFails(t *testing.T) {
 		},
 	}
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
 
 	require.Nil(t, active)
 
@@ -880,7 +924,7 @@ func TestConnectEndsConnectionWithoutRepairingWhenStreamFailsAfterPairing(t *tes
 	runner := &fakeRunner{streamError: moonlight.ErrStreamLaunchFailed}
 	report, readStages := recordStages()
 
-	active, err := New(client, runner).Connect(context.Background(), testDeviceID, report)
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", report)
 
 	require.Nil(t, active)
 
@@ -899,7 +943,7 @@ func TestWaitEndsConnectionWhenMoonlightCrashesDuringStream(t *testing.T) {
 	client := newPairedClient()
 	handle := newFakeHandle()
 	handle.waitError = errors.New("exit status 139")
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	waited := make(chan error, 1)
@@ -929,7 +973,7 @@ func TestStopAfterMoonlightCrashDoesNotEndConnectionAgain(t *testing.T) {
 	client := newPairedClient()
 	handle := newFakeHandle()
 	handle.waitError = errors.New("exit status 139")
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	handle.exit()
@@ -945,7 +989,7 @@ func TestWaitReportsEndConnectionErrorEvenWhenProcessExitedCleanly(t *testing.T)
 	client.endError = connect.NewError(connect.CodeUnavailable, errors.New("服务不可用"))
 	handle := newFakeHandle()
 	handle.exit()
-	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, nil)
+	active, err := New(client, &fakeRunner{handle: handle}).Connect(context.Background(), testDeviceID, "", nil)
 	require.NoError(t, err)
 
 	waitErr := active.Wait()

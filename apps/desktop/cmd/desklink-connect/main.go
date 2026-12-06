@@ -1,6 +1,6 @@
 // 无界面的控制端连接命令，用于两台真机上验证自动配对与串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package main
 
@@ -12,20 +12,17 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"syscall"
 
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
-
-// dataDirEnv 与 host-service 的数据目录环境变量同名，用来定位 local-api.json。
-const dataDirEnv = "DESKLINK_DATA_DIR"
 
 func main() {
 	os.Exit(run())
@@ -47,7 +44,7 @@ func run() int {
 	path := *discoveryPath
 
 	if path == "" {
-		dataDir, err := getDataDir()
+		dataDir, err := deskservice.GetDataDir()
 
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "解析数据目录失败:", err)
@@ -100,7 +97,7 @@ func connectDevice(ctx context.Context, client desklinkv1connect.ConnectionServi
 	launcher := moonlight.NewLauncher(options)
 	deskConnector := connector.New(client, connector.NewMoonlightRunner(launcher))
 
-	active, err := deskConnector.Connect(ctx, deviceID, func(stage connector.Stage) {
+	active, err := deskConnector.Connect(ctx, deviceID, "", func(stage connector.Stage) {
 		fmt.Printf("[%d/4] %s\n", int(stage)+1, stage)
 	})
 
@@ -145,32 +142,4 @@ func connectDevice(ctx context.Context, client desklinkv1connect.ConnectionServi
 	}
 
 	return 0
-}
-
-// getDataDir 返回 host-service 的数据目录，规则与 daemon.getDataDir 一致。
-func getDataDir() (string, error) {
-	if override := os.Getenv(dataDirEnv); override != "" {
-		return override, nil
-	}
-
-	switch runtime.GOOS {
-	case "windows":
-		programData := os.Getenv("ProgramData")
-
-		if programData == "" {
-			return "", errors.New("环境变量 ProgramData 为空")
-		}
-
-		return filepath.Join(programData, "DeskLink"), nil
-	case "darwin":
-		return "/Library/Application Support/DeskLink", nil
-	default:
-		configDir, err := os.UserConfigDir()
-
-		if err != nil {
-			return "", err
-		}
-
-		return filepath.Join(configDir, "DeskLink"), nil
-	}
 }

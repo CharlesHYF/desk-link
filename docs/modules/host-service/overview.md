@@ -1,10 +1,10 @@
 # desk-link 后台服务总览（host-service）
-> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点与本机 Sunshine，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务
+> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点与本机 Sunshine，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务，以及 Windows 服务运行方式
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
 > 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md，连接码与固定密码见 connect-code.md
-> 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务
+> 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务、3.1 Windows 安装(服务启动类型自动)
 
 ## 当前状态
 同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。
@@ -12,8 +12,8 @@
 ## 目录结构
 ```text
 apps/host-service/
-  cmd/desk-link/main.go           进程入口，解析默认配置，监听 SIGINT 与 SIGTERM 并调用 daemon.Run
-  internal/daemon/daemon.go       服务运行主流程与 tailnet 节点接口
+  cmd/desk-link/main.go           进程入口，按第一个参数分发子命令，无参数或 run 时经 winservice.Run 调用 daemon.Run
+  internal/daemon/daemon.go       服务运行主流程、tailnet 节点接口与应用包监视接口
   internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口，注册 ConnectionService 与会话结束处理
   internal/daemon/hoststream.go   被控端串流：启动 Sunshine、端口转发、配对提交器、证书指纹与关闭串流
   internal/remoteapi/             tailnet 接口：鉴权拦截器与各服务实现
@@ -23,11 +23,97 @@ apps/host-service/
   internal/connectcode/           临时连接码、固定密码、输错锁定与本机确认，见 connect-code.md
   internal/session/               当前会话、令牌与租约回收
   internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
-  internal/daemon/options.go      数据目录、设备名等默认运行配置
+  internal/daemon/options.go      数据目录、设备名、接口地址与应用包监视等默认运行配置
   internal/daemon/daemon_test.go  运行主流程单元测试
   internal/daemon/options_test.go 默认运行配置单元测试
   internal/daemon/hoststream_test.go 被控端串流接线单元测试
+  internal/deploy/command.go      install、pause-watch、resume-watch 的参数解析、系统与权限校验
+  internal/deploy/install.go      部署流程：校验应用包、清理残留、复制程序、写 plist、加载服务
+  internal/deploy/pause.go        暂停与恢复应用包监视
+  internal/appwatch/              应用包删除监视（见 appwatch.md）
+  internal/cleanup/               卸载清理执行器（见 cleanup.md）
+  internal/winservice/winservice_windows.go       Windows 服务运行方式，向 SCM 报告状态
+  internal/winservice/winservice_other.go         非 Windows 平台直接执行
+  internal/winservice/winservice_windows_test.go  Windows 服务处理器测试
 ```
+
+## 子命令
+### 功能描述
+`desk-link` 可执行文件按第一个参数分发子命令，桌面应用（`apps/desktop/internal/setup`）按本表调用，命令名与参数名不得改动。
+
+| 子命令 | 参数 | 行为 | 退出码 |
+| --- | --- | --- | --- |
+| 无参数或 `run` | 无 | 运行后台服务，等价于 LaunchDaemon 的启动命令 | 正常停止 0，运行失败 1 |
+| `version` | 无 | 向标准输出打印一行 `version.Get()` | 0 |
+| `install` | `--app-bundle <路径>`（必填）、`--allow-missing-sunshine`（可选） | 部署后台服务，见下文"部署流程" | 成功 0，失败 1，参数错误 2 |
+| `pause-watch` | `--minutes N`（默认 15，超过 30 按 30 处理） | 写入暂停监视标记，暂停期内不判定应用包被删除 | 成功 0，失败 1，参数错误 2 |
+| `resume-watch` | 无 | 删除暂停监视标记 | 成功 0，失败 1，参数错误 2 |
+| 其他 | 无 | 向标准错误打印用法 | 2 |
+
+子命令分发与服务接入：
+
+```ascii
++------------------------------+
+| cmd/desk-link main.dispatch  |
++------------------------------+
+    |                 |                        |
+    | 无参数或 run    | version                | install / pause-watch / resume-watch
+    v                 v                        v
++-------------+   +-------------------+   +----------------------+
+| daemon.Run  |   | deploy.           |   | deploy.RunCommand    |
+|             |   | WriteVersion      |   +----------------------+
++-------------+   +-------------------+       |        |
+    |    |                                    |        | pause-watch / resume-watch
+    |    +--> tailnet 节点                    |        v
+    |                                         |   deploy.PauseWatch / ResumeWatch
+    | goroutine                               |   (写入或删除 watch-pause.json)
+    v                                         | install
+AppWatch.Run = appwatch.Watcher               v
+    |                                    deploy.Install
+    | OnConfirmDelete
+    v
+cleanup.Run (非残留模式)
+```
+
+图注：左列是 LaunchDaemon 启动的常驻进程，AppWatch 只在已部署的服务程序中创建；右列是管理员权限下的一次性命令，`install` 会在发现旧残留时以残留模式调用 `cleanup.Run`。
+
+`install`、`pause-watch`、`resume-watch` 先校验系统与权限再解析参数：非 macOS 返回"仅支持 macOS"，有效用户不是 root 返回"需要管理员权限"。`pause-watch` 与 `resume-watch` 供更新流程在替换应用包前后以管理员权限调用，更新器本身不在本模块范围。
+
+### 部署流程
+```ascii
++------------+   +------------+   +------------+   +------------+
+| 1 校验应用 |-->| 2 检查     |-->| 3 清理残留 |-->| 4 bootout  |
+| 包与载荷   |   | Sunshine   |   | (按需)     |   | 两个服务   |
++------------+   +------------+   +------------+   +------------+
+                                                         |
++------------+   +------------+   +------------+         v
+| 8 bootstrap|<--| 7 写安装   |<--| 6 写 plist |<--+------------+
+| 两个服务   |   | 记录删标记 |   | 建目录     |   | 5 复制程序 |
++------------+   +------------+   +------------+   +------------+
+```
+
+1. 校验 `--app-bundle`：必须是绝对路径、以 `.app` 结尾；路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 返回 `ErrBundleNotInstalled`（文案"请先把 DeskLink 拖进'应用程序'再打开"），避免 DMG 弹出或系统随机转移路径被误判为删除；`Contents/Info.plist` 的 `CFBundleIdentifier` 必须是 `com.desklink.app`，否则返回 `ErrBundleInvalid`。
+2. 检查 `<应用包>/Contents/Resources/sunshine/`：缺失且未带 `--allow-missing-sunshine` 返回 `ErrSunshinePayloadMissing`；带该参数则记警告并跳过 Sunshine 的复制、plist 与加载。该检查放在停止旧服务之前，避免失败时已停掉正在运行的服务。
+3. 残留检测：服务程序或 desk-link plist 缺失而数据目录或日志目录存在时，以残留模式调用 `cleanup.Run`；清理中的失败步骤只记警告，不阻止部署。
+4. 对 Sunshine 与 desk-link 两个 label 执行 `launchctl bootout system/<label>`，未加载（退出码 3、5、113，或 stderr 含 Could not find、No such process）视为成功。
+5. 复制 `HelperSource`（默认当前可执行文件，即应用包内的 desk-link）到 `HelperBinary`：先写同目录临时文件，权限 0755，所有者 root:wheel，再重命名。
+6. 删除旧的 Sunshine 程序目录后复制应用包内的 sunshine 目录，保留文件权限与符号链接。
+7. 创建日志目录与 Sunshine 配置目录，用 `macdeploy.BuildCorePlist` 与 `BuildSunshinePlist` 写入两个 plist（权限 0644，所有者 root:wheel）。
+8. 写入安装记录（应用包路径、`version.Get()`、安装时间，跳过 Sunshine 时还写入 `isSunshineSkipped: true`，供 `macdeploy.QueryStatus` 不再要求 Sunshine plist 与服务），删除暂停标记，再依次 `launchctl bootstrap system <plist>`：先 Sunshine 后 desk-link。
+
+任一步失败立即返回带"部署失败"前缀的中文错误，已复制的新文件保留，下次部署覆盖。覆盖安装（更新）走同一流程。
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrUsage` | 未知子命令、缺少 `--app-bundle`、参数解析失败、多余位置参数 | 打印用法，退出码 2 |
+| 仅支持 macOS | 非 darwin 系统执行部署子命令 | 退出码 1 |
+| 需要管理员权限 | 有效用户不是 root | 退出码 1 |
+| `ErrBundleNotInstalled` | 应用包在 `/Volumes/` 或 `/AppTranslocation/` 下 | 退出码 1，提示拖进"应用程序" |
+| `ErrBundleInvalid` | 路径不是绝对 `.app` 路径，或 bundle id 不是 `com.desklink.app` | 退出码 1 |
+| `ErrSunshinePayloadMissing` | 应用包缺少 sunshine 目录且未允许跳过 | 退出码 1，尚未停止旧服务 |
+| 卸载旧服务失败 | bootout 返回"未加载"以外的错误 | 退出码 1，尚未复制文件 |
+| 复制、写入或加载失败 | 磁盘、权限或 launchctl 错误 | 退出码 1，已复制的文件保留 |
 
 ## 运行配置
 ### 功能描述
@@ -62,9 +148,18 @@ macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指�
 
 ## 运行主流程
 ### 功能描述
-`daemon.Run` 启动服务并阻塞到 ctx 取消，取消后依次停止接口、被控端端口转发、Sunshine 与 tailnet 节点，记录停止日志并返回 nil。入口把系统信号转换为 ctx 取消。tailnet 节点通过 `Options.NewTailnetNode` 注入，为 nil 时创建真实 tsnet 节点，测试传入假节点。
+`daemon.Run` 启动服务并阻塞到 ctx 取消，取消后先等待应用包监视结束，再依次停止接口、被控端端口转发、Sunshine，最后停止 tailnet 节点，记录停止日志并返回 nil。入口把系统信号转换为 ctx 取消，并经 winservice.Run 调用 daemon.Run。tailnet 节点通过 `Options.NewTailnetNode` 注入，为 nil 时创建真实 tsnet 节点，测试传入假节点。
 
 节点未登录时服务照常运行，状态停在 `needs-login`，等待界面调用登录。登录链接含一次性凭据，不写入日志。
+
+应用包删除监视通过 `Options.AppWatch`（接口 `Run(ctx) error`）注入，为 nil 时不监视。`DefaultOptions` 在以下条件全部满足时创建 `appwatch.Watcher`，其 `OnConfirmDelete` 调用 `cleanup.Run`（非残留模式）：
+
+- 系统是 macOS。
+- `os.Executable()` 等于 `Layout.HelperBinary()`，即当前进程是已部署的服务程序。
+- 未设置 `DESKLINK_DATA_DIR`。
+- 未设置 `DESKLINK_DISABLE_APPWATCH=1`。
+
+`Run` 与 tailnet 并行在独立 goroutine 中启动监视；监视返回错误只记日志，服务继续运行。清理流程最后的 `launchctl bootout` 会终止本进程；清理有失败项时不执行 bootout，服务继续运行，下次开机再判定。
 
 ### 接口信息
 | 项 | 值 |
@@ -92,38 +187,53 @@ macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指�
 ```text
 main
   |
-  +-- DefaultOptions()                     失败 --> 记录日志, 退出码 1
+  +-- slog.SetDefault(logger), 创建 SIGINT 与 SIGTERM 信号 ctx
   |
-  +-- signal.NotifyContext(SIGINT, SIGTERM)
-  |
-  +-- daemon.Run(ctx, logger, options)
+  +-- dispatch(ctx, logger, args)
         |
-        +-- ports.DerivePortSet(StandardBase)  失败 --> 返回错误, 入口以退出码 1 结束
+        +-- 子命令 version, install, pause-watch, resume-watch --> deploy 处理, 返回对应退出码
         |
-        +-- 创建 tailnet 节点                  失败 --> 返回错误
+        +-- 其他子命令 --> 打印用法, 退出码 2
         |
-        +-- node.Start(ctx)                    失败 --> 返回错误
-        |
-        +-- defer node.Stop()
-        |
-        +-- newHostStream, defer stream.Stop()   先停转发再停 Sunshine
-        |
-        +-- startAPIServers: 节点实现 ServiceNode 时     失败 --> 返回错误, 节点被停止
-        |     会话管理器 SetEndHandler(关闭串流) + RunExpiryCheck(5 秒)
-        |     tailnet 接口 node.Listen(:47980), 注入配对提交器与证书指纹
-        |     本地接口 127.0.0.1:0 + 写 local-api.json, LocalService 与 ConnectionService 共用令牌
-        |     defer 先取消并等待两个服务退出, 再关闭 ConnectionService
-        |
-        +-- stream.Start(ctx): 配置了 Sunshine 二进制时启动 Sunshine, 失败只记录日志
-        |
-        +-- node.WatchState(ctx)               失败 --> 返回错误, 节点被停止
-        |
-        +-- 记录"desk-link 服务已启动"
-        |
-        +-- 记录状态事件直到 ctx 取消, 每个事件后检查是否可以开始端口转发
-        |     (事件流提前结束时继续等待 ctx 取消)
-        |
-        +-- 记录"desk-link 服务已停止" --> 返回 nil
+        +-- 无参数或 run: runDaemon --> winservice.Run("desk-link", run)
+              |
+              +-- run(ctx): DefaultOptions()     失败 --> 记录日志, 返回错误, 退出码 1
+                    |
+                    +-- signal.NotifyContext(ctx, SIGINT, SIGTERM)
+                    |
+                    +-- daemon.Run(ctx, logger, options)
+                          |
+                          +-- ports.DerivePortSet(StandardBase)  失败 --> 返回错误, 入口以退出码 1 结束
+                          |
+                          +-- 创建 tailnet 节点                  失败 --> 返回错误
+                          |
+                          +-- node.Start(ctx)                    失败 --> 返回错误
+                          |
+                          +-- defer node.Stop()
+                          |
+                          +-- newHostStream, defer stream.Stop()   先停转发再停 Sunshine
+                          |
+                          +-- startAPIServers: 节点实现 ServiceNode 时     失败 --> 返回错误, 节点被停止
+                          |     会话管理器 SetEndHandler(关闭串流) + RunExpiryCheck(5 秒)
+                          |     tailnet 接口 node.Listen(:47980), 注入配对提交器与证书指纹
+                          |     本地接口 127.0.0.1:0 + 写 local-api.json, LocalService 与 ConnectionService 共用令牌
+                          |     defer 先取消并等待两个服务退出, 再关闭 ConnectionService
+                          |
+                          +-- stream.Start(ctx): 配置了 Sunshine 二进制时启动 Sunshine, 失败只记录日志
+                          |
+                          +-- node.WatchState(ctx)               失败 --> 返回错误, 节点被停止
+                          |
+                          +-- AppWatch 不为 nil --> goroutine 运行 AppWatch.Run(ctx)
+                          |                          返回错误只记日志, 服务继续运行
+                          |
+                          +-- 记录"desk-link 服务已启动"
+                          |
+                          +-- 记录状态事件直到 ctx 取消, 每个事件后检查是否可以开始端口转发
+                          |     (事件流提前结束时继续等待 ctx 取消)
+                          |
+                          +-- 记录"desk-link 服务已停止" --> 返回 nil
+                          |
+                          +-- 返回时 defer 先等待 AppWatch 结束, 再停止接口、端口转发、Sunshine 与 tailnet 节点
 ```
 
 ### 异常与错误码
@@ -131,6 +241,8 @@ main
 | --- | --- | --- |
 | 推导标准端口组失败 | `ports.DerivePortSet` 返回错误，正常情况下不会发生 | `Run` 返回错误，入口记录"desk-link 服务异常退出"并以退出码 1 结束 |
 | 创建或启动 tailnet 节点失败 | 配置缺项、状态目录不可写、tsnet 启动失败 | 同上 |
+| 应用包监视返回错误 | 监视器内部错误，或卸载清理有失败步骤 | 记录"应用包监视异常退出，服务继续运行"，服务不退出 |
+| 创建应用包监视失败 | `DefaultOptions` 创建监视器时布局或程序路径解析失败 | `DefaultOptions` 返回错误，入口退出码 1 |
 
 ## 被控端串流
 ### 功能描述
@@ -201,5 +313,59 @@ main
 
 `LocalService.GetLocalStatus` 返回 `node.device_id`（本机 StableNodeID，未登录时为空），`ListPeerLinks` 的每条链路返回 `device_id`，供界面把设备与 ConnectionService 的 `device_id` 对应。
 
+## Windows 服务运行方式
+### 功能描述
+安装器创建的 `desk-link` 服务由 SCM 启动。SCM 要求服务进程在启动后尽快调用 `StartServiceCtrlDispatcher` 并报告 running，否则安装最后一步"启动服务"会超时失败。`winservice.Run` 负责这件事：被 SCM 启动时按服务方式运行，否则直接以前台方式运行，所以同一个可执行文件既能被 SCM 托管，也能在命令行里调试。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 包 | `github.com/CharlesHYF/desk-link/apps/host-service/internal/winservice` |
+| 函数 | `func Run(name string, run func(ctx context.Context) error) error` |
+| Windows 实现 | `winservice_windows.go`，基于 `golang.org/x/sys/windows/svc` |
+| 其他平台实现 | `winservice_other.go`，直接执行 `run(context.Background())` |
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| name | string | 是 | 非空 | 服务名，当前为 `desk-link`；独占进程的服务 SCM 不校验它 |
+| run | func(ctx context.Context) error | 是 | 不为 nil | 服务主流程，ctx 取消后应尽快返回 |
+
+### 返回
+| 情况 | 返回值 |
+| --- | --- |
+| 前台运行 | `run` 的返回值 |
+| 服务方式运行并正常停止 | nil |
+| 无法判断是否由 SCM 启动 | 错误"检测是否由服务控制管理器启动失败" |
+| 与 SCM 通信失败 | 错误"以 Windows 服务方式运行失败" |
+
+### 业务流程
+```text
+SCM 启动进程
+  |
+  +-- svc.IsWindowsService() == true --> svc.Run --> Execute
+  |
+  +-- svc.IsWindowsService() == false --> 直接 run(context.Background())   前台运行
+
+Execute:
+  上报 start-pending
+  启动 goroutine 执行 run(ctx)
+  上报 running，接受 Stop 与 Shutdown
+  循环等待:
+    Interrogate        --> 回报当前状态
+    Stop 或 Shutdown   --> 上报 stop-pending(等待提示 30 秒) --> cancel ctx --> 等待 run 返回 --> 上报 stopped --> 退出码 0
+    run 自行返回       --> 成功: 上报 stopped；失败: 以退出码 1 退出，由 SCM 记录
+```
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| run 返回错误 | 主流程失败，含解析运行配置失败 | 不上报 stopped，以 Win32 退出码 1 退出，SCM 记录失败 |
+| run 迟迟不返回 | 收到停止请求后 run 没有响应 ctx 取消 | 一直等待，由 SCM 在超时后强制结束进程 |
+
+### 已知限制
+- running 在 run 启动后立即上报，没有等 tailnet 节点与接口服务就绪，后续再评估是否增加就绪回调。
+- 服务方式运行时进程没有控制台，当前日志写到 stderr 看不到，后续接入文件日志（`C:\ProgramData\DeskLink\logs`）后才能排查服务内部错误。
+
 ## 测试
-单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。
+单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，以及 `apps/host-service/internal/winservice/winservice_windows_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md` 与 `test_cases/host-service/unit/winservice_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。Windows 服务处理器的测试只在 Windows 上编译。部署子命令的测试在 `apps/host-service/internal/deploy/` 下的 `command_test.go`、`install_test.go`、`pause_test.go`，全部使用临时目录布局、假命令执行器与假 root 判定，用例清单见 `test_cases/host-service/unit/deploy_test_cases.md`。

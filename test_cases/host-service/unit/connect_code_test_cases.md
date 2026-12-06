@@ -40,7 +40,7 @@
 | CC-049 | P0 | 双栈网络局域网 IP 排序 | 无 | 多个全局 IPv6、ULA、Tailscale IPv6、Tailscale IPv4、回环、链路本地、192.168 IPv4 | 第一个是私网 IPv4，Tailscale 与回环等被排除，其后为 ULA 再到全局 IPv6 | 与预计一致 | Pass | TestSortLanIPsPutsPrivateIPv4FirstOnDualStack |
 | CC-050 | P1 | IPv4 网段排序与去重 | 无 | 公网 IPv4、172.16、10、重复的 192.168 | 顺序为 192.168、10、172.16、其他 IPv4，重复地址只保留一个 | 与预计一致 | Pass | TestSortLanIPsOrdersIPv4ByRange |
 | CC-051 | P2 | 全部地址被排除 | 无 | 仅回环、链路本地、Tailscale 地址 | 返回空列表 | 与预计一致 | Pass | TestSortLanIPsReturnsEmptyWhenAllExcluded |
-| CC-052 | P0 | 前端本机卡片取第一个局域网 IP | 接口返回多个地址 | 加载快照 | lanIp 为列表第一个地址 | 与预计一致 | Pass | local.test.ts：本机卡片的局域网 IP 取接口返回的第一个地址 |
+| CC-052 | P0 | 前端本机卡片取第一个局域网 IP | 接口返回多个地址 | 读取连接码状态 | lanIp 为列表第一个地址 | 与预计一致 | Pass | tests/store/connectCode.test.ts 与 tests/store/desk.test.ts：读取连接码状态后同步局域网 IP |
 | CC-034 | P0 | 代理附加令牌并去掉 Origin | 假本机服务带 Guard | POST /api/local/desklink.v1.LocalService/GetConnectCodeInfo，带 Origin 与伪造令牌 | 转发到去掉前缀的路径，Guard 放行，返回响应体 | 与预计一致 | Pass | TestForwardsLocalServiceRequestWithTokenAndWithoutOrigin |
 | CC-035 | P0 | 代理只转发 LocalService | 无 | ConnectionService 路径、其他路径、含 .. 的路径 | 403 | 与预计一致 | Pass | TestRejectsServicesOtherThanLocalService 等三个用例 |
 | CC-036 | P1 | 代理异常与回落 | 无发现文件 / 服务已停 / 静态路径 | 请求 | 分别为 503、502，静态路径交给静态资源处理器 | 与预计一致 | Pass | TestReturnsUnavailableWhenServiceNotRunning 等 |

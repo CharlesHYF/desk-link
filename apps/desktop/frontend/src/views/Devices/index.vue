@@ -1,7 +1,7 @@
 <!--
-设备列表首页：本机被控信息、同账号设备、搜索筛选与连接进度
+设备列表首页：本机卡片、同账号设备、搜索筛选、未登录引导与连接进度
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<div
@@ -12,124 +12,106 @@
 		>
 			<LocalMachineCard />
 
-			<div
-				class="desk-expand"
-				:class="{
-					'is-open': !prototypeState.isSignedIn,
-				}"
+			<ChAlert
+				v-if="!deskStatus.isServiceAvailable"
+				class="devices__service"
+				type="warning"
+				title="本机服务不可用"
 			>
-				<div
-					class="desk-expand__inner"
-				>
-					<div
-						class="desk-expand__content devices__signin"
-					>
-						<ChAlert
-							type="info"
-							title="未登录 Tailscale"
-						>
-							登录后可以看到同账号下的所有设备并一键连接；未登录时只能用"IP + 连接码"连接。
-						</ChAlert>
+				{{ serviceText }}
+			</ChAlert>
 
-						<ChButton
-							size="sm"
-							@click="router.push('/onboarding')"
-						>
-							去登录
-						</ChButton>
-					</div>
-				</div>
-			</div>
-
-			<header
-				class="devices__head"
+			<ChAlert
+				v-if="!prototypeState.isSignedIn"
+				class="devices__signin"
+				type="info"
+				title="未登录 Tailscale"
 			>
-				<div>
-					<h2
-						class="devices__title"
-					>
-						我的设备
-					</h2>
-
-					<div
-						class="desk-faint"
-					>
-						同一账号 {{ deskData.account.email }} 下的电脑
-					</div>
-				</div>
+				登录后可以看到同账号下的所有设备并一键连接；未登录时只能用"IP + 连接码"连接。
 
 				<div
-					class="devices__tools"
+					class="devices__signin-actions"
 				>
-					<ChInput
-						v-model="keyword"
-						class="devices__search"
-						placeholder="搜索设备名或 IP"
-						clearable
-					/>
-
-					<ChTabs
-						v-model="filter"
-						:items="filterItems"
-						variant="pill"
-					/>
-				</div>
-			</header>
-
-			<DeskStatePane
-				:skeleton-count="2"
-				error-title="无法获取设备列表"
-				error-description="内置 Tailscale 服务未响应，DeskLink 会自动重启它。也可以在 设置 > 诊断导出 中导出日志。"
-			>
-				<template
-					#loading
-				>
-					<div
-						class="devices__grid"
+					<ChButton
+						size="sm"
+						data-action="go-login"
+						@click="router.push('/onboarding')"
 					>
-						<ChCard
-							v-for="index in 6"
-							:key="index"
-							:reveal="false"
-						>
-							<ChSkeleton
-								:rows="2"
-								avatar
-							/>
-						</ChCard>
-					</div>
-				</template>
+						去登录
+					</ChButton>
 
-				<template
-					#empty
+					<ChButton
+						size="sm"
+						variant="secondary"
+						data-action="go-connect-code"
+						@click="router.push('/connect-code')"
+					>
+						用连接码连接
+					</ChButton>
+				</div>
+			</ChAlert>
+
+			<template
+				v-else
+			>
+				<header
+					class="devices__head"
+				>
+					<div>
+						<h2
+							class="devices__title"
+						>
+							我的设备
+						</h2>
+
+						<div
+							v-if="deskData.account.email !== ''"
+							class="desk-faint"
+						>
+							同一账号 {{ deskData.account.email }} 下的电脑
+						</div>
+					</div>
+
+					<div
+						class="devices__tools"
+					>
+						<ChInput
+							v-model="keyword"
+							class="devices__search"
+							placeholder="搜索设备名"
+							clearable
+						/>
+
+						<ChTabs
+							v-model="filter"
+							:items="filterItems"
+							variant="pill"
+						/>
+					</div>
+				</header>
+
+				<ChAlert
+					v-if="deskStatus.devicesError !== ''"
+					class="devices__warning"
+					type="warning"
+					title="无法连接 Tailscale 服务器，设备列表可能不是最新的"
+				>
+					{{ deskStatus.devicesError }}
+				</ChAlert>
+
+				<div
+					v-if="deskData.devices.length === 0 && deskStatus.devicesError === ''"
+					class="devices__empty"
 				>
 					<ChEmpty
-						title="还没有其他设备"
-						description="在另一台电脑上安装 DeskLink，并登录同一个 Tailscale 账号，它就会自动出现在这里。"
+						title=""
+						:description="EMPTY_LIST_TEXT"
 						:icon="ICONS.monitor"
-					>
-						<div
-							class="devices__empty-actions"
-						>
-							<ChButton
-								variant="secondary"
-								@click="copyDownloadLink"
-							>
-								复制下载链接
-							</ChButton>
-
-							<ChButton
-								variant="ghost"
-								@click="router.push('/connect-code')"
-							>
-								改用连接码连接
-							</ChButton>
-						</div>
-					</ChEmpty>
-				</template>
+					/>
+				</div>
 
 				<TransitionGroup
-					v-if="visibleDevices.length > 0"
+					v-else-if="visibleDevices.length > 0"
 					name="desk-list"
 					tag="div"
 					class="devices__grid"
@@ -138,18 +120,16 @@
 						v-for="device in visibleDevices"
 						:key="device.id"
 						:device="device"
-						:is-waking="wakingIds.has(device.id)"
 						@connect="openConnect"
-						@wake="wakeDevice"
 					/>
 				</TransitionGroup>
 
 				<ChEmpty
-					v-else
+					v-else-if="deskData.devices.length > 0"
 					title="没有匹配的设备"
 					description="换个关键词，或切换到'全部'"
 				/>
-			</DeskStatePane>
+			</template>
 		</div>
 
 		<ConnectOverlay
@@ -161,12 +141,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, toRaw } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
-import { toast } from "@/components";
 import { DEVICE_FILTER_OPTIONS } from "@/constants";
-import { deskData, prototypeState } from "@/store";
+import { deskData, deskStatus, prototypeState, startDevicePolling, stopDevicePolling } from "@/store";
+import { filterDeskDevices } from "@/utils/deskDevice";
 import { ICONS } from "@/utils/icons";
 import ConnectOverlay from "@/views/Devices/components/ConnectOverlay/index.vue";
 import DeviceCard from "@/views/Devices/components/DeviceCard/index.vue";
@@ -174,11 +154,11 @@ import LocalMachineCard from "@/views/Devices/components/LocalMachineCard/index.
 
 import type { DeskDevice } from "@/types";
 
-const WAKE_DURATION_MS = 2600;
+const EMPTY_LIST_TEXT = "同一账号下还没有其他设备。在另一台电脑上安装 DeskLink 并登录同一个 Tailscale 账号，它会自动出现在这里。";
+
+const SERVICE_FALLBACK_TEXT = "桌面服务没有响应，DeskLink 会自动重试";
 
 const router = useRouter();
-
-const devices = reactive<DeskDevice[]>(structuredClone(toRaw(deskData.devices)));
 
 const keyword = ref("");
 
@@ -186,24 +166,20 @@ const filter = ref<string | number | boolean>("all");
 
 const filterItems = [...DEVICE_FILTER_OPTIONS];
 
-const wakingIds = reactive(new Set<string>());
-
 const connectingDevice = ref<DeskDevice | null>(null);
 
+const serviceText = computed(() => deskStatus.serviceMessage === "" ? SERVICE_FALLBACK_TEXT : deskStatus.serviceMessage);
+
 const visibleDevices = computed(() => {
-	const query = keyword.value.trim().toLowerCase();
+	const matchedDevices = filterDeskDevices(deskData.devices, keyword.value);
 	const result: DeskDevice[] = [];
 
-	for (const device of devices) {
+	for (const device of matchedDevices) {
 		if (filter.value === "online" && !device.isOnline) {
 			continue;
 		}
 
 		if (filter.value === "offline" && device.isOnline) {
-			continue;
-		}
-
-		if (query && !device.name.toLowerCase().includes(query) && !device.tailnetIp.includes(query)) {
 			continue;
 		}
 
@@ -213,30 +189,13 @@ const visibleDevices = computed(() => {
 	return result;
 });
 
-/**
- * 复制安装包下载链接
- */
-function copyDownloadLink(): void {
-	navigator.clipboard?.writeText("https://desklink.example.com/download").catch(() => undefined);
-	toast.success("已复制下载链接");
-}
+onMounted(() => {
+	startDevicePolling();
+});
 
-/**
- * 通过 WOL 唤醒离线设备，完成后变为在线
- * @param device 目标设备
- */
-function wakeDevice(device: DeskDevice): void {
-	wakingIds.add(device.id);
-	const via = device.wakeRelayName ? `，经 ${device.wakeRelayName} 转发唤醒包` : "";
-	toast.info(`正在唤醒 ${device.name}${via}`);
-	setTimeout(() => {
-		wakingIds.delete(device.id);
-		device.isOnline = true;
-		device.lastSeen = "在线";
-		device.latencyMs = 9;
-		toast.success(`${device.name} 已上线`);
-	}, WAKE_DURATION_MS);
-}
+onBeforeUnmount(() => {
+	stopDevicePolling();
+});
 
 /**
  * 打开连接进度遮罩
@@ -252,7 +211,7 @@ function openConnect(device: DeskDevice): void {
  */
 function enterStream(device: DeskDevice): void {
 	prototypeState.streamLinkMode = device.linkMode;
-	router.push(`/stream/${device.id}`);
+	void router.push(`/stream/${device.id}`);
 }
 </script>
 
@@ -272,14 +231,11 @@ function enterStream(device: DeskDevice): void {
 	box-sizing: border-box;
 }
 
-.devices__signin {
+.devices__signin-actions {
 	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-
-.devices__signin > :first-child {
-	flex: 1;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
 }
 
 .devices__head {
@@ -310,9 +266,10 @@ function enterStream(device: DeskDevice): void {
 	gap: 16px;
 }
 
-.devices__empty-actions {
+.devices__empty {
 	display: flex;
-	gap: 8px;
-	margin-top: 8px;
+	align-items: center;
+	justify-content: center;
+	min-height: 280px;
 }
 </style>

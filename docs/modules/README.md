@@ -4,10 +4,10 @@
 ```text
 docs/modules/
   README.md
-  desktop/        apps/desktop 的模块文档(overview.md、moonlight.md)
-  host-service/   apps/host-service 的模块文档(overview.md、pairing.md、connection.md、connect-code.md)
-  installer/      apps/installer 的模块文档(overview.md)
-  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md；localapi 见 proto/local-api.md)
+  desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md)
+  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、connect-code.md)
+  installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
+  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md；localapi 见 proto/local-api.md)
   proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md)
 ```
 
@@ -16,3 +16,6 @@ docs/modules/
 - 文档模板见 charles-coding skill 的 `templates/module-doc.md`
 - 每个功能包含：功能描述、接口信息、入参要求、返回、业务流程、异常与错误码
 - 文档随功能变更同步更新，代码实现须与文档一致
+
+## 索引追加
+- `desktop/desk-service.md`：桌面应用 DeskService，Wails 绑定、本地接口转交、节点状态事件与设备连接流程

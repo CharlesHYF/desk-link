@@ -26,4 +26,21 @@
 
 端口转发（`packages/core/ports`）是 tailnet 与本机之间的 TCP 与 UDP 透明转发，不是 HTTP 或 RPC 接口，也没有写操作与批量导入导出，压测：不适用。附加延迟由 `forward_latency_test.go` 的中位数对比测试与 `BenchmarkForwardTCPRoundTrip` 覆盖。
 
+macOS 部署（`packages/core/macdeploy`）只生成 plist、读写本机小文件并调用 launchctl，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
+
+macOS 部署与权限服务（`apps/desktop/internal/setup`）是桌面进程内的 Wails 本机绑定，调用 osascript、open 与系统权限接口，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
+应用包删除监视（`apps/host-service/internal/appwatch`）与卸载清理执行器（`apps/host-service/internal/cleanup`）是后台服务内部的文件监视与一次性清理流程，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
+
+部署子命令（`apps/host-service/internal/deploy` 的 install、pause-watch、resume-watch）与后台服务内的应用包删除监视接入，是本机管理员命令与进程内监视，不是对外接口，也没有批量导入导出，压测：不适用。
 ConnectionService（本地接口）只在本机回环上供本机界面调用，每次连接都依赖真实的被控端与 tailnet；SubmitPairingPin（tailnet 接口）按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，压测不能代表真实负载，压测：不适用。会话结束后关闭 Sunshine 串流只由 EndSession、租约过期与本机断开触发，没有额外对外接口。
+
+## Windows 安装器
+
+压测：不适用。安装器是本地一次性执行的安装与卸载流程，没有对外 HTTP 或 RPC 接口，也没有批量导入导出；`InstallerService` 只经 Wails 绑定给同进程的界面调用，同一时刻只允许一个任务，重复调用直接返回 `ErrBusy`，不存在并发吞吐场景。安装与卸载的正确性由 `test_cases/installer/unit/` 的单元用例覆盖。
+
+## DeskService（桌面应用 Go 侧）
+
+压测：不适用。`DeskService` 只经 Wails 绑定供同进程的界面调用，没有对外 HTTP 或 RPC 接口，也没有批量导入导出；它转交的本地接口调用由 host-service 的压测覆盖（见 local_status 项）。同一时刻只允许一个连接，重复调用直接返回 `已有连接正在进行`，不存在并发吞吐场景，正确性由 `test_cases/desktop/unit/desk_service_test_cases.md` 覆盖。
+## 自动更新
+
+压测：不适用。更新器（`packages/core/updater`）与桌面更新服务（`apps/desktop/internal/update`）是桌面进程内的后台任务：每 24 小时请求一次 GitHub Releases，同一时刻只允许一个检查、下载或安装流程，重复调用直接返回 `ErrBusy`；不是对外 HTTP 或 RPC 接口，也没有批量导入导出，不存在并发吞吐场景。安装器 `--silent` 模式是一次性命令行流程，同样不适用。正确性由 `test_cases/core/unit/updater_test_cases.md`、`test_cases/desktop/unit/update_test_cases.md` 与 `test_cases/installer/unit/app_test_cases.md` 覆盖。

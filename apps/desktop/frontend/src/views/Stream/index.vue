@@ -1,10 +1,11 @@
 <!--
 串流中页面：远端画面与可收起的控制条，含画质、统计、防窥、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
+		v-if="device"
 		class="stream"
 	>
 		<RemoteDesktop
@@ -40,7 +41,7 @@
 						<span
 							class="stream__overlay-desc"
 						>
-							{{ overlayKind === "reconnecting" ? `第 ${reconnectAttempt} 次重连，最多尝试 5 次` : OVERLAY_TEXT[overlayKind].desc }}
+							{{ OVERLAY_TEXT[overlayKind].desc }}
 						</span>
 
 						<ChButton
@@ -316,12 +317,14 @@ import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskData, prototypeState } from "@/store";
+import { deskData, deskStatus, endConnection, prototypeState } from "@/store";
 import { ICONS } from "@/utils/icons";
-import { findDisplay, formatQuality } from "@/utils/streamQuality";
+import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
 import RemoteDesktop from "@/views/Stream/components/RemoteDesktop/index.vue";
 import TransferPanel from "@/views/Stream/components/TransferPanel/index.vue";
+
+import type { DeskDevice } from "@/types";
 
 type PanelKey = "quality" | "monitor" | "privacy" | "files";
 
@@ -361,7 +364,7 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 
 	reconnecting: {
 		title: "连接中断，正在重连",
-		desc: "",
+		desc: "可以等待恢复，也可以放弃并断开",
 	},
 
 	empty: {
@@ -373,8 +376,6 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 const STATS_TICK_MS = 1000;
 
 const HISTORY_LENGTH = 20;
-
-const RECONNECT_MS = 2600;
 
 const route = useRoute();
 
@@ -392,22 +393,20 @@ const jitterMs = ref(0);
 
 const isClipFlash = ref(false);
 
-const isReconnecting = ref(false);
-
-const reconnectAttempt = ref(1);
+const isEndingByUser = ref(false);
 
 let statsTimer: ReturnType<typeof setInterval> | null = null;
 
 let clipTimer: ReturnType<typeof setInterval> | null = null;
 
-const device = computed(() => {
+const device = computed<DeskDevice | null>(() => {
 	for (const item of deskData.devices) {
 		if (item.id === route.params.deviceId) {
 			return item;
 		}
 	}
 
-	return deskData.devices[0];
+	return null;
 });
 
 const latencyMs = computed(() => (prototypeState.streamLinkMode === "direct" ? 6 : 46) + jitterMs.value);
@@ -420,9 +419,14 @@ const qualityText = computed(() => {
 });
 
 const monitorOptions = computed(() => {
-	const options = [];
+	if (!device.value) {
+		return [];
+	}
 
-	for (const display of device.value.displays) {
+	const options = [];
+	const displays = device.value.displays.length > 0 ? device.value.displays : [DEFAULT_DISPLAY];
+
+	for (const display of displays) {
 		options.push({
 			label: `${display.label}${display.isPrimary ? "（主屏）" : ""}`,
 			desc: `${RESOLUTION_LABEL_MAP[display.nativeResolution]} · ${display.maxRefreshHz} Hz${display.hasHdr ? " · HDR" : ""}`,
@@ -434,7 +438,7 @@ const monitorOptions = computed(() => {
 });
 
 const overlayKind = computed<OverlayKind | null>(() => {
-	if (isReconnecting.value || prototypeState.viewState === "error") {
+	if (prototypeState.viewState === "error") {
 		return "reconnecting";
 	}
 
@@ -449,25 +453,46 @@ const overlayKind = computed<OverlayKind | null>(() => {
 	return null;
 });
 
-watch(() => prototypeState.connectionLostNonce, () => {
-	isReconnecting.value = true;
-	reconnectAttempt.value = 1;
-	setTimeout(() => {
-		reconnectAttempt.value = 2;
-	}, RECONNECT_MS / 2);
-	setTimeout(() => {
-		isReconnecting.value = false;
-		toast.success("已重新连接");
-	}, RECONNECT_MS);
+watch(() => deskStatus.sessionEnded.nonce, () => {
+	if (isEndingByUser.value || !device.value || deskStatus.sessionEnded.deviceId !== device.value.id) {
+		return;
+	}
+
+	const endedMessage = deskStatus.sessionEnded.message;
+
+	if (endedMessage === "") {
+		toast.info(`与 ${device.value.name} 的连接已断开`);
+	} else {
+		toast.error(`与 ${device.value.name} 的连接已断开：${endedMessage}`);
+	}
+
+	prototypeState.isPrivacyOn = false;
+	router.push("/devices");
+});
+
+watch(device, (value) => {
+	if (value === null) {
+		router.replace("/devices");
+	}
+}, {
+	immediate: true,
 });
 
 watch(() => prototypeState.qualityMonitorId, (value) => {
+	if (!device.value) {
+		return;
+	}
+
 	toast.info(`已切换到 ${findDisplay(device.value, value).label}，画质选项已更新`);
 });
 
 onMounted(() => {
+	if (!device.value) {
+		return;
+	}
+
 	prototypeState.qualityHostId = device.value.id;
-	prototypeState.qualityMonitorId = device.value.displays[0].id;
+	prototypeState.qualityMonitorId = findDisplay(device.value, "").id;
 
 	for (let index = 0; index < HISTORY_LENGTH; index++) {
 		bitrateHistory.value.push(nextBitrate());
@@ -542,11 +567,30 @@ function collapseToolbar(): void {
 }
 
 /**
- * 断开串流并回到设备列表
+ * 结束远程会话并回到设备列表，结束失败时提示原因并留在串流页
  */
-function disconnect(): void {
+async function disconnect(): Promise<void> {
+	if (isEndingByUser.value) {
+		return;
+	}
+
+	isEndingByUser.value = true;
+
+	try {
+		await endConnection();
+	} catch (error) {
+		isEndingByUser.value = false;
+		toast.error(`断开失败：${error instanceof Error ? error.message : String(error)}`);
+
+		return;
+	}
+
 	prototypeState.isPrivacyOn = false;
-	toast.info(`已断开与 ${device.value.name} 的连接`);
+
+	if (device.value) {
+		toast.info(`已断开与 ${device.value.name} 的连接`);
+	}
+
 	router.push("/devices");
 }
 </script>

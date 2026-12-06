@@ -5,38 +5,11 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createLocalDeskDataSource } from "@/services/modules/local";
+import { localConnectCodeDataSource } from "@/services/modules/local";
 
-import type { ConnectRequestEvent, DeskDataSource, DeskSnapshot } from "@/types";
+import type { ConnectRequestEvent } from "@/types";
 
 const BASE_PATH = "/api/local/desklink.v1.LocalService";
-
-const baseSource: DeskDataSource = {
-	async loadSnapshot() {
-		return {
-			localMachine: {
-				name: "mock",
-				os: "macos",
-				lanIp: "1.1.1.1",
-				tailnetIp: "",
-				connectCode: "000000",
-				hasFixedPassword: false,
-			},
-		} as DeskSnapshot;
-	},
-	async getConnectCodeInfo() {
-		throw new Error("不应调用模拟数据源");
-	},
-	async refreshConnectCode() {
-		throw new Error("不应调用模拟数据源");
-	},
-	async setFixedPassword() {},
-	async clearFixedPassword() {},
-	async setConfirmRequired() {},
-	async resumeConnectCode() {},
-	async respondConnectRequest() {},
-	async watchConnectRequests() {},
-};
 
 /**
  * 构造 Connect 流式帧
@@ -87,7 +60,7 @@ describe("本机服务客户端", () => {
 
 		vi.stubGlobal("fetch", fetchMock);
 
-		const info = await createLocalDeskDataSource(baseSource).getConnectCodeInfo();
+		const info = await localConnectCodeDataSource.getConnectCodeInfo();
 
 		expect(info).toEqual({
 			temporaryCode: "123456",
@@ -104,38 +77,12 @@ describe("本机服务客户端", () => {
 		expect((init.headers as Record<string, string>)["Connect-Protocol-Version"]).toBe("1");
 	});
 
-	it("加载快照时用真实状态覆盖本机卡片的 IP 与连接码", async () => {
-		vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-			temporaryCode: "999000",
-			hasFixedPassword: true,
-			lanIps: ["10.0.0.9", "10.0.0.10"],
-		})));
-
-		const snapshot = await createLocalDeskDataSource(baseSource).loadSnapshot();
-
-		expect(snapshot.localMachine.lanIp).toBe("10.0.0.9");
-		expect(snapshot.localMachine.connectCode).toBe("999000");
-		expect(snapshot.localMachine.hasFixedPassword).toBe(true);
-		expect(snapshot.localMachine.name).toBe("mock");
-	});
-
-	it("本机卡片的局域网 IP 取接口返回的第一个地址", async () => {
-		vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-			temporaryCode: "999000",
-			lanIps: ["192.168.8.167", "fd2d:94e5:7429:0:c84:595c:7e43:813b", "240e:3b5:d07d:9f0:1c94:eecb:e312:b5ee"],
-		})));
-
-		const snapshot = await createLocalDeskDataSource(baseSource).loadSnapshot();
-
-		expect(snapshot.localMachine.lanIp).toBe("192.168.8.167");
-	});
-
 	it("刷新、设置、清除与确认开关调用对应接口并带上请求体", async () => {
 		const fetchMock = vi.fn(async (url: string) => Response.json(url.endsWith("RefreshConnectCode") ? { temporaryCode: "777888" } : {}));
 
 		vi.stubGlobal("fetch", fetchMock);
 
-		const source = createLocalDeskDataSource(baseSource);
+		const source = localConnectCodeDataSource;
 
 		expect(await source.refreshConnectCode()).toBe("777888");
 		await source.setFixedPassword("Passw0rdLong");
@@ -168,13 +115,13 @@ describe("本机服务客户端", () => {
 	it("接口失败时抛出服务返回的错误文案", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: "invalid_argument", message: "固定密码需 8 到 64 位，且至少包含字母和数字" }, { status: 400 })));
 
-		await expect(createLocalDeskDataSource(baseSource).setFixedPassword("x")).rejects.toThrow("固定密码需 8 到 64 位");
+		await expect(localConnectCodeDataSource.setFixedPassword("x")).rejects.toThrow("固定密码需 8 到 64 位");
 	});
 
 	it("响应不是 JSON 时抛出状态码描述", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => new Response("denied", { status: 401 })));
 
-		await expect(createLocalDeskDataSource(baseSource).refreshConnectCode()).rejects.toThrow("本机服务返回 401");
+		await expect(localConnectCodeDataSource.refreshConnectCode()).rejects.toThrow("本机服务返回 401");
 	});
 
 	it("订阅确认请求时解析跨块的流式帧并忽略结束帧", async () => {
@@ -189,7 +136,7 @@ describe("本机服务客户端", () => {
 
 		const events: ConnectRequestEvent[] = [];
 
-		await createLocalDeskDataSource(baseSource).watchConnectRequests((event) => events.push(event), new AbortController().signal);
+		await localConnectCodeDataSource.watchConnectRequests((event) => events.push(event), new AbortController().signal);
 
 		expect(events).toEqual([
 			{ requestId: "req-1", sourceHost: "192.168.1.8", expiresAtMs: 1700000000000, isResolved: false, isStateChanged: false },
@@ -207,6 +154,6 @@ describe("本机服务客户端", () => {
 	it("订阅失败时抛出错误", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "本机服务未启动" }, { status: 503 })));
 
-		await expect(createLocalDeskDataSource(baseSource).watchConnectRequests(() => undefined, new AbortController().signal)).rejects.toThrow("本机服务未启动");
+		await expect(localConnectCodeDataSource.watchConnectRequests(() => undefined, new AbortController().signal)).rejects.toThrow("本机服务未启动");
 	});
 });

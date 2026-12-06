@@ -19,7 +19,7 @@ import {
 	startWatchConnectRequests,
 } from "@/store";
 
-import type { ConnectRequestEvent, DeskDataSource } from "@/types";
+import type { ConnectCodeDataSource, ConnectRequestEvent } from "@/types";
 
 type WatchHandler = (event: ConnectRequestEvent) => void;
 
@@ -33,7 +33,7 @@ const sourceCalls = vi.hoisted(() => ({
 }));
 
 vi.mock("@/services", () => {
-	const source: Partial<DeskDataSource> = {
+	const source: ConnectCodeDataSource = {
 		async getConnectCodeInfo() {
 			return {
 				temporaryCode: "123456",
@@ -71,7 +71,7 @@ vi.mock("@/services", () => {
 		},
 	};
 
-	return { deskDataSource: source };
+	return { connectCodeDataSource: source };
 });
 
 const pendingRequest: ConnectRequestEvent = {

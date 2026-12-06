@@ -24,12 +24,19 @@ type TailnetNode interface {
 	WatchState(ctx context.Context) (<-chan tailnet.StateEvent, error)
 }
 
+// AppWatcher 是应用包删除监视能力，由 appwatch.Watcher 实现，测试用假实现替换。
+type AppWatcher interface {
+	Run(ctx context.Context) error
+}
+
 // Options 是服务的运行配置。
 type Options struct {
 	// TailnetConfig 是内嵌 tsnet 节点的配置。
 	TailnetConfig tailnet.Config
 	// NewTailnetNode 创建 tailnet 节点，为 nil 时创建真实的 tsnet 节点。
 	NewTailnetNode func(config tailnet.Config) (TailnetNode, error)
+	// AppWatch 监视应用包是否被删除，为 nil 时不监视。
+	AppWatch AppWatcher
 	// RemoteAPIAddress 是 tailnet 接口的监听地址，为空时不启动该接口。
 	RemoteAPIAddress string
 	// LocalAPIDiscoveryPath 是本地接口发现文件的路径，为空时不启动本地接口。
@@ -95,11 +102,44 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 		return fmt.Errorf("订阅 tailnet 状态失败: %w", err)
 	}
 
+	appWatchDone := startAppWatch(ctx, logger, options.AppWatch)
+	defer waitAppWatch(appWatchDone)
+
 	logger.Info("desk-link 服务已启动", "standardTCP", standard.TCP, "standardUDP", standard.UDP)
 	logTailnetEvents(ctx, logger, events, stream)
 	logger.Info("desk-link 服务已停止")
 
 	return nil
+}
+
+// startAppWatch 在独立 goroutine 中运行应用包监视并返回结束信号通道，监视返回错误只记日志，不影响服务运行。
+// 没有监视器时返回 nil。
+func startAppWatch(ctx context.Context, logger *slog.Logger, appWatch AppWatcher) <-chan struct{} {
+	if appWatch == nil {
+		return nil
+	}
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		err := appWatch.Run(ctx)
+		if err != nil {
+			logger.Error("应用包监视异常退出，服务继续运行", "error", err)
+		}
+	}()
+
+	return done
+}
+
+// waitAppWatch 等待应用包监视结束，没有监视器时立即返回。
+func waitAppWatch(done <-chan struct{}) {
+	if done == nil {
+		return
+	}
+
+	<-done
 }
 
 // createTailnetNode 按配置创建 tailnet 节点。

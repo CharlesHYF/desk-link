@@ -20,7 +20,7 @@
 ```
 
 - 控制端用临时码或固定密码调用 `RequestSession`（`auth_method` 为 TEMPORARY_CODE 或 FIXED_PASSWORD），通过校验后签发会话令牌，之后用令牌调用 `SubmitPairingPin`，由被控端代为向本机 Sunshine 提交 PIN，控制端不再需要在被控端输入 PIN。
-- 界面经桌面应用的 `/api/local` 代理访问 LocalService，访问令牌只留在 Go 进程内。开发模式（`npm run dev`）仍使用模拟数据。
+- 界面经桌面应用的 `/api/local` 代理访问 LocalService，访问令牌只留在 Go 进程内。数据源入口 `services/index.ts` 导出独立的 `connectCodeDataSource`：Wails 窗口内用本机服务实现，浏览器开发模式使用模拟数据；读取失败时界面清空连接码与局域网 IP。
 
 ## 校验凭据
 ### 功能描述
