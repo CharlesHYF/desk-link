@@ -1,6 +1,6 @@
 // Sunshine 接口客户端的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package sunshine
 
@@ -394,6 +394,48 @@ func TestUnpairAllClients(t *testing.T) {
 	request := fixture.lastRequest(t)
 	assert.Equal(t, http.MethodPost, request.Method)
 	assert.Equal(t, "/api/clients/unpair-all", request.Path)
+}
+
+func TestCloseAppSendsPostWithoutBody(t *testing.T) {
+	fixture := newAdminFixture(t, respondJSON(200, `{"status":true}`))
+
+	require.NoError(t, fixture.client.CloseApp(context.Background()))
+
+	request := fixture.lastRequest(t)
+	assert.Equal(t, http.MethodPost, request.Method)
+	assert.Equal(t, "/api/apps/close", request.Path)
+	assert.Empty(t, request.Body)
+	assert.Equal(t, "desklink", request.Username)
+	assert.Equal(t, "secret-pass", request.Password)
+}
+
+func TestCloseAppReachesFakeSunshine(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	client, err := manager.NewClient()
+	require.NoError(t, err)
+	require.NoError(t, client.CloseApp(context.Background()))
+
+	closeLog, err := os.ReadFile(filepath.Join(manager.Layout().ConfigDir(), "fake-closes.log"))
+	require.NoError(t, err)
+	assert.Equal(t, "close\n", string(closeLog), "假 Sunshine 应收到一次 POST /api/apps/close")
+}
+
+func TestCloseAppReportsRejection(t *testing.T) {
+	statusFalse := newAdminFixture(t, respondJSON(200, `{"status":false,"error":"no session"}`))
+
+	require.ErrorIs(t, statusFalse.client.CloseApp(context.Background()), ErrAPIRejected)
+
+	serverError := newAdminFixture(t, respondJSON(500, `oops`))
+
+	require.ErrorIs(t, serverError.client.CloseApp(context.Background()), ErrAPIRejected)
 }
 
 func TestAdminCallsRejectCertificateMismatch(t *testing.T) {

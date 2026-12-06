@@ -1,6 +1,6 @@
 // 被控端转发的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package ports
 
@@ -29,12 +29,12 @@ func TestBuildHostRoutesMapsStandardPortsToActualPorts(t *testing.T) {
 	routes := BuildHostRoutes(netip.MustParseAddr("100.64.0.1"), standardSet, actualSet)
 
 	assert.Equal(t, []Route{
-		{Network: NetworkTCP, ListenAddress: "100.64.0.1:47984", TargetAddress: "127.0.0.1:49184"},
-		{Network: NetworkTCP, ListenAddress: "100.64.0.1:47989", TargetAddress: "127.0.0.1:49189"},
-		{Network: NetworkTCP, ListenAddress: "100.64.0.1:48010", TargetAddress: "127.0.0.1:49210"},
-		{Network: NetworkUDP, ListenAddress: "100.64.0.1:47998", TargetAddress: "127.0.0.1:49198"},
-		{Network: NetworkUDP, ListenAddress: "100.64.0.1:47999", TargetAddress: "127.0.0.1:49199"},
-		{Network: NetworkUDP, ListenAddress: "100.64.0.1:48000", TargetAddress: "127.0.0.1:49200"},
+		{Network: NetworkTCP, ListenAddress: "100.64.0.1:47984", TargetAddress: "127.0.0.1:42184"},
+		{Network: NetworkTCP, ListenAddress: "100.64.0.1:47989", TargetAddress: "127.0.0.1:42189"},
+		{Network: NetworkTCP, ListenAddress: "100.64.0.1:48010", TargetAddress: "127.0.0.1:42210"},
+		{Network: NetworkUDP, ListenAddress: "100.64.0.1:47998", TargetAddress: "127.0.0.1:42198"},
+		{Network: NetworkUDP, ListenAddress: "100.64.0.1:47999", TargetAddress: "127.0.0.1:42199"},
+		{Network: NetworkUDP, ListenAddress: "100.64.0.1:48000", TargetAddress: "127.0.0.1:42200"},
 	}, routes)
 }
 

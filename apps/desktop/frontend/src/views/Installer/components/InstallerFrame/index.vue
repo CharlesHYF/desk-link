@@ -24,7 +24,7 @@ Windows 安装向导的窗口框架：左侧品牌栏、右侧步骤内容与底
 			<span
 				class="frame__version"
 			>
-				1.0.0 · Windows x64
+				{{ version }} · Windows x64
 			</span>
 
 			<ol
@@ -83,9 +83,12 @@ interface InstallerFrameProps {
 	steps: Array<{ title: string }>;
 	current: number;
 	direction: "next" | "prev";
+	version?: string;
 }
 
-defineProps<InstallerFrameProps>();
+withDefaults(defineProps<InstallerFrameProps>(), {
+	version: "",
+});
 </script>
 
 <style scoped>

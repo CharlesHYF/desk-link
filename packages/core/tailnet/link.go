@@ -1,6 +1,6 @@
 // 依据对端状态与 ping 结果判定链路类型、中继区域与延迟
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package tailnet
 
@@ -55,9 +55,11 @@ type LinkInfo struct {
 
 // PeerLink 是一个对端的链路快照，延迟为 0 表示还没有成功的 ping。
 type PeerLink struct {
-	Name    string
-	DNSName string
-	Address netip.Addr
+	// DeviceID 是对端的 Tailscale StableNodeID。
+	DeviceID string
+	Name     string
+	DNSName  string
+	Address  netip.Addr
 	LinkInfo
 	Latency time.Duration
 }

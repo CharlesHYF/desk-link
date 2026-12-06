@@ -1,6 +1,6 @@
 // 转发测试共用的假网络与回显服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-05
 
 package ports
 
@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// testFirstBase 是测试选取空闲端口组的起点，避开候选端口范围。
-const testFirstBase = 55000
+// testFirstBase 是测试选取空闲端口组的起点，低于全部系统动态端口段并避开候选端口范围。
+const testFirstBase = 20000
 
 // fakeTailnet 是测试用 Transport：忽略主机部分，把所有监听与拨号落到 127.0.0.1 同端口，并记录地址。
 type fakeTailnet struct {

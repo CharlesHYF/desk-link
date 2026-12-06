@@ -1,0 +1,33 @@
+// 会话期间的剪贴板双向同步接口
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// ClipboardService 由被控端提供，会话期间两端通过一条双向流同步剪贴板。
+service ClipboardService {
+  // Sync 双向流，两端各自发送本地剪贴板变化，接收对端变化。
+  rpc Sync(stream SyncRequest) returns (stream SyncResponse);
+}
+
+enum ClipboardContentType {
+  CLIPBOARD_CONTENT_TYPE_UNSPECIFIED = 0;
+  // 纯文本，最大 1 MB
+  CLIPBOARD_CONTENT_TYPE_TEXT = 1;
+  // PNG 图片，最大 16 MB
+  CLIPBOARD_CONTENT_TYPE_IMAGE_PNG = 2;
+}
+
+message SyncRequest {
+  ClipboardContentType content_type = 1;
+  bytes content = 2;
+}
+
+message SyncResponse {
+  ClipboardContentType content_type = 1;
+  bytes content = 2;
+}

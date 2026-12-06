@@ -1,0 +1,22 @@
+// 请求局域网内在线设备代发网络唤醒包的接口
+// 创建日期：2026-12-04
+// 修改日期：2026-12-04
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// WakeService 由在线设备提供，代离线设备在所在局域网发送魔术包。
+service WakeService {
+  // WakePeer 请求本机向指定 MAC 的设备发送魔术包。
+  rpc WakePeer(WakePeerRequest) returns (WakePeerResponse);
+}
+
+message WakePeerRequest {
+  // 目标设备有线网卡 MAC，形如 aa:bb:cc:dd:ee:ff
+  string mac_address = 1;
+}
+
+message WakePeerResponse {}

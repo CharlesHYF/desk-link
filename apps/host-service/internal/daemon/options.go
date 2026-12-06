@@ -15,7 +15,10 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
 
@@ -28,8 +31,23 @@ const HostnameEnv = "DESKLINK_HOSTNAME"
 // DisableAppWatchEnv 是关闭应用包删除监视的环境变量，设置为 1 时不监视。
 const DisableAppWatchEnv = "DESKLINK_DISABLE_APPWATCH"
 
+// SunshineBinaryEnv 是指定 Sunshine 可执行文件绝对路径的环境变量，为空时不启动 Sunshine。
+const SunshineBinaryEnv = "DESKLINK_SUNSHINE_BIN"
+
+// macOSLocalAPIGroup 是 macOS 上发现文件的属组，管理员用户运行的桌面应用凭它读取令牌。
+const macOSLocalAPIGroup = "admin"
+
+// macOSLocalAPIFileMode 是 macOS 上发现文件的权限，所有者读写、属组只读。
+const macOSLocalAPIFileMode = 0o640
+
 // tailnetDirName 是数据目录下保存 tsnet 状态的子目录名。
 const tailnetDirName = "tailnet"
+
+// sunshineDirName 是数据目录下保存 Sunshine 独立配置的子目录名。
+const sunshineDirName = "sunshine"
+
+// connectionStateFileName 是数据目录下保存控制端设备记录的文件名。
+const connectionStateFileName = "connections.json"
 
 // DefaultOptions 按当前系统解析默认运行配置。
 func DefaultOptions() (Options, error) {
@@ -55,11 +73,18 @@ func DefaultOptions() (Options, error) {
 	}
 
 	return Options{
+		LocalAPIAccess: getLocalAPIAccess(),
 		TailnetConfig: tailnet.Config{
 			Hostname: hostname,
 			StateDir: filepath.Join(dataDir, tailnetDirName),
 		},
-		AppWatch: appWatch,
+		RemoteAPIAddress:      fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LocalAPIDiscoveryPath: filepath.Join(dataDir, localapi.DiscoveryFileName),
+		RemoteSettingsPath:    filepath.Join(dataDir, hostinfo.SettingsFileName),
+		SunshineBinaryPath:    os.Getenv(SunshineBinaryEnv),
+		SunshineConfigDir:     filepath.Join(dataDir, sunshineDirName),
+		ConnectionStatePath:   filepath.Join(dataDir, connectionStateFileName),
+		AppWatch:              appWatch,
 	}, nil
 }
 
@@ -108,6 +133,18 @@ func createAppWatch(goos string, executablePath string, layout macdeploy.Layout,
 	}
 
 	return watcher, nil
+}
+
+// getLocalAPIAccess 返回发现文件的权限与属组：只有 macOS 系统数据目录需要开放给 admin 组，覆盖数据目录时说明在开发环境，保持只有所有者可读。
+func getLocalAPIAccess() localapi.DiscoveryAccess {
+	if runtime.GOOS != "darwin" || os.Getenv(DataDirEnv) != "" {
+		return localapi.DiscoveryAccess{}
+	}
+
+	return localapi.DiscoveryAccess{
+		Mode:      macOSLocalAPIFileMode,
+		GroupName: macOSLocalAPIGroup,
+	}
 }
 
 // getDataDir 返回服务数据目录：优先环境变量，其次 Windows 的 ProgramData、macOS 的系统 Application Support，其他系统用用户配置目录。
