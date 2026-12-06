@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -41,6 +41,7 @@
 							<ChButton
 								size="sm"
 								variant="danger"
+								:disabled="isDisconnecting"
 								@click="disconnectController"
 							>
 								断开
@@ -174,13 +175,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { MAIN_NAV_GROUPS } from "@/constants";
 import markUrl from "@/assets/brand/desklink-mark.svg";
-import { deskData, prototypeState } from "@/store";
+import { deskData, endActiveSession, prototypeState } from "@/store";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 
 import type { NavItem } from "@/types";
@@ -197,6 +198,8 @@ const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account
 
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 
+const isDisconnecting = ref(false);
+
 /**
  * 侧边导航跳转
  * @param item 被点击的导航项
@@ -208,11 +211,30 @@ function openNav(item: NavItem): void {
 }
 
 /**
- * 断开正在控制本机的远端
+ * 经后台结束正在控制本机的会话，横幅是否消失以刷新后的后台状态为准
  */
-function disconnectController(): void {
-	prototypeState.isBeingControlled = false;
-	toast.success(`已断开 ${prototypeState.controllerName} 的远程控制`);
+async function disconnectController(): Promise<void> {
+	if (isDisconnecting.value) {
+		return;
+	}
+
+	const controllerName = prototypeState.controllerName;
+
+	isDisconnecting.value = true;
+
+	try {
+		await endActiveSession();
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+
+		toast.error(`断开失败：${reason}`);
+
+		return;
+	} finally {
+		isDisconnecting.value = false;
+	}
+
+	toast.success(`已断开 ${controllerName} 的远程控制`);
 }
 </script>
 

@@ -470,6 +470,17 @@ export async function setRemoteControlAllowed(isAllowed: boolean): Promise<void>
 }
 
 /**
+ * 结束正在控制本机的会话，无论成败都刷新本机状态，失败时抛出原错误
+ */
+export async function endActiveSession(): Promise<void> {
+	try {
+		await deskDataSource.endActiveSession();
+	} finally {
+		await refreshLocalStatus();
+	}
+}
+
+/**
  * 打开系统设置中对应的权限页
  * @param permission 权限类型
  */

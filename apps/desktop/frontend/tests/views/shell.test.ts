@@ -1,21 +1,45 @@
 /**
  * 桌面窗口外壳的单元测试：三种布局都不渲染模拟窗口框
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import { ChUI } from "@/components";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
-import { prototypeState } from "@/store";
+import { toast } from "@/components";
+import { endActiveSession, prototypeState } from "@/store";
 import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
 import type { RouteRecordRaw } from "vue-router";
+
+vi.mock("@/store", async () => {
+	const actualStore = await vi.importActual<typeof import("@/store")>("@/store");
+
+	return {
+		...actualStore,
+		endActiveSession: vi.fn(),
+	};
+});
+
+vi.mock("@/components", async () => {
+	const actualComponents = await vi.importActual<typeof import("@/components")>("@/components");
+
+	return {
+		...actualComponents,
+		toast: {
+			success: vi.fn(),
+			error: vi.fn(),
+			info: vi.fn(),
+			warning: vi.fn(),
+		},
+	};
+});
 
 const SIMULATED_FRAME_SELECTORS = [
 	".shell__titlebar",
@@ -90,6 +114,12 @@ async function mountShell(path: string): Promise<VueWrapper> {
 	return wrapper;
 }
 
+beforeEach(() => {
+	vi.mocked(endActiveSession).mockReset().mockResolvedValue();
+	vi.mocked(toast.success).mockReset();
+	vi.mocked(toast.error).mockReset();
+});
+
 afterEach(() => {
 	wrapper?.unmount();
 	wrapper = null;
@@ -127,6 +157,63 @@ describe("Shell 窗口外壳", () => {
 		const installerShell = await mountShell("/installer");
 
 		expect(installerShell.find(".shell__banner-wrap").classes()).not.toContain("is-open");
+	});
+
+	it("被控横幅断开按钮调用 store 的 endActiveSession 一次", async () => {
+		prototypeState.isBeingControlled = true;
+		prototypeState.controllerName = "家里 NUC";
+
+		const shell = await mountShell("/main");
+
+		await shell.find(".shell__banner button").trigger("click");
+		await flushPromises();
+
+		expect(endActiveSession).toHaveBeenCalledTimes(1);
+		expect(toast.success).toHaveBeenCalledWith("已断开 家里 NUC 的远程控制");
+	});
+
+	it("断开失败时显示错误原因且不显示成功提示", async () => {
+		prototypeState.isBeingControlled = true;
+		prototypeState.controllerName = "家里 NUC";
+		vi.mocked(endActiveSession).mockRejectedValue(new Error("服务未响应"));
+
+		const shell = await mountShell("/main");
+
+		await shell.find(".shell__banner button").trigger("click");
+		await flushPromises();
+
+		expect(toast.success).not.toHaveBeenCalled();
+		expect(toast.error).toHaveBeenCalledTimes(1);
+		expect(String(vi.mocked(toast.error).mock.calls[0][0])).toContain("服务未响应");
+		expect(prototypeState.isBeingControlled).toBe(true);
+	});
+
+	it("断开调用进行中按钮禁用且不重复调用", async () => {
+		prototypeState.isBeingControlled = true;
+		prototypeState.controllerName = "家里 NUC";
+
+		let resolveEnd: () => void = () => undefined;
+
+		vi.mocked(endActiveSession).mockReturnValue(new Promise<void>((resolve) => {
+			resolveEnd = resolve;
+		}));
+
+		const shell = await mountShell("/main");
+		const disconnectButton = shell.find(".shell__banner button");
+
+		await disconnectButton.trigger("click");
+		await flushPromises();
+
+		expect(disconnectButton.attributes("disabled")).toBeDefined();
+
+		await disconnectButton.trigger("click");
+
+		expect(endActiveSession).toHaveBeenCalledTimes(1);
+
+		resolveEnd();
+		await flushPromises();
+
+		expect(disconnectButton.attributes("disabled")).toBeUndefined();
 	});
 
 	it("样式在 overlay 之后把根节点滚动条槽位重置为 auto，界面铺满窗口内容区", () => {

@@ -10,6 +10,7 @@ import {
 	connectDevice,
 	deskData,
 	deskStatus,
+	endActiveSession,
 	endConnection,
 	loadDeskData,
 	logout,
@@ -39,6 +40,7 @@ const fakeSource = vi.hoisted(() => ({
 	connectDevice: vi.fn(),
 	cancelConnect: vi.fn(),
 	endConnection: vi.fn(),
+	endActiveSession: vi.fn(),
 }));
 
 vi.mock("@/services", async () => {
@@ -71,6 +73,7 @@ vi.mock("@/services", async () => {
 			connectDevice: fakeSource.connectDevice,
 			cancelConnect: fakeSource.cancelConnect,
 			endConnection: fakeSource.endConnection,
+			endActiveSession: fakeSource.endActiveSession,
 			onNodeState: subscribe("nodeState"),
 			onServiceStatus: subscribe("serviceStatus"),
 			onConnectProgress: subscribe("connectProgress"),
@@ -137,6 +140,7 @@ beforeEach(async () => {
 	fakeSource.connectDevice.mockReset().mockResolvedValue(undefined);
 	fakeSource.cancelConnect.mockReset().mockResolvedValue(undefined);
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
+	fakeSource.endActiveSession.mockReset().mockResolvedValue(undefined);
 	stopDevicePolling();
 	deskStatus.devicesError = "";
 	deskStatus.isLoginPending = false;
@@ -588,6 +592,42 @@ describe("被控开关", () => {
 
 		expect(deskStatus.isRemoteControlAllowed).toBe(true);
 		expect(prototypeState.isAllowRemote).toBe(true);
+	});
+});
+
+describe("endActiveSession", () => {
+	it("成功后先调用数据源再刷新本机状态，横幅取刷新后的会话状态", async () => {
+		prototypeState.isBeingControlled = true;
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			hasActiveSession: false,
+			activeClientName: "",
+		}));
+
+		fakeSource.getLocalStatus.mockClear();
+
+		await endActiveSession();
+
+		expect(fakeSource.endActiveSession).toHaveBeenCalledTimes(1);
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+		expect(fakeSource.endActiveSession.mock.invocationCallOrder[0]).toBeLessThan(fakeSource.getLocalStatus.mock.invocationCallOrder[0]);
+		expect(prototypeState.isBeingControlled).toBe(false);
+	});
+
+	it("数据源失败时仍刷新本机状态并抛出原错误，后台仍有会话时保持被控", async () => {
+		prototypeState.isBeingControlled = true;
+		fakeSource.endActiveSession.mockRejectedValue(new Error("断开失败"));
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			hasActiveSession: true,
+			activeClientName: "家里 NUC",
+		}));
+
+		fakeSource.getLocalStatus.mockClear();
+
+		await expect(endActiveSession()).rejects.toThrow("断开失败");
+
+		expect(fakeSource.getLocalStatus).toHaveBeenCalledTimes(1);
+		expect(prototypeState.isBeingControlled).toBe(true);
+		expect(prototypeState.controllerName).toBe("家里 NUC");
 	});
 });
 
