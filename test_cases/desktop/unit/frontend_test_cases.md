@@ -26,7 +26,7 @@
 | FE-020 | P0 | 部署步骤交互 | step=deploy | 点继续：进行中、取消授权、其他失败、bundle-not-installed、成功、已是 ready | 加载态；"已取消管理员授权，点继续重试"；"部署失败：原因"；显示后端文案且禁用继续；成功自动进入权限页；ready 不再部署 | 与预计一致 | Pass | 同上 |
 | FE-021 | P0 | 权限页真实状态 | 进入系统权限步骤 | 读取状态、点去授权、两项通过、缺权限点暂不授权 | 显示已授权/未授权与条目名称；按 kind 打开设置；通过显示"可以被远程控制了"；缺权限可跳过 | 与预计一致 | Pass | 同上 |
 | FE-022 | P0 | 权限页自动重新检测 | 进入系统权限步骤 | 触发 window focus、visibilitychange、推进 2 秒计时器、离开页面、卸载 | focus 与切回前台各检测一次，后台不检测；停留期间每 2 秒一次；离开或卸载后不再检测 | 与预计一致 | Pass | 同上 |
-| FE-023 | P0 | 启动检查 | 模拟各部署状态 | 挂载 Shell | not-deployed 跳转到 /onboarding?step=deploy；outdated 与 stopped 显示更新弹窗，更新后关闭；ready 无弹窗；unsupported 与查询失败不跳转不弹窗 | 与预计一致 | Pass | 同上 |
+| FE-023 | P0 | 启动检查 | 模拟各部署状态 | 挂载 Shell | not-deployed 与 bundle-not-installed 跳转到 /onboarding?step=deploy，bundle-not-installed 同时显示拖进应用程序提示且不弹更新弹窗；outdated 与 stopped 显示更新弹窗，更新后关闭；ready 无弹窗；unsupported 与查询失败不跳转不弹窗 | 与预计一致 | Pass | 同上 |
 | FE-024 | P0 | 更新后重新授权弹窗 | isReauthRequired 为 true | 挂载 Shell，点去授权与稍后 | 弹窗含"移除"旧条目说明；去授权打开屏幕录制设置；稍后调用 acknowledgeReauth 并关闭 | 与预计一致 | Pass | 同上 |
 | FE-025 | P0 | 本机卡片权限提示 | 设置权限状态 | 挂载 LocalMachineCard | 缺权限显示"缺少权限，不能被控制"，两项通过时不显示 | 与预计一致 | Pass | 同上 |
 | FE-026 | P1 | 权限动作失败与错误清除 | 重新授权标记为 true；权限错误已有值 | acknowledgeReauth 拒绝；refreshPermissionStatus 与 openPermissionSettings 成功 | 确认失败时保留 isReauthRequired 并记录 permissionError；后续成功动作清除 permissionError | 与预计一致 | Pass | `tests/store/setup.test.ts` |
