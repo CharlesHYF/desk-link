@@ -93,7 +93,8 @@ describe("deskSetupSource 选择", () => {
 		await deskSetupSource.openPermissionSettings({
 			kind: "screen-recording",
 		});
-		const status = await deskSetupSource.acknowledgeReauth();
+		await deskSetupSource.acknowledgeReauth();
+		const status = await deskSetupSource.getPermissionStatus();
 
 		expect(status.isReauthRequired).toBe(false);
 		expect(mocks.callByName).not.toHaveBeenCalled();
@@ -152,17 +153,12 @@ describe("wailsDeskSetupSource", () => {
 		});
 	});
 
-	it("acknowledgeReauth 调用 AcknowledgeReauth 绑定", async () => {
-		mocks.callByName.mockResolvedValue({
-			screenRecording: "granted",
-			accessibility: "granted",
-			isReauthRequired: false,
-			settingsEntryName: "DeskLink",
-		});
+	it("acknowledgeReauth 调用 AcknowledgeReauth 绑定，绑定无返回值时不返回内容", async () => {
+		mocks.callByName.mockResolvedValue(undefined);
 
-		const status = await wailsDeskSetupSource.acknowledgeReauth();
+		const result = await wailsDeskSetupSource.acknowledgeReauth();
 
-		expect(status.isReauthRequired).toBe(false);
+		expect(result).toBeUndefined();
 		expect(mocks.callByName).toHaveBeenCalledWith(`${BINDING_PREFIX}.AcknowledgeReauth`);
 	});
 
@@ -263,6 +259,8 @@ describe("createMockDeskSetupSource", () => {
 		});
 
 		expect((await source.getPermissionStatus()).isReauthRequired).toBe(true);
-		expect((await source.acknowledgeReauth()).isReauthRequired).toBe(false);
+		await source.acknowledgeReauth();
+
+		expect((await source.getPermissionStatus()).isReauthRequired).toBe(false);
 	});
 });

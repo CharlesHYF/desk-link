@@ -222,16 +222,21 @@ describe("权限相关动作", () => {
 		expect(setupState.permissionError).toBe("无法打开系统设置");
 	});
 
-	it("acknowledgeReauth 用返回值更新权限状态", async () => {
+	it("acknowledgeReauth 无返回值，成功后重新检测并保持权限状态完整", async () => {
 		setupState.permissionStatus = {
 			...buildPermissionStatus("missing", "missing"),
 			isReauthRequired: true,
 		};
-		vi.spyOn(deskSetupSource, "acknowledgeReauth").mockResolvedValue(buildPermissionStatus("missing", "missing"));
+		const acknowledgeSpy = vi.spyOn(deskSetupSource, "acknowledgeReauth").mockResolvedValue(undefined);
+		const getSpy = vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus("missing", "missing"));
 
 		await acknowledgeReauth();
 
+		expect(acknowledgeSpy).toHaveBeenCalledTimes(1);
+		expect(getSpy).toHaveBeenCalledTimes(1);
 		expect(setupState.permissionStatus.isReauthRequired).toBe(false);
+		expect(setupState.permissionStatus.screenRecording).toBe("missing");
+		expect(setupState.permissionStatus.settingsEntryName).toBe("DeskLink");
 	});
 
 	it("acknowledgeReauth 失败时保留重新授权标记并记录错误", async () => {
@@ -240,9 +245,11 @@ describe("权限相关动作", () => {
 			isReauthRequired: true,
 		};
 		vi.spyOn(deskSetupSource, "acknowledgeReauth").mockRejectedValue(new Error("确认失败"));
+		const getSpy = vi.spyOn(deskSetupSource, "getPermissionStatus");
 
 		await acknowledgeReauth();
 
+		expect(getSpy).not.toHaveBeenCalled();
 		expect(setupState.permissionError).toBe("确认失败");
 		expect(setupState.permissionStatus.isReauthRequired).toBe(true);
 	});

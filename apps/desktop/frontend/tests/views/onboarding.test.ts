@@ -1,7 +1,7 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -576,7 +576,7 @@ describe("Shell 启动检查", () => {
 		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("missing", "missing", true));
 
 		const openSpy = vi.spyOn(deskSetupSource, "openPermissionSettings").mockResolvedValue(undefined);
-		const acknowledgeSpy = vi.spyOn(deskSetupSource, "acknowledgeReauth").mockResolvedValue(buildPermissionStatus("missing", "missing", false));
+		const acknowledgeSpy = vi.spyOn(deskSetupSource, "acknowledgeReauth").mockResolvedValue(undefined);
 		const { wrapper } = await mountShell("/devices");
 
 		document.body.querySelector('[data-action="reauth-go"]')?.dispatchEvent(new Event("click"));

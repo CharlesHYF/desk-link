@@ -1,7 +1,7 @@
 /**
  * macOS 部署状态、系统权限状态与部署进度的界面状态
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { computed, reactive } from "vue";
 
@@ -130,13 +130,17 @@ export async function openPermissionSettings(kind: PermissionKind): Promise<void
 }
 
 /**
- * 确认已知晓更新后需要重新授权，之后不再重复提示
+ * 确认已知晓更新后需要重新授权，成功后重新检测权限状态
  */
 export async function acknowledgeReauth(): Promise<void> {
 	try {
-		setupState.permissionStatus = await deskSetupSource.acknowledgeReauth();
+		await deskSetupSource.acknowledgeReauth();
 		setupState.permissionError = "";
 	} catch (error) {
 		setupState.permissionError = getErrorText(error);
+
+		return;
 	}
+
+	await refreshPermissionStatus();
 }

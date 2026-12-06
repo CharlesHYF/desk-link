@@ -1,7 +1,7 @@
 /**
  * 通过 Wails 绑定调用本机 setup 服务的部署与权限数据源
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { WAILS_BINDING_PREFIX } from "@/constants";
 
@@ -41,7 +41,7 @@ export const wailsDeskSetupSource: DeskSetupSource = {
 		await callBinding<void>("OpenPermissionSettings", request);
 	},
 
-	acknowledgeReauth() {
-		return callBinding<PermissionStatusRespVO>("AcknowledgeReauth");
+	async acknowledgeReauth() {
+		await callBinding<void>("AcknowledgeReauth");
 	},
 };

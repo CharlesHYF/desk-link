@@ -505,8 +505,6 @@ export function createMockDeskSetupSource(options: MockSetupOptions): DeskSetupS
 
 		async acknowledgeReauth() {
 			isReauthRequired = false;
-
-			return buildPermissionStatus();
 		},
 	};
 }

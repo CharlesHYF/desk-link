@@ -1,7 +1,7 @@
 /**
  * macOS 部署状态、系统权限状态与部署数据源的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 
 export type DeployState = "not-deployed" | "outdated" | "stopped" | "ready" | "unsupported" | "bundle-not-installed";
@@ -36,5 +36,5 @@ export interface DeskSetupSource {
 	deploy(): Promise<DeployStatusRespVO>;
 	getPermissionStatus(): Promise<PermissionStatusRespVO>;
 	openPermissionSettings(request: OpenPermissionSettingsReqVO): Promise<void>;
-	acknowledgeReauth(): Promise<PermissionStatusRespVO>;
+	acknowledgeReauth(): Promise<void>;
 }

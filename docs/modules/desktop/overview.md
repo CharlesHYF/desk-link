@@ -100,7 +100,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | `deploy()` | `Deploy` | `DeployStatusRespVO`，取消授权时拒绝并携带"已取消管理员授权" |
 | `getPermissionStatus()` | `GetPermissionStatus` | `PermissionStatusRespVO` |
 | `openPermissionSettings(request)` | `OpenPermissionSettings` | 无，`request.kind` 为 `screen-recording` 或 `accessibility` |
-| `acknowledgeReauth()` | `AcknowledgeReauth` | `PermissionStatusRespVO` |
+| `acknowledgeReauth()` | `AcknowledgeReauth` | 无（Go 侧只返回 error，Wails 响应体为空），store 在确认成功后调用 `refreshPermissionStatus` 重新检测 |
 
 - `wails.ts` 在每次调用时才动态加载 `@wailsio/runtime`：该包导入时会执行 `window._wails = window._wails || {}`，静态导入会让浏览器预览也被误判为 Wails 环境。
 - `mockDeskSetupSource` 默认是 `unsupported` 且两项权限 `not-required`，浏览器预览不出现部署与权限界面。`createMockDeskSetupSource(options)` 可模拟 not-deployed -> ready、权限 missing -> granted、取消授权与重新授权。
@@ -117,7 +117,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | `isServiceUpdateOpen`、`isReauthOpen` | 两个启动弹窗是否打开 |
 | `isHostReady` | 屏幕录制与辅助功能都是 granted 或 not-required |
 
-动作：`loadDeployStatus`、`runDeploy`（进行中重复调用被忽略）、`refreshPermissionStatus`、`openPermissionSettings(kind)`、`acknowledgeReauth`。动作内部捕获错误并写入 `deployError` 或 `permissionError`，不向页面抛出。
+动作：`loadDeployStatus`、`runDeploy`（进行中重复调用被忽略）、`refreshPermissionStatus`、`openPermissionSettings(kind)`、`acknowledgeReauth`（成功后重新检测权限，失败时保留状态并记录 `permissionError`）。动作内部捕获错误并写入 `deployError` 或 `permissionError`，不向页面抛出。
 
 ### 引导流程
 ```ascii
