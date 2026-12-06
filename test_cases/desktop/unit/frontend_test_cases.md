@@ -28,3 +28,7 @@
 | FE-022 | P0 | Wails 环境订阅事件 | Events.On 被替换为桩 | 订阅安装与卸载的进度与结束事件 | 订阅 installer:progress、installer:finished、uninstaller:progress、uninstaller:finished；进度载荷由 StepID 等字段转为 stepId 等驼峰字段；取消订阅调用运行时返回的函数 | 与预计一致 | Pass | 同上 |
 | FE-023 | P1 | 浏览器开发模式的模拟实现 | 非 Wails 环境，使用假定时器 | 读取安装信息、校验目录、安装、卸载 | 目录归一化与按盘符模拟空间不足；安装按步骤推送进度与成功事件，路径含 fail 时在 register-services 失败；卸载保留数据时带数据目录；取消订阅后不再收到事件 | 与预计一致 | Pass | 同上 |
 | FE-024 | P0 | 按需加载 Wails 运行时 | Wails 运行时被替换为带加载计数的桩 | 非 Wails 环境导入入口与适配器；Wails 环境导入适配器后多次调用并订阅事件 | 非 Wails 环境不加载运行时；Wails 环境导入时不加载，首次调用才加载，多次调用与订阅共用同一次加载（加载次数为 1） | 与预计一致 | Pass | `tests/services/installer.test.ts` |
+| FE-025 | P0 | 设置页关闭被控开关调用后台 | 开关为开启，数据源 setRemoteControlAllowed 成功 | 点击设置页被控开关 | setRemoteControlAllowed 以 isAllowed 为 false 调用 1 次，prototypeState.isAllowRemote 与 deskStatus.isRemoteControlAllowed 为 false，提示已关闭被控 | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
+| FE-026 | P0 | 设置页打开被控开关调用后台 | 开关为关闭，数据源成功 | 点击设置页被控开关 | 以 isAllowed 为 true 调用 1 次，两处状态为 true，提示已允许本机被远程控制 | 与预计一致 | Pass | 同上 |
+| FE-027 | P0 | 设置页保存被控开关失败回滚 | 数据源 reject Error(后台不可用) | 点击设置页被控开关 | 开关 aria-checked、prototypeState.isAllowRemote、deskStatus.isRemoteControlAllowed 回滚为原值，提示 设置失败：后台不可用 | 与预计一致 | Pass | 同上 |
+| FE-028 | P1 | 设置页关闭被控后展开区收起 | 开关为开启，数据源成功 | 点击设置页被控开关 | 展开区去掉 is-open | 与预计一致 | Pass | 同上 |
