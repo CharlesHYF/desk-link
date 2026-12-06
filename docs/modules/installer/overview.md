@@ -219,7 +219,7 @@ apps/installer/
              |
              v
 +---------------------------+
-| 5 create-data-dir         | 数据目录仅 SYSTEM 与管理员可访问，旧数据不清空
+| 5 create-data-dir         | Users 只读根目录下文件，子目录仅 SYSTEM 与管理员，旧数据不清空
 +---------------------------+
              |
              v

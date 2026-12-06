@@ -159,7 +159,7 @@ Create 先创建父目录，再用 `IShellLinkW` 写入目标、参数、工作�
 | 方法 | 说明 |
 | --- | --- |
 | ScheduleDeleteOnReboot | 用 MoveFileEx 的 MOVEFILE_DELAY_UNTIL_REBOOT 登记重启后删除。系统按登记顺序处理，目录必须在登记完其中的文件之后再登记，否则重启时目录非空删不掉；这个顺序由调用方（卸载引擎）保证 |
-| SecureDataDir | 创建目录并设置保护型 DACL `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`，只有 SYSTEM 与管理员可访问，不继承上级权限，用于存放凭据 |
+| SecureDataDir | 创建目录并设置保护型 DACL `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)`，不继承上级权限。SYSTEM 与管理员完全控制并传播到子对象；Users 只能列出根目录并读取根目录下的文件（`NP` 不再向子目录传播），`tailnet`、`sunshine`、`logs` 子目录及其文件仍只限 SYSTEM 与管理员。覆盖安装时已有的 `local-api.json` 随 DACL 传播拿到 Users 读取权限 |
 
 ## 提权与启动
 | 函数 | 说明 |

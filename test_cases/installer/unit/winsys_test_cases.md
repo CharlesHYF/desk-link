@@ -33,7 +33,8 @@
 | WS-026 | P1 | 快捷方式创建与删除 | Windows | 在不存在的子目录创建，再删除两次 | 文件生成；两次删除都成功；文件消失 | 未验证（未在 Windows 实跑） | 未验证 | 非提权也能跑 |
 | WS-027 | P0 | 只结束目录内的进程 | Windows | 在两个目录各复制 cmd.exe 并启动，对其中一个目录调用 TerminateUnderDir | 只返回并结束目录内进程，另一个仍运行 | 未验证（未在 Windows 实跑） | 未验证 | 非提权也能跑 |
 | WS-028 | P1 | 登记重启后删除 | Windows 管理员 | 对已存在的临时文件调用 | 返回 nil | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过，文件会在重启后删除 |
-| WS-029 | P1 | 保护数据目录 | Windows 管理员 | 对不存在的多级目录调用 SecureDataDir | 目录被创建且无错误 | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |
+| WS-029 | P1 | 保护数据目录 | Windows 管理员 | 对不存在的多级目录调用 SecureDataDir | 目录被创建且无错误，DACL 为保护型：SYSTEM 与管理员完全控制，Users 只读根目录下的文件 | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |
+| WS-030 | P0 | 数据目录只给 Users 授予根目录文件读取 | Windows 管理员；根目录与 sunshine 子目录下各有预先存在的文件 | SecureDataDir 后在根目录与 sunshine 下各新建一个文件，读取各对象的 DACL | 根目录 DACL 为保护型；根目录及其下已有与新建文件都有 Users 允许 FILE_GENERIC_READ 的 ACE 且无写入权限位；sunshine 子目录及其文件没有 Users ACE | 未验证（未在 Windows 实跑） | 未验证 | 回归，TestSecureDataDirGrantsUsersReadOnRootFilesOnly，非提权时跳过 |
 | WF-001 | P0 | 调用记录按调用顺序 | - | Stop、Create、Start、防火墙 Add、卸载项 Write、快捷方式 Create、SecureDataDir、Folders | Calls 顺序与格式一致，ResetCalls 后为空 | 与预计一致 | Pass | winsysfake |
 | WF-002 | P0 | 按方法名与对象注入错误 | - | 对 desk-link-sunshine 注入、对方法整体注入、清除 | 只影响匹配的调用；清除后恢复；调用仍被记录 | 与预计一致 | Pass | - |
 | WF-003 | P1 | 注入错误时不改变状态 | - | 对 Create 注入错误 | 返回注入的错误且服务不存在 | 与预计一致 | Pass | - |

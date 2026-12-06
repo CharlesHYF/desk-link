@@ -30,7 +30,13 @@ const (
 )
 
 const (
-	testShellLinkTextCapacity     = 1024
+	// testUsersForbiddenMask 是 Users 不得在数据目录上拥有的写入、删除与改权限位。
+	testUsersForbiddenMask = windows.FILE_WRITE_DATA | windows.FILE_APPEND_DATA | windows.FILE_WRITE_EA |
+		windows.FILE_WRITE_ATTRIBUTES | windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER
+)
+
+const (
+	testShellLinkTextCapacity    = 1024
 	testShellLinkRawPath          = 0x4
 	testShellLinkMethodGetPath    = 3
 	testShellLinkMethodGetArgs    = 10
@@ -518,6 +524,107 @@ func TestSecureDataDirCreatesDirectory(t *testing.T) {
 	stat, err := os.Stat(dataDir)
 	require.NoError(t, err)
 	assert.True(t, stat.IsDir())
+}
+
+func TestSecureDataDirGrantsUsersReadOnRootFilesOnly(t *testing.T) {
+	requireElevated(t)
+
+	dataDir := filepath.Join(t.TempDir(), "DeskLink")
+	sunshineDir := filepath.Join(dataDir, "sunshine")
+	existingRootFile := filepath.Join(dataDir, "local-api.json")
+	existingSunshineFile := filepath.Join(sunshineDir, "credentials.json")
+
+	require.NoError(t, os.MkdirAll(sunshineDir, 0o700))
+	require.NoError(t, os.WriteFile(existingRootFile, []byte("{}"), 0o600))
+	require.NoError(t, os.WriteFile(existingSunshineFile, []byte("{}"), 0o600))
+
+	require.NoError(t, newTestSystem(t).Files.SecureDataDir(dataDir))
+
+	newRootFile := filepath.Join(dataDir, "connections.json")
+	newSunshineFile := filepath.Join(sunshineDir, "state.json")
+
+	require.NoError(t, os.WriteFile(newRootFile, []byte("{}"), 0o600))
+	require.NoError(t, os.WriteFile(newSunshineFile, []byte("{}"), 0o600))
+
+	readMask := windows.ACCESS_MASK(windows.FILE_GENERIC_READ)
+
+	rootMasks, isRootProtected := readUsersAllowedMasks(t, dataDir)
+	assert.True(t, isRootProtected, "数据目录 DACL 应为保护型")
+	assert.True(t, hasMaskCovering(rootMasks, readMask), "数据目录应允许 Users 读取与遍历")
+
+	for _, rootFile := range []string{existingRootFile, newRootFile} {
+		fileMasks, _ := readUsersAllowedMasks(t, rootFile)
+		assert.True(t, hasMaskCovering(fileMasks, readMask), "根目录下文件应允许 Users 读取: %s", rootFile)
+		assert.Zero(t, getOverlappingMask(fileMasks, testUsersForbiddenMask), "Users 不得拥有写入或修改权限: %s", rootFile)
+	}
+
+	assert.Zero(t, getOverlappingMask(rootMasks, testUsersForbiddenMask), "Users 不得拥有数据目录的写入或修改权限")
+
+	for _, protectedPath := range []string{sunshineDir, existingSunshineFile, newSunshineFile} {
+		protectedMasks, _ := readUsersAllowedMasks(t, protectedPath)
+		assert.Empty(t, protectedMasks, "子目录及其文件不得授予 Users: %s", protectedPath)
+	}
+}
+
+// readUsersAllowedMasks 读取 path 的 DACL，返回授予 BUILTIN\Users 的允许 ACE 访问掩码与 DACL 是否为保护型。
+func readUsersAllowedMasks(t *testing.T, path string) ([]windows.ACCESS_MASK, bool) {
+	t.Helper()
+
+	usersSid, err := windows.CreateWellKnownSid(windows.WinBuiltinUsersSid)
+	require.NoError(t, err)
+
+	descriptor, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	require.NoError(t, err)
+
+	control, _, err := descriptor.Control()
+	require.NoError(t, err)
+
+	dacl, _, err := descriptor.DACL()
+	require.NoError(t, err)
+	require.NotNil(t, dacl, path)
+
+	var usersMasks []windows.ACCESS_MASK
+
+	for aceIndex := uint32(0); aceIndex < uint32(dacl.AceCount); aceIndex++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+
+		require.NoError(t, windows.GetAce(dacl, aceIndex, &ace))
+
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+			continue
+		}
+
+		aceSid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		if !aceSid.Equals(usersSid) {
+			continue
+		}
+
+		usersMasks = append(usersMasks, ace.Mask)
+	}
+
+	return usersMasks, control&windows.SE_DACL_PROTECTED != 0
+}
+
+// hasMaskCovering 判断 masks 中是否有一项完整包含 requiredMask 的全部权限位。
+func hasMaskCovering(masks []windows.ACCESS_MASK, requiredMask windows.ACCESS_MASK) bool {
+	for _, mask := range masks {
+		if mask&requiredMask == requiredMask {
+			return true
+		}
+	}
+
+	return false
+}
+
+// getOverlappingMask 返回 masks 与 forbiddenMask 重叠的权限位，没有重叠时为 0。
+func getOverlappingMask(masks []windows.ACCESS_MASK, forbiddenMask windows.ACCESS_MASK) windows.ACCESS_MASK {
+	var overlappingMask windows.ACCESS_MASK
+
+	for _, mask := range masks {
+		overlappingMask |= mask & forbiddenMask
+	}
+
+	return overlappingMask
 }
 
 // startCopiedProcess 把 cmd.exe 复制到 dir 并启动一个长时间运行的子进程，测试结束时清理。
