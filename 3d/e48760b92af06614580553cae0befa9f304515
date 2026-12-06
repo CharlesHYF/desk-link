@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "3de48760b92af06614580553cae0befa9f304515",
+ "base_sha": "921ef0d414cb334af554fab900d755bb602e1dfd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fcf3f6b0-7480-45e2-a306-113eed76a357",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T6:3de48760b92a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d2d9683c9137eff689d944b7844d4dd9c094f4bd0ef8273a7dec31f17b7f4540",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1305975542/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 921ef0d414cb334af554fab900d755bb602e1dfd..3de48760b92af06614580553cae0befa9f304515; git log --format='%H %an %s%n%b' -3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8f5f128da9f785fbb063c0dc5ae30b1563c1cd908992acf490384e4480141e7d",
+   "output_tail": "921ef0d414cb334af554fab900d755bb602e1dfd CharlesHYF merge: T5 桌面前端：部署步骤、真实权限引导、自动重新检测、服务需更新与更新后重新授权弹窗\n\n69fb9868a76a09e452b75e0d2f0c1c27427ef35b CharlesHYF fix(desktop): acknowledgeReauth 改为无返回值并在确认后重新检测权限\nT4 的 AcknowledgeReauth 在 Go 侧只返回 error，Wails 响应体为空对象。\n前端原先把返回值直接写入 permissionStatus，点击稍后会把状态清成空对象。\n现在数据源签名改为 Promise<void>，store 确认成功后调用 refreshPermissionStatus，\n失败时保留原状态并记录 permissionError；同步修正文档与测试中的错误假设。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t6v_ci.log 2>&1; echo \"exit=$?\" >> /tmp/t6v_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make verify > /tmp/t6v_verify.log 2>&1; echo \"verify exit=$?\"; tail -5 /tmp/t6v_verify.log; bash scripts/check.sh --all > /tmp/t6v_check.log 2>&1; echo \"check exit=$?\"; tail -5 /tmp/t6v_check.log; git diff --name-only 921ef0d..3de4876 | grep -v '\\.png$' | xargs grep -nP '[\\x{2018}\\x{2019}\\x{201C}\\x{201D}\\x{2014}\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}]' ; echo \"grep exit=$?\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0016c1236ac7fe8a30a6f35512767c4d3f4830e0121ac22144e2214552842ceb",
+   "output_tail": "===============================\n[OK] 规范校验通过。\ngrep exit=1\ngrep: invalid option -- P\nusage: grep [-abcdDEFGHhIiJLlMmnOopqRSsUVvwXxZz] [-A num] [-B num] [-C[num]]\n\t[-e pattern] [-f file] [--binary-files=value] [--color=when]\n\t[--context[=num]] [--directories=action] [--label] [--line-buffered]\n\t[--null] [pattern] [file ...]"
+  },
+  {
+   "cmd": "xmllint --noout docs/diagrams/*.drawio && echo xmlok",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/macos-deploy.png",
+   "line": 1,
+   "description": "The task requires PNGs exported from drawio, and if the drawio CLI was unavailable, the export method must be stated in the delivery note. Neither PNG has embedded drawio XML (no tEXt/zTXt/iTXt chunks), drawio is not installed on this machine, and the commit message does not say how they were exported. I compared each drawio file's text against its PNG by eye and they match. Still, the export method cannot be confirmed.",
+   "evidence": "A python3 scan of the PNG chunks found no text chunks in either PNG; `which drawio` -> drawio not found; `git log -1 --format=%B 3de4876` has no mention of how the PNGs were exported"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/appwatch.md",
+   "line": 51,
+   "description": "In the state-machine ASCII diagram, arrow (4) for an empty copy list / ConfirmDelete points to OnConfirmDelete, and neither the diagram nor its caption says the state goes back to watching. In code, handleWaiting sets state=StateWatching on WaitExpired before returning ActionConfirmDelete, and the table above the diagram also gives the new state as watching. Mixing an action target with a state target here can mislead readers.",
+   "evidence": "apps/host-service/internal/appwatch/judge.go handleWaiting: case EventWaitExpired: judge.state = StateWatching; if len(event.Copies)==0 return ConfirmDelete"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/macos-deploy.drawio",
+   "line": 1,
+   "description": "The deploy flow diagram goes straight from step 4 (desk-link install) to step 5 (copy helper and Sunshine). It leaves out two real steps that Install runs before copying: cleanResidue, which cleans old leftovers in residue mode, and bootoutServices, which unloads the old services. The task's step list does not require them, so this does not break acceptance, but the diagram is less complete than the implementation.",
+   "evidence": "apps/host-service/internal/deploy/install.go:94-150 Install order: validateAppBundle -> checkSunshinePayload -> cleanResidue -> bootoutServices -> installHelper -> installSunshine -> createDirectories -> writePlists -> recordInstall -> bootstrapServices"
+  }
+ ],
+ "created_at": "2026-12-06T06:30:44Z"
+}
