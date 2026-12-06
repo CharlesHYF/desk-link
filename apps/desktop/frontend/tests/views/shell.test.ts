@@ -12,7 +12,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { ChUI } from "@/components";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
 import { toast } from "@/components";
-import { endActiveSession, prototypeState } from "@/store";
+import { endActiveSession, prototypeState, startLocalStatusPolling, stopLocalStatusPolling } from "@/store";
 import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
@@ -24,6 +24,8 @@ vi.mock("@/store", async () => {
 	return {
 		...actualStore,
 		endActiveSession: vi.fn(),
+		startLocalStatusPolling: vi.fn(),
+		stopLocalStatusPolling: vi.fn(),
 	};
 });
 
@@ -116,6 +118,8 @@ async function mountShell(path: string): Promise<VueWrapper> {
 
 beforeEach(() => {
 	vi.mocked(endActiveSession).mockReset().mockResolvedValue();
+	vi.mocked(startLocalStatusPolling).mockReset();
+	vi.mocked(stopLocalStatusPolling).mockReset();
 	vi.mocked(toast.success).mockReset();
 	vi.mocked(toast.error).mockReset();
 });
@@ -214,6 +218,32 @@ describe("Shell 窗口外壳", () => {
 		await flushPromises();
 
 		expect(disconnectButton.attributes("disabled")).toBeUndefined();
+	});
+
+	for (const layoutCase of LAYOUT_CASES) {
+		if (layoutCase.layout === "installer") {
+			continue;
+		}
+
+		it(`${layoutCase.layout} 布局挂载时启动本机状态轮询，卸载时停止`, async () => {
+			const shell = await mountShell(layoutCase.path);
+
+			expect(startLocalStatusPolling).toHaveBeenCalledTimes(1);
+			expect(stopLocalStatusPolling).not.toHaveBeenCalled();
+
+			shell.unmount();
+
+			expect(stopLocalStatusPolling).toHaveBeenCalled();
+		});
+	}
+
+	it("installer 布局不启动本机状态轮询并保持停止", async () => {
+		const shell = await mountShell("/installer");
+
+		expect(startLocalStatusPolling).not.toHaveBeenCalled();
+		expect(stopLocalStatusPolling).toHaveBeenCalled();
+
+		shell.unmount();
 	});
 
 	it("样式在 overlay 之后把根节点滚动条槽位重置为 auto，界面铺满窗口内容区", () => {

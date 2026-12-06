@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import { ICONS } from "@/utils/icons";
 
@@ -225,6 +225,9 @@ export const CONNECT_STAGES: Array<{ key: ConnectStage; title: string; desc: str
 export const CONNECT_STAGE_DELAY_MS = 900;
 
 export const DEVICE_POLL_INTERVAL_MS = 5000;
+
+// 本机状态轮询间隔，用于及时发现被控会话的开始与结束
+export const LOCAL_STATUS_POLL_INTERVAL_MS = 2000;
 
 export const CONNECT_CODE_LENGTH = 6;
 
