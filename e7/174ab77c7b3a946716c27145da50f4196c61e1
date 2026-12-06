@@ -1,0 +1,149 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-1",
+ "verified_sha": "e7174ab77c7b3a946716c27145da50f4196c61e1",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:d0a4cc61-c773-49cc-b11b-dde5783a4c73",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:S1-1:e7174ab77c7b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "70b7d0d4ae36052e5b036a7d85bb43b4e4446b52a0a74a31c0d037202eac2f33",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-407901084/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git merge-tree --write-tree 083cae5 main 2>&1 | grep -c CONFLICT",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-tree --write-tree HEAD main",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-base --is-ancestor 1704708 HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -n -E '^(<<<<<<<|=======|>>>>>>>)( |$)' -- . ':!*.lock'",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git show --remerge-diff --stat HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b28fac0f731daa5ae940953993f226a1714542fc4ea7e9253fdb36626604e8e7",
+   "output_tail": " apps/host-service/internal/daemon/options_test.go  |   9 +-\n docs/decisions.md                                  |  15 +-\n docs/modules/README.md                             |  11 +-\n docs/modules/desktop/overview.md                   |  17 +-\n docs/modules/host-service/overview.md              | 127 ++++++--------\n test_cases/desktop/unit/frontend_test_cases.md     |  41 +++--\n test_cases/host-service/unit/daemon_test_cases.md  |  17 +-\n 18 files changed, 227 insertions(+), 367 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a6c8cf6d53be05b328e2aedd54bce28c411ac642f4330b971ae85f45d31032d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-361954151/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "24003fd15a4491de627d02839593a6bcf4d15b826031a2c675814b4daea2d107",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1044369261/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/ -run 'TestDefaultOptions|TestRun|TestCreateAppWatch|TestDecisions' -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd apps/host-service && go mod tidy) && (cd apps/desktop && go mod tidy) && git diff --exit-code -- '*/go.mod' '*/go.sum'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go run ./apps/host-service/cmd/desk-link version",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go build -o /tmp/s1-1-verify-desk-link ./apps/host-service/cmd/desk-link && /tmp/s1-1-verify-desk-link bogus",
+   "claimed_exit": 2,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -o '^| FE-[0-9]*' test_cases/desktop/unit/frontend_test_cases.md | sort | uniq -d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -o '^| HS-[0-9]*' test_cases/host-service/unit/daemon_test_cases.md | sort | uniq -d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -I -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_boundary_passes_with_wails_whitelist(); p.test_boundary_fails_without_wails_whitelist(); print('ok')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dc51b8c96c2d745df3bd5590d990230a482fd247123599548e0632fdbf97fc22",
+   "output_tail": "ok"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 61,
+   "description": "Run 的函数注释仍写着「退出时依次停止接口、端口转发、Sunshine 与节点」，没有提到退出时先等待 AppWatch 结束。实际代码第 104 行 defer waitAppWatch 是最后注册的，按 defer 后进先出会最先执行。docs/modules/host-service/overview.md 已按实际顺序写成「先等待应用包监视结束，再依次停止…」，与这条注释不一致。不影响正确性；子任务要求 Run 不改逻辑，这条注释来自 main 的自动合并。",
+   "evidence": "sed -n 60,112p daemon.go：第 81 行 defer stopTailnetNode、第 85 行 defer stream.Stop、第 93 行 defer stopAPIServers、第 104 行 defer waitAppWatch；TestRunStartsAppWatchAndWaitsForItToExit 通过"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/mock.ts",
+   "line": 17,
+   "description": "合并 type import 时，main 原有的 InstallerDataSource 从 InstallReqVO 之后（ASCII 序）移到了 InstallerEventHandler 之前（不分大小写的字母序），和子任务「按原有顺序保持字母序」略有出入。只影响排版，lint-all 通过。",
+   "evidence": "git show --remerge-diff HEAD -- apps/desktop/frontend/src/services/modules/mock.ts：main 一侧的 InstallerDataSource 从 InstallReqVO 之后挪到了 InstallerEventHandler 之前"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/overview.md",
+   "line": 150,
+   "description": "Run 说明写成「先等待应用包监视结束，再依次停止接口、端口转发、Sunshine，最后停止 tailnet 节点」，与子任务说明给的顺序（先停接口、转发、Sunshine，再等 AppWatch，最后停节点）不同。不过文档的写法与 daemon.go 的 defer 实际执行顺序一致，以代码为准是对的，不需要修改；这里只记录与子任务原文的差异。",
+   "evidence": "daemon.go 的 defer 注册顺序：stopTailnetNode(81)、stream.Stop(85)、stopAPIServers(93)、waitAppWatch(104)"
+  }
+ ],
+ "created_at": "2026-12-06T11:42:05Z"
+}
