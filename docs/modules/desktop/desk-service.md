@@ -166,3 +166,6 @@ ConnectDevice(deviceId)
 
 ## 测试
 用例见 `test_cases/desktop/unit/desk_service_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/deskservice/`。
+
+## 前端对接
+界面数据层已按本文的方法名、事件名与 JSON 字段名接入：真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。

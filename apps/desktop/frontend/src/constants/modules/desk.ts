@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { ICONS } from "@/utils/icons";
 
@@ -195,27 +195,36 @@ export const BITRATE_STEP_MBPS = 0.5;
 export const CONNECT_STAGES: Array<{ key: ConnectStage; title: string; desc: string; failText: string }> = [
 	{
 		key: "network",
-		title: "组网",
+		title: "检查网络",
 		desc: "通过 Tailscale 建立加密通道",
 		failText: "无法与对方建立网络连接，对方可能已离线或网络受限",
 	},
 
 	{
+		key: "identity",
+		title: "验证身份",
+		desc: "确认对方与本机属于同一账号",
+		failText: "身份验证失败，请确认两台设备登录了同一个 Tailscale 账号",
+	},
+
+	{
 		key: "pairing",
-		title: "自动配对",
+		title: "配对",
 		desc: "交换凭据，无需输入 PIN",
 		failText: "配对被拒绝，对方可能关闭了'允许本机被远程控制'",
 	},
 
 	{
 		key: "streaming",
-		title: "启动串流",
+		title: "启动画面",
 		desc: "启动 Sunshine 并等待首帧画面",
 		failText: "串流服务没有响应，可在对方电脑上重启 DeskLink",
 	},
 ];
 
 export const CONNECT_STAGE_DELAY_MS = 900;
+
+export const DEVICE_POLL_INTERVAL_MS = 5000;
 
 export const CONNECT_CODE_LENGTH = 6;
 
