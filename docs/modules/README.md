@@ -6,6 +6,8 @@ docs/modules/
   README.md
   desktop/        apps/desktop 的模块文档(overview.md、setup.md)
   host-service/   apps/host-service 的模块文档(overview.md)
+  desktop/        apps/desktop 的模块文档(overview.md)
+  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md)
   installer/      apps/installer 的模块文档(overview.md)
   core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md)
   proto/          packages/proto 的模块文档(host-info.md)

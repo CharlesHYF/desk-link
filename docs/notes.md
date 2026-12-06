@@ -121,6 +121,15 @@
 - Sunshine 以 LaunchDaemon 运行时，屏幕录制与辅助功能授权被系统归到 Sunshine 还是 DeskLink.app，桌面应用的检测结果能否代表被控端实际状态；若不一致，需改为检测 Sunshine 或由服务回报。
 - 未签名应用更新后，`CGPreflightScreenCaptureAccess` 与 `AXIsProcessTrusted` 是否立即返回 false（无需重启应用）。
 - 系统设置深链在 macOS 26 上是否仍直达对应页面。
+## 调查记录：卸载监视与清理（T2 appwatch 与 cleanup）
+- mdfind：2026-12-05 在 macOS 26.5.1 用普通用户实测，`mdfind 'kMDItemCFBundleIdentifier == "com.apple.finder"'` 退出码 0 并返回 `/System/Library/CoreServices/Finder.app`；`com.desklink.app` 查询退出码 0 且无输出（本机未安装）；`mdutil -s /` 显示索引已开启。结论：未命中不是错误，退出码 0 加空输出按"没有副本"处理。
+- mdfind 以 root 运行：未验证，缺少 root 执行条件。确认方法：在已部署的机器上用 `sudo mdfind 'kMDItemCFBundleIdentifier == "com.desklink.app"'` 对比普通用户的结果。设计上不依赖它：mdfind 失败或无结果时，`SystemCopyFinder` 仍始终扫描 `/Applications` 与每个用户的 `~/Applications`，所以 root 下 Spotlight 不可用只会少找到外置盘等位置的副本。
+- 监视方式选择 kqueue 而不是 FSEvents：kqueue 用 `golang.org/x/sys/unix` 即可实现，不需要 cgo 与 CoreServices，交叉编译与测试都简单；FSEvents 需要 cgo 与运行循环。kqueue 对目录只报告"目录内容变化、目录自身被删除或重命名"，不报告具体文件名，所以信号只用来触发一次重新检查，具体判断仍读磁盘。实测（`go test ./internal/appwatch -run Kqueue -v`）删除应用包与在父目录创建应用包后信号在测试计时精度内（0.00s）到达。
+- kqueue 的已知局限：已打开的目录描述符指向旧 inode，应用包被放回时是新 inode，所以每次状态回到 watching 或 Rewatch 后都会重新打开并监视；父目录被删除或不存在时没有事件，由 10 秒轮询兜底。启动时与轮询都会检查，所以关机期间被删除也不会漏掉。
+- pkill：`man pkill` 写明退出码 0 为匹配到进程、1 为没有匹配、2 为参数错误，所以无匹配的 1 视为成功，其他退出码计入失败。
+- launchctl bootout：2026-12-05 用普通用户（uid 501）对不存在的 `system/com.desklink.nonexistent` 实测，输出 `Boot-out failed: 1: Operation not permitted`，退出码 1，说明非 root 下"未加载"与"无权限"无法区分，退出码 1 因此按失败处理。root 下服务不存在时的退出码未验证，代码按退出码 3、113 或 stderr 含 `Could not find`、`No such process` 视为未加载，确认方法：在 root 下对不存在的标签执行 `launchctl bootout system/com.desklink.nonexistent` 并记录退出码与 stderr。
+- tccutil reset：`man tccutil` 说明 `tccutil reset <服务> [<bundle_id>]` 只重置指定应用，服务名 `ScreenCapture` 与 `Accessibility` 的 root 下实际效果未验证，原因：本次未在有授权记录的机器上以 root 执行。确认方法：已授权的 DeskLink 部署机上以 root 执行两条命令后查看系统设置的屏幕录制与辅助功能列表。代码按 PRD 约定处理为失败只记日志、不计入失败步骤、不阻止移除自身。
+- Info.plist 解析：只支持 XML 格式。二进制 plist 无法解析时，应用在位判定按"在位"处理，避免误删；Spotlight 返回的副本同样接受；目录扫描得到的副本拒绝。Wails 生成的 Info.plist 是 XML，如打包流程改为二进制格式，需要补充解析。
 
 ## 调查记录：前端 @wailsio/runtime 版本（T5 desktop frontend）
 - 依赖 `@wailsio/runtime` 固定为 3.1.0（`apps/desktop/frontend/package.json`，锁文件记录来源 registry.npmjs.org 的 3.1.0 压缩包），与 `apps/desktop/go.mod` 中 `github.com/wailsapp/wails/v3 v3.1.0` 一致；npm 包自带的 package.json 写明 repository 目录为 wails 仓库 `v3/internal/runtime/desktop/@wailsio/runtime`，与 Go 端同源发布。
