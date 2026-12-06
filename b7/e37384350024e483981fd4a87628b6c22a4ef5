@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S2-1",
+ "verified_sha": "b7e37384350024e483981fd4a87628b6c22a4ef5",
+ "base_sha": "4b59c5564ed1eca2bdae547318c1584a03bf876e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a3101fba-711d-4bd0-b69b-b63faacbb810",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:S2-1:b7e373843500",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9b0f7201966e386255516f84e4d0b0dbc2ad08c3a162a4b703d3e4cf820aec58",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1679721816/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git merge-tree --write-tree --name-only 417e759 4b59c55",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-base --is-ancestor 4b59c55 HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -n -E '^(<<<<<<<|=======|>>>>>>>)( |$)' -- .",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git show --remerge-diff HEAD --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cd21a5776ae19678a574f34c88cfeb1ae3d65fe3b8cba76857d86a1f48fc7b8a",
+   "output_tail": " apps/desktop/frontend/src/services/index.ts        |  94 +++-------\n apps/desktop/frontend/src/services/modules/mock.ts |   4 +-\n apps/desktop/frontend/src/views/Shell/index.vue    | 208 ++-------------------\n docs/decisions.md                                  |   2 +-\n docs/modules/desktop/overview.md                   |   9 +-\n docs/modules/desktop/update.md                     |   2 +-\n test_cases/desktop/unit/frontend_test_cases.md     |  17 +-\n 9 files changed, 55 insertions(+), 307 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "66f486572733fbaf7d46f13686616480599366818dc5b5b197c11a29159b5054",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2850932107/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views/update.test.ts tests/views/shell.test.ts tests/services/update.test.ts tests/services/desk.test.ts tests/services/installer.test.ts tests/store/update.test.ts tests/store/desk.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ee19ca06e2ac88bc3a833cc394bfa96e886e15c0ffcba47fcb067e4f4f6c878e",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3282285092/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "7f5ca8ab3a8129aebe172e75990aa0efedb79863237100a11df0a9b382eeab7e",
+   "output_tail": "    )\n    ^\nAssertionError: True is not false : 新版本入口(top=12 right=16 z=3) 覆盖横幅断开按钮(top=8 right=16 z=2)\n\n----------------------------------------------------------------------\nRan 2 tests in 0.003s\n\nFAILED (failures=2)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 360,
+   "description": "The new-version button (.shell__update: position:absolute; top:12px; right:16px; z-index:3) sits right on top of the \"断开\" button in the being-controlled banner. The banner wrapper has z-index:2, the banner has padding 8px 16px, and its 断开 button is right-aligned. Both buttons are size=sm, so they have the same height. hasNewVersion includes the waiting-session stage. The backend enters waiting-session exactly when this machine is being controlled: probe.go HasActiveSession reads hasActiveSession for this machine as the controlled side, which is also when prototypeState.isBeingControlled shows the banner. So whenever an update is waiting for the session to end, the badge covers 断开 and the user cannot end the remote control from the banner. The merge resolution added this layout. The task said to use absolute positioning, but the top/right values were chosen without avoiding the banner. Fix: move the badge down while the banner is open (for example, add the banner height to top when isBannerVisible), or put the badge inside the banner or the content area instead.",
+   "evidence": "Probe test verify_probe/test_probe_verify.py::ShellUpdateBadgeProbe.test_badge_does_not_cover_banner_disconnect_button failed: AssertionError: 新版本入口(top=12 right=16 z=3) 覆盖横幅断开按钮(top=8 right=16 z=2). store/modules/update.ts:18-24 shows NEW_VERSION_STAGES includes waiting-session. apps/desktop/internal/update/probe.go:26 says HasActiveSession returns whether this machine has a session as the controlled side. tests/views/update.test.ts and shell.test.ts run in jsdom with no layout, so neither catches this overlap."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/updater.md",
+   "line": 111,
+   "description": "The merge renumbered main's \"## 22. 自动更新实现取舍（T1）\" in docs/decisions.md to 26, but docs/modules/core/updater.md:111 still says \"见 decisions.md 决定 22\". Decision 22 on the integration branch is \"范围外字段继续使用模拟数据\", so this cross-reference now points to the wrong decision. Also, docs/decisions.md is not in this subtask's allowed edit list. The change is needed to resolve the numbering clash, but it should be called out, and updater.md should be updated in the same change.",
+   "evidence": "Probe test DecisionReferenceProbe.test_updater_doc_references_auto_update_decision failed: '自动更新' not found in '范围外字段继续使用模拟数据（2026-12-07）' : updater.md 引用决定 22 实为: 范围外字段继续使用模拟数据（2026-12-07）. git show --remerge-diff HEAD shows docs/decisions.md: '-## 22. 自动更新实现取舍（T1）' '+## 26. 自动更新实现取舍（T1）'."
+  }
+ ],
+ "created_at": "2026-12-06T22:22:30Z"
+}
