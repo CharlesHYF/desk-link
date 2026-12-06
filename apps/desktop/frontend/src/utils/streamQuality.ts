@@ -1,7 +1,7 @@
 /**
  * 按被控端显示器、编码器和本机屏幕、解码器的交集计算可选画质与默认码率
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 import { BALANCED_SAME_RESOLUTION_RATIO, BITRATE_MAX_MBPS, BITRATE_MIN_MBPS, BITRATE_RESOLUTION_POINTS, FRAME_RATE_VALUES, PRESET_MAX_FPS, RESOLUTION_LABEL_MAP, RESOLUTION_OPTIONS, VIDEO_CODEC_VALUES } from "@/constants";
 
@@ -10,6 +10,18 @@ import type { CodecChoice, ControllerCapability, DeskDevice, DisplayCapability, 
 const FPS_FACTOR_BASE = 30;
 
 const HIGH_FPS_THRESHOLD = 60;
+
+/**
+ * 后台未提供显示器信息时使用的默认显示器，与默认编码器能力一致
+ */
+export const DEFAULT_DISPLAY: DisplayCapability = {
+	id: "m1",
+	label: "主屏",
+	nativeResolution: "1080p",
+	maxRefreshHz: 60,
+	hasHdr: false,
+	isPrimary: true,
+};
 
 /**
  * 分辨率在阶梯中的位置，720p 为 0
@@ -278,11 +290,15 @@ export function summarizeHost(device: DeskDevice): string {
 }
 
 /**
- * 按编号查找设备的显示器，找不到时返回主屏
+ * 按编号查找设备的显示器，找不到时返回第一块显示器，设备没有显示器信息时返回默认显示器
  * @param device 被控设备
  * @param monitorId 显示器编号
  */
 export function findDisplay(device: DeskDevice, monitorId: string): DisplayCapability {
+	if (device.displays.length === 0) {
+		return DEFAULT_DISPLAY;
+	}
+
 	for (const display of device.displays) {
 		if (display.id === monitorId) {
 			return display;

@@ -115,6 +115,8 @@ Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全�
 
 后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值、`canWake=false`。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
 
+`displays` 为空时消费方回退到 `utils/streamQuality.ts` 的 `DEFAULT_DISPLAY`（主屏 `m1`、1080p、60 Hz、无 HDR，与默认编码器一致）：`findDisplay` 在显示器列表为空时返回它，串流页与画质选择器据此取显示器编号与可选画质。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
+
 ### 业务流程
 ```ascii
 main.ts

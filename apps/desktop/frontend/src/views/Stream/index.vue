@@ -1,10 +1,11 @@
 <!--
 串流中页面：远端画面与可收起的控制条，含画质、统计、防窥、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
+		v-if="device"
 		class="stream"
 	>
 		<RemoteDesktop
@@ -318,10 +319,12 @@ import { toast } from "@/components";
 import { RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
 import { deskData, prototypeState } from "@/store";
 import { ICONS } from "@/utils/icons";
-import { findDisplay, formatQuality } from "@/utils/streamQuality";
+import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
 import RemoteDesktop from "@/views/Stream/components/RemoteDesktop/index.vue";
 import TransferPanel from "@/views/Stream/components/TransferPanel/index.vue";
+
+import type { DeskDevice } from "@/types";
 
 type PanelKey = "quality" | "monitor" | "privacy" | "files";
 
@@ -400,14 +403,14 @@ let statsTimer: ReturnType<typeof setInterval> | null = null;
 
 let clipTimer: ReturnType<typeof setInterval> | null = null;
 
-const device = computed(() => {
+const device = computed<DeskDevice | null>(() => {
 	for (const item of deskData.devices) {
 		if (item.id === route.params.deviceId) {
 			return item;
 		}
 	}
 
-	return deskData.devices[0];
+	return null;
 });
 
 const latencyMs = computed(() => (prototypeState.streamLinkMode === "direct" ? 6 : 46) + jitterMs.value);
@@ -420,9 +423,14 @@ const qualityText = computed(() => {
 });
 
 const monitorOptions = computed(() => {
-	const options = [];
+	if (!device.value) {
+		return [];
+	}
 
-	for (const display of device.value.displays) {
+	const options = [];
+	const displays = device.value.displays.length > 0 ? device.value.displays : [DEFAULT_DISPLAY];
+
+	for (const display of displays) {
 		options.push({
 			label: `${display.label}${display.isPrimary ? "（主屏）" : ""}`,
 			desc: `${RESOLUTION_LABEL_MAP[display.nativeResolution]} · ${display.maxRefreshHz} Hz${display.hasHdr ? " · HDR" : ""}`,
@@ -461,13 +469,29 @@ watch(() => prototypeState.connectionLostNonce, () => {
 	}, RECONNECT_MS);
 });
 
+watch(device, (value) => {
+	if (value === null) {
+		router.replace("/devices");
+	}
+}, {
+	immediate: true,
+});
+
 watch(() => prototypeState.qualityMonitorId, (value) => {
+	if (!device.value) {
+		return;
+	}
+
 	toast.info(`已切换到 ${findDisplay(device.value, value).label}，画质选项已更新`);
 });
 
 onMounted(() => {
+	if (!device.value) {
+		return;
+	}
+
 	prototypeState.qualityHostId = device.value.id;
-	prototypeState.qualityMonitorId = device.value.displays[0].id;
+	prototypeState.qualityMonitorId = findDisplay(device.value, "").id;
 
 	for (let index = 0; index < HISTORY_LENGTH; index++) {
 		bitrateHistory.value.push(nextBitrate());
@@ -546,7 +570,11 @@ function collapseToolbar(): void {
  */
 function disconnect(): void {
 	prototypeState.isPrivacyOn = false;
-	toast.info(`已断开与 ${device.value.name} 的连接`);
+
+	if (device.value) {
+		toast.info(`已断开与 ${device.value.name} 的连接`);
+	}
+
 	router.push("/devices");
 }
 </script>
