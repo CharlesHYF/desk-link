@@ -26,7 +26,6 @@ import type {
 	LocalStatusRespVO,
 	NodeState,
 	NodeStateRespVO,
-	PermissionKind,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
 	UninstallFinishedRespVO,
@@ -514,14 +513,6 @@ export async function endActiveSession(): Promise<void> {
 	} finally {
 		await refreshLocalStatus();
 	}
-}
-
-/**
- * 打开系统设置中对应的权限页
- * @param permission 权限类型
- */
-export function openPermissionSettings(permission: PermissionKind): Promise<void> {
-	return deskDataSource.openPermissionSettings(permission);
 }
 
 /**

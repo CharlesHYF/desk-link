@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package main
 
@@ -12,6 +12,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/desktop"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 )
 
 // appBridge 在 Wails 应用创建后，为 DeskService 提供事件推送与浏览器打开。
@@ -51,6 +52,7 @@ func main() {
 		Logger:      logger,
 		Services: []application.Service{
 			application.NewService(deskService),
+			application.NewService(setup.NewService()),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

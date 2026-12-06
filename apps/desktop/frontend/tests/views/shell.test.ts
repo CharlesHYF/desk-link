@@ -1,5 +1,5 @@
 /**
- * 桌面窗口外壳的单元测试：三种布局都不渲染模拟窗口框
+ * 桌面窗口外壳的单元测试：三种布局的窗口框、被控横幅断开、本机状态轮询与启动检查
  * 创建日期：2026-12-06
  * 修改日期：2026-12-07
  */
@@ -12,7 +12,14 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { ChUI } from "@/components";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
 import { toast } from "@/components";
-import { endActiveSession, prototypeState, startLocalStatusPolling, stopLocalStatusPolling } from "@/store";
+import {
+	endActiveSession,
+	loadDeployStatus,
+	prototypeState,
+	refreshPermissionStatus,
+	startLocalStatusPolling,
+	stopLocalStatusPolling,
+} from "@/store";
 import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
@@ -24,6 +31,8 @@ vi.mock("@/store", async () => {
 	return {
 		...actualStore,
 		endActiveSession: vi.fn(),
+		loadDeployStatus: vi.fn(),
+		refreshPermissionStatus: vi.fn(),
 		startLocalStatusPolling: vi.fn(),
 		stopLocalStatusPolling: vi.fn(),
 	};
@@ -120,6 +129,8 @@ beforeEach(() => {
 	vi.mocked(endActiveSession).mockReset().mockResolvedValue();
 	vi.mocked(startLocalStatusPolling).mockReset();
 	vi.mocked(stopLocalStatusPolling).mockReset();
+	vi.mocked(loadDeployStatus).mockReset().mockResolvedValue();
+	vi.mocked(refreshPermissionStatus).mockReset().mockResolvedValue();
 	vi.mocked(toast.success).mockReset();
 	vi.mocked(toast.error).mockReset();
 });
@@ -242,6 +253,31 @@ describe("Shell 窗口外壳", () => {
 
 		expect(startLocalStatusPolling).not.toHaveBeenCalled();
 		expect(stopLocalStatusPolling).toHaveBeenCalled();
+
+		shell.unmount();
+	});
+
+	for (const layoutCase of LAYOUT_CASES) {
+		if (layoutCase.layout === "installer") {
+			continue;
+		}
+
+		it(`${layoutCase.layout} 布局挂载时执行启动检查，本机状态轮询同时生效`, async () => {
+			const shell = await mountShell(layoutCase.path);
+
+			expect(loadDeployStatus).toHaveBeenCalledTimes(1);
+			expect(refreshPermissionStatus).toHaveBeenCalledTimes(1);
+			expect(startLocalStatusPolling).toHaveBeenCalledTimes(1);
+
+			shell.unmount();
+		});
+	}
+
+	it("installer 布局不执行启动检查", async () => {
+		const shell = await mountShell("/installer");
+
+		expect(loadDeployStatus).not.toHaveBeenCalled();
+		expect(refreshPermissionStatus).not.toHaveBeenCalled();
 
 		shell.unmount();
 	});

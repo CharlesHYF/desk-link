@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关、权限设置入口与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；部署与系统权限经 `setup.Service` 真实检测；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -24,8 +24,8 @@ apps/desktop/
       components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）与桌面真实适配器（modules/desk.ts）
-      store/              界面数据 deskData 与界面状态 prototypeState
+      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）与部署权限 Wails 绑定实现（modules/wails.ts）
+      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
       utils/              工具函数，含画质规则 streamQuality.ts 与设备转换 deskDevice.ts
@@ -41,7 +41,7 @@ apps/desktop/
 ## 页面
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
-| `/onboarding` | 首次启动引导 | 欢迎、登录 Tailscale、系统权限、允许被控、完成；见下文"首次启动引导与账号登录" |
+| `/onboarding` | 首次启动引导 | macOS：欢迎、部署、系统权限、登录 Tailscale、允许被控、完成，登录步骤接入真实 desk-link 服务；unsupported 时去掉部署步骤，权限页只显示无需授权说明。`?step=deploy` 直接定位到部署步骤；见下文"首次启动引导与账号登录" |
 | `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
@@ -83,10 +83,10 @@ apps/desktop/
 | --- | --- |
 | 快照 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
 | 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
-| 登录与权限 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`、`openPermissionSettings(permission)` |
+| 登录与被控 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`；权限的检测与打开系统设置不在 `DeskDataSource`，统一经 `DeskSetupSource`，见"部署与权限数据源"一节 |
 | 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()`、`endActiveSession()` |
 | 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
-| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
 
 ### 字段来源
 Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
@@ -163,7 +163,6 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
-| 权限检测 | 后台没有屏幕录制与辅助功能的检测接口 | 引导页不显示"已授权"，只提示在系统设置中确认 |
 | 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
 | 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
@@ -187,10 +186,11 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 `mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
 
 ### 访问边界
-`.import-boundaries` 约束三条规则，由 `make lint` 检查：
+`.import-boundaries` 约束四条规则，由 `make lint` 检查：
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
-- `@/services` 只能被 `src/store/modules/desk.ts` 与 `tests/` 引用
-- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk` 与 `tests/` 引用
+- `services/modules/wails` 只能被 `src/services/index.ts` 与 `tests/` 引用
+- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/setup.ts`、`src/services/` 与 `tests/` 引用
+- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails` 与 `tests/` 引用
 
 ## 首次启动引导与账号登录
 ### 功能描述
@@ -200,12 +200,12 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 步骤 | 行为 |
 | --- | --- |
 | 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"跳转 `/connect-code` |
-| 系统权限 | 仅 macOS。后台尚无权限检测接口，每项显示"无法自动检测，请在系统设置中确认"与要勾选的条目 DeskLink，不显示"已授权"；"去授权"调用 `openPermissionSettings("screen-recording" 或 "accessibility")`；"暂不授权"跳过。`deskData.localMachine.os` 为 `windows` 时整步跳过，步骤条也不显示该步 |
+| 欢迎、部署、系统权限 | 步骤顺序与权限真实检测见下文"部署与权限数据源"的引导流程；权限由 `setup.Service` 检测，打开系统设置经 setup store 的 `openPermissionSettings(kind)`，失败写入 `setupState.permissionError` 并在权限页显示，不再显示"无法自动检测" |
 | 允许被控 | 开关调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚 |
 | 完成 | 点"进入设备列表"跳转 `/devices` |
 
 ### 引导完成标记与路由守卫
-- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点"进入设备列表"、"暂不授权"、"不登录，用连接码连接"
+- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点"进入设备列表"、"不登录，用连接码连接"；权限页的"暂不授权"只进入登录步骤，不写入
 - `router.beforeEach` 对 `/` 与 `/devices`：无完成标记且 `deskStatus.nodeState` 不是 `running` 时重定向到 `/onboarding`；`/installer`、`/uninstaller` 及其他路由不受影响
 - 本地存储不可用（读取抛出异常）时视为已完成，避免进入设备列表后被循环跳回引导页
 
@@ -216,6 +216,60 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 其他 | "未登录"；"登录 Tailscale"调用 `startLogin` 并提示"请在浏览器中完成登录"，登录失败时 toast 提示原因，后台服务不可用时置灰 |
 
 用例见 `test_cases/desktop/unit/onboarding_login_test_cases.md`。
+
+## 部署与权限数据源
+### 功能描述
+macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）并授予屏幕录制与辅助功能权限。前端通过 `DeskSetupSource`（`src/types/modules/setup.ts`）读写，后端接口与绑定名以 `docs/modules/desktop/setup.md` 为准。
+
+### 数据源选择
+`src/services/index.ts` 导出 `deskSetupSource`，每次调用时重新检测环境：存在 `window._wails`、`window.webkit.messageHandlers.external`（macOS/Linux WebView）或 `window.chrome.webview`（Windows）任一项即运行在 Wails 中，用 `services/modules/wails.ts`，否则用 `services/modules/mock.ts` 的 `mockDeskSetupSource`。不在模块加载时一次性判断，因为 macOS 的 `window._wails` 在页面加载完成后才注入。`deskDataSource` 的选择逻辑独立，见"界面数据源"一节。
+
+| 方法 | Wails 绑定（前缀 `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.`） | 返回 |
+| --- | --- | --- |
+| `getDeployStatus()` | `GetDeployStatus` | `DeployStatusRespVO` |
+| `deploy()` | `Deploy` | `DeployStatusRespVO`，取消授权时拒绝并携带"已取消管理员授权" |
+| `getPermissionStatus()` | `GetPermissionStatus` | `PermissionStatusRespVO` |
+| `openPermissionSettings(request)` | `OpenPermissionSettings` | 无，`request.kind` 为 `screen-recording` 或 `accessibility` |
+| `acknowledgeReauth()` | `AcknowledgeReauth` | 无（Go 侧只返回 error，Wails 响应体为空），store 在确认成功后调用 `refreshPermissionStatus` 重新检测 |
+
+- `wails.ts` 在每次调用时才动态加载 `@wailsio/runtime`：该包导入时会执行 `window._wails = window._wails || {}`，静态导入会让浏览器预览也被误判为 Wails 环境。
+- `mockDeskSetupSource` 默认是 `unsupported` 且两项权限 `not-required`，浏览器预览不出现部署与权限界面。`createMockDeskSetupSource(options)` 可模拟 not-deployed -> ready、权限 missing -> granted、取消授权与重新授权。
+- `.import-boundaries` 限制 `services/modules/wails` 只能被 `services/index.ts` 与 `tests/` 引用；`@/services` 另允许 `store/modules/setup.ts` 引用。
+
+### 界面状态
+`store/modules/setup.ts` 导出响应式 `setupState` 与计算属性 `isHostReady`。
+
+| 名称 | 说明 |
+| --- | --- |
+| `deployStatus`、`permissionStatus` | 最近一次查询结果，初始为 unsupported 与 not-required |
+| `isDeploying`、`deployError` | 部署进行中与失败文案（取消授权时为"已取消管理员授权"） |
+| `permissionError` | 权限检测或打开系统设置失败的文案 |
+| `isServiceUpdateOpen`、`isReauthOpen` | 两个启动弹窗是否打开 |
+| `isHostReady` | 屏幕录制与辅助功能都是 granted 或 not-required |
+
+动作：`loadDeployStatus`、`runDeploy`（进行中重复调用被忽略）、`refreshPermissionStatus`、`openPermissionSettings(kind)`、`acknowledgeReauth`（成功后重新检测权限，失败时保留状态并记录 `permissionError`）。动作内部捕获错误并写入 `deployError` 或 `permissionError`，不向页面抛出。
+
+### 引导流程
+```ascii
+欢迎 --> 部署(仅 macOS) --> 系统权限 --> 登录 --> 允许被控 --> 完成
+            |                  |
+            | 继续=runDeploy    | 去授权=openPermissionSettings
+            | ready 后自动前进  | 窗口 focus / visibilitychange / 每 2 秒 刷新
+```
+
+- 部署页："继续"触发 `runDeploy`，进行中按钮显示加载；取消授权显示"已取消管理员授权，点继续重试"；其他失败显示"部署失败：原因"；`bundle-not-installed` 显示后端 message 并禁用继续；状态已是 ready 时继续直接前进，不再弹授权框。
+- 权限页：每项显示已授权或未授权，缺权限时显示要勾选的条目 `settingsEntryName`；进入页面时检测一次，之后每 `PERMISSION_POLL_MS`（2000 毫秒）检测一次，离开页面清除计时器；窗口 focus 与 `visibilitychange`（可见时）在引导页存在期间都会检测；两项通过显示"可以被远程控制了"，否则按钮为"暂不授权"，可跳过。
+- 本机卡片：`isHostReady` 为 false 时显示"缺少权限，不能被控制"。
+
+### 启动检查
+在 `views/Shell/index.vue` 挂载时执行（Shell 是应用根视图，不放进路由守卫，避免阻塞首屏）：
+
+1. 并行调用 `loadDeployStatus` 与 `refreshPermissionStatus`，不串行等待，两个调用都是本机进程内调用，远小于验收要求的 10 秒。
+2. `unsupported`：结束，不显示任何部署与权限界面。
+3. `not-deployed` 或 `bundle-not-installed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`；`bundle-not-installed` 时部署页显示后端文案（请先把 DeskLink 拖进应用程序再打开）并禁用继续。
+4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。
+5. `isReauthRequired` 为 true：打开 `ReauthDialog`"更新后需要重新授权"，文案写明先移除旧的 DeskLink 条目再重新添加并勾选；"去授权"打开屏幕录制设置，"稍后"调用 `acknowledgeReauth` 并关闭；弹窗打开期间窗口重新获得焦点会重新检测，授权恢复后自动关闭。
+6. 查询失败不阻塞界面，错误写入 `deployError` 或 `permissionError`。
 
 ## 安装器与卸载器数据源
 ### 功能描述

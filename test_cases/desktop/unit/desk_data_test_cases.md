@@ -31,7 +31,7 @@
 | DD-025 | P0 | 设备轮询 | 假定时器 | startDevicePolling、重复开始、停止 | 每 5 秒请求一次，不叠加，停止后不再请求 | 与预计一致 | Pass | `store/desk.test.ts` 设备轮询 |
 | DD-026 | P0 | 未登录时轮询不请求 | needs-login | 推进 15 秒 | 不调用 listPeerLinks | 与预计一致 | Pass | `store/desk.test.ts` |
 | DD-027 | P0 | 被控开关回滚 | 数据源拒绝 | setRemoteControlAllowed(false) | 开关回到原值并抛出错误；成功时同步 deskStatus 与 prototypeState | 与预计一致 | Pass | `store/desk.test.ts` |
-| DD-028 | P1 | 权限设置 | 数据源成功或拒绝 | openPermissionSettings | 权限类型原样转交，失败抛出 | 与预计一致 | Pass | `store/desk.test.ts` |
+| DD-028 | P1 | 作废：权限设置已从 DeskDataSource 与 DeskService 删除，统一经 setup.Service，见 FE-030 | 数据源成功或拒绝 | openPermissionSettings | 权限类型原样转交，失败抛出 | - | 作废 | `store/desk.test.ts` |
 | DD-029 | P0 | 连接进度、失败、成功写入状态 | 假数据源 | connectDevice 后推送进度与结束事件 | connect 的 stage、status、reason、message 与事件一致 | 与预计一致 | Pass | `store/desk.test.ts` 连接 |
 | DD-030 | P1 | 取消与发起失败 | 假数据源 | cancelled 结束事件；connectDevice 拒绝 | 取消回到 idle 并保留 cancelled；发起失败标记 failed、reason 为 unknown | 与预计一致 | Pass | `store/desk.test.ts` |
 | DD-031 | P0 | 重试连接 | 上次连接失败 | retryConnect | 重用上次 deviceId，状态回到 running 并清除失败原因 | 与预计一致 | Pass | `store/desk.test.ts` |

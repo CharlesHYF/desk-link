@@ -119,13 +119,6 @@ describe("Wails 数据源方法调用", () => {
 		},
 
 		{
-			method: "openPermissionSettings",
-			serviceMethod: "OpenPermissionSettings",
-			args: ["screen-recording"],
-			call: (source) => source.openPermissionSettings("screen-recording"),
-		},
-
-		{
 			method: "connectDevice",
 			serviceMethod: "ConnectDevice",
 			args: ["peer-1", "家里 NUC"],

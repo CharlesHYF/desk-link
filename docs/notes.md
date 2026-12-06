@@ -115,5 +115,47 @@
 
 - macOS 上 root 服务能否用 `tccutil reset` 清除指定应用的屏幕录制与辅助功能授权记录。
 
+## 调查记录：launchctl 权限（T1 macdeploy）
+- 2026-12-05 在 macOS 26（Darwin 25.5.0）用普通用户（uid 501）实测：`launchctl print system/com.apple.syslogd` 退出码 0 并输出 `state = running`；`launchctl print system/com.desklink.core`（未加载）退出码 113，输出 `Could not find service "com.desklink.core" in domain for system`。
+- 结论：普通用户可以查询 system 域服务，不会被权限拒绝，`QueryStatus` 直接用 `launchctl print system/<label>` 的退出码判断服务是否加载，不需要改用 `launchctl list`。
+- 局限：`print` 退出码 0 只说明服务已加载，不说明进程在运行；"已加载但进程已退出"的情况由服务自己的 KeepAlive 处理，部署页不区分。
+
+## 调查记录：TCC 权限检测、系统设置深链与管理员授权（T4 desktop setup）
+- 屏幕录制：`CGPreflightScreenCaptureAccess()`（CoreGraphics，macOS 10.15 起）只返回当前进程是否已获授权，不弹系统框；`CGRequestScreenCaptureAccess()` 才会弹框，本项目不用。依据：本机 SDK 头文件 `CoreGraphics.framework/Headers/CGWindow.h:295` 声明 `bool CGPreflightScreenCaptureAccess(void) API_AVAILABLE(macos(10.15))`，cgo 编译与调用通过；函数不弹框的行为来自 Apple 文档，未单独在未授权环境验证。
+- 辅助功能：`AXIsProcessTrusted()`（ApplicationServices，HIServices 子框架）只检测不弹框；`AXIsProcessTrustedWithOptions` 带 `kAXTrustedCheckOptionPrompt` 才会弹框，本项目不用。
+- 系统设置深链：`x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` 与 `?Privacy_Accessibility`，用 `open` 打开。这两个深链来自 Apple 文档与社区通行用法，macOS 13 起系统设置界面改版后是否仍直达对应页面、macOS 26 上的跳转效果均未在本机验证，见待实测。
+- 管理员授权：`osascript -e 'do shell script ... with administrator privileges'` 弹出系统密码框，命令以 root 运行；用户点取消时 osascript 以退出码 1 结束，stderr 形如 `execution error: User canceled. (-128)`，据此识别取消。2026-12-05 本机用 `osascript -e 'error "User canceled." number -128'` 复现该输出与退出码 1；真实授权框点取消的输出未在本机点击验证。`quoted form of` 负责把路径按 shell 规则加引号，AppleScript 字符串层只需转义反斜杠与双引号。
+- 本次实现于 2026-12-05 在 macOS 26（Darwin 25.5.0）本机编译运行 cgo 检测函数，单元测试断言两项返回 granted 或 missing；osascript 与 open 只在假 Runner 下验证参数，未在测试中真实执行。
+
+## 待实测（T4 desktop setup）
+- Sunshine 以 LaunchDaemon 运行时，屏幕录制与辅助功能授权被系统归到 Sunshine 还是 DeskLink.app，桌面应用的检测结果能否代表被控端实际状态；若不一致，需改为检测 Sunshine 或由服务回报。
+- 未签名应用更新后，`CGPreflightScreenCaptureAccess` 与 `AXIsProcessTrusted` 是否立即返回 false（无需重启应用）。
+- 系统设置深链在 macOS 26 上是否仍直达对应页面。
+## 调查记录：卸载监视与清理（T2 appwatch 与 cleanup）
+- mdfind：2026-12-05 在 macOS 26.5.1 用普通用户实测，`mdfind 'kMDItemCFBundleIdentifier == "com.apple.finder"'` 退出码 0 并返回 `/System/Library/CoreServices/Finder.app`；`com.desklink.app` 查询退出码 0 且无输出（本机未安装）；`mdutil -s /` 显示索引已开启。结论：未命中不是错误，退出码 0 加空输出按"没有副本"处理。
+- mdfind 以 root 运行：未验证，缺少 root 执行条件。确认方法：在已部署的机器上用 `sudo mdfind 'kMDItemCFBundleIdentifier == "com.desklink.app"'` 对比普通用户的结果。设计上不依赖它：mdfind 失败或无结果时，`SystemCopyFinder` 仍始终扫描 `/Applications` 与每个用户的 `~/Applications`，所以 root 下 Spotlight 不可用只会少找到外置盘等位置的副本。
+- 监视方式选择 kqueue 而不是 FSEvents：kqueue 用 `golang.org/x/sys/unix` 即可实现，不需要 cgo 与 CoreServices，交叉编译与测试都简单；FSEvents 需要 cgo 与运行循环。kqueue 对目录只报告"目录内容变化、目录自身被删除或重命名"，不报告具体文件名，所以信号只用来触发一次重新检查，具体判断仍读磁盘。实测（`go test ./internal/appwatch -run Kqueue -v`）删除应用包与在父目录创建应用包后信号在测试计时精度内（0.00s）到达。
+- kqueue 的已知局限：已打开的目录描述符指向旧 inode，应用包被放回时是新 inode，所以每次状态回到 watching 或 Rewatch 后都会重新打开并监视；父目录被删除或不存在时没有事件，由 10 秒轮询兜底。启动时与轮询都会检查，所以关机期间被删除也不会漏掉。
+- pkill：`man pkill` 写明退出码 0 为匹配到进程、1 为没有匹配、2 为参数错误，所以无匹配的 1 视为成功，其他退出码计入失败。
+- launchctl bootout：2026-12-05 用普通用户（uid 501）对不存在的 `system/com.desklink.nonexistent` 实测，输出 `Boot-out failed: 1: Operation not permitted`，退出码 1，说明非 root 下"未加载"与"无权限"无法区分，退出码 1 因此按失败处理。root 下服务不存在时的退出码未验证，代码按退出码 3、113 或 stderr 含 `Could not find`、`No such process` 视为未加载，确认方法：在 root 下对不存在的标签执行 `launchctl bootout system/com.desklink.nonexistent` 并记录退出码与 stderr。
+- tccutil reset：`man tccutil` 说明 `tccutil reset <服务> [<bundle_id>]` 只重置指定应用，服务名 `ScreenCapture` 与 `Accessibility` 的 root 下实际效果未验证，原因：本次未在有授权记录的机器上以 root 执行。确认方法：已授权的 DeskLink 部署机上以 root 执行两条命令后查看系统设置的屏幕录制与辅助功能列表。代码按 PRD 约定处理为失败只记日志、不计入失败步骤、不阻止移除自身。
+- Info.plist 解析：只支持 XML 格式。二进制 plist 无法解析时，应用在位判定按"在位"处理，避免误删；Spotlight 返回的副本同样接受；目录扫描得到的副本拒绝。Wails 生成的 Info.plist 是 XML，如打包流程改为二进制格式，需要补充解析。
+
+## 调查记录：前端 @wailsio/runtime 版本（T5 desktop frontend）
+- 依赖 `@wailsio/runtime` 固定为 3.1.0（`apps/desktop/frontend/package.json`，锁文件记录来源 registry.npmjs.org 的 3.1.0 压缩包），与 `apps/desktop/go.mod` 中 `github.com/wailsapp/wails/v3 v3.1.0` 一致；npm 包自带的 package.json 写明 repository 目录为 wails 仓库 `v3/internal/runtime/desktop/@wailsio/runtime`，与 Go 端同源发布。
+- `Call.ByName(methodName: string, ...args)` 在 3.1.0 的类型声明（`types/calls.d.ts`）中存在，方法名格式为 `package.struct.method`，T4 文档的完整绑定名即按此格式给出；调用失败时 Promise 拒绝，Go 返回的 error 文本在拒绝对象的 message 中。
+- 该包导入时执行 `window._wails = window._wails || {}`（`dist/calls.js:16`），所以运行环境判断不能在静态导入该包之后再检测 `window._wails`；`wails.ts` 改为首次调用时动态导入。
+- 2026-12-05 在本机用 vitest 模拟 `Call.ByName` 验证了绑定全名与参数；真实 Wails 窗口内的调用、取消授权时拒绝对象 message 是否恰为"已取消管理员授权"，未在真实窗口验证。
+
+## 调查记录：Wails 运行环境检测时机（T5 desktop frontend）
+- Wails v3.1.0 在 macOS 上于 `WebViewDidFinishNavigation` 钩子里注入 runtime.Core（`pkg/application/webview_window_darwin.go:1449-1454`），其中才执行 `window._wails=window._wails||{}`（`internal/runtime/runtime.go:9`），晚于 Vite 模块脚本执行，所以模块加载时检测 `window._wails` 在真实 macOS 窗口中恒为 false。
+- WebView 创建时就注册了名为 external 的脚本消息通道（macOS `webview_window_darwin.go:193`，Linux `linux_cgo.go:1152`），页面脚本执行前 `window.webkit.messageHandlers.external` 已存在；Windows 对应 `window.chrome.webview`。
+- `@wailsio/runtime` 的 Call 默认走 fetch 传输（`dist/runtime.js:105-127`），不依赖 `window._wails.invoke`，所以先于注入调用也可工作。
+- 处理：`services/index.ts` 的 `deskSetupSource` 改为每次调用时重新检测（`window._wails`、`window.webkit.messageHandlers.external`、`window.chrome.webview` 任一存在即选 Wails 实现）。
+
+## 待实测（T5 desktop frontend）
+- `Deploy` 取消授权时前端收到的错误文案是否恰为"已取消管理员授权"，需在真实窗口验证。
+- macOS 未签名应用切换到系统设置后返回，window focus 事件是否稳定触发（兜底为每 2 秒轮询）。
+
 ## 交付记录
 暂无。

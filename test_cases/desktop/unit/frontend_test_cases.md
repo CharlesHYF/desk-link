@@ -28,7 +28,30 @@
 | FE-022 | P0 | Wails 环境订阅事件 | Events.On 被替换为桩 | 订阅安装与卸载的进度与结束事件 | 订阅 installer:progress、installer:finished、uninstaller:progress、uninstaller:finished；进度载荷由 StepID 等字段转为 stepId 等驼峰字段；取消订阅调用运行时返回的函数 | 与预计一致 | Pass | 同上 |
 | FE-023 | P1 | 浏览器开发模式的模拟实现 | 非 Wails 环境，使用假定时器 | 读取安装信息、校验目录、安装、卸载 | 目录归一化与按盘符模拟空间不足；安装按步骤推送进度与成功事件，路径含 fail 时在 register-services 失败；卸载保留数据时带数据目录；取消订阅后不再收到事件 | 与预计一致 | Pass | 同上 |
 | FE-024 | P0 | 按需加载 Wails 运行时 | Wails 运行时被替换为带加载计数的桩 | 非 Wails 环境导入入口与适配器；Wails 环境导入适配器后多次调用并订阅事件 | 非 Wails 环境不加载运行时；Wails 环境导入时不加载，首次调用才加载，多次调用与订阅共用同一次加载（加载次数为 1） | 与预计一致 | Pass | `tests/services/installer.test.ts` |
-| FE-025 | P0 | 设置页关闭被控开关调用后台 | 开关为开启，数据源 setRemoteControlAllowed 成功 | 点击设置页被控开关 | setRemoteControlAllowed 以 isAllowed 为 false 调用 1 次，prototypeState.isAllowRemote 与 deskStatus.isRemoteControlAllowed 为 false，提示已关闭被控 | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
-| FE-026 | P0 | 设置页打开被控开关调用后台 | 开关为关闭，数据源成功 | 点击设置页被控开关 | 以 isAllowed 为 true 调用 1 次，两处状态为 true，提示已允许本机被远程控制 | 与预计一致 | Pass | 同上 |
-| FE-027 | P0 | 设置页保存被控开关失败回滚 | 数据源 reject Error(后台不可用) | 点击设置页被控开关 | 开关 aria-checked、prototypeState.isAllowRemote、deskStatus.isRemoteControlAllowed 回滚为原值，提示 设置失败：后台不可用 | 与预计一致 | Pass | 同上 |
-| FE-028 | P1 | 设置页关闭被控后展开区收起 | 开关为开启，数据源成功 | 点击设置页被控开关 | 展开区去掉 is-open | 与预计一致 | Pass | 同上 |
+| FE-025 | P0 | 部署成功后状态变为 ready | 模拟数据源 deploy 返回 ready | runDeploy() | deployStatus.state 为 ready，isDeploying 为 false，deployError 为空 | 与预计一致 | Pass | `tests/store/setup.test.ts` |
+| FE-026 | P0 | 取消管理员授权 | deploy 拒绝并携带取消文案 | runDeploy() | deployError 为"已取消管理员授权"，状态不变，加载结束 | 与预计一致 | Pass | 同上 |
+| FE-027 | P1 | 部署重试与重复调用 | 先取消后成功；部署进行中再次调用 | 连续调用 runDeploy() | 重试成功后清除错误；进行中重复调用只发起一次 | 与预计一致 | Pass | 同上 |
+| FE-028 | P1 | bundle-not-installed 与查询失败 | deploy 返回 bundle-not-installed；getDeployStatus 拒绝 | runDeploy()、loadDeployStatus() | 保留后端 message 且无错误；查询失败记录 deployError 并保留原状态 | 与预计一致 | Pass | 同上 |
+| FE-029 | P0 | isHostReady 判定 | 设置两项权限状态 | granted/granted、not-required/not-required、混合、任一 missing | 前三种为 true，任一 missing 为 false | 与预计一致 | Pass | 同上 |
+| FE-030 | P1 | 权限动作的成功与失败 | 模拟数据源成功或拒绝 | refreshPermissionStatus、openPermissionSettings、acknowledgeReauth | 成功时更新状态并以 kind 调用；失败时记录 permissionError 并保留原状态 | 与预计一致 | Pass | 同上 |
+| FE-031 | P0 | 数据源选择 | mock window._wails、window.webkit.messageHandlers.external 与 @wailsio/runtime | 有无 window._wails 时导入 services/index.ts；模块加载后才注入 window._wails；仅存在 WebView 消息通道 | 有则调用 Call.ByName 且使用 T4 绑定全名；无则使用模拟实现，不调用 Wails；检测在每次调用时进行 | 与预计一致 | Pass | `tests/services/wails.test.ts` |
+| FE-032 | P1 | Wails 实现的绑定调用 | mock Call.ByName | deploy、getPermissionStatus、openPermissionSettings、acknowledgeReauth | 每个方法以对应绑定全名调用，openPermissionSettings 传请求对象，失败原样抛出 | 与预计一致 | Pass | 同上 |
+| FE-033 | P1 | 模拟数据源状态流转 | createMockDeskSetupSource | 部署、取消授权、打开系统设置、确认重新授权 | not-deployed 变 ready；取消时抛出取消文案；missing 变 granted；isReauthRequired 变 false | 与预计一致 | Pass | 同上 |
+| FE-034 | P0 | 引导步骤顺序 | 部署状态为 not-deployed | 挂载 Onboarding | macOS 步骤为 欢迎、部署、系统权限、登录、允许被控、完成；unsupported 去掉部署 | 与预计一致 | Pass | `tests/views/onboarding.test.ts` |
+| FE-035 | P0 | 部署步骤交互 | step=deploy | 点继续：进行中、取消授权、其他失败、bundle-not-installed、成功、已是 ready | 加载态；"已取消管理员授权，点继续重试"；"部署失败：原因"；显示后端文案且禁用继续；成功自动进入权限页；ready 不再部署 | 与预计一致 | Pass | 同上 |
+| FE-036 | P0 | 权限页真实状态 | 进入系统权限步骤 | 读取状态、点去授权、两项通过、缺权限点暂不授权 | 显示已授权/未授权与条目名称；按 kind 打开设置；通过显示"可以被远程控制了"；缺权限可跳过 | 与预计一致 | Pass | 同上 |
+| FE-037 | P0 | 权限页自动重新检测 | 进入系统权限步骤 | 触发 window focus、visibilitychange、推进 2 秒计时器、离开页面、卸载 | focus 与切回前台各检测一次，后台不检测；停留期间每 2 秒一次；离开或卸载后不再检测 | 与预计一致 | Pass | 同上 |
+| FE-038 | P0 | 启动检查 | 模拟各部署状态 | 挂载 Shell | not-deployed 与 bundle-not-installed 跳转到 /onboarding?step=deploy，bundle-not-installed 同时显示拖进应用程序提示且不弹更新弹窗；outdated 与 stopped 显示更新弹窗，更新后关闭；ready 无弹窗；unsupported 与查询失败不跳转不弹窗 | 与预计一致 | Pass | 同上 |
+| FE-039 | P0 | 更新后重新授权弹窗 | isReauthRequired 为 true | 挂载 Shell，点去授权与稍后 | 弹窗含"移除"旧条目说明；去授权打开屏幕录制设置；稍后调用 acknowledgeReauth 并关闭 | 与预计一致 | Pass | 同上 |
+| FE-040 | P0 | 本机卡片权限提示 | 设置权限状态 | 挂载 LocalMachineCard | 缺权限显示"缺少权限，不能被控制"，两项通过时不显示 | 与预计一致 | Pass | 同上 |
+| FE-041 | P1 | 权限动作失败与错误清除 | 重新授权标记为 true；权限错误已有值 | acknowledgeReauth 拒绝；refreshPermissionStatus 与 openPermissionSettings 成功 | 确认失败时保留 isReauthRequired 并记录 permissionError；后续成功动作清除 permissionError | 与预计一致 | Pass | `tests/store/setup.test.ts` |
+| FE-042 | P1 | 查询部署状态的 Wails 绑定调用 | mock Call.ByName 返回 outdated 响应 | wailsDeskSetupSource.getDeployStatus() | 以 setup.Service.GetDeployStatus 全名调用一次且不带参数，原样返回后端字段 | 与预计一致 | Pass | `tests/services/wails.test.ts` |
+| FE-043 | P0 | 确认重新授权与 Go 绑定一致 | Call.ByName 对 AcknowledgeReauth 返回 undefined（与 Go 只返回 error 一致） | wailsDeskSetupSource.acknowledgeReauth()；store 的 acknowledgeReauth | 数据源不返回内容；store 确认成功后重新检测，permissionStatus 保持完整字段；确认失败时不重新检测 | 与预计一致 | Pass | `tests/services/wails.test.ts`、`tests/store/setup.test.ts` |
+| FE-044 | P0 | 设置页关闭被控开关调用后台 | 开关为开启，数据源 setRemoteControlAllowed 成功 | 点击设置页被控开关 | setRemoteControlAllowed 以 isAllowed 为 false 调用 1 次，prototypeState.isAllowRemote 与 deskStatus.isRemoteControlAllowed 为 false，提示已关闭被控 | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
+| FE-045 | P0 | 设置页打开被控开关调用后台 | 开关为关闭，数据源成功 | 点击设置页被控开关 | 以 isAllowed 为 true 调用 1 次，两处状态为 true，提示已允许本机被远程控制 | 与预计一致 | Pass | 同上 |
+| FE-046 | P0 | 设置页保存被控开关失败回滚 | 数据源 reject Error(后台不可用) | 点击设置页被控开关 | 开关 aria-checked、prototypeState.isAllowRemote、deskStatus.isRemoteControlAllowed 回滚为原值，提示 设置失败：后台不可用 | 与预计一致 | Pass | 同上 |
+| FE-047 | P1 | 设置页关闭被控后展开区收起 | 开关为开启，数据源成功 | 点击设置页被控开关 | 展开区去掉 is-open | 与预计一致 | Pass | 同上 |
+| FE-048 | P0 | 权限页不再提示无法自动检测 | 两项权限为 missing | 进入系统权限步骤；打开系统设置的数据源拒绝 | 不出现"无法自动检测"与"已授权"，显示"未授权"；拒绝时不抛异常，permissionError 与权限页错误区显示原因 | 与预计一致 | Pass | `tests/views/onboarding.test.ts` |
+| FE-049 | P0 | 登录步骤经 store 的 startLogin | 经部署与权限步骤进入登录步骤，使用假定时器 | 点登录并推进 10 秒 | startLogin 调用 1 次，显示"请在浏览器中完成登录"；没有计时器模拟登录成功，nodeState 保持 needs-login；nodeState 为 running 时自动进入允许被控步骤 | 与预计一致 | Pass | 同上 |
+| FE-050 | P0 | 引导页被控开关与完成 | 登录完成进入允许被控步骤 | 切换开关（成功与失败）；进入完成页点进入设备列表 | 成功调用 setRemoteControlAllowed；失败 toast 且状态保持；完成页汇总系统权限用 isHostReady，写入完成标记并跳转 /devices | 与预计一致 | Pass | 同上 |
+| FE-051 | P0 | Shell 启动检查与本机状态轮询同时生效 | main 与 bare 布局，installer 布局 | 挂载 Shell | main、bare 各执行 1 次部署状态与权限查询并启动本机状态轮询；installer 布局不执行启动检查也不轮询 | 与预计一致 | Pass | `tests/views/shell.test.ts` |
