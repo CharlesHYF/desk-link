@@ -1,11 +1,11 @@
 /**
  * 原型路由表，按窗口布局区分主界面、全屏页和安装器
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 import { createRouter, createWebHashHistory } from "vue-router";
 
-import { prototypeState } from "@/store";
+import { deskStatus, prototypeState } from "@/store";
 
 import type { RouteRecordRaw } from "vue-router";
 
@@ -15,6 +15,10 @@ declare module "vue-router" {
 		title: string;
 	}
 }
+
+export const ONBOARDING_COMPLETED_KEY = "desklink.onboarding.completed";
+
+const ONBOARDING_GUARDED_PATHS = ["/", "/devices"];
 
 const ROUTES: RouteRecordRaw[] = [
 	{
@@ -96,6 +100,29 @@ const ROUTES: RouteRecordRaw[] = [
 export const router = createRouter({
 	history: createWebHashHistory(),
 	routes: ROUTES,
+});
+
+/**
+ * 检查本地存储中是否有引导完成标记，本地存储不可用时视为已完成，避免循环跳转引导页
+ */
+function hasCompletedOnboarding(): boolean {
+	try {
+		return localStorage.getItem(ONBOARDING_COMPLETED_KEY) !== null;
+	} catch {
+		return true;
+	}
+}
+
+router.beforeEach((to) => {
+	if (!ONBOARDING_GUARDED_PATHS.includes(to.path)) {
+		return true;
+	}
+
+	if (hasCompletedOnboarding() || deskStatus.nodeState === "running") {
+		return true;
+	}
+
+	return "/onboarding";
 });
 
 router.afterEach((to, from) => {
