@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "5187edaf9feb1d2e8aa210ccafb1f6504d6c32cb",
+ "base_sha": "9a6aad62d93b767298ac30256510803497a5ad64",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:48c4395e-2ff9-4f88-a25e-854f7226ca60",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:T1:5187edaf9feb",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "06f51247aacbcfd88367d6feec5b33981a1152749adee5bc7fcd4750c4518262",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-178997792/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-t1v3.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-t1v3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b4ae3bac1d81298373f0ae73afdd1379630b51132d19ff484e60d1a7e8c6f3b0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4196504652/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59247ec546a2a348a246f3545643b954c5c173a2738538f959b746bb65633b78",
+   "output_tail": "=== RUN   TestProbeLockedSourceRejectsCorrectPassword\n--- PASS: TestProbeLockedSourceRejectsCorrectPassword (1.01s)\n=== RUN   TestProbeGlobalCountIncludesLockingFailures\n--- PASS: TestProbeGlobalCountIncludesLockingFailures (0.00s)\n=== RUN   TestProbeConfirmTimeoutResolvesPending\n--- PASS: TestProbeConfirmTimeoutResolvesPending (0.03s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t2.533s"
+  },
+  {
+   "cmd": "mkdir -p /tmp/t1v3probe && cat > /tmp/t1v3probe/lan_probe_test.go <<'EOF'\npackage localservice\n\nimport \"testing\"\n\nfunc TestProbeListLanIPs(t *testing.T) {\n\tt.Logf(\"lan ips: %v\", listLanIPs())\n}\nEOF\nprintf '{\"Replace\":{\"%s/apps/host-service/internal/localservice/probe_lan_test.go\":\"/tmp/t1v3probe/lan_probe_test.go\"}}' \"$PWD\" > /tmp/t1v3probe/overlay.json\ncd apps/host-service && go test -count=1 -v -overlay /tmp/t1v3probe/overlay.json -run TestProbeListLanIPs ./internal/localservice/ 2>&1 | tail -5; ifconfig | grep -E \"^[a-z]|inet \" | head -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/localservice/connect_code.go",
+   "line": 175,
+   "description": "listLanIPs 只排除回环、链路本地和 100.64.0.0/10，全局 IPv6（含会轮换的临时隐私地址）和 ULA 都没有过滤，也没有让 IPv4 私网地址排在前面。前端在 desk.ts:71 和 local.ts:191 只取 lanIps[0] 作为本机卡片上的'局域网' IP，复制按钮复制的也是这个地址。在常见的 macOS 双栈网络里，界面会显示一个会轮换的公网 IPv6 临时地址，而不是 192.168.x.x，PRD 3.5 要求的'显示本机局域网 IP'因此得到错误结果。TestIsExcludedLanIP 和前端测试只用单个 IPv4 做输入，测不出这个问题。Tailscale 客户端的 fd7a:115c:a1e0::/48 也没有被排除。",
+   "evidence": "在本机实跑（go test -overlay 注入 TestProbeListLanIPs）：lan ips: [240e:3b5:d07d:9f0:1c94:eecb:e312:b5ee 240e:3b5:d07d:9f0:c59c:6814:9401:d7bc fd2d:94e5:7429:0:c84:595c:7e43:813b 240e:3b5:d07d:9f0::a04 192.168.8.167]；ifconfig 显示 en0 inet 192.168.8.167。界面会显示第一个 240e:... 地址"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/components/LocalMachineCard/index.vue",
+   "line": 54,
+   "description": "PRD 3.5 要求：登录时显示 tailnet IP 与局域网 IP，未登录时显示局域网 IP 与检测到的公网 IP。实现中 tailnet IP 在打包后的应用里仍取自 mock 快照（100.101.12.8），公网 IP 没有实现。模块文档'已知边界 2'说明公网 IP 需要产品确认，但交付里没有把它列为待确认项。",
+   "evidence": "apps/desktop/frontend/src/services/modules/mock.ts:28 tailnetIp: \"100.101.12.8\"；createLocalDeskDataSource 只覆盖了 lanIp/connectCode/hasFixedPassword；docs/modules/host-service/connect-code.md 已知边界 2"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 501,
+   "description": "全局 1 小时输错 20 次后会暂停并刷新临时码，但暂停之前已经进入本机确认等待的请求（用的是旧码）在本机点击允许后仍然放行。'暂停全部连接码连接'在这里不完全成立，确认弹窗也没有提示当前处于暂停状态。",
+   "evidence": "探测 TestProbePendingConfirmStillPassesAfterSuspension：IsSuspended=true、临时码已更换，RespondRequest(allow) 之后 VerifyCredential 返回 err=<nil>"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/password.go",
+   "line": 49,
+   "description": "后端用 unicode.IsLetter/IsDigit 判断，中文字符算作字母，全角数字算作数字；前端 PASSWORD_PATTERN 要求 [A-Za-z] 与 \\d。两端规则不一致，直接调用接口可以设置前端认定为不合规的密码。",
+   "evidence": "探测 TestProbePasswordRuleBackendAcceptsNonAsciiLetters：validatePassword(\"密码密码密码密1\") err=<nil>，validatePassword(\"abcdefg１\") err=<nil>"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 630,
+   "description": "设置文件用 os.WriteFile 直接覆盖写，不是先写临时文件再 rename。写入过程中掉电或崩溃会留下损坏的 JSON，而 NewManager 读到损坏文件会返回错误，导致 startAPIServers 失败、整个 desk-link 服务无法启动，必须手动删除文件才能恢复。",
+   "evidence": "manager.go:601-602 解析失败返回'连接码设置文件损坏'；apiservers.go 在 NewManager 出错时返回'创建连接码管理器失败'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/local.ts",
+   "line": 187,
+   "description": "打包模式下 loadSnapshot 依赖 GetConnectCodeInfo。本机服务未启动时，整个快照读取会抛错，设备列表等其余 mock 数据也不再加载。loadDeskData 随后又调用一次 loadConnectCodeInfo，同一接口被重复请求。",
+   "evidence": "desk.ts loadDeskData：先 await deskDataSource.loadSnapshot()（内部调用 getConnectCodeInfo），再 await loadConnectCodeInfo()"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 1,
+   "description": "同一任务 T1 交付了两个提交（f4f03cf feat 与 5187eda fix），违反 AGENTS.md 8.1'一个任务交付时整理为一个 commit'，合并前需要压成一个提交。",
+   "evidence": "git log 9a6aad6..HEAD 显示两个提交"
+  }
+ ],
+ "created_at": "2026-12-06T22:40:03Z"
+}
