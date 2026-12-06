@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-2",
+ "verified_sha": "cb2b5f1fc1076f17345da9eb25686987043ca5ae",
+ "base_sha": "e7d9c5e0359562c2f7833d22f070a6bb105fc3da",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:27fb7a41-a31f-4abc-8c36-7a76b3fc753c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R3-2:cb2b5f1fc107",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f218faaa5238b9dac1010b64dad2309f01408f8aa2a00afab1eb0375e6b5b4b3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2213393901/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff e7d9c5e0359562c2f7833d22f070a6bb105fc3da..cb2b5f1fc1076f17345da9eb25686987043ca5ae",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d5cebb45aaa462dd89f9eb1205682df83949d89c15fce80f02eb6fc1f1999c46",
+   "output_tail": " | 快照 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |\n | 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |\n | 登录与权限 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`、`openPermissionSettings(permission)` |\n-| 连接 | `connectDevice({deviceId})`、`cancelConnect()`、`endConnection()` |\n+| 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()` |\n | 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |\n | store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection` |\n "
+  },
+  {
+   "cmd": "grep -rn -e \"Connect(ctx, deviceID, report)\" -e \"connectDevice({deviceId})\" docs test_cases",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make lint",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f521e4ecb5dff5cdb0f129115b7a75e7c7d8b002cddb467f1d70f06cbafb0feb",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "633111c262e9ff4d27c9a6fe4d183cc72e24d1009d4f7a842a684303577d5564",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1579649746/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bcf30d5cd29de1ce42e813374343194851a0b6d1993582e659ff87e263464f8a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3212673005/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/moonlight_test_cases.md",
+   "line": 41,
+   "description": "CN-012 的标题写的是 '响应没有设备名时用设备 ID'，前置条件只写了 '响应 device_name 为空'。按 R2-1 之后的回退顺序（响应设备名 -> requestedName -> device_id），只有响应设备名和 requestedName 都为空时才会用到设备 ID。对应测试 TestConnectUsesDeviceIDWhenResponseHasNoDeviceName（connector_test.go:582）传的 requestedName 是空字符串，所以测试结果本身没错，但用例描述漏写了 'requestedName 为空' 这个前提，单独读会误解回退顺序。子任务说明第 5 条允许在描述与测试不符时修改该文件，本提交没有改。建议在前置条件里补上 '传入设备名为空'。CN-011 的前置条件也没写传入设备名为空，但它测的是响应设备名优先，结论不受影响。新增的 requestedName 相关测试（:500、:511、:521、:531）已经登记在 test_cases/desktop/regression/connect_failure_device_name_test_cases.md 的 C-06 到 C-09。",
+   "evidence": "connector_test.go:582-599 调用 Connect(context.Background(), testDeviceID, \"\", nil)，断言 \"node-b 没有开启'允许被远程控制'\"；moonlight_test_cases.md:41 的前置条件是 '响应 device_name 为空，PairDevice 返回关闭被控'"
+  }
+ ],
+ "created_at": "2026-12-06T20:42:33Z"
+}
