@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService 与 ConnectionService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connection"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localservice"
@@ -59,6 +60,14 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		return nil, err
 	}
 
+	codes, err := connectcode.NewManager(connectcode.Options{SettingsPath: options.ConnectCodeSettingsPath})
+
+	if err != nil {
+		cancel()
+
+		return nil, fmt.Errorf("创建连接码管理器失败: %w", err)
+	}
+
 	sessions := session.NewManager()
 
 	if stream.isEnabled() {
@@ -76,7 +85,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}()
 
 	if options.RemoteAPIAddress != "" {
-		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, options.RemoteAPIAddress); err != nil {
+		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, codes, options.RemoteAPIAddress); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -85,7 +94,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}
 
 	if options.LocalAPIDiscoveryPath != "" {
-		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, options); err != nil {
+		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, codes, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -115,12 +124,13 @@ func newProvider(options Options) (*hostinfo.Provider, error) {
 }
 
 // startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口。
-func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, address string) error {
+func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, address string) error {
 	handler, err := remoteapi.NewHandler(remoteapi.Dependencies{
 		Verifier:    node,
 		Sessions:    sessions,
 		HostInfo:    provider,
 		Settings:    provider,
+		Credentials: codes,
 		Pairing:     stream.buildPairingSubmitter(),
 		Certificate: stream.buildCertificateSource(),
 		Logger:      logger,
@@ -152,7 +162,7 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 
 // startLocalAPI 在本机回环地址上启动界面使用的接口，并写入发现文件，退出时关闭连接服务并删除发现文件。
 // LocalService 与 ConnectionService 共用同一个访问令牌。
-func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, options Options) error {
+func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, codes *connectcode.Manager, options Options) error {
 	discoveryPath := options.LocalAPIDiscoveryPath
 	token, err := localapi.GenerateToken()
 
@@ -201,7 +211,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localservice.New(node, provider, sessions, links)))
+	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localservice.New(node, provider, sessions, links).WithConnectCodes(codes)))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 
 	discovery := localapi.Discovery{

@@ -1,12 +1,12 @@
 /**
  * 画质交集、预设与默认码率规则的测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { mockDeskDataSource } from "@/services/modules/mock";
-import { computeQualityOptions, findDisplay, suggestBitrate, summarizeHost } from "@/utils/streamQuality";
+import { computeQualityOptions, DEFAULT_DISPLAY, findDisplay, suggestBitrate, summarizeHost } from "@/utils/streamQuality";
 
 import type { DeskDevice, DeskSnapshot } from "@/types";
 
@@ -116,5 +116,41 @@ describe("summarizeHost", () => {
 		expect(summarizeHost(deviceById("office-pc"))).toBe("4K 60 HDR / 2K 120 · HEVC/AV1");
 		expect(summarizeHost(deviceById("render-box"))).toBe("4K 144 HDR · HEVC/AV1");
 		expect(summarizeHost(deviceById("meeting-room"))).toBe("1080p 60 · HEVC");
+	});
+});
+
+describe("findDisplay", () => {
+	it("找不到编号时返回设备的第一块显示器", () => {
+		const device = deviceById("office-pc");
+
+		expect(findDisplay(device, "missing")).toBe(device.displays[0]);
+		expect(findDisplay(device, "m2")).toBe(device.displays[1]);
+	});
+
+	it("显示器列表为空时返回默认显示器：主屏、1080p、60 Hz、无 HDR", () => {
+		const device: DeskDevice = {
+			...deviceById("office-pc"),
+			displays: [],
+		};
+		const display = findDisplay(device, "m1");
+
+		expect(display).toBe(DEFAULT_DISPLAY);
+		expect(display).toMatchObject({
+			id: "m1",
+			nativeResolution: "1080p",
+			maxRefreshHz: 60,
+			hasHdr: false,
+			isPrimary: true,
+		});
+	});
+
+	it("默认显示器可用于计算画质选项", () => {
+		const device: DeskDevice = {
+			...deviceById("office-pc"),
+			displays: [],
+		};
+		const options = computeQualityOptions(device, findDisplay(device, ""), fixture.controller, false);
+
+		expect(options.presets.length).toBeGreaterThan(0);
 	});
 });

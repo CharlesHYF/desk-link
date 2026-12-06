@@ -143,6 +143,26 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 	return opened, nil
 }
 
+// CheckOpenable 检查 Open 是否会成功，已有其他设备的会话时返回 ErrSessionActive，不创建会话。
+func (manager *Manager) CheckOpenable(clientID string, peerHost string) error {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	ended = manager.expireLocked(ended)
+
+	if manager.current != nil && !isSameDevice(*manager.current, clientID, peerHost) {
+		return ErrSessionActive
+	}
+
+	return nil
+}
+
 // ValidateToken 用常量时间比较校验令牌，通过时返回对应会话并续约，已过租约的会话先回收。
 func (manager *Manager) ValidateToken(token string) (Session, bool) {
 	var ended []Session

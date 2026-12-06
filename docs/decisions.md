@@ -73,7 +73,7 @@
 ## 16. 本地接口用回环地址加访问令牌鉴权（2026-12-04）
 **选择**：桌面界面到本机 desk-link 服务的接口监听 127.0.0.1 随机端口，请求必须同时满足：来源是回环地址、Host 是回环主机名、没有 Origin 头、带正确的 Bearer 令牌。令牌每次服务启动随机生成，连同地址写入数据目录的 `local-api.json`（默认权限 0600；macOS 系统数据目录下由服务在每次写入时设为属组 admin、权限 0640），退出时删除。前端网页不直接访问，由桌面应用 Go 侧调用共享客户端。
 **理由**：Windows 与 macOS 上行为一致，不需要命名管道的额外依赖与 ACL 代码；Host 与 Origin 检查挡住 DNS 重绑定与网页发起的请求；令牌文件的读取权限决定谁能控制服务，与"能读文件的本机用户本来就能管理服务"的信任边界一致。
-**影响**：每次启动写文件都会新建并替换，事后由安装器修改属组与权限会在下次启动被重置，所以 macOS 的属组与权限由服务自己在写入时设置，不依赖安装器；Windows 新建文件继承目录 ACL，由安装器给 Users 组授予 `ProgramData\DeskLink` 的读取权限。开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
+**影响**：每次启动写文件都会新建并替换，事后由安装器修改属组与权限会在下次启动被重置，所以 macOS 的属组与权限由服务自己在写入时设置，不依赖安装器；Windows 新建文件继承目录 ACL，由安装器给 Users 组授予 `ProgramData\DeskLink` 根目录的读取权限，具体是 ACE `(A;;0x1200a9;;;BU)` 与 `(A;OINP;FR;;;BU)`，只传播到根目录下的文件，`tailnet`、`sunshine`、`logs` 子目录仍只授权 SYSTEM 与管理员。开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
 **放弃的方案**：Unix 域套接字加命名管道，两套实现与测试成本高；固定端口，容易与其他程序冲突。
 
 ## 17. tailnet 接口按接口登记访问策略，监听不随被控开关起停（2026-12-04）
@@ -88,5 +88,86 @@
 **影响**：Moonlight 退出或 `Stop` 时由桌面端调用 `EndConnection` 清理服务端，桌面端异常退出时没有人调用 `EndConnection`，服务端连接会保留，需要同一设备再次连接（先清理旧连接）或调用 `EndConnection` 清理，该缺口待界面接入时处理；Moonlight 路径与独立配置目录由桌面端管理，不进 host-service。
 **放弃的方案**：全部放进 desk-link 服务，服务无法在用户会话里显示 Moonlight 窗口；全部放进桌面端，桌面端要自己持有 tsnet 节点，与服务重复且桌面端关闭后回环转发会消失。
 
+## 19. 端口候选范围移出系统动态端口段（2026-12-05）
+**选择**：被控端候选基准端口从 41989 起、控制端回环候选从 44989 起，步长 100、各 20 组，全部派生端口 P-5 到 P+21 落在 41984 到 46910，低于 Windows 与 macOS 的动态端口段 49152。
+**理由**：原候选从 48989 与 49989 起，大部分落在动态端口段 49152 到 65535，系统随时给其他进程分配临时端口，GitHub Windows CI 上 `TestLoopbackManagerOpenUsesFirstCandidateAndReachesRemote` 等用例随机失败（期望 49989 实际 50089），PR #9 合并后 main CI 失败并被 #10 回滚；真实用户机器上同样会出现候选被临时端口占用、端口频繁变化的问题。
+**影响**：两段互不重叠且都低于 RemoteAPIPort 47980 与 Sunshine 标准端口组；已持久化的旧回环基准端口（49989 起）仍可作为 previousBase 沿用，不空闲时回到新候选。测试里断言具体候选的用例改用注入的假探测器，必须真实绑定的用例先在运行时找出空闲端口组。
+**放弃的方案**：沿用原范围并在测试里放宽断言，产品行为仍受动态端口段影响；把候选放到 1024 到 41983 之间，更容易与常见开发服务端口冲突。
+
+## 20. Windows 安装器实现取舍（2026-12-06 补充）
+**选择**：
+- 离线包格式：`manifest.json` 加 `payload.zip`（deflate），清单逐文件记录大小与 SHA-256，由 `desklink-bundle` 组装后用 `go:embed` 内嵌进安装器；解压逐文件校验，校验不过即失败并回滚。
+- 安装目录名必须以 `DeskLink` 开头：用户选的目录名不符时自动追加 `DeskLink` 子目录。卸载、回滚与清理 `.backup` 删除目录前都核对 `IsOwnedDir`，保证不会误删用户自己的目录。
+- `uninstall.exe` 是安装器自身的副本，卸载时先复制到 `%TEMP%\DeskLink-Uninstall-<pid>.exe` 再用 `--uninstall --from-temp` 运行，使安装目录能被完整删除；临时副本登记为重启后删除。
+- 防火墙按程序放行，只建两条规则：`DeskLink Service`（desk-link.exe）与 `DeskLink Desktop`（desklink.exe）。Sunshine 只监听回环地址，不建规则；规则名以 `DeskLink` 开头，卸载只删这个前缀。
+- `ProgramData\DeskLink` 用保护型 DACL，不继承上级权限：根目录给 Users 读取（只传播到根目录下的文件），用于桌面端读取 `local-api.json`，与决定 16 一致；`tailnet`、`sunshine`、`logs` 子目录只授权 SYSTEM 与管理员，因为其中放 tsnet 节点私钥、Sunshine 凭据与证书。
+- 活动会话探测暂用 `NoSessionProbe`（始终报告没有会话）：host-service 还没有暴露会话状态接口，接口就绪后替换，此前卸载确认页不会出现"有远程会话正在进行"的提示。
+**理由**：安装与卸载必须规范且不碰用户自己的 Sunshine、Tailscale、Moonlight（第 8 条）；离线打包保证安装过程不联网；其余几条都是为了让失败可回滚、卸载可删净。
+**代价**：安装包体积等于全部组件之和；`NoSessionProbe` 期间卸载会直接断开正在进行的远程会话；真实 Windows 系统调用尚未在真机端到端实跑（见 notes.md 待实测项）。
+**影响**：会话探测接入后改 `teardown.SessionProbe` 的生产实现并更新 `docs/modules/installer/teardown.md`；安装目录命名规则变更必须同步 `layout.IsOwnedDir` 与卸载校验。
+
+## 21. 设备列表暂不过滤对端类型，也不显示系统与被控状态（2026-12-07）
+**选择**：设备列表直接使用 `ListPeerLinks` 返回的全部对端，不过滤只装了 Tailscale、没有 DeskLink 的设备；设备卡片不显示系统图标与"被控中"状态，`os` 固定为 `unknown`。
+**理由**：`PeerLink` 只有 device_id、name、dns_name、kind、region_name、latency_ms（`apps/host-service/internal/localservice/service.go` 的 `ListPeerLinks`），没有系统、是否运行 DeskLink、是否允许被控与是否正在被控的字段，界面无法可靠区分，猜测会把可用设备误藏起来。
+**影响**：列表里可能出现不能被控制的对端，点连接时由 `ConnectDevice` 返回 `peer-offline` 等失败原因；host-service 后续在 `PeerLink` 增加这些字段（只增不改）后，界面再过滤并显示状态。
+
+## 22. 范围外字段继续使用模拟数据（2026-12-07）
+**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接；连接记录、文件传输、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
+**理由**：这些字段在后台没有对应接口，各有独立任务；接口缺失时清空字段会让页面退化为空白，保留模拟值至少不破坏界面结构。
+**影响**：Wails 窗口内可能显示与真实状态不符的连接码与局域网 IP，缺口清单见 `docs/modules/desktop/overview.md` 的"已知缺口"；对应接口接入时逐项替换，不再回退到模拟数据。
+
+## 23. 权限检测暂缺时不伪造授权状态（2026-12-07，已作废）
+**作废**：#14 的 `setup.Service` 提供真实的权限检测与打开系统设置，引导页逐项显示已授权或未授权并自动重新检测，`DeskService.OpenPermissionSettings` 与"无法自动检测"文案已删除，权限打开与检测统一经 `setup.Service`。以下为作废前的原文。
+**选择**：引导页的屏幕录制与辅助功能每项显示"无法自动检测，请在系统设置中确认"，不显示"已授权"；"去授权"经 `OpenPermissionSettings` 打开 macOS 系统设置隐私页。
+**理由**：后台没有权限检测接口，显示"已授权"会让用户在实际没授权时误以为可以被控，连接后才发现没有画面或键鼠无效；如实提示需要用户确认，代价只是多看一眼系统设置。
+**影响**：用户无法在界面确认授权结果；后台提供检测接口后，按检测结果显示已授权与未授权，并在 `docs/modules/desktop/overview.md` 的引导流程中更新。
+
+## 24. 主窗口与安装器窗口改用原生标题栏（2026-12-07）
+**选择**：去掉界面里模拟的红绿灯、Windows 标题栏按钮与窗口外圆角、阴影，窗口控制与标题交给 Wails 的系统原生标题栏，窗口标题由 Go 入口设置，不随路由变化；浏览器开发模式同样不再渲染模拟窗口框。
+**理由**：模拟窗口框在真实窗口里会和系统标题栏重复出现两层，且拖动、双击最大化、最小化与关闭的行为需要自己实现并保持与系统一致；原生标题栏在 macOS 与 Windows 上行为天然正确。
+**影响**：界面铺满原生窗口内容区，原型里的窗口框外观不再保留；视觉样式以原生标题栏为准，布局细节见 `docs/modules/desktop/overview.md` 的"窗口外观"。
+## 25. macOS 卸载监视与清理的取舍（T2）
+**选择**：
+- 应用包在位判定无法确认时（Info.plist 是二进制格式、读取出错）按在位处理；副本查找出错时不删除，重新等待 60 秒。
+- 清理步骤 1 至 6 有失败时跳过移除自身，保留服务等下次开机重试；pf 的 anchor 文件无论 pfctl 是否成功都删除，避免因 pfctl 持续失败而永远无法移除服务。
+- 清理执行器没有 Runner 时回退到真实的命令执行，测试必须传假实现。
+**理由**：清理不可逆，宁可多残留一次也不误删用户数据；失败重试依赖服务保留，但 pf 规则只在内存里、重启后本就失效，没必要为它阻塞整个卸载。
+**影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
+
 ## 待定：macOS 防窥路线
 预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
+
+## macOS 部署子命令与删除监视接入（T3）
+**决定**：
+- Sunshine 载荷检查放在停止旧服务之前，缺失且不允许跳过时直接失败，不会让正在运行的服务被停掉后才报错。
+- 重新安装时的残留清理失败只记警告，不阻止部署，避免 pf 或授权重置等非关键步骤永久阻塞安装。
+- `launchctl bootout` 返回退出码 3、5、113 或 stderr 含 Could not find、No such process 一律视为服务未加载；5 是旧版 macOS 对未加载服务的返回值。
+- `InstallOptions` 增加可选的 `ChangeOwner`，默认 `os.Chown(path, 0, 0)`，测试注入假实现，避免非 root 环境失败。
+- 应用包监视通过 `Options.AppWatch` 注入；`daemon.Run` 返回前等待监视结束，监视返回错误只记日志。
+**理由**：部署是以管理员权限执行的一次性命令，失败信息要能指明步骤且不破坏正在运行的服务；监视是附属能力，不得拖垮主服务。
+**影响**：开发环境设置 `DESKLINK_DATA_DIR` 或 `DESKLINK_DISABLE_APPWATCH=1` 时不会启动删除监视，不会误触发卸载清理。
+
+## macOS 部署与卸载实现约定（T6）
+**决定**：
+- 命令行约定：`desk-link` 增加子命令 `version`、`install --app-bundle <路径> [--allow-missing-sunshine]`、`pause-watch [--minutes N]`、`resume-watch`；桌面应用经 osascript 以管理员权限调用 `install`，更新流程以管理员权限调用 `pause-watch` 与 `resume-watch`。`install`、`pause-watch`、`resume-watch` 先校验系统是 macOS 且有效用户是 root，再解析参数；退出码成功 0、失败 1、用法错误 2。命令名与参数名视为桌面应用与服务之间的约定，不得改动。
+- 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
+- AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
+- 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
+- Sunshine 载荷位置：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
+**理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
+**影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。
+
+## 26. 自动更新实现取舍（T1）
+**选择**：
+- 更新流程与规则放 `packages/core/updater`，桌面端 `internal/update` 只做 Wails 绑定、会话探测与安装器选择；Windows 安装器增加 `--silent` 静默覆盖模式。
+- 安装包与校验文件命名：`DeskLink-Setup-<版本>-windows-x64.exe`、`DeskLink-<版本>-macos-universal.dmg`、`SHA256SUMS`（sha256sum 格式），版本号不带 `v`。发布流程必须按此命名上传，缺任何一个文件该版本不会被提示。
+- 只用 GitHub 的 `releases/latest` 接口：它不返回草稿与预发布；再用版本号后缀做一次过滤。开发构建（`0.0.0-dev`）不检查更新。
+- "下载并安装"由用户点击触发，不静默下载；点击后下载照常进行，有会话时等会话结束自动安装。会话探测出错按没有会话处理（两类会话都依赖本机 desk-link 服务，服务不可达时不存在由它承载的会话）。
+- 安装结果用"待确认的安装"记录判定：安装前写入目标版本，下次启动时当前版本达到目标则提示成功，否则提示失败并给出 Releases 地址。原因是 Windows 安装器会结束发起更新的桌面进程，进程内拿不到结果。
+- macOS 在一次管理员授权内完成暂停监视、替换、恢复监视，应用包先 `ditto` 到同目录暂存路径再改名，失败改回备份；DMG 由 Go 下载，没有隔离属性。
+- 不使用 Sparkle、Squirrel 等更新框架。
+**理由**：PRD 3.11 要求校验、会话推迟、两个平台各自的替换流程且不自动回滚；现成框架要求签名与专用更新清单，与"不做代码签名"（决定 7）冲突。
+**代价**：Windows 与 macOS 的真实替换流程未在真机实跑（见 notes.md 待实测）；控制端会话推迟依赖控制端界面接入 `SessionCounter`；前端更新界面尚未接入真实服务。
+**影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
+**放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。

@@ -1,7 +1,7 @@
 <!--
 画质选择器：按目标设备显示器、编码器与本机能力的交集给出预设和自定义选项
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<div
@@ -48,21 +48,51 @@
 				<div
 					class="desk-expand__content quality__notes"
 				>
-					<ChAlert
-						v-if="relayLimited"
-						type="warning"
-						title="中继连接"
+					<div
+						class="desk-expand"
+						:class="{
+							'is-open': relayLimited,
+						}"
+						:aria-hidden="!relayLimited"
 					>
-						已锁定为流畅，码率不超过 {{ RELAY_MAX_BITRATE_MBPS }} Mbps。恢复直连后可重新选择。
-					</ChAlert>
+						<div
+							class="desk-expand__inner"
+						>
+							<div
+								class="desk-expand__content"
+							>
+								<ChAlert
+									type="warning"
+									title="中继连接"
+								>
+									已锁定为流畅，码率不超过 {{ RELAY_MAX_BITRATE_MBPS }} Mbps。恢复直连后可重新选择。
+								</ChAlert>
+							</div>
+						</div>
+					</div>
 
-					<ChAlert
-						v-if="options.isVirtualDisplay"
-						type="info"
-						title="防窥虚拟显示器"
+					<div
+						class="desk-expand"
+						:class="{
+							'is-open': options.isVirtualDisplay,
+						}"
+						:aria-hidden="!options.isVirtualDisplay"
 					>
-						Windows 防窥会改为串流一块与本机屏幕同分辨率的虚拟显示器，可选分辨率按本机屏幕计算。
-					</ChAlert>
+						<div
+							class="desk-expand__inner"
+						>
+							<div
+								class="desk-expand__content"
+							>
+								<ChAlert
+									type="info"
+									title="防窥虚拟显示器"
+								>
+									Windows 防窥会改为串流一块与本机屏幕同分辨率的虚拟显示器，可选分辨率按本机屏幕计算。
+								</ChAlert>
+							</div>
+						</div>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -470,7 +500,10 @@ function pickFrameRate(value: number): void {
 
 .quality__notes {
 	display: grid;
-	gap: 8px;
+}
+
+.quality__notes .desk-expand + .desk-expand .desk-expand__content {
+	padding-top: 8px;
 }
 
 .quality__detail {

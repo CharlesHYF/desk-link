@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio">
+  <diagram name="桌面界面接入本机服务">
+    <mxGraphModel grid="1" gridSize="10" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="桌面界面接入本机服务的数据流" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="0" width="400" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="lane-control" value="控制端电脑" style="swimlane;startSize=30;html=1;fontSize=13;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="20" y="40" width="1000" height="580" as="geometry" />
+        </mxCell>
+        <mxCell id="lane-host" value="被控端电脑" style="swimlane;startSize=30;html=1;fontSize=13;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1260" y="40" width="300" height="580" as="geometry" />
+        </mxCell>
+        <mxCell id="ui" value="Vue 界面&#xa;store 与 services/modules/desk.ts" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="lane-control">
+          <mxGeometry x="40" y="80" width="200" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="deskservice" value="DeskService&#xa;Wails 绑定，Go 侧&#xa;持有本地接口令牌" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="lane-control">
+          <mxGeometry x="400" y="80" width="200" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="service" value="desk-link 服务&#xa;LocalService&#xa;ConnectionService" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="lane-control">
+          <mxGeometry x="760" y="80" width="200" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="discovery" value="local-api.json&#xa;地址与令牌" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="lane-control">
+          <mxGeometry x="500" y="280" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="moonlight" value="Moonlight&#xa;pair 与 stream 命令" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="lane-control">
+          <mxGeometry x="400" y="440" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="peer-service" value="被控端 desk-link 服务&#xa;SessionService&#xa;转发到 Sunshine 端口" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="lane-host">
+          <mxGeometry x="50" y="80" width="200" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="sunshine" value="Sunshine 分支&#xa;只监听 127.0.0.1" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="lane-host">
+          <mxGeometry x="50" y="440" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ui-call" value="Call.ByName&#xa;方法调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="ui" target="deskservice">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ui-event" value="desk:* 事件&#xa;Events.On" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="deskservice" target="ui">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ds-rpc" value="ConnectRPC&#xa;Bearer 令牌" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="deskservice" target="service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-svc-watch" value="WatchNodeState&#xa;流推送" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="service" target="deskservice">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ds-read" value="读取" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="deskservice" target="discovery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-svc-write" value="启动时写入" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="service" target="discovery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ds-moonlight" value="启动 pair、stream" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="deskservice" target="moonlight">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-moonlight-svc" value="回环转发&#xa;串流流量" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;startArrow=block;startSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="moonlight" target="service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-svc-peer" value="tailnet&#xa;RequestSession、串流转发" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;startArrow=block;startSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="service" target="peer-service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-peer-sunshine" value="转发串流" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;fontSize=12;labelBackgroundColor=#ffffff;startArrow=block;startSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="peer-service" target="sunshine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-title" value="图例" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="640" width="60" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-ui" value="界面" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="80" y="640" width="140" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-service" value="桌面应用与 desk-link 服务" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="240" y="640" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-external" value="外部程序" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="500" y="640" width="140" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-file" value="发现文件" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="660" y="640" width="140" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-edge" value="实线为调用与读写，虚线为事件推送，箭头为数据方向" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="640" width="440" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

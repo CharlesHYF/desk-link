@@ -1,0 +1,672 @@
+// 设备连接、取消、结束会话与连接事件推送的单元测试
+// 创建日期：2026-12-06
+// 修改日期：2026-12-07
+
+package deskservice
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+// testDeviceName 是测试用的对端设备名。
+const testDeviceName = "家里 NUC"
+
+// fakeConnection 是可编排的假 ConnectionService 客户端。
+type fakeConnection struct {
+	mutex        sync.Mutex
+	connectFunc  func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error)
+	pairFunc     func(ctx context.Context) error
+	endError     error
+	endCalls     int
+	forgetCalls  int
+	connectCalls int
+}
+
+func (fake *fakeConnection) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	fake.mutex.Lock()
+	fake.connectCalls++
+	fake.mutex.Unlock()
+
+	if fake.connectFunc != nil {
+		response, err := fake.connectFunc(ctx)
+
+		if err != nil {
+			return nil, err
+		}
+
+		return connect.NewResponse(response), nil
+	}
+
+	return connect.NewResponse(newConnectResponse(false)), nil
+}
+
+func (fake *fakeConnection) PairDevice(ctx context.Context, request *connect.Request[desklinkv1.PairDeviceRequest]) (*connect.Response[desklinkv1.PairDeviceResponse], error) {
+	if fake.pairFunc != nil {
+		if err := fake.pairFunc(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	return connect.NewResponse(&desklinkv1.PairDeviceResponse{}), nil
+}
+
+func (fake *fakeConnection) EndConnection(ctx context.Context, request *connect.Request[desklinkv1.EndConnectionRequest]) (*connect.Response[desklinkv1.EndConnectionResponse], error) {
+	fake.mutex.Lock()
+	fake.endCalls++
+	fake.mutex.Unlock()
+
+	if fake.endError != nil {
+		return nil, fake.endError
+	}
+
+	return connect.NewResponse(&desklinkv1.EndConnectionResponse{}), nil
+}
+
+func (fake *fakeConnection) ForgetPairing(ctx context.Context, request *connect.Request[desklinkv1.ForgetPairingRequest]) (*connect.Response[desklinkv1.ForgetPairingResponse], error) {
+	fake.mutex.Lock()
+	fake.forgetCalls++
+	fake.mutex.Unlock()
+
+	return connect.NewResponse(&desklinkv1.ForgetPairingResponse{}), nil
+}
+
+func (fake *fakeConnection) getEndCalls() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.endCalls
+}
+
+// newConnectResponse 返回 ConnectDevice 的成功响应，isPaired 为 false 时包含配对步骤。
+func newConnectResponse(isPaired bool) *desklinkv1.ConnectDeviceResponse {
+	return &desklinkv1.ConnectDeviceResponse{
+		DeviceName:       "办公室电脑",
+		MoonlightAddress: "127.0.0.1:47984",
+		PairingPin:       "1234",
+		IsPaired:         isPaired,
+	}
+}
+
+// fakeRunner 是假 Moonlight 启动器。
+type fakeRunner struct {
+	mutex       sync.Mutex
+	pairError   error
+	streamError error
+	handles     []*fakeHandle
+}
+
+func (fake *fakeRunner) Pair(ctx context.Context, address string, pin string) error {
+	return fake.pairError
+}
+
+func (fake *fakeRunner) Stream(ctx context.Context, address string, appName string) (connector.StreamHandle, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if fake.streamError != nil {
+		return nil, fake.streamError
+	}
+
+	handle := newFakeHandle()
+	fake.handles = append(fake.handles, handle)
+
+	return handle, nil
+}
+
+// getHandle 返回第 index 个串流进程，不存在时返回 nil。
+func (fake *fakeRunner) getHandle(index int) *fakeHandle {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if index >= len(fake.handles) {
+		return nil
+	}
+
+	return fake.handles[index]
+}
+
+// fakeHandle 是假串流进程，exit 或 Stop 都会让 Wait 返回。
+type fakeHandle struct {
+	exited    chan struct{}
+	exitOnce  sync.Once
+	mutex     sync.Mutex
+	waitError error
+	stopCalls int
+}
+
+func newFakeHandle() *fakeHandle {
+	return &fakeHandle{exited: make(chan struct{})}
+}
+
+func (handle *fakeHandle) Wait() error {
+	<-handle.exited
+
+	handle.mutex.Lock()
+	defer handle.mutex.Unlock()
+
+	return handle.waitError
+}
+
+func (handle *fakeHandle) Stop() error {
+	handle.mutex.Lock()
+	handle.stopCalls++
+	handle.mutex.Unlock()
+
+	handle.exitOnce.Do(func() { close(handle.exited) })
+
+	return nil
+}
+
+// exit 模拟 Moonlight 自行退出，waitError 为退出错误。
+func (handle *fakeHandle) exit(waitError error) {
+	handle.mutex.Lock()
+	handle.waitError = waitError
+	handle.mutex.Unlock()
+
+	handle.exitOnce.Do(func() { close(handle.exited) })
+}
+
+func (handle *fakeHandle) getStopCalls() int {
+	handle.mutex.Lock()
+	defer handle.mutex.Unlock()
+
+	return handle.stopCalls
+}
+
+// newFailure 创建带 ConnectFailure 详情的 connect 错误。
+func newFailure(t *testing.T, reason desklinkv1.ConnectFailureReason, busyClientName string) error {
+	t.Helper()
+
+	connectErr := connect.NewError(connect.CodeFailedPrecondition, errors.New("服务端错误"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:         reason,
+		BusyClientName: busyClientName,
+	})
+	require.NoError(t, err)
+	connectErr.AddDetail(detail)
+
+	return connectErr
+}
+
+// waitForHandle 等待第 index 个串流进程出现。
+func (fix *fixture) waitForHandle(t *testing.T, index int) *fakeHandle {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		return fix.runner.getHandle(index) != nil
+	}, testWait, testPollInterval)
+
+	return fix.runner.getHandle(index)
+}
+
+// waitForIdle 等待连接占用被释放，之后可以再次 ConnectDevice。
+func (fix *fixture) waitForIdle(t *testing.T) {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		fix.service.mutex.Lock()
+		defer fix.service.mutex.Unlock()
+
+		return fix.service.attempt == nil
+	}, testWait, testPollInterval)
+}
+
+// blockConnectUntilCancelled 让 ConnectDevice 一直阻塞到 ctx 取消，并通知已进入阻塞。
+func (fix *fixture) blockConnectUntilCancelled(entered chan struct{}) {
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		close(entered)
+		<-ctx.Done()
+
+		return nil, ctx.Err()
+	}
+}
+
+func TestConnectDeviceEmitsProgressAndSuccess(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "network"},
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "identity"},
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "pairing"},
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "streaming"},
+	}, fix.emitter.getNamed(EventConnectProgress))
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{DeviceID: testDeviceID, DeviceName: "办公室电脑", IsSuccess: true, Stage: "streaming"},
+	}, fix.emitter.getNamed(EventConnectFinished))
+	assert.Empty(t, fix.emitter.getNamed(EventSessionEnded), "会话未结束前不推送 session-ended")
+}
+
+func TestConnectDevicePairedSkipsPairingStage(t *testing.T) {
+	fix := newFixture(t)
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return newConnectResponse(true), nil
+	}
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "network"},
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "identity"},
+		ConnectProgressEvent{DeviceID: testDeviceID, Stage: "streaming"},
+	}, fix.emitter.getNamed(EventConnectProgress))
+}
+
+func TestConnectDeviceEmitsSessionEndedWhenMoonlightExits(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.waitForHandle(t, 0).exit(nil)
+	fix.emitter.waitForCount(t, EventSessionEnded, 1)
+
+	assert.Equal(t, []any{SessionEndedEvent{DeviceID: testDeviceID}}, fix.emitter.getNamed(EventSessionEnded))
+	assert.Equal(t, 1, fix.connection.getEndCalls(), "会话结束后清理服务端会话")
+
+	fix.waitForIdle(t)
+	assert.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName), "会话结束后可以再次连接")
+}
+
+func TestConnectDeviceSessionEndedCarriesExitError(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.waitForHandle(t, 0).exit(errors.New("exit status 3"))
+	fix.emitter.waitForCount(t, EventSessionEnded, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventSessionEnded)[0].(SessionEndedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, testDeviceID, event.DeviceID)
+	assert.Contains(t, event.ErrorMessage, "exit status 3")
+}
+
+func TestConnectDeviceMapsConnectErrors(t *testing.T) {
+	testCases := []struct {
+		name            string
+		reason          desklinkv1.ConnectFailureReason
+		busyClient      string
+		wantStage       string
+		wantReason      string
+		wantReasonValue connector.Reason
+	}{
+		{name: "对端离线", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, wantStage: "network", wantReason: "peer-offline", wantReasonValue: connector.ReasonPeerOffline},
+		{name: "未开启被控", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED, wantStage: "identity", wantReason: "remote-control-disabled", wantReasonValue: connector.ReasonRemoteControlDisabled},
+		{name: "账号不一致", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH, wantStage: "identity", wantReason: "account-mismatch", wantReasonValue: connector.ReasonAccountMismatch},
+		{name: "对端忙", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, busyClient: "客厅电脑", wantStage: "identity", wantReason: "peer-busy", wantReasonValue: connector.ReasonPeerBusy},
+		{name: "缺少权限", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING, wantStage: "identity", wantReason: "peer-permission-missing", wantReasonValue: connector.ReasonPeerPermissionMissing},
+		{name: "配对超时", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT, wantStage: "pairing", wantReason: "pairing-timeout", wantReasonValue: connector.ReasonPairingTimeout},
+		{name: "未指定原因", reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_UNSPECIFIED, wantStage: "network", wantReason: "unknown", wantReasonValue: connector.ReasonUnknown},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fix := newFixture(t)
+			failure := newFailure(t, testCase.reason, testCase.busyClient)
+			fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+				return nil, failure
+			}
+
+			require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+			fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+			event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+			require.True(t, isEvent)
+			assert.Equal(t, ConnectFinishedEvent{
+				DeviceID:   testDeviceID,
+				DeviceName: testDeviceName,
+				IsSuccess:  false,
+				Stage:      testCase.wantStage,
+				Reason:     testCase.wantReason,
+				Message:    connector.BuildFailureMessage(testCase.wantReasonValue, testDeviceName, testCase.busyClient),
+			}, event)
+			assert.NotContains(t, event.Message, testDeviceID)
+			assert.Empty(t, fix.emitter.getNamed(EventSessionEnded))
+
+			fix.waitForIdle(t)
+		})
+	}
+}
+
+func TestConnectDevicePeerOfflineMessageText(t *testing.T) {
+	fix := newFixture(t)
+	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, failure
+	}
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "家里 NUC 已离线", event.Message)
+	assert.Equal(t, testDeviceName, event.DeviceName)
+}
+
+func TestConnectDeviceEmptyDeviceNameFallsBackToDeviceID(t *testing.T) {
+	fix := newFixture(t)
+	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, failure
+	}
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "node-b 已离线", event.Message)
+	assert.Equal(t, testDeviceID, event.DeviceName)
+}
+
+func TestConnectDeviceMapsMoonlightErrors(t *testing.T) {
+	testCases := []struct {
+		name        string
+		pairError   error
+		streamError error
+		wantStage   string
+		wantReason  string
+	}{
+		{name: "配对被拒绝", pairError: moonlight.ErrPairFailed, wantStage: "pairing", wantReason: "pairing-failed"},
+		{name: "Moonlight 无法启动", streamError: moonlight.ErrStreamLaunchFailed, wantStage: "streaming", wantReason: "moonlight-launch-failed"},
+		{name: "其他启动错误", streamError: errors.New("未知错误"), wantStage: "streaming", wantReason: "unknown"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fix := newFixture(t)
+			fix.runner.pairError = testCase.pairError
+			fix.runner.streamError = testCase.streamError
+			fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+				return newConnectResponse(testCase.wantStage != "pairing"), nil
+			}
+
+			require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+			fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+			event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+			require.True(t, isEvent)
+			assert.False(t, event.IsSuccess)
+			assert.Equal(t, testCase.wantStage, event.Stage)
+			assert.Equal(t, testCase.wantReason, event.Reason)
+			assert.NotEmpty(t, event.Message)
+		})
+	}
+}
+
+func TestConnectDeviceUnexpectedErrorUsesUnknownReason(t *testing.T) {
+	fix := newFixture(t)
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, errors.New("连接中断")
+	}
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "network", event.Stage)
+	assert.Equal(t, "unknown", event.Reason)
+	assert.Equal(t, "家里 NUC 连接失败，请重试；多次失败可导出诊断信息", event.Message)
+}
+
+func TestConnectDeviceRunnerCreationFailureEmitsLaunchFailed(t *testing.T) {
+	fix := newFixture(t)
+	fix.runnerError = errors.New("找不到 Moonlight")
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.False(t, event.IsSuccess)
+	assert.Equal(t, "streaming", event.Stage)
+	assert.Equal(t, "moonlight-launch-failed", event.Reason)
+	assert.Equal(t, connector.BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, testDeviceName, ""), event.Message)
+	assert.Equal(t, testDeviceName, event.DeviceName)
+	assert.Empty(t, fix.emitter.getNamed(EventConnectProgress))
+}
+
+func TestConnectDeviceRejectsEmptyDeviceID(t *testing.T) {
+	fix := newFixture(t)
+
+	err := fix.service.ConnectDevice("", testDeviceName)
+
+	require.Error(t, err)
+	assert.Equal(t, 0, fix.connection.connectCalls)
+	assert.Empty(t, fix.emitter.getEvents())
+}
+
+func TestConnectDeviceWithoutDiscoveryReturnsUnavailable(t *testing.T) {
+	fix := newFixture(t)
+	fix.discoveryError = errors.New("文件不存在")
+
+	err := fix.service.ConnectDevice(testDeviceID, testDeviceName)
+
+	assert.Equal(t, ErrServiceUnavailable, err)
+	assert.Equal(t, 0, fix.connection.connectCalls)
+
+	fix.mutex.Lock()
+	fix.discoveryError = nil
+	fix.mutex.Unlock()
+
+	assert.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName), "失败后没有残留占用")
+}
+
+func TestConnectDeviceSecondCallReturnsBusy(t *testing.T) {
+	fix := newFixture(t)
+	entered := make(chan struct{})
+	fix.blockConnectUntilCancelled(entered)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	<-entered
+
+	err := fix.service.ConnectDevice("node-c", testDeviceName)
+
+	require.Error(t, err)
+	assert.Equal(t, "已有连接正在进行", err.Error())
+	assert.Equal(t, 1, fix.connection.connectCalls)
+}
+
+func TestConnectDeviceDuringSessionReturnsBusy(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	err := fix.service.ConnectDevice("node-c", testDeviceName)
+
+	require.Error(t, err)
+	assert.Equal(t, "已有连接正在进行", err.Error())
+}
+
+func TestConnectDeviceConcurrentCallsAllowExactlyOne(t *testing.T) {
+	fix := newFixture(t)
+	entered := make(chan struct{})
+	fix.blockConnectUntilCancelled(entered)
+
+	const callCount = 8
+
+	results := make(chan error, callCount)
+
+	for range callCount {
+		go func() {
+			results <- fix.service.ConnectDevice(testDeviceID, testDeviceName)
+		}()
+	}
+
+	successCount := 0
+
+	for range callCount {
+		if err := <-results; err == nil {
+			successCount++
+		} else {
+			assert.Equal(t, "已有连接正在进行", err.Error())
+		}
+	}
+
+	assert.Equal(t, 1, successCount)
+}
+
+func TestCancelConnectEmitsCancelledAndReleases(t *testing.T) {
+	fix := newFixture(t)
+	entered := make(chan struct{})
+	fix.blockConnectUntilCancelled(entered)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	<-entered
+
+	require.NoError(t, fix.service.CancelConnect())
+
+	assert.Equal(t, []any{ConnectFinishedEvent{
+		DeviceID:   testDeviceID,
+		DeviceName: testDeviceName,
+		Stage:      "network",
+		Reason:     "cancelled",
+		Message:    "连接已取消",
+	}}, fix.emitter.getNamed(EventConnectFinished))
+
+	fix.waitForIdle(t)
+	time.Sleep(20 * time.Millisecond)
+
+	assert.Len(t, fix.emitter.getNamed(EventConnectFinished), 1, "取消后不再重复推送失败事件")
+	assert.Equal(t, 1, fix.connection.getEndCalls(), "取消后清理服务端会话")
+
+	fix.connection.connectFunc = nil
+
+	assert.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName), "取消后可以再次连接")
+}
+
+func TestCancelConnectWithoutConnectionReturnsNil(t *testing.T) {
+	fix := newFixture(t)
+
+	assert.NoError(t, fix.service.CancelConnect())
+	assert.Empty(t, fix.emitter.getEvents())
+}
+
+func TestCancelConnectTwiceEmitsOnce(t *testing.T) {
+	fix := newFixture(t)
+	entered := make(chan struct{})
+	fix.blockConnectUntilCancelled(entered)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	<-entered
+
+	require.NoError(t, fix.service.CancelConnect())
+	require.NoError(t, fix.service.CancelConnect())
+
+	assert.Len(t, fix.emitter.getNamed(EventConnectFinished), 1)
+}
+
+func TestCancelConnectDuringSessionDoesNothing(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	require.NoError(t, fix.service.CancelConnect())
+
+	handle := fix.waitForHandle(t, 0)
+
+	assert.Equal(t, 0, handle.getStopCalls())
+	assert.Len(t, fix.emitter.getNamed(EventConnectFinished), 1)
+}
+
+func TestEndConnectionStopsSessionAndEmitsSessionEnded(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	handle := fix.waitForHandle(t, 0)
+
+	require.NoError(t, fix.service.EndConnection())
+	fix.emitter.waitForCount(t, EventSessionEnded, 1)
+
+	assert.Equal(t, 1, handle.getStopCalls())
+	assert.Equal(t, []any{SessionEndedEvent{DeviceID: testDeviceID}}, fix.emitter.getNamed(EventSessionEnded))
+	assert.Equal(t, 1, fix.connection.getEndCalls())
+}
+
+func TestEndConnectionWithoutSessionReturnsNil(t *testing.T) {
+	fix := newFixture(t)
+
+	assert.NoError(t, fix.service.EndConnection())
+}
+
+func TestEndConnectionWhileConnectingReturnsNil(t *testing.T) {
+	fix := newFixture(t)
+	entered := make(chan struct{})
+	fix.blockConnectUntilCancelled(entered)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	<-entered
+
+	assert.NoError(t, fix.service.EndConnection())
+	assert.Empty(t, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestEndConnectionReturnsCleanupError(t *testing.T) {
+	fix := newFixture(t)
+	fix.connection.endError = connect.NewError(connect.CodeInternal, errors.New("清理失败"))
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	fix.waitForHandle(t, 0)
+
+	assert.Error(t, fix.service.EndConnection())
+}
+
+func TestServiceShutdownEndsSessionWithoutEvents(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	handle := fix.waitForHandle(t, 0)
+
+	require.NoError(t, fix.service.ServiceShutdown())
+
+	assert.Equal(t, 1, handle.getStopCalls())
+	assert.Empty(t, fix.emitter.getNamed(EventSessionEnded), "关闭后不再推送")
+	assert.Equal(t, 1, fix.connection.getEndCalls())
+}
+
+func TestServiceShutdownCancelsConnectingWithoutEvents(t *testing.T) {
+	fix := newFixture(t)
+	entered := make(chan struct{})
+	fix.blockConnectUntilCancelled(entered)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	<-entered
+
+	require.NoError(t, fix.service.ServiceShutdown())
+
+	assert.Empty(t, fix.emitter.getNamed(EventConnectFinished))
+	assert.Equal(t, 1, fix.connection.getEndCalls())
+}

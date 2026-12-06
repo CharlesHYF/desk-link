@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 import { ICONS } from "@/utils/icons";
 
@@ -195,27 +195,39 @@ export const BITRATE_STEP_MBPS = 0.5;
 export const CONNECT_STAGES: Array<{ key: ConnectStage; title: string; desc: string; failText: string }> = [
 	{
 		key: "network",
-		title: "组网",
+		title: "检查网络",
 		desc: "通过 Tailscale 建立加密通道",
 		failText: "无法与对方建立网络连接，对方可能已离线或网络受限",
 	},
 
 	{
+		key: "identity",
+		title: "验证身份",
+		desc: "确认对方与本机属于同一账号",
+		failText: "身份验证失败，请确认两台设备登录了同一个 Tailscale 账号",
+	},
+
+	{
 		key: "pairing",
-		title: "自动配对",
+		title: "配对",
 		desc: "交换凭据，无需输入 PIN",
 		failText: "配对被拒绝，对方可能关闭了'允许本机被远程控制'",
 	},
 
 	{
 		key: "streaming",
-		title: "启动串流",
+		title: "启动画面",
 		desc: "启动 Sunshine 并等待首帧画面",
 		failText: "串流服务没有响应，可在对方电脑上重启 DeskLink",
 	},
 ];
 
 export const CONNECT_STAGE_DELAY_MS = 900;
+
+export const DEVICE_POLL_INTERVAL_MS = 5000;
+
+// 本机状态轮询间隔，用于及时发现被控会话的开始与结束
+export const LOCAL_STATUS_POLL_INTERVAL_MS = 2000;
 
 export const CONNECT_CODE_LENGTH = 6;
 
@@ -328,29 +340,39 @@ export const SETTINGS_NAV_GROUPS: SideGroup[] = [
 
 export const ONBOARDING_STEPS = [
 	{
+		key: "welcome",
 		title: "欢迎",
 	},
 
 	{
-		title: "登录",
+		key: "deploy",
+		title: "部署",
 	},
 
 	{
+		key: "permission",
 		title: "系统权限",
 	},
 
 	{
-		title: "被控设置",
+		key: "login",
+		title: "登录",
 	},
 
 	{
+		key: "host",
+		title: "允许被控",
+	},
+
+	{
+		key: "done",
 		title: "完成",
 	},
-];
+] as const;
 
 export const INSTALLER_STEPS = [
 	{
-		title: "欢迎",
+		title: "欢迎与许可",
 	},
 
 	{
@@ -358,11 +380,7 @@ export const INSTALLER_STEPS = [
 	},
 
 	{
-		title: "组件",
-	},
-
-	{
-		title: "安装",
+		title: "安装进度",
 	},
 
 	{

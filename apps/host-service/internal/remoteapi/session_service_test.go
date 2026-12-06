@@ -228,6 +228,38 @@ func TestRequestSessionCredentialMethodsMapVerifierResults(t *testing.T) {
 	assert.NotEmpty(t, response.Msg.GetSessionToken())
 	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.lastMethod)
 	assert.Equal(t, "secret-pass1", env.credentials.lastCredential)
+	assert.Equal(t, 1, env.credentials.completedCount)
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.completedBy)
+}
+
+func TestRequestSessionCredentialRemoteControlOffFailsBeforeCompleting(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+	require.NoError(t, env.provider.SetRemoteControlAllowed(false))
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"))
+
+	requireCode(t, err, connect.CodeFailedPrecondition)
+	assert.Equal(t, 0, env.credentials.completedCount)
+}
+
+func TestRequestSessionCredentialWhileBusyFailsBeforeCompleting(t *testing.T) {
+	env := newTestEnv(t, true)
+	client := env.sessionClient()
+
+	_, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+
+	env.verifier.setSameAccount(false)
+	completedBefore := env.credentials.completedCount
+
+	other := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	other.Msg.ClientId = "client-2"
+
+	_, err = client.RequestSession(context.Background(), other)
+
+	requireCode(t, err, connect.CodeAborted)
+	assert.Equal(t, completedBefore, env.credentials.completedCount)
 }
 
 func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testing.T) {

@@ -1,7 +1,7 @@
 /**
  * 类型定义的统一导出入口
  * 创建日期：2026-10-13
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 export * from "./modules/ai";
 export * from "./modules/component";
@@ -9,6 +9,8 @@ export * from "./modules/contentApps";
 export * from "./modules/contentShowcase";
 export * from "./modules/data";
 export * from "./modules/desk";
+export * from "./modules/setup";
+export * from "./modules/update";
 export * from "./modules/theme";
 export * from "./modules/feedback";
 export * from "./modules/form";

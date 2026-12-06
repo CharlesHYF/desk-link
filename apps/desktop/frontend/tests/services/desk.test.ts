@@ -1,0 +1,622 @@
+/**
+ * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录与连接
+ * 创建日期：2026-12-06
+ * 修改日期：2026-12-07
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+	ConnectFinishedRespVO,
+	ConnectProgressRespVO,
+	NodeStateRespVO,
+	PeerLinkRespVO,
+} from "@/types";
+
+const wailsRuntime = vi.hoisted(() => ({
+	callByName: vi.fn(),
+	eventsOn: vi.fn(),
+}));
+
+vi.mock("@wailsio/runtime", () => ({
+	Call: {
+		ByName: wailsRuntime.callByName,
+	},
+	Events: {
+		On: wailsRuntime.eventsOn,
+	},
+}));
+
+const SERVICE_PREFIX = "github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService";
+
+type WailsWindow = {
+	_wails?: { environment?: { OS: string } };
+	chrome?: { webview?: { postMessage: () => void } };
+};
+
+/**
+ * 重置模块缓存后重新加载数据源入口、真实实现与模拟实现
+ */
+async function loadModules() {
+	vi.resetModules();
+
+	const services = await import("@/services");
+	const deskModule = await import("@/services/modules/desk");
+	const mockModule = await import("@/services/modules/mock");
+
+	return {
+		deskDataSource: services.deskDataSource,
+		wailsDataSource: deskModule.wailsDeskDataSource,
+		mockDataSource: mockModule.mockDeskDataSource,
+	};
+}
+
+/**
+ * 模拟 Wails 已注入 environment
+ */
+function injectWailsEnvironment(): void {
+	(window as unknown as WailsWindow)._wails = {
+		environment: {
+			OS: "darwin",
+		},
+	};
+}
+
+beforeEach(() => {
+	wailsRuntime.callByName.mockReset();
+	wailsRuntime.eventsOn.mockReset();
+});
+
+afterEach(() => {
+	delete (window as unknown as WailsWindow)._wails;
+	delete (window as unknown as WailsWindow).chrome;
+	vi.useRealTimers();
+});
+
+describe("Wails 数据源方法调用", () => {
+	const METHOD_CASES: Array<{ method: string; serviceMethod: string; args: unknown[]; call: (source: Awaited<ReturnType<typeof loadModules>>["wailsDataSource"]) => Promise<unknown> }> = [
+		{
+			method: "getLocalStatus",
+			serviceMethod: "GetLocalStatus",
+			args: [],
+			call: (source) => source.getLocalStatus(),
+		},
+
+		{
+			method: "listPeerLinks",
+			serviceMethod: "ListPeerLinks",
+			args: [],
+			call: (source) => source.listPeerLinks(),
+		},
+
+		{
+			method: "startLogin",
+			serviceMethod: "StartLogin",
+			args: [],
+			call: (source) => source.startLogin(),
+		},
+
+		{
+			method: "openLoginPage",
+			serviceMethod: "OpenLoginPage",
+			args: [],
+			call: (source) => source.openLoginPage(),
+		},
+
+		{
+			method: "logout",
+			serviceMethod: "Logout",
+			args: [],
+			call: (source) => source.logout(),
+		},
+
+		{
+			method: "setRemoteControlAllowed",
+			serviceMethod: "SetRemoteControlAllowed",
+			args: [false],
+			call: (source) => source.setRemoteControlAllowed({
+				isAllowed: false,
+			}),
+		},
+
+		{
+			method: "connectDevice",
+			serviceMethod: "ConnectDevice",
+			args: ["peer-1", "家里 NUC"],
+			call: (source) => source.connectDevice({
+				deviceId: "peer-1",
+				deviceName: "家里 NUC",
+			}),
+		},
+
+		{
+			method: "cancelConnect",
+			serviceMethod: "CancelConnect",
+			args: [],
+			call: (source) => source.cancelConnect(),
+		},
+
+		{
+			method: "endConnection",
+			serviceMethod: "EndConnection",
+			args: [],
+			call: (source) => source.endConnection(),
+		},
+
+		{
+			method: "endActiveSession",
+			serviceMethod: "EndActiveSession",
+			args: [],
+			call: (source) => source.endActiveSession(),
+		},
+	];
+
+	for (const methodCase of METHOD_CASES) {
+		it(`${methodCase.method} 调用 ${methodCase.serviceMethod} 并按位置传参`, async () => {
+			wailsRuntime.callByName.mockResolvedValue(methodCase.serviceMethod === "GetLocalStatus" ? { tailscaleIps: [] } : null);
+			const { wailsDataSource } = await loadModules();
+
+			await methodCase.call(wailsDataSource);
+
+			expect(wailsRuntime.callByName).toHaveBeenCalledTimes(1);
+			expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.${methodCase.serviceMethod}`, ...methodCase.args);
+		});
+	}
+
+	it("listPeerLinks 收到 null 时返回空数组", async () => {
+		wailsRuntime.callByName.mockResolvedValue(null);
+		const { wailsDataSource } = await loadModules();
+
+		expect(await wailsDataSource.listPeerLinks()).toEqual([]);
+	});
+
+	it("getLocalStatus 把 null 的 tailscaleIps 补为空数组", async () => {
+		wailsRuntime.callByName.mockResolvedValue({
+			state: "running",
+			tailscaleIps: null,
+		});
+		const { wailsDataSource } = await loadModules();
+
+		const status = await wailsDataSource.getLocalStatus();
+
+		expect(status.tailscaleIps).toEqual([]);
+	});
+
+	it("服务方法失败时错误原样抛出", async () => {
+		wailsRuntime.callByName.mockRejectedValue(new Error("已有连接正在进行"));
+		const { wailsDataSource } = await loadModules();
+
+		await expect(wailsDataSource.connectDevice({
+			deviceId: "peer-1",
+			deviceName: "家里 NUC",
+		})).rejects.toThrow("已有连接正在进行");
+	});
+});
+
+describe("Wails 数据源事件订阅", () => {
+	const EVENT_CASES = [
+		{
+			method: "onNodeState",
+			eventName: "desk:node-state",
+		},
+
+		{
+			method: "onServiceStatus",
+			eventName: "desk:service-status",
+		},
+
+		{
+			method: "onConnectProgress",
+			eventName: "desk:connect-progress",
+		},
+
+		{
+			method: "onConnectFinished",
+			eventName: "desk:connect-finished",
+		},
+
+		{
+			method: "onSessionEnded",
+			eventName: "desk:session-ended",
+		},
+	] as const;
+
+	for (const eventCase of EVENT_CASES) {
+		it(`${eventCase.method} 订阅 ${eventCase.eventName} 并把载荷交给处理函数`, async () => {
+			const cancelEvent = vi.fn();
+			wailsRuntime.eventsOn.mockReturnValue(cancelEvent);
+			const { wailsDataSource } = await loadModules();
+			const handler = vi.fn();
+
+			const unsubscribe = wailsDataSource[eventCase.method](handler);
+			await vi.waitFor(() => expect(wailsRuntime.eventsOn).toHaveBeenCalledTimes(1));
+
+			expect(wailsRuntime.eventsOn.mock.calls[0][0]).toBe(eventCase.eventName);
+
+			wailsRuntime.eventsOn.mock.calls[0][1]({
+				data: {
+					marker: eventCase.eventName,
+				},
+			});
+
+			expect(handler).toHaveBeenCalledWith({
+				marker: eventCase.eventName,
+			});
+
+			unsubscribe();
+
+			expect(cancelEvent).toHaveBeenCalledTimes(1);
+		});
+
+		it(`${eventCase.method} 在运行时加载完成前取消订阅则不再订阅`, async () => {
+			wailsRuntime.eventsOn.mockReturnValue(vi.fn());
+			const { wailsDataSource } = await loadModules();
+
+			const unsubscribe = wailsDataSource[eventCase.method](vi.fn());
+			unsubscribe();
+			await new Promise((resolve) => {
+				setTimeout(resolve, 20);
+			});
+
+			expect(wailsRuntime.eventsOn).not.toHaveBeenCalled();
+		});
+	}
+});
+
+describe("桌面数据源选择与快照合并", () => {
+	it("非 Wails 环境使用模拟实现，不调用 Wails 运行时", async () => {
+		const { deskDataSource } = await loadModules();
+
+		const snapshot = await deskDataSource.loadSnapshot();
+		const status = await deskDataSource.getLocalStatus();
+
+		expect(snapshot.account.email).toBe("lin.chen@example.com");
+		expect(status.state).toBe("running");
+		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
+	});
+
+	it("environment 已注入时调用真实服务", async () => {
+		injectWailsEnvironment();
+		wailsRuntime.callByName.mockResolvedValue({
+			state: "running",
+			tailscaleIps: [],
+		});
+		const { deskDataSource } = await loadModules();
+
+		await deskDataSource.getLocalStatus();
+
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.GetLocalStatus`);
+	});
+
+	it("页面由 Wails 窗口承载但尚未注入 environment 时等待注入后再调用", async () => {
+		(window as unknown as WailsWindow).chrome = {
+			webview: {
+				postMessage: () => undefined,
+			},
+		};
+		wailsRuntime.callByName.mockResolvedValue({
+			state: "running",
+			tailscaleIps: [],
+		});
+		const { deskDataSource } = await loadModules();
+
+		const pendingStatus = deskDataSource.getLocalStatus();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 10);
+		});
+
+		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
+
+		injectWailsEnvironment();
+		window.dispatchEvent(new Event("wails:runtime-config-ready"));
+		await pendingStatus;
+
+		expect(wailsRuntime.callByName).toHaveBeenCalledTimes(1);
+	});
+
+	it("Wails 窗口内快照的账号、本机与设备来自真实服务，其余字段来自模拟数据", async () => {
+		injectWailsEnvironment();
+		const peerLinks: PeerLinkRespVO[] = [
+			{
+				deviceId: "peer-1",
+				name: "办公室台式机",
+				dnsName: "office.tail.example.com",
+				regionName: "香港",
+				kind: "relay",
+				latencyMs: 86,
+			},
+		];
+		wailsRuntime.callByName.mockImplementation(async (name: string) => {
+			if (name === `${SERVICE_PREFIX}.GetLocalStatus`) {
+				return {
+					state: "running",
+					hostname: "Real-Mac",
+					tailscaleIps: ["100.64.0.9", "fd7a::9"],
+					accountLoginName: "real@example.com",
+					tailnetName: "real.example.com",
+					os: "macos",
+				};
+			}
+
+			return peerLinks;
+		});
+		const { deskDataSource } = await loadModules();
+
+		const snapshot = await deskDataSource.loadSnapshot();
+
+		expect(snapshot.account.email).toBe("real@example.com");
+		expect(snapshot.localMachine.name).toBe("Real-Mac");
+		expect(snapshot.localMachine.tailnetIp).toBe("100.64.0.9");
+		expect(snapshot.localMachine.connectCode).toBe("482913");
+		expect(snapshot.devices.length).toBe(1);
+		expect(snapshot.devices[0].regionName).toBe("香港");
+		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
+		expect(snapshot.controller.displayText).not.toBe("");
+	});
+
+	it("节点未运行时不请求设备列表", async () => {
+		injectWailsEnvironment();
+		wailsRuntime.callByName.mockResolvedValue({
+			state: "needs-login",
+			hostname: "Real-Mac",
+			tailscaleIps: [],
+			accountLoginName: "",
+			tailnetName: "",
+			os: "macos",
+		});
+		const { deskDataSource } = await loadModules();
+
+		const snapshot = await deskDataSource.loadSnapshot();
+
+		expect(snapshot.devices).toEqual([]);
+		expect(wailsRuntime.callByName).toHaveBeenCalledTimes(1);
+	});
+
+	it("真实服务读取失败时快照退回空账号与空设备，范围外字段仍保留", async () => {
+		injectWailsEnvironment();
+		wailsRuntime.callByName.mockRejectedValue(new Error("未连接到 DeskLink 后台服务，请确认服务已启动"));
+		const { deskDataSource } = await loadModules();
+
+		const snapshot = await deskDataSource.loadSnapshot();
+
+		expect(snapshot.account.email).toBe("");
+		expect(snapshot.devices).toEqual([]);
+		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
+	});
+
+	it("入口事件订阅在 Wails 环境内订阅真实事件，取消订阅生效", async () => {
+		injectWailsEnvironment();
+		const cancelEvent = vi.fn();
+		wailsRuntime.eventsOn.mockReturnValue(cancelEvent);
+		const { deskDataSource } = await loadModules();
+
+		const unsubscribe = deskDataSource.onSessionEnded(vi.fn());
+		await vi.waitFor(() => expect(wailsRuntime.eventsOn).toHaveBeenCalledTimes(1));
+		unsubscribe();
+
+		expect(wailsRuntime.eventsOn.mock.calls[0][0]).toBe("desk:session-ended");
+		expect(cancelEvent).toHaveBeenCalledTimes(1);
+	});
+
+	it("入口事件订阅在订阅函数返回前取消时不订阅", async () => {
+		injectWailsEnvironment();
+		const { deskDataSource } = await loadModules();
+
+		const unsubscribe = deskDataSource.onNodeState(vi.fn());
+		unsubscribe();
+		await new Promise((resolve) => {
+			setTimeout(resolve, 20);
+		});
+
+		expect(wailsRuntime.eventsOn).not.toHaveBeenCalled();
+	});
+});
+
+describe("浏览器模拟实现", () => {
+	/**
+	 * 收集模拟数据源的进度与结束事件
+	 */
+	async function collectConnectEvents() {
+		const { mockDataSource } = await loadModules();
+		const progressEvents: ConnectProgressRespVO[] = [];
+		const finishedEvents: ConnectFinishedRespVO[] = [];
+
+		mockDataSource.onConnectProgress((payload) => {
+			progressEvents.push(payload);
+		});
+		mockDataSource.onConnectFinished((payload) => {
+			finishedEvents.push(payload);
+		});
+
+		return {
+			mockDataSource,
+			progressEvents,
+			finishedEvents,
+		};
+	}
+
+	it("登录先推送登录链接，数秒后推送 isLoginFinished", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+		const nodeEvents: NodeStateRespVO[] = [];
+		mockDataSource.onNodeState((payload) => {
+			nodeEvents.push(payload);
+		});
+
+		await mockDataSource.startLogin();
+
+		expect(nodeEvents.length).toBe(1);
+		expect(nodeEvents[0].state).toBe("needs-login");
+		expect(nodeEvents[0].authUrl).not.toBe("");
+		expect((await mockDataSource.getLocalStatus()).state).toBe("needs-login");
+
+		await vi.advanceTimersByTimeAsync(3000);
+
+		expect(nodeEvents.length).toBe(2);
+		expect(nodeEvents[1].isLoginFinished).toBe(true);
+		expect(nodeEvents[1].state).toBe("running");
+		expect((await mockDataSource.getLocalStatus()).state).toBe("running");
+	});
+
+	it("登录等待期间退出账号后不会再自动登录完成", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+		const nodeEvents: NodeStateRespVO[] = [];
+		mockDataSource.onNodeState((payload) => {
+			nodeEvents.push(payload);
+		});
+
+		await mockDataSource.startLogin();
+		await mockDataSource.logout();
+		await vi.advanceTimersByTimeAsync(3000);
+
+		expect((await mockDataSource.getLocalStatus()).state).toBe("running");
+		expect(nodeEvents[nodeEvents.length - 1].isLoginFinished).toBe(true);
+	});
+
+	it("连接按网络、身份、配对、画面四步推送进度后成功", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, progressEvents, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectDevice({
+			deviceId: "office-pc",
+			deviceName: "office-pc",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		const stages = [];
+
+		for (const progress of progressEvents) {
+			stages.push(progress.stage);
+		}
+
+		expect(stages).toEqual(["network", "identity", "pairing", "streaming"]);
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].isSuccess).toBe(true);
+		expect(finishedEvents[0].stage).toBe("streaming");
+		expect((await mockDataSource.getLocalStatus()).hasActiveSession).toBe(true);
+
+		await mockDataSource.endConnection();
+	});
+
+	it("每种失败原因都有可触发的模拟设备，并在对应步骤失败", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+		const peerLinks = await mockDataSource.listPeerLinks();
+		const failurePeerIds: string[] = [];
+
+		for (const peerLink of peerLinks) {
+			if (peerLink.deviceId.startsWith("mock-fail-")) {
+				failurePeerIds.push(peerLink.deviceId);
+			}
+		}
+
+		expect(failurePeerIds.length).toBe(8);
+
+		for (const peerId of failurePeerIds) {
+			const finishedEvents: ConnectFinishedRespVO[] = [];
+			const cancelSubscription = mockDataSource.onConnectFinished((payload) => {
+				finishedEvents.push(payload);
+			});
+
+			await mockDataSource.connectDevice({
+				deviceId: peerId,
+				deviceName: peerId,
+			});
+			await vi.advanceTimersByTimeAsync(5000);
+			cancelSubscription();
+
+			expect(finishedEvents.length, peerId).toBe(1);
+			expect(finishedEvents[0].isSuccess, peerId).toBe(false);
+			expect(`mock-fail-${finishedEvents[0].reason}`, peerId).toBe(peerId);
+			expect(finishedEvents[0].message, peerId).not.toBe("");
+		}
+	});
+
+	it("已有连接进行时再次连接被拒绝", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+
+		await mockDataSource.connectDevice({
+			deviceId: "office-pc",
+			deviceName: "office-pc",
+		});
+
+		await expect(mockDataSource.connectDevice({
+			deviceId: "home-studio",
+			deviceName: "home-studio",
+		})).rejects.toThrow("已有连接正在进行");
+
+		await mockDataSource.cancelConnect();
+	});
+
+	it("取消连接推送 cancelled 且不再推送后续进度", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, progressEvents, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectDevice({
+			deviceId: "office-pc",
+			deviceName: "office-pc",
+		});
+		await mockDataSource.cancelConnect();
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].reason).toBe("cancelled");
+		expect(progressEvents.length).toBe(1);
+	});
+
+	it("会话中结束连接推送 session-ended，没有会话时不推送", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+		const endedEvents: string[] = [];
+		mockDataSource.onSessionEnded((payload) => {
+			endedEvents.push(payload.deviceId);
+		});
+
+		await mockDataSource.endConnection();
+
+		expect(endedEvents).toEqual([]);
+
+		await mockDataSource.connectDevice({
+			deviceId: "office-pc",
+			deviceName: "office-pc",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+		await mockDataSource.endConnection();
+
+		expect(endedEvents).toEqual(["office-pc"]);
+	});
+
+	it("取消订阅后不再收到事件", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+		const handler = vi.fn();
+
+		const unsubscribe = mockDataSource.onNodeState(handler);
+		unsubscribe();
+		await mockDataSource.logout();
+
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("endActiveSession 清除模拟本机状态的会话标记", async () => {
+		const { mockDataSource } = await loadModules();
+
+		await mockDataSource.endActiveSession();
+
+		const status = await mockDataSource.getLocalStatus();
+
+		expect(status.hasActiveSession).toBe(false);
+		expect(status.activeClientName).toBe("");
+	});
+
+	it("被控开关与本机状态一致", async () => {
+		const { mockDataSource } = await loadModules();
+
+		await mockDataSource.setRemoteControlAllowed({
+			isAllowed: false,
+		});
+
+		expect((await mockDataSource.getLocalStatus()).isRemoteControlAllowed).toBe(false);
+	});
+});

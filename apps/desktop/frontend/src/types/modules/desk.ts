@@ -1,18 +1,18 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
 
-export type DeviceOs = "windows" | "macos";
+export type DeviceOs = "windows" | "macos" | "unknown";
 
 export type LinkMode = "direct" | "relay";
 
 export type QualityPreset = "smooth" | "balanced" | "hd" | "custom";
 
-export type ConnectStage = "network" | "pairing" | "streaming";
+export type ConnectStage = "network" | "identity" | "pairing" | "streaming";
 
 export type ResolutionKey = "720p" | "1080p" | "1440p" | "2160p";
 
@@ -85,6 +85,9 @@ export interface DeskDevice {
 	kindText: string;
 	displays: DisplayCapability[];
 	encoder: EncoderCapability;
+	dnsName: string;
+	regionName: string;
+	isLinkKnown: boolean;
 }
 
 export interface LocalMachine {
@@ -147,8 +150,239 @@ export interface DeskSnapshot {
 }
 
 /**
- * 界面数据来源，当前由模拟数据实现，接入后台服务后替换为真实接口
+ * 真实服务能提供的快照字段，其余字段由入口补充模拟数据
+ */
+export interface DeskRealSnapshot {
+	account: DeskAccount;
+	localMachine: Pick<LocalMachine, "name" | "os" | "tailnetIp">;
+	devices: DeskDevice[];
+}
+
+export type InstallStepState = "running" | "done" | "failed" | "skipped" | "rolled-back";
+
+export interface InstallComponentRespVO {
+	id: string;
+	name: string;
+	version: string;
+	license: string;
+}
+
+export interface InstallInfoRespVO {
+	productVersion: string;
+	defaultInstallDir: string;
+	isUpgrade: boolean;
+	previousVersion: string;
+	requiredBytes: number;
+	components: InstallComponentRespVO[];
+}
+
+export interface ValidateInstallDirReqVO {
+	path: string;
+}
+
+export interface ValidateInstallDirRespVO {
+	normalizedPath: string;
+	freeBytes: number;
+	isEnough: boolean;
+	errorMessage: string;
+}
+
+export interface InstallReqVO {
+	installDir: string;
+	createDesktopShortcut: boolean;
+}
+
+export interface InstallProgressRespVO {
+	stepId: string;
+	title: string;
+	state: InstallStepState;
+	percent: number;
+	message: string;
+}
+
+export interface InstallFinishedRespVO {
+	isSuccess: boolean;
+	reason: string;
+	failedStepId: string;
+	logPath: string;
+}
+
+export interface UninstallInfoRespVO {
+	hasActiveSession: boolean;
+	installDir: string;
+}
+
+export interface UninstallReqVO {
+	keepData: boolean;
+}
+
+export interface UninstallLeftoverRespVO {
+	item: string;
+	reason: string;
+	manualAction: string;
+}
+
+export interface UninstallFinishedRespVO {
+	isSuccess: boolean;
+	reason: string;
+	leftovers: UninstallLeftoverRespVO[];
+	keptDataDirs: string[];
+	rebootRequired: boolean;
+	logPath: string;
+}
+
+export type NodeState = "starting" | "needs-login" | "needs-machine-auth" | "running" | "stopped" | "unknown";
+
+export type PeerLinkKind = "direct" | "relay" | "peer-relay" | "offline" | "unknown";
+
+export interface LocalStatusRespVO {
+	state: NodeState;
+	authUrl: string;
+	hostname: string;
+	dnsName: string;
+	tailscaleIps: string[];
+	accountLoginName: string;
+	tailnetName: string;
+	deviceId: string;
+	os: DeviceOs;
+	isRemoteControlAllowed: boolean;
+	hasActiveSession: boolean;
+	activeClientName: string;
+}
+
+export interface PeerLinkRespVO {
+	deviceId: string;
+	name: string;
+	dnsName: string;
+	regionName: string;
+	kind: PeerLinkKind;
+	latencyMs: number;
+}
+
+export interface NodeStateRespVO {
+	state: NodeState;
+	authUrl: string;
+	isLoginFinished: boolean;
+	errorMessage: string;
+}
+
+export interface ServiceStatusRespVO {
+	isAvailable: boolean;
+	message: string;
+}
+
+export interface ConnectProgressRespVO {
+	deviceId: string;
+	stage: ConnectStage;
+}
+
+export interface ConnectFinishedRespVO {
+	deviceId: string;
+	deviceName: string;
+	isSuccess: boolean;
+	stage: ConnectStage;
+	reason: string;
+	message: string;
+}
+
+export interface SessionEndedRespVO {
+	deviceId: string;
+	errorMessage: string;
+}
+
+export interface DeskSessionEnded {
+	nonce: number;
+	deviceId: string;
+	message: string;
+}
+
+export interface ConnectDeviceReqVO {
+	deviceId: string;
+	deviceName: string;
+}
+
+export interface SetRemoteControlReqVO {
+	isAllowed: boolean;
+}
+
+export type InstallerEventHandler<TPayload> = (payload: TPayload) => void;
+
+export type InstallerUnsubscribe = () => void;
+
+/**
+ * 安装器与卸载器的数据来源，Wails 环境调用后台服务，浏览器开发模式使用模拟实现
+ */
+export interface InstallerDataSource {
+	getInstallInfo(): Promise<InstallInfoRespVO>;
+	getLicenseText(componentId: string): Promise<string>;
+	validateInstallDir(request: ValidateInstallDirReqVO): Promise<ValidateInstallDirRespVO>;
+	browseInstallDir(): Promise<string>;
+	install(request: InstallReqVO): Promise<void>;
+	onInstallProgress(handler: InstallerEventHandler<InstallProgressRespVO>): InstallerUnsubscribe;
+	onInstallFinished(handler: InstallerEventHandler<InstallFinishedRespVO>): InstallerUnsubscribe;
+	launchDesktop(): Promise<void>;
+	getUninstallInfo(): Promise<UninstallInfoRespVO>;
+	uninstall(request: UninstallReqVO): Promise<void>;
+	onUninstallProgress(handler: InstallerEventHandler<InstallProgressRespVO>): InstallerUnsubscribe;
+	onUninstallFinished(handler: InstallerEventHandler<UninstallFinishedRespVO>): InstallerUnsubscribe;
+	quit(): Promise<void>;
+}
+
+/**
+ * 界面数据来源，Wails 环境调用 DeskService，浏览器开发模式使用模拟实现
  */
 export interface DeskDataSource {
 	loadSnapshot(): Promise<DeskSnapshot>;
+	getLocalStatus(): Promise<LocalStatusRespVO>;
+	listPeerLinks(): Promise<PeerLinkRespVO[]>;
+	startLogin(): Promise<void>;
+	openLoginPage(): Promise<void>;
+	logout(): Promise<void>;
+	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
+	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
+	cancelConnect(): Promise<void>;
+	endConnection(): Promise<void>;
+	endActiveSession(): Promise<void>;
+	onNodeState(handler: InstallerEventHandler<NodeStateRespVO>): InstallerUnsubscribe;
+	onServiceStatus(handler: InstallerEventHandler<ServiceStatusRespVO>): InstallerUnsubscribe;
+	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe;
+	onConnectFinished(handler: InstallerEventHandler<ConnectFinishedRespVO>): InstallerUnsubscribe;
+	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe;
+}
+
+/**
+ * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo
+ */
+export interface ConnectCodeInfo {
+	temporaryCode: string;
+	hasFixedPassword: boolean;
+	isConfirmRequired: boolean;
+	isSuspended: boolean;
+	lanIps: string[];
+}
+
+/**
+ * 本机确认请求事件，isResolved 为 true 表示请求已结束，界面应关闭弹窗
+ * isStateChanged 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态
+ */
+export interface ConnectRequestEvent {
+	requestId: string;
+	sourceHost: string;
+	expiresAtMs: number;
+	isResolved: boolean;
+	isStateChanged: boolean;
+}
+
+/**
+ * 连接码数据来源，Wails 环境经 /api/local 代理访问本机服务，浏览器开发模式使用模拟实现
+ */
+export interface ConnectCodeDataSource {
+	getConnectCodeInfo(): Promise<ConnectCodeInfo>;
+	refreshConnectCode(): Promise<string>;
+	setFixedPassword(password: string): Promise<void>;
+	clearFixedPassword(): Promise<void>;
+	setConfirmRequired(isRequired: boolean): Promise<void>;
+	resumeConnectCode(): Promise<void>;
+	respondConnectRequest(requestId: string, isAllowed: boolean): Promise<void>;
+	watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal): Promise<void>;
 }

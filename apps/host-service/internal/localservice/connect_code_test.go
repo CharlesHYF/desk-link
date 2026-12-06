@@ -1,0 +1,228 @@
+// LocalService 连接码接口的集成测试，使用真实的连接码管理器
+// 创建日期：2026-12-07
+// 修改日期：2026-12-07
+
+package localservice
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
+)
+
+func newConnectCodeClient(t *testing.T, codes ConnectCodeController) desklinkv1connect.LocalServiceClient {
+	t.Helper()
+
+	service := New(&fakeNode{}, hostinfo.NewProvider("work-mac"), session.NewManager(), nil)
+
+	if codes != nil {
+		service.WithConnectCodes(codes)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle(desklinkv1connect.NewLocalServiceHandler(service))
+
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	return desklinkv1connect.NewLocalServiceClient(http.DefaultClient, server.URL)
+}
+
+func newRealManager(t *testing.T, confirmTimeout time.Duration) *connectcode.Manager {
+	t.Helper()
+
+	manager, err := connectcode.NewManager(connectcode.Options{ConfirmTimeout: confirmTimeout})
+	require.NoError(t, err)
+
+	return manager
+}
+
+func TestConnectCodeInfoRefreshAndSettings(t *testing.T) {
+	client := newConnectCodeClient(t, newRealManager(t, 0))
+	ctx := context.Background()
+
+	info, err := client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.Regexp(t, `^\d{6}$`, info.Msg.GetTemporaryCode())
+	assert.False(t, info.Msg.GetHasFixedPassword())
+	assert.True(t, info.Msg.GetIsConfirmRequired())
+	assert.False(t, info.Msg.GetIsSuspended())
+
+	for _, lanIP := range info.Msg.GetLanIps() {
+		parsed := net.ParseIP(lanIP)
+
+		require.NotNil(t, parsed)
+		assert.False(t, parsed.IsLoopback())
+	}
+
+	refreshed, err := client.RefreshConnectCode(ctx, connect.NewRequest(&desklinkv1.RefreshConnectCodeRequest{}))
+	require.NoError(t, err)
+	assert.Regexp(t, `^\d{6}$`, refreshed.Msg.GetTemporaryCode())
+
+	_, err = client.SetFixedPassword(ctx, connect.NewRequest(&desklinkv1.SetFixedPasswordRequest{Password: "Passw0rdLong"}))
+	require.NoError(t, err)
+	_, err = client.SetConnectConfirmRequired(ctx, connect.NewRequest(&desklinkv1.SetConnectConfirmRequiredRequest{IsRequired: false}))
+	require.NoError(t, err)
+
+	info, err = client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, refreshed.Msg.GetTemporaryCode(), info.Msg.GetTemporaryCode())
+	assert.True(t, info.Msg.GetHasFixedPassword())
+	assert.False(t, info.Msg.GetIsConfirmRequired())
+
+	_, err = client.ClearFixedPassword(ctx, connect.NewRequest(&desklinkv1.ClearFixedPasswordRequest{}))
+	require.NoError(t, err)
+	_, err = client.ResumeConnectCode(ctx, connect.NewRequest(&desklinkv1.ResumeConnectCodeRequest{}))
+	require.NoError(t, err)
+
+	info, err = client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.False(t, info.Msg.GetHasFixedPassword())
+}
+
+func TestSetFixedPasswordRejectsWeakPassword(t *testing.T) {
+	client := newConnectCodeClient(t, newRealManager(t, 0))
+
+	_, err := client.SetFixedPassword(context.Background(), connect.NewRequest(&desklinkv1.SetFixedPasswordRequest{Password: "short"}))
+
+	requireConnectCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestConnectCodeRpcsReturnUnimplementedWithoutManager(t *testing.T) {
+	client := newConnectCodeClient(t, nil)
+	ctx := context.Background()
+
+	_, err := client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.RefreshConnectCode(ctx, connect.NewRequest(&desklinkv1.RefreshConnectCodeRequest{}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.SetFixedPassword(ctx, connect.NewRequest(&desklinkv1.SetFixedPasswordRequest{Password: "Passw0rdLong"}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.ClearFixedPassword(ctx, connect.NewRequest(&desklinkv1.ClearFixedPasswordRequest{}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.SetConnectConfirmRequired(ctx, connect.NewRequest(&desklinkv1.SetConnectConfirmRequiredRequest{}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.ResumeConnectCode(ctx, connect.NewRequest(&desklinkv1.ResumeConnectCodeRequest{}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.RespondConnectRequest(ctx, connect.NewRequest(&desklinkv1.RespondConnectRequestRequest{}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
+	stream, err := client.WatchConnectRequests(ctx, connect.NewRequest(&desklinkv1.WatchConnectRequestsRequest{}))
+	require.NoError(t, err)
+	assert.False(t, stream.Receive())
+	requireConnectCode(t, stream.Err(), connect.CodeUnimplemented)
+}
+
+func TestWatchConnectRequestsAndRespond(t *testing.T) {
+	manager := newRealManager(t, 5*time.Second)
+	client := newConnectCodeClient(t, manager)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	code := manager.GetInfo().TemporaryCode
+	result := make(chan error, 1)
+	ready := manager.WatchRequests(ctx)
+
+	go func() {
+		result <- manager.VerifyCredential(ctx, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, code, "192.168.1.8:9", nil)
+	}()
+
+	<-ready
+
+	stream, err := client.WatchConnectRequests(ctx, connect.NewRequest(&desklinkv1.WatchConnectRequestsRequest{}))
+	require.NoError(t, err)
+
+	require.True(t, stream.Receive())
+	assert.Equal(t, "192.168.1.8", stream.Msg().GetSourceHost())
+	assert.False(t, stream.Msg().GetIsResolved())
+	assert.Greater(t, stream.Msg().GetExpiresAtUnixMs(), time.Now().UnixMilli())
+
+	_, err = client.RespondConnectRequest(ctx, connect.NewRequest(&desklinkv1.RespondConnectRequestRequest{
+		RequestId: stream.Msg().GetRequestId(),
+		IsAllowed: true,
+	}))
+	require.NoError(t, err)
+	require.NoError(t, <-result)
+
+	require.True(t, stream.Receive())
+	assert.True(t, stream.Msg().GetIsResolved())
+}
+
+func TestRespondUnknownConnectRequestReturnsNotFound(t *testing.T) {
+	client := newConnectCodeClient(t, newRealManager(t, 0))
+
+	_, err := client.RespondConnectRequest(context.Background(), connect.NewRequest(&desklinkv1.RespondConnectRequestRequest{RequestId: "none"}))
+
+	requireConnectCode(t, err, connect.CodeNotFound)
+}
+
+func TestIsExcludedLanIP(t *testing.T) {
+	assert.True(t, isExcludedLanIP(net.ParseIP("127.0.0.1")))
+	assert.True(t, isExcludedLanIP(net.ParseIP("::1")))
+	assert.True(t, isExcludedLanIP(net.ParseIP("169.254.1.1")))
+	assert.True(t, isExcludedLanIP(net.ParseIP("fe80::1")))
+	assert.True(t, isExcludedLanIP(net.ParseIP("100.100.1.1")))
+	assert.True(t, isExcludedLanIP(net.ParseIP("fd7a:115c:a1e0::1234")))
+	assert.False(t, isExcludedLanIP(net.ParseIP("fd2d:94e5:7429::1")))
+	assert.False(t, isExcludedLanIP(net.ParseIP("192.168.1.5")))
+	assert.False(t, isExcludedLanIP(net.ParseIP("10.0.0.5")))
+}
+
+func parseIPs(texts ...string) []net.IP {
+	addresses := make([]net.IP, 0, len(texts))
+
+	for _, text := range texts {
+		addresses = append(addresses, net.ParseIP(text))
+	}
+
+	return addresses
+}
+
+func TestSortLanIPsPutsPrivateIPv4FirstOnDualStack(t *testing.T) {
+	lanIPs := sortLanIPs(parseIPs(
+		"240e:3b5:d07d:9f0:1c94:eecb:e312:b5ee",
+		"240e:3b5:d07d:9f0:c59c:6814:9401:d7bc",
+		"fd2d:94e5:7429:0:c84:595c:7e43:813b",
+		"fd7a:115c:a1e0::5",
+		"100.101.102.103",
+		"fe80::1",
+		"127.0.0.1",
+		"192.168.8.167",
+	))
+
+	assert.Equal(t, []string{
+		"192.168.8.167",
+		"fd2d:94e5:7429:0:c84:595c:7e43:813b",
+		"240e:3b5:d07d:9f0:1c94:eecb:e312:b5ee",
+		"240e:3b5:d07d:9f0:c59c:6814:9401:d7bc",
+	}, lanIPs)
+}
+
+func TestSortLanIPsOrdersIPv4ByRange(t *testing.T) {
+	lanIPs := sortLanIPs(parseIPs("8.8.4.4", "172.16.0.9", "10.0.0.2", "192.168.1.5", "192.168.1.5"))
+
+	assert.Equal(t, []string{"192.168.1.5", "10.0.0.2", "172.16.0.9", "8.8.4.4"}, lanIPs)
+}
+
+func TestSortLanIPsReturnsEmptyWhenAllExcluded(t *testing.T) {
+	assert.Empty(t, sortLanIPs(parseIPs("127.0.0.1", "169.254.3.3", "fd7a:115c:a1e0::9")))
+}

@@ -15,16 +15,16 @@
 	--desk-space-8: 32px;
 	--desk-settings-card-pad: var(--desk-space-5);
 	--desk-settings-row-pad: var(--desk-space-3);
-	--desk-window-w: 1200px;
-	--desk-window-h: 780px;
-	--desk-installer-w: 720px;
-	--desk-installer-h: 520px;
 	--desk-stage-bg: color-mix(in oklch, var(--ch-text) 8%, var(--ch-bg));
 	--desk-remote-a: color-mix(in oklch, var(--ch-primary) 70%, var(--ch-chart-5));
 	--desk-remote-b: color-mix(in oklch, var(--ch-chart-2) 60%, var(--ch-primary));
 	--desk-remote-c: color-mix(in oklch, var(--ch-text) 85%, var(--ch-primary));
 	--desk-glass: color-mix(in oklch, var(--ch-text) 78%, transparent);
 	--desk-on-glass: var(--ch-surface);
+}
+
+html {
+	scrollbar-gutter: auto;
 }
 
 html,
@@ -271,7 +271,7 @@ body {
 		transform var(--desk-d) var(--desk-ease);
 }
 
-.desk-expand.is-open .desk-expand__content {
+.desk-expand.is-open > .desk-expand__inner > .desk-expand__content {
 	opacity: 1;
 	transform: none;
 }

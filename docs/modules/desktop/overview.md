@@ -3,11 +3,11 @@
 > 负责人：Claude Opus 5.5
 > 所属应用：apps/desktop
 > 关联表：无
-> 关联服务：后续通过 Wails 绑定调用本机 desk-link 服务
+> 关联服务：经 Wails 绑定 DeskService 调用本机 desk-link 服务的 LocalService 与 ConnectionService，见 `desk-service.md`
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。数据全部来自模拟数据源，没有真实网络请求；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；部署与系统权限经 `setup.Service` 真实检测；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -17,78 +17,286 @@ apps/desktop/
   cmd/desklink-connect/   无界面控制端连接命令，用于真机实测
   internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
   internal/connector/     四步连接流程、失败文案与会话结束清理
+  internal/deskservice/   Wails 服务 DeskService，转交本机服务数据并推送事件，见 desk-service.md
+  internal/update/        自动更新的 Wails 服务、本机会话探测与平台安装器选择，见 update.md
   frontend/
     src/
       assets/             品牌图标、字体与许可文件
       components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           界面数据源入口与模拟实现
-      store/              界面数据 deskData 与界面状态 prototypeState
+      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）与部署权限 Wails 绑定实现（modules/wails.ts）
+      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
-      utils/              工具函数，含画质规则 streamQuality.ts
+      utils/              工具函数，含画质规则 streamQuality.ts 与设备转换 deskDevice.ts
       views/              页面
     tests/                Vitest 单元测试
 ```
 
+## 窗口外观
+主窗口与安装器窗口都使用 Wails 的系统原生标题栏，`views/Shell/index.vue` 不再渲染模拟的红绿灯、Windows 标题栏按钮与窗口外圆角、阴影，main、bare、installer 三种布局的界面铺满原生窗口内容区，浏览器开发模式同样不渲染模拟窗口框。窗口标题由 Go 入口设置，不随路由变化。
+
+画质折叠行与中继提示的收起过渡依赖 `.desk-expand` 的 `grid-template-rows` 过渡，收起时内容节点必须保留在 DOM 中，根因与用例见 `test_cases/desktop/regression/quality_collapse_test_cases.md`。
+
 ## 页面
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
-| `/onboarding` | 首次启动引导 | 欢迎、登录 Tailscale、系统权限、允许被控、完成 |
-| `/devices` | 设备列表 | 本机卡片、同账号设备、连接进度 |
+| `/onboarding` | 首次启动引导 | macOS：欢迎、部署、系统权限、登录 Tailscale、允许被控、完成，登录步骤接入真实 desk-link 服务；unsupported 时去掉部署步骤，权限页只显示无需授权说明。`?step=deploy` 直接定位到部署步骤；见下文"首次启动引导与账号登录" |
+| `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
-| `/settings/:section` | 设置 | 通用、网络、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
-| `/installer`、`/uninstaller` | 安装器与卸载器界面 | Windows 安装器后续复用这两个页面 |
+| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
+| `/installer` | 安装向导 | 四步：欢迎与许可、安装位置、安装进度、完成，由 Windows 安装器窗口加载 |
+| `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
 路由用 hash 模式：Wails 资源服务只对根路径回退到 index.html，history 模式下刷新子路由会得到 404。
 
+## 设备页
+### 功能描述
+`/devices` 只从 `@/store` 读取数据，需求来源 PRD 3.3 与 3.4：
+- 挂载时 `startDevicePolling()`，卸载时 `stopDevicePolling()`；列表来自 `deskData.devices`，用 `filterDeskDevices` 按设备名与 DNS 名过滤，再按在线、离线标签筛选
+- 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
+- 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
+- 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有主按钮（后台暂无唤醒数据，`canWake` 恒为 false，唤醒入口与模拟唤醒已移除）
+- 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `setRemoteControlAllowed`，失败时 store 回滚开关，卡片提示"设置失败：原因"
+
+### 连接进度
+`ConnectOverlay` 不再自带计时，四步（检查网络、验证身份、配对、启动画面）由 `deskStatus.connect` 驱动：
+
+| `connect.status` | 界面 |
+| --- | --- |
+| running（含 idle） | `stage` 之前的步骤为完成，`stage` 为进行中，其后为待处理；按钮"取消"调用 `cancelConnect` 后关闭遮罩 |
+| failed | `stage` 对应步骤标红，提示框显示后台 `message`（为空时用该步骤默认文案）；按钮"重试"调用 `retryConnect`，"关闭"只关闭遮罩 |
+| success | 四步全部完成，遮罩通知设备页，页面设置 `prototypeState.streamLinkMode` 为该设备 `linkMode` 并跳转 `/stream/:deviceId` |
+| idle 且 `reason` 为 `cancelled` | 直接关闭遮罩，不显示失败 |
+
+失败提示的容器始终保留在 DOM 中，只切换 `is-open`，以保留收起动画（见 `test_cases/desktop/regression/quality_collapse_test_cases.md` Q-03）。用例见 `test_cases/desktop/unit/devices_connect_test_cases.md`，未登录展示与按钮位置的回归用例见 `test_cases/desktop/regression/devices_signed_out_test_cases.md`。
+
 ## 界面数据源
 ### 功能描述
-页面与组件只从 `@/store` 读取数据。`store/modules/desk.ts` 在应用挂载前调用一次数据源，把结果写入响应式对象 `deskData`。数据源接口 `DeskDataSource` 定义在 `src/types/modules/desk.ts`，入口 `src/services/index.ts` 当前指向模拟实现 `src/services/modules/mock.ts`。
+页面与组件只从 `@/store` 读取数据。`store/modules/desk.ts` 在应用挂载前调用 `loadDeskData()`：读取快照写入响应式对象 `deskData`，读取本机状态，并订阅全部 `desk:*` 事件；连接、登录等运行状态写入响应式对象 `deskStatus`。数据源接口 `DeskDataSource` 定义在 `src/types/modules/desk.ts`，入口 `src/services/index.ts` 的 `deskDataSource` 在每次调用与订阅时才选择实现（Wails 在页面脚本之后才注入 environment）：
+- environment 已注入则用 `services/modules/desk.ts`；页面由 Wails 原生窗口承载但尚未注入时等待 `wails:runtime-config-ready`；其余情况使用 `services/modules/mock.ts` 的 `mockDeskDataSource`
+- 真实实现用 `@wailsio/runtime` 的 `Call.ByName` 调用 `deskservice.DeskService`，用 `Events.On` 订阅 `desk:*` 事件，不生成绑定代码；方法名、事件名与字段名见 `desk-service.md`
 
 ### 接口信息
 | 项 | 值 |
 | --- | --- |
-| 接口 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
-| 入口 | `deskDataSource`（`src/services/index.ts`） |
-| 读取 | `loadDeskData()`（`src/store/modules/desk.ts`），由 `main.ts` 在挂载前调用 |
+| 快照 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
+| 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
+| 登录与被控 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`；权限的检测与打开系统设置不在 `DeskDataSource`，统一经 `DeskSetupSource`，见"部署与权限数据源"一节 |
+| 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()`、`endActiveSession()` |
+| 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
 
-### 返回
-`DeskSnapshot` 字段：
+### 字段来源
+Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| account | DeskAccount | 当前 Tailscale 账号与 tailnet 名称 |
-| localMachine | LocalMachine | 本机名称、系统、IP、临时连接码、是否设置固定密码 |
-| devices | DeskDevice[] | 同账号设备及其显示器与编码能力 |
-| connectionRecords | ConnectionRecord[] | 连接记录 |
-| transfers | TransferItem[] | 文件传输列表 |
-| incomingFileNames | string[] | 模拟收到的文件名 |
-| controller | ControllerCapability | 本机屏幕与解码能力 |
-| componentVersions | ComponentVersion[] | 打包组件版本 |
-| releaseNotes | string[] | 新版本更新说明 |
-| installTasks、uninstallTasks | InstallTask[] | 安装与卸载步骤 |
+| 字段 | 来源 |
+| --- | --- |
+| account | 真实：`accountLoginName`、`tailnetName` |
+| localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
+| localMachine.lanIp、connectCode、hasFixedPassword | 模拟数据（已知缺口） |
+| devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
+| connectionRecords、transfers、incomingFileNames、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| installTasks、uninstallTasks | 原型遗留，安装器页面已改用真实进度事件，不再读取 |
+
+后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
+
+后台服务晚于桌面应用启动时，收到 `desk:service-status` 的 `isAvailable` 为 true 后，store 调用 `refreshAfterServiceRecovered`：先 `refreshLocalStatus`，读取成功且 `nodeState` 为 `running` 时再 `refreshDevices`，使本机系统、名称与被控开关恢复为后台真实状态。
+
+### 设备转换
+`utils/deskDevice.ts` 的 `buildDeskDevice` 把 `PeerLinkRespVO` 转为 `DeskDevice`：
+
+| kind | 转换结果 |
+| --- | --- |
+| offline | `isOnline=false` |
+| direct | `linkMode=direct` |
+| relay | `linkMode=relay`，`regionName` 取后台区域名 |
+| peer-relay | `linkMode=relay`，`regionName=对等中继` |
+| unknown | 在线，`isLinkKnown=false` |
+
+后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值、`canWake=false`。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
+
+`displays` 为空时消费方回退到 `utils/streamQuality.ts` 的 `DEFAULT_DISPLAY`（主屏 `m1`、1080p、60 Hz、无 HDR，与默认编码器一致）：`findDisplay` 在显示器列表为空时返回它，串流页与画质选择器据此取显示器编号与可选画质。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
 
 ### 业务流程
-```text
+```ascii
 main.ts
   |
-  +-- loadDeskData()                    store/modules/desk.ts
-  |     +-- deskDataSource.loadSnapshot()   services/index.ts -> modules/mock.ts
-  |     +-- 写入 deskData，同步 prototypeState 的连接码与固定密码状态
+  +-- loadDeskData()                              store/modules/desk.ts
+  |     +-- 订阅五类 desk:* 事件
+  |     +-- deskDataSource.loadSnapshot()         真实字段 + 模拟字段
+  |     +-- refreshLocalStatus()                  写入 deskStatus、isSignedIn、被控状态
   |
   +-- createApp(App).use(ChUI).use(router).mount("#app")
+
+页面挂载 --> startDevicePolling()  每 5 秒 refreshDevices()，未登录时跳过
+
+Shell 挂载 --> startLocalStatusPolling()  每 2 秒 refreshLocalStatus()，installer 窗口不轮询
 ```
-读取失败时仍挂载应用，并在控制台记录原因。
+读取快照失败时仍读取本机状态，随后错误由 `main.ts` 记录并继续挂载。
+
+### 本机状态读取时机
+除 `loadDeskData`、登录完成、服务恢复可用与退出登录时各读取一次外，Shell 挂载后每 `LOCAL_STATUS_POLL_INTERVAL_MS`(2000 ms)读取一次本机状态，被控横幅随 `hasActiveSession` 更新，控制端在会话中途连上或断开时横幅随之出现或消失。上一次读取未结束时跳过本次；窗口布局为 `installer` 时不轮询，Shell 卸载时停止。后台没有推送会话变化的事件，所以只能轮询；设备列表轮询的间隔与条件不受影响。
+
+### 真实数据源路径
+```ascii
+views/*.vue
+  |  读取 deskData、deskStatus，调用 store 动作
+  v
+store/modules/desk.ts
+  |  deskDataSource(每次调用时选择实现)
+  v
+services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
+  |                                      |  Call.ByName / Events.On
+  |                                      v
+  |                                   DeskService(Go)
+  |                                      |  localapi 客户端 + 令牌
+  |                                      v
+  |                                   desk-link 服务(LocalService / ConnectionService)
+  |
+  +--> 浏览器开发模式 --> services/modules/mock.ts(全部为模拟数据)
+```
+登录、连接两条流程的时序见 `desk-service.md`，含 drawio 图的数据流总图见 `docs/diagrams/desktop-wiring.drawio`。
+
+### 已知缺口
+| 缺口 | 现状 | 影响 |
+| --- | --- | --- |
+| 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
+| 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
+| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
+| 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
+
+### 状态同步规则
+| 触发 | 行为 |
+| --- | --- |
+| 节点状态为 running 或 `isLoginFinished` | `isLoginPending=false`，刷新本机状态与设备 |
+| 本机状态读取成功 | `isSignedIn` 等于 `nodeState==="running"`，`isAllowRemote`、`isBeingControlled`、`controllerName` 与本机状态一致 |
+| `refreshDevices` 失败 | 保留上次列表，写入 `devicesError` |
+| `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
+| `desk:connect-finished` | 成功写 `success`，用户取消回到 `idle`，其余写 `failed` 与原因 |
+| `desk:session-ended` | `connect.status` 回到 `idle`，`sessionEnded.nonce` 加 1 并写入 `sessionEnded.deviceId` 与 `sessionEnded.message`；原型的 `connectionLostNonce` 与模拟重连已作废并删除 |
+| 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
+| 被控横幅点击"断开" | 经 `store.endActiveSession` 调用 `DeskService.EndActiveSession` 结束后台会话，调用期间按钮禁用；无论成败都刷新本机状态，横幅以刷新后的 `hasActiveSession` 为准，不乐观隐藏；成功 `toast.success('已断开 <控制端名称> 的远程控制')`，失败 `toast.error('断开失败：<原因>')` |
+| 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后关闭防窥、`toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
+
+`refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
+
+### 浏览器开发模式
+`mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
 
 ### 访问边界
-`.import-boundaries` 约束两条规则，由 `make lint` 检查：
+`.import-boundaries` 约束四条规则，由 `make lint` 检查：
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
-- `@/services` 只能被 `src/store/modules/desk.ts` 与 `tests/` 引用
+- `services/modules/wails` 只能被 `src/services/index.ts` 与 `tests/` 引用
+- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/setup.ts`、`src/services/` 与 `tests/` 引用
+- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails` 与 `tests/` 引用
 
-接入真实接口时只新增一个 `DeskDataSource` 实现并替换 `services/index.ts` 的导出，页面不改。
+## 首次启动引导与账号登录
+### 功能描述
+引导页与设置页网络分区的登录、退出登录、权限与被控开关只经 `@/store` 的动作与状态，不再有模拟计时。需求来源：`docs/prd.md` 3.2、3.3 登录小节。
+
+### 引导流程
+| 步骤 | 行为 |
+| --- | --- |
+| 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"跳转 `/connect-code` |
+| 欢迎、部署、系统权限 | 步骤顺序与权限真实检测见下文"部署与权限数据源"的引导流程；权限由 `setup.Service` 检测，打开系统设置经 setup store 的 `openPermissionSettings(kind)`，失败写入 `setupState.permissionError` 并在权限页显示，不再显示"无法自动检测" |
+| 允许被控 | 开关调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚 |
+| 完成 | 点"进入设备列表"跳转 `/devices` |
+
+### 引导完成标记与路由守卫
+- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点"进入设备列表"、"不登录，用连接码连接"；权限页的"暂不授权"只进入登录步骤，不写入
+- `router.beforeEach` 对 `/` 与 `/devices`：无完成标记且 `deskStatus.nodeState` 不是 `running` 时重定向到 `/onboarding`；`/installer`、`/uninstaller` 及其他路由不受影响
+- 本地存储不可用（读取抛出异常）时视为已完成，避免进入设备列表后被循环跳回引导页
+
+### 设置页账号
+| 状态 | 显示 |
+| --- | --- |
+| `nodeState` 为 `running` | `deskData.account.email`、`tailnetName` 与本机 tailnet IP；"退出登录"二次确认文案为"退出后同账号设备将无法免码连接本机，正在进行的会话会断开"，确认后调用 `logout`，失败时 toast 提示并保留确认框 |
+| 其他 | "未登录"；"登录 Tailscale"调用 `startLogin` 并提示"请在浏览器中完成登录"，登录失败时 toast 提示原因，后台服务不可用时置灰 |
+
+用例见 `test_cases/desktop/unit/onboarding_login_test_cases.md`。
+
+## 部署与权限数据源
+### 功能描述
+macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）并授予屏幕录制与辅助功能权限。前端通过 `DeskSetupSource`（`src/types/modules/setup.ts`）读写，后端接口与绑定名以 `docs/modules/desktop/setup.md` 为准。
+
+### 数据源选择
+`src/services/index.ts` 导出 `deskSetupSource`，每次调用时重新检测环境：存在 `window._wails`、`window.webkit.messageHandlers.external`（macOS/Linux WebView）或 `window.chrome.webview`（Windows）任一项即运行在 Wails 中，用 `services/modules/wails.ts`，否则用 `services/modules/mock.ts` 的 `mockDeskSetupSource`。不在模块加载时一次性判断，因为 macOS 的 `window._wails` 在页面加载完成后才注入。`deskDataSource` 的选择逻辑独立，见"界面数据源"一节。更新数据源 `updateDataSource` 同样按环境选择 Wails 实现或模拟实现，见 [update.md](update.md)。
+
+| 方法 | Wails 绑定（前缀 `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.`） | 返回 |
+| --- | --- | --- |
+| `getDeployStatus()` | `GetDeployStatus` | `DeployStatusRespVO` |
+| `deploy()` | `Deploy` | `DeployStatusRespVO`，取消授权时拒绝并携带"已取消管理员授权" |
+| `getPermissionStatus()` | `GetPermissionStatus` | `PermissionStatusRespVO` |
+| `openPermissionSettings(request)` | `OpenPermissionSettings` | 无，`request.kind` 为 `screen-recording` 或 `accessibility` |
+| `acknowledgeReauth()` | `AcknowledgeReauth` | 无（Go 侧只返回 error，Wails 响应体为空），store 在确认成功后调用 `refreshPermissionStatus` 重新检测 |
+
+- `wails.ts` 在每次调用时才动态加载 `@wailsio/runtime`：该包导入时会执行 `window._wails = window._wails || {}`，静态导入会让浏览器预览也被误判为 Wails 环境。
+- `mockDeskSetupSource` 默认是 `unsupported` 且两项权限 `not-required`，浏览器预览不出现部署与权限界面。`createMockDeskSetupSource(options)` 可模拟 not-deployed -> ready、权限 missing -> granted、取消授权与重新授权。
+- `.import-boundaries` 限制 `services/modules/wails` 只能被 `services/index.ts` 与 `tests/` 引用；`@/services` 另允许 `store/modules/setup.ts` 引用。
+
+### 界面状态
+`store/modules/setup.ts` 导出响应式 `setupState` 与计算属性 `isHostReady`。
+
+| 名称 | 说明 |
+| --- | --- |
+| `deployStatus`、`permissionStatus` | 最近一次查询结果，初始为 unsupported 与 not-required |
+| `isDeploying`、`deployError` | 部署进行中与失败文案（取消授权时为"已取消管理员授权"） |
+| `permissionError` | 权限检测或打开系统设置失败的文案 |
+| `isServiceUpdateOpen`、`isReauthOpen` | 两个启动弹窗是否打开 |
+| `isHostReady` | 屏幕录制与辅助功能都是 granted 或 not-required |
+
+动作：`loadDeployStatus`、`runDeploy`（进行中重复调用被忽略）、`refreshPermissionStatus`、`openPermissionSettings(kind)`、`acknowledgeReauth`（成功后重新检测权限，失败时保留状态并记录 `permissionError`）。动作内部捕获错误并写入 `deployError` 或 `permissionError`，不向页面抛出。
+
+### 引导流程
+```ascii
+欢迎 --> 部署(仅 macOS) --> 系统权限 --> 登录 --> 允许被控 --> 完成
+            |                  |
+            | 继续=runDeploy    | 去授权=openPermissionSettings
+            | ready 后自动前进  | 窗口 focus / visibilitychange / 每 2 秒 刷新
+```
+
+- 部署页："继续"触发 `runDeploy`，进行中按钮显示加载；取消授权显示"已取消管理员授权，点继续重试"；其他失败显示"部署失败：原因"；`bundle-not-installed` 显示后端 message 并禁用继续；状态已是 ready 时继续直接前进，不再弹授权框。
+- 权限页：每项显示已授权或未授权，缺权限时显示要勾选的条目 `settingsEntryName`；进入页面时检测一次，之后每 `PERMISSION_POLL_MS`（2000 毫秒）检测一次，离开页面清除计时器；窗口 focus 与 `visibilitychange`（可见时）在引导页存在期间都会检测；两项通过显示"可以被远程控制了"，否则按钮为"暂不授权"，可跳过。
+- 本机卡片：`isHostReady` 为 false 时显示"缺少权限，不能被控制"。
+
+### 启动检查
+在 `views/Shell/index.vue` 挂载时执行（Shell 是应用根视图，不放进路由守卫，避免阻塞首屏）：
+
+1. 并行调用 `loadDeployStatus` 与 `refreshPermissionStatus`，不串行等待，两个调用都是本机进程内调用，远小于验收要求的 10 秒。
+2. `unsupported`：结束，不显示任何部署与权限界面。
+3. `not-deployed` 或 `bundle-not-installed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`；`bundle-not-installed` 时部署页显示后端文案（请先把 DeskLink 拖进应用程序再打开）并禁用继续。
+4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。
+5. `isReauthRequired` 为 true：打开 `ReauthDialog`"更新后需要重新授权"，文案写明先移除旧的 DeskLink 条目再重新添加并勾选；"去授权"打开屏幕录制设置，"稍后"调用 `acknowledgeReauth` 并关闭；弹窗打开期间窗口重新获得焦点会重新检测，授权恢复后自动关闭。
+6. 查询失败不阻塞界面，错误写入 `deployError` 或 `permissionError`。
+
+## 安装器与卸载器数据源
+### 功能描述
+安装向导与卸载向导经 `@/store` 的动作函数调用 `InstallerDataSource`（`src/types/modules/desk.ts`），入口 `src/services/index.ts` 的 `installerDataSource` 按环境选择实现：
+- Wails 窗口内使用 `services/modules/installer.ts`：原生层在页面导航完成后才注入 `window._wails.environment`，晚于页面脚本，因此 `services/index.ts` 在每次调用与订阅时才选择数据源；environment 已注入则用真实服务，页面由 Wails 原生窗口承载（存在 `chrome.webview` 或 `webkit.messageHandlers.external`）但尚未注入时等待 `wails:runtime-config-ready` 事件，其余情况使用模拟实现。真实服务用 `@wailsio/runtime` 的 `Call.ByName` 调用 `InstallerService`，用 `Events.On` 订阅事件，不生成绑定代码
+- 浏览器开发模式（`make frontend-dev`）使用 `services/modules/mock.ts` 的 `mockInstallerDataSource`，按定时器模拟进度；目录含 fail 时模拟注册服务失败，盘符 Z: 模拟空间不足
+
+服务方法、事件名与载荷见 `docs/modules/installer/overview.md` 的 InstallerService 一节。`@wailsio/runtime` 版本与 Wails v3.1.0 一致（3.1.0）。
+
+### 安装向导
+| 步骤 | 内容 |
+| --- | --- |
+| 欢迎与许可 | GPL-3.0 全文（`GetLicenseText("product")`）、所含组件及各自许可，勾选同意后才能下一步 |
+| 安装位置 | 默认 `C:\Program Files\DeskLink`，可手输或点浏览；显示所需与可用空间，空间不足或目录无效时禁止下一步；创建桌面快捷方式默认勾选；覆盖安装时路径只读并显示旧版本 |
+| 安装进度 | 按 `installer:progress` 显示步骤状态；失败时显示原因与诊断日志路径，可重试或退出 |
+| 完成 | 立即启动 DeskLink 默认勾选，点完成调用 `LaunchDesktop`（普通权限）后退出；启动失败时显示原因并停留 |
+
+### 卸载向导
+| 步骤 | 内容 |
+| --- | --- |
+| 确认 | "保留我的数据（设置、连接记录、配对信息）"默认不勾选；有活动会话时显示"有一个远程会话正在进行，卸载会立即断开它"，勾选确认后才能卸载 |
+| 卸载 | 按 `uninstaller:progress` 显示步骤状态 |
+| 完成 | 列出残留项的项目、原因与手动处理方法，需要重启时提示，保留数据时列出数据目录；前置校验失败时显示原因与日志路径 |
+
+### 访问边界
+访问边界规则见"界面数据源"一节，页面只经 `@/store` 取数据与调用动作。
 
 ## 品牌与设计令牌
 - 主色品牌蓝 `#0168EF`，悬停与按下色见 `src/style/modules/tokens.css`，页面不写颜色值
@@ -106,13 +314,12 @@ main.ts
 Go 入口用 `go:embed` 内嵌 `frontend/dist`，编译前必须先执行 `npm run build`。
 
 ## Moonlight 管理与连接流程
-Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面尚未接入，当前通过 `desklink-connect` 命令实测。
+Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面已经由 DeskService 调用 `connector` 接入（见 `desk-service.md` 的连接时序），无界面的 `desklink-connect` 命令仍可用于真机实测。
 
 ## 后续任务
-- 界面数据源接入 `internal/connector`，用四步进度与失败文案替换模拟的连接过程
-- 用 Wails 原生窗口替换 Shell 中模拟的窗口外框与红绿灯
 - `prototypeState` 改为按业务拆分的界面状态，去掉原型阶段的 `viewState` 等模拟字段
-- 实现调用本机 desk-link 服务的 `DeskDataSource`
+- 清理原型阶段不再使用的 `TaskProgress` 组件与 `installTasks`、`uninstallTasks` 数据
+- 逐项消除"已知缺口"一节列出的模拟字段与后台接口缺口
 - 用 wails3 CLI 生成 `build/` 打包配置，产出 macOS DMG 与 Windows 安装包
 
 ## 测试

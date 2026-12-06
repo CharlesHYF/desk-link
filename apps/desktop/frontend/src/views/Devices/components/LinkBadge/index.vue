@@ -1,7 +1,7 @@
 <!--
-直连或中继状态徽标，模式和延迟变化时带过渡
+设备链路状态徽标，按直连、中继、检测中与离线显示不同颜色与图标
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-06
 -->
 <template>
 	<Transition
@@ -9,31 +9,27 @@
 		mode="out-in"
 	>
 		<ChTag
-			:key="`${mode}-${latencyMs}`"
-			:type="mode === 'direct' ? 'success' : 'warning'"
+			:key="displayText"
+			:type="tagType"
 			class="link-badge"
+			data-testid="link-badge"
 		>
 			<span
 				class="link-badge__icon"
-				v-html="mode === 'direct' ? ICONS.zap : ICONS.relay"
+				v-html="iconMarkup"
 			>
 			</span>
 
 			<span>
-				{{ LINK_MODE_MAP[mode] }}
-			</span>
-
-			<span
-				v-if="latencyMs > 0"
-				class="desk-mono"
-			>
-				{{ latencyMs }} ms
+				{{ displayText }}
 			</span>
 		</ChTag>
 	</Transition>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+
 import { LINK_MODE_MAP } from "@/constants";
 import { ICONS } from "@/utils/icons";
 
@@ -42,10 +38,50 @@ import type { LinkMode } from "@/types";
 interface LinkBadgeProps {
 	mode: LinkMode;
 	latencyMs?: number;
+	text?: string;
+	isOnline?: boolean;
+	isKnown?: boolean;
 }
 
-withDefaults(defineProps<LinkBadgeProps>(), {
+const props = withDefaults(defineProps<LinkBadgeProps>(), {
 	latencyMs: 0,
+	text: "",
+	isOnline: true,
+	isKnown: true,
+});
+
+const displayText = computed(() => {
+	if (props.text !== "") {
+		return props.text;
+	}
+
+	if (props.latencyMs > 0) {
+		return `${LINK_MODE_MAP[props.mode]} ${props.latencyMs} ms`;
+	}
+
+	return LINK_MODE_MAP[props.mode];
+});
+
+const isPending = computed(() => !props.isOnline || !props.isKnown);
+
+const tagType = computed(() => {
+	if (isPending.value) {
+		return "default";
+	}
+
+	return props.mode === "direct" ? "success" : "warning";
+});
+
+const iconMarkup = computed(() => {
+	if (!props.isOnline) {
+		return ICONS.power;
+	}
+
+	if (!props.isKnown) {
+		return ICONS.wifi;
+	}
+
+	return props.mode === "direct" ? ICONS.zap : ICONS.relay;
 });
 </script>
 

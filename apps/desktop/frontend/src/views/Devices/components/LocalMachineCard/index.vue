@@ -1,7 +1,7 @@
 <!--
-本机被控信息卡片：IP、临时连接码、固定密码与允许被控开关
+本机卡片：本机名称与 IP、临时连接码、固定密码与允许被控开关
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<ChCard
@@ -24,7 +24,18 @@
 					<div
 						class="local__name"
 					>
-						本机 · {{ deskData.localMachine.name }}
+						<ChTag
+							type="primary"
+							data-testid="local-tag"
+						>
+							本机
+						</ChTag>
+
+						<span
+							data-testid="local-name"
+						>
+							{{ deskData.localMachine.name }}
+						</span>
 					</div>
 
 					<div
@@ -51,7 +62,7 @@
 						<span
 							class="desk-mono"
 						>
-							{{ prototypeState.isSignedIn ? deskData.localMachine.tailnetIp : "未登录" }}
+							{{ tailnetIpText }}
 						</span>
 					</div>
 				</div>
@@ -153,18 +164,43 @@
 						</ChButton>
 					</ChTooltip>
 				</div>
+
+				<ChAlert
+					v-if="prototypeState.isConnectCodeSuspended"
+					type="warning"
+					title="连接码连接已暂停"
+					data-testid="code-suspended"
+				>
+					短时间内输错次数过多，已自动刷新连接码。
+					<ChButton
+						size="sm"
+						variant="secondary"
+						data-action="resume-code"
+						@click="resumeCode"
+					>
+						恢复连接
+					</ChButton>
+				</ChAlert>
 			</div>
 
 			<div
 				class="local__controls"
 			>
 				<ChSwitch
-					v-model="prototypeState.isAllowRemote"
+					:model-value="prototypeState.isAllowRemote"
 					data-testid="allow-remote"
-					@change="announceAllowRemote"
+					@change="changeAllowRemote"
 				>
-					允许本机被远程控制
+					允许被远程控制
 				</ChSwitch>
+
+				<ChTag
+					v-if="!isHostReady"
+					type="warning"
+					data-testid="host-permission-missing"
+				>
+					缺少权限，不能被控制
+				</ChTag>
 
 				<div
 					class="local__password"
@@ -218,7 +254,7 @@
 					label="新密码"
 					type="password"
 					show-password
-					placeholder="至少 8 位，包含字母和数字"
+					placeholder="8 到 64 位，包含字母和数字"
 					:error="passwordError"
 				/>
 
@@ -264,10 +300,19 @@
 import { computed, ref } from "vue";
 
 import { toast } from "@/components";
-import { deskData, prototypeState, regenerateConnectCode } from "@/store";
+import {
+	clearFixedPassword,
+	deskData,
+	isHostReady,
+	prototypeState,
+	refreshConnectCode,
+	resumeConnectCode,
+	saveFixedPassword,
+	setRemoteControlAllowed,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
 
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,64}$/;
 
 const refreshTurns = ref(0);
 
@@ -285,12 +330,45 @@ const confirmError = ref("");
 
 const codeDigits = computed(() => prototypeState.connectCode.split(""));
 
+const tailnetIpText = computed(() => {
+	if (!prototypeState.isSignedIn) {
+		return "未登录";
+	}
+
+	return deskData.localMachine.tailnetIp === "" ? "获取中" : deskData.localMachine.tailnetIp;
+});
+
 /**
  * 手动刷新临时连接码
  */
-function refreshCode(): void {
-	regenerateConnectCode();
-	refreshTurns.value++;
+async function refreshCode(): Promise<void> {
+	try {
+		await refreshConnectCode();
+		refreshTurns.value++;
+	} catch (error) {
+		toast.error(readErrorText(error, "刷新连接码失败"));
+	}
+}
+
+/**
+ * 恢复被暂停的连接码连接
+ */
+async function resumeCode(): Promise<void> {
+	try {
+		await resumeConnectCode();
+		toast.success("已恢复连接码连接");
+	} catch (error) {
+		toast.error(readErrorText(error, "恢复失败"));
+	}
+}
+
+/**
+ * 读取错误对象中的文案，没有时使用默认文案
+ * @param error 捕获到的错误
+ * @param fallbackText 默认文案
+ */
+function readErrorText(error: unknown, fallbackText: string): string {
+	return error instanceof Error ? error.message : fallbackText;
 }
 
 /**
@@ -308,10 +386,20 @@ function copyCode(): void {
 }
 
 /**
- * 提示允许被控开关的结果
+ * 保存允许被控开关，失败时由 store 回滚开关并在此提示原因
  * @param isAllowed 是否允许
  */
-function announceAllowRemote(isAllowed: boolean): void {
+async function changeAllowRemote(isAllowed: boolean): Promise<void> {
+	try {
+		await setRemoteControlAllowed(isAllowed);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+
+		toast.error(`设置失败：${reason}`);
+
+		return;
+	}
+
 	if (isAllowed) {
 		toast.success("已允许本机被远程控制");
 	} else {
@@ -333,26 +421,34 @@ function openPasswordDialog(): void {
 /**
  * 清除固定密码
  */
-function clearPassword(): void {
-	prototypeState.hasFixedPassword = false;
-	isPasswordOpen.value = false;
-	toast.info("已清除固定密码，只能使用临时连接码连接");
+async function clearPassword(): Promise<void> {
+	try {
+		await clearFixedPassword();
+		isPasswordOpen.value = false;
+		toast.info("已清除固定密码，只能使用临时连接码连接");
+	} catch (error) {
+		toast.error(readErrorText(error, "清除固定密码失败"));
+	}
 }
 
 /**
  * 校验并保存固定密码
  */
-function savePassword(): void {
-	passwordError.value = PASSWORD_PATTERN.test(passwordInput.value) ? "" : "至少 8 位，需同时包含字母和数字";
+async function savePassword(): Promise<void> {
+	passwordError.value = PASSWORD_PATTERN.test(passwordInput.value) ? "" : "8 到 64 位，需同时包含字母和数字";
 	confirmError.value = passwordInput.value === passwordConfirm.value ? "" : "两次输入不一致";
 
 	if (passwordError.value || confirmError.value) {
 		return;
 	}
 
-	prototypeState.hasFixedPassword = true;
-	isPasswordOpen.value = false;
-	toast.success("固定密码已保存");
+	try {
+		await saveFixedPassword(passwordInput.value);
+		isPasswordOpen.value = false;
+		toast.success("固定密码已保存");
+	} catch (error) {
+		passwordError.value = readErrorText(error, "保存固定密码失败");
+	}
 }
 </script>
 
@@ -388,6 +484,9 @@ function savePassword(): void {
 }
 
 .local__name {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	font-size: 15px;
 	font-weight: 600;
 }

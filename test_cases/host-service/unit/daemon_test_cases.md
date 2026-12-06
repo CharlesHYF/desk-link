@@ -31,3 +31,10 @@
 | HS-025 | P1 | 关闭串流失败只记录日志 | CloseApp 返回错误；Sunshine 尚未启动 | HandleSessionEnd | 不 panic，日志含"关闭 Sunshine 串流失败"或"Sunshine 不可用" | 与预计一致 | Pass | TestHandleSessionEndLogsFailureWithoutPanic |
 | HS-026 | P1 | 证书指纹读取失败 | Sunshine 没有运行；证书文件不存在；文件不含 CERTIFICATE | GetCertificateFingerprint | 均返回错误 | 与预计一致 | Pass | TestGetCertificateFingerprintReportsErrors |
 | HS-027 | P1 | 未配置二进制时串流为空操作 | SunshineBinaryPath 为空 | Start、HandleTailnetEvent、Stop | 无任何调用，配对提交器与证书来源为 nil | 与预计一致 | Pass | TestHostStreamIsInertWithoutSunshineBinary |
+| HS-028 | P0 | 应用包监视随服务启动并随 ctx 退出 | 注入假 AppWatch，阻塞到 ctx 取消 | 启动 Run 后取消 ctx | AppWatch.Run 被调用一次，取消后 Run 等待其退出再返回 nil | 与预计一致 | Pass | TestRunStartsAppWatchAndWaitsForItToExit |
+| HS-029 | P0 | 应用包监视出错不拖垮服务 | 假 AppWatch.Run 立即返回错误 | 启动 Run | 100 毫秒内 Run 不退出，日志含"应用包监视异常退出，服务继续运行"，取消后返回 nil 且节点被停止 | 与预计一致 | Pass | TestRunKeepsRunningWhenAppWatchFails |
+| HS-030 | P1 | 未注入监视时不启动 | Options.AppWatch 为 nil | 启动并取消 Run | 服务正常启动与退出 | 与预计一致 | Pass | TestRunWithoutAppWatchStartsNothing |
+| HS-031 | P0 | 设置 DESKLINK_DATA_DIR 时不监视 | 设置 DESKLINK_DATA_DIR | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDataDirOverride |
+| HS-032 | P0 | DESKLINK_DISABLE_APPWATCH=1 时不监视 | 设置该环境变量为 1 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDisableEnv |
+| HS-033 | P1 | 当前程序不是已部署服务程序时不监视 | 未设置两个环境变量，测试程序不在 HelperBinary 路径 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath |
+| HS-034 | P0 | 创建监视的系统与路径条件 | 临时目录布局 | createAppWatch 传入 darwin 与 HelperBinary、windows、linux、应用包内路径 | 仅 darwin 且路径等于 HelperBinary 时返回非 nil | 与预计一致 | Pass | TestCreateAppWatchRequiresDarwinAndHelperPath |

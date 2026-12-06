@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构（界面 -> desk-link 服务）、3.3 账号与设备列表、3.7 允许被远程控制
 
 ## 当前状态
-接口、服务端、客户端与鉴权已实现。桌面应用尚未接入客户端（属于桌面端任务），接入时只需读取发现文件并调用 `localapi.NewClient`。
+接口、服务端、客户端与鉴权已实现。桌面应用已经由 `apps/desktop/internal/deskservice` 接入客户端：DeskService 读取发现文件、调用 `localapi.NewClient` 与 `localapi.NewConnectionClient`，界面经 Wails 绑定使用，见 `docs/modules/desktop/desk-service.md`。
 
 ## 总览
 ```ascii
@@ -74,6 +74,17 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话；没有会话时返回 `NotFound` |
 | ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
 
+| GetConnectCodeInfo | 一元 | 无 | temporary_code、has_fixed_password、is_confirm_required、is_suspended、lan_ips | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地、100.64.0.0/10 与 fd7a:115c:a1e0::/48 地址，按私网 IPv4（192.168、10、172.16）、其他 IPv4、ULA、其他 IPv6 排序，界面只取第一个 |
+| RefreshConnectCode | 一元 | 无 | temporary_code | 手动刷新临时连接码 |
+| SetFixedPassword | 一元 | password | 空 | 设置或修改固定密码，不满足 8 到 64 位且含字母与数字时返回 `InvalidArgument` |
+| ClearFixedPassword | 一元 | 无 | 空 | 清除固定密码 |
+| SetConnectConfirmRequired | 一元 | is_required | 空 | 设置临时码连接是否需要本机确认 |
+| ResumeConnectCode | 一元 | 无 | 空 | 设备主人手动恢复被全局暂停的连接码连接，并清空输错记录 |
+| WatchConnectRequests | 服务端流 | 无 | request_id、source_host、expires_at_unix_ms、is_resolved、is_state_changed | 先推送等待中的确认请求，之后推送新请求与结束事件；临时码更换、全局暂停与恢复时推送 is_state_changed 为 true 的事件，界面据此重读状态；流在调用方取消时关闭 |
+| RespondConnectRequest | 一元 | request_id、is_allowed | 空 | 提交本机用户的允许或拒绝，请求不存在或已结束返回 `NotFound` |
+
+连接码接口的业务规则见 `docs/modules/host-service/connect-code.md`，未接入连接码管理器时这些方法返回 `Unimplemented`。
+
 NodeStatus 字段：state（NodeState）、auth_url、hostname、dns_name、tailscale_ips、account_login_name、tailnet_name、device_id（本机 Tailscale StableNodeID），未登录时只有 state 与 auth_url 有值。
 ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与 `ConnectionService` 的 `device_id` 对应，界面用它发起连接。两个字段均为只增不改的新增字段，旧客户端读到空字符串。LinkKind 取值 DIRECT、RELAY、PEER_RELAY、OFFLINE，UNSPECIFIED 表示暂时无法判断。
 
@@ -82,6 +93,7 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 | --- | --- | --- |
 | `Unavailable` | tailnet 节点未启动 | 界面显示服务启动中并重试 |
 | `NotFound` | `EndActiveSession` 时没有进行中的会话（含已因租约到期回收） | 界面刷新状态，不报错 |
+| `InvalidArgument` | `SetFixedPassword` 的密码不满足格式 | 界面在密码框下显示原因 |
 | `Internal` | 节点操作失败（控制服务器不可达、状态存储异常），或被控开关文件写入失败 | 界面显示"无法连接 Tailscale 服务器"或"设置保存失败" |
 
 `SetRemoteControlAllowed` 先把开关写入数据目录下的 `remote-control.json`（原子替换，权限 0600），写入成功后才更新内存并推送 `WatchHostInfo`；写入失败返回 `Internal`，开关保持原值。服务重启后读取该文件恢复开关，文件不存在时默认开启，内容损坏时服务启动失败并提示删除或修复该文件，不静默恢复为开启。
@@ -104,4 +116,4 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 | 连接客户端 | `func NewConnectionClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.ConnectionServiceClient`，自动携带令牌，与 LocalService 共用同一个监听端口与令牌，接口见 `connection-api.md` |
 
 ## 测试
-测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。
+测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。
