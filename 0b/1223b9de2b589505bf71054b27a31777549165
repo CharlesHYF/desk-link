@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-1",
+ "verified_sha": "0b1223b9de2b589505bf71054b27a31777549165",
+ "base_sha": "d785529a2151301d1aff9a262a66023a81aee6ec",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:327aca16-a962-4e3e-b8a1-1242535f10f5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R2-1:0b1223b9de2b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9ba4e04dc7b54c11bc4f8a08c47d555b6adff323beab4205033544245cc7c80f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1092205491/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d785529a2151301d1aff9a262a66023a81aee6ec..0b1223b9de2b589505bf71054b27a31777549165 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0dca2060aa816c36b172bbb3c45f8fab635f23e0e4df16c920a71c3fb10b5889",
+   "output_tail": " apps/desktop/frontend/tests/store/desk.test.ts     |  17 ++++\n apps/desktop/internal/connector/connector.go       |  19 ++--\n apps/desktop/internal/connector/connector_test.go  | 100 +++++++++++++------\n apps/desktop/internal/deskservice/connect.go       |  54 +++++-----\n apps/desktop/internal/deskservice/connect_test.go  | 110 +++++++++++++--------\n docs/modules/desktop/desk-service.md               |   7 +-\n .../connect_failure_device_name_test_cases.md      |  30 ++++++\n 12 files changed, 254 insertions(+), 108 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e7e285dbc33517c15f2ca6b384eb410f06f70d254cae13cfc14deab2187fbe80",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1140276145/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9c19e5c04b58a03195245d799ee0ec341428c8e4bf14ecc6000228d2f1823ec5",
+   "output_tail": "--- PASS: TestConnectFailureMessageFallsBackToDeviceIDWhenNameEmpty (0.00s)\n=== RUN   TestConnectActiveConnectionPrefersResponseDeviceName\n--- PASS: TestConnectActiveConnectionPrefersResponseDeviceName (0.00s)\n=== RUN   TestConnectActiveConnectionFallsBackToRequestedDeviceName\n--- PASS: TestConnectActiveConnectionFallsBackToRequestedDeviceName (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.420s\n"
+  },
+  {
+   "cmd": "grep -rn \"ConnectDevice\\|connectDevice\" docs",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e938c058ac15ab8ed875232e2f920e06d8b362bc963ee76d395f21cf267b3ca6",
+   "output_tail": "docs/modules/host-service/connection.md:27:- 同一设备的 ConnectDevice 与 EndConnection 由设备级锁串行，不同设备互不阻塞；PairDevice 不持有设备锁，所以等待配对期间仍可 EndConnection。\ndocs/modules/host-service/connection.md:34:| 关闭 | `func (service *Service) Close(ctx context.Context)`，结束全部连接并拒绝后续 ConnectDevice，daemon 退出时调用 |\ndocs/modules/host-service/connection.md:49:## ConnectDevice\ndocs/modules/host-service/connection.md:109:把 ConnectDevice 生成的 PIN 交给被控端，被控端代为提交给 Sunshine，成功后记录该设备已配对。\ndocs/modules/host-service/connection.md:125:6. `is_paired` 在被控端接受 PIN 后即写入，此时控制端的 Moonlight 配对可能尚未成功；Moonlight 配对失败、超时或调用方取消时，控制端 `Connector` 先调用 `ForgetPairing` 把记录回滚为 false，再调用 `EndConnection`，否则下次 `ConnectDevice` 会因 `is_paired=true` 跳过配对而无法串流。\ndocs/modules/host-service/connection.md:179:控制端一次完整连接涉及 ConnectDevice、PairDevice、心跳与 EndConnection，下图按时间从上到下，PairDevice 与 Moonlight `pair` 命令的并发由桌面端 `Connector` 负责（见 docs/modules/desktop/moonlight.md）。\ndocs/modules/host-service/connection.md:184:    | ConnectDevice    |                         |                        |\ndocs/decisions.md:112:**影响**：列表里可能出现不能被控制的对端，点连接时由 `ConnectDevice` 返回 `peer-offline` 等失败原因；host-service 后续在 `PeerLink` 增加这些字段（只增不改）后，界面再过滤并显示状态。"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "be5b589e05ae87ac5c6425c5ee4735a8d58f8ed38392bbed29deeb7c9a7d9f0f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-962545186/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 141,
+   "description": "connector 包的模块文档仍写着修复前的行为。第 141 行写 `ConnectDevice` 自身失败时还没有响应，所以这一步的文案里是 `device_id`，这正是本次要修的 Bug。第 93 行的签名也还是 `Connector.Connect(ctx, deviceID, report)`，没写新增的 deviceName 参数。AGENTS.md 第 8 节 Bug 修复一档要求文档与实现不符时回改，验证步骤 7 也要求同步受影响的模块文档。该文件不在允许修改范围内，编排方需要把它加进范围，再更新第 93 行签名和第 141 行文案来源（Connect 传入的设备名，为空时退回 device_id）。",
+   "evidence": "命令 grep -n \"Connect(\" docs/modules/desktop/*.md 输出 `docs/modules/desktop/moonlight.md:93:Connector.Connect(ctx, deviceID, report)`；moonlight.md:141 原文：ConnectDevice 自身失败时还没有响应，所以这一步的文案里是 device_id。实现见 apps/desktop/internal/connector/connector.go:133-144，现在 abort 用的是传入的 deviceName。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 87,
+   "description": "前端数据源接口表仍写 `connectDevice({deviceId})`，ConnectDeviceReqVO 已经新增 deviceName 字段。overview.md 在共享文件允许范围内，但这次没有同步。",
+   "evidence": "grep 输出 `docs/modules/desktop/overview.md:87:| 连接 | connectDevice({deviceId})、cancelConnect()、endConnection() |`；apps/desktop/frontend/src/types/modules/desk.ts:301-304 已有 deviceName: string。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 133,
+   "description": "子任务说明要求签名为 Connect(ctx, deviceID, deviceName string, report)，实现把参数命名为 requestedName，函数内另用局部变量 deviceName。行为符合要求，只是参数名与方案不一致。",
+   "evidence": "git diff 中 `func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter)`"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 238,
+   "description": "连接在 ConnectDevice 成功之后失败（例如 PairDevice 失败）时，ConnectError.Message 用的是服务端响应里的设备名，而 ConnectFinishedEvent.DeviceName 填的是界面传入的 attempt.deviceName。两边名称不一致时，同一事件的 message 和 deviceName 会显示不同的设备名。方案没有规定这种情况，不影响本次验收点。",
+   "evidence": "connect.go:236-242 的 DeviceName 为 attempt.deviceName、Message 为 connectError.Message；connector.go:148-150 在响应带名称时会覆盖 deviceName。"
+  }
+ ],
+ "created_at": "2026-12-06T19:42:58Z"
+}
