@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "fcc820b2ccc17c7cae571cd502f4c438b8e1318e",
+ "base_sha": "7fe0cf6c074f86343adf47707b48f626621425bd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:ca7e5748-4bcc-4c96-bbe2-a43d9323a307",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:updater:T1:de1e86c409e3"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ca950cfbe9f7cb1e9ce40e7669ef412801c95dfe04366a4a20ecbf4135c8fe25",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3916169328/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local 2>&1 | tail -60",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "51c7e41dc0a609c0de72fa74d074b29a2c71107963983c19814d12b63b9473c4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781822687/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py > /tmp/probe_out.txt 2>&1; echo \"exit=$?\"; grep -E \"^(--- |ok|FAIL|PASS)\" /tmp/probe_out.txt",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "308fdc400fb6c858cfcb2d30bb400800f7f7315956705195a055598399f6f58e",
+   "output_tail": "--- PASS: TestProbeShellReplacesBundleAndResumesWatch (0.42s)\n--- PASS: TestProbeShellResumesWatchWhenCopyFails (0.39s)\n--- PASS: TestProbeRealOsascriptCancelMapsToErrInstallCanceled (0.04s)\n--- PASS: TestProbeChecksumMismatchThenNetworkErrorKeepsRetry (0.01s)\n--- PASS: TestProbeInstallFailureLeavesInstallResultAndPendingCleared (0.01s)\n--- PASS: TestProbeReconcileFailureSurvivesFirstCheck (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t2.292s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 44,
+   "description": "创建更新服务失败时整个桌面应用会 os.Exit(1)。更新是附属功能，现在 Windows 上 ProgramData 为空，或 macOS 解析应用包路径返回非 ErrBundleNotFound 错误时，DeskLink 会直接起不来；合并前应用不受这些条件影响。建议改成记日志后不注册更新服务，或注册一个只返回错误的空实现。",
+   "evidence": "main.go 新增 `updateService, err := update.NewDefaultService(bridge, bridge.Quit); if err != nil { logger.Error(...); os.Exit(1) }`；wiring.go getDataDir 在 ProgramData 为空时返回错误，newInstaller 在 resolveErr 不是 setup.ErrBundleNotFound 时返回错误"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/wiring.go",
+   "line": 54,
+   "description": "会话探测出错时按没有会话处理。macOS 上发现文件 local-api.json 只对 admin 组开放读取，标准用户读不到，探测会一直报错；被控端会话进行中也会直接安装，会话随之中断，违背 PRD 3.11 的会话中推迟安装。决定 22 的前提是服务不可达等于没有会话，但读不到发现文件不等于服务不可达。",
+   "evidence": "packages/core/updater/updater.go:425-433 在 HasActiveSession 出错时置 isActive=false；apps/host-service/internal/daemon/options.go:139-147 在 macOS 上把发现文件开放给 macOSLocalAPIGroup（admin），其余用户无读权限"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 70,
+   "description": "Wails 服务和前端都没有暴露 DismissInstallResult。设置页会在本次运行期间一直显示启动时核对出的 installResultMessage，用户无法关闭；Go 侧的 DismissInstallResult 只有测试在调用。",
+   "evidence": "service.go 只绑定 GetUpdateStatus/CheckUpdate/StartUpdate/SetAutoCheck；在 apps/desktop/frontend/src 中 grep Dismiss 无结果；UpdateSection/index.vue:210-216 在没有检查错误时展示 installResultMessage"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/updater/windows_installer.go",
+   "line": 27,
+   "description": "两个平台取消授权的处理不一致。macOS 取消授权回到 available 并提示已取消；Windows 用户在 UAC 中点取消时，安装器以非 0 退出，进入 failed，并提示'更新安装失败，当前版本继续运行，请到 Releases 手动下载'，文案误导。",
+   "evidence": "apps/installer/cmd/desklink-setup/main.go relaunchElevated 在 ErrAccessDenied 时返回 exitCodeFailure；WindowsInstaller.Install 把任何非 0 退出包装成普通错误，updater.go:484-493 只对 ErrInstallCanceled 回到 StateAvailable"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 151,
+   "description": "决定 22 的代价写着'前端更新界面尚未接入真实服务'，但本 PR 已经接入真实服务（services/modules/update.ts、store/modules/update.ts 与 docs/modules/desktop/update.md 的前端接入一节），文档与实现不一致。",
+   "evidence": "docs/decisions.md:151 '前端更新界面尚未接入真实服务'；docs/modules/desktop/update.md:24-25 描述 updateDataSource 已接入 Wails 绑定与 update:status 事件"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/update/service.go",
+   "line": 31,
+   "description": "控制端会话计数 Service.Sessions.Begin 没有调用方，本机作为控制端时不会推迟安装。PRD 3.11 要求本机是控制端或被控端都推迟。模块文档与决定 22 已标为已知缺口（控制端界面尚未接入），这里记录为后续必须补上的接入点。",
+   "evidence": "在 apps/packages 中 grep '.Begin()' 无非测试调用；docs/modules/desktop/update.md:36 '控制端连接流程尚未接入桌面界面，Service.Sessions.Begin 暂无调用方'"
+  }
+ ],
+ "created_at": "2026-12-06T21:39:37Z"
+}
