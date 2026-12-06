@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "4a5fde6e19922b53d7d2474c5a3d2f424a50cd10",
+ "base_sha": "1704708bef6e50d9ab4c627428c1630bf3be187d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:47b968ba-f0e0-4b47-bb38-11052774fdb6",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:T1:4a5fde6e1992",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "fdb6a2ebb458ef1ebf706194b1f9044b48f2252ed179df84822b0f2503d32ca8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3852258986/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c9e978ae01ea3a236eb2d5d6107139bbdc2bf6b2472744341c7d211f2507fde5",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1589160378/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cp verify_probe/probe_verify_test.go apps/desktop/internal/deskservice/zz_probe_verify_test.go && (cd apps/desktop && go test ./internal/deskservice/ -run TestProbe -v -count=1); rc=$?; rm -f apps/desktop/internal/deskservice/zz_probe_verify_test.go; exit $rc",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=5 ./internal/deskservice/ ./cmd/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fa8865726cb8198cac65996c4f28f839cce5bf20db155479aa5b9791f26441c6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2604789032/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/deskservice/client.go",
+   "line": 145,
+   "description": "isRetryable 把所有 connect.CodeUnavailable 都当作可重试错误，方案只允许 CodeUnauthenticated 或连接被拒绝。host-service 在 tailnet 节点未启动时也返回 CodeUnavailable（apps/host-service/internal/localservice/service.go:229-231 convertNodeError），GetLocalStatus/Login/Logout 会因此重读发现文件、重复调用，最后返回 '未连接到 DeskLink 后台服务，请确认服务已启动'。服务其实在运行，用户看到的提示是错的。模块文档 docs/modules/desktop/desk-service.md 重试表同样写了 Unavailable，与方案不一致。修复时注意 Windows 上 syscall.ECONNREFUSED 是自定义 Errno（zerrors_windows.go:174），对不上 WSAECONNREFUSED，应改为判断拨号失败（*net.OpError Op==dial）",
+   "evidence": "探测测试 TestProbeNodeNotStartedUnavailableIsReportedAsServiceDown（verify_probe/probe_verify_test.go）失败：discoveryReads=2 statusCalls=2 err=未连接到 DeskLink 后台服务，请确认服务已启动"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 94,
+   "description": "CancelConnect 先在 attempt.mutex 内检查 isConnecting，释放锁后再调用 attempt.stop() 重新加锁，两步之间 runConnect 可能写入 active 并推送成功事件，随后 stop() 又结束会话并推送 cancelled，界面会依次收到成功、cancelled、session-ended。另外取消事件 stage 固定为 network，没有反映实际步骤",
+   "evidence": "代码审读：connect.go:94-102 检查与 stop 分两次加锁；connect.go:185-203 runConnect 在 isCancelled 为 false 时推送成功事件"
+  }
+ ],
+ "created_at": "2026-12-06T11:25:37Z"
+}
