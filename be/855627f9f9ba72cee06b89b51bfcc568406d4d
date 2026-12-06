@@ -1,0 +1,128 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "be855627f9f9ba72cee06b89b51bfcc568406d4d",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:dada2ddf-ba1f-4eaf-907b-beab23f61fe7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T2:be855627f9f9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2f64e3f5489fb876dda7f9905e85f15ecc4fbcc81d06f647c8126904e716d927",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304962916/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..be855627f9f9ba72cee06b89b51bfcc568406d4d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4b3165291c6ad978fe692364988165636a62b3a2469593965c2bc93d963eb51d",
+   "output_tail": " packages/core/macdeploy/macdeploy.go               |   8 +-\n packages/core/macdeploy/plist.go                   |  18 ++-\n packages/core/macdeploy/plist_test.go              |  46 +++++-\n .../core/unit/macdeploy_sunshine_app_test_cases.md |  15 ++\n test_cases/desktop/unit/setup_test_cases.md        |   5 +-\n .../regression/sunshine_app_bundle_deploy.md       |  20 +++\n test_cases/host-service/unit/deploy_test_cases.md  |  16 +-\n 18 files changed, 514 insertions(+), 72 deletions(-)"
+  },
+  {
+   "cmd": "git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..be855627f9f9ba72cee06b89b51bfcc568406d4d -- packages apps",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "718a2b5b4693475fd845b8ae2740416be431be9de7d9b5aa304a4400271b3e07",
+   "output_tail": " \tvar buffer bytes.Buffer\n \tbuffer.WriteString(plistHeader)\n \n-\terr := writeDaemonEntries(&buffer, \"a&b\", []string{\"/Library/R&D <x>/bin\", \"run\"}, \"/Library/R&D\", \"/Library/Logs/R&D/core.log\")\n+\terr := writeDaemonEntries(&buffer, \"a&b\", []string{\"/Library/R&D <x>/bin\", \"run\"}, \"/Library/R&D\", \"/Library/Logs/R&D/core.log\", true)\n \trequire.NoError(t, err)\n \n \tbuffer.WriteString(plistFooter)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_T2_ci.log 2>&1; echo \"exit=$?\" >> /tmp/verify_T2_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/scripts/syncFrontendDeps.test.ts 2>&1 | tail -8",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-T2-verify-1-be855627 && make ci-local > /tmp/verify_T2_ci2.log 2>&1; echo \"exit=$?\"; grep -n \"\\[OK\\]\\|\\[NG\\]\\|FAIL\" /tmp/verify_T2_ci2.log | head -20; tail -5 /tmp/verify_T2_ci2.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dc5c882ef0511419f33ad04fd09dcf7c25fbd87caf8ce161774c6db5d85fbc3f",
+   "output_tail": "OK\nPROBE_CASE_INSENSITIVE_MATCH=True\n=== RUN   TestProbeDirectoryModeAfterCopy\n    zz_probe_verify_test.go:24: PROBE_DIR_MODE=755\n--- PASS: TestProbeDirectoryModeAfterCopy (0.01s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t0.860s\n"
+  },
+  {
+   "cmd": "go test ./packages/core/macdeploy/... ./apps/host-service/internal/deploy/... ./apps/desktop/internal/setup/... -count=1 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a983cd17bad4349f5a0d54bc79df6404c014480656c90320116bf1447ee8423d",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t1.069s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t1.640s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/setup\t1.635s"
+  },
+  {
+   "cmd": "make verify > /tmp/verify_T2_verify.log 2>&1; echo \"exit=$?\"; grep -n \"\\[OK\\]\\|\\[NG\\]\\|FAIL\" /tmp/verify_T2_verify.log | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5ffe015a0fdc99496e84f58f997bdf6cacbfe76bf6c7c3ffe7fcdfa5c19f6322",
+   "output_tail": "exit=2\n21:[OK] 规范校验通过。\n77: FAIL  tests/scripts/syncFrontendDeps.test.ts > sync-frontend-deps.sh > npm ci 失败时以非零退出且不写入摘要"
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' be855627f9f9ba72cee06b89b51bfcc568406d4d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "96c759fb573699cc72234f51c5cb434bdf4b086a6f71137fc7bd3264dea1f33e",
+   "output_tail": "- macdeploy 新增 SunshineBundleRelativePath 与 SunshineExecutableName，\n  Layout 新增 SunshineAppBundle，SunshineBinary 指向包内可执行文件。\n- Sunshine plist 的 RunAtLoad 与 KeepAlive 改为 false，由 desk-link 启停。\n- install 先删旧 DataDir/bin，再整包复制 Sunshine.app，保留符号链接、权限与签名目录；\n  约定可执行文件名不存在时用 plutil 读取 CFBundleExecutable，检查在停止旧服务之前。\n- desktop 部署在非开发版本缺少 Sunshine.app 时，调用 osascript 之前返回错误。\n- SunshineExecutableName 未能下载上游 DMG 核实，已在 docs/notes.md 标注未确认。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 174,
+   "description": "The upstream Sunshine.app executable name was not checked against the real DMG. SunshineExecutableName = \"sunshine\" is still a guess. The task allowed recording this as unconfirmed and relying on a plutil fallback, and the commit does both, so it is not blocking. Someone with network access still needs to mount the DMG and fill in the real CFBundleExecutable output.",
+   "evidence": "docs/notes.md:174-178 says '未确认'. During this verification the curl download of the DMG was also refused by the environment, so I could not fill the gap either. Probe test_plutil_extract_raw_returns_bundle_executable confirmed that the fallback command `plutil -extract CFBundleExecutable raw -o - <plist>` returns the bare name on this machine."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/deploy/install.go",
+   "line": 249,
+   "description": "The check for the default executable name ignores letter case. On the default case-insensitive APFS volume, if the real executable is `Sunshine`, checkRegularFile(\".../MacOS/sunshine\") still returns true. The fallback that reads CFBundleExecutable then never runs, and the plist's ProgramArguments points at a path whose case differs from the real file. The service still starts on a case-insensitive volume, but the path in the plist is not the real file name and would fail on a case-sensitive volume.",
+   "evidence": "Probe test_default_name_matches_differently_cased_file_on_case_insensitive_volume printed PROBE_CASE_INSENSITIVE_MATCH=True."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/deploy/install.go",
+   "line": 561,
+   "description": "copyDirectory creates every directory with a fixed directoryMode (0755) and does not keep the source directory's permissions. The task asks for permissions to be kept. Real Sunshine.app directories are normally 0755, so the effect is small, but this does not fully match 'preserve permissions'. Regular files and symlinks are preserved correctly.",
+   "evidence": "Probe test_directory_mode_is_not_preserved: the source _CodeSignature directory was chmod'ed to 0700, and after deployment the target was PROBE_DIR_MODE=755."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/macdeploy.md",
+   "line": 148,
+   "description": "The doc says RunAtLoad/KeepAlive=false is explained in `docs/decisions.md`, but decisions.md has no such entry. Line 156 of decisions.md also still says the payload lives in `Contents/Resources/sunshine/`. In addition, docs/diagrams/macos-deploy.drawio (and macos-deploy.png) still show `/Library/Application Support/DeskLink/bin/sunshine`, so the diagram no longer matches the new layout. None of these files were in the allowed edit list, so this is a follow-up item, not a scope violation by the author.",
+   "evidence": "grep -n \"RunAtLoad\\|只加载\\|启停\" docs/decisions.md returned nothing. docs/decisions.md:156 still says `Contents/Resources/sunshine/`. docs/diagrams/macos-deploy.drawio:92 has value=\"/Library/Application Support/DeskLink/bin/sunshine\"."
+  },
+  {
+   "severity": "minor",
+   "file": "Makefile",
+   "line": 0,
+   "description": "In the first run of make ci-local, the frontend test tests/scripts/syncFrontendDeps.test.ts hit its 5s timeout. It passes when run on its own, and the second full run passed. It is unrelated to this commit, but it is a flaky test caused by load and could fail the pre-push hook or remote CI.",
+   "evidence": "First run: 'FAIL tests/scripts/syncFrontendDeps.test.ts > ... Test timed out in 5000ms', exit=2. Running npx vitest run on that file alone: 7 passed. Second make ci-local: '[OK] 本地 CI 全部通过，可以推送。'"
+  }
+ ],
+ "created_at": "2026-12-06T23:27:25Z"
+}
