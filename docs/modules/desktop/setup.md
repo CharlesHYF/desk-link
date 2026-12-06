@@ -238,7 +238,7 @@ JSON 字段为小驼峰。
 
 ## 开发调试
 - `DESKLINK_HELPER_BINARY`：覆盖 helper 来源，只影响部署时复制的 desk-link 服务程序。
-- 开发构建（版本 `0.0.0-dev`）部署时自动追加 `--allow-missing-sunshine`，Sunshine 分支尚未接入时也能完成部署。
+- 开发构建指版本恰好为 `0.0.0-dev` 的构建，部署时自动追加 `--allow-missing-sunshine`，Sunshine 分支尚未接入时也能完成部署。Makefile 的 `VERSION` 默认取 `git describe`，默认版本的 `make` 产物不会追加该参数；构建开发包须执行 `make build-desktop VERSION=0.0.0-dev`，或不带 ldflags 直接 `go build`。
 - 部署必须在 `.app` 内运行；`make run-desktop` 直接运行裸二进制时只能查询状态。
 
 ## 已知限制

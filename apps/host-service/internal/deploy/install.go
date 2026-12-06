@@ -141,7 +141,7 @@ func Install(ctx context.Context, options InstallOptions) error {
 		return err
 	}
 
-	err = current.recordInstall()
+	err = current.recordInstall(hasSunshine)
 	if err != nil {
 		return err
 	}
@@ -385,14 +385,15 @@ func (current *installer) writePlists(hasSunshine bool) error {
 	return nil
 }
 
-// recordInstall 写入安装记录并删除遗留的暂停标记。
-func (current *installer) recordInstall() error {
+// recordInstall 写入安装记录并删除遗留的暂停标记，没有 Sunshine 时标记为已跳过。
+func (current *installer) recordInstall(hasSunshine bool) error {
 	layout := current.options.Layout
 
 	err := macdeploy.WriteInstallRecord(layout, macdeploy.InstallRecord{
-		AppBundlePath: current.options.AppBundlePath,
-		Version:       version.Get(),
-		InstalledAt:   current.now(),
+		AppBundlePath:     current.options.AppBundlePath,
+		Version:           version.Get(),
+		InstalledAt:       current.now(),
+		IsSunshineSkipped: !hasSunshine,
 	})
 	if err != nil {
 		return fmt.Errorf("部署失败: 写入安装记录失败: %w", err)
