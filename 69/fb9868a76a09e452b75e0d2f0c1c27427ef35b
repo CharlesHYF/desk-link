@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "69fb9868a76a09e452b75e0d2f0c1c27427ef35b",
+ "base_sha": "482ab04acba67d799d50e8bbff9ccf4004b1d17f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f316431d-6708-4aaf-b6a1-0a42c4ef5263",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:T5:69fb9868a76a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "147bdf6b63fa21b60a45dc6dae71dcd282d4c035b43015b783394025218d6066",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632568507/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 482ab04acba67d799d50e8bbff9ccf4004b1d17f..69fb9868a76a09e452b75e0d2f0c1c27427ef35b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1e69a550f5d29a13e8bf21f9d002a522b1c6e5276322ad1a1b12b9a848843a2a",
+   "output_tail": " apps/desktop/frontend/src/views/Shell/index.vue    |  49 +-\n apps/desktop/frontend/tests/services/wails.test.ts | 266 +++++++++\n apps/desktop/frontend/tests/store/setup.test.ts    | 272 +++++++++\n .../frontend/tests/views/onboarding.test.ts        | 658 +++++++++++++++++++++\n docs/modules/desktop/overview.md                   |  62 +-\n docs/notes.md                                      |  16 +\n test_cases/desktop/unit/frontend_test_cases.md     |  19 +\n 24 files changed, 2368 insertions(+), 225 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c48cf21de72b57da034298768287e570401eb6d955cee8a9609071b368656074",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3314600236/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8a83a0dc8a26e10158815b3b798809ef227ae6d1a47d0c3038213b452723acbd",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 291,
+   "description": "启动检查用 Promise.all 同时等 loadDeployStatus 和 refreshPermissionStatus，两个都返回后才判断 isReauthRequired。因此 GetDeployStatus 变慢时（它要启动子进程执行 helper version 和两次 launchctl print，Go 侧没有超时），重新授权弹窗会跟着推迟，验收 5 要求的'启动 10 秒内弹出'就会被部署状态查询拖住。overview.md 写的'两个调用都是本机进程内调用'也不准确，GetDeployStatus 实际会启动子进程。建议改成权限结果一返回就单独判断并打开 ReauthDialog。",
+   "evidence": "verify_probe/probe_verify.test.ts P4：getDeployStatus 12 秒后才返回，getPermissionStatus 立即返回 isReauthRequired=true，输出 'P4 reauthOpenAt10s= false reauthOpenAt13s= true'；macdeploy/status.go:63,75 用 runner.Run 执行外部命令，grep 没有找到 Timeout/WithTimeout"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 296,
+   "description": "启动检查只处理 unsupported、not-deployed、outdated/stopped 三类状态。应用在 DMG 中或在 AppTranslocation 下运行时，GetDeployStatus 返回 bundle-not-installed，界面停在设备页，既不弹窗也不显示后端 message。部署页虽然实现了 bundle-not-installed 提示，但正常启动流程走不到那里。子任务说明第 5 条没有要求处理这个状态，所以只算体验缺口，不违反方案。",
+   "evidence": "probe P1 输出 'P1 route= /devices hintVisible= false dialogs= false false'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 660,
+   "description": "isMacos 用 deployStatus.state !== 'unsupported' 判断平台。macOS 上 getDeployStatus 失败时，deployStatus 停在初始值 unsupported：权限页会显示'Windows 无需额外授权'，部署步骤和去授权按钮都不出现，而本机卡片同时显示缺少权限，两处提示互相矛盾。另外查询失败写进的是 deployError，部署页会把它显示成'部署失败：...'，但此时用户并没有点过部署。",
+   "evidence": "probe P3 输出 'P3 windowsText= true grantButtons= false deployError= 检查路径失败'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 302,
+   "description": "启动时已经在 /onboarding（例如从设备页或安装器按钮进入）而状态为 not-deployed 时，代码不会定位到部署步骤，页面停在欢迎页。子任务第 5 条要求'跳转 /onboarding 并定位到部署步骤'，这种情况下只做到一半。",
+   "evidence": "probe P2 输出 'P2 route= /onboarding showsDeploy= false showsWelcome= true'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Onboarding/index.vue",
+   "line": 80,
+   "description": "模板排版不符合 AGENTS.md 第 5 节'同一父元素下相邻子元素之间空一行'：welcome 的 </section> 与 deploy 的 <section> 之间没有空行（第 80-81 行），permission 与 login 两个 section 之间有两个空行（第 310-311 行）。scripts/check.sh 没有拦截这一项。",
+   "evidence": "grep -n '</section>' -A2 输出：'80: </section>' 下一行紧接 '81- <section'；'309: </section>' 后面 310、311 两行都是空行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/services/wails.test.ts",
+   "line": 67,
+   "description": "用例'存在 WebView 消息通道但尚无 window._wails 时选择 Wails 实现'只断言返回值等于 READY_RESPONSE，没有断言 Call.ByName 以绑定全名被调用。这样即使选错了数据源，只要拿到同样的返回值，用例也会通过，断言偏弱。",
+   "evidence": "阅读测试源码：该 it 块里没有 expect(mocks.callByName)"
+  }
+ ],
+ "created_at": "2026-12-06T06:16:45Z"
+}
