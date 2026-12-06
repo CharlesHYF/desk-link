@@ -90,7 +90,7 @@ PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息
 
 ## 连接流程
 ### 功能描述
-`Connector.Connect(ctx, deviceID, report)` 完成一次连接，`report` 在每步开始时被调用（可为 nil）。步骤对应 PRD 3.4 第 6 条的四步进度。
+`Connector.Connect(ctx, deviceID, requestedName, report)` 完成一次连接，`report` 在每步开始时被调用（可为 nil）。`requestedName` 是界面传入的设备名，为空时使用 `deviceID`。步骤对应 PRD 3.4 第 6 条的四步进度。
 
 | Stage | 进度文案 | 触发时机 |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ Connect
 | --- | --- |
 | `Wait() error` | 等待 Moonlight 退出，然后调用 `EndConnection`；返回进程退出错误与清理错误的合并结果 |
 | `Stop() error` | 终止 Moonlight，然后调用 `EndConnection`，会话结束清理；可重复调用 |
-| `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名，未取得显示名时为设备 ID |
+| `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名；显示名优先取 `ConnectDevice` 响应的设备名，没有时取 `requestedName`，二者都为空时为设备 ID |
 
 `EndConnection` 只调用一次，`Wait` 与 `Stop` 同时调用也不会重复。清理使用独立于调用方 ctx 的 10 秒超时，因为会话结束时调用方的 ctx 可能已经取消。
 
@@ -138,7 +138,7 @@ Connect
 ### 功能描述
 连接失败返回 `*ConnectError{Stage, Reason, Message, Cause}`，`Message` 可直接显示，`Cause` 保留底层错误供诊断，不显示。原因取自 `ConnectDevice` 或 `PairDevice` 错误详情里的 `ConnectFailure`，不解析错误字符串；Moonlight 侧的失败由 `moonlight` 包的错误决定。
 
-`{设备名}` 取 `ConnectDeviceResponse.device_name`，未拿到时用 `device_id`。`ConnectDevice` 自身失败时还没有响应，所以这一步的文案里是 `device_id`。
+`{设备名}` 优先取 `ConnectDeviceResponse.device_name`，未拿到时用 `requestedName`，再为空时用 `device_id`。`ConnectDevice` 自身失败时还没有响应，所以这一步的文案使用 `requestedName`，为空时使用 `device_id`。
 
 ### 文案表
 | Reason | 来源 | Stage | 文案 |
