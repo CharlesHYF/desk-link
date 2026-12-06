@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-1",
+ "verified_sha": "b4333a916ba22fe56c4983575ba52c2bed4daa38",
+ "base_sha": "5cee35910c52560e23100624ea93dd16f3e48917",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:33c1864e-3e69-4d53-8709-ea505d70e217",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:macos-deploy:R2-1:b4333a916ba2",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f3cf41f5062d855ce7bdfbe19c32cea0e8b00fecf5385cf1b0ae6b002f52772f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2898569305/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 5cee35910c52560e23100624ea93dd16f3e48917..b4333a916ba22fe56c4983575ba52c2bed4daa38 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e9cd727c621c5f40d0b2e96a2a68cc4a4d41cc717ba272efcf986d8f1da078d1",
+   "output_tail": " apps/desktop/frontend/src/views/Shell/index.vue         |  7 +++++--\n apps/desktop/frontend/tests/views/onboarding.test.ts    | 17 +++++++++++++++++\n docs/modules/desktop/overview.md                        |  2 +-\n .../desktop/regression/frontend_regression_cases.md     |  7 +++++++\n test_cases/desktop/unit/frontend_test_cases.md          |  2 +-\n 5 files changed, 31 insertions(+), 4 deletions(-)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && git show 5cee359:apps/desktop/frontend/src/views/Shell/index.vue > src/views/Shell/index.vue && npx vitest run tests/views/onboarding.test.ts; git checkout -- src/views/Shell/index.vue",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && git show 5cee359:apps/desktop/frontend/src/views/Shell/index.vue > src/views/Shell/index.vue && npx vitest run tests/views/onboarding.test.ts -t \"outdated 时|isReauthRequired 为 true\"; git checkout -- src/views/Shell/index.vue",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uvx pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "09814e443844e3d892d25cc319d4955aa0e1da95daff63a1886e492db05a7c7a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2499468768/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e1dfcb2a53ab3d646e194364d7d480abbb3be4bc5461c853379d5965e42970d1",
+   "output_tail": "\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/onboarding.test.ts",
+   "line": 515,
+   "description": "新用例里 wrapper.unmount() 写在断言之后，没有放进 try/finally 或 afterEach。断言一失败，挂载的 Shell 和路由状态就残留下来，污染后面的用例：修复前跑这个文件时，原本无关的 outdated 用例和 isReauthRequired 用例也跟着失败，排查时容易误判。describe 里原有用例也是同样写法，所以算已有模式，不影响正确性。",
+   "evidence": "把 Shell/index.vue 换成 5cee359 版本后整文件运行，结果为 'Tests  3 failed | 27 passed (30)'，失败的有 bundle-not-installed、outdated、isReauthRequired 三条；同样用旧版 Shell，只用 -t 跑 outdated 和 isReauthRequired 两条，结果为 'Tests  2 passed | 28 skipped'。"
+  }
+ ],
+ "created_at": "2026-12-06T07:25:46Z"
+}
