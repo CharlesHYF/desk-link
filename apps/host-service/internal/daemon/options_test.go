@@ -1,10 +1,11 @@
 // 服务默认运行配置解析的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package daemon
 
 import (
+	"bytes"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
+	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -155,4 +157,216 @@ func TestCreateAppWatchRequiresDarwinAndHelperPath(t *testing.T) {
 			}
 		})
 	}
+}
+
+// locateFixture 保存定位测试用的布局、存在文件集合、环境变量与日志缓冲。
+type locateFixture struct {
+	layout      macdeploy.Layout
+	existing    map[string]bool
+	logOutput   *bytes.Buffer
+	logger      *slog.Logger
+	environment map[string]string
+}
+
+// newLocateFixture 创建以临时目录为根的部署布局和空的文件集合。
+func newLocateFixture(t *testing.T) *locateFixture {
+	t.Helper()
+
+	layout, err := macdeploy.NewLayout(t.TempDir())
+	require.NoError(t, err)
+
+	logOutput := &bytes.Buffer{}
+
+	return &locateFixture{
+		layout:      layout,
+		existing:    map[string]bool{},
+		logOutput:   logOutput,
+		logger:      slog.New(slog.NewTextHandler(logOutput, nil)),
+		environment: map[string]string{},
+	}
+}
+
+// resolve 以注入的环境变量与文件集合调用 resolveSunshineLaunch。
+func (fixture *locateFixture) resolve(goos string, executablePath string) (sunshineLaunch, error) {
+	return resolveSunshineLaunch(goos, executablePath, func(name string) string {
+		return fixture.environment[name]
+	}, func(path string) bool {
+		return fixture.existing[path]
+	}, fixture.layout, fixture.logger)
+}
+
+func TestResolveSunshineLaunchPrefersEnvironmentOverride(t *testing.T) {
+	fixture := newLocateFixture(t)
+	fixture.environment[SunshineBinaryEnv] = "/opt/sunshine/sunshine"
+	fixture.existing[fixture.layout.SunshineBinary()] = true
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.Equal(t, "/opt/sunshine/sunshine", launch.BinaryPath)
+	assert.Nil(t, launch.ServiceControl, "环境变量覆盖时以子进程启动")
+	assert.Empty(t, launch.ServiceName)
+}
+
+func TestResolveSunshineLaunchUsesServiceModeWhenDarwinDeployed(t *testing.T) {
+	fixture := newLocateFixture(t)
+	fixture.existing[fixture.layout.SunshineBinary()] = true
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.Equal(t, fixture.layout.SunshineBinary(), launch.BinaryPath)
+	assert.NotNil(t, launch.ServiceControl)
+	assert.Equal(t, macdeploy.SunshineLabel, launch.ServiceName)
+}
+
+func TestResolveSunshineLaunchDisablesWhenDarwinDeployedWithoutSunshineApp(t *testing.T) {
+	fixture := newLocateFixture(t)
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.Empty(t, launch.BinaryPath)
+	assert.Nil(t, launch.ServiceControl)
+	assert.Contains(t, fixture.logOutput.String(), fixture.layout.SunshineBinary())
+}
+
+func TestResolveSunshineLaunchUsesSubprocessInsideAppBundle(t *testing.T) {
+	fixture := newLocateFixture(t)
+	appDir := filepath.Join(t.TempDir(), "DeskLink.app")
+	executablePath := filepath.Join(appDir, "Contents", "Resources", "desk-link")
+	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", macdeploy.SunshineExecutableName)
+	fixture.existing[bundledBinary] = true
+
+	launch, err := fixture.resolve("darwin", executablePath)
+
+	require.NoError(t, err)
+	assert.Equal(t, bundledBinary, launch.BinaryPath)
+	assert.Nil(t, launch.ServiceControl, "应用包内直接运行时以子进程启动")
+	assert.Empty(t, launch.ServiceName)
+}
+
+func TestResolveSunshineLaunchIgnoresPathsOutsideAppBundle(t *testing.T) {
+	fixture := newLocateFixture(t)
+	appDir := filepath.Join(t.TempDir(), "DeskLink.app")
+	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", macdeploy.SunshineExecutableName)
+	fixture.existing[bundledBinary] = true
+
+	testCases := []struct {
+		name           string
+		goos           string
+		executablePath string
+	}{
+		{name: "程序名不是 desk-link", goos: "darwin", executablePath: filepath.Join(appDir, "Contents", "Resources", "other")},
+		{name: "不在 Resources 目录", goos: "darwin", executablePath: filepath.Join(appDir, "Contents", "MacOS", "desk-link")},
+		{name: "不在 app 目录内", goos: "darwin", executablePath: filepath.Join(t.TempDir(), "Contents", "Resources", "desk-link")},
+		{name: "linux 不走应用包规则", goos: "linux", executablePath: filepath.Join(appDir, "Contents", "Resources", "desk-link")},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			launch, err := fixture.resolve(testCase.goos, testCase.executablePath)
+
+			require.NoError(t, err)
+			assert.Empty(t, launch.BinaryPath)
+			assert.Nil(t, launch.ServiceControl)
+		})
+	}
+}
+
+func TestResolveSunshineLaunchUsesServiceModeInWindowsInstallDir(t *testing.T) {
+	fixture := newLocateFixture(t)
+	installDir := t.TempDir()
+	sunshineBinary := filepath.Join(installDir, "sunshine", "sunshine.exe")
+	fixture.existing[sunshineBinary] = true
+
+	launch, err := fixture.resolve("windows", filepath.Join(installDir, "desk-link.exe"))
+
+	require.NoError(t, err)
+	assert.Equal(t, sunshineBinary, launch.BinaryPath)
+	assert.NotNil(t, launch.ServiceControl)
+	assert.Equal(t, "desk-link-sunshine", launch.ServiceName)
+}
+
+func TestResolveSunshineLaunchDisablesAndWarnsWhenNothingFound(t *testing.T) {
+	fixture := newLocateFixture(t)
+	installDir := t.TempDir()
+
+	testCases := []struct {
+		name           string
+		goos           string
+		executablePath string
+		checkedPath    string
+	}{
+		{name: "darwin 已部署", goos: "darwin", executablePath: fixture.layout.HelperBinary(), checkedPath: fixture.layout.SunshineBinary()},
+		{name: "windows 安装目录", goos: "windows", executablePath: filepath.Join(installDir, "desk-link.exe"), checkedPath: filepath.Join(installDir, "sunshine", "sunshine.exe")},
+		{name: "linux", goos: "linux", executablePath: "/usr/bin/desk-link", checkedPath: ""},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture.logOutput.Reset()
+
+			launch, err := fixture.resolve(testCase.goos, testCase.executablePath)
+
+			require.NoError(t, err)
+			assert.Empty(t, launch.BinaryPath)
+			assert.Nil(t, launch.ServiceControl)
+			assert.Equal(t, 1, bytes.Count(fixture.logOutput.Bytes(), []byte("level=WARN")), "只记录一条告警")
+			assert.Contains(t, fixture.logOutput.String(), testCase.checkedPath)
+		})
+	}
+}
+
+func TestResolveSunshineLaunchRejectsEmptyExecutablePathWithoutOverride(t *testing.T) {
+	fixture := newLocateFixture(t)
+
+	_, err := fixture.resolve("darwin", "")
+
+	require.Error(t, err)
+}
+
+func TestSunshineConfigDirMatchesDarwinServiceConfigFile(t *testing.T) {
+	layout, err := macdeploy.NewLayout("")
+	require.NoError(t, err)
+
+	dataDir, err := getDataDirForSystem("darwin", func(string) string { return "" })
+	require.NoError(t, err)
+
+	configDir := filepath.Join(dataDir, sunshineDirName)
+	sunshineLayout, err := sunshine.NewLayout(configDir)
+	require.NoError(t, err)
+
+	assert.Equal(t, layout.SunshineConfigDir(), configDir)
+	assert.Equal(t, layout.SunshineConfigFile(), sunshineLayout.ConfigFile(), "服务参数中的 sunshine.conf 必须是 desk-link 写的那个")
+}
+
+func TestSunshineConfigDirMatchesWindowsServiceConfigFile(t *testing.T) {
+	programData := t.TempDir()
+
+	dataDir, err := getDataDirForSystem("windows", func(name string) string {
+		if name == "ProgramData" {
+			return programData
+		}
+
+		return ""
+	})
+	require.NoError(t, err)
+
+	configDir := filepath.Join(dataDir, sunshineDirName)
+	sunshineLayout, err := sunshine.NewLayout(configDir)
+	require.NoError(t, err)
+
+	assert.Equal(t, filepath.Join(programData, "DeskLink", "sunshine"), configDir)
+	assert.Equal(t, filepath.Join(programData, "DeskLink", "sunshine", "sunshine.conf"), sunshineLayout.ConfigFile())
+}
+
+func TestDefaultOptionsKeepsServiceControlNilWithEnvironmentOverride(t *testing.T) {
+	t.Setenv(DataDirEnv, t.TempDir())
+	t.Setenv(SunshineBinaryEnv, "/opt/sunshine/sunshine")
+
+	options, err := DefaultOptions()
+
+	require.NoError(t, err)
+	assert.Nil(t, options.SunshineServiceControl)
 }

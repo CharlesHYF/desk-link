@@ -155,3 +155,6 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 
 ## 测试
 用例见 `test_cases/installer/unit/setup_test_cases.md`，执行命令 `cd apps/installer && go test ./internal/setup -race -v`。
+
+## 与 desk-link 服务的约定
+desk-link 服务在安装目录下按 `<当前程序目录>\sunshine\sunshine.exe` 定位 Sunshine，存在即用 `desk-link-sunshine` 服务模式启动，服务名与本模块的 `ServiceSunshineName` 一致。Sunshine 配置目录固定为 `%ProgramData%\DeskLink\sunshine`，与 `layout.SunshineConfigDir()` 一致，修改任一处需同步另一处，见 docs/modules/host-service/overview.md。

@@ -251,3 +251,6 @@ JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt
 | 情况 | 处理方式 |
 | --- | --- |
 | 标记损坏 | `IsWatchPaused` 返回 false 与错误，调用方记录日志后按未暂停处理 |
+
+## 被 desk-link 服务引用的布局方法
+desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineBinary()`、`SunshinePlist()` 与常量 `SunshineLabel`、`SunshineBundleRelativePath`、`SunshineExecutableName`，规则见 docs/modules/host-service/overview.md。服务模式下 `Layout.SunshineConfigDir()` 必须等于服务数据目录下的 `sunshine`，由 daemon 的单元测试断言。
