@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-1",
+ "verified_sha": "6c436c24c7f9df390c928c2a1454204fa365b4db",
+ "base_sha": "d785529a2151301d1aff9a262a66023a81aee6ec",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:ba75fd16-3135-4213-9c99-554ac63f6329",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R2-1:6c436c24c7f9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b3ec53eb52a07f803c609f380c4e13a31a2c2fa487fb1da7cea9f84de83e7f79",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2344764819/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d785529a2151301d1aff9a262a66023a81aee6ec..6c436c24c7f9df390c928c2a1454204fa365b4db --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0dca2060aa816c36b172bbb3c45f8fab635f23e0e4df16c920a71c3fb10b5889",
+   "output_tail": " apps/desktop/frontend/tests/store/desk.test.ts     |  17 ++++\n apps/desktop/internal/connector/connector.go       |  19 ++--\n apps/desktop/internal/connector/connector_test.go  | 100 +++++++++++++------\n apps/desktop/internal/deskservice/connect.go       |  54 +++++-----\n apps/desktop/internal/deskservice/connect_test.go  | 110 +++++++++++++--------\n docs/modules/desktop/desk-service.md               |   7 +-\n .../connect_failure_device_name_test_cases.md      |  30 ++++++\n 12 files changed, 254 insertions(+), 108 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "049f7d9b140093a15e927673bc50fe5de9e98061e58be902fedcbb5a4cbda60c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-582352259/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d23e0aaf8b6868ad39ced2817ad32524a76d123ff64a74ff09e69ea0ce90c776",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-383042403/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5b793f6d103333a19fbd404f9094cf13c296065152de44c30b9d022a500f8ec3",
+   "output_tail": "--- FAIL: TestConnectDeviceMapsConnectErrors/对端离线 (0.01s)\n--- FAIL: TestConnectDeviceMapsConnectErrors/未开启被控 (0.01s)\n--- FAIL: TestConnectDeviceMapsConnectErrors/账号不一致 (0.01s)\n--- FAIL: TestConnectDeviceMapsConnectErrors/对端忙 (0.01s)\n--- FAIL: TestConnectDeviceMapsConnectErrors/缺少权限 (0.01s)\n--- FAIL: TestConnectDeviceMapsConnectErrors/未指定原因 (0.01s)\n--- FAIL: TestConnectDevicePeerOfflineMessageText (0.01s)\n--- FAIL: TestConnectDeviceUnexpectedErrorUsesUnknownReason (0.01s)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 141,
+   "description": "The connector module doc still describes the old behaviour. Line 141 says that when ConnectDevice itself fails there is no response yet, so the first-step message uses device_id. Line 93 still documents the signature as Connector.Connect(ctx, deviceID, report). After this commit, Connect takes a deviceName parameter and the first-step failure message uses that name, falling back to deviceID only when it is empty. The doc now records the bug as intended behaviour. AGENTS.md section 8 (Bug fix gate) requires docs that disagree with the implementation to be corrected. The doc also states the opposite of the fix, which invites someone to revert it later. This file is outside the task's allowed scope, so fixing it needs the scope extended, but the inconsistency is real.",
+   "evidence": "grep -n 'Connect(' docs/modules/desktop/*.md -> moonlight.md:93 `Connector.Connect(ctx, deviceID, report)`; sed -n 136,142p moonlight.md -> 'ConnectDevice 自身失败时还没有响应，所以这一步的文案里是 `device_id`。' versus connector.go:133-152 in this commit, which abort with deviceName (requestedName, falling back to deviceID)"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 87,
+   "description": "The data-source interface table still lists `connectDevice({deviceId})`. ConnectDeviceReqVO now has both deviceId and deviceName (types/modules/desk.ts:301-304). overview.md is one of the shared files this task may edit, but it was not updated.",
+   "evidence": "grep -n 'connectDevice' docs/modules/desktop/overview.md -> 87: | 连接 | `connectDevice({deviceId})`、`cancelConnect()`、`endConnection()` |"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 133,
+   "description": "The task spec says to change the signature to Connect(ctx, deviceID, deviceName string, report). The implementation names the parameter requestedName and declares a local deviceName for the fallback. Behaviour matches the spec; only the parameter name differs.",
+   "evidence": "git diff d785529a..6c436c24 -- apps/desktop/internal/connector/connector.go -> func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter)"
+  }
+ ],
+ "created_at": "2026-12-06T19:50:23Z"
+}
