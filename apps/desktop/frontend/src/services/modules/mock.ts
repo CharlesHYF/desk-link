@@ -1,13 +1,17 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
-import { INSTALL_TICK_MS } from "@/constants";
+import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/constants";
 
 import type {
 	ComponentVersion,
+	ConnectDeviceReqVO,
+	ConnectFinishedRespVO,
 	ConnectionRecord,
+	ConnectProgressRespVO,
+	ConnectStage,
 	ControllerCapability,
 	DeskAccount,
 	DeskDataSource,
@@ -21,6 +25,14 @@ import type {
 	InstallerDataSource,
 	InstallTask,
 	LocalMachine,
+	LocalStatusRespVO,
+	NodeState,
+	NodeStateRespVO,
+	PeerLinkRespVO,
+	PermissionKind,
+	ServiceStatusRespVO,
+	SessionEndedRespVO,
+	SetRemoteControlReqVO,
 	TransferItem,
 	UninstallFinishedRespVO,
 	UninstallInfoRespVO,
@@ -57,6 +69,9 @@ const MOCK_DEVICES: DeskDevice[] = [
 		canWake: true,
 		wakeRelayName: "",
 		kindText: "台式机 · 双显示器",
+		dnsName: "office-pc.lin-chen.example.com",
+		regionName: "",
+		isLinkKnown: true,
 		displays: [
 			{
 				id: "m1",
@@ -102,6 +117,9 @@ const MOCK_DEVICES: DeskDevice[] = [
 		canWake: false,
 		wakeRelayName: "",
 		kindText: "Mac Studio · Studio Display",
+		dnsName: "home-studio.lin-chen.example.com",
+		regionName: "香港",
+		isLinkKnown: true,
 		displays: [
 			{
 				id: "m1",
@@ -137,6 +155,9 @@ const MOCK_DEVICES: DeskDevice[] = [
 		canWake: true,
 		wakeRelayName: "办公室台式机",
 		kindText: "工作站 · 高刷 4K",
+		dnsName: "render-box.lin-chen.example.com",
+		regionName: "",
+		isLinkKnown: true,
 		displays: [
 			{
 				id: "m1",
@@ -173,6 +194,9 @@ const MOCK_DEVICES: DeskDevice[] = [
 		canWake: false,
 		wakeRelayName: "",
 		kindText: "一体机",
+		dnsName: "parents-imac.lin-chen.example.com",
+		regionName: "东京",
+		isLinkKnown: true,
 		displays: [
 			{
 				id: "m1",
@@ -208,6 +232,9 @@ const MOCK_DEVICES: DeskDevice[] = [
 		canWake: true,
 		wakeRelayName: "",
 		kindText: "笔记本 · 1080p 屏",
+		dnsName: "meeting-room.lin-chen.example.com",
+		regionName: "",
+		isLinkKnown: true,
 		displays: [
 			{
 				id: "m1",
@@ -409,24 +436,6 @@ const MOCK_UNINSTALL_TASKS: InstallTask[] = [
 		detail: "%APPDATA%\\DeskLink",
 	},
 ];
-
-export const mockDeskDataSource: DeskDataSource = {
-	async loadSnapshot() {
-		return structuredClone({
-			account: MOCK_ACCOUNT,
-			localMachine: MOCK_LOCAL_MACHINE,
-			devices: MOCK_DEVICES,
-			connectionRecords: MOCK_CONNECTION_RECORDS,
-			transfers: MOCK_TRANSFERS,
-			incomingFileNames: MOCK_NEW_FILE_NAMES,
-			controller: MOCK_CONTROLLER,
-			componentVersions: MOCK_COMPONENT_VERSIONS,
-			releaseNotes: MOCK_RELEASE_NOTES,
-			installTasks: MOCK_INSTALL_TASKS,
-			uninstallTasks: MOCK_UNINSTALL_TASKS,
-		});
-	},
-};
 
 const MOCK_PRODUCT_VERSION = "1.0.0";
 
@@ -718,4 +727,337 @@ export const mockInstallerDataSource: InstallerDataSource = {
 	onUninstallFinished: uninstallFinishedRegistry.subscribe,
 
 	async quit(): Promise<void> {},
+};
+
+const MOCK_LOGIN_DELAY_MS = 3000;
+
+const MOCK_AUTH_URL = "https://login.tailscale.com/a/mock-login";
+
+const MOCK_FAILURE_PEER_PREFIX = "mock-fail-";
+
+const MOCK_FAILURES: Array<{ reason: string; stage: ConnectStage; name: string; message: string }> = [
+	{
+		reason: "peer-offline",
+		stage: "network",
+		name: "失败演示：对方离线",
+		message: "对方设备不在线，请确认它已开机并联网",
+	},
+
+	{
+		reason: "remote-control-disabled",
+		stage: "identity",
+		name: "失败演示：未允许被控",
+		message: "对方没有开启允许被远程控制",
+	},
+
+	{
+		reason: "account-mismatch",
+		stage: "identity",
+		name: "失败演示：账号不一致",
+		message: "对方登录的 Tailscale 账号与本机不同",
+	},
+
+	{
+		reason: "peer-busy",
+		stage: "pairing",
+		name: "失败演示：对方占用",
+		message: "对方正在被其他设备控制",
+	},
+
+	{
+		reason: "peer-permission-missing",
+		stage: "pairing",
+		name: "失败演示：缺少权限",
+		message: "对方缺少屏幕录制或辅助功能权限",
+	},
+
+	{
+		reason: "pairing-timeout",
+		stage: "pairing",
+		name: "失败演示：配对超时",
+		message: "等待配对超时，请稍后重试",
+	},
+
+	{
+		reason: "pairing-failed",
+		stage: "pairing",
+		name: "失败演示：配对失败",
+		message: "配对被对方拒绝",
+	},
+
+	{
+		reason: "moonlight-launch-failed",
+		stage: "streaming",
+		name: "失败演示：无法启动画面",
+		message: "没有找到 Moonlight，无法启动画面",
+	},
+];
+
+const mockNodeStateRegistry = createHandlerRegistry<NodeStateRespVO>();
+
+const mockServiceStatusRegistry = createHandlerRegistry<ServiceStatusRespVO>();
+
+const mockConnectProgressRegistry = createHandlerRegistry<ConnectProgressRespVO>();
+
+const mockConnectFinishedRegistry = createHandlerRegistry<ConnectFinishedRespVO>();
+
+const mockSessionEndedRegistry = createHandlerRegistry<SessionEndedRespVO>();
+
+const mockDeskState = {
+	nodeState: "running" as NodeState,
+	isRemoteControlAllowed: true,
+	activeDeviceId: "",
+	isConnecting: false,
+	hasActiveSession: false,
+	connectToken: 0,
+};
+
+/**
+ * 把模拟设备转换为后台对端链路，失败演示设备追加在列表末尾
+ */
+function buildMockPeerLinks(): PeerLinkRespVO[] {
+	const peerLinks: PeerLinkRespVO[] = [];
+
+	for (const device of MOCK_DEVICES) {
+		let kind: PeerLinkRespVO["kind"] = "direct";
+
+		if (!device.isOnline) {
+			kind = "offline";
+		} else if (device.linkMode === "relay") {
+			kind = "relay";
+		}
+
+		peerLinks.push({
+			deviceId: device.id,
+			name: device.name,
+			dnsName: device.dnsName,
+			regionName: device.regionName,
+			kind,
+			latencyMs: device.latencyMs,
+		});
+	}
+
+	for (const failure of MOCK_FAILURES) {
+		peerLinks.push({
+			deviceId: `${MOCK_FAILURE_PEER_PREFIX}${failure.reason}`,
+			name: failure.name,
+			dnsName: `${failure.reason}.mock.example.com`,
+			regionName: "",
+			kind: "direct",
+			latencyMs: 20,
+		});
+	}
+
+	return peerLinks;
+}
+
+/**
+ * 查找设备名，失败演示设备取演示名称
+ * @param deviceId 设备 ID
+ */
+function getMockDeviceName(deviceId: string): string {
+	for (const peerLink of buildMockPeerLinks()) {
+		if (peerLink.deviceId === deviceId) {
+			return peerLink.name;
+		}
+	}
+
+	return deviceId;
+}
+
+/**
+ * 等待一个模拟连接步骤的耗时
+ */
+function waitConnectStageTime(): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(resolve, CONNECT_STAGE_DELAY_MS);
+	});
+}
+
+/**
+ * 按四步推送连接进度，失败演示设备在对应步骤推送失败，被取消的连接不再推送
+ * @param deviceId 设备 ID
+ * @param connectToken 本次连接的序号，序号变化表示已被取消
+ */
+async function playMockConnect(deviceId: string, connectToken: number): Promise<void> {
+	const failure = MOCK_FAILURES.find((item) => `${MOCK_FAILURE_PEER_PREFIX}${item.reason}` === deviceId);
+	const deviceName = getMockDeviceName(deviceId);
+
+	for (const stage of CONNECT_STAGES) {
+		mockConnectProgressRegistry.emit({
+			deviceId,
+			stage: stage.key,
+		});
+
+		await waitConnectStageTime();
+
+		if (connectToken !== mockDeskState.connectToken) {
+			return;
+		}
+
+		if (failure !== undefined && failure.stage === stage.key) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId,
+				deviceName,
+				isSuccess: false,
+				stage: stage.key,
+				reason: failure.reason,
+				message: failure.message,
+			});
+
+			return;
+		}
+	}
+
+	mockDeskState.isConnecting = false;
+	mockDeskState.hasActiveSession = true;
+	mockConnectFinishedRegistry.emit({
+		deviceId,
+		deviceName,
+		isSuccess: true,
+		stage: "streaming",
+		reason: "",
+		message: "",
+	});
+}
+
+/**
+ * 浏览器开发模式使用的桌面模拟实现：登录数秒后完成，连接按四步推送，每种失败原因各有一台演示设备
+ */
+export const mockDeskDataSource: DeskDataSource = {
+	async loadSnapshot() {
+		return structuredClone({
+			account: MOCK_ACCOUNT,
+			localMachine: MOCK_LOCAL_MACHINE,
+			devices: MOCK_DEVICES,
+			connectionRecords: MOCK_CONNECTION_RECORDS,
+			transfers: MOCK_TRANSFERS,
+			incomingFileNames: MOCK_NEW_FILE_NAMES,
+			controller: MOCK_CONTROLLER,
+			componentVersions: MOCK_COMPONENT_VERSIONS,
+			releaseNotes: MOCK_RELEASE_NOTES,
+			installTasks: MOCK_INSTALL_TASKS,
+			uninstallTasks: MOCK_UNINSTALL_TASKS,
+		});
+	},
+
+	async getLocalStatus(): Promise<LocalStatusRespVO> {
+		const isSignedIn = mockDeskState.nodeState === "running";
+
+		return {
+			state: mockDeskState.nodeState,
+			authUrl: "",
+			hostname: MOCK_LOCAL_MACHINE.name,
+			dnsName: "lin-macbook.lin-chen.example.com",
+			tailscaleIps: [MOCK_LOCAL_MACHINE.tailnetIp],
+			accountLoginName: isSignedIn ? MOCK_ACCOUNT.email : "",
+			tailnetName: isSignedIn ? MOCK_ACCOUNT.tailnetName : "",
+			deviceId: "mock-local-device",
+			os: MOCK_LOCAL_MACHINE.os,
+			isRemoteControlAllowed: mockDeskState.isRemoteControlAllowed,
+			hasActiveSession: mockDeskState.hasActiveSession,
+			activeClientName: "",
+		};
+	},
+
+	async listPeerLinks(): Promise<PeerLinkRespVO[]> {
+		return buildMockPeerLinks();
+	},
+
+	async startLogin(): Promise<void> {
+		mockDeskState.nodeState = "needs-login";
+		mockNodeStateRegistry.emit({
+			state: "needs-login",
+			authUrl: MOCK_AUTH_URL,
+			isLoginFinished: false,
+			errorMessage: "",
+		});
+
+		setTimeout(() => {
+			if (mockDeskState.nodeState !== "needs-login") {
+				return;
+			}
+
+			mockDeskState.nodeState = "running";
+			mockNodeStateRegistry.emit({
+				state: "running",
+				authUrl: "",
+				isLoginFinished: true,
+				errorMessage: "",
+			});
+		}, MOCK_LOGIN_DELAY_MS);
+	},
+
+	async openLoginPage(): Promise<void> {
+		return;
+	},
+
+	async logout(): Promise<void> {
+		mockDeskState.nodeState = "needs-login";
+		mockNodeStateRegistry.emit({
+			state: "needs-login",
+			authUrl: "",
+			isLoginFinished: false,
+			errorMessage: "",
+		});
+	},
+
+	async setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void> {
+		mockDeskState.isRemoteControlAllowed = request.isAllowed;
+	},
+
+	async openPermissionSettings(_permission: PermissionKind): Promise<void> {
+		return;
+	},
+
+	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {
+		if (mockDeskState.isConnecting || mockDeskState.hasActiveSession) {
+			throw new Error("已有连接正在进行");
+		}
+
+		mockDeskState.isConnecting = true;
+		mockDeskState.activeDeviceId = request.deviceId;
+		mockDeskState.connectToken += 1;
+		void playMockConnect(request.deviceId, mockDeskState.connectToken);
+	},
+
+	async cancelConnect(): Promise<void> {
+		if (!mockDeskState.isConnecting) {
+			return;
+		}
+
+		mockDeskState.isConnecting = false;
+		mockDeskState.connectToken += 1;
+		mockConnectFinishedRegistry.emit({
+			deviceId: mockDeskState.activeDeviceId,
+			deviceName: getMockDeviceName(mockDeskState.activeDeviceId),
+			isSuccess: false,
+			stage: "network",
+			reason: "cancelled",
+			message: "已取消连接",
+		});
+	},
+
+	async endConnection(): Promise<void> {
+		if (!mockDeskState.hasActiveSession) {
+			return;
+		}
+
+		mockDeskState.hasActiveSession = false;
+		mockSessionEndedRegistry.emit({
+			deviceId: mockDeskState.activeDeviceId,
+			errorMessage: "",
+		});
+	},
+
+	onNodeState: mockNodeStateRegistry.subscribe,
+
+	onServiceStatus: mockServiceStatusRegistry.subscribe,
+
+	onConnectProgress: mockConnectProgressRegistry.subscribe,
+
+	onConnectFinished: mockConnectFinishedRegistry.subscribe,
+
+	onSessionEnded: mockSessionEndedRegistry.subscribe,
 };

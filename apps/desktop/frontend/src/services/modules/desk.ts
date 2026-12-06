@@ -1,0 +1,193 @@
+/**
+ * 桌面真实数据源，经 Wails 运行时调用 DeskService 并订阅 desk:* 事件
+ * 创建日期：2026-12-06
+ * 修改日期：2026-12-06
+ */
+import { buildDeskDevice } from "@/utils/deskDevice";
+
+import type {
+	ConnectDeviceReqVO,
+	ConnectFinishedRespVO,
+	ConnectProgressRespVO,
+	DeskDevice,
+	DeskRealSnapshot,
+	InstallerEventHandler,
+	InstallerUnsubscribe,
+	LocalStatusRespVO,
+	NodeStateRespVO,
+	PeerLinkRespVO,
+	PermissionKind,
+	ServiceStatusRespVO,
+	SessionEndedRespVO,
+	SetRemoteControlReqVO,
+} from "@/types";
+
+type WailsRuntime = typeof import("@wailsio/runtime");
+
+export const DESK_SERVICE_NAME = "github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService";
+
+export const DESK_EVENTS = {
+	nodeState: "desk:node-state",
+	serviceStatus: "desk:service-status",
+	connectProgress: "desk:connect-progress",
+	connectFinished: "desk:connect-finished",
+	sessionEnded: "desk:session-ended",
+} as const;
+
+let wailsRuntimePromise: Promise<WailsRuntime> | null = null;
+
+/**
+ * 首次使用时才加载 Wails 运行时，浏览器开发模式与单元测试不会启动它的轮询定时器
+ */
+function loadWailsRuntime(): Promise<WailsRuntime> {
+	if (wailsRuntimePromise === null) {
+		wailsRuntimePromise = import("@wailsio/runtime");
+	}
+
+	return wailsRuntimePromise;
+}
+
+/**
+ * 按方法名调用 DeskService
+ * @param methodName 服务方法名，不含包路径
+ * @param args 方法参数
+ */
+async function callService<TResult>(methodName: string, ...args: unknown[]): Promise<TResult> {
+	const runtime = await loadWailsRuntime();
+
+	return await runtime.Call.ByName(`${DESK_SERVICE_NAME}.${methodName}`, ...args) as TResult;
+}
+
+/**
+ * 订阅后台事件并返回取消订阅函数
+ * @param eventName 事件名
+ * @param handler 收到载荷后的处理函数
+ */
+function subscribeEvent<TPayload>(eventName: string, handler: InstallerEventHandler<TPayload>): InstallerUnsubscribe {
+	let isCancelled = false;
+	let cancelSubscription: (() => void) | null = null;
+
+	void loadWailsRuntime().then((runtime) => {
+		if (isCancelled) {
+			return;
+		}
+
+		cancelSubscription = runtime.Events.On(eventName, (event) => {
+			handler(event.data as TPayload);
+		});
+	});
+
+	return () => {
+		isCancelled = true;
+
+		if (cancelSubscription !== null) {
+			cancelSubscription();
+		}
+	};
+}
+
+/**
+ * 把后台返回的本机状态补齐为非空字段，Go 的空切片可能序列化为 null
+ * @param rawStatus 后台返回的本机状态
+ */
+function parseLocalStatus(rawStatus: LocalStatusRespVO): LocalStatusRespVO {
+	return {
+		...rawStatus,
+		tailscaleIps: rawStatus.tailscaleIps ?? [],
+	};
+}
+
+/**
+ * 读取本机状态与对端链路，组装真实服务能提供的快照字段，节点未运行时设备列表为空
+ */
+async function loadRealSnapshot(): Promise<DeskRealSnapshot> {
+	const status = parseLocalStatus(await callService<LocalStatusRespVO>("GetLocalStatus"));
+	const devices: DeskDevice[] = [];
+
+	if (status.state === "running") {
+		const peerLinks = await callService<PeerLinkRespVO[]>("ListPeerLinks");
+
+		for (const peerLink of peerLinks ?? []) {
+			devices.push(buildDeskDevice(peerLink));
+		}
+	}
+
+	return {
+		account: {
+			email: status.accountLoginName,
+			tailnetName: status.tailnetName,
+		},
+		localMachine: {
+			name: status.hostname,
+			os: status.os,
+			tailnetIp: status.tailscaleIps.length > 0 ? status.tailscaleIps[0] : "",
+		},
+		devices,
+	};
+}
+
+export const wailsDeskDataSource = {
+	loadRealSnapshot,
+
+	async getLocalStatus(): Promise<LocalStatusRespVO> {
+		return parseLocalStatus(await callService<LocalStatusRespVO>("GetLocalStatus"));
+	},
+
+	async listPeerLinks(): Promise<PeerLinkRespVO[]> {
+		const peerLinks = await callService<PeerLinkRespVO[] | null>("ListPeerLinks");
+
+		return peerLinks ?? [];
+	},
+
+	async startLogin(): Promise<void> {
+		await callService<void>("StartLogin");
+	},
+
+	async openLoginPage(): Promise<void> {
+		await callService<void>("OpenLoginPage");
+	},
+
+	async logout(): Promise<void> {
+		await callService<void>("Logout");
+	},
+
+	async setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void> {
+		await callService<void>("SetRemoteControlAllowed", request.isAllowed);
+	},
+
+	async openPermissionSettings(permission: PermissionKind): Promise<void> {
+		await callService<void>("OpenPermissionSettings", permission);
+	},
+
+	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {
+		await callService<void>("ConnectDevice", request.deviceId);
+	},
+
+	async cancelConnect(): Promise<void> {
+		await callService<void>("CancelConnect");
+	},
+
+	async endConnection(): Promise<void> {
+		await callService<void>("EndConnection");
+	},
+
+	onNodeState(handler: InstallerEventHandler<NodeStateRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<NodeStateRespVO>(DESK_EVENTS.nodeState, handler);
+	},
+
+	onServiceStatus(handler: InstallerEventHandler<ServiceStatusRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ServiceStatusRespVO>(DESK_EVENTS.serviceStatus, handler);
+	},
+
+	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ConnectProgressRespVO>(DESK_EVENTS.connectProgress, handler);
+	},
+
+	onConnectFinished(handler: InstallerEventHandler<ConnectFinishedRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ConnectFinishedRespVO>(DESK_EVENTS.connectFinished, handler);
+	},
+
+	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<SessionEndedRespVO>(DESK_EVENTS.sessionEnded, handler);
+	},
+};

@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。设备等界面数据来自模拟数据源，没有真实网络请求；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService，浏览器开发模式仍使用模拟实现；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；连接记录、文件传输、控制端能力、组件版本、更新说明、本机局域网 IP 与连接码、固定密码状态仍是模拟数据（已知缺口）；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -24,11 +24,11 @@ apps/desktop/
       components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           数据源入口、模拟实现与安装器真实适配器（modules/installer.ts）
+      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）与桌面真实适配器（modules/desk.ts）
       store/              界面数据 deskData 与界面状态 prototypeState
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
-      utils/              工具函数，含画质规则 streamQuality.ts
+      utils/              工具函数，含画质规则 streamQuality.ts 与设备转换 deskDevice.ts
       views/              页面
     tests/                Vitest 单元测试
 ```
@@ -53,49 +53,82 @@ apps/desktop/
 
 ## 界面数据源
 ### 功能描述
-页面与组件只从 `@/store` 读取数据。`store/modules/desk.ts` 在应用挂载前调用一次数据源，把结果写入响应式对象 `deskData`。数据源接口 `DeskDataSource` 定义在 `src/types/modules/desk.ts`，入口 `src/services/index.ts` 当前指向模拟实现 `src/services/modules/mock.ts`。
+页面与组件只从 `@/store` 读取数据。`store/modules/desk.ts` 在应用挂载前调用 `loadDeskData()`：读取快照写入响应式对象 `deskData`，读取本机状态，并订阅全部 `desk:*` 事件；连接、登录等运行状态写入响应式对象 `deskStatus`。数据源接口 `DeskDataSource` 定义在 `src/types/modules/desk.ts`，入口 `src/services/index.ts` 的 `deskDataSource` 在每次调用与订阅时才选择实现（Wails 在页面脚本之后才注入 environment）：
+- environment 已注入则用 `services/modules/desk.ts`；页面由 Wails 原生窗口承载但尚未注入时等待 `wails:runtime-config-ready`；其余情况使用 `services/modules/mock.ts` 的 `mockDeskDataSource`
+- 真实实现用 `@wailsio/runtime` 的 `Call.ByName` 调用 `deskservice.DeskService`，用 `Events.On` 订阅 `desk:*` 事件，不生成绑定代码；方法名、事件名与字段名见 `desk-service.md`
 
 ### 接口信息
 | 项 | 值 |
 | --- | --- |
-| 接口 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
-| 入口 | `deskDataSource`（`src/services/index.ts`） |
-| 读取 | `loadDeskData()`（`src/store/modules/desk.ts`），由 `main.ts` 在挂载前调用 |
+| 快照 | `DeskDataSource.loadSnapshot(): Promise<DeskSnapshot>` |
+| 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
+| 登录与权限 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`、`openPermissionSettings(permission)` |
+| 连接 | `connectDevice({deviceId})`、`cancelConnect()`、`endConnection()` |
+| 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`openPermissionSettings`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection` |
 
-### 返回
-`DeskSnapshot` 字段：
+### 字段来源
+Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| account | DeskAccount | 当前 Tailscale 账号与 tailnet 名称 |
-| localMachine | LocalMachine | 本机名称、系统、IP、临时连接码、是否设置固定密码 |
-| devices | DeskDevice[] | 同账号设备及其显示器与编码能力 |
-| connectionRecords | ConnectionRecord[] | 连接记录 |
-| transfers | TransferItem[] | 文件传输列表 |
-| incomingFileNames | string[] | 模拟收到的文件名 |
-| controller | ControllerCapability | 本机屏幕与解码能力 |
-| componentVersions | ComponentVersion[] | 打包组件版本 |
-| releaseNotes | string[] | 新版本更新说明 |
-| installTasks、uninstallTasks | InstallTask[] | 原型阶段的安装与卸载步骤，安装器页面已改用真实进度事件，不再读取 |
+| 字段 | 来源 |
+| --- | --- |
+| account | 真实：`accountLoginName`、`tailnetName` |
+| localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
+| localMachine.lanIp、connectCode、hasFixedPassword | 模拟数据（已知缺口） |
+| devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
+| connectionRecords、transfers、incomingFileNames、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| installTasks、uninstallTasks | 原型遗留，安装器页面已改用真实进度事件，不再读取 |
+
+后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
+
+### 设备转换
+`utils/deskDevice.ts` 的 `buildDeskDevice` 把 `PeerLinkRespVO` 转为 `DeskDevice`：
+
+| kind | 转换结果 |
+| --- | --- |
+| offline | `isOnline=false` |
+| direct | `linkMode=direct` |
+| relay | `linkMode=relay`，`regionName` 取后台区域名 |
+| peer-relay | `linkMode=relay`，`regionName=对等中继` |
+| unknown | 在线，`isLinkKnown=false` |
+
+后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值、`canWake=false`。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
 
 ### 业务流程
-```text
+```ascii
 main.ts
   |
-  +-- loadDeskData()                    store/modules/desk.ts
-  |     +-- deskDataSource.loadSnapshot()   services/index.ts -> modules/mock.ts
-  |     +-- 写入 deskData，同步 prototypeState 的连接码与固定密码状态
+  +-- loadDeskData()                              store/modules/desk.ts
+  |     +-- 订阅五类 desk:* 事件
+  |     +-- deskDataSource.loadSnapshot()         真实字段 + 模拟字段
+  |     +-- refreshLocalStatus()                  写入 deskStatus、isSignedIn、被控状态
   |
   +-- createApp(App).use(ChUI).use(router).mount("#app")
+
+页面挂载 --> startDevicePolling()  每 5 秒 refreshDevices()，未登录时跳过
 ```
-读取失败时仍挂载应用，并在控制台记录原因。
+读取快照失败时仍读取本机状态，随后错误由 `main.ts` 记录并继续挂载。
+
+### 状态同步规则
+| 触发 | 行为 |
+| --- | --- |
+| 节点状态为 running 或 `isLoginFinished` | `isLoginPending=false`，刷新本机状态与设备 |
+| 本机状态读取成功 | `isSignedIn` 等于 `nodeState==="running"`，`isAllowRemote`、`isBeingControlled`、`controllerName` 与本机状态一致 |
+| `refreshDevices` 失败 | 保留上次列表，写入 `devicesError` |
+| `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
+| `desk:connect-finished` | 成功写 `success`，用户取消回到 `idle`，其余写 `failed` 与原因 |
+| `desk:session-ended` | `connectionLostNonce` 加 1，`connect.status` 回到 `idle` |
+
+`refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
+
+### 浏览器开发模式
+`mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
 
 ### 访问边界
-`.import-boundaries` 约束两条规则，由 `make lint` 检查：
+`.import-boundaries` 约束三条规则，由 `make lint` 检查：
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
 - `@/services` 只能被 `src/store/modules/desk.ts` 与 `tests/` 引用
-
-接入真实接口时只新增一个 `DeskDataSource` 实现并替换 `services/index.ts` 的导出，页面不改。
+- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk` 与 `tests/` 引用
 
 ## 安装器与卸载器数据源
 ### 功能描述

@@ -1,14 +1,20 @@
 /**
- * 界面展示的设备、账号与本机数据，启动时从数据源读取一次
+ * 界面展示的设备、账号、本机数据与连接状态，以及登录、设备刷新和连接动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-07
  */
 import { reactive } from "vue";
 
+import { DEVICE_POLL_INTERVAL_MS } from "@/constants";
 import { deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
+import { buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
 
 import type {
+	ConnectFinishedRespVO,
+	ConnectProgressRespVO,
+	ConnectStage,
+	DeskDevice,
 	DeskSnapshot,
 	InstallerEventHandler,
 	InstallerUnsubscribe,
@@ -16,6 +22,12 @@ import type {
 	InstallInfoRespVO,
 	InstallProgressRespVO,
 	InstallReqVO,
+	LocalStatusRespVO,
+	NodeState,
+	NodeStateRespVO,
+	PermissionKind,
+	ServiceStatusRespVO,
+	SessionEndedRespVO,
 	UninstallFinishedRespVO,
 	UninstallInfoRespVO,
 	UninstallReqVO,
@@ -53,15 +65,440 @@ export const deskData = reactive<DeskSnapshot>({
 	uninstallTasks: [],
 });
 
+export interface DeskConnectStatus {
+	deviceId: string;
+	deviceName: string;
+	stage: ConnectStage;
+	status: "idle" | "running" | "failed" | "success";
+	reason: string;
+	message: string;
+}
+
+export interface DeskStatus {
+	nodeState: NodeState;
+	authUrl: string;
+	isLoginPending: boolean;
+	loginError: string;
+	isServiceAvailable: boolean;
+	serviceMessage: string;
+	isRemoteControlAllowed: boolean;
+	hasActiveSession: boolean;
+	activeClientName: string;
+	devicesError: string;
+	connect: DeskConnectStatus;
+}
+
+export const deskStatus = reactive<DeskStatus>({
+	nodeState: "unknown",
+	authUrl: "",
+	isLoginPending: false,
+	loginError: "",
+	isServiceAvailable: true,
+	serviceMessage: "",
+	isRemoteControlAllowed: false,
+	hasActiveSession: false,
+	activeClientName: "",
+	devicesError: "",
+	connect: {
+		deviceId: "",
+		deviceName: "",
+		stage: "network",
+		status: "idle",
+		reason: "",
+		message: "",
+	},
+});
+
+const CANCELLED_REASON = "cancelled";
+
+const UNKNOWN_REASON = "unknown";
+
+let eventUnsubscribers: InstallerUnsubscribe[] = [];
+
+let devicePollTimer: ReturnType<typeof setInterval> | null = null;
+
+let lastConnectDeviceId = "";
+
 /**
- * 从数据源读取界面数据，并用本机信息初始化连接码与固定密码状态
+ * 取出错误的可读文案
+ * @param error 捕获到的错误
+ */
+function getErrorMessage(error: unknown): string {
+	if (error instanceof Error) {
+		return error.message;
+	}
+
+	return String(error);
+}
+
+/**
+ * 把本机状态写入界面状态，并同步账号、本机信息与原型开关
+ * @param status 后台返回的本机状态
+ */
+function applyLocalStatus(status: LocalStatusRespVO): void {
+	deskStatus.nodeState = status.state;
+	deskStatus.authUrl = status.authUrl;
+	deskStatus.isRemoteControlAllowed = status.isRemoteControlAllowed;
+	deskStatus.hasActiveSession = status.hasActiveSession;
+	deskStatus.activeClientName = status.activeClientName;
+	deskData.account.email = status.accountLoginName;
+	deskData.account.tailnetName = status.tailnetName;
+
+	if (status.hostname !== "") {
+		deskData.localMachine.name = status.hostname;
+	}
+
+	if (status.os !== "unknown") {
+		deskData.localMachine.os = status.os;
+	}
+
+	if (status.tailscaleIps.length > 0) {
+		deskData.localMachine.tailnetIp = status.tailscaleIps[0];
+	}
+
+	prototypeState.isSignedIn = status.state === "running";
+	prototypeState.isAllowRemote = status.isRemoteControlAllowed;
+	prototypeState.isBeingControlled = status.hasActiveSession;
+	prototypeState.controllerName = status.activeClientName;
+}
+
+/**
+ * 保留上一轮列表中已知的系统与显示器信息，后台对端链路不提供这些字段
+ * @param device 新转换出的设备
+ * @param previousDevices 上一轮设备列表
+ */
+function mergeKnownCapabilities(device: DeskDevice, previousDevices: DeskDevice[]): DeskDevice {
+	for (const previousDevice of previousDevices) {
+		if (previousDevice.id !== device.id || previousDevice.displays.length === 0) {
+			continue;
+		}
+
+		return {
+			...device,
+			os: previousDevice.os,
+			osVersion: previousDevice.osVersion,
+			tailnetIp: previousDevice.tailnetIp,
+			canWake: previousDevice.canWake,
+			wakeRelayName: previousDevice.wakeRelayName,
+			kindText: previousDevice.kindText,
+			displays: previousDevice.displays,
+			encoder: previousDevice.encoder,
+		};
+	}
+
+	return device;
+}
+
+/**
+ * 查找设备名，列表中没有时返回设备 ID
+ * @param deviceId 设备 ID
+ */
+function getDeviceName(deviceId: string): string {
+	for (const device of deskData.devices) {
+		if (device.id === deviceId) {
+			return device.name;
+		}
+	}
+
+	return deviceId;
+}
+
+/**
+ * 处理节点状态事件：写入状态，进入运行状态或登录完成时结束等待并刷新本机状态与设备
+ * @param payload 节点状态事件载荷
+ */
+function handleNodeState(payload: NodeStateRespVO): void {
+	deskStatus.nodeState = payload.state;
+	deskStatus.authUrl = payload.authUrl;
+	prototypeState.isSignedIn = payload.state === "running";
+
+	if (payload.errorMessage !== "") {
+		deskStatus.loginError = payload.errorMessage;
+	}
+
+	if (payload.state === "running" || payload.isLoginFinished) {
+		deskStatus.isLoginPending = false;
+		deskStatus.loginError = "";
+		void refreshLocalStatus();
+		void refreshDevices();
+	}
+}
+
+/**
+ * 处理后台服务可用性事件
+ * @param payload 服务状态事件载荷
+ */
+function handleServiceStatus(payload: ServiceStatusRespVO): void {
+	deskStatus.isServiceAvailable = payload.isAvailable;
+	deskStatus.serviceMessage = payload.message;
+}
+
+/**
+ * 处理连接进度事件，记录当前所处步骤
+ * @param payload 连接进度事件载荷
+ */
+function handleConnectProgress(payload: ConnectProgressRespVO): void {
+	deskStatus.connect.deviceId = payload.deviceId;
+	deskStatus.connect.deviceName = getDeviceName(payload.deviceId);
+	deskStatus.connect.stage = payload.stage;
+	deskStatus.connect.status = "running";
+}
+
+/**
+ * 处理连接结束事件，用户取消时回到空闲状态
+ * @param payload 连接结束事件载荷
+ */
+function handleConnectFinished(payload: ConnectFinishedRespVO): void {
+	const isSameDevice = payload.deviceId === deskStatus.connect.deviceId;
+	const hasKnownName = isSameDevice && deskStatus.connect.deviceName !== "";
+
+	// 失败与取消事件不带设备名，已有设备名时保留，避免失败页设备名被清空
+	if (payload.deviceName !== "") {
+		deskStatus.connect.deviceName = payload.deviceName;
+	} else if (!hasKnownName) {
+		deskStatus.connect.deviceName = getDeviceName(payload.deviceId);
+	}
+
+	deskStatus.connect.deviceId = payload.deviceId;
+	deskStatus.connect.stage = payload.stage;
+	deskStatus.connect.reason = payload.reason;
+	deskStatus.connect.message = payload.message;
+
+	if (payload.isSuccess) {
+		deskStatus.connect.status = "success";
+	} else if (payload.reason === CANCELLED_REASON) {
+		deskStatus.connect.status = "idle";
+	} else {
+		deskStatus.connect.status = "failed";
+	}
+}
+
+/**
+ * 处理会话结束事件，通知串流页提示连接断开
+ * @param payload 会话结束事件载荷
+ */
+function handleSessionEnded(payload: SessionEndedRespVO): void {
+	deskStatus.connect.status = "idle";
+	deskStatus.connect.message = payload.errorMessage;
+	prototypeState.connectionLostNonce += 1;
+}
+
+/**
+ * 订阅全部后台事件，重复调用时先取消上一次的订阅
+ */
+function subscribeDeskEvents(): void {
+	for (const unsubscribe of eventUnsubscribers) {
+		unsubscribe();
+	}
+
+	eventUnsubscribers = [
+		deskDataSource.onNodeState(handleNodeState),
+
+		deskDataSource.onServiceStatus(handleServiceStatus),
+
+		deskDataSource.onConnectProgress(handleConnectProgress),
+
+		deskDataSource.onConnectFinished(handleConnectFinished),
+
+		deskDataSource.onSessionEnded(handleSessionEnded),
+	];
+}
+
+/**
+ * 读取界面数据并订阅后台事件，快照读取失败时仍读取本机状态后再抛出错误
  */
 export async function loadDeskData(): Promise<void> {
-	const snapshot = await deskDataSource.loadSnapshot();
+	subscribeDeskEvents();
 
-	Object.assign(deskData, snapshot);
-	prototypeState.connectCode = snapshot.localMachine.connectCode;
-	prototypeState.hasFixedPassword = snapshot.localMachine.hasFixedPassword;
+	try {
+		const snapshot = await deskDataSource.loadSnapshot();
+
+		Object.assign(deskData, snapshot);
+		prototypeState.connectCode = snapshot.localMachine.connectCode;
+		prototypeState.hasFixedPassword = snapshot.localMachine.hasFixedPassword;
+	} finally {
+		await refreshLocalStatus();
+	}
+}
+
+/**
+ * 读取本机状态并写入界面，读取失败时标记后台服务不可用
+ */
+export async function refreshLocalStatus(): Promise<void> {
+	try {
+		applyLocalStatus(await deskDataSource.getLocalStatus());
+		deskStatus.isServiceAvailable = true;
+		deskStatus.serviceMessage = "";
+	} catch (error) {
+		deskStatus.isServiceAvailable = false;
+		deskStatus.serviceMessage = getErrorMessage(error);
+	}
+}
+
+/**
+ * 刷新设备列表：转换并排序后写入，失败时保留上次列表并记录原因
+ */
+export async function refreshDevices(): Promise<void> {
+	try {
+		const peerLinks = await deskDataSource.listPeerLinks();
+		const previousDevices = [...deskData.devices];
+		const devices: DeskDevice[] = [];
+
+		for (const peerLink of peerLinks) {
+			devices.push(mergeKnownCapabilities(buildDeskDevice(peerLink), previousDevices));
+		}
+
+		deskData.devices = sortDeskDevices(devices);
+		deskStatus.devicesError = "";
+	} catch (error) {
+		deskStatus.devicesError = getErrorMessage(error);
+	}
+}
+
+/**
+ * 开始定时刷新设备列表，未登录时跳过请求
+ */
+export function startDevicePolling(): void {
+	if (devicePollTimer !== null) {
+		return;
+	}
+
+	devicePollTimer = setInterval(() => {
+		if (deskStatus.nodeState !== "running") {
+			return;
+		}
+
+		void refreshDevices();
+	}, DEVICE_POLL_INTERVAL_MS);
+}
+
+/**
+ * 停止定时刷新设备列表
+ */
+export function stopDevicePolling(): void {
+	if (devicePollTimer === null) {
+		return;
+	}
+
+	clearInterval(devicePollTimer);
+	devicePollTimer = null;
+}
+
+/**
+ * 发起登录并进入等待状态，失败时记录原因
+ */
+export async function startLogin(): Promise<void> {
+	deskStatus.isLoginPending = true;
+	deskStatus.loginError = "";
+
+	try {
+		await deskDataSource.startLogin();
+	} catch (error) {
+		deskStatus.isLoginPending = false;
+		deskStatus.loginError = getErrorMessage(error);
+	}
+}
+
+/**
+ * 重新用浏览器打开登录页，失败时记录原因
+ */
+export async function reopenLoginPage(): Promise<void> {
+	try {
+		await deskDataSource.openLoginPage();
+		deskStatus.loginError = "";
+	} catch (error) {
+		deskStatus.loginError = getErrorMessage(error);
+	}
+}
+
+/**
+ * 退出账号，成功后清空设备列表并刷新本机状态
+ */
+export async function logout(): Promise<void> {
+	await deskDataSource.logout();
+	deskStatus.isLoginPending = false;
+	deskData.devices = [];
+	await refreshLocalStatus();
+}
+
+/**
+ * 设置是否允许被远程控制，失败时回滚开关并抛出错误
+ * @param isAllowed 是否允许
+ */
+export async function setRemoteControlAllowed(isAllowed: boolean): Promise<void> {
+	const previousValue = deskStatus.isRemoteControlAllowed;
+
+	deskStatus.isRemoteControlAllowed = isAllowed;
+	prototypeState.isAllowRemote = isAllowed;
+
+	try {
+		await deskDataSource.setRemoteControlAllowed({
+			isAllowed,
+		});
+	} catch (error) {
+		deskStatus.isRemoteControlAllowed = previousValue;
+		prototypeState.isAllowRemote = previousValue;
+
+		throw error;
+	}
+}
+
+/**
+ * 打开系统设置中对应的权限页
+ * @param permission 权限类型
+ */
+export function openPermissionSettings(permission: PermissionKind): Promise<void> {
+	return deskDataSource.openPermissionSettings(permission);
+}
+
+/**
+ * 连接设备，进度与结果经事件写入 deskStatus.connect，发起失败时直接标记失败
+ * @param deviceId 设备 ID
+ */
+export async function connectDevice(deviceId: string): Promise<void> {
+	lastConnectDeviceId = deviceId;
+	deskStatus.connect.deviceId = deviceId;
+	deskStatus.connect.deviceName = getDeviceName(deviceId);
+	deskStatus.connect.stage = "network";
+	deskStatus.connect.status = "running";
+	deskStatus.connect.reason = "";
+	deskStatus.connect.message = "";
+
+	try {
+		await deskDataSource.connectDevice({
+			deviceId,
+		});
+	} catch (error) {
+		deskStatus.connect.status = "failed";
+		deskStatus.connect.reason = UNKNOWN_REASON;
+		deskStatus.connect.message = getErrorMessage(error);
+	}
+}
+
+/**
+ * 重试上一次连接的设备，没有连接过时不执行
+ */
+export async function retryConnect(): Promise<void> {
+	if (lastConnectDeviceId === "") {
+		return;
+	}
+
+	await connectDevice(lastConnectDeviceId);
+}
+
+/**
+ * 取消进行中的连接
+ */
+export function cancelConnect(): Promise<void> {
+	return deskDataSource.cancelConnect();
+}
+
+/**
+ * 结束当前远程会话
+ */
+export async function endConnection(): Promise<void> {
+	await deskDataSource.endConnection();
+	deskStatus.connect.status = "idle";
 }
 
 /**

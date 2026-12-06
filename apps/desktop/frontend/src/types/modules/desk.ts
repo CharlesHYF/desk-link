@@ -1,18 +1,18 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-06
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
 
-export type DeviceOs = "windows" | "macos";
+export type DeviceOs = "windows" | "macos" | "unknown";
 
 export type LinkMode = "direct" | "relay";
 
 export type QualityPreset = "smooth" | "balanced" | "hd" | "custom";
 
-export type ConnectStage = "network" | "pairing" | "streaming";
+export type ConnectStage = "network" | "identity" | "pairing" | "streaming";
 
 export type ResolutionKey = "720p" | "1080p" | "1440p" | "2160p";
 
@@ -85,6 +85,9 @@ export interface DeskDevice {
 	kindText: string;
 	displays: DisplayCapability[];
 	encoder: EncoderCapability;
+	dnsName: string;
+	regionName: string;
+	isLinkKnown: boolean;
 }
 
 export interface LocalMachine {
@@ -144,6 +147,15 @@ export interface DeskSnapshot {
 	releaseNotes: string[];
 	installTasks: InstallTask[];
 	uninstallTasks: InstallTask[];
+}
+
+/**
+ * 真实服务能提供的快照字段，其余字段由入口补充模拟数据
+ */
+export interface DeskRealSnapshot {
+	account: DeskAccount;
+	localMachine: Pick<LocalMachine, "name" | "os" | "tailnetIp">;
+	devices: DeskDevice[];
 }
 
 export type InstallStepState = "running" | "done" | "failed" | "skipped" | "rolled-back";
@@ -219,6 +231,75 @@ export interface UninstallFinishedRespVO {
 	logPath: string;
 }
 
+export type NodeState = "starting" | "needs-login" | "needs-machine-auth" | "running" | "stopped" | "unknown";
+
+export type PeerLinkKind = "direct" | "relay" | "peer-relay" | "offline" | "unknown";
+
+export type PermissionKind = "screen-recording" | "accessibility";
+
+export interface LocalStatusRespVO {
+	state: NodeState;
+	authUrl: string;
+	hostname: string;
+	dnsName: string;
+	tailscaleIps: string[];
+	accountLoginName: string;
+	tailnetName: string;
+	deviceId: string;
+	os: DeviceOs;
+	isRemoteControlAllowed: boolean;
+	hasActiveSession: boolean;
+	activeClientName: string;
+}
+
+export interface PeerLinkRespVO {
+	deviceId: string;
+	name: string;
+	dnsName: string;
+	regionName: string;
+	kind: PeerLinkKind;
+	latencyMs: number;
+}
+
+export interface NodeStateRespVO {
+	state: NodeState;
+	authUrl: string;
+	isLoginFinished: boolean;
+	errorMessage: string;
+}
+
+export interface ServiceStatusRespVO {
+	isAvailable: boolean;
+	message: string;
+}
+
+export interface ConnectProgressRespVO {
+	deviceId: string;
+	stage: ConnectStage;
+}
+
+export interface ConnectFinishedRespVO {
+	deviceId: string;
+	deviceName: string;
+	isSuccess: boolean;
+	stage: ConnectStage;
+	reason: string;
+	message: string;
+}
+
+export interface SessionEndedRespVO {
+	deviceId: string;
+	errorMessage: string;
+}
+
+export interface ConnectDeviceReqVO {
+	deviceId: string;
+}
+
+export interface SetRemoteControlReqVO {
+	isAllowed: boolean;
+}
+
 export type InstallerEventHandler<TPayload> = (payload: TPayload) => void;
 
 export type InstallerUnsubscribe = () => void;
@@ -243,8 +324,23 @@ export interface InstallerDataSource {
 }
 
 /**
- * 界面数据来源，当前由模拟数据实现，接入后台服务后替换为真实接口
+ * 界面数据来源，Wails 环境调用 DeskService，浏览器开发模式使用模拟实现
  */
 export interface DeskDataSource {
 	loadSnapshot(): Promise<DeskSnapshot>;
+	getLocalStatus(): Promise<LocalStatusRespVO>;
+	listPeerLinks(): Promise<PeerLinkRespVO[]>;
+	startLogin(): Promise<void>;
+	openLoginPage(): Promise<void>;
+	logout(): Promise<void>;
+	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
+	openPermissionSettings(permission: PermissionKind): Promise<void>;
+	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
+	cancelConnect(): Promise<void>;
+	endConnection(): Promise<void>;
+	onNodeState(handler: InstallerEventHandler<NodeStateRespVO>): InstallerUnsubscribe;
+	onServiceStatus(handler: InstallerEventHandler<ServiceStatusRespVO>): InstallerUnsubscribe;
+	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe;
+	onConnectFinished(handler: InstallerEventHandler<ConnectFinishedRespVO>): InstallerUnsubscribe;
+	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe;
 }
