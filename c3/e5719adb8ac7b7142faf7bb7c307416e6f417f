@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-1",
+ "verified_sha": "c3e5719adb8ac7b7142faf7bb7c307416e6f417f",
+ "base_sha": "9631052e752a8be447df4c0569edf56850de78ed",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0bbe6cac-0f0b-4eb1-abb6-e5c1bcf4e6ef",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:desktop-wiring:R3-1:c3e5719adb8a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f4431c11df4fb9f6a9c88aa4981faefd231454dd8202cd3212a1b8c06d616128",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2049816055/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 9631052e752a8be447df4c0569edf56850de78ed..c3e5719adb8ac7b7142faf7bb7c307416e6f417f --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5aa392b180d76621eee43039d08f4262c9558cb93650c0b06e1cc51cd6d6155f",
+   "output_tail": " .../Settings/components/HostSection/index.vue      |  30 ++++-\n .../frontend/tests/views/hostSection.test.ts       | 142 +++++++++++++++++++++\n .../regression/settings_allow_remote_test_cases.md |  21 +++\n test_cases/desktop/unit/frontend_test_cases.md     |   4 +\n 4 files changed, 194 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f6ea710c27078f100ebbb8dcc5c96adbe2d75b1c8c5afe37ef20ff299c156211",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2402540077/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "54baf69ae69d152c5bc4272506ae1bfd190e7bfee83c83b02c0798abbf16c621",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2535077689/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git worktree add --detach /tmp/r31-prefix 9631052e752a8be447df4c0569edf56850de78ed >/dev/null 2>&1 && cp apps/desktop/frontend/tests/views/hostSection.test.ts /tmp/r31-prefix/apps/desktop/frontend/tests/views/ && ln -s \"$PWD/apps/desktop/frontend/node_modules\" /tmp/r31-prefix/apps/desktop/frontend/node_modules && cd /tmp/r31-prefix/apps/desktop/frontend && npx vitest run tests/views/hostSection.test.ts",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I /tmp/r31-probe/test_probe_verify.py \"$PWD\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d7184c9a2905692adf06a96d86eccb5fe686ad3291697d93b1636431aed20417",
+   "output_tail": "static probe ok"
+  },
+  {
+   "cmd": "git diff --name-only 9631052e752a8be447df4c0569edf56850de78ed c3e5719adb8ac7b7142faf7bb7c307416e6f417f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7bddb9139318965894d54b0203a438a7b48f04e55bd2943f8946ad0c0a57e387",
+   "output_tail": "apps/desktop/frontend/src/views/Settings/components/HostSection/index.vue\napps/desktop/frontend/tests/views/hostSection.test.ts\ntest_cases/desktop/regression/settings_allow_remote_test_cases.md\ntest_cases/desktop/unit/frontend_test_cases.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/settings_allow_remote_test_cases.md",
+   "line": 20,
+   "description": "文档说 SA-01~03 在修复前失败的原因是 \"expected spy to be called 1 times, but got 0 times\"。这个结论只在旧代码先补上 data-testid=\"host-allow-remote\" 后才成立。如果直接拿提交里的测试去跑修复前的原始代码，4 条用例全部失败（含 SA-04），原因是选择器找不到元素，而不是调用次数为 0。不影响正确性，但文档可以注明前提是复现时已先补上 data-testid。",
+   "evidence": "修复前代码 + 原样测试：4 failed，报错 'Cannot call attributes/trigger on an empty DOMWrapper'。修复前代码只补 data-testid：3 failed（expected \"spy\" to be called 1 times, but got 0 times）、1 passed（SA-04），和文档记录一致。"
+  },
+  {
+   "severity": "minor",
+   "file": "verify_probe/test_probe_verify.py",
+   "line": 1,
+   "description": "当前检出是只读的，探测测试没有写进仓库内的 verify_probe/，而是放在 /tmp/r31-probe/test_probe_verify.py（静态检查），以及基于提交 c3e5719 的临时 worktree /tmp/r31-prefix 中的 tests/views/probeHostSection.test.ts（行为探测）。两者均已运行，临时 worktree 已删除。",
+   "evidence": "python3 -I /tmp/r31-probe/test_probe_verify.py 输出 'static probe ok'。探测用例 reject 非 Error 值 'boom' 时，toast.error 文案为 '设置失败：boom'，desk-expand 保持 is-open，aria-checked 回滚为 true，1 passed。"
+  }
+ ],
+ "created_at": "2026-12-06T20:29:30Z"
+}
