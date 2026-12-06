@@ -515,6 +515,7 @@ describe("连接", () => {
 
 		expect(fakeSource.connectDevice).toHaveBeenCalledWith({
 			deviceId: "peer-9",
+			deviceName: "peer-9",
 		});
 		expect(deskStatus.connect.status).toBe("running");
 		expect(deskStatus.connect.deviceId).toBe("peer-9");
@@ -597,6 +598,21 @@ describe("连接", () => {
 		expect(deskStatus.connect.reason).toBe("cancelled");
 	});
 
+	it("发起连接时把设备列表中的设备名放进请求", async () => {
+		fakeSource.listPeerLinks.mockResolvedValue([buildPeer({
+			deviceId: "office-pc",
+			name: "办公室台式机",
+		})]);
+		await refreshDevices();
+
+		await connectDevice("office-pc");
+
+		expect(fakeSource.connectDevice).toHaveBeenCalledWith({
+			deviceId: "office-pc",
+			deviceName: "办公室台式机",
+		});
+	});
+
 	it("发起连接被拒绝时直接标记失败", async () => {
 		fakeSource.connectDevice.mockRejectedValue(new Error("已有连接正在进行"));
 
@@ -623,6 +639,7 @@ describe("连接", () => {
 
 		expect(fakeSource.connectDevice).toHaveBeenCalledWith({
 			deviceId: "peer-9",
+			deviceName: "peer-9",
 		});
 		expect(deskStatus.connect.status).toBe("running");
 		expect(deskStatus.connect.reason).toBe("");

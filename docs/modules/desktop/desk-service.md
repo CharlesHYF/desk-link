@@ -147,20 +147,20 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | Logout | 无 | 无 | 退出账号并清除最近的登录链接 |
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
 | OpenPermissionSettings | permission: string | 无 | `screen-recording` 或 `accessibility`，打开 macOS 系统设置隐私页；非 macOS 或未知取值报错 |
-| ConnectDevice | deviceId: string | 无 | 异步连接，立即返回，进度与结果经事件推送 |
+| ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 
 ### ConnectDevice 业务流程
 ```ascii
-ConnectDevice(deviceId)
+ConnectDevice(deviceId, deviceName)
   |
   +-- deviceId 为空 ---------------> 返回错误 设备 ID 不能为空
   +-- 已有连接或会话 --------------> 返回错误 已有连接正在进行
   +-- 发现文件读取失败 ------------> 返回错误 未连接到 DeskLink 后台服务...
   |
   v
-后台 goroutine: connector.Connect
+后台 goroutine: connector.Connect(deviceId, deviceName)
   |  每步推送 desk:connect-progress
   +-- 失败 --> desk:connect-finished(isSuccess=false, reason, message)
   +-- 成功 --> desk:connect-finished(isSuccess=true)
@@ -171,6 +171,7 @@ ConnectDevice(deviceId)
                  v
               desk:session-ended
 ```
+`deviceName` 由界面按设备列表传入，用于第一步失败（对端离线、关闭被控、账号不一致、正被控、缺权限）的文案 `{设备名} 已离线` 等，为空时退回 `deviceId`；失败与取消事件的 `deviceName` 同样取该值。成功后 `deviceName` 仍优先取服务端响应里的设备名。
 连接与会话期间一直占用 DeskService，Moonlight 退出或失败后才允许下一次 `ConnectDevice`。`CancelConnect` 返回后占用要等服务端会话清理完成才释放，期间再次连接会得到 `已有连接正在进行`。
 
 ### 错误文案

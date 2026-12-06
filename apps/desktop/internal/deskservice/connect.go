@@ -1,6 +1,6 @@
 // 异步执行设备连接并推送进度、结果与会话结束事件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deskservice
 
@@ -18,8 +18,9 @@ var errConnectBusy = errors.New("已有连接正在进行")
 
 // connectAttempt 是一次连接及其后续会话，从 ConnectDevice 开始到会话结束为止占用 DeskService。
 type connectAttempt struct {
-	deviceID string
-	cancel   context.CancelFunc
+	deviceID   string
+	deviceName string
+	cancel     context.CancelFunc
 
 	mutex       sync.Mutex
 	active      *connector.ActiveConnection
@@ -43,9 +44,14 @@ func (attempt *connectAttempt) stop() error {
 }
 
 // ConnectDevice 异步连接设备并立即返回，进度与结果经事件推送。
-func (service *DeskService) ConnectDevice(deviceID string) error {
+// deviceName 用于失败文案，为空时使用 deviceID。
+func (service *DeskService) ConnectDevice(deviceID string, deviceName string) error {
 	if deviceID == "" {
 		return errors.New("设备 ID 不能为空")
+	}
+
+	if deviceName == "" {
+		deviceName = deviceID
 	}
 
 	service.mutex.Lock()
@@ -65,7 +71,7 @@ func (service *DeskService) ConnectDevice(deviceID string) error {
 	}
 
 	connectCtx, cancel := context.WithCancel(service.lifecycleCtx)
-	attempt := &connectAttempt{deviceID: deviceID, cancel: cancel}
+	attempt := &connectAttempt{deviceID: deviceID, deviceName: deviceName, cancel: cancel}
 	service.attempt = attempt
 	service.tasks.Add(1)
 	service.mutex.Unlock()
@@ -104,10 +110,11 @@ func (service *DeskService) CancelConnect() error {
 	}
 
 	service.emit(EventConnectFinished, ConnectFinishedEvent{
-		DeviceID: attempt.deviceID,
-		Stage:    stageNetwork,
-		Reason:   reasonCancelled,
-		Message:  "连接已取消",
+		DeviceID:   attempt.deviceID,
+		DeviceName: attempt.deviceName,
+		Stage:      stageNetwork,
+		Reason:     reasonCancelled,
+		Message:    "连接已取消",
 	})
 
 	return nil
@@ -158,10 +165,11 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	if err != nil {
 		service.logger.Error("创建 Moonlight 启动器失败", "error", err)
 		service.emit(EventConnectFinished, ConnectFinishedEvent{
-			DeviceID: deviceID,
-			Stage:    stageStreaming,
-			Reason:   reasonMoonlightLaunchFailed,
-			Message:  connector.BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, deviceID, ""),
+			DeviceID:   deviceID,
+			DeviceName: attempt.deviceName,
+			Stage:      stageStreaming,
+			Reason:     reasonMoonlightLaunchFailed,
+			Message:    connector.BuildFailureMessage(connector.ReasonMoonlightLaunchFailed, attempt.deviceName, ""),
 		})
 
 		return
@@ -169,7 +177,7 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 
 	deskConnector := connector.New(clients.Connection, runner)
 
-	active, err := deskConnector.Connect(ctx, deviceID, func(stage connector.Stage) {
+	active, err := deskConnector.Connect(ctx, deviceID, attempt.deviceName, func(stage connector.Stage) {
 		service.emit(EventConnectProgress, ConnectProgressEvent{
 			DeviceID: deviceID,
 			Stage:    convertStage(stage),
@@ -226,10 +234,11 @@ func (service *DeskService) reportConnectFailure(ctx context.Context, attempt *c
 
 	if errors.As(err, &connectError) {
 		service.emit(EventConnectFinished, ConnectFinishedEvent{
-			DeviceID: attempt.deviceID,
-			Stage:    convertStage(connectError.Stage),
-			Reason:   convertReason(connectError.Reason),
-			Message:  connectError.Message,
+			DeviceID:   attempt.deviceID,
+			DeviceName: attempt.deviceName,
+			Stage:      convertStage(connectError.Stage),
+			Reason:     convertReason(connectError.Reason),
+			Message:    connectError.Message,
 		})
 
 		return
@@ -237,9 +246,10 @@ func (service *DeskService) reportConnectFailure(ctx context.Context, attempt *c
 
 	service.logger.Error("连接失败", "error", err)
 	service.emit(EventConnectFinished, ConnectFinishedEvent{
-		DeviceID: attempt.deviceID,
-		Stage:    stageNetwork,
-		Reason:   reasonUnknown,
-		Message:  connector.BuildFailureMessage(connector.ReasonUnknown, attempt.deviceID, ""),
+		DeviceID:   attempt.deviceID,
+		DeviceName: attempt.deviceName,
+		Stage:      stageNetwork,
+		Reason:     reasonUnknown,
+		Message:    connector.BuildFailureMessage(connector.ReasonUnknown, attempt.deviceName, ""),
 	})
 }

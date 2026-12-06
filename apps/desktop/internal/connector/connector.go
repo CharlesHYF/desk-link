@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -128,20 +128,25 @@ type ActiveConnection struct {
 }
 
 // Connect 依次完成检查网络、验证身份、配对与启动画面，任一步失败都会清理服务端会话。
+// requestedName 是界面传入的设备名，用于失败文案，为空时使用 deviceID。
 // 失败时返回 *ConnectError，调用方取消 ctx 时返回包装了 ctx 错误的普通错误。
-func (connector *Connector) Connect(ctx context.Context, deviceID string, report ProgressReporter) (*ActiveConnection, error) {
+func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter) (*ActiveConnection, error) {
 	reportStage(report, StageCheckNetwork)
+
+	deviceName := requestedName
+
+	if deviceName == "" {
+		deviceName = deviceID
+	}
 
 	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(&desklinkv1.ConnectDeviceRequest{DeviceId: deviceID}))
 
 	if err != nil {
-		return nil, connector.abort(ctx, deviceID, deviceID, StageCheckNetwork, err)
+		return nil, connector.abort(ctx, deviceID, deviceName, StageCheckNetwork, err)
 	}
 
-	deviceName := response.Msg.GetDeviceName()
-
-	if deviceName == "" {
-		deviceName = deviceID
+	if responseName := response.Msg.GetDeviceName(); responseName != "" {
+		deviceName = responseName
 	}
 
 	reportStage(report, StageVerifyIdentity)

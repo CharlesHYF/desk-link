@@ -300,6 +300,7 @@ export interface DeskSessionEnded {
 
 export interface ConnectDeviceReqVO {
 	deviceId: string;
+	deviceName: string;
 }
 
 export interface SetRemoteControlReqVO {
