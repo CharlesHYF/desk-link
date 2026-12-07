@@ -80,6 +80,8 @@ beforeEach(() => {
 	deskStatus.connect.status = "idle";
 	deskStatus.connect.deviceId = "";
 	deskStatus.connect.message = "";
+	deskStatus.connect.reason = "";
+	deskStatus.connect.peerCertificateFingerprint = "";
 });
 
 afterEach(() => {
@@ -100,6 +102,7 @@ describe("连接码页面提交", () => {
 			address: "192.168.1.41",
 			method: "code",
 			credential: "123456",
+			peerFingerprint: "",
 		});
 		expect(page.find(SUBMIT_SELECTOR).text()).toContain("连接中");
 	});
@@ -124,6 +127,7 @@ describe("连接码页面提交", () => {
 			address: "fd00::1",
 			method: "code",
 			credential: "123456",
+			peerFingerprint: "",
 		});
 		expect(page.text()).not.toContain("请输入正确的 IP 地址");
 	});
@@ -193,6 +197,62 @@ describe("连接码页面提交", () => {
 			address: "192.168.1.41",
 			method: "password",
 			credential: "secret-pass1",
+			peerFingerprint: "",
+		});
+	});
+
+	it("对方证书指纹未核对时显示指纹并暂停，核对一致后带着指纹重新提交", async () => {
+		const page = mountPage();
+		const fingerprint = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
+		await submitCode(page, "192.168.1.41", "123456");
+
+		deskStatus.connect.reason = "certificate-unverified";
+		deskStatus.connect.peerCertificateFingerprint = fingerprint;
+		deskStatus.connect.message = "尚未核对对方电脑的证书指纹，凭据没有发送";
+		deskStatus.connect.status = "failed";
+		await flushPromises();
+
+		expect(page.find("[data-testid=\"peer-fingerprint\"]").text()).toBe("3FA9 C27D 18E4 5B60 A1D2 F709 4C8E 5B3A 6D7F 10E2 948B C5A7 D316 0F2E 8B49 C0D1");
+		expect(page.text()).toContain("证书指纹");
+		expect(fakeSource.push).not.toHaveBeenCalled();
+		expect(fakeSource.connectByCode).toHaveBeenCalledTimes(1);
+
+		await page.find("[data-action=\"confirm-fingerprint\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.connectByCode).toHaveBeenCalledTimes(2);
+		expect(fakeSource.connectByCode).toHaveBeenLastCalledWith({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "123456",
+			peerFingerprint: fingerprint,
+		});
+	});
+
+	it("用户判定指纹不一致时取消，不会带指纹重新提交", async () => {
+		const page = mountPage();
+
+		await submitCode(page, "192.168.1.41", "123456");
+
+		deskStatus.connect.reason = "certificate-unverified";
+		deskStatus.connect.peerCertificateFingerprint = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+		deskStatus.connect.status = "failed";
+		await flushPromises();
+		await page.find("[data-action=\"reject-fingerprint\"]").trigger("click");
+		await flushPromises();
+
+		expect(page.find("[data-testid=\"peer-fingerprint\"]").exists()).toBe(false);
+		expect(fakeSource.connectByCode).toHaveBeenCalledTimes(1);
+
+		await page.find("form").trigger("submit");
+		await flushPromises();
+
+		expect(fakeSource.connectByCode).toHaveBeenLastCalledWith({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "123456",
+			peerFingerprint: "",
 		});
 	});
 });

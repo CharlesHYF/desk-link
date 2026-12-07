@@ -32,7 +32,7 @@ apps/host-service/internal/
 
 ## 监听与传输
 ### 功能描述
-host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP 47980（`ports.RemoteAPIPort`，避开 Sunshine 标准端口组），同时接受 HTTP/1.1 与明文 HTTP/2。双向流（`ClipboardService.Sync`）需要 HTTP/2，一元与服务端流两者都可以。
+host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP 47980（`ports.RemoteAPIPort`，避开 Sunshine 标准端口组），同时接受 HTTP/1.1 与 HTTP/2。tailnet 接口为明文（WireGuard 已加密）；局域网接口（`LANRemoteAPIAddress`）同一处理器改走 TLS 1.3，见 docs/modules/host-service/connect-code.md。双向流（`ClipboardService.Sync`）需要 HTTP/2，一元与服务端流两者都可以。
 
 监听在节点启动后立即建立，不等待登录，也不随"允许被远程控制"开关起停：关闭被控后接口仍然应答，`GetHostInfo` 返回 `is_remote_control_allowed=false` 供设备列表显示"不接受远程控制"，`RequestSession` 返回 `FailedPrecondition`。PRD 3.7 要求关闭被控时不监听的是 Sunshine 转发端口，由端口转发任务负责。
 

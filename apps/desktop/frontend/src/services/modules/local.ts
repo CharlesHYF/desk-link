@@ -22,6 +22,7 @@ interface RawConnectCodeInfo {
 	isConfirmRequired?: boolean;
 	isSuspended?: boolean;
 	lanIps?: string[];
+	certificateFingerprint?: string;
 }
 
 interface RawConnectRequest {
@@ -83,6 +84,7 @@ function parseConnectCodeInfo(raw: RawConnectCodeInfo): ConnectCodeInfo {
 		isConfirmRequired: raw.isConfirmRequired ?? false,
 		isSuspended: raw.isSuspended ?? false,
 		lanIps: raw.lanIps ?? [],
+		certificateFingerprint: raw.certificateFingerprint ?? "",
 	};
 }
 

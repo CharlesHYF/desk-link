@@ -55,8 +55,8 @@ type Options struct {
 	DirectLoopback LoopbackForwarder
 	// StatePath 是设备记录 JSON 文件路径，为空时只在内存中保存。
 	StatePath string
-	// NewSessionClient 按对端地址创建 SessionService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
-	NewSessionClient func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	// NewSessionClient 按对端地址与用户核对过的证书指纹创建 SessionService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
+	NewSessionClient func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient
 	// PairingTimeout 是 PairDevice 的等待上限，0 取 70 秒。
 	PairingTimeout time.Duration
 	Logger         *slog.Logger
@@ -92,7 +92,7 @@ type Service struct {
 	loopback          LoopbackForwarder
 	directLoopback    LoopbackForwarder
 	store             *deviceStore
-	newSessionClient  func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	newSessionClient  func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient
 	closeIdle         func()
 	pairingTimeout    time.Duration
 	remoteTimeout     time.Duration
@@ -131,7 +131,7 @@ func NewService(options Options) (*Service, error) {
 	closeIdle := func() {}
 
 	if newSessionClient == nil {
-		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers)
+		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers, ports.RemoteAPIPort)
 	}
 
 	directLoopback := options.DirectLoopback
@@ -217,7 +217,7 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 
 	service.endExistingConnection(ctx, deviceID)
 
-	client := service.newSessionClient(peer.Address)
+	client := service.newSessionClient(peer.Address, "")
 	sessionResponse, err := service.requestSession(ctx, client, localStatus, request.Msg.GetQualityPreset())
 
 	if err != nil {

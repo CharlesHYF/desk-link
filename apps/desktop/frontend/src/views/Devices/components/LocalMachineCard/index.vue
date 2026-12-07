@@ -64,6 +64,21 @@
 						>
 							{{ tailnetIpText }}
 						</span>
+
+						<span
+							v-if="fingerprintText"
+							class="desk-faint"
+						>
+							证书指纹
+						</span>
+
+						<span
+							v-if="fingerprintText"
+							class="desk-mono local__fingerprint"
+							data-testid="local-fingerprint"
+						>
+							{{ fingerprintText }}
+						</span>
 					</div>
 				</div>
 			</div>
@@ -310,6 +325,7 @@ import {
 	saveFixedPassword,
 	setRemoteControlAllowed,
 } from "@/store";
+import { formatFingerprint } from "@/utils/fingerprint";
 import { ICONS } from "@/utils/icons";
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,64}$/;
@@ -329,6 +345,8 @@ const passwordError = ref("");
 const confirmError = ref("");
 
 const codeDigits = computed(() => prototypeState.connectCode.split(""));
+
+const fingerprintText = computed(() => formatFingerprint(deskData.localMachine.certificateFingerprint));
 
 const tailnetIpText = computed(() => {
 	if (!prototypeState.isSignedIn) {
@@ -497,6 +515,12 @@ async function savePassword(): Promise<void> {
 	gap: 2px 8px;
 	margin-top: 6px;
 	font-size: 13px;
+}
+
+.local__fingerprint {
+	max-width: 260px;
+	font-size: 12px;
+	word-break: break-all;
 }
 
 .local__code-head {

@@ -164,7 +164,7 @@ export const wailsDeskDataSource = {
 	},
 
 	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
-		await callService<void>("ConnectByCode", request.address, request.method, request.credential);
+		await callService<void>("ConnectByCode", request.address, request.method, request.credential, request.peerFingerprint);
 	},
 
 	async cancelConnect(): Promise<void> {

@@ -1,6 +1,6 @@
 // 控制端本机的连接编排接口，供桌面界面发起连接、配对与断开
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 syntax = "proto3";
 
@@ -40,6 +40,8 @@ enum ConnectFailureReason {
   CONNECT_FAILURE_REASON_PAIRING_TIMEOUT = 6;
   // 临时码或固定密码未通过校验，或被控端锁定、拒绝、确认超时，文案取自被控端错误信息
   CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED = 7;
+  // 直连对端的证书指纹未经用户核对或与期望不一致，凭据没有发出
+  CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED = 8;
 }
 
 // ConnectFailure 以 connect 错误详情返回，附在 ConnectDevice 与 PairDevice 的失败错误上。
@@ -47,6 +49,8 @@ message ConnectFailure {
   ConnectFailureReason reason = 1;
   // 仅 reason 为 PEER_BUSY 时有值，是占用被控端的控制端名称
   string busy_client_name = 2;
+  // 仅 reason 为 CERTIFICATE_UNVERIFIED 时有值，是直连对端实际出示的证书指纹，大写十六进制
+  string peer_certificate_fingerprint = 3;
 }
 
 message ConnectDeviceRequest {
@@ -59,6 +63,8 @@ message ConnectDeviceRequest {
   AuthMethod auth_method = 4;
   // 直连时的临时码或固定密码
   string credential = 5;
+  // 直连时用户从被控端界面核对过的证书指纹，为空或与对端实际证书不一致时拒绝发送凭据
+  string peer_certificate_fingerprint = 6;
 }
 
 message ConnectDeviceResponse {

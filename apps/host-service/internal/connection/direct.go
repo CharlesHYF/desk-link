@@ -78,19 +78,39 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("连接服务已关闭"))
 	}
 
+	requestedFingerprint := normalizeFingerprint(message.GetPeerCertificateFingerprint())
+
+	if requestedFingerprint != "" && !isValidFingerprint(requestedFingerprint) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("peer_certificate_fingerprint 不是有效的 SHA-256 指纹"))
+	}
+
 	deviceID := peer.String()
 	unlock := service.lockDevice(deviceID)
 	defer unlock()
 
 	service.endExistingConnection(ctx, deviceID)
 
+	expectedFingerprint := requestedFingerprint
+
+	if expectedFingerprint == "" && !isTailnetAddress(net.JoinHostPort(peer.String(), "0")) {
+		expectedFingerprint = service.store.getRecord(deviceID).PeerFingerprint
+	}
+
 	clientID, clientName := service.getDirectClientIdentity(ctx)
-	client := service.newSessionClient(peer)
+	client := service.newSessionClient(peer, expectedFingerprint)
 	sessionResponse, err := service.requestCodeSession(ctx, client, clientID, clientName, method, message)
 
 	if err != nil {
+		var certificateError *DirectCertificateError
+
+		if errors.As(err, &certificateError) {
+			return nil, newCertificateFailureError(certificateError)
+		}
+
 		return nil, mapCodeSessionError(err)
 	}
+
+	service.savePeerFingerprint(deviceID, expectedFingerprint)
 
 	loopback := service.pickLoopback(peer)
 	record := service.resetPairing(deviceID)
@@ -124,6 +144,36 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 		DeviceName:             deviceID,
 		CertificateFingerprint: sessionResponse.GetCertificateFingerprint(),
 	}), nil
+}
+
+// savePeerFingerprint 保存已通过校验的对端证书指纹，下次直连同一 IP 时自动沿用，指纹为空或没有变化时跳过。
+func (service *Service) savePeerFingerprint(deviceID string, fingerprint string) {
+	if fingerprint == "" || service.store.getRecord(deviceID).PeerFingerprint == fingerprint {
+		return
+	}
+
+	if err := service.store.updateRecord(deviceID, func(stored *deviceRecord) {
+		stored.PeerFingerprint = fingerprint
+	}); err != nil {
+		service.logger.Warn("保存对端证书指纹失败", "device_id", deviceID, "error", err)
+	}
+}
+
+// newCertificateFailureError 创建直连证书未核对或不一致的 connect 错误，详情携带对端实际指纹供界面核对。
+func newCertificateFailureError(certificateError *DirectCertificateError) error {
+	connectError := connect.NewError(connect.CodeFailedPrecondition, certificateError)
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:                     desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED,
+		PeerCertificateFingerprint: certificateError.Fingerprint,
+	})
+
+	if err != nil {
+		return connectError
+	}
+
+	connectError.AddDetail(detail)
+
+	return connectError
 }
 
 // resetPairing 清除设备的已配对标记并返回最新记录，连接码会话结束时被控端会取消配对，每次直连都必须重新配对。

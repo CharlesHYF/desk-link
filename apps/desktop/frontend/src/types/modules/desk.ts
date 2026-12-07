@@ -97,6 +97,7 @@ export interface LocalMachine {
 	tailnetIp: string;
 	connectCode: string;
 	hasFixedPassword: boolean;
+	certificateFingerprint: string;
 }
 
 export interface DeskAccount {
@@ -283,6 +284,7 @@ export interface ConnectFinishedRespVO {
 	stage: ConnectStage;
 	reason: string;
 	message: string;
+	peerCertificateFingerprint: string;
 }
 
 export interface SessionEndedRespVO {
@@ -307,6 +309,7 @@ export interface ConnectByCodeReqVO {
 	address: string;
 	method: ConnectCodeMethod;
 	credential: string;
+	peerFingerprint: string;
 }
 
 export interface SetRemoteControlReqVO {
@@ -368,6 +371,7 @@ export interface ConnectCodeInfo {
 	isConfirmRequired: boolean;
 	isSuspended: boolean;
 	lanIps: string[];
+	certificateFingerprint: string;
 }
 
 /**

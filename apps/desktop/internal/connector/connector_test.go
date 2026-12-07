@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -1018,7 +1019,7 @@ func TestConnectByCodeSendsAddressMethodAndCredential(t *testing.T) {
 	runner := &fakeRunner{handle: newFakeHandle()}
 	report, readStages := recordStages()
 
-	active, err := New(client, runner).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", report)
+	active, err := New(client, runner).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", report)
 
 	require.NoError(t, err)
 	assert.Equal(t, "192.168.1.41", active.DeviceID())
@@ -1050,7 +1051,7 @@ func TestConnectByCodeNormalizesAddressForAllLaterCalls(t *testing.T) {
 			client := newUnpairedClient()
 			runner := &fakeRunner{handle: newFakeHandle()}
 
-			active, err := New(client, runner).ConnectByCode(context.Background(), testCase.typed, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+			active, err := New(client, runner).ConnectByCode(context.Background(), testCase.typed, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
 
 			require.NoError(t, err)
 			assert.Equal(t, testCase.want, active.DeviceID())
@@ -1068,7 +1069,7 @@ func TestConnectByCodeAbortUsesNormalizedAddressWhenPairingFails(t *testing.T) {
 		return errors.New("配对失败")
 	}
 
-	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "2001:DB8::1", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "2001:DB8::1", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
 
 	require.Nil(t, active)
 	require.Error(t, err)
@@ -1080,7 +1081,7 @@ func TestConnectByCodeAbortUsesNormalizedAddressWhenPairingFails(t *testing.T) {
 func TestConnectByCodeKeepsTypedAddressWhenNotParsable(t *testing.T) {
 	client := &fakeClient{connectError: connect.NewError(connect.CodeInvalidArgument, errors.New("peer_address 不是有效的 IP 地址"))}
 
-	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
 
 	require.Error(t, err)
 	assert.Equal(t, []string{"not-an-ip"}, client.endDeviceIDs)
@@ -1096,7 +1097,7 @@ func TestConnectByCodeEndsConnectionByAddressWhenCredentialRejected(t *testing.T
 
 	client := &fakeClient{connectError: remoteError}
 
-	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "wrong-pass1", nil)
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "wrong-pass1", "", nil)
 
 	require.Nil(t, active)
 
@@ -1108,6 +1109,39 @@ func TestConnectByCodeEndsConnectionByAddressWhenCredentialRejected(t *testing.T
 	assert.Equal(t, []string{"192.168.1.41"}, client.endDeviceIDs)
 }
 
+func TestConnectByCodeForwardsVerifiedFingerprint(t *testing.T) {
+	client := newUnpairedClient()
+	fingerprint := strings.Repeat("AB", 32)
+
+	_, err := New(client, &fakeRunner{handle: newFakeHandle()}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1", fingerprint, nil)
+
+	require.NoError(t, err)
+	require.Len(t, client.connectRequests, 1)
+	assert.Equal(t, fingerprint, client.connectRequests[0].GetPeerCertificateFingerprint())
+}
+
+func TestConnectByCodeReportsUnverifiedCertificateWithPeerFingerprint(t *testing.T) {
+	fingerprint := strings.Repeat("CD", 32)
+	remoteError := connect.NewError(connect.CodeFailedPrecondition, errors.New("尚未核对对方电脑的证书指纹，凭据没有发送"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:                     desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED,
+		PeerCertificateFingerprint: fingerprint,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	client := &fakeClient{connectError: remoteError}
+
+	_, err = New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1", "", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageVerifyIdentity, connectError.Stage)
+	assert.Equal(t, ReasonCertificateUnverified, connectError.Reason)
+	assert.Equal(t, fingerprint, connectError.PeerCertificateFingerprint)
+	assert.Equal(t, "尚未核对对方电脑的证书指纹，凭据没有发送", connectError.Message)
+}
+
 func TestConnectByCodeUsesDefaultMessageWhenRemoteMessageIsEmpty(t *testing.T) {
 	assert.Equal(t, "连接码或密码未通过校验，请确认后重试", BuildFailureMessage(ReasonCredentialRejected, "192.168.1.41", ""))
 	assert.Equal(t, "fallback", getRemoteMessage(errors.New("普通错误"), "fallback"))
@@ -1116,7 +1150,7 @@ func TestConnectByCodeUsesDefaultMessageWhenRemoteMessageIsEmpty(t *testing.T) {
 func TestConnectByCodeUsesPRDMessageWhenPeerUnreachable(t *testing.T) {
 	client := &fakeClient{connectError: newFailure(t, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
 
-	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
 
 	require.Nil(t, active)
 
@@ -1131,7 +1165,7 @@ func TestConnectByCodeUsesPRDMessageWhenPeerUnreachable(t *testing.T) {
 func TestConnectByCodeKeepsOtherFailureMessages(t *testing.T) {
 	client := &fakeClient{connectError: newFailure(t, connect.CodeAborted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, "客厅电脑")}
 
-	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
 
 	var connectError *ConnectError
 	require.ErrorAs(t, err, &connectError)

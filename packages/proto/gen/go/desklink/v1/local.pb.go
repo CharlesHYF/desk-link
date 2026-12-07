@@ -957,9 +957,11 @@ type GetConnectCodeInfoResponse struct {
 	// 是否因全局输错过多而暂停全部连接码连接
 	IsSuspended bool `protobuf:"varint,4,opt,name=is_suspended,json=isSuspended,proto3" json:"is_suspended,omitempty"`
 	// 本机局域网 IP，不含回环与链路本地地址
-	LanIps        []string `protobuf:"bytes,5,rep,name=lan_ips,json=lanIps,proto3" json:"lan_ips,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LanIps []string `protobuf:"bytes,5,rep,name=lan_ips,json=lanIps,proto3" json:"lan_ips,omitempty"`
+	// 局域网接口 TLS 证书的 SHA-256 指纹，大写十六进制，控制端直连时需与它核对
+	CertificateFingerprint string `protobuf:"bytes,6,opt,name=certificate_fingerprint,json=certificateFingerprint,proto3" json:"certificate_fingerprint,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetConnectCodeInfoResponse) Reset() {
@@ -1025,6 +1027,13 @@ func (x *GetConnectCodeInfoResponse) GetLanIps() []string {
 		return x.LanIps
 	}
 	return nil
+}
+
+func (x *GetConnectCodeInfoResponse) GetCertificateFingerprint() string {
+	if x != nil {
+		return x.CertificateFingerprint
+	}
+	return ""
 }
 
 type RefreshConnectCodeRequest struct {
@@ -1665,13 +1674,14 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\n" +
 	"latency_ms\x18\x05 \x01(\rR\tlatencyMs\x12\x1b\n" +
 	"\tdevice_id\x18\x06 \x01(\tR\bdeviceId\"\x1b\n" +
-	"\x19GetConnectCodeInfoRequest\"\xdd\x01\n" +
+	"\x19GetConnectCodeInfoRequest\"\x96\x02\n" +
 	"\x1aGetConnectCodeInfoResponse\x12%\n" +
 	"\x0etemporary_code\x18\x01 \x01(\tR\rtemporaryCode\x12,\n" +
 	"\x12has_fixed_password\x18\x02 \x01(\bR\x10hasFixedPassword\x12.\n" +
 	"\x13is_confirm_required\x18\x03 \x01(\bR\x11isConfirmRequired\x12!\n" +
 	"\fis_suspended\x18\x04 \x01(\bR\visSuspended\x12\x17\n" +
-	"\alan_ips\x18\x05 \x03(\tR\x06lanIps\"\x1b\n" +
+	"\alan_ips\x18\x05 \x03(\tR\x06lanIps\x127\n" +
+	"\x17certificate_fingerprint\x18\x06 \x01(\tR\x16certificateFingerprint\"\x1b\n" +
 	"\x19RefreshConnectCodeRequest\"C\n" +
 	"\x1aRefreshConnectCodeResponse\x12%\n" +
 	"\x0etemporary_code\x18\x01 \x01(\tR\rtemporaryCode\"5\n" +

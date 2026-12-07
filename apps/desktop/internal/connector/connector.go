@@ -137,13 +137,16 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 }
 
 // ConnectByCode 用临时连接码或固定密码按 IP 直连被控端，后续配对与串流步骤与 Connect 相同，IP 同时作为设备 ID。
-func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, report ProgressReporter) (*ActiveConnection, error) {
+// peerFingerprint 是用户从被控端界面核对过的证书指纹，为空时被控端不会收到凭据。
+func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, peerFingerprint string, report ProgressReporter) (*ActiveConnection, error) {
 	peerID := normalizePeerAddress(address)
 	request := &desklinkv1.ConnectDeviceRequest{
 		DeviceId:    peerID,
 		PeerAddress: peerID,
 		AuthMethod:  method,
 		Credential:  credential,
+
+		PeerCertificateFingerprint: peerFingerprint,
 	}
 
 	active, err := connector.connectWith(ctx, request, peerID, address, report)

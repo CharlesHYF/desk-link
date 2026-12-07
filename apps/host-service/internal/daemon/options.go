@@ -81,6 +81,7 @@ func DefaultOptions() (Options, error) {
 		},
 		RemoteAPIAddress:       fmt.Sprintf(":%d", ports.RemoteAPIPort),
 		LANRemoteAPIAddress:    fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LANCertificatePath:     filepath.Join(dataDir, LANCertificateFileName),
 		IsLANForwardingEnabled: true,
 		LocalAPIDiscoveryPath:  filepath.Join(dataDir, localapi.DiscoveryFileName),
 		RemoteSettingsPath:     filepath.Join(dataDir, hostinfo.SettingsFileName),

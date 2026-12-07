@@ -77,7 +77,7 @@
 				<div
 					class="desk-expand"
 					:class="{
-						'is-open': phase === 'error' || phase === 'success',
+						'is-open': phase === 'error' || phase === 'success' || phase === 'verify',
 					}"
 				>
 					<div
@@ -91,7 +91,54 @@
 								mode="out-in"
 							>
 								<ChAlert
-									v-if="phase === 'error'"
+									v-if="phase === 'verify'"
+									key="verify"
+									type="warning"
+									title="请先核对对方电脑的证书指纹"
+								>
+									<p
+										class="code-page__verify-text"
+									>
+										{{ errorMessage }}
+									</p>
+
+									<p
+										class="desk-mono code-page__fingerprint"
+										data-testid="peer-fingerprint"
+									>
+										{{ peerFingerprintText }}
+									</p>
+
+									<p
+										class="code-page__verify-text"
+									>
+										请在对方电脑的 DeskLink 首页找到"证书指纹"，逐段对照上面这串字符。一致才继续，不一致说明网络可能被他人拦截，请取消。
+									</p>
+
+									<div
+										class="code-page__verify-actions"
+									>
+										<ChButton
+											size="sm"
+											data-action="confirm-fingerprint"
+											@click="confirmFingerprint"
+										>
+											指纹一致，继续连接
+										</ChButton>
+
+										<ChButton
+											size="sm"
+											variant="secondary"
+											data-action="reject-fingerprint"
+											@click="rejectFingerprint"
+										>
+											不一致，取消
+										</ChButton>
+									</div>
+								</ChAlert>
+
+								<ChAlert
+									v-else-if="phase === 'error'"
 									key="error"
 									type="danger"
 									:title="`无法连接到 ${ipInput || '对方'}`"
@@ -194,11 +241,12 @@ import { useRouter } from "vue-router";
 
 import { CONNECT_CODE_LENGTH } from "@/constants";
 import { connectByCode, deskData, deskStatus, prototypeState } from "@/store";
+import { formatFingerprint } from "@/utils/fingerprint";
 import { isValidIpAddress } from "@/utils/ipAddress";
 
 import type { ConnectionRecord, ViewState } from "@/types";
 
-type CodePhase = "form" | "connecting" | "success" | "error";
+type CodePhase = "form" | "connecting" | "success" | "error" | "verify";
 
 const CREDENTIAL_ITEMS = [
 	{
@@ -211,6 +259,8 @@ const CREDENTIAL_ITEMS = [
 		value: "password",
 	},
 ];
+
+const CERTIFICATE_UNVERIFIED_REASON = "certificate-unverified";
 
 const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
 
@@ -241,9 +291,13 @@ const phase = ref<CodePhase>("form");
 
 const errorMessage = ref("");
 
+const peerFingerprint = ref("");
+
 let pendingAddress = "";
 
 let enterTimer: ReturnType<typeof setTimeout> | null = null;
+
+const peerFingerprintText = computed(() => formatFingerprint(peerFingerprint.value));
 
 const recentRecords = computed(() => {
 	const result: ConnectionRecord[] = [];
@@ -274,6 +328,14 @@ watch(() => deskStatus.connect.status, (status) => {
 	if (status === "failed") {
 		pendingAddress = "";
 		errorMessage.value = deskStatus.connect.message;
+
+		if (deskStatus.connect.reason === CERTIFICATE_UNVERIFIED_REASON && deskStatus.connect.peerCertificateFingerprint !== "") {
+			peerFingerprint.value = deskStatus.connect.peerCertificateFingerprint;
+			phase.value = "verify";
+
+			return;
+		}
+
 		phase.value = "error";
 
 		return;
@@ -295,6 +357,10 @@ watch(() => deskStatus.connect.status, (status) => {
 watch(credentialType, () => {
 	secretInput.value = "";
 	secretError.value = "";
+});
+
+watch(ipInput, () => {
+	peerFingerprint.value = "";
 });
 
 /**
@@ -323,6 +389,7 @@ function validate(): boolean {
 
 /**
  * 发起连接：向被控端提交 IP 与连接码或固定密码，结果由连接状态变化驱动，成功后进入串流页
+ * 只有用户核对过指纹后才带上它，否则被控端不会收到凭据
  */
 async function submit(): Promise<void> {
 	if (phase.value === "connecting" || !validate()) {
@@ -339,7 +406,24 @@ async function submit(): Promise<void> {
 		address,
 		method: credentialType.value === "code" ? "code" : "password",
 		credential: credentialType.value === "code" ? secretInput.value.trim() : secretInput.value,
+		peerFingerprint: peerFingerprint.value,
 	});
+}
+
+/**
+ * 用户确认对方电脑首页显示的指纹与这里一致后，带着该指纹重新发起连接
+ */
+async function confirmFingerprint(): Promise<void> {
+	await submit();
+}
+
+/**
+ * 用户发现指纹不一致时放弃本次连接，清除待核对的指纹并回到表单
+ */
+function rejectFingerprint(): void {
+	peerFingerprint.value = "";
+	errorMessage.value = "";
+	phase.value = "form";
 }
 
 onBeforeUnmount(() => {
@@ -381,6 +465,22 @@ onBeforeUnmount(() => {
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
+}
+
+.code-page__verify-text {
+	margin: 0 0 8px;
+	line-height: 1.6;
+}
+
+.code-page__fingerprint {
+	margin: 0 0 8px;
+	font-size: 13px;
+	word-break: break-all;
+}
+
+.code-page__verify-actions {
+	display: flex;
+	gap: 8px;
 }
 
 .code-page__sub {

@@ -106,7 +106,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}
 
 	if options.LocalAPIDiscoveryPath != "" {
-		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, codes, options); err != nil {
+		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, codes, stream, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -166,7 +166,7 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
 	}
 
-	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress))
+	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress, options.LANCertificatePath))
 	stream.reconcileLANAPI(ctx)
 
 	listener, err := node.Listen("tcp", address)
@@ -191,7 +191,7 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 
 // startLocalAPI 在本机回环地址上启动界面使用的接口，并写入发现文件，退出时关闭连接服务并删除发现文件。
 // LocalService 与 ConnectionService 共用同一个访问令牌。
-func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, codes *connectcode.Manager, options Options) error {
+func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, codes *connectcode.Manager, stream *hostStream, options Options) error {
 	discoveryPath := options.LocalAPIDiscoveryPath
 	token, err := localapi.GenerateToken()
 
@@ -247,7 +247,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localservice.New(node, provider, sessions, links).WithConnectCodes(codes)))
+	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 
 	discovery := localapi.Discovery{

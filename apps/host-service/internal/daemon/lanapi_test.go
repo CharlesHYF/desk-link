@@ -7,6 +7,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"io"
 	"log/slog"
 	"net"
@@ -25,6 +26,14 @@ import (
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
+
+// newLANTestHTTPClient 创建访问局域网接口的 HTTPS 客户端，测试证书为自签名，不校验证书链。
+func newLANTestHTTPClient() *http.Client {
+	return &http.Client{Transport: &http.Transport{
+		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
+		ForceAttemptHTTP2: true,
+	}}
+}
 
 // pickFreeLoopbackAddress 返回一个当前空闲的回环地址与端口。
 func pickFreeLoopbackAddress(t *testing.T) string {
@@ -58,7 +67,7 @@ func TestRunServesRequestSessionOnLANAddress(t *testing.T) {
 	info, err := localClient.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
 	require.NoError(t, err)
 
-	lanClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+options.LANRemoteAPIAddress)
+	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+options.LANRemoteAPIAddress)
 	_, err = lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
 		ClientId:   "client-1",
 		ClientName: "Control PC",
@@ -87,8 +96,8 @@ func TestLANAddressRejectsSameAccountSourceWithoutCredential(t *testing.T) {
 	_, stop := runUntilLocalAPIReady(t, options)
 	defer stop()
 
-	baseURL := "http://" + options.LANRemoteAPIAddress
-	sessionClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, baseURL)
+	baseURL := "https://" + options.LANRemoteAPIAddress
+	sessionClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), baseURL)
 	_, err := sessionClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
 		ClientId:   "client-1",
 		ClientName: "Control PC",
@@ -97,12 +106,12 @@ func TestLANAddressRejectsSameAccountSourceWithoutCredential(t *testing.T) {
 
 	require.Error(t, err, "局域网接口不应接受 SAME_ACCOUNT 方式且不带凭据的会话申请")
 
-	hostInfoClient := desklinkv1connect.NewHostInfoServiceClient(http.DefaultClient, baseURL)
+	hostInfoClient := desklinkv1connect.NewHostInfoServiceClient(newLANTestHTTPClient(), baseURL)
 	_, err = hostInfoClient.GetHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetHostInfoRequest{}))
 
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "局域网接口不信任来源 IP，没有令牌的设备信息读取应被拒绝")
 
-	wakeClient := desklinkv1connect.NewWakeServiceClient(http.DefaultClient, baseURL)
+	wakeClient := desklinkv1connect.NewWakeServiceClient(newLANTestHTTPClient(), baseURL)
 	_, err = wakeClient.WakePeer(context.Background(), connect.NewRequest(&desklinkv1.WakePeerRequest{}))
 
 	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "局域网接口不应放行仅限同账号的唤醒接口")
@@ -221,4 +230,120 @@ func TestDefaultOptionsEnableLANAccess(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ":"+strconv.Itoa(ports.RemoteAPIPort), options.LANRemoteAPIAddress)
 	assert.True(t, options.IsLANForwardingEnabled)
+	assert.Equal(t, filepath.Join(filepath.Dir(options.RevocablePairingsPath), LANCertificateFileName), options.LANCertificatePath, "局域网接口证书保存在数据目录")
+}
+
+// openLANTLSConnection 建立到局域网接口的 TLS 连接并返回协商结果。
+func openLANTLSConnection(t *testing.T, address string, config *tls.Config) (tls.ConnectionState, error) {
+	t.Helper()
+
+	conn, err := tls.Dial("tcp", address, config)
+
+	if err != nil {
+		return tls.ConnectionState{}, err
+	}
+
+	defer func() {
+		_ = conn.Close()
+	}()
+
+	return conn.ConnectionState(), nil
+}
+
+func TestLANAPIRefusesPlaintextCredential(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
+	_, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	plainClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+options.LANRemoteAPIAddress)
+	_, err := plainClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "Control PC",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
+		Credential: "SecretFixedPass123",
+	}))
+
+	require.Error(t, err, "局域网接口不应再接受明文 HTTP 的会话申请")
+
+	conn, err := net.Dial("tcp", options.LANRemoteAPIAddress)
+	require.NoError(t, err)
+
+	defer func() {
+		_ = conn.Close()
+	}()
+
+	_, err = conn.Write([]byte("POST /desklink.v1.SessionService/RequestSession HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"))
+	require.NoError(t, err)
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(time.Second)))
+
+	reply, _ := io.ReadAll(conn)
+
+	assert.NotContains(t, string(reply), "HTTP/1.1 200", "明文请求不应得到成功响应")
+	assert.NotContains(t, string(reply), "sessionToken")
+}
+
+func TestLANAPIRequiresTLS13(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
+	_, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	state, err := openLANTLSConnection(t, options.LANRemoteAPIAddress, &tls.Config{InsecureSkipVerify: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, uint16(tls.VersionTLS13), state.Version)
+
+	_, err = openLANTLSConnection(t, options.LANRemoteAPIAddress, &tls.Config{InsecureSkipVerify: true, MaxVersion: tls.VersionTLS12})
+
+	assert.Error(t, err, "TLS 1.2 及以下应被拒绝")
+}
+
+func TestLANAPIKeepsCertificateAcrossRestarts(t *testing.T) {
+	certificatePath := filepath.Join(t.TempDir(), LANCertificateFileName)
+	fingerprints := make([]string, 0, 2)
+
+	for range 2 {
+		node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+		options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+		options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+		options.IsLANForwardingEnabled = true
+		options.LANCertificatePath = certificatePath
+		_, stop := runUntilLocalAPIReady(t, options)
+
+		state, err := openLANTLSConnection(t, options.LANRemoteAPIAddress, &tls.Config{InsecureSkipVerify: true})
+
+		require.NoError(t, err)
+		require.NotEmpty(t, state.PeerCertificates)
+
+		fingerprints = append(fingerprints, getCertificateFingerprint(tls.Certificate{Certificate: [][]byte{state.PeerCertificates[0].Raw}}))
+		stop()
+	}
+
+	assert.Equal(t, fingerprints[0], fingerprints[1], "重启后证书指纹应保持不变，控制端才能固定证书")
+}
+
+func TestLocalAPIExposesLANCertificateFingerprint(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
+	options.LANCertificatePath = filepath.Join(t.TempDir(), LANCertificateFileName)
+	client, stop := runUntilLocalAPIReady(t, options)
+
+	defer stop()
+
+	state, err := openLANTLSConnection(t, options.LANRemoteAPIAddress, &tls.Config{InsecureSkipVerify: true})
+
+	require.NoError(t, err)
+	require.NotEmpty(t, state.PeerCertificates)
+
+	info, err := client.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+
+	require.NoError(t, err)
+	assert.Equal(t, getCertificateFingerprint(tls.Certificate{Certificate: [][]byte{state.PeerCertificates[0].Raw}}), info.Msg.GetCertificateFingerprint(), "界面展示的指纹必须等于局域网接口实际出示的证书指纹")
 }
