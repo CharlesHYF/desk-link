@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "9bf9a0c40d3edb17810cdf02a761695185db2558",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:2320b040-4300-4550-a665-9f0843e0e86a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:T1:9bf9a0c40d3e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "84cc4c6678b61343813310fbfe93b6e9c0cbe9d01d84d4c21144977a4a7c9a65",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2330332871/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..9bf9a0c40d3edb17810cdf02a761695185db2558 --stat; git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..9bf9a0c40d3edb17810cdf02a761695185db2558",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f20331175ccc62bc84a0b9bb6388a053240d0659209d3fcf22a600fe7e298f9c",
+   "output_tail": " > 被测代码：`apps/installer/internal/winsys/system_windows.go`(secureDataDirSDDL、SecureDataDir)\n > 执行命令：`cd apps/installer && go test ./internal/winsys -run TestSecureDataDirGrantsUsersReadOnRootFilesOnly -v`，需要在 Windows 上以管理员身份运行\n > 根因：`secureDataDirSDDL` 只授权 SYSTEM 与管理员，desk-link 服务写入的 `local-api.json` 继承该 ACL，以非提权令牌运行的桌面应用与 `desklink-connect` 读取时被拒绝访问，与决定 16 要求的 Users 读取权限不一致\n-> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 GitHub windows-latest 的提权环境执行\n+> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 CI 的 desklink-win 自托管 runner(管理员身份，DESKLINK_REQUIRE_ELEVATED=1 时未提权即失败)执行\n \n | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T1v3.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-T1v3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "69ed3e6823b35bd8b48954c6f762f85a00e98faae1c6ee2ca202d5a699bd76b1",
+   "output_tail": "    self.assertNotEqual(exit_code, 0, \"fork 守卫取反后 ciworkflow 测试仍然通过\")\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 0 == 0 : fork 守卫取反后 ciworkflow 测试仍然通过\n\n----------------------------------------------------------------------\nRan 6 tests in 4.812s\n\nFAILED (failures=2)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 68,
+   "description": "The fork-PR security test (CIWF-002, P0 security boundary) only checks that certain substrings appear somewhere on the runner line. It never checks which branch of the expression each runner sits in. If someone swaps the self-hosted and hosted results, fork PRs get sent to the owner's self-hosted machine (running as admin or SYSTEM) and every ciworkflow test still passes. test_cases/core/unit/ciworkflow_test_cases.md:8 says the case verifies '不满足时回退 windows-latest' and marks it Pass, but the test does not cover that direction, so the coverage claim is false. The current verify.yml expression itself is correct: the probe confirms push, workflow_dispatch and same-repo PRs go to self-hosted and fork PRs fall back to windows-latest. Fix: parse the expression structure (or the YAML) in the test and check the result for each event scenario, or at least assert the exact order `&& '[\"self-hosted\", \"desklink-win\"]' || '[\"windows-latest\"]'`.",
+   "evidence": "Probe verify_probe/test_probe_verify.py::test_ciworkflow_detects_inverted_fork_guard swaps the two results in a git archive copy and runs `go test -count=1 ./ciworkflow`. Output is `ok github.com/CharlesHYF/desk-link/packages/core/ciworkflow`, so the probe's assertion fails with AssertionError: 0 == 0 : fork 守卫取反后 ciworkflow 测试仍然通过. A manual mutation in /tmp/t1v3-mut.uuTV gave the same result: all 5 tests PASS."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 95,
+   "description": "CIWF-004 and CIWF-005 only check that the string 'net session' appears and that it comes before checkout. They do not check the direction of the condition. If `if ! net session` is changed to `if net session`, an admin runner fails and a non-elevated runner passes, yet the tests still pass. The message for CIWF-005, '未提权机器不应执行 PR 代码', is also not a real security property: the check exists so the elevated test cases are reliable, and it does not isolate PR code.",
+   "evidence": "Probe test_ciworkflow_detects_inverted_elevation_check: after inverting the condition, `go test ./ciworkflow` still prints ok, and the probe asserts AssertionError: 0 == 0 : 提权核验取反后 ciworkflow 测试仍然通过."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 5,
+   "description": "A new test-only package, ciworkflow, was added to packages/core. Per AGENTS.md 10.2, packages/core is for shared Go libraries referenced by multiple apps. This package only checks repository CI config and contains no library code. There is no docs/modules/core/ciworkflow.md, and the CI docs do not describe the self-hosted runner's prerequisites: the desklink-win label, running as admin or SYSTEM, Git Bash being available for `shell: bash`, and the Server service running so `net session` works.",
+   "evidence": "`ls packages/core` shows the new ciworkflow directory. `ls docs/modules/core` lists only macdeploy/ports/sunshine/tailnet/updater.md. A Grep across docs/README/AGENTS for runner/self-hosted found no description of the runner."
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 124,
+   "description": "When a fork PR falls back to windows-latest, the job is still named '构建 (desklink-win)', so the check name does not match the machine it actually ran on. Separately, pushes to feature/** and agents/** and the PR to main both trigger the workflow, so the same commit runs twice in a row on the single self-hosted runner. Neither affects correctness.",
+   "evidence": "verify.yml:124 `name: 构建 (${{ matrix.os }})` with matrix os fixed to desklink-win; verify.yml:9-16 the push and pull_request triggers overlap."
+  }
+ ],
+ "created_at": "2026-12-07T10:56:59Z"
+}
