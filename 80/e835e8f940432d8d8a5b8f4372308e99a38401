@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "80e835e8f940432d8d8a5b8f4372308e99a38401",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:f5590297-72f8-4811-95af-72b08b3014aa",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:connect-code:P1:2213c7571ad7",
+   "coder:connect-code:T1:0708326f3df0"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2abd26477a45c21ff4943174ed0155f0a5cabf28009a438fd900ada23593edf6",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3607040608/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-2-a1 && make ci-local > /tmp/review-ci-local-a1.log 2>&1; echo EXIT=$? >> /tmp/review-ci-local-a1.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..80e835e8f940432d8d8a5b8f4372308e99a38401 | tail -80; git log --oneline 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..80e835e8f940432d8d8a5b8f4372308e99a38401 | head -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "025130421ba017da268571204de3e43783fe91f4f23c30dce9b5c5f0561af86a",
+   "output_tail": "4b58f7d fix(connect-code): 局域网转发随被控开关与登录状态启停并在会话结束后取消配对\nf295c3a fix(connect-code): 局域网接口不再信任来源 IP 判定同账号\n8c8ce1c fix(connect-code): 连接码页面接入真实接口并支持未登录时的局域网直连\nd9be2b4 merge: T1 连接码与固定密码\n0708326 merge: 合入 main 的桌面端真实数据接入并保留连接码功能\ndae9a8e fix(connect-code): 局域网 IP 排除 Tailscale IPv6 并按私网 IPv4 优先排序\n5187eda fix(connect-code): 重复响应不再死锁，本机确认订阅断线自动重连\nf4f03cf feat(connect-code): 被控端连接码与固定密码"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-2-a1 && python3 -m pytest verify_probe/test_probe_pr.py -v -s 2>&1 | grep -v \"ld: warning\" | tail -40; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-2-a1 && uv run --with pytest python -m pytest verify_probe/test_probe_pr.py -v -s 2>&1 | grep -v \"ld: warning\" | tail -40; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 314,
+   "description": "PRD 3.5 requires the controller form to accept 对方 IP as IPv4 or IPv6, and to show the format-error copy '请输入正确的 IP 地址'. The connect-code page, now wired to the real API, validates with IPV4_PATTERN only and shows '请输入有效的 IPv4 地址'. IPv6 addresses never reach ConnectByCode, even though the backend handles them: connectByAddress uses netip.ParseAddr, and the host's listLanIPs (connect_code.go rankOtherIPv6/rankUniqueLocalIPv6) can return an IPv6 LAN address that the host card then displays.",
+   "evidence": "Probe test_frontend_rejects_ipv6_address (verify_probe/test_probe_pr.py) extracts IPV4_PATTERN from index.vue:214. It matches 192.168.1.20 and rejects fd00::1 and 2001:db8::20. The view also contains the text '请输入有效的 IPv4 地址'. PASSED."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/failure.go",
+   "line": 68,
+   "description": "When the peer IP is unreachable, the code connection maps to CONNECT_FAILURE_REASON_PEER_OFFLINE and the UI shows the generic same-account copy '{IP} 已离线'. PRD 3.5 requires '连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网' for this case. ConnectCode/index.vue shows deskStatus.connect.message verbatim.",
+   "evidence": "Probe test_offline_message_differs_from_prd_copy runs BuildFailureMessage(ReasonPeerOffline, \"192.168.1.20\", \"\") and gets 'PROBE_MESSAGE=192.168.1.20 已离线'. The mapping comes from remote_client.go mapCodeSessionError (CodeUnavailable -> PEER_OFFLINE), and connector.ConnectByCode passes the address as the device name."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 574,
+   "description": "When a code/password session ends, unpairSessionClient removes every Sunshine paired client whose Name equals the session ClientName, including pairings that existed before this session (for example a same-account device with the same hostname). That device's controller keeps is_paired=true locally, so Sunshine then rejects it on every connection. This is the same failure that commit 8913674 fixed for startup cleanup. A credential holder can also trigger it on purpose by choosing a colliding client_name.",
+   "evidence": "Probe test_code_session_end_unpairs_preexisting_same_name_client pre-seeds pairedClients=[{Name:\"Control Mac\", UUID:\"uuid-same-account-device-paired-before\"}], then opens and ends a code session named 'Control Mac'. Output: 'PROBE_UNPAIRED=[uuid-same-account-device-paired-before]'."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 84,
+   "description": "The setting '允许局域网连接码连接' (PRD 3.5 and the PRD 477 settings list) is hard-coded as IsLANForwardingEnabled: true with no UI or persistence. When logged in, the host therefore always listens on all interfaces for the LAN API (47980) and the Sunshine standard ports, and the owner cannot turn this off.",
+   "evidence": "Grep finds IsLANForwardingEnabled only in daemon.go, hoststream.go, tests and options.go:84 (default true). No proto field or frontend setting references it."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 104,
+   "description": "PRD 3.5 says the host page should show the detected public IP when not logged in. This is not implemented. The module doc records it as pending product confirmation, because detection needs an external service.",
+   "evidence": "connect-code.md:104 says '本机页只显示局域网 IP ... 公网 IP 需要访问外部服务，需产品确认是否允许后再做'. LocalMachineCard shows only lanIp and tailnetIp."
+  }
+ ],
+ "created_at": "2026-12-07T01:35:53Z"
+}
