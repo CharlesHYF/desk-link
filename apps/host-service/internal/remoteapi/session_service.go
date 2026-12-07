@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package remoteapi
 
@@ -47,14 +47,10 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 		return nil, err
 	}
 
-	if !service.settings.IsRemoteControlAllowed() {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("对方没有开启允许被远程控制"))
-	}
-
 	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
 
-	if active, isActive := service.sessions.GetActive(); isActive && !isSameDevice(active, message.GetClientId(), peerHost) {
-		return nil, newSessionBusyError(active.ClientName)
+	if err := service.checkConnectable(message.GetClientId(), peerHost); err != nil {
+		return nil, err
 	}
 
 	if err := service.applyRequestedDisplay(ctx, message.GetDisplayId()); err != nil {
@@ -72,6 +68,12 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+
+	if isCredentialMethod(message.GetAuthMethod()) {
+		service.sessions.MarkPairingRevocable(opened.ID)
+	}
+
+	service.completeConnection(message.GetAuthMethod())
 
 	// 在返回响应前记录已有待配对请求，控制端收到响应后才会启动 Moonlight 配对。
 	if service.pairing != nil {
@@ -105,6 +107,11 @@ func (service *sessionService) SubmitPairingPin(ctx context.Context, request *co
 
 	if service.pairing == nil {
 		return nil, newUnimplementedError("自动配对")
+	}
+
+	// 连接码与固定密码会话结束时按会话客户端名取消配对，配对名必须与之一致，不采用请求里的名称。
+	if info := getCaller(ctx); info.Session != nil && info.Session.IsPairingRevocable {
+		clientName = info.Session.ClientName
 	}
 
 	if err := service.pairing.SubmitPairingPin(ctx, message.GetSessionId(), message.GetPin(), clientName); err != nil {
@@ -182,11 +189,6 @@ func (service *sessionService) Heartbeat(ctx context.Context, request *connect.R
 	}), nil
 }
 
-// isSameDevice 判断新申请是否来自当前会话的同一台设备，规则与 session.Manager.Open 一致。
-func isSameDevice(active session.Session, clientID string, peerHost string) bool {
-	return clientID != "" && peerHost != "" && active.ClientID == clientID && active.PeerHost == peerHost
-}
-
 // applyRequestedDisplay 在建立会话前应用申请的显示器，为空时切到主屏，没有接入会话操作时跳过。
 func (service *sessionService) applyRequestedDisplay(ctx context.Context, displayID string) error {
 	if service.operator == nil {
@@ -214,6 +216,21 @@ func (service *sessionService) applyRequestedDisplay(ctx context.Context, displa
 	return nil
 }
 
+// checkConnectable 检查被控开关与会话占用，凭据匹配后、弹出本机确认前先调用，避免确认后才发现无法连接。
+func (service *sessionService) checkConnectable(clientID string, peerHost string) error {
+	if !service.settings.IsRemoteControlAllowed() {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("对方没有开启允许被远程控制"))
+	}
+
+	if err := service.sessions.CheckOpenable(clientID, peerHost); err != nil {
+		active, _ := service.sessions.GetActive()
+
+		return newSessionBusyError(active.ClientName)
+	}
+
+	return nil
+}
+
 // convertDisplayError 把切换显示器错误转换为 Connect 错误：显示器不存在为 NotFound，其余为 Unavailable。
 func convertDisplayError(err error) error {
 	wrapped := fmt.Errorf("切换显示器失败: %w", err)
@@ -234,6 +251,22 @@ func convertRequestDisplayError(err error) error {
 	}
 
 	return connect.NewError(connect.CodeUnavailable, wrapped)
+}
+
+// isCredentialMethod 判断认证方式是否为临时连接码或固定密码。
+func isCredentialMethod(method desklinkv1.AuthMethod) bool {
+	return method == desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE || method == desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD
+}
+
+// completeConnection 在会话建立后通知凭据校验器，临时码连接据此更换临时码，失败时只记录日志。
+func (service *sessionService) completeConnection(method desklinkv1.AuthMethod) {
+	if service.credentials == nil {
+		return
+	}
+
+	if err := service.credentials.CompleteConnection(method); err != nil {
+		service.logger.Warn("更换临时连接码失败", "error", err)
+	}
 }
 
 // getCertificateFingerprint 返回 Sunshine 证书指纹，未接入或读取失败时返回空串并记录日志。
@@ -312,15 +345,30 @@ func (service *sessionService) verifyCredential(ctx context.Context, message *de
 		return newUnimplementedError("连接码与固定密码认证")
 	}
 
-	err := service.credentials.VerifyCredential(ctx, message.GetAuthMethod(), message.GetCredential(), getCaller(ctx).RemoteAddr)
+	caller := getCaller(ctx)
+	peerHost := parsePeerHost(caller.RemoteAddr)
+
+	checkConnectable := func() error {
+		return service.checkConnectable(message.GetClientId(), peerHost)
+	}
+
+	err := service.credentials.VerifyCredential(ctx, message.GetAuthMethod(), message.GetCredential(), caller.RemoteAddr, checkConnectable)
+
+	var connectErr *connect.Error
 
 	switch {
 	case err == nil:
 		return nil
+	case errors.As(err, &connectErr):
+		return connectErr
 	case errors.Is(err, ErrCredentialLocked):
 		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, ErrCredentialRejected):
 		return connect.NewError(connect.CodeUnauthenticated, err)
+	case errors.Is(err, ErrConnectDenied):
+		return connect.NewError(connect.CodePermissionDenied, err)
+	case errors.Is(err, ErrConnectTimeout):
+		return connect.NewError(connect.CodeDeadlineExceeded, err)
 	default:
 		return connect.NewError(connect.CodeInternal, fmt.Errorf("校验凭据失败: %w", err))
 	}

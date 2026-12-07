@@ -1,6 +1,6 @@
 // 被控端会话的创建、令牌校验、租约回收与结束，同一时刻只允许一个会话
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package session 管理被控端的当前会话与会话令牌。
 package session
@@ -39,17 +39,20 @@ type Session struct {
 	ClientName string
 	// PeerHost 是申请会话时的来源主机，同一设备重连时用它确认身份。
 	PeerHost string
+	// IsPairingRevocable 表示会话由连接码或固定密码建立，结束时应取消该控制端的配对。
+	IsPairingRevocable bool
 }
 
 // Manager 保存当前会话，令牌只存在内存里，服务重启后全部失效。
 type Manager struct {
-	mu            sync.Mutex
-	current       *Session
-	currentEnded  chan struct{}
-	lastSeenAt    time.Time
-	leaseDuration time.Duration
-	now           func() time.Time
-	endHandler    func(Session)
+	mu             sync.Mutex
+	current        *Session
+	currentEnded   chan struct{}
+	lastSeenAt     time.Time
+	leaseDuration  time.Duration
+	now            func() time.Time
+	endHandler     func(Session)
+	replaceHandler func(replaced Session, opened Session)
 }
 
 // NewManager 创建没有会话的管理器，租约时间为 DefaultLeaseDuration。
@@ -79,6 +82,15 @@ func (manager *Manager) SetEndHandler(handler func(Session)) {
 	manager.endHandler = handler
 }
 
+// SetReplaceHandler 设置同一设备重连替换旧会话时的处理函数，参数为被替换的旧会话与新会话。
+// 处理函数在锁外由 Open 的调用方同步执行，传 nil 取消。
+func (manager *Manager) SetReplaceHandler(handler func(replaced Session, opened Session)) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	manager.replaceHandler = handler
+}
+
 // RunExpiryCheck 每隔 interval 回收一次已过租约的会话，阻塞到 ctx 取消，interval 小于等于 0 时直接返回。
 func (manager *Manager) RunExpiryCheck(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
@@ -102,9 +114,12 @@ func (manager *Manager) RunExpiryCheck(ctx context.Context, interval time.Durati
 // 已有会话时，同一 client_id 且来源主机相同视为同一设备重连并替换旧会话，否则返回 ErrSessionActive。
 func (manager *Manager) Open(clientID string, clientName string, peerHost string) (Session, error) {
 	var ended []Session
+	var replaced *Session
+	var opened Session
 
 	defer func() {
 		manager.notifyEnded(ended)
+		manager.notifyReplaced(replaced, opened)
 	}()
 
 	manager.mu.Lock()
@@ -128,7 +143,12 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 		return Session{}, err
 	}
 
-	opened := Session{
+	if manager.current != nil {
+		replacedSession := *manager.current
+		replaced = &replacedSession
+	}
+
+	opened = Session{
 		ID:         sessionID,
 		Token:      token,
 		ClientID:   clientID,
@@ -141,6 +161,40 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 	manager.lastSeenAt = manager.now()
 
 	return opened, nil
+}
+
+// MarkPairingRevocable 把当前会话标记为结束时取消配对，会话已不是当前会话时返回 false。
+func (manager *Manager) MarkPairingRevocable(sessionID string) bool {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	if manager.current == nil || manager.current.ID != sessionID {
+		return false
+	}
+
+	manager.current.IsPairingRevocable = true
+
+	return true
+}
+
+// CheckOpenable 检查 Open 是否会成功，已有其他设备的会话时返回 ErrSessionActive，不创建会话。
+func (manager *Manager) CheckOpenable(clientID string, peerHost string) error {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	ended = manager.expireLocked(ended)
+
+	if manager.current != nil && !isSameDevice(*manager.current, clientID, peerHost) {
+		return ErrSessionActive
+	}
+
+	return nil
 }
 
 // ValidateToken 用常量时间比较校验令牌，通过时返回对应会话并续约，已过租约的会话先回收。
@@ -269,6 +323,23 @@ func (manager *Manager) notifyEnded(ended []Session) {
 	for _, endedSession := range ended {
 		handler(endedSession)
 	}
+}
+
+// notifyReplaced 在锁外对被替换的旧会话调用一次替换处理函数，没有被替换的会话时不调用。
+func (manager *Manager) notifyReplaced(replaced *Session, opened Session) {
+	if replaced == nil || opened.ID == "" {
+		return
+	}
+
+	manager.mu.Lock()
+	handler := manager.replaceHandler
+	manager.mu.Unlock()
+
+	if handler == nil {
+		return
+	}
+
+	handler(*replaced, opened)
 }
 
 // clearCurrentLocked 清除当前会话并关闭结束通道，调用方必须持有锁。

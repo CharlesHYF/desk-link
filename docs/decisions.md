@@ -153,7 +153,7 @@
 - 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
 - AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
 - 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
-- Sunshine 载荷位置：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 29 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
 - DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
 **理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
 **影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。
@@ -172,7 +172,48 @@
 **影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
 **放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。
 
-## 27. 画质与多显示器实现取舍（T1 至 T5，2026-12-07）
+## 27. 局域网直连接口改用 TLS，控制端核对证书指纹后才发送凭据（P5）
+**选择**：
+- 被控端局域网接口（`LANRemoteAPIAddress`）只提供 TLS 1.3，不再接受明文 HTTP；证书为 ECDSA P-256 自签名，保存在数据目录 `lan-api-cert.pem`（权限 0600，剩余有效期不足 7 天或文件损坏时重新生成）。tailnet 接口保持明文 HTTP，链路已由 WireGuard 加密。
+- 被控端本机首页显示该证书的 SHA-256 指纹（`GetConnectCodeInfo.certificate_fingerprint`），设备主人可口头或当面告诉控制端。
+- 控制端对非 tailnet 地址一律走 HTTPS，不降级到明文；对端证书不走系统信任链，TLS 握手阶段只接受指纹等于"用户核对过的指纹"的证书，握手通过前不发送临时码、固定密码与会话令牌。
+- 控制端第一次连某个 IP 时没有核对过的指纹，握手被拒绝，凭据没有发出，错误详情 `CERTIFICATE_UNVERIFIED` 带回对端实际指纹；界面显示这串指纹，用户与被控端首页的指纹逐段核对一致后点"指纹一致，继续连接"，请求带着该指纹重发。
+- 核对过的指纹由连接服务按 IP 持久化（`connection.json` 的 `peer_fingerprint`），之后同一 IP 自动沿用；对端证书变化（重装、重新生成、被中间人替换）时握手失败，界面再次要求核对新指纹。
+**理由**：只靠加密挡不住路径上的主动中间人，它出示自己的证书仍能在 TLS 终点拿到固定密码并长期无人值守控制；必须有带外校验，由用户对照被控端屏幕上的指纹完成，不增加密码学协议复杂度。指纹不进连接码，因为 6 位临时码长度不足以承载指纹，且固定密码场景没有连接码。
+**代价**：
+- 第一次连接某个 IP 多一步指纹核对；被控端证书重新生成后需重新核对。
+- 用户不核对、直接点继续，仍会信任出示的证书，核对责任在用户，界面文案要求逐段对照并说明不一致时应取消。
+- 老版本控制端（明文）无法再连新版本被控端的局域网接口，两端须同时升级。
+**待项目负责人确认**：是否进一步限制固定密码只能经 tailnet 使用；确认前固定密码允许直连，但必须先通过指纹核对。
+**放弃的方案**：首次使用信任（TOFU）仅记录在进程内，重启后重新信任，主动中间人可在重启后冒充被控端，不满足安全边界；PAKE 握手需要引入第三方库并改两端协议，当前指纹核对已能覆盖同一威胁。
+
+## 28. Windows 构建改用自托管 runner（2026-12-07）
+**选择**：
+- `.github/workflows/verify.yml` 的 build job 中，Windows 项运行在标签为 `self-hosted`、`desklink-win` 的自托管 runner 上，macOS 仍用 GitHub 托管机器。
+- 自托管 runner 的 Windows 服务必须以管理员或 LocalSystem 身份运行，不得使用默认的 NETWORK SERVICE。
+- `verify.yml` 的 runner 表达式把来自 fork 的 PR 路由到 GitHub 托管的 `windows-latest`，这只是对善意 fork PR 的分流，不是安全边界：`pull_request` 事件使用 PR 合并提交里的 workflow 文件，恶意 PR 可以删掉该判断或直接写 `runs-on: [self-hosted, desklink-win]`，在自托管机器上以管理员或 LocalSystem 身份执行任意代码。
+- 自托管 runner 真正的防护来自仓库与 runner 设置，满足其中至少一项才允许启用：仓库保持私有仓库；或 Actions 设置为 Require approval for all outside collaborators；或把 runner 放入 runner 组，并限制该组只能被指定仓库与指定 workflow 使用。
+- build job 设置 `DESKLINK_REQUIRE_ELEVATED=1`，并在检出前按进程完整性级别（High 或 System）核验提权，未提权时直接失败。
+**理由**：GitHub 托管 Windows 机器上的失败只在合并阶段暴露，每次失败都会给仓库主人发通知邮件；自托管 runner 让 Windows 下的 vet、测试与编译在合并前真实运行。`winsys` 测试要创建服务、添加防火墙规则并写入 HKLM，都需要管理员权限。
+**待项目负责人确认**：合并前确认仓库可见性（公开或私有）与上述设置已生效；仓库为公开且没有启用任一项防护时，不得在其上注册自托管 runner。确认结果记入本条。
+**确认记录**：未确认（记录日期 2026-12-07）。项目负责人尚未确认仓库可见性与防护设置，确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队。负责人确认后在此处写明确认人、确认日期、仓库可见性与已生效的防护项，再注册 runner 并合并。
+**影响**：runner 虚拟机离线时 Windows 构建会一直排队；修改 runner 服务账户后须重启服务并重跑失败的构建；细则见 `docs/modules/core/ciworkflow.md`。
+**放弃的方案**：沿用 `windows-latest` 加失败后修复，问题仍要等远端 CI 才发现；对所有 PR 都用自托管 runner，且不限制谁能触发 workflow，会让 fork 的 PR 在仓库主人的机器上执行代码；只靠 YAML 里的 fork 判断做隔离同样不可靠，因为该判断随 PR 一起被修改。
+
+## 29. M1 集成：Sunshine 服务模型与内置组件定位（2026-12-07）
+**选择**：
+- 服务名与卸载清理不变：`desk-link-sunshine`（macOS `com.desklink.sunshine`），清理仍按服务名与 `DeskLink` 前缀目录处理。
+- 服务注册为手动启动：macOS plist 写 `RunAtLoad=false`、`KeepAlive=false`，Windows 为 demand start。安装与部署只注册不启动 Sunshine；desk-link 选好端口、写好 `sunshine.conf` 后才启动该服务，退出或关闭被控时停止该服务。
+- `DESKLINK_SUNSHINE_BIN` 仅作开发覆盖，设置后以子进程启动 Sunshine，不经过系统服务。
+- Sunshine 定位顺序：开发覆盖环境变量，其次已部署的 macOS（`DataDir/bin/Sunshine.app` 内可执行文件，服务模式），其次 macOS 应用包内 `Contents/Resources/Sunshine.app`（子进程，开发直接运行），其次 Windows 安装目录 `sunshine\sunshine.exe`（服务模式），都没有则不启用并记录告警。完整规则见 `docs/modules/host-service/overview.md`。
+- Moonlight 定位顺序：`DESKLINK_MOONLIGHT_BIN`，其次内置位置（Windows `<安装目录>\moonlight\Moonlight.exe`，macOS `DeskLink.app/Contents/Resources/Moonlight.app`），其次系统安装位置。完整规则见 `docs/modules/desktop/moonlight.md`。
+- macOS 内置完整 `Sunshine.app`：放在 `DeskLink.app/Contents/Resources/Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，由 `make build-macos-app SUNSHINE_APP=<路径>` 构建进应用包。上游 Sunshine.app 已签名公证且依赖 `Contents/Frameworks`，只能整包使用，不能拆出可执行文件。
+- 第三方版本固定：Sunshine 上游 LizardByte v2026.914.233613，Moonlight moonlight-qt v6.2.0，来源与文件名见 `docs/notes.md`。
+**理由**：Sunshine 的端口由 desk-link 在运行时选择，选定后才能写出有效的 `sunshine.conf`；手动启动保证服务只在配置就绪后运行，也保证关闭被控时 Sunshine 一起停止，不在后台留下未受控的抓屏进程。保持服务名不变，卸载清理、防火墙规则与已有安装记录都不用迁移。开发覆盖走子进程，开发者不需要管理员权限与系统服务。整包内置 Sunshine.app 才能保留上游签名与框架依赖。
+**影响**：`sunshine.conf` 只由 desk-link 写入，服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`；Windows 覆盖安装成功后 `desk-link-sunshine` 保持停止，由 desk-link 按需启动；macOS 已部署机器重新部署后 plist 改为手动启动；服务模式下由 desk-link 在每次启动服务前执行 `--creds`（`packages/core/sunshine/manager.go` 的 `startService`），Windows `sunshinesvc.exe` 是否转交配置路径仍待实测（见 `docs/notes.md`）；发布构建必须带 `SUNSHINE_APP` 与 `MOONLIGHT_APP`，否则 macOS 应用包没有内置组件。
+**放弃的方案**：部署时写一份初始 `sunshine.conf` 并让服务常驻启动，端口会随占用情况变化，端口变化后必须在运行时重写配置并重启服务，常驻实例与 desk-link 再启动的实例会争用同一组端口，出现两个实例冲突；拆出 Sunshine 可执行文件单独复制，破坏上游签名与框架依赖。
+
+## 30. 画质与多显示器实现取舍（T1 至 T5，2026-12-07）
 **选择**：
 - 拆分：T1 `apps/desktop/internal/quality` 只做纯计算；T2 `packages/core/display` 向系统查询显示器；T3 `apps/host-service/internal/hostinfo` 采集、缓存、推送能力并执行切换显示器；T4 `internal/capability` 与 `internal/streaming` 提供控制端能力、Wails 画质服务、存储与中继降档；T5 前端只渲染 `QualityOptionsResponse`。画质可选项只由 `quality.Compute` 计算，前端不保留 TS 版计算。
 - 显示器查询：Windows 用 `golang.org/x/sys/windows` 的 LazyDLL 调用 user32，不用 cgo；macOS 用 cgo 加 Objective-C，返回制表符文本由 Go 解析。镜像显示器只保留一条，刷新率取整，0 按 60。

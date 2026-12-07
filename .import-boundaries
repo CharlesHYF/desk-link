@@ -21,3 +21,6 @@ services/modules/quality | frontend/src/services/index, frontend/tests/
 #
 # 桌面前端：Wails 运行时只能由安装器与 Wails 数据源引用，页面与其他模块一律经 @/store 调用动作
 @wailsio/runtime | frontend/src/services/modules/installer, frontend/src/services/modules/desk, frontend/src/services/modules/wails, frontend/src/services/modules/update, frontend/src/services/modules/quality, frontend/tests/
+#
+# 桌面前端：连接码的本机服务实现只能由数据源入口与测试引用
+services/modules/local | frontend/src/services/index, frontend/tests/

@@ -10,7 +10,7 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { HostInfo } from "./host_info_pb";
 import { file_desklink_v1_host_info } from "./host_info_pb";
-import type { QualityPreset } from "./session_pb";
+import type { AuthMethod, QualityPreset } from "./session_pb";
 import { file_desklink_v1_session } from "./session_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file desklink/v1/connection.proto.
  */
 export const file_desklink_v1_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChxkZXNrbGluay92MS9jb25uZWN0aW9uLnByb3RvEgtkZXNrbGluay52MSJdCg5Db25uZWN0RmFpbHVyZRIxCgZyZWFzb24YASABKA4yIS5kZXNrbGluay52MS5Db25uZWN0RmFpbHVyZVJlYXNvbhIYChBidXN5X2NsaWVudF9uYW1lGAIgASgJInEKFENvbm5lY3REZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRIyCg5xdWFsaXR5X3ByZXNldBgCIAEoDjIaLmRlc2tsaW5rLnYxLlF1YWxpdHlQcmVzZXQSEgoKZGlzcGxheV9pZBgDIAEoCSLcAQoVQ29ubmVjdERldmljZVJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkSGQoRbW9vbmxpZ2h0X2FkZHJlc3MYAiABKAkSGgoSbG9vcGJhY2tfYmFzZV9wb3J0GAMgASgNEhoKEmlzX2xvb3BiYWNrX3JldXNlZBgEIAEoCBIRCglpc19wYWlyZWQYBSABKAgSEwoLcGFpcmluZ19waW4YBiABKAkSEwoLZGV2aWNlX25hbWUYByABKAkSHwoXY2VydGlmaWNhdGVfZmluZ2VycHJpbnQYCCABKAkiJgoRUGFpckRldmljZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIhQKElBhaXJEZXZpY2VSZXNwb25zZSIpChRFbmRDb25uZWN0aW9uUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiFwoVRW5kQ29ubmVjdGlvblJlc3BvbnNlIikKFEZvcmdldFBhaXJpbmdSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSIXChVGb3JnZXRQYWlyaW5nUmVzcG9uc2UiKwoWR2V0UGVlckhvc3RJbmZvUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiQwoXR2V0UGVlckhvc3RJbmZvUmVzcG9uc2USKAoJaG9zdF9pbmZvGAEgASgLMhUuZGVza2xpbmsudjEuSG9zdEluZm8iLQoYV2F0Y2hQZWVySG9zdEluZm9SZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSJFChlXYXRjaFBlZXJIb3N0SW5mb1Jlc3BvbnNlEigKCWhvc3RfaW5mbxgBIAEoCzIVLmRlc2tsaW5rLnYxLkhvc3RJbmZvIkEKGFN3aXRjaFBlZXJEaXNwbGF5UmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSEgoKZGlzcGxheV9pZBgCIAEoCSIbChlTd2l0Y2hQZWVyRGlzcGxheVJlc3BvbnNlKs4CChRDb25uZWN0RmFpbHVyZVJlYXNvbhImCiJDT05ORUNUX0ZBSUxVUkVfUkVBU09OX1VOU1BFQ0lGSUVEEAASJwojQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9QRUVSX09GRkxJTkUQARIyCi5DT05ORUNUX0ZBSUxVUkVfUkVBU09OX1JFTU9URV9DT05UUk9MX0RJU0FCTEVEEAISKwonQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9BQ0NPVU5UX01JU01BVENIEAMSJAogQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9QRUVSX0JVU1kQBBIyCi5DT05ORUNUX0ZBSUxVUkVfUkVBU09OX1BFRVJfUEVSTUlTU0lPTl9NSVNTSU5HEAUSKgomQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9QQUlSSU5HX1RJTUVPVVQQBjKSBQoRQ29ubmVjdGlvblNlcnZpY2USVgoNQ29ubmVjdERldmljZRIhLmRlc2tsaW5rLnYxLkNvbm5lY3REZXZpY2VSZXF1ZXN0GiIuZGVza2xpbmsudjEuQ29ubmVjdERldmljZVJlc3BvbnNlEk0KClBhaXJEZXZpY2USHi5kZXNrbGluay52MS5QYWlyRGV2aWNlUmVxdWVzdBofLmRlc2tsaW5rLnYxLlBhaXJEZXZpY2VSZXNwb25zZRJWCg1FbmRDb25uZWN0aW9uEiEuZGVza2xpbmsudjEuRW5kQ29ubmVjdGlvblJlcXVlc3QaIi5kZXNrbGluay52MS5FbmRDb25uZWN0aW9uUmVzcG9uc2USVgoNRm9yZ2V0UGFpcmluZxIhLmRlc2tsaW5rLnYxLkZvcmdldFBhaXJpbmdSZXF1ZXN0GiIuZGVza2xpbmsudjEuRm9yZ2V0UGFpcmluZ1Jlc3BvbnNlElwKD0dldFBlZXJIb3N0SW5mbxIjLmRlc2tsaW5rLnYxLkdldFBlZXJIb3N0SW5mb1JlcXVlc3QaJC5kZXNrbGluay52MS5HZXRQZWVySG9zdEluZm9SZXNwb25zZRJkChFXYXRjaFBlZXJIb3N0SW5mbxIlLmRlc2tsaW5rLnYxLldhdGNoUGVlckhvc3RJbmZvUmVxdWVzdBomLmRlc2tsaW5rLnYxLldhdGNoUGVlckhvc3RJbmZvUmVzcG9uc2UwARJiChFTd2l0Y2hQZWVyRGlzcGxheRIlLmRlc2tsaW5rLnYxLlN3aXRjaFBlZXJEaXNwbGF5UmVxdWVzdBomLmRlc2tsaW5rLnYxLlN3aXRjaFBlZXJEaXNwbGF5UmVzcG9uc2VCTlpMZ2l0aHViLmNvbS9DaGFybGVzSFlGL2Rlc2stbGluay9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGVza2xpbmsvdjE7ZGVza2xpbmt2MWIGcHJvdG8z", [file_desklink_v1_host_info, file_desklink_v1_session]);
+  fileDesc("ChxkZXNrbGluay92MS9jb25uZWN0aW9uLnByb3RvEgtkZXNrbGluay52MSKDAQoOQ29ubmVjdEZhaWx1cmUSMQoGcmVhc29uGAEgASgOMiEuZGVza2xpbmsudjEuQ29ubmVjdEZhaWx1cmVSZWFzb24SGAoQYnVzeV9jbGllbnRfbmFtZRgCIAEoCRIkChxwZWVyX2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAMgASgJIu8BChRDb25uZWN0RGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSMgoOcXVhbGl0eV9wcmVzZXQYAiABKA4yGi5kZXNrbGluay52MS5RdWFsaXR5UHJlc2V0EhQKDHBlZXJfYWRkcmVzcxgDIAEoCRIsCgthdXRoX21ldGhvZBgEIAEoDjIXLmRlc2tsaW5rLnYxLkF1dGhNZXRob2QSEgoKY3JlZGVudGlhbBgFIAEoCRIkChxwZWVyX2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAYgASgJEhIKCmRpc3BsYXlfaWQYByABKAki3AEKFUNvbm5lY3REZXZpY2VSZXNwb25zZRISCgpzZXNzaW9uX2lkGAEgASgJEhkKEW1vb25saWdodF9hZGRyZXNzGAIgASgJEhoKEmxvb3BiYWNrX2Jhc2VfcG9ydBgDIAEoDRIaChJpc19sb29wYmFja19yZXVzZWQYBCABKAgSEQoJaXNfcGFpcmVkGAUgASgIEhMKC3BhaXJpbmdfcGluGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJEh8KF2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAggASgJIiYKEVBhaXJEZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSIUChJQYWlyRGV2aWNlUmVzcG9uc2UiKQoURW5kQ29ubmVjdGlvblJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIhcKFUVuZENvbm5lY3Rpb25SZXNwb25zZSIpChRGb3JnZXRQYWlyaW5nUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiFwoVRm9yZ2V0UGFpcmluZ1Jlc3BvbnNlIisKFkdldFBlZXJIb3N0SW5mb1JlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIkMKF0dldFBlZXJIb3N0SW5mb1Jlc3BvbnNlEigKCWhvc3RfaW5mbxgBIAEoCzIVLmRlc2tsaW5rLnYxLkhvc3RJbmZvIi0KGFdhdGNoUGVlckhvc3RJbmZvUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiRQoZV2F0Y2hQZWVySG9zdEluZm9SZXNwb25zZRIoCglob3N0X2luZm8YASABKAsyFS5kZXNrbGluay52MS5Ib3N0SW5mbyJBChhTd2l0Y2hQZWVyRGlzcGxheVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJEhIKCmRpc3BsYXlfaWQYAiABKAkiGwoZU3dpdGNoUGVlckRpc3BsYXlSZXNwb25zZSqxAwoUQ29ubmVjdEZhaWx1cmVSZWFzb24SJgoiQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9VTlNQRUNJRklFRBAAEicKI0NPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEVFUl9PRkZMSU5FEAESMgouQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9SRU1PVEVfQ09OVFJPTF9ESVNBQkxFRBACEisKJ0NPTk5FQ1RfRkFJTFVSRV9SRUFTT05fQUNDT1VOVF9NSVNNQVRDSBADEiQKIENPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEVFUl9CVVNZEAQSMgouQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9QRUVSX1BFUk1JU1NJT05fTUlTU0lORxAFEioKJkNPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEFJUklOR19USU1FT1VUEAYSLgoqQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9DUkVERU5USUFMX1JFSkVDVEVEEAcSMQotQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9DRVJUSUZJQ0FURV9VTlZFUklGSUVEEAgykgUKEUNvbm5lY3Rpb25TZXJ2aWNlElYKDUNvbm5lY3REZXZpY2USIS5kZXNrbGluay52MS5Db25uZWN0RGV2aWNlUmVxdWVzdBoiLmRlc2tsaW5rLnYxLkNvbm5lY3REZXZpY2VSZXNwb25zZRJNCgpQYWlyRGV2aWNlEh4uZGVza2xpbmsudjEuUGFpckRldmljZVJlcXVlc3QaHy5kZXNrbGluay52MS5QYWlyRGV2aWNlUmVzcG9uc2USVgoNRW5kQ29ubmVjdGlvbhIhLmRlc2tsaW5rLnYxLkVuZENvbm5lY3Rpb25SZXF1ZXN0GiIuZGVza2xpbmsudjEuRW5kQ29ubmVjdGlvblJlc3BvbnNlElYKDUZvcmdldFBhaXJpbmcSIS5kZXNrbGluay52MS5Gb3JnZXRQYWlyaW5nUmVxdWVzdBoiLmRlc2tsaW5rLnYxLkZvcmdldFBhaXJpbmdSZXNwb25zZRJcCg9HZXRQZWVySG9zdEluZm8SIy5kZXNrbGluay52MS5HZXRQZWVySG9zdEluZm9SZXF1ZXN0GiQuZGVza2xpbmsudjEuR2V0UGVlckhvc3RJbmZvUmVzcG9uc2USZAoRV2F0Y2hQZWVySG9zdEluZm8SJS5kZXNrbGluay52MS5XYXRjaFBlZXJIb3N0SW5mb1JlcXVlc3QaJi5kZXNrbGluay52MS5XYXRjaFBlZXJIb3N0SW5mb1Jlc3BvbnNlMAESYgoRU3dpdGNoUGVlckRpc3BsYXkSJS5kZXNrbGluay52MS5Td2l0Y2hQZWVyRGlzcGxheVJlcXVlc3QaJi5kZXNrbGluay52MS5Td2l0Y2hQZWVyRGlzcGxheVJlc3BvbnNlQk5aTGdpdGh1Yi5jb20vQ2hhcmxlc0hZRi9kZXNrLWxpbmsvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2Rlc2tsaW5rL3YxO2Rlc2tsaW5rdjFiBnByb3RvMw", [file_desklink_v1_host_info, file_desklink_v1_session]);
 
 /**
  * ConnectFailure 以 connect 错误详情返回，附在 ConnectDevice 与 PairDevice 的失败错误上。
@@ -37,6 +37,13 @@ export type ConnectFailure = Message<"desklink.v1.ConnectFailure"> & {
    * @generated from field: string busy_client_name = 2;
    */
   busyClientName: string;
+
+  /**
+   * 仅 reason 为 CERTIFICATE_UNVERIFIED 时有值，是直连对端实际出示的证书指纹，大写十六进制
+   *
+   * @generated from field: string peer_certificate_fingerprint = 3;
+   */
+  peerCertificateFingerprint: string;
 };
 
 /**
@@ -63,9 +70,37 @@ export type ConnectDeviceRequest = Message<"desklink.v1.ConnectDeviceRequest"> &
   qualityPreset: QualityPreset;
 
   /**
+   * 非空时按该 IP 直连被控端并忽略 tailnet 查找，device_id 取同一个 IP 作为本机记录键
+   *
+   * @generated from field: string peer_address = 3;
+   */
+  peerAddress: string;
+
+  /**
+   * 直连时的认证方式，仅 TEMPORARY_CODE 与 FIXED_PASSWORD 有效
+   *
+   * @generated from field: desklink.v1.AuthMethod auth_method = 4;
+   */
+  authMethod: AuthMethod;
+
+  /**
+   * 直连时的临时码或固定密码
+   *
+   * @generated from field: string credential = 5;
+   */
+  credential: string;
+
+  /**
+   * 直连时用户从被控端界面核对过的证书指纹，为空或与对端实际证书不一致时拒绝发送凭据
+   *
+   * @generated from field: string peer_certificate_fingerprint = 6;
+   */
+  peerCertificateFingerprint: string;
+
+  /**
    * 开始串流的显示器编号，为空时使用对端主屏
    *
-   * @generated from field: string display_id = 3;
+   * @generated from field: string display_id = 7;
    */
   displayId: string;
 };
@@ -382,6 +417,20 @@ export enum ConnectFailureReason {
    * @generated from enum value: CONNECT_FAILURE_REASON_PAIRING_TIMEOUT = 6;
    */
   PAIRING_TIMEOUT = 6,
+
+  /**
+   * 临时码或固定密码未通过校验，或被控端锁定、拒绝、确认超时，文案取自被控端错误信息
+   *
+   * @generated from enum value: CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED = 7;
+   */
+  CREDENTIAL_REJECTED = 7,
+
+  /**
+   * 直连对端的证书指纹未经用户核对或与期望不一致，凭据没有发出
+   *
+   * @generated from enum value: CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED = 8;
+   */
+  CERTIFICATE_UNVERIFIED = 8,
 }
 
 /**

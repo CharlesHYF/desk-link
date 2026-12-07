@@ -20,13 +20,13 @@
         <mxCell id="install" value="4 desk-link install&#xa;--app-bundle 应用包路径" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="640" y="60" width="160" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="copy" value="5 复制 helper 与 Sunshine" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="copy" value="5 复制 helper 与&#xa;整包 Sunshine.app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="840" y="60" width="160" height="80" as="geometry" />
         </mxCell>
         <mxCell id="plist" value="6 写入两个 plist&#xa;与安装记录" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="840" y="200" width="160" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="boot" value="7 launchctl bootstrap&#xa;先 Sunshine 后 desk-link" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="boot" value="7 launchctl bootstrap&#xa;Sunshine 只加载不启动" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="640" y="200" width="160" height="80" as="geometry" />
         </mxCell>
         <mxCell id="perm" value="8 权限引导&#xa;屏幕录制与辅助功能" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
@@ -59,7 +59,7 @@
         <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="perm" target="login">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="flow-note" value="步骤 4 至 7 以 root 身份在 desk-link install 内完成，任一步失败立即停止并提示部署失败。每次启动还会比对服务版本，不一致时提示后台服务需要更新。" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;" vertex="1" parent="1">
+        <mxCell id="flow-note" value="步骤 4 至 7 以 root 身份在 desk-link install 内完成，任一步失败立即停止并提示部署失败。desk-link 随开机自动启动，Sunshine 由 desk-link 写好配置后启动。每次启动还会比对服务版本，不一致时提示后台服务需要更新。" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="40" y="300" width="960" height="40" as="geometry" />
         </mxCell>
         <mxCell id="files" value="部署后的文件位置" style="swimlane;startSize=30;html=1;whiteSpace=wrap;fontSize=14;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
@@ -68,7 +68,7 @@
         <mxCell id="path0" value="/Applications/DeskLink.app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="40" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc0" value="应用包，用户可删除；内含 Contents/Resources/desk-link 与 sunshine/" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc0" value="应用包，用户可删除；内含 Contents/Resources 下的 desk-link、Sunshine.app、Moonlight.app" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="40" width="480" height="30" as="geometry" />
         </mxCell>
         <mxCell id="path1" value="/Library/PrivilegedHelperTools/com.desklink.core" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
@@ -86,19 +86,19 @@
         <mxCell id="path3" value="/Library/LaunchDaemons/com.desklink.sunshine.plist" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="160" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc3" value="Sunshine 的 LaunchDaemon，启动命令为 sunshine 加 sunshine.conf" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc3" value="Sunshine 的 LaunchDaemon，RunAtLoad 与 KeepAlive 为 false，由 desk-link 启停" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="160" width="480" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="path4" value="/Library/Application Support/DeskLink/bin/sunshine" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
+        <mxCell id="path4" value="/Library/Application Support/DeskLink/bin/Sunshine.app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="200" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc4" value="Sunshine 分支程序，部署时从应用包复制" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc4" value="上游完整 Sunshine.app，部署时从应用包整包复制" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="200" width="480" height="30" as="geometry" />
         </mxCell>
         <mxCell id="path5" value="/Library/Application Support/DeskLink/sunshine/" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="240" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc5" value="Sunshine 独立配置、凭据与证书所在目录，含 sunshine.conf" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc5" value="Sunshine 独立配置、凭据与证书所在目录，sunshine.conf 由 desk-link 选好端口后写入" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="240" width="480" height="30" as="geometry" />
         </mxCell>
         <mxCell id="path6" value="/Library/Application Support/DeskLink/install.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">

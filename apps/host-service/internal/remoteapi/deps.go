@@ -19,6 +19,12 @@ var ErrCredentialRejected = errors.New("连接码或密码不正确")
 // ErrCredentialLocked 表示来源因多次输错被锁定。
 var ErrCredentialLocked = errors.New("尝试次数过多，已被锁定")
 
+// ErrConnectDenied 表示被控端本机用户拒绝了连接请求。
+var ErrConnectDenied = errors.New("对方拒绝了连接请求")
+
+// ErrConnectTimeout 表示被控端本机用户没有在限时内响应连接请求。
+var ErrConnectTimeout = errors.New("对方没有响应")
+
 // AccountVerifier 核验连接来源是否与本机同一个 Tailscale 账号，由 tailnet.Node 实现。
 type AccountVerifier interface {
 	VerifySameAccount(ctx context.Context, remoteAddr string) (tailnet.PeerIdentity, error)
@@ -38,7 +44,10 @@ type RemoteControlSettings interface {
 // CredentialVerifier 校验临时码与固定密码，未接入时对应认证方式返回未实现。
 // 实现返回 ErrCredentialRejected 或 ErrCredentialLocked 表示拒绝。
 type CredentialVerifier interface {
-	VerifyCredential(ctx context.Context, method desklinkv1.AuthMethod, credential string, remoteAddr string) error
+	// VerifyCredential 在凭据匹配后、等待本机确认前调用 checkConnectable，其返回的错误原样返回给调用方。
+	VerifyCredential(ctx context.Context, method desklinkv1.AuthMethod, credential string, remoteAddr string, checkConnectable func() error) error
+	// CompleteConnection 在会话建立成功后调用，临时码连接据此更换临时码。
+	CompleteConnection(method desklinkv1.AuthMethod) error
 }
 
 // PairingSubmitter 把 PIN 与客户端名提交给本机 Sunshine，未接入时返回未实现。

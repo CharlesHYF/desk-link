@@ -154,6 +154,7 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
 | EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
+| ConnectByCode | address: string, method: "code" 或 "password", credential: string | 无 | 用临时连接码或固定密码按 IP 异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送，设备 ID 与设备名为 IP；认证方式取值无效、地址或凭据为空时返回错误 |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 

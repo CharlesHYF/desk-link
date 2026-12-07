@@ -345,6 +345,7 @@ import { toast } from "@/components";
 import { QUALITY_PRESET_LABEL_MAP, QUALITY_VIRTUAL_DISPLAY_ID } from "@/constants";
 import {
 	acquireQualityDevice,
+	codePeerState,
 	deskData,
 	deskStatus,
 	endConnection,
@@ -452,6 +453,10 @@ const device = computed<DeskDevice | null>(() => {
 		if (item.id === route.params.deviceId) {
 			return item;
 		}
+	}
+
+	if (codePeerState.device !== null && codePeerState.device.id === route.params.deviceId) {
+		return codePeerState.device;
 	}
 
 	return null;

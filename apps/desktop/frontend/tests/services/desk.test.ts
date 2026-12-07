@@ -26,6 +26,8 @@ vi.mock("@wailsio/runtime", () => ({
 	},
 }));
 
+const MOCK_FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
 const SERVICE_PREFIX = "github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService";
 
 type WailsWindow = {
@@ -125,6 +127,18 @@ describe("Wails 数据源方法调用", () => {
 			call: (source) => source.connectDevice({
 				deviceId: "peer-1",
 				deviceName: "家里 NUC",
+			}),
+		},
+
+		{
+			method: "connectByCode",
+			serviceMethod: "ConnectByCode",
+			args: ["192.168.1.41", "code", "123456", "ab12"],
+			call: (source) => source.connectByCode({
+				address: "192.168.1.41",
+				method: "code",
+				credential: "123456",
+				peerFingerprint: "ab12",
 			}),
 		},
 
@@ -530,6 +544,79 @@ describe("浏览器模拟实现", () => {
 			expect(`mock-fail-${finishedEvents[0].reason}`, peerId).toBe(peerId);
 			expect(finishedEvents[0].message, peerId).not.toBe("");
 		}
+	});
+
+	it("连接码直连走完四步后成功并以 IP 作为设备 ID", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, progressEvents, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectByCode({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "123456",
+			peerFingerprint: MOCK_FINGERPRINT,
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(progressEvents.length).toBe(4);
+		expect(progressEvents[0].deviceId).toBe("192.168.1.41");
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].isSuccess).toBe(true);
+		expect(finishedEvents[0].deviceId).toBe("192.168.1.41");
+
+		await mockDataSource.endConnection();
+	});
+
+	it("连接码直连没有核对指纹时在验证身份步骤失败并返回对端指纹且不发送凭据", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectByCode({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "123456",
+			peerFingerprint: "",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].isSuccess).toBe(false);
+		expect(finishedEvents[0].stage).toBe("identity");
+		expect(finishedEvents[0].reason).toBe("certificate-unverified");
+		expect(finishedEvents[0].peerCertificateFingerprint).toBe(MOCK_FINGERPRINT);
+	});
+
+	it("连接码直连核对的指纹与对端不一致时失败", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectByCode({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "123456",
+			peerFingerprint: "ABCD",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(finishedEvents[0].reason).toBe("certificate-unverified");
+	});
+
+	it("连接码直连使用演示用错误凭据时在验证身份步骤失败", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectByCode({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "000000",
+			peerFingerprint: MOCK_FINGERPRINT,
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].isSuccess).toBe(false);
+		expect(finishedEvents[0].stage).toBe("identity");
+		expect(finishedEvents[0].reason).toBe("credential-rejected");
 	});
 
 	it("已有连接进行时再次连接被拒绝", async () => {

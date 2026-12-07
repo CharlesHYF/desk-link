@@ -189,6 +189,8 @@
 		<ServiceUpdateDialog />
 
 		<ReauthDialog />
+
+		<ConnectRequestDialog />
 	</div>
 </template>
 
@@ -209,9 +211,11 @@ import {
 	setupState,
 	startLocalStatusPolling,
 	startUpdateWatch,
+	startWatchConnectRequests,
 	stopLocalStatusPolling,
 	updateState,
 } from "@/store";
+import ConnectRequestDialog from "@/views/Shell/components/ConnectRequestDialog/index.vue";
 import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
 import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
@@ -220,6 +224,8 @@ import type { NavItem } from "@/types";
 
 const route = useRoute();
 
+let stopWatchRequests: (() => void) | null = null;
+
 const router = useRouter();
 
 const windowKind = computed(() => route.meta.layout ?? "main");
@@ -227,6 +233,14 @@ const windowKind = computed(() => route.meta.layout ?? "main");
 const activeNav = computed(() => String(route.name ?? ""));
 
 const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用连接码"));
+
+onMounted(() => {
+	stopWatchRequests = startWatchConnectRequests();
+});
+
+onBeforeUnmount(() => {
+	stopWatchRequests?.();
+});
 
 const isBannerVisible = computed(() => prototypeState.isBeingControlled && windowKind.value !== "installer");
 

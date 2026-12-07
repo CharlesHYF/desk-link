@@ -118,19 +118,27 @@
 | `-desktop-exe` | 无 | `desklink.exe` 路径，必需 |
 | `-core-exe` | 无 | `desk-link.exe` 路径，必需 |
 | `-icon` | 无 | `desklink.ico` 路径，必需 |
-| `-sunshine-dir` | 无 | Sunshine 程序目录，整目录递归打入 `sunshine/`，必须含 `sunshinesvc.exe` 与 `sunshine.exe` |
+| `-sunshine-dir` | 无 | Sunshine 程序目录，整目录递归打入 `sunshine/`，必须含 `sunshine.exe`，以及根目录或 `tools\` 子目录下的 `sunshinesvc.exe` |
 | `-sunshine-version` | 无 | Sunshine 版本号 |
-| `-moonlight-dir` | 无 | Moonlight 程序目录，整目录递归打入 `moonlight/`，必须含 `Moonlight.exe` |
+| `-moonlight-dir` | 无 | Moonlight 程序目录，整目录递归打入 `moonlight/`，根目录必须含 `Moonlight.exe` |
 | `-moonlight-version` | 无 | Moonlight 版本号 |
 | `-license` | `LICENSE` | 产品许可证，打入 `licenses/LICENSE`，默认相对当前目录，在仓库根运行即为根目录 LICENSE |
 | `-sunshine-license`、`-moonlight-license` | 无 | 组件许可文件，打入 `licenses/sunshine.txt`、`licenses/moonlight.txt`；缺省时在组件目录里找 `LICENSE`、`LICENSE.txt`、`LICENSE.md`、`COPYING`，找不到则该组件不登记许可文件 |
+
+### 推荐版本
+- Sunshine：LizardByte `v2026.914.233613`，使用 `Sunshine-Windows-AMD64-lite.zip` 解压后的目录。
+- Moonlight：`moonlight-qt v6.2.0`，使用 Windows 便携包解压后的目录。
+- 以上版本写在 `desklink-bundle -h` 的帮助文案里。Sunshine lite 包的所有文件在顶层 `Sunshine/` 目录下，`-sunshine-dir` 要指向这个子目录；Moonlight 便携包的结构与 sunshinesvc.exe 的参数转交尚未确认，见 `docs/notes.md` 的 T4 installer 调查记录。
+
+### sunshinesvc.exe 的查找
+`sunshinesvc.exe` 先找 `-sunshine-dir` 根目录，再找 `tools\` 子目录。根目录已有时不做任何额外处理，不重复写入；根目录没有而 `tools\sunshinesvc.exe` 存在时，额外把它登记为包内的 `sunshine/sunshinesvc.exe`（安装器按这个路径注册服务），`tools\` 下的原文件照常保留在 `sunshine/tools/`。两处都没有时报错，信息写明已查找的两个磁盘路径。
 
 ### 返回
 | 退出码 | 含义 |
 | --- | --- |
 | 0 | 成功，标准输出打印文件数与总字节 |
 | 1 | 缺必需文件、版本为空或写入失败，标准错误列出全部缺项（包内路径、对应参数与磁盘路径） |
-| 2 | 命令行参数错误 |
+| 2 | 命令行参数错误，或使用 `-h` 查看帮助 |
 
 组件许可证默认登记为 `GPL-3.0`；组件的实际许可证以上游为准，发布前由人工核对。
 

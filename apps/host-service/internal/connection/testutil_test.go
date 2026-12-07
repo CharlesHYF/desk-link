@@ -1,6 +1,6 @@
 // connection 包测试共用的假依赖、假被控端与测试装配
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package connection
 
@@ -434,7 +434,7 @@ func newHarness(t *testing.T) *harness {
 		Peers:     peers,
 		Loopback:  loopback,
 		StatePath: statePath,
-		NewSessionClient: func(_ netip.Addr) desklinkv1connect.SessionServiceClient {
+		NewSessionClient: func(_ netip.Addr, _ string) desklinkv1connect.SessionServiceClient {
 			return desklinkv1connect.NewSessionServiceClient(server.Client(), server.URL)
 		},
 		PairingTimeout: 2 * time.Second,

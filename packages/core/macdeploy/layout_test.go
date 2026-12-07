@@ -30,7 +30,8 @@ func TestNewLayoutEmptyRootMeansSystemRoot(t *testing.T) {
 	assert.Equal(t, "/Library/LaunchDaemons/com.desklink.sunshine.plist", layout.SunshinePlist())
 	assert.Equal(t, "/Library/Application Support/DeskLink", layout.DataDir())
 	assert.Equal(t, "/Library/Application Support/DeskLink/bin", layout.SunshineBinDir())
-	assert.Equal(t, "/Library/Application Support/DeskLink/bin/sunshine", layout.SunshineBinary())
+	assert.Equal(t, "/Library/Application Support/DeskLink/bin/Sunshine.app", layout.SunshineAppBundle())
+	assert.Equal(t, "/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS/"+SunshineExecutableName, layout.SunshineBinary())
 	assert.Equal(t, "/Library/Application Support/DeskLink/sunshine", layout.SunshineConfigDir())
 	assert.Equal(t, "/Library/Application Support/DeskLink/sunshine/sunshine.conf", layout.SunshineConfigFile())
 	assert.Equal(t, "/Library/Logs/DeskLink", layout.LogDir())
@@ -49,6 +50,7 @@ func TestLayoutPathsUseRootPrefix(t *testing.T) {
 		layout.SunshinePlist(),
 		layout.DataDir(),
 		layout.SunshineBinDir(),
+		layout.SunshineAppBundle(),
 		layout.SunshineBinary(),
 		layout.SunshineConfigDir(),
 		layout.SunshineConfigFile(),
@@ -121,4 +123,21 @@ func TestValidateOwnedPath(t *testing.T) {
 			assert.ErrorIs(t, err, ErrPathInvalid)
 		})
 	}
+}
+
+func TestSunshineBinaryUsesExecutableOverride(t *testing.T) {
+	layout, err := NewLayout("")
+	require.NoError(t, err)
+
+	overridden := layout.WithSunshineExecutable("Sunshine")
+
+	assert.Equal(t, "/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS/Sunshine", overridden.SunshineBinary())
+	assert.Equal(t, layout.SunshineAppBundle(), overridden.SunshineAppBundle())
+	assert.Equal(t, "/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS/"+SunshineExecutableName, layout.SunshineBinary())
+}
+
+func TestSunshineBundleRelativePathIsInsideAppBundle(t *testing.T) {
+	assert.Equal(t, "Contents/Resources/Sunshine.app", SunshineBundleRelativePath)
+	assert.NotEmpty(t, SunshineExecutableName)
+	assert.NotContains(t, SunshineExecutableName, "/")
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -38,9 +39,11 @@ type fakeClient struct {
 	connectResponse *desklinkv1.ConnectDeviceResponse
 	connectError    error
 	connectFunc     func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error)
+	connectRequests []*desklinkv1.ConnectDeviceRequest
 	pairFunc        func(ctx context.Context) error
 	endError        error
 	pairCallCount   int
+	pairDeviceIDs   []string
 	endCallCount    int
 	endDeviceIDs    []string
 	forgetError     error
@@ -50,9 +53,6 @@ type fakeClient struct {
 	// peerHostInfoResponse 与 peerHostInfoError 控制 GetPeerHostInfo 的返回，两者都为空时返回空快照。
 	peerHostInfoResponse *desklinkv1.GetPeerHostInfoResponse
 	peerHostInfoError    error
-
-	// connectRequests 记录收到的 ConnectDevice 请求。
-	connectRequests []*desklinkv1.ConnectDeviceRequest
 
 	// forgetCanceledCount 记录收到时 ctx 已取消的 ForgetPairing 调用次数。
 	forgetCanceledCount int
@@ -83,6 +83,7 @@ func (fake *fakeClient) ConnectDevice(ctx context.Context, request *connect.Requ
 func (fake *fakeClient) PairDevice(ctx context.Context, request *connect.Request[desklinkv1.PairDeviceRequest]) (*connect.Response[desklinkv1.PairDeviceResponse], error) {
 	fake.mutex.Lock()
 	fake.pairCallCount++
+	fake.pairDeviceIDs = append(fake.pairDeviceIDs, request.Msg.GetDeviceId())
 	fake.mutex.Unlock()
 
 	if fake.pairFunc != nil {
@@ -1612,4 +1613,172 @@ func TestWaitWithoutExitCheckerEndsImmediatelyAfterMoonlightExit(t *testing.T) {
 
 	assert.NoError(t, assertWaitReturns(t, startWait(active)))
 	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectByCodeSendsAddressMethodAndCredential(t *testing.T) {
+	client := newUnpairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	report, readStages := recordStages()
+
+	active, err := New(client, runner).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", report)
+
+	require.NoError(t, err)
+	assert.Equal(t, "192.168.1.41", active.DeviceID())
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing, StageStartStream}, readStages())
+
+	require.Len(t, client.connectRequests, 1)
+	request := client.connectRequests[0]
+	assert.Equal(t, "192.168.1.41", request.GetPeerAddress())
+	assert.Equal(t, "192.168.1.41", request.GetDeviceId())
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, request.GetAuthMethod())
+	assert.Equal(t, "123456", request.GetCredential())
+}
+
+func TestConnectByCodeNormalizesAddressForAllLaterCalls(t *testing.T) {
+	testCases := []struct {
+		name  string
+		typed string
+		want  string
+	}{
+		{name: "IPv4 原样", typed: "192.168.1.41", want: "192.168.1.41"},
+		{name: "IPv6 大写十六进制", typed: "2001:DB8::1", want: "2001:db8::1"},
+		{name: "IPv6 未压缩", typed: "2001:db8:0:0:0:0:0:1", want: "2001:db8::1"},
+		{name: "IPv4 映射 IPv6", typed: "::ffff:192.168.1.41", want: "192.168.1.41"},
+		{name: "首尾空白", typed: "  2001:DB8::1 ", want: "2001:db8::1"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := newUnpairedClient()
+			runner := &fakeRunner{handle: newFakeHandle()}
+
+			active, err := New(client, runner).ConnectByCode(context.Background(), testCase.typed, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.want, active.DeviceID())
+			require.Len(t, client.connectRequests, 1)
+			assert.Equal(t, testCase.want, client.connectRequests[0].GetPeerAddress())
+			assert.Equal(t, testCase.want, client.connectRequests[0].GetDeviceId())
+			assert.Equal(t, []string{testCase.want}, client.pairDeviceIDs)
+		})
+	}
+}
+
+func TestConnectByCodeAbortUsesNormalizedAddressWhenPairingFails(t *testing.T) {
+	client := newUnpairedClient()
+	client.pairFunc = func(ctx context.Context) error {
+		return errors.New("配对失败")
+	}
+
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "2001:DB8::1", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
+
+	require.Nil(t, active)
+	require.Error(t, err)
+	assert.Equal(t, []string{"2001:db8::1"}, client.pairDeviceIDs)
+	assert.Equal(t, []string{"2001:db8::1"}, client.endDeviceIDs)
+	assert.Equal(t, []string{"2001:db8::1"}, client.forgetDeviceIDs)
+}
+
+func TestConnectByCodeKeepsTypedAddressWhenNotParsable(t *testing.T) {
+	client := &fakeClient{connectError: connect.NewError(connect.CodeInvalidArgument, errors.New("peer_address 不是有效的 IP 地址"))}
+
+	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
+
+	require.Error(t, err)
+	assert.Equal(t, []string{"not-an-ip"}, client.endDeviceIDs)
+}
+
+func TestConnectByCodeEndsConnectionByAddressWhenCredentialRejected(t *testing.T) {
+	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	client := &fakeClient{connectError: remoteError}
+
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "wrong-pass1", "", nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageVerifyIdentity, connectError.Stage)
+	assert.Equal(t, ReasonCredentialRejected, connectError.Reason)
+	assert.Equal(t, "连接码或密码不正确，还可以再试 4 次", connectError.Message)
+	assert.Equal(t, []string{"192.168.1.41"}, client.endDeviceIDs)
+}
+
+func TestConnectByCodeForwardsVerifiedFingerprint(t *testing.T) {
+	client := newUnpairedClient()
+	fingerprint := strings.Repeat("AB", 32)
+
+	_, err := New(client, &fakeRunner{handle: newFakeHandle()}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1", fingerprint, nil)
+
+	require.NoError(t, err)
+	require.Len(t, client.connectRequests, 1)
+	assert.Equal(t, fingerprint, client.connectRequests[0].GetPeerCertificateFingerprint())
+}
+
+func TestConnectByCodeReportsUnverifiedCertificateWithPeerFingerprint(t *testing.T) {
+	fingerprint := strings.Repeat("CD", 32)
+	remoteError := connect.NewError(connect.CodeFailedPrecondition, errors.New("尚未核对对方电脑的证书指纹，凭据没有发送"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:                     desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED,
+		PeerCertificateFingerprint: fingerprint,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	client := &fakeClient{connectError: remoteError}
+
+	_, err = New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1", "", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageVerifyIdentity, connectError.Stage)
+	assert.Equal(t, ReasonCertificateUnverified, connectError.Reason)
+	assert.Equal(t, fingerprint, connectError.PeerCertificateFingerprint)
+	assert.Equal(t, "尚未核对对方电脑的证书指纹，凭据没有发送", connectError.Message)
+}
+
+func TestConnectByCodeUsesDefaultMessageWhenRemoteMessageIsEmpty(t *testing.T) {
+	assert.Equal(t, "连接码或密码未通过校验，请确认后重试", BuildFailureMessage(ReasonCredentialRejected, "192.168.1.41", ""))
+	assert.Equal(t, "fallback", getRemoteMessage(errors.New("普通错误"), "fallback"))
+}
+
+func TestConnectByCodeUsesPRDMessageWhenPeerUnreachable(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
+
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageCheckNetwork, connectError.Stage)
+	assert.Equal(t, ReasonPeerOffline, connectError.Reason)
+	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", connectError.Message)
+	assert.Equal(t, []string{"192.168.1.41"}, client.endDeviceIDs)
+}
+
+func TestConnectByCodeKeepsOtherFailureMessages(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeAborted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, "客厅电脑")}
+
+	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "192.168.1.41 正在被 客厅电脑 控制", connectError.Message)
+}
+
+func TestConnectDeviceKeepsOfflineMessageForSameAccountDevice(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
+
+	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, "家里 NUC", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "家里 NUC 已离线", connectError.Message)
 }

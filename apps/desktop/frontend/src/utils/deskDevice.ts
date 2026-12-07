@@ -1,7 +1,7 @@
 /**
  * 把后台对端链路转换为界面设备，并提供设备排序、过滤与链路文案
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-07
  */
 import type { DeskDevice, EncoderCapability, PeerLinkRespVO } from "@/types";
 
@@ -49,6 +49,21 @@ export function buildDeskDevice(peerLink: PeerLinkRespVO): DeskDevice {
 		regionName,
 		isLinkKnown: peerLink.kind !== "unknown",
 	};
+}
+
+/**
+ * 把用连接码直连的对方 IP 转换为设备，设备 ID 与名称都取 IP，链路类型未知时显示检测中
+ * @param address 对方 IP
+ */
+export function buildCodePeerDevice(address: string): DeskDevice {
+	return buildDeskDevice({
+		deviceId: address,
+		name: address,
+		dnsName: "",
+		kind: "unknown",
+		regionName: "",
+		latencyMs: 0,
+	});
 }
 
 /**
