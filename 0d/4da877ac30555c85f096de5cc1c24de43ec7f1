@@ -6,7 +6,7 @@
  "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
  "verdict": "fail",
  "verifier": {
-  "agent_id": "pr-reviewer:d7f82e03-3a67-490a-b169-edca90137707",
+  "agent_id": "pr-reviewer:21f656c9-102a-4c29-8023-8183a9a97152",
   "model": "opus"
  },
  "author": {
@@ -24,25 +24,22 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "b52cbdafb7aa83bc514015ccafb4d5b33ba2c176990d76231119ec0abcdc03bf",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-634675542/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "56337b2b7d18b85d59945d0b74318bfdb77b4a024f772bb383dc2bbe9818ac01",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1544799124/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "make ci-local",
+   "cmd": "make ci-local > /tmp/ci-local-review11.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review11.log",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "1843aa57e9a6b68362ad8a571fa5c96d4265aaeb9251f98a5b0aed36ef23d7e2",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419532397/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
   },
   {
-   "cmd": "python3 verify_probe/test_probe_pr.py",
-   "claimed_exit": 1,
-   "exit_code": 1,
-   "replayed": true,
-   "output_sha256": "84f37db898366294a1cdd99d0a2fbe093d3fe2c467cc905a21bf293d79361c37",
-   "output_tail": "=== RUN   TestProbeSuspendBlocksFixedPasswordToo\n--- PASS: TestProbeSuspendBlocksFixedPasswordToo (0.02s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t0.792s\n \nPASS test_connectcode_manager_probes\nFAIL test_connect_code_page_shows_prd_hint\nFAIL test_connect_code_page_does_not_claim_code_refresh_after_five_failures"
+   "cmd": "uv run --no-project --with pytest python -m pytest verify_probe/test_probe_pr.py -s -q -p no:cacheprovider",
+   "claimed_exit": 0,
+   "replayed": false
   }
  ],
  "findings": [
@@ -50,30 +47,30 @@
    "severity": "blocking",
    "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
    "line": 168,
-   "description": "控制端连接码页没有 PRD 3.5 要求常驻在表单下方的提示：\"没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。\"。同一位置显示的却是原型留下的\"连续输错 5 次，对方的连接码会自动刷新\"，与本 PR 实现的规则不符：同一来源输错 5 次只锁定 5 分钟，临时码只有在全局 1 小时内输错 20 次时才刷新（manager.go:466-481）。用户看到的安全规则是错的，这也偏离了 PRD 3.5 控制端的文案要求。",
-   "evidence": "python3 verify_probe/test_probe_pr.py 的结果是 FAIL test_connect_code_page_shows_prd_hint 和 FAIL test_connect_code_page_does_not_claim_code_refresh_after_five_failures；全仓 grep \"跨网络连接请两边都登录\" 在 apps/desktop/frontend/src 下没有命中；index.vue:168 写的是\"连续输错 5 次，对方的连接码会自动刷新\"；后端的探测用例 TestProbeLockExpiryResetsRemainingAttempts 已通过，证明输错 5 次的实际行为是\"尝试次数过多，请 5 分钟后再试\"，临时码不变。"
-  },
-  {
-   "severity": "minor",
-   "file": "docs/modules/host-service/connect-code.md",
-   "line": 104,
-   "description": "PRD 3.5 要求未登录时本机页同时显示\"检测到的公网 IP\"，实现只显示局域网 IP。模块文档已把这一点记为已知边界，等产品确认是否允许访问外部服务。这是需要负责人决定的缺口，不是错误实现。",
-   "evidence": "connect-code.md:104 写着\"本机页只显示局域网 IP，不显示 tailnet IP 以外的公网 IP 检测结果；公网 IP 需要访问外部服务，需产品确认是否允许后再做\"；在 apps/host-service/internal 里 grep \"公网\" 没有找到检测实现。"
-  },
-  {
-   "severity": "minor",
-   "file": "docs/decisions.md",
-   "line": 175,
-   "description": "局域网直连要求控制端先人工核对 64 位证书指纹，然后才发送凭据。这一步 PRD 3.5 里没有，用户首次连接多了一步操作。安全上有必要，但这是产品取舍，decisions.md 第 27 条标为待负责人确认，合并前需要负责人认可。",
-   "evidence": "decisions.md:175 是\"## 27. 局域网直连接口改用 TLS，控制端核对证书指纹后才发送凭据（P5）\"；ConnectCode/index.vue 新增了 phase 'verify' 的指纹核对步骤。"
+   "description": "这个 PR 把连接码页面接上了真实接口，但页面上的提示与 PRD 3.5 不一致。第一，表单下方写着\"连续输错 5 次，对方的连接码会自动刷新\"，而本 PR 实现的规则是：同一来源输错 5 次锁定 5 分钟，不换码；只有全局 1 小时内累计输错 20 次才暂停并刷新临时码（manager.go:477-482、466-474）。第二，PRD 3.5 控制端要求表单下方常驻\"没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。\"，页面里没有这段文字，只在出错时的 FALLBACK_ERROR_MESSAGE 里显示一句改写过的说法。结果是用户看到的锁定规则与实际行为相反，PRD 要求常驻的提示也没有显示。",
+   "evidence": "docs/prd.md:271 写明\"同一来源 IP 连续输错 5 次，锁定 5 分钟；全局 1 小时内累计错 20 次 ... 自动刷新临时码\"，docs/prd.md:276 写明\"提示文案常驻在表单下方：没有登录 Tailscale 时...\"。index.vue:168 原文为\"连续输错 5 次，对方的连接码会自动刷新\"。探测 verify_probe/test_probe_pr.py::test_connect_code_page_lacks_prd_hint_and_states_wrong_lock_rule 通过：页面不含 PRD 提示原文，但含上述错误规则文案。"
   },
   {
    "severity": "minor",
    "file": "apps/host-service/internal/connectcode/manager.go",
    "line": 356,
-   "description": "同一来源已输错次数加上正在核验的请求数达到 5 时，reserveAttempt 直接返回\"请 5 分钟后再试\"，但当时并没有设置 lockedUntil。等这些并发请求结束，该来源可能立刻就能再试，提示里的分钟数与实际不符。只在同一来源并发提交时出现，不影响锁定的安全性。",
-   "evidence": "manager.go:356-358 在 failureCount+inFlight>=maxSourceFailures 时返回 newLockedError(ceilMinutes(sourceLockPeriod))，没有给 record.lockedUntil 赋值。"
+   "description": "reserveAttempt 在\"已输错次数 + 核验中次数 >= 5\"时返回 newLockedError(5 分钟)，但并没有设置 lockedUntil。已输错 4 次且有 1 次核验在途时，同一来源的下一个请求（即使凭据正确）会看到\"尝试次数过多，请 5 分钟后再试\"；在途请求一结束，同一来源立刻就能连上，文案与实际锁定状态不符。",
+   "evidence": "探测 TestProbeInFlightCapReportsLockWithoutLocking 输出：\"并发时第二个请求的错误: 尝试次数过多，请 5 分钟后再试\"，随后\"在途请求结束后立即重试的结果: <nil>\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 501,
+   "description": "本机确认等待期间，设备主人手动点了刷新连接码，用旧码发起的请求只要随后被点\"允许\"仍然会通过。matchCredential 只在等待确认前比对一次临时码，waitConfirm 返回时没有再检查临时码是否已更换。主人这时刷新连接码，通常就是想让旧码作废。",
+   "evidence": "探测 TestProbeManualRefreshDuringPendingConfirmStillAllows 输出：\"刷新后用旧码允许的结果: <nil>，新码 != 旧码: true\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 296,
+   "description": "mapCodeSessionError 把所有 CodeDeadlineExceeded 都归为 CREDENTIAL_REJECTED，并把远端消息作为文案。控制端自己的 40 秒超时（codeRequestTimeout）或网络超时也可能产生 DeadlineExceeded，这时界面显示的是\"context deadline exceeded\"一类的消息，而不是 PRD 规定的\"连接不到 {IP}...\"。",
+   "evidence": "remote_client.go:296 的 case 分支含 connect.CodeDeadlineExceeded；direct.go:25 codeRequestTimeout = 40 * time.Second；direct.go:243-247 只有父 ctx 取消时才改为返回 ctx.Err()。"
   }
  ],
- "created_at": "2026-12-07T11:34:23Z"
+ "created_at": "2026-12-07T11:48:12Z"
 }
