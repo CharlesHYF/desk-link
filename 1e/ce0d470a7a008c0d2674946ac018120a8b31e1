@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "1ece0d470a7a008c0d2674946ac018120a8b31e1",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:9827a4a6-b460-4520-a0f5-d9de93df2b5d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T2:1ece0d470a7a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "aa9b686f3d5d406cd7cb22de60e133e8fe936048708c092b7ac71adb234f38bb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-153401755/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "740a92ff7c793c9a726d7a7c8ba6a51bd1578f219b8623c23e44aa90adb16354",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2422590311/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=1 -v ./display/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "GOOS=windows go vet ./packages/core/display/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "GOOS=windows go test -c -o /dev/null ./packages/core/display/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ebe8a54dab4b1dfc4e732db802aaa9576a761163589c35b926ec64ebba993839",
+   "output_tail": "--- PASS: TestProbeEqualNilVsEmptyModes (0.00s)\n=== RUN   TestProbeNormalizeIdempotent\n--- PASS: TestProbeNormalizeIdempotent (0.00s)\n=== RUN   TestProbeListOnUnsupported\n    zz_probe_display_test.go:101: 仅 linux\n--- SKIP: TestProbeListOnUnsupported (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/display\t0.575s"
+  },
+  {
+   "cmd": "cd packages/core && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go test -c -o /tmp/t2verify_display_linux_arm64.test ./display/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "docker run --rm -v /tmp/t2verify_display_linux_arm64.test:/probe.test:ro alpine:3 /probe.test -test.v -test.run 'TestList|TestSort'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 2e04124",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/display/display_darwin.m",
+   "line": 75,
+   "description": "子任务边界要求同一显示器镜像时只返回一条，macOS 实现没有处理这种情况。DeskLinkQueryDisplays 把 CGGetActiveDisplayList 返回的每个 ID 都输出为一条 D 行，没有调用 CGDisplayMirrorsDisplay 或 CGDisplayIsInMirrorSet 跳过镜像副屏。macOS 上镜像组的各成员 CGDirectDisplayID 互不相同，Normalize 按相同 ID 去重(normalize.go:20-27)对它无效。模块文档 docs/modules/core/display.md 的 macOS 第 1 条写了\"镜像组只出现一块\"，但没有给出依据，也没有对应测试。结果是开启镜像时，控制端或被控端会把同一画面上报为两块显示器。",
+   "evidence": "SDK 头文件 CGDirectDisplay.h:71-74 原文为 \"When mirroring, this will be the largest drawable display in the mirror set\"，说明活动列表里包含镜像组成员，并没有说副屏会被排除。git grep 'CGDisplayMirrorsDisplay\\|CGDisplayIsInMirrorSet' 无结果。本机只有一块屏，镜像场景无法实机复现，属于代码与文档层面的证据。修复方法：在 for 循环中遇到 CGDisplayMirrorsDisplay(displayID) != kCGNullDirectDisplay 时 continue。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display.go",
+   "line": 62,
+   "description": "sortDisplays 按字符串比较 ID，非主屏的顺序是字典序而不是数值序：Windows 上 \\\\.\\DISPLAY10 会排在 \\\\.\\DISPLAY2 之前，macOS 上 ID \"10\" 会排在 \"2\" 之前。子任务说明只写了\"按 ID 排序\"，含义有歧义，建议在文档里写明采用字典序，或改为数值排序。",
+   "evidence": "探测测试 TestProbeSortIDsLexical 输出\"排序结果: 10, 2\"(python3 verify_probe/test_probe_verify.py)"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_windows.go",
+   "line": 373,
+   "description": "EnumDisplaySettingsExW 的 dwFlags 传 0，没有带 EDS_ROTATEDMODE，此时只返回与当前方向一致的模式；而 TARGET_PREFERRED_MODE 给出的是面板原生方向。显示器旋转为纵向时，Modes 里是 1080x1920 这类模式，NativeMode 却是 1920x1080，导致 MaxRefreshHz 只能取原生模式自身的刷新率，原生分辨率也不在 Modes 中。",
+   "evidence": "代码审阅：procEnumDisplaySettingsExW.Call 第 4 个参数为 0；Windows 实现未在真机运行(文档'待实测'已列出)。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_darwin_test.go",
+   "line": 17,
+   "description": "实机测试先执行 require.NoError 再判断空列表是否 Skip。如果在没有 WindowServer 会话的 macOS 环境(SSH 或守护进程)下运行，CGGetActiveDisplayList 返回错误，测试会直接失败，不会按子任务说明 Skip 并写明原因。",
+   "evidence": "代码审阅：display_darwin_test.go:16-21。本机有图形会话，该测试 PASS。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_windows.go",
+   "line": 18,
+   "description": "常量组的注释写\"来自 wingdi.h\"，但组内的 errorInsufficientBuffer 来自 winerror.h，maxQueryRetryCount 与 hardwareDefaultRefreshHzLimit 是本项目自定义的值，注释与内容不符。",
+   "evidence": "代码审阅：display_windows.go:18-35"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/display_test_cases.md",
+   "line": 21,
+   "description": "DISP-013 的实际结果写\"在 macOS 上 Skip，Linux 仅验证可编译\"，'是否通过'一栏却填了 Pass，属于未执行就标记通过。本次验证已在 Linux 容器中实跑该用例并通过，建议更新这条记录。",
+   "evidence": "docker run --rm -v /tmp/t2verify_display_linux_arm64.test:/probe.test:ro alpine:3 /probe.test -test.v -test.run 'TestList|TestSort' 输出 --- PASS: TestListReturnsUnsupportedOnOtherSystems"
+  }
+ ],
+ "created_at": "2026-12-07T01:06:22Z"
+}
