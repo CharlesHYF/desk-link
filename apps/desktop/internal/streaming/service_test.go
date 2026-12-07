@@ -898,6 +898,174 @@ func TestSetSessionPresetAfterWatchSessionUsesPhysicalDisplay(t *testing.T) {
 	assertWithinResolution(t, selections[len(selections)-1], 1920, 1080)
 }
 
+// startFixtureSession 按连接计划登记会话并写入假会话，返回假会话与结束会话的函数。
+func startFixtureSession(t *testing.T, fixture *serviceFixture, plan deskservice.ConnectQuality) (*fakeSession, func()) {
+	t.Helper()
+
+	session := &fakeSession{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		fixture.service.WatchSession(ctx, testDeviceID, nil, plan)
+	}()
+
+	require.Eventually(t, func() bool {
+		state, isFound := fixture.sessions.Get(testDeviceID)
+
+		if !isFound {
+			return false
+		}
+
+		state.Session = session
+		fixture.sessions.Set(testDeviceID, state)
+
+		return true
+	}, testWait, time.Millisecond)
+
+	var isStopped bool
+
+	stopSession := func() {
+		if isStopped {
+			return
+		}
+
+		isStopped = true
+
+		cancel()
+		<-done
+	}
+
+	t.Cleanup(stopSession)
+
+	return session, stopSession
+}
+
+// waitOptionsEvent 等待下一个 quality:options 事件并返回其 payload，跳过其他事件。
+func waitOptionsEvent(t *testing.T, emitter *fakeEmitter) QualityOptionsResponse {
+	t.Helper()
+
+	for range 8 {
+		event := emitter.waitEvent(t)
+
+		if event.name != optionsEventName {
+			continue
+		}
+
+		payload, isResponse := event.payload.(QualityOptionsResponse)
+		require.True(t, isResponse)
+
+		return payload
+	}
+
+	t.Fatal("没有等到 quality:options 事件")
+
+	return QualityOptionsResponse{}
+}
+
+func TestQualityResponse_SessionWithPrivacyOn_MatchesActualStream(t *testing.T) {
+	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+	require.NoError(t, err)
+
+	session, _ := startFixtureSession(t, fixture, plan)
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, IsPrivacyMode: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, buildSelectionResponse(state.Selection), response.Selection, "有会话时响应与会话实际档位一致")
+	assert.LessOrEqual(t, response.Selection.Width, uint32(1920))
+	assert.LessOrEqual(t, response.Selection.Height, uint32(1080))
+	assert.False(t, response.IsVirtualDisplay)
+
+	saved, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "hd", IsPrivacyMode: true})
+
+	require.NoError(t, err)
+
+	selections := session.getSelections()
+
+	require.NotEmpty(t, selections, "档位变化时会话重新串流")
+
+	streamed := selections[len(selections)-1]
+
+	assert.Equal(t, buildSelectionResponse(streamed), saved.Selection, "保存响应与实际重新串流的档位一致")
+	assertWithinResolution(t, streamed, 1920, 1080)
+	assert.LessOrEqual(t, saved.Selection.Width, uint32(1920))
+	assert.LessOrEqual(t, saved.Selection.Height, uint32(1080))
+	assert.False(t, saved.IsVirtualDisplay)
+}
+
+func TestQualityResponse_SessionWithMemoryVirtualDisplay_UsesPhysicalDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
+	require.NoError(t, err)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+	require.NoError(t, err)
+
+	startFixtureSession(t, fixture, plan)
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.Equal(t, buildSelectionResponse(state.Selection), response.Selection)
+	assert.LessOrEqual(t, response.Selection.Width, uint32(1920))
+	assert.LessOrEqual(t, response.Selection.Height, uint32(1080))
+	assert.False(t, response.IsVirtualDisplay)
+	assert.NotEqual(t, virtualDisplayID, response.SelectedDisplayID)
+}
+
+func TestQualityOptionsEvent_SessionWithPrivacyOn_MatchesSessionSelection(t *testing.T) {
+	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+	require.NoError(t, err)
+
+	startFixtureSession(t, fixture, plan)
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	_, err = fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, IsPrivacyMode: true})
+	require.NoError(t, err)
+
+	fixture.peer.stream.messages <- fixture.peer.host
+
+	payload := waitOptionsEvent(t, fixture.emitter)
+
+	assert.Equal(t, buildSelectionResponse(state.Selection), payload.Selection)
+	assert.LessOrEqual(t, payload.Selection.Width, uint32(1920))
+	assert.LessOrEqual(t, payload.Selection.Height, uint32(1080))
+	assert.False(t, payload.IsVirtualDisplay)
+}
+
+func TestGetQualityOptions_NoSessionPrivacyOn_StillUsesVirtualDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+	require.NoError(t, err)
+
+	_, stopSession := startFixtureSession(t, fixture, plan)
+
+	stopSession()
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, IsPrivacyMode: true})
+
+	require.NoError(t, err)
+	assert.True(t, response.IsVirtualDisplay, "会话结束后连接前预览仍按防窥虚拟显示器计算")
+	assert.Equal(t, virtualDisplayID, response.SelectedDisplayID)
+}
+
 func TestBuildConnectQualityFallsBackWhenSavedDisplayMissing(t *testing.T) {
 	fixture := newServiceFixture(t)
 	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, "display-9"))

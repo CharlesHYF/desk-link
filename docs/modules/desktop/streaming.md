@@ -179,7 +179,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 - `buildResponse` 有活动会话且会话选择的档位不为空时，请求档位取会话实际使用的档位，没有会话时取已保存设置；因此 `GetQualityOptions`、`SaveQualitySelection`、`SwitchDisplay` 与 `quality:options` 推送在会话中显示实际档位，中继降档后恢复直连也不会回显已保存的原档位。
 - `RelayMonitor` 的计时器可注入，测试用假时钟逐次触发；默认 2 秒。
 - 读取链路失败时 `GetQualityOptions` 与发起连接都按直连处理，避免链路查询异常让画质页不可用；会话中本周期跳过。
-- 被控端防窥尚未实现：`ConnectDeviceRequest` 没有防窥字段，被控端 `SetPrivacyMode` 固定返回未实现，实际串流的是物理主屏。因此 `BuildConnectQuality` 不读取内存中的防窥标记，保存或内存中的显示器为 `virtual-privacy` 时取空由被控端使用主屏，连接计划的 `IsPrivacyMode` 恒为 false；`WatchSession`、`SetSessionPreset` 恢复档位、中继监视与会话中重算都以会话状态的 `IsPrivacyMode`（恒为 false）为准，`applyDisplayToSession` 不再写入防窥标记。`GetQualityOptions` 在防窥开关打开时仍列出虚拟显示器并按控制端分辨率展示，该预览取值不会用于实际串流，被控端与协议实现防窥后再取消这条限制。
+- 被控端防窥尚未实现：`ConnectDeviceRequest` 没有防窥字段，被控端 `SetPrivacyMode` 固定返回未实现，实际串流的是物理主屏。因此 `BuildConnectQuality` 不读取内存中的防窥标记，保存或内存中的显示器为 `virtual-privacy` 时取空由被控端使用主屏，连接计划的 `IsPrivacyMode` 恒为 false；`WatchSession`、`SetSessionPreset` 恢复档位、中继监视与会话中重算都以会话状态的 `IsPrivacyMode`（恒为 false）为准，`applyDisplayToSession` 不再写入防窥标记。没有活动会话时 `GetQualityOptions` 在防窥开关打开时仍列出虚拟显示器并按控制端分辨率展示，该预览取值不会用于实际串流，被控端与协议实现防窥后再取消这条限制；有活动会话时 `GetQualityOptions`、`SaveQualitySelection` 的响应和 `quality:options` 推送由 `buildResponse` 按会话状态的显示器与防窥标记计算，忽略界面传入的 `DisplayID` 与 `IsPrivacyMode`，与 Moonlight 实际使用的档位一致。
 
 ## 测试
 测试代码与源码同目录（Go 约定），用例见 `test_cases/desktop/unit/streaming_test_cases.md` 与 `moonlight_test_cases.md`。执行：`cd apps/desktop && go test -race ./internal/capability/... ./internal/streaming/... ./internal/connector/... ./internal/moonlight/...`。
