@@ -19,7 +19,7 @@ apps/desktop/internal/deskservice/service.go    DeskService、可注入依赖、
 apps/desktop/internal/deskservice/types.go      返回结构、事件载荷、取值转换
 apps/desktop/internal/deskservice/client.go     发现文件读取、客户端缓存、令牌失效重试
 apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节点状态监视与退避重连
-apps/desktop/internal/deskservice/connect.go    异步连接、取消、结束会话
+apps/desktop/internal/deskservice/connect.go    异步连接、画质计划、会话画质监视、取消、结束会话
 apps/desktop/internal/deskservice/datadir.go    GetDataDir，desklink-connect 共用
 ```
 
@@ -66,8 +66,9 @@ Vue 界面          DeskService            LocalService        系统浏览器
 ```ascii
 Vue 界面          DeskService          connector / ConnectionService      Moonlight
   |  ConnectDevice    |                          |                           |
-  |------------------>|  Connect                 |                           |
-  |  立即返回         |------------------------->|                           |
+  |------------------>|  BuildConnectQuality(streaming.Service) 算生效选择   |
+  |  立即返回         |  Connect(..., WithQuality)                           |
+  |                   |------------------------->|                           |
   |                   |  stage: network   (ConnectDevice 申请会话)           |
   |  desk:connect-progress                       |                           |
   |<------------------|                          |                           |
@@ -80,12 +81,14 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
   |                   |                          |-------------------------->|
   |  desk:connect-finished(isSuccess=true)       |                           |
   |<------------------|                          |                           |
+  |                   |  WatchSession(streaming.Service) 登记会话并监视链路  |
   |                   |                          |    Moonlight 退出         |
   |                   |<-------------------------------------------------------|
-  |                   |  Wait 返回，EndConnection 清理服务端会话             |
+  |                   |  Wait 返回，停止 WatchSession，EndConnection 清理服务端会话 |
   |  desk:session-ended                          |                           |
   |<------------------|                          |                           |
 ```
+`BuildConnectQuality` 由 `streaming.Service` 读取该设备保存的画质与显示器并调用 `quality.Compute`，返回的生效选择与显示器经 `connector.WithQuality` 传给 `Connect`，`Connect` 把画质参数追加到 Moonlight 串流命令。连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，会话中显示器切换、中继降档与恢复档位依赖该登记。
 任一步失败时推送 `desk:connect-finished(isSuccess=false, stage, reason, message)`，不再有后续步骤事件与会话结束事件；`CancelConnect` 推送 `reason=cancelled` 的结束事件。
 
 ## 发现文件与客户端
@@ -162,17 +165,28 @@ ConnectDevice(deviceId, deviceName)
   +-- 发现文件读取失败 ------------> 返回错误 未连接到 DeskLink 后台服务...
   |
   v
-后台 goroutine: connector.Connect(deviceId, deviceName)
+后台 goroutine
+  |
+  +-- Options.Quality 为空 ---------> 不带画质参数
+  +-- BuildConnectQuality 失败 -----> 记录日志, 不带画质参数
+  +-- BuildConnectQuality 成功 -----> WithQuality(生效选择, 显示器)
+  |
+  v
+connector.Connect(deviceId, deviceName, WithQuality)
   |  每步推送 desk:connect-progress
   +-- 失败 --> desk:connect-finished(isSuccess=false, reason, message)
   +-- 成功 --> desk:connect-finished(isSuccess=true)
                  |
                  v
-              ActiveConnection.Wait 返回
+              WatchSession 登记会话, RelayMonitor.Watch 监视链路
+                 |
+                 v
+              ActiveConnection.Wait 返回, 停止 WatchSession
                  |
                  v
               desk:session-ended
 ```
+`Options.Quality` 是 `SessionQuality` 接口，桌面应用注入 `streaming.Service`；该接口由 `deskservice` 定义，避免与 `streaming` 包循环依赖。`Options.Quality` 为空时不计算画质、不带 `WithQuality`、不启动会话监视，`Connect` 使用 Moonlight 默认画质。`BuildConnectQuality` 失败时记录日志并同样不带画质参数连接。
 `deviceName` 由界面按设备列表传入，用于第一步失败（对端离线、关闭被控、账号不一致、正被控、缺权限）的文案 `{设备名} 已离线` 等，为空时退回 `deviceId`；失败与取消事件的 `deviceName` 同样取该值。成功后 `deviceName` 仍优先取服务端响应里的设备名。
 连接与会话期间一直占用 DeskService，Moonlight 退出或失败后才允许下一次 `ConnectDevice`。`CancelConnect` 返回后占用要等服务端会话清理完成才释放，期间再次连接会得到 `已有连接正在进行`。
 
@@ -205,7 +219,7 @@ ConnectDevice(deviceId, deviceName)
 节点状态监视收到每条非空 authUrl 时都记录为最近链接。`StartLogin` 在调用 Login 之前先置位，所以 Login 返回前或返回后收到的第一个非空 authUrl 都会触发一次浏览器打开；Login 失败时撤销置位。打开浏览器失败只记录日志，界面仍能通过 `OpenLoginPage` 重试。
 
 ## 可注入依赖
-`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、重连等待、日志与系统名都可注入。`LocalClient` 与 `NodeStateStream` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
+`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、画质服务（`Quality`）、重连等待、日志与系统名都可注入。`LocalClient` 与 `NodeStateStream` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
 
 ## 异常与边界
 | 情况 | 行为 |

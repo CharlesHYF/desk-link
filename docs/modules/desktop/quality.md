@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.6 可选项的计算、预设档位、默认码率公式、中继自动降档，3.10 防窥例外
 
 ## 当前状态
-Go 包 `apps/desktop/internal/quality` 已实现，纯计算、无 IO、无全局状态，是画质可选项的唯一计算来源，前端不再自行计算。界面与 Wails 绑定的接入不在本任务内，由后续任务调用 `Compute`。
+Go 包 `apps/desktop/internal/quality` 已实现，纯计算、无 IO、无全局状态，是画质可选项的唯一计算来源，前端不再自行计算。`Compute` 由 `internal/streaming` 的 `Resolver` 调用，Wails 服务、界面连接与命令行 `desklink-connect` 共用。
 
 ## 目录结构
 ```text

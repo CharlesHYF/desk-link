@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接与自动配对
 
 ## 当前状态
-Go 侧能力与无界面命令 `desklink-connect` 已完成，用于两台真机实测。Vue 界面与 Wails 绑定不在本任务内，后续由界面数据源调用 `connector.Connector`。
+Go 侧能力与无界面命令 `desklink-connect` 已完成，用于两台真机实测。Wails 界面的连接已由 `DeskService.runConnect` 调用 `connector.Connector`，并把 `Stage` 转换为连接进度事件，见 `desk-service.md`。
 
 Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行，不启动 Moonlight，所以这部分放在桌面应用而不是 host-service。
 
@@ -233,5 +233,4 @@ desklink-connect -device <device_id> [-preset hd|balanced|smooth] [-display <显
 Go 测试与源码同目录。Moonlight 用 `TestMain` 重入当前测试二进制模拟，ConnectionService 用假实现，都不依赖真实 Moonlight。用例清单见 `test_cases/desktop/unit/moonlight_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/...`。
 
 ## 后续任务
-- 界面数据源调用 `Connector`，把 `Stage` 映射到连接进度界面，失败文案对应"重试"按钮
 - 真机实测 `portable.dat` 的识别方式与 Moonlight 命令行参数在两个平台上的行为
