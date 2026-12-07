@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "c04b6cbb50a1e4ad16c3bed3cfe83da1626b29bf",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:ff076b49-3bc7-4dbd-803b-f1a5a9609607",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:T1:c04b6cbb50a1",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "53c93c76dee9c8abf83d7f46b0082d72208bb6ffaa8fd79738b939686a23f68b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1921614645/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..c04b6cbb50a1e4ad16c3bed3cfe83da1626b29bf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ace77c43a41e3fc4f0eeeb17eb996df2cbc9816af4ed79c14d3d392450a91cc5",
+   "output_tail": "       fail-fast: false\n       matrix:\n         os:\n-          - windows-latest\n+          - desklink-win\n           - macos-latest\n     defaults:\n       run:"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "400e580de27a0f6ffef5d74aec4ce0875b851d31e1a5a1f6702357f2f839b5c6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-209786895/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "7d0335bf522a0d36faa7b18331d291ce88473f61f32ee4eb82c719076292f65d",
+   "output_tail": "    self.assertIn(\"GOARCH\", build_job, \"ARM64 runner 上未指定 amd64，发布的 x64 目标不再实跑测试\")\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'GOARCH' not found in '    name: 构建 (${{ matrix.os }})\\n    # Windows 构建跑在仓库主人的 Windows 自托管 runner（标签 desklink-win），让 Windows 运行时问题在合并前暴露\\n    runs-on: ${{ matrix.os == \\'desklink-win\\' && fromJSON(\\'[\"self-hosted\", \"desklink-win\"]\\') || matrix.os }}\\n    strategy:\\n      fail-fast: false\\n      matrix:\\n        os:\\n          - desklink-win\\n          - macos-latest\\n    defaults:\\n      run:\\n        shell: bash\\n    steps:\\n      - uses: actions/checkout@v4\\n\\n      - uses: actions/setup-go@v5\\n        with:\\n          go-version: ${{ env.GO_VERSION }}\\n          cache-dependency-path: \"**/go.sum\"\\n\\n      - uses: actions/setup-node@v4\\n        with:\\n          node-version: ${{ env.NODE_VERSION }}\\n          cache: npm\\n          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json\\n\\n      - name: 构建桌面前端\\n        run: |\\n          npm ci --no-audit --no-fund\\n          npm run build\\n        working-directory: ${{ env.FRONTEND_DIR }}\\n\\n      - name: Go 测试\\n        run: |\\n          for module in $(go work edit -json | sed -n \\'s/.*\"DiskPath\": \"\\\\(.*\\\\)\".*/\\\\1/p\\'); do\\n            echo \"Go 测试(${module})...\"\\n            (cd \"${module}\" && go vet ./... && go test ./...)\\n          done\\n\\n      - name: 编译全部应用\\n        run: go build -o bin/ ./apps/desktop/cmd/desklink ./apps/host-service/cmd/desk-link ./apps/installer/cmd/desklink-setup\\n\\n  # 生成代码随仓库提交，这里重新生成并确认没有过期' : ARM64 runner 上未指定 amd64，发布的 x64 目标不再实跑测试\n\n----------------------------------------------------------------------\nRan 4 tests in 0.037s\n\nFAILED (failures=3)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": ".github/workflows/verify.yml",
+   "line": 126,
+   "description": "This change moves Windows testing off the GitHub-hosted windows-latest runner, which runs elevated, onto a self-hosted runner. Nothing makes sure the runner process is elevated. A runner installed as a service runs as NETWORK SERVICE by default, and one started with run.cmd gets a UAC-filtered token; neither is elevated. On that runner, the 6 winsys tests that call requireElevated all skip, but the job still shows green. They include the P0 ACL regression test TestSecureDataDirGrantsUsersReadOnRootFilesOnly (REG-ACL-001..004) and the service, firewall and registry integration tests. That defeats the commit's stated goal of catching Windows runtime problems before merge. Fix: either check elevation in the workflow and fail if it is missing (for example, run `net session`, or add a DESKLINK_REQUIRE_ELEVATED variable that turns the skip into a failure), or document that the runner must run as an administrator / SYSTEM service.",
+   "evidence": "apps/installer/internal/winsys/winsys_windows_test.go:56-62 requireElevated -> t.Skip(\"需要管理员权限，当前进程未提权\"); tests calling it are at lines 161/200/238/508/517/529. test_cases/installer/regression/data_dir_acl.md:5 says these cases \"由 GitHub windows-latest 的提权环境执行\". Probe test_elevated_tests_cannot_silently_skip FAIL: 未校验 runner 提权，需管理员权限的 winsys 用例会静默跳过"
+  },
+  {
+   "severity": "blocking",
+   "file": ".github/workflows/verify.yml",
+   "line": 14,
+   "description": "The workflow triggers on pull_request, and the build job runs the PR's own code (npm ci, go test, go build) on the owner's persistent self-hosted machine. No condition limits this to PRs from the same repository. docs/guides/windows-install.md points users to public GitHub Releases, so the repository is very likely public. GitHub's documentation advises against self-hosted runners on public repositories, because a fork PR can run arbitrary code on the runner machine. Fix: run the desklink-win matrix entry only when github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository; otherwise fall back to windows-latest or skip.",
+   "evidence": "Probe test_fork_pull_request_guarded FAIL: 'head.repo.full_name' not found in the build job. Repository visibility not confirmed because gh/curl were denied in this environment; inferred from the docs/guides/windows-install.md:6 Releases link"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 160,
+   "description": "The commit message says the runner is a Windows 11 ARM64 VM, so go test / go build produce and run arm64 binaries. The only Windows build the product ships is windows-x64 (DeskLink-Setup-<版本>-windows-x64.exe). After this change, amd64 Windows code no longer runs tests anywhere: ci-local only cross-compiles and runs go vet for amd64. Fix: set GOARCH=amd64 on the Windows matrix entry (Win11 ARM can run x64 under emulation), or record in the docs that arm64 is used instead.",
+   "evidence": "docs/decisions.md:164 and docs/prd.md:123 only define windows-x64; scripts/ci-local.sh:33,37 use GOARCH=amd64 for compile and vet only. Probe test_windows_tests_target_shipped_amd64 FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/regression/data_dir_acl.md",
+   "line": 5,
+   "description": "Docs were not updated. Several regression case docs still say Windows tests run on windows-latest / GitHub's elevated environment. No document describes the setup the desklink-win runner needs: labels, Git Bash on PATH (the job uses shell: bash), admin rights, and arm64/x64.",
+   "evidence": "grep windows-latest: test_cases/installer/regression/data_dir_acl.md:5, test_cases/desktop/regression/macos_deploy_tests_windows_regression.md:6,60, test_cases/core/regression/updater_mac_installer_windows_path_regression.md:6; grep 自托管|self-hosted under docs/ returns no matches"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 131,
+   "description": "The required ci check now depends on one private machine being online. If the VM is shut down, the job sits in the queue until GitHub's timeout and ci stays blocked. There is no timeout or fallback. Acceptance criterion 2 (PR 上 构建 (desklink-win) 在自托管 runner 上运行并通过) could not be checked in this environment because gh access was denied.",
+   "evidence": "ci job needs build (verify.yml:189-199); the gh repo view / gh api runners commands were denied, so the PR run status is unconfirmed"
+  }
+ ],
+ "created_at": "2026-12-07T10:43:07Z"
+}
