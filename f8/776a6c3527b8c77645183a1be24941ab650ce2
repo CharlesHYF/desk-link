@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1",
+ "verified_sha": "f8776a6c3527b8c77645183a1be24941ab650ce2",
+ "base_sha": "eefcf50bd429ebbb63df14977cc31c88ff30d2b1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:93a80877-742c-4d71-b1db-11beb01f3883",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:C1:f8776a6c3527",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "4495eb26d52a64351471326feea168be708db9633714bc7f11583d222c906dde",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3310633669/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff eefcf50bd429ebbb63df14977cc31c88ff30d2b1..f8776a6c3527b8c77645183a1be24941ab650ce2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "573d4c49f96bd54a38ba927d45cd8f725074a7b198d8ae116a36da94e4982890",
+   "output_tail": "--- a/test_cases/host-service/unit/connect_code_test_cases.md\n+++ b/test_cases/host-service/unit/connect_code_test_cases.md\n@@ -80,3 +80,5 @@\n | CC-074 | P0 | 前端订阅恢复后退避复位 | 先失败后恢复再失败 | 失败两次、订阅正常结束、再次失败 | 恢复后间隔回到 1 秒，再次失败重新从 2 秒累计，弹窗状态与断线一致 | 与预计一致 | Pass | tests/store/connectCode.test.ts 订阅恢复后退避间隔回到 1 秒 |\n | CC-075 | P0 | 前端重连期间请求不丢失 | 假数据源 | 断线清除弹窗，重连后服务重新推送请求，再响应 | 重连后弹出同一请求，响应提交到服务，弹窗关闭 | 与预计一致 | Pass | tests/store/connectCode.test.ts 重连期间到来的请求在重连后由服务重新推送并弹出确认 |\n | CC-076 | P1 | 前端重连后收到已结束的请求 | 断线前有等待中的请求 | 断线，重连后收到同一请求的结束事件，再响应 | 不弹出确认，响应不提交 | 与预计一致 | Pass | tests/store/connectCode.test.ts 重连期间已超时结束的请求不会再弹出确认 |\n+| CC-077 | P1 | 清除固定密码后重启仍保持清除 | 指定设置文件 | 设置密码后清除，重启，用原密码连接 | 重启后无固定密码，返回凭据错误 | 与预计一致 | Pass | TestClearedPasswordStaysClearedAfterRestart |\n+| CC-078 | P1 | 清除固定密码保存失败时保留原密码 | 设置密码后设置文件路径变为目录 | 清除固定密码 | 返回错误，固定密码仍存在 | 与预计一致 | Pass | TestClearPasswordSaveFailureKeepsPassword |"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "576b4980e8b94ac8da7db754e93673f35cd0495edecc1c5307aae86727013546",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1280972503/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go test -c -o /dev/null ./internal/connectcode/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59289f9fdd5562fdcb98d98adbe106e37fc28ef881d8d19de68e15d512505f15",
+   "output_tail": "        \tError Trace:\t/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/c1probe-wj2mndhz/repo/apps/host-service/internal/connectcode/manager_test.go:570\n        \tError:      \tExpected error with \"连接码或密码不正确\" in chain but got nil.\n        \tTest:       \tTestClearedPasswordStaysClearedAfterRestart\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t1.107s\nFAIL\n\nPROBE OK: 两个变异均被新增测试发现"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=1 ./internal/connectcode/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager_test.go",
+   "line": 561,
+   "description": "子任务说明要求修复 CI 失败且不做其他改动。提交 f8776a6 新增了两个和 Windows 权限断言失败无关的 ClearFixedPassword 测试（TestClearedPasswordStaysClearedAfterRestart、TestClearPasswordSaveFailureKeepsPassword），并新增用例文档 CC-077/CC-078，超出了修复范围。这两个测试本身正确，变异探测下也有效，但按 AGENTS.md 8.1 的提交粒度，应单独作为测试补充提交，不应放进 C1 修复。",
+   "evidence": "git log eefcf50..f8776a6: e3da2c2 是修复，f8776a6 'test(connect-code): 补充清除固定密码的重启与保存失败测试'，提交信息写明'补充此前未覆盖的 ClearFixedPassword 分支'"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression",
+   "line": 0,
+   "description": "AGENTS.md 第 8 节规定 Bug 修复要把用例说明写进 test_cases/<应用名>/regression/。仓库里已有同类 Windows 测试修复的回归文档（test_cases/desktop/regression/macos_deploy_tests_windows_regression.md），本次 Windows 上 0600 断言失败的修复没有新增回归用例说明。",
+   "evidence": "ls test_cases/host-service/regression 只列出 5 个已有文件，没有与 connectcode 文件权限或 Windows 相关的条目；git diff --stat 只改了 manager_test.go 和 unit/connect_code_test_cases.md"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager_test.go",
+   "line": 545,
+   "description": "修复本身正确：在 Windows 上 os.Stat 对文件返回 0666（0x1b6），新代码在 Windows 上跳过 0600 断言，写法和 connection/store_test.go:47、daemon/revocable_pairings_test.go 中的现有判断一致。make ci-local 只做 Windows 交叉编译和 go vet，不会真正在 Windows 上运行测试，所以 windows-latest 上这项测试是否通过要等远端 CI 确认。",
+   "evidence": "GOOS=windows go test -c -o /dev/null ./internal/connectcode/ 退出码 0；make ci-local 输出 '[OK] 本地 CI 全部通过'，其中只有 'Windows 交叉编译' 和 'Windows go vet' 步骤"
+  }
+ ],
+ "created_at": "2026-12-07T10:28:03Z"
+}
