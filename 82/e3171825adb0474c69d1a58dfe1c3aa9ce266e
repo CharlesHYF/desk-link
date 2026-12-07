@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "82e3171825adb0474c69d1a58dfe1c3aa9ce266e",
+ "base_sha": "23befd6991313ffb6c88b17a7174e096f2f3301a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:9fa641c4-de83-4a6a-8125-8a28c23c64bf",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T4:82e3171825ad",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7540185191fe87528f2e2c06a24ab41edcf75d8f5e60feab9597747c1aa31025",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1561615944/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 23befd6991313ffb6c88b17a7174e096f2f3301a..82e3171825adb0474c69d1a58dfe1c3aa9ce266e",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "913b02fe19621f6a16421567cfea1cbe6ffae2356ef29f98591a7928f2c1b3e5",
+   "output_tail": " docs/modules/desktop/clipboard.md                  |  90 +++\n docs/modules/desktop/desk-service.md               |  33 +-\n docs/modules/desktop/file-transfer.md              | 113 +++\n docs/modules/desktop/overview.md                   |   5 +\n test_cases/desktop/unit/clipboard_test_cases.md    |  28 +\n test_cases/desktop/unit/desk_service_test_cases.md |   4 +\n .../desktop/unit/file_transfer_test_cases.md       |  39 +\n 34 files changed, 5815 insertions(+), 35 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "eacc193e8cc2ee2e247c9a7d47cd7676cbbdc01c082f97e143aa62ff6746c2c9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1011930808/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "840d85ef88fca21e1f51d36ab8eef611755c088c617ad2e0f2e491effa9ad8a9",
+   "output_tail": "    zz_probe_verify_test.go:18: ConvertDIBToPNG panicked instead of returning error: image: NewNRGBA Rectangle has huge or negative dimensions\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/clipboard\t0.580s\nFAIL\n\n\nprobe_default_receive_directory_exit=1\nprobe_dib_huge_dimensions_exit=1"
+  },
+  {
+   "cmd": "git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/deskservice/receivedir.go",
+   "line": 361,
+   "description": "启动时设置的默认接收目录 Downloads/DeskLink 没有先创建。proto 约定 SetReceiveDirectoryRequest.path 必须是\"已存在且可写的绝对路径\"(docs/modules/proto/local-transfer.md:39)，新装机器上这个目录通常不存在，服务端会拒绝。ensureReceiveDirectory 只记录一条 Warn，接收目录一直为空，被控端收文件时会返回 FailedPrecondition，\"默认下载/DeskLink\"这条需求实际不生效。现有测试 TestServiceStartupSetsDefaultReceiveDirectoryWhenEmpty 用的是假主目录 /home/test，只断言传入的字符串，所以发现不了这个问题。修复：在 saveReceiveDirectory 之前执行 os.MkdirAll(defaultDirectory, 0o755)，并补一个检查目录确实存在于磁盘的测试。",
+   "evidence": "探测用例 TestProbeDefaultReceiveDirectoryExistsOnDisk(verify_probe/test_probe_verify.py)失败：default receive directory .../001/Downloads/DeskLink passed to SetReceiveDirectory does not exist: stat ...: no such file or directory"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/deskservice/receivedir.go",
+   "line": 374,
+   "description": "违反子任务说明\"Windows 取已知文件夹 Downloads 下的 DeskLink\"。buildDefaultReceiveDirectory 在所有平台都用 os.UserHomeDir()+Downloads/DeskLink，没有调用 windows.KnownFolderPath(windows.FOLDERID_Downloads)；golang.org/x/sys 已在依赖中，可以直接使用。模块文档 docs/modules/desktop/file-transfer.md:107 自己写了\"已知文件夹解析未实现\"，属于明知未按方案实现。用户把下载文件夹迁到其他位置后，默认目录会指向错误的路径。",
+   "evidence": "receivedir.go:382 return filepath.Join(home, \"Downloads\", \"DeskLink\")；file-transfer.md:107 \"Downloads 被用户迁移到其他位置时仍使用主目录下的路径，已知文件夹解析未实现\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/access.go",
+   "line": 85,
+   "description": "ConvertDIBToPNG 计算 pixelOffset+rowStride*height 时整数溢出：width 与 height 很大时乘积回绕成负数，长度校验被绕过，随后 image.NewNRGBA 直接 panic。在 Windows 上，这个函数由 Agent.poll 在持有 agent.mutex 时调用(readCurrentLocked)。panic 被 Run 里的 recoverPanic 捕获后，mutex 不会释放，轮询停止，GetState、SetEnabled 以及本地流的 setSessionActive 都会永久阻塞。修复：限制宽高上限或用 int64 并检查溢出；poll 里在 defer 中释放锁。",
+   "evidence": "探测用例 TestProbeConvertDIBToPNGHugeDimensions 失败：ConvertDIBToPNG panicked instead of returning error: image: NewNRGBA Rectangle has huge or negative dimensions"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 188,
+   "description": "PrepareFileUpload 使用不带超时的 lifecycleCtx。本机服务无响应时，SendFiles 绑定调用会一直阻塞，isBusy 保持为 true。此时 current 还没有赋值，CancelTransfer 无法取消，之后再发送都会返回 ErrTransferBusy。",
+   "evidence": "代码阅读：deskservice/transfer.go:116-120 直接传 lifecycleCtx；sender.go:207 之后才设置 sender.current"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/access_windows.go",
+   "line": 236,
+   "description": "writeFormat 在 GlobalLock 或 SetClipboardData 失败时没有调用 GlobalFree，分配的全局内存会泄漏。",
+   "evidence": "代码阅读：access_windows.go 236-257 各失败分支直接 return"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/scan.go",
+   "line": 51,
+   "description": "多个顶层路径同名时，例如分别从 /a 和 /b 选中 x.txt，两个文件的 RelativePath 都是 x.txt，对端只能靠重名后缀区分。方案没有规定这种情况，建议在模块文档中写明。",
+   "evidence": "代码阅读：顶层文件 RelativePath = info.Name()"
+  }
+ ],
+ "created_at": "2026-12-07T17:30:42Z"
+}
