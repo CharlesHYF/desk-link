@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "2682fe7f324d981642d22a0301cd5e70ef69ce46",
+ "base_sha": "288fb372e8c80e5224905879572e377ce974a0d0",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:2142760d-63ec-44bf-a930-4fca7f7a3573",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T5:2682fe7f324d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d0467f1b4a080ae256c0eeebb0c2f9e45ba454f0868ab1f3b499ccf7cd9d1333",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-251284277/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 288fb372e8c80e5224905879572e377ce974a0d0..2682fe7f324d981642d22a0301cd5e70ef69ce46",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bce1f3dd7ba80aae0f3967e72137bda27631ee72c35745fe520962b7f139c10d",
+   "output_tail": " .../frontend/tests/utils/streamQuality.test.ts     | 240 +++----\n .../frontend/tests/views/deviceCard.test.ts        | 161 ++++-\n .../frontend/tests/views/qualitySection.test.ts    | 126 +++-\n apps/desktop/frontend/tests/views/stream.test.ts   |  98 ++-\n docs/modules/desktop/overview.md                   |  45 +-\n docs/modules/desktop/quality.md                    |   3 +\n test_cases/desktop/unit/frontend_test_cases.md     |  33 +-\n 29 files changed, 4366 insertions(+), 1083 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t5_verify_ci.log 2>&1; echo \"EXIT $?\" >> /tmp/t5_verify_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "43eb14da4c259d4fb6d0bfd537e149a692808ab06e38427eeb1238f938cd3a0a",
+   "output_tail": "    122|   console.log(\"PROBE getQualityOptions calls after direct-restored:\", …\n    123|   expect(relayAlert?.classList.contains(\"is-open\")).toBe(false);\n       |                                                     ^\n    124|  });\n    125| });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 226,
+   "description": "On quality:relay-downgraded the store only sets isRelayLocked, relayMessage and clears restorePreset. It never reloads options. The picker keeps highlighting the pre-downgrade preset, bitrate and resolution while locked, even though Go has restreamed at 流畅 with at most 10 Mbps. This breaks the spec item 'isRelay 时锁定为流畅' and the acceptance item 'relay-downgraded 后进入锁定流畅状态'. The Stream page's current-preset text (views/Stream/index.vue qualityText) is wrong the same way. The existing test DeskQualityPicker.test.ts:512 only checks that 高清 is disabled, not that 流畅 is the current preset.",
+   "evidence": "Probe verify_probe/test_probe_verify.py -> probe_relay_downgraded_shows_smooth_as_current_preset FAILED: 'PROBE active tab after relay-downgraded: 均衡 · 2560×1440 · 60 fps · 40 Mbps', 'getQualityOptions calls after relay-downgraded: 1', 'selection bitrate after relay-downgraded: 40'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 397,
+   "description": "isRelayLocked = options.isRelay || deviceQuality.isRelayLocked, and options are not refreshed on quality:direct-restored. When the connection started on relay (options.isRelay=true) and direct-restored then arrives, the picker shows the '中继连接/已切换到中继' alert and the '恢复为 X' button at the same time, and all presets stay locked until the user clicks restore.",
+   "evidence": "Probe probe_direct_restored_after_relay_start_unlocks FAILED: 'PROBE relay alert open after direct-restored: true', 'restore button exists: true', 'getQualityOptions calls after direct-restored: 1'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Stream/index.vue",
+   "line": 284,
+   "description": "Toggling privacy mode (prototypeState.isPrivacyOn) in the Stream panel or Settings no longer refreshes quality options. The store only reads isPrivacyMode at the next load or save, so the virtual display (isVirtualDisplay) does not appear when privacy is turned on. Before this commit the picker recomputed immediately from isPrivacyOn.",
+   "evidence": "grep isPrivacyOn src: only store/modules/quality.ts:126,141 read it; nothing watches it to call loadQualityOptions"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 209,
+   "description": "changeDefaultPreset does not reload cached device options. Devices with no preset of their own follow defaultPreset, so they keep showing the stale selection after the default changes (Go recomputes on the next GetQualityOptions).",
+   "evidence": "Code read: changeDefaultPreset only sets qualityState.defaultPreset; streaming.md says devices without a saved preset follow defaultPreset"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/deviceCard.test.ts",
+   "line": 1,
+   "description": "Files changed outside the allowed list: tests/views/deviceCard.test.ts, tests/views/qualitySection.test.ts and tests/views/stream.test.ts were modified, and tests/components/deskQualityPicker.test.ts was deleted (replaced by DeskQualityPicker.test.ts). They test the changed views, so this looks justified, but it is not in the allowed scope.",
+   "evidence": "git diff --stat 288fb372..2682fe7f lists these files"
+  }
+ ],
+ "created_at": "2026-12-07T13:35:29Z"
+}
