@@ -15,6 +15,9 @@ BUF := go run github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 VERSION_PACKAGE := github.com/CharlesHYF/desk-link/packages/core/version
 LDFLAGS := -X $(VERSION_PACKAGE).Version=$(VERSION)
+# 应用包版本：显式给 VERSION 用该值，未内置 Sunshine 时用开发版本，内置 Sunshine 时取 git describe
+MACOS_APP_VERSION := $(if $(filter command line environment,$(origin VERSION)),$(VERSION),$(if $(SUNSHINE_APP),$(VERSION),0.0.0-dev))
+MACOS_APP_LDFLAGS := -X $(VERSION_PACKAGE).Version=$(MACOS_APP_VERSION)
 UNAME_SYSTEM := $(shell uname -s)
 RUN_DESKTOP_DEPENDENCY := $(if $(filter Darwin,$(UNAME_SYSTEM)),build-macos-app,build-desktop)
 COMMAND_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
@@ -64,7 +67,7 @@ bundle: ## 组装 Windows 安装器的离线组件包，参数经 BUNDLE_ARGS �
 	go run ./apps/installer/cmd/desklink-bundle $(BUNDLE_ARGS)
 build-macos-app: ## 构建 bin/DeskLink.app，可用 SUNSHINE_APP、MOONLIGHT_APP 内置完整 .app（仅 macOS）
 	cd $(FRONTEND_DIR) && npm run build
-	BIN_DIR="$(CURDIR)/$(BIN_DIR)" VERSION="$(VERSION)" LDFLAGS="$(LDFLAGS)" SUNSHINE_APP="$(SUNSHINE_APP)" MOONLIGHT_APP="$(MOONLIGHT_APP)" bash scripts/build-macos-app.sh
+	BIN_DIR="$(CURDIR)/$(BIN_DIR)" VERSION="$(MACOS_APP_VERSION)" LDFLAGS="$(MACOS_APP_LDFLAGS)" SUNSHINE_APP="$(SUNSHINE_APP)" MOONLIGHT_APP="$(MOONLIGHT_APP)" bash scripts/build-macos-app.sh
 run-desktop: $(RUN_DESKTOP_DEPENDENCY) ## 构建并启动桌面应用（macOS 启动 bin/DeskLink.app）
 	if [ "$(UNAME_SYSTEM)" = "Darwin" ]; then open $(BIN_DIR)/DeskLink.app; else ./$(BIN_DIR)/desklink; fi
 run-host-service: ## 前台运行 desk-link 后台服务
