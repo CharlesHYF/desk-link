@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "10bfb3e0cbe6df41d1b3f6d277cc9553838c2852",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:e513a7e1-78a8-4fcb-bd45-ff84488fca60",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:10bfb3e0cbe6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d11498cefebce85c52fa5b2d5346664f288cbb432714de9b3eddb97c83e1ac5e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3748741399/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..10bfb3e0cbe6df41d1b3f6d277cc9553838c2852; git log -1 --format='%an %ae%n%B' 10bfb3e",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "091786ccf03f60f2792a8262ff4ccc030898016a880bf0604c04b7cf4fbb85a4",
+   "output_tail": "\n修复：直连写入去空白后的 display_id，等待上限改为确认窗口加 displaySwitchTimeout，\n被控端返回 InvalidArgument 时透传；ConnectByCode 增加 ConnectOption，deskservice\n连接码分支传入 connectOptions。复现测试先于修复并确认失败。\n\n同步 connection-api.md、connection.md、quality.md；回归用例说明并入\nconnection.md 的连接码直连回归用例小节。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/s12_ci_local.log 2>&1; echo exit=$?; tail -40 /tmp/s12_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "48e2f9de3ee7f47528f4bee193523cffffdd4e43b1c586b09d111ededc8a4278",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2382323106/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make verify > /tmp/s12_verify.log 2>&1; echo exit=$?; grep -E \"OK|FAIL|通过|失败\" /tmp/s12_verify.log | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1a7a952ff29d5ee66513a84e9b7a1db99bdf2f4fc86694afd3d64f44e8a60a0f",
+   "output_tail": "exit=0\n[OK] 规范校验通过。\nstderr | tests/views/devices.test.ts > 设备页本机卡片 > 保存失败时回滚开关并提示失败原因\n   ✓ sync-frontend-deps.sh > npm ci 失败时以非零退出且不写入摘要  490ms\n[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "python3 -m pytest -s -q verify_probe/test_probe_verify.py 2>&1 | tail -60",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "edb5bf264be014682d102a017e55065fdf464babb41166d65fb78a3d015c2902",
+   "output_tail": "/usr/local/bin/python3: No module named pytest"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as p\nfor name in ['test_probe_timeout_error_code','test_probe_new_tests_against_parent']:\n    try:\n        getattr(p,name)(); print('PASS', name)\n    except AssertionError as e:\n        print('FAIL', name, e)\n\" 2>&1 | grep -E \"PROBE|--- (PASS|FAIL)|^(PASS|FAIL)|Error Trace|Error:|expected|actual\" | head -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9dc9d578c42ad59991e23d740ec9a30bf6f991af3a067207af49418f2156d6c3",
+   "output_tail": "        \tError:      \tNot equal: \n        \t            \texpected: 0x3\n        \t            \tactual  : 0xd\n--- FAIL: TestConnectByCodePassesThroughInvalidArgumentWhenDisplayRejected (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t1.070s\nFAIL\nPASS test_probe_new_tests_against_parent"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/host-service/regression/",
+   "description": "A required acceptance point is missing. The acceptance criteria say test_cases/host-service/regression/ must contain a case description for this fix, and the AGENTS.md section 8 bug-fix gate says to put it in test_cases/<app>/regression/. The commit added nothing to that directory. It put the RG-CDQ-001 to 010 table in a new section of docs/modules/host-service/connection.md, and the commit message says the regression cases were merged into that section. Every other regression case in the project, such as display_switch_timeout_test_cases.md and lan_api_tls_test_cases.md, is its own file in test_cases/host-service/regression/.",
+   "evidence": "`git diff --stat 906720c..10bfb3e` touches no file under test_cases/. `ls test_cases/host-service/regression` lists 14 existing files and none for connection-code display or quality. The commit message says: 回归用例说明并入 connection.md 的连接码直连回归用例小节"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 316,
+   "description": "The expected result in RG-CDQ-004 does not match what the code does, and the test assertion is too weak to catch it. The doc says the call returns Unavailable once the limit expires. In fact, when the client-side deadline (confirmation window plus switch limit) expires, the call returns DeadlineExceeded with CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED. TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch only checks require.Error and never checks the error code. Also, the wait can now time out during the display switch, after the credential has already been accepted. Reporting that as 'credential rejected' gives the user a misleading message.",
+   "evidence": "Probe test_probe_timeout_error_code (verify_probe/test_probe_verify.py) printed: PROBE code=deadline_exceeded message=context deadline exceeded details=1 / PROBE detail=reason:CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 298,
+   "description": "TestConnectByCodeWaitsForConfirmWindowPlusDisplaySwitch does not reproduce the bug against the pre-fix code. Before the fix the timeout was a fixed 40 seconds, and the fake remote sleeps only 400ms, so the test passes on the old code as long as it compiles. It only fails before the fix because the codeConfirmTimeout symbol does not exist there. TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch is the test that actually reproduces the timeout bug.",
+   "evidence": "Probe test_probe_new_tests_against_parent copied the new direct_test.go onto parent commit 906720c and added a shim declaring codeConfirmTimeout. Result: --- PASS: TestConnectByCodeWaitsForConfirmWindowPlusDisplaySwitch (0.42s). The other three tests failed as expected: ForwardsDisplayAndQuality got \"\", DefaultTimeout got \"39.998896458s\" is not greater than or equal to \"1m45s\", and PassesThroughInvalidArgument got 0xd instead of 0x3"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 26,
+   "description": "The task asked for a named constant, but the original const codeRequestTimeout became a package-level var codeConfirmTimeout so that tests can shorten it. Production code can now change it at runtime, and tests that modify this global will race if they ever run in parallel. The service already uses an instance field for displaySwitchTimeout, so an instance field here would be more consistent.",
+   "evidence": "git diff: -const codeRequestTimeout = 40 * time.Second / +var codeConfirmTimeout = 40 * time.Second. direct_test.go assigns codeConfirmTimeout = 100 * time.Millisecond and restores it in t.Cleanup"
+  }
+ ],
+ "created_at": "2026-12-07T23:50:41Z"
+}
