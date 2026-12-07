@@ -1,7 +1,7 @@
 <!--
 串流中页面：远端画面与可收起的控制条，含画质、统计、防窥、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -342,7 +342,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
-import { QUALITY_PRESET_LABEL_MAP } from "@/constants";
+import { QUALITY_PRESET_LABEL_MAP, QUALITY_VIRTUAL_DISPLAY_ID } from "@/constants";
 import {
 	acquireQualityDevice,
 	deskData,
@@ -424,6 +424,8 @@ const router = useRouter();
 const isToolbarOpen = ref(true);
 
 const monitorSyncKey = ref(0);
+
+const isSwitchingMonitor = ref(false);
 
 const openPanel = ref<PanelKey | null>(null);
 
@@ -549,10 +551,27 @@ watch(() => deskStatus.sessionEnded.nonce, () => {
 	router.push("/devices");
 });
 
-watch(() => deviceQuality.value.options?.selectedDisplayId ?? DEFAULT_DISPLAY.id, (value) => {
+watch(() => deviceQuality.value.options?.selectedDisplayId ?? DEFAULT_DISPLAY.id, (value, previousValue) => {
 	if (device.value) {
 		prototypeState.qualityMonitorId = value;
 	}
+
+	const isUnsetDisplay = previousValue === undefined || previousValue === DEFAULT_DISPLAY.id || value === DEFAULT_DISPLAY.id;
+	const isVirtualDisplay = previousValue === QUALITY_VIRTUAL_DISPLAY_ID || value === QUALITY_VIRTUAL_DISPLAY_ID;
+
+	if (!device.value || isUnsetDisplay || isVirtualDisplay || previousValue === value || isSwitchingMonitor.value) {
+		return;
+	}
+
+	let switchedDisplayName = value;
+
+	for (const display of deviceQuality.value.options?.host.displays ?? []) {
+		if (display.id === value) {
+			switchedDisplayName = display.name;
+		}
+	}
+
+	toast.info(`被控端显示器已断开，已切换到 ${switchedDisplayName}`);
 }, {
 	immediate: true,
 });
@@ -666,7 +685,13 @@ async function changeMonitor(value: OptionValue): Promise<void> {
 
 	const deviceId = device.value.id;
 
-	await switchQualityDisplay(deviceId, String(value));
+	isSwitchingMonitor.value = true;
+
+	try {
+		await switchQualityDisplay(deviceId, String(value));
+	} finally {
+		isSwitchingMonitor.value = false;
+	}
 
 	const options = getDeviceQuality(deviceId).options;
 

@@ -8,6 +8,7 @@
 | R-01 | 两块 1080p60 显示器之间会话中切换，画面中断后不恢复 | 会话中在画质面板切换到另一块同规格显示器 | `applyDisplayToSession` 只在新 Selection 与当前不同时才 `Restream`，被控端重启 Sunshine 后没有代码重新拉起 Moonlight |
 | R-02 | 切换显示器时 Moonlight 退出，会话被结束 | 会话中切换到规格不同的显示器 | `SwitchPeerDisplay` 先于 `Restream` 执行，被控端重启期间 Moonlight 退出，`Wait` 判定会话结束并调用 `EndConnection`，之后的 `Restream` 返回 `ErrConnectionStopped` |
 | R-03 | 被控端自动切回主屏后控制端画面不恢复 | 会话中拔掉被控端正在串流的显示器 | 被控端 `recoverMissingDisplay` 重启 Sunshine，控制端没有代码重新拉起 Moonlight |
+| R-04 | 被控端自动切回主屏后控制端没有提示 | 会话中拔掉被控端正在串流的显示器 | 串流页 watch 只同步 `prototypeState.qualityMonitorId`；`checkSessionExit` 先把会话 `DisplayID` 改为主屏，之后 `quality:options` 按会话状态计算，不产生显示器已断开的 adjustment，只有用户主动切换的 `changeMonitor` 会提示 |
 
 ## 用例
 
@@ -28,8 +29,12 @@
 | DS-13 | 钩子读取被控端：串流显示器变为 display-2 | 返回按新显示器重算的 selection，会话 `DisplayID` 与 `Selection` 更新 | `TestCheckSessionExitReturnsNewSelectionWhenHostSwitchedDisplay` |
 | DS-14 | 钩子读取被控端：原显示器已不在列表 | 判定为被控端切换，会话 `DisplayID` 改为 `ActiveDisplayId` | `TestCheckSessionExitTreatsMissingDisplayAsSwitched` |
 | DS-15 | 钩子读取被控端：显示器未变、读取失败、会话没有记录显示器 | 返回未变化，会话状态不改动 | `TestCheckSessionExitReportsUnchangedWhenDisplayStillActive`、`TestCheckSessionExitReportsUnchangedWhenHostInfoFails`、`TestCheckSessionExitSkipsSessionWithoutDisplayID` |
+| DS-16 | 串流中 `quality:options` 推送使 `selectedDisplayId` 由 display-2 变为主屏 display-1 | `toast.info` 调用一次，文案为"被控端显示器已断开，已切换到 主显示器"，`qualityMonitorId` 为 display-1 | `apps/desktop/frontend/tests/views/stream.test.ts` 的"推送中 selectedDisplayId 由 A 变为主屏时提示被控端显示器已断开" |
+| DS-17 | 串流页首次加载选项，`selectedDisplayId` 由默认显示器变为真实显示器 | 不提示 | 同文件的"首次加载选项时由默认显示器变为真实显示器不提示" |
+| DS-18 | 用户经显示器面板切换显示器 | 只提示"已切换到 副显示器，画质选项已更新"一条，不提示被控端显示器已断开 | 同文件的"用户经 changeMonitor 切换显示器只提示已切换一条，不提示被控端显示器已断开" |
 
 ## 复现测试先失败的记录
 - DS-01 在修复前失败：`"[]" should have 1 item(s), but has 0`，即选择不变时没有重新串流。
 - DS-02 在修复前失败：`expected: 1, actual: 0`，即 `switchFn` 没有经会话执行。
 - DS-03 至 DS-15 依赖新增方法 `RestreamWithSwitch`、`SetExitChecker`、`checkSessionExit`，修复前无法编译。
+- DS-16 在修复前失败：`expected "spy" to be called 1 times, but got 0 times`，即自动切换显示器时没有任何提示。
