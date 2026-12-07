@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "0c0f80ff09614d86ae2fd3e6283616996d408167",
+ "base_sha": "851c68d38f135cba5f3237fe08e045922e9f39e1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:e39dd2bd-ab8f-481e-9274-0322ec0e72d7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:m1-integration:R1-1:9fdaeea2748a",
+   "coder:m1-integration:R1-2:5d771ba28b4e",
+   "coder:m1-integration:R1-3:19db487e6a6e",
+   "coder:m1-integration:R2-1:e6634150c9e8",
+   "coder:m1-integration:R3-1:8eb28dffe656",
+   "coder:m1-integration:R3-2:876bc20c7f58",
+   "coder:m1-integration:S1-1:0e7389d59e77",
+   "coder:m1-integration:S2-1:efd1c53ca710",
+   "coder:m1-integration:T1:52d3a96c6c7d",
+   "coder:m1-integration:T2:be855627f9f9",
+   "coder:m1-integration:T3:87abf1908375",
+   "coder:m1-integration:T4:136f7a11f8a8",
+   "coder:m1-integration:T5:0e0c57aef23a",
+   "coder:m1-integration:T6:be13a1114ba4",
+   "coder:m1-integration:W1-1:dcd07db1bdf2"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c2bf99528b6815249ed0c1ec244fcfab32c6a096c439046fdd401975ef593422",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2337332854/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-5-a1 && make ci-local > /tmp/review5a1-ci.log 2>&1; echo exit=$? >> /tmp/review5a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-5-a1 && python3 verify_probe/test_probe_pr.py 2>&1 | grep -v \"ld: warning\" | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-5-a1 && make build-macos-app 2>&1 | grep -v \"ld: warning\" | tail -5; plutil -lint bin/DeskLink.app/Contents/Info.plist; git status --short | head",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 274,
+   "description": "Windows desk-link-sunshine 服务以 sunshinesvc.exe <sunshine.conf> 注册，但 sunshinesvc.exe 是否把配置路径转交给 sunshine.exe、移到 Sunshine 根目录后能否定位 sunshine.exe 均未核实；若不转交，服务模式下 Sunshine 使用默认配置与端口，desk-link 健康检查将超时，Windows 被控端不可用。",
+   "evidence": "docs/notes.md:185-189 明确写'未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe'；docs/decisions.md 第 29 条影响段同样标注待实测。已在文档中如实标记，属于真机待实测项，不阻断合并。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 495,
+   "description": "服务模式的 runningInstance.done 永不关闭，Sunshine 服务自行退出后 IsRunning()/PortSet() 仍报告运行中，只有 CheckHealth 的 serverinfo 请求能发现。",
+   "evidence": "startService 构造 runningInstance{isService: true, done: make(chan struct{})} 后没有任何代码 close(done)；isExited() 只看 done（manager.go:543-549）。TestServiceModeCheckHealthReportsUnhealthyAfterServiceDies 覆盖了 CheckHealth 路径。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/macdeploy.go",
+   "line": 27,
+   "description": "macOS Sunshine.app 可执行文件名暂定为 sunshine，未经上游 DMG 核实；已实现按 CFBundleExecutable 降级并有测试，但服务模式在 macOS 真机上的启动未实测。",
+   "evidence": "docs/notes.md:193-196 写明'暂定值...不是查证结果'；ResolveSunshineExecutable 降级路径由 TestResolveSunshineExecutableFallsBackToBundleExecutable 与 TestInstallFallsBackToBundleExecutableName 覆盖。"
+  }
+ ],
+ "created_at": "2026-12-07T16:07:00Z"
+}
