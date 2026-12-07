@@ -161,7 +161,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 desk-link 服务在安装目录下按 `<当前程序目录>\sunshine\sunshine.exe` 定位 Sunshine，存在即用 `desk-link-sunshine` 服务模式启动，服务名与本模块的 `ServiceSunshineName` 一致。Sunshine 配置目录固定为 `%ProgramData%\DeskLink\sunshine`，与 `layout.SunshineConfigDir()` 一致，修改任一处需同步另一处，见 docs/modules/host-service/overview.md。
 
 ## 服务启动顺序图（M1 集成 T6）
-下图是安装引擎注册与启动服务的顺序，`desk-link-sunshine` 为手动启动，不由安装器启动，取舍见 docs/decisions.md 第 28 条。
+下图是安装引擎注册与启动服务的顺序，`desk-link-sunshine` 为手动启动，不由安装器启动，取舍见 docs/decisions.md 第 29 条。
 
 ```ascii
 +---------------------+     +----------------------+     +------------------------+

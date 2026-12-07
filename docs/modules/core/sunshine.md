@@ -260,7 +260,7 @@ desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSun
 Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。
 
 ### 服务模式启动时序图（M1 集成 T6）
-下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 28 条。
+下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 29 条。
 
 ```ascii
 host-service      Manager             配置目录          ServiceControl        Sunshine 服务
