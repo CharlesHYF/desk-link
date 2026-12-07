@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "63b7bc10305205961af7ab20cd1784e869391599",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:1b59500c-20da-4dc8-8a69-c2a867208ff6",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T1:63b7bc103052",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d3d85fdb0ddf2643c2a429551725b3c92ce1650957195ecb00c910778be8c7f7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2002827882/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..63b7bc10305205961af7ab20cd1784e869391599",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e43da81bbc2c21430ddb94f0ca42f00baca78d7d42f87dd779600abf17fbe2f6",
+   "output_tail": " .../v1/desklinkv1connect/local_transfer.connect.go | 245 ++++++\n packages/proto/gen/go/desklink/v1/file.pb.go       | 201 ++++-\n .../proto/gen/go/desklink/v1/local_transfer.pb.go  | 847 +++++++++++++++++++++\n packages/proto/gen/ts/desklink/v1/file_pb.ts       |  80 +-\n .../proto/gen/ts/desklink/v1/local_transfer_pb.ts  | 370 +++++++++\n test_cases/core/unit/localapi_test_cases.md        |   4 +\n test_cases/core/unit/transferlimit_test_cases.md   |  15 +\n 19 files changed, 2322 insertions(+), 53 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d860becfeac221efa65c016483900752782fbe023d9df42c4205707fda82e53a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-312042636/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "ab264f779e472b987e7f0aea468d77b9b28dc3271c3ecb0d7ea94899fe1df4b4",
+   "output_tail": "    self.assertIn(\"路径非法\", service_header + content, \"file.proto 未写路径非法 -> InvalidArgument\")\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '路径非法' not found in '// 会话期间的文件上传与下载接口\\n// 创建日期：2026-12-04\\n// 修改日期：2026-12-07\\n\\nsyntax = \"proto3\";\\n\\npackage desklink.v1;\\n\\noption go_package = \"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1\";\\n\\n// FileService 由被控端提供，用于控制端与被控端之间传输文件。\\nservice FileService {\\n  // PrepareUpload 控制端发送一批文件前调用，被控端校验文件数量与磁盘空间并返回 transfer_id。\\n  // 文件数为 0 或超过 1000 返回 InvalidArgument，剩余空间小于 total_bytes 返回 ResourceExhausted。\\n  // 被控端未设置接收目录返回 FailedPrecondition。\\n  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);\\n  // Upload 控制端向被控端发送文件，客户端流，首条消息携带文件信息。\\n  // 会话期间的文件上传与下载接口\\n// 创建日期：2026-12-04\\n// 修改日期：2026-12-07\\n\\nsyntax = \"proto3\";\\n\\npackage desklink.v1;\\n\\noption go_package = \"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1\";\\n\\n// FileService 由被控端提供，用于控制端与被控端之间传输文件。\\nservice FileService {\\n  // PrepareUpload 控制端发送一批文件前调用，被控端校验文件数量与磁盘空间并返回 transfer_id。\\n  // 文件数为 0 或超过 1000 返回 InvalidArgument，剩余空间小于 total_bytes 返回 ResourceExhausted。\\n  // 被控端未设置接收目录返回 FailedPrecondition。\\n  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);\\n  // Upload 控制端向被控端发送文件，客户端流，首条消息携带文件信息。\\n  rpc Upload(stream UploadRequest) returns (UploadResponse);\\n  // Download 控制端从被控端接收文件，服务端流。\\n  rpc Download(DownloadRequest) returns (stream DownloadResponse);\\n}\\n\\n// FileInfo 描述一个待传输的文件。\\nmessage FileInfo {\\n  // 相对于接收目录的路径，文件夹内的文件保留子目录\\n  string relative_path = 1;\\n  uint64 size_bytes = 2;\\n  // PrepareUpload 返回的传输标识，Upload 必填，Download 不使用\\n  // transfer_id 不存在、已过期或不属于当前会话返回 NotFound\\n  string transfer_id = 3;\\n}\\n\\n// PrepareUploadRequest 声明即将上传的一批文件的数量与总字节数。\\nmessage PrepareUploadRequest {\\n  string session_id = 1;\\n  uint32 file_count = 2;\\n  uint64 total_bytes = 3;\\n}\\n\\n// PrepareUploadResponse 返回本批文件的传输标识。\\nmessage PrepareUploadResponse {\\n  string transfer_id = 1;\\n}\\n\\nmessage UploadRequest {\\n  oneof payload {\\n    FileInfo file_info = 1;\\n    bytes chunk = 2;\\n  }\\n}\\n\\nmessage UploadResponse {\\n  // 接收方实际保存的路径，重名时带 (1) 后缀\\n  string saved_path = 1;\\n}\\n\\nmessage DownloadRequest {\\n  string relative_path = 1;\\n}\\n\\nmessage DownloadResponse {\\n  oneof payload {\\n    FileInfo file_info = 1;\\n    bytes chunk = 2;\\n  }\\n}\\n' : file.proto 未写路径非法 -> InvalidArgument\n\n----------------------------------------------------------------------\nRan 4 tests in 1.234s\n\nFAILED (failures=2)"
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=1 ./transferlimit/ ./localapi/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=1 ./internal/remoteapi/ ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c6f6c712ced57913b452427fd971ac9a6deb66f0095b4832a5da80c9d8b62326",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1210014543/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 119,
+   "description": "子任务说明第 2 条要求每个 rpc 与消息都写中文注释，但 GetReceiveDirectoryRequest（第 119 行）和 SetReceiveDirectoryResponse（第 131 行）这两个空消息上方没有注释。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_every_local_transfer_message_has_comment 失败：AssertionError: Lists differ: [] != ['GetReceiveDirectoryRequest', 'SetReceiveDirectoryResponse']"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/file.proto",
+   "line": 17,
+   "description": "子任务说明第 3 条要求把错误码约定写进 proto 注释，但 file.proto 中 FileService.Upload 的注释没写\"路径非法、实收字节与声明不符 -> InvalidArgument\"。这条约定只出现在 local_transfer.proto 的服务注释、local-transfer.md、remote-api.md 和决定 29 中，tailnet 接口本身的 proto 注释里没有。",
+   "evidence": "探测测试 test_file_proto_mentions_upload_invalid_argument 失败：AssertionError: '路径非法' not found in file.proto 内容"
+  }
+ ],
+ "created_at": "2026-12-07T13:30:04Z"
+}
