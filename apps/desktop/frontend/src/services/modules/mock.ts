@@ -4,9 +4,13 @@
  * 修改日期：2026-12-07
  */
 import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/constants";
+import { normalizeFingerprint } from "@/utils/fingerprint";
 
 import type {
 	ComponentVersion,
+	ConnectByCodeReqVO,
+	ConnectCodeDataSource,
+	ConnectCodeInfo,
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
 	ConnectionRecord,
@@ -50,6 +54,8 @@ const MOCK_ACCOUNT: DeskAccount = {
 	tailnetName: "lin-chen.example.com",
 };
 
+const MOCK_CERTIFICATE_FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
 const MOCK_LOCAL_MACHINE: LocalMachine = {
 	name: "Lin 的 MacBook Pro",
 	os: "macos",
@@ -57,6 +63,7 @@ const MOCK_LOCAL_MACHINE: LocalMachine = {
 	tailnetIp: "100.101.12.8",
 	connectCode: "482913",
 	hasFixedPassword: false,
+	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
 };
 
 const MOCK_DEVICES: DeskDevice[] = [
@@ -841,6 +848,8 @@ const MOCK_AUTH_URL = "https://login.tailscale.com/a/mock-login";
 
 const MOCK_FAILURE_PEER_PREFIX = "mock-fail-";
 
+const MOCK_REJECTED_CREDENTIAL = "000000";
+
 const MOCK_FAILURES: Array<{ reason: string; stage: ConnectStage; name: string; message: string }> = [
 	{
 		reason: "peer-offline",
@@ -1010,6 +1019,7 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 				stage: stage.key,
 				reason: failure.reason,
 				message: failure.message,
+				peerCertificateFingerprint: "",
 			});
 
 			return;
@@ -1025,6 +1035,69 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 		stage: "streaming",
 		reason: "",
 		message: "",
+		peerCertificateFingerprint: "",
+	});
+}
+
+/**
+ * 模拟连接码直连：凭据为 MOCK_REJECTED_CREDENTIAL 时在验证身份步骤失败，其余走完四步成功
+ * @param request 直连请求
+ * @param connectToken 本次连接的序号，被取消后不再推送结果
+ */
+async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: number): Promise<void> {
+	for (const stage of CONNECT_STAGES) {
+		mockConnectProgressRegistry.emit({
+			deviceId: request.address,
+			stage: stage.key,
+		});
+
+		await waitConnectStageTime();
+
+		if (connectToken !== mockDeskState.connectToken) {
+			return;
+		}
+
+		if (stage.key === "identity" && normalizeFingerprint(request.peerFingerprint) !== MOCK_CERTIFICATE_FINGERPRINT) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId: request.address,
+				deviceName: request.address,
+				isSuccess: false,
+				stage: "identity",
+				reason: "certificate-unverified",
+				message: "尚未核对对方电脑的证书指纹，凭据没有发送",
+				peerCertificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
+			});
+
+			return;
+		}
+
+		if (stage.key === "identity" && request.credential === MOCK_REJECTED_CREDENTIAL) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId: request.address,
+				deviceName: request.address,
+				isSuccess: false,
+				stage: "identity",
+				reason: "credential-rejected",
+				message: "连接码或密码不正确，还可以再试 4 次",
+				peerCertificateFingerprint: "",
+			});
+
+			return;
+		}
+	}
+
+	mockDeskState.isConnecting = false;
+	mockDeskState.hasActiveSession = true;
+	mockConnectFinishedRegistry.emit({
+		deviceId: request.address,
+		deviceName: request.address,
+		isSuccess: true,
+		stage: "streaming",
+		reason: "",
+		message: "",
+		peerCertificateFingerprint: "",
 	});
 }
 
@@ -1124,6 +1197,17 @@ export const mockDeskDataSource: DeskDataSource = {
 		void playMockConnect(request.deviceId, mockDeskState.connectToken);
 	},
 
+	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+		if (mockDeskState.isConnecting || mockDeskState.hasActiveSession) {
+			throw new Error("已有连接正在进行");
+		}
+
+		mockDeskState.isConnecting = true;
+		mockDeskState.activeDeviceId = request.address;
+		mockDeskState.connectToken += 1;
+		void playMockCodeConnect(request, mockDeskState.connectToken);
+	},
+
 	async cancelConnect(): Promise<void> {
 		if (!mockDeskState.isConnecting) {
 			return;
@@ -1138,6 +1222,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			stage: "network",
 			reason: "cancelled",
 			message: "已取消连接",
+			peerCertificateFingerprint: "",
 		});
 	},
 
@@ -1278,3 +1363,69 @@ export function createMockUpdateDataSource(currentVersion: string): UpdateDataSo
 }
 
 export const mockUpdateDataSource: UpdateDataSource = createMockUpdateDataSource("1.0.0");
+
+const MOCK_CODE_DIGITS = 6;
+
+const mockCodeState: ConnectCodeInfo = {
+	temporaryCode: MOCK_LOCAL_MACHINE.connectCode,
+	hasFixedPassword: false,
+	isConfirmRequired: true,
+	isSuspended: false,
+	lanIps: [MOCK_LOCAL_MACHINE.lanIp],
+	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
+};
+
+/**
+ * 生成模拟的 6 位临时连接码
+ */
+function buildMockCode(): string {
+	let code = "";
+
+	for (let index = 0; index < MOCK_CODE_DIGITS; index++) {
+		code += String(Math.floor(Math.random() * 10));
+	}
+
+	return code;
+}
+
+export const mockConnectCodeDataSource: ConnectCodeDataSource = {
+	async getConnectCodeInfo() {
+		return structuredClone(mockCodeState);
+	},
+
+	async refreshConnectCode() {
+		mockCodeState.temporaryCode = buildMockCode();
+
+		return mockCodeState.temporaryCode;
+	},
+
+	async setFixedPassword() {
+		mockCodeState.hasFixedPassword = true;
+	},
+
+	async clearFixedPassword() {
+		mockCodeState.hasFixedPassword = false;
+	},
+
+	async setConfirmRequired(isRequired) {
+		mockCodeState.isConfirmRequired = isRequired;
+	},
+
+	async resumeConnectCode() {
+		mockCodeState.isSuspended = false;
+	},
+
+	async respondConnectRequest() {},
+
+	watchConnectRequests(_onEvent, signal) {
+		return new Promise<void>((resolve) => {
+			if (signal.aborted) {
+				resolve();
+
+				return;
+			}
+
+			signal.addEventListener("abort", () => resolve(), { once: true });
+		});
+	},
+};

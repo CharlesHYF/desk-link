@@ -1,16 +1,20 @@
 /**
- * 界面数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
+ * 界面数据源、连接码数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
 import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
-import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { localConnectCodeDataSource } from "@/services/modules/local";
+import { mockConnectCodeDataSource, mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
 import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
+	ConnectByCodeReqVO,
+	ConnectCodeDataSource,
 	ConnectDeviceReqVO,
+	ConnectRequestEvent,
 	DeskDataSource,
 	DeskRealSnapshot,
 	DeskSetupSource,
@@ -199,6 +203,10 @@ export const deskDataSource: DeskDataSource = {
 		await (await resolveDeskDataSource()).connectDevice(request);
 	},
 
+	async connectByCode(request: ConnectByCodeReqVO) {
+		await (await resolveDeskDataSource()).connectByCode(request);
+	},
+
 	async cancelConnect() {
 		await (await resolveDeskDataSource()).cancelConnect();
 	},
@@ -323,5 +331,43 @@ export const updateDataSource: UpdateDataSource = {
 
 	onStatusChanged(handler: (status: UpdateStatusRespVO) => void) {
 		return subscribeWhenResolved(resolveUpdateDataSource, (dataSource) => dataSource.onStatusChanged(handler));
+	},
+};
+
+function resolveConnectCodeDataSource(): Promise<ConnectCodeDataSource> {
+	return resolveSource(localConnectCodeDataSource, mockConnectCodeDataSource);
+}
+
+export const connectCodeDataSource: ConnectCodeDataSource = {
+	async getConnectCodeInfo() {
+		return (await resolveConnectCodeDataSource()).getConnectCodeInfo();
+	},
+
+	async refreshConnectCode() {
+		return (await resolveConnectCodeDataSource()).refreshConnectCode();
+	},
+
+	async setFixedPassword(password: string) {
+		await (await resolveConnectCodeDataSource()).setFixedPassword(password);
+	},
+
+	async clearFixedPassword() {
+		await (await resolveConnectCodeDataSource()).clearFixedPassword();
+	},
+
+	async setConfirmRequired(isRequired: boolean) {
+		await (await resolveConnectCodeDataSource()).setConfirmRequired(isRequired);
+	},
+
+	async resumeConnectCode() {
+		await (await resolveConnectCodeDataSource()).resumeConnectCode();
+	},
+
+	async respondConnectRequest(requestId: string, isAllowed: boolean) {
+		await (await resolveConnectCodeDataSource()).respondConnectRequest(requestId, isAllowed);
+	},
+
+	async watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal) {
+		await (await resolveConnectCodeDataSource()).watchConnectRequests(onEvent, signal);
 	},
 };

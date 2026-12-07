@@ -3,7 +3,7 @@
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
-import { reactive, watch } from "vue";
+import { reactive } from "vue";
 
 import type { CodecChoice, LinkMode, QualityPreset, ResolutionKey, ViewState } from "@/types";
 
@@ -15,6 +15,8 @@ export interface PrototypeState {
 	controllerName: string;
 	connectCode: string;
 	hasFixedPassword: boolean;
+	isConfirmRequired: boolean;
+	isConnectCodeSuspended: boolean;
 	qualityHostId: string;
 	qualityMonitorId: string;
 	qualityPreset: QualityPreset;
@@ -37,6 +39,8 @@ export const prototypeState = reactive<PrototypeState>({
 	controllerName: "",
 	connectCode: "",
 	hasFixedPassword: false,
+	isConfirmRequired: true,
+	isConnectCodeSuspended: false,
 	qualityHostId: "office-pc",
 	qualityMonitorId: "m1",
 	qualityPreset: "balanced",
@@ -49,26 +53,4 @@ export const prototypeState = reactive<PrototypeState>({
 	isClipboardSync: true,
 	streamLinkMode: "direct",
 	isUpdateDialogOpen: false,
-});
-
-/**
- * 生成一个新的 6 位临时连接码
- */
-export function regenerateConnectCode(): string {
-	let code = "";
-
-	for (let index = 0; index < 6; index++) {
-		code += String(Math.floor(Math.random() * 10));
-	}
-
-	prototypeState.connectCode = code;
-
-	return code;
-}
-
-// 有人成功连上本机时临时连接码作废并换新，与产品文档一致
-watch(() => prototypeState.isBeingControlled, (isControlled) => {
-	if (isControlled) {
-		regenerateConnectCode();
-	}
 });

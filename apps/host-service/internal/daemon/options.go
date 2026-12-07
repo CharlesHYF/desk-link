@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -15,6 +15,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
@@ -78,13 +79,19 @@ func DefaultOptions() (Options, error) {
 			Hostname: hostname,
 			StateDir: filepath.Join(dataDir, tailnetDirName),
 		},
-		RemoteAPIAddress:      fmt.Sprintf(":%d", ports.RemoteAPIPort),
-		LocalAPIDiscoveryPath: filepath.Join(dataDir, localapi.DiscoveryFileName),
-		RemoteSettingsPath:    filepath.Join(dataDir, hostinfo.SettingsFileName),
-		SunshineBinaryPath:    os.Getenv(SunshineBinaryEnv),
-		SunshineConfigDir:     filepath.Join(dataDir, sunshineDirName),
-		ConnectionStatePath:   filepath.Join(dataDir, connectionStateFileName),
-		AppWatch:              appWatch,
+		RemoteAPIAddress:       fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LANRemoteAPIAddress:    fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LANCertificatePath:     filepath.Join(dataDir, LANCertificateFileName),
+		IsLANForwardingEnabled: true,
+		LocalAPIDiscoveryPath:  filepath.Join(dataDir, localapi.DiscoveryFileName),
+		RemoteSettingsPath:     filepath.Join(dataDir, hostinfo.SettingsFileName),
+		SunshineBinaryPath:     os.Getenv(SunshineBinaryEnv),
+		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
+		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
+		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
+		AppWatch:               appWatch,
+
+		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
 	}, nil
 }
 
