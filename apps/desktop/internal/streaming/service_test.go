@@ -560,6 +560,67 @@ func TestSwitchDisplayOnlyRemembersWithoutSession(t *testing.T) {
 	assert.Equal(t, "display-2", next.SelectedDisplayID)
 }
 
+func TestSwitchDisplayKeepsFollowingDefaultPreset(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+
+	require.NoError(t, fixture.service.SetDefaultPreset(DefaultPresetRequest{Preset: "hd"}))
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.Equal(t, "hd", response.Selection.Preset)
+	assert.Equal(t, "display-2", response.SelectedDisplayID)
+}
+
+func TestSwitchDisplayUpdatesSessionDisplayAndRestreamsOnNewScreen(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := &fakeSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{
+		Session:   session,
+		DisplayID: "display-1",
+		Selection: hdSelection(),
+	})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID)
+
+	selections := session.getSelections()
+
+	require.Len(t, selections, 1)
+	assert.Equal(t, uint32(1920), selections[0].Resolution.Width)
+	assert.Equal(t, selections[0], state.Selection)
+}
+
+func TestRestorePresetAfterSwitchDisplayUsesNewDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := &fakeSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{
+		Session:           session,
+		DisplayID:         "display-1",
+		Selection:         smoothSelection(),
+		IsDowngraded:      true,
+		PreviousSelection: hdSelection(),
+	})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+	require.NoError(t, fixture.service.RestorePreset(context.Background(), DeviceRequest{DeviceID: testDeviceID}))
+
+	selections := session.getSelections()
+
+	require.NotEmpty(t, selections)
+	last := selections[len(selections)-1]
+	assert.Equal(t, quality.PresetHD, last.Preset)
+	assert.Equal(t, uint32(1920), last.Resolution.Width)
+}
+
 func TestSwitchDisplayReturnsPeerError(t *testing.T) {
 	fixture := newServiceFixture(t)
 	fixture.sessions.Set(testDeviceID, SessionState{Session: &fakeSession{}})

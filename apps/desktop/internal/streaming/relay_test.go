@@ -121,6 +121,16 @@ func (fixture *relayFixture) tick(t *testing.T) {
 }
 
 // hdSelection 返回高清档画质，用作降档前的画质。
+func smoothSelection() quality.Selection {
+	return quality.Selection{
+		Preset:      quality.PresetSmooth,
+		Resolution:  quality.Resolution{Width: 1920, Height: 1080},
+		FPS:         120,
+		BitrateMbps: 10,
+		Codec:       quality.CodecAuto,
+	}
+}
+
 func hdSelection() quality.Selection {
 	return quality.Selection{
 		Preset:      quality.PresetHD,

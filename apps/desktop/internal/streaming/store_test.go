@@ -83,6 +83,20 @@ func TestStoreSavesEachDeviceIndependently(t *testing.T) {
 	assert.Equal(t, DeviceSetting{Preset: "balanced"}, reopened.GetDevice("node-c"))
 }
 
+func TestStoreSetDeviceDisplayKeepsFollowingDefaultPreset(t *testing.T) {
+	store, _ := newTestStore(t)
+
+	require.NoError(t, store.SetDeviceDisplay("node-a", "display-2"))
+	require.NoError(t, store.SetDefaultPreset("smooth"))
+
+	assert.Equal(t, DeviceSetting{Preset: "smooth", DisplayID: "display-2"}, store.GetDevice("node-a"))
+
+	require.NoError(t, store.SaveDevice("node-b", DeviceSetting{Preset: "hd"}))
+	require.NoError(t, store.SetDeviceDisplay("node-b", "display-3"))
+
+	assert.Equal(t, DeviceSetting{Preset: "hd", DisplayID: "display-3"}, store.GetDevice("node-b"))
+}
+
 func TestStoreWritesAtomicallyWithoutLeavingTemporaryFiles(t *testing.T) {
 	store, path := newTestStore(t)
 

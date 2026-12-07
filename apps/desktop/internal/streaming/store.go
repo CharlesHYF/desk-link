@@ -41,9 +41,9 @@ type CustomSetting struct {
 	IsHDR       bool    `json:"isHdr"`
 }
 
-// DeviceSetting 是一台设备保存的画质设置。
+// DeviceSetting 是一台设备保存的画质设置，Preset 为空表示跟随默认档位。
 type DeviceSetting struct {
-	Preset    string         `json:"preset"`
+	Preset    string         `json:"preset,omitempty"`
 	DisplayID string         `json:"displayId"`
 	Custom    *CustomSetting `json:"custom,omitempty"`
 }
@@ -115,19 +115,32 @@ func (store *Store) SetDefaultPreset(preset string) error {
 	return store.writeLocked(content)
 }
 
-// GetDevice 返回设备保存的设置，没有保存时返回默认档位与空显示器。
+// GetDevice 返回设备保存的设置，没有保存档位时返回当前默认档位。
 func (store *Store) GetDevice(deviceID string) DeviceSetting {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 
 	content := store.loadLocked()
-	setting, isSaved := content.Devices[deviceID]
+	setting := content.Devices[deviceID]
 
-	if !isSaved {
-		return DeviceSetting{Preset: content.DefaultPreset}
+	if setting.Preset == "" {
+		setting.Preset = content.DefaultPreset
 	}
 
 	return setting
+}
+
+// SetDeviceDisplay 只记住设备选中的显示器，不改动该设备的档位，没有单独保存档位的设备继续跟随默认档位。
+func (store *Store) SetDeviceDisplay(deviceID string, displayID string) error {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+
+	content := store.loadLocked()
+	setting := content.Devices[deviceID]
+	setting.DisplayID = displayID
+	content.Devices[deviceID] = setting
+
+	return store.writeLocked(content)
 }
 
 // SaveDevice 保存设备设置，只改这一台设备。

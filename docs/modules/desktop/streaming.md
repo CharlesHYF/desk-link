@@ -63,7 +63,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 | `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果 |
 | `GetDefaultPreset()` | 无 | string | 默认档位，没有保存时为 balanced |
 | `SetDefaultPreset(DefaultPresetRequest)` | `{preset}` | error | 只接受 hd、balanced、smooth，其他返回"不支持的档位" |
-| `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时调用 `SwitchPeerDisplay`，并按新显示器重算；没有会话时只记住该设备选中的显示器；`virtual-privacy` 不调用接口，只切到防窥虚拟显示器计算 |
+| `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时调用 `SwitchPeerDisplay`，把新显示器写入会话状态，当前档位按新显示器重算且结果变化时重新串流，后续恢复原档位也按新显示器计算；没有会话时只记住该设备选中的显示器，不写入档位；`virtual-privacy` 不调用接口，只切到防窥虚拟显示器计算 |
 | `RestorePreset(ctx, DeviceRequest)` | `{deviceId}` | error | 链路仍为中继返回"当前仍为中继连接"，否则以降档前的档位重新串流；没有活动会话返回"当前没有活动会话"，会话没有被降档返回"当前没有需要恢复的画质" |
 
 ### QualityOptionsResponse
@@ -133,7 +133,8 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 - 写入先写同目录临时文件，再重命名覆盖，失败时删除临时文件。
 - 文件损坏（JSON 无法解析）时记录日志，重命名为 `quality.json.corrupt`，按默认值继续，下次保存生成新文件。
 - `defaultPreset` 不是 hd、balanced、smooth 时按 balanced 处理。
-- 设备没有保存设置时使用 `defaultPreset`；`custom` 只在 preset 为 custom 时保存。
+- 设备没有保存设置或没有单独保存档位时使用 `defaultPreset`，修改默认档位后这些设备随之变化；只切换显示器时设备记录只写 `displayId`，`preset` 省略。
+- `custom` 只在 preset 为 custom 时保存。
 - 保存的是用户请求的值而不是降级后的值，被控端能力变化后重新计算时仍按原请求降级，能力恢复后自动回到原请求。
 
 ## 中继降档流程

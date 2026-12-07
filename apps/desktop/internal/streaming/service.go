@@ -502,10 +502,7 @@ func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplay
 		}
 	}
 
-	setting := service.store.GetDevice(request.DeviceID)
-	setting.DisplayID = request.DisplayID
-
-	if err := service.store.SaveDevice(request.DeviceID, setting); err != nil {
+	if err := service.store.SetDeviceDisplay(request.DeviceID, request.DisplayID); err != nil {
 		return QualityOptionsResponse{}, err
 	}
 
@@ -516,7 +513,60 @@ func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplay
 		return QualityOptionsResponse{}, err
 	}
 
+	service.applyDisplayToSession(ctx, host, request.DeviceID, displayID, isPrivacyMode)
+
 	return service.buildResponse(ctx, request.DeviceID, host, displayID, isPrivacyMode)
+}
+
+// applyDisplayToSession 把新显示器写入活动会话，并按新显示器重算当前档位，结果与当前不同时重新串流。
+// 重新串流失败只记录日志，显示器已经切换，会话仍保留旧参数。
+func (service *Service) applyDisplayToSession(ctx context.Context, host *desklinkv1.HostInfo, deviceID string, displayID string, isPrivacyMode bool) {
+	state, hasSession := service.sessions.Get(deviceID)
+
+	if !hasSession {
+		return
+	}
+
+	state.DisplayID = displayID
+	state.IsPrivacyMode = isPrivacyMode
+	service.sessions.Set(deviceID, state)
+
+	if state.Session == nil || state.Selection.Preset == "" {
+		return
+	}
+
+	kind, err := service.resolver.GetLinkKind(ctx, deviceID)
+
+	if err != nil {
+		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", deviceID, "error", err)
+	}
+
+	result, err := service.resolver.ResolveWithHost(ctx, host, ResolveParams{
+		DeviceID:      deviceID,
+		DisplayID:     displayID,
+		IsPrivacyMode: isPrivacyMode,
+		Selection:     state.Selection,
+		IsRelay:       err == nil && IsRelayKind(kind),
+	})
+
+	if err != nil {
+		service.logger.Warn("按新显示器重算画质失败", "deviceId", deviceID, "error", err)
+
+		return
+	}
+
+	if result.Options.Selection == state.Selection {
+		return
+	}
+
+	if err := state.Session.Restream(ctx, result.Options.Selection); err != nil {
+		service.logger.Warn("切换显示器后重新串流失败", "deviceId", deviceID, "error", err)
+
+		return
+	}
+
+	state.Selection = result.Options.Selection
+	service.sessions.Set(deviceID, state)
 }
 
 // RestorePreset 把因中继降档的会话恢复为原档位，链路仍为中继时返回错误。

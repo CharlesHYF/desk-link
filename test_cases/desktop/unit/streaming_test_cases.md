@@ -15,6 +15,7 @@
 | ST-003 | P1 | 默认档位跨实例保留 | 保存 hd 后重新创建存储 | GetDefaultPreset | 为 hd | 与预计一致 | Pass | TestStoreSetDefaultPresetPersistsAcrossInstances（`store_test.go`） |
 | ST-004 | P0 | 非法默认档位被拒绝 | - | SetDefaultPreset(custom、ultra) | 返回 ErrUnsupportedPreset，原值不变 | 与预计一致 | Pass | TestStoreRejectsUnsupportedDefaultPreset（`store_test.go`） |
 | ST-005 | P0 | 每设备独立保存 | 保存两台设备的设置 | 重新创建存储后读取三台设备 | 各自设置互不影响，未保存设备用默认档位 | 与预计一致 | Pass | TestStoreSavesEachDeviceIndependently（`store_test.go`） |
+| ST-008 | P0 | 只记显示器不改档位 | 设备没有保存档位 | SetDeviceDisplay 后 SetDefaultPreset(smooth) | 设备档位随默认变为 smooth，显示器保留；已保存 hd 的设备改显示器后仍为 hd | 与预计一致 | Pass | TestStoreSetDeviceDisplayKeepsFollowingDefaultPreset（`store_test.go`） |
 | ST-006 | P0 | 原子写入 | 连续保存两次 | 读取目录与文件内容 | 目录里只有 quality.json，没有临时文件，内容含 version 1 | 与预计一致 | Pass | TestStoreWritesAtomicallyWithoutLeavingTemporaryFiles（`store_test.go`） |
 | ST-007 | P2 | 文件里默认档位非法时修正 | 文件 defaultPreset 为 weird | GetDefaultPreset | 为 balanced | 与预计一致 | Pass | TestStoreFixesInvalidDefaultPresetInFile（`store_test.go`） |
 | SV-001 | P0 | 响应 JSON 字段与契约一致 | 假被控端、假控制端能力 | GetQualityOptions 后序列化 | 顶层与嵌套对象包含约定的全部 camelCase 字段，值正确 | 与预计一致 | Pass | TestGetQualityOptionsReturnsContractJSON（`service_test.go`） |
@@ -31,6 +32,9 @@
 | SV-012 | P0 | 有会话时切换显示器调用接口 | 登记了活动会话 | SwitchDisplay(display-2) | 调用 SwitchPeerDisplay 一次，参数正确，selectedDisplayId 为 display-2，已保存 | 与预计一致 | Pass | TestSwitchDisplayCallsPeerWhenSessionActive（`service_test.go`） |
 | SV-013 | P0 | 无会话时只记住显示器 | 没有活动会话 | SwitchDisplay 后再 GetQualityOptions | 不调用 SwitchPeerDisplay，下次读取仍选中 display-2 | 与预计一致 | Pass | TestSwitchDisplayOnlyRemembersWithoutSession（`service_test.go`） |
 | SV-014 | P1 | 切换显示器接口失败 | 有会话，SwitchPeerDisplay 返回错误 | SwitchDisplay | 返回错误 | 与预计一致 | Pass | TestSwitchDisplayReturnsPeerError（`service_test.go`） |
+| SV-019 | P0 | 只切换显示器不固化默认档位 | 设备没有单独保存档位 | SwitchDisplay(display-2) 后 SetDefaultPreset(hd) 再 GetQualityOptions | selection.preset 为 hd，selectedDisplayId 为 display-2 | 与预计一致 | Pass | TestSwitchDisplayKeepsFollowingDefaultPreset（`service_test.go`） |
+| SV-020 | P0 | 会话中切换显示器同步会话并按新屏重新串流 | 会话在 4K 屏使用高清档 | SwitchDisplay(display-2 为 1080p) | 会话 DisplayID 为 display-2，Restream 一次且宽度 1920，会话选择同步更新 | 与预计一致 | Pass | TestSwitchDisplayUpdatesSessionDisplayAndRestreamsOnNewScreen（`service_test.go`） |
+| SV-021 | P0 | 切换显示器后恢复原档位按新屏计算 | 会话已降档，原档位高清 | SwitchDisplay 到 1080p 屏后 RestorePreset | 最后一次 Restream 为 hd 且宽度 1920 | 与预计一致 | Pass | TestRestorePresetAfterSwitchDisplayUsesNewDisplay（`service_test.go`） |
 | SV-015 | P0 | 错误使用中文消息 | 对端离线详情；本机服务不可达 | GetQualityOptions | 消息分别为 对方设备不在线、无法连接本机 DeskLink 服务，不 panic | 与预计一致 | Pass | TestErrorsUseChineseMessages（`service_test.go`） |
 | SV-016 | P1 | 设备编号为空 | - | GetQualityOptions(空) | 返回 ErrDeviceIDRequired | 与预计一致 | Pass | TestGetQualityOptionsRejectsEmptyDeviceID（`service_test.go`） |
 | SV-017 | P1 | 本机显示能力读取失败 | 假能力返回错误 | GetQualityOptions | 返回含 读取本机显示能力失败 的错误 | 与预计一致 | Pass | TestGetQualityOptionsFailsWhenCapabilityUnavailable（`service_test.go`） |
