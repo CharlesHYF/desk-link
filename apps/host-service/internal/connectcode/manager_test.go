@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -540,7 +541,11 @@ func TestSettingsPersistAcrossRestart(t *testing.T) {
 
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+
+	// Windows 不支持 POSIX 权限位，文件权限只在其他系统上校验
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 
 	content, err := os.ReadFile(path)
 	require.NoError(t, err)
