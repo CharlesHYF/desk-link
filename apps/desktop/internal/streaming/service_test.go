@@ -1628,16 +1628,106 @@ func TestCheckSessionExitReportsUnchangedWhenHostInfoFails(t *testing.T) {
 	assert.False(t, isSwitched)
 }
 
-func TestCheckSessionExitSkipsSessionWithoutDisplayID(t *testing.T) {
+func TestCheckSessionExitSkipsSessionWhenQualityPlanBuildFailed(t *testing.T) {
 	fixture := newServiceFixture(t)
 	fixture.peer.host.ActiveDisplayId = "display-2"
 	fixture.sessions.Set(testDeviceID, SessionState{Selection: hdSelection()})
 
 	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
 
-	assert.False(t, isSwitched, "会话没有记录显示器时不判断")
+	assert.False(t, isSwitched, "画质计划构建失败、会话未登记显示器时不判断")
 
 	_, isSwitched = fixture.service.checkSessionExit(context.Background(), "node-unknown")
 
 	assert.False(t, isSwitched, "没有会话时不判断")
+}
+
+// removeHostPrimaryDisplay 模拟被控端主屏被拔掉后切到 display-2：列表只剩 display-2 且它成为活动显示器。
+func removeHostPrimaryDisplay(fixture *serviceFixture) {
+	fixture.peer.host.Displays = fixture.peer.host.Displays[1:]
+	fixture.peer.host.ActiveDisplayId = "display-2"
+}
+
+// assertSessionReconnectsAfterPrimaryRemoved 断言按连接计划登记的会话在主屏被拔掉后判定为被控端切换显示器。
+func assertSessionReconnectsAfterPrimaryRemoved(t *testing.T, fixture *serviceFixture) {
+	t.Helper()
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Empty(t, plan.DisplayID, "发给被控端的显示器编号保持为空")
+	assert.Equal(t, "display-1", plan.StreamDisplayID, "会话登记被控端实际串流的物理主屏")
+
+	startSessionWatch(t, fixture, plan)
+	removeHostPrimaryDisplay(fixture)
+
+	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	assert.True(t, isSwitched, "主屏被拔掉后被控端切到新主屏，Moonlight 退出应触发重连")
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID)
+}
+
+func TestCheckSessionExitReconnectsDefaultSessionWhenPrimaryDisplayRemoved(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	assertSessionReconnectsAfterPrimaryRemoved(t, fixture)
+}
+
+func TestCheckSessionExitReconnectsVirtualPrivacySessionWhenPrimaryDisplayRemoved(t *testing.T) {
+	fixture := newServiceFixture(t)
+	require.NoError(t, fixture.store.SaveDevice(testDeviceID, DeviceSetting{Preset: "hd", DisplayID: virtualDisplayID}))
+
+	assertSessionReconnectsAfterPrimaryRemoved(t, fixture)
+}
+
+func TestWatchSessionRegistersStreamDisplayIDWithoutRelayMonitor(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.service.relay = nil
+	startSessionWatch(t, fixture, deskservice.ConnectQuality{DisplayID: "display-2", StreamDisplayID: "display-1"})
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-1", state.DisplayID, "没有中继监视时优先登记 StreamDisplayID")
+}
+
+func TestWatchSessionRegistersStreamDisplayIDWithRelayMonitor(t *testing.T) {
+	fixture := newServiceFixture(t)
+	startSessionWatch(t, fixture, deskservice.ConnectQuality{DisplayID: "display-2", StreamDisplayID: "display-1"})
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-1", state.DisplayID, "有中继监视时优先登记 StreamDisplayID")
+}
+
+func TestWatchSessionFallsBackToDisplayIDWhenStreamDisplayIDEmpty(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.service.relay = nil
+	cancel, done := startSessionWatch(t, fixture, deskservice.ConnectQuality{DisplayID: "display-2"})
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID, "没有中继监视时 StreamDisplayID 为空回退 DisplayID")
+
+	cancel()
+	waitSessionDone(t, done)
+
+	fixture.service.relay = NewRelayMonitor(RelayOptions{
+		Resolver: fixture.service.resolver,
+		Sessions: fixture.sessions,
+		Emitter:  fixture.emitter,
+		Logger:   slog.New(slog.DiscardHandler),
+	})
+	startSessionWatch(t, fixture, deskservice.ConnectQuality{DisplayID: "display-2"})
+
+	state, isFound = fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID, "有中继监视时 StreamDisplayID 为空回退 DisplayID")
 }

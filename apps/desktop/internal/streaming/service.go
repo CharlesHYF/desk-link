@@ -707,12 +707,22 @@ func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string
 	}
 
 	return deskservice.ConnectQuality{
-		Selection:     result.Options.Selection,
-		Requested:     requested,
-		DisplayID:     BuildConnectDisplayID(displayID, result.Options),
-		IsPrivacyMode: false,
-		IsRelay:       isRelay,
+		Selection:       result.Options.Selection,
+		Requested:       requested,
+		DisplayID:       BuildConnectDisplayID(displayID, result.Options),
+		StreamDisplayID: result.Options.Display.GetId(),
+		IsPrivacyMode:   false,
+		IsRelay:         isRelay,
 	}, nil
+}
+
+// getSessionDisplayID 返回会话登记的显示器编号，优先取被控端实际串流的显示器，为空时回退连接用的显示器编号。
+func getSessionDisplayID(plan deskservice.ConnectQuality) string {
+	if plan.StreamDisplayID != "" {
+		return plan.StreamDisplayID
+	}
+
+	return plan.DisplayID
 }
 
 // WatchSession 登记界面发起的会话并监视链路变化，阻塞到 ctx 取消，退出时删除会话登记。
@@ -728,11 +738,13 @@ func (service *Service) WatchSession(ctx context.Context, deviceID string, sessi
 		})
 	}
 
+	sessionDisplayID := getSessionDisplayID(plan)
+
 	if service.relay == nil {
 		service.sessions.Set(deviceID, SessionState{
 			Session:       watched,
 			Selection:     plan.Selection,
-			DisplayID:     plan.DisplayID,
+			DisplayID:     sessionDisplayID,
 			IsPrivacyMode: plan.IsPrivacyMode,
 		})
 		defer service.sessions.Remove(deviceID)
@@ -745,7 +757,7 @@ func (service *Service) WatchSession(ctx context.Context, deviceID string, sessi
 	service.relay.Watch(ctx, WatchParams{
 		DeviceID:      deviceID,
 		Session:       watched,
-		DisplayID:     plan.DisplayID,
+		DisplayID:     sessionDisplayID,
 		IsPrivacyMode: plan.IsPrivacyMode,
 		Selection:     plan.Selection,
 		Requested:     plan.Requested,
@@ -755,6 +767,7 @@ func (service *Service) WatchSession(ctx context.Context, deviceID string, sessi
 
 // checkSessionExit 在 Moonlight 自行退出时读取被控端最新信息，判断是否由被控端切换显示器引起。
 // 被控端串流显示器与会话记录不同时，按新显示器重算画质并更新会话，返回 true 让连接重新启动 Moonlight。
+// 只有画质计划构建失败的会话没有登记显示器，此时不判断，按会话结束处理。
 func (service *Service) checkSessionExit(ctx context.Context, deviceID string) (quality.Selection, bool) {
 	state, hasSession := service.sessions.Get(deviceID)
 

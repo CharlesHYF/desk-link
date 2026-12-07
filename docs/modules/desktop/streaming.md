@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.6 控制端能力、预设按名存储、每设备自定义、中继自动降档、多显示器
 
 ## 当前状态
-Go 侧已完成：`internal/capability`、`internal/streaming`（Wails 服务、存储、中继降档），在 `cmd/desklink/main.go` 注册，绑定名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`。画质计算全部调用 `quality.Compute`（见 `quality.md`），本模块不重复实现。Wails 界面连接经 `DeskService.runConnect` 调用 `streaming.Service.BuildConnectQuality` 计算生效选择，并以 `connector.WithQuality` 传给 `Connect`，保存的显示器不存在时使用回退后的显示器编号发起连接（`BuildConnectDisplayID`，`quality.json` 里保存的值不改写）；连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，所以会话中 `SwitchDisplay` 与 `RestorePreset` 可用，直连变中继时自动降档。`desklink-connect` 命令行走同一套 `Resolver` 与 `RelayMonitor`。
+Go 侧已完成：`internal/capability`、`internal/streaming`（Wails 服务、存储、中继降档），在 `cmd/desklink/main.go` 注册，绑定名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`。画质计算全部调用 `quality.Compute`（见 `quality.md`），本模块不重复实现。Wails 界面连接经 `DeskService.runConnect` 调用 `streaming.Service.BuildConnectQuality` 计算生效选择，并以 `connector.WithQuality` 传给 `Connect`，保存的显示器不存在时使用回退后的显示器编号发起连接（`BuildConnectDisplayID`，`quality.json` 里保存的值不改写）；连接成功后 `WatchSession` 以被控端实际串流的显示器（`StreamDisplayID`）登记会话并启动 `RelayMonitor.Watch`，所以会话中 `SwitchDisplay` 与 `RestorePreset` 可用，直连变中继时自动降档。`desklink-connect` 命令行走同一套 `Resolver` 与 `RelayMonitor`。
 
 ## 目录结构
 ```text
@@ -167,8 +167,9 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 
 ## 被控端自动切回主屏的恢复
 - `WatchSession` 给 `ActiveConnection` 注入退出检查钩子 `checkSessionExit`：Moonlight 自行退出时读取被控端最新信息（独立于会话 ctx，超时 3 秒，读取失败按会话结束处理并记录日志）。
-- 会话记录的 `DisplayID` 非空，且不在 `host.Displays` 中或与 `host.ActiveDisplayId` 不同，说明被控端切换了显示器：按 `ActiveDisplayId` 与会话当前档位重算画质，更新会话的 `DisplayID` 与 `Selection`，返回给连接用新画质在 5 秒期限内重新启动 Moonlight，细节见 `moonlight.md`。
-- `DisplayID` 为空（主屏、防窥）、显示器没有变化（用户关闭窗口）或 `ActiveDisplayId` 为空时钩子返回未变化，会话立即结束，不增加延迟。
+- 会话登记的是被控端实际串流的显示器（`ConnectQuality.StreamDisplayID`，即 `quality.Compute` 的 `Options.Display`），默认会话与 `virtual-privacy` 会话也登记物理主屏编号；`DisplayID` 仍保持为空发给被控端由其选主屏，`StreamDisplayID` 只用于会话登记，`WatchSession` 优先登记它，为空时回退 `DisplayID`。
+- 会话登记的 `DisplayID` 非空，且不在 `host.Displays` 中或与 `host.ActiveDisplayId` 不同，说明被控端切换了显示器（含主屏被拔掉后被控端重启 Sunshine 到新主屏）：按 `ActiveDisplayId` 与会话当前档位重算画质，更新会话的 `DisplayID` 与 `Selection`，返回给连接用新画质在 5 秒期限内重新启动 Moonlight，细节见 `moonlight.md`。
+- 显示器没有变化（用户关闭窗口）、`ActiveDisplayId` 为空，或会话没有登记显示器（只有画质计划构建失败时才会出现）时钩子返回未变化，会话立即结束，不增加延迟。
 - 该恢复流程只更新会话登记，不改写 `quality.json` 里保存的显示器。
 
 ## 设计取舍
