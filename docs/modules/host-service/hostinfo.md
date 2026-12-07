@@ -137,3 +137,77 @@ SwitchDisplay(displayID)
 
 ## 测试
 单元测试在 `apps/host-service/internal/hostinfo/*_test.go`，用假 `DisplayLister`、假 `EncoderSource` 与假 `OutputController`，用例清单见 `test_cases/host-service/unit/hostinfo_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/hostinfo/...`。
+
+## 能力采集与推送时序图
+```ascii
+     系统显示器           Provider            HostInfo            本地代理            桌面服务              界面
+      Sunshine             被控端              Service             控制端              控制端
+      能力文件
+          |                   |                   |                   |                   |                   |
+          | display.List 1 秒 |                   |                   |                   |                   |
+          |<------------------|                   |                   |                   |                   |
+          | 返回显示器列表    |                   |                   |                   |                   |
+          |------------------>|                   |                   |                   |                   |
+          | serverinfo 30 秒  |                   |                   |                   |                   |
+          |<------------------|                   |                   |                   |                   |
+          | 返回编码位        |                   |                   |                   |                   |
+          |------------------>|                   |                   |                   |                   |
+          | 读能力文件 30 秒  |                   |                   |                   |                   |
+          |<------------------|                   |                   |                   |                   |
+          | 返回 limits       |                   |                   |                   |                   |
+          |------------------>|                   |                   |                   |                   |
+          |                   | Equal 比较有变化  |                   |                   |                   |
+          |                   | NotifyChanged     |                   |                   |                   |
+          |                   |------------------>|                   |                   |                   |
+          |                   |                   | WatchHostInfo 推送|                   |                   |
+          |                   |                   |------------------>|                   |                   |
+          |                   |                   |                   | WatchPeerHostInfo |                   |
+          |                   |                   |                   |------------------>|                   |
+          |                   |                   |                   |                   | quality.Compute   |
+          |                   |                   |                   |                   | quality:options   |
+          |                   |                   |                   |                   |------------------>|
+```
+- 箭头方向即消息方向，Provider 向系统、Sunshine 与能力文件发起查询并接收返回；三类来源各自轮询，只有 `display.Equal` 或 `proto.Equal` 判定有变化才调用 `NotifyChanged`。
+- `HostInfoService.WatchHostInfo` 经 tailnet 到达控制端 desk-link 服务的 `ConnectionService.WatchPeerHostInfo`，订阅成功后先推送一次当前快照，之后每次变化推送完整 `HostInfo`。
+- 桌面服务的 `streaming.Service` 对每条快照重新调用 `quality.Compute`，再由 Wails 事件 `quality:options` 通知界面，界面不自行计算。
+
+## 切换显示器时序图
+```ascii
+        界面              桌面服务            本地代理            remoteapi           Switcher            Sunshine
+                           控制端              控制端              被控端              被控端              Manager
+          |                   |                   |                   |                   |                   |
+          | SwitchDisplay     |                   |                   |                   |                   |
+          |------------------>|                   |                   |                   |                   |
+          |                   | SwitchPeerDisplay |                   |                   |                   |
+          |                   |------------------>|                   |                   |                   |
+          |                   |                   | SwitchDisplay     |                   |                   |
+          |                   |                   |------------------>|                   |                   |
+          |                   |                   |                   | SwitchDisplay     |                   |
+          |                   |                   |                   |------------------>|                   |
+          |                   |                   |                   |                   | 转换 output_name  |
+          |                   |                   |                   |                   | SetOutputName     |
+          |                   |                   |                   |                   |------------------>|
+          |                   |                   |                   |                   |                   | 重启 Sunshine
+          |                   |                   |                   |                   | 返回成功或失败    |
+          |                   |                   |                   |                   |<------------------|
+          |                   |                   |                   |                   | 记录当前显示器    |
+          |                   |                   |                   | NotifyChanged     |                   |
+          |                   |                   |                   |<------------------|                   |
+          |                   |                   | WatchHostInfo 推送|                   |                   |
+          |                   |                   |<------------------|                   |                   |
+          |                   | WatchPeerHostInfo |                   |                   |                   |
+          |                   |<------------------|                   |                   |                   |
+          | quality:options   |                   |                   |                   |                   |
+          |<------------------|                   |                   |                   |                   |
+          |                   |                   | 返回成功          |                   |                   |
+          |                   |                   |<------------------|                   |                   |
+          |                   | 返回成功          |                   |                   |                   |
+          |                   |<------------------|                   |                   |                   |
+          |                   | 重算，变化重串流  |                   |                   |                   |
+          | 返回新选项        |                   |                   |                   |                   |
+          |<------------------|                   |                   |                   |                   |
+```
+- 箭头方向即消息方向，标注 `返回` 的是调用的结果；`quality:options` 推送由 `NotifyChanged` 触发，与 `SwitchDisplay` 调用链逐层返回成功并行，两者先后不固定。
+- `NotifyChanged` 由 `Provider` 发出，`remoteapi` 的 `hostInfoService` 经 `WatchChanges` 收到后推送新的 `active_display_id`。
+- `SetOutputName` 失败时 `Switcher` 返回错误，当前显示器不变，也不发送 `NotifyChanged`，`remoteapi` 映射为 `Unavailable`，桌面服务不保存新显示器。
+- 桌面服务只有在活动会话中才调用 `SwitchPeerDisplay`；没有会话时只记住所选显示器，下次申请会话带 `display_id`。

@@ -171,3 +171,16 @@
 **代价**：Windows 与 macOS 的真实替换流程未在真机实跑（见 notes.md 待实测）；控制端会话推迟依赖控制端界面接入 `SessionCounter`；前端更新界面尚未接入真实服务。
 **影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
 **放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。
+
+## 27. 画质与多显示器实现取舍（T1 至 T5，2026-12-07）
+**选择**：
+- 拆分：T1 `apps/desktop/internal/quality` 只做纯计算；T2 `packages/core/display` 向系统查询显示器；T3 `apps/host-service/internal/hostinfo` 采集、缓存、推送能力并执行切换显示器；T4 `internal/capability` 与 `internal/streaming` 提供控制端能力、Wails 画质服务、存储与中继降档；T5 前端只渲染 `QualityOptionsResponse`。画质可选项只由 `quality.Compute` 计算，前端不保留 TS 版计算。
+- 显示器查询：Windows 用 `golang.org/x/sys/windows` 的 LazyDLL 调用 user32，不用 cgo；macOS 用 cgo 加 Objective-C，返回制表符文本由 Go 解析。镜像显示器只保留一条，刷新率取整，0 按 60。
+- 切换显示器：Windows 在 `display` 包按 libdisplaydevice 算法生成 `DeviceID` 写入 Sunshine 的 `output_name`，macOS 直接用 CGDirectDisplayID；无法转换时返回 `ErrOutputNameUnsupported`，不透传 GDI 名称。重启 Sunshine 使用脱离调用方取消的 ctx，失败回滚为原显示器。
+- 能力采集：`GetHostInfo` 只读缓存；显示器每 1 秒轮询并用 `display.Equal` 比较，编码器每 30 秒刷新，降级时每 5 秒重试，有变化才调用 `NotifyChanged`。会话外 `active_display_id` 上报主屏，申请会话时先判断占用再切换。
+- 计算规则：中继强制流畅档，码率取 min(流畅档码率, 10 Mbps)，不追加调整说明，由 `IsRelay` 让界面提示；预设码率保持公式值；防窥虚拟显示器的 HDR 置灰；控制端解码格式为空时只认 H.264；编码器某分辨率下的最高帧率按像素数匹配 limit，不比较宽高比。
+- 控制端服务：`quality.json` 保存用户请求的值而不是降级后的值；只切换显示器时不写入档位；中继变直连只发 `quality:direct-restored`，由用户点击恢复；订阅断开后不自动重连；读取链路失败按直连处理；会话中拒绝切换到 `virtual-privacy`。`Connector.Connect` 用可变参数选项 `WithQuality`，不改函数签名。
+**理由**：显示器与解码能力只有本机系统接口能给，Sunshine 接口没有（见 notes.md T20）；计算集中在一处，界面、Moonlight 参数与中继降档才不会各算各的；轮询缓存让请求成本固定，也避开两个平台差异很大的热插拔事件接口；保存请求值让被控端能力恢复后自动回到用户原来的选择；透传 GDI 名称会让 Sunshine 静默回落默认显示器，控制端提示已切换而画面没变，报错更容易定位；重启与请求 ctx 解耦，是因为控制端超时 10 秒而 Sunshine 停止加启动最多 40 秒，沿用请求 ctx 会留下停止状态的 Sunshine 且服务不会监督重启。
+**代价**：Windows 实现只通过交叉编译与 vet，没有在真机核对；守护进程下 CoreGraphics 是否可用、切换显示器 5 秒内恢复、中继下重新协商的黑屏时长都待实测（见 notes.md 待实测）；显示器查询每秒一次系统调用；切换显示器会重启 Sunshine，进行中的串流会中断；Windows 设备 ID 算法复刻自 libdisplaydevice，该库升级后需重新对照；编码器能力文件由 Sunshine 分支写入，写入方不在本仓库。
+**影响**：`desklink-encoder-capabilities.json` 的版本 1 格式、`quality.json` 的版本 1 格式、Wails 方法名与 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored` 三个事件名视为约定，改动要兼容旧数据；界面显示的可选项与 Moonlight 启动参数始终来自同一次 `Compute` 结果；文档位置见 `docs/modules/core/display.md`、`docs/modules/host-service/hostinfo.md`、`docs/modules/desktop/quality.md`、`docs/modules/desktop/streaming.md`。
+**放弃的方案**：解析 Sunshine 日志取显示器，格式随版本变化；改 Sunshine 分支接受 GDI 名称，要长期维护分支补丁；用系统热插拔事件替代轮询，两个平台接口差异大，1 秒轮询已满足提示延迟；中继变直连时自动升档，会在链路抖动时反复重启串流；前端与 Go 各保留一份计算，两份规则迟早不一致。
