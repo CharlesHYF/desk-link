@@ -847,7 +847,7 @@ func TestBuildConnectQualityUsesPhysicalDisplayForMemoryVirtualDisplay(t *testin
 	assertWithinResolution(t, plan.Selection, 1920, 1080)
 }
 
-func TestSetSessionPresetAfterWatchSessionUsesPhysicalDisplay(t *testing.T) {
+func TestSaveQualitySelectionAfterWatchSessionUsesPhysicalDisplay(t *testing.T) {
 	fixture := newServiceFixture(t)
 	setHostPrimaryNative(fixture, 1920, 1080)
 
