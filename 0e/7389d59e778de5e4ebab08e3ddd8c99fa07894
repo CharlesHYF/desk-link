@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-1",
+ "verified_sha": "0e7389d59e778de5e4ebab08e3ddd8c99fa07894",
+ "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:76cae9fb-1832-4755-a00c-de349d2616d0",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:S1-1:0e7389d59e77",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "436f75431fcc54b1c180b53624c74e5bc3ae294604bd2feec02df8049c58e7eb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3233325975/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git show --remerge-diff --format= HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1b9712320e33c86b0cda0344d579a36c38aef20a38dd0c1543bed5c464938c86",
+   "output_tail": "--- a/docs/notes.md\n+++ b/docs/notes.md\n@@ -209,4 +209,4 @@\n \n - 查证结论不在此重复：Windows 压缩包结构与 `sunshinesvc.exe` 参数转交见上文\"调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）\"，macOS `Sunshine.app` 可执行文件名见\"调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）\"，服务模式的 launchd 与 SCM 行为见\"调查记录：Sunshine 服务模式（T1 core/sunshine）\"。\n - 未确认：以上两个版本的实际下载包未在本任务内取得，T2 与 T4 记录的环境都拒绝了网络请求；版本号来自任务约定，不是本次下载核对的结果。确认方法：在可联网机器上下载两个文件，核对 `Sunshine-macOS-arm64.dmg` 内 `Sunshine.app` 的 `CFBundleShortVersionString` 与压缩包文件名，把输出补写到本节。\n-- 服务模型取舍见 `docs/decisions.md` 第 27 条。\n+- 服务模型取舍见 `docs/decisions.md` 第 28 条。"
+  },
+  {
+   "cmd": "git show --remerge-diff --format= --name-only HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a0cdf265d8804301ba7e15beea66fed7d583a8f8f0703cea70dcb5e67bc15f0a",
+   "output_tail": "apps/host-service/internal/daemon/options.go\ndocs/decisions.md\ndocs/modules/core/macdeploy.md\ndocs/modules/core/sunshine.md\ndocs/modules/host-service/overview.md\ndocs/modules/installer/setup.md\ndocs/modules/proto/remote-api.md\ndocs/notes.md"
+  },
+  {
+   "cmd": "git diff --check 880fa94 HEAD; echo \"diffcheck=$?\"; git diff --check 0646026 HEAD; echo \"diffcheck2=$?\"; git grep -n -E '^(<<<<<<<|=======|>>>>>>>)' -- apps docs; echo \"markers=$?\"; git merge-base --is-ancestor 0646026 HEAD; echo \"ancestor=$?\"; git rev-parse origin/main; git merge-base --is-ancestor origin/main HEAD; echo \"ancestor_origin=$?\"; grep -c '^## 27\\.' docs/decisions.md; grep -c '^## 28\\. M1 集成' docs/decisions.md; git grep -n '第 27 条'; echo ---; git grep -n '第 28 条'; echo ---; grep -n '27\\|28' docs/diagrams/*.drawio | grep -i '第\\|决策' | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c3e60c0ee79d4f660d895e00ffdd968cf13de8a7ba3c6d8e86275eccd562c393",
+   "output_tail": "README.md:46:`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf` 后启动它，退出或关闭被控时停止它，两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 28 条：\ndocs/decisions.md:156:- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 28 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。\ndocs/modules/core/macdeploy.md:271:应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 28 条。\ndocs/modules/core/sunshine.md:263:下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 28 条。\ndocs/modules/host-service/overview.md:395:下图对应 `resolveSunshineLaunch` 的优先级判断，条件与表格一致，取舍见 docs/decisions.md 第 28 条。\ndocs/modules/installer/setup.md:164:下图是安装引擎注册与启动服务的顺序，`desk-link-sunshine` 为手动启动，不由安装器启动，取舍见 docs/decisions.md 第 28 条。\ndocs/notes.md:212:- 服务模型取舍见 `docs/decisions.md` 第 28 条。\n---"
+  },
+  {
+   "cmd": "gofmt -l apps/host-service/internal/daemon/; echo \"gofmt=$?\"; git show --remerge-diff --format= --name-only HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go build ./... && go vet ./... && go test -count=1 ./... 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as probe\nfor name in ['test_default_options_keeps_both_sides','test_decision_numbers_unique','test_no_conflict_markers']:\n    getattr(probe,name)(); print('PASS', name)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "685b7c8fa06d4ebc13c0c5f9a3da4b5ba340bf3a2070a7ddb3f24ab71ad76f6b",
+   "output_tail": "PASS test_default_options_keeps_both_sides\nPASS test_decision_numbers_unique\nPASS test_no_conflict_markers"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "137e267ece19cc90f07cdab91a2dbd34e70d8d569d329707278d950974088ac8",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2938167539/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options_test.go",
+   "line": 1,
+   "description": "现有单元测试没有断言 DefaultOptions 返回的 ConnectCodeSettingsPath、LANCertificatePath、RevocablePairingsPath。合并时如果在 options.go 里漏掉这些字段，go test 不会失败，只能靠人工审查发现。这个缺口在 main 的 0646026 中就已存在，不是本次合并引入的；本次合并后这些字段的值是正确的。",
+   "evidence": "grep -n 'ConnectCodeSettingsPath\\|LANRemoteAPIAddress' apps/host-service/internal/daemon/options_test.go 无输出。另写了一个探测测试 verify_probe/probe_default_options_test.go（通过 go test -overlay 注入 daemon 包，由 verify_probe/test_probe_verify.py::test_default_options_keeps_both_sides 调用），它检查这 5 个 main 字段和 SunshineBinaryPath/SunshineServiceControl，结果 PASS。"
+  }
+ ],
+ "created_at": "2026-12-07T14:37:12Z"
+}
