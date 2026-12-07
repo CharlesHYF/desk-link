@@ -1,6 +1,6 @@
 // desk-link 后台服务的运行主流程
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 // Package daemon 负责 desk-link 后台服务的启动、运行与退出。
 package daemon
@@ -39,6 +39,14 @@ type Options struct {
 	AppWatch AppWatcher
 	// RemoteAPIAddress 是 tailnet 接口的监听地址，为空时不启动该接口。
 	RemoteAPIAddress string
+	// LANRemoteAPIAddress 是局域网接口的监听地址，未登录 tailnet 的控制端用连接码直连时访问，为空时不启动该接口。
+	LANRemoteAPIAddress string
+	// LANCertificatePath 是局域网接口 TLS 证书与私钥文件的路径，为空时每次启动生成内存证书，控制端看到的证书指纹随之变化。
+	LANCertificatePath string
+	// IsLANForwardingEnabled 对应设置里的允许局域网连接码连接，已登录 tailnet 时为 true 才在本机全部网卡上转发 Sunshine 标准端口，未登录时不受它限制。
+	IsLANForwardingEnabled bool
+	// StartLANForwarding 开始局域网端口转发，为 nil 时使用 ports.StartLANForwarding，测试用它替换。
+	StartLANForwarding func(actualSet ports.PortSet) (io.Closer, error)
 	// LocalAPIDiscoveryPath 是本地接口发现文件的路径，为空时不启动本地接口。
 	LocalAPIDiscoveryPath string
 	// LocalAPIAccess 是发现文件的权限与属组，零值表示只有所有者可读。
@@ -49,8 +57,12 @@ type Options struct {
 	SunshineBinaryPath string
 	// SunshineConfigDir 是 Sunshine 的独立配置目录，路径中需要有以 DeskLink 开头的目录名。
 	SunshineConfigDir string
+	// ConnectCodeSettingsPath 是固定密码哈希与本机确认开关文件的路径，为空时只保存在内存。
+	ConnectCodeSettingsPath string
 	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。
 	ConnectionStatePath string
+	// RevocablePairingsPath 是待取消配对记录文件的路径，为空时只保存在内存，服务异常退出后无法取消残留配对。
+	RevocablePairingsPath string
 	// NewSunshine 创建 Sunshine 实例，为 nil 时创建真实的 Sunshine 子进程管理器，测试用它替换。
 	NewSunshine func(options sunshine.Options) (SunshineInstance, error)
 	// StartHostForwarding 开始被控端端口转发，为 nil 时使用 ports.StartHostForwarding，测试用它替换。
