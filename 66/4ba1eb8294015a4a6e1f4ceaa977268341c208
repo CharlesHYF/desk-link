@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "664ba1eb8294015a4a6e1f4ceaa977268341c208",
+ "base_sha": "dc48b454467719e62a8c67feb7188198216b1b8a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:279b7934-3d60-45e6-9c92-37aab6d13596",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T3:664ba1eb8294",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "393874277285ba7bbd4e5181db0c425229527b67d0a59677c20823cca995eff0",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-285014302/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat dc48b454467719e62a8c67feb7188198216b1b8a..664ba1eb8294015a4a6e1f4ceaa977268341c208 | tail -70; git log --oneline dc48b45..664ba1e",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "df1a1265ca371bb73da9468fafeb23c0d343bbfeb02aa557367dbf024febcbb3",
+   "output_tail": " test_cases/stress/remote_api.js                    |  35 +-\n test_cases/stress/report.md                        |  23 +-\n test_cases/stress/run.sh                           |   2 +-\n 42 files changed, 3847 insertions(+), 109 deletions(-)\n664ba1e fix(hostinfo): 切换显示器重启 Sunshine 不再受请求 ctx 影响并同步端口组与输出名格式\n0e4a093 test(desktop): 测试替身增加 ConnectionServiceClient 编译期接口断言\na74a5b8 test(desktop): 测试替身补充 ConnectionService 新增的对端设备信息方法\n0456f3e feat(hostinfo): 被控端上报真实显示器与编码能力并支持切换显示器"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t3v2_ci.log 2>&1; echo exit=$?; tail -40 /tmp/t3v2_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "361dfd98e358e44fe3a0e2116f69d3376a2f231053de4863c42c5b67c0e39a52",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2230433614/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "38e2d8aa81ba1817911d315305069485b997f80c9ab5330e88f62e8df34ddb7b",
+   "output_tail": "=== RUN   TestProbeReadEncoderLimitsEdges\n--- PASS: TestProbeReadEncoderLimitsEdges (0.03s)\n=== RUN   TestProbeParseCodecOnly444Bits\n--- PASS: TestProbeParseCodecOnly444Bits (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t1.115s\n\n"
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh > /tmp/t3v2_stress.log 2>&1; echo exit=$?; grep -E \"✓|✗|peer_host_info|host_info|checks|http_req_duration|ERRO|thresholds\" /tmp/t3v2_stress.log | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/hostinfo/switcher.go",
+   "line": 139,
+   "description": "方案要求 Display.ID 与 Sunshine output_name 格式不一致时由 switcher 负责转换。实现只做了校验：Windows 上 T2 的 Display.ID 是 GDI 名称 \\\\.\\DISPLAYn，resolveOutputName 只接受 libdisplaydevice 的 {uuid} 设备 ID，其余一律返回 ErrOutputNameUnsupported。结果是 Windows 被控端无法切换到任何非当前显示器，SwitchDisplay 返回 Unavailable；RequestSession 带非主屏 display_id 时整个会话申请失败，返回 Unavailable。PRD 3.6 的多显示器功能在 Windows 被控端（产品一半的平台）上不可用。作者已在 hostinfo.md 第 115-120 行写明缺口和两种解决路径，并标为需要负责人决定，但方案要求的转换没有实现。修复需要扩大范围：在 packages/core/display 中返回设备 ID，或在 Sunshine 分支的 map_output_name 中接受 GDI 名称。这项需要负责人决定后才能交付。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeWindowsGdiIDSwitchFails: windows switch to DISPLAY2 err=当前为 Windows，output_name 需要 libdisplaydevice 设备 ID，显示器 \"\\\\\\\\.\\\\DISPLAY2\" 只有 GDI 名称: 显示器 ID 无法转换为 Sunshine 输出名 calls=[]；文档 docs/modules/host-service/hostinfo.md:119 自述 'Windows 上 SwitchDisplay 到其他显示器返回 Unavailable'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/displays.go",
+   "line": 71,
+   "description": "串流显示器被拔掉后，如果切回主屏的 SetOutputName 失败，streamDisplayID 保持不变。之后每次 1 秒轮询都会同步重试 SetOutputName，没有退避。配合真实的 sunshine.Manager，每次重试都会执行 Stop、Start，失败后再回滚 Start，并在这期间阻塞显示器轮询（最长约为停止超时、启动超时与回滚超时之和）。",
+   "evidence": "TestProbeRecoverRetriesEveryPollWhenOutputFails: SetOutputName calls after unplug with failing restart over 5 polls: [2 1 1 1 1 1]（5 次轮询 5 次重试）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/peer_hostinfo.go",
+   "line": 95,
+   "description": "控制端 SwitchPeerDisplay 和 ConnectDevice 中 RequestSession 的远端超时都是 10 秒（defaultRemoteTimeout），而被控端切换显示器要重启 Sunshine，最长可达 StopTimeout 10s + StartTimeout 30s。重启较慢时控制端会返回 DeadlineExceeded，被控端却已完成切换；ConnectDevice 的情况下被控端还会建立一个控制端拿不到令牌的会话，只能等租约过期回收，或由同设备重连替换。",
+   "evidence": "代码阅读：apps/host-service/internal/connection/service.go:32 defaultRemoteTimeout = 10s；packages/core/sunshine/manager.go:221 重启上限 StopTimeout+StartTimeout；hostinfo.md:124 也承认这一时间差"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 192,
+   "description": "没有接入 Operator 时（未配置 Sunshine），applyRequestedDisplay 直接返回 nil，RequestSession 带上不存在的 display_id 也会成功建立会话，与方案中'不存在时返回 InvalidArgument'不一致。",
+   "evidence": "代码阅读：session_service.go:191-195 operator == nil 直接 return nil，未校验 display_id"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/config.go",
+   "line": 53,
+   "description": "方案要求给 RenderConfig 增加输出显示器参数，实现保留了原签名，另外新增 RenderConfigWithOutput 和 WriteConfigWithOutput，接口形态与方案不一致。行为上等价。",
+   "evidence": "git diff dc48b45..664ba1e -- packages/core/sunshine/config.go"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 208,
+   "description": "SetOutputName 遇到含换行的显示器 ID 时返回 ErrConfigDirInvalid，但这个错误的语义是配置目录无效，调用方无法据此区分是参数错误还是目录错误。",
+   "evidence": "manager.go:205-208"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 65,
+   "description": "startAPIServers 先同步调用一次 provider.Refresh(ctx)，随后 provider.Run 开头（displays.go:17）又立即调用一次 Refresh。启动时显示器和 serverinfo 各被查询两次，Sunshine 未就绪时每次 serverinfo 查询最多阻塞 2 秒。",
+   "evidence": "apiservers.go:65 与 displays.go:17"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/encoder.go",
+   "line": 19,
+   "description": "注释和日志文案使用'兜底'（encoder.go:19,132,136,187；capability.go:21），AGENTS.md 第 2 节规定这类词不是项目正式术语时要改写，例如改成'按 4K 60 fps 降级'。",
+   "evidence": "grep -rn 兜底 输出 5 处"
+  }
+ ],
+ "created_at": "2026-12-07T06:31:50Z"
+}
