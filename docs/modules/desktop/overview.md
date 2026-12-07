@@ -18,6 +18,7 @@ apps/desktop/
   internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
   internal/connector/     四步连接流程、失败文案与会话结束清理
   internal/deskservice/   Wails 服务 DeskService，转交本机服务数据并推送事件，见 desk-service.md
+  internal/quality/       画质可选项、三档预设与 Moonlight 参数的纯计算，见 quality.md
   internal/update/        自动更新的 Wails 服务、本机会话探测与平台安装器选择，见 update.md
   frontend/
     src/
