@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -55,6 +56,9 @@ const pairingTimeout = 70 * time.Second
 // endConnectionTimeout 是会话清理调用的时长上限。
 const endConnectionTimeout = 10 * time.Second
 
+// ErrConnectionStopped 表示连接已经结束（Stop 或 Moonlight 自行退出），不能再重新串流。
+var ErrConnectionStopped = errors.New("连接已结束")
+
 // errPairingDeadline 表示自动配对超过总时长上限。
 var errPairingDeadline = errors.New("自动配对超过时长上限")
 
@@ -77,6 +81,34 @@ type MoonlightRunner interface {
 	Stream(ctx context.Context, address string, appName string) (StreamHandle, error)
 }
 
+// QualityRunner 是支持追加串流参数的 Moonlight 启动器，画质参数与会话中重新串流依赖它。
+type QualityRunner interface {
+	// StreamWithArgs 启动串流进程，extraArgs 追加在 stream <address> <appName> 之后。
+	StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (StreamHandle, error)
+}
+
+// ErrQualityUnsupported 表示传入了画质参数，但启动器不支持追加串流参数。
+var ErrQualityUnsupported = errors.New("当前 Moonlight 启动器不支持画质参数")
+
+// ConnectOption 是 Connect 的可选项。
+type ConnectOption func(settings *connectSettings)
+
+// connectSettings 汇总 Connect 的可选项。
+type connectSettings struct {
+	isQualitySet bool
+	selection    quality.Selection
+	displayID    string
+}
+
+// WithQuality 指定生效的画质选择与开始串流的显示器，displayID 为空时使用对端主屏。
+func WithQuality(selection quality.Selection, displayID string) ConnectOption {
+	return func(settings *connectSettings) {
+		settings.isQualitySet = true
+		settings.selection = selection
+		settings.displayID = displayID
+	}
+}
+
 // moonlightAdapter 把 moonlight.Launcher 适配为 MoonlightRunner。
 type moonlightAdapter struct {
 	launcher *moonlight.Launcher
@@ -92,7 +124,11 @@ func (adapter *moonlightAdapter) Pair(ctx context.Context, address string, pin s
 }
 
 func (adapter *moonlightAdapter) Stream(ctx context.Context, address string, appName string) (StreamHandle, error) {
-	process, err := adapter.launcher.Stream(ctx, address, appName)
+	return adapter.StreamWithArgs(ctx, address, appName, nil)
+}
+
+func (adapter *moonlightAdapter) StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (StreamHandle, error) {
+	process, err := adapter.launcher.Stream(ctx, address, appName, extraArgs)
 
 	if err != nil {
 		return nil, err
@@ -120,17 +156,33 @@ func New(client desklinkv1connect.ConnectionServiceClient, runner MoonlightRunne
 // ActiveConnection 是已建立的连接，Moonlight 退出或 Stop 时清理服务端会话。
 type ActiveConnection struct {
 	client     desklinkv1connect.ConnectionServiceClient
+	runner     MoonlightRunner
 	deviceID   string
 	deviceName string
-	process    StreamHandle
+	address    string
 	endOnce    sync.Once
 	endError   error
+
+	// controlMutex 串行化 Restream 与 Stop，stateMutex 保护下面的字段。
+	controlMutex  sync.Mutex
+	stateMutex    sync.Mutex
+	process       StreamHandle
+	selection     quality.Selection
+	isEnded       bool
+	isRestreaming bool
+	restreamDone  chan struct{}
 }
 
 // Connect 依次完成检查网络、验证身份、配对与启动画面，任一步失败都会清理服务端会话。
-// requestedName 是界面传入的设备名，用于失败文案，为空时使用 deviceID。
+// options 里的 WithQuality 透传 display_id 与档位，并把画质参数追加到串流命令；requestedName 为空时用 deviceID。
 // 失败时返回 *ConnectError，调用方取消 ctx 时返回包装了 ctx 错误的普通错误。
-func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter) (*ActiveConnection, error) {
+func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter, options ...ConnectOption) (*ActiveConnection, error) {
+	settings := connectSettings{}
+
+	for _, option := range options {
+		option(&settings)
+	}
+
 	reportStage(report, StageCheckNetwork)
 
 	deviceName := requestedName
@@ -139,7 +191,11 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 		deviceName = deviceID
 	}
 
-	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(&desklinkv1.ConnectDeviceRequest{DeviceId: deviceID}))
+	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
+		DeviceId:      deviceID,
+		QualityPreset: convertQualityPreset(settings.selection.Preset),
+		DisplayId:     settings.displayID,
+	}))
 
 	if err != nil {
 		return nil, connector.abort(ctx, deviceID, deviceName, StageCheckNetwork, err)
@@ -166,7 +222,7 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 
 	reportStage(report, StageStartStream)
 
-	process, err := connector.runner.Stream(ctx, address, moonlight.DefaultAppName)
+	process, err := connector.startStream(ctx, address, settings)
 
 	if err != nil {
 		return nil, connector.abort(ctx, deviceID, deviceName, StageStartStream, err)
@@ -174,10 +230,47 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 
 	return &ActiveConnection{
 		client:     connector.client,
+		runner:     connector.runner,
 		deviceID:   deviceID,
 		deviceName: deviceName,
+		address:    address,
 		process:    process,
+		selection:  settings.selection,
 	}, nil
+}
+
+// startStream 启动串流，设置了画质时按生效选择追加 Moonlight 参数。
+func (connector *Connector) startStream(ctx context.Context, address string, settings connectSettings) (StreamHandle, error) {
+	if !settings.isQualitySet {
+		return connector.runner.Stream(ctx, address, moonlight.DefaultAppName)
+	}
+
+	return startQualityStream(ctx, connector.runner, address, settings.selection)
+}
+
+// startQualityStream 用画质参数启动串流，启动器不支持追加参数时返回 ErrQualityUnsupported。
+func startQualityStream(ctx context.Context, runner MoonlightRunner, address string, selection quality.Selection) (StreamHandle, error) {
+	qualityRunner, isSupported := runner.(QualityRunner)
+
+	if !isSupported {
+		return nil, ErrQualityUnsupported
+	}
+
+	return qualityRunner.StreamWithArgs(ctx, address, moonlight.DefaultAppName, quality.BuildMoonlightArgs(selection))
+}
+
+// convertQualityPreset 把档位转换为 ConnectDevice 的档位枚举，自定义与未知档位为未指定。
+func convertQualityPreset(preset quality.Preset) desklinkv1.QualityPreset {
+	switch preset {
+	case quality.PresetHD:
+		return desklinkv1.QualityPreset_QUALITY_PRESET_HIGH
+	case quality.PresetBalanced:
+		return desklinkv1.QualityPreset_QUALITY_PRESET_BALANCED
+	case quality.PresetSmooth:
+		return desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH
+	default:
+		return desklinkv1.QualityPreset_QUALITY_PRESET_UNSPECIFIED
+	}
 }
 
 // pair 并发执行 Moonlight 配对与 PairDevice，二者都成功才算成功，任一失败取消另一方。
@@ -275,16 +368,106 @@ func (active *ActiveConnection) DeviceName() string {
 	return active.deviceName
 }
 
-// Wait 阻塞到 Moonlight 退出，然后清理服务端会话。
-func (active *ActiveConnection) Wait() error {
-	processError := active.process.Wait()
+// Selection 返回当前串流使用的画质选择。
+func (active *ActiveConnection) Selection() quality.Selection {
+	active.stateMutex.Lock()
+	defer active.stateMutex.Unlock()
 
-	return errors.Join(processError, active.end())
+	return active.selection
+}
+
+// Restream 停止当前 Moonlight 进程并以新画质参数重新串流，复用同一回环地址，不重新配对。
+// 重新串流期间 Wait 不返回；新进程启动失败时会话按串流结束处理，连接已结束时返回 ErrConnectionStopped。
+func (active *ActiveConnection) Restream(ctx context.Context, selection quality.Selection) error {
+	active.controlMutex.Lock()
+	defer active.controlMutex.Unlock()
+
+	active.stateMutex.Lock()
+
+	if active.isEnded {
+		active.stateMutex.Unlock()
+
+		return ErrConnectionStopped
+	}
+
+	oldProcess := active.process
+	done := make(chan struct{})
+	active.isRestreaming = true
+	active.restreamDone = done
+	active.stateMutex.Unlock()
+
+	defer func() {
+		active.stateMutex.Lock()
+		active.isRestreaming = false
+		active.stateMutex.Unlock()
+
+		close(done)
+	}()
+
+	if err := oldProcess.Stop(); err != nil {
+		return fmt.Errorf("停止旧串流失败: %w", err)
+	}
+
+	process, err := startQualityStream(ctx, active.runner, active.address, selection)
+
+	if err != nil {
+		return fmt.Errorf("重新串流失败: %w", err)
+	}
+
+	active.stateMutex.Lock()
+	active.process = process
+	active.selection = selection
+	active.stateMutex.Unlock()
+
+	return nil
+}
+
+// Wait 阻塞到 Moonlight 退出，然后清理服务端会话；重新串流期间等待新进程。
+func (active *ActiveConnection) Wait() error {
+	for {
+		active.stateMutex.Lock()
+		process := active.process
+		active.stateMutex.Unlock()
+
+		processError := process.Wait()
+
+		active.stateMutex.Lock()
+		isRestreaming := active.isRestreaming
+		done := active.restreamDone
+		isReplaced := active.process != process
+
+		// 与 Restream 共用 stateMutex 标记连接结束，之后的 Restream 不再启动新进程。
+		if !isRestreaming && !isReplaced {
+			active.isEnded = true
+		}
+
+		active.stateMutex.Unlock()
+
+		if isRestreaming {
+			<-done
+
+			continue
+		}
+
+		if isReplaced {
+			continue
+		}
+
+		return errors.Join(processError, active.end())
+	}
 }
 
 // Stop 终止 Moonlight 并清理服务端会话，可重复调用。
 func (active *ActiveConnection) Stop() error {
-	stopError := active.process.Stop()
+	active.controlMutex.Lock()
+	defer active.controlMutex.Unlock()
+
+	active.stateMutex.Lock()
+	active.isEnded = true
+	process := active.process
+	active.stateMutex.Unlock()
+
+	stopError := process.Stop()
 
 	return errors.Join(stopError, active.end())
 }

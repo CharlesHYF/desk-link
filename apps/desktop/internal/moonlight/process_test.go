@@ -1,6 +1,6 @@
 // Moonlight 串流进程的启动、等待与终止单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package moonlight
 
@@ -23,7 +23,7 @@ func TestStreamFailsWithoutLaunchingWhenConfigDirUnavailable(t *testing.T) {
 	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 	launcher.options.ConfigDir = filepath.Join(blocker, "moonlight")
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47984", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47984", DefaultAppName, nil)
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, ErrStreamLaunchFailed)
@@ -35,7 +35,7 @@ func TestStreamPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	launcher, recordPath := newTestLauncher(t)
 	t.Setenv(helperHangEnv, "1")
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 
 	require.NoError(t, err)
 	defer func() { _ = process.Stop() }()
@@ -51,13 +51,29 @@ func TestStreamPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	assert.FileExists(t, filepath.Join(launcher.options.ConfigDir, "portable.dat"))
 }
 
+func TestStreamAppendsExtraArgsAfterAppName(t *testing.T) {
+	launcher, recordPath := newTestLauncher(t)
+	t.Setenv(helperHangEnv, "1")
+
+	extraArgs := []string{"--resolution", "2560x1440", "--fps", "60", "--bitrate", "30000", "--video-codec", "HEVC", "--no-hdr"}
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, extraArgs)
+
+	require.NoError(t, err)
+	defer func() { _ = process.Stop() }()
+
+	record := readRecord(t, recordPath)
+	expected := append([]string{"stream", "127.0.0.1:47989", "Desktop"}, extraArgs...)
+
+	assert.Equal(t, expected, record.Args)
+}
+
 func TestStreamReturnsLaunchFailedWhenBinaryMissing(t *testing.T) {
 	launcher := NewLauncher(Options{
 		BinaryPath: filepath.Join(t.TempDir(), "missing"),
 		ConfigDir:  t.TempDir(),
 	})
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 
 	require.ErrorIs(t, err, ErrStreamLaunchFailed)
 	assert.Nil(t, process)
@@ -67,7 +83,7 @@ func TestStreamReturnsLaunchFailedWhenExitsNonZeroWithinGrace(t *testing.T) {
 	launcher, _ := newTestLauncher(t)
 	t.Setenv(helperExitEnv, "3")
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 
 	require.ErrorIs(t, err, ErrStreamLaunchFailed)
 	assert.Nil(t, process)
@@ -76,7 +92,7 @@ func TestStreamReturnsLaunchFailedWhenExitsNonZeroWithinGrace(t *testing.T) {
 func TestStreamAcceptsZeroExitWithinGrace(t *testing.T) {
 	launcher, _ := newTestLauncher(t)
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 
 	require.NoError(t, err)
 	assert.NoError(t, process.Wait())
@@ -87,7 +103,7 @@ func TestStreamIgnoresNonZeroExitAfterGrace(t *testing.T) {
 	t.Setenv(helperDelayEnv, "600")
 	t.Setenv(helperExitEnv, "3")
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 
 	require.NoError(t, err)
 
@@ -107,7 +123,7 @@ func TestStreamStopsWhenContextCanceledDuringGrace(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 
-	process, err := launcher.Stream(ctx, "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(ctx, "127.0.0.1:47989", DefaultAppName, nil)
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Nil(t, process)
@@ -117,7 +133,7 @@ func TestStopTerminatesRunningProcess(t *testing.T) {
 	launcher, _ := newTestLauncher(t)
 	t.Setenv(helperHangEnv, "1")
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 	require.NoError(t, err)
 
 	waitResult := make(chan error, 1)
@@ -148,7 +164,7 @@ func TestStopKillsProcessThatIgnoresTerminate(t *testing.T) {
 	t.Setenv(helperHangEnv, "1")
 	t.Setenv(helperIgnoreTermEnv, "1")
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 	require.NoError(t, err)
 
 	readRecord(t, recordPath)
@@ -164,7 +180,7 @@ func TestStopKillsProcessThatIgnoresTerminate(t *testing.T) {
 func TestStopAfterProcessExitedReturnsImmediately(t *testing.T) {
 	launcher, _ := newTestLauncher(t)
 
-	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName)
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 	require.NoError(t, err)
 	require.NoError(t, process.Wait())
 

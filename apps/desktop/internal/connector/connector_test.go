@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -50,11 +51,18 @@ type fakeClient struct {
 	peerHostInfoResponse *desklinkv1.GetPeerHostInfoResponse
 	peerHostInfoError    error
 
+	// connectRequests 记录收到的 ConnectDevice 请求。
+	connectRequests []*desklinkv1.ConnectDeviceRequest
+
 	// forgetCanceledCount 记录收到时 ctx 已取消的 ForgetPairing 调用次数。
 	forgetCanceledCount int
 }
 
 func (fake *fakeClient) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	fake.mutex.Lock()
+	fake.connectRequests = append(fake.connectRequests, request.Msg)
+	fake.mutex.Unlock()
+
 	if fake.connectFunc != nil {
 		response, err := fake.connectFunc(ctx)
 
@@ -185,6 +193,10 @@ type fakeRunner struct {
 	streamCalls    []string
 	pairCallCount  int
 	streamCallSeen bool
+
+	// streamArgs 记录每次 StreamWithArgs 收到的参数，queuedHandles 非空时依次作为返回的进程。
+	streamArgs    [][]string
+	queuedHandles []*fakeHandle
 }
 
 func (fake *fakeRunner) Pair(ctx context.Context, address string, pin string) error {
@@ -208,6 +220,32 @@ func (fake *fakeRunner) Stream(ctx context.Context, address string, appName stri
 
 	if fake.streamError != nil {
 		return nil, fake.streamError
+	}
+
+	return fake.handle, nil
+}
+
+func (fake *fakeRunner) StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (StreamHandle, error) {
+	fake.mutex.Lock()
+	fake.streamCallSeen = true
+	fake.streamCalls = append(fake.streamCalls, address+"|"+appName)
+	fake.streamArgs = append(fake.streamArgs, append([]string(nil), extraArgs...))
+
+	var queued *fakeHandle
+
+	if len(fake.queuedHandles) > 0 {
+		queued = fake.queuedHandles[0]
+		fake.queuedHandles = fake.queuedHandles[1:]
+	}
+
+	fake.mutex.Unlock()
+
+	if fake.streamError != nil {
+		return nil, fake.streamError
+	}
+
+	if queued != nil {
+		return queued, nil
 	}
 
 	return fake.handle, nil
@@ -1032,4 +1070,160 @@ func TestWaitReportsEndConnectionErrorEvenWhenProcessExitedCleanly(t *testing.T)
 	require.Error(t, stopErr)
 	assert.Contains(t, stopErr.Error(), "结束连接失败")
 	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectPassesQualityArgsAndDisplayID(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	selection := quality.Selection{
+		Preset:      quality.PresetBalanced,
+		Resolution:  quality.Resolution{Width: 2560, Height: 1440},
+		FPS:         60,
+		BitrateMbps: 30,
+		Codec:       quality.CodecHEVC,
+	}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(selection, "display-2"))
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-2", client.connectRequests[0].GetDisplayId())
+	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_BALANCED, client.connectRequests[0].GetQualityPreset())
+	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(selection)}, runner.streamArgs)
+	assert.Equal(t, selection, active.Selection())
+}
+
+func TestConnectWithoutQualityKeepsPlainStream(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	assert.Empty(t, runner.streamArgs)
+	assert.Equal(t, "", client.connectRequests[0].GetDisplayId())
+}
+
+func TestRestreamStopsOldProcessAndStartsNewWithoutPairing(t *testing.T) {
+	client := newUnpairedClient()
+	oldHandle := newFakeHandle()
+	newHandle := newFakeHandle()
+	runner := &fakeRunner{handle: oldHandle, queuedHandles: []*fakeHandle{oldHandle, newHandle}}
+	hdSelection := quality.Selection{Preset: quality.PresetHD, Resolution: quality.Resolution{Width: 3840, Height: 2160}, FPS: 60, BitrateMbps: 50, Codec: quality.CodecAuto}
+	smoothSelection := quality.Selection{Preset: quality.PresetSmooth, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 8, Codec: quality.CodecAuto}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(hdSelection, ""))
+	require.NoError(t, err)
+
+	waitResult := make(chan error, 1)
+
+	go func() {
+		waitResult <- active.Wait()
+	}()
+
+	require.NoError(t, active.Restream(context.Background(), smoothSelection))
+
+	assert.Equal(t, 1, oldHandle.getStopCallCount())
+	assert.Equal(t, 1, client.getPairCallCount())
+	assert.Equal(t, 0, client.getEndCallCount())
+	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(hdSelection), quality.BuildMoonlightArgs(smoothSelection)}, runner.streamArgs)
+	assert.Equal(t, []string{"127.0.0.1:47984|Desktop", "127.0.0.1:47984|Desktop"}, runner.streamCalls)
+	assert.Equal(t, smoothSelection, active.Selection())
+
+	select {
+	case waitError := <-waitResult:
+		t.Fatalf("重新串流期间 Wait 不应返回: %v", waitError)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	require.NoError(t, active.Stop())
+
+	select {
+	case waitError := <-waitResult:
+		assert.NoError(t, waitError)
+	case <-time.After(testWait):
+		t.Fatal("Stop 之后 Wait 没有返回")
+	}
+
+	assert.Equal(t, 1, newHandle.getStopCallCount())
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestRestreamFailureEndsConnection(t *testing.T) {
+	client := newPairedClient()
+	oldHandle := newFakeHandle()
+	runner := &fakeRunner{handle: oldHandle}
+	selection := quality.Selection{Preset: quality.PresetHD, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 20, Codec: quality.CodecAuto}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(selection, ""))
+	require.NoError(t, err)
+
+	waitResult := make(chan error, 1)
+
+	go func() {
+		waitResult <- active.Wait()
+	}()
+
+	runner.streamError = errors.New("启动失败")
+
+	require.Error(t, active.Restream(context.Background(), selection))
+
+	select {
+	case waitError := <-waitResult:
+		assert.NoError(t, waitError)
+	case <-time.After(testWait):
+		t.Fatal("重新串流失败后 Wait 没有返回")
+	}
+
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestRestreamAfterStopReturnsError(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	selection := quality.Selection{Preset: quality.PresetHD, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 20, Codec: quality.CodecAuto}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(selection, ""))
+	require.NoError(t, err)
+	require.NoError(t, active.Stop())
+
+	assert.ErrorIs(t, active.Restream(context.Background(), selection), ErrConnectionStopped)
+}
+
+func TestRestreamAfterMoonlightExitedReturnsError(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	runner := &fakeRunner{handle: handle}
+	selection := quality.Selection{Preset: quality.PresetSmooth, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 8, Codec: quality.CodecAuto}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(selection, ""))
+	require.NoError(t, err)
+
+	handle.exit()
+	require.NoError(t, active.Wait())
+	require.Equal(t, 1, client.getEndCallCount())
+
+	assert.ErrorIs(t, active.Restream(context.Background(), selection), ErrConnectionStopped)
+	assert.Len(t, runner.streamArgs, 1)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectWithQualityFailsWhenRunnerCannotAppendArgs(t *testing.T) {
+	client := newPairedClient()
+	runner := &plainRunner{}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(quality.Selection{Preset: quality.PresetHD}, ""))
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrQualityUnsupported)
+}
+
+// plainRunner 只实现 MoonlightRunner，不支持追加串流参数。
+type plainRunner struct{}
+
+func (runner *plainRunner) Pair(ctx context.Context, address string, pin string) error {
+	return nil
+}
+
+func (runner *plainRunner) Stream(ctx context.Context, address string, appName string) (StreamHandle, error) {
+	return newFakeHandle(), nil
 }

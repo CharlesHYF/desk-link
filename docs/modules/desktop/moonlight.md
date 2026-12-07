@@ -14,8 +14,8 @@ Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行
 ## 目录结构
 ```text
 apps/desktop/internal/moonlight/moonlight.go   Options、Locate、Launcher、EnsureConfigDir、Pair
-apps/desktop/internal/moonlight/process.go     Stream、StreamProcess（Wait、Stop）
-apps/desktop/internal/connector/connector.go   Stage、Connector、ActiveConnection
+apps/desktop/internal/moonlight/process.go     Stream（含 extraArgs）、StreamProcess（Wait、Stop）
+apps/desktop/internal/connector/connector.go   Stage、Connector、WithQuality、ActiveConnection（含 Restream）
 apps/desktop/internal/connector/failure.go     ConnectError、Reason、失败文案
 apps/desktop/cmd/desklink-connect/main.go      无界面控制端命令
 ```
@@ -69,7 +69,7 @@ Moonlight 是否在工作目录里识别 `portable.dat`，以真机实测为准�
 | 方法 | 命令 | 说明 |
 | --- | --- | --- |
 | `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 等待命令结束，退出码 0 为成功 |
-| `Stream(ctx, address, appName)` | `<bin> stream <address> <appName>` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"` |
+| `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；`extraArgs` 按顺序追加在 `appName` 之后，可为 nil |
 
 PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
 
@@ -81,6 +81,19 @@ PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息
 | `context` 错误 | 调用方取消 ctx：`Pair` 终止命令，`Stream` 在启动观察期内终止进程 |
 
 `Stream` 在 3 秒观察期内以退出码 0 结束视为正常，返回的句柄 `Wait` 立即返回。观察期结束后进程继续运行，退出不再算启动失败。`Stream` 启动的进程不随 ctx 取消结束，只由 `Stop` 或用户关闭窗口结束。
+
+### 串流参数
+画质参数由 `quality.BuildMoonlightArgs` 生成，经 `extraArgs` 传给 `stream`，DeskLink 不修改 Moonlight 的设置文件。
+
+| 参数 | 写法与取值 | 来源 |
+| --- | --- | --- |
+| `--resolution` | `<宽>x<高>`，如 `2560x1440` | 生效选择的分辨率 |
+| `--fps` | 整数，如 `60`；Moonlight 接受 10 到 480，越界只告警 | 生效选择的帧率 |
+| `--bitrate` | 整数 Kbps，如 `30000` 表示 30 Mbps；Moonlight 接受 500 到 500000 | 生效选择的码率乘 1000 取整 |
+| `--video-codec` | `auto`、`H.264`、`HEVC`、`AV1` | 生效选择的编码格式，空值按 `auto` |
+| `--hdr` 或 `--no-hdr` | 开关型参数，二选一 | 生效选择的 HDR |
+
+依据：`docs/notes.md` 调查记录 T3 与 `docs/prd.md` 3.6 引用的 moonlight-qt `app/cli/commandlineparser.cpp`。本次实现环境无法联网重新核对该源文件，`--video-codec` 的取值写法与 `--hdr`、`--no-hdr` 成对出现这两点沿用 `docs/modules/desktop/quality.md` 的结论，仍待真机实测确认。
 
 ### StreamProcess
 | 方法 | 说明 |
@@ -98,6 +111,14 @@ PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息
 | `StageVerifyIdentity` | 验证身份 | `ConnectDevice` 成功之后 |
 | `StagePairing` | 配对 | `is_paired` 为 false 时，开始配对之前 |
 | `StageStartStream` | 启动画面 | 调用 `Stream` 之前 |
+
+### 画质参数
+`Connect(ctx, deviceID, requestedName, report, options...)` 的可选项 `WithQuality(selection, displayID)` 设置画质：
+
+- `ConnectDevice` 请求带上 `display_id`，并把档位转换为 `quality_preset`（hd 对应 HIGH，balanced、smooth 同名，custom 为未指定）。
+- `Stream` 阶段改用 `StreamWithArgs`，把 `quality.BuildMoonlightArgs(selection)` 追加到命令行。
+- 不传 `WithQuality` 时行为不变，仍是 `Stream(address, appName)`，`deskservice` 现有调用不受影响。
+- 传了 `WithQuality` 而启动器没有实现 `QualityRunner` 时返回 `ErrQualityUnsupported`，`NewMoonlightRunner` 返回的适配器实现了它。
 
 ### 业务流程
 ```ascii
@@ -130,7 +151,11 @@ Connect
 | --- | --- |
 | `Wait() error` | 等待 Moonlight 退出，然后调用 `EndConnection`；返回进程退出错误与清理错误的合并结果 |
 | `Stop() error` | 终止 Moonlight，然后调用 `EndConnection`，会话结束清理；可重复调用 |
+| `Restream(ctx, selection) error` | 停止当前 Moonlight 进程，用新画质参数在同一回环地址重新启动 `stream`，不重新配对、不调用 `EndConnection`；重新串流期间 `Wait` 不返回，改为等待新进程 |
+| `Selection() quality.Selection` | 当前串流使用的画质选择 |
 | `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名；显示名优先取 `ConnectDevice` 响应的设备名，没有时取 `requestedName`，二者都为空时为设备 ID |
+
+`Restream` 失败（旧进程已停止而新进程没有启动）时返回错误，`Wait` 随后返回并清理服务端会话；连接已结束（`Stop`，或 Moonlight 自行退出后 `Wait` 已清理会话）时调用返回 `ErrConnectionStopped`，不再启动新的 Moonlight；中继监视收到该错误时不发送 `quality:relay-downgraded`。`Restream` 与 `Stop` 串行执行。
 
 `EndConnection` 只调用一次，`Wait` 与 `Stop` 同时调用也不会重复。清理使用独立于调用方 ctx 的 10 秒超时，因为会话结束时调用方的 ctx 可能已经取消。
 
@@ -158,14 +183,18 @@ Connect
 无界面的控制端命令，用于两台真机实测，不依赖 Vue 界面。
 
 ```text
-desklink-connect -device <device_id> [-discovery <local-api.json 路径>] [-forget]
+desklink-connect -device <device_id> [-preset hd|balanced|smooth] [-display <显示器编号>] [-discovery <local-api.json 路径>] [-forget]
 ```
 
 | 参数 | 说明 |
 | --- | --- |
 | `-device` | 必填，对端 StableNodeID，可由 `LocalService.ListPeerLinks` 获取 |
 | `-discovery` | 本地接口发现文件路径；默认按 host-service 数据目录规则拼接：`DESKLINK_DATA_DIR` 优先，否则 Windows 为 `%ProgramData%\DeskLink`，macOS 为 `/Library/Application Support/DeskLink`，其他系统为用户配置目录下的 `DeskLink` |
+| `-preset` | 画质档位，默认 `balanced`；只接受 hd、balanced、smooth，其他值退出码为 2 |
+| `-display` | 开始串流的被控端显示器编号，默认对端主屏，透传给 `ConnectDevice` 的 `display_id` |
 | `-forget` | 调用 `ForgetPairing` 删除该设备的配对记录后退出 |
+
+启动前先用 `GetPeerHostInfo`、`ListPeerLinks` 与本机能力算出生效画质并打印（链路为中继时直接用流畅档，码率不超过 10 Mbps）；连接成功后按 2 秒间隔监视链路，直连变中继时自动重新串流并打印 `[事件] quality:relay-downgraded ...`，中继变直连只打印 `[事件] quality:direct-restored ...`，见 `streaming.md`。
 
 输出：逐行打印 `[1/4] 检查网络` 到 `[4/4] 启动画面`；失败时在标准错误打印步骤与失败文案，并附底层详情；连接成功后等待 Moonlight 退出，收到 SIGINT 或 SIGTERM 时调用 `Stop` 后退出。退出码：成功 0，失败 1，缺少 `-device` 为 2。Moonlight 路径取 `Locate()`，开发时可用 `DESKLINK_MOONLIGHT_BIN` 覆盖。
 

@@ -1,0 +1,718 @@
+// 画质 Wails 服务单元测试，使用假本地接口客户端、假能力查询与假事件推送
+// 创建日期：2026-12-07
+// 修改日期：2026-12-07
+
+package streaming
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+// testWait 是等待异步结果的上限，只在测试失败时才会耗尽。
+const testWait = 2 * time.Second
+
+// testDeviceID 是测试用的对端设备 ID。
+const testDeviceID = "node-b"
+
+// recordedEvent 是一次被推送的事件。
+type recordedEvent struct {
+	name    string
+	payload any
+}
+
+// fakeEmitter 记录推送的事件。
+type fakeEmitter struct {
+	mutex  sync.Mutex
+	events []recordedEvent
+	signal chan recordedEvent
+}
+
+func newFakeEmitter() *fakeEmitter {
+	return &fakeEmitter{signal: make(chan recordedEvent, 32)}
+}
+
+func (emitter *fakeEmitter) Emit(name string, data ...any) bool {
+	event := recordedEvent{name: name, payload: data[0]}
+
+	emitter.mutex.Lock()
+	emitter.events = append(emitter.events, event)
+	emitter.mutex.Unlock()
+
+	emitter.signal <- event
+
+	return true
+}
+
+// waitEvent 等待下一个事件。
+func (emitter *fakeEmitter) waitEvent(t *testing.T) recordedEvent {
+	t.Helper()
+
+	select {
+	case event := <-emitter.signal:
+		return event
+	case <-time.After(testWait):
+		t.Fatal("没有等到事件")
+
+		return recordedEvent{}
+	}
+}
+
+// countEvents 返回已记录的事件数量。
+func (emitter *fakeEmitter) countEvents() int {
+	emitter.mutex.Lock()
+	defer emitter.mutex.Unlock()
+
+	return len(emitter.events)
+}
+
+// fakeStream 是由测试推送快照的假 WatchPeerHostInfo 流。
+type fakeStream struct {
+	messages chan *desklinkv1.HostInfo
+	closed   chan struct{}
+	current  *desklinkv1.HostInfo
+	once     sync.Once
+}
+
+func newFakeStream() *fakeStream {
+	return &fakeStream{messages: make(chan *desklinkv1.HostInfo, 8), closed: make(chan struct{})}
+}
+
+func (stream *fakeStream) Receive() bool {
+	select {
+	case host := <-stream.messages:
+		stream.current = host
+
+		return true
+	case <-stream.closed:
+		return false
+	}
+}
+
+func (stream *fakeStream) Msg() *desklinkv1.WatchPeerHostInfoResponse {
+	return &desklinkv1.WatchPeerHostInfoResponse{HostInfo: stream.current}
+}
+
+func (stream *fakeStream) Err() error {
+	return nil
+}
+
+func (stream *fakeStream) Close() error {
+	stream.once.Do(func() { close(stream.closed) })
+
+	return nil
+}
+
+// fakePeer 是假 PeerClient。
+type fakePeer struct {
+	mutex          sync.Mutex
+	host           *desklinkv1.HostInfo
+	hostError      error
+	stream         *fakeStream
+	watchCount     int
+	switchRequests []*desklinkv1.SwitchPeerDisplayRequest
+	switchError    error
+}
+
+func (peer *fakePeer) GetPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.GetPeerHostInfoRequest]) (*connect.Response[desklinkv1.GetPeerHostInfoResponse], error) {
+	peer.mutex.Lock()
+	defer peer.mutex.Unlock()
+
+	if peer.hostError != nil {
+		return nil, peer.hostError
+	}
+
+	return connect.NewResponse(&desklinkv1.GetPeerHostInfoResponse{HostInfo: peer.host}), nil
+}
+
+func (peer *fakePeer) WatchPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.WatchPeerHostInfoRequest]) (HostInfoStream, error) {
+	peer.mutex.Lock()
+	defer peer.mutex.Unlock()
+
+	peer.watchCount++
+
+	return peer.stream, nil
+}
+
+func (peer *fakePeer) SwitchPeerDisplay(ctx context.Context, request *connect.Request[desklinkv1.SwitchPeerDisplayRequest]) (*connect.Response[desklinkv1.SwitchPeerDisplayResponse], error) {
+	peer.mutex.Lock()
+	defer peer.mutex.Unlock()
+
+	peer.switchRequests = append(peer.switchRequests, request.Msg)
+
+	if peer.switchError != nil {
+		return nil, peer.switchError
+	}
+
+	return connect.NewResponse(&desklinkv1.SwitchPeerDisplayResponse{}), nil
+}
+
+func (peer *fakePeer) getWatchCount() int {
+	peer.mutex.Lock()
+	defer peer.mutex.Unlock()
+
+	return peer.watchCount
+}
+
+// fakeLinks 是假 LinkClient，链路类型可在测试中修改。
+type fakeLinks struct {
+	mutex sync.Mutex
+	kind  desklinkv1.LinkKind
+	err   error
+}
+
+func (links *fakeLinks) ListPeerLinks(ctx context.Context, request *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error) {
+	links.mutex.Lock()
+	defer links.mutex.Unlock()
+
+	if links.err != nil {
+		return nil, links.err
+	}
+
+	return connect.NewResponse(&desklinkv1.ListPeerLinksResponse{PeerLinks: []*desklinkv1.PeerLink{
+		{DeviceId: "other", Kind: desklinkv1.LinkKind_LINK_KIND_RELAY},
+		{DeviceId: testDeviceID, Kind: links.kind},
+	}}), nil
+}
+
+func (links *fakeLinks) setKind(kind desklinkv1.LinkKind) {
+	links.mutex.Lock()
+	defer links.mutex.Unlock()
+
+	links.kind = kind
+}
+
+// newTestHost 返回 Windows 被控端快照，含 4K 主屏与 1080p 副屏。
+func newTestHost() *desklinkv1.HostInfo {
+	return &desklinkv1.HostInfo{
+		DeviceName:      "办公室电脑",
+		Os:              desklinkv1.OperatingSystem_OPERATING_SYSTEM_WINDOWS,
+		ActiveDisplayId: "display-1",
+		Displays: []*desklinkv1.Display{
+			{
+				Id:           "display-1",
+				Name:         "主显示器",
+				IsPrimary:    true,
+				NativeMode:   &desklinkv1.DisplayMode{Width: 3840, Height: 2160, RefreshHz: 144},
+				MaxRefreshHz: 144,
+			},
+			{
+				Id:           "display-2",
+				Name:         "副显示器",
+				NativeMode:   &desklinkv1.DisplayMode{Width: 1920, Height: 1080, RefreshHz: 60},
+				MaxRefreshHz: 60,
+			},
+		},
+		Encoder: &desklinkv1.Encoder{
+			Codecs: []*desklinkv1.CodecSupport{
+				{Codec: desklinkv1.VideoCodec_VIDEO_CODEC_H264},
+				{Codec: desklinkv1.VideoCodec_VIDEO_CODEC_HEVC, Supports_10Bit: true},
+			},
+			Limits: []*desklinkv1.EncodeLimit{
+				{Width: 3840, Height: 2160, MaxFps: 120},
+				{Width: 1920, Height: 1080, MaxFps: 240},
+			},
+		},
+	}
+}
+
+// serviceFixture 汇总一个测试服务及其全部替身。
+type serviceFixture struct {
+	service  *Service
+	peer     *fakePeer
+	links    *fakeLinks
+	emitter  *fakeEmitter
+	store    *Store
+	sessions *SessionRegistry
+}
+
+// newServiceFixture 创建使用假依赖的画质服务。
+func newServiceFixture(t *testing.T) *serviceFixture {
+	t.Helper()
+
+	peer := &fakePeer{host: newTestHost(), stream: newFakeStream()}
+	links := &fakeLinks{kind: desklinkv1.LinkKind_LINK_KIND_DIRECT}
+	emitter := newFakeEmitter()
+	logger := slog.New(slog.DiscardHandler)
+	store, err := NewStore(filepath.Join(t.TempDir(), "quality.json"), logger)
+	require.NoError(t, err)
+
+	sessions := NewSessionRegistry()
+	clients := func() (Clients, error) {
+		return Clients{Peer: peer, Links: links}, nil
+	}
+	capabilityGetter := func(ctx context.Context) (quality.ControllerCapability, error) {
+		return quality.ControllerCapability{
+			Width:          3024,
+			Height:         1964,
+			RefreshHz:      120,
+			IsHDRSupported: true,
+			DecoderCodecs:  []quality.Codec{quality.CodecH264, quality.CodecHEVC},
+		}, nil
+	}
+	resolver := NewResolver(clients, capabilityGetter)
+	relay := NewRelayMonitor(RelayOptions{Resolver: resolver, Sessions: sessions, Emitter: emitter, Logger: logger})
+	service := NewService(Options{
+		Emitter:    emitter,
+		Clients:    clients,
+		Capability: capabilityGetter,
+		Store:      store,
+		Sessions:   sessions,
+		Relay:      relay,
+		Logger:     logger,
+	})
+
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+
+	return &serviceFixture{service: service, peer: peer, links: links, emitter: emitter, store: store, sessions: sessions}
+}
+
+func TestGetQualityOptionsReturnsContractJSON(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+
+	encoded, err := json.Marshal(response)
+	require.NoError(t, err)
+
+	decoded := map[string]any{}
+	require.NoError(t, json.Unmarshal(encoded, &decoded))
+
+	for _, key := range []string{
+		"deviceId", "host", "controller", "selectedDisplayId", "isVirtualDisplay", "isRelay",
+		"resolutions", "frameRates", "codecs", "hdr", "bitrate", "presets", "selection", "adjustments",
+	} {
+		assert.Contains(t, decoded, key)
+	}
+
+	host, isMap := decoded["host"].(map[string]any)
+	require.True(t, isMap)
+
+	for _, key := range []string{"deviceName", "os", "activeDisplayId", "displays"} {
+		assert.Contains(t, host, key)
+	}
+
+	displays, isList := host["displays"].([]any)
+	require.True(t, isList)
+
+	firstDisplay, isMap := displays[0].(map[string]any)
+	require.True(t, isMap)
+
+	for _, key := range []string{"id", "name", "isPrimary", "width", "height", "maxRefreshHz", "isHdrEnabled"} {
+		assert.Contains(t, firstDisplay, key)
+	}
+
+	assertKeys(t, decoded["controller"], "width", "height", "refreshHz", "isHdrSupported", "decoderCodecs")
+	assertKeys(t, decoded["hdr"], "isDisabled", "reason")
+	assertKeys(t, decoded["bitrate"], "minMbps", "maxMbps", "stepMbps", "recommendedMbps", "isHigh")
+	assertKeys(t, decoded["selection"], "preset", "width", "height", "fps", "bitrateMbps", "codec", "isHdr")
+	assertKeys(t, firstOf(t, decoded["resolutions"]), "width", "height", "label", "isDisabled", "reason")
+	assertKeys(t, firstOf(t, decoded["frameRates"]), "value", "label", "isDisabled", "reason")
+	assertKeys(t, firstOf(t, decoded["codecs"]), "value", "label", "isDisabled", "reason")
+	assertKeys(t, firstOf(t, decoded["presets"]), "value", "label", "width", "height", "fps", "bitrateMbps")
+
+	assert.Equal(t, testDeviceID, response.DeviceID)
+	assert.Equal(t, "windows", response.Host.OS)
+	assert.Equal(t, "办公室电脑", response.Host.DeviceName)
+	assert.Equal(t, "display-1", response.SelectedDisplayID)
+	assert.False(t, response.IsVirtualDisplay)
+	assert.False(t, response.IsRelay)
+	assert.Equal(t, "balanced", response.Selection.Preset)
+	assert.Equal(t, []string{"H.264", "HEVC"}, response.Controller.DecoderCodecs)
+	assert.Len(t, response.Presets, 3)
+	assert.Len(t, response.Host.Displays, 2)
+}
+
+// assertKeys 断言 JSON 对象包含全部键。
+func assertKeys(t *testing.T, value any, keys ...string) {
+	t.Helper()
+
+	object, isMap := value.(map[string]any)
+	require.True(t, isMap)
+
+	for _, key := range keys {
+		assert.Contains(t, object, key)
+	}
+}
+
+// firstOf 返回 JSON 数组的第一个元素。
+func firstOf(t *testing.T, value any) any {
+	t.Helper()
+
+	list, isList := value.([]any)
+	require.True(t, isList)
+	require.NotEmpty(t, list)
+
+	return list[0]
+}
+
+func TestGetQualityOptionsAppendsVirtualDisplayInPrivacyMode(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{
+		DeviceID:      testDeviceID,
+		IsPrivacyMode: true,
+	})
+
+	require.NoError(t, err)
+	assert.True(t, response.IsVirtualDisplay)
+	assert.Equal(t, "virtual-privacy", response.SelectedDisplayID)
+
+	last := response.Host.Displays[len(response.Host.Displays)-1]
+	assert.Equal(t, DisplayResponse{ID: "virtual-privacy", Name: "虚拟显示器（防窥）"}, last)
+}
+
+func TestGetQualityOptionsMarksRelayLink(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_RELAY)
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.True(t, response.IsRelay)
+	assert.Equal(t, "smooth", response.Selection.Preset)
+	assert.LessOrEqual(t, response.Selection.BitrateMbps, 10.0)
+}
+
+func TestGetQualityOptionsEmitsEventWhenHostChanges(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.NoError(t, err)
+
+	changedHost := newTestHost()
+	changedHost.Displays = changedHost.Displays[:1]
+	changedHost.DeviceName = "新名称"
+	fixture.peer.stream.messages <- changedHost
+
+	event := fixture.emitter.waitEvent(t)
+
+	assert.Equal(t, "quality:options", event.name)
+
+	payload, isResponse := event.payload.(QualityOptionsResponse)
+	require.True(t, isResponse)
+	assert.Equal(t, "新名称", payload.Host.DeviceName)
+	assert.Len(t, payload.Host.Displays, 1)
+	assert.Equal(t, testDeviceID, payload.DeviceID)
+}
+
+func TestGetQualityOptionsSubscribesOnlyOncePerDevice(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	for range 3 {
+		_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+		require.NoError(t, err)
+	}
+
+	assert.Equal(t, 1, fixture.peer.getWatchCount())
+}
+
+func TestStopWatchingHostInfoAllowsResubscribe(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.NoError(t, err)
+	require.NoError(t, fixture.service.StopWatchingHostInfo(DeviceRequest{DeviceID: testDeviceID}))
+
+	fixture.peer.mutex.Lock()
+	fixture.peer.stream = newFakeStream()
+	fixture.peer.mutex.Unlock()
+
+	_, err = fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.NoError(t, err)
+	assert.Equal(t, 2, fixture.peer.getWatchCount())
+	assert.NoError(t, fixture.service.StopWatchingHostInfo(DeviceRequest{DeviceID: "unknown"}))
+}
+
+func TestSaveQualitySelectionReturnsRecomputedResult(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	response, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{
+		DeviceID:    testDeviceID,
+		Preset:      "custom",
+		Width:       1920,
+		Height:      1080,
+		FPS:         120,
+		BitrateMbps: 22,
+		Codec:       "HEVC",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "custom", response.Selection.Preset)
+	assert.Equal(t, uint32(1920), response.Selection.Width)
+	assert.Equal(t, uint32(120), response.Selection.FPS)
+	assert.Equal(t, 22.0, response.Selection.BitrateMbps)
+	assert.Equal(t, "HEVC", response.Selection.Codec)
+	assert.Greater(t, response.Bitrate.RecommendedMbps, 0.0)
+
+	hasFrameRate120 := false
+
+	for _, frameRate := range response.FrameRates {
+		if frameRate.Value == 120 && !frameRate.IsDisabled {
+			hasFrameRate120 = true
+		}
+	}
+
+	assert.True(t, hasFrameRate120)
+
+	saved := fixture.store.GetDevice(testDeviceID)
+	assert.Equal(t, "custom", saved.Preset)
+	require.NotNil(t, saved.Custom)
+	assert.Equal(t, uint32(120), saved.Custom.FPS)
+
+	next, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.NoError(t, err)
+	assert.Equal(t, "custom", next.Selection.Preset)
+}
+
+func TestSaveQualitySelectionRejectsUnknownPreset(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "ultra"})
+
+	assert.ErrorIs(t, err, ErrUnsupportedPreset)
+}
+
+func TestSaveQualitySelectionKeepsPresetSelection(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	response, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "hd"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "hd", response.Selection.Preset)
+	assert.Equal(t, uint32(3840), response.Selection.Width)
+}
+
+func TestDefaultPresetAcceptsOnlyThreePresets(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	preset, err := fixture.service.GetDefaultPreset()
+	require.NoError(t, err)
+	assert.Equal(t, "balanced", preset)
+
+	require.NoError(t, fixture.service.SetDefaultPreset(DefaultPresetRequest{Preset: "smooth"}))
+
+	preset, err = fixture.service.GetDefaultPreset()
+	require.NoError(t, err)
+	assert.Equal(t, "smooth", preset)
+
+	for _, invalid := range []string{"custom", "ultra", ""} {
+		err = fixture.service.SetDefaultPreset(DefaultPresetRequest{Preset: invalid})
+
+		require.Error(t, err)
+		assert.Equal(t, "不支持的档位", err.Error())
+	}
+
+	preset, _ = fixture.service.GetDefaultPreset()
+	assert.Equal(t, "smooth", preset)
+}
+
+func TestNewDeviceUsesDefaultPreset(t *testing.T) {
+	fixture := newServiceFixture(t)
+	require.NoError(t, fixture.service.SetDefaultPreset(DefaultPresetRequest{Preset: "hd"}))
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.Equal(t, "hd", response.Selection.Preset)
+}
+
+func TestSwitchDisplayCallsPeerWhenSessionActive(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.sessions.Set(testDeviceID, SessionState{Session: &fakeSession{}})
+
+	response, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+
+	require.NoError(t, err)
+	require.Len(t, fixture.peer.switchRequests, 1)
+	assert.Equal(t, "display-2", fixture.peer.switchRequests[0].GetDisplayId())
+	assert.Equal(t, testDeviceID, fixture.peer.switchRequests[0].GetDeviceId())
+	assert.Equal(t, "display-2", response.SelectedDisplayID)
+	assert.Equal(t, "display-2", fixture.store.GetDevice(testDeviceID).DisplayID)
+}
+
+func TestSwitchDisplayOnlyRemembersWithoutSession(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	response, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+
+	require.NoError(t, err)
+	assert.Empty(t, fixture.peer.switchRequests)
+	assert.Equal(t, "display-2", response.SelectedDisplayID)
+
+	next, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.NoError(t, err)
+	assert.Equal(t, "display-2", next.SelectedDisplayID)
+}
+
+func TestSwitchDisplayKeepsFollowingDefaultPreset(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+
+	require.NoError(t, fixture.service.SetDefaultPreset(DefaultPresetRequest{Preset: "hd"}))
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.Equal(t, "hd", response.Selection.Preset)
+	assert.Equal(t, "display-2", response.SelectedDisplayID)
+}
+
+func TestSwitchDisplayUpdatesSessionDisplayAndRestreamsOnNewScreen(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := &fakeSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{
+		Session:   session,
+		DisplayID: "display-1",
+		Selection: hdSelection(),
+	})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID)
+
+	selections := session.getSelections()
+
+	require.Len(t, selections, 1)
+	assert.Equal(t, uint32(1920), selections[0].Resolution.Width)
+	assert.Equal(t, selections[0], state.Selection)
+}
+
+func TestRestorePresetAfterSwitchDisplayUsesNewDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := &fakeSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{
+		Session:           session,
+		DisplayID:         "display-1",
+		Selection:         smoothSelection(),
+		IsDowngraded:      true,
+		PreviousSelection: hdSelection(),
+	})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+	require.NoError(t, fixture.service.RestorePreset(context.Background(), DeviceRequest{DeviceID: testDeviceID}))
+
+	selections := session.getSelections()
+
+	require.NotEmpty(t, selections)
+	last := selections[len(selections)-1]
+	assert.Equal(t, quality.PresetHD, last.Preset)
+	assert.Equal(t, uint32(1920), last.Resolution.Width)
+}
+
+func TestSwitchDisplayReturnsPeerError(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.sessions.Set(testDeviceID, SessionState{Session: &fakeSession{}})
+	fixture.peer.switchError = connect.NewError(connect.CodeFailedPrecondition, errors.New("没有活动连接"))
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+
+	assert.Error(t, err)
+}
+
+func TestSwitchDisplayRejectsVirtualDisplayWhenSessionActive(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := &fakeSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{Session: session, Selection: quality.Selection{Preset: quality.PresetHD}})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
+
+	assert.ErrorIs(t, err, ErrPrivacyDisplayInSession)
+	assert.Empty(t, fixture.peer.switchRequests)
+	assert.Empty(t, session.getSelections())
+	assert.Empty(t, fixture.store.GetDevice(testDeviceID).DisplayID)
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+	assert.Empty(t, state.DisplayID)
+	assert.False(t, state.IsPrivacyMode)
+}
+
+func TestSwitchDisplayRemembersVirtualDisplayWithoutSession(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
+
+	require.NoError(t, err)
+	assert.Empty(t, fixture.peer.switchRequests)
+	assert.Equal(t, virtualDisplayID, fixture.store.GetDevice(testDeviceID).DisplayID)
+}
+
+func TestErrorsUseChineseMessages(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	failure, detailError := connect.NewErrorDetail(&desklinkv1.ConnectFailure{Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE})
+	require.NoError(t, detailError)
+
+	offline := connect.NewError(connect.CodeUnavailable, errors.New("对端无响应"))
+	offline.AddDetail(failure)
+	fixture.peer.hostError = offline
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.Error(t, err)
+	assert.Equal(t, "对方设备不在线", err.Error())
+
+	unreachable := NewService(Options{
+		Store: fixture.store,
+		Clients: func() (Clients, error) {
+			return Clients{}, ErrLocalServiceUnavailable
+		},
+	})
+
+	_, err = unreachable.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+	require.Error(t, err)
+	assert.Equal(t, "无法连接本机 DeskLink 服务", err.Error())
+}
+
+func TestGetQualityOptionsRejectsEmptyDeviceID(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{})
+
+	assert.ErrorIs(t, err, ErrDeviceIDRequired)
+}
+
+func TestGetQualityOptionsFailsWhenCapabilityUnavailable(t *testing.T) {
+	fixture := newServiceFixture(t)
+	service := NewService(Options{
+		Store: fixture.store,
+		Clients: func() (Clients, error) {
+			return Clients{Peer: fixture.peer, Links: fixture.links}, nil
+		},
+		Capability: func(ctx context.Context) (quality.ControllerCapability, error) {
+			return quality.ControllerCapability{}, errors.New("显示查询失败")
+		},
+	})
+
+	_, err := service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "读取本机显示能力失败")
+}
+
+func TestRestorePresetWithoutRelayMonitorReturnsNoSession(t *testing.T) {
+	fixture := newServiceFixture(t)
+	service := NewService(Options{Store: fixture.store, Sessions: fixture.sessions})
+
+	assert.ErrorIs(t, service.RestorePreset(context.Background(), DeviceRequest{DeviceID: testDeviceID}), ErrNoActiveSession)
+}
