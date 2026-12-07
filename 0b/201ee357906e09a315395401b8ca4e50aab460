@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "0b201ee357906e09a315395401b8ca4e50aab460",
+ "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:049be467-8b75-46a1-ba6a-f4256dce05a3",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-windows-vm:C1:3813068754e3",
+   "coder:ci-windows-vm:C2:774b7b5bc67f",
+   "coder:ci-windows-vm:P1:314428a4a838",
+   "coder:ci-windows-vm:S1:82c09fccff85",
+   "coder:ci-windows-vm:T1:90efb5a8b973"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "6872eeb747aefa2649326d681987463c279196c2620da7456bb87b3a8d2c7311",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-8855154/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/ci-windows-vm/_review-pr-review-4-a1 && git diff --stat 0646026e6997bb54607aa41682b2d2ed826062dd..0b201ee357906e09a315395401b8ca4e50aab460 && git log --oneline 0646026e6997bb54607aa41682b2d2ed826062dd..0b201ee357906e09a315395401b8ca4e50aab460",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/ci-windows-vm/_review-pr-review-4-a1 && git diff 0646026e6997bb54607aa41682b2d2ed826062dd..0b201ee357906e09a315395401b8ca4e50aab460 -- .github apps docs go.work.sum packages/core/go.mod test_cases",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/ci-windows-vm/_review-pr-review-4-a1 && (make ci-local > /tmp/ci-local-review4.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-review4.log)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/ci-windows-vm/_review-pr-review-4-a1 && python3 -m unittest -v verify_probe/test_probe_pr.py 2>&1 | tail -4",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/decisions.md",
+   "line": 197,
+   "description": "PR 自己的决定记录写明，合并前必须由项目负责人确认仓库可见性和自托管 runner 的防护设置（私有仓库、Require approval for all outside collaborators、runner 组三选一），并把确认结果记入第 28 条。头提交 0b201ee 里这条仍是\"待项目负责人确认\"，没有任何确认记录。runner 以管理员或 LocalSystem 身份运行，属于权限扩张。按 AGENTS.md 第 7 节和第 0 节的合并条件，这项必须由负责人确认，确认前只能发起 PR，不能合并。",
+   "evidence": "docs/decisions.md 第 28 条原文：'**待项目负责人确认**：合并前确认仓库可见性（公开或私有）与上述设置已生效……确认结果记入本条。'；docs/modules/core/ciworkflow.md 原文：'合并前由项目负责人确认仓库可见性与上表设置已生效，结果记入 docs/decisions.md 第 28 条；未确认前不得注册自托管 runner。'。同时验收项要求 PR 的构建 (desklink-win) 在自托管 runner 上运行，这意味着 runner 已经注册，与文档要求的顺序相反。本机 gh 命令被拒绝执行，仓库可见性和 PR 检查结果都无法查询，状态为未确认。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/elevation_step_test.go",
+   "line": 74,
+   "description": "elevation_step_test.go 没有构建标签，也没有判断 runtime.GOOS，所以 build job 在 Windows 上对 packages/core 跑 go test ./... 时也会执行它。测试会把 PATH 改写成冒号分隔的 POSIX 形式（binDir + \":/usr/bin:/bin\"），还会把 SYSTEMROOT 改成临时目录，再用带 #!/bin/sh 头的文本文件冒充 whoami.exe。这些写法在 Windows 的 Git Bash 下能不能正常工作，本机无法验证。如果不能，验收项\"构建 (desklink-win) 通过\"会失败。",
+   "evidence": "在 packages/core/ciworkflow/ 下检索 go:build|runtime\\.GOOS|Skip，没有命中构建标签或平台判断，只命中一个测试函数名。elevation_step_test.go 中有 command.Env = []string{\"PATH=\" + binDir + \":/usr/bin:/bin\", \"SYSTEMROOT=\" + systemRoot}。本地 make ci-local 只在 Windows 下做了交叉 go vet，没有实际运行这些测试。远端检查结果无法用 gh 查询，状态为未确认。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 149,
+   "description": "提权核验用的是 whoami | grep -Eq，同时 shell 开启了 pipefail。grep -q 匹配到第一行就退出，如果 whoami 之后还在继续输出，会收到 SIGPIPE 并返回非零，pipefail 会让整条管道失败，已提权的机器也会被判为 [NG]。另外正则 S-1-16-(12288|16384) 没有右侧词边界，S-1-16-122880 这类前缀相同的字符串会被误判为通过。真实 Windows 上 whoami /groups 的输出很少，完整性级别那一行也靠近末尾，所以实际触发的概率低。建议改为先把 whoami 的输出存进变量再 grep，并在正则末尾加 \\b 或 ($|[^0-9])。",
+   "evidence": "python3 -m unittest -v verify_probe/test_probe_pr.py 的结果：test_high_integrity_with_large_trailing_output FAIL（AssertionError: 1 != 0 : grep -q 提前退出后 whoami 收到 SIGPIPE，pipefail 使已提权也判为未提权）；test_sid_prefix_lookalike_is_not_accepted FAIL（AssertionError: 0 == 0 : S-1-16-122880 不是 High 完整性级别）。另外 3 项通过：High 完整性通过、Medium 完整性失败、fork 回退时仍要求提权。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 24,
+   "description": "runner 的配置要求表只列了服务账户和标签，缺少一个前提：Git for Windows 的 bash 必须在 runner 服务账户的 PATH 中。build job 设置了 defaults.run.shell: bash，而以 LocalSystem 运行时 PATH 可能不包含 Git 的 bin 目录；机器装了 WSL 时，还可能先找到 System32\\bash.exe。",
+   "evidence": "verify.yml 的 build job 设置了 defaults: run: shell: bash；ciworkflow.md 的配置要求表只有服务登录账户、标签、修改账户后三项。"
+  }
+ ],
+ "created_at": "2026-12-07T12:59:57Z"
+}
