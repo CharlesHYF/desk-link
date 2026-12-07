@@ -19,7 +19,11 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
+
+// 编译期核验假客户端完整实现 ConnectionServiceClient，接口新增方法时在此处报错。
+var _ desklinkv1connect.ConnectionServiceClient = (*fakeClient)(nil)
 
 // testWait 是等待异步结果的上限，只在测试失败时才会耗尽。
 const testWait = 2 * time.Second
