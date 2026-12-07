@@ -367,6 +367,50 @@ func TestEndHandlerNotCalledWhenSameDeviceReplacesSession(t *testing.T) {
 	assert.Empty(t, recorder.getSessions())
 }
 
+func TestReplaceHandlerReceivesReplacedAndOpenedSession(t *testing.T) {
+	manager, _ := newClockedManager()
+	replacedSessions := []Session{}
+	openedSessions := []Session{}
+
+	manager.SetReplaceHandler(func(replaced Session, opened Session) {
+		replacedSessions = append(replacedSessions, replaced)
+		openedSessions = append(openedSessions, opened)
+
+		_, hasActive := manager.GetActive()
+		assert.True(t, hasActive, "替换处理函数在锁外执行")
+	})
+
+	first, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.True(t, manager.MarkPairingRevocable(first.ID))
+
+	assert.Empty(t, replacedSessions, "首次创建会话没有被替换的会话")
+
+	second, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.Len(t, replacedSessions, 1)
+	assert.Equal(t, first.ID, replacedSessions[0].ID)
+	assert.True(t, replacedSessions[0].IsPairingRevocable)
+	assert.Equal(t, second.ID, openedSessions[0].ID)
+}
+
+func TestReplaceHandlerNotCalledWhenOpenIsRejected(t *testing.T) {
+	manager, _ := newClockedManager()
+	callCount := 0
+
+	manager.SetReplaceHandler(func(Session, Session) {
+		callCount++
+	})
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	_, err = manager.Open("client-2", "other-mac", "100.64.0.2")
+
+	require.ErrorIs(t, err, ErrSessionActive)
+	assert.Zero(t, callCount)
+}
+
 func TestEndHandlerRunsOutsideLock(t *testing.T) {
 	manager, _ := newClockedManager()
 	callCount := 0

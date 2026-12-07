@@ -527,6 +527,22 @@ func findIPv4Address(status tailnet.NodeStatus) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
+// HandleSessionReplaced 在同设备重连替换旧会话时，把旧连接码会话新增的配对并入新会话，由新会话结束时取消。
+func (stream *hostStream) HandleSessionReplaced(replacedSession session.Session, openedSession session.Session) {
+	stream.mutex.Lock()
+	tracker := stream.pairings
+	stream.mutex.Unlock()
+
+	if tracker == nil {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), closeStreamTimeout)
+	defer cancel()
+
+	tracker.transferSessionPairings(ctx, replacedSession, openedSession.ID)
+}
+
 // HandleSessionEnd 在会话结束后请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该会话新增的配对，失败只记录日志。
 // 同账号会话保留配对，连接码会话取消配对后必须重新经 RequestSession 校验并配对才能再次串流。
 func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
@@ -570,13 +586,14 @@ func (stream *hostStream) unpairSessionClient(client SunshineAPI, endedSession s
 	ctx, cancel := context.WithTimeout(context.Background(), closeStreamTimeout)
 	defer cancel()
 
-	pairedUUIDs := tracker.takeSessionPairings(ctx, endedSession.ID, strings.TrimSpace(endedSession.ClientName))
+	pairedUUIDs, carriedUUIDs := tracker.takeSessionPairings(ctx, endedSession.ID, strings.TrimSpace(endedSession.ClientName))
+	revokedUUIDs := carriedUUIDs
 
-	if !endedSession.IsPairingRevocable {
-		return
+	if endedSession.IsPairingRevocable {
+		revokedUUIDs = append(revokedUUIDs, pairedUUIDs...)
 	}
 
-	for _, pairedUUID := range pairedUUIDs {
+	for _, pairedUUID := range revokedUUIDs {
 		if err := client.UnpairClient(ctx, pairedUUID); err != nil {
 			stream.logger.Warn("取消客户端配对失败", "sessionID", endedSession.ID, "error", err)
 

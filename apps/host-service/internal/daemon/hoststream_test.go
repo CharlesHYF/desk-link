@@ -91,6 +91,7 @@ type fakeSunshineAPI struct {
 	unpairedUUIDs     []string
 	unpairAllCount    int
 	listClientsError  error
+	pendingPairingID  string
 }
 
 func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
@@ -143,7 +144,21 @@ func (api *fakeSunshineAPI) ListPendingPairings(_ context.Context) ([]sunshine.P
 		return nil, nil
 	}
 
-	return []sunshine.PendingPairing{{PairingID: "pair-1", Name: "Control Mac"}}, nil
+	pairingID := api.pendingPairingID
+
+	if pairingID == "" {
+		pairingID = "pair-1"
+	}
+
+	return []sunshine.PendingPairing{{PairingID: pairingID, Name: "Control Mac"}}, nil
+}
+
+// setPendingPairingID 设置之后查询返回的待配对请求编号，默认为 pair-1。
+func (api *fakeSunshineAPI) setPendingPairingID(pairingID string) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.pendingPairingID = pairingID
 }
 
 func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.SubmitPinRequest) error {
@@ -154,6 +169,14 @@ func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.Submit
 	api.pairedClients = append(api.pairedClients, api.pairedAfterSubmit...)
 
 	return nil
+}
+
+// setPairedAfterSubmit 替换 SubmitPin 成功后新增的已配对客户端。
+func (api *fakeSunshineAPI) setPairedAfterSubmit(pairedClients []sunshine.PairedClient) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.pairedAfterSubmit = pairedClients
 }
 
 func (api *fakeSunshineAPI) CloseApp(_ context.Context) error {

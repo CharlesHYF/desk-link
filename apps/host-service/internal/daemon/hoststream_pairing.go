@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 )
 
@@ -30,6 +31,8 @@ type sessionPairingTracker struct {
 
 	mutex   sync.Mutex
 	records map[string]*sessionPairingRecord
+	// carried 是被同设备重连替换的旧连接码会话遗留的配对编号，按新会话编号保存，新会话结束时一并取消。
+	carried map[string][]string
 }
 
 var _ remoteapi.PairingSubmitter = (*sessionPairingTracker)(nil)
@@ -41,6 +44,7 @@ func newSessionPairingTracker(logger *slog.Logger, stream *hostStream, inner rem
 		inner:   inner,
 		stream:  stream,
 		records: make(map[string]*sessionPairingRecord),
+		carried: make(map[string][]string),
 	}
 }
 
@@ -134,22 +138,24 @@ func (tracker *sessionPairingTracker) appendNewPairings(record *sessionPairingRe
 	}
 }
 
-// takeSessionPairings 移除并返回该会话需要取消的配对编号。
+// takeSessionPairings 移除并返回该会话需要取消的配对编号，第一个返回值为本会话新增的配对，第二个为旧会话遗留的配对。
 // 会话结束时再查询一次列表，补记提交 PIN 时 Sunshine 尚未写入的同名新增配对。
-func (tracker *sessionPairingTracker) takeSessionPairings(ctx context.Context, endedSessionID string, clientName string) []string {
+func (tracker *sessionPairingTracker) takeSessionPairings(ctx context.Context, endedSessionID string, clientName string) ([]string, []string) {
 	tracker.mutex.Lock()
 	record := tracker.records[endedSessionID]
+	carriedUUIDs := tracker.carried[endedSessionID]
 	delete(tracker.records, endedSessionID)
+	delete(tracker.carried, endedSessionID)
 	tracker.mutex.Unlock()
 
 	if record == nil {
-		return nil
+		return nil, carriedUUIDs
 	}
 
 	if record.baselineUUIDs == nil {
 		tracker.logger.Warn("缺少提交配对 PIN 前的已配对客户端记录，无法取消配对", "sessionID", endedSessionID)
 
-		return nil
+		return nil, carriedUUIDs
 	}
 
 	pairedClients, err := tracker.listPairedClients(ctx)
@@ -157,12 +163,39 @@ func (tracker *sessionPairingTracker) takeSessionPairings(ctx context.Context, e
 	if err != nil {
 		tracker.logger.Warn("查询已配对客户端失败，只取消已记录的配对", "sessionID", endedSessionID, "error", err)
 
-		return record.pairedUUIDs
+		return record.pairedUUIDs, carriedUUIDs
 	}
 
 	tracker.appendNewPairings(record, pairedClients, clientName)
 
-	return record.pairedUUIDs
+	return record.pairedUUIDs, carriedUUIDs
+}
+
+// transferSessionPairings 在同设备重连替换旧会话时，把旧连接码会话新增的配对并入新会话，旧会话不再有结束回调。
+// 旧会话是同账号会话时只清理记录，同账号配对需要保留。
+func (tracker *sessionPairingTracker) transferSessionPairings(ctx context.Context, replacedSession session.Session, openedSessionID string) {
+	pairedUUIDs, carriedUUIDs := tracker.takeSessionPairings(ctx, replacedSession.ID, strings.TrimSpace(replacedSession.ClientName))
+
+	if !replacedSession.IsPairingRevocable {
+		return
+	}
+
+	transferredUUIDs := append(carriedUUIDs, pairedUUIDs...)
+
+	if len(transferredUUIDs) == 0 {
+		return
+	}
+
+	tracker.mutex.Lock()
+	defer tracker.mutex.Unlock()
+
+	for _, transferredUUID := range transferredUUIDs {
+		if containsUUID(tracker.carried[openedSessionID], transferredUUID) {
+			continue
+		}
+
+		tracker.carried[openedSessionID] = append(tracker.carried[openedSessionID], transferredUUID)
+	}
 }
 
 // listPairedClients 查询 Sunshine 当前的已配对客户端。

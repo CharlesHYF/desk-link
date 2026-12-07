@@ -72,6 +72,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 	if stream.isEnabled() {
 		sessions.SetEndHandler(stream.HandleSessionEnd)
+		sessions.SetReplaceHandler(stream.HandleSessionReplaced)
 	}
 
 	var waitGroup sync.WaitGroup
