@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "1a582278b9d40a4aba1ac7cad1e9fac273674107",
+ "base_sha": "f720d32bbc94dc5997daa83a5ae588a95bb292a2",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f79edfad-94de-4648-b153-854feb1713f5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R1-1:1a582278b9d4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "3990814424506bce047421947f9d95932611e44a08ccc4eef53eece6a8bbc29b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1559920130/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop && go test -race -count=1 ./internal/deskservice/... ./internal/streaming/... ./internal/connector/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1d08e567c8b8fb19e4de3f9dc5e481493003fa0fe1fd294b4eb5094ff2b36220",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2713828084/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "66ef2fb09f6745c48b408ef75507b82256c51ae959478a8262f253ceac57d248",
+   "output_tail": "        \tError:      \tCondition never satisfied\n        \tTest:       \tTestWatchSessionEnablesSwitchDisplayAndRemovesAfterCancel\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/streaming\t2.492s\nFAIL\n\nold_run_connect_detected=True\nmissing_registration_detected=True"
+  },
+  {
+   "cmd": "grep -n WithQuality apps/desktop/internal/deskservice/connect.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c4681e97fdfff407eed4353486834789565ba3d0296d9a97f0257fc3041c7a15",
+   "output_tail": "242:\treturn plan, []connector.ConnectOption{connector.WithQuality(plan.Selection, plan.DisplayID)}"
+  },
+  {
+   "cmd": "grep -rn '\\.Watch(' apps/desktop/internal/streaming/service.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5f00eec0ac0a326aa8564e32f41443f1098134ae3c95df4f525c1842c6fbfb40",
+   "output_tail": "apps/desktop/internal/streaming/service.go:653:\tservice.relay.Watch(ctx, WatchParams{"
+  },
+  {
+   "cmd": "grep -n \"Quality: streamingService\" apps/desktop/cmd/desklink/main.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3f36f4231d6816bb6c1d0dd3ed4576f08e8de505f9fd4da5d9148e0912ef8c38",
+   "output_tail": "74:\t\tQuality: streamingService,"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect_test.go",
+   "line": 845,
+   "description": "新增的 TestConnectDeviceStartsSessionWatch 与 TestConnectDeviceQualityBuildFailureStillConnects 用裸 `<-fakeQuality.watchStarted` 等待 WatchSession 启动，没有超时。实现一旦退化（不启动 WatchSession），测试会卡到整个包超时（go test 默认 10 分钟），而不是单条失败，还会掩盖同包其他测试结果。建议改成带 testWait 的 select。",
+   "evidence": "python3 verify_probe/test_probe_verify.py 的第一版（connect.go 换回 f720d32 版本，同时跑三个新测试）：-timeout 60s 后 panic，栈停在 runConnect -> active.Wait，退出码 1 后才结束，没有逐条断言失败输出"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 49,
+   "description": "deskService 的创建移到 streamingService 之后，原来 bridge 与 deskService 之间的空行一起被删掉了。现在 `bridge := &appBridge{}` 和 `qualityStore, err := streaming.NewStore(...)` 紧挨着，没有空行分组，可读性下降，行为不变。",
+   "evidence": "git diff f720d32..1a58227 -- apps/desktop/cmd/desklink/main.go，第 47-55 行"
+  }
+ ],
+ "created_at": "2026-12-07T16:44:37Z"
+}
