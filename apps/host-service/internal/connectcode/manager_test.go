@@ -558,6 +558,29 @@ func TestSettingsPersistAcrossRestart(t *testing.T) {
 	require.NoError(t, restarted.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil))
 }
 
+func TestClearedPasswordStaysClearedAfterRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), SettingsFileName)
+	manager, _ := newTestManager(t, Options{SettingsPath: path})
+	require.NoError(t, manager.SetFixedPassword(validPassword))
+	require.NoError(t, manager.ClearFixedPassword())
+
+	restarted, _ := newTestManager(t, Options{SettingsPath: path})
+
+	assert.False(t, restarted.GetInfo().HasFixedPassword)
+	require.ErrorIs(t, restarted.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil), remoteapi.ErrCredentialRejected)
+}
+
+func TestClearPasswordSaveFailureKeepsPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), SettingsFileName)
+	manager, _ := newTestManager(t, Options{SettingsPath: path})
+	require.NoError(t, manager.SetFixedPassword(validPassword))
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.Mkdir(path, 0o700))
+
+	require.Error(t, manager.ClearFixedPassword())
+	assert.True(t, manager.GetInfo().HasFixedPassword)
+}
+
 func TestCorruptSettingsFileReturnsError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), SettingsFileName)
 	require.NoError(t, os.WriteFile(path, []byte("{broken"), 0o600))
