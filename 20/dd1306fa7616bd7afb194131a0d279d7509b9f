@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "20dd1306fa7616bd7afb194131a0d279d7509b9f",
+ "base_sha": "851c68d38f135cba5f3237fe08e045922e9f39e1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:288e2e12-c127-4dc5-8b9c-1c8bd00cfe95",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:m1-integration:R1-1:9fdaeea2748a",
+   "coder:m1-integration:R1-2:5d771ba28b4e",
+   "coder:m1-integration:R1-3:19db487e6a6e",
+   "coder:m1-integration:R2-1:e6634150c9e8",
+   "coder:m1-integration:R3-1:8eb28dffe656",
+   "coder:m1-integration:R3-2:876bc20c7f58",
+   "coder:m1-integration:S1-1:0e7389d59e77",
+   "coder:m1-integration:S2-1:efd1c53ca710",
+   "coder:m1-integration:T1:52d3a96c6c7d",
+   "coder:m1-integration:T2:be855627f9f9",
+   "coder:m1-integration:T3:87abf1908375",
+   "coder:m1-integration:T4:136f7a11f8a8",
+   "coder:m1-integration:T5:0e0c57aef23a",
+   "coder:m1-integration:T6:be13a1114ba4",
+   "coder:m1-integration:W1-1:dcd07db1bdf2",
+   "coder:m1-integration:W2-1:2d9833b69d98"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "42cbb98c9eccf6a5a0565e16513d2819fe6bb8d1dda5d09a185165700e9cf658",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214315043/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f5471ff06c41125d5b00711b89d6729f871c0971d298f04faad81992372a19f2",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-203122935/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "028f23b8aa479af29b80890f6a5d90f572e0183f19795e742eff5fcec90fd57f",
+   "output_tail": "test_build_macos_app_bundles_full_apps (__main__.BuildMacOSAppProbe.test_build_macos_app_bundles_full_apps) ... ok\ntest_service_mode_restart_cycle (__main__.ServiceModeRestartProbe.test_service_mode_restart_cycle) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 13.294s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 186,
+   "description": "Windows 服务模式能否真正生效仍未确认。desk-link 写的配置路径通过 desk-link-sunshine 的启动参数交给 sunshinesvc.exe，但 sunshinesvc.exe 是否把这个参数转交给 sunshine.exe 没有查证。bundle 工具把 sunshinesvc.exe 从 tools 下额外放到 sunshine 目录根，之后它能否找到同目录的 sunshine.exe 也没有查证。只要有一项不成立，desk-link 写入的端口、凭据和只监听回环地址的设置都不会生效。",
+   "evidence": "docs/notes.md 的 T4 调查记录写明\"未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe\"，decisions.md 第 29 条的影响段也列为待实测。作者已如实记录，并给出确认方法：真机执行 sc start 后用 wmic 查看 sunshine.exe 的实际命令行。不属于代码错误，但上线前必须在真机核验。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/macdeploy.go",
+   "line": 27,
+   "description": "SunshineExecutableName = \"sunshine\" 是推测值，没有用上游 DMG 核实。约定名不存在时会改读 Info.plist 的 CFBundleExecutable，部署和 desk-link 定位共用同一个解析函数，所以功能上不受影响。但 Sunshine.app 整包复制后签名、公证与 Gatekeeper 的表现也还没有在真机验证。",
+   "evidence": "docs/notes.md 写明\"暂定值...来源是对上游构建目标名的推测，不是查证结果\"。ResolveSunshineExecutable 的回退由 sunshine_executable_test.go 覆盖；options_test.go 的 TestResolveSunshineLaunchSharesExecutableResolutionWithDeploy 也覆盖了共用解析。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/revocable_pairings.go",
+   "line": 219,
+   "description": "renameWithRetry 在所有平台上对任何改名错误都持锁重试最多 2 秒，没有限定为 Windows 的共享冲突或拒绝访问错误。目标目录不存在、权限不足这类永久性错误也会在持有 store 锁的情况下空等 2 秒。另外，这项修复属于 W2-1 的 Windows CI 修复，不在 M1 集成任务说明的 1-6 条范围内。",
+   "evidence": "代码为 `err := os.Rename(...); if err == nil || time.Now().After(deadline) { return err }`，没有判断错误类型；调用方 saveLocked 在 store.mutex 锁内执行。"
+  },
+  {
+   "severity": "minor",
+   "file": "scripts/build-macos-app.sh",
+   "line": 57,
+   "description": "sanitize_version 保留字母和连字符，开发构建会把 CFBundleVersion 写成 0.0.0-dev，git describe 的结果还可能写成类似 1.2-3-gabc-dirty 的值。CFBundleVersion 按 Apple 约定应为点分整数。plutil -lint 能通过，但正式签名分发或系统比较版本时可能出问题。",
+   "evidence": "`cleaned=\"$(printf '%s' \"${cleaned}\" | tr -cd '0-9A-Za-z.-')\"` 的结果同时写入 CFBundleShortVersionString 和 CFBundleVersion。"
+  }
+ ],
+ "created_at": "2026-12-07T18:53:50Z"
+}
