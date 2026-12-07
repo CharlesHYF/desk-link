@@ -1,7 +1,7 @@
 /**
  * 每台设备的画质可选项、默认档位、中继降档提示与恢复按钮状态，以及对应的读取、保存和订阅动作
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { reactive, watch } from "vue";
 
@@ -162,6 +162,13 @@ export async function saveQualitySelection(deviceId: string, selection: QualityS
 		codec: selection.codec,
 		isHdr: selection.isHdr,
 	}));
+
+	const deviceState = getDeviceQuality(deviceId);
+
+	// 直连下保存成功时会话已按新档位串流，原恢复目标失效。
+	if (deviceState.errorMessage === "" && deviceState.options?.isRelay === false) {
+		ensureDeviceState(deviceId).restorePreset = "";
+	}
 }
 
 /**

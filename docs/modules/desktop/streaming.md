@@ -60,7 +60,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 | --- | --- | --- | --- |
 | `GetQualityOptions(ctx, QualityOptionsRequest)` | `{deviceId, displayId, isPrivacyMode}` | `QualityOptionsResponse` | 读取被控端能力并计算；同一设备首次调用时开始订阅 `WatchPeerHostInfo` |
 | `StopWatchingHostInfo(DeviceRequest)` | `{deviceId}` | error | 取消该设备订阅，没有订阅时也成功 |
-| `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果 |
+| `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果，有活动会话时按新档位重新串流 |
 | `GetDefaultPreset()` | 无 | string | 默认档位，没有保存时为 balanced |
 | `SetDefaultPreset(DefaultPresetRequest)` | `{preset}` | error | 只接受 hd、balanced、smooth，其他返回"不支持的档位" |
 | `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时调用 `SwitchPeerDisplay`，把新显示器写入会话状态，当前档位按新显示器重算且结果变化时重新串流，后续恢复原档位也按新显示器计算；没有会话时只记住该设备选中的显示器，不写入档位；没有会话时选择 `virtual-privacy` 只记住并按防窥虚拟显示器计算，有会话时选择 `virtual-privacy` 返回错误"会话中无法切换到虚拟显示器，请使用防窥开关"，不调用接口、不改会话状态、不重新串流 |
@@ -169,7 +169,8 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 - `GetPeerHostInfo`、`WatchPeerHostInfo`、`SwitchPeerDisplay` 属于 `ConnectionService`，`ListPeerLinks` 属于 `LocalService`，所以 `Clients` 同时持有两个客户端；每次调用都重新读取发现文件，令牌变化后无需重启，代价是每次多读一个小文件。
 - `Connector.Connect` 用可变参数选项 `WithQuality` 保持原签名兼容；`deskservice` 经 `SessionQuality` 接口调用 `streaming`，避免两个包互相引用造成循环依赖；`BuildConnectQuality` 失败时不带画质参数连接并记录日志。画质串流通过 `QualityRunner` 可选接口，不改动 `MoonlightRunner`。
 - 订阅断开后不自动重连，下次 `GetQualityOptions` 会重新订阅；被控端离线时界面本来就会重新读取。
-- 保存画质选择时，如果该设备有活动会话，不自动重新串流，新选择在下次连接时经 `BuildConnectQuality` 生效。
+- 保存画质选择时，如果该设备有活动会话，`SaveQualitySelection` 经 `applySelectionToSession` 立即按新档位 `Restream`：直连下结果与会话当前选择不同才重新串流，成功后清除降档标记；中继期间只把新选择记为恢复目标（`PreviousSelection`）并保持流畅档，不升档；重新串流失败时返回"按新档位重新串流失败"错误，`quality.json` 已保存，新选择在下次连接时经 `BuildConnectQuality` 生效；没有会话时只保存，同样下次连接生效。
+- `buildResponse` 有活动会话且会话选择的档位不为空时，请求档位取会话实际使用的档位，没有会话时取已保存设置；因此 `GetQualityOptions`、`SaveQualitySelection`、`SwitchDisplay` 与 `quality:options` 推送在会话中显示实际档位，中继降档后恢复直连也不会回显已保存的原档位。
 - `RelayMonitor` 的计时器可注入，测试用假时钟逐次触发；默认 2 秒。
 - 读取链路失败时 `GetQualityOptions` 与发起连接都按直连处理，避免链路查询异常让画质页不可用；会话中本周期跳过。
 

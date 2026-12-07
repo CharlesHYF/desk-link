@@ -943,3 +943,200 @@ func TestWatchSessionMarksRelayDowngradeSoRestorePresetWorks(t *testing.T) {
 
 	assert.ErrorIs(t, err, ErrStillRelay, "会话已登记，恢复档位能找到会话并按链路判定")
 }
+
+// registerSession 登记一个使用假会话的活动会话并返回该假会话。
+func registerSession(fixture *serviceFixture, state SessionState) *fakeSession {
+	session := &fakeSession{}
+	state.Session = session
+	state.DisplayID = "display-1"
+	fixture.sessions.Set(testDeviceID, state)
+
+	return session
+}
+
+func TestSaveQualitySelectionDuringSessionRestreams(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := registerSession(fixture, SessionState{Selection: quality.Selection{Preset: quality.PresetBalanced}})
+
+	response, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "smooth"})
+
+	require.NoError(t, err)
+
+	selections := session.getSelections()
+
+	require.Len(t, selections, 1)
+	assert.Equal(t, quality.PresetSmooth, selections[0].Preset)
+	assert.Equal(t, "smooth", response.Selection.Preset)
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, quality.PresetSmooth, state.Selection.Preset)
+	assert.False(t, state.IsDowngraded)
+	assert.Equal(t, quality.Selection{}, state.PreviousSelection)
+	assert.Equal(t, "smooth", fixture.store.GetDevice(testDeviceID).Preset)
+}
+
+func TestSaveQualitySelectionDuringSessionSkipsRestreamWhenUnchanged(t *testing.T) {
+	fixture := newServiceFixture(t)
+	result, err := fixture.service.resolver.Resolve(context.Background(), ResolveParams{
+		DeviceID:  testDeviceID,
+		DisplayID: "display-1",
+		Selection: quality.Selection{Preset: quality.PresetSmooth},
+	})
+	require.NoError(t, err)
+
+	session := registerSession(fixture, SessionState{Selection: result.Options.Selection})
+
+	_, err = fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "smooth"})
+
+	require.NoError(t, err)
+	assert.Empty(t, session.getSelections())
+}
+
+func TestGetQualityOptionsReturnsSessionSelectionInsteadOfSaved(t *testing.T) {
+	fixture := newServiceFixture(t)
+	registerSession(fixture, SessionState{Selection: quality.Selection{Preset: quality.PresetBalanced}})
+	require.NoError(t, fixture.store.SaveDevice(testDeviceID, DeviceSetting{Preset: "hd"}))
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.Equal(t, "balanced", response.Selection.Preset)
+
+	fixture.sessions.Remove(testDeviceID)
+
+	response, err = fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.Equal(t, "hd", response.Selection.Preset, "会话结束后回到已保存设置")
+}
+
+func TestGetQualityOptionsReturnsDowngradedSessionSelectionAfterDirectRestored(t *testing.T) {
+	fixture := newServiceFixture(t)
+	registerSession(fixture, SessionState{
+		Selection:         smoothSelection(),
+		IsDowngraded:      true,
+		PreviousSelection: hdSelection(),
+	})
+	require.NoError(t, fixture.store.SaveDevice(testDeviceID, DeviceSetting{Preset: "hd"}))
+
+	response, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID})
+
+	require.NoError(t, err)
+	assert.False(t, response.IsRelay)
+	assert.Equal(t, "smooth", response.Selection.Preset)
+}
+
+func TestSaveQualitySelectionDuringRelayUpdatesRestoreTarget(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_RELAY)
+
+	relayResult, err := fixture.service.resolver.Resolve(context.Background(), ResolveParams{
+		DeviceID:  testDeviceID,
+		DisplayID: "display-1",
+		Selection: quality.Selection{Preset: quality.PresetHD},
+		IsRelay:   true,
+	})
+	require.NoError(t, err)
+
+	session := registerSession(fixture, SessionState{
+		Selection:         relayResult.Options.Selection,
+		IsDowngraded:      true,
+		PreviousSelection: quality.Selection{Preset: quality.PresetBalanced},
+	})
+
+	response, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "hd"})
+
+	require.NoError(t, err)
+	assert.True(t, response.IsRelay)
+	assert.Empty(t, session.getSelections(), "中继期间保存不升档")
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, quality.PresetHD, state.PreviousSelection.Preset)
+	assert.True(t, state.IsDowngraded)
+	assert.Equal(t, quality.PresetSmooth, state.Selection.Preset)
+
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_DIRECT)
+	require.NoError(t, fixture.service.RestorePreset(context.Background(), DeviceRequest{DeviceID: testDeviceID}))
+
+	selections := session.getSelections()
+
+	require.Len(t, selections, 1)
+	assert.Equal(t, quality.PresetHD, selections[0].Preset)
+}
+
+func TestSaveQualitySelectionDuringRelayWithSmoothClearsDowngrade(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_RELAY)
+
+	relayResult, err := fixture.service.resolver.Resolve(context.Background(), ResolveParams{
+		DeviceID:  testDeviceID,
+		DisplayID: "display-1",
+		Selection: quality.Selection{Preset: quality.PresetSmooth},
+		IsRelay:   true,
+	})
+	require.NoError(t, err)
+
+	session := registerSession(fixture, SessionState{
+		Selection:         relayResult.Options.Selection,
+		IsDowngraded:      true,
+		PreviousSelection: hdSelection(),
+	})
+
+	_, err = fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "smooth"})
+
+	require.NoError(t, err)
+	assert.Empty(t, session.getSelections())
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	assert.False(t, state.IsDowngraded)
+	assert.Equal(t, quality.PresetSmooth, state.PreviousSelection.Preset)
+}
+
+func TestSaveQualitySelectionReturnsErrorWhenRestreamFails(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := registerSession(fixture, SessionState{Selection: quality.Selection{Preset: quality.PresetBalanced}})
+	session.err = errors.New("串流进程已退出")
+
+	_, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "smooth"})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "按新档位重新串流失败")
+	assert.ErrorIs(t, err, session.err)
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, quality.PresetBalanced, state.Selection.Preset)
+	assert.Equal(t, "smooth", fixture.store.GetDevice(testDeviceID).Preset)
+}
+
+func TestSaveQualitySelectionWithoutSessionDoesNotRestream(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	response, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "smooth"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "smooth", response.Selection.Preset)
+
+	_, isFound := fixture.sessions.Get(testDeviceID)
+
+	assert.False(t, isFound)
+}
+
+func TestSaveQualitySelectionWithNilSessionOnlySaves(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.sessions.Set(testDeviceID, SessionState{Selection: quality.Selection{Preset: quality.PresetBalanced}})
+
+	_, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "smooth"})
+
+	require.NoError(t, err)
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	assert.Equal(t, quality.PresetBalanced, state.Selection.Preset)
+}
