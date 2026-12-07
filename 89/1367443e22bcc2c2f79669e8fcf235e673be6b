@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "891367443e22bcc2c2f79669e8fcf235e673be6b",
+ "base_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:f9a6f3db-42c1-4da8-a486-c25f79026262",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P1:891367443e22",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c2239e88d3928564e9d258d43ce6aaeababffa6ddb85dd1ceabd03b0b1145ed1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2628070636/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git log --oneline d9be2b4..HEAD; git diff d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c..891367443e22bcc2c2f79669e8fcf235e673be6b --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "54c5fc43480eb79b8511dda135250bbd0f380a3805c9e571db13a8d35fc57a85",
+   "output_tail": " packages/proto/gen/go/desklink/v1/connection.pb.go |  74 ++++-\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  32 +-\n .../connect_code_page_prototype_test_cases.md      |  15 +\n .../regression/lan_forwarding_policy_test_cases.md |  34 ++\n .../host-service/unit/connect_code_test_cases.md   |  24 ++\n test_cases/stress/README.md                        |   3 +\n test_cases/stress/report.md                        |   1 +\n 49 files changed, 2908 insertions(+), 116 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/verify_p1_ci_local.log 2>&1; echo \"exit=$?\" >> /tmp/verify_p1_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git diff d9be2b4..HEAD -- apps/desktop/frontend/src docs packages/proto/desklink test_cases",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c873dcead60e0ff01851be7a07a845e673fb554d1367a5ab90873a8657ad30a3",
+   "output_tail": "index ee112a8..d0bf52c 100644\n--- a/test_cases/stress/report.md\n+++ b/test_cases/stress/report.md\n@@ -25,3 +25,4 @@\n 2. 回环网络没有 tailnet 加密与中继开销，数值只说明服务端处理本身不是瓶颈，不能当作跨网络延迟。\n 3. 错误连接码场景只来自同一个来源 IP，会很快进入 5 分钟锁定并返回 429，没有覆盖全局 20 次暂停；该规则由单元测试覆盖。固定密码连接的 argon2id 校验耗时只在 SetFixedPassword 中测到哈希成本，连接路径的校验成本相同量级，约 20 ms，由输错锁定规则限制频率。\n 4. 当前接口都是轻量的内存操作；剪贴板、文件、配对等后续实现的接口需要在落地时补压测场景。\n+5. 2026-12-07 新增局域网接口监听与 `ConnectDevice` 直连参数，没有重新运行 k6：局域网接口复用 tailnet 处理器，压测服务未开启局域网监听，场景与数据不变；需要实测局域网监听时给压测服务设置 `LANRemoteAPIAddress` 后复跑 `run.sh`。"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0, 'verify_probe'); import test_probe_verify as probe; probe.test_renamed_pairing_survives_code_session_end()\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "ad1520bc5bbe4d672b6da41f0bd629d4559da88b3313e0d21e04fe98b2facb4a",
+   "output_tail": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import sys; sys.path.insert(0, 'verify_probe'); import test_probe_verify as probe; probe.test_renamed_pairing_survives_code_session_end()\n                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-P1-verify-2-89136744/verify_probe/test_probe_verify.py\", line 76, in test_renamed_pairing_survives_code_session_end\n    assert result.returncode == 0, \"改名配对在连接码会话结束后没有被取消\"\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 改名配对在连接码会话结束后没有被取消"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 574,
+   "description": "连接码会话结束时，取消配对只认会话的 ClientName（来自 RequestSession），而 Sunshine 里的配对名取自 SubmitPairingPin 请求里的 client_name（apps/host-service/internal/remoteapi/session_service.go:97），两者之间没有任何校验。控制端只要用过一次临时码，就可以在 SubmitPairingPin 时换一个名字完成配对；会话结束后按 ClientName 找不到这个配对，配对就会一直保留。这次改动让 Sunshine 标准端口在 0.0.0.0 上转发，于是这台控制端之后可以绕开 RequestSession（临时码、锁定、本机确认）直接用 Moonlight 连接被控端。模块文档 docs/modules/host-service/connect-code.md:86 声称'连过一次的控制端在会话正常结束后不能绕过 RequestSession'，与实际行为不符。现有测试 TestCodeSessionEndUnpairsSessionClientOnly 只覆盖配对名与会话名相同的情况。修复方向：SubmitPairingPin 在连接码会话中强制使用会话的 ClientName，或者把本次会话实际配对的 Sunshine UUID 记录下来，会话结束时按 UUID 取消配对。",
+   "evidence": "探测 verify_probe/test_probe_verify.py 把 TestProbeRenamedPairingSurvivesCodeSessionEnd 临时写入 daemon 包并运行：用临时码开会话（ClientName=Control Mac），再用 ClientName=Renamed Attacker 调用 SubmitPairingPin，require.NoError 通过，说明请求被接受；随后 EndSession，结果是 '[]string(nil) does not contain \"uuid-renamed\"'，FAIL。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 270,
+   "description": "页面的 watch 只处理 failed 和 success 两种状态。如果连接被取消（status 变为 idle），或者在连接中途离开页面，页面会停在'连接中'且无法再次提交，因为 submit 在 phase === 'connecting' 时直接返回；页面上也没有取消按钮。连接中途离开再回到本页提交时，会收到'已有连接正在进行'。目前本页没有能触发 idle 的入口，所以不影响主流程。",
+   "evidence": "代码阅读：index.vue:270-294 只有 failed 和 success 两个分支；全仓只有 Devices/ConnectOverlay 调用 cancelConnect()（grep connect.status|cancelConnect）。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 49,
+   "description": "这次新增了对外的局域网接口监听（0.0.0.0:47980），并给 ConnectDevice 加了直连参数，但没有重新跑 k6，只写了'复用同一处理器'的说明。规范第 9 条要求新增或改动对外接口时提供压测报告。",
+   "evidence": "test_cases/stress/README.md:49 和 report.md 第 5 条明确写着'本次没有重新运行 k6'。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 1,
+   "description": "这个任务交付时有 5 个 commit（8c8ce1c..8913674），不符合'一个任务交付时整理为一个 commit'；需要在合并前整理成一个。",
+   "evidence": "git log --oneline d9be2b4..HEAD 输出 5 条 fix(connect-code) 提交。"
+  }
+ ],
+ "created_at": "2026-12-07T01:12:11Z"
+}
