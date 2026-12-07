@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-2",
+ "verified_sha": "876bc20c7f5810b4d8f8b3ddc6f8313750ad2ca5",
+ "base_sha": "4dc4ba90998afbb3b2d3ec495bf7958427b4aba9",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:70263bca-cedc-415a-9b7a-ac2b8fc9806c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:R3-2:876bc20c7f58",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "97c745daefe6fa3aa72f2a295692abb4db559311fd7401d2abe7fd7a08225714",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3304287258/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 4dc4ba90998afbb3b2d3ec495bf7958427b4aba9..876bc20c7f5810b4d8f8b3ddc6f8313750ad2ca5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4f3b6d43dba58c43839b926d968610176bf157d0c34244fb67d4dfe665c3b96e",
+   "output_tail": "+## 核验命令\n+| 编号 | 命令 | 期望 |\n+| --- | --- | --- |\n+| REG-001 | `grep -n 'SunshineBinary()` 存在' docs/modules/core/sunshine.md` | 无输出 |\n+| REG-002 | `grep -n 'sunshine 目录' docs/modules/host-service/overview.md` | 无输出 |\n+| REG-003 | `grep -n 'ErrSunshinePayloadMissing' docs/modules/host-service/overview.md` | 错误表所在行包含 `Contents/Resources/Sunshine.app` |\n+| REG-004 | `grep -n 'ResolveSunshineExecutable' docs/modules/core/sunshine.md` | 服务模式选择段落命中，且该行同时含 `CFBundleExecutable` |\n+| REG-005 | `go test ./apps/host-service/internal/daemon/... ./apps/host-service/internal/deploy/...` | 通过，证明未改代码行为 |"
+  },
+  {
+   "cmd": "grep -n 'SunshineBinary()` 存在' docs/modules/core/sunshine.md",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -n 'sunshine 目录' docs/modules/host-service/overview.md",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -n 'ErrSunshinePayloadMissing' docs/modules/host-service/overview.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8a1992690004353482c8c6a5d3371147d24e81560e5045fe7fa189a9f94269e4",
+   "output_tail": "95:2. 检查 `<应用包>/Contents/Resources/Sunshine.app`（目录）：缺失且未带 `--allow-missing-sunshine` 返回 `ErrSunshinePayloadMissing`；带该参数则记警告并跳过 Sunshine 的复制、plist 与加载。随后确认其 `Contents/MacOS/<macdeploy.SunshineExecutableName>` 存在；不存在时用 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 解析实际文件名并改用它生成 plist，仍找不到返回 `ErrSunshineExecutableMissing`。以上检查都放在停止旧服务之前，避免失败时已停掉正在运行的服务。\n113:| `ErrSunshinePayloadMissing` | 应用包缺少 `Contents/Resources/Sunshine.app`（不存在或不是目录）且未允许跳过 | 退出码 1，尚未停止旧服务 |"
+  },
+  {
+   "cmd": "grep -n 'ResolveSunshineExecutable' docs/modules/core/sunshine.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a753781086d92b2b9ed9f980086a6f0c152613bd813ea062bcc65739a37173a7",
+   "output_tail": "257:desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\\sunshine.exe` 时用 `NewWindowsServiceControl(\"desk-link-sunshine\")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。"
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/... ./apps/host-service/internal/deploy/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0b653c495366750acc65cbef9ffc4211b172b224cd2eeb6d82a7aeabd6378c89",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t(cached)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "772bf01b7896ec9a2564e26f1a7949a0dd211b6aa733a63690b14deae36341ef",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1514311578/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/sunshine_launch_docs_sync.md",
+   "line": 23,
+   "description": "REG-001 puts the command `grep -n 'SunshineBinary()` 存在' ...` inside a single-backtick code span, but the command itself contains a backtick. Markdown closes the code span right after `SunshineBinary()`, so the rendered table shows a truncated command plus a stray backtick, and copying from the rendered view gives a command that cannot be run. The raw text is still correct. Wrap this cell in a double-backtick code span (`` ... ``) instead.",
+   "evidence": "Line 23 of the raw file: | REG-001 | `grep -n 'SunshineBinary()` 存在' docs/modules/core/sunshine.md` | 无输出 |. It has three backticks: the first two pair up and the third has no partner."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 257,
+   "description": "The range 4dc4ba9..876bc20 has three commits: 43702b2 (the doc sync), 128dc6a (a Makefile check that belongs to R3-1), and 876bc20 (which reverts 128dc6a). The net diff only touches the 3 allowed files, so nothing is out of scope. But AGENTS.md section 8.1 asks for one commit per delivered task, so squash these into one commit when merging into the feature branch.",
+   "evidence": "git diff 4dc4ba9 876bc20 --name-only lists only sunshine.md, overview.md and sunshine_launch_docs_sync.md. git show --stat shows 128dc6a/876bc20 adding and then removing scripts/test.sh and tests/makefile_version_default.sh."
+  }
+ ],
+ "created_at": "2026-12-07T09:30:47Z"
+}
