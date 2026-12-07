@@ -1,0 +1,146 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-1",
+ "verified_sha": "a9e9b014dd8e82bbfaf8cdf22efc6b6a05bea683",
+ "base_sha": "d7f019239cf7098a2356b82b5f0a8c579db4dff7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a93702ef-a04c-42d3-a904-99a1e5f6438c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-1:a9e9b014dd8e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e6cdcded691239f3ab8dabcb93710745781ff1c0ec78293c9384181538fbd5e1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-293136759/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-1-verify-1-a9e9b014 && make ci-local > /tmp/verify-s1-1-ci-local.log 2>&1; echo exit=$? >> /tmp/verify-s1-1-ci-local.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-base --is-ancestor d7f019239cf7098a2356b82b5f0a8c579db4dff7 HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-tree --write-tree --name-only 438ae80 d7f0192",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 08005078d2b5dbd852214493320b456fc55b7c51 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f3b433f59a8786dca003c5c32f53b275dcff42855c90c4fd1b95d75d8f1b87b7",
+   "output_tail": " packages/core/sunshine/manager.go                  |   6 +-\n packages/core/sunshine/manager_test.go             |  25 +++-\n packages/proto/desklink/v1/connection.proto        |   7 +-\n packages/proto/gen/go/desklink/v1/connection.pb.go | 137 +++++++--------------\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  25 ++--\n test_cases/stress/remote_api.js                    |  13 +-\n test_cases/stress/report.md                        |  37 ++----\n 30 files changed, 193 insertions(+), 411 deletions(-)"
+  },
+  {
+   "cmd": "git grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)' -- .",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd packages/core && go mod tidy && git diff --exit-code -- go.mod go.sum)",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git checkout -- packages/core/go.mod packages/core/go.sum",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd packages/core && go test ./sunshine/... -run 'TestSetOutputName|TestServiceMode|TestNewManager' -v -count=1)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd apps/host-service && go test ./internal/connection/... ./internal/remoteapi/... ./internal/daemon/... -count=1)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd apps/desktop && go test ./internal/connector/... ./internal/deskservice/... -run 'TestConnectPassesQualityArgsAndDisplayID|TestConnectByCode' -v -count=1)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8eeee5429624ce39a5097879569c35dd6b978116b96a58ca033a1dd0df581bed",
+   "output_tail": "PASS test_no_conflict_markers\nPASS test_connect_device_request_field_numbers\nPASS test_request_session_order\nPASS test_operator_set_before_lan_api\nPASS test_connect_passes_display_and_settings\nPASS test_proto_generation_is_current"
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4fa598306edbb6269647eea317ca9d84fc48fa26c7806247f8a223edf4ab9ad9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1033653954/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/go.mod",
+   "line": 1,
+   "description": "The acceptance check says `go mod tidy` in packages/core should leave go.mod and go.sum unchanged. It doesn't: tidy adds about 54 indirect requires, changes google.golang.org/protobuf to `// indirect`, and adds many go.sum lines. Both parents show the same 259-line drift (d7f0192 and 438ae80), so the merge didn't cause it. Either the acceptance item can't be met as written, or it should be checked against the go.work workspace instead. Either way it needs to go back to the plan author.",
+   "evidence": "In packages/core, `go mod tidy && git diff --exit-code -- go.mod go.sum` exited 1. In a temporary worktree of each parent, `go mod tidy` gave tidy_diff_lines=259 for d7f0192 and 259 for 438ae80. The files were restored with `git checkout`."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/peer_hostinfo_test.go",
+   "line": 146,
+   "description": "The merge commit also edits five files outside the allowed list: peer_hostinfo_test.go, docs/decisions.md, docs/modules/README.md, docs/notes.md and go.work.sum. Each edit is needed: one test signature adapted to the new session-client signature, duplicate decision 27 renumbered to 30 with its reference in notes.md updated, a duplicated directory row removed from the README, and go.work.sum sync. The commit message explains all of them and no business logic changed. Still, they are outside the agreed scope.",
+   "evidence": "`git diff --stat 08005078 HEAD` (auto-merge tree vs the merge commit) lists these files on top of the 23 conflicted ones. In peer_hostinfo_test.go the only change is `func(_ netip.Addr)` becoming `func(_ netip.Addr, _ string)`."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/README.md",
+   "line": 7,
+   "description": "This commit rewrites the desktop row of the module-doc directory listing but still leaves out the existing docs/modules/desktop/desk-service.md. Both parents already had this gap.",
+   "evidence": "`ls docs/modules/desktop` shows desk-service.md. The README row lists only overview, setup, moonlight, update, quality and streaming."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 137,
+   "description": "After the merge, production code calls only newDefaultRemoteClients. newDefaultSessionClient is now a thin wrapper that nothing but tests calls (remote_client_tls_test.go and direct_fingerprint_test.go).",
+   "evidence": "`grep -rn newDefaultSessionClient apps/host-service` finds no callers outside *_test.go. service.go:142 calls newDefaultRemoteClients."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 329,
+   "description": "No test covers the wiring that is new in this merge. Nothing in the daemon tests checks that the LAN interface (newLANAPIServer, which reuses dependencies) gets the Operator. remoteapi also has no test combining a connection-code or fixed-password request with display_id. Code reading and my probe confirm the Operator is set before newLANAPIServer is called, but if the order regresses, no test will catch it.",
+   "evidence": "`grep -rn Operator apps/host-service/internal/daemon/*_test.go` returns nothing. Probe test_operator_set_before_lan_api only checks the order in the source text."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 57,
+   "description": "After the merge, the LAN connection-code path also goes through applyRequestedDisplay. ConnectByCode always sends an empty display_id (it uses zero-value settings, and direct.go does not pass the quality preset or display). So a code connection switches the host back to its primary screen, and if the host was on another screen this restarts Sunshine. That can push the code connection past its 40-second session-request limit. The plan explicitly defers this to a later subtask; it is recorded here so it isn't lost.",
+   "evidence": "connector.go: `connector.connectWith(ctx, request, peerID, address, report, connectSettings{})`. RequestSession calls applyRequestedDisplay(ctx, message.GetDisplayId()) with no auth-method branch, and an empty value calls SwitchToPrimaryDisplay."
+  }
+ ],
+ "created_at": "2026-12-07T22:55:21Z"
+}
