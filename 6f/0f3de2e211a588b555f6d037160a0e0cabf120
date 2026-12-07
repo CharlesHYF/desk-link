@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "6f0f3de2e211a588b555f6d037160a0e0cabf120",
+ "base_sha": "288fb372e8c80e5224905879572e377ce974a0d0",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:00fc86fd-8be3-4d68-a0fc-a81d784bcf2b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T5:6f0f3de2e211",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b95ec77162f73a991c74173f7ca63d91f78093ba9a3f65c702bd86ec060860a1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1193050338/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 288fb372e8c80e5224905879572e377ce974a0d0..6f0f3de2e211a588b555f6d037160a0e0cabf120",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5ec5ebc93848fc24066df6dcba14dd022180b3b4d0e083bf6bab5868df577ebf",
+   "output_tail": " .../tests/components/deskQualityPicker.test.ts     | 137 ---\n .../frontend/tests/services/quality.test.ts        | 392 +++++++++\n apps/desktop/frontend/tests/store/quality.test.ts  | 588 +++++++++++++\n .../frontend/tests/utils/streamQuality.test.ts     | 241 +++---\n docs/modules/desktop/overview.md                   |  46 +-\n docs/modules/desktop/quality.md                    |   3 +\n test_cases/desktop/unit/frontend_test_cases.md     |  34 +-\n 26 files changed, 4365 insertions(+), 1035 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t5verify-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/t5verify-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make verify > /tmp/t5verify-make-verify.log 2>&1; echo \"exit=$?\" >> /tmp/t5verify-make-verify.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T5-verify-1-6f0f3de2/apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.ts",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T5-verify-1-6f0f3de2 && python3 -c \"import sys; sys.path.insert(0, 'verify_probe'); import test_probe_verify as probe; probe.test_preset_tab_matches_store_after_failed_save()\"",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 148,
+   "description": "保存、切换显示器或设置默认档位失败后，界面上的选中项和 Go 实际生效的选择对不上。ChTabs、ChRadioGroup、ChSwitch 都靠 useInnerValue 在点击时先改自己的内部值，只有 modelValue 变化才会同步回来；调用失败时 store 保留原选项，modelValue 不变，控件就一直停在用户点的那一项。码率滑块的 draftBitrateMbps 也一样，不会回退。受影响的位置：DeskQualityPicker 的预设标签、HDR 开关和码率滑块，DeviceCard 与 Stream 的显示器单选（T4 契约写明会话中选 virtual-privacy 会返回错误\"会话中无法切换到虚拟显示器，请使用防窥开关\"，这条已定义的错误路径必然出现这种不一致），以及 QualitySection 的默认档位标签。结果是用户看到\"高清\"处于选中，实际串流仍是均衡。这违反了\"任何选择变更调用 saveQualitySelection 并用返回值刷新\"的要求。",
+   "evidence": "探测测试 verify_probe/probe.test.ts 的用例\"保存预设失败后，选中的预设标签应仍是服务返回的档位\"（Python 入口 verify_probe/test_probe_verify.py）运行失败，输出：PROBE preset before/after in store: balanced balanced | tab shown selected: 高清 · 3840×2160 · 120 fps · 113 Mbps | error: 无法连接本机 DeskLink 服务；AssertionError: expected true to be false。原因见 src/composables/useRateLimit.ts:74-80，只在 modelValue 变化时同步 inner；src/components/ChTabs/index.vue:209 点击时直接写 innerValue。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 20,
+   "description": "保存、切换显示器、恢复档位失败时也会写进同一个 errorMessage，错误态标题固定为\"画质选项读取失败\"，和实际失败的动作不符。例如恢复档位返回\"当前仍为中继连接\"时，标题仍是读取失败。",
+   "evidence": "探测输出 PROBE error title shown: 画质选项读取失败无法连接本机 DeskLink 服务重试（触发的是保存失败）。store/modules/quality.ts:104-110、183-186 都写入 deviceState.errorMessage。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 264,
+   "description": "startQualityWatch 的 try/catch\"订阅失败时降级\"实际只对测试有用：真实的 qualityDataSource.onX 经 subscribeWhenResolved 实现，不会同步抛错。它兜住的是 tests/views/stream.test.ts 和 qualitySection.test.ts 的 vi.mock('@/services') 没提供 qualityDataSource（值为 undefined）的情况。因此 FE-079、FE-080 是靠 undefined 数据源通过的。串流页本次新增的行为（点击切换显示器调用 switchDisplay、成功后 toast、显示当前档位）和设置页默认档位（loadDefaultPreset、changeDefaultPreset 接入界面）都没有组件级测试。",
+   "evidence": "tests/views/stream.test.ts:26-50 的 mock 只返回 deskDataSource 和 installerDataSource；git log 显示这两个测试文件本次没有改动（最后一次提交为 2e04124），但 test_cases 中 FE-079/FE-080 指向它们。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/quality.ts",
+   "line": 64,
+   "description": "subscribeEvent 里的 loadWailsRuntime().then(...) 没有 catch，运行时动态 import 失败时会产生未处理的 Promise 拒绝；wailsRuntimePromise 还会缓存这个被拒绝的 Promise，之后所有调用都永久失败。这与\"不抛出未处理的 Promise 拒绝\"的边界要求不完全一致。",
+   "evidence": "阅读源码 services/modules/quality.ts:35-41 与 64-72：没有 .catch，也没有在失败时清空缓存。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 99,
+   "description": "runOptionsRequest 没有处理并发：连续快速点击会同时发出多个 SaveQualitySelection 或 SwitchDisplay，后到的旧响应会覆盖新响应；isLoading 也没有用来禁用控件。",
+   "evidence": "阅读源码 store/modules/quality.ts:99-112，没有请求序号或在途保护；DeskQualityPicker 没有读取 isLoading。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Stream/index.vue",
+   "line": 291,
+   "description": "会话中切换防窥开关只改了 prototypeState.isPrivacyOn，没有重新读取画质选项，所以 isVirtualDisplay 和置灰结果在下次读取前都是旧值。",
+   "evidence": "grep isPrivacyOn 的结果中，只有 store/modules/quality.ts:126、141 在请求时读取它，没有任何 watch 触发 loadQualityOptions。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/devices.test.ts",
+   "line": 1,
+   "description": "DeviceCard 依赖 main.ts 全局注册的 DeskQualityPicker，但 devices 测试挂载时没有注册，CI 输出里有大量 Vue 警告，干扰阅读。",
+   "evidence": "/tmp/t5verify-ci-local.log 第 51 行起多次出现 [Vue warn]: Failed to resolve component: DeskQualityPicker（tests/views/devices.test.ts）。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/streaming.md",
+   "line": 10,
+   "description": "streaming.md 仍写着\"前端调用与连接按钮接入真实连接流程不在本任务内\"。前端调用部分已由本任务接入，这句话已过期。该文件不在允许修改范围内，需由负责方同步。",
+   "evidence": "sed -n 10p docs/modules/desktop/streaming.md"
+  }
+ ],
+ "created_at": "2026-12-07T15:15:12Z"
+}
