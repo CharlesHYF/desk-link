@@ -60,3 +60,10 @@
 | RA-054 | P1 | 申请被拒绝时不记录基线 | 已接入配对提交器，来源不是同账号 | RequestSession | 返回 `PermissionDenied`，没有调用 RecordExistingPairings | 与预计一致 | Pass | TestRequestSessionSkipsRecordWhenRejected |
 | RA-055 | P0 | 未接入配对提交器时仍可申请会话 | 没有配对提交器 | RequestSession | 申请成功并返回会话编号，不 panic | 与预计一致 | Pass | TestRequestSessionSucceedsWithoutPairingSubmitter |
 | RA-056 | P0 | SubmitPairingPin 传递会话编号 | 已有会话 | 带令牌与匹配 session_id 调用 SubmitPairingPin | 提交器收到的 sessionID 等于请求中的 session_id | 与预计一致 | Pass | TestSubmitPairingPinForwardsSessionID |
+| RA-057 | P0 | SwitchDisplay 显示器不存在 | 已有会话，操作器返回 ErrDisplayNotFound | SwitchDisplay | NotFound | 与预计一致 | Pass | TestSwitchDisplayMapsDisplayNotFoundToNotFound，异常 |
+| RA-058 | P1 | SetPrivacyMode 未实现映射 | 操作器返回 ErrPrivacyModeUnimplemented | SetPrivacyMode | Unimplemented | 与预计一致 | Pass | TestSetPrivacyModeMapsUnimplementedErrorToUnimplemented，异常 |
+| RA-059 | P0 | 申请会话时应用显示器 | 已接入操作器 | RequestSession 带 display_id | 建立会话前调用 SwitchDisplay，申请成功 | 与预计一致 | Pass | TestRequestSessionAppliesDisplayBeforeOpeningSession |
+| RA-060 | P0 | 申请会话的显示器不存在 | 操作器返回 ErrDisplayNotFound | RequestSession 带 display_id | InvalidArgument，没有建立会话 | 与预计一致 | Pass | TestRequestSessionRejectsUnknownDisplayWithInvalidArgument，异常 |
+| RA-061 | P0 | 被占用时不切换显示器 | 已有其他控制端会话 | 另一个 client_id 申请并带 display_id | Aborted，操作器没有被调用 | 与预计一致 | Pass | TestRequestSessionDoesNotSwitchDisplayWhenBusy，异常 |
+| RA-062 | P1 | display_id 为空时切回主屏 | 操作器实现 SwitchToPrimaryDisplay | RequestSession 不带 display_id | 调用一次 SwitchToPrimaryDisplay，不调用 SwitchDisplay | 与预计一致 | Pass | TestRequestSessionSwitchesToPrimaryWhenDisplayEmpty |
+| RA-063 | P0 | Windows 申请非主屏会话 | 真实 Switcher 按 windows 格式，副屏 ID 为 GDI 名称并带 DeviceID | RequestSession 带副屏 display_id | 建立会话，Sunshine 输出名写入副屏 DeviceID | 与预计一致 | Pass | TestRequestSessionOnWindowsAppliesNonPrimaryDisplayByDeviceID |

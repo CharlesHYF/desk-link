@@ -166,6 +166,9 @@ func TestEqual(t *testing.T) {
 	changedHDR := []Display{base[0]}
 	changedHDR[0].IsHDREnabled = true
 
+	changedDeviceID := []Display{base[0]}
+	changedDeviceID[0].DeviceID = "{a1b2c3d4-0000-5abc-8def-0123456789ab}"
+
 	changedMode := []Display{base[0]}
 	changedMode[0].Modes = []Mode{{Width: 1920, Height: 1080, RefreshHz: 144}}
 
@@ -177,6 +180,7 @@ func TestEqual(t *testing.T) {
 		{name: "顺序与字段都相同", right: []Display{base[0]}, expected: true},
 		{name: "字段全部重新构造后仍相同", right: []Display{{ID: "1", Name: "主屏", IsPrimary: true, NativeMode: base[0].NativeMode, Modes: []Mode{{Width: 1920, Height: 1080, RefreshHz: 60}}}}, expected: true},
 		{name: "HDR 字段不同", right: changedHDR, expected: false},
+		{name: "设备 ID 不同", right: changedDeviceID, expected: false},
 		{name: "模式不同", right: changedMode, expected: false},
 		{name: "数量不同", right: []Display{base[0], {ID: "2"}}, expected: false},
 		{name: "一边为空", right: nil, expected: false},

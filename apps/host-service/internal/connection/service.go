@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -55,6 +55,8 @@ type Options struct {
 	StatePath string
 	// NewSessionClient 按对端地址创建 SessionService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
 	NewSessionClient func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	// NewHostInfoClient 按对端地址创建 HostInfoService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
+	NewHostInfoClient func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient
 	// PairingTimeout 是 PairDevice 的等待上限，0 取 70 秒。
 	PairingTimeout time.Duration
 	Logger         *slog.Logger
@@ -89,6 +91,7 @@ type Service struct {
 	loopback          LoopbackForwarder
 	store             *deviceStore
 	newSessionClient  func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	newHostInfoClient func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient
 	closeIdle         func()
 	pairingTimeout    time.Duration
 	remoteTimeout     time.Duration
@@ -124,10 +127,20 @@ func NewService(options Options) (*Service, error) {
 	}
 
 	newSessionClient := options.NewSessionClient
+	newHostInfoClient := options.NewHostInfoClient
 	closeIdle := func() {}
 
-	if newSessionClient == nil {
-		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers)
+	if newSessionClient == nil || newHostInfoClient == nil {
+		defaultSessionClient, defaultHostInfoClient, closeDefaultIdle := newDefaultRemoteClients(options.Peers)
+		closeIdle = closeDefaultIdle
+
+		if newSessionClient == nil {
+			newSessionClient = defaultSessionClient
+		}
+
+		if newHostInfoClient == nil {
+			newHostInfoClient = defaultHostInfoClient
+		}
 	}
 
 	baseContext, cancelBase := context.WithCancel(context.Background())
@@ -137,6 +150,7 @@ func NewService(options Options) (*Service, error) {
 		loopback:          options.Loopback,
 		store:             newDeviceStore(options.StatePath, logger),
 		newSessionClient:  newSessionClient,
+		newHostInfoClient: newHostInfoClient,
 		closeIdle:         closeIdle,
 		pairingTimeout:    pairingTimeout,
 		remoteTimeout:     defaultRemoteTimeout,
@@ -203,7 +217,11 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	service.endExistingConnection(ctx, deviceID)
 
 	client := service.newSessionClient(peer.Address)
-	sessionResponse, err := service.requestSession(ctx, client, localStatus, request.Msg.GetQualityPreset())
+	sessionResponse, err := service.requestSession(ctx, client, localStatus, request.Msg.GetQualityPreset(), strings.TrimSpace(request.Msg.GetDisplayId()))
+
+	if connect.CodeOf(err) == connect.CodeInvalidArgument {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 
 	if err != nil {
 		return nil, mapRequestSessionError(err)
@@ -343,8 +361,8 @@ func (service *Service) getReachablePeer(ctx context.Context, deviceID string) (
 	return peer, nil
 }
 
-// requestSession 以同账号方式向被控端申请会话，client_id 与 client_name 取本机设备 ID 与主机名。
-func (service *Service) requestSession(ctx context.Context, client desklinkv1connect.SessionServiceClient, localStatus tailnet.NodeStatus, preset desklinkv1.QualityPreset) (*desklinkv1.RequestSessionResponse, error) {
+// requestSession 以同账号方式向被控端申请会话，client_id 与 client_name 取本机设备 ID 与主机名，displayID 为空时由被控端用主屏。
+func (service *Service) requestSession(ctx context.Context, client desklinkv1connect.SessionServiceClient, localStatus tailnet.NodeStatus, preset desklinkv1.QualityPreset, displayID string) (*desklinkv1.RequestSessionResponse, error) {
 	callContext, cancel := context.WithTimeout(ctx, service.remoteTimeout)
 	defer cancel()
 
@@ -353,6 +371,7 @@ func (service *Service) requestSession(ctx context.Context, client desklinkv1con
 		ClientName:    localStatus.Hostname,
 		AuthMethod:    desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
 		QualityPreset: preset,
+		DisplayId:     displayID,
 	}))
 
 	if err != nil {
