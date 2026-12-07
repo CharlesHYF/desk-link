@@ -1,0 +1,99 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P5",
+ "verified_sha": "0823ad5770df4f3e539faa46346b129df061912c",
+ "base_sha": "1307f59c5955b150abd35552667ce38dddd87fa3",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e4443231-5abf-4946-bf86-45b9248536e2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P5:0823ad5770df",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "71fb9b45c38ab45860c4960b4c1c46c1c920d41ca5a48e5b065f10d899f35644",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-970824095/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 1307f59c5955b150abd35552667ce38dddd87fa3..0823ad5770df4f3e539faa46346b129df061912c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f0de24efa2d1ce8d38f60b8eefc9e6524ddc793aa2b88cc8c2c307130a56637a",
+   "output_tail": " packages/proto/desklink/v1/local.proto             |   2 +\n packages/proto/gen/go/desklink/v1/connection.pb.go |  47 ++-\n .../v1/desklinkv1connect/connection.connect.go     |   2 +-\n packages/proto/gen/go/desklink/v1/local.pb.go      |  20 +-\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  25 +-\n packages/proto/gen/ts/desklink/v1/local_pb.ts      |   9 +-\n .../regression/lan_api_tls_test_cases.md           |  31 ++\n 57 files changed, 1978 insertions(+), 124 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9bb78cd61f5a7b03f69e2444badc25dbd7ac7dff5e5edafb1ed46fa611f48ebf",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3428078434/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=1 -v -overlay ../../verify_probe/overlay.json -run TestProbeVerify ./internal/connection/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "edb5bf264be014682d102a017e55065fdf464babb41166d65fb78a3d015c2902",
+   "output_tail": "/usr/local/bin/python3: No module named pytest"
+  },
+  {
+   "cmd": "git log --format='%H%n%B---' 1307f59..0823ad5 | grep -i -n \"co-authored\\|claude\\|anthropic\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 84,
+   "description": "模块文档里\"控制端直连与局域网监听\"这一段仍写着\"第一次握手记录对端证书的 SHA-256 指纹，本次运行内同一 IP 的指纹变化时拒绝连接且不发送凭据\"。这是第一个提交 ae145e8 的进程内首次信任(TOFU)方案，和最终实现矛盾：最终实现是首次握手直接拒绝，用户核对指纹后才发送凭据，并按 IP 持久化。docs/decisions.md 第 27 条已明确放弃进程内 TOFU，同一文档的已知边界第 3 条写的也是正确行为。安全行为在同一文档里出现两种说法，应改成与已知边界 3 一致。",
+   "evidence": "rg '本次运行内|第一次握手记录' docs -> docs/modules/host-service/connect-code.md:84；对照 direct.go:89-101(没有期望指纹时握手被拒，见 remote_client.go:113-115) 与 decisions.md 第 27 条\"放弃的方案：首次使用信任（TOFU）仅记录在进程内\""
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 793,
+   "description": "固定密码是否只允许经 tailnet 使用，仍标为\"待项目负责人确认\"，确认前允许直连，但必须先通过指纹核对。原问题的最低要求是记录到 decisions.md 和已知边界，这一点已满足；但负责人的最终决定还没有落定，合并前需要负责人确认。",
+   "evidence": "decisions.md:793 \"**待项目负责人确认**：是否进一步限制固定密码只能经 tailnet 使用\"；connect-code.md 已知边界 3 同样标注"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 49,
+   "description": "压测说明仍写\"局域网接口与 tailnet 接口 ... 覆盖的代码路径相同\"。局域网接口现在多了 TLS 1.3 握手，ConnectDevice 也新增了 peer_certificate_fingerprint 字段和 CERTIFICATE_UNVERIFIED 分支，但压测说明与 report.md 都没有更新，也没有写明 TLS 握手开销未压测。",
+   "evidence": "git diff --stat 1307f59..0823ad5 -- test_cases 只新增了 regression/lan_api_tls_test_cases.md，stress/ 下没有改动"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 70,
+   "description": "直连链路的 ASCII 图仍然只画 RequestSession IP:47980，没有画出 TLS 与指纹核对这一步(首次被拒、带回指纹、用户核对后重发)，没有反映改动后的结构。",
+   "evidence": "sed -n 70,81p docs/modules/host-service/connect-code.md"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 1,
+   "description": "本任务分成两个提交(ae145e8 改 TLS 与 TOFU，0823ad5 改指纹核对)，不符合\"一个任务交付时整理为一个 commit\"，合并前应压成一个提交。",
+   "evidence": "git log --oneline -5: 0823ad5 fix(connect-code): 局域网直连改为核对被控端证书指纹后才发送凭据 / ae145e8 fix(connect-code): 局域网直连接口改用 TLS 并固定对端证书"
+  }
+ ],
+ "created_at": "2026-12-07T11:26:30Z"
+}
