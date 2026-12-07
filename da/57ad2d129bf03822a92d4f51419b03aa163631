@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P2",
+ "verified_sha": "da57ad2d129bf03822a92d4f51419b03aa163631",
+ "base_sha": "80e835e8f940432d8d8a5b8f4372308e99a38401",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:7a7f9bfc-5893-4a7d-b340-0c698fadcf64",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P2:da57ad2d129b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c359c8e4f3205213d4c8e840796e33f7237c066f49bdf5b5cb55163554f0c82f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-813339179/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 80e835e8f940432d8d8a5b8f4372308e99a38401..da57ad2d129bf03822a92d4f51419b03aa163631 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "227fd9633b9f64786c84e9502194c2c39b82a2212690563c47a8bab74e911902",
+   "output_tail": " apps/desktop/frontend/src/utils/ipAddress.ts       | 87 ++++++++++++++++++++++\n .../frontend/src/views/ConnectCode/index.vue       |  5 +-\n .../desktop/frontend/tests/utils/ipAddress.test.ts | 56 ++++++++++++++\n .../frontend/tests/views/connectCode.test.ts       | 16 +++-\n docs/modules/host-service/connect-code.md          |  2 +-\n .../regression/frontend_regression_cases.md        |  1 +\n 6 files changed, 162 insertions(+), 5 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f596dcfdc028e096df5fbccc1e507719222b8a5368b5715053db72fe28f028ac",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-71928060/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd verify_probe && python3 -c \"\nimport test_probe_verify as probe\nfor name in ['test_view_uses_prd_copy_and_no_ipv4_only_check','test_frontend_accepts_ipv6','test_frontend_matches_backend_parse']:\n    try:\n        getattr(probe, name)(); print('PASSED', name)\n    except AssertionError as error:\n        print('FAILED', name, error)\n\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' da57ad2d && git rev-list --count 80e835e..da57ad2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ac051623ab65f3a30bcb5aa45bc2d79dce0eaab68f29d4d2265cf3792ed9e3b1",
+   "output_tail": "CharlesHYF <w1400214654@outlook.com>\nfix(connect-code): 连接码页对方 IP 校验支持 IPv6 并改用 PRD 文案\n\n根因：连接码页只用 IPV4_PATTERN 校验，IPv6 地址（后端 netip.ParseAddr 与被控端局域网 IPv6 均支持）无法提交，且错误文案与 PRD 3.5 要求的 '请输入正确的 IP 地址' 不一致。\n修复：新增 utils/ipAddress 的 isValidIpAddress，显式循环校验 IPv4、压缩与完整 IPv6、末尾嵌入 IPv4，视图改用它并更新文案；补单元测试、页面测试、回归用例与模块文档。\n\n1"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/utils/ipAddress.ts",
+   "line": 7,
+   "description": "IPv4 正则 `1?\\d?\\d` 允许前导零（如 192.168.01.1），但后端 direct.go:60 的 netip.ParseAddr 会拒绝这种写法。结果是前端校验放行，后端返回 CodeInvalidArgument \"peer_address 不是有效的 IP 地址\"，用户看不到 PRD 规定的 '请输入正确的 IP 地址'。这个正则是从原视图原样搬过来的，属于已有问题，本次改动没有让它变得更严重。",
+   "evidence": "探测 test_frontend_matches_backend_parse 失败，不一致项为 {\"192.168.01.1\": {\"frontend\": true, \"backend\": false}}"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/utils/ipAddress.ts",
+   "line": 52,
+   "description": "前端拒绝带区域标识的 IPv6 地址（如 fe80::1%en0），netip.ParseAddr 则接受。注释已写明不支持区域标识，这样处理比后端更严格，不会把非法地址交给后端，对 PRD 要求没有影响。仅作记录。",
+   "evidence": "同一探测的不一致项为 {\"fe80::1%en0\": {\"frontend\": false, \"backend\": true}}"
+  }
+ ],
+ "created_at": "2026-12-07T01:43:55Z"
+}
