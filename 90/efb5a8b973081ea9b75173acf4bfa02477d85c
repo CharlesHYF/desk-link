@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "90efb5a8b973081ea9b75173acf4bfa02477d85c",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:29fecd1d-0a77-4208-8160-07e976b5dee5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:T1:90efb5a8b973",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "4e3227bc313f146a815bd9ce13661970fcb56a22218c63348736ff4cfb876950",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-408551227/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..90efb5a8b973081ea9b75173acf4bfa02477d85c --stat; git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..90efb5a8b973081ea9b75173acf4bfa02477d85c; git log -1 --format='%an %ae%n%B'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "98ed74e82fddcf4c889b9bc303fa57884da65bfb75bae93138eed50cabddea04",
+   "output_tail": "构建矩阵的 Windows 项改为标签 desklink-win 的自托管 runner（Windows 11 ARM64 虚拟机），\n在合并前真实运行 Windows 下的 vet、测试与编译；macOS 仍用 GitHub 托管机器。\n\n自托管 runner 不再默认提权，且会执行 PR 代码，因此补两项约束：\n- fork 的 PR 回退到 windows-latest，不在自托管机器上执行代码。\n- 检出前用 net session 核验管理员或 SYSTEM 身份，并设置 DESKLINK_REQUIRE_ELEVATED，\n  使 winsys 的提权用例（含 REG-ACL-001..004）未提权时失败而不是静默跳过。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T1-90efb5a8.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/ci-local-T1-90efb5a8.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "90d45dc2e6955156f6d31144ad1366d7f9c344953e86ceb2136415405102b357",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3002663516/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "grep -n \"ciworkflow\\|\\[NG\\]\\|\\[OK\\]\\|FAIL\" /tmp/ci-local-T1-90efb5a8.log | head -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "926573c935a224ad67b71a4b1fbddda562055304496b935ebb1fd40952a2d202",
+   "output_tail": "22:[OK] 规范校验通过。\n217:ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t(cached)\tcoverage: [no statements]\n230:[OK] 测试执行完毕(实际执行 6 类)。\n283:[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "actionlint .github/workflows/verify.yml; echo \"exit=$?\"; python3 -c \"import yaml; print(yaml.__version__)\"",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v 2>&1 | tail -25",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "24d54bb533411a056fc1d8a3885a99df21d5423a352591503bd57cfc67451877",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.552s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.555s\n npm ci --no-audit --no-fund\\n          npm run build\\n        working-directory: ${{ env.FRONTEND_DIR }}\\n\\n      - name: Go 测试\\n        run: |\\n          for module in $(go work edit -json | sed -n 's/.*\\\"DiskPath\\\": \\\"\\\\(.*\\\\)\\\".*/\\\\1/p'); do\\n            echo \\\"Go 测试(${module})...\\\"\\n            (cd \\\"${module}\\\" && go vet ./... && go test ./...)\\n          done\\n\\n      - name: 编译全部应用\\n        run: go build -o bin/ ./apps/desktop/cmd/desklink ./apps/host-service/cmd/desk-link ./apps/installer/cmd/desklink-setup\\n\\n  # 生成代码随仓库提交，这里重新生成并确认没有过期\" does not contain \"DESKLINK_REQUIRE_ELEVATED: ${{ matrix.os == 'desklink-win' && '1' || '' }}\"\n        \tTest:       \tTestElevatedWinsysCasesCannotSilentlySkipOnWindows\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.536s\nFAIL\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.528s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 144,
+   "description": "提权核验步骤的 if 条件可以被改成永远不成立，测试发现不了。TestElevatedWinsysCasesCannotSilentlySkipOnWindows 和 TestElevationCheckRunsBeforeCheckout 只检查文本里有 'net session'、它排在 checkout 之前，不检查这个步骤是否真的绑定在 desklink-win 矩阵项上。可以把 if 改成 ${{ false }} 或 matrix.os == 'windows-latest' 时仍能通过；DESKLINK_REQUIRE_ELEVATED 之后还会让 winsys 用例失败，所以只影响第二层防护。",
+   "evidence": "verify_probe/test_probe_verify.py: test_elevation_step_condition_never_matches_is_not_detected 与 test_elevation_step_disabled_is_not_detected 通过(变异后 go test ./ciworkflow 仍 ok)；对照组 test_env_condition_mutation_is_detected 通过(改 env 条件时测试 FAIL)"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 124,
+   "description": "fork PR 回退到 GitHub 托管的 windows-latest 时，检查名仍是 '构建 (desklink-win)'。只看 PR 检查列表，会误以为这次构建跑在自托管 runner 上，与验收点 '构建 (desklink-win) 在自托管 runner 上运行' 的判读方式冲突。",
+   "evidence": "name: 构建 (${{ matrix.os }}) 与 matrix.include 第一项 os: desklink-win 固定不变，runner 表达式对 fork PR 求值为 [\"windows-latest\"](runner_expression_test.go triggerScenarios 的 fork PR 场景)"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 136,
+   "description": "自托管 runner 的前置条件没有写进任何文档：runner 必须带 self-hosted 与 desklink-win 标签，以管理员或 SYSTEM 身份运行，PATH 中 Git Bash 的 bash 要排在 WSL 的 System32\\bash.exe 前面(job 用 shell: bash)，机器是 Windows 11 ARM64。docs/ 下检索 verify.yml/runner 没有 CI 相关记录，docs/decisions.md 与 docs/notes.md 也没有登记这项取舍。",
+   "evidence": "Grep 'verify\\.yml|runner|Git Bash' docs/ 只命中 docs/modules/core/macdeploy.md 中无关的 CommandRunner"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/go.mod",
+   "line": 7,
+   "description": "只测 CI 配置的测试包放在共享 Go 库 packages/core 下，还给 core 模块加了 gopkg.in/yaml.v3 依赖，引用 core 的应用模块会在依赖图里多出这个只给测试用的依赖。ciworkflow 目录下全是 _test.go，没有被测的生产代码，归属不够清楚。",
+   "evidence": "git diff 2e04124..90efb5a: packages/core/go.mod +gopkg.in/yaml.v3 v3.0.1；packages/core/ciworkflow 仅含 runner_expression_test.go、verify_workflow_test.go"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/ciworkflow_test_cases.md",
+   "line": 10,
+   "description": "用例编号乱序：CIWF-006 夹在 CIWF-002 和 CIWF-003 之间。",
+   "evidence": "第 9-11 行依次为 CIWF-002、CIWF-006、CIWF-003"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 3,
+   "description": "验收点 'PR 上 构建 (desklink-win) 在自托管 runner 上运行并通过' 本次未确认：查询远端 GitHub Actions 运行记录的命令被权限拒绝，本地只能用 actionlint 和表达式求值测试间接确认配置。确认方法：在 PR 的检查详情里看 Runner name 是否为 desklink-win 自托管机器，结论是否为 success。",
+   "evidence": "gh run list --workflow verify.yml --commit 90efb5a... 被拒绝执行；actionlint .github/workflows/verify.yml 退出码 0"
+  }
+ ],
+ "created_at": "2026-12-07T11:07:37Z"
+}
