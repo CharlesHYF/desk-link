@@ -1782,3 +1782,41 @@ func TestConnectDeviceKeepsOfflineMessageForSameAccountDevice(t *testing.T) {
 	require.ErrorAs(t, err, &connectError)
 	assert.Equal(t, "家里 NUC 已离线", connectError.Message)
 }
+
+func TestConnectByCodePassesQualityArgsAndDisplayID(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	selection := quality.Selection{
+		Preset:      quality.PresetBalanced,
+		Resolution:  quality.Resolution{Width: 2560, Height: 1440},
+		FPS:         60,
+		BitrateMbps: 30,
+		Codec:       quality.CodecHEVC,
+	}
+
+	active, err := New(client, runner).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil, WithQuality(selection, "display-2"))
+
+	require.NoError(t, err)
+	require.Len(t, client.connectRequests, 1)
+
+	request := client.connectRequests[0]
+
+	assert.Equal(t, "display-2", request.GetDisplayId())
+	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_BALANCED, request.GetQualityPreset())
+	assert.Equal(t, "192.168.1.41", request.GetPeerAddress())
+	assert.Equal(t, "123456", request.GetCredential())
+	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(selection)}, runner.streamArgs)
+	assert.Equal(t, selection, active.Selection())
+}
+
+func TestConnectByCodeWithoutQualityKeepsPlainStream(t *testing.T) {
+	client := newPairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+
+	_, err := New(client, runner).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", "", nil)
+
+	require.NoError(t, err)
+	assert.Empty(t, runner.streamArgs)
+	assert.Empty(t, client.connectRequests[0].GetDisplayId())
+	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_UNSPECIFIED, client.connectRequests[0].GetQualityPreset())
+}

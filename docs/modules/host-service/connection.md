@@ -53,6 +53,7 @@
 | --- | --- | --- |
 | 申请会话 `RequestSession`、切换显示器 `SwitchDisplay` | 80 秒 | 两者都可能让被控端重启 Sunshine（`display_id` 为空时同样切回主屏）：停止 10 秒、启动 30 秒、启动失败后回滚原显示器再启动 30 秒，再留 10 秒余量；10 秒会在被控端完成切换前先超时，两端显示器状态不一致 |
 | 拨号探测、心跳、结束会话、读取设备信息 | 10 秒 | 不触发 Sunshine 重启 |
+| 连接码直连申请会话 | 120 秒 | 本机确认窗口 40 秒（`codeConfirmTimeout`，覆盖被控端 30 秒本机确认）加 80 秒显示器切换上限；被控端确认通过后才切换显示器，两段串行发生，等待上限不得小于两者之和 |
 
 ## ConnectDevice
 ### 功能描述
@@ -63,7 +64,7 @@
 | --- | --- | --- | --- | --- |
 | device_id | string | 是 | 去掉首尾空白后非空 | 对端 StableNodeID |
 | quality_preset | QualityPreset | 否 | 无 | 原样传给 RequestSession |
-| display_id | string | 否 | 去掉首尾空白后原样透传 | 开始串流的显示器，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回，不附带 ConnectFailure |
+| display_id | string | 否 | 去掉首尾空白后原样透传 | 开始串流的显示器，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回，不附带 ConnectFailure；连接码直连（`peer_address` 非空）同样生效 |
 
 ### 返回
 | 字段 | 取值 |
@@ -303,3 +304,6 @@ releaseConnection(releaseByHeartbeat)
 
 ## 测试
 单元测试在 `apps/host-service/internal/connection/` 下，远端用 `httptest` 起假 SessionService，回环转发与对端目录用假实现，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/connection/...`。
+
+### 连接码直连回归用例
+回归用例说明见 `test_cases/host-service/regression/code_session_quality_display_test_cases.md`。
