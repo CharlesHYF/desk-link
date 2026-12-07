@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "415e1d3f7cac4af093aca46f2d4ed774c469a734",
+ "base_sha": "3fdb05d6d579e00fea6492eb15f444b66b60e414",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:485b6e0e-01ef-4c23-9df7-331c424a3327",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T4:415e1d3f7cac",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "514edbe31cd4b9922acb3e328010d3e81151fc3502e43544606a0409e9997419",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1237564371/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T4-verify-1-415e1d3f && git diff --stat 3fdb05d6d579e00fea6492eb15f444b66b60e414..415e1d3f7cac4af093aca46f2d4ed774c469a734",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T4-verify-1-415e1d3f && make ci-local",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T4-verify-1-415e1d3f && python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T4-verify-1-415e1d3f/apps/desktop && go test -count=1 -v -run Real ./internal/capability/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 505,
+   "description": "SwitchDisplay 先 store.GetDevice 再 SaveDevice。设备没有单独保存过设置时，GetDevice 返回的 Preset 是当时的默认档位（store.go:127），于是用户只是切了显示器，当时的默认档位名就被写进了该设备记录。之后用户在设置里改默认档位，这台设备不再跟随。这违反 PRD 3.6\"默认档位存的是档位名，每台设备可以单独记一个档位\"，也违反子任务\"无会话时只记住该设备的选中显示器\"。",
+   "evidence": "探测 TestProbeSwitchDisplayKeepsFollowingDefaultPreset：SwitchDisplay(display-2) 后保存的设备记录为 {Preset:balanced DisplayID:display-2}；SetDefaultPreset(hd) 后 GetQualityOptions 的 selection.preset 期望 hd，实际 balanced -- FAIL"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 488,
+   "description": "有活动会话时，SwitchDisplay 只调用 SwitchPeerDisplay、写存储和内存 deviceState，没有更新 SessionRegistry 里的 SessionState.DisplayID，也没有按新显示器重新串流。RelayMonitor.Restore 和 downgrade（relay.go:236、312）继续用旧显示器计算。结果是从 4K 屏切到 1080p 屏后点\"恢复为高清\"，会以 3840x2160 120fps 113Mbps 重新串流。这违反 PRD 3.6\"不超过原生分辨率\"和\"切换后按新显示器的能力重算画质：当前档位按新屏重新取值\"。",
+   "evidence": "探测 TestProbeRestoreAfterSwitchDisplayUsesNewDisplay：会话 DisplayID=display-1 (4K)，SwitchDisplay 到 display-2 (1920x1080)，再 RestorePreset。Restream 收到 {Preset:hd Resolution:{Width:3840 Height:2160} FPS:120 BitrateMbps:113}，期望宽 1920 -- FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 442,
+   "description": "SaveQualitySelection 直接用 request.DisplayID 覆盖保存的显示器，displayId 为空时会把已记住的显示器清掉。updateDeviceState 却把空值当作\"未指定\"并保留内存里的值，于是本次响应的 selectedDisplayId 与落盘值不一致，应用重启后选中的显示器丢失。",
+   "evidence": "探测 TestProbeSaveSelectionWithoutDisplayKeepsRememberedDisplay：响应 selectedDisplayId=display-2，存储为 {Preset:hd DisplayID:} -- FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 381,
+   "description": "Moonlight 自行退出时，Wait 会调用 end() 结束服务端会话，但不设置 isStopped。之后中继监视（desklink-connect 中 watchCtx 取消前的窗口内）调用 Restream，仍会对已结束的会话重新启动 Moonlight，不会返回 ErrConnectionStopped。",
+   "evidence": "探测 TestProbeRestreamAfterNaturalExitDoesNotStartNewStream：handle.exit() 后 Wait 返回、EndConnection 已调用 1 次，Restream 返回 nil，streamArgs 由 1 条变为 2 条 -- FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 96,
+   "description": "子任务要求查实 moonlight-qt commandlineparser 中 --video-codec 与 --hdr/--no-hdr 的写法和取值。文档写明\"本次实现环境无法联网重新核对该源文件\"，沿用的是 quality.md 的结论，这一项仍未查实。",
+   "evidence": "docs/modules/desktop/moonlight.md:96 原文：本次实现环境无法联网重新核对该源文件...仍待真机实测确认"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/capability/decoder_windows.go",
+   "line": 104,
+   "description": "按子任务指定，使用 MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, MFT_ENUM_FLAG_HARDWARE)。但 Windows 上常见的 GPU 硬件解码走 Microsoft 软件 MFT 加 DXVA，不注册为硬件 MFT，在 NVIDIA 等机器上可能枚举为 0，HEVC/AV1 被误判为不支持并置灰。实现符合子任务的指定，但真机结果需要实测，模块文档未记录这一风险。",
+   "evidence": "代码审阅 decoder_windows.go:104-111；未在 Windows 真机实跑，属未确认风险"
+  }
+ ],
+ "created_at": "2026-12-07T12:13:37Z"
+}
