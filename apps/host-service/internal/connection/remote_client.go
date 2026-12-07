@@ -1,6 +1,6 @@
 // 控制端访问被控端 SessionService 的客户端构造与远端错误映射
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package connection
 
@@ -24,8 +24,8 @@ import (
 // remoteIdleConnTimeout 是经 tailnet 复用的空闲连接保留时间。
 const remoteIdleConnTimeout = 90 * time.Second
 
-// newDefaultSessionClient 创建经 peers.Dial 访问 http://<peer>:RemoteAPIPort 的客户端工厂，并返回释放空闲连接的函数。
-func newDefaultSessionClient(peers PeerDirectory) (func(peer netip.Addr) desklinkv1connect.SessionServiceClient, func()) {
+// newDefaultRemoteClients 创建经 peers.Dial 访问 http://<peer>:RemoteAPIPort 的会话与设备信息客户端工厂，并返回释放空闲连接的函数。
+func newDefaultRemoteClients(peers PeerDirectory) (func(peer netip.Addr) desklinkv1connect.SessionServiceClient, func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient, func()) {
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, network string, address string) (net.Conn, error) {
 			return peers.Dial(ctx, network, address)
@@ -34,13 +34,19 @@ func newDefaultSessionClient(peers PeerDirectory) (func(peer netip.Addr) desklin
 	}
 	httpClient := &http.Client{Transport: transport}
 
-	newClient := func(peer netip.Addr) desklinkv1connect.SessionServiceClient {
-		baseURL := "http://" + net.JoinHostPort(peer.String(), strconv.Itoa(ports.RemoteAPIPort))
-
-		return desklinkv1connect.NewSessionServiceClient(httpClient, baseURL)
+	newSessionClient := func(peer netip.Addr) desklinkv1connect.SessionServiceClient {
+		return desklinkv1connect.NewSessionServiceClient(httpClient, buildRemoteBaseURL(peer))
+	}
+	newHostInfoClient := func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient {
+		return desklinkv1connect.NewHostInfoServiceClient(httpClient, buildRemoteBaseURL(peer))
 	}
 
-	return newClient, transport.CloseIdleConnections
+	return newSessionClient, newHostInfoClient, transport.CloseIdleConnections
+}
+
+// buildRemoteBaseURL 组装对端 tailnet 接口的基础地址。
+func buildRemoteBaseURL(peer netip.Addr) string {
+	return "http://" + net.JoinHostPort(peer.String(), strconv.Itoa(ports.RemoteAPIPort))
 }
 
 // setSessionToken 把会话令牌写入请求头。

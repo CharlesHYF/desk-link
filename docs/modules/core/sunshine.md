@@ -69,6 +69,7 @@
 | `upnp` | `off` | 不向路由器映射端口 |
 | `sunshine_name` | `DeskLink` | 与用户自己的 Sunshine 区分主机名 |
 | `file_state`、`credentials_file`、`pkey`、`cert`、`log_path`、`file_apps` | 配置目录下的绝对路径 | 独立状态、凭据、证书、日志 |
+| `output_name` | 显示器 ID，仅 `RenderConfigWithOutput` 的 outputName 非空时写入 | 指定串流的显示器，含换行返回 `ErrConfigDirInvalid` |
 
 ### 入参要求
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
@@ -80,6 +81,31 @@
 | --- | --- | --- |
 | `ports.ErrBaseOutOfRange` | base 超出范围 | 包装返回，调用方用 `errors.Is` 判断 |
 | `ErrConfigDirInvalid` | 配置路径含换行等无法写入配置的字符 | 同上 |
+
+## 编码能力
+### 功能描述
+`ParseCodecModeSupport(mask)` 把 serverinfo 的 `ServerCodecModeSupport` 解析为 `[]CodecMode{Codec, Supports10Bit}`，Codec 取 `H.264`、`HEVC`、`AV1`，按此顺序排列。位定义按 moonlight-common-c：H264 为 0x1，HEVC 为 0x100，HEVC_MAIN10 为 0x200，AV1_MAIN8 为 0x10000，AV1_MAIN10 为 0x20000；4:4:4 位忽略；只有 MAIN10 位时也视为支持该格式；mask 为 0 返回空。
+
+`ReadEncoderLimits(path)` 读取配置目录下的 `desklink-encoder-capabilities.json`（路径由 `Layout.EncoderCapabilityFile()` 给出），格式：
+
+```text
+{"version":1,"probed_at":"RFC3339","limits":[{"width":3840,"height":2160,"max_fps":120}]}
+```
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrCapabilityUnavailable` | 文件不存在、JSON 损坏、version 不是 1、limits 为空或含 0 值 | 调用方按 4K 最高 60 fps 兜底并记录日志 |
+
+## 切换输出显示器
+### 功能描述
+`Manager.SetOutputName(ctx, displayID)` 改写配置中的 `output_name`：Sunshine 运行中时先 `Stop` 再 `Start` 使其生效，未运行时只按上次端口重写配置，后续 `Start` 沿用该值。取值格式与依据见 docs/modules/host-service/hostinfo.md 的调研依据。
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrConfigDirInvalid` | displayID 含换行 | 不改配置，不重启 |
+| 停止或启动失败 | 重启过程出错 | 包装返回，配置已保留新值 |
 
 ## 凭据
 ### 功能描述

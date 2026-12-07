@@ -1,6 +1,6 @@
 // Sunshine 实例管理器的启动、停止与健康检查单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package sunshine
 
@@ -431,4 +431,62 @@ func TestManagerClientRejectsWrongPassword(t *testing.T) {
 	err = wrong.UnpairAllClients(context.Background())
 
 	require.ErrorIs(t, err, ErrAPIRejected)
+}
+
+func TestSetOutputNameRestartsRunningInstance(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	require.NoError(t, manager.SetOutputName(context.Background(), "69733250"))
+
+	assert.True(t, manager.IsRunning())
+	require.NoError(t, manager.CheckHealth(context.Background()))
+
+	config, err := os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(config), "output_name = 69733250\n")
+
+	records := readFakeRecords(t, manager.Layout())
+	require.Len(t, records, 4, "凭据与启动各两次")
+	assert.Equal(t, []string{manager.Layout().ConfigFile()}, records[3].Args)
+}
+
+func TestSetOutputNameOnlyWritesConfigWhenNotRunning(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	require.NoError(t, manager.SetOutputName(context.Background(), "69733250"))
+
+	assert.False(t, manager.IsRunning())
+
+	config, err := os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(config), "output_name = 69733250\n")
+
+	_, err = os.Stat(filepath.Join(manager.Layout().ConfigDir(), "fake-record.jsonl"))
+	assert.ErrorIs(t, err, os.ErrNotExist, "未运行时不得启动进程")
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	config, err = os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(config), "output_name = 69733250\n", "后续启动沿用已设置的显示器")
+}
+
+func TestSetOutputNameRejectsNewline(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	err := manager.SetOutputName(context.Background(), "1\nupnp = on")
+
+	require.ErrorIs(t, err, ErrConfigDirInvalid)
 }

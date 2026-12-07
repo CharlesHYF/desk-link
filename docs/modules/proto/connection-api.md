@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.4 同账号连接、3.13 端口与网络
 
 ## 当前状态
-接口定义、生成代码、带令牌的客户端 `localapi.NewConnectionClient` 与服务端实现均已完成：四个方法由 desk-link 服务的 `apps/host-service/internal/connection` 实现，桌面端经 `apps/desktop/internal/connector` 调用。接口包名 `desklink.v1`，向后兼容只加不改。
+接口定义、生成代码、带令牌的客户端 `localapi.NewConnectionClient` 与服务端实现均已完成：七个方法由 desk-link 服务的 `apps/host-service/internal/connection` 实现，桌面端经 `apps/desktop/internal/connector` 调用。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii
@@ -31,7 +31,7 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 `ConnectionService` 只在控制端本机回环地址上提供，与 `LocalService` 挂在同一个监听端口，经同一个 `Guard`（回环、Host、Origin、Bearer 令牌四层检查，见 `local-api.md`），共用本机访问令牌。令牌缺失或错误返回 HTTP 401，客户端表现为 `Unauthenticated`。
 
 ## 接口一览
-所有方法在 `desklink.v1.ConnectionService` 下，均为一元调用。`device_id` 一律是对端的 Tailscale StableNodeID，取自 `LocalService.ListPeerLinks` 的 `device_id` 或 `tailnet.PeerInfo.DeviceID`。
+所有方法在 `desklink.v1.ConnectionService` 下，除 WatchPeerHostInfo 是服务端流外均为一元调用。`device_id` 一律是对端的 Tailscale StableNodeID，取自 `LocalService.ListPeerLinks` 的 `device_id` 或 `tailnet.PeerInfo.DeviceID`。
 
 | 方法 | 说明 |
 | --- | --- |
@@ -39,6 +39,9 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | PairDevice | 把 ConnectDevice 生成的 PIN 交给被控端，由被控端代为提交给 Sunshine |
 | EndConnection | 结束与指定设备的连接并释放回环转发，幂等 |
 | ForgetPairing | 删除本机保存的该设备配对记录 |
+| GetPeerHostInfo | 经 tailnet 读取对端设备信息快照 |
+| WatchPeerHostInfo | 服务端流，先推送对端当前设备信息，之后每次变化推送一次 |
+| SwitchPeerDisplay | 要求对端切换串流显示器，需要该设备有活动连接 |
 
 ## ConnectDevice
 ### 功能描述
@@ -49,6 +52,7 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | --- | --- | --- | --- | --- |
 | device_id | string | 是 | 非空 | 对端 StableNodeID |
 | quality_preset | QualityPreset | 否 | 取值见 `session.proto`，UNSPECIFIED 由服务端取默认档 | 画质预设 |
+| display_id | string | 否 | 取自 HostInfo.displays，空串表示对端主屏 | 开始串流的显示器，对端返回显示器不存在时本方法返回 `InvalidArgument` |
 
 ### 返回
 | 字段 | 类型 | 说明 |
@@ -97,6 +101,47 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 
 ### 返回
 空消息。
+
+## GetPeerHostInfo
+### 功能描述
+经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| host_info | HostInfo | 对端设备信息，字段见 host-info.md |
+
+对端不存在或离线返回 `Unavailable` 并附带 `PEER_OFFLINE`，对端返回的错误保留原错误码。
+
+## WatchPeerHostInfo
+### 功能描述
+服务端流，先推送对端当前设备信息，之后每次对端推送更新就转发一次，调用方取消或对端流结束时结束。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+流中每条消息含 `host_info`（HostInfo）。错误码同 GetPeerHostInfo。
+
+## SwitchPeerDisplay
+### 功能描述
+要求对端切换串流显示器，使用该设备活动连接的会话令牌。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+| display_id | string | 是 | 非空 | 目标显示器，取自 HostInfo.displays |
+
+### 返回
+空消息。该设备没有活动连接返回 `FailedPrecondition`，对端返回的错误保留原错误码（显示器不存在为 `NotFound`）。
 
 ## 错误码与 ConnectFailure 约定
 ### 功能描述

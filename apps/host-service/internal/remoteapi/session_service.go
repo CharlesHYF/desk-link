@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
@@ -50,7 +51,17 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("对方没有开启允许被远程控制"))
 	}
 
-	opened, err := service.sessions.Open(message.GetClientId(), clientName, parsePeerHost(getCaller(ctx).RemoteAddr))
+	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
+
+	if active, isActive := service.sessions.GetActive(); isActive && !isSameDevice(active, message.GetClientId(), peerHost) {
+		return nil, newSessionBusyError(active.ClientName)
+	}
+
+	if err := service.applyRequestedDisplay(ctx, message.GetDisplayId()); err != nil {
+		return nil, err
+	}
+
+	opened, err := service.sessions.Open(message.GetClientId(), clientName, peerHost)
 
 	if errors.Is(err, session.ErrSessionActive) {
 		active, _ := service.sessions.GetActive()
@@ -119,7 +130,7 @@ func (service *sessionService) SwitchDisplay(ctx context.Context, request *conne
 	}
 
 	if err := service.operator.SwitchDisplay(ctx, message.GetDisplayId()); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("切换显示器失败: %w", err))
+		return nil, convertDisplayError(err)
 	}
 
 	return connect.NewResponse(&desklinkv1.SwitchDisplayResponse{}), nil
@@ -137,6 +148,10 @@ func (service *sessionService) SetPrivacyMode(ctx context.Context, request *conn
 	}
 
 	if err := service.operator.SetPrivacyMode(ctx, message.GetIsEnabled()); err != nil {
+		if errors.Is(err, hostinfo.ErrPrivacyModeUnimplemented) {
+			return nil, newUnimplementedError("防窥模式")
+		}
+
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("设置防窥模式失败: %w", err))
 	}
 
@@ -165,6 +180,60 @@ func (service *sessionService) Heartbeat(ctx context.Context, request *connect.R
 	return connect.NewResponse(&desklinkv1.HeartbeatResponse{
 		LeaseSeconds: uint32(service.sessions.GetLeaseDuration().Seconds()),
 	}), nil
+}
+
+// isSameDevice 判断新申请是否来自当前会话的同一台设备，规则与 session.Manager.Open 一致。
+func isSameDevice(active session.Session, clientID string, peerHost string) bool {
+	return clientID != "" && peerHost != "" && active.ClientID == clientID && active.PeerHost == peerHost
+}
+
+// applyRequestedDisplay 在建立会话前应用申请的显示器，为空时切到主屏，没有接入会话操作时跳过。
+func (service *sessionService) applyRequestedDisplay(ctx context.Context, displayID string) error {
+	if service.operator == nil {
+		return nil
+	}
+
+	if strings.TrimSpace(displayID) != "" {
+		if err := service.operator.SwitchDisplay(ctx, displayID); err != nil {
+			return convertRequestDisplayError(err)
+		}
+
+		return nil
+	}
+
+	primarySwitcher, isPrimarySwitcher := service.operator.(PrimaryDisplaySwitcher)
+
+	if !isPrimarySwitcher {
+		return nil
+	}
+
+	if err := primarySwitcher.SwitchToPrimaryDisplay(ctx); err != nil {
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("切换到主屏失败: %w", err))
+	}
+
+	return nil
+}
+
+// convertDisplayError 把切换显示器错误转换为 Connect 错误：显示器不存在为 NotFound，其余为 Unavailable。
+func convertDisplayError(err error) error {
+	wrapped := fmt.Errorf("切换显示器失败: %w", err)
+
+	if errors.Is(err, hostinfo.ErrDisplayNotFound) {
+		return connect.NewError(connect.CodeNotFound, wrapped)
+	}
+
+	return connect.NewError(connect.CodeUnavailable, wrapped)
+}
+
+// convertRequestDisplayError 把申请会话时的显示器错误转换为 Connect 错误：显示器不存在为 InvalidArgument，其余为 Unavailable。
+func convertRequestDisplayError(err error) error {
+	wrapped := fmt.Errorf("切换显示器失败: %w", err)
+
+	if errors.Is(err, hostinfo.ErrDisplayNotFound) {
+		return connect.NewError(connect.CodeInvalidArgument, wrapped)
+	}
+
+	return connect.NewError(connect.CodeUnavailable, wrapped)
 }
 
 // getCertificateFingerprint 返回 Sunshine 证书指纹，未接入或读取失败时返回空串并记录日志。

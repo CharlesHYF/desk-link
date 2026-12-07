@@ -61,3 +61,13 @@
 | SUN-054 | P0 | 结束串流 | 管理接口返回 `{"status":true}` | CloseApp | 发出 POST /api/apps/close，不带请求体，带 Basic 认证 | 与预计一致 | Pass | TestCloseAppSendsPostWithoutBody |
 | SUN-055 | P1 | 结束串流被拒绝 | 返回 `{"status":false}`；返回 500 | CloseApp | 均返回 ErrAPIRejected | 与预计一致 | Pass | TestCloseAppReportsRejection，异常 |
 | SUN-056 | P0 | 端到端结束串流 | 启动替身并 NewClient | CloseApp | 替身收到一次 POST /api/apps/close 并返回成功 | 与预计一致 | Pass | TestCloseAppReachesFakeSunshine（client_test.go） |
+| SUN-057 | P0 | 解析编码格式位掩码 | 无 | 仅 H.264、H.264 加 HEVC Main10、AV1 Main8、AV1 Main10、只有 MAIN10 位、含 4:4:4 位 | 按 H.264、HEVC、AV1 顺序返回，10 位标记正确，4:4:4 位被忽略 | 与预计一致 | Pass | TestParseCodecModeSupport（codec_test.go） |
+| SUN-058 | P0 | mask 为 0 | 无 | ParseCodecModeSupport(0) | 返回空列表 | 与预计一致 | Pass | TestParseCodecModeSupport（codec_test.go） |
+| SUN-059 | P0 | 读取能力文件 | 写入合法能力文件 | ReadEncoderLimits | 返回文件中的全部分辨率帧率上限 | 与预计一致 | Pass | TestReadEncoderLimitsReturnsLimits（capability_test.go） |
+| SUN-060 | P0 | 能力文件不可用 | 文件不存在、JSON 损坏、版本为 2、limits 为空、缺少 limits、宽高或帧率为 0 | ReadEncoderLimits | 均返回 ErrCapabilityUnavailable | 与预计一致 | Pass | TestReadEncoderLimitsReportsUnavailable，异常 |
+| SUN-061 | P1 | 能力文件路径 | 无 | Layout.EncoderCapabilityFile | 位于配置目录下，文件名 desklink-encoder-capabilities.json | 与预计一致 | Pass | TestEncoderCapabilityFileUsesConfigDir |
+| SUN-062 | P0 | 写入输出显示器 | 无 | RenderConfigWithOutput 传入显示器 ID；传入空串 | 非空时写入 output_name 行，空串时不写 | 与预计一致 | Pass | TestRenderConfigWithOutputWritesOutputName、TestRenderConfigWithoutOutputOmitsOutputName（config_test.go） |
+| SUN-063 | P0 | 输出显示器含换行 | 无 | RenderConfigWithOutput 传入含换行的 ID | 返回 ErrConfigDirInvalid，不写配置 | 与预计一致 | Pass | TestRenderConfigWithOutputRejectsNewline，异常 |
+| SUN-064 | P0 | 运行中切换显示器 | Sunshine 替身运行中 | SetOutputName("69733250") | 配置写入 output_name，进程重启（共 4 次调用），健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsRunningInstance（manager_test.go） |
+| SUN-065 | P0 | 未运行时切换显示器 | Sunshine 未启动 | SetOutputName 后再 Start | 只改配置不启动进程，后续启动沿用 output_name | 与预计一致 | Pass | TestSetOutputNameOnlyWritesConfigWhenNotRunning |
+| SUN-066 | P1 | 切换显示器含换行 | 无 | SetOutputName 传入含换行的 ID | 返回 ErrConfigDirInvalid | 与预计一致 | Pass | TestSetOutputNameRejectsNewline，异常 |

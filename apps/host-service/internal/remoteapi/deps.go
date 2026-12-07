@@ -1,6 +1,6 @@
 // tailnet 接口依赖的外部能力接口与哨兵错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package remoteapi 在被控端 tailnet 地址上提供 ConnectRPC 接口，并按 WhoIs 或会话令牌鉴权。
 package remoteapi
@@ -58,4 +58,9 @@ type CertificateSource interface {
 type SessionOperator interface {
 	SwitchDisplay(ctx context.Context, displayID string) error
 	SetPrivacyMode(ctx context.Context, isEnabled bool) error
+}
+
+// PrimaryDisplaySwitcher 是 SessionOperator 的可选扩展，申请会话未指定显示器时用于切回主屏。
+type PrimaryDisplaySwitcher interface {
+	SwitchToPrimaryDisplay(ctx context.Context) error
 }

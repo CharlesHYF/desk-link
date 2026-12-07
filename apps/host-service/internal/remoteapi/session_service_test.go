@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -8,15 +8,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -392,4 +396,117 @@ func TestEndSessionInvalidatesTokenAndAllowsNextSession(t *testing.T) {
 
 	_, nextToken := env.openSession(t)
 	assert.NotEqual(t, token, nextToken)
+}
+
+// fakePrimaryOperator 在 fakeOperator 上增加切回主屏的记录。
+type fakePrimaryOperator struct {
+	fakeOperator
+
+	primaryCalls int
+}
+
+func (operator *fakePrimaryOperator) SwitchToPrimaryDisplay(_ context.Context) error {
+	operator.primaryCalls++
+
+	return operator.result
+}
+
+func TestSwitchDisplayMapsDisplayNotFoundToNotFound(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+	env.operator.result = fmt.Errorf("显示器 %q: %w", "display-9", hostinfo.ErrDisplayNotFound)
+
+	_, err := env.sessionClient().SwitchDisplay(context.Background(), withToken(&desklinkv1.SwitchDisplayRequest{SessionId: sessionID, DisplayId: "display-9"}, token))
+
+	requireCode(t, err, connect.CodeNotFound)
+}
+
+func TestSetPrivacyModeMapsUnimplementedErrorToUnimplemented(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+	env.operator.result = hostinfo.ErrPrivacyModeUnimplemented
+
+	_, err := env.sessionClient().SetPrivacyMode(context.Background(), withToken(&desklinkv1.SetPrivacyModeRequest{SessionId: sessionID, IsEnabled: true}, token))
+
+	requireCode(t, err, connect.CodeUnimplemented)
+}
+
+func TestRequestSessionAppliesDisplayBeforeOpeningSession(t *testing.T) {
+	env := newTestEnv(t, true)
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.DisplayId = "display-2"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-2", env.operator.lastDisplayID)
+
+	_, hasActive := env.sessions.GetActive()
+	assert.True(t, hasActive)
+}
+
+func TestRequestSessionRejectsUnknownDisplayWithInvalidArgument(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.operator.result = hostinfo.ErrDisplayNotFound
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.DisplayId = "display-9"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, hasActive := env.sessions.GetActive()
+	assert.False(t, hasActive, "显示器不存在时不得建立会话")
+}
+
+func TestRequestSessionDoesNotSwitchDisplayWhenBusy(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.openSession(t)
+	env.operator.lastDisplayID = ""
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.ClientId = "client-2"
+	request.Msg.DisplayId = "display-2"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	requireCode(t, err, connect.CodeAborted)
+	assert.Empty(t, env.operator.lastDisplayID)
+}
+
+func TestRequestSessionSwitchesToPrimaryWhenDisplayEmpty(t *testing.T) {
+	env := newTestEnv(t, true)
+	operator := &fakePrimaryOperator{}
+	handler, err := NewHandler(Dependencies{
+		Verifier: env.verifier,
+		Sessions: env.sessions,
+		HostInfo: env.provider,
+		Settings: env.provider,
+		Operator: operator,
+	})
+	require.NoError(t, err)
+
+	server := newServerForHandler(t, handler)
+	client := desklinkv1connect.NewSessionServiceClient(httpClientForTest(), server.URL)
+
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, operator.primaryCalls)
+	assert.Empty(t, operator.lastDisplayID)
+}
+
+// newServerForHandler 用支持明文 HTTP/2 的配置启动测试服务。
+func newServerForHandler(t *testing.T, handler http.Handler) *httptest.Server {
+	t.Helper()
+
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.Protocols = protocols
+	server.Start()
+	t.Cleanup(server.Close)
+
+	return server
 }

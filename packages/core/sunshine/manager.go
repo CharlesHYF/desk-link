@@ -1,6 +1,6 @@
 // 启动、停止并检查 DeskLink 自有 Sunshine 子进程的健康状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package sunshine
 
@@ -58,6 +58,8 @@ type Manager struct {
 	layout  Layout
 	mutex   sync.Mutex
 	current *runningInstance
+	// outputName 是 output_name 配置值，为空时由 Sunshine 自选显示器。
+	outputName string
 }
 
 // runningInstance 是一次启动产生的进程与连接信息。
@@ -165,7 +167,7 @@ func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
 		return ports.PortSet{}, fmt.Errorf("选择端口组失败: %w", err)
 	}
 
-	if err := manager.layout.WriteConfig(portSet.Base); err != nil {
+	if err := manager.layout.WriteConfigWithOutput(portSet.Base, manager.outputName); err != nil {
 		return ports.PortSet{}, err
 	}
 
@@ -196,6 +198,50 @@ func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
 	manager.current = started
 
 	return portSet, nil
+}
+
+// SetOutputName 把串流显示器写入配置，Sunshine 运行中时重启使其生效，未运行时只改配置。
+// displayID 含换行时返回 ErrConfigDirInvalid，重启失败时返回错误且配置保留新值。
+func (manager *Manager) SetOutputName(ctx context.Context, displayID string) error {
+	if strings.ContainsAny(displayID, "\r\n") {
+		return fmt.Errorf("显示器 ID 含换行: %w", ErrConfigDirInvalid)
+	}
+
+	manager.mutex.Lock()
+	manager.outputName = displayID
+	isRunning := manager.current != nil && !manager.current.isExited()
+	manager.mutex.Unlock()
+
+	if isRunning {
+		if err := manager.Stop(ctx); err != nil {
+			return fmt.Errorf("重启 Sunshine 前停止失败: %w", err)
+		}
+
+		if _, err := manager.Start(ctx); err != nil {
+			return fmt.Errorf("重启 Sunshine 失败: %w", err)
+		}
+
+		return nil
+	}
+
+	return manager.rewriteIdleConfig(displayID)
+}
+
+// rewriteIdleConfig 在未运行时按上次端口重写配置文件，没有记录时使用标准基准端口。
+func (manager *Manager) rewriteIdleConfig(displayID string) error {
+	instance, err := manager.layout.LoadOrCreateInstance()
+
+	if err != nil {
+		return err
+	}
+
+	base := instance.LastBase
+
+	if base == 0 {
+		base = ports.StandardBase
+	}
+
+	return manager.layout.WriteConfigWithOutput(base, displayID)
 }
 
 // Stop 停止自己启动的子进程：Windows 直接结束，其他系统先发 SIGTERM，超时再强制结束。

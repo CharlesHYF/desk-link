@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -24,6 +24,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -170,6 +171,8 @@ func TestRunStartsLocalAndRemoteAPIs(t *testing.T) {
 	hostInfo, err := remoteClient.GetHostInfo(ctx, connect.NewRequest(&desklinkv1.GetHostInfoRequest{}))
 	require.NoError(t, err)
 	assert.Equal(t, "work-mac", hostInfo.Msg.GetHostInfo().GetDeviceName())
+	require.NotEmpty(t, hostInfo.Msg.GetHostInfo().GetEncoder().GetCodecs(), "没有 Sunshine 时编码器按仅 H.264 上报")
+	assert.Equal(t, desklinkv1.VideoCodec_VIDEO_CODEC_H264, hostInfo.Msg.GetHostInfo().GetEncoder().GetCodecs()[0].GetCodec())
 
 	_, err = localClient.SetRemoteControlAllowed(ctx, connect.NewRequest(&desklinkv1.SetRemoteControlAllowedRequest{IsAllowed: false}))
 	require.NoError(t, err)
@@ -386,4 +389,73 @@ func TestRunReturnsErrorWhenSettingsFileIsCorrupt(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "加载被控开关失败")
 	assert.Equal(t, 1, node.getStopCount())
+}
+
+// fakeOutputInstance 在假 Sunshine 实例上增加切换输出显示器的记录。
+type fakeOutputInstance struct {
+	*fakeSunshineInstance
+
+	lastDisplayID string
+	result        error
+}
+
+func (instance *fakeOutputInstance) SetOutputName(_ context.Context, displayID string) error {
+	instance.lastDisplayID = displayID
+
+	return instance.result
+}
+
+func TestStreamOutputControllerRoutesToSunshineInstance(t *testing.T) {
+	stream := &hostStream{}
+	controller := &streamOutputController{stream: stream}
+
+	require.ErrorIs(t, controller.SetOutputName(context.Background(), "2"), errSunshineNotRunning)
+
+	stream.instance = &fakeSunshineInstance{}
+	require.ErrorIs(t, controller.SetOutputName(context.Background(), "2"), errOutputUnsupported)
+
+	outputInstance := &fakeOutputInstance{fakeSunshineInstance: &fakeSunshineInstance{}}
+	stream.instance = outputInstance
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+	assert.Equal(t, "2", outputInstance.lastDisplayID)
+
+	outputInstance.result = errors.New("重启失败")
+	require.Error(t, controller.SetOutputName(context.Background(), "3"))
+}
+
+func TestNewProviderSkipsSwitcherWithoutSunshine(t *testing.T) {
+	options := Options{TailnetConfig: tailnet.Config{Hostname: "work-mac"}}
+	stream := newHostStream(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), nil, options)
+
+	provider, switcher, err := newProvider(options, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), stream, session.NewManager())
+
+	require.NoError(t, err)
+	assert.Nil(t, switcher)
+
+	hostInfo, err := provider.GetHostInfo(context.Background())
+	require.NoError(t, err)
+	require.Len(t, hostInfo.GetEncoder().GetLimits(), 1)
+	assert.Equal(t, uint32(60), hostInfo.GetEncoder().GetLimits()[0].GetMaxFps())
+}
+
+func TestNewProviderBuildsSwitcherAndEncoderSourceWithSunshine(t *testing.T) {
+	options := Options{
+		TailnetConfig:      tailnet.Config{Hostname: "work-mac"},
+		SunshineBinaryPath: "/usr/bin/sunshine",
+		SunshineConfigDir:  filepath.Join(t.TempDir(), "DeskLink", "sunshine"),
+	}
+	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
+	stream := newHostStream(logger, nil, options)
+
+	provider, switcher, err := newProvider(options, logger, stream, session.NewManager())
+
+	require.NoError(t, err)
+	require.NotNil(t, switcher)
+
+	provider.Refresh(context.Background())
+
+	hostInfo, err := provider.GetHostInfo(context.Background())
+	require.NoError(t, err)
+	require.Len(t, hostInfo.GetEncoder().GetCodecs(), 1, "Sunshine 未运行时编码器仅 H.264")
 }
