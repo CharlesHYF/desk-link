@@ -1176,3 +1176,215 @@ func TestSaveQualitySelectionWithNilSessionOnlySaves(t *testing.T) {
 
 	assert.Equal(t, quality.PresetBalanced, state.Selection.Preset)
 }
+
+// fakeSwitchSession 记录切换显示器重新串流的调用，并执行传入的 switchFn。
+type fakeSwitchSession struct {
+	mutex             sync.Mutex
+	restreamCount     int
+	switchRestreamLog []quality.Selection
+	switchFnCount     int
+	restreamError     error
+}
+
+func (session *fakeSwitchSession) Restream(ctx context.Context, selection quality.Selection) error {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+
+	session.restreamCount++
+
+	return nil
+}
+
+func (session *fakeSwitchSession) RestreamWithSwitch(ctx context.Context, selection quality.Selection, switchFn func(ctx context.Context) error) error {
+	session.mutex.Lock()
+	session.switchRestreamLog = append(session.switchRestreamLog, selection)
+	session.mutex.Unlock()
+
+	switchError := switchFn(ctx)
+
+	session.mutex.Lock()
+	session.switchFnCount++
+	session.mutex.Unlock()
+
+	if switchError != nil {
+		return switchError
+	}
+
+	return session.restreamError
+}
+
+func (session *fakeSwitchSession) getSwitchRestreamLog() []quality.Selection {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+
+	return append([]quality.Selection(nil), session.switchRestreamLog...)
+}
+
+func (session *fakeSwitchSession) getSwitchFnCount() int {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+
+	return session.switchFnCount
+}
+
+func (session *fakeSwitchSession) getRestreamCount() int {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+
+	return session.restreamCount
+}
+
+// useSameModeDisplays 把两块显示器都改为 1920x1080@60，使切换前后算出的画质选择相同。
+func useSameModeDisplays(fixture *serviceFixture) {
+	for _, display := range fixture.peer.host.GetDisplays() {
+		display.NativeMode = &desklinkv1.DisplayMode{Width: 1920, Height: 1080, RefreshHz: 60}
+		display.MaxRefreshHz = 60
+	}
+}
+
+func TestSwitchDisplay_SameSelection_Restreams(t *testing.T) {
+	fixture := newServiceFixture(t)
+	useSameModeDisplays(fixture)
+
+	result, err := fixture.service.resolver.Resolve(context.Background(), ResolveParams{
+		DeviceID:  testDeviceID,
+		DisplayID: "display-1",
+		Selection: quality.Selection{Preset: quality.PresetBalanced},
+	})
+	require.NoError(t, err)
+
+	session := &fakeSwitchSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{
+		Session:   session,
+		DisplayID: "display-1",
+		Selection: result.Options.Selection,
+	})
+
+	_, err = fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+	require.NoError(t, err)
+
+	switchLog := session.getSwitchRestreamLog()
+
+	require.Len(t, switchLog, 1, "选择不变时也必须重新串流")
+	assert.Equal(t, result.Options.Selection, switchLog[0])
+	assert.Equal(t, 1, session.getSwitchFnCount(), "switchFn 在重新串流过程中执行")
+	require.Len(t, fixture.peer.switchRequests, 1)
+	assert.Equal(t, "display-2", fixture.peer.switchRequests[0].GetDisplayId())
+	assert.Equal(t, 0, session.getRestreamCount(), "切换显示器不走普通 Restream")
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID)
+	assert.Equal(t, result.Options.Selection, state.Selection)
+}
+
+func TestSwitchDisplayWhenSwitchFnFailsKeepsSessionAndStore(t *testing.T) {
+	fixture := newServiceFixture(t)
+	useSameModeDisplays(fixture)
+	fixture.peer.switchError = connect.NewError(connect.CodeUnavailable, errors.New("被控端回滚了原显示器"))
+
+	session := &fakeSwitchSession{}
+	oldSelection := quality.Selection{Preset: quality.PresetBalanced, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 20, Codec: quality.CodecAuto}
+	fixture.sessions.Set(testDeviceID, SessionState{
+		Session:   session,
+		DisplayID: "display-1",
+		Selection: oldSelection,
+	})
+	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, "display-1"))
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "切换显示器失败")
+	assert.Equal(t, 1, session.getSwitchFnCount())
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-1", state.DisplayID)
+	assert.Equal(t, oldSelection, state.Selection)
+	assert.Equal(t, "display-1", fixture.store.GetDevice(testDeviceID).DisplayID)
+}
+
+// RestreamWithSwitch 让通用假会话也满足 Session 接口，记录画质选择并执行 switchFn。
+func (session *fakeSession) RestreamWithSwitch(ctx context.Context, selection quality.Selection, switchFn func(ctx context.Context) error) error {
+	session.mutex.Lock()
+	session.selections = append(session.selections, selection)
+	session.mutex.Unlock()
+
+	if err := switchFn(ctx); err != nil {
+		return err
+	}
+
+	return session.err
+}
+
+func TestCheckSessionExitReturnsNewSelectionWhenHostSwitchedDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.peer.host.ActiveDisplayId = "display-2"
+	fixture.sessions.Set(testDeviceID, SessionState{DisplayID: "display-1", Selection: hdSelection()})
+
+	selection, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	require.True(t, isSwitched)
+	assert.Equal(t, uint32(1920), selection.Resolution.Width, "按被控端新显示器重算画质")
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-2", state.DisplayID)
+	assert.Equal(t, selection, state.Selection)
+}
+
+func TestCheckSessionExitTreatsMissingDisplayAsSwitched(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.peer.host.Displays = fixture.peer.host.Displays[:1]
+	fixture.sessions.Set(testDeviceID, SessionState{DisplayID: "display-2", Selection: hdSelection()})
+
+	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	assert.True(t, isSwitched, "原显示器已不在被控端列表中")
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	assert.Equal(t, "display-1", state.DisplayID)
+}
+
+func TestCheckSessionExitReportsUnchangedWhenDisplayStillActive(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.sessions.Set(testDeviceID, SessionState{DisplayID: "display-1", Selection: hdSelection()})
+
+	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	assert.False(t, isSwitched, "用户关闭窗口时被控端显示器没有变化")
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	assert.Equal(t, "display-1", state.DisplayID)
+	assert.Equal(t, hdSelection(), state.Selection)
+}
+
+func TestCheckSessionExitReportsUnchangedWhenHostInfoFails(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.peer.hostError = errors.New("被控端不可读")
+	fixture.sessions.Set(testDeviceID, SessionState{DisplayID: "display-1", Selection: hdSelection()})
+
+	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	assert.False(t, isSwitched)
+}
+
+func TestCheckSessionExitSkipsSessionWithoutDisplayID(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.peer.host.ActiveDisplayId = "display-2"
+	fixture.sessions.Set(testDeviceID, SessionState{Selection: hdSelection()})
+
+	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	assert.False(t, isSwitched, "会话没有记录显示器时不判断")
+
+	_, isSwitched = fixture.service.checkSessionExit(context.Background(), "node-unknown")
+
+	assert.False(t, isSwitched, "没有会话时不判断")
+}

@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -56,6 +56,12 @@ const pairingTimeout = 70 * time.Second
 // endConnectionTimeout 是会话清理调用的时长上限。
 const endConnectionTimeout = 10 * time.Second
 
+// defaultReconnectDeadline 是被控端切换显示器后重新拉起 Moonlight 的期限，取 PRD 3.6 的 5 秒重连目标。
+const defaultReconnectDeadline = 5 * time.Second
+
+// defaultReconnectRetryInterval 是重连期间两次启动 Moonlight 之间的等待，Sunshine 仍在启动时用来重试。
+const defaultReconnectRetryInterval = 500 * time.Millisecond
+
 // ErrConnectionStopped 表示连接已经结束（Stop 或 Moonlight 自行退出），不能再重新串流。
 var ErrConnectionStopped = errors.New("连接已结束")
 
@@ -89,6 +95,10 @@ type QualityRunner interface {
 
 // ErrQualityUnsupported 表示传入了画质参数，但启动器不支持追加串流参数。
 var ErrQualityUnsupported = errors.New("当前 Moonlight 启动器不支持画质参数")
+
+// ExitChecker 在 Moonlight 自行退出时判断是否由被控端切换显示器引起。
+// 返回 true 时附带按新显示器重算的画质选择，连接据此重新启动 Moonlight。
+type ExitChecker func(ctx context.Context) (quality.Selection, bool)
 
 // ConnectOption 是 Connect 的可选项。
 type ConnectOption func(settings *connectSettings)
@@ -163,7 +173,7 @@ type ActiveConnection struct {
 	endOnce    sync.Once
 	endError   error
 
-	// controlMutex 串行化 Restream 与 Stop，stateMutex 保护下面的字段。
+	// controlMutex 串行化 Restream、RestreamWithSwitch、被控端切换后的重连与 Stop，stateMutex 保护下面的字段。
 	controlMutex  sync.Mutex
 	stateMutex    sync.Mutex
 	process       StreamHandle
@@ -171,6 +181,15 @@ type ActiveConnection struct {
 	isEnded       bool
 	isRestreaming bool
 	restreamDone  chan struct{}
+
+	// exitChecker 为空时 Moonlight 退出直接结束会话；两个重连参数为 0 时取默认值。
+	exitChecker            ExitChecker
+	reconnectDeadline      time.Duration
+	reconnectRetryInterval time.Duration
+
+	// lifecycleCtx 在 Stop 或会话结束时取消，用来中断正在进行的重连。
+	lifecycleCtx    context.Context
+	cancelLifecycle context.CancelFunc
 }
 
 // Connect 依次完成检查网络、验证身份、配对与启动画面，任一步失败都会清理服务端会话。
@@ -228,14 +247,18 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 		return nil, connector.abort(ctx, deviceID, deviceName, StageStartStream, err)
 	}
 
+	lifecycleCtx, cancelLifecycle := context.WithCancel(context.Background())
+
 	return &ActiveConnection{
-		client:     connector.client,
-		runner:     connector.runner,
-		deviceID:   deviceID,
-		deviceName: deviceName,
-		address:    address,
-		process:    process,
-		selection:  settings.selection,
+		client:          connector.client,
+		runner:          connector.runner,
+		deviceID:        deviceID,
+		deviceName:      deviceName,
+		address:         address,
+		process:         process,
+		selection:       settings.selection,
+		lifecycleCtx:    lifecycleCtx,
+		cancelLifecycle: cancelLifecycle,
 	}, nil
 }
 
@@ -376,33 +399,72 @@ func (active *ActiveConnection) Selection() quality.Selection {
 	return active.selection
 }
 
+// SetExitChecker 注入退出检查钩子，Moonlight 自行退出时先调用它，再决定结束会话还是重新串流。
+func (active *ActiveConnection) SetExitChecker(checker ExitChecker) {
+	active.stateMutex.Lock()
+	defer active.stateMutex.Unlock()
+
+	active.exitChecker = checker
+}
+
+// SetReconnectPolicy 设置被控端切换显示器后的重连期限与重试间隔，值不大于 0 时使用默认值。
+func (active *ActiveConnection) SetReconnectPolicy(deadline time.Duration, retryInterval time.Duration) {
+	active.stateMutex.Lock()
+	defer active.stateMutex.Unlock()
+
+	active.reconnectDeadline = deadline
+	active.reconnectRetryInterval = retryInterval
+}
+
+// beginRestream 在 controlMutex 下标记开始重新串流，返回旧进程、旧画质与结束函数，连接已结束时返回 ErrConnectionStopped。
+func (active *ActiveConnection) beginRestream() (StreamHandle, quality.Selection, func(), error) {
+	active.stateMutex.Lock()
+
+	if active.isEnded {
+		active.stateMutex.Unlock()
+
+		return nil, quality.Selection{}, nil, ErrConnectionStopped
+	}
+
+	oldProcess := active.process
+	oldSelection := active.selection
+	done := make(chan struct{})
+	active.isRestreaming = true
+	active.restreamDone = done
+	active.stateMutex.Unlock()
+
+	finish := func() {
+		active.stateMutex.Lock()
+		active.isRestreaming = false
+		active.stateMutex.Unlock()
+
+		close(done)
+	}
+
+	return oldProcess, oldSelection, finish, nil
+}
+
+// installProcess 保存重新启动的进程与画质。
+func (active *ActiveConnection) installProcess(process StreamHandle, selection quality.Selection) {
+	active.stateMutex.Lock()
+	active.process = process
+	active.selection = selection
+	active.stateMutex.Unlock()
+}
+
 // Restream 停止当前 Moonlight 进程并以新画质参数重新串流，复用同一回环地址，不重新配对。
 // 重新串流期间 Wait 不返回；新进程启动失败时会话按串流结束处理，连接已结束时返回 ErrConnectionStopped。
 func (active *ActiveConnection) Restream(ctx context.Context, selection quality.Selection) error {
 	active.controlMutex.Lock()
 	defer active.controlMutex.Unlock()
 
-	active.stateMutex.Lock()
+	oldProcess, _, finish, err := active.beginRestream()
 
-	if active.isEnded {
-		active.stateMutex.Unlock()
-
-		return ErrConnectionStopped
+	if err != nil {
+		return err
 	}
 
-	oldProcess := active.process
-	done := make(chan struct{})
-	active.isRestreaming = true
-	active.restreamDone = done
-	active.stateMutex.Unlock()
-
-	defer func() {
-		active.stateMutex.Lock()
-		active.isRestreaming = false
-		active.stateMutex.Unlock()
-
-		close(done)
-	}()
+	defer finish()
 
 	if err := oldProcess.Stop(); err != nil {
 		return fmt.Errorf("停止旧串流失败: %w", err)
@@ -414,15 +476,50 @@ func (active *ActiveConnection) Restream(ctx context.Context, selection quality.
 		return fmt.Errorf("重新串流失败: %w", err)
 	}
 
-	active.stateMutex.Lock()
-	active.process = process
-	active.selection = selection
-	active.stateMutex.Unlock()
+	active.installProcess(process, selection)
 
 	return nil
 }
 
+// RestreamWithSwitch 先停止 Moonlight，再执行 switchFn 切换被控端显示器，最后用 selection 重新启动 Moonlight。
+// switchFn 失败时用原画质重新启动并返回 switchFn 的错误，整个过程 Wait 不返回，连接已结束时返回 ErrConnectionStopped。
+func (active *ActiveConnection) RestreamWithSwitch(ctx context.Context, selection quality.Selection, switchFn func(ctx context.Context) error) error {
+	active.controlMutex.Lock()
+	defer active.controlMutex.Unlock()
+
+	oldProcess, oldSelection, finish, err := active.beginRestream()
+
+	if err != nil {
+		return err
+	}
+
+	defer finish()
+
+	if err := oldProcess.Stop(); err != nil {
+		return fmt.Errorf("停止旧串流失败: %w", err)
+	}
+
+	switchError := switchFn(ctx)
+	startSelection := selection
+
+	if switchError != nil {
+		startSelection = oldSelection
+	}
+
+	// 被控端已经重启完 Sunshine，调用方取消 ctx 也必须拉起 Moonlight，否则会话中断。
+	process, startError := startQualityStream(context.WithoutCancel(ctx), active.runner, active.address, startSelection)
+
+	if startError != nil {
+		return errors.Join(switchError, fmt.Errorf("重新串流失败: %w", startError))
+	}
+
+	active.installProcess(process, startSelection)
+
+	return switchError
+}
+
 // Wait 阻塞到 Moonlight 退出，然后清理服务端会话；重新串流期间等待新进程。
+// 注入了退出检查钩子时，Moonlight 自行退出后先检查是否由被控端切换显示器引起，是则在重连期限内重新串流。
 func (active *ActiveConnection) Wait() error {
 	for {
 		active.stateMutex.Lock()
@@ -435,9 +532,10 @@ func (active *ActiveConnection) Wait() error {
 		isRestreaming := active.isRestreaming
 		done := active.restreamDone
 		isReplaced := active.process != process
+		shouldCheckExit := !isRestreaming && !isReplaced && !active.isEnded && active.exitChecker != nil
 
 		// 与 Restream 共用 stateMutex 标记连接结束，之后的 Restream 不再启动新进程。
-		if !isRestreaming && !isReplaced {
+		if !isRestreaming && !isReplaced && !shouldCheckExit {
 			active.isEnded = true
 		}
 
@@ -453,12 +551,117 @@ func (active *ActiveConnection) Wait() error {
 			continue
 		}
 
+		if shouldCheckExit && active.reconnectAfterExit(process) {
+			continue
+		}
+
+		active.cancelLifecycle()
+
 		return errors.Join(processError, active.end())
 	}
 }
 
+// reconnectAfterExit 在 Moonlight 退出后检查被控端是否切换了显示器，是则在期限内重新启动，返回 true 表示 Wait 应继续等待新进程。
+func (active *ActiveConnection) reconnectAfterExit(exited StreamHandle) bool {
+	active.controlMutex.Lock()
+	defer active.controlMutex.Unlock()
+
+	isContinued := false
+
+	// 不继续等待新进程时在释放 controlMutex 前标记结束，之后的 Restream 不会再启动 Moonlight。
+	defer func() {
+		if !isContinued {
+			active.markEnded()
+		}
+	}()
+
+	active.stateMutex.Lock()
+	isReplaced := active.process != exited
+	isEnded := active.isEnded
+	checker := active.exitChecker
+	deadline := active.reconnectDeadline
+	retryInterval := active.reconnectRetryInterval
+	active.stateMutex.Unlock()
+
+	if isReplaced {
+		isContinued = true
+
+		return true
+	}
+
+	if isEnded {
+		return false
+	}
+
+	if deadline <= 0 {
+		deadline = defaultReconnectDeadline
+	}
+
+	if retryInterval <= 0 {
+		retryInterval = defaultReconnectRetryInterval
+	}
+
+	selection, isHostSwitched := checker(active.lifecycleCtx)
+
+	if !isHostSwitched {
+		return false
+	}
+
+	expireAt := time.Now().Add(deadline)
+
+	for {
+		process, err := startQualityStream(active.lifecycleCtx, active.runner, active.address, selection)
+
+		if err == nil {
+			isContinued = active.installReconnected(process, selection)
+
+			return isContinued
+		}
+
+		if active.lifecycleCtx.Err() != nil || time.Now().Add(retryInterval).After(expireAt) {
+			return false
+		}
+
+		select {
+		case <-active.lifecycleCtx.Done():
+			return false
+		case <-time.After(retryInterval):
+		}
+	}
+}
+
+// installReconnected 保存重连后的进程，连接已被 Stop 结束时终止新进程并返回 false。
+func (active *ActiveConnection) installReconnected(process StreamHandle, selection quality.Selection) bool {
+	active.stateMutex.Lock()
+
+	if active.isEnded {
+		active.stateMutex.Unlock()
+		_ = process.Stop()
+
+		return false
+	}
+
+	active.process = process
+	active.selection = selection
+	active.stateMutex.Unlock()
+
+	return true
+}
+
+// markEnded 标记连接已结束并取消重连用的 ctx。
+func (active *ActiveConnection) markEnded() {
+	active.stateMutex.Lock()
+	active.isEnded = true
+	active.stateMutex.Unlock()
+
+	active.cancelLifecycle()
+}
+
 // Stop 终止 Moonlight 并清理服务端会话，可重复调用。
 func (active *ActiveConnection) Stop() error {
+	// 先取消生命周期 ctx，正在重连的 Wait 立即放弃，避免 Stop 等待整个重连期限。
+	active.cancelLifecycle()
+
 	active.controlMutex.Lock()
 	defer active.controlMutex.Unlock()
 

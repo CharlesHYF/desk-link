@@ -1,6 +1,6 @@
 // 会话期间监视对端链路，直连变中继时降为流畅档并通知界面，中继恢复直连后提示可恢复原档位
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package streaming
 
@@ -51,6 +51,9 @@ type DirectRestoredResponse struct {
 // Session 是可以按新画质重新串流的会话，connector.ActiveConnection 实现它。
 type Session interface {
 	Restream(ctx context.Context, selection quality.Selection) error
+
+	// RestreamWithSwitch 停止串流、执行 switchFn 切换被控端显示器，再用 selection 重新串流，switchFn 失败时用原画质恢复。
+	RestreamWithSwitch(ctx context.Context, selection quality.Selection, switchFn func(ctx context.Context) error) error
 }
 
 // SessionState 是一个活动会话的画质状态。
