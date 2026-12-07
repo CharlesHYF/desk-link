@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "ebbb07afdc74910d8524cfb162d454d139a64ca1",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:ca97cd5e-443f-473f-a575-cc5b671eb7cd",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:ebbb07afdc74",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "22257e4486dcd4f6b63c1f8cc153a53c0f643c47fff382108da0bca974b29b04",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1158126987/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..ebbb07afdc74910d8524cfb162d454d139a64ca1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "adb39ad17335bed0bb38ed8e8b0b7cc43c8d190d7658137346997106fe11b5b0",
+   "output_tail": " apps/desktop/internal/deskservice/connect.go       |   2 +-\n apps/desktop/internal/deskservice/connect_test.go  |  52 ++++++++\n apps/host-service/internal/connection/direct.go    |  16 ++-\n .../internal/connection/direct_test.go             | 132 ++++++++++++++++++++-\n docs/modules/desktop/quality.md                    |   2 +\n docs/modules/host-service/connection.md            |  22 +++-\n docs/modules/proto/connection-api.md               |   3 +-\n 9 files changed, 275 insertions(+), 17 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "66d0a112631435f13f9bb211228499207e41e439b4e9ef104ffbeb413096e9b5",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-84736104/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "11015dc366a4d49a7e059ee237cea73b2f6b93ba7896fed8ee9b975981f384e5",
+   "output_tail": "    self.assertTrue(matched_files, \"test_cases/host-service/regression/ 下没有连接码直连显示器与画质的回归用例说明\")\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: [] is not true : test_cases/host-service/regression/ 下没有连接码直连显示器与画质的回归用例说明\n\n----------------------------------------------------------------------\nRan 4 tests in 6.197s\n\nFAILED (failures=1)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0528cb684b9b7482d3ccf2e5e3e3185a6a42ff2d117db636fca9fc6f9fcab6a3",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3499569318/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/host-service/regression/",
+   "line": 0,
+   "description": "验收点要求在 test_cases/host-service/regression/ 下写回归用例说明，AGENTS.md 第 8 节 Bug 修复闸门也要求用例说明写入 test_cases/<应用名>/regression/。本提交没有在该目录新增或修改任何文件，回归表格（RG-CDQ-001..010）写在了 docs/modules/host-service/connection.md 末尾。提交信息给出的理由是'避免写入范围外的 test_cases 目录'，但子任务的允许范围明确列出了 test_cases/host-service/regression/，因此这条理由不成立。同目录下已有同类先例 display_switch_timeout_test_cases.md。",
+   "evidence": "探测用例 verify_probe/test_probe_verify.py::ProbeRegressionDocument.test_regression_cases_exist_under_test_cases 失败：AssertionError: [] is not true : test_cases/host-service/regression/ 下没有连接码直连显示器与画质的回归用例说明；git diff --stat 906720c..ebbb07a 中没有 test_cases 路径"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 307,
+   "description": "回归用例表格本应放在 test_cases，却写进了模块文档的'测试'小节，模块文档里因此混入了修复前/修复后的回归记录。文件末尾还多了一个空行（结尾是 \\n\\n）。把用例说明移到 test_cases/host-service/regression/ 后，模块文档只需保留一行指向它的链接。",
+   "evidence": "tail -c 200 docs/modules/host-service/connection.md | od -c 显示结尾为 \\n \\n"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 26,
+   "description": "为了在测试里缩短时长，codeConfirmTimeout 从 const 改成了包级可变 var，测试直接改写全局变量。目前包内没有 t.Parallel，所以不会互相干扰，但以后加入并行测试就会产生数据竞争。现有代码中 displaySwitchTimeout 是 Service 字段，可在 harness 中按实例注入；codeConfirmTimeout 改用同样的方式更一致。",
+   "evidence": "grep t.Parallel apps/host-service/internal/connection 计数为 0；direct_test.go:302-307、332-337 改写全局 codeConfirmTimeout"
+  }
+ ],
+ "created_at": "2026-12-07T23:39:34Z"
+}
