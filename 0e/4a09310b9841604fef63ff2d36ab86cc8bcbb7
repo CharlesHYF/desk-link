@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "0e4a09310b9841604fef63ff2d36ab86cc8bcbb7",
+ "base_sha": "dc48b454467719e62a8c67feb7188198216b1b8a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a87a1d21-4707-48a3-96ea-546b6e8c4de9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T3:0e4a09310b98",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "fd7806ff2e28f3f336a9551b4766725952d1ea37603b994cfd188cd4fd28f55a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3041167386/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat dc48b454467719e62a8c67feb7188198216b1b8a..0e4a09310b9841604fef63ff2d36ab86cc8bcbb7",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f1d6418c4b3e30c954e1a72801d2acf3ddb504338b936da43914595d64e343a2",
+   "output_tail": " .../host-service/unit/connection_test_cases.md     |  15 +-\n .../host-service/unit/hostinfo_test_cases.md       |  26 ++\n .../host-service/unit/remote_api_test_cases.md     |   6 +\n test_cases/stress/README.md                        |   7 +-\n test_cases/stress/remote_api.js                    |  35 +-\n test_cases/stress/report.md                        |  23 +-\n test_cases/stress/run.sh                           |   2 +-\n 42 files changed, 3506 insertions(+), 109 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "66942036c650699e0b2376894d9f2a85c922f87f0ea76ae33fee94e19b51df0a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1722182383/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "62f98bb5cb8a88c87156894caef80f55dd6324bb8f103cba4abc58dae930448c",
+   "output_tail": "        \tTest:       \tTestProbeSetOutputNameRequestTimeoutLeavesSunshineStopped\n        \tMessages:   \t请求 ctx 超时后 Sunshine 被停止且未恢复\n--- FAIL: TestProbeSetOutputNameRequestTimeoutLeavesSunshineStopped (0.27s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t1.250s\nFAIL\n\n"
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 205,
+   "description": "SetOutputName 用调用方的请求 ctx 执行 Stop+Start。remoteapi 的 SwitchDisplay/RequestSession 直接把 RPC 请求 ctx 传进来（session_service.go:60、132、197），控制端对这两个调用的超时是 10 秒（connection/service.go:32 defaultRemoteTimeout），而 Sunshine 停止最多等 10 秒、启动健康检查最多 30 秒（manager.go:25-26）。请求 ctx 一旦超时或被取消，waitHealthy 会结束新进程，Sunshine 保持停止；daemon 里没有任何监督或重启逻辑（只在 daemon.go:95 启动一次），hostStream.isRunning 仍为 true，串流要到服务重启才能恢复。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeSetOutputNameRequestTimeoutLeavesSunshineStopped FAIL：'SetOutputName 返回: 重启 Sunshine 失败: context deadline exceeded，IsRunning=false'"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 204,
+   "description": "SetOutputName 重启 Sunshine 时 Manager.Start 会经 ports.SelectPortSet 重新选端口组，上次的基准端口被占用时会换到另一组，但 SetOutputName 只返回 error，丢掉了新端口组。streamOutputController 不更新 hostStream.actualSet，也不重建端口转发（hoststream.go:218 的转发仍指向旧端口），切换显示器后控制端连到的端口已经没有 Sunshine 在监听。",
+   "evidence": "TestProbeSetOutputNameSilentlyChangesPortSet FAIL：'重启前端口组 42089，重启后端口组 42189，SetOutputName 返回 nil，调用方无从得知'"
+  },
+  {
+   "severity": "blocking",
+   "file": "docs/modules/host-service/hostinfo.md",
+   "line": 109,
+   "description": "子任务明确要求查实 Sunshine 源码中 output_name 在 Windows/macOS 的取值格式，不一致时在 switcher 中转换。实现没有查证，文档自己标注'未确认：本次实现环境无法联网，没有核对 Sunshine 源码'，Switcher 直接透传 Display.ID（switcher.go:62）。Windows 取值 \\\\.\\DISPLAYn 的说法凭记忆写出，新版 Sunshine 在 Windows 上可能改用设备 GUID（本次验证同样无法联网，属未确认）；若属实，Windows 上切换显示器会失效。",
+   "evidence": "文档原文 hostinfo.md:109；switcher.go:62 无转换直接调用 SetOutputName(ctx, displayID)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/displays.go",
+   "line": 71,
+   "description": "显示器轮询每个 tick 都同步调用 recoverMissingDisplay，后者要拿 switcher.mu。SwitchDisplay 重启 Sunshine 期间（最长约 40 秒）轮询循环会被阻塞，显示器与编码能力刷新跟着停顿。切回主屏一直失败时，每秒都会再走一次完整的停止加启动重试，并且每次都写一条 Warn 日志，没有去重或退避。",
+   "evidence": "代码审阅：displays.go:66-71 在 Run 循环内同步调用 hook；switcher.go:88 recoverMissingDisplay 获取 switcher.mu；switcher.go:101 每次失败都写 Warn"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/config.go",
+   "line": 52,
+   "description": "子任务要求给 RenderConfig 增加输出显示器参数，实现保留原签名，另外新增了 RenderConfigWithOutput/WriteConfigWithOutput。功能等价，但与说明的接口不一致，验收点要求的 RenderConfig 测试实际测的是 RenderConfigWithOutput。",
+   "evidence": "git diff dc48b45..0e4a093 -- packages/core/sunshine/config.go；config_test.go 只测 RenderConfigWithOutput"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 17,
+   "description": "remoteapi 为了判断 ErrDisplayNotFound/ErrPrivacyModeUnimplemented 直接 import 了具体实现包 hostinfo。deps.go 本是定义外部依赖接口与错误常量的位置，这两个错误常量应放在 remoteapi 并由 hostinfo 引用，不应让接口层反向依赖实现包。",
+   "evidence": "session_service.go:17 import internal/hostinfo；deps.go 文件头说明'依赖的外部能力接口与哨兵错误'"
+  }
+ ],
+ "created_at": "2026-12-07T05:50:02Z"
+}
