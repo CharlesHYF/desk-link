@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "cbae4ef109547a2d55a60398e2910b966415d24d",
+ "base_sha": "851c68d38f135cba5f3237fe08e045922e9f39e1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:26fad789-6a8b-4dd4-8871-829402e341f0",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:m1-integration:R1-1:9fdaeea2748a",
+   "coder:m1-integration:R1-2:5d771ba28b4e",
+   "coder:m1-integration:R1-3:19db487e6a6e",
+   "coder:m1-integration:R2-1:e6634150c9e8",
+   "coder:m1-integration:R3-1:8eb28dffe656",
+   "coder:m1-integration:R3-2:876bc20c7f58",
+   "coder:m1-integration:S1-1:0e7389d59e77",
+   "coder:m1-integration:S2-1:efd1c53ca710",
+   "coder:m1-integration:T1:52d3a96c6c7d",
+   "coder:m1-integration:T2:be855627f9f9",
+   "coder:m1-integration:T3:87abf1908375",
+   "coder:m1-integration:T4:136f7a11f8a8",
+   "coder:m1-integration:T5:0e0c57aef23a",
+   "coder:m1-integration:T6:be13a1114ba4",
+   "coder:m1-integration:W1-1:dcd07db1bdf2",
+   "coder:m1-integration:W2-1:2d9833b69d98",
+   "coder:m1-integration:W3-1:47c41c2c6b71"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1286b55bc37d71355538818771eb2bf08a889d906f83cb98ea8a843f1169370a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1440369851/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "47969edd3546c3e2c3316c22d89f17b5b91bbfdaaed7e53f8399250756d37ec8",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3862414458/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make build-macos-app BIN_DIR=/tmp/review8-bin 2>&1 | tail -8; plutil -lint /tmp/review8-bin/DeskLink.app/Contents/Info.plist; ls -R /tmp/review8-bin/DeskLink.app | head; git status --short | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "74ce8bbe70fd2ad855a389337fe7b59d3c758f7dcb05b52fed1e97ac6e51f527",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2411790486/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n跳过：未指定 SUNSHINE_APP，应用包内不含 Sunshine.app。\n跳过：未指定 MOONLIGHT_APP，应用包内不含 Moonlight.app。\n/Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-8-a1//tmp/review8-bin/DeskLink.app/Contents/Info.plist: OK\n已生成 /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-8-a1//tmp/review8-bin/DeskLink.app\n?? tmp/\n/tmp/review8-bin/DeskLink.app/Contents/Info.plist: (The file “Info.plist” couldn’t be opened because there is no such file.)\nls: /tmp/review8-bin/DeskLink.app: No such file or directory"
+  },
+  {
+   "cmd": "make build-macos-app 2>&1 | tail -3; plutil -lint bin/DeskLink.app/Contents/Info.plist; ls bin/DeskLink.app/Contents/MacOS bin/DeskLink.app/Contents/Resources; /usr/libexec/PlistBuddy -c \"Print :CFBundleIdentifier\" -c \"Print :CFBundleVersion\" bin/DeskLink.app/Contents/Info.plist",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "807b2a4ce54b69628952dfeafdcfb1ccb51ed973a06ddcc8809c0304b7eb450a",
+   "output_tail": "bin/DeskLink.app/Contents/MacOS:\ndesklink\n\nbin/DeskLink.app/Contents/Resources:\ndesk-link\ndesklink.icns\ncom.desklink.app\n0.0.0-dev"
+  },
+  {
+   "cmd": "uvx pytest -q verify_probe/test_probe_pr.py",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "Makefile",
+   "line": 70,
+   "description": "build-macos-app 总是把 BIN_DIR 拼成 \"$(CURDIR)/$(BIN_DIR)\"。传入绝对路径 BIN_DIR 时，产物会写到 <仓库>/<绝对路径> 下，而不是指定目录，还会在仓库根目录留下未跟踪的目录。默认 BIN_DIR=bin 时行为正确，所以不影响验收。",
+   "evidence": "实跑 make build-macos-app BIN_DIR=/tmp/review8-bin，输出为 '已生成 .../_review-pr-review-8-a1//tmp/review8-bin/DeskLink.app'；随后 plutil -lint /tmp/review8-bin/DeskLink.app/Contents/Info.plist 报 no such file，git status 出现 '?? tmp/'。探测 verify_probe/test_probe_pr.py::test_absolute_bin_dir_is_prefixed_with_curdir 实跑通过，确认产物位于 <仓库>/<临时目录>/DeskLink.app。修复方式：改为 $(abspath $(BIN_DIR))。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/localapi/discovery.go",
+   "line": 173,
+   "description": "retryWhileFileBusy 本意只处理 Windows 上文件被占用的情况，但除 ErrNotExist 外的所有错误都会重试 2 秒，而且在所有平台上生效。例如 macOS 上非 admin 用户读取 0640 的发现文件时得到 permission denied，每次都要等约 2 秒才失败。apps/desktop/internal/localproxy/proxy.go:77 每个代理请求都会调用 ReadDiscovery，这种情况下每个请求都会多 2 秒延迟才返回 503。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_read_discovery_retries_permission_denied_for_two_seconds：对 chmod 000 的文件调用 localapi.ReadDiscovery，耗时 >=1900ms 后才返回 permission denied，实跑通过。建议只在 runtime.GOOS==\"windows\" 且错误为 ERROR_SHARING_VIOLATION 或 ERROR_ACCESS_DENIED 时重试。apps/host-service/internal/daemon/revocable_pairings.go 的 renameWithRetry 也是同样写法。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 304,
+   "description": "Windows 服务模式能否运行，取决于两件事：上游 sunshinesvc.exe 是否把 sunshine.conf 路径参数转交给 sunshine.exe；把它从 tools\\ 复制到 Sunshine 根目录后，是否还能找到 sunshine.exe。PR 已在 docs/notes.md:185-189 与 docs/decisions.md 第 29 条标为未确认，代码按任务要求实现。本次审查同样无法离线确认，需要在 Windows 真机上核验。",
+   "evidence": "docs/notes.md:185 写明 '未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe'；文中给出的确认方法是真机执行 sc start desk-link-sunshine 后，用 wmic 查看 sunshine.exe 的实际命令行。"
+  }
+ ],
+ "created_at": "2026-12-07T19:18:54Z"
+}
