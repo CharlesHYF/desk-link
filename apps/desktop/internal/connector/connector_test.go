@@ -37,6 +37,7 @@ type fakeClient struct {
 	pairFunc        func(ctx context.Context) error
 	endError        error
 	pairCallCount   int
+	pairDeviceIDs   []string
 	endCallCount    int
 	endDeviceIDs    []string
 	forgetError     error
@@ -72,6 +73,7 @@ func (fake *fakeClient) ConnectDevice(ctx context.Context, request *connect.Requ
 func (fake *fakeClient) PairDevice(ctx context.Context, request *connect.Request[desklinkv1.PairDeviceRequest]) (*connect.Response[desklinkv1.PairDeviceResponse], error) {
 	fake.mutex.Lock()
 	fake.pairCallCount++
+	fake.pairDeviceIDs = append(fake.pairDeviceIDs, request.Msg.GetDeviceId())
 	fake.mutex.Unlock()
 
 	if fake.pairFunc != nil {
@@ -1028,6 +1030,60 @@ func TestConnectByCodeSendsAddressMethodAndCredential(t *testing.T) {
 	assert.Equal(t, "192.168.1.41", request.GetDeviceId())
 	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, request.GetAuthMethod())
 	assert.Equal(t, "123456", request.GetCredential())
+}
+
+func TestConnectByCodeNormalizesAddressForAllLaterCalls(t *testing.T) {
+	testCases := []struct {
+		name  string
+		typed string
+		want  string
+	}{
+		{name: "IPv4 原样", typed: "192.168.1.41", want: "192.168.1.41"},
+		{name: "IPv6 大写十六进制", typed: "2001:DB8::1", want: "2001:db8::1"},
+		{name: "IPv6 未压缩", typed: "2001:db8:0:0:0:0:0:1", want: "2001:db8::1"},
+		{name: "IPv4 映射 IPv6", typed: "::ffff:192.168.1.41", want: "192.168.1.41"},
+		{name: "首尾空白", typed: "  2001:DB8::1 ", want: "2001:db8::1"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := newUnpairedClient()
+			runner := &fakeRunner{handle: newFakeHandle()}
+
+			active, err := New(client, runner).ConnectByCode(context.Background(), testCase.typed, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.want, active.DeviceID())
+			require.Len(t, client.connectRequests, 1)
+			assert.Equal(t, testCase.want, client.connectRequests[0].GetPeerAddress())
+			assert.Equal(t, testCase.want, client.connectRequests[0].GetDeviceId())
+			assert.Equal(t, []string{testCase.want}, client.pairDeviceIDs)
+		})
+	}
+}
+
+func TestConnectByCodeAbortUsesNormalizedAddressWhenPairingFails(t *testing.T) {
+	client := newUnpairedClient()
+	client.pairFunc = func(ctx context.Context) error {
+		return errors.New("配对失败")
+	}
+
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "2001:DB8::1", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+
+	require.Nil(t, active)
+	require.Error(t, err)
+	assert.Equal(t, []string{"2001:db8::1"}, client.pairDeviceIDs)
+	assert.Equal(t, []string{"2001:db8::1"}, client.endDeviceIDs)
+	assert.Equal(t, []string{"2001:db8::1"}, client.forgetDeviceIDs)
+}
+
+func TestConnectByCodeKeepsTypedAddressWhenNotParsable(t *testing.T) {
+	client := &fakeClient{connectError: connect.NewError(connect.CodeInvalidArgument, errors.New("peer_address 不是有效的 IP 地址"))}
+
+	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+
+	require.Error(t, err)
+	assert.Equal(t, []string{"not-an-ip"}, client.endDeviceIDs)
 }
 
 func TestConnectByCodeEndsConnectionByAddressWhenCredentialRejected(t *testing.T) {
