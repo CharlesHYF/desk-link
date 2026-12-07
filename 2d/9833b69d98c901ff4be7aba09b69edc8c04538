@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "W2-1",
+ "verified_sha": "2d9833b69d98c901ff4be7aba09b69edc8c04538",
+ "base_sha": "0c0f80ff09614d86ae2fd3e6283616996d408167",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:049533e8-8e46-4642-861e-41a71aee38c5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:W2-1:2d9833b69d98",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "37d4cbbd8a5a91c1653000ed7d97c09abe082a36dae373cf7a8d656ee29fa81a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90210146/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6 && git diff 0c0f80ff09614d86ae2fd3e6283616996d408167..2d9833b69d98c901ff4be7aba09b69edc8c04538 --stat",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6/apps/host-service && go test -count=1 ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6/apps/host-service && GOOS=windows go vet ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6/apps/host-service && go test -count=3 -race -run 'Revoc|Revok' ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6 && git log -1 --format='%an%n%B' HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6 && make ci-local",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-W2-1-verify-1-2d9833b6 && python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/revocable_pairings.go",
+   "line": 219,
+   "description": "renameWithRetry 对所有改名错误都重试 2 秒，不只针对 Windows 上被其他进程占用导致的拒绝访问。源文件不存在、目标是目录这类永久错误也要等满 2 秒才返回，而这段时间 saveLocked 一直持有 store.mutex，Add/Remove/List 都会被阻塞。建议只在 errors.Is(err, fs.ErrPermission) 时重试，或者限定 runtime.GOOS == \"windows\"。",
+   "evidence": "探测 TestProbeRenameRetryDelaysPermanentError（verify_probe/test_probe_verify.py 通过 overlay 注入）：PROBE elapsed=2.0095865s err=rename .../missing.tmp .../target.json: no such file or directory"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/revocable_pairings_test.go",
+   "line": 30,
+   "description": "回归文档 RG-REVOKE-RENAME-002 引用的 TestStartRevokesRecordedPairingsBeforeServing 用 readStoredRevocations 轮询记录文件，这个辅助函数会调用 newRevocablePairingStore -> loadFile。读文件遇到任何非 NotExist 错误时，loadFile 会把真实记录文件改名为 .corrupt 并返回空列表。如果某次轮询读取在 Windows 上碰巧遇到正在改名时的共享冲突，记录文件会被移走，之后'取消后清空记录'的等待条件会成立，但这不代表记录真的被删掉了。也就是说，这条断言可能因为错误的原因通过。建议测试改为直接调用 os.ReadFile 并解析 JSON，不要经过 loadFile。",
+   "evidence": "探测 TestProbeReadHelperMovesRecordOnReadError：把记录文件设为 chmod 000 后调用 readStoredRevocations，输出 PROBE listed=[] recordExists=false corruptExists=true，第二次读取 listedAgain=[]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/revocable_pairings_test.go",
+   "line": 59,
+   "description": "新增的 TestRevocablePairingStoreSavesWhileFileIsBeingRead 在 macOS/Linux 上不能发现回归：把 renameWithRetry 换回 os.Rename 后，它在 macOS 上照样 PASS。这个用例只有在 Windows runner（CI 的 desklink-win 矩阵）上才有效。'修复前在 Windows 虚拟机上 FAIL'这一点本次无法复现，状态为未确认，需要以 PR 上 desklink-win 构建的实跑结果为准。",
+   "evidence": "探测 C：通过 overlay 把 renameWithRetry(tempPath, store.path) 替换为 os.Rename(tempPath, store.path) 后运行 -run TestRevocablePairingStoreSavesWhileFileIsBeingRead，结果为 --- PASS (3.12s)，退出码 0"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/revocable_pairings.go",
+   "line": 75,
+   "description": "这是已有问题，不在本次范围内：生产环境的 loadFile 遇到任何读取错误（包括 Windows 上杀毒软件或索引服务短暂占用文件造成的共享冲突）都会把记录当作损坏并改名为 .corrupt，残留配对因此不会再被取消。另外，同目录 lancert.go:170 的证书替换同样直接使用 os.Rename，没有重试，在 Windows 上存在同类风险。建议另开任务评估。",
+   "evidence": "阅读源码 revocable_pairings.go:69-80（读取失败时调用 backupCorruptFile）与 lancert.go:170；探测 TestProbeReadHelperMovesRecordOnReadError 证实读取失败时文件会被移走"
+  }
+ ],
+ "created_at": "2026-12-07T17:33:47Z"
+}
