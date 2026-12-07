@@ -9,6 +9,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -131,6 +133,51 @@ type ActiveConnection struct {
 // requestedName 是界面传入的设备名，用于失败文案，为空时使用 deviceID。
 // 失败时返回 *ConnectError，调用方取消 ctx 时返回包装了 ctx 错误的普通错误。
 func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter) (*ActiveConnection, error) {
+	return connector.connectWith(ctx, &desklinkv1.ConnectDeviceRequest{DeviceId: deviceID}, deviceID, requestedName, report)
+}
+
+// ConnectByCode 用临时连接码或固定密码按 IP 直连被控端，后续配对与串流步骤与 Connect 相同，IP 同时作为设备 ID。
+// peerFingerprint 是用户从被控端界面核对过的证书指纹，为空时被控端不会收到凭据。
+func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, peerFingerprint string, report ProgressReporter) (*ActiveConnection, error) {
+	peerID := normalizePeerAddress(address)
+	request := &desklinkv1.ConnectDeviceRequest{
+		DeviceId:    peerID,
+		PeerAddress: peerID,
+		AuthMethod:  method,
+		Credential:  credential,
+
+		PeerCertificateFingerprint: peerFingerprint,
+	}
+
+	active, err := connector.connectWith(ctx, request, peerID, address, report)
+
+	if err == nil {
+		return active, nil
+	}
+
+	var connectError *ConnectError
+
+	if errors.As(err, &connectError) && connectError.Reason == ReasonPeerOffline {
+		connectError.Message = BuildDirectUnreachableMessage(address)
+	}
+
+	return nil, err
+}
+
+// normalizePeerAddress 把用户输入的 IP 转为服务端登记连接时使用的规范形式，无法解析时原样返回。
+// 服务端按规范形式登记连接，配对、结束与忘记配对必须用同一个标识才能命中。
+func normalizePeerAddress(address string) string {
+	parsed, err := netip.ParseAddr(strings.TrimSpace(address))
+
+	if err != nil {
+		return address
+	}
+
+	return parsed.Unmap().String()
+}
+
+// connectWith 按请求申请会话并完成配对与启动画面，deviceID 是清理会话与回滚配对时使用的设备标识。
+func (connector *Connector) connectWith(ctx context.Context, request *desklinkv1.ConnectDeviceRequest, deviceID string, requestedName string, report ProgressReporter) (*ActiveConnection, error) {
 	reportStage(report, StageCheckNetwork)
 
 	deviceName := requestedName
@@ -139,7 +186,7 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 		deviceName = deviceID
 	}
 
-	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(&desklinkv1.ConnectDeviceRequest{DeviceId: deviceID}))
+	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(request))
 
 	if err != nil {
 		return nil, connector.abort(ctx, deviceID, deviceName, StageCheckNetwork, err)

@@ -1,6 +1,6 @@
 // 解析连接失败原因并生成界面显示的失败文案
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package connector
 
@@ -35,6 +35,10 @@ const (
 	ReasonPairingFailed
 	// ReasonMoonlightLaunchFailed 表示 Moonlight 进程无法启动。
 	ReasonMoonlightLaunchFailed
+	// ReasonCredentialRejected 表示连接码或固定密码被拒绝、被锁定、被对方拒绝或确认超时。
+	ReasonCredentialRejected
+	// ReasonCertificateUnverified 表示直连对端的证书指纹尚未核对或与已核对的不一致，凭据没有发出。
+	ReasonCertificateUnverified
 )
 
 // ConnectError 是连接失败的结构化结果，Message 可直接显示给用户。
@@ -45,6 +49,8 @@ type ConnectError struct {
 	Reason Reason
 	// Message 是界面显示的失败文案。
 	Message string
+	// PeerCertificateFingerprint 仅在 Reason 为 ReasonCertificateUnverified 时有值，是对端实际出示的证书指纹。
+	PeerCertificateFingerprint string
 	// Cause 是底层错误，只用于诊断，不显示给用户。
 	Cause error
 }
@@ -82,9 +88,18 @@ func BuildFailureMessage(reason Reason, deviceName string, busyClientName string
 		return "自动配对失败，请重试；多次失败可导出诊断信息"
 	case ReasonMoonlightLaunchFailed:
 		return "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息"
+	case ReasonCredentialRejected:
+		return "连接码或密码未通过校验，请确认后重试"
+	case ReasonCertificateUnverified:
+		return "尚未核对对方电脑的证书指纹，请与对方 DeskLink 首页显示的指纹核对一致后再连接"
 	default:
 		return deviceName + " 连接失败，请重试；多次失败可导出诊断信息"
 	}
+}
+
+// BuildDirectUnreachableMessage 生成按 IP 直连时连不上对方的文案，对应 PRD 3.5 的连不上提示。
+func BuildDirectUnreachableMessage(address string) string {
+	return "连接不到 " + address + "。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网"
 }
 
 // parseConnectFailure 从 connect 错误详情里取出 ConnectFailure，没有时返回 nil。
@@ -112,6 +127,17 @@ func parseConnectFailure(err error) *desklinkv1.ConnectFailure {
 	return nil
 }
 
+// getRemoteMessage 返回 connect 错误携带的被控端文案，没有时返回 fallbackMessage。
+func getRemoteMessage(err error, fallbackMessage string) string {
+	var connectErr *connect.Error
+
+	if errors.As(err, &connectErr) && connectErr.Message() != "" {
+		return connectErr.Message()
+	}
+
+	return fallbackMessage
+}
+
 // convertReason 把接口的失败原因转换为本包的 Reason。
 func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 	switch reason {
@@ -127,6 +153,10 @@ func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 		return ReasonPeerPermissionMissing
 	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT:
 		return ReasonPairingTimeout
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED:
+		return ReasonCredentialRejected
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED:
+		return ReasonCertificateUnverified
 	default:
 		return ReasonUnknown
 	}
@@ -137,7 +167,7 @@ func getReasonStage(reason Reason, fallbackStage Stage) Stage {
 	switch reason {
 	case ReasonPeerOffline:
 		return StageCheckNetwork
-	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing:
+	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing, ReasonCredentialRejected, ReasonCertificateUnverified:
 		return StageVerifyIdentity
 	case ReasonPairingTimeout, ReasonPairingFailed:
 		return StagePairing
@@ -158,12 +188,14 @@ func newConnectError(fallbackStage Stage, deviceName string, cause error) *Conne
 
 	reason := ReasonUnknown
 	busyClientName := ""
+	peerFingerprint := ""
 
 	failure := parseConnectFailure(cause)
 
 	if failure != nil {
 		reason = convertReason(failure.GetReason())
 		busyClientName = failure.GetBusyClientName()
+		peerFingerprint = failure.GetPeerCertificateFingerprint()
 	}
 
 	if errors.Is(cause, moonlight.ErrStreamLaunchFailed) {
@@ -178,10 +210,17 @@ func newConnectError(fallbackStage Stage, deviceName string, cause error) *Conne
 		reason = ReasonPairingTimeout
 	}
 
+	message := BuildFailureMessage(reason, deviceName, busyClientName)
+
+	if reason == ReasonCredentialRejected || reason == ReasonCertificateUnverified {
+		message = getRemoteMessage(cause, message)
+	}
+
 	return &ConnectError{
-		Stage:   getReasonStage(reason, fallbackStage),
-		Reason:  reason,
-		Message: BuildFailureMessage(reason, deviceName, busyClientName),
-		Cause:   cause,
+		Stage:                      getReasonStage(reason, fallbackStage),
+		Reason:                     reason,
+		Message:                    message,
+		PeerCertificateFingerprint: peerFingerprint,
+		Cause:                      cause,
 	}
 }

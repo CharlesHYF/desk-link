@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -228,6 +228,38 @@ func TestRequestSessionCredentialMethodsMapVerifierResults(t *testing.T) {
 	assert.NotEmpty(t, response.Msg.GetSessionToken())
 	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.lastMethod)
 	assert.Equal(t, "secret-pass1", env.credentials.lastCredential)
+	assert.Equal(t, 1, env.credentials.completedCount)
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.completedBy)
+}
+
+func TestRequestSessionCredentialRemoteControlOffFailsBeforeCompleting(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+	require.NoError(t, env.provider.SetRemoteControlAllowed(false))
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"))
+
+	requireCode(t, err, connect.CodeFailedPrecondition)
+	assert.Equal(t, 0, env.credentials.completedCount)
+}
+
+func TestRequestSessionCredentialWhileBusyFailsBeforeCompleting(t *testing.T) {
+	env := newTestEnv(t, true)
+	client := env.sessionClient()
+
+	_, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+
+	env.verifier.setSameAccount(false)
+	completedBefore := env.credentials.completedCount
+
+	other := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	other.Msg.ClientId = "client-2"
+
+	_, err = client.RequestSession(context.Background(), other)
+
+	requireCode(t, err, connect.CodeAborted)
+	assert.Equal(t, completedBefore, env.credentials.completedCount)
 }
 
 func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testing.T) {
@@ -304,6 +336,44 @@ func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
 	env.pairing.result = errors.New("Sunshine 未启动")
 	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
 	requireCode(t, err, connect.CodeUnavailable)
+}
+
+func TestSubmitPairingPinForcesSessionClientNameForCredentialSession(t *testing.T) {
+	methods := []desklinkv1.AuthMethod{
+		desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
+	}
+
+	for _, method := range methods {
+		t.Run(method.String(), func(t *testing.T) {
+			env := newTestEnv(t, true)
+			response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(method, "123456"))
+			require.NoError(t, err)
+
+			_, err = env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{
+				SessionId:  response.Msg.GetSessionId(),
+				Pin:        "0420",
+				ClientName: "Renamed Attacker",
+			}, response.Msg.GetSessionToken()))
+
+			require.NoError(t, err)
+			assert.Equal(t, "home-pc", env.pairing.lastClient)
+		})
+	}
+}
+
+func TestSubmitPairingPinKeepsRequestedClientNameForSameAccountSession(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{
+		SessionId:  sessionID,
+		Pin:        "0420",
+		ClientName: "other-name",
+	}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, "other-name", env.pairing.lastClient)
 }
 
 func TestSubmitPairingPinMapsPairingErrors(t *testing.T) {

@@ -153,7 +153,7 @@
 - 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
 - AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
 - 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
-- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 27 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 28 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
 - DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
 **理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
 **影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。
@@ -172,7 +172,22 @@
 **影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
 **放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。
 
-## 27. M1 集成：Sunshine 服务模型与内置组件定位（2026-12-07）
+## 27. 局域网直连接口改用 TLS，控制端核对证书指纹后才发送凭据（P5）
+**选择**：
+- 被控端局域网接口（`LANRemoteAPIAddress`）只提供 TLS 1.3，不再接受明文 HTTP；证书为 ECDSA P-256 自签名，保存在数据目录 `lan-api-cert.pem`（权限 0600，剩余有效期不足 7 天或文件损坏时重新生成）。tailnet 接口保持明文 HTTP，链路已由 WireGuard 加密。
+- 被控端本机首页显示该证书的 SHA-256 指纹（`GetConnectCodeInfo.certificate_fingerprint`），设备主人可口头或当面告诉控制端。
+- 控制端对非 tailnet 地址一律走 HTTPS，不降级到明文；对端证书不走系统信任链，TLS 握手阶段只接受指纹等于"用户核对过的指纹"的证书，握手通过前不发送临时码、固定密码与会话令牌。
+- 控制端第一次连某个 IP 时没有核对过的指纹，握手被拒绝，凭据没有发出，错误详情 `CERTIFICATE_UNVERIFIED` 带回对端实际指纹；界面显示这串指纹，用户与被控端首页的指纹逐段核对一致后点"指纹一致，继续连接"，请求带着该指纹重发。
+- 核对过的指纹由连接服务按 IP 持久化（`connection.json` 的 `peer_fingerprint`），之后同一 IP 自动沿用；对端证书变化（重装、重新生成、被中间人替换）时握手失败，界面再次要求核对新指纹。
+**理由**：只靠加密挡不住路径上的主动中间人，它出示自己的证书仍能在 TLS 终点拿到固定密码并长期无人值守控制；必须有带外校验，由用户对照被控端屏幕上的指纹完成，不增加密码学协议复杂度。指纹不进连接码，因为 6 位临时码长度不足以承载指纹，且固定密码场景没有连接码。
+**代价**：
+- 第一次连接某个 IP 多一步指纹核对；被控端证书重新生成后需重新核对。
+- 用户不核对、直接点继续，仍会信任出示的证书，核对责任在用户，界面文案要求逐段对照并说明不一致时应取消。
+- 老版本控制端（明文）无法再连新版本被控端的局域网接口，两端须同时升级。
+**待项目负责人确认**：是否进一步限制固定密码只能经 tailnet 使用；确认前固定密码允许直连，但必须先通过指纹核对。
+**放弃的方案**：首次使用信任（TOFU）仅记录在进程内，重启后重新信任，主动中间人可在重启后冒充被控端，不满足安全边界；PAKE 握手需要引入第三方库并改两端协议，当前指纹核对已能覆盖同一威胁。
+
+## 28. M1 集成：Sunshine 服务模型与内置组件定位（2026-12-07）
 **选择**：
 - 服务名与卸载清理不变：`desk-link-sunshine`（macOS `com.desklink.sunshine`），清理仍按服务名与 `DeskLink` 前缀目录处理。
 - 服务注册为手动启动：macOS plist 写 `RunAtLoad=false`、`KeepAlive=false`，Windows 为 demand start。安装与部署只注册不启动 Sunshine；desk-link 选好端口、写好 `sunshine.conf` 后才启动该服务，退出或关闭被控时停止该服务。

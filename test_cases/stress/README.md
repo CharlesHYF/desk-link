@@ -4,7 +4,7 @@
 ## 脚本与运行
 | 文件 | 说明 |
 | --- | --- |
-| `remote_api.js` | k6 脚本，四个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
+| `remote_api.js` | k6 脚本，八个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
 | `run.sh` | 编译并启动压测服务（`apps/host-service/internal/daemon/stress_server_test.go`，走真实的 `startAPIServers` 接线），读取发现文件后运行 k6，结束清理 |
 
 运行：`bash test_cases/stress/run.sh`，需要本机安装 k6。压测服务把 tailnet 接口监听在 `127.0.0.1:47980`，本地接口监听随机端口并写发现文件。
@@ -16,6 +16,10 @@
 | session_cycle | 1 个虚拟用户循环 RequestSession 加 EndSession（同一时刻只允许一个会话，不并发） | p95 < 50 ms，失败率 < 1% |
 | local_status | 本地接口 GetLocalStatus（带令牌），恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
 | local_without_token | 本地接口不带令牌，期望全部 401，恒定 50 请求每秒 | p95 < 50 ms |
+| connect_code_info | 本地接口 GetConnectCodeInfo，恒定 100 请求每秒 | p95 < 50 ms，失败率 < 1% |
+| connect_code_refresh | 本地接口 RefreshConnectCode（写操作），恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
+| fixed_password_cycle | 本地接口 SetFixedPassword 加 ClearFixedPassword（含 argon2id 哈希），恒定 2 次循环每秒 | p95 < 500 ms，失败率 < 1% |
+| code_wrong_attempts | tailnet 接口 RequestSession 用错误临时码，恒定 20 请求每秒，期望 401 或 429 | p95 < 50 ms |
 | 全局 | 全部检查项 | 通过率 > 99% |
 
 报告见 `report.md`。
@@ -40,3 +44,6 @@ ConnectionService（本地接口）只在本机回环上供本机界面调用，
 ## 自动更新
 
 压测：不适用。更新器（`packages/core/updater`）与桌面更新服务（`apps/desktop/internal/update`）是桌面进程内的后台任务：每 24 小时请求一次 GitHub Releases，同一时刻只允许一个检查、下载或安装流程，重复调用直接返回 `ErrBusy`；不是对外 HTTP 或 RPC 接口，也没有批量导入导出，不存在并发吞吐场景。安装器 `--silent` 模式是一次性命令行流程，同样不适用。正确性由 `test_cases/core/unit/updater_test_cases.md`、`test_cases/desktop/unit/update_test_cases.md` 与 `test_cases/installer/unit/app_test_cases.md` 覆盖。
+
+## 局域网接口
+局域网接口（`LANRemoteAPIAddress`）与 tailnet 接口共用同一个处理器，`session_cycle` 与 `host_info` 场景覆盖的代码路径相同，监听地址不同；新增的 `ConnectDevice` 直连参数只在控制端本机回环接口上使用，不开放给其他设备。本次没有重新运行 k6，见 `report.md` 的未验证说明。
