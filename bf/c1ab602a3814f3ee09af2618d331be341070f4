@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "bfc1ab602a3814f3ee09af2618d331be341070f4",
+ "base_sha": "f720d32bbc94dc5997daa83a5ae588a95bb292a2",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:4b4a9210-9968-4b72-9339-37379ce2926b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R1-1:bfc1ab602a38",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "55d3ce1724f40fdae390115e0efa87da2c6a9fc3cab6581b9baa4ab5556de285",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1077818831/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat f720d32bbc94dc5997daa83a5ae588a95bb292a2..bfc1ab602a3814f3ee09af2618d331be341070f4",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2b025eec4d4bcdef14d5970cd5f8d331c0eb8779ad06d64573473f53d7694149",
+   "output_tail": " apps/desktop/internal/deskservice/connect_test.go  | 211 ++++++++++++++++++++-\n apps/desktop/internal/deskservice/service.go       |  25 ++-\n apps/desktop/internal/streaming/service.go         |  96 +++++++++-\n apps/desktop/internal/streaming/service_test.go    | 205 +++++++++++++++++++-\n .../desktop_quality_wiring_test_cases.md           |  33 ++++\n test_cases/desktop/unit/desk_service_test_cases.md |   4 +\n test_cases/desktop/unit/streaming_test_cases.md    |   6 +\n 9 files changed, 632 insertions(+), 14 deletions(-)"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race ./internal/deskservice/... ./internal/streaming/... ./internal/connector/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6c7d04fd21bea568dd495db2bbbd49a28ec324cd7ef67fca5cb515e44002bdc6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1691259399/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7ca76b876e8d4c6b3f2406d77ce9e2b08087df10f9d6ac128ae4c7e3cef9a324",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4284741002/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cp verify_probe/probe_virtual_display_test.go apps/desktop/internal/streaming/zz_probe_virtual_display_test.go && (cd apps/desktop && go test ./internal/streaming/ -run TestProbe -v); rm apps/desktop/internal/streaming/zz_probe_virtual_display_test.go",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 593,
+   "description": "BuildConnectQuality 把内存或已保存的显示器编号原样作为 plan.DisplayID 返回，没有排除界面专用的虚拟显示器编号 virtual-privacy。没有会话时 SwitchDisplay(virtual-privacy) 是允许的（SV-023），它会把该编号写入 quality.json 和内存状态。之后从界面连接时，runConnect 会把 connector.WithQuality(sel, \"virtual-privacy\") 传给 Connect，ConnectDeviceRequest.DisplayId 就是 virtual-privacy。被控端 remoteapi/session_service.go:197 的 applyRequestedDisplay 调用 SwitchDisplay，hostinfo/switcher.go:81 找不到该编号，返回 ErrDisplayNotFound，再经 convertRequestDisplayError 转成 InvalidArgument，连接失败。修复前界面连接不传 display_id，会走主屏且能连上，所以这是本次改动引入的回退：用户只要在连接前选过防窥虚拟显示器，就再也连不上该设备。ResolveWithHost(service.go:230) 内部已把 virtual-privacy 转成 displayID=\"\"、isPrivacyMode=true，但 BuildConnectQuality 没有对返回的 DisplayID 做同样的转换。",
+   "evidence": "探测测试 verify_probe/probe_virtual_display_test.go 中的 TestProbeBuildConnectQualityLeaksVirtualDisplayID（运行时临时复制到 apps/desktop/internal/streaming/ 下）的输出：plan.DisplayID=\"virtual-privacy\" IsPrivacyMode=true -> FAIL: Should not be: \"virtual-privacy\"；被控端路径：apps/host-service/internal/remoteapi/session_service.go:196-198、apps/host-service/internal/hostinfo/switcher.go:79-81"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 593,
+   "description": "已保存的显示器被拔掉或编号变化后，BuildConnectQuality 仍返回旧编号，被控端会返回 InvalidArgument，连接直接失败，不会降级到主屏。修复前不传 display_id，这种情况会走主屏。建议连接前用 Resolve 拿到的 host.Displays 核验编号，不存在时置空。",
+   "evidence": "阅读代码：getDeviceDisplay(service.go:692) 不核验编号是否存在；被控端 switcher.go:79-81 对不存在的编号返回 ErrDisplayNotFound"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect_test.go",
+   "line": 838,
+   "description": "验收点要求断言 WatchSession 收到的就是连接得到的那个 *connector.ActiveConnection，但 TestConnectDeviceStartsSessionWatch 只断言了 NotNil，没有与 attempt.active 做同一性比较。另外 W-02、W-03 用无超时的 <-fakeQuality.watchStarted 等待，修复前这两个测试会一直挂到 go test 全局超时才失败，不会给出清晰的失败信息。",
+   "evidence": "在 f720d32 上替换为新的 service.go 与 connect_test.go 后实跑：TestConnectDeviceAppliesQualityArgs 断言失败（displayId 为空、preset 为 0、StreamWithArgs 参数为 nil），随后 panic: test timed out after 1m0s"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 179,
+   "description": "BuildConnectQuality 要经本地接口读取被控端 HostInfo 和链路，这一步在 Connect 之前同步执行，此期间不推送任何 desk:connect-progress 事件。被控端响应慢时，界面会停在没有阶段提示的状态。",
+   "evidence": "阅读代码：buildConnectOptions 位于 deskConnector.Connect 之前，Resolver.Resolve 会调用 GetPeerHostInfo(service.go:209-216)"
+  }
+ ],
+ "created_at": "2026-12-07T16:32:18Z"
+}
