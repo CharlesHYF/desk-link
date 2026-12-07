@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R8-1",
+ "verified_sha": "a7bd4a6faa52a3872c7db66b2572d0f65ac79408",
+ "base_sha": "e56b1f98aac7ba5a8c5d6867b155896711025502",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fbe5021d-e2f5-496d-a233-dba2026d1b33",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R8-1:a7bd4a6faa52",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ea8edd5f2c723229e6954f0eca14f6d37ad42be0182b3b62e52c535b36414462",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1848221589/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff e56b1f98aac7ba5a8c5d6867b155896711025502..a7bd4a6faa52a3872c7db66b2572d0f65ac79408 --stat; git log -3 --format='%H %an %s%n%b'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "622129ef9829619131ecde522350768244d12f1018504228c1625682abf49829",
+   "output_tail": "不随 WithQuality 发给被控端），WatchSession 两条登记路径经 getSessionDisplayID 优先使用它，\n为空时回退 DisplayID。同步 streaming.md、desk-service.md 与回归用例文档。\n\ne56b1f98aac7ba5a8c5d6867b155896711025502 CharlesHYF docs(desktop): 同步 desklink-connect 的 -display 参数说明\nR2-2 已改为经 streaming.BuildConnectDisplayID 发送回退后的显示器编号，moonlight.md 仍写透传。\n\n794236eebd9bbc39e61e30ee4b1cf4d8d4853676 CharlesHYF merge: R7-2 修正 streaming.md 设计取舍中已不存在的 SetSessionPreset，并同步误导性的测试名与回归用例文档\n"
+  },
+  {
+   "cmd": "git diff e56b1f98aac7ba5a8c5d6867b155896711025502..a7bd4a6faa52a3872c7db66b2572d0f65ac79408",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "55cb664731333f8e7e998181b671f1d64fefb982c13effc1117b4a12f45edc2a",
+   "output_tail": " \n ## 复现测试先失败的记录\n - DS-01 在修复前失败：`\"[]\" should have 1 item(s), but has 0`，即选择不变时没有重新串流。\n - DS-02 在修复前失败：`expected: 1, actual: 0`，即 `switchFn` 没有经会话执行。\n - DS-03 至 DS-15 依赖新增方法 `RestreamWithSwitch`、`SetExitChecker`、`checkSessionExit`，修复前无法编译。\n - DS-16 在修复前失败：`expected \"spy\" to be called 1 times, but got 0 times`，即自动切换显示器时没有任何提示。\n+- DS-19、DS-20 在修复前失败：`expected: \"display-1\", actual: \"\"`（`StreamDisplayID` 未设置）与 `Should be true`（钩子返回 false，会话被当成结束）。\n+- DS-21 在修复前失败：`expected: \"display-1\", actual: \"display-2\"`，即会话仍登记 `DisplayID`。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/r81_ci_local.log 2>&1; echo \"exit=$?\" >> /tmp/r81_ci_local.log; tail -30 /tmp/r81_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "abbe40b503974322781b26324ddde5d6c7f76d7076cf5c0fe73a658589c79e73",
+   "output_tail": "=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。\nexit=0"
+  },
+  {
+   "cmd": "mkdir -p /tmp/r81_prefix_probe && git archive a7bd4a6 | tar -x -C /tmp/r81_prefix_probe && git show e56b1f9:apps/desktop/internal/streaming/service.go > /tmp/r81_prefix_probe/apps/desktop/internal/streaming/service.go && echo ok",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/r81_prefix_probe && go test ./apps/desktop/internal/streaming/ -run 'PrimaryDisplayRemoved|WatchSession' -count=1 -v 2>&1 | grep -E \"^(--- |ok|FAIL)|expected|actual|Should be\" | head -60",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m pytest verify_probe/test_probe_verify.py -q 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "edb5bf264be014682d102a017e55065fdf464babb41166d65fb78a3d015c2902",
+   "output_tail": "/usr/local/bin/python3: No module named pytest"
+  },
+  {
+   "cmd": "go test ./apps/desktop/... -count=1 2>&1 | tail -25",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8c037e6a4c64334ef5f94e05971eb3559bc01ecee35dbbb41233bdf7d241e54b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/capability\t0.887s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.585s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice\t1.604s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t4.227s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/quality\t2.041s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/setup\t3.087s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/streaming\t2.629s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/update\t3.516s"
+  },
+  {
+   "cmd": "git diff --exit-code e56b1f9 a7bd4a6 -- apps/desktop/internal/deskservice/connect.go apps/desktop/internal/streaming/relay.go apps/host-service apps/desktop/cmd/desklink-connect; echo exit=$?",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "19eaf43821a7660ec323a87c8457bf74823beb296c39f5e01aa8a683aa50f061",
+   "output_tail": "exit=0"
+  },
+  {
+   "cmd": "python3 -I -c \"import sys; sys.path.insert(0, 'verify_probe'); import test_probe_verify as probe; probe.test_reproduction_fails_before_fix(); print('pre-fix FAIL confirmed'); probe.test_reproduction_passes_after_fix(); print('post-fix PASS confirmed')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "684cc3cffd0d072aed3f3b110c4a94890981428581b30ddf0596ad3afca42f3b",
+   "output_tail": "pre-fix FAIL confirmed\npost-fix PASS confirmed"
+  },
+  {
+   "cmd": "make verify > /tmp/r81_verify.log 2>&1; echo exit=$?; grep -v \"ld: warning\" /tmp/r81_verify.log | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "280497e5a1fdb93a3143fb09644397a880ceae51e041c5ff7cb579385634e65b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.6% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 719,
+   "description": "getSessionDisplayID 的注释动作词用了'返回'，AGENTS.md 第 1 节规定 get 对应'获取'；项目里已有的 get*/Build* 注释也写'返回'，不影响正确性",
+   "evidence": "service.go:719 '// getSessionDisplayID 返回会话登记的显示器编号...'；make verify 规范校验 exit=0 未拦截"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service_test.go",
+   "line": 1662,
+   "description": "新增复现测试经 startSessionWatch 传入 session=nil 后直接调用 checkSessionExit，没有覆盖 WatchSession 通过 SetExitChecker 注入钩子、由 ActiveConnection 在 Moonlight 退出时触发的端到端路径",
+   "evidence": "service_test.go:1145 startSessionWatch 调用 WatchSession(ctx, testDeviceID, nil, plan)；新测试都直接调用 fixture.service.checkSessionExit"
+  }
+ ],
+ "created_at": "2026-12-07T22:20:06Z"
+}
