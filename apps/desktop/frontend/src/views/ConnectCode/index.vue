@@ -194,6 +194,7 @@ import { useRouter } from "vue-router";
 
 import { CONNECT_CODE_LENGTH } from "@/constants";
 import { connectByCode, deskData, deskStatus, prototypeState } from "@/store";
+import { isValidIpAddress } from "@/utils/ipAddress";
 
 import type { ConnectionRecord, ViewState } from "@/types";
 
@@ -210,8 +211,6 @@ const CREDENTIAL_ITEMS = [
 		value: "password",
 	},
 ];
-
-const IPV4_PATTERN = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 
 const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
 
@@ -311,7 +310,7 @@ function fillRecord(ip: string): void {
  * 校验输入，返回是否通过
  */
 function validate(): boolean {
-	ipError.value = IPV4_PATTERN.test(ipInput.value.trim()) ? "" : "请输入有效的 IPv4 地址";
+	ipError.value = isValidIpAddress(ipInput.value) ? "" : "请输入正确的 IP 地址";
 
 	if (credentialType.value === "code") {
 		secretError.value = CODE_PATTERN.test(secretInput.value.trim()) ? "" : "连接码是 6 位数字";
