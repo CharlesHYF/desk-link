@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C2",
+ "verified_sha": "3e0b7ab38af39da17afb8a46fe94e6acca255146",
+ "base_sha": "17b435cf332adcbdb4704504bcaf85bf56660e26",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:fdb9863c-de68-422e-b325-392d75bd796b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:C2:3e0b7ab38af3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1f15c8d9bb36c1a1ba59a9039176cbeb94b4d25dc99f243f7aae5297f0f302d5",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1850597832/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 17b435cf332adcbdb4704504bcaf85bf56660e26..3e0b7ab38af39da17afb8a46fe94e6acca255146",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a96960d9a1861c0b7b60e9fc67406ecd073e25ffe83841d23387f5359b0e90f7",
+   "output_tail": "--- a/test_cases/core/unit/ciworkflow_test_cases.md\n+++ b/test_cases/core/unit/ciworkflow_test_cases.md\n@@ -15,3 +15,5 @@\n | CIWF-007 | P0 | 提权核验按完整性级别判定，不依赖 net session | 复现 PR CI 失败：net session 在 Server 服务未启动时已提权也返回非零 | 假 whoami /groups 分别输出 High、System、Medium 完整性，net 恒失败 | High 与 System 通过，Medium 以 `[NG]` 失败 | 与预计一致 | Pass | 旧脚本在 High 场景失败（回归） |\n | CIWF-008 | P0 | whoami 自身失败时核验失败 | - | 假 whoami 退出 1 | 步骤以 `[NG]` 失败，不放行 | 与预计一致 | Pass | pipefail 生效 |\n | CIWF-009 | P1 | 脚本不含 net session | - | 读取步骤脚本 | 不含 `net session` | 与预计一致 | Pass | - |\n+| CIWF-010 | P1 | 模块文档写明 runner 必须以管理员或 LocalSystem 运行及原因 | - | 读取 `docs/modules/core/ciworkflow.md` | 含 LocalSystem、NETWORK SERVICE、管理员、HKLM 与 desklink-win | 与预计一致 | Pass | 对应 NETWORK SERVICE 无权创建服务导致 CI 失败 |\n+| CIWF-011 | P1 | 提权失败文案与模块文档一致 | - | 对比 build job 与文档中的 `[NG]` 文案 | 两处都含 `runner 进程未以管理员或 SYSTEM 身份运行` | 与预计一致 | Pass | 文案改动时文档同步 |"
+  },
+  {
+   "cmd": "make ci-local > /tmp/c2verify_ci_local.log 2>&1; echo \"exit=$?\" >> /tmp/c2verify_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -I /Users/hola/.claude/skills/charles-coding/tools/graph/check_ascii.py docs/modules/core/ciworkflow.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "20832b46a98c54b5902df7944e6868ab649784b63ba0cf455fe02f8853993547",
+   "output_tail": "[OK] ASCII 图校验通过（1 个文件）"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "796a35b60f2726e1f111c500a5119074c4529bff73148c936cfa088ee0248d42",
+   "output_tail": "test_cited_decision_missing_in_decisions_doc (verify_probe.test_probe_verify.ProbeVerify.test_cited_decision_missing_in_decisions_doc) ... ok\ntest_doc_test_passes_when_doc_contradicts_requirement (verify_probe.test_probe_verify.ProbeVerify.test_doc_test_passes_when_doc_contradicts_requirement) ... ok\ntest_missing_head_note_fails_regardless_of_code (verify_probe.test_probe_verify.ProbeVerify.test_missing_head_note_fails_regardless_of_code) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 1.327s\n\nOK"
+  },
+  {
+   "cmd": "cd packages/core && go test ./ciworkflow -count=1 -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n \"自托管\\|self-hosted\\|desklink-win\" docs/decisions.md",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 7,
+   "description": "The new module doc says its requirement source is the self-hosted runner decision in docs/decisions.md. No such decision is recorded there; docs/decisions.md never mentions the self-hosted runner, desklink-win or the requirement to run the runner as an administrator. The citation points to a source that does not exist, which breaks the evidence-driven delivery red line (never fabricate). AGENTS.md 10.3 also says trade-offs belong in docs/decisions.md. The fix is to add the decision to docs/decisions.md (self-hosted Windows runner, runs as administrator or LocalSystem, fork PRs fall back to windows-latest) or to cite where the decision really lives (commit 90efb5a).",
+   "evidence": "Probe test_cited_decision_missing_in_decisions_doc passes: ciworkflow.md contains 'docs/decisions.md 中 Windows 构建改用自托管 runner 的决定', and docs/decisions.md contains none of '自托管', 'self-hosted' or 'desklink-win'. `grep -rln \"自托管\\|self-hosted\\|desklink-win\\|runner\" docs` matches only docs/modules/core/macdeploy.md and docs/modules/core/ciworkflow.md."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 115,
+   "description": "TestModuleDocStatesRunnerMustBeElevated only checks that five keywords appear anywhere in the doc. It cannot tell whether the doc requires an elevated runner or the opposite, so its coverage of the stated requirement is weak. TestElevationFailureMessageMatchesModuleDoc only checks that both files contain the same string.",
+   "evidence": "Probe test_doc_test_passes_when_doc_contradicts_requirement: I replaced the doc with one line saying 'runner 可以使用默认的 NETWORK SERVICE，不需要 LocalSystem 或管理员，HKLM 无需写入，标签 desklink-win' and `go test ./ciworkflow -run TestModuleDocStatesRunnerMustBeElevated` still passed (exit 0)."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 1,
+   "description": "None of the changes can fix either reported failure. The independent-verification failure means PR head 17b435cf has no PR-level note on refs/notes/charles-coding-verify; it clears only when a verifier writes a note for the new head. The cause of the 'ci' failure is attributed to the runner running as NETWORK SERVICE, but the task supplies no ci log. Commit 6d2b4a0 says the owner has already changed the runner account and re-run, and there is no evidence of that in the repository. Whether the remote ci now passes is unconfirmed until the PR checks are re-run.",
+   "evidence": "Probe test_missing_head_note_fails_regardless_of_code: in a fresh repository, check_verification.py exits 1 with '缺少 PR 级独立验证证据' whenever the head has no note, regardless of code. git diff 17b435cf..3e0b7ab touches only docs, test_cases and one _test.go file. `gh pr list` was denied, so remote run logs could not be read."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 10,
+   "description": "The task is delivered as two commits (6d2b4a0, then 3e0b7ab, which only fixes the alignment of the diagram added in 6d2b4a0). AGENTS.md 8.1 requires one commit per task. They should be squashed before merge.",
+   "evidence": "`git log --oneline -8` shows 3e0b7ab 'docs(ci): 修正 ciworkflow 总览图方框对齐' on top of 6d2b4a0 'docs(ci): 写明自托管 Windows runner 必须以管理员或 LocalSystem 运行', both after 17b435c."
+  }
+ ],
+ "created_at": "2026-12-07T11:59:44Z"
+}
