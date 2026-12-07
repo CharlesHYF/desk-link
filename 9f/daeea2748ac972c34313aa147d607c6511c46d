@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "9fdaeea2748ac972c34313aa147d607c6511c46d",
+ "base_sha": "5211e82a75078aae9485e9ee4315be5517d0d630",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:54b38250-b1e2-47ef-8f90-985c37926767",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:R1-1:9fdaeea2748a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "efaf84b269029f1e2fe4f9b4466df9781ee23fbf01502dfa22bbabaa4a8e8c12",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1567697615/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 5211e82a75078aae9485e9ee4315be5517d0d630..9fdaeea2748ac972c34313aa147d607c6511c46d -- packages/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "28a360b05a135bb0e4b7821aff736241d3313156cf7c04c790b7fd7d39af3b9a",
+   "output_tail": "+\trecords := readFakeRecords(t, manager.Layout())\n+\trequire.Len(t, records, 1, \"只有服务替身自己的一条启动记录\")\n+\tassert.Equal(t, []string{manager.Layout().ConfigFile()}, records[0].Args)\n+}\n+\n func TestServiceModeDoesNotStartServiceWhenWriteConfigFails(t *testing.T) {\n \tcontrol := &fakeServiceControl{isServing: true}\n \tmanager := newServiceManager(t, control, pickFreeBase(t))"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3785c75e662796c33e1cc51759c0926b64055d71c893c1824878d03bff7d5665",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4288286702/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "mkdir -p /tmp/r1-1-repro-a && git archive 9fdaeea2748ac972c34313aa147d607c6511c46d packages | tar -x -C /tmp/r1-1-repro-a && ls /tmp/r1-1-repro-a/packages",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git show 5211e82a75078aae9485e9ee4315be5517d0d630:packages/core/sunshine/manager.go > /tmp/r1-1-repro-a/packages/core/sunshine/manager.go && cd /tmp/r1-1-repro-a/packages/core && GOWORK=off GOFLAGS=-mod=mod go test ./sunshine/ -run ServiceMode -count=1",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "01b7106022201038a077de90961fb6e543aef1ce175a54838ddec103bb7be726",
+   "output_tail": "        \tError:      \tTarget error should be in err chain:\n        \t            \texpected: \"写入 Sunshine 凭据失败\"\n        \t            \tin chain: \"等待 Sunshine 启动超时: 服务 fake-sunshine-service 在 15s 内没有通过健康检查，请查看 Sunshine 服务日志 /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestServiceModeDoesNotStartServiceWhenCredentialsFail414810281/001/DeskLink/sunshine/sunshine.log\"\n        \t            \t\t\"等待 Sunshine 启动超时\"\n        \tTest:       \tTestServiceModeDoesNotStartServiceWhenCredentialsFail\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t18.851s\nFAIL"
+  },
+  {
+   "cmd": "cd packages/core && go test ./sunshine/ -run ServiceMode -count=1 -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "rg -n 'creds.*(由谁执行|执行方未定|执行方.*待)' docs",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4dc393053a84dd74e6a60e06eab786ff0896509404dcdb5f74403f5e03d46a23",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658797548/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 267,
+   "description": "服务模式的 ASCII 时序图（Manager.Start / Manager.Stop 先后关系）仍是 WriteConfig -> Stop(清掉残留) -> Start(启动服务)，没有补上执行 --creds 这一步。图前一句写着「函数名与上文业务流程一致」，但上文流程已经加了「BinaryPath 非空时执行 --creds」，图和流程对不上。docs/diagrams/sunshine-service-model.drawio 粒度更粗，本来就没画清残留这一步，不强求修改；但 ASCII 图里画了清残留，漏掉 --creds 会误导读者。建议在 Stop(清掉残留) 和 Start(启动服务) 之间加一行「--creds 写入凭据（BinaryPath 非空时）」，指向 Sunshine 可执行文件和配置目录。",
+   "evidence": "sed -n 265,300p docs/modules/core/sunshine.md：时序图只有 SelectPortSet、WriteConfig、Stop(清掉残留)、Start(启动服务)、GET /serverinfo，没有 --creds；同一文件第 184 行的业务流程已写有「BinaryPath 非空时执行 --creds」"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/sunshine_service_mode_credentials.md",
+   "line": 1,
+   "description": "标题和 `## 背景` 之间少一个空行，参照文件 sunshine_service_config_order.md 有这个空行，格式不一致。不影响 check.sh。",
+   "evidence": "head 对比：参照文件第 2 行为空行，新文件第 2 行直接是 `## 背景`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 178,
+   "description": "结论里写了「约 445-457 行」这种行号依据，manager.go 以后一改，行号就会失效。目前行号是准确的（startService 在第 445 行，writeCredentials 的调用在第 453-457 行）。函数名 startService 已经能定位，行号可以去掉。",
+   "evidence": "sed -n 440,470p packages/core/sunshine/manager.go：第 445 行是 func startService，第 453-457 行是 BinaryPath 判断和 writeCredentials 调用"
+  }
+ ],
+ "created_at": "2026-12-07T02:33:34Z"
+}
