@@ -6,7 +6,7 @@
  "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
  "verdict": "fail",
  "verifier": {
-  "agent_id": "pr-reviewer:4b589f87-2c3e-462a-b646-5875811382a8",
+  "agent_id": "pr-reviewer:aaede252-1d67-4086-a5ed-732478f751fa",
   "model": "opus"
  },
  "author": {
@@ -23,57 +23,62 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "1de6631f403cd445e36d3aff5bf2d542b2215c68e33b117d061f361be4d9d4b8",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2658780665/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "1ff8af60534ff29b78dee0287aa613137fd5649c83e5b651f30b32f930db9f4a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1823141282/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..1307f59c5955b150abd35552667ce38dddd87fa3; git log --oneline 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..1307f59c5955b150abd35552667ce38dddd87fa3 | head -50",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-9-a1 && git log --oneline 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..1307f59c5955b150abd35552667ce38dddd87fa3 | head -50 && git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..1307f59c5955b150abd35552667ce38dddd87fa3",
    "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "4b8bb22efd66fe925e7d41edf3403fe60fc3c887aea39b5a2f975f2506033dde",
-   "output_tail": "4b58f7d fix(connect-code): 局域网转发随被控开关与登录状态启停并在会话结束后取消配对\nf295c3a fix(connect-code): 局域网接口不再信任来源 IP 判定同账号\n8c8ce1c fix(connect-code): 连接码页面接入真实接口并支持未登录时的局域网直连\nd9be2b4 merge: T1 连接码与固定密码\n0708326 merge: 合入 main 的桌面端真实数据接入并保留连接码功能\ndae9a8e fix(connect-code): 局域网 IP 排除 Tailscale IPv6 并按私网 IPv4 优先排序\n5187eda fix(connect-code): 重复响应不再死锁，本机确认订阅断线自动重连\nf4f03cf feat(connect-code): 被控端连接码与固定密码"
+   "replayed": false
   },
   {
-   "cmd": "make ci-local > /tmp/review8_ci.log 2>&1; echo exit=$?; tail -40 /tmp/review8_ci.log",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-9-a1 && (make ci-local > /tmp/review9_ci.log 2>&1; echo \"exit=$?\" >> /tmp/review9_ci.log)",
    "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "84564b168cec943c894455f6de3b3341795ac46d7346f853b677cc49de5f402f",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-392175897/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+   "replayed": false
   },
   {
-   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -40",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-9-a1 && python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_pr as probe\nfor name in ['test_connectcode_rules','test_direct_credential_plaintext']:\n    try:\n        getattr(probe,name)(); print('\\n==',name,'PASS')\n    except AssertionError:\n        print('\\n==',name,'FAIL')\n\" 2>&1 | grep -v \"^ld: warning\" | tail -70",
    "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "80fa644e89c350d66bee5fa384f3c567e4082bcba8b82f534056c44f82df4fe5",
-   "output_tail": "\n=== RUN   TestProbeRemainingAttemptsAndLock\n    zz_probe_lock_test.go:20: PROBE messages=[\"连接码或密码不正确，还可以再试 4 次\" \"连接码或密码不正确，还可以再试 3 次\" \"连接码或密码不正确，还可以再试 2 次\" \"连接码或密码不正确，还可以再试 1 次\" \"尝试次数过多，请 5 分钟后再试\" \"尝试次数过多，请 5 分钟后再试\"]\n--- PASS: TestProbeRemainingAttemptsAndLock (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t0.831s\n\n"
+   "replayed": false
   }
  ],
  "findings": [
   {
    "severity": "blocking",
    "file": "apps/host-service/internal/connection/remote_client.go",
-   "line": 161,
-   "description": "用连接码直连时，如果对方 IP 不响应（防火墙丢包、跨网段 IP 输错、公网 IP 端口没放行），控制端到 40 秒超时后会把这次失败当成凭据失败，界面显示英文原文 'context deadline exceeded'，失败步骤也落在验证身份；PRD 3.5 规定连不上时应显示 '连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网'。原因有两处：direct.go:148 的 codeRequestTimeout 是本端超时，remote_client.go:29 的 directDialer 没有设置拨号超时，所以对方不响应时会一直等到这个超时，connect-go 返回 CodeDeadlineExceeded；mapCodeSessionError 在 remote_client.go:161 把 CodeDeadlineExceeded 一律当作被控端本机确认超时，映射为 CREDENTIAL_REJECTED 并沿用错误原文，而 connector.ConnectByCode 只对 ReasonPeerOffline 替换为 PRD 文案。修复建议：requestCodeSession 在 callContext 超时而父 ctx 没取消时，按 PEER_OFFLINE 返回；同时给 directDialer 设置较短的拨号超时。另外补一条对方接受连接但不回复的测试，direct_test.go 现有用例只覆盖被控端返回的确认超时。",
-   "evidence": "探测 verify_probe/test_probe_pr.py::test_hung_peer_maps_to_offline 用一个只 accept、不回复的 127.0.0.1 监听模拟对方无响应，RequestSession 设 300ms 超时后调用 mapCodeSessionError，输出：PROBE raw code=deadline_exceeded mapped code=deadline_exceeded reason=CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED message=\"context deadline exceeded\"，测试 FAIL。代码依据：direct.go:148 callContext 使用 40 秒超时；remote_client.go:29 directDialer := &net.Dialer{} 没有设置 Timeout；remote_client.go:161 把 CodeDeadlineExceeded 归入凭据类；apps/desktop/internal/connector/failure.go newConnectError 对 ReasonCredentialRejected 取远端原文；connector.go ConnectByCode 只对 ReasonPeerOffline 替换为 BuildDirectUnreachableMessage。"
+   "line": 43,
+   "description": "When a controller connects by IP that is not on the tailnet, it sends RequestSession, SubmitPairingPin and Heartbeat over plaintext HTTP (`http://<IP>:47980`). The host's LAN API also listens with plain `net.Listen` (apps/host-service/internal/daemon/lanapi.go:320), with no TLS and no other channel encryption. The temporary code, the fixed password and the session token all cross the LAN or public internet in cleartext. PRD 3.5 explicitly supports connecting to a machine 'with a public IP and an open port'. The fixed password exists for unattended access and skips local confirmation, so one capture by a sniffer on the same network or an on-path attacker gives permanent unattended control. A stolen session token can also be used to submit the attacker's own pairing PIN during the session. This is a security-boundary decision, and AGENTS.md 10.3 requires the device owner to confirm those. The module doc docs/modules/host-service/connect-code.md does not list it under 已知边界 either. Merging to main as-is ships the gap without anyone having decided on it.",
+   "evidence": "Probe verify_probe/test_probe_pr.py::test_direct_credential_plaintext ran. It listens on 127.0.0.1:47980 and connects with newDefaultSessionClient using FIXED_PASSWORD credential \"SecretFixedPass123\". The captured raw bytes contain the password: `fixed password visible on wire in plaintext: true` / `--- FAIL: TestProbeDirectCredentialIsPlaintext`. Code: remote_client.go:43 `baseURL := \"http://\" + net.JoinHostPort(...)`; lanapi.go:320 `net.Listen(\"tcp\", server.address)` followed by remoteapi.Serve (plaintext h2c). Fix: encrypt the direct LAN path, for example TLS on the LAN API with the host certificate fingerprint shown in the UI or derived from the code, or a PAKE-style handshake. At minimum, have the project lead confirm that fixed-password direct connections are restricted or not allowed, and record the decision in docs/decisions.md and the module doc's 已知边界."
   },
   {
    "severity": "minor",
-   "file": "docs/modules/host-service/connect-code.md",
-   "line": 104,
-   "description": "PRD 3.5 要求未登录时本机页显示局域网 IP 和检测到的公网 IP，本 PR 没有实现公网 IP 检测，只在模块文档的局限里写明需产品确认后再做。属于范围缺口，交付说明中应列为待确认项，由设备主人决定是否允许访问外部服务。",
-   "evidence": "docs/modules/host-service/connect-code.md:104 原文：'本机页只显示局域网 IP，不显示 tailnet IP 以外的公网 IP 检测结果；公网 IP 需要访问外部服务，需产品确认是否允许后再做。'；LocalMachineCard/index.vue 只渲染 deskData.localMachine.lanIp 与 tailnetIpText。"
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 395,
+   "description": "PRD 3.5/477 says LAN listening while logged in is controlled by the '允许局域网连接码连接' setting. This PR hardcodes `IsLANForwardingEnabled: true`, with no UI or persistence. Even when logged in to Tailscale, the LAN API (47980) and the Sunshine standard ports therefore always listen on every network interface, and the user has no way to turn this off.",
+   "evidence": "options.go:395 `IsLANForwardingEnabled: true,`; `grep -rn \"IsLANForwardingEnabled\\|局域网连接码\" apps/desktop/frontend/src` finds nothing; connect-code.md:85 only says '默认开启'."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/localservice/connect_code.go",
+   "line": 51,
+   "description": "PRD 3.5 says that when not logged in, the page shows the LAN IP and the detected public IP. This PR shows only the LAN IP and does not detect the public IP. The module doc lists this as pending product confirmation, but the item is still unimplemented and needs the project lead to decide.",
+   "evidence": "GetConnectCodeInfo returns only `LanIps: listLanIPs()`; docs/modules/host-service/connect-code.md:104 '本机页只显示局域网 IP ... 公网 IP 需要访问外部服务，需产品确认是否允许后再做'."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/.import-boundaries",
+   "line": 1,
+   "description": "The PR adds an empty `apps/.import-boundaries` file that is unrelated to this task. It came in through merge commit 0708326, and the real boundary rule is in the root `.import-boundaries`. It is an out-of-scope change and should be removed.",
+   "evidence": "`git diff 2e04124..1307f59 -- apps/.import-boundaries` shows `new file mode 100644 index 0000000..e69de29`; `git log -1 --format=%H 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..HEAD -- apps/.import-boundaries` -> 0708326f3df0f9e423d849b09c13286ebcc7146c."
   },
   {
    "severity": "minor",
    "file": "apps/host-service/internal/connectcode/manager.go",
-   "line": 340,
-   "description": "reserveAttempt 在已输错次数加上正在核验的次数达到 5 时就返回 '尝试次数过多，请 5 分钟后再试'，但此时没有写入 lockedUntil，等核验中的请求结束后就能立即重试，提示的分钟数与实际不符。只影响并发场景下的提示文案，锁定计数本身正确。",
-   "evidence": "manager.go reserveAttempt 中 `if record.failureCount+record.inFlight >= maxSourceFailures { return newLockedError(ceilMinutes(sourceLockPeriod)) }`，这个分支没有设置 record.lockedUntil。探测 test_remaining_attempts_and_lock 确认顺序输错时的文案符合 PRD：第 1 到 4 次分别为还可以再试 4/3/2/1 次，第 5 次起为请 5 分钟后再试，锁定期间输入正确的码也被拒绝。"
+   "line": 357,
+   "description": "When the same source has several requests in flight and failures plus in-flight requests reach 5, reserveAttempt returns '尝试次数过多，请 5 分钟后再试' even though no lockedUntil is set. Once the in-flight requests finish, the source can retry right away, so the message does not match what actually happens. Behavior is otherwise correct: concurrent attempts cannot bypass the lockout.",
+   "evidence": "manager.go:356-358 `if record.failureCount+record.inFlight >= maxSourceFailures { return newLockedError(ceilMinutes(sourceLockPeriod)) }` does not write lockedUntil. Probe TestProbeConcurrentWrongPasswordsBounded with 12 concurrent wrong passwords: `rejected=4 locked=8`, so the lockout itself holds."
   }
  ],
- "created_at": "2026-12-07T10:37:58Z"
+ "created_at": "2026-12-07T10:47:46Z"
 }
