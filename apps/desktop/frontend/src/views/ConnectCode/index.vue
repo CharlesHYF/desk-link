@@ -162,12 +162,6 @@
 				<div
 					class="code-page__actions"
 				>
-					<span
-						class="desk-faint"
-					>
-						连续输错 5 次，对方的连接码会自动刷新
-					</span>
-
 					<ChButton
 						native-type="submit"
 						:loading="phase === 'connecting'"
@@ -176,6 +170,24 @@
 					>
 						{{ phase === "connecting" ? "连接中" : "连接" }}
 					</ChButton>
+				</div>
+
+				<div
+					class="code-page__hints"
+				>
+					<p
+						class="desk-faint code-page__hint"
+						data-testid="tailscale-hint"
+					>
+						{{ TAILSCALE_HINT }}
+					</p>
+
+					<p
+						class="desk-faint code-page__hint"
+						data-testid="lock-rule-hint"
+					>
+						{{ LOCK_RULE_HINT }}
+					</p>
 				</div>
 			</form>
 		</ChCard>
@@ -265,6 +277,10 @@ const CERTIFICATE_UNVERIFIED_REASON = "certificate-unverified";
 const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
 
 const SUCCESS_ENTER_DELAY_MS = 700;
+
+const TAILSCALE_HINT = "没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。";
+
+const LOCK_RULE_HINT = "同一来源连续输错 5 次，会锁定 5 分钟；1 小时内累计输错 20 次，对方会暂停连接码连接并刷新临时码。";
 
 const FALLBACK_ERROR_MESSAGE = "连接码方式只能连到同一局域网或有公网 IP 的电脑；对方在路由器或公司网络后面时，请双方登录同一 Tailscale 账号。";
 
@@ -463,8 +479,19 @@ onBeforeUnmount(() => {
 .code-page__actions {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
+}
+
+.code-page__hints {
+	display: grid;
+	gap: 6px;
+}
+
+.code-page__hint {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.6;
 }
 
 .code-page__verify-text {
