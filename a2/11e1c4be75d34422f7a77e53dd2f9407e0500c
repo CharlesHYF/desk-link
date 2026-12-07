@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R7-2",
+ "verified_sha": "a211e1c4be75d34422f7a77e53dd2f9407e0500c",
+ "base_sha": "9371bb96a97a52f8fcbf714ce88b8c76c8cebe90",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a57202af-08ea-4a9c-9e7d-44065ff46d2b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R7-2:a211e1c4be75",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "48edf752dc548d058b9f331b911134bda96fccfb10349befd1c71c4ed5bbc6c4",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1604105206/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 9371bb96a97a52f8fcbf714ce88b8c76c8cebe90..a211e1c4be75d34422f7a77e53dd2f9407e0500c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f416b2d52b752c3e6a20d0143147b5ba965ab768eaf7baaaabeb55aeec03d652",
+   "output_tail": " | CP-01 | 防窥开关打开，先 `GetQualityOptions`，保存 hd 档位后 `BuildConnectQuality` | `Selection` 分辨率不超过 1920x1080，`IsPrivacyMode` 为 false | `internal/streaming/service_test.go` 的 `TestBuildConnectQuality_PrivacyOn_UsesPhysicalDisplay` |\n | CP-02 | 已保存的显示器为 `virtual-privacy` | `DisplayID` 为空，`IsPrivacyMode` 为 false，分辨率不超过主屏原生 | `TestBuildConnectQualityUsesPhysicalDisplayForVirtualDisplay` |\n | CP-03 | 内存中的显示器为 `virtual-privacy`（无会话时切换） | 同 CP-02 | `TestBuildConnectQualityUsesPhysicalDisplayForMemoryVirtualDisplay` |\n-| CP-04 | 用连接计划执行 `WatchSession` 后保存档位，请求带防窥标记 | 会话状态 `IsPrivacyMode` 为 false，重新串流的分辨率不超过 1920x1080 | `TestSetSessionPresetAfterWatchSessionUsesPhysicalDisplay` |\n+| CP-04 | 用连接计划执行 `WatchSession` 后保存档位，请求带防窥标记 | 会话状态 `IsPrivacyMode` 为 false，重新串流的分辨率不超过 1920x1080 | `TestSaveQualitySelectionAfterWatchSessionUsesPhysicalDisplay` |\n | CP-05 | 内存显示器为物理显示器且界面防窥标记为 true | 连接计划 `IsPrivacyMode` 为 false | `TestBuildConnectQualityReadsDisplayFromMemoryThenStore` |\n | CP-06 | 防窥开关打开时连接前预览 | `GetQualityOptions` 仍返回 `virtual-privacy` 与 `isVirtualDisplay` 为 true，行为不变 | `TestGetQualityOptionsAppendsVirtualDisplayInPrivacyMode` |\n | CP-07 | 有会话，防窥标记为 true，`GetQualityOptions` 后 `SaveQualitySelection` 保存 hd | 两次响应的 `Selection` 与会话状态、最后一次重新串流的档位一致，分辨率不超过 1920x1080，`isVirtualDisplay` 为 false | `TestQualityResponse_SessionWithPrivacyOn_MatchesActualStream` |"
+  },
+  {
+   "cmd": "rg -n SetSessionPreset docs apps test_cases",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as m; m.test_streaming_doc_function_exists(); m.test_renamed_test_exists_once(); print('probe ok')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1f01eec708aaaff3de1d3b11b53cba23e5fbc65dceed3cdad00019b9ae2d15a8",
+   "output_tail": "probe ok"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race ./internal/streaming/... -run TestSaveQualitySelectionAfterWatchSessionUsesPhysicalDisplay -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race ./internal/streaming/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3eb78a74e602715c26cf5fd88e935e8dcfbad43cf4b763e9ed268f439ee8c86a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1705443321/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b9e2179c5c7bdf3d4ac91046e7b15fc9566c14c33219fce389d41dff25ec79eb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3453956705/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' a211e1c4be75d34422f7a77e53dd2f9407e0500c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "28a71ea0e8b05d2d1acacc193beecbf8c83124e30b8bc7153ebb468f0ae63b2c",
+   "output_tail": "CharlesHYF <w1400214654@outlook.com>\ndocs(desktop): 修正 streaming.md 中已不存在的 SetSessionPreset 并同步测试名与回归用例文档\n\n根因：streaming.md 设计取舍写到 SetSessionPreset，但 streaming 包不存在该函数；\n会话中保存档位由 SaveQualitySelection 经 applySelectionToSession 负责，恢复档位由 RelayMonitor.Restore 负责。\n测试函数 TestSetSessionPresetAfterWatchSessionUsesPhysicalDisplay 实际调用 SaveQualitySelection，改名为 TestSaveQualitySelectionAfterWatchSessionUsesPhysicalDisplay，函数体与断言不变。\n回归用例文档 R-02 与 CP-04 同步。\n"
+  }
+ ],
+ "findings": [],
+ "created_at": "2026-12-07T21:45:28Z"
+}
