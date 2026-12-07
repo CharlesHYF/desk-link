@@ -229,7 +229,7 @@ desklink-connect -device <device_id> [-preset hd|balanced|smooth] [-display <显
 | `-device` | 必填，对端 StableNodeID，可由 `LocalService.ListPeerLinks` 获取 |
 | `-discovery` | 本地接口发现文件路径；默认按 host-service 数据目录规则拼接：`DESKLINK_DATA_DIR` 优先，否则 Windows 为 `%ProgramData%\DeskLink`，macOS 为 `/Library/Application Support/DeskLink`，其他系统为用户配置目录下的 `DeskLink` |
 | `-preset` | 画质档位，默认 `balanced`；只接受 hd、balanced、smooth，其他值退出码为 2 |
-| `-display` | 开始串流的被控端显示器编号，默认对端主屏，透传给 `ConnectDevice` 的 `display_id` |
+| `-display` | 开始串流的被控端显示器编号，默认对端主屏；经 `streaming.BuildConnectDisplayID` 处理后作为 `ConnectDevice` 的 `display_id` 发送，请求的显示器不存在时改发活动显示器或主屏 |
 | `-forget` | 调用 `ForgetPairing` 删除该设备的配对记录后退出 |
 
 启动前先用 `GetPeerHostInfo`、`ListPeerLinks` 与本机能力算出生效画质并打印（链路为中继时直接用流畅档，码率不超过 10 Mbps）；连接成功后按 2 秒间隔监视链路，直连变中继时自动重新串流并打印 `[事件] quality:relay-downgraded ...`，中继变直连只打印 `[事件] quality:direct-restored ...`，见 `streaming.md`。
