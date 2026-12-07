@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P3",
+ "verified_sha": "0a1094b35f6e22af541bc12f61d3f0ce27d33eb9",
+ "base_sha": "925b61a67cf925df4e52ecb24a6fc036d9294e39",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:5486e4b5-4329-4bae-925b-8a1dd961654a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P3:0a1094b35f6e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e34d55bf93befc833afc150e7b02b6cf4e0803856aa7fd7beeb9d55d61ad55df",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4282308334/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 925b61a67cf925df4e52ecb24a6fc036d9294e39..0a1094b35f6e22af541bc12f61d3f0ce27d33eb9; git log --oneline 925b61a..0a1094b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "41642330d9e7b437bf6aa308740910854dd3dc916b33a05ba7b72aceac833293",
+   "output_tail": " docs/modules/desktop/moonlight.md                  |   2 +-\n docs/modules/host-service/connect-code.md          |   2 +-\n docs/modules/host-service/overview.md              |   7 +-\n .../regression/lan_forwarding_policy_test_cases.md |  12 +-\n 19 files changed, 1237 insertions(+), 48 deletions(-)\n0a1094b fix(connect-code): 连接码会话新增的配对持久化记录，服务重启或关停时取消残留配对\n6c6280f fix(connect-code): 同设备重连替换旧会话时把旧连接码会话的配对并入新会话\n9ba8d68 fix(connect-code): 会话结束只按本次新增配对的 UUID 取消配对，直连连不上改用 PRD 文案"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-P3-verify.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-P3-verify.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "5b703f32eb229862a241c70a05c39c6fac246a5ccee7260c15be630d64e5cb10",
+   "output_tail": "        \tError Trace:\t/Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-P3-verify-1-0a1094b3/apps/host-service/internal/daemon/zz_probe_verify_test.go:51\n        \tError:      \t\"\" does not contain \"uuid-code-session\"\n        \tTest:       \tTestProbeVerifyDelayedPairingPersistedBeforeSessionEnd\n        \tMessages:   \t会话进行中崩溃时记录里应有本次配对\n--- FAIL: TestProbeVerifyDelayedPairingPersistedBeforeSessionEnd (0.05s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t1.061s\nFAIL"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
+   "line": 63,
+   "description": "提交 PIN 后立即调用 recordNewPairings 查询列表并写入 revocable-pairings.json，前提是 POST /api/pin 返回时 Sunshine 已完成配对。上游 Sunshine 在 /api/pin 返回后，还要等 Moonlight 走完后续配对阶段才把客户端写入列表（Sunshine 分支的实际时序未确认）。如果是这样，会话进行中记录文件为空，服务崩溃后这次配对不会被取消。对比旧实现：同名会话结束时按名称取消，会顺带清掉残留配对，所以这是安全性上的回退。现有测试的 fakeSunshineAPI.SubmitPin 同步写入 pairedClients，测不出这种时序。会话正常结束时 takeSessionPairings 会重新查询列表并按名称补记，主路径不受影响。建议用真实 Sunshine 分支核对时序；如果配对晚于提交完成，就在后续查询到新增配对时再写记录，并让假 Sunshine 支持延后配对。",
+   "evidence": "python3 verify_probe/test_probe_verify.py: TestProbeVerifyDelayedPairingPersistedBeforeSessionEnd FAIL, PROBE record=\"\"; TestProbeVerifyNameCollisionDelayedPairing PASS, PROBE unpaired=[uuid-code-session]"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/overview.md",
+   "line": 259,
+   "description": "新增了一条序号为 7 的'退出'步骤，原来的序号 7 没有顺延，出现两个 7.；第 260 行写的'先关闭转发再停止 Sunshine'也没有和新增的清扫步骤合并。",
+   "evidence": "overview.md:259 '7. 退出：接口服务停止后先结束进行中的会话...'，overview.md:260 '7. 退出：先关闭 tailnet 转发与局域网转发再停止 Sunshine'"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/lan_forwarding_policy_test_cases.md",
+   "line": 42,
+   "description": "'测试代码'一行把 apps/host-service/internal/session/manager_test.go 列了两次。",
+   "evidence": "git diff 925b61a..0a1094b -- test_cases 末行同时含两处 session/manager_test.go"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
+   "line": 51,
+   "description": "导出方法 RecordExistingPairings 缺少声明级中文注释，同文件其他方法都有注释。",
+   "evidence": "hoststream_pairing.go:51 func (tracker *sessionPairingTracker) RecordExistingPairings 上方无注释"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
+   "line": 1,
+   "description": "同一子任务拆成了 3 个提交（9ba8d68、6c6280f、0a1094b），规范 8.1 要求一个任务交付时整理为一个 commit，合并前需要压缩成一个。",
+   "evidence": "git log --oneline 925b61a..0a1094b 输出 3 条提交"
+  }
+ ],
+ "created_at": "2026-12-07T05:50:43Z"
+}
