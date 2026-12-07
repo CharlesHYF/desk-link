@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R6-1",
+ "verified_sha": "177739d78d1de172aeae5a314620ca392f062a10",
+ "base_sha": "134360e18811a256a21f7ab1494c2dc5c3fa069c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0b335854-3935-4e2c-917d-ededbb9f6918",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R6-1:177739d78d1d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "25e7160e76fd17c8c6ec8513818f6f61dc2952387fba4270f34e684687c534e3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1246908299/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 134360e18811a256a21f7ab1494c2dc5c3fa069c..177739d78d1de172aeae5a314620ca392f062a10",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "de401a2ce1f9e17f4aad4843ca01af3e1eb750ad40f9a52ac5ccddda7081c944",
+   "output_tail": " \n | 动作 | 说明 |\n | --- | --- |\n-| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与\"虚拟显示器（防窥）\"说明跟随开关变化 |\n+| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与\"虚拟显示器（防窥）\"说明跟随开关变化，仅在没有活动会话时生效，有活动会话时 Go 按会话状态的显示器与防窥标记计算，忽略界面传入的防窥状态，见 [streaming.md](streaming.md) |\n | `saveQualitySelection(deviceId, selection)`、`switchQualityDisplay(deviceId, displayId)` | 调用后用返回的选项替换该设备的选项，失败只记录错误并保留原选项 |\n | `startQualityWatch()` | 订阅三个事件，多个调用方共用一组订阅，全部取消后才真正取消；`quality:options` 替换对应设备的选项，`relay-downgraded` 设置 `isRelayLocked` 与提示、清除恢复按钮并重新读取选项（Go 不会为降档推送 `quality:options`，重新读取后当前档位才变为流畅），`direct-restored` 解除锁定、记录 `restorePreset` 并重新读取选项以清除 `isRelay` |\n | `acquireQualityDevice(deviceId)` | 登记设备的使用方，最后一个使用方释放后调用 `StopWatchingHostInfo` |"
+  },
+  {
+   "cmd": "git diff --stat 134360e18811a256a21f7ab1494c2dc5c3fa069c..177739d78d1de172aeae5a314620ca392f062a10",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6665bac704348a46679586a8099c24b1980f0c4b3eb923e739bfb4d3721ca5e7",
+   "output_tail": " docs/modules/desktop/overview.md | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -run 'TestQualityResponse_SessionWithPrivacyOn_MatchesActualStream|TestGetQualityOptions_NoSessionPrivacyOn_StillUsesVirtualDisplay' -v ./internal/streaming/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n 'loadQualityOptions' docs/modules/desktop/overview.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4dc9b2a6bc0e6efa463bea02a1e4fe9a170c0683782a5b7daf1fcad4208c0c3b",
+   "output_tail": "208:| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与\"虚拟显示器（防窥）\"说明跟随开关变化，仅在没有活动会话时生效，有活动会话时 Go 按会话状态的显示器与防窥标记计算，忽略界面传入的防窥状态，见 [streaming.md](streaming.md) |"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c802e49710f3bbfabb93e7136c360aed2d8c55b03c3de51c558e4085a1d5f9ff",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-790586701/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "88e757273d5a49b34e35ab7b6aefdff0105cfe7099e9c9d329516a7969bf75e9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3933600205/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 208,
+   "description": "新增的限定句接在\"isPrivacyOn 变化时自动重新读取\"之后，只写了忽略界面传入的防窥状态。句首\"未指定显示器沿用上次选中的显示器，防窥状态取 prototypeState.isPrivacyOn\"同样只在没有会话时生效，会话中界面传入的 displayId 也会被忽略（service.go:896-899 同时覆盖了 displayID 与 isPrivacyMode）。文中\"按会话状态的显示器\"已经隐含了这一点，满足子任务要求的三点，不影响正确性；如果改成\"忽略界面传入的显示器与防窥状态\"，会与 streaming.md:182 的表述完全对齐。",
+   "evidence": "apps/desktop/internal/streaming/service.go:896-899 `if hasSession { displayID = state.DisplayID; isPrivacyMode = state.IsPrivacyMode }`；streaming.md:182 \"忽略界面传入的 `DisplayID` 与 `IsPrivacyMode`\""
+  }
+ ],
+ "created_at": "2026-12-07T21:09:38Z"
+}
