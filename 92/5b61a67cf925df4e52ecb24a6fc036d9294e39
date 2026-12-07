@@ -6,7 +6,7 @@
  "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
  "verdict": "fail",
  "verifier": {
-  "agent_id": "pr-reviewer:020deac3-7a86-4022-9272-935bc7732e34",
+  "agent_id": "pr-reviewer:c501af06-ac10-4962-a578-5eae832134f6",
   "model": "opus"
  },
  "author": {
@@ -20,63 +20,56 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "7f24d345db5b5c49998a5c52f1a29f0ffe3c16b9eb7b4ac7e400d50175810228",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3056041624/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "f8b6d59b04698347fc9d4e78fc1f8b9862a62d1a62ba297ccbdda67c0ff044d9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2419138391/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo \"exit=$?\"; tail -30 /tmp/ci-local-review-a1.log",
+   "cmd": "make ci-local",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "1aef64a113db5acc64c15e840b7795376f6086e84d797427d4d93fe66966ea15",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1950387479/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+   "output_sha256": "247ec242870b4659b4a696541443aff086f8346f07db4878ccc13c6af94c91bb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3627763985/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   },
   {
-   "cmd": "python3 verify_probe/test_probe_pr.py > /tmp/probe-review-a1.log 2>&1; echo \"exit=$?\"; grep -E \"^(--- |FAIL|ok)\" /tmp/probe-review-a1.log",
-   "claimed_exit": 0,
-   "exit_code": 0,
+   "cmd": "python3 verify_probe/test_probe_pr.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
    "replayed": true,
-   "output_sha256": "79a44cf01812b9e2a0db24a805ca666c9b3109a11116cf2ec03d0d6c6c62face",
-   "output_tail": "--- FAIL: TestProbeCodeSessionNameCollisionUnpairsSameAccountDevice (0.01s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.754s\nFAIL\n--- FAIL: TestProbeNonCanonicalIPv6EndConnectionReleasesSession (0.02s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t0.648s\nFAIL"
+   "output_sha256": "481d424a6381ebf33ddfe769b838154a45f93601a6a5db8d58e8bf380ce6c2a8",
+   "output_tail": "        \tTest:       \tTestProbeCodeConnectUnreachableUsesPRDMessage\n--- FAIL: TestProbeCodeConnectUnreachableUsesPRDMessage (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t0.596s\nFAIL\n\n\ndaemon_probe_exit=1 connector_probe_exit=1"
   }
  ],
  "findings": [
   {
    "severity": "blocking",
    "file": "apps/host-service/internal/daemon/hoststream.go",
-   "line": 193,
-   "description": "问题描述：提交 8913674 删掉了 Sunshine 启动时的 clearStalePairings（UnpairAllClients），但没有补上任何替代措施。现在连接码或固定密码会话留下的 Sunshine 配对只在 HandleSessionEnd 里取消，而服务关停时不会结束会话（daemon.go:93 只调用 stream.Stop），会话标记 IsPairingRevocable 也只存在内存里。存在的隐患：会话进行中服务重启、崩溃或系统重启后，该控制端的证书会一直留在 Sunshine 里。未登录时（或已登录且 IsLANForwardingEnabled 为默认 true 时），Sunshine 标准端口在全部网卡上转发（reconcileSunshineForwardingLocked 在 Start 时就开启），这个控制端之后可以直接用 Moonlight 连上串流，绕过临时码、本机确认、输错锁定和临时码更换，违反 PRD 3.5 每次连接都要用临时码并经本机确认的要求。解决方案：把需要取消的配对（会话客户端名或 UUID）持久化到数据目录，Sunshine 启动后只取消这些记录；或者在服务关停时先结束连接码会话并取消配对，同时保证启动时清理残留记录。这样不会影响同账号设备的配对。",
-   "evidence": "python3 verify_probe/test_probe_pr.py：TestProbeCodeSessionPairingSurvivesRestart FAIL，输出\"连接码会话的配对在服务关停与重启后仍然残留\"（开启连接码会话，stop 后重新 Run，unpairedUUIDs 为空且 unpairAllCount=0）。依据代码：git show 8913674 删除了 clearStalePairings；hoststream.go:526-540 只在 HandleSessionEnd 中取消配对；apiservers.go:74 只在会话结束时回调。"
+   "line": 574,
+   "description": "连接码或固定密码会话结束时，被控端按名称取消配对：Sunshine 里所有名字等于会话 ClientName 的客户端都会被取消。ClientName 由控制端在 RequestSession 里自己填，被控端不做校验。session_service.go:109 又强制把这个名字用作配对名。结果是，只要连接码控制端的名字和某台已配对的同账号设备相同，会话结束后那台同账号设备的配对也会被取消。名字相同可能是巧合（例如两台都叫 MacBook-Pro），也可能是拿到临时码的人故意填的。同账号控制端在本地记着已配对，下次连接会跳过配对，于是被 Sunshine 拒绝。模块文档第 86 行自己也写了：清理配对会让同账号设备此后每次连接都被 Sunshine 拒绝。这是错误结果。应改为在提交 PIN 后记录这次新增配对的 UUID（或证书），会话结束时只按这个 UUID 取消。",
+   "evidence": "探测测试 verify_probe/test_probe_pr.py 中的 TestProbeCodeSessionNameCollisionUnpairsSameAccountDevice：Sunshine 里已有同账号设备 {Name:\"Office Mac\", UUID:\"uuid-same-account-office-mac\"}，用临时码以 ClientName=\"Office Mac\" 在局域网接口申请会话后结束，实跑输出 `PROBE unpaired=[uuid-same-account-office-mac]`，FAIL。也就是同账号设备的配对被取消了。现有测试 TestCodeSessionEndUnpairsSessionClientOnly 只用了不重名的客户端，测不出这种情况。"
   },
   {
-   "severity": "minor",
-   "file": "apps/host-service/internal/daemon/hoststream.go",
-   "line": 554,
-   "description": "问题描述：unpairSessionClient 按名称取消全部同名的已配对客户端，配对名就是控制端自报的会话 ClientName（来源是 os.Hostname 或 tailnet 主机名）。存在的隐患：如果连接码会话的客户端名和某台同账号设备的配对名相同（例如同一台电脑退出登录后改用连接码连接，或对方故意填这个名字），会话结束时会把同账号设备的配对一起取消。控制端本地仍记着 is_paired=true 并跳过 PIN，之后同账号连接会被 Sunshine 拒绝，这正是 8913674 要修的现象。解决方案：在 SubmitPairingPin 成功后记录本次配对新增的 UUID（配对前后对比 ListClients），会话结束时只按 UUID 取消；或者给连接码会话的配对名加上会话专属的前缀或后缀，保证不和同账号设备重名。",
-   "evidence": "python3 verify_probe/test_probe_pr.py：TestProbeCodeSessionNameCollisionUnpairsSameAccountDevice FAIL，输出 []string{\"uuid-same-account-device\"} should not contain \"uuid-same-account-device\"。代码：hoststream.go:554-587 按 pairedClient.Name == clientName 循环调用 UnpairClient。"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/host-service/internal/connection/direct.go",
-   "line": 82,
-   "description": "问题描述：connectByAddress 用 netip 规范化后的 peer.String() 作为设备 ID 保存连接，但桌面端 connector.ConnectByCode 和前端都把用户原样输入的地址当设备 ID，后续调用 EndConnection 或 abort 时也传这个原样地址。提交 da57ad2 让前端接受完整写法和大写的 IPv6，两边的设备 ID 就对不上了。存在的隐患：用户输入 FD00:0:0:0:0:0:0:41 这类非规范写法时，结束连接或连接失败回滚都找不到这条连接，回环转发不关闭，被控端会话也不会结束，要等租约过期。在此期间被控端一直显示为被占用，配对也不会及时取消。解决方案：在 connector.ConnectByCode 或 DeskService.ConnectByCode 入口，用 netip.ParseAddr(...).Unmap().String() 规范化地址后再作为设备 ID；或者在 connection.Service 的 EndConnection、ForgetPairing、PairDevice 里对 IP 形式的 device_id 做同样的规范化。",
-   "evidence": "python3 verify_probe/test_probe_pr.py：TestProbeNonCanonicalIPv6EndConnectionReleasesSession FAIL，输出\"按界面原样地址结束连接后回环转发没有关闭\"。代码：direct.go:63 解析并在 82 行写入 deviceID := peer.String()；service.go:301 的 EndConnection 只对原样 device_id 做 TrimSpace；connector.go 的 ConnectByCode 把 address 直接作为 DeviceId。"
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 164,
+   "description": "用连接码按 IP 直连、对方连不上时（拨号失败 / Unavailable），错误被映射为 PEER_OFFLINE。桌面端再用 BuildFailureMessage（apps/desktop/internal/connector/failure.go:68）生成文案 \"{IP} 已离线\"。PRD 3.5 规定这种情况的文案是\"连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网\"，仓库里找不到这条文案的实现。连接码页会把 deskStatus.connect.message 原样显示出来，所以用户看到的是不符合 PRD 的文案。这违反方案（任务要求按 PRD 3.5 实现）。",
+   "evidence": "探测测试 TestProbeCodeConnectUnreachableUsesPRDMessage 模拟 ConnectByCode 收到 CodeUnavailable + PEER_OFFLINE，实跑输出 `PROBE message=\"192.168.1.41 已离线\"`，与 PRD 文案对比 FAIL。在仓库里搜索\"连接不到\"，只在 docs/prd.md:279 出现。"
   },
   {
    "severity": "minor",
    "file": "apps/host-service/internal/daemon/options.go",
    "line": 84,
-   "description": "问题描述：PRD 3.5 和 477 行把\"允许局域网连接码连接\"列为被控端设置项，但实现里 IsLANForwardingEnabled 写死为 true，没有设置接口，也没有界面开关。存在的隐患：已登录的被控端在全部网卡上开放 47980 接口端口和 Sunshine 标准端口，用户无法关闭，局域网暴露面超出用户预期。解决方案：把这个开关接入 hostinfo 设置与本地接口，在界面上提供开关，并在开关变化时调用 reconcileForwarding；如果本次范围不包括，应在交付说明中写明，并确认默认值是否应为关闭。",
-   "evidence": "options.go:84 写为 IsLANForwardingEnabled: true；docs/modules/host-service/connect-code.md:85 写明\"默认开启\"；grep 显示 IsLANForwardingEnabled 只出现在 options.go、daemon.go 和 hoststream.go，没有设置接口。"
+   "description": "PRD 3.5 规定：已登录 tailnet 时，只有开启\"允许局域网连接码连接\"才监听局域网端口。现在 IsLANForwardingEnabled 在 DefaultOptions 里写死为 true，界面和 LocalService 都没有提供这个设置。已登录的用户关不掉局域网监听。",
+   "evidence": "options.go:84 `IsLANForwardingEnabled: true,`；在 apps/desktop/frontend/src 中搜索\"允许局域网连接码连接\"，没有结果。"
   },
   {
    "severity": "minor",
-   "file": "apps/host-service/internal/localservice/connect_code.go",
-   "line": 51,
-   "description": "问题描述：PRD 3.5 要求未登录时显示\"局域网 IP 和检测到的公网 IP\"，实现只返回 lanIps，没有检测公网 IP。存在的隐患：有公网 IP 的被控端无法把可用地址告诉控制方，这个功能缺口没有出现在交付范围说明里。解决方案：由产品负责人确认是否允许访问外部服务来检测公网 IP，确认前在交付说明的\"未做\"一节列出。",
-   "evidence": "docs/modules/host-service/connect-code.md:104 写明\"公网 IP 需要访问外部服务，需产品确认是否允许后再做\"；grep '公网|publicIp' apps/desktop/frontend/src 没有相关实现。"
+   "file": "apps/desktop/frontend/src/views/Devices/components/LocalMachineCard/index.vue",
+   "line": 315,
+   "description": "前端固定密码校验用的是 /^(?=.*[A-Za-z])(?=.*\\d).{8,64}$/：长度按 UTF-16 码元算，字母和数字只认 ASCII。后端 validatePassword 按 rune 算长度，用 unicode.IsLetter / IsDigit 判断字母和数字。两边规则不一致，含非 ASCII 字符的密码可能被前端拦下但后端能通过，或者反过来。不影响安全，不过后端会把错误文案返回给用户兜底。",
+   "evidence": "apps/host-service/internal/connectcode/password.go 中 validatePassword 用 len([]rune(password)) 和 unicode.IsLetter / IsDigit。"
   }
  ],
- "created_at": "2026-12-07T01:55:53Z"
+ "created_at": "2026-12-07T02:11:15Z"
 }
