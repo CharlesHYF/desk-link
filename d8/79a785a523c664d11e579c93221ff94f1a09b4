@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "d879a785a523c664d11e579c93221ff94f1a09b4",
+ "base_sha": "288fb372e8c80e5224905879572e377ce974a0d0",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ef4d8449-9155-48b9-8535-0930b722de3b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T5:d879a785a523",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c1d36f408efb24a031713972963003b9cc9b11288858a46195881f2cb2dce32b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3420335363/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 288fb372e8c80e5224905879572e377ce974a0d0..d879a785a523c664d11e579c93221ff94f1a09b4",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "019acc1ba36767eefde3df91ed567717ca57392f3593e4dac50eb37a9e201056",
+   "output_tail": " .../tests/components/deskQualityPicker.test.ts     |  137 ---\n .../frontend/tests/services/quality.test.ts        |  392 +++++++\n apps/desktop/frontend/tests/store/quality.test.ts  |  636 +++++++++++\n .../frontend/tests/utils/streamQuality.test.ts     |  241 ++--\n docs/modules/desktop/overview.md                   |   46 +-\n docs/modules/desktop/quality.md                    |    3 +\n test_cases/desktop/unit/frontend_test_cases.md     |   38 +-\n 26 files changed, 4745 insertions(+), 1029 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c74013bc4ede37bd76b265a990d6e69dba11b146f9449732efece07c0ae0e30c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-776679577/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm run build",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/vitest.probe.config.ts",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "172472e9ddcc3ac92f9690d4bbbb7d751dac858d74e7080e77c46351c58f930d",
+   "output_tail": "探测复现：3 项"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ca226cce8494cacc0b4c1e89c3f2d0106f1169b2e0a405a7d6a87ec3e2463294",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1428386906/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 107,
+   "description": "runOptionsRequest 未对同一设备的并发请求做序号判断，后到达的旧响应会覆盖新响应，先完成的请求还会提前把 isLoading 置为 false；快速连续切换档位时界面可能停在较早请求的结果",
+   "evidence": "verify_probe/quality.probe.test.ts > 探测：并发保存乱序返回 > 先发的保存后返回时，界面保留最后一次请求的结果 -- AssertionError: expected 'hd' to be 'smooth'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 247,
+   "description": "handleRelayDowngraded / handleDirectRestored（247、260 行）对没有任何使用方登记的设备直接调用 loadQualityOptions，Go 端 GetQualityOptions 会为该设备开启 WatchPeerHostInfo 订阅，但没有 acquireQualityDevice，StopWatchingHostInfo 永不调用，订阅一直保留到服务关闭",
+   "evidence": "verify_probe/quality.probe.test.ts > 探测：事件触发的读取 > 没有使用方的设备收到降档事件后... -- expected \"spy\" to be called 1 times, but got 0 times（stopWatchingHostInfo）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 20,
+   "description": "错误提示标题固定为“画质选项读取失败”，但保存、切换显示器、恢复档位失败也写入同一 errorMessage，导致保存失败或“会话中无法切换到虚拟显示器”被误显示为读取失败",
+   "evidence": "verify_probe/quality.probe.test.ts > 探测：保存失败的错误标题 -- expected '画质选项读取失败不支持的档位重试' not to contain '读取失败'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/components/deskQualityPicker.test.ts",
+   "line": 1,
+   "description": "删除了不在允许修改范围内的小写 deskQualityPicker.test.ts（实为改名为 DeskQualityPicker.test.ts，原收起动画用例已迁入）；新文件还包含设备卡片、设置页、串流页的视图测试，宜移到 tests/views/",
+   "evidence": "git diff --name-only 288fb37..d879a78 与允许清单比对后仅剩 apps/desktop/frontend/tests/components/deskQualityPicker.test.ts"
+  }
+ ],
+ "created_at": "2026-12-07T15:47:41Z"
+}
