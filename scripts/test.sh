@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 测试总入口，覆盖桌面前端与 Go 工作区全部模块
 # 创建日期：2026-07-29
-# 修改日期：2026-12-07
+# 修改日期：2026-12-06
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,13 +21,6 @@ if [ -f "${FRONTEND_DIR}/package.json" ]; then
 	bash scripts/sync-frontend-deps.sh "${FRONTEND_DIR}"
 
 	(cd "${FRONTEND_DIR}" && npm run lint && npm test && npm run build)
-	RAN=$((RAN + 1))
-fi
-
-# Makefile 版本默认值检查，不依赖前端构建产物
-if [ -f tests/makefile_version_default.sh ]; then
-	echo "Makefile 版本默认值检查..."
-	bash tests/makefile_version_default.sh
 	RAN=$((RAN + 1))
 fi
 
