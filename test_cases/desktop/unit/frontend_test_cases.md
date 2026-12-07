@@ -4,13 +4,10 @@
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| FE-001 | P0 | 默认码率与 moonlight-qt 一致 | - | 1080p60、1440p60、4K60、4K120 | 20、40、80、113 Mbps | 与预计一致 | Pass | `tests/utils/streamQuality.test.ts` |
-| FE-002 | P0 | 4K 60Hz HDR 显示器的三档预设 | 模拟数据 office-pc 的 m1 | 本机 1440p 120Hz | 高清 4K 60、均衡 2K 60、流畅 1080p 60，90 帧不可选 | 与预计一致 | Pass | 同上 |
-| FE-003 | P1 | 2K 165Hz 显示器的上限 | 模拟数据 m2 | 本机 120Hz | 4K 不可选，帧率受本机 120Hz 与编码器限制 | 与预计一致 | Pass | 同上 |
-| FE-004 | P1 | 1080p 60 笔记本 | 模拟数据 1080p 设备 | - | 均衡与高清同分辨率时码率取 60%，流畅降到 720p | 与预计一致 | Pass | 同上 |
-| FE-005 | P1 | Windows 防窥开启 | 防窥开启 | - | 按本机屏幕分辨率提供虚拟显示器 | 与预计一致 | Pass | 同上 |
-| FE-006 | P1 | 编码选项取交集 | - | 被控端与本机编码能力 | 只保留双方都支持的格式，并提供自动 | 与预计一致 | Pass | 同上 |
-| FE-007 | P2 | 被控端能力摘要 | 多显示器设备 | - | 按显示器分别列出画质，编码格式只列一次 | 与预计一致 | Pass | 同上 |
+| FE-001 | P0 | 分辨率与显示器文案格式化 | - | formatResolution(3840, 2160)、formatDisplayDetail、formatDisplayName | 写成 3840×2160；显示器详情为 `3840×2160 · 144 Hz · HDR`，未开 HDR 不追加；主屏追加（主屏） | 与预计一致 | Pass | `tests/utils/streamQuality.test.ts` |
+| FE-002 | P0 | 当前选择摘要 | - | formatSelectionSummary，编码为自动或 HEVC 且开启 HDR | `2560×1440 · 60 fps · 自动编码`；`2560×1440 · 60 fps · HEVC · HDR` | 与预计一致 | Pass | 同上 |
+| FE-003 | P1 | 显示器单选项 | - | buildDisplayOptions，含普通显示器、没有分辨率的虚拟显示器、空列表 | 描述为分辨率、刷新率与 HDR；虚拟显示器不写描述；空列表返回空数组 | 与预计一致 | Pass | 同上 |
+| FE-004 | P0 | TS 侧不再保留画质计算 | - | 导入 utils/streamQuality | 只导出五个格式化函数与默认显示器常量 DEFAULT_DISPLAY，没有码率与交集计算 | 与预计一致 | Pass | 同上 |
 | FE-008 | P0 | 读取界面数据 | 数据源为模拟实现 | 调用 loadDeskData() | deskData 填充设备与账号，连接码与固定密码状态同步到 prototypeState | 与预计一致 | Pass | `tests/store/desk.test.ts` |
 | FE-009 | P1 | 界面数据是数据源的副本 | 已读取一次 | 修改 deskData 后再次读取 | 再次读取恢复为数据源原值 | 与预计一致 | Pass | 同上 |
 | FE-010 | P0 | 未勾选许可不能下一步 | 安装向导已读取安装信息 | 不勾选，再勾选许可 | 下一步按钮先禁用后可用；页面显示 GPL-3.0 全文与组件清单（名称、版本、许可），步骤栏为四步 | 与预计一致 | Pass | `tests/views/installer.test.ts` |
@@ -62,3 +59,30 @@
 | FE-056 | P0 | 右上角新版本入口 | 模拟更新状态，挂载 Shell | 无新版本、available、事件推送、点击入口 | 无新版本不显示；显示"有新版本 {版本号}"；收到事件后出现；点击打开弹窗并展示更新说明 | 与预计一致 | Pass | `tests/views/update.test.ts` |
 | FE-057 | P0 | 更新弹窗各阶段 | 设置 available、downloading、waiting-session、failed | 打开弹窗，点下载并安装、稍后、重试 | available 显示"下载并安装"与"稍后"，点下载调用 StartUpdate，点稍后只关闭；下载中显示百分比且无开始按钮；waiting-session 显示"会话结束后将自动安装更新"；failed 显示校验失败文案并可重试；StartUpdate 被拒绝时显示错误 | 与预计一致 | Pass | 同上 |
 | FE-058 | P0 | 设置页更新区 | 挂载 UpdateSection | 空闲、立即检查、检查失败、切换自动检查、发现新版本 | 显示当前版本与"尚未检查"；立即检查调用 CheckUpdate 并显示"查看更新"；失败显示后端原因；没有检查错误时显示 installResultMessage；开关反映后端值并调用 SetAutoCheck；组件版本标注"随 DeskLink {版本} 更新" | 与预计一致 | Pass | 同上 |
+| FE-059 | P0 | 画质数据源的 Wails 绑定调用 | mock Call.ByName | 调用 getQualityOptions、stopWatchingHostInfo、saveQualitySelection、getDefaultPreset、setDefaultPreset、switchDisplay、restorePreset | 绑定全名为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service.<方法>`，请求对象原样传入，GetDefaultPreset 不带参数；后端返回错误时抛给调用方 | 与预计一致 | Pass | `tests/services/quality.test.ts` |
+| FE-060 | P0 | 画质事件订阅与取消 | mock Events.On | 订阅 quality:options、quality:relay-downgraded、quality:direct-restored；订阅完成前取消 | 事件名正确并转发 event.data，取消后释放订阅；订阅完成前取消不再注册 | 与预计一致 | Pass | 同上 |
+| FE-061 | P0 | 画质数据源选择 | 有无 window._wails.environment | 导入 services/index.ts 调用 qualityDataSource | 有 environment 走 Wails 并订阅 Wails 事件，无则走模拟实现且不调用 Wails | 与预计一致 | Pass | 同上 |
+| FE-062 | P1 | 画质模拟数据覆盖 PRD 3.6 三组硬件 | 模拟数据源 | 读取 render-box、office-pc、meeting-room | 4K 144 Hz 被控端的帧率 144 置灰并写原因、高清为 4K 120 fps 113 Mbps；1440p 60 Hz 被控端 HDR 置灰；1080p 被控端为中继、流畅档、码率上限 10；保存与切换显示器只回填请求值 | 与预计一致 | Pass | 同上 |
+| FE-063 | P0 | 读取画质选项 | spy 数据源 | loadQualityOptions；失败后重试；再次读取 | 请求带设备编号、显示器与防窥状态并保存选项；失败记录错误文案不抛出，重试成功清除；再次读取沿用上次显示器 | 与预计一致 | Pass | `tests/store/quality.test.ts` |
+| FE-064 | P0 | quality:options 事件替换选项 | 两台设备已读取选项 | 推送其中一台的事件 | 只有对应设备的选项被替换并清除错误，没有记录的设备创建记录 | 与预计一致 | Pass | 同上 |
+| FE-065 | P0 | 中继降档与恢复状态 | startQualityWatch 已订阅 | 推送 relay-downgraded、direct-restored，再调用 restoreQualityPreset（成功与失败） | 降档后锁定为流畅、记录提示并重新读取选项，选项中当前档位为流畅；恢复直连后重新读取选项、解除锁定并出现恢复按钮状态；恢复成功清除按钮并重读选项，失败保留按钮并记录错误；再次降档清除按钮 | 与预计一致 | Pass | 同上 |
+| FE-066 | P0 | 保存选择与切换显示器 | spy 数据源 | saveQualitySelection、switchQualityDisplay，成功与失败 | 请求带完整选择与当前显示器并用返回值刷新；失败保留原选项并记录错误（含会话中切换虚拟显示器被拒绝） | 与预计一致 | Pass | 同上 |
+| FE-067 | P0 | 订阅引用计数 | spy 数据源 | 多次 startQualityWatch、acquireQualityDevice 与重复释放 | 多个调用方共用一组事件订阅，全部取消后才取消；设备订阅在最后一个使用方释放后才调用 StopWatchingHostInfo；取消失败不抛出 | 与预计一致 | Pass | 同上 |
+| FE-068 | P1 | 默认档位读取与保存 | spy 数据源 | loadDefaultPreset、changeDefaultPreset，成功与失败 | 读取写入状态；保存只传档位名；失败保留原值并记录错误 | 与预计一致 | Pass | 同上 |
+| FE-069 | P0 | 画质选择器渲染服务返回的选项 | 模拟画质数据 | 挂载 DeskQualityPicker | 三档预设名称原样显示并追加自定义，当前档位高亮；分辨率、帧率、编码按服务顺序渲染；目标与本机能力文案取自服务；读取中显示加载状态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-070 | P0 | 置灰选项与原因提示 | 服务返回置灰的帧率、编码、HDR、分辨率 | 挂载并点击置灰分辨率 | 置灰项带 disabled，提示内容为服务返回的 reason，可选项提示被禁用；点击置灰项不保存 | 与预计一致 | Pass | 同上 |
+| FE-071 | P0 | 码率提示与调整说明 | bitrate.isHigh 为 true；adjustments 两条 | 挂载 | 显示"码率明显高于推荐值，可能超出网络带宽"与推荐码率；isHigh 为 false 时不显示；两条调整说明逐条展示；滑块范围与步长取自服务；松开滑块以自定义档位保存 | 与预计一致 | Pass | 同上 |
+| FE-072 | P0 | 选择变更调用保存 | 模拟画质数据 | 点击预设、分辨率、帧率、编码、HDR 开关 | 分别以对应字段调用 saveQualitySelection（非预设改动为 custom，沿用其他数值）并用返回值刷新；保存失败显示错误态且不抛出未处理拒绝 | 与预计一致 | Pass | 同上 |
+| FE-073 | P0 | 中继锁定与恢复按钮 | 服务返回 isRelay；推送 relay-downgraded、direct-restored | 挂载并点击高清 | 高清、均衡、自定义与详情选项不可选，流畅高亮，显示"已切换到中继，画质降为流畅"；relay-downgraded 到达后重新读取选项，流畅变为当前档位且均衡不再高亮；恢复直连后显示"恢复为 高清"，点击调用 restorePreset 并清除按钮；恢复失败保留按钮并显示错误 | 与预计一致 | Pass | 同上 |
+| FE-074 | P1 | 虚拟显示器说明 | isVirtualDisplay 为 true | 挂载 | 目标显示为"虚拟显示器（防窥）"并展开说明；否则说明容器收起 | 与预计一致 | Pass | 同上 |
+| FE-075 | P0 | 加载失败与重试 | getQualityOptions 先失败后成功 | 挂载并点击重试 | 显示错误消息与重试按钮、不渲染选项；重试后恢复并再次读取 | 与预计一致 | Pass | 同上 |
+| FE-076 | P0 | 订阅生命周期与设备切换 | spy 订阅 | 挂载、卸载、改变 deviceId | 挂载订阅三个事件，卸载全部取消并取消设备订阅；设备变化读取新设备并取消旧设备订阅 | 与预计一致 | Pass | 同上 |
+| FE-077 | P1 | 画质详情与中继提示的收起动画 | compact 模式；中继解除 | 自定义与预设之间切换；中继变直连 | 详情行容器随档位切换 is-open 且内容节点保留；提示区外层与中继容器收起并更新 aria-hidden，提示文字保留 | 与预计一致 | Pass | 同上 |
+| FE-078 | P0 | 设备卡片更多菜单 | 在线与离线设备 | 点击更多，选择显示器、画质 | 菜单只有显示器与画质；离线设备没有更多按钮；显示器对话框列出名称、分辨率、刷新率、HDR、主屏，选择调用 switchDisplay；读取失败显示错误与重试；关闭对话框取消订阅；选择画质打开画质选择器 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-079 | P0 | 串流页显示器列表为空时回退默认显示器 | 真实设备 displays 为空，画质数据源不可用 | 挂载串流页，打开画质面板与显示器面板 | qualityMonitorId 为 DEFAULT_DISPLAY 编号，画质面板显示当前显示器"主屏"，显示器面板列出默认显示器；画质事件订阅失败时不抛错 | 与预计一致 | Pass | `tests/views/stream.test.ts` |
+| FE-080 | P1 | 设置页显示器列表为空时回退默认显示器 | 真实设备 displays 为空，画质数据源不可用 | 挂载 QualitySection | 显示器标签列出默认显示器，折叠行保持收起，不抛错 | 与预计一致 | Pass | `tests/views/qualitySection.test.ts` |
+| FE-081 | P1 | 中继事件后重新读取失败与多设备隔离 | startQualityWatch 已订阅；getQualityOptions 拒绝 | 推送 relay-downgraded、direct-restored；两台设备分别推送 | 重新读取失败时锁定状态、提示与恢复按钮保持并记录错误、加载状态结束且不抛出未处理的拒绝；一台设备的降档不改变另一台设备的锁定与恢复按钮 | 与预计一致 | Pass | `tests/store/quality.test.ts` |
+| FE-082 | P0 | 保存失败后画质选择器控件回到实际生效的选择 | 保存画质选择的调用被拒绝 | 点击高清预设、HDR 开关，拖动码率滑块并松开 | 预设标签仍高亮原档位，HDR 开关回到原状态，滑块与码率数值回到原值，并显示错误态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-083 | P0 | 切换显示器失败后单选回到实际生效的显示器 | switchDisplay 被拒绝（含会话中切换虚拟显示器的错误） | 在设备卡片显示器对话框与串流页显示器面板选择另一块显示器 | 单选仍停在服务返回的显示器，面板显示错误原因 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-084 | P0 | 保存默认档位失败后档位标签回到已保存的档位 | setDefaultPreset 被拒绝 | 在设置页点击另一个默认档位 | 标签仍高亮原默认档位，显示保存失败的错误 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-085 | P0 | 防窥开关切换后画质选项重新读取 | 设备已读取过选项，数据源按防窥状态返回不同选项 | 切换 prototypeState.isPrivacyOn；挂载选择器后在会话中打开防窥 | 已读取的设备以新防窥状态重新读取，未读取的设备不读取；读取失败记录错误；选择器显示"虚拟显示器（防窥）"说明 | 与预计一致 | Pass | `tests/store/quality.test.ts`、`tests/components/DeskQualityPicker.test.ts` |

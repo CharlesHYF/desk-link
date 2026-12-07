@@ -1,5 +1,5 @@
 <!--
-画质设置：按目标设备与显示器计算可选画质
+画质设置：选择目标设备与显示器，设置默认档位并调整该设备的画质
 创建日期：2026-12-04
 修改日期：2026-12-07
 -->
@@ -7,6 +7,32 @@
 	<div
 		class="quality-section"
 	>
+		<ChCard
+			:reveal="false"
+		>
+			<SettingRow
+				title="默认档位"
+				desc="新设备和没有单独设置的设备使用该档位，只保存档位名"
+			>
+				<ChTabs
+					:key="`preset-${presetSyncKey}`"
+					:model-value="qualityState.defaultPreset"
+					:items="DEFAULT_PRESET_ITEMS"
+					variant="pill"
+					data-testid="quality-default-preset"
+					@change="changePreset"
+				/>
+			</SettingRow>
+
+			<span
+				v-if="qualityState.defaultPresetError !== ''"
+				class="quality-section__error"
+				data-testid="quality-default-error"
+			>
+				{{ qualityState.defaultPresetError }}
+			</span>
+		</ChCard>
+
 		<ChCard
 			v-if="!host"
 			:reveal="false"
@@ -40,7 +66,7 @@
 				<div
 					class="desk-expand"
 					:class="{
-						'is-open': host.displays.length > 1,
+						'is-open': displays.length > 1,
 					}"
 				>
 					<div
@@ -53,9 +79,12 @@
 								title="显示器"
 							>
 								<ChTabs
-									v-model="prototypeState.qualityMonitorId"
+									:key="`display-${displaySyncKey}`"
+									:model-value="selectedDisplayId"
 									:items="displayItems"
 									variant="pill"
+									data-testid="quality-displays"
+									@change="changeDisplay"
 								/>
 							</SettingRow>
 						</div>
@@ -67,7 +96,7 @@
 				:reveal="false"
 			>
 				<DeskQualityPicker
-					:device="host"
+					:device-id="host.id"
 				/>
 			</ChCard>
 		</template>
@@ -75,13 +104,33 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 
-import { deskData, prototypeState } from "@/store";
-import { findDisplay, summarizeHost } from "@/utils/streamQuality";
+import { QUALITY_PRESET_LABEL_MAP } from "@/constants";
+import { changeDefaultPreset, deskData, getDeviceQuality, loadDefaultPreset, prototypeState, qualityState, switchQualityDisplay } from "@/store";
+import { DEFAULT_DISPLAY } from "@/utils/streamQuality";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
-import type { DeskDevice, OptionValue } from "@/types";
+import type { DefaultQualityPreset, DeskDevice, OptionItem, OptionValue, QualityHostDisplayRespVO } from "@/types";
+
+const DEFAULT_PRESET_VALUES: DefaultQualityPreset[] = [
+	"smooth",
+	"balanced",
+	"hd",
+];
+
+const DEFAULT_PRESET_ITEMS: OptionItem[] = [];
+
+for (const value of DEFAULT_PRESET_VALUES) {
+	DEFAULT_PRESET_ITEMS.push({
+		label: QUALITY_PRESET_LABEL_MAP[value],
+		value,
+	});
+}
+
+const presetSyncKey = ref(0);
+
+const displaySyncKey = ref(0);
 
 const hostOptions = computed(() => {
 	const options = [];
@@ -89,7 +138,7 @@ const hostOptions = computed(() => {
 	for (const device of deskData.devices) {
 		options.push({
 			label: device.name,
-			desc: summarizeHost(device),
+			desc: device.kindText,
 			value: device.id,
 		});
 	}
@@ -112,32 +161,81 @@ const host = computed<DeskDevice | null>(() => {
 });
 
 const hostId = computed<OptionValue>({
-	get: () => prototypeState.qualityHostId,
+	get: () => host.value?.id ?? prototypeState.qualityHostId,
 	set: (value) => {
 		prototypeState.qualityHostId = String(value);
-
-		if (host.value) {
-			prototypeState.qualityMonitorId = findDisplay(host.value, "").id;
-		}
 	},
 });
 
-const displayItems = computed(() => {
+const displays = computed<QualityHostDisplayRespVO[]>(() => {
 	if (!host.value) {
 		return [];
 	}
 
+	return getDeviceQuality(host.value.id).options?.host.displays ?? [];
+});
+
+const selectedDisplayId = computed(() => {
+	if (!host.value) {
+		return "";
+	}
+
+	return getDeviceQuality(host.value.id).options?.selectedDisplayId ?? DEFAULT_DISPLAY.id;
+});
+
+const displayItems = computed(() => {
 	const items = [];
 
-	for (const display of host.value.displays) {
+	for (const display of displays.value) {
 		items.push({
-			label: display.label,
+			label: display.name,
 			value: display.id,
+		});
+	}
+
+	if (items.length === 0) {
+		items.push({
+			label: DEFAULT_DISPLAY.label,
+			value: DEFAULT_DISPLAY.id,
 		});
 	}
 
 	return items;
 });
+
+onMounted(() => {
+	void loadDefaultPreset();
+});
+
+/**
+ * 保存默认档位
+ * @param value 档位名
+ */
+async function changePreset(value: OptionValue): Promise<void> {
+	await changeDefaultPreset(value as DefaultQualityPreset);
+
+	if (qualityState.defaultPreset !== value) {
+		presetSyncKey.value += 1;
+	}
+}
+
+/**
+ * 切换目标设备要使用的显示器
+ * @param value 显示器编号
+ */
+async function changeDisplay(value: OptionValue): Promise<void> {
+	if (!host.value) {
+		return;
+	}
+
+	const hostDeviceId = host.value.id;
+
+	await switchQualityDisplay(hostDeviceId, String(value));
+
+	if (getDeviceQuality(hostDeviceId).options?.selectedDisplayId !== String(value)) {
+		displaySyncKey.value += 1;
+	}
+}
 </script>
 
 <style scoped>
@@ -148,5 +246,10 @@ const displayItems = computed(() => {
 
 .quality-section__select {
 	width: 220px;
+}
+
+.quality-section__error {
+	color: var(--ch-danger);
+	font-size: 12px;
 }
 </style>

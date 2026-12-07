@@ -28,11 +28,11 @@ apps/desktop/
       components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）与部署权限 Wails 绑定实现（modules/wails.ts）
-      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState
+      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）、部署权限 Wails 绑定实现（modules/wails.ts）与画质 Wails 绑定实现（modules/quality.ts）
+      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState、画质状态 qualityState（modules/quality.ts）
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
-      utils/              工具函数，含画质规则 streamQuality.ts 与设备转换 deskDevice.ts
+      utils/              工具函数，含画质展示格式化 streamQuality.ts 与设备转换 deskDevice.ts
       views/              页面
     tests/                Vitest 单元测试
 ```
@@ -121,7 +121,7 @@ Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全�
 
 后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值、`canWake=false`。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
 
-`displays` 为空时消费方回退到 `utils/streamQuality.ts` 的 `DEFAULT_DISPLAY`（主屏 `m1`、1080p、60 Hz、无 HDR，与默认编码器一致）：`findDisplay` 在显示器列表为空时返回它，串流页与画质选择器据此取显示器编号与可选画质。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
+`DeskDevice` 上的 `displays` 与 `encoder` 只保留给浏览器开发模式的模拟设备，画质与显示器列表不再读取它们，统一来自画质服务，见下文"画质数据源"。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
 
 ### 业务流程
 ```ascii
@@ -189,12 +189,44 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 ### 浏览器开发模式
 `mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
 
+### 画质数据源
+画质可选项、预设、置灰原因与码率提示全部由 Go 的 `streaming.Service` 计算，前端只渲染返回值，不保留任何 TS 版计算，契约见 [streaming.md](streaming.md)。
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 类型 | `types/modules/quality.ts` | 请求、响应与事件载荷（`QualityOptionsReqVO`、`SaveQualitySelectionReqVO`、`SwitchDisplayReqVO`、`DeviceReqVO`、`DefaultPresetReqVO`、`QualityOptionsRespVO` 及子结构、`RelayDowngradedRespVO`、`DirectRestoredRespVO`），字段与 Go 的 JSON 一一对应，分辨率为 `width`、`height` 数值 |
+| 常量 | `constants/modules/quality.ts` | 绑定前缀 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`、三个事件名、码率偏高与中继文案 |
+| 数据源 | `services/modules/quality.ts` | 用 `Call.ByName` 调用 `GetQualityOptions`、`StopWatchingHostInfo`、`SaveQualitySelection`、`GetDefaultPreset`、`SetDefaultPreset`、`SwitchDisplay`、`RestorePreset`，用 `Events.On` 订阅 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored`；运行时按需加载 |
+| 模拟 | `services/modules/mock.ts` 的 `mockQualityDataSource` | 浏览器预览用，静态返回 PRD 3.6 三组硬件的结果（`render-box` 为 4K 144 Hz 被控端加 1440p 120 Hz 控制端，`office-pc` 为 1440p 60 Hz 加 1080p 60 Hz 控制端且有两块显示器，`meeting-room` 为 1080p 且中继），保存与切换显示器只回填请求值 |
+| 入口 | `services/index.ts` 的 `qualityDataSource` | 按现有 `resolveSource` 模式在每次调用与订阅时选择 Wails 或模拟实现 |
+| 状态 | `store/modules/quality.ts` | `qualityState.devices[设备编号]` 保存最新选项、加载中、错误消息、中继锁定、中继提示与恢复按钮的档位；`qualityState.defaultPreset` 保存默认档位 |
+
+状态动作与规则：
+
+| 动作 | 说明 |
+| --- | --- |
+| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与"虚拟显示器（防窥）"说明跟随开关变化 |
+| `saveQualitySelection(deviceId, selection)`、`switchQualityDisplay(deviceId, displayId)` | 调用后用返回的选项替换该设备的选项，失败只记录错误并保留原选项 |
+| `startQualityWatch()` | 订阅三个事件，多个调用方共用一组订阅，全部取消后才真正取消；`quality:options` 替换对应设备的选项，`relay-downgraded` 设置 `isRelayLocked` 与提示、清除恢复按钮并重新读取选项（Go 不会为降档推送 `quality:options`，重新读取后当前档位才变为流畅），`direct-restored` 解除锁定、记录 `restorePreset` 并重新读取选项以清除 `isRelay` |
+| `acquireQualityDevice(deviceId)` | 登记设备的使用方，最后一个使用方释放后调用 `StopWatchingHostInfo` |
+| `restoreQualityPreset(deviceId)` | 成功后清除恢复按钮与中继提示并重读选项，失败保留按钮并记录错误 |
+| `loadDefaultPreset()`、`changeDefaultPreset(preset)` | 默认档位只存档位名（`hd`、`balanced`、`smooth`） |
+
+界面接入：
+- `DeskQualityPicker`（属性 `deviceId`、`compact`）挂载时订阅事件、登记设备并读取选项，卸载时全部释放；按 `presets` 渲染三档加"自定义"，分辨率、帧率、编码、HDR 按 `isDisabled` 置灰并用提示显示 `reason`，码率滑块范围与步长取 `bitrate`，`bitrate.isHigh` 时显示"码率明显高于推荐值，可能超出网络带宽"，`adjustments` 逐条展示；`isRelay` 或收到降档事件时除流畅外的档位、自定义与全部详情选项不可选并显示"已切换到中继，画质降为流畅"；收到恢复直连事件后显示"恢复为 {原档位}"按钮；`isVirtualDisplay` 时目标显示"虚拟显示器（防窥）"并展开说明；任何选择变更调用保存，码率在松开滑块后保存；读取失败显示错误消息与重试按钮。
+- 设备卡片"更多"菜单（仅在线设备）：显示器对话框列出 `host.displays` 的名称、原生分辨率、最高刷新率、HDR 与主屏，选择调用切换显示器，关闭时释放订阅；画质对话框打开 `DeskQualityPicker`。
+- 串流页会话面板：状态栏显示当前档位与选择摘要，画质面板显示当前显示器，显示器面板列出显示器并点击切换，切换失败在面板显示原因，画质面板嵌入紧凑的 `DeskQualityPicker`。
+- 设置页画质区：默认档位只提供流畅、均衡、高清，显示器标签在多于一块时展开，目标设备下嵌入 `DeskQualityPicker`。
+- `utils/streamQuality.ts` 只保留展示格式化：`formatResolution`、`formatDisplayDetail`、`formatDisplayName`、`formatSelectionSummary`、`buildDisplayOptions`，以及被控端没有返回显示器列表时界面回退使用的 `DEFAULT_DISPLAY`（主屏 `m1`，只用于展示，不参与画质计算）。
+- 串流页与设置页画质区在显示器列表为空时显示 `DEFAULT_DISPLAY`，串流页同步 `prototypeState.qualityMonitorId`；画质事件订阅失败时降级为只读取不接收推送。
+
 ### 访问边界
-`.import-boundaries` 约束四条规则，由 `make lint` 检查：
+`.import-boundaries` 约束下列规则，由 `make lint` 检查：
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
 - `services/modules/wails` 只能被 `src/services/index.ts` 与 `tests/` 引用
-- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/setup.ts`、`src/services/` 与 `tests/` 引用
-- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails` 与 `tests/` 引用
+- `services/modules/quality` 只能被 `src/services/index.ts` 与 `tests/` 引用
+- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/quality.ts`、`src/store/modules/setup.ts`、`src/store/modules/update.ts`、`src/services/` 与 `tests/` 引用
+- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails`、`services/modules/update`、`services/modules/quality` 与 `tests/` 引用
 
 ## 首次启动引导与账号登录
 ### 功能描述
