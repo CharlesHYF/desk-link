@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "eefcf50bd429ebbb63df14977cc31c88ff30d2b1",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:84321994-5204-441d-8c64-dad95f126ae4",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:connect-code:P1:2213c7571ad7",
+   "coder:connect-code:P2:da57ad2d129b",
+   "coder:connect-code:P3:0a1094b35f6e",
+   "coder:connect-code:P4:8e8e8eaf453d",
+   "coder:connect-code:T1:0708326f3df0"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "123989aad8108fad67ee16d285e486580e3754f377352e572bb8441a0d89bed0",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-523954440/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-7-a2 && make ci-local > /tmp/ci-local-review7a2.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review7a2.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-7-a2 && python3 verify_probe/test_probe_pr.py 2>&1 | tail -25; echo EXIT=$?; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-7-a2 && B=2e04124cd2c4e8f00d1f36144bb2a18ff4878d46; git log --oneline $B..HEAD -- apps/.import-boundaries; wc -c apps/.import-boundaries; git diff $B..HEAD -- .import-boundaries test_cases/stress/README.md test_cases/stress/report.md | head -80",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 264,
+   "description": "全局暂停只在 reserveAttempt 时检查。如果固定密码请求已经通过 reserveAttempt、正在等待 argon2id 核验名额或正在核验，这时其他来源累计输错 20 次触发暂停，这个请求核验通过后仍会走 recordSuccess 并返回 nil，会话照常建立。这与 PRD 3.5 的'暂停全部连接码连接，直到设备主人手动恢复'不一致。持有正确密码才能触发，所以安全影响小。修改方法：在 recordSuccess（或核验通过后）重新检查 isSuspended，已暂停时返回 newSuspendedError。",
+   "evidence": "python3 verify_probe/test_probe_pr.py 输出 `zz_probe_review_test.go:60: PROBE_SUSPEND_BYPASS=4/20`：20 轮中有 4 轮，正确的固定密码请求在 manager.GetInfo().IsSuspended 为 true 时返回 nil。manager.go:428 在等待 verifySlots 期间不重新检查暂停状态，manager.go:264 直接 recordSuccess。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Devices/components/LocalMachineCard/index.vue",
+   "line": 315,
+   "description": "前后端的固定密码规则不一致。前端 PASSWORD_PATTERN 只把 [A-Za-z] 算作字母，长度按 UTF-16 码元计算；后端 validatePassword 用 unicode.IsLetter 判断字母，长度按 rune 计算。用户在界面输入'密码密码密码1234'会被前端拒绝，后端却接受；含 Emoji 等补充平面字符的密码在长度上限附近，两端的判定结果也不同。",
+   "evidence": "探测输出 `PROBE_CJK_PASSWORD_ACCEPTED=true`（后端 password.go:49 unicode.IsLetter），同一字符串用前端正则 `^(?=.*[A-Za-z])(?=.*\\d).{8,64}$` 匹配结果为 None（探测脚本里的断言通过）。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 43,
+   "description": "未登录直连时，控制端用 http:// 明文访问被控端的局域网接口 47980。固定密码、临时码、会话令牌、配对 PIN 和 Sunshine 证书指纹都以明文在局域网上传输，同网段的旁听者能截获固定密码，也能替换证书指纹。PRD 没有规定传输加密，所以不算违反方案。建议在模块文档的'已知边界'中写明，或者后续加 TLS 或 PAKE。",
+   "evidence": "remote_client.go:43 `baseURL := \"http://\" + net.JoinHostPort(peer.String(), strconv.Itoa(ports.RemoteAPIPort))`；非 tailnet 地址走 directDialer.DialContext，没有经过 tailnet 加密。docs/modules/host-service/connect-code.md 的'已知边界'没有提到明文传输。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
+   "line": 63,
+   "description": "模块文档写的是'只取消基线之外新增且名称等于会话 ClientName 的 UUID'，但 SubmitPairingPin 成功后调用 recordNewPairings 时传入空名称，会把基线之后新增的所有配对 UUID 都记入本会话并写进 revocable-pairings.json，不按名称过滤。连接码会话的配对名已被强制为会话 ClientName，正常情况下结果一样；如果提交期间 Sunshine 有其他来源的配对，也会被一并取消。文档与实现不符。",
+   "evidence": "hoststream_pairing.go:63 `tracker.recordNewPairings(ctx, sessionID, \"\")`；appendNewPairings 在 clientName 为空时跳过名称过滤；docs/modules/host-service/connect-code.md 的'控制端直连与局域网监听'一节写的是按名称过滤。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/.import-boundaries",
+   "line": 1,
+   "description": "合并提交 0708326 新增了一个 0 字节的空文件 apps/.import-boundaries，与本任务无关，check.sh 也不读这个路径（受保护关系写在根目录的 .import-boundaries），属于越界的无关改动，应当删除。",
+   "evidence": "`git log --oneline 2e04124..HEAD -- apps/.import-boundaries` 输出 `0708326 merge: 合入 main 的桌面端真实数据接入并保留连接码功能`；`wc -c apps/.import-boundaries` 输出 0。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 1,
+   "description": "PRD 3.5 要求未登录时'本机'页显示局域网 IP 和检测到的公网 IP。实现没有做公网 IP 检测，只在模块文档的'已知边界 2'里说明这需要访问外部服务、待产品确认。这是有记录的范围缺口，需要设备主人确认是否接受。",
+   "evidence": "docs/prd.md:267 原文为'未登录只显示局域网 IP 和检测到的公网 IP'；connect-code.md 的'已知边界'第 2 条为'本机页只显示局域网 IP...公网 IP 需要访问外部服务，需产品确认是否允许后再做'。"
+  }
+ ],
+ "created_at": "2026-12-07T07:43:49Z"
+}
