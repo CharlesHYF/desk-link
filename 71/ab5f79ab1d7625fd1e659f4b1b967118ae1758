@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "71ab5f79ab1d7625fd1e659f4b1b967118ae1758",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:fb4ce646-8508-4a7d-9555-3d596d6f934a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:71ab5f79ab1d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "808ca9edef24c721ebf62eff16099be09a4c067d0a79254c63d36bb04fe685d5",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2725990428/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-3-71ab5f79 && git diff --stat 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..71ab5f79ab1d7625fd1e659f4b1b967118ae1758",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-3-71ab5f79 && make ci-local",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-3-71ab5f79 && make verify",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-3-71ab5f79/apps/host-service && go test -race -count=1 -run 'TestConnectByCode' ./internal/connection/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-3-71ab5f79/apps/desktop && go test -race -count=1 -run 'TestConnectByCode' ./internal/connector/ ./internal/deskservice/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-3-71ab5f79 && uvx pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/host-service/regression/",
+   "description": "验收点和 AGENTS.md 第 8 节的 Bug 修复闸门都要求把用例说明写进 test_cases/host-service/regression/，但这次提交没有在该目录新增或修改任何文件。回归用例表 RG-CDQ-001..010 被写进了模块文档 docs/modules/host-service/connection.md:308-324，commit message 也明说写在了 connection.md 里。这一条验收点没有满足。",
+   "evidence": "git diff --stat 906720c..71ab5f7 只列出 9 个文件，没有一个在 test_cases/ 下；探测 verify_probe/test_probe_verify.py::test_regression_case_doc_in_test_cases 失败：AssertionError: test_cases/host-service/regression/ 下没有任何文件登记 S1-2 的复现测试"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 352,
+   "description": "TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch 的下限写成 30s(被控端确认)+displaySwitchTimeout-5s=105s，而子任务要求的是不小于 codeConfirmTimeout(40s)+displaySwitchTimeout=120s。等待上限比两者之和少 10 秒时这个用例仍然通过，所以它拦不住把上限改短的回退。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_default_timeout_test_rejects_shortened_timeout：在 git archive 出来的临时副本里把超时改成 codeConfirmTimeout+service.displaySwitchTimeout-10*time.Second 后，go test -run TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch 输出 'ok ... 0.565s'，探测失败"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 346,
+   "description": "TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch 只断言 require.Error，但 connection.md 的 RG-CDQ-004 写的是返回 Unavailable。断言没有核对错误码，文档和测试对不上。",
+   "evidence": "direct_test.go 里该用例只有 require.Error(t, err) 和 loopback-open 计数两条断言；connection.md:316 写着 '返回 Unavailable，上限仍生效'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/connect.go",
+   "line": 287,
+   "description": "buildConnectOptions 的注释还写着'转换为 Connect 的可选项'，现在 ConnectByCode 也用这个返回值，注释没有跟着更新。connector.go 里 ConnectOption 的注释已经改成 'Connect 与 ConnectByCode'，两处不一致。",
+   "evidence": "connect.go:287 '// buildConnectOptions 构建画质计划并转换为 Connect 的可选项...'，同一文件 :242 已把 connectOptions 传给 ConnectByCode"
+  }
+ ],
+ "created_at": "2026-12-07T23:29:42Z"
+}
