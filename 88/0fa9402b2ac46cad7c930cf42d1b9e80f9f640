@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "880fa9402b2ac46cad7c930cf42d1b9e80f9f640",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:75e0613a-6f9a-49b0-8d76-61f9b84a0662",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:m1-integration:R1-1:9fdaeea2748a",
+   "coder:m1-integration:R1-2:5d771ba28b4e",
+   "coder:m1-integration:R1-3:19db487e6a6e",
+   "coder:m1-integration:R2-1:e6634150c9e8",
+   "coder:m1-integration:R3-1:8eb28dffe656",
+   "coder:m1-integration:R3-2:876bc20c7f58",
+   "coder:m1-integration:T1:52d3a96c6c7d",
+   "coder:m1-integration:T2:be855627f9f9",
+   "coder:m1-integration:T3:87abf1908375",
+   "coder:m1-integration:T4:136f7a11f8a8",
+   "coder:m1-integration:T5:0e0c57aef23a",
+   "coder:m1-integration:T6:be13a1114ba4"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "8c06293e596b42de485acf05415ca9b2e124fba215acab1256f747b8ecc8b8bc",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1269322431/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..880fa9402b2ac46cad7c930cf42d1b9e80f9f640 | tail -80; git log --oneline 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..880fa9402b2ac46cad7c930cf42d1b9e80f9f640 | head -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "de1b4c6ceb62ae6ed58d869ef6f0e7c6343e194335b092c648bfa506ae562b1c",
+   "output_tail": "0e0c57a fix(moonlight): 定位内置 Moonlight 并新增 make build-macos-app\n2e4b2b1 fix(host-service): 按平台自动定位内置 Sunshine 并选择启动模式\nfd713ca Merge branch 'feature/m1-integration' into agents/feature/m1-integration-4\n5a74411 merge: T1 core/sunshine 增加系统服务启停模式（先写配置再启动服务）\nd050271 merge: T2 macOS 部署改为内置完整 Sunshine.app（macdeploy、deploy、desktop setup）\n62d3c09 fix(installer): desk-link-sunshine 改为手动启动并兼容 tools 目录下的 sunshinesvc.exe\n52d3a96 feat(sunshine): 增加系统服务启停模式\nbe85562 fix(macdeploy): macOS 部署改为整包内置 Sunshine.app"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-1-a1 && make ci-local > /tmp/review-a1-ci-local.log 2>&1; echo EXIT=$? >> /tmp/review-a1-ci-local.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/m1-integration/_review-pr-review-1-a1 && python3 verify_probe/test_probe_pr.py 2>&1 | grep -v \"ld: warning\" | tail -60",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 274,
+   "description": "Windows 服务模式能否工作取决于 sunshinesvc.exe 是否把 sunshine.conf 路径参数转交给 sunshine.exe，以及放到 Sunshine 目录根下后能否找到 sunshine.exe；PR 在 docs/notes.md 已标为未确认，没有真机或上游源码证据。不转交时 desk-link 写入的端口、凭据与回环监听全部不生效，健康检查超时，Windows 被控端不可用。建议真机执行 sc start desk-link-sunshine 并查看 sunshine.exe 实际命令行确认。",
+   "evidence": "docs/notes.md 新增 '未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe'；审查时 gh api 读取上游 tools/sunshinesvc.cpp 的请求被拒绝，无法核实"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 203,
+   "description": "resolveSunshineLaunch 选择服务模式时不考虑 DESKLINK_DATA_DIR 覆盖：desk-link 把 sunshine.conf 写进覆盖目录，而 desk-link-sunshine 服务参数固定指向 ProgramData（macOS 为数据目录）下的配置，结果是健康检查超时。常见于开发者在安装目录直接调试。建议设置 DataDirEnv 时改用子进程模式或记录告警。",
+   "evidence": "verify_probe/daemon_probe_test.go.txt TestProbeWindowsServiceModeIgnoresDataDirOverride 实跑输出：'DESKLINK_DATA_DIR 覆盖时 ServiceName=\"desk-link-sunshine\"'，--- PASS"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/macdeploy/macdeploy.go",
+   "line": 27,
+   "description": "SunshineExecutableName=\"sunshine\" 为推测值，未用上游 Sunshine-macOS-arm64.dmg 核实（有 CFBundleExecutable 解析兜底）；root LaunchDaemon 启动公证 Sunshine.app 是否被 Gatekeeper 放行、整包复制后 codesign --verify 是否通过同样未实测。",
+   "evidence": "docs/notes.md '暂定值：macdeploy.SunshineExecutableName = \"sunshine\"，来源是对上游构建目标名的推测，不是查证结果' 与 '其他未验证项：... codesign --verify --deep --strict 是否通过'"
+  }
+ ],
+ "created_at": "2026-12-07T09:43:05Z"
+}
