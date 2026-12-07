@@ -4,9 +4,9 @@
  "scope": "pr",
  "verified_sha": "476cc6648c93d0b66aac99ba3c2e2fb86d731b91",
  "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
- "verdict": "pass",
+ "verdict": "fail",
  "verifier": {
-  "agent_id": "pr-reviewer:611a8d77-7da1-4247-83ec-a48219a35f0d",
+  "agent_id": "pr-reviewer:4154f079-25e9-4e8c-b980-810ded447365",
   "model": "opus"
  },
  "author": {
@@ -23,65 +23,67 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "f7cb5a1b67d2f26555af4cd8269323ba1060b1f620115bd028ddcf437bf0574a",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3078950445/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "e5895f948af7428c89c590beace234b7fe76058b77f6143d627403917445a920",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-26762349/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "git diff --stat 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91; git log --oneline 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91",
+   "cmd": "git diff 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91 -- .github apps docs go.work.sum packages/core/go.mod test_cases",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "354b0ae18e33ed587c95beca5096eacabb23133a381333f503a96474cd8da3f0",
-   "output_tail": "617a975 merge: C2 PR CI 失败\n774b7b5 docs(ci): 补记 Windows 自托管 runner 决定并修正模块文档的引用\n3e0b7ab docs(ci): 修正 ciworkflow 总览图方框对齐\n6d2b4a0 docs(ci): 写明自托管 Windows runner 必须以管理员或 LocalSystem 运行\n17b435c merge: C1 PR CI 失败\n3813068 fix(ci): 提权核验改按进程完整性级别判定\n911350c merge: T1 Windows 构建改用自托管 runner\n90efb5a ci: Windows 构建改用仓库主人的 Windows 自托管 runner"
+   "output_sha256": "822100575f361cf6f9477c2cf4bbd44d6ca2d3afc7af2b64aaaad2f06fb692a6",
+   "output_tail": " > 被测代码：`apps/installer/internal/winsys/system_windows.go`(secureDataDirSDDL、SecureDataDir)\n > 执行命令：`cd apps/installer && go test ./internal/winsys -run TestSecureDataDirGrantsUsersReadOnRootFilesOnly -v`，需要在 Windows 上以管理员身份运行\n > 根因：`secureDataDirSDDL` 只授权 SYSTEM 与管理员，desk-link 服务写入的 `local-api.json` 继承该 ACL，以非提权令牌运行的桌面应用与 `desklink-connect` 读取时被拒绝访问，与决定 16 要求的 Users 读取权限不一致\n-> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 GitHub windows-latest 的提权环境执行\n+> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 CI 的 desklink-win 自托管 runner(管理员身份，DESKLINK_REQUIRE_ELEVATED=1 时未提权即失败)执行\n \n | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
   },
   {
-   "cmd": "make ci-local > /tmp/ci-local-pr8.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-pr8.log",
+   "cmd": "make ci-local > /tmp/ci-local-review9.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review9.log",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "4cd967a3857e68d674b3d7267aca102b0ff84bf9cf106d949e7ee36fbb1442fd",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920926952/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
   },
   {
-   "cmd": "grep -nE \"\\[NG\\]|FAIL|ciworkflow\" /tmp/ci-local-pr8.log",
+   "cmd": "cd packages/core && go test ./ciworkflow -count=1 2>&1 | tail -5; cd ../.. && GOOS=windows go vet ./apps/installer/internal/winsys 2>&1 | tail -3; echo vet_exit=$?",
    "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "4ddae74e3c78c8a19661b72406cf8646ece39f3b764d770e4045ee6e370ca005",
-   "output_tail": "223:ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t(cached)\tcoverage: [no statements]"
+   "replayed": false
   },
   {
-   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_pr as probe\nfor name in ['test_high_integrity_at_end_passes','test_medium_integrity_fails','test_high_integrity_first_with_long_tail_output']:\n    try:\n        getattr(probe,name)(); print('PASS',name)\n    except AssertionError as error:\n        print('FAIL',name,error)\n\"",
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -30",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "559e708912e264f4b16bc1f223a8604f2bb5dee0e2c4b619f18941b98178bc96",
-   "output_tail": "PASS test_high_integrity_at_end_passes\nPASS test_medium_integrity_fails\nreturncode 1 [NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。\n\nFAIL test_high_integrity_first_with_long_tail_output grep -q 提前退出触发 SIGPIPE，pipefail 下误判未提权"
+   "output_sha256": "6b66ac1448360b76cb81197dfb68bb1dda54f8ca5d2cef2cde81a883402aee56",
+   "output_tail": "grep -q 匹配后提前退出，whoami 后续写入收到 SIGPIPE，pipefail 使已提权也判为未提权 ... ok\ntest_high_integrity_small_output_passes (__main__.ElevationStepProbe.test_high_integrity_small_output_passes) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 1.227s\n\nOK\nlarge-output returncode= 1 stdout= [NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。"
+  },
+  {
+   "cmd": "gh repo view --json visibility,nameWithOwner 2>&1; gh pr list --state open --json number,headRefName,baseRefName,title 2>&1 | head -20; gh api repos/{owner}/{repo}/actions/runners --jq '.runners[] | {name,status,labels:[.labels[].name]}' 2>&1 | head",
+   "claimed_exit": 1,
+   "replayed": false
   }
  ],
  "findings": [
   {
-   "severity": "minor",
+   "severity": "blocking",
    "file": "docs/decisions.md",
    "line": 199,
-   "description": "验收第二项（PR 上 构建 (desklink-win) 在自托管 runner 上运行并通过）目前达不到。决定第 28 条的确认记录仍是\"未确认\"，并写明确认前不得注册 runner、不能合并。runner 注册前 desklink-win 构建会一直排队，汇总 job ci 也就出不了结果。这不是代码缺陷，改代码也解决不了：项目负责人要先确认仓库可见性和防护设置，再注册 runner，在 PR 上拿到自托管 runner 的实跑记录后才能合并。在此之前只发起 PR，由负责人决定是否合并。",
-   "evidence": "docs/decisions.md 第 28 条：'**确认记录**：未确认（记录日期 2026-12-07）……确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队。'本机 gh 查询被拒绝，所以 PR 上的检查状态未确认。"
+   "description": "问题描述：PR 自带的第 28 条决定把确认状态写成'未确认'，并写明'确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队'。任务验收第二条要求'PR 上 构建 (desklink-win) 在自托管 runner 上运行并通过'，按这份记录它目前做不到。AGENTS.md 第 0 节的合并条件还要求 CI 全绿。存在的隐患：现在合并的话，main 的每次 push 和每个同仓库 PR 的 build(desklink-win) 都会因为没有 runner 一直排队，汇总的 ci 检查无法变绿，所有 PR 都会被卡住。如果仓库是公开的，负责人又在确认前注册了 runner，PR 作者就能在以管理员或 LocalSystem 身份运行的宿主机上执行任意代码。解决方案：先由项目负责人确认仓库可见性和防护设置（私有仓库、外部协作者审批、runner 组三项至少一项），把确认人、日期和结论写进第 28 条的确认记录，然后注册 runner，并拿到 PR 上 构建 (desklink-win) 在自托管 runner 上通过的实跑记录，之后再合并。",
+   "evidence": "docs/decisions.md:199 '**确认记录**：未确认（记录日期 2026-12-07）。项目负责人尚未确认仓库可见性与防护设置，确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队。'；本次审查无权限执行 gh 命令（被拒绝），无法确认仓库可见性和 runner 注册状态，也没有看到自托管 runner 运行通过的证据。"
   },
   {
    "severity": "minor",
    "file": ".github/workflows/verify.yml",
-   "line": 149,
-   "description": "提权核验在 pipefail 下用 `whoami.exe /groups | grep -Eq`。grep -q 一匹配就退出，如果完整性级别那一行之后还有超过管道缓冲区（约 64KB）的输出，whoami 会写入失败、返回非零，已提权的进程也会被判成 [NG]。真实 whoami /groups 的 Mandatory Label 一般在最后一行，输出也只有几 KB，实际触发概率低。改成先把输出存进变量再 grep，或者去掉 -q 改用 grep >/dev/null，可以消除这个风险。",
-   "evidence": "探测用例 verify_probe/test_probe_pr.py::test_high_integrity_first_with_long_tail_output：假 whoami 先输出 S-1-16-12288，后面再输出 20000 行。实跑结果为 'returncode 1 [NG] runner 进程未以管理员或 SYSTEM 身份运行'；匹配行在末尾的用例 test_high_integrity_at_end_passes 通过。"
+   "line": 126,
+   "description": "问题描述：YAML 注释写的是'来自 fork 的 PR 不得在自托管机器上执行代码，回退到 GitHub 托管的 windows-latest'，读起来像是这个表达式能保证 fork 代码不上自托管机器。上一轮审查（P1）已经指出这一点，docs/decisions.md 和 ciworkflow.md 也都改成了'不是安全边界'，但 workflow 里的注释没有同步。security_boundary_doc_test.go 只检查两份文档，不检查 verify.yml，所以这条注释不会被测试拦下。存在的隐患：维护者只看 workflow 时，会误以为 fork 隔离已经靠这个表达式完成。解决方案：把注释改成'fork PR 分流到 windows-latest，仅对善意 PR 生效，不是安全边界，见 decisions 第 28 条'。",
+   "evidence": "verify_probe/test_probe_pr.py::test_yaml_comment_still_claims_fork_guard_prevents_execution 实跑通过（断言 verify.yml 仍含该原句）；verify.yml:126。"
   },
   {
    "severity": "minor",
    "file": ".github/workflows/verify.yml",
-   "line": 146,
-   "description": "run 脚本里的注释写的是方案取舍：为什么不用 net 命令、它依赖 Server 服务。AGENTS.md 第 2 节要求取舍原因写进模块文档或 commit message，而 docs/modules/core/ciworkflow.md 的提权核验小节已经写过，这里可以只保留一句说明做什么。",
-   "evidence": "verify.yml：'# 按进程完整性级别判定（High 或 System），不用 net 命令：它依赖 Server 服务，服务未启动时已提权也会失败'"
+   "line": 148,
+   "description": "问题描述：提权核验用的是 'whoami.exe /groups | grep -Eq ...'，GitHub Actions 的 bash 默认开启 -eo pipefail。grep -q 一匹配就退出，如果匹配行后面 whoami 还有大量输出要写，whoami 会收到 SIGPIPE 并以非零退出，管道整体失败，已提权的机器也会被判为 [NG]。存在的隐患：实际的 whoami /groups 通常把 Mandatory Label 放在最后，输出也小，触发概率低。但这个判断结果取决于输出顺序和管道缓冲区大小，属于偶发误报。解决方案：去掉 -q，改为 grep -E ... >/dev/null，让 grep 读完全部输出；或者先把 whoami 的输出存入变量再匹配。",
+   "evidence": "verify_probe/test_probe_pr.py::test_high_integrity_followed_by_large_output_is_false_negative：假 whoami 先输出 High 完整性行，再输出 20000 行，步骤脚本返回 1 并打印 '[NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。'；只输出 High 行时返回 0。"
   }
  ],
- "created_at": "2026-12-07T14:25:21Z"
+ "created_at": "2026-12-07T14:37:48Z"
 }
