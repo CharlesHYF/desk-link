@@ -205,7 +205,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 
 | 动作 | 说明 |
 | --- | --- |
-| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与"虚拟显示器（防窥）"说明跟随开关变化 |
+| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与"虚拟显示器（防窥）"说明跟随开关变化，仅在没有活动会话时生效，有活动会话时 Go 按会话状态的显示器与防窥标记计算，忽略界面传入的防窥状态，见 [streaming.md](streaming.md) |
 | `saveQualitySelection(deviceId, selection)`、`switchQualityDisplay(deviceId, displayId)` | 调用后用返回的选项替换该设备的选项，失败只记录错误并保留原选项 |
 | `startQualityWatch()` | 订阅三个事件，多个调用方共用一组订阅，全部取消后才真正取消；`quality:options` 替换对应设备的选项，`relay-downgraded` 设置 `isRelayLocked` 与提示、清除恢复按钮并重新读取选项（Go 不会为降档推送 `quality:options`，重新读取后当前档位才变为流畅），`direct-restored` 解除锁定、记录 `restorePreset` 并重新读取选项以清除 `isRelay` |
 | `acquireQualityDevice(deviceId)` | 登记设备的使用方，最后一个使用方释放后调用 `StopWatchingHostInfo` |
