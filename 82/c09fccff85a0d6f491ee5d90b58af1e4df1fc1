@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1",
+ "verified_sha": "82c09fccff85a0d6f491ee5d90b58af1e4df1fc1",
+ "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:74bbc268-660e-42c3-bc5d-e283caca7990",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:S1:82c09fccff85",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e086f95e1afec72473f147ecc8727422f8645e34724fedcdab1dafb325124bd9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-384130816/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 0646026e6997bb54607aa41682b2d2ed826062dd..82c09fccff85a0d6f491ee5d90b58af1e4df1fc1; git log --oneline -8 --graph",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4cb7864e493831e050d5c1b706086ee7725053670015998ddcd61f2529275aa6",
+   "output_tail": "* |   617a975 merge: C2 PR CI 失败\n|\\ \\  \n| * | 774b7b5 docs(ci): 补记 Windows 自托管 runner 决定并修正模块文档的引用\n| * | 3e0b7ab docs(ci): 修正 ciworkflow 总览图方框对齐\n| * | 6d2b4a0 docs(ci): 写明自托管 Windows runner 必须以管理员或 LocalSystem 运行\n|/ /  \n* |   17b435c merge: C1 PR CI 失败\n|\\ \\  "
+  },
+  {
+   "cmd": "git show 82c09fc --stat; git show 82c09fc | head -150; git diff 617a975 2e17ebb --stat | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0ec0e387942442654cb2997c2b2af2ead9d77b5bb68e1437c12aa32ff2f38393",
+   "output_tail": " \n ## 总览\n ```ascii\n .../host-service/unit/connect_code_test_cases.md   |  84 ++\n test_cases/stress/README.md                        |   9 +-\n test_cases/stress/remote_api.js                    |  83 +-\n test_cases/stress/report.md                        |  16 +-\n 104 files changed, 12007 insertions(+), 306 deletions(-)"
+  },
+  {
+   "cmd": "grep -n \"^## \" docs/decisions.md | tail -6; grep -rln \"TestDecisionsNumbersAreUnique\" --include='*.go' . ",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b00f725d7a44325f874db8aa600a50488879741885d1887e255a26626b10007b",
+   "output_tail": "137:## 待定：macOS 防窥路线\n140:## macOS 部署子命令与删除监视接入（T3）\n150:## macOS 部署与卸载实现约定（T6）\n161:## 26. 自动更新实现取舍（T1）\n175:## 27. 局域网直连接口改用 TLS，控制端核对证书指纹后才发送凭据（P5）\n190:## 28. Windows 构建改用自托管 runner（2026-12-07）\n./apps/host-service/internal/daemon/decisions_doc_test.go"
+  },
+  {
+   "cmd": "make ci-local > /tmp/s1verify_ci.log 2>&1; echo EXIT=$?; grep -v \"ld: warning\" /tmp/s1verify_ci.log | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3e38ce487800ffa52ffc6941751b7f69ba1ad1eef9348105916ae234a362db2c",
+   "output_tail": "# github.com/CharlesHYF/desk-link/apps/desktop/cmd/desklink\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "git worktree add -q --detach /tmp/s1probe-2e17ebb 2e17ebb && cd /tmp/s1probe-2e17ebb && (cd apps/host-service && go test ./internal/daemon/ -run 'TestDecisions' -count=1 2>&1 | grep -v \"ld: warning\" | tail -15); (cd packages/core && go test ./ciworkflow/ -count=1 2>&1 | tail -5)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git worktree remove --force /tmp/s1probe-2e17ebb; (cd apps/host-service && go test ./internal/daemon/ -run 'TestDecisions' -count=1 -v 2>&1 | grep -E \"^(=== RUN|--- |ok|FAIL)\" ); (cd packages/core && go test ./ciworkflow/ -run 'TestDecisionsRecords|TestModuleDocCites' -count=1 -v 2>&1 | grep -E \"^(--- |ok|FAIL)\"); git log -1 --format=%B | grep -i co-authored; echo coauthor_grep=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/",
+   "description": "这是 Bug 修复，按 AGENTS.md 第 8 节应在 test_cases/<应用名>/regression/ 写一份复现用例说明。修复提交直接沿用了已有的 decisions_doc_test.go 作为复现测试，但没有补写用例文档。只缺文档，修复本身正确，测试守护也到位。",
+   "evidence": "Grep 在 test_cases 下搜索 '决策编号|NumbersAreUnique|StrictlyIncreasing'，没有匹配；git show 82c09fc --stat 只改了 docs/decisions.md 和 docs/modules/core/ciworkflow.md"
+  }
+ ],
+ "created_at": "2026-12-07T12:31:52Z"
+}
