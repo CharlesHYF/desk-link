@@ -1,6 +1,6 @@
 // 异步执行设备连接并推送进度、结果与会话结束事件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -176,13 +176,14 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	}
 
 	deskConnector := connector.New(clients.Connection, runner)
+	plan, connectOptions := service.buildConnectOptions(ctx, deviceID)
 
 	active, err := deskConnector.Connect(ctx, deviceID, attempt.deviceName, func(stage connector.Stage) {
 		service.emit(EventConnectProgress, ConnectProgressEvent{
 			DeviceID: deviceID,
 			Stage:    convertStage(stage),
 		})
-	})
+	}, connectOptions...)
 
 	if err != nil {
 		service.reportConnectFailure(ctx, attempt, err)
@@ -210,7 +211,11 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 		Stage:      stageStreaming,
 	})
 
+	stopWatch := service.startSessionWatch(ctx, deviceID, active, plan)
 	waitError := active.Wait()
+
+	stopWatch()
+
 	endedEvent := SessionEndedEvent{DeviceID: deviceID}
 
 	if waitError != nil {
@@ -218,6 +223,48 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	}
 
 	service.emit(EventSessionEnded, endedEvent)
+}
+
+// buildConnectOptions 构建画质计划并转换为 Connect 的可选项，构建失败时只记录日志并返回零值计划与空可选项。
+func (service *DeskService) buildConnectOptions(ctx context.Context, deviceID string) (ConnectQuality, []connector.ConnectOption) {
+	if service.quality == nil {
+		return ConnectQuality{}, nil
+	}
+
+	plan, err := service.quality.BuildConnectQuality(ctx, deviceID)
+
+	if err != nil {
+		service.logger.Warn("构建连接画质失败，按默认画质连接", "deviceId", deviceID, "error", err)
+
+		return ConnectQuality{}, nil
+	}
+
+	return plan, []connector.ConnectOption{connector.WithQuality(plan.Selection, plan.DisplayID)}
+}
+
+// startSessionWatch 在后台启动会话画质监视，返回的函数取消监视并等待其退出，没有注入画质服务时返回空操作。
+func (service *DeskService) startSessionWatch(ctx context.Context, deviceID string, active *connector.ActiveConnection, plan ConnectQuality) func() {
+	if service.quality == nil {
+		return func() {}
+	}
+
+	watchCtx, cancelWatch := context.WithCancel(ctx)
+	watchDone := make(chan struct{})
+
+	service.tasks.Add(1)
+
+	go func() {
+		defer service.tasks.Done()
+		defer close(watchDone)
+		defer service.recoverTask("会话画质监视")
+
+		service.quality.WatchSession(watchCtx, deviceID, active, plan)
+	}()
+
+	return func() {
+		cancelWatch()
+		<-watchDone
+	}
 }
 
 // reportConnectFailure 把连接失败转换为 desk:connect-finished 事件，已取消的连接不重复推送。

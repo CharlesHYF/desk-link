@@ -1,6 +1,6 @@
 // 画质 Wails 服务单元测试，使用假本地接口客户端、假能力查询与假事件推送
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package streaming
 
@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
@@ -715,4 +716,230 @@ func TestRestorePresetWithoutRelayMonitorReturnsNoSession(t *testing.T) {
 	service := NewService(Options{Store: fixture.store, Sessions: fixture.sessions})
 
 	assert.ErrorIs(t, service.RestorePreset(context.Background(), DeviceRequest{DeviceID: testDeviceID}), ErrNoActiveSession)
+}
+
+func TestBuildConnectQualityReturnsSavedCustomSelection(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{
+		DeviceID:    testDeviceID,
+		Preset:      "custom",
+		Width:       1920,
+		Height:      1080,
+		FPS:         120,
+		BitrateMbps: 22,
+		Codec:       "HEVC",
+	})
+	require.NoError(t, err)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Equal(t, quality.PresetCustom, plan.Requested.Preset)
+	assert.Equal(t, uint32(1920), plan.Requested.Resolution.Width)
+	assert.Equal(t, uint32(120), plan.Requested.FPS)
+	assert.Equal(t, 22.0, plan.Requested.BitrateMbps)
+	assert.Equal(t, quality.PresetCustom, plan.Selection.Preset)
+	assert.False(t, plan.IsRelay)
+}
+
+func TestBuildConnectQualityUsesRelaySmoothAndKeepsRequested(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_RELAY)
+
+	_, err := fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "hd"})
+	require.NoError(t, err)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.True(t, plan.IsRelay)
+	assert.Equal(t, quality.PresetSmooth, plan.Selection.Preset)
+	assert.Equal(t, quality.PresetHD, plan.Requested.Preset)
+}
+
+func TestBuildConnectQualityFallsBackToDirectWhenLinkUnavailable(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.links.err = errors.New("链路接口不可用")
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.False(t, plan.IsRelay)
+	assert.Equal(t, quality.PresetBalanced, plan.Selection.Preset)
+}
+
+func TestBuildConnectQualityReadsDisplayFromMemoryThenStore(t *testing.T) {
+	fixture := newServiceFixture(t)
+	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, "display-2"))
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-2", plan.DisplayID, "内存没有状态时取已保存的显示器")
+	assert.False(t, plan.IsPrivacyMode)
+
+	_, err = fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, DisplayID: "display-1", IsPrivacyMode: true})
+	require.NoError(t, err)
+
+	plan, err = fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-1", plan.DisplayID, "内存状态优先")
+	assert.True(t, plan.IsPrivacyMode)
+}
+
+func TestBuildConnectQualityConvertsVirtualDisplayToPrivacyMode(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
+	require.NoError(t, err)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Empty(t, plan.DisplayID, "虚拟显示器编号不能作为连接的显示器编号发给被控端")
+	assert.True(t, plan.IsPrivacyMode)
+}
+
+func TestBuildConnectQualityConvertsSavedVirtualDisplayToPrivacyMode(t *testing.T) {
+	fixture := newServiceFixture(t)
+	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, virtualDisplayID))
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Empty(t, plan.DisplayID)
+	assert.True(t, plan.IsPrivacyMode)
+}
+
+func TestBuildConnectQualityDoesNotChangeDeviceState(t *testing.T) {
+	fixture := newServiceFixture(t)
+	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, "display-2"))
+
+	_, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+	require.NoError(t, err)
+
+	fixture.service.mutex.Lock()
+	defer fixture.service.mutex.Unlock()
+
+	assert.Empty(t, fixture.service.devices, "构建连接画质不创建内存设备状态")
+}
+
+func TestBuildConnectQualityRejectsEmptyDeviceID(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.BuildConnectQuality(context.Background(), "")
+
+	assert.ErrorIs(t, err, ErrDeviceIDRequired)
+}
+
+func TestBuildConnectQualityReturnsHostError(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.peer.hostError = errors.New("被控端不可读")
+
+	_, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	assert.Error(t, err)
+}
+
+// startSessionWatch 在后台启动 WatchSession 并等待会话登记，返回取消函数与退出信号。
+func startSessionWatch(t *testing.T, fixture *serviceFixture, plan deskservice.ConnectQuality) (context.CancelFunc, chan struct{}) {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		fixture.service.WatchSession(ctx, testDeviceID, nil, plan)
+	}()
+
+	require.Eventually(t, func() bool {
+		_, isFound := fixture.sessions.Get(testDeviceID)
+
+		return isFound
+	}, testWait, time.Millisecond)
+
+	t.Cleanup(cancel)
+
+	return cancel, done
+}
+
+// waitSessionDone 等待 WatchSession 返回。
+func waitSessionDone(t *testing.T, done chan struct{}) {
+	t.Helper()
+
+	select {
+	case <-done:
+	case <-time.After(testWait):
+		t.Fatal("WatchSession 没有在 ctx 取消后返回")
+	}
+}
+
+func TestWatchSessionEnablesSwitchDisplayAndRemovesAfterCancel(t *testing.T) {
+	fixture := newServiceFixture(t)
+	cancel, done := startSessionWatch(t, fixture, deskservice.ConnectQuality{DisplayID: "display-1"})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-2"})
+
+	require.NoError(t, err)
+	require.Len(t, fixture.peer.switchRequests, 1, "会话期间切换显示器会通知被控端")
+	assert.Equal(t, "display-2", fixture.peer.switchRequests[0].GetDisplayId())
+
+	cancel()
+	waitSessionDone(t, done)
+
+	_, isFound := fixture.sessions.Get(testDeviceID)
+
+	assert.False(t, isFound, "ctx 取消后会话登记已删除")
+
+	_, err = fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: "display-1"})
+
+	require.NoError(t, err)
+	assert.Len(t, fixture.peer.switchRequests, 1, "会话结束后不再通知被控端")
+}
+
+func TestWatchSessionWithoutRelayMonitorStillRegistersSession(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.service.relay = nil
+	plan := deskservice.ConnectQuality{DisplayID: "display-1", IsPrivacyMode: true, Selection: smoothSelection()}
+	cancel, done := startSessionWatch(t, fixture, plan)
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Equal(t, "display-1", state.DisplayID)
+	assert.True(t, state.IsPrivacyMode)
+	assert.Equal(t, smoothSelection(), state.Selection)
+
+	cancel()
+	waitSessionDone(t, done)
+
+	_, isFound = fixture.sessions.Get(testDeviceID)
+
+	assert.False(t, isFound)
+}
+
+func TestWatchSessionMarksRelayDowngradeSoRestorePresetWorks(t *testing.T) {
+	fixture := newServiceFixture(t)
+	plan := deskservice.ConnectQuality{
+		DisplayID: "display-1",
+		Selection: smoothSelection(),
+		Requested: hdSelection(),
+		IsRelay:   true,
+	}
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_RELAY)
+	startSessionWatch(t, fixture, plan)
+
+	state, isFound := fixture.sessions.Get(testDeviceID)
+
+	require.True(t, isFound)
+	assert.True(t, state.IsDowngraded)
+	assert.Equal(t, hdSelection(), state.PreviousSelection)
+
+	err := fixture.service.RestorePreset(context.Background(), DeviceRequest{DeviceID: testDeviceID})
+
+	assert.ErrorIs(t, err, ErrStillRelay, "会话已登记，恢复档位能找到会话并按链路判定")
 }

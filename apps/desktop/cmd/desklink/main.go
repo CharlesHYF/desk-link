@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package main
 
@@ -47,12 +47,6 @@ func main() {
 	}
 
 	bridge := &appBridge{}
-	deskService := deskservice.NewDeskService(deskservice.Options{
-		Emitter: bridge,
-		Browser: bridge,
-		Logger:  logger,
-	})
-
 	qualityStore, err := streaming.NewStore("", logger)
 	if err != nil {
 		logger.Error("创建画质设置存储失败", "error", err)
@@ -72,6 +66,13 @@ func main() {
 		Sessions: qualitySessions,
 		Relay:    relayMonitor,
 		Logger:   logger,
+	})
+
+	deskService := deskservice.NewDeskService(deskservice.Options{
+		Emitter: bridge,
+		Browser: bridge,
+		Quality: streamingService,
+		Logger:  logger,
 	})
 
 	updateService, err := update.NewDefaultService(bridge, bridge.Quit)
