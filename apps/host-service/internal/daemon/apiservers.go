@@ -84,6 +84,15 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		sessions.RunExpiryCheck(ctx, expiryCheckInterval)
 	}()
 
+	stream.BindRemoteControl(provider)
+	waitGroup.Add(1)
+
+	go func() {
+		defer waitGroup.Done()
+
+		stream.WatchRemoteControl(ctx)
+	}()
+
 	if options.RemoteAPIAddress != "" {
 		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, codes, options); err != nil {
 			cancel()

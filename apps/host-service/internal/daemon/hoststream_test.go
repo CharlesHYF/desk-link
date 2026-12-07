@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -78,13 +78,56 @@ func (recorder *callRecorder) getCalls() []string {
 	return append([]string(nil), recorder.calls...)
 }
 
-// fakeSunshineAPI 是假的 Sunshine 管理接口，记录配对提交与关闭串流调用。
+// fakeSunshineAPI 是假的 Sunshine 管理接口，记录配对提交、取消配对与关闭串流调用。
 type fakeSunshineAPI struct {
-	mutex      sync.Mutex
-	closeErr   error
-	closeCount int
-	listCount  int
-	submits    []sunshine.SubmitPinRequest
+	mutex            sync.Mutex
+	closeErr         error
+	closeCount       int
+	listCount        int
+	submits          []sunshine.SubmitPinRequest
+	pairedClients    []sunshine.PairedClient
+	unpairedUUIDs    []string
+	unpairAllCount   int
+	listClientsError error
+}
+
+func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return append([]sunshine.PairedClient(nil), api.pairedClients...), api.listClientsError
+}
+
+func (api *fakeSunshineAPI) UnpairClient(_ context.Context, uuid string) error {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.unpairedUUIDs = append(api.unpairedUUIDs, uuid)
+
+	return nil
+}
+
+func (api *fakeSunshineAPI) UnpairAllClients(_ context.Context) error {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.unpairAllCount++
+
+	return nil
+}
+
+func (api *fakeSunshineAPI) getUnpairedUUIDs() []string {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return append([]string(nil), api.unpairedUUIDs...)
+}
+
+func (api *fakeSunshineAPI) getUnpairAllCount() int {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return api.unpairAllCount
 }
 
 // ListPendingPairings 第一次查询（申请会话时记录基线）返回空，之后返回一个新出现的待配对请求。
@@ -177,6 +220,17 @@ func (forwarding *fakeForwarding) Close() error {
 	return nil
 }
 
+// fakeLANForwarding 是假的局域网转发，关闭时记录调用。
+type fakeLANForwarding struct {
+	recorder *callRecorder
+}
+
+func (forwarding *fakeLANForwarding) Close() error {
+	forwarding.recorder.record("lan-forwarding-close")
+
+	return nil
+}
+
 // streamFixture 汇总被控端串流测试的假依赖。
 type streamFixture struct {
 	node              *fakeServiceNode
@@ -189,6 +243,14 @@ type streamFixture struct {
 	forwardConfigs    []ports.HostForwardConfig
 	createdOptions    []sunshine.Options
 	createInstanceErr error
+	lanStartCount     int
+}
+
+func (fixture *streamFixture) getLANStartCount() int {
+	fixture.mutex.Lock()
+	defer fixture.mutex.Unlock()
+
+	return fixture.lanStartCount
 }
 
 func (fixture *streamFixture) getForwardConfigs() []ports.HostForwardConfig {
@@ -238,6 +300,14 @@ func newStreamFixture(t *testing.T) *streamFixture {
 		}
 
 		return fixture.instance, nil
+	}
+	fixture.options.StartLANForwarding = func(_ ports.PortSet) (io.Closer, error) {
+		fixture.mutex.Lock()
+		defer fixture.mutex.Unlock()
+
+		fixture.lanStartCount++
+
+		return &fakeLANForwarding{recorder: recorder}, nil
 	}
 	fixture.options.StartHostForwarding = func(config ports.HostForwardConfig) (io.Closer, error) {
 		fixture.mutex.Lock()
@@ -450,7 +520,7 @@ func TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4(t *testing.T) {
 
 	stop()
 
-	assert.Equal(t, []string{"sunshine-start", "forwarding-close", "sunshine-stop"}, fixture.recorder.getCalls(), "退出时先停转发再停 Sunshine")
+	assert.Equal(t, []string{"sunshine-start", "lan-forwarding-close", "forwarding-close", "sunshine-stop"}, fixture.recorder.getCalls(), "未登录时开始局域网转发，登录后关闭，退出时先停转发再停 Sunshine")
 }
 
 func TestHostForwardingRetriesAfterStartFailure(t *testing.T) {

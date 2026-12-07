@@ -82,7 +82,8 @@
 ```
 
 - 被控端 `LANRemoteAPIAddress`（默认 `:47980`）上提供接口，服务启动即监听，不依赖 tailnet 登录。局域网处理器使用独立的账号核验器，来源一律判定为非同账号（WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造），所以 `SAME_ACCOUNT` 认证方式、设备信息读取（无令牌）与唤醒接口都被拒绝，只有 `RequestSession` 的临时码与固定密码校验和会话令牌能通过鉴权。监听失败只记录告警，不影响 tailnet 接口。
-- 被控端 Sunshine 启动后，`IsLANForwardingEnabled`（默认开启）在本机全部网卡上把 Sunshine 标准端口（47984、47989、48010、47998、47999、48000）转发到实际端口，不依赖 tailnet 地址。标准端口被用户自己的 Sunshine 占用时转发启动失败，记录告警，连接码直连不可用。
+- 被控端 Sunshine 启动后，在本机全部网卡上把 Sunshine 标准端口（47984、47989、48010、47998、47999、48000）转发到实际端口，不依赖 tailnet 地址。启动条件按 PRD 3.5 与 3.7：被控开关开启，并且 tailnet 要求登录（未登录）或 `IsLANForwardingEnabled`（对应设置"允许局域网连接码连接"，默认开启）为 true；被控开关关闭时立即关闭转发，tailnet 转发也一并关闭，开关重新开启后恢复。标准端口被用户自己的 Sunshine 占用时转发启动失败，记录告警，连接码直连不可用。
+- 会话结束时被控端取消该控制端在 Sunshine 里的配对，服务启动时清理全部遗留配对，所以连过一次的控制端之后不能绕过 `RequestSession` 直接用 Moonlight 连接局域网地址。
 - 控制端 `ConnectionService.ConnectDevice` 的 `peer_address` 直连流程见 `docs/modules/proto/connection-api.md`；桌面端 `DeskService.ConnectByCode(address, method, credential)` 异步执行，进度与结果复用 `desk:connect-progress`、`desk:connect-finished` 事件，设备 ID 为对方 IP。
 - 控制端连接码页面调用真实接口：提交后进入连接中，收到 `desk:connect-finished` 成功时 700 毫秒后进入 `/stream/<对方 IP>`，失败时显示被控端返回的文案；串流页的设备取自 `codePeerState`，不依赖设备列表。
 - 前端模拟模式下，凭据为 `000000` 时在验证身份步骤失败，其余成功，便于浏览器预览。
@@ -99,9 +100,9 @@
 见"校验凭据"的返回表；本地接口错误见 docs/modules/proto/local-api.md。
 
 ## 已知边界
-1. 局域网接口与 Sunshine 转发监听在本机全部网卡上，没有按网卡或网段限制；路由器或公司网络后面的电脑只能被同一局域网或有公网 IP 的控制端连到，其余情况需要双方登录同一 Tailscale 账号。
+1. 局域网接口与 Sunshine 转发监听在本机全部网卡上，没有按网卡或网段限制；局域网接口（47980）不随被控开关起停，关闭开关时由 `RequestSession` 拒绝连接，只有 Sunshine 转发端口随开关关闭；路由器或公司网络后面的电脑只能被同一局域网或有公网 IP 的控制端连到，其余情况需要双方登录同一 Tailscale 账号。
 2. 本机页只显示局域网 IP，不显示 tailnet IP 以外的公网 IP 检测结果；公网 IP 需要访问外部服务，需产品确认是否允许后再做。
 3. 全局暂停与来源锁定只保存在内存，服务重启后清零；固定密码与确认开关持久化。
 
 ## 测试
-测试代码在 `apps/host-service/internal/connectcode/`（`manager_test.go`、`remote_flow_test.go`）、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/desktop/internal/localproxy/proxy_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/daemon/lanapi_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`、`packages/core/ports/host_forward_test.go`、`apps/desktop/frontend/tests/`（`services/local.test.ts`、`services/desk.test.ts`、`store/connectCode.test.ts`、`store/connectByCode.test.ts`、`views/connectCode.test.ts`），用例清单见 `test_cases/host-service/unit/connect_code_test_cases.md`。
+测试代码在 `apps/host-service/internal/connectcode/`（`manager_test.go`、`remote_flow_test.go`）、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/desktop/internal/localproxy/proxy_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/daemon/lanapi_test.go`、`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`、`packages/core/ports/host_forward_test.go`、`apps/desktop/frontend/tests/`（`services/local.test.ts`、`services/desk.test.ts`、`store/connectCode.test.ts`、`store/connectByCode.test.ts`、`views/connectCode.test.ts`），用例清单见 `test_cases/host-service/unit/connect_code_test_cases.md`。
