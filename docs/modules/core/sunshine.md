@@ -255,3 +255,6 @@ Start(ctx)
 
 ### desk-link 服务如何选择启动模式
 desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()` 且 `SunshineBinary()` 存在）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式。完整规则见 docs/modules/host-service/overview.md。
+
+### Windows 服务启动方式（T4 installer）
+Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。

@@ -1,6 +1,6 @@
 // 安装目录布局与所有权判定的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package layout
 
@@ -202,6 +202,20 @@ func TestServicesOrderAndCommands(t *testing.T) {
 	assert.Equal(t, layout.CoreServiceExe(), services[1].BinaryPath)
 	assert.Empty(t, services[1].Args)
 	assert.Equal(t, "DeskLink", services[1].DisplayName)
+}
+
+func TestServicesStartTypes(t *testing.T) {
+	layout, err := New(newWindowsRoots(), "")
+	require.NoError(t, err)
+
+	services := layout.Services()
+	require.Len(t, services, 2)
+
+	assert.Equal(t, ServiceSunshineName, services[0].Name)
+	assert.Equal(t, ServiceStartManual, services[0].StartType, "desk-link-sunshine 必须手动启动，由 desk-link 写好配置后启停")
+
+	assert.Equal(t, ServiceCoreName, services[1].Name)
+	assert.Equal(t, ServiceStartAutomatic, services[1].StartType)
 }
 
 func TestFirewallRulesOnlyAllowOwnPrograms(t *testing.T) {

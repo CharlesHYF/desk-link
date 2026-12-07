@@ -1,6 +1,6 @@
 // Moonlight 定位、配置目录与配对命令的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package moonlight
 
@@ -184,7 +184,7 @@ func TestLocateBinaryInPlatformDefaults(t *testing.T) {
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			path, err := locateBinaryIn(testCase.goos, testCase.getenv, testCase.isExisting)
+			path, err := locateBinaryIn(testCase.goos, "", testCase.getenv, testCase.isExisting)
 
 			if testCase.wantFound {
 				require.NoError(t, err)
@@ -207,10 +207,161 @@ func TestLocateBinaryInPrefersEnvOverDefault(t *testing.T) {
 		return ""
 	}
 
-	path, err := locateBinaryIn("darwin", getenv, func(string) bool { return false })
+	path, err := locateBinaryIn("darwin", "", getenv, func(string) bool { return false })
 
 	require.NoError(t, err)
 	assert.Equal(t, "/env/moonlight", path)
+}
+
+// existsOnly 返回只认定给定路径存在的文件检查函数。
+func existsOnly(paths ...string) func(string) bool {
+	return func(path string) bool {
+		for _, existing := range paths {
+			if path == existing {
+				return true
+			}
+		}
+
+		return false
+	}
+}
+
+// programFilesGetenv 返回只提供 ProgramFiles 的环境变量读取函数。
+func programFilesGetenv(programFiles string) func(string) string {
+	return func(name string) string {
+		if name == "ProgramFiles" {
+			return programFiles
+		}
+
+		return ""
+	}
+}
+
+func TestLocateBinaryInFindsWindowsBundledNextToExecutable(t *testing.T) {
+	installDir := filepath.Join("setup-root", "DeskLink")
+	executablePath := filepath.Join(installDir, "desklink.exe")
+	bundledPath := filepath.Join(installDir, "moonlight", "Moonlight.exe")
+
+	path, err := locateBinaryIn("windows", executablePath, programFilesGetenv(`C:\Program Files`), existsOnly(bundledPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, bundledPath, path)
+}
+
+func TestLocateBinaryInFindsWindowsBundledWhenProgramFilesEmpty(t *testing.T) {
+	installDir := filepath.Join("setup-root", "DeskLink")
+	executablePath := filepath.Join(installDir, "desklink.exe")
+	bundledPath := filepath.Join(installDir, "moonlight", "Moonlight.exe")
+
+	path, err := locateBinaryIn("windows", executablePath, programFilesGetenv(""), existsOnly(bundledPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, bundledPath, path)
+}
+
+func TestLocateBinaryInFindsMacOSBundledInsideAppBundle(t *testing.T) {
+	appPath := filepath.Join("bundle-root", "DeskLink.app")
+	executablePath := filepath.Join(appPath, "Contents", "MacOS", "desklink")
+	bundledPath := filepath.Join(appPath, "Contents", "Resources", "Moonlight.app", "Contents", "MacOS", "Moonlight")
+
+	path, err := locateBinaryIn("darwin", executablePath, programFilesGetenv(""), existsOnly(bundledPath, macOSBinaryPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, bundledPath, path)
+}
+
+func TestLocateBinaryInIgnoresMacOSExecutableOutsideAppBundle(t *testing.T) {
+	executablePath := filepath.Join("bin", "desklink")
+	strayPath := filepath.Join("bin", "Contents", "Resources", "Moonlight.app", "Contents", "MacOS", "Moonlight")
+
+	path, err := locateBinaryIn("darwin", executablePath, programFilesGetenv(""), existsOnly(strayPath, macOSBinaryPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, macOSBinaryPath, path)
+}
+
+func TestLocateBinaryInFallsBackToSystemInstallWhenBundledMissing(t *testing.T) {
+	installDir := filepath.Join("setup-root", "DeskLink")
+	executablePath := filepath.Join(installDir, "desklink.exe")
+	systemPath := filepath.Join(`C:\Program Files`, windowsBinaryRelativePath)
+
+	path, err := locateBinaryIn("windows", executablePath, programFilesGetenv(`C:\Program Files`), existsOnly(systemPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, systemPath, path)
+}
+
+func TestLocateBinaryInPrefersBundledOverSystemInstall(t *testing.T) {
+	installDir := filepath.Join("setup-root", "DeskLink")
+	executablePath := filepath.Join(installDir, "desklink.exe")
+	bundledPath := filepath.Join(installDir, "moonlight", "Moonlight.exe")
+	systemPath := filepath.Join(`C:\Program Files`, windowsBinaryRelativePath)
+
+	path, err := locateBinaryIn("windows", executablePath, programFilesGetenv(`C:\Program Files`), existsOnly(bundledPath, systemPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, bundledPath, path)
+}
+
+func TestLocateBinaryInEnvOverridesBundled(t *testing.T) {
+	installDir := filepath.Join("setup-root", "DeskLink")
+	executablePath := filepath.Join(installDir, "desklink.exe")
+	bundledPath := filepath.Join(installDir, "moonlight", "Moonlight.exe")
+	getenv := func(name string) string {
+		if name == BinaryEnv {
+			return "/env/moonlight"
+		}
+
+		return ""
+	}
+
+	path, err := locateBinaryIn("windows", executablePath, getenv, existsOnly(bundledPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, "/env/moonlight", path)
+}
+
+func TestLocateBinaryInListsEveryCheckedPathWhenNotFound(t *testing.T) {
+	installDir := filepath.Join("setup-root", "DeskLink")
+	executablePath := filepath.Join(installDir, "desklink.exe")
+	bundledPath := filepath.Join(installDir, "moonlight", "Moonlight.exe")
+	systemPath := filepath.Join(`C:\Program Files`, windowsBinaryRelativePath)
+
+	_, err := locateBinaryIn("windows", executablePath, programFilesGetenv(`C:\Program Files`), existsOnly())
+
+	require.ErrorIs(t, err, ErrMoonlightNotFound)
+	assert.Contains(t, err.Error(), bundledPath)
+	assert.Contains(t, err.Error(), systemPath)
+}
+
+func TestLocateBinaryInListsMacOSPathsWhenNotFound(t *testing.T) {
+	appPath := filepath.Join("bundle-root", "DeskLink.app")
+	executablePath := filepath.Join(appPath, "Contents", "MacOS", "desklink")
+	bundledPath := filepath.Join(appPath, "Contents", "Resources", "Moonlight.app", "Contents", "MacOS", "Moonlight")
+
+	_, err := locateBinaryIn("darwin", executablePath, programFilesGetenv(""), existsOnly())
+
+	require.ErrorIs(t, err, ErrMoonlightNotFound)
+	assert.Contains(t, err.Error(), bundledPath)
+	assert.Contains(t, err.Error(), macOSBinaryPath)
+}
+
+func TestLocateBinaryInReportsSkippedProgramFilesWhenNotFound(t *testing.T) {
+	executablePath := filepath.Join("setup-root", "DeskLink", "desklink.exe")
+
+	_, err := locateBinaryIn("windows", executablePath, programFilesGetenv(""), existsOnly())
+
+	require.ErrorIs(t, err, ErrMoonlightNotFound)
+	assert.Contains(t, err.Error(), "ProgramFiles")
+}
+
+func TestLocateBinaryInSkipsBundledWhenExecutableUnknown(t *testing.T) {
+	systemPath := filepath.Join(`C:\Program Files`, windowsBinaryRelativePath)
+
+	path, err := locateBinaryIn("windows", "", programFilesGetenv(`C:\Program Files`), existsOnly(systemPath))
+
+	require.NoError(t, err)
+	assert.Equal(t, systemPath, path)
 }
 
 func TestEnsureConfigDirWritesEmptyPortableFile(t *testing.T) {
