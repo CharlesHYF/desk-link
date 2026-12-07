@@ -90,3 +90,6 @@ apps/desktop/internal/quality/selection.go    编码格式与 HDR、生效选择
 
 ## 测试
 测试代码与源码同目录，用例见 `test_cases/desktop/unit/quality_test_cases.md`。执行命令：`cd apps/desktop && go test ./internal/quality/...`。
+
+## 画质服务接入
+控制端画质的读取、保存、被控端变化推送与中继降档由 `internal/streaming` 调用 `Compute` 实现，Wails 方法、事件与存储格式见 `streaming.md`。

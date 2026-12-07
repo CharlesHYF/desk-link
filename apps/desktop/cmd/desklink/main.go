@@ -13,6 +13,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
 )
 
@@ -52,6 +53,27 @@ func main() {
 		Logger:  logger,
 	})
 
+	qualityStore, err := streaming.NewStore("", logger)
+	if err != nil {
+		logger.Error("创建画质设置存储失败", "error", err)
+		os.Exit(1)
+	}
+
+	qualitySessions := streaming.NewSessionRegistry()
+	relayMonitor := streaming.NewRelayMonitor(streaming.RelayOptions{
+		Resolver: streaming.NewResolver(nil, nil),
+		Sessions: qualitySessions,
+		Emitter:  bridge,
+		Logger:   logger,
+	})
+	streamingService := streaming.NewService(streaming.Options{
+		Emitter:  bridge,
+		Store:    qualityStore,
+		Sessions: qualitySessions,
+		Relay:    relayMonitor,
+		Logger:   logger,
+	})
+
 	updateService, err := update.NewDefaultService(bridge, bridge.Quit)
 	if err != nil {
 		logger.Error("创建更新服务失败", "error", err)
@@ -66,6 +88,7 @@ func main() {
 			application.NewService(setup.NewService()),
 			application.NewService(deskService),
 			application.NewService(updateService),
+			application.NewService(streamingService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
