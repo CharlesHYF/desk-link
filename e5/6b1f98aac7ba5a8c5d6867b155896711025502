@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R8-1",
+ "verified_sha": "e56b1f98aac7ba5a8c5d6867b155896711025502",
+ "base_sha": "794236eebd9bbc39e61e30ee4b1cf4d8d4853676",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:35889d16-7fc0-4a03-9e36-bf8da51b1ede",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R8-1:e56b1f98aac7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "514d0b227a41856156cf81b08489667b7436f4958cc44049aaa7d926bbd4c926",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781579856/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 794236eebd9bbc39e61e30ee4b1cf4d8d4853676..e56b1f98aac7ba5a8c5d6867b155896711025502",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c1e08a5eff40e24aabbb74b7b651b2550999dfac3fa7726d7a86852607d1f410",
+   "output_tail": " | `-device` | 必填，对端 StableNodeID，可由 `LocalService.ListPeerLinks` 获取 |\n | `-discovery` | 本地接口发现文件路径；默认按 host-service 数据目录规则拼接：`DESKLINK_DATA_DIR` 优先，否则 Windows 为 `%ProgramData%\\DeskLink`，macOS 为 `/Library/Application Support/DeskLink`，其他系统为用户配置目录下的 `DeskLink` |\n | `-preset` | 画质档位，默认 `balanced`；只接受 hd、balanced、smooth，其他值退出码为 2 |\n-| `-display` | 开始串流的被控端显示器编号，默认对端主屏，透传给 `ConnectDevice` 的 `display_id` |\n+| `-display` | 开始串流的被控端显示器编号，默认对端主屏；经 `streaming.BuildConnectDisplayID` 处理后作为 `ConnectDevice` 的 `display_id` 发送，请求的显示器不存在时改发活动显示器或主屏 |\n | `-forget` | 调用 `ForgetPairing` 删除该设备的配对记录后退出 |\n \n 启动前先用 `GetPeerHostInfo`、`ListPeerLinks` 与本机能力算出生效画质并打印（链路为中继时直接用流畅档，码率不超过 10 Mbps）；连接成功后按 2 秒间隔监视链路，直连变中继时自动重新串流并打印 `[事件] quality:relay-downgraded ...`，中继变直连只打印 `[事件] quality:direct-restored ...`，见 `streaming.md`。"
+  },
+  {
+   "cmd": "git show --stat --format='%an %ae%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b5b66dc29cccddf2dcfd22de4c519648d30097a2caa5b70836fc02757b412145",
+   "output_tail": "CharlesHYF w1400214654@outlook.com\ndocs(desktop): 同步 desklink-connect 的 -display 参数说明\n\nR2-2 已改为经 streaming.BuildConnectDisplayID 发送回退后的显示器编号，moonlight.md 仍写透传。\n\n\n docs/modules/desktop/moonlight.md | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d50a7a981ce7eed2318919ec524146ca452f99445c40e06ed9f7667f0e029e73",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2664652900/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 232,
+   "description": "新说明写'请求的显示器不存在时改发活动显示器或主屏'，但 quality.findDisplay 在没有活动显示器、也没有标记为主屏的显示器时，最后会退回 displays[0]（第一块显示器）。文档少写了这最后一级回退；正常情况下被控端总会上报主屏，所以不影响正确性。",
+   "evidence": "apps/desktop/internal/quality/quality.go:202-235: 'fallback := displays[0]' 先按 active_display_id 匹配，再按 GetIsPrimary 匹配；注释原文为'找不到时依次取会话显示器、主屏、第一块'"
+  }
+ ],
+ "created_at": "2026-12-07T22:01:55Z"
+}
