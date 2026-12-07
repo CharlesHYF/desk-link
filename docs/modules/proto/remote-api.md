@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 定位到 Sunshine 时（`DESKLINK_SUNSHINE_BIN` 为开发覆盖，已部署的 macOS 与已安装的 Windows 自动定位内置 Sunshine）注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有定位到时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii

@@ -195,3 +195,8 @@
 - 降级方案（已实现）：部署时先检查 `Sunshine.app/Contents/MacOS/sunshine` 是否存在，不存在则执行 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 取实际名称，经 `Layout.WithSunshineExecutable` 写入 Sunshine plist；名称为空、含 `/` 或对应文件不存在时返回 `ErrSunshineExecutableMissing`，该检查位于停止旧服务之前。
 - 确认方法：在可联网的 macOS 上执行 `hdiutil attach -nobrowse -readonly -mountpoint <空目录> Sunshine-macOS-arm64.dmg` 后读取上面的 `CFBundleExecutable` 并 `ls Sunshine.app/Contents/MacOS`，把输出写回本节，必要时修改 `SunshineExecutableName` 与 `docs/modules/core/macdeploy.md`。
 - 其他未验证项：DataDir/bin/Sunshine.app 整包复制后在真实机器上 `codesign --verify --deep --strict` 是否通过，以及 root 以 LaunchDaemon 方式启动公证应用包内可执行文件是否被 Gatekeeper 拦截，本次只用假 Sunshine.app 验证了符号链接、权限与目录结构被保留。
+
+## 2026-12-07 desk-link 服务自动定位内置 Sunshine
+- 根因：`DefaultOptions` 只在设置 `DESKLINK_SUNSHINE_BIN` 时启用 Sunshine，LaunchDaemon plist 与 Windows 服务都不设置该变量，安装或部署后的被控端没有 Sunshine 与自动配对。
+- 修复：按平台自动定位，规则与优先级见 docs/modules/host-service/overview.md；复现测试见 `test_cases/host-service/regression/sunshine_auto_locate.md`。
+- 未验证：Windows 安装目录下 `sunshine\sunshine.exe` 的存在以及 macOS 已部署后 `launchctl` 实际拉起 Sunshine 的端到端效果，本次只用注入的路径与假服务控制验证了定位与选项透传。

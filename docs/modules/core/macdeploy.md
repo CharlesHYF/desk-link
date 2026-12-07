@@ -252,5 +252,8 @@ JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt
 | --- | --- |
 | 标记损坏 | `IsWatchPaused` 返回 false 与错误，调用方记录日志后按未暂停处理 |
 
+## 被 desk-link 服务引用的布局方法
+desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineBinary()`、`SunshinePlist()` 与常量 `SunshineLabel`、`SunshineBundleRelativePath`、`SunshineExecutableName`，规则见 docs/modules/host-service/overview.md。服务模式下 `Layout.SunshineConfigDir()` 必须等于服务数据目录下的 `sunshine`，由 daemon 的单元测试断言。
+
 ## 应用包构建（make build-macos-app）
 `scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。步骤见 `test_cases/desktop/manual/build_macos_app.md`。

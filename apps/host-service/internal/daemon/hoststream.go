@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -179,8 +179,9 @@ func (stream *hostStream) Start(ctx context.Context) {
 // createInstance 按选项创建 Sunshine 实例，Options 提供了创建函数时用它。
 func (stream *hostStream) createInstance() (SunshineInstance, error) {
 	sunshineOptions := sunshine.Options{
-		BinaryPath: stream.options.SunshineBinaryPath,
-		ConfigDir:  stream.options.SunshineConfigDir,
+		BinaryPath:     stream.options.SunshineBinaryPath,
+		ConfigDir:      stream.options.SunshineConfigDir,
+		ServiceControl: stream.options.SunshineServiceControl,
 	}
 
 	if stream.options.NewSunshine != nil {

@@ -125,13 +125,13 @@ cleanup.Run (非残留模式)
 | 设备名 | 环境变量 `DESKLINK_HOSTNAME`；为空时用电脑名 |
 | tailnet 接口监听地址 | `:47980`（`ports.RemoteAPIPort`），在节点 tailnet 地址上监听 |
 | 本地接口发现文件 | 数据目录下的 `local-api.json` |
-| Sunshine 可执行文件 | 环境变量 `DESKLINK_SUNSHINE_BIN`（绝对路径），为空时不启动 Sunshine，`SubmitPairingPin` 保持返回 `Unimplemented`，与未接入前一致 |
+| Sunshine 可执行文件与启动模式 | 按"Sunshine 定位规则与启动模式"小节的优先级定位：环境变量 `DESKLINK_SUNSHINE_BIN` 为开发覆盖，其余按平台自动定位内置 Sunshine；都找不到时不启动 Sunshine，`SubmitPairingPin` 保持返回 `Unimplemented`，与未接入前一致 |
 | Sunshine 配置目录 | 数据目录下的 `sunshine` 子目录，必须满足 `sunshine.NewLayout` 的隔离要求（路径中有以 DeskLink 开头的目录名），用 `DESKLINK_DATA_DIR` 覆盖数据目录并要启动 Sunshine 时，路径里要带这样的目录名 |
 | 控制端设备记录 | 数据目录下的 `connections.json`，为空时只保存在内存 |
 
 macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
 
-`Options` 中对应的字段是 `SunshineBinaryPath`、`SunshineConfigDir`、`ConnectionStatePath`；另有 `NewSunshine` 与 `StartHostForwarding` 两个注入点，为 nil 时分别创建真实的 Sunshine 子进程管理器与调用 `ports.StartHostForwarding`，测试用假实现替换。
+`Options` 中对应的字段是 `SunshineBinaryPath`、`SunshineServiceControl`、`SunshineConfigDir`、`ConnectionStatePath`；另有 `NewSunshine` 与 `StartHostForwarding` 两个注入点，为 nil 时分别创建真实的 Sunshine 子进程管理器与调用 `ports.StartHostForwarding`，测试用假实现替换。
 
 ### 接口信息
 | 项 | 值 |
@@ -254,10 +254,25 @@ main
 5. 结束串流：daemon 给会话管理器注册结束处理函数，会话经 `EndSession`、租约过期回收或本机 `EndActiveSession` 结束时，在锁外各调用一次，请求 Sunshine `POST /api/apps/close`（`sunshine.Client.CloseApp`，5 秒超时），失败只记录日志。同一设备重连替换旧会话不触发。租约过期由 `RunExpiryCheck` 每 5 秒主动回收，不依赖下一次访问。
 6. 退出：先关闭端口转发再停止 Sunshine（最多等待 15 秒），失败只记录日志。
 
+### Sunshine 定位规则与启动模式
+`resolveSunshineLaunch(goos, 当前程序路径, 环境变量读取, 文件存在检查, macdeploy.Layout, logger)` 是纯函数，`DefaultOptions` 用真实参数调用，结果写入 `Options.SunshineBinaryPath` 与 `Options.SunshineServiceControl`。按下列优先级取第一个命中的规则：
+
+| 优先级 | 条件 | 启动模式 | BinaryPath |
+| --- | --- | --- | --- |
+| 1 | `DESKLINK_SUNSHINE_BIN` 非空 | 子进程（开发覆盖） | 该环境变量的值 |
+| 2 | darwin，当前程序等于 `layout.HelperBinary()`，且 `layout.SunshineBinary()` 存在 | 服务，`sunshine.NewLaunchdServiceControl(com.desklink.sunshine, layout.SunshinePlist())` | `layout.SunshineBinary()` |
+| 3 | darwin，当前程序位于 `<X>.app/Contents/Resources/desk-link`，且 `<X>.app/Contents/Resources/Sunshine.app/Contents/MacOS/sunshine` 存在 | 子进程（开发直接运行应用包内服务） | 应用包内 Sunshine 可执行文件 |
+| 4 | windows，`<当前程序目录>\sunshine\sunshine.exe` 存在 | 服务，`sunshine.NewWindowsServiceControl("desk-link-sunshine")` | 该 `sunshine.exe` |
+| 5 | 以上都不满足 | 不启用 | 空，记录一条 Warn 日志，写明系统、当前程序与查过的路径；自动配对保持 `Unimplemented` |
+
+服务名 `desk-link-sunshine` 在 daemon 包内定义常量，与安装器的 `ServiceSunshineName` 保持一致，host-service 不引用 `apps/installer`。`hostStream.isEnabled` 仍以 `SunshineBinaryPath` 非空判断。
+
+服务模式下 Sunshine 由系统服务拉起，读取的 `sunshine.conf` 必须就是 desk-link 写入的那份，所以 `SunshineConfigDir`（数据目录下的 `sunshine`）要与部署侧一致：macOS 部署等于 `macdeploy.Layout.SunshineConfigDir()`（`/Library/Application Support/DeskLink/sunshine`），Windows 等于 `%ProgramData%\DeskLink\sunshine`。设置 `DESKLINK_DATA_DIR` 会改变该目录，只用于开发的子进程模式。
+
 ### 返回与错误
 | 情况 | 行为 |
 | --- | --- |
-| 没有配置 `DESKLINK_SUNSHINE_BIN` | 不启动 Sunshine 与转发，`SubmitPairingPin` 返回 `Unimplemented`，`certificate_fingerprint` 为空 |
+| 没有定位到 Sunshine（环境变量为空且平台规则都不满足） | 日志告警并写明查过的路径，不启动 Sunshine 与转发，`SubmitPairingPin` 返回 `Unimplemented`，`certificate_fingerprint` 为空 |
 | Sunshine 创建或启动失败 | 日志"创建 Sunshine 实例失败"或"启动 Sunshine 失败"，服务继续运行，`SubmitPairingPin` 返回 `Unavailable` |
 | tailnet 未进入 Running 或没有 IPv4 地址 | 不转发，等待后续状态事件 |
 | 启动转发失败 | 日志"启动被控端端口转发失败"，下一个状态事件重试 |
