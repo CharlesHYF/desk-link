@@ -581,7 +581,7 @@ func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplay
 	}
 
 	if hasSession {
-		service.applyDisplayToSession(request.DeviceID, displayID, isPrivacyMode, nextSelection)
+		service.applyDisplayToSession(request.DeviceID, displayID, nextSelection)
 	}
 
 	return service.buildResponse(ctx, request.DeviceID, host, displayID, isPrivacyMode)
@@ -649,8 +649,8 @@ func (service *Service) switchSessionDisplay(ctx context.Context, state SessionS
 	return result.Options.Selection, nil
 }
 
-// applyDisplayToSession 切换成功后把新显示器与实际使用的画质选择写入活动会话。
-func (service *Service) applyDisplayToSession(deviceID string, displayID string, isPrivacyMode bool, selection quality.Selection) {
+// applyDisplayToSession 切换成功后把新显示器与实际使用的画质选择写入活动会话，保留会话原有的防窥标记。
+func (service *Service) applyDisplayToSession(deviceID string, displayID string, selection quality.Selection) {
 	state, hasSession := service.sessions.Get(deviceID)
 
 	if !hasSession {
@@ -658,7 +658,6 @@ func (service *Service) applyDisplayToSession(deviceID string, displayID string,
 	}
 
 	state.DisplayID = displayID
-	state.IsPrivacyMode = isPrivacyMode
 	state.Selection = selection
 	service.sessions.Set(deviceID, state)
 }
@@ -673,19 +672,19 @@ func BuildConnectDisplayID(requestedDisplayID string, options quality.Options) s
 }
 
 // BuildConnectQuality 算出界面发起连接用的画质计划，不修改内存设备状态。
-// 显示器与防窥取内存状态，没有时取已保存的显示器，请求档位取已保存设置，链路读取失败按直连处理。
+// 显示器取内存状态，没有时取已保存的显示器，请求档位取已保存设置，链路读取失败按直连处理。
+// 被控端未实现防窥，连接计划恒按物理显示器计算，不读取内存中的防窥标记。
 func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string) (deskservice.ConnectQuality, error) {
 	if deviceID == "" {
 		return deskservice.ConnectQuality{}, ErrDeviceIDRequired
 	}
 
 	setting := service.store.GetDevice(deviceID)
-	displayID, isPrivacyMode := service.getDeviceDisplay(deviceID, setting.DisplayID)
+	displayID, _ := service.getDeviceDisplay(deviceID, setting.DisplayID)
 
-	// 虚拟显示器只是界面编号，被控端不认识，连接时转换为防窥模式并使用主屏。
+	// 被控端未实现防窥，虚拟显示器连接时只能取空并使用物理主屏。
 	if displayID == virtualDisplayID {
 		displayID = ""
-		isPrivacyMode = true
 	}
 
 	requested := buildSelectionFromSetting(setting)
@@ -697,11 +696,10 @@ func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string
 
 	isRelay := err == nil && IsRelayKind(kind)
 	result, err := service.resolver.Resolve(ctx, ResolveParams{
-		DeviceID:      deviceID,
-		DisplayID:     displayID,
-		IsPrivacyMode: isPrivacyMode,
-		Selection:     requested,
-		IsRelay:       isRelay,
+		DeviceID:  deviceID,
+		DisplayID: displayID,
+		Selection: requested,
+		IsRelay:   isRelay,
 	})
 
 	if err != nil {
@@ -712,7 +710,7 @@ func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string
 		Selection:     result.Options.Selection,
 		Requested:     requested,
 		DisplayID:     BuildConnectDisplayID(displayID, result.Options),
-		IsPrivacyMode: isPrivacyMode,
+		IsPrivacyMode: false,
 		IsRelay:       isRelay,
 	}, nil
 }
@@ -802,7 +800,7 @@ func (service *Service) checkSessionExit(ctx context.Context, deviceID string) (
 	}
 
 	service.logger.Info("被控端切换了串流显示器，重新启动 Moonlight", "deviceId", deviceID, "from", state.DisplayID, "to", activeDisplayID)
-	service.applyDisplayToSession(deviceID, activeDisplayID, state.IsPrivacyMode, result.Options.Selection)
+	service.applyDisplayToSession(deviceID, activeDisplayID, result.Options.Selection)
 
 	return result.Options.Selection, true
 }
