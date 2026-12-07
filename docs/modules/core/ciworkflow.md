@@ -45,8 +45,27 @@ build job 的第一步用 System32 的 `whoami.exe /groups` 检查进程完整�
 3. whoami 自身失败时核验同样失败，不放行。
 
 ## 触发范围
+### 功能描述
 - push、workflow_dispatch 与同仓库 PR 使用自托管 runner。
-- 来自 fork 的 PR 回退到 GitHub 托管的 `windows-latest`，不在自托管机器上执行代码。
+- 来自 fork 的 PR 由 runner 表达式路由到 GitHub 托管的 `windows-latest`，这只对善意的 fork PR 生效，不是安全边界。
+
+### 原因
+- `pull_request` 事件使用 PR 合并提交里的 workflow 文件，判断 fork 的表达式本身由 PR 提供。
+- 恶意 PR 可以删掉该判断或写 `runs-on: [self-hosted, desklink-win]`，在自托管机器上执行任意代码。
+- runner 以管理员或 LocalSystem 运行，攻击成功即取得宿主机 SYSTEM 级控制。
+- GitHub 官方建议自托管 runner 只用于私有仓库，公开仓库的 fork 可经 PR workflow 在 runner 上运行危险代码。
+
+### 仓库与 runner 设置
+满足下表至少一项才允许注册自托管 runner：
+
+| 设置 | 要求 |
+| --- | --- |
+| 仓库可见性 | 私有仓库 |
+| Actions 对外部协作者的审批 | Settings > Actions > General 选 Require approval for all outside collaborators |
+| runner 组 | 把 runner 放入 runner 组，限制该组只能被指定仓库与指定 workflow 使用 |
+
+### 待项目负责人确认
+合并前由项目负责人确认仓库可见性与上表设置已生效，结果记入 `docs/decisions.md` 第 28 条；未确认前不得注册自托管 runner。
 
 ## 异常与错误码
 | 现象 | 原因 | 处理 |
