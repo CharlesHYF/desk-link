@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "W1-1",
+ "verified_sha": "dcd07db1bdf2847663e41e9c790b83fc5fd5c1ab",
+ "base_sha": "8440d2a8f76182c681f482651e8950ccfeb1fa2c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:8d800db1-f3b0-4ec8-9e18-26303fe14f5d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:W1-1:dcd07db1bdf2",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1a1aa125f8cb99c596a27754e5baf21765ef911ee57852ff2bdc1710989c1415",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1260242265/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 8440d2a8f76182c681f482651e8950ccfeb1fa2c..dcd07db1bdf2847663e41e9c790b83fc5fd5c1ab --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1c8afefda218c9669e21bf3c9c973c883bde32423e91ff5131ecb0a52229972b",
+   "output_tail": " apps/host-service/internal/daemon/options_test.go | 20 ++++++++++++++++++--\n 1 file changed, 18 insertions(+), 2 deletions(-)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/ -run \"TestResolveSunshineLaunch|TestSunshineConfigDir\" -v -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/ -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows GOARCH=arm64 go test -c -o /tmp/w1-1-daemon-arm64.test.exe ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows GOARCH=amd64 go vet ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "81e9ab20a5a535dc1f7e79eb72e98f261b429d9fdaf0dead88054c7ad63a0414",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3581389249/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd verify_probe && GOWORK=off go test -count=1 -v ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options_test.go",
+   "line": 461,
+   "description": "formatLogValue 丢弃了 strings.Cut 返回的 found。如果 slog 文本格式以后变化，导致输出里找不到 \" value=\"，函数会返回空字符串，assert.Contains(log, \"\") 就会恒为真，路径断言实际上不再检查任何内容。建议在 found 为 false 时 panic，或者改成带 t 参数并用 require 断言 found。",
+   "evidence": "读代码确认：`_, formatted, _ := strings.Cut(...)` 忽略了 found。按当前 Go 版本的 slog 格式实跑 verify_probe/probe_test.go，结果正常：TestProbeEmptyPathRequiresEmptyQuotedValue 中空路径的格式化结果为 `\"\"`，TestProbeWrongPathIsDetected 中路径不同会被识别出来，所以眼下不影响正确性。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options_test.go",
+   "line": 407,
+   "description": "本机没有 Windows 环境（找不到 prlctl/utmctl/wine，~/.ssh/config 里也没有 Windows 主机），因此验收点 1 未在 Windows 上实跑，状态为未验证。已用两种方式替代：一是交叉编译 GOOS=windows GOARCH=arm64 go test -c，并对 GOOS=windows 跑 go vet；二是写探测测试，用 Windows 风格且含空格的路径，按 options.go:217 的方式生成日志，确认原始路径不会出现在日志中（原断言在 Windows 上确实会失败），而 formatLogValue 的结果能匹配。t.Skip 只在 runtime.GOOS==\"windows\" 时触发，macOS 上该用例实跑为 PASS，没有跳过。",
+   "evidence": "GOOS=windows GOARCH=arm64 go test -c 退出码 0；verify_probe 中 TestProbeWindowsPathWithSpaceMatches、TestProbeWindowsPathWithoutSpaceMatches 均 PASS；macOS 上 -v 输出为 `--- PASS: TestSunshineConfigDirMatchesDarwinServiceConfigFile`"
+  }
+ ],
+ "created_at": "2026-12-07T15:59:49Z"
+}
