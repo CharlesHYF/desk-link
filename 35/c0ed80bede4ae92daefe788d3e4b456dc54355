@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "35c0ed80bede4ae92daefe788d3e4b456dc54355",
+ "base_sha": "a5c2ea051f98aaf319ddbf52fbb5c9941a27b705",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:1ee8fdaa-c1a3-4c99-95ef-fe132496344c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T6:35c0ed80bede",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5e9608ec2da357455e82f6feebe309b7c989841cce5c1310883f5a3d8899d3a1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1052609575/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t6v3-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/t6v3-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "git diff --stat a5c2ea051f98aaf319ddbf52fbb5c9941a27b705..35c0ed80bede4ae92daefe788d3e4b456dc54355",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "72322b9760f6c8c00e72bcb434bf038aedaef0bf57b0b43b9468c28e1f7ca44d",
+   "output_tail": " docs/diagrams/sunshine-service-model.png           | Bin 0 -> 533816 bytes\n docs/modules/core/macdeploy.md                     |  26 ++++\n docs/modules/core/sunshine.md                      |  32 +++++\n docs/modules/host-service/overview.md              |  35 +++++\n docs/modules/installer/setup.md                    |  25 ++++\n docs/notes.md                                      |  10 ++\n .../desktop/manual/same_account_auto_pair.md       |  22 +--\n 15 files changed, 344 insertions(+), 26 deletions(-)"
+  },
+  {
+   "cmd": "grep -rn \"Resources/sunshine/\\|两个自动启动\\|启动 desk-link-sunshine 与 desk-link\\|先 Sunshine 后 desk-link\" README.md AGENTS.md docs test_cases | grep -v \"已作废\" | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3dee439ddd9184f2a5c8d5d821127e76af8544a8ddae7ecd85b28d883e871a0c",
+   "output_tail": "docs/guides/windows-install.md:43:- 两个自动启动的服务：`desk-link` 与 `desk-link-sunshine`。\ndocs/modules/host-service/overview.md:101:8. 写入安装记录（应用包路径、`version.Get()`、安装时间，跳过 Sunshine 时还写入 `isSunshineSkipped: true`，供 `macdeploy.QueryStatus` 不再要求 Sunshine plist 与服务），删除暂停标记，再依次 `launchctl bootstrap system <plist>`：先 Sunshine 后 desk-link；Sunshine 只加载不启动，由 desk-link 写好配置后启停。\ntest_cases/host-service/regression/sunshine_app_bundle_deploy.md:6:部署读取应用包内 `Contents/Resources/sunshine/` 目录并复制到 `DataDir/bin/sunshine`，上游 Sunshine.app 已签名公证并依赖 `../Frameworks`，真实应用包无法按该方式部署，复制出的可执行文件找不到 Frameworks。"
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/... -run 'Decisions|Modules|Readme' -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59d452965f82de8de3c89e0b431cb2848f282a3b3d6b9feb11768c7ea806647f",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.604s"
+  },
+  {
+   "cmd": "bash scripts/check.sh --all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys, traceback\nsys.path.insert(0, 'verify_probe')\nimport test_probe_verify as probe\nfailed = 0\nfor name in sorted(dir(probe)):\n    if name.startswith('test_'):\n        try:\n            getattr(probe, name)()\n            print('PASS', name)\n        except Exception as error:\n            failed += 1\n            print('FAIL', name, type(error).__name__)\nsys.exit(1 if failed else 0)\n\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "ffee47c8258854ccc3dae4fca996010bb5d913900251bafb63915974f29b0af9",
+   "output_tail": "PASS test_changed_docs_have_no_forbidden_chars\nPASS test_decision_27_marks_old_payload_obsolete\nPASS test_drawio_files_parse_and_contain_service_model_text\nFAIL test_manual_case_bundled_moonlight_claim_matches_connect_location AssertionError\nPASS test_plist_code_matches_doc_manual_start\nFAIL test_windows_install_guide_matches_manual_start AssertionError"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/guides/windows-install.md",
+   "line": 43,
+   "description": "这份 Windows 安装说明在 docs/guides 下，属于允许修改的范围，但仍写着'两个自动启动的服务：desk-link 与 desk-link-sunshine'，和第 27 条决策、README 新增的'后台服务启动方式'一节以及 installer/setup.md 第 86 行相矛盾：desk-link-sunshine 现在是手动启动（demand start），安装器不启动它。子任务第 3 条要求按新流程更新 docs/guides，验证步骤 7 也要求同步受影响的文档，T6 没有改这个文件。",
+   "evidence": "探测测试 test_windows_install_guide_matches_manual_start 失败；执行 grep -rn \"两个自动启动\" README.md AGENTS.md docs test_cases，命中 docs/guides/windows-install.md:43。代码依据：apps/installer 的 start-services 只启动自动启动的服务（docs/modules/installer/setup.md:86），packages/core/macdeploy/plist.go:49 传入 false。"
+  },
+  {
+   "severity": "blocking",
+   "file": "test_cases/desktop/manual/same_account_auto_pair.md",
+   "line": 14,
+   "description": "控制端第 1 步写着'安装版与部署版已内置 Moonlight，不需要设置环境变量'，但第 3 步把控制端命令编译到仓库的 bin/desklink-connect 再运行。moonlight.Locate 通过 os.Executable() 按当前程序位置找内置 Moonlight：macOS 只在程序位于 <X>.app/Contents/MacOS/ 时才查找，Windows 查的是程序所在目录下的 moonlight\\Moonlight.exe。bin/desklink-connect 两个条件都不满足，所以永远用不到内置的 Moonlight。测试人员如果按文档不设 DESKLINK_MOONLIGHT_BIN，系统里又没有单独安装 Moonlight，就会得到 ErrMoonlightNotFound，用例结论错误。",
+   "evidence": "探测测试 test_manual_case_bundled_moonlight_claim_matches_connect_location 失败。代码依据：apps/desktop/cmd/desklink-connect/main.go:89 调用 moonlight.Locate()；apps/desktop/internal/moonlight/moonlight.go:98-104 用 os.Executable() 作为查找依据；docs/modules/desktop/moonlight.md:58-59 写明'程序不在应用包内（例如 bin/desklink）时跳过'。"
+  }
+ ],
+ "created_at": "2026-12-07T01:12:49Z"
+}
