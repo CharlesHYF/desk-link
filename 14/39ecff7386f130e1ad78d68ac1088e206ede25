@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "1439ecff7386f130e1ad78d68ac1088e206ede25",
+ "base_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:4af4113a-f5c0-442c-b1b8-92b58e033c05",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P1:1439ecff7386",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "55f72d2b3e7966f59818d7417d26167d67ca0bd760a2eb2543ff412ebaa9db41",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3177256092/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c..1439ecff7386f130e1ad78d68ac1088e206ede25 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d0ddfab7417a7e3d5f54bb34f0206b101b1303fc44d700c226d59686e4e62e59",
+   "output_tail": " packages/proto/gen/go/desklink/v1/connection.pb.go |  74 ++++-\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  32 +-\n .../connect_code_page_prototype_test_cases.md      |  15 +\n .../regression/lan_forwarding_policy_test_cases.md |  34 ++\n .../host-service/unit/connect_code_test_cases.md   |  24 ++\n test_cases/stress/README.md                        |   3 +\n test_cases/stress/report.md                        |   1 +\n 49 files changed, 2923 insertions(+), 116 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a32a3cf84464991053fe4b35960592c97a85af5701145dfe4743995f27bb7360",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4256889218/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_stale_paired_flag_is_rolled_back()\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "b584c3b8c24bc11336e123fc6fc4121e823b72293da83a311b022cfece7c3001",
+   "output_tail": "AssertionError: === RUN   TestProbeStaleIsPairedIsNeverRolledBackWhenStreamFails\n    zz_probe_verify_test.go:23: PROBE forget_calls=0\n    zz_probe_verify_test.go:26: PROBE: is_paired stays true after Sunshine lost the pairing; every later same-account connect skips pairing\n--- FAIL: TestProbeStaleIsPairedIsNeverRolledBackWhenStreamFails (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t0.462s\nFAIL\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 243,
+   "description": "This PR adds clearStalePairings, which calls Sunshine UnpairAllClients every time Sunshine starts. That removes the pairings of same-account devices too, not only connect-code controllers. On the controller, the same-account path (connection/service.go ConnectDevice) never resets IsPaired, and connector.connectWith skips pairing when is_paired=true. It also does not call ForgetPairing when Moonlight fails to stream. So after any restart of the host's desk-link, a same-account device that paired before will be refused by Sunshine every time it connects, and nothing resets the flag automatically. This is the same failure the PR's regression doc RG-LAN-009 lists as a bug, but here it happens on every host restart. It breaks the PRD 3.4 direct connection for already-paired devices.",
+   "evidence": "Probe verify_probe/test_probe_verify.py (TestProbeStaleIsPairedIsNeverRolledBackWhenStreamFails): with is_paired=true and Moonlight stream failing, the output is 'PROBE forget_calls=0' and the test fails, so the paired flag is never rolled back. The PR's own test TestSunshineStartClearsStalePairings asserts getUnpairAllCount()==1 at startup. hoststream.go:240-256 calls UnpairAllClients with no filter. connector.go:173 enters pairing only when !IsPaired. Only connector.go:178, in the pairing-failure branch, calls forgetPairing."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 580,
+   "description": "unpairSessionClient picks which Sunshine clients to unpair by matching session.ClientName, and that name is reported by the controller (its computer name). If a connect-code controller's computer has the same name as a same-account device, ending its session also removes the same-account device's pairing, which then leads to the permanent failure in the blocking finding.",
+   "evidence": "Code read: hoststream.go:580-590 compares only pairedClient.Name != clientName. ClientName comes from the client_name field of the RequestSession request (direct.go getDirectClientIdentity uses os.Hostname)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/lanapi.go",
+   "line": 61,
+   "description": "If remoteapi.Serve exits on its own with an error, server.cancel is not cleared. Later Start calls see cancel != nil and return early, so the LAN API stays down until the service restarts, and connect-code direct connection is unavailable during that time.",
+   "evidence": "Code read: lanapi.go:65 'if server.cancel != nil ... return'. The goroutine at lanapi.go:84-90 only closes done and does not reset cancel."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 84,
+   "description": "IsLANForwardingEnabled is hard-coded to true and has no setting or API to change it. The docs say it corresponds to the PRD 3.7 setting 'allow LAN connect-code connections', but users cannot turn that setting off, so the LAN API and port forwarding stay on while logged in.",
+   "evidence": "grep IsLANForwardingEnabled shows assignments only at options.go:84 and in tests. The frontend has no matching setting. docs/modules/host-service/connect-code.md:85 says it corresponds to the setting."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 214,
+   "description": "PRD 3.5 says the IP field accepts IPv4 or IPv6. The page still validates IPv4 only, but the backend connectByAddress already accepts IPv6 addresses, so the frontend rejects input that should be valid.",
+   "evidence": "index.vue:214 IPV4_PATTERN, :314 error text 'please enter a valid IPv4 address'. docs/prd.md:276 says 'IPv4 or IPv6'. direct.go uses netip.ParseAddr."
+  }
+ ],
+ "created_at": "2026-12-07T01:01:48Z"
+}
