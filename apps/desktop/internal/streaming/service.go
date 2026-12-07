@@ -37,6 +37,9 @@ var ErrPeerOffline = errors.New("对方设备不在线")
 // ErrDeviceIDRequired 表示请求缺少设备编号。
 var ErrDeviceIDRequired = errors.New("缺少设备编号")
 
+// ErrPrivacyDisplayInSession 表示会话中不能通过切换显示器进入防窥虚拟显示器。
+var ErrPrivacyDisplayInSession = errors.New("会话中无法切换到虚拟显示器，请使用防窥开关")
+
 // Emitter 向界面推送事件，与 application.App 的事件接口一致。
 type Emitter interface {
 	Emit(name string, data ...any) bool
@@ -478,14 +481,20 @@ func (service *Service) SetDefaultPreset(request DefaultPresetRequest) error {
 
 // SwitchDisplay 切换串流显示器并按新显示器重新计算。
 // 有活动会话时经 SwitchPeerDisplay 通知被控端，没有会话时只记住该设备选中的显示器。
+// 会话中选择虚拟显示器返回错误，防窥由被控端防窥开关负责。
 func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplayRequest) (QualityOptionsResponse, error) {
 	if request.DeviceID == "" {
 		return QualityOptionsResponse{}, ErrDeviceIDRequired
 	}
 
 	isVirtual := request.DisplayID == virtualDisplayID
+	_, hasSession := service.sessions.Get(request.DeviceID)
 
-	if _, hasSession := service.sessions.Get(request.DeviceID); hasSession && !isVirtual {
+	if hasSession && isVirtual {
+		return QualityOptionsResponse{}, ErrPrivacyDisplayInSession
+	}
+
+	if hasSession {
 		clients, err := service.clients()
 
 		if err != nil {

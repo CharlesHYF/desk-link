@@ -631,6 +631,33 @@ func TestSwitchDisplayReturnsPeerError(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestSwitchDisplayRejectsVirtualDisplayWhenSessionActive(t *testing.T) {
+	fixture := newServiceFixture(t)
+	session := &fakeSession{}
+	fixture.sessions.Set(testDeviceID, SessionState{Session: session, Selection: quality.Selection{Preset: quality.PresetHD}})
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
+
+	assert.ErrorIs(t, err, ErrPrivacyDisplayInSession)
+	assert.Empty(t, fixture.peer.switchRequests)
+	assert.Empty(t, session.getSelections())
+	assert.Empty(t, fixture.store.GetDevice(testDeviceID).DisplayID)
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+	assert.Empty(t, state.DisplayID)
+	assert.False(t, state.IsPrivacyMode)
+}
+
+func TestSwitchDisplayRemembersVirtualDisplayWithoutSession(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
+
+	require.NoError(t, err)
+	assert.Empty(t, fixture.peer.switchRequests)
+	assert.Equal(t, virtualDisplayID, fixture.store.GetDevice(testDeviceID).DisplayID)
+}
+
 func TestErrorsUseChineseMessages(t *testing.T) {
 	fixture := newServiceFixture(t)
 

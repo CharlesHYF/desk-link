@@ -35,6 +35,8 @@
 | SV-019 | P0 | 只切换显示器不固化默认档位 | 设备没有单独保存档位 | SwitchDisplay(display-2) 后 SetDefaultPreset(hd) 再 GetQualityOptions | selection.preset 为 hd，selectedDisplayId 为 display-2 | 与预计一致 | Pass | TestSwitchDisplayKeepsFollowingDefaultPreset（`service_test.go`） |
 | SV-020 | P0 | 会话中切换显示器同步会话并按新屏重新串流 | 会话在 4K 屏使用高清档 | SwitchDisplay(display-2 为 1080p) | 会话 DisplayID 为 display-2，Restream 一次且宽度 1920，会话选择同步更新 | 与预计一致 | Pass | TestSwitchDisplayUpdatesSessionDisplayAndRestreamsOnNewScreen（`service_test.go`） |
 | SV-021 | P0 | 切换显示器后恢复原档位按新屏计算 | 会话已降档，原档位高清 | SwitchDisplay 到 1080p 屏后 RestorePreset | 最后一次 Restream 为 hd 且宽度 1920 | 与预计一致 | Pass | TestRestorePresetAfterSwitchDisplayUsesNewDisplay（`service_test.go`） |
+| SV-022 | P0 | 会话中拒绝切换到虚拟显示器 | 有活动会话 | SwitchDisplay(virtual-privacy) | 返回 ErrPrivacyDisplayInSession，不调用 SwitchPeerDisplay，不重新串流，会话与存储的显示器不变 | 与预计一致 | Pass | TestSwitchDisplayRejectsVirtualDisplayWhenSessionActive（`service_test.go`） |
+| SV-023 | P1 | 无会话时记住虚拟显示器 | 没有活动会话 | SwitchDisplay(virtual-privacy) | 不调用 SwitchPeerDisplay，存储记住 virtual-privacy | 与预计一致 | Pass | TestSwitchDisplayRemembersVirtualDisplayWithoutSession（`service_test.go`） |
 | SV-015 | P0 | 错误使用中文消息 | 对端离线详情；本机服务不可达 | GetQualityOptions | 消息分别为 对方设备不在线、无法连接本机 DeskLink 服务，不 panic | 与预计一致 | Pass | TestErrorsUseChineseMessages（`service_test.go`） |
 | SV-016 | P1 | 设备编号为空 | - | GetQualityOptions(空) | 返回 ErrDeviceIDRequired | 与预计一致 | Pass | TestGetQualityOptionsRejectsEmptyDeviceID（`service_test.go`） |
 | SV-017 | P1 | 本机显示能力读取失败 | 假能力返回错误 | GetQualityOptions | 返回含 读取本机显示能力失败 的错误 | 与预计一致 | Pass | TestGetQualityOptionsFailsWhenCapabilityUnavailable（`service_test.go`） |

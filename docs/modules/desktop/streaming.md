@@ -63,7 +63,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 | `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果 |
 | `GetDefaultPreset()` | 无 | string | 默认档位，没有保存时为 balanced |
 | `SetDefaultPreset(DefaultPresetRequest)` | `{preset}` | error | 只接受 hd、balanced、smooth，其他返回"不支持的档位" |
-| `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时调用 `SwitchPeerDisplay`，把新显示器写入会话状态，当前档位按新显示器重算且结果变化时重新串流，后续恢复原档位也按新显示器计算；没有会话时只记住该设备选中的显示器，不写入档位；`virtual-privacy` 不调用接口，只切到防窥虚拟显示器计算 |
+| `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时调用 `SwitchPeerDisplay`，把新显示器写入会话状态，当前档位按新显示器重算且结果变化时重新串流，后续恢复原档位也按新显示器计算；没有会话时只记住该设备选中的显示器，不写入档位；没有会话时选择 `virtual-privacy` 只记住并按防窥虚拟显示器计算，有会话时选择 `virtual-privacy` 返回错误"会话中无法切换到虚拟显示器，请使用防窥开关"，不调用接口、不改会话状态、不重新串流 |
 | `RestorePreset(ctx, DeviceRequest)` | `{deviceId}` | error | 链路仍为中继返回"当前仍为中继连接"，否则以降档前的档位重新串流；没有活动会话返回"当前没有活动会话"，会话没有被降档返回"当前没有需要恢复的画质" |
 
 ### QualityOptionsResponse
