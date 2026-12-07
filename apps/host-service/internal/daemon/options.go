@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
@@ -23,6 +24,9 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
+
+// sunshineExecutableResolveTimeout 是读取 Sunshine.app 的 Info.plist 解析可执行文件名的超时。
+const sunshineExecutableResolveTimeout = 5 * time.Second
 
 // DataDirEnv 是覆盖服务数据目录的环境变量，开发时用来避开系统目录的写权限。
 const DataDirEnv = "DESKLINK_DATA_DIR"
@@ -42,8 +46,8 @@ const windowsSunshineServiceName = "desk-link-sunshine"
 // windowsSunshineDirName 是 Windows 安装目录下的 Sunshine 子目录名。
 const windowsSunshineDirName = "sunshine"
 
-// windowsSunshineExecutableName 是 Windows 安装目录下 Sunshine 的可执行文件名。
-const windowsSunshineExecutableName = "sunshine.exe"
+// windowsSunshineBinaryName 是 Windows 安装目录下 Sunshine 的可执行文件名。
+const windowsSunshineBinaryName = "sunshine.exe"
 
 // bundledCoreExecutableName 是应用包 Contents/Resources 下 desk-link 服务程序的文件名。
 const bundledCoreExecutableName = "desk-link"
@@ -130,11 +134,28 @@ func resolveDefaultSunshineLaunch() (sunshineLaunch, error) {
 		return sunshineLaunch{}, fmt.Errorf("获取当前程序路径失败: %w", err)
 	}
 
-	return resolveSunshineLaunch(runtime.GOOS, executablePath, os.Getenv, isRegularFile, layout, slog.Default())
+	logger := slog.Default()
+
+	resolveExecutable := func(appBundle string) (string, bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), sunshineExecutableResolveTimeout)
+		defer cancel()
+
+		executableName, resolveErr := macdeploy.ResolveSunshineExecutable(ctx, macdeploy.ExecRunner{}, appBundle)
+		if resolveErr != nil {
+			logger.Warn("解析 Sunshine 可执行文件失败", "appBundle", appBundle, "error", resolveErr)
+
+			return "", false
+		}
+
+		return filepath.Join(appBundle, "Contents", "MacOS", executableName), true
+	}
+
+	return resolveSunshineLaunch(runtime.GOOS, executablePath, os.Getenv, isRegularFile, resolveExecutable, layout, logger)
 }
 
 // resolveSunshineLaunch 按优先级定位 Sunshine：环境变量、macOS 已部署、macOS 应用包内、Windows 安装目录，都没有时不启用并记录告警。
-func resolveSunshineLaunch(goos string, executablePath string, getenv func(name string) string, isFileExists func(path string) bool, layout macdeploy.Layout, logger *slog.Logger) (sunshineLaunch, error) {
+// resolveExecutable 按 Sunshine.app 路径解析可执行文件的完整路径，与部署共用同一套解析规则。
+func resolveSunshineLaunch(goos string, executablePath string, getenv func(name string) string, isFileExists func(path string) bool, resolveExecutable func(appBundle string) (string, bool), layout macdeploy.Layout, logger *slog.Logger) (sunshineLaunch, error) {
 	overridePath := getenv(SunshineBinaryEnv)
 
 	if overridePath != "" {
@@ -149,10 +170,9 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 
 	switch goos {
 	case "darwin":
-		deployedBinary := layout.SunshineBinary()
-
 		if executablePath == layout.HelperBinary() {
-			if isFileExists(deployedBinary) {
+			deployedBinary, isDeployedResolved := resolveExecutable(layout.SunshineAppBundle())
+			if isDeployedResolved {
 				return sunshineLaunch{
 					BinaryPath:     deployedBinary,
 					ServiceName:    macdeploy.SunshineLabel,
@@ -160,20 +180,21 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 				}, nil
 			}
 
-			checkedPaths = append(checkedPaths, deployedBinary)
+			checkedPaths = append(checkedPaths, layout.SunshineBinary())
 		}
 
-		bundledBinary, isInsideBundle := getBundledSunshineBinary(executablePath)
+		bundledApp, isInsideBundle := getBundledSunshineApp(executablePath)
 
 		if isInsideBundle {
-			if isFileExists(bundledBinary) {
+			bundledBinary, isBundledResolved := resolveExecutable(bundledApp)
+			if isBundledResolved {
 				return sunshineLaunch{BinaryPath: bundledBinary}, nil
 			}
 
-			checkedPaths = append(checkedPaths, bundledBinary)
+			checkedPaths = append(checkedPaths, bundledApp)
 		}
 	case "windows":
-		installedBinary := filepath.Join(filepath.Dir(executablePath), windowsSunshineDirName, windowsSunshineExecutableName)
+		installedBinary := filepath.Join(filepath.Dir(executablePath), windowsSunshineDirName, windowsSunshineBinaryName)
 
 		if isFileExists(installedBinary) {
 			return sunshineLaunch{
@@ -191,8 +212,8 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 	return sunshineLaunch{}, nil
 }
 
-// getBundledSunshineBinary 在程序位于 <X>.app/Contents/Resources/desk-link 时返回应用包内 Sunshine 可执行文件路径。
-func getBundledSunshineBinary(executablePath string) (string, bool) {
+// getBundledSunshineApp 在程序位于 <X>.app/Contents/Resources/desk-link 时返回应用包内 Sunshine.app 的路径。
+func getBundledSunshineApp(executablePath string) (string, bool) {
 	resourcesDir := filepath.Dir(executablePath)
 	contentsDir := filepath.Dir(resourcesDir)
 	appDir := filepath.Dir(contentsDir)
@@ -206,7 +227,7 @@ func getBundledSunshineBinary(executablePath string) (string, bool) {
 		return "", false
 	}
 
-	return filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", macdeploy.SunshineExecutableName), true
+	return filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath)), true
 }
 
 // isRegularFile 返回路径是否存在且不是目录。

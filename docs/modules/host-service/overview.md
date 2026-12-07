@@ -255,15 +255,17 @@ main
 6. 退出：先关闭端口转发再停止 Sunshine（最多等待 15 秒），失败只记录日志。
 
 ### Sunshine 定位规则与启动模式
-`resolveSunshineLaunch(goos, 当前程序路径, 环境变量读取, 文件存在检查, macdeploy.Layout, logger)` 是纯函数，`DefaultOptions` 用真实参数调用，结果写入 `Options.SunshineBinaryPath` 与 `Options.SunshineServiceControl`。按下列优先级取第一个命中的规则：
+`resolveSunshineLaunch(goos, 当前程序路径, 环境变量读取, 文件存在检查, 可执行文件解析, macdeploy.Layout, logger)` 是纯函数，`DefaultOptions` 用真实参数调用，结果写入 `Options.SunshineBinaryPath` 与 `Options.SunshineServiceControl`。按下列优先级取第一个命中的规则：
 
 | 优先级 | 条件 | 启动模式 | BinaryPath |
 | --- | --- | --- | --- |
 | 1 | `DESKLINK_SUNSHINE_BIN` 非空 | 子进程（开发覆盖） | 该环境变量的值 |
-| 2 | darwin，当前程序等于 `layout.HelperBinary()`，且 `layout.SunshineBinary()` 存在 | 服务，`sunshine.NewLaunchdServiceControl(com.desklink.sunshine, layout.SunshinePlist())` | `layout.SunshineBinary()` |
-| 3 | darwin，当前程序位于 `<X>.app/Contents/Resources/desk-link`，且 `<X>.app/Contents/Resources/Sunshine.app/Contents/MacOS/sunshine` 存在 | 子进程（开发直接运行应用包内服务） | 应用包内 Sunshine 可执行文件 |
+| 2 | darwin，当前程序等于 `layout.HelperBinary()`，且 `layout.SunshineAppBundle()` 能解析出可执行文件 | 服务，`sunshine.NewLaunchdServiceControl(com.desklink.sunshine, layout.SunshinePlist())` | `<layout.SunshineAppBundle()>/Contents/MacOS/<解析出的名称>` |
+| 3 | darwin，当前程序位于 `<X>.app/Contents/Resources/desk-link`，且 `<X>.app/Contents/Resources/Sunshine.app` 能解析出可执行文件 | 子进程（开发直接运行应用包内服务） | `<X>.app/Contents/Resources/Sunshine.app/Contents/MacOS/<解析出的名称>` |
 | 4 | windows，`<当前程序目录>\sunshine\sunshine.exe` 存在 | 服务，`sunshine.NewWindowsServiceControl("desk-link-sunshine")` | 该 `sunshine.exe` |
 | 5 | 以上都不满足 | 不启用 | 空，记录一条 Warn 日志，写明系统、当前程序与查过的路径；自动配对保持 `Unimplemented` |
+
+可执行文件解析：规则 2 与 3 的 `resolveExecutable` 在生产环境调用 `macdeploy.ResolveSunshineExecutable`（`macdeploy.ExecRunner`，超时 5 秒），与部署流程 `internal/deploy` 共用同一个函数，先取约定名称 `sunshine`，不存在时读取 `Info.plist` 的 `CFBundleExecutable`，daemon 不再写死默认名。解析失败记录一条 Warn 日志并继续后续规则，规则 5 的日志写明查过的路径，已部署规则记录 `layout.SunshineBinary()`，应用包内规则记录 `Sunshine.app` 路径。
 
 服务名 `desk-link-sunshine` 在 daemon 包内定义常量，与安装器的 `ServiceSunshineName` 保持一致，host-service 不引用 `apps/installer`。`hostStream.isEnabled` 仍以 `SunshineBinaryPath` 非空判断。
 
@@ -395,15 +397,15 @@ Execute:
                    v
 +------------------------------------+         +---------------------------------------+
 | darwin 且程序为 HelperBinary       |         | 服务模式 com.desklink.sunshine        |
-| 且 DataDir/bin 下 Sunshine         | --是--> | BinaryPath 为 layout.SunshineBinary() |
-| 可执行文件存在                     |         +---------------------------------------+
+| 且 DataDir/bin 下 Sunshine.app     | --是--> | BinaryPath 为解析出的可执行文件       |
+| 能解析出可执行文件                 |         +---------------------------------------+
 +------------------------------------+
                    | 否
                    v
 +------------------------------------+         +-------------------------+
 | darwin 且程序在应用包的            |         | 子进程模式(开发直接运行 |
 | Resources/desk-link 且包内         | --是--> | 应用包内 Sunshine.app)  |
-| Sunshine.app 可执行文件存在        |         +-------------------------+
+| Sunshine.app 能解析出可执行文件    |         +-------------------------+
 +------------------------------------+
                    | 否
                    v

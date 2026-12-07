@@ -113,7 +113,7 @@
 
 图注：DeskLink.app 本身不在 Layout 内，路径由 `install.json` 的 `appBundlePath` 记录。
 
-Sunshine 常量：`SunshineBundleRelativePath = "Contents/Resources/Sunshine.app"` 是完整 Sunshine.app 在 DeskLink.app 内的相对路径；`SunshineExecutableName` 是其 `Contents/MacOS` 下的可执行文件名，当前值 `sunshine` 未经上游安装包核实（见 `docs/notes.md` 调查记录：Sunshine.app 可执行文件名），部署时找不到该文件会读取 `CFBundleExecutable` 解析实际名称。上游 Sunshine.app 已签名公证且依赖 `../Frameworks`，只能整包使用，不能拆出可执行文件单独复制。
+Sunshine 常量：`SunshineBundleRelativePath = "Contents/Resources/Sunshine.app"` 是完整 Sunshine.app 在 DeskLink.app 内的相对路径；`SunshineExecutableName` 是其 `Contents/MacOS` 下的可执行文件名，当前值 `sunshine` 未经上游安装包核实（见 `docs/notes.md` 调查记录：Sunshine.app 可执行文件名），部署时找不到该文件会读取 `CFBundleExecutable` 解析实际名称，解析由导出函数 `ResolveSunshineExecutable` 完成，见下一节。上游 Sunshine.app 已签名公证且依赖 `../Frameworks`，只能整包使用，不能拆出可执行文件单独复制。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
@@ -252,8 +252,17 @@ JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt
 | --- | --- |
 | 标记损坏 | `IsWatchPaused` 返回 false 与错误，调用方记录日志后按未暂停处理 |
 
+## Sunshine 可执行文件名解析
+`ResolveSunshineExecutable(ctx, runner CommandRunner, appBundle string) (string, error)` 是全项目唯一的 Sunshine.app 可执行文件名解析入口，部署流程（`internal/deploy`）与 desk-link 服务运行时定位（`internal/daemon`）共用，不得各自实现。
+
+1. `<appBundle>/Contents/MacOS/sunshine` 是普通文件时直接返回 `SunshineExecutableName`，不执行外部命令。
+2. 否则用 runner 执行 `plutil -extract CFBundleExecutable raw -o - <appBundle>/Contents/Info.plist`，去除首尾空白后校验：非空、不是 `.` 或 `..`、不含 `/`。
+3. 校验通过后确认 `Contents/MacOS/<名称>` 是普通文件，返回该名称。
+
+`plutil` 失败、名称非法、解析出的文件不存在时，返回包装了 `ErrSunshineExecutableMissing` 的错误；检查文件时的其他 IO 错误原样包装返回。`internal/deploy` 的 `ErrSunshineExecutableMissing` 是它的别名，部署错误保留 `部署失败:` 前缀。部署在解析出的名称不同于约定名称时用 `Layout.WithSunshineExecutable` 更新布局并记录告警，运行时定位用解析结果拼出可执行文件路径。
+
 ## 被 desk-link 服务引用的布局方法
-desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineBinary()`、`SunshinePlist()` 与常量 `SunshineLabel`、`SunshineBundleRelativePath`、`SunshineExecutableName`，规则见 docs/modules/host-service/overview.md。服务模式下 `Layout.SunshineConfigDir()` 必须等于服务数据目录下的 `sunshine`，由 daemon 的单元测试断言。
+desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineAppBundle()`、`SunshinePlist()`，用 `ResolveSunshineExecutable` 解析可执行文件名，并读取常量 `SunshineLabel`、`SunshineBundleRelativePath`，规则见 docs/modules/host-service/overview.md。服务模式下 `Layout.SunshineConfigDir()` 必须等于服务数据目录下的 `sunshine`，由 daemon 的单元测试断言。
 
 ## 应用包构建（make build-macos-app）
 `scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。步骤见 `test_cases/desktop/manual/build_macos_app.md`。

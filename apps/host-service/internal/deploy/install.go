@@ -31,9 +31,6 @@ const (
 	// appBundleSuffix 是应用包目录名后缀。
 	appBundleSuffix = ".app"
 
-	// bundleExecutableKey 是 Info.plist 中记录可执行文件名的键。
-	bundleExecutableKey = "CFBundleExecutable"
-
 	// helperFileMode 是服务程序的权限。
 	helperFileMode = 0o755
 
@@ -54,7 +51,7 @@ var ErrBundleInvalid = errors.New("应用包无效")
 var ErrSunshinePayloadMissing = errors.New("应用包缺少 Sunshine 程序")
 
 // ErrSunshineExecutableMissing 表示 Sunshine.app 内找不到可执行文件。
-var ErrSunshineExecutableMissing = errors.New("应用包内的 Sunshine.app 缺少可执行文件")
+var ErrSunshineExecutableMissing = macdeploy.ErrSunshineExecutableMissing
 
 // InstallOptions 是部署流程的依赖与参数。
 type InstallOptions struct {
@@ -242,38 +239,15 @@ func (current *installer) checkSunshinePayload(sunshineSource string) (bool, err
 	return false, nil
 }
 
-// resolveSunshineExecutable 确认 Sunshine.app 内存在约定名称的可执行文件，否则读取 CFBundleExecutable 解析实际名称并更新布局。
+// resolveSunshineExecutable 确认 Sunshine.app 内存在可执行文件，约定名称不存在时按 CFBundleExecutable 解析实际名称并更新布局。
 func (current *installer) resolveSunshineExecutable(ctx context.Context, sunshineSource string) error {
-	macosDir := filepath.Join(sunshineSource, "Contents", "MacOS")
-
-	isDefaultPresent, err := checkRegularFile(filepath.Join(macosDir, macdeploy.SunshineExecutableName))
+	executableName, err := macdeploy.ResolveSunshineExecutable(ctx, current.runner, sunshineSource)
 	if err != nil {
-		return fmt.Errorf("部署失败: 检查 Sunshine 可执行文件失败: %w", err)
+		return fmt.Errorf("部署失败: %w", err)
 	}
 
-	if isDefaultPresent {
+	if executableName == macdeploy.SunshineExecutableName {
 		return nil
-	}
-
-	infoPlistPath := filepath.Join(sunshineSource, "Contents", "Info.plist")
-
-	output, err := current.runner.Run(ctx, "plutil", "-extract", bundleExecutableKey, "raw", "-o", "-", infoPlistPath)
-	if err != nil {
-		return fmt.Errorf("部署失败: 读取 %s 失败 %w: %w", bundleExecutableKey, err, ErrSunshineExecutableMissing)
-	}
-
-	executableName := strings.TrimSpace(string(output))
-	if executableName == "" || executableName == "." || executableName == ".." || strings.ContainsRune(executableName, '/') {
-		return fmt.Errorf("部署失败: %s 的值 %q 不是有效的文件名: %w", bundleExecutableKey, executableName, ErrSunshineExecutableMissing)
-	}
-
-	isResolvedPresent, err := checkRegularFile(filepath.Join(macosDir, executableName))
-	if err != nil {
-		return fmt.Errorf("部署失败: 检查 Sunshine 可执行文件失败: %w", err)
-	}
-
-	if !isResolvedPresent {
-		return fmt.Errorf("部署失败: %s 下没有 %s: %w", macosDir, executableName, ErrSunshineExecutableMissing)
 	}
 
 	current.logger.Warn("Sunshine.app 的可执行文件名与约定不同，改用 Info.plist 记录的名称", "expected", macdeploy.SunshineExecutableName, "actual", executableName)
@@ -592,20 +566,6 @@ func copyRegularFile(sourcePath string, targetPath string, mode os.FileMode) err
 	}
 
 	return os.Chmod(targetPath, mode)
-}
-
-// checkRegularFile 判断路径是否为普通文件，路径不存在返回 false。
-func checkRegularFile(path string) (bool, error) {
-	info, err := os.Stat(path)
-	if err == nil {
-		return info.Mode().IsRegular(), nil
-	}
-
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-
-	return false, err
 }
 
 // checkPathMissing 判断路径是否不存在。
