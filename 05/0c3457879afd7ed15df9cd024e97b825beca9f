@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-1",
+ "verified_sha": "050c3457879afd7ed15df9cd024e97b825beca9f",
+ "base_sha": "af9bb818b0ec2a27e88fc25fc134365c3dc3e5ca",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:5b4f5cf8-b85a-4f85-9c7e-7c153d6b9b72",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R2-1:050c3457879a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a49ec99523fcd54a9750c29200fa9d5e4f3dd858276bfb0ff5f98c9fdf0f2d89",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-667633539/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop && go test -race ./internal/streaming/... ./internal/deskservice/... ./internal/connector/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9f9b0644f31a2c76825ac92dd6142d7895c8a432672c508a95c6a1a8ec3b6060",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3956173697/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd verify_probe/old/apps/desktop && go test ./internal/streaming/ -run 'TestSaveQualitySelection|TestGetQualityOptionsReturns'",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "ae184c10f5f99f7b958311e2734e8e05eb70ef6db4f50196c61b3f10f811240a",
+   "output_tail": "--- FAIL: TestProbeSessionEndedDuringRestreamIsNotResurrected (0.00s)\n=== RUN   TestProbeRelaySessionNotDowngradedSaveHDMarksDowngraded\n--- PASS: TestProbeRelaySessionNotDowngradedSaveHDMarksDowngraded (0.00s)\n=== RUN   TestProbeDirectSaveSameSmoothWhileDowngradedClearsRestoreTarget\n--- PASS: TestProbeDirectSaveSameSmoothWhileDowngradedClearsRestoreTarget (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/streaming\t0.557s\nFAIL"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm test",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ce55d24f4052a2dc7b589bfc0965dda85d82592e4114f6ffe804536779adf3ad",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-168674471/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 526,
+   "description": "applySelectionToSession 先 Get 会话登记，Restream 结束后再无条件 sessions.Set。如果 Restream 期间会话结束（WatchSession / RelayMonitor.Watch 退出时会 Remove），这次 Set 会把已经结束的会话重新写回登记。之后 buildResponse 会一直显示旧会话档位，SwitchDisplay 也会误判有会话（调用 SwitchPeerDisplay、拒绝 virtual-privacy），直到下次连接覆盖。同理，与 RelayMonitor.downgrade 并发时也会丢失更新。applyDisplayToSession、downgrade 和 Restore 原本就是这种 Get -> Restream -> Set 写法，子任务说明也明确要求写回 Set，所以不算违反方案，可以后续给 SessionRegistry 增加按 Session 比对后再更新的方法。",
+   "evidence": "探测测试 TestProbeSessionEndedDuringRestreamIsNotResurrected（verify_probe/new/apps/desktop/internal/streaming/probe_verify_test.go）：假 Session 在 Restream 内删除会话登记，SaveQualitySelection 返回后 sessions.Get 仍能找到登记 -> 'Should be false / 会话已结束，保存后不应重新写入会话登记'，FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 209,
+   "description": "前端 saveQualitySelection 新增了一条行为：保存成功且 isRelay=false 时清空 restorePreset。但前端模块文档对这个动作的描述仍是'调用后用返回的选项替换该设备的选项，失败只记录错误并保留原选项'，没有写到这条新行为。overview.md 属于允许修改的共享文件，建议同步更新。",
+   "evidence": "grep docs 只在 overview.md:209 找到 saveQualitySelection 的说明，内容没有提到 restorePreset；quality.ts:167-171 已新增清空逻辑"
+  }
+ ],
+ "created_at": "2026-12-07T18:55:48Z"
+}
