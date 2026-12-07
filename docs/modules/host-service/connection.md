@@ -166,7 +166,7 @@
 | device_id 为空 | `InvalidArgument` | 无 |
 | 对端不存在、离线或拨号失败 | `Unavailable` | 附带 ConnectFailure `PEER_OFFLINE` |
 | 对端返回错误 | 与对端相同 | 保留原错误码，消息前加"对端返回错误" |
-| 网络调用失败（非对端返回） | `Unavailable` | 附带 ConnectFailure `PEER_OFFLINE` |
+| 网络调用失败（拨号失败、连接中断等客户端生成的错误，connect.IsWireError 为假） | `Unavailable` | 附带 ConnectFailure `PEER_OFFLINE` |
 | 调用方取消 | `Canceled` | 无 |
 
 ## WatchPeerHostInfo

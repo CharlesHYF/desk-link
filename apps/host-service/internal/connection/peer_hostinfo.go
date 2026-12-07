@@ -136,7 +136,7 @@ func (service *Service) preparePeerHostInfoClient(ctx context.Context, rawDevice
 	return service.newHostInfoClient(peer.Address), sessionToken, nil
 }
 
-// mapPeerHostInfoError 把对端调用失败转换为 connect 错误：对端返回的错误保留原错误码，网络失败按对端离线处理。
+// mapPeerHostInfoError 把对端调用失败转换为 connect 错误：对端经线路返回的错误保留原错误码，拨号失败、连接中断等客户端生成的错误按对端离线处理。
 func mapPeerHostInfoError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return connect.NewError(connect.CodeCanceled, ctx.Err())
@@ -144,7 +144,7 @@ func mapPeerHostInfoError(ctx context.Context, err error) error {
 
 	var remoteError *connect.Error
 
-	if errors.As(err, &remoteError) {
+	if errors.As(err, &remoteError) && connect.IsWireError(err) {
 		return connect.NewError(remoteError.Code(), fmt.Errorf("对端返回错误: %w", err))
 	}
 

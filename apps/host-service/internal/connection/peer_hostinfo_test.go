@@ -113,6 +113,8 @@ type proxyEnv struct {
 	peer    *fakeHostInfoPeer
 	remote  *switchRemote
 	client  desklinkv1connect.ConnectionServiceClient
+
+	closePeerServer func()
 }
 
 // newProxyEnv 装配假对端 HostInfoService、带 SwitchDisplay 的会话服务，以及指向本服务的客户端。
@@ -149,6 +151,8 @@ func newProxyEnv(t *testing.T) *proxyEnv {
 		peer:    peer,
 		remote:  remote,
 		client:  desklinkv1connect.NewConnectionServiceClient(localServer.Client(), localServer.URL),
+
+		closePeerServer: peerServer.Close,
 	}
 }
 
@@ -202,6 +206,23 @@ func TestPeerHostInfoReportsPeerOfflineWhenPeerUnreachable(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, watchStream.Receive())
 	requireFailure(t, watchStream.Err(), connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE)
+}
+
+func TestPeerHostInfoReportsPeerOfflineWhenNetworkFailsAfterProbe(t *testing.T) {
+	env := newProxyEnv(t)
+	env.harness.mustConnect(t)
+	env.closePeerServer()
+
+	_, err := env.client.GetPeerHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetPeerHostInfoRequest{DeviceId: testDeviceID}))
+	requireFailure(t, err, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE)
+
+	watchStream, err := env.client.WatchPeerHostInfo(context.Background(), connect.NewRequest(&desklinkv1.WatchPeerHostInfoRequest{DeviceId: testDeviceID}))
+	require.NoError(t, err)
+	assert.False(t, watchStream.Receive())
+	requireFailure(t, watchStream.Err(), connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE)
+
+	_, err = env.client.SwitchPeerDisplay(context.Background(), connect.NewRequest(&desklinkv1.SwitchPeerDisplayRequest{DeviceId: testDeviceID, DisplayId: "2"}))
+	requireFailure(t, err, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE)
 }
 
 func TestGetPeerHostInfoPassesThroughPeerErrorCode(t *testing.T) {
