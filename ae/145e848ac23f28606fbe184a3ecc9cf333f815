@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P5",
+ "verified_sha": "ae145e848ac23f28606fbe184a3ecc9cf333f815",
+ "base_sha": "1307f59c5955b150abd35552667ce38dddd87fa3",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:84f4cf28-b52b-41c3-ac7c-b9aead5fe341",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P5:ae145e848ac2",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 2,
+  "output_sha256": "6dfda95dcc089ac5d74c0ba2d803f6f33b4a636a91476d3c292639c145e4c7a8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nmake: *** [ci-local] Error 1"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 1307f59c5955b150abd35552667ce38dddd87fa3..ae145e848ac23f28606fbe184a3ecc9cf333f815",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8e22868dc8ac408f351d63cbd8525ba5f383e563c66e70aeeb1adb4188d3140e",
+   "output_tail": " apps/host-service/internal/daemon/options.go       |   1 +\n apps/host-service/internal/remoteapi/server.go     |   5 +-\n docs/decisions.md                                  |  11 +\n docs/modules/host-service/connect-code.md          |   7 +-\n docs/modules/host-service/connection.md            |   2 +-\n docs/modules/proto/remote-api.md                   |   2 +-\n .../regression/lan_api_tls_test_cases.md           |  25 ++\n 17 files changed, 909 insertions(+), 45 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 2,
+   "exit_code": 2,
+   "replayed": true,
+   "output_sha256": "a103a80d67decdfaa6f916f950df04d81230d76dcebbab1e85665a2105ea8e37",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1180865525/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nmake: *** [ci-local] Error 1"
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest -q -s verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=20 -run '^TestConfirmEventsAnnounceRequestAndResolution$' ./internal/connectcode/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=1 -race ./internal/connection/ ./internal/daemon/ ./internal/remoteapi/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 66,
+   "description": "The fix does not stop an active on-path attacker, which the issue names explicitly. Certificate pinning is trust-on-first-use, and the fingerprint lives only in the process (directClients map). Each time the controller's DeskLink restarts, it trusts any certificate again, so an attacker who serves its own self-signed certificate still receives the fixed password in plaintext at the TLS endpoint and gains permanent unattended control. The issue suggested two real fixes: show the host certificate fingerprint in the UI (ConnectCode/index.vue was in the allowed scope), or derive it from the code / use a PAKE. Its fallback was to have the project lead confirm that fixed-password direct connections are restricted. Neither was done. decisions.md item 27 and the module doc's 已知边界 item 3 only say the question awaits the lead's confirmation (待项目负责人确认) and that the current behaviour applies until then (确认前按本条执行). The security-boundary decision is still unmade, so the requirement that every listed problem is fixed (问题全部修复) is not met.",
+   "evidence": "verify_probe/test_probe_verify.py::test_active_attacker_after_restart -> TestProbeActiveAttackerAfterControllerRestartGetsPassword: 'attacker with different certificate received credentials after controller restart: [SecretFixedPass123]' / FAIL. Code: remote_client.go:77-82 records the fingerprint of the first certificate seen; remote_client.go:112-119 directClients exists only in memory. decisions.md item 27: '待项目负责人确认 ... 确认前按本条执行'."
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connectcode/manager_test.go",
+   "line": 464,
+   "description": "Acceptance point 'make ci-local 通过' is not met. TestConfirmEventsAnnounceRequestAndResolution fails every time. newTestManager pins the fake clock to 2026-12-07 10:00 UTC (manager_test.go:55), but line 464 compares ExpiresAt with the real time.Now().Add(-time.Hour). After 11:00 UTC today the assertion always fails. This commit did not touch the file (git diff --stat 1307f59..ae145e8 -- apps/host-service/internal/connectcode is empty), so the failure predates it. It still blocks ci-local and has to be fixed before the push.",
+   "evidence": "make ci-local: '--- FAIL: TestConfirmEventsAnnounceRequestAndResolution ... manager_test.go:464 Error: Should be true' / '[NG] 测试 未通过' / exit=2. Re-run with go test -count=20: fails every time."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client.go",
+   "line": 250,
+   "description": "When the certificate changes, the error is mapped to PEER_OFFLINE, so the ErrDirectCertificateChanged text ('可能被中间人劫持...重启 DeskLink 再试') never reaches the user. connector.go:157 replaces it with the generic 'unreachable' message. This is likely in a common case: if the host fails to save its certificate, it falls back to an in-memory certificate that changes on every host restart. The controller then keeps reporting the host as offline, and the user is not told to restart.",
+   "evidence": "verify_probe/test_probe_verify.py::test_certificate_changed_reaches_user -> 'raw code=unavailable mapped code=unavailable reason=CONNECT_FAILURE_REASON_PEER_OFFLINE isCertChanged=true' / FAIL"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client_tls_test.go",
+   "line": 293,
+   "description": "The assertion in TestDefaultSessionClientUsesTailnetDialerWithoutTLS is weak. It only checks that firstBytes does not start with 0x16 0x03. If the goroutine has not appended the read yet (a race), or if nothing was read at all, firstBytes is empty and the test still passes. It cannot show that a plaintext HTTP request actually went out. It should first assert that firstBytes is non-empty and starts with 'POST '.",
+   "evidence": "Read the code: firstBytes is appended in the goroutine after Read, and the main goroutine makes the assertion with no synchronization; bytes.HasPrefix on an empty slice returns false, so the assertion passes."
+  }
+ ],
+ "created_at": "2026-12-07T11:05:35Z"
+}
