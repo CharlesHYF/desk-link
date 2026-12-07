@@ -1,5 +1,6 @@
 # CI 构建 job 自托管 runner 约束测试用例
 > 被测代码：`.github/workflows/verify.yml` 的 build job，测试代码：`packages/core/ciworkflow/verify_workflow_test.go`
+> 提权步骤执行测试：`packages/core/ciworkflow/elevation_step_test.go`，用假的 whoami.exe 与总是失败的 net 在 bash 中执行步骤脚本
 > 求值辅助：`packages/core/ciworkflow/runner_expression_test.go`，用 gopkg.in/yaml.v3 解析并按 GitHub Actions 的 && 与 || 语义求值
 > 执行命令：`cd packages/core && go test ./ciworkflow -v`
 
@@ -9,5 +10,8 @@
 | CIWF-002 | P0 | 四种触发场景落到正确的 runner | - | 解析 verify.yml 中 desklink-win 矩阵项的 runner 表达式，对 push、workflow_dispatch、同仓库 PR、fork PR 分别求值 | 前三种得到 `["self-hosted", "desklink-win"]`，fork PR 得到 `["windows-latest"]` | 与预计一致 | Pass | 安全边界 |
 | CIWF-006 | P0 | 变异用例：runner 表达式被改坏时测试必须失败 | - | 把表达式的两个结果交换、去掉 fork 守卫、全部回退托管 runner | 三种变异都至少有一个场景不符 | 与预计一致 | Pass | 防止守卫取反后测试仍通过 |
 | CIWF-003 | P1 | build job 按矩阵 runner 运行 | - | 读取 runs-on | 为 `fromJSON(matrix.runner)`，macOS 项为 macos-latest | 与预计一致 | Pass | - |
-| CIWF-004 | P0 | 提权用例不会静默跳过 | - | 读取 build job 环境变量与步骤 | desklink-win 项设置 DESKLINK_REQUIRE_ELEVATED=1，并有 `net session` 提权核验步骤 | 与预计一致 | Pass | winsys 的 requireElevated 读取该变量 |
-| CIWF-005 | P1 | 提权核验先于检出 | - | 对比步骤顺序 | `net session` 出现在 checkout 之前 | 与预计一致 | Pass | 未提权机器不执行 PR 代码 |
+| CIWF-004 | P0 | 提权用例不会静默跳过 | - | 读取 build job 环境变量与步骤 | desklink-win 项设置 DESKLINK_REQUIRE_ELEVATED=1，并有基于 `whoami.exe /groups` 的提权核验步骤 | 与预计一致 | Pass | winsys 的 requireElevated 读取该变量 |
+| CIWF-005 | P1 | 提权核验先于检出 | - | 对比步骤顺序 | `whoami.exe` 核验出现在 checkout 之前 | 与预计一致 | Pass | 未提权机器不执行 PR 代码 |
+| CIWF-007 | P0 | 提权核验按完整性级别判定，不依赖 net session | 复现 PR CI 失败：net session 在 Server 服务未启动时已提权也返回非零 | 假 whoami /groups 分别输出 High、System、Medium 完整性，net 恒失败 | High 与 System 通过，Medium 以 `[NG]` 失败 | 与预计一致 | Pass | 旧脚本在 High 场景失败（回归） |
+| CIWF-008 | P0 | whoami 自身失败时核验失败 | - | 假 whoami 退出 1 | 步骤以 `[NG]` 失败，不放行 | 与预计一致 | Pass | pipefail 生效 |
+| CIWF-009 | P1 | 脚本不含 net session | - | 读取步骤脚本 | 不含 `net session` | 与预计一致 | Pass | - |

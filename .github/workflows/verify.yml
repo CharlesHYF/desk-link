@@ -143,7 +143,9 @@ jobs:
       - name: 核验 Windows 运行身份已提权
         if: ${{ matrix.os == 'desklink-win' }}
         run: |
-          if ! net session > /dev/null 2>&1; then
+          # 按进程完整性级别判定（High 或 System），不用 net 命令：它依赖 Server 服务，服务未启动时已提权也会失败
+          # 显式调用 System32 的 whoami：Git Bash 自带的 whoami 不支持 /groups，MSYS_NO_PATHCONV 防止 /groups 被转成路径
+          if ! MSYS_NO_PATHCONV=1 "${SYSTEMROOT:-C:/Windows}/System32/whoami.exe" /groups | grep -Eq 'S-1-16-(12288|16384)'; then
             echo "[NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。"
             exit 1
           fi
