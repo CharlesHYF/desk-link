@@ -64,6 +64,10 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	if isCredentialMethod(message.GetAuthMethod()) {
+		service.sessions.MarkPairingRevocable(opened.ID)
+	}
+
 	service.completeConnection(message.GetAuthMethod())
 
 	// 在返回响应前记录已有待配对请求，控制端收到响应后才会启动 Moonlight 配对。
@@ -184,6 +188,11 @@ func (service *sessionService) checkConnectable(clientID string, peerHost string
 	}
 
 	return nil
+}
+
+// isCredentialMethod 判断认证方式是否为临时连接码或固定密码。
+func isCredentialMethod(method desklinkv1.AuthMethod) bool {
+	return method == desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE || method == desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD
 }
 
 // completeConnection 在会话建立后通知凭据校验器，临时码连接据此更换临时码，失败时只记录日志。

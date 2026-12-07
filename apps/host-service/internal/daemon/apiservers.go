@@ -132,7 +132,7 @@ func newProvider(options Options) (*hostinfo.Provider, error) {
 	return provider, nil
 }
 
-// startRemoteAPI 在 tailnet 地址与局域网地址上启动对其他设备开放的接口，局域网接口只有临时连接码与固定密码能通过鉴权。
+// startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口，并交给串流按被控开关与登录状态管理局域网接口，局域网接口只有临时连接码与固定密码能通过鉴权。
 func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, options Options) error {
 	address := options.RemoteAPIAddress
 	dependencies := remoteapi.Dependencies{
@@ -151,7 +151,8 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
 	}
 
-	startLANAPI(ctx, logger, waitGroup, dependencies, options.LANRemoteAPIAddress)
+	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress))
+	stream.reconcileLANAPI(ctx)
 
 	listener, err := node.Listen("tcp", address)
 
@@ -171,49 +172,6 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 	}()
 
 	return nil
-}
-
-// lanAccountVerifier 对局域网来源一律判定为非同账号，因为 WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造。
-type lanAccountVerifier struct{}
-
-// VerifySameAccount 对任何来源返回非同账号。
-func (lanAccountVerifier) VerifySameAccount(_ context.Context, _ string) (tailnet.PeerIdentity, error) {
-	return tailnet.PeerIdentity{}, tailnet.ErrNotSameAccount
-}
-
-// startLANAPI 在局域网地址上提供接口，来源一律按非同账号处理，只有连接码与固定密码或会话令牌能通过鉴权，监听失败只记录告警。
-func startLANAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, dependencies remoteapi.Dependencies, address string) {
-	if address == "" {
-		return
-	}
-
-	dependencies.Verifier = lanAccountVerifier{}
-	handler, err := remoteapi.NewHandler(dependencies)
-
-	if err != nil {
-		logger.Warn("创建局域网接口失败，连接码直连不可用", "error", err)
-
-		return
-	}
-
-	listener, err := net.Listen("tcp", address)
-
-	if err != nil {
-		logger.Warn("监听局域网接口失败，连接码直连不可用", "address", address, "error", err)
-
-		return
-	}
-
-	logger.Info("局域网接口已开始监听", "address", listener.Addr().String())
-	waitGroup.Add(1)
-
-	go func() {
-		defer waitGroup.Done()
-
-		if err := remoteapi.Serve(ctx, listener, handler); err != nil {
-			logger.Error("局域网接口异常退出", "error", err)
-		}
-	}()
 }
 
 // startLocalAPI 在本机回环地址上启动界面使用的接口，并写入发现文件，退出时关闭连接服务并删除发现文件。

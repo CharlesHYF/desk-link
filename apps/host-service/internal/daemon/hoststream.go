@@ -113,6 +113,7 @@ type hostStream struct {
 	isRunning  bool
 	forwarding io.Closer
 	lanForward io.Closer
+	lanAPI     *lanAPIServer
 }
 
 var _ remoteapi.CertificateSource = (*hostStream)(nil)
@@ -200,13 +201,20 @@ func (stream *hostStream) BindRemoteControl(source RemoteControlSource) {
 	stream.mutex.Unlock()
 }
 
-// WatchRemoteControl 在被控开关变化时重新判定转发的启停，阻塞到 ctx 取消，没有绑定开关来源时直接返回。
+// BindLANAPI 绑定局域网接口，其监听的启停按被控开关与登录状态判定，传入 nil 表示没有局域网接口。
+func (stream *hostStream) BindLANAPI(server *lanAPIServer) {
+	stream.mutex.Lock()
+	stream.lanAPI = server
+	stream.mutex.Unlock()
+}
+
+// WatchRemoteControl 在被控开关变化时重新判定转发与局域网接口的启停，阻塞到 ctx 取消，没有绑定开关来源时直接返回。
 func (stream *hostStream) WatchRemoteControl(ctx context.Context) {
 	stream.mutex.Lock()
 	source := stream.remoteControl
 	stream.mutex.Unlock()
 
-	if source == nil || !stream.isEnabled() {
+	if source == nil {
 		return
 	}
 
@@ -248,12 +256,55 @@ func (stream *hostStream) clearStalePairings() {
 	}
 }
 
-// reconcileForwarding 按被控开关与 tailnet 登录状态启停局域网转发与 tailnet 转发，Sunshine 没有运行时不做任何事。
-// 开关关闭时两种转发都关闭，不在任何网卡上监听 Sunshine 标准端口。
+// reconcileForwarding 按被控开关与 tailnet 登录状态启停局域网接口、局域网转发与 tailnet 转发。
+// 开关关闭时全部关闭，不在任何网卡上监听接口端口与 Sunshine 标准端口。
 func (stream *hostStream) reconcileForwarding(ctx context.Context) {
 	stream.reconcileMutex.Lock()
 	defer stream.reconcileMutex.Unlock()
 
+	stream.reconcileLANAPILocked(ctx)
+	stream.reconcileSunshineForwardingLocked(ctx)
+}
+
+// reconcileLANAPI 按被控开关与 tailnet 登录状态启停局域网接口。
+func (stream *hostStream) reconcileLANAPI(ctx context.Context) {
+	stream.reconcileMutex.Lock()
+	defer stream.reconcileMutex.Unlock()
+
+	stream.reconcileLANAPILocked(ctx)
+}
+
+// reconcileLANAPILocked 判定局域网接口是否监听，判定规则与局域网转发一致，调用方须持有 reconcileMutex。
+func (stream *hostStream) reconcileLANAPILocked(ctx context.Context) {
+	stream.mutex.Lock()
+	server := stream.lanAPI
+	stream.mutex.Unlock()
+
+	if server == nil {
+		return
+	}
+
+	if !stream.isRemoteControlAllowed() {
+		server.Stop()
+
+		return
+	}
+
+	status, hasStatus := stream.queryTailnetStatus(ctx)
+
+	if !hasStatus {
+		return
+	}
+
+	if shouldForwardOnLAN(status, stream.node != nil, stream.options.IsLANForwardingEnabled) {
+		server.Start(ctx)
+	} else if isLoggedIn(status, stream.node != nil) {
+		server.Stop()
+	}
+}
+
+// reconcileSunshineForwardingLocked 按被控开关与登录状态启停局域网转发与 tailnet 转发，Sunshine 没有运行时不做任何事。
+func (stream *hostStream) reconcileSunshineForwardingLocked(ctx context.Context) {
 	stream.mutex.Lock()
 	isRunning := stream.isRunning
 	actualSet := stream.actualSet
@@ -359,6 +410,17 @@ func (stream *hostStream) stopLANForwarding() {
 	}
 
 	stream.logger.Info("被控端局域网端口转发已停止")
+}
+
+// stopLANAPI 关闭局域网接口监听，没有绑定或没有监听时不做任何事。
+func (stream *hostStream) stopLANAPI() {
+	stream.mutex.Lock()
+	server := stream.lanAPI
+	stream.mutex.Unlock()
+
+	if server != nil {
+		server.Stop()
+	}
 }
 
 // stopForwarding 关闭 tailnet 转发，没有转发时不做任何事。
@@ -476,8 +538,8 @@ func findIPv4Address(status tailnet.NodeStatus) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
-// HandleSessionEnd 在会话结束后请求 Sunshine 关闭串流并取消该控制端的配对，失败只记录日志。
-// 取消配对后控制端必须重新经 RequestSession 校验才能再次串流。
+// HandleSessionEnd 在会话结束后请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该控制端的配对，失败只记录日志。
+// 同账号会话保留配对，连接码会话取消配对后必须重新经 RequestSession 校验并配对才能再次串流。
 func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 	client, err := stream.newSunshineClient()
 
@@ -488,7 +550,10 @@ func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 	}
 
 	stream.closeStreaming(client, endedSession)
-	stream.unpairSessionClient(client, endedSession)
+
+	if endedSession.IsPairingRevocable {
+		stream.unpairSessionClient(client, endedSession)
+	}
 }
 
 // closeStreaming 请求 Sunshine 关闭串流，失败只记录日志。
@@ -599,6 +664,7 @@ func (stream *hostStream) Stop() {
 
 	stream.stopForwarding()
 	stream.stopLANForwarding()
+	stream.stopLANAPI()
 
 	if !isRunning || instance == nil {
 		return

@@ -39,6 +39,8 @@ type Session struct {
 	ClientName string
 	// PeerHost 是申请会话时的来源主机，同一设备重连时用它确认身份。
 	PeerHost string
+	// IsPairingRevocable 表示会话由连接码或固定密码建立，结束时应取消该控制端的配对。
+	IsPairingRevocable bool
 }
 
 // Manager 保存当前会话，令牌只存在内存里，服务重启后全部失效。
@@ -141,6 +143,20 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 	manager.lastSeenAt = manager.now()
 
 	return opened, nil
+}
+
+// MarkPairingRevocable 把当前会话标记为结束时取消配对，会话已不是当前会话时返回 false。
+func (manager *Manager) MarkPairingRevocable(sessionID string) bool {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	if manager.current == nil || manager.current.ID != sessionID {
+		return false
+	}
+
+	manager.current.IsPairingRevocable = true
+
+	return true
 }
 
 // CheckOpenable 检查 Open 是否会成功，已有其他设备的会话时返回 ErrSessionActive，不创建会话。

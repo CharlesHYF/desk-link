@@ -230,4 +230,150 @@ describe("连接码状态", () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it("连续多次断线后重连间隔最长 10 秒，不再增长", async () => {
+		vi.useFakeTimers();
+
+		try {
+			sourceCalls.nextWatchResult = "reject";
+
+			const stop = startWatchConnectRequests();
+
+			await vi.advanceTimersByTimeAsync(0);
+			expect(sourceCalls.watchCount).toBe(1);
+
+			await vi.advanceTimersByTimeAsync(1999);
+			expect(sourceCalls.watchCount).toBe(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sourceCalls.watchCount).toBe(2);
+
+			await vi.advanceTimersByTimeAsync(4000);
+			expect(sourceCalls.watchCount).toBe(3);
+
+			await vi.advanceTimersByTimeAsync(8000);
+			expect(sourceCalls.watchCount).toBe(4);
+
+			await vi.advanceTimersByTimeAsync(9999);
+			expect(sourceCalls.watchCount).toBe(4);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sourceCalls.watchCount).toBe(5);
+
+			await vi.advanceTimersByTimeAsync(10000);
+			expect(sourceCalls.watchCount).toBe(6);
+
+			await vi.advanceTimersByTimeAsync(10000);
+			expect(sourceCalls.watchCount).toBe(7);
+
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("订阅恢复后退避间隔回到 1 秒，再次断线时重新累计", async () => {
+		vi.useFakeTimers();
+
+		try {
+			sourceCalls.nextWatchResult = "reject";
+
+			const stop = startWatchConnectRequests();
+
+			await vi.advanceTimersByTimeAsync(0);
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(sourceCalls.watchCount).toBe(2);
+
+			sourceCalls.nextWatchResult = "resolve";
+			await vi.advanceTimersByTimeAsync(4000);
+			expect(sourceCalls.watchCount).toBe(3);
+
+			await vi.advanceTimersByTimeAsync(999);
+			expect(sourceCalls.watchCount).toBe(3);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sourceCalls.watchCount).toBe(4);
+
+			sourceCalls.nextWatchResult = "hang";
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(sourceCalls.watchCount).toBe(5);
+
+			sourceCalls.handler?.(pendingRequest);
+			expect(connectRequestState.pending?.requestId).toBe("req-1");
+
+			sourceCalls.nextWatchResult = "reject";
+			sourceCalls.endWatch?.();
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(sourceCalls.watchCount).toBe(6);
+
+			await vi.advanceTimersByTimeAsync(1999);
+			expect(sourceCalls.watchCount).toBe(6);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sourceCalls.watchCount).toBe(7);
+
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("重连期间到来的请求在重连后由服务重新推送并弹出确认", async () => {
+		vi.useFakeTimers();
+
+		try {
+			const stop = startWatchConnectRequests();
+
+			await vi.advanceTimersByTimeAsync(0);
+			expect(sourceCalls.watchCount).toBe(1);
+
+			sourceCalls.endWatch?.();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(connectRequestState.pending).toBeNull();
+
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(sourceCalls.watchCount).toBe(2);
+
+			sourceCalls.handler?.(pendingRequest);
+			expect(connectRequestState.pending?.requestId).toBe("req-1");
+
+			await respondConnectRequest(true);
+
+			expect(sourceCalls.responses).toEqual([{ requestId: "req-1", isAllowed: true }]);
+			expect(connectRequestState.pending).toBeNull();
+
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("重连期间已超时结束的请求不会再弹出确认", async () => {
+		vi.useFakeTimers();
+
+		try {
+			const stop = startWatchConnectRequests();
+
+			await vi.advanceTimersByTimeAsync(0);
+			sourceCalls.handler?.(pendingRequest);
+			expect(connectRequestState.pending?.requestId).toBe("req-1");
+
+			sourceCalls.endWatch?.();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(connectRequestState.pending).toBeNull();
+
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(sourceCalls.watchCount).toBe(2);
+
+			sourceCalls.handler?.({
+				...pendingRequest,
+				isResolved: true,
+			});
+			expect(connectRequestState.pending).toBeNull();
+
+			await respondConnectRequest(true);
+
+			expect(sourceCalls.responses).toEqual([]);
+
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

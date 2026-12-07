@@ -586,3 +586,112 @@ func TestPasswordHashIsArgon2idAndSalted(t *testing.T) {
 	assert.False(t, verifyPassword(validPassword, "garbage"))
 	assert.False(t, verifyPassword(validPassword, "$argon2i$v=19$m=1,t=1,p=1$AAAA$AAAA"))
 }
+
+// waitPending 轮询等待管理器出现等待中的确认请求。
+func waitPending(t *testing.T, manager *Manager) {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		manager.mu.Lock()
+		defer manager.mu.Unlock()
+
+		return manager.pending != nil
+	}, 2*time.Second, time.Millisecond)
+}
+
+func TestRequestArrivingWithoutSubscriberIsDeliveredToLaterSubscriber(t *testing.T) {
+	manager, _ := newTestManager(t, Options{})
+	code := manager.GetInfo().TemporaryCode
+	result := make(chan error, 1)
+
+	go func() {
+		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+	}()
+
+	waitPending(t, manager)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	events := manager.WatchRequests(ctx)
+	requested := <-events
+
+	assert.False(t, requested.IsResolved)
+	assert.Equal(t, "192.168.1.20", requested.SourceHost)
+	require.NoError(t, manager.RespondRequest(requested.RequestID, true))
+	require.NoError(t, <-result)
+}
+
+func TestRequestArrivingBetweenSubscriptionsIsResentAndTimesOutAsDenied(t *testing.T) {
+	manager, _ := newTestManager(t, Options{ConfirmTimeout: 300 * time.Millisecond})
+	firstContext, cancelFirst := context.WithCancel(context.Background())
+	firstEvents := manager.WatchRequests(firstContext)
+
+	cancelFirst()
+
+	for range firstEvents {
+	}
+
+	code := manager.GetInfo().TemporaryCode
+	result := make(chan error, 1)
+
+	go func() {
+		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+	}()
+
+	waitPending(t, manager)
+
+	secondContext, cancelSecond := context.WithCancel(context.Background())
+	defer cancelSecond()
+
+	secondEvents := manager.WatchRequests(secondContext)
+	requested := <-secondEvents
+
+	assert.False(t, requested.IsResolved)
+	require.ErrorIs(t, <-result, remoteapi.ErrConnectTimeout)
+
+	resolved := <-secondEvents
+
+	assert.True(t, resolved.IsResolved)
+	assert.Equal(t, requested.RequestID, resolved.RequestID)
+	assert.Equal(t, code, manager.GetInfo().TemporaryCode)
+}
+
+func TestRepeatedResubscribeKeepsSinglePendingRequestAndRemovesSubscribers(t *testing.T) {
+	manager, _ := newTestManager(t, Options{})
+	code := manager.GetInfo().TemporaryCode
+	result := make(chan error, 1)
+
+	go func() {
+		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+	}()
+
+	waitPending(t, manager)
+
+	var lastRequestID string
+
+	for attempt := 0; attempt < 5; attempt++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		events := manager.WatchRequests(ctx)
+		requested := <-events
+
+		if lastRequestID != "" {
+			assert.Equal(t, lastRequestID, requested.RequestID, "每次重新订阅都收到同一个等待中的请求")
+		}
+
+		lastRequestID = requested.RequestID
+
+		cancel()
+
+		for range events {
+		}
+	}
+
+	manager.mu.Lock()
+	subscriberCount := len(manager.subscribers)
+	manager.mu.Unlock()
+
+	assert.Equal(t, 0, subscriberCount, "断开的订阅都已移除")
+	require.NoError(t, manager.RespondRequest(lastRequestID, true))
+	require.NoError(t, <-result)
+}

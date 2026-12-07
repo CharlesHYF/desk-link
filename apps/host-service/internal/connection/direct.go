@@ -93,7 +93,7 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 	}
 
 	loopback := service.pickLoopback(peer)
-	record := service.store.getRecord(deviceID)
+	record := service.resetPairing(deviceID)
 	forward, err := loopback.Open(deviceID, peer, record.LoopbackBase)
 
 	if err != nil {
@@ -124,6 +124,23 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 		DeviceName:             deviceID,
 		CertificateFingerprint: sessionResponse.GetCertificateFingerprint(),
 	}), nil
+}
+
+// resetPairing 清除设备的已配对标记并返回最新记录，连接码会话结束时被控端会取消配对，每次直连都必须重新配对。
+func (service *Service) resetPairing(deviceID string) deviceRecord {
+	record := service.store.getRecord(deviceID)
+
+	if !record.IsPaired {
+		return record
+	}
+
+	if err := service.store.updateRecord(deviceID, func(stored *deviceRecord) {
+		stored.IsPaired = false
+	}); err != nil {
+		service.logger.Warn("保存配对状态失败", "device_id", deviceID, "error", err)
+	}
+
+	return service.store.getRecord(deviceID)
 }
 
 // requestCodeSession 以连接码或固定密码向被控端申请会话，等待时间覆盖本机确认。

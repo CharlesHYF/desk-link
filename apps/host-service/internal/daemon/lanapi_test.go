@@ -44,6 +44,7 @@ func TestRunServesRequestSessionOnLANAddress(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
 	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
 	_, stop := runUntilLocalAPIReady(t, options)
 	defer stop()
 
@@ -82,6 +83,7 @@ func TestLANAddressRejectsSameAccountSourceWithoutCredential(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
 	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
 	_, stop := runUntilLocalAPIReady(t, options)
 	defer stop()
 
@@ -136,6 +138,7 @@ func TestRunKeepsRunningWhenLANAddressIsOccupied(t *testing.T) {
 
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
 	options.LANRemoteAPIAddress = occupied.Addr().String()
+	options.IsLANForwardingEnabled = true
 	output := &syncBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

@@ -238,3 +238,26 @@ func TestNewServiceDefaultsDirectLoopbackToLoopback(t *testing.T) {
 	require.NoError(t, err)
 	require.Same(t, loopback, service.directLoopback)
 }
+
+func TestConnectByCodeRequiresPairingAgainAfterPreviousSession(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	first, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+	require.False(t, first.GetIsPaired())
+	require.NoError(t, testHarness.pairDevice(testLanAddress))
+
+	_, err = testHarness.service.EndConnection(context.Background(), connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: testLanAddress}))
+
+	require.NoError(t, err)
+
+	second, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "654321")
+
+	require.NoError(t, err)
+	require.False(t, second.GetIsPaired(), "被控端在连接码会话结束后取消配对，再次直连必须重新配对")
+	require.Regexp(t, fourDigitPattern, second.GetPairingPin())
+	require.NoError(t, testHarness.pairDevice(testLanAddress))
+	require.Equal(t, 2, testHarness.recorder.count("remote-pair"))
+}

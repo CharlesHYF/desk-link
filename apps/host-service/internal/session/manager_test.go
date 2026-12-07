@@ -453,3 +453,32 @@ func TestRunExpiryCheckReturnsImmediatelyForNonPositiveInterval(t *testing.T) {
 		t.Fatal("interval 为 0 时应立即返回")
 	}
 }
+
+func TestMarkPairingRevocableIsPassedToEndHandler(t *testing.T) {
+	manager, _ := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.False(t, opened.IsPairingRevocable)
+	require.True(t, manager.MarkPairingRevocable(opened.ID))
+	require.NoError(t, manager.End(opened.ID))
+
+	ended := recorder.getSessions()
+
+	require.Len(t, ended, 1)
+	assert.True(t, ended[0].IsPairingRevocable)
+}
+
+func TestMarkPairingRevocableRejectsUnknownSession(t *testing.T) {
+	manager, _ := newClockedManager()
+
+	assert.False(t, manager.MarkPairingRevocable("missing"))
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	assert.False(t, manager.MarkPairingRevocable("other-id"))
+	assert.False(t, opened.IsPairingRevocable)
+}

@@ -73,3 +73,10 @@
 | CC-067 | P0 | DeskService 直连事件 | 假 ConnectionService | ConnectByCode 码与密码、非法参数、凭据被拒 | 请求方式正确，成功事件以 IP 为设备 ID，非法参数返回错误，失败事件 reason 为 credential-rejected | 与预计一致 | Pass | TestConnectByCodeSendsCodeRequestAndEmitsSuccess 等 |
 | CC-068 | P0 | 前端连接码页调用真实接口 | 假数据源 | 提交合法与不合法输入、成功、失败、忽略其他设备结果、固定密码 | 调用 connectByCode；成功进入 /stream/<IP>；失败显示被控端文案且不跳转 | 与预计一致 | Pass | tests/views/connectCode.test.ts |
 | CC-069 | P0 | 前端直连动作与串流页设备 | 假数据源 | connectByCode 成功、抛错、重试 | 状态进入连接中，记录以 IP 为 ID 的设备，抛错时先写文案再置失败，重试不按 IP 走设备连接 | 与预计一致 | Pass | tests/store/connectByCode.test.ts |
+| CC-070 | P0 | 无订阅者时到来的确认请求在订阅后送达 | 开启确认，订阅者尚未连接 | 先发起连接，再订阅，响应允许 | 订阅者收到同一个等待中的请求，响应后连接通过 | 与预计一致 | Pass | TestRequestArrivingWithoutSubscriberIsDeliveredToLaterSubscriber |
+| CC-071 | P0 | 订阅断开期间到来的确认请求按 30 秒超时拒绝 | 确认超时缩短为 300 毫秒，订阅已断开 | 发起连接，重新订阅，不响应 | 新订阅者收到请求，随后收到结束事件，连接返回确认超时，临时码保持不变 | 与预计一致 | Pass | TestRequestArrivingBetweenSubscriptionsIsResentAndTimesOutAsDenied |
+| CC-072 | P1 | 反复重新订阅不累积订阅者 | 有一个等待中的请求 | 订阅并断开 5 次，再响应允许 | 每次收到同一请求，断开的订阅全部移除，连接通过 | 与预计一致 | Pass | TestRepeatedResubscribeKeepsSinglePendingRequestAndRemovesSubscribers |
+| CC-073 | P0 | 前端订阅连续断线后退避封顶 | 假数据源持续失败 | 连续失败 7 次 | 间隔依次为 2、4、8、10、10、10 秒，不再增长 | 与预计一致 | Pass | tests/store/connectCode.test.ts 连续多次断线后重连间隔最长 10 秒 |
+| CC-074 | P0 | 前端订阅恢复后退避复位 | 先失败后恢复再失败 | 失败两次、订阅正常结束、再次失败 | 恢复后间隔回到 1 秒，再次失败重新从 2 秒累计，弹窗状态与断线一致 | 与预计一致 | Pass | tests/store/connectCode.test.ts 订阅恢复后退避间隔回到 1 秒 |
+| CC-075 | P0 | 前端重连期间请求不丢失 | 假数据源 | 断线清除弹窗，重连后服务重新推送请求，再响应 | 重连后弹出同一请求，响应提交到服务，弹窗关闭 | 与预计一致 | Pass | tests/store/connectCode.test.ts 重连期间到来的请求在重连后由服务重新推送并弹出确认 |
+| CC-076 | P1 | 前端重连后收到已结束的请求 | 断线前有等待中的请求 | 断线，重连后收到同一请求的结束事件，再响应 | 不弹出确认，响应不提交 | 与预计一致 | Pass | tests/store/connectCode.test.ts 重连期间已超时结束的请求不会再弹出确认 |
