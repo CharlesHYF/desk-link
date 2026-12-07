@@ -1,0 +1,73 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "3143c7731f7fa4315c458dda8d55771672e57aed",
+ "base_sha": "3c8acecf53c219f7d2722c5cf184cca2d662f09f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a4bb9e70-bb1f-4b4d-8721-99d67f082699",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T6:3143c7731f7f",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d1d8d3e642e4d2b16fbc2b9fcded619b83a2b658a836139caefd930cf2f5111d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-843990631/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 3c8acecf53c219f7d2722c5cf184cca2d662f09f..3143c7731f7fa4315c458dda8d55771672e57aed",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "93846456ecebe01cd27406a1ddee1d695f1241484c9a7be7d21f70220431ed96",
+   "output_tail": " docs/decisions.md                     |  13 ++++++\n docs/diagrams/stream-quality.drawio   |  55 +++++++++++++++++++++++++\n docs/diagrams/stream-quality.png      | Bin 0 -> 686416 bytes\n docs/modules/README.md                |   6 +--\n docs/modules/desktop/quality.md       |  52 ++++++++++++++++++++++++\n docs/modules/host-service/hostinfo.md |  74 ++++++++++++++++++++++++++++++++++\n docs/notes.md                         |  10 +++++\n 8 files changed, 211 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59cc57f11017e680b8c4320320ffa4736cb9e6a4516f0a35f47875163b26ed3a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3387762269/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/ -run 'Modules|Decisions' -v -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ff772eae77eb8e0e9010c9bd30d71101f52a22de12caa4e5dbcc9c2b650485ac",
+   "output_tail": "=== RUN   TestModulesReadmeDirectoryAppearsOnce\n--- PASS: TestModulesReadmeDirectoryAppearsOnce (0.00s)\n=== RUN   TestModulesReadmeDesktopLineListsModules\n--- PASS: TestModulesReadmeDesktopLineListsModules (0.00s)\n=== RUN   TestModulesReadmeHostServiceLineListsModules\n--- PASS: TestModulesReadmeHostServiceLineListsModules (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.550s"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0, 'verify_probe'); import test_probe_verify as probe\nfor name in sorted(dir(probe)):\n    if name.startswith('test_'):\n        getattr(probe, name)(); print('PASS', name)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bce1c4b69ac036fe04f0415ec5b1bb2c01612d47df1d6d04a2e927c1e82e53a4",
+   "output_tail": "PASS test_diagram_files_and_readme_reference\nPASS test_drawio_edges_reference_existing_cells\nPASS test_notes_pending_items_added\nPASS test_notes_research_ids_are_continuous"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/quality.md",
+   "line": 101,
+   "description": "The text says the diagram follows the order `Compute` calls things, but it does not. In the diagram, the relay override comes after the box labelled \"生效选择: 档位取预设，custom 逐项降级\" (lines 129-131). In the code, `Compute` checks `IsRelay` before any selection step: when relaying it calls `buildRelaySelection` directly and never calls `resolveSelection`, so the effective-selection step does not run at all. A reader could wrongly think that under relay the custom item-by-item downgrade runs first and is then overridden. Fix: draw the relay check as a branch before 生效选择, or remove the claim that the order matches `Compute`.",
+   "evidence": "apps/desktop/internal/quality/quality.go:176-182 has `if input.IsRelay { selection = buildRelaySelection(presets) } else { ... resolveSelection(...) }`. In the diagram, the box at quality.md:128 is followed by the 非中继 / IsRelay 为 true split at line 131."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/stream-quality.drawio",
+   "line": 69,
+   "description": "The relay-monitor box (RelayMonitor 每 2 秒读链路) has an outgoing Restream edge but no incoming edge. The diagram does not show that it reads the link type from LocalService.ListPeerLinks, so the trigger for downgrading has no visible source. The behaviour itself is correct: relay.go:27 sets relayPollInterval = 2 * time.Second. Fix: add an edge from peer-links to relay-monitor.",
+   "evidence": "Only e-downgrade uses source=relay-monitor; no edge in the drawio file has target=relay-monitor. A visual check of the PNG agrees with the drawio file."
+  }
+ ],
+ "created_at": "2026-12-07T16:10:01Z"
+}
