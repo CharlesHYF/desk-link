@@ -18,6 +18,8 @@ apps/desktop/
   internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
   internal/connector/     四步连接流程、失败文案与会话结束清理
   internal/deskservice/   Wails 服务 DeskService，转交本机服务数据并推送事件，见 desk-service.md
+  internal/clipboard/     本机剪贴板读写与同步 Agent，见 clipboard.md
+  internal/transfer/      文件扫描、逐个上传与进度计算，见 file-transfer.md
   internal/update/        自动更新的 Wails 服务、本机会话探测与平台安装器选择，见 update.md
   frontend/
     src/
@@ -324,3 +326,6 @@ Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `Con
 
 ## 测试
 单元测试在 `apps/desktop/frontend/tests/`，用例清单见 `test_cases/desktop/unit/frontend_test_cases.md`。
+
+## 剪贴板与文件传输（Go 侧）
+`deskservice` 在 `ServiceStartup` 时后台运行剪贴板 Agent（`internal/clipboard`，`main.go` 注入系统剪贴板实现，当前系统不支持时不启动），文件发送由 `internal/transfer` 完成，两者经 DeskService 的方法与 `desk:clipboard-*`、`desk:transfer-*` 事件暴露给界面，见 `clipboard.md`、`file-transfer.md` 与 `desk-service.md`。主窗口开启 Wails 文件拖放（`EnableFileDrop`），收到 `WindowFilesDropped` 且有活动连接时调用 `HandleFilesDropped` 发送给当前会话设备，没有活动连接时忽略；拖放目标元素需带 `data-file-drop-target` 属性。

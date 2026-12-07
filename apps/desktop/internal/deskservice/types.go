@@ -1,6 +1,6 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -20,6 +20,18 @@ const (
 	EventConnectFinished = "desk:connect-finished"
 	// EventSessionEnded 推送会话结束。
 	EventSessionEnded = "desk:session-ended"
+	// EventClipboardState 推送剪贴板同步开关、会话与系统支持状态变化。
+	EventClipboardState = "desk:clipboard-state"
+	// EventClipboardSynced 推送一次剪贴板内容已同步。
+	EventClipboardSynced = "desk:clipboard-synced"
+	// EventClipboardSkipped 推送一次因超过大小上限而未同步的剪贴板内容。
+	EventClipboardSkipped = "desk:clipboard-skipped"
+	// EventTransferStarted 推送一批文件通过预检并开始传输。
+	EventTransferStarted = "desk:transfer-started"
+	// EventTransferProgress 推送单个文件的传输进度与状态。
+	EventTransferProgress = "desk:transfer-progress"
+	// EventTransferFinished 推送整批文件的传输结果。
+	EventTransferFinished = "desk:transfer-finished"
 )
 
 const (
@@ -125,6 +137,70 @@ type ConnectFinishedEvent struct {
 type SessionEndedEvent struct {
 	DeviceID     string `json:"deviceId"`
 	ErrorMessage string `json:"errorMessage"`
+}
+
+// ClipboardStateResponse 是剪贴板同步的开关、会话与系统支持状态。
+type ClipboardStateResponse struct {
+	IsEnabled       bool `json:"isEnabled"`
+	IsSessionActive bool `json:"isSessionActive"`
+	IsSupported     bool `json:"isSupported"`
+}
+
+// ClipboardStateEvent 是 desk:clipboard-state 事件载荷。
+type ClipboardStateEvent struct {
+	IsEnabled       bool `json:"isEnabled"`
+	IsSessionActive bool `json:"isSessionActive"`
+	IsSupported     bool `json:"isSupported"`
+}
+
+// ClipboardSyncedEvent 是 desk:clipboard-synced 事件载荷，direction 为 incoming 或 outgoing，contentType 为 text 或 image。
+type ClipboardSyncedEvent struct {
+	Direction   string `json:"direction"`
+	ContentType string `json:"contentType"`
+	SizeBytes   int64  `json:"sizeBytes"`
+}
+
+// ClipboardSkippedEvent 是 desk:clipboard-skipped 事件载荷。
+type ClipboardSkippedEvent struct {
+	ContentType string `json:"contentType"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	Message     string `json:"message"`
+}
+
+// TransferFileEvent 是批次中一个文件的描述。
+type TransferFileEvent struct {
+	FileID       string `json:"fileId"`
+	Name         string `json:"name"`
+	RelativePath string `json:"relativePath"`
+	SizeBytes    int64  `json:"sizeBytes"`
+}
+
+// TransferStartedEvent 是 desk:transfer-started 事件载荷。
+type TransferStartedEvent struct {
+	TransferID string              `json:"transferId"`
+	DeviceID   string              `json:"deviceId"`
+	Files      []TransferFileEvent `json:"files"`
+}
+
+// TransferProgressEvent 是 desk:transfer-progress 事件载荷，remainingSeconds 为 -1 表示无法估算，status 为 running、done、failed 或 cancelled。
+type TransferProgressEvent struct {
+	TransferID       string `json:"transferId"`
+	FileID           string `json:"fileId"`
+	SentBytes        int64  `json:"sentBytes"`
+	SizeBytes        int64  `json:"sizeBytes"`
+	BytesPerSecond   int64  `json:"bytesPerSecond"`
+	RemainingSeconds int64  `json:"remainingSeconds"`
+	Status           string `json:"status"`
+	Message          string `json:"message"`
+}
+
+// TransferFinishedEvent 是 desk:transfer-finished 事件载荷，status 为 done、cancelled、failed 或 rejected。
+type TransferFinishedEvent struct {
+	TransferID  string `json:"transferId"`
+	Status      string `json:"status"`
+	Message     string `json:"message"`
+	FileCount   int    `json:"fileCount"`
+	FailedCount int    `json:"failedCount"`
 }
 
 // convertNodeState 把接口的节点状态转换为界面取值。

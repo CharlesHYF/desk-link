@@ -1,12 +1,13 @@
 // DeskService 的测试替身与登录、退出、权限设置等方法的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -346,6 +347,9 @@ type fixture struct {
 	local          *fakeLocal
 	connection     *fakeConnection
 	runner         *fakeRunner
+	transfer       *fakeTransfer
+	dialogs        *fakeDialogs
+	homeDir        string
 	mutex          sync.Mutex
 	discoveryReads int
 	discoveryError error
@@ -357,15 +361,25 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 
+	return newFixtureWithOptions(t, nil)
+}
+
+// newFixtureWithOptions 在默认假依赖之上允许测试调整 Options，例如注入剪贴板。
+func newFixtureWithOptions(t *testing.T, adjust func(options *Options)) *fixture {
+	t.Helper()
+
 	fix := &fixture{
 		emitter:    &fakeEmitter{},
 		browser:    &fakeBrowser{},
 		local:      &fakeLocal{},
 		connection: &fakeConnection{},
 		runner:     &fakeRunner{},
+		transfer:   &fakeTransfer{},
+		dialogs:    &fakeDialogs{},
+		homeDir:    t.TempDir(),
 	}
 
-	fix.service = NewDeskService(Options{
+	options := Options{
 		Emitter: fix.emitter,
 		Browser: fix.browser,
 		ReadDiscovery: func() (localapi.Discovery, error) {
@@ -381,7 +395,7 @@ func newFixture(t *testing.T) *fixture {
 			return localapi.Discovery{Address: "127.0.0.1:1", Token: "token"}, nil
 		},
 		NewClients: func(discovery localapi.Discovery) Clients {
-			return Clients{Local: fix.local, Connection: fix.connection}
+			return Clients{Local: fix.local, Connection: fix.connection, Transfer: fix.transfer}
 		},
 		NewRunner: func() (connector.MoonlightRunner, error) {
 			fix.mutex.Lock()
@@ -402,8 +416,19 @@ func newFixture(t *testing.T) *fixture {
 
 			return ctx.Err() == nil
 		},
-		GOOS: "darwin",
-	})
+		GOOS:           "darwin",
+		Dialogs:        fix.dialogs,
+		ResolveHomeDir: func() (string, error) { return fix.homeDir, nil },
+		ResolveDownloadsDir: func() (string, error) {
+			return filepath.Join(fix.homeDir, "Downloads"), nil
+		},
+	}
+
+	if adjust != nil {
+		adjust(&options)
+	}
+
+	fix.service = NewDeskService(options)
 
 	t.Cleanup(func() {
 		_ = fix.service.ServiceShutdown()

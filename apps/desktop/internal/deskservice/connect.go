@@ -1,6 +1,6 @@
 // 异步执行设备连接并推送进度、结果与会话结束事件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -12,6 +12,9 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 )
+
+// messageSessionEndedTransfer 是会话结束时中断进行中传输的结束文案。
+const messageSessionEndedTransfer = "会话已结束，传输中断"
 
 // errConnectBusy 表示已有连接正在进行或会话尚未结束。
 var errConnectBusy = errors.New("已有连接正在进行")
@@ -211,6 +214,9 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	})
 
 	waitError := active.Wait()
+
+	service.sender.Interrupt(messageSessionEndedTransfer)
+
 	endedEvent := SessionEndedEvent{DeviceID: deviceID}
 
 	if waitError != nil {

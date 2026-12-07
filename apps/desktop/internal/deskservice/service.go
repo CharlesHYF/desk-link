@@ -1,6 +1,6 @@
 // 桌面界面经 Wails 绑定调用的 DeskService，转交本机 desk-link 服务的账号、设备与权限操作
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package deskservice 在桌面应用 Go 侧持有本地接口令牌，把服务数据与连接流程转交给界面。
 package deskservice
@@ -10,14 +10,17 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"runtime"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/clipboard"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/transfer"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
@@ -40,27 +43,52 @@ type NewRunnerFunc func() (connector.MoonlightRunner, error)
 // SleepFunc 等待 delay 后返回 true，ctx 取消时提前返回 false。
 type SleepFunc func(ctx context.Context, delay time.Duration) bool
 
+// FileDialogs 弹出系统原生的文件与文件夹选择对话框，用户取消时返回空结果。
+type FileDialogs interface {
+	// PickSendPaths 选择待发送的多个文件，isDirectory 为 true 时选择文件夹。
+	PickSendPaths(isDirectory bool) ([]string, error)
+	// PickDirectory 选择一个文件夹。
+	PickDirectory(title string) (string, error)
+}
+
+// ResolveHomeDirFunc 获取当前用户的主目录。
+type ResolveHomeDirFunc func() (string, error)
+
+// ResolveDownloadsDirFunc 获取当前用户的下载文件夹。
+type ResolveDownloadsDirFunc func() (string, error)
+
 // Options 是 DeskService 的可注入依赖，除 Emitter 与 Browser 外都有默认实现。
+// ClipboardAccess 为空表示不启动剪贴板同步，Dialogs 为空时选择对话框方法返回错误。
 type Options struct {
-	Emitter       EventEmitter
-	Browser       BrowserOpener
-	ReadDiscovery ReadDiscoveryFunc
-	NewClients    NewClientsFunc
-	NewRunner     NewRunnerFunc
-	Sleep         SleepFunc
-	Logger        *slog.Logger
-	GOOS          string
+	Emitter         EventEmitter
+	Browser         BrowserOpener
+	ReadDiscovery   ReadDiscoveryFunc
+	NewClients      NewClientsFunc
+	NewRunner       NewRunnerFunc
+	Sleep           SleepFunc
+	Logger          *slog.Logger
+	GOOS            string
+	ClipboardAccess clipboard.Access
+	ClipboardClock  clipboard.Clock
+	Dialogs         FileDialogs
+	ResolveHomeDir  ResolveHomeDirFunc
+
+	ResolveDownloadsDir ResolveDownloadsDirFunc
 }
 
 // DeskService 是暴露给界面的 Wails 服务，Wails 绑定名与方法名是界面的调用契约，不得改名。
 type DeskService struct {
-	emitter   EventEmitter
-	browser   BrowserOpener
-	provider  *clientProvider
-	newRunner NewRunnerFunc
-	sleep     SleepFunc
-	logger    *slog.Logger
-	goos      string
+	emitter      EventEmitter
+	browser      BrowserOpener
+	provider     *clientProvider
+	newRunner    NewRunnerFunc
+	sleep        SleepFunc
+	logger       *slog.Logger
+	goos         string
+	dialogs      FileDialogs
+	downloadsDir ResolveDownloadsDirFunc
+	clipboard    *clipboard.Agent
+	sender       *transfer.Sender
 
 	mutex              sync.Mutex
 	lifecycleCtx       context.Context
@@ -69,6 +97,7 @@ type DeskService struct {
 	lastAuthURL        string
 	isLoginOpenPending bool
 	attempt            *connectAttempt
+	isClipboardRunning bool
 	tasks              sync.WaitGroup
 }
 
@@ -98,9 +127,17 @@ func NewDeskService(options Options) *DeskService {
 		options.GOOS = runtime.GOOS
 	}
 
+	if options.ResolveHomeDir == nil {
+		options.ResolveHomeDir = os.UserHomeDir
+	}
+
+	if options.ResolveDownloadsDir == nil {
+		options.ResolveDownloadsDir = newDownloadsDirResolver(clipboard.GetKnownDownloadsDir, options.ResolveHomeDir)
+	}
+
 	lifecycleCtx, cancelLifecycle := context.WithCancel(context.Background())
 
-	return &DeskService{
+	service := &DeskService{
 		emitter: options.Emitter,
 		browser: options.Browser,
 		provider: &clientProvider{
@@ -111,9 +148,16 @@ func NewDeskService(options Options) *DeskService {
 		sleep:           options.Sleep,
 		logger:          options.Logger,
 		goos:            options.GOOS,
+		dialogs:         options.Dialogs,
+		downloadsDir:    options.ResolveDownloadsDir,
 		lifecycleCtx:    lifecycleCtx,
 		cancelLifecycle: cancelLifecycle,
 	}
+
+	service.sender = service.buildSender()
+	service.clipboard = service.buildClipboardAgent(options)
+
+	return service
 }
 
 // newDefaultRunner 定位 Moonlight 并创建真实启动器。
