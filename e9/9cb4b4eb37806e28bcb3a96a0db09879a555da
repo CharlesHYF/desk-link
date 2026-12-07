@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "e99cb4b4eb37806e28bcb3a96a0db09879a555da",
+ "base_sha": "a5c2ea051f98aaf319ddbf52fbb5c9941a27b705",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:b2a6ccb0-7b05-43ac-86d6-d412af381ea9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T6:e99cb4b4eb37",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "274e459c144ae8e9ed982f09021151f455a533e643dddf1c27dfaabfd6c006c2",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3954828550/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3f01757b67ec0cc3c73cd59e141229518cf60fe0f02449b407a914119ac314bc",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3123703776/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/ -run 'TestDecisions|TestModules' -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "70d129707207a92a0b034a7f34a8c6802cfd959104bef7d1e21e3507daea2340",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.736s"
+  },
+  {
+   "cmd": "git diff --stat a5c2ea051f98aaf319ddbf52fbb5c9941a27b705..e99cb4b4eb37806e28bcb3a96a0db09879a555da",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6a489a75b37aa12ca58c63ed345229d05eb36af9497d1d23cf2a2df6548d3b18",
+   "output_tail": " docs/guides/windows-install.md                     |   6 +-\n docs/modules/core/macdeploy.md                     |  26 ++++\n docs/modules/core/sunshine.md                      |  32 +++++\n docs/modules/host-service/overview.md              |  35 +++++\n docs/modules/installer/setup.md                    |  25 ++++\n docs/notes.md                                      |  10 ++\n .../desktop/manual/same_account_auto_pair.md       |  22 +--\n 16 files changed, 347 insertions(+), 29 deletions(-)"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as probe\nfor name in ['test_windows_service_log_dir_claim_has_code_support','test_notes_pending_item_matches_plist_keepalive']:\n    try:\n        getattr(probe,name)(); print(name,'PASS')\n    except AssertionError as error:\n        print(name,'FAIL',error)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "586ced740ab0143665f0dd0a8204e5b237d97c31af2ce1d946fa5e136b390dbd",
+   "output_tail": "test_windows_service_log_dir_claim_has_code_support FAIL desk-link 日志只写标准错误，Windows 服务模式下 logs 目录没有日志\ntest_notes_pending_item_matches_plist_keepalive FAIL notes.md 待实测条目与 plist 生成代码矛盾"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/desktop/manual/same_account_auto_pair.md",
+   "line": 14,
+   "description": "本次改写的手工用例称 Windows 安装版的'服务日志在 C:\\ProgramData\\DeskLink\\logs'，第 18 行又要求'三种方式启动后日志都应依次看到 Sunshine 已启动、tailnet 状态变化、被控端端口转发已启动'。代码里 desk-link 的日志只写到标准错误（apps/host-service/cmd/desk-link/main.go:32 slog.NewTextHandler(os.Stderr, nil)），host-service 没有任何代码往 logs 目录写文件；作为 SCM 服务运行时，标准错误的输出会被丢弃。安装器只创建了空的 logs 目录（apps/installer/internal/setup/steps.go:361）。按这份用例在 Windows 安装版上测，测试者找不到任何 desk-link 日志，关键的检查点无法执行。这个说法没有代码依据，违反'证据驱动'红线；改动前的用例写的是终端标准错误，与当时的代码一致。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_windows_service_log_dir_claim_has_code_support 失败：'desk-link 日志只写标准错误，Windows 服务模式下 logs 目录没有日志'；grep -rn 'slog.New\\|os.OpenFile\\|log.SetOutput' apps/host-service 只命中 main.go:32 的 os.Stderr 与若干 DiscardHandler"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 177,
+   "description": "子任务要求汇总 T2/T4 的查证结论，但 notes.md 的'待实测（T1 core/sunshine 服务模式）'里仍写着'当前 sunshine plist 的 KeepAlive 为 true，kill SIGTERM 后会被拉起，与手动启动模型冲突，需部署侧改 plist'。实际 T2 已把 BuildSunshinePlist 改为 RunAtLoad/KeepAlive=false（packages/core/macdeploy/plist.go:43-50 调用 writeDaemonEntries(..., false)）。这一条和第 27 条决策以及新增的 ASCII 图、drawio 图互相矛盾，T6 没有把它标注为已解决或作废。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_notes_pending_item_matches_plist_keepalive 失败：'notes.md 待实测条目与 plist 生成代码矛盾'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 182,
+   "description": "第 27 条决策把'上游 Sunshine.app 已签名公证且依赖 Contents/Frameworks'写成了已确认的事实，但 notes.md:186-197 记录的是：上游 DMG 没有取得，签名与 Gatekeeper 行为也没有验证，只用假 Sunshine.app 测过。决策里的这条理由缺少查证依据，应写成'未确认'并指向 notes.md 的确认方法。",
+   "evidence": "sed -n 175,200p docs/notes.md：'未确认……没有取得 DMG'，'其他未验证项：……codesign --verify --deep --strict 是否通过……本次只用假 Sunshine.app 验证'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 205,
+   "description": "服务模式时序图里，指向 ServiceControl 列的几条箭头末端的 '|' 比列线偏了一列（例如 '------>|                   |'），竖线没有对齐。语义和 Manager.Start/startService/waitServiceHealthy 的代码一致（SelectPortSet -> WriteConfig -> stopService -> Start -> 每 200ms 轮询 serverinfo），只是排版问题。",
+   "evidence": "packages/core/sunshine/manager.go:181-191、444-498 与图中顺序一致；肉眼对比图中 ServiceControl 列的竖线位置"
+  }
+ ],
+ "created_at": "2026-12-07T01:42:36Z"
+}
