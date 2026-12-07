@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "4250fd7ebb027e201b3d740a88a726c403e8735a",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:ea5e8eb7-e0ff-42e8-b50f-4676597f1e0c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:connect-code:C1:f8776a6c3527",
+   "coder:connect-code:P1:2213c7571ad7",
+   "coder:connect-code:P2:da57ad2d129b",
+   "coder:connect-code:P3:0a1094b35f6e",
+   "coder:connect-code:P4:8e8e8eaf453d",
+   "coder:connect-code:P5:0823ad5770df",
+   "coder:connect-code:P6:1d7bb68a9747",
+   "coder:connect-code:T1:0708326f3df0"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b98f7eaea968764b3e2a21943abd0ac4d090456f9c643612dda6d7ec0d8797c1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1214339252/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review12.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review12.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | grep -v \"ld: warning\" | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "862a4f11e9e9a38903f969e80cc1f1e42c0eab298906b924d21178b835d90610",
+   "output_tail": "=== RUN   TestProbeConfirmTimeoutDenyAndCodeRefresh\n--- PASS: TestProbeConfirmTimeoutDenyAndCodeRefresh (0.08s)\n=== RUN   TestProbeFixedPasswordSkipsConfirm\n--- PASS: TestProbeFixedPasswordSkipsConfirm (0.05s)\n=== RUN   TestProbeConcurrentWrongAttemptsCannotExceedLimit\n--- PASS: TestProbeConcurrentWrongAttemptsCannotExceedLimit (0.10s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t0.814s"
+  },
+  {
+   "cmd": "git log 2e04124..4250fd7 --format='%H %an <%ae>%n%b' | grep -iE \"co-authored|claude|anthropic|generated\" | head; git log 2e04124..4250fd7 --format='%an' | sort | uniq -c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1846cf38de45b1580cc4713fe88f566f9f1d84f6dd32ca1637ec3beb96fbaf68",
+   "output_tail": "  28 CharlesHYF"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 104,
+   "description": "PRD 3.5 要求本机页在未登录时显示'检测到的公网 IP'。当前没有实现，只在模块文档里写明要等产品确认能否访问外部服务后再做。这是一个已登记的需求缺口，需要项目负责人确认后排期。",
+   "evidence": "在 apps/ 下 grep '公网|public_ip|publicIp' 只命中提示文案，没有命中检测逻辑；connect-code.md:104 写着'公网 IP 需要访问外部服务，需产品确认是否允许后再做'。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 85,
+   "description": "PRD 477 把'允许局域网连接码连接'列为一项设置，但实现里它是 Options.IsLANForwardingEnabled，硬编码为 true，既没有保存也没有设置界面。结果是已登录 tailnet 的被控端始终在全部网卡上监听 47980 和 Sunshine 标准端口，设备主人无法关闭。",
+   "evidence": "options.go:85 `IsLANForwardingEnabled: true`；在 apps/desktop/frontend 下 grep 'IsLANForwardingEnabled|允许局域网连接码连接' 没有结果；hoststream.go:340,371 直接读取 stream.options.IsLANForwardingEnabled。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/.import-boundaries",
+   "line": 1,
+   "description": "合并提交 0708326 新增了一个 0 字节的 apps/.import-boundaries 文件，与本任务无关，是多余文件。模块边界只在根目录的 .import-boundaries 里登记。",
+   "evidence": "`git log --oneline 2e04124..4250fd7 -- apps/.import-boundaries` 输出 0708326 merge: 合入 main ...；`wc -c apps/.import-boundaries` 输出 0。"
+  }
+ ],
+ "created_at": "2026-12-07T12:12:38Z"
+}
