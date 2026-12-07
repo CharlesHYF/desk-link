@@ -1,0 +1,56 @@
+# CI 自托管 Windows runner 约束（ciworkflow）
+> 模块职责：约束 `.github/workflows/verify.yml` 的 build job 在自托管 Windows runner 上的运行身份、触发范围与提权核验
+> 负责人：Claude Sonnet 5.5
+> 所属应用：packages/core（`ciworkflow` 只含测试，不提供运行时接口）
+> 关联表：无
+> 关联服务：`.github/workflows/verify.yml` build job、`apps/installer/internal/winsys` 的提权用例
+> 需求来源：docs/decisions.md 中 Windows 构建改用自托管 runner 的决定
+
+## 总览
+```ascii
++-----------------+     +----------------------+     +------------------+
+| PR / push 触发  | --> | build (desklink-win) | --> | 提权核验步骤     |
++-----------------+     +----------------------+     +------------------+
+                                                            |
+                                                            | High 或 System
+                                                            v
+                                                     +------------------+
+                                                     | 检出并运行 winsys |
+                                                     +------------------+
+```
+
+## runner 运行身份
+### 功能描述
+自托管 runner 的 Windows 服务必须以管理员或 LocalSystem 身份运行，不得使用默认的 NETWORK SERVICE。
+
+### 原因
+- 安装器的 winsys 测试会创建 Windows 服务、添加防火墙规则并写入 HKLM，这三项都要求管理员权限。
+- NETWORK SERVICE 账户没有上述权限，用例会因权限不足失败，而不是因为代码有问题。
+- build job 设置 `DESKLINK_REQUIRE_ELEVATED=1`，未提权时用例失败而不是跳过，所以身份不对会直接让构建失败。
+
+### 配置要求
+| 项 | 要求 |
+| --- | --- |
+| 服务登录账户 | LocalSystem，或属于本机 Administrators 的账户 |
+| 标签 | `self-hosted`、`desklink-win` |
+| 修改账户后 | 重启 runner 服务，并重跑失败的构建 |
+
+## 提权核验
+### 功能描述
+build job 的第一步用 System32 的 `whoami.exe /groups` 检查进程完整性级别，High（`S-1-16-12288`）或 System（`S-1-16-16384`）通过，其余以 `[NG]` 失败。
+
+### 业务流程
+1. 在检出代码之前执行核验，未提权的机器不会运行 PR 代码。
+2. 不使用 `net session`：它依赖 Server 服务，服务未启动时已提权也会返回非零。
+3. whoami 自身失败时核验同样失败，不放行。
+
+## 触发范围
+- push、workflow_dispatch 与同仓库 PR 使用自托管 runner。
+- 来自 fork 的 PR 回退到 GitHub 托管的 `windows-latest`，不在自托管机器上执行代码。
+
+## 异常与错误码
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 核验步骤输出 `[NG] runner 进程未以管理员或 SYSTEM 身份运行` | runner 服务账户不是管理员或 LocalSystem | 把服务登录账户改为 LocalSystem，重启服务后重跑 |
+| winsys 用例报无权创建服务、防火墙规则或写 HKLM | runner 以 NETWORK SERVICE 运行 | 同上 |
+| `independent-verification` 失败，提示缺少 PR 级独立验证证据 | 验证证据晚于 CI 推送 | 证据推送后重跑该检查 |

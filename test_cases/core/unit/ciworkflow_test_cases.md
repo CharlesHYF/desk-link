@@ -15,3 +15,5 @@
 | CIWF-007 | P0 | 提权核验按完整性级别判定，不依赖 net session | 复现 PR CI 失败：net session 在 Server 服务未启动时已提权也返回非零 | 假 whoami /groups 分别输出 High、System、Medium 完整性，net 恒失败 | High 与 System 通过，Medium 以 `[NG]` 失败 | 与预计一致 | Pass | 旧脚本在 High 场景失败（回归） |
 | CIWF-008 | P0 | whoami 自身失败时核验失败 | - | 假 whoami 退出 1 | 步骤以 `[NG]` 失败，不放行 | 与预计一致 | Pass | pipefail 生效 |
 | CIWF-009 | P1 | 脚本不含 net session | - | 读取步骤脚本 | 不含 `net session` | 与预计一致 | Pass | - |
+| CIWF-010 | P1 | 模块文档写明 runner 必须以管理员或 LocalSystem 运行及原因 | - | 读取 `docs/modules/core/ciworkflow.md` | 含 LocalSystem、NETWORK SERVICE、管理员、HKLM 与 desklink-win | 与预计一致 | Pass | 对应 NETWORK SERVICE 无权创建服务导致 CI 失败 |
+| CIWF-011 | P1 | 提权失败文案与模块文档一致 | - | 对比 build job 与文档中的 `[NG]` 文案 | 两处都含 `runner 进程未以管理员或 SYSTEM 身份运行` | 与预计一致 | Pass | 文案改动时文档同步 |

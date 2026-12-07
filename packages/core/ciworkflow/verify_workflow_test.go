@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	workflowRelativePath = "../../../.github/workflows/verify.yml"
-	selfHostedLabel      = "desklink-win"
-	requireElevatedEnv   = "DESKLINK_REQUIRE_ELEVATED"
+	workflowRelativePath  = "../../../.github/workflows/verify.yml"
+	runnerDocRelativePath = "../../../docs/modules/core/ciworkflow.md"
+	selfHostedLabel       = "desklink-win"
+	requireElevatedEnv    = "DESKLINK_REQUIRE_ELEVATED"
 )
 
 var jobHeaderPattern = regexp.MustCompile(`^  [A-Za-z0-9_-]+:\s*$`)
@@ -109,4 +110,27 @@ func TestElevationCheckRunsBeforeCheckout(t *testing.T) {
 	require.GreaterOrEqual(t, elevationIndex, 0)
 	require.GreaterOrEqual(t, checkoutIndex, 0)
 	assert.Less(t, elevationIndex, checkoutIndex, "提权核验应先于检出，未提权的机器不应执行 PR 代码")
+}
+
+func TestModuleDocStatesRunnerMustBeElevated(t *testing.T) {
+	content, err := os.ReadFile(filepath.FromSlash(runnerDocRelativePath))
+	require.NoError(t, err)
+
+	doc := string(content)
+
+	assert.Contains(t, doc, "LocalSystem")
+	assert.Contains(t, doc, "NETWORK SERVICE")
+	assert.Contains(t, doc, "管理员")
+	assert.Contains(t, doc, "HKLM")
+	assert.Contains(t, doc, selfHostedLabel)
+}
+
+func TestElevationFailureMessageMatchesModuleDoc(t *testing.T) {
+	buildJob := readBuildJob(t)
+
+	content, err := os.ReadFile(filepath.FromSlash(runnerDocRelativePath))
+	require.NoError(t, err)
+
+	assert.Contains(t, buildJob, "runner 进程未以管理员或 SYSTEM 身份运行")
+	assert.Contains(t, string(content), "runner 进程未以管理员或 SYSTEM 身份运行")
 }
