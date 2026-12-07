@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "314428a4a8381fc06005e475e5e5c5bb6376ed45",
+ "base_sha": "0119be7408f2603b54a9748103bb65de1dc97b5a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:be57cb8d-6587-4883-9b76-ff430d524d88",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:P1:314428a4a838",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "74c3dd5ee7cd27fb49933469b190f7ed30259d00a8e4b45e0c4cfe6deb6dd52f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639925674/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 0119be7408f2603b54a9748103bb65de1dc97b5a..314428a4a8381fc06005e475e5e5c5bb6376ed45; git diff 0119be7408f2603b54a9748103bb65de1dc97b5a..314428a4a8381fc06005e475e5e5c5bb6376ed45",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "036bc714349db06cd55166712d37d1d44ffe0ce66f3a4070c911faf10b6522d4",
+   "output_tail": "index 101a83b..1ccfb60 100644\n--- a/test_cases/core/unit/ciworkflow_test_cases.md\n+++ b/test_cases/core/unit/ciworkflow_test_cases.md\n@@ -17,3 +17,4 @@\n | CIWF-009 | P1 | 脚本不含 net session | - | 读取步骤脚本 | 不含 `net session` | 与预计一致 | Pass | - |\n | CIWF-010 | P1 | 模块文档写明 runner 必须以管理员或 LocalSystem 运行及原因 | - | 读取 `docs/modules/core/ciworkflow.md` | 含 LocalSystem、NETWORK SERVICE、管理员、HKLM 与 desklink-win | 与预计一致 | Pass | 对应 NETWORK SERVICE 无权创建服务导致 CI 失败 |\n | CIWF-011 | P1 | 提权失败文案与模块文档一致 | - | 对比 build job 与文档中的 `[NG]` 文案 | 两处都含 `runner 进程未以管理员或 SYSTEM 身份运行` | 与预计一致 | Pass | 文案改动时文档同步 |\n+| CIWF-012 | P0 | 决定与触发范围如实描述 runner 安全边界 | 复现 PR 审查：文档称 fork PR 回退托管 runner 就不会在自托管机器执行外部代码，但守卫在 PR 自带的 workflow 文件中 | 读取 `docs/decisions.md` 第 28 条与 `ciworkflow.md` 触发范围小节，测试文件 `security_boundary_doc_test.go` | 不含已证伪的 \"不在自托管机器上执行代码\" 表述；含私有仓库、Require approval for all outside collaborators、runner 组、不是安全边界、仓库可见性与待项目负责人确认 | 与预计一致 | Pass | 旧文档下失败（回归） |"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci_local_p1.log 2>&1; echo \"exit=$?\"; grep -n \"FAIL\\|\\[NG\\]\\|\\[OK\\]\" /tmp/ci_local_p1.log | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5aaf87873d2bb4d0fcc35f7e47610a5903f769e014d714d65dc4f3d510621473",
+   "output_tail": "exit=0\n22:[OK] 规范校验通过。\n238:[OK] 测试执行完毕(实际执行 6 类)。\n291:[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "cd packages/core && go test ./ciworkflow/ -run 'SecurityBoundary|RealRunnerProtection|FalseClaim' -v -count=1 2>&1 | tail -15",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/ci-windows-vm/_review-P1-verify-1-314428a4 && python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as m\nfor name in sorted(dir(m)):\n    if name.startswith('test_'):\n        try:\n            getattr(m,name)(); print('PASS', name)\n        except AssertionError as e:\n            print('FAIL', name, e)\n\"",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 65,
+   "description": "The third protection option, a runner group that only lets specified repositories and workflows use the runner, does not say the workflow restriction must be pinned to a fixed ref such as verify.yml@refs/heads/main. If the restriction matches only the path, or uses a wildcard ref, a fork PR can edit the file at that same path and still use the runner, so the option gives no protection. If it is pinned to main, pull_request events (ref refs/pull/N/merge) cannot use the runner either, which conflicts with this design's rule that same-repository PRs run on the self-hosted runner. Runner groups also exist only for organizations and enterprises. The remote module path is github.com/CharlesHYF/desk-link; if that is a personal account, this option is not available at all. Suggested fix: state the pinned-ref requirement and the account-type limit, or tell the owner to prefer the first two options. This option comes from the subtask description itself, so it is not counted as blocking.",
+   "evidence": "In verify_probe/test_probe_verify.py, test_runner_group_workflow_restriction_mentions_pinned_ref FAILs because the trigger-scope section mentions no fixed ref or branch. The other 4 probes PASS."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 195,
+   "description": "The 'Require approval for all outside collaborators' option only protects the runner if the approver reads the PR's .github/workflows changes before approving the run. The document does not say this, so the approval step could be treated as a formality.",
+   "evidence": "Read docs/decisions.md:195 and the settings table in ciworkflow.md. Neither mentions that the workflow diff must be reviewed before approving."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/security_boundary_doc_test.go",
+   "line": 50,
+   "description": "assertSecurityBoundaryDescribed and the three Test functions have no comment. readTriggerScopeSection right beside them does. The style is inconsistent, but check.sh does not block it.",
+   "evidence": "make ci-local exit=0, and the spec check reports '[OK] 规范校验通过'"
+  }
+ ],
+ "created_at": "2026-12-07T12:51:45Z"
+}
