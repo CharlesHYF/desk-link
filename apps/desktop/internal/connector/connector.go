@@ -56,7 +56,7 @@ const pairingTimeout = 70 * time.Second
 // endConnectionTimeout 是会话清理调用的时长上限。
 const endConnectionTimeout = 10 * time.Second
 
-// ErrConnectionStopped 表示连接已经被 Stop，不能再重新串流。
+// ErrConnectionStopped 表示连接已经结束（Stop 或 Moonlight 自行退出），不能再重新串流。
 var ErrConnectionStopped = errors.New("连接已结束")
 
 // errPairingDeadline 表示自动配对超过总时长上限。
@@ -168,7 +168,7 @@ type ActiveConnection struct {
 	stateMutex    sync.Mutex
 	process       StreamHandle
 	selection     quality.Selection
-	isStopped     bool
+	isEnded       bool
 	isRestreaming bool
 	restreamDone  chan struct{}
 }
@@ -377,14 +377,14 @@ func (active *ActiveConnection) Selection() quality.Selection {
 }
 
 // Restream 停止当前 Moonlight 进程并以新画质参数重新串流，复用同一回环地址，不重新配对。
-// 重新串流期间 Wait 不返回；新进程启动失败时会话按串流结束处理，返回错误。
+// 重新串流期间 Wait 不返回；新进程启动失败时会话按串流结束处理，连接已结束时返回 ErrConnectionStopped。
 func (active *ActiveConnection) Restream(ctx context.Context, selection quality.Selection) error {
 	active.controlMutex.Lock()
 	defer active.controlMutex.Unlock()
 
 	active.stateMutex.Lock()
 
-	if active.isStopped {
+	if active.isEnded {
 		active.stateMutex.Unlock()
 
 		return ErrConnectionStopped
@@ -435,6 +435,12 @@ func (active *ActiveConnection) Wait() error {
 		isRestreaming := active.isRestreaming
 		done := active.restreamDone
 		isReplaced := active.process != process
+
+		// 与 Restream 共用 stateMutex 标记连接结束，之后的 Restream 不再启动新进程。
+		if !isRestreaming && !isReplaced {
+			active.isEnded = true
+		}
+
 		active.stateMutex.Unlock()
 
 		if isRestreaming {
@@ -457,7 +463,7 @@ func (active *ActiveConnection) Stop() error {
 	defer active.controlMutex.Unlock()
 
 	active.stateMutex.Lock()
-	active.isStopped = true
+	active.isEnded = true
 	process := active.process
 	active.stateMutex.Unlock()
 

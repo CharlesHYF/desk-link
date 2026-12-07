@@ -68,3 +68,4 @@
 | CN-032 | P0 | Restream 新进程启动失败 | 启动器返回错误 | Restream | 返回错误，Wait 返回并调用 EndConnection 一次 | 与预计一致 | Pass | TestRestreamFailureEndsConnection（`connector_test.go`） |
 | CN-033 | P1 | Stop 之后 Restream | 连接已 Stop | Restream | 返回 ErrConnectionStopped | 与预计一致 | Pass | TestRestreamAfterStopReturnsError（`connector_test.go`） |
 | CN-034 | P1 | 启动器不支持追加参数 | 启动器只实现 MoonlightRunner | Connect(WithQuality) | 启动画面阶段失败，错误链含 ErrQualityUnsupported | 与预计一致 | Pass | TestConnectWithQualityFailsWhenRunnerCannotAppendArgs（`connector_test.go`） |
+| CN-035 | P0 | Moonlight 自行退出后 Restream | Moonlight 自行退出且 Wait 已清理会话 | Restream | 返回 ErrConnectionStopped，不启动新进程，不再次调用 EndConnection | 与预计一致 | Pass | TestRestreamAfterMoonlightExitedReturnsError（`connector_test.go`） |

@@ -155,7 +155,7 @@ Connect
 | `Selection() quality.Selection` | 当前串流使用的画质选择 |
 | `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名；显示名优先取 `ConnectDevice` 响应的设备名，没有时取 `requestedName`，二者都为空时为设备 ID |
 
-`Restream` 失败（旧进程已停止而新进程没有启动）时返回错误，`Wait` 随后返回并清理服务端会话；连接已 `Stop` 后调用返回 `ErrConnectionStopped`。`Restream` 与 `Stop` 串行执行。
+`Restream` 失败（旧进程已停止而新进程没有启动）时返回错误，`Wait` 随后返回并清理服务端会话；连接已结束（`Stop`，或 Moonlight 自行退出后 `Wait` 已清理会话）时调用返回 `ErrConnectionStopped`，不再启动新的 Moonlight；中继监视收到该错误时不发送 `quality:relay-downgraded`。`Restream` 与 `Stop` 串行执行。
 
 `EndConnection` 只调用一次，`Wait` 与 `Stop` 同时调用也不会重复。清理使用独立于调用方 ctx 的 10 秒超时，因为会话结束时调用方的 ctx 可能已经取消。
 

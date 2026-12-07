@@ -1189,6 +1189,24 @@ func TestRestreamAfterStopReturnsError(t *testing.T) {
 	assert.ErrorIs(t, active.Restream(context.Background(), selection), ErrConnectionStopped)
 }
 
+func TestRestreamAfterMoonlightExitedReturnsError(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	runner := &fakeRunner{handle: handle}
+	selection := quality.Selection{Preset: quality.PresetSmooth, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 8, Codec: quality.CodecAuto}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(selection, ""))
+	require.NoError(t, err)
+
+	handle.exit()
+	require.NoError(t, active.Wait())
+	require.Equal(t, 1, client.getEndCallCount())
+
+	assert.ErrorIs(t, active.Restream(context.Background(), selection), ErrConnectionStopped)
+	assert.Len(t, runner.streamArgs, 1)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
 func TestConnectWithQualityFailsWhenRunnerCannotAppendArgs(t *testing.T) {
 	client := newPairedClient()
 	runner := &plainRunner{}

@@ -7,6 +7,7 @@ package streaming
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
@@ -250,6 +252,16 @@ func TestWatchRetriesDowngradeAfterRestreamFailure(t *testing.T) {
 
 	fixture.tick(t)
 	fixture.emitter.waitEvent(t)
+}
+
+func TestWatchDoesNotEmitDowngradedWhenConnectionAlreadyEnded(t *testing.T) {
+	fixture := startRelayFixture(t, false, hdSelection(), hdSelection())
+	fixture.session.err = fmt.Errorf("会话已结束: %w", connector.ErrConnectionStopped)
+	fixture.links.setKind(desklinkv1.LinkKind_LINK_KIND_RELAY)
+
+	fixture.tick(t)
+
+	assert.Equal(t, 0, fixture.emitter.countEvents())
 }
 
 func TestWatchSkipsTickWhenLinkQueryFails(t *testing.T) {
