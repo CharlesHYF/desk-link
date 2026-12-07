@@ -183,6 +183,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
 | 被控横幅点击"断开" | 经 `store.endActiveSession` 调用 `DeskService.EndActiveSession` 结束后台会话，调用期间按钮禁用；无论成败都刷新本机状态，横幅以刷新后的 `hasActiveSession` 为准，不乐观隐藏；成功 `toast.success('已断开 <控制端名称> 的远程控制')`，失败 `toast.error('断开失败：<原因>')` |
 | 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后关闭防窥、`toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
+| 串流页画质选项的 `selectedDisplayId` 变化 | 被控端拔掉正在串流的显示器并自动切回主屏时，`toast.info('被控端显示器已断开，已切换到 <显示器名>')`，显示器名按 id 在 `host.displays` 中查找，找不到时用显示器编号；以下情况不提示：选项首次加载（变化前后任一为 `DEFAULT_DISPLAY.id`）、变化前后任一为虚拟防窥显示器 `virtual-privacy`、用户经显示器面板切换期间（由 `changeMonitor` 自己提示 `已切换到 <显示器名>，画质选项已更新`）、设备不存在 |
 
 `refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
 
@@ -215,7 +216,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 界面接入：
 - `DeskQualityPicker`（属性 `deviceId`、`compact`）挂载时订阅事件、登记设备并读取选项，卸载时全部释放；按 `presets` 渲染三档加"自定义"，分辨率、帧率、编码、HDR 按 `isDisabled` 置灰并用提示显示 `reason`，码率滑块范围与步长取 `bitrate`，`bitrate.isHigh` 时显示"码率明显高于推荐值，可能超出网络带宽"，`adjustments` 逐条展示；`isRelay` 或收到降档事件时除流畅外的档位、自定义与全部详情选项不可选并显示"已切换到中继，画质降为流畅"；收到恢复直连事件后显示"恢复为 {原档位}"按钮；`isVirtualDisplay` 时目标显示"虚拟显示器（防窥）"并展开说明；任何选择变更调用保存，码率在松开滑块后保存；读取失败显示错误消息与重试按钮。
 - 设备卡片"更多"菜单（仅在线设备）：显示器对话框列出 `host.displays` 的名称、原生分辨率、最高刷新率、HDR 与主屏，选择调用切换显示器，关闭时释放订阅；画质对话框打开 `DeskQualityPicker`。
-- 串流页会话面板：状态栏显示当前档位与选择摘要，画质面板显示当前显示器，显示器面板列出显示器并点击切换，切换失败在面板显示原因，画质面板嵌入紧凑的 `DeskQualityPicker`。
+- 串流页会话面板：状态栏显示当前档位与选择摘要，画质面板显示当前显示器，显示器面板列出显示器并点击切换，切换失败在面板显示原因，被控端自动切换显示器时提示"被控端显示器已断开，已切换到 <显示器名>"（规则见状态同步表），画质面板嵌入紧凑的 `DeskQualityPicker`。
 - 设置页画质区：默认档位只提供流畅、均衡、高清，显示器标签在多于一块时展开，目标设备下嵌入 `DeskQualityPicker`。
 - `utils/streamQuality.ts` 只保留展示格式化：`formatResolution`、`formatDisplayDetail`、`formatDisplayName`、`formatSelectionSummary`、`buildDisplayOptions`，以及被控端没有返回显示器列表时界面回退使用的 `DEFAULT_DISPLAY`（主屏 `m1`，只用于展示，不参与画质计算）。
 - 串流页与设置页画质区在显示器列表为空时显示 `DEFAULT_DISPLAY`，串流页同步 `prototypeState.qualityMonitorId`；画质事件订阅失败时降级为只读取不接收推送。

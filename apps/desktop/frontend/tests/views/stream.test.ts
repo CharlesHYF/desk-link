@@ -1,7 +1,7 @@
 /**
- * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开与会话结束的提示和跳转
+ * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,18 +9,21 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import { ChUI, toast } from "@/components";
 import DeskQualityPicker from "@/components/DeskQualityPicker/index.vue";
-import { deskData, deskStatus, loadDeskData, prototypeState } from "@/store";
+import { deskData, deskStatus, loadDeskData, prototypeState, qualityState } from "@/store";
 import { buildDeskDevice } from "@/utils/deskDevice";
+import { mockQualityDataSource } from "@/services/modules/mock";
 import { DEFAULT_DISPLAY } from "@/utils/streamQuality";
 import StreamView from "@/views/Stream/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
-import type { DeskDevice } from "@/types";
+import type { DeskDevice, QualityOptionsRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	handlers: {} as Record<string, (payload: unknown) => void>,
 	getLocalStatus: vi.fn(),
 	endConnection: vi.fn(),
+	getQualityOptions: vi.fn(),
+	switchDisplay: vi.fn(),
 }));
 
 vi.mock("@/services", async () => {
@@ -49,10 +52,22 @@ vi.mock("@/services", async () => {
 			onSessionEnded: subscribe("sessionEnded"),
 		},
 		installerDataSource: {},
+		qualityDataSource: {
+			getQualityOptions: fakeSource.getQualityOptions,
+			switchDisplay: fakeSource.switchDisplay,
+			stopWatchingHostInfo: vi.fn().mockResolvedValue(undefined),
+			onQualityOptions: subscribe("qualityOptions"),
+			onRelayDowngraded: subscribe("relayDowngraded"),
+			onDirectRestored: subscribe("directRestored"),
+		},
 	};
 });
 
 const STALE_MONITOR_ID = "stale-monitor";
+
+const PRIMARY_DISPLAY_ID = "display-1";
+
+const SECONDARY_DISPLAY_ID = "display-2";
 
 const RECONNECT_WAIT_MS = 5000;
 
@@ -70,6 +85,22 @@ function buildRealDevice(): DeskDevice {
 		kind: "direct",
 		latencyMs: 12,
 	});
+}
+
+/**
+ * 读取模拟数据源的画质可选项，并指定当前选中的显示器
+ * @param selectedDisplayId 选中的显示器编号
+ */
+async function buildQualityOptions(selectedDisplayId: string): Promise<QualityOptionsRespVO> {
+	const options = await mockQualityDataSource.getQualityOptions({
+		deviceId: "peer-1",
+		displayId: selectedDisplayId,
+		isPrivacyMode: false,
+	});
+
+	options.host.activeDisplayId = selectedDisplayId;
+
+	return options;
 }
 
 /**
@@ -119,6 +150,9 @@ async function mountStream(path: string) {
 beforeEach(async () => {
 	fakeSource.getLocalStatus.mockReset().mockRejectedValue(new Error("未提供本机状态"));
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
+	fakeSource.getQualityOptions.mockReset().mockRejectedValue(new Error("未提供画质选项"));
+	fakeSource.switchDisplay.mockReset().mockRejectedValue(new Error("未提供显示器切换"));
+	qualityState.devices = {};
 	await loadDeskData();
 	prototypeState.qualityHostId = "";
 	prototypeState.qualityMonitorId = STALE_MONITOR_ID;
@@ -380,5 +414,67 @@ describe("串流页断开", () => {
 
 		expect(infoSpy).toHaveBeenCalledWith("与 Peer 的连接已断开");
 		expect(router.currentRoute.value.path).toBe("/devices");
+	});
+});
+
+describe("串流页被控端自动切换显示器", () => {
+	it("推送中 selectedDisplayId 由 A 变为主屏时提示被控端显示器已断开", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		fakeSource.getQualityOptions.mockResolvedValue(await buildQualityOptions(SECONDARY_DISPLAY_ID));
+		const infoSpy = vi.spyOn(toast, "info");
+
+		await mountStream("/stream/peer-1");
+
+		expect(prototypeState.qualityMonitorId).toBe(SECONDARY_DISPLAY_ID);
+
+		infoSpy.mockClear();
+		fakeSource.handlers.qualityOptions(await buildQualityOptions(PRIMARY_DISPLAY_ID));
+		await flushPromises();
+
+		expect(infoSpy).toHaveBeenCalledTimes(1);
+		expect(infoSpy).toHaveBeenCalledWith("被控端显示器已断开，已切换到 主显示器");
+		expect(prototypeState.qualityMonitorId).toBe(PRIMARY_DISPLAY_ID);
+	});
+
+	it("首次加载选项时由默认显示器变为真实显示器不提示", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		fakeSource.getQualityOptions.mockResolvedValue(await buildQualityOptions(PRIMARY_DISPLAY_ID));
+		const infoSpy = vi.spyOn(toast, "info");
+
+		await mountStream("/stream/peer-1");
+
+		expect(prototypeState.qualityMonitorId).toBe(PRIMARY_DISPLAY_ID);
+		expect(infoSpy).not.toHaveBeenCalled();
+	});
+
+	it("用户经 changeMonitor 切换显示器只提示已切换一条，不提示被控端显示器已断开", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		fakeSource.getQualityOptions.mockResolvedValue(await buildQualityOptions(PRIMARY_DISPLAY_ID));
+		fakeSource.switchDisplay.mockResolvedValue(await buildQualityOptions(SECONDARY_DISPLAY_ID));
+		const infoSpy = vi.spyOn(toast, "info");
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find("[data-tool=\"monitor\"]").trigger("click");
+		await flushPromises();
+		infoSpy.mockClear();
+
+		const radios = page.findAll("[data-testid=\"monitor-list\"] input[type=\"radio\"]");
+
+		expect(radios.length).toBe(2);
+
+		await radios[1].trigger("change");
+		await flushPromises();
+
+		expect(fakeSource.switchDisplay).toHaveBeenCalledTimes(1);
+		expect(infoSpy).toHaveBeenCalledTimes(1);
+		expect(infoSpy).toHaveBeenCalledWith("已切换到 副显示器，画质选项已更新");
+		expect(prototypeState.qualityMonitorId).toBe(SECONDARY_DISPLAY_ID);
 	});
 });
