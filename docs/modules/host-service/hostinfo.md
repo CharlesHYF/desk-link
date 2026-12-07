@@ -103,23 +103,29 @@ SwitchDisplay(displayID)
 | --- | --- | --- |
 | `ErrDisplayNotFound` | ID 不在当前列表 | `SwitchDisplay` 映射为 `NotFound`，`RequestSession` 映射为 `InvalidArgument` |
 | `ErrPrivacyModeUnimplemented` | 调用 `SetPrivacyMode` | 映射为 `Unimplemented`，行为与未接入操作器时一致 |
-| `ErrOutputNameUnsupported` | 显示器 ID 不是当前系统 Sunshine 接受的格式（Windows 的 GDI 名称、macOS 的非数字） | 不改写 Sunshine 配置，当前显示器保持不变，映射为 `Unavailable` |
+| `ErrOutputNameUnsupported` | 显示器无法转换为当前系统 Sunshine 接受的格式（Windows 没有生成设备 ID、macOS 的 ID 非数字） | 不改写 Sunshine 配置，当前显示器保持不变，映射为 `Unavailable` |
 | Sunshine 未创建 | `daemon` 的 `streamOutputController` 取不到实例 | 返回 `errSunshineNotRunning`，映射为 `Unavailable` |
 
 ## 调研依据
 - ParseCodecModeSupport 的位定义取自 moonlight-common-c 的 `SCM_*` 常量：H264 为 0x1，HEVC 为 0x100，HEVC_MAIN10 为 0x200，AV1_MAIN8 为 0x10000，AV1_MAIN10 为 0x20000，4:4:4 位忽略。
 - Sunshine `output_name` 取值格式，依据 desk-link-sunshine 分支源码（本机 `/Library/CodeProject/desk-link-sunshine`，提交 89be477e）与其依赖 libdisplaydevice 源码：
   - 入口：`src/video.cpp:1725`、`3417` 等处先调用 `display_device::map_output_name(config::video.output_name)`，再把结果交给平台捕获；`src/display_device.cpp:932-948` 的 `map_output_name` 调用 `getDisplayName(device_id)`。
-  - Windows：`libdisplaydevice/src/windows/win_display_device_general.cpp:86-110` 的 `getDisplayName` 只在活动路径的 `m_device_id` 等于入参时返回 GDI 名称，否则返回空串；`win_api_layer.cpp:563-601` 的设备 ID 是 `{uuid}`，由 EDID 与实例 ID 稳定部分做 SHA1 生成。传入 `\\.\DISPLAYn` 时映射为空，`src/platform/windows/display_base.cpp:502-523` 在空名称下取第一个可用输出，等于静默回落默认显示器。
+  - Windows 接受什么：`libdisplaydevice/src/windows/win_display_device_general.cpp:86-110` 的 `getDisplayName` 只在活动路径的 `m_device_id` 等于入参时返回 GDI 名称，否则返回空串。入参传 `\\.\DISPLAYn` 时没有任何路径的设备 ID 与之相等，映射为空，`src/platform/windows/display_base.cpp:502-523` 在空名称下取第一个可用输出，等于静默回落默认显示器。因此 Windows 必须传 libdisplaydevice 的设备 ID，不能直接传 GDI 名称。
+  - Windows 设备 ID 算法（libdisplaydevice 标签 v2026.1008.124543，取自 desk-link-sunshine 构建缓存 `cmake-build-ci/_deps/libdisplaydevice-src`，`src/windows/win_api_layer.cpp`）：
+    - `564-602` `WinApiLayer::getDeviceId`：先取路径目标的 `monitorDevicePath`（`DisplayConfigGetDeviceInfo` 的 TARGET_NAME，`169-181`）；在监视器设备接口类 GUID `e6f07b5f-ee97-4a90-b076-33f57bf4eaa7` 下枚举接口，`319` 用不区分大小写的路径比较找到目标，取其实例 ID 与注册表 `EDID` 值（`345-380`、`243-287`）。
+    - `405-431` `appendStableDeviceIdData`：实例 ID 形如 `DISPLAY\ACI27EC\5&4FD2DE4&5&UID4352`，丢弃第二个与第三个 `&` 之间的轮换计数，哈希输入为 `EDID + 实例ID[0:第二个&] + 实例ID[第三个&:]`。`229` 行 `instance_id.resize(required_size_in_characters)` 的长度含结尾空字符，所以哈希输入末尾多两个零字节。
+    - `585-600`：没有 EDID、实例 ID 不足三个 `&` 或枚举不到接口时，哈希输入退回为设备路径的 UTF-16LE 字节；最后对全零命名空间做 `boost::uuids::name_generator_sha1`（RFC 4122 第 5 版 UUID），格式为 `{小写uuid}`。
+  - `packages/core/display` 在 Windows 上按同一算法生成 `Display.DeviceID`（`device_id.go` 的 `BuildWindowsDeviceID` 为跨平台纯函数，`device_id_windows.go` 用 SetupAPI 读取 EDID 与实例 ID），测试向量由独立的 Python `hashlib.sha1` 实现算出，不是自己实现的回显。
   - macOS：`src/display_device.cpp:944-946` 在映射为空且入参是无符号整数时原样返回；`src/platform/macos/display.mm:45-58`、`519-524` 用 `std::from_chars` 把字符串解析为 `CGDirectDisplayID`，解析失败回落主屏。十进制 CGDirectDisplayID 与 T2 的 `Display.ID` 一致。
-- 转换结论：macOS 的 `Display.ID` 直接可用；Windows 的 `Display.ID` 是 GDI 名称，与 Sunshine 要求的设备 ID 不一致，`Switcher` 内的 `resolveOutputName` 对不符合 `{uuid}` 格式的 ID 返回 `ErrOutputNameUnsupported`，不改写 Sunshine 配置。设备 ID 需要 EDID 与注册表实例 ID，`packages/core/display` 目前没有提供，转换缺口见下方"未解决事项"。
+- 转换结论：macOS 的 `Display.ID` 直接作为 `output_name`；Windows 的 `Display.ID` 仍是 GDI 名称（对外上报与 `active_display_id` 不变），`Switcher.resolveOutputName` 按 ID 找到显示器后改传其 `DeviceID`。`DeviceID` 缺失或不符合 `{uuid}` 格式时返回 `ErrOutputNameUnsupported`，不改写 Sunshine 配置，也不透传 GDI 名称。
 - 能力文件由 Sunshine 分支在启动时探测写入，本任务只定义读取格式与降级，写入方不在本仓库。
 
 ## 未解决事项
-- Windows 非主屏切换：`Display.ID` 为 GDI 名称，Sunshine 要求 libdisplaydevice 设备 ID，目前 Windows 上 `SwitchDisplay` 到其他显示器返回 `Unavailable`，不会静默切错屏。解决路径二选一：`packages/core/display` 在 Windows 上同时返回设备 ID 并由 `resolveOutputName` 使用；或 Sunshine 分支的 `map_output_name` 额外接受 GDI 名称。两者都不在本子任务文件范围内，需要负责人决定。
-- 未确认：以上结论来自源码阅读，没有在 Windows 真机上设置 `output_name` 验证。确认方法：Windows 真机分别写入 `\\.\DISPLAY2` 与 `{uuid}` 后查看 `sunshine.log` 选中的显示器。
+- 未确认：Windows 设备 ID 算法来自源码阅读与跨平台单元测试，没有在 Windows 真机上与 Sunshine 实际生成的 ID 对比。确认方法：真机以 verbose 日志启动 Sunshine，对比日志 `Created device id: ... -> {uuid}` 与 `display.List` 返回的 `DeviceID`，再向 `output_name` 写入非主屏的 `DeviceID` 后查看 `sunshine.log` 选中的显示器。
+- 未确认：libdisplaydevice 版本随 Sunshine 分支升级可能改算法，升级后需重新对照 `win_api_layer.cpp` 的 `getDeviceId`。
 
 ## 设计取舍
+- Windows 在 `display` 包生成设备 ID，而不是改 Sunshine 分支接受 GDI 名称：不需要维护分支补丁，设备 ID 在重启与端口变化后更稳定；代价是需要复刻 libdisplaydevice 的算法。
 - 无法转换时报错而不是透传：透传 GDI 名称会让 Sunshine 静默回落默认显示器，控制端提示已切换但画面没变，报错更容易定位。
 - 重启与调用方 ctx 解耦：控制端对切换与申请会话的超时是 10 秒，而 Sunshine 停止最多 10 秒、启动健康检查最多 30 秒，沿用请求 ctx 会在超时后留下停止状态的 Sunshine，且 daemon 没有监督重启。
 - 轮询缓存而不是请求时查询：`GetHostInfo` 与 `WatchHostInfo` 频率不可控，系统显示器接口在 macOS 上会触发 CoreGraphics 调用，缓存让请求成本固定。

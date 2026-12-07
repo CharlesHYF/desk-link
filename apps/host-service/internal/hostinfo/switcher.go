@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strconv"
 	"sync"
+
+	"github.com/CharlesHYF/desk-link/packages/core/display"
 )
 
 // ErrDisplayNotFound 表示指定的显示器 ID 不在当前显示器列表中。
@@ -20,7 +22,7 @@ var ErrDisplayNotFound = errors.New("显示器不存在")
 // ErrPrivacyModeUnimplemented 表示防窥模式尚未实现。
 var ErrPrivacyModeUnimplemented = errors.New("防窥模式尚未实现")
 
-// ErrOutputNameUnsupported 表示显示器 ID 无法转换为当前系统 Sunshine 接受的 output_name。
+// ErrOutputNameUnsupported 表示显示器无法转换为当前系统 Sunshine 接受的 output_name。
 var ErrOutputNameUnsupported = errors.New("显示器 ID 无法转换为 Sunshine 输出名")
 
 // windowsDeviceIDPattern 匹配 libdisplaydevice 在 Windows 上生成的设备 ID，形如 {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}。
@@ -40,12 +42,26 @@ type Switcher struct {
 	mu sync.Mutex
 }
 
+// SwitcherOption 调整 Switcher 的可选行为。
+type SwitcherOption func(*Switcher)
+
+// WithSwitcherGOOS 指定转换 output_name 时按哪个操作系统的格式处理，默认取 runtime.GOOS，主要供跨平台测试使用。
+func WithSwitcherGOOS(goos string) SwitcherOption {
+	return func(switcher *Switcher) {
+		switcher.goos = goos
+	}
+}
+
 // NewSwitcher 创建切换器，并让 Provider 在轮询发现串流显示器被拔掉时调用它切回主屏。
-func NewSwitcher(provider *Provider, output OutputController) *Switcher {
+func NewSwitcher(provider *Provider, output OutputController, options ...SwitcherOption) *Switcher {
 	switcher := &Switcher{
 		provider: provider,
 		output:   output,
 		goos:     runtime.GOOS,
+	}
+
+	for _, option := range options {
+		option(switcher)
 	}
 
 	provider.mu.Lock()
@@ -60,7 +76,8 @@ func (switcher *Switcher) SwitchDisplay(ctx context.Context, displayID string) e
 	switcher.mu.Lock()
 	defer switcher.mu.Unlock()
 
-	if !hasDisplay(switcher.provider.getDisplays(), displayID) {
+	target, isFound := findDisplay(switcher.provider.getDisplays(), displayID)
+	if !isFound {
 		return fmt.Errorf("显示器 %q: %w", displayID, ErrDisplayNotFound)
 	}
 
@@ -68,7 +85,7 @@ func (switcher *Switcher) SwitchDisplay(ctx context.Context, displayID string) e
 		return nil
 	}
 
-	outputName, err := resolveOutputName(switcher.goos, displayID)
+	outputName, err := resolveOutputName(switcher.goos, target)
 
 	if err != nil {
 		return err
@@ -113,8 +130,9 @@ func (switcher *Switcher) recoverMissingDisplay(ctx context.Context) bool {
 	}
 
 	primaryID := getPrimaryDisplayID(displays)
+	primary, _ := findDisplay(displays, primaryID)
 
-	outputName, err := resolveOutputName(switcher.goos, primaryID)
+	outputName, err := resolveOutputName(switcher.goos, primary)
 
 	if err != nil {
 		switcher.provider.logger.Warn("串流显示器已断开，主屏 ID 无法转换为输出名", "displayID", streamID, "error", err)
@@ -134,23 +152,23 @@ func (switcher *Switcher) recoverMissingDisplay(ctx context.Context) bool {
 	return true
 }
 
-// resolveOutputName 把 display.Display.ID 转换为 Sunshine output_name：macOS 取十进制 CGDirectDisplayID，Windows 只接受设备 ID。
-// Windows 的 GDI 名称 \\.\DISPLAYn 会被 Sunshine 映射为空并回落默认显示器，因此无法转换时返回 ErrOutputNameUnsupported。
-func resolveOutputName(goos string, displayID string) (string, error) {
+// resolveOutputName 把显示器转换为 Sunshine output_name：macOS 取十进制 CGDirectDisplayID，Windows 取 libdisplaydevice 设备 ID。
+// Windows 的 GDI 名称 \\.\DISPLAYn 会被 Sunshine 映射为空并回落默认显示器，所以不使用 Display.ID，只用 display 包按同一算法生成的 DeviceID。
+func resolveOutputName(goos string, target display.Display) (string, error) {
 	switch goos {
 	case "windows":
-		if windowsDeviceIDPattern.MatchString(displayID) {
-			return displayID, nil
+		if windowsDeviceIDPattern.MatchString(target.DeviceID) {
+			return target.DeviceID, nil
 		}
 
-		return "", fmt.Errorf("当前为 Windows，output_name 需要 libdisplaydevice 设备 ID，显示器 %q 只有 GDI 名称: %w", displayID, ErrOutputNameUnsupported)
+		return "", fmt.Errorf("当前为 Windows，显示器 %q 没有可用的 libdisplaydevice 设备 ID %q: %w", target.ID, target.DeviceID, ErrOutputNameUnsupported)
 	case "darwin":
-		if _, err := strconv.ParseUint(displayID, 10, 32); err != nil {
-			return "", fmt.Errorf("当前为 macOS，output_name 需要十进制 CGDirectDisplayID，显示器 %q 不符合: %w", displayID, ErrOutputNameUnsupported)
+		if _, err := strconv.ParseUint(target.ID, 10, 32); err != nil {
+			return "", fmt.Errorf("当前为 macOS，output_name 需要十进制 CGDirectDisplayID，显示器 %q 不符合: %w", target.ID, ErrOutputNameUnsupported)
 		}
 
-		return displayID, nil
+		return target.ID, nil
 	default:
-		return displayID, nil
+		return target.ID, nil
 	}
 }

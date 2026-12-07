@@ -158,6 +158,17 @@ func hasDisplay(displays []display.Display, displayID string) bool {
 	return false
 }
 
+// findDisplay 返回列表中指定 ID 的显示器，没有时第二个返回值为 false。
+func findDisplay(displays []display.Display, displayID string) (display.Display, bool) {
+	for _, candidate := range displays {
+		if candidate.ID == displayID {
+			return candidate, true
+		}
+	}
+
+	return display.Display{}, false
+}
+
 // getPrimaryDisplayID 返回主屏 ID，没有标记主屏时取第一块，列表为空时返回空串。
 func getPrimaryDisplayID(displays []display.Display) string {
 	for _, candidate := range displays {

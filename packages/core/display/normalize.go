@@ -153,7 +153,7 @@ func pickMaxRefreshHz(nativeMode Mode, modes []Mode) uint32 {
 
 // equalDisplay 比较两块显示器的全部字段，Modes 按顺序逐项比较。
 func equalDisplay(left Display, right Display) bool {
-	if left.ID != right.ID || left.Name != right.Name || left.IsPrimary != right.IsPrimary {
+	if left.ID != right.ID || left.DeviceID != right.DeviceID || left.Name != right.Name || left.IsPrimary != right.IsPrimary {
 		return false
 	}
 

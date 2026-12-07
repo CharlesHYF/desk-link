@@ -25,7 +25,10 @@ type Mode struct {
 
 // Display 是一块活动显示器及其能力。
 type Display struct {
-	ID             string
+	ID string
+
+	// DeviceID 仅 Windows 填写，是 libdisplaydevice 的 {uuid} 设备 ID，Sunshine 的 output_name 只认它。
+	DeviceID       string
 	Name           string
 	IsPrimary      bool
 	NativeMode     Mode

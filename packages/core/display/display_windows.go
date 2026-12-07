@@ -272,6 +272,7 @@ func buildDisplay(ctx context.Context, path pathInfo, modes []modeInfo, gdiName 
 
 	display := Display{
 		ID:         gdiName,
+		DeviceID:   queryDeviceID(path.Target),
 		Name:       buildDisplayName(friendlyName, gdiName, index),
 		IsPrimary:  isPrimaryPath(path, modes),
 		NativeMode: queryPreferredMode(path.Target),

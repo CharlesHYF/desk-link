@@ -18,6 +18,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/display"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -493,6 +494,58 @@ func TestRequestSessionSwitchesToPrimaryWhenDisplayEmpty(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, operator.primaryCalls)
 	assert.Empty(t, operator.lastDisplayID)
+}
+
+// recordingOutputController 记录 Sunshine 输出显示器的改写。
+type recordingOutputController struct {
+	names []string
+}
+
+func (controller *recordingOutputController) SetOutputName(_ context.Context, outputName string) error {
+	controller.names = append(controller.names, outputName)
+
+	return nil
+}
+
+func TestRequestSessionOnWindowsAppliesNonPrimaryDisplayByDeviceID(t *testing.T) {
+	const (
+		primaryGdiName   = `\\.\DISPLAY1`
+		secondaryGdiName = `\\.\DISPLAY2`
+		secondaryID      = "{a1b2c3d4-0000-5abc-8def-0123456789a2}"
+	)
+
+	env := newTestEnv(t, true)
+	lister := func(_ context.Context) ([]display.Display, error) {
+		return []display.Display{
+			{ID: primaryGdiName, DeviceID: "{a1b2c3d4-0000-5abc-8def-0123456789a1}", Name: "主屏", IsPrimary: true},
+			{ID: secondaryGdiName, DeviceID: secondaryID, Name: "副屏"},
+		}, nil
+	}
+	provider := hostinfo.NewProvider("work-pc", hostinfo.WithDisplayLister(lister))
+	provider.Refresh(context.Background())
+
+	output := &recordingOutputController{}
+	handler, err := NewHandler(Dependencies{
+		Verifier: env.verifier,
+		Sessions: env.sessions,
+		HostInfo: provider,
+		Settings: provider,
+		Operator: hostinfo.NewSwitcher(provider, output, hostinfo.WithSwitcherGOOS("windows")),
+	})
+	require.NoError(t, err)
+
+	server := newServerForHandler(t, handler)
+	client := desklinkv1connect.NewSessionServiceClient(httpClientForTest(), server.URL)
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.DisplayId = secondaryGdiName
+
+	_, err = client.RequestSession(context.Background(), request)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{secondaryID}, output.names, "Windows 上写入 Sunshine 的必须是设备 ID")
+
+	_, hasActive := env.sessions.GetActive()
+	assert.True(t, hasActive)
 }
 
 // newServerForHandler 用支持明文 HTTP/2 的配置启动测试服务。

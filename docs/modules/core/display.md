@@ -20,6 +20,7 @@
 | `func List(ctx context.Context) ([]Display, error)` | 查询并归一化当前活动显示器 |
 | `func Normalize(raw []Display) []Display` | 纯 Go 归一化，不修改入参，全平台可测 |
 | `func Equal(left, right []Display) bool` | 比较两次查询结果 |
+| `func BuildWindowsDeviceID(edid []byte, instanceID, devicePath string) string` | 纯 Go 生成 Windows 设备 ID，全平台可测 |
 | `ErrUnsupported` | 当前系统没有查询实现（Windows 与 macOS 之外） |
 | `ErrQueryFailed` | 系统接口调用失败，用 `errors.Is` 判断，底层错误一并包装 |
 
@@ -27,6 +28,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | ID | Windows 为 GDI 设备名（`\\.\DISPLAY1`），macOS 为 CGDirectDisplayID 的十进制字符串 |
+| DeviceID | 仅 Windows 填写：按 libdisplaydevice 算法生成的 `{uuid}` 设备 ID，Sunshine 的 `output_name` 只认它；其他系统为空 |
 | Name | 系统给出的显示器名称；Windows 取不到友好名称时为"显示器 n" |
 | NativeMode | 原生模式；Windows 取首选模式，macOS 取带原生标记的模式 |
 | Modes | 去重后的全部模式；macOS 含高分屏缩放用的大于原生像素的模式，选择可用档位时由调用方按原生分辨率过滤 |
@@ -65,6 +67,7 @@
 4. `EnumDisplaySettingsExW` 从 0 递增序号列出模式，`dmDisplayFrequency` 为 0 或 1（硬件默认）时记为 0，由归一化按 60 处理。
 5. 主屏按源模式位置 (0,0) 判断。
 6. 结构体大小在编译期与 Windows SDK 比对，不符无法编译。
+7. 设备 ID：`TARGET_NAME` 取设备路径，SetupAPI 在监视器接口类下找到同路径接口，读实例 ID 与注册表 `EDID`，交给 `BuildWindowsDeviceID` 生成 `DeviceID`；读取失败时按设备路径生成。算法与依据见 docs/modules/host-service/hostinfo.md 的调研依据。
 
 ### macOS
 cgo 加 Objective-C（`display_darwin.m`），链接 CoreGraphics、AppKit、Foundation。
@@ -84,6 +87,7 @@ cgo 加 Objective-C（`display_darwin.m`），链接 CoreGraphics、AppKit、Fou
 | 设备信息 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-displayconfiggetdeviceinfo | 请求类型 1、2、3、9 分别对应源名称、目标名称、首选模式、高级色彩信息 |
 | 高级色彩 | https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-displayconfig_get_advanced_color_info | `advancedColorSupported` 含 HDR 与宽色域，按需求直接映射为 HDR 支持；新版 `GET_ADVANCED_COLOR_INFO_2` 区分更细，需 Windows 11 24H2，暂不采用 |
 | 模式枚举 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsexw | 不加 `EDS_RAWMODE`，只列显示器直接支持的模式；序号从 0 递增至返回 0 |
+| 设备 ID | libdisplaydevice `src/windows/win_api_layer.cpp:564-602`、`405-431` | 与 Sunshine 的 `getDeviceId` 同一算法：EDID 加实例 ID 稳定部分做 SHA1 UUID，实例 ID 末尾含空字符，取不到时退回设备路径 |
 | 不用 cgo | https://pkg.go.dev/golang.org/x/sys/windows | LazyDLL 延迟加载 user32，Windows 构建不需要 C 工具链 |
 | macOS 显示列表 | https://developer.apple.com/documentation/coregraphics/cgdisplaycopyalldisplaymodes(_:_:) | 带重复低分辨率选项才能列出高分屏的全部缩放模式；Apple 文档页面抓取只拿到标题，接口行为以本机实测为准 |
 | macOS HDR | https://developer.apple.com/documentation/appkit/nsscreen/maximumpotentialextendeddynamicrangecolorcomponentvalue | 只能得到"潜在"动态范围，无法区分支持与当前开启，所以支持与开启取同一值 |

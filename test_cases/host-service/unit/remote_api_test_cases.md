@@ -66,3 +66,4 @@
 | RA-060 | P0 | 申请会话的显示器不存在 | 操作器返回 ErrDisplayNotFound | RequestSession 带 display_id | InvalidArgument，没有建立会话 | 与预计一致 | Pass | TestRequestSessionRejectsUnknownDisplayWithInvalidArgument，异常 |
 | RA-061 | P0 | 被占用时不切换显示器 | 已有其他控制端会话 | 另一个 client_id 申请并带 display_id | Aborted，操作器没有被调用 | 与预计一致 | Pass | TestRequestSessionDoesNotSwitchDisplayWhenBusy，异常 |
 | RA-062 | P1 | display_id 为空时切回主屏 | 操作器实现 SwitchToPrimaryDisplay | RequestSession 不带 display_id | 调用一次 SwitchToPrimaryDisplay，不调用 SwitchDisplay | 与预计一致 | Pass | TestRequestSessionSwitchesToPrimaryWhenDisplayEmpty |
+| RA-063 | P0 | Windows 申请非主屏会话 | 真实 Switcher 按 windows 格式，副屏 ID 为 GDI 名称并带 DeviceID | RequestSession 带副屏 display_id | 建立会话，Sunshine 输出名写入副屏 DeviceID | 与预计一致 | Pass | TestRequestSessionOnWindowsAppliesNonPrimaryDisplayByDeviceID |
