@@ -786,11 +786,55 @@ func TestBuildConnectQualityReadsDisplayFromMemoryThenStore(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "display-1", plan.DisplayID, "内存状态优先")
-	assert.True(t, plan.IsPrivacyMode)
+	assert.False(t, plan.IsPrivacyMode, "被控端未实现防窥，连接计划不使用界面传入的防窥标记")
 }
 
-func TestBuildConnectQualityConvertsVirtualDisplayToPrivacyMode(t *testing.T) {
+// setHostPrimaryNative 把被控端主屏原生分辨率改为指定值。
+func setHostPrimaryNative(fixture *serviceFixture, width uint32, height uint32) {
+	fixture.peer.host.Displays[0].NativeMode = &desklinkv1.DisplayMode{Width: width, Height: height, RefreshHz: 60}
+}
+
+// assertWithinResolution 断言选择的分辨率不超过给定上限。
+func assertWithinResolution(t *testing.T, selection quality.Selection, width uint32, height uint32) {
+	t.Helper()
+
+	assert.LessOrEqual(t, selection.Resolution.Width, width)
+	assert.LessOrEqual(t, selection.Resolution.Height, height)
+}
+
+func TestBuildConnectQuality_PrivacyOn_UsesPhysicalDisplay(t *testing.T) {
 	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, IsPrivacyMode: true})
+	require.NoError(t, err)
+
+	_, err = fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "hd", IsPrivacyMode: true})
+	require.NoError(t, err)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assertWithinResolution(t, plan.Selection, 1920, 1080)
+	assert.False(t, plan.IsPrivacyMode)
+}
+
+func TestBuildConnectQualityUsesPhysicalDisplayForVirtualDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
+	require.NoError(t, fixture.store.SaveDevice(testDeviceID, DeviceSetting{Preset: "hd", DisplayID: virtualDisplayID}))
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Empty(t, plan.DisplayID, "虚拟显示器编号不能作为连接的显示器编号发给被控端")
+	assert.False(t, plan.IsPrivacyMode)
+	assertWithinResolution(t, plan.Selection, 1920, 1080)
+}
+
+func TestBuildConnectQualityUsesPhysicalDisplayForMemoryVirtualDisplay(t *testing.T) {
+	fixture := newServiceFixture(t)
+	setHostPrimaryNative(fixture, 1920, 1080)
 
 	_, err := fixture.service.SwitchDisplay(context.Background(), SwitchDisplayRequest{DeviceID: testDeviceID, DisplayID: virtualDisplayID})
 	require.NoError(t, err)
@@ -798,19 +842,60 @@ func TestBuildConnectQualityConvertsVirtualDisplayToPrivacyMode(t *testing.T) {
 	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
 
 	require.NoError(t, err)
-	assert.Empty(t, plan.DisplayID, "虚拟显示器编号不能作为连接的显示器编号发给被控端")
-	assert.True(t, plan.IsPrivacyMode)
+	assert.Empty(t, plan.DisplayID)
+	assert.False(t, plan.IsPrivacyMode)
+	assertWithinResolution(t, plan.Selection, 1920, 1080)
 }
 
-func TestBuildConnectQualityConvertsSavedVirtualDisplayToPrivacyMode(t *testing.T) {
+func TestSetSessionPresetAfterWatchSessionUsesPhysicalDisplay(t *testing.T) {
 	fixture := newServiceFixture(t)
-	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, virtualDisplayID))
+	setHostPrimaryNative(fixture, 1920, 1080)
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, IsPrivacyMode: true})
+	require.NoError(t, err)
 
 	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
-
 	require.NoError(t, err)
-	assert.Empty(t, plan.DisplayID)
-	assert.True(t, plan.IsPrivacyMode)
+
+	session := &fakeSession{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		fixture.service.WatchSession(ctx, testDeviceID, nil, plan)
+	}()
+
+	require.Eventually(t, func() bool {
+		state, isFound := fixture.sessions.Get(testDeviceID)
+
+		if !isFound {
+			return false
+		}
+
+		state.Session = session
+		fixture.sessions.Set(testDeviceID, state)
+
+		return true
+	}, testWait, time.Millisecond)
+
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	state, _ := fixture.sessions.Get(testDeviceID)
+
+	assert.False(t, state.IsPrivacyMode, "会话状态由连接计划派生，不带防窥标记")
+
+	_, err = fixture.service.SaveQualitySelection(context.Background(), SaveQualitySelectionRequest{DeviceID: testDeviceID, Preset: "hd", IsPrivacyMode: true})
+	require.NoError(t, err)
+
+	selections := session.getSelections()
+
+	require.NotEmpty(t, selections, "档位变化时会话重新串流")
+	assertWithinResolution(t, selections[len(selections)-1], 1920, 1080)
 }
 
 func TestBuildConnectQualityFallsBackWhenSavedDisplayMissing(t *testing.T) {

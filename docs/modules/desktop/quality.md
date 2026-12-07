@@ -87,6 +87,7 @@ apps/desktop/internal/quality/selection.go    编码格式与 HDR、生效选择
 - 控制端解码格式为空时只认 H.264，与被控端 codecs 为空的处理一致，避免未上报时误认为全部支持。
 - 编码格式选择 H.264 时仍允许同时开启 HDR，本包不校验两者组合。
 - 流畅档没有更低候选时取 720p，但 720p 超过源原生时取最低候选，避免超过原生分辨率。
+- 3.10 防窥例外只用于连接前预览：被控端防窥尚未实现，连接计划与会话按物理显示器计算（`IsPrivacyMode` 恒为 false），预览中虚拟显示器按控制端分辨率展示的取值不会用于实际串流，详见 `streaming.md` 设计取舍。
 
 ## 测试
 测试代码与源码同目录，用例见 `test_cases/desktop/unit/quality_test_cases.md`。执行命令：`cd apps/desktop && go test ./internal/quality/...`。
