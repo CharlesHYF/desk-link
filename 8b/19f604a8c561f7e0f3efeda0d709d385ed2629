@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "8b19f604a8c561f7e0f3efeda0d709d385ed2629",
+ "base_sha": "a5c2ea051f98aaf319ddbf52fbb5c9941a27b705",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:7a704648-fa46-4a64-af23-879301fe2e7c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T6:8b19f604a8c5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "cc3cfe96fb9a5ab3e12a4fca0513dce3a951e3de3fd39857bd8ce98a9e61037c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-180567053/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat a5c2ea051f98aaf319ddbf52fbb5c9941a27b705..8b19f604a8c561f7e0f3efeda0d709d385ed2629",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "72322b9760f6c8c00e72bcb434bf038aedaef0bf57b0b43b9468c28e1f7ca44d",
+   "output_tail": " docs/diagrams/sunshine-service-model.png           | Bin 0 -> 533816 bytes\n docs/modules/core/macdeploy.md                     |  26 ++++\n docs/modules/core/sunshine.md                      |  32 +++++\n docs/modules/host-service/overview.md              |  35 +++++\n docs/modules/installer/setup.md                    |  25 ++++\n docs/notes.md                                      |  10 ++\n .../desktop/manual/same_account_auto_pair.md       |  22 +--\n 15 files changed, 344 insertions(+), 26 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0922018c5074fbfc695ea3699e23935f5580479d661470d458f71bff748c8dc8",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1882116139/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/... -run 'Decision|Module|Readme' -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cf6d82a3f5700e845723ed7089d6c628568b4e8f0a9fbcf849764ed04f74a718",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.523s"
+  },
+  {
+   "cmd": "bash scripts/check.sh --all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as t\nfor n in dir(t):\n    if n.startswith('test_'):\n        try: getattr(t,n)(); print('PASS',n)\n        except AssertionError as e: print('FAIL',n,e)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9446682417c869056e47f2d7d842ab9561187455a7580ae5b674235db239f1be",
+   "output_tail": "PASS test_probe_changed_docs_have_no_forbidden_chars\nPASS test_probe_decision_27_and_old_payload_marked_obsolete\nFAIL test_probe_windows_guide_matches_manual_start_model "
+  },
+  {
+   "cmd": "git log -1 --format='%an%n%B' 8b19f60",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d18b07c2d37f070e94e4bb9b36365fe179a775fb2ee62ba49e136223672cd5f5",
+   "output_tail": "CharlesHYF\ndocs: 补充 M1 集成 Sunshine 服务模型决策、第三方版本、ASCII 图与 drawio 图\n\n在 docs 中追加第 27 条决策并标注旧载荷位置作废，补充第三方版本、make build-macos-app 用法、\n四份模块文档 ASCII 图与 drawio 图，并修正手工用例中 bin/desklink-connect 无法使用内置 Moonlight 的说明。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/guides/windows-install.md",
+   "line": 43,
+   "description": "面向用户的 Windows 安装指南仍写着 \"两个自动启动的服务：`desk-link` 与 `desk-link-sunshine`\"。这与新增的第 27 条决策（desk-link-sunshine 为 demand start，安装器不启动它）、README 新增的\"后台服务启动方式\"小节，以及代码 apps/installer/internal/layout/layout.go:275（StartType: ServiceStartManual）、apps/installer/internal/setup/steps.go:576（只启动 Automatic 服务）都相互矛盾。子任务第 3 条把 docs/guides 列入更新范围，第 7 条要求同步受影响的文档，本次提交没有改这份指南。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_probe_windows_guide_matches_manual_start_model 结果为 FAIL；grep 命中 docs/guides/windows-install.md:43：\"- 两个自动启动的服务：`desk-link` 与 `desk-link-sunshine`。\"；git log -- docs/guides/windows-install.md 显示最后一次修改是 1704708，本次 T6 没有触及该文件"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/overview.md",
+   "line": 311,
+   "description": "Sunshine 定位决策流程图里，Windows 分支右侧方框 \"BinaryPath 为该 sunshine.exe|\" 少一个空格，右边框没有对齐。流程图也没有画出代码里 executablePath 为空时直接返回错误的分支（apps/host-service/internal/daemon/options.go:144）。",
+   "evidence": "git diff a5c2ea0..8b19f60 -- docs/modules/host-service/overview.md 第 311 行：`| sunshine\\sunshine.exe 存在         | --是--> | BinaryPath 为该 sunshine.exe|`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 260,
+   "description": "服务模式启动时序图中，指向 ServiceControl 列的箭头终点与生命线没有对齐（\"------>|                   |\"），也没有画出 Start 开头的 LoadOrCreateInstance 和 Start 末尾的 SaveInstance（manager.go:175、200）。图中步骤顺序与代码一致，不影响正确性。",
+   "evidence": "packages/core/sunshine/manager.go:165-208 的顺序为 LoadOrCreateInstance -> SelectPortSet -> WriteConfig -> launch(stopService -> ServiceControl.Start -> waitServiceHealthy) -> SaveInstance，与图中主干顺序一致"
+  }
+ ],
+ "created_at": "2026-12-07T01:28:39Z"
+}
