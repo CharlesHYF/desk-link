@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "f2d946c59c26adffd58604b03a91ce08a7131b7c",
+ "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:ee2fd39c-f7cf-4e79-8d94-05f8ec6f395d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:m1-integration:R1-1:9fdaeea2748a",
+   "coder:m1-integration:R1-2:5d771ba28b4e",
+   "coder:m1-integration:R1-3:19db487e6a6e",
+   "coder:m1-integration:R2-1:e6634150c9e8",
+   "coder:m1-integration:R3-1:8eb28dffe656",
+   "coder:m1-integration:R3-2:876bc20c7f58",
+   "coder:m1-integration:S1-1:0e7389d59e77",
+   "coder:m1-integration:T1:52d3a96c6c7d",
+   "coder:m1-integration:T2:be855627f9f9",
+   "coder:m1-integration:T3:87abf1908375",
+   "coder:m1-integration:T4:136f7a11f8a8",
+   "coder:m1-integration:T5:0e0c57aef23a",
+   "coder:m1-integration:T6:be13a1114ba4"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "144120113c4b84201d34a0ab968368d66cfe38df396a67ff4c93d9c6cce58b79",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-277611485/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c77967f391ccf49b1ffbe7d2d838bfdd4459228f2d9fb8de48e1c78183e121fb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3755670422/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7da08f4a98b7c2c0920e612f56a3be0c4aba3c5a256bbf0e06192734aa47c2e5",
+   "output_tail": "test_daemon_sunshine_locate (__main__.ProbePRTest.test_daemon_sunshine_locate) ... ok\ntest_remote_control_off_does_not_stop_sunshine (__main__.ProbePRTest.test_remote_control_off_does_not_stop_sunshine) ... ok\ntest_service_start_failure_not_stopped (__main__.ProbePRTest.test_service_start_failure_not_stopped) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 5.161s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 193,
+   "description": "决策第 28 条、README 与 sunshine.md 都写着 desk-link 会在“退出或关闭被控时”停止 desk-link-sunshine 服务。README 还写“没有被控需求时 Sunshine 不会常驻”，决策理由里也写“保证关闭被控时 Sunshine 一起停止，不在后台留下未受控的抓屏进程”。实际代码只在 hostStream.Stop（服务退出）时调用 instance.Stop。关闭被控开关时，reconcileSunshineForwardingLocked 只停止 tailnet 转发和局域网转发，Sunshine 服务继续运行。desk-link 启动时也会无条件启动 Sunshine，与被控开关状态无关。文档描述的安全性质在代码里并不成立。建议二选一：把这三处文档改成“desk-link 退出时停止”，或者在被控开关关闭时真正停止 Sunshine，并补上测试。",
+   "evidence": "apps/host-service/internal/daemon/hoststream.go:348-366：开关关闭时只执行 stopForwarding/stopLANForwarding；hoststream.go:798 是 instance.Stop 的唯一调用点（在 hostStream.Stop 里）。README.md:46、README.md:162、docs/modules/core/sunshine.md:160 都写着“退出或关闭被控时停止它”。探测用例 verify_probe/test_probe_pr.py::test_remote_control_off_does_not_stop_sunshine 已实跑通过，确认 hoststream.go 里只有一处 instance.Stop(ctx)，且 reconcileSunshineForwardingLocked 不调用它。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 462,
+   "description": "服务模式下，ServiceControl.Start 返回错误后 Manager 直接返回，不调用 stopService。有两种情况会留下一个没有归属的 Sunshine 服务：Windows 上 service.Start() 已经成功、但 waitState 等 Running 超时；macOS 上 kickstart 已经成功、但 waitRunning 超时。此时 hostStream 会把 Sunshine 当成不可用，而服务一直运行到 desk-link 下次启动、先停掉旧实例为止。健康检查超时的分支会停止服务，Start 失败的分支却不停，两条错误路径处理不一致。建议在 Start 失败时也执行一次 stopService（使用 context.WithoutCancel）。",
+   "evidence": "manager.go:462-464：`if err := manager.options.ServiceControl.Start(startCtx); err != nil { return nil, fmt.Errorf(...) }`，前后都没有 stopService；对照 manager.go 的 waitServiceHealthy，超时分支会调用 manager.stopService。探测用例 TestProbeServiceStartFailureLeavesServiceUnstopped 通过 go test -overlay 注入 packages/core/sunshine 并实跑，PASS，调用顺序为 [stop start]，Start 失败后没有再调用 stop。"
+  }
+ ],
+ "created_at": "2026-12-07T14:44:50Z"
+}
