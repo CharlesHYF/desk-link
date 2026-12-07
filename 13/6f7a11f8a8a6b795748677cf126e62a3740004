@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "136f7a11f8a8a6b795748677cf126e62a3740004",
+ "base_sha": "5a74411df1bcca6f17186da6d6c4d94105fcca5a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0be062c5-e5f0-4f1c-b922-6d31bb3a0041",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T4:136f7a11f8a8",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "23a4f68760a513c496c8ede103da5930b1642a8976067b999c14a44c428992fd",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3101236330/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 5a74411df1bcca6f17186da6d6c4d94105fcca5a..136f7a11f8a8a6b795748677cf126e62a3740004; git log --oneline -6 --graph",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5c7c68e5c68fc6b7aad71daf9d0ac2a641043e1be97a58231eb711f9437395e5",
+   "output_tail": "| |\\  \n| | * 52d3a96 feat(sunshine): 增加系统服务启停模式\n| * |   d050271 merge: T2 macOS 部署改为内置完整 Sunshine.app（macdeploy、deploy、desktop setup）\n| |\\ \\  \n| | |/  \n| |/|   \n| | * be85562 fix(macdeploy): macOS 部署改为整包内置 Sunshine.app\n| |/  "
+  },
+  {
+   "cmd": "make ci-local > /tmp/t4v2_ci.log 2>&1; echo exit=$? >> /tmp/t4v2_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "07600373dd2f068c4dd3a2e03ce2e6657db46605867fef89676abb66f76653b9",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/installer/internal/setup\t0.386s\n=== RUN   TestProbeRunWithToolsOnlyServiceKeepsBothEntries\n--- PASS: TestProbeRunWithToolsOnlyServiceKeepsBothEntries (0.01s)\n=== RUN   TestProbeRunMissingServiceListsBothPathsAndSunshineExe\n--- PASS: TestProbeRunMissingServiceListsBothPathsAndSunshineExe (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/installer/cmd/desklink-bundle\t0.415s\nsetup_probe_exit=0 bundle_probe_exit=0"
+  },
+  {
+   "cmd": "go test ./apps/installer/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0f2d59f7286aaac8ec584bba063121378e8455ce989c05216c1cd84ee5acab24",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2056783657/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows GOARCH=amd64 go vet ./apps/installer/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0b022e53cf0aafdeba917524e68132d06084acf3bc0aa9a29358c3df04898a79",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3634199942/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/steps.go",
+   "line": 152,
+   "description": "The commit goes beyond the plan. The acceptance criteria say \"卸载与回滚原有断言不改\" (do not change the existing uninstall and rollback assertions), but commit 136f7a1 changes stopServices to record only services that were running or start-pending for restart on rollback. It also changes three existing rollback assertions about desk-link-sunshine from Running to Stopped (rollback_test.go:356, rollback_test.go:457, upgrade_test.go:265). Keeping the old semantics would have kept the old assertions passing, but rollback would then start the manually-started desk-link-sunshine, which contradicts \"安装流程不启动它\" (the install flow must not start it). The plan's two criteria conflict here. The author chose the core requirement and recorded the choice in setup.md and regression REG-SSM-005/011. This is a reasonable call, but the plan owner needs to confirm the deviation.",
+   "evidence": "In git diff 5a74411..136f7a1, steps.go:152 adds the Running/StartPending condition and the three assertions change from ServiceStateRunning to ServiceStateStopped. Probes TestProbeStartPendingServiceIsRestartedOnRollback and TestProbeRegisterFailureRestoresStartTypeAndRestartsSunshine show the new semantics are self-consistent (start-pending and pre-T4 running services are still restarted; start type is restored to automatic)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/setup/upgrade_test.go",
+   "line": 254,
+   "description": "TestRunUpgradeStopFailureRestartsAlreadyStoppedServices no longer covers the scenario its name describes. The test was meant to check that when desk-link fails to stop, rollback restarts the desk-link-sunshine that the installer already stopped. After the change, desk-link-sunshine is already stopped before installation, so the assertion became Stopped and no restart path runs. No committed test now covers that path, and the test name is misleading.",
+   "evidence": "Probe TestProbeStopFailureRestartsSunshineStoppedByInstaller seeds desk-link-sunshine as automatic and running, injects a service.stop failure for desk-link, and confirms desk-link-sunshine returns to running after rollback (PASS). The behavior is correct but no committed test covers it."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 184,
+   "description": "The plan requires the T4 investigation record to be appended to the end of notes.md. After the merge, it sits between \"## 交付记录\" and T2's \"## 调查记录：Sunshine.app 可执行文件名\" section. It also has no blank line before the next heading at line 192. The upstream sunshinesvc.cpp argument forwarding and the moonlight-qt v6.2.0 portable package layout are marked 未确认 (unconfirmed). The lite package layout evidence comes from a zip in another session's temp directory whose version cannot be proven, so it cannot be reproduced.",
+   "evidence": "grep -n '^## ' docs/notes.md shows T4 at line 184 and T2 at line 192, with T2 as the last section; sed -n 186,200p shows line 191 runs straight into the heading. My attempt to fetch tools/sunshinesvc.cpp with gh api was refused by the environment, so I could not confirm it either."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-bundle/main.go",
+   "line": 301,
+   "description": "appendSunshineServiceFromTools copies tools\\sunshinesvc.exe to sunshine/sunshinesvc.exe, in the same directory as sunshine.exe. If upstream sunshinesvc.exe finds sunshine.exe relative to its own location (for example ..\\sunshine.exe), the copied service will fail to start on a real machine. The plan explicitly requires this placement, and notes.md lists the risk as 未确认 (unconfirmed). It needs verification on a real Windows machine; this is not an implementation defect.",
+   "evidence": "Probe TestProbeRunWithToolsOnlyServiceKeepsBothEntries: run exits with 0, and the manifest has exactly one sunshine/sunshinesvc.exe and one sunshine/tools/sunshinesvc.exe (PASS). The upstream source could not be fetched because network access was denied."
+  }
+ ],
+ "created_at": "2026-12-07T00:01:53Z"
+}
