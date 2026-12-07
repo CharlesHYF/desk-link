@@ -70,8 +70,11 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 	sessions := session.NewManager()
 
+	stream.BindSessions(sessions)
+
 	if stream.isEnabled() {
 		sessions.SetEndHandler(stream.HandleSessionEnd)
+		sessions.SetReplaceHandler(stream.HandleSessionReplaced)
 	}
 
 	var waitGroup sync.WaitGroup
@@ -114,7 +117,19 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	return func() {
 		cancel()
 		waitGroup.Wait()
+		endActiveSession(sessions)
 	}, nil
+}
+
+// endActiveSession 在服务退出时结束进行中的会话，触发结束处理函数关闭串流并取消连接码会话新增的配对。
+func endActiveSession(sessions *session.Manager) {
+	activeSession, hasActive := sessions.GetActive()
+
+	if !hasActive {
+		return
+	}
+
+	_ = sessions.End(activeSession.ID)
 }
 
 // newProvider 创建设备信息提供者，配置了开关文件路径时读取并保存被控开关。

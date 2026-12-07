@@ -1056,3 +1056,38 @@ func TestConnectByCodeUsesDefaultMessageWhenRemoteMessageIsEmpty(t *testing.T) {
 	assert.Equal(t, "连接码或密码未通过校验，请确认后重试", BuildFailureMessage(ReasonCredentialRejected, "192.168.1.41", ""))
 	assert.Equal(t, "fallback", getRemoteMessage(errors.New("普通错误"), "fallback"))
 }
+
+func TestConnectByCodeUsesPRDMessageWhenPeerUnreachable(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
+
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageCheckNetwork, connectError.Stage)
+	assert.Equal(t, ReasonPeerOffline, connectError.Reason)
+	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", connectError.Message)
+	assert.Equal(t, []string{"192.168.1.41"}, client.endDeviceIDs)
+}
+
+func TestConnectByCodeKeepsOtherFailureMessages(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeAborted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, "客厅电脑")}
+
+	_, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "192.168.1.41 正在被 客厅电脑 控制", connectError.Message)
+}
+
+func TestConnectDeviceKeepsOfflineMessageForSameAccountDevice(t *testing.T) {
+	client := &fakeClient{connectError: newFailure(t, connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")}
+
+	_, err := New(client, &fakeRunner{}).Connect(context.Background(), testDeviceID, "家里 NUC", nil)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, "家里 NUC 已离线", connectError.Message)
+}

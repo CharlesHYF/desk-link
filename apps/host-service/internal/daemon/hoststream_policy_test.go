@@ -128,6 +128,13 @@ func TestLANForwardingStopsAfterLoginWhenLANSettingIsOff(t *testing.T) {
 func (fixture *streamFixture) openCodeSession(t *testing.T) *desklinkv1.RequestSessionResponse {
 	t.Helper()
 
+	return fixture.openCodeSessionAs(t, "Control Mac")
+}
+
+// openCodeSessionAs 在局域网地址上以指定客户端名用临时连接码申请会话。
+func (fixture *streamFixture) openCodeSessionAs(t *testing.T, clientName string) *desklinkv1.RequestSessionResponse {
+	t.Helper()
+
 	localClient := fixture.newLocalClient(t)
 	_, err := localClient.SetConnectConfirmRequired(context.Background(), connect.NewRequest(&desklinkv1.SetConnectConfirmRequiredRequest{IsRequired: false}))
 	require.NoError(t, err)
@@ -138,13 +145,27 @@ func (fixture *streamFixture) openCodeSession(t *testing.T) *desklinkv1.RequestS
 	lanClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+fixture.options.LANRemoteAPIAddress)
 	response, err := lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
 		ClientId:   "client-1",
-		ClientName: "Control Mac",
+		ClientName: clientName,
 		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
 		Credential: info.Msg.GetTemporaryCode(),
 	}))
 	require.NoError(t, err)
 
 	return response.Msg
+}
+
+// submitCodeSessionPin 经局域网地址为连接码会话提交配对 PIN。
+func (fixture *streamFixture) submitCodeSessionPin(t *testing.T, response *desklinkv1.RequestSessionResponse, clientName string) {
+	t.Helper()
+
+	lanClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+fixture.options.LANRemoteAPIAddress)
+	_, err := lanClient.SubmitPairingPin(context.Background(), withSessionToken(&desklinkv1.SubmitPairingPinRequest{
+		SessionId:  response.GetSessionId(),
+		Pin:        "1234",
+		ClientName: clientName,
+	}, response.GetSessionToken()))
+
+	require.NoError(t, err)
 }
 
 // endCodeSession 经局域网地址结束连接码会话。
@@ -170,21 +191,124 @@ func isListening(address string) bool {
 	return true
 }
 
-func TestCodeSessionEndUnpairsSessionClientOnly(t *testing.T) {
+func TestCodeSessionEndUnpairsOnlyPairingCreatedBySession(t *testing.T) {
 	fixture := newStreamFixture(t)
 	fixture.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
 	fixture.options.IsLANForwardingEnabled = true
 	fixture.instance.api.pairedClients = []sunshine.PairedClient{
-		{Name: "Control Mac", UUID: "uuid-control"},
 		{Name: "Other PC", UUID: "uuid-other"},
+	}
+	fixture.instance.api.pairedAfterSubmit = []sunshine.PairedClient{
+		{Name: "Control Mac", UUID: "uuid-control"},
 	}
 	stop := fixture.runFixture(t)
 	defer stop()
 
 	response := fixture.openCodeSession(t)
+	fixture.submitCodeSessionPin(t, response, "Control Mac")
 	fixture.endCodeSession(t, response)
 
-	assert.Equal(t, []string{"uuid-control"}, fixture.instance.api.getUnpairedUUIDs(), "连接码会话结束后只取消该控制端的配对")
+	assert.Equal(t, []string{"uuid-control"}, fixture.instance.api.getUnpairedUUIDs(), "连接码会话结束后只取消本次新增的配对")
+}
+
+func TestCodeSessionEndKeepsSameNameDevicePairedBefore(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	fixture.options.IsLANForwardingEnabled = true
+	fixture.instance.api.pairedClients = []sunshine.PairedClient{
+		{Name: "Office Mac", UUID: "uuid-same-account-office-mac"},
+	}
+	fixture.instance.api.pairedAfterSubmit = []sunshine.PairedClient{
+		{Name: "Office Mac", UUID: "uuid-code-session"},
+	}
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	response := fixture.openCodeSessionAs(t, "Office Mac")
+	fixture.submitCodeSessionPin(t, response, "Office Mac")
+	fixture.endCodeSession(t, response)
+
+	assert.Equal(t, []string{"uuid-code-session"}, fixture.instance.api.getUnpairedUUIDs(), "同名的已配对设备不能被取消配对")
+}
+
+func TestCodeSessionEndWithoutSubmittedPinKeepsSameNameDevicePaired(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	fixture.options.IsLANForwardingEnabled = true
+	fixture.instance.api.pairedClients = []sunshine.PairedClient{
+		{Name: "Office Mac", UUID: "uuid-same-account-office-mac"},
+	}
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	response := fixture.openCodeSessionAs(t, "Office Mac")
+	fixture.endCodeSession(t, response)
+
+	assert.Equal(t, 1, fixture.instance.api.getCloseCount())
+	assert.Empty(t, fixture.instance.api.getUnpairedUUIDs(), "没有提交过 PIN 的会话没有新增配对，不取消任何配对")
+}
+
+func TestReplacedCodeSessionPairingIsRevokedWhenReplacementEnds(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	fixture.options.IsLANForwardingEnabled = true
+	fixture.instance.api.pairedClients = []sunshine.PairedClient{
+		{Name: "Control Mac", UUID: "uuid-same-account-control-mac"},
+	}
+	fixture.instance.api.pairedAfterSubmit = []sunshine.PairedClient{
+		{Name: "Control Mac", UUID: "uuid-session-a"},
+	}
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	firstResponse := fixture.openCodeSession(t)
+	fixture.submitCodeSessionPin(t, firstResponse, "Control Mac")
+
+	secondResponse := fixture.openCodeSession(t)
+	fixture.endCodeSession(t, secondResponse)
+
+	assert.Equal(t, []string{"uuid-session-a"}, fixture.instance.api.getUnpairedUUIDs(), "被替换的连接码会话新增的配对在新会话结束时取消，同名的已有配对保留")
+}
+
+func TestReplacedCodeSessionPairingIsRevokedTogetherWithReplacementPairing(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	fixture.options.IsLANForwardingEnabled = true
+	fixture.instance.api.pairedAfterSubmit = []sunshine.PairedClient{
+		{Name: "Control Mac", UUID: "uuid-session-a"},
+	}
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	firstResponse := fixture.openCodeSession(t)
+	fixture.submitCodeSessionPin(t, firstResponse, "Control Mac")
+
+	secondResponse := fixture.openCodeSession(t)
+	fixture.instance.api.setPendingPairingID("pair-2")
+	fixture.instance.api.setPairedAfterSubmit([]sunshine.PairedClient{
+		{Name: "Control Mac", UUID: "uuid-session-b"},
+	})
+	fixture.submitCodeSessionPin(t, secondResponse, "Control Mac")
+	fixture.endCodeSession(t, secondResponse)
+
+	assert.ElementsMatch(t, []string{"uuid-session-a", "uuid-session-b"}, fixture.instance.api.getUnpairedUUIDs(), "新会话结束时同时取消两个会话新增的配对")
+}
+
+func TestReplacedCodeSessionWithoutPinLeavesNoPairingToRevoke(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	fixture.options.IsLANForwardingEnabled = true
+	fixture.instance.api.pairedClients = []sunshine.PairedClient{
+		{Name: "Control Mac", UUID: "uuid-same-account-control-mac"},
+	}
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	_ = fixture.openCodeSession(t)
+	secondResponse := fixture.openCodeSession(t)
+	fixture.endCodeSession(t, secondResponse)
+
+	assert.Empty(t, fixture.instance.api.getUnpairedUUIDs(), "旧会话没有提交过 PIN 时不取消任何配对")
 }
 
 func TestSameAccountSessionEndKeepsPairing(t *testing.T) {
@@ -212,6 +336,7 @@ func TestCodeSessionEndKeepsRunningWhenListingPairedClientsFails(t *testing.T) {
 	defer stop()
 
 	response := fixture.openCodeSession(t)
+	fixture.submitCodeSessionPin(t, response, "Control Mac")
 	fixture.endCodeSession(t, response)
 
 	assert.Equal(t, 1, fixture.instance.api.getCloseCount())

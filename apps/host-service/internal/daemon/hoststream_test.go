@@ -80,15 +80,19 @@ func (recorder *callRecorder) getCalls() []string {
 
 // fakeSunshineAPI 是假的 Sunshine 管理接口，记录配对提交、取消配对与关闭串流调用。
 type fakeSunshineAPI struct {
-	mutex            sync.Mutex
-	closeErr         error
-	closeCount       int
-	listCount        int
-	submits          []sunshine.SubmitPinRequest
-	pairedClients    []sunshine.PairedClient
-	unpairedUUIDs    []string
-	unpairAllCount   int
-	listClientsError error
+	mutex         sync.Mutex
+	closeErr      error
+	closeCount    int
+	listCount     int
+	submits       []sunshine.SubmitPinRequest
+	pairedClients []sunshine.PairedClient
+	// pairedAfterSubmit 是 SubmitPin 成功后新增到已配对列表的客户端，模拟 Sunshine 完成配对。
+	pairedAfterSubmit []sunshine.PairedClient
+	unpairedUUIDs     []string
+	unpairErr         error
+	unpairAllCount    int
+	listClientsError  error
+	pendingPairingID  string
 }
 
 func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
@@ -102,9 +106,21 @@ func (api *fakeSunshineAPI) UnpairClient(_ context.Context, uuid string) error {
 	api.mutex.Lock()
 	defer api.mutex.Unlock()
 
+	if api.unpairErr != nil {
+		return api.unpairErr
+	}
+
 	api.unpairedUUIDs = append(api.unpairedUUIDs, uuid)
 
 	return nil
+}
+
+// setUnpairError 设置之后取消配对返回的错误，传 nil 恢复成功。
+func (api *fakeSunshineAPI) setUnpairError(err error) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.unpairErr = err
 }
 
 func (api *fakeSunshineAPI) UnpairAllClients(_ context.Context) error {
@@ -141,7 +157,21 @@ func (api *fakeSunshineAPI) ListPendingPairings(_ context.Context) ([]sunshine.P
 		return nil, nil
 	}
 
-	return []sunshine.PendingPairing{{PairingID: "pair-1", Name: "Control Mac"}}, nil
+	pairingID := api.pendingPairingID
+
+	if pairingID == "" {
+		pairingID = "pair-1"
+	}
+
+	return []sunshine.PendingPairing{{PairingID: pairingID, Name: "Control Mac"}}, nil
+}
+
+// setPendingPairingID 设置之后查询返回的待配对请求编号，默认为 pair-1。
+func (api *fakeSunshineAPI) setPendingPairingID(pairingID string) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.pendingPairingID = pairingID
 }
 
 func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.SubmitPinRequest) error {
@@ -149,8 +179,17 @@ func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.Submit
 	defer api.mutex.Unlock()
 
 	api.submits = append(api.submits, request)
+	api.pairedClients = append(api.pairedClients, api.pairedAfterSubmit...)
 
 	return nil
+}
+
+// setPairedAfterSubmit 替换 SubmitPin 成功后新增的已配对客户端。
+func (api *fakeSunshineAPI) setPairedAfterSubmit(pairedClients []sunshine.PairedClient) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.pairedAfterSubmit = pairedClients
 }
 
 func (api *fakeSunshineAPI) CloseApp(_ context.Context) error {
@@ -289,6 +328,7 @@ func newStreamFixture(t *testing.T) *streamFixture {
 	fixture.options = newServiceOptions(fixture.node, filepath.Join(dataDir, localapi.DiscoveryFileName), ":47980")
 	fixture.options.SunshineBinaryPath = "/fake/sunshine"
 	fixture.options.SunshineConfigDir = filepath.Join(dataDir, "DeskLink", "sunshine")
+	fixture.options.RevocablePairingsPath = filepath.Join(dataDir, RevocablePairingsFileName)
 	fixture.options.NewSunshine = func(options sunshine.Options) (SunshineInstance, error) {
 		fixture.mutex.Lock()
 		defer fixture.mutex.Unlock()

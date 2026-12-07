@@ -59,6 +59,8 @@ type Options struct {
 	ConnectCodeSettingsPath string
 	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。
 	ConnectionStatePath string
+	// RevocablePairingsPath 是待取消配对记录文件的路径，为空时只保存在内存，服务异常退出后无法取消残留配对。
+	RevocablePairingsPath string
 	// NewSunshine 创建 Sunshine 实例，为 nil 时创建真实的 Sunshine 子进程管理器，测试用它替换。
 	NewSunshine func(options sunshine.Options) (SunshineInstance, error)
 	// StartHostForwarding 开始被控端端口转发，为 nil 时使用 ports.StartHostForwarding，测试用它替换。
