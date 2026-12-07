@@ -6,7 +6,7 @@
  "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
  "verdict": "fail",
  "verifier": {
-  "agent_id": "pr-reviewer:23ac499c-899d-4e3b-9d7c-617e497405a4",
+  "agent_id": "pr-reviewer:b824e322-13cc-433a-9b64-e4b243ffc115",
   "model": "opus"
  },
  "author": {
@@ -21,19 +21,25 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "f5087480b04853d5689a3752b4253eb0737f594dada0e3c3371a22ab34cf1a08",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3734094547/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "c8eb389332c951d79ae8699253f42f07ffff0e1c1a4b069dfe2bc734f13e57bb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3572196772/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-5-a1 && make ci-local > /tmp/ci-local-review5.log 2>&1; echo EXIT=$? >> /tmp/ci-local-review5.log",
+   "cmd": "make ci-local > /tmp/ci-local-a2.log 2>&1; echo EXIT=$? >> /tmp/ci-local-a2.log",
    "claimed_exit": 0,
-   "replayed": false
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
   },
   {
-   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-pr-review-5-a1 && python3 -c \"import sys; sys.path.insert(0, 'verify_probe'); import test_probe_pr; test_probe_pr.test_probe_non_canonical_ipv6_pair_and_end()\"",
-   "claimed_exit": 1,
-   "replayed": false
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | grep -v \"^ld: warning\" | tail -80",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e1c3c783340ae67e3dcaee31f3152c10e16f062bf73a339b7160331efeb5228f",
+   "output_tail": "--- PASS: TestProbeConfirmTimeoutKeepsCode (0.03s)\n=== RUN   TestProbePasswordRules\n--- PASS: TestProbePasswordRules (0.61s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t2.143s\n\n\nexit codes: [1, 0]"
   }
  ],
  "findings": [
@@ -41,23 +47,44 @@
    "severity": "blocking",
    "file": "apps/host-service/internal/connection/direct.go",
    "line": 81,
-   "description": "失败：用非规范写法的 IPv6 地址连接时，控制端配对必然失败，被控端会一直留着一个没人能结束的会话。原因是两端给同一个地址用了不同的写法。host-service 的 connectByAddress 把对方地址规范化后再作为设备 ID 保存连接（deviceID := peer.String()，会转小写、压缩 0 段、去掉 ::ffff: 映射）。桌面端 Connector.ConnectByCode（apps/desktop/internal/connector/connector.go:138）和 DeskService 一直用界面输入的原文调用 PairDevice、EndConnection、ForgetPairing。前端 isValidIpAddress（apps/desktop/frontend/src/utils/ipAddress.ts:9）允许大写十六进制，也允许 ::ffff:a.b.c.d 写法，所以界面能提交 2001:DB8::1 这类地址。PRD 3.5 要求表单支持 IPv6，这条路径用户可以直接触发。后果：PairDevice 返回 FailedPrecondition「该设备没有进行中的连接」，连接在配对步骤失败；随后 abort 调用的 EndConnection 找不到连接，什么也不做。于是 host-service 一侧的连接、回环转发和心跳都留着，被控端会话靠心跳一直续租，持续显示正在被控制，并拒绝其他控制端（Aborted）。现有测试只用了规范写法的 192.168.1.41 和 100.88.41.17，覆盖不到这种情况。修复方向：二选一。一是 host-service 的 PairDevice、EndConnection、ForgetPairing 对能解析为 IP 的 device_id 做同样的 netip 规范化；二是控制端在 ConnectByCode 入口先把地址规范化，并以响应里的 DeviceName 作为后续调用的 ID。无论选哪种，都要补一条大写或 IPv4 映射 IPv6 地址的回归测试。",
-   "evidence": "探测 verify_probe/test_probe_pr.py 用 address=\"2001:DB8::1\" 调用 connectByCode 成功后的实跑输出：PairDevice(\"2001:DB8::1\") err=failed_precondition: 该设备没有进行中的连接；EndConnection 后被控端结束的会话=[]；规范化地址下仍存在的连接=true；--- FAIL: TestProbeNonCanonicalIPv6PairAndEnd"
+   "description": "For IP direct connections, the controller's ConnectionService registers the connection under the normalized peer.String() (lowercased, IPv6 compressed, IPv4-mapped addresses unmapped). The desktop connector (apps/desktop/internal/connector/connector.go:140) and DeskService then call PairDevice, EndConnection and ForgetPairing with the address exactly as typed. The front-end isValidIpAddress accepts uppercase hex, uncompressed IPv6 and ::ffff:x.x.x.x (tests/utils/ipAddress.test.ts:22 includes ::ffff:192.168.1.20). With any non-canonical form, pairing fails with '该设备没有进行中的连接' and the connection is aborted. The abort path calls EndConnection with the same raw ID, which also misses, so the controller never ends the remote session and keeps heartbeating it, and the loopback forward stays open. The host stays occupied by this session for a long time and every other device gets '正在被控制'. This breaks the IPv6 connection that PRD 3.5 requires. Fix: return the normalized ID from ConnectDevice (for example in device_id/device_name) and have the connector use it for all later calls, or normalize the IP on the desktop side before sending it and before using it as the event deviceId.",
+   "evidence": "Probe verify_probe/probe_direct_test.go.txt, run with python3 verify_probe/test_probe_pr.py: PairDevice(\"2001:DB8::1\") code=failed_precondition err=failed_precondition: 该设备没有进行中的连接; EndConnection(\"2001:DB8::1\") remote-end=0 loopback-close=0. The same failure occurs for 2001:db8:0:0:0:0:0:1 and ::ffff:192.168.1.41. With the canonical IPv4 192.168.1.41, TestProbeCanonicalIPv4PairAndEnd passes."
   },
   {
    "severity": "minor",
-   "file": "apps/host-service/internal/remoteapi/server.go",
-   "line": 90,
-   "description": "局域网接口（默认 :47980，0.0.0.0）复用了 remoteapi.Serve，只开启 HTTP/1.1 和明文 HTTP/2，没有加密。在 tailnet 上这样做没问题，因为 WireGuard 已经加密。但未登录时 RequestSession 走的是普通局域网，固定密码、临时码和随后签发的会话令牌都以明文发送，同一 Wi-Fi 下的旁听者就能拿到固定密码。固定密码的用途是无人值守访问，泄露后可以长期免确认连接。模块文档 connect-code.md 的「已知边界」没有提到这一点。PRD 没有明文要求加密，所以不标 blocking，但这是安全边界问题。建议请项目负责人决定：给局域网接口加 TLS（例如复用 Sunshine 证书指纹做固定）或采用挑战-应答，或者至少在文档的已知边界里写明。",
-   "evidence": "apps/host-service/internal/remoteapi/server.go:88-90 protocols.SetHTTP1(true); protocols.SetUnencryptedHTTP2(true)；apps/host-service/internal/daemon/lanapi.go 的 Start 直接用 net.Listen(\"tcp\", server.address) 加 remoteapi.Serve；docs/modules/proto/remote-api.md:35 写明「同时接受 HTTP/1.1 与明文 HTTP/2」"
+   "file": "apps/host-service/internal/daemon/lanapi.go",
+   "line": 68,
+   "description": "The LAN interface is plain HTTP (remoteapi.Serve on net.Listen, no TLS). The fixed password, temporary code and session token cross the LAN or public network in cleartext. Anyone on the same network who captures traffic can reuse the fixed password for unattended access, or use the token to end or hijack session operations. PRD 3.5 only says 'go over the ordinary network' and does not require encryption. Still, the fixed password is meant for long-term unattended access, so consider TLS pinned to the Sunshine certificate fingerprint or a PAKE, and at least record this limitation under '已知边界' in docs/modules/host-service/connect-code.md.",
+   "evidence": "lanapi.go:68 listener, err := net.Listen(\"tcp\", server.address); connection/remote_client.go newDefaultSessionClient dials non-tailnet addresses with net.Dialer over http://."
   },
   {
    "severity": "minor",
-   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
-   "line": 63,
-   "description": "代码与模块文档不一致。SubmitPairingPin 成功后调用 recordNewPairings(ctx, sessionID, \"\")，clientName 传空，这时会把基线之外所有新增的配对 UUID 都记入本会话，并写进 revocable-pairings.json，不检查名称。connect-code.md 却写的是「只取消基线之外新增且名称等于会话 ClientName 的 UUID」。如果提交 PIN 期间 Sunshine 恰好新增了别的配对（例如同时有人在 Sunshine 网页上手动配对），会被一起取消。建议这里传入会话的 ClientName（连接码会话里 SubmitPairingPin 已经强制使用会话名），或者把文档改成与实现一致。",
-   "evidence": "hoststream_pairing.go:63 tracker.recordNewPairings(ctx, sessionID, \"\")；hoststream_pairing.go:143 只有 clientName 非空时才按名称过滤；docs/modules/host-service/connect-code.md「控制端直连与局域网监听」一节的描述"
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 84,
+   "description": "IsLANForwardingEnabled is hardcoded to true. There is no persisted setting and no front-end switch (the '被控' group in PRD 3.14 lists '允许局域网连接码连接'). So when the host is logged in to tailnet and remote control is on, it always listens on the LAN interface and the Sunshine standard ports on all network interfaces. The PRD 3.5 condition '未登录或开启了...时监听' is therefore always true when logged in. Confirm the default with the product owner and add the setting.",
+   "evidence": "options.go:84 IsLANForwardingEnabled: true; grep for '允许局域网连接码连接' under apps/desktop/frontend/src/views/Settings returns no matches."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 357,
+   "description": "reserveAttempt rejects a request when failureCount + inFlight reaches the limit and reports '尝试次数过多，请 5 分钟后再试'. The source is not actually locked, though: lockedUntil is not set, and the next request can go through once the in-flight checks finish. The message does not match the real wait time.",
+   "evidence": "manager.go:356-357 if record.failureCount+record.inFlight >= maxSourceFailures { return newLockedError(ceilMinutes(sourceLockPeriod)) }, with no change to record.lockedUntil."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/.import-boundaries",
+   "line": 1,
+   "description": "Merge commit 0708326 added an empty apps/.import-boundaries file that is not part of this task. The real rules are in the root .import-boundaries. Delete it.",
+   "evidence": "git cat-file -e 2e04124...:apps/.import-boundaries reports it does not exist on the base; ls -la shows size 0; git show --stat 0708326 lists apps/.import-boundaries | 0."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connect-code.md",
+   "line": 104,
+   "description": "PRD 3.5 requires showing the detected public IP when not logged in. The implementation shows only the LAN IP, and the document records public-IP detection as needing product confirmation. This should go to the project owner as a pending item, not be left undone without a decision.",
+   "evidence": "connect-code.md:104 '本机页只显示局域网 IP...公网 IP 需要访问外部服务，需产品确认是否允许后再做'; prd.md 3.5 '未登录只显示局域网 IP 和检测到的公网 IP'."
   }
  ],
- "created_at": "2026-12-07T05:59:18Z"
+ "created_at": "2026-12-07T06:29:03Z"
 }
