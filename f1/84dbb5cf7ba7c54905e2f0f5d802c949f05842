@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "f184dbb5cf7ba7c54905e2f0f5d802c949f05842",
+ "base_sha": "288fb372e8c80e5224905879572e377ce974a0d0",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:118d6910-be28-4ff5-ac06-37c6da930955",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T5:f184dbb5cf7b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c9d727f8794b8f73b8acb0590918d5bd2a10d7477c0aacd31d8abcf837fe46d1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-613687463/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T5-verify-2-f184dbb5 && make ci-local > /tmp/t5v2_ci.log 2>&1; echo \"exit=$?\" >> /tmp/t5v2_ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T5-verify-2-f184dbb5 && make lint 2>&1 | tail -15; echo \"lint_exit=${pipestatus[1]}\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify > /tmp/t5v2_verify.log 2>&1; echo \"exit=$?\"; grep -n \"\\[OK\\]\\|FAIL\\|Test Files\\|Tests \" /tmp/t5v2_verify.log | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a0679992078575644c42e8d97ad20c869ceb30eaeee23c6233c9feaab8c4d908",
+   "output_tail": "exit=0\n21:[OK] 规范校验通过。\n1538: Test Files  26 passed (26)\n1539:      Tests  478 passed (478)\n1726:[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py > /tmp/t5v2_probe.log 2>&1; echo \"exit=$?\"; grep -n \"×\\|Tests \" /tmp/t5v2_probe.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "254dffe38e427e884dec6a96e0beda9124e21a0b766dc9f87d62de99bc273850",
+   "output_tail": "exit=1\n17:   × probe > P1 打开防窥后应以 isPrivacyMode=true 重新读取画质选项 26ms\n19:   × probe > P2 恢复失败后点重试应再次调用 restorePreset 16ms\n21:   × probe > P3 保存失败时错误标题不应写成读取失败 12ms\n25:      Tests  3 failed (3)\n30:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯"
+  },
+  {
+   "cmd": "git diff --stat 288fb372e8c80e5224905879572e377ce974a0d0..f184dbb5cf7ba7c54905e2f0f5d802c949f05842; git log -1 --format='%an %ae%n%B' f184dbb",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9cac212703689705178cf350d2322004e64ba08dfdda294753266a162453b6f3",
+   "output_tail": "\n- 新增 types/constants/services/store 的 quality 模块：Wails 绑定调用、三个画质事件订阅、每设备选项状态、中继锁定与恢复按钮状态、默认档位\n- mock.ts 提供浏览器预览用的 PRD 3.6 三组硬件静态返回值，不在 TS 中重新实现计算\n- DeskQualityPicker 按 isDisabled 置灰并提示 reason，显示码率偏高提示与 adjustments，中继时锁定流畅，支持加载中与失败重试\n- 设备卡片新增更多菜单（显示器、画质），串流页与设置页接入显示器切换与默认档位\n- utils/streamQuality.ts 删除码率与交集计算，只保留展示格式化；移除 prototypeState 中的画质字段与对应常量\n- .import-boundaries 追加 services/modules/quality 规则，同步模块文档与前端用例\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/store/modules/quality.ts",
+   "line": 126,
+   "description": "防窥状态变化后不会重新读取画质选项。只有首次读取（loadQualityOptions）和保存（saveQualitySelection）时会把 prototypeState.isPrivacyOn 作为 isPrivacyMode 传给 GetQualityOptions。DeskQualityPicker、Stream 和 store 都没有监听 isPrivacyOn。因此会话面板打开防窥开关（Stream/index.vue:292 v-model=\"prototypeState.isPrivacyOn\"）后，选择器仍显示按物理显示器计算的分辨率和帧率：既不会出现\"虚拟显示器（防窥）\"说明，分辨率上限也不会改为控制端原生分辨率，违反 PRD 3.6 / 验收 17c。改动前旧选择器为 computed(() => computeQualityOptions(..., prototypeState.isPrivacyOn))，会随开关重算，所以这是本次引入的回归。修复方法：在 store 或选择器中监听 isPrivacyOn，变化时对已加载的设备重新调用 GetQualityOptions。",
+   "evidence": "探测测试 verify_probe/probe_quality.test.ts 的 P1 失败：挂载后把 prototypeState.isPrivacyOn 设为 true 并 flushPromises，getQualityOptions 只被调用 1 次，调用记录为 [[{\"deviceId\":\"office-pc\",\"displayId\":\"\",\"isPrivacyMode\":false}]]。grep isPrivacyOn 显示 src 中只有 store/modules/quality.ts:126、141 读取该值，没有任何 watch。git show 288fb37:.../DeskQualityPicker/index.vue:312 中旧实现会随 isPrivacyOn 重算。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 20,
+   "description": "错误区标题固定为\"画质选项读取失败\"，但保存选择失败、恢复原档位失败（restoreQualityPreset）时也写入同一个 errorMessage，并显示这个标题，用户会误以为是读取失败。",
+   "evidence": "探测测试 P3：saveQualitySelection 拒绝\"不支持的档位\"后，错误区文本为\"画质选项读取失败不支持的档位重试\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 541,
+   "description": "恢复原档位失败后，错误区的\"重试\"按钮调用的是 loadQualityOptions，不会重试 restorePreset。恢复按钮仍然保留，用户可以再点它重试，但\"重试\"按钮的语义与失败的动作不一致。",
+   "evidence": "探测测试 P2：restorePreset 拒绝\"当前仍为中继连接\"后点击 quality-retry，restorePreset 仍只被调用 1 次。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/mock.ts",
+   "line": 600,
+   "description": "浏览器预览用的模拟数据源中，getQualityOptions 每次都从静态数据克隆，saveQualitySelection 保存的自定义选择和 setDefaultPreset 都不会反映到之后的读取结果。关闭再打开画质对话框后，选择会回到 balanced。只影响浏览器预览，不影响 Wails 路径。",
+   "evidence": "阅读 mock.ts 的 cloneMockQualityOptions 与 getQualityOptions 实现：没有保存的选择状态，每次读取都返回 MOCK_QUALITY_OPTIONS 的副本。"
+  }
+ ],
+ "created_at": "2026-12-07T15:31:05Z"
+}
