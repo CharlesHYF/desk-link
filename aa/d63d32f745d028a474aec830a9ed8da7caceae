@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "aad63d32f745d028a474aec830a9ed8da7caceae",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:447bcf6f-8201-4f90-b603-0e03329dcb4e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T1:aad63d32f745",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "cbbf0c12f7593e017ae42ee43d3b52ae77c795f03e849e299db9bbf612aa0bf8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-558085550/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..aad63d32f745d028a474aec830a9ed8da7caceae",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "92151c2712f5f7b80a0fb4b03670c204f49cf98e61e56f3f7d50007995fa907d",
+   "output_tail": " .../v1/desklinkv1connect/local_transfer.connect.go | 245 ++++++\n packages/proto/gen/go/desklink/v1/file.pb.go       | 201 ++++-\n .../proto/gen/go/desklink/v1/local_transfer.pb.go  | 847 +++++++++++++++++++++\n packages/proto/gen/ts/desklink/v1/file_pb.ts       |  80 +-\n .../proto/gen/ts/desklink/v1/local_transfer_pb.ts  | 371 +++++++++\n test_cases/core/unit/localapi_test_cases.md        |   4 +\n test_cases/core/unit/transferlimit_test_cases.md   |  15 +\n 19 files changed, 2259 insertions(+), 53 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t1v_ci.log 2>&1; echo exit=$?; tail -40 /tmp/t1v_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "51ee755c39a8f0a96ea259da6bd96337b808b2a2ebfaf352be3a3cfd42920513",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4125006200/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' aad63d3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e857a46d9af7bb7b07df26749d9cb272cd0430e94e246b4cbf8382979187db3b",
+   "output_tail": "CharlesHYF <w1400214654@outlook.com>\nfeat(proto): 剪贴板与文件传输接口定义\n\nFileService 新增 PrepareUpload 与 FileInfo.transfer_id，新增 LocalTransferService\n本地接口，重新生成 Go 与 TS 代码；新增 transferlimit 限额常量与剪贴板大小校验，\nlocalapi 增加 NewTransferClient 与明文 HTTP/2 客户端；remoteapi 登记 PrepareUpload\n访问策略；补充决定 27 至 30、模块文档与用例文档。\n"
+  },
+  {
+   "cmd": "uvx --with pytest pytest verify_probe/test_probe_verify.py -q -p no:cacheprovider 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uvx --with pytest pytest verify_probe/test_probe_verify.py -q -p no:cacheprovider > /dev/null 2>&1; echo exit=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test -count=1 ./apps/host-service/internal/daemon/ ./apps/host-service/internal/remoteapi/ ./packages/core/transferlimit/ ./packages/core/localapi/ 2>&1 | grep -v \"ld: warning\" | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d924979ee9148351e7f9fee7f37f59c9cdd8d2819e5f38c2069eb36b566a2762",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t3.314s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t3.416s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/transferlimit\t1.857s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/localapi\t1.388s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/decisions.md",
+   "line": 175,
+   "description": "子任务说明第 7 条要求决定 27 起的内容取自本次拆分的 decisions 全部条目（runs/clipboard-file/decisions.md 共 16 条）。提交只写了决定 27 至 30，覆盖第 3、6、7 条以及第 9 条的一部分。以下条目都没有写入：1 剪贴板由桌面端读写；2 接收目录由服务写盘并持久化到 receive-dir.json，含 chown 与 ACL；4 Download 本次不做；5 局域网通道本次不接入；8 重名时按顶层条目加 (1) 后缀；9 .desklink-part 临时文件、空闲 10 分钟失效、实收不得超过声明值；10 同一时刻只允许一批且整批取消；11 进度事件节流 250 ms、3 秒滑动窗口；12 剪贴板开关只存内存且默认开启；13 ClipboardSessionState 无对端时丢弃；14 不引入第三方剪贴板库；15 与 16 的分工。另外，拆分决定第 15 条规定 decisions.md 只由 T1 续写，后续子任务无法补写，这些决定会永久缺失。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_probe_split_decision_written 在 receive-dir.json、模拟收到文件、局域网通道、顶层、desklink-part、10 分钟、同一时刻只允许一批、250、默认开启、NSPasteboard 这 10 个关键词上全部 FAILED。sed -n '175,200p' docs/decisions.md 对 用户会话/NSPasteboard/receive-dir/desklink-part 的匹配数为 0。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 90,
+   "description": "子任务要求每个 rpc 与消息都写中文注释，但 GetReceiveDirectoryRequest 与 SetReceiveDirectoryResponse 两个空消息上方没有注释。",
+   "evidence": "test_probe_every_local_transfer_message_has_comment FAILED：['message GetReceiveDirectoryRequest {}', 'message SetReceiveDirectoryResponse {}']"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/file.proto",
+   "line": 17,
+   "description": "Upload rpc 的注释仍是旧文案，没有说明首条 FileInfo 必须带 PrepareUpload 返回的 transfer_id。路径非法、实收字节与声明不符返回 InvalidArgument 的约定也没有写进 file.proto，只写在 local_transfer.proto 与模块文档中，而第 3 条要求错误码约定写进 proto 注释。",
+   "evidence": "test_probe_file_upload_rpc_comment_mentions_transfer_id FAILED：'Upload 控制端向被控端发送文件，客户端流，首条消息携带文件信息。' 中不含 transfer_id"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 97,
+   "description": "SetReceiveDirectoryRequest 注释与 docs/modules/proto/local-transfer.md 都要求路径已存在且可写。拆分决定第 2 条的默认接收目录是 下载/DeskLink，首次启动时这个目录可能还不存在。后续实现如果严格按已存在校验，桌面端注册默认目录会被拒绝，需要在注释里明确由谁负责创建该目录。",
+   "evidence": "对照 runs/clipboard-file/decisions.md 第 2 条（默认 下载/DeskLink）与 local_transfer.proto:97 注释（必须是已存在且可写的绝对路径）"
+  }
+ ],
+ "created_at": "2026-12-07T13:00:26Z"
+}
