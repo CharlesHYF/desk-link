@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-1",
+ "verified_sha": "6c72ac700a8dfdbe72824b8cf34bddbe248b77c8",
+ "base_sha": "fa85aed9eb304a26ebe43908ffe2fcc25676256a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fc106844-c4b2-4b6a-8608-173ab6841bb2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R3-1:6c72ac700a8d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0c5f91e5d98209875ae129a965a6d1d04d5bd91ab3fa20cc8e7d781c6813962f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-126960930/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fa85aed9eb304a26ebe43908ffe2fcc25676256a..6c72ac700a8dfdbe72824b8cf34bddbe248b77c8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ababf22f19e002be089cbb261dbf357f1b87cd334cc1c0e9e86a6c0e093b2212",
+   "output_tail": " apps/desktop/internal/streaming/relay.go           |   5 +-\n apps/desktop/internal/streaming/service.go         | 169 +++++++--\n apps/desktop/internal/streaming/service_test.go    | 212 +++++++++++\n docs/modules/desktop/moonlight.md                  |  40 ++-\n docs/modules/desktop/streaming.md                  |   8 +-\n docs/modules/host-service/hostinfo.md              |   2 +-\n .../session_display_switch_reconnect_test_cases.md |  35 ++\n 9 files changed, 1041 insertions(+), 65 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cd41bac67314953a322d5aebb48f094347a0995ca0e19e9cbb96bce977cb53a2",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-90259239/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b80c8f01ec011e3e62662b48fcd54eee8ca8fe7781161a529a8ffba7dcbbac12",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2639846908/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "519e5055ee6b7c3deb3e609c993e1a7f44964e95d1bc897c4ee03a8af9cb4a71",
+   "output_tail": "\napps/desktop/internal/streaming: 6/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1372352686/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1372352686/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1372352686/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1372352686/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n\nTARGET_RACE_PASSED=True"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 173,
+   "description": "RestreamWithSwitch 表格写的是\"重新启动失败 -> 返回错误，Wait 随后结束会话并调用 EndConnection\"，这只在没有注入退出检查钩子时成立。生产环境中 WatchSession 总会注入钩子。被控端切换成功、但控制端重新启动 Moonlight 失败时，流程如下：finish() 先于 controlMutex 解锁执行，Wait 遇到已退出的旧进程，进入 reconnectAfterExit。checkSessionExit 发现会话里仍是旧 DisplayID（SwitchDisplay 因为出错没有写回），而被控端 ActiveDisplayId 已是新显示器，于是判定为被控端切换，用新画质重连，并把会话的 DisplayID 与 Selection 改成新值。同时 SwitchDisplay 向界面返回\"切换显示器后重新串流失败\"，quality.json 与 deviceState 仍是旧显示器。结果是界面报错，但串流实际已在新显示器上恢复，几处状态互相不一致。只在\"切换成功且首次重启失败\"这条双重失败路径上出现，不影响主流程。建议在文档里写明这条路径的实际行为，或在该路径里同步 store。",
+   "evidence": "代码推演：connector.go RestreamWithSwitch 的 defer 顺序是先 finish 后解锁 controlMutex；Wait 的 shouldCheckExit 为 true 后调用 reconnectAfterExit；service.go checkSessionExit 比较 state.DisplayID 与 host.ActiveDisplayId。DS-05 测试 TestRestreamWithSwitchEndsConnectionWhenRestartFails 没有注入钩子，覆盖不到这条路径。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 296,
+   "description": "expireAt 从退出检查钩子返回之后才开始计时。钩子里 GetHostInfo 最多可等 3 秒（exitCheckTimeout），之后的 5 秒期限内每次启动 Moonlight 还可能占满 3 秒观察期。从 Moonlight 退出算起，实际恢复时间可能超过 PRD 3.6 的 5 秒目标，与常量注释里\"取 PRD 3.6 的 5 秒重连目标\"的含义不完全一致。",
+   "evidence": "connector.go:290 先调用 checker(active.lifecycleCtx)，connector.go:296 才计算 expireAt := time.Now().Add(deadline)；service.go 中 exitCheckTimeout = 3 * time.Second；moonlight/process.go 中 defaultLaunchGrace = 3 * time.Second"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 616,
+   "description": "checkSessionExit 在重连成功之前就把新 DisplayID 与 Selection 写进会话登记。launcher.Stream 遇到 3 秒观察期内以退出码 0 结束的进程会当作启动成功，返回的句柄 Wait 立即返回。如果 Sunshine 还没就绪时 Moonlight 以 0 退出，Wait 会再调用一次钩子，这时登记里已是新显示器，钩子判定未切换，会话随即结束，不会在期限内重试。Moonlight 连接失败时的退出码没有实测依据，这条为未确认风险。",
+   "evidence": "moonlight/process.go：\"退出码为 0 视为已正常结束，返回的句柄 Wait 立即返回\"；service.go:616 在返回 true 之前调用 applyDisplayToSession；docs/notes.md 没有记录 Moonlight stream 连接失败时的退出码"
+  }
+ ],
+ "created_at": "2026-12-07T19:42:46Z"
+}
