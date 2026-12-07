@@ -30,5 +30,7 @@ Sunshine 一启动就在 0.0.0.0 上转发标准端口，不看被控开关与 t
 | RG-LAN-013 | 被控开关文件为关闭时启动服务 | 局域网接口已监听 | 不监听 | TestLANAPIIsNotListeningWhenRemoteControlIsDisabledAtStartup |
 | RG-LAN-014 | 已登录且 `IsLANForwardingEnabled` 为 false | 局域网接口已监听 | 不监听 | TestLANAPIIsNotListeningAfterLoginWhenLANSettingIsOff |
 | RG-LAN-015 | 未登录且设置关闭，随后登录 | 始终监听 | 未登录时监听，登录后停止 | TestLANAPIListensWithoutLoginAndStopsAfterLoginWhenLANSettingIsOff |
+| RG-LAN-016 | 临时码或固定密码会话里 SubmitPairingPin 带与会话不同的 client_name | 以请求里的名称配对，会话结束按会话名找不到该配对，配对残留 | 配对名强制为会话 ClientName，会话结束可取消 | TestSubmitPairingPinForcesSessionClientNameForCredentialSession |
+| RG-LAN-017 | 同账号会话里 SubmitPairingPin 带不同 client_name | 以请求名称配对 | 保持请求名称，行为不变 | TestSubmitPairingPinKeepsRequestedClientNameForSameAccountSession |
 
-测试代码：`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/host-service/internal/daemon/hoststream_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/session/manager_test.go`。
+测试代码：`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/host-service/internal/daemon/hoststream_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/session/manager_test.go`、`apps/host-service/internal/remoteapi/session_service_test.go`。

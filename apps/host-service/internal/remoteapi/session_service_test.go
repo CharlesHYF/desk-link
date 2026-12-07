@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -336,6 +336,44 @@ func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
 	env.pairing.result = errors.New("Sunshine 未启动")
 	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
 	requireCode(t, err, connect.CodeUnavailable)
+}
+
+func TestSubmitPairingPinForcesSessionClientNameForCredentialSession(t *testing.T) {
+	methods := []desklinkv1.AuthMethod{
+		desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
+	}
+
+	for _, method := range methods {
+		t.Run(method.String(), func(t *testing.T) {
+			env := newTestEnv(t, true)
+			response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(method, "123456"))
+			require.NoError(t, err)
+
+			_, err = env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{
+				SessionId:  response.Msg.GetSessionId(),
+				Pin:        "0420",
+				ClientName: "Renamed Attacker",
+			}, response.Msg.GetSessionToken()))
+
+			require.NoError(t, err)
+			assert.Equal(t, "home-pc", env.pairing.lastClient)
+		})
+	}
+}
+
+func TestSubmitPairingPinKeepsRequestedClientNameForSameAccountSession(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{
+		SessionId:  sessionID,
+		Pin:        "0420",
+		ClientName: "other-name",
+	}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, "other-name", env.pairing.lastClient)
 }
 
 func TestSubmitPairingPinMapsPairingErrors(t *testing.T) {

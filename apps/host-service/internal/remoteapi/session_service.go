@@ -104,6 +104,11 @@ func (service *sessionService) SubmitPairingPin(ctx context.Context, request *co
 		return nil, newUnimplementedError("自动配对")
 	}
 
+	// 连接码与固定密码会话结束时按会话客户端名取消配对，配对名必须与之一致，不采用请求里的名称。
+	if info := getCaller(ctx); info.Session != nil && info.Session.IsPairingRevocable {
+		clientName = info.Session.ClientName
+	}
+
 	if err := service.pairing.SubmitPairingPin(ctx, message.GetSessionId(), message.GetPin(), clientName); err != nil {
 		return nil, convertPairingError(err)
 	}
