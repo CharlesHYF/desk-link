@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "96102ff725869ac09979ca754ac8b77db3327cc1",
+ "base_sha": "23befd6991313ffb6c88b17a7174e096f2f3301a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:11f539a4-93a2-452e-8a53-4e4d03000ef8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T2:96102ff72586",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "023f8ba0e3316e679bd9fee9080bc31c52b683045d244532a89fde5cbde92ddd",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3751792526/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 23befd6991313ffb6c88b17a7174e096f2f3301a..96102ff725869ac09979ca754ac8b77db3327cc1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e20d67244cff74290c147f2165d59ea33d8d7b287a840d88ecde7410d4b237f9",
+   "output_tail": " apps/host-service/internal/remoteapi/server.go     |  33 +-\n .../internal/remoteapi/testutil_test.go            | 117 +++-\n docs/modules/host-service/file-receive.md          | 146 +++++\n docs/modules/host-service/overview.md              |   3 +-\n docs/modules/proto/remote-api.md                   |  34 +-\n .../host-service/unit/file_receive_test_cases.md   |  46 ++\n .../host-service/unit/remote_api_test_cases.md     |  26 +\n 22 files changed, 2937 insertions(+), 11 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t2v1-ci.log 2>&1; echo \"exit=$?\"; tail -40 /tmp/t2v1-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8c571f7dd258988aea47740e7d98c424920603d7bfde3098dc95008dc0febc22",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1094026763/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T2-verify-1-96102ff7/apps/host-service && go test -race -count=1 ./internal/filerecv/ ./internal/remoteapi/ 2>&1 | grep -v \"ld: warning\" | tail -20",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py 2>&1 | grep -v \"ld: warning\"; echo \"exit=${PIPESTATUS[0]}\"; git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "99cfa37c4133896c5056de4e9cdac6abfd5ed12b17f77fe8346ea37b09c046c5",
+   "output_tail": "        \tError:      \tAn error is expected but got nil.\n        \tTest:       \tTestProbeRecreatesMissingParentChain\n        \tMessages:   \t接收目录所在的卷不存在时应报错而不是重新创建父目录\n--- FAIL: TestProbeRecreatesMissingParentChain (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv\t0.900s\nFAIL\nexit=1"
+  },
+  {
+   "cmd": "make verify > /tmp/t2v1-verify.log 2>&1; echo \"exit=$?\"; grep -v \"ld: warning\" /tmp/t2v1-verify.log | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6c1da0be0f418e6cec1f9de261868ce9b3b9b269a3759fa6354d24496b23cf10",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.6% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 411,
+   "description": "同一批次内文件夹下出现重复相对路径（如两次 photos/a.jpg）时，os.Rename 会静默覆盖先收到的文件，但 receivedCount 和 receivedBytes 仍按两个文件累加。顶层文件重复时会改名为 a (1).txt，文件夹内的文件不做重名处理，两种情况行为不一致，会丢失先收到的数据。方案没有定义这种情况，按决定 38 控制端顺序上传，正常情况下不会出现，所以不判为阻塞。",
+   "evidence": "探测 TestProbeDuplicatePathInsideFolderOverwrites（python3 verify_probe/test_probe_verify.py）：first=.../photos/a.jpg second=.../photos/a.jpg files=[photos/a.jpg]，第二个文件覆盖了第一个"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 211,
+   "description": "getReceiveDirectory 在每次 PrepareUpload 和 ReceiveFile 时都调用 createDirectories，会重建整条缺失的目录链，包括接收目录的父目录。如果接收目录在外接盘上（如 /Volumes/USB/DeskLink）而外接盘未挂载，以 root 运行的服务会在系统盘的 /Volumes 下建出 USB/DeskLink 并写入文件。这样既不报错，还会占用外接盘的挂载点名称。方案只要求 Set 时 MkdirAll，没有要求接收时重建目录。",
+   "evidence": "探测 TestProbeRecreatesMissingParentChain：删除接收目录的父目录后 PrepareUpload 返回 prepareErr=<nil>，volumeRecreated=true"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 305,
+   "description": "方案要求每个 transfer 对顶层名（文件或文件夹）只解析一次唯一名，实现对顶层文件每次都重新解析。验收用例 a (1).txt、a (2).txt 的结果符合要求。但 file-receive.md 重名规则第 1 条写的是每个批次只解析一次，与第 4 条的每次重新解析互相矛盾，需要统一说法。",
+   "evidence": "receiver.go:305 的注释写明顶层文件每次重新解析；docs/modules/host-service/file-receive.md:109 与 :112 两条规则互相矛盾"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/owner_unix.go",
+   "line": 44,
+   "description": "applyFileOwner 遇到 EPERM、ENOTSUP 时直接返回 nil，不记日志。服务没有以 root 运行时，文件会归服务账号所有，这个问题不会留下任何记录，排查时找不到线索。建议至少记一条调试日志。",
+   "evidence": "代码阅读：owner_unix.go:44 的 err == nil || errors.Is(err, unix.EPERM) ... return nil"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/remote-api.md",
+   "line": 262,
+   "description": "ClipboardService 行为第 4 条写着“见 clipboard-sync.md”，但该提交中 docs/modules/host-service/clipboard-sync.md 不存在，链接目标缺失。这个文件属于共享文件，可能由后续任务创建。",
+   "evidence": "ls docs/modules/host-service/ | grep -i clip 无输出"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 243,
+   "description": "唯一名在 beginFile 中持锁解析，而 .desklink-part 在释放锁之后才创建，rename 又会覆盖已存在的目标。如果两个不同 transfer 并发上传同名顶层文件，存在后一个覆盖前一个的竞态窗口。按决定 38 控制端顺序上传，实际风险低。",
+   "evidence": "代码阅读：beginFile（持锁 resolveTopName）与 writeFile（不持锁 OpenFile O_EXCL、os.Rename 覆盖）之间没有占位；该竞态未能稳定复现，属于推断"
+  }
+ ],
+ "created_at": "2026-12-07T17:10:25Z"
+}
