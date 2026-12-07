@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "0119be7408f2603b54a9748103bb65de1dc97b5a",
+ "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:9f5e2a79-08da-4c2b-9d60-abb34bbf65aa",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-windows-vm:C1:3813068754e3",
+   "coder:ci-windows-vm:C2:774b7b5bc67f",
+   "coder:ci-windows-vm:S1:82c09fccff85",
+   "coder:ci-windows-vm:T1:90efb5a8b973"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "bcc1e2da70ed011c92c8a0ec7aff2ccaf6370bc5187fe08663b9e06756c35956",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152904487/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 0646026e6997bb54607aa41682b2d2ed826062dd..0119be7408f2603b54a9748103bb65de1dc97b5a; git log --oneline 0646026e6997bb54607aa41682b2d2ed826062dd..0119be7408f2603b54a9748103bb65de1dc97b5a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "90704bd25c3834ac8f69dbe9dfb049d097daa224a50ad843cea4b4c23f3a8beb",
+   "output_tail": "617a975 merge: C2 PR CI 失败\n774b7b5 docs(ci): 补记 Windows 自托管 runner 决定并修正模块文档的引用\n3e0b7ab docs(ci): 修正 ciworkflow 总览图方框对齐\n6d2b4a0 docs(ci): 写明自托管 Windows runner 必须以管理员或 LocalSystem 运行\n17b435c merge: C1 PR CI 失败\n3813068 fix(ci): 提权核验改按进程完整性级别判定\n911350c merge: T1 Windows 构建改用自托管 runner\n90efb5a ci: Windows 构建改用仓库主人的 Windows 自托管 runner"
+  },
+  {
+   "cmd": "git diff 0646026e6997bb54607aa41682b2d2ed826062dd..0119be7408f2603b54a9748103bb65de1dc97b5a -- .github docs apps go.work.sum packages/core/go.mod test_cases",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5713c462ee655c2c15b7f3e6c32befd6125c9acfacb54f0fc1f4de513ce94b16",
+   "output_tail": " > 被测代码：`apps/installer/internal/winsys/system_windows.go`(secureDataDirSDDL、SecureDataDir)\n > 执行命令：`cd apps/installer && go test ./internal/winsys -run TestSecureDataDirGrantsUsersReadOnRootFilesOnly -v`，需要在 Windows 上以管理员身份运行\n > 根因：`secureDataDirSDDL` 只授权 SYSTEM 与管理员，desk-link 服务写入的 `local-api.json` 继承该 ACL，以非提权令牌运行的桌面应用与 `desklink-connect` 读取时被拒绝访问，与决定 16 要求的 Users 读取权限不一致\n-> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 GitHub windows-latest 的提权环境执行\n+> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 CI 的 desklink-win 自托管 runner(管理员身份，DESKLINK_REQUIRE_ELEVATED=1 时未提权即失败)执行\n \n | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-pr-3-a1-ci.log 2>&1; echo \"exit=$?\" >> /tmp/review-pr-3-a1-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -nE 'ciworkflow|\\[NG\\]|FAIL|检查.*(OK|通过)' /tmp/review-pr-3-a1-ci.log | head -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "38ff6fc70e4e8be6dc8d54302d35d730bb6a610ca31c47a7b20d6842eab0f16f",
+   "output_tail": "227:ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t(cached)\tcoverage: [no statements]"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_pr.py 2>&1 | tail -20",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "401f02bdd31df0b3ec511a07cebed619d45a23af147978e5126daf25b0ee6c7d",
+   "output_tail": "test_push_uses_self_hosted (__main__.RunnerExpressionProbe.test_push_uses_self_hosted) ... ok\ntest_same_repo_pr_uses_self_hosted (__main__.RunnerExpressionProbe.test_same_repo_pr_uses_self_hosted) ... ok\n\n----------------------------------------------------------------------\nRan 7 tests in 1.878s\n\nOK\nlarge-tail returncode=1 stdout=[NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/decisions.md",
+   "line": 194,
+   "description": "Decision 28 and ciworkflow.md say fork PRs fall back to windows-latest and so never run outside code on the self-hosted machine. That is not true. The guard is the runner expression at .github/workflows/verify.yml:136, and that file comes from the PR itself. For pull_request events, GitHub runs the workflow from the PR's merge commit, so a fork PR can delete the guard or set runs-on: [self-hosted, desklink-win] and run arbitrary code on the owner's Windows VM. This PR also requires the runner to run as LocalSystem or an administrator (decisions.md:192, ciworkflow.md:24), so a successful attack gets SYSTEM-level control of the host. GitHub's official guidance is to use self-hosted runners only with private repositories, because forks of a public repository can run dangerous code on the runner through a PR workflow. The real protection has to come from repository and runner settings: a private repository, or Actions set to 'Require approval for all outside collaborators', or a runner group that limits which workflows can use it. The PR does not document these settings and does not ask the project owner to confirm them (AGENTS.md 10.3 requires owner confirmation for security-boundary questions). Fix: rewrite decision 28 and the 'trigger scope' section of ciworkflow.md to say the YAML guard only routes non-malicious fork PRs, list the repository settings that actually protect the runner, and have the project owner confirm the repository's visibility and settings before merging. I could not check visibility myself because gh repo view was denied by permissions.",
+   "evidence": ".github/workflows/verify.yml:14-16 triggers on pull_request (workflow file comes from the PR); verify.yml:136 runner: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '[\"self-hosted\", \"desklink-win\"]' || '[\"windows-latest\"]' }}; docs/decisions.md:193 '来自 fork 的 PR 回退到 GitHub 托管的 `windows-latest`，不在自托管机器上执行外部代码'; docs/modules/core/ciworkflow.md:48 says the same; probe verify_probe/test_probe_pr.py::test_fork_guard_lives_in_pr_controlled_workflow_file confirms the guard exists only in the pull_request-triggered workflow file"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 148,
+   "description": "The elevation check pipes whoami.exe /groups into grep -Eq. GitHub runs bash steps with -eo pipefail, and grep -q exits as soon as it finds a match. If whoami is still writing after the integrity line, it gets SIGPIPE or a write error and the pipeline fails, so an elevated runner is reported as [NG]. The probe reproduced this. Real whoami output usually puts the Mandatory Label line last and is smaller than the pipe buffer, so the actual chance of hitting it is low. Fix: drop -q and use grep -E ... >/dev/null, or store the whoami output in a variable first and then match it.",
+   "evidence": "python3 -I verify_probe/test_probe_pr.py -> test_high_label_followed_by_large_output_under_pipefail prints 'large-tail returncode=1 stdout=[NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。' (fake whoami prints the High S-1-16-12288 line first, then 20000 more lines); with the label as the last line, test_high_label_as_last_line_passes passes"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/go.mod",
+   "line": 7,
+   "description": "The ciworkflow package contains only tests and only checks the CI YAML and docs. It still sits under the shared runtime library packages/core, and gopkg.in/yaml.v3 is now a direct require of packages/core/go.mod. That adds a test-only dependency to a library several apps depend on. Also, the build job runs go test ./... for every module on desklink-win, so elevation_step_test.go runs under Git Bash on Windows. It depends on MSYS executing a shebang script named whoami.exe and on a PATH joined with ':' that contains C:\\ paths, and its behavior there is unconfirmed. Consider moving these tests to a separate tools module, or limiting elevation_step_test.go to non-Windows platforms.",
+   "evidence": "packages/core/go.mod adds 'gopkg.in/yaml.v3 v3.0.1'; verify.yml:174-176 runs go vet/go test for every DiskPath in go.work; packages/core/ciworkflow/elevation_step_test.go writes '#!/bin/sh' into System32/whoami.exe and sets PATH=binDir+\":/usr/bin:/bin\""
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 1,
+   "description": "The second acceptance item, that the PR's 构建 (desklink-win) job runs and passes on the self-hosted runner, is unconfirmed. The local run cannot cover it, and gh is unavailable in this environment, so I could not read the PR checks. Confirm with: gh pr checks <PR号>, and check that the 构建 (desklink-win) job's Runner name is the self-hosted machine.",
+   "evidence": "gh repo view --json visibility,nameWithOwner -> Permission denied; make ci-local only cross-compiles Windows and runs go vet ('=== Windows 交叉编译 ===', '=== Windows go vet ./packages/core ==='), it does not run the Windows tests"
+  }
+ ],
+ "created_at": "2026-12-07T12:41:14Z"
+}
