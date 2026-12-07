@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "8440d2a8f76182c681f482651e8950ccfeb1fa2c",
+ "base_sha": "851c68d38f135cba5f3237fe08e045922e9f39e1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:3ba38dd6-b89e-46e8-a61f-4f3f13b95866",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:m1-integration:R1-1:9fdaeea2748a",
+   "coder:m1-integration:R1-2:5d771ba28b4e",
+   "coder:m1-integration:R1-3:19db487e6a6e",
+   "coder:m1-integration:R2-1:e6634150c9e8",
+   "coder:m1-integration:R3-1:8eb28dffe656",
+   "coder:m1-integration:R3-2:876bc20c7f58",
+   "coder:m1-integration:S1-1:0e7389d59e77",
+   "coder:m1-integration:S2-1:efd1c53ca710",
+   "coder:m1-integration:T1:52d3a96c6c7d",
+   "coder:m1-integration:T2:be855627f9f9",
+   "coder:m1-integration:T3:87abf1908375",
+   "coder:m1-integration:T4:136f7a11f8a8",
+   "coder:m1-integration:T5:0e0c57aef23a",
+   "coder:m1-integration:T6:be13a1114ba4"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "461f2d58ce0e8c30646e1539c4a7b06693adfb0dfb97dc33c0f2220a250908d2",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3971989194/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/review-pr3-a1-ci.log 2>&1; echo EXIT=$? >> /tmp/review-pr3-a1-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -25",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "776e17e4bb39afb1be6a52b520203a1e049e0293e53ce52e6f96f925335cdacc",
+   "output_tail": "test_build_macos_app_rejects_non_app_path (verify_probe.test_probe_pr.ProbePullRequest.test_build_macos_app_rejects_non_app_path) ... ok\ntest_copy_directory_keeps_code_signature (verify_probe.test_probe_pr.ProbePullRequest.test_copy_directory_keeps_code_signature) ... ok\ntest_resolve_sunshine_launch_modes (verify_probe.test_probe_pr.ProbePullRequest.test_resolve_sunshine_launch_modes) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 5.665s\n\nOK"
+  },
+  {
+   "cmd": "make build-macos-app 2>&1 | grep -v \"ld: warning\" | tail -8; plutil -lint bin/DeskLink.app/Contents/Info.plist; plutil -extract CFBundleIdentifier raw bin/DeskLink.app/Contents/Info.plist; ls bin/DeskLink.app/Contents/MacOS bin/DeskLink.app/Contents/Resources; git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "af120b2149c1c66d4a854cf09ddcbc02ac65ae4cc263ceea3a41d4e5a8bd5dc6",
+   "output_tail": "bin/DeskLink.app/Contents/Info.plist: OK\ncom.desklink.app\nbin/DeskLink.app/Contents/MacOS:\ndesklink\n\nbin/DeskLink.app/Contents/Resources:\ndesk-link\ndesklink.icns"
+  },
+  {
+   "cmd": "launchctl print system/com.apple.logd 2>&1 | grep -n -E \"^\\s*pid = |state =\" | head; echo \"exit=$?\"; launchctl print system/com.desklink.nonexistent >/dev/null 2>&1; echo \"print-missing-exit=$?\"; launchctl kill SIGTERM system/com.desklink.nonexistent; echo \"kill-missing-exit=$?\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "codesign --verify --deep --strict \"/Applications/JSON Viewer.app\"; echo exit=$?; ls verify_probe 2>&1; go version",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 462,
+   "description": "服务模式下 ServiceControl.Start 返回错误（例如 launchd kickstart 成功但等待 pid 超时，或 Windows 服务停在 StartPending）时，startService 直接返回，没有调用 stopService。服务可能已经被拉起，但 Manager.current 为 nil，desk-link 不再管理这个 Sunshine，要等下一次 Start 开头的 stopService 才会清掉。决策第 29 条写的是关闭被控时 Sunshine 一起停止，不在后台留下未受控的抓屏进程，这里与之不完全一致。",
+   "evidence": "manager.go:462-464 失败分支只 return；同文件 waitServiceHealthy 在健康检查超时时会调用 stopService，Start 自身失败的分支没有。现有测试 TestServiceModeStartFailureIsWrappedAndStateResets 只核对错误包装与状态重置，没有核对服务是否被停止。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 185,
+   "description": "Windows 服务模式能否用起来，取决于 sunshinesvc.exe 会不会把命令行里的 sunshine.conf 路径转交给 sunshine.exe，这一点仍是未确认。如果它不转交，desk-link-sunshine 会读上游默认配置，端口与凭据都对不上，desk-link 的健康检查会超时，Windows 被控端仍然用不了。文档已经如实标为待实测，所以不算 blocking，但合并后须尽快做真机核对。",
+   "evidence": "docs/notes.md:185 写明：未确认 sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe；docs/decisions.md:213 也写明该项仍待实测。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 171,
+   "description": "resolveSunshineLaunch 只要程序路径等于已部署的 helper 路径，就选 launchd 服务模式，没有考虑 DESKLINK_DATA_DIR 覆盖。设置了覆盖时，desk-link 把 sunshine.conf 写到 <覆盖目录>/sunshine，而 launchd plist 固定读 /Library/Application Support/DeskLink/sunshine/sunshine.conf，两边配置不一致。正常产品路径不会设置该变量，影响很小。",
+   "evidence": "options.go:171 只判断 executablePath == layout.HelperBinary()；options.go:116 的 SunshineConfigDir 取 dataDir（受 DataDirEnv 影响）；packages/core/macdeploy/plist.go:44 的配置路径固定来自 layout.SunshineConfigFile()。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight.go",
+   "line": 44,
+   "description": "常量 windowsBundledBinaryName 上方没有自己的注释，它的说明合并写在上一个常量 windowsBundledDirName 的注释里，与本文件其余常量一个常量一行说明的写法不一致。",
+   "evidence": "moonlight.go:41 一行注释同时说明 windowsBundledDirName 与 windowsBundledBinaryName；moonlight.go:43 为空行，moonlight.go:44 的 const windowsBundledBinaryName 上方没有注释。"
+  }
+ ],
+ "created_at": "2026-12-07T15:21:05Z"
+}
