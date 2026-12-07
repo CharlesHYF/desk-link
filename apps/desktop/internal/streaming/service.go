@@ -1,6 +1,6 @@
 // 画质 Wails 服务，向界面提供画质可选项、选择保存、显示器切换与被控端变化推送
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package streaming 汇总控制端画质：计算可选项、保存选择、监视被控端变化并在中继时降档。
 package streaming
@@ -18,6 +18,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/capability"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
@@ -345,6 +346,9 @@ type Service struct {
 	tokenCounter uint64
 }
 
+// 编译期断言 Service 实现界面连接流程使用的画质接口。
+var _ deskservice.SessionQuality = (*Service)(nil)
+
 // NewService 创建画质服务。
 func NewService(options Options) *Service {
 	clients := options.Clients
@@ -578,6 +582,85 @@ func (service *Service) applyDisplayToSession(ctx context.Context, host *desklin
 	service.sessions.Set(deviceID, state)
 }
 
+// BuildConnectQuality 算出界面发起连接用的画质计划，不修改内存设备状态。
+// 显示器与防窥取内存状态，没有时取已保存的显示器，请求档位取已保存设置，链路读取失败按直连处理。
+func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string) (deskservice.ConnectQuality, error) {
+	if deviceID == "" {
+		return deskservice.ConnectQuality{}, ErrDeviceIDRequired
+	}
+
+	setting := service.store.GetDevice(deviceID)
+	displayID, isPrivacyMode := service.getDeviceDisplay(deviceID, setting.DisplayID)
+
+	// 虚拟显示器只是界面编号，被控端不认识，连接时转换为防窥模式并使用主屏。
+	if displayID == virtualDisplayID {
+		displayID = ""
+		isPrivacyMode = true
+	}
+
+	requested := buildSelectionFromSetting(setting)
+	kind, err := service.resolver.GetLinkKind(ctx, deviceID)
+
+	if err != nil {
+		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", deviceID, "error", err)
+	}
+
+	isRelay := err == nil && IsRelayKind(kind)
+	result, err := service.resolver.Resolve(ctx, ResolveParams{
+		DeviceID:      deviceID,
+		DisplayID:     displayID,
+		IsPrivacyMode: isPrivacyMode,
+		Selection:     requested,
+		IsRelay:       isRelay,
+	})
+
+	if err != nil {
+		return deskservice.ConnectQuality{}, err
+	}
+
+	return deskservice.ConnectQuality{
+		Selection:     result.Options.Selection,
+		Requested:     requested,
+		DisplayID:     displayID,
+		IsPrivacyMode: isPrivacyMode,
+		IsRelay:       isRelay,
+	}, nil
+}
+
+// WatchSession 登记界面发起的会话并监视链路变化，阻塞到 ctx 取消，退出时删除会话登记。
+// 没有注入中继监视时只登记会话，保证显示器切换与恢复档位能找到会话。
+func (service *Service) WatchSession(ctx context.Context, deviceID string, session *connector.ActiveConnection, plan deskservice.ConnectQuality) {
+	var watched Session
+
+	if session != nil {
+		watched = session
+	}
+
+	if service.relay == nil {
+		service.sessions.Set(deviceID, SessionState{
+			Session:       watched,
+			Selection:     plan.Selection,
+			DisplayID:     plan.DisplayID,
+			IsPrivacyMode: plan.IsPrivacyMode,
+		})
+		defer service.sessions.Remove(deviceID)
+
+		<-ctx.Done()
+
+		return
+	}
+
+	service.relay.Watch(ctx, WatchParams{
+		DeviceID:      deviceID,
+		Session:       watched,
+		DisplayID:     plan.DisplayID,
+		IsPrivacyMode: plan.IsPrivacyMode,
+		Selection:     plan.Selection,
+		Requested:     plan.Requested,
+		IsRelay:       plan.IsRelay,
+	})
+}
+
 // RestorePreset 把因中继降档的会话恢复为原档位，链路仍为中继时返回错误。
 func (service *Service) RestorePreset(ctx context.Context, request DeviceRequest) error {
 	if request.DeviceID == "" {
@@ -608,6 +691,24 @@ func (service *Service) updateDeviceState(deviceID string, requestedDisplayID st
 	}
 
 	state.isPrivacyMode = isPrivacyMode
+
+	return state.displayID, state.isPrivacyMode
+}
+
+// getDeviceDisplay 只读返回设备的显示器与防窥状态，内存没有显示器时取 savedDisplayID，不创建内存状态。
+func (service *Service) getDeviceDisplay(deviceID string, savedDisplayID string) (string, bool) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	state, isFound := service.devices[deviceID]
+
+	if !isFound {
+		return savedDisplayID, false
+	}
+
+	if state.displayID == "" {
+		return savedDisplayID, state.isPrivacyMode
+	}
 
 	return state.displayID, state.isPrivacyMode
 }
