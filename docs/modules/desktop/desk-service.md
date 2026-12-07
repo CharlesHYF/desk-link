@@ -89,6 +89,7 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
   |<------------------|                          |                           |
 ```
 `BuildConnectQuality` 由 `streaming.Service` 读取该设备保存的画质与显示器并调用 `quality.Compute`，返回的生效选择与显示器经 `connector.WithQuality` 传给 `Connect`，`Connect` 把画质参数追加到 Moonlight 串流命令。连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，会话中显示器切换、中继降档与恢复档位依赖该登记。
+`ConnectQuality.StreamDisplayID` 是被控端实际串流的显示器编号，只用于会话登记，不随 `WithQuality` 发给被控端；发给被控端的仍是 `DisplayID`，未保存显示器或保存 `virtual-privacy` 时为空。
 任一步失败时推送 `desk:connect-finished(isSuccess=false, stage, reason, message)`，不再有后续步骤事件与会话结束事件；`CancelConnect` 推送 `reason=cancelled` 的结束事件。
 
 ## 发现文件与客户端

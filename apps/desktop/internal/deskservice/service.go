@@ -42,12 +42,14 @@ type NewRunnerFunc func() (connector.MoonlightRunner, error)
 type SleepFunc func(ctx context.Context, delay time.Duration) bool
 
 // ConnectQuality 是发起连接前算出的画质计划，Selection 为生效选择，Requested 为用户原本选择的画质。
+// DisplayID 经 WithQuality 发给被控端，为空表示由被控端选主屏；StreamDisplayID 是被控端实际串流的显示器，只用于会话登记。
 type ConnectQuality struct {
-	Selection     quality.Selection
-	Requested     quality.Selection
-	DisplayID     string
-	IsPrivacyMode bool
-	IsRelay       bool
+	Selection       quality.Selection
+	Requested       quality.Selection
+	DisplayID       string
+	StreamDisplayID string
+	IsPrivacyMode   bool
+	IsRelay         bool
 }
 
 // SessionQuality 为界面连接流程提供画质计划与会话期间的画质监视，由 streaming.Service 实现。
