@@ -43,7 +43,7 @@ Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏
 
 当前固定的第三方版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 [docs/notes.md](docs/notes.md) 末尾。
 
-`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf` 后启动它，退出或关闭被控时停止它，两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 27 条：
+`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf` 后启动它，退出或关闭被控时停止它，两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 28 条：
 
 ![Sunshine 服务启停流程](docs/diagrams/sunshine-service-model.png)
 

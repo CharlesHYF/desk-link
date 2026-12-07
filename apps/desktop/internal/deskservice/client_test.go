@@ -1,6 +1,6 @@
 // 发现文件读取、令牌失效重试与返回结构转换的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deskservice
 
@@ -279,7 +279,7 @@ func TestEventJSONFieldNames(t *testing.T) {
 		{name: "NodeStateEvent", payload: NodeStateEvent{}, wantKeys: []string{"state", "authUrl", "isLoginFinished", "errorMessage"}},
 		{name: "ServiceStatusEvent", payload: ServiceStatusEvent{}, wantKeys: []string{"isAvailable", "message"}},
 		{name: "ConnectProgressEvent", payload: ConnectProgressEvent{}, wantKeys: []string{"deviceId", "stage"}},
-		{name: "ConnectFinishedEvent", payload: ConnectFinishedEvent{}, wantKeys: []string{"deviceId", "deviceName", "isSuccess", "stage", "reason", "message"}},
+		{name: "ConnectFinishedEvent", payload: ConnectFinishedEvent{}, wantKeys: []string{"deviceId", "deviceName", "isSuccess", "stage", "reason", "message", "peerCertificateFingerprint"}},
 		{name: "SessionEndedEvent", payload: SessionEndedEvent{}, wantKeys: []string{"deviceId", "errorMessage"}},
 	}
 

@@ -97,6 +97,7 @@ export interface LocalMachine {
 	tailnetIp: string;
 	connectCode: string;
 	hasFixedPassword: boolean;
+	certificateFingerprint: string;
 }
 
 export interface DeskAccount {
@@ -283,6 +284,7 @@ export interface ConnectFinishedRespVO {
 	stage: ConnectStage;
 	reason: string;
 	message: string;
+	peerCertificateFingerprint: string;
 }
 
 export interface SessionEndedRespVO {
@@ -299,6 +301,15 @@ export interface DeskSessionEnded {
 export interface ConnectDeviceReqVO {
 	deviceId: string;
 	deviceName: string;
+}
+
+export type ConnectCodeMethod = "code" | "password";
+
+export interface ConnectByCodeReqVO {
+	address: string;
+	method: ConnectCodeMethod;
+	credential: string;
+	peerFingerprint: string;
 }
 
 export interface SetRemoteControlReqVO {
@@ -340,6 +351,7 @@ export interface DeskDataSource {
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
+	connectByCode(request: ConnectByCodeReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
 	endActiveSession(): Promise<void>;
@@ -348,4 +360,42 @@ export interface DeskDataSource {
 	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe;
 	onConnectFinished(handler: InstallerEventHandler<ConnectFinishedRespVO>): InstallerUnsubscribe;
 	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe;
+}
+
+/**
+ * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo
+ */
+export interface ConnectCodeInfo {
+	temporaryCode: string;
+	hasFixedPassword: boolean;
+	isConfirmRequired: boolean;
+	isSuspended: boolean;
+	lanIps: string[];
+	certificateFingerprint: string;
+}
+
+/**
+ * 本机确认请求事件，isResolved 为 true 表示请求已结束，界面应关闭弹窗
+ * isStateChanged 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态
+ */
+export interface ConnectRequestEvent {
+	requestId: string;
+	sourceHost: string;
+	expiresAtMs: number;
+	isResolved: boolean;
+	isStateChanged: boolean;
+}
+
+/**
+ * 连接码数据来源，Wails 环境经 /api/local 代理访问本机服务，浏览器开发模式使用模拟实现
+ */
+export interface ConnectCodeDataSource {
+	getConnectCodeInfo(): Promise<ConnectCodeInfo>;
+	refreshConnectCode(): Promise<string>;
+	setFixedPassword(password: string): Promise<void>;
+	clearFixedPassword(): Promise<void>;
+	setConfirmRequired(isRequired: boolean): Promise<void>;
+	resumeConnectCode(): Promise<void>;
+	respondConnectRequest(requestId: string, isAllowed: boolean): Promise<void>;
+	watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal): Promise<void>;
 }

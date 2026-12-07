@@ -3,7 +3,7 @@
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
-> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md
+> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md，连接码与固定密码见 connect-code.md
 > 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务、3.1 Windows 安装(服务启动类型自动)
 
 ## 当前状态
@@ -16,10 +16,13 @@ apps/host-service/
   internal/daemon/daemon.go       服务运行主流程、tailnet 节点接口与应用包监视接口
   internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口，注册 ConnectionService 与会话结束处理
   internal/daemon/hoststream.go   被控端串流：启动 Sunshine、端口转发、配对提交器、证书指纹与关闭串流
+  internal/daemon/hoststream_pairing.go 会话配对记录器：记录提交 PIN 新增的配对 UUID
+  internal/daemon/revocable_pairings.go 待取消配对记录：把连接码会话新增的配对 UUID 保存到数据目录
   internal/remoteapi/             tailnet 接口：鉴权拦截器与各服务实现
   internal/localservice/          本地接口 LocalService 实现
   internal/connection/            本地接口 ConnectionService 实现，见 connection.md
   internal/pairing/               被控端自动配对提交器，见 pairing.md
+  internal/connectcode/           临时连接码、固定密码、输错锁定与本机确认，见 connect-code.md
   internal/session/               当前会话、令牌与租约回收
   internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
   internal/daemon/options.go      数据目录、设备名、接口地址与应用包监视等默认运行配置
@@ -248,11 +251,13 @@ main
 `hostStream`（`internal/daemon/hoststream.go`）负责被控端串流的全部接线，没有配置 `SunshineBinaryPath` 时所有方法都不做任何事，配对提交器与证书指纹来源为 nil。
 
 1. 启动：`Options.NewSunshine`（默认 `sunshine.NewManager`）按 `SunshineBinaryPath` 与 `SunshineConfigDir` 创建实例并 `Start`，得到 Sunshine 实际使用的端口组。创建或启动失败只记录错误日志，服务继续运行；此后配对返回 `Unavailable`，证书指纹为空，不会转发。
-2. 转发：每收到一个 tailnet 状态事件，若 Sunshine 已启动且尚未转发，就调用 `GetStatus`；状态为 Running 且有 IPv4 地址时，调用 `ports.StartHostForwarding`，参数为节点 Transport、该 IPv4 地址与 Sunshine 实际端口组。启动转发失败只记录错误日志，下一个状态事件再重试。
+2. 转发：Sunshine 启动后、每个 tailnet 状态事件后、被控开关变化后各重新判定一次（`reconcileForwarding`）。被控开关关闭时 tailnet 转发与局域网转发都关闭，不在任何网卡上监听 Sunshine 标准端口；开关开启时，状态为 Running 且有 IPv4 地址就调用 `ports.StartHostForwarding`，参数为节点 Transport、该 IPv4 地址与 Sunshine 实际端口组，启动失败只记录错误日志，下一次判定再重试。局域网转发（`ports.StartLANForwarding`）在 tailnet 要求登录时一律开启，已登录时由 `IsLANForwardingEnabled`（允许局域网连接码连接）决定，启动中的过渡状态不改变现有转发。
 3. 配对：`pairing.NewSubmitter` 的客户端来源每次从当前 Sunshine 实例取客户端（Sunshine 重启后端口会变），注入 `remoteapi.Dependencies.Pairing`。
 4. 证书指纹：读取 Sunshine 配置目录里的证书，取第一张 CERTIFICATE 的 DER 计算 SHA-256，小写十六进制且没有分隔符，注入 `remoteapi.Dependencies.Certificate`，`RequestSession` 返回给控制端核对。读取失败只记录告警，响应里指纹为空。
-5. 结束串流：daemon 给会话管理器注册结束处理函数，会话经 `EndSession`、租约过期回收或本机 `EndActiveSession` 结束时，在锁外各调用一次，请求 Sunshine `POST /api/apps/close`（`sunshine.Client.CloseApp`，5 秒超时），失败只记录日志。同一设备重连替换旧会话不触发。租约过期由 `RunExpiryCheck` 每 5 秒主动回收，不依赖下一次访问。
-6. 退出：先关闭端口转发再停止 Sunshine（最多等待 15 秒），失败只记录日志。
+5. 结束串流：daemon 给会话管理器注册结束处理函数，会话经 `EndSession`、租约过期回收或本机 `EndActiveSession` 结束时，在锁外各调用一次，请求 Sunshine `POST /api/apps/close`（`sunshine.Client.CloseApp`，5 秒超时），连接码与固定密码建立的会话还取消该会话提交 PIN 后新增的配对（`sessionPairingTracker` 对比提交前后的 `ListClients`，按 UUID 调用 `UnpairClient`，不按客户端名取消），失败只记录日志。取消配对后控制端不能绕过 `RequestSession` 直接用 Moonlight 连接，必须重新校验并配对；同账号会话保留配对。待取消的 UUID 在提交 PIN 后立即写入 `Options.RevocablePairingsPath`（数据目录下 `revocable-pairings.json`，权限 0600，为空时只保存在内存），取消成功后删除记录。同一设备重连替换旧会话不触发结束处理，改为触发替换处理函数（`SetReplaceHandler`），把旧连接码会话新增的配对并入新会话，新会话结束时一并取消。租约过期由 `RunExpiryCheck` 每 5 秒主动回收，不依赖下一次访问。
+6. 启动只清理记录里的残留配对：Sunshine 就绪后、对外提供服务前，按 `revocable-pairings.json` 里的 UUID 取消仍存在的配对并删除记录，取消失败的记录保留；不取消记录之外的配对，因为控制端把已配对标记持久化在本地，取消全部配对会让同账号设备每次连接被 Sunshine 拒绝。记录文件损坏时改名为 `.corrupt` 保留，不取消任何配对。
+7. 退出：接口服务停止后先结束进行中的会话（触发上述结束处理取消该会话新增的配对），再在停止转发与 Sunshine 前按记录清扫一次。
+7. 退出：先关闭 tailnet 转发与局域网转发再停止 Sunshine（最多等待 15 秒），失败只记录日志。
 
 ### Sunshine 定位规则与启动模式
 `resolveSunshineLaunch(goos, 当前程序路径, 环境变量读取, 文件存在检查, 可执行文件解析, macdeploy.Layout, logger)` 是纯函数，`DefaultOptions` 用真实参数调用，结果写入 `Options.SunshineBinaryPath` 与 `Options.SunshineServiceControl`。按下列优先级取第一个命中的规则：
@@ -387,7 +392,7 @@ Execute:
 单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，以及 `apps/host-service/internal/winservice/winservice_windows_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md` 与 `test_cases/host-service/unit/winservice_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。Windows 服务处理器的测试只在 Windows 上编译。部署子命令的测试在 `apps/host-service/internal/deploy/` 下的 `command_test.go`、`install_test.go`、`pause_test.go`，全部使用临时目录布局、假命令执行器与假 root 判定，用例清单见 `test_cases/host-service/unit/deploy_test_cases.md`。
 
 ### Sunshine 定位决策流程图（M1 集成 T6）
-下图对应 `resolveSunshineLaunch` 的优先级判断，条件与表格一致，取舍见 docs/decisions.md 第 27 条。
+下图对应 `resolveSunshineLaunch` 的优先级判断，条件与表格一致，取舍见 docs/decisions.md 第 28 条。
 
 ```ascii
 +------------------------------------+         +----------------------+

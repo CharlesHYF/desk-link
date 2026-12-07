@@ -150,7 +150,7 @@ Connect
 ### 文案表
 | Reason | 来源 | Stage | 文案 |
 | --- | --- | --- | --- |
-| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线 |
+| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线；按 IP 直连（`ConnectByCode`）时改为 `BuildDirectUnreachableMessage`：连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网 |
 | `ReasonRemoteControlDisabled` | `REMOTE_CONTROL_DISABLED` | 验证身份 | {设备名} 没有开启'允许被远程控制' |
 | `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用连接码连接 |
 | `ReasonPeerBusy` | `PEER_BUSY` | 验证身份 | {设备名} 正在被 {另一设备名} 控制；`busy_client_name` 为空时为"正在被其他设备控制" |

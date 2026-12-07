@@ -268,7 +268,7 @@ desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineApp
 `scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。版本规则：显式给 `VERSION` 时用该值；未给且 `SUNSHINE_APP` 为空时用开发版本 `0.0.0-dev`（部署允许缺少 Sunshine.app）；未给但 `SUNSHINE_APP` 非空时取 `git describe`。步骤见 `test_cases/desktop/manual/build_macos_app.md`，回归见 `test_cases/desktop/regression/macos_app_dev_version.md`。
 
 ## 新部署布局目录树（M1 集成 T6）
-应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 27 条。
+应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 28 条。
 
 ```ascii
 /Applications/DeskLink.app/Contents/

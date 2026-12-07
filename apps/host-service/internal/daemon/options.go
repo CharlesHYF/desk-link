@@ -17,6 +17,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
@@ -112,13 +113,19 @@ func DefaultOptions() (Options, error) {
 			StateDir: filepath.Join(dataDir, tailnetDirName),
 		},
 		RemoteAPIAddress:       fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LANRemoteAPIAddress:    fmt.Sprintf(":%d", ports.RemoteAPIPort),
+		LANCertificatePath:     filepath.Join(dataDir, LANCertificateFileName),
+		IsLANForwardingEnabled: true,
 		LocalAPIDiscoveryPath:  filepath.Join(dataDir, localapi.DiscoveryFileName),
 		RemoteSettingsPath:     filepath.Join(dataDir, hostinfo.SettingsFileName),
 		SunshineBinaryPath:     launch.BinaryPath,
 		SunshineServiceControl: launch.ServiceControl,
 		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
 		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
+		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
 		AppWatch:               appWatch,
+
+		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
 	}, nil
 }
 
