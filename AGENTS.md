@@ -235,7 +235,8 @@ make check             # 仅跑测试：前端单元测试与构建、Go 工作�
 make frontend-install  # 按锁文件安装桌面前端依赖(npm ci)
 make frontend-dev      # 浏览器中启动桌面前端，使用模拟数据
 make build             # 构建桌面应用、desk-link 服务与安装器到 bin/
-make run-desktop       # 构建并启动桌面应用
+make build-macos-app   # 仅 macOS：构建 bin/DeskLink.app，SUNSHINE_APP=<Sunshine.app> MOONLIGHT_APP=<Moonlight.app> 内置完整应用，缺省跳过
+make run-desktop       # macOS 先 build-macos-app 再 open bin/DeskLink.app，其他系统运行 bin/desklink
 make run-host-service  # 前台运行 desk-link 服务
 make proto             # 修改 .proto 后重新生成 Go 与 TypeScript 代码，生成代码随提交
 make proto-check       # 重新生成并确认提交的生成代码没有过期
@@ -274,6 +275,7 @@ DeskLink 是 macOS 与 Windows 之间一对一低延迟远程桌面：内嵌 tsn
 - Go 模块之间用 `replace` 指向仓库内路径；新增模块时同时加进 `go.work` 与引用方的 `go.mod`。
 - `apps/desktop` 编译前必须先 `npm run build`，否则 `go:embed` 找不到 `frontend/dist`。
 - Sunshine 分支与 Moonlight 不放在本仓库，Sunshine 分支后续以独立仓库或子模块接入。
+- 第三方固定版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 `docs/notes.md` 末尾。macOS 用 `make build-macos-app SUNSHINE_APP=... MOONLIGHT_APP=...` 内置，服务模型见 `docs/decisions.md` 第 27 条。
 - 前端模块边界写在 `.import-boundaries`：模拟数据只能由 `services/index.ts` 与测试引用，`@/services` 只能由 `store/modules/desk.ts` 与测试引用。
 
 ### 10.3 文档协作约定

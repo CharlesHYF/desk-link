@@ -200,3 +200,13 @@
 - 根因：`DefaultOptions` 只在设置 `DESKLINK_SUNSHINE_BIN` 时启用 Sunshine，LaunchDaemon plist 与 Windows 服务都不设置该变量，安装或部署后的被控端没有 Sunshine 与自动配对。
 - 修复：按平台自动定位，规则与优先级见 docs/modules/host-service/overview.md；复现测试见 `test_cases/host-service/regression/sunshine_auto_locate.md`。
 - 未验证：Windows 安装目录下 `sunshine\sunshine.exe` 的存在以及 macOS 已部署后 `launchctl` 实际拉起 Sunshine 的端到端效果，本次只用注入的路径与假服务控制验证了定位与选项透传。
+
+## 第三方组件固定版本（M1 集成 T6，2026-12-07）
+| 组件 | 上游 | 版本 | 文件 |
+| --- | --- | --- | --- |
+| Sunshine | LizardByte/Sunshine | v2026.914.233613 | macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip` |
+| Moonlight | moonlight-stream/moonlight-qt | v6.2.0 | macOS 使用官方 `Moonlight.app`，Windows 使用便携包 |
+
+- 查证结论不在此重复：Windows 压缩包结构与 `sunshinesvc.exe` 参数转交见上文"调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）"，macOS `Sunshine.app` 可执行文件名见"调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）"，服务模式的 launchd 与 SCM 行为见"调查记录：Sunshine 服务模式（T1 core/sunshine）"。
+- 未确认：以上两个版本的实际下载包未在本任务内取得，T2 与 T4 记录的环境都拒绝了网络请求；版本号来自任务约定，不是本次下载核对的结果。确认方法：在可联网机器上下载两个文件，核对 `Sunshine-macOS-arm64.dmg` 内 `Sunshine.app` 的 `CFBundleShortVersionString` 与压缩包文件名，把输出补写到本节。
+- 服务模型取舍见 `docs/decisions.md` 第 27 条。

@@ -153,7 +153,7 @@
 - 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
 - AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
 - 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
-- Sunshine 载荷位置：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 27 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
 - DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
 **理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
 **影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。
@@ -171,3 +171,16 @@
 **代价**：Windows 与 macOS 的真实替换流程未在真机实跑（见 notes.md 待实测）；控制端会话推迟依赖控制端界面接入 `SessionCounter`；前端更新界面尚未接入真实服务。
 **影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
 **放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。
+
+## 27. M1 集成：Sunshine 服务模型与内置组件定位（2026-12-07）
+**选择**：
+- 服务名与卸载清理不变：`desk-link-sunshine`（macOS `com.desklink.sunshine`），清理仍按服务名与 `DeskLink` 前缀目录处理。
+- 服务注册为手动启动：macOS plist 写 `RunAtLoad=false`、`KeepAlive=false`，Windows 为 demand start。安装与部署只注册不启动 Sunshine；desk-link 选好端口、写好 `sunshine.conf` 后才启动该服务，退出或关闭被控时停止该服务。
+- `DESKLINK_SUNSHINE_BIN` 仅作开发覆盖，设置后以子进程启动 Sunshine，不经过系统服务。
+- Sunshine 定位顺序：开发覆盖环境变量，其次已部署的 macOS（`DataDir/bin/Sunshine.app` 内可执行文件，服务模式），其次 macOS 应用包内 `Contents/Resources/Sunshine.app`（子进程，开发直接运行），其次 Windows 安装目录 `sunshine\sunshine.exe`（服务模式），都没有则不启用并记录告警。完整规则见 `docs/modules/host-service/overview.md`。
+- Moonlight 定位顺序：`DESKLINK_MOONLIGHT_BIN`，其次内置位置（Windows `<安装目录>\moonlight\Moonlight.exe`，macOS `DeskLink.app/Contents/Resources/Moonlight.app`），其次系统安装位置。完整规则见 `docs/modules/desktop/moonlight.md`。
+- macOS 内置完整 `Sunshine.app`：放在 `DeskLink.app/Contents/Resources/Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，由 `make build-macos-app SUNSHINE_APP=<路径>` 构建进应用包。上游 Sunshine.app 已签名公证且依赖 `Contents/Frameworks`，只能整包使用，不能拆出可执行文件。
+- 第三方版本固定：Sunshine 上游 LizardByte v2026.914.233613，Moonlight moonlight-qt v6.2.0，来源与文件名见 `docs/notes.md`。
+**理由**：Sunshine 的端口由 desk-link 在运行时选择，选定后才能写出有效的 `sunshine.conf`；手动启动保证服务只在配置就绪后运行，也保证关闭被控时 Sunshine 一起停止，不在后台留下未受控的抓屏进程。保持服务名不变，卸载清理、防火墙规则与已有安装记录都不用迁移。开发覆盖走子进程，开发者不需要管理员权限与系统服务。整包内置 Sunshine.app 才能保留上游签名与框架依赖。
+**影响**：`sunshine.conf` 只由 desk-link 写入，服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`；Windows 覆盖安装成功后 `desk-link-sunshine` 保持停止，由 desk-link 按需启动；macOS 已部署机器重新部署后 plist 改为手动启动；服务模式下 `--creds` 的执行方与 Windows `sunshinesvc.exe` 是否转交配置路径仍待实测（见 `docs/notes.md`）；发布构建必须带 `SUNSHINE_APP` 与 `MOONLIGHT_APP`，否则 macOS 应用包没有内置组件。
+**放弃的方案**：部署时写一份初始 `sunshine.conf` 并让服务常驻启动，端口会随占用情况变化，端口变化后必须在运行时重写配置并重启服务，常驻实例与 desk-link 再启动的实例会争用同一组端口，出现两个实例冲突；拆出 Sunshine 可执行文件单独复制，破坏上游签名与框架依赖。

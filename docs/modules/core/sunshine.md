@@ -258,3 +258,35 @@ desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSun
 
 ### Windows 服务启动方式（T4 installer）
 Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。
+
+### 服务模式启动时序图（M1 集成 T6）
+下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 27 条。
+
+```ascii
+host-service      Manager             配置目录          ServiceControl        Sunshine 服务
+     |  Start(ctx)  |                     |                    |                    |
+     |------------->|                     |                    |                    |
+     |              |  SelectPortSet      |                    |                    |
+     |              |  (探测端口)         |                    |                    |
+     |              |-------+             |                    |                    |
+     |              |<------+             |                    |                    |
+     |              |  WriteConfig        |                    |                    |
+     |              |-------------------->|                    |                    |
+     |              |  Stop(清掉残留)     |                    |                    |
+     |              |------------------------------------------>|                   |
+     |              |  Start(启动服务)    |                    |                    |
+     |              |------------------------------------------>|  kickstart/Start  |
+     |              |                     |                    |------------------->|
+     |              |  每 200 毫秒 GET /serverinfo (健康检查)    |                    |
+     |              |-------------------------------------------------------------->|
+     |  端口组      |  200 通过，记录 LastBase                  |                    |
+     |<-------------|                     |                    |                    |
+     |              |                     |                    |                    |
+     |  Stop(ctx)   |  退出或关闭被控时   |                    |                    |
+     |------------->|  Stop(停止服务)     |                    |                    |
+     |              |------------------------------------------>|  SIGTERM/svc.Stop |
+     |              |                     |                    |------------------->|
+```
+
+- 写配置在启动服务之前：服务只读 `sunshine.conf`，先启动会读到过期端口。
+- 健康检查超时或 ctx 取消时 Manager 调用 `ServiceControl.Stop` 后返回错误，回到未运行。
