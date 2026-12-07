@@ -189,6 +189,7 @@ Start(ctx)
   |     +-- ctx 取消 --------------> ServiceControl.Stop，返回 ctx 错误
 ```
 
+- macOS 的 sunshine plist `RunAtLoad` 与 `KeepAlive` 均为 false，服务只加载不自启，`kill SIGTERM` 后不会被 launchd 拉起，由 desk-link 手动启停，见 `docs/modules/core/macdeploy.md`。
 - `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`，服务的启动参数必须指向该文件。
 - 服务模式下 Manager 在 `ServiceControl.Stop` 之后、`ServiceControl.Start` 之前执行一次 `sunshine <conf> --creds <用户名> <密码>`，写入 `sunshine.conf` 中 `credentials_file` 指向的状态文件，服务读取同一份配置，管理接口才能通过 Basic 认证；Manager 仍不直接启动 Sunshine 进程。
 - 凭据在旧实例停止之后写入，避免旧实例退出时保存的状态覆盖新凭据；`--creds` 失败时返回包装了 `ErrCredentialsFailed` 的错误（密码替换为 `***`），不调用 `ServiceControl.Start`，Manager 保持未运行，可以重试。
@@ -205,9 +206,6 @@ Start(ctx)
 | `ErrStartTimeout` | 超时内健康检查未通过，已调用 Stop | 查看 Sunshine 服务日志 |
 | `ErrServiceUnsupported` | 非 Windows 构建调用 `NewWindowsServiceControl` 的方法 | 调用方按平台选择实现 |
 | `ErrBinaryInvalid` | 服务模式下 BinaryPath 非空但无效 | 构造 Manager 时返回 |
-
-### 待确认
-- macOS 的 plist 目前写了 `RunAtLoad` 与 `KeepAlive` 为 true（`docs/modules/core/macdeploy.md`），与手动启动模型冲突：开机会在没有 `sunshine.conf` 时被拉起，`kill SIGTERM` 后会被 launchd 重新拉起，`Stop` 会一直等到超时。需要部署侧把 sunshine plist 改为手动启动（不写 `RunAtLoad`、`KeepAlive`）。
 
 ## Sunshine 接口客户端
 ### 功能描述
