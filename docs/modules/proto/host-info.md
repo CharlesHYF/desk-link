@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.15 手机控制端接口预留、3.6 串流与画质中的能力上报
 
 ## 当前状态
-HostInfoService 的服务端已在 host-service 实现：提供者 `hostinfo.Provider` 目前返回设备名、系统与被控开关（开关持久化到数据目录，重启后保持），权限、功能、显示器与编码器字段由后续任务接入，接入前为空或 UNSPECIFIED。SessionService、ClipboardService、FileService、WakeService 的接口见 remote-api.md，本地接口见 local-api.md，手机端接入见 mobile-client.md。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 的服务端已在 host-service 实现：提供者 `hostinfo.Provider` 目前返回设备名、系统与被控开关（开关持久化到数据目录，重启后保持），权限、功能、显示器与编码器字段由后续任务接入，接入前为空或 UNSPECIFIED。SessionService、ClipboardService、FileService、WakeService 的接口见 remote-api.md，本地接口见 local-api.md，手机端接入见 mobile-client.md。`active_display_id` 字段（编号 8）已在 proto 与生成代码中定义，服务端填充由后续任务接入，接入前为空；控制端的画质计算见 `docs/modules/desktop/quality.md`。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 目录结构
 ```text
@@ -45,6 +45,7 @@ packages/proto/
 | features | HostFeatures | 是否支持防窥、是否可代发唤醒包 |
 | displays | repeated Display | 每块显示器的编号、名称、是否主屏、原生模式、全部显示模式、最高刷新率、是否开启 HDR |
 | encoder | Encoder | 编码器支持的格式（H264、HEVC、AV1 及是否支持 10bit）与各分辨率下的最高帧率 |
+| active_display_id | string | 当前串流（会话中）或将要串流的显示器编号，没有会话时为主屏编号，没有显示器时为空 |
 
 ### 异常与错误码
 | 错误码 | 触发条件 |
