@@ -251,3 +251,6 @@ JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt
 | 情况 | 处理方式 |
 | --- | --- |
 | 标记损坏 | `IsWatchPaused` 返回 false 与错误，调用方记录日志后按未暂停处理 |
+
+## 应用包构建（make build-macos-app）
+`scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。步骤见 `test_cases/desktop/manual/build_macos_app.md`。
