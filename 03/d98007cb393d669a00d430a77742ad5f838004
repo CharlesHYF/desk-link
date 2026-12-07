@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "03d98007cb393d669a00d430a77742ad5f838004",
+ "base_sha": "3fdb05d6d579e00fea6492eb15f444b66b60e414",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a008ac2f-046a-4cd4-8394-7e973bde5651",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T4:03d98007cb39",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a6b6f8ba039a4d74a42efd98b150be2e9a6cc5634b08e4475d85f60cc4e6a4ff",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3268825710/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t4v3-ci.log 2>&1; echo EXIT=$?; tail -40 /tmp/t4v3-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c57a9b287067ec09679abf9c0c72a34133fd5a6faa244d4b0850af999498598b",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3303034083/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "mkdir -p verify_probe && cat > apps/desktop/internal/streaming/zz_probe_verify_test.go <<'EOF'\npackage streaming\n\nimport (\n\t\"context\"\n\t\"net\"\n\t\"testing\"\n\n\t\"connectrpc.com/connect\"\n\t\"github.com/stretchr/testify/assert\"\n\n\t\"github.com/CharlesHYF/desk-link/packages/core/localapi\"\n\tdesklinkv1 \"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\"\n)\n\nfunc TestProbeDialFailureMapsToUnavailable(t *testing.T) {\n\tlistener, err := net.Listen(\"tcp\", \"127.0.0.1:0\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\taddress := listener.Addr().String()\n\t_ = listener.Close()\n\tdiscovery := localapi.Discovery{Address: address, Token: \"x\"}\n\tpeer := NewPeerClient(localapi.NewConnectionClient(nil, discovery))\n\t_, callErr := peer.GetPeerHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetPeerHostInfoRequest{DeviceId: \"a\"}))\n\tconverted := convertRPCError(\"读取被控端信息\", callErr)\n\tt.Logf(\"raw=%v converted=%v\", callErr, converted)\n\tassert.ErrorIs(t, converted, ErrLocalServiceUnavailable)\n}\nEOF\ncat > apps/desktop/internal/connector/zz_probe_verify_test.go <<'EOF'\npackage connector\n\nimport (\n\t\"context\"\n\t\"testing\"\n\t\"time\"\n\n\t\"github.com/stretchr/testify/assert\"\n\n\t\"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality\"\n)\n\nfunc TestProbeRestreamAfterMoonlightExitedAndSessionEnded(t *testing.T) {\n\tclient := newPairedClient()\n\thandle := newFakeHandle()\n\trunner := &fakeRunner{handle: handle}\n\tselection := quality.Selection{Preset: quality.PresetHD, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 20, Codec: quality.CodecAuto}\n\tactive, err := New(client, runner).Connect(context.Background(), testDeviceID, \"\", nil, WithQuality(selection, \"\"))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdone := make(chan error, 1)\n\tgo func() { done <- active.Wait() }()\n\thandle.exit()\n\tselect {\n\tcase <-done:\n\tcase <-time.After(testWait):\n\t\tt.Fatal(\"wait did not return\")\n\t}\n\tassert.Equal(t, 1, client.getEndCallCount())\n\trestreamErr := active.Restream(context.Background(), selection)\n\tt.Logf(\"restream after session end err=%v streamArgs=%d\", restreamErr, len(runner.streamArgs))\n\tassert.Error(t, restreamErr, \"会话已结束后 Restream 应返回错误而不是启动新 Moonlight\")\n}\nEOF\ncd apps/desktop && go test -run 'TestProbe' -v ./internal/streaming/ ./internal/connector/ 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-T4-verify-3-03d98007 && cp apps/desktop/internal/connector/zz_probe_verify_test.go verify_probe/connector_probe_verify_test.go.txt && cp apps/desktop/internal/streaming/zz_probe_verify_test.go verify_probe/streaming_probe_verify_test.go.txt && rm apps/desktop/internal/connector/zz_probe_verify_test.go apps/desktop/internal/streaming/zz_probe_verify_test.go && git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "GOOS=windows go vet ./apps/desktop/...; echo vet_exit=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 381,
+   "description": "Restream only checks the isStopped flag, and only Stop sets it. When Moonlight exits on its own, Wait (line 450) calls end() and EndConnection clears the server session, but isStopped stays false. A later Restream (for example, RelayMonitor seeing direct-to-relay on its 2-second poll) still stops the old process, starts a new Moonlight on the loopback address of the ended session, and returns nil. Nobody waits on the new process and nobody stops it, so it is orphaned, and RelayMonitor wrongly treats the downgrade as successful and sends quality:relay-downgraded. A direct-to-relay switch is exactly when Moonlight is likely to drop, so this race is not hypothetical. The module doc says Restream returns ErrConnectionStopped once the connection is stopped, but a connection ended through Wait is not covered. Fix: set the ended/stopped flag in end() or when Wait returns, and have Restream return ErrConnectionStopped in that case. Add a regression test for it.",
+   "evidence": "Probe TestProbeRestreamAfterMoonlightExitedAndSessionEnded (copy kept in verify_probe/connector_probe_verify_test.go.txt): after handle.exit(), Wait returned and EndConnection was called once; Restream then returned err=<nil> with streamArgs=2 (a new Moonlight was started), and the assertion that an error should be returned failed with --- FAIL."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 96,
+   "description": "The task requires checking how moonlight-qt commandlineparser spells and accepts --resolution, --fps, --bitrate, --video-codec and --hdr/--no-hdr, and recording the evidence. The doc says it was not re-checked against the source, that the --video-codec values and the paired --hdr/--no-hdr follow the earlier quality.md conclusion, and that both still need testing on real hardware. The current spellings (WxH, bitrate in Kbps, auto/H.264/HEVC/AV1, toggle-style hdr) match my recollection of moonlight-qt, but this verification environment also has no network access, so I could not confirm them either. The evidence requirement is not yet met.",
+   "evidence": "moonlight.md:96 reads: '本次实现环境无法联网重新核对该源文件...仍待真机实测确认'. My curl to the moonlight-qt source was refused by the permission system, so this point is unconfirmed."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 533,
+   "description": "applyDisplayToSession and RelayMonitor.downgrade/Restore (relay.go:228-263, 290-327) both update the same session as SessionRegistry.Get -> Restream -> Set, with no per-session lock. If a display switch and a relay downgrade run at the same time, the later Set overwrites the earlier one. The IsDowngraded/PreviousSelection state can be lost, or the HD selection written back while the link is on relay. No activity registers a session in the desktop app yet, so there is no impact today, but once the UI is wired to real connections this becomes a state inconsistency.",
+   "evidence": "Code reading: service.go:533-578 calls Get, then Restream, then Set(deviceID, state); relay.go:228-263 uses the same pattern. Neither shares a lock across the Restream call."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 518,
+   "description": "SwitchDisplay calls updateDeviceState(deviceID, displayID, isVirtual), which sets the in-memory isPrivacyMode to false whenever a physical display is chosen. Later quality:options pushes from WatchPeerHostInfo are computed from this state. If the UI had passed isPrivacyMode=true (Windows host with privacy mode on), the pushed results drop the virtual display until the UI calls GetQualityOptions again.",
+   "evidence": "Code reading: service.go:518 passes isVirtual as isPrivacyMode, and updateDeviceState at service.go:610 overwrites state.isPrivacyMode with that value."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink-connect/main.go",
+   "line": 117,
+   "description": "printEmitter runs json.Marshal on the variadic data ([]any) as a whole, so the event payload prints wrapped in an array as [{...}] instead of as the object {deviceId,...}. This does not match the spec payload shape and makes the CLI output misleading.",
+   "evidence": "Code reading: main.go:117 json.Marshal(data), where data has type ...any."
+  }
+ ],
+ "created_at": "2026-12-07T12:42:12Z"
+}
