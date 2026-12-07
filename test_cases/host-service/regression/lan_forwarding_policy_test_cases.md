@@ -9,7 +9,7 @@ Sunshine 一启动就在 0.0.0.0 上转发标准端口，不看被控开关与 t
 `hostStream.Start` 无条件调用局域网转发，只判断 `IsLANForwardingEnabled`；转发只启动不关闭；`HandleSessionEnd` 只关闭串流，没有调用 Sunshine 的取消配对接口；局域网接口监听在服务启动时无条件开启。
 
 ## 修复
-转发的启停统一由 `reconcileForwarding` 按被控开关与 tailnet 登录状态判定，开关变化时重新判定；局域网接口的监听与局域网转发共用同一判定；连接码与固定密码会话结束后取消该控制端的配对，同账号会话保留配对，控制端每次连接码直连前清除已配对标记；Sunshine 启动后清理全部遗留配对。
+转发的启停统一由 `reconcileForwarding` 按被控开关与 tailnet 登录状态判定，开关变化时重新判定；局域网接口的监听与局域网转发共用同一判定；连接码与固定密码会话结束后取消该控制端的配对，同账号会话保留配对，控制端每次连接码直连前清除已配对标记；Sunshine 启动不取消已有配对。
 
 ## 用例
 
@@ -22,7 +22,7 @@ Sunshine 一启动就在 0.0.0.0 上转发标准端口，不看被控开关与 t
 | RG-LAN-005 | 同上设置，随后 tailnet 登录进入 Running | 无 | 关闭局域网转发 | TestLANForwardingStopsAfterLoginWhenLANSettingIsOff |
 | RG-LAN-006 | Sunshine 里有同名与不同名的已配对客户端，连接码会话经 EndSession 结束 | 不取消任何配对 | 只取消同名客户端 | TestCodeSessionEndUnpairsSessionClientOnly |
 | RG-LAN-007 | 会话结束时查询已配对客户端失败 | 无 | 记录告警，串流仍已关闭，不取消配对 | TestCodeSessionEndKeepsRunningWhenListingPairedClientsFails |
-| RG-LAN-008 | 服务启动 Sunshine | 遗留配对保留 | 调用一次取消全部配对 | TestSunshineStartClearsStalePairings |
+| RG-LAN-008 | 服务启动 Sunshine，同账号设备已配对 | 启动时取消全部配对，控制端仍报告已配对并跳过 PIN，之后每次连接被拒 | 不取消任何配对 | TestSunshineStartKeepsExistingPairings |
 | RG-LAN-009 | 同账号会话经 EndSession 结束 | 取消配对，控制端仍报告已配对并跳过 PIN，第二次连接失败 | 保留配对，只关闭串流 | TestSameAccountSessionEndKeepsPairing |
 | RG-LAN-010 | 控制端连接码直连、配对、结束连接后再次连接码直连 | 第二次返回 is_paired=true 且无 PIN | 返回 is_paired=false 并带 PIN，重新配对 | TestConnectByCodeRequiresPairingAgainAfterPreviousSession |
 | RG-LAN-011 | 标记会话为结束取消配对，会话结束或标记未知会话 | 无此标记 | 结束处理收到标记；未知会话返回 false | TestMarkPairingRevocableIsPassedToEndHandler、TestMarkPairingRevocableRejectsUnknownSession |

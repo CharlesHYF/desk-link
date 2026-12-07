@@ -282,10 +282,14 @@ func TestLANAPIListensWithoutLoginAndStopsAfterLoginWhenLANSettingIsOff(t *testi
 	waitUntil(t, "登录后按设置停止监听局域网接口", func() bool { return !isListening(fixture.options.LANRemoteAPIAddress) })
 }
 
-func TestSunshineStartClearsStalePairings(t *testing.T) {
+func TestSunshineStartKeepsExistingPairings(t *testing.T) {
 	fixture := newStreamFixture(t)
+	fixture.options.IsLANForwardingEnabled = true
 	stop := fixture.runFixture(t)
 	defer stop()
 
-	waitUntil(t, "启动后清理遗留配对", func() bool { return fixture.instance.api.getUnpairAllCount() == 1 })
+	waitUntil(t, "Sunshine 启动完成并开始转发", func() bool { return fixture.getLANStartCount() == 1 })
+	time.Sleep(quietPeriod)
+
+	require.Equal(t, 0, fixture.instance.api.getUnpairAllCount(), "同账号设备的配对由控制端本地持久化，被控端重启不能取消全部配对")
 }

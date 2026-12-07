@@ -253,7 +253,7 @@ main
 3. 配对：`pairing.NewSubmitter` 的客户端来源每次从当前 Sunshine 实例取客户端（Sunshine 重启后端口会变），注入 `remoteapi.Dependencies.Pairing`。
 4. 证书指纹：读取 Sunshine 配置目录里的证书，取第一张 CERTIFICATE 的 DER 计算 SHA-256，小写十六进制且没有分隔符，注入 `remoteapi.Dependencies.Certificate`，`RequestSession` 返回给控制端核对。读取失败只记录告警，响应里指纹为空。
 5. 结束串流：daemon 给会话管理器注册结束处理函数，会话经 `EndSession`、租约过期回收或本机 `EndActiveSession` 结束时，在锁外各调用一次，请求 Sunshine `POST /api/apps/close`（`sunshine.Client.CloseApp`，5 秒超时），连接码与固定密码建立的会话还取消与会话客户端名相同的全部已配对客户端（`ListClients` 加 `UnpairClient`），失败只记录日志。取消配对后控制端不能绕过 `RequestSession` 直接用 Moonlight 连接，必须重新校验并配对；同账号会话保留配对。同一设备重连替换旧会话不触发。租约过期由 `RunExpiryCheck` 每 5 秒主动回收，不依赖下一次访问。
-6. 启动清理：Sunshine 启动成功后调用 `UnpairAllClients`，会话只存在内存里，服务重启前遗留的配对没有对应会话，一律取消。
+6. 启动不清理配对：控制端把已配对标记持久化在本地，被控端重启后取消全部配对会让同账号设备每次连接被 Sunshine 拒绝。
 7. 退出：先关闭 tailnet 转发与局域网转发再停止 Sunshine（最多等待 15 秒），失败只记录日志。
 
 ### 返回与错误

@@ -190,7 +190,6 @@ func (stream *hostStream) Start(ctx context.Context) {
 	stream.mutex.Unlock()
 
 	stream.logger.Info("Sunshine 已启动", "baseTCP", actualSet.TCP[0], "baseUDP", actualSet.UDP[0])
-	stream.clearStalePairings()
 	stream.reconcileForwarding(ctx)
 }
 
@@ -236,24 +235,6 @@ func (stream *hostStream) isRemoteControlAllowed() bool {
 	}
 
 	return source.IsRemoteControlAllowed()
-}
-
-// clearStalePairings 在 Sunshine 启动后取消全部已配对客户端，会话只存在内存里，服务重启前遗留的配对不再有对应会话。
-func (stream *hostStream) clearStalePairings() {
-	client, err := stream.newSunshineClient()
-
-	if err != nil {
-		stream.logger.Warn("Sunshine 不可用，无法清理遗留配对", "error", err)
-
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), closeStreamTimeout)
-	defer cancel()
-
-	if err := client.UnpairAllClients(ctx); err != nil {
-		stream.logger.Warn("清理遗留配对失败", "error", err)
-	}
 }
 
 // reconcileForwarding 按被控开关与 tailnet 登录状态启停局域网接口、局域网转发与 tailnet 转发。

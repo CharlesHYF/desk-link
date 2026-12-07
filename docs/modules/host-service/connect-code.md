@@ -83,7 +83,7 @@
 
 - 被控端 `LANRemoteAPIAddress`（默认 `:47980`）上提供接口，不依赖 tailnet 登录；监听条件与局域网转发一致（被控开关开启，并且 tailnet 要求登录或 `IsLANForwardingEnabled` 为 true），由 `hostStream.reconcileForwarding` 在开关变化与 tailnet 状态变化时重新判定，条件不满足时关闭监听。局域网处理器使用独立的账号核验器，来源一律判定为非同账号（WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造），所以 `SAME_ACCOUNT` 认证方式、设备信息读取（无令牌）与唤醒接口都被拒绝，只有 `RequestSession` 的临时码与固定密码校验和会话令牌能通过鉴权。监听失败只记录告警，不影响 tailnet 接口。
 - 被控端 Sunshine 启动后，在本机全部网卡上把 Sunshine 标准端口（47984、47989、48010、47998、47999、48000）转发到实际端口，不依赖 tailnet 地址。启动条件按 PRD 3.5 与 3.7：被控开关开启，并且 tailnet 要求登录（未登录）或 `IsLANForwardingEnabled`（对应设置"允许局域网连接码连接"，默认开启）为 true；被控开关关闭时立即关闭转发，tailnet 转发也一并关闭，开关重新开启后恢复。标准端口被用户自己的 Sunshine 占用时转发启动失败，记录告警，连接码直连不可用。
-- 经临时码或固定密码建立的会话（`Session.IsPairingRevocable`）结束时，被控端取消该控制端在 Sunshine 里的配对，服务启动时清理全部遗留配对，所以连过一次的控制端之后不能绕过 `RequestSession` 直接用 Moonlight 连接局域网地址；同账号会话结束保留配对，仍遵循 PRD 3.4 的已配对设备直连。控制端 `connectByAddress` 每次直连前清除设备记录里的已配对标记，响应 `is_paired=false` 并带 PIN，桌面端据此重新配对。
+- 经临时码或固定密码建立的会话（`Session.IsPairingRevocable`）结束时，被控端取消该控制端在 Sunshine 里的配对，所以连过一次的控制端在会话正常结束后不能绕过 `RequestSession` 直接用 Moonlight 连接局域网地址；服务启动不清理已有配对，控制端的已配对标记持久化在本地，清理会让同账号设备此后每次连接被 Sunshine 拒绝，被控端在会话未正常结束时重启遗留的连接码配对属于已知边界；同账号会话结束保留配对，仍遵循 PRD 3.4 的已配对设备直连。控制端 `connectByAddress` 每次直连前清除设备记录里的已配对标记，响应 `is_paired=false` 并带 PIN，桌面端据此重新配对。
 - 控制端 `ConnectionService.ConnectDevice` 的 `peer_address` 直连流程见 `docs/modules/proto/connection-api.md`；桌面端 `DeskService.ConnectByCode(address, method, credential)` 异步执行，进度与结果复用 `desk:connect-progress`、`desk:connect-finished` 事件，设备 ID 为对方 IP。
 - 控制端连接码页面调用真实接口：提交后进入连接中，收到 `desk:connect-finished` 成功时 700 毫秒后进入 `/stream/<对方 IP>`，失败时显示被控端返回的文案；串流页的设备取自 `codePeerState`，不依赖设备列表。
 - 前端模拟模式下，凭据为 `000000` 时在验证身份步骤失败，其余成功，便于浏览器预览。
