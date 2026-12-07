@@ -317,7 +317,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskData, deskStatus, endConnection, prototypeState } from "@/store";
+import { codePeerState, deskData, deskStatus, endConnection, prototypeState } from "@/store";
 import { ICONS } from "@/utils/icons";
 import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
@@ -404,6 +404,10 @@ const device = computed<DeskDevice | null>(() => {
 		if (item.id === route.params.deviceId) {
 			return item;
 		}
+	}
+
+	if (codePeerState.device !== null && codePeerState.device.id === route.params.deviceId) {
+		return codePeerState.device;
 	}
 
 	return null;

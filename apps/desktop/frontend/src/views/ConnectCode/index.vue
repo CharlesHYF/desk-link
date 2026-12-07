@@ -1,7 +1,7 @@
 <!--
 连接码连接：输入对方 IP 与临时连接码或固定密码后发起连接
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -96,7 +96,7 @@
 									type="danger"
 									:title="`无法连接到 ${ipInput || '对方'}`"
 								>
-									请确认连接码没有过期。连接码方式只能连到同一局域网或有公网 IP 的电脑；对方在路由器或公司网络后面时，请双方登录同一 Tailscale 账号。
+									{{ errorMessage || FALLBACK_ERROR_MESSAGE }}
 								</ChAlert>
 
 								<ChAlert
@@ -189,11 +189,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { CONNECT_CODE_LENGTH } from "@/constants";
-import { deskData, prototypeState } from "@/store";
+import { connectByCode, deskData, deskStatus, prototypeState } from "@/store";
 
 import type { ConnectionRecord, ViewState } from "@/types";
 
@@ -215,7 +215,9 @@ const IPV4_PATTERN = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\
 
 const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
 
-const CONNECT_WAIT_MS = 1600;
+const SUCCESS_ENTER_DELAY_MS = 700;
+
+const FALLBACK_ERROR_MESSAGE = "连接码方式只能连到同一局域网或有公网 IP 的电脑；对方在路由器或公司网络后面时，请双方登录同一 Tailscale 账号。";
 
 const VIEW_TO_PHASE: Record<ViewState, CodePhase> = {
 	empty: "form",
@@ -238,6 +240,12 @@ const secretError = ref("");
 
 const phase = ref<CodePhase>("form");
 
+const errorMessage = ref("");
+
+let pendingAddress = "";
+
+let enterTimer: ReturnType<typeof setTimeout> | null = null;
+
 const recentRecords = computed(() => {
 	const result: ConnectionRecord[] = [];
 
@@ -257,6 +265,32 @@ watch(() => prototypeState.viewState, (state) => {
 		ipInput.value = "";
 		secretInput.value = "";
 	}
+});
+
+watch(() => deskStatus.connect.status, (status) => {
+	if (pendingAddress === "" || deskStatus.connect.deviceId !== pendingAddress) {
+		return;
+	}
+
+	if (status === "failed") {
+		pendingAddress = "";
+		errorMessage.value = deskStatus.connect.message;
+		phase.value = "error";
+
+		return;
+	}
+
+	if (status === "success") {
+		const address = pendingAddress;
+
+		pendingAddress = "";
+		phase.value = "success";
+		enterTimer = setTimeout(() => {
+			void router.push(`/stream/${address}`);
+		}, SUCCESS_ENTER_DELAY_MS);
+	}
+}, {
+	flush: "sync",
 });
 
 watch(credentialType, () => {
@@ -289,28 +323,33 @@ function validate(): boolean {
 }
 
 /**
- * 发起连接，错误状态下模拟失败
+ * 发起连接：向被控端提交 IP 与连接码或固定密码，结果由连接状态变化驱动，成功后进入串流页
  */
-function submit(): void {
+async function submit(): Promise<void> {
 	if (phase.value === "connecting" || !validate()) {
 		return;
 	}
 
+	const address = ipInput.value.trim();
+
+	errorMessage.value = "";
 	phase.value = "connecting";
-	const shouldFail = prototypeState.viewState === "error";
-	setTimeout(() => {
-		if (shouldFail) {
-			phase.value = "error";
+	pendingAddress = address;
 
-			return;
-		}
-
-		phase.value = "success";
-		setTimeout(() => {
-			router.push("/stream/office-pc");
-		}, 700);
-	}, CONNECT_WAIT_MS);
+	await connectByCode({
+		address,
+		method: credentialType.value === "code" ? "code" : "password",
+		credential: credentialType.value === "code" ? secretInput.value.trim() : secretInput.value,
+	});
 }
+
+onBeforeUnmount(() => {
+	pendingAddress = "";
+
+	if (enterTimer !== null) {
+		clearTimeout(enterTimer);
+	}
+});
 </script>
 
 <style scoped>

@@ -1,0 +1,151 @@
+// 控制端按 IP 与临时连接码或固定密码直连被控端，不依赖 tailnet 登录
+// 创建日期：2026-12-07
+// 修改日期：2026-12-07
+
+package connection
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
+)
+
+// codeRequestTimeout 是连接码申请会话的单次超时，覆盖被控端 30 秒的本机确认等待与网络往返。
+const codeRequestTimeout = 40 * time.Second
+
+// getDirectClientIdentity 返回直连时上报给被控端的设备标识与名称，未登录 tailnet 时用电脑名生成标识。
+func (service *Service) getDirectClientIdentity(ctx context.Context) (string, string) {
+	hostname, err := os.Hostname()
+
+	if err != nil || hostname == "" {
+		hostname = "desklink-controller"
+	}
+
+	status, err := service.peers.GetStatus(ctx)
+
+	if err == nil && status.DeviceID != "" {
+		if status.Hostname != "" {
+			hostname = status.Hostname
+		}
+
+		return status.DeviceID, hostname
+	}
+
+	return "desklink-" + hostname, hostname
+}
+
+// pickLoopback 按对端地址选择回环转发：tailnet 地址经 tailnet 拨号，其余地址直接拨号。
+func (service *Service) pickLoopback(peer netip.Addr) LoopbackForwarder {
+	if isTailnetAddress(net.JoinHostPort(peer.String(), "0")) {
+		return service.loopback
+	}
+
+	return service.directLoopback
+}
+
+// connectByAddress 用临时连接码或固定密码向指定 IP 申请会话并开启回环转发，之后的配对、心跳与结束与同账号连接一致。
+func (service *Service) connectByAddress(ctx context.Context, message *desklinkv1.ConnectDeviceRequest) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	peer, err := netip.ParseAddr(strings.TrimSpace(message.GetPeerAddress()))
+
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("peer_address 不是有效的 IP 地址"))
+	}
+
+	peer = peer.Unmap()
+	method := message.GetAuthMethod()
+
+	if method != desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE && method != desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("auth_method 只能是临时连接码或固定密码"))
+	}
+
+	if message.GetCredential() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("credential 不能为空"))
+	}
+
+	if service.getIsClosed() {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("连接服务已关闭"))
+	}
+
+	deviceID := peer.String()
+	unlock := service.lockDevice(deviceID)
+	defer unlock()
+
+	service.endExistingConnection(ctx, deviceID)
+
+	clientID, clientName := service.getDirectClientIdentity(ctx)
+	client := service.newSessionClient(peer)
+	sessionResponse, err := service.requestCodeSession(ctx, client, clientID, clientName, method, message)
+
+	if err != nil {
+		return nil, mapCodeSessionError(err)
+	}
+
+	loopback := service.pickLoopback(peer)
+	record := service.store.getRecord(deviceID)
+	forward, err := loopback.Open(deviceID, peer, record.LoopbackBase)
+
+	if err != nil {
+		service.endRemoteSession(ctx, client, sessionResponse)
+
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("开启回环转发失败: %w", err))
+	}
+
+	pin, err := service.preparePin(record)
+
+	if err != nil {
+		service.endRemoteSession(ctx, client, sessionResponse)
+		loopback.Close(deviceID)
+
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
+	service.startConnection(deviceID, clientName, client, loopback, sessionResponse, pin)
+
+	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
+		SessionId:              sessionResponse.GetSessionId(),
+		MoonlightAddress:       net.JoinHostPort(ports.LoopbackHost, strconv.Itoa(forward.PortSet.Base)),
+		LoopbackBasePort:       uint32(forward.PortSet.Base),
+		IsLoopbackReused:       forward.IsReused,
+		IsPaired:               record.IsPaired,
+		PairingPin:             pin,
+		DeviceName:             deviceID,
+		CertificateFingerprint: sessionResponse.GetCertificateFingerprint(),
+	}), nil
+}
+
+// requestCodeSession 以连接码或固定密码向被控端申请会话，等待时间覆盖本机确认。
+func (service *Service) requestCodeSession(ctx context.Context, client desklinkv1connect.SessionServiceClient, clientID string, clientName string, method desklinkv1.AuthMethod, message *desklinkv1.ConnectDeviceRequest) (*desklinkv1.RequestSessionResponse, error) {
+	callContext, cancel := context.WithTimeout(ctx, codeRequestTimeout)
+	defer cancel()
+
+	response, err := client.RequestSession(callContext, connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:      clientID,
+		ClientName:    clientName,
+		AuthMethod:    method,
+		Credential:    message.GetCredential(),
+		QualityPreset: message.GetQualityPreset(),
+	}))
+
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
+		return nil, err
+	}
+
+	return response.Msg, nil
+}

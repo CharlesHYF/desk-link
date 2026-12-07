@@ -129,6 +129,17 @@ describe("Wails 数据源方法调用", () => {
 		},
 
 		{
+			method: "connectByCode",
+			serviceMethod: "ConnectByCode",
+			args: ["192.168.1.41", "code", "123456"],
+			call: (source) => source.connectByCode({
+				address: "192.168.1.41",
+				method: "code",
+				credential: "123456",
+			}),
+		},
+
+		{
 			method: "cancelConnect",
 			serviceMethod: "CancelConnect",
 			args: [],
@@ -530,6 +541,43 @@ describe("浏览器模拟实现", () => {
 			expect(`mock-fail-${finishedEvents[0].reason}`, peerId).toBe(peerId);
 			expect(finishedEvents[0].message, peerId).not.toBe("");
 		}
+	});
+
+	it("连接码直连走完四步后成功并以 IP 作为设备 ID", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, progressEvents, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectByCode({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "123456",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(progressEvents.length).toBe(4);
+		expect(progressEvents[0].deviceId).toBe("192.168.1.41");
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].isSuccess).toBe(true);
+		expect(finishedEvents[0].deviceId).toBe("192.168.1.41");
+
+		await mockDataSource.endConnection();
+	});
+
+	it("连接码直连使用演示用错误凭据时在验证身份步骤失败", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, finishedEvents } = await collectConnectEvents();
+
+		await mockDataSource.connectByCode({
+			address: "192.168.1.41",
+			method: "code",
+			credential: "000000",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].isSuccess).toBe(false);
+		expect(finishedEvents[0].stage).toBe("identity");
+		expect(finishedEvents[0].reason).toBe("credential-rejected");
 	});
 
 	it("已有连接进行时再次连接被拒绝", async () => {

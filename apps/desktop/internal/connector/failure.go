@@ -1,6 +1,6 @@
 // 解析连接失败原因并生成界面显示的失败文案
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package connector
 
@@ -35,6 +35,8 @@ const (
 	ReasonPairingFailed
 	// ReasonMoonlightLaunchFailed 表示 Moonlight 进程无法启动。
 	ReasonMoonlightLaunchFailed
+	// ReasonCredentialRejected 表示连接码或固定密码被拒绝、被锁定、被对方拒绝或确认超时。
+	ReasonCredentialRejected
 )
 
 // ConnectError 是连接失败的结构化结果，Message 可直接显示给用户。
@@ -82,6 +84,8 @@ func BuildFailureMessage(reason Reason, deviceName string, busyClientName string
 		return "自动配对失败，请重试；多次失败可导出诊断信息"
 	case ReasonMoonlightLaunchFailed:
 		return "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息"
+	case ReasonCredentialRejected:
+		return "连接码或密码未通过校验，请确认后重试"
 	default:
 		return deviceName + " 连接失败，请重试；多次失败可导出诊断信息"
 	}
@@ -112,6 +116,17 @@ func parseConnectFailure(err error) *desklinkv1.ConnectFailure {
 	return nil
 }
 
+// getRemoteMessage 返回 connect 错误携带的被控端文案，没有时返回 fallbackMessage。
+func getRemoteMessage(err error, fallbackMessage string) string {
+	var connectErr *connect.Error
+
+	if errors.As(err, &connectErr) && connectErr.Message() != "" {
+		return connectErr.Message()
+	}
+
+	return fallbackMessage
+}
+
 // convertReason 把接口的失败原因转换为本包的 Reason。
 func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 	switch reason {
@@ -127,6 +142,8 @@ func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 		return ReasonPeerPermissionMissing
 	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT:
 		return ReasonPairingTimeout
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED:
+		return ReasonCredentialRejected
 	default:
 		return ReasonUnknown
 	}
@@ -137,7 +154,7 @@ func getReasonStage(reason Reason, fallbackStage Stage) Stage {
 	switch reason {
 	case ReasonPeerOffline:
 		return StageCheckNetwork
-	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing:
+	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing, ReasonCredentialRejected:
 		return StageVerifyIdentity
 	case ReasonPairingTimeout, ReasonPairingFailed:
 		return StagePairing
@@ -178,10 +195,16 @@ func newConnectError(fallbackStage Stage, deviceName string, cause error) *Conne
 		reason = ReasonPairingTimeout
 	}
 
+	message := BuildFailureMessage(reason, deviceName, busyClientName)
+
+	if reason == ReasonCredentialRejected {
+		message = getRemoteMessage(cause, message)
+	}
+
 	return &ConnectError{
 		Stage:   getReasonStage(reason, fallbackStage),
 		Reason:  reason,
-		Message: BuildFailureMessage(reason, deviceName, busyClientName),
+		Message: message,
 		Cause:   cause,
 	}
 }

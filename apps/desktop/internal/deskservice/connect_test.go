@@ -32,11 +32,13 @@ type fakeConnection struct {
 	endCalls     int
 	forgetCalls  int
 	connectCalls int
+	requests     []*desklinkv1.ConnectDeviceRequest
 }
 
 func (fake *fakeConnection) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
 	fake.mutex.Lock()
 	fake.connectCalls++
+	fake.requests = append(fake.requests, request.Msg)
 	fake.mutex.Unlock()
 
 	if fake.connectFunc != nil {
@@ -669,4 +671,71 @@ func TestServiceShutdownCancelsConnectingWithoutEvents(t *testing.T) {
 
 	assert.Empty(t, fix.emitter.getNamed(EventConnectFinished))
 	assert.Equal(t, 1, fix.connection.getEndCalls())
+}
+
+func TestConnectByCodeSendsCodeRequestAndEmitsSuccess(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456"))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.connection.mutex.Lock()
+	requests := append([]*desklinkv1.ConnectDeviceRequest(nil), fix.connection.requests...)
+	fix.connection.mutex.Unlock()
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, requests[0].GetAuthMethod())
+	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{DeviceID: "192.168.1.41", DeviceName: "办公室电脑", IsSuccess: true, Stage: "streaming"},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodeUsesFixedPasswordMethod(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1"))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.connection.mutex.Lock()
+	defer fix.connection.mutex.Unlock()
+
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, fix.connection.requests[0].GetAuthMethod())
+}
+
+func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
+	fix := newFixture(t)
+
+	require.Error(t, fix.service.ConnectByCode("", CodeMethodTemporary, "123456"))
+	require.Error(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, ""))
+	require.Error(t, fix.service.ConnectByCode("192.168.1.41", "unknown", "123456"))
+	assert.Equal(t, 0, fix.connection.connectCalls)
+}
+
+func TestConnectByCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
+	fix := newFixture(t)
+	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	fix.connection.connectFunc = func(_ context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, remoteError
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "000000"))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{
+			DeviceID:   "192.168.1.41",
+			DeviceName: "192.168.1.41",
+			Stage:      "identity",
+			Reason:     "credential-rejected",
+			Message:    "连接码或密码不正确，还可以再试 4 次",
+		},
+	}, fix.emitter.getNamed(EventConnectFinished))
 }

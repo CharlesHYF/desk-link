@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package daemon
 
@@ -98,6 +98,7 @@ type hostStream struct {
 	actualSet  ports.PortSet
 	isRunning  bool
 	forwarding io.Closer
+	lanForward io.Closer
 }
 
 var _ remoteapi.CertificateSource = (*hostStream)(nil)
@@ -174,6 +175,43 @@ func (stream *hostStream) Start(ctx context.Context) {
 	stream.mutex.Unlock()
 
 	stream.logger.Info("Sunshine 已启动", "baseTCP", actualSet.TCP[0], "baseUDP", actualSet.UDP[0])
+	stream.startLANForwarding(actualSet)
+}
+
+// startLANForwarding 在本机全部网卡上转发 Sunshine 标准端口，未登录 tailnet 的控制端凭连接码直连时使用，失败只记录告警。
+func (stream *hostStream) startLANForwarding(actualSet ports.PortSet) {
+	if !stream.options.IsLANForwardingEnabled {
+		return
+	}
+
+	forwarding, err := stream.openLANForwarding(actualSet)
+
+	if err != nil {
+		stream.logger.Warn("启动被控端局域网端口转发失败，连接码直连不可用", "error", err)
+
+		return
+	}
+
+	stream.mutex.Lock()
+	stream.lanForward = forwarding
+	stream.mutex.Unlock()
+
+	stream.logger.Info("被控端局域网端口转发已启动")
+}
+
+// openLANForwarding 开始局域网转发，Options 提供了启动函数时用它。
+func (stream *hostStream) openLANForwarding(actualSet ports.PortSet) (io.Closer, error) {
+	if stream.options.StartLANForwarding != nil {
+		return stream.options.StartLANForwarding(actualSet)
+	}
+
+	forwarder, err := ports.StartLANForwarding(actualSet, ports.ForwardOptions{})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return forwarder, nil
 }
 
 // createInstance 按选项创建 Sunshine 实例，Options 提供了创建函数时用它。
@@ -332,9 +370,11 @@ func (stream *hostStream) GetCertificateFingerprint() (string, error) {
 func (stream *hostStream) Stop() {
 	stream.mutex.Lock()
 	forwarding := stream.forwarding
+	lanForward := stream.lanForward
 	instance := stream.instance
 	isRunning := stream.isRunning
 	stream.forwarding = nil
+	stream.lanForward = nil
 	stream.instance = nil
 	stream.isRunning = false
 	stream.mutex.Unlock()
@@ -342,6 +382,12 @@ func (stream *hostStream) Stop() {
 	if forwarding != nil {
 		if err := forwarding.Close(); err != nil {
 			stream.logger.Error("停止被控端端口转发失败", "error", err)
+		}
+	}
+
+	if lanForward != nil {
+		if err := lanForward.Close(); err != nil {
+			stream.logger.Error("停止被控端局域网端口转发失败", "error", err)
 		}
 	}
 

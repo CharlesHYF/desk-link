@@ -56,3 +56,20 @@
 | CC-046 | P0 | 前端收到状态变化事件后重读状态 | 假数据源 | 先打开确认弹窗，再收到状态变化事件 | 临时码与暂停状态更新，当前弹窗保留 | 与预计一致 | Pass | tests/store/connectCode.test.ts |
 | CC-047 | P1 | 预检未通过时 remoteapi 不换码 | 假凭据校验器 | 关闭被控或会话被占用时用临时码申请 | FailedPrecondition 或 Aborted，CompleteConnection 不被调用 | 与预计一致 | Pass | TestRequestSessionCredentialRemoteControlOffFailsBeforeCompleting 等 |
 | CC-048 | P1 | 会话预检与 Open 一致 | 无 | CheckOpenable 与 Open | 同设备重连通过，其他设备返回 ErrSessionActive，不创建会话 | 与预计一致 | Pass | TestCheckOpenableMatchesOpenWithoutCreatingSession |
+| CC-053 | P0 | 连接码直连带凭据并使用直连回环转发 | 假被控端，局域网地址 | ConnectDevice(peer_address, TEMPORARY_CODE, 123456) | RequestSession 收到方式与凭据，局域网地址使用直连回环，不拨号 tailnet，返回 PIN | 与预计一致 | Pass | TestConnectByCodeSendsCredentialAndUsesDirectLoopback |
+| CC-054 | P0 | tailnet 地址直连仍走 tailnet 回环 | 假被控端 | ConnectDevice(100.88.41.17, FIXED_PASSWORD) | 使用 tailnet 回环转发 | 与预计一致 | Pass | TestConnectByCodeUsesTailnetLoopbackForTailnetAddress |
+| CC-055 | P0 | 未登录 tailnet 时直连使用电脑名标识 | 本机状态读取失败 | ConnectDevice 直连 | client_id 以 desklink- 开头，client_name 非空 | 与预计一致 | Pass | TestConnectByCodeFallsBackToHostnameIdentityWhenNotLoggedIn |
+| CC-056 | P0 | 直连参数校验 | 无 | 非 IP 地址、同账号方式、未指定方式、空凭据 | 均为 InvalidArgument，不向被控端申请会话 | 与预计一致 | Pass | TestConnectByCodeRejectsInvalidArguments |
+| CC-057 | P0 | 直连失败映射 | 假被控端返回各类错误 | 码错误、锁定、拒绝、确认超时、关闭被控、不可用 | 凭据类为 CREDENTIAL_REJECTED 且保留被控端文案，其余映射为对应原因 | 与预计一致 | Pass | TestConnectByCodeMapsRemoteFailures |
+| CC-058 | P0 | 直连后配对与结束 | 假被控端 | 直连、PairDevice、EndConnection | PIN 提交到被控端，结束时关闭直连回环并结束被控端会话 | 与预计一致 | Pass | TestConnectByCodePairsAndEndsOnDirectLoopback |
+| CC-059 | P1 | 直连回环失败时清理会话 | 直连回环打开失败 | 直连 | Internal，被控端会话被结束 | 与预计一致 | Pass | TestConnectByCodeEndsRemoteSessionWhenLoopbackFails |
+| CC-060 | P1 | 拨号方式判定 | 无 | tailnet 与非 tailnet 地址 | tailnet 地址与无法解析的主机名经 tailnet，其余直接拨号 | 与预计一致 | Pass | TestIsTailnetAddress |
+| CC-061 | P0 | 局域网接口未登录也能校验连接码 | 假 tailnet 节点，局域网监听回环地址 | 经局域网地址 RequestSession，错码与对码 | 错码 Unauthenticated，对码签发会话令牌 | 与预计一致 | Pass | TestRunServesRequestSessionOnLANAddress |
+| CC-062 | P1 | 局域网接口可关闭且占用不影响服务 | 地址为空或已被占用 | 启动服务 | 空地址不监听；占用时记录告警，服务继续运行 | 与预计一致 | Pass | TestRunDoesNotListenOnLANWhenAddressIsEmpty、TestRunKeepsRunningWhenLANAddressIsOccupied |
+| CC-063 | P0 | Sunshine 启动后即开始局域网转发 | 假 Sunshine，未登录 tailnet | 启动服务，再停止 | 收到 Sunshine 实际端口组，未启动 tailnet 转发，停止时先关转发再停 Sunshine | 与预计一致 | Pass | TestLANForwardingStartsWithSunshineWithoutTailnetLogin |
+| CC-064 | P1 | 局域网转发默认开关与失败 | 默认选项、转发启动失败 | 启动服务 | 默认选项开启监听；测试选项未开启时不调用；启动失败只记录告警 | 与预计一致 | Pass | TestDefaultOptionsEnableLANAccess、TestLANForwardingIsDisabledByDefault、TestLANForwardingFailureKeepsServiceRunning |
+| CC-065 | P0 | 局域网路由监听全部网卡 | 无 | 组装局域网路由，空端口组启动 | 监听地址为 :标准端口，目标为回环实际端口；空端口组返回配置无效 | 与预计一致 | Pass | TestBuildLANRoutesListensOnAllInterfaces、TestStartLANForwardingRejectsEmptyActualSet |
+| CC-066 | P0 | 桌面端直连请求与失败文案 | 假 ConnectionService | ConnectByCode 成功与凭据被拒 | 请求带 IP、方式与凭据；失败阶段为验证身份，文案为被控端返回文案，按 IP 清理会话 | 与预计一致 | Pass | TestConnectByCodeSendsAddressMethodAndCredential 等 |
+| CC-067 | P0 | DeskService 直连事件 | 假 ConnectionService | ConnectByCode 码与密码、非法参数、凭据被拒 | 请求方式正确，成功事件以 IP 为设备 ID，非法参数返回错误，失败事件 reason 为 credential-rejected | 与预计一致 | Pass | TestConnectByCodeSendsCodeRequestAndEmitsSuccess 等 |
+| CC-068 | P0 | 前端连接码页调用真实接口 | 假数据源 | 提交合法与不合法输入、成功、失败、忽略其他设备结果、固定密码 | 调用 connectByCode；成功进入 /stream/<IP>；失败显示被控端文案且不跳转 | 与预计一致 | Pass | tests/views/connectCode.test.ts |
+| CC-069 | P0 | 前端直连动作与串流页设备 | 假数据源 | connectByCode 成功、抛错、重试 | 状态进入连接中，记录以 IP 为 ID 的设备，抛错时先写文案再置失败，重试不按 IP 走设备连接 | 与预计一致 | Pass | tests/store/connectByCode.test.ts |
