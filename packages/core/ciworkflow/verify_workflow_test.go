@@ -97,13 +97,13 @@ func TestElevatedWinsysCasesCannotSilentlySkipOnWindows(t *testing.T) {
 	buildJob := readBuildJob(t)
 
 	assert.Contains(t, buildJob, requireElevatedEnv+": ${{ matrix.os == '"+selfHostedLabel+"' && '1' || '' }}")
-	assert.Contains(t, buildJob, "net session")
+	assert.Contains(t, buildJob, "whoami.exe")
 }
 
 func TestElevationCheckRunsBeforeCheckout(t *testing.T) {
 	buildJob := readBuildJob(t)
 
-	elevationIndex := strings.Index(buildJob, "net session")
+	elevationIndex := strings.Index(buildJob, "whoami.exe")
 	checkoutIndex := strings.Index(buildJob, "actions/checkout")
 
 	require.GreaterOrEqual(t, elevationIndex, 0)
