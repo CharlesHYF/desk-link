@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
@@ -256,7 +257,7 @@ func TestResolveSunshineLaunchDisablesWhenDarwinDeployedWithoutSunshineApp(t *te
 	require.NoError(t, err)
 	assert.Empty(t, launch.BinaryPath)
 	assert.Nil(t, launch.ServiceControl)
-	assert.Contains(t, fixture.logOutput.String(), fixture.layout.SunshineBinary())
+	assert.Contains(t, fixture.logOutput.String(), formatLogValue(fixture.layout.SunshineBinary()))
 }
 
 func TestResolveSunshineLaunchUsesSubprocessInsideAppBundle(t *testing.T) {
@@ -389,7 +390,7 @@ func TestResolveSunshineLaunchDisablesAndWarnsWhenNothingFound(t *testing.T) {
 			assert.Empty(t, launch.BinaryPath)
 			assert.Nil(t, launch.ServiceControl)
 			assert.Equal(t, 1, bytes.Count(fixture.logOutput.Bytes(), []byte("level=WARN")), "只记录一条告警")
-			assert.Contains(t, fixture.logOutput.String(), testCase.checkedPath)
+			assert.Contains(t, fixture.logOutput.String(), formatLogValue(testCase.checkedPath))
 		})
 	}
 }
@@ -403,6 +404,11 @@ func TestResolveSunshineLaunchRejectsEmptyExecutablePathWithoutOverride(t *testi
 }
 
 func TestSunshineConfigDirMatchesDarwinServiceConfigFile(t *testing.T) {
+	// macOS 的绝对路径在 Windows 上不是绝对路径，sunshine.NewLayout 按本机规则校验，只能在 Unix 上核验
+	if runtime.GOOS == "windows" {
+		t.Skip("macOS 配置目录核验依赖 Unix 绝对路径规则，由 macOS 构建执行")
+	}
+
 	layout, err := macdeploy.NewLayout("")
 	require.NoError(t, err)
 
@@ -445,4 +451,14 @@ func TestDefaultOptionsKeepsServiceControlNilWithEnvironmentOverride(t *testing.
 
 	require.NoError(t, err)
 	assert.Nil(t, options.SunshineServiceControl)
+}
+
+// formatLogValue 按 slog 文本格式转换路径，路径含空格时日志会加引号并转义反斜杠
+func formatLogValue(value string) string {
+	var output bytes.Buffer
+	slog.New(slog.NewTextHandler(&output, nil)).Info("", slog.String("value", value))
+
+	_, formatted, _ := strings.Cut(strings.TrimSpace(output.String()), " value=")
+
+	return formatted
 }
