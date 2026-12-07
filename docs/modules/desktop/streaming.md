@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.6 控制端能力、预设按名存储、每设备自定义、中继自动降档、多显示器
 
 ## 当前状态
-Go 侧已完成：`internal/capability`、`internal/streaming`（Wails 服务、存储、中继降档），在 `cmd/desklink/main.go` 注册，绑定名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`。画质计算全部调用 `quality.Compute`（见 `quality.md`），本模块不重复实现。Wails 界面连接经 `DeskService.runConnect` 调用 `streaming.Service.BuildConnectQuality` 计算生效选择，并以 `connector.WithQuality` 传给 `Connect`；连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，所以会话中 `SwitchDisplay` 与 `RestorePreset` 可用，直连变中继时自动降档。`desklink-connect` 命令行走同一套 `Resolver` 与 `RelayMonitor`。
+Go 侧已完成：`internal/capability`、`internal/streaming`（Wails 服务、存储、中继降档），在 `cmd/desklink/main.go` 注册，绑定名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`。画质计算全部调用 `quality.Compute`（见 `quality.md`），本模块不重复实现。Wails 界面连接经 `DeskService.runConnect` 调用 `streaming.Service.BuildConnectQuality` 计算生效选择，并以 `connector.WithQuality` 传给 `Connect`，保存的显示器不存在时使用回退后的显示器编号发起连接（`BuildConnectDisplayID`，`quality.json` 里保存的值不改写）；连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，所以会话中 `SwitchDisplay` 与 `RestorePreset` 可用，直连变中继时自动降档。`desklink-connect` 命令行走同一套 `Resolver` 与 `RelayMonitor`。
 
 ## 目录结构
 ```text
