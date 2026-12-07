@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-2",
+ "verified_sha": "3a68320880ddd5509effbd36fc0e3f2860987660",
+ "base_sha": "13f0028c4b30dfde3e05ad52134da96655b497e3",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ad8d64be-c080-4fb1-9fca-284ef20f08fa",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R1-2:3a68320880dd",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "32e38cba37f78827bb4e96500af58757f479061cbad8b1f353943344dbb04fba",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3196994856/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 13f0028c4b30dfde3e05ad52134da96655b497e3..3a68320880ddd5509effbd36fc0e3f2860987660",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b93cbdaef24cb525dd7094d84907932090df6c4fa320e70b0b7b80be805d940f",
+   "output_tail": "-- `Connector.Connect` 用可变参数选项 `WithQuality` 而不是改签名，因为 `deskservice` 与它的测试替身（不在本任务文件范围）仍按原签名调用；画质串流通过 `QualityRunner` 可选接口，不改动 `MoonlightRunner`。\n+- `Connector.Connect` 用可变参数选项 `WithQuality` 保持原签名兼容；`deskservice` 经 `SessionQuality` 接口调用 `streaming`，避免两个包互相引用造成循环依赖；`BuildConnectQuality` 失败时不带画质参数连接并记录日志。画质串流通过 `QualityRunner` 可选接口，不改动 `MoonlightRunner`。\n - 订阅断开后不自动重连，下次 `GetQualityOptions` 会重新订阅；被控端离线时界面本来就会重新读取。\n-- 保存画质选择时，如果该设备有活动会话，本任务不自动重新串流，生效时机由界面接入连接流程时决定。\n+- 保存画质选择时，如果该设备有活动会话，不自动重新串流，新选择在下次连接时经 `BuildConnectQuality` 生效。\n - `RelayMonitor` 的计时器可注入，测试用假时钟逐次触发；默认 2 秒。\n - 读取链路失败时 `GetQualityOptions` 与发起连接都按直连处理，避免链路查询异常让画质页不可用；会话中本周期跳过。\n "
+  },
+  {
+   "cmd": "grep -n \"不在本任务\\|后续任务调用\\|未注册连接服务\\|仍按原签名调用\" docs/modules/desktop/*.md",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -rn \"BuildConnectQuality\\|WithQuality\\|WatchSession\\|SessionQuality\\|RelayMonitor\\|\\.Watch(\" apps/desktop --include='*.go' | grep -v _test.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3447f0f3a5b925f9d1db21f97b184d660add9aa4238604338ba076006b4fbfac",
+   "output_tail": "apps/desktop/internal/streaming/relay.go:179:func (monitor *RelayMonitor) Watch(ctx context.Context, params WatchParams) {\napps/desktop/internal/streaming/relay.go:227:func (monitor *RelayMonitor) downgrade(ctx context.Context, deviceID string) bool {\napps/desktop/internal/streaming/relay.go:275:func (monitor *RelayMonitor) notifyDirectRestored(deviceID string) {\napps/desktop/internal/streaming/relay.go:289:func (monitor *RelayMonitor) Restore(ctx context.Context, deviceID string) error {\napps/desktop/internal/streaming/relay.go:333:func (monitor *RelayMonitor) emit(name string, payload any) {\napps/desktop/internal/connector/connector.go:103:// WithQuality 指定生效的画质选择与开始串流的显示器，displayID 为空时使用对端主屏。\napps/desktop/internal/connector/connector.go:104:func WithQuality(selection quality.Selection, displayID string) ConnectOption {\napps/desktop/internal/connector/connector.go:177:// options 里的 WithQuality 透传 display_id 与档位，并把画质参数追加到串流命令；requestedName 为空时用 deviceID。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "47686d594828c1452ec0f8f74a38437139e835399183f4a1ea1daf7bf78739e7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117922802/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cac0c4ca577d64e41a9e10900dd5b43fa69b16fb01f3f5e823ab65bd837a4184",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1378381643/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "265947cc75feb44e2c664e0ae7f8400d70bb620c669a3408b58e32e486d2d922",
+   "output_tail": "test_chain_present_in_code (__main__.DocChainProbe.test_chain_present_in_code) ... ok\ntest_no_stale_phrase_in_docs (__main__.DocChainProbe.test_no_stale_phrase_in_docs) ... ok\ntest_quality_nil_skips_watch (__main__.DocChainProbe.test_quality_nil_skips_watch) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.003s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 87,
+   "description": "连接时序图里写 'Wait 返回，停止 WatchSession，EndConnection 清理服务端会话'，读起来是 Wait 返回后再调 EndConnection。实际顺序是：EndConnection 在 ActiveConnection.Wait 内部、返回前就已执行(active.end())，Wait 返回后才停止 WatchSession。",
+   "evidence": "apps/desktop/internal/connector/connector.go:425-456 Wait 末尾 `return errors.Join(processError, active.end())`；apps/desktop/internal/deskservice/connect.go:209-212 `waitError := active.Wait()` 之后才 `stopWatch()`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 69,
+   "description": "ASCII 时序图新加的几行(BuildConnectQuality、WatchSession、停止 WatchSession)比原列宽长，把右侧的 Moonlight 列竖线顶歪了，图面对不齐。",
+   "evidence": "git diff 13f0028..3a68320 -- docs/modules/desktop/desk-service.md 中 '+  |                   |  Wait 返回，停止 WatchSession，EndConnection 清理服务端会话 |' 等行超出原列边界"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/update.md",
+   "line": 36,
+   "description": "同类过期描述残留在本子任务允许范围之外：update.md 仍写'控制端连接流程尚未接入桌面界面'，但 DeskService 已经接入真实连接。不过'Service.Sessions.Begin 暂无调用方'这半句目前仍然成立。按范围不在本次改动内，建议后续任务回改。",
+   "evidence": "grep -rn '后续任务\\|不在本任务\\|应用内没有活动会话\\|未接入\\|尚未接入' docs/modules/desktop/ 命中 docs/modules/desktop/update.md:36；grep -rn 'Sessions.Begin' apps/desktop --include='*.go' 非测试代码无命中"
+  }
+ ],
+ "created_at": "2026-12-07T17:13:02Z"
+}
