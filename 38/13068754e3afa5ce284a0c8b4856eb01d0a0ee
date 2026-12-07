@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1",
+ "verified_sha": "3813068754e3afa5ce284a0c8b4856eb01d0a0ee",
+ "base_sha": "911350cb430591a6dfa6cf395229dc2805d5295d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:3b8f32bf-bc99-49b0-921b-d2678fa9a775",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:C1:3813068754e3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "49b615cad449fce5c73fcc91cffcff732aed7cf04661c668685b24835e5f2855",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2461085371/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 911350cb430591a6dfa6cf395229dc2805d5295d..3813068754e3afa5ce284a0c8b4856eb01d0a0ee --stat; git diff 911350cb430591a6dfa6cf395229dc2805d5295d..3813068754e3afa5ce284a0c8b4856eb01d0a0ee",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "528657ec6b11378b5e3d3cff49a99782d8fa0190583b6dbccc02526376015833",
+   "output_tail": " | CIWF-003 | P1 | build job 按矩阵 runner 运行 | - | 读取 runs-on | 为 `fromJSON(matrix.runner)`，macOS 项为 macos-latest | 与预计一致 | Pass | - |\n-| CIWF-004 | P0 | 提权用例不会静默跳过 | - | 读取 build job 环境变量与步骤 | desklink-win 项设置 DESKLINK_REQUIRE_ELEVATED=1，并有 `net session` 提权核验步骤 | 与预计一致 | Pass | winsys 的 requireElevated 读取该变量 |\n-| CIWF-005 | P1 | 提权核验先于检出 | - | 对比步骤顺序 | `net session` 出现在 checkout 之前 | 与预计一致 | Pass | 未提权机器不执行 PR 代码 |\n+| CIWF-004 | P0 | 提权用例不会静默跳过 | - | 读取 build job 环境变量与步骤 | desklink-win 项设置 DESKLINK_REQUIRE_ELEVATED=1，并有基于 `whoami.exe /groups` 的提权核验步骤 | 与预计一致 | Pass | winsys 的 requireElevated 读取该变量 |\n+| CIWF-005 | P1 | 提权核验先于检出 | - | 对比步骤顺序 | `whoami.exe` 核验出现在 checkout 之前 | 与预计一致 | Pass | 未提权机器不执行 PR 代码 |\n+| CIWF-007 | P0 | 提权核验按完整性级别判定，不依赖 net session | 复现 PR CI 失败：net session 在 Server 服务未启动时已提权也返回非零 | 假 whoami /groups 分别输出 High、System、Medium 完整性，net 恒失败 | High 与 System 通过，Medium 以 `[NG]` 失败 | 与预计一致 | Pass | 旧脚本在 High 场景失败（回归） |\n+| CIWF-008 | P0 | whoami 自身失败时核验失败 | - | 假 whoami 退出 1 | 步骤以 `[NG]` 失败，不放行 | 与预计一致 | Pass | pipefail 生效 |\n+| CIWF-009 | P1 | 脚本不含 net session | - | 读取步骤脚本 | 不含 `net session` | 与预计一致 | Pass | - |"
+  },
+  {
+   "cmd": "make ci-local > /tmp/c1v_ci.log 2>&1; echo \"exit=$?\"; tail -25 /tmp/c1v_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c360f0a67d342e792999fb030757c011bcba08f40d757005c7d9dc20d76cf3da",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4129949585/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "uv run --no-project --with pytest --with pyyaml python -m pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go test ./ciworkflow -run 'Elevation' -v -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 148,
+   "description": "`whoami.exe /groups | grep -Eq` 运行在 `-o pipefail` 下：grep -q 一匹配就退出，如果 whoami 在匹配行之后还在写输出，会收到 SIGPIPE 并以非零状态退出，整条管道随之失败，已提权的 runner 也会被误判成 [NG]。真实的 whoami /groups 通常把 Mandatory Label 放在最后一行，输出也只有几 KB，所以实际触发概率低，但判定结果依赖输出顺序和管道时序。更稳妥的写法是先把输出存进变量（groups=$(... /groups)），再用 grep 或 case 判断。",
+   "evidence": "探测用例 verify_probe/test_probe_verify.py::test_new_script_passes_when_match_precedes_large_output：假 whoami 先输出 S-1-16-12288，再输出 20000 行，步骤脚本返回 1（期望 0）。同文件 test_new_script_passes_high_with_crlf（CRLF 输出）与 test_old_script_fails_when_server_service_stopped（旧脚本在 net 失败时失败，说明回归用例有效）均通过。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/elevation_step_test.go",
+   "line": 71,
+   "description": "新增的执行型测试会在 build job 的 desklink-win 矩阵项里由 `go test ./...` 执行。测试把子进程环境整体替换为 PATH=<tmp>:/usr/bin:/bin（Unix 分隔符）和指向临时目录的 SYSTEMROOT，并通过 bash 的 shebang 执行假 whoami.exe。这些写法在 Windows 的 Git Bash/MSYS 下能否成立（PATH 转换、SYSTEMROOT 被替换、bash 解析到 WSL 的 System32\\bash.exe）未确认，只在 macOS 上实跑过；如果在 Windows 上失败，build=failure 会再次出现。建议在 runtime.GOOS == \"windows\" 时 t.Skip，或在 Windows runner 上实跑确认。",
+   "evidence": "本机 macOS 上 `go test ./ciworkflow -run 'Elevation' -v -count=1` 全部 PASS；无法在 Windows runner 上实跑，远端 CI 结果查询（gh run list）权限被拒。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 146,
+   "description": "根因（Server 服务未启动导致 net session 失败）没有证据：原始日志只说明 net session 返回非零，不能说明 runner 进程确实已提权。如果 runner 服务实际是以普通用户身份运行，改为 whoami 判定后 CI 仍会以 [NG] 失败，PR CI 失败就没有真正解决。docs/ 中也没有自托管 runner 运行身份的记录。需要在 runner 机器上确认服务账户（如 sc qc actions.runner.*，或在 runner 中执行 whoami /groups），或者以修复后的远端 CI 结果为准。",
+   "evidence": "Grep docs/ 中 net session|LanmanServer|whoami|完整性级别|自托管 无匹配；gh run list 权限被拒，无法确认该提交在远端 CI 的结果。"
+  }
+ ],
+ "created_at": "2026-12-07T11:27:33Z"
+}
