@@ -1,6 +1,6 @@
 // 连接服务的连接、配对、结束与忘记配对行为测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package connection
 
@@ -37,6 +37,64 @@ func TestNewServiceRejectsMissingDependencies(t *testing.T) {
 	_, err = NewService(Options{Peers: newFakePeers()})
 
 	require.ErrorIs(t, err, ErrInvalidOptions)
+}
+
+func TestNewServiceCoversSunshineRestartWorstCase(t *testing.T) {
+	service, err := NewService(Options{Peers: newFakePeers(), Loopback: &fakeLoopback{recorder: &eventRecorder{}}})
+
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		service.Close(context.Background())
+	})
+
+	sunshineWorstCase := (10 + 30 + 30) * time.Second
+
+	require.Equal(t, 80*time.Second, service.displaySwitchTimeout)
+	require.GreaterOrEqual(t, service.displaySwitchTimeout, sunshineWorstCase)
+	require.Equal(t, 10*time.Second, service.remoteTimeout)
+}
+
+func TestConnectDeviceWaitsLongerThanRemoteTimeoutForSlowRequestSession(t *testing.T) {
+	displayIDs := []string{"", "2"}
+
+	for _, displayID := range displayIDs {
+		t.Run("display_id="+displayID, func(t *testing.T) {
+			testHarness := newHarness(t)
+			testHarness.service.remoteTimeout = 100 * time.Millisecond
+			testHarness.service.displaySwitchTimeout = 5 * time.Second
+			testHarness.remote.setRequestFunc(func(ctx context.Context) error {
+				time.Sleep(400 * time.Millisecond)
+
+				return ctx.Err()
+			})
+
+			response, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
+				DeviceId:      testDeviceID,
+				DisplayId:     displayID,
+				QualityPreset: desklinkv1.QualityPreset_QUALITY_PRESET_BALANCED,
+			}))
+
+			require.NoError(t, err)
+			require.Equal(t, "session-1", response.Msg.GetSessionId())
+			require.Equal(t, displayID, testHarness.remote.getRequestMessages()[0].GetDisplayId())
+		})
+	}
+}
+
+func TestConnectDeviceReportsPeerOfflineWhenRequestSessionExceedsDisplaySwitchTimeout(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.service.remoteTimeout = 100 * time.Millisecond
+	testHarness.service.displaySwitchTimeout = 200 * time.Millisecond
+	testHarness.remote.setRequestFunc(func(ctx context.Context) error {
+		<-ctx.Done()
+
+		return ctx.Err()
+	})
+
+	_, err := testHarness.connectDevice(testDeviceID)
+
+	require.Error(t, err)
+	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
 }
 
 func TestConnectDeviceRejectsEmptyDeviceID(t *testing.T) {

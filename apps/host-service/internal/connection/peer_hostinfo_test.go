@@ -1,6 +1,6 @@
 // 控制端本地代理 GetPeerHostInfo、WatchPeerHostInfo 与 SwitchPeerDisplay 的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connection
 
@@ -91,11 +91,17 @@ type switchRemote struct {
 	messages []*desklinkv1.SwitchDisplayRequest
 	tokens   []string
 	result   error
+	// delay 是 SwitchDisplay 返回前的处理耗时，模拟被控端重启 Sunshine。
+	delay time.Duration
 }
 
 func (remote *switchRemote) SwitchDisplay(_ context.Context, request *connect.Request[desklinkv1.SwitchDisplayRequest]) (*connect.Response[desklinkv1.SwitchDisplayResponse], error) {
 	remote.mutex.Lock()
 	defer remote.mutex.Unlock()
+
+	if remote.delay > 0 {
+		time.Sleep(remote.delay)
+	}
 
 	remote.messages = append(remote.messages, request.Msg)
 	remote.tokens = append(remote.tokens, request.Header().Get(remoteapi.SessionTokenHeader))
@@ -330,6 +336,32 @@ func TestSwitchPeerDisplayPassesThroughPeerErrorCode(t *testing.T) {
 	_, err := env.client.SwitchPeerDisplay(context.Background(), connect.NewRequest(&desklinkv1.SwitchPeerDisplayRequest{DeviceId: testDeviceID, DisplayId: "9"}))
 
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+}
+
+func TestSwitchPeerDisplayWaitsLongerThanRemoteTimeout(t *testing.T) {
+	env := newProxyEnv(t)
+	env.harness.service.remoteTimeout = 100 * time.Millisecond
+	env.harness.service.displaySwitchTimeout = 5 * time.Second
+	env.remote.delay = 400 * time.Millisecond
+	env.harness.mustConnect(t)
+
+	_, err := env.client.SwitchPeerDisplay(context.Background(), connect.NewRequest(&desklinkv1.SwitchPeerDisplayRequest{DeviceId: testDeviceID, DisplayId: "2"}))
+
+	require.NoError(t, err)
+	require.Len(t, env.remote.messages, 1)
+	assert.Equal(t, "2", env.remote.messages[0].GetDisplayId())
+}
+
+func TestSwitchPeerDisplayTimesOutAfterDisplaySwitchTimeout(t *testing.T) {
+	env := newProxyEnv(t)
+	env.harness.service.remoteTimeout = 100 * time.Millisecond
+	env.harness.service.displaySwitchTimeout = 200 * time.Millisecond
+	env.remote.delay = 600 * time.Millisecond
+	env.harness.mustConnect(t)
+
+	_, err := env.client.SwitchPeerDisplay(context.Background(), connect.NewRequest(&desklinkv1.SwitchPeerDisplayRequest{DeviceId: testDeviceID, DisplayId: "2"}))
+
+	assert.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
 }
 
 func TestConnectDeviceForwardsDisplayID(t *testing.T) {
