@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "8c8ce1c6d2fd1ef58718640fc14f4ef29b4ebe00",
+ "base_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a0f9a1b5-e0f9-41e4-be01-d55a72d6f55e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P1:8c8ce1c6d2fd",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d8ff1d93fbb3949d60764196d9479faf381104df40ea4b4ae6d40c5a381f7cd8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3176093586/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c..8c8ce1c6d2fd1ef58718640fc14f4ef29b4ebe00 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "def259d52559868adacaba3eb1d34f273a52bc5a5b33f26a839ba88db95c7717",
+   "output_tail": " packages/proto/desklink/v1/connection.proto        |   8 +\n packages/proto/gen/go/desklink/v1/connection.pb.go |  74 +++++--\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  32 ++-\n .../connect_code_page_prototype_test_cases.md      |  14 ++\n .../host-service/unit/connect_code_test_cases.md   |  17 ++\n test_cases/stress/README.md                        |   3 +\n test_cases/stress/report.md                        |   1 +\n 39 files changed, 1736 insertions(+), 83 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "27b3e11b0c6cef6afc5fc526daeb6833a60ccc90ffe09217405d0928d3d86a9c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-123675065/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-P1-verify-1-8c8ce1c6 && R=$(pwd) && printf '{\"Replace\":{\"%s/apps/host-service/internal/daemon/lanauth_probe_test.go\":\"%s/verify_probe/lanauth_probe_test.go\"}}' $R $R > $R/verify_probe/overlay.json && cd apps/host-service && go test -overlay $R/verify_probe/overlay.json -run TestProbeLANRejectsSameAccountWithoutCredential -count=1 ./internal/daemon/",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 144,
+   "description": "The new LAN listener (`:47980` on every network interface, on by default) reuses the tailnet remoteapi handler unchanged, including its `VerifySameAccount` check. That check uses tsnet WhoIs, which looks the caller up by source IP only (`LocalBackend.WhoIs` -> `cn.NodeByAddr(ipp.Addr())`). On the tailnet a source IP can be trusted because WireGuard authenticates it; on a raw LAN it cannot. A LAN host that sends from an IP matching a same-account tailnet peer (100.64.0.0/10) is therefore treated as same-account. It can then call `RequestSession` with `AUTH_METHOD_SAME_ACCOUNT` and get a session with no temporary code or fixed password, and it can also call `GetHostInfo`, `WatchHostInfo` and `WakePeer` without a token. This contradicts the function comment (apiservers.go:166) and the module doc (docs/modules/host-service/connect-code.md:84), which both say the LAN interface only exposes temporary-code and fixed-password checks. It also bypasses the PRD 3.5 credential requirement for LAN callers. Fix: give the LAN listener its own handler built with a verifier that always returns `tailnet.ErrNotSameAccount`, or reject `SAME_ACCOUNT` and same-account policies on non-tailnet listeners. Add a test that covers this.",
+   "evidence": "Probe verify_probe/lanauth_probe_test.go TestProbeLANRejectsSameAccountWithoutCredential, run through a go test -overlay into package daemon. The fake node reports same-account, simulating a WhoIs hit on the source IP. Results: RequestSession(SAME_ACCOUNT, empty credential) on the LAN address returned no error (expected an error), and GetHostInfo on the LAN address with no token returned no error (expected Unauthenticated). Output: '--- FAIL: TestProbeLANRejectsSameAccountWithoutCredential ... An error is expected but got nil ... 局域网接口不应接受 SAME_ACCOUNT 方式且不带凭据的会话申请' and '... 局域网接口上除 RequestSession 外的接口应返回未授权'. tailscale.com@v1.102.4 ipn/ipnlocal/local.go:1698-1717: WhoIs resolves the node with cn.NodeByAddr(ipp.Addr())."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 346,
+   "description": "If the user leaves the connect-code page while a connection is still in progress, onBeforeUnmount clears pendingAddress but does not cancel the connection. The backend keeps connecting and may succeed, but nothing navigates to /stream/<IP>, so the user gets an active session with no screen showing it and no visible way to end it from this flow.",
+   "evidence": "Code reading: index.vue:346-352 only clears pendingAddress and the timer and never calls cancelConnect. The watch at 270-294 returns early when pendingAddress is empty."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/lanapi_test.go",
+   "line": 158,
+   "description": "The test name TestLANForwardingIsDisabledByDefault contradicts the real default. DefaultOptions sets IsLANForwardingEnabled=true, and TestDefaultOptionsEnableLANAccess asserts that. The test only checks the zero value of Options in the test fixture, so the name misleads readers about the default.",
+   "evidence": "options.go: IsLANForwardingEnabled: true; lanapi_test.go: TestDefaultOptionsEnableLANAccess asserts options.IsLANForwardingEnabled is true."
+  }
+ ],
+ "created_at": "2026-12-07T00:20:09Z"
+}
