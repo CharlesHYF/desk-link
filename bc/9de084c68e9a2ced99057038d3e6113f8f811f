@@ -1,0 +1,99 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-1",
+ "verified_sha": "bc9de084c68e9a2ced99057038d3e6113f8f811f",
+ "base_sha": "64c177ded51597a0f65f024edf408193addbf487",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:99334775-4b83-4190-a1fc-35a39d2b9ed1",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R4-1:bc9de084c68e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0b71395cbbe7ce5e17a3a3b510d520509f0a195dbdc48c93c5ecc8d16ed37615",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2208121425/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 64c177ded51597a0f65f024edf408193addbf487..bc9de084c68e9a2ced99057038d3e6113f8f811f --stat; git diff 64c177ded51597a0f65f024edf408193addbf487..bc9de084c68e9a2ced99057038d3e6113f8f811f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2bb1653b4bb553c3af5102c7291a8b931e3e4341f5fb6dd6357baa627bec9a61",
+   "output_tail": "+| --- | --- | --- | --- | --- |\n+| RG-DST-001 | remoteTimeout 设为 100ms、displaySwitchTimeout 设为 5s，假被控端 SwitchDisplay 处理 400ms | 返回 Unavailable(deadline_exceeded) | 切换成功，被控端收到 display_id | TestSwitchPeerDisplayWaitsLongerThanRemoteTimeout |\n+| RG-DST-002 | 同上，display_id 分别为空与 \"2\"，假被控端 RequestSession 处理 400ms | ConnectDevice 返回 Unavailable | ConnectDevice 成功，被控端收到的 display_id 与请求一致 | TestConnectDeviceWaitsLongerThanRemoteTimeoutForSlowRequestSession |\n+| RG-DST-003 | displaySwitchTimeout 设为 200ms，假被控端 SwitchDisplay 处理 600ms | 无 | 仍返回 Unavailable，上限生效 | TestSwitchPeerDisplayTimesOutAfterDisplaySwitchTimeout |\n+| RG-DST-004 | displaySwitchTimeout 设为 200ms，假被控端 RequestSession 一直阻塞到 ctx 取消 | 无 | ConnectDevice 返回 Unavailable，上限生效 | TestConnectDeviceReportsPeerOfflineWhenRequestSessionExceedsDisplaySwitchTimeout |\n+| RG-DST-005 | 用 NewService 创建服务，读取两个超时 | 无 displaySwitchTimeout | displaySwitchTimeout 等于 80 秒且不小于 70 秒，remoteTimeout 仍为 10 秒 | TestNewServiceCoversSunshineRestartWorstCase |\n+\n+测试代码：`apps/host-service/internal/connection/peer_hostinfo_test.go`、`apps/host-service/internal/connection/service_test.go`。"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "48d65c089d111a3b21e90f940e49355077711cc58d92951ddcce4665072d213d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2688482711/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "mkdir -p /tmp/r41_prefix_a && git -C /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-R4-1-verify-1-bc9de084 archive HEAD | tar -x -C /tmp/r41_prefix_a && sed -i '' 's/context.WithTimeout(ctx, service.displaySwitchTimeout)/context.WithTimeout(ctx, service.remoteTimeout)/' /tmp/r41_prefix_a/apps/host-service/internal/connection/peer_hostinfo.go /tmp/r41_prefix_a/apps/host-service/internal/connection/service.go && grep -n \"WithTimeout\" /tmp/r41_prefix_a/apps/host-service/internal/connection/peer_hostinfo.go /tmp/r41_prefix_a/apps/host-service/internal/connection/service.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/r41_prefix_a/apps/host-service && go test ./internal/connection/ -run 'TestSwitchPeerDisplayWaitsLongerThanRemoteTimeout' -count=1 -v",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/r41_prefix_a/apps/host-service && go test ./internal/connection/ -run 'TestConnectDeviceWaitsLongerThanRemoteTimeoutForSlowRequestSession' -count=1 -v",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1cae1e694fa2a6738f9769f2d829cb44d3539bb4c4926e45e3a13fa78ff71e43",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-139621441/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./internal/connection/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 183,
+   "description": "decisions.md 的显示器决策理由仍写着'控制端超时 10 秒而 Sunshine 停止加启动最多 40 秒'，和新的 80 秒上限对不上。这个文件不在本子任务允许修改的范围内，作者无法同步。建议由后续任务或负责人更新这一处。",
+   "evidence": "grep -rn \"10 秒\" docs/ -> docs/decisions.md:183 '...重启与请求 ctx 解耦，是因为控制端超时 10 秒而 Sunshine 停止加启动最多 40 秒...'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service_test.go",
+   "line": 50,
+   "description": "TestNewServiceCoversSunshineRestartWorstCase 把 sunshine 最坏耗时直接写死为 (10 + 30 + 30) 秒，没有关联 packages/core/sunshine 的 defaultStopTimeout/defaultStartTimeout。以后 sunshine 默认值调大时，这条测试发现不了 displaySwitchTimeout 已经不够用。那两个常量没有导出，写死属于可以接受的折中。",
+   "evidence": "packages/core/sunshine/manager.go:25-26 defaultStartTimeout/defaultStopTimeout 未导出；测试第 50 行 sunshineWorstCase := (10 + 30 + 30) * time.Second"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/hostinfo.md",
+   "line": 130,
+   "description": "修改后的设计取舍条目开头是'重启与调用方 ctx 解耦：'，后面又写'但被控端的重启仍与请求 ctx 解耦'，表述重复。控制端超时已经覆盖最坏耗时，为什么仍要解耦，原因没写清楚：应说明网络中断或调用方取消时请求 ctx 仍会提前结束。",
+   "evidence": "hostinfo.md:130 '控制端对切换与申请会话的超时是 80 秒，覆盖...最坏耗时，但被控端的重启仍与请求 ctx 解耦，沿用请求 ctx 会在超时后留下停止状态的 Sunshine'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 352,
+   "description": "拨号探测、心跳、结束会话继续使用 remoteTimeout，这一点只靠代码保证（service.go:352、service.go:517、heartbeat.go:90），没有测试锁定。以后误改成 displaySwitchTimeout，测试不会报错。验收只要求现有测试通过，这条不阻塞。",
+   "evidence": "grep -rn remoteTimeout：service.go:352、service.go:517、heartbeat.go:90、peer_hostinfo.go:27 仍为 remoteTimeout；新增测试只覆盖 SwitchPeerDisplay 与 requestSession"
+  }
+ ],
+ "created_at": "2026-12-07T20:19:59Z"
+}
