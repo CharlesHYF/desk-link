@@ -110,8 +110,22 @@ describe("连接码页面提交", () => {
 		await submitCode(page, "not-an-ip", "12");
 
 		expect(fakeSource.connectByCode).not.toHaveBeenCalled();
-		expect(page.text()).toContain("请输入有效的 IPv4 地址");
+		expect(page.text()).toContain("请输入正确的 IP 地址");
 		expect(page.text()).toContain("连接码是 6 位数字");
+	});
+
+	it("IPv6 地址合法时调用真实连接动作", async () => {
+		const page = mountPage();
+
+		await submitCode(page, "fd00::1", "123456");
+
+		expect(fakeSource.connectByCode).toHaveBeenCalledTimes(1);
+		expect(fakeSource.connectByCode).toHaveBeenCalledWith({
+			address: "fd00::1",
+			method: "code",
+			credential: "123456",
+		});
+		expect(page.text()).not.toContain("请输入正确的 IP 地址");
 	});
 
 	it("连接成功后进入以 IP 为设备 ID 的串流页而不是写死的设备", async () => {
