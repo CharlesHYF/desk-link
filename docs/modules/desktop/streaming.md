@@ -63,7 +63,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 | `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果，有活动会话时按新档位重新串流 |
 | `GetDefaultPreset()` | 无 | string | 默认档位，没有保存时为 balanced |
 | `SetDefaultPreset(DefaultPresetRequest)` | `{preset}` | error | 只接受 hd、balanced、smooth，其他返回"不支持的档位" |
-| `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时调用 `SwitchPeerDisplay`，把新显示器写入会话状态，当前档位按新显示器重算且结果变化时重新串流，后续恢复原档位也按新显示器计算；没有会话时只记住该设备选中的显示器，不写入档位；没有会话时选择 `virtual-privacy` 只记住并按防窥虚拟显示器计算，有会话时选择 `virtual-privacy` 返回错误"会话中无法切换到虚拟显示器，请使用防窥开关"，不调用接口、不改会话状态、不重新串流 |
+| `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时先按目标显示器重算画质，再调用会话的 `RestreamWithSwitch`：停止 Moonlight、调用 `SwitchPeerDisplay`、用新画质重新启动，无论画质是否变化都重新串流；成功后写 `quality.json`、更新设备状态与会话状态（`DisplayID`、`Selection`），后续恢复原档位也按新显示器计算；`SwitchPeerDisplay` 失败时会话以原画质恢复，会话状态与 `quality.json` 保持旧显示器，返回"切换显示器失败"错误；没有会话时只记住该设备选中的显示器，不写入档位；没有会话时选择 `virtual-privacy` 只记住并按防窥虚拟显示器计算，有会话时选择 `virtual-privacy` 返回错误"会话中无法切换到虚拟显示器，请使用防窥开关"，不调用接口、不改会话状态、不重新串流 |
 | `RestorePreset(ctx, DeviceRequest)` | `{deviceId}` | error | 链路仍为中继返回"当前仍为中继连接"，否则以降档前的档位重新串流；没有活动会话返回"当前没有活动会话"，会话没有被降档返回"当前没有需要恢复的画质" |
 
 ### QualityOptionsResponse
@@ -164,6 +164,12 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 | 主屏刷新率与 HDR | `packages/core/display.List` 返回主屏排第一，字段见 `docs/modules/core/` 的显示器说明 |
 | Moonlight 参数 | 见 `moonlight.md` 的"串流参数" |
 | 链路类型 | `desklink.v1.LinkKind` 与 `ListPeerLinksResponse.PeerLink.device_id`，`device_id` 与 `ConnectionService` 的设备编号一致 |
+
+## 被控端自动切回主屏的恢复
+- `WatchSession` 给 `ActiveConnection` 注入退出检查钩子 `checkSessionExit`：Moonlight 自行退出时读取被控端最新信息（独立于会话 ctx，超时 3 秒，读取失败按会话结束处理并记录日志）。
+- 会话记录的 `DisplayID` 非空，且不在 `host.Displays` 中或与 `host.ActiveDisplayId` 不同，说明被控端切换了显示器：按 `ActiveDisplayId` 与会话当前档位重算画质，更新会话的 `DisplayID` 与 `Selection`，返回给连接用新画质在 5 秒期限内重新启动 Moonlight，细节见 `moonlight.md`。
+- `DisplayID` 为空（主屏、防窥）、显示器没有变化（用户关闭窗口）或 `ActiveDisplayId` 为空时钩子返回未变化，会话立即结束，不增加延迟。
+- 该恢复流程只更新会话登记，不改写 `quality.json` 里保存的显示器。
 
 ## 设计取舍
 - `GetPeerHostInfo`、`WatchPeerHostInfo`、`SwitchPeerDisplay` 属于 `ConnectionService`，`ListPeerLinks` 属于 `LocalService`，所以 `Clients` 同时持有两个客户端；每次调用都重新读取发现文件，令牌变化后无需重启，代价是每次多读一个小文件。

@@ -15,7 +15,7 @@ Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行
 ```text
 apps/desktop/internal/moonlight/moonlight.go   Options、Locate、Launcher、EnsureConfigDir、Pair
 apps/desktop/internal/moonlight/process.go     Stream（含 extraArgs）、StreamProcess（Wait、Stop）
-apps/desktop/internal/connector/connector.go   Stage、Connector、WithQuality、ActiveConnection（含 Restream）
+apps/desktop/internal/connector/connector.go   Stage、Connector、WithQuality、ActiveConnection（含 Restream、RestreamWithSwitch、退出检查）
 apps/desktop/internal/connector/failure.go     ConnectError、Reason、失败文案
 apps/desktop/cmd/desklink-connect/main.go      无界面控制端命令
 ```
@@ -152,12 +152,50 @@ Connect
 | `Wait() error` | 等待 Moonlight 退出，然后调用 `EndConnection`；返回进程退出错误与清理错误的合并结果 |
 | `Stop() error` | 终止 Moonlight，然后调用 `EndConnection`，会话结束清理；可重复调用 |
 | `Restream(ctx, selection) error` | 停止当前 Moonlight 进程，用新画质参数在同一回环地址重新启动 `stream`，不重新配对、不调用 `EndConnection`；重新串流期间 `Wait` 不返回，改为等待新进程 |
+| `RestreamWithSwitch(ctx, selection, switchFn) error` | 会话中切换被控端显示器：先停止旧 Moonlight，再执行 `switchFn`（`SwitchPeerDisplay`，被控端重启完 Sunshine 才返回），最后用 `selection` 启动新 Moonlight；整个过程 `Wait` 不返回 |
+| `SetExitChecker(checker)` | 注入退出检查钩子，`Wait` 在 Moonlight 自行退出时调用，未注入时保持直接结束 |
+| `SetReconnectPolicy(deadline, retryInterval)` | 设置被控端切换后的重连期限与重试间隔，不大于 0 取默认值（5 秒与 500 毫秒），测试用 |
 | `Selection() quality.Selection` | 当前串流使用的画质选择 |
 | `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名；显示名优先取 `ConnectDevice` 响应的设备名，没有时取 `requestedName`，二者都为空时为设备 ID |
 
 `Restream` 失败（旧进程已停止而新进程没有启动）时返回错误，`Wait` 随后返回并清理服务端会话；连接已结束（`Stop`，或 Moonlight 自行退出后 `Wait` 已清理会话）时调用返回 `ErrConnectionStopped`，不再启动新的 Moonlight；中继监视收到该错误时不发送 `quality:relay-downgraded`。`Restream` 与 `Stop` 串行执行。
 
 `EndConnection` 只调用一次，`Wait` 与 `Stop` 同时调用也不会重复。清理使用独立于调用方 ctx 的 10 秒超时，因为会话结束时调用方的 ctx 可能已经取消。
+
+### 会话中切换显示器
+被控端 `SwitchDisplay` 会先停止再启动 Sunshine，Moonlight 串流随之中断，所以切换显示器无论画质选择是否变化都必须重新拉起 Moonlight。若先调用 `SwitchPeerDisplay` 再 `Restream`，Moonlight 在被控端重启期间退出，`Wait` 会判定会话结束并调用 `EndConnection`，之后的 `Restream` 只能返回 `ErrConnectionStopped`。`RestreamWithSwitch` 在 `controlMutex` 下先置 `isRestreaming` 并创建 `restreamDone`，再停止旧进程，所以旧进程退出不会结束会话。
+
+| 情况 | 行为 |
+| --- | --- |
+| `switchFn` 成功 | 用 `selection` 启动新 Moonlight，更新 `Selection()`，返回 nil |
+| `switchFn` 失败 | 被控端已回滚原显示器，用原画质重新启动 Moonlight，返回 `switchFn` 的错误，会话不结束 |
+| 重新启动失败 | 返回错误（含 `switchFn` 错误），`Wait` 随后结束会话并调用 `EndConnection` |
+| 连接已结束 | 返回 `ErrConnectionStopped`，不执行 `switchFn` |
+
+被控端已重启完 Sunshine 时，调用方取消 ctx 也要拉起 Moonlight，所以重新启动使用 `context.WithoutCancel(ctx)`。
+
+### 被控端自动切回主屏
+被控端轮询发现串流显示器被拔掉时会自行切回主屏并重启 Sunshine，控制端没有发起任何调用。`Wait` 在 Moonlight 自行退出、没有在重新串流、也没有被 `Stop` 时，先调用 `SetExitChecker` 注入的钩子，再决定是否结束会话：
+
+```ascii
+Moonlight 退出 (非 Restream、非 Stop)
+  |
+  +-- 未注入钩子 --------------------------------------> 结束会话 (EndConnection)
+  |
+  +-- 调用钩子 (ctx 随 Stop 取消)
+        |
+        +-- 返回 false (用户关闭窗口、读取被控端失败) --> 立即结束会话，不增加延迟
+        |
+        +-- 返回 true + 新画质 (被控端串流显示器已变)
+              |
+              +-- 重连期限 5 秒内重试启动 Moonlight ----> 成功: Wait 继续等待新进程
+              +-- 期限内仍失败 ------------------------> 结束会话 (EndConnection)
+```
+
+重连期限 `defaultReconnectDeadline` 取 PRD 3.6 的 5 秒重连目标；Sunshine 仍在启动、Moonlight 在 3 秒观察期内失败时，间隔 500 毫秒重试，剩余时间不足一个间隔就停止。重连期间 `Stop` 先取消生命周期 ctx，不必等满期限；重连与 `Restream`、`Stop` 共用 `controlMutex` 串行执行，放弃重连时在释放 `controlMutex` 前标记连接已结束。钩子由 `streaming.Service.WatchSession` 注入，判定规则见 `streaming.md`。
+
+### 回环地址与被控端端口组
+`address` 是 `ConnectDevice` 返回的 `moonlight_address`，形如 `127.0.0.1:<控制端回环基准端口>`，取自控制端本机的 `LoopbackForward.PortSet.Base`（`apps/host-service/internal/connection/service.go:253`）。被控端重启 Sunshine 可能换端口组，但被控端把 tailnet 标准端口转发到本机实际端口（`packages/core/ports/host_forward.go` 的 `BuildHostRoutes`），并在重启后重建转发（见 `docs/modules/host-service/hostinfo.md` 第 5 条）。控制端地址不含被控端端口，所以重新启动 Moonlight 复用同一 `address`，不需要重新读取。
 
 ## 失败文案
 ### 功能描述

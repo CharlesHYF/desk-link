@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -28,6 +29,9 @@ import (
 
 // optionsEventName 是被控端变化后推送画质可选项的事件名。
 const optionsEventName = "quality:options"
+
+// exitCheckTimeout 是 Moonlight 退出后读取被控端最新信息的时长上限，重连期限本身只有 5 秒。
+const exitCheckTimeout = 3 * time.Second
 
 // ErrLocalServiceUnavailable 表示读不到发现文件或连不上本机 desk-link 服务。
 var ErrLocalServiceUnavailable = errors.New("无法连接本机 DeskLink 服务")
@@ -539,7 +543,7 @@ func (service *Service) SetDefaultPreset(request DefaultPresetRequest) error {
 }
 
 // SwitchDisplay 切换串流显示器并按新显示器重新计算。
-// 有活动会话时经 SwitchPeerDisplay 通知被控端，没有会话时只记住该设备选中的显示器。
+// 有活动会话时经 SwitchPeerDisplay 通知被控端，无论画质选择是否变化都重新串流，没有会话时只记住该设备选中的显示器。
 // 会话中选择虚拟显示器返回错误，防窥由被控端防窥开关负责。
 func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplayRequest) (QualityOptionsResponse, error) {
 	if request.DeviceID == "" {
@@ -547,27 +551,22 @@ func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplay
 	}
 
 	isVirtual := request.DisplayID == virtualDisplayID
-	_, hasSession := service.sessions.Get(request.DeviceID)
+	state, hasSession := service.sessions.Get(request.DeviceID)
 
 	if hasSession && isVirtual {
 		return QualityOptionsResponse{}, ErrPrivacyDisplayInSession
 	}
 
+	nextSelection := state.Selection
+
 	if hasSession {
-		clients, err := service.clients()
+		selection, err := service.switchSessionDisplay(ctx, state, request)
 
 		if err != nil {
 			return QualityOptionsResponse{}, err
 		}
 
-		_, err = clients.Peer.SwitchPeerDisplay(ctx, connect.NewRequest(&desklinkv1.SwitchPeerDisplayRequest{
-			DeviceId:  request.DeviceID,
-			DisplayId: request.DisplayID,
-		}))
-
-		if err != nil {
-			return QualityOptionsResponse{}, convertRPCError("切换显示器", err)
-		}
+		nextSelection = selection
 	}
 
 	if err := service.store.SetDeviceDisplay(request.DeviceID, request.DisplayID); err != nil {
@@ -581,14 +580,77 @@ func (service *Service) SwitchDisplay(ctx context.Context, request SwitchDisplay
 		return QualityOptionsResponse{}, err
 	}
 
-	service.applyDisplayToSession(ctx, host, request.DeviceID, displayID, isPrivacyMode)
+	if hasSession {
+		service.applyDisplayToSession(request.DeviceID, displayID, isPrivacyMode, nextSelection)
+	}
 
 	return service.buildResponse(ctx, request.DeviceID, host, displayID, isPrivacyMode)
 }
 
-// applyDisplayToSession 把新显示器写入活动会话，并按新显示器重算当前档位，结果与当前不同时重新串流。
-// 重新串流失败只记录日志，显示器已经切换，会话仍保留旧参数。
-func (service *Service) applyDisplayToSession(ctx context.Context, host *desklinkv1.HostInfo, deviceID string, displayID string, isPrivacyMode bool) {
+// switchSessionDisplay 在活动会话中切换被控端显示器并按新显示器重新串流，返回切换后的画质选择。
+// 先按目标显示器算出新选择，再由会话在停止 Moonlight 后调用 SwitchPeerDisplay，成功后用新选择重新串流，失败时用原选择恢复。
+func (service *Service) switchSessionDisplay(ctx context.Context, state SessionState, request SwitchDisplayRequest) (quality.Selection, error) {
+	clients, err := service.clients()
+
+	if err != nil {
+		return quality.Selection{}, err
+	}
+
+	var switchError error
+
+	switchFn := func(switchCtx context.Context) error {
+		_, err := clients.Peer.SwitchPeerDisplay(switchCtx, connect.NewRequest(&desklinkv1.SwitchPeerDisplayRequest{
+			DeviceId:  request.DeviceID,
+			DisplayId: request.DisplayID,
+		}))
+
+		if err != nil {
+			switchError = convertRPCError("切换显示器", err)
+		}
+
+		return switchError
+	}
+
+	if state.Session == nil {
+		return state.Selection, switchFn(ctx)
+	}
+
+	host, err := service.resolver.GetHostInfo(ctx, request.DeviceID)
+
+	if err != nil {
+		return quality.Selection{}, err
+	}
+
+	kind, err := service.resolver.GetLinkKind(ctx, request.DeviceID)
+
+	if err != nil {
+		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", request.DeviceID, "error", err)
+	}
+
+	result, err := service.resolver.ResolveWithHost(ctx, host, ResolveParams{
+		DeviceID:  request.DeviceID,
+		DisplayID: request.DisplayID,
+		Selection: state.Selection,
+		IsRelay:   err == nil && IsRelayKind(kind),
+	})
+
+	if err != nil {
+		return quality.Selection{}, err
+	}
+
+	if err := state.Session.RestreamWithSwitch(ctx, result.Options.Selection, switchFn); err != nil {
+		if switchError != nil {
+			return quality.Selection{}, switchError
+		}
+
+		return quality.Selection{}, fmt.Errorf("切换显示器后重新串流失败: %w", err)
+	}
+
+	return result.Options.Selection, nil
+}
+
+// applyDisplayToSession 切换成功后把新显示器与实际使用的画质选择写入活动会话。
+func (service *Service) applyDisplayToSession(deviceID string, displayID string, isPrivacyMode bool, selection quality.Selection) {
 	state, hasSession := service.sessions.Get(deviceID)
 
 	if !hasSession {
@@ -597,43 +659,7 @@ func (service *Service) applyDisplayToSession(ctx context.Context, host *desklin
 
 	state.DisplayID = displayID
 	state.IsPrivacyMode = isPrivacyMode
-	service.sessions.Set(deviceID, state)
-
-	if state.Session == nil || state.Selection.Preset == "" {
-		return
-	}
-
-	kind, err := service.resolver.GetLinkKind(ctx, deviceID)
-
-	if err != nil {
-		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", deviceID, "error", err)
-	}
-
-	result, err := service.resolver.ResolveWithHost(ctx, host, ResolveParams{
-		DeviceID:      deviceID,
-		DisplayID:     displayID,
-		IsPrivacyMode: isPrivacyMode,
-		Selection:     state.Selection,
-		IsRelay:       err == nil && IsRelayKind(kind),
-	})
-
-	if err != nil {
-		service.logger.Warn("按新显示器重算画质失败", "deviceId", deviceID, "error", err)
-
-		return
-	}
-
-	if result.Options.Selection == state.Selection {
-		return
-	}
-
-	if err := state.Session.Restream(ctx, result.Options.Selection); err != nil {
-		service.logger.Warn("切换显示器后重新串流失败", "deviceId", deviceID, "error", err)
-
-		return
-	}
-
-	state.Selection = result.Options.Selection
+	state.Selection = selection
 	service.sessions.Set(deviceID, state)
 }
 
@@ -698,6 +724,10 @@ func (service *Service) WatchSession(ctx context.Context, deviceID string, sessi
 
 	if session != nil {
 		watched = session
+
+		session.SetExitChecker(func(checkCtx context.Context) (quality.Selection, bool) {
+			return service.checkSessionExit(checkCtx, deviceID)
+		})
 	}
 
 	if service.relay == nil {
@@ -723,6 +753,69 @@ func (service *Service) WatchSession(ctx context.Context, deviceID string, sessi
 		Requested:     plan.Requested,
 		IsRelay:       plan.IsRelay,
 	})
+}
+
+// checkSessionExit 在 Moonlight 自行退出时读取被控端最新信息，判断是否由被控端切换显示器引起。
+// 被控端串流显示器与会话记录不同时，按新显示器重算画质并更新会话，返回 true 让连接重新启动 Moonlight。
+func (service *Service) checkSessionExit(ctx context.Context, deviceID string) (quality.Selection, bool) {
+	state, hasSession := service.sessions.Get(deviceID)
+
+	if !hasSession || state.DisplayID == "" {
+		return quality.Selection{}, false
+	}
+
+	checkCtx, cancel := context.WithTimeout(ctx, exitCheckTimeout)
+	defer cancel()
+
+	host, err := service.resolver.GetHostInfo(checkCtx, deviceID)
+
+	if err != nil {
+		service.logger.Warn("Moonlight 退出后读取被控端信息失败，按会话结束处理", "deviceId", deviceID, "error", err)
+
+		return quality.Selection{}, false
+	}
+
+	activeDisplayID := host.GetActiveDisplayId()
+
+	if activeDisplayID == "" || (activeDisplayID == state.DisplayID && hasHostDisplay(host, state.DisplayID)) {
+		return quality.Selection{}, false
+	}
+
+	kind, err := service.resolver.GetLinkKind(checkCtx, deviceID)
+
+	if err != nil {
+		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", deviceID, "error", err)
+	}
+
+	result, err := service.resolver.ResolveWithHost(checkCtx, host, ResolveParams{
+		DeviceID:      deviceID,
+		DisplayID:     activeDisplayID,
+		IsPrivacyMode: state.IsPrivacyMode,
+		Selection:     state.Selection,
+		IsRelay:       err == nil && IsRelayKind(kind),
+	})
+
+	if err != nil {
+		service.logger.Warn("被控端切换显示器后重算画质失败，按会话结束处理", "deviceId", deviceID, "error", err)
+
+		return quality.Selection{}, false
+	}
+
+	service.logger.Info("被控端切换了串流显示器，重新启动 Moonlight", "deviceId", deviceID, "from", state.DisplayID, "to", activeDisplayID)
+	service.applyDisplayToSession(deviceID, activeDisplayID, state.IsPrivacyMode, result.Options.Selection)
+
+	return result.Options.Selection, true
+}
+
+// hasHostDisplay 判断被控端显示器列表里是否有该编号。
+func hasHostDisplay(host *desklinkv1.HostInfo, displayID string) bool {
+	for _, display := range host.GetDisplays() {
+		if display.GetId() == displayID {
+			return true
+		}
+	}
+
+	return false
 }
 
 // RestorePreset 把因中继降档的会话恢复为原档位，链路仍为中继时返回错误。
