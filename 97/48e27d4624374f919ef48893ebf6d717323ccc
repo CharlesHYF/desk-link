@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "9748e27d4624374f919ef48893ebf6d717323ccc",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:2cfa238b-5f89-4091-adb3-241bcaeff578",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:9748e27d4624",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f4ae004100c372468acf47bfa2cda80eee566856c577eb57773db2ae09fa7969",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1804744874/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..9748e27d4624374f919ef48893ebf6d717323ccc",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d06d3271716fc55941f00d9ea25cce100df7ebe27d5f0e20fd29f49f788cba82",
+   "output_tail": " apps/desktop/internal/deskservice/connect.go       |   2 +-\n apps/desktop/internal/deskservice/connect_test.go  |  52 ++++++++\n apps/host-service/internal/connection/direct.go    |  16 ++-\n .../internal/connection/direct_test.go             | 132 ++++++++++++++++++++-\n docs/modules/desktop/quality.md                    |   2 +\n docs/modules/host-service/connection.md            |   5 +-\n docs/modules/proto/connection-api.md               |   3 +-\n 9 files changed, 258 insertions(+), 17 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/s12_ci.log 2>&1; echo exit=$?; tail -40 /tmp/s12_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e417b9fbe7722b435b812bd8c5372dcb51368695baa7b6dbe47abc0c129db9a5",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3842719246/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "mkdir -p /tmp/s12_probe && git archive 906720c5cc14344d1c830d3a13aa8cadcd9acfd6 | tar -x -C /tmp/s12_probe && git show 9748e27d:apps/host-service/internal/connection/direct_test.go > /tmp/s12_probe/apps/host-service/internal/connection/direct_test.go && printf '\\nvar codeConfirmTimeout = codeRequestTimeout\\n' >> /tmp/s12_probe/apps/host-service/internal/connection/direct_test.go && cd /tmp/s12_probe/apps/host-service && go test ./internal/connection/ -run 'TestConnectByCode' 2>&1 | grep -E '^(--- FAIL|--- PASS|ok|FAIL)' | head -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify > /tmp/s12_verify.log 2>&1; echo exit=$?; grep -v \"ld: warning\" /tmp/s12_verify.log | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "280497e5a1fdb93a3143fb09644397a880ceae51e041c5ff7cb579385634e65b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.6% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/host-service/regression/",
+   "line": 0,
+   "description": "一条验收点没有满足，也违反 AGENTS.md 第 8 节 Bug 修复闸门：test_cases/host-service/regression/ 下没有为本次修复写用例说明。提交里没有改动 test_cases/ 下的任何文件，作者只把回归用例清单写进了 docs/modules/host-service/connection.md 末尾。允许范围明确包含 test_cases/host-service/regression/ 目录，把它当作无法写入的理由不成立。",
+   "evidence": "git diff --stat 906720c..9748e27 只列出 9 个文件，没有 test_cases/ 下的文件；ls test_cases/host-service/regression/ 里没有连接码直连、显示器或画质相关的新文件（只有之前已有的 display_switch_timeout_test_cases.md）；提交信息原文：'test_cases/host-service/regression/ 的用例说明文件因子任务文件范围按 fnmatch 匹配无法覆盖该目录下的文件而移除，回归用例清单并入 connection.md'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 297,
+   "description": "TestConnectByCodeWaitsForConfirmWindowPlusDisplaySwitch 在修复前只会因为 codeConfirmTimeout 未定义而编译失败，不会因为超时失败。原来的 40 秒超时远大于测试里 400ms 的阻塞，用修复前的实现跑这条用例照样通过。真正能复现超时问题的是 TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch。验收点写的是 Waits 用例修复前要因超时失败，这一点没有严格满足；不过这条用例能拦住只用确认窗口、不加切换上限的错误实现。",
+   "evidence": "探测：把修复前（906720c）的源码复制到 /tmp/s12_probe，放入新的 direct_test.go，再补一行 var codeConfirmTimeout = codeRequestTimeout 让它能编译，然后执行 go test -run TestConnectByCode。Forwards、DefaultTimeout、PassesThroughInvalidArgument 三条 FAIL，Waits 没有出现在 FAIL 列表里"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 26,
+   "description": "子任务说明要求用具名常量，实现把原来的 const codeRequestTimeout 改成了可变的包级变量 var codeConfirmTimeout，方便测试里缩短时长。测试会改写包级状态，这些用例不能并行跑。可以改成 Service 的字段（参照 displaySwitchTimeout 的做法），常量只负责提供默认值。",
+   "evidence": "direct.go:25-26：var codeConfirmTimeout = 40 * time.Second；direct_test.go 的 Waits 和 TimesOut 两条用例直接改写这个全局变量"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 352,
+   "description": "TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch 在假被控端的 handler 里调用了 require.True。handler 跑在 httptest 服务端的 goroutine 里，在非测试 goroutine 里调用 t.FailNow 不符合 testing 包的约定。断言失败时会出现 panic，或者错误信息不清楚。",
+   "evidence": "direct_test.go：setRequestFunc 回调里有 require.True(t, hasDeadline)"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/unit/connection_test_cases.md",
+   "line": 0,
+   "description": "connection.md 写明单元用例清单在 test_cases/host-service/unit/connection_test_cases.md，但这次新增的 6 条 direct_test 用例和 connector、deskservice 各 2 条用例都没有登记到用例文档里。",
+   "evidence": "grep 'ConnectByCode|直连' test_cases/host-service/unit/connection_test_cases.md 没有本次新增的用例"
+  }
+ ],
+ "created_at": "2026-12-07T23:11:24Z"
+}
