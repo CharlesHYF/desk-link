@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R7-1",
+ "verified_sha": "e7e78b4dd69bb1df71e0a251a827239079a2478a",
+ "base_sha": "23dd042675c9ebd1c324fe9720f22ebb377c56c3",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:866e201b-24b3-47b7-b56d-793db7d848a7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R7-1:e7e78b4dd69b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "397e2cc8f8ebfc73ac804baf8cb05e1c7d5487edef3bb7f562db2315a3a8a6ec",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2930141606/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 23dd042675c9ebd1c324fe9720f22ebb377c56c3..e7e78b4dd69bb1df71e0a251a827239079a2478a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c80981e244c8adf5a6b8da1363f4302998b681fb355d7927395e9bb4683bb82a",
+   "output_tail": "+| DS-17 | 串流页首次加载选项，`selectedDisplayId` 由默认显示器变为真实显示器 | 不提示 | 同文件的\"首次加载选项时由默认显示器变为真实显示器不提示\" |\n+| DS-18 | 用户经显示器面板切换显示器 | 只提示\"已切换到 副显示器，画质选项已更新\"一条，不提示被控端显示器已断开 | 同文件的\"用户经 changeMonitor 切换显示器只提示已切换一条，不提示被控端显示器已断开\" |\n \n ## 复现测试先失败的记录\n - DS-01 在修复前失败：`\"[]\" should have 1 item(s), but has 0`，即选择不变时没有重新串流。\n - DS-02 在修复前失败：`expected: 1, actual: 0`，即 `switchFn` 没有经会话执行。\n - DS-03 至 DS-15 依赖新增方法 `RestreamWithSwitch`、`SetExitChecker`、`checkSessionExit`，修复前无法编译。\n+- DS-16 在修复前失败：`expected \"spy\" to be called 1 times, but got 0 times`，即自动切换显示器时没有任何提示。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/r7-1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/r7-1-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make verify > /tmp/r7-1-verify.log 2>&1; echo \"exit=$?\"; tail -5 /tmp/r7-1-verify.log; cd apps/desktop/frontend && npx vitest run tests/views/stream.test.ts 2>&1 | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "09464f7b8fb6187860560e68e94757a51537dd8507ac8cfb1468400dcf07e772",
+   "output_tail": "\n ✓ tests/views/stream.test.ts (16 tests) 130ms\n\n Test Files  1 passed (1)\n      Tests  16 passed (16)\n   Start at  05:36:53\n   Duration  1.84s (transform 1.12s, setup 4ms, collect 1.44s, tests 130ms, environment 116ms, prepare 24ms)\n"
+  },
+  {
+   "cmd": "uvx --from pytest pytest verify_probe/test_probe_verify.py -v -p no:cacheprovider 2>&1 | tail -15; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git status --short --ignored | head; git diff --stat HEAD; git diff --name-only 23dd042675c9ebd1c324fe9720f22ebb377c56c3..e7e78b4dd69bb1df71e0a251a827239079a2478a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aaa5f614c7a421bee5c0c957f4253ba214702d52e4b9f04594459e68d40cca94",
+   "output_tail": "!! apps/desktop/frontend/dist/\n!! apps/desktop/frontend/node_modules/\n!! verify_probe/\napps/desktop/frontend/src/views/Stream/index.vue\napps/desktop/frontend/tests/views/stream.test.ts\ndocs/modules/desktop/overview.md\ndocs/modules/host-service/hostinfo.md\ntest_cases/desktop/regression/session_display_switch_reconnect_test_cases.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/stream.test.ts",
+   "line": 420,
+   "description": "新增的 3 个用例覆盖了自动切换会提示、首次加载不提示、用户主动切换不重复提示这三种情况。另外两条不提示条件没有用例：变化前后任一为虚拟防窥显示器 virtual-privacy 时不提示，以及 changeMonitor 切换失败后 isSwitchingMonitor 在 finally 中复位。以后如果删掉 isVirtualDisplay 判断或 finally，现有测试都发现不了。",
+   "evidence": "已用变异探测确认：删掉 isSwitchingMonitor 判断后，用户切换用例会失败；删掉 DEFAULT_DISPLAY 判断后，首次加载用例会失败（test_user_switch_case_detects_missing_guard、test_first_load_case_detects_missing_default_guard 均通过）。stream.test.ts 中没有出现 virtual-privacy，也没有 switchDisplay 失败的用例。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Stream/index.vue",
+   "line": 568,
+   "description": "按 id 查找显示器名的 for 循环找到匹配项后没有 break，会继续遍历完整个列表。如果 id 重复，最后一个匹配项会生效。这不影响正确性，只是与“查找”的语义不完全一致。",
+   "evidence": "index.vue:568-572 的循环体里只有赋值，没有 break。"
+  },
+  {
+   "severity": "minor",
+   "file": "verify_probe/test_probe_review.py",
+   "line": 0,
+   "description": "验收点里提到的探测 verify_probe/test_probe_review.py::test_host_auto_switch_has_ui_prompt 在本检出中不存在（verify_probe 目录原本也不存在），没法按原名运行。改用自建的等价探测 test_watch_callback_has_toast 做核验：截取 watch 回调源码，断言其中有 toast.info 和对应文案。该探测已通过。",
+   "evidence": "ls verify_probe 的输出为 \"No such file or directory\"。uvx pytest verify_probe/test_probe_verify.py 的结果为 6 passed。"
+  }
+ ],
+ "created_at": "2026-12-07T21:36:55Z"
+}
