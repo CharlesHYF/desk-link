@@ -186,3 +186,16 @@
 - 老版本控制端（明文）无法再连新版本被控端的局域网接口，两端须同时升级。
 **待项目负责人确认**：是否进一步限制固定密码只能经 tailnet 使用；确认前固定密码允许直连，但必须先通过指纹核对。
 **放弃的方案**：首次使用信任（TOFU）仅记录在进程内，重启后重新信任，主动中间人可在重启后冒充被控端，不满足安全边界；PAKE 握手需要引入第三方库并改两端协议，当前指纹核对已能覆盖同一威胁。
+
+## 28. Windows 构建改用自托管 runner（2026-12-07）
+**选择**：
+- `.github/workflows/verify.yml` 的 build job 中，Windows 项运行在标签为 `self-hosted`、`desklink-win` 的自托管 runner 上，macOS 仍用 GitHub 托管机器。
+- 自托管 runner 的 Windows 服务必须以管理员或 LocalSystem 身份运行，不得使用默认的 NETWORK SERVICE。
+- `verify.yml` 的 runner 表达式把来自 fork 的 PR 路由到 GitHub 托管的 `windows-latest`，这只是对善意 fork PR 的分流，不是安全边界：`pull_request` 事件使用 PR 合并提交里的 workflow 文件，恶意 PR 可以删掉该判断或直接写 `runs-on: [self-hosted, desklink-win]`，在自托管机器上以管理员或 LocalSystem 身份执行任意代码。
+- 自托管 runner 真正的防护来自仓库与 runner 设置，满足其中至少一项才允许启用：仓库保持私有仓库；或 Actions 设置为 Require approval for all outside collaborators；或把 runner 放入 runner 组，并限制该组只能被指定仓库与指定 workflow 使用。
+- build job 设置 `DESKLINK_REQUIRE_ELEVATED=1`，并在检出前按进程完整性级别（High 或 System）核验提权，未提权时直接失败。
+**理由**：GitHub 托管 Windows 机器上的失败只在合并阶段暴露，每次失败都会给仓库主人发通知邮件；自托管 runner 让 Windows 下的 vet、测试与编译在合并前真实运行。`winsys` 测试要创建服务、添加防火墙规则并写入 HKLM，都需要管理员权限。
+**待项目负责人确认**：合并前确认仓库可见性（公开或私有）与上述设置已生效；仓库为公开且没有启用任一项防护时，不得在其上注册自托管 runner。确认结果记入本条。
+**确认记录**：未确认（记录日期 2026-12-07）。项目负责人尚未确认仓库可见性与防护设置，确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队。负责人确认后在此处写明确认人、确认日期、仓库可见性与已生效的防护项，再注册 runner 并合并。
+**影响**：runner 虚拟机离线时 Windows 构建会一直排队；修改 runner 服务账户后须重启服务并重跑失败的构建；细则见 `docs/modules/core/ciworkflow.md`。
+**放弃的方案**：沿用 `windows-latest` 加失败后修复，问题仍要等远端 CI 才发现；对所有 PR 都用自托管 runner，且不限制谁能触发 workflow，会让 fork 的 PR 在仓库主人的机器上执行代码；只靠 YAML 里的 fork 判断做隔离同样不可靠，因为该判断随 PR 一起被修改。
