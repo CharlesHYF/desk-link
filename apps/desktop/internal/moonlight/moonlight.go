@@ -1,6 +1,6 @@
 // 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
 package moonlight
@@ -38,10 +38,18 @@ const macOSBinaryPath = "/Applications/Moonlight.app/Contents/MacOS/Moonlight"
 // windowsBinaryRelativePath 是 Windows 上 Moonlight 相对 ProgramFiles 的默认安装位置。
 const windowsBinaryRelativePath = `Moonlight Game Streaming\Moonlight.exe`
 
+// windowsBundledDirName 与 windowsBundledBinaryName 组成安装器放在 desklink.exe 同级的内置位置 moonlight\Moonlight.exe。
+const windowsBundledDirName = "moonlight"
+
+const windowsBundledBinaryName = "Moonlight.exe"
+
+// macOSBundledRelativePath 是 Moonlight.app 相对 DeskLink.app 的 Contents 目录的内置位置。
+const macOSBundledRelativePath = "Resources/Moonlight.app/Contents/MacOS/Moonlight"
+
 // maxOutputBytes 是保留的 Moonlight 输出长度，用于拼进错误信息。
 const maxOutputBytes = 512
 
-// ErrMoonlightNotFound 表示环境变量与默认位置都没有找到 Moonlight 可执行文件。
+// ErrMoonlightNotFound 表示环境变量、内置位置与系统安装位置都没有找到 Moonlight 可执行文件。
 var ErrMoonlightNotFound = errors.New("未找到 Moonlight 可执行文件")
 
 // ErrStreamLaunchFailed 表示 Moonlight 进程无法启动，或启动后很快以非零状态退出。
@@ -65,7 +73,7 @@ type Launcher struct {
 	stopGrace   time.Duration
 }
 
-// Locate 按环境变量与平台默认位置查找 Moonlight，并给出 DeskLink 独立配置目录。
+// Locate 按环境变量、内置位置与平台默认位置查找 Moonlight，并给出 DeskLink 独立配置目录。
 func Locate() (Options, error) {
 	binaryPath, err := locateBinary()
 
@@ -85,39 +93,82 @@ func Locate() (Options, error) {
 	}, nil
 }
 
-// locateBinary 返回 Moonlight 可执行文件路径，环境变量优先，其次平台默认位置。
+// locateBinary 返回 Moonlight 可执行文件路径，依次查找环境变量、内置位置与系统安装位置。
 func locateBinary() (string, error) {
-	return locateBinaryIn(runtime.GOOS, os.Getenv, isExistingFile)
+	executablePath, err := os.Executable()
+
+	if err != nil {
+		executablePath = ""
+	}
+
+	return locateBinaryIn(runtime.GOOS, executablePath, os.Getenv, isExistingFile)
 }
 
-// locateBinaryIn 按系统名、环境变量读取函数与文件存在检查函数查找 Moonlight。
-func locateBinaryIn(goos string, getenv func(string) string, isExisting func(string) bool) (string, error) {
+// locateBinaryIn 按系统名、当前程序路径、环境变量读取函数与文件存在检查函数查找 Moonlight。
+// 当前程序路径为空时跳过内置位置；找不到时错误信息列出全部已检查的路径。
+func locateBinaryIn(goos string, executablePath string, getenv func(string) string, isExisting func(string) bool) (string, error) {
 	if override := getenv(BinaryEnv); override != "" {
 		return override, nil
 	}
 
-	var candidate string
+	var candidates []string
+	var skippedReasons []string
+
+	bundledPath := bundledBinaryPath(goos, executablePath)
+
+	if bundledPath != "" {
+		candidates = append(candidates, bundledPath)
+	}
 
 	switch goos {
 	case "darwin":
-		candidate = macOSBinaryPath
+		candidates = append(candidates, macOSBinaryPath)
 	case "windows":
 		programFiles := getenv("ProgramFiles")
 
 		if programFiles == "" {
-			return "", fmt.Errorf("环境变量 ProgramFiles 为空: %w", ErrMoonlightNotFound)
+			skippedReasons = append(skippedReasons, "环境变量 ProgramFiles 为空，已跳过系统安装位置")
+		} else {
+			candidates = append(candidates, filepath.Join(programFiles, windowsBinaryRelativePath))
+		}
+	default:
+		skippedReasons = append(skippedReasons, "当前系统没有默认位置")
+	}
+
+	for _, candidate := range candidates {
+		if isExisting(candidate) {
+			return candidate, nil
+		}
+	}
+
+	details := append([]string{}, candidates...)
+	details = append(details, skippedReasons...)
+
+	return "", fmt.Errorf("%w: 已检查 %s", ErrMoonlightNotFound, strings.Join(details, "; "))
+}
+
+// bundledBinaryPath 返回随 DeskLink 一起安装的 Moonlight 路径，当前程序不在受支持的布局内时返回空串。
+func bundledBinaryPath(goos string, executablePath string) string {
+	if executablePath == "" {
+		return ""
+	}
+
+	switch goos {
+	case "windows":
+		return filepath.Join(filepath.Dir(executablePath), windowsBundledDirName, windowsBundledBinaryName)
+	case "darwin":
+		macOSDir := filepath.Dir(executablePath)
+		contentsDir := filepath.Dir(macOSDir)
+		appDir := filepath.Dir(contentsDir)
+
+		if filepath.Base(macOSDir) != "MacOS" || filepath.Base(contentsDir) != "Contents" || filepath.Ext(appDir) != ".app" {
+			return ""
 		}
 
-		candidate = filepath.Join(programFiles, windowsBinaryRelativePath)
+		return filepath.Join(contentsDir, macOSBundledRelativePath)
 	default:
-		return "", fmt.Errorf("当前系统没有默认位置: %w", ErrMoonlightNotFound)
+		return ""
 	}
-
-	if !isExisting(candidate) {
-		return "", fmt.Errorf("%s 不存在: %w", candidate, ErrMoonlightNotFound)
-	}
-
-	return candidate, nil
 }
 
 // isExistingFile 检查路径是否存在。

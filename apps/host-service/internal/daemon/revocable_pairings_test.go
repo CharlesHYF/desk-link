@@ -1,6 +1,6 @@
 // 待取消配对记录与服务重启、关停时清理残留连接码配对的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -53,6 +54,35 @@ func TestRevocablePairingStorePersistsAcrossReload(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Len(t, entries, 1, "原子写入后不留临时文件")
+}
+
+func TestRevocablePairingStoreSavesWhileFileIsBeingRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), RevocablePairingsFileName)
+	store := newRevocablePairingStore(newDiscardLogger(), path)
+	require.NoError(t, store.Add("uuid-seed"))
+
+	var isReading atomic.Bool
+	isReading.Store(true)
+	readerDone := make(chan struct{})
+
+	// Windows 上读取方打开记录文件期间改名覆盖会被拒绝，并发读取用来复现这种冲突
+	go func() {
+		defer close(readerDone)
+
+		for isReading.Load() {
+			_, _ = os.ReadFile(path)
+		}
+	}()
+
+	for index := 0; index < 200; index++ {
+		assert.NoError(t, store.Add("uuid-reading"), "读取方打开文件时添加记录仍要保存成功")
+		assert.NoError(t, store.Remove("uuid-reading"), "读取方打开文件时删除记录仍要保存成功")
+	}
+
+	isReading.Store(false)
+	<-readerDone
+
+	assert.Equal(t, []string{"uuid-seed"}, readStoredRevocations(t, path), "并发读取结束后文件内容与内存记录一致")
 }
 
 func TestRevocablePairingStoreWithoutPathKeepsMemoryOnly(t *testing.T) {

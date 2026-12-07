@@ -502,8 +502,9 @@ func (stream *hostStream) openLANForwarding(actualSet ports.PortSet) (io.Closer,
 // createInstance 按选项创建 Sunshine 实例，Options 提供了创建函数时用它。
 func (stream *hostStream) createInstance() (SunshineInstance, error) {
 	sunshineOptions := sunshine.Options{
-		BinaryPath: stream.options.SunshineBinaryPath,
-		ConfigDir:  stream.options.SunshineConfigDir,
+		BinaryPath:     stream.options.SunshineBinaryPath,
+		ConfigDir:      stream.options.SunshineConfigDir,
+		ServiceControl: stream.options.SunshineServiceControl,
 	}
 
 	if stream.options.NewSunshine != nil {

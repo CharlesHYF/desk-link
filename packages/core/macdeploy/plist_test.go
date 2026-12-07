@@ -11,6 +11,9 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -22,6 +25,7 @@ import (
 type plistValue struct {
 	Text    string
 	IsTrue  bool
+	IsFalse bool
 	Strings []string
 }
 
@@ -64,6 +68,8 @@ func parsePlistDict(t *testing.T, content []byte) map[string]plistValue {
 			entries[currentKey] = plistValue{Text: text}
 		case "true":
 			entries[currentKey] = plistValue{IsTrue: true}
+		case "false":
+			entries[currentKey] = plistValue{IsFalse: true}
 		case "array":
 			var array struct {
 				Strings []string `xml:"string"`
@@ -106,11 +112,11 @@ func TestBuildSunshinePlist(t *testing.T) {
 
 	assert.Equal(t, SunshineLabel, entries["Label"].Text)
 	assert.Equal(t, []string{
-		"/Library/Application Support/DeskLink/bin/sunshine",
+		"/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS/" + SunshineExecutableName,
 		"/Library/Application Support/DeskLink/sunshine/sunshine.conf",
 	}, entries["ProgramArguments"].Strings)
-	assert.True(t, entries["RunAtLoad"].IsTrue)
-	assert.True(t, entries["KeepAlive"].IsTrue)
+	assert.True(t, entries["RunAtLoad"].IsFalse)
+	assert.True(t, entries["KeepAlive"].IsFalse)
 	assert.Equal(t, "/Library/Application Support/DeskLink/sunshine", entries["WorkingDirectory"].Text)
 	assert.Equal(t, "/Library/Logs/DeskLink/sunshine.log", entries["StandardOutPath"].Text)
 	assert.Equal(t, "/Library/Logs/DeskLink/sunshine.log", entries["StandardErrorPath"].Text)
@@ -130,14 +136,44 @@ func TestBuildPlistOmitsTestRootPrefix(t *testing.T) {
 	assert.NotContains(t, string(corePlist), root)
 	assert.NotContains(t, string(sunshinePlist), root)
 	assert.Contains(t, string(corePlist), "/Library/PrivilegedHelperTools/com.desklink.core")
-	assert.Contains(t, string(sunshinePlist), "/Library/Application Support/DeskLink/bin/sunshine")
+	assert.Contains(t, string(sunshinePlist), "/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS/"+SunshineExecutableName)
+}
+
+func TestBuildPlistPassesPlutilLint(t *testing.T) {
+	plutilPath, err := exec.LookPath("plutil")
+	if err != nil {
+		t.Skip("当前系统没有 plutil")
+	}
+
+	layout, err := NewLayout("")
+	require.NoError(t, err)
+
+	corePlist, err := BuildCorePlist(layout)
+	require.NoError(t, err)
+
+	sunshinePlist, err := BuildSunshinePlist(layout)
+	require.NoError(t, err)
+
+	plists := map[string][]byte{
+		"core.plist":     corePlist,
+		"sunshine.plist": sunshinePlist,
+	}
+
+	for name, content := range plists {
+		plistFile := filepath.Join(t.TempDir(), name)
+		require.NoError(t, os.WriteFile(plistFile, content, 0o600))
+
+		output, lintErr := exec.Command(plutilPath, "-lint", plistFile).CombinedOutput()
+
+		require.NoError(t, lintErr, string(output))
+	}
 }
 
 func TestWriteDaemonEntriesEscapesSpecialCharacters(t *testing.T) {
 	var buffer bytes.Buffer
 	buffer.WriteString(plistHeader)
 
-	err := writeDaemonEntries(&buffer, "a&b", []string{"/Library/R&D <x>/bin", "run"}, "/Library/R&D", "/Library/Logs/R&D/core.log")
+	err := writeDaemonEntries(&buffer, "a&b", []string{"/Library/R&D <x>/bin", "run"}, "/Library/R&D", "/Library/Logs/R&D/core.log", true)
 	require.NoError(t, err)
 
 	buffer.WriteString(plistFooter)

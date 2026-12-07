@@ -194,10 +194,17 @@ func TestServiceLifecycleCreateUpdateDelete(t *testing.T) {
 	status, err := services.Query(testServiceName)
 	require.NoError(t, err)
 	assert.Equal(t, ServiceStateStopped, status.State)
+	assert.Equal(t, ServiceStartAutomatic, status.StartType)
 	assert.True(t, strings.EqualFold(binaryPath, status.BinaryPath), status.BinaryPath)
 
 	spec.DisplayName = "DeskLink Winsys Test Updated"
+	spec.StartType = ServiceStartManual
 	require.NoError(t, services.UpdateConfig(spec))
+
+	status, err = services.Query(testServiceName)
+	require.NoError(t, err)
+	assert.Equal(t, ServiceStartManual, status.StartType)
+
 	require.NoError(t, services.Stop(ctx, testServiceName))
 	require.NoError(t, services.Delete(ctx, testServiceName))
 

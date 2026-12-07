@@ -119,6 +119,7 @@
 | Options.StartTimeout | time.Duration | 否 | 默认 30 秒 | 等待健康检查通过的上限 |
 | Options.StopTimeout | time.Duration | 否 | 默认 10 秒 | 等待进程退出的上限，超时强制结束 |
 | Options.IsPortSetFree | func(ports.PortSet) bool | 否 | 默认 `IsPortSetFree` | 端口探测，测试时注入 |
+| Options.ServiceControl | ServiceControl | 否 | nil 为子进程模式，非 nil 为服务模式 | 见下文"服务模式" |
 
 ### 业务流程
 ```ascii
@@ -153,6 +154,58 @@ Start(ctx)
 | `ErrStartTimeout` | 超时内健康检查未通过 | 已结束子进程后返回 |
 | `ErrNotRunning` | 未启动时 Stop | 调用方忽略或记录 |
 | `ErrUnhealthy` | 健康检查请求失败或状态码非 200 | 调用方决定是否重启 |
+
+## 服务模式
+### 功能描述
+安装与部署注册的 `desk-link-sunshine` 系统服务（macOS `com.desklink.sunshine`，Windows 经 `sunshinesvc.exe` 把 `sunshine.exe` 拉进用户会话）自己不带 `sunshine.conf`。服务注册为手动启动：desk-link 先选好端口、写好 `sunshine.conf`，再启动该服务；退出或关闭被控时停止该服务。`Options.ServiceControl` 非 nil 时 Manager 进入服务模式，每次启动按"停止残留、执行 --creds、启动服务"的顺序执行，为 nil 时保持子进程行为（`DESKLINK_SUNSHINE_BIN` 开发覆盖走子进程模式）。
+
+### 接口信息
+| 项 | 值 |
+| --- | --- |
+| 接口 | `type ServiceControl interface { Start(ctx context.Context) error; Stop(ctx context.Context) error }` |
+| macOS 实现 | `func NewLaunchdServiceControl(label string, plistPath string) ServiceControl` |
+| Windows 实现 | `func NewWindowsServiceControl(name string) ServiceControl`，非 Windows 构建的所有方法返回 `ErrServiceUnsupported` |
+| 可选方法 | 实现可提供 `Name() string`，Manager 用它给错误信息带上服务名，缺省为 `desk-link-sunshine` |
+
+- `Start`：等到服务进入运行状态或 ctx 到期。`Stop`：服务已停止时返回 nil。
+- launchd `Start`：`launchctl kickstart system/<label>`；错误被判定为服务未加载（退出码 3、5、113，或 stderr 含 `Could not find`、`No such process`，与 `macdeploy.IsServiceNotLoaded` 同一规则）时，先 `launchctl bootstrap system <plistPath>` 再 kickstart 一次；之后每 200 毫秒执行 `launchctl print system/<label>` 直到输出出现 `pid = N`。
+- launchd `Stop`：`launchctl kill SIGTERM system/<label>`，服务未加载或没有进程时直接返回 nil；否则轮询 `launchctl print` 直到没有 pid 或服务已卸载。命令通过 `macdeploy.CommandRunner` 注入，等待上限为 ctx 与 30 秒中较短者。
+- Windows `Start`：用 `golang.org/x/sys/windows/svc/mgr` 连接服务控制管理器，服务正在停止时先等到 Stopped，已是 Running 直接返回，否则 Start 并轮询到 Running。`Stop`：已是 Stopped 返回 nil，否则发送 `svc.Stop` 并轮询到 Stopped。
+
+### 业务流程
+```ascii
+Start(ctx)
+  |
+  +-- 已在运行 -----------------------------------------> ErrAlreadyRunning
+  +-- 创建配置目录，读取或生成凭据
+  +-- ports.SelectPortSet(LastBase, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
+  +-- WriteConfig(base)  ------------------------失败--> 返回，不调用 ServiceControl
+  +-- ServiceControl.Stop  清掉上次残留 ---------失败--> ErrServiceControlFailed
+  +-- BinaryPath 非空时执行 --creds ------------失败--> ErrCredentialsFailed，不调用 Start
+  +-- ServiceControl.Start ---------------------失败--> ErrServiceControlFailed
+  +-- 每 200 毫秒请求 /serverinfo
+  |     +-- 返回 200 ---------------------------------> 记录 LastBase，返回端口组
+  |     +-- 超过 StartTimeout -----> ServiceControl.Stop，ErrStartTimeout
+  |     +-- ctx 取消 --------------> ServiceControl.Stop，返回 ctx 错误
+```
+
+- macOS 的 sunshine plist `RunAtLoad` 与 `KeepAlive` 均为 false，服务只加载不自启，`kill SIGTERM` 后不会被 launchd 拉起，由 desk-link 手动启停，见 `docs/modules/core/macdeploy.md`。
+- `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`，服务的启动参数必须指向该文件。
+- 服务模式下 Manager 在 `ServiceControl.Stop` 之后、`ServiceControl.Start` 之前执行一次 `sunshine <conf> --creds <用户名> <密码>`，写入 `sunshine.conf` 中 `credentials_file` 指向的状态文件，服务读取同一份配置，管理接口才能通过 Basic 认证；Manager 仍不直接启动 Sunshine 进程。
+- 凭据在旧实例停止之后写入，避免旧实例退出时保存的状态覆盖新凭据；`--creds` 失败时返回包装了 `ErrCredentialsFailed` 的错误（密码替换为 `***`），不调用 `ServiceControl.Start`，Manager 保持未运行，可以重试。
+- `Options.BinaryPath` 在服务模式下用于执行 `--creds`：非空时要求绝对路径、文件存在且不是目录，否则返回 `ErrBinaryInvalid`；为空时不报错，但会跳过 `--creds` 直接启动服务，管理接口无法通过认证，自动配对会被 Sunshine 拒绝。子进程模式规则不变，仍必填。
+- `Stop`：调用 `ServiceControl.Stop`，受 `StopTimeout` 限制（超时返回包装的 `context.DeadlineExceeded`）；没有成功启动时返回 `ErrNotRunning`；无论成功与否 Manager 都回到未运行。
+- `CheckHealth`：服务模式没有子进程句柄，只请求 `/serverinfo`，不通返回 `ErrUnhealthy`。`IsRunning` 反映 Manager 是否成功启动过服务且没有被 Stop，不代表服务当前存活。
+- 服务模式没有子进程输出尾部，启动超时的错误信息改为指向日志：`<ErrStartTimeout>: 服务 <名称> 在 <StartTimeout> 内没有通过健康检查，请查看 Sunshine 服务日志 <Layout.LogFile()>`。如果停止服务也失败，错误里追加该失败原因。
+
+### 异常与错误码
+| 错误 | 触发条件 | 处理方式 |
+| --- | --- | --- |
+| `ErrServiceControlFailed` | 清残留 Stop 或 Start 失败，或 Manager.Stop 时服务控制失败；同时包装底层错误 | 写配置失败不会走到这里；Start 失败后 Manager 回到未运行，可重试 |
+| `ErrCredentialsFailed` | 服务启动前 `--creds` 失败，错误信息包含命令输出（不含密码） | 不调用 `ServiceControl.Start`，Manager 保持未运行，可重试 |
+| `ErrStartTimeout` | 超时内健康检查未通过，已调用 Stop | 查看 Sunshine 服务日志 |
+| `ErrServiceUnsupported` | 非 Windows 构建调用 `NewWindowsServiceControl` 的方法 | 调用方按平台选择实现 |
+| `ErrBinaryInvalid` | 服务模式下 BinaryPath 非空但无效 | 构造 Manager 时返回 |
 
 ## Sunshine 接口客户端
 ### 功能描述
@@ -198,4 +251,46 @@ Start(ctx)
 - `sunshine <conf> --creds <user> <pass>` 的参数顺序与 `bind_address`、`origin_web_ui_allowed` 的实际行为按上游文档与源码结构确定，同样需要真实二进制验证。
 
 ## 测试
-单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
+单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md` 与 `sunshine_service_control_test_cases.md`，服务模式写配置先于启动服务的回归见 `test_cases/core/regression/sunshine_service_config_order.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
+
+### desk-link 服务如何选择启动模式
+desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
+
+### Windows 服务启动方式（T4 installer）
+Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。
+
+### 服务模式启动时序图（M1 集成 T6）
+下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 29 条。
+
+```ascii
+host-service      Manager             配置目录          ServiceControl        Sunshine 服务
+     |  Start(ctx)  |                     |                    |                    |
+     |------------->|                     |                    |                    |
+     |              |  SelectPortSet      |                    |                    |
+     |              |  (探测端口)         |                    |                    |
+     |              |-------+             |                    |                    |
+     |              |<------+             |                    |                    |
+     |              |  WriteConfig        |                    |                    |
+     |              |-------------------->|                    |                    |
+     |              |  Stop(清掉残留)     |                    |                    |
+     |              |------------------------------------------>|                   |
+     |              |  执行 --creds       |                    |                    |
+     |              |  (BinaryPath 非空时)|                    |                    |
+     |              |-------------------->|                    |                    |
+     |              |  Start(启动服务)    |                    |                    |
+     |              |------------------------------------------>|  kickstart/Start  |
+     |              |                     |                    |------------------->|
+     |              |  每 200 毫秒 GET /serverinfo (健康检查)    |                    |
+     |              |-------------------------------------------------------------->|
+     |  端口组      |  200 通过，记录 LastBase                  |                    |
+     |<-------------|                     |                    |                    |
+     |              |                     |                    |                    |
+     |  Stop(ctx)   |  退出或关闭被控时   |                    |                    |
+     |------------->|  Stop(停止服务)     |                    |                    |
+     |              |------------------------------------------>|  SIGTERM/svc.Stop |
+     |              |                     |                    |------------------->|
+```
+
+- 写配置在启动服务之前：服务只读 `sunshine.conf`，先启动会读到过期端口。
+- `--creds` 在停止残留之后、启动服务之前执行，失败返回 `ErrCredentialsFailed` 且不调用 `ServiceControl.Start`。
+- 健康检查超时或 ctx 取消时 Manager 调用 `ServiceControl.Stop` 后返回错误，回到未运行。

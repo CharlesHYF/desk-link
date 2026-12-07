@@ -55,6 +55,8 @@ type Options struct {
 	RemoteSettingsPath string
 	// SunshineBinaryPath 是 Sunshine 可执行文件的绝对路径，为空时不启动 Sunshine 与端口转发，自动配对保持未实现。
 	SunshineBinaryPath string
+	// SunshineServiceControl 是 Sunshine 系统服务的启停控制，为 nil 时以子进程启动 Sunshine。
+	SunshineServiceControl sunshine.ServiceControl
 	// SunshineConfigDir 是 Sunshine 的独立配置目录，路径中需要有以 DeskLink 开头的目录名。
 	SunshineConfigDir string
 	// ConnectCodeSettingsPath 是固定密码哈希与本机确认开关文件的路径，为空时只保存在内存。

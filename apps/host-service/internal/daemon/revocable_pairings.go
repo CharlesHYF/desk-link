@@ -1,6 +1,6 @@
 // 被控端待取消配对记录，持久化连接码与固定密码会话新增的配对编号
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 // RevocablePairingsFileName 是数据目录下保存待取消配对编号的文件名。
@@ -23,6 +24,12 @@ const revocablePairingsFileMode = 0o600
 
 // revocablePairingsDirMode 是待取消配对文件所在目录的权限。
 const revocablePairingsDirMode = 0o700
+
+// revocablePairingsRenameTimeout 是改名覆盖记录文件的最长重试时间，Windows 上其他进程打开文件时改名会暂时被拒绝。
+const revocablePairingsRenameTimeout = 2 * time.Second
+
+// revocablePairingsRenameInterval 是改名失败后再次尝试前的等待时间。
+const revocablePairingsRenameInterval = 10 * time.Millisecond
 
 // corruptFileSuffix 是损坏的待取消配对文件改名后保留的后缀。
 const corruptFileSuffix = ".corrupt"
@@ -199,13 +206,28 @@ func (store *revocablePairingStore) saveLocked() error {
 		return fmt.Errorf("设置待取消配对临时文件权限失败: %w", err)
 	}
 
-	if err := os.Rename(tempPath, store.path); err != nil {
+	if err := renameWithRetry(tempPath, store.path); err != nil {
 		_ = os.Remove(tempPath)
 
 		return fmt.Errorf("保存待取消配对记录失败: %w", err)
 	}
 
 	return nil
+}
+
+// renameWithRetry 在限定时间内重试改名，跳过其他进程短暂打开目标文件导致的失败。
+func renameWithRetry(sourcePath string, targetPath string) error {
+	deadline := time.Now().Add(revocablePairingsRenameTimeout)
+
+	for {
+		err := os.Rename(sourcePath, targetPath)
+
+		if err == nil || time.Now().After(deadline) {
+			return err
+		}
+
+		time.Sleep(revocablePairingsRenameInterval)
+	}
 }
 
 // writeAndCloseTempFile 写入内容并刷新到磁盘后关闭临时文件。

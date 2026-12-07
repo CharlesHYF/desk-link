@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"time"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
@@ -20,8 +22,12 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
+
+// sunshineExecutableResolveTimeout 是读取 Sunshine.app 的 Info.plist 解析可执行文件名的超时。
+const sunshineExecutableResolveTimeout = 5 * time.Second
 
 // DataDirEnv 是覆盖服务数据目录的环境变量，开发时用来避开系统目录的写权限。
 const DataDirEnv = "DESKLINK_DATA_DIR"
@@ -32,8 +38,20 @@ const HostnameEnv = "DESKLINK_HOSTNAME"
 // DisableAppWatchEnv 是关闭应用包删除监视的环境变量，设置为 1 时不监视。
 const DisableAppWatchEnv = "DESKLINK_DISABLE_APPWATCH"
 
-// SunshineBinaryEnv 是指定 Sunshine 可执行文件绝对路径的环境变量，为空时不启动 Sunshine。
+// SunshineBinaryEnv 是指定 Sunshine 可执行文件绝对路径的环境变量，开发覆盖，设置后以子进程启动。
 const SunshineBinaryEnv = "DESKLINK_SUNSHINE_BIN"
+
+// windowsSunshineServiceName 是安装器注册的 Windows Sunshine 服务名，与安装器的 ServiceSunshineName 保持一致。
+const windowsSunshineServiceName = "desk-link-sunshine"
+
+// windowsSunshineDirName 是 Windows 安装目录下的 Sunshine 子目录名。
+const windowsSunshineDirName = "sunshine"
+
+// windowsSunshineBinaryName 是 Windows 安装目录下 Sunshine 的可执行文件名。
+const windowsSunshineBinaryName = "sunshine.exe"
+
+// bundledCoreExecutableName 是应用包 Contents/Resources 下 desk-link 服务程序的文件名。
+const bundledCoreExecutableName = "desk-link"
 
 // macOSLocalAPIGroup 是 macOS 上发现文件的属组，管理员用户运行的桌面应用凭它读取令牌。
 const macOSLocalAPIGroup = "admin"
@@ -49,6 +67,16 @@ const sunshineDirName = "sunshine"
 
 // connectionStateFileName 是数据目录下保存控制端设备记录的文件名。
 const connectionStateFileName = "connections.json"
+
+// sunshineLaunch 是 Sunshine 的定位结果，ServiceControl 为 nil 表示以子进程启动。
+type sunshineLaunch struct {
+	// BinaryPath 是 Sunshine 可执行文件路径，为空表示不启用 Sunshine。
+	BinaryPath string
+	// ServiceName 是服务模式下的系统服务名，子进程模式为空。
+	ServiceName string
+	// ServiceControl 是服务模式下的服务控制，子进程模式为 nil。
+	ServiceControl sunshine.ServiceControl
+}
 
 // DefaultOptions 按当前系统解析默认运行配置。
 func DefaultOptions() (Options, error) {
@@ -73,6 +101,11 @@ func DefaultOptions() (Options, error) {
 		return Options{}, fmt.Errorf("创建应用包监视失败: %w", err)
 	}
 
+	launch, err := resolveDefaultSunshineLaunch()
+	if err != nil {
+		return Options{}, fmt.Errorf("定位 Sunshine 失败: %w", err)
+	}
+
 	return Options{
 		LocalAPIAccess: getLocalAPIAccess(),
 		TailnetConfig: tailnet.Config{
@@ -85,7 +118,8 @@ func DefaultOptions() (Options, error) {
 		IsLANForwardingEnabled: true,
 		LocalAPIDiscoveryPath:  filepath.Join(dataDir, localapi.DiscoveryFileName),
 		RemoteSettingsPath:     filepath.Join(dataDir, hostinfo.SettingsFileName),
-		SunshineBinaryPath:     os.Getenv(SunshineBinaryEnv),
+		SunshineBinaryPath:     launch.BinaryPath,
+		SunshineServiceControl: launch.ServiceControl,
 		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
 		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
 		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
@@ -93,6 +127,121 @@ func DefaultOptions() (Options, error) {
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
 	}, nil
+}
+
+// resolveDefaultSunshineLaunch 按当前系统、环境变量与程序路径定位 Sunshine。
+func resolveDefaultSunshineLaunch() (sunshineLaunch, error) {
+	layout, err := macdeploy.NewLayout("")
+	if err != nil {
+		return sunshineLaunch{}, fmt.Errorf("创建部署布局失败: %w", err)
+	}
+
+	executablePath, err := os.Executable()
+	if err != nil {
+		return sunshineLaunch{}, fmt.Errorf("获取当前程序路径失败: %w", err)
+	}
+
+	logger := slog.Default()
+
+	resolveExecutable := func(appBundle string) (string, bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), sunshineExecutableResolveTimeout)
+		defer cancel()
+
+		executableName, resolveErr := macdeploy.ResolveSunshineExecutable(ctx, macdeploy.ExecRunner{}, appBundle)
+		if resolveErr != nil {
+			logger.Warn("解析 Sunshine 可执行文件失败", "appBundle", appBundle, "error", resolveErr)
+
+			return "", false
+		}
+
+		return filepath.Join(appBundle, "Contents", "MacOS", executableName), true
+	}
+
+	return resolveSunshineLaunch(runtime.GOOS, executablePath, os.Getenv, isRegularFile, resolveExecutable, layout, logger)
+}
+
+// resolveSunshineLaunch 按优先级定位 Sunshine：环境变量、macOS 已部署、macOS 应用包内、Windows 安装目录，都没有时不启用并记录告警。
+// resolveExecutable 按 Sunshine.app 路径解析可执行文件的完整路径，与部署共用同一套解析规则。
+func resolveSunshineLaunch(goos string, executablePath string, getenv func(name string) string, isFileExists func(path string) bool, resolveExecutable func(appBundle string) (string, bool), layout macdeploy.Layout, logger *slog.Logger) (sunshineLaunch, error) {
+	overridePath := getenv(SunshineBinaryEnv)
+
+	if overridePath != "" {
+		return sunshineLaunch{BinaryPath: overridePath}, nil
+	}
+
+	if executablePath == "" {
+		return sunshineLaunch{}, errors.New("当前程序路径为空")
+	}
+
+	checkedPaths := []string{}
+
+	switch goos {
+	case "darwin":
+		if executablePath == layout.HelperBinary() {
+			deployedBinary, isDeployedResolved := resolveExecutable(layout.SunshineAppBundle())
+			if isDeployedResolved {
+				return sunshineLaunch{
+					BinaryPath:     deployedBinary,
+					ServiceName:    macdeploy.SunshineLabel,
+					ServiceControl: sunshine.NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist()),
+				}, nil
+			}
+
+			checkedPaths = append(checkedPaths, layout.SunshineBinary())
+		}
+
+		bundledApp, isInsideBundle := getBundledSunshineApp(executablePath)
+
+		if isInsideBundle {
+			bundledBinary, isBundledResolved := resolveExecutable(bundledApp)
+			if isBundledResolved {
+				return sunshineLaunch{BinaryPath: bundledBinary}, nil
+			}
+
+			checkedPaths = append(checkedPaths, bundledApp)
+		}
+	case "windows":
+		installedBinary := filepath.Join(filepath.Dir(executablePath), windowsSunshineDirName, windowsSunshineBinaryName)
+
+		if isFileExists(installedBinary) {
+			return sunshineLaunch{
+				BinaryPath:     installedBinary,
+				ServiceName:    windowsSunshineServiceName,
+				ServiceControl: sunshine.NewWindowsServiceControl(windowsSunshineServiceName),
+			}, nil
+		}
+
+		checkedPaths = append(checkedPaths, installedBinary)
+	}
+
+	logger.Warn("没有找到内置 Sunshine，不启用被控端串流与自动配对", "system", goos, "executable", executablePath, "checkedPaths", strings.Join(checkedPaths, ", "))
+
+	return sunshineLaunch{}, nil
+}
+
+// getBundledSunshineApp 在程序位于 <X>.app/Contents/Resources/desk-link 时返回应用包内 Sunshine.app 的路径。
+func getBundledSunshineApp(executablePath string) (string, bool) {
+	resourcesDir := filepath.Dir(executablePath)
+	contentsDir := filepath.Dir(resourcesDir)
+	appDir := filepath.Dir(contentsDir)
+
+	isBundled := filepath.Base(executablePath) == bundledCoreExecutableName &&
+		filepath.Base(resourcesDir) == "Resources" &&
+		filepath.Base(contentsDir) == "Contents" &&
+		strings.HasSuffix(filepath.Base(appDir), ".app")
+
+	if !isBundled {
+		return "", false
+	}
+
+	return filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath)), true
+}
+
+// isRegularFile 返回路径是否存在且不是目录。
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && !info.IsDir()
 }
 
 // createDefaultAppWatch 按当前系统、环境变量与程序路径创建应用包监视，不满足条件时返回 nil。
@@ -156,13 +305,18 @@ func getLocalAPIAccess() localapi.DiscoveryAccess {
 
 // getDataDir 返回服务数据目录：优先环境变量，其次 Windows 的 ProgramData、macOS 的系统 Application Support，其他系统用用户配置目录。
 func getDataDir() (string, error) {
-	if override := os.Getenv(DataDirEnv); override != "" {
+	return getDataDirForSystem(runtime.GOOS, os.Getenv)
+}
+
+// getDataDirForSystem 按指定系统与环境变量读取函数返回服务数据目录，规则同 getDataDir。
+func getDataDirForSystem(goos string, getenv func(name string) string) (string, error) {
+	if override := getenv(DataDirEnv); override != "" {
 		return override, nil
 	}
 
-	switch runtime.GOOS {
+	switch goos {
 	case "windows":
-		programData := os.Getenv("ProgramData")
+		programData := getenv("ProgramData")
 
 		if programData == "" {
 			return "", errors.New("环境变量 ProgramData 为空")

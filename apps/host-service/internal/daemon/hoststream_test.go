@@ -712,3 +712,43 @@ func TestHostStreamIsInertWithoutSunshineBinary(t *testing.T) {
 	assert.Nil(t, stream.buildCertificateSource())
 	assert.Empty(t, fixture.recorder.getCalls())
 }
+
+// fakeServiceControl 是假的 Sunshine 服务控制，只用来判断选项是否被透传。
+type fakeServiceControl struct{}
+
+func (control *fakeServiceControl) Start(_ context.Context) error {
+	return nil
+}
+
+func (control *fakeServiceControl) Stop(_ context.Context) error {
+	return nil
+}
+
+func TestHostStreamPassesServiceControlToSunshineOptions(t *testing.T) {
+	fixture := newStreamFixture(t)
+	serviceControl := &fakeServiceControl{}
+	fixture.options.SunshineServiceControl = serviceControl
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+
+	stream.Start(context.Background())
+
+	fixture.mutex.Lock()
+	defer fixture.mutex.Unlock()
+
+	require.Len(t, fixture.createdOptions, 1)
+	assert.Same(t, serviceControl, fixture.createdOptions[0].ServiceControl, "服务模式下透传服务控制")
+	assert.Equal(t, fixture.options.SunshineBinaryPath, fixture.createdOptions[0].BinaryPath)
+}
+
+func TestHostStreamLeavesServiceControlNilInSubprocessMode(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+
+	stream.Start(context.Background())
+
+	fixture.mutex.Lock()
+	defer fixture.mutex.Unlock()
+
+	require.Len(t, fixture.createdOptions, 1)
+	assert.Nil(t, fixture.createdOptions[0].ServiceControl, "子进程模式下服务控制为 nil")
+}

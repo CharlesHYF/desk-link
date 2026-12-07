@@ -1,6 +1,6 @@
 // 通过 Windows 服务控制管理器创建、查询、启动、停止与删除服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package winsys
 
@@ -63,10 +63,11 @@ func (serviceController) Query(name string) (ServiceStatus, error) {
 	return ServiceStatus{
 		State:      convertServiceState(status.State),
 		BinaryPath: parseServiceBinaryPath(config.BinaryPathName),
+		StartType:  convertStartTypeFromSCM(config.StartType),
 	}, nil
 }
 
-// Create 创建自动启动的 LocalSystem 服务，同名服务已存在时返回 ErrServiceExists。
+// Create 按 spec.StartType 创建 LocalSystem 服务，同名服务已存在时返回 ErrServiceExists。
 func (serviceController) Create(spec ServiceSpec) error {
 	manager, err := connectManager(windows.SC_MANAGER_ALL_ACCESS)
 	if err != nil {
@@ -77,7 +78,7 @@ func (serviceController) Create(spec ServiceSpec) error {
 	config := mgr.Config{
 		DisplayName:  spec.DisplayName,
 		Description:  spec.Description,
-		StartType:    mgr.StartAutomatic,
+		StartType:    convertStartTypeToSCM(spec.StartType),
 		ErrorControl: mgr.ErrorNormal,
 	}
 
@@ -93,7 +94,7 @@ func (serviceController) Create(spec ServiceSpec) error {
 	return service.Close()
 }
 
-// UpdateConfig 更新已有服务的显示名、描述与启动命令行，启动类型保持自动。
+// UpdateConfig 更新已有服务的显示名、描述、启动命令行与启动类型。
 func (serviceController) UpdateConfig(spec ServiceSpec) error {
 	manager, err := connectManager(windows.SC_MANAGER_CONNECT)
 	if err != nil {
@@ -115,7 +116,7 @@ func (serviceController) UpdateConfig(spec ServiceSpec) error {
 	config.BinaryPathName = buildServiceCommandLine(spec.BinaryPath, spec.Args)
 	config.DisplayName = spec.DisplayName
 	config.Description = spec.Description
-	config.StartType = mgr.StartAutomatic
+	config.StartType = convertStartTypeToSCM(spec.StartType)
 
 	if err := service.UpdateConfig(config); err != nil {
 		return fmt.Errorf("更新服务 %s 配置失败: %w", spec.Name, mapAccessDenied(err))
@@ -299,6 +300,24 @@ func convertServiceState(state svc.State) ServiceState {
 	default:
 		return ServiceStateRunning
 	}
+}
+
+// convertStartTypeToSCM 把启动类型转换为 SCM 取值，手动对应按需启动，其余按自动处理。
+func convertStartTypeToSCM(startType ServiceStartType) uint32 {
+	if startType == ServiceStartManual {
+		return mgr.StartManual
+	}
+
+	return mgr.StartAutomatic
+}
+
+// convertStartTypeFromSCM 把 SCM 启动类型转换为 ServiceStartType，只有手动按手动返回。
+func convertStartTypeFromSCM(startType uint32) ServiceStartType {
+	if startType == mgr.StartManual {
+		return ServiceStartManual
+	}
+
+	return ServiceStartAutomatic
 }
 
 // isServiceStopRetryable 判断发送停止请求的失败是否属于服务正在切换状态，可在下一轮轮询重试。

@@ -25,6 +25,7 @@
 | LAY-018 | P0 | 服务名所有权 | - | desk-link、desk-link-sunshine、SunshineService、Tailscale、desk-link-other、Desk-Link、空串 | 前两个 true，其余 false | 与预计一致 | Pass | - |
 | LAY-019 | P0 | 防火墙规则名所有权 | - | DeskLink Service、DeskLink Desktop、DeskLink、desklink service、Sunshine、My DeskLink、空串 | 前三个 true，其余 false | 与预计一致 | Pass | 区分大小写，只认 DeskLink 前缀 |
 | LAY-020 | P0 | 目录所有权 | - | `C:\Program Files\DeskLink`、`D:\Apps\desklink-beta`、`C:\Program Files\Sunshine`、`C:\Program Files\DeskLink\sunshine`、`D:\`、空串、`/` | 前两个 true，其余 false | 与预计一致 | Pass | - |
+| LAY-021 | P0 | 服务启动类型 | - | Services() | desk-link-sunshine 为 ServiceStartManual，desk-link 为 ServiceStartAutomatic | 与预计一致 | Pass | TestServicesStartTypes；LAY-016 的名称、程序与参数断言不变 |
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

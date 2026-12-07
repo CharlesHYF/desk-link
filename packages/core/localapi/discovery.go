@@ -1,6 +1,6 @@
 // 本地接口发现文件的生成、写入与读取
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 // Package localapi 提供桌面界面与本机 desk-link 服务之间本地接口的令牌、发现文件、请求校验与客户端。
 package localapi
@@ -15,10 +15,17 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 // DiscoveryFileName 是数据目录下保存本地接口地址与令牌的文件名。
 const DiscoveryFileName = "local-api.json"
+
+// fileBusyRetryTimeout 是读取或替换发现文件的最长重试时间，Windows 上另一方打开文件时会暂时被拒绝。
+const fileBusyRetryTimeout = 2 * time.Second
+
+// fileBusyRetryInterval 是读取或替换失败后再次尝试前的等待时间。
+const fileBusyRetryInterval = 10 * time.Millisecond
 
 // tokenByteLength 是访问令牌的随机字节数，十六进制编码后为 64 个字符。
 const tokenByteLength = 32
@@ -90,7 +97,7 @@ func WriteDiscoveryWithAccess(path string, discovery Discovery, access Discovery
 		return err
 	}
 
-	if err := os.Rename(temporaryPath, path); err != nil {
+	if err := retryWhileFileBusy(func() error { return os.Rename(temporaryPath, path) }); err != nil {
 		_ = os.Remove(temporaryPath)
 
 		return fmt.Errorf("替换发现文件失败: %w", err)
@@ -136,7 +143,14 @@ func applyAccess(path string, access DiscoveryAccess) error {
 
 // ReadDiscovery 读取并校验发现文件。
 func ReadDiscovery(path string) (Discovery, error) {
-	content, err := os.ReadFile(path)
+	var content []byte
+
+	err := retryWhileFileBusy(func() error {
+		var readErr error
+		content, readErr = os.ReadFile(path)
+
+		return readErr
+	})
 
 	if err != nil {
 		return Discovery{}, fmt.Errorf("读取发现文件失败: %w", err)
@@ -153,6 +167,21 @@ func ReadDiscovery(path string) (Discovery, error) {
 	}
 
 	return discovery, nil
+}
+
+// retryWhileFileBusy 在限定时间内重试文件操作，文件不存在时立即返回，跳过另一方短暂打开文件导致的失败。
+func retryWhileFileBusy(operation func() error) error {
+	deadline := time.Now().Add(fileBusyRetryTimeout)
+
+	for {
+		err := operation()
+
+		if err == nil || errors.Is(err, os.ErrNotExist) || time.Now().After(deadline) {
+			return err
+		}
+
+		time.Sleep(fileBusyRetryInterval)
+	}
 }
 
 // RemoveDiscovery 删除发现文件，文件不存在时不报错。

@@ -1,6 +1,6 @@
 // 解析并分发 install、pause-watch、resume-watch 部署子命令
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 // Package deploy 实现 desk-link 的 macOS 部署子命令：安装后台服务、暂停与恢复应用包监视。
 package deploy
@@ -50,7 +50,7 @@ var ErrNeedsAdmin = errors.New("需要管理员权限")
 const UsageText = `用法:
   desk-link [run]                                           运行后台服务
   desk-link version                                         打印版本号
-  desk-link install --app-bundle <路径> [--allow-missing-sunshine]  部署后台服务
+  desk-link install --app-bundle <路径> [--allow-missing-sunshine]  部署后台服务，整包复制 <路径>/Contents/Resources/Sunshine.app
   desk-link pause-watch [--minutes N]                       暂停应用包监视，默认 15 分钟，最长 30 分钟
   desk-link resume-watch                                    恢复应用包监视`
 
@@ -137,7 +137,7 @@ func runCommand(ctx context.Context, args []string, logger *slog.Logger, environ
 // runInstallCommand 解析 install 参数并执行部署。
 func runInstallCommand(ctx context.Context, flagSet *flag.FlagSet, arguments []string, logger *slog.Logger, environment commandEnvironment) error {
 	appBundlePath := flagSet.String("app-bundle", "", "DeskLink.app 的绝对路径")
-	isSunshineOptional := flagSet.Bool("allow-missing-sunshine", false, "应用包缺少 Sunshine 程序时跳过 Sunshine 部署")
+	isSunshineOptional := flagSet.Bool("allow-missing-sunshine", false, "应用包缺少 Contents/Resources/Sunshine.app 时跳过 Sunshine 部署")
 
 	err := parseFlags(flagSet, arguments)
 	if err != nil {

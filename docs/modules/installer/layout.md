@@ -95,7 +95,7 @@
 
 ## 服务与防火墙规则
 ### 功能描述
-`Services()` 按创建顺序返回两个服务定义：先 `desk-link-sunshine`（显示名 "DeskLink Sunshine"，程序为 `SunshineServiceExe`，参数为 `SunshineConfigFile`），后 `desk-link`（显示名 "DeskLink"，程序为 `CoreServiceExe`，无参数）。`FirewallRules()` 返回 `DeskLink Service`（放行 `CoreServiceExe`）与 `DeskLink Desktop`（放行 `DesktopExe`）；Sunshine 只监听回环地址，不建规则。
+`Services()` 按创建顺序返回两个服务定义：先 `desk-link-sunshine`（显示名 "DeskLink Sunshine"，程序为 `SunshineServiceExe`，参数为 `SunshineConfigFile`，手动启动），后 `desk-link`（显示名 "DeskLink"，程序为 `CoreServiceExe`，无参数，自动启动）。每个定义带 `StartType ServiceStartType` 字段，取值 `ServiceStartAutomatic`（零值）与 `ServiceStartManual`。`desk-link-sunshine` 必须手动启动：`sunshine.conf` 只由 `desk-link` 写入，安装时它尚不存在，开机自启会让 Sunshine 在没有配置的状态下运行，所以改为 `desk-link` 写好配置后再启停。`FirewallRules()` 返回 `DeskLink Service`（放行 `CoreServiceExe`）与 `DeskLink Desktop`（放行 `DesktopExe`）；Sunshine 只监听回环地址，不建规则。
 
 ### 返回
 | 类型 | 字段 |

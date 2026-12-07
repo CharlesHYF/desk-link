@@ -1,6 +1,6 @@
 // winsys 全部接口的内存实现，按调用顺序记录调用并支持预置状态与按方法注入错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 // Package winsysfake 供安装与卸载引擎的测试替换真实 Windows 系统操作。
 package winsysfake
@@ -370,10 +370,10 @@ func (controller serviceFake) Query(name string) (winsys.ServiceStatus, error) {
 		return winsys.ServiceStatus{State: winsys.ServiceStateNotFound}, nil
 	}
 
-	return winsys.ServiceStatus{State: record.state, BinaryPath: record.spec.BinaryPath}, nil
+	return winsys.ServiceStatus{State: record.state, BinaryPath: record.spec.BinaryPath, StartType: record.spec.StartType}, nil
 }
 
-// Create 创建已停止的服务，同名服务已存在时返回 ErrServiceExists。
+// Create 创建已停止的服务并记录启动类型，同名服务已存在时返回 ErrServiceExists。
 func (controller serviceFake) Create(spec winsys.ServiceSpec) error {
 	fake := controller.fake
 	fake.mutex.Lock()
@@ -392,7 +392,7 @@ func (controller serviceFake) Create(spec winsys.ServiceSpec) error {
 	return nil
 }
 
-// UpdateConfig 替换已有服务的配置，服务不存在时返回错误。
+// UpdateConfig 替换已有服务的配置与启动类型，服务不存在时返回错误。
 func (controller serviceFake) UpdateConfig(spec winsys.ServiceSpec) error {
 	fake := controller.fake
 	fake.mutex.Lock()
