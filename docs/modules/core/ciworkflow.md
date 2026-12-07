@@ -4,7 +4,7 @@
 > 所属应用：packages/core（`ciworkflow` 只含测试，不提供运行时接口）
 > 关联表：无
 > 关联服务：`.github/workflows/verify.yml` build job、`apps/installer/internal/winsys` 的提权用例
-> 需求来源：docs/decisions.md 第 27 条（Windows 构建改用自托管 runner）
+> 需求来源：docs/decisions.md 第 28 条（Windows 构建改用自托管 runner）
 
 ## 总览
 ```ascii

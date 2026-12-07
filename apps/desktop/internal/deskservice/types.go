@@ -1,6 +1,6 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package deskservice
 
@@ -61,6 +61,8 @@ const (
 	reasonPairingTimeout        = "pairing-timeout"
 	reasonPairingFailed         = "pairing-failed"
 	reasonMoonlightLaunchFailed = "moonlight-launch-failed"
+	reasonCredentialRejected    = "credential-rejected"
+	reasonCertificateUnverified = "certificate-unverified"
 	reasonCancelled             = "cancelled"
 	reasonUnknown               = "unknown"
 )
@@ -119,6 +121,8 @@ type ConnectFinishedEvent struct {
 	Stage      string `json:"stage"`
 	Reason     string `json:"reason"`
 	Message    string `json:"message"`
+	// PeerCertificateFingerprint 仅在 Reason 为 certificate-unverified 时有值，是对端实际出示的证书指纹。
+	PeerCertificateFingerprint string `json:"peerCertificateFingerprint"`
 }
 
 // SessionEndedEvent 是 desk:session-ended 事件载荷。
@@ -206,6 +210,10 @@ func convertReason(reason connector.Reason) string {
 		return reasonPairingFailed
 	case connector.ReasonMoonlightLaunchFailed:
 		return reasonMoonlightLaunchFailed
+	case connector.ReasonCredentialRejected:
+		return reasonCredentialRejected
+	case connector.ReasonCertificateUnverified:
+		return reasonCertificateUnverified
 	default:
 		return reasonUnknown
 	}

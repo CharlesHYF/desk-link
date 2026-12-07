@@ -55,13 +55,26 @@ type fakeCredentials struct {
 	result         error
 	lastMethod     desklinkv1.AuthMethod
 	lastCredential string
+	completedCount int
+	completedBy    desklinkv1.AuthMethod
 }
 
-func (credentials *fakeCredentials) VerifyCredential(_ context.Context, method desklinkv1.AuthMethod, credential string, _ string) error {
+func (credentials *fakeCredentials) VerifyCredential(_ context.Context, method desklinkv1.AuthMethod, credential string, _ string, checkConnectable func() error) error {
 	credentials.lastMethod = method
 	credentials.lastCredential = credential
 
-	return credentials.result
+	if credentials.result != nil {
+		return credentials.result
+	}
+
+	return checkConnectable()
+}
+
+func (credentials *fakeCredentials) CompleteConnection(method desklinkv1.AuthMethod) error {
+	credentials.completedCount++
+	credentials.completedBy = method
+
+	return nil
 }
 
 // fakePairing 记录基线记录与提交的 PIN。

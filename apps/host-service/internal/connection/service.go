@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -51,10 +51,12 @@ type LoopbackForwarder interface {
 type Options struct {
 	Peers    PeerDirectory
 	Loopback LoopbackForwarder
+	// DirectLoopback 是按 IP 直连非 tailnet 地址时使用的回环转发，nil 时与 Loopback 相同。
+	DirectLoopback LoopbackForwarder
 	// StatePath 是设备记录 JSON 文件路径，为空时只在内存中保存。
 	StatePath string
-	// NewSessionClient 按对端地址创建 SessionService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
-	NewSessionClient func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	// NewSessionClient 按对端地址与用户核对过的证书指纹创建 SessionService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
+	NewSessionClient func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient
 	// PairingTimeout 是 PairDevice 的等待上限，0 取 70 秒。
 	PairingTimeout time.Duration
 	Logger         *slog.Logger
@@ -67,6 +69,7 @@ type connection struct {
 	sessionID    string
 	sessionToken string
 	client       desklinkv1connect.SessionServiceClient
+	loopback     LoopbackForwarder
 	context      context.Context
 	cancel       context.CancelFunc
 	// heartbeatDone 在心跳协程退出后关闭。
@@ -87,8 +90,9 @@ const (
 type Service struct {
 	peers             PeerDirectory
 	loopback          LoopbackForwarder
+	directLoopback    LoopbackForwarder
 	store             *deviceStore
-	newSessionClient  func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	newSessionClient  func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient
 	closeIdle         func()
 	pairingTimeout    time.Duration
 	remoteTimeout     time.Duration
@@ -127,7 +131,13 @@ func NewService(options Options) (*Service, error) {
 	closeIdle := func() {}
 
 	if newSessionClient == nil {
-		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers)
+		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers, ports.RemoteAPIPort)
+	}
+
+	directLoopback := options.DirectLoopback
+
+	if directLoopback == nil {
+		directLoopback = options.Loopback
 	}
 
 	baseContext, cancelBase := context.WithCancel(context.Background())
@@ -135,6 +145,7 @@ func NewService(options Options) (*Service, error) {
 	return &Service{
 		peers:             options.Peers,
 		loopback:          options.Loopback,
+		directLoopback:    directLoopback,
 		store:             newDeviceStore(options.StatePath, logger),
 		newSessionClient:  newSessionClient,
 		closeIdle:         closeIdle,
@@ -171,6 +182,10 @@ func (service *Service) Close(ctx context.Context) {
 
 // ConnectDevice 申请被控端会话、开启回环转发，尚未配对时生成 PIN。
 func (service *Service) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	if strings.TrimSpace(request.Msg.GetPeerAddress()) != "" {
+		return service.connectByAddress(ctx, request.Msg)
+	}
+
 	deviceID := strings.TrimSpace(request.Msg.GetDeviceId())
 
 	if deviceID == "" {
@@ -202,7 +217,7 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 
 	service.endExistingConnection(ctx, deviceID)
 
-	client := service.newSessionClient(peer.Address)
+	client := service.newSessionClient(peer.Address, "")
 	sessionResponse, err := service.requestSession(ctx, client, localStatus, request.Msg.GetQualityPreset())
 
 	if err != nil {
@@ -228,7 +243,7 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, localStatus.Hostname, client, sessionResponse, pin)
+	service.startConnection(deviceID, localStatus.Hostname, client, service.loopback, sessionResponse, pin)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
@@ -389,7 +404,7 @@ func (service *Service) saveLoopbackBase(deviceID string, base int) {
 }
 
 // startConnection 登记连接并启动心跳协程。
-func (service *Service) startConnection(deviceID string, clientName string, client desklinkv1connect.SessionServiceClient, session *desklinkv1.RequestSessionResponse, pin string) {
+func (service *Service) startConnection(deviceID string, clientName string, client desklinkv1connect.SessionServiceClient, loopback LoopbackForwarder, session *desklinkv1.RequestSessionResponse, pin string) {
 	connectionContext, cancel := context.WithCancel(service.baseContext)
 	conn := &connection{
 		deviceID:      deviceID,
@@ -397,6 +412,7 @@ func (service *Service) startConnection(deviceID string, clientName string, clie
 		sessionID:     session.GetSessionId(),
 		sessionToken:  session.GetSessionToken(),
 		client:        client,
+		loopback:      loopback,
 		context:       connectionContext,
 		cancel:        cancel,
 		heartbeatDone: make(chan struct{}),
@@ -483,7 +499,7 @@ func (service *Service) releaseConnection(ctx context.Context, conn *connection,
 	}
 
 	if isCurrent {
-		service.loopback.Close(conn.deviceID)
+		conn.loopback.Close(conn.deviceID)
 	}
 }
 
