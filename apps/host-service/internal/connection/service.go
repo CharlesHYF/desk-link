@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -28,8 +28,11 @@ import (
 // defaultPairingTimeout 是配对等待上限：被控端排队最长 30 秒加 30 秒配对锁，再留 10 秒余量。
 const defaultPairingTimeout = 70 * time.Second
 
-// defaultRemoteTimeout 是申请会话、心跳、结束会话与拨号探测的单次超时。
+// defaultRemoteTimeout 是心跳、结束会话与拨号探测的单次超时。
 const defaultRemoteTimeout = 10 * time.Second
+
+// defaultDisplaySwitchTimeout 是申请会话与切换显示器的单次超时：被控端停止 10 秒、启动 30 秒、回滚启动 30 秒，再留 10 秒余量。
+const defaultDisplaySwitchTimeout = 80 * time.Second
 
 // ErrInvalidOptions 表示创建连接服务的依赖缺失。
 var ErrInvalidOptions = errors.New("连接服务配置无效")
@@ -87,18 +90,19 @@ const (
 
 // Service 实现 desklinkv1connect.ConnectionServiceHandler。
 type Service struct {
-	peers             PeerDirectory
-	loopback          LoopbackForwarder
-	store             *deviceStore
-	newSessionClient  func(peer netip.Addr) desklinkv1connect.SessionServiceClient
-	newHostInfoClient func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient
-	closeIdle         func()
-	pairingTimeout    time.Duration
-	remoteTimeout     time.Duration
-	heartbeatInterval time.Duration
-	logger            *slog.Logger
-	baseContext       context.Context
-	cancelBase        context.CancelFunc
+	peers                PeerDirectory
+	loopback             LoopbackForwarder
+	store                *deviceStore
+	newSessionClient     func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	newHostInfoClient    func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient
+	closeIdle            func()
+	pairingTimeout       time.Duration
+	remoteTimeout        time.Duration
+	displaySwitchTimeout time.Duration
+	heartbeatInterval    time.Duration
+	logger               *slog.Logger
+	baseContext          context.Context
+	cancelBase           context.CancelFunc
 
 	mutex       sync.Mutex
 	isClosed    bool
@@ -146,20 +150,21 @@ func NewService(options Options) (*Service, error) {
 	baseContext, cancelBase := context.WithCancel(context.Background())
 
 	return &Service{
-		peers:             options.Peers,
-		loopback:          options.Loopback,
-		store:             newDeviceStore(options.StatePath, logger),
-		newSessionClient:  newSessionClient,
-		newHostInfoClient: newHostInfoClient,
-		closeIdle:         closeIdle,
-		pairingTimeout:    pairingTimeout,
-		remoteTimeout:     defaultRemoteTimeout,
-		heartbeatInterval: defaultHeartbeatInterval,
-		logger:            logger,
-		baseContext:       baseContext,
-		cancelBase:        cancelBase,
-		connections:       make(map[string]*connection),
-		deviceLocks:       make(map[string]*sync.Mutex),
+		peers:                options.Peers,
+		loopback:             options.Loopback,
+		store:                newDeviceStore(options.StatePath, logger),
+		newSessionClient:     newSessionClient,
+		newHostInfoClient:    newHostInfoClient,
+		closeIdle:            closeIdle,
+		pairingTimeout:       pairingTimeout,
+		remoteTimeout:        defaultRemoteTimeout,
+		displaySwitchTimeout: defaultDisplaySwitchTimeout,
+		heartbeatInterval:    defaultHeartbeatInterval,
+		logger:               logger,
+		baseContext:          baseContext,
+		cancelBase:           cancelBase,
+		connections:          make(map[string]*connection),
+		deviceLocks:          make(map[string]*sync.Mutex),
 	}, nil
 }
 
@@ -363,7 +368,8 @@ func (service *Service) getReachablePeer(ctx context.Context, deviceID string) (
 
 // requestSession 以同账号方式向被控端申请会话，client_id 与 client_name 取本机设备 ID 与主机名，displayID 为空时由被控端用主屏。
 func (service *Service) requestSession(ctx context.Context, client desklinkv1connect.SessionServiceClient, localStatus tailnet.NodeStatus, preset desklinkv1.QualityPreset, displayID string) (*desklinkv1.RequestSessionResponse, error) {
-	callContext, cancel := context.WithTimeout(ctx, service.remoteTimeout)
+	// displayID 为空时被控端也会切回主屏并重启 Sunshine，所以同样使用显示器切换上限。
+	callContext, cancel := context.WithTimeout(ctx, service.displaySwitchTimeout)
 	defer cancel()
 
 	response, err := client.RequestSession(callContext, connect.NewRequest(&desklinkv1.RequestSessionRequest{

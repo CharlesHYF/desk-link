@@ -168,7 +168,7 @@ Connect
 | 情况 | 行为 |
 | --- | --- |
 | `switchFn` 成功 | 用 `selection` 启动新 Moonlight，更新 `Selection()`，返回 nil |
-| `switchFn` 失败 | 被控端已回滚原显示器，用原画质重新启动 Moonlight，返回 `switchFn` 的错误，会话不结束 |
+| `switchFn` 失败 | 被控端返回错误时已回滚原显示器；网络中断等无法确认被控端结果时，以被控端推送的 `active_display_id` 为准。用原画质重新启动 Moonlight，返回 `switchFn` 的错误，会话不结束 |
 | 重新启动失败 | 返回错误（含 `switchFn` 错误），`Wait` 随后结束会话并调用 `EndConnection` |
 | 连接已结束 | 返回 `ErrConnectionStopped`，不执行 `switchFn` |
 

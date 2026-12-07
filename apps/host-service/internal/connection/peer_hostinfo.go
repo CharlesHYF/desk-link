@@ -1,6 +1,6 @@
 // 控制端本地代理：经 tailnet 读取、订阅对端设备信息并转交切换显示器请求
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connection
 
@@ -92,7 +92,8 @@ func (service *Service) SwitchPeerDisplay(ctx context.Context, request *connect.
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("该设备没有活动连接"))
 	}
 
-	callContext, cancel := context.WithTimeout(ctx, service.remoteTimeout)
+	// 被控端切换显示器会重启 Sunshine，超时取显示器切换上限。
+	callContext, cancel := context.WithTimeout(ctx, service.displaySwitchTimeout)
 	defer cancel()
 
 	remoteRequest := connect.NewRequest(&desklinkv1.SwitchDisplayRequest{
