@@ -1,0 +1,128 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "68af3396937c395c7b62e74d85370f362c3801f9",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f8f11d9c-27d3-40bc-baf0-f895e16243b1",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T2:68af3396937c",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7c1d3f839b1b01168f2d2823d4996788e6487e7f432e463e98514c9038b72f71",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2854440209/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5858587be3fbba13d0e97678e4727e8703bd5b6b85f174b471c6677eed6d38e4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2732471302/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=1 -v ./display/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && GOOS=windows go vet ./display/... && GOOS=windows go test -c -o /dev/null ./display/ && GOOS=linux CGO_ENABLED=0 go test -c -o /dev/null ./display/ && GOOS=linux CGO_ENABLED=0 go vet ./display/... && echo ALL_OK",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go test -count=1 -v -run TestListQueriesRealDisplaysOnDarwin ./display/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fe0745a67c712b7c0b98a620c54a8f0b885deb076e3ae1b085d34b99ddeb13a8",
+   "output_tail": "  MODE {Width:2048 Height:1326 RefreshHz:60}\n  MODE {Width:2048 Height:1280 RefreshHz:60}\n  MODE {Width:1920 Height:1200 RefreshHz:60}\nEMPTY_ID_COUNT=1\nNIL_MODES_EQUAL=true\nNATIVE_ONLY native={Width:1920 Height:1080 RefreshHz:60} max=60\nCANCEL_ERR=context canceled\n"
+  },
+  {
+   "cmd": "cd packages/core && CGO_ENABLED=0 go build ./display/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "19f5b9ee6537dce3448db9a0a7e9e4702b015231dfa93adc95ac32cd4f1f6f09",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361949008/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make lint-all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4230c18d0a4fdfb78f35bada374cd590f2f9deaa311e1695d4a317a879c9d6d",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_darwin.go",
+   "line": 1,
+   "description": "macOS 实现只有 cgo 版本，display_other.go 的约束是 !windows && !darwin。所以 darwin 且 CGO_ENABLED=0 时没有任何文件定义 queryDisplays，整个包编译失败，不会返回 ErrUnsupported。建议补一个 darwin && !cgo 的文件，在其中返回 ErrUnsupported。",
+   "evidence": "cd packages/core && CGO_ENABLED=0 go build ./display/ 的输出为 display/display.go:45:22: undefined: queryDisplays"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display.go",
+   "line": 61,
+   "description": "sortDisplays 按字符串字典序比较 ID。Windows 上 \\\\.\\DISPLAY10 会排在 \\\\.\\DISPLAY2 前面，macOS 上不同位数的十进制 ID 也会这样。方案原文只写了按 ID 排序，没有定死比较方式，所以结果不违反方案，但不符合用户对编号顺序的直觉。",
+   "evidence": "代码阅读：display.go:66 return displays[left].ID < displays[right].ID；TestSortDisplaysPutsPrimaryFirstThenByID 只用了 1/2/3 这样的单字符 ID"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_darwin.m",
+   "line": 88,
+   "description": "HDR 判定按方案执行：maximumPotentialExtendedDynamicRangeColorComponentValue > 1 就视为支持且已开启。本机实跑时，Built-in Retina Display 2880x1864 返回 hdr=true/true，这块屏推测是没有 HDR 规格的 MacBook Air 15 英寸内屏（型号为根据分辨率推测，未核实）。按这个规则，非 HDR 屏可能被误报为支持 HDR。文档的待实测只列了开启状态，没有覆盖这种误报，建议补进待实测。",
+   "evidence": "python3 verify_probe/test_probe_verify.py 的输出为 DISPLAY id=1 name=\"Built-in Retina Display\" primary=true native={Width:2880 Height:1864 RefreshHz:60} max=60 hdr=true/true modes=11"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_darwin.m",
+   "line": 88,
+   "description": "screen.localizedName 为 nil 时没有改用默认名称，%@ 格式化后名称会变成字符串 \"(null)\"。另外，在 cgo 调用的非主线程上访问 [NSScreen screens] 是否线程安全，目前未确认，文档的待实测只覆盖了守护进程场景。",
+   "evidence": "代码阅读：display_darwin.m 里 name = screen.localizedName; 之后直接 sanitizeName(name)，没有判断 nil"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_darwin.m",
+   "line": 38,
+   "description": "findScreen 里 for 代码块结束后，紧跟的 return nil; 前没有空行。这不符合 AGENTS.md 第 5 节\"完整代码块与相邻同级语句之间留空行\"，check.sh 没有拦截。",
+   "evidence": "代码阅读：display_darwin.m findScreen 函数末尾为 }\\n\\treturn nil;"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/display_test_cases.md",
+   "line": 27,
+   "description": "用例编号 DISP-019 出现了两次（镜像跳过和 Windows 编译），第二条应改为 DISP-020。",
+   "evidence": "grep -n DISP-019 命中第 26 行与第 27 行"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/display_darwin_test.go",
+   "line": 19,
+   "description": "实机测试在 List 返回空切片时直接 t.Skip。如果 macOS 实现出 bug、在有屏幕的机器上也返回空，测试会显示为 Skip，不会失败。方案允许无显示器时 Skip，但没有区分\"确实无屏\"和\"实现出错\"。",
+   "evidence": "代码阅读：if len(displays) == 0 { t.Skip(...) }；本机实跑结果为 PASS，返回 count=1"
+  }
+ ],
+ "created_at": "2026-12-07T01:21:55Z"
+}
