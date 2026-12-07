@@ -1,0 +1,158 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-1",
+ "verified_sha": "8eb28dffe656064753d265d14fb6e970c6780dd0",
+ "base_sha": "2424bba486ed08bd586fe55e03ee7f274ad2899b",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ac335d51-5f1f-4a26-99c1-6ca510f987a7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:R3-1:8eb28dffe656",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "3ddbf6ff09ff757211b0afda77e26ff236346316a82a3ab14cbcbe73253b6a5a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-200850206/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2424bba486ed08bd586fe55e03ee7f274ad2899b..8eb28dffe656064753d265d14fb6e970c6780dd0 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "25e128016e0a99829cb9f212502039bf10aafdfb87de071aa24ee8d0242e7af7",
+   "output_tail": " Makefile                                             |  5 ++++-\n README.md                                            |  6 ++++--\n docs/modules/core/macdeploy.md                       |  2 +-\n docs/modules/desktop/setup.md                        |  4 ++--\n test_cases/desktop/manual/build_macos_app.md         |  7 ++++---\n .../desktop/regression/macos_app_dev_version.md      | 20 ++++++++++++++++++++\n 6 files changed, 35 insertions(+), 9 deletions(-)"
+  },
+  {
+   "cmd": "make -n build-macos-app | grep -c 'Version=0.0.0-dev'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+   "output_tail": "1"
+  },
+  {
+   "cmd": "make -n build-macos-app | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1d2e2a19668c5f255e113233e676ec1d1a9a337773cca43757396a15271bfd12",
+   "output_tail": "Version=0.0.0-dev"
+  },
+  {
+   "cmd": "make -n build-macos-app SUNSHINE_APP=/tmp/x/Sunshine.app | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fc6a69c78d22430d54a234c883b54dc0648b7c3f5ccaf1df94e58c11b6e5160a",
+   "output_tail": "Version=8eb28df"
+  },
+  {
+   "cmd": "make -n build-macos-app VERSION=1.2.3 | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4e5a60932ecbc70c94824c0e1a0ae2c32d3e4b8a30908a7a404baf7986b05cea",
+   "output_tail": "Version=1.2.3"
+  },
+  {
+   "cmd": "VERSION=1.2.3 make -n build-macos-app | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make -n build-desktop | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fc6a69c78d22430d54a234c883b54dc0648b7c3f5ccaf1df94e58c11b6e5160a",
+   "output_tail": "Version=8eb28df"
+  },
+  {
+   "cmd": "make -n run-desktop | grep -o 'Version=[^ \"]*\\|open bin/DeskLink.app'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6321acf989930832b51755bc034c186c6cfff73faca4697bd76b4374845acc4d",
+   "output_tail": "Version=0.0.0-dev\nopen bin/DeskLink.app"
+  },
+  {
+   "cmd": "SUNSHINE_APP=/tmp/x/Sunshine.app make -n build-macos-app | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "mkdir -p /tmp/verify_r31 && git show 2424bba:Makefile > /tmp/verify_r31/Makefile.old && make -n -f /tmp/verify_r31/Makefile.old build-macos-app | grep -o 'Version=[^ \"]*'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make build-macos-app",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "31d9f1911a06244503c915464c18a9d1bcebc6fff5e9457c6ccb250670fe5ea0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-142222017/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "plutil -lint bin/DeskLink.app/Contents/Info.plist",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "plutil -p bin/DeskLink.app/Contents/Info.plist",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "strings bin/DeskLink.app/Contents/MacOS/desklink | grep -c 0.0.0-dev",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "082b19c4fcba158f51c232fb49ca74176be2c449907e0eaa55829d7489eef37c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-397391827/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "grep -n '只能查询状态' docs/modules/desktop/setup.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9c56b790171d9107a6ac31696ebe4d7a132c1cbccac6e5928be989513b7d4117",
+   "output_tail": "244:- 部署必须在 `.app` 内运行；`make run-desktop` 在 macOS 上构建并 `open bin/DeskLink.app`，可以完成部署；直接运行裸二进制（如 `bin/desklink` 或其他系统）时只能查询状态。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 87,
+   "description": "新增段落写了'发布构建必须同时带 SUNSHINE_APP 与 MOONLIGHT_APP'，紧接着第 89 行原有的'发布构建必须两个参数都带'又说了一遍。同一结论重复出现，以后改一处时容易漏改另一处。",
+   "evidence": "git diff 2424bba..8eb28df -- README.md：+87 行'发布构建必须同时带 `SUNSHINE_APP` 与 `MOONLIGHT_APP`'；第 89 行'发布构建必须两个参数都带'"
+  },
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 78,
+   "description": "这句现在写的是 run-desktop 默认使用 0.0.0-dev 开发版本，但后半句'能按应用包位置找到内置的 Sunshine.app 与 Moonlight.app'没有改。开发版本的包里根本不含这两个 .app，读者可能以为 make run-desktop 可以直接串流。",
+   "evidence": "make build-macos-app 输出：'跳过：未指定 SUNSHINE_APP，应用包内不含 Sunshine.app。' 和 '跳过：未指定 MOONLIGHT_APP，应用包内不含 Moonlight.app。'"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/macos_app_dev_version.md",
+   "line": 20,
+   "description": "回归用例只有一组人工执行的 make -n 命令，Makefile 的版本选择逻辑没有自动化测试，以后再改 Makefile 不会被 make verify 拦住。这符合子任务说明（第 6 点只要求写用例文档），所以不判为 blocking。",
+   "evidence": "用例文档第 20 行：'没有独立的自动化测试代码'；用 2424bba 的 Makefile 复现时 grep -c 输出 0，用当前 Makefile 输出 1"
+  }
+ ],
+ "created_at": "2026-12-07T06:19:59Z"
+}
