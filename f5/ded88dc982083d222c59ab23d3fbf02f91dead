@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R2-2",
+ "verified_sha": "f5ded88dc982083d222c59ab23d3fbf02f91dead",
+ "base_sha": "0829039ea63a068afad5590507d4109993e1ae5c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:820832d5-96fc-408b-832a-b224535d13ad",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R2-2:f5ded88dc982",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0a908db24f75944272dc20a731d5219662caac54256131597520884a4f51aad0",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217506606/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 0829039ea63a068afad5590507d4109993e1ae5c..f5ded88dc982083d222c59ab23d3fbf02f91dead",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "da16332459a004b38e1fbf550f3aab73ee47c287c1175caed4544004431c1bbe",
+   "output_tail": "+++ b/test_cases/desktop/unit/streaming_test_cases.md\n@@ -69,3 +69,6 @@\n | SV-037 | P0 | 重新串流失败时返回错误且下次连接生效 | 会话登记为 balanced，Restream 返回错误 | SaveQualitySelection(smooth) | 返回含 按新档位重新串流失败 的错误且包含原错误；会话登记 Selection 不变；quality.json 已保存 smooth | 与预计一致 | Pass | TestSaveQualitySelectionReturnsErrorWhenRestreamFails（`service_test.go`） |\n | SV-038 | P0 | 没有会话时保存不重新串流 | 没有登记会话 | SaveQualitySelection(smooth) | 响应 Selection.Preset 为 smooth，不创建会话登记，行为与修改前一致 | 与预计一致 | Pass | TestSaveQualitySelectionWithoutSessionDoesNotRestream（`service_test.go`） |\n | SV-039 | P1 | 登记里没有会话对象时只保存 | 登记了会话状态但 Session 为空 | SaveQualitySelection(smooth) | 不报错，会话登记的 Selection 不变 | 与预计一致 | Pass | TestSaveQualitySelectionWithNilSessionOnlySaves（`service_test.go`） |\n+| SV-040 | P0 | 保存的显示器不存在时连接计划使用回退编号 | 被控端只有 display-1（ActiveDisplayId）与 display-2，quality.json 保存 display-9 | BuildConnectQuality | plan.DisplayID 为 display-1；quality.json 里保存的显示器仍为 display-9 | 与预计一致 | Pass | TestBuildConnectQualityFallsBackWhenSavedDisplayMissing（`service_test.go`） |\n+| SV-041 | P0 | 内存状态里的显示器不存在时连接计划使用回退编号 | 内存状态里的显示器为 display-9 | BuildConnectQuality | plan.DisplayID 为 display-1 | 与预计一致 | Pass | TestBuildConnectQualityFallsBackWhenMemoryDisplayMissing（`service_test.go`） |\n+| SV-042 | P0 | 连接显示器编号的取值 | 请求为空、请求存在、请求不存在 | BuildConnectDisplayID | 请求为空返回空，请求存在返回原值，请求不存在返回 options.Display 的编号 | 与预计一致 | Pass | TestBuildConnectDisplayID（`service_test.go`） |"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6ace9cce3772acaef9031d373fe0c87def441df95ca2fd6c461d9191fa5f1c8d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4030244785/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_fallback_tests_fail_without_fix(); p.test_fallback_tests_pass_with_fix(); print('PROBE OK')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7b35044e0add1bea8f657aaa2601e9d032891587ba1bd3a7800373882fa2097d",
+   "output_tail": "        \tMessages:   \t内存状态里的显示器不存在时使用回退后的显示器编号\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/streaming\t0.523s\nFAIL\n\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/streaming\t0.770s\n\nPROBE OK"
+  },
+  {
+   "cmd": "cd apps/desktop && go build -o /tmp/r22-desklink-connect ./cmd/desklink-connect && go test -race -count=1 ./internal/streaming/... ./internal/deskservice/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5ccfefe4156134d4b876d8776b6d8e36c440057fc78275502504754966bfe7ff",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1443846009/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 194,
+   "description": "The `-display` row in the desklink-connect parameter table still says it is passed through unchanged to `ConnectDevice`'s `display_id`. After this change, `main.go` sends the fallback display ID when the requested display does not exist on the host, so this doc no longer matches the code. moonlight.md is outside this subtask's allowed files, so whoever owns that doc should update it.",
+   "evidence": "grep output: `docs/modules/desktop/moonlight.md:194:| -display | 开始串流的被控端显示器编号，默认对端主屏，透传给 ConnectDevice 的 display_id |`. Code: apps/desktop/cmd/desklink-connect/main.go:155 `displayID := streaming.BuildConnectDisplayID(request.displayID, resolved.Options)` and :164 `connector.WithQuality(selection, displayID)`"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/connect_missing_display_test_cases.md",
+   "line": 21,
+   "description": "The pre-fix failure record is inaccurate. It says CD-01 to CD-03 all failed before the fix with expected display-1 / actual display-9. But CD-03 (TestBuildConnectDisplayID) calls `BuildConnectDisplayID`, which did not exist before the fix, so it would fail to compile rather than fail an assertion. The probe confirmed that only CD-01 and CD-02 fail with that message.",
+   "evidence": "Probe test_fallback_tests_fail_without_fix (verify_probe/test_probe_verify.py): with service.go reverted to `DisplayID: displayID`, only --- FAIL: TestBuildConnectQualityFallsBackWhenSavedDisplayMissing and --- FAIL: TestBuildConnectQualityFallsBackWhenMemoryDisplayMissing failed, both with expected \"display-1\" actual \"display-9\"; at the base commit 0829039, BuildConnectDisplayID is not defined"
+  }
+ ],
+ "created_at": "2026-12-07T19:10:25Z"
+}
