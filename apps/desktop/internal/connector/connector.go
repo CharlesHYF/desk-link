@@ -9,6 +9,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -136,14 +138,15 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 
 // ConnectByCode 用临时连接码或固定密码按 IP 直连被控端，后续配对与串流步骤与 Connect 相同，IP 同时作为设备 ID。
 func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, report ProgressReporter) (*ActiveConnection, error) {
+	peerID := normalizePeerAddress(address)
 	request := &desklinkv1.ConnectDeviceRequest{
-		DeviceId:    address,
-		PeerAddress: address,
+		DeviceId:    peerID,
+		PeerAddress: peerID,
 		AuthMethod:  method,
 		Credential:  credential,
 	}
 
-	active, err := connector.connectWith(ctx, request, address, address, report)
+	active, err := connector.connectWith(ctx, request, peerID, address, report)
 
 	if err == nil {
 		return active, nil
@@ -156,6 +159,18 @@ func (connector *Connector) ConnectByCode(ctx context.Context, address string, m
 	}
 
 	return nil, err
+}
+
+// normalizePeerAddress 把用户输入的 IP 转为服务端登记连接时使用的规范形式，无法解析时原样返回。
+// 服务端按规范形式登记连接，配对、结束与忘记配对必须用同一个标识才能命中。
+func normalizePeerAddress(address string) string {
+	parsed, err := netip.ParseAddr(strings.TrimSpace(address))
+
+	if err != nil {
+		return address
+	}
+
+	return parsed.Unmap().String()
 }
 
 // connectWith 按请求申请会话并完成配对与启动画面，deviceID 是清理会话与回滚配对时使用的设备标识。
