@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P4",
+ "verified_sha": "8e8e8eaf453d191ca7fe15c30c1133a9ec7ec46a",
+ "base_sha": "ab24800adc278a7d98e053a46fc16b0e6a63d7a8",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0378c0d6-035f-4bfe-abd8-a8ab6c5c66b5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P4:8e8e8eaf453d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "6d03efaef37ad5249ecc6588f4089b236cba06a5cbbf56677bd73f11ddf3d068",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1808736357/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff ab24800adc278a7d98e053a46fc16b0e6a63d7a8..8e8e8eaf453d191ca7fe15c30c1133a9ec7ec46a --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a5082d10328d75ea2a07bdf3e8046ee6168d94e41b9499fe32277e89b26387e2",
+   "output_tail": " apps/desktop/internal/connector/connector.go       | 21 ++++++--\n apps/desktop/internal/connector/connector_test.go  | 56 ++++++++++++++++++++++\n .../regression/direct_ip_normalize_test_cases.md   | 13 +++++\n 3 files changed, 87 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c1cb324c0066ce6f1cef10c6fcdf662200ee84831ac983aaed4c13a40b89a059",
+   "output_tail": "PASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t0.912s\n=== RUN   TestProbeVerifyMappedUpperHexAndStop\n--- PASS: TestProbeVerifyMappedUpperHexAndStop (0.00s)\n=== RUN   TestProbeVerifyStreamFailureEndsNormalized\n--- PASS: TestProbeVerifyStreamFailureEndsNormalized (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.478s"
+  },
+  {
+   "cmd": "cd apps/desktop && git show ab24800:apps/desktop/internal/connector/connector.go > internal/connector/connector.go && go test -count=1 -run 'TestConnectByCodeNormalizes|TestConnectByCodeAbortUsesNormalized|TestConnectByCodeKeepsTyped' ./internal/connector/ ; git checkout -- internal/connector/connector.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f31e419713ce1b67c9c5699446677655e5ecd54c509011ef7523b0783ae60edc",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-872461206/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/connection-api.md",
+   "line": 57,
+   "description": "The module docs still say only that device_id is the IP, and that PairDevice, EndConnection and heartbeats use this IP. They don't say that the server registers the connection under the netip canonical form (lowercase, compressed IPv6, IPv4-mapped addresses unmapped), or that the desktop connector normalizes the address before sending it. desk-service.md:153 also doesn't say that the event deviceId stays as the user typed it while the RPC calls use the canonical form. That contract is exactly what caused this bug, so it should be written into the module docs.",
+   "evidence": "grep over docs/modules finds no mention of 规范形式, Unmap or normalization. The only description of it is in test_cases/desktop/regression/direct_ip_normalize_test_cases.md and the commit message."
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/direct_ip_normalize_test_cases.md",
+   "line": 4,
+   "description": "The new regression case doc has no '问题与根因' section, which the other docs in the same directory (connect_failure_device_name_test_cases.md, devices_signed_out_test_cases.md) all have. The root cause appears only in the commit message.",
+   "evidence": "head -4 on the regression docs: the other files have '## 问题与根因' at line 4; this file goes straight to '## 用例'."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/services/installer.test.ts",
+   "line": 61,
+   "description": "The first `make ci-local` run failed: 3 frontend tests hit the 5s timeout. Load average was 41-60 at the time and the collect phase took 378s. This commit changes no frontend code, and the second run passed with all 453 tests green. This looks like flakiness under heavy load, not a problem with this change.",
+   "evidence": "First run: Test Files 2 failed | 27 passed, 'Error: Test timed out in 5000ms' (installer.test.ts:61). Second run: [OK] 本地 CI 全部通过，可以推送. uptime load averages: 41.84 54.42 60.71"
+  }
+ ],
+ "created_at": "2026-12-07T07:25:01Z"
+}
