@@ -178,6 +178,9 @@ SwitchDisplay(displayID)
           |                   |                   |                   |                   |                   |
           | SwitchDisplay     |                   |                   |                   |                   |
           |------------------>|                   |                   |                   |                   |
+          |                   | 按目标显示器      |                   |                   |                   |
+          |                   | 算出新选择        |                   |                   |                   |
+          |                   | 停止 Moonlight    |                   |                   |                   |
           |                   | SwitchPeerDisplay |                   |                   |                   |
           |                   |------------------>|                   |                   |                   |
           |                   |                   | SwitchDisplay     |                   |                   |
@@ -190,7 +193,7 @@ SwitchDisplay(displayID)
           |                   |                   |                   |                   |                   | 重启 Sunshine
           |                   |                   |                   |                   | 返回成功或失败    |
           |                   |                   |                   |                   |<------------------|
-          |                   |                   |                   |                   | 记录当前显示器    |
+          |                   |                   |                   |                   | 成功时记录显示器  |
           |                   |                   |                   | NotifyChanged     |                   |
           |                   |                   |                   |<------------------|                   |
           |                   |                   | WatchHostInfo 推送|                   |                   |
@@ -199,15 +202,24 @@ SwitchDisplay(displayID)
           |                   |<------------------|                   |                   |                   |
           | quality:options   |                   |                   |                   |                   |
           |<------------------|                   |                   |                   |                   |
-          |                   |                   | 返回成功          |                   |                   |
+          |                   |                   |                   | 返回成功或失败    |                   |
+          |                   |                   |                   |<------------------|                   |
+          |                   |                   | 返回成功或失败    |                   |                   |
           |                   |                   |<------------------|                   |                   |
-          |                   | 返回成功          |                   |                   |                   |
+          |                   | 返回成功或失败    |                   |                   |                   |
           |                   |<------------------|                   |                   |                   |
-          |                   | 重算，变化重串流  |                   |                   |                   |
-          | 返回新选项        |                   |                   |                   |                   |
+          |                   | 成功时:新选择     |                   |                   |                   |
+          |                   | 重启 Moonlight    |                   |                   |                   |
+          |                   | 保存新显示器      |                   |                   |                   |
+          |                   | 失败时:原画质     |                   |                   |                   |
+          |                   | 重启 Moonlight    |                   |                   |                   |
+          |                   | 不保存新显示器    |                   |                   |                   |
+          | 返回新选项或错误  |                   |                   |                   |                   |
           |<------------------|                   |                   |                   |                   |
 ```
-- 箭头方向即消息方向，标注 `返回` 的是调用的结果；`quality:options` 推送由 `NotifyChanged` 触发，与 `SwitchDisplay` 调用链逐层返回成功并行，两者先后不固定。
+- 箭头方向即消息方向，标注 `返回` 的是调用的结果；`quality:options` 推送由 `NotifyChanged` 触发，与 `SwitchDisplay` 调用链逐层返回并行，两者先后不固定。
+- 桌面服务先按目标显示器算出新画质选择（`streaming.Service.switchSessionDisplay`，`streaming/service.go:591` 起），再调用会话的 `RestreamWithSwitch`：先停止 Moonlight（`connector.go:498`），再调用 `SwitchPeerDisplay`（`connector.go:502`），最后重新启动 Moonlight。无论画质选择是否变化都重新串流，因为被控端重启 Sunshine 会中断串流。
+- `SwitchPeerDisplay` 成功时用新选择重启 Moonlight，桌面服务保存新显示器并更新会话状态；失败时用原画质重启 Moonlight，不保存新显示器，向界面返回错误（`connector.go:502-510`、`streaming/service.go:641-646`）。重启 Moonlight 本身失败时同样返回错误且不保存新显示器。
 - `NotifyChanged` 由 `Provider` 发出，`remoteapi` 的 `hostInfoService` 经 `WatchChanges` 收到后推送新的 `active_display_id`。
-- `SetOutputName` 失败时 `Switcher` 返回错误，当前显示器不变，也不发送 `NotifyChanged`，`remoteapi` 映射为 `Unavailable`，桌面服务不保存新显示器。
+- `SetOutputName` 失败时 `Switcher` 返回错误，当前显示器不变，也不发送 `NotifyChanged`，`remoteapi` 映射为 `Unavailable`。
 - 桌面服务只有在活动会话中才调用 `SwitchPeerDisplay`；没有会话时只记住所选显示器，下次申请会话带 `display_id`。

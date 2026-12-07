@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.15 手机控制端接口预留、3.6 串流与画质中的能力上报
 
 ## 当前状态
-HostInfoService 的服务端已在 host-service 实现：提供者 `hostinfo.Provider` 目前返回设备名、系统与被控开关（开关持久化到数据目录，重启后保持），权限、功能、显示器与编码器字段由后续任务接入，接入前为空或 UNSPECIFIED。SessionService、ClipboardService、FileService、WakeService 的接口见 remote-api.md，本地接口见 local-api.md，手机端接入见 mobile-client.md。`active_display_id` 字段（编号 8）已在 proto 与生成代码中定义，服务端填充由后续任务接入，接入前为空；控制端的画质计算见 `docs/modules/desktop/quality.md`。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 的服务端已在 host-service 实现：提供者 `hostinfo.Provider` 返回设备名、系统、被控开关（开关持久化到数据目录，重启后保持）、显示器、编码器与 `active_display_id`，`permissions` 与 `features` 服务端尚未填充，始终为空或 UNSPECIFIED。显示器来自系统查询（`display.List`，每秒轮询并缓存，查询失败保留上一次结果），编码格式来自 Sunshine `/serverinfo`、分辨率帧率上限来自能力文件，`active_display_id` 为当前串流显示器。SessionService、ClipboardService、FileService、WakeService 的接口见 remote-api.md，本地接口见 local-api.md，手机端接入见 mobile-client.md。`active_display_id` 字段（编号 8）由服务端按当前会话与显示器缓存填充，空值条件见下表；控制端的画质计算见 `docs/modules/desktop/quality.md`。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 目录结构
 ```text
@@ -43,9 +43,9 @@ packages/proto/
 | is_remote_control_allowed | bool | 是否允许被控 |
 | permissions | HostPermissions | 屏幕录制与辅助功能的授权状态，取值 GRANTED、DENIED、NOT_REQUIRED（当前系统不需要该权限） |
 | features | HostFeatures | 是否支持防窥、是否可代发唤醒包 |
-| displays | repeated Display | 每块显示器的编号、名称、是否主屏、原生模式、全部显示模式、最高刷新率、是否开启 HDR |
-| encoder | Encoder | 编码器支持的格式（H264、HEVC、AV1 及是否支持 10bit）与各分辨率下的最高帧率 |
-| active_display_id | string | 当前串流（会话中）或将要串流的显示器编号，没有会话时为主屏编号，没有显示器时为空 |
+| displays | repeated Display | 每块显示器的编号、名称、是否主屏、原生模式、全部显示模式、最高刷新率、是否开启 HDR；来自系统显示器查询的缓存，首次查询完成前或一直查询失败时为空列表 |
+| encoder | Encoder | 编码器支持的格式（H264、HEVC、AV1 及是否支持 10bit）与各分辨率下的最高帧率；格式来自 Sunshine `/serverinfo`，上限来自能力文件。不会为空：没有配置 Sunshine、Sunshine 没有运行或 `/serverinfo` 读取失败时格式只有 H264 且不支持 10bit，能力文件不可用时上限按 4K 60 fps 兜底 |
+| active_display_id | string | 当前串流（会话中）或将要串流的显示器编号：会话中且串流显示器仍在显示器列表中时为该显示器，其余情况为主屏编号（没有标记主屏时取第一块），显示器列表为空时为空串 |
 
 ### 异常与错误码
 | 错误码 | 触发条件 |
