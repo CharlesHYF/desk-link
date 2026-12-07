@@ -110,7 +110,7 @@ cleanup.Run (非残留模式)
 | 需要管理员权限 | 有效用户不是 root | 退出码 1 |
 | `ErrBundleNotInstalled` | 应用包在 `/Volumes/` 或 `/AppTranslocation/` 下 | 退出码 1，提示拖进"应用程序" |
 | `ErrBundleInvalid` | 路径不是绝对 `.app` 路径，或 bundle id 不是 `com.desklink.app` | 退出码 1 |
-| `ErrSunshinePayloadMissing` | 应用包缺少 sunshine 目录且未允许跳过 | 退出码 1，尚未停止旧服务 |
+| `ErrSunshinePayloadMissing` | 应用包缺少 `Contents/Resources/Sunshine.app`（不存在或不是目录）且未允许跳过 | 退出码 1，尚未停止旧服务 |
 | 卸载旧服务失败 | bootout 返回"未加载"以外的错误 | 退出码 1，尚未复制文件 |
 | 复制、写入或加载失败 | 磁盘、权限或 launchctl 错误 | 退出码 1，已复制的文件保留 |
 
