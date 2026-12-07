@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "17b435cf332adcbdb4704504bcaf85bf56660e26",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:b8454bf2-1044-4857-96b2-c42e9f646769",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-windows-vm:C1:3813068754e3",
+   "coder:ci-windows-vm:T1:90efb5a8b973"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5bca7dae1b969bf4e655f00d07f08e4a5ef95dbebefc71af3344a501f8bb37d7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3554706535/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/ci-local-pr2a1.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-pr2a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f4f2e945a7e3c3d624ab6de8b1638cf662e46008204b5df8f2d5579a61873f45",
+   "output_tail": "test_medium_integrity_fails (__main__.ElevationStepProbe.test_medium_integrity_fails) ... ok\ntest_script_extracted (__main__.ElevationStepProbe.test_script_extracted) ... ok\ntest_slash_groups_argument_passed_verbatim (__main__.ElevationStepProbe.test_slash_groups_argument_passed_verbatim) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 1.674s\n\nOK"
+  },
+  {
+   "cmd": "cd packages/core && go test ./ciworkflow -count=1 -v 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/elevation_step_test.go",
+   "line": 74,
+   "description": "未确认：这组用例在 desklink-win 自托管 runner 上能否通过。build job 会在 Windows 上对 packages/core 执行 `go test ./...`，这组用例也会随之运行。用例把子进程环境整个替换为 `PATH=<binDir>:/usr/bin:/bin` 和临时 SYSTEMROOT。Windows 上 binDir 是 `C:\\...`，又用了硬编码的 `:` 作分隔符，Git Bash 的 MSYS 运行时转换 PATH 时可能找不到 grep，导致 High/System 两个用例误报失败，进而让 构建 (desklink-win) 失败，影响验收。本次审查无权限访问 gh，查不到远端 CI 的结论。确认方法：查看该 PR 在头提交 17b435c 上 构建 (desklink-win) 的运行日志。建议：PATH 分隔符改用 os.PathListSeparator，或在 runtime.GOOS == \"windows\" 时跳过用 /bin/sh 写的假 whoami 用例。",
+   "evidence": "elevation_step_test.go:73-76 `command.Env = []string{\"PATH=\" + binDir + \":/usr/bin:/bin\", \"SYSTEMROOT=\" + systemRoot}`；verify.yml:172-177 build job 会对 go.work 里的每个模块执行 go test ./...，其中包括 packages/core；`gh pr list` 被拒绝执行，无法查看远端结果。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 148,
+   "description": "`whoami.exe /groups | grep -Eq` 在 `-e -o pipefail` 下有 SIGPIPE 误判：grep -q 一匹配就退出，如果 whoami 之后还在写大量输出，会被 SIGPIPE 终止，退出码非零，pipefail 再把整个条件判为失败。真实的 whoami /groups 输出只有几 KB，而且 Mandatory Label 在 GROUP INFORMATION 末尾，实际触发概率很低。建议改成先把输出存进变量再 grep，或用 `grep -E ... >/dev/null`（不加 -q）。",
+   "evidence": "探测用例 test_early_match_with_large_tail_sigpipe：假 whoami 先输出 High 完整性行，再输出 2MB 数据，步骤返回 returncode = 1，并输出 `[NG] runner 进程未以管理员或 SYSTEM 身份运行`。匹配行在末尾的正常场景（test_high_integrity_last_line_passes）通过。"
+  }
+ ],
+ "created_at": "2026-12-07T11:38:58Z"
+}
