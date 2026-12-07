@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "74808169acab84d3ee0ccd73c7c0715bab398753",
+ "base_sha": "dc48b454467719e62a8c67feb7188198216b1b8a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:579dbbfb-eecb-4faa-ae15-e060a1dead41",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T3:74808169acab",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a7d0aa37fd5c3812761c33ab748444e6bf6e7b218964b12efc7dbea4fbcda14e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2896122285/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local > /tmp/t3v_ci.log 2>&1; echo \"EXIT=$?\" >> /tmp/t3v_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 -m unittest -v verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "336accf9ff98e2a05bf8ae2a42e56eda9a823065700667c1c78513dc08809a48",
+   "output_tail": "    self.assertEqual(result.returncode, 0)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0\n\n----------------------------------------------------------------------\nRan 2 tests in 3.809s\n\nFAILED (failures=2)"
+  },
+  {
+   "cmd": "go test -count=1 -race ./apps/host-service/internal/connection/ ./apps/host-service/internal/hostinfo/ ./apps/host-service/internal/remoteapi/ ./apps/host-service/internal/daemon/ ./packages/core/sunshine/ ./packages/core/display/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "497743eac7fba16e112c60b447071d257932c2f48a80f98f176df72791a44150",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t3.805s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo\t2.254s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t3.641s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t5.018s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t37.293s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/display\t4.679s"
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/connection/peer_hostinfo.go",
+   "line": 140,
+   "description": "mapPeerHostInfoError 的 PEER_OFFLINE 分支永远走不到。connect-go 客户端会把拨号失败、连接被拒、流中途断开都包装成 *connect.Error（CodeUnavailable），所以 errors.As 总是命中，被当成'对端返回错误'按原码透传，不带 ConnectFailure 详情。结果是：探测拨号通过之后再出网络故障（最常见的是 WatchPeerHostInfo 长流过程中对端休眠或掉线），控制端只拿到 Unavailable，没有 PEER_OFFLINE 原因，消息还写着'对端返回错误'。这违反子任务说明'对端离线 Unavailable 并附 ConnectFailure PEER_OFFLINE'，也和 docs/modules/host-service/connection.md 错误码表里'网络调用失败（非对端返回） | Unavailable | 附带 ConnectFailure PEER_OFFLINE'的说法不符，函数注释'网络失败按对端离线处理'同样不成立。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_peer_host_info_network_failure_has_peer_offline（Go 探测 TestProbeGetPeerHostInfoNetworkFailureHasPeerOffline）失败：'文档承诺网络调用失败附带 PEER_OFFLINE，实际没有 ConnectFailure 详情: unavailable: 对端返回错误: unavailable: dial tcp 127.0.0.1:52290: connect: connection refused'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/switcher.go",
+   "line": 117,
+   "description": "轮询线程每轮都会调用 recoverStreamHook，它要拿 switcher.mu；而 SwitchDisplay 持有同一把锁的同时同步调用 SetOutputName，后者会重启 Sunshine，最长可达停止超时 10 秒加启动超时 30 秒。切换进行期间 refreshDisplays 卡在 hook 上，显示器轮询整体停摆，这段时间里的显示器变化不会在'1 秒轮询内'通知出去，要等切换结束后才补发。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_display_polling_continues_during_switch（Go 探测 TestProbeDisplayPollingContinuesDuringSwitch）失败：'切换显示器进行中时，显示器轮询被阻塞，1 秒内没有通知'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/config.go",
+   "line": 829,
+   "description": "子任务说明要求'RenderConfig 增加输出显示器参数'，实际是保留原签名、另加 RenderConfigWithOutput 和 WriteConfigWithOutput。行为满足验收（写入 output_name，含换行时拒绝），但接口形态与方案不同，形成两套并行入口。",
+   "evidence": "git diff dc48b45..7480816 -- packages/core/sunshine/config.go：新增 RenderConfigWithOutput/WriteConfigWithOutput，RenderConfig(base) 签名未变"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 65,
+   "description": "startAPIServers 先同步调用一次 provider.Refresh(ctx)，provider.Run 启动后又立即 Refresh 一次，启动阶段重复刷新。同步那次在启动路径上最多阻塞 display.List 的 5 秒加 serverinfo 的 2 秒才开始监听接口。",
+   "evidence": "apiservers.go:65 provider.Refresh(ctx)；displays.go Run 首行 provider.Refresh(ctx)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/switcher.go",
+   "line": 135,
+   "description": "recoverMissingDisplay 在 SetOutputName 失败时只记录告警并返回 false，下一秒轮询会再试一次。Sunshine 持续起不来时，每秒都会触发一次停止加启动尝试和一条告警日志，既没有退避，也没有对相同错误去重（不像 logDisplayError 那样去重）。",
+   "evidence": "代码阅读：switcher.go recoverMissingDisplay 失败分支 provider.logger.Warn(...) return false；文档 hostinfo.md 写明'切回失败只记录告警，下一次轮询重试'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/hostinfo.md",
+   "line": 1,
+   "description": "这个任务交付成 5 个提交（0456f3e、a74a5b8、0e4a093、664ba1e、7480816），不符合 AGENTS.md 8.1 节'一个任务交付时整理为一个 commit'。合并进 feature 分支前需要 squash。",
+   "evidence": "git log --oneline dc48b45..7480816 共 5 条"
+  }
+ ],
+ "created_at": "2026-12-07T11:04:36Z"
+}
