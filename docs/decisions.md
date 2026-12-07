@@ -171,3 +171,13 @@
 **代价**：Windows 与 macOS 的真实替换流程未在真机实跑（见 notes.md 待实测）；控制端会话推迟依赖控制端界面接入 `SessionCounter`；前端更新界面尚未接入真实服务。
 **影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
 **放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。
+
+## 27. Windows 构建改用自托管 runner（2026-12-07）
+**选择**：
+- `.github/workflows/verify.yml` 的 build job 中，Windows 项运行在标签为 `self-hosted`、`desklink-win` 的自托管 runner 上，macOS 仍用 GitHub 托管机器。
+- 自托管 runner 的 Windows 服务必须以管理员或 LocalSystem 身份运行，不得使用默认的 NETWORK SERVICE。
+- 来自 fork 的 PR 回退到 GitHub 托管的 `windows-latest`，不在自托管机器上执行外部代码。
+- build job 设置 `DESKLINK_REQUIRE_ELEVATED=1`，并在检出前按进程完整性级别（High 或 System）核验提权，未提权时直接失败。
+**理由**：GitHub 托管 Windows 机器上的失败只在合并阶段暴露，每次失败都会给仓库主人发通知邮件；自托管 runner 让 Windows 下的 vet、测试与编译在合并前真实运行。`winsys` 测试要创建服务、添加防火墙规则并写入 HKLM，都需要管理员权限。
+**影响**：runner 虚拟机离线时 Windows 构建会一直排队；修改 runner 服务账户后须重启服务并重跑失败的构建；细则见 `docs/modules/core/ciworkflow.md`。
+**放弃的方案**：沿用 `windows-latest` 加失败后修复，问题仍要等远端 CI 才发现；对所有 PR 都用自托管 runner，会让 fork 的 PR 在仓库主人的机器上执行代码。
