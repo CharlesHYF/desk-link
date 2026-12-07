@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "911350cb430591a6dfa6cf395229dc2805d5295d",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:a9a181db-dbae-4adc-bfb6-97dad47c1a1b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-windows-vm:T1:90efb5a8b973"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "87cfad7ba69b508e03ece0bb45d03189d7ff7ea4f1559561cb6228c8d5f22ba9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1869418189/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..911350cb430591a6dfa6cf395229dc2805d5295d --stat; git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..911350cb430591a6dfa6cf395229dc2805d5295d; git log --format='%H %an %s%n%b' 2e04124..911350c",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1f357e35592f7ded66c518afe61839f95b62e603a68ac086b8afeea4aa62b665",
+   "output_tail": "构建矩阵的 Windows 项改为标签 desklink-win 的自托管 runner（Windows 11 ARM64 虚拟机），\n在合并前真实运行 Windows 下的 vet、测试与编译；macOS 仍用 GitHub 托管机器。\n\n自托管 runner 不再默认提权，且会执行 PR 代码，因此补两项约束：\n- fork 的 PR 回退到 windows-latest，不在自托管机器上执行代码。\n- 检出前用 net session 核验管理员或 SYSTEM 身份，并设置 DESKLINK_REQUIRE_ELEVATED，\n  使 winsys 的提权用例（含 REG-ACL-001..004）未提权时失败而不是静默跳过。\n"
+  },
+  {
+   "cmd": "(make ci-local > /tmp/review-ci-local-911350c.log 2>&1; echo \"EXIT=$?\" >> /tmp/review-ci-local-911350c.log) ; tail -40 /tmp/review-ci-local-911350c.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "(cd apps/installer && GOOS=windows GOARCH=arm64 go vet ./internal/winsys/ && echo WINVET_OK); (cd packages/core && go test ./ciworkflow -count=1 -v 2>&1 | tail -15)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m venv /tmp/probe-venv-911350c && /tmp/probe-venv-911350c/bin/pip install -q pytest pyyaml && /tmp/probe-venv-911350c/bin/python -m pytest -q verify_probe/test_probe_pr.py 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2e8933d650d5f0a1cd16367fcf2be44fadd0d302538eace88125c3ea9ab17113",
+   "output_tail": "....                                                                     [100%]\n4 passed in 0.04s\n\n[notice] A new release of pip is available: 26.1.1 -> 26.3\n[notice] To update, run: /private/tmp/probe-venv-911350c/bin/python3.14 -m pip install --upgrade pip"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 1,
+   "description": "这个只用来校验 `.github/workflows/verify.yml` 的测试包放在了共享 Go 库 `packages/core` 下，还因此给 core 的 go.mod 加了直接依赖 gopkg.in/yaml.v3。AGENTS.md 10.2 节规定 `packages/core` 用来放多个应用共用的 Go 包，CI 配置的校验不属于这个范围。功能上没有问题，属于目录归属的小问题。",
+   "evidence": "`packages/core/go.mod` 新增 `gopkg.in/yaml.v3 v3.0.1`。新增的 `packages/core/ciworkflow/` 目录里只有 `*_test.go` 文件，没有任何非测试代码。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 135,
+   "description": "自托管 runner 是一台长期使用的机器，并以管理员或 SYSTEM 身份运行。winsys 的提权用例会创建服务、防火墙规则、卸载注册表项，并修改数据目录的 ACL。运行被取消或进程被强制结束时，t.Cleanup 不会执行，这些系统改动会留在虚拟机上，可能影响下一次运行。GitHub 托管机器每次都是全新环境，没有这个问题。建议在 runner 侧定期恢复虚拟机快照，或者在测试开始前先清理同名资源。",
+   "evidence": "`apps/installer/internal/winsys/winsys_windows_test.go:170,209,247,538` 中的提权用例都只靠 `t.Cleanup` 回收资源（行 186、219、262、660）。测试使用固定名称 `DeskLinkWinsysTestService`、`DeskLinkWinsysTestRule`、`DeskLinkWinsysTestUninstall`。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 103,
+   "description": "有几项断言是在 build job 的文本里查子串。例如 `TestElevationCheckRunsBeforeCheckout` 用 `strings.Index` 找 `\"net session\"` 和 `\"actions/checkout\"` 第一次出现的位置。如果以后在 checkout 之前的注释里写到 `actions/checkout`，或者在别处提到 `net session`，测试会误判。对 runner 表达式的求值测试和变异测试写得扎实，这里只是可以做得更稳。",
+   "evidence": "`verify_workflow_test.go:106-111` 直接对比两个字符串在文本中的位置，没有按 YAML 解析出的 steps 顺序来判断。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/ciworkflow_test_cases.md",
+   "line": 10,
+   "description": "用例表把 CIWF-006 排在 CIWF-002 和 CIWF-003 之间，编号不连续。",
+   "evidence": "表格行的顺序是 CIWF-001、002、006、003、004、005。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 136,
+   "description": "验收第二项（PR 上的 `构建 (desklink-win)` 在自托管 runner 上运行并通过）在本机无法验证，本次审查的状态是：未确认。本次已经核实：fork PR、head 仓库已删除（full_name 为空）、仓库名大小写不同、push 这几种情况下，runner 都会正确选择。提权核验步骤排在第一步，并且只在 Windows 矩阵项执行。触发事件里没有 pull_request_target 和 workflow_run。",
+   "evidence": "`verify_probe/test_probe_pr.py` 的 4 个探测用例全部通过。`GOOS=windows GOARCH=arm64 go vet ./internal/winsys/` 通过，说明 requireElevated 的改动能在 Windows 下编译。"
+  }
+ ],
+ "created_at": "2026-12-07T11:16:28Z"
+}
