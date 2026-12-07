@@ -2,7 +2,7 @@
 > 被测代码：`apps/installer/internal/winsys/system_windows.go`(secureDataDirSDDL、SecureDataDir)
 > 执行命令：`cd apps/installer && go test ./internal/winsys -run TestSecureDataDirGrantsUsersReadOnRootFilesOnly -v`，需要在 Windows 上以管理员身份运行
 > 根因：`secureDataDirSDDL` 只授权 SYSTEM 与管理员，desk-link 服务写入的 `local-api.json` 继承该 ACL，以非提权令牌运行的桌面应用与 `desklink-connect` 读取时被拒绝访问，与决定 16 要求的 Users 读取权限不一致
-> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 GitHub windows-latest 的提权环境执行
+> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 CI 的 desklink-win 自托管 runner(管理员身份，DESKLINK_REQUIRE_ELEVATED=1 时未提权即失败)执行
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

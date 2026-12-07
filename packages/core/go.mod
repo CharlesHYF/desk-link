@@ -5,6 +5,7 @@ go 1.26.6
 require (
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sys v0.47.0
+	gopkg.in/yaml.v3 v3.0.1
 	tailscale.com v1.102.4
 )
 
