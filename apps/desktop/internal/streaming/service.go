@@ -470,7 +470,62 @@ func (service *Service) SaveQualitySelection(ctx context.Context, request SaveQu
 		return QualityOptionsResponse{}, err
 	}
 
+	if err := service.applySelectionToSession(ctx, host, request.DeviceID, buildSelectionFromSetting(setting)); err != nil {
+		return QualityOptionsResponse{}, err
+	}
+
 	return service.buildResponse(ctx, request.DeviceID, host, displayID, isPrivacyMode)
+}
+
+// applySelectionToSession 把保存的档位应用到活动会话，没有会话时只保存，下次连接生效。
+// 链路为中继时只更新恢复目标不升档，直连时结果与当前不同则重新串流，重新串流失败返回错误。
+func (service *Service) applySelectionToSession(ctx context.Context, host *desklinkv1.HostInfo, deviceID string, requested quality.Selection) error {
+	state, hasSession := service.sessions.Get(deviceID)
+
+	if !hasSession || state.Session == nil {
+		return nil
+	}
+
+	kind, err := service.resolver.GetLinkKind(ctx, deviceID)
+
+	if err != nil {
+		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", deviceID, "error", err)
+	}
+
+	isRelay := err == nil && IsRelayKind(kind)
+	result, err := service.resolver.ResolveWithHost(ctx, host, ResolveParams{
+		DeviceID:      deviceID,
+		DisplayID:     state.DisplayID,
+		IsPrivacyMode: state.IsPrivacyMode,
+		Selection:     requested,
+		IsRelay:       isRelay,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	if isRelay {
+		state.PreviousSelection = requested
+		state.IsDowngraded = requested.Preset != quality.PresetSmooth
+	}
+
+	if result.Options.Selection != state.Selection {
+		if err := state.Session.Restream(ctx, result.Options.Selection); err != nil {
+			return fmt.Errorf("按新档位重新串流失败: %w", err)
+		}
+
+		state.Selection = result.Options.Selection
+	}
+
+	if !isRelay {
+		state.IsDowngraded = false
+		state.PreviousSelection = quality.Selection{}
+	}
+
+	service.sessions.Set(deviceID, state)
+
+	return nil
 }
 
 // GetDefaultPreset 返回默认档位，没有保存时为 balanced。
@@ -726,6 +781,7 @@ func (service *Service) getStateLocked(deviceID string) *deviceState {
 }
 
 // buildResponse 用已有被控端快照计算并转换响应，读取链路失败时按直连处理。
+// 有活动会话时请求档位取会话实际使用的档位，没有会话时取已保存设置。
 func (service *Service) buildResponse(ctx context.Context, deviceID string, host *desklinkv1.HostInfo, displayID string, isPrivacyMode bool) (QualityOptionsResponse, error) {
 	kind, err := service.resolver.GetLinkKind(ctx, deviceID)
 
@@ -733,11 +789,18 @@ func (service *Service) buildResponse(ctx context.Context, deviceID string, host
 		service.logger.Warn("读取设备链路失败，按直连处理", "deviceId", deviceID, "error", err)
 	}
 
+	selection := buildSelectionFromSetting(service.store.GetDevice(deviceID))
+	state, hasSession := service.sessions.Get(deviceID)
+
+	if hasSession && state.Selection.Preset != "" {
+		selection = state.Selection
+	}
+
 	result, err := service.resolver.ResolveWithHost(ctx, host, ResolveParams{
 		DeviceID:      deviceID,
 		DisplayID:     displayID,
 		IsPrivacyMode: isPrivacyMode,
-		Selection:     buildSelectionFromSetting(service.store.GetDevice(deviceID)),
+		Selection:     selection,
 		IsRelay:       err == nil && IsRelayKind(kind),
 	})
 

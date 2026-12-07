@@ -1,7 +1,7 @@
 /**
  * 画质状态的单元测试：读取与保存、事件替换选项、中继锁定、恢复按钮、订阅引用计数与默认档位
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -486,6 +486,73 @@ describe("保存选择与切换显示器", () => {
 			isHdr: false,
 		});
 		expect(getDeviceQuality("node-b").options?.bitrate.isHigh).toBe(true);
+	});
+
+	it("会话中直连保存成功后清空恢复按钮", async () => {
+		const stopWatch = startQualityWatch();
+		const options = await buildOptions("node-b");
+
+		fakeSource.getQualityOptions.mockResolvedValue(options);
+		fakeSource.handlers.direct({
+			deviceId: "node-b",
+			previousPreset: "hd",
+		});
+		await loadQualityOptions("node-b");
+
+		expect(getDeviceQuality("node-b").restorePreset).toBe("hd");
+
+		const saved = await buildOptions("node-b");
+
+		saved.isRelay = false;
+		fakeSource.saveQualitySelection.mockResolvedValue(saved);
+
+		await saveQualitySelection("node-b", saved.selection);
+
+		expect(getDeviceQuality("node-b").restorePreset).toBe("");
+
+		stopWatch();
+	});
+
+	it("中继下保存成功后保留恢复按钮", async () => {
+		const stopWatch = startQualityWatch();
+		const options = await buildOptions("node-b");
+
+		fakeSource.getQualityOptions.mockResolvedValue(options);
+		fakeSource.handlers.direct({
+			deviceId: "node-b",
+			previousPreset: "hd",
+		});
+		await loadQualityOptions("node-b");
+
+		const saved = await buildOptions("node-b");
+
+		saved.isRelay = true;
+		fakeSource.saveQualitySelection.mockResolvedValue(saved);
+
+		await saveQualitySelection("node-b", saved.selection);
+
+		expect(getDeviceQuality("node-b").restorePreset).toBe("hd");
+
+		stopWatch();
+	});
+
+	it("保存失败时保留恢复按钮", async () => {
+		const stopWatch = startQualityWatch();
+		const options = await buildOptions("node-b");
+
+		fakeSource.getQualityOptions.mockResolvedValue(options);
+		fakeSource.handlers.direct({
+			deviceId: "node-b",
+			previousPreset: "hd",
+		});
+		await loadQualityOptions("node-b");
+		fakeSource.saveQualitySelection.mockRejectedValue(new Error("按新档位重新串流失败: 串流进程已退出"));
+
+		await saveQualitySelection("node-b", options.selection);
+
+		expect(getDeviceQuality("node-b").restorePreset).toBe("hd");
+
+		stopWatch();
 	});
 
 	it("保存失败时保留原选项并记录错误", async () => {
