@@ -80,15 +80,17 @@ func (recorder *callRecorder) getCalls() []string {
 
 // fakeSunshineAPI 是假的 Sunshine 管理接口，记录配对提交、取消配对与关闭串流调用。
 type fakeSunshineAPI struct {
-	mutex            sync.Mutex
-	closeErr         error
-	closeCount       int
-	listCount        int
-	submits          []sunshine.SubmitPinRequest
-	pairedClients    []sunshine.PairedClient
-	unpairedUUIDs    []string
-	unpairAllCount   int
-	listClientsError error
+	mutex         sync.Mutex
+	closeErr      error
+	closeCount    int
+	listCount     int
+	submits       []sunshine.SubmitPinRequest
+	pairedClients []sunshine.PairedClient
+	// pairedAfterSubmit 是 SubmitPin 成功后新增到已配对列表的客户端，模拟 Sunshine 完成配对。
+	pairedAfterSubmit []sunshine.PairedClient
+	unpairedUUIDs     []string
+	unpairAllCount    int
+	listClientsError  error
 }
 
 func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
@@ -149,6 +151,7 @@ func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.Submit
 	defer api.mutex.Unlock()
 
 	api.submits = append(api.submits, request)
+	api.pairedClients = append(api.pairedClients, api.pairedAfterSubmit...)
 
 	return nil
 }

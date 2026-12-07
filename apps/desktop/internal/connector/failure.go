@@ -91,6 +91,11 @@ func BuildFailureMessage(reason Reason, deviceName string, busyClientName string
 	}
 }
 
+// BuildDirectUnreachableMessage 生成按 IP 直连时连不上对方的文案，对应 PRD 3.5 的连不上提示。
+func BuildDirectUnreachableMessage(address string) string {
+	return "连接不到 " + address + "。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网"
+}
+
 // parseConnectFailure 从 connect 错误详情里取出 ConnectFailure，没有时返回 nil。
 func parseConnectFailure(err error) *desklinkv1.ConnectFailure {
 	var connectErr *connect.Error

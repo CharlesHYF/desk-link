@@ -143,7 +143,19 @@ func (connector *Connector) ConnectByCode(ctx context.Context, address string, m
 		Credential:  credential,
 	}
 
-	return connector.connectWith(ctx, request, address, address, report)
+	active, err := connector.connectWith(ctx, request, address, address, report)
+
+	if err == nil {
+		return active, nil
+	}
+
+	var connectError *ConnectError
+
+	if errors.As(err, &connectError) && connectError.Reason == ReasonPeerOffline {
+		connectError.Message = BuildDirectUnreachableMessage(address)
+	}
+
+	return nil, err
 }
 
 // connectWith 按请求申请会话并完成配对与启动画面，deviceID 是清理会话与回滚配对时使用的设备标识。

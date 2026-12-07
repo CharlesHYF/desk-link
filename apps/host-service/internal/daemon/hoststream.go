@@ -114,6 +114,7 @@ type hostStream struct {
 	forwarding io.Closer
 	lanForward io.Closer
 	lanAPI     *lanAPIServer
+	pairings   *sessionPairingTracker
 }
 
 var _ remoteapi.CertificateSource = (*hostStream)(nil)
@@ -147,9 +148,16 @@ func (stream *hostStream) buildPairingSubmitter() remoteapi.PairingSubmitter {
 		return nil
 	}
 
-	return pairing.NewSubmitter(func() (pairing.SunshineClient, error) {
+	submitter := pairing.NewSubmitter(func() (pairing.SunshineClient, error) {
 		return stream.newSunshineClient()
 	}, pairing.Options{})
+	tracker := newSessionPairingTracker(stream.logger, stream, submitter)
+
+	stream.mutex.Lock()
+	stream.pairings = tracker
+	stream.mutex.Unlock()
+
+	return tracker
 }
 
 // buildCertificateSource 返回证书指纹来源，没有配置 Sunshine 时返回 nil。
@@ -519,7 +527,7 @@ func findIPv4Address(status tailnet.NodeStatus) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
-// HandleSessionEnd 在会话结束后请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该控制端的配对，失败只记录日志。
+// HandleSessionEnd 在会话结束后请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该会话新增的配对，失败只记录日志。
 // 同账号会话保留配对，连接码会话取消配对后必须重新经 RequestSession 校验并配对才能再次串流。
 func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 	client, err := stream.newSunshineClient()
@@ -531,10 +539,7 @@ func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 	}
 
 	stream.closeStreaming(client, endedSession)
-
-	if endedSession.IsPairingRevocable {
-		stream.unpairSessionClient(client, endedSession)
-	}
+	stream.unpairSessionClient(client, endedSession)
 }
 
 // closeStreaming 请求 Sunshine 关闭串流，失败只记录日志。
@@ -551,31 +556,28 @@ func (stream *hostStream) closeStreaming(client SunshineAPI, endedSession sessio
 	stream.logger.Info("会话已结束，已关闭 Sunshine 串流", "sessionID", endedSession.ID)
 }
 
-// unpairSessionClient 取消与会话客户端名相同的全部已配对客户端，失败只记录日志。
+// unpairSessionClient 取消该会话提交 PIN 后新增的配对，只对连接码与固定密码会话生效，失败只记录日志。
+// 按配对编号取消而不是按客户端名，避免误取消同名的其他已配对设备。
 func (stream *hostStream) unpairSessionClient(client SunshineAPI, endedSession session.Session) {
-	clientName := strings.TrimSpace(endedSession.ClientName)
+	stream.mutex.Lock()
+	tracker := stream.pairings
+	stream.mutex.Unlock()
 
-	if clientName == "" {
+	if tracker == nil {
 		return
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), closeStreamTimeout)
 	defer cancel()
 
-	pairedClients, err := client.ListClients(ctx)
+	pairedUUIDs := tracker.takeSessionPairings(ctx, endedSession.ID, strings.TrimSpace(endedSession.ClientName))
 
-	if err != nil {
-		stream.logger.Warn("查询已配对客户端失败，无法取消配对", "sessionID", endedSession.ID, "error", err)
-
+	if !endedSession.IsPairingRevocable {
 		return
 	}
 
-	for _, pairedClient := range pairedClients {
-		if pairedClient.Name != clientName {
-			continue
-		}
-
-		if err := client.UnpairClient(ctx, pairedClient.UUID); err != nil {
+	for _, pairedUUID := range pairedUUIDs {
+		if err := client.UnpairClient(ctx, pairedUUID); err != nil {
 			stream.logger.Warn("取消客户端配对失败", "sessionID", endedSession.ID, "error", err)
 
 			continue

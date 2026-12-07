@@ -739,3 +739,20 @@ func TestConnectByCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
 		},
 	}, fix.emitter.getNamed(EventConnectFinished))
 }
+
+func TestConnectByCodePeerUnreachableEmitsPRDMessage(t *testing.T) {
+	fix := newFixture(t)
+	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, failure
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456"))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", event.Message)
+	assert.Equal(t, reasonPeerOffline, event.Reason)
+}
