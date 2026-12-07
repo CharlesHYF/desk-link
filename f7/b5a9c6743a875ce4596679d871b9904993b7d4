@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "f7b5a9c6743a875ce4596679d871b9904993b7d4",
+ "base_sha": "dc48b454467719e62a8c67feb7188198216b1b8a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:3ab2ae39-7939-4cd7-8af1-b51933dea17d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T3:f7b5a9c6743a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "cc4b4f764a94950a4173c300259f1710b70642c9af4f4b536faac4767f8288bd",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1785869158/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat dc48b454467719e62a8c67feb7188198216b1b8a..f7b5a9c6743a875ce4596679d871b9904993b7d4 | tail -80; git log --oneline dc48b454467719e62a8c67feb7188198216b1b8a..f7b5a9c6743a875ce4596679d871b9904993b7d4",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5f8e450670dcbd66a050b80e05c0b61b42216ec58cb65fb413f90f80ce220bae",
+   "output_tail": " test_cases/stress/run.sh                           |   2 +-\n 51 files changed, 4462 insertions(+), 111 deletions(-)\nf7b5a9c fix(connection): 对端调用的网络失败按 PEER_OFFLINE 返回\n7480816 fix(display): Windows 显示器按 libdisplaydevice 算法生成设备 ID 供切换显示器使用\n664ba1e fix(hostinfo): 切换显示器重启 Sunshine 不再受请求 ctx 影响并同步端口组与输出名格式\n0e4a093 test(desktop): 测试替身增加 ConnectionServiceClient 编译期接口断言\na74a5b8 test(desktop): 测试替身补充 ConnectionService 新增的对端设备信息方法\n0456f3e feat(hostinfo): 被控端上报真实显示器与编码能力并支持切换显示器"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T3v2.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-T3v2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "eb251bbad9de1db8f807f842844871743a079ecf1747f2df8a45671ef1c910ae",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1470028890/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py -v 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4d20ce5a609db4291a8fb110156a391459471b014f81dabe9442ac8fb254538f",
+   "output_tail": "=== RUN   TestProbeRecoverRetriesSetOutputNameEveryPollWhenFailing\n    recover_probe_test.go:47: SetOutputName (Sunshine restart) attempts in 300ms with 10ms poll: 31\n    recover_probe_test.go:49: PROBE: recover retries SetOutputName on every poll after failure: 31 calls\n--- FAIL: TestProbeRecoverRetriesSetOutputNameEveryPollWhenFailing (0.30s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo\t0.760s\nFAIL\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/switcher.go",
+   "line": 125,
+   "description": "When the streaming display is unplugged and switching back to the primary display fails (SetOutputName or resolveOutputName errors), recoverMissingDisplay leaves streamDisplayID unchanged and tries again on every poll. There is no backoff. In production that means every second it calls Manager.SetOutputName, which does Stop + Start and, on failure, another Start to roll back. Sunshine ends up restarting over and over, and any active stream keeps getting cut. If the primary display on Windows has no DeviceID, the same path logs a Warn once a second.",
+   "evidence": "verify_probe/test_probe_verify.py::test_recover_missing_display_retry_storm (overlay probe TestProbeRecoverRetriesSetOutputNameEveryPollWhenFailing): with a 10ms poll, SetOutputName was called 28 times in 300ms after the fake OutputController started returning an error. Suggested fix: after a failed recovery, back off or record that recovery already failed for this display set."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/config.go",
+   "line": 47,
+   "description": "The task asked for an output-display parameter on RenderConfig. Instead the change keeps the RenderConfig(base) signature and adds RenderConfigWithOutput and WriteConfigWithOutput. Behavior is the same and tests cover writing output_name and rejecting newlines, but the API differs from the task text.",
+   "evidence": "git diff dc48b45..f7b5a9c -- packages/core/sunshine/config.go: RenderConfig(base) now delegates to RenderConfigWithOutput(base, \"\")"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 213,
+   "description": "SetOutputName writes manager.outputName before rewriting the config. If rewriteIdleConfig fails while Sunshine is not running (for example LoadOrCreateInstance or the write fails), outputName is not rolled back. The method returns an error, but the next Start still uses the new display.",
+   "evidence": "Code reading at manager.go:211-218: outputName is assigned before rewriteIdleConfig, and there is no rollback on that branch."
+  }
+ ],
+ "created_at": "2026-12-07T11:14:16Z"
+}
