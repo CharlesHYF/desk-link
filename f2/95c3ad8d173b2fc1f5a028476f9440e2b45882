@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "f295c3ad8d173b2fc1f5a028476f9440e2b45882",
+ "base_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:b3d267c4-fac1-492a-a425-5933f5b24e53",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P1:f295c3ad8d17",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d9983f4e1866f7b3561643661eaad0b10cbb7647a9a15b2c8f0db655ebc656a7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3889688328/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c..f295c3ad8d173b2fc1f5a028476f9440e2b45882 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d46f968ebfc7ddd0b3ea9c942c6b1e028279826b329d1d79f08c7aa8e7aefb00",
+   "output_tail": " packages/proto/desklink/v1/connection.proto        |   8 +\n packages/proto/gen/go/desklink/v1/connection.pb.go |  74 +++++--\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  32 ++-\n .../connect_code_page_prototype_test_cases.md      |  15 ++\n .../host-service/unit/connect_code_test_cases.md   |  17 ++\n test_cases/stress/README.md                        |   3 +\n test_cases/stress/report.md                        |   1 +\n 39 files changed, 1785 insertions(+), 85 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-verify2.log 2>&1; echo exit=$?; tail -40 /tmp/ci-local-verify2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3c70d1ab0177d22cde38358919576ea4db9fbd011fd37b3d728127f1b450329d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3616017961/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_lan_forwarding_respects_remote_control_toggle()\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "d56b4c6ed1a7cc61ef584556306d04d75bffc0721e83668b44e168929e3a01e7",
+   "output_tail": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_lan_forwarding_respects_remote_control_toggle()\n                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-P1-verify-2-f295c3ad/verify_probe/test_probe_verify.py\", line 40, in test_lan_forwarding_respects_remote_control_toggle\n    assert result.returncode == 0, \"局域网转发在被控开关关闭时仍然启动\"\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 局域网转发在被控开关关闭时仍然启动"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 178,
+   "description": "PRD 3.5 规定被控端只在\"允许被远程控制\"开启，并且未登录或开启了\"允许局域网连接码连接\"时，才在局域网地址上转发 Sunshine 标准端口；PRD 3.7 和 decisions.md:81 也要求被控关闭时不监听 Sunshine 转发端口。实现里 Sunshine 一启动就调用 startLANForwarding，只看 IsLANForwardingEnabled（DefaultOptions 默认 true），不检查被控开关和 tailnet 登录状态，开关切换时也不关闭转发。结果是 0.0.0.0 上的 47984/47989/48010/47998-48000 一直开放。另外会话结束时不会取消 Sunshine 配对（host-service 里没有调用 Unpair），所以用临时码经本机确认连过一次的控制端，之后可以不经 RequestSession、不输码也不经确认，直接用 Moonlight 连被控端局域网 IP 串流；被控开关关闭时同样能连。模块文档已知边界 1 只写了不按网卡限制，没有写不满足 PRD 的监听条件。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py::test_lan_forwarding_respects_remote_control_toggle（用 go test -overlay 注入 TestProbeLANForwardingIgnoresRemoteControlDisabled，设置 is_remote_control_allowed=false）的输出：\"zz_verify_probe_test.go:40: PRD 3.5/3.7: 允许被远程控制关闭时不应在全部网卡上转发 Sunshine 标准端口，但局域网转发已启动 --- FAIL\"；options.go:83 中 IsLANForwardingEnabled: true；在 apps/host-service 中搜索 Unpair 没有结果；PRD 原文见 docs/prd.md:278"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 270,
+   "description": "页面的连接状态监听只处理 failed 和 success。连接被取消（handleConnectFinished 收到 reason=cancelled 后把状态置为 idle）或会话结束事件把状态置为 idle 时，页面会一直停在\"连接中\"，按钮保持禁用，而且页面上没有取消入口。连接码直连申请会话最长要等 40 秒，这段时间用户无法中止。views/connectCode.test.ts 也没有覆盖 idle 和取消的情况。",
+   "evidence": "store/modules/desk.ts:310-311 在 reason 为 cancelled 时把 status 置为 idle；ConnectCode/index.vue:270-293 的 watch 没有处理 idle 分支"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 214,
+   "description": "PRD 3.5 要求表单的对方 IP 支持 IPv4 或 IPv6，页面仍然只用 IPV4_PATTERN 校验，后端 connectByAddress 实际支持 IPv6。这是原型遗留的问题，不在本次子任务的问题清单里。",
+   "evidence": "docs/prd.md:275 写明\"对方 IP（必填，IPv4 或 IPv6）\"；index.vue:214 的 IPV4_PATTERN；测试断言\"请输入有效的 IPv4 地址\""
+  }
+ ],
+ "created_at": "2026-12-07T00:29:43Z"
+}
