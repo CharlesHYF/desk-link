@@ -1,6 +1,6 @@
 // winsys Windows 真实实现的集成测试，需要管理员权限的用例在非提权时跳过
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package winsys
 
@@ -185,10 +185,17 @@ func TestServiceLifecycleCreateUpdateDelete(t *testing.T) {
 	status, err := services.Query(testServiceName)
 	require.NoError(t, err)
 	assert.Equal(t, ServiceStateStopped, status.State)
+	assert.Equal(t, ServiceStartAutomatic, status.StartType)
 	assert.True(t, strings.EqualFold(binaryPath, status.BinaryPath), status.BinaryPath)
 
 	spec.DisplayName = "DeskLink Winsys Test Updated"
+	spec.StartType = ServiceStartManual
 	require.NoError(t, services.UpdateConfig(spec))
+
+	status, err = services.Query(testServiceName)
+	require.NoError(t, err)
+	assert.Equal(t, ServiceStartManual, status.StartType)
+
 	require.NoError(t, services.Stop(ctx, testServiceName))
 	require.NoError(t, services.Delete(ctx, testServiceName))
 
