@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S2-1",
+ "verified_sha": "efd1c53ca71083f4062d2c2a40bb182c7c55b252",
+ "base_sha": "851c68d38f135cba5f3237fe08e045922e9f39e1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f30d24e8-d155-40f8-8f66-d6a05cf9930f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:S2-1:efd1c53ca710",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "cbc75deb0927919f44d321d959d9665ec2bcee087c50b46f5da164965834ffc1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2098062171/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git merge-tree --write-tree --name-only f2d946c 851c68d",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 6aad2a0002c1ac76421627a6e403098ddd47a84b efd1c53",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "73337e201aba5a28fd2ab80453cff152157f1761487ae972c78721ec8633c565",
+   "output_tail": " docs/decisions.md                     | 27 ++++++++++++++-------------\n docs/modules/core/macdeploy.md        |  2 +-\n docs/modules/core/sunshine.md         |  2 +-\n docs/modules/host-service/overview.md |  2 +-\n docs/modules/installer/setup.md       |  2 +-\n docs/notes.md                         |  2 +-\n packages/core/go.mod                  |  3 ---\n 9 files changed, 21 insertions(+), 23 deletions(-)"
+  },
+  {
+   "cmd": "grep -rn '第 28 条\\|第28条\\|决定 28\\|决策 28\\|第 29 条' --exclude-dir=node_modules --exclude-dir=.git .",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8302b581c08f48c81e3ed0e0695aa239947a355509e9feb5b84ba04d3f8571f7",
+   "output_tail": "./docs/modules/core/macdeploy.md:271:应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 29 条。\n./docs/modules/core/ciworkflow.md:7:> 需求来源：docs/decisions.md 第 28 条（Windows 构建改用自托管 runner）\n./docs/modules/core/ciworkflow.md:68:合并前由项目负责人确认仓库可见性与上表设置已生效，结果记入 `docs/decisions.md` 第 28 条；未确认前不得注册自托管 runner。\n./docs/modules/host-service/overview.md:395:下图对应 `resolveSunshineLaunch` 的优先级判断，条件与表格一致，取舍见 docs/decisions.md 第 29 条。\n./docs/modules/installer/setup.md:164:下图是安装引擎注册与启动服务的顺序，`desk-link-sunshine` 为手动启动，不由安装器启动，取舍见 docs/decisions.md 第 29 条。\n./docs/decisions.md:156:- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 29 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。\n./README.md:46:`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf` 后启动它，退出或关闭被控时停止它，两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 29 条：\n./AGENTS.md:278:- 第三方固定版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 `docs/notes.md` 末尾。macOS 用 `make build-macos-app SUNSHINE_APP=... MOONLIGHT_APP=...` 内置，服务模型见 `docs/decisions.md` 第 29 条。"
+  },
+  {
+   "cmd": "grep -n 'golang.org/x/sys' packages/core/go.mod",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c5ea76900fe7a0727a8aa465ced1d2e83489fef146a24dd29dbbc7fd48e0aa61",
+   "output_tail": "7:\tgolang.org/x/sys v0.47.0"
+  },
+  {
+   "cmd": "cd packages/core && go build ./... && go vet ./... && go test ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/ -run Decision -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3200e95f3ffc931358dad3b1924f9c46e77d5bc3c3bd814c4d1afae935fe9021",
+   "output_tail": "test_m1_body_unchanged (__main__.ProbeMergeResult.test_m1_body_unchanged) ... ok\ntest_merge_commit_numbers_strictly_increasing (__main__.ProbeMergeResult.test_merge_commit_numbers_strictly_increasing) ... ok\ntest_runner_section_unchanged (__main__.ProbeMergeResult.test_runner_section_unchanged) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.130s\n\nOK"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8d33dc0b2dcf5d2082f1440b917881b6443b3ab3f2d450be434e05bd0b5db13d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3985189411/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [],
+ "created_at": "2026-12-07T15:12:43Z"
+}
