@@ -126,7 +126,7 @@ func newProvider(options Options) (*hostinfo.Provider, error) {
 // startRemoteAPI 在 tailnet 地址与局域网地址上启动对其他设备开放的接口，局域网接口只有临时连接码与固定密码能通过鉴权。
 func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, options Options) error {
 	address := options.RemoteAPIAddress
-	handler, err := remoteapi.NewHandler(remoteapi.Dependencies{
+	dependencies := remoteapi.Dependencies{
 		Verifier:    node,
 		Sessions:    sessions,
 		HostInfo:    provider,
@@ -135,13 +135,14 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		Pairing:     stream.buildPairingSubmitter(),
 		Certificate: stream.buildCertificateSource(),
 		Logger:      logger,
-	})
+	}
+	handler, err := remoteapi.NewHandler(dependencies)
 
 	if err != nil {
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
 	}
 
-	startLANAPI(ctx, logger, waitGroup, handler, options.LANRemoteAPIAddress)
+	startLANAPI(ctx, logger, waitGroup, dependencies, options.LANRemoteAPIAddress)
 
 	listener, err := node.Listen("tcp", address)
 
@@ -163,9 +164,26 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 	return nil
 }
 
-// startLANAPI 在局域网地址上提供与 tailnet 接口相同的处理器，来源不是同账号节点时只有 RequestSession 可调用，监听失败只记录告警。
-func startLANAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, handler http.Handler, address string) {
+// lanAccountVerifier 对局域网来源一律判定为非同账号，因为 WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造。
+type lanAccountVerifier struct{}
+
+// VerifySameAccount 对任何来源返回非同账号。
+func (lanAccountVerifier) VerifySameAccount(_ context.Context, _ string) (tailnet.PeerIdentity, error) {
+	return tailnet.PeerIdentity{}, tailnet.ErrNotSameAccount
+}
+
+// startLANAPI 在局域网地址上提供接口，来源一律按非同账号处理，只有连接码与固定密码或会话令牌能通过鉴权，监听失败只记录告警。
+func startLANAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, dependencies remoteapi.Dependencies, address string) {
 	if address == "" {
+		return
+	}
+
+	dependencies.Verifier = lanAccountVerifier{}
+	handler, err := remoteapi.NewHandler(dependencies)
+
+	if err != nil {
+		logger.Warn("创建局域网接口失败，连接码直连不可用", "error", err)
+
 		return
 	}
 

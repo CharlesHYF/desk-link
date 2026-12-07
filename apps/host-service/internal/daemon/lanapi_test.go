@@ -78,6 +78,34 @@ func TestRunServesRequestSessionOnLANAddress(t *testing.T) {
 	assert.NotEmpty(t, response.Msg.GetSessionToken())
 }
 
+func TestLANAddressRejectsSameAccountSourceWithoutCredential(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	_, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	baseURL := "http://" + options.LANRemoteAPIAddress
+	sessionClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, baseURL)
+	_, err := sessionClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "Control PC",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+
+	require.Error(t, err, "局域网接口不应接受 SAME_ACCOUNT 方式且不带凭据的会话申请")
+
+	hostInfoClient := desklinkv1connect.NewHostInfoServiceClient(http.DefaultClient, baseURL)
+	_, err = hostInfoClient.GetHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetHostInfoRequest{}))
+
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "局域网接口不信任来源 IP，没有令牌的设备信息读取应被拒绝")
+
+	wakeClient := desklinkv1connect.NewWakeServiceClient(http.DefaultClient, baseURL)
+	_, err = wakeClient.WakePeer(context.Background(), connect.NewRequest(&desklinkv1.WakePeerRequest{}))
+
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "局域网接口不应放行仅限同账号的唤醒接口")
+}
+
 func TestRunDoesNotListenOnLANWhenAddressIsEmpty(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")

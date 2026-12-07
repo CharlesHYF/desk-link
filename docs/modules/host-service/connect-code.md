@@ -81,7 +81,7 @@
                                Moonlight 连 127.0.0.1 ------> 0.0.0.0 标准端口 -> Sunshine
 ```
 
-- 被控端 `LANRemoteAPIAddress`（默认 `:47980`）上提供与 tailnet 接口相同的处理器，服务启动即监听，不依赖 tailnet 登录。来源不是同账号节点时只有 `RequestSession` 能通过鉴权，其他接口返回未授权，所以局域网上只暴露连接码与固定密码校验。监听失败只记录告警，不影响 tailnet 接口。
+- 被控端 `LANRemoteAPIAddress`（默认 `:47980`）上提供接口，服务启动即监听，不依赖 tailnet 登录。局域网处理器使用独立的账号核验器，来源一律判定为非同账号（WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造），所以 `SAME_ACCOUNT` 认证方式、设备信息读取（无令牌）与唤醒接口都被拒绝，只有 `RequestSession` 的临时码与固定密码校验和会话令牌能通过鉴权。监听失败只记录告警，不影响 tailnet 接口。
 - 被控端 Sunshine 启动后，`IsLANForwardingEnabled`（默认开启）在本机全部网卡上把 Sunshine 标准端口（47984、47989、48010、47998、47999、48000）转发到实际端口，不依赖 tailnet 地址。标准端口被用户自己的 Sunshine 占用时转发启动失败，记录告警，连接码直连不可用。
 - 控制端 `ConnectionService.ConnectDevice` 的 `peer_address` 直连流程见 `docs/modules/proto/connection-api.md`；桌面端 `DeskService.ConnectByCode(address, method, credential)` 异步执行，进度与结果复用 `desk:connect-progress`、`desk:connect-finished` 事件，设备 ID 为对方 IP。
 - 控制端连接码页面调用真实接口：提交后进入连接中，收到 `desk:connect-finished` 成功时 700 毫秒后进入 `/stream/<对方 IP>`，失败时显示被控端返回的文案；串流页的设备取自 `codePeerState`，不依赖设备列表。
