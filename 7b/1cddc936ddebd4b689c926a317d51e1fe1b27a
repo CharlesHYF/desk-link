@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "7b1cddc936ddebd4b689c926a317d51e1fe1b27a",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:f290a77a-2a7c-42f3-a43f-d19e7f4e7c0c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:7b1cddc936dd",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2997c475e780ff3036f84ae536050aaf064c681572699002ee9d675cdefc2360",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-821004011/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..7b1cddc936ddebd4b689c926a317d51e1fe1b27a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4552e1fd9505eed3abe4c1214d788d2f94628650123defb3ce5d474b045f2c56",
+   "output_tail": " - 地址在 100.64.0.0/10 或 fd7a:115c:a1e0::/48 内时经 tailnet 拨号并使用 tailnet 回环转发，其余地址（局域网或公网）直接拨号并使用本机网络栈的回环转发。\n - 非 tailnet 地址走 TLS 1.3，握手只接受指纹等于 `peer_certificate_fingerprint`（为空时取本机保存的该 IP 已核对指纹）的证书；两者都没有或不一致时握手失败，临时码、固定密码与会话令牌都不会发出，返回 `CERTIFICATE_UNVERIFIED`，详情 `peer_certificate_fingerprint` 为对端实际出示的指纹。握手成功后本机保存该指纹，下次同一 IP 自动沿用。\n-- 申请会话的等待上限为 40 秒，覆盖被控端 30 秒的本机确认。\n+- `display_id` 与 `quality_preset` 与同账号连接一样生效：`display_id` 去掉首尾空白后写入 `RequestSession`，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回 `InvalidArgument`，不附带 ConnectFailure。\n+- 申请会话的等待上限为 120 秒：本机确认窗口 40 秒（覆盖被控端 30 秒的本机确认）加显示器切换上限 80 秒。被控端确认通过后才会切换显示器并可能重启 Sunshine，只等 40 秒会让控制端先超时而被控端已开会话。\n - 控制端未登录 tailnet 时，`client_id` 取 `desklink-` 加电脑名，`client_name` 取电脑名。\n - 凭据类失败（码或密码错误、来源被锁定、被控端拒绝、确认超时）统一返回 `CREDENTIAL_REJECTED`，connect 错误码沿用被控端返回的 Unauthenticated、ResourceExhausted、PermissionDenied、DeadlineExceeded，错误信息保留被控端文案并由界面原样显示。\n "
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1667567f5db7e421976903e13a0cf19e466789ab2c0951210406d95de0c4e454",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3640428813/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b28de4bdcbc2ee2ccfc0ba9cc5241b86314a99a4876f46fdcdd965488c9e4935",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3586235770/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cd240029b72bbb9198b8582dd3b2a6fccadeb3d7ba2e0be2a3e1111bee2faa41",
+   "output_tail": "=== RUN   TestProbeTimeoutCode\n    probe_verify_test.go:35: PROBE timeout code=deadline_exceeded err=deadline_exceeded: context deadline exceeded\n--- PASS: TestProbeTimeoutCode (0.10s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t1.200s\nFAIL\n\n"
+  },
+  {
+   "cmd": "ls test_cases/host-service/regression/connect_code_display_quality_test_cases.md",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "1113ccda4848435c58fa22f9a1abd50e06d2e9ae9e2bd5b6abab442769ec38da",
+   "output_tail": "ls: test_cases/host-service/regression/connect_code_display_quality_test_cases.md: No such file or directory"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/host-service/regression/",
+   "description": "验收点要求在 test_cases/host-service/regression/ 下写回归用例说明，AGENTS.md 第 8 节的 Bug 修复闸门也要求用例说明写进 test_cases/<应用名>/regression/。这次提交没有在该目录新增任何文件，而是把用例表写进了 docs/modules/desktop/quality.md。commit message 用编排引擎 fnmatch 范围检查作理由，但没有证据支持，而且作者自己在 connection.md 里引用的也是该目录下的文件。",
+   "evidence": "git diff --stat 906720c..7b1cddc 中没有 test_cases/ 下的文件；ls test_cases/host-service/regression/ 列出 14 个已有文件，没有 connect_code_display_quality_test_cases.md"
+  },
+  {
+   "severity": "blocking",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 308,
+   "description": "模块文档新增的一行写着用例说明见 test_cases/host-service/regression/connect_code_display_quality_test_cases.md，但该文件不存在，链接失效，文档与仓库不符。",
+   "evidence": "ls test_cases/host-service/regression/connect_code_display_quality_test_cases.md -> No such file or directory"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/quality.md",
+   "line": 107,
+   "description": "RG-CDQ-004 的期望写成'返回 Unavailable'，实际超时后返回码是 DeadlineExceeded，经 mapCodeSessionError 映射为 CREDENTIAL_REJECTED。文档期望与实现不符；对应测试 TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch 只断言 require.Error，没有断言返回码，查不出这个偏差。",
+   "evidence": "探测 TestProbeTimeoutCode 输出：PROBE timeout code=deadline_exceeded err=deadline_exceeded: context deadline exceeded"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 326,
+   "description": "TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch 断言过弱：它只检查有错误、没有打开回环，不检查等待时长是否至少为确认窗口加切换上限。回退到修复前的实现（只等确认窗口）时它照样通过，测不出'上限等于两者之和'这条规则。",
+   "evidence": "python3 verify_probe/test_probe_verify.py 的回退实现一节：--- PASS: TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch (0.10s)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 203,
+   "description": "控制端本地 120 秒等待超时后返回 DeadlineExceeded，经 mapCodeSessionError 映射为 CREDENTIAL_REJECTED（确认超时）。如果被控端确认已通过、只是切换显示器或重启 Sunshine 超时，界面会把它显示成凭据类失败，提示不准确。这是原有映射规则，本次没有改。",
+   "evidence": "apps/host-service/internal/connection/remote_client.go:311 把 CodeDeadlineExceeded 映射为 CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED；探测输出 code=deadline_exceeded"
+  }
+ ],
+ "created_at": "2026-12-07T23:21:18Z"
+}
