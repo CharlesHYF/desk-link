@@ -43,7 +43,8 @@ const defaultServiceName = "desk-link-sunshine"
 
 // Options 是 Manager 的构造参数。
 type Options struct {
-	// BinaryPath 是 Sunshine 可执行文件的绝对路径，服务模式下可为空，非空时只校验存在性。
+	// BinaryPath 是 Sunshine 可执行文件的绝对路径，服务模式下可为空，非空时用于每次启动前执行 --creds。
+	// 服务模式下不传路径会跳过 --creds，Sunshine 管理接口无法通过 DeskLink 的认证。
 	BinaryPath string
 	// ConfigDir 是独立配置目录，规则见 NewLayout。
 	ConfigDir string
@@ -440,12 +441,19 @@ func (manager *Manager) waitHealthy(ctx context.Context, started *runningInstanc
 	}
 }
 
-// startService 先清掉服务上次残留再启动服务，并等待 serverinfo 通过，配置必须已写好。
+// startService 依次清掉服务上次残留、执行 --creds 写入凭据、启动服务并等待 serverinfo 通过，配置必须已写好。
 func (manager *Manager) startService(ctx context.Context, portSet ports.PortSet, instance Instance) (*runningInstance, error) {
 	serviceName := manager.getServiceName()
 
 	if err := manager.stopService(ctx); err != nil {
 		return nil, err
+	}
+
+	// 旧实例停止后再写凭据，避免旧实例退出时保存的状态覆盖新凭据；路径为空时无法执行 --creds。
+	if manager.options.BinaryPath != "" {
+		if err := manager.writeCredentials(ctx, instance); err != nil {
+			return nil, err
+		}
 	}
 
 	startCtx, cancel := context.WithTimeout(ctx, manager.options.StartTimeout)

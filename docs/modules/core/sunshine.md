@@ -157,7 +157,7 @@ Start(ctx)
 
 ## 服务模式
 ### 功能描述
-安装与部署注册的 `desk-link-sunshine` 系统服务（macOS `com.desklink.sunshine`，Windows 经 `sunshinesvc.exe` 把 `sunshine.exe` 拉进用户会话）自己不带 `sunshine.conf`。服务注册为手动启动：desk-link 先选好端口、写好 `sunshine.conf`，再启动该服务；退出或关闭被控时停止该服务。`Options.ServiceControl` 非 nil 时 Manager 进入服务模式，为 nil 时保持子进程行为（`DESKLINK_SUNSHINE_BIN` 开发覆盖走子进程模式）。
+安装与部署注册的 `desk-link-sunshine` 系统服务（macOS `com.desklink.sunshine`，Windows 经 `sunshinesvc.exe` 把 `sunshine.exe` 拉进用户会话）自己不带 `sunshine.conf`。服务注册为手动启动：desk-link 先选好端口、写好 `sunshine.conf`，再启动该服务；退出或关闭被控时停止该服务。`Options.ServiceControl` 非 nil 时 Manager 进入服务模式，每次启动按"停止残留、执行 --creds、启动服务"的顺序执行，为 nil 时保持子进程行为（`DESKLINK_SUNSHINE_BIN` 开发覆盖走子进程模式）。
 
 ### 接口信息
 | 项 | 值 |
@@ -181,6 +181,7 @@ Start(ctx)
   +-- ports.SelectPortSet(LastBase, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
   +-- WriteConfig(base)  ------------------------失败--> 返回，不调用 ServiceControl
   +-- ServiceControl.Stop  清掉上次残留 ---------失败--> ErrServiceControlFailed
+  +-- BinaryPath 非空时执行 --creds ------------失败--> ErrCredentialsFailed，不调用 Start
   +-- ServiceControl.Start ---------------------失败--> ErrServiceControlFailed
   +-- 每 200 毫秒请求 /serverinfo
   |     +-- 返回 200 ---------------------------------> 记录 LastBase，返回端口组
@@ -189,8 +190,9 @@ Start(ctx)
 ```
 
 - `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`，服务的启动参数必须指向该文件。
-- 服务模式下 Manager 不执行 `sunshine <conf> --creds`，也不启动任何进程：服务由系统拉起，凭据写入（`credentials_file`）需要在服务启动前由部署或服务侧准备，见"待确认"。
-- `Options.BinaryPath` 在服务模式下仅用于存在性校验：为空时不报错；非空时仍要求绝对路径、文件存在且不是目录，否则返回 `ErrBinaryInvalid`。子进程模式规则不变，仍必填。
+- 服务模式下 Manager 在 `ServiceControl.Stop` 之后、`ServiceControl.Start` 之前执行一次 `sunshine <conf> --creds <用户名> <密码>`，写入 `sunshine.conf` 中 `credentials_file` 指向的状态文件，服务读取同一份配置，管理接口才能通过 Basic 认证；Manager 仍不直接启动 Sunshine 进程。
+- 凭据在旧实例停止之后写入，避免旧实例退出时保存的状态覆盖新凭据；`--creds` 失败时返回包装了 `ErrCredentialsFailed` 的错误（密码替换为 `***`），不调用 `ServiceControl.Start`，Manager 保持未运行，可以重试。
+- `Options.BinaryPath` 在服务模式下用于执行 `--creds`：非空时要求绝对路径、文件存在且不是目录，否则返回 `ErrBinaryInvalid`；为空时不报错，但会跳过 `--creds` 直接启动服务，管理接口无法通过认证，自动配对会被 Sunshine 拒绝。子进程模式规则不变，仍必填。
 - `Stop`：调用 `ServiceControl.Stop`，受 `StopTimeout` 限制（超时返回包装的 `context.DeadlineExceeded`）；没有成功启动时返回 `ErrNotRunning`；无论成功与否 Manager 都回到未运行。
 - `CheckHealth`：服务模式没有子进程句柄，只请求 `/serverinfo`，不通返回 `ErrUnhealthy`。`IsRunning` 反映 Manager 是否成功启动过服务且没有被 Stop，不代表服务当前存活。
 - 服务模式没有子进程输出尾部，启动超时的错误信息改为指向日志：`<ErrStartTimeout>: 服务 <名称> 在 <StartTimeout> 内没有通过健康检查，请查看 Sunshine 服务日志 <Layout.LogFile()>`。如果停止服务也失败，错误里追加该失败原因。
@@ -199,12 +201,12 @@ Start(ctx)
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |
 | `ErrServiceControlFailed` | 清残留 Stop 或 Start 失败，或 Manager.Stop 时服务控制失败；同时包装底层错误 | 写配置失败不会走到这里；Start 失败后 Manager 回到未运行，可重试 |
+| `ErrCredentialsFailed` | 服务启动前 `--creds` 失败，错误信息包含命令输出（不含密码） | 不调用 `ServiceControl.Start`，Manager 保持未运行，可重试 |
 | `ErrStartTimeout` | 超时内健康检查未通过，已调用 Stop | 查看 Sunshine 服务日志 |
 | `ErrServiceUnsupported` | 非 Windows 构建调用 `NewWindowsServiceControl` 的方法 | 调用方按平台选择实现 |
 | `ErrBinaryInvalid` | 服务模式下 BinaryPath 非空但无效 | 构造 Manager 时返回 |
 
 ### 待确认
-- 服务模式下 `--creds` 由谁执行：当前 Manager 不执行。host-service 接入时需要决定在服务首次启动前如何生成 `sunshine_state.json`，否则管理接口调用会被拒绝（`serverinfo` 健康检查不受影响）。
 - macOS 的 plist 目前写了 `RunAtLoad` 与 `KeepAlive` 为 true（`docs/modules/core/macdeploy.md`），与手动启动模型冲突：开机会在没有 `sunshine.conf` 时被拉起，`kill SIGTERM` 后会被 launchd 重新拉起，`Stop` 会一直等到超时。需要部署侧把 sunshine plist 改为手动启动（不写 `RunAtLoad`、`KeepAlive`）。
 
 ## Sunshine 接口客户端

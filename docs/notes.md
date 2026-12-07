@@ -175,7 +175,7 @@
 ## 待实测（T1 core/sunshine 服务模式）
 - macOS：真机上 `kickstart` 对已运行服务是否保持不重启、`bootstrap` 对已加载服务的返回码，以及 `launchctl print` 输出的 `pid = N` 行格式在目标系统版本上是否一致。
 - macOS：当前 sunshine plist 的 `KeepAlive` 为 true，`kill SIGTERM` 后会被拉起，与手动启动模型冲突，需部署侧改 plist（见 `docs/modules/core/sunshine.md` 服务模式待确认）。
-- 服务模式下 `--creds` 的执行方未定，host-service 接入前需要决定，否则管理接口（自动配对）无法鉴权。
+- 已确定：服务模式下 `--creds` 由 desk-link 的 Manager 在每次启动服务前执行，顺序为停止残留、执行 `--creds`、启动服务，依据 `packages/core/sunshine/manager.go` 的 `startService`（约 445-457 行）；`BinaryPath` 为空时跳过，管理接口会无法鉴权。真机上服务读取该状态文件的效果仍需随 Windows 与 macOS 联调确认。
 - Windows：真机上 `sunshinesvc.exe` 服务从 Stopped 到 Running 的耗时是否在默认 StartTimeout 30 秒内，Stop 后 `sunshine.exe` 是否随服务一起退出。
 
 ## 交付记录
