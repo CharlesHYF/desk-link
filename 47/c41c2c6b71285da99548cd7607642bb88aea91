@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "W3-1",
+ "verified_sha": "47c41c2c6b71285da99548cd7607642bb88aea91",
+ "base_sha": "20dd1306fa7616bd7afb194131a0d279d7509b9f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:69886c02-39d8-491b-a721-211c2ec2736f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:W3-1:47c41c2c6b71",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2d59407441fd51ad10bd461b4d3310a92e79457ac8028cffeac2cecf12a621ff",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2079313644/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 20dd1306fa7616bd7afb194131a0d279d7509b9f..47c41c2c6b71285da99548cd7607642bb88aea91 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "48e693deddffb38cdc61123a8dba90f61a17f15294a1370dacf0d3764d66b606",
+   "output_tail": " packages/core/localapi/discovery.go                | 35 ++++++++++++++++++--\n packages/core/localapi/localapi_test.go            | 37 +++++++++++++++++++++-\n .../regression/discovery_file_busy_test_cases.md   | 21 ++++++++++++\n 3 files changed, 89 insertions(+), 4 deletions(-)"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=1 ./localapi/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "da172c3d7c2d519ce999cd86829f224f39880999dee290dcfb279bdb1ef491a4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3302570082/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd packages/core && go test -count=5 -race -run 'TestDiscovery' ./localapi/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5ea8c285710e33fd6818290d910baa8cc5e1bfdfc1de7d98eef1d7757d8e8890",
+   "output_tail": "=== RUN   TestProbeNotDirDelay\n    zz_probe_test.go:50: ENOTDIR: err=读取发现文件失败: open /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeNotDirDelay2006686849/001/afile/local-api.json: not a directory elapsed=2.004196625s\n--- PASS: TestProbeNotDirDelay (2.00s)\n=== RUN   TestProbeRenameIntoDirectoryDelay\n    zz_probe_test.go:58: rename onto non-empty dir: err=替换发现文件失败: rename /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeRenameIntoDirectoryDelay2026747769/001/local-api.json.new /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeRenameIntoDirectoryDelay2026747769/001/local-api.json: file exists elapsed=2.003020958s\n--- PASS: TestProbeRenameIntoDirectoryDelay (2.01s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/localapi\t6.470s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/localapi/discovery.go",
+   "line": 179,
+   "description": "retryWhileFileBusy 只在 os.ErrNotExist 时立即返回，其他所有错误都会重试满 2 秒，包括 macOS/Linux 上不可能是暂时占用的错误：权限不足 EACCES、路径中有一段不是目录 ENOTDIR、改名目标是非空目录。按 docs/decisions.md 第 74-76 行，macOS 上发现文件的权限是属组 admin、0640，所以非 admin 用户运行的桌面应用每次调用 ReadDiscovery 都会多等 2 秒才报错。apps/desktop/internal/localproxy/proxy.go:77 每个请求都会读一次发现文件，这些请求都要先等 2 秒才返回 503。这不违反子任务说明（说明只要求文件不存在时立即返回），但重试范围超出了'被占用'这一原因。建议只在 Windows 上重试，或只对 ERROR_SHARING_VIOLATION/ERROR_ACCESS_DENIED 重试。",
+   "evidence": "python3 verify_probe/test_probe_verify.py：TestProbePermissionDeniedDelay 报 permission denied，耗时 2.006145792s；TestProbeNotDirDelay 报 not a directory，耗时 2.0056675s；TestProbeRenameIntoDirectoryDelay 报 file exists，耗时 2.0023215s"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/localapi/localapi_test.go",
+   "line": 181,
+   "description": "验收点'文件不存在时 ReadDiscovery 立即返回错误，不等待重试'没有对应的自动化测试。TestDiscoveryRejectsIncompleteContent 对 missing.json 只断言 assert.Error，没有检查耗时，也没有用 ErrorIs(os.ErrNotExist) 检查错误类型。以后有人把 ErrNotExist 判断去掉，现有测试仍然通过。",
+   "evidence": "探测测试 TestProbeMissingFileReturnsImmediately 与 TestProbeMissingParentDirReturnsImmediately 实测耗时约 0.29ms 与 0.24ms，当前实现正确；但仓库内没有测试锁定这一行为"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/local-api.md",
+   "line": 109,
+   "description": "模块文档的接口表只写了 ReadDiscovery 缺少字段时返回 ErrInvalidDiscovery，没有写文件被占用时最多阻塞 2 秒重试、文件不存在时立即返回。写入的改名重试也没有写。文档与实现不一致；该文件不在本子任务允许修改的范围内，需要另行同步。",
+   "evidence": "grep -n 'ReadDiscovery\\|重试' docs/modules/proto/local-api.md 只命中第 109 行接口描述，没有重试说明"
+  }
+ ],
+ "created_at": "2026-12-07T19:08:35Z"
+}
