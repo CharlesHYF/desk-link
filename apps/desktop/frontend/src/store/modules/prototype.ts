@@ -1,11 +1,11 @@
 /**
- * 原型全局状态：页面展示状态、账号与被控开关、画质选择和模拟事件
+ * 原型全局状态：页面展示状态、账号与被控开关、画质页选中设备和模拟事件
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
 import { reactive, watch } from "vue";
 
-import type { CodecChoice, LinkMode, QualityPreset, ResolutionKey, ViewState } from "@/types";
+import type { LinkMode, ViewState } from "@/types";
 
 export interface PrototypeState {
 	viewState: ViewState;
@@ -17,12 +17,6 @@ export interface PrototypeState {
 	hasFixedPassword: boolean;
 	qualityHostId: string;
 	qualityMonitorId: string;
-	qualityPreset: QualityPreset;
-	resolution: ResolutionKey;
-	frameRate: number;
-	codec: CodecChoice;
-	isHdrOn: boolean;
-	bitrateMbps: number;
 	isPrivacyOn: boolean;
 	isClipboardSync: boolean;
 	streamLinkMode: LinkMode;
@@ -39,12 +33,6 @@ export const prototypeState = reactive<PrototypeState>({
 	hasFixedPassword: false,
 	qualityHostId: "office-pc",
 	qualityMonitorId: "m1",
-	qualityPreset: "balanced",
-	resolution: "1440p",
-	frameRate: 60,
-	codec: "auto",
-	isHdrOn: false,
-	bitrateMbps: 30,
 	isPrivacyOn: false,
 	isClipboardSync: true,
 	streamLinkMode: "direct",

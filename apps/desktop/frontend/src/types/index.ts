@@ -11,6 +11,7 @@ export * from "./modules/data";
 export * from "./modules/desk";
 export * from "./modules/setup";
 export * from "./modules/update";
+export * from "./modules/quality";
 export * from "./modules/theme";
 export * from "./modules/feedback";
 export * from "./modules/form";

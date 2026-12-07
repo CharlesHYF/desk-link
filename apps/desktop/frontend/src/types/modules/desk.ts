@@ -18,8 +18,6 @@ export type ResolutionKey = "720p" | "1080p" | "1440p" | "2160p";
 
 export type VideoCodec = "H.264" | "HEVC" | "AV1";
 
-export type CodecChoice = VideoCodec | "auto";
-
 export interface DisplayCapability {
 	id: string;
 	label: string;
@@ -43,31 +41,6 @@ export interface ControllerCapability {
 	refreshHz: number;
 	hasHdrDisplay: boolean;
 	decoderCodecs: VideoCodec[];
-}
-
-export interface QualityChoice<T> {
-	label: string;
-	value: T;
-	isDisabled: boolean;
-	reason: string;
-}
-
-export interface QualityPresetChoice {
-	value: QualityPreset;
-	label: string;
-	resolution: ResolutionKey;
-	frameRate: number;
-	bitrateMbps: number;
-}
-
-export interface QualityOptions {
-	resolutions: QualityChoice<ResolutionKey>[];
-	frameRates: QualityChoice<number>[];
-	codecs: QualityChoice<CodecChoice>[];
-	presets: QualityPresetChoice[];
-	maxFrameRate: number;
-	hdrReason: string;
-	isVirtualDisplay: boolean;
 }
 
 export interface DeskDevice {

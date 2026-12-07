@@ -1,25 +1,32 @@
 /**
- * 界面数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
+ * 界面数据源、部署权限数据源、安装器数据源、更新数据源与画质数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
 import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
-import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockQualityDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { wailsQualityDataSource } from "@/services/modules/quality";
 import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
 	ConnectDeviceReqVO,
+	DefaultPresetReqVO,
 	DeskDataSource,
 	DeskRealSnapshot,
 	DeskSetupSource,
 	DeskSnapshot,
+	DeviceReqVO,
 	InstallerDataSource,
 	InstallerUnsubscribe,
 	InstallReqVO,
 	OpenPermissionSettingsReqVO,
+	QualityDataSource,
+	QualityOptionsReqVO,
+	SaveQualitySelectionReqVO,
 	SetRemoteControlReqVO,
+	SwitchDisplayReqVO,
 	UninstallReqVO,
 	UpdateDataSource,
 	UpdateStatusRespVO,
@@ -85,6 +92,10 @@ function resolveInstallerDataSource(): Promise<InstallerDataSource> {
 
 function resolveUpdateDataSource(): Promise<UpdateDataSource> {
 	return resolveSource(wailsUpdateDataSource, mockUpdateDataSource);
+}
+
+function resolveQualityDataSource(): Promise<QualityDataSource> {
+	return resolveSource(wailsQualityDataSource, mockQualityDataSource);
 }
 
 /**
@@ -323,5 +334,47 @@ export const updateDataSource: UpdateDataSource = {
 
 	onStatusChanged(handler: (status: UpdateStatusRespVO) => void) {
 		return subscribeWhenResolved(resolveUpdateDataSource, (dataSource) => dataSource.onStatusChanged(handler));
+	},
+};
+
+export const qualityDataSource: QualityDataSource = {
+	async getQualityOptions(request: QualityOptionsReqVO) {
+		return (await resolveQualityDataSource()).getQualityOptions(request);
+	},
+
+	async stopWatchingHostInfo(request: DeviceReqVO) {
+		await (await resolveQualityDataSource()).stopWatchingHostInfo(request);
+	},
+
+	async saveQualitySelection(request: SaveQualitySelectionReqVO) {
+		return (await resolveQualityDataSource()).saveQualitySelection(request);
+	},
+
+	async getDefaultPreset() {
+		return (await resolveQualityDataSource()).getDefaultPreset();
+	},
+
+	async setDefaultPreset(request: DefaultPresetReqVO) {
+		await (await resolveQualityDataSource()).setDefaultPreset(request);
+	},
+
+	async switchDisplay(request: SwitchDisplayReqVO) {
+		return (await resolveQualityDataSource()).switchDisplay(request);
+	},
+
+	async restorePreset(request: DeviceReqVO) {
+		await (await resolveQualityDataSource()).restorePreset(request);
+	},
+
+	onQualityOptions(handler) {
+		return subscribeWhenResolved(resolveQualityDataSource, (dataSource) => dataSource.onQualityOptions(handler));
+	},
+
+	onRelayDowngraded(handler) {
+		return subscribeWhenResolved(resolveQualityDataSource, (dataSource) => dataSource.onRelayDowngraded(handler));
+	},
+
+	onDirectRestored(handler) {
+		return subscribeWhenResolved(resolveQualityDataSource, (dataSource) => dataSource.onDirectRestored(handler));
 	},
 };

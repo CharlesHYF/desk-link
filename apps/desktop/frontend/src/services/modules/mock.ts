@@ -13,11 +13,14 @@ import type {
 	ConnectProgressRespVO,
 	ConnectStage,
 	ControllerCapability,
+	DefaultPresetReqVO,
+	DefaultQualityPreset,
 	DeployStatusRespVO,
 	DeskAccount,
 	DeskDataSource,
 	DeskDevice,
 	DeskSetupSource,
+	DirectRestoredRespVO,
 	InstallerDataSource,
 	InstallerEventHandler,
 	InstallerUnsubscribe,
@@ -32,9 +35,15 @@ import type {
 	NodeStateRespVO,
 	PeerLinkRespVO,
 	PermissionStatusRespVO,
+	QualityDataSource,
+	QualityOptionsReqVO,
+	QualityOptionsRespVO,
+	RelayDowngradedRespVO,
+	SaveQualitySelectionReqVO,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
 	SetRemoteControlReqVO,
+	SwitchDisplayReqVO,
 	TransferItem,
 	UninstallFinishedRespVO,
 	UninstallInfoRespVO,
@@ -1278,3 +1287,632 @@ export function createMockUpdateDataSource(currentVersion: string): UpdateDataSo
 }
 
 export const mockUpdateDataSource: UpdateDataSource = createMockUpdateDataSource("1.0.0");
+
+const MOCK_QUALITY_FALLBACK_DEVICE_ID = "office-pc";
+
+const MOCK_DEFAULT_QUALITY_PRESET: DefaultQualityPreset = "balanced";
+
+/**
+ * 画质模拟返回值：覆盖 PRD 3.6 示例表的三组硬件，数值直接写成静态数据，不在前端计算
+ */
+const MOCK_QUALITY_OPTIONS: Record<string, QualityOptionsRespVO> = {
+	"render-box": {
+		deviceId: "render-box",
+		host: {
+			deviceName: "渲染工作站",
+			os: "windows",
+			activeDisplayId: "display-1",
+			displays: [
+				{
+					id: "display-1",
+					name: "主显示器",
+					isPrimary: true,
+					width: 3840,
+					height: 2160,
+					maxRefreshHz: 144,
+					isHdrEnabled: true,
+				},
+			],
+		},
+		controller: {
+			width: 2560,
+			height: 1440,
+			refreshHz: 120,
+			isHdrSupported: true,
+			decoderCodecs: [
+				"H.264",
+				"HEVC",
+			],
+		},
+		selectedDisplayId: "display-1",
+		isVirtualDisplay: false,
+		isRelay: false,
+		resolutions: [
+			{
+				width: 3840,
+				height: 2160,
+				label: "3840×2160",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 2560,
+				height: 1440,
+				label: "2560×1440",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1920,
+				height: 1080,
+				label: "1920×1080",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1280,
+				height: 720,
+				label: "1280×720",
+				isDisabled: false,
+				reason: "",
+			},
+		],
+		frameRates: [
+			{
+				value: 30,
+				label: "30 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 60,
+				label: "60 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 90,
+				label: "90 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 120,
+				label: "120 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 144,
+				label: "144 fps",
+				isDisabled: true,
+				reason: "本机显示器最高 120 Hz",
+			},
+		],
+		codecs: [
+			{
+				value: "auto",
+				label: "自动",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "H.264",
+				label: "H.264",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "HEVC",
+				label: "HEVC",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "AV1",
+				label: "AV1",
+				isDisabled: true,
+				reason: "本机不支持 AV1 硬件解码",
+			},
+		],
+		hdr: {
+			isDisabled: false,
+			reason: "",
+		},
+		bitrate: {
+			minMbps: 1,
+			maxMbps: 150,
+			stepMbps: 0.5,
+			recommendedMbps: 40,
+			isHigh: false,
+		},
+		presets: [
+			{
+				value: "hd",
+				label: "高清 · 3840×2160 · 120 fps · 113 Mbps",
+				width: 3840,
+				height: 2160,
+				fps: 120,
+				bitrateMbps: 113,
+			},
+
+			{
+				value: "balanced",
+				label: "均衡 · 2560×1440 · 60 fps · 40 Mbps",
+				width: 2560,
+				height: 1440,
+				fps: 60,
+				bitrateMbps: 40,
+			},
+
+			{
+				value: "smooth",
+				label: "流畅 · 1920×1080 · 60 fps · 20 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 20,
+			},
+		],
+		selection: {
+			preset: "balanced",
+			width: 2560,
+			height: 1440,
+			fps: 60,
+			bitrateMbps: 40,
+			codec: "auto",
+			isHdr: false,
+		},
+		adjustments: [],
+	},
+
+	"office-pc": {
+		deviceId: "office-pc",
+		host: {
+			deviceName: "办公室台式机",
+			os: "windows",
+			activeDisplayId: "display-1",
+			displays: [
+				{
+					id: "display-1",
+					name: "主显示器",
+					isPrimary: true,
+					width: 2560,
+					height: 1440,
+					maxRefreshHz: 60,
+					isHdrEnabled: false,
+				},
+
+				{
+					id: "display-2",
+					name: "副显示器",
+					isPrimary: false,
+					width: 1920,
+					height: 1080,
+					maxRefreshHz: 60,
+					isHdrEnabled: false,
+				},
+			],
+		},
+		controller: {
+			width: 1920,
+			height: 1080,
+			refreshHz: 60,
+			isHdrSupported: false,
+			decoderCodecs: [
+				"H.264",
+				"HEVC",
+			],
+		},
+		selectedDisplayId: "display-1",
+		isVirtualDisplay: false,
+		isRelay: false,
+		resolutions: [
+			{
+				width: 2560,
+				height: 1440,
+				label: "2560×1440",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1920,
+				height: 1080,
+				label: "1920×1080",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1280,
+				height: 720,
+				label: "1280×720",
+				isDisabled: false,
+				reason: "",
+			},
+		],
+		frameRates: [
+			{
+				value: 30,
+				label: "30 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 60,
+				label: "60 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 90,
+				label: "90 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 120,
+				label: "120 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 144,
+				label: "144 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+		],
+		codecs: [
+			{
+				value: "auto",
+				label: "自动",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "H.264",
+				label: "H.264",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "HEVC",
+				label: "HEVC",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "AV1",
+				label: "AV1",
+				isDisabled: true,
+				reason: "被控端不支持 AV1 编码",
+			},
+		],
+		hdr: {
+			isDisabled: true,
+			reason: "被控端显示器未开启 HDR",
+		},
+		bitrate: {
+			minMbps: 1,
+			maxMbps: 150,
+			stepMbps: 0.5,
+			recommendedMbps: 20,
+			isHigh: false,
+		},
+		presets: [
+			{
+				value: "hd",
+				label: "高清 · 2560×1440 · 60 fps · 40 Mbps",
+				width: 2560,
+				height: 1440,
+				fps: 60,
+				bitrateMbps: 40,
+			},
+
+			{
+				value: "balanced",
+				label: "均衡 · 1920×1080 · 60 fps · 20 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 20,
+			},
+
+			{
+				value: "smooth",
+				label: "流畅 · 1280×720 · 60 fps · 10 Mbps",
+				width: 1280,
+				height: 720,
+				fps: 60,
+				bitrateMbps: 10,
+			},
+		],
+		selection: {
+			preset: "balanced",
+			width: 1920,
+			height: 1080,
+			fps: 60,
+			bitrateMbps: 20,
+			codec: "auto",
+			isHdr: false,
+		},
+		adjustments: [],
+	},
+
+	"meeting-room": {
+		deviceId: "meeting-room",
+		host: {
+			deviceName: "会议室笔记本",
+			os: "windows",
+			activeDisplayId: "display-1",
+			displays: [
+				{
+					id: "display-1",
+					name: "笔记本内建屏幕",
+					isPrimary: true,
+					width: 1920,
+					height: 1080,
+					maxRefreshHz: 60,
+					isHdrEnabled: false,
+				},
+			],
+		},
+		controller: {
+			width: 1920,
+			height: 1080,
+			refreshHz: 60,
+			isHdrSupported: false,
+			decoderCodecs: [
+				"H.264",
+				"HEVC",
+			],
+		},
+		selectedDisplayId: "display-1",
+		isVirtualDisplay: false,
+		isRelay: true,
+		resolutions: [
+			{
+				width: 1920,
+				height: 1080,
+				label: "1920×1080",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1280,
+				height: 720,
+				label: "1280×720",
+				isDisabled: false,
+				reason: "",
+			},
+		],
+		frameRates: [
+			{
+				value: 30,
+				label: "30 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 60,
+				label: "60 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 90,
+				label: "90 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 120,
+				label: "120 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 144,
+				label: "144 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+		],
+		codecs: [
+			{
+				value: "auto",
+				label: "自动",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "H.264",
+				label: "H.264",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "HEVC",
+				label: "HEVC",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "AV1",
+				label: "AV1",
+				isDisabled: true,
+				reason: "被控端不支持 AV1 编码",
+			},
+		],
+		hdr: {
+			isDisabled: true,
+			reason: "被控端显示器未开启 HDR",
+		},
+		bitrate: {
+			minMbps: 1,
+			maxMbps: 10,
+			stepMbps: 0.5,
+			recommendedMbps: 10,
+			isHigh: false,
+		},
+		presets: [
+			{
+				value: "hd",
+				label: "高清 · 1920×1080 · 60 fps · 20 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 20,
+			},
+
+			{
+				value: "balanced",
+				label: "均衡 · 1920×1080 · 60 fps · 12 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 12,
+			},
+
+			{
+				value: "smooth",
+				label: "流畅 · 1280×720 · 60 fps · 10 Mbps",
+				width: 1280,
+				height: 720,
+				fps: 60,
+				bitrateMbps: 10,
+			},
+		],
+		selection: {
+			preset: "smooth",
+			width: 1280,
+			height: 720,
+			fps: 60,
+			bitrateMbps: 10,
+			codec: "auto",
+			isHdr: false,
+		},
+		adjustments: [],
+	},
+};
+
+/**
+ * 读取设备的画质模拟返回值副本，没有专门数据的设备使用办公室台式机的数据
+ * @param deviceId 设备编号
+ */
+function cloneMockQualityOptions(deviceId: string): QualityOptionsRespVO {
+	const source = MOCK_QUALITY_OPTIONS[deviceId] ?? MOCK_QUALITY_OPTIONS[MOCK_QUALITY_FALLBACK_DEVICE_ID];
+	const options = structuredClone(source);
+	options.deviceId = deviceId;
+
+	return options;
+}
+
+const mockQualityOptionsRegistry = createHandlerRegistry<QualityOptionsRespVO>();
+
+const mockRelayDowngradedRegistry = createHandlerRegistry<RelayDowngradedRespVO>();
+
+const mockDirectRestoredRegistry = createHandlerRegistry<DirectRestoredRespVO>();
+
+let mockDefaultQualityPreset: DefaultQualityPreset = MOCK_DEFAULT_QUALITY_PRESET;
+
+/**
+ * 浏览器开发模式使用的画质模拟实现：返回静态数据，保存与切换显示器只回填请求值
+ */
+export const mockQualityDataSource: QualityDataSource = {
+	async getQualityOptions(request: QualityOptionsReqVO) {
+		const options = cloneMockQualityOptions(request.deviceId);
+
+		if (request.displayId !== "") {
+			options.selectedDisplayId = request.displayId;
+		}
+
+		return options;
+	},
+
+	async stopWatchingHostInfo() {},
+
+	async saveQualitySelection(request: SaveQualitySelectionReqVO) {
+		const options = cloneMockQualityOptions(request.deviceId);
+
+		if (request.displayId !== "") {
+			options.selectedDisplayId = request.displayId;
+		}
+
+		if (options.isRelay) {
+			return options;
+		}
+
+		options.selection = {
+			preset: request.preset,
+			width: request.width,
+			height: request.height,
+			fps: request.fps,
+			bitrateMbps: request.bitrateMbps,
+			codec: request.codec,
+			isHdr: request.isHdr,
+		};
+
+		for (const preset of options.presets) {
+			if (preset.value === request.preset) {
+				options.selection.width = preset.width;
+				options.selection.height = preset.height;
+				options.selection.fps = preset.fps;
+				options.selection.bitrateMbps = preset.bitrateMbps;
+			}
+		}
+
+		return options;
+	},
+
+	async getDefaultPreset() {
+		return mockDefaultQualityPreset;
+	},
+
+	async setDefaultPreset(request: DefaultPresetReqVO) {
+		mockDefaultQualityPreset = request.preset;
+	},
+
+	async switchDisplay(request: SwitchDisplayReqVO) {
+		const options = cloneMockQualityOptions(request.deviceId);
+		options.selectedDisplayId = request.displayId;
+		options.host.activeDisplayId = request.displayId;
+
+		return options;
+	},
+
+	async restorePreset() {},
+
+	onQualityOptions: mockQualityOptionsRegistry.subscribe,
+
+	onRelayDowngraded: mockRelayDowngradedRegistry.subscribe,
+
+	onDirectRestored: mockDirectRestoredRegistry.subscribe,
+};

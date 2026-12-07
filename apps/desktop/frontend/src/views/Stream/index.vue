@@ -10,7 +10,7 @@
 	>
 		<RemoteDesktop
 			:os="device.os"
-			:monitor-id="prototypeState.qualityMonitorId"
+			:monitor-id="remoteMonitorId"
 		/>
 
 		<Transition
@@ -221,9 +221,15 @@
 							画质
 						</b>
 
+						<span
+							class="desk-faint"
+							data-testid="stream-current-display"
+						>
+							当前显示器：{{ currentDisplayName }}
+						</span>
+
 						<DeskQualityPicker
-							:device="device"
-							:relay-limited="prototypeState.streamLinkMode === 'relay'"
+							:device-id="device.id"
 							compact
 						/>
 
@@ -243,10 +249,30 @@
 							选择显示器
 						</b>
 
+						<span
+							v-if="!deviceQuality.options && deviceQuality.errorMessage === ''"
+							class="desk-faint"
+							data-testid="monitor-loading"
+						>
+							正在读取显示器列表
+						</span>
+
 						<ChRadioGroup
-							v-model="prototypeState.qualityMonitorId"
+							v-if="deviceQuality.options || deviceQuality.errorMessage !== ''"
+							:key="`monitor-${monitorSyncKey}`"
+							:model-value="prototypeState.qualityMonitorId"
 							:options="monitorOptions"
+							data-testid="monitor-list"
+							@change="changeMonitor"
 						/>
+
+						<span
+							v-if="deviceQuality.errorMessage !== ''"
+							class="stream__error"
+							data-testid="monitor-error"
+						>
+							{{ deviceQuality.errorMessage }}
+						</span>
 
 						<span
 							class="desk-faint"
@@ -316,15 +342,25 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
-import { RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskData, deskStatus, endConnection, prototypeState } from "@/store";
+import { QUALITY_PRESET_LABEL_MAP } from "@/constants";
+import {
+	acquireQualityDevice,
+	deskData,
+	deskStatus,
+	endConnection,
+	getDeviceQuality,
+	loadQualityOptions,
+	prototypeState,
+	startQualityWatch,
+	switchQualityDisplay,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
-import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
+import { buildDisplayOptions, DEFAULT_DISPLAY, formatDisplayName, formatSelectionSummary } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
 import RemoteDesktop from "@/views/Stream/components/RemoteDesktop/index.vue";
 import TransferPanel from "@/views/Stream/components/TransferPanel/index.vue";
 
-import type { DeskDevice } from "@/types";
+import type { DeskDevice, InstallerUnsubscribe, OptionValue } from "@/types";
 
 type PanelKey = "quality" | "monitor" | "privacy" | "files";
 
@@ -377,11 +413,17 @@ const STATS_TICK_MS = 1000;
 
 const HISTORY_LENGTH = 20;
 
+const FALLBACK_BITRATE_MBPS = 20;
+
+const PRIMARY_REMOTE_MONITOR_ID = "m1";
+
 const route = useRoute();
 
 const router = useRouter();
 
 const isToolbarOpen = ref(true);
+
+const monitorSyncKey = ref(0);
 
 const openPanel = ref<PanelKey | null>(null);
 
@@ -399,6 +441,10 @@ let statsTimer: ReturnType<typeof setInterval> | null = null;
 
 let clipTimer: ReturnType<typeof setInterval> | null = null;
 
+let stopQualityWatch: InstallerUnsubscribe | null = null;
+
+let releaseQualityDevice: InstallerUnsubscribe | null = null;
+
 const device = computed<DeskDevice | null>(() => {
 	for (const item of deskData.devices) {
 		if (item.id === route.params.deviceId) {
@@ -411,30 +457,63 @@ const device = computed<DeskDevice | null>(() => {
 
 const latencyMs = computed(() => (prototypeState.streamLinkMode === "direct" ? 6 : 46) + jitterMs.value);
 
-const qualityText = computed(() => {
-	const codecText = prototypeState.codec === "auto" ? "自动编码" : prototypeState.codec;
-	const hdrText = prototypeState.isHdrOn ? " · HDR" : "";
+const deviceQuality = computed(() => getDeviceQuality(device.value?.id ?? ""));
 
-	return `${formatQuality(prototypeState.resolution, prototypeState.frameRate)} · ${codecText}${hdrText}`;
+const qualityText = computed(() => {
+	const options = deviceQuality.value.options;
+
+	if (!options) {
+		return "画质读取中";
+	}
+
+	return `${QUALITY_PRESET_LABEL_MAP[options.selection.preset]} · ${formatSelectionSummary(options.selection)}`;
 });
 
 const monitorOptions = computed(() => {
-	if (!device.value) {
-		return [];
+	const displays = deviceQuality.value.options?.host.displays ?? [];
+
+	if (displays.length === 0) {
+		return [
+			{
+				label: DEFAULT_DISPLAY.label,
+				value: DEFAULT_DISPLAY.id,
+			},
+		];
 	}
 
-	const options = [];
-	const displays = device.value.displays.length > 0 ? device.value.displays : [DEFAULT_DISPLAY];
+	return buildDisplayOptions(displays);
+});
 
-	for (const display of displays) {
-		options.push({
-			label: `${display.label}${display.isPrimary ? "（主屏）" : ""}`,
-			desc: `${RESOLUTION_LABEL_MAP[display.nativeResolution]} · ${display.maxRefreshHz} Hz${display.hasHdr ? " · HDR" : ""}`,
-			value: display.id,
-		});
+const currentDisplayName = computed(() => {
+	const options = deviceQuality.value.options;
+
+	if (!options) {
+		return DEFAULT_DISPLAY.label;
 	}
 
-	return options;
+	for (const display of options.host.displays) {
+		if (display.id === options.selectedDisplayId) {
+			return formatDisplayName(display);
+		}
+	}
+
+	return DEFAULT_DISPLAY.label;
+});
+
+const remoteMonitorId = computed(() => {
+	const options = deviceQuality.value.options;
+
+	if (!options) {
+		return PRIMARY_REMOTE_MONITOR_ID;
+	}
+
+	for (const display of options.host.displays) {
+		if (display.id === options.selectedDisplayId && display.isPrimary) {
+			return PRIMARY_REMOTE_MONITOR_ID;
+		}
+	}
+
+	return options.selectedDisplayId;
 });
 
 const overlayKind = computed<OverlayKind | null>(() => {
@@ -470,6 +549,14 @@ watch(() => deskStatus.sessionEnded.nonce, () => {
 	router.push("/devices");
 });
 
+watch(() => deviceQuality.value.options?.selectedDisplayId ?? DEFAULT_DISPLAY.id, (value) => {
+	if (device.value) {
+		prototypeState.qualityMonitorId = value;
+	}
+}, {
+	immediate: true,
+});
+
 watch(device, (value) => {
 	if (value === null) {
 		router.replace("/devices");
@@ -478,21 +565,15 @@ watch(device, (value) => {
 	immediate: true,
 });
 
-watch(() => prototypeState.qualityMonitorId, (value) => {
-	if (!device.value) {
-		return;
-	}
-
-	toast.info(`已切换到 ${findDisplay(device.value, value).label}，画质选项已更新`);
-});
-
 onMounted(() => {
 	if (!device.value) {
 		return;
 	}
 
 	prototypeState.qualityHostId = device.value.id;
-	prototypeState.qualityMonitorId = findDisplay(device.value, "").id;
+	stopQualityWatch = startQualityWatch();
+	releaseQualityDevice = acquireQualityDevice(device.value.id);
+	void loadQualityOptions(device.value.id);
 
 	for (let index = 0; index < HISTORY_LENGTH; index++) {
 		bitrateHistory.value.push(nextBitrate());
@@ -503,6 +584,14 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+	if (stopQualityWatch !== null) {
+		stopQualityWatch();
+	}
+
+	if (releaseQualityDevice !== null) {
+		releaseQualityDevice();
+	}
+
 	if (statsTimer) {
 		clearInterval(statsTimer);
 	}
@@ -516,7 +605,7 @@ onUnmounted(() => {
  * 生成一个围绕目标码率波动的模拟值
  */
 function nextBitrate(): number {
-	const target = prototypeState.streamLinkMode === "relay" ? Math.min(prototypeState.bitrateMbps, RELAY_MAX_BITRATE_MBPS) : prototypeState.bitrateMbps;
+	const target = deviceQuality.value.options?.selection.bitrateMbps ?? FALLBACK_BITRATE_MBPS;
 
 	return Math.max(1, target * (0.85 + Math.random() * 0.3));
 }
@@ -563,6 +652,36 @@ function collapseToolbar(): void {
 
 	if (openPanel.value !== "files") {
 		openPanel.value = null;
+	}
+}
+
+/**
+ * 切换要串流的显示器，成功后提示新显示器，失败时在面板显示错误原因
+ * @param value 显示器编号
+ */
+async function changeMonitor(value: OptionValue): Promise<void> {
+	if (!device.value) {
+		return;
+	}
+
+	const deviceId = device.value.id;
+
+	await switchQualityDisplay(deviceId, String(value));
+
+	const options = getDeviceQuality(deviceId).options;
+
+	if (options?.selectedDisplayId !== String(value)) {
+		monitorSyncKey.value += 1;
+	}
+
+	if (getDeviceQuality(deviceId).errorMessage !== "" || !options) {
+		return;
+	}
+
+	for (const display of options.host.displays) {
+		if (display.id === options.selectedDisplayId) {
+			toast.info(`已切换到 ${display.name}，画质选项已更新`);
+		}
 	}
 }
 
@@ -748,6 +867,11 @@ async function disconnect(): Promise<void> {
 	background: var(--desk-glass);
 	color: var(--desk-on-glass);
 	font-size: 13px;
+}
+
+.stream__error {
+	color: var(--ch-danger);
+	font-size: 12px;
 }
 
 .stream__overlay {
