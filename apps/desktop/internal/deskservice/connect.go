@@ -11,6 +11,14 @@ import (
 	"sync"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+const (
+	// CodeMethodTemporary 是界面传入的临时连接码认证方式。
+	CodeMethodTemporary = "code"
+	// CodeMethodPassword 是界面传入的固定密码认证方式。
+	CodeMethodPassword = "password"
 )
 
 // errConnectBusy 表示已有连接正在进行或会话尚未结束。
@@ -21,6 +29,10 @@ type connectAttempt struct {
 	deviceID   string
 	deviceName string
 	cancel     context.CancelFunc
+
+	// codeMethod 与 credential 只在用连接码直连时有值，codeMethod 为空表示按设备 ID 连接。
+	codeMethod desklinkv1.AuthMethod
+	credential string
 
 	mutex       sync.Mutex
 	active      *connector.ActiveConnection
@@ -54,6 +66,41 @@ func (service *DeskService) ConnectDevice(deviceID string, deviceName string) er
 		deviceName = deviceID
 	}
 
+	return service.startAttempt(&connectAttempt{deviceID: deviceID, deviceName: deviceName})
+}
+
+// ConnectByCode 用临时连接码或固定密码按 IP 异步直连被控端并立即返回，进度与结果经事件推送，IP 同时作为设备 ID。
+// method 取 CodeMethodTemporary 或 CodeMethodPassword。
+func (service *DeskService) ConnectByCode(address string, method string, credential string) error {
+	if address == "" {
+		return errors.New("对方 IP 不能为空")
+	}
+
+	if credential == "" {
+		return errors.New("连接码或密码不能为空")
+	}
+
+	var authMethod desklinkv1.AuthMethod
+
+	switch method {
+	case CodeMethodTemporary:
+		authMethod = desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE
+	case CodeMethodPassword:
+		authMethod = desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD
+	default:
+		return errors.New("认证方式只能是 code 或 password")
+	}
+
+	return service.startAttempt(&connectAttempt{
+		deviceID:   address,
+		deviceName: address,
+		codeMethod: authMethod,
+		credential: credential,
+	})
+}
+
+// startAttempt 占用 DeskService 并在后台执行连接，已有连接时返回 errConnectBusy。
+func (service *DeskService) startAttempt(attempt *connectAttempt) error {
 	service.mutex.Lock()
 
 	if service.attempt != nil {
@@ -71,7 +118,7 @@ func (service *DeskService) ConnectDevice(deviceID string, deviceName string) er
 	}
 
 	connectCtx, cancel := context.WithCancel(service.lifecycleCtx)
-	attempt := &connectAttempt{deviceID: deviceID, deviceName: deviceName, cancel: cancel}
+	attempt.cancel = cancel
 	service.attempt = attempt
 	service.tasks.Add(1)
 	service.mutex.Unlock()
@@ -177,12 +224,20 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 
 	deskConnector := connector.New(clients.Connection, runner)
 
-	active, err := deskConnector.Connect(ctx, deviceID, attempt.deviceName, func(stage connector.Stage) {
+	reportProgress := func(stage connector.Stage) {
 		service.emit(EventConnectProgress, ConnectProgressEvent{
 			DeviceID: deviceID,
 			Stage:    convertStage(stage),
 		})
-	})
+	}
+
+	var active *connector.ActiveConnection
+
+	if attempt.codeMethod != desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED {
+		active, err = deskConnector.ConnectByCode(ctx, deviceID, attempt.codeMethod, attempt.credential, reportProgress)
+	} else {
+		active, err = deskConnector.Connect(ctx, deviceID, attempt.deviceName, reportProgress)
+	}
 
 	if err != nil {
 		service.reportConnectFailure(ctx, attempt, err)

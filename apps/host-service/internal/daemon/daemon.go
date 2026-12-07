@@ -39,6 +39,12 @@ type Options struct {
 	AppWatch AppWatcher
 	// RemoteAPIAddress 是 tailnet 接口的监听地址，为空时不启动该接口。
 	RemoteAPIAddress string
+	// LANRemoteAPIAddress 是局域网接口的监听地址，未登录 tailnet 的控制端用连接码直连时访问，为空时不启动该接口。
+	LANRemoteAPIAddress string
+	// IsLANForwardingEnabled 对应设置里的允许局域网连接码连接，已登录 tailnet 时为 true 才在本机全部网卡上转发 Sunshine 标准端口，未登录时不受它限制。
+	IsLANForwardingEnabled bool
+	// StartLANForwarding 开始局域网端口转发，为 nil 时使用 ports.StartLANForwarding，测试用它替换。
+	StartLANForwarding func(actualSet ports.PortSet) (io.Closer, error)
 	// LocalAPIDiscoveryPath 是本地接口发现文件的路径，为空时不启动本地接口。
 	LocalAPIDiscoveryPath string
 	// LocalAPIAccess 是发现文件的权限与属组，零值表示只有所有者可读。

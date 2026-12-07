@@ -11,6 +11,7 @@ import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
+	ConnectByCodeReqVO,
 	ConnectCodeDataSource,
 	ConnectDeviceReqVO,
 	ConnectRequestEvent,
@@ -200,6 +201,10 @@ export const deskDataSource: DeskDataSource = {
 
 	async connectDevice(request: ConnectDeviceReqVO) {
 		await (await resolveDeskDataSource()).connectDevice(request);
+	},
+
+	async connectByCode(request: ConnectByCodeReqVO) {
+		await (await resolveDeskDataSource()).connectByCode(request);
 	},
 
 	async cancelConnect() {

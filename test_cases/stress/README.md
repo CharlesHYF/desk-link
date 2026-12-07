@@ -44,3 +44,6 @@ ConnectionService（本地接口）只在本机回环上供本机界面调用，
 ## 自动更新
 
 压测：不适用。更新器（`packages/core/updater`）与桌面更新服务（`apps/desktop/internal/update`）是桌面进程内的后台任务：每 24 小时请求一次 GitHub Releases，同一时刻只允许一个检查、下载或安装流程，重复调用直接返回 `ErrBusy`；不是对外 HTTP 或 RPC 接口，也没有批量导入导出，不存在并发吞吐场景。安装器 `--silent` 模式是一次性命令行流程，同样不适用。正确性由 `test_cases/core/unit/updater_test_cases.md`、`test_cases/desktop/unit/update_test_cases.md` 与 `test_cases/installer/unit/app_test_cases.md` 覆盖。
+
+## 局域网接口
+局域网接口（`LANRemoteAPIAddress`）与 tailnet 接口共用同一个处理器，`session_cycle` 与 `host_info` 场景覆盖的代码路径相同，监听地址不同；新增的 `ConnectDevice` 直连参数只在控制端本机回环接口上使用，不开放给其他设备。本次没有重新运行 k6，见 `report.md` 的未验证说明。

@@ -33,6 +33,7 @@ type fakeClient struct {
 	connectResponse *desklinkv1.ConnectDeviceResponse
 	connectError    error
 	connectFunc     func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error)
+	connectRequests []*desklinkv1.ConnectDeviceRequest
 	pairFunc        func(ctx context.Context) error
 	endError        error
 	pairCallCount   int
@@ -47,6 +48,10 @@ type fakeClient struct {
 }
 
 func (fake *fakeClient) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	fake.mutex.Lock()
+	fake.connectRequests = append(fake.connectRequests, request.Msg)
+	fake.mutex.Unlock()
+
 	if fake.connectFunc != nil {
 		response, err := fake.connectFunc(ctx)
 
@@ -1004,4 +1009,50 @@ func TestWaitReportsEndConnectionErrorEvenWhenProcessExitedCleanly(t *testing.T)
 	require.Error(t, stopErr)
 	assert.Contains(t, stopErr.Error(), "结束连接失败")
 	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectByCodeSendsAddressMethodAndCredential(t *testing.T) {
+	client := newUnpairedClient()
+	runner := &fakeRunner{handle: newFakeHandle()}
+	report, readStages := recordStages()
+
+	active, err := New(client, runner).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456", report)
+
+	require.NoError(t, err)
+	assert.Equal(t, "192.168.1.41", active.DeviceID())
+	assert.Equal(t, []Stage{StageCheckNetwork, StageVerifyIdentity, StagePairing, StageStartStream}, readStages())
+
+	require.Len(t, client.connectRequests, 1)
+	request := client.connectRequests[0]
+	assert.Equal(t, "192.168.1.41", request.GetPeerAddress())
+	assert.Equal(t, "192.168.1.41", request.GetDeviceId())
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, request.GetAuthMethod())
+	assert.Equal(t, "123456", request.GetCredential())
+}
+
+func TestConnectByCodeEndsConnectionByAddressWhenCredentialRejected(t *testing.T) {
+	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	client := &fakeClient{connectError: remoteError}
+
+	active, err := New(client, &fakeRunner{}).ConnectByCode(context.Background(), "192.168.1.41", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "wrong-pass1", nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageVerifyIdentity, connectError.Stage)
+	assert.Equal(t, ReasonCredentialRejected, connectError.Reason)
+	assert.Equal(t, "连接码或密码不正确，还可以再试 4 次", connectError.Message)
+	assert.Equal(t, []string{"192.168.1.41"}, client.endDeviceIDs)
+}
+
+func TestConnectByCodeUsesDefaultMessageWhenRemoteMessageIsEmpty(t *testing.T) {
+	assert.Equal(t, "连接码或密码未通过校验，请确认后重试", BuildFailureMessage(ReasonCredentialRejected, "192.168.1.41", ""))
+	assert.Equal(t, "fallback", getRemoteMessage(errors.New("普通错误"), "fallback"))
 }

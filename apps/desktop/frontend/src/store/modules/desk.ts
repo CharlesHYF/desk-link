@@ -8,9 +8,10 @@ import { reactive } from "vue";
 import { DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
 import { connectCodeDataSource, deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
-import { buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
+import { buildCodePeerDevice, buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
 
 import type {
+	ConnectByCodeReqVO,
 	ConnectCodeInfo,
 	ConnectFinishedRespVO,
 	ConnectProgressRespVO,
@@ -93,6 +94,10 @@ export interface DeskStatus {
 	connect: DeskConnectStatus;
 	sessionEnded: DeskSessionEnded;
 }
+
+export const codePeerState = reactive<{ device: DeskDevice | null }>({
+	device: null,
+});
 
 export const connectRequestState = reactive<{ pending: ConnectRequestEvent | null }>({
 	pending: null,
@@ -561,6 +566,30 @@ export async function connectDevice(deviceId: string): Promise<void> {
 		deskStatus.connect.status = "failed";
 		deskStatus.connect.reason = UNKNOWN_REASON;
 		deskStatus.connect.message = getErrorMessage(error);
+	}
+}
+
+/**
+ * 用连接码或固定密码按 IP 连接，进度与结果经事件写入 deskStatus.connect，发起失败时直接标记失败
+ * @param request 对方 IP、认证方式与凭据
+ */
+export async function connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+	lastConnectDeviceId = "";
+	codePeerState.device = buildCodePeerDevice(request.address);
+	deskStatus.connect.deviceId = request.address;
+	deskStatus.connect.deviceName = request.address;
+	deskStatus.connect.stage = "network";
+	deskStatus.connect.status = "running";
+	deskStatus.connect.reason = "";
+	deskStatus.connect.message = "";
+
+	try {
+		await deskDataSource.connectByCode(request);
+	} catch (error) {
+		// 先写入原因与文案再切换状态，监听状态的页面才能读到完整失败信息
+		deskStatus.connect.reason = UNKNOWN_REASON;
+		deskStatus.connect.message = getErrorMessage(error);
+		deskStatus.connect.status = "failed";
 	}
 }
 

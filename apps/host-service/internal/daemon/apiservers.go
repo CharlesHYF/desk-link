@@ -84,8 +84,17 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		sessions.RunExpiryCheck(ctx, expiryCheckInterval)
 	}()
 
+	stream.BindRemoteControl(provider)
+	waitGroup.Add(1)
+
+	go func() {
+		defer waitGroup.Done()
+
+		stream.WatchRemoteControl(ctx)
+	}()
+
 	if options.RemoteAPIAddress != "" {
-		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, codes, options.RemoteAPIAddress); err != nil {
+		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, codes, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -123,9 +132,10 @@ func newProvider(options Options) (*hostinfo.Provider, error) {
 	return provider, nil
 }
 
-// startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口。
-func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, address string) error {
-	handler, err := remoteapi.NewHandler(remoteapi.Dependencies{
+// startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口，并交给串流按被控开关与登录状态管理局域网接口，局域网接口只有临时连接码与固定密码能通过鉴权。
+func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, options Options) error {
+	address := options.RemoteAPIAddress
+	dependencies := remoteapi.Dependencies{
 		Verifier:    node,
 		Sessions:    sessions,
 		HostInfo:    provider,
@@ -134,11 +144,15 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		Pairing:     stream.buildPairingSubmitter(),
 		Certificate: stream.buildCertificateSource(),
 		Logger:      logger,
-	})
+	}
+	handler, err := remoteapi.NewHandler(dependencies)
 
 	if err != nil {
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
 	}
+
+	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress))
+	stream.reconcileLANAPI(ctx)
 
 	listener, err := node.Listen("tcp", address)
 
@@ -176,11 +190,18 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 		return fmt.Errorf("创建回环转发管理器失败: %w", err)
 	}
 
+	directLoopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: ports.LocalTransport{}})
+
+	if err != nil {
+		return fmt.Errorf("创建直连回环转发管理器失败: %w", err)
+	}
+
 	connectionService, err := connection.NewService(connection.Options{
-		Peers:     node,
-		Loopback:  loopback,
-		StatePath: options.ConnectionStatePath,
-		Logger:    logger,
+		Peers:          node,
+		Loopback:       loopback,
+		DirectLoopback: directLoopback,
+		StatePath:      options.ConnectionStatePath,
+		Logger:         logger,
 	})
 
 	if err != nil {
@@ -190,7 +211,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 
 	if err != nil {
-		closeConnectionService(connectionService, loopback)
+		closeConnectionService(connectionService, loopback, directLoopback)
 
 		return fmt.Errorf("监听本地接口失败: %w", err)
 	}
@@ -222,7 +243,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	if err := localapi.WriteDiscoveryWithAccess(discoveryPath, discovery, options.LocalAPIAccess); err != nil {
 		_ = listener.Close()
 
-		closeConnectionService(connectionService, loopback)
+		closeConnectionService(connectionService, loopback, directLoopback)
 
 		return err
 	}
@@ -233,7 +254,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	go func() {
 		defer waitGroup.Done()
 		defer removeDiscovery(logger, discoveryPath)
-		defer closeConnectionService(connectionService, loopback)
+		defer closeConnectionService(connectionService, loopback, directLoopback)
 
 		if err := remoteapi.Serve(ctx, listener, localapi.NewGuard(token, mux)); err != nil {
 			logger.Error("本地接口异常退出", "error", err)
@@ -244,12 +265,13 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 }
 
 // closeConnectionService 通知被控端结束进行中的会话并关闭全部回环转发，ctx 已取消时也使用独立的超时。
-func closeConnectionService(service *connection.Service, loopback *ports.LoopbackManager) {
+func closeConnectionService(service *connection.Service, loopback *ports.LoopbackManager, directLoopback *ports.LoopbackManager) {
 	ctx, cancel := context.WithTimeout(context.Background(), connectionCloseTimeout)
 	defer cancel()
 
 	service.Close(ctx)
 	loopback.CloseAll()
+	directLoopback.CloseAll()
 }
 
 // removeDiscovery 删除发现文件，失败时只记录日志。

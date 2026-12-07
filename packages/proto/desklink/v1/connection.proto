@@ -38,6 +38,8 @@ enum ConnectFailureReason {
   CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING = 5;
   // 配对 PIN 在时限内没有完成配对
   CONNECT_FAILURE_REASON_PAIRING_TIMEOUT = 6;
+  // 临时码或固定密码未通过校验，或被控端锁定、拒绝、确认超时，文案取自被控端错误信息
+  CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED = 7;
 }
 
 // ConnectFailure 以 connect 错误详情返回，附在 ConnectDevice 与 PairDevice 的失败错误上。
@@ -51,6 +53,12 @@ message ConnectDeviceRequest {
   // 对端设备 ID，取 Tailscale StableNodeID
   string device_id = 1;
   QualityPreset quality_preset = 2;
+  // 非空时按该 IP 直连被控端并忽略 tailnet 查找，device_id 取同一个 IP 作为本机记录键
+  string peer_address = 3;
+  // 直连时的认证方式，仅 TEMPORARY_CODE 与 FIXED_PASSWORD 有效
+  AuthMethod auth_method = 4;
+  // 直连时的临时码或固定密码
+  string credential = 5;
 }
 
 message ConnectDeviceResponse {

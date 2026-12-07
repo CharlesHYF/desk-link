@@ -131,6 +131,23 @@ type ActiveConnection struct {
 // requestedName 是界面传入的设备名，用于失败文案，为空时使用 deviceID。
 // 失败时返回 *ConnectError，调用方取消 ctx 时返回包装了 ctx 错误的普通错误。
 func (connector *Connector) Connect(ctx context.Context, deviceID string, requestedName string, report ProgressReporter) (*ActiveConnection, error) {
+	return connector.connectWith(ctx, &desklinkv1.ConnectDeviceRequest{DeviceId: deviceID}, deviceID, requestedName, report)
+}
+
+// ConnectByCode 用临时连接码或固定密码按 IP 直连被控端，后续配对与串流步骤与 Connect 相同，IP 同时作为设备 ID。
+func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, report ProgressReporter) (*ActiveConnection, error) {
+	request := &desklinkv1.ConnectDeviceRequest{
+		DeviceId:    address,
+		PeerAddress: address,
+		AuthMethod:  method,
+		Credential:  credential,
+	}
+
+	return connector.connectWith(ctx, request, address, address, report)
+}
+
+// connectWith 按请求申请会话并完成配对与启动画面，deviceID 是清理会话与回滚配对时使用的设备标识。
+func (connector *Connector) connectWith(ctx context.Context, request *desklinkv1.ConnectDeviceRequest, deviceID string, requestedName string, report ProgressReporter) (*ActiveConnection, error) {
 	reportStage(report, StageCheckNetwork)
 
 	deviceName := requestedName
@@ -139,7 +156,7 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 		deviceName = deviceID
 	}
 
-	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(&desklinkv1.ConnectDeviceRequest{DeviceId: deviceID}))
+	response, err := connector.client.ConnectDevice(ctx, connect.NewRequest(request))
 
 	if err != nil {
 		return nil, connector.abort(ctx, deviceID, deviceName, StageCheckNetwork, err)

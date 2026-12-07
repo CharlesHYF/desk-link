@@ -67,20 +67,42 @@
 ## 本机确认事件
 `WatchRequests(ctx)` 先推送等待中的请求，再推送新请求与结束事件（`IsResolved` 为 true）；临时码更换、全局暂停、恢复连接时推送 `IsStateChanged` 为 true 的事件（其余字段为空），界面据此重新读取 `GetConnectCodeInfo`；订阅者通道已满时丢弃事件，不阻塞校验。`RespondRequest(id, isAllowed)` 在请求不存在、已结束或已被响应过时返回 `ErrUnknownRequest`，重复响应不会阻塞。
 
+## 控制端直连与局域网监听
+未登录 tailnet 的双方也能用连接码连接，链路如下：
+
+```ascii
+控制端界面             控制端 desk-link             被控端 desk-link
++------------+  ConnectByCode  +----------------+  RequestSession  +-----------------+
+| 连接码页面 | --------------> | ConnectDevice  | ---------------> | 局域网接口      |
++------------+  IP+码/密码     | (peer_address) |  IP:47980        | 0.0.0.0:47980   |
+                               +----------------+                  +-----------------+
+                                      |  回环转发(本机网络栈)            |
+                                      v                                  v
+                               Moonlight 连 127.0.0.1 ------> 0.0.0.0 标准端口 -> Sunshine
+```
+
+- 被控端 `LANRemoteAPIAddress`（默认 `:47980`）上提供接口，不依赖 tailnet 登录；监听条件与局域网转发一致（被控开关开启，并且 tailnet 要求登录或 `IsLANForwardingEnabled` 为 true），由 `hostStream.reconcileForwarding` 在开关变化与 tailnet 状态变化时重新判定，条件不满足时关闭监听。局域网处理器使用独立的账号核验器，来源一律判定为非同账号（WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造），所以 `SAME_ACCOUNT` 认证方式、设备信息读取（无令牌）与唤醒接口都被拒绝，只有 `RequestSession` 的临时码与固定密码校验和会话令牌能通过鉴权。监听失败只记录告警，不影响 tailnet 接口。
+- 被控端 Sunshine 启动后，在本机全部网卡上把 Sunshine 标准端口（47984、47989、48010、47998、47999、48000）转发到实际端口，不依赖 tailnet 地址。启动条件按 PRD 3.5 与 3.7：被控开关开启，并且 tailnet 要求登录（未登录）或 `IsLANForwardingEnabled`（对应设置"允许局域网连接码连接"，默认开启）为 true；被控开关关闭时立即关闭转发，tailnet 转发也一并关闭，开关重新开启后恢复。标准端口被用户自己的 Sunshine 占用时转发启动失败，记录告警，连接码直连不可用。
+- 经临时码或固定密码建立的会话（`Session.IsPairingRevocable`）结束时，被控端取消该控制端在 Sunshine 里的配对，所以连过一次的控制端在会话正常结束后不能绕过 `RequestSession` 直接用 Moonlight 连接局域网地址；这类会话里的 `SubmitPairingPin` 一律以会话的 `ClientName` 作为 Sunshine 配对名，忽略请求里的 `client_name`，保证结束时按同一名称能找到并取消该配对；服务启动不清理已有配对，控制端的已配对标记持久化在本地，清理会让同账号设备此后每次连接被 Sunshine 拒绝，被控端在会话未正常结束时重启遗留的连接码配对属于已知边界；同账号会话结束保留配对，仍遵循 PRD 3.4 的已配对设备直连。控制端 `connectByAddress` 每次直连前清除设备记录里的已配对标记，响应 `is_paired=false` 并带 PIN，桌面端据此重新配对。
+- 控制端 `ConnectionService.ConnectDevice` 的 `peer_address` 直连流程见 `docs/modules/proto/connection-api.md`；桌面端 `DeskService.ConnectByCode(address, method, credential)` 异步执行，进度与结果复用 `desk:connect-progress`、`desk:connect-finished` 事件，设备 ID 为对方 IP。
+- 控制端连接码页面调用真实接口：提交后进入连接中，收到 `desk:connect-finished` 成功时 700 毫秒后进入 `/stream/<对方 IP>`，失败时显示被控端返回的文案；串流页的设备取自 `codePeerState`，不依赖设备列表。
+- 前端模拟模式下，凭据为 `000000` 时在验证身份步骤失败，其余成功，便于浏览器预览。
+
 ## 界面
 | 位置 | 行为 |
 | --- | --- |
 | 首页本机卡片 | 显示局域网 IP（双栈网络下优先私网 IPv4，排除 Tailscale 地址，复制的也是这个地址）、临时码、刷新按钮；固定密码弹窗保存或清除，失败原因显示在密码框下；连接码被暂停时显示"恢复连接" |
 | 设置 被控 | "临时连接码连接需要本机确认"开关；固定密码已设置时可清除 |
+| 连接码页 | 输入对方 IPv4 与 6 位临时码或固定密码，提交调用 `connectByCode`；失败显示被控端文案，成功进入串流页；5 次输错、锁定、被拒绝与确认超时的文案都来自被控端 |
 | 窗口外壳 | 订阅 `WatchConnectRequests`，状态变化事件到达后刷新本机卡片的临时码与暂停提示；`ConnectRequestDialog` 弹出"{IP} 正在请求控制这台电脑"，允许或拒绝，显示剩余秒数；订阅失败或流断开后按 1 秒起、最长 10 秒的退避间隔自动重连，断开时清除旧弹窗并重读状态 |
 
 ## 异常与错误码
 见"校验凭据"的返回表；本地接口错误见 docs/modules/proto/local-api.md。
 
 ## 已知边界
-1. 被控端在局域网地址上监听 DeskLink 接口与 Sunshine 端口的转发（未登录时），以及控制端"用连接码连接"表单对真实接口的调用，不在本模块范围，当前表单仍为原型行为。
+1. 局域网接口与 Sunshine 转发监听在本机全部网卡上，没有按网卡或网段限制；局域网接口（47980）与 Sunshine 转发端口都随被控开关与登录状态起停；路由器或公司网络后面的电脑只能被同一局域网或有公网 IP 的控制端连到，其余情况需要双方登录同一 Tailscale 账号。
 2. 本机页只显示局域网 IP，不显示 tailnet IP 以外的公网 IP 检测结果；公网 IP 需要访问外部服务，需产品确认是否允许后再做。
 3. 全局暂停与来源锁定只保存在内存，服务重启后清零；固定密码与确认开关持久化。
 
 ## 测试
-测试代码在 `apps/host-service/internal/connectcode/`（`manager_test.go`、`remote_flow_test.go`）、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/desktop/internal/localproxy/proxy_test.go`、`apps/desktop/frontend/tests/`（`services/local.test.ts`、`store/connectCode.test.ts`），用例清单见 `test_cases/host-service/unit/connect_code_test_cases.md`。
+测试代码在 `apps/host-service/internal/connectcode/`（`manager_test.go`、`remote_flow_test.go`）、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/desktop/internal/localproxy/proxy_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/daemon/lanapi_test.go`、`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`、`packages/core/ports/host_forward_test.go`、`apps/desktop/frontend/tests/`（`services/local.test.ts`、`services/desk.test.ts`、`store/connectCode.test.ts`、`store/connectByCode.test.ts`、`views/connectCode.test.ts`），用例清单见 `test_cases/host-service/unit/connect_code_test_cases.md`。

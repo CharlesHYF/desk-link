@@ -301,6 +301,14 @@ export interface ConnectDeviceReqVO {
 	deviceName: string;
 }
 
+export type ConnectCodeMethod = "code" | "password";
+
+export interface ConnectByCodeReqVO {
+	address: string;
+	method: ConnectCodeMethod;
+	credential: string;
+}
+
 export interface SetRemoteControlReqVO {
 	isAllowed: boolean;
 }
@@ -340,6 +348,7 @@ export interface DeskDataSource {
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
+	connectByCode(request: ConnectByCodeReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
 	endActiveSession(): Promise<void>;

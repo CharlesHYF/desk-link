@@ -7,6 +7,7 @@ import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/const
 
 import type {
 	ComponentVersion,
+	ConnectByCodeReqVO,
 	ConnectCodeDataSource,
 	ConnectCodeInfo,
 	ConnectDeviceReqVO,
@@ -843,6 +844,8 @@ const MOCK_AUTH_URL = "https://login.tailscale.com/a/mock-login";
 
 const MOCK_FAILURE_PEER_PREFIX = "mock-fail-";
 
+const MOCK_REJECTED_CREDENTIAL = "000000";
+
 const MOCK_FAILURES: Array<{ reason: string; stage: ConnectStage; name: string; message: string }> = [
 	{
 		reason: "peer-offline",
@@ -1031,6 +1034,51 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 }
 
 /**
+ * 模拟连接码直连：凭据为 MOCK_REJECTED_CREDENTIAL 时在验证身份步骤失败，其余走完四步成功
+ * @param request 直连请求
+ * @param connectToken 本次连接的序号，被取消后不再推送结果
+ */
+async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: number): Promise<void> {
+	for (const stage of CONNECT_STAGES) {
+		mockConnectProgressRegistry.emit({
+			deviceId: request.address,
+			stage: stage.key,
+		});
+
+		await waitConnectStageTime();
+
+		if (connectToken !== mockDeskState.connectToken) {
+			return;
+		}
+
+		if (stage.key === "identity" && request.credential === MOCK_REJECTED_CREDENTIAL) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId: request.address,
+				deviceName: request.address,
+				isSuccess: false,
+				stage: "identity",
+				reason: "credential-rejected",
+				message: "连接码或密码不正确，还可以再试 4 次",
+			});
+
+			return;
+		}
+	}
+
+	mockDeskState.isConnecting = false;
+	mockDeskState.hasActiveSession = true;
+	mockConnectFinishedRegistry.emit({
+		deviceId: request.address,
+		deviceName: request.address,
+		isSuccess: true,
+		stage: "streaming",
+		reason: "",
+		message: "",
+	});
+}
+
+/**
  * 浏览器开发模式使用的桌面模拟实现：登录数秒后完成，连接按四步推送，每种失败原因各有一台演示设备
  */
 export const mockDeskDataSource: DeskDataSource = {
@@ -1124,6 +1172,17 @@ export const mockDeskDataSource: DeskDataSource = {
 		mockDeskState.activeDeviceId = request.deviceId;
 		mockDeskState.connectToken += 1;
 		void playMockConnect(request.deviceId, mockDeskState.connectToken);
+	},
+
+	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+		if (mockDeskState.isConnecting || mockDeskState.hasActiveSession) {
+			throw new Error("已有连接正在进行");
+		}
+
+		mockDeskState.isConnecting = true;
+		mockDeskState.activeDeviceId = request.address;
+		mockDeskState.connectToken += 1;
+		void playMockCodeConnect(request, mockDeskState.connectToken);
 	},
 
 	async cancelConnect(): Promise<void> {
