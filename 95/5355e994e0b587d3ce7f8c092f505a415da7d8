@@ -1,0 +1,137 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "955355e994e0b587d3ce7f8c092f505a415da7d8",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:eea955a3-9661-4105-b245-72d4d588fc8b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:T1:955355e994e0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "acf23916943804f164d9c9d42501795832d8cc96f51ca4dfb0957e34e14f8758",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3781322044/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..955355e994e0b587d3ce7f8c092f505a415da7d8 --stat; git diff 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..955355e994e0b587d3ce7f8c092f505a415da7d8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1b71080629262e3c8d8abf7df5162743f51c62f18ced1d3010bd03a83807f119",
+   "output_tail": "       fail-fast: false\n       matrix:\n         os:\n-          - windows-latest\n+          - desklink-win\n           - macos-latest\n     defaults:\n       run:"
+  },
+  {
+   "cmd": "git log -3 --format='%H %an %ad %cd%n%B---' --date=short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6a75ffdced3be9341690f8d9f4e7428b39e86d1047ae3700d6851d7639961b4e",
+   "output_tail": "测试却硬编码了 POSIX 斜杠，导致 windows-latest 的 Go 测试失败、ci 汇总失败。\n修复：断言改用 filepath.FromSlash 转换期望值，生产代码不变。\n\n* fix(updater): 更新安装测试的路径断言兼容 Windows\n\n根因：TestMacInstallerReplacesBundleAndRelaunches 用原始路径断言脚本文本，Windows 上 t.TempDir() 含反斜杠，buildReplaceScript 会按 AppleScript 规则转义为双反斜杠，断言必然失败。Windows 构建任务按模块顺序执行，apps/desktop 先失败后 packages/core 从未在 Windows 上跑测试，因此同根因断言此前未暴露。\n\n修复：断言改为比对 escapeAppleScriptString 后的路径，新增 Windows 风格路径的转义测试，补充用例与回归文档。生产代码不变。---"
+  },
+  {
+   "cmd": "cat scripts/ci-local.sh; sed -n 1,40p test_cases/installer/regression/data_dir_acl.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "20abb740690ca669aa8d8a41229d531de7d06018eae02f69314799b1063bb0a3",
+   "output_tail": "> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 GitHub windows-latest 的提权环境执行\n\n| 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| REG-ACL-001 | P0 | 根目录下预先存在的文件拿到 Users 读取 | 管理员进程；数据目录下已有 `local-api.json` | SecureDataDir 后读取该文件 DACL | 存在 BUILTIN\\Users 允许 ACE，访问掩码包含 FILE_GENERIC_READ，不含写入、删除、改权限位 | 未验证（未在 Windows 实跑） | 未验证 | 覆盖安装场景，TestSecureDataDirGrantsUsersReadOnRootFilesOnly |\n| REG-ACL-002 | P0 | 根目录下新建的文件继承 Users 读取 | SecureDataDir 已执行 | 在根目录新建 `connections.json`，读取其 DACL | 存在 BUILTIN\\Users 允许 ACE，访问掩码包含 FILE_GENERIC_READ，不含写入、删除、改权限位 | 未验证（未在 Windows 实跑） | 未验证 | 服务写 `local-api.json` 的路径，TestSecureDataDirGrantsUsersReadOnRootFilesOnly |\n| REG-ACL-003 | P0 | 子目录及其文件没有 Users ACE | 数据目录下已有 `sunshine` 子目录与其中文件；SecureDataDir 已执行 | 读取 `sunshine` 目录、其中已有文件与新建文件的 DACL | 三者都没有 BUILTIN\\Users 的 ACE | 未验证（未在 Windows 实跑） | 未验证 | 凭据目录保持只限 SYSTEM 与管理员，TestSecureDataDirGrantsUsersReadOnRootFilesOnly |\n| REG-ACL-004 | P0 | 根目录 DACL 保护型且 Users 无写入 | SecureDataDir 已执行 | 读取根目录控制位与 DACL | 带 SE_DACL_PROTECTED；Users 的 ACE 访问掩码包含 FILE_GENERIC_READ，不含写入、删除、改权限位 | 未验证（未在 Windows 实跑） | 未验证 | 边界，TestSecureDataDirGrantsUsersReadOnRootFilesOnly |"
+  },
+  {
+   "cmd": "grep -rn \"Elevat\\|IsAdmin\\|isAdmin\\|t.Skip\" apps/installer/internal/winsys/*_test.go | head -20",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3000ef1362e851022253dbb909bbc0c16fd60914ae28b7eb9233e75d09dfb287",
+   "output_tail": "apps/installer/internal/winsys/winsys_windows_test.go:78:\tassert.Equal(t, windows.GetCurrentProcessToken().IsElevated(), IsElevated())\napps/installer/internal/winsys/winsys_windows_test.go:127:func TestQueryReportsMissingServiceWithoutElevation(t *testing.T) {\napps/installer/internal/winsys/winsys_windows_test.go:162:\trequireElevated(t)\napps/installer/internal/winsys/winsys_windows_test.go:201:\trequireElevated(t)\napps/installer/internal/winsys/winsys_windows_test.go:239:\trequireElevated(t)\napps/installer/internal/winsys/winsys_windows_test.go:509:\trequireElevated(t)\napps/installer/internal/winsys/winsys_windows_test.go:518:\trequireElevated(t)\napps/installer/internal/winsys/winsys_windows_test.go:530:\trequireElevated(t)"
+  },
+  {
+   "cmd": "make ci-local 2>&1 | tail -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c23797ff72f33ea1aa3f09206cda87bdf1ca738990ed8c230be4a2aed227a5d8",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-894483631/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46 2>&1 | tail -15; echo \"exit=${PIPESTATUS[0]}\"; which actionlint",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a30dab8cc4b9624ece0627fcb68df5f685201f62476ada0d90110f4403ac783f",
+   "output_tail": "  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。\nexit=0\n/opt/homebrew/bin/actionlint"
+  },
+  {
+   "cmd": "actionlint .github/workflows/verify.yml; echo \"exit=$?\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v 2>&1 | tail -20",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4897c56ac4b0846750e5f281ca15254be2a59dd9a1866e0a99418d612fd8fc93",
+   "output_tail": "+ 2026-12-07\n?          ^\n\n\n----------------------------------------------------------------------\nRan 3 tests in 0.025s\n\nFAILED (failures=1)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": ".github/workflows/verify.yml",
+   "line": 3,
+   "description": "本次提交修改了 verify.yml（第 125、126、131 行），但文件头的修改日期仍是 2026-12-04，没有改成提交当天 2026-12-07。这违反 AGENTS.md 第 3 节的硬约束：本次真改了文件时，修改日期要更新为当天。scripts/check.sh 只校验日期格式，所以没有拦下。",
+   "evidence": "python3 -m unittest verify_probe/test_probe_verify.py -v -> test_header_modified_date_matches_commit_date FAIL: AssertionError: '2026-12-04' != '2026-12-07'（提交 955355e 的提交日期为 2026-12-07）"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 126,
+   "description": "改到自托管 runner 后，Windows 上需要管理员权限的测试可能被静默跳过。原先 windows-latest 以提权身份运行，现在能否执行取决于 runner 是否提权。winsys_windows_test.go 中的 requireElevated 在未提权时调用 t.Skip，job 仍然显示绿色，SecureDataDir 的 ACL、服务安装等 P0 回归用例会失去 CI 覆盖。仓库里也没有文档写明 runner 的必要配置：管理员运行、bash 解析到 Git Bash 而不是 WSL 的 bash.exe、标签 self-hosted 与 desklink-win。",
+   "evidence": "apps/installer/internal/winsys/winsys_windows_test.go:57-61 未提权时 t.Skip(\"需要管理员权限，当前进程未提权\")，被 162/201/239/509/518/530 行等用例调用；test_cases/installer/regression/data_dir_acl.md:5 写明\"由 GitHub windows-latest 的提权环境执行\"；全仓库 grep desklink-win/self-hosted 只命中 verify.yml"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 14,
+   "description": "workflow 由 pull_request 触发。如果仓库是公开的，fork 提交的 PR 代码会在仓库主人的 Windows 机器上执行，GitHub 官方不建议公开仓库使用自托管 runner。仓库可见性没能确认：gh repo view 被拒绝执行。",
+   "evidence": "verify.yml:14-16 on.pull_request.branches: main；build job 第 126 行把 Windows 项路由到 self-hosted；可见性未确认"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 131,
+   "description": "提交信息写明 runner 是 Windows 11 ARM64 虚拟机。远端 CI 的 Windows 构建、vet 与测试因此从 amd64 变成了 arm64，windows/amd64 只剩本地 ci-local 的交叉编译覆盖，远端 CI 不再检查 amd64 目标。",
+   "evidence": "git log -1 提交信息：\"标签 desklink-win 的自托管 runner（Windows 11 ARM64 虚拟机）\"；scripts/ci-local.sh 的 Windows 交叉编译固定 GOARCH=amd64"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 123,
+   "description": "build job 没有设置 timeout-minutes。自托管 runner 离线或被占用时，Windows 构建会一直排队，汇总 job ci 长时间停在 pending，PR 无法合并，也没有明确的失败信号。",
+   "evidence": "verify.yml:123-164 build job 无 timeout-minutes 字段"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/macos_deploy_tests_windows_regression.md",
+   "line": 60,
+   "description": "多份回归用例文档仍写 Windows 构建跑在 windows-latest 上，和改动后的 CI 不一致，改动没有同步文档。",
+   "evidence": "grep windows-latest 命中 test_cases/desktop/regression/macos_deploy_tests_windows_regression.md:6,60、test_cases/core/regression/updater_mac_installer_windows_path_regression.md:6、test_cases/installer/regression/data_dir_acl.md:5"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 124,
+   "description": "验收点\"PR 上 构建 (desklink-win) 在自托管 runner 上运行并通过\"状态为未确认：本地无法验证，需要在 PR 的 Checks 页查看该 job 的 runner 名与结论。本地只核实了 runs-on 表达式：Windows 项解析为 [self-hosted, desklink-win]，macOS 项解析为 macos-latest，actionlint 通过。",
+   "evidence": "actionlint .github/workflows/verify.yml exit=0；probe test_runs_on_expression_maps_labels ok"
+  }
+ ],
+ "created_at": "2026-12-07T10:32:48Z"
+}
