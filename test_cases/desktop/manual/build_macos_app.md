@@ -9,16 +9,17 @@
 ## 用例
 | 编号 | 优先级 | 步骤 | 预计结果 | 实际结果 | 是否通过 |
 | --- | --- | --- | --- | --- | --- |
-| BA-01 | P0 | `make build-macos-app` | 退出码 0，输出两行 `跳过：未指定 ...`，`plutil -lint` 输出 `Info.plist: OK` | | |
+| BA-01 | P0 | `make build-macos-app` | 退出码 0，输出两行 `跳过：未指定 ...`，`plutil -lint` 输出 `Info.plist: OK`，版本字段为 `0.0.0-dev` | | |
 | BA-02 | P0 | `ls -l bin/DeskLink.app/Contents/MacOS/desklink bin/DeskLink.app/Contents/Resources/desk-link` | 两个文件存在且带可执行位 | | |
-| BA-03 | P0 | `plutil -p bin/DeskLink.app/Contents/Info.plist` | `CFBundleIdentifier` 为 `com.desklink.app`，`CFBundleExecutable` 为 `desklink`，`CFBundleName` 为 `DeskLink`，`CFBundlePackageType` 为 `APPL`，两个版本字段为 `$(VERSION)` 去掉非法字符后的值 | | |
+| BA-03 | P0 | `plutil -p bin/DeskLink.app/Contents/Info.plist` | `CFBundleIdentifier` 为 `com.desklink.app`，`CFBundleExecutable` 为 `desklink`，`CFBundleName` 为 `DeskLink`，`CFBundlePackageType` 为 `APPL`，两个版本字段为构建版本去掉非法字符后的值：不带 `SUNSHINE_APP` 时为 `0.0.0-dev` | | |
 | BA-04 | P0 | `make build-macos-app SUNSHINE_APP=/tmp/fake/Sunshine.app MOONLIGHT_APP=/tmp/fake/Moonlight.app` | `Contents/Resources/Sunshine.app` 与 `Moonlight.app` 整包出现，内部文件齐全 | | |
 | BA-05 | P0 | `make build-macos-app SUNSHINE_APP=/tmp/none.app` | 输出 `[NG] SUNSHINE_APP 路径不存在或不是目录`，退出码非 0 | | |
 | BA-06 | P1 | `make build-macos-app MOONLIGHT_APP=/tmp/fake` | 输出 `[NG] MOONLIGHT_APP 必须以 .app 结尾`，退出码非 0 | | |
 | BA-07 | P1 | 先执行 BA-04 再执行 BA-01 | 旧的 Sunshine.app 与 Moonlight.app 不残留，每次构建先删除旧的 `bin/DeskLink.app` | | |
 | BA-08 | P1 | `make build-macos-app VERSION=v1.2.3-4-g_abc` | 版本字段为 `1.2.3-4-gabc` | | |
 | BA-09 | P2 | 在非 macOS 系统执行 `bash scripts/build-macos-app.sh` | 输出 `[NG] build-macos-app 只能在 macOS 上执行`，退出码 1 | | |
-| BA-10 | P1 | `make run-desktop`（macOS） | 先构建应用包，再 `open bin/DeskLink.app` 启动桌面应用 | | |
+| BA-10 | P1 | `make run-desktop`（macOS） | 先构建应用包，再 `open bin/DeskLink.app` 启动桌面应用，应用包版本为 `0.0.0-dev`，可以完成部署 | | |
+| BA-11 | P0 | `make build-macos-app SUNSHINE_APP=/tmp/fake/Sunshine.app`（不带 `VERSION`） | 版本字段为 `git describe --tags --always --dirty` 的结果，不是 `0.0.0-dev` | | |
 
 ## 记录约定
 结果为不通过时，把终端输出原文贴到备注，并写明现象。

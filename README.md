@@ -75,15 +75,17 @@ make run-desktop         # macOS 构建并打开 bin/DeskLink.app，其他系统
 make run-host-service    # 前台运行 desk-link 服务
 ```
 
-`make run-desktop` 在 macOS 上先执行 `make build-macos-app`，再用 `open bin/DeskLink.app` 启动，所以桌面应用始终在应用包内运行，能按应用包位置找到内置的 Sunshine.app 与 Moonlight.app。
+`make run-desktop` 在 macOS 上先执行 `make build-macos-app`（未给 `SUNSHINE_APP` 时使用开发版本 `0.0.0-dev`），再用 `open bin/DeskLink.app` 启动，所以桌面应用始终在应用包内运行，能按应用包位置找到内置的 Sunshine.app 与 Moonlight.app。
 
 ### 构建 macOS 应用包
 `make build-macos-app` 产出 `bin/DeskLink.app`，参数为空时跳过对应组件。`SUNSHINE_APP` 与 `MOONLIGHT_APP` 指向上游解压出的完整 `.app`，整包复制到 `Contents/Resources/Sunshine.app` 与 `Contents/Resources/Moonlight.app`，路径不存在或不以 `.app` 结尾时脚本退出非 0。
 
 ```bash
 make build-macos-app SUNSHINE_APP=/path/to/Sunshine.app MOONLIGHT_APP=/path/to/Moonlight.app
-make build-macos-app     # 不内置 Sunshine 与 Moonlight，只用于界面与服务开发
+make build-macos-app     # 不内置 Sunshine 与 Moonlight，以开发版本 0.0.0-dev 构建，用于界面与服务开发
 ```
+
+不带 `SUNSHINE_APP` 时应用包以 `0.0.0-dev` 构建，部署时自动追加 `--allow-missing-sunshine`，可以完成部署但不启用被控端串流。发布构建必须同时带 `SUNSHINE_APP` 与 `MOONLIGHT_APP`，版本取 `git describe`，也可用 `VERSION=` 显式指定；显式给 `VERSION` 时始终使用该值。
 
 Sunshine.app 取自上游 `Sunshine-macOS-arm64.dmg`（v2026.914.233613），Moonlight.app 取自 moonlight-qt v6.2.0；发布构建必须两个参数都带。验证步骤见 [test_cases/desktop/manual/build_macos_app.md](test_cases/desktop/manual/build_macos_app.md)。
 

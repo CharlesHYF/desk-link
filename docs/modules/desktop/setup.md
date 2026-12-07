@@ -240,8 +240,8 @@ JSON 字段为小驼峰。
 
 ## 开发调试
 - `DESKLINK_HELPER_BINARY`：覆盖 helper 来源，只影响部署时复制的 desk-link 服务程序。
-- 开发构建指版本恰好为 `0.0.0-dev` 的构建，部署时自动追加 `--allow-missing-sunshine`，应用包缺少 Sunshine.app 时也能完成部署；非开发版本缺少 Sunshine.app 会在授权前报错。Makefile 的 `VERSION` 默认取 `git describe`，默认版本的 `make` 产物不会追加该参数；构建开发包须执行 `make build-desktop VERSION=0.0.0-dev`，或不带 ldflags 直接 `go build`。
-- 部署必须在 `.app` 内运行；`make run-desktop` 直接运行裸二进制时只能查询状态。
+- 开发构建指版本恰好为 `0.0.0-dev` 的构建，部署时自动追加 `--allow-missing-sunshine`，应用包缺少 Sunshine.app 时也能完成部署；非开发版本缺少 Sunshine.app 会在授权前报错。Makefile 的 `VERSION` 默认取 `git describe`，默认版本的 `make` 产物不会追加该参数；构建开发包须执行 `make build-desktop VERSION=0.0.0-dev`，或不带 ldflags 直接 `go build`；`make build-macos-app` 与 `make run-desktop` 在未给 `SUNSHINE_APP` 且未显式给 `VERSION` 时默认以 `0.0.0-dev` 构建，给了 `SUNSHINE_APP` 时取 `git describe`。
+- 部署必须在 `.app` 内运行；`make run-desktop` 在 macOS 上构建并 `open bin/DeskLink.app`，可以完成部署；直接运行裸二进制（如 `bin/desklink` 或其他系统）时只能查询状态。
 
 ## 已知限制
 - 权限检测的是 DeskLink 桌面应用进程自己的授权。实际抓屏与注入输入的 Sunshine 以 LaunchDaemon 运行，系统把权限归到哪个进程，需要在真实机器上实测确认（见 notes.md 待实测）。
