@@ -54,3 +54,14 @@ func TestModuleDocCitesExistingDecision(t *testing.T) {
 	number := strings.SplitN(heading, ".", 2)[0]
 	assert.Contains(t, string(doc), "docs/decisions.md 第 "+number+" 条")
 }
+
+func TestDecisionsRecordsOwnerConfirmationStatus(t *testing.T) {
+	section := readDecisionSection(t)
+	require.NotEmpty(t, section)
+
+	assert.Contains(t, section, "**确认记录**")
+	assert.Contains(t, section, "确认前只能发起 PR，不能合并")
+	assert.Contains(t, section, "不得注册自托管 runner")
+	assert.Contains(t, section, "确认人")
+	assert.Contains(t, section, "确认日期")
+}
