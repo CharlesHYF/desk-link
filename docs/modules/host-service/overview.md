@@ -383,3 +383,38 @@ Execute:
 
 ## 测试
 单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，以及 `apps/host-service/internal/winservice/winservice_windows_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md` 与 `test_cases/host-service/unit/winservice_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。Windows 服务处理器的测试只在 Windows 上编译。部署子命令的测试在 `apps/host-service/internal/deploy/` 下的 `command_test.go`、`install_test.go`、`pause_test.go`，全部使用临时目录布局、假命令执行器与假 root 判定，用例清单见 `test_cases/host-service/unit/deploy_test_cases.md`。
+
+### Sunshine 定位决策流程图（M1 集成 T6）
+下图对应 `resolveSunshineLaunch` 的优先级判断，条件与表格一致，取舍见 docs/decisions.md 第 27 条。
+
+```ascii
++------------------------------------+         +----------------------+
+| DESKLINK_SUNSHINE_BIN 非空         | --是--> | 子进程模式(开发覆盖) |
++------------------------------------+         +----------------------+
+                   | 否
+                   v
++------------------------------------+         +---------------------------------------+
+| darwin 且程序为 HelperBinary       |         | 服务模式 com.desklink.sunshine        |
+| 且 DataDir/bin 下 Sunshine         | --是--> | BinaryPath 为 layout.SunshineBinary() |
+| 可执行文件存在                     |         +---------------------------------------+
++------------------------------------+
+                   | 否
+                   v
++------------------------------------+         +-------------------------+
+| darwin 且程序在应用包的            |         | 子进程模式(开发直接运行 |
+| Resources/desk-link 且包内         | --是--> | 应用包内 Sunshine.app)  |
+| Sunshine.app 可执行文件存在        |         +-------------------------+
++------------------------------------+
+                   | 否
+                   v
++------------------------------------+         +-----------------------------+
+| windows 且程序目录下               |         | 服务模式 desk-link-sunshine |
+| sunshine\sunshine.exe 存在         | --是--> | BinaryPath 为该 sunshine.exe|
++------------------------------------+         +-----------------------------+
+                   | 否
+                   v
++------------------------------------+
+| 不启用 Sunshine，记录 Warn         |
+| 自动配对保持 Unimplemented         |
++------------------------------------+
+```

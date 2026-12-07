@@ -257,3 +257,29 @@ desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineBin
 
 ## 应用包构建（make build-macos-app）
 `scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。步骤见 `test_cases/desktop/manual/build_macos_app.md`。
+
+## 新部署布局目录树（M1 集成 T6）
+应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 27 条。
+
+```ascii
+/Applications/DeskLink.app/Contents/
+ +-- MacOS/desklink
+ +-- Resources/
+      +-- desk-link                              服务程序，部署时复制为 HelperBinary
+      +-- Sunshine.app/                          上游完整应用包，SunshineBundleRelativePath
+      +-- Moonlight.app/                         上游完整应用包，桌面端内置位置
+
+                    部署 desk-link install (root)
+                              |
+                              v
+/Library/
+ +-- PrivilegedHelperTools/com.desklink.core     HelperBinary
+ +-- LaunchDaemons/
+ |    +-- com.desklink.core.plist                RunAtLoad=true,  KeepAlive=true
+ |    +-- com.desklink.sunshine.plist            RunAtLoad=false, KeepAlive=false
+ +-- Application Support/DeskLink/
+ |    +-- bin/Sunshine.app/                      整包复制，保留符号链接与权限
+ |    +-- sunshine/sunshine.conf                 由 desk-link 选好端口后写入
+ |    +-- install.json
+ +-- Logs/DeskLink/
+```
