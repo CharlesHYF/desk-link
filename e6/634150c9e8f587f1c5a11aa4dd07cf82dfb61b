@@ -6,7 +6,7 @@
  "base_sha": "4e40f0c7094a621f55a7316754f3eaa012b38432",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "task-verifier:12dd348d-f49e-4321-b7d8-5e8bafc16863",
+  "agent_id": "task-verifier:20a31203-691e-42c2-bd75-217e4952e33b",
   "model": "opus"
  },
  "author": {
@@ -16,8 +16,8 @@
  "ci": {
   "cmd": "make ci-local",
   "exit_code": 0,
-  "output_sha256": "bac2be84a957e2eec1205ce80c87c97811e0e7e23adf90d2e6dacdffb708a7f2",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1496381208/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "a7de16acb1798d22fd6721ec57feb2de1c6423c5ff87de41126d82e86ab3825e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2632804741/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
@@ -33,12 +33,12 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "7655da8429179cb811aa82d4ce5d3c610d60bfffb9c13afdd75557c7a3bb74a2",
-   "output_tail": "test_drawio_lane_order (verify_probe.test_probe_verify.ServiceDiagramProbeTest.test_drawio_lane_order) ... ok\ntest_drawio_nodes_do_not_overlap (verify_probe.test_probe_verify.ServiceDiagramProbeTest.test_drawio_nodes_do_not_overlap) ... ok\ntest_drawio_note_mentions_new_steps (verify_probe.test_probe_verify.ServiceDiagramProbeTest.test_drawio_note_mentions_new_steps) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.001s\n\nOK"
+   "output_sha256": "d101d94f6997c7d7f739c2661e8f7bdcf1f0587c52174f9dadcfd745cdc57a43",
+   "output_tail": "test_ascii_creds_between_stop_and_start (verify_probe.test_probe_verify.ProbeTest.test_ascii_creds_between_stop_and_start) ... ok\ntest_drawio_lane_order (verify_probe.test_probe_verify.ProbeTest.test_drawio_lane_order) ... ok\ntest_drawio_nodes_no_overlap (verify_probe.test_probe_verify.ProbeTest.test_drawio_nodes_no_overlap) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.003s\n\nOK"
   },
   {
-   "cmd": "mkdir -p verify_probe/old/verify_probe && git archive 4e40f0c docs/modules/core/sunshine.md docs/diagrams/sunshine-service-model.drawio | tar -x -C verify_probe/old && cp verify_probe/test_probe_verify.py verify_probe/old/verify_probe/ && python3 verify_probe/old/verify_probe/test_probe_verify.py 2>&1 | grep -E \"^(FAIL:|Ran|FAILED|OK)\"; rm -r verify_probe/old",
-   "claimed_exit": 0,
+   "cmd": "cd verify_probe/pre && python3 ../test_probe_verify.py",
+   "claimed_exit": 1,
    "replayed": false
   },
   {
@@ -51,15 +51,20 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "ef322fb530a9471bdee0e512ba4f982351e0af2570846938b0987de065f6e133",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1340992364/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+   "output_sha256": "9ce5f6616c1d34edb47be2419c5c8f0b146dee87aafab76f95e0786b758c2ce0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1188859646/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/services/desk.test.ts tests/services/installer.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
   },
   {
    "cmd": "make verify",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "56f153d22df334bc8f800afe095f268fef6c89ad4b45a13b1bf5c55415d76279",
+   "output_sha256": "63a554a6de6dda7d71ca08011148b19d2d369ad619c526031bd2d3050965b498",
    "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1135304696/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   }
  ],
@@ -67,17 +72,16 @@
   {
    "severity": "minor",
    "file": "docs/diagrams/sunshine-service-model.png",
-   "line": 1,
-   "description": "未确认：无法在本机证明 png 是用 draw.io 从更新后的 drawio 导出的。本机没有 /Applications/draw.io.app，PATH 里也没有 drawio，所以无法重新导出做逐字节比对。从目视看图片与 drawio 一致：两条泳道都依次为 写入 sunshine.conf -> 停止残留服务 -> 执行 sunshine --creds -> kickstart/SCM Start，底部 note 文字也已同步，没有手绘痕迹。",
-   "evidence": "`ls /Applications/draw.io.app/Contents/MacOS/` -> No such file or directory；`which drawio` -> not found；`file` 显示 png 尺寸 4669 x 2195（旧图 4336 x 2776）；git diff --stat 显示 png 有变化（533816 -> 520396 bytes）；查看图片后确认上述 4 个节点与连线都在。"
+   "description": "无法独立确认 png 由 draw.io 导出：本机 /Applications 下没有 draw.io，PATH 中也没有 drawio/draw.io。png 为 draw.io 渲染风格，内容与更新后的 drawio 一致（两条泳道均可见停止残留与 --creds 节点，底部说明文字已同步），没有伪造迹象。",
+   "evidence": "ls /Applications/draw.io.app -> No such file or directory; which drawio draw.io -> not found; 查看图片：4669x2195，节点、配色、连线与 drawio 一致"
   },
   {
    "severity": "minor",
-   "file": "docs/diagrams/sunshine-service-model.drawio",
-   "line": 26,
-   "description": "drawio 两条泳道的 '执行 sunshine --creds' 节点没写 'BinaryPath 非空时' 这个条件，ASCII 图（sunshine.md:278）写了。子任务说明没有要求 drawio 写这个条件，所以不算违反方案；只是两张图的细节不完全对等。",
-   "evidence": "m-creds/w-creds 的 value 为 '执行 sunshine --creds&#xa;写入管理凭据'；packages/core/sunshine/manager.go:453 只在 options.BinaryPath != \"\" 时执行 writeCredentials。"
+   "file": "docs/modules/core/sunshine.md",
+   "line": 278,
+   "description": "新增行 '(BinaryPath 非空时)|' 的文字直接顶到配置目录列竖线，没有留空格，可读性稍差；按显示宽度计算列位置已对齐（5/20/42/63/84）。",
+   "evidence": "按 east_asian_width 计算竖线列位置：新增 3 行均为 [5, 20, 42, 63, 84]"
   }
  ],
- "created_at": "2026-12-07T05:12:21Z"
+ "created_at": "2026-12-07T05:36:38Z"
 }
