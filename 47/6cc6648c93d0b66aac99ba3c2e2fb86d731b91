@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "476cc6648c93d0b66aac99ba3c2e2fb86d731b91",
+ "base_sha": "0646026e6997bb54607aa41682b2d2ed826062dd",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:b2eb2731-c56f-4b5b-a722-be5e2c0035a8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-windows-vm:C1:3813068754e3",
+   "coder:ci-windows-vm:C2:774b7b5bc67f",
+   "coder:ci-windows-vm:P1:314428a4a838",
+   "coder:ci-windows-vm:P2:decb65e7a946",
+   "coder:ci-windows-vm:S1:82c09fccff85",
+   "coder:ci-windows-vm:T1:90efb5a8b973"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "49c66be1af8b860af3079d1eda8887e7301dea8b4e63d4737b7961b96c8f4bd8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378406862/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91; git log --oneline 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91 | head -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "354b0ae18e33ed587c95beca5096eacabb23133a381333f503a96474cd8da3f0",
+   "output_tail": "617a975 merge: C2 PR CI 失败\n774b7b5 docs(ci): 补记 Windows 自托管 runner 决定并修正模块文档的引用\n3e0b7ab docs(ci): 修正 ciworkflow 总览图方框对齐\n6d2b4a0 docs(ci): 写明自托管 Windows runner 必须以管理员或 LocalSystem 运行\n17b435c merge: C1 PR CI 失败\n3813068 fix(ci): 提权核验改按进程完整性级别判定\n911350c merge: T1 Windows 构建改用自托管 runner\n90efb5a ci: Windows 构建改用仓库主人的 Windows 自托管 runner"
+  },
+  {
+   "cmd": "git diff 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91 -- .github apps docs go.work.sum packages/core/go.mod packages/core/go.sum test_cases",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "25b5f6ed13539c6ff26da11d5009ed17428a4c58b04795d0b81dcbe9f5c48e3c",
+   "output_tail": " > 被测代码：`apps/installer/internal/winsys/system_windows.go`(secureDataDirSDDL、SecureDataDir)\n > 执行命令：`cd apps/installer && go test ./internal/winsys -run TestSecureDataDirGrantsUsersReadOnRootFilesOnly -v`，需要在 Windows 上以管理员身份运行\n > 根因：`secureDataDirSDDL` 只授权 SYSTEM 与管理员，desk-link 服务写入的 `local-api.json` 继承该 ACL，以非提权令牌运行的桌面应用与 `desklink-connect` 读取时被拒绝访问，与决定 16 要求的 Users 读取权限不一致\n-> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 GitHub windows-latest 的提权环境执行\n+> 复现方式：新增用例在旧 SDDL 上失败(根目录文件没有 Users 的 ACE)，改为 `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)` 后通过；本机为 macOS，没有实跑，由 CI 的 desklink-win 自托管 runner(管理员身份，DESKLINK_REQUIRE_ELEVATED=1 时未提权即失败)执行\n \n | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |\n | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+  },
+  {
+   "cmd": "git log --format='%H %an <%ae>%n%B---' 0646026e6997bb54607aa41682b2d2ed826062dd..476cc6648c93d0b66aac99ba3c2e2fb86d731b91 | grep -iE 'co-authored|^[0-9a-f]{40}'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5e746110aee133e7e5bbebc6854a42300a5497890516502a129f3bcec5685c60",
+   "output_tail": "617a975279f6fbe60ae62b1232b0d14cd9f82262 CharlesHYF <w1400214654@outlook.com>\n774b7b5bc67fe311bfd0b1699ffa76c021ea9765 CharlesHYF <w1400214654@outlook.com>\n3e0b7ab38af39da17afb8a46fe94e6acca255146 CharlesHYF <w1400214654@outlook.com>\n6d2b4a04c354c183a5cc71b74b8e9bc06a74ebee CharlesHYF <w1400214654@outlook.com>\n17b435cf332adcbdb4704504bcaf85bf56660e26 CharlesHYF <w1400214654@outlook.com>\n3813068754e3afa5ce284a0c8b4856eb01d0a0ee CharlesHYF <w1400214654@outlook.com>\n911350cb430591a6dfa6cf395229dc2805d5295d CharlesHYF <w1400214654@outlook.com>\n90efb5a8b973081ea9b75173acf4bfa02477d85c CharlesHYF <w1400214654@outlook.com>"
+  },
+  {
+   "cmd": "cat .gitattributes 2>/dev/null || echo \"NO .gitattributes\"; git check-attr -a .github/workflows/verify.yml docs/decisions.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a4879e486bf52d7f0cb7c152390f84aebfa805f9369bef099498b1e865b2f756",
+   "output_tail": "*.so   binary\n*.dll  binary\n*.exe  binary\n.github/workflows/verify.yml: text: auto\n.github/workflows/verify.yml: eol: lf\ndocs/decisions.md: merge: union\ndocs/decisions.md: text: auto\ndocs/decisions.md: eol: lf"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review5a1_ci.log 2>&1; echo \"EXIT=$?\" >> /tmp/review5a1_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "tail -40 /tmp/review5a1_ci.log; grep -nE 'FAIL|NG|ciworkflow' /tmp/review5a1_ci.log | head -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "489603425051aa876172845473992070df46b82974f4fdc029b9bc07083e3b34",
+   "output_tail": "\n[NG] 测试 未通过，请修复后再推送。\nmake: *** [ci-local] Error 1\nEXIT=2\n175: FAIL  tests/services/desk.test.ts > Wails 数据源方法调用 > getLocalStatus 调用 GetLocalStatus 并按位置传参\n188: FAIL  tests/services/desk.test.ts > Wails 数据源方法调用 > listPeerLinks 调用 ListPeerLinks 并按位置传参\n200: FAIL  tests/services/installer.test.ts > 安装器数据源选择 > 非 Wails 环境使用模拟实现，不调用 Wails 运行时\n219:[NG] 测试 未通过，请修复后再推送。"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "654d7f72300a5e38d4c086b35f9803e58ef6ad4a800e150e9e320378d0294038",
+   "output_tail": "    self.assertNotIn(\"来自 fork 的 PR 不得在自托管机器上执行代码\", workflow)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '来自 fork 的 PR 不得在自托管机器上执行代码' unexpectedly found in '# CI 交付闸门\\n# 创建日期：2026-08-10\\n# 修改日期：2026-12-07\\nname: verify\\n\\n# 云端交付闸门：汇总 job ci 是默认分支 ruleset 要求的 required check\\n# push 默认分支必须在列：PR 合并后在默认分支上再跑一次，发现问题走 revert 流程\\non:\\n  push:\\n    branches:\\n      - main\\n      - \"feature/**\"\\n      - \"agents/**\"\\n  pull_request:\\n    branches:\\n      - main\\n  workflow_dispatch:\\n\\npermissions:\\n  contents: read\\n\\n# 主干 push 的规范校验范围：新项目 all\\nenv:\\n  TRUNK_SCOPE: all\\n  GO_VERSION: \"1.26\"\\n  NODE_VERSION: \"24\"\\n  GOLANGCI_LINT_VERSION: v2.15.0\\n  FRONTEND_DIR: apps/desktop/frontend\\n\\njobs:\\n  lint:\\n    name: 规范校验\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@v4\\n        with:\\n          fetch-depth: 0\\n\\n      - name: 选择检查范围\\n        id: scope\\n        run: |\\n          # 主干与 PR 走全量，功能分支走增量：越接近交付，检查越全\\n          if [ \"${{ github.event_name }}\" = \"pull_request\" ]; then\\n            echo \"args=--changed ${{ github.event.pull_request.base.sha }}\" >> \"$GITHUB_OUTPUT\"\\n          elif [ \"${{ github.ref }}\" = \"refs/heads/main\" ] && [ \"${TRUNK_SCOPE}\" = \"changed\" ]; then\\n            echo \"args=--changed ${{ github.event.before }}\" >> \"$GITHUB_OUTPUT\"\\n          elif [ \"${{ github.ref }}\" = \"refs/heads/main\" ]; then\\n            echo \"args=--all\" >> \"$GITHUB_OUTPUT\"\\n          elif [ \"${{ github.event.before }}\" = \"0000000000000000000000000000000000000000\" ]; then\\n            echo \"args=--all\" >> \"$GITHUB_OUTPUT\"\\n          else\\n            echo \"args=--changed ${{ github.event.before }}\" >> \"$GITHUB_OUTPUT\"\\n          fi\\n\\n      - name: scripts/check.sh\\n        run: bash scripts/check.sh ${{ steps.scope.outputs.args }}\\n\\n  commit-scan:\\n    name: 提交信息扫描\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@v4\\n        with:\\n          fetch-depth: 0\\n\\n      - name: 扫描破折号/引号/Emoji/AI 署名\\n        run: |\\n          if [ \"${{ github.event_name }}\" = \"pull_request\" ]; then\\n            range=\"${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}\"\\n          else\\n            range=\"${{ github.event.before }}..${{ github.sha }}\"\\n          fi\\n          msgs=$(git log --format=\\'%B\\' \"${range}\" 2>/dev/null || git log --format=\\'%B\\' -1)\\n          fail=0\\n          if printf \\'%s\\' \"${msgs}\" | perl -CSD -e \\'while(<>){exit 0 if /[\\\\x{2010}-\\\\x{2015}\\\\x{2212}\\\\x{2e3a}\\\\x{2e3b}\\\\x{ff0d}\\\\x{2018}\\\\x{2019}\\\\x{201c}\\\\x{201d}\\\\x{300c}-\\\\x{300f}\\\\x{ff02}\\\\x{ff07}\\\\x{1F300}-\\\\x{1FAFF}\\\\x{1F1E6}-\\\\x{1F1FF}\\\\x{2600}-\\\\x{27BF}\\\\x{FE0F}]/} exit 1\\'; then\\n            echo \"[NG] 提交信息含被禁字符(Unicode 破折号/引号/Emoji),请改用半角。\"\\n            fail=1\\n          fi\\n          if printf \\'%s\\' \"${msgs}\" | grep -iEq \\'co-authored-by:.*(claude|gpt|copilot|cursor|gemini|anthropic)|generated with .*(claude|copilot|cursor)|noreply@anthropic\\'; then\\n            echo \"[NG] 提交信息含 AI 联合署名/水印,须仅署名提交者本人。\"\\n            fail=1\\n          fi\\n          if [ \"${fail}\" = \"0\" ]; then\\n            echo \"[OK] 提交信息干净。\"\\n          fi\\n          exit \"${fail}\"\\n\\n  # 与本地 make verify 的测试部分一致：前端测试与构建、Go 工作区 vet / test / golangci-lint\\n  test:\\n    name: 测试\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@v4\\n\\n      - uses: actions/setup-go@v5\\n        with:\\n          go-version: ${{ env.GO_VERSION }}\\n          cache-dependency-path: \"**/go.sum\"\\n\\n      - uses: actions/setup-node@v4\\n        with:\\n          node-version: ${{ env.NODE_VERSION }}\\n          cache: npm\\n          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json\\n\\n      # Wails v3 在 Linux 上默认通过 cgo 链接 GTK4 与 WebKitGTK 6.0，go vet 也需要这些头文件\\n      - name: 安装 Wails Linux 依赖\\n        run: |\\n          sudo apt-get update\\n          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev\\n\\n      - name: 安装 golangci-lint\\n        run: go install \"github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}\"\\n\\n      - name: 安装前端依赖\\n        run: npm ci --no-audit --no-fund\\n        working-directory: ${{ env.FRONTEND_DIR }}\\n\\n      - name: scripts/test.sh\\n        run: bash scripts/test.sh\\n\\n  # 目标平台编译：Windows 与 macOS 不签名，只确认三个应用都能编译、Go 测试在目标系统上通过\\n  build:\\n    name: 构建 (${{ matrix.os }})\\n    # Windows 构建跑在仓库主人的 Windows 自托管 runner（标签 desklink-win），让 Windows 运行时问题在合并前暴露\\n    # 来自 fork 的 PR 不得在自托管机器上执行代码，回退到 GitHub 托管的 windows-latest\\n    runs-on: ${{ fromJSON(matrix.runner) }}\\n    env:\\n      # 需要管理员权限的 winsys 用例在未提权时失败而不是跳过\\n      DESKLINK_REQUIRE_ELEVATED: ${{ matrix.os == \\'desklink-win\\' && \\'1\\' || \\'\\' }}\\n    strategy:\\n      fail-fast: false\\n      matrix:\\n        include:\\n          - os: desklink-win\\n            runner: ${{ (github.event_name != \\'pull_request\\' || github.event.pull_request.head.repo.full_name == github.repository) && \\'[\"self-hosted\", \"desklink-win\"]\\' || \\'[\"windows-latest\"]\\' }}\\n          - os: macos-latest\\n            runner: \\'[\"macos-latest\"]\\'\\n    defaults:\\n      run:\\n        shell: bash\\n    steps:\\n      - name: 核验 Windows 运行身份已提权\\n        if: ${{ matrix.os == \\'desklink-win\\' }}\\n        run: |\\n          # 按进程完整性级别判定（High 或 System），不用 net 命令：它依赖 Server 服务，服务未启动时已提权也会失败\\n          # 显式调用 System32 的 whoami：Git Bash 自带的 whoami 不支持 /groups，MSYS_NO_PATHCONV 防止 /groups 被转成路径\\n          if ! MSYS_NO_PATHCONV=1 \"${SYSTEMROOT:-C:/Windows}/System32/whoami.exe\" /groups | grep -Eq \\'S-1-16-(12288|16384)\\'; then\\n            echo \"[NG] runner 进程未以管理员或 SYSTEM 身份运行，winsys 的提权用例无法执行。\"\\n            exit 1\\n          fi\\n\\n      - uses: actions/checkout@v4\\n\\n      - uses: actions/setup-go@v5\\n        with:\\n          go-version: ${{ env.GO_VERSION }}\\n          cache-dependency-path: \"**/go.sum\"\\n\\n      - uses: actions/setup-node@v4\\n        with:\\n          node-version: ${{ env.NODE_VERSION }}\\n          cache: npm\\n          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json\\n\\n      - name: 构建桌面前端\\n        run: |\\n          npm ci --no-audit --no-fund\\n          npm run build\\n        working-directory: ${{ env.FRONTEND_DIR }}\\n\\n      - name: Go 测试\\n        run: |\\n          for module in $(go work edit -json | sed -n \\'s/.*\"DiskPath\": \"\\\\(.*\\\\)\".*/\\\\1/p\\'); do\\n            echo \"Go 测试(${module})...\"\\n            (cd \"${module}\" && go vet ./... && go test ./...)\\n          done\\n\\n      - name: 编译全部应用\\n        run: go build -o bin/ ./apps/desktop/cmd/desklink ./apps/host-service/cmd/desk-link ./apps/installer/cmd/desklink-setup\\n\\n  # 生成代码随仓库提交，这里重新生成并确认没有过期\\n  proto:\\n    name: Protobuf 生成检查\\n    runs-on: ubuntu-latest\\n    steps:\\n      - uses: actions/checkout@v4\\n\\n      - uses: actions/setup-go@v5\\n        with:\\n          go-version: ${{ env.GO_VERSION }}\\n          cache-dependency-path: \"**/go.sum\"\\n\\n      - uses: actions/setup-node@v4\\n        with:\\n          node-version: ${{ env.NODE_VERSION }}\\n\\n      - name: make proto-check\\n        run: make proto-check\\n\\n  # 合并条件之一：ruleset 的 required check 只认名为 ci 的检查，汇总上面全部 job 的结论\\n  ci:\\n    name: ci\\n    runs-on: ubuntu-latest\\n    needs:\\n      - lint\\n      - commit-scan\\n      - test\\n      - build\\n      - proto\\n    if: ${{ always() }}\\n    steps:\\n      - name: 汇总交付闸门结论\\n        run: |\\n          if [ \"${{ needs.lint.result }}\" != \"success\" ] || [ \"${{ needs.commit-scan.result }}\" != \"success\" ] || [ \"${{ needs.test.result }}\" != \"success\" ] || [ \"${{ needs.build.result }}\" != \"success\" ] || [ \"${{ needs.proto.result }}\" != \"success\" ]; then\\n            echo \"[NG] 交付闸门未全部通过：lint=${{ needs.lint.result }} commit-scan=${{ needs.commit-scan.result }} test=${{ needs.test.result }} build=${{ needs.build.result }} proto=${{ needs.proto.result }}\"\\n            exit 1\\n          fi\\n          echo \"[OK] 交付闸门全部通过\"\\n'\n\n----------------------------------------------------------------------\nRan 6 tests in 4.684s\n\nFAILED (failures=2)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/decisions.md",
+   "line": 198,
+   "description": "决定 28 的确认记录仍是\"未确认\"，并且明确写了\"确认前只能发起 PR，不能合并，也不得注册自托管 runner\"。也就是说，这个 PR 自己声明在当前状态下不能合并。runner 还没有注册，同仓库 PR 的 构建 (desklink-win) 只会一直排队，任务说明的验收项\"PR 上 构建 (desklink-win) 在自托管 runner 上运行并通过\"做不到；汇总 job ci 依赖 build，required check 也不会变绿。",
+   "evidence": "python3 -m unittest verify_probe/test_probe_pr.py -v 的结果是 test_decision_28_owner_confirmation_recorded FAIL：'未确认（记录日期 2026-12-07）。项目负责人尚未确认仓库可见性与防护设置，确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队。' 另见 .github/workflows/verify.yml:202-215，ci 的 needs 包含 build，build 结果不是 success 时 ci 判失败。处理方法：由项目负责人确认仓库可见性和防护设置，把确认结果写进决定 28，注册 runner，等 构建 (desklink-win) 在自托管 runner 上实跑通过后再合并。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 126,
+   "description": "workflow 注释仍写着\"来自 fork 的 PR 不得在自托管机器上执行代码，回退到 GitHub 托管的 windows-latest\"，把 fork 判断说成了能阻止代码执行的安全保证。上一轮审查（P1）后只改了 decisions.md 和 ciworkflow.md，改成\"不是安全边界\"，这里没有同步，与决定 28 第三条相矛盾。security_boundary_doc_test.go 只检查两份文档，没有覆盖这个文件。",
+   "evidence": "verify_probe/test_probe_pr.py 的 test_workflow_comment_does_not_claim_fork_guard_is_security_boundary FAIL：'来自 fork 的 PR 不得在自托管机器上执行代码' unexpectedly found。建议改成\"fork PR 分流到 windows-latest，只对善意 PR 生效，不是安全边界，见 decisions.md 第 28 条\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/ciworkflow_test_cases.md",
+   "line": 10,
+   "description": "CIWF-002 的备注写的是\"安全边界\"，与决定 28 和模块文档中\"不是安全边界\"的结论相反，会误导维护者把 runner 表达式测试当成安全防护测试。",
+   "evidence": "test_cases/core/unit/ciworkflow_test_cases.md:10 备注列为\"安全边界\"；docs/modules/core/ciworkflow.md:50 写的是\"这只对善意的 fork PR 生效，不是安全边界\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/elevation_step_test.go",
+   "line": 72,
+   "description": "build job 会在 Windows 上对 packages/core 执行 go test ./...，这个测试也会在 Windows runner 上运行。测试用 bash 执行一个名为 whoami.exe、内容是 shell 脚本的文件，PATH 用冒号拼接 Windows 临时目录（例如 C:\\...\\001:/usr/bin:/bin），并且没有加平台限制。runner 未注册，这条测试从没在 Windows 上实跑过，MSYS 能否正确转换 PATH、能否把 .exe 后缀的 shebang 脚本当脚本执行，都没有证据。如果执行失败，自托管 runner 注册后第一次构建就会失败。",
+   "evidence": "未确认：本机是 macOS，make ci-local 只在 macOS 实跑，Windows 部分只做交叉编译和 go vet（日志中为 '=== Windows go vet ./packages/core ==='），没有执行测试。确认方法：runner 注册后看 构建 (desklink-win) 的 Go 测试步骤输出；或者给这个测试加 //go:build !windows，让它只在 ubuntu 和 macOS 上执行。"
+  }
+ ],
+ "created_at": "2026-12-07T13:18:31Z"
+}
