@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "4b58f7d948882a463493dccaa89941dd25c93998",
+ "base_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:b0c14a58-bf41-4f50-a48a-f4c1c3dc9cb5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P1:4b58f7d94888",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5190dfed9ca113e65a23da6315de0e11a14129a915ddff0157fa5dee920ce800",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3287860112/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c..4b58f7d948882a463493dccaa89941dd25c93998 --stat; git log --oneline -5 --format='%h %an %s%n%b'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d23b39f8ab58e55ca0ba2322dd6e924796dda7c5cbcb2ea7770f996d9c1e81e2",
+   "output_tail": "\n连接码改为独立的 ConnectCodeDataSource，由 services/index.ts 导出\nconnectCodeDataSource：Wails 窗口内经 /api/local 代理访问本机服务，浏览器开发\n模式使用模拟实现，不再包装 DeskDataSource。读取连接码状态失败时清空模拟的\n连接码与局域网 IP，避免展示不属于本机的数据。桌面入口同时保留 localproxy\n与 main 的 DeskService、更新服务，daemon 选项同时保留应用包监视与连接码设置路径。\n同步调整前端测试，并为 local 数据源补充 import-boundaries 规则。\n"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-verify3.log 2>&1; echo EXIT=$?; tail -40 /tmp/ci-local-verify3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "01f1d0b1ac3916c425381c8e89440c395591264209bb9a59ed6ac85c874cc127",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1154486633/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "df6b7b75a731f104ae0567ad226cd406328246aae557c01df9652b0cf64d2d8f",
+   "output_tail": "        \tError:      \tShould be false\n        \tTest:       \tTestProbeSecondCodeConnectAfterHostUnpairStillNeedsPin\n        \tMessages:   \t被控端在会话结束后已取消配对，控制端却仍报告已配对并跳过 PIN\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t0.949s\nFAIL\n\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 479,
+   "description": "4b58f7d 让被控端在每次会话结束时（HandleSessionEnd -> unpairSessionClient）取消该控制端在 Sunshine 中的配对，Sunshine 启动时还会清理全部配对（clearStalePairings -> UnpairAllClients）。但控制端 connection.Service 在本地持久化的设备记录里仍保留 is_paired=true（PairDevice 成功后写入，EndConnection 和 releaseConnection 都不回滚），所以下一次 ConnectDevice 和连接码直连都返回 is_paired=true 且不带 PIN，Connector 会跳过配对，直接用 Moonlight 去连一个已经忘记该客户端的 Sunshine，第二次连接必然失败。所有会话结束都会触发 HandleSessionEnd，所以同账号连接这个已有功能也会随之回归。文档 overview.md:255 和 connect-code.md:86 写的是“必须重新校验并配对”，但代码里没有任何路径让控制端重新配对。",
+   "evidence": "探测测试 verify_probe/test_probe_verify.py 运行 TestProbeSecondCodeConnectAfterHostUnpairStillNeedsPin，测试内容为连接码连接、PairDevice、EndConnection 后再次连接码连接，结果失败（FAIL，Should be false：被控端在会话结束后已取消配对，控制端却仍报告已配对并跳过 PIN）。is_paired 的来源见 apps/host-service/internal/connection/direct.go:122 与 service.go:253（record.IsPaired），只有 service.go:324 的 ForgetPairing 会回滚，桌面端只在配对失败时调用（connector.go:178）。"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 154,
+   "description": "PRD 3.5（docs/prd.md:278）要求被控端在局域网地址上监听 DeskLink 接口端口与 Sunshine 标准端口的转发，并且只在“允许被远程控制”开启、同时满足未登录或开启了“允许局域网连接码连接”时才监听。实现只让 Sunshine 端口转发遵守这个条件（reconcileForwarding）。局域网 API（startLANAPI，默认 :47980 全部网卡）在服务启动时无条件监听，被控开关关闭、已登录且 IsLANForwardingEnabled=false 时都不关闭。模块文档 connect-code.md:84 把它写成“服务启动即监听”，与 PRD 不一致，任务说明也没有放宽这一条。",
+   "evidence": "apiservers.go:154 在创建 tailnet 处理器后直接调用 startLANAPI(ctx, ..., options.LANRemoteAPIAddress)，没有判断被控开关或登录状态。WatchRemoteControl 和 reconcileForwarding（hoststream.go）只启停 lanForward 与 forwarding，不涉及 LAN API listener。开关关闭时这个端口仍可访问，只是 RequestSession 会在 remoteapi/session_service.go:176 返回 FailedPrecondition。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 49,
+   "description": "压测说明仍写着“局域网接口与 tailnet 接口共用同一个处理器”，但 f295c3a 之后局域网接口改用独立处理器和 lanAccountVerifier（拒绝 SAME_ACCOUNT 与无令牌的设备信息、唤醒），两者鉴权行为不同，文档已过期。",
+   "evidence": "test_cases/stress/README.md:49 与 apiservers.go:176-196（lanAccountVerifier、startLANAPI 中设置 dependencies.Verifier = lanAccountVerifier{}）对比可见"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 509,
+   "description": "unpairSessionClient 按客户端名取消配对，会删掉 Sunshine 中所有同名的已配对客户端。两台主机名相同的控制端，或用户手动配对的同名客户端，会因此被误删配对。",
+   "evidence": "hoststream.go:526-530 循环里只比较 pairedClient.Name != clientName"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 173,
+   "description": "connectByCode 在调用数据源之前就覆盖 deskStatus.connect（deviceId、stage、status=running）。如果此时已有另一个连接在进行，数据源会抛出“已有连接正在进行”，store 随后把 status 改成 failed，导致正在进行的那次连接在界面上被标成失败。",
+   "evidence": "desk.ts:173-190 在 try 之前写入 deskStatus.connect，catch 中直接改为 failed；mock.ts:1178 与 deskservice.startAttempt 在已有连接时会拒绝"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 1,
+   "description": "子任务交付分为 3 个 commit（8c8ce1c、f295c3a、4b58f7d），与“一个任务交付时整理为一个 commit”的约定不符，合并前需要整理成一个提交。",
+   "evidence": "git log 显示 d9be2b4 之后有 3 个 fix(connect-code) 提交"
+  }
+ ],
+ "created_at": "2026-12-07T00:45:39Z"
+}
