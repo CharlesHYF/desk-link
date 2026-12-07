@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "57497e36f2f91d3ab7d736c9c8014febc2115a2b",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:966efc9c-ffa2-4558-887b-fb92e43c10ed",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T1:57497e36f2f9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "063f1fc43115d0fe68f63e9bcae6dc7ccd56b2565dbabf19ef1836e7d095d464",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-896739355/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..57497e36f2f91d3ab7d736c9c8014febc2115a2b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2ea42bbc02aa409d8ca5811d38fa76902fc54b590c66d57fec725645a5c58777",
+   "output_tail": " .../v1/desklinkv1connect/local_transfer.connect.go | 245 ++++++\n packages/proto/gen/go/desklink/v1/file.pb.go       | 201 ++++-\n .../proto/gen/go/desklink/v1/local_transfer.pb.go  | 847 +++++++++++++++++++++\n packages/proto/gen/ts/desklink/v1/file_pb.ts       |  80 +-\n .../proto/gen/ts/desklink/v1/local_transfer_pb.ts  | 371 +++++++++\n test_cases/core/unit/localapi_test_cases.md        |   4 +\n test_cases/core/unit/transferlimit_test_cases.md   |  15 +\n 19 files changed, 2324 insertions(+), 53 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-T1-57497e36.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-T1-57497e36.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46 2>&1 | tail -6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1d27b20b45eee9b23d8acb84ecfc40af601a646d5575c4b0f46bb2b08984b56c",
+   "output_tail": "  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 breaking --against '../../.git#ref=2e04124cd2c4e8f00d1f36144bb2a18ff4878d46,subdir=packages/proto'; echo \"exit=$?\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T1-verify-2-57497e36 && make verify > /tmp/verify-T1-57497e36.log 2>&1; echo \"exit=$?\"; grep -E \"FAIL|\\[NG\\]\" /tmp/verify-T1-57497e36.log | head; tail -3 /tmp/verify-T1-57497e36.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T1-verify-2-57497e36/verify_probe && GOWORK=$PWD/go.work go test -count=1 -v ./... 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n \"func Test\\|Services()\\|RangeFiles\\|Local\" apps/host-service/internal/remoteapi/auth_test.go | head -30; go test -count=1 -run 'Policy|Polic|PrepareUpload|LocalTransfer' -v ./apps/host-service/internal/remoteapi/ 2>&1 | tail -15; go test -count=1 ./apps/host-service/internal/daemon/ 2>&1 | tail -2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "67108a08011a7ea3a66c65f3bba720788e9bfca15bcd430068cb2b3566f91025",
+   "output_tail": "--- PASS: TestLocalServiceIsNotRegisteredInRemotePolicies (0.00s)\n=== RUN   TestPrepareUploadRequiresSessionToken\n--- PASS: TestPrepareUploadRequiresSessionToken (0.00s)\n=== RUN   TestLocalTransferServiceIsNotRegisteredInRemotePolicies\n--- PASS: TestLocalTransferServiceIsNotRegisteredInRemotePolicies (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t1.495s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t1.427s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 14,
+   "description": "LocalTransferService 的服务注释连续写了 4 行 `//`（第 14 至 17 行），超过 AGENTS.md 第 2 节规定的注释正文硬上限 3 行（规范要点第 7 条）。scripts/check.sh 检查六不扫描 .proto 文件，所以 make verify 和 make ci-local 都没有拦下。建议：错误码约定已经写在各 rpc 注释和模块文档里，服务注释压缩到 3 行以内；或者把 ResourceExhausted / NotFound 两条移到对应 rpc 的注释里。",
+   "evidence": "对 packages/proto/desklink/v1/*.proto 逐个统计连续 // 行数（awk 脚本），输出 `packages/proto/desklink/v1/local_transfer.proto:14 run=4`，其余 proto 文件都不超过 3 行；`grep -n proto scripts/check.sh` 没有命中，说明规范校验不覆盖 proto。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 90,
+   "description": "子任务说明要求'每个 rpc 与消息写中文注释'，但 GetReceiveDirectoryRequest（第 90 行）和 SetReceiveDirectoryResponse（第 102 行）两个空消息没有注释。",
+   "evidence": "grep 输出 `90:message GetReceiveDirectoryRequest {}`、`102:message SetReceiveDirectoryResponse {}`，两行上方都没有注释。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/localapi/client.go",
+   "line": 50,
+   "description": "NewTransferClient 在 httpClient 为 nil 时使用 http.DefaultClient（只支持 HTTP/1.1），这时该服务的核心方法 SyncClipboard 双向流必然失败，而且错误码是 unknown 而不是明确的错误。说明里要求'与 NewClient 一致'，所以不算违反方案，但留有误用隐患。建议 nil 时默认使用 NewH2CHTTPClient()，或在注释里明确说明 nil 不支持 SyncClipboard。",
+   "evidence": "探测测试 verify_probe/probe_test.go TestProbeNilHTTPClientCannotRunBidiStream 输出：`nil httpClient 双向流：send=<nil> receive=unknown: HTTP status 505 HTTP Version Not Supported code=unknown`。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/transferlimit/limits.go",
+   "line": 40,
+   "description": "ValidateClipboardSize 收到负数 size 时返回 nil（校验通过），没有拒绝非法输入。调用方通常传 len()，所以实际影响小，但对外暴露的校验函数应该拒绝负值，或者把参数改成无符号类型。",
+   "evidence": "探测测试 TestProbeNegativeSize 输出：`size=-1 返回：<nil>`。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/auth_test.go",
+   "line": 158,
+   "description": "TestPrepareUploadRequiresSessionToken 只断言 map 里登记的值，没有像 TestClipboardAndFileRequireTokenThenReportUnimplemented 那样做端到端验证（无令牌返回 Unauthenticated，带令牌返回 Unimplemented）。另外新增的两个鉴权测试没有登记到 test_cases/host-service/unit/remote_api_test_cases.md（该文件不在允许修改范围内，需由后续任务补登记）。",
+   "evidence": "auth_test.go:158-160 只有一行 assert.Equal(accessToken, accessPolicies[...])；`go test -count=1 -run 'Policy|Polic|PrepareUpload|LocalTransfer' -v ./apps/host-service/internal/remoteapi/` 全部 PASS。"
+  }
+ ],
+ "created_at": "2026-12-07T13:21:10Z"
+}
