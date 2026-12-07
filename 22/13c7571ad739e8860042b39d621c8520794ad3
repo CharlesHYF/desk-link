@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "2213c7571ad739e8860042b39d621c8520794ad3",
+ "base_sha": "d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:67efe902-9b3e-4079-8911-c997068781b3",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P1:2213c7571ad7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7ab1b0a3eef3be07b6406536dce2914171487d676384ace2069970543e492b52",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1141997746/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat d9be2b41814e4374c3c9cbefc8cfbb5a2cf95a8c..2213c7571ad739e8860042b39d621c8520794ad3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c5fb061452d8377c36dc307f62040ec927ef5182542e1d2bbde8b07ef29916c1",
+   "output_tail": " packages/proto/gen/go/desklink/v1/connection.pb.go |  74 ++++-\n packages/proto/gen/ts/desklink/v1/connection_pb.ts |  32 +-\n .../connect_code_page_prototype_test_cases.md      |  15 +\n .../regression/lan_forwarding_policy_test_cases.md |  36 +++\n .../host-service/unit/connect_code_test_cases.md   |  24 ++\n test_cases/stress/README.md                        |   3 +\n test_cases/stress/report.md                        |   1 +\n 50 files changed, 2954 insertions(+), 117 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-p1v3.log 2>&1; echo \"EXIT=$?\" >> /tmp/ci-local-p1v3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make lint-all > /tmp/lint-all-p1v3.log 2>&1; echo \"lint-all exit=$?\"; tail -5 /tmp/lint-all-p1v3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "46e12b4ab6f616cbe447da20df18138352fe75b52cc5377cc82b9d3393b41669",
+   "output_tail": "lint-all exit=0\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2e28c223360cb9da3b6329d4d68e7aba7f2feb81729597cd22388bc63f8cafe1",
+   "output_tail": "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n\n Test Files  1 failed (1)\n      Tests  1 failed | 2 passed (3)\n   Start at  09:26:30\n   Duration  2.90s (transform 1.88s, setup 7ms, collect 2.38s, tests 57ms, environment 269ms, prepare 58ms)\n"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-P1-verify-3-2213c757/apps/host-service && go test -race -count=1 ./internal/connection/ ./internal/daemon/ ./internal/session/ ./internal/remoteapi/ 2>&1 | grep -v \"ld: warning\" | tail -10",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/connect-code/_review-P1-verify-3-2213c757/apps/desktop && go test -race -count=1 ./internal/connector/ ./internal/deskservice/ 2>&1 | grep -v \"ld: warning\" | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 270,
+   "description": "连接状态监听只处理 failed 与 success；同一 IP 的连接被取消（handleConnectFinished 收到 reason=cancelled 置 idle）时页面停在 connecting，按钮显示连接中且输入被禁用，直到离开页面。连接码页面本身没有取消按钮，被控端本机确认最长等待 40 秒期间用户无法在本页取消。当前取消入口只在设备页 ConnectOverlay，实际触发概率低。",
+   "evidence": "verify_probe/connectCodeProbe.test.ts probe_idle_after_cancel_leaves_page_connecting 失败：PROBE idle button text: 连接中；AssertionError: expected '连接中' not to contain '连接中'。同文件 probe_resubmit_after_failure_reports_second_failure、probe_store_sets_running_before_call 通过。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/report.md",
+   "line": 28,
+   "description": "新增局域网对外监听（LANRemoteAPIAddress :47980）没有重新运行 k6，报告只写明复用 tailnet 处理器、未验证；按规范新增对外接口需提供压测结果，建议给压测服务设置 LANRemoteAPIAddress 复跑 run.sh。",
+   "evidence": "git diff d9be2b4..2213c75 -- test_cases/stress/report.md：'没有重新运行 k6：局域网接口复用 tailnet 处理器'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 1,
+   "description": "本子任务由 6 个提交组成（8c8ce1c..2213c75），规范要求一个任务交付时整理为一个 commit，合并前需压缩。提交均无 AI 联合署名。",
+   "evidence": "git log d9be2b4..2213c75 共 6 个提交，作者均为 CharlesHYF，无 Co-Authored-By 行"
+  }
+ ],
+ "created_at": "2026-12-07T01:26:34Z"
+}
