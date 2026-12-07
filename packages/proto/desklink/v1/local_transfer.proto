@@ -1,0 +1,101 @@
+// 桌面界面与本机 desk-link 服务之间的剪贴板同步与文件传输本地接口
+// 创建日期：2026-12-07
+// 修改日期：2026-12-07
+
+syntax = "proto3";
+
+package desklink.v1;
+
+import "desklink/v1/clipboard.proto";
+import "desklink/v1/file.proto";
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+// LocalTransferService 只在本机回环地址上监听，与 LocalService 共用端口，请求必须携带本机访问令牌。
+// 错误码约定：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 InvalidArgument，磁盘空间不足返回 ResourceExhausted。
+// 未设置接收目录或找不到与 device_id 的会话返回 FailedPrecondition，transfer_id 无效返回 NotFound。
+service LocalTransferService {
+  // SyncClipboard 双向流，桌面端发送本机剪贴板变化，接收对端变化与会话状态。
+  // 没有会话时流保持打开，会话建立后推送 ClipboardSessionState。
+  rpc SyncClipboard(stream SyncClipboardRequest) returns (stream SyncClipboardResponse);
+  // PrepareFileUpload 发送一批文件前调用，由本机服务转发给对应会话的被控端预检。
+  // 找不到与 device_id 的会话返回 FailedPrecondition，其余错误码透传被控端的 PrepareUpload 结果。
+  rpc PrepareFileUpload(PrepareFileUploadRequest) returns (PrepareFileUploadResponse);
+  // UploadFile 客户端流，首条消息必须是 header，之后每条消息是一个文件分块。
+  // 首条不是 header 或实收字节与 file_info.size_bytes 不符返回 InvalidArgument。
+  rpc UploadFile(stream UploadFileRequest) returns (UploadFileResponse);
+  // GetReceiveDirectory 获取本机的文件接收目录，未设置时 path 为空。
+  rpc GetReceiveDirectory(GetReceiveDirectoryRequest) returns (GetReceiveDirectoryResponse);
+  // SetReceiveDirectory 设置本机的文件接收目录，路径非法返回 InvalidArgument。
+  rpc SetReceiveDirectory(SetReceiveDirectoryRequest) returns (SetReceiveDirectoryResponse);
+}
+
+// SyncClipboardRequest 是桌面端发送的一次本机剪贴板变化，文本最大 1 MiB，PNG 最大 16 MiB。
+message SyncClipboardRequest {
+  ClipboardContentType content_type = 1;
+  bytes content = 2;
+}
+
+// SyncClipboardResponse 推送对端剪贴板内容或会话状态变化。
+message SyncClipboardResponse {
+  oneof payload {
+    ClipboardContent content = 1;
+    ClipboardSessionState session_state = 2;
+  }
+}
+
+// ClipboardContent 是对端发来的一次剪贴板内容。
+message ClipboardContent {
+  ClipboardContentType content_type = 1;
+  bytes content = 2;
+}
+
+// ClipboardSessionState 描述当前是否存在可同步剪贴板的会话。
+message ClipboardSessionState {
+  bool is_session_active = 1;
+}
+
+// PrepareFileUploadRequest 声明发往 device_id 对应被控端的一批文件，文件数上限 1000。
+message PrepareFileUploadRequest {
+  string device_id = 1;
+  uint32 file_count = 2;
+  uint64 total_bytes = 3;
+}
+
+// PrepareFileUploadResponse 返回本批文件的传输标识，随后每个文件的 header 都要带上。
+message PrepareFileUploadResponse {
+  string transfer_id = 1;
+}
+
+// UploadFileRequest 的首条消息是 header，其余消息是文件内容分块。
+message UploadFileRequest {
+  oneof payload {
+    UploadFileHeader header = 1;
+    bytes chunk = 2;
+  }
+}
+
+// UploadFileHeader 描述一个文件的目标设备与文件信息，file_info.transfer_id 必填。
+message UploadFileHeader {
+  string device_id = 1;
+  FileInfo file_info = 2;
+}
+
+// UploadFileResponse 返回接收方实际保存的路径，重名时带 (1) 后缀。
+message UploadFileResponse {
+  string saved_path = 1;
+}
+
+message GetReceiveDirectoryRequest {}
+
+// GetReceiveDirectoryResponse 返回接收目录，未设置时 path 为空。
+message GetReceiveDirectoryResponse {
+  string path = 1;
+}
+
+// SetReceiveDirectoryRequest 指定新的接收目录，必须是已存在且可写的绝对路径。
+message SetReceiveDirectoryRequest {
+  string path = 1;
+}
+
+message SetReceiveDirectoryResponse {}
