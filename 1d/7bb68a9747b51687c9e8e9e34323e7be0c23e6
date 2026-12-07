@@ -1,0 +1,60 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P6",
+ "verified_sha": "1d7bb68a9747b51687c9e8e9e34323e7be0c23e6",
+ "base_sha": "0d4da877ac30555c85f096de5cc1c24de43ec7f1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:5181dd82-d2af-4c9d-a7fc-c957f784ae5c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P6:1d7bb68a9747",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a906fdcfbfa2a62d08a8a7886b216ea042ae57d432b86f3813c25ab76c880b4a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-580797309/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 0d4da877ac30555c85f096de5cc1c24de43ec7f1..1d7bb68a9747b51687c9e8e9e34323e7be0c23e6 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1e183c87a19b96e68be8d43f09642ab3264a7122ed6b49c7b083ffc5544b3096",
+   "output_tail": " .../frontend/src/views/ConnectCode/index.vue       | 41 ++++++++++++++++++----\n .../frontend/tests/views/connectCode.test.ts       | 30 ++++++++++++++++\n .../regression/frontend_regression_cases.md        |  1 +\n 3 files changed, 65 insertions(+), 7 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0ea2c06199477a2691846b833fa567a1c945152786759a316a9e37cdd76b23b7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1801149211/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "uvx pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views/connectCode.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 283,
+   "description": "新的 LOCK_RULE_HINT 写的是\"对方会暂停连接码连接并刷新临时码\"。PRD 3.5 和 manager.go 的实际规则是暂停\"全部\"连接码连接，而且会一直暂停，直到设备主人手动恢复（ResumeConnectCode）。提示里没写暂停要人工恢复，用户可能以为等一会儿就能自动恢复。这不影响本次要修的两个问题：错误的锁定规则文案已删除，PRD 要求的提示原文也已常驻显示。",
+   "evidence": "docs/prd.md:271 写的是\"暂停全部连接码连接并自动刷新临时码，被控端显示提示，直到设备主人手动恢复\"；docs/modules/host-service/connect-code.md:64 写的是\"直到设备主人调用 `ResumeConnectCode`\"；manager.go:466-474 达到 20 次后设置 isSuspended=true 并刷新临时码。"
+  }
+ ],
+ "created_at": "2026-12-07T12:01:31Z"
+}
