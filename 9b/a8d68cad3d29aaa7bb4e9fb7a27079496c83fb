@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P3",
+ "verified_sha": "9ba8d68cad3d29aaa7bb4e9fb7a27079496c83fb",
+ "base_sha": "925b61a67cf925df4e52ecb24a6fc036d9294e39",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:85ba6e10-6645-4b50-9782-bbb570e8c127",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:connect-code:P3:9ba8d68cad3d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "2e1e96594f1064ff4f1fd3cbfb088f6a833fc989ed4fb52b06863fd5306d9cc3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1810984392/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9ca1b6afee9a2b360d3d1e336edc3beb5707a5f73fbf581021637d1d99f7bc08",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3361445385/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "aa3681c336bb61d06d6bdfbe4e2b4c29c54c4aef1ea0e75f9e57cc40f7243dcd",
+   "output_tail": "        \tMessages:   \treplaced code session pairing must not remain\n--- FAIL: TestProbeReplacedCodeSessionPairingIsRevoked (0.03s)\n=== RUN   TestProbeLatePairingIsRevoked\n    zz_probe_verify_test.go:48: PROBE late unpaired=[uuid-late]\n--- PASS: TestProbeLatePairingIsRevoked (0.02s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t1.372s\nFAIL"
+  },
+  {
+   "cmd": "git diff 925b61a67cf925df4e52ecb24a6fc036d9294e39..9ba8d68cad3d29aaa7bb4e9fb7a27079496c83fb",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1f3c9dd0c74fc4d6db431204ad9e7b56710ab90954da5cad43917bf1a1abf6f8",
+   "output_tail": " | RG-LAN-016 | 临时码或固定密码会话里 SubmitPairingPin 带与会话不同的 client_name | 以请求里的名称配对，会话结束按会话名找不到该配对，配对残留 | 配对名强制为会话 ClientName，会话结束可取消 | TestSubmitPairingPinForcesSessionClientNameForCredentialSession |\n | RG-LAN-017 | 同账号会话里 SubmitPairingPin 带不同 client_name | 以请求名称配对 | 保持请求名称，行为不变 | TestSubmitPairingPinKeepsRequestedClientNameForSameAccountSession |\n+| RG-LAN-018 | Sunshine 里已有同账号设备 Office Mac，连接码会话以 ClientName=Office Mac 提交 PIN 新增配对后结束 | 按名称取消，同账号设备的配对一并被取消，该设备下次连接被 Sunshine 拒绝 | 只取消本次新增的 UUID，同账号设备保持配对 | TestCodeSessionEndKeepsSameNameDevicePairedBefore |\n+| RG-LAN-019 | 同上但会话没有提交过 PIN 就结束 | 同名的同账号设备被取消配对 | 不取消任何配对 | TestCodeSessionEndWithoutSubmittedPinKeepsSameNameDevicePaired |\n+| RG-LAN-020 | 连接码直连时被控端不可达，ConnectDevice 返回 Unavailable 加 PEER_OFFLINE | 文案为 192.168.1.41 已离线，不符合 PRD 3.5 | 文案为连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网；同账号设备连接的离线文案不变 | TestConnectByCodeUsesPRDMessageWhenPeerUnreachable、TestConnectByCodeKeepsOtherFailureMessages、TestConnectDeviceKeepsOfflineMessageForSameAccountDevice、TestConnectByCodePeerUnreachableEmitsPRDMessage |\n \n-测试代码：`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/host-service/internal/daemon/hoststream_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/session/manager_test.go`、`apps/host-service/internal/remoteapi/session_service_test.go`。\n+测试代码：`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/host-service/internal/daemon/hoststream_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/session/manager_test.go`、`apps/host-service/internal/remoteapi/session_service_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
+   "line": 137,
+   "description": "配对记录按会话 ID 保存，但 session.Manager.Open 在同一设备重连时会直接替换旧会话，且不调用结束处理（manager.go:104 和 :75 写明\"同一设备重连替换旧会话不调用\"）。旧会话 A 提交 PIN 后新增的 UUID 只记在 records[A] 下，HandleSessionEnd 永远不会处理 A。新会话 B 结束时，takeSessionPairings 只查 records[B]：B 没提交过 PIN 时没有记录；B 提交过 PIN 时，A 的 UUID 已经在 B 的基线里。两种情况都不会取消 A 的配对，这条连接码配对会永久留在 Sunshine 里，控制端之后可以不经 RequestSession 直接用 Moonlight 连接局域网地址，与 connect-code.md 写的约束相反。修改前是按名称取消，B 结束时能顺带清掉 A 的同名配对，所以这是本次引入的回退。另外 records[A] 永远不删除，每替换一次会话就多留一条记录。建议：Open 替换旧会话时把旧会话的配对记录并入新会话，或在替换时也取消旧会话的配对，并补一条复现测试。",
+   "evidence": "探测测试 TestProbeReplacedCodeSessionPairingIsRevoked（verify_probe/probe_replace_test.go.txt，由 verify_probe/test_probe_verify.py 复制进 daemon 包运行）：会话 A 以 Control Mac 提交 PIN，新增 uuid-session-a；同一 client-1 再次 RequestSession 替换为会话 B，然后对 B 调用 EndSession。输出 `PROBE replaced unpaired=[]`，结果 FAIL。对照探测 TestProbeLatePairingIsRevoked（提交 PIN 后才出现的同名配对）输出 `PROBE late unpaired=[uuid-late]`，结果 PASS。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_pairing.go",
+   "line": 58,
+   "description": "提交 PIN 成功后，recordNewPairings 传入的 clientName 为空，基线之后新增的所有 UUID 都会记成本会话的配对，不核对名称。如果设备主人在这段时间里通过 Sunshine 网页手动配对了另一台设备，它会在连接码会话结束时被一起取消。会话结束时补记配对已经按名称过滤，这里的过滤条件与它不一致。",
+   "evidence": "代码阅读：hoststream_pairing.go:58 调用 tracker.recordNewPairings(ctx, sessionID, \"\")；appendNewPairings 只在 clientName 非空时才比对名称（hoststream_pairing.go:123）。"
+  }
+ ],
+ "created_at": "2026-12-07T02:31:12Z"
+}
