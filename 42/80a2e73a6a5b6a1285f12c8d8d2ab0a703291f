@@ -1,0 +1,73 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-2",
+ "verified_sha": "4280a2e73a6a5b6a1285f12c8d8d2ab0a703291f",
+ "base_sha": "98487ca285912ecc5f0fd2f51adf34a834aa00ff",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:afeaf848-ae64-4e9b-9cd3-09ef6bc5a537",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R4-2:4280a2e73a6a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "19e10e11d97269e4aa2f3da3c45da7d6868506c8ed1f61195749a515dbf086e4",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3152615506/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 98487ca285912ecc5f0fd2f51adf34a834aa00ff..4280a2e73a6a5b6a1285f12c8d8d2ab0a703291f --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "72e1a2ff7270295298df2706ca5bd0c1dc6b71ec04ab3b624e4df8637498b7fd",
+   "output_tail": " docs/modules/host-service/hostinfo.md | 26 +++++++++++++++++++-------\n docs/modules/proto/host-info.md       |  8 ++++----\n docs/modules/proto/remote-api.md      | 26 +++++++++++++++++++-------\n 3 files changed, 42 insertions(+), 18 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a9f89a9ca1391378624efd82f90ba0f85ecf1b4b12391a2527cdd807268201f4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-458329019/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3a6cb2fc49bd842054762353ea701d8a67cfada4a1a90709250bb50899b81dea",
+   "output_tail": "test_switch_display_row_has_not_found (__main__.RemoteApiDocProbe.test_switch_display_row_has_not_found) ... ok\ntest_no_forbidden_characters (__main__.SwitchSequenceProbe.test_no_forbidden_characters) ... ok\ntest_sequence_order (__main__.SwitchSequenceProbe.test_sequence_order) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.001s\n\nOK"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c50eea6a2fe275d205b721f88532fbfb9c6bb55eaa3b211f3862fe0ebcf75288",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4289896393/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/hostinfo.md",
+   "line": 221,
+   "description": "The doc cites `streaming/service.go:591 起` as where `switchSessionDisplay` starts. Line 591 is the second line of the function's doc comment; the `func` declaration itself is on line 592. It does not change the meaning, but a precise line reference should point to 590 (comment start) or 592 (declaration).",
+   "evidence": "`sed -n 585,660p apps/desktop/internal/streaming/service.go`: line 590 and 591 are comments, line 592 is `func (service *Service) switchSessionDisplay(...)`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/hostinfo.md",
+   "line": 224,
+   "description": "The notes under the display-switch sequence diagram only cover the `SetOutputName` failure that maps to `Unavailable`. They leave out two branches: a display id missing from the list returns `ErrDisplayNotFound`, which `remoteapi` maps to `NotFound`; and a target that is already the current streaming display succeeds immediately without restarting Sunshine. remote-api.md already documents both, so this does not cause an error, but the diagram notes do not fully cover the branches.",
+   "evidence": "apps/host-service/internal/hostinfo/switcher.go:79-86 (`ErrDisplayNotFound` and the same-display early success); apps/host-service/internal/remoteapi/session_service.go:221-222 (`CodeNotFound`)"
+  }
+ ],
+ "created_at": "2026-12-07T20:32:43Z"
+}
