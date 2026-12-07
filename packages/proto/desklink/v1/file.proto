@@ -1,6 +1,6 @@
 // 会话期间的文件上传与下载接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 syntax = "proto3";
 
@@ -10,6 +10,10 @@ option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/deskl
 
 // FileService 由被控端提供，用于控制端与被控端之间传输文件。
 service FileService {
+  // PrepareUpload 控制端发送一批文件前调用，被控端校验文件数量与磁盘空间并返回 transfer_id。
+  // 文件数为 0 或超过 1000 返回 InvalidArgument，剩余空间小于 total_bytes 返回 ResourceExhausted。
+  // 被控端未设置接收目录返回 FailedPrecondition。
+  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);
   // Upload 控制端向被控端发送文件，客户端流，首条消息携带文件信息。
   rpc Upload(stream UploadRequest) returns (UploadResponse);
   // Download 控制端从被控端接收文件，服务端流。
@@ -21,6 +25,21 @@ message FileInfo {
   // 相对于接收目录的路径，文件夹内的文件保留子目录
   string relative_path = 1;
   uint64 size_bytes = 2;
+  // PrepareUpload 返回的传输标识，Upload 必填，Download 不使用
+  // transfer_id 不存在、已过期或不属于当前会话返回 NotFound
+  string transfer_id = 3;
+}
+
+// PrepareUploadRequest 声明即将上传的一批文件的数量与总字节数。
+message PrepareUploadRequest {
+  string session_id = 1;
+  uint32 file_count = 2;
+  uint64 total_bytes = 3;
+}
+
+// PrepareUploadResponse 返回本批文件的传输标识。
+message PrepareUploadResponse {
+  string transfer_id = 1;
 }
 
 message UploadRequest {

@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改（决定 27）。`FileService` 已新增 `PrepareUpload` 与 `FileInfo.transfer_id`，处理器仍返回 `Unimplemented`。
 
 ## 总览
 ```ascii
@@ -60,7 +60,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | --- | --- | --- |
 | 公开 | 传输层不检查，由接口自己校验凭据 | `SessionService.RequestSession` |
 | 同账号或令牌 | WhoIs 同账号，或令牌有效 | `HostInfoService.GetHostInfo`、`WatchHostInfo` |
-| 令牌 | 令牌有效，且请求里的 `session_id` 与令牌对应的会话一致 | `SubmitPairingPin`、`SwitchDisplay`、`SetPrivacyMode`、`EndSession`、`Heartbeat`、`ClipboardService.Sync`、`FileService.Upload`、`Download` |
+| 令牌 | 令牌有效，且请求里的 `session_id` 与令牌对应的会话一致 | `SubmitPairingPin`、`SwitchDisplay`、`SetPrivacyMode`、`EndSession`、`Heartbeat`、`ClipboardService.Sync`、`FileService.PrepareUpload`、`Upload`、`Download` |
 | 同账号 | 只接受 WhoIs 同账号 | `WakeService.WakePeer` |
 
 设计取舍：
@@ -218,10 +218,19 @@ RequestSession
 | --- | --- | --- | --- |
 | HostInfoService | GetHostInfo、WatchHostInfo | 同账号或令牌 | 已实现，详见 host-info.md |
 | ClipboardService | Sync（双向流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
-| FileService | Upload（客户端流）、Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
+| FileService | PrepareUpload、Upload（客户端流）、Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
 | WakeService | WakePeer | 同账号 | 通过鉴权后返回 `Unimplemented` |
 
-这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只实现处理器，不改接口。
+这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只加不改，原有字段编号与语义不变，见决定 27。
+
+### FileService 补充
+| 接口 | 入参 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| PrepareUpload | `session_id`、`file_count`、`total_bytes` | `transfer_id` | 控制端发送一批文件前调用，被控端校验文件数量与磁盘剩余空间 |
+| Upload | 首条 `FileInfo`（含 `transfer_id`，必填），其后为分块 | `saved_path` | `transfer_id` 来自 `PrepareUpload` |
+| Download | `relative_path` | 首条 `FileInfo`，其后为分块 | 不使用 `FileInfo.transfer_id` |
+
+错误码：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`，见决定 28 与 29。
 
 ## 测试
 测试代码在 `apps/host-service/internal/remoteapi/*_test.go`、`session/manager_test.go`、`hostinfo/provider_test.go`、`daemon/hoststream_test.go`，用例清单见 `test_cases/host-service/unit/remote_api_test_cases.md`。压测见 `test_cases/stress/`。
