@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "5e63ead8a1f3cfa205436d6cf32e03b646462b5b",
+ "base_sha": "23befd6991313ffb6c88b17a7174e096f2f3301a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:86177cd4-6604-4537-b12e-684ab67585f4",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T2:5e63ead8a1f3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "11dc3e4e1e601f309f2434f956618da9934b2ec3ece4c83c5ea2f0d3568ef11a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1920995472/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 23befd6991313ffb6c88b17a7174e096f2f3301a..5e63ead8a1f3cfa205436d6cf32e03b646462b5b",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "80dcb68487b6fdba4204a92f478b5d846f8eaafb1e299e9894ebe4d0858129c9",
+   "output_tail": " apps/host-service/internal/remoteapi/server.go     |  33 +-\n .../internal/remoteapi/testutil_test.go            | 117 +++-\n docs/modules/host-service/file-receive.md          | 146 +++++\n docs/modules/host-service/overview.md              |   3 +-\n docs/modules/proto/remote-api.md                   |  34 +-\n .../host-service/unit/file_receive_test_cases.md   |  44 ++\n .../host-service/unit/remote_api_test_cases.md     |  26 +\n 22 files changed, 2911 insertions(+), 11 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9609f02f80cd27e35a1b257dc8faa1fde79e5a06559ef80f5f3dbd08a152e56c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2444441272/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./internal/filerecv/ ./internal/remoteapi/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cp verify_probe/probe_verify_test.go apps/host-service/internal/filerecv/zz_probe_verify_test.go && (cd apps/host-service && go test ./internal/filerecv/ -run 'TestProbe' -v -count=1); rm -f apps/host-service/internal/filerecv/zz_probe_verify_test.go",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 411,
+   "description": "不同批次之间会覆盖已保存的文件。某顶层文件夹在本批次中第一次解析出的名称会记进 folderNames，但如果该文件夹下第一个文件失败，removeEmptyDirectories 会把刚建的文件夹删掉，folderNames 里的映射却还在。之后另一批次再解析同名文件夹时，该名称已经空出，就会重新创建这个文件夹并写入文件。原批次再接收同一路径时会落进这个文件夹，os.Rename 又不检查目标是否存在，直接替换，把另一批次已保存的文件覆盖掉。这违反 PRD 3.8 的\"重名时自动加 (1) 后缀\"，结果是已收到的文件被静默覆盖。两个批次几乎同时解析同一文件夹名时也会出现同样的覆盖：resolveTopName 在持锁时只检查名称是否存在，真正创建目录的 writeFile 在锁外执行。修复方向：重命名时不替换已有目标（例如用 link 再 unlink，或改名前检查目标不存在），或者在批次存活期间不删除已解析的顶层文件夹。",
+   "evidence": "探测测试 TestProbeFailedFirstFolderFileThenOtherTransferOverwritten（verify_probe/probe_verify_test.go，运行时临时复制进 filerecv 包）：批次 A 的 photos/a.jpg 因实收与声明字节不符被拒；随后批次 B 上传 photos/a.jpg，内容 BBB，保存到 DeskLink/photos/a.jpg；批次 A 再上传 photos/a.jpg，内容 AAA，返回的路径与 B 相同。断言失败：expected \"BBB\" actual \"AAA\"，B 的文件被覆盖。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 411,
+   "description": "同一批次里，同一文件夹下的同一相对路径收两次时，第二个文件会静默覆盖第一个，但两次都计为成功，receivedCount 加 2。顶层文件每次都会重新解析名称，不会出现这种覆盖；文件夹内的文件却没有同样的保护，与 file-receive.md:112 \"不会互相覆盖\"的描述不一致。",
+   "evidence": "探测测试 TestProbeSamePathTwiceInFolderOverwrites：两次上传 photos/a.jpg 都成功，first 和 second 指向同一路径，files=[photos/a.jpg]，断言 expected \"one\" actual \"two\"。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/remote-api.md",
+   "line": 260,
+   "description": "文档写\"本机服务侧的转发实现见 clipboard-sync.md\"，但本次提交里 docs/modules/host-service/clipboard-sync.md 不存在，是一个悬空引用。可能要由后续任务补上，需要确认。",
+   "evidence": "ls docs/modules/host-service/ 只列出 appwatch.md、cleanup.md、connection.md、file-receive.md、overview.md、pairing.md。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 1,
+   "description": "本次新增了对外接口 FileService.PrepareUpload/Upload（写操作）和 ClipboardService.Sync，但没有压测脚本，也没有\"压测：不适用\"的说明。该文件不在本子任务的允许修改范围内，需要确认由 T3（daemon 接线）补上。",
+   "evidence": "grep 文件/剪贴板/FileService/Clipboard test_cases/stress/README.md 的结果里，没有涉及这两个服务的条目。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/file_service.go",
+   "line": 25,
+   "description": "fileService.PrepareUpload 缺少函数说明注释，同一文件里的 Upload 和其余函数都有。",
+   "evidence": "file_service.go:25 的 func (service *fileService) PrepareUpload 上方没有注释。"
+  }
+ ],
+ "created_at": "2026-12-07T13:53:06Z"
+}
