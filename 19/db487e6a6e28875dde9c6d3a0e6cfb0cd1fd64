@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-3",
+ "verified_sha": "19db487e6a6e28875dde9c6d3a0e6cfb0cd1fd64",
+ "base_sha": "6756f5f53af918ac5c7abd0bb4ef957050888209",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:963096ec-0e93-45d3-b747-eb02b9b4bdb8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:R1-3:19db487e6a6e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "60bf1475fbf1009333fb8cfc1d2407a05bb480bb33b43c42c9958fdb68f03991",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3107805578/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 6756f5f53af918ac5c7abd0bb4ef957050888209..19db487e6a6e28875dde9c6d3a0e6cfb0cd1fd64",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e62589675bf21dfc7e27e16205cb3c879ecfb2cc19c418d0f28a68827dbf2f67",
+   "output_tail": " \n ## 待实测（T1 core/sunshine 服务模式）\n - macOS：真机上 `kickstart` 对已运行服务是否保持不重启、`bootstrap` 对已加载服务的返回码，以及 `launchctl print` 输出的 `pid = N` 行格式在目标系统版本上是否一致。\n-- macOS：当前 sunshine plist 的 `KeepAlive` 为 true，`kill SIGTERM` 后会被拉起，与手动启动模型冲突，需部署侧改 plist（见 `docs/modules/core/sunshine.md` 服务模式待确认）。\n+- 已解决：sunshine plist 已由部署侧改为 `RunAtLoad`、`KeepAlive` 均为 false，`kill SIGTERM` 后不会被 launchd 拉起，与手动启动模型一致，依据 `packages/core/macdeploy/plist.go` 的 `BuildSunshinePlist`（调用 `writeDaemonEntries(..., logFile, false)`）与 `plist_test` 的 IsFalse 断言。\n - 已确定：服务模式下 `--creds` 由 desk-link 的 Manager 在每次启动服务前执行，顺序为停止残留、执行 `--creds`、启动服务，依据 `packages/core/sunshine/manager.go` 的 `startService`（约 445-457 行）；`BinaryPath` 为空时跳过，管理接口会无法鉴权。真机上服务读取该状态文件的效果仍需随 Windows 与 macOS 联调确认。\n - Windows：真机上 `sunshinesvc.exe` 服务从 Stopped 到 Running 的耗时是否在默认 StartTimeout 30 秒内，Stop 后 `sunshine.exe` 是否随服务一起退出。\n "
+  },
+  {
+   "cmd": "rg -n 'KeepAlive.{0,4}(为|=) ?true|RunAtLoad. 与 .KeepAlive. 为 true' docs/modules/core/sunshine.md docs/notes.md",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "rg -n 'KeepAlive' docs",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go test ./macdeploy/ -run Plist -count=1 -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "23a58f70bcd8e001b1d5ccfaba1f265bc8c09df2209b56d85de34c46380e530f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-598769079/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ac7112db9919e98de91b4c869d8a8df97ac48db78869f4e44f5027ac325c091d",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3784453601/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff 6756f5f..19db487 | rg '^\\+' | rg -n '[\\x{201C}\\x{201D}\\x{2018}\\x{2019}\\x{2014}\\x{1F300}-\\x{1FAFF}]'",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 121,
+   "description": "验收点 2 按字面不满足：notes.md:121 '\"已加载但进程已退出\"的情况由服务自己的 KeepAlive 处理' 既未表述为 false 也未表述为手动启动；QueryStatus 同时 print core 与 sunshine 两个 label，而 sunshine plist KeepAlive 为 false，该句对 sunshine 不成立。子任务说明禁止改 notes.md 其他条目，作者未改符合约束，属既有问题，建议另开子任务改为仅针对 core。",
+   "evidence": "rg -n 'KeepAlive' docs 命中 docs/notes.md:121；packages/core/macdeploy/status.go:73-84 labels 含 SunshineLabel；plist.go:49 writeDaemonEntries(..., false)"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 192,
+   "description": "子任务要求在服务模式的'功能描述'补充 plist 手动启停说明，实际放在'业务流程'图下方列表首条（:192），而非'功能描述'段落（:160）。内容正确，只是位置偏差。",
+   "evidence": "rg -n '^#' docs/modules/core/sunshine.md：159 ### 功能描述、175 ### 业务流程、201 ### 异常与错误码；新增行位于 192"
+  }
+ ],
+ "created_at": "2026-12-07T04:51:13Z"
+}
