@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.6 控制端能力、预设按名存储、每设备自定义、中继自动降档、多显示器
 
 ## 当前状态
-Go 侧已完成：`internal/capability`、`internal/streaming`（Wails 服务、存储、中继降档），在 `cmd/desklink/main.go` 注册，绑定名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`。画质计算全部调用 `quality.Compute`（见 `quality.md`），本模块不重复实现。前端调用与连接按钮接入真实连接流程不在本任务内，当前桌面应用未注册连接服务，所以应用内没有活动会话；会话中重启串流与中继降档在 `connector` 与 `desklink-connect` 中实现并测试。
+Go 侧已完成：`internal/capability`、`internal/streaming`（Wails 服务、存储、中继降档），在 `cmd/desklink/main.go` 注册，绑定名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`。画质计算全部调用 `quality.Compute`（见 `quality.md`），本模块不重复实现。Wails 界面连接经 `DeskService.runConnect` 调用 `streaming.Service.BuildConnectQuality` 计算生效选择，并以 `connector.WithQuality` 传给 `Connect`；连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，所以会话中 `SwitchDisplay` 与 `RestorePreset` 可用，直连变中继时自动降档。`desklink-connect` 命令行走同一套 `Resolver` 与 `RelayMonitor`。
 
 ## 目录结构
 ```text
@@ -167,9 +167,9 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 
 ## 设计取舍
 - `GetPeerHostInfo`、`WatchPeerHostInfo`、`SwitchPeerDisplay` 属于 `ConnectionService`，`ListPeerLinks` 属于 `LocalService`，所以 `Clients` 同时持有两个客户端；每次调用都重新读取发现文件，令牌变化后无需重启，代价是每次多读一个小文件。
-- `Connector.Connect` 用可变参数选项 `WithQuality` 而不是改签名，因为 `deskservice` 与它的测试替身（不在本任务文件范围）仍按原签名调用；画质串流通过 `QualityRunner` 可选接口，不改动 `MoonlightRunner`。
+- `Connector.Connect` 用可变参数选项 `WithQuality` 保持原签名兼容；`deskservice` 经 `SessionQuality` 接口调用 `streaming`，避免两个包互相引用造成循环依赖；`BuildConnectQuality` 失败时不带画质参数连接并记录日志。画质串流通过 `QualityRunner` 可选接口，不改动 `MoonlightRunner`。
 - 订阅断开后不自动重连，下次 `GetQualityOptions` 会重新订阅；被控端离线时界面本来就会重新读取。
-- 保存画质选择时，如果该设备有活动会话，本任务不自动重新串流，生效时机由界面接入连接流程时决定。
+- 保存画质选择时，如果该设备有活动会话，不自动重新串流，新选择在下次连接时经 `BuildConnectQuality` 生效。
 - `RelayMonitor` 的计时器可注入，测试用假时钟逐次触发；默认 2 秒。
 - 读取链路失败时 `GetQualityOptions` 与发起连接都按直连处理，避免链路查询异常让画质页不可用；会话中本周期跳过。
 
