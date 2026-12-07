@@ -881,7 +881,8 @@ func (service *Service) getStateLocked(deviceID string) *deviceState {
 }
 
 // buildResponse 用已有被控端快照计算并转换响应，读取链路失败时按直连处理。
-// 有活动会话时请求档位取会话实际使用的档位，没有会话时取已保存设置。
+// 有活动会话时显示器、防窥标记与档位取会话状态，与实际串流一致。
+// displayID 与 isPrivacyMode 只在没有会话时使用，档位取已保存设置。
 func (service *Service) buildResponse(ctx context.Context, deviceID string, host *desklinkv1.HostInfo, displayID string, isPrivacyMode bool) (QualityOptionsResponse, error) {
 	kind, err := service.resolver.GetLinkKind(ctx, deviceID)
 
@@ -891,6 +892,11 @@ func (service *Service) buildResponse(ctx context.Context, deviceID string, host
 
 	selection := buildSelectionFromSetting(service.store.GetDevice(deviceID))
 	state, hasSession := service.sessions.Get(deviceID)
+
+	if hasSession {
+		displayID = state.DisplayID
+		isPrivacyMode = state.IsPrivacyMode
+	}
 
 	if hasSession && state.Selection.Preset != "" {
 		selection = state.Selection
