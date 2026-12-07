@@ -6,6 +6,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -192,7 +193,20 @@ func (fixture *locateFixture) resolve(goos string, executablePath string) (sunsh
 		return fixture.environment[name]
 	}, func(path string) bool {
 		return fixture.existing[path]
-	}, fixture.layout, fixture.logger)
+	}, fixture.resolveExecutable, fixture.layout, fixture.logger)
+}
+
+// resolveExecutable 模拟按 Sunshine.app 路径解析可执行文件，任何已存在的 Contents/MacOS 下文件都视为可执行文件。
+func (fixture *locateFixture) resolveExecutable(appBundle string) (string, bool) {
+	macosDir := filepath.Join(appBundle, "Contents", "MacOS")
+
+	for path := range fixture.existing {
+		if filepath.Dir(path) == macosDir {
+			return path, true
+		}
+	}
+
+	return "", false
 }
 
 func TestResolveSunshineLaunchPrefersEnvironmentOverride(t *testing.T) {
@@ -220,6 +234,20 @@ func TestResolveSunshineLaunchUsesServiceModeWhenDarwinDeployed(t *testing.T) {
 	assert.Equal(t, macdeploy.SunshineLabel, launch.ServiceName)
 }
 
+func TestResolveSunshineLaunchUsesServiceModeWhenDeployedExecutableIsRenamed(t *testing.T) {
+	fixture := newLocateFixture(t)
+	renamedBinary := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "Sunshine")
+	fixture.existing[renamedBinary] = true
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.Equal(t, renamedBinary, launch.BinaryPath)
+	assert.NotNil(t, launch.ServiceControl)
+	assert.Equal(t, macdeploy.SunshineLabel, launch.ServiceName)
+	assert.NotContains(t, fixture.logOutput.String(), "没有找到内置 Sunshine")
+}
+
 func TestResolveSunshineLaunchDisablesWhenDarwinDeployedWithoutSunshineApp(t *testing.T) {
 	fixture := newLocateFixture(t)
 
@@ -235,7 +263,7 @@ func TestResolveSunshineLaunchUsesSubprocessInsideAppBundle(t *testing.T) {
 	fixture := newLocateFixture(t)
 	appDir := filepath.Join(t.TempDir(), "DeskLink.app")
 	executablePath := filepath.Join(appDir, "Contents", "Resources", "desk-link")
-	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", macdeploy.SunshineExecutableName)
+	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", "sunshine")
 	fixture.existing[bundledBinary] = true
 
 	launch, err := fixture.resolve("darwin", executablePath)
@@ -246,10 +274,58 @@ func TestResolveSunshineLaunchUsesSubprocessInsideAppBundle(t *testing.T) {
 	assert.Empty(t, launch.ServiceName)
 }
 
+func TestResolveSunshineLaunchUsesSubprocessInsideAppBundleWithRenamedExecutable(t *testing.T) {
+	fixture := newLocateFixture(t)
+	appDir := filepath.Join(t.TempDir(), "DeskLink.app")
+	executablePath := filepath.Join(appDir, "Contents", "Resources", "desk-link")
+	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", "Sunshine")
+	fixture.existing[bundledBinary] = true
+
+	launch, err := fixture.resolve("darwin", executablePath)
+
+	require.NoError(t, err)
+	assert.Equal(t, bundledBinary, launch.BinaryPath)
+	assert.Nil(t, launch.ServiceControl)
+	assert.Empty(t, launch.ServiceName)
+	assert.NotContains(t, fixture.logOutput.String(), "没有找到内置 Sunshine")
+}
+
+// plistRunner 对 plutil 调用返回固定的 CFBundleExecutable 值。
+type plistRunner struct {
+	executableName string
+}
+
+// Run 实现 macdeploy.CommandRunner。
+func (runner plistRunner) Run(_ context.Context, _ string, _ ...string) ([]byte, error) {
+	return []byte(runner.executableName + "\n"), nil
+}
+
+func TestResolveSunshineLaunchSharesExecutableResolutionWithDeploy(t *testing.T) {
+	fixture := newLocateFixture(t)
+	macosDir := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS")
+	require.NoError(t, os.MkdirAll(macosDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(macosDir, "SunshineApp"), []byte("x"), 0o755))
+
+	resolveExecutable := func(appBundle string) (string, bool) {
+		executableName, resolveErr := macdeploy.ResolveSunshineExecutable(context.Background(), plistRunner{executableName: "SunshineApp"}, appBundle)
+		if resolveErr != nil {
+			return "", false
+		}
+
+		return filepath.Join(appBundle, "Contents", "MacOS", executableName), true
+	}
+
+	launch, err := resolveSunshineLaunch("darwin", fixture.layout.HelperBinary(), func(string) string { return "" }, isRegularFile, resolveExecutable, fixture.layout, fixture.logger)
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(macosDir, "SunshineApp"), launch.BinaryPath)
+	assert.Equal(t, macdeploy.SunshineLabel, launch.ServiceName)
+}
+
 func TestResolveSunshineLaunchIgnoresPathsOutsideAppBundle(t *testing.T) {
 	fixture := newLocateFixture(t)
 	appDir := filepath.Join(t.TempDir(), "DeskLink.app")
-	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", macdeploy.SunshineExecutableName)
+	bundledBinary := filepath.Join(appDir, filepath.FromSlash(macdeploy.SunshineBundleRelativePath), "Contents", "MacOS", "sunshine")
 	fixture.existing[bundledBinary] = true
 
 	testCases := []struct {
