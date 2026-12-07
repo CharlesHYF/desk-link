@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-2",
+ "verified_sha": "128dc6a984aba0e88d5cc0d31c91a16e6b9abedf",
+ "base_sha": "4dc4ba90998afbb3b2d3ec495bf7958427b4aba9",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:0f8c64fb-92c8-4261-aac8-3c475c23cc45",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:R3-2:128dc6a984ab",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c6b6a904b8f63075551cd27712459e4c8ffe4d2ef13615e354bc809f87995f0f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1748253161/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 4dc4ba90998afbb3b2d3ec495bf7958427b4aba9..128dc6a984aba0e88d5cc0d31c91a16e6b9abedf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a3f9ab253b2e43f6c970b70f704271c3f481996076c60b481839df789f9e3af7",
+   "output_tail": "+assert_output_contains \"环境变量传入 VERSION 优先\" \"${ENV_OUTPUT}\" \"VERSION=\\\"v8.8.8\\\"\"\n+\n+if [ \"${FAILED}\" -ne 0 ]; then\n+\techo \"[NG] Makefile 版本默认值检查失败。\"\n+\texit 1\n+fi\n+\n+echo \"[OK] Makefile 版本默认值检查通过(${CASE_COUNT} 项)。\""
+  },
+  {
+   "cmd": "git show -s --format='%H %an%n%B' 43702b2 128dc6a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f354142f26bd8d76da46f9c0f3c33149acada6019a10c772e0017f002d513c38",
+   "output_tail": "记录文档与 options.go、install.go 的对应关系和核验命令。仅文档，不改 Go 代码。\n\n128dc6a984aba0e88d5cc0d31c91a16e6b9abedf CharlesHYF\ntest: 为 Makefile 应用包版本默认值增加自动化检查并接入 make verify\n\n根因：build-macos-app 与 run-desktop 的版本默认值只有手工验证步骤，改动 Makefile 后无自动化防回归。\n做法：新增 tests/makefile_version_default.sh，用 make -n 断言不带参数传入 VERSION=0.0.0-dev、带 SUNSHINE_APP 使用 git describe 版本、显式传入 VERSION（命令行与环境变量）以传入值为准；由 scripts/test.sh 调用。同步 test_cases/desktop/regression/makefile_version_default_checks.md。\n"
+  },
+  {
+   "cmd": "grep -rn 'SunshineBinary()\\|sunshine 目录\\|sunshine/ 目录' docs/ test_cases/ README.md | grep -v '^docs/modules/core/macdeploy.md'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9699d1ca50c56eeacb7aba84a47d45b54502e622f4a9e7d9c9e7e86f81db5f5f",
+   "output_tail": "docs/modules/host-service/overview.md:268:可执行文件解析：规则 2 与 3 的 `resolveExecutable` 在生产环境调用 `macdeploy.ResolveSunshineExecutable`（`macdeploy.ExecRunner`，超时 5 秒），与部署流程 `internal/deploy` 共用同一个函数，先取约定名称 `sunshine`，不存在时读取 `Info.plist` 的 `CFBundleExecutable`，daemon 不再写死默认名。解析失败记录一条 Warn 日志并继续后续规则，规则 5 的日志写明查过的路径，已部署规则记录 `layout.SunshineBinary()`，应用包内规则记录 `Sunshine.app` 路径。\ntest_cases/host-service/unit/deploy_test_cases.md:43:| DP-036 | P0 | 只有旧版 sunshine 目录 | 应用包仅有 Contents/Resources/sunshine | Install | 返回 ErrSunshinePayloadMissing，没有执行命令 | 与预计一致 | Pass | TestInstallFailsWhenOnlyOldSunshineDirectoryExists |\ntest_cases/host-service/regression/sunshine_launch_docs_sync.md:6:sunshine.md 仍写已部署 macOS 的条件是 `SunshineBinary()` 存在，overview.md 错误表仍写应用包缺少 sunshine 目录，与代码不符。可执行文件名不是 sunshine 时，代码进入服务模式，文档读者会得出相反结论。\ntest_cases/host-service/regression/sunshine_launch_docs_sync.md:23:| REG-001 | `grep -n 'SunshineBinary()` 存在' docs/modules/core/sunshine.md` | 无输出 |\ntest_cases/host-service/regression/sunshine_launch_docs_sync.md:24:| REG-002 | `grep -n 'sunshine 目录' docs/modules/host-service/overview.md` | 无输出 |\ntest_cases/installer/unit/teardown_test_cases.md:25:| TDN-018 | P0 | 占用文件登记重启后删除 | 整体删除安装目录与 sunshinesvc.exe 都返回占用错误 | KeepData=false | RebootRequired 为 true；残留一条，Item 为该文件，ManualAction 为\"重启电脑后自动删除\"；登记顺序为文件、sunshine 目录、安装目录；其他文件已删除；服务、卸载项、数据继续处理 | 与预计一致 | Pass | TestRunSchedulesLockedFileForRebootDelete |"
+  },
+  {
+   "cmd": "grep -n 'SunshineBinary()` 存在' docs/modules/core/sunshine.md; echo \"exit=$?\"; grep -n 'sunshine 目录' docs/modules/host-service/overview.md; echo \"exit=$?\"; grep -n 'ErrSunshinePayloadMissing' docs/modules/host-service/overview.md; grep -c 'ResolveSunshineExecutable.*CFBundleExecutable' docs/modules/core/sunshine.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "497eab9a93c43cbae7efbd85ca1dc269437d664313f7aa2c5c7d57ee01498549",
+   "output_tail": "exit=1\nexit=1\n95:2. 检查 `<应用包>/Contents/Resources/Sunshine.app`（目录）：缺失且未带 `--allow-missing-sunshine` 返回 `ErrSunshinePayloadMissing`；带该参数则记警告并跳过 Sunshine 的复制、plist 与加载。随后确认其 `Contents/MacOS/<macdeploy.SunshineExecutableName>` 存在；不存在时用 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 解析实际文件名并改用它生成 plist，仍找不到返回 `ErrSunshineExecutableMissing`。以上检查都放在停止旧服务之前，避免失败时已停掉正在运行的服务。\n113:| `ErrSunshinePayloadMissing` | 应用包缺少 `Contents/Resources/Sunshine.app`（不存在或不是目录）且未允许跳过 | 退出码 1，尚未停止旧服务 |\n1"
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/... ./apps/host-service/internal/deploy/... 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0b653c495366750acc65cbef9ffc4211b172b224cd2eeb6d82a7aeabd6378c89",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t(cached)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/r32_ci_local.log 2>&1; echo \"exit=$?\"; tail -30 /tmp/r32_ci_local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "def96261ce8ce0c216a9eee59763bcd11d2be46164d1c615a2f3854a78e661f9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2497016984/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "scripts/test.sh",
+   "line": 27,
+   "description": "The verified commit 128dc6a is out of scope. R3-2 may only change docs/modules/core/sunshine.md, docs/modules/host-service/overview.md, test_cases/host-service/regression/sunshine_launch_docs_sync.md and the listed shared docs, and the subtask says \"这次只做文档同步\". Commit 128dc6a (\"test: 为 Makefile 应用包版本默认值增加自动化检查并接入 make verify\") goes further: it changes scripts/test.sh, which is part of the make verify gate, and adds tests/makefile_version_default.sh and test_cases/desktop/regression/makefile_version_default_checks.md. That work belongs to the R3-1 Makefile version default task, not R3-2. The range also holds two commits on unrelated topics, which breaks the one-commit-per-task rule. The R3-2 content itself is only in 43702b2.",
+   "evidence": "git diff --stat 4dc4ba9..128dc6a lists scripts/test.sh (+9/-3), tests/makefile_version_default.sh (+67) and test_cases/desktop/regression/makefile_version_default_checks.md (+15). None of these are in the allowed list. git show -s 128dc6a: subject is the Makefile version default check, unrelated to the doc sync."
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/makefile_version_default_checks.md",
+   "line": 15,
+   "description": "This file is out of scope, so it is noted for reference only. MKV-006 expects the old Makefile to give \"5 项 [NG]\", but the script asserts each target and each check separately, 17 checks in total, so the old Makefile would most likely fail more than 5 of them. The expected count does not match how the script counts.",
+   "evidence": "make ci-local log line 144: \"[OK] Makefile 版本默认值检查通过(17 项)。\". The test_cases table says \"5 项 `[NG]`，退出码 1\"."
+  }
+ ],
+ "created_at": "2026-12-07T07:47:53Z"
+}
