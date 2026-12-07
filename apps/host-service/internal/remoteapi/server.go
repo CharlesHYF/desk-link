@@ -1,6 +1,6 @@
 // 组装 tailnet 接口的路由并在监听器上提供服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/transferlimit"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
 
@@ -28,7 +29,7 @@ const shutdownTimeout = 5 * time.Second
 // ErrInvalidDependencies 表示创建接口时缺少必填依赖。
 var ErrInvalidDependencies = errors.New("tailnet 接口依赖无效")
 
-// Dependencies 是 tailnet 接口的依赖，Credentials、Pairing、Certificate、Operator 为可选项，为 nil 时对应能力返回未实现或留空。
+// Dependencies 是 tailnet 接口的依赖，Credentials、Pairing、Certificate、Operator、Files、Clipboard 为可选项，为 nil 时对应能力返回未实现或留空。
 type Dependencies struct {
 	Verifier    AccountVerifier
 	Sessions    *session.Manager
@@ -38,6 +39,8 @@ type Dependencies struct {
 	Pairing     PairingSubmitter
 	Certificate CertificateSource
 	Operator    SessionOperator
+	Files       FileReceiver
+	Clipboard   ClipboardRelay
 	Logger      *slog.Logger
 
 	// StreamCheckInterval 是流式调用检查租约到期的间隔，为 0 时取默认值，测试用它缩短等待。
@@ -75,11 +78,33 @@ func NewHandler(deps Dependencies) (http.Handler, error) {
 		logger:      logger,
 		operator:    deps.Operator,
 	}, option))
-	mux.Handle(desklinkv1connect.NewClipboardServiceHandler(desklinkv1connect.UnimplementedClipboardServiceHandler{}, option))
-	mux.Handle(desklinkv1connect.NewFileServiceHandler(desklinkv1connect.UnimplementedFileServiceHandler{}, option))
+	mux.Handle(newClipboardHandler(deps.Clipboard, logger, option))
+	mux.Handle(newFileHandler(deps.Files, option))
 	mux.Handle(desklinkv1connect.NewWakeServiceHandler(desklinkv1connect.UnimplementedWakeServiceHandler{}, option))
 
 	return mux, nil
+}
+
+// newClipboardHandler 创建 ClipboardService 的处理器，relay 为 nil 时所有方法返回未实现。
+func newClipboardHandler(relay ClipboardRelay, logger *slog.Logger, option connect.HandlerOption) (string, http.Handler) {
+	readLimit := connect.WithReadMaxBytes(transferlimit.ClipboardReadMaxBytes)
+
+	if relay == nil {
+		return desklinkv1connect.NewClipboardServiceHandler(desklinkv1connect.UnimplementedClipboardServiceHandler{}, option, readLimit)
+	}
+
+	return desklinkv1connect.NewClipboardServiceHandler(&clipboardService{relay: relay, logger: logger}, option, readLimit)
+}
+
+// newFileHandler 创建 FileService 的处理器，receiver 为 nil 时所有方法返回未实现。
+func newFileHandler(receiver FileReceiver, option connect.HandlerOption) (string, http.Handler) {
+	readLimit := connect.WithReadMaxBytes(transferlimit.FileReadMaxBytes)
+
+	if receiver == nil {
+		return desklinkv1connect.NewFileServiceHandler(desklinkv1connect.UnimplementedFileServiceHandler{}, option, readLimit)
+	}
+
+	return desklinkv1connect.NewFileServiceHandler(&fileService{receiver: receiver}, option, readLimit)
 }
 
 // Serve 在监听器上提供服务直到 ctx 取消，取消后等待在途请求结束再返回 nil。

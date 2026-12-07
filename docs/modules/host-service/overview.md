@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务、3.1 Windows 安装(服务启动类型自动)
 
 ## 当前状态
-同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。
+同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。其中文件上传的接收器 `internal/filerecv` 与 tailnet 接口的 FileService、ClipboardService 处理器已实现，daemon 接线由后续任务完成。
 
 ## 目录结构
 ```text
@@ -20,6 +20,7 @@ apps/host-service/
   internal/localservice/          本地接口 LocalService 实现
   internal/connection/            本地接口 ConnectionService 实现，见 connection.md
   internal/pairing/               被控端自动配对提交器，见 pairing.md
+  internal/filerecv/              被控端文件接收器：接收目录记录与上传写盘，见 file-receive.md
   internal/session/               当前会话、令牌与租约回收
   internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
   internal/daemon/options.go      数据目录、设备名、接口地址与应用包监视等默认运行配置

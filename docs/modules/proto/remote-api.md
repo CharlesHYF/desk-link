@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改（决定 27）。`FileService` 已新增 `PrepareUpload` 与 `FileInfo.transfer_id`，处理器仍返回 `Unimplemented`。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。ClipboardService 与 FileService 的处理器已实现，依赖 `ClipboardRelay` 与 `FileReceiver` 接口注入：`Dependencies.Clipboard` 或 `Files` 为 nil 时对应服务仍返回 `Unimplemented`，daemon 接线由其他任务负责；`FileService.Download` 本次不做，保持 `Unimplemented`（决定 33）。接口包名 `desklink.v1`，向后兼容只加不改（决定 27）。`FileService` 已新增 `PrepareUpload` 与 `FileInfo.transfer_id`。
 
 ## 总览
 ```ascii
@@ -217,8 +217,9 @@ RequestSession
 | 服务 | 方法 | 策略 | 当前行为 |
 | --- | --- | --- | --- |
 | HostInfoService | GetHostInfo、WatchHostInfo | 同账号或令牌 | 已实现，详见 host-info.md |
-| ClipboardService | Sync（双向流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
-| FileService | PrepareUpload、Upload（客户端流）、Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
+| ClipboardService | Sync（双向流） | 令牌 | 已实现，接入转发器后校验并转交控制端内容，未接入返回 `Unimplemented` |
+| FileService | PrepareUpload、Upload（客户端流） | 令牌 | 已实现，接入接收器后预检与接收文件，未接入返回 `Unimplemented`，详见 file-receive.md |
+| FileService | Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented`，被控端发往控制端延后（决定 33） |
 | WakeService | WakePeer | 同账号 | 通过鉴权后返回 `Unimplemented` |
 
 这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只加不改，原有字段编号与语义不变，见决定 27。
@@ -231,6 +232,33 @@ RequestSession
 | Download | `relative_path` | 首条 `FileInfo`，其后为分块 | 不使用 `FileInfo.transfer_id` |
 
 错误码：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`，见决定 28 与 29。
+
+### FileService 处理器行为
+| 方法 | 行为 |
+| --- | --- |
+| PrepareUpload | 先要求 `session_id` 与令牌对应的会话一致，否则 `PermissionDenied`；再转交 `FileReceiver.PrepareUpload` |
+| Upload | 首条消息必须是带非空 `transfer_id` 的 `file_info`，否则 `InvalidArgument`；之后只接受分块，收到 `file_info` 返回 `InvalidArgument`；用令牌对应的会话编号调用 `FileReceiver.ReceiveFile`，一次调用只传一个文件；读取上限 `transferlimit.FileReadMaxBytes` |
+| Download | 保持 `Unimplemented` |
+
+接收器错误到 Connect 错误码的映射：
+
+| 接收器错误 | 错误码 | 文案 |
+| --- | --- | --- |
+| `ErrUploadInvalid` | `InvalidArgument` | 接收器给出的原因 |
+| `ErrInsufficientSpace` | `ResourceExhausted` | 含需要与可用字节 |
+| `ErrReceiveDirectoryNotSet` | `FailedPrecondition` | 被控端尚未设置文件接收目录 |
+| `ErrTransferNotFound` | `NotFound` | 接收器给出的原因 |
+| 已是 Connect 错误（流读取失败等） | 原样返回 | 原文案 |
+| 调用取消或超时 | `Canceled`、`DeadlineExceeded` | 原因 |
+| 其余 | `Internal` | 接收文件失败 |
+
+### ClipboardService 处理器行为
+`Sync` 是双向流，策略为令牌，读取上限 `transferlimit.ClipboardReadMaxBytes`（16 MiB 加 64 KiB 协议余量）。处理器在独立协程里读取控制端消息，所以会话结束取消 ctx 时不会卡在阻塞读取上，流以 `Unauthenticated` 结束（见"鉴权"第 5 条）。
+
+1. 收到的每条消息先用 `transferlimit.ValidateClipboardSize` 校验，文本超过 1 MiB、PNG 超过 16 MiB 或类型未指定的消息被丢弃并记调试日志，不断开流；超过读取上限的消息由 Connect 拒绝并结束流。
+2. 合法消息经 `ClipboardRelay.ServeRemote` 的 `receive` 回调交给转发器，转发器通过 `send` 回调向控制端发送内容；处理器对 `send` 加锁，转发器可以并发调用。
+3. 控制端关闭发送端时 `receive` 返回 `io.EOF`；ctx 取消时 `receive` 返回 ctx 错误，转发器应返回。转发器返回 `nil` 或 `context.Canceled` 时处理器正常结束，返回其他错误时映射为 `Internal`。
+4. 转发器把内容送到本机桌面端（决定 31），本机服务侧的转发实现见 clipboard-sync.md。
 
 ## 测试
 测试代码在 `apps/host-service/internal/remoteapi/*_test.go`、`session/manager_test.go`、`hostinfo/provider_test.go`、`daemon/hoststream_test.go`，用例清单见 `test_cases/host-service/unit/remote_api_test_cases.md`。压测见 `test_cases/stress/`。
