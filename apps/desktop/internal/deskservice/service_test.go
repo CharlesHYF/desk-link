@@ -120,6 +120,21 @@ func (fake *fakeBrowser) getURLs() []string {
 	return append([]string(nil), fake.urls...)
 }
 
+// GetPeerHostInfo 返回空快照，桌面服务本阶段不经 ConnectionService 读取对端设备信息。
+func (fake *fakeConnection) GetPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.GetPeerHostInfoRequest]) (*connect.Response[desklinkv1.GetPeerHostInfoResponse], error) {
+	return connect.NewResponse(&desklinkv1.GetPeerHostInfoResponse{}), nil
+}
+
+// WatchPeerHostInfo 返回未实现错误，桌面服务本阶段不订阅对端设备信息。
+func (fake *fakeConnection) WatchPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.WatchPeerHostInfoRequest]) (*connect.ServerStreamForClient[desklinkv1.WatchPeerHostInfoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试替身未实现 WatchPeerHostInfo"))
+}
+
+// SwitchPeerDisplay 返回未实现错误，桌面服务本阶段不切换对端显示器。
+func (fake *fakeConnection) SwitchPeerDisplay(ctx context.Context, request *connect.Request[desklinkv1.SwitchPeerDisplayRequest]) (*connect.Response[desklinkv1.SwitchPeerDisplayResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试替身未实现 SwitchPeerDisplay"))
+}
+
 // fakeStream 是可由测试推送消息的假节点状态流。
 type fakeStream struct {
 	ctx      context.Context

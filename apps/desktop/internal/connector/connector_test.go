@@ -42,6 +42,10 @@ type fakeClient struct {
 	forgetCallCount int
 	forgetDeviceIDs []string
 
+	// peerHostInfoResponse 与 peerHostInfoError 控制 GetPeerHostInfo 的返回，两者都为空时返回空快照。
+	peerHostInfoResponse *desklinkv1.GetPeerHostInfoResponse
+	peerHostInfoError    error
+
 	// forgetCanceledCount 记录收到时 ctx 已取消的 ForgetPairing 调用次数。
 	forgetCanceledCount int
 }
@@ -110,6 +114,26 @@ func (fake *fakeClient) ForgetPairing(ctx context.Context, request *connect.Requ
 	}
 
 	return connect.NewResponse(&desklinkv1.ForgetPairingResponse{}), nil
+}
+
+func (fake *fakeClient) GetPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.GetPeerHostInfoRequest]) (*connect.Response[desklinkv1.GetPeerHostInfoResponse], error) {
+	if fake.peerHostInfoError != nil {
+		return nil, fake.peerHostInfoError
+	}
+
+	if fake.peerHostInfoResponse != nil {
+		return connect.NewResponse(fake.peerHostInfoResponse), nil
+	}
+
+	return connect.NewResponse(&desklinkv1.GetPeerHostInfoResponse{}), nil
+}
+
+func (fake *fakeClient) WatchPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.WatchPeerHostInfoRequest]) (*connect.ServerStreamForClient[desklinkv1.WatchPeerHostInfoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试替身未实现 WatchPeerHostInfo"))
+}
+
+func (fake *fakeClient) SwitchPeerDisplay(ctx context.Context, request *connect.Request[desklinkv1.SwitchPeerDisplayRequest]) (*connect.Response[desklinkv1.SwitchPeerDisplayResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试替身未实现 SwitchPeerDisplay"))
 }
 
 func (fake *fakeClient) getEndCallCount() int {
