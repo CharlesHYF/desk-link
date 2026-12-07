@@ -274,6 +274,9 @@ host-service      Manager             配置目录          ServiceControl      
      |              |-------------------->|                    |                    |
      |              |  Stop(清掉残留)     |                    |                    |
      |              |------------------------------------------>|                   |
+     |              |  执行 --creds       |                    |                    |
+     |              |  (BinaryPath 非空时)|                    |                    |
+     |              |-------------------->|                    |                    |
      |              |  Start(启动服务)    |                    |                    |
      |              |------------------------------------------>|  kickstart/Start  |
      |              |                     |                    |------------------->|
@@ -289,4 +292,5 @@ host-service      Manager             配置目录          ServiceControl      
 ```
 
 - 写配置在启动服务之前：服务只读 `sunshine.conf`，先启动会读到过期端口。
+- `--creds` 在停止残留之后、启动服务之前执行，失败返回 `ErrCredentialsFailed` 且不调用 `ServiceControl.Start`。
 - 健康检查超时或 ctx 取消时 Manager 调用 `ServiceControl.Stop` 后返回错误，回到未运行。
