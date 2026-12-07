@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-2",
+ "verified_sha": "cd1997b61f8e4756f00d597d59ce618dbd86fcdf",
+ "base_sha": "7d1c72ce6d0ba303965f90992a2619006a4383a9",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a2ea62b7-b88f-45ef-a29e-fe7911ec7dc3",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:R3-2:cd1997b61f8e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9f06ee3f8ff63e9a9aed48185f872d6730743073adcabd37b84530ad15eed1bd",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1257535573/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 7d1c72ce6d0ba303965f90992a2619006a4383a9..cd1997b61f8e4756f00d597d59ce618dbd86fcdf; git diff 7d1c72ce6d0ba303965f90992a2619006a4383a9..cd1997b61f8e4756f00d597d59ce618dbd86fcdf -- apps/desktop/internal/streaming/service.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "caf055dece9c689f35591d031305832c87d43703ea3930fbb7140f7f1a618fe7",
+   "output_tail": " \t}\n \n \tservice.logger.Info(\"被控端切换了串流显示器，重新启动 Moonlight\", \"deviceId\", deviceID, \"from\", state.DisplayID, \"to\", activeDisplayID)\n-\tservice.applyDisplayToSession(deviceID, activeDisplayID, state.IsPrivacyMode, result.Options.Selection)\n+\tservice.applyDisplayToSession(deviceID, activeDisplayID, result.Options.Selection)\n \n \treturn result.Options.Selection, true\n }"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-r32v2.log 2>&1; echo exit=$?; tail -30 /tmp/ci-local-r32v2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f735b43a10713a66d317e0c8ba7f1dd1ebf1efd821d02335f4899647388cd1a0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-683364211/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "mkdir -p /tmp/r32v2-parent-a && git archive 7d1c72ce6d0ba303965f90992a2619006a4383a9 | tar -x -C /tmp/r32v2-parent-a && git show cd1997b6:apps/desktop/internal/streaming/service_test.go > /tmp/r32v2-parent-a/apps/desktop/internal/streaming/service_test.go && cd /tmp/r32v2-parent-a/apps/desktop && go test ./internal/streaming/ -run 'TestBuildConnectQuality|TestSetSessionPresetAfterWatchSession' 2>&1 | grep -E \"^(--- FAIL|ok|FAIL)|Error:|expected|actual\" | head -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify > /tmp/r32v2-verify.log 2>&1; echo exit=$?; grep -v \"ld: warning\" /tmp/r32v2-verify.log | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "93e3043a27e10dd071f28d50350c43c829e6a13364844ba1b8a31d29d65501c2",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.6% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' cd1997b61f8e4756f00d597d59ce618dbd86fcdf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fc39704bc36b67558374bc9af263b07e42e4ea487e1e3e3a55ae621faefe9d59",
+   "output_tail": "分辨率上限取控制端原生；但被控端未实现防窥(ConnectDeviceRequest 无防窥字段，SetPrivacyMode 返回未实现)，\n实际串流的仍是物理主屏，传给 Moonlight 的 --resolution 可能高于被控端原生分辨率，\n并且 WatchSession、SetSessionPreset 恢复档位与中继监视沿用 IsPrivacyMode=true。\n\n修复：BuildConnectQuality 的 IsPrivacyMode 恒为 false，virtual-privacy 显示器取空由被控端使用主屏；\napplyDisplayToSession 不再写入界面传入的防窥标记，会话中重算只以会话状态为准。\nGetQualityOptions 的防窥预览不变。补充复现测试、回归用例文档与 streaming.md、quality.md 说明。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 885,
+   "description": "During a session, buildResponse still passes the privacy flag sent by the UI to ResolveWithHost. This affects GetQualityOptions, SaveQualitySelection and the quality:options push. If the streaming page has privacy turned on during a session, the UI shows the virtual display with an hd selection of 3024x1964, while the session actually streams 1920x1080. Actual streaming is not affected: applySelectionToSession, switchSessionDisplay, checkSessionExit and the relay monitor all use the session state's IsPrivacyMode, which is now false. The task explicitly says not to change what GetQualityOptions returns, so this is out of scope and not blocking. However, streaming.md claims that recalculation during a session always follows the session state, and that claim is broader than the actual behavior. The doc should either note that this display path still uses the UI flag, or a follow-up task should handle it.",
+   "evidence": "Probe test TestProbeSessionResponseIgnoresUIPrivacyFlag (/tmp/r32v2-head-a/apps/desktop/internal/streaming/probe_verify_test.go). After WatchSession, calling GetQualityOptions(IsPrivacyMode=true) returns plan selection={hd 1920x1080}, but the response has SelectedDisplayID:virtual-privacy, IsVirtualDisplay:true, Selection:{Preset:hd Width:3024 Height:1964}"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service_test.go",
+   "line": 852,
+   "description": "The acceptance criterion requires asserting that 'Resolve receives IsPrivacyMode=false when SetSessionPreset recalculates'. The code has no SetSessionPreset function. The new test TestSetSessionPresetAfterWatchSessionUsesPhysicalDisplay exercises the SaveQualitySelection -> applySelectionToSession path. It checks the flag indirectly, through state.IsPrivacyMode and the restreamed resolution being <= 1920x1080, rather than asserting the parameter Resolve receives. The RestorePreset path (with relay injected) has no matching test. The assertions do catch the regression (it fails on the parent commit), so this does not affect correctness.",
+   "evidence": "grep '^func (service \\*Service)' shows no SetSessionPreset. Against parent commit 7d1c72c this test fails with: Should be false; \"3024\" is not less than or equal to \"1920\""
+  }
+ ],
+ "created_at": "2026-12-07T19:57:06Z"
+}
