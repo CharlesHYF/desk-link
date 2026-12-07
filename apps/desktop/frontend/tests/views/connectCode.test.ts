@@ -37,6 +37,10 @@ const CODE_SELECTOR = "[data-testid=\"code-input\"] input";
 
 const SUBMIT_SELECTOR = "[data-action=\"submit-code\"]";
 
+const TAILSCALE_HINT = "没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。";
+
+const LOCK_RULE_HINT = "同一来源连续输错 5 次，会锁定 5 分钟；1 小时内累计输错 20 次，对方会暂停连接码连接并刷新临时码。";
+
 let wrapper: VueWrapper | null = null;
 
 /**
@@ -254,5 +258,31 @@ describe("连接码页面提交", () => {
 			credential: "123456",
 			peerFingerprint: "",
 		});
+	});
+});
+
+describe("连接码页面常驻提示", () => {
+	it("表单下方常驻显示 PRD 3.5 要求的 Tailscale 提示原文", () => {
+		const page = mountPage();
+
+		expect(page.find("[data-testid=\"tailscale-hint\"]").text()).toBe(TAILSCALE_HINT);
+	});
+
+	it("提示按实际限速规则书写：同一来源锁定 5 分钟，不再声称输错 5 次会刷新连接码", () => {
+		const page = mountPage();
+
+		expect(page.text()).not.toContain("连续输错 5 次，对方的连接码会自动刷新");
+		expect(page.find("[data-testid=\"lock-rule-hint\"]").text()).toBe(LOCK_RULE_HINT);
+	});
+
+	it("连接失败时常驻提示仍然显示", async () => {
+		const page = mountPage();
+
+		await submitCode(page, "192.168.1.41", "123456");
+
+		deskStatus.connect.status = "failed";
+		await flushPromises();
+
+		expect(page.find("[data-testid=\"tailscale-hint\"]").text()).toBe(TAILSCALE_HINT);
 	});
 });
