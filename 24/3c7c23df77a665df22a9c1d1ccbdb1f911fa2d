@@ -1,0 +1,125 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "243c7c23df77a665df22a9c1d1ccbdb1f911fa2d",
+ "base_sha": "3fdb05d6d579e00fea6492eb15f444b66b60e414",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:f8facb6a-be6c-481b-9339-1ff77e9577f7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T4:243c7c23df77",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "27d97ee7387b00985eb3311d2ed7bbf937a5d1a3559f8b42223d53683d33bfc3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3235963133/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 3fdb05d6d579e00fea6492eb15f444b66b60e414..243c7c23df77a665df22a9c1d1ccbdb1f911fa2d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a71b16360d63512905b5b8981f3956f7e14900af2ace7eba5128aff78deb3c2f",
+   "output_tail": " apps/desktop/internal/streaming/store_test.go      | 130 ++++\n docs/modules/desktop/moonlight.md                  |  37 +-\n docs/modules/desktop/overview.md                   |   2 +\n docs/modules/desktop/quality.md                    |   3 +\n docs/modules/desktop/streaming.md                  | 177 +++++\n test_cases/desktop/unit/moonlight_test_cases.md    |   7 +\n test_cases/desktop/unit/streaming_test_cases.md    |  53 ++\n 24 files changed, 4128 insertions(+), 33 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b8d84a9119015d8955ecbc9b55ec2ca5252eb1853844cdc2b11adf5ba97687d9",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-917398384/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "97a2efafa3d709ec9cccbdf25735f43b22aae8543d412ede9136f1b457d0cb1a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2378616190/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows go vet ./apps/desktop/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -count=1 -v -run TestGetControllerCapabilityOnRealMacOS ./internal/capability/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "364a19214f070dc4e9fba41fa309444d6f25a654984c7afe63d7422abea19f02",
+   "output_tail": "        \tTest:       \tTestProbeRestreamAfterNaturalExit\n--- FAIL: TestProbeRestreamAfterNaturalExit (0.00s)\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t0.525s\nFAIL\n\n\nstreaming exit 1 connector exit 1"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 486,
+   "description": "SwitchDisplay 在有活动会话时切换到 virtual-privacy，会跳过 SwitchPeerDisplay（isVirtual 分支），但随后的 applyDisplayToSession（第 516、523-569 行，修复提交 243c7c2 新增）仍把会话的 DisplayID/IsPrivacyMode 改成虚拟显示器，并按控制端分辨率重新串流。被控端没有切换到虚拟显示器，物理屏仍在串流，Moonlight 却收到虚拟显示器的分辨率、帧率和码率；会话状态记为防窥模式，quality.json 也记住 virtual-privacy。方案要求有会话时经 SwitchPeerDisplay 切换后再按新显示器重算。这里既没切换也没拒绝，会话参数和被控端实际状态对不上。",
+   "evidence": "verify_probe/test_probe_verify.py -> TestProbeSwitchToVirtualDuringSession：会话为 hd@display-1，SwitchDisplay{displayId:virtual-privacy} 返回 nil，输出 'SwitchPeerDisplay calls=0 restream selections=[{Preset:hd Resolution:{Width:3024 Height:1964} FPS:120 BitrateMbps:84 ...}]'（3024x1964 是假控制端屏幕尺寸，不是任何被控端显示器）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 381,
+   "description": "Moonlight 自然退出后 Wait 会调用 end() 结束服务端会话，但不设置 isStopped。之后再调用 Restream（中继降档、RestorePreset、切换显示器重算都会调）仍会启动新的 Moonlight 进程，连到已经结束的会话上，进程也没人等待、没人停止。desklink-connect 里 RelayMonitor 与 Wait 并发运行，Watch 要等函数返回、defer 取消后才退出，所以存在竞态窗口；SessionRegistry 的登记要到 Watch 的 ctx 取消才删除，后续接入界面后这个窗口会更大。修复：Wait 在走到 end() 前把 isStopped 置为 true（持 stateMutex）。",
+   "evidence": "TestProbeRestreamAfterNaturalExit：oldHandle.exit() 后 Wait 返回且 EndConnection 调用 1 次，再 Restream 得到 'err=<nil> streamCalls=2 endCalls=1'，即会话结束后又启动了第二个 Moonlight 进程"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 442,
+   "description": "SaveQualitySelection 用请求里的 DisplayID 整体覆盖设备记录。界面不传 displayId 时，会把之前 SwitchDisplay 记住的显示器清空。GetQualityOptions 把空 displayId 当作沿用已记住的显示器，两个接口对空值的处理不一致；重启后选中显示器会退回主屏。",
+   "evidence": "TestProbeSaveWithoutDisplayKeepsRemembered：SwitchDisplay display-2 后 SaveQualitySelection{preset:hd} 不带 displayId，store displayId 变成 \"\"，重新打开 store 后 GetQualityOptions 的 selectedDisplayId=display-1（期望 display-2）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 586,
+   "description": "已保存的 displayId=virtual-privacy 会覆盖请求里显式的 isPrivacyMode=false。updateDeviceState 读到保存的 virtual-privacy 后，ResolveWithHost（第 226 行）强制按防窥计算，用户关闭防窥后仍显示虚拟显示器。",
+   "evidence": "TestProbeStoredVirtualOverridesPrivacyFalse：输出 'isPrivacyMode=false but isVirtualDisplay=true selectedDisplayId=virtual-privacy'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/relay.go",
+   "line": 216,
+   "description": "会话已降档时，经历中继→直连（不升档）→中继后会再次 Restream。前后两次的流畅档参数完全一样，Moonlight 白白重启一次，画面中断。可以在 downgrade 中判断 state.IsDowngraded 且结果与当前选择相同时跳过 Restream。",
+   "evidence": "TestProbeRelayReentryRestreamCount：'restream count=2'，两次 selection 都是 {smooth 1920x1080 60 10 auto}"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/moonlight.md",
+   "line": 96,
+   "description": "方案要求查实 moonlight-qt commandlineparser 中 --video-codec 的取值写法和 --hdr/--no-hdr 写法，文档只说明'本次实现环境无法联网重新核对'，沿用 quality.md 的结论。docs/notes.md T3 只记录了 --resolution/--fps/--bitrate 的依据。这两项依据缺失，属于未确认；本次验证环境的联网请求也被拒绝，无法补查。",
+   "evidence": "docs/notes.md:48 只列出 --resolution、--fps、--bitrate；moonlight.md:96 原文写明未核对；curl 读取 commandlineparser.cpp 被拒绝"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/capability/decoder_windows.go",
+   "line": 20,
+   "description": "按方案只用 MFT_ENUM_FLAG_HARDWARE 枚举解码器。很多 GPU 的硬件解码走 DXVA，挂在微软的软件解码 MFT 下，不一定注册为硬件解码 MFT，所以 Windows 控制端可能枚举不到 HEVC/AV1，回退为仅 H.264。没有 Windows 真机实测（文档已注明），存在把可用编码格式误判为不可选的风险。",
+   "evidence": "streaming.md 调研依据写明'本机无 Windows，仅用 GOOS=windows go vet 验证可编译'；GOOS=windows go vet ./apps/desktop/... 退出码 0"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/relay_test.go",
+   "line": 123,
+   "description": "注释写的是'hdSelection 返回高清档画质'，下面紧跟的却是 smoothSelection；hdSelection（第 134 行）上方没有注释。注释与被说明的对象不对应。",
+   "evidence": "relay_test.go:123-134 源码"
+  }
+ ],
+ "created_at": "2026-12-07T12:29:37Z"
+}
