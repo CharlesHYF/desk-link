@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "b5c8f0d9b3f02d679ece23d88b14ff3e93af7577",
+ "base_sha": "2e04124cd2c4e8f00d1f36144bb2a18ff4878d46",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:7f17c67f-d4a7-42a3-aadc-a363ac9cd7ce",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:T1:b5c8f0d9b3f0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "370ad98923ca46297e750efebd0b4b2031a2e3618462652cef263822fe5ab8a9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2829894948/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2e04124cd2c4e8f00d1f36144bb2a18ff4878d46..b5c8f0d9b3f02d679ece23d88b14ff3e93af7577",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "da9a055f1eb47637aee31536ff64c96537917b60c9258900939400d13b218660",
+   "output_tail": " docs/modules/desktop/quality.md                    |  92 ++++++\n docs/modules/proto/host-info.md                    |   3 +-\n packages/proto/desklink/v1/host_info.proto         |   4 +-\n .../v1/desklinkv1connect/host_info.connect.go      |   2 +-\n packages/proto/gen/go/desklink/v1/host_info.pb.go  |  20 +-\n packages/proto/gen/ts/desklink/v1/host_info_pb.ts  |  11 +-\n test_cases/desktop/unit/quality_test_cases.md      |  33 +++\n 18 files changed, 2108 insertions(+), 10 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ccc84791ad24b5c3a355add5407d9402f9183eb373fb151863b4af08bf6d7d29",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2508999689/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make proto-check",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61f4f247d4ff0456efb96814ef49cfe3cc42610e8e0adc3ccc3d905c9861ab77",
+   "output_tail": "cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\ngit diff --exit-code -- packages/proto/gen"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9cfe00fc1e24042aaadc764d1f2e646cfffc060ecef3719a4a5711f078e28425",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2897715363/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test -count=1 ./apps/desktop/internal/quality/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5ff32b5071ac9fff46ca721c78246023a354ce4cbbae07215c6560194d7b9c75",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/quality\t0.526s"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "41f7f845a97851dedddeb1307c6476ef71863e11f5f9bffe3c0b3eb22eb7218d",
+   "output_tail": "    zz_probe_verify_test.go:111: PROBE 1200 preset=均衡 · 1728×1080 · 60 fps · 18 Mbps\n    zz_probe_verify_test.go:111: PROBE 1200 preset=流畅 · 1152×720 · 60 fps · 9 Mbps\n--- PASS: TestProbe1080p144Presets (0.00s)\n=== RUN   TestProbeRelayWithMissingDisplay\n    zz_probe_verify_test.go:120: PROBE relay selection={Preset:smooth Resolution:{Width:1920 Height:1080} FPS:60 BitrateMbps:10 Codec:auto IsHDR:false} adjustments=[所选显示器已断开，已切换到 主屏] high=false rec=20\n--- PASS: TestProbeRelayWithMissingDisplay (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/quality\t0.490s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/resolution.go",
+   "line": 127,
+   "description": "When an encoder limit reports max_fps=0, the code does not fall back to 60. getEncodeMaxFPS returns 0, so 60 to 144 fps are greyed out with the reason \"被控端编码器在 1920×1080 下最高 0 fps\" and all three presets drop to 30 fps. The spec says other abnormal inputs (\"刷新率为 0 等\") fall back to 60 Hz. The existing TestFrameRateAlwaysAllowsThirty only checks that 30 fps stays selectable, so it does not catch this. Suggested fix: treat max_fps=0 as 60 (fallbackEncodeFPS) in buildEncoderCapability, and add a test case.",
+   "evidence": "python3 -I verify_probe/test_probe_verify.py -> TestProbeEncoderMaxFPSZero: fps=60 disabled=true reason=\"被控端编码器在 1920×1080 下最高 0 fps\"; preset=高清 · 1920×1080 · 30 fps · 10 Mbps"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/preset.go",
+   "line": 25,
+   "description": "The 0.6 discount only applies to Balanced when Balanced and HD share a resolution. When Smooth also has no lower candidate and lands on the same resolution, its bitrate is not discounted, so Smooth ends up higher than Balanced. Example: native 1280×720 gives HD 10, Balanced 6, Smooth 10. Native below 720p, or every resolution greyed out, gives Balanced 3 and Smooth 5. This follows the spec literally, but the Smooth tier then has a higher bitrate than Balanced, which is not what users expect. Separately, 5K native gives HD 5120×2880 and Balanced 3840×2160 the same bitrate (both 80), because the resolution factor is capped at the 4K endpoint. Suggest recording this under 设计取舍 in quality.md, or capping Smooth at no more than Balanced.",
+   "evidence": "TestProbeAllResolutionsDisabled: 均衡 · 1280×720 · 30 fps · 3 Mbps / 流畅 · 1280×720 · 30 fps · 5 Mbps; TestProbe1080p144Presets: 5k 高清 80 Mbps, 均衡 80 Mbps"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/resolution.go",
+   "line": 205,
+   "description": "Frame-rate limits compare the reported refresh rate strictly. A 59.94 Hz display reported as 59 (a common Windows dmDisplayFrequency value) greys out 60 fps, and all presets fall to 30 fps. The spec does not cover this tolerance, but it is a real-world risk. Suggest either making host-service report 60 or allowing a 1 Hz tolerance here, and recording the decision in docs.",
+   "evidence": "TestProbeRefresh59: 高清 · 1920×1080 · 30 fps · 10 Mbps, 均衡 30 fps, 流畅 30 fps"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/resolution.go",
+   "line": 225,
+   "description": "When every resolution is greyed out by the encoder limit, listSelectableResolutions falls back to the lowest candidate, which is itself greyed out. The presets and the effective selection then use a resolution the encoder cannot encode (above 640×360), and the frame-rate reason reads \"最高 0 fps\". The spec does not cover this case, and the doc does not mention it.",
+   "evidence": "TestProbeAllResolutionsDisabled: 4 resolutions all disabled, preset 高清 1280×720, fps=60 reason=\"被控端编码器在 1280×720 下最高 0 fps\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/selection.go",
+   "line": 163,
+   "description": "A negative custom bitrate (such as -5) is treated as unset. It is silently replaced with the recommended value and no Adjustments entry is added. The spec says to clamp to 1–150 and report the change, and the doc only describes this behaviour for unset values. Suggest applying it only when the value is 0, and clamping negative values to 1 with an Adjustments note.",
+   "evidence": "TestProbeNegativeBitrate: in=-5 out=20 adjustments=[]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/selection.go",
+   "line": 149,
+   "description": "A custom selection with codec H.264 and HDR on passes through unchanged, and BuildMoonlightArgs outputs --video-codec H.264 --hdr. H.264 has no 10-bit HDR path, so this combination will not give HDR in Moonlight. quality.md 设计取舍 already records this as \"本包不校验\". Suggest asking T6 or the product owner to confirm whether HDR should be turned off here.",
+   "evidence": "TestProbeCustomH264WithHDR: args=[--resolution 1920x1080 --fps 60 --bitrate 20000 --video-codec H.264 --hdr], adjustments=[]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/bitrate.go",
+   "line": 69,
+   "description": "getFrameRateFactor uses PresetMaxFPS (the 60 fps preset cap) and minimumFPS (the always-selectable 30 fps) as the 60 and 30 constants in the moonlight-qt formula. These are different concepts. If someone tunes the preset cap later, the bitrate formula changes with it. Suggest separate formula constants.",
+   "evidence": "bitrate.go:69-74 return math.Sqrt(float64(fps)/PresetMaxFPS) * PresetMaxFPS / minimumFPS"
+  }
+ ],
+ "created_at": "2026-12-07T01:05:44Z"
+}
