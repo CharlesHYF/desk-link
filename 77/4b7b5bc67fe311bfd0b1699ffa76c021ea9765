@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C2",
+ "verified_sha": "774b7b5bc67fe311bfd0b1699ffa76c021ea9765",
+ "base_sha": "17b435cf332adcbdb4704504bcaf85bf56660e26",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:60262439-f4e3-4b5e-be73-629030bb8476",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-windows-vm:C2:774b7b5bc67f",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e4ae1a7364879d1971e3e01adb59355ce1bcd887b375baeebf665215d0a4ca71",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1090054316/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3d6fec3669c8a179b2d7137cef6e6214d728459fa0e9ca05e1a81a6dc652d34e",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3872343933/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8c6fdbdd529c532c5d9d218bafae644518dce4c7f2687320fae1509bb60d7da9",
+   "output_tail": "test_missing_decision_is_detected (verify_probe.test_probe_verify.ProbeCiworkflowTests.test_missing_decision_is_detected) ... ok\ntest_network_service_doc_removed_is_detected (verify_probe.test_probe_verify.ProbeCiworkflowTests.test_network_service_doc_removed_is_detected) ... ok\ntest_wrong_decision_number_is_detected (verify_probe.test_probe_verify.ProbeCiworkflowTests.test_wrong_decision_number_is_detected) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 19.498s\n\nOK"
+  },
+  {
+   "cmd": "git diff --check 17b435c 774b7b5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/ciworkflow_test_cases.md",
+   "line": 19,
+   "description": "decision_record_test.go 新增的两个测试（TestDecisionsRecordsSelfHostedRunnerDecision、TestModuleDocCitesExistingDecision）在用例文档里没有对应编号，用例文档只补了 CIWF-010/011。",
+   "evidence": "git diff 17b435c..774b7b5 -- test_cases/ 只新增 CIWF-010、CIWF-011 两行；packages/core/ciworkflow/decision_record_test.go:36 和 :47 定义了另外两个测试函数"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/verify_workflow_test.go",
+   "line": 128,
+   "description": "TestElevationFailureMessageMatchesModuleDoc 把同一段文案分别写死在两处断言里，并没有从 build job 提取 [NG] 文案再到文档里查。只要两边同时改了措辞，测试也会失败，所以检测力度偏弱。",
+   "evidence": "verify_workflow_test.go:134-135 两次 assert.Contains 用的是同一个字面量 \"runner 进程未以管理员或 SYSTEM 身份运行\""
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 1,
+   "description": "本子任务分成 3 个提交交付（6d2b4a0、3e0b7ab、774b7b5），不符合 AGENTS.md 8.1 \"一个任务交付时整理为一个 commit\"；合并前应压成一个提交。",
+   "evidence": "git log 17b435c..774b7b5 列出 3 个提交，都没有 AI 联合署名"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/ciworkflow.md",
+   "line": 56,
+   "description": "independent-verification 失败的原因是 PR 头提交缺少 refs/notes 证据，这只能由编排方写入证据后重跑，代码改不了。文档已写明处理方式。PR 中 ci 失败的根因（runner 以 NETWORK SERVICE 运行）只来自提交信息，本机无法复现远端自托管 runner，属于未确认。",
+   "evidence": "提交 6d2b4a0 的说明写明负责人已改 runner 账户；.github/scripts/check_verification.py 的 check_pr 在 read_note(head) 为 None 时报 \"缺少 PR 级独立验证证据\""
+  }
+ ],
+ "created_at": "2026-12-07T12:19:26Z"
+}
