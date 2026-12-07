@@ -36,12 +36,14 @@ describe("connectByCode", () => {
 			address: "192.168.1.41",
 			method: "code",
 			credential: "123456",
+			peerFingerprint: "",
 		});
 
 		expect(fakeSource.connectByCode).toHaveBeenCalledWith({
 			address: "192.168.1.41",
 			method: "code",
 			credential: "123456",
+			peerFingerprint: "",
 		});
 		expect(deskStatus.connect.status).toBe("running");
 		expect(deskStatus.connect.deviceId).toBe("192.168.1.41");
@@ -53,6 +55,7 @@ describe("connectByCode", () => {
 			address: "192.168.1.41",
 			method: "password",
 			credential: "secret-pass1",
+			peerFingerprint: "",
 		});
 
 		expect(codePeerState.device?.id).toBe("192.168.1.41");
@@ -66,6 +69,7 @@ describe("connectByCode", () => {
 			address: "192.168.1.41",
 			method: "code",
 			credential: "123456",
+			peerFingerprint: "",
 		});
 
 		expect(deskStatus.connect.status).toBe("failed");
@@ -77,6 +81,7 @@ describe("connectByCode", () => {
 			address: "192.168.1.41",
 			method: "code",
 			credential: "123456",
+			peerFingerprint: "",
 		});
 		await retryConnect();
 

@@ -36,19 +36,32 @@ func (service *Service) WithConnectCodes(codes ConnectCodeController) *Service {
 	return service
 }
 
+// WithCertificateFingerprint 接入局域网接口证书指纹的读取函数，未接入时 GetConnectCodeInfo 返回空指纹。
+func (service *Service) WithCertificateFingerprint(getFingerprint func() string) *Service {
+	service.getCertificateFingerprint = getFingerprint
+
+	return service
+}
+
 func (service *Service) GetConnectCodeInfo(_ context.Context, _ *connect.Request[desklinkv1.GetConnectCodeInfoRequest]) (*connect.Response[desklinkv1.GetConnectCodeInfoResponse], error) {
 	if service.codes == nil {
 		return nil, newConnectCodeUnimplemented()
 	}
 
 	info := service.codes.GetInfo()
+	certificateFingerprint := ""
+
+	if service.getCertificateFingerprint != nil {
+		certificateFingerprint = service.getCertificateFingerprint()
+	}
 
 	return connect.NewResponse(&desklinkv1.GetConnectCodeInfoResponse{
-		TemporaryCode:     info.TemporaryCode,
-		HasFixedPassword:  info.HasFixedPassword,
-		IsConfirmRequired: info.IsConfirmRequired,
-		IsSuspended:       info.IsSuspended,
-		LanIps:            listLanIPs(),
+		TemporaryCode:          info.TemporaryCode,
+		HasFixedPassword:       info.HasFixedPassword,
+		IsConfirmRequired:      info.IsConfirmRequired,
+		IsSuspended:            info.IsSuspended,
+		LanIps:                 listLanIPs(),
+		CertificateFingerprint: certificateFingerprint,
 	}), nil
 }
 

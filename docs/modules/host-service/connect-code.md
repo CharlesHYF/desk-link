@@ -91,9 +91,9 @@
 ## 界面
 | 位置 | 行为 |
 | --- | --- |
-| 首页本机卡片 | 显示局域网 IP（双栈网络下优先私网 IPv4，排除 Tailscale 地址，复制的也是这个地址）、临时码、刷新按钮；固定密码弹窗保存或清除，失败原因显示在密码框下；连接码被暂停时显示"恢复连接" |
+| 首页本机卡片 | 显示局域网 IP（双栈网络下优先私网 IPv4，排除 Tailscale 地址，复制的也是这个地址）、临时码、刷新按钮、局域网接口证书指纹（每 4 位一组，供控制端核对）；固定密码弹窗保存或清除，失败原因显示在密码框下；连接码被暂停时显示"恢复连接" |
 | 设置 被控 | "临时连接码连接需要本机确认"开关；固定密码已设置时可清除 |
-| 连接码页 | 输入对方 IPv4 或 IPv6 地址（格式错误提示"请输入正确的 IP 地址"）与 6 位临时码或固定密码，提交调用 `connectByCode`；失败显示被控端文案，成功进入串流页；5 次输错、锁定、被拒绝与确认超时的文案都来自被控端 |
+| 连接码页 | 输入对方 IPv4 或 IPv6 地址（格式错误提示"请输入正确的 IP 地址"）与 6 位临时码或固定密码，提交调用 `connectByCode`；失败显示被控端文案，成功进入串流页；对方证书指纹没有核对过时暂停并显示对端指纹，用户与对方首页的指纹一致后点"指纹一致，继续连接"才带着该指纹重发，不一致点"不一致，取消"；5 次输错、锁定、被拒绝与确认超时的文案都来自被控端 |
 | 窗口外壳 | 订阅 `WatchConnectRequests`，状态变化事件到达后刷新本机卡片的临时码与暂停提示；`ConnectRequestDialog` 弹出"{IP} 正在请求控制这台电脑"，允许或拒绝，显示剩余秒数；订阅失败或流断开后按 1 秒起、最长 10 秒的退避间隔自动重连，断开时清除旧弹窗并重读状态 |
 
 ## 异常与错误码
@@ -102,8 +102,8 @@
 ## 已知边界
 1. 局域网接口与 Sunshine 转发监听在本机全部网卡上，没有按网卡或网段限制；局域网接口（47980）与 Sunshine 转发端口都随被控开关与登录状态起停；路由器或公司网络后面的电脑只能被同一局域网或有公网 IP 的控制端连到，其余情况需要双方登录同一 Tailscale 账号。
 2. 本机页只显示局域网 IP，不显示 tailnet IP 以外的公网 IP 检测结果；公网 IP 需要访问外部服务，需产品确认是否允许后再做。
-3. 局域网接口的证书是自签名的，首次连接某个 IP 时没有带外校验（首次使用信任），路径上主动篡改的中间人仍可在首次连接时冒充被控端；控制端指纹只保存在进程内，被控端证书重新生成后已运行的控制端需重启才能再连。是否显示并核对证书指纹、是否限制固定密码只能经 tailnet 使用，待项目负责人确认（见 docs/decisions.md 第 27 条）。
+3. 局域网接口的证书是自签名的，信任靠用户带外核对：被控端首页显示证书 SHA-256 指纹，控制端首次连接某个 IP 时握手被拒绝并显示对端指纹，用户核对一致后才带着指纹重发请求，凭据在核对前不会发出；核对过的指纹按 IP 持久化，证书变化时需重新核对。用户不核对直接点继续时，仍会信任对端出示的证书。是否进一步限制固定密码只能经 tailnet 使用，待项目负责人确认（见 docs/decisions.md 第 27 条）。
 4. 全局暂停与来源锁定只保存在内存，服务重启后清零；固定密码与确认开关持久化。
 
 ## 测试
-测试代码在 `apps/host-service/internal/connectcode/`（`manager_test.go`、`remote_flow_test.go`）、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/desktop/internal/localproxy/proxy_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/daemon/lanapi_test.go`、`apps/host-service/internal/daemon/lancert_test.go`、`apps/host-service/internal/connection/remote_client_tls_test.go`、`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`、`packages/core/ports/host_forward_test.go`、`apps/desktop/frontend/tests/`（`services/local.test.ts`、`services/desk.test.ts`、`store/connectCode.test.ts`、`store/connectByCode.test.ts`、`views/connectCode.test.ts`），用例清单见 `test_cases/host-service/unit/connect_code_test_cases.md`。
+测试代码在 `apps/host-service/internal/connectcode/`（`manager_test.go`、`remote_flow_test.go`）、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/desktop/internal/localproxy/proxy_test.go`、`apps/host-service/internal/connection/direct_test.go`、`apps/host-service/internal/daemon/lanapi_test.go`、`apps/host-service/internal/daemon/lancert_test.go`、`apps/host-service/internal/connection/remote_client_tls_test.go`、`apps/host-service/internal/connection/direct_fingerprint_test.go`、`apps/host-service/internal/daemon/hoststream_policy_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`、`packages/core/ports/host_forward_test.go`、`apps/desktop/frontend/tests/`（`services/local.test.ts`、`services/desk.test.ts`、`store/connectCode.test.ts`、`store/connectByCode.test.ts`、`views/connectCode.test.ts`），用例清单见 `test_cases/host-service/unit/connect_code_test_cases.md`。

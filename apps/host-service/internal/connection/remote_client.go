@@ -7,15 +7,19 @@ package connection
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -27,66 +31,111 @@ import (
 // remoteIdleConnTimeout 是复用的空闲连接保留时间。
 const remoteIdleConnTimeout = 90 * time.Second
 
-// ErrDirectCertificateChanged 表示直连对端出示的证书与本次运行里首次连接时不同，可能遭遇中间人。
-var ErrDirectCertificateChanged = errors.New("对方证书与首次连接时不同，可能被中间人劫持，已拒绝发送凭据；确认网络可信后重启 DeskLink 再试")
+// ErrDirectCertificateUnverified 表示直连对端的证书指纹没有经用户核对，凭据尚未发出。
+var ErrDirectCertificateUnverified = errors.New("尚未核对对方电脑的证书指纹，凭据没有发送")
 
-// directPeerClient 是单个直连对端的 HTTP 客户端，首次握手时固定对端证书指纹。
-type directPeerClient struct {
-	httpClient *http.Client
-	transport  *http.Transport
+// ErrDirectCertificateMismatch 表示直连对端出示的证书与用户核对过的指纹不一致，可能被中间人劫持。
+var ErrDirectCertificateMismatch = errors.New("对方出示的证书与已核对的指纹不一致，可能被中间人劫持，凭据没有发送")
 
-	mutex       sync.Mutex
-	fingerprint [sha256.Size]byte
-	isPinned    bool
+// DirectCertificateError 是直连对端证书校验失败的结果，携带对端实际出示的证书指纹供界面核对。
+type DirectCertificateError struct {
+	// Cause 取 ErrDirectCertificateUnverified 或 ErrDirectCertificateMismatch。
+	Cause error
+	// Fingerprint 是对端实际出示证书的 SHA-256 指纹，大写十六进制。
+	Fingerprint string
 }
 
-// newDirectPeerClient 创建直连对端的 HTTPS 客户端，对端自签名证书不走系统信任链，改为首次使用时固定指纹。
-func newDirectPeerClient(directDialer *net.Dialer) *directPeerClient {
-	peerClient := &directPeerClient{}
-	peerClient.transport = &http.Transport{
+// Error 返回失败文案。
+func (certificateError *DirectCertificateError) Error() string {
+	return certificateError.Cause.Error()
+}
+
+// Unwrap 返回失败类别，供 errors.Is 判断。
+func (certificateError *DirectCertificateError) Unwrap() error {
+	return certificateError.Cause
+}
+
+// normalizeFingerprint 去掉分隔符与空白并转为大写，便于比较用户核对过的指纹。
+func normalizeFingerprint(fingerprint string) string {
+	var builder strings.Builder
+
+	for _, character := range fingerprint {
+		if character == ':' || character == '-' || unicode.IsSpace(character) {
+			continue
+		}
+
+		builder.WriteRune(unicode.ToUpper(character))
+	}
+
+	return builder.String()
+}
+
+// isValidFingerprint 判断规范化后的指纹是否为 SHA-256 的 64 位十六进制。
+func isValidFingerprint(normalized string) bool {
+	if len(normalized) != sha256.Size*2 {
+		return false
+	}
+
+	_, err := hex.DecodeString(normalized)
+
+	return err == nil
+}
+
+// newDirectHTTPClient 创建直连对端的 HTTPS 客户端，对端自签名证书不走系统信任链，只接受指纹等于 expectedFingerprint 的证书。
+// expectedFingerprint 为空时握手一律失败并返回对端指纹，保证凭据在用户核对前不会发出。
+func newDirectHTTPClient(directDialer *net.Dialer, expectedFingerprint string) (*http.Client, *http.Transport) {
+	transport := &http.Transport{
 		DialContext: directDialer.DialContext,
 		TLSClientConfig: &tls.Config{
 			MinVersion: tls.VersionTLS13,
-			// 被控端使用自签名证书，信任关系由 verifyPinnedCertificate 的指纹固定承担。
-			InsecureSkipVerify:    true,
-			VerifyPeerCertificate: peerClient.verifyPinnedCertificate,
+			// 被控端使用自签名证书，信任关系由 VerifyPeerCertificate 的指纹比对承担。
+			InsecureSkipVerify: true,
+			VerifyPeerCertificate: func(rawCertificates [][]byte, _ [][]*x509.Certificate) error {
+				return verifyPeerFingerprint(rawCertificates, expectedFingerprint)
+			},
 		},
 		ForceAttemptHTTP2: true,
 		IdleConnTimeout:   remoteIdleConnTimeout,
 	}
-	peerClient.httpClient = &http.Client{Transport: peerClient.transport}
 
-	return peerClient
+	return &http.Client{Transport: transport}, transport
 }
 
-// verifyPinnedCertificate 首次握手记录对端证书指纹，之后的握手指纹不同时拒绝连接。
-func (peerClient *directPeerClient) verifyPinnedCertificate(rawCertificates [][]byte, _ [][]*x509.Certificate) error {
+// verifyPeerFingerprint 比对对端证书指纹与用户核对过的指纹，不一致或尚未核对时返回带实际指纹的 DirectCertificateError。
+func verifyPeerFingerprint(rawCertificates [][]byte, expectedFingerprint string) error {
 	if len(rawCertificates) == 0 {
-		return ErrDirectCertificateChanged
+		return &DirectCertificateError{Cause: ErrDirectCertificateUnverified}
 	}
 
-	fingerprint := sha256.Sum256(rawCertificates[0])
+	sum := sha256.Sum256(rawCertificates[0])
+	actualFingerprint := strings.ToUpper(hex.EncodeToString(sum[:]))
 
-	peerClient.mutex.Lock()
-	defer peerClient.mutex.Unlock()
-
-	if !peerClient.isPinned {
-		peerClient.fingerprint = fingerprint
-		peerClient.isPinned = true
-
-		return nil
+	if expectedFingerprint == "" {
+		return &DirectCertificateError{Cause: ErrDirectCertificateUnverified, Fingerprint: actualFingerprint}
 	}
 
-	if peerClient.fingerprint != fingerprint {
-		return ErrDirectCertificateChanged
+	if subtle.ConstantTimeCompare([]byte(expectedFingerprint), []byte(actualFingerprint)) != 1 {
+		return &DirectCertificateError{Cause: ErrDirectCertificateMismatch, Fingerprint: actualFingerprint}
 	}
 
 	return nil
 }
 
+// directClientKey 标识一个直连客户端，指纹不同的客户端互不复用连接。
+type directClientKey struct {
+	peer        netip.Addr
+	fingerprint string
+}
+
+// directClientEntry 是缓存的直连 HTTP 客户端及其传输层。
+type directClientEntry struct {
+	httpClient *http.Client
+	transport  *http.Transport
+}
+
 // newDefaultSessionClient 创建访问对端 SessionService 的客户端工厂，并返回释放空闲连接的函数。
-// tailnet 地址经 peers.Dial 走明文 HTTP（链路已由 WireGuard 加密），其余地址一律走 HTTPS 并固定对端证书。
-func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer netip.Addr) desklinkv1connect.SessionServiceClient, func()) {
+// tailnet 地址经 peers.Dial 走明文 HTTP（链路已由 WireGuard 加密），其余地址一律走 HTTPS，只信任指纹等于 fingerprint 的证书。
+func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient, func()) {
 	directDialer := &net.Dialer{}
 	tailnetTransport := &http.Transport{
 		DialContext: func(ctx context.Context, network string, address string) (net.Conn, error) {
@@ -98,27 +147,30 @@ func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer net
 
 	var mutex sync.Mutex
 
-	directClients := make(map[netip.Addr]*directPeerClient)
+	directClients := make(map[directClientKey]directClientEntry)
 	remotePortText := strconv.Itoa(remotePort)
 
-	newClient := func(peer netip.Addr) desklinkv1connect.SessionServiceClient {
+	newClient := func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient {
 		address := net.JoinHostPort(peer.String(), remotePortText)
 
 		if isTailnetAddress(address) {
 			return desklinkv1connect.NewSessionServiceClient(tailnetClient, "http://"+address)
 		}
 
+		key := directClientKey{peer: peer, fingerprint: normalizeFingerprint(fingerprint)}
+
 		mutex.Lock()
 		defer mutex.Unlock()
 
-		peerClient, hasClient := directClients[peer]
+		entry, hasEntry := directClients[key]
 
-		if !hasClient {
-			peerClient = newDirectPeerClient(directDialer)
-			directClients[peer] = peerClient
+		if !hasEntry {
+			httpClient, transport := newDirectHTTPClient(directDialer, key.fingerprint)
+			entry = directClientEntry{httpClient: httpClient, transport: transport}
+			directClients[key] = entry
 		}
 
-		return desklinkv1connect.NewSessionServiceClient(peerClient.httpClient, "https://"+address)
+		return desklinkv1connect.NewSessionServiceClient(entry.httpClient, "https://"+address)
 	}
 
 	closeIdle := func() {
@@ -127,8 +179,8 @@ func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer net
 		mutex.Lock()
 		defer mutex.Unlock()
 
-		for _, peerClient := range directClients {
-			peerClient.transport.CloseIdleConnections()
+		for _, entry := range directClients {
+			entry.transport.CloseIdleConnections()
 		}
 	}
 

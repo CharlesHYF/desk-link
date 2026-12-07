@@ -53,6 +53,7 @@ export const deskData = reactive<DeskSnapshot>({
 		tailnetIp: "",
 		connectCode: "",
 		hasFixedPassword: false,
+		certificateFingerprint: "",
 	},
 	devices: [],
 	connectionRecords: [],
@@ -78,6 +79,7 @@ export interface DeskConnectStatus {
 	status: "idle" | "running" | "failed" | "success";
 	reason: string;
 	message: string;
+	peerCertificateFingerprint: string;
 }
 
 export interface DeskStatus {
@@ -121,6 +123,7 @@ export const deskStatus = reactive<DeskStatus>({
 		status: "idle",
 		reason: "",
 		message: "",
+		peerCertificateFingerprint: "",
 	},
 	sessionEnded: {
 		nonce: 0,
@@ -304,6 +307,7 @@ function handleConnectFinished(payload: ConnectFinishedRespVO): void {
 	deskStatus.connect.stage = payload.stage;
 	deskStatus.connect.reason = payload.reason;
 	deskStatus.connect.message = payload.message;
+	deskStatus.connect.peerCertificateFingerprint = payload.peerCertificateFingerprint ?? "";
 
 	if (payload.isSuccess) {
 		deskStatus.connect.status = "success";
@@ -375,6 +379,7 @@ async function loadInitialConnectCodeInfo(): Promise<void> {
 		prototypeState.connectCode = "";
 		prototypeState.hasFixedPassword = false;
 		deskData.localMachine.lanIp = "";
+		deskData.localMachine.certificateFingerprint = "";
 	}
 }
 
@@ -556,6 +561,7 @@ export async function connectDevice(deviceId: string): Promise<void> {
 	deskStatus.connect.status = "running";
 	deskStatus.connect.reason = "";
 	deskStatus.connect.message = "";
+	deskStatus.connect.peerCertificateFingerprint = "";
 
 	try {
 		await deskDataSource.connectDevice({
@@ -582,6 +588,7 @@ export async function connectByCode(request: ConnectByCodeReqVO): Promise<void> 
 	deskStatus.connect.status = "running";
 	deskStatus.connect.reason = "";
 	deskStatus.connect.message = "";
+	deskStatus.connect.peerCertificateFingerprint = "";
 
 	try {
 		await deskDataSource.connectByCode(request);
@@ -728,6 +735,7 @@ function applyConnectCodeInfo(info: ConnectCodeInfo): void {
 	prototypeState.isConfirmRequired = info.isConfirmRequired;
 	prototypeState.isConnectCodeSuspended = info.isSuspended;
 	deskData.localMachine.lanIp = info.lanIps[0] ?? "";
+	deskData.localMachine.certificateFingerprint = info.certificateFingerprint;
 }
 
 /**

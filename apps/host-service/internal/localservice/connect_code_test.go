@@ -93,6 +93,27 @@ func TestConnectCodeInfoRefreshAndSettings(t *testing.T) {
 	assert.False(t, info.Msg.GetHasFixedPassword())
 }
 
+func TestConnectCodeInfoReportsCertificateFingerprint(t *testing.T) {
+	service := New(&fakeNode{}, hostinfo.NewProvider("work-mac"), session.NewManager(), nil)
+	service.WithConnectCodes(newRealManager(t, 0))
+	service.WithCertificateFingerprint(func() string {
+		return "ABCDEF"
+	})
+
+	response, err := service.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+
+	require.NoError(t, err)
+	assert.Equal(t, "ABCDEF", response.Msg.GetCertificateFingerprint())
+
+	unsetService := New(&fakeNode{}, hostinfo.NewProvider("work-mac"), session.NewManager(), nil)
+	unsetService.WithConnectCodes(newRealManager(t, 0))
+
+	response, err = unsetService.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+
+	require.NoError(t, err)
+	assert.Empty(t, response.Msg.GetCertificateFingerprint())
+}
+
 func TestSetFixedPasswordRejectsWeakPassword(t *testing.T) {
 	client := newConnectCodeClient(t, newRealManager(t, 0))
 

@@ -254,6 +254,19 @@ func (stream *hostStream) BindLANAPI(server *lanAPIServer) {
 	stream.mutex.Unlock()
 }
 
+// GetLANCertificateFingerprint 返回局域网接口证书的指纹，没有局域网接口时返回空串。
+func (stream *hostStream) GetLANCertificateFingerprint() string {
+	stream.mutex.Lock()
+	server := stream.lanAPI
+	stream.mutex.Unlock()
+
+	if server == nil {
+		return ""
+	}
+
+	return server.GetCertificateFingerprint()
+}
+
 // WatchRemoteControl 在被控开关变化时重新判定转发与局域网接口的启停，阻塞到 ctx 取消，没有绑定开关来源时直接返回。
 func (stream *hostStream) WatchRemoteControl(ctx context.Context) {
 	stream.mutex.Lock()

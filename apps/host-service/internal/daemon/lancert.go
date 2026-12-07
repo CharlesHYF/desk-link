@@ -20,6 +20,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -202,9 +203,9 @@ func finishLANCertificateTempFile(tempFile *os.File, content []byte) error {
 	return nil
 }
 
-// getCertificateFingerprint 返回证书的 SHA-256 指纹，十六进制小写。
+// getCertificateFingerprint 返回证书的 SHA-256 指纹，十六进制大写，与控制端比对的格式一致。
 func getCertificateFingerprint(certificate tls.Certificate) string {
 	sum := sha256.Sum256(certificate.Certificate[0])
 
-	return hex.EncodeToString(sum[:])
+	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }

@@ -10,15 +10,18 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -191,17 +194,29 @@ func parseServerPort(t *testing.T, server *httptest.Server) int {
 	return port
 }
 
+// getServerFingerprint 返回测试服务证书的 SHA-256 指纹，大写十六进制。
+func getServerFingerprint(server *httptest.Server) string {
+	sum := sha256.Sum256(server.TLS.Certificates[0].Certificate[0])
+
+	return strings.ToUpper(hex.EncodeToString(sum[:]))
+}
+
+// requestWithPassword 用客户端发送一次携带固定密码的会话申请。
+func requestWithPassword(client desklinkv1connect.SessionServiceClient) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
+	return client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
+		Credential: tlsTestPassword,
+	}))
+}
+
 func TestDefaultSessionClientEncryptsDirectCredential(t *testing.T) {
 	handler := &recordingSessionHandler{}
 	server, capture := startTLSSessionServer(t, "", handler)
 	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, server))
 	defer closeIdle()
 
-	client := newClient(netip.MustParseAddr("127.0.0.1"))
-	response, err := client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
-		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
-		Credential: tlsTestPassword,
-	}))
+	client := newClient(netip.MustParseAddr("127.0.0.1"), getServerFingerprint(server))
+	response, err := requestWithPassword(client)
 
 	require.NoError(t, err)
 	assert.Equal(t, tlsTestSessionToken, response.Msg.GetSessionToken())
@@ -221,32 +236,98 @@ func TestDefaultSessionClientEncryptsDirectCredential(t *testing.T) {
 	assert.False(t, capture.contains(tlsTestSessionToken), "线路上不应出现会话令牌明文")
 }
 
-func TestDefaultSessionClientRejectsChangedDirectCertificate(t *testing.T) {
-	firstServer, _ := startTLSSessionServer(t, "", &recordingSessionHandler{})
-	address := firstServer.Listener.Addr().String()
-	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, firstServer))
+func TestDefaultSessionClientAcceptsFormattedFingerprint(t *testing.T) {
+	server, _ := startTLSSessionServer(t, "", &recordingSessionHandler{})
+	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, server))
 	defer closeIdle()
 
-	client := newClient(netip.MustParseAddr("127.0.0.1"))
-	_, err := client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{Credential: tlsTestPassword}))
+	fingerprint := getServerFingerprint(server)
+	var formatted strings.Builder
 
-	require.NoError(t, err)
+	for index := 0; index < len(fingerprint); index += 2 {
+		if index > 0 {
+			formatted.WriteString(":")
+		}
 
-	firstServer.CloseClientConnections()
-	firstServer.Close()
+		formatted.WriteString(fingerprint[index : index+2])
+	}
 
-	secondHandler := &recordingSessionHandler{}
-	startTLSSessionServer(t, address, secondHandler)
+	_, err := requestWithPassword(newClient(netip.MustParseAddr("127.0.0.1"), strings.ToLower(formatted.String())))
 
-	_, err = newClient(netip.MustParseAddr("127.0.0.1")).RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{Credential: tlsTestPassword}))
+	require.NoError(t, err, "带冒号的小写指纹与大写无分隔指纹等价")
+}
 
-	require.Error(t, err, "同一对端换了证书应拒绝连接")
-	assert.ErrorIs(t, err, ErrDirectCertificateChanged)
+func TestDefaultSessionClientWithholdsCredentialUntilFingerprintVerified(t *testing.T) {
+	handler := &recordingSessionHandler{}
+	server, capture := startTLSSessionServer(t, "", handler)
+	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, server))
+	defer closeIdle()
 
-	secondHandler.mutex.Lock()
-	defer secondHandler.mutex.Unlock()
+	_, err := requestWithPassword(newClient(netip.MustParseAddr("127.0.0.1"), ""))
 
-	assert.Empty(t, secondHandler.credentials, "证书不符时不应把凭据发给对端")
+	require.Error(t, err, "没有核对指纹时不应发出凭据")
+	assert.ErrorIs(t, err, ErrDirectCertificateUnverified)
+
+	var certificateError *DirectCertificateError
+
+	require.ErrorAs(t, err, &certificateError)
+	assert.Equal(t, getServerFingerprint(server), certificateError.Fingerprint, "错误应携带对端实际指纹供界面核对")
+
+	handler.mutex.Lock()
+	defer handler.mutex.Unlock()
+
+	assert.Empty(t, handler.credentials)
+	assert.False(t, capture.contains(tlsTestPassword))
+}
+
+func TestDefaultSessionClientRejectsCertificateDifferentFromVerifiedFingerprint(t *testing.T) {
+	realServer, _ := startTLSSessionServer(t, "", &recordingSessionHandler{})
+	verifiedFingerprint := getServerFingerprint(realServer)
+	address := realServer.Listener.Addr().String()
+
+	realServer.CloseClientConnections()
+	realServer.Close()
+
+	attackerHandler := &recordingSessionHandler{}
+	attackerServer, attackerCapture := startTLSSessionServer(t, address, attackerHandler)
+
+	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, attackerServer))
+	defer closeIdle()
+
+	_, err := requestWithPassword(newClient(netip.MustParseAddr("127.0.0.1"), verifiedFingerprint))
+
+	require.Error(t, err, "对端换了证书应拒绝连接")
+	assert.ErrorIs(t, err, ErrDirectCertificateMismatch)
+
+	var certificateError *DirectCertificateError
+
+	require.ErrorAs(t, err, &certificateError)
+	assert.Equal(t, getServerFingerprint(attackerServer), certificateError.Fingerprint)
+
+	attackerHandler.mutex.Lock()
+	defer attackerHandler.mutex.Unlock()
+
+	assert.Empty(t, attackerHandler.credentials, "证书不符时不应把凭据发给对端")
+	assert.False(t, attackerCapture.contains(tlsTestPassword))
+}
+
+func TestDefaultSessionClientKeepsFingerprintCheckAfterFactoryRecreated(t *testing.T) {
+	realServer, _ := startTLSSessionServer(t, "", &recordingSessionHandler{})
+	verifiedFingerprint := getServerFingerprint(realServer)
+	attackerHandler := &recordingSessionHandler{}
+	attackerServer, _ := startTLSSessionServer(t, "", attackerHandler)
+
+	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, attackerServer))
+	defer closeIdle()
+
+	_, err := requestWithPassword(newClient(netip.MustParseAddr("127.0.0.1"), verifiedFingerprint))
+
+	require.ErrorIs(t, err, ErrDirectCertificateMismatch, "新建工厂后仍只信任用户核对过的指纹，不会重新信任首个证书")
+
+	attackerHandler.mutex.Lock()
+	defer attackerHandler.mutex.Unlock()
+
+	assert.Empty(t, attackerHandler.credentials)
 }
 
 func TestDefaultSessionClientRefusesPlaintextServerOnDirectAddress(t *testing.T) {
@@ -259,7 +340,7 @@ func TestDefaultSessionClientRefusesPlaintextServerOnDirectAddress(t *testing.T)
 	newClient, closeIdle := newDefaultSessionClient(nil, parseServerPort(t, server))
 	defer closeIdle()
 
-	_, err := newClient(netip.MustParseAddr("127.0.0.1")).RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{Credential: tlsTestPassword}))
+	_, err := requestWithPassword(newClient(netip.MustParseAddr("127.0.0.1"), strings.Repeat("AB", 32)))
 
 	require.Error(t, err, "对端只提供明文接口时不应降级到明文发送凭据")
 
@@ -274,7 +355,7 @@ func TestDefaultSessionClientUsesTailnetDialerWithoutTLS(t *testing.T) {
 	newClient, closeIdle := newDefaultSessionClient(peers, 47980)
 	defer closeIdle()
 
-	_, err := newClient(netip.MustParseAddr("100.64.0.9")).RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{Credential: "000000"}))
+	_, err := newClient(netip.MustParseAddr("100.64.0.9"), "").RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{Credential: "000000"}))
 
 	require.Error(t, err)
 

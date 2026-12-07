@@ -447,7 +447,7 @@ func TestConfirmContextCancelReturnsContextError(t *testing.T) {
 }
 
 func TestConfirmEventsAnnounceRequestAndResolution(t *testing.T) {
-	manager, _ := newTestManager(t, Options{})
+	manager, clock := newTestManager(t, Options{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	events := manager.WatchRequests(ctx)
@@ -461,7 +461,7 @@ func TestConfirmEventsAnnounceRequestAndResolution(t *testing.T) {
 	requested := <-events
 	assert.False(t, requested.IsResolved)
 	assert.Equal(t, "192.168.1.20", requested.SourceHost)
-	assert.True(t, requested.ExpiresAt.After(time.Now().Add(-time.Hour)))
+	assert.True(t, requested.ExpiresAt.After(clock.Now()), "确认请求的截止时间应晚于测试时钟当前时间")
 
 	lateEvents := manager.WatchRequests(ctx)
 	assert.Equal(t, requested.RequestID, (<-lateEvents).RequestID)

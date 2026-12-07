@@ -37,6 +37,8 @@ const (
 	ReasonMoonlightLaunchFailed
 	// ReasonCredentialRejected 表示连接码或固定密码被拒绝、被锁定、被对方拒绝或确认超时。
 	ReasonCredentialRejected
+	// ReasonCertificateUnverified 表示直连对端的证书指纹尚未核对或与已核对的不一致，凭据没有发出。
+	ReasonCertificateUnverified
 )
 
 // ConnectError 是连接失败的结构化结果，Message 可直接显示给用户。
@@ -47,6 +49,8 @@ type ConnectError struct {
 	Reason Reason
 	// Message 是界面显示的失败文案。
 	Message string
+	// PeerCertificateFingerprint 仅在 Reason 为 ReasonCertificateUnverified 时有值，是对端实际出示的证书指纹。
+	PeerCertificateFingerprint string
 	// Cause 是底层错误，只用于诊断，不显示给用户。
 	Cause error
 }
@@ -86,6 +90,8 @@ func BuildFailureMessage(reason Reason, deviceName string, busyClientName string
 		return "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息"
 	case ReasonCredentialRejected:
 		return "连接码或密码未通过校验，请确认后重试"
+	case ReasonCertificateUnverified:
+		return "尚未核对对方电脑的证书指纹，请与对方 DeskLink 首页显示的指纹核对一致后再连接"
 	default:
 		return deviceName + " 连接失败，请重试；多次失败可导出诊断信息"
 	}
@@ -149,6 +155,8 @@ func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 		return ReasonPairingTimeout
 	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED:
 		return ReasonCredentialRejected
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED:
+		return ReasonCertificateUnverified
 	default:
 		return ReasonUnknown
 	}
@@ -159,7 +167,7 @@ func getReasonStage(reason Reason, fallbackStage Stage) Stage {
 	switch reason {
 	case ReasonPeerOffline:
 		return StageCheckNetwork
-	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing, ReasonCredentialRejected:
+	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing, ReasonCredentialRejected, ReasonCertificateUnverified:
 		return StageVerifyIdentity
 	case ReasonPairingTimeout, ReasonPairingFailed:
 		return StagePairing
@@ -180,12 +188,14 @@ func newConnectError(fallbackStage Stage, deviceName string, cause error) *Conne
 
 	reason := ReasonUnknown
 	busyClientName := ""
+	peerFingerprint := ""
 
 	failure := parseConnectFailure(cause)
 
 	if failure != nil {
 		reason = convertReason(failure.GetReason())
 		busyClientName = failure.GetBusyClientName()
+		peerFingerprint = failure.GetPeerCertificateFingerprint()
 	}
 
 	if errors.Is(cause, moonlight.ErrStreamLaunchFailed) {
@@ -202,14 +212,15 @@ func newConnectError(fallbackStage Stage, deviceName string, cause error) *Conne
 
 	message := BuildFailureMessage(reason, deviceName, busyClientName)
 
-	if reason == ReasonCredentialRejected {
+	if reason == ReasonCredentialRejected || reason == ReasonCertificateUnverified {
 		message = getRemoteMessage(cause, message)
 	}
 
 	return &ConnectError{
-		Stage:   getReasonStage(reason, fallbackStage),
-		Reason:  reason,
-		Message: message,
-		Cause:   cause,
+		Stage:                      getReasonStage(reason, fallbackStage),
+		Reason:                     reason,
+		Message:                    message,
+		PeerCertificateFingerprint: peerFingerprint,
+		Cause:                      cause,
 	}
 }

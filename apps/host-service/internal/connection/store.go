@@ -1,6 +1,6 @@
 // 控制端设备记录的 JSON 文件存储，保存各设备的回环基准端口与配对状态
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package connection
 
@@ -24,6 +24,8 @@ const stateDirMode = 0o700
 type deviceRecord struct {
 	LoopbackBase int  `json:"loopback_base"`
 	IsPaired     bool `json:"is_paired"`
+	// PeerFingerprint 是用户核对过的直连对端证书指纹，大写十六进制，为空表示尚未核对。
+	PeerFingerprint string `json:"peer_fingerprint,omitempty"`
 }
 
 // stateFile 是状态文件的 JSON 结构。

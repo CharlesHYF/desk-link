@@ -68,6 +68,11 @@ func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, a
 	}
 }
 
+// GetCertificateFingerprint 返回局域网接口证书的 SHA-256 指纹，供设备主人在界面上告知控制端核对。
+func (server *lanAPIServer) GetCertificateFingerprint() string {
+	return getCertificateFingerprint(server.certificate)
+}
+
 // Start 在局域网地址上开始 TLS 监听，已在监听或 ctx 已取消时跳过，监听失败只记录告警。
 func (server *lanAPIServer) Start(parentCtx context.Context) {
 	server.mutex.Lock()

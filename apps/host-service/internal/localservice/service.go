@@ -44,11 +44,12 @@ type PeerLinkSource interface {
 
 // Service 实现 LocalService。
 type Service struct {
-	node     NodeController
-	remote   RemoteControlSwitch
-	sessions ActiveSessionSource
-	links    PeerLinkSource
-	codes    ConnectCodeController
+	node                      NodeController
+	remote                    RemoteControlSwitch
+	sessions                  ActiveSessionSource
+	links                     PeerLinkSource
+	codes                     ConnectCodeController
+	getCertificateFingerprint func() string
 }
 
 // New 创建 LocalService，links 允许为 nil。

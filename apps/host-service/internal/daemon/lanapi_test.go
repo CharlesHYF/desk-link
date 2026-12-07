@@ -326,3 +326,24 @@ func TestLANAPIKeepsCertificateAcrossRestarts(t *testing.T) {
 
 	assert.Equal(t, fingerprints[0], fingerprints[1], "重启后证书指纹应保持不变，控制端才能固定证书")
 }
+
+func TestLocalAPIExposesLANCertificateFingerprint(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
+	options.LANCertificatePath = filepath.Join(t.TempDir(), LANCertificateFileName)
+	client, stop := runUntilLocalAPIReady(t, options)
+
+	defer stop()
+
+	state, err := openLANTLSConnection(t, options.LANRemoteAPIAddress, &tls.Config{InsecureSkipVerify: true})
+
+	require.NoError(t, err)
+	require.NotEmpty(t, state.PeerCertificates)
+
+	info, err := client.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+
+	require.NoError(t, err)
+	assert.Equal(t, getCertificateFingerprint(tls.Certificate{Certificate: [][]byte{state.PeerCertificates[0].Raw}}), info.Msg.GetCertificateFingerprint(), "界面展示的指纹必须等于局域网接口实际出示的证书指纹")
+}

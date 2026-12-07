@@ -56,6 +56,7 @@ describe("本机服务客户端", () => {
 			hasFixedPassword: true,
 			isConfirmRequired: true,
 			lanIps: ["192.168.1.5"],
+			certificateFingerprint: "ABCD",
 		}));
 
 		vi.stubGlobal("fetch", fetchMock);
@@ -68,6 +69,7 @@ describe("本机服务客户端", () => {
 			isConfirmRequired: true,
 			isSuspended: false,
 			lanIps: ["192.168.1.5"],
+			certificateFingerprint: "ABCD",
 		});
 
 		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];

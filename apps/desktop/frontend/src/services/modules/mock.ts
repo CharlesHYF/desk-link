@@ -4,6 +4,7 @@
  * 修改日期：2026-12-07
  */
 import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/constants";
+import { normalizeFingerprint } from "@/utils/fingerprint";
 
 import type {
 	ComponentVersion,
@@ -53,6 +54,8 @@ const MOCK_ACCOUNT: DeskAccount = {
 	tailnetName: "lin-chen.example.com",
 };
 
+const MOCK_CERTIFICATE_FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
 const MOCK_LOCAL_MACHINE: LocalMachine = {
 	name: "Lin 的 MacBook Pro",
 	os: "macos",
@@ -60,6 +63,7 @@ const MOCK_LOCAL_MACHINE: LocalMachine = {
 	tailnetIp: "100.101.12.8",
 	connectCode: "482913",
 	hasFixedPassword: false,
+	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
 };
 
 const MOCK_DEVICES: DeskDevice[] = [
@@ -1015,6 +1019,7 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 				stage: stage.key,
 				reason: failure.reason,
 				message: failure.message,
+				peerCertificateFingerprint: "",
 			});
 
 			return;
@@ -1030,6 +1035,7 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 		stage: "streaming",
 		reason: "",
 		message: "",
+		peerCertificateFingerprint: "",
 	});
 }
 
@@ -1051,6 +1057,21 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 			return;
 		}
 
+		if (stage.key === "identity" && normalizeFingerprint(request.peerFingerprint) !== MOCK_CERTIFICATE_FINGERPRINT) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId: request.address,
+				deviceName: request.address,
+				isSuccess: false,
+				stage: "identity",
+				reason: "certificate-unverified",
+				message: "尚未核对对方电脑的证书指纹，凭据没有发送",
+				peerCertificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
+			});
+
+			return;
+		}
+
 		if (stage.key === "identity" && request.credential === MOCK_REJECTED_CREDENTIAL) {
 			mockDeskState.isConnecting = false;
 			mockConnectFinishedRegistry.emit({
@@ -1060,6 +1081,7 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 				stage: "identity",
 				reason: "credential-rejected",
 				message: "连接码或密码不正确，还可以再试 4 次",
+				peerCertificateFingerprint: "",
 			});
 
 			return;
@@ -1075,6 +1097,7 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 		stage: "streaming",
 		reason: "",
 		message: "",
+		peerCertificateFingerprint: "",
 	});
 }
 
@@ -1199,6 +1222,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			stage: "network",
 			reason: "cancelled",
 			message: "已取消连接",
+			peerCertificateFingerprint: "",
 		});
 	},
 
@@ -1348,6 +1372,7 @@ const mockCodeState: ConnectCodeInfo = {
 	isConfirmRequired: true,
 	isSuspended: false,
 	lanIps: [MOCK_LOCAL_MACHINE.lanIp],
+	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
 };
 
 /**

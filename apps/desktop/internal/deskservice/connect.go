@@ -33,6 +33,8 @@ type connectAttempt struct {
 	// codeMethod 与 credential 只在用连接码直连时有值，codeMethod 为空表示按设备 ID 连接。
 	codeMethod desklinkv1.AuthMethod
 	credential string
+	// peerFingerprint 是用户核对过的被控端证书指纹，为空时被控端不会收到凭据。
+	peerFingerprint string
 
 	mutex       sync.Mutex
 	active      *connector.ActiveConnection
@@ -70,8 +72,8 @@ func (service *DeskService) ConnectDevice(deviceID string, deviceName string) er
 }
 
 // ConnectByCode 用临时连接码或固定密码按 IP 异步直连被控端并立即返回，进度与结果经事件推送，IP 同时作为设备 ID。
-// method 取 CodeMethodTemporary 或 CodeMethodPassword。
-func (service *DeskService) ConnectByCode(address string, method string, credential string) error {
+// method 取 CodeMethodTemporary 或 CodeMethodPassword，peerFingerprint 是用户核对过的被控端证书指纹，首次连接传空串以取得对端指纹。
+func (service *DeskService) ConnectByCode(address string, method string, credential string, peerFingerprint string) error {
 	if address == "" {
 		return errors.New("对方 IP 不能为空")
 	}
@@ -96,6 +98,8 @@ func (service *DeskService) ConnectByCode(address string, method string, credent
 		deviceName: address,
 		codeMethod: authMethod,
 		credential: credential,
+
+		peerFingerprint: peerFingerprint,
 	})
 }
 
@@ -234,7 +238,7 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	var active *connector.ActiveConnection
 
 	if attempt.codeMethod != desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED {
-		active, err = deskConnector.ConnectByCode(ctx, deviceID, attempt.codeMethod, attempt.credential, reportProgress)
+		active, err = deskConnector.ConnectByCode(ctx, deviceID, attempt.codeMethod, attempt.credential, attempt.peerFingerprint, reportProgress)
 	} else {
 		active, err = deskConnector.Connect(ctx, deviceID, attempt.deviceName, reportProgress)
 	}
@@ -294,6 +298,8 @@ func (service *DeskService) reportConnectFailure(ctx context.Context, attempt *c
 			Stage:      convertStage(connectError.Stage),
 			Reason:     convertReason(connectError.Reason),
 			Message:    connectError.Message,
+
+			PeerCertificateFingerprint: connectError.PeerCertificateFingerprint,
 		})
 
 		return

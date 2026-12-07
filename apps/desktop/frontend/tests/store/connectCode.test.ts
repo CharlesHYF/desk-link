@@ -41,6 +41,7 @@ vi.mock("@/services", () => {
 				isConfirmRequired: false,
 				isSuspended: true,
 				lanIps: ["192.168.1.5"],
+				certificateFingerprint: "ABCD",
 			};
 		},
 		async refreshConnectCode() {
