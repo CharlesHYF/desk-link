@@ -637,6 +637,15 @@ func (service *Service) applyDisplayToSession(ctx context.Context, host *desklin
 	service.sessions.Set(deviceID, state)
 }
 
+// BuildConnectDisplayID 返回连接请求使用的显示器编号，请求为空时保持为空，请求的显示器不存在时取回退后的显示器。
+func BuildConnectDisplayID(requestedDisplayID string, options quality.Options) string {
+	if requestedDisplayID == "" {
+		return ""
+	}
+
+	return options.Display.GetId()
+}
+
 // BuildConnectQuality 算出界面发起连接用的画质计划，不修改内存设备状态。
 // 显示器与防窥取内存状态，没有时取已保存的显示器，请求档位取已保存设置，链路读取失败按直连处理。
 func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string) (deskservice.ConnectQuality, error) {
@@ -676,7 +685,7 @@ func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string
 	return deskservice.ConnectQuality{
 		Selection:     result.Options.Selection,
 		Requested:     requested,
-		DisplayID:     displayID,
+		DisplayID:     BuildConnectDisplayID(displayID, result.Options),
 		IsPrivacyMode: isPrivacyMode,
 		IsRelay:       isRelay,
 	}, nil

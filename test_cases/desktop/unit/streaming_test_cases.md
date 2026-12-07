@@ -69,3 +69,6 @@
 | SV-037 | P0 | 重新串流失败时返回错误且下次连接生效 | 会话登记为 balanced，Restream 返回错误 | SaveQualitySelection(smooth) | 返回含 按新档位重新串流失败 的错误且包含原错误；会话登记 Selection 不变；quality.json 已保存 smooth | 与预计一致 | Pass | TestSaveQualitySelectionReturnsErrorWhenRestreamFails（`service_test.go`） |
 | SV-038 | P0 | 没有会话时保存不重新串流 | 没有登记会话 | SaveQualitySelection(smooth) | 响应 Selection.Preset 为 smooth，不创建会话登记，行为与修改前一致 | 与预计一致 | Pass | TestSaveQualitySelectionWithoutSessionDoesNotRestream（`service_test.go`） |
 | SV-039 | P1 | 登记里没有会话对象时只保存 | 登记了会话状态但 Session 为空 | SaveQualitySelection(smooth) | 不报错，会话登记的 Selection 不变 | 与预计一致 | Pass | TestSaveQualitySelectionWithNilSessionOnlySaves（`service_test.go`） |
+| SV-040 | P0 | 保存的显示器不存在时连接计划使用回退编号 | 被控端只有 display-1（ActiveDisplayId）与 display-2，quality.json 保存 display-9 | BuildConnectQuality | plan.DisplayID 为 display-1；quality.json 里保存的显示器仍为 display-9 | 与预计一致 | Pass | TestBuildConnectQualityFallsBackWhenSavedDisplayMissing（`service_test.go`） |
+| SV-041 | P0 | 内存状态里的显示器不存在时连接计划使用回退编号 | 内存状态里的显示器为 display-9 | BuildConnectQuality | plan.DisplayID 为 display-1 | 与预计一致 | Pass | TestBuildConnectQualityFallsBackWhenMemoryDisplayMissing（`service_test.go`） |
+| SV-042 | P0 | 连接显示器编号的取值 | 请求为空、请求存在、请求不存在 | BuildConnectDisplayID | 请求为空返回空，请求存在返回原值，请求不存在返回 options.Display 的编号 | 与预计一致 | Pass | TestBuildConnectDisplayID（`service_test.go`） |

@@ -1,6 +1,6 @@
 // 无界面的控制端连接命令，用于两台真机上验证自动配对与串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package main
 
@@ -152,6 +152,7 @@ func connectDevice(ctx context.Context, client desklinkv1connect.ConnectionServi
 	}
 
 	selection := resolved.Options.Selection
+	displayID := streaming.BuildConnectDisplayID(request.displayID, resolved.Options)
 
 	printSelection(selection, isRelay, resolved.Options.Adjustments)
 
@@ -160,7 +161,7 @@ func connectDevice(ctx context.Context, client desklinkv1connect.ConnectionServi
 
 	active, err := deskConnector.Connect(ctx, deviceID, "", func(stage connector.Stage) {
 		fmt.Printf("[%d/4] %s\n", int(stage)+1, stage)
-	}, connector.WithQuality(selection, request.displayID))
+	}, connector.WithQuality(selection, displayID))
 
 	if err != nil {
 		var connectError *connector.ConnectError
@@ -189,7 +190,7 @@ func connectDevice(ctx context.Context, client desklinkv1connect.ConnectionServi
 	go monitor.Watch(watchCtx, streaming.WatchParams{
 		DeviceID:  deviceID,
 		Session:   active,
-		DisplayID: request.displayID,
+		DisplayID: displayID,
 		Selection: selection,
 		Requested: quality.Selection{Preset: request.preset},
 		IsRelay:   isRelay,

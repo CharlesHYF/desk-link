@@ -813,6 +813,42 @@ func TestBuildConnectQualityConvertsSavedVirtualDisplayToPrivacyMode(t *testing.
 	assert.True(t, plan.IsPrivacyMode)
 }
 
+func TestBuildConnectQualityFallsBackWhenSavedDisplayMissing(t *testing.T) {
+	fixture := newServiceFixture(t)
+	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, "display-9"))
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-1", plan.DisplayID, "保存的显示器不存在时使用回退后的显示器编号")
+	assert.Equal(t, "display-9", fixture.store.GetDevice(testDeviceID).DisplayID, "不改写已保存的显示器")
+}
+
+func TestBuildConnectQualityFallsBackWhenMemoryDisplayMissing(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	_, err := fixture.service.GetQualityOptions(context.Background(), QualityOptionsRequest{DeviceID: testDeviceID, DisplayID: "display-9"})
+	require.NoError(t, err)
+
+	plan, err := fixture.service.BuildConnectQuality(context.Background(), testDeviceID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-1", plan.DisplayID, "内存状态里的显示器不存在时使用回退后的显示器编号")
+}
+
+func TestBuildConnectDisplayID(t *testing.T) {
+	host := newTestHost()
+	options := quality.Options{Display: host.GetDisplays()[0]}
+
+	assert.Empty(t, BuildConnectDisplayID("", options), "请求为空时保持由被控端选择默认显示器")
+	assert.Equal(t, "display-1", BuildConnectDisplayID("display-1", options))
+	assert.Equal(t, "display-1", BuildConnectDisplayID("display-9", options), "请求的显示器不存在时使用 options 里的显示器编号")
+
+	secondary := quality.Options{Display: host.GetDisplays()[1]}
+
+	assert.Equal(t, "display-2", BuildConnectDisplayID("display-2", secondary), "请求存在时返回原值")
+}
+
 func TestBuildConnectQualityDoesNotChangeDeviceState(t *testing.T) {
 	fixture := newServiceFixture(t)
 	require.NoError(t, fixture.store.SetDeviceDisplay(testDeviceID, "display-2"))
