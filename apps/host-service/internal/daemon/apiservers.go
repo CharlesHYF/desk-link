@@ -166,7 +166,7 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
 	}
 
-	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress))
+	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress, options.LANCertificatePath))
 	stream.reconcileLANAPI(ctx)
 
 	listener, err := node.Listen("tcp", address)

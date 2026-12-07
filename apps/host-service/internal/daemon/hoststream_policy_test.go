@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -142,7 +141,7 @@ func (fixture *streamFixture) openCodeSessionAs(t *testing.T, clientName string)
 	info, err := localClient.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
 	require.NoError(t, err)
 
-	lanClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+fixture.options.LANRemoteAPIAddress)
+	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+fixture.options.LANRemoteAPIAddress)
 	response, err := lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
 		ClientId:   "client-1",
 		ClientName: clientName,
@@ -158,7 +157,7 @@ func (fixture *streamFixture) openCodeSessionAs(t *testing.T, clientName string)
 func (fixture *streamFixture) submitCodeSessionPin(t *testing.T, response *desklinkv1.RequestSessionResponse, clientName string) {
 	t.Helper()
 
-	lanClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+fixture.options.LANRemoteAPIAddress)
+	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+fixture.options.LANRemoteAPIAddress)
 	_, err := lanClient.SubmitPairingPin(context.Background(), withSessionToken(&desklinkv1.SubmitPairingPinRequest{
 		SessionId:  response.GetSessionId(),
 		Pin:        "1234",
@@ -172,7 +171,7 @@ func (fixture *streamFixture) submitCodeSessionPin(t *testing.T, response *deskl
 func (fixture *streamFixture) endCodeSession(t *testing.T, response *desklinkv1.RequestSessionResponse) {
 	t.Helper()
 
-	lanClient := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, "http://"+fixture.options.LANRemoteAPIAddress)
+	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+fixture.options.LANRemoteAPIAddress)
 	_, err := lanClient.EndSession(context.Background(), withSessionToken(&desklinkv1.EndSessionRequest{SessionId: response.GetSessionId()}, response.GetSessionToken()))
 
 	require.NoError(t, err)

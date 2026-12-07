@@ -131,7 +131,7 @@ func NewService(options Options) (*Service, error) {
 	closeIdle := func() {}
 
 	if newSessionClient == nil {
-		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers)
+		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers, ports.RemoteAPIPort)
 	}
 
 	directLoopback := options.DirectLoopback
