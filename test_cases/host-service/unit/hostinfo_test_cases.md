@@ -24,3 +24,8 @@
 | HI-018 | P0 | daemon 输出显示器控制器 | 实例为空、不支持切换、支持切换 | SetOutputName | 分别返回 errSunshineNotRunning、errOutputUnsupported、转发到实例 | 与预计一致 | Pass | TestStreamOutputControllerRoutesToSunshineInstance（apiservers_test.go） |
 | HI-019 | P1 | 未配置 Sunshine 的装配 | Options 没有 Sunshine 二进制 | newProvider | 不创建切换器，编码器为仅 H.264 与 4K 60 fps | 与预计一致 | Pass | TestNewProviderSkipsSwitcherWithoutSunshine |
 | HI-020 | P1 | 配置 Sunshine 的装配 | Options 配置二进制，Sunshine 未启动 | newProvider 后 Refresh | 创建切换器，编码器降级为仅 H.264 | 与预计一致 | Pass | TestNewProviderBuildsSwitcherAndEncoderSourceWithSunshine |
+| HI-021 | P0 | 输出名按平台转换 | 无 | resolveOutputName 传入 macOS 十进制、macOS 非数字、Windows 设备 ID、Windows GDI 名称、其他系统 | 合法值原样返回，macOS 非数字与 Windows GDI 名称返回 ErrOutputNameUnsupported | 与预计一致 | Pass | TestResolveOutputNameFollowsPlatformFormat（switcher_test.go），异常 |
+| HI-022 | P0 | Windows 无法转换时不改配置 | 平台为 windows，显示器 ID 为 GDI 名称 | SwitchDisplay("2") | 返回 ErrOutputNameUnsupported，不调用 SetOutputName，active_display_id 保持 1 | 与预计一致 | Pass | TestSwitchDisplayOnWindowsRejectsGdiNameWithoutTouchingSunshine，异常 |
+| HI-023 | P0 | 重启换端口组后重建转发 | 实例报告新端口组，已有转发 | SetOutputName | 更新 actualSet，关闭旧转发，按新端口组重建 | 与预计一致 | Pass | TestStreamOutputControllerRebuildsForwardingWhenPortSetChanges（apiservers_test.go） |
+| HI-024 | P1 | 端口组不变不重建转发 | 实例报告原端口组 | SetOutputName | 不关闭转发也不新建 | 与预计一致 | Pass | TestStreamOutputControllerKeepsForwardingWhenPortSetUnchanged |
+| HI-025 | P0 | 切换失败后仍同步端口组 | 实例返回错误但已按回滚配置换了端口组 | SetOutputName | 返回错误，actualSet 更新为新端口组 | 与预计一致 | Pass | TestStreamOutputControllerSyncsPortSetEvenWhenRestartFails，异常 |

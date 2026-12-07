@@ -490,3 +490,52 @@ func TestSetOutputNameRejectsNewline(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrConfigDirInvalid)
 }
+
+func TestSetOutputNameRestartsEvenWhenCallerContextIsCanceled(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	require.NoError(t, manager.SetOutputName(canceledCtx, "69733250"))
+
+	assert.True(t, manager.IsRunning(), "调用方取消后 Sunshine 仍须重新启动")
+	require.NoError(t, manager.CheckHealth(context.Background()))
+}
+
+func TestSetOutputNameRollsBackWhenRestartFails(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+	allowPorts := manager.options.IsPortSetFree
+
+	manager.options.IsPortSetFree = func(portSet ports.PortSet) bool {
+		if manager.outputName == "bad-display" {
+			return false
+		}
+
+		return allowPorts(portSet)
+	}
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	err = manager.SetOutputName(context.Background(), "bad-display")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "已恢复原显示器")
+	assert.True(t, manager.IsRunning(), "回滚后 Sunshine 必须重新运行")
+
+	config, readErr := os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, readErr)
+	assert.NotContains(t, string(config), "bad-display")
+}

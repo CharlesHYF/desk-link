@@ -201,30 +201,53 @@ func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
 }
 
 // SetOutputName 把串流显示器写入配置，Sunshine 运行中时重启使其生效，未运行时只改配置。
-// displayID 含换行时返回 ErrConfigDirInvalid，重启失败时返回错误且配置保留新值。
+// 重启不受 ctx 取消影响，只受停止与启动超时之和限制，重启失败时回滚原显示器并再次启动。
+// 重启可能换端口组，调用方需读取 PortSet；displayID 含换行时返回 ErrConfigDirInvalid。
 func (manager *Manager) SetOutputName(ctx context.Context, displayID string) error {
 	if strings.ContainsAny(displayID, "\r\n") {
 		return fmt.Errorf("显示器 ID 含换行: %w", ErrConfigDirInvalid)
 	}
 
 	manager.mutex.Lock()
+	previousName := manager.outputName
 	manager.outputName = displayID
 	isRunning := manager.current != nil && !manager.current.isExited()
 	manager.mutex.Unlock()
 
-	if isRunning {
-		if err := manager.Stop(ctx); err != nil {
-			return fmt.Errorf("重启 Sunshine 前停止失败: %w", err)
-		}
+	if !isRunning {
+		return manager.rewriteIdleConfig(displayID)
+	}
 
-		if _, err := manager.Start(ctx); err != nil {
-			return fmt.Errorf("重启 Sunshine 失败: %w", err)
-		}
+	restartCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), manager.options.StopTimeout+manager.options.StartTimeout)
+	defer cancel()
 
+	if err := manager.Stop(restartCtx); err != nil {
+		return fmt.Errorf("重启 Sunshine 前停止失败: %w", err)
+	}
+
+	_, startErr := manager.Start(restartCtx)
+
+	if startErr == nil {
 		return nil
 	}
 
-	return manager.rewriteIdleConfig(displayID)
+	return manager.rollbackOutputName(previousName, startErr)
+}
+
+// rollbackOutputName 在新显示器启动失败后恢复原显示器配置并重新启动，返回包含两次结果的错误。
+func (manager *Manager) rollbackOutputName(previousName string, startErr error) error {
+	manager.mutex.Lock()
+	manager.outputName = previousName
+	manager.mutex.Unlock()
+
+	rollbackCtx, cancel := context.WithTimeout(context.Background(), manager.options.StartTimeout)
+	defer cancel()
+
+	if _, err := manager.Start(rollbackCtx); err != nil {
+		return fmt.Errorf("重启 Sunshine 失败: %w，恢复原显示器后启动也失败: %w", startErr, err)
+	}
+
+	return fmt.Errorf("重启 Sunshine 失败，已恢复原显示器: %w", startErr)
 }
 
 // rewriteIdleConfig 在未运行时按上次端口重写配置文件，没有记录时使用标准基准端口。

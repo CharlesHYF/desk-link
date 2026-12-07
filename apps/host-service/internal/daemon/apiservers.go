@@ -193,6 +193,16 @@ type outputNameSetter interface {
 	SetOutputName(ctx context.Context, displayID string) error
 }
 
+// portSetReporter 是可以报告当前实际端口组的 Sunshine 实例。
+type portSetReporter interface {
+	PortSet() (ports.PortSet, bool)
+}
+
+// PortSet 返回运行中 Sunshine 使用的端口组，没有运行时第二个返回值为 false。
+func (instance *managerInstance) PortSet() (ports.PortSet, bool) {
+	return instance.manager.PortSet()
+}
+
 // streamOutputController 把切换显示器请求交给当前运行的 Sunshine 实例，由 hostinfo.Switcher 调用。
 type streamOutputController struct {
 	stream *hostStream
@@ -200,22 +210,71 @@ type streamOutputController struct {
 
 var _ hostinfo.OutputController = (*streamOutputController)(nil)
 
-// SetOutputName 改写 Sunshine 的输出显示器，实例未创建时返回 errSunshineNotRunning。
+// SetOutputName 改写 Sunshine 的输出显示器并在重启后同步端口组，实例未创建时返回 errSunshineNotRunning。
 func (controller *streamOutputController) SetOutputName(ctx context.Context, displayID string) error {
 	controller.stream.mutex.Lock()
 	instance := controller.stream.instance
 	controller.stream.mutex.Unlock()
 
+	var setter outputNameSetter
+
 	switch typed := instance.(type) {
 	case nil:
 		return errSunshineNotRunning
 	case outputNameSetter:
-		return typed.SetOutputName(ctx, displayID)
+		setter = typed
 	case *managerInstance:
-		return typed.manager.SetOutputName(ctx, displayID)
+		setter = typed.manager
 	default:
 		return errOutputUnsupported
 	}
+
+	setErr := setter.SetOutputName(ctx, displayID)
+
+	controller.stream.syncPortSet(context.WithoutCancel(ctx), instance)
+
+	return setErr
+}
+
+// syncPortSet 在 Sunshine 重启后换了端口组时更新实际端口组并按新端口重建转发，端口组不变或没有运行时不做任何事。
+func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInstance) {
+	reporter, isReporter := instance.(portSetReporter)
+
+	if !isReporter {
+		return
+	}
+
+	currentSet, isRunning := reporter.PortSet()
+
+	if !isRunning {
+		stream.logger.Warn("切换显示器后 Sunshine 没有运行，无法同步端口组")
+
+		return
+	}
+
+	stream.mutex.Lock()
+	hasChanged := stream.actualSet != currentSet
+	oldForwarding := stream.forwarding
+
+	if hasChanged {
+		stream.actualSet = currentSet
+		stream.forwarding = nil
+	}
+	stream.mutex.Unlock()
+
+	if !hasChanged {
+		return
+	}
+
+	stream.logger.Info("切换显示器后 Sunshine 端口组已变化，重建端口转发", "baseTCP", currentSet.TCP[0], "baseUDP", currentSet.UDP[0])
+
+	if oldForwarding != nil {
+		if err := oldForwarding.Close(); err != nil {
+			stream.logger.Error("关闭旧端口转发失败", "error", err)
+		}
+	}
+
+	stream.HandleTailnetEvent(ctx)
 }
 
 // startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口。

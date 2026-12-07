@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -26,6 +27,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -458,4 +460,99 @@ func TestNewProviderBuildsSwitcherAndEncoderSourceWithSunshine(t *testing.T) {
 	hostInfo, err := provider.GetHostInfo(context.Background())
 	require.NoError(t, err)
 	require.Len(t, hostInfo.GetEncoder().GetCodecs(), 1, "Sunshine 未运行时编码器仅 H.264")
+}
+
+// fakePortOutputInstance 在切换显示器后报告新的端口组。
+type fakePortOutputInstance struct {
+	*fakeSunshineInstance
+
+	reportedSet ports.PortSet
+	isRunning   bool
+}
+
+func (instance *fakePortOutputInstance) SetOutputName(_ context.Context, _ string) error {
+	return nil
+}
+
+func (instance *fakePortOutputInstance) PortSet() (ports.PortSet, bool) {
+	return instance.reportedSet, instance.isRunning
+}
+
+func TestStreamOutputControllerRebuildsForwardingWhenPortSetChanges(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.node.setStatus(tailnet.NodeStatus{
+		State:        tailnet.LoginStateRunning,
+		TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.5")},
+	})
+
+	oldSet := fixture.instance.portSet
+	newSet, err := ports.DerivePortSet(oldSet.Base + 100)
+	require.NoError(t, err)
+
+	instance := &fakePortOutputInstance{fakeSunshineInstance: fixture.instance, reportedSet: newSet, isRunning: true}
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.instance = instance
+	stream.actualSet = oldSet
+	stream.isRunning = true
+	stream.forwarding = &fakeForwarding{recorder: fixture.recorder}
+
+	controller := &streamOutputController{stream: stream}
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.Equal(t, newSet, stream.actualSet)
+	assert.Equal(t, []string{"forwarding-close"}, fixture.recorder.getCalls(), "旧转发必须关闭")
+
+	configs := fixture.getForwardConfigs()
+	require.Len(t, configs, 1)
+	assert.Equal(t, newSet, configs[0].ActualSet, "新转发必须指向新端口组")
+}
+
+func TestStreamOutputControllerKeepsForwardingWhenPortSetUnchanged(t *testing.T) {
+	fixture := newStreamFixture(t)
+	instance := &fakePortOutputInstance{fakeSunshineInstance: fixture.instance, reportedSet: fixture.instance.portSet, isRunning: true}
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.instance = instance
+	stream.actualSet = fixture.instance.portSet
+	stream.isRunning = true
+	stream.forwarding = &fakeForwarding{recorder: fixture.recorder}
+
+	controller := &streamOutputController{stream: stream}
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.Empty(t, fixture.recorder.getCalls())
+	assert.Empty(t, fixture.getForwardConfigs())
+}
+
+func TestStreamOutputControllerSyncsPortSetEvenWhenRestartFails(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.node.setStatus(tailnet.NodeStatus{
+		State:        tailnet.LoginStateRunning,
+		TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.5")},
+	})
+
+	newSet, err := ports.DerivePortSet(fixture.instance.portSet.Base + 100)
+	require.NoError(t, err)
+
+	instance := &failingPortOutputInstance{fakePortOutputInstance: &fakePortOutputInstance{fakeSunshineInstance: fixture.instance, reportedSet: newSet, isRunning: true}}
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.instance = instance
+	stream.actualSet = fixture.instance.portSet
+	stream.isRunning = true
+
+	controller := &streamOutputController{stream: stream}
+
+	require.Error(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.Equal(t, newSet, stream.actualSet, "回滚重启后端口组变化也必须同步")
+}
+
+// failingPortOutputInstance 切换显示器时返回错误，但 Sunshine 已按回滚配置重新运行。
+type failingPortOutputInstance struct {
+	*fakePortOutputInstance
+}
+
+func (instance *failingPortOutputInstance) SetOutputName(_ context.Context, _ string) error {
+	return errors.New("重启 Sunshine 失败，已恢复原显示器")
 }

@@ -99,7 +99,7 @@
 
 ## 切换输出显示器
 ### 功能描述
-`Manager.SetOutputName(ctx, displayID)` 改写配置中的 `output_name`：Sunshine 运行中时先 `Stop` 再 `Start` 使其生效，未运行时只按上次端口重写配置，后续 `Start` 沿用该值。取值格式与依据见 docs/modules/host-service/hostinfo.md 的调研依据。
+`Manager.SetOutputName(ctx, displayID)` 改写配置中的 `output_name`：Sunshine 运行中时先 `Stop` 再 `Start` 使其生效，未运行时只按上次端口重写配置，后续 `Start` 沿用该值。重启使用脱离调用方取消的 ctx（上限为停止与启动超时之和），新显示器启动失败时回滚为原显示器并再次启动；重启可能换端口组，调用方需读取 `PortSet`。取值格式与依据见 docs/modules/host-service/hostinfo.md 的调研依据。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |

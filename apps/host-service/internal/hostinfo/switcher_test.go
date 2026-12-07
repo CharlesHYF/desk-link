@@ -47,6 +47,7 @@ func newTestSwitcher(t *testing.T) (*Provider, *Switcher, *fakeDisplayLister, *f
 	output := &fakeOutputController{}
 	provider := NewProvider("work-pc", WithDisplayLister(lister.List))
 	switcher := NewSwitcher(provider, output)
+	switcher.goos = "darwin"
 
 	provider.refreshDisplays(context.Background())
 
@@ -156,4 +157,51 @@ func TestSetPrivacyModeStaysUnimplemented(t *testing.T) {
 	err := switcher.SetPrivacyMode(context.Background(), true)
 
 	require.ErrorIs(t, err, ErrPrivacyModeUnimplemented)
+}
+
+func TestResolveOutputNameFollowsPlatformFormat(t *testing.T) {
+	const windowsDeviceID = "{a1b2c3d4-0000-4abc-8def-0123456789ab}"
+
+	tests := []struct {
+		name      string
+		goos      string
+		displayID string
+		expected  string
+		isInvalid bool
+	}{
+		{name: "macOS 十进制 ID 原样传递", goos: "darwin", displayID: "69733250", expected: "69733250"},
+		{name: "macOS 非数字 ID 拒绝", goos: "darwin", displayID: "abc", isInvalid: true},
+		{name: "Windows 设备 ID 原样传递", goos: "windows", displayID: windowsDeviceID, expected: windowsDeviceID},
+		{name: "Windows GDI 名称拒绝而不是静默回落默认显示器", goos: "windows", displayID: `\\.\DISPLAY2`, isInvalid: true},
+		{name: "其他系统原样传递", goos: "linux", displayID: "HDMI-1", expected: "HDMI-1"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			outputName, err := resolveOutputName(test.goos, test.displayID)
+
+			if test.isInvalid {
+				require.ErrorIs(t, err, ErrOutputNameUnsupported)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, test.expected, outputName)
+		})
+	}
+}
+
+func TestSwitchDisplayOnWindowsRejectsGdiNameWithoutTouchingSunshine(t *testing.T) {
+	provider, switcher, _, output := newTestSwitcher(t)
+	switcher.goos = "windows"
+
+	err := switcher.SwitchDisplay(context.Background(), "2")
+
+	require.ErrorIs(t, err, ErrOutputNameUnsupported)
+	assert.Empty(t, output.getCalls(), "无法转换时不得改写 Sunshine 配置")
+
+	hostInfo, infoErr := provider.GetHostInfo(context.Background())
+	require.NoError(t, infoErr)
+	assert.Equal(t, "1", hostInfo.GetActiveDisplayId(), "切换失败时当前显示器保持不变")
 }

@@ -8,6 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"runtime"
+	"strconv"
 	"sync"
 )
 
@@ -16,6 +19,12 @@ var ErrDisplayNotFound = errors.New("显示器不存在")
 
 // ErrPrivacyModeUnimplemented 表示防窥模式尚未实现。
 var ErrPrivacyModeUnimplemented = errors.New("防窥模式尚未实现")
+
+// ErrOutputNameUnsupported 表示显示器 ID 无法转换为当前系统 Sunshine 接受的 output_name。
+var ErrOutputNameUnsupported = errors.New("显示器 ID 无法转换为 Sunshine 输出名")
+
+// windowsDeviceIDPattern 匹配 libdisplaydevice 在 Windows 上生成的设备 ID，形如 {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}。
+var windowsDeviceIDPattern = regexp.MustCompile(`^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$`)
 
 // OutputController 改写 Sunshine 的输出显示器，由 sunshine.Manager 的 SetOutputName 实现。
 type OutputController interface {
@@ -26,6 +35,7 @@ type OutputController interface {
 type Switcher struct {
 	provider *Provider
 	output   OutputController
+	goos     string
 
 	mu sync.Mutex
 }
@@ -35,6 +45,7 @@ func NewSwitcher(provider *Provider, output OutputController) *Switcher {
 	switcher := &Switcher{
 		provider: provider,
 		output:   output,
+		goos:     runtime.GOOS,
 	}
 
 	provider.mu.Lock()
@@ -57,7 +68,13 @@ func (switcher *Switcher) SwitchDisplay(ctx context.Context, displayID string) e
 		return nil
 	}
 
-	if err := switcher.output.SetOutputName(ctx, displayID); err != nil {
+	outputName, err := resolveOutputName(switcher.goos, displayID)
+
+	if err != nil {
+		return err
+	}
+
+	if err := switcher.output.SetOutputName(ctx, outputName); err != nil {
 		return fmt.Errorf("设置输出显示器失败: %w", err)
 	}
 
@@ -97,7 +114,15 @@ func (switcher *Switcher) recoverMissingDisplay(ctx context.Context) bool {
 
 	primaryID := getPrimaryDisplayID(displays)
 
-	if err := switcher.output.SetOutputName(ctx, primaryID); err != nil {
+	outputName, err := resolveOutputName(switcher.goos, primaryID)
+
+	if err != nil {
+		switcher.provider.logger.Warn("串流显示器已断开，主屏 ID 无法转换为输出名", "displayID", streamID, "error", err)
+
+		return false
+	}
+
+	if err := switcher.output.SetOutputName(ctx, outputName); err != nil {
 		switcher.provider.logger.Warn("串流显示器已断开，切回主屏失败", "displayID", streamID, "error", err)
 
 		return false
@@ -107,4 +132,25 @@ func (switcher *Switcher) recoverMissingDisplay(ctx context.Context) bool {
 	switcher.provider.setStreamDisplayID(primaryID)
 
 	return true
+}
+
+// resolveOutputName 把 display.Display.ID 转换为 Sunshine output_name：macOS 取十进制 CGDirectDisplayID，Windows 只接受设备 ID。
+// Windows 的 GDI 名称 \\.\DISPLAYn 会被 Sunshine 映射为空并回落默认显示器，因此无法转换时返回 ErrOutputNameUnsupported。
+func resolveOutputName(goos string, displayID string) (string, error) {
+	switch goos {
+	case "windows":
+		if windowsDeviceIDPattern.MatchString(displayID) {
+			return displayID, nil
+		}
+
+		return "", fmt.Errorf("当前为 Windows，output_name 需要 libdisplaydevice 设备 ID，显示器 %q 只有 GDI 名称: %w", displayID, ErrOutputNameUnsupported)
+	case "darwin":
+		if _, err := strconv.ParseUint(displayID, 10, 32); err != nil {
+			return "", fmt.Errorf("当前为 macOS，output_name 需要十进制 CGDirectDisplayID，显示器 %q 不符合: %w", displayID, ErrOutputNameUnsupported)
+		}
+
+		return displayID, nil
+	default:
+		return displayID, nil
+	}
 }

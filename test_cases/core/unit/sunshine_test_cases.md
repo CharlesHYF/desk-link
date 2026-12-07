@@ -71,3 +71,5 @@
 | SUN-064 | P0 | 运行中切换显示器 | Sunshine 替身运行中 | SetOutputName("69733250") | 配置写入 output_name，进程重启（共 4 次调用），健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsRunningInstance（manager_test.go） |
 | SUN-065 | P0 | 未运行时切换显示器 | Sunshine 未启动 | SetOutputName 后再 Start | 只改配置不启动进程，后续启动沿用 output_name | 与预计一致 | Pass | TestSetOutputNameOnlyWritesConfigWhenNotRunning |
 | SUN-066 | P1 | 切换显示器含换行 | 无 | SetOutputName 传入含换行的 ID | 返回 ErrConfigDirInvalid | 与预计一致 | Pass | TestSetOutputNameRejectsNewline，异常 |
+| SUN-067 | P0 | 调用方 ctx 已取消仍完成重启 | Sunshine 替身运行中 | 用已取消的 ctx 调用 SetOutputName | 返回成功，Sunshine 仍在运行且健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsEvenWhenCallerContextIsCanceled，异常 |
+| SUN-068 | P0 | 新显示器启动失败回滚 | Sunshine 替身运行中，新显示器下端口检查失败 | SetOutputName("bad-display") | 返回含"已恢复原显示器"的错误，Sunshine 重新运行，配置不含新值 | 与预计一致 | Pass | TestSetOutputNameRollsBackWhenRestartFails，异常 |
