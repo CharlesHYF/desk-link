@@ -87,6 +87,7 @@ func DefaultOptions() (Options, error) {
 		SunshineBinaryPath:     os.Getenv(SunshineBinaryEnv),
 		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
 		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
+		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
 		AppWatch:               appWatch,
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),

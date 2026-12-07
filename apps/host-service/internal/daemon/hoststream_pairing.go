@@ -108,9 +108,23 @@ func (tracker *sessionPairingTracker) recordNewPairings(ctx context.Context, ses
 	}
 
 	tracker.mutex.Lock()
-	defer tracker.mutex.Unlock()
-
 	tracker.appendNewPairings(record, pairedClients, clientName)
+	recordedUUIDs := append([]string(nil), record.pairedUUIDs...)
+	tracker.mutex.Unlock()
+
+	tracker.saveRevocablePairings(sessionID, recordedUUIDs)
+}
+
+// saveRevocablePairings 把连接码与固定密码会话新增的配对编号写入待取消记录，服务异常退出后下次启动仍能取消。
+// 同账号会话的配对需要保留，不写入记录。
+func (tracker *sessionPairingTracker) saveRevocablePairings(sessionID string, pairedUUIDs []string) {
+	if len(pairedUUIDs) == 0 || !tracker.stream.isRevocableSession(sessionID) {
+		return
+	}
+
+	if err := tracker.stream.revocations.Add(pairedUUIDs...); err != nil {
+		tracker.logger.Warn("保存待取消配对记录失败，服务异常退出后可能残留配对", "sessionID", sessionID, "error", err)
+	}
 }
 
 // appendNewPairings 把不在基线也未记录过的配对编号追加到记录，调用方须持有 mutex。

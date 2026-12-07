@@ -89,6 +89,7 @@ type fakeSunshineAPI struct {
 	// pairedAfterSubmit 是 SubmitPin 成功后新增到已配对列表的客户端，模拟 Sunshine 完成配对。
 	pairedAfterSubmit []sunshine.PairedClient
 	unpairedUUIDs     []string
+	unpairErr         error
 	unpairAllCount    int
 	listClientsError  error
 	pendingPairingID  string
@@ -105,9 +106,21 @@ func (api *fakeSunshineAPI) UnpairClient(_ context.Context, uuid string) error {
 	api.mutex.Lock()
 	defer api.mutex.Unlock()
 
+	if api.unpairErr != nil {
+		return api.unpairErr
+	}
+
 	api.unpairedUUIDs = append(api.unpairedUUIDs, uuid)
 
 	return nil
+}
+
+// setUnpairError 设置之后取消配对返回的错误，传 nil 恢复成功。
+func (api *fakeSunshineAPI) setUnpairError(err error) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.unpairErr = err
 }
 
 func (api *fakeSunshineAPI) UnpairAllClients(_ context.Context) error {
@@ -315,6 +328,7 @@ func newStreamFixture(t *testing.T) *streamFixture {
 	fixture.options = newServiceOptions(fixture.node, filepath.Join(dataDir, localapi.DiscoveryFileName), ":47980")
 	fixture.options.SunshineBinaryPath = "/fake/sunshine"
 	fixture.options.SunshineConfigDir = filepath.Join(dataDir, "DeskLink", "sunshine")
+	fixture.options.RevocablePairingsPath = filepath.Join(dataDir, RevocablePairingsFileName)
 	fixture.options.NewSunshine = func(options sunshine.Options) (SunshineInstance, error) {
 		fixture.mutex.Lock()
 		defer fixture.mutex.Unlock()

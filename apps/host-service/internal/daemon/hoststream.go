@@ -33,6 +33,9 @@ const sunshineStopTimeout = 15 * time.Second
 // closeStreamTimeout 是会话结束时请求 Sunshine 关闭串流的超时。
 const closeStreamTimeout = 5 * time.Second
 
+// revokePairingsTimeout 是启动与退出时取消残留配对的总超时。
+const revokePairingsTimeout = 10 * time.Second
+
 // errSunshineNotRunning 表示本机 Sunshine 没有创建或没有启动成功。
 var errSunshineNotRunning = errors.New("本机没有运行 Sunshine")
 
@@ -43,6 +46,11 @@ type SunshineAPI interface {
 	ListClients(ctx context.Context) ([]sunshine.PairedClient, error)
 	UnpairClient(ctx context.Context, uuid string) error
 	UnpairAllClients(ctx context.Context) error
+}
+
+// ActiveSessionSource 提供当前会话，由 session.Manager 实现。
+type ActiveSessionSource interface {
+	GetActive() (session.Session, bool)
 }
 
 // RemoteControlSource 提供被控开关的当前值与变化通知，由 hostinfo.Provider 实现。
@@ -115,6 +123,9 @@ type hostStream struct {
 	lanForward io.Closer
 	lanAPI     *lanAPIServer
 	pairings   *sessionPairingTracker
+	sessions   ActiveSessionSource
+	// revocations 保存尚未取消的连接码会话配对编号，只在配置了 Sunshine 时创建。
+	revocations *revocablePairingStore
 }
 
 var _ remoteapi.CertificateSource = (*hostStream)(nil)
@@ -127,6 +138,10 @@ func newHostStream(logger *slog.Logger, node TailnetNode, options Options) *host
 	}
 
 	serviceNode, isServiceNode := node.(ServiceNode)
+
+	if stream.isEnabled() {
+		stream.revocations = newRevocablePairingStore(logger, options.RevocablePairingsPath)
+	}
 
 	if isServiceNode {
 		stream.node = serviceNode
@@ -191,6 +206,8 @@ func (stream *hostStream) Start(ctx context.Context) {
 		return
 	}
 
+	stream.revokeLeftoverPairings(instance)
+
 	stream.mutex.Lock()
 	stream.instance = instance
 	stream.actualSet = actualSet
@@ -199,6 +216,28 @@ func (stream *hostStream) Start(ctx context.Context) {
 
 	stream.logger.Info("Sunshine 已启动", "baseTCP", actualSet.TCP[0], "baseUDP", actualSet.UDP[0])
 	stream.reconcileForwarding(ctx)
+}
+
+// BindSessions 绑定会话来源，记录配对时据此判断会话是否为连接码或固定密码会话。
+func (stream *hostStream) BindSessions(sessions ActiveSessionSource) {
+	stream.mutex.Lock()
+	stream.sessions = sessions
+	stream.mutex.Unlock()
+}
+
+// isRevocableSession 判断指定会话是否为当前的连接码或固定密码会话，没有绑定会话来源时返回 false。
+func (stream *hostStream) isRevocableSession(sessionID string) bool {
+	stream.mutex.Lock()
+	sessions := stream.sessions
+	stream.mutex.Unlock()
+
+	if sessions == nil {
+		return false
+	}
+
+	activeSession, hasActive := sessions.GetActive()
+
+	return hasActive && activeSession.ID == sessionID && activeSession.IsPairingRevocable
 }
 
 // BindRemoteControl 绑定被控开关来源，转发的启停据此判定，未绑定时按开关开启处理。
@@ -593,14 +632,79 @@ func (stream *hostStream) unpairSessionClient(client SunshineAPI, endedSession s
 		revokedUUIDs = append(revokedUUIDs, pairedUUIDs...)
 	}
 
+	if len(revokedUUIDs) == 0 {
+		return
+	}
+
+	if err := stream.revocations.Add(revokedUUIDs...); err != nil {
+		stream.logger.Warn("保存待取消配对记录失败", "sessionID", endedSession.ID, "error", err)
+	}
+
 	for _, pairedUUID := range revokedUUIDs {
 		if err := client.UnpairClient(ctx, pairedUUID); err != nil {
-			stream.logger.Warn("取消客户端配对失败", "sessionID", endedSession.ID, "error", err)
+			stream.logger.Warn("取消客户端配对失败，记录保留到下次启动或退出时重试", "sessionID", endedSession.ID, "error", err)
 
 			continue
 		}
 
 		stream.logger.Info("会话已结束，已取消客户端配对", "sessionID", endedSession.ID)
+
+		if err := stream.revocations.Remove(pairedUUID); err != nil {
+			stream.logger.Warn("删除待取消配对记录失败", "sessionID", endedSession.ID, "error", err)
+		}
+	}
+}
+
+// revokeLeftoverPairings 用指定 Sunshine 实例取消待取消记录里的全部配对，启动时与退出前各调用一次。
+// 取消失败的编号保留在记录里，下次再试，Sunshine 里已不存在的编号直接删除记录。
+func (stream *hostStream) revokeLeftoverPairings(instance SunshineInstance) {
+	if stream.revocations == nil || len(stream.revocations.List()) == 0 {
+		return
+	}
+
+	client, err := instance.NewClient()
+
+	if err != nil {
+		stream.logger.Warn("Sunshine 不可用，无法取消残留的连接码配对", "error", err)
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), revokePairingsTimeout)
+	defer cancel()
+
+	pairedClients, listErr := client.ListClients(ctx)
+
+	if listErr != nil {
+		stream.logger.Warn("查询已配对客户端失败，直接按记录取消残留的连接码配对", "error", listErr)
+	}
+
+	pairedUUIDs := buildPairedUUIDSet(pairedClients)
+
+	for _, storedUUID := range stream.revocations.List() {
+		_, isPaired := pairedUUIDs[storedUUID]
+
+		if listErr == nil && !isPaired {
+			stream.removeRevocation(storedUUID)
+
+			continue
+		}
+
+		if err := client.UnpairClient(ctx, storedUUID); err != nil {
+			stream.logger.Warn("取消残留的连接码配对失败，记录保留到下次重试", "error", err)
+
+			continue
+		}
+
+		stream.logger.Info("已取消残留的连接码配对")
+		stream.removeRevocation(storedUUID)
+	}
+}
+
+// removeRevocation 删除一条待取消配对记录，失败只记录日志。
+func (stream *hostStream) removeRevocation(revokedUUID string) {
+	if err := stream.revocations.Remove(revokedUUID); err != nil {
+		stream.logger.Warn("删除待取消配对记录失败", "error", err)
 	}
 }
 
@@ -650,7 +754,7 @@ func (stream *hostStream) GetCertificateFingerprint() (string, error) {
 	}
 }
 
-// Stop 先停止端口转发再停止 Sunshine，失败只记录日志。
+// Stop 先取消残留的连接码配对，再停止端口转发与 Sunshine，失败只记录日志。
 func (stream *hostStream) Stop() {
 	stream.reconcileMutex.Lock()
 	defer stream.reconcileMutex.Unlock()
@@ -661,6 +765,10 @@ func (stream *hostStream) Stop() {
 	stream.instance = nil
 	stream.isRunning = false
 	stream.mutex.Unlock()
+
+	if isRunning && instance != nil {
+		stream.revokeLeftoverPairings(instance)
+	}
 
 	stream.stopForwarding()
 	stream.stopLANForwarding()
