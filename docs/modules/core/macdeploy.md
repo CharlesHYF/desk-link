@@ -71,7 +71,9 @@
 | SunshinePlist | `/Library/LaunchDaemons/com.desklink.sunshine.plist` |
 | DataDir | `/Library/Application Support/DeskLink` |
 | SunshineBinDir | `<DataDir>/bin` |
-| SunshineBinary | `<DataDir>/bin/sunshine` |
+| SunshineAppBundle | `<DataDir>/bin/Sunshine.app` |
+| SunshineBinary | `<SunshineAppBundle>/Contents/MacOS/<SunshineExecutableName>` |
+| WithSunshineExecutable(name) | 返回改用指定可执行文件名的布局，名称取自 Sunshine.app 的 `CFBundleExecutable`，只在约定名称不存在时由部署流程使用 |
 | SunshineConfigDir | `<DataDir>/sunshine` |
 | SunshineConfigFile | `<DataDir>/sunshine/sunshine.conf` |
 | LogDir | `/Library/Logs/DeskLink` |
@@ -93,7 +95,9 @@
       |    +-- com.desklink.sunshine.plist    SunshinePlist
       |
       +-- Application Support/DeskLink/       DataDir
-      |    +-- bin/sunshine                   SunshineBinDir 与 SunshineBinary
+      |    +-- bin/                           SunshineBinDir，部署时整个删除后重建
+      |    |    +-- Sunshine.app/             SunshineAppBundle，完整的上游应用包
+      |    |         +-- Contents/MacOS/<exe> SunshineBinary
       |    +-- sunshine/sunshine.conf         SunshineConfigDir 与 SunshineConfigFile
       |    +-- install.json                   InstallRecordFile，应用包路径与版本
       |    +-- watch-pause.json               PauseMarkerFile，更新期间的暂停标记
@@ -108,6 +112,8 @@
 ```
 
 图注：DeskLink.app 本身不在 Layout 内，路径由 `install.json` 的 `appBundlePath` 记录。
+
+Sunshine 常量：`SunshineBundleRelativePath = "Contents/Resources/Sunshine.app"` 是完整 Sunshine.app 在 DeskLink.app 内的相对路径；`SunshineExecutableName` 是其 `Contents/MacOS` 下的可执行文件名，当前值 `sunshine` 未经上游安装包核实（见 `docs/notes.md` 调查记录：Sunshine.app 可执行文件名），部署时找不到该文件会读取 `CFBundleExecutable` 解析实际名称，解析由导出函数 `ResolveSunshineExecutable` 完成，见下一节。上游 Sunshine.app 已签名公证且依赖 `../Frameworks`，只能整包使用，不能拆出可执行文件单独复制。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
@@ -135,9 +141,11 @@
 | --- | --- | --- |
 | Label | `com.desklink.core` | `com.desklink.sunshine` |
 | ProgramArguments | `[HelperBinary, "run"]` | `[SunshineBinary, SunshineConfigFile]` |
-| RunAtLoad / KeepAlive | true / true | true / true |
+| RunAtLoad / KeepAlive | true / true | false / false |
 | WorkingDirectory | 不写 | SunshineConfigDir |
 | StandardOutPath / StandardErrorPath | `<LogDir>/core.log` | `<LogDir>/sunshine.log` |
+
+Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 desk-link 写好配置后启停（见 `docs/decisions.md`）。
 
 ### 异常与错误码
 内容含 XML 不允许的字符时返回错误，不生成残缺内容。
@@ -243,3 +251,44 @@ JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt
 | 情况 | 处理方式 |
 | --- | --- |
 | 标记损坏 | `IsWatchPaused` 返回 false 与错误，调用方记录日志后按未暂停处理 |
+
+## Sunshine 可执行文件名解析
+`ResolveSunshineExecutable(ctx, runner CommandRunner, appBundle string) (string, error)` 是全项目唯一的 Sunshine.app 可执行文件名解析入口，部署流程（`internal/deploy`）与 desk-link 服务运行时定位（`internal/daemon`）共用，不得各自实现。
+
+1. `<appBundle>/Contents/MacOS/sunshine` 是普通文件时直接返回 `SunshineExecutableName`，不执行外部命令。
+2. 否则用 runner 执行 `plutil -extract CFBundleExecutable raw -o - <appBundle>/Contents/Info.plist`，去除首尾空白后校验：非空、不是 `.` 或 `..`、不含 `/`。
+3. 校验通过后确认 `Contents/MacOS/<名称>` 是普通文件，返回该名称。
+
+`plutil` 失败、名称非法、解析出的文件不存在时，返回包装了 `ErrSunshineExecutableMissing` 的错误；检查文件时的其他 IO 错误原样包装返回。`internal/deploy` 的 `ErrSunshineExecutableMissing` 是它的别名，部署错误保留 `部署失败:` 前缀。部署在解析出的名称不同于约定名称时用 `Layout.WithSunshineExecutable` 更新布局并记录告警，运行时定位用解析结果拼出可执行文件路径。
+
+## 被 desk-link 服务引用的布局方法
+desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineAppBundle()`、`SunshinePlist()`，用 `ResolveSunshineExecutable` 解析可执行文件名，并读取常量 `SunshineLabel`、`SunshineBundleRelativePath`，规则见 docs/modules/host-service/overview.md。服务模式下 `Layout.SunshineConfigDir()` 必须等于服务数据目录下的 `sunshine`，由 daemon 的单元测试断言。
+
+## 应用包构建（make build-macos-app）
+`scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。版本规则：显式给 `VERSION` 时用该值；未给且 `SUNSHINE_APP` 为空时用开发版本 `0.0.0-dev`（部署允许缺少 Sunshine.app）；未给但 `SUNSHINE_APP` 非空时取 `git describe`。步骤见 `test_cases/desktop/manual/build_macos_app.md`，回归见 `test_cases/desktop/regression/macos_app_dev_version.md`。
+
+## 新部署布局目录树（M1 集成 T6）
+应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 29 条。
+
+```ascii
+/Applications/DeskLink.app/Contents/
+ +-- MacOS/desklink
+ +-- Resources/
+      +-- desk-link                              服务程序，部署时复制为 HelperBinary
+      +-- Sunshine.app/                          上游完整应用包，SunshineBundleRelativePath
+      +-- Moonlight.app/                         上游完整应用包，桌面端内置位置
+
+                    部署 desk-link install (root)
+                              |
+                              v
+/Library/
+ +-- PrivilegedHelperTools/com.desklink.core     HelperBinary
+ +-- LaunchDaemons/
+ |    +-- com.desklink.core.plist                RunAtLoad=true,  KeepAlive=true
+ |    +-- com.desklink.sunshine.plist            RunAtLoad=false, KeepAlive=false
+ +-- Application Support/DeskLink/
+ |    +-- bin/Sunshine.app/                      整包复制，保留符号链接与权限
+ |    +-- sunshine/sunshine.conf                 由 desk-link 选好端口后写入
+ |    +-- install.json
+ +-- Logs/DeskLink/
+```

@@ -7,6 +7,7 @@ package deskservice
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -878,4 +879,118 @@ func TestConnectDeviceQualityBuildFailureStillConnects(t *testing.T) {
 
 	require.Len(t, watches, 1)
 	assert.Equal(t, ConnectQuality{}, watches[0].plan, "构建失败时 plan 为零值")
+}
+
+func TestConnectByCodeSendsCodeRequestAndEmitsSuccess(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.connection.mutex.Lock()
+	requests := append([]*desklinkv1.ConnectDeviceRequest(nil), fix.connection.requests...)
+	fix.connection.mutex.Unlock()
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, requests[0].GetAuthMethod())
+	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{DeviceID: "192.168.1.41", DeviceName: "办公室电脑", IsSuccess: true, Stage: "streaming"},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodeUsesFixedPasswordMethod(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.connection.mutex.Lock()
+	defer fix.connection.mutex.Unlock()
+
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, fix.connection.requests[0].GetAuthMethod())
+}
+
+func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
+	fix := newFixture(t)
+
+	require.Error(t, fix.service.ConnectByCode("", CodeMethodTemporary, "123456", ""))
+	require.Error(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "", ""))
+	require.Error(t, fix.service.ConnectByCode("192.168.1.41", "unknown", "123456", ""))
+	assert.Equal(t, 0, fix.connection.connectCalls)
+}
+
+func TestConnectByCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
+	fix := newFixture(t)
+	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	fix.connection.connectFunc = func(_ context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, remoteError
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "000000", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{
+			DeviceID:   "192.168.1.41",
+			DeviceName: "192.168.1.41",
+			Stage:      "identity",
+			Reason:     "credential-rejected",
+			Message:    "连接码或密码不正确，还可以再试 4 次",
+		},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodeReportsCertificateUnverifiedWithFingerprint(t *testing.T) {
+	fix := newFixture(t)
+	fingerprint := strings.Repeat("CD", 32)
+	remoteError := connect.NewError(connect.CodeFailedPrecondition, errors.New("尚未核对对方电脑的证书指纹，凭据没有发送"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:                     desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED,
+		PeerCertificateFingerprint: fingerprint,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	fix.connection.connectFunc = func(_ context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, remoteError
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{
+			DeviceID:                   "192.168.1.41",
+			DeviceName:                 "192.168.1.41",
+			Stage:                      "identity",
+			Reason:                     "certificate-unverified",
+			Message:                    "尚未核对对方电脑的证书指纹，凭据没有发送",
+			PeerCertificateFingerprint: fingerprint,
+		},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodePeerUnreachableEmitsPRDMessage(t *testing.T) {
+	fix := newFixture(t)
+	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, failure
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", event.Message)
+	assert.Equal(t, reasonPeerOffline, event.Reason)
 }

@@ -27,6 +27,16 @@
 | MO-021 | P1 | pair 时配置目录不可创建 | 配置目录的父路径是普通文件 | Pair | 返回错误且不是 ErrPairFailed，不含 PIN，Moonlight 进程未被启动 | 与预计一致 | Pass | TestPairFailsWithoutLaunchingWhenConfigDirUnavailable（`moonlight_test.go`） |
 | MO-022 | P1 | stream 时配置目录不可创建 | 配置目录的父路径是普通文件 | Stream | 返回错误且不是 ErrStreamLaunchFailed，句柄为 nil，Moonlight 进程未被启动 | 与预计一致 | Pass | TestStreamFailsWithoutLaunchingWhenConfigDirUnavailable（`process_test.go`） |
 | MO-023 | P2 | 用户配置目录不可取得 | 环境变量已指定 Moonlight 路径，HOME 与 XDG_CONFIG_HOME 为空（Windows 跳过） | Locate | 返回错误，Options 为零值 | 与预计一致 | Pass | TestLocateReturnsErrorWhenUserConfigDirUnavailable（`moonlight_test.go`） |
+| MO-024 | P0 | Windows 内置位置优先于系统位置缺失 | 安装目录下有 moonlight\Moonlight.exe，系统位置没有 | locateBinaryIn("windows", 安装目录下的 desklink.exe) | 返回内置路径 | 与预计一致 | Pass | TestLocateBinaryInFindsWindowsBundledNextToExecutable（`moonlight_test.go`） |
+| MO-025 | P0 | Windows ProgramFiles 为空仍找到内置位置 | 同上，ProgramFiles 为空 | locateBinaryIn | 返回内置路径 | 与预计一致 | Pass | TestLocateBinaryInFindsWindowsBundledWhenProgramFilesEmpty（`moonlight_test.go`） |
+| MO-026 | P0 | macOS 应用包内 Moonlight.app | 当前程序为 X.app/Contents/MacOS/desklink，Resources 下有 Moonlight.app，系统位置也存在 | locateBinaryIn("darwin", ...) | 返回应用包内路径 | 与预计一致 | Pass | TestLocateBinaryInFindsMacOSBundledInsideAppBundle（`moonlight_test.go`） |
+| MO-027 | P1 | macOS 程序不在应用包内跳过内置位置 | 当前程序为 bin/desklink，旁边有同构目录 | locateBinaryIn | 不使用内置路径，回退系统位置 | 与预计一致 | Pass | TestLocateBinaryInIgnoresMacOSExecutableOutsideAppBundle（`moonlight_test.go`） |
+| MO-028 | P0 | 内置位置缺失回退系统安装 | 内置路径不存在，系统位置存在 | locateBinaryIn("windows", ...) | 返回系统安装路径 | 与预计一致 | Pass | TestLocateBinaryInFallsBackToSystemInstallWhenBundledMissing（`moonlight_test.go`） |
+| MO-029 | P1 | 内置位置优先于系统安装位置 | 两处都存在 | locateBinaryIn | 返回内置路径 | 与预计一致 | Pass | TestLocateBinaryInPrefersBundledOverSystemInstall（`moonlight_test.go`） |
+| MO-030 | P1 | 环境变量优先于内置位置 | 环境变量非空且内置位置存在 | locateBinaryIn | 返回环境变量值 | 与预计一致 | Pass | TestLocateBinaryInEnvOverridesBundled（`moonlight_test.go`） |
+| MO-031 | P0 | 全部缺失返回 ErrMoonlightNotFound 并列出路径 | Windows 与 macOS 各一组，内置与系统位置都不存在 | locateBinaryIn | errors.Is 匹配 ErrMoonlightNotFound，信息含内置路径与系统路径 | 与预计一致 | Pass | TestLocateBinaryInListsEveryCheckedPathWhenNotFound、TestLocateBinaryInListsMacOSPathsWhenNotFound（`moonlight_test.go`） |
+| MO-032 | P1 | ProgramFiles 为空且全部缺失 | Windows，内置位置不存在 | locateBinaryIn | 返回 ErrMoonlightNotFound，信息注明 ProgramFiles 为空 | 与预计一致 | Pass | TestLocateBinaryInReportsSkippedProgramFilesWhenNotFound（`moonlight_test.go`） |
+| MO-033 | P2 | 当前程序路径未知 | 当前程序路径为空，系统位置存在 | locateBinaryIn | 跳过内置位置，返回系统路径 | 与预计一致 | Pass | TestLocateBinaryInSkipsBundledWhenExecutableUnknown（`moonlight_test.go`） |
 | CN-001 | P0 | 未配对时四步进度顺序 | 假服务端 is_paired 为 false，PIN 4821 | Connect | 进度依次为检查网络、验证身份、配对、启动画面；Pair 参数为地址与 PIN，Stream 参数为地址与 Desktop；PairDevice 调用 1 次，未调用 EndConnection | 与预计一致 | Pass | TestConnectReportsFourStagesInOrderWhenUnpaired（`connector_test.go`） |
 | CN-002 | P0 | 已配对跳过配对阶段 | 假服务端 is_paired 为 true | Connect | 进度为检查网络、验证身份、启动画面；不调用 Moonlight pair 与 PairDevice | 与预计一致 | Pass | TestConnectSkipsPairingWhenAlreadyPaired（`connector_test.go`） |
 | CN-003 | P2 | 进度回调为 nil | - | Connect(report 为 nil) | 不 panic，连接成功 | 与预计一致 | Pass | TestConnectAcceptsNilReporter（`connector_test.go`） |

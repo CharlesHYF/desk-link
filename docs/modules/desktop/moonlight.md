@@ -13,7 +13,7 @@ Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行
 
 ## 目录结构
 ```text
-apps/desktop/internal/moonlight/moonlight.go   Options、Locate、Launcher、EnsureConfigDir、Pair
+apps/desktop/internal/moonlight/moonlight.go   Options、Locate、内置位置查找、Launcher、EnsureConfigDir、Pair
 apps/desktop/internal/moonlight/process.go     Stream（含 extraArgs）、StreamProcess（Wait、Stop）
 apps/desktop/internal/connector/connector.go   Stage、Connector、WithQuality、ActiveConnection（含 Restream、RestreamWithSwitch、退出检查）
 apps/desktop/internal/connector/failure.go     ConnectError、Reason、失败文案
@@ -50,19 +50,26 @@ Moonlight 是否在工作目录里识别 `portable.dat`，以真机实测为准�
 
 ## Locate
 ### 功能描述
-返回 `Options{BinaryPath, ConfigDir}`。可执行文件路径按下表顺序确定。
+返回 `Options{BinaryPath, ConfigDir}`。可执行文件路径按下表顺序确定，`Locate()` 签名不变，当前程序路径由内部 `locateBinary` 通过 `os.Executable()` 取得并传给 `locateBinaryIn`。
 
 | 顺序 | 来源 | 说明 |
 | --- | --- | --- |
 | 1 | 环境变量 `DESKLINK_MOONLIGHT_BIN` | 非空时直接使用，不检查文件是否存在 |
-| 2 | macOS | `/Applications/Moonlight.app/Contents/MacOS/Moonlight`，文件存在才使用 |
-| 2 | Windows | `%ProgramFiles%\Moonlight Game Streaming\Moonlight.exe`，文件存在才使用；`ProgramFiles` 为空视为找不到 |
-| 2 | 其他系统 | 没有默认位置 |
+| 2 | Windows 内置位置 | `<desklink.exe 所在目录>\moonlight\Moonlight.exe`，安装器放置的位置，文件存在才使用 |
+| 2 | macOS 内置位置 | 当前程序位于 `<X>.app/Contents/MacOS/<程序名>` 时为 `<X>.app/Contents/Resources/Moonlight.app/Contents/MacOS/Moonlight`，文件存在才使用；程序不在应用包内（例如 `bin/desklink`）时跳过 |
+| 3 | macOS 系统安装位置 | `/Applications/Moonlight.app/Contents/MacOS/Moonlight`，文件存在才使用 |
+| 3 | Windows 系统安装位置 | `%ProgramFiles%\Moonlight Game Streaming\Moonlight.exe`，文件存在才使用；`ProgramFiles` 为空时跳过这一步，仍可使用第 2 步的内置位置 |
+| 3 | 其他系统 | 没有内置位置与系统安装位置 |
+
+`os.Executable()` 失败时按当前程序路径为空处理，跳过第 2 步。
 
 ### 异常
 | 错误 | 触发条件 |
 | --- | --- |
-| `ErrMoonlightNotFound` | 环境变量为空且默认位置不存在或系统没有默认位置 |
+| `ErrMoonlightNotFound` | 环境变量为空且内置位置与系统安装位置都不存在；错误信息列出查过的全部路径，`ProgramFiles` 为空时注明已跳过系统安装位置 |
+
+### 构建内置 Moonlight
+macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 Moonlight.app 复制到 `DeskLink.app/Contents/Resources/Moonlight.app`，步骤见 `test_cases/desktop/manual/build_macos_app.md`。Windows 由安装器把 Moonlight 放进 `<安装目录>\moonlight\`。
 
 ## 命令行
 ### 功能描述
@@ -206,7 +213,7 @@ Moonlight 退出 (非 Restream、非 Stop)
 ### 文案表
 | Reason | 来源 | Stage | 文案 |
 | --- | --- | --- | --- |
-| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线 |
+| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线；按 IP 直连（`ConnectByCode`）时改为 `BuildDirectUnreachableMessage`：连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网 |
 | `ReasonRemoteControlDisabled` | `REMOTE_CONTROL_DISABLED` | 验证身份 | {设备名} 没有开启'允许被远程控制' |
 | `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用连接码连接 |
 | `ReasonPeerBusy` | `PEER_BUSY` | 验证身份 | {设备名} 正在被 {另一设备名} 控制；`busy_client_name` 为空时为"正在被其他设备控制" |

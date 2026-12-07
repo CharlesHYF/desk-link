@@ -1,18 +1,21 @@
 // Sunshine 实例管理器的启动、停止与健康检查单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package sunshine
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -538,4 +541,454 @@ func TestSetOutputNameRollsBackWhenRestartFails(t *testing.T) {
 	config, readErr := os.ReadFile(manager.Layout().ConfigFile())
 	require.NoError(t, readErr)
 	assert.NotContains(t, string(config), "bad-display")
+}
+
+// errFakeService 是假服务控制返回的固定错误。
+var errFakeService = errors.New("假服务控制失败")
+
+// fakeServiceControl 记录调用顺序、每次调用时替身的调用记录数与 Start 时刻的配置文件内容，可选拉起测试替身冒充服务进程。
+type fakeServiceControl struct {
+	mutex          sync.Mutex
+	calls          []string
+	recordCounts   []int
+	layout         Layout
+	isServing      bool
+	startErr       error
+	stopErr        error
+	isStopBlocking bool
+	configAtStart  string
+	hasConfig      bool
+	child          *exec.Cmd
+}
+
+// Start 记录调用与此刻的配置文件，isServing 为 true 时用测试二进制替身冒充服务进程。
+func (control *fakeServiceControl) Start(_ context.Context) error {
+	control.mutex.Lock()
+	defer control.mutex.Unlock()
+
+	control.calls = append(control.calls, "start")
+	control.recordCounts = append(control.recordCounts, countFakeRecords(control.layout))
+
+	content, err := os.ReadFile(control.layout.ConfigFile())
+
+	control.hasConfig = err == nil
+	control.configAtStart = string(content)
+
+	if control.startErr != nil {
+		return control.startErr
+	}
+
+	if !control.isServing {
+		return nil
+	}
+
+	return control.spawnChild()
+}
+
+// Stop 记录调用并结束替身进程，isStopBlocking 为 true 时阻塞到 ctx 结束。
+func (control *fakeServiceControl) Stop(ctx context.Context) error {
+	control.mutex.Lock()
+
+	control.calls = append(control.calls, "stop")
+	control.recordCounts = append(control.recordCounts, countFakeRecords(control.layout))
+	child := control.child
+	control.child = nil
+
+	control.mutex.Unlock()
+
+	if control.isStopBlocking {
+		<-ctx.Done()
+
+		return ctx.Err()
+	}
+
+	if child != nil {
+		_ = child.Process.Kill()
+		_ = child.Wait()
+	}
+
+	return control.stopErr
+}
+
+// Name 返回测试用服务名。
+func (control *fakeServiceControl) Name() string {
+	return "fake-sunshine-service"
+}
+
+// spawnChild 写入替身需要的凭据文件后启动测试二进制，行为等同服务被拉起。
+func (control *fakeServiceControl) spawnChild() error {
+	instance, err := control.layout.LoadOrCreateInstance()
+
+	if err != nil {
+		return err
+	}
+
+	state, err := json.Marshal(fakeState{Username: instance.Username, Password: instance.Password})
+
+	if err != nil {
+		return err
+	}
+
+	if err := os.WriteFile(control.layout.StateFile(), state, 0o600); err != nil {
+		return err
+	}
+
+	binaryPath, err := os.Executable()
+
+	if err != nil {
+		return err
+	}
+
+	command := exec.Command(binaryPath, control.layout.ConfigFile())
+	command.Env = append(os.Environ(), fakeModeEnv+"=ok")
+
+	if err := command.Start(); err != nil {
+		return err
+	}
+
+	control.child = command
+
+	return nil
+}
+
+// getCalls 返回调用顺序的副本。
+func (control *fakeServiceControl) getCalls() []string {
+	control.mutex.Lock()
+	defer control.mutex.Unlock()
+
+	return append([]string(nil), control.calls...)
+}
+
+// getRecordCounts 返回每次服务控制调用发生时替身调用记录数的副本。
+func (control *fakeServiceControl) getRecordCounts() []int {
+	control.mutex.Lock()
+	defer control.mutex.Unlock()
+
+	return append([]int(nil), control.recordCounts...)
+}
+
+// countFakeRecords 统计替身已记录的调用次数，记录文件不存在时为 0。
+func countFakeRecords(layout Layout) int {
+	content, err := os.ReadFile(filepath.Join(layout.ConfigDir(), "fake-record.jsonl"))
+
+	if err != nil {
+		return 0
+	}
+
+	return strings.Count(string(content), "\n")
+}
+
+// newServiceManager 创建服务模式的 Manager，BinaryPath 留空，端口只允许使用 freeBase。
+func newServiceManager(t *testing.T, control *fakeServiceControl, freeBase int) *Manager {
+	t.Helper()
+
+	return newServiceManagerWithBinary(t, control, freeBase, "")
+}
+
+// newServiceManagerWithBinary 创建服务模式的 Manager，binaryPath 非空时 Manager 会用它执行 --creds。
+func newServiceManagerWithBinary(t *testing.T, control *fakeServiceControl, freeBase int, binaryPath string) *Manager {
+	t.Helper()
+
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+
+	manager, err := NewManager(Options{
+		BinaryPath:     binaryPath,
+		ConfigDir:      configDir,
+		StartTimeout:   15 * time.Second,
+		StopTimeout:    2 * time.Second,
+		ServiceControl: control,
+		IsPortSetFree: func(portSet ports.PortSet) bool {
+			return portSet.Base == freeBase && IsPortSetFree(portSet)
+		},
+	})
+	require.NoError(t, err)
+
+	control.layout = manager.Layout()
+
+	t.Cleanup(func() {
+		_ = control.Stop(context.Background())
+	})
+
+	return manager
+}
+
+// newServiceManagerWithFakeBinary 创建服务模式的 Manager，BinaryPath 指向测试替身，--creds 按 mode 模式执行。
+func newServiceManagerWithFakeBinary(t *testing.T, control *fakeServiceControl, freeBase int, mode string) *Manager {
+	t.Helper()
+
+	t.Setenv(fakeModeEnv, mode)
+
+	binaryPath, err := os.Executable()
+	require.NoError(t, err)
+
+	return newServiceManagerWithBinary(t, control, freeBase, binaryPath)
+}
+
+func TestServiceModeWritesConfigBeforeStartingService(t *testing.T) {
+	base := pickFreeBase(t)
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManagerWithFakeBinary(t, control, base, "ok")
+
+	portSet, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	assert.Equal(t, base, portSet.Base)
+	assert.Equal(t, []string{"stop", "start"}, control.getCalls(), "先清掉残留再启动")
+	assert.Equal(t, []int{0, 1}, control.getRecordCounts(), "--creds 必须发生在 stop 之后、start 之前")
+	assert.True(t, control.hasConfig, "启动服务前 sunshine.conf 必须已存在")
+	assert.Contains(t, control.configAtStart, "port = "+strconv.Itoa(base)+"\n")
+	assert.Contains(t, control.configAtStart, "bind_address = 127.0.0.1\n")
+	assert.True(t, manager.IsRunning())
+	require.NoError(t, manager.CheckHealth(context.Background()))
+
+	instance, err := manager.Layout().LoadOrCreateInstance()
+	require.NoError(t, err)
+	assert.Equal(t, base, instance.LastBase)
+
+	records := readFakeRecords(t, manager.Layout())
+	require.Len(t, records, 2, "BinaryPath 非空时恰好执行一次 --creds，其余一条来自服务替身")
+	assert.Equal(t, []string{manager.Layout().ConfigFile(), "--creds", instance.Username, instance.Password}, records[0].Args)
+	assert.Equal(t, []string{manager.Layout().ConfigFile()}, records[1].Args, "服务由 ServiceControl 拉起，Manager 不直接启动进程")
+
+	require.NoError(t, manager.Stop(context.Background()))
+	assert.Equal(t, []string{"stop", "start", "stop"}, control.getCalls())
+	assert.False(t, manager.IsRunning())
+	require.ErrorIs(t, manager.Stop(context.Background()), ErrNotRunning)
+}
+
+func TestServiceModeDoesNotStartServiceWhenCredentialsFail(t *testing.T) {
+	control := &fakeServiceControl{}
+	manager := newServiceManagerWithFakeBinary(t, control, pickFreeBase(t), "creds-fail")
+
+	_, err := manager.Start(context.Background())
+
+	require.ErrorIs(t, err, ErrCredentialsFailed)
+	assert.Contains(t, err.Error(), "cannot save credentials")
+
+	instance, loadErr := manager.Layout().LoadOrCreateInstance()
+	require.NoError(t, loadErr)
+	assert.NotContains(t, err.Error(), instance.Password, "错误信息不得包含密码")
+	assert.Equal(t, []string{"stop"}, control.getCalls(), "--creds 失败时只清残留，不启动服务")
+	assert.False(t, manager.IsRunning())
+
+	t.Setenv(fakeModeEnv, "ok")
+
+	control.isServing = true
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err, "--creds 失败后允许重新启动")
+	assert.True(t, manager.IsRunning())
+}
+
+func TestServiceModeSkipsCredentialsWhenStopResidueFails(t *testing.T) {
+	control := &fakeServiceControl{stopErr: errFakeService}
+	manager := newServiceManagerWithFakeBinary(t, control, pickFreeBase(t), "ok")
+
+	_, err := manager.Start(context.Background())
+
+	require.ErrorIs(t, err, ErrServiceControlFailed)
+	assert.Equal(t, []string{"stop"}, control.getCalls())
+	assert.Zero(t, countFakeRecords(manager.Layout()), "旧实例没有停掉时不写凭据")
+}
+
+func TestServiceModeSkipsCredentialsWhenBinaryPathEmpty(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"stop", "start"}, control.getCalls())
+	assert.Equal(t, []int{0, 0}, control.getRecordCounts(), "BinaryPath 为空时服务启动前没有任何 --creds 调用")
+	assert.True(t, manager.IsRunning())
+
+	records := readFakeRecords(t, manager.Layout())
+	require.Len(t, records, 1, "只有服务替身自己的一条启动记录")
+	assert.Equal(t, []string{manager.Layout().ConfigFile()}, records[0].Args)
+}
+
+func TestServiceModeDoesNotStartServiceWhenWriteConfigFails(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	require.NoError(t, manager.Layout().EnsureDirs())
+	require.NoError(t, manager.Layout().SaveInstance(Instance{Username: InstanceUsername, Password: "existing-password"}))
+	require.NoError(t, os.Mkdir(manager.Layout().ConfigFile(), 0o700), "配置文件位置被目录占用，写入必然失败")
+
+	_, err := manager.Start(context.Background())
+
+	require.Error(t, err)
+	assert.Empty(t, control.getCalls(), "写配置失败时既不清残留也不启动服务")
+	assert.False(t, manager.IsRunning())
+}
+
+func TestServiceModeStartFailureIsWrappedAndStateResets(t *testing.T) {
+	control := &fakeServiceControl{startErr: errFakeService}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+
+	require.ErrorIs(t, err, errFakeService)
+	require.ErrorIs(t, err, ErrServiceControlFailed)
+	assert.Contains(t, err.Error(), "fake-sunshine-service")
+	assert.False(t, manager.IsRunning())
+
+	control.startErr = nil
+	control.isServing = true
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err, "启动失败后允许重新启动")
+	assert.True(t, manager.IsRunning())
+}
+
+func TestServiceModeClearsResidueFailureBlocksStart(t *testing.T) {
+	control := &fakeServiceControl{stopErr: errFakeService}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+
+	require.ErrorIs(t, err, errFakeService)
+	require.ErrorIs(t, err, ErrServiceControlFailed)
+	assert.Equal(t, []string{"stop"}, control.getCalls(), "清残留失败时不启动服务")
+	assert.False(t, manager.IsRunning())
+}
+
+func TestServiceModeHealthTimeoutStopsServiceAndExplainsLogs(t *testing.T) {
+	control := &fakeServiceControl{}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+	manager.options.StartTimeout = 600 * time.Millisecond
+
+	began := time.Now()
+	_, err := manager.Start(context.Background())
+
+	require.ErrorIs(t, err, ErrStartTimeout)
+	assert.Contains(t, err.Error(), "fake-sunshine-service")
+	assert.Contains(t, err.Error(), "查看 Sunshine 服务日志")
+	assert.Contains(t, err.Error(), manager.Layout().LogFile())
+	assert.Equal(t, []string{"stop", "start", "stop"}, control.getCalls(), "超时后必须停止服务")
+	assert.Less(t, time.Since(began), 5*time.Second)
+	assert.False(t, manager.IsRunning())
+
+	instance, loadErr := manager.Layout().LoadOrCreateInstance()
+	require.NoError(t, loadErr)
+	assert.Zero(t, instance.LastBase, "没有启动成功时不记录端口")
+}
+
+func TestServiceModeHonorsContextCancel(t *testing.T) {
+	control := &fakeServiceControl{}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+	defer cancel()
+
+	_, err := manager.Start(ctx)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, []string{"stop", "start", "stop"}, control.getCalls(), "ctx 到期后同样停止服务")
+	assert.False(t, manager.IsRunning())
+}
+
+func TestServiceModeRejectsSecondStart(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	_, err = manager.Start(context.Background())
+
+	require.ErrorIs(t, err, ErrAlreadyRunning)
+	assert.Equal(t, []string{"stop", "start"}, control.getCalls())
+}
+
+func TestServiceModeCheckHealthReportsUnhealthyAfterServiceDies(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(filepath.Join(manager.Layout().ConfigDir(), "fake-crash"), nil, 0o600))
+
+	assert.Eventually(t, func() bool {
+		return errors.Is(manager.CheckHealth(context.Background()), ErrUnhealthy)
+	}, 5*time.Second, 100*time.Millisecond)
+}
+
+func TestServiceModeStopFailureIsWrappedAndStateResets(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	control.stopErr = errFakeService
+
+	err = manager.Stop(context.Background())
+
+	require.ErrorIs(t, err, errFakeService)
+	require.ErrorIs(t, err, ErrServiceControlFailed)
+	assert.False(t, manager.IsRunning())
+}
+
+func TestServiceModeSetOutputNameRestartsServiceWithOutputName(t *testing.T) {
+	base := pickFreeBase(t)
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, base)
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	assert.NotContains(t, control.configAtStart, "output_name", "初次启动未指定显示器")
+
+	require.NoError(t, manager.SetOutputName(context.Background(), "69733250"))
+
+	assert.Equal(t, []string{"stop", "start", "stop", "stop", "start"}, control.getCalls(), "重启先停止服务再启动，Start 内部会再清一次残留")
+	assert.Contains(t, control.configAtStart, "output_name = 69733250\n", "服务重启时配置必须已含新显示器")
+	assert.True(t, manager.IsRunning())
+	require.NoError(t, manager.CheckHealth(context.Background()))
+}
+
+func TestServiceModeStopHonorsStopTimeout(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, pickFreeBase(t))
+	manager.options.StopTimeout = 300 * time.Millisecond
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	control.isStopBlocking = true
+
+	began := time.Now()
+	err = manager.Stop(context.Background())
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Less(t, time.Since(began), 3*time.Second)
+
+	control.isStopBlocking = false
+}
+
+func TestNewManagerServiceModeAllowsEmptyBinaryButValidatesGivenPath(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+	control := &fakeServiceControl{}
+
+	_, err := NewManager(Options{ConfigDir: configDir, ServiceControl: control})
+	require.NoError(t, err)
+
+	_, err = NewManager(Options{BinaryPath: filepath.Join(t.TempDir(), "missing"), ConfigDir: configDir, ServiceControl: control})
+	require.ErrorIs(t, err, ErrBinaryInvalid)
+
+	_, err = NewManager(Options{BinaryPath: "sunshine", ConfigDir: configDir, ServiceControl: control})
+	require.ErrorIs(t, err, ErrBinaryInvalid)
+
+	_, err = NewManager(Options{ConfigDir: filepath.Join(t.TempDir(), "plain"), ServiceControl: control})
+	require.ErrorIs(t, err, ErrConfigDirInvalid)
+}
+
+func TestNewManagerWithoutServiceControlStillRequiresBinary(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+
+	_, err := NewManager(Options{ConfigDir: configDir})
+
+	require.ErrorIs(t, err, ErrBinaryInvalid)
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/desktop"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/localproxy"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
@@ -81,6 +82,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	assetHandler := application.AssetFileServerFS(assets)
+	discoveryPath, err := localproxy.ResolveDiscoveryPath()
+
+	if err != nil {
+		logger.Warn("解析本机服务发现文件失败，连接码功能不可用", "error", err)
+	} else {
+		assetHandler = localproxy.NewHandler(discoveryPath, assetHandler)
+	}
+
 	app := application.New(application.Options{
 		Name:        "DeskLink",
 		Description: "低延迟远程桌面",
@@ -92,7 +102,7 @@ func main() {
 			application.NewService(streamingService),
 		},
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: assetHandler,
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,

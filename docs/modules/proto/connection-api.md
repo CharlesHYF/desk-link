@@ -52,7 +52,20 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | --- | --- | --- | --- | --- |
 | device_id | string | 是 | 非空 | 对端 StableNodeID |
 | quality_preset | QualityPreset | 否 | 取值见 `session.proto`，UNSPECIFIED 由服务端取默认档 | 画质预设 |
-| display_id | string | 否 | 取自 HostInfo.displays，空串表示对端主屏 | 开始串流的显示器，对端返回显示器不存在时本方法返回 `InvalidArgument` |
+| peer_address | string | 否 | 非空时必须是 IP 地址，此时按连接码直连，`device_id` 取同一个 IP | 直连地址，见下文"连接码直连" |
+| auth_method | AuthMethod | 直连时必填 | 只能是 TEMPORARY_CODE 或 FIXED_PASSWORD | 直连的认证方式 |
+| credential | string | 直连时必填 | 非空 | 临时连接码或固定密码 |
+| peer_certificate_fingerprint | string | 否 | 为空或 64 位十六进制（大小写、冒号、短横线、空白不敏感），其余返回 `InvalidArgument` | 用户从被控端首页核对过的证书指纹；为空时沿用本机保存的同一 IP 的已核对指纹 |
+| display_id | string（字段号 7） | 否 | 取自 HostInfo.displays，空串表示对端主屏 | 开始串流的显示器，对端返回显示器不存在时本方法返回 `InvalidArgument` |
+
+### 连接码直连
+`peer_address` 非空时跳过 tailnet 设备查找与探测拨号，用 `auth_method` 与 `credential` 向 `peer_address:RemoteAPIPort` 调用 `RequestSession`，控制端不需要登录 tailnet。`device_id` 取 IP，之后的 `PairDevice`、`EndConnection` 与心跳都以这个 IP 作为设备 ID，配对记录也按 IP 保存。
+
+- 地址在 100.64.0.0/10 或 fd7a:115c:a1e0::/48 内时经 tailnet 拨号并使用 tailnet 回环转发，其余地址（局域网或公网）直接拨号并使用本机网络栈的回环转发。
+- 非 tailnet 地址走 TLS 1.3，握手只接受指纹等于 `peer_certificate_fingerprint`（为空时取本机保存的该 IP 已核对指纹）的证书；两者都没有或不一致时握手失败，临时码、固定密码与会话令牌都不会发出，返回 `CERTIFICATE_UNVERIFIED`，详情 `peer_certificate_fingerprint` 为对端实际出示的指纹。握手成功后本机保存该指纹，下次同一 IP 自动沿用。
+- 申请会话的等待上限为 40 秒，覆盖被控端 30 秒的本机确认。
+- 控制端未登录 tailnet 时，`client_id` 取 `desklink-` 加电脑名，`client_name` 取电脑名。
+- 凭据类失败（码或密码错误、来源被锁定、被控端拒绝、确认超时）统一返回 `CREDENTIAL_REJECTED`，connect 错误码沿用被控端返回的 Unauthenticated、ResourceExhausted、PermissionDenied、DeadlineExceeded，错误信息保留被控端文案并由界面原样显示。
 
 ### 返回
 | 字段 | 类型 | 说明 |
@@ -165,11 +178,13 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | `CONNECT_FAILURE_REASON_PEER_BUSY` | 被控端已有其他控制端在使用 | `Aborted` | {设备名} 正在被 {busy_client_name} 控制；`busy_client_name` 为空时为 {设备名} 正在被其他设备控制 |
 | `CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING` | 被控端缺少串流所需的系统权限；目前没有远端错误来源，本模块不产生 | `FailedPrecondition` | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
 | `CONNECT_FAILURE_REASON_PAIRING_TIMEOUT` | 配对 PIN 在时限内没有完成配对 | `DeadlineExceeded` | 自动配对超时，请重试；多次失败可导出诊断信息 |
+| `CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED` | 连接码直连时凭据未通过、来源被锁定、被控端拒绝或确认超时 | `Unauthenticated`、`ResourceExhausted`、`PermissionDenied`、`DeadlineExceeded` | 原样显示被控端文案，没有文案时为"连接码或密码未通过校验，请确认后重试" |
+| `CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED` | 连接码直连时对端证书指纹没有核对过，或与已核对的指纹不一致，凭据没有发出 | `FailedPrecondition` | 界面显示对端指纹并要求与被控端首页核对，一致后带着指纹重新连接 |
 
 ### 其他错误码
 | 错误码 | 触发条件 | 处理方式 |
 | --- | --- | --- |
-| `InvalidArgument` | device_id 为空 | 内部错误，不展示 |
+| `InvalidArgument` | device_id 为空，或直连时 peer_address 不是 IP、auth_method 不是临时码与固定密码、credential 为空 | 内部错误，不展示 |
 | `Unauthenticated` | 本机访问令牌缺失或错误 | 重新读取发现文件 |
 | `Unavailable` | 没有 ConnectFailure 详情时表示 tailnet 节点未启动或本机状态读取失败，带 `PEER_OFFLINE` 详情时表示对端不在线 | 无详情时界面显示服务启动中并重试，有详情时按文案表显示 |
 

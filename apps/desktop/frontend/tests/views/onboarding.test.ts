@@ -978,4 +978,19 @@ describe("LocalMachineCard", () => {
 
 		wrapper.unmount();
 	});
+
+	it("显示局域网接口证书指纹供控制端核对，没有指纹时不显示", async () => {
+		deskData.localMachine.certificateFingerprint = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
+		const wrapper = mountCard();
+
+		expect(wrapper.find('[data-testid="local-fingerprint"]').text()).toBe("3FA9 C27D 18E4 5B60 A1D2 F709 4C8E 5B3A 6D7F 10E2 948B C5A7 D316 0F2E 8B49 C0D1");
+
+		deskData.localMachine.certificateFingerprint = "";
+		await wrapper.vm.$nextTick();
+
+		expect(wrapper.find('[data-testid="local-fingerprint"]').exists()).toBe(false);
+
+		wrapper.unmount();
+	});
 });

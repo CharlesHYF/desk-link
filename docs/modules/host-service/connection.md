@@ -42,8 +42,8 @@
 | Peers | 必填 | 对端目录 |
 | Loopback | 必填 | 回环转发 |
 | StatePath | 空 | 设备记录 JSON 文件路径，为空时只在内存中保存 |
-| NewSessionClient | 经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort` | 按对端 tailnet 地址创建 SessionService 客户端，测试用于指向假被控端 |
-| NewHostInfoClient | 同上，与 SessionService 客户端共用同一个传输 | 按对端 tailnet 地址创建 HostInfoService 客户端 |
+| NewSessionClient | tailnet 地址经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，其余地址访问 `https://<peer>:ports.RemoteAPIPort` 且只信任指纹等于入参 `fingerprint` 的证书 | 按对端地址与用户核对过的证书指纹创建 SessionService 客户端，测试用于指向假被控端 |
+| NewHostInfoClient | 经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，只走 tailnet，与 SessionService 的 tailnet 客户端共用同一个传输 | 按对端 tailnet 地址创建 HostInfoService 客户端 |
 | PairingTimeout | 70 秒 | PairDevice 等待上限：被控端排队最长 30 秒、30 秒配对锁，再留 10 秒余量 |
 | Logger | 丢弃日志 | 日志输出 |
 

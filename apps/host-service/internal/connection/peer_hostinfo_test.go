@@ -143,7 +143,7 @@ func newProxyEnv(t *testing.T) *proxyEnv {
 	testHarness.service.newHostInfoClient = func(_ netip.Addr) desklinkv1connect.HostInfoServiceClient {
 		return desklinkv1connect.NewHostInfoServiceClient(peerServer.Client(), peerServer.URL)
 	}
-	testHarness.service.newSessionClient = func(_ netip.Addr) desklinkv1connect.SessionServiceClient {
+	testHarness.service.newSessionClient = func(_ netip.Addr, _ string) desklinkv1connect.SessionServiceClient {
 		return desklinkv1connect.NewSessionServiceClient(peerServer.Client(), peerServer.URL)
 	}
 

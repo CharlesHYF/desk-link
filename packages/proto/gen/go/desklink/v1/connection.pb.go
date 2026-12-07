@@ -42,6 +42,10 @@ const (
 	ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING ConnectFailureReason = 5
 	// 配对 PIN 在时限内没有完成配对
 	ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT ConnectFailureReason = 6
+	// 临时码或固定密码未通过校验，或被控端锁定、拒绝、确认超时，文案取自被控端错误信息
+	ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED ConnectFailureReason = 7
+	// 直连对端的证书指纹未经用户核对或与期望不一致，凭据没有发出
+	ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED ConnectFailureReason = 8
 )
 
 // Enum value maps for ConnectFailureReason.
@@ -54,6 +58,8 @@ var (
 		4: "CONNECT_FAILURE_REASON_PEER_BUSY",
 		5: "CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING",
 		6: "CONNECT_FAILURE_REASON_PAIRING_TIMEOUT",
+		7: "CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED",
+		8: "CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED",
 	}
 	ConnectFailureReason_value = map[string]int32{
 		"CONNECT_FAILURE_REASON_UNSPECIFIED":             0,
@@ -63,6 +69,8 @@ var (
 		"CONNECT_FAILURE_REASON_PEER_BUSY":               4,
 		"CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING": 5,
 		"CONNECT_FAILURE_REASON_PAIRING_TIMEOUT":         6,
+		"CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED":     7,
+		"CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED":  8,
 	}
 )
 
@@ -99,8 +107,10 @@ type ConnectFailure struct {
 	Reason ConnectFailureReason   `protobuf:"varint,1,opt,name=reason,proto3,enum=desklink.v1.ConnectFailureReason" json:"reason,omitempty"`
 	// 仅 reason 为 PEER_BUSY 时有值，是占用被控端的控制端名称
 	BusyClientName string `protobuf:"bytes,2,opt,name=busy_client_name,json=busyClientName,proto3" json:"busy_client_name,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 仅 reason 为 CERTIFICATE_UNVERIFIED 时有值，是直连对端实际出示的证书指纹，大写十六进制
+	PeerCertificateFingerprint string `protobuf:"bytes,3,opt,name=peer_certificate_fingerprint,json=peerCertificateFingerprint,proto3" json:"peer_certificate_fingerprint,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *ConnectFailure) Reset() {
@@ -147,13 +157,28 @@ func (x *ConnectFailure) GetBusyClientName() string {
 	return ""
 }
 
+func (x *ConnectFailure) GetPeerCertificateFingerprint() string {
+	if x != nil {
+		return x.PeerCertificateFingerprint
+	}
+	return ""
+}
+
 type ConnectDeviceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对端设备 ID，取 Tailscale StableNodeID
 	DeviceId      string        `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	QualityPreset QualityPreset `protobuf:"varint,2,opt,name=quality_preset,json=qualityPreset,proto3,enum=desklink.v1.QualityPreset" json:"quality_preset,omitempty"`
+	// 非空时按该 IP 直连被控端并忽略 tailnet 查找，device_id 取同一个 IP 作为本机记录键
+	PeerAddress string `protobuf:"bytes,3,opt,name=peer_address,json=peerAddress,proto3" json:"peer_address,omitempty"`
+	// 直连时的认证方式，仅 TEMPORARY_CODE 与 FIXED_PASSWORD 有效
+	AuthMethod AuthMethod `protobuf:"varint,4,opt,name=auth_method,json=authMethod,proto3,enum=desklink.v1.AuthMethod" json:"auth_method,omitempty"`
+	// 直连时的临时码或固定密码
+	Credential string `protobuf:"bytes,5,opt,name=credential,proto3" json:"credential,omitempty"`
+	// 直连时用户从被控端界面核对过的证书指纹，为空或与对端实际证书不一致时拒绝发送凭据
+	PeerCertificateFingerprint string `protobuf:"bytes,6,opt,name=peer_certificate_fingerprint,json=peerCertificateFingerprint,proto3" json:"peer_certificate_fingerprint,omitempty"`
 	// 开始串流的显示器编号，为空时使用对端主屏
-	DisplayId     string `protobuf:"bytes,3,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
+	DisplayId     string `protobuf:"bytes,7,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -200,6 +225,34 @@ func (x *ConnectDeviceRequest) GetQualityPreset() QualityPreset {
 		return x.QualityPreset
 	}
 	return QualityPreset_QUALITY_PRESET_UNSPECIFIED
+}
+
+func (x *ConnectDeviceRequest) GetPeerAddress() string {
+	if x != nil {
+		return x.PeerAddress
+	}
+	return ""
+}
+
+func (x *ConnectDeviceRequest) GetAuthMethod() AuthMethod {
+	if x != nil {
+		return x.AuthMethod
+	}
+	return AuthMethod_AUTH_METHOD_UNSPECIFIED
+}
+
+func (x *ConnectDeviceRequest) GetCredential() string {
+	if x != nil {
+		return x.Credential
+	}
+	return ""
+}
+
+func (x *ConnectDeviceRequest) GetPeerCertificateFingerprint() string {
+	if x != nil {
+		return x.PeerCertificateFingerprint
+	}
+	return ""
 }
 
 func (x *ConnectDeviceRequest) GetDisplayId() string {
@@ -821,15 +874,23 @@ var File_desklink_v1_connection_proto protoreflect.FileDescriptor
 
 const file_desklink_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x1cdesklink/v1/connection.proto\x12\vdesklink.v1\x1a\x1bdesklink/v1/host_info.proto\x1a\x19desklink/v1/session.proto\"u\n" +
+	"\x1cdesklink/v1/connection.proto\x12\vdesklink.v1\x1a\x1bdesklink/v1/host_info.proto\x1a\x19desklink/v1/session.proto\"\xb7\x01\n" +
 	"\x0eConnectFailure\x129\n" +
 	"\x06reason\x18\x01 \x01(\x0e2!.desklink.v1.ConnectFailureReasonR\x06reason\x12(\n" +
-	"\x10busy_client_name\x18\x02 \x01(\tR\x0ebusyClientName\"\x95\x01\n" +
+	"\x10busy_client_name\x18\x02 \x01(\tR\x0ebusyClientName\x12@\n" +
+	"\x1cpeer_certificate_fingerprint\x18\x03 \x01(\tR\x1apeerCertificateFingerprint\"\xd4\x02\n" +
 	"\x14ConnectDeviceRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12A\n" +
-	"\x0equality_preset\x18\x02 \x01(\x0e2\x1a.desklink.v1.QualityPresetR\rqualityPreset\x12\x1d\n" +
+	"\x0equality_preset\x18\x02 \x01(\x0e2\x1a.desklink.v1.QualityPresetR\rqualityPreset\x12!\n" +
+	"\fpeer_address\x18\x03 \x01(\tR\vpeerAddress\x128\n" +
+	"\vauth_method\x18\x04 \x01(\x0e2\x17.desklink.v1.AuthMethodR\n" +
+	"authMethod\x12\x1e\n" +
 	"\n" +
-	"display_id\x18\x03 \x01(\tR\tdisplayId\"\xd7\x02\n" +
+	"credential\x18\x05 \x01(\tR\n" +
+	"credential\x12@\n" +
+	"\x1cpeer_certificate_fingerprint\x18\x06 \x01(\tR\x1apeerCertificateFingerprint\x12\x1d\n" +
+	"\n" +
+	"display_id\x18\a \x01(\tR\tdisplayId\"\xd7\x02\n" +
 	"\x15ConnectDeviceResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12+\n" +
@@ -863,7 +924,7 @@ const file_desklink_v1_connection_proto_rawDesc = "" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1d\n" +
 	"\n" +
 	"display_id\x18\x02 \x01(\tR\tdisplayId\"\x1b\n" +
-	"\x19SwitchPeerDisplayResponse*\xce\x02\n" +
+	"\x19SwitchPeerDisplayResponse*\xb1\x03\n" +
 	"\x14ConnectFailureReason\x12&\n" +
 	"\"CONNECT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12'\n" +
 	"#CONNECT_FAILURE_REASON_PEER_OFFLINE\x10\x01\x122\n" +
@@ -871,7 +932,9 @@ const file_desklink_v1_connection_proto_rawDesc = "" +
 	"'CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH\x10\x03\x12$\n" +
 	" CONNECT_FAILURE_REASON_PEER_BUSY\x10\x04\x122\n" +
 	".CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING\x10\x05\x12*\n" +
-	"&CONNECT_FAILURE_REASON_PAIRING_TIMEOUT\x10\x062\x92\x05\n" +
+	"&CONNECT_FAILURE_REASON_PAIRING_TIMEOUT\x10\x06\x12.\n" +
+	"*CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED\x10\a\x121\n" +
+	"-CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED\x10\b2\x92\x05\n" +
 	"\x11ConnectionService\x12V\n" +
 	"\rConnectDevice\x12!.desklink.v1.ConnectDeviceRequest\x1a\".desklink.v1.ConnectDeviceResponse\x12M\n" +
 	"\n" +
@@ -914,32 +977,34 @@ var file_desklink_v1_connection_proto_goTypes = []any{
 	(*SwitchPeerDisplayRequest)(nil),  // 14: desklink.v1.SwitchPeerDisplayRequest
 	(*SwitchPeerDisplayResponse)(nil), // 15: desklink.v1.SwitchPeerDisplayResponse
 	(QualityPreset)(0),                // 16: desklink.v1.QualityPreset
-	(*HostInfo)(nil),                  // 17: desklink.v1.HostInfo
+	(AuthMethod)(0),                   // 17: desklink.v1.AuthMethod
+	(*HostInfo)(nil),                  // 18: desklink.v1.HostInfo
 }
 var file_desklink_v1_connection_proto_depIdxs = []int32{
 	0,  // 0: desklink.v1.ConnectFailure.reason:type_name -> desklink.v1.ConnectFailureReason
 	16, // 1: desklink.v1.ConnectDeviceRequest.quality_preset:type_name -> desklink.v1.QualityPreset
-	17, // 2: desklink.v1.GetPeerHostInfoResponse.host_info:type_name -> desklink.v1.HostInfo
-	17, // 3: desklink.v1.WatchPeerHostInfoResponse.host_info:type_name -> desklink.v1.HostInfo
-	2,  // 4: desklink.v1.ConnectionService.ConnectDevice:input_type -> desklink.v1.ConnectDeviceRequest
-	4,  // 5: desklink.v1.ConnectionService.PairDevice:input_type -> desklink.v1.PairDeviceRequest
-	6,  // 6: desklink.v1.ConnectionService.EndConnection:input_type -> desklink.v1.EndConnectionRequest
-	8,  // 7: desklink.v1.ConnectionService.ForgetPairing:input_type -> desklink.v1.ForgetPairingRequest
-	10, // 8: desklink.v1.ConnectionService.GetPeerHostInfo:input_type -> desklink.v1.GetPeerHostInfoRequest
-	12, // 9: desklink.v1.ConnectionService.WatchPeerHostInfo:input_type -> desklink.v1.WatchPeerHostInfoRequest
-	14, // 10: desklink.v1.ConnectionService.SwitchPeerDisplay:input_type -> desklink.v1.SwitchPeerDisplayRequest
-	3,  // 11: desklink.v1.ConnectionService.ConnectDevice:output_type -> desklink.v1.ConnectDeviceResponse
-	5,  // 12: desklink.v1.ConnectionService.PairDevice:output_type -> desklink.v1.PairDeviceResponse
-	7,  // 13: desklink.v1.ConnectionService.EndConnection:output_type -> desklink.v1.EndConnectionResponse
-	9,  // 14: desklink.v1.ConnectionService.ForgetPairing:output_type -> desklink.v1.ForgetPairingResponse
-	11, // 15: desklink.v1.ConnectionService.GetPeerHostInfo:output_type -> desklink.v1.GetPeerHostInfoResponse
-	13, // 16: desklink.v1.ConnectionService.WatchPeerHostInfo:output_type -> desklink.v1.WatchPeerHostInfoResponse
-	15, // 17: desklink.v1.ConnectionService.SwitchPeerDisplay:output_type -> desklink.v1.SwitchPeerDisplayResponse
-	11, // [11:18] is the sub-list for method output_type
-	4,  // [4:11] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	17, // 2: desklink.v1.ConnectDeviceRequest.auth_method:type_name -> desklink.v1.AuthMethod
+	18, // 3: desklink.v1.GetPeerHostInfoResponse.host_info:type_name -> desklink.v1.HostInfo
+	18, // 4: desklink.v1.WatchPeerHostInfoResponse.host_info:type_name -> desklink.v1.HostInfo
+	2,  // 5: desklink.v1.ConnectionService.ConnectDevice:input_type -> desklink.v1.ConnectDeviceRequest
+	4,  // 6: desklink.v1.ConnectionService.PairDevice:input_type -> desklink.v1.PairDeviceRequest
+	6,  // 7: desklink.v1.ConnectionService.EndConnection:input_type -> desklink.v1.EndConnectionRequest
+	8,  // 8: desklink.v1.ConnectionService.ForgetPairing:input_type -> desklink.v1.ForgetPairingRequest
+	10, // 9: desklink.v1.ConnectionService.GetPeerHostInfo:input_type -> desklink.v1.GetPeerHostInfoRequest
+	12, // 10: desklink.v1.ConnectionService.WatchPeerHostInfo:input_type -> desklink.v1.WatchPeerHostInfoRequest
+	14, // 11: desklink.v1.ConnectionService.SwitchPeerDisplay:input_type -> desklink.v1.SwitchPeerDisplayRequest
+	3,  // 12: desklink.v1.ConnectionService.ConnectDevice:output_type -> desklink.v1.ConnectDeviceResponse
+	5,  // 13: desklink.v1.ConnectionService.PairDevice:output_type -> desklink.v1.PairDeviceResponse
+	7,  // 14: desklink.v1.ConnectionService.EndConnection:output_type -> desklink.v1.EndConnectionResponse
+	9,  // 15: desklink.v1.ConnectionService.ForgetPairing:output_type -> desklink.v1.ForgetPairingResponse
+	11, // 16: desklink.v1.ConnectionService.GetPeerHostInfo:output_type -> desklink.v1.GetPeerHostInfoResponse
+	13, // 17: desklink.v1.ConnectionService.WatchPeerHostInfo:output_type -> desklink.v1.WatchPeerHostInfoResponse
+	15, // 18: desklink.v1.ConnectionService.SwitchPeerDisplay:output_type -> desklink.v1.SwitchPeerDisplayResponse
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_desklink_v1_connection_proto_init() }

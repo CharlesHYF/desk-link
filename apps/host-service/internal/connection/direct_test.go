@@ -1,0 +1,263 @@
+// 连接码直连的单元测试，覆盖参数校验、凭据透传、失败映射与回环转发选择
+// 创建日期：2026-12-07
+// 修改日期：2026-12-07
+
+package connection
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/require"
+
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+)
+
+const testLanAddress = "192.168.1.41"
+
+// connectByCode 以连接码方式调用 ConnectDevice。
+func (testHarness *harness) connectByCode(address string, method desklinkv1.AuthMethod, credential string) (*desklinkv1.ConnectDeviceResponse, error) {
+	response, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
+		DeviceId:    address,
+		PeerAddress: address,
+		AuthMethod:  method,
+		Credential:  credential,
+	}))
+
+	if err != nil {
+		return nil, err
+	}
+
+	return response.Msg, nil
+}
+
+// useDirectLoopback 为直连配置独立的假回环转发，便于区分两类转发。
+func (testHarness *harness) useDirectLoopback() *fakeLoopback {
+	direct := &fakeLoopback{recorder: testHarness.recorder, nextBase: testLoopback + 100}
+	testHarness.service.directLoopback = direct
+
+	return direct
+}
+
+func TestConnectByCodeSendsCredentialAndUsesDirectLoopback(t *testing.T) {
+	testHarness := newHarness(t)
+	direct := testHarness.useDirectLoopback()
+
+	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+	require.Equal(t, "127.0.0.1:"+strconv.Itoa(testLoopback+100), response.GetMoonlightAddress())
+	require.Regexp(t, fourDigitPattern, response.GetPairingPin())
+	require.Equal(t, testLanAddress, response.GetDeviceName())
+
+	message := testHarness.remote.getRequestMessages()[0]
+
+	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, message.GetAuthMethod())
+	require.Equal(t, "123456", message.GetCredential())
+	require.Equal(t, testLocalID, message.GetClientId())
+	require.Equal(t, testLanAddress, direct.getOpenedArgs()[0].String())
+	require.Empty(t, testHarness.loopback.getOpenedArgs())
+	require.Empty(t, testHarness.peers.getDialRecord())
+}
+
+func TestConnectByCodeUsesTailnetLoopbackForTailnetAddress(t *testing.T) {
+	testHarness := newHarness(t)
+	direct := testHarness.useDirectLoopback()
+
+	_, err := testHarness.connectByCode("100.88.41.17", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1")
+
+	require.NoError(t, err)
+	require.Len(t, testHarness.loopback.getOpenedArgs(), 1)
+	require.Empty(t, direct.getOpenedArgs())
+	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, testHarness.remote.getRequestMessages()[0].GetAuthMethod())
+}
+
+func TestConnectByCodeFallsBackToHostnameIdentityWhenNotLoggedIn(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.peers.statusErr = errors.New("尚未登录")
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+
+	message := testHarness.remote.getRequestMessages()[0]
+
+	require.Contains(t, message.GetClientId(), "desklink-")
+	require.NotEmpty(t, message.GetClientName())
+}
+
+func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
+	testCases := []struct {
+		name       string
+		address    string
+		method     desklinkv1.AuthMethod
+		credential string
+	}{
+		{"地址不是 IP", "office-pc", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"},
+		{"同账号方式不允许直连", testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "123456"},
+		{"未指定认证方式", testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED, "123456"},
+		{"凭据为空", testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, ""},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			testHarness := newHarness(t)
+
+			_, err := testHarness.connectByCode(testCase.address, testCase.method, testCase.credential)
+
+			require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+			require.Equal(t, 0, testHarness.recorder.count("remote-request"))
+		})
+	}
+}
+
+func TestConnectByCodeMapsRemoteFailures(t *testing.T) {
+	testCases := []struct {
+		name         string
+		remoteError  error
+		expectedCode connect.Code
+		reason       desklinkv1.ConnectFailureReason
+		message      string
+	}{
+		{
+			name:         "码错误保留被控端文案",
+			remoteError:  connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次")),
+			expectedCode: connect.CodeUnauthenticated,
+			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+			message:      "连接码或密码不正确，还可以再试 4 次",
+		},
+		{
+			name:         "来源被锁定",
+			remoteError:  connect.NewError(connect.CodeResourceExhausted, errors.New("尝试次数过多，请 5 分钟后再试")),
+			expectedCode: connect.CodeResourceExhausted,
+			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+			message:      "尝试次数过多，请 5 分钟后再试",
+		},
+		{
+			name:         "本机拒绝",
+			remoteError:  connect.NewError(connect.CodePermissionDenied, errors.New("对方拒绝了连接请求")),
+			expectedCode: connect.CodePermissionDenied,
+			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+			message:      "对方拒绝了连接请求",
+		},
+		{
+			name:         "确认超时",
+			remoteError:  connect.NewError(connect.CodeDeadlineExceeded, errors.New("对方没有响应，请让对方点击'允许'")),
+			expectedCode: connect.CodeDeadlineExceeded,
+			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+			message:      "对方没有响应，请让对方点击'允许'",
+		},
+		{
+			name:         "未开启被控开关",
+			remoteError:  connect.NewError(connect.CodeFailedPrecondition, errors.New("disabled")),
+			expectedCode: connect.CodeFailedPrecondition,
+			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED,
+		},
+		{
+			name:         "被控端不可用",
+			remoteError:  connect.NewError(connect.CodeUnavailable, errors.New("down")),
+			expectedCode: connect.CodeUnavailable,
+			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE,
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			testHarness := newHarness(t)
+			testHarness.remote.setRequestFunc(func(_ context.Context) error {
+				return testCase.remoteError
+			})
+
+			_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+			requireFailure(t, err, testCase.expectedCode, testCase.reason)
+
+			if testCase.message != "" {
+				var connectError *connect.Error
+
+				require.True(t, errors.As(err, &connectError))
+				require.Equal(t, testCase.message, connectError.Message())
+			}
+
+			require.Equal(t, 0, testHarness.recorder.count("loopback-open"))
+		})
+	}
+}
+
+func TestConnectByCodePairsAndEndsOnDirectLoopback(t *testing.T) {
+	testHarness := newHarness(t)
+	direct := testHarness.useDirectLoopback()
+
+	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+	require.NoError(t, testHarness.pairDevice(testLanAddress))
+	require.Equal(t, response.GetPairingPin(), testHarness.remote.getPairingMessages()[0].GetPin())
+	require.NoError(t, testHarness.endConnection(testLanAddress))
+	require.Equal(t, []string{testLanAddress}, direct.getClosedDevices())
+	require.Empty(t, testHarness.loopback.getClosedDevices())
+	require.Equal(t, []string{"session-1"}, testHarness.remote.getEndSessionIDs())
+}
+
+func TestConnectByCodeEndsRemoteSessionWhenLoopbackFails(t *testing.T) {
+	testHarness := newHarness(t)
+	direct := testHarness.useDirectLoopback()
+	direct.openError = errors.New("端口耗尽")
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
+	require.Equal(t, []string{"session-1"}, testHarness.remote.getEndSessionIDs())
+}
+
+func TestIsTailnetAddress(t *testing.T) {
+	testCases := map[string]bool{
+		"100.64.0.2:47980":             true,
+		"100.127.255.254:47980":        true,
+		"[fd7a:115c:a1e0::1]:47980":    true,
+		"192.168.1.41:47980":           false,
+		"8.8.8.8:47980":                false,
+		"100.128.0.1:47980":            false,
+		"[2001:db8::1]:47980":          false,
+		"home-pc.tailnet.ts.net:47980": true,
+		"no-port":                      true,
+	}
+
+	for address, expected := range testCases {
+		require.Equal(t, expected, isTailnetAddress(address), address)
+	}
+}
+
+func TestNewServiceDefaultsDirectLoopbackToLoopback(t *testing.T) {
+	loopback := &fakeLoopback{recorder: &eventRecorder{}}
+	service, err := NewService(Options{Peers: newFakePeers(), Loopback: loopback})
+
+	require.NoError(t, err)
+	require.Same(t, loopback, service.directLoopback)
+}
+
+func TestConnectByCodeRequiresPairingAgainAfterPreviousSession(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	first, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+	require.False(t, first.GetIsPaired())
+	require.NoError(t, testHarness.pairDevice(testLanAddress))
+
+	_, err = testHarness.service.EndConnection(context.Background(), connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: testLanAddress}))
+
+	require.NoError(t, err)
+
+	second, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "654321")
+
+	require.NoError(t, err)
+	require.False(t, second.GetIsPaired(), "被控端在连接码会话结束后取消配对，再次直连必须重新配对")
+	require.Regexp(t, fourDigitPattern, second.GetPairingPin())
+	require.NoError(t, testHarness.pairDevice(testLanAddress))
+	require.Equal(t, 2, testHarness.recorder.count("remote-pair"))
+}

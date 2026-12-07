@@ -1,6 +1,6 @@
-// winsys Windows 真实实现的集成测试，需要管理员权限的用例在非提权时跳过
+// winsys Windows 真实实现的集成测试，需要管理员权限的用例在非提权时跳过，CI 设置 DESKLINK_REQUIRE_ELEVATED 后改为失败
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package winsys
 
@@ -45,6 +45,9 @@ const (
 	testPersistFileLoadReadAccess = 0
 )
 
+// requireElevatedEnv 非空时，需要管理员权限的用例在未提权时失败而不是跳过。
+const requireElevatedEnv = "DESKLINK_REQUIRE_ELEVATED"
+
 func newTestSystem(t *testing.T) System {
 	t.Helper()
 
@@ -57,9 +60,15 @@ func newTestSystem(t *testing.T) System {
 func requireElevated(t *testing.T) {
 	t.Helper()
 
-	if !IsElevated() {
-		t.Skip("需要管理员权限，当前进程未提权")
+	if IsElevated() {
+		return
 	}
+
+	if os.Getenv(requireElevatedEnv) != "" {
+		t.Fatalf("环境变量 %s 要求以管理员身份运行，当前进程未提权", requireElevatedEnv)
+	}
+
+	t.Skip("需要管理员权限，当前进程未提权")
 }
 
 func TestNewSystemReturnsAllControllersOnWindows(t *testing.T) {
@@ -185,10 +194,17 @@ func TestServiceLifecycleCreateUpdateDelete(t *testing.T) {
 	status, err := services.Query(testServiceName)
 	require.NoError(t, err)
 	assert.Equal(t, ServiceStateStopped, status.State)
+	assert.Equal(t, ServiceStartAutomatic, status.StartType)
 	assert.True(t, strings.EqualFold(binaryPath, status.BinaryPath), status.BinaryPath)
 
 	spec.DisplayName = "DeskLink Winsys Test Updated"
+	spec.StartType = ServiceStartManual
 	require.NoError(t, services.UpdateConfig(spec))
+
+	status, err = services.Query(testServiceName)
+	require.NoError(t, err)
+	assert.Equal(t, ServiceStartManual, status.StartType)
+
 	require.NoError(t, services.Stop(ctx, testServiceName))
 	require.NoError(t, services.Delete(ctx, testServiceName))
 

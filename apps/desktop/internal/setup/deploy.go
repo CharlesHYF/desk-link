@@ -1,6 +1,6 @@
 // 解析应用包路径、查询部署状态并通过管理员授权执行部署
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package setup
 
@@ -31,6 +31,9 @@ const (
 	// osascriptCancelCode 是 osascript 在用户取消授权时输出的错误码。
 	osascriptCancelCode = "-128"
 )
+
+// ErrSunshineBundleMissing 表示非开发版本的应用包缺少 Sunshine.app，部署无法进行。
+var ErrSunshineBundleMissing = errors.New("应用包缺少 Sunshine.app，请重新安装完整的 DeskLink")
 
 // BundlePathResolver 解析当前应用包（*.app）的路径。
 type BundlePathResolver interface {
@@ -124,8 +127,16 @@ func (service *Service) runDeploy(ctx context.Context) (DeployStatusResponse, er
 		return service.buildStatusResponse(DeployStateBundleNotInstalled, "", bundleNotInstalledMessage), nil
 	}
 
-	helperPath := resolveHelperPath(bundlePath)
 	allowMissingSunshine := service.GetVersion() == devVersion
+
+	if !allowMissingSunshine {
+		err = checkSunshineBundle(bundlePath)
+		if err != nil {
+			return DeployStatusResponse{}, err
+		}
+	}
+
+	helperPath := resolveHelperPath(bundlePath)
 	script := buildDeployScript(helperPath, bundlePath, allowMissingSunshine)
 
 	stdout, err := service.Runner.Run(ctx, "osascript", "-e", script)
@@ -134,6 +145,22 @@ func (service *Service) runDeploy(ctx context.Context) (DeployStatusResponse, er
 	}
 
 	return service.queryDeployStatus(ctx)
+}
+
+// checkSunshineBundle 检查应用包内存在 Sunshine.app 目录，缺失时返回 ErrSunshineBundleMissing。
+func checkSunshineBundle(bundlePath string) error {
+	sunshineBundle := filepath.Join(bundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))
+
+	info, err := os.Stat(sunshineBundle)
+	if err == nil && info.IsDir() {
+		return nil
+	}
+
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("检查 %s 失败: %w", sunshineBundle, err)
+	}
+
+	return fmt.Errorf("%s 不存在: %w", sunshineBundle, ErrSunshineBundleMissing)
 }
 
 // resolveHelperPath 获取 desk-link 服务程序的来源路径，环境变量优先。

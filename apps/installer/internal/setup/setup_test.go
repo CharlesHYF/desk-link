@@ -1,6 +1,6 @@
 // 安装引擎的全新安装流程测试与三个测试文件共用的测试辅助
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 package setup
 
@@ -289,9 +289,18 @@ func TestRunFreshInstall(t *testing.T) {
 
 	assert.ElementsMatch(t, []string{layout.ServiceSunshineName, layout.ServiceCoreName, foreignServiceName}, env.fake.ServiceNames())
 
-	for _, definition := range env.layout.Services() {
-		assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(definition.Name))
+	assert.Equal(t, winsys.ServiceStateStopped, env.fake.ServiceState(layout.ServiceSunshineName), "desk-link-sunshine 手动启动，安装结束时不应运行")
+	assert.Equal(t, winsys.ServiceStateRunning, env.fake.ServiceState(layout.ServiceCoreName))
 
+	sunshineSpec, isSunshineFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isSunshineFound)
+	assert.Equal(t, winsys.ServiceStartManual, sunshineSpec.StartType)
+
+	coreSpec, isCoreFound := env.fake.ServiceSpec(layout.ServiceCoreName)
+	require.True(t, isCoreFound)
+	assert.Equal(t, winsys.ServiceStartAutomatic, coreSpec.StartType)
+
+	for _, definition := range env.layout.Services() {
 		spec, isFound := env.fake.ServiceSpec(definition.Name)
 		require.True(t, isFound)
 		assert.Equal(t, definition.BinaryPath, spec.BinaryPath)
@@ -406,7 +415,20 @@ func TestRunReportsStepsInOrder(t *testing.T) {
 	assert.Equal(t, 100, env.events[len(env.events)-1].Percent)
 }
 
-func TestRunStartsServicesInOrderAfterEverythingElse(t *testing.T) {
+// countCallsWithPrefix 统计以 prefix 开头的调用记录条数。
+func countCallsWithPrefix(calls []string, prefix string) int {
+	count := 0
+
+	for _, call := range calls {
+		if strings.HasPrefix(call, prefix) {
+			count++
+		}
+	}
+
+	return count
+}
+
+func TestRunStartsOnlyAutomaticServiceAfterEverythingElse(t *testing.T) {
 	env := newTestEnvironment(t)
 
 	_, err := env.install(newFakePayload("1.0.0", map[string]string{"desklink.exe": "desktop"}), true)
@@ -414,13 +436,12 @@ func TestRunStartsServicesInOrderAfterEverythingElse(t *testing.T) {
 
 	calls := env.fake.Calls()
 
-	sunshineStart := indexOfCall(calls, "service.start desk-link-sunshine")
 	coreStart := indexOfCall(calls, "service.start desk-link")
 
-	require.NotEqual(t, -1, sunshineStart)
 	require.NotEqual(t, -1, coreStart)
-	assert.Less(t, sunshineStart, coreStart)
-	assert.Less(t, lastIndexOfPrefix(calls, "shortcut.create"), sunshineStart)
+	assert.Equal(t, -1, indexOfCall(calls, "service.start desk-link-sunshine"), "desk-link-sunshine 由 desk-link 启停，安装流程不得启动")
+	assert.Equal(t, 1, countCallsWithPrefix(calls, "service.start"), "只应启动 desk-link 一个服务")
+	assert.Less(t, lastIndexOfPrefix(calls, "shortcut.create"), coreStart)
 	assert.Less(t, indexOfCall(calls, "service.create desk-link-sunshine"), indexOfCall(calls, "service.create desk-link"))
 	assert.Equal(t, -1, firstIndexOfPrefix(calls, "service.delete"), "成功安装不应删除任何服务")
 }

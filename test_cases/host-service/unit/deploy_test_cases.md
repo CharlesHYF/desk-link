@@ -14,15 +14,15 @@
 | DP-007 | P0 | resume-watch 删除标记 | 已 pause-watch | resume-watch | 标记文件不存在；多余参数返回 ErrUsage | 与预计一致 | Pass | TestResumeWatchCommandRemovesMarker |
 | DP-008 | P0 | install 缺少 --app-bundle | 无 | install | 返回 ErrUsage，文案含 --app-bundle | 与预计一致 | Pass | TestInstallCommandRequiresAppBundle |
 | DP-009 | P1 | install 非法参数 | 无 | --bogus、多余位置参数 | 返回 ErrUsage | 与预计一致 | Pass | TestInstallCommandRejectsInvalidArguments |
-| DP-010 | P0 | install 参数传入部署流程 | 临时应用包无 sunshine 目录 | 不带与带 --allow-missing-sunshine | 前者返回 ErrSunshinePayloadMissing，后者不再是该错误 | 与预计一致 | Pass | TestInstallCommandPassesArgumentsToInstall |
+| DP-010 | P0 | install 参数传入部署流程 | 临时应用包无 Sunshine.app | 不带与带 --allow-missing-sunshine | 前者返回 ErrSunshinePayloadMissing，后者不再是该错误 | 与预计一致 | Pass | TestInstallCommandPassesArgumentsToInstall |
 | DP-011 | P0 | version 输出 | 无 | WriteVersion | 输出与 version.Get() 一致的一行 | 与预计一致 | Pass | TestWriteVersionPrintsCurrentVersion；实跑 `bin/desk-link version` 见交付记录 |
 | DP-012 | P2 | 真实环境分发 | 无 | RunCommand 传 unknown | 返回 ErrUsage | 与预计一致 | Pass | TestRunCommandUsesRealEnvironment |
-| DP-013 | P0 | 正常安装 | 临时根目录，假 Runner，含 sunshine 目录与旧暂停标记 | Install | HelperBinary 权限 0755 且内容一致；两个 plist 与 T1 生成一致且权限 0644；install.json 记录应用路径、版本与时间；暂停标记被删除；日志与 Sunshine 配置目录存在；命令顺序为 bootout sunshine、bootout core、bootstrap sunshine、bootstrap core；三个文件执行所有者变更 | 与预计一致 | Pass | TestInstallDeploysEverything |
-| DP-014 | P0 | 复制 Sunshine 目录 | 旧 Sunshine 目录含 stale.txt | Install | 旧文件被删除；新文件、权限 0755、符号链接都保留 | 与预计一致 | Pass | TestInstallCopiesSunshineDirectoryReplacingOldOne |
+| DP-013 | P0 | 正常安装 | 临时根目录，假 Runner，含假 Sunshine.app 与旧暂停标记 | Install | HelperBinary 权限 0755 且内容一致；两个 plist 与 T1 生成一致且权限 0644；install.json 记录应用路径、版本与时间；暂停标记被删除；日志与 Sunshine 配置目录存在；命令顺序为 bootout sunshine、bootout core、bootstrap sunshine、bootstrap core；三个文件执行所有者变更 | 与预计一致 | Pass | TestInstallDeploysEverything |
+| DP-014 | P0 | 整包复制 Sunshine.app 并替换旧 bin | 旧 DataDir/bin 含 stale.txt 与旧 sunshine | Install | 旧文件被删除；SunshineBinary 存在、内容一致且权限 0755；_CodeSignature 与 Frameworks 内文件保留 | 与预计一致 | Pass | TestInstallCopiesSunshineAppBundleReplacingOldBin |
 | DP-015 | P0 | 拒绝不稳定路径 | 无 | /Volumes/ 与含 /AppTranslocation/ 的路径 | 返回 ErrBundleNotInstalled，文案含"请先把 DeskLink 拖进'应用程序'再打开"，没有执行命令 | 与预计一致 | Pass | TestInstallRejectsUnstableBundlePaths |
 | DP-016 | P0 | 拒绝无效应用包 | 无 | 相对路径、后缀非 .app、bundle id 不符、缺少 Info.plist | 前三者返回 ErrBundleInvalid，缺少 Info.plist 返回 ErrNotExist，均不执行命令与复制 | 与预计一致 | Pass | TestInstallRejectsInvalidBundle |
-| DP-017 | P0 | 缺少 Sunshine 载荷 | 应用包无 sunshine 目录 | Install | 返回 ErrSunshinePayloadMissing，没有执行命令，没有复制文件 | 与预计一致 | Pass | TestInstallFailsWhenSunshinePayloadMissing |
-| DP-018 | P0 | Sunshine 可选时跳过 | 应用包无 sunshine 目录 | IsSunshineOptional 为 true | 不写 Sunshine plist、不建 Sunshine 目录；命令为 bootout x2 与 bootstrap core | 与预计一致 | Pass | TestInstallSkipsSunshineWhenOptional |
+| DP-017 | P0 | 缺少 Sunshine 载荷 | 应用包无 Sunshine.app | Install | 返回 ErrSunshinePayloadMissing，没有执行命令，没有复制文件 | 与预计一致 | Pass | TestInstallFailsWhenSunshinePayloadMissing |
+| DP-018 | P0 | Sunshine 可选时跳过 | 应用包无 Sunshine.app | IsSunshineOptional 为 true | 不写 Sunshine plist、不建 Sunshine 目录；命令为 bootout x2 与 bootstrap core | 与预计一致 | Pass | TestInstallSkipsSunshineWhenOptional |
 | DP-019 | P0 | 残留数据先清理 | DataDir 有旧文件，无 helper 与 plist | Install | 旧文件被清理；清理命令（tccutil）先于安装的 bootout core；之后安装记录写入，最后一条命令是 bootstrap core | 与预计一致 | Pass | TestInstallCleansResidueWhenHelperMissing |
 | DP-020 | P0 | 覆盖安装保留数据 | helper 与 plist 已存在，DataDir 有 tailnet 状态 | Install | 状态文件保留，helper 被新版覆盖，不触发残留清理（共 4 条命令） | 与预计一致 | Pass | TestInstallKeepsDataWhenAlreadyDeployed |
 | DP-021 | P1 | 服务未加载视为成功 | bootout 返回退出码 113 | Install | 安装成功 | 与预计一致 | Pass | TestInstallIgnoresServicesNotLoaded |
@@ -36,3 +36,9 @@
 | DP-029 | P1 | PauseWatch 时长不大于 0 | 临时布局 | 0 | 返回含"暂停监视应用包失败"的错误，不写标记 | 与预计一致 | Pass | TestPauseWatchRejectsNonPositiveDuration |
 | DP-030 | P0 | ResumeWatch 删除标记 | 临时布局 | 无标记时与有标记时各调用 | 均成功，标记不存在 | 与预计一致 | Pass | TestResumeWatchRemovesMarkerAndToleratesMissing |
 | DP-031 | P1 | ResumeWatch 删除失败 | 标记路径是非空目录 | ResumeWatch | 返回含"恢复监视应用包失败"的错误 | 与预计一致 | Pass | TestResumeWatchReturnsErrorWhenRemoveFails |
+| DP-032 | P0 | 保留 Sunshine.app 符号链接 | 假 Sunshine.app 含 Contents/MacOS/Frameworks 指向 ../Frameworks 与 Versions/Current 指向 A | Install | 两个链接仍是符号链接，目标原样为 ../Frameworks 与 A，经链接可读到 Frameworks 内文件 | 与预计一致 | Pass | TestInstallPreservesSunshineSymlinks |
+| DP-033 | P0 | Sunshine plist 只加载不启动 | 假 Sunshine.app | Install | 写入的 plist 含 Contents/MacOS 下可执行文件路径，RunAtLoad 与 KeepAlive 为 false，不含测试 root | 与预计一致 | Pass | TestInstallWritesSunshinePlistThatOnlyLoads |
+| DP-034 | P1 | 约定可执行文件名不存在时读取 CFBundleExecutable | 假 Sunshine.app 的可执行文件名为 SunshineApp，假 plutil 输出该名称 | Install | 调用 `plutil -extract CFBundleExecutable raw -o - <源 Info.plist>`；plist 使用 SunshineApp；仍先加载 Sunshine | 与预计一致 | Pass | TestInstallFallsBackToBundleExecutableName |
+| DP-035 | P0 | 可执行文件解析失败 | plutil 输出为空、含 `/`、或对应文件不存在 | Install | 返回 ErrSunshineExecutableMissing；只调用了 plutil，没有 launchctl，没有复制服务程序 | 与预计一致 | Pass | TestInstallFailsWhenSunshineExecutableCannotBeResolved |
+| DP-036 | P0 | 只有旧版 sunshine 目录 | 应用包仅有 Contents/Resources/sunshine | Install | 返回 ErrSunshinePayloadMissing，没有执行命令 | 与预计一致 | Pass | TestInstallFailsWhenOnlyOldSunshineDirectoryExists |
+| DP-037 | P1 | Sunshine.app 路径是普通文件 | Contents/Resources/Sunshine.app 是文件 | Install | 返回 ErrSunshinePayloadMissing，没有执行命令 | 与预计一致 | Pass | TestInstallFailsWhenSunshinePayloadIsFile |

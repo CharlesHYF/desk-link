@@ -1,6 +1,6 @@
 // 被控端转发的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package ports
 
@@ -141,4 +141,29 @@ func TestStartHostForwardingStopsListeningAfterClose(t *testing.T) {
 
 	require.NoError(t, forwarder.Close())
 	assert.True(t, IsForwardPortSetFree(standardSet))
+}
+
+func TestBuildLANRoutesListensOnAllInterfaces(t *testing.T) {
+	standardSet, err := DerivePortSet(StandardBase)
+	require.NoError(t, err)
+	actualSet, err := DerivePortSet(FirstCandidateBase + 200)
+	require.NoError(t, err)
+
+	routes := BuildLANRoutes(standardSet, actualSet)
+
+	assert.Equal(t, []Route{
+		{Network: NetworkTCP, ListenAddress: ":47984", TargetAddress: "127.0.0.1:42184"},
+		{Network: NetworkTCP, ListenAddress: ":47989", TargetAddress: "127.0.0.1:42189"},
+		{Network: NetworkTCP, ListenAddress: ":48010", TargetAddress: "127.0.0.1:42210"},
+		{Network: NetworkUDP, ListenAddress: ":47998", TargetAddress: "127.0.0.1:42198"},
+		{Network: NetworkUDP, ListenAddress: ":47999", TargetAddress: "127.0.0.1:42199"},
+		{Network: NetworkUDP, ListenAddress: ":48000", TargetAddress: "127.0.0.1:42200"},
+	}, routes)
+}
+
+func TestStartLANForwardingRejectsEmptyActualSet(t *testing.T) {
+	forwarder, err := StartLANForwarding(PortSet{}, ForwardOptions{})
+
+	require.ErrorIs(t, err, ErrInvalidForwardConfig)
+	assert.Nil(t, forwarder)
 }

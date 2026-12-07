@@ -1,6 +1,6 @@
 // Windows 安装目录布局与 DeskLink 资源所有权判定
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package layout
 
@@ -65,6 +65,15 @@ type Roots struct {
 	CommonDesktop  string
 }
 
+// ServiceStartType 是服务的启动类型，零值为自动启动。
+type ServiceStartType int
+
+// 服务启动类型取值，手动启动的服务由其他程序在配置就绪后启动。
+const (
+	ServiceStartAutomatic ServiceStartType = iota
+	ServiceStartManual
+)
+
 // ServiceDefinition 描述一个要注册的 Windows 服务。
 type ServiceDefinition struct {
 	Name        string
@@ -72,6 +81,7 @@ type ServiceDefinition struct {
 	Description string
 	BinaryPath  string
 	Args        []string
+	StartType   ServiceStartType
 }
 
 // FirewallRuleDefinition 描述一条放行 DeskLink 自己程序的防火墙规则。
@@ -253,7 +263,7 @@ func (layout Layout) UninstallString() string {
 	return `"` + layout.UninstallerExe() + `" ` + uninstallArgument
 }
 
-// Services 按创建顺序返回两个服务定义，desk-link-sunshine 在前，desk-link 在后。
+// Services 按创建顺序返回两个服务定义，desk-link-sunshine 手动启动在前，desk-link 自动启动在后。
 func (layout Layout) Services() []ServiceDefinition {
 	return []ServiceDefinition{
 		{
@@ -262,12 +272,14 @@ func (layout Layout) Services() []ServiceDefinition {
 			Description: sunshineDescription,
 			BinaryPath:  layout.SunshineServiceExe(),
 			Args:        []string{layout.SunshineConfigFile()},
+			StartType:   ServiceStartManual,
 		},
 		{
 			Name:        ServiceCoreName,
 			DisplayName: coreDisplayName,
 			Description: coreDescription,
 			BinaryPath:  layout.CoreServiceExe(),
+			StartType:   ServiceStartAutomatic,
 		},
 	}
 }
