@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "be13a1114ba49b124a3de603ef39501ad724ba85",
+ "base_sha": "a5c2ea051f98aaf319ddbf52fbb5c9941a27b705",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a47beb28-5db9-4e9f-8415-fab074553073",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:m1-integration:T6:be13a1114ba4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "1deed0226ff13fe00ddc76ad85b2e98c472f9d095b314c5c45625443e4507f94",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4287219075/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "919fbb1312b56e887a60b0a2e37f184a7140546cee9d5ebfa37905a2925970ed",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-454206152/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --all",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/daemon/ -run 'Decision|Readme|README|Module' -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I -c \"import importlib.util,sys;spec=importlib.util.spec_from_file_location('probe','verify_probe/test_probe_verify.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);names=[n for n in dir(m) if n.startswith('test_')];fails=0\nfor n in names:\n  try:\n    getattr(m,n)();print('PASS',n)\n  except Exception as e:\n    fails+=1;print('FAIL',n,repr(e))\nsys.exit(1 if fails else 0)\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "83dbe6da1cfc925e7ec959318b11a0efc5e1918747db7b8dc0c0e9b1907ade6a",
+   "output_tail": "PASS test_build_macos_app_usage_in_readme_and_agents\nPASS test_changed_docs_have_no_forbidden_characters\nPASS test_daemon_starts_sunshine_at_boot_without_remote_toggle\nPASS test_decision_27_exists_and_old_payload_marked_obsolete\nPASS test_drawio_files_parse_and_have_png\nPASS test_plist_run_at_load_false_matches_decision\nPASS test_versions_written_in_readme_agents_notes"
+  },
+  {
+   "cmd": "git diff --stat a5c2ea051f98aaf319ddbf52fbb5c9941a27b705..be13a1114ba49b124a3de603ef39501ad724ba85",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "23eb7a39ac921327bc743cf90240c179de2628c5eb8b5a691ba62f772f5c7239",
+   "output_tail": " docs/guides/windows-install.md                     |   6 +-\n docs/modules/core/macdeploy.md                     |  26 ++++\n docs/modules/core/sunshine.md                      |  32 +++++\n docs/modules/host-service/overview.md              |  35 +++++\n docs/modules/installer/setup.md                    |  25 ++++\n docs/notes.md                                      |  10 ++\n .../desktop/manual/same_account_auto_pair.md       |  24 ++--\n 16 files changed, 348 insertions(+), 30 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 89,
+   "description": "README、第 27 条决策、installer/setup.md 的图和 sunshine-service-model 图都写着 desk-link 在需要被控时启动 Sunshine、关闭被控时停止、没有被控需求时 Sunshine 不常驻。实际代码是 desk-link 一启动就启动 Sunshine，只在 desk-link 退出时停止，没有任何代码响应被控开关，文档把未实现的行为写成了当前行为。这段措辞由子任务说明指定，所以记为 minor；建议在第 27 条影响里写明按被控开关启停尚未实现，README 里的用户说明改成当前实际行为。",
+   "evidence": "apps/host-service/internal/daemon/daemon.go:97 stream.Start(ctx)，daemon.go:87 defer stream.Stop()；daemon 包里没有任何 RemoteControlAllowed 引用；探测测试 test_daemon_starts_sunshine_at_boot_without_remote_toggle 通过"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 175,
+   "description": "这个子任务有 3 个提交（8b19f60、e99cb4b、be13a11），没有整理成一个，不符合 AGENTS.md 第 8.1 节一个任务交付时整理为一个 commit；合并到 feature 分支前应 squash。",
+   "evidence": "git log a5c2ea0..be13a11 列出 3 个提交"
+  }
+ ],
+ "created_at": "2026-12-07T02:00:54Z"
+}
