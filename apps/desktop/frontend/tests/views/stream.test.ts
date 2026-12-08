@@ -1,5 +1,5 @@
 /**
- * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转
+ * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转，以及串流统计的显示与无数据时的空状态
  * 创建日期：2026-12-07
  * 修改日期：2026-12-08
  */
@@ -70,6 +70,8 @@ const PRIMARY_DISPLAY_ID = "display-1";
 const SECONDARY_DISPLAY_ID = "display-2";
 
 const RECONNECT_WAIT_MS = 5000;
+
+const STATS_WAIT_MS = 5000;
 
 let wrapper: VueWrapper | null = null;
 
@@ -209,6 +211,57 @@ describe("串流页兼容真实设备", () => {
 		await flushPromises();
 
 		expect(page.text()).toContain(DEFAULT_DISPLAY.label);
+	});
+});
+
+describe("串流页统计显示", () => {
+	it("没有真实统计时显示暂无数据，不出现 ms 与 Mbps 数值", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		deskData.streamStats = null;
+
+		const { page } = await mountStream("/stream/peer-1");
+		const statsText = page.find("[data-testid=\"stream-stats\"]").text();
+
+		expect(statsText).toContain("暂无数据");
+		expect(statsText).not.toMatch(/\d\s*ms/);
+		expect(statsText).not.toMatch(/\d\s*Mbps/);
+	});
+
+	it("没有真实统计时挂载后经过多个统计周期仍不生成数值", async () => {
+		vi.useFakeTimers();
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		deskData.streamStats = null;
+
+		const { page } = await mountStream("/stream/peer-1");
+		await vi.advanceTimersByTimeAsync(STATS_WAIT_MS);
+
+		expect(page.find("[data-testid=\"stream-stats\"]").text()).toContain("暂无数据");
+		expect(page.find("[data-testid=\"stream-stats\"]").text()).not.toMatch(/Mbps/);
+	});
+
+	it("数据源提供统计时显示延迟与码率", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		deskData.streamStats = {
+			latencyMs: 12,
+			bitrateMbps: 18.5,
+			bitrateHistory: [
+				18,
+				19,
+			],
+		};
+
+		const { page } = await mountStream("/stream/peer-1");
+		const statsText = page.find("[data-testid=\"stream-stats\"]").text();
+
+		expect(statsText).toContain("12 ms");
+		expect(statsText).toContain("18.5 Mbps");
+		expect(statsText).not.toContain("暂无数据");
 	});
 });
 

@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录与连接
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -288,6 +288,17 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
 	});
 
+	it("浏览器预览的快照仍返回模拟的连接记录与串流统计", async () => {
+		const { deskDataSource } = await loadModules();
+
+		const snapshot = await deskDataSource.loadSnapshot();
+
+		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
+		expect(snapshot.localMachine.connectCode).toBe("482913");
+		expect(snapshot.streamStats).not.toBeNull();
+		expect(snapshot.streamStats?.bitrateHistory.length).toBeGreaterThan(0);
+	});
+
 	it("environment 已注入时调用真实服务", async () => {
 		injectWailsEnvironment();
 		wailsRuntime.callByName.mockResolvedValue({
@@ -327,7 +338,7 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(wailsRuntime.callByName).toHaveBeenCalledTimes(1);
 	});
 
-	it("Wails 窗口内快照的账号、本机与设备来自真实服务，其余字段来自模拟数据", async () => {
+	it("Wails 窗口内快照只含真实服务字段，没有真实来源的字段为空值或安全默认值", async () => {
 		injectWailsEnvironment();
 		const peerLinks: PeerLinkRespVO[] = [
 			{
@@ -360,11 +371,22 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(snapshot.account.email).toBe("real@example.com");
 		expect(snapshot.localMachine.name).toBe("Real-Mac");
 		expect(snapshot.localMachine.tailnetIp).toBe("100.64.0.9");
-		expect(snapshot.localMachine.connectCode).toBe("482913");
 		expect(snapshot.devices.length).toBe(1);
 		expect(snapshot.devices[0].regionName).toBe("香港");
-		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
-		expect(snapshot.controller.displayText).not.toBe("");
+		expect(snapshot.localMachine.lanIp).toBe("");
+		expect(snapshot.localMachine.connectCode).toBe("");
+		expect(snapshot.localMachine.hasFixedPassword).toBe(false);
+		expect(snapshot.localMachine.certificateFingerprint).toBe("");
+		expect(snapshot.connectionRecords).toEqual([]);
+		expect(snapshot.transfers).toEqual([]);
+		expect(snapshot.incomingFileNames).toEqual([]);
+		expect(snapshot.controller.displayText).toBe("");
+		expect(snapshot.controller.decoderCodecs).toEqual([]);
+		expect(snapshot.componentVersions).toEqual([]);
+		expect(snapshot.releaseNotes).toEqual([]);
+		expect(snapshot.installTasks).toEqual([]);
+		expect(snapshot.uninstallTasks).toEqual([]);
+		expect(snapshot.streamStats ?? null).toBeNull();
 	});
 
 	it("节点未运行时不请求设备列表", async () => {
@@ -385,7 +407,7 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(wailsRuntime.callByName).toHaveBeenCalledTimes(1);
 	});
 
-	it("真实服务读取失败时快照退回空账号与空设备，范围外字段仍保留", async () => {
+	it("真实服务读取失败时快照退回空账号、空设备与空连接记录", async () => {
 		injectWailsEnvironment();
 		wailsRuntime.callByName.mockRejectedValue(new Error("未连接到 DeskLink 后台服务，请确认服务已启动"));
 		const { deskDataSource } = await loadModules();
@@ -394,7 +416,8 @@ describe("桌面数据源选择与快照合并", () => {
 
 		expect(snapshot.account.email).toBe("");
 		expect(snapshot.devices).toEqual([]);
-		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
+		expect(snapshot.connectionRecords).toEqual([]);
+		expect(snapshot.localMachine.connectCode).toBe("");
 	});
 
 	it("入口事件订阅在 Wails 环境内订阅真实事件，取消订阅生效", async () => {
