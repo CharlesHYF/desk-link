@@ -19,3 +19,4 @@ docs/modules/
 
 ## 索引追加
 - `desktop/desk-service.md`：桌面应用 DeskService，Wails 绑定、本地接口转交、节点状态事件与设备连接流程
+- `desktop/settings.md`：桌面端设置持久化（开机启动界面、关闭到托盘、语言、防窥自动开启、文件接收目录），SettingsService 与 Go 侧变更订阅

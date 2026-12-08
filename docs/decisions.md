@@ -255,3 +255,19 @@
 **代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
 **影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logfile.md`、`docs/modules/core/redact.md`。
 **放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
+
+## 33. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
+**选择**：
+- 设置保存为 `<用户配置目录>/DeskLink/desktop-settings.json`（环境变量 `DESKLINK_DESKTOP_CONFIG_DIR` 覆盖目录），同目录临时文件加 `rename` 原子写；缺字段取默认值，损坏或语言不是 `zh-CN` 时备份为 `.corrupt` 并使用默认值。`Store` 在互斥锁内写文件，锁外按订阅顺序调用 `OnChange`，校验与写入失败都不通知。
+- `fileReceiveDir` 必须是已存在的绝对路径目录，唯一例外是路径等于默认接收目录（用户主目录下 `Downloads/DeskLink`）且不存在时先创建，否则界面读取默认设置后只切换一个开关就无法保存。
+- 诊断导出先调用本机服务取 zip，再打开保存对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`；本机服务不可用时直接返回 `本机服务未运行，无法导出诊断包`，不让用户先选路径。zip 写入同目录临时文件再重命名，失败或取消不留残缺文件。
+- 桌面端日志条目写在 `desktop/` 下，取最近 7 天的 `.log`，每个文件末尾 10 MB 并丢弃不完整的第一行，内容经 `redact.RedactText`；单个日志读取失败写入 `desktop/errors.txt`，不让导出失败。`readFileTail` 与 `host-service/internal/diagnostics` 中的实现语义相同，各留一份，因为后者在另一个应用的 `internal` 下，抽到 `packages/core/logfile` 超出本任务的文件范围。
+- `WatchActiveSession` 与 `ExportDiagnostics` 不加入 `LocalClient`，定义为可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时类型断言。真实适配器两者都实现；这样既有测试替身 `fakeLocal`（`service_test.go`，不在本任务的文件范围）无需改动就能编译。
+- 被控会话订阅由包级函数 `StartSessionWatch(service)` 启动，`main.go` 在创建应用后调用并用 `app.OnShutdown` 停止；`ServiceStartup` 不启动它。保存对话框与桌面日志目录经 `ConfigureDiagnostics` 设置。这些状态（保存对话框、日志目录、监听方、最近一次会话状态）按 `DeskService` 实例登记在包内 `serviceExtensions` 中，因为 `service.go` 与 `watch.go` 不在本任务文件范围，不能给 `DeskService` 与 `Options` 加字段，也不能改 `ServiceStartup`。
+- 会话订阅与节点状态监视共用退避常量与等待函数；状态与上次推送相同时不重复推送，首条状态总是推送；流断开按无会话处理（上次有会话才推送），退出服务时的断开不推送。
+- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与按日文件（前缀 `desklink`），任一目标失败时继续写另一个，文件打不开时只写 stderr。
+- 系统对话框经 `appBridge` 实现 `deskservice.SaveFileDialog` 与 `settings.DirectoryChooser`，业务包不直接依赖 Wails 应用对象，测试用假对话框。
+**理由**：设置文件体积极小，整文件原子替换最简单；诊断包是用户会发给他人的文件，取消与失败都不能留下半成品；两个新能力做成可选接口与开关，是在不改动其他任务拥有的测试替身与既有断言的前提下接入，改动面最小。
+**代价**：包级登记表按实例保存扩展状态，写法不如结构体字段直接，实例不会被清理（桌面应用只有一个实例）；会话订阅的启动与停止由 `main.go` 负责，不随 `ServiceStartup` 自动发生；`AddActiveSessionListener` 带函数参数，会被 Wails 绑定成方法但界面不能调用；默认接收目录例外使"目录必须已存在"的规则多一个分支；日志读取逻辑重复一份。
+**影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
+**放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。

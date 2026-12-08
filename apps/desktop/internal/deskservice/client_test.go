@@ -1,6 +1,6 @@
 // 发现文件读取、令牌失效重试与返回结构转换的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -440,6 +440,81 @@ func (handler *fakeLocalHandler) GetLocalStatus(ctx context.Context, request *co
 
 func (handler *fakeLocalHandler) WatchNodeState(ctx context.Context, request *connect.Request[desklinkv1.WatchNodeStateRequest], stream *connect.ServerStream[desklinkv1.WatchNodeStateResponse]) error {
 	return stream.Send(&desklinkv1.WatchNodeStateResponse{State: desklinkv1.NodeState_NODE_STATE_NEEDS_LOGIN, AuthUrl: "https://login.example/a"})
+}
+
+func (handler *fakeLocalHandler) WatchActiveSession(ctx context.Context, request *connect.Request[desklinkv1.WatchActiveSessionRequest], stream *connect.ServerStream[desklinkv1.WatchActiveSessionResponse]) error {
+	return stream.Send(&desklinkv1.WatchActiveSessionResponse{HasActiveSession: true, ClientName: "控制端", SessionId: "session-1"})
+}
+
+func (handler *fakeLocalHandler) ExportDiagnostics(ctx context.Context, request *connect.Request[desklinkv1.ExportDiagnosticsRequest]) (*connect.Response[desklinkv1.ExportDiagnosticsResponse], error) {
+	archive, err := buildArchiveBytes(map[string]string{"manifest.json": "{}"})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(&desklinkv1.ExportDiagnosticsResponse{
+		Archive:           archive,
+		SuggestedFileName: "desklink-diagnostics-real.zip",
+	}), nil
+}
+
+func TestDefaultClientsWatchSessionAndExportDiagnosticsAgainstRealServer(t *testing.T) {
+	_, handler := desklinkv1connect.NewLocalServiceHandler(&fakeLocalHandler{})
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+
+	dataDir := t.TempDir()
+	t.Setenv("DESKLINK_DATA_DIR", dataDir)
+	require.NoError(t, localapi.WriteDiscovery(filepath.Join(dataDir, localapi.DiscoveryFileName), localapi.Discovery{
+		Address: server.Listener.Addr().String(),
+		Token:   "secret",
+	}))
+
+	emitter := &fakeEmitter{}
+	dialog := &fakeSaveDialog{path: filepath.Join(t.TempDir(), "real.zip")}
+	service := NewDeskService(Options{
+		Emitter: emitter,
+		GOOS:    "darwin",
+	})
+	ConfigureDiagnostics(service, DiagnosticsOptions{SaveDialog: dialog, DesktopLogDir: t.TempDir()})
+
+	require.NoError(t, service.ServiceStartup(context.Background(), applicationServiceOptions()))
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+
+	stopSessionWatch := StartSessionWatch(service)
+	t.Cleanup(stopSessionWatch)
+
+	emitter.waitForCount(t, EventActiveSession, 1)
+	assert.Equal(t, ActiveSessionState{HasActiveSession: true, ClientName: "控制端", SessionID: "session-1"}, emitter.getNamed(EventActiveSession)[0])
+
+	response, err := service.ExportDiagnostics(context.Background())
+
+	require.NoError(t, err)
+	assert.Equal(t, dialog.path, response.FilePath)
+	assert.Equal(t, "desklink-diagnostics-real.zip", dialog.options.DefaultFileName)
+	assert.Contains(t, readTestArchive(t, dialog.path), "manifest.json")
+}
+
+func TestExportDiagnosticsRefusedConnectionReturnsStoppedMessage(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	address := listener.Addr().String()
+	require.NoError(t, listener.Close())
+
+	dataDir := t.TempDir()
+	t.Setenv("DESKLINK_DATA_DIR", dataDir)
+	require.NoError(t, localapi.WriteDiscovery(filepath.Join(dataDir, localapi.DiscoveryFileName), localapi.Discovery{Address: address, Token: "secret"}))
+
+	dialog := &fakeSaveDialog{path: filepath.Join(t.TempDir(), "never.zip")}
+	service := NewDeskService(Options{GOOS: "darwin"})
+	ConfigureDiagnostics(service, DiagnosticsOptions{SaveDialog: dialog})
+
+	_, err = service.ExportDiagnostics(context.Background())
+
+	assert.Equal(t, ErrDiagnosticsServiceUnavailable, err)
+	assert.Zero(t, dialog.calls)
 }
 
 func TestDefaultClientsWorkAgainstRealServer(t *testing.T) {

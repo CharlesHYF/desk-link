@@ -1,6 +1,6 @@
 // 读取本地接口发现文件并创建带令牌的客户端，令牌失效或连接被拒绝时重新读取并重试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -34,6 +34,28 @@ type NodeStateStream interface {
 	Close() error
 }
 
+// ActiveSessionStream 是 WatchActiveSession 的服务端流，真实实现为 connect.ServerStreamForClient。
+type ActiveSessionStream interface {
+	// Receive 阻塞到下一条消息，流结束或出错时返回 false。
+	Receive() bool
+	// Msg 返回最近一次 Receive 收到的消息。
+	Msg() *desklinkv1.WatchActiveSessionResponse
+	// Err 返回流结束的原因，正常结束为 nil。
+	Err() error
+	// Close 关闭流。
+	Close() error
+}
+
+// ActiveSessionWatcher 是可订阅被控会话变化的客户端能力，LocalClient 的实现按需提供。
+type ActiveSessionWatcher interface {
+	WatchActiveSession(ctx context.Context, request *connect.Request[desklinkv1.WatchActiveSessionRequest]) (ActiveSessionStream, error)
+}
+
+// DiagnosticsExporter 是可导出诊断压缩包的客户端能力，LocalClient 的实现按需提供。
+type DiagnosticsExporter interface {
+	ExportDiagnostics(ctx context.Context, request *connect.Request[desklinkv1.ExportDiagnosticsRequest]) (*connect.Response[desklinkv1.ExportDiagnosticsResponse], error)
+}
+
 // LocalClient 是 LocalService 客户端，WatchNodeState 返回 NodeStateStream 以便测试替换。
 type LocalClient interface {
 	GetLocalStatus(ctx context.Context, request *connect.Request[desklinkv1.GetLocalStatusRequest]) (*connect.Response[desklinkv1.GetLocalStatusResponse], error)
@@ -59,6 +81,17 @@ type localAdapter struct {
 // WatchNodeState 调用真实客户端并把服务端流作为 NodeStateStream 返回。
 func (adapter localAdapter) WatchNodeState(ctx context.Context, request *connect.Request[desklinkv1.WatchNodeStateRequest]) (NodeStateStream, error) {
 	stream, err := adapter.LocalServiceClient.WatchNodeState(ctx, request)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return stream, nil
+}
+
+// WatchActiveSession 调用真实客户端并把服务端流作为 ActiveSessionStream 返回。
+func (adapter localAdapter) WatchActiveSession(ctx context.Context, request *connect.Request[desklinkv1.WatchActiveSessionRequest]) (ActiveSessionStream, error) {
+	stream, err := adapter.LocalServiceClient.WatchActiveSession(ctx, request)
 
 	if err != nil {
 		return nil, err
