@@ -70,7 +70,7 @@ func newReceiverEnv(t *testing.T) *receiverEnv {
 	return env
 }
 
-// newUnsetReceiverEnv 创建没有设置接收目录的接收器。
+// newUnsetReceiverEnv 创建没有设置接收目录的接收器，策略显式为非特权，避免依赖进程运行身份。
 func newUnsetReceiverEnv(t *testing.T) *receiverEnv {
 	t.Helper()
 
@@ -86,6 +86,8 @@ func newUnsetReceiverEnv(t *testing.T) *receiverEnv {
 			return env.freeBytes, nil
 		},
 	})
+	env.store.policy = directoryPolicy{}
+	env.receiver.policy = directoryPolicy{}
 
 	return env
 }
@@ -635,6 +637,14 @@ func TestGetFreeBytesReportsSpaceOfExistingDirectory(t *testing.T) {
 
 	_, err = getFreeBytes(filepath.Join(t.TempDir(), "missing"))
 	assert.Error(t, err)
+}
+
+// TestUnsetReceiverEnvUsesUnprivilegedPolicy 校验测试环境的策略不随进程身份变化。
+func TestUnsetReceiverEnvUsesUnprivilegedPolicy(t *testing.T) {
+	env := newUnsetReceiverEnv(t)
+
+	assert.False(t, env.store.policy.isPrivileged)
+	assert.False(t, env.receiver.policy.isPrivileged)
 }
 
 func TestNewReceiverUsesDefaults(t *testing.T) {
