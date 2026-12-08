@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "4e9d0d5ba1b734571b740ebed0829c92de10d606",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:f09edaf4-535a-492d-aa46-a5013b64db39",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:clipboard-file:R1-1:10ad28ea88d3",
+   "coder:clipboard-file:R2-1:973185b5d617",
+   "coder:clipboard-file:R2-2:621bf88b57d5",
+   "coder:clipboard-file:R3-1:214b45b917b7",
+   "coder:clipboard-file:R4-1:833cfb8401f0",
+   "coder:clipboard-file:R4-2:2d57075f2f27",
+   "coder:clipboard-file:S1-1:db55bf5b3b9c",
+   "coder:clipboard-file:S1-2:09115f39848d",
+   "coder:clipboard-file:T1:63b7bc103052",
+   "coder:clipboard-file:T2:96102ff72586",
+   "coder:clipboard-file:T3:10de2316ffb5",
+   "coder:clipboard-file:T4:2a0dba9eaeb7",
+   "coder:clipboard-file:T5:681cb5957335",
+   "coder:clipboard-file:T6:14712e307a94"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "92958ed49449addeacef7dbceb82270c93e189b7417b30ddc1c19d526526894d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3398165319/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-1-a1 && git diff --stat 4217b474354bac138c85cdbd2ab712e475beda7e..4e9d0d5ba1b734571b740ebed0829c92de10d606 | tail -80; cat /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-1-a1 && bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review-pr-a1-ci.log 2>&1; echo EXIT=$? >> /tmp/review-pr-a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-1-a1 && python3 verify_probe/test_probe_pr.py; echo EXIT=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 405,
+   "description": "同一批次内出现重复的嵌套相对路径时（例如一次拖入两个同名文件夹 /a/docs 与 /b/docs，或在大小写不敏感的接收盘上 README.md 与 readme.md 同批），resolveTopName 只对顶层条目去重，第二个文件经 root.Rename 直接覆盖第一个刚收完的文件，两个文件都上报成功，结果是一个文件被静默丢失，与 PRD 3.8 重名加 (1) 后缀的约定不符。触发路径较窄（系统文件选择框无法选出两个同名文件夹，需拖放搜索结果或大小写冲突），因此不判为 blocking。建议：在 writeFile 中用不覆盖的方式落位（目标已存在时对末段文件名走 findUniqueName，或用 link+remove / RENAME_NOREPLACE），并补回归测试。",
+   "evidence": "探测 verify_probe/test_probe_pr.py 中 TestProbeSameBatchDuplicateFolderPath 实跑输出：first=.../DeskLink/docs/readme.md second=.../DeskLink/docs/readme.md err=<nil>；docs entries=[readme.md] first content=\"two\"；PROBE: same-batch duplicate nested path silently overwrote the first file。代码：receiver.go writeFile 中 `err = root.Rename(relativePart, relativeTarget)` 不检查目标是否已存在，resolveTopName 只对 segments[0] 去重。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 431,
+   "description": "readCurrentLocked 先读图片再读文本，Windows 的 ReadPNG 在没有注册 PNG 格式时回退读取 CF_DIBV5/CF_DIB；Excel 等 Office 程序复制单元格或富文本时同时放入 CF_BITMAP（系统会合成 CF_DIB）与 CF_UNICODETEXT，按当前顺序会把表格内容作为图片同步，对端只能粘贴出图片而不是文本，与 PRD 3.8 富文本按纯文本同步不一致。本次未在 Windows 实机验证，判为 minor。建议：剪贴板同时有文本时优先发送文本，或仅在没有文本时才回退 CF_DIB。",
+   "evidence": "agent.go readCurrentLocked：`pngContent, isImage, err := agent.access.ReadPNG()` 命中即返回图片请求，之后才 ReadText；access_windows.go:124-170 ReadPNG 在没有 PNG 注册格式时依次读取 formatDIBV5、formatDIB 并 ConvertDIBToPNG。"
+  }
+ ],
+ "created_at": "2026-12-08T14:01:12Z"
+}
