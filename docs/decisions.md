@@ -272,15 +272,15 @@
 ## 35. 诊断包与日志文件实现取舍（T2，2026-12-08）
 **选择**：
 - `ports.json` 的 `is_reused_previous` 取自 `sunshine.Manager.IsReusedLastBase`：启动时记录实际基准端口是否等于启动前保存的 `Instance.LastBase`（非 0 才算沿用），回退到其他候选或首次启动为 false；`streamPortsSource` 经可选接口读取，实例不支持时为 false。
-- 脱敏与日志写入放在 `packages/core` 的 `redact`、`logfile`，桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
+- 脱敏与日志写入放在 `packages/core` 的 `redact`、`logging`（原 `logfile` 已作废并删除），桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
 - 脱敏采用两道：`tailnet.json` 的账号、IP、tailnet 名称先单独掩码，再对 zip 内全部条目统一 `RedactText`，任何来源新增的字段都不会绕过脱敏。`RedactText` 幂等，掩码后的 `100.64.1.x`、`::x` 再次处理不变。
 - 凭据字段按关键词（code、password、pin、token、credential、secret）匹配，`status_code=200` 这类普通字段也会被替换，选择多脱敏不漏脱敏。
-- 日志只读两个来源：`<数据目录>/logs` 与 Sunshine 配置目录顶层的 `.log` 文件，用文件修改时间判断 7 天窗口，每个文件只取末尾 10 MiB，截断点不在文件开头时丢弃第一个换行符之前的不完整行；不读 Sunshine 的 `credentials/`、tsnet 状态目录与 `local-api.json`。
+- 日志只读两个来源：`daemon.GetLogDir()`（原为 `<数据目录>/logs`）与 Sunshine 配置目录顶层的 `.log` 与 `.log.<数字>` 文件，用文件修改时间判断 7 天窗口，每个文件只取末尾 10 MiB，截断点不在文件开头时丢弃第一个换行符之前的不完整行；不读 Sunshine 的 `credentials/`、tsnet 状态目录与 `local-api.json`。
 - 部分读取失败不让导出失败，原因写入 `manifest.json` 的 `errors`；只有 ctx 取消或 zip 本身写入失败才返回错误。
-- `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `<数据目录>/logs/desk-link-YYYY-MM-DD.log`），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
-**理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录沿用连接记录的做法，取 `ConnectionStatePath` 所在目录下的 `logs`，并导出 `daemon.LogDirName` 与 `daemon.GetDefaultLogDir` 给 `main.go`，保证写入与导出是同一个目录。
+- `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `GetLogDir()` 下轮转的 `desk-link.log`（原按日文件已作废）），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
+**理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录原先取 `ConnectionStatePath` 所在目录下的 `logs`（该做法已作废，daemon 中重复的日志目录名常量与默认日志目录函数已删除），现改为 `daemon.GetLogDir()`，与 `main.go` 写日志的目录一致。
 **代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
-**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logfile.md`、`docs/modules/core/redact.md`。
+**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。
 **放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
 
 ## 36. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
@@ -288,11 +288,11 @@
 - 设置保存为 `<用户配置目录>/DeskLink/desktop-settings.json`（环境变量 `DESKLINK_DESKTOP_CONFIG_DIR` 覆盖目录），同目录临时文件加 `rename` 原子写；缺字段取默认值，损坏或语言不是 `zh-CN` 时备份为 `.corrupt` 并使用默认值。`Store` 在互斥锁内写文件，锁外按订阅顺序调用 `OnChange`，校验与写入失败都不通知。
 - `fileReceiveDir` 必须是已存在的绝对路径目录，唯一例外是路径等于默认接收目录（用户主目录下 `Downloads/DeskLink`）且不存在时先创建，否则界面读取默认设置后只切换一个开关就无法保存。
 - 诊断导出先调用本机服务取 zip，再打开保存对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`；本机服务不可用时直接返回 `本机服务未运行，无法导出诊断包`，不让用户先选路径。zip 写入同目录临时文件再重命名，失败或取消不留残缺文件。
-- 桌面端日志条目写在 `desktop/` 下，取最近 7 天的 `.log`，每个文件末尾 10 MB 并丢弃不完整的第一行，内容经 `redact.RedactText`；单个日志读取失败写入 `desktop/errors.txt`，不让导出失败。`readFileTail` 与 `host-service/internal/diagnostics` 中的实现语义相同，各留一份，因为后者在另一个应用的 `internal` 下，抽到 `packages/core/logfile` 超出本任务的文件范围。
+- 桌面端日志条目写在 `desktop/` 下，取最近 7 天的 `.log` 与 `.log.<数字>`，每个文件末尾 10 MB 并丢弃不完整的第一行，内容经 `redact.RedactText`；单个日志读取失败写入 `desktop/errors.txt`，不让导出失败。`readFileTail` 与 `host-service/internal/diagnostics` 中的实现语义相同，各留一份，因为后者在另一个应用的 `internal` 下，抽到 `packages/core` 超出本任务的文件范围。
 - `WatchActiveSession` 与 `ExportDiagnostics` 不加入 `LocalClient`，定义为可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时类型断言。真实适配器两者都实现；这样既有测试替身 `fakeLocal`（`service_test.go`，不在本任务的文件范围）无需改动就能编译。
 - 被控会话订阅由包级函数 `StartSessionWatch(service)` 启动，`main.go` 在创建应用后调用并用 `app.OnShutdown` 停止；`ServiceStartup` 不启动它。保存对话框与桌面日志目录经 `ConfigureDiagnostics` 设置。这些状态（保存对话框、日志目录、监听方、最近一次会话状态）按 `DeskService` 实例登记在包内 `serviceExtensions` 中，因为 `service.go` 与 `watch.go` 不在本任务文件范围，不能给 `DeskService` 与 `Options` 加字段，也不能改 `ServiceStartup`。
 - 会话订阅与节点状态监视共用退避常量与等待函数；状态与上次推送相同时不重复推送，首条状态总是推送；流断开按无会话处理（上次有会话才推送），退出服务时的断开不推送。
-- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与按日文件（前缀 `desklink`），任一目标失败时继续写另一个，文件打不开时只写 stderr。Windows 卸载时该目录随各用户的 `%LOCALAPPDATA%\DeskLink` 一起，按"保留数据"选项删除或保留，与 macOS 在 host-service 清理步骤 6 删除 `~/Library/Logs/DeskLink` 一致。
+- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与该目录下轮转的 `desklink.log`（原按日文件已作废），文件打不开时只写 stderr。Windows 卸载时该目录随各用户的 `%LOCALAPPDATA%\DeskLink` 一起，按"保留数据"选项删除或保留，与 macOS 在 host-service 清理步骤 6 删除 `~/Library/Logs/DeskLink` 一致。
 - 系统对话框经 `appBridge` 实现 `deskservice.SaveFileDialog` 与 `settings.DirectoryChooser`，业务包不直接依赖 Wails 应用对象，测试用假对话框。
 **理由**：设置文件体积极小，整文件原子替换最简单；诊断包是用户会发给他人的文件，取消与失败都不能留下半成品；两个新能力做成可选接口与开关，是在不改动其他任务拥有的测试替身与既有断言的前提下接入，改动面最小。
 **代价**：包级登记表按实例保存扩展状态，写法不如结构体字段直接，实例不会被清理（桌面应用只有一个实例）；会话订阅的启动与停止由 `main.go` 负责，不随 `ServiceStartup` 自动发生；`AddActiveSessionListener` 带函数参数，会被 Wails 绑定成方法但界面不能调用；默认接收目录例外使"目录必须已存在"的规则多一个分支；日志读取逻辑重复一份。
@@ -327,3 +327,13 @@
 **代价**：提示条位置重启后丢失；登录后即使不显示主窗口也有一个短暂的进程启动；关闭判断依赖 Wails 窗口关闭事件，窗口被系统强制终止时不经过它；Windows 登录项写入使用的依赖在 `go.mod` 里仍标记为间接依赖。
 **影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
 **放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。
+
+## 39. 诊断包日志采集与轮转日志对齐（host-security-settings S1-2，2026-12-09）
+**选择**：
+- 删除按日日志包 `core/logfile`、daemon 中重复的日志目录名常量与默认日志目录函数、桌面端自带的日志目录解析函数，文件日志只保留 `packages/core/logging`（按大小轮转）；第 35、36 条中按日文件与 `<数据目录>/logs` 的描述作废。
+- 新增 `logging.ListRecentLogFiles(directory, since)` 与 `RecentLogRetentionDays`（7），匹配 `*.log` 与 `*.log.<数字>`；host-service 诊断包的 `LogDir` 改为 `daemon.GetLogDir()`，桌面端改用 `logging.DesktopLogDir`。
+- macOS 服务日志目录还含 launchd 输出的 `core.log`、`sunshine.log`，随目录一并采集，仍按 `MaxLogBytes` 取末尾并脱敏。
+**理由**：合并 main 后日志写入已改用 `logging`，诊断包仍按旧约定采集会漏掉轮转备份，且 macOS 服务日志在 `/Library/Logs/DeskLink` 而不是数据目录下的 `logs`。
+**代价**：没有 `.log` 后缀的 launchd 输出之外的文件不采集；日志目录解析失败时诊断包不含服务日志，只记录警告。
+**影响**：`docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md` 同步描述。
+**放弃的方案**：在诊断包里保留 `logfile` 与 `logging` 两套列表逻辑，两套命名约定迟早不一致。

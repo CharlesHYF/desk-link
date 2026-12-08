@@ -3,7 +3,7 @@
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service（`internal/diagnostics`，接入点 `internal/daemon/apiservers.go`）
 > 关联表：无
-> 关联服务：本地接口 `ExportDiagnostics`（见 docs/modules/proto/local-api.md），脱敏见 docs/modules/core/redact.md，日志文件见 docs/modules/core/logfile.md，连接记录见 records.md
+> 关联服务：本地接口 `ExportDiagnostics`（见 docs/modules/proto/local-api.md），脱敏见 docs/modules/core/redact.md，日志文件与列表函数见 docs/modules/core/logging.md，连接记录见 records.md
 > 需求来源：docs/prd.md 3.14 诊断包、第 4 节安全与隐私底线、验收 27
 
 ## 总览
@@ -30,8 +30,8 @@ LocalService.ExportDiagnostics
 | ports.json | `base_port`（tailnet 对外基准端口，即标准基准端口）、`actual_set`（Sunshine 实际端口组，没有运行时为零值）、`is_reused_previous`（最近一次启动 Sunshine 时实际基准端口等于启动前保存的 `LastBase`，取自 `sunshine.Manager.IsReusedLastBase`；首次启动、回退到其他候选或 Sunshine 没有运行时为 false） |
 | tailnet.json | `login_state`、`account`（经 MaskEmail）、`tailnet_name`（经 RedactText）、`tailnet_ips`（经 MaskIP）、`peers`（每个对端的 `name` 与 `link_kind`，不含对端 IP 与直连端点） |
 | connection-records.json | 最近 `MaxRecordCount`（50）条连接记录，最新的在前 |
-| logs/desk-link/ | 服务日志目录中最近 7 天修改过的 `.log` 文件 |
-| logs/sunshine/ | Sunshine 配置目录顶层最近 7 天修改过的 `.log` 文件，不递归，不读 `credentials/` 等子目录 |
+| logs/desk-link/ | 服务日志目录（`daemon.GetLogDir()`）中最近 7 天修改过的 `desk-link.log` 及轮转备份 `desk-link.log.1..3`；macOS 该目录还含 launchd 输出的 `core.log`、`sunshine.log`，一并采集 |
+| logs/sunshine/ | Sunshine 配置目录顶层最近 7 天修改过的 `.log` 与 `.log.<数字>` 文件，不递归，不读 `credentials/` 等子目录 |
 
 系统版本：macOS 读 `sw_vers`（`-productName`、`-productVersion`，超时 5 秒），Windows 读注册表 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` 的 `ProductName`、`DisplayVersion` 与 `CurrentBuildNumber`，其他系统 `system_name` 写 `runtime.GOOS`、版本留空。
 
@@ -46,18 +46,18 @@ LocalService.ExportDiagnostics
 | 连接码、固定密码、令牌、凭据字段 | 值替换为 `***` |
 | PEM 私钥块、`tskey-`、`nodekey:`、`privkey:` | 整体替换为占位文字 |
 
-不读取：连接码、固定密码哈希（`connect-code.json`）、`local-api.json` 令牌、tsnet 状态目录、Sunshine 凭据与证书私钥。读取范围只有上表的来源，Sunshine 配置目录只枚举 `.log` 文件。
+不读取：连接码、固定密码哈希（`connect-code.json`）、`local-api.json` 令牌、tsnet 状态目录、Sunshine 凭据与证书私钥。读取范围只有上表的来源，Sunshine 配置目录只枚举 `.log` 与 `.log.<数字>` 文件。
 
 ## 上限常量
 | 常量 | 值 | 说明 |
 | --- | --- | --- |
 | MaxLogBytes | 10 MiB | 每个日志文件只取末尾这么多字节，截断点不在文件开头时丢弃第一个换行符之前的不完整行 |
 | MaxRecordCount | 50 | 连接记录条数 |
-| logfile.RetentionDays | 7 | 日志时间窗，以导出时间为基准，按文件修改时间判断 |
+| logging.RecentLogRetentionDays | 7 | 日志时间窗，以导出时间为基准，按文件修改时间判断，列表函数为 `logging.ListRecentLogFiles` |
 
 ## 接线
-- `daemon/apiservers.go` 的 `newDiagnosticsCollector` 创建 Collector 并经 `localservice.WithDiagnostics` 注入；日志目录为 `ConnectionStatePath` 所在目录下的 `logs`（`daemon.LogDirName`），与 `cmd/desk-link` 写日志的 `<数据目录>/logs` 是同一个目录；没有配置设备记录文件时不含服务日志。
-- `cmd/desk-link/main.go` 运行后台服务时日志同时写 stderr 与 `<数据目录>/logs/desk-link-YYYY-MM-DD.log`，日志文件无法打开时只写 stderr。deploy 等一次性子命令不写日志文件。
+- `daemon/apiservers.go` 的 `newDiagnosticsCollector` 创建 Collector 并经 `localservice.WithDiagnostics` 注入；日志目录为 `daemon.GetLogDir()`，与 `cmd/desk-link` 写日志的目录是同一个：设置了 `DESKLINK_DATA_DIR` 时为其下 `logs`，macOS 为 `/Library/Logs/DeskLink`，Windows 为数据目录下 `logs`；目录解析失败时记录警告并不含服务日志。
+- `cmd/desk-link/main.go` 运行后台服务时日志写入 `GetLogDir()` 下按大小轮转的 `desk-link.log`（备份 `desk-link.log.1..3`，见 `docs/modules/core/logging.md`），日志文件无法打开时只写 stderr。deploy 等一次性子命令不写日志文件。
 - `sunshine_version` 经运行中 Sunshine 的 `/serverinfo` 读取 `appversion`，超时 2 秒；Sunshine 没有运行时为空串且不记录错误，读取失败时为空串并在 `errors` 记录原因。
 
 ## 异常
@@ -67,6 +67,7 @@ LocalService.ExportDiagnostics
 | 端口读取失败 | `ports.json` 写零值，`errors` 记 `ports.json: ...` |
 | 某个日志文件读取失败 | 跳过该文件，`errors` 记条目名与原因 |
 | 日志目录无法读取 | `errors` 记目录与原因 |
+| 日志目录不存在 | 不报错，不含服务日志 |
 | 系统信息读取失败 | 系统名称回退为 `macOS`、`Windows` 或 `runtime.GOOS`，版本留空，`errors` 记 `system: ...` |
 | ctx 取消 | 返回错误，不生成压缩包 |
 

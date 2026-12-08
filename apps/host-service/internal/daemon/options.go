@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -74,9 +74,6 @@ const sunshineDirName = "sunshine"
 // connectionStateFileName 是数据目录下保存控制端设备记录的文件名。
 const connectionStateFileName = "connections.json"
 
-// LogDirName 是数据目录下保存服务日志文件的子目录名。
-const LogDirName = "logs"
-
 // sunshineLaunch 是 Sunshine 的定位结果，ServiceControl 为 nil 表示以子进程启动。
 type sunshineLaunch struct {
 	// BinaryPath 是 Sunshine 可执行文件路径，为空表示不启用 Sunshine。
@@ -144,16 +141,6 @@ func buildDefaultOptions(dataDir string, hostname string, appWatch AppWatcher, l
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
 	}
-}
-
-// GetDefaultLogDir 返回服务日志目录，位于数据目录下，目录由日志写入器在打开时创建。
-func GetDefaultLogDir() (string, error) {
-	dataDir, err := getDataDir()
-	if err != nil {
-		return "", fmt.Errorf("解析数据目录失败: %w", err)
-	}
-
-	return filepath.Join(dataDir, LogDirName), nil
 }
 
 // resolveDefaultSunshineLaunch 按当前系统、环境变量与程序路径定位 Sunshine。

@@ -1,6 +1,6 @@
 // 导出诊断压缩包：取本机服务的诊断包，追加脱敏后的桌面端日志，写入用户选择的路径
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -13,12 +13,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
-	"github.com/CharlesHYF/desk-link/packages/core/logfile"
+	"github.com/CharlesHYF/desk-link/packages/core/logging"
 	"github.com/CharlesHYF/desk-link/packages/core/redact"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
@@ -59,7 +60,7 @@ type SaveFileDialog interface {
 	ChooseSaveFile(options SaveFileOptions) (string, error)
 }
 
-// DiagnosticsOptions 是导出诊断包的可注入依赖，DesktopLogDir 为空时取 ResolveDesktopLogDir。
+// DiagnosticsOptions 是导出诊断包的可注入依赖，DesktopLogDir 为空时取 logging.DesktopLogDir 解析的桌面端日志目录。
 type DiagnosticsOptions struct {
 	SaveDialog    SaveFileDialog
 	DesktopLogDir string
@@ -237,22 +238,23 @@ func (service *DeskService) fillDiagnosticsArchive(output io.Writer, reader *zip
 	return nil
 }
 
-// addDesktopLogs 把最近 7 天的桌面端日志脱敏后写入 desktop/ 目录，单个日志读取失败记入返回的问题列表，写入压缩包失败才返回错误。
+// addDesktopLogs 把最近 7 天的桌面端日志与轮转备份脱敏后写入 desktop/ 目录，单个日志读取失败记入返回的问题列表，写入压缩包失败才返回错误。
 func (service *DeskService) addDesktopLogs(writer *zip.Writer) ([]string, error) {
 	problems := []string{}
 	logDir := service.getDiagnosticsOptions().DesktopLogDir
 
 	if logDir == "" {
-		resolved, err := ResolveDesktopLogDir()
+		homeDir, homeErr := os.UserHomeDir()
+		resolved, err := logging.DesktopLogDir(runtime.GOOS, homeDir, os.Getenv("LOCALAPPDATA"))
 
 		if err != nil {
-			return append(problems, "解析桌面端日志目录失败: "+err.Error()), nil
+			return append(problems, "解析桌面端日志目录失败: "+errors.Join(homeErr, err).Error()), nil
 		}
 
 		logDir = resolved
 	}
 
-	paths, err := logfile.ListRecent(logDir, time.Now().AddDate(0, 0, -logfile.RetentionDays))
+	paths, err := logging.ListRecentLogFiles(logDir, time.Now().AddDate(0, 0, -logging.RecentLogRetentionDays))
 
 	if err != nil {
 		return append(problems, "读取桌面端日志目录失败: "+err.Error()), nil

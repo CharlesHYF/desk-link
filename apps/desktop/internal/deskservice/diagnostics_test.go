@@ -1,6 +1,6 @@
 // 诊断包导出的单元测试，使用假本地客户端与假保存对话框
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -374,4 +374,22 @@ func TestGetSuggestedFileName(t *testing.T) {
 	assert.Equal(t, "desklink.zip", getSuggestedFileName("../../etc/desklink.zip"))
 	assert.Equal(t, fallbackDiagnosticsFileName, getSuggestedFileName(""))
 	assert.Equal(t, fallbackDiagnosticsFileName, getSuggestedFileName("   "))
+}
+
+func TestExportDiagnosticsIncludesRotatedDesktopLogBackups(t *testing.T) {
+	fix := newDiagnosticsFixture(t)
+	now := time.Now()
+	fix.writeLog(t, "desklink.log", "当前日志 alice@example.com\n", now)
+	fix.writeLog(t, "desklink.log.2", "备份日志 alice@example.com\n", now)
+	fix.writeLog(t, "desklink.log.bak", "不是轮转备份\n", now)
+
+	_, err := fix.service.ExportDiagnostics(context.Background())
+
+	require.NoError(t, err)
+
+	entries := readTestArchive(t, fix.dialog.path)
+	assert.Contains(t, entries, "desktop/desklink.log")
+	assert.Contains(t, entries, "desktop/desklink.log.2")
+	assert.NotContains(t, entries, "desktop/desklink.log.bak")
+	assert.NotContains(t, entries["desktop/desklink.log.2"], "alice@example.com", "轮转备份同样需要脱敏")
 }
