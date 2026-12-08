@@ -22,7 +22,7 @@ apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节�
 apps/desktop/internal/deskservice/connect.go    异步连接、画质计划、会话画质监视、取消、结束会话
 apps/desktop/internal/deskservice/session_watch.go  被控会话订阅、desk:active-session 事件、Go 侧监听方
 apps/desktop/internal/deskservice/diagnostics.go    导出诊断包：保存对话框、合并本机服务诊断包与桌面端日志
-apps/desktop/internal/deskservice/datadir.go    GetDataDir（desklink-connect 共用）、ResolveDesktopLogDir
+apps/desktop/internal/deskservice/datadir.go    GetDataDir（desklink-connect 共用）
 ```
 
 ## 总览
@@ -275,8 +275,8 @@ LocalService.ExportDiagnostics (带重试规则)
 ### desktop/ 日志规则
 | 项 | 规则 |
 | --- | --- |
-| 日志目录 | `DiagnosticsOptions.DesktopLogDir`，为空时取 `ResolveDesktopLogDir()` |
-| 范围 | 目录顶层、修改时间在最近 7 天内的 `.log` 文件（`logfile.ListRecent`），条目名为 `desktop/<文件名>` |
+| 日志目录 | `DiagnosticsOptions.DesktopLogDir`，为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)` |
+| 范围 | 目录顶层、修改时间在最近 7 天内的 `desklink.log` 及其轮转备份 `desklink.log.1..3`（`logging.ListRecentLogFiles`，匹配 `*.log` 与 `*.log.<数字>`），条目名为 `desktop/<文件名>` |
 | 大小 | 每个文件只取末尾 10 MB，截断点不在文件开头时丢弃第一个换行符之前的不完整行，避免截断点落在凭据字段或 IP 中间而绕过脱敏 |
 | 脱敏 | 内容经 `packages/core/redact.RedactText`，邮箱只保留首字符与域名，IP 末段替换为 x，`code`、`password`、`pin`、`token`、`credential`、`secret` 等字段值替换为 `***` |
 | 读取失败 | 单个文件读取失败或目录无法读取不让导出失败，原因写入 `desktop/errors.txt`；写入压缩包本身失败才返回错误 |
@@ -286,9 +286,9 @@ LocalService.ExportDiagnostics (带重试规则)
 | --- | --- |
 | macOS | `~/Library/Logs/DeskLink` |
 | Windows | `%LOCALAPPDATA%\DeskLink\logs`，环境变量为空时报错 |
-| 其他 | 用户缓存目录下的 `DeskLink/logs` |
+| 其他 | `$XDG_CACHE_HOME/DeskLink/logs`，未设置或非绝对路径时为 `~/.cache/DeskLink/logs` |
 
-`cmd/desklink/main.go` 用同一个目录创建 `logfile.NewDailyWriter`（前缀 `desklink`，文件名 `desklink-YYYY-MM-DD.log`），桌面日志同时写 stderr 与该文件，文件打不开时只写 stderr。
+`cmd/desklink/main.go` 用同一个目录调用 `logging.OpenLogger`，写入按大小轮转的 `desklink.log`（备份 `desklink.log.1..3`），桌面日志同时写 stderr 与该文件，文件打不开时只写 stderr。
 
 ## 登录链接处理
 节点状态监视收到每条非空 authUrl 时都记录为最近链接。`StartLogin` 在调用 Login 之前先置位，所以 Login 返回前或返回后收到的第一个非空 authUrl 都会触发一次浏览器打开；Login 失败时撤销置位。打开浏览器失败只记录日志，界面仍能通过 `OpenLoginPage` 重试。
@@ -299,7 +299,7 @@ LocalService.ExportDiagnostics (带重试规则)
 诊断导出与会话订阅新增的注入项不进 `Options`，经包级函数配置（状态按服务实例保存在包内登记表中）：
 | 入口 | 说明 |
 | --- | --- |
-| `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `ResolveDesktopLogDir()`） |
+| `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)`） |
 | `StartSessionWatch(service)` | 开始订阅被控会话，返回停止函数 |
 
 `WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 36 条。
