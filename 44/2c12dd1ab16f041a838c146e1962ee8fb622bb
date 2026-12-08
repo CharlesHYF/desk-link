@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "442c12dd1ab16f041a838c146e1962ee8fb622bb",
+ "base_sha": "bcabcf052c9f781b0285277da3d2364c0cddc48f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:99143779-ca67-4747-beb6-cf3a4ece0295",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T4:442c12dd1ab1",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "aa2103d0dc234aed03280275af14921f7890c16ef289632950190f3d768ff4c7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1569277282/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat bcabcf052c9f781b0285277da3d2364c0cddc48f..442c12dd1ab16f041a838c146e1962ee8fb622bb",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "33067125869892007cb1a5e65f2073176760fd2cf3ec704de68954a68b28ad23",
+   "output_tail": " docs/decisions.md                                  |  18 ++\n docs/modules/README.md                             |   1 +\n docs/modules/desktop/presence.md                   | 133 ++++++++++++\n docs/modules/desktop/settings.md                   |   2 +-\n docs/modules/host-service/cleanup.md               |   2 +-\n docs/modules/installer/teardown.md                 |   7 +-\n test_cases/desktop/unit/presence_test_cases.md     |  57 +++++\n 35 files changed, 2423 insertions(+), 28 deletions(-)"
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "68494ca518b3e310e920db710bf551cc401e83d1afaaefdb798d3f30b2946b46",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2169999947/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=1 ./internal/presence/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./internal/cleanup/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && go test -race -count=1 ./internal/teardown/ ./internal/winsys/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && GOOS=windows go vet ./internal/presence/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go mod tidy -diff",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/go.mod",
+   "line": 21,
+   "description": "presence/loginitem_windows.go 直接 import golang.org/x/sys/windows/registry，但 apps/desktop/go.mod 仍把 golang.org/x/sys 标为 // indirect，go.mod 与 go mod tidy 结果不一致。go.mod 不在本任务允许修改的范围内，docs/decisions.md 第 34 条已把它记为已知代价；CI 没有检查 tidy，所以不影响构建。",
+   "evidence": "cd apps/desktop && go mod tidy -diff 输出：+\tgolang.org/x/sys v0.48.0（移入直接依赖），-\tgolang.org/x/sys v0.48.0 // indirect"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/presence/tray_test.go",
+   "line": 104,
+   "description": "托盘断开的测试直接调用同步的 Tray.EndSession，没有经过真实菜单回调 handlers.EndSession（即 RequestEndSession 的后台 goroutine 路径），所以“点击菜单后调用 EndActiveSession 一次”的异步路径没有单测覆盖。按实现看行为正确，探测测试已验证。",
+   "evidence": "探测测试 TestProbeTrayMenuClickViaHandlerCallsEnderOnce（verify_probe/probe_presence_test.go.txt，经 go test -overlay 注入，开 -race）PASS：调用 view.handlers.EndSession() 后 ender 恰好被调用 1 次"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/presence/loginitem_darwin.go",
+   "line": 15,
+   "description": "macOS 登录项的 ProgramArguments 直接用 os.Executable() 的返回值。应用如果是从隔离状态的下载目录启动（App Translocation 随机路径）或经符号链接启动，plist 会记下一个重启后失效的路径；下次从正确位置启动时会覆盖修正，所以只影响首次登录。另外 macOS 以 --background 启动时 Dock 图标仍会显示，与“只常驻托盘”的字面要求有出入，但子任务说明没有对 Dock 作要求。",
+   "evidence": "代码审阅：main.go startPresence 把 os.Executable() 的结果直接传给 LaunchAgentRegistrar.Register，没有调用 filepath.EvalSymlinks，也没有排除 AppTranslocation 路径"
+  }
+ ],
+ "created_at": "2026-12-08T12:27:00Z"
+}
