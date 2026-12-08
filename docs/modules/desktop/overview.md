@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；部署与系统权限经 `setup.Service` 真实检测；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关、连接、剪贴板同步与文件传输已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；部署与系统权限经 `setup.Service` 真实检测；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -88,8 +88,10 @@ apps/desktop/
 | 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
 | 登录与被控 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`；权限的检测与打开系统设置不在 `DeskDataSource`，统一经 `DeskSetupSource`，见"部署与权限数据源"一节 |
 | 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()`、`endActiveSession()` |
-| 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
-| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
+| 剪贴板 | `getClipboardState()`、`setClipboardSyncEnabled(isEnabled)` |
+| 文件传输 | `pickFilesToSend(isDirectory)`、`sendFiles(deviceId, paths)`、`cancelTransfer(transferId)`、`getReceiveDirectory()`、`pickReceiveDirectory()` |
+| 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`、`onClipboardState`、`onClipboardSynced`、`onClipboardSkipped`、`onTransferStarted`、`onTransferProgress`、`onTransferFinished`，返回取消订阅函数 |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession`、`refreshClipboardState`、`setClipboardSyncEnabled`、`pickFilesToSend`、`sendFiles`、`cancelTransfer`、`getReceiveDirectory`、`pickReceiveDirectory` |
 
 ### 字段来源
 Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
@@ -100,7 +102,8 @@ Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全�
 | localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
 | localMachine.lanIp、connectCode、hasFixedPassword | 模拟数据（已知缺口） |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
-| connectionRecords、transfers、incomingFileNames、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| connectionRecords、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| transfers | 空数组，由 `desk:transfer-*` 事件驱动，见"串流页剪贴板与文件传输"一节；原型的 `incomingFileNames` 与"模拟收到文件"已作废并删除 |
 | installTasks、uninstallTasks | 原型遗留，安装器页面已改用真实进度事件，不再读取 |
 
 后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
@@ -167,7 +170,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
 | 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
-| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
+| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入；文件传输与剪贴板同步已改为真实数据，不再是缺口 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
 
 ### 状态同步规则
@@ -178,6 +181,10 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | `refreshDevices` 失败 | 保留上次列表，写入 `devicesError` |
 | `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
 | `desk:connect-finished` | 成功写 `success`，用户取消回到 `idle`，其余写 `failed` 与原因 |
+| `desk:clipboard-state` | 写入 `deskClipboard` 的 `isEnabled`、`isSessionActive`、`isSupported`，并同步 `prototypeState.isClipboardSync` |
+| `desk:clipboard-synced` | `deskClipboard.syncedNonce` 加 1，串流页据此闪烁剪贴板图标 |
+| `desk:clipboard-skipped` | `deskClipboard.lastNotice` 取后台 message（为空取 `剪贴板内容过大，未同步`），`skippedNonce` 加 1，串流页 `toast.warning` 提示 |
+| `setClipboardSyncEnabled` 失败 | 回滚 `deskClipboard.isEnabled` 与 `prototypeState.isClipboardSync` 并抛出错误，设置页 `toast.error('设置失败：<原因>')` |
 | `desk:session-ended` | `connect.status` 回到 `idle`，`sessionEnded.nonce` 加 1 并写入 `sessionEnded.deviceId` 与 `sessionEnded.message`；原型的 `connectionLostNonce` 与模拟重连已作废并删除 |
 | 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
 | 被控横幅点击"断开" | 经 `store.endActiveSession` 调用 `DeskService.EndActiveSession` 结束后台会话，调用期间按钮禁用；无论成败都刷新本机状态，横幅以刷新后的 `hasActiveSession` 为准，不乐观隐藏；成功 `toast.success('已断开 <控制端名称> 的远程控制')`，失败 `toast.error('断开失败：<原因>')` |
@@ -187,6 +194,30 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 
 ### 浏览器开发模式
 `mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
+
+### 串流页剪贴板与文件传输
+需求来源 `docs/prd.md` 3.8 与 3.15。Go 侧见 `clipboard.md`、`file-transfer.md`，方法名与事件载荷见 `desk-service.md`。
+
+| 状态 | 位置 | 说明 |
+| --- | --- | --- |
+| 剪贴板 | `deskClipboard`：`isEnabled`、`isSessionActive`、`isSupported`、`lastNotice`、`syncedNonce`、`skippedNonce` | `loadDeskData` 读取一次 `getClipboardState`，之后由 `desk:clipboard-state` 更新；`prototypeState.isClipboardSync` 与 `isEnabled` 同步写入，设置页与串流页读同一个值 |
+| 传输批次 | `deskTransferBatches`：`transferId`、`deviceId`、`status`（`running`、`done`、`cancelled`、`failed`、`rejected`）、`message`、`fileCount`、`failedCount` | `desk:transfer-started` 建批次，新批次排在最前；最多保留 20 个批次，超出时先删最旧的已结束批次，进行中的不删 |
+| 传输文件行 | `deskData.transfers`：`transferId`、`fileId`、`name`、`relativePath`、`sizeBytes`、`sentBytes`、`percent`、`bytesPerSecond`、`remainingSeconds`、`status`（`queued`、`running`、`done`、`failed`、`cancelled`）、`message` | started 建 `queued` 行；progress 更新字节、百分比（`done` 为 100）、速度、剩余时间（-1 表示无法估算）与状态，找不到行时忽略；finished 汇总整批结果，仍是 `queued` 或 `running` 的行按整批结果收尾（`cancelled` 为已取消，其余为失败，message 取整批文案） |
+| 结束提示 | `deskTransferNotice`：`nonce`、`status`、`message`、`fileCount`、`failedCount` | 每次 `desk:transfer-finished` 加 1，串流页据此提示：`done` 为 `toast.success('已发送 N 个文件')`，`cancelled` 为 `toast.info(原因)`，其余为 `toast.error(原因)` |
+
+界面行为：
+| 位置 | 行为 |
+| --- | --- |
+| 串流页剪贴板图标 | 删除 5 秒一次的模拟闪烁；收到 `desk:clipboard-synced` 闪烁 900 毫秒；收到 `desk:clipboard-skipped` 提示 `剪贴板内容过大，未同步`；提示文案保持 `剪贴板同步中` 与 `剪贴板同步已关闭` |
+| 文件传输面板拖放区 | 带 `data-file-drop-target` 属性，提示 `拖到这里发送到对方的 下载/DeskLink 文件夹`；浏览器上传与"模拟收到文件"已删除 |
+| 发送文件、发送文件夹 | 调用 `pickFilesToSend(false|true)`，用户取消（空数组）不发送，否则 `sendFiles(当前设备, 路径)`；失败 `toast.error('发送失败：<原因>')`；已有批次进行中或选择对话框打开时两个按钮禁用 |
+| 传输列表 | 按批次分组，批次头显示状态、文件数与"取消"按钮（仅进行中，调用 `cancelTransfer`，失败 `toast.error('取消失败：<原因>')`）；文件行显示名称、大小、百分比、进度条与状态，进行中再显示速度与剩余时间，失败与取消显示后台 message；批次有 message（含 `rejected`）时显示在批次头下；一批最多显示前 50 个文件，其余显示"另有 N 个文件未显示" |
+| 中继提示 | `prototypeState.streamLinkMode` 为 `relay` 时显示 `当前为中继连接，传输速度可能较慢` |
+| 设置页剪贴板与文件 | 开关描述 `串流时双向同步复制的文字与 PNG 图片`，切换调用 `setClipboardSyncEnabled`，成功 `toast.success` 或 `toast.info`，失败回滚并 `toast.error`；当前系统不支持时开关禁用；"同时同步图片"行已删除（PRD 没有该开关，图片上限 16 MB）；"收到的文件保存到"显示 `getReceiveDirectory`，未设置显示 `尚未设置`，"更改"调用 `pickReceiveDirectory` 后重新读取并刷新，读取失败时显示选择结果；`收到文件后打开所在文件夹` 保持原型状态 |
+
+格式化函数在 `src/utils/transfer.ts`：`formatBytes`（小于 1 KB 显示整数字节，其余保留一位小数，0 与非法值为 `0 B`）、`formatSpeed`（0 或未知为 `--`）、`formatRemainingTime`（负数为 `--`，其余为 `N 秒`、`M 分 S 秒`、`H 小时 M 分`）、`calculatePercent`。
+
+浏览器开发模式的模拟：发送路径名为 `项目资料` 的文件夹展开为 3 个文件，含 `mock-too-many` 的路径超过 1000 个而报错，含 `mock-disk-full` 的路径以 `local-N` 批次推送 `rejected`；传输按 8 MB 每秒、250 毫秒一次推进，可取消，会话结束时以 `会话已结束，传输中断` 中断；会话期间每 5 秒推送一次剪贴板同步，每第三次推送超限未同步。
 
 ### 访问边界
 `.import-boundaries` 约束四条规则，由 `make lint` 检查：
@@ -328,4 +359,4 @@ Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `Con
 单元测试在 `apps/desktop/frontend/tests/`，用例清单见 `test_cases/desktop/unit/frontend_test_cases.md`。
 
 ## 剪贴板与文件传输（Go 侧）
-`deskservice` 在 `ServiceStartup` 时后台运行剪贴板 Agent（`internal/clipboard`，`main.go` 注入系统剪贴板实现，当前系统不支持时不启动），文件发送由 `internal/transfer` 完成，两者经 DeskService 的方法与 `desk:clipboard-*`、`desk:transfer-*` 事件暴露给界面，见 `clipboard.md`、`file-transfer.md` 与 `desk-service.md`。主窗口开启 Wails 文件拖放（`EnableFileDrop`），收到 `WindowFilesDropped` 且有活动连接时调用 `HandleFilesDropped` 发送给当前会话设备，没有活动连接时忽略；拖放目标元素需带 `data-file-drop-target` 属性。
+`deskservice` 在 `ServiceStartup` 时后台运行剪贴板 Agent（`internal/clipboard`，`main.go` 注入系统剪贴板实现，当前系统不支持时不启动），文件发送由 `internal/transfer` 完成，两者经 DeskService 的方法与 `desk:clipboard-*`、`desk:transfer-*` 事件暴露给界面，见 `clipboard.md`、`file-transfer.md` 与 `desk-service.md`。主窗口开启 Wails 文件拖放（`EnableFileDrop`），收到 `WindowFilesDropped` 且有活动连接时调用 `HandleFilesDropped` 发送给当前会话设备，没有活动连接时忽略；拖放目标元素需带 `data-file-drop-target` 属性。界面侧已接入：传输面板拖放区带该属性，数据流见"串流页剪贴板与文件传输"一节。

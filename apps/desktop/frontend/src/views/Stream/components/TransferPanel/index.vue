@@ -1,7 +1,7 @@
 <!--
-串流中的文件传输面板：拖入文件发送，并显示传输进度列表
+串流中的文件传输面板：选择或拖入文件发送到对方，并显示传输进度、取消与结果
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -30,12 +30,49 @@
 			</ChButton>
 		</header>
 
-		<ChUpload
-			v-model="uploadFiles"
-			type="drag"
-			hint="拖到这里发送到对方桌面的'DeskLink 收到的文件'文件夹"
-			:request="simulateSend"
-		/>
+		<div
+			class="transfer__drop"
+			data-testid="transfer-drop"
+			data-file-drop-target
+		>
+			<span
+				class="transfer__drop-hint"
+			>
+				拖到这里发送到对方的 下载/DeskLink 文件夹
+			</span>
+
+			<div
+				class="transfer__drop-actions"
+			>
+				<ChButton
+					size="sm"
+					variant="secondary"
+					data-action="send-files"
+					:disabled="isSendDisabled"
+					@click="sendPicked(false)"
+				>
+					发送文件
+				</ChButton>
+
+				<ChButton
+					size="sm"
+					variant="secondary"
+					data-action="send-folder"
+					:disabled="isSendDisabled"
+					@click="sendPicked(true)"
+				>
+					发送文件夹
+				</ChButton>
+			</div>
+		</div>
+
+		<span
+			v-if="prototypeState.streamLinkMode === 'relay'"
+			class="transfer__relay desk-faint"
+			data-testid="transfer-relay-hint"
+		>
+			当前为中继连接，传输速度可能较慢
+		</span>
 
 		<div
 			class="transfer__list-head"
@@ -45,15 +82,6 @@
 			>
 				传输记录
 			</span>
-
-			<ChButton
-				size="sm"
-				variant="ghost"
-				data-action="receive-file"
-				@click="receiveFile"
-			>
-				模拟收到文件
-			</ChButton>
 		</div>
 
 		<TransitionGroup
@@ -62,209 +90,260 @@
 			class="transfer__list"
 		>
 			<div
-				v-for="item in transfers"
-				:key="item.id"
-				class="transfer__item"
+				v-for="group in batchGroups"
+				:key="group.batch.transferId"
+				class="transfer__batch"
+				data-testid="transfer-batch"
 			>
 				<div
-					class="transfer__item-top"
+					class="transfer__batch-head"
 				>
-					<span
-						class="transfer__dir"
-						v-html="item.direction === 'upload' ? ICONS.up : ICONS.down"
+					<ChTag
+						:type="BATCH_TAG_TYPE[group.batch.status]"
 					>
-					</span>
-
-					<span
-						class="transfer__name"
-					>
-						{{ item.name }}
-					</span>
+						{{ BATCH_STATUS_TEXT[group.batch.status] }}
+					</ChTag>
 
 					<span
 						class="desk-faint"
 					>
-						{{ item.sizeText }}
+						共 {{ group.batch.fileCount }} 个文件
 					</span>
 
 					<ChButton
-						icon
+						v-if="group.batch.status === 'running'"
+						class="transfer__cancel"
 						size="sm"
 						variant="ghost"
-						aria-label="移除"
-						@click="removeTransfer(item.id)"
+						data-action="cancel-transfer"
+						@click="cancelBatch(group.batch.transferId)"
 					>
-						<span
-							class="transfer__close"
-							v-html="ICONS.x"
-						>
-						</span>
+						取消
 					</ChButton>
 				</div>
 
-				<ChProgress
-					:value="item.percent"
-					:status="STATUS_TO_PROGRESS[item.status]"
-				/>
+				<span
+					v-if="group.batch.message !== ''"
+					class="transfer__message"
+					data-testid="transfer-batch-message"
+				>
+					{{ group.batch.message }}
+				</span>
+
+				<div
+					v-for="row in group.rows"
+					:key="row.fileId"
+					class="transfer__item"
+					data-testid="transfer-item"
+				>
+					<div
+						class="transfer__item-top"
+					>
+						<span
+							class="transfer__name"
+						>
+							{{ row.name }}
+						</span>
+
+						<span
+							class="desk-faint"
+						>
+							{{ formatBytes(row.sizeBytes) }}
+						</span>
+
+						<span
+							class="transfer__status"
+							:class="{
+								'is-failed': row.status === 'failed',
+							}"
+						>
+							{{ ROW_STATUS_TEXT[row.status] }}
+						</span>
+					</div>
+
+					<ChProgress
+						:value="row.percent"
+						:status="ROW_PROGRESS_STATUS[row.status]"
+					/>
+
+					<div
+						v-if="row.status === 'running'"
+						class="transfer__item-meta desk-faint"
+					>
+						<span>
+							{{ row.percent }}%
+						</span>
+
+						<span>
+							{{ formatSpeed(row.bytesPerSecond) }}
+						</span>
+
+						<span>
+							剩余 {{ formatRemainingTime(row.remainingSeconds) }}
+						</span>
+					</div>
+
+					<span
+						v-if="row.message !== ''"
+						class="transfer__message"
+					>
+						{{ row.message }}
+					</span>
+				</div>
+
+				<span
+					v-if="group.hiddenCount > 0"
+					class="transfer__more desk-faint"
+				>
+					另有 {{ group.hiddenCount }} 个文件未显示
+				</span>
 			</div>
 		</TransitionGroup>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, reactive, ref, toRaw } from "vue";
+import { computed, ref } from "vue";
 
-import { deskData } from "@/store";
+import { toast } from "@/components";
+import { TRANSFER_VISIBLE_FILE_LIMIT } from "@/constants";
+import { cancelTransfer, deskData, deskTransferBatches, pickFilesToSend, prototypeState, sendFiles } from "@/store";
 import { ICONS } from "@/utils/icons";
+import { formatBytes, formatRemainingTime, formatSpeed } from "@/utils/transfer";
 
-import type { TransferItem, UploadFile } from "@/types";
+import type { TransferBatch, TransferBatchStatus, TransferItem, TransferStatus } from "@/types";
 
-const STATUS_TO_PROGRESS: Record<TransferItem["status"], "" | "success" | "danger"> = {
+interface TransferGroup {
+	batch: TransferBatch;
+	rows: TransferItem[];
+	hiddenCount: number;
+}
+
+const BATCH_STATUS_TEXT: Record<TransferBatchStatus, string> = {
+	running: "传输中",
+	done: "已完成",
+	cancelled: "已取消",
+	failed: "失败",
+	rejected: "已拒绝",
+};
+
+const BATCH_TAG_TYPE: Record<TransferBatchStatus, "default" | "primary" | "success" | "warning" | "danger"> = {
+	running: "primary",
+	done: "success",
+	cancelled: "warning",
+	failed: "danger",
+	rejected: "danger",
+};
+
+const ROW_STATUS_TEXT: Record<TransferStatus, string> = {
+	queued: "等待中",
+	running: "传输中",
+	done: "已完成",
+	failed: "失败",
+	cancelled: "已取消",
+};
+
+const ROW_PROGRESS_STATUS: Record<TransferStatus, "" | "success" | "warning" | "danger"> = {
+	queued: "",
 	running: "",
 	done: "success",
 	failed: "danger",
+	cancelled: "warning",
 };
 
-const PROGRESS_TICK_MS = 180;
+const props = defineProps<{
+	deviceId: string;
+}>();
 
 const emit = defineEmits<{
 	close: [];
 }>();
 
-const uploadFiles = ref<UploadFile[]>([]);
+const isPicking = ref(false);
 
-const transfers = reactive<TransferItem[]>(structuredClone(toRaw(deskData.transfers)));
-
-let receiveCount = 0;
-
-const progressTimer = setInterval(() => {
-	for (const item of transfers) {
-		if (item.status !== "running") {
-			continue;
-		}
-
-		item.percent = Math.min(100, item.percent + 3);
-
-		if (item.percent >= 100) {
-			item.status = "done";
+const hasRunningBatch = computed(() => {
+	for (const batch of deskTransferBatches) {
+		if (batch.status === "running") {
+			return true;
 		}
 	}
-}, PROGRESS_TICK_MS);
 
-onUnmounted(() => {
-	clearInterval(progressTimer);
+	return false;
+});
+
+const isSendDisabled = computed(() => isPicking.value || hasRunningBatch.value);
+
+const batchGroups = computed<TransferGroup[]>(() => {
+	const rowsByTransferId = new Map<string, TransferItem[]>();
+
+	for (const row of deskData.transfers) {
+		const rows = rowsByTransferId.get(row.transferId);
+
+		if (rows === undefined) {
+			rowsByTransferId.set(row.transferId, [row]);
+		} else {
+			rows.push(row);
+		}
+	}
+
+	const groups: TransferGroup[] = [];
+
+	for (const batch of deskTransferBatches) {
+		const rows = rowsByTransferId.get(batch.transferId) ?? [];
+
+		groups.push({
+			batch,
+			rows: rows.slice(0, TRANSFER_VISIBLE_FILE_LIMIT),
+			hiddenCount: Math.max(0, rows.length - TRANSFER_VISIBLE_FILE_LIMIT),
+		});
+	}
+
+	return groups;
 });
 
 /**
- * 模拟发送文件，逐步回报进度
- * @param _file 待发送文件
- * @param onProgress 进度回调
+ * 取出错误的可读文案
+ * @param error 捕获到的错误
  */
-function simulateSend(_file: File, onProgress: (percent: number) => void): Promise<void> {
-	return new Promise((resolve) => {
-		let percent = 0;
-		const timer = setInterval(() => {
-			percent = Math.min(100, percent + 12);
-			onProgress(percent);
-
-			if (percent >= 100) {
-				clearInterval(timer);
-				resolve();
-			}
-		}, PROGRESS_TICK_MS);
-	});
+function getErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }
 
 /**
- * 模拟从对方收到一个文件，插入列表顶部
+ * 弹出系统对话框选择文件或文件夹并发送给当前设备，用户取消选择时不发送
+ * @param isDirectory 为 true 时选择文件夹
  */
-function receiveFile(): void {
-	const name = deskData.incomingFileNames[receiveCount % deskData.incomingFileNames.length];
-	receiveCount++;
-	transfers.unshift({
-		id: `recv-${receiveCount}`,
-		name,
-		sizeText: `${(receiveCount * 3.4).toFixed(1)} MB`,
-		percent: 0,
-		direction: "download",
-		status: "running",
-	});
-}
+async function sendPicked(isDirectory: boolean): Promise<void> {
+	if (isSendDisabled.value) {
+		return;
+	}
 
-/**
- * 从列表移除一条传输
- * @param id 传输编号
- */
-function removeTransfer(id: string): void {
-	for (const [index, item] of transfers.entries()) {
-		if (item.id === id) {
-			transfers.splice(index, 1);
+	isPicking.value = true;
 
+	try {
+		const paths = await pickFilesToSend(isDirectory);
+
+		if (paths.length === 0) {
 			return;
 		}
+
+		await sendFiles(props.deviceId, paths);
+	} catch (error) {
+		toast.error(`发送失败：${getErrorMessage(error)}`);
+	} finally {
+		isPicking.value = false;
+	}
+}
+
+/**
+ * 取消一整批传输，取消失败时提示原因
+ * @param transferId 批次编号
+ */
+async function cancelBatch(transferId: string): Promise<void> {
+	try {
+		await cancelTransfer(transferId);
+	} catch (error) {
+		toast.error(`取消失败：${getErrorMessage(error)}`);
 	}
 }
 </script>
-
-<style scoped>
-.transfer {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	height: 100%;
-	padding: 16px;
-	box-sizing: border-box;
-	overflow-y: auto;
-}
-
-.transfer__head,
-.transfer__list-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-}
-
-.transfer__close,
-.transfer__dir {
-	display: flex;
-}
-
-.transfer__close :deep(svg),
-.transfer__dir :deep(svg) {
-	width: 14px;
-	height: 14px;
-}
-
-.transfer__dir {
-	color: var(--ch-primary);
-}
-
-.transfer__list {
-	position: relative;
-	display: grid;
-	gap: 10px;
-}
-
-.transfer__item {
-	display: grid;
-	gap: 6px;
-	padding: 10px 12px;
-	border: 1px solid var(--ch-border);
-	border-radius: var(--ch-radius-sm);
-	background: var(--ch-surface);
-}
-
-.transfer__item-top {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.transfer__name {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-</style>

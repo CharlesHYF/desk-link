@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { ICONS } from "@/utils/icons";
 
@@ -230,6 +230,28 @@ export const DEVICE_POLL_INTERVAL_MS = 5000;
 export const LOCAL_STATUS_POLL_INTERVAL_MS = 2000;
 
 export const CONNECT_CODE_LENGTH = 6;
+
+export const CLIPBOARD_SKIPPED_TEXT = "剪贴板内容过大，未同步";
+
+export const CLIPBOARD_FLASH_MS = 900;
+
+export const MAX_TRANSFER_FILE_COUNT = 1000;
+
+export const TRANSFER_TOO_MANY_TEXT = "单次最多发送 1000 个文件，请分批发送";
+
+export const TRANSFER_NO_FILE_TEXT = "没有可发送的文件";
+
+export const TRANSFER_BUSY_TEXT = "正在传输文件，请等待完成或取消后再发送";
+
+export const TRANSFER_DISK_FULL_TEXT = "对方磁盘剩余空间不足，已取消发送";
+
+export const TRANSFER_CANCELLED_TEXT = "已取消发送";
+
+export const TRANSFER_SESSION_ENDED_TEXT = "会话已结束，传输中断";
+
+export const TRANSFER_VISIBLE_FILE_LIMIT = 50;
+
+export const MOCK_TRANSFER_TICK_MS = 250;
 
 export const MAIN_NAV_GROUPS: SideGroup[] = [
 	{

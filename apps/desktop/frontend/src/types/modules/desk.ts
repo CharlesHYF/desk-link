@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -114,13 +114,31 @@ export interface ConnectionRecord {
 	method: string;
 }
 
+export type TransferStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export type TransferBatchStatus = "running" | "done" | "cancelled" | "failed" | "rejected";
+
 export interface TransferItem {
-	id: string;
+	transferId: string;
+	fileId: string;
 	name: string;
-	sizeText: string;
+	relativePath: string;
+	sizeBytes: number;
+	sentBytes: number;
 	percent: number;
-	direction: "upload" | "download";
-	status: "running" | "done" | "failed";
+	bytesPerSecond: number;
+	remainingSeconds: number;
+	status: TransferStatus;
+	message: string;
+}
+
+export interface TransferBatch {
+	transferId: string;
+	deviceId: string;
+	status: TransferBatchStatus;
+	message: string;
+	fileCount: number;
+	failedCount: number;
 }
 
 export interface ComponentVersion {
@@ -141,7 +159,6 @@ export interface DeskSnapshot {
 	devices: DeskDevice[];
 	connectionRecords: ConnectionRecord[];
 	transfers: TransferItem[];
-	incomingFileNames: string[];
 	controller: ControllerCapability;
 	componentVersions: ComponentVersion[];
 	releaseNotes: string[];
@@ -290,6 +307,65 @@ export interface SessionEndedRespVO {
 	errorMessage: string;
 }
 
+export type ClipboardDirection = "incoming" | "outgoing";
+
+export type ClipboardContentType = "text" | "image";
+
+export interface ClipboardStateRespVO {
+	isEnabled: boolean;
+	isSessionActive: boolean;
+	isSupported: boolean;
+}
+
+export interface ClipboardSyncedRespVO {
+	direction: ClipboardDirection;
+	contentType: ClipboardContentType;
+	sizeBytes: number;
+}
+
+export interface ClipboardSkippedRespVO {
+	contentType: ClipboardContentType;
+	sizeBytes: number;
+	message: string;
+}
+
+export interface TransferStartedFileRespVO {
+	fileId: string;
+	name: string;
+	relativePath: string;
+	sizeBytes: number;
+}
+
+export interface TransferStartedRespVO {
+	transferId: string;
+	deviceId: string;
+	files: TransferStartedFileRespVO[];
+}
+
+export interface TransferProgressRespVO {
+	transferId: string;
+	fileId: string;
+	sentBytes: number;
+	sizeBytes: number;
+	bytesPerSecond: number;
+	remainingSeconds: number;
+	status: Exclude<TransferStatus, "queued">;
+	message: string;
+}
+
+export interface TransferFinishedRespVO {
+	transferId: string;
+	status: Exclude<TransferBatchStatus, "running">;
+	message: string;
+	fileCount: number;
+	failedCount: number;
+}
+
+export interface DeskClipboardNotice {
+	nonce: number;
+	message: string;
+}
+
 export interface DeskSessionEnded {
 	nonce: number;
 	deviceId: string;
@@ -343,9 +419,22 @@ export interface DeskDataSource {
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
 	endActiveSession(): Promise<void>;
+	getClipboardState(): Promise<ClipboardStateRespVO>;
+	setClipboardSyncEnabled(isEnabled: boolean): Promise<void>;
+	pickFilesToSend(isDirectory: boolean): Promise<string[]>;
+	sendFiles(deviceId: string, paths: string[]): Promise<string>;
+	cancelTransfer(transferId: string): Promise<void>;
+	getReceiveDirectory(): Promise<string>;
+	pickReceiveDirectory(): Promise<string>;
 	onNodeState(handler: InstallerEventHandler<NodeStateRespVO>): InstallerUnsubscribe;
 	onServiceStatus(handler: InstallerEventHandler<ServiceStatusRespVO>): InstallerUnsubscribe;
 	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe;
 	onConnectFinished(handler: InstallerEventHandler<ConnectFinishedRespVO>): InstallerUnsubscribe;
 	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe;
+	onClipboardState(handler: InstallerEventHandler<ClipboardStateRespVO>): InstallerUnsubscribe;
+	onClipboardSynced(handler: InstallerEventHandler<ClipboardSyncedRespVO>): InstallerUnsubscribe;
+	onClipboardSkipped(handler: InstallerEventHandler<ClipboardSkippedRespVO>): InstallerUnsubscribe;
+	onTransferStarted(handler: InstallerEventHandler<TransferStartedRespVO>): InstallerUnsubscribe;
+	onTransferProgress(handler: InstallerEventHandler<TransferProgressRespVO>): InstallerUnsubscribe;
+	onTransferFinished(handler: InstallerEventHandler<TransferFinishedRespVO>): InstallerUnsubscribe;
 }

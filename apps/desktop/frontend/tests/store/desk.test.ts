@@ -1,24 +1,33 @@
 /**
- * 界面数据读取、本机状态同步、设备刷新、登录与连接动作的单元测试
+ * 界面数据读取、本机状态同步、设备刷新、登录、连接、剪贴板同步与文件传输事件的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
 import {
 	cancelConnect,
+	cancelTransfer,
 	connectDevice,
+	deskClipboard,
 	deskData,
 	deskStatus,
+	deskTransferBatches,
+	deskTransferNotice,
 	endActiveSession,
 	endConnection,
+	getReceiveDirectory,
 	loadDeskData,
 	logout,
+	pickFilesToSend,
+	pickReceiveDirectory,
 	prototypeState,
 	refreshDevices,
 	reopenLoginPage,
 	retryConnect,
+	sendFiles,
+	setClipboardSyncEnabled,
 	setRemoteControlAllowed,
 	startDevicePolling,
 	startLocalStatusPolling,
@@ -42,6 +51,13 @@ const fakeSource = vi.hoisted(() => ({
 	cancelConnect: vi.fn(),
 	endConnection: vi.fn(),
 	endActiveSession: vi.fn(),
+	getClipboardState: vi.fn(),
+	setClipboardSyncEnabled: vi.fn(),
+	pickFilesToSend: vi.fn(),
+	sendFiles: vi.fn(),
+	cancelTransfer: vi.fn(),
+	getReceiveDirectory: vi.fn(),
+	pickReceiveDirectory: vi.fn(),
 }));
 
 vi.mock("@/services", async () => {
@@ -74,6 +90,19 @@ vi.mock("@/services", async () => {
 			cancelConnect: fakeSource.cancelConnect,
 			endConnection: fakeSource.endConnection,
 			endActiveSession: fakeSource.endActiveSession,
+			getClipboardState: fakeSource.getClipboardState,
+			setClipboardSyncEnabled: fakeSource.setClipboardSyncEnabled,
+			pickFilesToSend: fakeSource.pickFilesToSend,
+			sendFiles: fakeSource.sendFiles,
+			cancelTransfer: fakeSource.cancelTransfer,
+			getReceiveDirectory: fakeSource.getReceiveDirectory,
+			pickReceiveDirectory: fakeSource.pickReceiveDirectory,
+			onClipboardState: subscribe("clipboardState"),
+			onClipboardSynced: subscribe("clipboardSynced"),
+			onClipboardSkipped: subscribe("clipboardSkipped"),
+			onTransferStarted: subscribe("transferStarted"),
+			onTransferProgress: subscribe("transferProgress"),
+			onTransferFinished: subscribe("transferFinished"),
 			onNodeState: subscribe("nodeState"),
 			onServiceStatus: subscribe("serviceStatus"),
 			onConnectProgress: subscribe("connectProgress"),
@@ -140,6 +169,17 @@ beforeEach(async () => {
 	fakeSource.cancelConnect.mockReset().mockResolvedValue(undefined);
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
 	fakeSource.endActiveSession.mockReset().mockResolvedValue(undefined);
+	fakeSource.getClipboardState.mockReset().mockResolvedValue({
+		isEnabled: true,
+		isSessionActive: false,
+		isSupported: true,
+	});
+	fakeSource.setClipboardSyncEnabled.mockReset().mockResolvedValue(undefined);
+	fakeSource.pickFilesToSend.mockReset().mockResolvedValue([]);
+	fakeSource.sendFiles.mockReset().mockResolvedValue("t-1");
+	fakeSource.cancelTransfer.mockReset().mockResolvedValue(undefined);
+	fakeSource.getReceiveDirectory.mockReset().mockResolvedValue("");
+	fakeSource.pickReceiveDirectory.mockReset().mockResolvedValue("");
 	stopDevicePolling();
 	deskStatus.devicesError = "";
 	deskStatus.isLoginPending = false;
@@ -147,6 +187,12 @@ beforeEach(async () => {
 	deskStatus.connect.status = "idle";
 	deskStatus.connect.reason = "";
 	deskStatus.connect.message = "";
+	deskData.transfers = [];
+	deskTransferBatches.splice(0, deskTransferBatches.length);
+	deskTransferNotice.nonce = 0;
+	deskClipboard.syncedNonce = 0;
+	deskClipboard.skippedNonce = 0;
+	deskClipboard.lastNotice = "";
 	await loadDeskData();
 });
 
@@ -228,20 +274,26 @@ describe("loadDeskData", () => {
 
 		await loadDeskData();
 
-		expect(previousUnsubscribes.length).toBe(5);
+		expect(previousUnsubscribes.length).toBe(11);
 
 		for (const unsubscribe of previousUnsubscribes) {
 			expect(unsubscribe).toHaveBeenCalledTimes(1);
 		}
 	});
 
-	it("订阅全部五类事件", () => {
+	it("订阅全部十一类事件", () => {
 		expect(Object.keys(fakeSource.handlers).sort()).toEqual([
+			"clipboardSkipped",
+			"clipboardState",
+			"clipboardSynced",
 			"connectFinished",
 			"connectProgress",
 			"nodeState",
 			"serviceStatus",
 			"sessionEnded",
+			"transferFinished",
+			"transferProgress",
+			"transferStarted",
 		]);
 	});
 });
@@ -914,5 +966,306 @@ describe("连接", () => {
 
 		expect(deskStatus.sessionEnded.nonce).toBe(nonceBefore + 2);
 		expect(deskStatus.sessionEnded.message).toBe("");
+	});
+});
+
+describe("剪贴板同步状态", () => {
+	it("读取数据时写入后台的剪贴板状态，并同步原型开关", async () => {
+		fakeSource.getClipboardState.mockResolvedValue({
+			isEnabled: false,
+			isSessionActive: true,
+			isSupported: true,
+		});
+
+		await loadDeskData();
+
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(deskClipboard.isSessionActive).toBe(true);
+		expect(prototypeState.isClipboardSync).toBe(false);
+	});
+
+	it("读取剪贴板状态失败时保留当前状态且不抛出", async () => {
+		fakeSource.getClipboardState.mockRejectedValue(new Error("服务不可用"));
+		prototypeState.isClipboardSync = true;
+
+		await expect(loadDeskData()).resolves.toBeUndefined();
+
+		expect(deskClipboard.isEnabled).toBe(true);
+		expect(prototypeState.isClipboardSync).toBe(true);
+	});
+
+	it("收到 clipboard-state 事件时更新状态与开关，当前系统不支持时标记不支持", () => {
+		emit("clipboardState", {
+			isEnabled: false,
+			isSessionActive: false,
+			isSupported: false,
+		});
+
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(deskClipboard.isSupported).toBe(false);
+		expect(prototypeState.isClipboardSync).toBe(false);
+	});
+
+	it("收到 clipboard-synced 事件时递增同步计数", () => {
+		const nonceBefore = deskClipboard.syncedNonce;
+
+		emit("clipboardSynced", {
+			direction: "incoming",
+			contentType: "text",
+			sizeBytes: 12,
+		});
+
+		expect(deskClipboard.syncedNonce).toBe(nonceBefore + 1);
+	});
+
+	it("收到 clipboard-skipped 事件时记录提示并递增跳过计数，没有文案时使用默认提示", () => {
+		const nonceBefore = deskClipboard.skippedNonce;
+
+		emit("clipboardSkipped", {
+			contentType: "image",
+			sizeBytes: 20000000,
+			message: "",
+		});
+
+		expect(deskClipboard.skippedNonce).toBe(nonceBefore + 1);
+		expect(deskClipboard.lastNotice).toBe("剪贴板内容过大，未同步");
+
+		emit("clipboardSkipped", {
+			contentType: "text",
+			sizeBytes: 20000000,
+			message: "内容过大",
+		});
+
+		expect(deskClipboard.lastNotice).toBe("内容过大");
+	});
+
+	it("切换同步开关调用后台并保持新值", async () => {
+		await setClipboardSyncEnabled(false);
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledWith(false);
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(prototypeState.isClipboardSync).toBe(false);
+	});
+
+	it("切换同步开关失败时回滚开关并抛出原错误", async () => {
+		fakeSource.setClipboardSyncEnabled.mockRejectedValue(new Error("当前系统不支持剪贴板同步"));
+
+		await expect(setClipboardSyncEnabled(false)).rejects.toThrow("当前系统不支持剪贴板同步");
+
+		expect(deskClipboard.isEnabled).toBe(true);
+		expect(prototypeState.isClipboardSync).toBe(true);
+	});
+});
+
+describe("文件传输事件", () => {
+	/**
+	 * 推送一批两个文件的开始事件
+	 */
+	function startBatch(transferId: string): void {
+		emit("transferStarted", {
+			transferId,
+			deviceId: "peer-1",
+			files: [
+				{
+					fileId: "f1",
+					name: "报告.pdf",
+					relativePath: "报告.pdf",
+					sizeBytes: 1000,
+				},
+
+				{
+					fileId: "f2",
+					name: "图.png",
+					relativePath: "资料/图.png",
+					sizeBytes: 500,
+				},
+			],
+		});
+	}
+
+	it("started 建立批次与排队中的文件行", () => {
+		startBatch("t-1");
+
+		expect(deskTransferBatches.length).toBe(1);
+		expect(deskTransferBatches[0].status).toBe("running");
+		expect(deskTransferBatches[0].fileCount).toBe(2);
+		expect(deskData.transfers.length).toBe(2);
+		expect(deskData.transfers[0].status).toBe("queued");
+		expect(deskData.transfers[0].percent).toBe(0);
+		expect(deskData.transfers[1].relativePath).toBe("资料/图.png");
+	});
+
+	it("progress 依次更新百分比、速度、剩余时间与状态", () => {
+		startBatch("t-1");
+
+		emit("transferProgress", {
+			transferId: "t-1",
+			fileId: "f1",
+			sentBytes: 250,
+			sizeBytes: 1000,
+			bytesPerSecond: 100,
+			remainingSeconds: 12,
+			status: "running",
+			message: "",
+		});
+
+		expect(deskData.transfers[0].percent).toBe(25);
+		expect(deskData.transfers[0].bytesPerSecond).toBe(100);
+		expect(deskData.transfers[0].remainingSeconds).toBe(12);
+		expect(deskData.transfers[0].status).toBe("running");
+
+		emit("transferProgress", {
+			transferId: "t-1",
+			fileId: "f1",
+			sentBytes: 1000,
+			sizeBytes: 1000,
+			bytesPerSecond: 200,
+			remainingSeconds: 3,
+			status: "done",
+			message: "",
+		});
+
+		expect(deskData.transfers[0].percent).toBe(100);
+		expect(deskData.transfers[0].status).toBe("done");
+		expect(deskData.transfers[1].status).toBe("queued");
+	});
+
+	it("progress 找不到对应文件行时忽略", () => {
+		startBatch("t-1");
+
+		emit("transferProgress", {
+			transferId: "t-other",
+			fileId: "f1",
+			sentBytes: 1,
+			sizeBytes: 1000,
+			bytesPerSecond: 1,
+			remainingSeconds: 1,
+			status: "running",
+			message: "",
+		});
+
+		expect(deskData.transfers[0].status).toBe("queued");
+	});
+
+	it("finished 汇总整批结果与提示，递增结束提示计数", () => {
+		startBatch("t-1");
+		emit("transferProgress", {
+			transferId: "t-1",
+			fileId: "f1",
+			sentBytes: 1000,
+			sizeBytes: 1000,
+			bytesPerSecond: 0,
+			remainingSeconds: 0,
+			status: "done",
+			message: "",
+		});
+		emit("transferProgress", {
+			transferId: "t-1",
+			fileId: "f2",
+			sentBytes: 0,
+			sizeBytes: 500,
+			bytesPerSecond: 0,
+			remainingSeconds: 0,
+			status: "failed",
+			message: "发送失败: 磁盘错误",
+		});
+
+		emit("transferFinished", {
+			transferId: "t-1",
+			status: "failed",
+			message: "1 个文件发送失败",
+			fileCount: 2,
+			failedCount: 1,
+		});
+
+		expect(deskTransferBatches[0].status).toBe("failed");
+		expect(deskTransferBatches[0].message).toBe("1 个文件发送失败");
+		expect(deskTransferBatches[0].failedCount).toBe(1);
+		expect(deskData.transfers[1].message).toBe("发送失败: 磁盘错误");
+		expect(deskTransferNotice.nonce).toBe(1);
+		expect(deskTransferNotice.status).toBe("failed");
+		expect(deskTransferNotice.message).toBe("1 个文件发送失败");
+	});
+
+	it("取消时整批结束，排队与进行中的文件行收尾为已取消", () => {
+		startBatch("t-1");
+		emit("transferProgress", {
+			transferId: "t-1",
+			fileId: "f1",
+			sentBytes: 300,
+			sizeBytes: 1000,
+			bytesPerSecond: 100,
+			remainingSeconds: 7,
+			status: "running",
+			message: "",
+		});
+
+		emit("transferFinished", {
+			transferId: "t-1",
+			status: "cancelled",
+			message: "已取消发送",
+			fileCount: 2,
+			failedCount: 0,
+		});
+
+		expect(deskTransferBatches[0].status).toBe("cancelled");
+		expect(deskData.transfers[0].status).toBe("cancelled");
+		expect(deskData.transfers[0].bytesPerSecond).toBe(0);
+		expect(deskData.transfers[0].remainingSeconds).toBe(0);
+		expect(deskData.transfers[1].status).toBe("cancelled");
+	});
+
+	it("预检被拒绝时批次为 rejected，文件行显示后台文案", () => {
+		startBatch("local-1");
+
+		emit("transferFinished", {
+			transferId: "local-1",
+			status: "rejected",
+			message: "对方磁盘剩余空间不足，已取消发送",
+			fileCount: 2,
+			failedCount: 0,
+		});
+
+		expect(deskTransferBatches[0].status).toBe("rejected");
+		expect(deskData.transfers[0].status).toBe("failed");
+		expect(deskData.transfers[0].message).toBe("对方磁盘剩余空间不足，已取消发送");
+	});
+
+	it("新批次排在最前，批次数超过 20 时删除最旧的已结束批次，进行中的批次保留", () => {
+		for (let index = 1; index <= 22; index++) {
+			startBatch(`t-${index}`);
+
+			if (index > 1) {
+				emit("transferFinished", {
+					transferId: `t-${index}`,
+					status: "done",
+					message: "",
+					fileCount: 2,
+					failedCount: 0,
+				});
+			}
+		}
+
+		expect(deskTransferBatches.length).toBe(20);
+		expect(deskTransferBatches[0].transferId).toBe("t-22");
+		expect(deskTransferBatches[deskTransferBatches.length - 1].transferId).toBe("t-1");
+		expect(deskData.transfers.length).toBe(40);
+	});
+
+	it("传输动作转交给数据源", async () => {
+		fakeSource.pickFilesToSend.mockResolvedValue(["/a/b.txt"]);
+		fakeSource.getReceiveDirectory.mockResolvedValue("/下载/DeskLink");
+		fakeSource.pickReceiveDirectory.mockResolvedValue("/新目录");
+
+		expect(await pickFilesToSend(true)).toEqual(["/a/b.txt"]);
+		expect(await sendFiles("peer-1", ["/a/b.txt"])).toBe("t-1");
+
+		await cancelTransfer("t-1");
+
+		expect(fakeSource.pickFilesToSend).toHaveBeenCalledWith(true);
+		expect(fakeSource.sendFiles).toHaveBeenCalledWith("peer-1", ["/a/b.txt"]);
+		expect(fakeSource.cancelTransfer).toHaveBeenCalledWith("t-1");
+		expect(await getReceiveDirectory()).toBe("/下载/DeskLink");
+		expect(await pickReceiveDirectory()).toBe("/新目录");
 	});
 });

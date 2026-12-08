@@ -1,7 +1,7 @@
 <!--
 串流中页面：远端画面与可收起的控制条，含画质、统计、防窥、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -146,6 +146,7 @@
 					>
 						<span
 							class="stream__clip"
+							data-testid="stream-clipboard-icon"
 							:class="{
 								'is-flash': isClipFlash,
 								'is-off': !prototypeState.isClipboardSync,
@@ -304,6 +305,7 @@
 				class="stream__side"
 			>
 				<TransferPanel
+					:device-id="device.id"
 					@close="openPanel = null"
 				/>
 			</aside>
@@ -316,8 +318,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
-import { RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskData, deskStatus, endConnection, prototypeState } from "@/store";
+import { CLIPBOARD_FLASH_MS, RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
+import { deskClipboard, deskData, deskStatus, deskTransferNotice, endConnection, prototypeState } from "@/store";
 import { ICONS } from "@/utils/icons";
 import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
@@ -397,7 +399,7 @@ const isEndingByUser = ref(false);
 
 let statsTimer: ReturnType<typeof setInterval> | null = null;
 
-let clipTimer: ReturnType<typeof setInterval> | null = null;
+let clipFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
 const device = computed<DeskDevice | null>(() => {
 	for (const item of deskData.devices) {
@@ -470,6 +472,22 @@ watch(() => deskStatus.sessionEnded.nonce, () => {
 	router.push("/devices");
 });
 
+watch(() => deskClipboard.syncedNonce, flashClipboard);
+
+watch(() => deskClipboard.skippedNonce, () => {
+	toast.warning(deskClipboard.lastNotice);
+});
+
+watch(() => deskTransferNotice.nonce, () => {
+	if (deskTransferNotice.status === "done") {
+		toast.success(`已发送 ${deskTransferNotice.fileCount} 个文件`);
+	} else if (deskTransferNotice.status === "cancelled") {
+		toast.info(deskTransferNotice.message);
+	} else {
+		toast.error(deskTransferNotice.message === "" ? "文件发送失败" : deskTransferNotice.message);
+	}
+});
+
 watch(device, (value) => {
 	if (value === null) {
 		router.replace("/devices");
@@ -499,7 +517,6 @@ onMounted(() => {
 	}
 
 	statsTimer = setInterval(tickStats, STATS_TICK_MS);
-	clipTimer = setInterval(flashClipboard, 5000);
 });
 
 onUnmounted(() => {
@@ -507,8 +524,8 @@ onUnmounted(() => {
 		clearInterval(statsTimer);
 	}
 
-	if (clipTimer) {
-		clearInterval(clipTimer);
+	if (clipFlashTimer) {
+		clearTimeout(clipFlashTimer);
 	}
 });
 
@@ -534,17 +551,18 @@ function tickStats(): void {
 }
 
 /**
- * 模拟剪贴板同步时图标闪烁
+ * 收到剪贴板同步完成事件后让图标闪烁一次，连续同步时重新计时
  */
 function flashClipboard(): void {
-	if (!prototypeState.isClipboardSync) {
-		return;
+	if (clipFlashTimer) {
+		clearTimeout(clipFlashTimer);
 	}
 
 	isClipFlash.value = true;
-	setTimeout(() => {
+	clipFlashTimer = setTimeout(() => {
 		isClipFlash.value = false;
-	}, 900);
+		clipFlashTimer = null;
+	}, CLIPBOARD_FLASH_MS);
 }
 
 /**
