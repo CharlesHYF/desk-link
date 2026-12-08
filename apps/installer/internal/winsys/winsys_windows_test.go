@@ -1,6 +1,6 @@
 // winsys Windows 真实实现的集成测试，需要管理员权限的用例在非提权时跳过，CI 设置 DESKLINK_REQUIRE_ELEVATED 后改为失败
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package winsys
 
@@ -20,12 +20,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const (
 	testServiceName   = "DeskLinkWinsysTestService"
 	testFirewallName  = "DeskLinkWinsysTestRule"
 	testUninstallKey  = "DeskLinkWinsysTestUninstall"
+	testRunValueName  = "DeskLinkWinsysTestRun"
 	testOperationWait = 30 * time.Second
 )
 
@@ -36,7 +38,7 @@ const (
 )
 
 const (
-	testShellLinkTextCapacity    = 1024
+	testShellLinkTextCapacity     = 1024
 	testShellLinkRawPath          = 0x4
 	testShellLinkMethodGetPath    = 3
 	testShellLinkMethodGetArgs    = 10
@@ -283,6 +285,28 @@ func TestRegistryWritesReadsAndDeletesUninstallEntry(t *testing.T) {
 	_, found, err = registryController.ReadUninstallEntry(testUninstallKey)
 	require.NoError(t, err)
 	assert.False(t, found)
+}
+
+func TestRegistryDeletesCurrentUserRunValue(t *testing.T) {
+	requireElevated(t)
+
+	registryController := newTestSystem(t).Registry
+
+	runKey, _, err := registry.CreateKey(registry.CURRENT_USER, UserRunRegistryPath, registry.SET_VALUE|registry.QUERY_VALUE)
+	require.NoError(t, err)
+	defer runKey.Close()
+
+	t.Cleanup(func() {
+		_ = runKey.DeleteValue(testRunValueName)
+	})
+
+	require.NoError(t, runKey.SetStringValue(testRunValueName, `"C:\Windows\System32\cmd.exe" --background`))
+	require.NoError(t, registryController.DeleteUserRunValue(testRunValueName))
+
+	_, _, err = runKey.GetStringValue(testRunValueName)
+	assert.ErrorIs(t, err, registry.ErrNotExist)
+
+	require.NoError(t, registryController.DeleteUserRunValue(testRunValueName))
 }
 
 func TestShortcutCreatesParentDirectoryAndDeletesFile(t *testing.T) {

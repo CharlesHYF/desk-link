@@ -283,3 +283,20 @@
 **代价**：开关重新挂载会丢失键盘焦点；连接码页"最近连接"只列出对端为 IP 的记录，设备名对端不能填入 IP 输入框；protojson 省略默认值，`isLanConnectAllowed` 缺省被解析为 false，旧服务不返回该字段时界面显示为关闭。
 **影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
 **放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
+
+## 35. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
+**选择**：
+- 新包 `apps/desktop/internal/presence` 的逻辑全部依赖接口（会话源、会话结束、设置源、提示条窗口工厂、托盘显示层、主窗口、登录项注册器），Wails 适配器放在各自文件末尾，`main.go` 只负责装配；测试用假实现覆盖全部验收点。
+- 提示条按会话编号去重：同编号重复事件不重复创建，编号变化（没有先收到无会话事件）时关闭旧窗口再创建新窗口。拒绝关闭靠每个窗口各自的"允许关闭"标志：会话结束时先置位再调用关闭，窗口关闭事件上的判断不加锁，避免主线程等待关闭事件与持锁的会话处理互相等待。
+- 位置保留只在内存，进程重启后回到主显示器顶部居中；工作区宽度不大于窗口宽度时靠左，避免负坐标。
+- 托盘"断开远程控制"在后台调用 `EndActiveSession`，超时 5 秒，不阻塞菜单所在的主线程；托盘自己记录是否有会话，没有会话时不调用。
+- 关闭到托盘的开关用原子变量缓存，启动取 `Store.Get()`，之后由 `OnChange` 更新；托盘"退出"与关闭到托盘关闭时的退出都先置"正在退出"标志，保证退出过程触发的窗口关闭事件不再被拦截。
+- 登录项始终注册并带 `--background`，是否在登录后显示主窗口由启动时读到的 `isOpenWindowAtLogin` 决定：`--background` 且该设置为 false 时主窗口隐藏创建。因此设置开关不需要增删登录项，也不需要提权。
+- macOS 登录项 plist 与 Windows Run 值都是内容一致则不写入，可执行文件路径变化时覆盖；开发构建（版本为 `dev` 或以 `-dev` 结尾，默认版本 `0.0.0-dev` 属于此类）不注册。
+- Windows 注册表直接使用 `golang.org/x/sys/windows/registry`，它已经在 `apps/desktop/go.mod` 的依赖里（间接依赖），本任务没有改 `go.mod`，所以该行保留 `// indirect` 标记。
+- macOS 清理放在 host-service 步骤 6：枚举到的每个用户目录下追加删除 `Library/LaunchAgents/com.desklink.desktop.plist`，沿用 `removeOwnedPath` 的归属校验。
+- `main.go` 中会话订阅的启动移到提示条与托盘启动之后，保证首条会话状态不会在监听方登记前发出；主窗口创建提前到该处。
+**理由**：窗口、托盘与登录项都是平台能力，直接依赖 Wails 与注册表会让这些行为无法在 CI 上测试；会话编号去重比时间窗口去重更确定；登录项一次注册、运行时判断，避免设置页的一个开关要改动系统文件。
+**代价**：提示条位置重启后丢失；登录后即使不显示主窗口也有一个短暂的进程启动；关闭判断依赖 Wails 窗口关闭事件，窗口被系统强制终止时不经过它；Windows 登录项写入使用的依赖在 `go.mod` 里仍标记为间接依赖。
+**影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
+**放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。

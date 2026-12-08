@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.14 设置与诊断（通用与被控分组中的桌面端设置）
 
 ## 当前状态
-`apps/desktop/internal/settings` 已实现并注册到 `cmd/desklink/main.go`。本次只负责持久化与校验：`isOpenWindowAtLogin` 与 `isCloseToTray` 的行为由窗口与托盘任务读取 `Store.Get()` 并订阅 `OnChange` 实现，`isPrivacyAutoOn` 的行为由防窥任务实现，`fileReceiveDir` 的使用由文件接收任务实现。
+`apps/desktop/internal/settings` 已实现并注册到 `cmd/desklink/main.go`。本次只负责持久化与校验：`isOpenWindowAtLogin` 与 `isCloseToTray` 的行为由 `internal/presence` 读取 `Store.Get()` 并订阅 `OnChange` 实现，见 `presence.md`，`isPrivacyAutoOn` 的行为由防窥任务实现，`fileReceiveDir` 的使用由文件接收任务实现。
 
 ## 目录结构
 ```text

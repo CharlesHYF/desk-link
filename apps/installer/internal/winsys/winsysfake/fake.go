@@ -1,6 +1,6 @@
 // winsys 全部接口的内存实现，按调用顺序记录调用并支持预置状态与按方法注入错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package winsysfake 供安装与卸载引擎的测试替换真实 Windows 系统操作。
 package winsysfake
@@ -29,6 +29,7 @@ const (
 	MethodRegistryWrite       = "registry.write"
 	MethodRegistryRead        = "registry.read"
 	MethodRegistryDelete      = "registry.delete"
+	MethodRegistryDeleteRun   = "registry.delete-user-run"
 	MethodShortcutCreate      = "shortcut.create"
 	MethodShortcutDelete      = "shortcut.delete"
 	MethodProcessTerminate    = "process.terminate"
@@ -54,6 +55,7 @@ type Fake struct {
 	services          map[string]serviceRecord
 	firewallRules     map[string]winsys.FirewallRule
 	uninstallEntries  map[string]winsys.UninstallEntry
+	userRunValues     map[string]map[string]string
 	shortcuts         map[string]winsys.Shortcut
 	processes         []winsys.ProcessInfo
 	folders           winsys.Folders
@@ -76,6 +78,7 @@ func New() *Fake {
 		services:         map[string]serviceRecord{},
 		firewallRules:    map[string]winsys.FirewallRule{},
 		uninstallEntries: map[string]winsys.UninstallEntry{},
+		userRunValues:    map[string]map[string]string{},
 		shortcuts:        map[string]winsys.Shortcut{},
 		freeBytes:        1 << 40,
 		folders: winsys.Folders{
@@ -153,6 +156,18 @@ func (fake *Fake) SeedUninstallEntry(entry winsys.UninstallEntry) {
 	defer fake.mutex.Unlock()
 
 	fake.uninstallEntries[entry.KeyName] = entry
+}
+
+// SeedUserRunValue 预置某个用户配置单元（如当前用户或某个 SID）Run 键下的一个登录项值。
+func (fake *Fake) SeedUserRunValue(hiveName string, valueName string, command string) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if fake.userRunValues[hiveName] == nil {
+		fake.userRunValues[hiveName] = map[string]string{}
+	}
+
+	fake.userRunValues[hiveName][valueName] = command
 }
 
 // SeedShortcut 预置一个已存在的快捷方式。
@@ -278,6 +293,16 @@ func (fake *Fake) UninstallEntry(keyName string) (winsys.UninstallEntry, bool) {
 	entry, found := fake.uninstallEntries[keyName]
 
 	return entry, found
+}
+
+// UserRunValue 返回某个用户配置单元 Run 键下的登录项值，第二个返回值表示该值是否存在。
+func (fake *Fake) UserRunValue(hiveName string, valueName string) (string, bool) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	command, found := fake.userRunValues[hiveName][valueName]
+
+	return command, found
 }
 
 // ShortcutPaths 返回全部快捷方式路径，按字母序排列。
@@ -587,6 +612,23 @@ func (controller registryFake) DeleteUninstallEntry(keyName string) error {
 	}
 
 	delete(fake.uninstallEntries, keyName)
+
+	return nil
+}
+
+// DeleteUserRunValue 删除全部用户配置单元 Run 键下名为 name 的值，不存在时返回 nil。
+func (controller registryFake) DeleteUserRunValue(name string) error {
+	fake := controller.fake
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if err := fake.begin(MethodRegistryDeleteRun, name); err != nil {
+		return err
+	}
+
+	for _, values := range fake.userRunValues {
+		delete(values, name)
+	}
 
 	return nil
 }

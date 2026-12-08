@@ -1,6 +1,6 @@
 // winsys 跨平台纯函数与非 Windows 占位实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package winsys
 
@@ -214,6 +214,15 @@ func TestIsUserProfileSID(t *testing.T) {
 	assert.False(t, isUserProfileSID("S-1-5-19"))
 	assert.False(t, isUserProfileSID("S-1-5-20"))
 	assert.False(t, isUserProfileSID(""))
+}
+
+func TestIsLoadedUserHiveName(t *testing.T) {
+	assert.True(t, isLoadedUserHiveName("S-1-5-21-111-222-333-1001"))
+	assert.True(t, isLoadedUserHiveName("S-1-12-1-111-222-333-444"))
+	assert.False(t, isLoadedUserHiveName("S-1-5-21-111-222-333-1001_Classes"))
+	assert.False(t, isLoadedUserHiveName("S-1-5-18"))
+	assert.False(t, isLoadedUserHiveName(".DEFAULT"))
+	assert.False(t, isLoadedUserHiveName(""))
 }
 
 func TestNewSystemReturnsUnsupportedPlatformOffWindows(t *testing.T) {
