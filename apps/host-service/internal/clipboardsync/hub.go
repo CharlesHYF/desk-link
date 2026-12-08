@@ -41,83 +41,83 @@ type clipboardItem struct {
 	content     []byte
 }
 
-// outbox 保存端点待发送的内容与会话状态，会话状态只保留最新值。
-type outbox struct {
+// sendQueue 是发送队列，保存端点待发送的内容与会话状态，会话状态只保留最新值。
+type sendQueue struct {
 	mutex sync.Mutex
 	items []clipboardItem
 	state *bool
 	wake  chan struct{}
 }
 
-// newOutbox 创建空的发送队列。
-func newOutbox() *outbox {
-	return &outbox{wake: make(chan struct{}, 1)}
+// newSendQueue 创建空的发送队列。
+func newSendQueue() *sendQueue {
+	return &sendQueue{wake: make(chan struct{}, 1)}
 }
 
 // pushItem 追加待发送内容，队列已满时返回 false。
-func (box *outbox) pushItem(item clipboardItem) bool {
-	box.mutex.Lock()
+func (queue *sendQueue) pushItem(item clipboardItem) bool {
+	queue.mutex.Lock()
 
-	if len(box.items) >= maxQueuedItems {
-		box.mutex.Unlock()
+	if len(queue.items) >= maxQueuedItems {
+		queue.mutex.Unlock()
 
 		return false
 	}
 
-	box.items = append(box.items, item)
-	box.mutex.Unlock()
-	box.notify()
+	queue.items = append(queue.items, item)
+	queue.mutex.Unlock()
+	queue.notify()
 
 	return true
 }
 
 // setState 记录最新的会话状态。
-func (box *outbox) setState(isActive bool) {
-	box.mutex.Lock()
-	box.state = &isActive
-	box.mutex.Unlock()
-	box.notify()
+func (queue *sendQueue) setState(isActive bool) {
+	queue.mutex.Lock()
+	queue.state = &isActive
+	queue.mutex.Unlock()
+	queue.notify()
 }
 
 // pop 先取出会话状态，再按顺序取出内容，都没有时 isFound 为 false。
-func (box *outbox) pop() (*clipboardItem, *bool, bool) {
-	box.mutex.Lock()
-	defer box.mutex.Unlock()
+func (queue *sendQueue) pop() (*clipboardItem, *bool, bool) {
+	queue.mutex.Lock()
+	defer queue.mutex.Unlock()
 
-	if box.state != nil {
-		state := box.state
-		box.state = nil
+	if queue.state != nil {
+		state := queue.state
+		queue.state = nil
 
 		return nil, state, true
 	}
 
-	if len(box.items) == 0 {
+	if len(queue.items) == 0 {
 		return nil, nil, false
 	}
 
-	item := box.items[0]
-	box.items = box.items[1:]
+	item := queue.items[0]
+	queue.items = queue.items[1:]
 
 	return &item, nil, true
 }
 
 // notify 唤醒发送协程。
-func (box *outbox) notify() {
+func (queue *sendQueue) notify() {
 	select {
-	case box.wake <- struct{}{}:
+	case queue.wake <- struct{}{}:
 	default:
 	}
 }
 
 // endpoint 是接入中枢的一个端，替换时关闭 replaced 通知它退出。
 type endpoint struct {
-	box      *outbox
+	queue    *sendQueue
 	replaced chan struct{}
 }
 
 // newEndpoint 创建端点。
 func newEndpoint() *endpoint {
-	return &endpoint{box: newOutbox(), replaced: make(chan struct{})}
+	return &endpoint{queue: newSendQueue(), replaced: make(chan struct{})}
 }
 
 // receiveResult 是读取协程送出的一次读取结果。
@@ -159,7 +159,7 @@ func (hub *Hub) ServeLocal(ctx context.Context, receive func() (*desklinkv1.Sync
 	}
 
 	hub.local = local
-	local.box.setState(len(hub.remotes) > 0)
+	local.queue.setState(len(hub.remotes) > 0)
 	hub.mutex.Unlock()
 
 	defer hub.removeLocal(local)
@@ -268,7 +268,7 @@ func (hub *Hub) publishSessionState(isChanged bool) {
 		return
 	}
 
-	hub.local.box.setState(len(hub.remotes) > 0)
+	hub.local.queue.setState(len(hub.remotes) > 0)
 }
 
 // forwardToRemotes 把本地端内容放入全部远端的发送队列，没有远端时丢弃。
@@ -283,7 +283,7 @@ func (hub *Hub) forwardToRemotes(item clipboardItem) {
 	hub.mutex.Unlock()
 
 	for _, target := range targets {
-		if !target.box.pushItem(item) {
+		if !target.queue.pushItem(item) {
 			hub.logger.Debug("远端发送队列已满，丢弃剪贴板内容")
 		}
 	}
@@ -299,7 +299,7 @@ func (hub *Hub) forwardToLocal(item clipboardItem) {
 		return
 	}
 
-	if !target.box.pushItem(item) {
+	if !target.queue.pushItem(item) {
 		hub.logger.Debug("本地发送队列已满，丢弃剪贴板内容")
 	}
 }
@@ -333,7 +333,7 @@ func (hub *Hub) runEndpoint(ctx context.Context, current *endpoint, receive func
 			return ctx.Err()
 		case <-current.replaced:
 			return connect.NewError(connect.CodeAborted, ErrReplaced)
-		case <-current.box.wake:
+		case <-current.queue.wake:
 			if err := hub.flush(current, deliver); err != nil {
 				return err
 			}
@@ -362,7 +362,7 @@ func (hub *Hub) runEndpoint(ctx context.Context, current *endpoint, receive func
 // flush 发送端点队列里的全部内容与会话状态，发送失败时返回错误。
 func (hub *Hub) flush(current *endpoint, deliver func(*clipboardItem, *bool) error) error {
 	for {
-		item, state, isFound := current.box.pop()
+		item, state, isFound := current.queue.pop()
 
 		if !isFound {
 			return nil
