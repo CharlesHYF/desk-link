@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "cee6208fc6b49faa4dcc25bed513a119f1c2148b",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:06d9624f-0e11-45ff-8e55-4a7d69a78461",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:clipboard-file:C1-1:220155ff4175",
+   "coder:clipboard-file:P1-1:3e28bfd362a1",
+   "coder:clipboard-file:P1-2:77df8d7e4e6f",
+   "coder:clipboard-file:P2-1:4898ef909cd9",
+   "coder:clipboard-file:R1-1:10ad28ea88d3",
+   "coder:clipboard-file:R2-1:973185b5d617",
+   "coder:clipboard-file:R2-2:621bf88b57d5",
+   "coder:clipboard-file:R3-1:214b45b917b7",
+   "coder:clipboard-file:R4-1:833cfb8401f0",
+   "coder:clipboard-file:R4-2:2d57075f2f27",
+   "coder:clipboard-file:S1-1:db55bf5b3b9c",
+   "coder:clipboard-file:S1-2:09115f39848d",
+   "coder:clipboard-file:T1:63b7bc103052",
+   "coder:clipboard-file:T2:96102ff72586",
+   "coder:clipboard-file:T3:10de2316ffb5",
+   "coder:clipboard-file:T4:2a0dba9eaeb7",
+   "coder:clipboard-file:T5:681cb5957335",
+   "coder:clipboard-file:T6:14712e307a94"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "c0901bf846cd5d706ab84ded2fe34a1362ec6b251afad9fea9fa00aae4d9ac12",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2538580284/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f7025a308544e6f08b23eabf5ba1bdda3f9cf39c32e95ccd20b19392f1e4b0c8",
+   "output_tail": "\ntest_receiver_rejects_colon_file_name (__main__.ProbeTest.test_receiver_rejects_colon_file_name) ... ok\ntest_sender_truncates_grown_file_and_reports_done (__main__.ProbeTest.test_sender_truncates_grown_file_and_reports_done) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 4.521s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 286,
+   "description": "PRD 3.8 要求被控端可经托盘或菜单栏把文件发送到控制端，但决定 40 把这个方向延后：FileService.Download 仍返回 Unimplemented，界面上没有接收入口。这是对 PRD 范围的削减。AGENTS.md 10.3 规定范围问题须由设备主人确认，目前没有看到确认记录。",
+   "evidence": "docs/decisions.md:286 '## 40. 被控端发往控制端的传输本次不做'；apps/host-service/internal/remoteapi/file_service.go:19 注释 'Download 沿用未实现的默认处理'；docs/prd.md:390 写明 '被控端→控制端：被控端托盘/菜单栏\"发送文件到控制端\"'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 462,
+   "description": "扫描之后、上传之前文件变大时，io.LimitReader 只按扫描时的大小读取，sentBytes 与 SizeBytes 相等，文件被标记为 done。接收方实际只拿到截断后的旧长度内容，'文件在发送过程中被修改'的提示只对文件变小生效。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_sender_truncates_grown_file_and_reports_done：文件扫描时 3 字节，预检时追加 5 字节，实跑输出 'PROBE_RESULT status=done sent=3'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/path.go",
+   "line": 43,
+   "description": "parseRelativePath 不区分平台，路径段中只要有冒号就拒绝。macOS 控制端发往 macOS 被控端时，名为 a:b.txt 的合法文件会以 InvalidArgument 失败。冒号检查本意是挡住 Windows 盘符，只需要在 Windows 接收端做。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_receiver_rejects_colon_file_name 实跑输出 'PROBE_RESULT colon_rejected err=relative_path 不能包含盘符或冒号: 上传请求无效'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 449,
+   "description": "只有失败、取消和会话结束这三条正常路径会删除 .desklink-part。desk-link 服务崩溃或断电时，临时文件会留在接收目录，启动时也没有清理，与 PRD 的'不留半个文件'不完全一致。",
+   "evidence": "grep 'desklink-part|partFileSuffix' 只命中 receiver.go:31/403/449/502 和文档，没有启动清理逻辑；docs/modules/host-service/file-receive.md:175 只覆盖 ctx 取消、读流出错、校验失败和写盘失败"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 495,
+   "description": "在客户端一侧中断单个文件（读文件出错或文件变小）后，发送器会立即发送下一个文件。如果被控端上一个 Upload 处理器还没执行到 finishFile，beginFile 会因 isReceiving 返回'同一批文件不能同时上传多个'(InvalidArgument)，导致下一个文件也被误判失败。这一点由阅读代码推断，时间窗口很小，没有用探测复现。",
+   "evidence": "sender.go:495-506 cancelFile() 后直接 return 并进入下一个文件；receiver.go:260-262 isReceiving 为真时返回 ErrUploadInvalid；receiver.go:205 finishFile 在远端处理器感知取消后才执行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/file_service.go",
+   "line": 26,
+   "description": "fileService.PrepareUpload 方法上方缺少说明注释，同文件里的其他方法都有一行职责注释。",
+   "evidence": "file_service.go:26 'func (service *fileService) PrepareUpload(...' 上一行为空行"
+  }
+ ],
+ "created_at": "2026-12-08T15:58:36Z"
+}
