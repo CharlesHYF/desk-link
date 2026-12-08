@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "d96d73a705e404fca644464ec2a498b2cf30c7c1",
+ "base_sha": "50db4e29e750e255095ee4911b8c296bc94e9449",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:1f2596f5-749f-4427-8d43-babcb8df4f29",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T6:d96d73a705e4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "613bbfd51bb270eef4b53140b6db1bc6e6e8147253fae3426b4fcab7d002894c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3938449036/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 50db4e29e750e255095ee4911b8c296bc94e9449..d96d73a705e404fca644464ec2a498b2cf30c7c1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1f70b511028894e976941174bfd39c463b0878d74169059c7df53843aa9a93f3",
+   "output_tail": " docs/diagrams/macos-deploy.png              | Bin 697211 -> 752960 bytes\n docs/diagrams/sunshine-service-model.drawio | 125 ++++++++++++++++------------\n docs/diagrams/sunshine-service-model.png    | Bin 520396 -> 697290 bytes\n docs/modules/core/logging.md                |  13 +++\n docs/modules/core/macdeploy.md              |   8 +-\n docs/modules/core/sunshine.md               |  27 ++++++\n docs/modules/installer/layout.md            |  13 +++\n 9 files changed, 211 insertions(+), 75 deletions(-)"
+  },
+  {
+   "cmd": "git diff 50db4e29e750e255095ee4911b8c296bc94e9449..d96d73a705e404fca644464ec2a498b2cf30c7c1 -- README.md docs/modules",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "758d39006243d23cd91e924a90307004ea04ea95e0d55e75d3d2d95fbaaf328c",
+   "output_tail": "+<ProgramData>\\DeskLink\\               DataDir\n+ +-- sunshine\\                       SunshineConfigDir，conf 内状态、凭据、证书、日志的绝对路径指向这里\n+ +-- logs\\desk-link.log              LogsDir，desk-link 服务日志\n+```\n+\n ## 服务与防火墙规则\n ### 功能描述\n `Services()` 按创建顺序返回两个服务定义：先 `desk-link-sunshine`（显示名 \"DeskLink Sunshine\"，程序为 `SunshineServiceExe`，无参数，手动启动；sunshinesvc 不转交服务参数，Sunshine 无参数时读取 `SunshineDir\\config\\sunshine.conf`），后 `desk-link`（显示名 \"DeskLink\"，程序为 `CoreServiceExe`，无参数，自动启动）。每个定义带 `StartType ServiceStartType` 字段，取值 `ServiceStartAutomatic`（零值）与 `ServiceStartManual`。`desk-link-sunshine` 必须手动启动：`sunshine.conf` 只由 `desk-link` 写入，安装时它尚不存在，开机自启会让 Sunshine 在没有配置的状态下运行，所以改为 `desk-link` 写好配置后再启停。`FirewallRules()` 返回 `DeskLink Service`（放行 `CoreServiceExe`）与 `DeskLink Desktop`（放行 `DesktopExe`）；Sunshine 只监听回环地址，不建规则。"
+  },
+  {
+   "cmd": "sed -n 40,150p packages/core/macdeploy/status.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "sed -n 55,90p packages/core/sunshine/config.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "sed -n 200,235p apps/host-service/internal/daemon/options.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I -c \"import xml.dom.minidom as m;[m.parse(f) for f in ['docs/diagrams/sunshine-service-model.drawio','docs/diagrams/macos-deploy.drawio']];print('xml ok')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "650b173f53453ca2494f17b8c2358de903af296c91e3f08c27a06c3ae5f3211f",
+   "output_tail": "xml ok"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/macos-deploy.drawio",
+   "description": "部署状态判定图里的 4 个判定框用了黄色，图例里黄色表示'等待用户操作'，但这些判定是自动执行的检查，不需要用户操作，颜色语义和图例对不上。另外，图上没有标出 Sunshine 跳过部署时 launchctl print 只检查 core 的情况，也没有标出 HelperSourcePath 为空时不比较 SHA-256 的情况。",
+   "evidence": "packages/core/macdeploy/status.go:94-97 只在 !isSunshineSkipped 时追加 SunshineLabel；status.go:110-112 在 sourcePath 为空时返回 true；PNG 的图例写的是'黄色 = 等待用户操作'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/layout.md",
+   "line": 101,
+   "description": "同一行里先写文件名 sunshine.exe，又写'以 Sunshine.exe 无参数启动'，大小写不一致。代码常量是 sunshine.exe，Windows 文件名不区分大小写，不影响正确性，但容易让读者以为是两个文件。",
+   "evidence": "apps/installer/internal/layout/layout.go:33 sunshineExeName = \"sunshine.exe\""
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/macdeploy.md",
+   "line": 112,
+   "description": "ASCII 树里新加的注释列没有和同一棵树的其他注释对齐：line 112 的'桌面应用日志 desklink.log'比 UserDataPaths(home) 那一列多缩进 2 列；line 305 的 desk-link.log 注释比 HelperBinary 那一列少 1 列。",
+   "evidence": "sed -n 95,115p 与 296,306p docs/modules/core/macdeploy.md 显示列宽不一致"
+  },
+  {
+   "severity": "minor",
+   "file": "README.md",
+   "line": 55,
+   "description": "'开发构建的版本号恒为 0.0.0-dev'说得过于绝对：Makefile 里 build-macos-app 只有在没有传 VERSION 且没有 SUNSHINE_APP 时才用 0.0.0-dev，传了 SUNSHINE_APP 时会改用 git describe 的结果。",
+   "evidence": "Makefile:19 MACOS_APP_VERSION := $(if ...,$(VERSION),$(if $(SUNSHINE_APP),$(VERSION),0.0.0-dev))"
+  }
+ ],
+ "created_at": "2026-12-08T07:31:23Z"
+}
