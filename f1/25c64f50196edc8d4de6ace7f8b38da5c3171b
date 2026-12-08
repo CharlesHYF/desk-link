@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S2-1",
+ "verified_sha": "f125c64f50196edc8d4de6ace7f8b38da5c3171b",
+ "base_sha": "3257daf2139f7968a5e66db85ba3e346e234d0ef",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:b2c1a047-8ef6-4f32-8105-3a740af46928",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:S2-1:f125c64f5019",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "4e29a2a98c0c01d5ad28baefc0c4efb3f38b9da397d3a06d07f51db378c0f5b7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4224158872/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git merge-tree --write-tree HEAD origin/main",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log --oneline -1 --merges",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7ba4e56bac4f0987447a16d202d4f24eb4bad7af403e86b9c9ad4ecba42d7bc1",
+   "output_tail": "eb3961e merge: 合并 main 3257daf 剪贴板与文件传输并解决 18 个冲突文件"
+  },
+  {
+   "cmd": "git merge-base --is-ancestor 3257daf HEAD",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)' -- apps docs test_cases",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-tree --write-tree --name-only eb3961e^1 eb3961e^2",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat c6f025f50b91751f7703dbd3c6522afc4b3887c5 eb3961e",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bf6999dce23a135d3268769863d9e691736975ef597163b9ce35e6cb775ee614",
+   "output_tail": " apps/host-service/internal/daemon/apiservers.go    | 49 ++++------------------\n apps/host-service/internal/daemon/options_test.go  |  5 +--\n .../internal/remoteapi/testutil_test.go            | 12 +-----\n docs/modules/README.md                             | 10 +----\n docs/modules/desktop/desk-service.md               | 20 +--------\n docs/modules/desktop/overview.md                   | 27 +++---------\n test_cases/stress/report.md                        |  4 --\n 19 files changed, 68 insertions(+), 255 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go build ./... && go test ./internal/connection/... ./internal/daemon/... ./internal/remoteapi/... ./internal/records/... ./internal/filerecv/... ./internal/localtransfer/... ./internal/clipboardsync/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go vet ./... && go test ./internal/deskservice/... ./internal/transfer/... ./internal/clipboard/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vue-tsc --noEmit && npx vitest run tests/services/desk.test.ts tests/store/desk.test.ts tests/views",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1d2c4cd9d696d3f994b935caeb561fd8bd72a6e489e72272063cc8cd4264ea7d",
+   "output_tail": "test_main_decisions_unchanged (verify_probe.test_probe_verify.ProbeMergeTest.test_main_decisions_unchanged) ... ok\ntest_no_conflict_markers (verify_probe.test_probe_verify.ProbeMergeTest.test_no_conflict_markers) ... ok\ntest_release_connection_finishes_record_before_publishing (verify_probe.test_probe_verify.ProbeMergeTest.test_release_connection_finishes_record_before_publishing) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 0.041s\n\nOK"
+  },
+  {
+   "cmd": "git diff --name-only eb3961e HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b070343d111d926eeacd17f0e40b42a2479811f9c9fe942b57dea800adef1b54",
+   "output_tail": "apps/desktop/frontend/src/services/modules/desk.ts\ndocs/decisions.md\ndocs/modules/desktop/desk-service.md\ndocs/modules/host-service/records.md\ndocs/modules/proto/local-api.md\ntest_cases/stress/README.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 1,
+   "description": "Commit f125c64 changes test_cases/stress/README.md, which is not in the allowed scope list. The list only covers test_cases/stress/report.md and the three-level glob test_cases/*/*/*.md, and this README sits only two levels deep. The change itself is reasonable: it removes duplicate cover-object lines and remote_api.js table rows that git left in when it auto-merged the two sides, and it does not change any business behavior. Still, it is a modification outside the agreed scope and should be recorded or approved.",
+   "evidence": "git diff --name-only eb3961e HEAD lists test_cases/stress/README.md. git show f125c64 shows 3 lines added and 11 lines removed, all dedup and line moves."
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/report.md",
+   "line": 59,
+   "description": "Item 5 of the remote_api limitations, kept from HEAD, still ends with: '剪贴板、文件、配对等后续实现的接口需要在落地时补压测场景'. After the merge, the same report already contains main's full section 'File upload (FileService)' with its own stress results, so that clause is now out of date and contradicts the section right below it. The task required keeping HEAD's items 5 and 6 as they were, so this is a doc-accuracy issue only and does not block.",
+   "evidence": "sed -n 55,60p test_cases/stress/report.md shows item 5 still has the follow-up clause. Line 63 onward holds the '## 文件上传（FileService）' section with stress results dated 2026-12-08."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 545,
+   "description": "The second line of the startRemoteAPI comment uses main's version as-is. HEAD's clause '都能切换显示器' was dropped, and the comment does not mention the newly added recording parameter (the WithRecording wrapper). The task spec gave a merge rule for the startLocalAPI comment but none for this one. Accuracy is slightly lower and behavior is unaffected.",
+   "evidence": "git diff c6f025f eb3961e -- apps/host-service/internal/daemon/apiservers.go: the resolved comment is identical to main's eb3961e^2 version."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 349,
+   "description": "The subtask is delivered as 4 commits: the merge commit eb3961e plus three follow-up fixes (1a15171 decision renumbering, f74bae2 date update in desk.ts, f125c64 stress README dedup). AGENTS.md section 8.1 says one task is delivered as one commit. The merge commit itself must stay, but the three follow-ups could be squashed into one. The merge commit message also says 'docs/decisions.md 的编号重复不在本次处理', which contradicts the owner's decision to handle the renumbering in this task. The renumbering is now done, but the message no longer matches.",
+   "evidence": "git log --oneline -5 lists eb3961e, 1a15171, f74bae2, f125c64. The eb3961e commit message ends with 'docs/decisions.md 的编号重复不在本次处理'."
+  }
+ ],
+ "created_at": "2026-12-08T18:51:42Z"
+}
