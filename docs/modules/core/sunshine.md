@@ -213,6 +213,7 @@ Start(ctx)
   +-- WriteConfig(base)  ------------------------失败--> 返回，不调用 ServiceControl
   +-- ServiceControl.Stop  清掉上次残留 ---------失败--> ErrServiceControlFailed
   +-- BinaryPath 非空时执行 --creds ------------失败--> ErrCredentialsFailed，不调用 Start
+  |     工作目录为可执行文件目录，之后核验凭据文件非空，为空同样失败
   +-- ServiceControl.Start ---------------------失败--> ErrServiceControlFailed
   +-- 每 200 毫秒请求 /serverinfo
   |     +-- 返回 200 ---------------------------------> 记录 LastBase，返回端口组
@@ -307,6 +308,7 @@ host-service      Manager             配置目录          ServiceControl      
      |              |------------------------------------------>|                   |
      |              |  执行 --creds       |                    |                    |
      |              |  (BinaryPath 非空时)|                    |                    |
+     |              |  核验凭据文件       |                    |                    |
      |              |-------------------->|                    |                    |
      |              |  Start(启动服务)    |                    |                    |
      |              |------------------------------------------>|  kickstart/Start  |
@@ -323,5 +325,30 @@ host-service      Manager             配置目录          ServiceControl      
 ```
 
 - 写配置在启动服务之前：服务只读 `sunshine.conf`，先启动会读到过期端口。
+- Windows 的服务启动链如下图：sunshinesvc 不转交参数，Sunshine 无参数时读取自己目录下的 `config\sunshine.conf`，所以 `Layout.WithConfigFile` 把 conf 写到该处，其余状态文件仍在数据目录，见 `docs/decisions.md` 第 31 条。
+
+```ascii
++----------------------------------+
+| SCM Start desk-link-sunshine     |
+| sunshine\tools\sunshinesvc.exe   |
++----------------------------------+
+      |  工作目录设为 sunshine\
+      v
++----------------------------------+
+| 在用户会话启动 Sunshine.exe      |
+| 无参数                           |
++----------------------------------+
+      |  读取
+      v
++----------------------------------+
+| sunshine\config\sunshine.conf    |
++----------------------------------+
+      |  file_state、credentials_file、pkey、cert、log_path、file_apps
+      v
++----------------------------------+
+| ProgramData\DeskLink\sunshine\   |
+| 绝对路径，不依赖工作目录         |
++----------------------------------+
+```
 - `--creds` 在停止残留之后、启动服务之前执行，失败返回 `ErrCredentialsFailed` 且不调用 `ServiceControl.Start`。
 - 健康检查超时或 ctx 取消时 Manager 调用 `ServiceControl.Stop` 后返回错误，回到未运行。
