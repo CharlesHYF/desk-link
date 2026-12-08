@@ -225,6 +225,11 @@ func (layout Layout) UninstallerExe() string {
 	return joinPath(layout.installDir, uninstallerExeName)
 }
 
+// IsUninstallerExe 判断程序文件名是否为安装目录内的卸载程序，Windows 文件名不区分大小写。
+func IsUninstallerExe(exePath string) bool {
+	return strings.EqualFold(filepath.Base(exePath), uninstallerExeName)
+}
+
 // MarkerFile 返回记录安装信息的标记文件路径。
 func (layout Layout) MarkerFile() string {
 	return joinPath(layout.installDir, InstallMarkerFile)
