@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "9825780209092a758affa9b662160dc5141d6140",
+ "base_sha": "a03e4c5ac64d093eafa692c2ec50fdaf319abb95",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:b36f2b91-510c-4d42-a889-b9a018b01114",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:devtest-fixes:R1-1:ade0e203569b",
+   "coder:devtest-fixes:R1-2:ced355f832e7",
+   "coder:devtest-fixes:S1-1:788bb2097560",
+   "coder:devtest-fixes:S2-1:5a240225c0b5",
+   "coder:devtest-fixes:T1:5a99656cd567",
+   "coder:devtest-fixes:T2:559873b73df4",
+   "coder:devtest-fixes:T3:054ad356feb4",
+   "coder:devtest-fixes:T4:a454a1f3c752",
+   "coder:devtest-fixes:T5:92c923d3e3d4",
+   "coder:devtest-fixes:T6:d96d73a705e4"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "7f5a82ec3816276b19187e83bb3ced766d24b335c2e5b6fafb333f594ad52daa",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1331428502/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat a03e4c5ac64d093eafa692c2ec50fdaf319abb95..9825780209092a758affa9b662160dc5141d6140 | tail -80 && cat /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8d9acd26dca289049fa09bd77256df20d502b97b185e699e3da85685b0695b93",
+   "output_tail": "\t\trm -rf \"$LOCK\"\n\t\tcontinue\n\tfi\n\tsleep 5\ndone\necho $$ > \"$LOCK/pid\"\ntrap 'rm -rf \"$LOCK\"' EXIT\nmake ci-local"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cee3820b913158d3d3e8d3c2f6130b4e51b990f521b2951d1848a97b0668b038",
+   "output_tail": "\ntest_empty_incoming_file_names_yields_undefined_name (verify_probe.test_probe_pr.ProbePullRequest.test_empty_incoming_file_names_yields_undefined_name) ... ok\ntest_stale_state_file_hides_silent_creds_failure (verify_probe.test_probe_pr.ProbePullRequest.test_stale_state_file_hides_silent_creds_failure) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 1.400s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 441,
+   "description": "verifyCredentialsFile 只检查 credentials_file 存在且非空。如果上一次启动留下的 sunshine_state.json 还在，--creds 以退出码 0 静默失败时也会判为成功。任务要求的'文件存在'已满足，但'不能只看退出码'的目的没有完全达到。实例密码保存在 desklink-instance.json 里、多次启动保持不变，所以实际影响有限。建议比较执行前后的修改时间或内容。",
+   "evidence": "python3 -m unittest verify_probe/test_probe_pr.py -v 的探测 TestProbeStaleStateFileHidesSilentCredsFailure 输出：writeCredentials err=<nil> state={\"username\":\"old\",\"password\":\"old\"}，用的是 creds-silent 模式（退出码 0、不写文件），状态文件为预先放入的旧内容"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/launchdaemon_malloc_stack_logging.md",
+   "line": 6,
+   "description": "问题 4 要求查明 MallocStackLogging 来源并去掉对应环境。PR 只确认来源不是 plist，根因写为'未确认'，也没有改动该环境。新增的 TestBuildPlistDeclaresNoEnvironmentVariables 改动前后都通过，不是先失败后通过的复现测试。服务 run 模式改为只写 desk-link.log 后，新日志文件不会混入这些提示，但 core.log（launchd 的 StandardErrorPath）里的提示仍会出现。",
+   "evidence": "文档原文：'根因 未确认……该用例是防止今后在 plist 中写入该环境的守卫，修改前后都通过，不是对现象的复现'；docs/notes.md 的 devtest-fixes T4 调查记录写明本机未部署 com.desklink.core，没有取得原始输出"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/ConnectCode/index.vue",
+   "line": 300,
+   "description": "进度文案写'对方不在线时约 20 秒后提示'，任务说明里实测是约 21.5 秒才报不在线。等待计时会走过 20 秒，提示时间与实际不一致，可以改为'约 22 秒'或'20 多秒'。",
+   "evidence": "const CONNECT_TIMEOUT_HINT_SECONDS = 20;；任务说明：'不存在的 IP 约 21.5 秒才报对方不在线'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/index.ts",
+   "line": 160,
+   "description": "Wails 环境里 incomingFileNames 改为空数组，但串流页文件面板仍保留'模拟收到文件'按钮。TransferPanel 的 receiveFile 计算 incomingFileNames[receiveCount % 0]，结果是 undefined，列表会插入一条没有文件名的记录。这个按钮本身是原型的模拟行为，PR 去掉数据源后没有一起隐藏。串流页的 flashClipboard 也仍按定时器模拟剪贴板闪烁。",
+   "evidence": "apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue:182 `const name = deskData.incomingFileNames[receiveCount % deskData.incomingFileNames.length];`；探测 node -e 输出 undefined"
+  }
+ ],
+ "created_at": "2026-12-08T11:30:40Z"
+}
