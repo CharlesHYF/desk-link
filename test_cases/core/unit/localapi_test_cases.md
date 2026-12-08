@@ -28,3 +28,7 @@
 | LP-022 | P0 | 连接客户端携带令牌 | 带校验的 ConnectionService 测试服务 | NewConnectionClient 以正确令牌、错误令牌、空令牌调用 EndConnection | 正确令牌成功，其余 `Unauthenticated` | 与预计一致 | Pass | TestConnectionClientCarriesTokenToGuardedServer |
 | LP-023 | P0 | 无令牌的原始请求被拒绝 | 同上 | 不带 Authorization 的 HTTP POST 到 EndConnection | HTTP 401 | 与预计一致 | Pass | TestConnectionClientRawRequestWithoutTokenIsRejectedWith401 |
 | LP-024 | P1 | 自定义 HTTP 客户端仍携带令牌 | 记录请求头的测试服务 | NewConnectionClient 传入 server.Client() | 服务端收到 `Authorization: Bearer <令牌>` | 与预计一致 | Pass | TestConnectionClientKeepsCustomHTTPClient |
+| LP-025 | P0 | 传输客户端一元调用携带令牌 | 带令牌校验的 LocalTransferService 测试服务 | NewTransferClient 调用 GetReceiveDirectory | 返回路径，服务端收到 `Authorization: Bearer <令牌>` | 与预计一致 | Pass | TestTransferClientCarriesTokenOnUnaryCall |
+| LP-026 | P0 | 传输客户端错误令牌 | 同上 | 错误令牌调用 GetReceiveDirectory | `Unauthenticated` | 与预计一致 | Pass | TestTransferClientRejectsWrongToken |
+| LP-027 | P0 | SyncClipboard 双向流 | 开启 h2c 的测试服务 | NewH2CHTTPClient 打开流，连续发送两条文本 | 每条都收到内容相同的回显，请求头带令牌 | 与预计一致 | Pass | TestTransferClientSyncClipboardBidirectionalStreamOverH2C |
+| LP-028 | P1 | SyncClipboard 错误令牌 | 同上 | 错误令牌打开流并发送 | 接收返回 `Unauthenticated` | 与预计一致 | Pass | TestTransferClientSyncClipboardWrongTokenFailsStream |

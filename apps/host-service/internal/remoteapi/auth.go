@@ -1,6 +1,6 @@
 // tailnet 接口的鉴权拦截器，按调用的接口决定需要同账号还是会话令牌
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -49,6 +49,7 @@ var accessPolicies = map[string]accessPolicy{
 	desklinkv1connect.SessionServiceEndSessionProcedure:       accessToken,
 	desklinkv1connect.SessionServiceHeartbeatProcedure:        accessToken,
 	desklinkv1connect.ClipboardServiceSyncProcedure:           accessToken,
+	desklinkv1connect.FileServicePrepareUploadProcedure:       accessToken,
 	desklinkv1connect.FileServiceUploadProcedure:              accessToken,
 	desklinkv1connect.FileServiceDownloadProcedure:            accessToken,
 	desklinkv1connect.WakeServiceWakePeerProcedure:            accessSameAccount,

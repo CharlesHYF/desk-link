@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
@@ -391,6 +393,202 @@ func TestRunReturnsErrorWhenSettingsFileIsCorrupt(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "加载被控开关失败")
 	assert.Equal(t, 1, node.getStopCount())
+}
+
+// useUnprivilegedReceivePolicy 让接收目录使用非特权策略，避免以 LocalSystem 或 root 运行测试时临时目录被拒绝。
+func useUnprivilegedReceivePolicy(t *testing.T) {
+	t.Helper()
+
+	policy := filerecv.NewUnprivilegedPolicy()
+	receiveDirectoryPolicyOverride = &policy
+
+	t.Cleanup(func() {
+		receiveDirectoryPolicyOverride = nil
+	})
+}
+
+func TestReceiveDirectoryPolicyOverrideIsNilByDefault(t *testing.T) {
+	assert.Nil(t, receiveDirectoryPolicyOverride)
+}
+
+// startTransferAPIs 启动配置了接收目录记录文件的服务，返回本地传输客户端、tailnet 地址与停止函数。
+func startTransferAPIs(t *testing.T) (desklinkv1connect.LocalTransferServiceClient, string, func()) {
+	client, _, remoteURL, stop := startTransferAPIsWithDiscovery(t)
+
+	return client, remoteURL, stop
+}
+
+// startTransferAPIsWithDiscovery 与 startTransferAPIs 相同，并额外返回本地接口发现信息。
+func startTransferAPIsWithDiscovery(t *testing.T) (desklinkv1connect.LocalTransferServiceClient, localapi.Discovery, string, func()) {
+	t.Helper()
+
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":0")
+	options.ConnectionStatePath = filepath.Join(t.TempDir(), "connections.json")
+
+	_, stop := runUntilLocalAPIReady(t, options)
+
+	discovery, err := localapi.ReadDiscovery(options.LocalAPIDiscoveryPath)
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool {
+		return node.getListenURL() != ""
+	}, apiWaitTimeout, 10*time.Millisecond)
+
+	return localapi.NewTransferClient(localapi.NewH2CHTTPClient(), discovery), discovery, node.getListenURL(), stop
+}
+
+func TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory(t *testing.T) {
+	useUnprivilegedReceivePolicy(t)
+
+	transferClient, _, stop := startTransferAPIs(t)
+
+	defer stop()
+
+	ctx := context.Background()
+	initial, err := transferClient.GetReceiveDirectory(ctx, connect.NewRequest(&desklinkv1.GetReceiveDirectoryRequest{}))
+
+	require.NoError(t, err)
+	assert.Empty(t, initial.Msg.GetPath())
+
+	_, err = transferClient.SetReceiveDirectory(ctx, connect.NewRequest(&desklinkv1.SetReceiveDirectoryRequest{Path: "relative/dir"}))
+
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	target := filepath.Join(t.TempDir(), "incoming")
+
+	_, err = transferClient.SetReceiveDirectory(ctx, connect.NewRequest(&desklinkv1.SetReceiveDirectoryRequest{Path: target}))
+
+	require.NoError(t, err)
+
+	updated, err := transferClient.GetReceiveDirectory(ctx, connect.NewRequest(&desklinkv1.GetReceiveDirectoryRequest{}))
+
+	require.NoError(t, err)
+	assert.Equal(t, target, updated.Msg.GetPath())
+}
+
+func TestStartAPIServersLocalTransferRejectsWrongToken(t *testing.T) {
+	_, discovery, _, stop := startTransferAPIsWithDiscovery(t)
+
+	defer stop()
+
+	wrongClient := localapi.NewTransferClient(localapi.NewH2CHTTPClient(), localapi.Discovery{Address: discovery.Address, Token: "wrong"})
+	_, err := wrongClient.GetReceiveDirectory(context.Background(), connect.NewRequest(&desklinkv1.GetReceiveDirectoryRequest{}))
+
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestStartAPIServersRemoteInterfaceReceivesUploadedFile(t *testing.T) {
+	useUnprivilegedReceivePolicy(t)
+
+	transferClient, remoteURL, stop := startTransferAPIs(t)
+
+	defer stop()
+
+	ctx := context.Background()
+	target := filepath.Join(t.TempDir(), "incoming")
+
+	_, err := transferClient.SetReceiveDirectory(ctx, connect.NewRequest(&desklinkv1.SetReceiveDirectoryRequest{Path: target}))
+
+	require.NoError(t, err)
+
+	httpClient := localapi.NewH2CHTTPClient()
+	sessionClient := desklinkv1connect.NewSessionServiceClient(httpClient, remoteURL)
+	fileClient := desklinkv1connect.NewFileServiceClient(httpClient, remoteURL)
+	session, err := sessionClient.RequestSession(ctx, connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "peer-1",
+		ClientName: "peer",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+
+	require.NoError(t, err)
+
+	prepareRequest := connect.NewRequest(&desklinkv1.PrepareUploadRequest{
+		SessionId:  session.Msg.GetSessionId(),
+		FileCount:  1,
+		TotalBytes: 5,
+	})
+	prepareRequest.Header().Set("x-desklink-session-token", session.Msg.GetSessionToken())
+
+	prepared, err := fileClient.PrepareUpload(ctx, prepareRequest)
+
+	require.NoError(t, err)
+
+	stream := fileClient.Upload(ctx)
+	stream.RequestHeader().Set("x-desklink-session-token", session.Msg.GetSessionToken())
+
+	require.NoError(t, stream.Send(&desklinkv1.UploadRequest{
+		Payload: &desklinkv1.UploadRequest_FileInfo{
+			FileInfo: &desklinkv1.FileInfo{RelativePath: "hello.txt", SizeBytes: 5, TransferId: prepared.Msg.GetTransferId()},
+		},
+	}))
+	require.NoError(t, stream.Send(&desklinkv1.UploadRequest{Payload: &desklinkv1.UploadRequest_Chunk{Chunk: []byte("hello")}}))
+
+	uploaded, err := stream.CloseAndReceive()
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(target, "hello.txt"), uploaded.Msg.GetSavedPath())
+
+	content, err := os.ReadFile(uploaded.Msg.GetSavedPath())
+
+	require.NoError(t, err)
+	assert.Equal(t, "hello", string(content))
+}
+
+func TestStartAPIServersRemoteClipboardIsImplemented(t *testing.T) {
+	_, remoteURL, stop := startTransferAPIs(t)
+
+	defer stop()
+
+	ctx := context.Background()
+	httpClient := localapi.NewH2CHTTPClient()
+	sessionClient := desklinkv1connect.NewSessionServiceClient(httpClient, remoteURL)
+	session, err := sessionClient.RequestSession(ctx, connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "peer-1",
+		ClientName: "peer",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+
+	require.NoError(t, err)
+
+	stream := desklinkv1connect.NewClipboardServiceClient(httpClient, remoteURL).Sync(ctx)
+	stream.RequestHeader().Set("x-desklink-session-token", session.Msg.GetSessionToken())
+
+	require.NoError(t, stream.Send(nil))
+	require.NoError(t, stream.CloseRequest())
+
+	_, err = stream.Receive()
+
+	assert.ErrorIs(t, err, io.EOF)
+}
+
+func TestStartAPIServersWithoutConnectionStatePathLeavesFilesUnimplemented(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":0")
+	_, stop := runUntilLocalAPIReady(t, options)
+
+	defer stop()
+
+	require.Eventually(t, func() bool {
+		return node.getListenURL() != ""
+	}, apiWaitTimeout, 10*time.Millisecond)
+
+	ctx := context.Background()
+	httpClient := localapi.NewH2CHTTPClient()
+	session, err := desklinkv1connect.NewSessionServiceClient(httpClient, node.getListenURL()).RequestSession(ctx, connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "peer-1",
+		ClientName: "peer",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+
+	require.NoError(t, err)
+
+	prepareRequest := connect.NewRequest(&desklinkv1.PrepareUploadRequest{SessionId: session.Msg.GetSessionId(), FileCount: 1})
+	prepareRequest.Header().Set("x-desklink-session-token", session.Msg.GetSessionToken())
+
+	_, err = desklinkv1connect.NewFileServiceClient(httpClient, node.getListenURL()).PrepareUpload(ctx, prepareRequest)
+
+	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
 }
 
 // fakeOutputInstance 在假 Sunshine 实例上增加切换输出显示器的记录。

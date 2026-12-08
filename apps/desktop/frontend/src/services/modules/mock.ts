@@ -3,10 +3,26 @@
  * 创建日期：2026-12-04
  * 修改日期：2026-12-08
  */
-import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/constants";
+import {
+	CLIPBOARD_SKIPPED_TEXT,
+	CONNECT_STAGE_DELAY_MS,
+	CONNECT_STAGES,
+	INSTALL_TICK_MS,
+	MAX_TRANSFER_FILE_COUNT,
+	MOCK_TRANSFER_TICK_MS,
+	TRANSFER_BUSY_TEXT,
+	TRANSFER_CANCELLED_TEXT,
+	TRANSFER_DISK_FULL_TEXT,
+	TRANSFER_NO_FILE_TEXT,
+	TRANSFER_SESSION_ENDED_TEXT,
+	TRANSFER_TOO_MANY_TEXT,
+} from "@/constants";
 import { normalizeFingerprint } from "@/utils/fingerprint";
 
 import type {
+	ClipboardSkippedRespVO,
+	ClipboardStateRespVO,
+	ClipboardSyncedRespVO,
 	ComponentVersion,
 	ConnectByCodeReqVO,
 	ConnectCodeDataSource,
@@ -49,7 +65,10 @@ import type {
 	StreamStats,
 	SetRemoteControlReqVO,
 	SwitchDisplayReqVO,
-	TransferItem,
+	TransferFinishedRespVO,
+	TransferProgressRespVO,
+	TransferStartedFileRespVO,
+	TransferStartedRespVO,
 	UninstallFinishedRespVO,
 	UninstallInfoRespVO,
 	UninstallReqVO,
@@ -309,42 +328,6 @@ const MOCK_CONNECTION_RECORDS: ConnectionRecord[] = [
 		isSuccess: true,
 		method: "同账号",
 	},
-];
-
-const MOCK_TRANSFERS: TransferItem[] = [
-	{
-		id: "t1",
-		name: "季度报告.pdf",
-		sizeText: "4.2 MB",
-		percent: 100,
-		direction: "upload",
-		status: "done",
-	},
-
-	{
-		id: "t2",
-		name: "设计稿-v3.fig",
-		sizeText: "86 MB",
-		percent: 42,
-		direction: "upload",
-		status: "running",
-	},
-
-	{
-		id: "t3",
-		name: "导出日志.zip",
-		sizeText: "12 MB",
-		percent: 18,
-		direction: "download",
-		status: "failed",
-	},
-];
-
-const MOCK_NEW_FILE_NAMES = [
-	"截图 2026-12-04.png",
-	"会议纪要.docx",
-	"素材包.zip",
-	"演示视频.mp4",
 ];
 
 const MOCK_CONTROLLER: ControllerCapability = {
@@ -935,8 +918,71 @@ const mockConnectFinishedRegistry = createHandlerRegistry<ConnectFinishedRespVO>
 
 const mockSessionEndedRegistry = createHandlerRegistry<SessionEndedRespVO>();
 
+const mockClipboardStateRegistry = createHandlerRegistry<ClipboardStateRespVO>();
+
+const mockClipboardSyncedRegistry = createHandlerRegistry<ClipboardSyncedRespVO>();
+
+const mockClipboardSkippedRegistry = createHandlerRegistry<ClipboardSkippedRespVO>();
+
+const mockTransferStartedRegistry = createHandlerRegistry<TransferStartedRespVO>();
+
+const mockTransferProgressRegistry = createHandlerRegistry<TransferProgressRespVO>();
+
+const mockTransferFinishedRegistry = createHandlerRegistry<TransferFinishedRespVO>();
+
+interface MockTransferFile {
+	fileId: string;
+	sizeBytes: number;
+	sentBytes: number;
+	status: TransferProgressRespVO["status"] | "queued";
+}
+
+interface MockActiveTransfer {
+	transferId: string;
+	files: MockTransferFile[];
+}
+
+const MOCK_FOLDER_NAME = "项目资料";
+
+const MOCK_FOLDER_FILE_NAMES = [
+	"需求说明.docx",
+	"原型图.fig",
+	"数据表.xlsx",
+];
+
+const MOCK_PICK_FILE_PATHS = [
+	"/Users/mock/季度报告.pdf",
+	"/Users/mock/设计稿-v3.fig",
+];
+
+const MOCK_TOO_MANY_KEYWORD = "mock-too-many";
+
+const MOCK_DISK_FULL_KEYWORD = "mock-disk-full";
+
+const MOCK_FILE_BASE_BYTES = 12 * 1024 * 1024;
+
+const MOCK_TRANSFER_BYTES_PER_SECOND = 8 * 1024 * 1024;
+
+const MOCK_CLIPBOARD_TICK_MS = 5000;
+
+const MOCK_CLIPBOARD_SKIP_EVERY = 3;
+
+const MOCK_OVERSIZE_IMAGE_BYTES = 20 * 1024 * 1024;
+
+const MOCK_RECEIVE_DIRECTORIES = [
+	"~/Downloads/DeskLink",
+	"~/Desktop/DeskLink",
+];
+
 const mockDeskState = {
 	nodeState: "running" as NodeState,
+	isClipboardEnabled: true,
+	activeTransfer: null as MockActiveTransfer | null,
+	transferToken: 0,
+	transferCount: 0,
+	clipboardTickCount: 0,
+	clipboardTimer: null as ReturnType<typeof setInterval> | null,
+	receiveDirectoryIndex: 0,
 	isRemoteControlAllowed: true,
 	activeDeviceId: "",
 	isConnecting: false,
@@ -1045,6 +1091,12 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 
 	mockDeskState.isConnecting = false;
 	mockDeskState.hasActiveSession = true;
+	mockClipboardStateRegistry.emit({
+		isEnabled: mockDeskState.isClipboardEnabled,
+		isSessionActive: true,
+		isSupported: true,
+	});
+	startMockClipboardActivity();
 	mockConnectFinishedRegistry.emit({
 		deviceId,
 		deviceName,
@@ -1119,6 +1171,224 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 }
 
 /**
+ * 取出路径的最后一段作为文件名
+ * @param path 文件或文件夹路径
+ */
+function getMockFileName(path: string): string {
+	const segments = path.split(/[\\/]/);
+
+	return segments[segments.length - 1];
+}
+
+/**
+ * 把待发送路径展开为文件列表：路径含 mock-too-many 时展开为超限数量，含项目资料时视为文件夹，其余按单个文件
+ * @param paths 待发送的路径
+ */
+function buildMockStartedFiles(paths: string[]): TransferStartedFileRespVO[] {
+	const files: TransferStartedFileRespVO[] = [];
+
+	for (const path of paths) {
+		if (path.includes(MOCK_TOO_MANY_KEYWORD)) {
+			for (let index = 0; index <= MAX_TRANSFER_FILE_COUNT; index++) {
+				files.push({
+					fileId: "",
+					name: `文件-${index}.txt`,
+					relativePath: `文件-${index}.txt`,
+					sizeBytes: 1,
+				});
+			}
+
+			continue;
+		}
+
+		if (getMockFileName(path) === MOCK_FOLDER_NAME) {
+			for (const folderFileName of MOCK_FOLDER_FILE_NAMES) {
+				files.push({
+					fileId: "",
+					name: folderFileName,
+					relativePath: `${MOCK_FOLDER_NAME}/${folderFileName}`,
+					sizeBytes: 0,
+				});
+			}
+
+			continue;
+		}
+
+		const name = getMockFileName(path);
+
+		files.push({
+			fileId: "",
+			name,
+			relativePath: name,
+			sizeBytes: 0,
+		});
+	}
+
+	for (const [index, file] of files.entries()) {
+		file.fileId = `f${index + 1}`;
+
+		if (file.sizeBytes === 0) {
+			file.sizeBytes = MOCK_FILE_BASE_BYTES * (index % 3 + 1);
+		}
+	}
+
+	return files;
+}
+
+/**
+ * 计算整批剩余字节除以模拟速度得到的剩余秒数
+ * @param transfer 进行中的批次
+ */
+function calculateMockRemainingSeconds(transfer: MockActiveTransfer): number {
+	let remainingBytes = 0;
+
+	for (const file of transfer.files) {
+		if (file.status === "queued" || file.status === "running") {
+			remainingBytes += file.sizeBytes - file.sentBytes;
+		}
+	}
+
+	return Math.ceil(remainingBytes / MOCK_TRANSFER_BYTES_PER_SECOND);
+}
+
+/**
+ * 推送一个文件的进度事件
+ * @param transfer 进行中的批次
+ * @param file 文件进度
+ * @param bytesPerSecond 当前速度
+ * @param message 失败或取消原因
+ */
+function emitMockTransferProgress(transfer: MockActiveTransfer, file: MockTransferFile, bytesPerSecond: number, message: string): void {
+	mockTransferProgressRegistry.emit({
+		transferId: transfer.transferId,
+		fileId: file.fileId,
+		sentBytes: file.sentBytes,
+		sizeBytes: file.sizeBytes,
+		bytesPerSecond,
+		remainingSeconds: calculateMockRemainingSeconds(transfer),
+		status: file.status === "queued" ? "running" : file.status,
+		message,
+	});
+}
+
+/**
+ * 结束当前模拟批次：把未完成的文件标记为取消并推送结束事件
+ * @param status 整批结束状态
+ * @param message 结束提示
+ */
+function finishMockTransferEarly(status: TransferFinishedRespVO["status"], message: string): void {
+	const transfer = mockDeskState.activeTransfer;
+
+	if (transfer === null) {
+		return;
+	}
+
+	mockDeskState.activeTransfer = null;
+	mockDeskState.transferToken += 1;
+
+	for (const file of transfer.files) {
+		if (file.status !== "queued" && file.status !== "running") {
+			continue;
+		}
+
+		file.status = "cancelled";
+		emitMockTransferProgress(transfer, file, 0, message);
+	}
+
+	mockTransferFinishedRegistry.emit({
+		transferId: transfer.transferId,
+		status,
+		message,
+		fileCount: transfer.files.length,
+		failedCount: 0,
+	});
+}
+
+/**
+ * 按固定速度逐个文件推进模拟传输，批次被取消后不再推送
+ * @param transfer 进行中的批次
+ * @param transferToken 本批次的序号，序号变化表示已被取消
+ */
+async function playMockTransfer(transfer: MockActiveTransfer, transferToken: number): Promise<void> {
+	const chunkBytes = Math.floor(MOCK_TRANSFER_BYTES_PER_SECOND * MOCK_TRANSFER_TICK_MS / 1000);
+
+	for (const file of transfer.files) {
+		file.status = "running";
+		emitMockTransferProgress(transfer, file, 0, "");
+
+		while (file.sentBytes < file.sizeBytes) {
+			await new Promise((resolve) => {
+				setTimeout(resolve, MOCK_TRANSFER_TICK_MS);
+			});
+
+			if (transferToken !== mockDeskState.transferToken) {
+				return;
+			}
+
+			file.sentBytes = Math.min(file.sizeBytes, file.sentBytes + chunkBytes);
+
+			if (file.sentBytes >= file.sizeBytes) {
+				file.status = "done";
+			}
+
+			emitMockTransferProgress(transfer, file, MOCK_TRANSFER_BYTES_PER_SECOND, "");
+		}
+	}
+
+	mockDeskState.activeTransfer = null;
+	mockTransferFinishedRegistry.emit({
+		transferId: transfer.transferId,
+		status: "done",
+		message: "",
+		fileCount: transfer.files.length,
+		failedCount: 0,
+	});
+}
+
+/**
+ * 会话建立后每隔数秒推送一次剪贴板同步，每第三次推送一次超限未同步，会话结束后自行停止
+ */
+function startMockClipboardActivity(): void {
+	if (mockDeskState.clipboardTimer !== null) {
+		return;
+	}
+
+	mockDeskState.clipboardTimer = setInterval(() => {
+		if (!mockDeskState.hasActiveSession) {
+			if (mockDeskState.clipboardTimer !== null) {
+				clearInterval(mockDeskState.clipboardTimer);
+			}
+
+			mockDeskState.clipboardTimer = null;
+
+			return;
+		}
+
+		if (!mockDeskState.isClipboardEnabled) {
+			return;
+		}
+
+		mockDeskState.clipboardTickCount += 1;
+
+		if (mockDeskState.clipboardTickCount % MOCK_CLIPBOARD_SKIP_EVERY === 0) {
+			mockClipboardSkippedRegistry.emit({
+				contentType: "image",
+				sizeBytes: MOCK_OVERSIZE_IMAGE_BYTES,
+				message: CLIPBOARD_SKIPPED_TEXT,
+			});
+
+			return;
+		}
+
+		mockClipboardSyncedRegistry.emit({
+			direction: "outgoing",
+			contentType: "text",
+			sizeBytes: 64,
+		});
+	}, MOCK_CLIPBOARD_TICK_MS);
+}
+
+/**
  * 浏览器开发模式使用的桌面模拟实现：登录数秒后完成，连接按四步推送，每种失败原因各有一台演示设备
  */
 export const mockDeskDataSource: DeskDataSource = {
@@ -1128,8 +1398,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			localMachine: MOCK_LOCAL_MACHINE,
 			devices: MOCK_DEVICES,
 			connectionRecords: MOCK_CONNECTION_RECORDS,
-			transfers: MOCK_TRANSFERS,
-			incomingFileNames: MOCK_NEW_FILE_NAMES,
+			transfers: [],
 			controller: MOCK_CONTROLLER,
 			componentVersions: MOCK_COMPONENT_VERSIONS,
 			releaseNotes: MOCK_RELEASE_NOTES,
@@ -1250,6 +1519,12 @@ export const mockDeskDataSource: DeskDataSource = {
 		}
 
 		mockDeskState.hasActiveSession = false;
+		finishMockTransferEarly("cancelled", TRANSFER_SESSION_ENDED_TEXT);
+		mockClipboardStateRegistry.emit({
+			isEnabled: mockDeskState.isClipboardEnabled,
+			isSessionActive: false,
+			isSupported: true,
+		});
 		mockSessionEndedRegistry.emit({
 			deviceId: mockDeskState.activeDeviceId,
 			errorMessage: "",
@@ -1258,6 +1533,111 @@ export const mockDeskDataSource: DeskDataSource = {
 
 	async endActiveSession(): Promise<void> {
 		mockDeskState.hasActiveSession = false;
+	},
+
+	async getClipboardState(): Promise<ClipboardStateRespVO> {
+		return {
+			isEnabled: mockDeskState.isClipboardEnabled,
+			isSessionActive: mockDeskState.hasActiveSession,
+			isSupported: true,
+		};
+	},
+
+	async setClipboardSyncEnabled(isEnabled: boolean): Promise<void> {
+		mockDeskState.isClipboardEnabled = isEnabled;
+		mockClipboardStateRegistry.emit({
+			isEnabled,
+			isSessionActive: mockDeskState.hasActiveSession,
+			isSupported: true,
+		});
+	},
+
+	async pickFilesToSend(isDirectory: boolean): Promise<string[]> {
+		if (isDirectory) {
+			return [`/Users/mock/${MOCK_FOLDER_NAME}`];
+		}
+
+		return [...MOCK_PICK_FILE_PATHS];
+	},
+
+	async sendFiles(deviceId: string, paths: string[]): Promise<string> {
+		if (mockDeskState.activeTransfer !== null) {
+			throw new Error(TRANSFER_BUSY_TEXT);
+		}
+
+		if (paths.length === 0) {
+			throw new Error(TRANSFER_NO_FILE_TEXT);
+		}
+
+		const files = buildMockStartedFiles(paths);
+
+		if (files.length > MAX_TRANSFER_FILE_COUNT) {
+			throw new Error(TRANSFER_TOO_MANY_TEXT);
+		}
+
+		mockDeskState.transferCount += 1;
+
+		if (paths.some((path) => path.includes(MOCK_DISK_FULL_KEYWORD))) {
+			const localTransferId = `local-${mockDeskState.transferCount}`;
+
+			mockTransferStartedRegistry.emit({
+				transferId: localTransferId,
+				deviceId,
+				files,
+			});
+			mockTransferFinishedRegistry.emit({
+				transferId: localTransferId,
+				status: "rejected",
+				message: TRANSFER_DISK_FULL_TEXT,
+				fileCount: files.length,
+				failedCount: 0,
+			});
+
+			return localTransferId;
+		}
+
+		const transfer: MockActiveTransfer = {
+			transferId: `mock-transfer-${mockDeskState.transferCount}`,
+			files: [],
+		};
+
+		for (const file of files) {
+			transfer.files.push({
+				fileId: file.fileId,
+				sizeBytes: file.sizeBytes,
+				sentBytes: 0,
+				status: "queued",
+			});
+		}
+
+		mockDeskState.activeTransfer = transfer;
+		mockDeskState.transferToken += 1;
+		mockTransferStartedRegistry.emit({
+			transferId: transfer.transferId,
+			deviceId,
+			files,
+		});
+		void playMockTransfer(transfer, mockDeskState.transferToken);
+
+		return transfer.transferId;
+	},
+
+	async cancelTransfer(transferId: string): Promise<void> {
+		if (mockDeskState.activeTransfer === null || mockDeskState.activeTransfer.transferId !== transferId) {
+			return;
+		}
+
+		finishMockTransferEarly("cancelled", TRANSFER_CANCELLED_TEXT);
+	},
+
+	async getReceiveDirectory(): Promise<string> {
+		return MOCK_RECEIVE_DIRECTORIES[mockDeskState.receiveDirectoryIndex];
+	},
+
+	async pickReceiveDirectory(): Promise<string> {
+		mockDeskState.receiveDirectoryIndex = (mockDeskState.receiveDirectoryIndex + 1) % MOCK_RECEIVE_DIRECTORIES.length;
+
+		return MOCK_RECEIVE_DIRECTORIES[mockDeskState.receiveDirectoryIndex];
 	},
 
 	onNodeState: mockNodeStateRegistry.subscribe,
@@ -1269,6 +1649,18 @@ export const mockDeskDataSource: DeskDataSource = {
 	onConnectFinished: mockConnectFinishedRegistry.subscribe,
 
 	onSessionEnded: mockSessionEndedRegistry.subscribe,
+
+	onClipboardState: mockClipboardStateRegistry.subscribe,
+
+	onClipboardSynced: mockClipboardSyncedRegistry.subscribe,
+
+	onClipboardSkipped: mockClipboardSkippedRegistry.subscribe,
+
+	onTransferStarted: mockTransferStartedRegistry.subscribe,
+
+	onTransferProgress: mockTransferProgressRegistry.subscribe,
+
+	onTransferFinished: mockTransferFinishedRegistry.subscribe,
 };
 
 const MOCK_UPDATE_TOTAL_BYTES = 48000000;

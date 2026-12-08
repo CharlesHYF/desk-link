@@ -1,20 +1,20 @@
 # desk-link 后台服务总览（host-service）
-> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点与本机 Sunshine，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务，以及 Windows 服务运行方式
+> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点与本机 Sunshine，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务，转发剪贴板与文件传输，以及 Windows 服务运行方式
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
-> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md，连接码与固定密码见 connect-code.md
+> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md，连接码与固定密码见 connect-code.md，剪贴板与文件转发见 clipboard-sync.md
 > 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务、3.1 Windows 安装(服务启动类型自动)
 
 ## 当前状态
-同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。
+同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板同步与文件上传已接入：被控端文件接收器 `internal/filerecv`、tailnet 接口的 FileService 与 ClipboardService 处理器、剪贴板转发中枢 `internal/clipboardsync`、本地接口 LocalTransferService（`internal/localtransfer`）与控制端文件转发都已接入 daemon，本地接口同一端口同时提供 LocalService、ConnectionService 与 LocalTransferService，详见 clipboard-sync.md。防窥与唤醒在后续任务接入，尚未实现。
 
 ## 目录结构
 ```text
 apps/host-service/
   cmd/desk-link/main.go           进程入口，按第一个参数分发子命令，无参数或 run 时经 winservice.Run 调用 daemon.Run
   internal/daemon/daemon.go       服务运行主流程、tailnet 节点接口与应用包监视接口
-  internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口，注册 ConnectionService 与会话结束处理
+  internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口，注册 ConnectionService、LocalTransferService 与会话结束处理
   internal/daemon/hoststream.go   被控端串流：启动 Sunshine、端口转发、配对提交器、证书指纹与关闭串流
   internal/daemon/hoststream_pairing.go 会话配对记录器：记录提交 PIN 新增的配对 UUID
   internal/daemon/revocable_pairings.go 待取消配对记录：把连接码会话新增的配对 UUID 保存到数据目录
@@ -23,6 +23,9 @@ apps/host-service/
   internal/connection/            本地接口 ConnectionService 实现，见 connection.md
   internal/pairing/               被控端自动配对提交器，见 pairing.md
   internal/connectcode/           临时连接码、固定密码、输错锁定与本机确认，见 connect-code.md
+  internal/filerecv/              被控端文件接收器：接收目录记录与上传写盘，见 file-receive.md
+  internal/clipboardsync/         剪贴板转发中枢与控制角色的 Sync 流控制器，见 clipboard-sync.md
+  internal/localtransfer/         本地接口 LocalTransferService 实现，见 clipboard-sync.md
   internal/session/               当前会话、令牌与租约回收
   internal/hostinfo/              设备信息快照、被控开关（持久化）、显示器与编码能力轮询、切换显示器，见 hostinfo.md
   internal/daemon/options.go      数据目录、设备名、接口地址与应用包监视等默认运行配置
@@ -393,6 +396,16 @@ Execute:
 ### 已知限制
 - running 在 run 启动后立即上报，没有等 tailnet 节点与接口服务就绪，后续再评估是否增加就绪回调。
 - 服务方式运行时进程没有控制台，当前日志写到 stderr 看不到，后续接入文件日志（`C:\ProgramData\DeskLink\logs`）后才能排查服务内部错误。
+
+## 剪贴板与文件传输
+剪贴板转发见 `clipboard-sync.md`，文件接收见 `file-receive.md`，接口见 `docs/modules/proto/local-transfer.md` 与 `remote-api.md`，端到端数据流图见 `docs/diagrams/clipboard-file.drawio`。
+```ascii
++----------------------+                +-------------------+                         +--------------------+
+| 本地接口 127.0.0.1   | 剪贴板、上传   | clipboardsync     | ServeRemote、Receiver   | tailnet 接口 47980 |
+| LocalTransferService |<-------------->| Hub 与 Controller |<----------------------->| ClipboardService   |
+| localtransfer        | 接收目录读写   | filerecv 接收器   | Controller 打开 Sync    | FileService        |
++----------------------+                +-------------------+                         +--------------------+
+```
 
 ## 测试
 单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，以及 `apps/host-service/internal/winservice/winservice_windows_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md` 与 `test_cases/host-service/unit/winservice_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。Windows 服务处理器的测试只在 Windows 上编译。部署子命令的测试在 `apps/host-service/internal/deploy/` 下的 `command_test.go`、`install_test.go`、`pause_test.go`，全部使用临时目录布局、假命令执行器与假 root 判定，用例清单见 `test_cases/host-service/unit/deploy_test_cases.md`。

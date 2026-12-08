@@ -40,6 +40,7 @@ func TestDefaultOptionsUsesEnvironmentOverrides(t *testing.T) {
 	assert.Equal(t, "/opt/sunshine/sunshine", options.SunshineBinaryPath)
 	assert.Equal(t, filepath.Join(dataDir, "sunshine"), options.SunshineConfigDir)
 	assert.Equal(t, filepath.Join(dataDir, "connections.json"), options.ConnectionStatePath)
+	assert.Equal(t, filepath.Join(dataDir, "receive-dir.json"), getReceiveDirectoryPath(options))
 }
 
 func TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment(t *testing.T) {

@@ -136,7 +136,7 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, clientName, client, loopback, sessionResponse, pin)
+	service.startConnection(deviceID, peer, clientName, client, loopback, sessionResponse, pin)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
