@@ -1,0 +1,134 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "53e7b53f58e8e456e8b827a1bed2820b6904b713",
+ "base_sha": "23befd6991313ffb6c88b17a7174e096f2f3301a",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:7cc8fc04-a0ac-46ce-9bd1-7bd380ddaeda",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T4:53e7b53f58e8",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "556d7f84aff0caefd3eebdfa5bd49b326838a860c5bcc933550e6c0ac80a3d6c",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1291673690/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 23befd6991313ffb6c88b17a7174e096f2f3301a..53e7b53f58e8e456e8b827a1bed2820b6904b713",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "33717cb6215931db592ff7b1afbeb8ef39d076f750ca8cfdf9e4457c60540e52",
+   "output_tail": " docs/modules/desktop/clipboard.md                  |  90 +++\n docs/modules/desktop/desk-service.md               |  33 +-\n docs/modules/desktop/file-transfer.md              | 113 +++\n docs/modules/desktop/overview.md                   |   5 +\n test_cases/desktop/unit/clipboard_test_cases.md    |  28 +\n test_cases/desktop/unit/desk_service_test_cases.md |   4 +\n .../desktop/unit/file_transfer_test_cases.md       |  39 +\n 34 files changed, 5942 insertions(+), 42 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t4v4-ci.log 2>&1; echo exit=$?; tail -40 /tmp/t4v4-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1d2c14a7c61fb3ab7df6379d6acb2f702701c79a67f5f1a6228c2c64df666ece",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4178501257/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/t4v4-ci2.log 2>&1; echo exit=$?; tail -30 /tmp/t4v4-ci2.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b5eae0a8baeca10b4e904b15e29dec0432c03cc72ae57f368d3006fb9242c471",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-117902847/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=1 ./internal/clipboard/ ./internal/transfer/ ./internal/deskservice/ 2>&1 | tail -20",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T4-verify-4-53e7b53f/apps/desktop && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet ./internal/clipboard/ ./internal/transfer/; echo vet=$?; GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet -tags purego ./internal/deskservice/ ; echo vet2=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T4-verify-4-53e7b53f/apps/desktop && go test -count=1 -overlay /tmp/t4v4-overlay-transfer.json -run TestProbe -v ./internal/transfer/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T4-verify-4-53e7b53f/apps/desktop && go test -count=1 -overlay /tmp/t4v4-overlay-desk.json -run TestProbe -v ./internal/deskservice/",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/deskservice/transfer.go",
+   "line": 96,
+   "description": "Windows 上用户取消原生对话框时，PickFilesToSend 和 PickReceiveDirectory 返回错误，不符合方案“取消返回空切片”和文档“取消时返回当前目录”。原因：Wails v3.1.0 在 Windows 取消时返回 cfd.ErrorCancelled(\"cancelled by user\")，main.go 的 appBridge.PickSendPaths/PickDirectory 原样上传，deskservice 再包成“选择文件失败: cancelled by user”。macOS 取消时返回 nil 错误，所以现有单测只覆盖了 macOS 的路径。",
+   "evidence": "Wails 源码：internal/go-common-file-dialog/cfd/hresult.go 中 0x800704c7 -> ErrorCancelled；pkg/application/dialogs_windows.go:378 showCfdDialog 原样返回 err；dialogs.go:327 PromptForMultipleSelection 原样返回 err。探测 verify_probe/probe_deskservice_test.go TestProbeWindowsDialogCancelReturnsEmpty 失败：Received unexpected error: 选择接收目录失败: cancelled by user；返回目录为 \"\"，期望保持 /data/incoming。"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 594,
+   "description": "剩余时间算错：某个文件失败或取消后，progressReporter 只把这个文件已发送的字节记入 completed，未发送的字节仍算在“本批剩余字节”里，所以后续文件的剩余时间都被放大，整批传完时 remainingSeconds 也不为 0。方案要求剩余时间 = 本批剩余字节 / 速度，失败文件不会再发送，不应计入。",
+   "evidence": "探测 verify_probe/probe_transfer_test.go TestProbeRemainingSecondsAfterFailedFile：两个 1 MiB 文件，第一个 chmod 000 读取失败，第二个 done 事件为 sent=1048576 speed=174762 remaining=7，期望 0：expected: 0 actual: 7。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 231,
+   "description": "文档写默认接收目录“两个系统都取主目录下 Downloads”，与实现不一致：Windows 实际经 SHGetKnownFolderPath(FOLDERID_Downloads) 取已知文件夹（access_windows.go:306），只在取不到时才降级到主目录。",
+   "evidence": "git diff 中 desk-service.md 新增段落，对比 receivedir.go:127 newDownloadsDirResolver 和 access_windows.go:307。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/access.go",
+   "line": 34,
+   "description": "获取下载文件夹（GetKnownDownloadsDir）放在了 clipboard 包里，和剪贴板职责无关；deskservice 为了取默认接收目录要依赖 clipboard 包。",
+   "evidence": "service.go 中 newDownloadsDirResolver(clipboard.GetKnownDownloadsDir, ...)；access_windows.go:301 的 init 注册 queryKnownDownloadsDir。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/watch.go",
+   "line": 87,
+   "description": "ensureReceiveDirectory 在节点状态流的 onFirstMessage 里同步执行（GetReceiveDirectory、MkdirAll、SetReceiveDirectory，超时 10 秒），执行完才推送第一条 desk:node-state。传输接口响应慢或卡住时，界面首个节点状态最多延迟 10 秒；服务每次重连都会重复这一步。",
+   "evidence": "watch.go:80-88 回调先于 handleNodeState；receivedir_test.go:21 的注释“等待启动时的接收目录检查完成”说明测试依赖这个阻塞顺序。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 104,
+   "description": "回环抑制只记一个 lastSyncedHash，最近写入的远端内容和最近发送的内容共用这一个记录，与方案“分别比对两者”的写法不同。模块文档已写明这一取舍，且行为上更合理；需要方案负责人确认。",
+   "evidence": "agent.go:374 与 470 写同一字段；clipboard.md 回环抑制行写“本地发送与远端写入互相清除对方的记录”。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/access_windows.go",
+   "line": 285,
+   "description": "SetClipboardData 失败时没有 GlobalFree 已分配的句柄，会泄漏内存；ConvertPNGToDIB 也不限制解码后的尺寸，对端发来不超过 16 MiB、但声明超大分辨率的 PNG 可能在 Windows 上分配数 GB 内存。",
+   "evidence": "writeFormat 只在成功路径交出句柄；access.go:139 直接 png.Decode，没有检查 DecodeConfig 的尺寸。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 188,
+   "description": "PrepareFileUpload 在途时 current 还没赋值，此时会话结束触发的 Interrupt 返回 false，用户也拿不到 transferID 去 Cancel；预检成功后批次照常启动，要等上传报错才结束。预检调用也没有超时。",
+   "evidence": "sender.go:171-208 先设 isBusy，预检返回后才设 current；Interrupt 在 current==nil 时直接返回 false。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/services/desk.test.ts",
+   "line": 154,
+   "description": "第一次 make ci-local 因前端单测超时失败（本提交未改前端），重跑后全绿，属于偶发失败，不是本提交引入，但会影响 pre-push 钩子的稳定性。",
+   "evidence": "/tmp/t4v4-ci.log: FAIL tests/services/desk.test.ts > getLocalStatus ... Test timed out in 5000ms；第二次 /tmp/t4v4-ci2.log: [OK] 本地 CI 全部通过，可以推送。"
+  }
+ ],
+ "created_at": "2026-12-08T03:29:19Z"
+}
