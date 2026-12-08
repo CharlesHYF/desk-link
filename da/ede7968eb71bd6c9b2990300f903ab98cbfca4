@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "daede7968eb71bd6c9b2990300f903ab98cbfca4",
+ "base_sha": "ee644e47589f28a9013e7a5bd1fd911070d14035",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:0c8c27d6-1376-4b56-8491-537ee859d65b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:S1-2:daede7968eb7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "f9920aad8b6889577970db491371857e36eb35bdf2ec51a6ddf0d51954a91ef7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1958910141/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat ee644e47589f28a9013e7a5bd1fd911070d14035..daede7968eb71bd6c9b2990300f903ab98cbfca4",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "800f8cce7d80b118e7e56d3a39f5ab06d4b0270693157b78a016696c64b7d190",
+   "output_tail": " packages/core/logfile/logfile_test.go              | 145 --------------\n packages/core/logging/list.go                      |  55 ++++++\n packages/core/logging/list_test.go                 |  95 +++++++++\n test_cases/core/unit/logfile_test_cases.md         |  13 --\n test_cases/core/unit/logging_test_cases.md         |  11 ++\n .../desktop/unit/diagnostics_export_test_cases.md  |   2 +-\n .../host-service/unit/diagnostics_test_cases.md    |   3 +\n 22 files changed, 317 insertions(+), 559 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -n 'packages/core/logfile\\|GetDefaultLogDir\\|ResolveDesktopLogDir'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as p\nfor name in ['test_reproduction_fails_before_fix','test_acceptance_grep_has_no_output']:\n    try:\n        getattr(p,name)(); print('PASS', name)\n    except AssertionError as e:\n        print('FAIL', name)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "162d921ff40c1269a4a6f0f534d3756209f3326ccba565343629afd8ef0958da",
+   "output_tail": "FAIL\n\nPASS test_reproduction_fails_before_fix\ndocs/modules/desktop/desk-service.md:25:apps/desktop/internal/deskservice/datadir.go    GetDataDir（desklink-connect 共用）、ResolveDesktopLogDir\ndocs/modules/desktop/desk-service.md:278:| 日志目录 | `DiagnosticsOptions.DesktopLogDir`，为空时取 `ResolveDesktopLogDir()` |\ndocs/modules/desktop/desk-service.md:302:| `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `ResolveDesktopLogDir()`） |\n\nFAIL test_acceptance_grep_has_no_output"
+  },
+  {
+   "cmd": "go test -count=1 ./packages/core/logging/... ./apps/host-service/... ./apps/desktop/internal/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9daf116d6ddddb15a766e7b64d24e027f5994ef372644150ac859144354b469f",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2318998356/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test -count=5 -run TestMoonlightRunnerPairReturnsLaunchFailedWhenBinaryMissing ./apps/desktop/internal/connector/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "42e4c087089c49d9df0380ba25a44f4b3172b6ee0e72e7d9dfaedffe80aac698",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t0.495s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 25,
+   "description": "Acceptance check fails: `git grep -n 'packages/core/logfile\\|GetDefaultLogDir\\|ResolveDesktopLogDir'` is required to print nothing, but it prints 3 lines. The desktop module doc was not updated. It still says datadir.go provides ResolveDesktopLogDir (line 25), and that DesktopLogDir falls back to ResolveDesktopLogDir() when empty (lines 278 and 302). Line 279 still describes collecting `.log` files only via `logfile.ListRecent`, and line 291 still says main.go writes daily files with `logfile.NewDailyWriter` (`desklink-YYYY-MM-DD.log`). None of this matches the code after the change (logging.DesktopLogDir, ListRecentLogFiles, rotated desklink.log plus .log.N backups). The commit's own decision entry docs/decisions.md:338 claims desk-service.md was updated to match, which is not true.",
+   "evidence": "Probe test_acceptance_grep_has_no_output FAIL. Output: docs/modules/desktop/desk-service.md:25 ...ResolveDesktopLogDir; :278 ...为空时取 `ResolveDesktopLogDir()`; :302 ...为空时取 `ResolveDesktopLogDir()`. Also grep 'logfile' -> desk-service.md:279 `logfile.ListRecent`, :291 `logfile.NewDailyWriter`（前缀 `desklink`，文件名 `desklink-YYYY-MM-DD.log`）"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 282,
+   "description": "The 代价 (cost) section of decision 35 still says \"日志目录没有配置设备记录文件时不含服务日志\" (no service logs when no connection-records file is configured). After the change the log directory comes from GetLogDir() and no longer depends on ConnectionStatePath. The new test TestNewDiagnosticsCollectorUsesGetLogDir asserts the opposite. This sentence was not marked obsolete.",
+   "evidence": "grep -n '日志目录没有配置设备记录文件时不含服务日志' docs/decisions.md -> 282; apiservers_test.go TestNewDiagnosticsCollectorUsesGetLogDir asserts that logs are still collected when no connection-records file is configured"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 239,
+   "description": "newDiagnosticsCollector now always calls GetLogDir(). Existing tests that do not set DESKLINK_DATA_DIR therefore read the real system log directory on export, which makes them non-hermetic. Examples are TestNewDiagnosticsCollectorFillsSunshineVersion and Run-based tests built with newServiceOptions. On macOS that directory is /Library/Logs/DeskLink; on Windows it is logs under ProgramData. On a dev machine with large log files this slows the tests down, and real logs end up in the test's zip.",
+   "evidence": "apiservers_test.go:793-805 TestNewDiagnosticsCollectorFillsSunshineVersion does not call t.Setenv(DataDirEnv); logdir.go:29-35 returns macdeploy layout.LogDir() when DESKLINK_DATA_DIR is unset on darwin"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers_test.go",
+   "line": 137,
+   "description": "The stress path of newServiceOptions uses os.Setenv(DataDirEnv, stressDir) without restoring it. This changes process-wide environment variables, which can leak into later tests in the same package. Only stress runs with DESKLINK_STRESS_DIR set are affected.",
+   "evidence": "apiservers_test.go:132-141: os.Setenv(DataDirEnv, stressDir) without t.Setenv/restore"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/list.go",
+   "line": 724,
+   "description": "If entry.Info() fails for any single file, the whole listing returns an error. Rotation renames desk-link.log.N, so a file can disappear between ReadDir and Info. When that happens the diagnostics archive loses the entire service log directory instead of skipping just that file. This was inherited from the old logfile.ListRecent and is not introduced by this change.",
+   "evidence": "list.go:724-727 returns nil, err on infoErr; old logfile.go ListRecent had the same logic"
+  }
+ ],
+ "created_at": "2026-12-08T16:57:59Z"
+}
