@@ -229,7 +229,7 @@
 ## 31. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
 **选择**：
 - sunshinesvc.exe 安装到 `<安装目录>\sunshine\tools\sunshinesvc.exe`，清单路径 `sunshine/tools/sunshinesvc.exe`；`desk-link-sunshine` 服务定义不再带参数。
-- `sunshine.conf` 在 Windows 服务模式下写到 `<sunshine.exe 目录>\config\sunshine.conf`，由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
+- `sunshine.conf` 在 Windows 服务模式下的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`（Manager 与 daemon 接线待补），由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
 - macOS 行为不变，plist 直接把 conf 路径作为参数传给 Sunshine。
 - 覆盖安装沿用"旧安装目录改名为 .backup、解压新包、已有服务 UpdateConfig"的流程，旧版 `sunshine\sunshinesvc.exe` 随旧目录进入备份并在成功后删除，服务 BinaryPath 更新为 tools 子路径。
 **理由**：上游 sunshinesvc 把工作目录设为自身路径去掉两级后的目录，再以相对名启动 `Sunshine.exe`，且不转交任何服务参数；无参数的 Sunshine 只读自己目录下的 `config\sunshine.conf`。服务参数无效、sunshinesvc 放在 `sunshine\` 根目录时找不到 Sunshine.exe，两件事都只能顺着上游行为解决，不改 Sunshine 分支与 sunshinesvc。依据与源码行号见 `docs/notes.md` 的 devtest-fixes T2 调查记录。

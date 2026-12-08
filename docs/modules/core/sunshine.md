@@ -286,7 +286,7 @@ Start(ctx)
 desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
 
 ### Windows 服务启动方式（T4 installer）
-Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名不变，程序路径改为 `sunshine\tools\sunshinesvc.exe`、服务不再带参数，conf 写到 `sunshine\config\sunshine.conf`，见 `docs/modules/installer/layout.md` 与 `docs/decisions.md` 第 31 条。
+Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名不变，程序路径改为 `sunshine\tools\sunshinesvc.exe`、服务不再带参数，conf 的目标位置为 `sunshine\config\sunshine.conf`（Manager 与 daemon 接线待补，当前仍写在数据目录），见 `docs/modules/installer/layout.md` 与 `docs/decisions.md` 第 31 条。
 
 ### 服务模式启动时序图（M1 集成 T6）
 下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 29 条。
