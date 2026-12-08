@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "da811e462f027d3490727a666343bcfdf7033e79",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:344fa271-bd60-46a0-86f3-fb81badef69c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:clipboard-file:C1-1:220155ff4175",
+   "coder:clipboard-file:P1-1:3e28bfd362a1",
+   "coder:clipboard-file:P1-2:77df8d7e4e6f",
+   "coder:clipboard-file:P2-1:4898ef909cd9",
+   "coder:clipboard-file:P3-1:608aea9bd747",
+   "coder:clipboard-file:R1-1:10ad28ea88d3",
+   "coder:clipboard-file:R2-1:973185b5d617",
+   "coder:clipboard-file:R2-2:621bf88b57d5",
+   "coder:clipboard-file:R3-1:214b45b917b7",
+   "coder:clipboard-file:R4-1:833cfb8401f0",
+   "coder:clipboard-file:R4-2:2d57075f2f27",
+   "coder:clipboard-file:S1-1:db55bf5b3b9c",
+   "coder:clipboard-file:S1-2:09115f39848d",
+   "coder:clipboard-file:T1:63b7bc103052",
+   "coder:clipboard-file:T2:96102ff72586",
+   "coder:clipboard-file:T3:10de2316ffb5",
+   "coder:clipboard-file:T4:2a0dba9eaeb7",
+   "coder:clipboard-file:T5:681cb5957335",
+   "coder:clipboard-file:T6:14712e307a94",
+   "coder:clipboard-file:W1-1:8bf8104961a4"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "5ef9b9427c10a1fe4d421b61a57d8595a9e8cbeb377481a312696919d9e1adad",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4053142778/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-6-a1 && git log --oneline 4217b474354bac138c85cdbd2ab712e475beda7e..da811e462f027d3490727a666343bcfdf7033e79 | head -50; git diff --stat 4217b474354bac138c85cdbd2ab712e475beda7e..da811e462f027d3490727a666343bcfdf7033e79 | tail -80",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-6-a1 && bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review6-ci.log 2>&1; echo \"exit=$?\" >> /tmp/review6-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-6-a1 && python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_pr as probe\nprobe.test_probe_clipboard_image_text_priority()\nprint('PROBE PASSED')\n\" 2>&1 | tail -30; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-6-a1 && git log --format='%H %an <%ae>%n%B' 4217b474354bac138c85cdbd2ab712e475beda7e..HEAD | grep -i -n \"co-authored\\|claude\\|anthropic\\|codex\\|openai\" | head; git log --format='%an' 4217b474354bac138c85cdbd2ab712e475beda7e..HEAD | sort | uniq -c; cat /tmp/review6-ci.log | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 448,
+   "description": "剪贴板同时有图片和文本时，固定先读图片，只有没有图片才读文本。Windows 上在 Excel 里复制单元格时，Excel 会放入位图，系统会自动生成 CF_DIB，ReadPNG 会把它转成 PNG。结果对端收到的是一张图片，不是可粘贴的表格文本，和 PRD 3.8 的'富文本按纯文本同步'不一致。另外，图片超过 16 MB 时整次内容都被跳过，同时存在的小段文本也不会发送。这是模块文档 docs/modules/desktop/clipboard.md:123 写明的取舍，所以不算违反方案；但实际使用中会出现错误结果，建议用真机确认后改成：同时有文本和图片时发送文本，或者图片超限时改发文本。",
+   "evidence": "探测脚本 verify_probe/test_probe_pr.py 实跑输出：'PROBE excel-like clipboard sends type=CLIPBOARD_CONTENT_TYPE_IMAGE_PNG'，以及 'PROBE oversize image + text: sent=0 skipped=1'。Windows 端 ReadPNG 在 apps/desktop/internal/clipboard/access_windows.go:124-170 中检测到 CF_DIBV5 或 CF_DIB 就转成 PNG。现有用例 TestPollPrefersImageOverText 专门断言图片优先。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/transfer.go",
+   "line": 152,
+   "description": "拖放的文件发送失败时（例如超过 1000 个文件，或已有批次在传），HandleFilesDropped 推送的 TransferFinished 事件没有 TransferID。前端 handleTransferFinished 按 ID 找不到批次，就会新建一个 transferId 为空的批次并留在传输历史里；连续拖放失败两次，这两条结果都会落在同一个空 ID 上。",
+   "evidence": "apps/desktop/internal/deskservice/transfer.go:152 构造的 TransferFinishedEvent{Status: transfer.StatusRejected, Message: err.Error()} 没有填 TransferID；apps/desktop/frontend/src/store/modules/desk.ts:554 在 batch === null 时执行 deskTransferBatches.unshift({transferId: payload.transferId, ...})。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/access_windows.go",
+   "line": 285,
+   "description": "writeFormat 在 SetClipboardData 失败时，没有对 GlobalAlloc 分配的句柄调用 GlobalFree。按 Win32 约定，调用失败时句柄仍归调用方所有，所以每次写入失败都会泄漏一块和剪贴板内容一样大的全局内存，PNG 最大 16 MB。",
+   "evidence": "apps/desktop/internal/clipboard/access_windows.go:269-292：result == 0 时直接 return errors.New(\"写入剪贴板数据失败\")，失败路径上没有 GlobalFree。"
+  }
+ ],
+ "created_at": "2026-12-08T17:13:04Z"
+}
