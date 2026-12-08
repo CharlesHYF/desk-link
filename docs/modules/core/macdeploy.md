@@ -102,12 +102,14 @@
       |    +-- install.json                   InstallRecordFile，应用包路径与版本
       |    +-- watch-pause.json               PauseMarkerFile，更新期间的暂停标记
       |
-      +-- Logs/DeskLink/                      LogDir，core.log 与 sunshine.log
+      +-- Logs/DeskLink/                      LogDir
+           +-- desk-link.log                  服务日志，run 模式写入，5 MiB 轮转保留 3 个备份
+           +-- core.log, sunshine.log         launchd 捕获的标准输出与标准错误，不轮转
 
 <home>/Library/                               UserDataPaths(home)，不加 root 前缀
  +-- Application Support/DeskLink
  +-- Caches/com.desklink.app
- +-- Logs/DeskLink
+ +-- Logs/DeskLink                              桌面应用日志 desklink.log
  +-- Preferences/com.desklink.app.plist
 ```
 
@@ -300,5 +302,5 @@ desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineApp
  |    +-- bin/Sunshine.app/                      整包复制，保留符号链接与权限
  |    +-- sunshine/sunshine.conf                 由 desk-link 选好端口后写入
  |    +-- install.json
- +-- Logs/DeskLink/
+ +-- Logs/DeskLink/desk-link.log                服务日志，详见 docs/modules/core/logging.md
 ```

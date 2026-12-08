@@ -86,6 +86,19 @@ Write(content)
 | 服务 | 其他 | 数据目录下的 `logs` | desk-link.log |
 | 服务 | 设置了 `DESKLINK_DATA_DIR` | `$DESKLINK_DATA_DIR/logs` | desk-link.log |
 
+日志文件位置一览（macOS 与 Windows 同构）：
+
+```ascii
+服务（系统身份运行）
+ +-- macOS    /Library/Logs/DeskLink/desk-link.log
+ |            同目录 core.log、sunshine.log 是 launchd 输出，不轮转
+ +-- Windows  C:\ProgramData\DeskLink\logs\desk-link.log
+
+桌面应用（登录用户身份运行）
+ +-- macOS    ~/Library/Logs/DeskLink/desklink.log
+ +-- Windows  %LOCALAPPDATA%\DeskLink\logs\desklink.log
+```
+
 ### 异常与错误码
 | 场景 | 处理 |
 | --- | --- |

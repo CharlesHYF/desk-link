@@ -94,6 +94,19 @@
 | DesktopShortcut | `<CommonDesktop>\DeskLink.lnk` |
 | UninstallString | `"<UninstallerExe>" --uninstall`，程序路径带双引号 |
 
+Sunshine 相关路径的关系（sunshinesvc 启动 Sunshine.exe 后读取 conf，其余状态在数据目录）：
+
+```ascii
+<InstallDir>\sunshine\                SunshineDir，工作目录
+ +-- sunshine.exe                    SunshineExe，服务里以 Sunshine.exe 无参数启动
+ +-- tools\sunshinesvc.exe           SunshineServiceExe
+ +-- config\sunshine.conf            服务模式下 conf 的目标位置，由 desk-link 写入
+
+<ProgramData>\DeskLink\               DataDir
+ +-- sunshine\                       SunshineConfigDir，conf 内状态、凭据、证书、日志的绝对路径指向这里
+ +-- logs\desk-link.log              LogsDir，desk-link 服务日志
+```
+
 ## 服务与防火墙规则
 ### 功能描述
 `Services()` 按创建顺序返回两个服务定义：先 `desk-link-sunshine`（显示名 "DeskLink Sunshine"，程序为 `SunshineServiceExe`，无参数，手动启动；sunshinesvc 不转交服务参数，Sunshine 无参数时读取 `SunshineDir\config\sunshine.conf`），后 `desk-link`（显示名 "DeskLink"，程序为 `CoreServiceExe`，无参数，自动启动）。每个定义带 `StartType ServiceStartType` 字段，取值 `ServiceStartAutomatic`（零值）与 `ServiceStartManual`。`desk-link-sunshine` 必须手动启动：`sunshine.conf` 只由 `desk-link` 写入，安装时它尚不存在，开机自启会让 Sunshine 在没有配置的状态下运行，所以改为 `desk-link` 写好配置后再启停。`FirewallRules()` 返回 `DeskLink Service`（放行 `CoreServiceExe`）与 `DeskLink Desktop`（放行 `DesktopExe`）；Sunshine 只监听回环地址，不建规则。
