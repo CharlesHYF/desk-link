@@ -66,6 +66,8 @@ type Manager struct {
 	current *runningInstance
 	// outputName 是 output_name 配置值，为空时由 Sunshine 自选显示器。
 	outputName string
+	// isReusedLastBase 记录最近一次启动成功时实际基准端口是否等于启动前保存的 LastBase。
+	isReusedLastBase bool
 }
 
 // runningInstance 是一次启动产生的进程与连接信息。
@@ -197,6 +199,8 @@ func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
 		return ports.PortSet{}, err
 	}
 
+	isReused := instance.LastBase != 0 && instance.LastBase == portSet.Base
+
 	if instance.LastBase != portSet.Base {
 		instance.LastBase = portSet.Base
 
@@ -208,8 +212,17 @@ func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
 	}
 
 	manager.current = started
+	manager.isReusedLastBase = isReused
 
 	return portSet, nil
+}
+
+// IsReusedLastBase 返回最近一次启动成功时是否沿用了启动前保存的基准端口，从未启动成功时为 false。
+func (manager *Manager) IsReusedLastBase() bool {
+	manager.mutex.Lock()
+	defer manager.mutex.Unlock()
+
+	return manager.isReusedLastBase
 }
 
 // SetOutputName 把串流显示器写入配置，Sunshine 运行中时重启使其生效，未运行时只改配置。

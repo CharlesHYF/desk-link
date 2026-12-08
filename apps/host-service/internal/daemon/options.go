@@ -68,6 +68,9 @@ const sunshineDirName = "sunshine"
 // connectionStateFileName 是数据目录下保存控制端设备记录的文件名。
 const connectionStateFileName = "connections.json"
 
+// LogDirName 是数据目录下保存服务日志文件的子目录名。
+const LogDirName = "logs"
+
 // sunshineLaunch 是 Sunshine 的定位结果，ServiceControl 为 nil 表示以子进程启动。
 type sunshineLaunch struct {
 	// BinaryPath 是 Sunshine 可执行文件路径，为空表示不启用 Sunshine。
@@ -127,6 +130,16 @@ func DefaultOptions() (Options, error) {
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
 	}, nil
+}
+
+// GetDefaultLogDir 返回服务日志目录，位于数据目录下，目录由日志写入器在打开时创建。
+func GetDefaultLogDir() (string, error) {
+	dataDir, err := getDataDir()
+	if err != nil {
+		return "", fmt.Errorf("解析数据目录失败: %w", err)
+	}
+
+	return filepath.Join(dataDir, LogDirName), nil
 }
 
 // resolveDefaultSunshineLaunch 按当前系统、环境变量与程序路径定位 Sunshine。

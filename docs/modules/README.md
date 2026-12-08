@@ -5,9 +5,9 @@
 docs/modules/
   README.md
   desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md、quality.md、streaming.md)
-  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、hostinfo.md、connect-code.md、records.md)
+  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、hostinfo.md、connect-code.md、records.md、diagnostics.md)
   installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
-  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md、display.md、ciworkflow.md；localapi 见 proto/local-api.md)
+  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md、display.md、ciworkflow.md、logfile.md、redact.md；localapi 见 proto/local-api.md)
   proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md)
 ```
 

@@ -5,9 +5,11 @@
 package daemon
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -29,6 +31,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -119,11 +122,44 @@ func (node *fakeServiceNode) getListenURL() string {
 }
 
 func newServiceOptions(node *fakeServiceNode, discoveryPath string, remoteAddress string) Options {
-	return Options{
+	options := Options{
 		TailnetConfig:         tailnet.Config{Hostname: "work-mac", StateDir: "/tmp/desklink/tailnet"},
 		NewTailnetNode:        func(_ tailnet.Config) (TailnetNode, error) { return node, nil },
 		RemoteAPIAddress:      remoteAddress,
 		LocalAPIDiscoveryPath: discoveryPath,
+	}
+
+	stressDir := os.Getenv("DESKLINK_STRESS_DIR")
+
+	if stressDir != "" {
+		options.ConnectionStatePath = filepath.Join(stressDir, "connections.json")
+		writeStressLogs(filepath.Join(stressDir, LogDirName))
+	}
+
+	return options
+}
+
+// stressLogFileCount 与 stressLogFileBytes 决定压测导出诊断包时日志目录的固定大小。
+const (
+	stressLogFileCount = 2
+	stressLogFileBytes = 1024 * 1024
+)
+
+// writeStressLogs 在目录下写入固定数量与大小的测试日志，供压测导出诊断包，失败时直接中止压测服务。
+func writeStressLogs(logDir string) {
+	if err := os.MkdirAll(logDir, 0o700); err != nil {
+		panic("创建压测日志目录失败: " + err.Error())
+	}
+
+	line := "2026-12-08T10:20:30 level=INFO msg=pair owner@example.com from 100.64.1.23 code=654321 listen=127.0.0.1:47980\n"
+	content := strings.Repeat(line, stressLogFileBytes/len(line))
+
+	for index := range stressLogFileCount {
+		path := filepath.Join(logDir, "desk-link-stress-"+strconv.Itoa(index)+".log")
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			panic("写入压测日志失败: " + err.Error())
+		}
 	}
 }
 
@@ -573,13 +609,181 @@ func TestRunFallsBackToMemoryRecordsWhenRecordsFileIsUnreadable(t *testing.T) {
 	assert.Empty(t, response.Msg.GetRecords())
 }
 
-func TestRunExportDiagnosticsIsUnimplementedUntilExporterIsInjected(t *testing.T) {
+func TestRunExportDiagnosticsReturnsRedactedArchive(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	stateDir := t.TempDir()
+	logDir := filepath.Join(stateDir, LogDirName)
+	options.ConnectionStatePath = filepath.Join(stateDir, "connections.json")
+	require.NoError(t, os.MkdirAll(logDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, "desk-link-2026-12-08.log"), []byte("pair code=654321 owner@example.com\n"), 0o600))
 	localClient, stop := runUntilLocalAPIReady(t, options)
 	defer stop()
 
-	_, err := localClient.ExportDiagnostics(context.Background(), connect.NewRequest(&desklinkv1.ExportDiagnosticsRequest{}))
+	response, err := localClient.ExportDiagnostics(context.Background(), connect.NewRequest(&desklinkv1.ExportDiagnosticsRequest{}))
 
-	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
+	require.NoError(t, err)
+	assert.Regexp(t, `^desklink-diagnostics-\d{8}-\d{6}\.zip$`, response.Msg.GetSuggestedFileName())
+	require.NotEmpty(t, response.Msg.GetArchive())
+
+	reader, err := zip.NewReader(bytes.NewReader(response.Msg.GetArchive()), int64(len(response.Msg.GetArchive())))
+	require.NoError(t, err)
+
+	entryNames := []string{}
+
+	for _, file := range reader.File {
+		entryNames = append(entryNames, file.Name)
+	}
+
+	assert.Contains(t, entryNames, "manifest.json")
+	assert.Contains(t, entryNames, "tailnet.json")
+	assert.Contains(t, entryNames, "logs/desk-link/desk-link-2026-12-08.log")
+}
+
+// fakeLastBaseInstance 报告最近一次启动是否沿用上次基准端口。
+type fakeLastBaseInstance struct {
+	*fakeSunshineInstance
+
+	isReused bool
+}
+
+func (instance *fakeLastBaseInstance) IsReusedLastBase() bool {
+	return instance.isReused
+}
+
+func TestStreamPortsSourceUsesInstanceLastBaseReport(t *testing.T) {
+	testCases := []struct {
+		name     string
+		isReused bool
+		base     int
+		expected bool
+	}{
+		{name: "沿用上次端口", isReused: true, base: testSunshineBase, expected: true},
+		{name: "回退到其他候选端口", isReused: false, base: testSunshineBase, expected: false},
+		{name: "基准端口恰为首选候选但没有沿用", isReused: false, base: ports.FirstCandidateBase, expected: false},
+		{name: "Sunshine 没有运行", isReused: true, base: 0, expected: false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newStreamFixture(t)
+			stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+			stream.instance = &fakeLastBaseInstance{fakeSunshineInstance: fixture.instance, isReused: testCase.isReused}
+			stream.actualSet = ports.PortSet{Base: testCase.base}
+
+			info, err := (&streamPortsSource{stream: stream}).GetPortsInfo()
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, info.IsReusedPrevious)
+		})
+	}
+}
+
+func TestStreamPortsSourceTreatsInstanceWithoutReportAsNotReused(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.instance = fixture.instance
+	stream.actualSet = fixture.instance.portSet
+
+	info, err := (&streamPortsSource{stream: stream}).GetPortsInfo()
+
+	require.NoError(t, err)
+	assert.False(t, info.IsReusedPrevious)
+}
+
+// fakeServerInfoAPI 是能读取 serverinfo 的假 Sunshine 客户端。
+type fakeServerInfoAPI struct {
+	*fakeSunshineAPI
+
+	info sunshine.ServerInfo
+	err  error
+}
+
+func (api *fakeServerInfoAPI) GetServerInfo(_ context.Context) (sunshine.ServerInfo, error) {
+	return api.info, api.err
+}
+
+// fakeServerInfoInstance 返回能读取 serverinfo 的假客户端。
+type fakeServerInfoInstance struct {
+	*fakeSunshineInstance
+
+	client SunshineAPI
+}
+
+func (instance *fakeServerInfoInstance) NewClient() (SunshineAPI, error) {
+	return instance.client, nil
+}
+
+func TestNewSunshineVersionReaderReadsServerInfoVersion(t *testing.T) {
+	testCases := []struct {
+		name            string
+		client          SunshineAPI
+		hasInstance     bool
+		expectedVersion string
+		expectedError   string
+	}{
+		{name: "Sunshine 没有运行", hasInstance: false},
+		{name: "读取到版本", hasInstance: true, client: &fakeServerInfoAPI{fakeSunshineAPI: &fakeSunshineAPI{}, info: sunshine.ServerInfo{AppVersion: "2026.914.0"}}, expectedVersion: "2026.914.0"},
+		{name: "serverinfo 请求失败", hasInstance: true, client: &fakeServerInfoAPI{fakeSunshineAPI: &fakeSunshineAPI{}, err: errors.New("连接被拒绝")}, expectedError: "读取 serverinfo 失败"},
+		{name: "客户端不支持 serverinfo", hasInstance: true, client: &fakeSunshineAPI{}, expectedError: errServerInfoUnsupported.Error()},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			stream := &hostStream{}
+
+			if testCase.hasInstance {
+				stream.instance = &fakeServerInfoInstance{fakeSunshineInstance: &fakeSunshineInstance{}, client: testCase.client}
+			}
+
+			version, err := newSunshineVersionReader(stream)(context.Background())
+
+			if testCase.expectedError != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), testCase.expectedError)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expectedVersion, version)
+		})
+	}
+}
+
+func TestNewDiagnosticsCollectorFillsSunshineVersion(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	stream := &hostStream{}
+	stream.instance = &fakeServerInfoInstance{
+		fakeSunshineInstance: &fakeSunshineInstance{},
+		client:               &fakeServerInfoAPI{fakeSunshineAPI: &fakeSunshineAPI{}, info: sunshine.ServerInfo{AppVersion: "2026.914.0"}},
+	}
+	store, err := records.New(records.Options{})
+	require.NoError(t, err)
+
+	archive, _, err := newDiagnosticsCollector(node, nil, store, stream, options).Export(context.Background())
+
+	require.NoError(t, err)
+
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	require.NoError(t, err)
+
+	for _, file := range reader.File {
+		if file.Name != "manifest.json" {
+			continue
+		}
+
+		opened, openErr := file.Open()
+		require.NoError(t, openErr)
+
+		content, readErr := io.ReadAll(opened)
+		require.NoError(t, readErr)
+		require.NoError(t, opened.Close())
+		assert.Contains(t, string(content), `"sunshine_version": "2026.914.0"`)
+
+		return
+	}
+
+	t.Fatal("压缩包缺少 manifest.json")
 }

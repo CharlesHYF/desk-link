@@ -241,3 +241,17 @@
 **代价**：重新开启被控开关时要等 Sunshine 启动（最长 30 秒）才恢复转发，期间变化通知串行处理，此时再次关闭开关会等启动结束才结束会话，不满足 1 秒；每次写入重写整个文件；启动时残留的进行中记录不知道结束时间，时长保持 0；记录路径没有独立的 `Options` 字段，取 `ConnectionStatePath` 所在目录；记录依赖经 `remoteapi.WithRecording` 的上下文传入，不是 `Dependencies` 字段，二者都是为了不改 `daemon.go` 与 `remoteapi/server.go`，后续若放开这两个文件可改为显式字段。
 **影响**：`connection-records.json` 的版本 1 格式与五个枚举的数值视为约定，改动要兼容旧数据；诊断导出由 `localservice.DiagnosticsExporter` 注入，未注入时返回 `Unimplemented`；文档位置见 `docs/modules/host-service/records.md`、`connection.md`、`connect-code.md` 与 `docs/modules/proto/local-api.md`。
 **放弃的方案**：在 remoteapi 里维护会话编号到记录编号的映射，会话由租约过期或替换结束时没有通知入口，要再接一套回调；记录追加写日志文件，清理 180 天与 5000 条需要重写文件，复杂度更高；先停 Sunshine 再结束会话，配对取消会失败；关闭局域网设置时不论是否登录都停止监听，未登录的电脑会彻底无法连接，与 PRD 3.5 冲突。
+
+## 32. 诊断包与日志文件实现取舍（T2，2026-12-08）
+**选择**：
+- `ports.json` 的 `is_reused_previous` 取自 `sunshine.Manager.IsReusedLastBase`：启动时记录实际基准端口是否等于启动前保存的 `Instance.LastBase`（非 0 才算沿用），回退到其他候选或首次启动为 false；`streamPortsSource` 经可选接口读取，实例不支持时为 false。
+- 脱敏与日志写入放在 `packages/core` 的 `redact`、`logfile`，桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
+- 脱敏采用两道：`tailnet.json` 的账号、IP、tailnet 名称先单独掩码，再对 zip 内全部条目统一 `RedactText`，任何来源新增的字段都不会绕过脱敏。`RedactText` 幂等，掩码后的 `100.64.1.x`、`::x` 再次处理不变。
+- 凭据字段按关键词（code、password、pin、token、credential、secret）匹配，`status_code=200` 这类普通字段也会被替换，选择多脱敏不漏脱敏。
+- 日志只读两个来源：`<数据目录>/logs` 与 Sunshine 配置目录顶层的 `.log` 文件，用文件修改时间判断 7 天窗口，每个文件只取末尾 10 MiB，截断点不在文件开头时丢弃第一个换行符之前的不完整行；不读 Sunshine 的 `credentials/`、tsnet 状态目录与 `local-api.json`。
+- 部分读取失败不让导出失败，原因写入 `manifest.json` 的 `errors`；只有 ctx 取消或 zip 本身写入失败才返回错误。
+- `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `<数据目录>/logs/desk-link-YYYY-MM-DD.log`），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
+**理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录沿用连接记录的做法，取 `ConnectionStatePath` 所在目录下的 `logs`，并导出 `daemon.LogDirName` 与 `daemon.GetDefaultLogDir` 给 `main.go`，保证写入与导出是同一个目录。
+**代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
+**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logfile.md`、`docs/modules/core/redact.md`。
+**放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
