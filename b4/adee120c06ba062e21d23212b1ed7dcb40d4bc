@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "b4adee120c06ba062e21d23212b1ed7dcb40d4bc",
+ "base_sha": "3257daf2139f7968a5e66db85ba3e346e234d0ef",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:42ab50dc-3d24-497c-8af3-af0ccb690207",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:host-security-settings:C1-1:40bb66667b1e",
+   "coder:host-security-settings:C1-2:34310947a0ec",
+   "coder:host-security-settings:C2-1:1162f12411f2",
+   "coder:host-security-settings:R1-1:dcc590da9946",
+   "coder:host-security-settings:R1-2:9c6bb1eb4d93",
+   "coder:host-security-settings:R2-1:d1bb39019a4a",
+   "coder:host-security-settings:R3-1:a19d51b76236",
+   "coder:host-security-settings:S1-1:f3bf48f86dd1",
+   "coder:host-security-settings:S1-2:a52c03e5c83f",
+   "coder:host-security-settings:S1-3:73f852616793",
+   "coder:host-security-settings:S1-4:d442e8b33c2e",
+   "coder:host-security-settings:S2-1:f125c64f5019",
+   "coder:host-security-settings:T1:5d4de9d2eb4a",
+   "coder:host-security-settings:T2:c5a9a306ef34",
+   "coder:host-security-settings:T3:973b57295a16",
+   "coder:host-security-settings:T4:ac9be7a9af83",
+   "coder:host-security-settings:T5:f101426725cb",
+   "coder:host-security-settings:T6:df87e2b2df08"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "9f1721148660d2fc672784eaf3cc46cbd00a21aa9b20d73e3f71a6db71445ea5",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3120927773/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/host-security-settings/_review-pr-review-3-a1 && bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review3a1-ci.log 2>&1; echo EXIT=$? >> /tmp/review3a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/host-security-settings/_review-pr-review-3-a1 && python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_pr as probe; probe.test_redact_probe()\"",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 31,
+   "description": "The credential pattern only matches field names `code`, `password`, `pin`, `token`, `credential` and `secret`. It does not match the `Authorization: Bearer <token>` header form, so a bearer token that ends up in a log would be written to the diagnostics bundle unchanged, which goes against PRD 3.14 / section 4 (auth tokens must never be written). I found no Go code that writes the Authorization header to a log today, so this is a gap in the redaction rule, not a confirmed leak.",
+   "evidence": "Probe verify_probe/test_probe_pr.py output: 'Authorization: Bearer abcdef0123456789secret' => 'Authorization: Bearer abcdef0123456789secret' (not redacted). Other cases were redacted correctly: session_token=*** next, \"sessionToken\":\"***\", a***@example.com, 100.101.102.x:47989, fd7a:115c:a1e0::x, auth_key=[已移除密钥]. grep found Authorization only where the request header is set (packages/core/localapi/client.go:77, apps/desktop/internal/localproxy/proxy.go:92), never in a log call."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/records/store.go",
+   "line": 173,
+   "description": "Records older than 180 days are pruned only by pruneLocked, which runs in New (at load) and in Append. List does not prune. If the host service runs for a long time with no new connection attempts, records older than 180 days keep showing on the records page and are still included in the diagnostics bundle (via List) until the next connection attempt or restart. This differs from PRD 3.7, which says to keep only the last 180 days.",
+   "evidence": "store.go: List (around lines 173-194) only filters and sorts. pruneLocked is called only in New (line ~95) and Append (line ~126)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/setup.ts",
+   "line": 36,
+   "description": "permissionStatus starts as not-required for both items, and refreshPermissionStatus swallows errors and keeps the old value. If the very first permission query on macOS fails, isHostReady stays true, so requestRemoteControlAllowed(true) turns on remote control directly without opening the permission guide. This reproduces the issue the owner reported, in an edge case.",
+   "evidence": "setup.ts:36-38 sets screenRecording/accessibility to 'not-required' initially. setup.ts:108-115 catch only sets permissionError. permissionGuide.ts:150-155 calls applyRemoteControlAllowed(true) after refreshPermissionStatus() whenever isHostReady.value is true."
+  }
+ ],
+ "created_at": "2026-12-08T20:09:07Z"
+}
