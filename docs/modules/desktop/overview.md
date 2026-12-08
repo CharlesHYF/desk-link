@@ -349,6 +349,8 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 Go 入口用 `go:embed` 内嵌 `frontend/dist`，编译前必须先执行 `npm run build`。
 
+日志位置：桌面应用经 `logging.OpenLogger` 同时写 stderr 与用户日志目录下的轮转文件 `desklink.log`，macOS 为 `~/Library/Logs/DeskLink`，Windows 为 `%LOCALAPPDATA%\DeskLink\logs`，单文件 5 MiB、保留 3 个备份；打开失败时降级为只写 stderr。详见 `docs/modules/core/logging.md`。
+
 ## Moonlight 管理与连接流程
 Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面已经由 DeskService 调用 `connector` 接入（见 `desk-service.md` 的连接时序），无界面的 `desklink-connect` 命令仍可用于真机实测。
 

@@ -7,7 +7,7 @@ docs/modules/
   desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md、quality.md、streaming.md)
   host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、hostinfo.md、connect-code.md)
   installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
-  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md、display.md、ciworkflow.md；localapi 见 proto/local-api.md)
+  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md、display.md、ciworkflow.md、logging.md；localapi 见 proto/local-api.md)
   proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md)
 ```
 
@@ -19,3 +19,4 @@ docs/modules/
 
 ## 索引追加
 - `desktop/desk-service.md`：桌面应用 DeskService，Wails 绑定、本地接口转交、节点状态事件与设备连接流程
+- `core/logging.md`：轮转日志，带大小轮转的文件日志、各平台日志目录与打开失败时降级为 stderr
