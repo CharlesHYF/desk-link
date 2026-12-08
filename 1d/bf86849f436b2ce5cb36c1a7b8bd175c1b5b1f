@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-3",
+ "verified_sha": "1dbf86849f436b2ce5cb36c1a7b8bd175c1b5b1f",
+ "base_sha": "824b5072bc791a66644220a895471665f3f599db",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f90e3ea5-3e10-4054-b994-4a85b8c74226",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-3:1dbf86849f43",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "9f8e87f3533814e7e77e4bc1f97b7b03fb0470fb3eadc760c0cec3ca58423969",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2130808093/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 824b5072bc791a66644220a895471665f3f599db..1dbf86849f436b2ce5cb36c1a7b8bd175c1b5b1f --stat; git diff 824b5072bc791a66644220a895471665f3f599db..1dbf86849f436b2ce5cb36c1a7b8bd175c1b5b1f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d4eedc556588dd13f7ad5f754ad193107f379f299a74d6669ed02334321c23e5",
+   "output_tail": "+## 用例\n+\n+| 编号 | 复现步骤 | 修复前 | 修复后 | 测试 |\n+| --- | --- | --- | --- | --- |\n+| RG-DSL-001 | tailnet 未登录，假 Sunshine 以端口组 A 启动并打开局域网转发，SetOutputName 使端口组变为 B | 旧局域网转发没有关闭，只打开过端口组 A 的转发 | 旧局域网转发被关闭，新局域网转发以端口组 B 打开 | TestSwitchOutputRebuildsLANForwardingWhenPortSetChanges |\n+| RG-DSL-002 | tailnet 已登录且允许局域网转发，局域网与 tailnet 转发都已打开，SetOutputName 后端口组不变 | 无 | 两种转发都不关闭、不重建 | TestSwitchOutputKeepsForwardingWhenPortSetUnchanged |\n+\n+测试代码：`apps/host-service/internal/daemon/hoststream_test.go`。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/s13-ci-local.log 2>&1; echo exit=$?; tail -30 /tmp/s13-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "41753b93427495f1e7e013e68d56963c486c7bc96c10d15ae7ffa2ee547b1477",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2135979800/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "git worktree add --detach /tmp/s13probe 1dbf86849f436b2ce5cb36c1a7b8bd175c1b5b1f >/dev/null 2>&1; cd /tmp/s13probe && git checkout 824b5072bc791a66644220a895471665f3f599db -- apps/host-service/internal/daemon/apiservers.go && cd apps/host-service && go test -count=1 -run 'TestSwitchOutput' ./internal/daemon/ 2>&1 | grep -vE \"^ld: warning\" | tail -20",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -count=1 ./internal/daemon/... 2>&1 | grep -vE \"^ld: warning\" | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-3-verify-1-1dbf8684 && make verify > /tmp/s13-verify.log 2>&1; echo exit=$?; grep -vE \"^ld: warning\" /tmp/s13-verify.log | grep -E \"OK|FAIL|失败\" | tail -8",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' 1dbf868",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9b5388ab2b978fef125a8f0acdd29471d83b9221f142ef81738634dd32e587bb",
+   "output_tail": "根因：hostStream.syncPortSet 端口组变化时只清空并关闭 tailnet 转发，没有处理 lanForward；\n随后 startLANForwarding 发现 lanForward 非空直接跳过，局域网转发一直指向旧端口组，\n连接码直连的 Moonlight 连不上重启后的 Sunshine。\n\n修复：hasChanged 时在同一把锁内同时取出并清空 forwarding 与 lanForward，锁外关闭旧转发，\n再调用 HandleTailnetEvent 由现有判定按新端口组重建；端口组不变时不动任何转发。\n新增复现测试与 test_cases/host-service/regression/ 用例说明，更新 hostinfo.md 描述。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 288,
+   "description": "syncPortSet 清空并关闭 lanForward 时没有持有 reconcileMutex。如果此时恰好有并发的 reconcileSunshineForwardingLocked（例如 tailnet 事件或被控开关切换触发），它可能已在 syncPortSet 加锁前读到旧的 actualSet A，随后在 lanForward 被清空后用 A 打开新转发；之后 syncPortSet 调用 HandleTailnetEvent 时 startLANForwarding 看到 lanForward 非空就跳过，局域网转发仍停在旧端口组。tailnet 转发原本就是这种写法，本次修复照搬到了局域网转发。窗口很窄，不影响本任务的验收点。建议在 syncPortSet 的取出、关闭、重建全过程持有 reconcileMutex（重建改调 reconcileSunshineForwardingLocked）。",
+   "evidence": "代码阅读：hoststream.go:348-379 在 reconcileMutex 内读取 actualSet 后再调用 startLANForwarding；apiservers.go:288-318 的 syncPortSet 只持有 stream.mutex，HandleTailnetEvent 到最后才获取 reconcileMutex。没有写并发复现测试，属于推断。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_test.go",
+   "line": 841,
+   "description": "新用例 TestSwitchOutputRebuildsLANForwardingWhenPortSetChanges 只断言关闭调用出现过，没有断言旧局域网转发在新转发打开之前关闭。真实转发监听的是标准端口，先开后关会因端口占用失败。另外两个新用例都没有调用 stream.Stop() 清理。这是测试强度上的改进项，现有实现的顺序正确。",
+   "evidence": "探测测试 TestProbeLoggedInLANEnabledRebuildsBoth 输出 calls=[sunshine-start lan-open forwarding-close lan-forwarding-close lan-open]，关闭确实在重新打开之前，探测通过（临时 worktree /tmp/s13probe，用后已删除）。"
+  }
+ ],
+ "created_at": "2026-12-08T00:52:42Z"
+}
