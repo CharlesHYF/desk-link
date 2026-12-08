@@ -2,7 +2,7 @@
 
 // 校验用户主目录枚举与用户数据删除
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package cleanup
 
@@ -76,4 +76,39 @@ func TestNewCleanerDefaultsUsersRootUnderLayoutRoot(t *testing.T) {
 	current := newCleaner(Options{Layout: state.layout, Runner: &fakeRunner{}})
 
 	assert.Equal(t, state.usersRoot, current.usersRoot)
+}
+
+func TestRemoveUserDataDeletesLoginItemPlistOfEveryUser(t *testing.T) {
+	state := newDeployment(t)
+	loginItemPaths := []string{}
+	otherAgentPaths := []string{}
+
+	for _, home := range state.rootsOfAllUsers {
+		loginItemPath := filepath.Join(home, "Library", "LaunchAgents", "com.desklink.desktop.plist")
+		otherAgentPath := filepath.Join(home, "Library", "LaunchAgents", "com.example.other.plist")
+		writeTestFile(t, loginItemPath)
+		writeTestFile(t, otherAgentPath)
+		loginItemPaths = append(loginItemPaths, loginItemPath)
+		otherAgentPaths = append(otherAgentPaths, otherAgentPath)
+	}
+
+	current := newCleaner(state.options(&fakeRunner{}))
+
+	current.removeUserData(context.Background())
+
+	assert.Empty(t, current.failures)
+	assertPathsRemoved(t, loginItemPaths)
+	assertPathsKept(t, otherAgentPaths)
+}
+
+func TestRemoveUserDataWithoutLoginItemPlistReportsNoFailure(t *testing.T) {
+	state := newDeployment(t)
+	current := newCleaner(state.options(&fakeRunner{}))
+
+	current.removeUserData(context.Background())
+
+	assert.Empty(t, current.failures)
+	for _, home := range state.rootsOfAllUsers {
+		assert.NoFileExists(t, filepath.Join(home, "Library", "LaunchAgents", "com.desklink.desktop.plist"))
+	}
 }

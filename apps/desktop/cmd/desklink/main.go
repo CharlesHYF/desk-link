@@ -16,11 +16,13 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/localproxy"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/presence"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/settings"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
 	"github.com/CharlesHYF/desk-link/packages/core/logfile"
+	"github.com/CharlesHYF/desk-link/packages/core/version"
 )
 
 // logFileBaseName 是桌面端日志文件名前缀，文件名为 desklink-YYYY-MM-DD.log。
@@ -132,6 +134,52 @@ func openLogOutput() (io.Writer, func()) {
 	return teeLogWriter{targets: []io.Writer{os.Stderr, fileWriter}}, closeFile
 }
 
+// presenceDependencies 是创建 Presence 所需的已创建对象。
+type presenceDependencies struct {
+	sessions   *deskservice.DeskService
+	settings   *settings.Store
+	mainWindow *application.WebviewWindow
+	quit       func()
+	logger     *slog.Logger
+}
+
+// startPresence 创建并启动提示条、托盘、关闭到托盘与登录项，失败只记录日志，应用仍可使用。
+func startPresence(app *application.App, dependencies presenceDependencies) {
+	executablePath, err := os.Executable()
+
+	if err != nil {
+		dependencies.logger.Warn("获取当前可执行文件路径失败，登录项不会注册", "error", err)
+	}
+
+	loginItem, err := presence.NewLoginItemRegistrar()
+
+	if err != nil {
+		dependencies.logger.Warn("创建登录项注册器失败，登录项不会注册", "error", err)
+	}
+
+	presenceService, err := presence.NewPresence(presence.Options{
+		Sessions:       dependencies.sessions,
+		Ender:          dependencies.sessions,
+		Settings:       dependencies.settings,
+		BannerFactory:  presence.NewWailsBannerFactory(app),
+		TrayView:       presence.NewWailsTrayView(app),
+		MainWindow:     presence.NewWailsMainWindow(app, dependencies.mainWindow),
+		Quit:           dependencies.quit,
+		LoginItem:      loginItem,
+		ExecutablePath: executablePath,
+		Version:        version.Get(),
+		Logger:         dependencies.logger,
+	})
+
+	if err != nil {
+		dependencies.logger.Error("创建被控提示与托盘失败", "error", err)
+
+		return
+	}
+
+	presenceService.Start()
+}
+
 func main() {
 	logOutput, closeLog := openLogOutput()
 	defer closeLog()
@@ -212,23 +260,34 @@ func main() {
 			Handler: assetHandler,
 		},
 		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})
 
 	bridge.application = app
 
-	stopSessionWatch := deskservice.StartSessionWatch(deskService)
-	app.OnShutdown(stopSessionWatch)
+	isBackgroundStart := presence.ParseBackgroundArg(os.Args[1:])
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "DeskLink",
 		Width:     1200,
 		Height:    780,
 		MinWidth:  960,
 		MinHeight: 640,
 		URL:       "/",
+		Hidden:    !presence.ShouldShowMainWindow(isBackgroundStart, settingsStore.Get()),
 	})
+
+	startPresence(app, presenceDependencies{
+		sessions:   deskService,
+		settings:   settingsStore,
+		mainWindow: mainWindow,
+		quit:       bridge.Quit,
+		logger:     logger,
+	})
+
+	stopSessionWatch := deskservice.StartSessionWatch(deskService)
+	app.OnShutdown(stopSessionWatch)
 
 	if err := app.Run(); err != nil {
 		logger.Error("DeskLink 桌面应用异常退出", "error", err)

@@ -84,6 +84,8 @@ apps/installer/internal/teardown/
 | 8 | `remove-uninstall-entry` | `DeleteUninstallEntry("DeskLink")` | 记残留 |
 | 9 | `remove-data` | `KeepData=false` 删除 DataDir 与 `Info.UserAppDataDirs()` 返回的各目录；`KeepData=true` 上报 skipped 并填写 `KeptDataDirs`，用户目录列表失败时只在步骤消息说明这些目录保留，不记删除类残留 | `KeepData=false` 时记残留 |
 
+桌面应用登录项：桌面应用启动时在当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `DeskLink` 值，卸载应删除该值，值不存在视为成功。`winsys.RegistryController` 目前没有读写 HKCU 的方法，要实现需新增 `DeleteUserRunValue(name)`、对应的 `registry_windows.go` 与 `winsysfake` 实现，再在 `remove-uninstall-entry` 步骤之后调用；本次任务文件范围不含 `winsys`，该项尚未实现。
+
 步骤状态：没有残留为 `done`，有残留为 `failed`，ctx 取消后未执行的步骤为 `skipped`，消息为"卸载已取消，该步骤没有执行"。
 
 ## 占用文件处理
