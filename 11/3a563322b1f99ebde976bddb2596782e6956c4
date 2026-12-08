@@ -6,7 +6,7 @@
  "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
  "verdict": "fail",
  "verifier": {
-  "agent_id": "task-verifier:6fbd9698-33d7-48d2-9dca-bb00bf85506f",
+  "agent_id": "task-verifier:906b3c6d-9ee0-4eb0-a5c8-66481aef4bbe",
   "model": "opus"
  },
  "author": {
@@ -16,25 +16,17 @@
  "ci": {
   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
   "exit_code": 0,
-  "output_sha256": "87d6eb50bb8ab9b7b836a6dde7180398e3932ab3f84079814ed96adf08c5d710",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3448693646/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "2f8f93b428d3f986e8596833877eefbc40b20a62dbfcf96eff40b41eb8d9bf4a",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-320458414/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..113a563322b1f99ebde976bddb2596782e6956c4; git log -1 --format='%an %ae%n%B'",
+   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..113a563322b1f99ebde976bddb2596782e6956c4",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "9a8145741641aa1630ebee89e3e7fbc79d455de6f34e09d473cf9d2b893b48a6",
-   "output_tail": "  EnsureDirs 创建 conf 所在目录；状态、凭据、证书、日志与实例文件仍在原配置目录。\n- daemon 的 Windows 服务模式定位结果带 ConfigFile 为 <sunshine.exe 目录>\\config\\sunshine.conf。\n- teardown 的重启删除清单多出 tools 目录，同步 leftover_test 的期望。\n- 同步 notes、decisions 第 31 条、模块文档与回归、手工用例。\n\n未接线：Manager 只接收 ConfigDir，daemon.Options 与 hoststream 没有配置文件字段，\nsunshineLaunch.ConfigFile 暂未传给 Manager，需后续任务修改 manager.go、daemon.go、hoststream.go。\n"
-  },
-  {
-   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..113a563322b1f99ebde976bddb2596782e6956c4 -- '*.go'",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "cc46e1ab8bc5be5060a594d23364ac358cb0d232b36ade142ad65ce61021bb92",
-   "output_tail": "+\tfor _, testCase := range cases {\n+\t\tt.Run(testCase.name, func(t *testing.T) {\n+\t\t\t_, err := layout.WithConfigFile(testCase.path)\n+\n+\t\t\trequire.ErrorIs(t, err, ErrConfigDirInvalid)\n+\t\t})\n+\t}\n+}"
+   "output_sha256": "90fdd6e3a78f36da51b63a918cd4507be27542fbdffd3648c4421dd2ee28ca49",
+   "output_tail": " packages/core/sunshine/config.go                   |  5 +-\n packages/core/sunshine/config_test.go              | 23 ++++++-\n packages/core/sunshine/layout.go                   | 36 +++++++++-\n packages/core/sunshine/layout_test.go              | 44 ++++++++++++-\n test_cases/README.md                               |  2 +\n .../manual/windows_sunshine_service_launch.md      | 28 ++++++++\n .../regression/sunshine_service_tools_layout.md    | 27 ++++++++\n 22 files changed, 436 insertions(+), 79 deletions(-)"
   },
   {
    "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
@@ -46,16 +38,8 @@
    "claimed_exit": 1,
    "exit_code": 1,
    "replayed": true,
-   "output_sha256": "66b5b3367116de7593aa1af10085bcbeb5fcfe0277ecf9ea43935274173c9039",
-   "output_tail": "FAIL\tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t0.950s\nFAIL\n\n\n----------------------------------------------------------------------\nRan 2 tests in 1.194s\n\nFAILED (failures=2)"
-  },
-  {
-   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..113a563322b1f99ebde976bddb2596782e6956c4 -- docs test_cases",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "da553a357a7bf8a183e60ba24d195bb2b115b37084662feaf52865f1087abf60",
-   "output_tail": "+| REG-SST-010 | P1 | 卸载遇到被占用的 tools 下文件时重启删除包含 tools 目录 | sunshinesvc.exe 被占用 | teardown.Run | 重启删除清单依次为该文件、tools、sunshine、安装目录 | 与预计一致 | Pass | 异常，TestRunSchedulesLockedFileForRebootDelete |\n+| REG-SST-011 | P0 | WithConfigFile 只改 conf 位置 | 配置目录为 `<tmp>\\DeskLink\\sunshine` | WithConfigFile(`<tmp>\\DeskLink\\sunshine\\config\\sunshine.conf`) | ConfigFile 为覆盖值；ConfigDir、StateFile、AppsFile、KeyFile、CertFile、LogFile、InstanceFile 不变；原布局不受影响 | 与预计一致 | Pass | TestWithConfigFileOverridesOnlyConfigFile |\n+| REG-SST-012 | P0 | WithConfigFile 拒绝非法路径 | 无 | 空路径、相对路径、含 `..`、不含 DeskLink 目录段 | 均返回 ErrConfigDirInvalid | 与预计一致 | Pass | 异常，TestWithConfigFileRejectsInvalidPath |\n+| REG-SST-013 | P0 | 覆盖 conf 路径后写配置 | 覆盖路径的父目录不存在 | WriteConfig | 创建父目录并写入 conf；file_state、credentials_file、pkey、cert、log_path、file_apps 仍是配置目录下的绝对路径；默认位置不生成 conf | 与预计一致 | Pass | TestWriteConfigWithOverrideCreatesConfigParentAndKeepsStateInConfigDir |\n+| REG-SST-014 | P0 | Windows 服务模式的 conf 位于 sunshine.exe 目录下的 config | `<安装目录>\\sunshine\\sunshine.exe` 存在 | resolveSunshineLaunch(\"windows\", ...) | ConfigFile 为 `<安装目录>\\sunshine\\config\\sunshine.conf` | 与预计一致 | Pass | TestResolveSunshineLaunchPlacesWindowsConfigFileNextToSunshineExe |\n+| REG-SST-015 | P1 | 其他模式不带 conf 覆盖 | 环境变量覆盖、macOS 已部署 | resolveSunshineLaunch | ConfigFile 为空，macOS 行为不变 | 与预计一致 | Pass | TestResolveSunshineLaunchLeavesConfigFileEmptyOutsideWindowsServiceMode |\n+| REG-SST-016 | P0 | desk-link 把覆盖路径传给 Manager | 无 | daemon 创建 Manager | Manager 使用覆盖后的 ConfigFile | 未验证：需要 `sunshine.Options`、`daemon.Options` 增加配置文件字段，不在本任务文件范围 | 未验证 | 接线待后续任务，见 `docs/notes.md` |\n+| REG-SST-017 | P0 | 真实 SCM 启动后 sunshine.exe 在用户会话出现 | Windows 真机 | 见 `test_cases/installer/manual/windows_sunshine_service_launch.md` | session 1 出现 sunshine.exe，健康检查 30 秒内通过 | 未验证（未在 Windows 真机实跑） | 未验证 | 手工用例 |"
+   "output_sha256": "81c2d2ed863dcc617890e1d750ded75e17af9e9347a75fc51f3516bca757476f",
+   "output_tail": "    self.assertTrue(\"WithConfigFile\" in manager_source, \"Manager 只用 NewLayout(options.ConfigDir)，覆盖路径无法到达\")\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not true : Manager 只用 NewLayout(options.ConfigDir)，覆盖路径无法到达\n\n----------------------------------------------------------------------\nRan 4 tests in 1.312s\n\nFAILED (failures=2)"
   }
  ],
  "findings": [
@@ -63,30 +47,23 @@
    "severity": "blocking",
    "file": "apps/host-service/internal/daemon/options.go",
    "line": 219,
-   "description": "有一条验收点没有达到：'Windows 服务模式下 desk-link 写入的 conf 位于 <sunshine.exe 目录>/config/sunshine.conf'。sunshineLaunch.ConfigFile 只在 options.go:219 赋值，DefaultOptions（options.go:129-130）只传了 BinaryPath 与 ServiceControl，Options 里没有对应字段，生产代码也没有调用 WithConfigFile。Manager 在 manager.go:115 用 NewLayout(options.ConfigDir) 自己构造布局，所以 ConfigFile() 仍返回 ProgramData\\DeskLink\\sunshine\\sunshine.conf。方案中'manager 读取 layout.ConfigFile() 即可获得新路径'的前提不成立，这个子任务允许改的文件里也无法完成接线（apiservers.go、daemon.go、manager.go 都不在范围内）。结果是：本次修改后 sunshinesvc 能拉起 sunshine.exe，但 sunshine.exe 读到的是 sunshine\\config 下上游默认的配置或空配置，desk-link 设置的端口、凭据以及只监听回环地址的设置都不生效，30 秒健康检查预计失败，管理接口也可能按上游默认配置暴露到局域网。作者已在 commit message、notes.md:209、REG-SST-016 和手工用例中如实说明'未接线'，但验收点仍未满足，需要扩大文件范围（daemon.Options/apiservers 或 sunshine.Options）后补上接线，或另开任务并在合并前完成。",
-   "evidence": "python3 -I verify_probe/test_probe_verify.py -v -> test_daemon_consumes_launch_config_file FAIL: 'daemon 没有读取 launch.ConfigFile 或调用 WithConfigFile'；grep ConfigFile apps/host-service/internal/daemon/*.go（排除测试）只命中 options.go:56/57/85/86/219；manager.go:115 layout, err := NewLayout(options.ConfigDir)；options_test.go:475 仍断言 Windows 的 conf 为 ProgramData/DeskLink/sunshine/sunshine.conf"
+   "description": "验收点'Windows 服务模式下 desk-link 写入的 conf 位于 <sunshine.exe 目录>/config/sunshine.conf'仍未达到，上一轮的 blocking 依然成立。sunshineLaunch.ConfigFile 只在 options.go:219 赋值，DefaultOptions(options.go:129-131) 不传它，hoststream.go:504-507 构造 sunshine.Options 时只有 BinaryPath、ConfigDir、ServiceControl，manager.go:115 只调用 NewLayout(options.ConfigDir)，WithConfigFile 在生产代码里没有调用方。结果是 desk-link 仍把 conf 写到 ProgramData\\DeskLink\\sunshine\\sunshine.conf，而 sunshinesvc 拉起的 sunshine.exe 读的是 sunshine\\config\\sunshine.conf（上游 config.cpp:2099-2104 在文件不存在时会创建空 conf）。端口、凭据、只监听回环地址等设置都不生效，30 秒健康检查预计失败，管理接口可能按上游默认配置暴露到局域网。作者的反驳只说明本任务文件范围内无法接线，没有说明问题与方案一致：方案的前提'manager 读取 layout.ConfigFile() 即可获得新路径'不成立，验收点仍未满足。需要负责人扩大文件范围（manager.go 的 Options.ConfigFile、daemon.go 的 Options、hoststream.go 的传参，并与 T1 协调），或者把接线作为合并前必须完成的前置任务。另外 docs/modules/core/sunshine.md:289、docs/modules/installer/layout.md:90、docs/decisions.md 第 31 条的'选择'一节把这一行为写成了已实现，与代码不符。",
+   "evidence": "python3 -I verify_probe/test_probe_verify.py -v 退出码 1：test_daemon_consumes_launch_config_file FAIL（[] is not true : daemon 没有读取 launch.ConfigFile 或调用 WithConfigFile），test_manager_applies_config_file_override FAIL（Manager 只用 NewLayout(options.ConfigDir)，覆盖路径无法到达）；grep 生产代码中的 ConfigFile 只在 daemon 的 options.go:85/86/219 命中；hoststream.go:504-507 构造的 sunshine.Options 只有 BinaryPath、ConfigDir、ServiceControl"
   },
   {
    "severity": "minor",
-   "file": "packages/core/sunshine/layout.go",
-   "line": 753,
-   "description": "WithConfigFile 用 hasInstanceSegment 检查整条清理后的路径，最后一级文件名也参与匹配。方案要求'路径含 desklink 前缀目录段'，但 /opt/other/desklink.conf 这种只有文件名以 desklink 开头、没有对应目录段的路径会被接受。",
-   "evidence": "探测测试 TestProbeWithConfigFileRejectsPrefixOnlyInFileName（由 verify_probe/test_probe_verify.py 临时写入并运行）FAIL：'只有文件名以 desklink 开头、没有 desklink 目录段的路径被接受'"
+   "file": "packages/core/sunshine/layout_test.go",
+   "line": 313,
+   "description": "TestWithConfigFileRejectsInvalidPath 的'含 .. 段'用例用 filepath.Join 构造路径，.. 被清理掉，得到的路径不含 DeskLink 段，所以用例是被 DeskLink 段校验拦下的，hasParentSegment 分支没有被覆盖。生产代码本身正确。建议改用字符串拼接，保留 .. 并让路径含 DeskLink 段。",
+   "evidence": "verify_probe：test_existing_dotdot_case_keeps_dotdot_after_join ok（normpath 后没有 DeskLink 段）；test_with_config_file_rejects_dotdot_inside_desklink ok（<tmp>/DeskLink/sunshine/../config/sunshine.conf 返回 ErrConfigDirInvalid）"
   },
   {
    "severity": "minor",
    "file": "docs/notes.md",
-   "line": 197,
-   "description": "notes.md:197 写的是'已改为服务不带参数，desk-link 把 conf 写到 <sunshine.exe 目录>\\config\\sunshine.conf'，把尚未接线的行为写成了已完成，和同一文件 :209 的'未确认：……接线待后续任务'互相矛盾；decisions.md 第 31 条的'选择'一节也没有标出当前只实现了一部分。",
-   "evidence": "grep -n 输出 docs/notes.md:197 与 docs/notes.md:209 的原文"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/installer/internal/layout/layout_test.go",
-   "line": 277,
-   "description": "子任务说明要求'复现测试修改前失败、修改后通过（PR 描述附输出）'。commit message 里没有附修改前失败的输出。我尝试在父提交 2b21362 上回放新测试，但创建临时 worktree 的命令被权限拒绝，所以这一点没有核验。",
-   "evidence": "git log -1 的提交信息里没有失败输出；回放命令 git worktree add ... 被拒绝执行"
+   "line": 202,
+   "description": "新增的 '## 调查记录：sunshinesvc 查找 sunshine.exe 与参数转交（devtest-fixes T2，2026-12-08）' 标题紧接在上一节的列表项后面，中间缺少空行，与文件里其他小节的格式不一致。",
+   "evidence": "git diff 2b21362..113a563 -- docs/notes.md：'- 推荐版本已写入...' 的下一行直接是 '## 调查记录：...'"
   }
  ],
- "created_at": "2026-12-08T06:26:42Z"
+ "created_at": "2026-12-08T06:32:12Z"
 }
