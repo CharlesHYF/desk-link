@@ -331,7 +331,7 @@ LocalService.ExportDiagnostics (带重试规则)
 | `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)`） |
 | `StartSessionWatch(service)` | 开始订阅被控会话，返回停止函数 |
 
-`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 36 条。
+`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 54 条。
 
 ## 异常与边界
 | 情况 | 行为 |

@@ -253,90 +253,6 @@
 **理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
 **代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。
 
-## 34. 主机安全与连接记录实现取舍（T1，2026-12-08）
-**选择**：
-- 本地接口契约一次定下：`ListConnectionRecords`、`ClearConnectionRecords`、`SetLANConnectAllowed`、`WatchActiveSession`、`ExportDiagnostics` 五个方法与 `ConnectionRecord` 及五个枚举，`GetConnectCodeInfoResponse` 新增 `is_lan_connect_allowed`。生成代码无法合并，之后其他任务不再改 `local.proto`。
-- 连接记录由 `internal/records` 保存为数据目录下的 `connection-records.json`，整文件原子替换，写入与加载时先删 180 天前的记录再只留最新 5000 条。记录结构里没有连接码、密码、令牌、密钥的字段，从结构上排除泄露。
-- 被控侧在 `RequestSession` 外层包一层记录，控制侧在 `ConnectDevice` 外层包一层记录，两侧都只注入 `Append` 与 `Finish` 两个方法的接口。被控会话结束靠 `Session.RecordID` 加 `session.Manager` 结束处理函数补全，不在 remoteapi 里另建会话到记录的映射。
-- `session.Manager` 新增 `EndWithReason`，`End` 等价于原因未指定，结束处理函数收到的 `Session.EndReason` 在租约过期时为 NETWORK_LOST。新增 `Watch` 订阅当前会话状态，订阅方过慢时丢弃最旧状态，保证最后读到的是最新状态。
-- 被控开关关闭由 `hostStream.HandleRemoteControlChanged` 落实：先结束会话（原因 REMOTE_CONTROL_DISABLED）再停止转发与 Sunshine，开启时启动被挂起的实例并恢复转发。开关关闭时启动服务只创建 Sunshine 实例不启动。这与第 17 条一致：tailnet 接口 47980 仍常驻，由 `RequestSession` 拒绝连接，停止的是 Sunshine 转发端口与局域网接口；与第 29 条一致：Sunshine 由 desk-link 按需启停。
-- 记录路径取 `Options.ConnectionStatePath` 所在目录下的 `connection-records.json`，被控侧记录依赖用 `remoteapi.WithRecording` 包装处理器，经请求上下文传给 `RequestSession`，局域网入口额外标记 `IsLANEntry`。
-- 控制端心跳把 `Unauthenticated` 与 `PermissionDenied` 都视为被控端已没有该会话并立即清理，不再等 3 次失败。被控端令牌失效返回的就是 `Unauthenticated`，原先只识别 `PermissionDenied` 是 connection.md 记录过的缺口。
-- 允许局域网连接码连接保存在 `connect-code.json`（`is_lan_connect_disabled`，旧文件缺省为允许），与 `Options.IsLANForwardingEnabled` 同时为允许才监听，规则仍按 PRD 3.5：未登录 tailnet 时不受设置限制。
-- 本机断开会话后刷新临时码，沿用 `WatchConnectRequests` 的 `is_state_changed` 通知界面，不新增事件。
-**理由**：PRD 3.7 要求关闭被控后立即断开且 Sunshine 停止，必须先结束会话，因为结束处理函数要经运行中的 Sunshine 关闭串流并取消连接码配对，反过来先停 Sunshine 会让配对残留到下次启动才取消。记录文件按整文件原子写，5000 条约 1 MB，写入频率只有连接申请，不需要追加日志或数据库。控制端能区分的断开原因只有三种，所以无法区分被控端本地断开与关闭被控，统一记为被控端本地断开。
-**代价**：重新开启被控开关时要等 Sunshine 启动（最长 30 秒）才恢复转发，期间变化通知串行处理，此时再次关闭开关会等启动结束才结束会话，不满足 1 秒；每次写入重写整个文件；启动时残留的进行中记录不知道结束时间，时长保持 0；记录路径没有独立的 `Options` 字段，取 `ConnectionStatePath` 所在目录；记录依赖经 `remoteapi.WithRecording` 的上下文传入，不是 `Dependencies` 字段，二者都是为了不改 `daemon.go` 与 `remoteapi/server.go`，后续若放开这两个文件可改为显式字段。
-**影响**：`connection-records.json` 的版本 1 格式与五个枚举的数值视为约定，改动要兼容旧数据；诊断导出由 `localservice.DiagnosticsExporter` 注入，未注入时返回 `Unimplemented`；文档位置见 `docs/modules/host-service/records.md`、`connection.md`、`connect-code.md` 与 `docs/modules/proto/local-api.md`。
-**放弃的方案**：在 remoteapi 里维护会话编号到记录编号的映射，会话由租约过期或替换结束时没有通知入口，要再接一套回调；记录追加写日志文件，清理 180 天与 5000 条需要重写文件，复杂度更高；先停 Sunshine 再结束会话，配对取消会失败；关闭局域网设置时不论是否登录都停止监听，未登录的电脑会彻底无法连接，与 PRD 3.5 冲突。
-
-## 35. 诊断包与日志文件实现取舍（T2，2026-12-08）
-**选择**：
-- `ports.json` 的 `is_reused_previous` 取自 `sunshine.Manager.IsReusedLastBase`：启动时记录实际基准端口是否等于启动前保存的 `Instance.LastBase`（非 0 才算沿用），回退到其他候选或首次启动为 false；`streamPortsSource` 经可选接口读取，实例不支持时为 false。
-- 脱敏与日志写入放在 `packages/core` 的 `redact`、`logging`（原 `logfile` 已作废并删除），桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
-- 脱敏采用两道：`tailnet.json` 的账号、IP、tailnet 名称先单独掩码，再对 zip 内全部条目统一 `RedactText`，任何来源新增的字段都不会绕过脱敏。`RedactText` 幂等，掩码后的 `100.64.1.x`、`::x` 再次处理不变。
-- 凭据字段按关键词（code、password、pin、token、credential、secret）匹配，`status_code=200` 这类普通字段也会被替换，选择多脱敏不漏脱敏。
-- 日志只读两个来源：`daemon.GetLogDir()`（原为 `<数据目录>/logs`）与 Sunshine 配置目录顶层的 `.log` 与 `.log.<数字>` 文件，用文件修改时间判断 7 天窗口，每个文件只取末尾 10 MiB，截断点不在文件开头时丢弃第一个换行符之前的不完整行；不读 Sunshine 的 `credentials/`、tsnet 状态目录与 `local-api.json`。
-- 部分读取失败不让导出失败，原因写入 `manifest.json` 的 `errors`；只有 ctx 取消或 zip 本身写入失败才返回错误。
-- `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `GetLogDir()` 下轮转的 `desk-link.log`（原按日文件已作废）），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
-**理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录原先取 `ConnectionStatePath` 所在目录下的 `logs`（该做法已作废，daemon 中重复的日志目录名常量与默认日志目录函数已删除），现改为 `daemon.GetLogDir()`，与 `main.go` 写日志的目录一致。
-**代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
-**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。日志文件以 `core/logging` 的轮转日志为准（任务 2 已切换，见第 39 条），本条中按日切分的 logfile 方案作废。
-**放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
-
-## 36. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
-**选择**：
-- 设置保存为 `<用户配置目录>/DeskLink/desktop-settings.json`（环境变量 `DESKLINK_DESKTOP_CONFIG_DIR` 覆盖目录），同目录临时文件加 `rename` 原子写；缺字段取默认值，损坏或语言不是 `zh-CN` 时备份为 `.corrupt` 并使用默认值。`Store` 在互斥锁内写文件，锁外按订阅顺序调用 `OnChange`，校验与写入失败都不通知。
-- `fileReceiveDir` 必须是已存在的绝对路径目录，唯一例外是路径等于默认接收目录（用户主目录下 `Downloads/DeskLink`）且不存在时先创建，否则界面读取默认设置后只切换一个开关就无法保存。
-- 诊断导出先调用本机服务取 zip，再打开保存对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`；本机服务不可用时直接返回 `本机服务未运行，无法导出诊断包`，不让用户先选路径。zip 写入同目录临时文件再重命名，失败或取消不留残缺文件。
-- 桌面端日志条目写在 `desktop/` 下，取最近 7 天的 `.log` 与 `.log.<数字>`，每个文件末尾 10 MB 并丢弃不完整的第一行，内容经 `redact.RedactText`；单个日志读取失败写入 `desktop/errors.txt`，不让导出失败。`readFileTail` 与 `host-service/internal/diagnostics` 中的实现语义相同，各留一份，因为后者在另一个应用的 `internal` 下，抽到 `packages/core` 超出本任务的文件范围。
-- `WatchActiveSession` 与 `ExportDiagnostics` 不加入 `LocalClient`，定义为可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时类型断言。真实适配器两者都实现；这样既有测试替身 `fakeLocal`（`service_test.go`，不在本任务的文件范围）无需改动就能编译。
-- 被控会话订阅由包级函数 `StartSessionWatch(service)` 启动，`main.go` 在创建应用后调用并用 `app.OnShutdown` 停止；`ServiceStartup` 不启动它。保存对话框与桌面日志目录经 `ConfigureDiagnostics` 设置。这些状态（保存对话框、日志目录、监听方、最近一次会话状态）按 `DeskService` 实例登记在包内 `serviceExtensions` 中，因为 `service.go` 与 `watch.go` 不在本任务文件范围，不能给 `DeskService` 与 `Options` 加字段，也不能改 `ServiceStartup`。
-- 会话订阅与节点状态监视共用退避常量与等待函数；状态与上次推送相同时不重复推送，首条状态总是推送；流断开按无会话处理（上次有会话才推送），退出服务时的断开不推送。
-- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与该目录下轮转的 `desklink.log`（原按日文件已作废），文件打不开时只写 stderr。Windows 卸载时该目录随各用户的 `%LOCALAPPDATA%\DeskLink` 一起，按"保留数据"选项删除或保留，与 macOS 在 host-service 清理步骤 6 删除 `~/Library/Logs/DeskLink` 一致。
-- 系统对话框经 `appBridge` 实现 `deskservice.SaveFileDialog` 与 `settings.DirectoryChooser`，业务包不直接依赖 Wails 应用对象，测试用假对话框。
-**理由**：设置文件体积极小，整文件原子替换最简单；诊断包是用户会发给他人的文件，取消与失败都不能留下半成品；两个新能力做成可选接口与开关，是在不改动其他任务拥有的测试替身与既有断言的前提下接入，改动面最小。
-**代价**：包级登记表按实例保存扩展状态，写法不如结构体字段直接，实例不会被清理（桌面应用只有一个实例）；会话订阅的启动与停止由 `main.go` 负责，不随 `ServiceStartup` 自动发生；`AddActiveSessionListener` 带函数参数，会被 Wails 绑定成方法但界面不能调用；默认接收目录例外使"目录必须已存在"的规则多一个分支；日志读取逻辑重复一份。
-**影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
-**放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。
-
-## 37. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
-**选择**：
-- 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
-- 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
-- 连接记录与局域网开关放在独立接口 `ConnectionRecordDataSource`，不并入 `ConnectCodeDataSource`，原因是后者的假实现分散在既有测试里，加必需方法会让这些测试编译失败；`ConnectCodeInfo.isLanConnectAllowed` 为可选字段，缺省按允许处理。
-- `DeskSnapshot.connectionRecords` 与旧 `ConnectionRecord` 类型作废并删除，连接记录由 `recordsState` 按筛选读取；被控设置里的"同账号设备连接时"单选没有后台实现，随连接记录卡片一并移出。
-- 被控会话事件由提示条页面自己订阅（`startActiveSessionWatch`），不加进 `loadDeskData` 的全局订阅，主窗口横幅继续依赖本机状态轮询。
-**理由**：提示条是独立窗口，只有它需要事件的低延迟；全局订阅会让所有既有的假数据源都必须实现新事件。
-**代价**：开关重新挂载会丢失键盘焦点；连接码页"最近连接"只列出对端为 IP 的记录，设备名对端不能填入 IP 输入框；protojson 省略默认值，`isLanConnectAllowed` 缺省被解析为 false，旧服务不返回该字段时界面显示为关闭。
-**影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
-**放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
-
-## 38. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
-**选择**：
-- 新包 `apps/desktop/internal/presence` 的逻辑全部依赖接口（会话源、会话结束、设置源、提示条窗口工厂、托盘显示层、主窗口、登录项注册器），Wails 适配器放在各自文件末尾，`main.go` 只负责装配；测试用假实现覆盖全部验收点。
-- 提示条按会话编号去重：同编号重复事件不重复创建，编号变化（没有先收到无会话事件）时关闭旧窗口再创建新窗口。拒绝关闭靠每个窗口各自的"允许关闭"标志：会话结束时先置位再调用关闭，窗口关闭事件上的判断不加锁，避免主线程等待关闭事件与持锁的会话处理互相等待。
-- 位置保留只在内存，进程重启后回到主显示器顶部居中；工作区宽度不大于窗口宽度时靠左，避免负坐标。
-- 托盘"断开远程控制"在后台调用 `EndActiveSession`，超时 5 秒，不阻塞菜单所在的主线程；托盘自己记录是否有会话，没有会话时不调用。
-- 关闭到托盘的开关用原子变量缓存，启动取 `Store.Get()`，之后由 `OnChange` 更新；托盘"退出"与关闭到托盘关闭时的退出都先置"正在退出"标志，保证退出过程触发的窗口关闭事件不再被拦截。
-- 登录项始终注册并带 `--background`，是否在登录后显示主窗口由启动时读到的 `isOpenWindowAtLogin` 决定：`--background` 且该设置为 false 时主窗口隐藏创建。因此设置开关不需要增删登录项，也不需要提权。
-- macOS 登录项 plist 与 Windows Run 值都是内容一致则不写入，可执行文件路径变化时覆盖；开发构建（版本为 `dev` 或以 `-dev` 结尾，默认版本 `0.0.0-dev` 属于此类）不注册。
-- Windows 注册表直接使用 `golang.org/x/sys/windows/registry`，它已经在 `apps/desktop/go.mod` 的依赖里（间接依赖），本任务没有改 `go.mod`，所以该行保留 `// indirect` 标记。
-- macOS 清理放在 host-service 步骤 6：枚举到的每个用户目录下追加删除 `Library/LaunchAgents/com.desklink.desktop.plist`，沿用 `removeOwnedPath` 的归属校验。
-- `main.go` 中会话订阅的启动移到提示条与托盘启动之后，保证首条会话状态不会在监听方登记前发出；主窗口创建提前到该处。
-**理由**：窗口、托盘与登录项都是平台能力，直接依赖 Wails 与注册表会让这些行为无法在 CI 上测试；会话编号去重比时间窗口去重更确定；登录项一次注册、运行时判断，避免设置页的一个开关要改动系统文件。
-**代价**：提示条位置重启后丢失；登录后即使不显示主窗口也有一个短暂的进程启动；关闭判断依赖 Wails 窗口关闭事件，窗口被系统强制终止时不经过它；Windows 登录项写入使用的依赖在 `go.mod` 里仍标记为间接依赖。
-**影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
-**放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。
-
-## 39. 诊断包日志采集与轮转日志对齐（host-security-settings S1-2，2026-12-09）
-**选择**：
-- 删除按日日志包 `core/logfile`、daemon 中重复的日志目录名常量与默认日志目录函数、桌面端自带的日志目录解析函数，文件日志只保留 `packages/core/logging`（按大小轮转）；第 35、36 条中按日文件与 `<数据目录>/logs` 的描述作废。
-- 新增 `logging.ListRecentLogFiles(directory, since)` 与 `RecentLogRetentionDays`（7），匹配 `*.log` 与 `*.log.<数字>`；host-service 诊断包的 `LogDir` 改为 `daemon.GetLogDir()`，桌面端改用 `logging.DesktopLogDir`。
-- macOS 服务日志目录还含 launchd 输出的 `core.log`、`sunshine.log`，随目录一并采集，仍按 `MaxLogBytes` 取末尾并脱敏。
-**理由**：合并 main 后日志写入已改用 `logging`，诊断包仍按旧约定采集会漏掉轮转备份，且 macOS 服务日志在 `/Library/Logs/DeskLink` 而不是数据目录下的 `logs`。
-**代价**：没有 `.log` 后缀的 launchd 输出之外的文件不采集；日志目录解析失败时诊断包不含服务日志，只记录警告。
-**影响**：`docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md` 同步描述。
-**放弃的方案**：在诊断包里保留 `logfile` 与 `logging` 两套列表逻辑，两套命名约定迟早不一致。
 ## 34. 剪贴板与文件传输接口只加不改（2026-12-07）
 **决定**：`desklink.v1` 向后兼容，只加不改。`FileService` 新增 `PrepareUpload`，`FileInfo` 追加 `transfer_id = 3`，原有字段编号与语义不变；本机侧新增 `local_transfer.proto`，`LocalService` 与 `ClipboardService` 不动。
 **理由**：旧版控制端与被控端会在同一 tailnet 内共存，改字段编号或语义会让旧版对端解析出错；新增 rpc 与字段，旧版调用 `PrepareUpload` 只会得到 `Unimplemented`。
@@ -430,3 +346,88 @@
 - 指纹为空或与对端证书不一致时握手失败，返回可用 `errors.As` 解析的 `*DirectCertificateError`，被控端不会收到请求与会话令牌。
 - 直连客户端按对端地址与规范化后的指纹缓存复用，`closeIdle` 同时释放 tailnet 与直连传输层。
 - 响应读取上限仍取 `transferlimit` 的常量，proto、被控端处理器、鉴权策略、tailnet 路径行为、限额与错误码映射均不变。
+
+## 52. 主机安全与连接记录实现取舍（T1，2026-12-08）
+**选择**：
+- 本地接口契约一次定下：`ListConnectionRecords`、`ClearConnectionRecords`、`SetLANConnectAllowed`、`WatchActiveSession`、`ExportDiagnostics` 五个方法与 `ConnectionRecord` 及五个枚举，`GetConnectCodeInfoResponse` 新增 `is_lan_connect_allowed`。生成代码无法合并，之后其他任务不再改 `local.proto`。
+- 连接记录由 `internal/records` 保存为数据目录下的 `connection-records.json`，整文件原子替换，写入与加载时先删 180 天前的记录再只留最新 5000 条。记录结构里没有连接码、密码、令牌、密钥的字段，从结构上排除泄露。
+- 被控侧在 `RequestSession` 外层包一层记录，控制侧在 `ConnectDevice` 外层包一层记录，两侧都只注入 `Append` 与 `Finish` 两个方法的接口。被控会话结束靠 `Session.RecordID` 加 `session.Manager` 结束处理函数补全，不在 remoteapi 里另建会话到记录的映射。
+- `session.Manager` 新增 `EndWithReason`，`End` 等价于原因未指定，结束处理函数收到的 `Session.EndReason` 在租约过期时为 NETWORK_LOST。新增 `Watch` 订阅当前会话状态，订阅方过慢时丢弃最旧状态，保证最后读到的是最新状态。
+- 被控开关关闭由 `hostStream.HandleRemoteControlChanged` 落实：先结束会话（原因 REMOTE_CONTROL_DISABLED）再停止转发与 Sunshine，开启时启动被挂起的实例并恢复转发。开关关闭时启动服务只创建 Sunshine 实例不启动。这与第 17 条一致：tailnet 接口 47980 仍常驻，由 `RequestSession` 拒绝连接，停止的是 Sunshine 转发端口与局域网接口；与第 29 条一致：Sunshine 由 desk-link 按需启停。
+- 记录路径取 `Options.ConnectionStatePath` 所在目录下的 `connection-records.json`，被控侧记录依赖用 `remoteapi.WithRecording` 包装处理器，经请求上下文传给 `RequestSession`，局域网入口额外标记 `IsLANEntry`。
+- 控制端心跳把 `Unauthenticated` 与 `PermissionDenied` 都视为被控端已没有该会话并立即清理，不再等 3 次失败。被控端令牌失效返回的就是 `Unauthenticated`，原先只识别 `PermissionDenied` 是 connection.md 记录过的缺口。
+- 允许局域网连接码连接保存在 `connect-code.json`（`is_lan_connect_disabled`，旧文件缺省为允许），与 `Options.IsLANForwardingEnabled` 同时为允许才监听，规则仍按 PRD 3.5：未登录 tailnet 时不受设置限制。
+- 本机断开会话后刷新临时码，沿用 `WatchConnectRequests` 的 `is_state_changed` 通知界面，不新增事件。
+**理由**：PRD 3.7 要求关闭被控后立即断开且 Sunshine 停止，必须先结束会话，因为结束处理函数要经运行中的 Sunshine 关闭串流并取消连接码配对，反过来先停 Sunshine 会让配对残留到下次启动才取消。记录文件按整文件原子写，5000 条约 1 MB，写入频率只有连接申请，不需要追加日志或数据库。控制端能区分的断开原因只有三种，所以无法区分被控端本地断开与关闭被控，统一记为被控端本地断开。
+**代价**：重新开启被控开关时要等 Sunshine 启动（最长 30 秒）才恢复转发，期间变化通知串行处理，此时再次关闭开关会等启动结束才结束会话，不满足 1 秒；每次写入重写整个文件；启动时残留的进行中记录不知道结束时间，时长保持 0；记录路径没有独立的 `Options` 字段，取 `ConnectionStatePath` 所在目录；记录依赖经 `remoteapi.WithRecording` 的上下文传入，不是 `Dependencies` 字段，二者都是为了不改 `daemon.go` 与 `remoteapi/server.go`，后续若放开这两个文件可改为显式字段。
+**影响**：`connection-records.json` 的版本 1 格式与五个枚举的数值视为约定，改动要兼容旧数据；诊断导出由 `localservice.DiagnosticsExporter` 注入，未注入时返回 `Unimplemented`；文档位置见 `docs/modules/host-service/records.md`、`connection.md`、`connect-code.md` 与 `docs/modules/proto/local-api.md`。
+**放弃的方案**：在 remoteapi 里维护会话编号到记录编号的映射，会话由租约过期或替换结束时没有通知入口，要再接一套回调；记录追加写日志文件，清理 180 天与 5000 条需要重写文件，复杂度更高；先停 Sunshine 再结束会话，配对取消会失败；关闭局域网设置时不论是否登录都停止监听，未登录的电脑会彻底无法连接，与 PRD 3.5 冲突。
+
+## 53. 诊断包与日志文件实现取舍（T2，2026-12-08）
+**选择**：
+- `ports.json` 的 `is_reused_previous` 取自 `sunshine.Manager.IsReusedLastBase`：启动时记录实际基准端口是否等于启动前保存的 `Instance.LastBase`（非 0 才算沿用），回退到其他候选或首次启动为 false；`streamPortsSource` 经可选接口读取，实例不支持时为 false。
+- 脱敏与日志写入放在 `packages/core` 的 `redact`、`logging`（原 `logfile` 已作废并删除），桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
+- 脱敏采用两道：`tailnet.json` 的账号、IP、tailnet 名称先单独掩码，再对 zip 内全部条目统一 `RedactText`，任何来源新增的字段都不会绕过脱敏。`RedactText` 幂等，掩码后的 `100.64.1.x`、`::x` 再次处理不变。
+- 凭据字段按关键词（code、password、pin、token、credential、secret）匹配，`status_code=200` 这类普通字段也会被替换，选择多脱敏不漏脱敏。
+- 日志只读两个来源：`daemon.GetLogDir()`（原为 `<数据目录>/logs`）与 Sunshine 配置目录顶层的 `.log` 与 `.log.<数字>` 文件，用文件修改时间判断 7 天窗口，每个文件只取末尾 10 MiB，截断点不在文件开头时丢弃第一个换行符之前的不完整行；不读 Sunshine 的 `credentials/`、tsnet 状态目录与 `local-api.json`。
+- 部分读取失败不让导出失败，原因写入 `manifest.json` 的 `errors`；只有 ctx 取消或 zip 本身写入失败才返回错误。
+- `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `GetLogDir()` 下轮转的 `desk-link.log`（原按日文件已作废）），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
+**理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录原先取 `ConnectionStatePath` 所在目录下的 `logs`（该做法已作废，daemon 中重复的日志目录名常量与默认日志目录函数已删除），现改为 `daemon.GetLogDir()`，与 `main.go` 写日志的目录一致。
+**代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
+**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。日志文件以 `core/logging` 的轮转日志为准（任务 2 已切换，见第 57 条），本条中按日切分的 logfile 方案作废。
+**放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
+
+## 54. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
+**选择**：
+- 设置保存为 `<用户配置目录>/DeskLink/desktop-settings.json`（环境变量 `DESKLINK_DESKTOP_CONFIG_DIR` 覆盖目录），同目录临时文件加 `rename` 原子写；缺字段取默认值，损坏或语言不是 `zh-CN` 时备份为 `.corrupt` 并使用默认值。`Store` 在互斥锁内写文件，锁外按订阅顺序调用 `OnChange`，校验与写入失败都不通知。
+- `fileReceiveDir` 必须是已存在的绝对路径目录，唯一例外是路径等于默认接收目录（用户主目录下 `Downloads/DeskLink`）且不存在时先创建，否则界面读取默认设置后只切换一个开关就无法保存。
+- 诊断导出先调用本机服务取 zip，再打开保存对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`；本机服务不可用时直接返回 `本机服务未运行，无法导出诊断包`，不让用户先选路径。zip 写入同目录临时文件再重命名，失败或取消不留残缺文件。
+- 桌面端日志条目写在 `desktop/` 下，取最近 7 天的 `.log` 与 `.log.<数字>`，每个文件末尾 10 MB 并丢弃不完整的第一行，内容经 `redact.RedactText`；单个日志读取失败写入 `desktop/errors.txt`，不让导出失败。`readFileTail` 与 `host-service/internal/diagnostics` 中的实现语义相同，各留一份，因为后者在另一个应用的 `internal` 下，抽到 `packages/core` 超出本任务的文件范围。
+- `WatchActiveSession` 与 `ExportDiagnostics` 不加入 `LocalClient`，定义为可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时类型断言。真实适配器两者都实现；这样既有测试替身 `fakeLocal`（`service_test.go`，不在本任务的文件范围）无需改动就能编译。
+- 被控会话订阅由包级函数 `StartSessionWatch(service)` 启动，`main.go` 在创建应用后调用并用 `app.OnShutdown` 停止；`ServiceStartup` 不启动它。保存对话框与桌面日志目录经 `ConfigureDiagnostics` 设置。这些状态（保存对话框、日志目录、监听方、最近一次会话状态）按 `DeskService` 实例登记在包内 `serviceExtensions` 中，因为 `service.go` 与 `watch.go` 不在本任务文件范围，不能给 `DeskService` 与 `Options` 加字段，也不能改 `ServiceStartup`。
+- 会话订阅与节点状态监视共用退避常量与等待函数；状态与上次推送相同时不重复推送，首条状态总是推送；流断开按无会话处理（上次有会话才推送），退出服务时的断开不推送。
+- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与该目录下轮转的 `desklink.log`（原按日文件已作废），文件打不开时只写 stderr。Windows 卸载时该目录随各用户的 `%LOCALAPPDATA%\DeskLink` 一起，按"保留数据"选项删除或保留，与 macOS 在 host-service 清理步骤 6 删除 `~/Library/Logs/DeskLink` 一致。
+- 系统对话框经 `appBridge` 实现 `deskservice.SaveFileDialog` 与 `settings.DirectoryChooser`，业务包不直接依赖 Wails 应用对象，测试用假对话框。
+**理由**：设置文件体积极小，整文件原子替换最简单；诊断包是用户会发给他人的文件，取消与失败都不能留下半成品；两个新能力做成可选接口与开关，是在不改动其他任务拥有的测试替身与既有断言的前提下接入，改动面最小。
+**代价**：包级登记表按实例保存扩展状态，写法不如结构体字段直接，实例不会被清理（桌面应用只有一个实例）；会话订阅的启动与停止由 `main.go` 负责，不随 `ServiceStartup` 自动发生；`AddActiveSessionListener` 带函数参数，会被 Wails 绑定成方法但界面不能调用；默认接收目录例外使"目录必须已存在"的规则多一个分支；日志读取逻辑重复一份。
+**影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
+**放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。
+
+## 55. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
+**选择**：
+- 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
+- 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
+- 连接记录与局域网开关放在独立接口 `ConnectionRecordDataSource`，不并入 `ConnectCodeDataSource`，原因是后者的假实现分散在既有测试里，加必需方法会让这些测试编译失败；`ConnectCodeInfo.isLanConnectAllowed` 为可选字段，缺省按允许处理。
+- `DeskSnapshot.connectionRecords` 与旧 `ConnectionRecord` 类型作废并删除，连接记录由 `recordsState` 按筛选读取；被控设置里的"同账号设备连接时"单选没有后台实现，随连接记录卡片一并移出。
+- 被控会话事件由提示条页面自己订阅（`startActiveSessionWatch`），不加进 `loadDeskData` 的全局订阅，主窗口横幅继续依赖本机状态轮询。
+**理由**：提示条是独立窗口，只有它需要事件的低延迟；全局订阅会让所有既有的假数据源都必须实现新事件。
+**代价**：开关重新挂载会丢失键盘焦点；连接码页"最近连接"只列出对端为 IP 的记录，设备名对端不能填入 IP 输入框；protojson 省略默认值，`isLanConnectAllowed` 缺省被解析为 false，旧服务不返回该字段时界面显示为关闭。
+**影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
+**放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
+
+## 56. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
+**选择**：
+- 新包 `apps/desktop/internal/presence` 的逻辑全部依赖接口（会话源、会话结束、设置源、提示条窗口工厂、托盘显示层、主窗口、登录项注册器），Wails 适配器放在各自文件末尾，`main.go` 只负责装配；测试用假实现覆盖全部验收点。
+- 提示条按会话编号去重：同编号重复事件不重复创建，编号变化（没有先收到无会话事件）时关闭旧窗口再创建新窗口。拒绝关闭靠每个窗口各自的"允许关闭"标志：会话结束时先置位再调用关闭，窗口关闭事件上的判断不加锁，避免主线程等待关闭事件与持锁的会话处理互相等待。
+- 位置保留只在内存，进程重启后回到主显示器顶部居中；工作区宽度不大于窗口宽度时靠左，避免负坐标。
+- 托盘"断开远程控制"在后台调用 `EndActiveSession`，超时 5 秒，不阻塞菜单所在的主线程；托盘自己记录是否有会话，没有会话时不调用。
+- 关闭到托盘的开关用原子变量缓存，启动取 `Store.Get()`，之后由 `OnChange` 更新；托盘"退出"与关闭到托盘关闭时的退出都先置"正在退出"标志，保证退出过程触发的窗口关闭事件不再被拦截。
+- 登录项始终注册并带 `--background`，是否在登录后显示主窗口由启动时读到的 `isOpenWindowAtLogin` 决定：`--background` 且该设置为 false 时主窗口隐藏创建。因此设置开关不需要增删登录项，也不需要提权。
+- macOS 登录项 plist 与 Windows Run 值都是内容一致则不写入，可执行文件路径变化时覆盖；开发构建（版本为 `dev` 或以 `-dev` 结尾，默认版本 `0.0.0-dev` 属于此类）不注册。
+- Windows 注册表直接使用 `golang.org/x/sys/windows/registry`，它已经在 `apps/desktop/go.mod` 的依赖里（间接依赖），本任务没有改 `go.mod`，所以该行保留 `// indirect` 标记。
+- macOS 清理放在 host-service 步骤 6：枚举到的每个用户目录下追加删除 `Library/LaunchAgents/com.desklink.desktop.plist`，沿用 `removeOwnedPath` 的归属校验。
+- `main.go` 中会话订阅的启动移到提示条与托盘启动之后，保证首条会话状态不会在监听方登记前发出；主窗口创建提前到该处。
+**理由**：窗口、托盘与登录项都是平台能力，直接依赖 Wails 与注册表会让这些行为无法在 CI 上测试；会话编号去重比时间窗口去重更确定；登录项一次注册、运行时判断，避免设置页的一个开关要改动系统文件。
+**代价**：提示条位置重启后丢失；登录后即使不显示主窗口也有一个短暂的进程启动；关闭判断依赖 Wails 窗口关闭事件，窗口被系统强制终止时不经过它；Windows 登录项写入使用的依赖在 `go.mod` 里仍标记为间接依赖。
+**影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
+**放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。
+
+## 57. 诊断包日志采集与轮转日志对齐（host-security-settings S1-2，2026-12-09）
+**选择**：
+- 删除按日日志包 `core/logfile`、daemon 中重复的日志目录名常量与默认日志目录函数、桌面端自带的日志目录解析函数，文件日志只保留 `packages/core/logging`（按大小轮转）；第 53、54 条中按日文件与 `<数据目录>/logs` 的描述作废。
+- 新增 `logging.ListRecentLogFiles(directory, since)` 与 `RecentLogRetentionDays`（7），匹配 `*.log` 与 `*.log.<数字>`；host-service 诊断包的 `LogDir` 改为 `daemon.GetLogDir()`，桌面端改用 `logging.DesktopLogDir`。
+- macOS 服务日志目录还含 launchd 输出的 `core.log`、`sunshine.log`，随目录一并采集，仍按 `MaxLogBytes` 取末尾并脱敏。
+**理由**：合并 main 后日志写入已改用 `logging`，诊断包仍按旧约定采集会漏掉轮转备份，且 macOS 服务日志在 `/Library/Logs/DeskLink` 而不是数据目录下的 `logs`。
+**代价**：没有 `.log` 后缀的 launchd 输出之外的文件不采集；日志目录解析失败时诊断包不含服务日志，只记录警告。
+**影响**：`docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md` 同步描述。
+**放弃的方案**：在诊断包里保留 `logfile` 与 `logging` 两套列表逻辑，两套命名约定迟早不一致。
