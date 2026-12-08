@@ -1,7 +1,7 @@
 /**
  * 桌面真实数据源，经 Wails 运行时调用 DeskService 并订阅 desk:* 事件
  * 创建日期：2026-12-06
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { buildDeskDevice } from "@/utils/deskDevice";
 
