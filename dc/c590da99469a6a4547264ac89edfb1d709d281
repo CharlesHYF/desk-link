@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "dcc590da99469a6a4547264ac89edfb1d709d281",
+ "base_sha": "8608d64b02b758c2a52504837dba43d2d1b870e4",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:4a94be84-ac00-4a89-a5ec-ffcf0da17236",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:R1-1:dcc590da9946",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "9e6d0158127419c8311f14525618b532c18d0f2c10d8c0bd6942e18638ad44d9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1953429118/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 8608d64b02b758c2a52504837dba43d2d1b870e4..dcc590da99469a6a4547264ac89edfb1d709d281",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b2135a944b99e091a4fe337bfc93ae5a550142339786c14490b13ed8d5245b64",
+   "output_tail": " .../internal/winsys/winsys_windows_test.go         |  5 +-\n .../internal/winsys/winsysfake/fake_test.go        | 72 ++++++++++++++++++++++\n docs/decisions.md                                  |  2 +-\n docs/modules/installer/overview.md                 |  8 ++-\n docs/modules/installer/teardown.md                 |  8 +--\n docs/modules/installer/winsys.md                   |  6 +-\n .../user_local_appdata_cleanup_regression.md       | 17 +++++\n 12 files changed, 229 insertions(+), 33 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -rnF 'APPDATA%\\DeskLink' docs apps/installer test_cases | grep -vF 'LOCALAPPDATA'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1233f730686dcb1d59afa99e7188f06b49ce3c20665c134c7a23cd42becde8c5",
+   "output_tail": "docs/guides/windows-install.md:60:3. 不勾选\"保留我的数据\"时，同时删除 `C:\\ProgramData\\DeskLink` 与各用户的 `%APPDATA%\\DeskLink`；勾选时保留，完成页列出保留位置，重装后可以继续使用。\ndocs/modules/installer/overview.md:338:| KeepData 为假时删除       |                  | %APPDATA%\\DeskLink 与    |\ndocs/modules/installer/overview.md:340:| %APPDATA%\\DeskLink 与     |                  | 填写 KeptDataDirs        |\napps/installer/internal/teardown/teardown_test.go:376:\tassert.Contains(t, leftover.ManualAction, `%APPDATA%\\DeskLink`)\napps/installer/internal/teardown/leftover_test.go:270:\tassert.Contains(t, report.Leftovers[0].Item, `%APPDATA%\\DeskLink`)\napps/installer/internal/teardown/leftover_test.go:272:\tassert.Contains(t, report.Leftovers[0].ManualAction, `%APPDATA%\\DeskLink`)\napps/installer/internal/teardown/leftover_test.go:348:\tassert.Contains(t, keepMessage, `%APPDATA%\\DeskLink`)\ntest_cases/installer/unit/teardown_test_cases.md:31:| TDN-024 | P1 | 用户目录列表失败 | UserAppDataDirs 注入错误 | KeepData=false | 残留一条，ManualAction 含 %APPDATA%\\DeskLink；DataDir 被删除，用户目录保留 | 与预计一致 | Pass | TestRunReportsLeftoverWhenUserAppDataListFails |"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as t\nfor name in ['test_probe_doc_referenced_userdirs_test_exists','test_probe_build_user_appdata_dirs_tested_in_winsys_package']:\n    try:\n        getattr(t,name)(); print(name,'PASS')\n    except AssertionError as e:\n        print(name,'FAIL',e)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cc57039692f45466749d297e26222090aa8e9ae92447897753c4c8b46f958341",
+   "output_tail": "test_probe_doc_referenced_userdirs_test_exists FAIL winsys.md 引用的 userdirs_test.go 不存在\ntest_probe_build_user_appdata_dirs_tested_in_winsys_package FAIL winsys 包内无构建标签的测试未覆盖 BuildUserAppDataDirs"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/winsys.md",
+   "line": 224,
+   "description": "测试一节新增引用 `userdirs_test.go`，但仓库中没有这个文件。BuildUserAppDataDirs 的跨平台用例实际在 winsysfake/fake_test.go 中，文档与实现不一致。",
+   "evidence": "探测函数 test_probe_doc_referenced_userdirs_test_exists 失败：'winsys.md 引用的 userdirs_test.go 不存在'；ls apps/installer/internal/winsys/ 中没有 userdirs_test.go"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsysfake/fake_test.go",
+   "line": 383,
+   "description": "验收点要求在 winsys 包内无构建标签的 _test.go 中提供跨平台单元测试，实际放在 winsysfake 包的 fake_test.go。为了让外部包调用，BuildUserAppDataDirs 被导出，isExistingDirectory 与 system_windows.go 的 isExistingDir 重复实现一份。fake_test.go 文件头仍写'winsysfake 内存实现的单元测试'，与新增的 winsys 纯函数用例不符。允许修改的文件清单不含 winsys_test.go，这是方案自身的冲突，不影响正确性。",
+   "evidence": "探测函数 test_probe_build_user_appdata_dirs_tested_in_winsys_package 失败：winsys_test.go 中没有 BuildUserAppDataDirs；git diff 显示新增用例位于 winsysfake/fake_test.go:383-434"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/installer-flow.drawio",
+   "line": 92,
+   "description": "以下文档仍只写 %APPDATA%\\DeskLink，与改动后同时删除 Local 目录的行为不一致：卸载流程图（及同名 PNG）、用户指南 docs/guides/windows-install.md:42 与 :60、单元用例清单 test_cases/installer/unit/winsys_test_cases.md:26（WS-019 预计只有 Roaming 后缀）、teardown_test_cases.md:31（TDN-024）。这些文件不在本子任务允许修改的范围内，需要另开任务同步。",
+   "evidence": "grep -rnF 'APPDATA%\\DeskLink' docs apps/installer test_cases | grep -vF LOCALAPPDATA 命中 installer-flow.drawio:92、windows-install.md:42/60、teardown_test_cases.md:31；grep -rnF 'Roaming\\DeskLink' 命中 winsys_test_cases.md:26"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown_test.go",
+   "line": 439,
+   "description": "TestRunRemovesUserLocalAppDataWhenNotKeepingData 与 TestRunKeepsUserLocalAppDataWhenKeepingData 只依赖 fake 返回的目录列表，修复前同样能通过，不能复现原 bug。真正的复现依靠 BuildUserAppDataDirs 用例与文案用例。回归文档已如实说明这一点，属于测试设计局限。",
+   "evidence": "阅读 steps.go:371-404：修复前 runRemoveData 已删除 Info.UserAppDataDirs() 返回的全部目录；回归文档 user_local_appdata_cleanup_regression.md:5 自述'修复前也通过，作为保护用例'。在父提交上实跑新用例的命令被权限拒绝，未执行"
+  }
+ ],
+ "created_at": "2026-12-08T14:06:27Z"
+}
