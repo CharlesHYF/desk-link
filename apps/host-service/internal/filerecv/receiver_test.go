@@ -651,10 +651,15 @@ func TestFileOwnerCanBeAppliedToNewFile(t *testing.T) {
 	filePath := filepath.Join(directory, "a.txt")
 	require.NoError(t, os.WriteFile(filePath, []byte("x"), 0o644))
 
-	owner, err := getFileOwner(directory)
+	owner := getTestOwner(t, directory)
+	file, err := os.OpenFile(filePath, os.O_WRONLY, 0)
 	require.NoError(t, err)
 
-	assert.NoError(t, applyFileOwner(filePath, owner))
+	defer func() {
+		_ = file.Close()
+	}()
+
+	assert.NoError(t, applyFileOwner(file, owner))
 }
 
 func TestReceiveFileSavedPathStaysInsideReceiveDirectory(t *testing.T) {
@@ -683,11 +688,118 @@ func TestFindUniqueNameReportsPathCheckFailure(t *testing.T) {
 		t.Skip("Windows 上检查文件下的子路径返回的错误码不同")
 	}
 
-	blocker := filepath.Join(t.TempDir(), "blocker")
-	require.NoError(t, os.WriteFile(blocker, []byte("x"), 0o600))
+	directory := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(directory, "blocker"), []byte("x"), 0o600))
+	root, err := os.OpenRoot(directory)
+	require.NoError(t, err)
 
-	_, err := findUniqueName(blocker, "a.txt", false)
+	defer func() {
+		_ = root.Close()
+	}()
+
+	_, err = findUniqueName(root, "blocker/a.txt", false)
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, remoteapi.ErrUploadInvalid)
+}
+
+func TestReceiveFileRejectsSymlinkedSubdirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 创建符号链接需要特权，联接逃逸由 os.Root 同一机制拦截")
+	}
+
+	env := newReceiverEnv(t)
+	outsideDirectory := t.TempDir()
+	transferID := env.prepare(t, 2, 2)
+
+	_, err := env.receive(transferID, "sub/a.txt", "a", 1)
+	require.NoError(t, err)
+
+	subDirectory := filepath.Join(env.directory, "sub")
+	require.NoError(t, os.RemoveAll(subDirectory))
+	require.NoError(t, os.Symlink(outsideDirectory, subDirectory))
+
+	_, err = env.receive(transferID, "sub/b.txt", "b", 1)
+
+	require.Error(t, err)
+	requireDirectoryEmpty(t, outsideDirectory)
+}
+
+func TestReceiveFileRenamesPreexistingSymlinkedFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 创建符号链接需要特权")
+	}
+
+	env := newReceiverEnv(t)
+	outsideDirectory := t.TempDir()
+	transferID := env.prepare(t, 1, 1)
+	require.NoError(t, os.Symlink(outsideDirectory, filepath.Join(env.directory, "sub")))
+
+	savedPath, err := env.receive(transferID, "sub/a.txt", "x", 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(env.directory, "sub (1)", "a.txt"), savedPath)
+	requireDirectoryEmpty(t, outsideDirectory)
+}
+
+func TestReceiveFileRejectsStoredDirectoryNotAllowed(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 的位置校验依赖控制台用户")
+	}
+
+	env := newReceiverEnv(t)
+	transferID := env.prepare(t, 1, 1)
+	require.NoError(t, os.WriteFile(env.store.path, []byte(`{"receive_directory":"/usr"}`), 0o600))
+	env.receiver.policy = directoryPolicy{isPrivileged: true}
+
+	_, prepareErr := env.receiver.PrepareUpload(context.Background(), testSessionID, 1, 1)
+	_, receiveErr := env.receive(transferID, "a.txt", "x", 1)
+
+	assert.ErrorIs(t, prepareErr, remoteapi.ErrReceiveDirectoryNotSet)
+	assert.ErrorIs(t, receiveErr, remoteapi.ErrReceiveDirectoryNotSet)
+	assert.NoFileExists(t, "/usr/a.txt")
+	requireDirectoryEmpty(t, env.directory)
+}
+
+func TestReceiveFileKeepsWorkingWhenPrivilegedAndDirectoryIsUserOwned(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("需要在非 root 的类 Unix 账号下运行")
+	}
+
+	env := newReceiverEnv(t)
+	env.receiver.policy = directoryPolicy{isPrivileged: true}
+
+	savedPath, err := env.receive(env.prepare(t, 1, 1), "sub/a.txt", "x", 1)
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(env.directory, "sub", "a.txt"), savedPath)
+}
+
+func TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 不修改属主")
+	}
+
+	baseDirectory := t.TempDir()
+	rootDirectory := filepath.Join(baseDirectory, "root")
+	outsideFile := filepath.Join(baseDirectory, "outside.txt")
+	require.NoError(t, os.Mkdir(rootDirectory, 0o755))
+	require.NoError(t, os.WriteFile(outsideFile, []byte("x"), 0o644))
+
+	root, err := os.OpenRoot(rootDirectory)
+	require.NoError(t, err)
+
+	defer func() {
+		_ = root.Close()
+	}()
+
+	owner, err := getRootOwner(root)
+	require.NoError(t, err)
+	require.NoError(t, root.Mkdir("sub", 0o755))
+	require.NoError(t, root.Remove("sub"))
+	require.NoError(t, os.Link(outsideFile, filepath.Join(rootDirectory, "sub")))
+
+	err = applyDirectoryOwner(root, "sub", owner)
+
+	require.Error(t, err)
 }

@@ -41,6 +41,16 @@
 | FR-034 | P0 | Set 拒绝相对路径与文件路径 | - | 相对路径；已存在的普通文件路径 | `ErrDirectoryNotAbsolute` 且未写入记录；返回错误 | 与预计一致 | Pass | TestDirectoryStoreSetRejectsRelativePath、TestDirectoryStoreSetRejectsPathThatIsFile |
 | FR-035 | P0 | 记录原子替换不留临时文件 | 连续两次 Set | 数据目录列表 | 读取到第二次的值，数据目录里只有 receive-dir.json | 与预计一致 | Pass | TestDirectoryStoreSetReplacesRecordWithoutLeavingTemporaryFiles |
 | FR-036 | P1 | 记录文件损坏 | 记录内容不是 JSON | Get | 返回错误，不当作未设置 | 与预计一致 | Pass | TestDirectoryStoreGetReportsCorruptedRecord |
-| FR-037 | P1 | 只返回新建的目录并沿用父目录属主 | 临时目录 | 创建 a/b 两次；检查 a 的属主 | 第一次返回 a 与 a/b，第二次为空；a 的属主等于父目录属主 | 与预计一致 | Pass | TestCreateDirectoriesReturnsOnlyNewDirectories、TestCreateDirectoriesKeepsOwnerOfExistingParent |
+| FR-037 | P1 | 只返回新建的目录并沿用父目录属主（零值策略，非特权） | 临时目录 | 创建 a/b 两次；检查 a 的属主 | 第一次返回 a 与 a/b，第二次为空；a 的属主等于父目录属主 | 与预计一致 | Pass | TestCreateDirectoriesReturnsOnlyNewDirectories、TestCreateDirectoriesKeepsOwnerOfExistingParent |
 | FR-038 | P1 | 接收目录记录损坏时预检失败 | 记录文件内容不是 JSON | PrepareUpload | 返回错误且不是 `ErrReceiveDirectoryNotSet` | 与预计一致 | Pass | TestPrepareUploadReportsCorruptedDirectoryRecord |
-| FR-039 | P2 | 重名检查遇到文件系统错误 | 传入的目录路径实际是普通文件 | findUniqueName | 返回检查失败的错误，不当作 `ErrUploadInvalid` | 与预计一致 | Pass | TestFindUniqueNameReportsPathCheckFailure |
+| FR-039 | P2 | 重名检查遇到文件系统错误 | 接收目录内 blocker 是普通文件 | findUniqueName 探测 blocker/a.txt | 返回检查失败的错误，不当作 `ErrUploadInvalid` | 与预计一致 | Pass | TestFindUniqueNameReportsPathCheckFailure |
+| FR-040 | P0 | 路径包含判断（Windows 路径，大小写不敏感） | - | isPathWithin 用 C:\Users\bob 对比 Downloads 子目录（大小写不同）、自身、C:\Windows\System32、C:\Users\alice\x、C:\Users\bobby、上级 C:\Users、空父路径；以及大小写敏感时的 /home/bob | 子目录与自身为真，其余为假，bobby 不算在 bob 内 | 与预计一致 | Pass | TestIsPathWithinHandlesWindowsPaths |
+| FR-041 | P1 | 非特权打开接收目录 | 临时目录、不存在的目录、普通文件 | openReceiveRoot 零值策略 | 临时目录成功；不存在的目录与文件返回错误 | 与预计一致 | Pass | TestOpenReceiveRootAcceptsDirectoryWithoutPrivilege、TestOpenReceiveRootReportsMissingDirectoryAndFile |
+| FR-042 | P0 | 特权时 Set 拒绝 root 属主目录 | unix，策略 isPrivileged 为 true | Set("/usr")、Set("/") | 返回 `ErrDirectoryNotAllowed`，receive-dir.json 未创建 | 与预计一致 | Pass | TestDirectoryStoreSetRejectsRootOwnedDirectoryWhenPrivileged |
+| FR-043 | P0 | 特权时 Set 拒绝指向 root 属主目录的符号链接 | unix，临时目录下 link 指向 /usr | Set(link) | 返回 `ErrDirectoryNotAllowed`，记录文件未创建 | 与预计一致 | Pass | TestDirectoryStoreSetRejectsSymlinkToRootOwnedDirectoryWhenPrivileged |
+| FR-044 | P0 | 特权时不在 root 属主的祖先目录下新建目录 | unix，策略 isPrivileged 为 true | Set("/usr/desklink-policy-test/incoming") | 返回 `ErrDirectoryNotAllowed`，没有创建 /usr/desklink-policy-test | 与预计一致 | Pass | TestDirectoryStoreSetDoesNotCreateDirectoriesUnderRootOwnedAncestorWhenPrivileged |
+| FR-045 | P1 | 特权时用户属主目录可用 | unix，非 root 账号 | Set(临时目录下新路径)；预检并接收 sub/a.txt | 成功，保存路径正确 | 与预计一致 | Pass | TestDirectoryStoreSetAcceptsUserOwnedDirectoryWhenPrivileged、TestReceiveFileKeepsWorkingWhenPrivilegedAndDirectoryIsUserOwned |
+| FR-046 | P0 | 同批次后续文件遇到子目录被换成外部链接 | unix，批次 2 个文件 | 接收 sub/a.txt；把 sub 换成指向外部目录的符号链接；接收 sub/b.txt | 第二个返回错误，外部目录没有新文件也没有 .desklink-part | 与预计一致 | Pass | TestReceiveFileRejectsSymlinkedSubdirectory |
+| FR-047 | P1 | 接收目录里预先存在的符号链接文件夹按重名处理 | unix，接收目录下 sub 是指向外部目录的链接 | 接收 sub/a.txt | 保存到 `sub (1)/a.txt`，外部目录为空 | 与预计一致 | Pass | TestReceiveFileRenamesPreexistingSymlinkedFolder |
+| FR-048 | P0 | 记录的目录不允许写入时预检与接收失败 | unix，receive-dir.json 写入 /usr，策略 isPrivileged 为 true | PrepareUpload；用旧 transfer_id ReceiveFile | 都满足 `errors.Is(err, remoteapi.ErrReceiveDirectoryNotSet)`，/usr 下没有新文件 | 与预计一致 | Pass | TestReceiveFileRejectsStoredDirectoryNotAllowed |
+| FR-049 | P0 | 刚建的子目录名被换成指向接收目录外文件的硬链接时不修改外部属主 | unix，root.Mkdir("sub") 后删除并建硬链接 | applyDirectoryOwner(root, "sub", owner) | 返回错误，外部文件不受影响 | 与预计一致 | Pass | TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory |

@@ -72,6 +72,9 @@ apps/host-service/internal/filerecv/
   space_windows.go     Windows 磁盘剩余空间与磁盘写满错误识别
   owner_unix.go        unix 读取目录属主并修改新文件与新目录的属主
   owner_windows.go     Windows 不修改属主，依赖继承的 ACL
+  policy.go            ErrDirectoryNotAllowed、校验策略 directoryPolicy、路径包含判断与按目录句柄打开接收目录
+  policy_unix.go       unix 特权判定（euid 为 0）与目录属主不是 root 的校验
+  policy_windows.go    Windows 特权判定（LocalSystem）与真实路径位于控制台用户配置目录内的校验
 ```
 
 ## DirectoryStore
@@ -83,12 +86,13 @@ apps/host-service/internal/filerecv/
 | --- | --- | --- | --- |
 | `NewDirectoryStore(path)` | 记录文件路径 | `*DirectoryStore` | 文件在第一次 `Set` 时才创建 |
 | `Get()` | 无 | 目录与错误 | 从未设置返回空串且无错误；记录文件无法读取或内容损坏返回错误，不静默当作未设置 |
-| `Set(path)` | 接收目录 | 错误 | 要求绝对路径，否则返回 `ErrDirectoryNotAbsolute` |
+| `Set(path)` | 接收目录 | 错误 | 要求绝对路径，否则返回 `ErrDirectoryNotAbsolute`；服务以特权身份运行且目录不允许写入时返回包装 `ErrDirectoryNotAllowed` 的错误，且不写记录文件 |
 
 ### 业务流程
 1. `Set` 要求绝对路径并清理为规范形式。
-2. 目录不存在时逐级创建缺失的目录（权限 0755）；unix 上每个新目录的属主改为最近一个已存在父目录的属主。路径已存在但不是目录时返回错误。
-3. 把记录写入数据目录下的临时文件，再重命名为 `receive-dir.json`，崩溃时不会留下半个记录。
+2. 目录不存在时先按"安全边界"校验最近一个已存在的祖先目录，再经该祖先的目录句柄逐级创建缺失的目录（权限 0755）；unix 上每个新目录的属主改为该祖先的属主。路径已存在但不是目录时返回错误。
+3. 用目录句柄校验最终的接收目录，不允许时返回 `ErrDirectoryNotAllowed`，不写记录。
+4. 把记录写入数据目录下的临时文件，再重命名为 `receive-dir.json`，崩溃时不会留下半个记录。
 
 ## 预检 PrepareUpload
 ### 功能描述
@@ -111,6 +115,7 @@ PrepareUpload
   +-- fileCount 为 0 或大于 1000 ---------------> ErrUploadInvalid
   +-- 接收目录未设置 ---------------------------> ErrReceiveDirectoryNotSet
   +-- 接收目录被删除 --> 重新创建
+  +-- 接收目录不允许由服务写入 -----------------> ErrReceiveDirectoryNotSet，文案说明接收目录不可用
   +-- 剩余空间 < totalBytes --------------------> ErrInsufficientSpace，信息含需要与可用字节
   +-- 生成 transfer_id，会话与当前不同时先丢弃旧会话的全部批次，再登记新批次
 ```
@@ -119,7 +124,7 @@ PrepareUpload
 | 错误 | 触发条件 | Connect 错误码 |
 | --- | --- | --- |
 | `ErrUploadInvalid` | 文件数为 0 或超过 1000 | `InvalidArgument` |
-| `ErrReceiveDirectoryNotSet` | 没有设置过接收目录 | `FailedPrecondition` |
+| `ErrReceiveDirectoryNotSet` | 没有设置过接收目录，或记录的目录不允许由服务写入（旧版本写入的非法目录、目录事后被替换） | `FailedPrecondition` |
 | `ErrInsufficientSpace` | 剩余空间小于 `totalBytes` | `ResourceExhausted` |
 | 其他错误 | 读取记录、创建目录或查询磁盘失败 | `Internal` |
 
@@ -155,19 +160,19 @@ PrepareUpload
 ```ascii
 ReceiveFile
   |
-  +-- 校验路径、读取接收目录、登记批次占用 ---> 失败直接返回，不创建任何文件
-  +-- 创建缺失的子目录（记录新建目录）
-  +-- 创建 <目标名>.desklink-part
+  +-- 校验路径、打开并校验接收目录、登记批次占用 ---> 失败直接返回，不创建任何文件
+  +-- 经接收目录的 os.Root 逐级 Mkdir 缺失的子目录（记录新建目录）
+  +-- 经 os.Root 创建 <目标名>.desklink-part（O_EXCL）
   +-- 循环读取分块 --- ctx 已取消 / 读流出错 / 超过 size_bytes / 写盘失败 --+
   +-- 读到 io.EOF，核对实收字节 == size_bytes                             |
-  +-- 重命名为目标名，返回保存路径                                         |
+  +-- 经 os.Root 重命名为目标名，返回保存路径                                         |
                                                                            v
                                    删除 .desklink-part，倒序删除本次新建的空目录
 ```
 
 - ctx 取消、读流出错、校验失败、写盘失败都走清理分支，接收目录里不留 `.desklink-part`，也不留本次新建的空目录；同一批次已成功的文件保留。
 - 写盘失败的错误是 `ENOSPC` 或配额用尽（unix），或 `ERROR_DISK_FULL`（Windows）时映射为 `ErrInsufficientSpace`，同时保留原始错误供 `errors.Is` 判断。
-- unix 上新建的文件与目录属主改为接收目录属主（服务以 root 运行，文件要归用户所有）；文件系统不支持属主或当前账号无权修改时保持原属主，不视为失败。Windows 依赖接收目录继承的 ACL。
+- unix 上新建的文件（已打开文件的 fchown）与目录（以 `O_DIRECTORY|O_NOFOLLOW` 打开后 fchown）属主改为接收目录属主（服务以 root 运行，文件要归用户所有）；文件系统不支持属主或当前账号无权修改时保持原属主，不视为失败。Windows 不修改属主，新文件沿用接收目录继承的 ACL，安全性由"安全边界"的位置校验保证，不再单靠继承的 ACL。
 - 阻塞在读取下一个分块时的取消由 Connect 流的 ctx 保证，接收器在每个分块之间检查 ctx。
 
 ### 返回
@@ -178,9 +183,26 @@ ReceiveFile
 | --- | --- | --- |
 | `ErrTransferNotFound` | `transfer_id` 不存在、已过期或不属于该会话 | `NotFound` |
 | `ErrUploadInvalid` | 路径非法、数量或累计字节超出声明、实收与 `size_bytes` 不符、同批次并发上传 | `InvalidArgument` |
-| `ErrReceiveDirectoryNotSet` | 接收目录记录为空 | `FailedPrecondition` |
+| `ErrReceiveDirectoryNotSet` | 接收目录记录为空，或记录的目录不允许由服务写入 | `FailedPrecondition` |
 | `ErrInsufficientSpace` | 写盘时磁盘空间用尽 | `ResourceExhausted` |
-| 其他错误 | 创建目录、写文件、重命名失败 | `Internal` |
+| 其他错误 | 创建目录、写文件、重命名失败，以及子目录被换成指向接收目录之外的链接 | `Internal` |
+
+## 安全边界
+接收目录由普通用户进程经本地接口登记，却由以 root 或 LocalSystem 运行的服务写入，所以服务必须自己确认目录可写且写入不会逃出该目录。
+
+| 威胁 | 做法 |
+| --- | --- |
+| Windows 标准用户读到 `local-api.json` 令牌，把接收目录设为 `C:\Windows\System32` 等目录，由 SYSTEM 写入 | 特权（LocalSystem）运行时，真实路径必须位于当前控制台会话用户的配置目录内，否则返回 `ErrDirectoryNotAllowed` |
+| macOS 上用户把接收目录内的子目录换成指向任意位置的符号链接，root 随后跟随链接写文件 | 接收目录内的所有写操作经 `os.Root`（`Mkdir`、`OpenFile`、`Rename`、`Remove`、`Lstat`），指向接收目录之外的链接被拒绝 |
+| 校验通过后目录被替换 | 校验的是已打开的目录句柄，不是路径字符串；每次 `PrepareUpload` 与 `ReceiveFile` 都重新打开并校验 |
+
+1. 特权判定：unix 为 `os.Geteuid() == 0`；Windows 为进程令牌用户是 LocalSystem（读取失败按特权处理）。非特权运行（开发、CI、测试）时写入受操作系统按当前账号限制，跳过属主与位置校验，`os.Root` 写入仍然生效。
+2. unix 校验：特权时对 `os.OpenRoot(接收目录)` 的 `root.Stat(".")` 要求属主 uid 不为 0。`Set` 在创建缺失目录前对最近一个已存在的祖先目录做同样校验，不在 root 属主的目录下替用户新建目录。
+3. Windows 校验：特权时用 `CreateFile(FILE_FLAG_BACKUP_SEMANTICS)` 与 `GetFinalPathNameByHandle` 取得解析联接与符号链接后的真实路径，用 `os.SameFile` 确认它与 `root.Stat(".")` 是同一目录，再要求真实路径位于控制台会话用户的配置目录内（`WTSGetActiveConsoleSessionId`、`WTSQueryUserToken`、`GetUserProfileDirectory`，大小写不敏感，路径包含判断见 `isPathWithin`）。取不到控制台用户时返回 `ErrDirectoryNotAllowed`。这样同时拒绝 `%SystemRoot%`、`%ProgramFiles%`、`%ProgramData%` 与其他用户的配置目录。
+4. 属主修改不用 `root.Chown`（unix 上有竞争）：文件用已打开文件的 `file.Chown`；目录先经 `root.OpenFile(O_RDONLY|O_DIRECTORY|O_NOFOLLOW)` 打开再 `file.Chown`，不用 `root.Lchown`，因为刚建的目录名可能在 `Mkdir` 与修改属主之间被换成指向外部 root 属主文件的硬链接（`os.Root` 不拦截硬链接），`O_DIRECTORY` 会让这种名称打开失败。
+5. 子目录逐级 `root.Mkdir`，已存在时用 `root.Stat` 确认它在接收目录内解析为目录；批次内文件夹名只解析一次，同批次后续文件会复用该名称，所以目录被换成外部链接后写入会被 `os.Root` 拒绝，不会写出接收目录。
+
+已知限制：本地接口的鉴权方式与安装器的 `local-api.json` 访问控制不在本模块范围；Windows 位置校验依赖控制台会话，没有用户登录控制台时所有目录都不允许，上传返回 `FailedPrecondition`。
 
 ## 注入与测试
 `NewReceiver(source, Options)` 的 `Options` 可注入时钟 `Now`、空闲时间 `IdleTimeout`、磁盘空间查询 `GetFreeBytes` 与日志 `Logger`，零值取默认。测试代码在 `apps/host-service/internal/filerecv/*_test.go`，用例清单见 `test_cases/host-service/unit/file_receive_test_cases.md`。压测由 daemon 接线任务统一提供，见 `test_cases/stress/`。
