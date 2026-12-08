@@ -380,7 +380,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 ## 设置页数据接入
 ### 设置服务
-设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isOpenWindowAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`isPrivacyAutoOn`、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
+设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isOpenWindowAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
 
 `store/modules/settings.ts`：
 | 动作 | 行为 |
@@ -393,8 +393,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | 分区 | 内容 |
 | --- | --- |
 | 通用 | 开机时打开 DeskLink 窗口（默认关）；关闭窗口时（最小化到菜单栏或托盘 / 退出，标签随系统）；本机设备名（只读，来自本机状态 `hostname`）；外观（沿用主题逻辑）；语言（只有简体中文）。"启动时最小化到菜单栏"与 English 选项已作废并删除 |
-| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；被控时自动开启防窥（与防窥分区共用 `isPrivacyAutoOn`）；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
-| 防窥 | 被控时自动开启防窥绑定 `isPrivacyAutoOn`；屏幕提示文字仍为界面本地值 |
+| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
 | 诊断 | 内容固定，没有勾选项；说明"导出的压缩包只保存在本机，不会自动上传"；导出中显示不确定进度，成功显示返回的 `filePath` 并 `toast.success`，用户取消不提示，失败 `toast.error(错误原文)` |
 
 ## 被控提示条页面

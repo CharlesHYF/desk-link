@@ -1,6 +1,6 @@
 // 桌面设置 Wails 服务的单元测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package settings
 
@@ -44,14 +44,12 @@ func TestSettingsServiceGetAndSave(t *testing.T) {
 		IsOpenWindowAtLogin: true,
 		IsCloseToTray:       false,
 		Language:            "zh-CN",
-		IsPrivacyAutoOn:     true,
 		FileReceiveDir:      receiveDir,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, SettingsResponse{
 		IsOpenWindowAtLogin: true,
 		Language:            "zh-CN",
-		IsPrivacyAutoOn:     true,
 		FileReceiveDir:      receiveDir,
 	}, saved)
 	assert.FileExists(t, path)

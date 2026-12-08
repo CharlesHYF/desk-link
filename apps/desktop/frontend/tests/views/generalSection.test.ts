@@ -1,7 +1,7 @@
 /**
  * 设置页通用设置区的单元测试：设置读取与保存、失败回滚、关闭窗口行为、本机设备名与语言选项
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,7 +37,6 @@ const STORED_SETTINGS: SettingsRespVO = {
 	isOpenWindowAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
-	isPrivacyAutoOn: false,
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
 };
 

@@ -1,6 +1,6 @@
 // 桌面端设置的读取、校验与原子保存，保存成功后通知变更订阅方
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package settings 保存桌面应用的用户设置，并提供给界面与 Go 侧读取。
 package settings
@@ -50,7 +50,6 @@ type Settings struct {
 	IsOpenWindowAtLogin bool   `json:"isOpenWindowAtLogin"`
 	IsCloseToTray       bool   `json:"isCloseToTray"`
 	Language            string `json:"language"`
-	IsPrivacyAutoOn     bool   `json:"isPrivacyAutoOn"`
 	FileReceiveDir      string `json:"fileReceiveDir"`
 }
 
@@ -180,7 +179,6 @@ func (store *Store) GetDefaults() Settings {
 		IsOpenWindowAtLogin: false,
 		IsCloseToTray:       true,
 		Language:            SupportedLanguage,
-		IsPrivacyAutoOn:     false,
 		FileReceiveDir:      store.defaultFileReceiveDir,
 	}
 }

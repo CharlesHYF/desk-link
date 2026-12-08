@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { CONNECT_STAGE_DELAY_MS, CONNECT_STAGES, INSTALL_TICK_MS } from "@/constants";
 import { normalizeFingerprint } from "@/utils/fingerprint";
@@ -2164,7 +2164,6 @@ const mockSettings: SettingsRespVO = {
 	isOpenWindowAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
-	isPrivacyAutoOn: false,
 	fileReceiveDir: "~/Downloads/DeskLink",
 };
 
