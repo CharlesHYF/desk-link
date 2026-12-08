@@ -27,16 +27,16 @@ apps/installer/
 ### 入参要求
 | 参数 | 模式 | 说明 |
 | --- | --- | --- |
-| 无 | 安装 | 加载 `/#/installer` |
+| 无 | 安装 | 加载 `/#/installer`；自身文件名为 `uninstall.exe`(不区分大小写)时改为卸载，用于直接双击安装目录内的卸载程序 |
 | `--silent` | 静默覆盖安装 | 不创建窗口，由自动更新启动；见下文"静默覆盖模式" |
 | `--uninstall` | 卸载 | 加载 `/#/uninstaller`，由开始菜单与"应用和功能"的卸载命令传入 |
 | `--uninstall --from-temp` | 临时副本卸载 | 内部参数，表示当前进程已是复制到临时目录的副本 |
 
-其他参数、单独的 `--from-temp`、`--silent` 与卸载参数同时出现，都报错，退出码 2。参数解析与模式判定是纯函数 `parseLaunchMode`。
+其他参数、单独的 `--from-temp`、`--silent` 与卸载参数同时出现，都报错，退出码 2；自身文件名为 `uninstall.exe` 时 `--silent` 同样报错。参数解析与模式判定是纯函数 `parseLaunchMode(args, isUninstallerExe)`，`isUninstallerExe` 由 `layout.IsUninstallerExe(os.Executable())` 按自身文件名得出。
 
 ### 业务流程
 ```text
-解析参数 --> 创建日志 --> 未提权? --是--> RelaunchElevated(同参数) --> 退出
+解析参数(含自身文件名) --> 创建日志 --> 未提权? --是--> RelaunchElevated(同参数) --> 退出
                               |                 |
                               否                用户拒绝 UAC: 记日志，退出码 1
                               v
@@ -119,7 +119,7 @@ apps/installer/
 | ErrSystemUnavailable | `winsys.NewSystem` 失败（非 Windows） | Install 与 Uninstall 推送 Reason 为"仅支持 Windows"的失败事件 |
 
 ## 测试
-单元测试与源码同目录：`cmd/desklink-setup/main_test.go` 覆盖参数解析、日志文件名、页面地址与提权判断，`internal/app/service_test.go` 用 `winsysfake` 与假组件包覆盖服务，用例见 `test_cases/installer/unit/app_test_cases.md`。窗口创建与提权依赖 Wails 运行时和 Windows，验收方式是 `GOOS=windows go build ./apps/installer/cmd/desklink-setup` 与 CI 构建矩阵。
+单元测试与源码同目录：`cmd/desklink-setup/main_test.go` 覆盖参数解析(含 uninstall.exe 双击进入卸载模式)、日志文件名、页面地址与提权判断，`internal/app/service_test.go` 用 `winsysfake` 与假组件包覆盖服务，用例见 `test_cases/installer/unit/app_test_cases.md`。窗口创建与提权依赖 Wails 运行时和 Windows，验收方式是 `GOOS=windows go build ./apps/installer/cmd/desklink-setup` 与 CI 构建矩阵。
 
 ## 安装布局、进度与离线组件包
 安装器的纯 Go 基础包，不依赖 Windows API，已有单元测试；安装与卸载流程、系统调用层与界面接入后复用它们。
