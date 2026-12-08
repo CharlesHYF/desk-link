@@ -272,7 +272,19 @@
 **影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
 **放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。
 
-## 34. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
+## 34. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
+**选择**：
+- 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
+- 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
+- 连接记录与局域网开关放在独立接口 `ConnectionRecordDataSource`，不并入 `ConnectCodeDataSource`，原因是后者的假实现分散在既有测试里，加必需方法会让这些测试编译失败；`ConnectCodeInfo.isLanConnectAllowed` 为可选字段，缺省按允许处理。
+- `DeskSnapshot.connectionRecords` 与旧 `ConnectionRecord` 类型作废并删除，连接记录由 `recordsState` 按筛选读取；被控设置里的"同账号设备连接时"单选没有后台实现，随连接记录卡片一并移出。
+- 被控会话事件由提示条页面自己订阅（`startActiveSessionWatch`），不加进 `loadDeskData` 的全局订阅，主窗口横幅继续依赖本机状态轮询。
+**理由**：提示条是独立窗口，只有它需要事件的低延迟；全局订阅会让所有既有的假数据源都必须实现新事件。
+**代价**：开关重新挂载会丢失键盘焦点；连接码页"最近连接"只列出对端为 IP 的记录，设备名对端不能填入 IP 输入框；protojson 省略默认值，`isLanConnectAllowed` 缺省被解析为 false，旧服务不返回该字段时界面显示为关闭。
+**影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
+**放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
+
+## 35. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
 **选择**：
 - 新包 `apps/desktop/internal/presence` 的逻辑全部依赖接口（会话源、会话结束、设置源、提示条窗口工厂、托盘显示层、主窗口、登录项注册器），Wails 适配器放在各自文件末尾，`main.go` 只负责装配；测试用假实现覆盖全部验收点。
 - 提示条按会话编号去重：同编号重复事件不重复创建，编号变化（没有先收到无会话事件）时关闭旧窗口再创建新窗口。拒绝关闭靠每个窗口各自的"允许关闭"标志：会话结束时先置位再调用关闭，窗口关闭事件上的判断不加锁，避免主线程等待关闭事件与持锁的会话处理互相等待。
@@ -288,15 +300,3 @@
 **代价**：提示条位置重启后丢失；登录后即使不显示主窗口也有一个短暂的进程启动；关闭判断依赖 Wails 窗口关闭事件，窗口被系统强制终止时不经过它；Windows 登录项写入使用的依赖在 `go.mod` 里仍标记为间接依赖。
 **影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
 **放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。
-
-## 34. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
-**选择**：
-- 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
-- 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
-- 连接记录与局域网开关放在独立接口 `ConnectionRecordDataSource`，不并入 `ConnectCodeDataSource`，原因是后者的假实现分散在既有测试里，加必需方法会让这些测试编译失败；`ConnectCodeInfo.isLanConnectAllowed` 为可选字段，缺省按允许处理。
-- `DeskSnapshot.connectionRecords` 与旧 `ConnectionRecord` 类型作废并删除，连接记录由 `recordsState` 按筛选读取；被控设置里的"同账号设备连接时"单选没有后台实现，随连接记录卡片一并移出。
-- 被控会话事件由提示条页面自己订阅（`startActiveSessionWatch`），不加进 `loadDeskData` 的全局订阅，主窗口横幅继续依赖本机状态轮询。
-**理由**：提示条是独立窗口，只有它需要事件的低延迟；全局订阅会让所有既有的假数据源都必须实现新事件。
-**代价**：开关重新挂载会丢失键盘焦点；连接码页"最近连接"只列出对端为 IP 的记录，设备名对端不能填入 IP 输入框；protojson 省略默认值，`isLanConnectAllowed` 缺省被解析为 false，旧服务不返回该字段时界面显示为关闭。
-**影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
-**放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
