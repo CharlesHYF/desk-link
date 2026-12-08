@@ -1,6 +1,6 @@
 // 服务默认运行配置解析的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -41,6 +41,7 @@ func TestDefaultOptionsUsesEnvironmentOverrides(t *testing.T) {
 	assert.Equal(t, filepath.Join(dataDir, "sunshine"), options.SunshineConfigDir)
 	assert.Equal(t, filepath.Join(dataDir, "connections.json"), options.ConnectionStatePath)
 	assert.Equal(t, filepath.Join(dataDir, "connection-records.json"), getConnectionRecordsPath(options))
+	assert.Equal(t, filepath.Join(dataDir, "receive-dir.json"), getReceiveDirectoryPath(options))
 }
 
 func TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment(t *testing.T) {

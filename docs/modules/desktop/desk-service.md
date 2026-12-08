@@ -4,7 +4,7 @@
 > 所属应用：apps/desktop
 > 关联表：无
 > 关联服务：本机 desk-link 服务的 `LocalService` 与 `ConnectionService`（见 `docs/modules/proto/local-api.md`、`docs/modules/proto/connection-api.md`）
-> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对、3.14 设置与诊断（诊断包导出）、3.7 被控会话提示（被控会话订阅）
+> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对、3.14 设置与诊断（诊断包导出）、3.7 被控会话提示（被控会话订阅）、3.8 剪贴板与文件传输
 
 ## 当前状态
 Go 侧已实现并注册到 `cmd/desklink/main.go`，界面数据层已按本文的方法名、事件名与 JSON 字段名接入（`apps/desktop/frontend/src/services/modules/desk.ts`）。这三项是调用契约，不得改名。
@@ -23,6 +23,9 @@ apps/desktop/internal/deskservice/connect.go    异步连接、画质计划、�
 apps/desktop/internal/deskservice/session_watch.go  被控会话订阅、desk:active-session 事件、Go 侧监听方
 apps/desktop/internal/deskservice/diagnostics.go    导出诊断包：保存对话框、合并本机服务诊断包与桌面端日志
 apps/desktop/internal/deskservice/datadir.go    GetDataDir（desklink-connect 共用）
+apps/desktop/internal/deskservice/clipboard.go  剪贴板同步开关、状态与 Agent 装配，见 clipboard.md
+apps/desktop/internal/deskservice/transfer.go   文件选择、发送、取消与拖放，见 file-transfer.md
+apps/desktop/internal/deskservice/receivedir.go 接收目录读取、选择与默认目录
 ```
 
 ## 总览
@@ -141,6 +144,12 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
 | `desk:connect-finished` | `ConnectFinishedEvent{deviceId, deviceName, isSuccess, stage, reason, message}` | 连接成功或失败各推送一次，成功时 stage 为 `streaming`、reason 与 message 为空；message 直接使用 `ConnectError.Message` |
 | `desk:session-ended` | `SessionEndedEvent{deviceId, errorMessage}` | Moonlight 退出或会话被结束时推送，正常结束 errorMessage 为空 |
 | `desk:active-session` | `ActiveSessionState{hasActiveSession, clientName, sessionId}` | 本机被控会话开始、结束、替换时推送，没有会话时 clientName 与 sessionId 为空；本机服务不可用按无会话处理，详见被控会话订阅一节 |
+| `desk:clipboard-state` | `ClipboardStateEvent{isEnabled, isSessionActive, isSupported}` | 同步开关或会话状态变化时推送 |
+| `desk:clipboard-synced` | `ClipboardSyncedEvent{direction, contentType, sizeBytes}` | 一次同步完成，direction 取 `incoming`、`outgoing`，contentType 取 `text`、`image` |
+| `desk:clipboard-skipped` | `ClipboardSkippedEvent{contentType, sizeBytes, message}` | 内容超过大小上限未同步，message 为 `剪贴板内容过大，未同步` |
+| `desk:transfer-started` | `TransferStartedEvent{transferId, deviceId, files:[{fileId, name, relativePath, sizeBytes}]}` | 一批文件通过预检后推送；预检被拒绝时用 `local-N` 作 transferId 也推送一次 |
+| `desk:transfer-progress` | `TransferProgressEvent{transferId, fileId, sentBytes, sizeBytes, bytesPerSecond, remainingSeconds, status, message}` | 同一文件 250 ms 内最多一次，状态变化立即推送；status 取 `running`、`done`、`failed`、`cancelled`，remainingSeconds 为 -1 表示无法估算 |
+| `desk:transfer-finished` | `TransferFinishedEvent{transferId, status, message, fileCount, failedCount}` | 整批结束推送一次，status 取 `done`、`cancelled`、`failed`、`rejected`；会话结束中断时 message 为 `会话已结束，传输中断` |
 
 reason 取值：`peer-offline`、`remote-control-disabled`、`account-mismatch`、`peer-busy`、`peer-permission-missing`、`pairing-timeout`、`pairing-failed`、`moonlight-launch-failed`、`cancelled`、`unknown`。
 
@@ -161,6 +170,14 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 | ExportDiagnostics | 无 | DiagnosticsExportResponse{filePath, isCancelled} | 导出诊断包，用户在保存对话框取消时 isCancelled 为 true、filePath 为空；详见导出诊断包一节 |
+| GetClipboardState | 无 | ClipboardStateResponse{isEnabled, isSessionActive, isSupported} | 剪贴板同步状态，当前系统不支持时三项都为 false |
+| SetClipboardSyncEnabled | isEnabled: bool | 无 | 设置同步开关，只保存在进程内存，默认开启；当前系统不支持时返回错误 |
+| PickFilesToSend | isDirectory: bool | string[] | 弹出系统对话框选择多个文件，isDirectory 为 true 时选择文件夹；用户取消返回空数组（Windows 取消时 Wails 返回错误文案 `cancelled by user`，同样按取消处理）|
+| SendFiles | deviceId: string, paths: string[] | string（transferId） | 扫描并向对端预检后返回 transferId，上传在后台进行；没有文件、超过 1000 个文件、已有批次进行中时返回错误 |
+| CancelTransfer | transferId: string | 无 | 取消整批，批次已结束或不存在时返回 nil |
+| GetReceiveDirectory | 无 | string | 本机文件接收目录，未设置时为空字符串 |
+| PickReceiveDirectory | 无 | string | 弹出系统对话框选择文件夹并保存，返回新目录；用户取消时不修改并返回当前目录（Windows 取消错误同样按取消处理）|
+| HandleFilesDropped | paths: string[] | 无 | 主窗口收到拖放事件时由 `main.go` 调用，有活动连接时发送给该设备，没有时忽略；发送失败推送 `rejected` 的 `desk:transfer-finished`，界面一般不直接调用 |
 
 ### ConnectDevice 业务流程
 ```ascii
@@ -203,6 +220,11 @@ connector.Connect(deviceId, deviceName, WithQuality)
 | 没有登录链接 | 还没有登录链接，请先点击登录 Tailscale |
 | 已有连接或会话 | 已有连接正在进行 |
 | 设备 ID 为空 | 设备 ID 不能为空 |
+| 发送文件超过 1000 个 | 单次最多发送 1000 个文件，请分批发送 |
+| 发送时没有文件 | 没有可发送的文件 |
+| 已有批次传输中 | 正在传输文件，请等待完成或取消后再发送 |
+| 对端磁盘空间不足 | 对方磁盘剩余空间不足，已取消发送 |
+| 没有注入选择对话框 | 没有可用的文件选择对话框 |
 | 连接失败 | 使用 `connector.BuildFailureMessage` 生成的文案，不重复定义 |
 | 创建 Moonlight 启动器失败（找不到 Moonlight） | 按 `moonlight-launch-failed` 推送结束事件，文案同连接失败 |
 | 导出诊断包时本机服务未运行（发现文件不存在或重试后仍连不上） | 本机服务未运行，无法导出诊断包 |
@@ -290,11 +312,18 @@ LocalService.ExportDiagnostics (带重试规则)
 
 `cmd/desklink/main.go` 用同一个目录调用 `logging.OpenLogger`，写入按大小轮转的 `desklink.log`（备份 `desklink.log.1..3`），桌面日志同时写 stderr 与该文件，文件打不开时只写 stderr。
 
+## 剪贴板与文件传输
+`Options.ClipboardAccess` 非空时，`ServiceStartup` 在后台运行剪贴板 Agent（见 `clipboard.md`）；为空表示不支持，`GetClipboardState` 返回全 false。Agent 每次重连本地流前重新读取发现文件。文件发送的预检复用 `callWithRetry`，上传流使用缓存客户端（见 `file-transfer.md`）。
+
+`Clients.Transfer` 是 `LocalTransferService` 客户端，默认实现使用共享的明文 HTTP/2 客户端（`localapi.NewH2CHTTPClient`）；为空时传输相关调用返回 `本机服务未提供文件传输接口`。
+
+启动时节点状态流收到第一条消息（服务可用）后，若接收目录为空，先创建再设置默认的 系统下载文件夹下 `DeskLink`（两个系统都取主目录下 `Downloads`）。Moonlight 退出或会话结束时，`runConnect` 在推送 `desk:session-ended` 之前中断进行中的传输，结束文案 `会话已结束，传输中断`。`ServiceShutdown` 取消进行中的传输并等待其退出。
+
 ## 登录链接处理
 节点状态监视收到每条非空 authUrl 时都记录为最近链接。`StartLogin` 在调用 Login 之前先置位，所以 Login 返回前或返回后收到的第一个非空 authUrl 都会触发一次浏览器打开；Login 失败时撤销置位。打开浏览器失败只记录日志，界面仍能通过 `OpenLoginPage` 重试。
 
 ## 可注入依赖
-`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、画质服务（`Quality`）、重连等待、日志与系统名都可注入。`LocalClient` 与 `NodeStateStream` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
+`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、画质服务（`Quality`）、重连等待、日志、系统名、剪贴板读写、剪贴板时钟、文件选择对话框与用户主目录获取都可注入。`LocalClient`、`NodeStateStream` 与 `TransferClient` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
 
 诊断导出与会话订阅新增的注入项不进 `Options`，经包级函数配置（状态按服务实例保存在包内登记表中）：
 | 入口 | 说明 |
@@ -302,7 +331,7 @@ LocalService.ExportDiagnostics (带重试规则)
 | `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)`） |
 | `StartSessionWatch(service)` | 开始订阅被控会话，返回停止函数 |
 
-`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 36 条。
+`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 54 条。
 
 ## 异常与边界
 | 情况 | 行为 |

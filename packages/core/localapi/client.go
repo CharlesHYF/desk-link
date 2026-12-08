@@ -1,6 +1,6 @@
 // 本地接口的 ConnectRPC 客户端，自动携带访问令牌
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package localapi
 
@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/packages/core/transferlimit"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
 
@@ -42,6 +43,33 @@ func NewConnectionClient(httpClient *http.Client, discovery Discovery) desklinkv
 		"http://"+discovery.Address,
 		connect.WithInterceptors(&tokenInterceptor{token: discovery.Token}),
 	)
+}
+
+// NewTransferClient 按发现信息创建 LocalTransferService 客户端，httpClient 为 nil 时使用 http.DefaultClient。
+// 双向流 SyncClipboard 需要 HTTP/2，调用方应传入 NewH2CHTTPClient 的结果。
+func NewTransferClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.LocalTransferServiceClient {
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+
+	return desklinkv1connect.NewLocalTransferServiceClient(
+		httpClient,
+		"http://"+discovery.Address,
+		connect.WithInterceptors(&tokenInterceptor{token: discovery.Token}),
+		connect.WithReadMaxBytes(transferlimit.ClipboardReadMaxBytes),
+	)
+}
+
+// NewH2CHTTPClient 创建只使用明文 HTTP/2 的 HTTP 客户端，用于本地接口的双向流调用。
+func NewH2CHTTPClient() *http.Client {
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+
+	return &http.Client{
+		Transport: &http.Transport{
+			Protocols: protocols,
+		},
+	}
 }
 
 func (interceptor *tokenInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {

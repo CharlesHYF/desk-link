@@ -112,7 +112,7 @@
 **影响**：列表里可能出现不能被控制的对端，点连接时由 `ConnectDevice` 返回 `peer-offline` 等失败原因；host-service 后续在 `PeerLink` 增加这些字段（只增不改）后，界面再过滤并显示状态。
 
 ## 22. 范围外字段继续使用模拟数据（2026-12-07）
-**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接；连接记录、文件传输、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
+**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接；连接记录、文件传输（部分作废，见决定 34 至 37，文件传输改为接入真实接口）、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
 **理由**：这些字段在后台没有对应接口，各有独立任务；接口缺失时清空字段会让页面退化为空白，保留模拟值至少不破坏界面结构。
 **影响**：Wails 窗口内可能显示与真实状态不符的连接码与局域网 IP，缺口清单见 `docs/modules/desktop/overview.md` 的"已知缺口"；对应接口接入时逐项替换，不再回退到模拟数据。
 
@@ -253,7 +253,101 @@
 **理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
 **代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。
 
-## 34. 主机安全与连接记录实现取舍（T1，2026-12-08）
+## 34. 剪贴板与文件传输接口只加不改（2026-12-07）
+**决定**：`desklink.v1` 向后兼容，只加不改。`FileService` 新增 `PrepareUpload`，`FileInfo` 追加 `transfer_id = 3`，原有字段编号与语义不变；本机侧新增 `local_transfer.proto`，`LocalService` 与 `ClipboardService` 不动。
+**理由**：旧版控制端与被控端会在同一 tailnet 内共存，改字段编号或语义会让旧版对端解析出错；新增 rpc 与字段，旧版调用 `PrepareUpload` 只会得到 `Unimplemented`。
+**影响**：`FileInfo.transfer_id` 对 `Upload` 必填、对 `Download` 不使用；旧版控制端不带 `transfer_id` 的 `Upload` 由被控端返回 `InvalidArgument`；`transfer_id` 非空但不存在、已过期或不属于当前会话返回 `NotFound`（与决定 35、36 一致）。
+
+## 35. 文件上传先预检再传输（2026-12-07）
+**决定**：控制端发送一批文件前先调用 `PrepareUpload`（本机侧为 `PrepareFileUpload`），被控端校验文件数量与磁盘剩余空间后返回 `transfer_id`，每个文件的 `Upload` 首条消息都带该标识。
+**理由**：大文件传到一半才发现磁盘不足或没有接收目录，浪费时间且留下残缺文件；预检把这类失败提前到传输之前，并把一批文件绑定到同一个会话与有效期。
+**影响**：被控端需要保存 `transfer_id` 到会话与有效期的对应关系，过期、不存在或不属于当前会话一律返回 `NotFound`；预检通过不保证传输期间磁盘空间不被其他程序占用，写入失败仍会返回错误。
+
+## 36. 传输错误码约定（2026-12-07）
+**决定**：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；接收方磁盘剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；被控端未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`；本地接口找不到与 `device_id` 的会话返回 `FailedPrecondition`；对端返回 `Unauthenticated` 或 `PermissionDenied`（会话结束或会话令牌失效）时，本机服务转为 `FailedPrecondition`（会话已结束），其余错误码转发时不改写。
+**理由**：桌面端按错误码区分提示文案与是否可重试，约定写进 proto 注释与 `docs/modules/proto/local-transfer.md`，被控端与本机服务两层使用同一套码；桌面端把 `Unauthenticated` 只当作本机令牌失效，对端的同名错误码原样转发会让用户看到"未连接到 DeskLink 后台服务"或"本机服务认证失效"，提示原因错误。
+**影响**：新增失败原因时优先复用以上错误码，确需新增时先改本条与模块文档。
+
+## 37. 传输限额集中在 transferlimit 包（2026-12-07）
+**决定**：限额常量放 `packages/core/transferlimit`：文本 1 MiB、PNG 16 MiB、单次最多 1000 个文件、文件分块 256 KiB、剪贴板防抖 300 毫秒、轮询间隔 100 毫秒；`ClipboardReadMaxBytes` 为 16 MiB 加 64 KiB，`FileReadMaxBytes` 为 1 MiB，分别供 `connect.WithReadMaxBytes` 使用。
+**理由**：桌面端、本机服务与被控端三处都要判断同一批数字，分散定义会出现两端上限不一致；读取上限必须略大于内容上限，否则合法的最大 PNG 会被 Connect 当作超长消息拒绝。
+**影响**：改动任一常量需同时检查三处调用方；`NewTransferClient` 的读取上限取 `ClipboardReadMaxBytes`；`SyncClipboard` 是双向流，需要 HTTP/2，客户端须用 `localapi.NewH2CHTTPClient`。
+
+## 38. 剪贴板由桌面端用户会话进程读写（2026-12-07）
+**决定**：控制端与被控端都由桌面端读写剪贴板，desk-link 服务只经 tailnet 转发；两者通过 `LocalTransferService.SyncClipboard` 双向流衔接。被控端未运行桌面端时剪贴板不同步。
+**理由**：desk-link 服务以 LocalSystem 或 LaunchDaemon 身份运行，不在用户登录的用户会话里，访问不到用户剪贴板；与决定 18（服务持有 tsnet，用户会话内的操作由桌面端完成）一致。
+**影响**：被控端用户未登录或桌面端退出时，该端不读取也不写入剪贴板，控制端的内容会被服务丢弃。
+
+## 39. 接收目录由服务写盘并持久化到 receive-dir.json（2026-12-07）
+**决定**：被控端收到的文件由 desk-link 服务直接写入接收目录。桌面端启动时通过 `SetReceiveDirectory` 注册目录（默认"下载/DeskLink"，可在设置中修改），服务把它持久化到数据目录的 `receive-dir.json`；unix 上新文件 chown 给接收目录属主。写盘安全约束：服务以 root 或 LocalSystem 运行时，unix 要求接收目录属主不是 root，Windows 要求接收目录的真实路径（解析联接与符号链接后）位于控制台登录用户的配置目录内；校验对象是已打开的目录句柄，`SetReceiveDirectory` 与每次预检、接收都重新校验；接收目录内的所有写操作经 `os.Root`，不跟随指向接收目录之外的链接。
+**理由**：写盘、磁盘空间检查与半文件清理都在同一进程完成，不要求被控端桌面界面在传输时运行；服务以系统身份运行，不知道用户下载目录，只能由桌面端告知。目录由普通用户进程登记却由特权服务写入，不加约束时 Windows 标准用户可把目录设为系统目录，macOS 用户可把子目录换成符号链接，让特权服务写到任意位置。
+**影响**：服务重启后沿用 `receive-dir.json`；从未注册过目录时 `PrepareUpload` 返回 `FailedPrecondition`；记录的目录不再满足约束时同样返回 `FailedPrecondition`，`SetReceiveDirectory` 返回 `InvalidArgument`。**代价**：Windows 上没有用户登录控制台时所有目录都不允许；接收目录不能放在用户配置目录之外（例如另一块盘），需要时另行决定；本地接口令牌文件对标准用户可读（安装器 DACL）属于另一议题，本决定不改变它，只保证即使令牌被滥用也写不到用户目录之外。
+
+## 40. 被控端发往控制端的传输本次不做（2026-12-07）
+**决定**：托盘"发送文件到控制端"与 `FileService.Download` 本次不实现，`Download` 保持 `Unimplemented`，串流面板去掉"模拟收到文件"按钮。
+**理由**：桌面端目前没有托盘与菜单栏入口，本任务聚焦串流面板内的单次 1000 个文件、磁盘空间预检、进度与取消；托盘任务再接入。
+**影响**：决定 22 中"文件传输由模拟数据填充"部分作废后，接收方向在界面上暂无入口；`FileInfo.transfer_id` 对 `Download` 不使用，后续实现时也不得要求该字段。
+
+## 41. 局域网通道本次不接入文件与剪贴板（2026-12-07，已作废）
+**作废**：被决定 51 替代。连接码与局域网 TLS 直连已实现（决定 27），连接码直连会话的剪贴板与文件经证书指纹 TLS 访问对端局域网接口。以下为作废前的原文。
+**决定**：本次只走 tailnet 通道，局域网通道随连接码任务接入；同一组处理器可直接挂到局域网监听器。
+**理由**：连接码与局域网监听尚未实现，`docs/modules/proto/remote-api.md` 已约定由连接码任务接入。
+**影响**：连接码直连的会话暂时没有剪贴板同步与文件传输；接入时不需要改 proto。
+
+## 42. 磁盘空间不足的判定与映射（2026-12-07）
+**决定**：接收目录所在磁盘剩余空间小于声明总字节即拒绝，不额外预留；返回 `ResourceExhausted`，控制端提示"对方磁盘剩余空间不足，已取消发送"；写盘时 `ENOSPC` 同样映射为 `ResourceExhausted`。
+**理由**：PRD 3.8 只要求不足时直接拒绝，预留比例没有依据，不自创规则。
+**影响**：预检通过后磁盘被其他程序占满，写盘阶段仍会以同一错误码失败，桌面端提示文案相同。
+
+## 43. 重名按顶层条目加 (1) 后缀（2026-12-07）
+**决定**：每个批次内对顶层条目（文件或文件夹）解析一次唯一名，在扩展名前加 " (1)"、" (2)" 递增；同一顶层文件夹下的文件都放进改名后的文件夹。
+**理由**：PRD 只说重名加"(1)"后缀；按顶层条目处理可避免同一文件夹被拆散到新旧两处。
+**影响**：同一顶层文件夹下的文件不会被拆散到重名前后的两处。
+
+## 44. 用临时文件保证不留半个文件，批次空闲 10 分钟失效（2026-12-07）
+**决定**：先写 `<目标名>.desklink-part`，收完再 rename；失败、取消、会话结束都删除临时文件。`transfer_id` 空闲 10 分钟或会话变化即失效，实收文件数与字节数不得超过 `PrepareUpload` 声明值。
+**理由**：满足 PRD"不留半个文件"，并防止跳过预检直接上传超量数据；与决定 35 的预检约束配合。
+**影响**：实收超过声明值返回 `InvalidArgument`，批次失效后返回 `NotFound`（见决定 36）。
+
+## 45. 发送端同一时刻只允许一批且整批取消（2026-12-07）
+**决定**：控制端同一时刻只允许一批文件，批内文件顺序上传；取消作用于整批。本地读取失败的单个文件标记失败并继续下一个；被控端返回磁盘不足、无会话、令牌失效等错误时中止剩余文件。
+**理由**：顺序上传实现简单，足以达到千兆网络 50 MB/s 的目标；整批取消与 PRD"可取消"一致，避免多文件并发写盘的复杂度。
+**影响**：批内某个文件读取失败不影响其余文件，磁盘不足等服务端错误会中止剩余文件。
+
+## 46. 进度事件节流 250 毫秒，速度取 3 秒滑动窗口（2026-12-07）
+**决定**：每个文件的进度事件节流到 250 ms 一次，状态变化立即推送；速度取最近 3 秒的滑动窗口，剩余时间等于本批剩余字节除以当前速度。
+**理由**：避免 Wails 事件刷屏，同时让速度与剩余时间的显示保持稳定。
+**影响**：同一文件的进度更新最多每 250 ms 推送一次，状态变化不受节流限制。
+
+## 47. 剪贴板同步开关只存内存且默认开启（2026-12-07）
+**决定**：开关只保存在桌面端进程内存，默认开启；串流面板与设置页共用同一状态；关闭时本机既不发送也不写入对端内容。设置页删除原型里"同时同步图片，单张不超过 20 MB"一行。
+**理由**：PRD 只要求会话面板有开关且默认开启；PRD 没有单独的图片开关，且原型的 20 MB 与 PRD 的 16 MiB 冲突。
+**影响**：桌面端重启后开关恢复为开启；需要持久化时另立决定。
+
+## 48. 用 ClipboardSessionState 表示会话期间可用（2026-12-07）
+**决定**：desk-link 服务在 `SyncClipboard` 流上推送 `ClipboardSessionState`，有对端流时为 true；桌面端只在 true 时读取并发送，内容在无对端时直接丢弃，不缓存。
+**理由**：避免没有会话时反复读取最大 16 MiB 的图片，符合 PRD"只在会话期间可用"。
+**影响**：无对端时产生的剪贴板内容不会在会话建立后补发。
+
+## 49. 剪贴板平台实现不引入第三方库（2026-12-07）
+**决定**：macOS 用 cgo 调用 `NSPasteboard`，Windows 用 `golang.org/x/sys/windows`，其余系统提供不支持实现。
+**理由**：CI 在 ubuntu 上跑 Go 测试，常见剪贴板库在 Linux 需要 X11 头文件；变化检测要用 changeCount 或序列号才能做到 100 ms 级轮询，第三方库通常只提供读写。
+**影响**：Linux 等其他系统的剪贴板读写返回不支持；macOS 构建依赖 cgo。
+
+## 50. 文档与压测的负责分工（2026-12-07）
+**决定**：`docs/decisions.md` 只由 T1 续写（编号 34 起），`docs/modules/README.md` 只由 T6 修改，压测脚本、报告与 README 只由 T3 负责；`PrepareUpload` 的访问策略由 T1 在 `remoteapi/auth.go` 登记为令牌策略，处理器先保持 `Unimplemented`。
+**理由**：`daemon` 下的文档测试校验编号与目录行唯一，多任务改同一行必然冲突；文件上传是新增对外写接口，需要 k6 脚本，压测依赖 T3 完成 daemon 接线；`auth_test` 枚举 proto 全部接口检查策略，不登记会让 CI 失败。
+**影响**：后续子任务需要新增决定时，把条目交给 T1 或在合并阶段统一续写，不得各自改 `docs/decisions.md`。
+
+## 51. 局域网直连会话的剪贴板与文件经证书指纹 TLS 访问对端局域网接口（2026-12-08）
+**决定**：替代决定 41。控制端的 ClipboardService 与 FileService 客户端和会话客户端使用同一条传输规则：对端是 tailnet 地址时经 `Peers.Dial` 走明文 HTTP/2，其余地址走 HTTPS 且握手只接受指纹等于用户核对过的指纹的证书。连接服务在建立会话时记录该指纹，`ActiveSession` 增加 `PeerFingerprint`，`NewClipboardClient` 与 `NewFileClient` 改为接收 `ActiveSession`。
+**理由**：被控端局域网监听器与 tailnet 共用同一份 `remoteapi.Dependencies`，局域网接口上已挂有两项服务；控制端若仍经 tailnet 拨号，连接码直连会话的剪贴板同步与文件发送必然失败。PRD 3.8 写明未登录时走同一局域网连接，决定 41 的推迟理由已失效。
+**影响**：
+- 指纹为空或与对端证书不一致时握手失败，返回可用 `errors.As` 解析的 `*DirectCertificateError`，被控端不会收到请求与会话令牌。
+- 直连客户端按对端地址与规范化后的指纹缓存复用，`closeIdle` 同时释放 tailnet 与直连传输层。
+- 响应读取上限仍取 `transferlimit` 的常量，proto、被控端处理器、鉴权策略、tailnet 路径行为、限额与错误码映射均不变。
+
+## 52. 主机安全与连接记录实现取舍（T1，2026-12-08）
 **选择**：
 - 本地接口契约一次定下：`ListConnectionRecords`、`ClearConnectionRecords`、`SetLANConnectAllowed`、`WatchActiveSession`、`ExportDiagnostics` 五个方法与 `ConnectionRecord` 及五个枚举，`GetConnectCodeInfoResponse` 新增 `is_lan_connect_allowed`。生成代码无法合并，之后其他任务不再改 `local.proto`。
 - 连接记录由 `internal/records` 保存为数据目录下的 `connection-records.json`，整文件原子替换，写入与加载时先删 180 天前的记录再只留最新 5000 条。记录结构里没有连接码、密码、令牌、密钥的字段，从结构上排除泄露。
@@ -269,7 +363,7 @@
 **影响**：`connection-records.json` 的版本 1 格式与五个枚举的数值视为约定，改动要兼容旧数据；诊断导出由 `localservice.DiagnosticsExporter` 注入，未注入时返回 `Unimplemented`；文档位置见 `docs/modules/host-service/records.md`、`connection.md`、`connect-code.md` 与 `docs/modules/proto/local-api.md`。
 **放弃的方案**：在 remoteapi 里维护会话编号到记录编号的映射，会话由租约过期或替换结束时没有通知入口，要再接一套回调；记录追加写日志文件，清理 180 天与 5000 条需要重写文件，复杂度更高；先停 Sunshine 再结束会话，配对取消会失败；关闭局域网设置时不论是否登录都停止监听，未登录的电脑会彻底无法连接，与 PRD 3.5 冲突。
 
-## 35. 诊断包与日志文件实现取舍（T2，2026-12-08）
+## 53. 诊断包与日志文件实现取舍（T2，2026-12-08）
 **选择**：
 - `ports.json` 的 `is_reused_previous` 取自 `sunshine.Manager.IsReusedLastBase`：启动时记录实际基准端口是否等于启动前保存的 `Instance.LastBase`（非 0 才算沿用），回退到其他候选或首次启动为 false；`streamPortsSource` 经可选接口读取，实例不支持时为 false。
 - 脱敏与日志写入放在 `packages/core` 的 `redact`、`logging`（原 `logfile` 已作废并删除），桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
@@ -280,10 +374,10 @@
 - `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `GetLogDir()` 下轮转的 `desk-link.log`（原按日文件已作废）），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
 **理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录原先取 `ConnectionStatePath` 所在目录下的 `logs`（该做法已作废，daemon 中重复的日志目录名常量与默认日志目录函数已删除），现改为 `daemon.GetLogDir()`，与 `main.go` 写日志的目录一致。
 **代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
-**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。日志文件以 `core/logging` 的轮转日志为准（任务 2 已切换，见第 39 条），本条中按日切分的 logfile 方案作废。
+**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。日志文件以 `core/logging` 的轮转日志为准（任务 2 已切换，见第 57 条），本条中按日切分的 logfile 方案作废。
 **放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
 
-## 36. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
+## 54. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
 **选择**：
 - 设置保存为 `<用户配置目录>/DeskLink/desktop-settings.json`（环境变量 `DESKLINK_DESKTOP_CONFIG_DIR` 覆盖目录），同目录临时文件加 `rename` 原子写；缺字段取默认值，损坏或语言不是 `zh-CN` 时备份为 `.corrupt` 并使用默认值。`Store` 在互斥锁内写文件，锁外按订阅顺序调用 `OnChange`，校验与写入失败都不通知。
 - `fileReceiveDir` 必须是已存在的绝对路径目录，唯一例外是路径等于默认接收目录（用户主目录下 `Downloads/DeskLink`）且不存在时先创建，否则界面读取默认设置后只切换一个开关就无法保存。
@@ -299,7 +393,7 @@
 **影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
 **放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。
 
-## 37. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
+## 55. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
 **选择**：
 - 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
 - 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
@@ -311,7 +405,7 @@
 **影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
 **放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
 
-## 38. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
+## 56. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
 **选择**：
 - 新包 `apps/desktop/internal/presence` 的逻辑全部依赖接口（会话源、会话结束、设置源、提示条窗口工厂、托盘显示层、主窗口、登录项注册器），Wails 适配器放在各自文件末尾，`main.go` 只负责装配；测试用假实现覆盖全部验收点。
 - 提示条按会话编号去重：同编号重复事件不重复创建，编号变化（没有先收到无会话事件）时关闭旧窗口再创建新窗口。拒绝关闭靠每个窗口各自的"允许关闭"标志：会话结束时先置位再调用关闭，窗口关闭事件上的判断不加锁，避免主线程等待关闭事件与持锁的会话处理互相等待。
@@ -328,9 +422,9 @@
 **影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
 **放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。
 
-## 39. 诊断包日志采集与轮转日志对齐（host-security-settings S1-2，2026-12-09）
+## 57. 诊断包日志采集与轮转日志对齐（host-security-settings S1-2，2026-12-09）
 **选择**：
-- 删除按日日志包 `core/logfile`、daemon 中重复的日志目录名常量与默认日志目录函数、桌面端自带的日志目录解析函数，文件日志只保留 `packages/core/logging`（按大小轮转）；第 35、36 条中按日文件与 `<数据目录>/logs` 的描述作废。
+- 删除按日日志包 `core/logfile`、daemon 中重复的日志目录名常量与默认日志目录函数、桌面端自带的日志目录解析函数，文件日志只保留 `packages/core/logging`（按大小轮转）；第 53、54 条中按日文件与 `<数据目录>/logs` 的描述作废。
 - 新增 `logging.ListRecentLogFiles(directory, since)` 与 `RecentLogRetentionDays`（7），匹配 `*.log` 与 `*.log.<数字>`；host-service 诊断包的 `LogDir` 改为 `daemon.GetLogDir()`，桌面端改用 `logging.DesktopLogDir`。
 - macOS 服务日志目录还含 launchd 输出的 `core.log`、`sunshine.log`，随目录一并采集，仍按 `MaxLogBytes` 取末尾并脱敏。
 **理由**：合并 main 后日志写入已改用 `logging`，诊断包仍按旧约定采集会漏掉轮转备份，且 macOS 服务日志在 `/Library/Logs/DeskLink` 而不是数据目录下的 `logs`。

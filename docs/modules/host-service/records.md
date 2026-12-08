@@ -134,7 +134,7 @@
 
 ## 本机断开与被控开关
 - `LocalService.EndActiveSession` 以 EndReasonHostLocalEnded 结束会话，成功后调用 `connectcode.Manager.RefreshCode`，该刷新经 `WatchConnectRequests` 推送 `is_state_changed`；没有会话仍返回 `NotFound`，不刷新临时码。
-- 被控开关关闭由 `hostStream.HandleRemoteControlChanged` 落实：先以 EndReasonRemoteControlDisabled 结束当前会话（结束处理函数先补全记录，再请求 Sunshine 关闭串流并取消连接码配对），然后停止 tailnet 转发、局域网转发、局域网接口与 Sunshine 实例；重新开启时启动被挂起的 Sunshine 并恢复转发。开关保存后到会话结束只经过一次变化通知，测试要求 1 秒内。取舍见 docs/decisions.md 第 34 条。
+- 被控开关关闭由 `hostStream.HandleRemoteControlChanged` 落实：先以 EndReasonRemoteControlDisabled 结束当前会话（结束处理函数先补全记录，再请求 Sunshine 关闭串流并取消连接码配对），然后停止 tailnet 转发、局域网转发、局域网接口与 Sunshine 实例；重新开启时启动被挂起的 Sunshine 并恢复转发。开关保存后到会话结束只经过一次变化通知，测试要求 1 秒内。取舍见 docs/decisions.md 第 52 条。
 
 ## 依赖注入
 | 项 | 值 |

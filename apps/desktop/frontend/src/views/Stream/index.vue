@@ -158,6 +158,7 @@
 					>
 						<span
 							class="stream__clip"
+							data-testid="stream-clipboard-icon"
 							:class="{
 								'is-flash': isClipFlash,
 								'is-off': !prototypeState.isClipboardSync,
@@ -166,6 +167,14 @@
 						>
 						</span>
 					</ChTooltip>
+
+					<ChSwitch
+						:model-value="prototypeState.isClipboardSync"
+						:disabled="!deskClipboard.isSupported"
+						aria-label="剪贴板同步"
+						data-testid="stream-clipboard-switch"
+						@update:model-value="changeClipboardSync"
+					/>
 
 					<ChButton
 						size="sm"
@@ -304,6 +313,7 @@
 				class="stream__side"
 			>
 				<TransferPanel
+					:device-id="device.id"
 					@close="openPanel = null"
 				/>
 			</aside>
@@ -316,16 +326,19 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
-import { QUALITY_PRESET_LABEL_MAP, QUALITY_VIRTUAL_DISPLAY_ID } from "@/constants";
+import { CLIPBOARD_FLASH_MS, QUALITY_PRESET_LABEL_MAP, QUALITY_VIRTUAL_DISPLAY_ID } from "@/constants";
 import {
 	acquireQualityDevice,
 	codePeerState,
+	deskClipboard,
 	deskData,
 	deskStatus,
+	deskTransferNotice,
 	endConnection,
 	getDeviceQuality,
 	loadQualityOptions,
 	prototypeState,
+	setClipboardSyncEnabled,
 	startQualityWatch,
 	switchQualityDisplay,
 } from "@/store";
@@ -396,7 +409,7 @@ const isClipFlash = ref(false);
 
 const isEndingByUser = ref(false);
 
-let clipTimer: ReturnType<typeof setInterval> | null = null;
+let clipFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
 let stopQualityWatch: InstallerUnsubscribe | null = null;
 
@@ -509,6 +522,22 @@ watch(() => deskStatus.sessionEnded.nonce, () => {
 	router.push("/devices");
 });
 
+watch(() => deskClipboard.syncedNonce, flashClipboard);
+
+watch(() => deskClipboard.skippedNonce, () => {
+	toast.warning(deskClipboard.lastNotice);
+});
+
+watch(() => deskTransferNotice.nonce, () => {
+	if (deskTransferNotice.status === "done") {
+		toast.success(`已发送 ${deskTransferNotice.fileCount} 个文件`);
+	} else if (deskTransferNotice.status === "cancelled") {
+		toast.info(deskTransferNotice.message);
+	} else {
+		toast.error(deskTransferNotice.message === "" ? "文件发送失败" : deskTransferNotice.message);
+	}
+});
+
 watch(() => deviceQuality.value.options?.selectedDisplayId ?? DEFAULT_DISPLAY.id, (value, previousValue) => {
 	if (device.value) {
 		prototypeState.qualityMonitorId = value;
@@ -551,8 +580,6 @@ onMounted(() => {
 	stopQualityWatch = startQualityWatch();
 	releaseQualityDevice = acquireQualityDevice(device.value.id);
 	void loadQualityOptions(device.value.id);
-
-	clipTimer = setInterval(flashClipboard, 5000);
 });
 
 onUnmounted(() => {
@@ -564,23 +591,52 @@ onUnmounted(() => {
 		releaseQualityDevice();
 	}
 
-	if (clipTimer) {
-		clearInterval(clipTimer);
+	if (clipFlashTimer) {
+		clearTimeout(clipFlashTimer);
 	}
 });
 
 /**
- * 模拟剪贴板同步时图标闪烁
+ * 收到剪贴板同步完成事件后让图标闪烁一次，连续同步时重新计时
  */
 function flashClipboard(): void {
-	if (!prototypeState.isClipboardSync) {
-		return;
+	if (clipFlashTimer) {
+		clearTimeout(clipFlashTimer);
 	}
 
 	isClipFlash.value = true;
-	setTimeout(() => {
+	clipFlashTimer = setTimeout(() => {
 		isClipFlash.value = false;
-	}, 900);
+		clipFlashTimer = null;
+	}, CLIPBOARD_FLASH_MS);
+}
+
+/**
+ * 取出错误的可读文案
+ * @param error 捕获到的错误
+ */
+function getErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 切换剪贴板同步开关，失败时由数据层回滚开关并提示原因
+ * @param isEnabled 是否开启同步
+ */
+async function changeClipboardSync(isEnabled: boolean): Promise<void> {
+	try {
+		await setClipboardSyncEnabled(isEnabled);
+	} catch (error) {
+		toast.error(`设置失败：${getErrorMessage(error)}`);
+
+		return;
+	}
+
+	if (isEnabled) {
+		toast.success("已开启剪贴板同步");
+	} else {
+		toast.info("已关闭剪贴板同步");
+	}
 }
 
 /**

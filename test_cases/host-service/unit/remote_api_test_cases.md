@@ -67,3 +67,29 @@
 | RA-061 | P0 | 被占用时不切换显示器 | 已有其他控制端会话 | 另一个 client_id 申请并带 display_id | Aborted，操作器没有被调用 | 与预计一致 | Pass | TestRequestSessionDoesNotSwitchDisplayWhenBusy，异常 |
 | RA-062 | P1 | display_id 为空时切回主屏 | 操作器实现 SwitchToPrimaryDisplay | RequestSession 不带 display_id | 调用一次 SwitchToPrimaryDisplay，不调用 SwitchDisplay | 与预计一致 | Pass | TestRequestSessionSwitchesToPrimaryWhenDisplayEmpty |
 | RA-063 | P0 | Windows 申请非主屏会话 | 真实 Switcher 按 windows 格式，副屏 ID 为 GDI 名称并带 DeviceID | RequestSession 带副屏 display_id | 建立会话，Sunshine 输出名写入副屏 DeviceID | 与预计一致 | Pass | TestRequestSessionOnWindowsAppliesNonPrimaryDisplayByDeviceID |
+| RA-064 | P0 | PrepareUpload 会话编号不符 | 已有会话，接入接收器 | 带令牌但 session_id 为其他会话 | `PermissionDenied`，接收器没有被调用 | 与预计一致 | Pass | TestPrepareUploadRejectsMismatchedSessionID |
+| RA-065 | P0 | PrepareUpload 转交接收器 | 已有会话，接入接收器 | session_id、file_count 3、total_bytes 4096 | 返回接收器给的 transfer_id，接收器收到的会话编号、数量、字节一致 | 与预计一致 | Pass | TestPrepareUploadForwardsToReceiver |
+| RA-066 | P0 | PrepareUpload 错误映射 | 接收器分别返回 ErrUploadInvalid、ErrInsufficientSpace、ErrReceiveDirectoryNotSet、ErrTransferNotFound、普通错误 | PrepareUpload | `InvalidArgument`、`ResourceExhausted`、`FailedPrecondition`、`NotFound`、`Internal` | 与预计一致 | Pass | TestPrepareUploadMapsReceiverErrors |
+| RA-067 | P1 | 未设置接收目录的文案固定 | 接收器返回包装了内部细节的 ErrReceiveDirectoryNotSet | PrepareUpload | `FailedPrecondition`，文案含"被控端尚未设置文件接收目录"，不含内部细节 | 与预计一致 | Pass | TestPrepareUploadReportsFixedMessageWhenDirectoryNotSet |
+| RA-068 | P0 | Upload 接收文件并返回保存路径 | 已有会话，接入接收器 | file_info（含 transfer_id）后跟两个分块 | 接收器收到完整内容、文件信息与令牌对应的会话编号，响应 saved_path 为接收器返回值 | 与预计一致 | Pass | TestUploadReceivesFileAndReturnsSavedPath |
+| RA-069 | P1 | Upload 空文件 | 已有会话 | 只发 file_info 不发分块 | 成功 | 与预计一致 | Pass | TestUploadAcceptsEmptyFileWithoutChunks |
+| RA-070 | P0 | Upload 首条消息不是 file_info | 已有会话 | 首条为分块 | `InvalidArgument`，接收器没有被调用 | 与预计一致 | Pass | TestUploadRejectsFirstMessageThatIsNotFileInfo |
+| RA-071 | P0 | Upload transfer_id 为空 | 已有会话 | file_info 的 transfer_id 为空 | `InvalidArgument`，接收器没有被调用 | 与预计一致 | Pass | TestUploadRejectsEmptyTransferID |
+| RA-072 | P1 | Upload 空流 | 已有会话 | 不发任何消息直接结束 | `InvalidArgument` | 与预计一致 | Pass | TestUploadRejectsEmptyStream |
+| RA-073 | P0 | Upload 后续消息不是分块 | 已有会话 | file_info 之后再发 file_info | `InvalidArgument` | 与预计一致 | Pass | TestUploadRejectsFileInfoAfterFirstMessage |
+| RA-074 | P0 | Upload 错误映射 | 接收器分别返回五类错误 | Upload | `InvalidArgument`、`ResourceExhausted`、`FailedPrecondition`、`NotFound`、`Internal` | 与预计一致 | Pass | TestUploadMapsReceiverErrors |
+| RA-075 | P0 | Upload 没有令牌 | 接入接收器 | 不带令牌 Upload | `Unauthenticated`，接收器没有被调用 | 与预计一致 | Pass | TestUploadRequiresToken |
+| RA-076 | P0 | 未接入接收器时仍是 Unimplemented | Files 为 nil，已有会话 | PrepareUpload、Upload | 均 `Unimplemented` | 与预计一致 | Pass | TestFileServiceIsUnimplementedWithoutReceiver |
+| RA-077 | P0 | Download 保持未实现 | 接入接收器 | Download | `Unimplemented` | 与预计一致 | Pass | TestDownloadStaysUnimplementedWithReceiver |
+| RA-078 | P1 | 接收器错误转换细节 | - | 已是 Connect 错误的包装；包装的 context.Canceled；包装的 DeadlineExceeded | 原错误码；`Canceled`；`DeadlineExceeded` | 与预计一致 | Pass | TestConvertFileErrorKeepsConnectErrorsAndMapsContext |
+| RA-079 | P0 | Sync 转交合法消息 | 已有会话，接入转发器 | 发送文本与 PNG 各一条 | 转发器按顺序收到两条 | 与预计一致 | Pass | TestSyncForwardsValidMessagesToRelay |
+| RA-080 | P0 | Sync 丢弃超限文本且不断流 | 已有会话，接入转发器 | 先发 1 MiB+1 的文本，再发合法文本 | 转发器只收到合法文本，流保持打开 | 与预计一致 | Pass | TestSyncDropsOversizedTextAndKeepsStreamOpen |
+| RA-081 | P1 | Sync 接受恰好 1 MiB 的文本 | 已有会话 | 1 MiB 文本 | 转发器收到完整内容 | 与预计一致 | Pass | TestSyncAcceptsTextAtLimit |
+| RA-082 | P0 | Sync 丢弃超限图片与未指定类型 | 已有会话 | 16 MiB+1 的 PNG、类型未指定的消息、合法文本 | 转发器只收到合法文本 | 与预计一致 | Pass | TestSyncDropsOversizedImageAndUnsupportedType |
+| RA-083 | P0 | 读取上限允许最大 PNG | 已有会话 | 恰好 16 MiB 的 PNG | 转发器收到完整内容，不被 Connect 读取上限拒绝 | 与预计一致 | Pass | TestClipboardReadLimitAllowsLargestPNG |
+| RA-084 | P1 | Sync 向控制端发送转发器的内容 | 转发器启动时预置一条响应 | 发起 Sync | 客户端收到该响应 | 与预计一致 | Pass | TestSyncSendsRelayResponsesToClient |
+| RA-085 | P1 | 控制端关闭发送端时流正常结束 | 已有会话 | 发送一条后关闭发送端 | 转发器收到消息，客户端读到 io.EOF | 与预计一致 | Pass | TestSyncEndsCleanlyWhenClientClosesStream |
+| RA-086 | P1 | 转发器出错映射为 Internal | 转发器返回错误 | Sync | `Internal` | 与预计一致 | Pass | TestSyncMapsRelayFailureToInternal |
+| RA-087 | P0 | 会话结束后 Sync 流以 Unauthenticated 结束 | Sync 已建立并转发过消息 | EndSession | 3 秒内流以 `Unauthenticated` 结束 | 与预计一致 | Pass | TestSyncEndsUnauthenticatedWhenSessionEnds |
+| RA-088 | P0 | 租约到期后 Sync 流以 Unauthenticated 结束 | Sync 已建立 | 时钟推进 31 秒 | 流以 `Unauthenticated` 结束 | 与预计一致 | Pass | TestSyncEndsUnauthenticatedWhenLeaseExpires |
+| RA-089 | P0 | Sync 没有令牌 | 接入转发器 | 不带令牌 Sync | `Unauthenticated`，转发器没有收到消息 | 与预计一致 | Pass | TestSyncRequiresToken |

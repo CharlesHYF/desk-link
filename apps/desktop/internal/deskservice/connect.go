@@ -21,6 +21,9 @@ const (
 	CodeMethodPassword = "password"
 )
 
+// messageSessionEndedTransfer 是会话结束时中断进行中传输的结束文案。
+const messageSessionEndedTransfer = "会话已结束，传输中断"
+
 // errConnectBusy 表示已有连接正在进行或会话尚未结束。
 var errConnectBusy = errors.New("已有连接正在进行")
 
@@ -273,6 +276,7 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	stopWatch := service.startSessionWatch(ctx, deviceID, active, plan)
 	waitError := active.Wait()
 
+	service.sender.Interrupt(messageSessionEndedTransfer)
 	stopWatch()
 
 	endedEvent := SessionEndedEvent{DeviceID: deviceID}

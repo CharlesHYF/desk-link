@@ -51,3 +51,9 @@
 | HS-045 | P0 | 服务控制透传 | Options.SunshineServiceControl 非 nil | hostStream.Start | 传给 sunshine.Options.ServiceControl 的是同一个对象 | 与预计一致 | Pass | TestHostStreamPassesServiceControlToSunshineOptions |
 | HS-046 | P0 | 子进程模式服务控制为 nil | Options.SunshineServiceControl 为 nil | hostStream.Start | sunshine.Options.ServiceControl 为 nil | 与预计一致 | Pass | TestHostStreamLeavesServiceControlNilInSubprocessMode |
 | HS-047 | P1 | 环境变量覆盖时 DefaultOptions 不带服务控制 | 设置 DESKLINK_SUNSHINE_BIN | DefaultOptions | SunshineServiceControl 为 nil | 与预计一致 | Pass | TestDefaultOptionsKeepsServiceControlNilWithEnvironmentOverride |
+| HS-048 | P0 | 本地接口读写接收目录 | 配置了控制端设备记录文件路径 | 经本地传输接口 GetReceiveDirectory、SetReceiveDirectory(相对路径)、SetReceiveDirectory(绝对路径) | 初始为空；相对路径 InvalidArgument；设置后读回绝对路径 | 与预计一致 | Pass | TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory |
+| HS-049 | P0 | 本地传输接口校验访问令牌 | 服务已启动 | 用错误令牌调用 GetReceiveDirectory | Unauthenticated | 与预计一致 | Pass | TestStartAPIServersLocalTransferRejectsWrongToken |
+| HS-050 | P0 | tailnet 接口完成 PrepareUpload 与 Upload | 接收目录已设置，假节点同账号 | RequestSession 后 PrepareUpload，再 Upload 一个 5 字节文件 | 返回 saved_path 位于接收目录，文件内容为 hello | 与预计一致 | Pass | TestStartAPIServersRemoteInterfaceReceivesUploadedFile |
+| HS-051 | P0 | tailnet 接口的 ClipboardService 已接线 | 会话已建立 | 带令牌打开 Sync 后关闭请求端 | 流正常结束为 io.EOF，不是 Unimplemented | 与预计一致 | Pass | TestStartAPIServersRemoteClipboardIsImplemented |
+| HS-052 | P1 | 未配置控制端设备记录文件路径时文件接收保持未实现 | ConnectionStatePath 为空 | PrepareUpload | Unimplemented | 与预计一致 | Pass | TestStartAPIServersWithoutConnectionStatePathLeavesFilesUnimplemented |
+| HS-053 | P0 | 默认配置推导接收目录记录文件路径 | 设置 DESKLINK_DATA_DIR | DefaultOptions 后调用 getReceiveDirectoryPath | 为数据目录下的 receive-dir.json | 与预计一致 | Pass | options_test.go |

@@ -1,12 +1,13 @@
 // remoteapi 包测试共用的假依赖与测试服务器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package remoteapi
 
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -130,6 +131,104 @@ func (operator *fakeOperator) SetPrivacyMode(_ context.Context, isEnabled bool) 
 	return operator.result
 }
 
+// fakeFileReceiver 返回预设结果并记录预检参数与收到的文件内容。
+type fakeFileReceiver struct {
+	mu              sync.Mutex
+	transferID      string
+	savedPath       string
+	prepareErr      error
+	receiveErr      error
+	lastSessionID   string
+	lastFileCount   uint32
+	lastTotalBytes  uint64
+	receivedInfo    *desklinkv1.FileInfo
+	receivedContent []byte
+	receiveSession  string
+}
+
+func (receiver *fakeFileReceiver) PrepareUpload(_ context.Context, sessionID string, fileCount uint32, totalBytes uint64) (string, error) {
+	receiver.mu.Lock()
+	defer receiver.mu.Unlock()
+
+	receiver.lastSessionID = sessionID
+	receiver.lastFileCount = fileCount
+	receiver.lastTotalBytes = totalBytes
+
+	return receiver.transferID, receiver.prepareErr
+}
+
+func (receiver *fakeFileReceiver) ReceiveFile(_ context.Context, sessionID string, info *desklinkv1.FileInfo, nextChunk func() ([]byte, error)) (string, error) {
+	receiver.mu.Lock()
+	receiver.receiveSession = sessionID
+	receiver.receivedInfo = info
+	receiveErr := receiver.receiveErr
+	receiver.mu.Unlock()
+
+	if receiveErr != nil {
+		return "", receiveErr
+	}
+
+	for {
+		chunk, err := nextChunk()
+
+		receiver.mu.Lock()
+		receiver.receivedContent = append(receiver.receivedContent, chunk...)
+		receiver.mu.Unlock()
+
+		if errors.Is(err, io.EOF) {
+			return receiver.savedPath, nil
+		}
+
+		if err != nil {
+			return "", err
+		}
+	}
+}
+
+func (receiver *fakeFileReceiver) getReceivedContent() string {
+	receiver.mu.Lock()
+	defer receiver.mu.Unlock()
+
+	return string(receiver.receivedContent)
+}
+
+// fakeClipboardRelay 记录收到的剪贴板消息，启动时发送预设内容，ctx 取消或流结束时返回。
+type fakeClipboardRelay struct {
+	received   chan *desklinkv1.SyncRequest
+	toSend     []*desklinkv1.SyncResponse
+	serveError error
+}
+
+func newFakeClipboardRelay() *fakeClipboardRelay {
+	return &fakeClipboardRelay{received: make(chan *desklinkv1.SyncRequest, 16)}
+}
+
+func (relay *fakeClipboardRelay) ServeRemote(ctx context.Context, receive func() (*desklinkv1.SyncRequest, error), send func(*desklinkv1.SyncResponse) error) error {
+	for _, response := range relay.toSend {
+		if err := send(response); err != nil {
+			return err
+		}
+	}
+
+	if relay.serveError != nil {
+		return relay.serveError
+	}
+
+	for {
+		request, err := receive()
+
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
+		if err != nil {
+			return err
+		}
+
+		relay.received <- request
+	}
+}
+
 // fakeClock 是可手动推进的测试时钟。
 type fakeClock struct {
 	mu      sync.Mutex
@@ -172,9 +271,11 @@ type testEnv struct {
 	operator    *fakeOperator
 	store       *records.Store
 	links       *fakeLinks
+	files       *fakeFileReceiver
+	clipboard   *fakeClipboardRelay
 }
 
-// newTestEnv 创建测试服务，默认来源是同账号，withOptional 为 true 时接入凭据、配对与会话操作假实现。
+// newTestEnv 创建测试服务，默认来源是同账号，withOptional 为 true 时接入凭据、配对、会话操作、文件接收与剪贴板转发假实现。
 func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 	t.Helper()
 
@@ -189,6 +290,8 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		certificate: &fakeCertificate{fingerprint: testFingerprint},
 		operator:    &fakeOperator{},
 		links:       &fakeLinks{},
+		files:       &fakeFileReceiver{transferID: "transfer-1", savedPath: "/receive/a.txt"},
+		clipboard:   newFakeClipboardRelay(),
 	}
 	store, err := records.New(records.Options{})
 	require.NoError(t, err)
@@ -211,6 +314,8 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		deps.Pairing = env.pairing
 		deps.Certificate = env.certificate
 		deps.Operator = env.operator
+		deps.Files = env.files
+		deps.Clipboard = env.clipboard
 	}
 
 	baseHandler, err := NewHandler(deps)
@@ -230,6 +335,14 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 	t.Cleanup(env.server.Close)
 
 	return env
+}
+
+func (env *testEnv) fileClient() desklinkv1connect.FileServiceClient {
+	return desklinkv1connect.NewFileServiceClient(httpClientForTest(), env.server.URL)
+}
+
+func (env *testEnv) clipboardClient() desklinkv1connect.ClipboardServiceClient {
+	return desklinkv1connect.NewClipboardServiceClient(httpClientForTest(), env.server.URL)
 }
 
 // withToken 返回携带会话令牌的请求。

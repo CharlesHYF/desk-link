@@ -22,6 +22,18 @@ var ErrCredentialRejected = errors.New("连接码或密码不正确")
 // ErrCredentialLocked 表示来源因多次输错被锁定。
 var ErrCredentialLocked = errors.New("尝试次数过多，已被锁定")
 
+// ErrUploadInvalid 表示上传请求不合法，包括文件数量、路径与实收字节与声明不符。
+var ErrUploadInvalid = errors.New("上传请求无效")
+
+// ErrInsufficientSpace 表示接收目录所在磁盘剩余空间不足。
+var ErrInsufficientSpace = errors.New("磁盘剩余空间不足")
+
+// ErrReceiveDirectoryNotSet 表示被控端尚未设置文件接收目录。
+var ErrReceiveDirectoryNotSet = errors.New("被控端尚未设置文件接收目录")
+
+// ErrTransferNotFound 表示传输标识不存在、已过期或不属于当前会话。
+var ErrTransferNotFound = errors.New("传输不存在或已过期")
+
 // ErrConnectDenied 表示被控端本机用户拒绝了连接请求。
 var ErrConnectDenied = errors.New("对方拒绝了连接请求")
 
@@ -70,6 +82,21 @@ type CertificateSource interface {
 type SessionOperator interface {
 	SwitchDisplay(ctx context.Context, displayID string) error
 	SetPrivacyMode(ctx context.Context, isEnabled bool) error
+}
+
+// FileReceiver 接收控制端上传的文件，由 filerecv.Receiver 实现，未接入时 FileService 返回未实现。
+// 实现返回 ErrUploadInvalid、ErrInsufficientSpace、ErrReceiveDirectoryNotSet 或 ErrTransferNotFound 表示对应的拒绝原因。
+type FileReceiver interface {
+	// PrepareUpload 校验文件数量与磁盘剩余空间，通过后返回绑定到 sessionID 的 transfer_id。
+	PrepareUpload(ctx context.Context, sessionID string, fileCount uint32, totalBytes uint64) (string, error)
+	// ReceiveFile 接收一个文件并返回保存路径，nextChunk 读到流结束时返回 io.EOF。
+	ReceiveFile(ctx context.Context, sessionID string, info *desklinkv1.FileInfo, nextChunk func() ([]byte, error)) (string, error)
+}
+
+// ClipboardRelay 在控制端剪贴板流与本机桌面端之间转发内容，ctx 取消时返回。
+type ClipboardRelay interface {
+	// ServeRemote 处理一个控制端的剪贴板流，receive 读到流结束时返回 io.EOF，send 向控制端发送内容。
+	ServeRemote(ctx context.Context, receive func() (*desklinkv1.SyncRequest, error), send func(*desklinkv1.SyncResponse) error) error
 }
 
 // PrimaryDisplaySwitcher 是 SessionOperator 的可选扩展，申请会话未指定显示器时用于切回主屏。
