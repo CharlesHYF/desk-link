@@ -1,0 +1,90 @@
+# 桌面端剪贴板同步（desktop / clipboard）
+> 模块职责：在桌面应用进程内监测本机剪贴板变化，经 LocalTransferService 与对端双向同步纯文本和 PNG 图片
+> 负责人：Claude Sonnet 5.5
+> 所属应用：apps/desktop
+> 关联表：无
+> 关联服务：本机 desk-link 服务的 `LocalTransferService.SyncClipboard`，见 `docs/modules/proto/local-transfer.md`
+> 需求来源：docs/prd.md 3.8 剪贴板同步，docs/decisions.md 决定 18
+
+## 当前状态
+Go 侧已实现：`internal/clipboard` 提供 `Access`、`Agent`，由 `deskservice.DeskService` 在 `ServiceStartup` 时后台运行，开关与状态经 `GetClipboardState`、`SetClipboardSyncEnabled` 与 `desk:clipboard-*` 事件暴露给界面（见 `desk-service.md`）。界面接入与服务端处理器由其他子任务负责。
+
+## 目录结构
+```text
+apps/desktop/internal/clipboard/access.go          Access 接口、ErrUnsupported、Windows 位图与 PNG 转换
+apps/desktop/internal/clipboard/access_darwin.go   NSPasteboard 实现（cgo，链接 AppKit）
+apps/desktop/internal/clipboard/access_windows.go  user32 与 kernel32 实现（golang.org/x/sys/windows）
+apps/desktop/internal/clipboard/access_other.go    其他系统返回 ErrUnsupported
+apps/desktop/internal/clipboard/agent.go           Agent：轮询、去抖、回环抑制、本地流与重连
+apps/desktop/internal/clipboard/agent_test.go      Agent 与位图转换的单元测试
+```
+
+## 总览
+```ascii
++-----------+  poll, read, write  +-------+  SyncClipboard  +-----------+
+| Clipboard | <-----------------> | Agent | <-------------> | desk-link |
++-----------+                     +-------+  H2C + token    +-----------+
+                                      |
+                                      | OnState, OnSynced, OnSkipped
+                                      v
+                                +-------------+
+                                | DeskService |
+                                +-------------+
+```
+
+## Access 接口
+| 方法 | 说明 |
+| --- | --- |
+| GetChangeCount() int64 | 剪贴板变化计数，内容变化后必定改变 |
+| ReadText() (string, bool, error) | 读取纯文本表示，没有文本时第二个返回值为 false；富文本只取纯文本 |
+| ReadPNG() ([]byte, bool, error) | 读取 PNG 图片，没有图片时第二个返回值为 false |
+| WriteText(string) error | 清空后写入纯文本 |
+| WritePNG([]byte) error | 清空后写入 PNG |
+
+### 平台实现
+| 系统 | 变化计数 | 文本 | 图片 |
+| --- | --- | --- | --- |
+| macOS | `NSPasteboard.changeCount` | `public.utf8-plain-text` | 读写 `public.png`，只有 TIFF 时不读取 |
+| Windows | `GetClipboardSequenceNumber` | `CF_UNICODETEXT` | 优先读注册格式 `PNG`，只有 `CF_DIBV5` 或 `CF_DIB` 时转换为 PNG；写入时同时写 `PNG` 与 `CF_DIB` |
+| 其他 | 无 | `NewSystemAccess` 返回 `ErrUnsupported`，Agent 不启动 | 同左 |
+
+Windows 打开剪贴板被其他进程占用时每 10 ms 重试，最多 10 次。位图转换只支持 24 位与 32 位非压缩或 BITFIELDS 位图，32 位位图的第四个字节全为零时按不透明处理，不支持的位图被跳过并回退到文本。复制文件不经剪贴板，由文件传输负责。
+
+## Agent 规则
+| 项 | 规则 |
+| --- | --- |
+| 轮询 | 每 `transferlimit.ClipboardPollInterval`（100 ms）读取变化计数 |
+| 去抖 | 计数变化后等待 `transferlimit.ClipboardDebounce`（300 ms），期间再次变化重新计时，到时读取一次，优先图片再文本 |
+| 大小限制 | 文本超过 1 MiB 或 PNG 超过 16 MiB 不发送，回调 skipped，文案 `剪贴板内容过大，未同步`；恰好等于上限仍发送 |
+| 回环抑制 | 记录最近一次同步（发送或写入）内容的哈希，读取到相同哈希时跳过；本地发送与远端写入互相清除对方的记录 |
+| 远端内容 | 开关开启时写入本地剪贴板，记录哈希与写入后的变化计数，回调 synced（incoming）；开关关闭时丢弃 |
+| 会话 | 只在服务推送 `is_session_active=true` 时读取与发送；没有会话或开关关闭期间的变化只更新计数，不补发 |
+| 开关 | 只保存在进程内存，默认开启 |
+| 建流 | 建流后先调用 `Send(nil)` 发出请求头，否则 connect-go 要等到首次发送内容才建立请求，服务端的会话状态推送收不到 |
+| 重连 | 本地流断开后等待 1 秒起、每次翻倍、最多 10 秒后重连，收到消息后回到 1 秒；断开时会话状态复位为 false |
+| 不支持 | `Options.Access` 为空时 `Run` 返回 `ErrUnsupported`，`GetState` 的 `IsSupported` 为 false |
+
+## 回调
+| 回调 | 载荷 | 触发 |
+| --- | --- | --- |
+| OnState | State{IsEnabled, IsSessionActive, IsSupported} | 开关或会话状态变化 |
+| OnSynced | SyncedEvent{Direction, ContentType, SizeBytes} | 发送成功或写入成功，direction 取 `incoming`、`outgoing`，contentType 取 `text`、`image` |
+| OnSkipped | SkippedEvent{ContentType, SizeBytes, Message} | 内容超过大小上限 |
+
+## 可注入依赖
+`Options` 中的 `Access`、`OpenStream`（本地流工厂）、`Clock`（当前时间与可取消等待）、日志与三个回调都可注入。`LocalStream` 的真实实现为 `connect.BidiStreamForClient`。
+
+## 依赖变更
+`golang.org/x/sys v0.48.0` 由间接依赖改为 `apps/desktop` 的直接依赖，仅 Windows 实现使用；不引入第三方剪贴板库，Linux 可编译与测试。
+
+## 异常与边界
+| 情况 | 行为 |
+| --- | --- |
+| 读取剪贴板出错 | 记录日志，本次不发送 |
+| 发送失败 | 记录日志并清除同步记录，同一内容再次复制时可重新发送 |
+| 对端内容类型未指定或超限 | 记录日志并丢弃 |
+| 写入本地剪贴板失败 | 记录日志，不回调 synced |
+| Agent 协程 panic | 捕获并记录，不影响进程 |
+
+## 测试
+用例见 `test_cases/desktop/unit/clipboard_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/clipboard/`。

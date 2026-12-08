@@ -1,6 +1,6 @@
 // 发现文件读取、令牌失效重试与返回结构转换的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -10,12 +10,14 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
@@ -300,6 +302,46 @@ func TestEventJSONFieldNames(t *testing.T) {
 	}
 }
 
+func TestClipboardAndTransferEventContract(t *testing.T) {
+	testCases := []struct {
+		name     string
+		payload  any
+		wantKeys []string
+	}{
+		{name: "ClipboardStateResponse", payload: ClipboardStateResponse{}, wantKeys: []string{"isEnabled", "isSessionActive", "isSupported"}},
+		{name: "ClipboardStateEvent", payload: ClipboardStateEvent{}, wantKeys: []string{"isEnabled", "isSessionActive", "isSupported"}},
+		{name: "ClipboardSyncedEvent", payload: ClipboardSyncedEvent{}, wantKeys: []string{"direction", "contentType", "sizeBytes"}},
+		{name: "ClipboardSkippedEvent", payload: ClipboardSkippedEvent{}, wantKeys: []string{"contentType", "sizeBytes", "message"}},
+		{name: "TransferFileEvent", payload: TransferFileEvent{}, wantKeys: []string{"fileId", "name", "relativePath", "sizeBytes"}},
+		{name: "TransferStartedEvent", payload: TransferStartedEvent{Files: []TransferFileEvent{}}, wantKeys: []string{"transferId", "deviceId", "files"}},
+		{name: "TransferProgressEvent", payload: TransferProgressEvent{}, wantKeys: []string{"transferId", "fileId", "sentBytes", "sizeBytes", "bytesPerSecond", "remainingSeconds", "status", "message"}},
+		{name: "TransferFinishedEvent", payload: TransferFinishedEvent{}, wantKeys: []string{"transferId", "status", "message", "fileCount", "failedCount"}},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			content, err := json.Marshal(testCase.payload)
+			require.NoError(t, err)
+
+			var fields map[string]any
+			require.NoError(t, json.Unmarshal(content, &fields))
+
+			assert.Len(t, fields, len(testCase.wantKeys))
+
+			for _, key := range testCase.wantKeys {
+				assert.Contains(t, fields, key)
+			}
+		})
+	}
+
+	assert.Equal(t, "desk:clipboard-state", EventClipboardState)
+	assert.Equal(t, "desk:clipboard-synced", EventClipboardSynced)
+	assert.Equal(t, "desk:clipboard-skipped", EventClipboardSkipped)
+	assert.Equal(t, "desk:transfer-started", EventTransferStarted)
+	assert.Equal(t, "desk:transfer-progress", EventTransferProgress)
+	assert.Equal(t, "desk:transfer-finished", EventTransferFinished)
+}
+
 func TestEventNameConstants(t *testing.T) {
 	assert.Equal(t, "desk:node-state", EventNodeState)
 	assert.Equal(t, "desk:service-status", EventServiceStatus)
@@ -508,4 +550,214 @@ func TestDefaultClientsRefusedConnectionReturnsUnavailable(t *testing.T) {
 	_, err = service.GetLocalStatus(context.Background())
 
 	assert.Equal(t, ErrServiceUnavailable, err)
+}
+
+// fakeTransferHandler 是真实 ConnectRPC 服务端，用来验证传输客户端与流适配器。
+type fakeTransferHandler struct {
+	desklinkv1connect.UnimplementedLocalTransferServiceHandler
+	mutex            sync.Mutex
+	receiveDirectory string
+	uploadedHeader   *desklinkv1.UploadFileHeader
+	uploadedBytes    int
+	clipboardRequest chan *desklinkv1.SyncClipboardRequest
+}
+
+func (handler *fakeTransferHandler) checkToken(header http.Header) error {
+	if header.Get("Authorization") != "Bearer secret" {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("令牌无效"))
+	}
+
+	return nil
+}
+
+func (handler *fakeTransferHandler) GetReceiveDirectory(ctx context.Context, request *connect.Request[desklinkv1.GetReceiveDirectoryRequest]) (*connect.Response[desklinkv1.GetReceiveDirectoryResponse], error) {
+	if err := handler.checkToken(request.Header()); err != nil {
+		return nil, err
+	}
+
+	handler.mutex.Lock()
+	defer handler.mutex.Unlock()
+
+	return connect.NewResponse(&desklinkv1.GetReceiveDirectoryResponse{Path: handler.receiveDirectory}), nil
+}
+
+func (handler *fakeTransferHandler) SetReceiveDirectory(ctx context.Context, request *connect.Request[desklinkv1.SetReceiveDirectoryRequest]) (*connect.Response[desklinkv1.SetReceiveDirectoryResponse], error) {
+	if err := handler.checkToken(request.Header()); err != nil {
+		return nil, err
+	}
+
+	handler.mutex.Lock()
+	defer handler.mutex.Unlock()
+
+	handler.receiveDirectory = request.Msg.GetPath()
+
+	return connect.NewResponse(&desklinkv1.SetReceiveDirectoryResponse{}), nil
+}
+
+func (handler *fakeTransferHandler) PrepareFileUpload(ctx context.Context, request *connect.Request[desklinkv1.PrepareFileUploadRequest]) (*connect.Response[desklinkv1.PrepareFileUploadResponse], error) {
+	if err := handler.checkToken(request.Header()); err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(&desklinkv1.PrepareFileUploadResponse{TransferId: "real-transfer"}), nil
+}
+
+func (handler *fakeTransferHandler) UploadFile(ctx context.Context, stream *connect.ClientStream[desklinkv1.UploadFileRequest]) (*connect.Response[desklinkv1.UploadFileResponse], error) {
+	if err := handler.checkToken(stream.RequestHeader()); err != nil {
+		return nil, err
+	}
+
+	for stream.Receive() {
+		handler.mutex.Lock()
+
+		if header := stream.Msg().GetHeader(); header != nil {
+			handler.uploadedHeader = header
+		} else {
+			handler.uploadedBytes += len(stream.Msg().GetChunk())
+		}
+
+		handler.mutex.Unlock()
+	}
+
+	if err := stream.Err(); err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(&desklinkv1.UploadFileResponse{SavedPath: "/saved/file"}), nil
+}
+
+func (handler *fakeTransferHandler) SyncClipboard(ctx context.Context, stream *connect.BidiStream[desklinkv1.SyncClipboardRequest, desklinkv1.SyncClipboardResponse]) error {
+	if err := handler.checkToken(stream.RequestHeader()); err != nil {
+		return err
+	}
+
+	err := stream.Send(&desklinkv1.SyncClipboardResponse{
+		Payload: &desklinkv1.SyncClipboardResponse_SessionState{
+			SessionState: &desklinkv1.ClipboardSessionState{IsSessionActive: true},
+		},
+	})
+
+	if err != nil {
+		return err
+	}
+
+	request, err := stream.Receive()
+
+	if err != nil {
+		return err
+	}
+
+	handler.clipboardRequest <- request
+
+	return nil
+}
+
+// startTransferServer 启动支持明文 HTTP/2 的假本地传输服务并写入发现文件。
+func startTransferServer(t *testing.T, handler *fakeTransferHandler) {
+	t.Helper()
+
+	_, httpHandler := desklinkv1connect.NewLocalTransferServiceHandler(handler)
+	server := httptest.NewUnstartedServer(httpHandler)
+	protocols := new(http.Protocols)
+
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+
+	server.Config.Protocols = protocols
+	server.Start()
+	t.Cleanup(server.Close)
+
+	dataDir := t.TempDir()
+
+	t.Setenv("DESKLINK_DATA_DIR", dataDir)
+	require.NoError(t, localapi.WriteDiscovery(filepath.Join(dataDir, localapi.DiscoveryFileName), localapi.Discovery{
+		Address: server.Listener.Addr().String(),
+		Token:   "secret",
+	}))
+}
+
+func TestDefaultTransferClientUploadsFileAndManagesReceiveDirectory(t *testing.T) {
+	handler := &fakeTransferHandler{}
+
+	startTransferServer(t, handler)
+
+	emitter := &fakeEmitter{}
+	homeDir := t.TempDir()
+	service := NewDeskService(Options{
+		Emitter:        emitter,
+		Browser:        &fakeBrowser{},
+		GOOS:           "darwin",
+		ResolveHomeDir: func() (string, error) { return homeDir, nil },
+		ResolveDownloadsDir: func() (string, error) {
+			return filepath.Join(homeDir, "Downloads"), nil
+		},
+		Dialogs: &fakeDialogs{directory: "/data/picked"},
+	})
+
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+
+	directory, err := service.GetReceiveDirectory()
+
+	require.NoError(t, err)
+	assert.Equal(t, "", directory)
+
+	picked, err := service.PickReceiveDirectory()
+
+	require.NoError(t, err)
+	assert.Equal(t, "/data/picked", picked)
+
+	directory, err = service.GetReceiveDirectory()
+
+	require.NoError(t, err)
+	assert.Equal(t, "/data/picked", directory)
+
+	paths := createTransferFiles(t, map[string]string{"hello.txt": "hello world"}, []string{"hello.txt"})
+	transferID, err := service.SendFiles(testDeviceID, paths)
+
+	require.NoError(t, err)
+	assert.Equal(t, "real-transfer", transferID)
+
+	emitter.waitForCount(t, EventTransferFinished, 1)
+
+	assert.Equal(t, TransferFinishedEvent{TransferID: "real-transfer", Status: "done", FileCount: 1}, emitter.getNamed(EventTransferFinished)[0])
+
+	handler.mutex.Lock()
+	defer handler.mutex.Unlock()
+
+	require.NotNil(t, handler.uploadedHeader)
+	assert.Equal(t, testDeviceID, handler.uploadedHeader.GetDeviceId())
+	assert.Equal(t, "hello.txt", handler.uploadedHeader.GetFileInfo().GetRelativePath())
+	assert.Equal(t, "real-transfer", handler.uploadedHeader.GetFileInfo().GetTransferId())
+	assert.Equal(t, 11, handler.uploadedBytes)
+}
+
+func TestDefaultTransferClientSyncsClipboardOverBidiStream(t *testing.T) {
+	handler := &fakeTransferHandler{clipboardRequest: make(chan *desklinkv1.SyncClipboardRequest, 1)}
+
+	startTransferServer(t, handler)
+
+	access := &fakeClipboardAccess{}
+	emitter := &fakeEmitter{}
+	service := NewDeskService(Options{
+		Emitter:         emitter,
+		Browser:         &fakeBrowser{},
+		GOOS:            "darwin",
+		ClipboardAccess: access,
+	})
+
+	require.NoError(t, service.ServiceStartup(context.Background(), applicationServiceOptions()))
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+
+	emitter.waitForCount(t, EventClipboardState, 1)
+	assert.Equal(t, ClipboardStateEvent{IsEnabled: true, IsSessionActive: true, IsSupported: true}, emitter.getNamed(EventClipboardState)[0])
+
+	access.copyText("over-the-wire")
+
+	select {
+	case request := <-handler.clipboardRequest:
+		assert.Equal(t, "over-the-wire", string(request.GetContent()))
+		assert.Equal(t, desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, request.GetContentType())
+	case <-time.After(testWait):
+		t.Fatal("等待服务端收到剪贴板内容超时")
+	}
 }
