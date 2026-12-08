@@ -1,6 +1,6 @@
 // 渲染并原子写入 Sunshine 实例的配置文件与目录结构
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -26,12 +26,13 @@ const webUIOrigin = "pc"
 // instanceHostName 是该实例在 Moonlight 中显示的主机名，与用户自己的 Sunshine 区分。
 const instanceHostName = "DeskLink"
 
-// EnsureDirs 创建配置目录、证书目录与子进程 HOME 目录。
+// EnsureDirs 创建配置目录、证书目录、子进程 HOME 目录与配置文件所在目录。
 func (layout Layout) EnsureDirs() error {
 	dirs := []string{
 		layout.configDir,
 		filepath.Dir(layout.CertFile()),
 		layout.HomeDir(),
+		filepath.Dir(layout.ConfigFile()),
 	}
 
 	for _, dir := range dirs {

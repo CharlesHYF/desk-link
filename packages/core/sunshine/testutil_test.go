@@ -1,6 +1,6 @@
 // Sunshine 包测试共用的目录、端口与替身辅助函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -46,19 +46,16 @@ func pickFreeBase(t *testing.T) int {
 	return 0
 }
 
-// newFakeManager 用测试二进制作为 Sunshine 替身创建 Manager，端口只允许使用 freeBase。
+// newFakeManager 用带 assets/apps.json 的测试二进制副本作为 Sunshine 替身创建 Manager，端口只允许使用 freeBase。
 func newFakeManager(t *testing.T, mode string, freeBase int) *Manager {
 	t.Helper()
 
 	t.Setenv(fakeModeEnv, mode)
 
-	binaryPath, err := os.Executable()
-	require.NoError(t, err)
-
 	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
 
 	manager, err := NewManager(Options{
-		BinaryPath:   binaryPath,
+		BinaryPath:   fakeBinaryPath,
 		ConfigDir:    configDir,
 		StartTimeout: 15 * time.Second,
 		StopTimeout:  2 * time.Second,

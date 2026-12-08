@@ -236,3 +236,19 @@
 **理由**：1.0 先交付连接、画质、传输与安装卸载主链路；唤醒依赖网卡与局域网环境，防窥依赖 Windows 虚拟显示驱动与 macOS 没有公开接口的抓屏过滤，验证成本高，不应拖住 1.0。
 **影响**：1.0 离线设备不能被唤醒，被控端会话中本地屏幕始终可见；"正在被远程控制"提示条与被控端安全不受影响；后续版本恢复这两项时按 prd.md 保留的 3.9 与 3.10 重新评审并补回前端入口；`isPrivacyMode` 在 Wails 画质绑定的 Go 请求结构里仍存在，前端不传时取默认值 false。
 **放弃的方案**：1.0 只做 Windows 防窥、macOS 推迟，两端体验不一致且仍要承担虚拟显示驱动的安装与回滚风险；保留界面入口但置灰，会给用户一个 1.0 永远不会生效的功能暗示。
+
+## 32. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
+**选择**：
+- sunshinesvc.exe 安装到 `<安装目录>\sunshine\tools\sunshinesvc.exe`，清单路径 `sunshine/tools/sunshinesvc.exe`；`desk-link-sunshine` 服务定义不再带参数。
+- `sunshine.conf` 在 Windows 服务模式下的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`，路径经 `sunshineLaunch.ConfigFile`、`daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 传到 Manager；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
+- macOS 行为不变，plist 直接把 conf 路径作为参数传给 Sunshine。
+- 覆盖安装沿用"旧安装目录改名为 .backup、解压新包、已有服务 UpdateConfig"的流程，旧版 `sunshine\sunshinesvc.exe` 随旧目录进入备份并在成功后删除，服务 BinaryPath 更新为 tools 子路径。
+**理由**：上游 sunshinesvc 把工作目录设为自身路径去掉两级后的目录，再以相对名启动 `Sunshine.exe`，且不转交任何服务参数；无参数的 Sunshine 只读自己目录下的 `config\sunshine.conf`。服务参数无效、sunshinesvc 放在 `sunshine\` 根目录时找不到 Sunshine.exe，两件事都只能顺着上游行为解决，不改 Sunshine 分支与 sunshinesvc。依据与源码行号见 `docs/notes.md` 的 devtest-fixes T2 调查记录。
+**代价**：配置文件落在 Program Files 下，普通用户不可写（写入由未指定账户、默认 LocalSystem 的 desk-link 服务完成），卸载随安装目录一起删除；conf 与状态文件分处两个目录，`Layout.ConfigFile()` 不再等于 `ConfigDir()/sunshine.conf`；`daemon.Options` 与 `sunshine.Options` 因此各多一个可选的配置文件字段。
+**影响**：决策 29 中"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。
+**放弃的方案**：用 `sc config` 或 `sunshine.exe` 命令行参数转交 conf，sunshinesvc 不转交；改 Sunshine 分支让它读环境变量，要长期维护分支补丁；让 desk-link 把 conf 写到 `ProgramData` 再复制到 sunshine 目录，两份文件会不一致。
+
+## 33. 连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）
+**选择**：连接码页的指纹面板明确写出尚未校验连接码、核对指纹后才会提交，确认按钮写"指纹一致，提交连接码"，连接中显示已等待秒数与约 20 秒后提示的进度文案；Wails 环境的界面快照改为空快照合并真实字段，最近连接与串流统计没有真实来源时显示空状态与"暂无数据"。
+**理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
+**代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。

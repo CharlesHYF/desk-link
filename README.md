@@ -47,12 +47,12 @@ Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏
 
 当前固定的第三方版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 [docs/notes.md](docs/notes.md) 末尾。
 
-`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf` 后启动它，退出或关闭被控时停止它，两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 29 条：
+`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf`、以 Sunshine 可执行文件所在目录为工作目录执行 `--creds` 并核验凭据文件后启动它，退出或关闭被控时停止它。Windows 由 `sunshine\tools\sunshinesvc.exe` 以 `sunshine\` 为工作目录在用户会话启动无参数的 `Sunshine.exe`，它读取 `sunshine\config\sunshine.conf`，conf 内的状态、凭据、证书与日志仍指向 `ProgramData\DeskLink\sunshine`。两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 29 条：
 
 ![Sunshine 服务启停流程](docs/diagrams/sunshine-service-model.png)
 
 ### macOS 部署与卸载
-首次启动部署流程与部署后的文件位置（[drawio 源文件](docs/diagrams/macos-deploy.drawio)）：
+首次启动部署流程、每次启动的部署状态判定（版本号相同时再比较服务程序 SHA-256，开发构建的版本号恒为 `0.0.0-dev`）与部署后的文件位置（[drawio 源文件](docs/diagrams/macos-deploy.drawio)）。服务日志为 macOS `/Library/Logs/DeskLink/desk-link.log`、Windows `C:\ProgramData\DeskLink\logs\desk-link.log`，桌面应用日志为 macOS `~/Library/Logs/DeskLink/desklink.log`、Windows `%LOCALAPPDATA%\DeskLink\logs\desklink.log`，轮转规则与降级见 [docs/modules/core/logging.md](docs/modules/core/logging.md)：
 
 ![macOS 首次启动部署](docs/diagrams/macos-deploy.png)
 

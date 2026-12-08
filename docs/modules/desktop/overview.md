@@ -93,15 +93,17 @@ apps/desktop/
 | store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
 
 ### 字段来源
-Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
+Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不调用 `mockDeskDataSource.loadSnapshot`；浏览器开发模式全部来自模拟数据：
 
 | 字段 | 来源 |
 | --- | --- |
 | account | 真实：`accountLoginName`、`tailnetName` |
 | localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
-| localMachine.lanIp、connectCode、hasFixedPassword | 模拟数据（已知缺口） |
+| localMachine.lanIp、connectCode、hasFixedPassword、certificateFingerprint | 空值，由 `loadConnectCodeInfo` 经连接码数据源写入 |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
-| connectionRecords、transfers、incomingFileNames、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| connectionRecords、transfers、incomingFileNames、componentVersions、releaseNotes | 空数组，暂无真实来源 |
+| controller | 空文案与安全默认值（displayText 为空、1080p、60 Hz、无 HDR、解码器为空），暂无真实来源 |
+| streamStats | null，界面显示暂无数据，字段来源与显示规则见 `streaming.md` 的统计显示一节 |
 | installTasks、uninstallTasks | 原型遗留，安装器页面已改用真实进度事件，不再读取 |
 
 后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
@@ -129,7 +131,7 @@ main.ts
   |
   +-- loadDeskData()                              store/modules/desk.ts
   |     +-- 订阅五类 desk:* 事件
-  |     +-- deskDataSource.loadSnapshot()         真实字段 + 模拟字段
+  |     +-- deskDataSource.loadSnapshot()         Wails 内为真实字段加空值，浏览器预览为模拟数据
   |     +-- refreshLocalStatus()                  写入 deskStatus、isSignedIn、被控状态
   |
   +-- createApp(App).use(ChUI).use(router).mount("#app")
@@ -167,7 +169,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
-| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
+| 无真实来源的字段 | `connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes`、`streamStats` | Wails 窗口内为空值，最近连接显示空状态，串流统计显示暂无数据，对应后台接口随各自任务接入 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
 
 ### 状态同步规则
@@ -347,6 +349,8 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | `make run-desktop` | 构建并启动桌面应用 |
 
 Go 入口用 `go:embed` 内嵌 `frontend/dist`，编译前必须先执行 `npm run build`。
+
+日志位置：桌面应用经 `logging.OpenLogger` 同时写 stderr 与用户日志目录下的轮转文件 `desklink.log`，macOS 为 `~/Library/Logs/DeskLink`，Windows 为 `%LOCALAPPDATA%\DeskLink\logs`，单文件 5 MiB、保留 3 个备份；打开失败时降级为只写 stderr。详见 `docs/modules/core/logging.md`。
 
 ## Moonlight 管理与连接流程
 Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面已经由 DeskService 调用 `connector` 接入（见 `desk-service.md` 的连接时序），无界面的 `desklink-connect` 命令仍可用于真机实测。

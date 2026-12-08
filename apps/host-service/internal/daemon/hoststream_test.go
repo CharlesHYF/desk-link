@@ -328,6 +328,7 @@ func newStreamFixture(t *testing.T) *streamFixture {
 	fixture.options = newServiceOptions(fixture.node, filepath.Join(dataDir, localapi.DiscoveryFileName), ":47980")
 	fixture.options.SunshineBinaryPath = "/fake/sunshine"
 	fixture.options.SunshineConfigDir = filepath.Join(dataDir, "DeskLink", "sunshine")
+	fixture.options.SunshineConfigFile = filepath.Join(dataDir, "DeskLink", "install", "sunshine", "config", "sunshine.conf")
 	fixture.options.RevocablePairingsPath = filepath.Join(dataDir, RevocablePairingsFileName)
 	fixture.options.NewSunshine = func(options sunshine.Options) (SunshineInstance, error) {
 		fixture.mutex.Lock()
@@ -478,6 +479,46 @@ func TestSubmitPairingPinSucceedsThroughInjectedSubmitter(t *testing.T) {
 	require.Len(t, fixture.createdOptions, 1)
 	assert.Equal(t, "/fake/sunshine", fixture.createdOptions[0].BinaryPath)
 	assert.Equal(t, fixture.options.SunshineConfigDir, fixture.createdOptions[0].ConfigDir)
+	assert.Equal(t, fixture.options.SunshineConfigFile, fixture.createdOptions[0].ConfigFile)
+}
+
+// failingServiceControl 是启动必定失败的服务控制，用来在 conf 写好后中止启动。
+type failingServiceControl struct{}
+
+// Start 返回固定错误。
+func (failingServiceControl) Start(_ context.Context) error {
+	return errors.New("测试中止服务启动")
+}
+
+// Stop 什么也不做。
+func (failingServiceControl) Stop(_ context.Context) error {
+	return nil
+}
+
+func TestCreateInstanceWritesWindowsServiceConfigToSunshineExeDirectory(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "DeskLink")
+	configDir := filepath.Join(root, "sunshine")
+	configFile := filepath.Join(root, "install", "sunshine", "config", "sunshine.conf")
+	options := Options{
+		SunshineConfigDir:      configDir,
+		SunshineConfigFile:     configFile,
+		SunshineServiceControl: failingServiceControl{},
+	}
+	stream := newHostStream(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), nil, options)
+
+	instance, err := stream.createInstance()
+	require.NoError(t, err)
+
+	_, startErr := instance.Start(context.Background())
+	require.Error(t, startErr, "替身服务拒绝启动，此时 conf 已经写好")
+
+	content, err := os.ReadFile(configFile)
+	require.NoError(t, err, "sunshine.exe 无参数时读取的位置必须有 conf")
+	assert.Contains(t, string(content), "bind_address = 127.0.0.1\n")
+	assert.Regexp(t, `(?m)^port = \d+$`, string(content))
+	assert.Contains(t, string(content), "file_state = "+filepath.Join(configDir, "sunshine_state.json")+"\n")
+	assert.NoFileExists(t, filepath.Join(configDir, "sunshine.conf"))
+	assert.FileExists(t, filepath.Join(configDir, "desklink-instance.json"), "凭据与实例文件仍在配置目录")
 }
 
 func TestRequestSessionReturnsSunshineCertificateFingerprint(t *testing.T) {

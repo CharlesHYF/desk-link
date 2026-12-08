@@ -59,6 +59,8 @@ type Options struct {
 	SunshineServiceControl sunshine.ServiceControl
 	// SunshineConfigDir 是 Sunshine 的独立配置目录，路径中需要有以 DeskLink 开头的目录名。
 	SunshineConfigDir string
+	// SunshineConfigFile 非空时覆盖 sunshine.conf 的位置，Windows 服务模式指向 sunshine.exe 目录下的 config，为空时放在 SunshineConfigDir。
+	SunshineConfigFile string
 	// ConnectCodeSettingsPath 是固定密码哈希与本机确认开关文件的路径，为空时只保存在内存。
 	ConnectCodeSettingsPath string
 	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。

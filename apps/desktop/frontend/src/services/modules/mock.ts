@@ -46,6 +46,7 @@ import type {
 	SaveQualitySelectionReqVO,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
+	StreamStats,
 	SetRemoteControlReqVO,
 	SwitchDisplayReqVO,
 	TransferItem,
@@ -420,6 +421,23 @@ const MOCK_INSTALL_TASKS: InstallTask[] = [
 		detail: "DeskLink",
 	},
 ];
+
+const MOCK_STREAM_STATS: StreamStats = {
+	latencyMs: 8,
+	bitrateMbps: 20,
+	bitrateHistory: [
+		19.2,
+		20.4,
+		21.1,
+		18.8,
+		20.0,
+		19.6,
+		21.3,
+		20.7,
+		19.9,
+		20.2,
+	],
+};
 
 const MOCK_UNINSTALL_TASKS: InstallTask[] = [
 	{
@@ -1117,6 +1135,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			releaseNotes: MOCK_RELEASE_NOTES,
 			installTasks: MOCK_INSTALL_TASKS,
 			uninstallTasks: MOCK_UNINSTALL_TASKS,
+			streamStats: MOCK_STREAM_STATS,
 		});
 	},
 
