@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "46d3bb30b454847ae5b13e886f76a794ef3572ad",
+ "base_sha": "2cdc5fa02a7d97e5d98d6a0c30c1864b663673fd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:cb67b3d0-505d-4950-bb4f-4a1cd55f9f8c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:ci-pr-only:T1:9f1f8f380301"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "da1815587ee5dda4e3cf72278ec9646b914f50c164158899a9a894653c3a0493",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2046793113/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ef5d18c92704bb529c76b1f2b2fc5892a381b237e1df6dc5adabb98a427cd5b7",
+   "output_tail": "        \tTest:       \tTestVerifyWorkflowRunsPushOnlyOnMain\n        \tMessages:   \t子任务合并进集成分支时不触发云端 CI，只有 main 的 push 触发\nFAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.977s\nFAIL\n\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.608s\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/workflow_trigger_test.go",
+   "line": 29,
+   "description": "任务说明要求 workflow_dispatch 保持不变，但新测试只断言了 push.branches 与 pull_request.branches，没有断言 on.workflow_dispatch 仍然存在。以后如果误删 workflow_dispatch，这个测试发现不了。",
+   "evidence": "workflowTriggers 结构体（第 17-27 行）只声明了 Push 与 PullRequest 两个字段；verify.yml 第 16 行 `workflow_dispatch:` 没有对应断言。建议加一个 WorkflowDispatch *struct{} 字段并断言非 nil（yaml.v3 解析空值时需要用 yaml.Node 或 map 来判断键是否存在）。"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 41,
+   "description": "选择检查范围那一步的注释仍写着 \"功能分支走增量\"。去掉 feature/** 与 agents/** 的 push 触发后，功能分支只有手动 workflow_dispatch 才会走到后两个分支（第 48-52 行），这句注释已经和实际触发范围不符。",
+   "evidence": "第 41 行注释 `# 主干与 PR 走全量，功能分支走增量：越接近交付，检查越全`；本 PR 删除了 push.branches 中的 \"feature/**\" 与 \"agents/**\"（diff 第 11-12 行）。"
+  }
+ ],
+ "created_at": "2026-12-08T06:49:41Z"
+}
