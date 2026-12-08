@@ -1,6 +1,6 @@
 // 桌面界面与本机 desk-link 服务之间的本地接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 syntax = "proto3";
 
@@ -40,6 +40,16 @@ service LocalService {
   rpc WatchConnectRequests(WatchConnectRequestsRequest) returns (stream WatchConnectRequestsResponse);
   // RespondConnectRequest 提交本机用户对连接请求的允许或拒绝，请求不存在或已结束时返回 NotFound。
   rpc RespondConnectRequest(RespondConnectRequestRequest) returns (RespondConnectRequestResponse);
+  // ListConnectionRecords 按开始时间倒序查询连接记录，direction 与 result 为 UNSPECIFIED 表示不筛选，limit 为 0 表示全部。
+  rpc ListConnectionRecords(ListConnectionRecordsRequest) returns (ListConnectionRecordsResponse);
+  // ClearConnectionRecords 清空全部连接记录。
+  rpc ClearConnectionRecords(ClearConnectionRecordsRequest) returns (ClearConnectionRecordsResponse);
+  // SetLANConnectAllowed 设置是否允许局域网连接码连接，关闭后不监听局域网接口。
+  rpc SetLANConnectAllowed(SetLANConnectAllowedRequest) returns (SetLANConnectAllowedResponse);
+  // WatchActiveSession 先推送当前会话状态，之后在会话开始、结束、替换时推送。
+  rpc WatchActiveSession(WatchActiveSessionRequest) returns (stream WatchActiveSessionResponse);
+  // ExportDiagnostics 导出诊断信息压缩包，服务端未接入导出能力时返回 Unimplemented。
+  rpc ExportDiagnostics(ExportDiagnosticsRequest) returns (ExportDiagnosticsResponse);
 }
 
 enum NodeState {
@@ -140,6 +150,8 @@ message GetConnectCodeInfoResponse {
   repeated string lan_ips = 5;
   // 局域网接口 TLS 证书的 SHA-256 指纹，大写十六进制，控制端直连时需与它核对
   string certificate_fingerprint = 6;
+  // 是否允许局域网连接码连接，默认允许
+  bool is_lan_connect_allowed = 7;
 }
 
 message RefreshConnectCodeRequest {}
@@ -188,3 +200,105 @@ message RespondConnectRequestRequest {
 }
 
 message RespondConnectRequestResponse {}
+
+// ConnectionDirection 是连接记录的方向，UNSPECIFIED 在筛选时表示不限。
+enum ConnectionDirection {
+  CONNECTION_DIRECTION_UNSPECIFIED = 0;
+  // 本机控制其他设备
+  CONNECTION_DIRECTION_CONTROL = 1;
+  // 本机被其他设备控制
+  CONNECTION_DIRECTION_CONTROLLED = 2;
+}
+
+// ConnectionMethod 是连接使用的认证方式。
+enum ConnectionMethod {
+  CONNECTION_METHOD_UNSPECIFIED = 0;
+  CONNECTION_METHOD_SAME_ACCOUNT = 1;
+  CONNECTION_METHOD_TEMPORARY_CODE = 2;
+  CONNECTION_METHOD_FIXED_PASSWORD = 3;
+}
+
+// ConnectionLink 是连接经过的链路。
+enum ConnectionLink {
+  CONNECTION_LINK_UNSPECIFIED = 0;
+  CONNECTION_LINK_DIRECT = 1;
+  CONNECTION_LINK_RELAY = 2;
+  CONNECTION_LINK_LAN = 3;
+}
+
+// ConnectionResult 是连接申请的结果，UNSPECIFIED 在筛选时表示不限。
+enum ConnectionResult {
+  CONNECTION_RESULT_UNSPECIFIED = 0;
+  CONNECTION_RESULT_SUCCESS = 1;
+  CONNECTION_RESULT_WRONG_PASSWORD = 2;
+  CONNECTION_RESULT_REJECTED = 3;
+  CONNECTION_RESULT_TIMEOUT = 4;
+  CONNECTION_RESULT_PEER_UNAVAILABLE = 5;
+  CONNECTION_RESULT_LOCKED = 6;
+}
+
+// ConnectionEndReason 是成功连接的断开原因，进行中与失败的记录为 UNSPECIFIED。
+enum ConnectionEndReason {
+  CONNECTION_END_REASON_UNSPECIFIED = 0;
+  CONNECTION_END_REASON_CONTROLLER_ENDED = 1;
+  CONNECTION_END_REASON_HOST_LOCAL_ENDED = 2;
+  CONNECTION_END_REASON_NETWORK_LOST = 3;
+  CONNECTION_END_REASON_REMOTE_CONTROL_DISABLED = 4;
+}
+
+// ConnectionRecord 是一次连接申请的记录，不含连接码、密码、令牌与密钥。
+message ConnectionRecord {
+  string record_id = 1;
+  // 开始时间，Unix 毫秒
+  int64 started_at_unix_ms = 2;
+  ConnectionDirection direction = 3;
+  // 对端设备名，没有设备名时为 IP
+  string peer_name = 4;
+  ConnectionMethod method = 5;
+  ConnectionLink link = 6;
+  // 中继区域名，非中继时为空
+  string region_name = 7;
+  // 会话持续时间，毫秒；失败与进行中的记录为 0
+  int64 duration_ms = 8;
+  bool is_in_progress = 9;
+  ConnectionResult result = 10;
+  ConnectionEndReason end_reason = 11;
+}
+
+message ListConnectionRecordsRequest {
+  ConnectionDirection direction = 1;
+  ConnectionResult result = 2;
+  // 返回条数上限，0 表示全部
+  uint32 limit = 3;
+}
+
+message ListConnectionRecordsResponse {
+  repeated ConnectionRecord records = 1;
+}
+
+message ClearConnectionRecordsRequest {}
+
+message ClearConnectionRecordsResponse {}
+
+message SetLANConnectAllowedRequest {
+  bool is_allowed = 1;
+}
+
+message SetLANConnectAllowedResponse {}
+
+message WatchActiveSessionRequest {}
+
+message WatchActiveSessionResponse {
+  bool has_active_session = 1;
+  // 当前会话的控制端名称，没有会话时为空
+  string client_name = 2;
+  string session_id = 3;
+}
+
+message ExportDiagnosticsRequest {}
+
+message ExportDiagnosticsResponse {
+  // 诊断压缩包内容
+  bytes archive = 1;
+  string suggested_file_name = 2;
+}

@@ -220,3 +220,8 @@
 - 查证结论不在此重复：Windows 压缩包结构与 `sunshinesvc.exe` 参数转交见上文"调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）"，macOS `Sunshine.app` 可执行文件名见"调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）"，服务模式的 launchd 与 SCM 行为见"调查记录：Sunshine 服务模式（T1 core/sunshine）"。
 - 未确认：以上两个版本的实际下载包未在本任务内取得，T2 与 T4 记录的环境都拒绝了网络请求；版本号来自任务约定，不是本次下载核对的结果。确认方法：在可联网机器上下载两个文件，核对 `Sunshine-macOS-arm64.dmg` 内 `Sunshine.app` 的 `CFBundleShortVersionString` 与压缩包文件名，把输出补写到本节。
 - 服务模型取舍见 `docs/decisions.md` 第 29 条。
+
+## 待实测项：被控开关停启 Sunshine 与连接记录（T1 host-security-settings，2026-12-08）
+- 未验证：关闭被控开关后 `sunshine.Manager.Stop` 再 `Start` 在 macOS LaunchDaemon 与 Windows 服务模式下的耗时与端口组是否变化，本次只用假实例验证了调用顺序、会话 1 秒内结束与转发重建。确认方法：真机开启被控后会话中关闭开关，记录会话结束与 Sunshine 进程消失的时间，再开启后核对转发端口与实际端口组一致。
+- 未验证：被控端 `RequestSession` 记录的链路类型依赖 `tailnet.LinkMonitor` 的 5 秒快照，快照里没有对端时链路为 UNSPECIFIED，界面应显示为空而不是直连。确认方法：真机同账号连接后读取 `ListConnectionRecords` 的 `link` 与 `region_name`。
+- 未确认：服务异常退出后残留的进行中记录按 NETWORK_LOST 结束且时长为 0，PRD 没有规定这种记录的展示，界面可显示"时长未知"。

@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -51,6 +51,16 @@ type SunshineAPI interface {
 // ActiveSessionSource 提供当前会话，由 session.Manager 实现。
 type ActiveSessionSource interface {
 	GetActive() (session.Session, bool)
+}
+
+// sessionEnder 是可以按原因结束会话的会话来源，由 session.Manager 实现。
+type sessionEnder interface {
+	EndWithReason(sessionID string, reason session.EndReason) error
+}
+
+// LANConnectSource 提供允许局域网连接码连接的设置值，由 connectcode.Manager 实现。
+type LANConnectSource interface {
+	IsLANConnectAllowed() bool
 }
 
 // RemoteControlSource 提供被控开关的当前值与变化通知，由 hostinfo.Provider 实现。
@@ -115,9 +125,12 @@ type hostStream struct {
 	reconcileMutex sync.Mutex
 	remoteControl  RemoteControlSource
 
-	mutex      sync.Mutex
-	instance   SunshineInstance
-	actualSet  ports.PortSet
+	mutex     sync.Mutex
+	instance  SunshineInstance
+	actualSet ports.PortSet
+	// suspended 是因被控开关关闭而没有运行的 Sunshine 实例，开关重新开启时再启动。
+	suspended  SunshineInstance
+	lanConnect LANConnectSource
 	isRunning  bool
 	forwarding io.Closer
 	lanForward io.Closer
@@ -185,6 +198,7 @@ func (stream *hostStream) buildCertificateSource() remoteapi.CertificateSource {
 }
 
 // Start 启动 Sunshine 并等待健康检查通过，失败只记录错误日志，服务继续运行。
+// 被控开关关闭时只创建实例不启动，开关重新开启后再启动。
 func (stream *hostStream) Start(ctx context.Context) {
 	if !stream.isEnabled() {
 		return
@@ -198,12 +212,31 @@ func (stream *hostStream) Start(ctx context.Context) {
 		return
 	}
 
+	if !stream.isRemoteControlAllowed() {
+		stream.mutex.Lock()
+		stream.suspended = instance
+		stream.mutex.Unlock()
+
+		stream.logger.Info("被控开关已关闭，暂不启动 Sunshine")
+
+		return
+	}
+
+	if !stream.startInstance(ctx, instance) {
+		return
+	}
+
+	stream.reconcileForwarding(ctx)
+}
+
+// startInstance 启动 Sunshine 实例、取消残留配对并登记为运行中，失败只记录错误日志并返回 false。
+func (stream *hostStream) startInstance(ctx context.Context, instance SunshineInstance) bool {
 	actualSet, err := instance.Start(ctx)
 
 	if err != nil {
 		stream.logger.Error("启动 Sunshine 失败，被控端串流不可用", "error", err)
 
-		return
+		return false
 	}
 
 	stream.revokeLeftoverPairings(instance)
@@ -212,10 +245,12 @@ func (stream *hostStream) Start(ctx context.Context) {
 	stream.instance = instance
 	stream.actualSet = actualSet
 	stream.isRunning = true
+	stream.suspended = nil
 	stream.mutex.Unlock()
 
 	stream.logger.Info("Sunshine 已启动", "baseTCP", actualSet.TCP[0], "baseUDP", actualSet.UDP[0])
-	stream.reconcileForwarding(ctx)
+
+	return true
 }
 
 // BindSessions 绑定会话来源，记录配对时据此判断会话是否为连接码或固定密码会话。
@@ -245,6 +280,31 @@ func (stream *hostStream) BindRemoteControl(source RemoteControlSource) {
 	stream.mutex.Lock()
 	stream.remoteControl = source
 	stream.mutex.Unlock()
+}
+
+// BindLANConnect 绑定允许局域网连接码连接的设置来源，未绑定时只按 Options 的 IsLANForwardingEnabled 判定。
+func (stream *hostStream) BindLANConnect(source LANConnectSource) {
+	stream.mutex.Lock()
+	stream.lanConnect = source
+	stream.mutex.Unlock()
+}
+
+// isLANForwardingEnabled 返回是否允许局域网连接码连接：Options 与用户设置都允许才为 true。
+func (stream *hostStream) isLANForwardingEnabled() bool {
+	if !stream.options.IsLANForwardingEnabled {
+		return false
+	}
+
+	stream.mutex.Lock()
+	source := stream.lanConnect
+	stream.mutex.Unlock()
+
+	return source == nil || source.IsLANConnectAllowed()
+}
+
+// HandleLANConnectChanged 在允许局域网连接码连接的设置变化后重新判定局域网接口与局域网转发的启停。
+func (stream *hostStream) HandleLANConnectChanged(ctx context.Context) {
+	stream.reconcileForwarding(ctx)
 }
 
 // BindLANAPI 绑定局域网接口，其监听的启停按被控开关与登录状态判定，传入 nil 表示没有局域网接口。
@@ -280,8 +340,53 @@ func (stream *hostStream) WatchRemoteControl(ctx context.Context) {
 	changes := source.WatchChanges(ctx)
 
 	for range changes {
-		stream.reconcileForwarding(ctx)
+		stream.HandleRemoteControlChanged(ctx)
 	}
+}
+
+// HandleRemoteControlChanged 在被控开关变化后落实开关：关闭时先结束当前会话，再停止转发、局域网接口与 Sunshine，开启时启动 Sunshine 并恢复转发。
+// 先结束会话是因为结束处理函数要经运行中的 Sunshine 关闭串流并取消连接码配对。
+func (stream *hostStream) HandleRemoteControlChanged(ctx context.Context) {
+	if !stream.isRemoteControlAllowed() {
+		stream.endActiveSessionForDisabled()
+	}
+
+	stream.reconcileForwarding(ctx)
+}
+
+// endActiveSessionForDisabled 以被控开关关闭为原因结束当前会话，没有会话时不做任何事，失败只记录日志。
+func (stream *hostStream) endActiveSessionForDisabled() {
+	stream.mutex.Lock()
+	sessions := stream.sessions
+	stream.mutex.Unlock()
+
+	if sessions == nil {
+		return
+	}
+
+	activeSession, hasActive := sessions.GetActive()
+
+	if !hasActive {
+		return
+	}
+
+	ender, isEnder := sessions.(sessionEnder)
+
+	if !isEnder {
+		stream.logger.Warn("会话来源不支持按原因结束，被控开关关闭后会话仍在进行", "sessionID", activeSession.ID)
+
+		return
+	}
+
+	err := ender.EndWithReason(activeSession.ID, session.EndReasonRemoteControlDisabled)
+
+	if err != nil && !errors.Is(err, session.ErrSessionNotFound) {
+		stream.logger.Warn("被控开关关闭后结束会话失败", "sessionID", activeSession.ID, "error", err)
+
+		return
+	}
+
+	stream.logger.Info("被控开关已关闭，已结束当前会话", "sessionID", activeSession.ID)
 }
 
 // isRemoteControlAllowed 返回被控开关是否开启，未绑定开关来源时返回 true。
@@ -337,15 +442,26 @@ func (stream *hostStream) reconcileLANAPILocked(ctx context.Context) {
 		return
 	}
 
-	if shouldForwardOnLAN(status, stream.node != nil, stream.options.IsLANForwardingEnabled) {
+	if shouldForwardOnLAN(status, stream.node != nil, stream.isLANForwardingEnabled()) {
 		server.Start(ctx)
 	} else if isLoggedIn(status, stream.node != nil) {
 		server.Stop()
 	}
 }
 
-// reconcileSunshineForwardingLocked 按被控开关与登录状态启停局域网转发与 tailnet 转发，Sunshine 没有运行时不做任何事。
+// reconcileSunshineForwardingLocked 按被控开关与登录状态启停 Sunshine、局域网转发与 tailnet 转发。
+// 开关关闭时停止转发与 Sunshine，开关开启时先恢复被挂起的 Sunshine，Sunshine 没有运行时不转发。
 func (stream *hostStream) reconcileSunshineForwardingLocked(ctx context.Context) {
+	if !stream.isRemoteControlAllowed() {
+		stream.stopForwarding()
+		stream.stopLANForwarding()
+		stream.suspendSunshine()
+
+		return
+	}
+
+	stream.resumeSunshine(ctx)
+
 	stream.mutex.Lock()
 	isRunning := stream.isRunning
 	actualSet := stream.actualSet
@@ -355,26 +471,64 @@ func (stream *hostStream) reconcileSunshineForwardingLocked(ctx context.Context)
 		return
 	}
 
-	if !stream.isRemoteControlAllowed() {
-		stream.stopForwarding()
-		stream.stopLANForwarding()
-
-		return
-	}
-
 	status, hasStatus := stream.queryTailnetStatus(ctx)
 
 	if !hasStatus {
 		return
 	}
 
-	if shouldForwardOnLAN(status, stream.node != nil, stream.options.IsLANForwardingEnabled) {
+	if shouldForwardOnLAN(status, stream.node != nil, stream.isLANForwardingEnabled()) {
 		stream.startLANForwarding(actualSet)
 	} else if isLoggedIn(status, stream.node != nil) {
 		stream.stopLANForwarding()
 	}
 
 	stream.startTailnetForwarding(status, actualSet)
+}
+
+// suspendSunshine 停止运行中的 Sunshine 并保留实例，等被控开关重新开启时再启动，没有运行时不做任何事，失败只记录日志。
+func (stream *hostStream) suspendSunshine() {
+	stream.mutex.Lock()
+	instance := stream.instance
+	isRunning := stream.isRunning
+
+	if isRunning && instance != nil {
+		stream.suspended = instance
+	}
+
+	stream.instance = nil
+	stream.isRunning = false
+	stream.mutex.Unlock()
+
+	if !isRunning || instance == nil {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), sunshineStopTimeout)
+	defer cancel()
+
+	if err := instance.Stop(ctx); err != nil {
+		stream.logger.Error("被控开关关闭后停止 Sunshine 失败", "error", err)
+
+		return
+	}
+
+	stream.logger.Info("被控开关已关闭，已停止 Sunshine")
+}
+
+// resumeSunshine 在被控开关开启后启动被挂起的 Sunshine，没有挂起的实例时不做任何事，启动失败时保留实例，下一次判定再重试。
+func (stream *hostStream) resumeSunshine(ctx context.Context) {
+	stream.mutex.Lock()
+	instance := stream.suspended
+	stream.mutex.Unlock()
+
+	if instance == nil {
+		return
+	}
+
+	if stream.startInstance(ctx, instance) {
+		stream.logger.Info("被控开关已开启，已启动 Sunshine")
+	}
 }
 
 // queryTailnetStatus 读取 tailnet 状态，节点不支持转发时返回未登录状态，读取失败时返回 false。
@@ -778,6 +932,7 @@ func (stream *hostStream) Stop() {
 	isRunning := stream.isRunning
 	stream.instance = nil
 	stream.isRunning = false
+	stream.suspended = nil
 	stream.mutex.Unlock()
 
 	if isRunning && instance != nil {

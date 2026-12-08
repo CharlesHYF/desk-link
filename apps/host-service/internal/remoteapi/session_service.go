@@ -11,11 +11,13 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -35,26 +37,40 @@ type sessionService struct {
 	operator    SessionOperator
 }
 
+// RequestSession 校验申请并建立会话，每次有效申请无论成败都记录一条被控侧连接记录。
 func (service *sessionService) RequestSession(ctx context.Context, request *connect.Request[desklinkv1.RequestSessionRequest]) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
-	message := request.Msg
+	startedAt := time.Now()
+	response, opened, err := service.openSession(ctx, request.Msg)
+
+	service.recordAttempt(ctx, request.Msg, startedAt, opened, err)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return connect.NewResponse(response), nil
+}
+
+// openSession 执行申请会话的全部校验与建立步骤，成功时同时返回新会话。
+func (service *sessionService) openSession(ctx context.Context, message *desklinkv1.RequestSessionRequest) (*desklinkv1.RequestSessionResponse, *session.Session, error) {
 	clientName := strings.TrimSpace(message.GetClientName())
 
 	if clientName == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_name 不能为空"))
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_name 不能为空"))
 	}
 
 	if err := service.verifyRequester(ctx, message); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
 
 	if err := service.checkConnectable(message.GetClientId(), peerHost); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if err := service.applyRequestedDisplay(ctx, message.GetDisplayId()); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	opened, err := service.sessions.Open(message.GetClientId(), clientName, peerHost)
@@ -62,11 +78,11 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 	if errors.Is(err, session.ErrSessionActive) {
 		active, _ := service.sessions.GetActive()
 
-		return nil, newSessionBusyError(active.ClientName)
+		return nil, nil, newSessionBusyError(active.ClientName)
 	}
 
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	if isCredentialMethod(message.GetAuthMethod()) {
@@ -80,12 +96,12 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 		service.pairing.RecordExistingPairings(ctx, opened.ID)
 	}
 
-	return connect.NewResponse(&desklinkv1.RequestSessionResponse{
+	return &desklinkv1.RequestSessionResponse{
 		SessionId:              opened.ID,
 		SessionToken:           opened.Token,
 		SunshineBasePort:       ports.StandardBase,
 		CertificateFingerprint: service.getCertificateFingerprint(),
-	}), nil
+	}, &opened, nil
 }
 
 func (service *sessionService) SubmitPairingPin(ctx context.Context, request *connect.Request[desklinkv1.SubmitPairingPinRequest]) (*connect.Response[desklinkv1.SubmitPairingPinResponse], error) {
@@ -172,7 +188,7 @@ func (service *sessionService) EndSession(ctx context.Context, request *connect.
 		return nil, err
 	}
 
-	if err := service.sessions.End(sessionID); err != nil {
+	if err := service.sessions.EndWithReason(sessionID, session.EndReasonControllerEnded); err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 
@@ -187,6 +203,92 @@ func (service *sessionService) Heartbeat(ctx context.Context, request *connect.R
 	return connect.NewResponse(&desklinkv1.HeartbeatResponse{
 		LeaseSeconds: uint32(service.sessions.GetLeaseDuration().Seconds()),
 	}), nil
+}
+
+// recordAttempt 记录一次申请：成功的记录标记为进行中并登记到会话，失败的记录带失败结果。
+// 缺少设备名或认证方式无效的申请不是有效的连接尝试，不记录；记录失败只写日志，不影响申请结果。
+func (service *sessionService) recordAttempt(ctx context.Context, message *desklinkv1.RequestSessionRequest, startedAt time.Time, opened *session.Session, requestErr error) {
+	recording := getRecording(ctx)
+
+	if recording.Recorder == nil {
+		return
+	}
+
+	clientName := strings.TrimSpace(message.GetClientName())
+	method := records.ConvertMethod(message.GetAuthMethod())
+
+	if clientName == "" || method == desklinkv1.ConnectionMethod_CONNECTION_METHOD_UNSPECIFIED {
+		return
+	}
+
+	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
+	link, regionName := resolveLink(recording, peerHost)
+	record := records.Record{
+		StartedAtUnixMs: startedAt.UnixMilli(),
+		Direction:       desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROLLED,
+		PeerName:        records.ResolvePeerName(clientName, peerHost),
+		Method:          method,
+		Link:            link,
+		RegionName:      regionName,
+		Result:          convertRequestResult(requestErr),
+	}
+
+	if requestErr == nil {
+		record.StartedAtUnixMs = time.Now().UnixMilli()
+		record.IsInProgress = true
+	}
+
+	recordID, err := recording.Recorder.Append(record)
+
+	if err != nil {
+		service.logger.Warn("保存连接记录失败", "error", err)
+	}
+
+	if requestErr != nil || opened == nil || recordID == "" {
+		return
+	}
+
+	if service.sessions.MarkRecord(opened.ID, recordID) {
+		return
+	}
+
+	// 会话在登记记录前已经结束时，结束处理函数找不到记录编号，这里补全记录。
+	if err := recording.Recorder.Finish(recordID, time.Now(), desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_HOST_LOCAL_ENDED); err != nil {
+		service.logger.Warn("补全连接记录失败", "error", err)
+	}
+}
+
+// resolveLink 返回申请来源的链路：局域网入口固定为局域网，tailnet 入口按链路快照判定，没有快照时为未知。
+func resolveLink(recording RecordingOptions, peerHost string) (desklinkv1.ConnectionLink, string) {
+	if recording.IsLANEntry {
+		return desklinkv1.ConnectionLink_CONNECTION_LINK_LAN, ""
+	}
+
+	if recording.Links == nil {
+		return desklinkv1.ConnectionLink_CONNECTION_LINK_UNSPECIFIED, ""
+	}
+
+	return records.FindPeerLink(recording.Links.GetLinks(), peerHost)
+}
+
+// convertRequestResult 把申请错误转换为连接记录的结果：凭据错误为密码错误，本机拒绝与账号不一致为被拒绝，确认超时为超时，输错过多为被锁定，其余为对方不可用。
+func convertRequestResult(requestErr error) desklinkv1.ConnectionResult {
+	if requestErr == nil {
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_SUCCESS
+	}
+
+	switch connect.CodeOf(requestErr) {
+	case connect.CodeUnauthenticated:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_WRONG_PASSWORD
+	case connect.CodePermissionDenied:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED
+	case connect.CodeDeadlineExceeded:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT
+	case connect.CodeResourceExhausted:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_LOCKED
+	default:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE
+	}
 }
 
 // applyRequestedDisplay 在建立会话前应用申请的显示器，为空时切到主屏，没有接入会话操作时跳过。

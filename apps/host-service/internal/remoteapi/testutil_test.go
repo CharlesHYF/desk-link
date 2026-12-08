@@ -1,6 +1,6 @@
 // remoteapi 包测试共用的假依赖与测试服务器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package remoteapi
 
@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -149,6 +150,15 @@ func (clock *fakeClock) Advance(duration time.Duration) {
 	clock.current = clock.current.Add(duration)
 }
 
+// fakeLinks 返回预设的对端链路快照。
+type fakeLinks struct {
+	links []tailnet.PeerLink
+}
+
+func (links *fakeLinks) GetLinks() []tailnet.PeerLink {
+	return links.links
+}
+
 // testEnv 是一个运行中的测试接口服务与它的依赖。
 type testEnv struct {
 	server      *httptest.Server
@@ -160,6 +170,8 @@ type testEnv struct {
 	pairing     *fakePairing
 	certificate *fakeCertificate
 	operator    *fakeOperator
+	store       *records.Store
+	links       *fakeLinks
 }
 
 // newTestEnv 创建测试服务，默认来源是同账号，withOptional 为 true 时接入凭据、配对与会话操作假实现。
@@ -176,7 +188,15 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		pairing:     &fakePairing{},
 		certificate: &fakeCertificate{fingerprint: testFingerprint},
 		operator:    &fakeOperator{},
+		links:       &fakeLinks{},
 	}
+	store, err := records.New(records.Options{})
+	require.NoError(t, err)
+
+	env.store = store
+	env.sessions.SetEndHandler(store.HandleSessionEnd)
+	env.sessions.SetReplaceHandler(store.HandleSessionReplaced)
+
 	deps := Dependencies{
 		Verifier: env.verifier,
 		Sessions: env.sessions,
@@ -193,9 +213,13 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		deps.Operator = env.operator
 	}
 
-	handler, err := NewHandler(deps)
+	baseHandler, err := NewHandler(deps)
 	require.NoError(t, err)
 
+	handler := WithRecording(baseHandler, RecordingOptions{
+		Recorder: store,
+		Links:    env.links,
+	})
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)

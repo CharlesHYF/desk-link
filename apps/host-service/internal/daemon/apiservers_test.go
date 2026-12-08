@@ -25,6 +25,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
@@ -555,4 +556,30 @@ type failingPortOutputInstance struct {
 
 func (instance *failingPortOutputInstance) SetOutputName(_ context.Context, _ string) error {
 	return errors.New("重启 Sunshine 失败，已恢复原显示器")
+}
+
+func TestRunFallsBackToMemoryRecordsWhenRecordsFileIsUnreadable(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	stateDir := t.TempDir()
+	options.ConnectionStatePath = filepath.Join(stateDir, "connections.json")
+	require.NoError(t, os.Mkdir(filepath.Join(stateDir, records.FileName), 0o700))
+	localClient, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	response, err := localClient.ListConnectionRecords(context.Background(), connect.NewRequest(&desklinkv1.ListConnectionRecordsRequest{}))
+
+	require.NoError(t, err, "记录文件无法读取时服务仍应启动并提供内存记录")
+	assert.Empty(t, response.Msg.GetRecords())
+}
+
+func TestRunExportDiagnosticsIsUnimplementedUntilExporterIsInjected(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	localClient, stop := runUntilLocalAPIReady(t, options)
+	defer stop()
+
+	_, err := localClient.ExportDiagnostics(context.Background(), connect.NewRequest(&desklinkv1.ExportDiagnosticsRequest{}))
+
+	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
 }
