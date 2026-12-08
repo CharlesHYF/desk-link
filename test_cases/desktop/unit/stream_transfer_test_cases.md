@@ -26,3 +26,7 @@
 | ST-019 | P0 | formatBytes 边界 | 无 | 0、负数、NaN、1023、1024、1.5 KB、1 MB、1 GB、TB | 0 与非法值为 `0 B`，小于 1 KB 为整数字节，其余保留一位小数 | 与预计一致 | Pass | `tests/utils/transfer.test.ts` |
 | ST-020 | P0 | formatSpeed 与 formatRemainingTime 边界 | 无 | 速度 0、负数、NaN、512 B/s、2 MB/s；剩余 -1、NaN、0、0.2、59、60、125、3599、3600、5400 | 速度未知为 `--`；剩余未知为 `--`，0 为 `0 秒`，不足 1 秒向上取整为 `1 秒`，按秒、分秒、小时分钟显示 | 与预计一致 | Pass | 同上 |
 | ST-021 | P1 | calculatePercent 边界 | 无 | 已发送 0、总字节 0、1/3、等于总数、超过总数、负数、NaN | 分别为 0、0、33、100、100、0、0 | 与预计一致 | Pass | 同上 |
+| ST-022 | P0 | 串流工具栏有剪贴板同步开关 | 假数据源 getClipboardState 返回 isEnabled 与 isSupported 均为 true | 挂载串流页 | 存在 `stream-clipboard-switch`，role 为 switch，`aria-label` 为 `剪贴板同步`，初始为开启且未禁用 | 与预计一致 | Pass | `stream.test.ts` 串流页剪贴板同步 |
+| ST-023 | P0 | 串流页开关切换同步 | 同上 | 连续点击开关两次 | 第一次调用 setClipboardSyncEnabled(false)，prototypeState 与 deskClipboard 为关闭，图标带 `is-off`，提示文案为 `剪贴板同步已关闭`，`toast.info('已关闭剪贴板同步')`；第二次调用 setClipboardSyncEnabled(true)，图标去掉 `is-off`，`toast.success('已开启剪贴板同步')` | 与预计一致 | Pass | 同上 |
+| ST-024 | P0 | 串流页开关设置失败回滚 | setClipboardSyncEnabled 拒绝 | 点击开关 | 开关与图标回到原值，`toast.error('设置失败：<原因>')` | 与预计一致 | Pass | 同上 |
+| ST-025 | P0 | 不支持时开关禁用 | 挂载后推送 clipboardState 且 isSupported 为 false | 读取开关并点击 | 开关 disabled，点击不调用 setClipboardSyncEnabled | 与预计一致 | Pass | 同上 |

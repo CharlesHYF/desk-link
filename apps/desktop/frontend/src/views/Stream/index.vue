@@ -156,6 +156,14 @@
 						</span>
 					</ChTooltip>
 
+					<ChSwitch
+						:model-value="prototypeState.isClipboardSync"
+						:disabled="!deskClipboard.isSupported"
+						aria-label="剪贴板同步"
+						data-testid="stream-clipboard-switch"
+						@update:model-value="changeClipboardSync"
+					/>
+
 					<ChButton
 						size="sm"
 						variant="danger"
@@ -319,7 +327,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
 import { CLIPBOARD_FLASH_MS, RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskClipboard, deskData, deskStatus, deskTransferNotice, endConnection, prototypeState } from "@/store";
+import { deskClipboard, deskData, deskStatus, deskTransferNotice, endConnection, prototypeState, setClipboardSyncEnabled } from "@/store";
 import { ICONS } from "@/utils/icons";
 import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
@@ -563,6 +571,34 @@ function flashClipboard(): void {
 		isClipFlash.value = false;
 		clipFlashTimer = null;
 	}, CLIPBOARD_FLASH_MS);
+}
+
+/**
+ * 取出错误的可读文案
+ * @param error 捕获到的错误
+ */
+function getErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 切换剪贴板同步开关，失败时由数据层回滚开关并提示原因
+ * @param isEnabled 是否开启同步
+ */
+async function changeClipboardSync(isEnabled: boolean): Promise<void> {
+	try {
+		await setClipboardSyncEnabled(isEnabled);
+	} catch (error) {
+		toast.error(`设置失败：${getErrorMessage(error)}`);
+
+		return;
+	}
+
+	if (isEnabled) {
+		toast.success("已开启剪贴板同步");
+	} else {
+		toast.info("已关闭剪贴板同步");
+	}
 }
 
 /**
