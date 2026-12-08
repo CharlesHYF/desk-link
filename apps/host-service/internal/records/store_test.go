@@ -1,6 +1,6 @@
 // 连接记录存储的单元测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package records
 
@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -333,9 +334,12 @@ func TestStoredFileHasOwnerOnlyPermissionAndNoTempFiles(t *testing.T) {
 	_, err = store.Append(newSuccessRecord(time.Now()))
 	require.NoError(t, err)
 
-	info, err := os.Stat(path)
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	// Windows 不支持 Unix 权限位，os.Stat 对可写文件恒返回 0o666
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 
 	entries, err := os.ReadDir(directory)
 	require.NoError(t, err)
