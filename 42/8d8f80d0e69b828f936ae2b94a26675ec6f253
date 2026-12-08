@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "428d8f80d0e69b828f936ae2b94a26675ec6f253",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:fcd781eb-03b1-4e95-98a8-208b8e874888",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:uninstaller-dblclick:T1:428d8f80d0e6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "88e2735a836172982884c7f4c7d97a2758a107dd796037c91e92fae1ef5231c5",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1816740237/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..428d8f80d0e69b828f936ae2b94a26675ec6f253",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e74bc4fe3cf5f9a7ed84fbe5edda8784d8d46c9c2109165d16dc8c0e298075e4",
+   "output_tail": "+| 编号 | 复现步骤 | 修复前 | 修复后 | 测试 |\n+| --- | --- | --- | --- | --- |\n+| RG-UNINSTALLER-001 | 从卸载程序启动，不带参数 | 安装模式 | 卸载模式 | TestParseLaunchModeTreatsUninstallerWithoutArgumentsAsUninstall |\n+| RG-UNINSTALLER-002 | 从卸载程序启动并带 `--silent` | 静默覆盖安装 | 报参数错误 | TestParseLaunchModeRejectsSilentForUninstaller |\n+| RG-UNINSTALLER-003 | 文件名为 `Uninstall.EXE`、安装包、卸载临时副本 | 无判定 | 只有 uninstall.exe（不区分大小写）判定为卸载程序 | TestIsUninstallerExeMatchesFileNameIgnoringCase |\n+| RG-UNINSTALLER-004 | 手工：安装后在安装目录双击 uninstall.exe | 打开安装界面 | 打开卸载界面 | 手工验证 |\n+\n+测试代码：`apps/installer/cmd/desklink-setup/main_test.go`、`apps/installer/internal/layout/layout_test.go`。"
+  },
+  {
+   "cmd": "go test ./apps/installer/cmd/desklink-setup/ ./apps/installer/internal/layout/ -run 'ParseLaunchMode|IsUninstallerExe' -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "70bf1568eee01e5cbc5fc2ca3119b021035d243a550153f77ce5bd2f72fdf63c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3389678781/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "grep -rn \"parseLaunchMode\\|ParseLaunchMode\\|uninstall.exe\\|IsUninstallerExe\" test_cases docs",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "089c59c02c017721ac821f72eabf1859fb13ff9911245046300dadd953402dc9",
+   "output_tail": "docs/modules/installer/setup.md:63:| `Options.SelfExePath` | 复制为 `uninstall.exe` 的安装器自身路径，不能为空，其文件大小计入所需磁盘空间；导出函数 `RequiredInstallBytes(payload, selfExePath)` 是\"组件包大小 + uninstall.exe 大小\"的唯一计算入口 |\ndocs/modules/installer/setup.md:77:| 1 | check-space | 执行 | 执行 | 读取 `SelfExePath` 文件大小，取安装目录所在卷的可用字节数，小于\"组件包大小 + uninstall.exe 大小 + 64 MiB\"时失败，错误含所需与可用字节数；`SelfExePath` 为空或读取失败时按普通错误失败，不归为磁盘不足 |\ndocs/modules/installer/setup.md:80:| 4 | copy-files | 执行 | 执行 | 覆盖安装先把安装目录改名为 `<目录>.backup`；`Extract` 到安装目录；复制 `SelfExePath` 为 `uninstall.exe`；写入 `desklink-install.json` |\ndocs/modules/installer/setup.md:100:| EstimatedSizeKB | (组件包大小 + uninstall.exe 大小) / 1024，超出 uint32 时取最大值 |\ndocs/modules/installer/setup.md:107:  \"files\": [\"desklink.exe\", \"sunshine/sunshinesvc.exe\", \"uninstall.exe\"]\ndocs/modules/installer/setup.md:110:`files` 为相对安装目录的斜杠路径，含 `uninstall.exe`，不含记录文件自身。\ndocs/modules/installer/layout.md:86:| UninstallerExe | `<安装目录>\\uninstall.exe` |\ndocs/decisions.md:101:- `uninstall.exe` 是安装器自身的副本，卸载时先复制到 `%TEMP%\\DeskLink-Uninstall-<pid>.exe` 再用 `--uninstall --from-temp` 运行，使安装目录能被完整删除；临时副本登记为重启后删除。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 218,
+   "description": "IsUninstallerExe 用 filepath.Base 取文件名。layout 包的其他路径函数(joinPath / cleanPath，layout.go:376-429)在任何主机上都按盘符路径和反斜杠处理，这里的做法与它们不一致：在 macOS/Linux 上传入 `C:\\Program Files\\DeskLink\\uninstall.exe` 会返回 false。实际只在 Windows 上运行，所以不影响结果；但测试用 filepath.Join 拼路径，没有覆盖反斜杠路径。",
+   "evidence": "代码阅读：layout.go:218 用 filepath.Base，layout.go:423-429 的 joinPath 对盘符路径特殊处理；layout_test.go 新增用例全部用 filepath.Join。未写探测测试实跑"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 118,
+   "description": "用户执行 uninstall.exe --silent 时，命令行里并没有卸载参数，报错文案却是'--silent 不能与卸载参数一起使用'，与实际情况不符。",
+   "evidence": "main.go:117-118 的条件里包含 isUninstallerExe，文案没有区分这种情况"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 181,
+   "description": "run 里调用了两次 os.Executable：第一次的错误被丢弃，失败时 launchPath 为空，按非卸载程序处理；第二次在 193 行重新获取并处理错误。可以只获取一次，复用 selfExePath。",
+   "evidence": "main.go:181 `launchPath, _ := os.Executable()`，main.go:193 `selfExePath, err := os.Executable()`"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/layout.md",
+   "line": 86,
+   "description": "layout 包新增了导出函数 IsUninstallerExe，模块文档 layout.md 没有登记；单元用例文档 test_cases/installer/unit/app_test_cases.md 与 layout_test_cases.md 也没有补新用例，只写进了 overview.md 和回归用例文档。",
+   "evidence": "grep IsUninstallerExe docs test_cases 只命中 overview.md 与 uninstaller_double_click_regression.md"
+  }
+ ],
+ "created_at": "2026-12-08T09:43:41Z"
+}
