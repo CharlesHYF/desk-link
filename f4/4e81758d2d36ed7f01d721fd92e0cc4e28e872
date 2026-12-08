@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "f44e81758d2d36ed7f01d721fd92e0cc4e28e872",
+ "base_sha": "e129b9d1eb0daaa3dd317bbb61dad07373e77750",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:035dbaaa-8f14-4cae-88fa-0a9005722ec2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T4:f44e81758d2d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 2,
+  "output_sha256": "c34e47404c147dc54c38294feaa182448384e3892ba534b17427de102c9fd3cd",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-848922532/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nmake: *** [ci-local] Error 1"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat e129b9d1eb0daaa3dd317bbb61dad07373e77750..f44e81758d2d36ed7f01d721fd92e0cc4e28e872",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "17da102c1c696d3d78cddb39742190704d5cbcb7b15f8047bd7f1cfb856b6d76",
+   "output_tail": " docs/decisions.md                                  |  17 ++\n docs/modules/README.md                             |   1 +\n docs/modules/desktop/presence.md                   | 133 ++++++++++++\n docs/modules/desktop/settings.md                   |   2 +-\n docs/modules/host-service/cleanup.md               |   2 +-\n docs/modules/installer/teardown.md                 |   7 +-\n test_cases/desktop/unit/presence_test_cases.md     |  57 +++++\n 35 files changed, 2422 insertions(+), 28 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 2,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && go vet ./... && go test ./... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && GOOS=windows GOARCH=amd64 go vet ./internal/presence/ ./cmd/desklink/ && GOOS=windows GOARCH=amd64 go build ./... && echo WIN_DESKTOP_OK",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows GOARCH=amd64 go vet ./... && echo WIN_INSTALLER_OK",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && golangci-lint run ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=1 ./internal/presence/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "c6e71f36f445239bf453e95351ea5c34543eac182e46014e08e3381369f4c614",
+   "output_tail": "\n- []\n+ ['34'] : docs/decisions.md 决策编号重复\n\n----------------------------------------------------------------------\nRan 3 tests in 3.002s\n\nFAILED (failures=2)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/decisions.md",
+   "line": 292,
+   "description": "待验证的合并提交 f44e817 中，docs/decisions.md 有两条决策都编号为 34：第 275 行是 T4 的提示条/托盘/登录项，第 292 行是 T5 的前端权限引导。合并时两条都保留了，没有重新编号。host-service 的文档一致性测试因此失败，make ci-local / make verify 不是全绿，违反交付红线。修复方法：把其中一条（建议 T4 这条）改为 35，并保证编号严格递增。另外，ci-local 在 host-service 模块失败后就停了，后面的 installer 模块测试和 Windows 交叉编译没有被脚本跑到。这几项我已单独运行（见 commands），均已通过。",
+   "evidence": "bash .../ci-serial.sh 退出码 2：--- FAIL: TestDecisionsNumbersAreUnique，消息\"决策编号 34 重复出现\"；--- FAIL: TestDecisionsNumbersAreStrictlyIncreasing，消息\"第 35 个决策标题的编号 34 没有大于前一个编号 34\"；FAIL github.com/CharlesHYF/desk-link/apps/host-service/internal/daemon；[NG] 测试 未通过。探测用例 verify_probe/test_probe_verify.py::test_decisions_numbers_unique 失败：['34']"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/presence/banner.go",
+   "line": 156,
+   "description": "closeCurrent 无条件把 GetPosition 的返回值记为拖动后的位置。在两种情况下会拿到 (0,0)：一是 Wails 窗口 impl 还没创建或已销毁（WebviewWindow.Position 这时返回 0,0，例如会话监视在 app.Run 之前就推送了开始和结束）；二是用户恰好把窗口拖到 (0,0)。之后的提示条都会按 X=0、Y=0 创建，而 Wails Windows 实现在 X==0 且 Y==0 时会改用 CW_USEDEFAULT，由系统决定位置，提示条不再出现在顶部居中。建议：只在窗口确实显示过或位置非零时才保存位置。",
+   "evidence": "探测用例 TestProbeBannerZeroPositionOverridesTopCenter 失败：PROBE second banner spec X=0 Y=0。Wails v3.1.0 的 webview_window_windows.go:554 为 `if options.X == 0 && options.Y == 0 { physicalBounds.X = w32.CW_USEDEFAULT ... }`，webview_window.go:1123 在 impl 为 nil 或窗口已销毁时 Position 返回 0,0"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/presence/banner.go",
+   "line": 193,
+   "description": "提示条窗口没有设置 Mac.CollectionBehavior（CanJoinAllSpaces / FullScreenAuxiliary）。macOS 上 AlwaysOnTop 只是 NSFloatingWindowLevel，本地用户切到全屏应用或其他桌面空间时看不到提示条，与 PRD 3.7\"始终置顶的小条\"的意图不一致。这一点没有在真机上实测。",
+   "evidence": "Wails v3.1.0 的 webview_window_darwin.go:336 中 windowSetAlwaysOnTop 只调用 setLevel:NSFloatingWindowLevel；webview_window_options.go:646 提供了 CollectionBehavior 选项，但 CreateBannerWindow 没有设置"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 263,
+   "description": "关闭到托盘和 --background 登录项上线后，主窗口隐藏时进程仍常驻。应用没有配置 Wails SingleInstance，用户这时再双击快捷方式会启动第二个进程，出现两个托盘图标和两套会话监视。子任务说明没有要求单实例，作为后续改进记录。",
+   "evidence": "Grep 在 apps/desktop 的 *.go 中搜索 SingleInstance，结果为 No files found"
+  }
+ ],
+ "created_at": "2026-12-08T12:34:48Z"
+}
