@@ -196,7 +196,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 `mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
 
 ### 串流页剪贴板与文件传输
-需求来源 `docs/prd.md` 3.8 与 3.15。Go 侧见 `clipboard.md`、`file-transfer.md`，方法名与事件载荷见 `desk-service.md`。
+需求来源 `docs/prd.md` 3.8。Go 侧见 `clipboard.md`、`file-transfer.md`，方法名与事件载荷见 `desk-service.md`。
 
 | 状态 | 位置 | 说明 |
 | --- | --- | --- |

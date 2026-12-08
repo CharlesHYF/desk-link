@@ -4,7 +4,7 @@
 > 所属应用：apps/desktop
 > 关联表：无
 > 关联服务：本机 desk-link 服务的 `LocalService` 与 `ConnectionService`（见 `docs/modules/proto/local-api.md`、`docs/modules/proto/connection-api.md`）
-> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对、3.8 剪贴板同步、3.15 文件传输
+> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对、3.8 剪贴板与文件传输
 
 ## 当前状态
 Go 侧已实现并注册到 `cmd/desklink/main.go`，界面数据层已按本文的方法名、事件名与 JSON 字段名接入（`apps/desktop/frontend/src/services/modules/desk.ts`）。这三项是调用契约，不得改名。

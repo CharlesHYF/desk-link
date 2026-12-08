@@ -4,7 +4,7 @@
 > 所属应用：apps/desktop
 > 关联表：无
 > 关联服务：本机 desk-link 服务的 `LocalTransferService`（`PrepareFileUpload`、`UploadFile`、`GetReceiveDirectory`、`SetReceiveDirectory`），见 `docs/modules/proto/local-transfer.md`
-> 需求来源：docs/prd.md 3.15 文件传输，docs/decisions.md 决定 18
+> 需求来源：docs/prd.md 3.8 剪贴板与文件传输，docs/decisions.md 决定 18
 
 ## 当前状态
 Go 侧已实现：`internal/transfer` 提供 `Scan`、`Sender` 与进度计算，`deskservice` 暴露 `PickFilesToSend`、`SendFiles`、`CancelTransfer`、`GetReceiveDirectory`、`PickReceiveDirectory` 与 `desk:transfer-*` 事件（见 `desk-service.md`）。主窗口已开启文件拖放，收到拖放事件且有活动连接时自动发送。界面已接入（见 `overview.md`），拖放目标元素需带 `data-file-drop-target` 属性（Wails v3.1.0 的 `EnableFileDrop` 约定）。
@@ -142,7 +142,7 @@ Start -> 占用批次 -> Scan -> PrepareFileUpload -> 返回 transferID
 | 选择 | `PickReceiveDirectory` 弹出系统文件夹对话框后调用 `SetReceiveDirectory`；用户取消时不修改并返回当前目录 |
 | 默认值 | 本机服务首次可用（节点状态流收到第一条消息）时，若接收目录为空则先创建目录再设置为系统下载文件夹下的 `DeskLink`，创建或设置失败只记录日志 |
 
-下载文件夹解析：优先调用 `clipboard.GetKnownDownloadsDir`，Windows 经 `SHGetKnownFolderPath(FOLDERID_Downloads)` 取已知文件夹，跟随用户迁移后的位置；其余系统或查询失败时降级为主目录下的 `Downloads`（macOS 为 `~/Downloads`）。目录用 `os.MkdirAll(0o755)` 先创建，因为本机服务要求接收目录已存在且可写。
+下载文件夹解析：优先调用 `clipboard.GetKnownDownloadsDir`，Windows 经 `SHGetKnownFolderPath(FOLDERID_Downloads)` 取已知文件夹，跟随用户迁移后的位置；其余系统或查询失败时降级为主目录下的 `Downloads`（macOS 为 `~/Downloads`）。目录用 `os.MkdirAll(0o755)` 先创建，以便选择器和设置页直接显示该目录。
 
 ## 依赖变更
 无新增第三方依赖；`golang.org/x/sys v0.48.0`（已在 `apps/desktop/go.mod`）新增用于 Windows 剪贴板读写。
