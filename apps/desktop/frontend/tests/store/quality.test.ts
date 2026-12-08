@@ -13,7 +13,6 @@ import {
 	getDeviceQuality,
 	loadDefaultPreset,
 	loadQualityOptions,
-	prototypeState,
 	qualityState,
 	restoreQualityPreset,
 	saveQualitySelection,
@@ -76,7 +75,6 @@ function buildOptions(deviceId: string): Promise<QualityOptionsRespVO> {
 	return mockQualityDataSource.getQualityOptions({
 		deviceId,
 		displayId: "",
-		isPrivacyMode: false,
 	});
 }
 
@@ -99,7 +97,6 @@ beforeEach(() => {
 	qualityState.devices = {};
 	qualityState.defaultPreset = "balanced";
 	qualityState.defaultPresetError = "";
-	prototypeState.isPrivacyOn = false;
 });
 
 afterEach(() => {
@@ -107,11 +104,10 @@ afterEach(() => {
 });
 
 describe("读取画质选项", () => {
-	it("读取时传入设备编号、空显示器与防窥状态，成功后保存选项", async () => {
+	it("读取时传入设备编号与空显示器，成功后保存选项", async () => {
 		const options = await buildOptions("node-b");
 
 		fakeSource.getQualityOptions.mockResolvedValue(options);
-		prototypeState.isPrivacyOn = true;
 
 		const loading = loadQualityOptions("node-b");
 
@@ -122,7 +118,6 @@ describe("读取画质选项", () => {
 		expect(fakeSource.getQualityOptions).toHaveBeenCalledWith({
 			deviceId: "node-b",
 			displayId: "",
-			isPrivacyMode: true,
 		});
 		expect(getDeviceQuality("node-b").options).toEqual(options);
 		expect(getDeviceQuality("node-b").isLoading).toBe(false);
@@ -141,7 +136,6 @@ describe("读取画质选项", () => {
 		expect(fakeSource.getQualityOptions).toHaveBeenLastCalledWith({
 			deviceId: "node-b",
 			displayId: "display-2",
-			isPrivacyMode: false,
 		});
 	});
 
@@ -167,54 +161,6 @@ describe("读取画质选项", () => {
 
 		expect(emptyState.options).toBeNull();
 		expect(qualityState.devices["never-loaded"]).toBeUndefined();
-	});
-});
-
-describe("防窥状态变化", () => {
-	it("防窥开关切换后对已读取过选项的设备重新读取并带上新的防窥状态", async () => {
-		const options = await buildOptions("node-b");
-
-		fakeSource.getQualityOptions.mockResolvedValue(options);
-		await loadQualityOptions("node-b");
-		fakeSource.getQualityOptions.mockClear();
-
-		prototypeState.isPrivacyOn = true;
-		await flushPromises();
-
-		expect(fakeSource.getQualityOptions).toHaveBeenCalledTimes(1);
-		expect(fakeSource.getQualityOptions).toHaveBeenCalledWith({
-			deviceId: "node-b",
-			displayId: options.selectedDisplayId,
-			isPrivacyMode: true,
-		});
-
-		prototypeState.isPrivacyOn = false;
-		await flushPromises();
-
-		expect(fakeSource.getQualityOptions).toHaveBeenCalledTimes(2);
-		expect(fakeSource.getQualityOptions).toHaveBeenLastCalledWith({
-			deviceId: "node-b",
-			displayId: options.selectedDisplayId,
-			isPrivacyMode: false,
-		});
-	});
-
-	it("没有读取过选项的设备不会因防窥切换而读取", async () => {
-		prototypeState.isPrivacyOn = true;
-		await flushPromises();
-
-		expect(fakeSource.getQualityOptions).not.toHaveBeenCalled();
-	});
-
-	it("防窥切换后重新读取失败时记录错误且不抛出", async () => {
-		fakeSource.getQualityOptions.mockResolvedValueOnce(await buildOptions("node-b"));
-		await loadQualityOptions("node-b");
-		fakeSource.getQualityOptions.mockRejectedValueOnce(new Error("对方设备不在线"));
-
-		prototypeState.isPrivacyOn = true;
-		await flushPromises();
-
-		expect(getDeviceQuality("node-b").errorMessage).toBe("对方设备不在线");
 	});
 });
 
@@ -476,7 +422,6 @@ describe("保存选择与切换显示器", () => {
 		expect(fakeSource.saveQualitySelection).toHaveBeenCalledWith({
 			deviceId: "node-b",
 			displayId: options.selectedDisplayId,
-			isPrivacyMode: false,
 			preset: "custom",
 			width: 1920,
 			height: 1080,

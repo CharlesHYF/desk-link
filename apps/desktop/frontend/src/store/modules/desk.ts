@@ -1,7 +1,7 @@
 /**
  * 界面展示的设备、账号、本机数据与连接状态，以及登录、设备刷新和连接动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { reactive } from "vue";
 
@@ -205,8 +205,6 @@ function mergeKnownCapabilities(device: DeskDevice, previousDevices: DeskDevice[
 			os: previousDevice.os,
 			osVersion: previousDevice.osVersion,
 			tailnetIp: previousDevice.tailnetIp,
-			canWake: previousDevice.canWake,
-			wakeRelayName: previousDevice.wakeRelayName,
 			kindText: previousDevice.kindText,
 			displays: previousDevice.displays,
 			encoder: previousDevice.encoder,

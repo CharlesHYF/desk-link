@@ -15,10 +15,10 @@
 | S-01 | 串流页收到当前设备的会话结束，原因为空，推进假定时器超过原重连时间 | 不出现任何 `toast.success`，`toast.info('与 Peer 的连接已断开')` 一次，路由为 `/devices` | `tests/views/stream.test.ts` |
 | S-02 | 同上，原因为"对端退出了 Moonlight" | `toast.error('与 Peer 的连接已断开：对端退出了 Moonlight')` 一次，不出现 `toast.success`，路由为 `/devices` | `tests/views/stream.test.ts` |
 | S-03 | 收到其他设备的会话结束 | 不提示，路由留在串流页 | `tests/views/stream.test.ts` |
-| S-04 | 点击"断开" | 数据源 `endConnection` 调用一次，关闭防窥，`toast.info('已断开与 Peer 的连接')` 一次，路由为 `/devices` | `tests/views/stream.test.ts` |
+| S-04 | 点击"断开" | 数据源 `endConnection` 调用一次，`toast.info('已断开与 Peer 的连接')` 一次，路由为 `/devices` | `tests/views/stream.test.ts` |
 | S-05 | `endConnection` 执行期间收到会话结束 | 只出现一次断开提示，没有"连接已断开"提示 | `tests/views/stream.test.ts` |
 | S-06 | 点击"放弃并断开"（重连覆盖层） | 与 S-04 相同 | `tests/views/stream.test.ts` |
-| S-07 | `endConnection` 抛错 | `toast.error` 含失败原因，没有断开提示，防窥保持，路由留在串流页 | `tests/views/stream.test.ts` |
+| S-07 | `endConnection` 抛错 | `toast.error` 含失败原因，没有断开提示，路由留在串流页 | `tests/views/stream.test.ts` |
 | S-08 | 断开失败后又收到会话结束 | 仍提示"与 Peer 的连接已断开"并跳转 `/devices` | `tests/views/stream.test.ts` |
 | S-09 | store 收到 `session-ended` | `connect.status` 为 `idle`，`sessionEnded` 的 `nonce` 加 1 并记录设备编号与原因，`prototypeState` 不再有 `connectionLostNonce` | `tests/store/desk.test.ts` |
 | S-10 | store 连续收到两次 `session-ended` | `sessionEnded.nonce` 加 2，原因取最后一次 | `tests/store/desk.test.ts` |

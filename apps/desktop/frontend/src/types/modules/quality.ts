@@ -1,7 +1,7 @@
 /**
  * 控制端画质 Wails 绑定的请求、响应、事件载荷与画质数据源类型
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import type { InstallerEventHandler, InstallerUnsubscribe, QualityPreset } from "@/types/modules/desk";
 
@@ -14,13 +14,11 @@ export type DefaultQualityPreset = "hd" | "balanced" | "smooth";
 export interface QualityOptionsReqVO {
 	deviceId: string;
 	displayId: string;
-	isPrivacyMode: boolean;
 }
 
 export interface SaveQualitySelectionReqVO {
 	deviceId: string;
 	displayId: string;
-	isPrivacyMode: boolean;
 	preset: QualityPreset;
 	width: number;
 	height: number;

@@ -1,7 +1,7 @@
 /**
  * 画质选择器、设置页画质区与串流页显示器面板的单元测试：渲染服务返回的选项、置灰与原因提示、码率提示、调整说明、中继锁定、恢复按钮、错误重试、保存失败后控件回退与设备卡片更多菜单
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,7 +91,6 @@ function buildOptions(deviceId = DEVICE_ID): Promise<QualityOptionsRespVO> {
 	return mockQualityDataSource.getQualityOptions({
 		deviceId,
 		displayId: "",
-		isPrivacyMode: false,
 	});
 }
 
@@ -179,7 +178,6 @@ describe("DeskQualityPicker 渲染服务返回的选项", () => {
 		expect(fakeSource.getQualityOptions).toHaveBeenCalledWith({
 			deviceId: DEVICE_ID,
 			displayId: "",
-			isPrivacyMode: false,
 		});
 
 		const tabs = picker.findAll("[role=\"tab\"]");
@@ -408,7 +406,6 @@ describe("DeskQualityPicker 保存选择", () => {
 		expect(fakeSource.saveQualitySelection).toHaveBeenCalledWith(expect.objectContaining({
 			deviceId: DEVICE_ID,
 			displayId: "display-1",
-			isPrivacyMode: false,
 			preset: "hd",
 		}));
 		expect(findTab(picker, "高清").classes()).toContain("is-active");
@@ -429,7 +426,6 @@ describe("DeskQualityPicker 保存选择", () => {
 		expect(fakeSource.saveQualitySelection).toHaveBeenCalledWith({
 			deviceId: DEVICE_ID,
 			displayId: "display-1",
-			isPrivacyMode: false,
 			preset: "custom",
 			width: 1920,
 			height: 1080,
@@ -680,33 +676,6 @@ describe("DeskQualityPicker 虚拟显示器", () => {
 
 		expect(picker.find("[data-testid=\"quality-virtual\"]").text()).toContain("虚拟显示器（防窥）");
 		expect(picker.find("[data-testid=\"quality-caps\"]").text()).toContain("虚拟显示器（防窥）");
-	});
-
-	it("会话中打开防窥开关后重新读取选项，并显示虚拟显示器说明", async () => {
-		const options = await buildOptions();
-		const privacyOptions = await buildOptions();
-
-		privacyOptions.isVirtualDisplay = true;
-		privacyOptions.selectedDisplayId = "virtual-privacy";
-		fakeSource.getQualityOptions.mockResolvedValueOnce(options);
-		fakeSource.getQualityOptions.mockResolvedValueOnce(privacyOptions);
-
-		const picker = await mountPicker();
-
-		expect(picker.find("[data-testid=\"quality-virtual\"]").element.closest(".desk-expand")?.classList.contains("is-open")).toBe(false);
-
-		prototypeState.isPrivacyOn = true;
-		await flushPromises();
-
-		expect(fakeSource.getQualityOptions).toHaveBeenCalledTimes(2);
-		expect(fakeSource.getQualityOptions).toHaveBeenLastCalledWith(expect.objectContaining({
-			deviceId: DEVICE_ID,
-			isPrivacyMode: true,
-		}));
-		expect(picker.find("[data-testid=\"quality-virtual\"]").text()).toContain("虚拟显示器（防窥）");
-
-		prototypeState.isPrivacyOn = false;
-		await flushPromises();
 	});
 
 	it("不是虚拟显示器时不显示该说明", async () => {
@@ -961,7 +930,6 @@ describe("设备卡片更多菜单", () => {
 		expect(fakeSource.getQualityOptions).toHaveBeenCalledWith({
 			deviceId: "office-pc",
 			displayId: "",
-			isPrivacyMode: false,
 		});
 
 		const listText = document.body.querySelector("[data-testid=\"display-list\"]")?.textContent ?? "";
