@@ -108,3 +108,36 @@ SaveSettings
 
 ## 前端接入
 前端经 `frontend/src/services/modules/settings.ts` 调用本服务，状态在 `store/modules/settings.ts`：通用设置、被控设置的防窥与文件接收目录、防窥分区读取同一份 `settingsState.settings`；保存失败回滚界面值并提示错误原文，语言只有 `zh-CN`。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。
+
+## 数据流图
+```text
+设置页 (Vue)
+    |
+    |  桌面端设置: getSettings / saveSettings / ChooseFileReceiveDir
+    v
++-----------------+     +----------------+     +-----------------------+
+| SettingsService | --> | settings.Store | --> | desktop-settings.json |
++-----------------+     +----------------+     +-----------------------+
+                              |
+                              | OnChange(listener)
+                              v
+                        托盘、窗口行为等 Go 侧订阅方 (presence)
+
+设置页 (Vue)
+    |
+    |  被控端安全开关: SetRemoteControlAllowed / SetLANConnectAllowed
+    |  SetConnectConfirmRequired / SetFixedPassword / ClearFixedPassword
+    v
++-------------------------+     +----------------------------+
+| DeskService 与本地接口  | --> | host-service LocalService  |
++-------------------------+     +----------------------------+
+                                      |
+                                      v
+                        +-----------------------------+
+                        | remote-control.json         |
+                        | connect-code.json           |
+                        +-----------------------------+
+```
+
+- 桌面端设置只保存在 `desktop-settings.json`，不经过 host-service；被控开关保存在 `remote-control.json`，局域网连接、连接确认与固定密码保存在 `connect-code.json`，均由 host-service 写入。
+- 两类设置在同一个设置页里展示，保存时各走各的通道，互不回滚；`isPrivacyAutoOn` 属于桌面端设置，本模块只持久化。

@@ -131,3 +131,54 @@ apps/desktop/internal/presence/loginitem_other.go   其他系统空实现
 
 ## 测试
 用例见 `test_cases/desktop/unit/presence_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/presence/`。
+
+
+## 数据流图
+```text
+会话状态路径
++---------------------------+  WatchActiveSession (流)  +-----------------------------+
+| LocalService              | ------------------------> | DeskService                 |
+| session.Manager.Watch     |                           | watchActiveSessionOnce      |
++---------------------------+                           | publishActiveSession        |
+                                                        +-----------------------------+
+                                                           |                        |
+                                                           | AddActive              | emit
+                                                           | SessionListener        | desk:active-session
+                                                           v                        v
+                                                +-------------------+     +--------------------+
+                                                | Presence          |     | 前端 ControlBanner |
+                                                | handleSession     |     | 提示条页面         |
+                                                +-------------------+     +--------------------+
+                                                   |             |
+                                                   v             v
+                                           +-------------+  +-------------+
+                                           | Banner      |  | Tray        |
+                                           | 提示条窗口  |  | 图标、提示  |
+                                           +-------------+  +-------------+
+
+断开路径
++-------------------------+     +-------------------------+
+| 提示条 endActiveSession |     | 托盘 "断开远程控制"     |
++-------------------------+     +-------------------------+
+            |                               |
+            +---------------+---------------+
+                            v
+              +-----------------------------+
+              | DeskService.EndActiveSession|
+              +-----------------------------+
+                            |
+                            v
+              +-----------------------------+
+              | LocalService                |
+              | EndActiveSession            |
+              +-----------------------------+
+                            | sessions.EndWithReason(EndReasonHostLocalEnded)
+                            v
+              +-----------------------------+
+              | refreshCodeAfterLocalEnd    |
+              | RefreshCode 刷新临时码      |
+              +-----------------------------+
+```
+
+- 会话结束后 host-service 再推送无会话状态，`Presence` 关闭提示条并把托盘切回空闲，断开动作本身不直接操作窗口。
+- 提示条页面自己也订阅 `desk:active-session`，用于显示控制端名称，断开请求进行中按钮禁用。

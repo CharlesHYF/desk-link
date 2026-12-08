@@ -153,3 +153,38 @@
 
 ## 前端接入
 桌面前端经 `/api/local` 代理调用 `ListConnectionRecords`、`ClearConnectionRecords` 与 `SetLANConnectAllowed`，枚举字符串转为界面类型 `ConnectionRecordRespVO`；`/records` 页面按方向与结果筛选，清空需二次确认，失败记录时长为空，进行中显示"进行中"。规则见 `docs/modules/desktop/overview.md` 的"连接记录页"。
+
+## 数据流图
+```text
+被控侧采集点                                   控制侧采集点
++----------------------------+                 +----------------------------+
+| remoteapi RequestSession   |                 | connection.Service         |
+|                            |                 | ConnectDevice              |
++----------------------------+                 +----------------------------+
+   | Append -> 记录编号                           | Append -> 记录编号
+   | Manager.MarkRecord(会话编号, 记录编号)       | 连接释放时 Finish
+   v                                              v
++----------------------------------------------------------------+
+| records.Store                                                  |
+| <数据目录>/connection-records.json                             |
++----------------------------------------------------------------+
+   ^                                              |
+   | HandleSessionEnd                             | List / Clear
+   | HandleSessionReplaced                        v
++----------------------------+                 +----------------------------+
+| session.Manager            |                 | LocalService               |
+| 结束处理函数               |                 | ListConnectionRecords      |
++----------------------------+                 | ClearConnectionRecords     |
+                                               +----------------------------+
+                                                  |
+                                                  | localproxy 转发 /api/local
+                                                  v
+                                               +----------------------------+
+                                               | 前端连接记录页 Records     |
+                                               | loadConnectionRecords      |
+                                               | clearConnectionRecords     |
+                                               +----------------------------+
+```
+
+- 被控侧 `Append` 失败只记 Warn 日志，不影响会话；会话在 `MarkRecord` 前已结束时，由 `RequestSession` 直接 `Finish`。
+- 前端经桌面应用的 `localproxy` 同源转发调用本地接口，令牌只留在 Go 进程内，不经过 DeskService。
