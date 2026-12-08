@@ -4,9 +4,9 @@
  "scope": "T3",
  "verified_sha": "e543f7dde629d94447bb5958f6eef3fa0d9340cf",
  "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
- "verdict": "fail",
+ "verdict": "pass",
  "verifier": {
-  "agent_id": "task-verifier:d0f84031-fefb-4898-9470-fa6475ecb8c3",
+  "agent_id": "task-verifier:375f1156-4d3b-4563-96ac-a7d5827e1ace",
   "model": "opus"
  },
  "author": {
@@ -15,92 +15,67 @@
  },
  "ci": {
   "cmd": "make ci-local",
-  "exit_code": 2,
-  "output_sha256": "2455a1beb84f38b247f954f5d434bc0e838c275c7cd586ef739322e31eb96329",
-  "output_tail": "    117|  it(\"摘要不一致时重新安装并更新摘要\", () => {\n       |  ^\n    118|   mkdirSync(join(frontendDir, \"node_modules\"));\n    119|   writeFileSync(join(frontendDir, \"node_modules\", STAMP_NAME), \"stale-…\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\nmake: *** [ci-local] Error 1"
+  "exit_code": 0,
+  "output_sha256": "36ae49d5df162ee1009619b811ab6cb1d15a9e1c14d79436e05cd5f6db04c58f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4280116542/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..e543f7dde629d94447bb5958f6eef3fa0d9340cf; git log -1 --format='%an %ae%n%B' HEAD",
+   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..e543f7dde629d94447bb5958f6eef3fa0d9340cf",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "2771894510da36f6da5e744942f0013744e9a07ca0c37348bf897ac596bc2684",
-   "output_tail": " 8 files changed, 340 insertions(+), 28 deletions(-)\nCharlesHYF w1400214654@outlook.com\nfix(macdeploy): 版本号相同时按服务程序 SHA-256 判定需要更新\n\n根因：QueryStatus 只比较 helper version 输出与期望版本，开发构建版本号恒为 0.0.0-dev，新应用沿用旧服务程序。\n修复：QueryStatus 改为接收 ExpectedService{Version, HelperSourcePath}，版本一致后流式计算已部署与应用内服务程序的 SHA-256，不同返回 outdated；HelperSourcePath 为空时跳过比较，读取应用内文件失败返回错误，读取已部署文件失败按 outdated 处理。\n桌面端 setup 传入应用内服务程序路径（文件不存在时传空）；deploy_test 增加 TestMain 把服务程序来源环境变量指向不存在的文件，避免用例读取本机真实的 /Applications/DeskLink.app。\n"
+   "output_sha256": "44d9e51a7925fb1b29e668d8d0fcd72848c971994267d6ca00d595ba54133ee5",
+   "output_tail": " apps/desktop/internal/setup/deploy_test.go         |  81 +++++++++++-\n apps/host-service/internal/deploy/install_test.go  |   4 +-\n docs/modules/core/macdeploy.md                     |  18 ++-\n docs/modules/desktop/setup.md                      |   5 +-\n packages/core/macdeploy/status.go                  |  68 +++++++++-\n packages/core/macdeploy/status_test.go             | 143 +++++++++++++++++++--\n .../regression/macdeploy_dev_build_redeploy.md     |  19 +++\n 8 files changed, 340 insertions(+), 28 deletions(-)"
   },
   {
-   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..e543f7dde629d94447bb5958f6eef3fa0d9340cf",
+   "cmd": "go test -count=1 ./packages/core/macdeploy/... ./apps/desktop/internal/setup/... ./apps/host-service/internal/deploy/...",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "f67a0f6a966de6add86e788869b92df306599818fb65f126205d7ecc1f47d828",
-   "output_tail": "+| R4 | 来源路径为空 | HelperSourcePath 为空 | 跳过内容比较，行为与修复前一致 | TestQueryStatusSkipsContentCompareWhenSourcePathEmpty |\n+| R5 | 应用内文件读取失败 | HelperSourcePath 指向不存在的文件 | 返回错误，错误链含 os.ErrNotExist | TestQueryStatusReturnsErrorWhenSourceUnreadable |\n+| R6 | 已部署文件读取失败 | 已部署服务程序权限为 000 | 返回 outdated，不返回错误 | TestQueryStatusOutdatedWhenDeployedHelperUnreadable |\n+| R7 | 桌面端传入应用内服务程序 | 应用包内服务程序内容与已部署不同或相同 | GetDeployStatus 分别返回 outdated 与 ready | TestGetDeployStatusOutdatedWhenBundleHelperContentDiffers |\n+| R8 | 应用内服务程序不存在 | 应用包没有 Contents/Resources/desk-link | 传空路径，不比较内容，不报错 | TestResolveExistingHelperPath |\n+\n+## 结论\n+开发构建重新打包后，只要服务程序内容变化，部署页就判定需要更新；正式版本号不同的判定与既有用例保持不变。"
+   "output_sha256": "9704b074450a88d5f80e6c935851defb9a35a6c4e1a60d1c5f2ff94c7e944e03",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t0.651s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/setup\t1.723s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t1.482s"
   },
   {
-   "cmd": "make ci-local > /tmp/t3v2_ci.log 2>&1; echo EXIT=$?; tail -40 /tmp/t3v2_ci.log",
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as probe\nprobe.test_repro_fails_without_content_check(); print('PROBE1 OK: repro fails on old logic')\nprobe.test_status_tests_pass_with_content_check(); print('PROBE2 OK: tests pass with fix')\n\"",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "1d8ad0ee27c39eb58b7797aa89c6a92b93d99c861368388ac754a40a2cc5e0ef",
-   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1645170305/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+   "output_sha256": "c8a4f8f5b0ed34dd88c0411d527012f26b370f773a6cffd2751883123d98d7b4",
+   "output_tail": "    --- PASS: TestQueryStatusStoppedWhenLaunchctlFails/com.desklink.core (0.00s)\n    --- PASS: TestQueryStatusStoppedWhenLaunchctlFails/com.desklink.sunshine (0.00s)\n=== RUN   TestQueryStatusReady\n--- PASS: TestQueryStatusReady (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t0.600s\n\nPROBE2 OK: tests pass with fix"
   },
   {
-   "cmd": "make ci-local > /tmp/t3v2_ci2.log 2>&1; echo EXIT=$?; grep -nE \"FAIL|NG\\]|OK\\]|Error|issues\" /tmp/t3v2_ci2.log | head -30; tail -5 /tmp/t3v2_ci2.log",
+   "cmd": "make ci-local",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "8e93210d17d7e8be8517a446bba522aae6e4f8b59939ab52c1a020fe8f60e9e9",
-   "output_tail": "1812:0 issues.\n1813:[OK] 测试执行完毕(实际执行 6 类)。\n1872:[OK] 本地 CI 全部通过，可以推送。\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+   "output_sha256": "632a73321360d4572442d54668045b8b4b40bac3f5f58418a9bddfaaf1bce5c8",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2372717715/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   },
   {
-   "cmd": "PROBE=$(mktemp -d /tmp/t3v2probe.XXXX) && git archive HEAD | tar -x -C \"$PROBE\" && echo \"$PROBE\"",
-   "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "cd /tmp/t3v2probe.p3Es && python3 - <<'EOF'\np='packages/core/macdeploy/status.go'\ns=open(p).read()\ns=s.replace(\"isSameContent, err := checkHelperContentSame(layout.HelperBinary(), expected.HelperSourcePath)\",\"isSameContent, err := true, error(nil)\\n\\t_ = checkHelperContentSame\")\nopen(p,'w').write(s)\nEOF\ngo test ./packages/core/macdeploy/ -run 'TestQueryStatus' 2>&1 | grep -E \"^(\\s*--- FAIL|FAIL|ok)\"; go test ./apps/desktop/internal/setup/ -run 'TestGetDeployStatusOutdated' 2>&1 | grep -E \"^(\\s*--- FAIL|FAIL|ok)\"",
-   "claimed_exit": 0,
-   "replayed": false
-  },
-  {
-   "cmd": "go test ./packages/core/macdeploy/... ./apps/desktop/internal/setup/... ./apps/host-service/internal/deploy/... 2>&1 | grep -v \"ld: warning\"; echo EXIT=${pipestatus[1]}",
+   "cmd": "make verify",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "07dff0b20f2259e5c2b16f40e7c1a9020e8f905a1c5ff120c161475ddd0b5a4c",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/setup\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t(cached)\nEXIT="
-  },
-  {
-   "cmd": "make verify > /tmp/t3v2_verify.log 2>&1; echo EXIT=$?; grep -nE \"\\[OK\\]|\\[NG\\]|FAIL\" /tmp/t3v2_verify.log | head",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "8bc50957bc4ba59ed749a7a9b64231dbb3bd51774f348a3542fb0cb4804a2b03",
-   "output_tail": "EXIT=0\n21:[OK] 规范校验通过。\n1748:[OK] 测试执行完毕(实际执行 6 类)。"
+   "output_sha256": "9ac6acd85f7a3f4d2a87510cbfc1c69365d0b79560e472751efe21ca5cbd90b6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-76894549/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
   }
  ],
  "findings": [
   {
    "severity": "minor",
    "file": "docs/modules/desktop/setup.md",
-   "line": 136,
-   "description": "异常与错误码表没有同步新增的错误路径。一是 resolveExistingHelperPath 中 os.Stat 返回非不存在错误（如权限不足）时返回错误，二是 QueryStatus 读取 HelperSourcePath 失败（例如来源路径是目录）时返回错误。表中只写了'macdeploy 查询出错（检查路径失败）'。另外第 19 行概览图仍写'macdeploy.QueryStatus(launchctl、helper version)'，没有提服务程序内容比较。",
-   "evidence": "探测测试 TestProbeDirectoryAsSource：来源路径为目录时 QueryStatus 返回'读取应用内服务程序 ... 失败: 读取文件 ... 失败: read ...: is a directory'，setup.md 异常表没有对应行"
+   "line": 19,
+   "description": "总览图仍写 `macdeploy.QueryStatus(launchctl、helper version)`，没有写版本号相同时还会比较服务程序 SHA-256。同一文件第 118-131 行的流程图和说明已经更新，这里只是总览图漏改。",
+   "evidence": "Grep `QueryStatus\\(` 命中 docs/modules/desktop/setup.md:19：`+--> macdeploy.QueryStatus(launchctl、helper version)`"
   },
   {
    "severity": "minor",
-   "file": "packages/core/macdeploy/status.go",
-   "line": 117,
-   "description": "错误被包了两层，同一路径在消息里出现两次：checkHelperContentSame 写'读取应用内服务程序 %s 失败'，computeFileDigest 又写'打开文件 %s 失败'/'读取文件 %s 失败'。到桌面端再加一层'查询后台服务部署状态失败'后，消息冗长。deploy.go 中 resolveExistingHelperPath 的错误则没有经过这层统一包装，两条错误路径的前缀不一致。",
-   "evidence": "TestProbeDirectoryAsSource 日志：读取应用内服务程序 /var/.../desk-link 失败: 读取文件 /var/.../desk-link 失败: read ...: is a directory"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/desktop/internal/setup/deploy_test.go",
-   "line": 28,
-   "description": "TestMain 中 os.Setenv 失败时直接 os.Exit(1)，不输出任何原因，排查困难。建议先输出错误再退出。",
-   "evidence": "阅读代码：if err != nil { os.Exit(1) }"
+   "file": "apps/desktop/internal/setup/deploy.go",
+   "line": 187,
+   "description": "resolveExistingHelperPath 在应用包内服务程序不存在时返回空路径，QueryStatus 因此跳过内容比较，不会返回错误。方案只说 HelperSourcePath 为空用于测试和不在应用包内运行的场景，应用内文件读取失败时应返回错误。应用包缺少 desk-link 本身就是损坏状态，部署也会失败，所以不影响本问题的修复结果。这个取舍已写进 setup.md 和回归用例 R8。",
+   "evidence": "deploy.go:186-199 在 os.ErrNotExist 时返回 \"\", nil；test_cases/core/regression/macdeploy_dev_build_redeploy.md R8 写明了这个行为"
   }
  ],
- "created_at": "2026-12-08T03:57:24Z"
+ "created_at": "2026-12-08T04:23:38Z"
 }
