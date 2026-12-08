@@ -362,6 +362,22 @@ func TestRunWithCancelledContextRecordsLeftoversWithoutDeleting(t *testing.T) {
 	}
 }
 
+func TestRunWithCancelledContextRemoveDataLeftoverMentionsBothUserDirs(t *testing.T) {
+	env := newFixture(t)
+	userLocalDir := seedUserLocalDir(t, env)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	report, err := Run(ctx, env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	leftover := findLeftover(t, report.Leftovers, "数据目录 "+env.layout.DataDir())
+	assert.Contains(t, leftover.ManualAction, `%APPDATA%\DeskLink`)
+	assert.Contains(t, leftover.ManualAction, `%LOCALAPPDATA%\DeskLink`)
+	assert.True(t, pathExists(userLocalDir))
+}
+
 func TestCheckActiveSession(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -407,4 +423,42 @@ func TestRunReportsDesktopRunValueLeftoverWhenDeleteFails(t *testing.T) {
 
 	_, hasEntry := env.fake.UninstallEntry(layout.UninstallKeyName)
 	assert.False(t, hasEntry)
+}
+
+// seedUserLocalDir 在 fixture 的用户目录旁创建含桌面端日志的 Local\DeskLink 并登记到 fake。
+func seedUserLocalDir(t *testing.T, env *fixture) string {
+	t.Helper()
+
+	userLocalDir := filepath.Join(filepath.Dir(filepath.Dir(env.userDataDir)), "Local", "DeskLink")
+	writeTestFile(t, filepath.Join(userLocalDir, "logs", "desklink.log"), "log")
+	env.fake.SetUserAppDataDirs([]string{env.userDataDir, userLocalDir})
+
+	return userLocalDir
+}
+
+func TestRunRemovesUserLocalAppDataWhenNotKeepingData(t *testing.T) {
+	env := newFixture(t)
+	userLocalDir := seedUserLocalDir(t, env)
+
+	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+	assert.Empty(t, report.KeptDataDirs)
+	assert.False(t, pathExists(env.userDataDir))
+	assert.False(t, pathExists(userLocalDir))
+	assert.False(t, pathExists(env.layout.DataDir()))
+}
+
+func TestRunKeepsUserLocalAppDataWhenKeepingData(t *testing.T) {
+	env := newFixture(t)
+	userLocalDir := seedUserLocalDir(t, env)
+
+	report, err := Run(context.Background(), env.options(true), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+	assert.ElementsMatch(t, []string{env.layout.DataDir(), env.userDataDir, userLocalDir}, report.KeptDataDirs)
+	assert.True(t, pathExists(env.userDataDir))
+	assert.True(t, pathExists(filepath.Join(userLocalDir, "logs", "desklink.log")))
 }

@@ -265,7 +265,7 @@
 - `WatchActiveSession` 与 `ExportDiagnostics` 不加入 `LocalClient`，定义为可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时类型断言。真实适配器两者都实现；这样既有测试替身 `fakeLocal`（`service_test.go`，不在本任务的文件范围）无需改动就能编译。
 - 被控会话订阅由包级函数 `StartSessionWatch(service)` 启动，`main.go` 在创建应用后调用并用 `app.OnShutdown` 停止；`ServiceStartup` 不启动它。保存对话框与桌面日志目录经 `ConfigureDiagnostics` 设置。这些状态（保存对话框、日志目录、监听方、最近一次会话状态）按 `DeskService` 实例登记在包内 `serviceExtensions` 中，因为 `service.go` 与 `watch.go` 不在本任务文件范围，不能给 `DeskService` 与 `Options` 加字段，也不能改 `ServiceStartup`。
 - 会话订阅与节点状态监视共用退避常量与等待函数；状态与上次推送相同时不重复推送，首条状态总是推送；流断开按无会话处理（上次有会话才推送），退出服务时的断开不推送。
-- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与按日文件（前缀 `desklink`），任一目标失败时继续写另一个，文件打不开时只写 stderr。
+- 桌面端日志目录：macOS `~/Library/Logs/DeskLink`，Windows `%LOCALAPPDATA%\DeskLink\logs`，其他系统用户缓存目录下 `DeskLink/logs`；`main.go` 把日志同时写 stderr 与按日文件（前缀 `desklink`），任一目标失败时继续写另一个，文件打不开时只写 stderr。Windows 卸载时该目录随各用户的 `%LOCALAPPDATA%\DeskLink` 一起，按"保留数据"选项删除或保留，与 macOS 在 host-service 清理步骤 6 删除 `~/Library/Logs/DeskLink` 一致。
 - 系统对话框经 `appBridge` 实现 `deskservice.SaveFileDialog` 与 `settings.DirectoryChooser`，业务包不直接依赖 Wails 应用对象，测试用假对话框。
 **理由**：设置文件体积极小，整文件原子替换最简单；诊断包是用户会发给他人的文件，取消与失败都不能留下半成品；两个新能力做成可选接口与开关，是在不改动其他任务拥有的测试替身与既有断言的前提下接入，改动面最小。
 **代价**：包级登记表按实例保存扩展状态，写法不如结构体字段直接，实例不会被清理（桌面应用只有一个实例）；会话订阅的启动与停止由 `main.go` 负责，不随 `ServiceStartup` 自动发生；`AddActiveSessionListener` 带函数参数，会被 Wails 绑定成方法但界面不能调用；默认接收目录例外使"目录必须已存在"的规则多一个分支；日志读取逻辑重复一份。
