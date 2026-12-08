@@ -1,0 +1,128 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "a6af21c6135532f1f0bd4a6b8d0a2abd724d6f36",
+ "base_sha": "9a69e60a602c9f8f7e3d2bc544589effcaf51fdb",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:3e4e9789-c1ad-4416-bd66-47056fecd9a0",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T2:a6af21c61355",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "20dbbccd5ca6bc31f5095efd4bfd4e8c5464d2ca6b246afa1700ab0ac756868e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3246163581/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 9a69e60a602c9f8f7e3d2bc544589effcaf51fdb..a6af21c6135532f1f0bd4a6b8d0a2abd724d6f36",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6e93496e5c9a85ba996461f9684869c1109d4ec61cac716cbe8b4552db1aa7c6",
+   "output_tail": " packages/core/sunshine/manager_test.go             |  38 +++\n test_cases/core/unit/logfile_test_cases.md         |  13 +\n test_cases/core/unit/redact_test_cases.md          |  16 +\n .../host-service/unit/diagnostics_test_cases.md    |  20 ++\n test_cases/stress/README.md                        |  11 +-\n test_cases/stress/remote_api.js                    |  82 +++++\n test_cases/stress/report.md                        |  63 ++--\n 28 files changed, 2300 insertions(+), 41 deletions(-)"
+  },
+  {
+   "cmd": "(cd packages/core && go test -race -count=1 ./redact ./logfile 2>&1 | tail -3) && (cd apps/host-service && go test -race -count=1 ./internal/diagnostics/ 2>&1 | tail -3 && go test -race -count=1 ./internal/daemon/ -run 'ExportDiagnostics|StreamPortsSource' 2>&1 | tail -3)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cp verify_probe/zz_probe_redact_test.go packages/core/redact/ && (cd packages/core && go test ./redact -run TestProbeRedact -v -count=1); rc=$?; rm -f packages/core/redact/zz_probe_redact_test.go; exit $rc",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cp verify_probe/zz_probe_redact2_test.go packages/core/redact/ && (cd packages/core && go test ./redact -run TestProbeRedactOver -v -count=1); rc=$?; rm -f packages/core/redact/zz_probe_redact2_test.go; exit $rc",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cp verify_probe/zz_probe_collector_test.go apps/host-service/internal/diagnostics/ && (cd apps/host-service && go test ./internal/diagnostics -run TestProbeCollectorLeaks -v -count=1); rc=$?; rm -f apps/host-service/internal/diagnostics/zz_probe_collector_test.go; exit $rc",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 223,
+   "description": "The spec says the Sunshine version must be filled in when it is available (PRD 3.14 also lists component versions). newDiagnosticsCollector never sets diagnostics.Options.SunshineVersion, so manifest.json always has an empty sunshine_version. The docs justify this by saying there is no source for the version, which is wrong. The same file already gets a ServerInfoReader through stream.newSunshineClient() in newEncoderSource (apiservers.go:344-366), and sunshine.ServerInfo has an AppVersion field (packages/core/sunshine/client.go:60). The version can be read whenever Sunshine is running.",
+   "evidence": "Lines 223-237 build collectorOptions without SunshineVersion. grep finds AppVersion at packages/core/sunshine/client.go:60 and hostinfo.ServerInfoReader.GetServerInfo in use. docs/modules/host-service/diagnostics.md:61 says the Sunshine version has no source, and docs/decisions.md entry 32 under 'cost' says it has no readable source. Probe TestProbeCollectorLeaks manifest output: \"sunshine_version\": \"\""
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 29,
+   "description": "The ipv4Pattern uses \\b at both ends, so an IPv4 address next to a word character (letter, digit or underscore) is not redacted at all and the full tailnet IP stays in the output. This gap exists alongside acceptance 27 (the full tailnet IP must not be findable).",
+   "evidence": "Probe TestProbeRedact: \"peer_100.64.1.23 up\" -> \"peer_100.64.1.23 up\" and \"ip100.64.1.23\" -> \"ip100.64.1.23\". In probe TestProbeCollectorLeaks the exported log entry still contains 100.64.1.23."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 110,
+   "description": "The IPv6 scan treats a hex/colon run that contains :: as an address and masks it. This corrupts ordinary text: C++ namespaces in Sunshine logs are rewritten, and an IPv4-mapped IPv6 address gets its first IPv4 octet changed by mistake. The IPv4 rule also treats four-part version numbers as IPs, so a system version like 1.0.0.1 in manifest.json becomes 1.0.0.x. This is over-redaction, not a leak, but it makes logs harder to read when debugging.",
+   "evidence": "Probes TestProbeRedactOver / TestProbeRedact: \"std::string\" -> \"std::xstring\", \"Video::Encoder init\" -> \"Video::xncoder init\", \"::ffff:100.64.1.23\" -> \"::ffff:x.64.1.x\", \"version 1.0.0.1\" -> \"version 1.0.0.x\". Probe collector manifest shows \"system_version\": \"1.0.0.x\""
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 30,
+   "description": "credentialFieldPattern only handles double-quoted values and the JSON double-quote form. With single-quoted values only the first word is masked, and Python/JS-style dict text with a single-quoted key is not matched at all, so the password leaks.",
+   "evidence": "Probe TestProbeRedact: \"password='abc def'\" -> \"password=*** def'\"; \"{'password': 'hunter22'}\" unchanged. Probe TestProbeCollectorLeaks: LEAK: Passw0rdLong"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 28,
+   "description": "emailPattern requires a TLD of two or more letters. Tailscale login names for GitHub accounts look like alice@github, so if one is written to a log it is not masked. tailnet.json is masked separately through MaskEmail, but log entries are not.",
+   "evidence": "Probe TestProbeRedact: \"login alice@github ok\" unchanged. Probe TestProbeCollectorLeaks: LEAK: alice@github"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logfile/logfile.go",
+   "line": 141,
+   "description": "switchFileIfNeeded opens the new day's file and then returns any error from removeExpiredFiles. When that cleanup fails (for example, an expired file that cannot be deleted), Write returns 0 and err without writing, so the first log line after the day switch is lost even though the new file is already open.",
+   "evidence": "In logfile.go:136-141, writer.file has already been assigned before return writer.removeExpiredFiles(); Write (lines 80-84) returns as soon as switchFileIfNeeded returns an error and never reaches file.Write."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/diagnostics/collector.go",
+   "line": 224,
+   "description": "When reading ports fails, addPorts discards the error from writing the zero-value ports.json with `_ = builder.AddJSON(...)`. This goes against the 'error handling must not swallow errors' rule.",
+   "evidence": "collector.go addPorts: `_ = builder.AddJSON(portsEntryName, file)`"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 71,
+   "description": "The spec asks for a LogDir option in options.go. The implementation adds only LogDirName and GetDefaultLogDir, and the collector derives the log directory from filepath.Dir(ConnectionStatePath). If ConnectionStatePath is empty, the archive has no service logs. Options is defined in daemon.go, which is outside the allowed scope, and the reason is recorded in decisions entry 32, but write and export are no longer tied by an explicit configuration value.",
+   "evidence": "apiservers.go getLogDir: returns \"\" when options.ConnectionStatePath == \"\"; grep shows type Options struct at daemon.go:33"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/diagnostics.md",
+   "line": 61,
+   "description": "The doc says the Sunshine version has no source. This contradicts the code (see the first finding) and needs to be corrected along with the fix. Separately, the task was delivered as two commits (4a13519 and a6af21c), against AGENTS.md 8.1, which requires one commit per task.",
+   "evidence": "git log -3 shows two T2 commits: 4a13519 feat and a6af21c fix"
+  }
+ ],
+ "created_at": "2026-12-08T09:43:34Z"
+}
