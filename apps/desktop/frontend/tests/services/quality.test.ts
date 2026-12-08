@@ -1,7 +1,7 @@
 /**
  * 画质数据源选择、Wails 绑定调用、事件订阅与取消订阅，以及模拟实现的单元测试
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +29,6 @@ const BINDING_PREFIX = "github.com/CharlesHYF/desk-link/apps/desktop/internal/st
 const SAVE_REQUEST: SaveQualitySelectionReqVO = {
 	deviceId: "node-b",
 	displayId: "display-1",
-	isPrivacyMode: false,
 	preset: "custom",
 	width: 2560,
 	height: 1440,
@@ -54,7 +53,6 @@ describe("wailsQualityDataSource 方法调用", () => {
 		const options = await mockQualityDataSource.getQualityOptions({
 			deviceId: "node-b",
 			displayId: "",
-			isPrivacyMode: false,
 		});
 
 		mocks.callByName.mockResolvedValue(options);
@@ -62,7 +60,6 @@ describe("wailsQualityDataSource 方法调用", () => {
 		const request = {
 			deviceId: "node-b",
 			displayId: "display-1",
-			isPrivacyMode: true,
 		};
 		const result = await wailsQualityDataSource.getQualityOptions(request);
 
@@ -86,7 +83,6 @@ describe("wailsQualityDataSource 方法调用", () => {
 		const options = await mockQualityDataSource.getQualityOptions({
 			deviceId: "node-b",
 			displayId: "",
-			isPrivacyMode: false,
 		});
 
 		mocks.callByName.mockResolvedValue(options);
@@ -128,7 +124,6 @@ describe("wailsQualityDataSource 方法调用", () => {
 		const options = await mockQualityDataSource.getQualityOptions({
 			deviceId: "node-b",
 			displayId: "display-2",
-			isPrivacyMode: false,
 		});
 
 		mocks.callByName.mockResolvedValue(options);
@@ -257,7 +252,6 @@ describe("qualityDataSource 选择", () => {
 		const options = await qualityDataSource.getQualityOptions({
 			deviceId: "render-box",
 			displayId: "",
-			isPrivacyMode: false,
 		});
 
 		expect(options.deviceId).toBe("render-box");
@@ -289,7 +283,6 @@ describe("mockQualityDataSource", () => {
 		return mockQualityDataSource.getQualityOptions({
 			deviceId,
 			displayId: "",
-			isPrivacyMode: false,
 		});
 	}
 

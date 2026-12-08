@@ -1,7 +1,7 @@
 # Windows 真机 desk-link-sunshine 服务拉起 sunshine.exe 手工验证步骤
 > 用途：在 Windows 真机上验证 sunshinesvc.exe 安装到 `sunshine\tools` 后，服务能在控制台用户会话拉起 sunshine.exe，并读取 `sunshine\config\sunshine.conf`
 > 类型：手工执行，没有自动化测试代码，CI 无法创建真实 SCM 服务与用户会话；自动化用例见 `test_cases/installer/regression/sunshine_service_tools_layout.md`
-> 依据：`docs/decisions.md` 第 31 条、`docs/notes.md` 的 devtest-fixes T2 调查记录
+> 依据：`docs/decisions.md` 第 32 条、`docs/notes.md` 的 devtest-fixes T2 调查记录
 
 ## 前置条件
 - Windows 10 或 11 真机（x64 或 ARM64），有一个已登录的控制台用户（session 1），管理员权限的 PowerShell。

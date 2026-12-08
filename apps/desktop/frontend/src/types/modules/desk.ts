@@ -53,8 +53,6 @@ export interface DeskDevice {
 	latencyMs: number;
 	lastSeen: string;
 	tailnetIp: string;
-	canWake: boolean;
-	wakeRelayName: string;
 	kindText: string;
 	displays: DisplayCapability[];
 	encoder: EncoderCapability;

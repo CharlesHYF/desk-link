@@ -87,7 +87,7 @@
 | UninstallerExe | `<安装目录>\uninstall.exe` |
 | MarkerFile | `<安装目录>\desklink-install.json` |
 | DataDir | `<ProgramData>\DeskLink`，不可改 |
-| SunshineConfigDir / SunshineConfigFile | `<DataDir>\sunshine`、`sunshine\sunshine.conf`，只表示数据目录下的旧位置；服务模式下 conf 的目标位置为 `<SunshineDir>\config\sunshine.conf`（由 desk-link 经 `daemon.Options.SunshineConfigFile` 写入），见 `docs/decisions.md` 第 31 条 |
+| SunshineConfigDir / SunshineConfigFile | `<DataDir>\sunshine`、`sunshine\sunshine.conf`，只表示数据目录下的旧位置；服务模式下 conf 的目标位置为 `<SunshineDir>\config\sunshine.conf`（由 desk-link 经 `daemon.Options.SunshineConfigFile` 写入），见 `docs/decisions.md` 第 32 条 |
 | LogsDir | `<DataDir>\logs` |
 | StartMenuDir | `<CommonPrograms>\DeskLink` |
 | StartMenuShortcut / UninstallShortcut | `<StartMenuDir>\DeskLink.lnk`、`卸载 DeskLink.lnk` |

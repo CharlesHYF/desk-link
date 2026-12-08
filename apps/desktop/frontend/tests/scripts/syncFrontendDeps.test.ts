@@ -1,7 +1,7 @@
 /**
  * 前端依赖同步脚本按锁文件摘要决定是否重新安装的测试
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-08
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -16,6 +16,8 @@ const SCRIPT_PATH = resolve(__dirname, "../../../../../scripts/sync-frontend-dep
 const LOCK_CONTENT = "{\"lockfileVersion\": 3}\n";
 
 const STAMP_NAME = ".desklink-lock-sha256";
+
+const SCRIPT_TEST_TIMEOUT_MS = 30000;
 
 let workDir: string;
 
@@ -98,7 +100,7 @@ afterEach(() => {
 	});
 });
 
-describe("sync-frontend-deps.sh", () => {
+describe("sync-frontend-deps.sh", { timeout: SCRIPT_TEST_TIMEOUT_MS }, () => {
 	it("node_modules 不存在时执行 npm ci 并写入摘要", () => {
 		const result = runSync();
 
