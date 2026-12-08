@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "ab121d53280bda03691f19c8058cd0427b5ab628",
+ "base_sha": "fea58aac8548858ba4e8c9b1415215842d292026",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:4a0f1eee-5c81-4faf-a5ba-aa36469a942d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T4:ab121d53280b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 2,
+  "output_sha256": "dd898f1adc486d9fab38b0dafe9fc2423548394487b05479c25decbf649fdce3",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nmake: *** [ci-local] Error 1"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d29d2dd603a446e8726f4a3b609e00391998f6600c1a4b7edf22fd16abb6cbfa",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4013697604/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "acf02cfe1424a1edd2c041c97a75f26304e99b852edc74906fcf64611e71f78c",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-80688952/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd packages/core && go test -race -count=1 ./logging/ ./macdeploy/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./cmd/desk-link/ ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go test -c -o /dev/null ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "eb7f580125bc133fb3d775bc91885cfa1989a211ab458466cd05d62d46d612c7",
+   "output_tail": "    self.assertFalse(claims_unset and actually_set, \"PROBE_CONFIRMED: notes 声称未设置 UserLogf，但 tsnet_backend.go:54 已设置\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: True is not false : PROBE_CONFIRMED: notes 声称未设置 UserLogf，但 tsnet_backend.go:54 已设置\n\n----------------------------------------------------------------------\nRan 3 tests in 0.011s\n\nFAILED (failures=3)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/logdir_test.go",
+   "line": 44,
+   "description": "TestGetLogDirForSystemDarwinMatchesPlistLogDir 把结果与斜杠字面量 \"/Library/Logs/DeskLink\" 比较，但文件没有 //go:build !windows。macdeploy.Layout.LogDir 通过 filepath.Join 拼路径（packages/core/macdeploy/layout.go:164），Windows 上得到 `\\Library\\Logs\\DeskLink`，所以这条断言在 Windows runner 上必然失败。验收点要求 go test ./apps/host-service/... 在 Windows runner 通过，verify.yml:176 的 Windows 矩阵会对每个模块执行 go test ./...。macdeploy 现有测试文件（layout_test.go、plist_test.go 等）都带 //go:build !windows，正是为了避开这个问题。make ci-local 只在 Windows 上交叉编译并执行 go vet，不跑 go test，所以本地没有拦住。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_daemon_logdir_test_hardcodes_slash_path_without_windows_tag -> FAIL 'PROBE_CONFIRMED: Windows 上该断言必然失败'；layout.go:26 NewLayout(\"\") 的 root 为 \"/\"，:164 用 filepath.Join(layout.root, systemPath) 拼路径；head -2 packages/core/macdeploy/*_test.go 显示每个文件都带 //go:build !windows；ci-local 日志只有 '=== Windows go vet ./apps/host-service ==='，没有 Windows go test"
+  },
+  {
+   "severity": "blocking",
+   "file": "docs/notes.md",
+   "line": 237,
+   "description": "调查结论与代码不符，违反证据驱动红线。notes 写的是 tailnet 包没有设置 tsnet 的 Logf 与 UserLogf、一次性登录链接可能写进日志文件，并建议另开任务补 UserLogf。实际上 packages/core/tailnet/tsnet_backend.go:54 已设置 `UserLogf: newUserLogf(config.Logger)`，:60-72 会丢弃含 :// 的行；tsnet v1.102.4 的 Logf 为 nil 时 tsLogf 直接返回，日志被丢弃（tsnet.go:829-831），不会走标准库 log。子任务第 6 项要求核查敏感字段，这一条结论是错的，并给出了不需要的后续建议。",
+   "evidence": "探测 test_notes_claim_about_tsnet_userlogf -> FAIL 'PROBE_CONFIRMED: notes 声称未设置 UserLogf，但 tsnet_backend.go:54 已设置'；sed -n 1105,1115p tailscale.com@v1.102.4/tsnet/tsnet.go 显示 UserLogf 非 nil 时直接 return；git merge-base 确认 c8c4963 早于基线 fea58aa"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/logging.md",
+   "line": 99,
+   "description": "测试一节列出的 packages/core/logging/logging_test.go 不存在，NewLogger、OpenLogger 的测试实际写在 rotate_test.go。",
+   "evidence": "探测 test_logging_doc_lists_existing_test_files -> FAIL 'PROBE_CONFIRMED: 文档列出的 logging_test.go 不存在'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/rotate_test.go",
+   "line": 181,
+   "description": "并发测试注释写着'不丢内容'，但只断言了目录文件数不超过 3，没有核对总字节数、单文件大小不超过 maxBytes、每行完整没有交错。另外第 201 行在子 goroutine 里调用 require.NoError，会触发 t.FailNow，testing 包不允许这种用法。",
+   "evidence": "rotate_test.go:181-209 唯一的结果断言是 require.LessOrEqual(t, len(entries), 3)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/cmd/desk-link/main_test.go",
+   "line": 74,
+   "description": "降级测试只断言 logger 非 nil 且调用时不 panic，没有断言 stderr 里出现'打开日志文件失败'警告，也没有断言没有创建日志文件。服务入口这条路径的降级行为只能靠 core 包里的测试间接覆盖。",
+   "evidence": "main_test.go:74-86 没有任何针对输出的断言"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 49,
+   "description": "桌面入口的 initLogger 没有测试：目录解析失败时降级、写入 desklink.log 都没有被测到，验收点'桌面应用写入用户日志目录 desklink.log'只有代码阅读，没有实跑证据。另外 main 里的 os.Exit(1) 会跳过 defer，日志文件不会被关闭；影响很小。",
+   "evidence": "go test 范围内没有 apps/desktop/cmd/desklink 的测试文件；service_desktop_file_log.md 预期一节自认'桌面应用入口 initLogger 只做装配'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/rotate.go",
+   "line": 163,
+   "description": "shiftBackups 改名到一半失败时（例如 Windows 上 x.log.1 被其他进程占用），下一次 Write 会从头重试：先删 x.log.N，再整体后移，可能把尚未超出保留个数的备份删掉。备份数量不会超限，但历史日志会提前丢失。这一条只有代码阅读，没有在 macOS 上实测复现。",
+   "evidence": "rotate.go:163-185 每次 rotate 都先 removeIfExists(backupPath(maxBackups))；rotate.go:150-157 失败后只重开原文件，没有记录后移已经做到哪一步"
+  }
+ ],
+ "created_at": "2026-12-08T04:34:46Z"
+}
