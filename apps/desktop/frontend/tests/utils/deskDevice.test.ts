@@ -1,7 +1,7 @@
 /**
  * 对端链路转设备、链路文案、设备排序与过滤的单元测试
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { describe, expect, it } from "vitest";
 
@@ -89,7 +89,7 @@ describe("buildDeskDevice", () => {
 		expect(device.isLinkKnown).toBe(false);
 	});
 
-	it("系统、显示器、编码器与唤醒使用默认值，标识与名称取自对端", () => {
+	it("系统、显示器与编码器使用默认值，标识与名称取自对端", () => {
 		const device = buildDeskDevice(buildPeerLink({}));
 
 		expect(device.id).toBe("peer-1");
@@ -97,7 +97,6 @@ describe("buildDeskDevice", () => {
 		expect(device.dnsName).toBe("office-pc.tail.example.com");
 		expect(device.os).toBe("unknown");
 		expect(device.displays).toEqual([]);
-		expect(device.canWake).toBe(false);
 		expect(device.encoder.codecs).toEqual(["H.264"]);
 	});
 
