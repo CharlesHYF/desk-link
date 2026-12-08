@@ -528,7 +528,7 @@ func (sender *Sender) finishWithStreamError(current *batch, reporter *progressRe
 	return sender.finishWithError(current, reporter, file, sentBytes, sendErr)
 }
 
-// finishWithError 按错误分类回调文件状态：批次已取消记为取消，会话或传输失效中止剩余文件，其余记为该文件失败。
+// finishWithError 按错误分类回调文件状态：批次已取消记为取消，会话或传输失效与对方磁盘不足中止剩余文件，其余记为该文件失败。
 func (sender *Sender) finishWithError(current *batch, reporter *progressReporter, file FileInfo, sentBytes int64, err error) fileResult {
 	if current.ctx.Err() != nil {
 		reporter.report(file, sentBytes, StatusCancelled, current.getReason(), true)
@@ -545,6 +545,8 @@ func (sender *Sender) finishWithError(current *batch, reporter *progressReporter
 		abortMessage = messageAbortNotFound
 	case connect.CodeUnauthenticated:
 		abortMessage = messageAbortUnauthorized
+	case connect.CodeResourceExhausted:
+		abortMessage = messageRejectedNoSpace
 	}
 
 	if abortMessage != "" {

@@ -504,6 +504,30 @@ func TestSenderAbortsRemainingFilesOnSessionErrors(t *testing.T) {
 	}
 }
 
+func TestSenderAbortsRemainingFilesWhenPeerDiskFull(t *testing.T) {
+	fix := newSenderFixture(t)
+	paths := createFiles(t, []string{"a.txt", "b.txt", "c.txt"}, []int{3, 4, 5})
+
+	fix.client.closeErrors["a.txt"] = connect.NewError(connect.CodeResourceExhausted, errors.New("no space left on device"))
+
+	_, err := fix.sender.Start(context.Background(), "node-b", paths)
+
+	require.NoError(t, err)
+	fix.sender.Wait()
+
+	assert.Len(t, fix.client.getUploads(), 1)
+	assert.Equal(t, []string{StatusRunning, StatusFailed}, fix.getFileStatuses("f1"))
+	assert.Equal(t, []string{StatusCancelled}, fix.getFileStatuses("f2"))
+	assert.Equal(t, []string{StatusCancelled}, fix.getFileStatuses("f3"))
+	assert.Equal(t, []FinishedEvent{{
+		TransferID:  "transfer-1",
+		Status:      StatusFailed,
+		Message:     "对方磁盘剩余空间不足，已取消发送",
+		FileCount:   3,
+		FailedCount: 1,
+	}}, fix.getFinished())
+}
+
 func TestSenderCancelStopsCurrentStreamAndMarksRemainingCancelled(t *testing.T) {
 	fix := newSenderFixture(t)
 	chunkBytes := transferlimit.FileChunkBytes
