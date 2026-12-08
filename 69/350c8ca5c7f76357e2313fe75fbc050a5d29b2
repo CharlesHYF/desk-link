@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "C1-1",
+ "verified_sha": "69350c8ca5c7f76357e2313fe75fbc050a5d29b2",
+ "base_sha": "a7349d8fdcf505d88b6b082636b09a2ffe4b335a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e49d2157-16ca-45db-8822-b8ede2f50b14",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:C1-1:69350c8ca5c7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "12bee93fc07ae5ab5df2355444971141022cddd8a5bef672d083e5982dc5552b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2832155270/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff a7349d8fdcf505d88b6b082636b09a2ffe4b335a..69350c8ca5c7f76357e2313fe75fbc050a5d29b2 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "496930277813e7102107b288428ae51d9533a9b608979ada787843bdb259552b",
+   "output_tail": " .../internal/hostinfo/switcher_test.go             |  7 +++----\n docs/modules/host-service/hostinfo.md              |  2 ++\n .../display_switch_test_goos_test_cases.md         | 22 ++++++++++++++++++++++\n 3 files changed, 27 insertions(+), 4 deletions(-)"
+  },
+  {
+   "cmd": "grep -n 'NewSwitcher(' apps/host-service/internal/hostinfo/*_test.go",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "64fd390af5025aca0aa42bc7514cd4996a414370c71dd07fd2bb5ec63137fcf5",
+   "output_tail": "apps/host-service/internal/hostinfo/switcher_test.go:54:\tswitcher := NewSwitcher(provider, output, WithSwitcherGOOS(\"darwin\"))\napps/host-service/internal/hostinfo/switcher_test.go:122:\tswitcher := NewSwitcher(provider, &fakeOutputController{}, WithSwitcherGOOS(\"darwin\"))\napps/host-service/internal/hostinfo/switcher_test.go:210:\tswitcher := NewSwitcher(provider, output, WithSwitcherGOOS(\"windows\"))"
+  },
+  {
+   "cmd": "cd apps/host-service && sed -i '' '122s/WithSwitcherGOOS(\"darwin\")/WithSwitcherGOOS(\"windows\")/' internal/hostinfo/switcher_test.go && go test ./internal/hostinfo/ -run TestActiveDisplayIsPrimaryOutsideSession -v -count=1; git checkout -- internal/hostinfo/switcher_test.go",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/hostinfo/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go vet ./internal/hostinfo/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go test -c -o /dev/null ./internal/hostinfo/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b94f3acea86bbb31f611eadfc5708f0d2512ec40acfa7f5254e9955da2f6b90b",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2426705636/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "grep -rn 'NewSwitcher(' --include=*.go apps packages",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d1f5b42956a3570d23fde5ccbd3eaa6f8964aed3bd81aeea463aec9bd18ccb8b",
+   "output_tail": "apps/host-service/internal/remoteapi/session_service_test.go:603:\t\tOperator: hostinfo.NewSwitcher(provider, output, hostinfo.WithSwitcherGOOS(\"windows\")),\napps/host-service/internal/daemon/apiservers.go:172:\treturn provider, hostinfo.NewSwitcher(provider, &streamOutputController{stream: stream}), nil\napps/host-service/internal/hostinfo/switcher.go:56:func NewSwitcher(provider *Provider, output OutputController, options ...SwitcherOption) *Switcher {\napps/host-service/internal/hostinfo/switcher_test.go:54:\tswitcher := NewSwitcher(provider, output, WithSwitcherGOOS(\"darwin\"))\napps/host-service/internal/hostinfo/switcher_test.go:122:\tswitcher := NewSwitcher(provider, &fakeOutputController{}, WithSwitcherGOOS(\"darwin\"))\napps/host-service/internal/hostinfo/switcher_test.go:210:\tswitcher := NewSwitcher(provider, output, WithSwitcherGOOS(\"windows\"))"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/switcher_test.go",
+   "line": 122,
+   "description": "验收点“PR CI 的 构建 (desklink-win) Go 测试步骤中 hostinfo 为 ok”无法在本机实跑。本机 make ci-local 在 Windows 上只做交叉编译和 go vet，不执行 Windows 测试，所以这一点还要等 PR 的远端 CI 结果才能确认。用 WithSwitcherGOOS(\"windows\") 临时复现时，报错与 CI 原文一致；改回 darwin 后测试通过。按代码逻辑，Windows runner 上该用例应同样通过。",
+   "evidence": "复现：临时把第 122 行改为 WithSwitcherGOOS(\"windows\") 后，go test -run TestActiveDisplayIsPrimaryOutsideSession 失败，报错为“当前为 Windows，显示器 \"2\" 没有可用的 libdisplaydevice 设备 ID \"\": 显示器 ID 无法转换为 Sunshine 输出名”，退出码 1。已用 git checkout 还原，git status 干净。还原后 go test ./internal/hostinfo/... -count=1 结果为 ok；GOOS=windows go vet 退出码 0。"
+  }
+ ],
+ "created_at": "2026-12-08T01:19:40Z"
+}
