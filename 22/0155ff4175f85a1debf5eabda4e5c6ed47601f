@@ -4,9 +4,9 @@
  "scope": "C1-1",
  "verified_sha": "220155ff4175f85a1debf5eabda4e5c6ed47601f",
  "base_sha": "4e9d0d5ba1b734571b740ebed0829c92de10d606",
- "verdict": "fail",
+ "verdict": "pass",
  "verifier": {
-  "agent_id": "task-verifier:3766c4f9-3c2e-4a06-88d7-78c7af644fd9",
+  "agent_id": "task-verifier:1ebb2674-9e1b-4e62-ba9a-ab73928e643c",
   "model": "opus"
  },
  "author": {
@@ -16,82 +16,71 @@
  "ci": {
   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
   "exit_code": 0,
-  "output_sha256": "58023b56bdd393c079c051969391c2aca881d2ab39ddaf2e0220933ecabf8c15",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2889547965/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "e0d7de5f3bf135d7abf0e8e334856c3a9049e9308f163987ef30c0730eb509e9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-690260255/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
   {
-   "cmd": "git diff 4e9d0d5ba1b734571b740ebed0829c92de10d606..220155ff4175f85a1debf5eabda4e5c6ed47601f",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "89cbcfc7bb4294ffa90b862a8676665b1bbf8a761491939b5420a90da986040f",
-   "output_tail": " | RG-RECVDIR-007 | isPathWithin 对比 C:\\Users\\bob 与 Downloads 子目录、System32、alice、bobby | 无该判断 | 子目录为真，其余为假，bobby 不算在 bob 内 | TestIsPathWithinHandlesWindowsPaths |\n-| RG-RECVDIR-008 | 非特权运行时 Set(t.TempDir()) 与原有全部用例 | 通过 | 仍通过，断言不变 | store_test.go、receiver_test.go 原有用例 |\n+| RG-RECVDIR-008 | 显式非特权策略下 Set(t.TempDir()) 与原有全部用例 | 通过 | 仍通过，断言不变 | store_test.go、receiver_test.go 原有用例 |\n | RG-RECVDIR-009 | root.Mkdir 后目录名被删除并换成指向接收目录外文件的硬链接，再调用 applyDirectoryOwner | root.Lchown 成功，外部文件属主被改 | 返回错误，外部文件不受影响 | TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory |\n+| RG-RECVDIR-010 | 以 SYSTEM 或 root 运行测试，在 t.TempDir() 下 Set 接收目录 | 进程身份判定为特权，临时目录被特权策略拒绝，返回 `ErrDirectoryNotAllowed`，用例失败 | 测试显式使用非特权策略（`directoryPolicy{}`），结果不依赖进程身份；localtransfer 用内存存储 | TestUnsetReceiverEnvUsesUnprivilegedPolicy、TestDirectoryStoreSetCreatesNestedDirectoryAndPersists、TestSetAndGetReceiveDirectory |\n \n RG-RECVDIR-001、002、003、005 先在修复前的代码上以编译失败（缺少 `directoryPolicy` 与 `ErrDirectoryNotAllowed`）复现；RG-RECVDIR-004 在修复前的代码上实跑失败（`An error is expected but got nil`，文件写进外部目录）。Windows 的联接与真实路径校验（`policy_windows.go`）在本机无 Windows 环境，只做了 `GOOS=windows go vet`，需要在 Windows 上实机核验。\n "
-  },
-  {
-   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/verify-c11-ci.log 2>&1",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff && git diff --stat 4e9d0d5ba1b734571b740ebed0829c92de10d606..220155ff4175f85a1debf5eabda4e5c6ed47601f",
    "claimed_exit": 0,
    "replayed": false
   },
   {
-   "cmd": "cd apps/host-service && go vet ./... && go test -count=1 ./internal/filerecv/ ./internal/localtransfer/",
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
    "claimed_exit": 0,
    "replayed": false
   },
   {
-   "cmd": "cd apps/host-service && GOOS=windows go vet ./...",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff/apps/host-service && go test -count=1 -overlay=../../verify_probe/overlay_pre.json ./internal/filerecv/ ./internal/localtransfer/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff/apps/host-service && go test -count=1 -overlay=../../verify_probe/overlay_post.json ./internal/filerecv/ ./internal/localtransfer/ ./internal/daemon/",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff/apps/host-service && go vet ./... && go test -count=1 ./internal/filerecv/ ./internal/localtransfer/",
    "claimed_exit": 0,
    "replayed": false
   },
   {
-   "cmd": "cd apps/host-service && gofmt -l internal/filerecv internal/localtransfer",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff && GOOS=windows go vet ./apps/host-service/...",
    "claimed_exit": 0,
    "replayed": false
   },
   {
-   "cmd": "python3 -I verify_probe/test_probe_verify.py",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "ab58419f3b1fc60167881b728ab5e8cabe561255272d77c7c33bba57c6b7de1c",
-   "output_tail": "=== RUN   TestProbeDefaultPolicyRejectsRootOwnedTempDirectory\n--- PASS: TestProbeDefaultPolicyRejectsRootOwnedTempDirectory (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv\t0.523s\n\n"
-  },
-  {
-   "cmd": "cd apps/host-service && go test -count=1 -run 'TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory|TestStartAPIServersRemoteInterfaceReceivesUploadedFile' -v ./internal/daemon/",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff && gofmt -l apps/host-service/internal/filerecv apps/host-service/internal/localtransfer",
    "claimed_exit": 0,
    "replayed": false
   },
   {
-   "cmd": "git diff --name-only 4e9d0d5ba1b734571b740ebed0829c92de10d606..220155ff4175f85a1debf5eabda4e5c6ed47601f",
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff && git diff --name-only 4e9d0d5..220155f",
    "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "79d83da7912cab094e664a028b40076144829498f39dac4d154dc06506db5f49",
-   "output_tail": "apps/host-service/internal/filerecv/receiver_test.go\napps/host-service/internal/filerecv/store_test.go\napps/host-service/internal/localtransfer/service_test.go\ntest_cases/host-service/regression/receive_directory_boundary_test_cases.md"
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-C1-1-verify-3-220155ff && git log -1 --format='%an %ae%n%B' 220155f",
+   "claimed_exit": 0,
+   "replayed": false
   }
  ],
  "findings": [
   {
-   "severity": "blocking",
+   "severity": "minor",
    "file": "apps/host-service/internal/daemon/apiservers_test.go",
-   "line": 441,
-   "description": "子任务目标是让接收目录相关测试不再依赖测试进程的运行身份，但 daemon 包里还有两条接收目录用例仍走生产默认策略：TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory（第 441-443 行）和 TestStartAPIServersRemoteInterfaceReceivesUploadedFile（第 470-472 行）。它们经 apiservers.go:157-158 调用 filerecv.NewDirectoryStore 与 NewReceiver，策略取自 newDirectoryPolicy()；在 desklink-win runner 以 SYSTEM 运行时，policy_windows.go:24-30 判定为特权，t.TempDir() 落在 C:\\WINDOWS\\SystemTemp，不在控制台用户目录内，checkOpenedDirectory 在 policy_windows.go:114-116 返回 ErrDirectoryNotAllowed，SetReceiveDirectory 返回 InvalidArgument，随后 require.NoError 失败。类 Unix 以 root 运行时，t.TempDir() 归 root 所有，同样会被拒绝。方案只改了 filerecv 和 localtransfer，没有覆盖这两条用例，所以 PR CI 的构建 (desklink-win) Go 测试步骤仍会失败，违反红线'不允许把失败留给远端 CI 发现'。daemon 是外部包，无法设置未导出的 policy；修复需要扩大子任务范围，例如给 daemon 测试注入接收目录存储或策略，且必须由编排方决定，不能在本提交的 4 个文件内完成。",
-   "evidence": "本机以普通用户运行 go test -run 'TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory|TestStartAPIServersRemoteInterfaceReceivesUploadedFile' ./internal/daemon/ 两条都 PASS，说明结果取决于运行身份。探测测试 verify_probe/test_probe_verify.py（TestProbeDefaultPolicyRejectsRootOwnedTempDirectory）的特权策略在 root 属主的 /private/tmp 下 Set 返回 ErrDirectoryNotAllowed，PASS，对应以 root 运行 daemon 用例时 t.TempDir 的情形。代码路径为 apiservers.go:157 -> store.go:45 newDirectoryPolicy -> policy_windows.go:24-30 isLocalSystem -> policy_windows.go:114-116 拒绝。本机无 sudo，gh 调用被拒，未能实测 SYSTEM 或 root 下的失败输出。"
+   "line": 424,
+   "description": "这是方案的缺口，不是本提交的实现缺陷。上一轮提出的问题经实跑属实：TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory（424 行）与 TestStartAPIServersRemoteInterfaceReceivesUploadedFile（455 行）经 apiservers.go:157-158 调用 filerecv.NewDirectoryStore 与 NewReceiver，使用 newDirectoryPolicy()，在 SYSTEM 或 root 身份下仍会因 ErrDirectoryNotAllowed 失败。不列为 blocking 的依据有两点：子任务说明限定只改 4 个文件、不改生产代码；验收点只要求 desklink-win 的 Go 测试步骤中 filerecv 与 localtransfer 两个包通过，本提交已满足。不过整个 PR 在 desklink-win 上仍会失败，合并前必须由编排方另开子任务或扩大范围处理 daemon，作者给出的三个选项供编排方选择。",
+   "evidence": "go test -count=1 -overlay=../../verify_probe/overlay_post.json ./internal/filerecv/ ./internal/localtransfer/ ./internal/daemon/ 的输出：localtransfer 为 ok；daemon 为 FAIL（--- FAIL: TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory、--- FAIL: TestStartAPIServersRemoteInterfaceReceivesUploadedFile）。该 overlay 把 policy_unix.go 换成 verify_probe/policy_unix_privileged.go，后者把默认策略固定为特权，并让特权策略拒绝所有目录，以此模拟 root 或 SYSTEM 拒绝临时目录"
   },
   {
    "severity": "minor",
    "file": "apps/host-service/internal/localtransfer/service_test.go",
    "line": 174,
-   "description": "新增注释中的'落盘'不是项目正式术语，AGENTS.md 第 2 节要求改写为具体行为。",
-   "evidence": "service_test.go:174 原文为'// memoryDirectoryStore 是内存实现的接收目录存储，不依赖进程身份与磁盘策略，落盘与策略由 filerecv 包测试覆盖。'，可改为'记录文件写入与策略由 filerecv 包测试覆盖'。make ci-local 没有拦截此项。"
-  },
-  {
-   "severity": "minor",
-   "file": "test_cases/host-service/regression/receive_directory_boundary_test_cases.md",
-   "line": 27,
-   "description": "RG-RECVDIR-010 没有写复现证据。末段只记录了 001-005 的复现方式，没有写明 010 在修复前以 root 或 SYSTEM 运行时的失败输出，也没有标注因缺少 sudo 未验证。",
-   "evidence": "git diff 4e9d0d5..220155f 对该文件只改动第 25 行和第 27 行，末段复现说明没有变化。"
+   "description": "memoryDirectoryStore 的类型注释用了'落盘'。AGENTS.md 第 2 节要求非项目正式术语时改写；scripts/check.sh 没有拦截这个词，不影响正确性。",
+   "evidence": "service_test.go:174 原文：'// memoryDirectoryStore 是内存实现的接收目录存储，不依赖进程身份与磁盘策略，落盘与策略由 filerecv 包测试覆盖。'，建议改为'写入记录文件与策略校验由 filerecv 包测试覆盖'"
   }
  ],
- "created_at": "2026-12-08T14:30:05Z"
+ "created_at": "2026-12-08T14:34:15Z"
 }
