@@ -1,0 +1,73 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "dea2dd30d92329b0df4fc954c7957733e35c6ee6",
+ "base_sha": "ee644e47589f28a9013e7a5bd1fd911070d14035",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:cbf4e2fa-167c-4249-a14d-6a48db2fe8c5",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:S1-2:dea2dd30d923",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "ce693d09e213a879c041b5d5697b8057f617478d759888335dfff7e212ceef57",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3702199080/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -n 'packages/core/logfile\\|GetDefaultLogDir\\|ResolveDesktopLogDir'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test -count=1 ./packages/core/logging/... ./apps/host-service/... ./apps/desktop/internal/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3724406eecd2599a54d550281f973fe938b9a7f9375b5c7bce2fc45594ecfc9e",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3010919277/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 25,
+   "description": "验收点要求 `git grep -n 'packages/core/logfile\\|GetDefaultLogDir\\|ResolveDesktopLogDir'` 无输出，实际仍命中 desk-service.md 第 25、278、302 行；同文件第 279、291 行仍描述已删除的 logfile.ListRecent、logfile.NewDailyWriter 与 desklink-YYYY-MM-DD.log，文档与实现不符。37caf77 曾修正，dea2dd3 因不在允许文件范围内撤销，方案自相矛盾，需将 desk-service.md 纳入允许范围后恢复修正。",
+   "evidence": "git grep 输出: docs/modules/desktop/desk-service.md:25:...GetDataDir（desklink-connect 共用）、ResolveDesktopLogDir; :278:| 日志目录 | ...为空时取 `ResolveDesktopLogDir()` |; :302:...（为空时取 `ResolveDesktopLogDir()`）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers_test.go",
+   "line": 793,
+   "description": "TestNewDiagnosticsCollectorFillsSunshineVersion 未设置 DESKLINK_DATA_DIR，newDiagnosticsCollector 现总调用 GetLogDir()，macOS 下会读取真实 /Library/Logs/DeskLink，测试结果与耗时依赖本机环境。建议加 t.Setenv(DataDirEnv, t.TempDir())。",
+   "evidence": "apiservers_test.go:793-805 无 Setenv；grep 'Setenv(DataDirEnv' 仅命中 621、654 行"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 275,
+   "description": "第 35 条代价段仍写'日志目录没有配置设备记录文件时不含服务日志'，改为 GetLogDir 后已不成立，未随作废标注同步改写。",
+   "evidence": "git diff 中第 35 条代价行未改动"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/diagnostics/collector_test.go",
+   "line": 81,
+   "description": "既有用例仍使用旧按日命名 desk-link-2026-12-08.log 等，虽仍匹配 *.log 不影响正确性，但与现行 desk-link.log 约定不一致。",
+   "evidence": "git grep 命中 collector_test.go:81,134,187,195,205,214,223,252"
+  }
+ ],
+ "created_at": "2026-12-08T17:24:38Z"
+}
