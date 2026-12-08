@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-1",
+ "verified_sha": "b81bf8484b4d5dd2d2361f2553f5c452a85df3a6",
+ "base_sha": "4737585b011e17a7d9443f17e89b8f231869bb32",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:cdf6e1c6-890a-4ad1-a092-3542ed7b3b94",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:R4-1:b81bf8484b4d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "0eee7a69c4036e26379b9f717034bbcc59734c6ff531d01b3e75a2cd0a49250f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3526512500/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/filerecv/... ./internal/localtransfer/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go vet ./internal/filerecv/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=linux go vet ./internal/filerecv/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "d=$(mktemp -d /private/tmp/hlprobe.XXXX); ln /private/etc/sudoers \"$d/sub\"; echo \"ln exit=$?\"; ls -li /private/etc/sudoers \"$d/sub\" 2>&1; rm -f \"$d/sub\"; rmdir \"$d\"; df /private/etc /Users /private/tmp | cat",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cp verify_probe/probe_hardlink_lchown_test.go apps/host-service/internal/filerecv/zz_probe_hardlink_lchown_test.go && (cd apps/host-service && go test ./internal/filerecv/ -run TestProbeHardlinkedDirectoryNameDoesNotLetLchownEscapeRoot -count=1 -v); probe_exit=$?; rm -f apps/host-service/internal/filerecv/zz_probe_hardlink_lchown_test.go; exit $probe_exit",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 4737585b011e17a7d9443f17e89b8f231869bb32..b81bf8484b4d5dd2d2361f2553f5c452a85df3a6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0cd5adb84bb43db38160f5677dabe04190f22a3d8126f793e363b4799eaa72df",
+   "output_tail": " docs/modules/host-service/file-receive.md          |  44 ++++--\n docs/modules/proto/local-transfer.md               |   5 +-\n packages/proto/desklink/v1/local_transfer.proto    |   1 +\n .../proto/gen/go/desklink/v1/local_transfer.pb.go  |   1 +\n .../proto/gen/ts/desklink/v1/local_transfer_pb.ts  |   1 +\n .../receive_directory_boundary_test_cases.md       |  29 ++++\n .../host-service/unit/file_receive_test_cases.md   |  13 +-\n 20 files changed, 800 insertions(+), 104 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/filerecv/owner_unix.go",
+   "line": 48,
+   "description": "目录属主修改仍可被硬链接利用，造成 root 本地提权。applyDirectoryOwner 用 root.Lchown(name) 修改刚建目录的属主，store.go:175（Set -> createDirectories）与 receiver.go:484（createSubdirectories）都在 root.Mkdir 之后按名称调用它。父目录（接收目录或其祖先）属于用户，用户可以在 Mkdir 与 Lchown 之间删除这个刚建的空目录，再在同名位置建一个指向 root 属主文件的硬链接。os.Root 只拦截符号链接，硬链接就是同一个 inode，所以 fchownat 会把外部文件改为用户属主。macOS 上 /private/etc 与 /Users、/private/tmp 在同一个 Data 卷，可以创建指向 /private/etc/sudoers 的硬链接。通过 SetReceiveDirectory 用户能任意次数触发 Set 的 Mkdir+Lchown，竞争窗口可以反复尝试。这个问题修复前就存在（os.Mkdir+os.Lchown），方案也写明目录用 root.Lchown；但本提交的目标正是堵住特权写出接收目录，决定 32 与 file-receive.md 的安全边界还声称写操作不会逃出接收目录，因此判为阻塞。建议：Mkdir 后用 root.OpenFile(name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW) 打开，对 fstat 结果确认是目录后再用 file.Chown（fchown）修改属主，store.go 与 receiver.go 两处都要改，并补一个硬链接替换的回归测试。",
+   "evidence": "探测测试 verify_probe/probe_hardlink_lchown_test.go 中的 TestProbeHardlinkedDirectoryNameDoesNotLetLchownEscapeRoot：root.Mkdir(\"sub\") 后删除 sub，再建立指向接收目录外文件的硬链接，调用 applyDirectoryOwner(root, \"sub\", ...)，外部文件的属组从 20 变为 12（断言失败：expected: 20 actual: 12，信息为\"接收目录外的文件属组被 applyDirectoryOwner 修改\"），退出码 1。另外以普通用户执行 ln /private/etc/sudoers /private/tmp/hlprobe.XXXX/sub 成功（ln exit=0，ls -li 显示同一 inode 3740045，root wheel），df 显示 /private/etc、/Users、/private/tmp 都在 /dev/disk3s5。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/policy_windows.go",
+   "line": 92,
+   "description": "Windows 位置校验在\"校验与使用之间\"仍有一个按路径重新解析的窗口。checkOpenedDirectory 先用 getFinalPath(path) 按路径打开一次取得真实路径，然后用 os.Stat(finalPath) 再按路径解析一次（会跟随联接），最后才与 root.Stat(\".\") 做 SameFile 比较。用户可以先在 OpenRoot 之后把 path 改成指向自己目录 C:\\Users\\bob\\real 的联接，再在 os.Stat 之前把 real 换成指向 System32 的联接：SameFile 判为相同，isPathWithin 也判为在用户目录内，校验通过，SYSTEM 随后经指向 System32 的 root 写入。file-receive.md 写的\"校验的是已打开的目录句柄\"在 Windows 上并不成立。建议：对 CreateFile 得到的同一个句柄取文件标识（os.NewFile(handle).Stat() 或 GetFileInformationByHandle），与 root.Stat(\".\") 比较，不再对 finalPath 调用 os.Stat。本机没有 Windows 环境，此项是代码层面的分析，没有实机复现。",
+   "evidence": "代码阅读：policy_windows.go:86 finalPath, err := getFinalPath(path)；:92 finalInfo, err := os.Stat(finalPath)；:98 os.SameFile(rootInfo, finalInfo)。只能执行 GOOS=windows go vet ./internal/filerecv/...（exit 0），无法运行 Windows 测试。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/policy_unix.go",
+   "line": 59,
+   "description": "unix 特权策略只要求属主 uid != 0（符合方案），所以属于其他普通用户或系统服务账号（如 _www）的目录也能通过校验。用户 A 可以把接收目录设成用户 B 的目录，root 写入文件后再 chown 给 B，造成跨用户写入。方案没有要求校验属主等于登录用户，这里只作记录：可在决定 32 的代价中写明，或改为要求属主等于控制台用户。",
+   "evidence": "policy_unix.go checkOpenedDirectory 只判断 owner.userID == 0；TestDirectoryStoreSetAcceptsUserOwnedDirectoryWhenPrivileged 覆盖属主为当前用户的情况，没有用例覆盖属主为其他非 root 用户的情况。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 29,
+   "description": "方案第 7 条要求在 rpc SetReceiveDirectory 的注释（第 29 行）补充\"系统身份运行时目录不属于登录用户返回 InvalidArgument\"，实际改动加在了 message SetReceiveDirectoryRequest 的注释上（约第 97 行）。rpc 注释仍是\"路径非法返回 InvalidArgument\"，没有提到新增的情况。",
+   "evidence": "sed -n 20,35p 的输出第 29 行为 \"// SetReceiveDirectory 设置本机的文件接收目录，路径非法返回 InvalidArgument。\"；diff 显示新增的一行位于 message SetReceiveDirectoryRequest 上方。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/file-receive.md",
+   "line": 168,
+   "description": "ReceiveFile 的 ASCII 流程图中，这一行前面插入了\"经 os.Root \"，但行尾的空格没有相应减少，右侧的 | 比上下行右移了约 11 列，图形不再对齐。",
+   "evidence": "grep -n 显示第 168 行 \"  +-- 经 os.Root 重命名为目标名，返回保存路径                                         |\"，与第 167 行的 | 列位置不一致。"
+  }
+ ],
+ "created_at": "2026-12-08T11:57:51Z"
+}
