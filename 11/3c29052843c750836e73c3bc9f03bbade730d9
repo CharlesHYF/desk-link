@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "113c29052843c750836e73c3bc9f03bbade730d9",
+ "base_sha": "ee644e47589f28a9013e7a5bd1fd911070d14035",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a9366ea7-1455-4def-95f3-9a2b1ddbbb61",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:S1-2:113c29052843",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "d503bedbec2f4da59de6b1e8bea5e2bffc5a8cf2a443dc4815f62834e753fe32",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3217752204/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat ee644e47589f28a9013e7a5bd1fd911070d14035..113c29052843c750836e73c3bc9f03bbade730d9",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "800f8cce7d80b118e7e56d3a39f5ab06d4b0270693157b78a016696c64b7d190",
+   "output_tail": " packages/core/logfile/logfile_test.go              | 145 --------------\n packages/core/logging/list.go                      |  55 ++++++\n packages/core/logging/list_test.go                 |  95 +++++++++\n test_cases/core/unit/logfile_test_cases.md         |  13 --\n test_cases/core/unit/logging_test_cases.md         |  11 ++\n .../desktop/unit/diagnostics_export_test_cases.md  |   2 +-\n .../host-service/unit/diagnostics_test_cases.md    |   3 +\n 22 files changed, 317 insertions(+), 559 deletions(-)"
+  },
+  {
+   "cmd": "git grep -n 'packages/core/logfile\\|GetDefaultLogDir\\|ResolveDesktopLogDir'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test ./packages/core/logging/... ./apps/host-service/... ./apps/desktop/internal/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6058342e77f66fada0901542d7a667efa580aeda09aac6a72c32955efd554478",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000015.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-393408731/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 25,
+   "description": "Acceptance check fails: `git grep -n 'packages/core/logfile\\|GetDefaultLogDir\\|ResolveDesktopLogDir'` must print nothing, but it still prints 3 lines. desk-service.md still says DiagnosticsOptions.DesktopLogDir falls back to the deleted ResolveDesktopLogDir() when empty (lines 25, 278 and 302). The commit removed that function in apps/desktop/internal/deskservice/datadir.go, and the code now calls logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA) (diagnostics.go:167-168), so the module doc no longer matches the code.",
+   "evidence": "Probe verify_probe/test_probe_verify.py::test_removed_log_identifiers_not_referenced FAIL: docs/modules/desktop/desk-service.md:25 ... ResolveDesktopLogDir; :278 `ResolveDesktopLogDir()`; :302 `ResolveDesktopLogDir()`"
+  },
+  {
+   "severity": "blocking",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 279,
+   "description": "The doc's desktop log rules are stale. Line 279 says export only collects `.log` files via `logfile.ListRecent`; the code now uses logging.ListRecentLogFiles, which also matches `.log.<N>` rotated backups. Line 291 says main.go creates `logfile.NewDailyWriter` and writes `desklink-YYYY-MM-DD.log`; it actually uses logging.OpenLogger with a size-rotated `desklink.log` (main.go:141-150). The task requires the desktop docs to describe desklink.log and its rotated backups, and this doc describes the deleted package and the old daily file names. The 'other systems' row in the log directory table also doesn't match logging.DesktopLogDir: XDG_CACHE_HOME first, falling back to ~/.cache.",
+   "evidence": "Probe verify_probe/test_probe_verify.py::test_desk_service_doc_has_no_logfile_reference FAIL: desk-service.md:279 `logfile.ListRecent`; :291 `logfile.NewDailyWriter`... `desklink-YYYY-MM-DD.log`"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers_test.go",
+   "line": 137,
+   "description": "In stress mode (DESKLINK_STRESS_DIR set), newServiceOptions calls os.Setenv(DataDirEnv, ...) and never restores it, so the variable leaks into every later test in the same process. Normal test runs are unaffected. Using t.Setenv here, or restoring the variable in the stress entry point, would be safer.",
+   "evidence": "apiservers_test.go:132-141 reads the code; ordinary go test runs do not enter this branch"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/diagnostics/collector_test.go",
+   "line": 81,
+   "description": "Existing collector tests still build service log fixtures with the deleted daily naming (desk-link-2026-12-08.log etc.). They still pass because the `.log` suffix matches, but the fixtures no longer reflect the real desk-link.log naming. Also, AGENTS.md section 8 requires a bug fix to put the reproduction test write-up in test_cases/<app>/regression/; this commit only added entries to the unit test_cases files.",
+   "evidence": "git grep -n 'desk-link-20' shows 8 matches in collector_test.go; no new file under test_cases/host-service/regression/"
+  }
+ ],
+ "created_at": "2026-12-08T17:13:57Z"
+}
