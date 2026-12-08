@@ -1,6 +1,6 @@
-// 启动 tailnet 接口与本地接口（含 LocalService 与 ConnectionService）两个 ConnectRPC 服务
+// 启动 tailnet 接口与本地接口（含 LocalService、ConnectionService 与 LocalTransferService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -13,9 +13,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/clipboardsync"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connection"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localservice"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localtransfer"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
@@ -65,6 +68,8 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		sessions.SetEndHandler(stream.HandleSessionEnd)
 	}
 
+	transfer := newTransferDependencies(logger, options)
+
 	var waitGroup sync.WaitGroup
 
 	waitGroup.Add(1)
@@ -76,7 +81,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}()
 
 	if options.RemoteAPIAddress != "" {
-		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, options.RemoteAPIAddress); err != nil {
+		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, transfer, options.RemoteAPIAddress); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -85,7 +90,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}
 
 	if options.LocalAPIDiscoveryPath != "" {
-		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, options); err != nil {
+		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, transfer, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -97,6 +102,29 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		cancel()
 		waitGroup.Wait()
 	}, nil
+}
+
+// transferDependencies 是剪贴板转发与文件接收的共享依赖，tailnet 接口与本地接口使用同一份。
+type transferDependencies struct {
+	hub       *clipboardsync.Hub
+	directory *filerecv.DirectoryStore
+	receiver  *filerecv.Receiver
+}
+
+// newTransferDependencies 创建剪贴板转发中枢，配置了控制端设备记录文件路径时同时创建目录存储与文件接收器。
+func newTransferDependencies(logger *slog.Logger, options Options) *transferDependencies {
+	dependencies := &transferDependencies{hub: clipboardsync.NewHub(logger)}
+
+	receiveDirectoryPath := getReceiveDirectoryPath(options)
+
+	if receiveDirectoryPath == "" {
+		return dependencies
+	}
+
+	dependencies.directory = filerecv.NewDirectoryStore(receiveDirectoryPath)
+	dependencies.receiver = filerecv.NewReceiver(dependencies.directory, filerecv.Options{Logger: logger})
+
+	return dependencies
 }
 
 // newProvider 创建设备信息提供者，配置了开关文件路径时读取并保存被控开关。
@@ -115,16 +143,23 @@ func newProvider(options Options) (*hostinfo.Provider, error) {
 }
 
 // startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口。
-func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, address string) error {
-	handler, err := remoteapi.NewHandler(remoteapi.Dependencies{
+func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, transfer *transferDependencies, address string) error {
+	dependencies := remoteapi.Dependencies{
 		Verifier:    node,
 		Sessions:    sessions,
 		HostInfo:    provider,
 		Settings:    provider,
 		Pairing:     stream.buildPairingSubmitter(),
 		Certificate: stream.buildCertificateSource(),
+		Clipboard:   transfer.hub,
 		Logger:      logger,
-	})
+	}
+
+	if transfer.receiver != nil {
+		dependencies.Files = transfer.receiver
+	}
+
+	handler, err := remoteapi.NewHandler(dependencies)
 
 	if err != nil {
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
@@ -151,8 +186,8 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 }
 
 // startLocalAPI 在本机回环地址上启动界面使用的接口，并写入发现文件，退出时关闭连接服务并删除发现文件。
-// LocalService 与 ConnectionService 共用同一个访问令牌。
-func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, options Options) error {
+// LocalService、ConnectionService 与 LocalTransferService 共用同一个访问令牌，退出时先停止剪贴板控制器再关闭连接服务。
+func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, transfer *transferDependencies, options Options) error {
 	discoveryPath := options.LocalAPIDiscoveryPath
 	token, err := localapi.GenerateToken()
 
@@ -175,6 +210,14 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 
 	if err != nil {
 		return fmt.Errorf("创建连接服务失败: %w", err)
+	}
+
+	transferPath, transferHandler, err := newTransferHandler(connectionService, transfer)
+
+	if err != nil {
+		closeConnectionService(connectionService, loopback)
+
+		return err
 	}
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -203,6 +246,13 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	mux := http.NewServeMux()
 	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localservice.New(node, provider, sessions, links)))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
+	mux.Handle(transferPath, transferHandler)
+
+	clipboardController := clipboardsync.NewController(clipboardsync.ControllerOptions{
+		Hub:      transfer.hub,
+		Sessions: connectionService,
+		Logger:   logger,
+	})
 
 	discovery := localapi.Discovery{
 		Address: listener.Addr().String(),
@@ -218,12 +268,14 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	}
 
 	logger.Info("本地接口已开始监听", "address", discovery.Address)
+	clipboardController.Start(ctx)
 	waitGroup.Add(1)
 
 	go func() {
 		defer waitGroup.Done()
 		defer removeDiscovery(logger, discoveryPath)
 		defer closeConnectionService(connectionService, loopback)
+		defer clipboardController.Stop()
 
 		if err := remoteapi.Serve(ctx, listener, localapi.NewGuard(token, mux)); err != nil {
 			logger.Error("本地接口异常退出", "error", err)
@@ -231,6 +283,26 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	}()
 
 	return nil
+}
+
+// newTransferHandler 创建 LocalTransferService 的路由，未配置接收目录存储时接收目录读写返回 FailedPrecondition。
+func newTransferHandler(connectionService *connection.Service, transfer *transferDependencies) (string, http.Handler, error) {
+	options := localtransfer.Options{
+		Sessions:  connectionService,
+		Clipboard: transfer.hub,
+	}
+
+	if transfer.directory != nil {
+		options.Directory = transfer.directory
+	}
+
+	path, handler, err := localtransfer.NewHandler(options)
+
+	if err != nil {
+		return "", nil, fmt.Errorf("创建本地传输服务失败: %w", err)
+	}
+
+	return path, handler, nil
 }
 
 // closeConnectionService 通知被控端结束进行中的会话并关闭全部回环转发，ctx 已取消时也使用独立的超时。

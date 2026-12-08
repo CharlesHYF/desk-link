@@ -1,26 +1,28 @@
 # desk-link 后台服务总览（host-service）
-> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点与本机 Sunshine，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务，以及 Windows 服务运行方式
+> 模块职责：desk-link 后台服务进程的启动、运行与退出，启动并持有内嵌 tailnet 节点与本机 Sunshine，并启动 tailnet 接口与本地接口两个 ConnectRPC 服务，转发剪贴板与文件传输，以及 Windows 服务运行方式
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
 > 关联表：无
-> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md
+> 关联服务：tailnet 节点来自 packages/core/tailnet，端口选择调用 packages/core/ports，ConnectRPC 接口见 docs/modules/proto/remote-api.md 与 local-api.md，Sunshine 实例管理见 docs/modules/core/sunshine.md，自动配对见 pairing.md，控制端连接见 connection.md，剪贴板与文件转发见 clipboard-sync.md
 > 需求来源：docs/prd.md 3.0 整体架构中的 desk-link 服务、3.1 Windows 安装(服务启动类型自动)
 
 ## 当前状态
-同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板与文件通道、防窥与唤醒在后续任务接入，尚未实现。其中文件上传的接收器 `internal/filerecv` 与 tailnet 接口的 FileService、ClipboardService 处理器已实现，daemon 接线由后续任务完成。
+同一个二进制既能当被控端也能当控制端。启动时用标准基准端口推导端口组，创建并启动内嵌 tailnet 节点（见 docs/modules/core/tailnet.md），启动 tailnet 接口（节点 tailnet 地址上的 TCP 47980）与本地接口（127.0.0.1 随机端口，写 `local-api.json` 发现文件，同一端口提供 LocalService 与 ConnectionService），配置了 Sunshine 二进制时再启动本机 Sunshine，tailnet 进入 Running 后开始被控端端口转发，记录节点状态变化，之后阻塞到收到停止信号，退出前依次停接口、端口转发、Sunshine 与节点。剪贴板同步与文件上传已接入：被控端文件接收器 `internal/filerecv`、tailnet 接口的 FileService 与 ClipboardService 处理器、剪贴板转发中枢 `internal/clipboardsync`、本地接口 LocalTransferService（`internal/localtransfer`）与控制端文件转发都已接入 daemon，本地接口同一端口同时提供 LocalService、ConnectionService 与 LocalTransferService，详见 clipboard-sync.md。防窥与唤醒在后续任务接入，尚未实现。
 
 ## 目录结构
 ```text
 apps/host-service/
   cmd/desk-link/main.go           进程入口，按第一个参数分发子命令，无参数或 run 时经 winservice.Run 调用 daemon.Run
   internal/daemon/daemon.go       服务运行主流程、tailnet 节点接口与应用包监视接口
-  internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口，注册 ConnectionService 与会话结束处理
+  internal/daemon/apiservers.go   启动与停止 tailnet 接口和本地接口，注册 ConnectionService、LocalTransferService 与会话结束处理
   internal/daemon/hoststream.go   被控端串流：启动 Sunshine、端口转发、配对提交器、证书指纹与关闭串流
   internal/remoteapi/             tailnet 接口：鉴权拦截器与各服务实现
   internal/localservice/          本地接口 LocalService 实现
   internal/connection/            本地接口 ConnectionService 实现，见 connection.md
   internal/pairing/               被控端自动配对提交器，见 pairing.md
   internal/filerecv/              被控端文件接收器：接收目录记录与上传写盘，见 file-receive.md
+  internal/clipboardsync/         剪贴板转发中枢与控制角色的 Sync 流控制器，见 clipboard-sync.md
+  internal/localtransfer/         本地接口 LocalTransferService 实现，见 clipboard-sync.md
   internal/session/               当前会话、令牌与租约回收
   internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
   internal/daemon/options.go      数据目录、设备名、接口地址与应用包监视等默认运行配置

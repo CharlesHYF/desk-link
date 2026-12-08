@@ -38,3 +38,9 @@
 | HS-032 | P0 | DESKLINK_DISABLE_APPWATCH=1 时不监视 | 设置该环境变量为 1 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDisableEnv |
 | HS-033 | P1 | 当前程序不是已部署服务程序时不监视 | 未设置两个环境变量，测试程序不在 HelperBinary 路径 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath |
 | HS-034 | P0 | 创建监视的系统与路径条件 | 临时目录布局 | createAppWatch 传入 darwin 与 HelperBinary、windows、linux、应用包内路径 | 仅 darwin 且路径等于 HelperBinary 时返回非 nil | 与预计一致 | Pass | TestCreateAppWatchRequiresDarwinAndHelperPath |
+| HS-035 | P0 | 本地接口读写接收目录 | 配置了控制端设备记录文件路径 | 经本地传输接口 GetReceiveDirectory、SetReceiveDirectory(相对路径)、SetReceiveDirectory(绝对路径) | 初始为空；相对路径 InvalidArgument；设置后读回绝对路径 | 与预计一致 | Pass | TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory |
+| HS-036 | P0 | 本地传输接口校验访问令牌 | 服务已启动 | 用错误令牌调用 GetReceiveDirectory | Unauthenticated | 与预计一致 | Pass | TestStartAPIServersLocalTransferRejectsWrongToken |
+| HS-037 | P0 | tailnet 接口完成 PrepareUpload 与 Upload | 接收目录已设置，假节点同账号 | RequestSession 后 PrepareUpload，再 Upload 一个 5 字节文件 | 返回 saved_path 位于接收目录，文件内容为 hello | 与预计一致 | Pass | TestStartAPIServersRemoteInterfaceReceivesUploadedFile |
+| HS-038 | P0 | tailnet 接口的 ClipboardService 已接线 | 会话已建立 | 带令牌打开 Sync 后关闭请求端 | 流正常结束为 io.EOF，不是 Unimplemented | 与预计一致 | Pass | TestStartAPIServersRemoteClipboardIsImplemented |
+| HS-039 | P1 | 未配置控制端设备记录文件路径时文件接收保持未实现 | ConnectionStatePath 为空 | PrepareUpload | Unimplemented | 与预计一致 | Pass | TestStartAPIServersWithoutConnectionStatePathLeavesFilesUnimplemented |
+| HS-040 | P0 | 默认配置推导接收目录记录文件路径 | 设置 DESKLINK_DATA_DIR | DefaultOptions 后调用 getReceiveDirectoryPath | 为数据目录下的 receive-dir.json | 与预计一致 | Pass | options_test.go |

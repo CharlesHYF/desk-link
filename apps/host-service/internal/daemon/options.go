@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -15,6 +15,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
@@ -173,4 +174,13 @@ func getDataDir() (string, error) {
 
 		return filepath.Join(configDir, "DeskLink"), nil
 	}
+}
+
+// getReceiveDirectoryPath 获取文件接收目录记录文件的路径，位于控制端设备记录文件所在的数据目录，记录文件路径为空时返回空串表示不启用文件接收。
+func getReceiveDirectoryPath(options Options) string {
+	if options.ConnectionStatePath == "" {
+		return ""
+	}
+
+	return filepath.Join(filepath.Dir(options.ConnectionStatePath), filerecv.DirectoryFileName)
 }

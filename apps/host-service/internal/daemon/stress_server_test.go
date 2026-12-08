@@ -1,6 +1,6 @@
 // 压测用的接口服务进程，仅在设置 DESKLINK_STRESS_DIR 时运行
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	"github.com/stretchr/testify/require"
@@ -58,6 +59,10 @@ func TestStressServer(t *testing.T) {
 	}
 	discoveryPath := filepath.Join(stressDir, localapi.DiscoveryFileName)
 	options := newServiceOptions(node.fakeServiceNode, discoveryPath, ":0")
+	options.ConnectionStatePath = filepath.Join(stressDir, "connections.json")
+
+	require.NoError(t, filerecv.NewDirectoryStore(getReceiveDirectoryPath(options)).Set(filepath.Join(stressDir, "received")))
+
 	options.NewTailnetNode = func(_ tailnet.Config) (TailnetNode, error) { return node, nil }
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds)*time.Second)

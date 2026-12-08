@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -55,6 +55,10 @@ type Options struct {
 	StatePath string
 	// NewSessionClient 按对端地址创建 SessionService 客户端，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
 	NewSessionClient func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	// NewClipboardClient 按对端地址创建 ClipboardService 客户端，nil 时经 Peers.Dial 以明文 HTTP/2 访问对端。
+	NewClipboardClient func(peer netip.Addr) desklinkv1connect.ClipboardServiceClient
+	// NewFileClient 按对端地址创建 FileService 客户端，nil 时经 Peers.Dial 以明文 HTTP/2 访问对端。
+	NewFileClient func(peer netip.Addr) desklinkv1connect.FileServiceClient
 	// PairingTimeout 是 PairDevice 的等待上限，0 取 70 秒。
 	PairingTimeout time.Duration
 	Logger         *slog.Logger
@@ -63,6 +67,7 @@ type Options struct {
 // connection 是与一台被控端的进行中连接。
 type connection struct {
 	deviceID     string
+	peerAddress  netip.Addr
 	clientName   string
 	sessionID    string
 	sessionToken string
@@ -85,22 +90,25 @@ const (
 
 // Service 实现 desklinkv1connect.ConnectionServiceHandler。
 type Service struct {
-	peers             PeerDirectory
-	loopback          LoopbackForwarder
-	store             *deviceStore
-	newSessionClient  func(peer netip.Addr) desklinkv1connect.SessionServiceClient
-	closeIdle         func()
-	pairingTimeout    time.Duration
-	remoteTimeout     time.Duration
-	heartbeatInterval time.Duration
-	logger            *slog.Logger
-	baseContext       context.Context
-	cancelBase        context.CancelFunc
+	peers              PeerDirectory
+	loopback           LoopbackForwarder
+	store              *deviceStore
+	newSessionClient   func(peer netip.Addr) desklinkv1connect.SessionServiceClient
+	newClipboardClient func(peer netip.Addr) desklinkv1connect.ClipboardServiceClient
+	newFileClient      func(peer netip.Addr) desklinkv1connect.FileServiceClient
+	closeIdle          func()
+	pairingTimeout     time.Duration
+	remoteTimeout      time.Duration
+	heartbeatInterval  time.Duration
+	logger             *slog.Logger
+	baseContext        context.Context
+	cancelBase         context.CancelFunc
 
 	mutex       sync.Mutex
 	isClosed    bool
 	connections map[string]*connection
 	deviceLocks map[string]*sync.Mutex
+	watchers    map[*sessionWatcher]struct{}
 }
 
 var _ desklinkv1connect.ConnectionServiceHandler = (*Service)(nil)
@@ -130,22 +138,46 @@ func NewService(options Options) (*Service, error) {
 		newSessionClient, closeIdle = newDefaultSessionClient(options.Peers)
 	}
 
+	newClipboardClient := options.NewClipboardClient
+	newFileClient := options.NewFileClient
+
+	if newClipboardClient == nil || newFileClient == nil {
+		defaultClipboardClient, defaultFileClient, closeStreamIdle := newDefaultStreamClients(options.Peers)
+
+		if newClipboardClient == nil {
+			newClipboardClient = defaultClipboardClient
+		}
+
+		if newFileClient == nil {
+			newFileClient = defaultFileClient
+		}
+
+		previousCloseIdle := closeIdle
+		closeIdle = func() {
+			previousCloseIdle()
+			closeStreamIdle()
+		}
+	}
+
 	baseContext, cancelBase := context.WithCancel(context.Background())
 
 	return &Service{
-		peers:             options.Peers,
-		loopback:          options.Loopback,
-		store:             newDeviceStore(options.StatePath, logger),
-		newSessionClient:  newSessionClient,
-		closeIdle:         closeIdle,
-		pairingTimeout:    pairingTimeout,
-		remoteTimeout:     defaultRemoteTimeout,
-		heartbeatInterval: defaultHeartbeatInterval,
-		logger:            logger,
-		baseContext:       baseContext,
-		cancelBase:        cancelBase,
-		connections:       make(map[string]*connection),
-		deviceLocks:       make(map[string]*sync.Mutex),
+		peers:              options.Peers,
+		loopback:           options.Loopback,
+		store:              newDeviceStore(options.StatePath, logger),
+		newSessionClient:   newSessionClient,
+		newClipboardClient: newClipboardClient,
+		newFileClient:      newFileClient,
+		closeIdle:          closeIdle,
+		pairingTimeout:     pairingTimeout,
+		remoteTimeout:      defaultRemoteTimeout,
+		heartbeatInterval:  defaultHeartbeatInterval,
+		logger:             logger,
+		baseContext:        baseContext,
+		cancelBase:         cancelBase,
+		connections:        make(map[string]*connection),
+		deviceLocks:        make(map[string]*sync.Mutex),
+		watchers:           make(map[*sessionWatcher]struct{}),
 	}, nil
 }
 
@@ -228,7 +260,7 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, localStatus.Hostname, client, sessionResponse, pin)
+	service.startConnection(deviceID, peer.Address, localStatus.Hostname, client, sessionResponse, pin)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
@@ -389,10 +421,11 @@ func (service *Service) saveLoopbackBase(deviceID string, base int) {
 }
 
 // startConnection 登记连接并启动心跳协程。
-func (service *Service) startConnection(deviceID string, clientName string, client desklinkv1connect.SessionServiceClient, session *desklinkv1.RequestSessionResponse, pin string) {
+func (service *Service) startConnection(deviceID string, peerAddress netip.Addr, clientName string, client desklinkv1connect.SessionServiceClient, session *desklinkv1.RequestSessionResponse, pin string) {
 	connectionContext, cancel := context.WithCancel(service.baseContext)
 	conn := &connection{
 		deviceID:      deviceID,
+		peerAddress:   peerAddress,
 		clientName:    clientName,
 		sessionID:     session.GetSessionId(),
 		sessionToken:  session.GetSessionToken(),
@@ -406,6 +439,8 @@ func (service *Service) startConnection(deviceID string, clientName string, clie
 	service.mutex.Lock()
 	service.connections[deviceID] = conn
 	service.mutex.Unlock()
+
+	service.publishSessionEvent(SessionEstablished, conn)
 
 	go service.runHeartbeat(conn)
 }
@@ -473,6 +508,10 @@ func (service *Service) releaseConnection(ctx context.Context, conn *connection,
 	}
 
 	service.mutex.Unlock()
+
+	if isCurrent {
+		service.publishSessionEvent(SessionReleased, conn)
+	}
 
 	if reason == releaseByCaller {
 		<-conn.heartbeatDone
