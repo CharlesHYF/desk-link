@@ -58,9 +58,9 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 
 | 方法 | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `GetQualityOptions(ctx, QualityOptionsRequest)` | `{deviceId, displayId, isPrivacyMode}` | `QualityOptionsResponse` | 读取被控端能力并计算；同一设备首次调用时开始订阅 `WatchPeerHostInfo` |
+| `GetQualityOptions(ctx, QualityOptionsRequest)` | `{deviceId, displayId, isPrivacyMode}`（前端 1.0 不再传 `isPrivacyMode`，取默认值 false） | `QualityOptionsResponse` | 读取被控端能力并计算；同一设备首次调用时开始订阅 `WatchPeerHostInfo` |
 | `StopWatchingHostInfo(DeviceRequest)` | `{deviceId}` | error | 取消该设备订阅，没有订阅时也成功 |
-| `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果，有活动会话时按新档位重新串流 |
+| `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode（前端不传，默认 false）, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果，有活动会话时按新档位重新串流 |
 | `GetDefaultPreset()` | 无 | string | 默认档位，没有保存时为 balanced |
 | `SetDefaultPreset(DefaultPresetRequest)` | `{preset}` | error | 只接受 hd、balanced、smooth，其他返回"不支持的档位" |
 | `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时先按目标显示器重算画质，再调用会话的 `RestreamWithSwitch`：停止 Moonlight、调用 `SwitchPeerDisplay`、用新画质重新启动，无论画质是否变化都重新串流；成功后写 `quality.json`、更新设备状态与会话状态（`DisplayID`、`Selection`），后续恢复原档位也按新显示器计算；`SwitchPeerDisplay` 失败时会话以原画质恢复，会话状态与 `quality.json` 保持旧显示器，返回"切换显示器失败"错误；没有会话时只记住该设备选中的显示器，不写入档位；没有会话时选择 `virtual-privacy` 只记住并按防窥虚拟显示器计算，有会话时选择 `virtual-privacy` 返回错误"会话中无法切换到虚拟显示器，请使用防窥开关"，不调用接口、不改会话状态、不重新串流 |
