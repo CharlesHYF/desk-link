@@ -558,9 +558,6 @@
 				</section>
 			</Transition>
 		</div>
-
-		<PermissionGuideDialog
-		/>
 	</div>
 </template>
 
@@ -584,7 +581,6 @@ import {
 	startLogin,
 } from "@/store";
 import { ICONS } from "@/utils/icons";
-import PermissionGuideDialog from "@/views/Shell/components/PermissionGuideDialog/index.vue";
 
 type LoginPhase = "idle" | "waiting" | "approval" | "success" | "error";
 
