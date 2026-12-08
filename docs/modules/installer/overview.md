@@ -27,12 +27,12 @@ apps/installer/
 ### 入参要求
 | 参数 | 模式 | 说明 |
 | --- | --- | --- |
-| 无 | 安装 | 加载 `/#/installer` |
+| 无 | 安装 | 加载 `/#/installer`；自身文件名为 `uninstall.exe`（不区分大小写）时进入卸载模式，对应安装目录内双击卸载程序 |
 | `--silent` | 静默覆盖安装 | 不创建窗口，由自动更新启动；见下文"静默覆盖模式" |
 | `--uninstall` | 卸载 | 加载 `/#/uninstaller`，由开始菜单与"应用和功能"的卸载命令传入 |
 | `--uninstall --from-temp` | 临时副本卸载 | 内部参数，表示当前进程已是复制到临时目录的副本 |
 
-其他参数、单独的 `--from-temp`、`--silent` 与卸载参数同时出现，都报错，退出码 2。参数解析与模式判定是纯函数 `parseLaunchMode`。
+其他参数、单独的 `--from-temp`、`--silent` 与卸载参数同时出现、文件名为 `uninstall.exe` 的进程带 `--silent`，都报错，退出码 2。参数解析与模式判定是纯函数 `parseLaunchMode(args, isUninstallerExe)`，`isUninstallerExe` 由 `layout.IsUninstallerExe` 按自身文件名得出。
 
 ### 业务流程
 ```text
