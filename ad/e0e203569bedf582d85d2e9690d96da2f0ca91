@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "ade0e203569bedf582d85d2e9690d96da2f0ca91",
+ "base_sha": "fb9ea437527a7d1379bf97fc05ee2e655a2ae08a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:c246927e-a876-4ce5-b54f-1e33fe4f2bb9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:R1-1:ade0e203569b",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "750399e8a8fd8405995cfb391155843277194baa193152949e7cd391e384a918",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1819292278/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff fb9ea437527a7d1379bf97fc05ee2e655a2ae08a..ade0e203569bedf582d85d2e9690d96da2f0ca91 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5eaea388af0cd85966c76a14f663ab5e057b028c35f9cb43bb3be36022875f07",
+   "output_tail": " docs/modules/installer/payload.md                | 8 ++++----\n docs/modules/installer/setup.md                  | 2 +-\n test_cases/installer/unit/layout_test_cases.md   | 2 +-\n test_cases/installer/unit/payload_test_cases.md  | 9 +++++----\n test_cases/installer/unit/teardown_test_cases.md | 2 +-\n 5 files changed, 12 insertions(+), 11 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uvx pytest -q -p no:cacheprovider verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/regression/sunshine_service_manual_start.md",
+   "line": 20,
+   "description": "REG-SSM-010 的预计结果仍写'sunshinesvc.exe 把 sunshine.conf 路径转交给 sunshine.exe'，状态为未确认，与 docs/notes.md:195 已核实的'不转交参数'矛盾。sunshine_service_tools_layout.md:7 的作废说明只覆盖 REG-SSM-008 和 REG-SSM-003，没有覆盖 010。该文件不在本子任务允许修改的范围内，所以不算 blocking，建议另开任务补一条作废标注。",
+   "evidence": "grep -rn sunshinesvc test_cases 输出：sunshine_service_manual_start.md:20 '...sunshinesvc.exe 把 sunshine.conf 路径转交给 sunshine.exe | 未确认...'；sunshine_service_tools_layout.md:7 只列出 REG-SSM-008、REG-SSM-003 作废"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 213,
+   "description": "第 29 条影响段仍写'Windows sunshinesvc.exe 是否转交配置路径仍待实测'，但第 31 条（decisions.md:229-238）已有结论，第 29 条没有标注被第 31 条取代。docs/decisions.md 是共享文件，子任务说明没有要求改它，所以不算 blocking。",
+   "evidence": "grep 输出 docs/decisions.md:213 '...Windows `sunshinesvc.exe` 是否转交配置路径仍待实测（见 `docs/notes.md`）'"
+  }
+ ],
+ "created_at": "2026-12-08T08:08:24Z"
+}
