@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "9e49b6e05132faf3bbcc3ccddbbafd556425b40d",
+ "base_sha": "d7f019239cf7098a2356b82b5f0a8c579db4dff7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:3c0e520d-3ec4-4bb6-a2a5-4917e48b2968",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:quality-display:C1-1:69350c8ca5c7",
+   "coder:quality-display:L1-1:8268e8fad242",
+   "coder:quality-display:R1-1:1a582278b9d4",
+   "coder:quality-display:R1-2:3a68320880dd",
+   "coder:quality-display:R2-1:050c3457879a",
+   "coder:quality-display:R2-2:f5ded88dc982",
+   "coder:quality-display:R3-1:6c72ac700a8d",
+   "coder:quality-display:R3-2:cd1997b61f8e",
+   "coder:quality-display:R4-1:bc9de084c68e",
+   "coder:quality-display:R4-2:4280a2e73a6a",
+   "coder:quality-display:R5-1:f3c59f0c745f",
+   "coder:quality-display:R6-1:177739d78d1d",
+   "coder:quality-display:R7-1:e7e78b4dd69b",
+   "coder:quality-display:R7-2:a211e1c4be75",
+   "coder:quality-display:R8-1:a7bd4a6faa52",
+   "coder:quality-display:S1-1:a9e9b014dd8e",
+   "coder:quality-display:S1-2:2f23650f1b41",
+   "coder:quality-display:S1-3:1dbf86849f43",
+   "coder:quality-display:S1-4:696ec2c74039",
+   "coder:quality-display:T1:b5c8f0d9b3f0",
+   "coder:quality-display:T2:68af3396937c",
+   "coder:quality-display:T3:f7b5a9c6743a",
+   "coder:quality-display:T4:3d4b36185114",
+   "coder:quality-display:T5:d879a785a523",
+   "coder:quality-display:T6:3143c7731f7f"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "f45e9acb15ac1eae9712fee398af137e98937a52eb8fd21ade07beeff1f7de31",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1311758750/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat d7f019239cf7098a2356b82b5f0a8c579db4dff7..9e49b6e05132faf3bbcc3ccddbbafd556425b40d | tail -80; git log --oneline d7f019239cf7098a2356b82b5f0a8c579db4dff7..9e49b6e05132faf3bbcc3ccddbbafd556425b40d | wc -l",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ea346dfaaf89554fa2ac4c3b6c2076337096cc2c62fa245e9117ec99c51c663c",
+   "output_tail": " .../host-service/unit/hostinfo_test_cases.md       |   34 +\n .../host-service/unit/remote_api_test_cases.md     |    7 +\n test_cases/stress/README.md                        |    6 +-\n test_cases/stress/remote_api.js                    |   34 +-\n test_cases/stress/report.md                        |   51 +-\n test_cases/stress/run.sh                           |    2 +-\n 149 files changed, 20611 insertions(+), 1265 deletions(-)\n      60"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-pr-review-3-a1 && make ci-local > /tmp/review3a1_ci.log 2>&1; echo \"exit=$?\" >> /tmp/review3a1_ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py -v 2>&1 | tail -50",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "11ed46689e6dd18f39c1fd0ab663fc6db903ee95a444e27ee964266e7a4f26f7",
+   "output_tail": "--- PASS: TestProbeCustomOverNativeDegrades (0.00s)\n=== RUN   TestProbeEncoderFallbackNoLimits\n    zz_probe_test.go:128: fallback HD = 高清 · 3840×2160 · 60 fps · 80 Mbps\n--- PASS: TestProbeEncoderFallbackNoLimits (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/quality\t0.422s\n\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 56,
+   "description": "问题描述：applyRequestedDisplay 在 checkConnectable 之后、sessions.Open 之前执行，并且会重启 Sunshine，耗时数秒。两个不同设备并发申请时，两者都能通过 CheckOpenable，都会切换显示器（Switcher 加锁使两次切换串行执行），但只有一个设备能成功 Open。失败方没有回滚显示器。存在的隐患：抢到会话的设备可能串流失败方指定的显示器；失败方也会白白让 Sunshine 重启一次。解决方案：在 Open 成功后再应用显示器；如果先切换显示器，则在 Open 返回 ErrSessionActive 时恢复原显示器。",
+   "evidence": "session_service.go:52-60 的执行顺序为 checkConnectable -> applyRequestedDisplay -> sessions.Open，Open 的 ErrSessionActive 分支（:62-66）没有恢复显示器；manager.SetOutputName 会先 Stop 再 Start Sunshine（packages/core/sunshine/manager.go:SetOutputName）"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/relay.go",
+   "line": 229,
+   "description": "问题描述：RelayMonitor.downgrade 对 SessionRegistry 做 Get -> Restream（耗时数秒）-> Set，期间不持有锁。Service.SwitchDisplay/applyDisplayToSession、applySelectionToSession 也对同一设备做 Get -> 修改 -> Set。存在的隐患：会话中切换显示器与中继降档同时发生时，后写入的一方会覆盖先写入的 DisplayID 或 Selection，后续 Restore 或重算会按错误的显示器、档位进行。解决方案：在 SessionRegistry 上提供按设备执行修改函数的原子更新方法，或者对每台设备的会话操作串行执行。",
+   "evidence": "relay.go:229-268 的 downgrade 先 sessions.Get，Restream 完成后再 sessions.Set(deviceID, state)；service.go:653-663 的 applyDisplayToSession 同样是先 Get 再 Set"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/relay.go",
+   "line": 190,
+   "description": "问题描述：发起连接时链路已经是中继，且用户原档位就是流畅时，IsDowngraded 为 false。但中继选择会把码率从 20 Mbps 限制到 10 Mbps（1080p60 流畅档）。存在的隐患：链路恢复直连后不会推送 direct-restored，界面不出现恢复按钮，整个会话一直停留在 10 Mbps。解决方案：按生效选择与原选择是否不同来判断是否降档，不只比较档位名。",
+   "evidence": "relay.go:190 的条件 `params.Requested.Preset != quality.PresetSmooth`；探测输出显示中继选择为 `{Preset:smooth ... BitrateMbps:10}`，而 PRD 示例中 1080p60 流畅档为 20 Mbps"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/hostinfo/encoder.go",
+   "line": 21,
+   "description": "问题描述：新增的注释和日志文案使用了'兜底'（例如 '按 4K 60 fps 兜底'），同样写法还出现在 packages/core/sunshine/capability.go:21。AGENTS.md 第 2 节要求'兜底'在不是正式术语时改写。存在的隐患：措辞不符合规范，与全项目统一使用的'降级'说法不一致（check.sh 检查七没有拦截）。解决方案：改为'按 4K 60 fps 降级处理'等具体表述。",
+   "evidence": "encoder.go:21 `// 能力文件缺失时按 4K 60 fps 兜底。`，以及 encoder.go 中 logEncoderChange 的两条日志；AGENTS.md:43 写明'落盘 / 口径 / 兜底 ... 非项目正式术语时也须改写'"
+  }
+ ],
+ "created_at": "2026-12-08T01:50:03Z"
+}
