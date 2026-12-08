@@ -75,6 +75,9 @@ type Receiver struct {
 	getFreeBytes func(path string) (uint64, error)
 	logger       *slog.Logger
 
+	renameAttemptLimit int
+	renameMu           sync.Mutex
+
 	mu              sync.Mutex
 	activeSessionID string
 	transfers       map[string]*uploadTransfer
@@ -90,6 +93,8 @@ func NewReceiver(source DirectorySource, options Options) *Receiver {
 		getFreeBytes: options.GetFreeBytes,
 		logger:       options.Logger,
 		transfers:    make(map[string]*uploadTransfer),
+
+		renameAttemptLimit: maxRenameAttempts,
 	}
 
 	if receiver.now == nil {
@@ -396,21 +401,32 @@ func addNameSuffix(name string, count int, isFolder bool) string {
 // isPathTaken 判断 root 内目标名或它的临时文件名是否已存在，不跟随符号链接。
 func isPathTaken(root *os.Root, name string) (bool, error) {
 	for _, candidate := range []string{name, name + partFileSuffix} {
-		_, err := root.Lstat(candidate)
+		isPresent, err := isEntryPresent(root, candidate)
 
-		if err == nil {
-			return true, nil
-		}
-
-		if !errors.Is(err, fs.ErrNotExist) {
-			return false, fmt.Errorf("检查 %s 是否存在失败: %w", candidate, err)
+		if err != nil || isPresent {
+			return isPresent, err
 		}
 	}
 
 	return false, nil
 }
 
-// writeFile 经 root 创建子目录与临时文件，写完并核对字节数后重命名为目标名，任何失败都删除临时文件与新建的空目录。
+// isEntryPresent 判断 root 内 relativePath 是否存在，不跟随符号链接。
+func isEntryPresent(root *os.Root, relativePath string) (bool, error) {
+	_, err := root.Lstat(relativePath)
+
+	if err == nil {
+		return true, nil
+	}
+
+	if !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("检查 %s 是否存在失败: %w", relativePath, err)
+	}
+
+	return false, nil
+}
+
+// writeFile 经 root 创建子目录与临时文件，写完并核对字节数后重命名为不重名的目标名，任何失败都删除临时文件与新建的空目录。
 // directory 只用于拼出返回给调用方的保存路径，所有写操作都限制在 root 内。
 func (receiver *Receiver) writeFile(ctx context.Context, root *os.Root, directory string, topName string, segments []string, expectedBytes uint64, nextChunk func() ([]byte, error)) (string, uint64, error) {
 	targetSegments := append([]string{topName}, segments[1:]...)
@@ -434,11 +450,7 @@ func (receiver *Receiver) writeFile(ctx context.Context, root *os.Root, director
 	writtenBytes, err := receiver.writePartFile(ctx, root, relativePart, owner, expectedBytes, nextChunk)
 
 	if err == nil {
-		err = root.Rename(relativePart, relativeTarget)
-
-		if err != nil {
-			err = convertWriteError(fmt.Errorf("重命名临时文件失败: %w", err))
-		}
+		relativeTarget, err = receiver.renamePartFile(root, relativePart, relativeTarget)
 	}
 
 	if err != nil {
@@ -449,6 +461,57 @@ func (receiver *Receiver) writeFile(ctx context.Context, root *os.Root, director
 	}
 
 	return filepath.Join(directory, relativeTarget), writtenBytes, nil
+}
+
+// renamePartFile 在锁内为目标叶子文件名查找不重名的名称并重命名临时文件，返回实际保存的相对路径。
+// 检查与重命名必须同锁，否则同名文件并发到达时后一个会覆盖前一个，写文件内容不在锁内。
+func (receiver *Receiver) renamePartFile(root *os.Root, relativePart string, relativeTarget string) (string, error) {
+	receiver.renameMu.Lock()
+	defer receiver.renameMu.Unlock()
+
+	savedTarget, err := receiver.findUniqueLeafPath(root, relativeTarget)
+
+	if err != nil {
+		return "", err
+	}
+
+	if err := root.Rename(relativePart, savedTarget); err != nil {
+		return "", convertWriteError(fmt.Errorf("重命名临时文件失败: %w", err))
+	}
+
+	return savedTarget, nil
+}
+
+// findUniqueLeafPath 返回与 relativeTarget 同目录下不存在的叶子文件路径，重名时在扩展名前依次加 " (1)"、" (2)"。
+// 首个候选就是本次临时文件对应的目标名，只检查目标本身，其余候选还检查它的临时文件名。
+func (receiver *Receiver) findUniqueLeafPath(root *os.Root, relativeTarget string) (string, error) {
+	parentDirectory := filepath.Dir(relativeTarget)
+	leafName := filepath.Base(relativeTarget)
+
+	for attempt := 0; attempt < receiver.renameAttemptLimit; attempt++ {
+		candidateName := leafName
+
+		if attempt > 0 {
+			candidateName = addNameSuffix(leafName, attempt, false)
+		}
+
+		candidatePath := filepath.Join(parentDirectory, candidateName)
+		isTaken, err := isEntryPresent(root, candidatePath)
+
+		if err == nil && attempt > 0 && !isTaken {
+			isTaken, err = isEntryPresent(root, candidatePath+partFileSuffix)
+		}
+
+		if err != nil {
+			return "", err
+		}
+
+		if !isTaken {
+			return candidatePath, nil
+		}
+	}
+
+	return "", fmt.Errorf("%s 的重名文件超过 %d 个: %w", relativeTarget, receiver.renameAttemptLimit, remoteapi.ErrUploadInvalid)
 }
 
 // createSubdirectories 经 root 逐级创建 segments 对应的子目录，返回本次新建目录相对 root 的路径。

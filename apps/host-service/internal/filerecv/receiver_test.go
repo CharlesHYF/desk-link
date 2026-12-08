@@ -347,6 +347,69 @@ func TestReceiveFileKeepsFolderFilesTogetherWhenFolderExists(t *testing.T) {
 	assert.Equal(t, filepath.Join(env.directory, "photos (2)", "d.jpg"), nextPath)
 }
 
+func TestReceiveFileKeepsBothFilesWhenSamePathArrivesTwiceInBatch(t *testing.T) {
+	env := newReceiverEnv(t)
+	transferID := env.prepare(t, 2, 8)
+
+	firstPath, err := env.receive(transferID, "docs/readme.txt", "AAAA", 4)
+	require.NoError(t, err)
+
+	secondPath, err := env.receive(transferID, "docs/readme.txt", "BBBB", 4)
+	require.NoError(t, err)
+
+	assert.NotEqual(t, firstPath, secondPath)
+	assert.Equal(t, filepath.Join(env.directory, "docs", "readme.txt"), firstPath)
+	assert.Equal(t, filepath.Join(env.directory, "docs", "readme (1).txt"), secondPath)
+	assert.Equal(t, "AAAA", readTestFile(t, firstPath))
+	assert.Equal(t, "BBBB", readTestFile(t, secondPath))
+	assert.ElementsMatch(t, []string{
+		"docs/readme.txt",
+		"docs/readme (1).txt",
+	}, listFiles(t, env.directory))
+}
+
+func TestReceiveFileRenamesWhenLeafExistsInResolvedFolder(t *testing.T) {
+	env := newReceiverEnv(t)
+	transferID := env.prepare(t, 2, 8)
+
+	_, err := env.receive(transferID, "docs/other.txt", "keep", 4)
+	require.NoError(t, err)
+
+	existingPath := filepath.Join(env.directory, "docs", "readme.txt")
+	require.NoError(t, os.WriteFile(existingPath, []byte("OLD!"), 0o644))
+
+	savedPath, err := env.receive(transferID, "docs/readme.txt", "NEW!", 4)
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(env.directory, "docs", "readme (1).txt"), savedPath)
+	assert.Equal(t, "OLD!", readTestFile(t, existingPath))
+	assert.Equal(t, "NEW!", readTestFile(t, savedPath))
+}
+
+func TestReceiveFileRejectsLeafWhenRenameAttemptsExhausted(t *testing.T) {
+	env := newReceiverEnv(t)
+	transferID := env.prepare(t, 2, 8)
+
+	_, err := env.receive(transferID, "docs/other.txt", "keep", 4)
+	require.NoError(t, err)
+
+	env.receiver.renameAttemptLimit = 2
+
+	existingPath := filepath.Join(env.directory, "docs", "readme.txt")
+	require.NoError(t, os.WriteFile(existingPath, []byte("OLD!"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(env.directory, "docs", "readme (1).txt"), []byte("OLD1"), 0o644))
+
+	_, err = env.receive(transferID, "docs/readme.txt", "NEW!", 4)
+
+	require.ErrorIs(t, err, remoteapi.ErrUploadInvalid)
+	assert.ElementsMatch(t, []string{
+		"docs/other.txt",
+		"docs/readme.txt",
+		"docs/readme (1).txt",
+	}, listFiles(t, env.directory))
+	assert.Equal(t, "OLD!", readTestFile(t, existingPath))
+}
+
 func TestReceiveFileRejectsUnsafePathsWithoutConsumingQuota(t *testing.T) {
 	env := newReceiverEnv(t)
 	transferID := env.prepare(t, 1, 1)
