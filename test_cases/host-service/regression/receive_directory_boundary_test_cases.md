@@ -1,6 +1,6 @@
 # 接收目录写入越出用户目录回归用例
 > 创建日期：2026-12-08
-> 修改日期：2026-12-08
+> 修改日期：2026-12-09
 
 ## 问题
 接收目录由普通用户进程经本地接口登记，却由以 root 或 LocalSystem 运行的 desk-link 服务写入。Windows 标准用户可读到 `local-api.json` 令牌，把接收目录设为 `C:\Windows\System32` 等目录；macOS 用户可在接收目录内把已建的子目录换成指向任意位置的符号链接。服务随后以特权身份写到这些位置。
@@ -25,7 +25,10 @@
 | RG-RECVDIR-008 | 显式非特权策略下 Set(t.TempDir()) 与原有全部用例 | 通过 | 仍通过，断言不变 | store_test.go、receiver_test.go 原有用例 |
 | RG-RECVDIR-009 | root.Mkdir 后目录名被删除并换成指向接收目录外文件的硬链接，再调用 applyDirectoryOwner | root.Lchown 成功，外部文件属主被改 | 返回错误，外部文件不受影响 | TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory |
 | RG-RECVDIR-010 | 以 SYSTEM 或 root 运行测试，在 t.TempDir() 下 Set 接收目录 | 进程身份判定为特权，临时目录被特权策略拒绝，返回 `ErrDirectoryNotAllowed`，用例失败 | 测试显式使用非特权策略（`directoryPolicy{}`），结果不依赖进程身份；localtransfer 用内存存储 | TestUnsetReceiverEnvUsesUnprivilegedPolicy、TestDirectoryStoreSetCreatesNestedDirectoryAndPersists、TestSetAndGetReceiveDirectory |
+| RG-RECVDIR-011 | 以 LocalSystem 运行 daemon 测试，经本地接口 SetReceiveDirectory(t.TempDir()) 与远端上传 | daemon 用 `NewDirectoryStore` 与 `NewReceiver` 取进程身份默认策略，临时目录 C:\Windows\SystemTemp 被拒绝，两个用例在 apiservers_test.go:443、:472 失败 | 两个用例经 `useUnprivilegedReceivePolicy` 注入非特权策略后通过，生产路径不注入时仍按进程身份判定 | TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory、TestStartAPIServersRemoteInterfaceReceivesUploadedFile、TestReceiveDirectoryPolicyOverrideIsNilByDefault、TestNewDirectoryStoreWithPolicyUsesGivenPolicy、TestNewDirectoryStoreKeepsProcessDefaultPolicy、TestNewReceiverUsesPolicyFromOptions、TestNewReceiverKeepsProcessDefaultPolicyWhenOptionIsNil |
 
 RG-RECVDIR-001、002、003、005 先在修复前的代码上以编译失败（缺少 `directoryPolicy` 与 `ErrDirectoryNotAllowed`）复现；RG-RECVDIR-004 在修复前的代码上实跑失败（`An error is expected but got nil`，文件写进外部目录）。Windows 的联接与真实路径校验（`policy_windows.go`）在本机无 Windows 环境，只做了 `GOOS=windows go vet`，需要在 Windows 上实机核验。
 
-测试代码：`apps/host-service/internal/filerecv/policy_test.go`、`store_test.go`、`receiver_test.go` 与 `apps/host-service/internal/localtransfer/service_test.go`。
+RG-RECVDIR-011 已在 Windows 虚拟机以 SYSTEM 身份实跑：修复前的提交上两个用例失败，报"不在用户目录 C:\Users\w1400 内: 接收目录不允许由服务写入"；修复后两个用例与 filerecv 包全部通过。
+
+测试代码：`apps/host-service/internal/daemon/apiservers_test.go`、`apps/host-service/internal/filerecv/policy_test.go`、`store_test.go`、`receiver_test.go` 与 `apps/host-service/internal/localtransfer/service_test.go`。

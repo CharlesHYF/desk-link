@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -25,6 +25,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
@@ -394,6 +395,22 @@ func TestRunReturnsErrorWhenSettingsFileIsCorrupt(t *testing.T) {
 	assert.Equal(t, 1, node.getStopCount())
 }
 
+// useUnprivilegedReceivePolicy 让接收目录使用非特权策略，避免以 LocalSystem 或 root 运行测试时临时目录被拒绝。
+func useUnprivilegedReceivePolicy(t *testing.T) {
+	t.Helper()
+
+	policy := filerecv.NewUnprivilegedPolicy()
+	receiveDirectoryPolicyOverride = &policy
+
+	t.Cleanup(func() {
+		receiveDirectoryPolicyOverride = nil
+	})
+}
+
+func TestReceiveDirectoryPolicyOverrideIsNilByDefault(t *testing.T) {
+	assert.Nil(t, receiveDirectoryPolicyOverride)
+}
+
 // startTransferAPIs 启动配置了接收目录记录文件的服务，返回本地传输客户端、tailnet 地址与停止函数。
 func startTransferAPIs(t *testing.T) (desklinkv1connect.LocalTransferServiceClient, string, func()) {
 	client, _, remoteURL, stop := startTransferAPIsWithDiscovery(t)
@@ -422,6 +439,8 @@ func startTransferAPIsWithDiscovery(t *testing.T) (desklinkv1connect.LocalTransf
 }
 
 func TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory(t *testing.T) {
+	useUnprivilegedReceivePolicy(t)
+
 	transferClient, _, stop := startTransferAPIs(t)
 
 	defer stop()
@@ -460,6 +479,8 @@ func TestStartAPIServersLocalTransferRejectsWrongToken(t *testing.T) {
 }
 
 func TestStartAPIServersRemoteInterfaceReceivesUploadedFile(t *testing.T) {
+	useUnprivilegedReceivePolicy(t)
+
 	transferClient, remoteURL, stop := startTransferAPIs(t)
 
 	defer stop()

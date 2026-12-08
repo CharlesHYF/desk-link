@@ -72,7 +72,7 @@ apps/host-service/internal/filerecv/
   space_windows.go     Windows 磁盘剩余空间与磁盘写满错误识别
   owner_unix.go        unix 读取目录属主并修改新文件与新目录的属主
   owner_windows.go     Windows 不修改属主，依赖继承的 ACL
-  policy.go            ErrDirectoryNotAllowed、校验策略 directoryPolicy、路径包含判断与按目录句柄打开接收目录
+  policy.go            ErrDirectoryNotAllowed、校验策略 directoryPolicy（导出别名 DirectoryPolicy 与测试用 NewUnprivilegedPolicy）、路径包含判断与按目录句柄打开接收目录
   policy_unix.go       unix 特权判定（euid 为 0）与目录属主不是 root 的校验
   policy_windows.go    Windows 特权判定（LocalSystem）与真实路径位于控制台用户配置目录内的校验
 ```
@@ -85,6 +85,7 @@ apps/host-service/internal/filerecv/
 | 方法 | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
 | `NewDirectoryStore(path)` | 记录文件路径 | `*DirectoryStore` | 文件在第一次 `Set` 时才创建 |
+| `NewDirectoryStoreWithPolicy(path, policy)` | 记录文件路径与校验策略 | `*DirectoryStore` | 只供测试注入非特权策略，生产路径用 `NewDirectoryStore` 按进程身份取默认策略；`Options.Policy` 同理 |
 | `Get()` | 无 | 目录与错误 | 从未设置返回空串且无错误；记录文件无法读取或内容损坏返回错误，不静默当作未设置 |
 | `Set(path)` | 接收目录 | 错误 | 要求绝对路径，否则返回 `ErrDirectoryNotAbsolute`；服务以特权身份运行且目录不允许写入时返回包装 `ErrDirectoryNotAllowed` 的错误，且不写记录文件 |
 

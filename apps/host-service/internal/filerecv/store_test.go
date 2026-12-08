@@ -1,6 +1,6 @@
 // 接收目录记录的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package filerecv
 
@@ -205,4 +205,18 @@ func TestDirectoryStoreSetAcceptsUserOwnedDirectoryWhenPrivileged(t *testing.T) 
 	directory, err := store.Get()
 	require.NoError(t, err)
 	assert.Equal(t, receiveDirectory, directory)
+}
+
+func TestNewDirectoryStoreWithPolicyUsesGivenPolicy(t *testing.T) {
+	policy := NewUnprivilegedPolicy()
+	store := NewDirectoryStoreWithPolicy(filepath.Join(t.TempDir(), DirectoryFileName), policy)
+
+	assert.False(t, store.policy.isPrivileged)
+	require.NoError(t, store.Set(filepath.Join(t.TempDir(), "incoming")))
+}
+
+func TestNewDirectoryStoreKeepsProcessDefaultPolicy(t *testing.T) {
+	store := NewDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName))
+
+	assert.Equal(t, newDirectoryPolicy().isPrivileged, store.policy.isPrivileged)
 }

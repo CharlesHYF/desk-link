@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService、ConnectionService 与 LocalTransferService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -144,6 +144,9 @@ type transferDependencies struct {
 	receiver  *filerecv.Receiver
 }
 
+// receiveDirectoryPolicyOverride 为 nil 时接收目录按进程身份取默认校验策略，测试赋值后改用指定策略。
+var receiveDirectoryPolicyOverride *filerecv.DirectoryPolicy
+
 // newTransferDependencies 创建剪贴板转发中枢，配置了控制端设备记录文件路径时同时创建目录存储与文件接收器。
 func newTransferDependencies(logger *slog.Logger, options Options) *transferDependencies {
 	dependencies := &transferDependencies{hub: clipboardsync.NewHub(logger)}
@@ -154,8 +157,15 @@ func newTransferDependencies(logger *slog.Logger, options Options) *transferDepe
 		return dependencies
 	}
 
-	dependencies.directory = filerecv.NewDirectoryStore(receiveDirectoryPath)
-	dependencies.receiver = filerecv.NewReceiver(dependencies.directory, filerecv.Options{Logger: logger})
+	receiverOptions := filerecv.Options{Logger: logger, Policy: receiveDirectoryPolicyOverride}
+
+	if receiveDirectoryPolicyOverride == nil {
+		dependencies.directory = filerecv.NewDirectoryStore(receiveDirectoryPath)
+	} else {
+		dependencies.directory = filerecv.NewDirectoryStoreWithPolicy(receiveDirectoryPath, *receiveDirectoryPolicyOverride)
+	}
+
+	dependencies.receiver = filerecv.NewReceiver(dependencies.directory, receiverOptions)
 
 	return dependencies
 }
