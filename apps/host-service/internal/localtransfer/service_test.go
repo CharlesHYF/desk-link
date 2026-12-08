@@ -7,6 +7,7 @@ package localtransfer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -455,6 +456,27 @@ func TestSetReceiveDirectoryRejectsRelativeAndEmptyPath(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, response.Msg.GetPath())
+}
+
+// notAllowedDirectoryStore 是 Set 总是返回 ErrDirectoryNotAllowed 的接收目录存储。
+type notAllowedDirectoryStore struct{}
+
+func (notAllowedDirectoryStore) Get() (string, error) {
+	return "", nil
+}
+
+func (notAllowedDirectoryStore) Set(path string) error {
+	return fmt.Errorf("校验接收目录失败: %s: %w", path, filerecv.ErrDirectoryNotAllowed)
+}
+
+func TestSetReceiveDirectoryReturnsInvalidArgumentWhenNotAllowed(t *testing.T) {
+	service := &Service{directory: notAllowedDirectoryStore{}}
+
+	_, err := service.SetReceiveDirectory(context.Background(), connect.NewRequest(&desklinkv1.SetReceiveDirectoryRequest{Path: "/usr"}))
+
+	require.Error(t, err)
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	assert.ErrorIs(t, err, filerecv.ErrDirectoryNotAllowed)
 }
 
 func TestSetAndGetReceiveDirectory(t *testing.T) {

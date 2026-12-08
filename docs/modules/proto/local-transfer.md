@@ -45,7 +45,7 @@
 | PrepareFileUploadRequest | `device_id`、`file_count`、`total_bytes` | `file_count` 在 1 到 1000 之间，`device_id` 必须对应一个进行中的会话 |
 | UploadFileRequest | 首条 `header`，其后 `chunk` | 首条必须是 header，每个分块不超过 256 KiB |
 | UploadFileHeader | `device_id`、`file_info` | `file_info.transfer_id` 必填，`relative_path` 为相对路径且不得跳出接收目录 |
-| SetReceiveDirectoryRequest | `path` | 必须是绝对路径，目录不存在时服务自动创建 |
+| SetReceiveDirectoryRequest | `path` | 必须是绝对路径，目录不存在时服务自动创建；服务以系统身份运行时，目录必须属于登录用户（unix 属主不是 root，Windows 位于控制台用户配置目录内） |
 
 ## 返回
 | 消息 | 字段 | 说明 |
@@ -73,8 +73,9 @@
 | 情况 | 错误码 |
 | --- | --- |
 | 文件数为 0 或超过 1000、路径非法、实收字节与声明不符 | `InvalidArgument` |
+| `SetReceiveDirectory` 的路径为空、不是绝对路径，或服务以系统身份运行时目录不属于登录用户（`filerecv.ErrDirectoryNotAllowed`） | `InvalidArgument` |
 | 接收方磁盘剩余空间小于 `total_bytes` | `ResourceExhausted` |
-| 被控端未设置接收目录 | `FailedPrecondition` |
+| 被控端未设置接收目录，或记录的接收目录不再允许由服务写入 | `FailedPrecondition` |
 | `transfer_id` 不存在、已过期或不属于当前会话 | `NotFound` |
 | 本地接口找不到与 `device_id` 的会话 | `FailedPrecondition` |
 | 对端会话结束或会话令牌失效（被控端返回 `Unauthenticated` 或 `PermissionDenied`） | `FailedPrecondition` |

@@ -1,6 +1,6 @@
 // 接收控制端上传的文件，按批次预检、重名改名并保证不留下未收完的文件
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package filerecv
 
@@ -69,6 +69,7 @@ type uploadTransfer struct {
 // Receiver 保存各批次的接收状态并把文件写入接收目录。
 type Receiver struct {
 	source       DirectorySource
+	policy       directoryPolicy
 	now          func() time.Time
 	idleTimeout  time.Duration
 	getFreeBytes func(path string) (uint64, error)
@@ -83,6 +84,7 @@ type Receiver struct {
 func NewReceiver(source DirectorySource, options Options) *Receiver {
 	receiver := &Receiver{
 		source:       source,
+		policy:       newDirectoryPolicy(),
 		now:          options.Now,
 		idleTimeout:  options.IdleTimeout,
 		getFreeBytes: options.GetFreeBytes,
@@ -120,11 +122,15 @@ func (receiver *Receiver) PrepareUpload(ctx context.Context, sessionID string, f
 		return "", fmt.Errorf("文件数量必须在 1 到 %d 之间，实际为 %d: %w", transferlimit.MaxFilesPerTransfer, fileCount, remoteapi.ErrUploadInvalid)
 	}
 
-	directory, err := receiver.getReceiveDirectory()
+	directory, root, err := receiver.getReceiveDirectory()
 
 	if err != nil {
 		return "", err
 	}
+
+	defer func() {
+		_ = root.Close()
+	}()
 
 	freeBytes, err := receiver.getFreeBytes(directory)
 
@@ -173,19 +179,23 @@ func (receiver *Receiver) ReceiveFile(ctx context.Context, sessionID string, inf
 		return "", err
 	}
 
-	directory, err := receiver.getReceiveDirectory()
+	directory, root, err := receiver.getReceiveDirectory()
 
 	if err != nil {
 		return "", err
 	}
 
-	transfer, topName, err := receiver.beginFile(sessionID, info, segments, directory)
+	defer func() {
+		_ = root.Close()
+	}()
+
+	transfer, topName, err := receiver.beginFile(sessionID, info, segments, root)
 
 	if err != nil {
 		return "", err
 	}
 
-	savedPath, writtenBytes, err := receiver.writeFile(ctx, directory, topName, segments, info.GetSizeBytes(), nextChunk)
+	savedPath, writtenBytes, err := receiver.writeFile(ctx, root, directory, topName, segments, info.GetSizeBytes(), nextChunk)
 
 	receiver.finishFile(transfer, writtenBytes, err == nil)
 
@@ -196,27 +206,43 @@ func (receiver *Receiver) ReceiveFile(ctx context.Context, sessionID string, inf
 	return savedPath, nil
 }
 
-// getReceiveDirectory 读取接收目录并在目录被删除时重新创建，未设置返回 ErrReceiveDirectoryNotSet。
-func (receiver *Receiver) getReceiveDirectory() (string, error) {
+// getReceiveDirectory 读取接收目录，目录被删除时重新创建，并返回按策略校验过的目录句柄，调用方负责关闭。
+// 未设置或目录不允许由服务写入时返回包装 ErrReceiveDirectoryNotSet 的错误。
+func (receiver *Receiver) getReceiveDirectory() (string, *os.Root, error) {
 	directory, err := receiver.source.Get()
 
 	if err != nil {
-		return "", fmt.Errorf("读取接收目录失败: %w", err)
+		return "", nil, fmt.Errorf("读取接收目录失败: %w", err)
 	}
 
 	if directory == "" {
-		return "", remoteapi.ErrReceiveDirectoryNotSet
+		return "", nil, remoteapi.ErrReceiveDirectoryNotSet
 	}
 
-	if _, err := createDirectories(directory); err != nil {
-		return "", fmt.Errorf("准备接收目录失败: %w", err)
+	if _, err := createDirectories(directory, receiver.policy); err != nil {
+		return "", nil, convertDirectoryError(err)
 	}
 
-	return directory, nil
+	root, err := openReceiveRoot(directory, receiver.policy)
+
+	if err != nil {
+		return "", nil, convertDirectoryError(err)
+	}
+
+	return directory, root, nil
+}
+
+// convertDirectoryError 把 ErrDirectoryNotAllowed 转换为 ErrReceiveDirectoryNotSet，其余错误包装后返回。
+func convertDirectoryError(err error) error {
+	if errors.Is(err, ErrDirectoryNotAllowed) {
+		return fmt.Errorf("接收目录不可用，请在设置中重新选择: %w: %w", remoteapi.ErrReceiveDirectoryNotSet, err)
+	}
+
+	return fmt.Errorf("准备接收目录失败: %w", err)
 }
 
 // beginFile 校验 transfer 与计数后标记它正在接收，并为顶层条目确定不重名的名称。
-func (receiver *Receiver) beginFile(sessionID string, info *desklinkv1.FileInfo, segments []string, directory string) (*uploadTransfer, string, error) {
+func (receiver *Receiver) beginFile(sessionID string, info *desklinkv1.FileInfo, segments []string, root *os.Root) (*uploadTransfer, string, error) {
 	receiver.mu.Lock()
 	defer receiver.mu.Unlock()
 
@@ -240,7 +266,7 @@ func (receiver *Receiver) beginFile(sessionID string, info *desklinkv1.FileInfo,
 		return nil, "", fmt.Errorf("累计字节将超过声明的 %d 字节: %w", transfer.declaredBytes, remoteapi.ErrUploadInvalid)
 	}
 
-	topName, err := resolveTopName(transfer, directory, segments)
+	topName, err := resolveTopName(transfer, root, segments)
 
 	if err != nil {
 		return nil, "", err
@@ -303,7 +329,7 @@ func (receiver *Receiver) removeExpiredTransfers(now time.Time) {
 }
 
 // resolveTopName 返回顶层条目在接收目录中的实际名称，文件夹在批次内只解析一次，顶层文件每次重新解析。
-func resolveTopName(transfer *uploadTransfer, directory string, segments []string) (string, error) {
+func resolveTopName(transfer *uploadTransfer, root *os.Root, segments []string) (string, error) {
 	topName := segments[0]
 	isFolder := len(segments) > 1
 
@@ -315,7 +341,7 @@ func resolveTopName(transfer *uploadTransfer, directory string, segments []strin
 		}
 	}
 
-	uniqueName, err := findUniqueName(directory, topName, isFolder)
+	uniqueName, err := findUniqueName(root, topName, isFolder)
 
 	if err != nil {
 		return "", err
@@ -328,8 +354,8 @@ func resolveTopName(transfer *uploadTransfer, directory string, segments []strin
 	return uniqueName, nil
 }
 
-// findUniqueName 返回 directory 下不存在的名称，重名时在扩展名前依次加 " (1)"、" (2)"，文件夹加在名称末尾。
-func findUniqueName(directory string, name string, isFolder bool) (string, error) {
+// findUniqueName 返回 root 下不存在的名称，重名时在扩展名前依次加 " (1)"、" (2)"，文件夹加在名称末尾。
+func findUniqueName(root *os.Root, name string, isFolder bool) (string, error) {
 	for attempt := 0; attempt < maxRenameAttempts; attempt++ {
 		candidate := name
 
@@ -337,7 +363,7 @@ func findUniqueName(directory string, name string, isFolder bool) (string, error
 			candidate = addNameSuffix(name, attempt, isFolder)
 		}
 
-		isTaken, err := isPathTaken(filepath.Join(directory, candidate))
+		isTaken, err := isPathTaken(root, candidate)
 
 		if err != nil {
 			return "", err
@@ -367,10 +393,10 @@ func addNameSuffix(name string, count int, isFolder bool) string {
 	return fmt.Sprintf("%s (%d)%s", baseName, count, extension)
 }
 
-// isPathTaken 判断目标名或它的临时文件名是否已存在。
-func isPathTaken(path string) (bool, error) {
-	for _, candidate := range []string{path, path + partFileSuffix} {
-		_, err := os.Lstat(candidate)
+// isPathTaken 判断 root 内目标名或它的临时文件名是否已存在，不跟随符号链接。
+func isPathTaken(root *os.Root, name string) (bool, error) {
+	for _, candidate := range []string{name, name + partFileSuffix} {
+		_, err := root.Lstat(candidate)
 
 		if err == nil {
 			return true, nil
@@ -384,31 +410,31 @@ func isPathTaken(path string) (bool, error) {
 	return false, nil
 }
 
-// writeFile 创建子目录与临时文件，写完并核对字节数后重命名为目标名，任何失败都删除临时文件与新建的空目录。
-func (receiver *Receiver) writeFile(ctx context.Context, directory string, topName string, segments []string, expectedBytes uint64, nextChunk func() ([]byte, error)) (string, uint64, error) {
+// writeFile 经 root 创建子目录与临时文件，写完并核对字节数后重命名为目标名，任何失败都删除临时文件与新建的空目录。
+// directory 只用于拼出返回给调用方的保存路径，所有写操作都限制在 root 内。
+func (receiver *Receiver) writeFile(ctx context.Context, root *os.Root, directory string, topName string, segments []string, expectedBytes uint64, nextChunk func() ([]byte, error)) (string, uint64, error) {
 	targetSegments := append([]string{topName}, segments[1:]...)
-	targetPath := filepath.Join(append([]string{directory}, targetSegments...)...)
-	parentPath := filepath.Dir(targetPath)
+	relativeTarget := filepath.Join(targetSegments...)
 
-	owner, err := getFileOwner(directory)
+	owner, err := getRootOwner(root)
 
 	if err != nil {
 		return "", 0, err
 	}
 
-	createdDirectories, err := createDirectories(parentPath)
+	createdDirectories, err := createSubdirectories(root, targetSegments[:len(targetSegments)-1], owner)
 
 	if err != nil {
-		receiver.removeEmptyDirectories(createdDirectories)
+		receiver.removeEmptyDirectories(root, createdDirectories)
 
 		return "", 0, convertWriteError(err)
 	}
 
-	partPath := targetPath + partFileSuffix
-	writtenBytes, err := receiver.writePartFile(ctx, partPath, owner, expectedBytes, nextChunk)
+	relativePart := relativeTarget + partFileSuffix
+	writtenBytes, err := receiver.writePartFile(ctx, root, relativePart, owner, expectedBytes, nextChunk)
 
 	if err == nil {
-		err = os.Rename(partPath, targetPath)
+		err = root.Rename(relativePart, relativeTarget)
 
 		if err != nil {
 			err = convertWriteError(fmt.Errorf("重命名临时文件失败: %w", err))
@@ -416,18 +442,56 @@ func (receiver *Receiver) writeFile(ctx context.Context, directory string, topNa
 	}
 
 	if err != nil {
-		receiver.removeIncompleteFile(partPath)
-		receiver.removeEmptyDirectories(createdDirectories)
+		receiver.removeIncompleteFile(root, relativePart)
+		receiver.removeEmptyDirectories(root, createdDirectories)
 
 		return "", writtenBytes, err
 	}
 
-	return targetPath, writtenBytes, nil
+	return filepath.Join(directory, relativeTarget), writtenBytes, nil
 }
 
-// writePartFile 把分块写入临时文件，写入前后都检查 ctx，实收字节必须等于 expectedBytes。
-func (receiver *Receiver) writePartFile(ctx context.Context, partPath string, owner fileOwner, expectedBytes uint64, nextChunk func() ([]byte, error)) (uint64, error) {
-	file, err := os.OpenFile(partPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
+// createSubdirectories 经 root 逐级创建 segments 对应的子目录，返回本次新建目录相对 root 的路径。
+// 先 Mkdir 再区分已存在，已存在的条目必须在 root 内解析为目录，指向 root 之外的链接会被 os.Root 拒绝。
+func createSubdirectories(root *os.Root, segments []string, owner fileOwner) ([]string, error) {
+	createdDirectories := make([]string, 0, len(segments))
+	relativeDirectory := ""
+
+	for _, segment := range segments {
+		relativeDirectory = filepath.Join(relativeDirectory, segment)
+		err := root.Mkdir(relativeDirectory, directoryMode)
+
+		if errors.Is(err, fs.ErrExist) {
+			info, statErr := root.Stat(relativeDirectory)
+
+			if statErr != nil {
+				return createdDirectories, fmt.Errorf("检查目录 %s 失败: %w", relativeDirectory, statErr)
+			}
+
+			if !info.IsDir() {
+				return createdDirectories, fmt.Errorf("%s 不是目录", relativeDirectory)
+			}
+
+			continue
+		}
+
+		if err != nil {
+			return createdDirectories, fmt.Errorf("创建目录 %s 失败: %w", relativeDirectory, err)
+		}
+
+		createdDirectories = append(createdDirectories, relativeDirectory)
+
+		if err := applyDirectoryOwner(root, relativeDirectory, owner); err != nil {
+			return createdDirectories, err
+		}
+	}
+
+	return createdDirectories, nil
+}
+
+// writePartFile 把分块写入 root 内的临时文件，写入前后都检查 ctx，实收字节必须等于 expectedBytes。
+func (receiver *Receiver) writePartFile(ctx context.Context, root *os.Root, relativePart string, owner fileOwner, expectedBytes uint64, nextChunk func() ([]byte, error)) (uint64, error) {
+	file, err := root.OpenFile(relativePart, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
 
 	if err != nil {
 		return 0, convertWriteError(fmt.Errorf("创建临时文件失败: %w", err))
@@ -436,18 +500,19 @@ func (receiver *Receiver) writePartFile(ctx context.Context, partPath string, ow
 	var writtenBytes uint64
 
 	copyErr := copyChunks(ctx, file, nextChunk, expectedBytes, &writtenBytes)
-	closeErr := file.Close()
-
-	if copyErr == nil && closeErr != nil {
-		copyErr = convertWriteError(fmt.Errorf("关闭临时文件失败: %w", closeErr))
-	}
 
 	if copyErr == nil && writtenBytes != expectedBytes {
 		copyErr = fmt.Errorf("实收 %d 字节，size_bytes 声明 %d 字节: %w", writtenBytes, expectedBytes, remoteapi.ErrUploadInvalid)
 	}
 
 	if copyErr == nil {
-		copyErr = applyFileOwner(partPath, owner)
+		copyErr = applyFileOwner(file, owner)
+	}
+
+	closeErr := file.Close()
+
+	if copyErr == nil && closeErr != nil {
+		copyErr = convertWriteError(fmt.Errorf("关闭临时文件失败: %w", closeErr))
 	}
 
 	return writtenBytes, copyErr
@@ -494,19 +559,19 @@ func convertWriteError(err error) error {
 	return err
 }
 
-// removeIncompleteFile 删除未收完的临时文件，删除失败只记录日志。
-func (receiver *Receiver) removeIncompleteFile(partPath string) {
-	err := os.Remove(partPath)
+// removeIncompleteFile 删除 root 内未收完的临时文件，删除失败只记录日志。
+func (receiver *Receiver) removeIncompleteFile(root *os.Root, relativePart string) {
+	err := root.Remove(relativePart)
 
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		receiver.logger.Warn("删除未完成的上传文件失败", "path", partPath, "error", err)
+		receiver.logger.Warn("删除未完成的上传文件失败", "path", relativePart, "error", err)
 	}
 }
 
-// removeEmptyDirectories 倒序删除本次新建且仍为空的目录，非空目录说明已有其他文件，保留。
-func (receiver *Receiver) removeEmptyDirectories(directories []string) {
+// removeEmptyDirectories 倒序删除 root 内本次新建且仍为空的目录，非空目录说明已有其他文件，保留。
+func (receiver *Receiver) removeEmptyDirectories(root *os.Root, directories []string) {
 	for index := len(directories) - 1; index >= 0; index-- {
-		err := os.Remove(directories[index])
+		err := root.Remove(directories[index])
 
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			receiver.logger.Debug("保留非空的新建目录", "path", directories[index], "error", err)

@@ -274,6 +274,7 @@ export const GetReceiveDirectoryResponseSchema: GenMessage<GetReceiveDirectoryRe
 
 /**
  * SetReceiveDirectoryRequest 指定新的接收目录，必须是绝对路径，目录不存在时服务自动创建。
+ * 服务以系统身份运行时，目录不属于登录用户返回 InvalidArgument。
  *
  * @generated from message desklink.v1.SetReceiveDirectoryRequest
  */

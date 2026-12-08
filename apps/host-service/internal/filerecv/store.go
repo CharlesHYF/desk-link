@@ -1,6 +1,6 @@
 // 把文件接收目录保存在服务数据目录的 JSON 文件中
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package filerecv 在被控端接收控制端上传的文件，保存接收目录并保证不留下未收完的文件。
 package filerecv
@@ -34,14 +34,15 @@ type storedDirectory struct {
 
 // DirectoryStore 读写保存在 JSON 文件里的接收目录。
 type DirectoryStore struct {
-	path string
+	path   string
+	policy directoryPolicy
 
 	mu sync.Mutex
 }
 
 // NewDirectoryStore 创建保存在 path 的接收目录记录，文件在第一次 Set 时才创建。
 func NewDirectoryStore(path string) *DirectoryStore {
-	return &DirectoryStore{path: path}
+	return &DirectoryStore{path: path, policy: newDirectoryPolicy()}
 }
 
 // Get 返回已设置的接收目录，从未设置过返回空串，记录文件损坏时返回错误。
@@ -69,6 +70,7 @@ func (store *DirectoryStore) Get() (string, error) {
 }
 
 // Set 保存接收目录，要求绝对路径，目录不存在时创建，先写临时文件再重命名以免留下半个记录。
+// 目录不允许由服务写入时返回 ErrDirectoryNotAllowed 且不写记录文件。
 func (store *DirectoryStore) Set(path string) error {
 	if !filepath.IsAbs(path) {
 		return fmt.Errorf("%q: %w", path, ErrDirectoryNotAbsolute)
@@ -79,8 +81,18 @@ func (store *DirectoryStore) Set(path string) error {
 	store.mu.Lock()
 	defer store.mu.Unlock()
 
-	if _, err := createDirectories(cleanedPath); err != nil {
+	if _, err := createDirectories(cleanedPath, store.policy); err != nil {
 		return fmt.Errorf("创建接收目录失败: %w", err)
+	}
+
+	root, err := openReceiveRoot(cleanedPath, store.policy)
+
+	if err != nil {
+		return fmt.Errorf("校验接收目录失败: %w", err)
+	}
+
+	if err := root.Close(); err != nil {
+		return fmt.Errorf("关闭接收目录失败: %w", err)
 	}
 
 	content, err := json.Marshal(storedDirectory{ReceiveDirectory: cleanedPath})
@@ -92,8 +104,9 @@ func (store *DirectoryStore) Set(path string) error {
 	return writeFileAtomically(store.path, content)
 }
 
-// createDirectories 创建 path 及缺失的父目录，新目录的属主与最近一个已存在的父目录相同，返回新建的目录。
-func createDirectories(path string) ([]string, error) {
+// createDirectories 创建 path 及缺失的父目录，返回新建的目录。
+// 先按策略校验最近一个已存在的祖先目录，再经它的目录句柄逐级创建，新目录的属主与该祖先相同。
+func createDirectories(path string, policy directoryPolicy) ([]string, error) {
 	missingDirectories := make([]string, 0, 2)
 	existingDirectory := path
 
@@ -127,7 +140,17 @@ func createDirectories(path string) ([]string, error) {
 		return nil, nil
 	}
 
-	owner, err := getFileOwner(existingDirectory)
+	root, err := openReceiveRoot(existingDirectory, policy)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() {
+		_ = root.Close()
+	}()
+
+	owner, err := getRootOwner(root)
 
 	if err != nil {
 		return nil, err
@@ -137,14 +160,19 @@ func createDirectories(path string) ([]string, error) {
 
 	for index := len(missingDirectories) - 1; index >= 0; index-- {
 		directory := missingDirectories[index]
+		relativeDirectory, err := filepath.Rel(existingDirectory, directory)
 
-		if err := os.Mkdir(directory, directoryMode); err != nil {
+		if err != nil {
+			return createdDirectories, fmt.Errorf("计算目录 %s 的相对路径失败: %w", directory, err)
+		}
+
+		if err := root.Mkdir(relativeDirectory, directoryMode); err != nil {
 			return createdDirectories, fmt.Errorf("创建目录 %s 失败: %w", directory, err)
 		}
 
 		createdDirectories = append(createdDirectories, directory)
 
-		if err := applyFileOwner(directory, owner); err != nil {
+		if err := applyDirectoryOwner(root, relativeDirectory, owner); err != nil {
 			return createdDirectories, err
 		}
 	}

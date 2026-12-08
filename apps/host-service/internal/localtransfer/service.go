@@ -175,7 +175,7 @@ func (service *Service) GetReceiveDirectory(_ context.Context, _ *connect.Reques
 	return connect.NewResponse(&desklinkv1.GetReceiveDirectoryResponse{Path: path}), nil
 }
 
-// SetReceiveDirectory 保存本机接收目录，路径为空或不是绝对路径返回 InvalidArgument。
+// SetReceiveDirectory 保存本机接收目录，路径为空、不是绝对路径或不允许由服务写入返回 InvalidArgument。
 func (service *Service) SetReceiveDirectory(_ context.Context, request *connect.Request[desklinkv1.SetReceiveDirectoryRequest]) (*connect.Response[desklinkv1.SetReceiveDirectoryResponse], error) {
 	if service.directory == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("本机没有配置接收目录存储"))
@@ -188,7 +188,7 @@ func (service *Service) SetReceiveDirectory(_ context.Context, request *connect.
 	}
 
 	if err := service.directory.Set(path); err != nil {
-		if errors.Is(err, filerecv.ErrDirectoryNotAbsolute) {
+		if errors.Is(err, filerecv.ErrDirectoryNotAbsolute) || errors.Is(err, filerecv.ErrDirectoryNotAllowed) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 

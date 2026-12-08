@@ -628,6 +628,7 @@ func (x *GetReceiveDirectoryResponse) GetPath() string {
 }
 
 // SetReceiveDirectoryRequest 指定新的接收目录，必须是绝对路径，目录不存在时服务自动创建。
+// 服务以系统身份运行时，目录不属于登录用户返回 InvalidArgument。
 type SetReceiveDirectoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
