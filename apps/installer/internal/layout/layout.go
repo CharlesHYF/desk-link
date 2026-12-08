@@ -1,6 +1,6 @@
 // Windows 安装目录布局与 DeskLink 资源所有权判定
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package layout
 
@@ -211,6 +211,11 @@ func (layout Layout) IconFile() string {
 // UninstallerExe 返回卸载程序路径。
 func (layout Layout) UninstallerExe() string {
 	return joinPath(layout.installDir, uninstallerExeName)
+}
+
+// IsUninstallerExe 判断程序文件名是否为安装目录内的卸载程序，Windows 文件名不区分大小写。
+func IsUninstallerExe(exePath string) bool {
+	return strings.EqualFold(filepath.Base(exePath), uninstallerExeName)
 }
 
 // MarkerFile 返回记录安装信息的标记文件路径。

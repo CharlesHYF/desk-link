@@ -1,6 +1,6 @@
 // 安装目录布局与所有权判定的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package layout
 
@@ -269,4 +269,24 @@ func TestIsOwnedDir(t *testing.T) {
 	assert.False(t, IsOwnedDir(`D:\`))
 	assert.False(t, IsOwnedDir(""))
 	assert.False(t, IsOwnedDir("/"))
+}
+
+func TestIsUninstallerExeMatchesFileNameIgnoringCase(t *testing.T) {
+	testCases := []struct {
+		name          string
+		exePath       string
+		isUninstaller bool
+	}{
+		{name: "安装目录内的卸载程序", exePath: filepath.Join("DeskLink", "uninstall.exe"), isUninstaller: true},
+		{name: "大小写不同", exePath: filepath.Join("DeskLink", "Uninstall.EXE"), isUninstaller: true},
+		{name: "安装包", exePath: filepath.Join("Downloads", "DeskLink-Setup-1.0.0.exe"), isUninstaller: false},
+		{name: "卸载临时副本", exePath: filepath.Join("Temp", "DeskLink-Uninstall-42.exe"), isUninstaller: false},
+		{name: "空路径", exePath: "", isUninstaller: false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.isUninstaller, IsUninstallerExe(testCase.exePath))
+		})
+	}
 }
