@@ -19,6 +19,6 @@ docs/modules/
 
 ## 索引追加
 - `desktop/desk-service.md`：桌面应用 DeskService，Wails 绑定、本地接口转交、节点状态事件与设备连接流程
-- `desktop/settings.md`：桌面端设置持久化（开机启动界面、关闭到托盘、语言、防窥自动开启、文件接收目录），SettingsService 与 Go 侧变更订阅
+- `desktop/settings.md`：桌面端设置持久化（开机启动界面、关闭到托盘、语言、文件接收目录），SettingsService 与 Go 侧变更订阅
 - `desktop/presence.md`：桌面端正在被控提示条、托盘与菜单栏、关闭到托盘、登录项（`--background`）与卸载时的登录项清理
 - `core/logging.md`：轮转日志，带大小轮转的文件日志、各平台日志目录、近期日志文件列表与打开失败时降级为 stderr
