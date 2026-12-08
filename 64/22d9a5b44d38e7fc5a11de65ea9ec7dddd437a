@@ -1,0 +1,123 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-1",
+ "verified_sha": "6422d9a5b44d38e7fc5a11de65ea9ec7dddd437a",
+ "base_sha": "4737585b011e17a7d9443f17e89b8f231869bb32",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:8fe8dd41-31eb-4b89-8cb9-3972fee31d5c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:R4-1:6422d9a5b44d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "eaa5ebeebf68e389bbb354457ec6534d66cbb088701eb2ce5c1a53d50cd6ea82",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-445744799/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 4737585b011e17a7d9443f17e89b8f231869bb32..6422d9a5b44d38e7fc5a11de65ea9ec7dddd437a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f47f8c3ccf3a7338ac09689e4a12c976e4c902816ff73683acc3af40ea815d24",
+   "output_tail": " docs/modules/host-service/file-receive.md          |  44 ++++--\n docs/modules/proto/local-transfer.md               |   5 +-\n packages/proto/desklink/v1/local_transfer.proto    |   1 +\n .../proto/gen/go/desklink/v1/local_transfer.pb.go  |   1 +\n .../proto/gen/ts/desklink/v1/local_transfer_pb.ts  |   1 +\n .../receive_directory_boundary_test_cases.md       |  30 ++++\n .../host-service/unit/file_receive_test_cases.md   |  14 +-\n 20 files changed, 841 insertions(+), 104 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/filerecv/... ./internal/localtransfer/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go vet ./internal/filerecv/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=linux go vet ./internal/filerecv/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows golangci-lint run ./internal/filerecv/...",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "head -4 packages/proto/desklink/v1/local_transfer.proto",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7755f8e8ba9cf0188e272fa289f094026381dd64d3bcb849242bd4758df2ccc4",
+   "output_tail": "// 桌面界面与本机 desk-link 服务之间的剪贴板同步与文件传输本地接口\n// 创建日期：2026-12-07\n// 修改日期：2026-12-07\n"
+  },
+  {
+   "cmd": "sed -n 24,32p packages/proto/desklink/v1/local_transfer.proto",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ls -ldn /var/db/diagnostics /private/var/db/locationd",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7021c00404519e0caf7e47a752fc0e700cabbb47df3ee0d35de367cad5823fce",
+   "output_tail": "drwxr-x---   5 205  205  160 Dec  8 20:00 /private/var/db/locationd\ndrwxr-x---  17 0    80   544 Dec  8 18:01 /var/db/diagnostics"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 3,
+   "description": "本次改了 local_transfer.proto（第 97 行新增注释），但文件头的修改日期还是 2026-12-07。AGENTS.md 第 3 节要求只改注释也要把修改日期更新为当天，子任务说明也写明改动文件的修改日期为 2026-12-08。check.sh 没有拦下这一处。",
+   "evidence": "`head -4 packages/proto/desklink/v1/local_transfer.proto` 输出 '// 修改日期：2026-12-07'；`git diff 4737585..6422d9a -- packages/proto/desklink/v1/local_transfer.proto` 显示第 97 行新增 '// 服务以系统身份运行时，目录不属于登录用户返回 InvalidArgument。'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/owner_unix.go",
+   "line": 45,
+   "description": "applyDirectoryOwner 的注释和 file-receive.md 安全边界第 4 条都写着名称被换成符号链接时打开失败，实际并非如此。os.Root.OpenFile 会跟随接收目录内部的符号链接，用户传入的 O_NOFOLLOW 被 Go 的 doInRoot 覆盖。所以刚建的目录名被换成指向 root 内另一目录的链接后，fchown 改的是链接目标的属主。指向 root 之外的链接仍会被拒绝，影响只限于 root 内的目录，但注释与文档对行为的描述不准确。",
+   "evidence": "探测测试 TestProbeApplyDirectoryOwnerFollowsInRootSymlink 在 6422d9a 上运行：sub -> other（root 内）时 applyDirectoryOwner 返回 err=<nil>；独立探测 /tmp/r41v2-probe 输出 'symlink-within-root open err: <nil> file: true'、'symlink-outside-root open err: openat sub: path escapes from parent'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/local_transfer.proto",
+   "line": 29,
+   "description": "子任务说明要求在第 29 行的 rpc SetReceiveDirectory 注释里补充 InvalidArgument 的触发条件，实现却加在了 SetReceiveDirectoryRequest 消息注释（第 97 行）上。rpc 注释仍只写 '路径非法返回 InvalidArgument'，和方案位置不一致。",
+   "evidence": "`sed -n 24,32p packages/proto/desklink/v1/local_transfer.proto` 第 29 行未变；diff 只改了第 97 行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/policy_windows.go",
+   "line": 58,
+   "description": "`defer userToken.Close()`（第 58 行）和 `defer windows.CloseHandle(handle)`（第 143 行）都没有检查返回值，Windows 目标下 golangci-lint 的 errcheck 会报这两处。CI 只在 Linux 上跑 golangci-lint，所以没有拦下。仓库其他地方都用 `defer func(){ _ = x.Close() }()` 的写法，这两处不一致。",
+   "evidence": "`cd apps/host-service && GOOS=windows golangci-lint run ./internal/filerecv/...` 报 policy_windows.go:58:23 与 policy_windows.go:143:27 两条 errcheck"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/policy_unix.go",
+   "line": 31,
+   "description": "unix 的特权校验只拒绝属主为 uid 0 的目录。按方案这符合要求，但属主是系统服务账号或其他用户的目录（例如 /private/var/db/locationd，属主 uid 205）在 root 运行时会被接受：服务会往里写文件，并把属主改成该账号。建议在决定 32 的代价或安全边界的已知限制里写明这一残余风险，或者进一步要求属主等于登录用户。",
+   "evidence": "`ls -ldn /private/var/db/locationd` 输出 'drwxr-x--- 5 205 205'；按 policy_unix.go:31 的判断（owner.userID == 0 才拒绝），这个目录能通过校验"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/receive_directory_boundary_test_cases.md",
+   "line": 28,
+   "description": "Windows 的 LocalSystem 判定、控制台用户配置目录、GetFinalPathNameByHandle 与 SameFile 校验都没有在 Windows 实机上运行过，只做了交叉 vet 和编译。文档已如实说明这是待核验项，状态为未验证。",
+   "evidence": "`GOOS=windows go vet ./internal/filerecv/...` 退出码 0；本机为 darwin，无法实跑 policy_windows.go"
+  }
+ ],
+ "created_at": "2026-12-08T12:06:07Z"
+}
