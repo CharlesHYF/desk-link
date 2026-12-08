@@ -1,0 +1,172 @@
+// Presence 装配与会话分发的测试
+// 创建日期：2026-12-08
+// 修改日期：2026-12-08
+
+package presence
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/settings"
+)
+
+// fakeSessionSource 保存登记的监听方，测试通过 emit 模拟会话状态变化。
+type fakeSessionSource struct {
+	listeners []func(deskservice.ActiveSessionState)
+}
+
+func (source *fakeSessionSource) AddActiveSessionListener(listener func(deskservice.ActiveSessionState)) {
+	source.listeners = append(source.listeners, listener)
+}
+
+func (source *fakeSessionSource) emit(state deskservice.ActiveSessionState) {
+	for _, listener := range source.listeners {
+		listener(state)
+	}
+}
+
+// fakeSettingsSource 保存当前设置与变更监听方。
+type fakeSettingsSource struct {
+	current   settings.Settings
+	listeners []func(settings.Settings)
+}
+
+func (source *fakeSettingsSource) Get() settings.Settings {
+	return source.current
+}
+
+func (source *fakeSettingsSource) OnChange(listener func(settings.Settings)) {
+	source.listeners = append(source.listeners, listener)
+}
+
+func (source *fakeSettingsSource) save(next settings.Settings) {
+	source.current = next
+
+	for _, listener := range source.listeners {
+		listener(next)
+	}
+}
+
+// presenceFixture 汇总一次 Presence 测试用到的全部假依赖。
+type presenceFixture struct {
+	sessions  *fakeSessionSource
+	ender     *fakeEnder
+	settings  *fakeSettingsSource
+	banner    *fakeBannerFactory
+	tray      *fakeTrayView
+	window    *fakeMainWindow
+	loginItem *recordingRegistrar
+	quitCount int
+}
+
+func newPresenceFixture(t *testing.T, version string) (*Presence, *presenceFixture) {
+	t.Helper()
+
+	fixture := &presenceFixture{
+		sessions:  &fakeSessionSource{},
+		ender:     &fakeEnder{},
+		settings:  &fakeSettingsSource{current: settings.Settings{IsCloseToTray: true}},
+		banner:    &fakeBannerFactory{area: ScreenArea{Width: 1920, Height: 1080}},
+		tray:      &fakeTrayView{},
+		window:    &fakeMainWindow{},
+		loginItem: &recordingRegistrar{},
+	}
+
+	presence, err := NewPresence(Options{
+		Sessions:       fixture.sessions,
+		Ender:          fixture.ender,
+		Settings:       fixture.settings,
+		BannerFactory:  fixture.banner,
+		TrayView:       fixture.tray,
+		MainWindow:     fixture.window,
+		Quit:           func() { fixture.quitCount++ },
+		LoginItem:      fixture.loginItem,
+		ExecutablePath: testExecutablePath,
+		Version:        version,
+		Logger:         newDiscardLogger(),
+	})
+	require.NoError(t, err)
+
+	return presence, fixture
+}
+
+func TestNewPresenceRejectsIncompleteOptions(t *testing.T) {
+	_, err := NewPresence(Options{})
+
+	assert.ErrorIs(t, err, ErrOptionsIncomplete)
+}
+
+func TestStartInstallsTrayAndRegistersLoginItem(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+
+	presence.Start()
+
+	assert.Equal(t, 1, fixture.tray.installCount)
+	idleIcon, _ := LoadTrayIcons()
+	assert.Equal(t, idleIcon, fixture.tray.icon)
+	assert.NotNil(t, fixture.window.closeHandler)
+	assert.NotNil(t, fixture.window.reopenHandler)
+	assert.Equal(t, []string{testExecutablePath}, fixture.loginItem.paths)
+	assert.Len(t, fixture.sessions.listeners, 1)
+}
+
+func TestStartSkipsLoginItemForDevBuild(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "0.0.0-dev")
+
+	presence.Start()
+
+	assert.Empty(t, fixture.loginItem.paths)
+}
+
+func TestSessionStartAndEndDriveBannerAndTray(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	presence.Start()
+
+	fixture.sessions.emit(deskservice.ActiveSessionState{HasActiveSession: true, ClientName: "Alice", SessionID: "s1"})
+
+	require.Len(t, fixture.banner.windows, 1)
+	assert.False(t, fixture.banner.windows[0].isClosed)
+	assert.True(t, fixture.tray.isEndSessionAvail)
+
+	fixture.sessions.emit(deskservice.ActiveSessionState{})
+
+	assert.True(t, fixture.banner.windows[0].isClosed)
+	assert.False(t, fixture.tray.isEndSessionAvail)
+}
+
+func TestSettingsChangeAfterStartAppliesToWindowClose(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	presence.Start()
+
+	assert.True(t, fixture.window.closeHandler())
+	assert.Equal(t, 1, fixture.window.hideCount)
+
+	fixture.settings.save(settings.Settings{IsCloseToTray: false})
+
+	assert.False(t, fixture.window.closeHandler())
+	assert.Equal(t, 1, fixture.quitCount)
+}
+
+func TestReopenAndTrayOpenShowMainWindow(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	presence.Start()
+
+	fixture.window.reopenHandler()
+	fixture.tray.handlers.OpenMainWindow()
+
+	assert.Equal(t, 2, fixture.window.showCount)
+}
+
+func TestTrayQuitQuitsEvenWhenCloseToTrayEnabled(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	presence.Start()
+
+	fixture.tray.handlers.Quit()
+
+	assert.Equal(t, 1, fixture.quitCount)
+	assert.False(t, fixture.window.closeHandler())
+}

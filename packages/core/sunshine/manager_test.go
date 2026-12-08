@@ -183,6 +183,44 @@ func TestStartFallsBackWhenLastBaseBecomesBusy(t *testing.T) {
 	assert.Equal(t, base, portSet.Base)
 }
 
+func TestIsReusedLastBaseReflectsPreviousSavedBase(t *testing.T) {
+	base := pickFreeBase(t)
+	manager := newFakeManager(t, "ok", base)
+
+	assert.False(t, manager.IsReusedLastBase(), "从未启动时为 false")
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+	assert.False(t, manager.IsReusedLastBase(), "首次启动没有上次记录")
+	require.NoError(t, manager.Stop(context.Background()))
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err)
+	assert.True(t, manager.IsReusedLastBase(), "第二次启动沿用上次记录的基准端口")
+	require.NoError(t, manager.Stop(context.Background()))
+}
+
+func TestIsReusedLastBaseIsFalseWhenFallingBack(t *testing.T) {
+	base := pickFreeBase(t)
+	manager := newFakeManager(t, "ok", base)
+
+	require.NoError(t, manager.Layout().EnsureDirs())
+	require.NoError(t, manager.Layout().SaveInstance(Instance{
+		Username: InstanceUsername,
+		Password: "existing-password",
+		LastBase: 51000,
+	}))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	assert.False(t, manager.IsReusedLastBase(), "上次端口被占用回退到其他候选时不算沿用")
+}
+
 func TestStartRejectsSecondStart(t *testing.T) {
 	manager := newFakeManager(t, "ok", pickFreeBase(t))
 

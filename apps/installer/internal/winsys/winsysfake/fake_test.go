@@ -1,12 +1,14 @@
 // winsysfake 内存实现的单元测试，覆盖调用记录、错误注入与预置状态隔离
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package winsysfake
 
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -225,6 +227,28 @@ func TestRegistryReadsSeededAndDeletesEntries(t *testing.T) {
 	assert.False(t, found)
 }
 
+func TestRegistryDeletesUserRunValueFromEveryHive(t *testing.T) {
+	fake := New()
+	registryController := fake.System().Registry
+
+	fake.SeedUserRunValue("current", "DeskLink", `"C:\DeskLink.exe" --background`)
+	fake.SeedUserRunValue("S-1-5-21-1-2-3-1001", "DeskLink", `"C:\DeskLink.exe" --background`)
+	fake.SeedUserRunValue("S-1-5-21-1-2-3-1001", "Other", "other.exe")
+
+	require.NoError(t, registryController.DeleteUserRunValue("DeskLink"))
+	require.NoError(t, registryController.DeleteUserRunValue("DeskLink"))
+
+	_, found := fake.UserRunValue("current", "DeskLink")
+	assert.False(t, found)
+
+	_, found = fake.UserRunValue("S-1-5-21-1-2-3-1001", "DeskLink")
+	assert.False(t, found)
+
+	command, found := fake.UserRunValue("S-1-5-21-1-2-3-1001", "Other")
+	assert.True(t, found)
+	assert.Equal(t, "other.exe", command)
+}
+
 func TestShortcutsCreateAndDelete(t *testing.T) {
 	fake := New()
 	shortcuts := fake.System().Shortcuts
@@ -307,6 +331,9 @@ func TestInjectedErrorsReachEveryController(t *testing.T) {
 
 			return err
 		}},
+		{name: "registry.delete-user-run", method: MethodRegistryDeleteRun, call: func(system winsys.System) error {
+			return system.Registry.DeleteUserRunValue("x")
+		}},
 		{name: "shortcut.create", method: MethodShortcutCreate, call: func(system winsys.System) error {
 			return system.Shortcuts.Create(winsys.Shortcut{Path: "x"})
 		}},
@@ -334,4 +361,74 @@ func TestInjectedErrorsReachEveryController(t *testing.T) {
 			assert.Len(t, fake.Calls(), 1)
 		})
 	}
+}
+
+// makeProfileDirs 在用户配置目录下按相对路径创建目录并返回完整路径。
+func makeProfileDirs(t *testing.T, profilePath string, relativeParts ...string) string {
+	t.Helper()
+
+	dir := filepath.Join(append([]string{profilePath}, relativeParts...)...)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+
+	return dir
+}
+
+// isExistingDirectory 判断路径是否存在且是目录。
+func isExistingDirectory(path string) bool {
+	stat, err := os.Stat(path)
+
+	return err == nil && stat.IsDir()
+}
+
+func TestBuildUserAppDataDirsReturnsRoamingAndLocalWhenBothExist(t *testing.T) {
+	profilePath := filepath.Join(t.TempDir(), "Users", "alice")
+	roamingDir := makeProfileDirs(t, profilePath, "AppData", "Roaming", "DeskLink")
+	localDir := makeProfileDirs(t, profilePath, "AppData", "Local", "DeskLink")
+
+	dirs := winsys.BuildUserAppDataDirs([]string{profilePath}, isExistingDirectory)
+
+	assert.Equal(t, []string{roamingDir, localDir}, dirs)
+}
+
+func TestBuildUserAppDataDirsReturnsOnlyExistingDirectory(t *testing.T) {
+	roamingOnlyProfile := filepath.Join(t.TempDir(), "Users", "alice")
+	roamingDir := makeProfileDirs(t, roamingOnlyProfile, "AppData", "Roaming", "DeskLink")
+	localOnlyProfile := filepath.Join(t.TempDir(), "Users", "bob")
+	localDir := makeProfileDirs(t, localOnlyProfile, "AppData", "Local", "DeskLink")
+
+	assert.Equal(t, []string{roamingDir}, winsys.BuildUserAppDataDirs([]string{roamingOnlyProfile}, isExistingDirectory))
+	assert.Equal(t, []string{localDir}, winsys.BuildUserAppDataDirs([]string{localOnlyProfile}, isExistingDirectory))
+}
+
+func TestBuildUserAppDataDirsReturnsEmptyWhenNoneExist(t *testing.T) {
+	profilePath := filepath.Join(t.TempDir(), "Users", "alice")
+	makeProfileDirs(t, profilePath, "AppData", "Local", "Other")
+
+	dirs := winsys.BuildUserAppDataDirs([]string{profilePath}, isExistingDirectory)
+
+	assert.NotNil(t, dirs)
+	assert.Empty(t, dirs)
+}
+
+func TestBuildUserAppDataDirsCoversEveryProfileAndSkipsEmptyPath(t *testing.T) {
+	baseDir := t.TempDir()
+	aliceProfile := filepath.Join(baseDir, "Users", "alice")
+	bobProfile := filepath.Join(baseDir, "Users", "bob")
+	aliceLocal := makeProfileDirs(t, aliceProfile, "AppData", "Local", "DeskLink")
+	bobRoaming := makeProfileDirs(t, bobProfile, "AppData", "Roaming", "DeskLink")
+
+	dirs := winsys.BuildUserAppDataDirs([]string{aliceProfile, "", bobProfile}, isExistingDirectory)
+
+	assert.Equal(t, []string{aliceLocal, bobRoaming}, dirs)
+}
+
+func TestBuildUserAppDataDirsUsesGivenExistenceCheck(t *testing.T) {
+	profilePath := filepath.Join("base", "Users", "alice")
+	localDir := filepath.Join(profilePath, "AppData", "Local", "DeskLink")
+
+	dirs := winsys.BuildUserAppDataDirs([]string{profilePath}, func(path string) bool {
+		return path == localDir
+	})
+
+	assert.Equal(t, []string{localDir}, dirs)
 }

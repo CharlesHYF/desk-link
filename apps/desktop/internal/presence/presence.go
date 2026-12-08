@@ -1,0 +1,104 @@
+// 把本机被控会话状态分发给提示条窗口与托盘图标，并装配关闭到托盘与登录项
+// 创建日期：2026-12-08
+// 修改日期：2026-12-08
+
+// Package presence 负责被控端在场反馈：正在被控提示条、托盘菜单栏、关闭到托盘与登录项。
+package presence
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/settings"
+)
+
+// ActiveSessionSource 登记本机被控会话状态监听方，由 DeskService 实现。
+type ActiveSessionSource interface {
+	AddActiveSessionListener(listener func(deskservice.ActiveSessionState))
+}
+
+// SessionEnder 结束当前正在控制本机的会话，由 DeskService 实现。
+type SessionEnder interface {
+	EndActiveSession(ctx context.Context) error
+}
+
+// SettingsSource 读取桌面设置并订阅保存事件，由 settings.Store 实现。
+type SettingsSource interface {
+	Get() settings.Settings
+	OnChange(listener func(settings.Settings))
+}
+
+// ErrOptionsIncomplete 表示创建 Presence 时缺少必需的依赖。
+var ErrOptionsIncomplete = errors.New("presence 依赖不完整")
+
+// Options 是 Presence 的依赖，除 Logger 与 LoginItem 外都必须提供。
+type Options struct {
+	Sessions       ActiveSessionSource
+	Ender          SessionEnder
+	Settings       SettingsSource
+	BannerFactory  BannerWindowFactory
+	TrayView       TrayView
+	MainWindow     MainWindow
+	Quit           func()
+	LoginItem      LoginItemRegistrar
+	ExecutablePath string
+	Version        string
+	Logger         *slog.Logger
+}
+
+// Presence 把会话状态同时分发给提示条与托盘，并持有主窗口的关闭行为。
+type Presence struct {
+	options Options
+	logger  *slog.Logger
+	banner  *Banner
+	tray    *Tray
+	window  *WindowLifecycle
+}
+
+// NewPresence 校验依赖并创建 Presence，不会修改任何窗口、托盘或登录项，需调用 Start 生效。
+func NewPresence(options Options) (*Presence, error) {
+	if options.Sessions == nil || options.Ender == nil || options.Settings == nil ||
+		options.BannerFactory == nil || options.TrayView == nil || options.MainWindow == nil || options.Quit == nil {
+		return nil, ErrOptionsIncomplete
+	}
+
+	logger := options.Logger
+
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	idleIcon, activeIcon := LoadTrayIcons()
+
+	return &Presence{
+		options: options,
+		logger:  logger,
+		banner:  NewBanner(options.BannerFactory, logger),
+		tray:    NewTray(options.TrayView, options.Ender, idleIcon, activeIcon, logger),
+		window:  NewWindowLifecycle(options.MainWindow, options.Quit, options.Settings.Get()),
+	}, nil
+}
+
+// Start 安装托盘菜单、主窗口关闭处理，订阅设置与会话变化，并幂等注册登录项。
+// 需在 StartSessionWatch 之前调用，保证第一条会话状态不会漏掉。
+func (presence *Presence) Start() {
+	presence.options.MainWindow.SetCloseHandler(presence.window.HandleClosing)
+	presence.options.MainWindow.SetReopenHandler(presence.window.ShowMainWindow)
+	presence.options.Settings.OnChange(presence.window.ApplySettings)
+
+	presence.tray.Install(TrayHandlers{
+		OpenMainWindow: presence.window.ShowMainWindow,
+		Quit:           presence.window.Quit,
+	})
+	presence.options.Sessions.AddActiveSessionListener(presence.handleSession)
+
+	RegisterLoginItem(presence.options.LoginItem, presence.options.ExecutablePath, presence.options.Version, presence.logger)
+}
+
+// handleSession 把一次会话状态变化同时交给提示条与托盘。
+func (presence *Presence) handleSession(state deskservice.ActiveSessionState) {
+	presence.banner.Apply(state)
+	presence.tray.Apply(state)
+}

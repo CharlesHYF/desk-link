@@ -1,7 +1,7 @@
 <!--
 首次启动引导：欢迎、部署后台服务、系统权限、登录 Tailscale、允许被控、完成
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -178,60 +178,8 @@
 						key="macos"
 						class="onboard__perm-list"
 					>
-						<ChCard
-							v-for="permission in permissionItems"
-							:key="permission.key"
-							:reveal="false"
-						>
-							<div
-								class="onboard__perm"
-							>
-								<span
-									class="onboard__perm-icon"
-									v-html="permission.icon"
-								>
-								</span>
-
-								<div
-									class="onboard__perm-text"
-								>
-									<b>
-										{{ permission.title }}
-									</b>
-
-									<span
-										class="desk-faint"
-									>
-										{{ permission.desc }}
-									</span>
-
-									<span
-										v-if="permission.state === 'missing'"
-										class="desk-faint"
-										:data-testid="`entry-hint-${permission.key}`"
-									>
-										在系统设置的列表中勾选"{{ setupState.permissionStatus.settingsEntryName }}"
-									</span>
-								</div>
-
-								<ChTag
-									:type="permission.state === 'missing' ? 'warning' : 'success'"
-									:data-testid="`status-${permission.key}`"
-								>
-									{{ PERMISSION_STATUS_TEXT[permission.state] }}
-								</ChTag>
-
-								<ChButton
-									size="sm"
-									variant="secondary"
-									:disabled="permission.state !== 'missing'"
-									:data-action="`grant-${permission.key}`"
-									@click="grantPermission(permission.kind)"
-								>
-									去授权
-								</ChButton>
-							</div>
-						</ChCard>
+						<DeskPermissionList
+						/>
 
 						<ChAlert
 							v-if="setupState.permissionError !== ''"
@@ -511,9 +459,10 @@
 						:reveal="false"
 					>
 						<ChSwitch
+							:key="permissionGuideState.resetNonce"
 							:model-value="deskStatus.isRemoteControlAllowed"
 							data-testid="onboard-allow"
-							@update:model-value="changeRemoteControl"
+							@update:model-value="requestRemoteControlAllowed"
 						>
 							允许本机被远程控制
 						</ChSwitch>
@@ -616,38 +565,26 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { toast } from "@/components";
 import { ONBOARDING_STEPS, PERMISSION_POLL_MS } from "@/constants";
 import { ONBOARDING_COMPLETED_KEY } from "@/router";
 import {
 	deskData,
 	deskStatus,
 	isHostReady,
-	openPermissionSettings,
+	permissionGuideState,
 	prototypeState,
 	refreshPermissionStatus,
 	reopenLoginPage,
+	requestRemoteControlAllowed,
 	runDeploy,
-	setRemoteControlAllowed,
 	setupState,
 	startLogin,
 } from "@/store";
 import { ICONS } from "@/utils/icons";
 
-import type { PermissionKind, PermissionState } from "@/types";
-
 type LoginPhase = "idle" | "waiting" | "approval" | "success" | "error";
 
 type StepKey = (typeof ONBOARDING_STEPS)[number]["key"];
-
-interface PermissionItem {
-	key: string;
-	kind: PermissionKind;
-	title: string;
-	desc: string;
-	icon: string;
-	state: PermissionState;
-}
 
 const FEATURES = [
 	{
@@ -668,12 +605,6 @@ const FEATURES = [
 		icon: ICONS.key,
 	},
 ];
-
-const PERMISSION_STATUS_TEXT: Record<PermissionState, string> = {
-	missing: "未授权",
-	granted: "已授权",
-	"not-required": "无需授权",
-};
 
 const DEPLOY_CANCELED_TEXT = "已取消管理员授权";
 
@@ -714,26 +645,6 @@ const stepIndex = computed(() => {
 
 	return Math.max(index, 0);
 });
-
-const permissionItems = computed<PermissionItem[]>(() => [
-	{
-		key: "screen",
-		kind: "screen-recording",
-		title: "屏幕录制",
-		desc: "让远端看到本机画面",
-		icon: ICONS.monitor,
-		state: setupState.permissionStatus.screenRecording,
-	},
-
-	{
-		key: "accessibility",
-		kind: "accessibility",
-		title: "辅助功能",
-		desc: "让远端的键盘和鼠标操作生效",
-		icon: ICONS.sliders,
-		state: setupState.permissionStatus.accessibility,
-	},
-]);
 
 const deployErrorText = computed(() => {
 	if (setupState.deployError.includes(DEPLOY_CANCELED_TEXT)) {
@@ -893,14 +804,6 @@ async function continueDeploy(): Promise<void> {
 }
 
 /**
- * 打开系统设置中对应权限的页面，失败原因由 setupState.permissionError 呈现
- * @param kind 权限类型
- */
-function grantPermission(kind: PermissionKind): void {
-	void openPermissionSettings(kind);
-}
-
-/**
  * 获取错误的可读文案
  * @param error 捕获到的错误
  */
@@ -954,18 +857,6 @@ async function reopenLogin(): Promise<void> {
 function skipLogin(): void {
 	markOnboardingCompleted();
 	void router.push("/connect-code");
-}
-
-/**
- * 修改是否允许被远程控制，失败时提示原因，开关由 store 回滚
- * @param isAllowed 是否允许
- */
-async function changeRemoteControl(isAllowed: boolean): Promise<void> {
-	try {
-		await setRemoteControlAllowed(isAllowed);
-	} catch (error) {
-		toast.error(`设置失败，已恢复原状态：${getErrorText(error)}`);
-	}
 }
 
 /**
@@ -1141,28 +1032,6 @@ function finishOnboarding(): void {
 .onboard__perm-list {
 	display: grid;
 	gap: 12px;
-}
-
-.onboard__perm {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-
-.onboard__perm-icon {
-	display: flex;
-	color: var(--ch-primary);
-}
-
-.onboard__perm-icon :deep(svg) {
-	width: 22px;
-	height: 22px;
-}
-
-.onboard__perm-text {
-	flex: 1;
-	display: grid;
-	gap: 2px;
 }
 
 .onboard__guide {

@@ -1,13 +1,14 @@
 /**
  * DeskLink 界面入口，读取界面数据后安装组件库与路由并挂载应用
  * 创建日期：2026-10-13
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-08
  */
 import { createApp } from "vue";
 
 import App from "@/App.vue";
 import { ChUI } from "@/components";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
+import DeskPermissionList from "@/components/DeskPermissionList/index.vue";
 import DeskQualityPicker from "@/components/DeskQualityPicker/index.vue";
 import DeskStatePane from "@/components/DeskStatePane/index.vue";
 import { router } from "@/router";
@@ -24,7 +25,7 @@ async function mountApp(): Promise<void> {
 		console.error("读取界面数据失败", error);
 	}
 
-	createApp(App).use(ChUI).use(router).component("DeskStatePane", DeskStatePane).component("DeskBrandLogo", DeskBrandLogo).component("DeskQualityPicker", DeskQualityPicker).mount("#app");
+	createApp(App).use(ChUI).use(router).component("DeskStatePane", DeskStatePane).component("DeskBrandLogo", DeskBrandLogo).component("DeskPermissionList", DeskPermissionList).component("DeskQualityPicker", DeskQualityPicker).mount("#app");
 }
 
 mountApp();

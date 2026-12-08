@@ -1,6 +1,6 @@
 // 被控端转发随被控开关与登录状态启停、会话结束后取消配对的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -416,4 +416,149 @@ func TestSunshineStartKeepsExistingPairings(t *testing.T) {
 	time.Sleep(quietPeriod)
 
 	require.Equal(t, 0, fixture.instance.api.getUnpairAllCount(), "同账号设备的配对由控制端本地持久化，被控端重启不能取消全部配对")
+}
+
+// countCalls 统计记录里指定调用出现的次数。
+func countCalls(recorder *callRecorder, call string) int {
+	total := 0
+
+	for _, recorded := range recorder.getCalls() {
+		if recorded == call {
+			total++
+		}
+	}
+
+	return total
+}
+
+// listConnectionRecords 经本地接口读取全部连接记录。
+func (fixture *streamFixture) listConnectionRecords(t *testing.T) []*desklinkv1.ConnectionRecord {
+	t.Helper()
+
+	response, err := fixture.newLocalClient(t).ListConnectionRecords(context.Background(), connect.NewRequest(&desklinkv1.ListConnectionRecordsRequest{}))
+	require.NoError(t, err)
+
+	return response.Msg.GetRecords()
+}
+
+func TestDisablingRemoteControlEndsSessionWithinOneSecondAndStopsSunshine(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.options.ConnectionStatePath = filepath.Join(t.TempDir(), "connections.json")
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	waitUntil(t, "Sunshine 启动", func() bool { return countCalls(fixture.recorder, "sunshine-start") == 1 })
+
+	opened := fixture.openSession(t)
+	localClient := fixture.newLocalClient(t)
+
+	status, err := localClient.GetLocalStatus(context.Background(), connect.NewRequest(&desklinkv1.GetLocalStatusRequest{}))
+	require.NoError(t, err)
+	require.True(t, status.Msg.GetHasActiveSession())
+
+	disabledAt := time.Now()
+	fixture.setRemoteControlAllowed(t, false)
+
+	waitUntil(t, "关闭开关后会话结束", func() bool {
+		current, err := localClient.GetLocalStatus(context.Background(), connect.NewRequest(&desklinkv1.GetLocalStatusRequest{}))
+
+		return err == nil && !current.Msg.GetHasActiveSession()
+	})
+	assert.Less(t, time.Since(disabledAt), time.Second, "关闭被控开关后 1 秒内必须结束当前会话")
+
+	waitUntil(t, "关闭开关后停止 Sunshine", func() bool { return countCalls(fixture.recorder, "sunshine-stop") == 1 })
+	assert.Equal(t, 1, fixture.instance.api.getCloseCount(), "结束会话时应先关闭串流")
+
+	_, err = fixture.newSessionClient().Heartbeat(context.Background(), withSessionToken(&desklinkv1.HeartbeatRequest{SessionId: opened.GetSessionId()}, opened.GetSessionToken()))
+	require.Error(t, err, "会话令牌必须失效")
+
+	connectionRecords := fixture.listConnectionRecords(t)
+
+	require.Len(t, connectionRecords, 1)
+	assert.False(t, connectionRecords[0].GetIsInProgress())
+	assert.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_REMOTE_CONTROL_DISABLED, connectionRecords[0].GetEndReason())
+
+	fixture.setRemoteControlAllowed(t, true)
+
+	waitUntil(t, "重新开启开关后启动 Sunshine", func() bool { return countCalls(fixture.recorder, "sunshine-start") == 2 })
+
+	_, err = fixture.newSessionClient().RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "Control Mac",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+	require.NoError(t, err, "重新开启后应能再次建立会话")
+}
+
+func TestRemoteControlDisabledAtStartupDoesNotStartSunshineUntilEnabled(t *testing.T) {
+	fixture := newStreamFixture(t)
+	settingsPath := filepath.Join(t.TempDir(), hostinfo.SettingsFileName)
+	require.NoError(t, os.WriteFile(settingsPath, []byte(`{"is_remote_control_allowed":false}`), 0o600))
+
+	fixture.options.RemoteSettingsPath = settingsPath
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	time.Sleep(quietPeriod)
+
+	assert.Equal(t, 0, countCalls(fixture.recorder, "sunshine-start"), "开关关闭时不应启动 Sunshine")
+
+	fixture.setRemoteControlAllowed(t, true)
+
+	waitUntil(t, "开启开关后启动 Sunshine", func() bool { return countCalls(fixture.recorder, "sunshine-start") == 1 })
+}
+
+func TestDisablingRemoteControlWithoutSessionStillStopsSunshine(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	waitUntil(t, "Sunshine 启动", func() bool { return countCalls(fixture.recorder, "sunshine-start") == 1 })
+
+	fixture.setRemoteControlAllowed(t, false)
+
+	waitUntil(t, "关闭开关后停止 Sunshine", func() bool { return countCalls(fixture.recorder, "sunshine-stop") == 1 })
+	assert.Equal(t, 0, fixture.instance.api.getCloseCount())
+}
+
+func TestLANConnectSettingPersistsAndStopsLANAPIAfterRestart(t *testing.T) {
+	first := newStreamFixture(t)
+	first.options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	first.options.IsLANForwardingEnabled = true
+	first.options.ConnectCodeSettingsPath = filepath.Join(t.TempDir(), "connect-code.json")
+	first.node.setStatus(tailnet.NodeStatus{State: tailnet.LoginStateRunning})
+	stopFirst := first.runFixture(t)
+
+	waitUntil(t, "已登录且允许时监听局域网接口", func() bool { return isListening(first.options.LANRemoteAPIAddress) })
+	waitUntil(t, "启动局域网转发", func() bool { return first.getLANStartCount() == 1 })
+
+	localClient := first.newLocalClient(t)
+	_, err := localClient.SetLANConnectAllowed(context.Background(), connect.NewRequest(&desklinkv1.SetLANConnectAllowedRequest{IsAllowed: false}))
+	require.NoError(t, err)
+
+	waitUntil(t, "关闭后停止监听局域网接口", func() bool { return !isListening(first.options.LANRemoteAPIAddress) })
+	waitUntil(t, "关闭后停止局域网转发", func() bool { return containsCall(first.recorder, "lan-forwarding-close") })
+
+	stopFirst()
+
+	second := newStreamFixture(t)
+	second.options.LANRemoteAPIAddress = first.options.LANRemoteAPIAddress
+	second.options.IsLANForwardingEnabled = true
+	second.options.ConnectCodeSettingsPath = first.options.ConnectCodeSettingsPath
+	second.node.setStatus(tailnet.NodeStatus{State: tailnet.LoginStateRunning})
+	stopSecond := second.runFixture(t)
+	defer stopSecond()
+
+	time.Sleep(quietPeriod)
+
+	info, err := second.newLocalClient(t).GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.False(t, info.Msg.GetIsLanConnectAllowed(), "重启后设置仍为不允许")
+	assert.False(t, isListening(second.options.LANRemoteAPIAddress), "重启后不应监听局域网接口")
+	assert.Equal(t, 0, second.getLANStartCount(), "重启后不应启动局域网转发")
+
+	_, err = second.newLocalClient(t).SetLANConnectAllowed(context.Background(), connect.NewRequest(&desklinkv1.SetLANConnectAllowedRequest{IsAllowed: true}))
+	require.NoError(t, err)
+
+	waitUntil(t, "重新允许后恢复监听局域网接口", func() bool { return isListening(second.options.LANRemoteAPIAddress) })
 }

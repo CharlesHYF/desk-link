@@ -1,6 +1,6 @@
 // 会话管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package session
 
@@ -525,4 +525,193 @@ func TestMarkPairingRevocableRejectsUnknownSession(t *testing.T) {
 
 	assert.False(t, manager.MarkPairingRevocable("other-id"))
 	assert.False(t, opened.IsPairingRevocable)
+}
+
+func TestEndWithReasonPassesReasonToEndHandler(t *testing.T) {
+	testCases := []struct {
+		name   string
+		reason EndReason
+	}{
+		{"控制端结束", EndReasonControllerEnded},
+		{"本机断开", EndReasonHostLocalEnded},
+		{"关闭被控", EndReasonRemoteControlDisabled},
+		{"未指定", EndReasonUnspecified},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			manager, _ := newClockedManager()
+			recorder := &endRecorder{}
+			manager.SetEndHandler(recorder.handle)
+
+			opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+			require.NoError(t, err)
+			require.NoError(t, manager.EndWithReason(opened.ID, testCase.reason))
+
+			ended := recorder.getSessions()
+
+			require.Len(t, ended, 1)
+			assert.Equal(t, testCase.reason, ended[0].EndReason)
+		})
+	}
+}
+
+func TestEndWithReasonRejectsUnknownSession(t *testing.T) {
+	manager, _ := newClockedManager()
+
+	assert.ErrorIs(t, manager.EndWithReason("missing", EndReasonHostLocalEnded), ErrSessionNotFound)
+}
+
+func TestLeaseExpiryReportsNetworkLostReason(t *testing.T) {
+	manager, clock := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	clock.Advance(31 * time.Second)
+	_, _ = manager.GetActive()
+
+	ended := recorder.getSessions()
+
+	require.Len(t, ended, 1)
+	assert.Equal(t, EndReasonNetworkLost, ended[0].EndReason)
+}
+
+func TestMarkRecordIsPassedToEndHandler(t *testing.T) {
+	manager, _ := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.True(t, manager.MarkRecord(opened.ID, "record-1"))
+	require.False(t, manager.MarkRecord("other-id", "record-2"))
+	require.NoError(t, manager.End(opened.ID))
+
+	ended := recorder.getSessions()
+
+	require.Len(t, ended, 1)
+	assert.Equal(t, "record-1", ended[0].RecordID)
+}
+
+func TestMarkRecordRejectsWhenNoSession(t *testing.T) {
+	manager, _ := newClockedManager()
+
+	assert.False(t, manager.MarkRecord("missing", "record-1"))
+}
+
+func receiveActiveState(t *testing.T, states <-chan ActiveState) ActiveState {
+	t.Helper()
+
+	select {
+	case state, isOpen := <-states:
+		require.True(t, isOpen)
+
+		return state
+	case <-time.After(time.Second):
+		t.Fatal("没有收到会话状态")
+
+		return ActiveState{}
+	}
+}
+
+func TestWatchPushesCurrentStateThenStartAndEnd(t *testing.T) {
+	manager, _ := newClockedManager()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	states := manager.Watch(ctx)
+
+	assert.False(t, receiveActiveState(t, states).HasActive)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	started := receiveActiveState(t, states)
+
+	assert.True(t, started.HasActive)
+	assert.Equal(t, opened.ID, started.Session.ID)
+
+	require.NoError(t, manager.End(opened.ID))
+	assert.False(t, receiveActiveState(t, states).HasActive)
+}
+
+func TestWatchPushesCurrentSessionFirst(t *testing.T) {
+	manager, _ := newClockedManager()
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	first := receiveActiveState(t, manager.Watch(ctx))
+
+	assert.True(t, first.HasActive)
+	assert.Equal(t, opened.ID, first.Session.ID)
+}
+
+func TestWatchPushesReplacementAndExpiry(t *testing.T) {
+	manager, clock := newClockedManager()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	states := manager.Watch(ctx)
+	receiveActiveState(t, states)
+
+	first, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	assert.Equal(t, first.ID, receiveActiveState(t, states).Session.ID)
+
+	second, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	assert.Equal(t, second.ID, receiveActiveState(t, states).Session.ID, "同设备替换应推送新会话")
+
+	clock.Advance(31 * time.Second)
+	_, _ = manager.GetActive()
+
+	assert.False(t, receiveActiveState(t, states).HasActive, "租约过期应推送无会话")
+}
+
+func TestWatchClosesChannelWhenContextIsCancelled(t *testing.T) {
+	manager, _ := newClockedManager()
+	ctx, cancel := context.WithCancel(context.Background())
+	states := manager.Watch(ctx)
+	receiveActiveState(t, states)
+
+	cancel()
+
+	select {
+	case _, isOpen := <-states:
+		assert.False(t, isOpen)
+	case <-time.After(time.Second):
+		t.Fatal("取消后通道应关闭")
+	}
+}
+
+func TestWatchKeepsLatestStateWhenSubscriberIsSlow(t *testing.T) {
+	manager, _ := newClockedManager()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	states := manager.Watch(ctx)
+
+	var lastOpened Session
+
+	for round := 0; round < activeSubscriberBuffer*3; round++ {
+		opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+		require.NoError(t, err)
+
+		lastOpened = opened
+	}
+
+	var lastReceived ActiveState
+
+	for len(states) > 0 {
+		lastReceived = <-states
+	}
+
+	assert.True(t, lastReceived.HasActive)
+	assert.Equal(t, lastOpened.ID, lastReceived.Session.ID)
 }

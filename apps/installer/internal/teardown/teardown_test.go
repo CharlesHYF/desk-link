@@ -1,6 +1,6 @@
 // 卸载引擎主流程、数据保留、组件隔离、前置校验与会话探测的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package teardown
 
@@ -83,6 +83,8 @@ func newFixture(t *testing.T) *fixture {
 	}
 
 	fake.SeedUninstallEntry(winsys.UninstallEntry{KeyName: layout.UninstallKeyName, DisplayName: "DeskLink"})
+	fake.SeedUserRunValue("current", desktopRunValueName, `"C:\Users\a\DeskLink.exe" --background`)
+	fake.SeedUserRunValue("S-1-5-21-1-2-3-1001", desktopRunValueName, `"C:\Users\b\DeskLink.exe" --background`)
 	fake.SeedShortcut(winsys.Shortcut{Path: installLayout.StartMenuShortcut()})
 	fake.SeedShortcut(winsys.Shortcut{Path: installLayout.UninstallShortcut()})
 	fake.SeedShortcut(winsys.Shortcut{Path: installLayout.DesktopShortcut()})
@@ -173,6 +175,13 @@ func TestRunRemovesEverythingWhenNotKeepingData(t *testing.T) {
 	assert.Empty(t, env.fake.ShortcutPaths())
 	_, hasEntry := env.fake.UninstallEntry(layout.UninstallKeyName)
 	assert.False(t, hasEntry)
+
+	_, hasCurrentRun := env.fake.UserRunValue("current", desktopRunValueName)
+	assert.False(t, hasCurrentRun)
+
+	_, hasOtherUserRun := env.fake.UserRunValue("S-1-5-21-1-2-3-1001", desktopRunValueName)
+	assert.False(t, hasOtherUserRun)
+
 	assert.Empty(t, env.fake.RunningProcesses())
 
 	assert.False(t, pathExists(env.layout.InstallDir()))
@@ -213,6 +222,7 @@ func TestRunCallsSystemInDocumentedOrder(t *testing.T) {
 		winsysfake.MethodShortcutDelete + " " + env.layout.UninstallShortcut(),
 		winsysfake.MethodShortcutDelete + " " + env.layout.DesktopShortcut(),
 		winsysfake.MethodRegistryDelete + " " + layout.UninstallKeyName,
+		winsysfake.MethodRegistryDeleteRun + " " + desktopRunValueName,
 		winsysfake.MethodInfoUserAppDataDirs,
 	}
 
@@ -352,6 +362,22 @@ func TestRunWithCancelledContextRecordsLeftoversWithoutDeleting(t *testing.T) {
 	}
 }
 
+func TestRunWithCancelledContextRemoveDataLeftoverMentionsBothUserDirs(t *testing.T) {
+	env := newFixture(t)
+	userLocalDir := seedUserLocalDir(t, env)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	report, err := Run(ctx, env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	leftover := findLeftover(t, report.Leftovers, "数据目录 "+env.layout.DataDir())
+	assert.Contains(t, leftover.ManualAction, `%APPDATA%\DeskLink`)
+	assert.Contains(t, leftover.ManualAction, `%LOCALAPPDATA%\DeskLink`)
+	assert.True(t, pathExists(userLocalDir))
+}
+
 func TestCheckActiveSession(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -373,4 +399,66 @@ func TestCheckActiveSession(t *testing.T) {
 			assert.Equal(t, testCase.expected, hasSession)
 		})
 	}
+}
+
+func TestRunSucceedsWhenDesktopRunValueDoesNotExist(t *testing.T) {
+	env := newFixture(t)
+	require.NoError(t, env.fake.System().Registry.DeleteUserRunValue(desktopRunValueName))
+
+	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+}
+
+func TestRunReportsDesktopRunValueLeftoverWhenDeleteFails(t *testing.T) {
+	env := newFixture(t)
+	env.fake.SetError(winsysfake.MethodRegistryDeleteRun, "", errors.New("注册表拒绝访问"))
+
+	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	leftover := findLeftover(t, report.Leftovers, "登录项 DeskLink")
+	assert.Contains(t, leftover.ManualAction, winsys.UserRunRegistryPath)
+
+	_, hasEntry := env.fake.UninstallEntry(layout.UninstallKeyName)
+	assert.False(t, hasEntry)
+}
+
+// seedUserLocalDir 在 fixture 的用户目录旁创建含桌面端日志的 Local\DeskLink 并登记到 fake。
+func seedUserLocalDir(t *testing.T, env *fixture) string {
+	t.Helper()
+
+	userLocalDir := filepath.Join(filepath.Dir(filepath.Dir(env.userDataDir)), "Local", "DeskLink")
+	writeTestFile(t, filepath.Join(userLocalDir, "logs", "desklink.log"), "log")
+	env.fake.SetUserAppDataDirs([]string{env.userDataDir, userLocalDir})
+
+	return userLocalDir
+}
+
+func TestRunRemovesUserLocalAppDataWhenNotKeepingData(t *testing.T) {
+	env := newFixture(t)
+	userLocalDir := seedUserLocalDir(t, env)
+
+	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+	assert.Empty(t, report.KeptDataDirs)
+	assert.False(t, pathExists(env.userDataDir))
+	assert.False(t, pathExists(userLocalDir))
+	assert.False(t, pathExists(env.layout.DataDir()))
+}
+
+func TestRunKeepsUserLocalAppDataWhenKeepingData(t *testing.T) {
+	env := newFixture(t)
+	userLocalDir := seedUserLocalDir(t, env)
+
+	report, err := Run(context.Background(), env.options(true), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+	assert.ElementsMatch(t, []string{env.layout.DataDir(), env.userDataDir, userLocalDir}, report.KeptDataDirs)
+	assert.True(t, pathExists(env.userDataDir))
+	assert.True(t, pathExists(filepath.Join(userLocalDir, "logs", "desklink.log")))
 }

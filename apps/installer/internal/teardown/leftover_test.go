@@ -269,7 +269,10 @@ func TestRunReportsLeftoverWhenUserAppDataListFails(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, report.Leftovers, 1)
+	assert.Contains(t, report.Leftovers[0].Item, `%APPDATA%\DeskLink`)
+	assert.Contains(t, report.Leftovers[0].Item, `%LOCALAPPDATA%\DeskLink`)
 	assert.Contains(t, report.Leftovers[0].ManualAction, `%APPDATA%\DeskLink`)
+	assert.Contains(t, report.Leftovers[0].ManualAction, `%LOCALAPPDATA%\DeskLink`)
 	assert.False(t, pathExists(env.layout.DataDir()))
 	assert.True(t, pathExists(env.userDataDir))
 }
@@ -335,4 +338,15 @@ func TestRunKeepDataWithUserAppDataListFailureDoesNotAskToDeleteData(t *testing.
 
 	states, _ := finalStates(*events)
 	assert.Equal(t, progress.StateSkipped, states[progress.StepRemoveData])
+
+	var keepMessage string
+
+	for _, event := range *events {
+		if event.StepID == progress.StepRemoveData && event.State == progress.StateSkipped {
+			keepMessage = event.Message
+		}
+	}
+
+	assert.Contains(t, keepMessage, `%APPDATA%\DeskLink`)
+	assert.Contains(t, keepMessage, `%LOCALAPPDATA%\DeskLink`)
 }

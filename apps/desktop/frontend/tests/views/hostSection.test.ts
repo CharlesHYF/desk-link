@@ -1,27 +1,68 @@
 /**
- * 设置页被控设置区的单元测试：允许被控开关调用后台、成功提示与失败回滚
+ * 设置页被控设置区的单元测试：允许被控开关与权限引导、固定密码、确认、接收目录与局域网连接
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChUI, toast } from "@/components";
-import { deskStatus, prototypeState } from "@/store";
+import { closePermissionGuide, deskStatus, permissionGuideState, prototypeState, settingsState, setupState } from "@/store";
 import HostSection from "@/views/Settings/components/HostSection/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
+import type { PermissionStatusRespVO, SettingsRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	setRemoteControlAllowed: vi.fn(),
+	getPermissionStatus: vi.fn(),
+	getSettings: vi.fn(),
+	saveSettings: vi.fn(),
+	chooseFileReceiveDir: vi.fn(),
+	getConnectCodeInfo: vi.fn(),
+	setFixedPassword: vi.fn(),
+	clearFixedPassword: vi.fn(),
+	setConfirmRequired: vi.fn(),
+	setLanConnectAllowed: vi.fn(),
 }));
 
 vi.mock("@/services", () => ({
 	deskDataSource: {
 		setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
 	},
+	deskSetupSource: {
+		getPermissionStatus: fakeSource.getPermissionStatus,
+	},
+	settingsDataSource: {
+		getSettings: fakeSource.getSettings,
+		saveSettings: fakeSource.saveSettings,
+		chooseFileReceiveDir: fakeSource.chooseFileReceiveDir,
+	},
+	connectCodeDataSource: {
+		getConnectCodeInfo: fakeSource.getConnectCodeInfo,
+		setFixedPassword: fakeSource.setFixedPassword,
+		clearFixedPassword: fakeSource.clearFixedPassword,
+		setConfirmRequired: fakeSource.setConfirmRequired,
+	},
+	connectionRecordDataSource: {
+		setLanConnectAllowed: fakeSource.setLanConnectAllowed,
+	},
 	installerDataSource: {},
 }));
+
+const STORED_SETTINGS: SettingsRespVO = {
+	isOpenWindowAtLogin: false,
+	isCloseToTray: true,
+	language: "zh-CN",
+	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
+};
+
+const READY_STATUS: PermissionStatusRespVO = {
+	screenRecording: "not-required",
+	accessibility: "not-required",
+	isReauthRequired: false,
+	settingsEntryName: "DeskLink",
+};
 
 const SWITCH_SELECTOR = "[data-testid=\"host-allow-remote\"]";
 
@@ -50,11 +91,36 @@ function mountSection(): VueWrapper {
 
 beforeEach(() => {
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
+	fakeSource.getPermissionStatus.mockReset().mockResolvedValue(READY_STATUS);
+	fakeSource.getSettings.mockReset().mockResolvedValue(STORED_SETTINGS);
+	fakeSource.saveSettings.mockReset().mockImplementation(async (request: SettingsRespVO) => request);
+	fakeSource.chooseFileReceiveDir.mockReset().mockResolvedValue("");
+	fakeSource.getConnectCodeInfo.mockReset().mockResolvedValue({
+		temporaryCode: "123456",
+		hasFixedPassword: false,
+		isConfirmRequired: true,
+		isSuspended: false,
+		lanIps: [],
+		certificateFingerprint: "",
+		isLanConnectAllowed: true,
+	});
+	fakeSource.setFixedPassword.mockReset().mockResolvedValue(undefined);
+	fakeSource.clearFixedPassword.mockReset().mockResolvedValue(undefined);
+	fakeSource.setConfirmRequired.mockReset().mockResolvedValue(undefined);
+	fakeSource.setLanConnectAllowed.mockReset().mockResolvedValue(undefined);
+	setupState.permissionStatus = READY_STATUS;
+	settingsState.settings = {
+		...STORED_SETTINGS,
+	};
 	prototypeState.isAllowRemote = true;
+	prototypeState.hasFixedPassword = false;
+	prototypeState.isConfirmRequired = true;
 	deskStatus.isRemoteControlAllowed = true;
+	deskStatus.isLanConnectAllowed = true;
 });
 
 afterEach(() => {
+	closePermissionGuide();
 	wrapper?.unmount();
 	wrapper = null;
 	document.body.innerHTML = "";
@@ -138,5 +204,183 @@ describe("设置页被控开关", () => {
 		await flushPromises();
 
 		expect(expandArea.classes()).not.toContain("is-open");
+	});
+});
+
+describe("设置页被控开关与权限引导", () => {
+	it("缺少权限时打开开关不调用后台，开关保持关闭并打开引导", async () => {
+		const successSpy = vi.spyOn(toast, "success");
+
+		prototypeState.isAllowRemote = false;
+		deskStatus.isRemoteControlAllowed = false;
+		fakeSource.getPermissionStatus.mockResolvedValue({
+			...READY_STATUS,
+			screenRecording: "missing",
+			accessibility: "missing",
+		});
+
+		const section = mountSection();
+
+		await section.find(SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setRemoteControlAllowed).not.toHaveBeenCalled();
+		expect(successSpy).not.toHaveBeenCalledWith("已允许本机被远程控制");
+		expect(permissionGuideState.isOpen).toBe(true);
+		expect(permissionGuideState.pendingAllow).toBe(true);
+		expect(section.find(SWITCH_SELECTOR).attributes("aria-checked")).toBe("false");
+	});
+});
+
+describe("设置页被控其他设置项", () => {
+	it("读取设置后显示文件接收目录，点更改经目录选择框保存新目录", async () => {
+		fakeSource.chooseFileReceiveDir.mockResolvedValue("/Users/demo/Documents/接收");
+
+		const section = mountSection();
+
+		await flushPromises();
+
+		expect(section.find("[data-testid=\"file-receive-dir\"]").text()).toBe(STORED_SETTINGS.fileReceiveDir);
+
+		await section.find("[data-action=\"choose-receive-dir\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.saveSettings).toHaveBeenCalledWith({
+			...STORED_SETTINGS,
+			fileReceiveDir: "/Users/demo/Documents/接收",
+		});
+		expect(section.find("[data-testid=\"file-receive-dir\"]").text()).toBe("/Users/demo/Documents/接收");
+	});
+
+	it("用户取消目录选择时不保存", async () => {
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-action=\"choose-receive-dir\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.saveSettings).not.toHaveBeenCalled();
+	});
+
+	it("被控分区不提供防窥开关，页面不出现防窥字样", async () => {
+		const section = mountSection();
+
+		await flushPromises();
+
+		expect(section.find("[data-testid=\"host-privacy-auto-on\"]").exists()).toBe(false);
+		expect(section.text()).not.toContain("防窥");
+	});
+
+	it("局域网连接码开关调用 setLanConnectAllowed", async () => {
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-testid=\"lan-connect-allowed\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setLanConnectAllowed).toHaveBeenCalledWith(false);
+		expect(deskStatus.isLanConnectAllowed).toBe(false);
+	});
+
+	it("局域网开关保存失败时回滚并提示失败原因", async () => {
+		const errorSpy = vi.spyOn(toast, "error");
+
+		fakeSource.setLanConnectAllowed.mockRejectedValue(new Error("本机服务未启动"));
+
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-testid=\"lan-connect-allowed\"]").trigger("click");
+		await flushPromises();
+
+		expect(errorSpy).toHaveBeenCalledWith("本机服务未启动");
+		expect(deskStatus.isLanConnectAllowed).toBe(true);
+	});
+
+	it("读取连接码状态后局域网开关与后台一致", async () => {
+		fakeSource.getConnectCodeInfo.mockResolvedValue({
+			temporaryCode: "123456",
+			hasFixedPassword: false,
+			isConfirmRequired: true,
+			isSuspended: false,
+			lanIps: [],
+			certificateFingerprint: "",
+			isLanConnectAllowed: false,
+		});
+
+		const section = mountSection();
+
+		await flushPromises();
+
+		expect(section.find("[data-testid=\"lan-connect-allowed\"]").attributes("aria-checked")).toBe("false");
+	});
+
+	it("临时码确认开关调用 setConfirmRequired", async () => {
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-testid=\"confirm-required\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setConfirmRequired).toHaveBeenCalledWith(false);
+	});
+
+	it("固定密码清除按钮只在已设置时出现并调用清除", async () => {
+		const successSpy = vi.spyOn(toast, "success");
+		const section = mountSection();
+
+		await flushPromises();
+
+		expect(section.find("[data-action=\"clear-password\"]").exists()).toBe(false);
+
+		prototypeState.hasFixedPassword = true;
+		await flushPromises();
+		await section.find("[data-action=\"clear-password\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.clearFixedPassword).toHaveBeenCalledTimes(1);
+		expect(successSpy).toHaveBeenCalledWith("固定密码已清除");
+		expect(prototypeState.hasFixedPassword).toBe(false);
+	});
+
+	it("设置固定密码校验强度与两次输入一致，通过后保存", async () => {
+		const successSpy = vi.spyOn(toast, "success");
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-action=\"set-password\"]").trigger("click");
+		await flushPromises();
+
+		const inputs = document.body.querySelectorAll<HTMLInputElement>(".ch-modal input");
+
+		expect(inputs).toHaveLength(2);
+
+		inputs[0].value = "weak";
+		inputs[0].dispatchEvent(new Event("input"));
+		inputs[1].value = "weak";
+		inputs[1].dispatchEvent(new Event("input"));
+		document.body.querySelector<HTMLButtonElement>("[data-action=\"save-password\"]")?.click();
+		await flushPromises();
+
+		expect(fakeSource.setFixedPassword).not.toHaveBeenCalled();
+		expect(document.body.textContent).toContain("8 到 64 位，需同时包含字母和数字");
+
+		inputs[0].value = "Passw0rdOK";
+		inputs[0].dispatchEvent(new Event("input"));
+		inputs[1].value = "Passw0rdOK";
+		inputs[1].dispatchEvent(new Event("input"));
+		document.body.querySelector<HTMLButtonElement>("[data-action=\"save-password\"]")?.click();
+		await flushPromises();
+
+		expect(fakeSource.setFixedPassword).toHaveBeenCalledWith("Passw0rdOK");
+		expect(successSpy).toHaveBeenCalledWith("固定密码已保存");
+		expect(prototypeState.hasFixedPassword).toBe(true);
+	});
+
+	it("原有连接记录卡片已移出设置页", () => {
+		const section = mountSection();
+
+		expect(section.text()).not.toContain("连接记录");
+		expect(section.find("[data-action=\"clear-records\"]").exists()).toBe(false);
 	});
 });

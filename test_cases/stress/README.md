@@ -1,17 +1,14 @@
 # 压测说明
-> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService、FileService 上传）与本地接口（LocalService）。其余应用与模块没有对外接口，不适用压测。
-> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService）与本地接口（LocalService、ConnectionService.GetPeerHostInfo）。其余应用与模块没有对外接口，不适用压测。
+> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService、FileService 上传）与本地接口（LocalService 含连接记录、局域网连接开关与诊断导出，ConnectionService.GetPeerHostInfo）。其余应用与模块没有对外接口，不适用压测。
 
 ## 脚本与运行
 | 文件 | 说明 |
 | --- | --- |
-| `remote_api.js` | k6 脚本，四个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
+| `remote_api.js` | k6 脚本，十三个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
 | `file_upload.js` | k6 脚本，经 gRPC 协议明文 HTTP/2 调用 FileService 的 PrepareUpload 与 Upload，两个并行场景，阈值写在脚本里 |
-| `remote_api.js` | k6 脚本，五个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
-| `remote_api.js` | k6 脚本，八个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
 | `run.sh` | 编译并启动压测服务（`apps/host-service/internal/daemon/stress_server_test.go`，走真实的 `startAPIServers` 接线），读取发现文件后运行 k6，结束清理 |
 
-运行：`bash test_cases/stress/run.sh [remote_api|file_upload|all]`，默认 all，需要本机安装 k6。压测服务把 tailnet 接口监听在 `127.0.0.1:47980`，本地接口监听随机端口并写发现文件。
+运行：`bash test_cases/stress/run.sh [remote_api|file_upload|all]`，默认 all，需要本机安装 k6。压测服务在设置了 `DESKLINK_STRESS_DIR` 时让连接记录落盘，并在其 `logs` 子目录写入固定大小的测试日志，供 ExportDiagnostics 场景导出。压测服务把 tailnet 接口监听在 `127.0.0.1:47980`，本地接口监听随机端口并写发现文件。
 
 ## 场景与阈值
 | 场景 | 负载 | 阈值 |
@@ -25,9 +22,13 @@
 | connect_code_refresh | 本地接口 RefreshConnectCode（写操作），恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
 | fixed_password_cycle | 本地接口 SetFixedPassword 加 ClearFixedPassword（含 argon2id 哈希），恒定 2 次循环每秒 | p95 < 500 ms，失败率 < 1% |
 | code_wrong_attempts | tailnet 接口 RequestSession 用错误临时码，恒定 20 请求每秒，期望 401 或 429 | p95 < 50 ms |
-| 全局 | 全部检查项 | 通过率 > 99% |
+| records_list | 本地接口 ListConnectionRecords，恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
+| records_clear | 本地接口 ClearConnectionRecords（写操作，整文件原子替换），恒定 10 请求每秒 | p95 < 100 ms，失败率 < 1% |
+| lan_connect_toggle | 本地接口 SetLANConnectAllowed 每轮先关闭再开启（写操作），恒定 10 轮每秒 | p95 < 100 ms，失败率 < 1% |
+| diagnostics_export | 本地接口 ExportDiagnostics，固定 2 个约 1 MiB 的测试日志，恒定 2 请求每秒，校验文件名格式与 zip 文件头 | p95 < 1500 ms，失败率 < 1% |
 | file_upload.upload | 4 个虚拟用户各上传 25 个 4 MiB 文件（先 PrepareUpload 再 Upload，共享一个会话） | PrepareUpload p95 < 100 ms，单文件上传 p95 < 3000 ms，单流吞吐 p5 > 2 MiB/s，失败率 < 1% |
 | file_upload.heartbeat | 1 个虚拟用户每 5 秒 Heartbeat 保持会话租约 | 检查项通过率 > 99% |
+| 全局 | 全部检查项 | 通过率 > 99% |
 
 报告见 `report.md`。
 

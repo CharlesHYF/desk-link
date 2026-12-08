@@ -20,7 +20,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -621,4 +623,125 @@ func countOccurrences(items []string, expected string) int {
 	}
 
 	return total
+}
+
+// listRecords 返回连接服务写入的全部连接记录，按开始时间倒序。
+func (testHarness *harness) listRecords() []records.Record {
+	return testHarness.records.List(records.Filter{}, 0)
+}
+
+func TestConnectDeviceSuccessRecordsControlRecordAndEndConnectionFinishesIt(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.links.links = []tailnet.PeerLink{{Address: testPeerAddress, LinkInfo: tailnet.LinkInfo{Kind: tailnet.LinkKindRelay, RegionName: "东京"}}}
+
+	testHarness.mustConnect(t)
+
+	inProgress := testHarness.listRecords()
+
+	require.Len(t, inProgress, 1)
+	require.True(t, inProgress[0].IsInProgress)
+	require.Equal(t, desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROL, inProgress[0].Direction)
+	require.Equal(t, testPeerName, inProgress[0].PeerName)
+	require.Equal(t, desklinkv1.ConnectionMethod_CONNECTION_METHOD_SAME_ACCOUNT, inProgress[0].Method)
+	require.Equal(t, desklinkv1.ConnectionLink_CONNECTION_LINK_RELAY, inProgress[0].Link)
+	require.Equal(t, "东京", inProgress[0].RegionName)
+	require.Equal(t, desklinkv1.ConnectionResult_CONNECTION_RESULT_SUCCESS, inProgress[0].Result)
+
+	testHarness.clock.advance(90 * time.Second)
+
+	require.NoError(t, testHarness.endConnection(testDeviceID))
+
+	finished := testHarness.listRecords()
+
+	require.Len(t, finished, 1)
+	require.False(t, finished[0].IsInProgress)
+	require.Equal(t, int64(90000), finished[0].DurationMs)
+	require.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_CONTROLLER_ENDED, finished[0].EndReason)
+}
+
+func TestConnectDeviceFailureRecordsControlRecordWithMappedResult(t *testing.T) {
+	testCases := []struct {
+		name        string
+		requestErr  error
+		peerOffline bool
+		wantResult  desklinkv1.ConnectionResult
+	}{
+		{"对端不在线", nil, true, desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+		{"被控开关关闭", connect.NewError(connect.CodeFailedPrecondition, errors.New("off")), false, desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+		{"账号不一致", connect.NewError(connect.CodePermissionDenied, errors.New("mismatch")), false, desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED},
+		{"对端忙", connect.NewError(connect.CodeAborted, errors.New("busy")), false, desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			testHarness := newHarness(t)
+
+			if testCase.peerOffline {
+				testHarness.peers.findError = errors.New("not found")
+			}
+
+			if testCase.requestErr != nil {
+				testHarness.remote.setRequestFunc(func(_ context.Context) error { return testCase.requestErr })
+			}
+
+			_, err := testHarness.connectDevice(testDeviceID)
+			require.Error(t, err)
+
+			recorded := testHarness.listRecords()
+
+			require.Len(t, recorded, 1)
+			require.Equal(t, desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROL, recorded[0].Direction)
+			require.Equal(t, testCase.wantResult, recorded[0].Result)
+			require.False(t, recorded[0].IsInProgress)
+			require.Zero(t, recorded[0].DurationMs)
+		})
+	}
+}
+
+func TestConnectDeviceInvalidArgumentIsNotRecorded(t *testing.T) {
+	testHarness := newHarness(t)
+
+	_, err := testHarness.connectDevice("  ")
+
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	require.Empty(t, testHarness.listRecords())
+}
+
+func TestCloseFinishesInProgressRecordAsControllerEnded(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.mustConnect(t)
+	testHarness.clock.advance(time.Second)
+
+	testHarness.service.Close(context.Background())
+
+	recorded := testHarness.listRecords()
+
+	require.Len(t, recorded, 1)
+	require.False(t, recorded[0].IsInProgress)
+	require.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_CONTROLLER_ENDED, recorded[0].EndReason)
+}
+
+func TestConvertConnectResultMapsEveryFailureReason(t *testing.T) {
+	testCases := []struct {
+		name       string
+		err        error
+		wantResult desklinkv1.ConnectionResult
+	}{
+		{"账号不一致", newConnectFailureError(connect.CodePermissionDenied, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED},
+		{"配对超时", newConnectFailureError(connect.CodeDeadlineExceeded, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT},
+		{"凭据错误", newConnectFailureError(connect.CodeUnauthenticated, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_WRONG_PASSWORD},
+		{"凭据被锁定", newConnectFailureError(connect.CodeResourceExhausted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_LOCKED},
+		{"本机拒绝", newConnectFailureError(connect.CodePermissionDenied, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED},
+		{"确认超时", newConnectFailureError(connect.CodeDeadlineExceeded, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT},
+		{"对端忙", newConnectFailureError(connect.CodeAborted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, "x", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+		{"证书未核对", newConnectFailureError(connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED, "", errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+		{"没有详情", connect.NewError(connect.CodeInternal, errors.New("x")), desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+		{"非 connect 错误", errors.New("plain"), desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			require.Equal(t, testCase.wantResult, convertConnectResult(testCase.err))
+		})
+	}
 }

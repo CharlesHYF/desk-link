@@ -1,7 +1,7 @@
 /**
  * 界面数据读取、本机状态同步、设备刷新、登录、连接、剪贴板同步与文件传输事件的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
 import {
 	cancelConnect,
 	cancelTransfer,
+	clearConnectionRecords,
 	connectDevice,
 	deskClipboard,
 	deskData,
@@ -17,18 +18,24 @@ import {
 	deskTransferNotice,
 	endActiveSession,
 	endConnection,
+	exportDiagnostics,
 	getReceiveDirectory,
+	loadConnectionRecords,
 	loadDeskData,
+	loadRecentConnectionRecords,
 	logout,
 	pickFilesToSend,
 	pickReceiveDirectory,
 	prototypeState,
+	recordsState,
 	refreshDevices,
 	reopenLoginPage,
 	retryConnect,
+	saveLanConnectAllowed,
 	sendFiles,
 	setClipboardSyncEnabled,
 	setRemoteControlAllowed,
+	startActiveSessionWatch,
 	startDevicePolling,
 	startLocalStatusPolling,
 	startLogin,
@@ -36,7 +43,7 @@ import {
 	stopLocalStatusPolling,
 } from "@/store";
 
-import type { LocalStatusRespVO, PeerLinkRespVO } from "@/types";
+import type { ConnectionRecordRespVO, LocalStatusRespVO, PeerLinkRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	handlers: {} as Record<string, (payload: unknown) => void>,
@@ -51,6 +58,10 @@ const fakeSource = vi.hoisted(() => ({
 	cancelConnect: vi.fn(),
 	endConnection: vi.fn(),
 	endActiveSession: vi.fn(),
+	exportDiagnostics: vi.fn(),
+	listConnectionRecords: vi.fn(),
+	clearConnectionRecords: vi.fn(),
+	setLanConnectAllowed: vi.fn(),
 	getClipboardState: vi.fn(),
 	setClipboardSyncEnabled: vi.fn(),
 	pickFilesToSend: vi.fn(),
@@ -90,6 +101,7 @@ vi.mock("@/services", async () => {
 			cancelConnect: fakeSource.cancelConnect,
 			endConnection: fakeSource.endConnection,
 			endActiveSession: fakeSource.endActiveSession,
+			exportDiagnostics: fakeSource.exportDiagnostics,
 			getClipboardState: fakeSource.getClipboardState,
 			setClipboardSyncEnabled: fakeSource.setClipboardSyncEnabled,
 			pickFilesToSend: fakeSource.pickFilesToSend,
@@ -108,6 +120,12 @@ vi.mock("@/services", async () => {
 			onConnectProgress: subscribe("connectProgress"),
 			onConnectFinished: subscribe("connectFinished"),
 			onSessionEnded: subscribe("sessionEnded"),
+			onActiveSession: subscribe("activeSession"),
+		},
+		connectionRecordDataSource: {
+			listConnectionRecords: fakeSource.listConnectionRecords,
+			clearConnectionRecords: fakeSource.clearConnectionRecords,
+			setLanConnectAllowed: fakeSource.setLanConnectAllowed,
 		},
 		connectCodeDataSource: mockModule.mockConnectCodeDataSource,
 		installerDataSource: {},
@@ -170,6 +188,10 @@ beforeEach(async () => {
 	fakeSource.cancelConnect.mockReset().mockResolvedValue(undefined);
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
 	fakeSource.endActiveSession.mockReset().mockResolvedValue(undefined);
+	fakeSource.exportDiagnostics.mockReset().mockResolvedValue({ filePath: "", isCancelled: true });
+	fakeSource.listConnectionRecords.mockReset().mockResolvedValue([]);
+	fakeSource.clearConnectionRecords.mockReset().mockResolvedValue(undefined);
+	fakeSource.setLanConnectAllowed.mockReset().mockResolvedValue(undefined);
 	fakeSource.getClipboardState.mockReset().mockResolvedValue({
 		isEnabled: true,
 		isSessionActive: false,
@@ -245,7 +267,6 @@ describe("loadDeskData", () => {
 		expect(deskData.localMachine.name).toBe("Real-Mac");
 		expect(deskData.localMachine.tailnetIp).toBe("100.64.0.9");
 		expect(deskData.localMachine.connectCode).not.toBe("");
-		expect(deskData.connectionRecords.length).toBeGreaterThan(0);
 		expect(deskData.releaseNotes.length).toBeGreaterThan(0);
 	});
 
@@ -983,6 +1004,189 @@ describe("连接", () => {
 
 		expect(deskStatus.sessionEnded.nonce).toBe(nonceBefore + 2);
 		expect(deskStatus.sessionEnded.message).toBe("");
+	});
+});
+
+/**
+ * 组装测试用连接记录
+ */
+function buildRecord(overrides: Partial<ConnectionRecordRespVO>): ConnectionRecordRespVO {
+	return {
+		recordId: "rec-1",
+		startedAt: 1796692320000,
+		direction: "control",
+		peerName: "192.168.1.8",
+		method: "temporary-code",
+		linkKind: "lan",
+		regionName: "",
+		durationMs: 60000,
+		isInProgress: false,
+		result: "success",
+		endReason: "controller-ended",
+		...overrides,
+	};
+}
+
+describe("被控会话事件", () => {
+	it("startActiveSessionWatch 订阅后事件写入控制端名称，取消订阅生效", () => {
+		const unsubscribe = startActiveSessionWatch();
+
+		emit("activeSession", {
+			hasActiveSession: true,
+			clientName: "Lin 的笔记本",
+			sessionId: "s-1",
+		});
+
+		expect(deskStatus.hasActiveSession).toBe(true);
+		expect(deskStatus.activeClientName).toBe("Lin 的笔记本");
+		expect(prototypeState.isBeingControlled).toBe(true);
+		expect(prototypeState.controllerName).toBe("Lin 的笔记本");
+
+		emit("activeSession", {
+			hasActiveSession: false,
+			clientName: "",
+			sessionId: "",
+		});
+
+		expect(deskStatus.hasActiveSession).toBe(false);
+		expect(prototypeState.isBeingControlled).toBe(false);
+
+		unsubscribe();
+
+		expect(fakeSource.unsubscribes[fakeSource.unsubscribes.length - 1]).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("连接记录", () => {
+	it("loadConnectionRecords 以筛选条件读取并写入列表", async () => {
+		fakeSource.listConnectionRecords.mockResolvedValue([buildRecord({})]);
+
+		await loadConnectionRecords({
+			direction: "control",
+			result: "success",
+		});
+
+		expect(fakeSource.listConnectionRecords).toHaveBeenCalledWith({
+			direction: "control",
+			result: "success",
+		});
+		expect(recordsState.records).toHaveLength(1);
+		expect(recordsState.isLoading).toBe(false);
+		expect(recordsState.errorMessage).toBe("");
+	});
+
+	it("读取失败时保留原列表并记录原因", async () => {
+		fakeSource.listConnectionRecords.mockResolvedValueOnce([buildRecord({})]);
+		await loadConnectionRecords({ direction: "all", result: "all" });
+		fakeSource.listConnectionRecords.mockRejectedValueOnce(new Error("本机服务未启动"));
+
+		await loadConnectionRecords({ direction: "all", result: "all" });
+
+		expect(recordsState.records).toHaveLength(1);
+		expect(recordsState.errorMessage).toBe("本机服务未启动");
+		expect(recordsState.isLoading).toBe(false);
+	});
+
+	it("较早发出的请求晚返回时被丢弃", async () => {
+		let resolveFirst: (value: ConnectionRecordRespVO[]) => void = () => undefined;
+
+		fakeSource.listConnectionRecords.mockImplementationOnce(() => new Promise<ConnectionRecordRespVO[]>((resolve) => {
+			resolveFirst = resolve;
+		}));
+		fakeSource.listConnectionRecords.mockResolvedValueOnce([buildRecord({ recordId: "new" })]);
+
+		const first = loadConnectionRecords({ direction: "control", result: "all" });
+		const second = loadConnectionRecords({ direction: "controlled", result: "all" });
+
+		await second;
+		resolveFirst([buildRecord({ recordId: "old" })]);
+		await first;
+
+		expect(recordsState.records).toHaveLength(1);
+		expect(recordsState.records[0].recordId).toBe("new");
+	});
+
+	it("loadRecentConnectionRecords 只读取本机控制过且成功的记录，失败时清空", async () => {
+		fakeSource.listConnectionRecords.mockResolvedValueOnce([buildRecord({})]);
+
+		await loadRecentConnectionRecords();
+
+		expect(fakeSource.listConnectionRecords).toHaveBeenCalledWith({
+			direction: "control",
+			result: "success",
+		});
+		expect(recordsState.recentRecords).toHaveLength(1);
+
+		fakeSource.listConnectionRecords.mockRejectedValueOnce(new Error("失败"));
+		await loadRecentConnectionRecords();
+
+		expect(recordsState.recentRecords).toEqual([]);
+	});
+
+	it("clearConnectionRecords 成功后清空两个列表，失败时保留并抛出", async () => {
+		fakeSource.listConnectionRecords.mockResolvedValue([buildRecord({})]);
+		await loadConnectionRecords({ direction: "all", result: "all" });
+		await loadRecentConnectionRecords();
+
+		fakeSource.clearConnectionRecords.mockRejectedValueOnce(new Error("清空失败"));
+
+		await expect(clearConnectionRecords()).rejects.toThrow("清空失败");
+		expect(recordsState.records).toHaveLength(1);
+
+		await clearConnectionRecords();
+
+		expect(recordsState.records).toEqual([]);
+		expect(recordsState.recentRecords).toEqual([]);
+	});
+});
+
+describe("局域网连接开关与诊断导出", () => {
+	it("saveLanConnectAllowed 成功后写入状态", async () => {
+		await saveLanConnectAllowed(false);
+
+		expect(fakeSource.setLanConnectAllowed).toHaveBeenCalledWith(false);
+		expect(deskStatus.isLanConnectAllowed).toBe(false);
+	});
+
+	it("saveLanConnectAllowed 失败时回滚并抛出原错误", async () => {
+		deskStatus.isLanConnectAllowed = true;
+		fakeSource.setLanConnectAllowed.mockRejectedValue(new Error("保存失败"));
+
+		await expect(saveLanConnectAllowed(false)).rejects.toThrow("保存失败");
+		expect(deskStatus.isLanConnectAllowed).toBe(true);
+	});
+
+	it("读取连接码状态后同步局域网连接开关", async () => {
+		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
+		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo").mockResolvedValue({
+			temporaryCode: "123456",
+			hasFixedPassword: false,
+			isConfirmRequired: true,
+			isSuspended: false,
+			lanIps: [],
+			certificateFingerprint: "",
+			isLanConnectAllowed: false,
+		});
+
+		try {
+			await loadDeskData();
+
+			expect(deskStatus.isLanConnectAllowed).toBe(false);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("exportDiagnostics 转交数据源并原样返回结果", async () => {
+		fakeSource.exportDiagnostics.mockResolvedValue({
+			filePath: "/Users/demo/Desktop/desklink-diagnostics.zip",
+			isCancelled: false,
+		});
+
+		expect(await exportDiagnostics()).toEqual({
+			filePath: "/Users/demo/Desktop/desklink-diagnostics.zip",
+			isCancelled: false,
+		});
 	});
 });
 

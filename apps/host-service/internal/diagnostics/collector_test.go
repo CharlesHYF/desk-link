@@ -1,0 +1,309 @@
+// 校验诊断包的内容结构、脱敏结果、日志截取与部分失败时的降级
+// 创建日期：2026-12-08
+// 修改日期：2026-12-09
+
+package diagnostics
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
+)
+
+const (
+	testEmail         = "alice@example.com"
+	testTailnetIP     = "100.64.1.23"
+	testTemporaryCode = "654321"
+	testFixedPassword = "Passw0rdLong"
+)
+
+// fakeNode 是返回固定状态的假 tailnet 节点。
+type fakeNode struct {
+	status tailnet.NodeStatus
+	err    error
+}
+
+func (node fakeNode) GetStatus(_ context.Context) (tailnet.NodeStatus, error) {
+	return node.status, node.err
+}
+
+// fakeLinks 是返回固定对端链路的假来源。
+type fakeLinks struct {
+	links []tailnet.PeerLink
+}
+
+func (source fakeLinks) GetLinks() []tailnet.PeerLink {
+	return source.links
+}
+
+// fakePorts 是返回固定端口信息的假来源。
+type fakePorts struct {
+	info PortsInfo
+	err  error
+}
+
+func (source fakePorts) GetPortsInfo() (PortsInfo, error) {
+	return source.info, source.err
+}
+
+// fakeRecords 忽略 limit 返回全部记录，用于验证 Collector 自己限制条数。
+type fakeRecords struct {
+	items []records.Record
+}
+
+func (source fakeRecords) List(_ records.Filter, _ int) []records.Record {
+	return source.items
+}
+
+// newTestOptions 创建带假数据与写入了敏感内容的日志目录的选项。
+func newTestOptions(t *testing.T) Options {
+	t.Helper()
+
+	logDir := t.TempDir()
+	sunshineDir := t.TempDir()
+	now := time.Date(2026, 12, 8, 10, 20, 30, 0, time.Local)
+
+	logContent := fmt.Sprintf("user %s from %s connect code=%s\nfixed password=%q\nlisten 127.0.0.1:47980 device work-mac\n", testEmail, testTailnetIP, testTemporaryCode, testFixedPassword)
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, "desk-link-2026-12-08.log"), []byte(logContent), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(sunshineDir, "sunshine.log"), []byte("sunshine "+testEmail+" pin="+testTemporaryCode+"\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(sunshineDir, "sunshine.conf"), []byte("password="+testFixedPassword), 0o600))
+
+	recordItems := []records.Record{}
+
+	for index := range 60 {
+		recordItems = append(recordItems, records.Record{
+			RecordID: fmt.Sprintf("record-%d", index),
+			PeerName: "peer-" + fmt.Sprint(index),
+		})
+	}
+
+	return Options{
+		LogDir:            logDir,
+		SunshineConfigDir: sunshineDir,
+		Node: fakeNode{status: tailnet.NodeStatus{
+			State:            tailnet.LoginStateRunning,
+			AccountLoginName: testEmail,
+			TailnetName:      testEmail,
+			TailscaleIPs:     []netip.Addr{netip.MustParseAddr(testTailnetIP), netip.MustParseAddr("fd7a:115c:a1e0::1234")},
+		}},
+		Links: fakeLinks{links: []tailnet.PeerLink{{
+			Name:     "work-pc",
+			DNSName:  "work-pc.tail1234.ts.net",
+			Address:  netip.MustParseAddr("100.64.9.9"),
+			LinkInfo: tailnet.LinkInfo{Kind: tailnet.LinkKindDirect, Endpoint: "203.0.113.5:41641"},
+		}}},
+		Ports:   fakePorts{info: PortsInfo{BasePort: 47989, ActualSet: ports.PortSet{Base: 47989}, IsReusedPrevious: true}},
+		Records: fakeRecords{items: recordItems},
+		Now:     func() time.Time { return now },
+		SystemInfo: func(_ context.Context) (SystemInfo, error) {
+			return SystemInfo{Name: "TestOS", Version: "1.2"}, nil
+		},
+		SunshineVersion: func(_ context.Context) (string, error) { return "2026.914.0", nil },
+	}
+}
+
+func TestExportBuildsArchiveWithAllParts(t *testing.T) {
+	collector := NewCollector(newTestOptions(t))
+
+	archive, fileName, err := collector.Export(context.Background())
+	require.NoError(t, err)
+
+	assert.Equal(t, "desklink-diagnostics-20261208-102030.zip", fileName)
+
+	entries := readZipEntries(t, archive)
+
+	for _, name := range []string{
+		"manifest.json",
+		"ports.json",
+		"tailnet.json",
+		"connection-records.json",
+		"logs/desk-link/desk-link-2026-12-08.log",
+		"logs/sunshine/sunshine.log",
+	} {
+		assert.Contains(t, entries, name)
+	}
+
+	assert.NotContains(t, entries, "logs/sunshine/sunshine.conf")
+
+	var manifest manifestFile
+	require.NoError(t, json.Unmarshal([]byte(entries["manifest.json"]), &manifest))
+
+	assert.Equal(t, "0.0.0-dev", manifest.DeskLinkVersion)
+	assert.Equal(t, "2026.914.0", manifest.SunshineVersion)
+	assert.Equal(t, "TestOS", manifest.SystemName)
+	assert.Equal(t, "1.2", manifest.SystemVersion)
+	assert.Empty(t, manifest.Errors)
+
+	var recordItems []records.Record
+	require.NoError(t, json.Unmarshal([]byte(entries["connection-records.json"]), &recordItems))
+	assert.Len(t, recordItems, MaxRecordCount)
+
+	var portsContent map[string]any
+	require.NoError(t, json.Unmarshal([]byte(entries["ports.json"]), &portsContent))
+	assert.EqualValues(t, 47989, portsContent["base_port"])
+	assert.Equal(t, true, portsContent["is_reused_previous"])
+
+	var tailnetContent tailnetFile
+	require.NoError(t, json.Unmarshal([]byte(entries["tailnet.json"]), &tailnetContent))
+	assert.Equal(t, "a***@example.com", tailnetContent.Account)
+	assert.Equal(t, "a***@example.com", tailnetContent.TailnetName)
+	assert.Equal(t, []string{"100.64.1.x", "fd7a:115c:a1e0::x"}, tailnetContent.TailnetIPs)
+	assert.Equal(t, []tailnetPeerEntry{{Name: "work-pc", LinkKind: "direct"}}, tailnetContent.Peers)
+}
+
+func TestExportArchiveContainsNoSecrets(t *testing.T) {
+	collector := NewCollector(newTestOptions(t))
+
+	archive, _, err := collector.Export(context.Background())
+	require.NoError(t, err)
+
+	for name, content := range readZipEntries(t, archive) {
+		for _, secret := range []string{testEmail, testTailnetIP, testTemporaryCode, testFixedPassword, "100.64.9.9", "203.0.113.5"} {
+			assert.NotContains(t, content, secret, "%s 含有 %s", name, secret)
+		}
+	}
+}
+
+func TestExportKeepsDeviceNamesAndLoopbackInLogs(t *testing.T) {
+	collector := NewCollector(newTestOptions(t))
+
+	archive, _, err := collector.Export(context.Background())
+	require.NoError(t, err)
+
+	logContent := readZipEntries(t, archive)["logs/desk-link/desk-link-2026-12-08.log"]
+
+	assert.Contains(t, logContent, "127.0.0.1:47980")
+	assert.Contains(t, logContent, "work-mac")
+}
+
+func TestExportKeepsOnlyLastMaxLogBytes(t *testing.T) {
+	options := newTestOptions(t)
+	path := filepath.Join(options.LogDir, "desk-link-2026-12-07.log")
+	tailLine := strings.Repeat("c", 1023) + "\n"
+	tail := strings.Repeat(tailLine, MaxLogBytes/len(tailLine)-1)
+	head := strings.Repeat("a", MaxLogBytes) + "\n"
+
+	require.NoError(t, os.WriteFile(path, []byte(head+tail), 0o600))
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	content := readZipEntries(t, archive)["logs/desk-link/desk-link-2026-12-07.log"]
+
+	assert.LessOrEqual(t, len(content), MaxLogBytes)
+	assert.False(t, strings.Contains(content, "a"), "截断点所在的不完整行必须丢弃")
+	assert.Equal(t, tail, content)
+}
+
+func TestExportSkipsLogsOlderThanRetention(t *testing.T) {
+	options := newTestOptions(t)
+	oldPath := filepath.Join(options.LogDir, "desk-link-2026-11-20.log")
+	oldTime := time.Date(2026, 11, 20, 10, 0, 0, 0, time.Local)
+
+	require.NoError(t, os.WriteFile(oldPath, []byte("old"), 0o600))
+	require.NoError(t, os.Chtimes(oldPath, oldTime, oldTime))
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	assert.NotContains(t, readZipEntries(t, archive), "logs/desk-link/desk-link-2026-11-20.log")
+}
+
+func TestExportRecordsErrorsAndContinuesWhenPartsFail(t *testing.T) {
+	options := newTestOptions(t)
+	options.Node = fakeNode{err: errors.New("节点未启动")}
+	options.Ports = fakePorts{err: errors.New("端口读取失败")}
+	options.SunshineVersion = func(_ context.Context) (string, error) { return "", errors.New("版本读取失败") }
+	options.SystemInfo = func(_ context.Context) (SystemInfo, error) {
+		return SystemInfo{Name: "TestOS"}, errors.New("系统信息读取失败")
+	}
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	entries := readZipEntries(t, archive)
+
+	var manifest manifestFile
+	require.NoError(t, json.Unmarshal([]byte(entries["manifest.json"]), &manifest))
+
+	joined := strings.Join(manifest.Errors, "\n")
+
+	assert.Contains(t, joined, "tailnet.json")
+	assert.Contains(t, joined, "节点未启动")
+	assert.Contains(t, joined, "ports.json")
+	assert.Contains(t, joined, "端口读取失败")
+	assert.Contains(t, joined, "版本读取失败")
+	assert.Contains(t, joined, "系统信息读取失败")
+	assert.Contains(t, entries, "connection-records.json")
+	assert.Contains(t, entries, "logs/desk-link/desk-link-2026-12-08.log")
+}
+
+func TestExportRecordsErrorWhenLogDirectoryIsUnreadable(t *testing.T) {
+	options := newTestOptions(t)
+	filePath := filepath.Join(t.TempDir(), "not-a-directory")
+
+	require.NoError(t, os.WriteFile(filePath, []byte("x"), 0o600))
+
+	options.LogDir = filePath
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	var manifest manifestFile
+	require.NoError(t, json.Unmarshal([]byte(readZipEntries(t, archive)["manifest.json"]), &manifest))
+
+	assert.NotEmpty(t, manifest.Errors)
+}
+
+func TestExportWorksWithoutAnySources(t *testing.T) {
+	collector := NewCollector(Options{})
+
+	archive, fileName, err := collector.Export(context.Background())
+	require.NoError(t, err)
+
+	assert.Regexp(t, `^desklink-diagnostics-\d{8}-\d{6}\.zip$`, fileName)
+	assert.Contains(t, readZipEntries(t, archive), "manifest.json")
+}
+
+func TestExportReturnsErrorWhenContextIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, _, err := NewCollector(newTestOptions(t)).Export(ctx)
+
+	assert.ErrorIs(t, err, context.Canceled)
+}
+
+func TestExportIncludesRotatedLogBackups(t *testing.T) {
+	options := newTestOptions(t)
+
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "desk-link.log"), []byte("current "+testEmail+"\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "desk-link.log.1"), []byte("backup "+testEmail+"\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "core.log"), []byte("launchd core\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "notes.txt"), []byte("not a log\n"), 0o600))
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	entries := readZipEntries(t, archive)
+
+	assert.Contains(t, entries, "logs/desk-link/desk-link.log")
+	assert.Contains(t, entries, "logs/desk-link/desk-link.log.1")
+	assert.Contains(t, entries, "logs/desk-link/core.log")
+	assert.NotContains(t, entries, "logs/desk-link/notes.txt")
+	assert.NotContains(t, entries["logs/desk-link/desk-link.log.1"], testEmail, "轮转备份同样需要脱敏")
+}

@@ -1,11 +1,12 @@
 /**
  * 桌面真实数据源，经 Wails 运行时调用 DeskService 并订阅 desk:* 事件
  * 创建日期：2026-12-06
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { buildDeskDevice } from "@/utils/deskDevice";
 
 import type {
+	ActiveSessionRespVO,
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
@@ -15,6 +16,7 @@ import type {
 	ConnectProgressRespVO,
 	DeskDevice,
 	DeskRealSnapshot,
+	DiagnosticsExportRespVO,
 	InstallerEventHandler,
 	InstallerUnsubscribe,
 	LocalStatusRespVO,
@@ -38,6 +40,7 @@ export const DESK_EVENTS = {
 	connectProgress: "desk:connect-progress",
 	connectFinished: "desk:connect-finished",
 	sessionEnded: "desk:session-ended",
+	activeSession: "desk:active-session",
 	clipboardState: "desk:clipboard-state",
 	clipboardSynced: "desk:clipboard-synced",
 	clipboardSkipped: "desk:clipboard-skipped",
@@ -171,6 +174,10 @@ export const wailsDeskDataSource = {
 		await callService<void>("EndActiveSession");
 	},
 
+	async exportDiagnostics(): Promise<DiagnosticsExportRespVO> {
+		return await callService<DiagnosticsExportRespVO>("ExportDiagnostics");
+	},
+
 	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {
 		await callService<void>("ConnectDevice", request.deviceId, request.deviceName);
 	},
@@ -235,6 +242,10 @@ export const wailsDeskDataSource = {
 
 	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe {
 		return subscribeEvent<SessionEndedRespVO>(DESK_EVENTS.sessionEnded, handler);
+	},
+
+	onActiveSession(handler: InstallerEventHandler<ActiveSessionRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ActiveSessionRespVO>(DESK_EVENTS.activeSession, handler);
 	},
 
 	onClipboardState(handler: InstallerEventHandler<ClipboardStateRespVO>): InstallerUnsubscribe {

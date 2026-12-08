@@ -47,6 +47,10 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 
 ![被控端能力上报到控制端画质选择与 Moonlight 启动](docs/diagrams/stream-quality.png)
 
+被控端安全包含被控开关关闭、会话期间的正在被控提示条与本地断开、连接记录写入三条流程，可编辑源文件为 [docs/diagrams/host-security.drawio](docs/diagrams/host-security.drawio)，模块说明见 [docs/modules/desktop/presence.md](docs/modules/desktop/presence.md)、[docs/modules/desktop/settings.md](docs/modules/desktop/settings.md)、[docs/modules/host-service/records.md](docs/modules/host-service/records.md) 与 [docs/modules/host-service/diagnostics.md](docs/modules/host-service/diagnostics.md)：
+
+![被控端安全：开关关闭、提示条与本地断开、连接记录](docs/diagrams/host-security.png)
+
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
 当前固定的第三方版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 [docs/notes.md](docs/notes.md) 末尾。

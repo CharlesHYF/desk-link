@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -76,14 +76,33 @@ export interface DeskAccount {
 	tailnetName: string;
 }
 
-export interface ConnectionRecord {
-	id: string;
+export type ConnectionDirection = "control" | "controlled";
+
+export type ConnectionMethod = "same-account" | "temporary-code" | "fixed-password" | "unknown";
+
+export type ConnectionLinkKind = "direct" | "relay" | "lan" | "unknown";
+
+export type ConnectionResult = "success" | "wrong-password" | "rejected" | "timeout" | "peer-unavailable" | "locked";
+
+export type ConnectionEndReason = "controller-ended" | "host-local-ended" | "network-lost" | "remote-control-disabled" | "none";
+
+export interface ConnectionRecordRespVO {
+	recordId: string;
+	startedAt: number;
+	direction: ConnectionDirection;
 	peerName: string;
-	peerIp: string;
-	startedAt: string;
-	durationText: string;
-	isSuccess: boolean;
-	method: string;
+	method: ConnectionMethod;
+	linkKind: ConnectionLinkKind;
+	regionName: string;
+	durationMs: number;
+	isInProgress: boolean;
+	result: ConnectionResult;
+	endReason: ConnectionEndReason;
+}
+
+export interface ConnectionRecordFilterReqVO {
+	direction: ConnectionDirection | "all";
+	result: ConnectionResult | "all";
 }
 
 export type TransferStatus = "queued" | "running" | "done" | "failed" | "cancelled";
@@ -138,7 +157,6 @@ export interface DeskSnapshot {
 	account: DeskAccount;
 	localMachine: LocalMachine;
 	devices: DeskDevice[];
-	connectionRecords: ConnectionRecord[];
 	transfers: TransferItem[];
 	controller: ControllerCapability;
 	componentVersions: ComponentVersion[];
@@ -285,6 +303,17 @@ export interface ConnectFinishedRespVO {
 	peerCertificateFingerprint: string;
 }
 
+export interface ActiveSessionRespVO {
+	hasActiveSession: boolean;
+	clientName: string;
+	sessionId: string;
+}
+
+export interface DiagnosticsExportRespVO {
+	filePath: string;
+	isCancelled: boolean;
+}
+
 export interface SessionEndedRespVO {
 	deviceId: string;
 	errorMessage: string;
@@ -412,6 +441,7 @@ export interface DeskDataSource {
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
 	endActiveSession(): Promise<void>;
+	exportDiagnostics(): Promise<DiagnosticsExportRespVO>;
 	getClipboardState(): Promise<ClipboardStateRespVO>;
 	setClipboardSyncEnabled(isEnabled: boolean): Promise<void>;
 	pickFilesToSend(isDirectory: boolean): Promise<string[]>;
@@ -424,6 +454,7 @@ export interface DeskDataSource {
 	onConnectProgress(handler: InstallerEventHandler<ConnectProgressRespVO>): InstallerUnsubscribe;
 	onConnectFinished(handler: InstallerEventHandler<ConnectFinishedRespVO>): InstallerUnsubscribe;
 	onSessionEnded(handler: InstallerEventHandler<SessionEndedRespVO>): InstallerUnsubscribe;
+	onActiveSession(handler: InstallerEventHandler<ActiveSessionRespVO>): InstallerUnsubscribe;
 	onClipboardState(handler: InstallerEventHandler<ClipboardStateRespVO>): InstallerUnsubscribe;
 	onClipboardSynced(handler: InstallerEventHandler<ClipboardSyncedRespVO>): InstallerUnsubscribe;
 	onClipboardSkipped(handler: InstallerEventHandler<ClipboardSkippedRespVO>): InstallerUnsubscribe;
@@ -433,7 +464,7 @@ export interface DeskDataSource {
 }
 
 /**
- * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo
+ * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo，isLanConnectAllowed 缺省时按允许局域网连接处理
  */
 export interface ConnectCodeInfo {
 	temporaryCode: string;
@@ -442,6 +473,7 @@ export interface ConnectCodeInfo {
 	isSuspended: boolean;
 	lanIps: string[];
 	certificateFingerprint: string;
+	isLanConnectAllowed?: boolean;
 }
 
 /**
@@ -468,4 +500,13 @@ export interface ConnectCodeDataSource {
 	resumeConnectCode(): Promise<void>;
 	respondConnectRequest(requestId: string, isAllowed: boolean): Promise<void>;
 	watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal): Promise<void>;
+}
+
+/**
+ * 连接记录与局域网连接开关的数据来源，Wails 环境经 /api/local 代理访问本机服务，浏览器开发模式使用模拟实现
+ */
+export interface ConnectionRecordDataSource {
+	listConnectionRecords(filter: ConnectionRecordFilterReqVO): Promise<ConnectionRecordRespVO[]>;
+	clearConnectionRecords(): Promise<void>;
+	setLanConnectAllowed(isAllowed: boolean): Promise<void>;
 }

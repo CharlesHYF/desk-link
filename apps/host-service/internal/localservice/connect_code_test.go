@@ -1,6 +1,6 @@
 // LocalService 连接码接口的集成测试，使用真实的连接码管理器
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package localservice
 
@@ -246,4 +246,40 @@ func TestSortLanIPsOrdersIPv4ByRange(t *testing.T) {
 
 func TestSortLanIPsReturnsEmptyWhenAllExcluded(t *testing.T) {
 	assert.Empty(t, sortLanIPs(parseIPs("127.0.0.1", "169.254.3.3", "fd7a:115c:a1e0::9")))
+}
+
+func TestSetLANConnectAllowedUpdatesInfoAndNotifiesHandler(t *testing.T) {
+	codes := newRealManager(t, 0)
+	service := New(&fakeNode{}, hostinfo.NewProvider("work-mac"), session.NewManager(), nil).WithConnectCodes(codes)
+	changedCount := 0
+	service.WithLANConnectChangeHandler(func() { changedCount++ })
+
+	mux := http.NewServeMux()
+	mux.Handle(desklinkv1connect.NewLocalServiceHandler(service))
+
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	client := desklinkv1connect.NewLocalServiceClient(http.DefaultClient, server.URL)
+	ctx := context.Background()
+
+	info, err := client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.True(t, info.Msg.GetIsLanConnectAllowed(), "默认允许局域网连接码连接")
+
+	_, err = client.SetLANConnectAllowed(ctx, connect.NewRequest(&desklinkv1.SetLANConnectAllowedRequest{IsAllowed: false}))
+	require.NoError(t, err)
+
+	info, err = client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.False(t, info.Msg.GetIsLanConnectAllowed())
+	assert.Equal(t, 1, changedCount)
+}
+
+func TestSetLANConnectAllowedIsUnimplementedWithoutManager(t *testing.T) {
+	client := newConnectCodeClient(t, nil)
+
+	_, err := client.SetLANConnectAllowed(context.Background(), connect.NewRequest(&desklinkv1.SetLANConnectAllowedRequest{IsAllowed: false}))
+
+	requireConnectCode(t, err, connect.CodeUnimplemented)
 }

@@ -1,29 +1,33 @@
 /**
  * 界面展示的设备、账号、本机数据、连接状态、剪贴板同步与文件传输，以及登录、设备刷新、连接和传输动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { reactive } from "vue";
 
 import { CLIPBOARD_SKIPPED_TEXT, DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
-import { connectCodeDataSource, deskDataSource, installerDataSource } from "@/services";
+import { connectCodeDataSource, connectionRecordDataSource, deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
 import { buildCodePeerDevice, buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
 import { calculatePercent } from "@/utils/transfer";
 
 import type {
+	ActiveSessionRespVO,
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
 	ConnectByCodeReqVO,
 	ConnectCodeInfo,
 	ConnectFinishedRespVO,
+	ConnectionRecordFilterReqVO,
+	ConnectionRecordRespVO,
 	ConnectProgressRespVO,
 	ConnectRequestEvent,
 	ConnectStage,
 	DeskDevice,
 	DeskSessionEnded,
 	DeskSnapshot,
+	DiagnosticsExportRespVO,
 	InstallerEventHandler,
 	InstallerUnsubscribe,
 	InstallFinishedRespVO,
@@ -65,7 +69,6 @@ export const deskData = reactive<DeskSnapshot>({
 		certificateFingerprint: "",
 	},
 	devices: [],
-	connectionRecords: [],
 	transfers: [],
 	controller: {
 		displayText: "",
@@ -100,6 +103,7 @@ export interface DeskStatus {
 	isRemoteControlAllowed: boolean;
 	hasActiveSession: boolean;
 	activeClientName: string;
+	isLanConnectAllowed: boolean;
 	devicesError: string;
 	connect: DeskConnectStatus;
 	sessionEnded: DeskSessionEnded;
@@ -107,6 +111,20 @@ export interface DeskStatus {
 
 export const codePeerState = reactive<{ device: DeskDevice | null }>({
 	device: null,
+});
+
+export interface RecordsState {
+	records: ConnectionRecordRespVO[];
+	recentRecords: ConnectionRecordRespVO[];
+	isLoading: boolean;
+	errorMessage: string;
+}
+
+export const recordsState = reactive<RecordsState>({
+	records: [],
+	recentRecords: [],
+	isLoading: false,
+	errorMessage: "",
 });
 
 export const connectRequestState = reactive<{ pending: ConnectRequestEvent | null }>({
@@ -123,6 +141,7 @@ export const deskStatus = reactive<DeskStatus>({
 	isRemoteControlAllowed: false,
 	hasActiveSession: false,
 	activeClientName: "",
+	isLanConnectAllowed: true,
 	devicesError: "",
 	connect: {
 		deviceId: "",
@@ -193,6 +212,8 @@ let localStatusPollTimer: ReturnType<typeof setInterval> | null = null;
 let isLocalStatusRefreshing = false;
 
 let lastConnectDeviceId = "";
+
+let recordsRequestSerial = 0;
 
 /**
  * 取出错误的可读文案
@@ -374,6 +395,24 @@ function handleSessionEnded(payload: SessionEndedRespVO): void {
 	deskStatus.sessionEnded.deviceId = payload.deviceId;
 	deskStatus.sessionEnded.message = payload.errorMessage;
 	deskStatus.sessionEnded.nonce += 1;
+}
+
+/**
+ * 处理被控会话事件，横幅与提示条页面据此显示或隐藏控制端名称
+ * @param payload 被控会话事件载荷
+ */
+function handleActiveSession(payload: ActiveSessionRespVO): void {
+	deskStatus.hasActiveSession = payload.hasActiveSession;
+	deskStatus.activeClientName = payload.clientName;
+	prototypeState.isBeingControlled = payload.hasActiveSession;
+	prototypeState.controllerName = payload.clientName;
+}
+
+/**
+ * 订阅被控会话事件，提示条页面据此显示控制端名称，返回取消订阅的函数
+ */
+export function startActiveSessionWatch(): InstallerUnsubscribe {
+	return deskDataSource.onActiveSession(handleActiveSession);
 }
 
 /**
@@ -893,6 +932,13 @@ export async function endActiveSession(): Promise<void> {
 }
 
 /**
+ * 导出诊断包，用户在保存对话框中取消时返回 isCancelled 为 true，失败时抛出带原因的错误
+ */
+export function exportDiagnostics(): Promise<DiagnosticsExportRespVO> {
+	return deskDataSource.exportDiagnostics();
+}
+
+/**
  * 连接设备，进度与结果经事件写入 deskStatus.connect，发起失败时直接标记失败
  * @param deviceId 设备 ID
  */
@@ -1080,6 +1126,7 @@ function applyConnectCodeInfo(info: ConnectCodeInfo): void {
 	prototypeState.isConnectCodeSuspended = info.isSuspended;
 	deskData.localMachine.lanIp = info.lanIps[0] ?? "";
 	deskData.localMachine.certificateFingerprint = info.certificateFingerprint;
+	deskStatus.isLanConnectAllowed = info.isLanConnectAllowed ?? true;
 }
 
 /**
@@ -1143,6 +1190,83 @@ export async function respondConnectRequest(isAllowed: boolean): Promise<void> {
 
 	connectRequestState.pending = null;
 	await connectCodeDataSource.respondConnectRequest(request.requestId, isAllowed);
+}
+
+/**
+ * 设置是否允许局域网连接码连接，失败时回滚开关并抛出带原因的错误
+ * @param isAllowed 是否允许
+ */
+export async function saveLanConnectAllowed(isAllowed: boolean): Promise<void> {
+	const previousValue = deskStatus.isLanConnectAllowed;
+
+	deskStatus.isLanConnectAllowed = isAllowed;
+
+	try {
+		await connectionRecordDataSource.setLanConnectAllowed(isAllowed);
+	} catch (error) {
+		deskStatus.isLanConnectAllowed = previousValue;
+
+		throw error;
+	}
+}
+
+/**
+ * 按方向与结果读取连接记录，较早发出的请求晚返回时丢弃，失败时保留原列表并记录原因
+ * @param filter 方向与结果筛选条件
+ */
+export async function loadConnectionRecords(filter: ConnectionRecordFilterReqVO): Promise<void> {
+	recordsRequestSerial += 1;
+
+	const requestSerial = recordsRequestSerial;
+
+	recordsState.isLoading = true;
+
+	try {
+		const records = await connectionRecordDataSource.listConnectionRecords(filter);
+
+		if (requestSerial !== recordsRequestSerial) {
+			return;
+		}
+
+		recordsState.records = records;
+		recordsState.errorMessage = "";
+	} catch (error) {
+		if (requestSerial !== recordsRequestSerial) {
+			return;
+		}
+
+		recordsState.errorMessage = getErrorMessage(error);
+	} finally {
+		if (requestSerial === recordsRequestSerial) {
+			recordsState.isLoading = false;
+		}
+	}
+}
+
+/**
+ * 读取本机控制过且成功的连接记录，供连接码页的最近连接使用，失败时清空列表
+ */
+export async function loadRecentConnectionRecords(): Promise<void> {
+	try {
+		recordsState.recentRecords = await connectionRecordDataSource.listConnectionRecords({
+			direction: "control",
+			result: "success",
+		});
+	} catch {
+		recordsState.recentRecords = [];
+	}
+}
+
+/**
+ * 清空全部连接记录，成功后清空界面列表，失败时抛出带原因的错误
+ */
+export async function clearConnectionRecords(): Promise<void> {
+	await connectionRecordDataSource.clearConnectionRecords();
+	recordsRequestSerial += 1;
+	recordsState.records = [];
+	recordsState.recentRecords = [];
+	recordsState.errorMessage = "";
+	recordsState.isLoading = false;
 }
 
 /**

@@ -1,6 +1,6 @@
 // 控制端按 IP 与临时连接码或固定密码直连被控端，不依赖 tailnet 登录
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package connection
 
@@ -17,6 +17,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -56,7 +57,7 @@ func (service *Service) pickLoopback(peer netip.Addr) LoopbackForwarder {
 }
 
 // connectByAddress 用临时连接码或固定密码向指定 IP 申请会话并开启回环转发，之后的配对、心跳与结束与同账号连接一致。
-func (service *Service) connectByAddress(ctx context.Context, message *desklinkv1.ConnectDeviceRequest) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+func (service *Service) connectByAddress(ctx context.Context, message *desklinkv1.ConnectDeviceRequest, attempt *connectAttempt) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
 	peer, err := netip.ParseAddr(strings.TrimSpace(message.GetPeerAddress()))
 
 	if err != nil {
@@ -85,6 +86,9 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 	}
 
 	deviceID := peer.String()
+
+	attempt.begin(method, records.ResolvePeerName("", deviceID), peer, !isTailnetAddress(net.JoinHostPort(deviceID, "0")))
+
 	unlock := service.lockDevice(deviceID)
 	defer unlock()
 
@@ -136,7 +140,7 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, peer, clientName, client, loopback, sessionResponse, pin)
+	service.startConnection(deviceID, peer, clientName, client, loopback, sessionResponse, pin, attempt)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),

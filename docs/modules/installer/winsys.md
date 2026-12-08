@@ -12,7 +12,7 @@
 ## 目录结构
 ```text
 apps/installer/internal/winsys/
-  winsys.go                 接口、数据类型、错误、命令行与卸载项键值的纯函数
+  winsys.go                 接口、数据类型、错误、命令行、卸载项键值与各用户 Roaming 和 Local 下 DeskLink 目录组装的纯函数
   winsys_other.go           非 Windows 占位实现，NewSystem 返回 ErrUnsupportedPlatform
   system_windows.go         NewSystem、COM 初始化、系统目录、磁盘空间、用户目录、文件操作
   service_windows.go        服务控制管理器操作
@@ -154,7 +154,7 @@ Create 先创建父目录，再用 `IShellLinkW` 写入目标、参数、工作�
 | --- | --- |
 | Folders | 用 SHGetKnownFolderPath 取 Program Files、ProgramData、公共开始菜单程序、公共桌面，Temp 取 `os.TempDir()` |
 | FreeBytes | 用 GetDiskFreeSpaceEx 取调用方可用字节数；path 不存在时向上找到最近的已存在目录，便于在安装目录创建前检查磁盘空间 |
-| UserAppDataDirs | 枚举 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`，只取 SID 以 `S-1-5-21-` 或 `S-1-12-1-` 开头的用户（排除 SYSTEM、LocalService、NetworkService），拼接 `AppData\Roaming\DeskLink` 并只返回存在的目录；未加载的用户配置单元不影响，因为只检查目录是否存在 |
+| UserAppDataDirs | 枚举 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`，只取 SID 以 `S-1-5-21-` 或 `S-1-12-1-` 开头的用户（排除 SYSTEM、LocalService、NetworkService），对每个用户同时拼接 `AppData\Roaming\DeskLink`（界面设置）与 `AppData\Local\DeskLink`（桌面端日志），只返回存在的目录；组装逻辑在无构建标签的 `BuildUserAppDataDirs`，真实实现只负责读取注册表；未加载的用户配置单元不影响，因为只检查目录是否存在 |
 
 ## 文件操作（FileController）
 | 方法 | 说明 |
@@ -221,4 +221,4 @@ winsysfake 在 `ServiceSpec` 里记录启动类型，Query 返回它，测试用
 | 防火墙规则无法删除 | 同名规则重复删除 32 次后仍存在时返回错误，防止死循环 |
 
 ## 测试
-单元测试：`apps/installer/internal/winsys/winsys_test.go`、`winsys_windows_test.go`、`winsysfake/fake_test.go`，用例清单见 `test_cases/installer/unit/winsys_test_cases.md`。Windows 专属用例里需要管理员权限的（服务、防火墙、注册表、文件权限）在非提权时 `t.Skip`。
+单元测试：`apps/installer/internal/winsys/winsys_test.go`、`userdirs_test.go`、`winsys_windows_test.go`、`winsysfake/fake_test.go`，用例清单见 `test_cases/installer/unit/winsys_test_cases.md`。Windows 专属用例里需要管理员权限的（服务、防火墙、注册表、文件权限）在非提权时 `t.Skip`。

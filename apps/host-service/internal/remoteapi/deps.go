@@ -8,7 +8,10 @@ package remoteapi
 import (
 	"context"
 	"errors"
+	"net/http"
+	"time"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
@@ -99,4 +102,44 @@ type ClipboardRelay interface {
 // PrimaryDisplaySwitcher 是 SessionOperator 的可选扩展，申请会话未指定显示器时用于切回主屏。
 type PrimaryDisplaySwitcher interface {
 	SwitchToPrimaryDisplay(ctx context.Context) error
+}
+
+// ConnectionRecorder 保存被控侧的连接记录，由 records.Store 实现，未接入时不记录。
+type ConnectionRecorder interface {
+	Append(record records.Record) (string, error)
+	Finish(recordID string, endedAt time.Time, reason desklinkv1.ConnectionEndReason) error
+}
+
+// PeerLinkSource 返回最近一次的对端链路快照，用于判定连接记录的链路类型，由 tailnet.LinkMonitor 实现。
+type PeerLinkSource interface {
+	GetLinks() []tailnet.PeerLink
+}
+
+// RecordingOptions 是被控侧连接记录的依赖，经 WithRecording 附加到处理器的请求上下文。
+type RecordingOptions struct {
+	// Recorder 保存被控侧连接记录，为 nil 时不记录。
+	Recorder ConnectionRecorder
+	// Links 提供对端链路快照，为 nil 时 tailnet 来源的记录链路为未知。
+	Links PeerLinkSource
+	// IsLANEntry 为 true 表示该处理器挂在局域网接口上，连接记录的链路固定为局域网。
+	IsLANEntry bool
+}
+
+// recordingContextKey 是上下文中连接记录依赖的键。
+type recordingContextKey struct{}
+
+// WithRecording 返回在每个请求的上下文里附带连接记录依赖的处理器，不改变 Dependencies 的字段。
+func WithRecording(handler http.Handler, options RecordingOptions) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		ctx := context.WithValue(request.Context(), recordingContextKey{}, options)
+
+		handler.ServeHTTP(writer, request.WithContext(ctx))
+	})
+}
+
+// getRecording 读取上下文中的连接记录依赖，未附加时返回零值，即不记录。
+func getRecording(ctx context.Context) RecordingOptions {
+	options, _ := ctx.Value(recordingContextKey{}).(RecordingOptions)
+
+	return options
 }

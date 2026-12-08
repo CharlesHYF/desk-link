@@ -105,8 +105,18 @@ Write(content)
 | Windows 缺少 LOCALAPPDATA 或 ProgramData | 返回错误，入口降级为只写 stderr 并记录警告 |
 | macOS 与其他系统缺少主目录 | 返回错误，同上 |
 
+## 近期日志文件列表
+### 功能描述
+`ListRecentLogFiles(directory, since)` 供诊断包导出使用，返回目录顶层修改时间晚于 `since` 的日志文件完整路径。匹配 `*.log` 与轮转备份 `*.log.<数字>`（如 `desk-link.log.1`），其他扩展名（`.txt`、`.log.bak`、`.log.1.gz`）与子目录跳过；结果按路径排序；目录不存在返回空列表且不报错，其他读取失败返回包装错误。时间窗天数为常量 `RecentLogRetentionDays`（7），由调用方以导出时间为基准换算 `since`。
+
+### 使用方
+| 调用方 | 目录 | 说明 |
+| --- | --- | --- |
+| host-service 诊断包 | `daemon.GetLogDir()`、Sunshine 配置目录 | macOS 服务日志目录还含 launchd 输出的 `core.log`、`sunshine.log`，一并采集 |
+| 桌面端诊断导出 | `DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)` | `desklink.log` 及其轮转备份 |
+
 ## 日志内容约束
 日志不得记录连接码、固定密码、Sunshine 密码、令牌与登录链接；记录失败原因时只写错误，不写命令行参数与请求体。
 
 ## 测试
-`packages/core/logging` 下 `rotate_test.go`、`logdir_test.go`、`logging_test.go`，`apps/host-service/internal/daemon/logdir_test.go`，`apps/host-service/cmd/desk-link/main_test.go`。回归说明见 `test_cases/core/regression/service_desktop_file_log.md`。
+`packages/core/logging` 下 `rotate_test.go`、`logdir_test.go`、`logging_test.go`、`list_test.go`（用例清单见 `test_cases/core/unit/logging_test_cases.md`），`apps/host-service/internal/daemon/logdir_test.go`，`apps/host-service/cmd/desk-link/main_test.go`。回归说明见 `test_cases/core/regression/service_desktop_file_log.md`。

@@ -184,6 +184,12 @@ export const MAIN_NAV_GROUPS: SideGroup[] = [
 				value: "connect-code",
 				icon: ICONS.key,
 			},
+
+			{
+				label: "连接记录",
+				value: "records",
+				icon: ICONS.clock,
+			},
 		],
 	},
 

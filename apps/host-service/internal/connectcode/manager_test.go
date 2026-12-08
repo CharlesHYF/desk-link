@@ -1,6 +1,6 @@
 // 连接码管理器的临时码、固定密码、锁定与本机确认测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connectcode
 
@@ -722,4 +722,49 @@ func TestRepeatedResubscribeKeepsSinglePendingRequestAndRemovesSubscribers(t *te
 	assert.Equal(t, 0, subscriberCount, "断开的订阅都已移除")
 	require.NoError(t, manager.RespondRequest(lastRequestID, true))
 	require.NoError(t, <-result)
+}
+
+func TestLANConnectIsAllowedByDefault(t *testing.T) {
+	manager, _ := newTestManager(t, Options{})
+
+	assert.True(t, manager.IsLANConnectAllowed())
+	assert.True(t, manager.GetInfo().IsLANConnectAllowed)
+}
+
+func TestLANConnectSettingPersistsAcrossRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), SettingsFileName)
+	manager, _ := newTestManager(t, Options{SettingsPath: path})
+	require.NoError(t, manager.SetFixedPassword(validPassword))
+	require.NoError(t, manager.SetLANConnectAllowed(false))
+
+	restarted, _ := newTestManager(t, Options{SettingsPath: path})
+
+	assert.False(t, restarted.IsLANConnectAllowed())
+	assert.False(t, restarted.GetInfo().IsLANConnectAllowed)
+	assert.True(t, restarted.GetInfo().HasFixedPassword, "保存局域网开关不得丢失固定密码")
+
+	require.NoError(t, restarted.SetLANConnectAllowed(true))
+
+	reopened, _ := newTestManager(t, Options{SettingsPath: path})
+
+	assert.True(t, reopened.IsLANConnectAllowed())
+}
+
+func TestLegacySettingsFileWithoutLANFieldAllowsLANConnect(t *testing.T) {
+	path := filepath.Join(t.TempDir(), SettingsFileName)
+	require.NoError(t, os.WriteFile(path, []byte(`{"password_hash":"","is_confirm_disabled":true}`), 0o600))
+
+	manager, _ := newTestManager(t, Options{SettingsPath: path})
+
+	assert.True(t, manager.IsLANConnectAllowed())
+	assert.False(t, manager.GetInfo().IsConfirmRequired)
+}
+
+func TestLANConnectSaveFailureKeepsPreviousValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), SettingsFileName)
+	manager, _ := newTestManager(t, Options{SettingsPath: path})
+	require.NoError(t, os.Mkdir(path, 0o700))
+
+	require.Error(t, manager.SetLANConnectAllowed(false))
+	assert.True(t, manager.IsLANConnectAllowed())
 }

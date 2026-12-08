@@ -6,6 +6,7 @@ package connection
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"testing"
@@ -390,4 +391,81 @@ func TestConnectByCodePassesThroughInvalidArgumentWhenDisplayRejected(t *testing
 
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	require.Equal(t, 0, testHarness.recorder.count("loopback-open"))
+}
+
+func TestConnectByCodeRecordsLANControlRecordWithoutCredential(t *testing.T) {
+	const credential = "654321"
+
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, credential)
+	require.NoError(t, err)
+
+	recorded := testHarness.listRecords()
+
+	require.Len(t, recorded, 1)
+	require.Equal(t, desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROL, recorded[0].Direction)
+	require.Equal(t, testLanAddress, recorded[0].PeerName)
+	require.Equal(t, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE, recorded[0].Method)
+	require.Equal(t, desklinkv1.ConnectionLink_CONNECTION_LINK_LAN, recorded[0].Link)
+	require.True(t, recorded[0].IsInProgress)
+
+	content, err := json.Marshal(recorded)
+	require.NoError(t, err)
+	require.NotContains(t, string(content), credential)
+
+	testHarness.clock.advance(time.Minute)
+	require.NoError(t, testHarness.endConnection(testLanAddress))
+
+	finished := testHarness.listRecords()
+
+	require.Equal(t, int64(60000), finished[0].DurationMs)
+	require.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_CONTROLLER_ENDED, finished[0].EndReason)
+}
+
+func TestConnectByCodeFailureRecordsMappedResult(t *testing.T) {
+	testCases := []struct {
+		name       string
+		code       connect.Code
+		wantResult desklinkv1.ConnectionResult
+	}{
+		{"密码错误", connect.CodeUnauthenticated, desklinkv1.ConnectionResult_CONNECTION_RESULT_WRONG_PASSWORD},
+		{"被锁定", connect.CodeResourceExhausted, desklinkv1.ConnectionResult_CONNECTION_RESULT_LOCKED},
+		{"本机拒绝", connect.CodePermissionDenied, desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED},
+		{"确认超时", connect.CodeDeadlineExceeded, desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT},
+		{"被控开关关闭", connect.CodeFailedPrecondition, desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			testHarness := newHarness(t)
+			testHarness.useDirectLoopback()
+			testHarness.remote.setRequestFunc(func(_ context.Context) error {
+				return connect.NewError(testCase.code, errors.New("refused"))
+			})
+
+			_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1")
+			require.Error(t, err)
+
+			recorded := testHarness.listRecords()
+
+			require.Len(t, recorded, 1)
+			require.Equal(t, testCase.wantResult, recorded[0].Result)
+			require.Equal(t, desklinkv1.ConnectionMethod_CONNECTION_METHOD_FIXED_PASSWORD, recorded[0].Method)
+			require.False(t, recorded[0].IsInProgress)
+		})
+	}
+}
+
+func TestConnectByCodeInvalidArgumentsAreNotRecorded(t *testing.T) {
+	testHarness := newHarness(t)
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "")
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	_, err = testHarness.connectByCode("not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	require.Empty(t, testHarness.listRecords())
 }

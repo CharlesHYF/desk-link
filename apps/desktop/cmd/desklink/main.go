@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package main
 
@@ -18,11 +18,17 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/clipboard"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/localproxy"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/presence"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/settings"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
 	"github.com/CharlesHYF/desk-link/packages/core/logging"
+	"github.com/CharlesHYF/desk-link/packages/core/version"
 )
+
+// errAppNotReady 表示 Wails 应用尚未创建，系统对话框不可用。
+var errAppNotReady = errors.New("应用尚未启动，无法打开系统对话框")
 
 // appBridge 在 Wails 应用创建后，为 DeskService 与更新服务提供事件推送、浏览器打开与退出能力。
 type appBridge struct {
@@ -63,6 +69,90 @@ func (bridge *appBridge) PickDirectory(title string) (string, error) {
 // Quit 退出应用。
 func (bridge *appBridge) Quit() {
 	bridge.application.Quit()
+}
+
+// ChooseSaveFile 打开系统保存对话框，用户取消返回空串。
+func (bridge *appBridge) ChooseSaveFile(options deskservice.SaveFileOptions) (string, error) {
+	if bridge.application == nil {
+		return "", errAppNotReady
+	}
+
+	dialog := bridge.application.Dialog.SaveFile().
+		SetMessage(options.Title).
+		SetFilename(options.DefaultFileName).
+		AddFilter("ZIP 压缩包", "*.zip").
+		CanCreateDirectories(true)
+
+	if options.DefaultDirectory != "" {
+		dialog.SetDirectory(options.DefaultDirectory)
+	}
+
+	return dialog.PromptForSingleSelection()
+}
+
+// ChooseDirectory 打开系统目录选择框，用户取消返回空串，默认目录不存在时由系统决定起始位置。
+func (bridge *appBridge) ChooseDirectory(title string, defaultDirectory string) (string, error) {
+	if bridge.application == nil {
+		return "", errAppNotReady
+	}
+
+	dialog := bridge.application.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseFiles(false).
+		CanChooseDirectories(true).
+		CanCreateDirectories(true)
+
+	if info, err := os.Stat(defaultDirectory); err == nil && info.IsDir() {
+		dialog.SetDirectory(defaultDirectory)
+	}
+
+	return dialog.PromptForSingleSelection()
+}
+
+// presenceDependencies 是创建 Presence 所需的已创建对象。
+type presenceDependencies struct {
+	sessions   *deskservice.DeskService
+	settings   *settings.Store
+	mainWindow *application.WebviewWindow
+	quit       func()
+	logger     *slog.Logger
+}
+
+// startPresence 创建并启动提示条、托盘、关闭到托盘与登录项，失败只记录日志，应用仍可使用。
+func startPresence(app *application.App, dependencies presenceDependencies) {
+	executablePath, err := os.Executable()
+
+	if err != nil {
+		dependencies.logger.Warn("获取当前可执行文件路径失败，登录项不会注册", "error", err)
+	}
+
+	loginItem, err := presence.NewLoginItemRegistrar()
+
+	if err != nil {
+		dependencies.logger.Warn("创建登录项注册器失败，登录项不会注册", "error", err)
+	}
+
+	presenceService, err := presence.NewPresence(presence.Options{
+		Sessions:       dependencies.sessions,
+		Ender:          dependencies.sessions,
+		Settings:       dependencies.settings,
+		BannerFactory:  presence.NewWailsBannerFactory(app),
+		TrayView:       presence.NewWailsTrayView(app),
+		MainWindow:     presence.NewWailsMainWindow(app, dependencies.mainWindow),
+		Quit:           dependencies.quit,
+		LoginItem:      loginItem,
+		ExecutablePath: executablePath,
+		Version:        version.Get(),
+		Logger:         dependencies.logger,
+	})
+
+	if err != nil {
+		dependencies.logger.Error("创建被控提示与托盘失败", "error", err)
+
+		return
+	}
+
+	presenceService.Start()
 }
 
 // desktopLogFileName 是桌面应用在用户日志目录下的日志文件名。
@@ -134,6 +224,15 @@ func main() {
 		ClipboardAccess: clipboardAccess,
 		Dialogs:         bridge,
 	})
+	deskservice.ConfigureDiagnostics(deskService, deskservice.DiagnosticsOptions{SaveDialog: bridge})
+
+	settingsStore, err := settings.NewStore(settings.StoreOptions{Logger: logger})
+	if err != nil {
+		logger.Error("创建桌面设置存储失败", "error", err)
+		os.Exit(1)
+	}
+
+	settingsService := settings.NewSettingsService(settingsStore, bridge)
 
 	updateService, err := update.NewDefaultService(bridge, bridge.Quit)
 	if err != nil {
@@ -159,16 +258,19 @@ func main() {
 			application.NewService(deskService),
 			application.NewService(updateService),
 			application.NewService(streamingService),
+			application.NewService(settingsService),
 		},
 		Assets: application.AssetOptions{
 			Handler: assetHandler,
 		},
 		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})
 
 	bridge.application = app
+
+	isBackgroundStart := presence.ParseBackgroundArg(os.Args[1:])
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:          "DeskLink",
@@ -177,12 +279,24 @@ func main() {
 		MinWidth:       960,
 		MinHeight:      640,
 		URL:            "/",
+		Hidden:         !presence.ShouldShowMainWindow(isBackgroundStart, settingsStore.Get()),
 		EnableFileDrop: true,
 	})
 
 	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		deskService.HandleFilesDropped(event.Context().DroppedFiles())
 	})
+
+	startPresence(app, presenceDependencies{
+		sessions:   deskService,
+		settings:   settingsStore,
+		mainWindow: mainWindow,
+		quit:       bridge.Quit,
+		logger:     logger,
+	})
+
+	stopSessionWatch := deskservice.StartSessionWatch(deskService)
+	app.OnShutdown(stopSessionWatch)
 
 	if err := app.Run(); err != nil {
 		logger.Error("DeskLink 桌面应用异常退出", "error", err)

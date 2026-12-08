@@ -71,10 +71,10 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | Login | 一元 | 无 | 空 | 发起 Tailscale 登录，登录链接经 WatchNodeState 的 auth_url 返回，界面用系统浏览器打开 |
 | Logout | 一元 | 无 | 空 | 退出登录并清除凭据 |
 | SetRemoteControlAllowed | 一元 | is_allowed | 空 | 设置允许被远程控制，立即反映到 `HostInfoService` 与 `RequestSession`，并通过 `WatchHostInfo` 推送 |
-| EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话；没有会话时返回 `NotFound` |
+| EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话，断开原因记为被控端本地断开；成功后刷新临时连接码并经 `WatchConnectRequests` 推送 `is_state_changed`；没有会话时返回 `NotFound` 且不刷新 |
 | ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
 
-| GetConnectCodeInfo | 一元 | 无 | temporary_code、has_fixed_password、is_confirm_required、is_suspended、lan_ips、certificate_fingerprint | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地、100.64.0.0/10 与 fd7a:115c:a1e0::/48 地址，按私网 IPv4（192.168、10、172.16）、其他 IPv4、ULA、其他 IPv6 排序，界面只取第一个；certificate_fingerprint 是局域网接口 TLS 证书的 SHA-256，大写十六进制，供控制端核对，局域网接口没有创建时为空 |
+| GetConnectCodeInfo | 一元 | 无 | temporary_code、has_fixed_password、is_confirm_required、is_suspended、lan_ips、certificate_fingerprint、is_lan_connect_allowed | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地、100.64.0.0/10 与 fd7a:115c:a1e0::/48 地址，按私网 IPv4（192.168、10、172.16）、其他 IPv4、ULA、其他 IPv6 排序，界面只取第一个；certificate_fingerprint 是局域网接口 TLS 证书的 SHA-256，大写十六进制，供控制端核对，局域网接口没有创建时为空；is_lan_connect_allowed 是否允许局域网连接码连接，默认 true |
 | RefreshConnectCode | 一元 | 无 | temporary_code | 手动刷新临时连接码 |
 | SetFixedPassword | 一元 | password | 空 | 设置或修改固定密码，不满足 8 到 64 位且含字母与数字时返回 `InvalidArgument` |
 | ClearFixedPassword | 一元 | 无 | 空 | 清除固定密码 |
@@ -82,6 +82,11 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | ResumeConnectCode | 一元 | 无 | 空 | 设备主人手动恢复被全局暂停的连接码连接，并清空输错记录 |
 | WatchConnectRequests | 服务端流 | 无 | request_id、source_host、expires_at_unix_ms、is_resolved、is_state_changed | 先推送等待中的确认请求，之后推送新请求与结束事件；临时码更换、全局暂停与恢复时推送 is_state_changed 为 true 的事件，界面据此重读状态；流在调用方取消时关闭 |
 | RespondConnectRequest | 一元 | request_id、is_allowed | 空 | 提交本机用户的允许或拒绝，请求不存在或已结束返回 `NotFound` |
+| ListConnectionRecords | 一元 | direction、result、limit | records（ConnectionRecord 列表） | 按开始时间倒序返回连接记录，direction 与 result 为 UNSPECIFIED 表示不筛选，limit 为 0 表示全部；未接入记录存储返回 `Unimplemented` |
+| ClearConnectionRecords | 一元 | 无 | 空 | 清空全部连接记录，不提供单条删除；保存失败返回 `Internal` |
+| SetLANConnectAllowed | 一元 | is_allowed | 空 | 设置是否允许局域网连接码连接，持久化在 `connect-code.json`，保存后立即重新判定局域网接口与局域网转发；未接入连接码管理器返回 `Unimplemented` |
+| WatchActiveSession | 服务端流 | 无 | has_active_session、client_name、session_id | 订阅时先推送当前状态，之后会话开始、结束、替换时各推送一次；订阅方读取过慢时丢弃旧状态，最后一条总是最新状态；流在调用方取消时关闭 |
+| ExportDiagnostics | 一元 | 无 | archive、suggested_file_name | 导出诊断信息压缩包，服务端没有注入导出器时返回 `Unimplemented`，导出失败返回 `Internal` |
 
 连接码接口的业务规则见 `docs/modules/host-service/connect-code.md`，未接入连接码管理器时这些方法返回 `Unimplemented`。
 
@@ -98,7 +103,34 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 
 `SetRemoteControlAllowed` 先把开关写入数据目录下的 `remote-control.json`（原子替换，权限 0600），写入成功后才更新内存并推送 `WatchHostInfo`；写入失败返回 `Internal`，开关保持原值。服务重启后读取该文件恢复开关，文件不存在时默认开启，内容损坏时服务启动失败并提示删除或修复该文件，不静默恢复为开启。
 
-关闭时断开当前会话、停止 Sunshine 属于会话与 Sunshine 管理任务，本任务只持久化开关并让接口按开关应答。
+关闭时由被控端串流落实：保存后 1 秒内结束当前会话（断开原因 REMOTE_CONTROL_DISABLED）并停止 Sunshine 实例，重新开启时启动 Sunshine 并恢复转发，见 `docs/modules/host-service/records.md` 与 docs/decisions.md 第 52 条。
+
+## 连接记录与会话订阅
+### 枚举
+| 枚举 | 取值 |
+| --- | --- |
+| ConnectionDirection | UNSPECIFIED（筛选时表示不限）、CONTROL（我控制别人）、CONTROLLED（别人控制我） |
+| ConnectionMethod | UNSPECIFIED、SAME_ACCOUNT（同账号）、TEMPORARY_CODE（临时码）、FIXED_PASSWORD（固定密码） |
+| ConnectionLink | UNSPECIFIED、DIRECT（直连）、RELAY（中继，带区域名）、LAN（局域网） |
+| ConnectionResult | UNSPECIFIED（筛选时表示不限）、SUCCESS、WRONG_PASSWORD（密码错误）、REJECTED（被拒绝）、TIMEOUT（超时）、PEER_UNAVAILABLE（对方不可用）、LOCKED（被锁定） |
+| ConnectionEndReason | UNSPECIFIED（进行中或失败）、CONTROLLER_ENDED（控制端断开）、HOST_LOCAL_ENDED（被控端本地断开）、NETWORK_LOST（网络中断）、REMOTE_CONTROL_DISABLED（关闭被控） |
+
+### ConnectionRecord
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| record_id | string | 记录编号 |
+| started_at_unix_ms | int64 | 开始时间，Unix 毫秒 |
+| direction | ConnectionDirection | 方向 |
+| peer_name | string | 对端设备名，没有设备名时为 IP |
+| method | ConnectionMethod | 认证方式 |
+| link | ConnectionLink | 链路 |
+| region_name | string | 中继区域名，非中继为空 |
+| duration_ms | int64 | 会话持续时间，失败与进行中为 0 |
+| is_in_progress | bool | 会话是否仍在进行 |
+| result | ConnectionResult | 结果 |
+| end_reason | ConnectionEndReason | 断开原因，进行中与失败为 UNSPECIFIED |
+
+记录里没有连接码、密码、令牌、密钥。存储格式、保留策略与映射规则见 `docs/modules/host-service/records.md`。以上枚举与消息、五个新增方法、`is_lan_connect_allowed` 字段均为只增不改，旧客户端读到零值。
 
 ## 发现文件与客户端
 ### 接口信息
@@ -116,4 +148,4 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 | 连接客户端 | `func NewConnectionClient(httpClient *http.Client, discovery Discovery) desklinkv1connect.ConnectionServiceClient`，自动携带令牌，与 LocalService 共用同一个监听端口与令牌，接口见 `connection-api.md` |
 
 ## 测试
-测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。
+测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/localservice/records_test.go`、`apps/host-service/internal/localservice/diagnostics_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。

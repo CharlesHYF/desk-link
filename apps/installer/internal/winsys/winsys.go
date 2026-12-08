@@ -1,6 +1,6 @@
 // Windows 系统操作接口、数据类型、错误与命令行及卸载项参数的组装函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package winsys 为安装与卸载引擎提供可替换的 Windows 系统操作接口。
 package winsys
@@ -8,6 +8,7 @@ package winsys
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 )
 
@@ -32,6 +33,12 @@ const (
 	// UninstallRegistryPath 是卸载项所在的注册表路径，位于 HKLM 的 64 位视图。
 	UninstallRegistryPath = `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`
 
+	// UserRunRegistryPath 是用户级登录项所在的注册表路径，位于 HKCU 或 HKEY_USERS\<SID> 之下。
+	UserRunRegistryPath = `Software\Microsoft\Windows\CurrentVersion\Run`
+
+	// loadedUserHiveClassesSuffix 是 HKEY_USERS 下用户类注册表的键名后缀，它不是用户配置单元。
+	loadedUserHiveClassesSuffix = "_Classes"
+
 	uninstallValueDisplayName     = "DisplayName"
 	uninstallValueDisplayVersion  = "DisplayVersion"
 	uninstallValueDisplayIcon     = "DisplayIcon"
@@ -45,6 +52,12 @@ const (
 
 // userProfileSIDPrefixes 是本地与域用户、微软账户用户的 SID 前缀，系统服务账户的 SID 不在其中。
 var userProfileSIDPrefixes = []string{"S-1-5-21-", "S-1-12-1-"}
+
+// userAppDataRelativeDirs 是用户配置目录下 DeskLink 目录的相对路径，Roaming 存界面设置，Local 存桌面端日志。
+var userAppDataRelativeDirs = [][]string{
+	{"AppData", "Roaming", "DeskLink"},
+	{"AppData", "Local", "DeskLink"},
+}
 
 var (
 	// ErrUnsupportedPlatform 表示当前平台不是 Windows，没有可用的系统操作实现。
@@ -137,6 +150,8 @@ type RegistryController interface {
 	ReadUninstallEntry(keyName string) (UninstallEntry, bool, error)
 	// DeleteUninstallEntry 删除卸载项，不存在时返回 nil。
 	DeleteUninstallEntry(keyName string) error
+	// DeleteUserRunValue 删除当前用户与 HKEY_USERS 下全部已加载用户配置单元的 Run 值 name，值或键不存在时返回 nil，不加载未登录用户的配置单元。
+	DeleteUserRunValue(name string) error
 }
 
 // Shortcut 描述一个 .lnk 快捷方式。
@@ -184,7 +199,7 @@ type SystemInfo interface {
 	Folders() (Folders, error)
 	// FreeBytes 返回 path 所在磁盘对当前用户的可用字节数，path 不存在时取最近的已存在上级目录。
 	FreeBytes(path string) (uint64, error)
-	// UserAppDataDirs 返回每个本地用户已存在的 AppData\Roaming\DeskLink 目录。
+	// UserAppDataDirs 返回每个本地用户已存在的 AppData\Roaming\DeskLink 与 AppData\Local\DeskLink 目录。
 	UserAppDataDirs() ([]string, error)
 }
 
@@ -236,6 +251,15 @@ func IsPathUnderDir(path string, dir string) bool {
 	}
 
 	return strings.HasPrefix(normalizedPath, normalizedDir+`\`)
+}
+
+// isLoadedUserHiveName 判断 HKEY_USERS 下的子键名是否为本地或域用户的配置单元，排除系统账户与 _Classes 键。
+func isLoadedUserHiveName(name string) bool {
+	if strings.HasSuffix(name, loadedUserHiveClassesSuffix) {
+		return false
+	}
+
+	return isUserProfileSID(name)
 }
 
 // normalizeWindowsPath 把路径转为小写反斜杠形式并去掉末尾分隔符。
@@ -406,4 +430,27 @@ func parseUninstallValues(keyName string, values uninstallValues) UninstallEntry
 		InstallLocation: values.Strings[uninstallValueInstallLocation],
 		EstimatedSizeKB: values.DWords[uninstallValueEstimatedSize],
 	}
+}
+
+// BuildUserAppDataDirs 按用户配置目录列表依次拼接各相对路径，只返回 isDirectory 判定存在的目录，跳过空路径。
+func BuildUserAppDataDirs(profilePaths []string, isDirectory func(path string) bool) []string {
+	appDataDirs := []string{}
+
+	for _, profilePath := range profilePaths {
+		if profilePath == "" {
+			continue
+		}
+
+		for _, relativeParts := range userAppDataRelativeDirs {
+			appDataDir := filepath.Join(append([]string{profilePath}, relativeParts...)...)
+
+			if !isDirectory(appDataDir) {
+				continue
+			}
+
+			appDataDirs = append(appDataDirs, appDataDir)
+		}
+	}
+
+	return appDataDirs
 }

@@ -1,7 +1,7 @@
 <!--
-被控设置：允许控制、确认方式、固定密码与连接记录
+被控设置：允许被控、固定密码、临时码确认、文件接收目录与局域网连接
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-09
 -->
 <template>
 	<div
@@ -15,9 +15,10 @@
 				desc="关闭后同账号设备和连接码都无法连接本机"
 			>
 				<ChSwitch
+					:key="permissionGuideState.resetNonce"
 					:model-value="prototypeState.isAllowRemote"
 					data-testid="host-allow-remote"
-					@update:model-value="changeAllowRemote"
+					@update:model-value="requestRemoteControlAllowed"
 				/>
 			</SettingRow>
 
@@ -34,28 +35,31 @@
 						class="desk-expand__content"
 					>
 						<SettingRow
-							title="同账号设备连接时"
-						>
-							<ChRadioGroup
-								v-model="sameAccountMode"
-								:options="SAME_ACCOUNT_OPTIONS"
-								direction="horizontal"
-							/>
-						</SettingRow>
-
-						<SettingRow
 							title="固定密码"
-							:desc="prototypeState.hasFixedPassword ? '已设置，其他人可用 IP + 固定密码长期连接' : '未设置，请在首页本机卡片中设置'"
+							:desc="prototypeState.hasFixedPassword ? '已设置，其他人可用 IP + 固定密码长期连接' : '未设置，只能使用临时连接码连接'"
 						>
-							<ChButton
-								v-if="prototypeState.hasFixedPassword"
-								size="sm"
-								variant="secondary"
-								data-action="clear-password"
-								@click="clearPassword"
+							<div
+								class="host__password-actions"
 							>
-								清除
-							</ChButton>
+								<ChButton
+									size="sm"
+									variant="secondary"
+									data-action="set-password"
+									@click="openPasswordDialog"
+								>
+									{{ prototypeState.hasFixedPassword ? "重置" : "设置" }}
+								</ChButton>
+
+								<ChButton
+									v-if="prototypeState.hasFixedPassword"
+									size="sm"
+									variant="secondary"
+									data-action="clear-password"
+									@click="clearPassword"
+								>
+									清除
+								</ChButton>
+							</div>
 						</SettingRow>
 
 						<SettingRow
@@ -68,150 +72,149 @@
 								@change="changeConfirmRequired"
 							/>
 						</SettingRow>
+
+						<SettingRow
+							title="文件接收目录"
+							desc="对方传来的文件保存在这个目录"
+						>
+							<div
+								class="host__dir"
+							>
+								<span
+									class="desk-mono host__dir-path"
+									data-testid="file-receive-dir"
+								>
+									{{ settingsState.settings.fileReceiveDir }}
+								</span>
+
+								<ChButton
+									size="sm"
+									variant="secondary"
+									data-action="choose-receive-dir"
+									@click="chooseFileReceiveDir"
+								>
+									更改
+								</ChButton>
+							</div>
+						</SettingRow>
+
+						<SettingRow
+							title="允许局域网连接码连接"
+							desc="关闭后本机不再监听局域网，只能经 Tailscale 连接"
+						>
+							<ChSwitch
+								:model-value="deskStatus.isLanConnectAllowed"
+								data-testid="lan-connect-allowed"
+								@change="changeLanConnectAllowed"
+							/>
+						</SettingRow>
 					</div>
 				</div>
 			</div>
 		</ChCard>
 
-		<ChCard
-			title="连接记录"
-			:reveal="false"
+		<ChModal
+			v-model="isPasswordOpen"
+			:title="prototypeState.hasFixedPassword ? '重置固定密码' : '设置固定密码'"
+			width="420px"
 		>
+			<div
+				class="host__form"
+			>
+				<ChInput
+					v-model="passwordInput"
+					label="新密码"
+					type="password"
+					show-password
+					placeholder="8 到 64 位，包含字母和数字"
+					:error="passwordError"
+				/>
+
+				<ChInput
+					v-model="passwordConfirm"
+					label="再次输入"
+					type="password"
+					show-password
+					:error="confirmError"
+				/>
+			</div>
+
 			<template
-				#extra
+				#footer
 			>
 				<ChButton
-					v-if="records.length > 0"
-					size="sm"
-					variant="ghost"
-					data-action="clear-records"
-					@click="records.splice(0, records.length)"
+					variant="secondary"
+					@click="isPasswordOpen = false"
 				>
-					清空
+					取消
+				</ChButton>
+
+				<ChButton
+					data-action="save-password"
+					@click="savePassword"
+				>
+					保存
 				</ChButton>
 			</template>
-
-			<DeskStatePane
-				empty-title="暂无连接记录"
-				empty-description="其他设备连接本机后会记录在这里"
-				:skeleton-count="2"
-			>
-				<TransitionGroup
-					v-if="records.length > 0"
-					name="desk-row"
-					tag="div"
-					class="host__records"
-				>
-					<div
-						v-for="record in records"
-						:key="record.id"
-						class="host__record"
-					>
-						<span
-							class="desk-pulse-dot is-off"
-							:class="{
-								'is-danger': !record.isSuccess,
-							}"
-						>
-						</span>
-
-						<div
-							class="host__record-text"
-						>
-							<b>
-								{{ record.peerName }}
-							</b>
-
-							<span
-								class="desk-faint"
-							>
-								{{ record.peerIp }} · {{ record.method }}
-							</span>
-						</div>
-
-						<span
-							class="desk-faint"
-						>
-							{{ record.startedAt }}
-						</span>
-
-						<ChTag
-							:type="record.isSuccess ? 'default' : 'danger'"
-						>
-							{{ record.isSuccess ? record.durationText : "已拒绝" }}
-						</ChTag>
-
-						<ChButton
-							icon
-							size="sm"
-							variant="ghost"
-							aria-label="删除记录"
-							@click="removeRecord(record.id)"
-						>
-							<span
-								class="host__remove"
-								v-html="ICONS.x"
-							>
-							</span>
-						</ChButton>
-					</div>
-				</TransitionGroup>
-
-				<ChEmpty
-					v-else
-					title="记录已清空"
-				/>
-			</DeskStatePane>
-		</ChCard>
+		</ChModal>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, toRaw } from "vue";
+import { onMounted, ref } from "vue";
 
 import { toast } from "@/components";
-import { clearFixedPassword, deskData, prototypeState, saveConfirmRequired, setRemoteControlAllowed } from "@/store";
-import { ICONS } from "@/utils/icons";
+import {
+	chooseFileReceiveDir,
+	clearFixedPassword,
+	deskStatus,
+	loadConnectCodeInfo,
+	loadSettings,
+	permissionGuideState,
+	prototypeState,
+	requestRemoteControlAllowed,
+	saveConfirmRequired,
+	saveFixedPassword,
+	saveLanConnectAllowed,
+	settingsState,
+} from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
-import type { ConnectionRecord, OptionValue } from "@/types";
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,64}$/;
 
-const SAME_ACCOUNT_OPTIONS = [
-	{
-		label: "直接连接",
-		value: "direct",
-	},
+const isPasswordOpen = ref(false);
 
-	{
-		label: "需要本机确认",
-		value: "confirm",
-	},
-];
+const passwordInput = ref("");
 
-const sameAccountMode = ref<OptionValue>("direct");
+const passwordConfirm = ref("");
 
-const records = reactive<ConnectionRecord[]>(structuredClone(toRaw(deskData.connectionRecords)));
+const passwordError = ref("");
+
+const confirmError = ref("");
+
+onMounted(() => {
+	void loadSettings();
+	loadConnectCodeInfo().catch(() => undefined);
+});
 
 /**
- * 保存允许被控开关，失败时由 store 回滚开关并在此提示原因
- * @param isAllowed 是否允许
+ * 读取错误对象中的文案，没有时使用默认文案
+ * @param error 捕获到的错误
+ * @param fallbackText 默认文案
  */
-async function changeAllowRemote(isAllowed: boolean): Promise<void> {
-	try {
-		await setRemoteControlAllowed(isAllowed);
-	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
+function readErrorText(error: unknown, fallbackText: string): string {
+	return error instanceof Error ? error.message : fallbackText;
+}
 
-		toast.error(`设置失败：${reason}`);
-
-		return;
-	}
-
-	if (isAllowed) {
-		toast.success("已允许本机被远程控制");
-	} else {
-		toast.info("已关闭被控，其他设备将无法连接本机");
-	}
+/**
+ * 打开固定密码弹窗并清空输入
+ */
+function openPasswordDialog(): void {
+	passwordInput.value = "";
+	passwordConfirm.value = "";
+	passwordError.value = "";
+	confirmError.value = "";
+	isPasswordOpen.value = true;
 }
 
 /**
@@ -222,7 +225,7 @@ async function clearPassword(): Promise<void> {
 		await clearFixedPassword();
 		toast.success("固定密码已清除");
 	} catch (error) {
-		toast.error(error instanceof Error ? error.message : "清除固定密码失败");
+		toast.error(readErrorText(error, "清除固定密码失败"));
 	}
 }
 
@@ -234,21 +237,39 @@ async function changeConfirmRequired(isRequired: boolean): Promise<void> {
 	try {
 		await saveConfirmRequired(isRequired);
 	} catch (error) {
-		toast.error(error instanceof Error ? error.message : "保存设置失败");
+		toast.error(readErrorText(error, "保存设置失败"));
 	}
 }
 
 /**
- * 删除一条连接记录
- * @param id 记录编号
+ * 保存是否允许局域网连接码连接，失败时由 store 回滚开关并在此提示原因
+ * @param isAllowed 是否允许
  */
-function removeRecord(id: string): void {
-	for (const [index, record] of records.entries()) {
-		if (record.id === id) {
-			records.splice(index, 1);
+async function changeLanConnectAllowed(isAllowed: boolean): Promise<void> {
+	try {
+		await saveLanConnectAllowed(isAllowed);
+	} catch (error) {
+		toast.error(readErrorText(error, "保存设置失败"));
+	}
+}
 
-			return;
-		}
+/**
+ * 校验并保存固定密码
+ */
+async function savePassword(): Promise<void> {
+	passwordError.value = PASSWORD_PATTERN.test(passwordInput.value) ? "" : "8 到 64 位，需同时包含字母和数字";
+	confirmError.value = passwordInput.value === passwordConfirm.value ? "" : "两次输入不一致";
+
+	if (passwordError.value || confirmError.value) {
+		return;
+	}
+
+	try {
+		await saveFixedPassword(passwordInput.value);
+		isPasswordOpen.value = false;
+		toast.success("固定密码已保存");
+	} catch (error) {
+		passwordError.value = readErrorText(error, "保存固定密码失败");
 	}
 }
 </script>
@@ -259,41 +280,28 @@ function removeRecord(id: string): void {
 	gap: var(--desk-space-4);
 }
 
-.host__records {
-	position: relative;
-	display: grid;
+.host__password-actions {
+	display: flex;
+	gap: var(--desk-space-2);
 }
 
-.host__record {
+.host__dir {
 	display: flex;
 	align-items: center;
-	gap: var(--desk-space-3);
-	padding: var(--desk-settings-row-pad) 0;
-	border-top: 1px solid var(--ch-border);
-	background: var(--ch-surface);
+	gap: var(--desk-space-2);
+	min-width: 0;
 }
 
-.host__record:first-child {
-	padding-top: 0;
-	border-top: 0;
+.host__dir-path {
+	min-width: 0;
+	max-width: 280px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.host__record:last-child {
-	padding-bottom: 0;
-}
-
-.host__record-text {
-	flex: 1;
+.host__form {
 	display: grid;
-	gap: var(--desk-space-1);
-}
-
-.host__remove {
-	display: flex;
-}
-
-.host__remove :deep(svg) {
-	width: 12px;
-	height: 12px;
+	gap: 14px;
 }
 </style>

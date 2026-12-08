@@ -4,7 +4,7 @@
 > 所属应用：apps/desktop
 > 关联表：无
 > 关联服务：本机 desk-link 服务的 `LocalService` 与 `ConnectionService`（见 `docs/modules/proto/local-api.md`、`docs/modules/proto/connection-api.md`）
-> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对、3.8 剪贴板与文件传输
+> 需求来源：docs/prd.md 3.3 账号与设备列表、3.4 同账号连接与自动配对、3.14 设置与诊断（诊断包导出）、3.7 被控会话提示（被控会话订阅）、3.8 剪贴板与文件传输
 
 ## 当前状态
 Go 侧已实现并注册到 `cmd/desklink/main.go`，界面数据层已按本文的方法名、事件名与 JSON 字段名接入（`apps/desktop/frontend/src/services/modules/desk.ts`）。这三项是调用契约，不得改名。
@@ -20,7 +20,9 @@ apps/desktop/internal/deskservice/types.go      返回结构、事件载荷、�
 apps/desktop/internal/deskservice/client.go     发现文件读取、客户端缓存、令牌失效重试
 apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节点状态监视与退避重连
 apps/desktop/internal/deskservice/connect.go    异步连接、画质计划、会话画质监视、取消、结束会话
-apps/desktop/internal/deskservice/datadir.go    GetDataDir，desklink-connect 共用
+apps/desktop/internal/deskservice/session_watch.go  被控会话订阅、desk:active-session 事件、Go 侧监听方
+apps/desktop/internal/deskservice/diagnostics.go    导出诊断包：保存对话框、合并本机服务诊断包与桌面端日志
+apps/desktop/internal/deskservice/datadir.go    GetDataDir（desklink-connect 共用）
 apps/desktop/internal/deskservice/clipboard.go  剪贴板同步开关、状态与 Agent 装配，见 clipboard.md
 apps/desktop/internal/deskservice/transfer.go   文件选择、发送、取消与拖放，见 file-transfer.md
 apps/desktop/internal/deskservice/receivedir.go 接收目录读取、选择与默认目录
@@ -141,6 +143,7 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
 | `desk:connect-progress` | `ConnectProgressEvent{deviceId, stage}` | stage 取 `network`、`identity`、`pairing`、`streaming`，依次对应 `StageCheckNetwork`、`StageVerifyIdentity`、`StagePairing`、`StageStartStream`；已配对设备没有 `pairing` |
 | `desk:connect-finished` | `ConnectFinishedEvent{deviceId, deviceName, isSuccess, stage, reason, message}` | 连接成功或失败各推送一次，成功时 stage 为 `streaming`、reason 与 message 为空；message 直接使用 `ConnectError.Message` |
 | `desk:session-ended` | `SessionEndedEvent{deviceId, errorMessage}` | Moonlight 退出或会话被结束时推送，正常结束 errorMessage 为空 |
+| `desk:active-session` | `ActiveSessionState{hasActiveSession, clientName, sessionId}` | 本机被控会话开始、结束、替换时推送，没有会话时 clientName 与 sessionId 为空；本机服务不可用按无会话处理，详见被控会话订阅一节 |
 | `desk:clipboard-state` | `ClipboardStateEvent{isEnabled, isSessionActive, isSupported}` | 同步开关或会话状态变化时推送 |
 | `desk:clipboard-synced` | `ClipboardSyncedEvent{direction, contentType, sizeBytes}` | 一次同步完成，direction 取 `incoming`、`outgoing`，contentType 取 `text`、`image` |
 | `desk:clipboard-skipped` | `ClipboardSkippedEvent{contentType, sizeBytes, message}` | 内容超过大小上限未同步，message 为 `剪贴板内容过大，未同步` |
@@ -166,6 +169,7 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | ConnectByCode | address: string, method: "code" 或 "password", credential: string | 无 | 用临时连接码或固定密码按 IP 异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送，设备 ID 与设备名为 IP；认证方式取值无效、地址或凭据为空时返回错误 |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
+| ExportDiagnostics | 无 | DiagnosticsExportResponse{filePath, isCancelled} | 导出诊断包，用户在保存对话框取消时 isCancelled 为 true、filePath 为空；详见导出诊断包一节 |
 | GetClipboardState | 无 | ClipboardStateResponse{isEnabled, isSessionActive, isSupported} | 剪贴板同步状态，当前系统不支持时三项都为 false |
 | SetClipboardSyncEnabled | isEnabled: bool | 无 | 设置同步开关，只保存在进程内存，默认开启；当前系统不支持时返回错误 |
 | PickFilesToSend | isDirectory: bool | string[] | 弹出系统对话框选择多个文件，isDirectory 为 true 时选择文件夹；用户取消返回空数组（Windows 取消时 Wails 返回错误文案 `cancelled by user`，同样按取消处理）|
@@ -223,6 +227,11 @@ connector.Connect(deviceId, deviceName, WithQuality)
 | 没有注入选择对话框 | 没有可用的文件选择对话框 |
 | 连接失败 | 使用 `connector.BuildFailureMessage` 生成的文案，不重复定义 |
 | 创建 Moonlight 启动器失败（找不到 Moonlight） | 按 `moonlight-launch-failed` 推送结束事件，文案同连接失败 |
+| 导出诊断包时本机服务未运行（发现文件不存在或重试后仍连不上） | 本机服务未运行，无法导出诊断包 |
+| 导出诊断包时本机服务返回其他错误 | 导出本机服务诊断包失败: {原因} |
+| 导出诊断包时没有可用的保存对话框 | 保存对话框不可用 |
+| 解析本机服务返回的 zip 失败 | 解析本机服务诊断包失败: {原因} |
+| 目标目录不可写 | 创建诊断包临时文件失败: {原因} |
 
 ## 节点状态监视
 ### 功能描述
@@ -239,6 +248,70 @@ connector.Connect(deviceId, deviceName, WithQuality)
 
 每次重连前重新读取发现文件，服务重启后令牌变化也能恢复。后台循环内的 panic 会被捕获并记录，不会拖垮进程。
 
+## 被控会话订阅
+### 功能描述
+包级函数 `StartSessionWatch(service)`（`session_watch.go`）在节点状态监视之外再起一个后台循环，订阅 `LocalService.WatchActiveSession`，返回的函数取消订阅并等待循环退出。服务端订阅时先推送当前状态，之后会话开始、结束、替换时各推送一次。桌面应用的 `main.go` 在创建应用后调用，并用 `app.OnShutdown` 登记返回的停止函数；`ServiceStartup` 不启动该循环，测试与命令行不受影响。
+
+### 推送规则
+| 情况 | 行为 |
+| --- | --- |
+| 收到消息，状态与上次推送的不同（或这是第一条） | 推送事件 `desk:active-session`，再按登记顺序调用 `AddActiveSessionListener` 登记的监听方，各一次 |
+| 收到消息，状态与上次推送的相同 | 不推送 |
+| 流结束、出错、读不到发现文件（本机服务不可用） | 按无会话处理：上次状态有会话时推送 `{hasActiveSession:false}`，之后按退避重连 |
+| 重连后第一条消息 | 与上次推送比较，不同才推送 |
+| `ServiceShutdown` | 取消循环，不再推送，也不因退出时的断开推送无会话 |
+| 监听方 panic | 捕获并记录日志，不影响其他监听方与订阅循环 |
+
+重连退避与节点状态监视相同（起始 1 秒、翻倍、上限 10 秒，收到消息后重置），每次重连前重新读取发现文件。Go 侧监听方由 T4 的托盘与提示条使用：`AddActiveSessionListener(listener func(ActiveSessionState))`，回调在订阅 goroutine 中执行，不得长时间阻塞。该方法带函数参数，只供 Go 侧调用，界面不调用。
+
+本地客户端未实现 `ActiveSessionWatcher`（只有测试替身会出现）时记录一条错误并结束循环，不重试。
+
+## 导出诊断包
+### 功能描述
+`ExportDiagnostics(ctx)` 取本机服务生成的诊断包，追加桌面端日志，写入用户在系统保存对话框中选择的路径。只保存到本地，不提供任何上传。
+
+### 业务流程
+```ascii
+ExportDiagnostics
+  |
+  +-- 没有保存对话框 ---------------> 返回错误 保存对话框不可用
+  |
+  v
+LocalService.ExportDiagnostics (带重试规则)
+  +-- 本机服务不可用 ---------------> 返回错误 本机服务未运行，无法导出诊断包
+  +-- 其他错误 ---------------------> 返回错误 导出本机服务诊断包失败: ...
+  |
+  v
+打开保存对话框 (默认目录为桌面，默认文件名为 suggested_file_name)
+  +-- 用户取消 ---------------------> 返回 isCancelled=true，不写文件
+  |
+  v
+解析 zip -> 写同目录临时文件: 复制本机服务全部条目 + 追加 desktop/ 日志
+  +-- 失败 -------------------------> 删除临时文件，返回错误
+  |
+  v
+重命名为用户选择的路径 --------------> 返回 filePath
+```
+先取诊断包再打开对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`，本机服务不可用时也不必让用户先选路径。
+
+### desktop/ 日志规则
+| 项 | 规则 |
+| --- | --- |
+| 日志目录 | `DiagnosticsOptions.DesktopLogDir`，为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)` |
+| 范围 | 目录顶层、修改时间在最近 7 天内的 `desklink.log` 及其轮转备份 `desklink.log.1..3`（`logging.ListRecentLogFiles`，匹配 `*.log` 与 `*.log.<数字>`），条目名为 `desktop/<文件名>` |
+| 大小 | 每个文件只取末尾 10 MB，截断点不在文件开头时丢弃第一个换行符之前的不完整行，避免截断点落在凭据字段或 IP 中间而绕过脱敏 |
+| 脱敏 | 内容经 `packages/core/redact.RedactText`，邮箱只保留首字符与域名，IP 末段替换为 x，`code`、`password`、`pin`、`token`、`credential`、`secret` 等字段值替换为 `***` |
+| 读取失败 | 单个文件读取失败或目录无法读取不让导出失败，原因写入 `desktop/errors.txt`；写入压缩包本身失败才返回错误 |
+
+### 桌面端日志目录
+| 系统 | 目录 |
+| --- | --- |
+| macOS | `~/Library/Logs/DeskLink` |
+| Windows | `%LOCALAPPDATA%\DeskLink\logs`，环境变量为空时报错 |
+| 其他 | `$XDG_CACHE_HOME/DeskLink/logs`，未设置或非绝对路径时为 `~/.cache/DeskLink/logs` |
+
+`cmd/desklink/main.go` 用同一个目录调用 `logging.OpenLogger`，写入按大小轮转的 `desklink.log`（备份 `desklink.log.1..3`），桌面日志同时写 stderr 与该文件，文件打不开时只写 stderr。
+
 ## 剪贴板与文件传输
 `Options.ClipboardAccess` 非空时，`ServiceStartup` 在后台运行剪贴板 Agent（见 `clipboard.md`）；为空表示不支持，`GetClipboardState` 返回全 false。Agent 每次重连本地流前重新读取发现文件。文件发送的预检复用 `callWithRetry`，上传流使用缓存客户端（见 `file-transfer.md`）。
 
@@ -252,6 +325,14 @@ connector.Connect(deviceId, deviceName, WithQuality)
 ## 可注入依赖
 `Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、画质服务（`Quality`）、重连等待、日志、系统名、剪贴板读写、剪贴板时钟、文件选择对话框与用户主目录获取都可注入。`LocalClient`、`NodeStateStream` 与 `TransferClient` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
 
+诊断导出与会话订阅新增的注入项不进 `Options`，经包级函数配置（状态按服务实例保存在包内登记表中）：
+| 入口 | 说明 |
+| --- | --- |
+| `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)`） |
+| `StartSessionWatch(service)` | 开始订阅被控会话，返回停止函数 |
+
+`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 54 条。
+
 ## 异常与边界
 | 情况 | 行为 |
 | --- | --- |
@@ -259,9 +340,11 @@ connector.Connect(deviceId, deviceName, WithQuality)
 | 连接成功瞬间被取消 | 立即终止刚启动的 Moonlight，只推送 `cancelled` |
 | `CancelConnect` 重复调用 | 只推送一次 `cancelled` |
 | 会话进行中调用 `CancelConnect` | 返回 nil，不影响会话，结束会话用 `EndConnection` |
+| 导出诊断包时用户取消保存对话框 | 返回 `isCancelled=true`，不写文件，不留临时文件 |
+| 导出诊断包时目标文件已存在 | 对话框已让用户确认覆盖，重命名替换，失败时旧文件保持不变 |
 
 ## 测试
-用例见 `test_cases/desktop/unit/desk_service_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/deskservice/`。
+用例见 `test_cases/desktop/unit/desk_service_test_cases.md` 与 `test_cases/desktop/unit/diagnostics_export_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/deskservice/`。
 
 ## 前端对接
 真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。数据流总图见 `docs/diagrams/desktop-wiring.drawio`。

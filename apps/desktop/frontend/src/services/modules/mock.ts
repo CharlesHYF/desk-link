@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -20,6 +20,7 @@ import {
 import { normalizeFingerprint } from "@/utils/fingerprint";
 
 import type {
+	ActiveSessionRespVO,
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
@@ -29,7 +30,9 @@ import type {
 	ConnectCodeInfo,
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
-	ConnectionRecord,
+	ConnectionRecordDataSource,
+	ConnectionRecordFilterReqVO,
+	ConnectionRecordRespVO,
 	ConnectProgressRespVO,
 	ConnectStage,
 	ControllerCapability,
@@ -40,6 +43,7 @@ import type {
 	DeskDataSource,
 	DeskDevice,
 	DeskSetupSource,
+	DiagnosticsExportRespVO,
 	DirectRestoredRespVO,
 	InstallerDataSource,
 	InstallerEventHandler,
@@ -62,8 +66,11 @@ import type {
 	SaveQualitySelectionReqVO,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
-	StreamStats,
 	SetRemoteControlReqVO,
+	SettingsDataSource,
+	SettingsRespVO,
+	SettingsSaveReqVO,
+	StreamStats,
 	SwitchDisplayReqVO,
 	TransferFinishedRespVO,
 	TransferProgressRespVO,
@@ -288,45 +295,61 @@ const MOCK_DEVICES: DeskDevice[] = [
 	},
 ];
 
-const MOCK_CONNECTION_RECORDS: ConnectionRecord[] = [
+const MOCK_CONNECTION_RECORDS: ConnectionRecordRespVO[] = [
 	{
-		id: "r1",
+		recordId: "r1",
+		startedAt: 1796692320000,
+		direction: "controlled",
 		peerName: "办公室台式机",
-		peerIp: "100.88.41.17",
-		startedAt: "今天 09:12",
-		durationText: "1 小时 24 分",
-		isSuccess: true,
-		method: "同账号",
+		method: "same-account",
+		linkKind: "direct",
+		regionName: "",
+		durationMs: 5040000,
+		isInProgress: false,
+		result: "success",
+		endReason: "controller-ended",
 	},
 
 	{
-		id: "r2",
-		peerName: "未知设备",
-		peerIp: "203.0.113.42",
-		startedAt: "昨天 22:40",
-		durationText: "--",
-		isSuccess: false,
-		method: "连接码（错误 3 次）",
+		recordId: "r2",
+		startedAt: 1796654400000,
+		direction: "controlled",
+		peerName: "203.0.113.42",
+		method: "temporary-code",
+		linkKind: "relay",
+		regionName: "上海",
+		durationMs: 0,
+		isInProgress: false,
+		result: "wrong-password",
+		endReason: "none",
 	},
 
 	{
-		id: "r3",
-		peerName: "会议室笔记本",
-		peerIp: "192.168.1.41",
-		startedAt: "12 月 2 日 15:03",
-		durationText: "18 分",
-		isSuccess: true,
-		method: "固定密码",
+		recordId: "r3",
+		startedAt: 1796626980000,
+		direction: "control",
+		peerName: "192.168.1.41",
+		method: "fixed-password",
+		linkKind: "lan",
+		regionName: "",
+		durationMs: 1080000,
+		isInProgress: false,
+		result: "success",
+		endReason: "host-local-ended",
 	},
 
 	{
-		id: "r4",
+		recordId: "r4",
+		startedAt: 1796558100000,
+		direction: "control",
 		peerName: "家里的 Mac Studio",
-		peerIp: "100.64.9.200",
-		startedAt: "12 月 1 日 20:15",
-		durationText: "2 小时 6 分",
-		isSuccess: true,
-		method: "同账号",
+		method: "same-account",
+		linkKind: "direct",
+		regionName: "",
+		durationMs: 0,
+		isInProgress: true,
+		result: "success",
+		endReason: "none",
 	},
 ];
 
@@ -918,6 +941,7 @@ const mockConnectFinishedRegistry = createHandlerRegistry<ConnectFinishedRespVO>
 
 const mockSessionEndedRegistry = createHandlerRegistry<SessionEndedRespVO>();
 
+const mockActiveSessionRegistry = createHandlerRegistry<ActiveSessionRespVO>();
 const mockClipboardStateRegistry = createHandlerRegistry<ClipboardStateRespVO>();
 
 const mockClipboardSyncedRegistry = createHandlerRegistry<ClipboardSyncedRespVO>();
@@ -1397,7 +1421,6 @@ export const mockDeskDataSource: DeskDataSource = {
 			account: MOCK_ACCOUNT,
 			localMachine: MOCK_LOCAL_MACHINE,
 			devices: MOCK_DEVICES,
-			connectionRecords: MOCK_CONNECTION_RECORDS,
 			transfers: [],
 			controller: MOCK_CONTROLLER,
 			componentVersions: MOCK_COMPONENT_VERSIONS,
@@ -1533,6 +1556,20 @@ export const mockDeskDataSource: DeskDataSource = {
 
 	async endActiveSession(): Promise<void> {
 		mockDeskState.hasActiveSession = false;
+		mockActiveSessionRegistry.emit({
+			hasActiveSession: false,
+			clientName: "",
+			sessionId: "",
+		});
+	},
+
+	async exportDiagnostics(): Promise<DiagnosticsExportRespVO> {
+		await new Promise((resolve) => setTimeout(resolve, MOCK_EXPORT_DELAY_MS));
+
+		return {
+			filePath: MOCK_DIAGNOSTICS_PATH,
+			isCancelled: false,
+		};
 	},
 
 	async getClipboardState(): Promise<ClipboardStateRespVO> {
@@ -1650,6 +1687,7 @@ export const mockDeskDataSource: DeskDataSource = {
 
 	onSessionEnded: mockSessionEndedRegistry.subscribe,
 
+	onActiveSession: mockActiveSessionRegistry.subscribe,
 	onClipboardState: mockClipboardStateRegistry.subscribe,
 
 	onClipboardSynced: mockClipboardSyncedRegistry.subscribe,
@@ -1662,6 +1700,10 @@ export const mockDeskDataSource: DeskDataSource = {
 
 	onTransferFinished: mockTransferFinishedRegistry.subscribe,
 };
+
+const MOCK_EXPORT_DELAY_MS = 800;
+
+const MOCK_DIAGNOSTICS_PATH = "~/Desktop/desklink-diagnostics-20261208.zip";
 
 const MOCK_UPDATE_TOTAL_BYTES = 48000000;
 
@@ -2412,7 +2454,32 @@ const mockCodeState: ConnectCodeInfo = {
 	isSuspended: false,
 	lanIps: [MOCK_LOCAL_MACHINE.lanIp],
 	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
+	isLanConnectAllowed: true,
 };
+
+let mockConnectionRecords: ConnectionRecordRespVO[] = structuredClone(MOCK_CONNECTION_RECORDS);
+
+/**
+ * 按方向与结果筛选模拟的连接记录，选择全部时不过滤对应条件
+ * @param filter 方向与结果筛选条件
+ */
+function filterMockRecords(filter: ConnectionRecordFilterReqVO): ConnectionRecordRespVO[] {
+	const records: ConnectionRecordRespVO[] = [];
+
+	for (const record of mockConnectionRecords) {
+		if (filter.direction !== "all" && record.direction !== filter.direction) {
+			continue;
+		}
+
+		if (filter.result !== "all" && record.result !== filter.result) {
+			continue;
+		}
+
+		records.push(structuredClone(record));
+	}
+
+	return records;
+}
 
 /**
  * 生成模拟的 6 位临时连接码
@@ -2466,5 +2533,44 @@ export const mockConnectCodeDataSource: ConnectCodeDataSource = {
 
 			signal.addEventListener("abort", () => resolve(), { once: true });
 		});
+	},
+};
+
+export const mockConnectionRecordDataSource: ConnectionRecordDataSource = {
+	async listConnectionRecords(filter) {
+		return filterMockRecords(filter);
+	},
+
+	async clearConnectionRecords() {
+		mockConnectionRecords = [];
+	},
+
+	async setLanConnectAllowed(isAllowed) {
+		mockCodeState.isLanConnectAllowed = isAllowed;
+	},
+};
+
+const mockSettings: SettingsRespVO = {
+	isOpenWindowAtLogin: false,
+	isCloseToTray: true,
+	language: "zh-CN",
+	fileReceiveDir: "~/Downloads/DeskLink",
+};
+
+const MOCK_CHOSEN_RECEIVE_DIR = "~/Documents/DeskLink 接收";
+
+export const mockSettingsDataSource: SettingsDataSource = {
+	async getSettings() {
+		return structuredClone(mockSettings);
+	},
+
+	async saveSettings(request: SettingsSaveReqVO) {
+		Object.assign(mockSettings, request);
+
+		return structuredClone(mockSettings);
+	},
+
+	async chooseFileReceiveDir() {
+		return MOCK_CHOSEN_RECEIVE_DIR;
 	},
 };

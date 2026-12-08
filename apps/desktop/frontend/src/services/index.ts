@@ -1,13 +1,14 @@
 /**
- * 界面数据源、连接码数据源、部署权限数据源、安装器数据源、更新数据源与画质数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
+ * 界面数据源、连接码数据源、设置数据源、部署权限数据源、安装器数据源、更新数据源与画质数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
-import { localConnectCodeDataSource } from "@/services/modules/local";
-import { mockConnectCodeDataSource, mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockQualityDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { localConnectCodeDataSource, localConnectionRecordDataSource } from "@/services/modules/local";
+import { mockConnectCodeDataSource, mockConnectionRecordDataSource, mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockQualityDataSource, mockSettingsDataSource, mockUpdateDataSource } from "@/services/modules/mock";
 import { wailsQualityDataSource } from "@/services/modules/quality";
+import { wailsSettingsDataSource } from "@/services/modules/settings";
 import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
@@ -15,6 +16,8 @@ import type {
 	ConnectByCodeReqVO,
 	ConnectCodeDataSource,
 	ConnectDeviceReqVO,
+	ConnectionRecordDataSource,
+	ConnectionRecordFilterReqVO,
 	ConnectRequestEvent,
 	DefaultPresetReqVO,
 	DeskDataSource,
@@ -29,6 +32,8 @@ import type {
 	QualityDataSource,
 	QualityOptionsReqVO,
 	SaveQualitySelectionReqVO,
+	SettingsDataSource,
+	SettingsSaveReqVO,
 	SetRemoteControlReqVO,
 	SwitchDisplayReqVO,
 	UninstallReqVO,
@@ -155,7 +160,6 @@ function buildEmptySnapshot(): DeskSnapshot {
 			certificateFingerprint: "",
 		},
 		devices: [],
-		connectionRecords: [],
 		transfers: [],
 		controller: {
 			displayText: "",
@@ -229,6 +233,10 @@ export const deskDataSource: DeskDataSource = {
 		await (await resolveDeskDataSource()).endActiveSession();
 	},
 
+	async exportDiagnostics() {
+		return (await resolveDeskDataSource()).exportDiagnostics();
+	},
+
 	async connectDevice(request: ConnectDeviceReqVO) {
 		await (await resolveDeskDataSource()).connectDevice(request);
 	},
@@ -291,6 +299,10 @@ export const deskDataSource: DeskDataSource = {
 
 	onSessionEnded(handler) {
 		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onSessionEnded(handler));
+	},
+
+	onActiveSession(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onActiveSession(handler));
 	},
 
 	onClipboardState(handler) {
@@ -493,5 +505,41 @@ export const connectCodeDataSource: ConnectCodeDataSource = {
 
 	async watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal) {
 		await (await resolveConnectCodeDataSource()).watchConnectRequests(onEvent, signal);
+	},
+};
+
+function resolveConnectionRecordDataSource(): Promise<ConnectionRecordDataSource> {
+	return resolveSource(localConnectionRecordDataSource, mockConnectionRecordDataSource);
+}
+
+export const connectionRecordDataSource: ConnectionRecordDataSource = {
+	async listConnectionRecords(filter: ConnectionRecordFilterReqVO) {
+		return (await resolveConnectionRecordDataSource()).listConnectionRecords(filter);
+	},
+
+	async clearConnectionRecords() {
+		await (await resolveConnectionRecordDataSource()).clearConnectionRecords();
+	},
+
+	async setLanConnectAllowed(isAllowed: boolean) {
+		await (await resolveConnectionRecordDataSource()).setLanConnectAllowed(isAllowed);
+	},
+};
+
+function resolveSettingsDataSource(): Promise<SettingsDataSource> {
+	return resolveSource(wailsSettingsDataSource, mockSettingsDataSource);
+}
+
+export const settingsDataSource: SettingsDataSource = {
+	async getSettings() {
+		return (await resolveSettingsDataSource()).getSettings();
+	},
+
+	async saveSettings(request: SettingsSaveReqVO) {
+		return (await resolveSettingsDataSource()).saveSettings(request);
+	},
+
+	async chooseFileReceiveDir() {
+		return (await resolveSettingsDataSource()).chooseFileReceiveDir();
 	},
 };

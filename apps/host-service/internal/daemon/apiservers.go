@@ -11,16 +11,19 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/clipboardsync"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connection"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/diagnostics"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localservice"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localtransfer"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
@@ -35,6 +38,9 @@ const expiryCheckInterval = 5 * time.Second
 
 // connectionCloseTimeout 是退出时通知被控端结束会话并关闭回环转发的上限。
 const connectionCloseTimeout = 5 * time.Second
+
+// sunshineVersionTimeout 是导出诊断信息时读取 Sunshine 版本的超时。
+const sunshineVersionTimeout = 2 * time.Second
 
 // ServiceNode 是提供 ConnectRPC 接口所需的完整节点能力，由 tailnet.Node 实现。
 type ServiceNode interface {
@@ -77,11 +83,15 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}
 
 	stream.BindSessions(sessions)
+	stream.BindLANConnect(codes)
 
-	if stream.isEnabled() {
-		sessions.SetEndHandler(stream.HandleSessionEnd)
-		sessions.SetReplaceHandler(stream.HandleSessionReplaced)
+	recording := &connectionRecording{
+		store: newRecordStore(options, logger),
+		links: &lazyLinkSource{},
 	}
+
+	sessions.SetEndHandler(buildSessionEndHandler(recording.store, stream))
+	sessions.SetReplaceHandler(buildSessionReplaceHandler(recording.store, stream))
 
 	transfer := newTransferDependencies(logger, options)
 
@@ -113,7 +123,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}()
 
 	if options.RemoteAPIAddress != "" {
-		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, switcher, sessions, stream, codes, transfer, options); err != nil {
+		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, switcher, sessions, stream, codes, recording, transfer, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -122,7 +132,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}
 
 	if options.LocalAPIDiscoveryPath != "" {
-		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, codes, stream, transfer, options); err != nil {
+		if err := startLocalAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, codes, stream, recording, transfer, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -170,7 +180,7 @@ func newTransferDependencies(logger *slog.Logger, options Options) *transferDepe
 	return dependencies
 }
 
-// endActiveSession 在服务退出时结束进行中的会话，触发结束处理函数关闭串流并取消连接码会话新增的配对。
+// endActiveSession 在服务退出时结束进行中的会话，触发结束处理函数补全连接记录、关闭串流并取消连接码会话新增的配对。
 func endActiveSession(sessions *session.Manager) {
 	activeSession, hasActive := sessions.GetActive()
 
@@ -178,7 +188,182 @@ func endActiveSession(sessions *session.Manager) {
 		return
 	}
 
-	_ = sessions.End(activeSession.ID)
+	_ = sessions.EndWithReason(activeSession.ID, session.EndReasonHostLocalEnded)
+}
+
+// connectionRecording 汇总连接记录所需的存储与链路来源，被控侧接口与控制端连接服务共用。
+type connectionRecording struct {
+	store *records.Store
+	links *lazyLinkSource
+}
+
+// lazyLinkSource 延迟绑定链路快照来源：被控侧接口先于链路监视器创建，监视器创建后再绑定，未绑定时返回空列表。
+type lazyLinkSource struct {
+	mutex  sync.Mutex
+	source localservice.PeerLinkSource
+}
+
+// Bind 绑定链路快照来源。
+func (lazy *lazyLinkSource) Bind(source localservice.PeerLinkSource) {
+	lazy.mutex.Lock()
+	lazy.source = source
+	lazy.mutex.Unlock()
+}
+
+// GetLinks 返回已绑定来源的最近一次链路快照，未绑定时返回 nil。
+func (lazy *lazyLinkSource) GetLinks() []tailnet.PeerLink {
+	lazy.mutex.Lock()
+	source := lazy.source
+	lazy.mutex.Unlock()
+
+	if source == nil {
+		return nil
+	}
+
+	return source.GetLinks()
+}
+
+// getConnectionRecordsPath 返回连接记录文件的路径，与控制端设备记录文件同目录，没有配置设备记录文件时返回空字符串表示只保存在内存。
+func getConnectionRecordsPath(options Options) string {
+	if options.ConnectionStatePath == "" {
+		return ""
+	}
+
+	return filepath.Join(filepath.Dir(options.ConnectionStatePath), records.FileName)
+}
+
+// newRecordStore 创建连接记录存储，记录文件无法读取时记录告警并改用内存存储，不阻止服务启动。
+func newRecordStore(options Options, logger *slog.Logger) *records.Store {
+	store, err := records.New(records.Options{Path: getConnectionRecordsPath(options), Logger: logger})
+
+	if err == nil {
+		return store
+	}
+
+	logger.Warn("读取连接记录失败，本次运行的连接记录只保存在内存", "error", err)
+
+	memoryStore, err := records.New(records.Options{Logger: logger})
+
+	if err != nil {
+		logger.Error("创建内存连接记录存储失败", "error", err)
+	}
+
+	return memoryStore
+}
+
+// newDiagnosticsCollector 创建诊断信息导出器，日志目录取 GetLogDir 与服务写日志的目录一致，目录解析失败或 Sunshine 配置目录没有配置时压缩包不含对应日志。
+func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links localservice.PeerLinkSource, store *records.Store, stream *hostStream, options Options) *diagnostics.Collector {
+	logDir, err := GetLogDir()
+	if err != nil {
+		logger.Warn("解析服务日志目录失败，诊断包不含服务日志", "error", err)
+	}
+
+	collectorOptions := diagnostics.Options{
+		LogDir:            logDir,
+		SunshineConfigDir: options.SunshineConfigDir,
+		Node:              node,
+		Ports:             &streamPortsSource{stream: stream},
+		Records:           store,
+		SunshineVersion:   newSunshineVersionReader(stream),
+	}
+
+	if links != nil {
+		collectorOptions.Links = links
+	}
+
+	return diagnostics.NewCollector(collectorOptions)
+}
+
+// newSunshineVersionReader 创建读取运行中 Sunshine 版本的函数，Sunshine 没有运行时返回空串且不报错。
+func newSunshineVersionReader(stream *hostStream) func(ctx context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		client, err := stream.newSunshineClient()
+
+		if errors.Is(err, errSunshineNotRunning) {
+			return "", nil
+		}
+
+		if err != nil {
+			return "", fmt.Errorf("获取 Sunshine 客户端失败: %w", err)
+		}
+
+		reader, isReader := client.(hostinfo.ServerInfoReader)
+
+		if !isReader {
+			return "", errServerInfoUnsupported
+		}
+
+		requestCtx, cancel := context.WithTimeout(ctx, sunshineVersionTimeout)
+		defer cancel()
+
+		info, err := reader.GetServerInfo(requestCtx)
+
+		if err != nil {
+			return "", fmt.Errorf("读取 serverinfo 失败: %w", err)
+		}
+
+		return info.AppVersion, nil
+	}
+}
+
+// streamPortsSource 把被控端串流当前使用的端口组提供给诊断信息导出器。
+type streamPortsSource struct {
+	stream *hostStream
+}
+
+var _ diagnostics.PortsSource = (*streamPortsSource)(nil)
+
+// GetPortsInfo 返回 tailnet 对外基准端口与 Sunshine 实际端口组，Sunshine 没有运行时实际端口组为零值。
+func (source *streamPortsSource) GetPortsInfo() (diagnostics.PortsInfo, error) {
+	source.stream.mutex.Lock()
+	actualSet := source.stream.actualSet
+	instance := source.stream.instance
+	source.stream.mutex.Unlock()
+
+	isReused := false
+	reporter, isReporter := instance.(lastBaseReporter)
+
+	if isReporter {
+		isReused = reporter.IsReusedLastBase()
+	}
+
+	return diagnostics.PortsInfo{
+		BasePort:         ports.StandardBase,
+		ActualSet:        actualSet,
+		IsReusedPrevious: actualSet.Base != 0 && isReused,
+	}, nil
+}
+
+// lastBaseReporter 是可以报告最近一次启动是否沿用上次基准端口的 Sunshine 实例。
+type lastBaseReporter interface {
+	IsReusedLastBase() bool
+}
+
+// IsReusedLastBase 返回运行中 Sunshine 最近一次启动是否沿用了上次保存的基准端口。
+func (instance *managerInstance) IsReusedLastBase() bool {
+	return instance.manager.IsReusedLastBase()
+}
+
+// buildSessionEndHandler 创建会话结束处理函数：先补全连接记录，配置了 Sunshine 时再关闭串流。
+func buildSessionEndHandler(store *records.Store, stream *hostStream) func(session.Session) {
+	return func(endedSession session.Session) {
+		store.HandleSessionEnd(endedSession)
+
+		if stream.isEnabled() {
+			stream.HandleSessionEnd(endedSession)
+		}
+	}
+}
+
+// buildSessionReplaceHandler 创建同设备替换旧会话的处理函数：先结束旧会话的连接记录，配置了 Sunshine 时再转交配对。
+func buildSessionReplaceHandler(store *records.Store, stream *hostStream) func(session.Session, session.Session) {
+	return func(replacedSession session.Session, openedSession session.Session) {
+		store.HandleSessionReplaced(replacedSession, openedSession)
+
+		if stream.isEnabled() {
+			stream.HandleSessionReplaced(replacedSession, openedSession)
+		}
+	}
 }
 
 // newProvider 创建设备信息提供者与切换显示器的操作器，配置了开关文件路径时读取并保存被控开关。
@@ -358,7 +543,7 @@ func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInst
 
 // startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口，并交给串流按被控开关与登录状态管理局域网接口，局域网接口只有临时连接码与固定密码能通过鉴权。
 // switcher 非空时设置为会话操作器，transfer 提供剪贴板转发与文件接收，tailnet 接口与局域网接口共用同一份 dependencies。
-func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, switcher *hostinfo.Switcher, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, transfer *transferDependencies, options Options) error {
+func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, switcher *hostinfo.Switcher, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, recording *connectionRecording, transfer *transferDependencies, options Options) error {
 	address := options.RemoteAPIAddress
 	dependencies := remoteapi.Dependencies{
 		Verifier:    node,
@@ -371,6 +556,10 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		Clipboard:   transfer.hub,
 		Logger:      logger,
 	}
+	recordingOptions := remoteapi.RecordingOptions{
+		Recorder: recording.store,
+		Links:    recording.links,
+	}
 
 	if switcher != nil {
 		dependencies.Operator = switcher
@@ -380,13 +569,15 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		dependencies.Files = transfer.receiver
 	}
 
-	handler, err := remoteapi.NewHandler(dependencies)
+	baseHandler, err := remoteapi.NewHandler(dependencies)
 
 	if err != nil {
 		return fmt.Errorf("创建 tailnet 接口失败: %w", err)
 	}
 
-	stream.BindLANAPI(newLANAPIServer(logger, dependencies, options.LANRemoteAPIAddress, options.LANCertificatePath))
+	handler := remoteapi.WithRecording(baseHandler, recordingOptions)
+
+	stream.BindLANAPI(newLANAPIServer(logger, dependencies, recordingOptions, options.LANRemoteAPIAddress, options.LANCertificatePath))
 	stream.reconcileLANAPI(ctx)
 
 	listener, err := node.Listen("tcp", address)
@@ -411,7 +602,7 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 
 // startLocalAPI 在本机回环地址上启动界面使用的接口，并写入发现文件，退出时关闭连接服务并删除发现文件。
 // LocalService、ConnectionService 与 LocalTransferService 共用同一个访问令牌，退出时先停止剪贴板控制器再关闭连接服务。
-func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, codes *connectcode.Manager, stream *hostStream, transfer *transferDependencies, options Options) error {
+func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, codes *connectcode.Manager, stream *hostStream, recording *connectionRecording, transfer *transferDependencies, options Options) error {
 	discoveryPath := options.LocalAPIDiscoveryPath
 	token, err := localapi.GenerateToken()
 
@@ -437,6 +628,8 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 		DirectLoopback: directLoopback,
 		StatePath:      options.ConnectionStatePath,
 		Logger:         logger,
+		Recorder:       recording.store,
+		Links:          recording.links,
 	})
 
 	if err != nil {
@@ -464,6 +657,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	if realNode, isRealNode := node.(*tailnet.Node); isRealNode {
 		monitor := tailnet.NewLinkMonitor(realNode, tailnet.DefaultLinkInterval)
 		links = monitor
+		recording.links.Bind(monitor)
 
 		waitGroup.Add(1)
 
@@ -475,7 +669,10 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)))
+	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
+	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
+	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, stream, options))
+	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localService))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 	mux.Handle(transferPath, transferHandler)
 

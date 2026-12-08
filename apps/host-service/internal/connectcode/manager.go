@@ -1,6 +1,6 @@
 // 被控端连接码管理器，维护临时码、固定密码、输错锁定与本机确认
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package connectcode 实现未登录场景下的临时连接码与固定密码校验。
 package connectcode
@@ -51,6 +51,8 @@ const DefaultConfirmTimeout = 30 * time.Second
 type storedSettings struct {
 	PasswordHash      string `json:"password_hash"`
 	IsConfirmDisabled bool   `json:"is_confirm_disabled"`
+	// IsLANConnectDisabled 取反保存，旧文件没有该字段时默认允许局域网连接码连接。
+	IsLANConnectDisabled bool `json:"is_lan_connect_disabled"`
 }
 
 // Options 是管理器的构造参数。
@@ -65,10 +67,11 @@ type Options struct {
 
 // Info 是界面展示的连接码状态。
 type Info struct {
-	TemporaryCode     string
-	HasFixedPassword  bool
-	IsConfirmRequired bool
-	IsSuspended       bool
+	TemporaryCode       string
+	HasFixedPassword    bool
+	IsConfirmRequired   bool
+	IsSuspended         bool
+	IsLANConnectAllowed bool
 }
 
 // ConfirmEvent 是本机确认请求的状态事件，IsResolved 为 true 表示请求已结束，界面应关闭弹窗。
@@ -105,6 +108,7 @@ type Manager struct {
 	temporaryCode     string
 	passwordHash      string
 	isConfirmDisabled bool
+	isLANDisabled     bool
 	isSuspended       bool
 	sources           map[string]*sourceRecord
 	globalFailures    []time.Time
@@ -153,11 +157,37 @@ func (manager *Manager) GetInfo() Info {
 	defer manager.mu.Unlock()
 
 	return Info{
-		TemporaryCode:     manager.temporaryCode,
-		HasFixedPassword:  manager.passwordHash != "",
-		IsConfirmRequired: !manager.isConfirmDisabled,
-		IsSuspended:       manager.isSuspended,
+		TemporaryCode:       manager.temporaryCode,
+		HasFixedPassword:    manager.passwordHash != "",
+		IsConfirmRequired:   !manager.isConfirmDisabled,
+		IsSuspended:         manager.isSuspended,
+		IsLANConnectAllowed: !manager.isLANDisabled,
 	}
+}
+
+// IsLANConnectAllowed 返回是否允许局域网连接码连接，默认允许。
+func (manager *Manager) IsLANConnectAllowed() bool {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	return !manager.isLANDisabled
+}
+
+// SetLANConnectAllowed 保存是否允许局域网连接码连接，保存失败时保持原值。
+func (manager *Manager) SetLANConnectAllowed(isAllowed bool) error {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	previous := manager.isLANDisabled
+	manager.isLANDisabled = !isAllowed
+
+	if err := manager.saveSettingsLocked(); err != nil {
+		manager.isLANDisabled = previous
+
+		return err
+	}
+
+	return nil
 }
 
 // RefreshCode 生成新的临时码并返回。
@@ -604,6 +634,7 @@ func (manager *Manager) loadSettings() error {
 
 	manager.passwordHash = settings.PasswordHash
 	manager.isConfirmDisabled = settings.IsConfirmDisabled
+	manager.isLANDisabled = settings.IsLANConnectDisabled
 
 	return nil
 }
@@ -615,8 +646,9 @@ func (manager *Manager) saveSettingsLocked() error {
 	}
 
 	content, err := json.Marshal(storedSettings{
-		PasswordHash:      manager.passwordHash,
-		IsConfirmDisabled: manager.isConfirmDisabled,
+		PasswordHash:         manager.passwordHash,
+		IsConfirmDisabled:    manager.isConfirmDisabled,
+		IsLANConnectDisabled: manager.isLANDisabled,
 	})
 
 	if err != nil {
