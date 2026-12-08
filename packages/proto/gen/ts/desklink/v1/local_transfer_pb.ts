@@ -273,7 +273,7 @@ export const GetReceiveDirectoryResponseSchema: GenMessage<GetReceiveDirectoryRe
   messageDesc(file_desklink_v1_local_transfer, 10);
 
 /**
- * SetReceiveDirectoryRequest 指定新的接收目录，必须是已存在且可写的绝对路径。
+ * SetReceiveDirectoryRequest 指定新的接收目录，必须是绝对路径，目录不存在时服务自动创建。
  *
  * @generated from message desklink.v1.SetReceiveDirectoryRequest
  */

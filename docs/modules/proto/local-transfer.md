@@ -4,7 +4,7 @@
 > 所属应用：packages/proto（接口定义）、packages/core/transferlimit（限额常量）、packages/core/localapi（客户端）
 > 关联表：无
 > 关联服务：桌面应用通过 `localapi.NewTransferClient` 调用；本机服务再经 tailnet 调用被控端 `FileService`
-> 需求来源：docs/prd.md 3.8 剪贴板同步、3.15 文件传输
+> 需求来源：docs/prd.md 3.8 剪贴板与文件传输
 
 ## 当前状态
 接口定义、生成代码、限额常量、客户端与服务端处理器（`apps/host-service/internal/localtransfer`，见 `docs/modules/host-service/clipboard-sync.md`）均已完成。与 `LocalService` 共用同一个本地接口端口与访问令牌，决定见 `docs/decisions.md` 决定 27 至 30。
@@ -45,7 +45,7 @@
 | PrepareFileUploadRequest | `device_id`、`file_count`、`total_bytes` | `file_count` 在 1 到 1000 之间，`device_id` 必须对应一个进行中的会话 |
 | UploadFileRequest | 首条 `header`，其后 `chunk` | 首条必须是 header，每个分块不超过 256 KiB |
 | UploadFileHeader | `device_id`、`file_info` | `file_info.transfer_id` 必填，`relative_path` 为相对路径且不得跳出接收目录 |
-| SetReceiveDirectoryRequest | `path` | 已存在且可写的绝对路径 |
+| SetReceiveDirectoryRequest | `path` | 必须是绝对路径，目录不存在时服务自动创建 |
 
 ## 返回
 | 消息 | 字段 | 说明 |
@@ -86,4 +86,4 @@
 放在 `packages/core/transferlimit`：`MaxClipboardTextBytes`、`MaxClipboardPNGBytes`、`MaxFilesPerTransfer`、`FileChunkBytes`、`ClipboardDebounce`、`ClipboardPollInterval`、`ClipboardReadMaxBytes`、`FileReadMaxBytes`；`ValidateClipboardSize` 对超限返回 `ErrClipboardTooLarge`，类型未指定返回 `ErrClipboardTypeUnsupported`。
 
 ## 测试
-测试代码在 `packages/core/transferlimit/limits_test.go` 与 `packages/core/localapi/localapi_test.go`，用例清单见 `test_cases/core/unit/transferlimit_test_cases.md` 与 `localapi_test_cases.md`。压测：不适用，本任务只定义接口与客户端，处理器与压测随后续子任务提供。
+测试代码在 `packages/core/transferlimit/limits_test.go` 与 `packages/core/localapi/localapi_test.go`，用例清单见 `test_cases/core/unit/transferlimit_test_cases.md` 与 `localapi_test_cases.md`。服务端处理器在 `apps/host-service/internal/localtransfer`，压测脚本 `test_cases/stress/file_upload.js`，报告 `test_cases/stress/report.md`。

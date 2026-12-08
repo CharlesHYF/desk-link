@@ -627,7 +627,7 @@ func (x *GetReceiveDirectoryResponse) GetPath() string {
 	return ""
 }
 
-// SetReceiveDirectoryRequest 指定新的接收目录，必须是已存在且可写的绝对路径。
+// SetReceiveDirectoryRequest 指定新的接收目录，必须是绝对路径，目录不存在时服务自动创建。
 type SetReceiveDirectoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
