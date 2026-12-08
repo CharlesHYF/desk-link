@@ -72,3 +72,46 @@ LocalService.ExportDiagnostics
 
 ## 前端接入
 设置页诊断分区调用 `DeskService.ExportDiagnostics`：内容固定，没有勾选项；导出中显示不确定进度，成功显示返回的 `filePath`，`isCancelled` 为 true 时不提示，失败提示错误原文。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。
+
+## 导出流程图
+```text
+设置页诊断分区 exportDiagnostics
+        |
+        v
++-------------------------------+
+| DeskService.ExportDiagnostics |
++-------------------------------+
+        | 1. 调用本机服务 (callWithRetry)
+        v
++-------------------------------+
+| LocalService.ExportDiagnostics|
++-------------------------------+
+        |
+        v
++-------------------------------+     +-------------------------------+
+| diagnostics.Collector.Export  | --> | 日志、端口、tsnet、连接记录   |
++-------------------------------+     +-------------------------------+
+        | 每个条目写入前 redact.RedactText
+        v
++-------------------------------+
+| zip 字节 + 建议文件名         |
++-------------------------------+
+        | 2. 返回 DeskService
+        v
++-------------------------------+
+| 保存对话框 ChooseSaveFile     |
++-------------------------------+
+        | 路径为空: IsCancelled 为 true, 不写文件
+        v
++-------------------------------+
+| writeDiagnosticsArchive       |
+| 复制 zip 条目, 追加 desktop/  |
+| 日志 (redact.RedactText)      |
++-------------------------------+
+        | 3. 同目录临时文件, rename 写盘
+        v
+用户选择的路径 (返回 filePath)
+```
+
+- 先取本机服务的诊断包，再弹保存对话框：建议文件名来自本机服务的返回值，本机服务连不上时不会弹出对话框。
+- 桌面端只追加 `desktop/` 日志，不改动本机服务已写入的条目。
