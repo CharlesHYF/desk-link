@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R3-1",
+ "verified_sha": "a19d51b7623691e535f4a1b539f902db858bc79f",
+ "base_sha": "ed8d856cf7de65761d89cebb577df43af78d603b",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:6beb799b-c93c-42bc-8fc8-cbf88308c936",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:R3-1:a19d51b76236",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "fc64515c8c58f4d7efc345fd832d57652e82845359aacc0ca97f734d7b60eaaf",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2039808942/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat ed8d856cf7de65761d89cebb577df43af78d603b..a19d51b7623691e535f4a1b539f902db858bc79f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a420b1e296337476d35e629538715378c8ad29c7a89d72daf8d1bee3f51bb1b7",
+   "output_tail": " docs/modules/desktop/overview.md | 6 +++---\n 1 file changed, 3 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "grep -n '| 允许被控 | 开关调用 `setRemoteControlAllowed`' docs/modules/desktop/overview.md",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "grep -n '| 允许被控 |' docs/modules/desktop/overview.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ac16c453e1268278a7d52127cf26559ee964f1103df1b13d34cbae6b91e9fe65",
+   "output_tail": "249:| 允许被控 | 开关调用 `requestRemoteControlAllowed`（`store/modules/permissionGuide.ts`）；macOS 缺屏幕录制或辅助功能权限时不调用后台，开关保持关闭并打开 Shell 挂载的权限引导；Windows 或权限齐全时调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚，详见下文\"被控权限引导\" |"
+  },
+  {
+   "cmd": "grep -n '本机卡片显示\"本机\"标签' docs/modules/desktop/overview.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "69c83d78640a852f58aa71ef70ade8b3ea0bb29411bd436717bb688e375cfb4f",
+   "output_tail": "67:- 本机卡片显示\"本机\"标签与 `deskData.localMachine` 的名称、tailnet IP；\"允许被远程控制\"开关调用 `requestRemoteControlAllowed`，\"缺少权限，不能被控制\"标签点击调用 `openPermissionGuide` 打开权限引导，失败时 store 回滚开关，卡片提示\"设置失败：原因\""
+  },
+  {
+   "cmd": "grep -n '引导页' docs/modules/desktop/overview.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61ffd83b3e9ae3cc3e3dc706aa5211def3684f47f976bfe0801ed0efa2923000",
+   "output_tail": "242:引导页与设置页网络分区的登录、退出登录、权限与被控开关只经 `@/store` 的动作与状态，不再有模拟计时。需求来源：`docs/prd.md` 3.2、3.3 登录小节。\n253:- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点\"进入设备列表\"、\"不登录，用连接码连接\"；权限页的\"暂不授权\"只进入登录步骤，不写入\n255:- 本地存储不可用（读取抛出异常）时视为已完成，避免进入设备列表后被循环跳回引导页\n306:- 权限页：每项显示已授权或未授权，缺权限时显示要勾选的条目 `settingsEntryName`；进入页面时检测一次，之后每 `PERMISSION_POLL_MS`（2000 毫秒）检测一次，离开页面清除计时器；窗口 focus 与 `visibilitychange`（可见时）在引导页存在期间都会检测；两项通过显示\"可以被远程控制了\"，否则按钮为\"暂不授权\"，可跳过。\n308:- 逐项权限列表（状态标签、\"去授权\"按钮、\"在系统设置的列表中勾选 <settingsEntryName>\"提示）抽为全局组件 `DeskPermissionList`，引导页与权限引导弹窗共用，在 `main.ts` 注册。\n315:3. `not-deployed` 或 `bundle-not-installed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`；`bundle-not-installed` 时部署页显示后端文案（请先把 DeskLink 拖进应用程序再打开）并禁用继续。\n322:权限缺失时打开被控开关，原先会直接调用后台并提示\"已允许本机被远程控制\"，开关看似打开而实际无法被控。现在设备页本机卡片、设置页被控设置、首次启动引导页的\"允许本机被远程控制？\"步骤的开关都改为调用 `requestRemoteControlAllowed(isAllowed)`（`store/modules/permissionGuide.ts`），缺权限时不调用后台、开关保持关闭并弹出权限引导；引导页在 Shell 的 `bare` 布局下渲染，复用 Shell 挂载的 `PermissionGuideDialog`，不再单独挂载。需求来源：`docs/prd.md` 3.2 与负责人 2026-12-08 实测反馈，用例见 `test_cases/desktop/regression/permission_guide_test_cases.md`。"
+  },
+  {
+   "cmd": "git diff ed8d856..a19d51b -- docs | perl -CS -ne 'print \"$.: $_\" if /[\\x{201C}\\x{201D}\\x{2018}\\x{2019}\\x{2014}\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}]/'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 67,
+   "description": "第 67 行写的是 卡片提示\"设置失败：原因\"，但这条提示由 store/modules/permissionGuide.ts:39 的 toast.error 全局弹出，卡片里没有内联的错误展示。这个措辞是改动前就有的，子任务说明也要求保留，所以不影响结论；后续可以改成 toast 提示，和第 249 行用词一致。",
+   "evidence": "grep -rn '设置失败' apps/desktop/frontend/src/views/Devices apps/desktop/frontend/src/store 只命中 permissionGuide.ts:39 的 toast.error(`设置失败：${reason}`)"
+  }
+ ],
+ "created_at": "2026-12-08T15:07:38Z"
+}
