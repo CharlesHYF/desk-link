@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "7e7322a46821e0ba31bb75bc1adea2de1f9b0f55",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:04ba8f23-8001-41ae-aa00-1ffd3b4c5bc7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T2:7e7322a46821",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "c2a0e00293d326b74eb1e4f1d695d41068f5b91c1b40463ec63bb7f347478221",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1530168441/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..7e7322a46821e0ba31bb75bc1adea2de1f9b0f55; git log --oneline 2b21362..7e7322a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "af8d642dd2bfda9c0ed410566717edb76a492a92301f1bfcee6b26a769ea5203",
+   "output_tail": " packages/core/sunshine/layout.go                   | 36 +++++++++-\n packages/core/sunshine/layout_test.go              | 44 ++++++++++++-\n test_cases/README.md                               |  2 +\n .../manual/windows_sunshine_service_launch.md      | 28 ++++++++\n .../regression/sunshine_service_tools_layout.md    | 27 ++++++++\n 22 files changed, 436 insertions(+), 79 deletions(-)\n7e7322a docs(installer): 将 Windows conf 目标位置的接线状态改为待补\n113a563 fix(installer): sunshinesvc 安装到 sunshine/tools 并把 Windows conf 放到 sunshine.exe 目录下"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test -count=1 ./apps/installer/... ./packages/core/sunshine/... ./apps/host-service/internal/daemon/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ec8ad8d8b369df02c8ec1815f666be191e7e9efb07a8ef29fa26e6b1e6654595",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1394977930/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows GOARCH=arm64 go vet ./apps/installer/... ./packages/core/sunshine/... ./apps/host-service/internal/daemon/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -rn \"SunshineConfigDir\\|sunshine.NewLayout\\|WithConfigFile\" apps packages --include=*.go | grep -v _test",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "002c42bdb52a62fbba3a1320dcf8c983f0a8867638241f543f66dca5f86ff7ab",
+   "output_tail": "apps/installer/internal/layout/layout.go:245:\treturn joinPath(layout.SunshineConfigDir(), sunshineConfigName)\napps/installer/internal/setup/steps.go:376:\tfor _, subdir := range []string{run.layout.SunshineConfigDir(), run.layout.LogsDir()} {\npackages/core/macdeploy/plist.go:49:\terr := writeDaemonEntries(&buffer, SunshineLabel, arguments, layout.SystemPath(layout.SunshineConfigDir()), logFile, false)\npackages/core/macdeploy/layout.go:102:// SunshineConfigDir 获取 Sunshine 独立配置目录。\npackages/core/macdeploy/layout.go:103:func (layout Layout) SunshineConfigDir() string {\npackages/core/macdeploy/layout.go:109:\treturn filepath.Join(layout.SunshineConfigDir(), \"sunshine.conf\")\npackages/core/sunshine/layout.go:46:// WithConfigFile 返回 sunshine.conf 改放到指定路径的布局，其余文件仍在配置目录。\npackages/core/sunshine/layout.go:48:func (layout Layout) WithConfigFile(configFile string) (Layout, error) {"
+  },
+  {
+   "cmd": "cd /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/t2v4-probe && GOWORK=off GOFLAGS=-mod=mod go test -v ./...",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 219,
+   "description": "sunshineLaunch.ConfigFile 只被赋值，没有被使用。DefaultOptions（options.go:118-135）没有把它放进 Options；hoststream.go:506 仍然只把 ConfigDir 传给 Manager；Layout.WithConfigFile 在非测试代码里没有任何调用方。因此在 Windows 服务模式下，desk-link 仍把 sunshine.conf 写到 ProgramData\\DeskLink\\sunshine\\sunshine.conf，而 sunshine.exe 读的是 <sunshine.exe 目录>\\config\\sunshine.conf。验收点\"Windows 服务模式下 desk-link 写入的 conf 位于 <sunshine.exe 目录>/config/sunshine.conf\"没有达到，作者在提交 7e7322a 的说明和文档里也承认\"接线待补\"。这次改动还让行为变得更危险：以前 sunshinesvc 找不到 Sunshine.exe，服务起不来；改了 tools 布局之后，sunshine.exe 能起来了，但读不到 desk-link 的配置，会按上游默认值运行（默认端口、没有 127.0.0.1 回环绑定、没有 desk-link 设定的凭据）。结果是 desk-link 健康检查的端口与实际不一致，而且 Sunshine 可能对局域网暴露、Web UI 还没设置凭据。所以 T2 的核心目标\"让 sunshinesvc 能拉起读取 desk-link 配置的 sunshine.exe\"没有完成。接线需要改 daemon.go、hoststream.go 或 manager.go，超出了 T2 允许修改的文件范围，应由负责人扩大范围或另开任务，然后才能合入。",
+   "evidence": "grep -rn \"SunshineConfigDir\\|sunshine.NewLayout\\|WithConfigFile\" apps packages --include=*.go | grep -v _test 输出：WithConfigFile 只出现在 packages/core/sunshine/layout.go:46-48 的定义处；hoststream.go:506 为 ConfigDir: stream.options.SunshineConfigDir；options.go:131 为 SunshineConfigDir: filepath.Join(dataDir, sunshineDirName)。ConfigFile 只出现在 options.go:86 与 :219。提交 7e7322a 的说明原文：\"Manager 与 daemon 尚未把 sunshineLaunch.ConfigFile 传给 Layout.WithConfigFile\"。test_cases/installer/regression/sunshine_service_tools_layout.md 中 REG-SST-016 标为未验证。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/layout_test.go",
+   "line": 825,
+   "description": "TestWithConfigFileRejectsInvalidPath 的\"含 .. 段\"用例用 filepath.Join(base, \"DeskLink\", \"..\", \"sunshine.conf\") 构造路径。filepath.Join 会先做 Clean，传进去的已经是 <base>/sunshine.conf，路径里没有 ..，这条用例实际是因为\"不含 DeskLink 段\"而被拒绝，并没有覆盖 hasParentSegment 分支。即使删掉 WithConfigFile 里的 .. 检查，这条用例照样通过。",
+   "evidence": "filepath.Join 的行为是对结果调用 Clean。用原样字符串 \"/opt/DeskLink/../DeskLink/sunshine.conf\" 写的探测测试 TestProbeWithConfigFile 才真正走到 .. 分支，输出：rawParentSegment ... err=配置文件路径含 .. ...: 配置目录不合法 invalid=true"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/layout.go",
+   "line": 63,
+   "description": "WithConfigFile 复用了 hasInstanceSegment，这个函数也会检查最后的文件名。方案要求路径里有以 desklink 开头的目录段，而现在像 /opt/sunshine/desklink.conf 这种只有文件名以 desklink 开头的路径也会被接受，不会返回 ErrConfigDirInvalid。",
+   "evidence": "探测测试 TestProbeWithConfigFile（scratchpad/t2v4-probe/probe_test.go）输出：fileNameOnlyDesklink \"/opt/sunshine/desklink.conf\" -> err=<nil> invalid=false"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/payload.md",
+   "line": 134,
+   "description": "payload 模块文档还是旧布局：第 44 行的必需文件仍写 sunshine/sunshinesvc.exe；第 133-134 行仍写\"先找根目录再找 tools，tools 来源额外登记为 sunshine/sunshinesvc.exe\"；第 131 行仍写\"sunshinesvc.exe 的参数转交尚未确认\"。这些都和新实现（统一登记到 sunshine/tools/sunshinesvc.exe、tools 优先、参数转交已核实）不一致。docs/modules/installer/setup.md:107 的示例也仍是 sunshine/sunshinesvc.exe。",
+   "evidence": "grep -n sunshinesvc docs/modules/installer/*.md：payload.md:44、payload.md:131、payload.md:134、setup.md:107"
+  }
+ ],
+ "created_at": "2026-12-08T06:45:46Z"
+}
