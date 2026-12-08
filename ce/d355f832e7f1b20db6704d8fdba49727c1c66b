@@ -1,0 +1,64 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-2",
+ "verified_sha": "ced355f832e7f1b20db6704d8fdba49727c1c66b",
+ "base_sha": "3f5129768179ef9b166f4126b88174381507b838",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:7cd70ad5-a816-4e2e-8781-c96877736b10",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:R1-2:ced355f832e7",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "cf5abb68a2d4ae7afd399081c11a8f1d26f4e04bb4e7e7546306c9dc769c8f14",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4050983024/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 3f5129768179ef9b166f4126b88174381507b838..ced355f832e7f1b20db6704d8fdba49727c1c66b --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a3ad725a3046d3439a053000c24f0d054a13649d44be30a9d178e22a6ed9c4fa",
+   "output_tail": " test_cases/desktop/unit/desk_data_test_cases.md | 7 ++++---\n 1 file changed, 4 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npm test",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uvx pytest -q verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/desk_data_test_cases.md",
+   "line": 22,
+   "description": "DD-016 备注引用的测试名'真实本机状态覆盖账号与本机信息'只是实际测试名的前缀。tests/store/desk.test.ts:194 的完整名称是'真实本机状态覆盖账号与本机信息，范围外字段保留模拟数据'。按名称精确搜索时找不到这条用例，不影响正确性。建议备注写完整测试名，或说明这是名称前缀。",
+   "evidence": "verify_probe/test_probe_verify.py::test_dd016_cited_name_exact 失败: assert 'it(\"真实本机状态覆盖账号与本机信息\"' in store/desk.test.ts；前缀匹配的 test_cited_test_names_exist 通过"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/desk_data_test_cases.md",
+   "line": 16,
+   "description": "DD-010 的预期结果没有写到 incomingFileNames，但 tests/services/desk.test.ts:377 断言它为空数组。控制端的 nativeResolution 和 refreshHz 实际为 1080p 和 60（src/services/index.ts:163-164），已被'安全默认值'覆盖。只是描述不完整，不与测试矛盾。",
+   "evidence": "tests/services/desk.test.ts:377 expect(snapshot.incomingFileNames).toEqual([])；DD-010 行未列出该字段"
+  }
+ ],
+ "created_at": "2026-12-08T08:52:57Z"
+}
