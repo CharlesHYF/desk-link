@@ -1,6 +1,6 @@
 // 文件接收器的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package filerecv
 
@@ -875,4 +875,17 @@ func TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory(t *testing.T
 	err = applyDirectoryOwner(root, "sub", owner)
 
 	require.Error(t, err)
+}
+
+func TestNewReceiverUsesPolicyFromOptions(t *testing.T) {
+	policy := directoryPolicy{isPrivileged: true}
+	receiver := NewReceiver(NewDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName)), Options{Policy: &policy})
+
+	assert.True(t, receiver.policy.isPrivileged)
+}
+
+func TestNewReceiverKeepsProcessDefaultPolicyWhenOptionIsNil(t *testing.T) {
+	receiver := NewReceiver(NewDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName)), Options{})
+
+	assert.Equal(t, newDirectoryPolicy().isPrivileged, receiver.policy.isPrivileged)
 }

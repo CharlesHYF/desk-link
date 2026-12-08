@@ -1,6 +1,6 @@
 // 校验接收目录是否允许由服务写入并按目录句柄打开接收目录
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package filerecv
 
@@ -20,6 +20,14 @@ type directoryPolicy struct {
 
 	// getAllowedRoot 只在 Windows 的位置校验里读取，unix 构建不使用
 	getAllowedRoot func() (string, error) //nolint:unused
+}
+
+// DirectoryPolicy 是 directoryPolicy 的导出别名，调用方只能传递策略，不能读写其字段。
+type DirectoryPolicy = directoryPolicy
+
+// NewUnprivilegedPolicy 返回不按进程身份限制接收目录位置的策略，只供测试注入，生产路径使用默认策略。
+func NewUnprivilegedPolicy() DirectoryPolicy {
+	return directoryPolicy{}
 }
 
 // isPathWithin 判断 child 是否等于 parent 或位于 parent 之内，两者都应是规范化后的绝对路径。

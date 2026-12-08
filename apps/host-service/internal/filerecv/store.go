@@ -1,6 +1,6 @@
 // 把文件接收目录保存在服务数据目录的 JSON 文件中
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package filerecv 在被控端接收控制端上传的文件，保存接收目录并保证不留下未收完的文件。
 package filerecv
@@ -42,7 +42,12 @@ type DirectoryStore struct {
 
 // NewDirectoryStore 创建保存在 path 的接收目录记录，文件在第一次 Set 时才创建。
 func NewDirectoryStore(path string) *DirectoryStore {
-	return &DirectoryStore{path: path, policy: newDirectoryPolicy()}
+	return NewDirectoryStoreWithPolicy(path, newDirectoryPolicy())
+}
+
+// NewDirectoryStoreWithPolicy 与 NewDirectoryStore 相同，但使用指定的校验策略，测试用它避开进程身份判定。
+func NewDirectoryStoreWithPolicy(path string, policy DirectoryPolicy) *DirectoryStore {
+	return &DirectoryStore{path: path, policy: policy}
 }
 
 // Get 返回已设置的接收目录，从未设置过返回空串，记录文件损坏时返回错误。

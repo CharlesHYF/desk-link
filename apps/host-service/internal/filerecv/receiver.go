@@ -1,6 +1,6 @@
 // 接收控制端上传的文件，按批次预检、重名改名并保证不留下未收完的文件
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package filerecv
 
@@ -52,6 +52,9 @@ type Options struct {
 	IdleTimeout  time.Duration
 	GetFreeBytes func(path string) (uint64, error)
 	Logger       *slog.Logger
+
+	// Policy 是接收目录校验策略，为 nil 时按进程身份取默认值，测试用它注入非特权策略。
+	Policy *DirectoryPolicy
 }
 
 // uploadTransfer 是一次 PrepareUpload 声明的一批文件及其接收进度。
@@ -95,6 +98,10 @@ func NewReceiver(source DirectorySource, options Options) *Receiver {
 		transfers:    make(map[string]*uploadTransfer),
 
 		renameAttemptLimit: maxRenameAttempts,
+	}
+
+	if options.Policy != nil {
+		receiver.policy = *options.Policy
 	}
 
 	if receiver.now == nil {
