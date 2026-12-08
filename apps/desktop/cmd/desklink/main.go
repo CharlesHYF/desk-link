@@ -6,10 +6,10 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -21,32 +21,12 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
-	"github.com/CharlesHYF/desk-link/packages/core/logfile"
+	"github.com/CharlesHYF/desk-link/packages/core/logging"
 	"github.com/CharlesHYF/desk-link/packages/core/version"
 )
 
-// logFileBaseName 是桌面端日志文件名前缀，文件名为 desklink-YYYY-MM-DD.log。
-const logFileBaseName = "desklink"
-
 // errAppNotReady 表示 Wails 应用尚未创建，系统对话框不可用。
 var errAppNotReady = errors.New("应用尚未启动，无法打开系统对话框")
-
-// teeLogWriter 把日志同时写入多个目标，任一目标失败时继续写其他目标，返回第一个错误。
-type teeLogWriter struct {
-	targets []io.Writer
-}
-
-func (writer teeLogWriter) Write(content []byte) (int, error) {
-	var firstErr error
-
-	for _, target := range writer.targets {
-		if _, err := target.Write(content); err != nil && firstErr == nil {
-			firstErr = err
-		}
-	}
-
-	return len(content), firstErr
-}
 
 // appBridge 在 Wails 应用创建后，为 DeskService 与更新服务提供事件推送、浏览器打开与退出能力。
 type appBridge struct {
@@ -106,34 +86,6 @@ func (bridge *appBridge) ChooseDirectory(title string, defaultDirectory string) 
 	return dialog.PromptForSingleSelection()
 }
 
-// openLogOutput 返回桌面端日志输出：同时写 stderr 与桌面日志目录下的日志文件，日志文件打不开时只写 stderr 并输出原因。
-// 返回的函数用于退出前关闭日志文件。
-func openLogOutput() (io.Writer, func()) {
-	logDir, err := deskservice.ResolveDesktopLogDir()
-
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "解析桌面端日志目录失败，日志只写入 stderr: %s\n", err)
-
-		return os.Stderr, func() {}
-	}
-
-	fileWriter, err := logfile.NewDailyWriter(logDir, logFileBaseName)
-
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "打开桌面端日志文件失败，日志只写入 stderr: %s\n", err)
-
-		return os.Stderr, func() {}
-	}
-
-	closeFile := func() {
-		if closeErr := fileWriter.Close(); closeErr != nil {
-			fmt.Fprintf(os.Stderr, "关闭桌面端日志文件失败: %s\n", closeErr)
-		}
-	}
-
-	return teeLogWriter{targets: []io.Writer{os.Stderr, fileWriter}}, closeFile
-}
-
 // presenceDependencies 是创建 Presence 所需的已创建对象。
 type presenceDependencies struct {
 	sessions   *deskservice.DeskService
@@ -180,11 +132,32 @@ func startPresence(app *application.App, dependencies presenceDependencies) {
 	presenceService.Start()
 }
 
-func main() {
-	logOutput, closeLog := openLogOutput()
-	defer closeLog()
+// desktopLogFileName 是桌面应用在用户日志目录下的日志文件名。
+const desktopLogFileName = "desklink.log"
 
-	logger := slog.New(slog.NewTextHandler(logOutput, nil))
+// initLogger 创建同时写用户日志目录轮转文件与 stderr 的日志器，目录解析或文件打开失败时降级为只写 stderr。
+func initLogger() (*slog.Logger, io.Closer) {
+	homeDir, homeErr := os.UserHomeDir()
+	logDir, err := logging.DesktopLogDir(runtime.GOOS, homeDir, os.Getenv("LOCALAPPDATA"))
+
+	if err != nil {
+		logger := logging.NewLogger(nil, false)
+		logger.Warn("解析日志目录失败，降级为只写 stderr", "error", errors.Join(homeErr, err))
+
+		return logger, io.NopCloser(nil)
+	}
+
+	return logging.OpenLogger(logDir, desktopLogFileName, true)
+}
+
+func main() {
+	logger, logCloser := initLogger()
+	defer func() {
+		_ = logCloser.Close()
+	}()
+
+	slog.SetDefault(logger)
+
 	assets, err := desktop.FrontendAssets()
 
 	if err != nil {

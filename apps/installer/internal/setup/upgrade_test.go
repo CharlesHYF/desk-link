@@ -1,6 +1,6 @@
 // 安装引擎的覆盖安装流程测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package setup
 
@@ -112,7 +112,7 @@ func TestRunUpgradeChangesSunshineServiceFromAutomaticToManual(t *testing.T) {
 	require.True(t, isSunshineFound)
 	assert.Equal(t, winsys.ServiceStartManual, sunshineSpec.StartType, "覆盖安装应把旧版的自动启动改为手动")
 	assert.Equal(t, env.layout.SunshineServiceExe(), sunshineSpec.BinaryPath)
-	assert.Equal(t, []string{env.layout.SunshineConfigFile()}, sunshineSpec.Args)
+	assert.Empty(t, sunshineSpec.Args, "sunshinesvc 不转交服务参数，升级后不再保留旧版的 conf 参数")
 
 	coreSpec, isCoreFound := env.fake.ServiceSpec(layout.ServiceCoreName)
 	require.True(t, isCoreFound)
@@ -268,4 +268,49 @@ func TestRunUpgradeStopFailureRestartsAlreadyStoppedServices(t *testing.T) {
 	desktopContent, readErr := os.ReadFile(env.layout.DesktopExe())
 	require.NoError(t, readErr)
 	assert.Equal(t, "desktop-v1", string(desktopContent))
+}
+
+func TestRunUpgradeMovesSunshineServiceFromRootToToolsDir(t *testing.T) {
+	env := newTestEnvironment(t)
+	legacyPayload := newFakePayload("1.0.0", map[string]string{
+		"desklink.exe":             "desktop-v1",
+		"desk-link.exe":            "core-v1",
+		"sunshine/sunshine.exe":    "sunshine-v1",
+		"sunshine/sunshinesvc.exe": "legacy-service",
+	})
+
+	_, err := env.install(legacyPayload, true)
+	require.NoError(t, err)
+
+	legacyServicePath := filepath.Join(env.layout.SunshineDir(), "sunshinesvc.exe")
+	require.FileExists(t, legacyServicePath)
+
+	legacySpec, isFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isFound)
+
+	legacySpec.BinaryPath = legacyServicePath
+	legacySpec.Args = []string{filepath.Join(env.layout.SunshineConfigDir(), "sunshine.conf")}
+	env.fake.SeedService(legacySpec, winsys.ServiceStateRunning)
+
+	upgradedPayload := newFakePayload("2.0.0", map[string]string{
+		"desklink.exe":                   "desktop-v2",
+		"desk-link.exe":                  "core-v2",
+		"sunshine/sunshine.exe":          "sunshine-v2",
+		"sunshine/tools/sunshinesvc.exe": "tools-service",
+	})
+
+	_, err = env.install(upgradedPayload, true)
+	require.NoError(t, err)
+
+	assert.NoFileExists(t, legacyServicePath, "旧版根目录的 sunshinesvc.exe 必须被移除")
+
+	toolsServicePath := filepath.Join(env.layout.SunshineDir(), "tools", "sunshinesvc.exe")
+	assert.Equal(t, toolsServicePath, env.layout.SunshineServiceExe())
+	assert.FileExists(t, toolsServicePath)
+
+	sunshineSpec, isSunshineFound := env.fake.ServiceSpec(layout.ServiceSunshineName)
+	require.True(t, isSunshineFound)
+	assert.Equal(t, toolsServicePath, sunshineSpec.BinaryPath, "已存在的 desk-link-sunshine 服务必须指向 tools 子路径")
+	assert.Empty(t, sunshineSpec.Args)
+	assert.Equal(t, -1, firstIndexOfPrefix(env.fake.Calls(), "service.delete"))
 }

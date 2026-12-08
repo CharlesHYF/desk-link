@@ -17,13 +17,10 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/daemon"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/deploy"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/winservice"
-	"github.com/CharlesHYF/desk-link/packages/core/logfile"
+	"github.com/CharlesHYF/desk-link/packages/core/logging"
 )
 
 const serviceName = "desk-link"
-
-// logFileBaseName 是服务日志文件名的前缀，文件为 desk-link-YYYY-MM-DD.log。
-const logFileBaseName = "desk-link"
 
 const (
 	// exitCodeFailure 是运行或部署失败的退出码。
@@ -34,70 +31,39 @@ const (
 )
 
 func main() {
-	args := os.Args[1:]
-	logOutput, closeLogFile := openLogOutput(isDaemonRun(args))
-	logger := slog.New(slog.NewTextHandler(logOutput, nil))
-	slog.SetDefault(logger)
+	logger, logCloser := initLogger(os.Args[1:])
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-
-	exitCode := dispatch(ctx, logger, args)
+	exitCode := dispatch(ctx, logger, os.Args[1:])
 
 	stop()
-	closeLogFile()
+	_ = logCloser.Close()
+
 	os.Exit(exitCode)
 }
 
-// teeLogWriter 把日志写入全部目标，某个目标写入失败时仍继续写其余目标，并返回第一个错误。
-type teeLogWriter struct {
-	targets []io.Writer
-}
+// initLogger 创建并设为默认的日志器：run 模式只写日志目录下的轮转文件，其他子命令只写 stderr。
+// launchd 与 Windows 服务运行时 stderr 不是可读的日志去处，run 模式不再同时写 stderr。
+func initLogger(args []string) (*slog.Logger, io.Closer) {
+	var logger *slog.Logger
+	var logCloser io.Closer = io.NopCloser(nil)
 
-func (writer teeLogWriter) Write(content []byte) (int, error) {
-	var firstErr error
+	isRunMode := len(args) == 0 || args[0] == "run"
+	logDir, err := daemon.GetLogDir()
 
-	for _, target := range writer.targets {
-		if _, err := target.Write(content); err != nil && firstErr == nil {
-			firstErr = err
-		}
+	switch {
+	case !isRunMode:
+		logger = logging.NewLogger(nil, false)
+	case err != nil:
+		logger = logging.NewLogger(nil, false)
+		logger.Warn("解析日志目录失败，降级为只写 stderr", "error", err)
+	default:
+		logger, logCloser = logging.OpenLogger(logDir, daemon.LogFileName, false)
 	}
 
-	return len(content), firstErr
-}
+	slog.SetDefault(logger)
 
-// isDaemonRun 判断参数是否表示运行后台服务，只有运行后台服务时才写日志文件。
-func isDaemonRun(args []string) bool {
-	return len(args) == 0 || args[0] == "run"
-}
-
-// openLogOutput 返回日志输出：运行后台服务时同时写 stderr 与数据目录下的日志文件，日志文件打不开时只写 stderr 并输出原因。
-// 返回的函数用于退出前关闭日志文件。
-func openLogOutput(isDaemon bool) (io.Writer, func()) {
-	if !isDaemon {
-		return os.Stderr, func() {}
-	}
-
-	logDir, err := daemon.GetDefaultLogDir()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "解析日志目录失败，日志只写入 stderr: %s\n", err)
-
-		return os.Stderr, func() {}
-	}
-
-	fileWriter, err := logfile.NewDailyWriter(logDir, logFileBaseName)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "打开日志文件失败，日志只写入 stderr: %s\n", err)
-
-		return os.Stderr, func() {}
-	}
-
-	closeFile := func() {
-		if closeErr := fileWriter.Close(); closeErr != nil {
-			fmt.Fprintf(os.Stderr, "关闭日志文件失败: %s\n", closeErr)
-		}
-	}
-
-	return teeLogWriter{targets: []io.Writer{os.Stderr, fileWriter}}, closeFile
+	return logger, logCloser
 }
 
 // dispatch 按第一个参数分发子命令并返回进程退出码，无参数或 run 运行后台服务。

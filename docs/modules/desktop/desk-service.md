@@ -302,7 +302,7 @@ LocalService.ExportDiagnostics (带重试规则)
 | `ConfigureDiagnostics(service, DiagnosticsOptions)` | 设置 `SaveDialog`（`SaveFileDialog`，打开系统保存对话框，取消返回空串，桌面应用由 `appBridge` 实现，为空时 `ExportDiagnostics` 返回错误）与 `DesktopLogDir`（为空时取 `ResolveDesktopLogDir()`） |
 | `StartSessionWatch(service)` | 开始订阅被控会话，返回停止函数 |
 
-`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 33 条。
+`WatchActiveSession` 与 `ExportDiagnostics` 不并入 `LocalClient`，而是单独的可选接口 `ActiveSessionWatcher`、`DiagnosticsExporter`，运行时对 `Clients.Local` 做类型断言；真实适配器 `localAdapter` 两者都实现。取舍见 `docs/decisions.md` 第 36 条。
 
 ## 异常与边界
 | 情况 | 行为 |
@@ -319,3 +319,17 @@ LocalService.ExportDiagnostics (带重试规则)
 
 ## 前端对接
 真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。数据流总图见 `docs/diagrams/desktop-wiring.drawio`。
+
+## 前端快照字段来源
+`apps/desktop/frontend/src/services/index.ts` 的 `loadDeskSnapshot` 在 Wails 环境内先构造空快照，再合并 `loadRealSnapshot` 的真实字段，不再展开模拟快照；浏览器预览（非 Wails）直接返回 `mockDeskDataSource.loadSnapshot()`。
+
+| 字段 | Wails 环境取值 |
+| --- | --- |
+| account、localMachine.name、os、tailnetIp、devices | 真实：`GetLocalStatus` 与 `ListPeerLinks` |
+| localMachine.lanIp、certificateFingerprint | 空字符串，随后由连接码状态读取写入 |
+| localMachine.connectCode、hasFixedPassword | 空字符串与 false，随后由连接码状态读取写入 |
+| connectionRecords、transfers、incomingFileNames、componentVersions、releaseNotes、installTasks、uninstallTasks | 空数组 |
+| controller | displayText 为空、1080p、60 Hz、无 HDR、decoderCodecs 为空 |
+| streamStats | null，后台暂无串流统计 |
+
+读取真实字段失败时账号、本机与设备保持空值，其余字段取值不变。用例见 `test_cases/desktop/regression/real_env_no_mock_data_test_cases.md`。

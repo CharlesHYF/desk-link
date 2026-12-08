@@ -264,6 +264,107 @@ func TestStartFailsWhenCredentialsCommandFails(t *testing.T) {
 	assert.False(t, manager.IsRunning())
 }
 
+// prepareCredentialsManager 写好配置并生成实例信息，返回可直接调用 writeCredentials 的 Manager 与实例。
+func prepareCredentialsManager(t *testing.T, mode string, binaryPath string) (*Manager, Instance) {
+	t.Helper()
+
+	t.Setenv(fakeModeEnv, mode)
+
+	manager, err := NewManager(Options{
+		BinaryPath: binaryPath,
+		ConfigDir:  filepath.Join(t.TempDir(), "DeskLink", "sunshine"),
+	})
+	require.NoError(t, err)
+
+	instance, err := manager.Layout().LoadOrCreateInstance()
+	require.NoError(t, err)
+	require.NoError(t, manager.Layout().WriteConfig(pickFreeBase(t)))
+
+	return manager, instance
+}
+
+func TestWriteCredentialsRunsInBinaryDirectory(t *testing.T) {
+	manager, instance := prepareCredentialsManager(t, "ok", fakeBinaryPath)
+
+	require.NoError(t, manager.writeCredentials(context.Background(), instance))
+
+	content, err := os.ReadFile(manager.Layout().StateFile())
+	require.NoError(t, err)
+	assert.NotEmpty(t, content)
+	assert.FileExists(t, manager.Layout().AppsFile(), "默认应用清单由可执行文件目录下的 assets 复制而来")
+
+	records := readFakeRecords(t, manager.Layout())
+	require.Len(t, records, 1)
+	assertSameDirectory(t, filepath.Dir(fakeBinaryPath), records[0].Dir)
+}
+
+func TestWriteCredentialsFailsWhenAssetsMissingNextToBinary(t *testing.T) {
+	binaryPath, err := installFakeBinary(t.TempDir(), false)
+	require.NoError(t, err)
+
+	manager, instance := prepareCredentialsManager(t, "ok", binaryPath)
+
+	err = manager.writeCredentials(context.Background(), instance)
+
+	require.ErrorIs(t, err, ErrCredentialsFailed)
+	assert.Contains(t, err.Error(), "Failed to apply config")
+	assert.NotContains(t, err.Error(), instance.Password, "错误信息不得包含密码")
+	assert.NoFileExists(t, manager.Layout().StateFile())
+}
+
+func TestWriteCredentialsFailsWhenCredentialsFileNotWritten(t *testing.T) {
+	manager, instance := prepareCredentialsManager(t, "creds-silent", fakeBinaryPath)
+
+	err := manager.writeCredentials(context.Background(), instance)
+
+	require.ErrorIs(t, err, ErrCredentialsFailed)
+	assert.Contains(t, err.Error(), "凭据文件未生成")
+	assert.NotContains(t, err.Error(), instance.Password, "错误信息不得包含密码")
+	assert.NoFileExists(t, manager.Layout().StateFile())
+}
+
+func TestWriteCredentialsFailsWhenCredentialsFileEmpty(t *testing.T) {
+	manager, instance := prepareCredentialsManager(t, "ok", fakeBinaryPath)
+
+	require.NoError(t, os.WriteFile(manager.Layout().StateFile(), nil, 0o600))
+
+	err := manager.verifyCredentialsFile("")
+
+	require.ErrorIs(t, err, ErrCredentialsFailed)
+	assert.NotContains(t, err.Error(), instance.Password)
+}
+
+func TestStartSpawnsInBinaryDirectory(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	records := readFakeRecords(t, manager.Layout())
+	require.Len(t, records, 2)
+
+	for _, record := range records {
+		assertSameDirectory(t, filepath.Dir(fakeBinaryPath), record.Dir)
+	}
+}
+
+// assertSameDirectory 解析符号链接后比较两个目录是否相同，兼容 macOS 的 /var 与 /private/var。
+func assertSameDirectory(t *testing.T, want string, got string) {
+	t.Helper()
+
+	wantResolved, err := filepath.EvalSymlinks(want)
+	require.NoError(t, err)
+
+	gotResolved, err := filepath.EvalSymlinks(got)
+	require.NoError(t, err)
+
+	assert.Equal(t, wantResolved, gotResolved)
+}
+
 func TestStartFailsWhenProcessExitsEarly(t *testing.T) {
 	manager := newFakeManager(t, "exit", pickFreeBase(t))
 
@@ -779,10 +880,7 @@ func newServiceManagerWithFakeBinary(t *testing.T, control *fakeServiceControl, 
 
 	t.Setenv(fakeModeEnv, mode)
 
-	binaryPath, err := os.Executable()
-	require.NoError(t, err)
-
-	return newServiceManagerWithBinary(t, control, freeBase, binaryPath)
+	return newServiceManagerWithBinary(t, control, freeBase, fakeBinaryPath)
 }
 
 func TestServiceModeWritesConfigBeforeStartingService(t *testing.T) {
@@ -1077,4 +1175,75 @@ func TestNewManagerWithoutServiceControlStillRequiresBinary(t *testing.T) {
 	_, err := NewManager(Options{ConfigDir: configDir})
 
 	require.ErrorIs(t, err, ErrBinaryInvalid)
+}
+
+func TestNewManagerAppliesConfigFileOverride(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+	configFile := filepath.Join(t.TempDir(), "DeskLink", "sunshine", "config", "sunshine.conf")
+
+	manager, err := NewManager(Options{ServiceControl: &fakeServiceControl{}, ConfigDir: configDir, ConfigFile: configFile})
+
+	require.NoError(t, err)
+	assert.Equal(t, configFile, manager.Layout().ConfigFile())
+	assert.Equal(t, configDir, manager.Layout().ConfigDir())
+	assert.Equal(t, filepath.Join(configDir, "sunshine_state.json"), manager.Layout().StateFile(), "状态文件仍在配置目录")
+}
+
+func TestNewManagerRejectsInvalidConfigFile(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+
+	cases := []struct {
+		name       string
+		configFile string
+	}{
+		{name: "相对路径", configFile: "config/sunshine.conf"},
+		{name: "不属于 DeskLink", configFile: filepath.Join(t.TempDir(), "sunshine", "config", "sunshine.conf")},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			manager, err := NewManager(Options{ServiceControl: &fakeServiceControl{}, ConfigDir: configDir, ConfigFile: testCase.configFile})
+
+			require.ErrorIs(t, err, ErrConfigDirInvalid)
+			assert.Nil(t, manager)
+		})
+	}
+}
+
+func TestServiceModeWritesConfigToConfigFileOverride(t *testing.T) {
+	base := pickFreeBase(t)
+	root := filepath.Join(t.TempDir(), "DeskLink")
+	configDir := filepath.Join(root, "sunshine")
+	configFile := filepath.Join(root, "install", "sunshine", "config", "sunshine.conf")
+	control := &fakeServiceControl{isServing: true}
+
+	manager, err := NewManager(Options{
+		ConfigDir:      configDir,
+		ConfigFile:     configFile,
+		StartTimeout:   15 * time.Second,
+		StopTimeout:    2 * time.Second,
+		ServiceControl: control,
+		IsPortSetFree: func(portSet ports.PortSet) bool {
+			return portSet.Base == base && IsPortSetFree(portSet)
+		},
+	})
+	require.NoError(t, err)
+
+	control.layout = manager.Layout()
+
+	t.Cleanup(func() {
+		_ = control.Stop(context.Background())
+	})
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err)
+
+	content, err := os.ReadFile(configFile)
+	require.NoError(t, err, "sunshine.exe 读取的位置必须有 conf")
+	assert.Contains(t, string(content), "port = "+strconv.Itoa(base)+"\n")
+	assert.Contains(t, string(content), "bind_address = 127.0.0.1\n")
+	assert.Contains(t, string(content), "file_state = "+filepath.Join(configDir, "sunshine_state.json")+"\n", "状态文件仍写配置目录下的绝对路径")
+	assert.Equal(t, string(content), control.configAtStart, "启动服务时 conf 已写好")
+	assert.NoFileExists(t, filepath.Join(configDir, "sunshine.conf"), "默认位置不再生成 conf")
+	assert.FileExists(t, filepath.Join(configDir, "desklink-instance.json"))
 }

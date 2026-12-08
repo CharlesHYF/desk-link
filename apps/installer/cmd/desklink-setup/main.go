@@ -1,6 +1,6 @@
 // DeskLink Windows 安装器与卸载器入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package main
 
@@ -19,6 +19,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/desktop"
 	"github.com/CharlesHYF/desk-link/apps/installer/internal/app"
+	"github.com/CharlesHYF/desk-link/apps/installer/internal/layout"
 	"github.com/CharlesHYF/desk-link/apps/installer/internal/payload"
 	"github.com/CharlesHYF/desk-link/apps/installer/internal/winsys"
 )
@@ -90,7 +91,8 @@ func main() {
 }
 
 // parseLaunchMode 解析命令行参数得到运行模式：安装、静默覆盖安装、卸载或临时副本卸载，其余报错。
-func parseLaunchMode(args []string) (launchMode, error) {
+// isUninstallerExe 为 true 表示从安装目录内的 uninstall.exe 启动，用户直接双击时没有参数，也按卸载处理。
+func parseLaunchMode(args []string, isUninstallerExe bool) (launchMode, error) {
 	isUninstall := false
 	isFromTemp := false
 	isSilent := false
@@ -112,7 +114,7 @@ func parseLaunchMode(args []string) (launchMode, error) {
 		return launchModeInstall, fmt.Errorf("%w: %s 必须与 %s 一起使用", errUnknownArgument, argFromTemp, argUninstall)
 	}
 
-	if isSilent && (isUninstall || isFromTemp) {
+	if isSilent && (isUninstall || isFromTemp || isUninstallerExe) {
 		return launchModeInstall, fmt.Errorf("%w: %s 不能与卸载参数一起使用", errUnknownArgument, argSilent)
 	}
 
@@ -124,7 +126,7 @@ func parseLaunchMode(args []string) (launchMode, error) {
 		return launchModeUninstallFromTemp, nil
 	}
 
-	if isUninstall {
+	if isUninstall || isUninstallerExe {
 		return launchModeUninstall, nil
 	}
 
@@ -176,7 +178,9 @@ func openLogger(mode launchMode, now time.Time) (*slog.Logger, string, func()) {
 
 // run 按命令行参数执行安装或卸载，返回进程退出码。
 func run(args []string) int {
-	mode, err := parseLaunchMode(args)
+	launchPath, _ := os.Executable()
+
+	mode, err := parseLaunchMode(args, layout.IsUninstallerExe(launchPath))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 

@@ -1,6 +1,6 @@
 // 配置目录布局、配置渲染、实例凭据与端口探测的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -279,4 +279,46 @@ func TestIsPortSetFreeDetectsOccupiedPorts(t *testing.T) {
 	})
 
 	assert.True(t, IsPortSetFree(portSet), "释放后应恢复空闲")
+}
+
+func TestWithConfigFileOverridesOnlyConfigFile(t *testing.T) {
+	base := t.TempDir()
+	layout := newTestLayout(t)
+	overridePath := filepath.Join(base, "DeskLink", "sunshine", "config", "sunshine.conf")
+
+	overridden, err := layout.WithConfigFile(overridePath)
+
+	require.NoError(t, err)
+	assert.Equal(t, overridePath, overridden.ConfigFile())
+	assert.Equal(t, layout.ConfigDir(), overridden.ConfigDir())
+	assert.Equal(t, layout.StateFile(), overridden.StateFile())
+	assert.Equal(t, layout.AppsFile(), overridden.AppsFile())
+	assert.Equal(t, layout.KeyFile(), overridden.KeyFile())
+	assert.Equal(t, layout.CertFile(), overridden.CertFile())
+	assert.Equal(t, layout.LogFile(), overridden.LogFile())
+	assert.Equal(t, layout.InstanceFile(), overridden.InstanceFile())
+	assert.Equal(t, filepath.Join(layout.ConfigDir(), "sunshine.conf"), layout.ConfigFile(), "原布局不受影响")
+}
+
+func TestWithConfigFileRejectsInvalidPath(t *testing.T) {
+	base := t.TempDir()
+	layout := newTestLayout(t)
+
+	cases := []struct {
+		name string
+		path string
+	}{
+		{name: "空路径", path: ""},
+		{name: "相对路径", path: "DeskLink/sunshine/config/sunshine.conf"},
+		{name: "含 .. 段", path: filepath.Join(base, "DeskLink", "..", "sunshine.conf")},
+		{name: "不含 DeskLink 目录段", path: filepath.Join(base, "Sunshine", "config", "sunshine.conf")},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, err := layout.WithConfigFile(testCase.path)
+
+			require.ErrorIs(t, err, ErrConfigDirInvalid)
+		})
+	}
 }

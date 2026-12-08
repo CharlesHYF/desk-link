@@ -58,9 +58,9 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 
 | 方法 | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `GetQualityOptions(ctx, QualityOptionsRequest)` | `{deviceId, displayId, isPrivacyMode}` | `QualityOptionsResponse` | 读取被控端能力并计算；同一设备首次调用时开始订阅 `WatchPeerHostInfo` |
+| `GetQualityOptions(ctx, QualityOptionsRequest)` | `{deviceId, displayId, isPrivacyMode}`（前端 1.0 不再传 `isPrivacyMode`，取默认值 false） | `QualityOptionsResponse` | 读取被控端能力并计算；同一设备首次调用时开始订阅 `WatchPeerHostInfo` |
 | `StopWatchingHostInfo(DeviceRequest)` | `{deviceId}` | error | 取消该设备订阅，没有订阅时也成功 |
-| `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果，有活动会话时按新档位重新串流 |
+| `SaveQualitySelection(ctx, SaveQualitySelectionRequest)` | `{deviceId, displayId, isPrivacyMode（前端不传，默认 false）, preset, width, height, fps, bitrateMbps, codec, isHdr}` | `QualityOptionsResponse` | preset 取 hd、balanced、smooth、custom，custom 时才保存并使用宽高、帧率、码率、编码、HDR；保存后返回重算结果，有活动会话时按新档位重新串流 |
 | `GetDefaultPreset()` | 无 | string | 默认档位，没有保存时为 balanced |
 | `SetDefaultPreset(DefaultPresetRequest)` | `{preset}` | error | 只接受 hd、balanced、smooth，其他返回"不支持的档位" |
 | `SwitchDisplay(ctx, SwitchDisplayRequest)` | `{deviceId, displayId}` | `QualityOptionsResponse` | 有活动会话时先按目标显示器重算画质，再调用会话的 `RestreamWithSwitch`：停止 Moonlight、调用 `SwitchPeerDisplay`、用新画质重新启动，无论画质是否变化都重新串流；成功后写 `quality.json`、更新设备状态与会话状态（`DisplayID`、`Selection`），后续恢复原档位也按新显示器计算；`SwitchPeerDisplay` 失败时会话以原画质恢复，会话状态与 `quality.json` 保持旧显示器，返回"切换显示器失败"错误；没有会话时只记住该设备选中的显示器，不写入档位；没有会话时选择 `virtual-privacy` 只记住并按防窥虚拟显示器计算，有会话时选择 `virtual-privacy` 返回错误"会话中无法切换到虚拟显示器，请使用防窥开关"，不调用接口、不改会话状态、不重新串流 |
@@ -181,6 +181,13 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 - `RelayMonitor` 的计时器可注入，测试用假时钟逐次触发；默认 2 秒。
 - 读取链路失败时 `GetQualityOptions` 与发起连接都按直连处理，避免链路查询异常让画质页不可用；会话中本周期跳过。
 - 被控端防窥尚未实现：`ConnectDeviceRequest` 没有防窥字段，被控端 `SetPrivacyMode` 固定返回未实现，实际串流的是物理主屏。因此 `BuildConnectQuality` 不读取内存中的防窥标记，保存或内存中的显示器为 `virtual-privacy` 时取空由被控端使用主屏，连接计划的 `IsPrivacyMode` 恒为 false；`WatchSession`、会话中保存档位（`SaveQualitySelection` 经 `applySelectionToSession`）、恢复档位（`RelayMonitor.Restore`）、中继监视与会话中重算都以会话状态的 `IsPrivacyMode`（恒为 false）为准，`applyDisplayToSession` 不再写入防窥标记。没有活动会话时 `GetQualityOptions` 在防窥开关打开时仍列出虚拟显示器并按控制端分辨率展示，该预览取值不会用于实际串流，被控端与协议实现防窥后再取消这条限制；有活动会话时 `GetQualityOptions`、`SaveQualitySelection` 的响应和 `quality:options` 推送由 `buildResponse` 按会话状态的显示器与防窥标记计算，忽略界面传入的 `DisplayID` 与 `IsPrivacyMode`，与 Moonlight 实际使用的档位一致。
+
+## 统计显示
+串流页顶部工具栏的延迟与码率读取 `deskData.streamStats`（类型 `StreamStats`，含 `latencyMs`、`bitrateMbps`、`bitrateHistory`），视图不再生成随机波动值。
+- `streamStats` 为 null 时只显示"暂无数据"，不显示 ms、Mbps 数值与码率曲线。
+- Wails 环境后台暂无串流统计，快照里恒为 null；浏览器预览由模拟数据源提供一组固定值。
+- 统计随快照一次读取，不再每秒刷新，后台提供统计接口后再接入事件刷新。
+用例见 `test_cases/desktop/regression/real_env_no_mock_data_test_cases.md`。
 
 ## 测试
 测试代码与源码同目录（Go 约定），用例见 `test_cases/desktop/unit/streaming_test_cases.md` 与 `moonlight_test_cases.md`。执行：`cd apps/desktop && go test -race ./internal/capability/... ./internal/streaming/... ./internal/connector/... ./internal/moonlight/...`。

@@ -1,7 +1,7 @@
 <!--
 设置页：左侧分区导航，右侧按分区切换内容
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -69,10 +69,8 @@ import DiagnosticsSection from "@/views/Settings/components/DiagnosticsSection/i
 import GeneralSection from "@/views/Settings/components/GeneralSection/index.vue";
 import HostSection from "@/views/Settings/components/HostSection/index.vue";
 import NetworkSection from "@/views/Settings/components/NetworkSection/index.vue";
-import PrivacySection from "@/views/Settings/components/PrivacySection/index.vue";
 import QualitySection from "@/views/Settings/components/QualitySection/index.vue";
 import UpdateSection from "@/views/Settings/components/UpdateSection/index.vue";
-import WakeSection from "@/views/Settings/components/WakeSection/index.vue";
 
 import type { NavItem, ViewState } from "@/types";
 import type { Component } from "vue";
@@ -82,9 +80,7 @@ const SECTION_COMPONENTS: Record<string, Component> = {
 	network: NetworkSection,
 	host: HostSection,
 	quality: QualitySection,
-	privacy: PrivacySection,
 	clipboard: ClipboardSection,
-	wake: WakeSection,
 	update: UpdateSection,
 	diagnostics: DiagnosticsSection,
 	about: AboutSection,

@@ -53,8 +53,6 @@ export interface DeskDevice {
 	latencyMs: number;
 	lastSeen: string;
 	tailnetIp: string;
-	canWake: boolean;
-	wakeRelayName: string;
 	kindText: string;
 	displays: DisplayCapability[];
 	encoder: EncoderCapability;
@@ -128,6 +126,15 @@ export interface InstallTask {
 	detail: string;
 }
 
+/**
+ * 串流中的实时统计，没有真实来源时为 null，界面显示暂无数据
+ */
+export interface StreamStats {
+	latencyMs: number;
+	bitrateMbps: number;
+	bitrateHistory: number[];
+}
+
 export interface DeskSnapshot {
 	account: DeskAccount;
 	localMachine: LocalMachine;
@@ -139,10 +146,11 @@ export interface DeskSnapshot {
 	releaseNotes: string[];
 	installTasks: InstallTask[];
 	uninstallTasks: InstallTask[];
+	streamStats?: StreamStats | null;
 }
 
 /**
- * 真实服务能提供的快照字段，其余字段由入口补充模拟数据
+ * 真实服务能提供的快照字段，其余字段在 Wails 环境内取空值或安全默认值
  */
 export interface DeskRealSnapshot {
 	account: DeskAccount;

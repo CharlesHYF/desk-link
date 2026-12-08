@@ -1,5 +1,5 @@
 /**
- * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转
+ * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转，以及串流统计的显示与无数据时的空状态
  * 创建日期：2026-12-07
  * 修改日期：2026-12-08
  */
@@ -71,6 +71,8 @@ const SECONDARY_DISPLAY_ID = "display-2";
 
 const RECONNECT_WAIT_MS = 5000;
 
+const STATS_WAIT_MS = 5000;
+
 let wrapper: VueWrapper | null = null;
 
 /**
@@ -95,7 +97,6 @@ async function buildQualityOptions(selectedDisplayId: string): Promise<QualityOp
 	const options = await mockQualityDataSource.getQualityOptions({
 		deviceId: "peer-1",
 		displayId: selectedDisplayId,
-		isPrivacyMode: false,
 	});
 
 	options.host.activeDisplayId = selectedDisplayId;
@@ -157,7 +158,6 @@ beforeEach(async () => {
 	prototypeState.qualityHostId = "";
 	prototypeState.qualityMonitorId = STALE_MONITOR_ID;
 	prototypeState.viewState = "success";
-	prototypeState.isPrivacyOn = false;
 	deskStatus.connect.status = "idle";
 	deskData.devices = [];
 });
@@ -209,6 +209,74 @@ describe("串流页兼容真实设备", () => {
 		await flushPromises();
 
 		expect(page.text()).toContain(DEFAULT_DISPLAY.label);
+	});
+});
+
+describe("串流页统计显示", () => {
+	it("没有真实统计时显示暂无数据，不出现 ms 与 Mbps 数值", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		deskData.streamStats = null;
+
+		const { page } = await mountStream("/stream/peer-1");
+		const statsText = page.find("[data-testid=\"stream-stats\"]").text();
+
+		expect(statsText).toContain("暂无数据");
+		expect(statsText).not.toMatch(/\d\s*ms/);
+		expect(statsText).not.toMatch(/\d\s*Mbps/);
+	});
+
+	it("没有真实统计时挂载后经过多个统计周期仍不生成数值", async () => {
+		vi.useFakeTimers();
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		deskData.streamStats = null;
+
+		const { page } = await mountStream("/stream/peer-1");
+		await vi.advanceTimersByTimeAsync(STATS_WAIT_MS);
+
+		expect(page.find("[data-testid=\"stream-stats\"]").text()).toContain("暂无数据");
+		expect(page.find("[data-testid=\"stream-stats\"]").text()).not.toMatch(/Mbps/);
+	});
+
+	it("数据源提供统计时显示延迟与码率", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		deskData.streamStats = {
+			latencyMs: 12,
+			bitrateMbps: 18.5,
+			bitrateHistory: [
+				18,
+				19,
+			],
+		};
+
+		const { page } = await mountStream("/stream/peer-1");
+		const statsText = page.find("[data-testid=\"stream-stats\"]").text();
+
+		expect(statsText).toContain("12 ms");
+		expect(statsText).toContain("18.5 Mbps");
+		expect(statsText).not.toContain("暂无数据");
+	});
+});
+
+describe("串流页工具栏", () => {
+	it("只提供画质、显示器与文件传输三个工具，不再提供防窥入口", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		expect(page.find("[data-tool=\"quality\"]").exists()).toBe(true);
+		expect(page.find("[data-tool=\"monitor\"]").exists()).toBe(true);
+		expect(page.find("[data-tool=\"files\"]").exists()).toBe(true);
+		expect(page.find("[data-tool=\"privacy\"]").exists()).toBe(false);
+		expect(page.find("[data-testid=\"privacy-switch\"]").exists()).toBe(false);
+		expect(page.text()).not.toContain("防窥");
 	});
 });
 
@@ -305,7 +373,6 @@ describe("串流页断开", () => {
 		deskData.devices = [
 			buildRealDevice(),
 		];
-		prototypeState.isPrivacyOn = true;
 		const infoSpy = vi.spyOn(toast, "info");
 
 		const { page, router } = await mountStream("/stream/peer-1");
@@ -317,7 +384,6 @@ describe("串流页断开", () => {
 		expect(fakeSource.endConnection).toHaveBeenCalledTimes(1);
 		expect(infoSpy).toHaveBeenCalledTimes(1);
 		expect(infoSpy).toHaveBeenCalledWith("已断开与 Peer 的连接");
-		expect(prototypeState.isPrivacyOn).toBe(false);
 		expect(router.currentRoute.value.path).toBe("/devices");
 	});
 
@@ -373,7 +439,6 @@ describe("串流页断开", () => {
 		deskData.devices = [
 			buildRealDevice(),
 		];
-		prototypeState.isPrivacyOn = true;
 		fakeSource.endConnection.mockRejectedValue(new Error("结束会话失败"));
 		const infoSpy = vi.spyOn(toast, "info");
 		const errorSpy = vi.spyOn(toast, "error");
@@ -388,7 +453,6 @@ describe("串流页断开", () => {
 		expect(errorSpy).toHaveBeenCalledTimes(1);
 		expect(errorSpy.mock.calls[0][0]).toContain("结束会话失败");
 		expect(infoSpy).not.toHaveBeenCalled();
-		expect(prototypeState.isPrivacyOn).toBe(true);
 		expect(router.currentRoute.value.path).toBe("/stream/peer-1");
 	});
 

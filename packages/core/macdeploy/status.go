@@ -1,13 +1,16 @@
 // 查询 macOS 后台服务的部署与运行状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package macdeploy
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -20,13 +23,13 @@ const (
 	// StateNotDeployed 表示服务程序或 plist 缺失。
 	StateNotDeployed DeployState = "not-deployed"
 
-	// StateOutdated 表示服务版本与应用不一致，或服务程序无法执行。
+	// StateOutdated 表示服务版本或内容与应用不一致，或服务程序无法执行。
 	StateOutdated DeployState = "outdated"
 
 	// StateStopped 表示已部署但至少一个服务没有加载。
 	StateStopped DeployState = "stopped"
 
-	// StateReady 表示服务版本一致且两个服务都已加载。
+	// StateReady 表示服务版本与内容一致且两个服务都已加载。
 	StateReady DeployState = "ready"
 
 	// StateUnsupported 表示当前系统不是 macOS。
@@ -40,8 +43,14 @@ type DeployStatus struct {
 	HasResidue     bool
 }
 
+// ExpectedService 是应用期望部署的服务程序，HelperSourcePath 为空时不比较内容。
+type ExpectedService struct {
+	Version          string
+	HelperSourcePath string
+}
+
 // QueryStatus 查询部署状态；服务程序执行失败按 outdated 返回，不返回错误。
-func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expectedVersion string) (DeployStatus, error) {
+func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expected ExpectedService) (DeployStatus, error) {
 	if runtime.GOOS != "darwin" {
 		return DeployStatus{State: StateUnsupported}, nil
 	}
@@ -68,7 +77,16 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 	}
 
 	serviceVersion := parseServiceVersion(versionOutput)
-	if serviceVersion != expectedVersion {
+	if serviceVersion != expected.Version {
+		return DeployStatus{State: StateOutdated, ServiceVersion: serviceVersion}, nil
+	}
+
+	isSameContent, err := checkHelperContentSame(layout.HelperBinary(), expected.HelperSourcePath)
+	if err != nil {
+		return DeployStatus{}, err
+	}
+
+	if !isSameContent {
 		return DeployStatus{State: StateOutdated, ServiceVersion: serviceVersion}, nil
 	}
 
@@ -85,6 +103,46 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 	}
 
 	return DeployStatus{State: StateReady, ServiceVersion: serviceVersion}, nil
+}
+
+// checkHelperContentSame 对比已部署与应用内服务程序的 SHA-256，开发构建版本号不变时靠它识别新构建。
+// 来源路径为空时跳过比较；读取来源失败返回错误，读取已部署文件失败按内容不一致处理。
+func checkHelperContentSame(deployedPath string, sourcePath string) (bool, error) {
+	if sourcePath == "" {
+		return true, nil
+	}
+
+	sourceDigest, err := computeFileDigest(sourcePath)
+	if err != nil {
+		return false, fmt.Errorf("读取应用内服务程序 %s 失败: %w", sourcePath, err)
+	}
+
+	deployedDigest, err := computeFileDigest(deployedPath)
+	if err != nil {
+		return false, nil
+	}
+
+	return bytes.Equal(sourceDigest, deployedDigest), nil
+}
+
+// computeFileDigest 流式读取文件并计算 SHA-256。
+func computeFileDigest(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("打开文件 %s 失败: %w", path, err)
+	}
+	defer func() {
+		_ = file.Close()
+	}()
+
+	hasher := sha256.New()
+
+	_, err = io.Copy(hasher, file)
+	if err != nil {
+		return nil, fmt.Errorf("读取文件 %s 失败: %w", path, err)
+	}
+
+	return hasher.Sum(nil), nil
 }
 
 // parseServiceVersion 取输出首行并去除首尾空白。

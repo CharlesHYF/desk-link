@@ -41,7 +41,7 @@
 | 约束 | 说明 |
 | --- | --- |
 | 组件 ID | 必需四个：`desklink`、`desk-link`、`sunshine`、`moonlight` |
-| 必需文件 | `desklink.exe`、`desk-link.exe`、`desklink.ico`、`sunshine/sunshinesvc.exe`、`sunshine/sunshine.exe`、`moonlight/Moonlight.exe`、`licenses/LICENSE` |
+| 必需文件 | `desklink.exe`、`desk-link.exe`、`desklink.ico`、`sunshine/tools/sunshinesvc.exe`、`sunshine/sunshine.exe`、`moonlight/Moonlight.exe`、`licenses/LICENSE` |
 | 路径 | 斜杠分隔的相对路径；不含 `..`、`.`、空段、反斜杠、盘符与前导斜杠；不区分大小写后不得重复 |
 | 许可文件 | 组件的 `licenseFile` 非空时必须在 `files` 里；`desklink` 与 `desk-link` 共用 `licenses/LICENSE` |
 
@@ -118,7 +118,7 @@
 | `-desktop-exe` | 无 | `desklink.exe` 路径，必需 |
 | `-core-exe` | 无 | `desk-link.exe` 路径，必需 |
 | `-icon` | 无 | `desklink.ico` 路径，必需 |
-| `-sunshine-dir` | 无 | Sunshine 程序目录，整目录递归打入 `sunshine/`，必须含 `sunshine.exe`，以及根目录或 `tools\` 子目录下的 `sunshinesvc.exe` |
+| `-sunshine-dir` | 无 | Sunshine 程序目录，整目录递归打入 `sunshine/`，必须含 `sunshine.exe`，以及 `tools\` 子目录或根目录下的 `sunshinesvc.exe` |
 | `-sunshine-version` | 无 | Sunshine 版本号 |
 | `-moonlight-dir` | 无 | Moonlight 程序目录，整目录递归打入 `moonlight/`，根目录必须含 `Moonlight.exe` |
 | `-moonlight-version` | 无 | Moonlight 版本号 |
@@ -128,10 +128,10 @@
 ### 推荐版本
 - Sunshine：LizardByte `v2026.914.233613`，使用 `Sunshine-Windows-AMD64-lite.zip` 解压后的目录。
 - Moonlight：`moonlight-qt v6.2.0`，使用 Windows 便携包解压后的目录。
-- 以上版本写在 `desklink-bundle -h` 的帮助文案里。Sunshine lite 包的所有文件在顶层 `Sunshine/` 目录下，`-sunshine-dir` 要指向这个子目录；Moonlight 便携包的结构与 sunshinesvc.exe 的参数转交尚未确认，见 `docs/notes.md` 的 T4 installer 调查记录。
+- 以上版本写在 `desklink-bundle -h` 的帮助文案里。Sunshine lite 包的所有文件在顶层 `Sunshine/` 目录下，`-sunshine-dir` 要指向这个子目录；Moonlight 便携包的结构尚未确认，见 `docs/notes.md` 的 T4 installer 调查记录；sunshinesvc.exe 不转交服务参数，已核实，见 `docs/notes.md` devtest-fixes T2 调查记录。
 
 ### sunshinesvc.exe 的查找
-`sunshinesvc.exe` 先找 `-sunshine-dir` 根目录，再找 `tools\` 子目录。根目录已有时不做任何额外处理，不重复写入；根目录没有而 `tools\sunshinesvc.exe` 存在时，额外把它登记为包内的 `sunshine/sunshinesvc.exe`（安装器按这个路径注册服务），`tools\` 下的原文件照常保留在 `sunshine/tools/`。两处都没有时报错，信息写明已查找的两个磁盘路径。
+`sunshinesvc.exe` 先找 `-sunshine-dir` 下 `tools\sunshinesvc.exe`，再找根目录。无论来源，都登记为包内的 `sunshine/tools/sunshinesvc.exe`（安装器按这个路径注册服务）；两处都有时以 `tools\` 为准；根目录来源不再在包内 `sunshine/` 根目录留一份。两处都没有时报错，信息写明已查找的 tools 与根目录两个磁盘路径。
 
 ### 返回
 | 退出码 | 含义 |

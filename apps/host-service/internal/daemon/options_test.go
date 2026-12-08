@@ -366,6 +366,39 @@ func TestResolveSunshineLaunchUsesServiceModeInWindowsInstallDir(t *testing.T) {
 	assert.Equal(t, "desk-link-sunshine", launch.ServiceName)
 }
 
+func TestResolveSunshineLaunchPlacesWindowsConfigFileNextToSunshineExe(t *testing.T) {
+	fixture := newLocateFixture(t)
+	installDir := filepath.Join(t.TempDir(), "DeskLink")
+	sunshineDir := filepath.Join(installDir, "sunshine")
+	fixture.existing[filepath.Join(sunshineDir, "sunshine.exe")] = true
+
+	launch, err := fixture.resolve("windows", filepath.Join(installDir, "desk-link.exe"))
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(sunshineDir, "config", "sunshine.conf"), launch.ConfigFile, "sunshinesvc 不转交参数，sunshine.exe 无参数时读取自身目录下 config 里的配置")
+}
+
+func TestResolveSunshineLaunchLeavesConfigFileEmptyOutsideWindowsServiceMode(t *testing.T) {
+	fixture := newLocateFixture(t)
+
+	fixture.environment[SunshineBinaryEnv] = "/opt/sunshine/sunshine"
+
+	overrideLaunch, err := fixture.resolve("windows", `C:\Program Files\DeskLink\desk-link.exe`)
+
+	require.NoError(t, err)
+	assert.Empty(t, overrideLaunch.ConfigFile, "环境变量覆盖的子进程模式沿用数据目录下的配置文件")
+
+	delete(fixture.environment, SunshineBinaryEnv)
+
+	deployedBinary := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "sunshine")
+	fixture.existing[deployedBinary] = true
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.Empty(t, launch.ConfigFile, "macOS plist 直接传 conf 参数，行为不变")
+}
+
 func TestResolveSunshineLaunchDisablesAndWarnsWhenNothingFound(t *testing.T) {
 	fixture := newLocateFixture(t)
 	installDir := t.TempDir()
@@ -462,4 +495,23 @@ func formatLogValue(value string) string {
 	_, formatted, _ := strings.Cut(strings.TrimSpace(output.String()), " value=")
 
 	return formatted
+}
+
+func TestBuildDefaultOptionsPassesWindowsConfigFileFromLaunch(t *testing.T) {
+	dataDir := t.TempDir()
+	configFile := filepath.Join(`C:\Program Files`, "DeskLink", "sunshine", "config", "sunshine.conf")
+
+	options := buildDefaultOptions(dataDir, "office-pc", nil, sunshineLaunch{
+		BinaryPath: `C:\Program Files\DeskLink\sunshine\sunshine.exe`,
+		ConfigFile: configFile,
+	})
+
+	assert.Equal(t, configFile, options.SunshineConfigFile)
+	assert.Equal(t, filepath.Join(dataDir, "sunshine"), options.SunshineConfigDir, "状态与凭据目录不变")
+}
+
+func TestBuildDefaultOptionsLeavesConfigFileEmptyWithoutLaunchConfigFile(t *testing.T) {
+	options := buildDefaultOptions(t.TempDir(), "office-pc", nil, sunshineLaunch{BinaryPath: "/opt/sunshine/sunshine"})
+
+	assert.Empty(t, options.SunshineConfigFile, "macOS 与子进程模式沿用数据目录下的配置文件")
 }

@@ -1,5 +1,5 @@
 <!--
-串流中页面：远端画面与可收起的控制条，含画质、统计、防窥、多显示器、剪贴板与文件传输
+串流中页面：远端画面与可收起的控制条，含画质、统计、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
 修改日期：2026-12-08
 -->
@@ -84,21 +84,33 @@
 
 					<div
 						class="stream__stats desk-mono"
+						data-testid="stream-stats"
 					>
-						<span>
-							{{ latencyMs }} ms
-						</span>
+						<template
+							v-if="streamStats"
+						>
+							<span>
+								{{ streamStats.latencyMs }} ms
+							</span>
 
-						<span>
-							{{ bitrateNow.toFixed(1) }} Mbps
-						</span>
+							<span>
+								{{ streamStats.bitrateMbps.toFixed(1) }} Mbps
+							</span>
 
-						<ChSparkline
-							:data="bitrateHistory"
-							:width="64"
-							:height="20"
-							area
-						/>
+							<ChSparkline
+								:data="streamStats.bitrateHistory"
+								:width="64"
+								:height="20"
+								area
+							/>
+						</template>
+
+						<span
+							v-else
+							class="desk-faint"
+						>
+							暂无数据
+						</span>
 
 						<Transition
 							name="desk-swap"
@@ -243,7 +255,7 @@
 					</template>
 
 					<template
-						v-else-if="openPanel === 'monitor'"
+						v-else
 					>
 						<b>
 							选择显示器
@@ -280,47 +292,9 @@
 							切换显示器后，可选画质会按该显示器重新计算。
 						</span>
 					</template>
-
-					<template
-						v-else
-					>
-						<b>
-							防窥模式
-						</b>
-
-						<ChSwitch
-							v-model="prototypeState.isPrivacyOn"
-							data-testid="privacy-switch"
-						>
-							熄灭对方显示器并屏蔽本地输入
-						</ChSwitch>
-
-						<span
-							class="desk-faint"
-						>
-							对方屏幕会显示"正在被远程维护"，断开后自动恢复。
-						</span>
-					</template>
 				</div>
 			</Transition>
 		</div>
-
-		<Transition
-			name="desk-pop"
-		>
-			<div
-				v-if="prototypeState.isPrivacyOn"
-				class="stream__privacy"
-			>
-				<span
-					class="stream__icon"
-					v-html="ICONS.eyeOff"
-				>
-				</span>
-
-				防窥已开启 · 对方显示器已熄灭
-			</div>
-		</Transition>
 
 		<Transition
 			name="stream-side"
@@ -363,7 +337,7 @@ import TransferPanel from "@/views/Stream/components/TransferPanel/index.vue";
 
 import type { DeskDevice, InstallerUnsubscribe, OptionValue } from "@/types";
 
-type PanelKey = "quality" | "monitor" | "privacy" | "files";
+type PanelKey = "quality" | "monitor" | "files";
 
 type OverlayKind = "waiting" | "reconnecting" | "empty";
 
@@ -378,12 +352,6 @@ const TOOLS: Array<{ key: PanelKey; label: string; icon: string }> = [
 		key: "monitor",
 		label: "显示器",
 		icon: ICONS.monitor,
-	},
-
-	{
-		key: "privacy",
-		label: "防窥",
-		icon: ICONS.eyeOff,
 	},
 
 	{
@@ -410,12 +378,6 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 	},
 };
 
-const STATS_TICK_MS = 1000;
-
-const HISTORY_LENGTH = 20;
-
-const FALLBACK_BITRATE_MBPS = 20;
-
 const PRIMARY_REMOTE_MONITOR_ID = "m1";
 
 const route = useRoute();
@@ -430,17 +392,9 @@ const isSwitchingMonitor = ref(false);
 
 const openPanel = ref<PanelKey | null>(null);
 
-const bitrateHistory = ref<number[]>([]);
-
-const bitrateNow = ref(0);
-
-const jitterMs = ref(0);
-
 const isClipFlash = ref(false);
 
 const isEndingByUser = ref(false);
-
-let statsTimer: ReturnType<typeof setInterval> | null = null;
 
 let clipTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -462,7 +416,7 @@ const device = computed<DeskDevice | null>(() => {
 	return null;
 });
 
-const latencyMs = computed(() => (prototypeState.streamLinkMode === "direct" ? 6 : 46) + jitterMs.value);
+const streamStats = computed(() => deskData.streamStats ?? null);
 
 const deviceQuality = computed(() => getDeviceQuality(device.value?.id ?? ""));
 
@@ -552,7 +506,6 @@ watch(() => deskStatus.sessionEnded.nonce, () => {
 		toast.error(`与 ${device.value.name} 的连接已断开：${endedMessage}`);
 	}
 
-	prototypeState.isPrivacyOn = false;
 	router.push("/devices");
 });
 
@@ -599,11 +552,6 @@ onMounted(() => {
 	releaseQualityDevice = acquireQualityDevice(device.value.id);
 	void loadQualityOptions(device.value.id);
 
-	for (let index = 0; index < HISTORY_LENGTH; index++) {
-		bitrateHistory.value.push(nextBitrate());
-	}
-
-	statsTimer = setInterval(tickStats, STATS_TICK_MS);
 	clipTimer = setInterval(flashClipboard, 5000);
 });
 
@@ -616,35 +564,10 @@ onUnmounted(() => {
 		releaseQualityDevice();
 	}
 
-	if (statsTimer) {
-		clearInterval(statsTimer);
-	}
-
 	if (clipTimer) {
 		clearInterval(clipTimer);
 	}
 });
-
-/**
- * 生成一个围绕目标码率波动的模拟值
- */
-function nextBitrate(): number {
-	const target = deviceQuality.value.options?.selection.bitrateMbps ?? FALLBACK_BITRATE_MBPS;
-
-	return Math.max(1, target * (0.85 + Math.random() * 0.3));
-}
-
-/**
- * 每秒刷新延迟与码率统计
- */
-function tickStats(): void {
-	const value = nextBitrate();
-	bitrateNow.value = value;
-	jitterMs.value = Math.round(Math.random() * 4);
-	const history = bitrateHistory.value.slice(1);
-	history.push(value);
-	bitrateHistory.value = history;
-}
 
 /**
  * 模拟剪贴板同步时图标闪烁
@@ -733,8 +656,6 @@ async function disconnect(): Promise<void> {
 
 		return;
 	}
-
-	prototypeState.isPrivacyOn = false;
 
 	if (device.value) {
 		toast.info(`已断开与 ${device.value.name} 的连接`);
@@ -882,21 +803,6 @@ async function disconnect(): Promise<void> {
 	background: var(--ch-surface);
 	box-shadow: var(--ch-shadow-lg);
 	transform-origin: top center;
-}
-
-.stream__privacy {
-	position: absolute;
-	left: 16px;
-	bottom: 16px;
-	z-index: 4;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border-radius: 10px;
-	background: var(--desk-glass);
-	color: var(--desk-on-glass);
-	font-size: 13px;
 }
 
 .stream__error {

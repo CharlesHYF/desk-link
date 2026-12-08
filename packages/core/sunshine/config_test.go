@@ -1,11 +1,12 @@
 // RenderConfigWithOutput 输出显示器配置的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package sunshine
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -46,4 +47,24 @@ func TestWriteConfigWithOutputPersistsOutputName(t *testing.T) {
 	content, err := os.ReadFile(layout.ConfigFile())
 	require.NoError(t, err)
 	assert.Contains(t, string(content), "output_name = 69733250\n")
+}
+
+func TestWriteConfigWithOverrideCreatesConfigParentAndKeepsStateInConfigDir(t *testing.T) {
+	layout := newTestLayout(t)
+	overridePath := filepath.Join(t.TempDir(), "DeskLink", "sunshine", "config", "sunshine.conf")
+
+	overridden, err := layout.WithConfigFile(overridePath)
+	require.NoError(t, err)
+
+	require.NoError(t, overridden.WriteConfig(48989))
+
+	content, err := os.ReadFile(overridePath)
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "file_state = "+layout.StateFile()+"\n")
+	assert.Contains(t, string(content), "credentials_file = "+layout.StateFile()+"\n")
+	assert.Contains(t, string(content), "pkey = "+layout.KeyFile()+"\n")
+	assert.Contains(t, string(content), "cert = "+layout.CertFile()+"\n")
+	assert.Contains(t, string(content), "log_path = "+layout.LogFile()+"\n")
+	assert.Contains(t, string(content), "file_apps = "+layout.AppsFile()+"\n")
+	assert.NoFileExists(t, layout.ConfigFile(), "覆盖后默认配置文件位置不应再写入")
 }

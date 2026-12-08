@@ -59,7 +59,7 @@
 **影响**：会话接口必须带能力上报与变更推送（`GetHostInfo`、`WatchHostInfo`），手机控制端将来也用同一套。
 
 ## 14. 不提供高于被控端原生分辨率的选项，防窥虚拟显示器除外
-**选择**：1.0 分辨率上限为所选显示器的原生分辨率，不用虚拟显示器放大；Windows 防窥模式本来就会新建虚拟显示器，此时按控制端屏幕的原生分辨率创建，上限随之放开。macOS 跟随防窥预研结果。
+**选择**：1.0 分辨率上限为所选显示器的原生分辨率，不用虚拟显示器放大；Windows 防窥模式本来就会新建虚拟显示器，此时按控制端屏幕的原生分辨率创建，上限随之放开。macOS 跟随防窥预研结果。2026-12-08 起防窥推迟到后续版本（见 31），1.0 界面不再传入防窥标记，后端该分支保持现状。
 **理由**：超出物理屏只能放大，画面不会更清楚，还白占编码与带宽；虚拟显示器既然要建，按控制端分辨率建能让控制端得到点对点清晰的画面。
 
 ## 15. 能力探测方式：显示器问系统，编码格式问 Sunshine，编码上限由 Sunshine 分支探测
@@ -135,7 +135,7 @@
 **影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
 
 ## 待定：macOS 防窥路线
-预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
+防窥模式已推迟到后续版本（见 31），路线选择随后续版本再定；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`（提交 89be477e）。
 
 ## macOS 部署子命令与删除监视接入（T3）
 **决定**：
@@ -226,7 +226,34 @@
 **影响**：`desklink-encoder-capabilities.json` 的版本 1 格式、`quality.json` 的版本 1 格式、Wails 方法名与 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored` 三个事件名视为约定，改动要兼容旧数据；界面显示的可选项与 Moonlight 启动参数始终来自同一次 `Compute` 结果；文档位置见 `docs/modules/core/display.md`、`docs/modules/host-service/hostinfo.md`、`docs/modules/desktop/quality.md`、`docs/modules/desktop/streaming.md`。
 **放弃的方案**：解析 Sunshine 日志取显示器，格式随版本变化；改 Sunshine 分支接受 GDI 名称，要长期维护分支补丁；用系统热插拔事件替代轮询，两个平台接口差异大，1 秒轮询已满足提示延迟；中继变直连时自动升档，会在链路抖动时反复重启串流；前端与 Go 各保留一份计算，两份规则迟早不一致。
 
-## 31. 主机安全与连接记录实现取舍（T1，2026-12-08）
+## 31. 网络唤醒与防窥模式推迟到后续版本（2026-12-08）
+**选择**：
+- 网络唤醒（prd.md 3.9）与防窥模式（prd.md 3.10，Windows 与 macOS 都包括）不进入 1.0，推迟到后续版本，由项目负责人在 2026-12-08 决定。
+- prd.md 两节原文保留并标注推迟，其余引用（角色表、1.0 功能列表、服务职责、设备卡片状态、设置分组、被控提示条、HostInfoService 能力、WakeService 与 SetPrivacyMode 接口行、验收 17c 与 22 至 24、里程碑 M3 与 M4、macOS 防窥风险）同步删改，验收 22 至 24 标注作废并保留编号。
+- 前端移除唤醒与防窥入口：设置页 WakeSection 与 PrivacySection 及其侧栏项，串流面板的防窥工具与开关及"防窥已开启"提示，`DeskDevice` 的 `canWake` 与 `wakeRelayName`，`prototypeState.isPrivacyOn`。离线设备卡片没有任何操作。
+- 画质请求不再带 `isPrivacyMode`，界面不再因防窥切换重新读取可选项；后端画质计算中防窥虚拟显示器的分支保持现状，只由后端状态触发。
+- 后端不改：`SetPrivacyMode` 继续返回未实现，`wake.proto` 与 `WakeService` 定义保留，macOS 清理步骤继续处理预留的防窥辅助程序（没有则跳过）。
+**理由**：1.0 先交付连接、画质、传输与安装卸载主链路；唤醒依赖网卡与局域网环境，防窥依赖 Windows 虚拟显示驱动与 macOS 没有公开接口的抓屏过滤，验证成本高，不应拖住 1.0。
+**影响**：1.0 离线设备不能被唤醒，被控端会话中本地屏幕始终可见；"正在被远程控制"提示条与被控端安全不受影响；后续版本恢复这两项时按 prd.md 保留的 3.9 与 3.10 重新评审并补回前端入口；`isPrivacyMode` 在 Wails 画质绑定的 Go 请求结构里仍存在，前端不传时取默认值 false。
+**放弃的方案**：1.0 只做 Windows 防窥、macOS 推迟，两端体验不一致且仍要承担虚拟显示驱动的安装与回滚风险；保留界面入口但置灰，会给用户一个 1.0 永远不会生效的功能暗示。
+
+## 32. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
+**选择**：
+- sunshinesvc.exe 安装到 `<安装目录>\sunshine\tools\sunshinesvc.exe`，清单路径 `sunshine/tools/sunshinesvc.exe`；`desk-link-sunshine` 服务定义不再带参数。
+- `sunshine.conf` 在 Windows 服务模式下的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`，路径经 `sunshineLaunch.ConfigFile`、`daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 传到 Manager；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
+- macOS 行为不变，plist 直接把 conf 路径作为参数传给 Sunshine。
+- 覆盖安装沿用"旧安装目录改名为 .backup、解压新包、已有服务 UpdateConfig"的流程，旧版 `sunshine\sunshinesvc.exe` 随旧目录进入备份并在成功后删除，服务 BinaryPath 更新为 tools 子路径。
+**理由**：上游 sunshinesvc 把工作目录设为自身路径去掉两级后的目录，再以相对名启动 `Sunshine.exe`，且不转交任何服务参数；无参数的 Sunshine 只读自己目录下的 `config\sunshine.conf`。服务参数无效、sunshinesvc 放在 `sunshine\` 根目录时找不到 Sunshine.exe，两件事都只能顺着上游行为解决，不改 Sunshine 分支与 sunshinesvc。依据与源码行号见 `docs/notes.md` 的 devtest-fixes T2 调查记录。
+**代价**：配置文件落在 Program Files 下，普通用户不可写（写入由未指定账户、默认 LocalSystem 的 desk-link 服务完成），卸载随安装目录一起删除；conf 与状态文件分处两个目录，`Layout.ConfigFile()` 不再等于 `ConfigDir()/sunshine.conf`；`daemon.Options` 与 `sunshine.Options` 因此各多一个可选的配置文件字段。
+**影响**：决策 29 中"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。
+**放弃的方案**：用 `sc config` 或 `sunshine.exe` 命令行参数转交 conf，sunshinesvc 不转交；改 Sunshine 分支让它读环境变量，要长期维护分支补丁；让 desk-link 把 conf 写到 `ProgramData` 再复制到 sunshine 目录，两份文件会不一致。
+
+## 33. 连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）
+**选择**：连接码页的指纹面板明确写出尚未校验连接码、核对指纹后才会提交，确认按钮写"指纹一致，提交连接码"，连接中显示已等待秒数与约 20 秒后提示的进度文案；Wails 环境的界面快照改为空快照合并真实字段，最近连接与串流统计没有真实来源时显示空状态与"暂无数据"。
+**理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
+**代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。
+
+## 34. 主机安全与连接记录实现取舍（T1，2026-12-08）
 **选择**：
 - 本地接口契约一次定下：`ListConnectionRecords`、`ClearConnectionRecords`、`SetLANConnectAllowed`、`WatchActiveSession`、`ExportDiagnostics` 五个方法与 `ConnectionRecord` 及五个枚举，`GetConnectCodeInfoResponse` 新增 `is_lan_connect_allowed`。生成代码无法合并，之后其他任务不再改 `local.proto`。
 - 连接记录由 `internal/records` 保存为数据目录下的 `connection-records.json`，整文件原子替换，写入与加载时先删 180 天前的记录再只留最新 5000 条。记录结构里没有连接码、密码、令牌、密钥的字段，从结构上排除泄露。
@@ -242,7 +269,7 @@
 **影响**：`connection-records.json` 的版本 1 格式与五个枚举的数值视为约定，改动要兼容旧数据；诊断导出由 `localservice.DiagnosticsExporter` 注入，未注入时返回 `Unimplemented`；文档位置见 `docs/modules/host-service/records.md`、`connection.md`、`connect-code.md` 与 `docs/modules/proto/local-api.md`。
 **放弃的方案**：在 remoteapi 里维护会话编号到记录编号的映射，会话由租约过期或替换结束时没有通知入口，要再接一套回调；记录追加写日志文件，清理 180 天与 5000 条需要重写文件，复杂度更高；先停 Sunshine 再结束会话，配对取消会失败；关闭局域网设置时不论是否登录都停止监听，未登录的电脑会彻底无法连接，与 PRD 3.5 冲突。
 
-## 32. 诊断包与日志文件实现取舍（T2，2026-12-08）
+## 35. 诊断包与日志文件实现取舍（T2，2026-12-08）
 **选择**：
 - `ports.json` 的 `is_reused_previous` 取自 `sunshine.Manager.IsReusedLastBase`：启动时记录实际基准端口是否等于启动前保存的 `Instance.LastBase`（非 0 才算沿用），回退到其他候选或首次启动为 false；`streamPortsSource` 经可选接口读取，实例不支持时为 false。
 - 脱敏与日志写入放在 `packages/core` 的 `redact`、`logfile`，桌面端导出诊断包与写日志时复用同一份规则；诊断包生成放在 `apps/host-service/internal/diagnostics`，实现 T1 定义的 `localservice.DiagnosticsExporter`。
@@ -256,7 +283,7 @@
 **影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logfile.md`、`docs/modules/core/redact.md`。
 **放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
 
-## 33. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
+## 36. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
 **选择**：
 - 设置保存为 `<用户配置目录>/DeskLink/desktop-settings.json`（环境变量 `DESKLINK_DESKTOP_CONFIG_DIR` 覆盖目录），同目录临时文件加 `rename` 原子写；缺字段取默认值，损坏或语言不是 `zh-CN` 时备份为 `.corrupt` 并使用默认值。`Store` 在互斥锁内写文件，锁外按订阅顺序调用 `OnChange`，校验与写入失败都不通知。
 - `fileReceiveDir` 必须是已存在的绝对路径目录，唯一例外是路径等于默认接收目录（用户主目录下 `Downloads/DeskLink`）且不存在时先创建，否则界面读取默认设置后只切换一个开关就无法保存。
@@ -272,7 +299,7 @@
 **影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
 **放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。
 
-## 34. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
+## 37. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
 **选择**：
 - 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
 - 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
@@ -284,7 +311,7 @@
 **影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
 **放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。
 
-## 35. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
+## 38. 被控提示条、托盘、关闭到托盘与登录项实现取舍（T4，2026-12-08）
 **选择**：
 - 新包 `apps/desktop/internal/presence` 的逻辑全部依赖接口（会话源、会话结束、设置源、提示条窗口工厂、托盘显示层、主窗口、登录项注册器），Wails 适配器放在各自文件末尾，`main.go` 只负责装配；测试用假实现覆盖全部验收点。
 - 提示条按会话编号去重：同编号重复事件不重复创建，编号变化（没有先收到无会话事件）时关闭旧窗口再创建新窗口。拒绝关闭靠每个窗口各自的"允许关闭"标志：会话结束时先置位再调用关闭，窗口关闭事件上的判断不加锁，避免主线程等待关闭事件与持锁的会话处理互相等待。

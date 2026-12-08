@@ -142,46 +142,65 @@ function resolveDeskDataSource(): Promise<typeof wailsDeskDataSource | DeskDataS
 }
 
 /**
- * 读取界面快照：Wails 窗口内账号、本机名称与系统、tailnet IP、设备列表来自真实服务，其余字段暂用模拟数据
- * 真实服务不可用时这些字段为空，由 store 的本机状态读取记录不可用原因
+ * 组装空快照，Wails 环境内没有真实来源的字段取空值或安全默认值，不含任何模拟数据
+ */
+function buildEmptySnapshot(): DeskSnapshot {
+	return {
+		account: {
+			email: "",
+			tailnetName: "",
+		},
+		localMachine: {
+			name: "",
+			os: "unknown",
+			lanIp: "",
+			tailnetIp: "",
+			connectCode: "",
+			hasFixedPassword: false,
+			certificateFingerprint: "",
+		},
+		devices: [],
+		transfers: [],
+		incomingFileNames: [],
+		controller: {
+			displayText: "",
+			nativeResolution: "1080p",
+			refreshHz: 60,
+			hasHdrDisplay: false,
+			decoderCodecs: [],
+		},
+		componentVersions: [],
+		releaseNotes: [],
+		installTasks: [],
+		uninstallTasks: [],
+		streamStats: null,
+	};
+}
+
+/**
+ * 读取界面快照：浏览器预览使用模拟数据，Wails 窗口内只合并真实服务提供的账号、本机名称与系统、tailnet IP、设备列表
+ * 真实服务不可用时这些字段保持为空，由 store 的本机状态读取记录不可用原因
  */
 async function loadDeskSnapshot(): Promise<DeskSnapshot> {
-	const mockSnapshot = await mockDeskDataSource.loadSnapshot();
-
 	if ((await resolveDeskDataSource()) !== wailsDeskDataSource) {
-		return mockSnapshot;
+		return mockDeskDataSource.loadSnapshot();
 	}
 
-	let realSnapshot: DeskRealSnapshot;
+	const snapshot = buildEmptySnapshot();
 
 	try {
-		realSnapshot = await wailsDeskDataSource.loadRealSnapshot();
+		const realSnapshot: DeskRealSnapshot = await wailsDeskDataSource.loadRealSnapshot();
+
+		snapshot.account = realSnapshot.account;
+		snapshot.localMachine.name = realSnapshot.localMachine.name;
+		snapshot.localMachine.os = realSnapshot.localMachine.os;
+		snapshot.localMachine.tailnetIp = realSnapshot.localMachine.tailnetIp;
+		snapshot.devices = realSnapshot.devices;
 	} catch {
-		realSnapshot = {
-			account: {
-				email: "",
-				tailnetName: "",
-			},
-			localMachine: {
-				name: "",
-				os: "unknown",
-				tailnetIp: "",
-			},
-			devices: [],
-		};
+		return snapshot;
 	}
 
-	return {
-		...mockSnapshot,
-		account: realSnapshot.account,
-		localMachine: {
-			...mockSnapshot.localMachine,
-			name: realSnapshot.localMachine.name,
-			os: realSnapshot.localMachine.os,
-			tailnetIp: realSnapshot.localMachine.tailnetIp,
-		},
-		devices: realSnapshot.devices,
-	};
+	return snapshot;
 }
 
 export const deskDataSource: DeskDataSource = {

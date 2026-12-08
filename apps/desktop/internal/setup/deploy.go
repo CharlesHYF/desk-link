@@ -1,6 +1,6 @@
 // 解析应用包路径、查询部署状态并通过管理员授权执行部署
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package setup
 
@@ -99,7 +99,17 @@ func (service *Service) queryDeployStatus(ctx context.Context) (DeployStatusResp
 		return service.buildStatusResponse(DeployStateBundleNotInstalled, "", bundleNotInstalledMessage), nil
 	}
 
-	status, err := macdeploy.QueryStatus(ctx, service.Layout, service.Runner, service.GetVersion())
+	expected := macdeploy.ExpectedService{Version: service.GetVersion()}
+	if bundlePath != "" {
+		helperSourcePath, resolveErr := resolveExistingHelperPath(bundlePath)
+		if resolveErr != nil {
+			return DeployStatusResponse{}, resolveErr
+		}
+
+		expected.HelperSourcePath = helperSourcePath
+	}
+
+	status, err := macdeploy.QueryStatus(ctx, service.Layout, service.Runner, expected)
 	if err != nil {
 		return DeployStatusResponse{}, fmt.Errorf("查询后台服务部署状态失败: %w", err)
 	}
@@ -171,6 +181,22 @@ func resolveHelperPath(bundlePath string) string {
 	}
 
 	return filepath.Join(bundlePath, "Contents", "Resources", "desk-link")
+}
+
+// resolveExistingHelperPath 获取应用内服务程序路径，文件不存在时返回空路径以跳过内容比较。
+func resolveExistingHelperPath(bundlePath string) (string, error) {
+	helperPath := resolveHelperPath(bundlePath)
+
+	_, err := os.Stat(helperPath)
+	if err == nil {
+		return helperPath, nil
+	}
+
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+
+	return "", fmt.Errorf("检查应用内服务程序 %s 失败: %w", helperPath, err)
 }
 
 // buildDeployScript 组装以管理员权限运行 helper install 的 AppleScript。

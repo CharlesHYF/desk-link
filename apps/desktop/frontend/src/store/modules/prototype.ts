@@ -1,7 +1,7 @@
 /**
  * 原型全局状态：页面展示状态、账号与被控开关、画质页选中设备和模拟事件
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { reactive } from "vue";
 
@@ -19,7 +19,6 @@ export interface PrototypeState {
 	isConnectCodeSuspended: boolean;
 	qualityHostId: string;
 	qualityMonitorId: string;
-	isPrivacyOn: boolean;
 	isClipboardSync: boolean;
 	streamLinkMode: LinkMode;
 	isUpdateDialogOpen: boolean;
@@ -37,7 +36,6 @@ export const prototypeState = reactive<PrototypeState>({
 	isConnectCodeSuspended: false,
 	qualityHostId: "office-pc",
 	qualityMonitorId: "m1",
-	isPrivacyOn: false,
 	isClipboardSync: true,
 	streamLinkMode: "direct",
 	isUpdateDialogOpen: false,
