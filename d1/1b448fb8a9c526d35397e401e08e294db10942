@@ -1,0 +1,60 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "d11b448fb8a9c526d35397e401e08e294db10942",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:69487e99-2dba-484e-8fc6-14ca8864c953",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:drop-wol:T1:97b8326fdaf0"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "6971ad85f37c91e5ddd3f973476e36760378b05f60952f1791d80d134a3e6f2f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3573606357/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/drop-wol/_review-pr-review-1-a1 && bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review-ci-d11b448.log 2>&1; echo EXIT=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/drop-wol/_review-pr-review-1-a1 && uv run --no-project --with pytest python -m pytest verify_probe/test_probe_pr.py -q -p no:cacheprovider",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/desk_data_test_cases.md",
+   "line": 7,
+   "description": "用例文档 DD-001 的预期结果仍写着 \"canWake 为 false\"。但 DeskDevice 已删除 canWake 字段，对应的断言也已从 tests/utils/deskDevice.test.ts 删除，文档与测试不一致。任务要求同步 test_cases，这一条漏改了。",
+   "evidence": "verify_probe/test_probe_pr.py::test_test_case_docs_have_no_stale_can_wake 失败：'test_cases/desktop/unit/desk_data_test_cases.md: | DD-001 | P0 | 五种 kind 转换 ...'；该行原文：'os 为 unknown，displays 为空，canWake 为 false'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 125,
+   "description": "界面里还留着依赖防窥开关的文案。只要后端状态进入虚拟显示器（例如 quality.json 里保存了旧版本的 virtual-privacy 显示器），就会展示 \"Windows 防窥会串流一块...虚拟显示器\" 和 \"虚拟显示器（防窥）\"；会话中切换失败时，后端错误还会提示 \"请使用防窥开关\"，而这个开关已经移除，用户无法照做。按任务要求后端保持现状，正常路径下前端不再传防窥标记，所以影响很小。",
+   "evidence": "apps/desktop/internal/streaming/service.go:46 ErrPrivacyDisplayInSession = \"会话中无法切换到虚拟显示器，请使用防窥开关\"；service.go:234-236 在 displayID == virtual-privacy 时强制 isPrivacyMode=true；service.go:866-881 在内存没有状态时读取已保存的 displayID"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/frontend_test_cases.md",
+   "line": 91,
+   "description": "FE-088 声称 tests/utils/deskDevice.test.ts 验证了 DeskDevice 不含 canWake 与 wakeRelayName，但该测试只删掉了原有断言，并没有新增任何检查字段不存在的断言。字段删除实际上是靠 npm run build 里的 vue-tsc 类型检查保证的。用例文档标注的验证来源不准确。",
+   "evidence": "git diff 2b21362..d11b448 -- apps/desktop/frontend/tests/utils/deskDevice.test.ts 只删除了 expect(device.canWake).toBe(false)；apps/desktop/frontend/package.json:13 \"build\": \"vue-tsc --noEmit && vite build\""
+  }
+ ],
+ "created_at": "2026-12-08T05:47:34Z"
+}
