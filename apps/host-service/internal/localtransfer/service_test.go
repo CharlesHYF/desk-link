@@ -286,6 +286,44 @@ func TestPrepareFileUploadPassesThroughRemoteCode(t *testing.T) {
 	}
 }
 
+func TestPrepareFileUploadConvertsRemoteSessionEndedCode(t *testing.T) {
+	codes := []connect.Code{connect.CodeUnauthenticated, connect.CodePermissionDenied}
+
+	for _, code := range codes {
+		t.Run(code.String(), func(t *testing.T) {
+			testFixture := newFixture(t)
+			testFixture.remote.prepareError = connect.NewError(code, errors.New("远端拒绝"))
+
+			_, err := testFixture.client.PrepareFileUpload(context.Background(), connect.NewRequest(&desklinkv1.PrepareFileUploadRequest{DeviceId: testDeviceID, FileCount: 1}))
+
+			require.Error(t, err)
+			assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+			assert.Contains(t, err.Error(), "与对端的会话已结束或令牌失效")
+		})
+	}
+}
+
+func TestUploadFileConvertsRemoteSessionEndedCode(t *testing.T) {
+	codes := []connect.Code{connect.CodeUnauthenticated, connect.CodePermissionDenied}
+
+	for _, code := range codes {
+		t.Run(code.String(), func(t *testing.T) {
+			testFixture := newFixture(t)
+			testFixture.remote.uploadError = connect.NewError(code, errors.New("远端拒绝"))
+			stream := testFixture.client.UploadFile(context.Background())
+
+			_ = stream.Send(header(testDeviceID, "a.txt"))
+			_ = stream.Send(chunk("abc"))
+
+			_, err := stream.CloseAndReceive()
+
+			require.Error(t, err)
+			assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+			assert.Contains(t, err.Error(), "与对端的会话已结束或令牌失效")
+		})
+	}
+}
+
 func TestUploadFileForwardsChunksAndReturnsSavedPath(t *testing.T) {
 	testFixture := newFixture(t)
 	stream := testFixture.client.UploadFile(context.Background())

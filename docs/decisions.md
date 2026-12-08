@@ -183,8 +183,8 @@
 **影响**：被控端需要保存 `transfer_id` 到会话与有效期的对应关系，过期、不存在或不属于当前会话一律返回 `NotFound`；预检通过不保证传输期间磁盘空间不被其他程序占用，写入失败仍会返回错误。
 
 ## 29. 传输错误码约定（2026-12-07）
-**决定**：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；接收方磁盘剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；被控端未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`；本地接口找不到与 `device_id` 的会话返回 `FailedPrecondition`。
-**理由**：桌面端按错误码区分提示文案与是否可重试，约定写进 proto 注释与 `docs/modules/proto/local-transfer.md`，被控端与本机服务两层使用同一套码，本机服务转发时不改写。
+**决定**：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；接收方磁盘剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；被控端未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`；本地接口找不到与 `device_id` 的会话返回 `FailedPrecondition`；对端返回 `Unauthenticated` 或 `PermissionDenied`（会话结束或会话令牌失效）时，本机服务转为 `FailedPrecondition`（会话已结束），其余错误码转发时不改写。
+**理由**：桌面端按错误码区分提示文案与是否可重试，约定写进 proto 注释与 `docs/modules/proto/local-transfer.md`，被控端与本机服务两层使用同一套码；桌面端把 `Unauthenticated` 只当作本机令牌失效，对端的同名错误码原样转发会让用户看到"未连接到 DeskLink 后台服务"或"本机服务认证失效"，提示原因错误。
 **影响**：新增失败原因时优先复用以上错误码，确需新增时先改本条与模块文档。
 
 ## 30. 传输限额集中在 transferlimit 包（2026-12-07）

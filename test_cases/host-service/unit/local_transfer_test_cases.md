@@ -19,3 +19,5 @@
 | LT-013 | P1 | 未配置存储时接收目录读写失败 | Directory 为 nil | Get 与 Set | FailedPrecondition | 与预计一致 | Pass | TestReceiveDirectoryWithoutStoreReturnsFailedPrecondition |
 | LT-014 | P0 | 剪贴板流挂到转发中枢直到取消 | 假中枢阻塞到 ctx 取消 | SyncClipboard 后取消 ctx | 中枢被调用，取消后流以非 EOF 错误结束 | 与预计一致 | Pass | TestSyncClipboardAttachesToHubUntilCanceled |
 | LT-015 | P1 | 中枢返回 Aborted 时原样透传 | 假中枢返回 Aborted | SyncClipboard | 客户端收到 Aborted | 与预计一致 | Pass | TestSyncClipboardPassesThroughAbortedFromHub |
+| LT-016 | P0 | 预检把对端会话结束转为 FailedPrecondition | 对端 PrepareUpload 分别返回 Unauthenticated、PermissionDenied | PrepareFileUpload | FailedPrecondition，文案含 与对端的会话已结束或令牌失效 | 与预计一致 | Pass | TestPrepareFileUploadConvertsRemoteSessionEndedCode |
+| LT-017 | P0 | 上传把对端会话结束转为 FailedPrecondition | 对端 Upload 分别返回 Unauthenticated、PermissionDenied | UploadFile 发送 header 与分块后 CloseAndReceive | FailedPrecondition，文案含 与对端的会话已结束或令牌失效 | 与预计一致 | Pass | TestUploadFileConvertsRemoteSessionEndedCode |
