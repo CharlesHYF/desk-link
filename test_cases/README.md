@@ -6,6 +6,7 @@ test_cases/
   desktop/unit/         桌面前端单元测试用例
   host-service/unit/    desk-link 服务单元测试用例
   core/unit/            共享库单元测试用例
+  core/regression/      共享库回归说明(含文件日志轮转、LaunchDaemon 环境变量)
   installer/unit/       Windows 安装器单元测试用例(app、layout、payload、setup、teardown、winsys)
   proto/                接口定义由 make proto-check 校验，接口行为测试在 host-service 与 core 的用例中
   stress/               压测脚本与报告，见 stress/README.md
