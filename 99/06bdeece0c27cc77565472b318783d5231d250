@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "9906bdeece0c27cc77565472b318783d5231d250",
+ "base_sha": "fea58aac8548858ba4e8c9b1415215842d292026",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:cf43e983-b3a8-4e72-b7c0-7df8f50f4dc7",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T4:9906bdeece0c",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "3decb43809059b05a8c4666f6093af692fe31ec99630a9e4ee2673b2dffea167",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4152803864/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fea58aac8548858ba4e8c9b1415215842d292026..9906bdeece0c27cc77565472b318783d5231d250",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dc32797393e3cd71dd34197ff258af35914330df12260d384deb42fab61d3c51",
+   "output_tail": " packages/core/logging/logging.go                   |  52 +++++\n packages/core/logging/rotate.go                    | 203 +++++++++++++++++\n packages/core/logging/rotate_test.go               | 253 +++++++++++++++++++++\n packages/core/macdeploy/plist_test.go              |  22 +-\n test_cases/README.md                               |   1 +\n .../launchdaemon_malloc_stack_logging.md           |  14 ++\n .../core/regression/service_desktop_file_log.md    |  22 ++\n 19 files changed, 1072 insertions(+), 8 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9cee7bed84dff26e69bdd8b37022d50a6b9b1ebf8646c482a9f132a5a67996f0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2211889267/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git cat-file -e fea58aac8548858ba4e8c9b1415215842d292026:packages/core/logging/rotate.go",
+   "claimed_exit": 128,
+   "replayed": false
+  },
+  {
+   "cmd": "go test -count=1 ./packages/core/logging/... ./packages/core/macdeploy/... ./apps/host-service/cmd/... ./apps/host-service/internal/daemon/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "060e2a0105ec7398e0a38368636d2591c02f198a6c035a4dbf2c9a94d5a86000",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/logging\t0.638s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t1.317s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/cmd/desk-link\t0.807s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t6.439s"
+  },
+  {
+   "cmd": "cp verify_probe/probe_rotate_test.go packages/core/logging/zz_probe_external_test.go && sed -i '' 's/^package verify_probe/package logging_test/' packages/core/logging/zz_probe_external_test.go && go test ./packages/core/logging/ -run TestProbe -v -count=1; echo EXIT=$?; rm packages/core/logging/zz_probe_external_test.go",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "packages/core/logging/rotate.go",
+   "line": 148,
+   "description": "rotate() closes the current file before shiftBackups/openFile. If a delete or rename fails during rotation, rotatingFile.file is left closed and is never reopened. Every later Write then calls rotate() again and fails on 'close ...: file already closed', so the file log stays broken until the process restarts. slog drops these errors silently. On Windows, a rename can fail with a sharing violation while another process holds desk-link.log or .1 open, which is the scenario this task targets. This contradicts docs/modules/core/logging.md, whose error table says that when a rename or delete fails, Write returns an error and the caller (slog) drops only that one entry. Fix: after a failed rotation, reopen the original file, or fall back to appending to the current file. Also add a test where rotation fails once and later writes recover.",
+   "evidence": "Probe test TestProbeWriteRecoversAfterRotateFailure (verify_probe/probe_rotate_test.go, copied into the package as an external test and run). After making x.log.1 a non-empty directory, the first write fails with 'remove .../x.log.1: directory not empty'. After the blocker is removed, the 2nd and 3rd writes both fail with '关闭日志文件失败: close .../x.log: file already closed'. Result: FAIL, exit 1."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/logging.md",
+   "line": 98,
+   "description": "The test section lists packages/core/logging/logging_test.go, but that file does not exist. The NewLogger/OpenLogger tests are actually in rotate_test.go, and the rotate_test.go file header also describes logger fallback. The doc and the file layout disagree.",
+   "evidence": "ls packages/core/logging shows logdir.go, logdir_test.go, logging.go, rotate.go, rotate_test.go. TestOpenLoggerFallsBackToStderrWhenDirectoryUnavailable is at rotate_test.go:242."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/rotate_test.go",
+   "line": 149,
+   "description": "The comment on the concurrency test says concurrent writes lose no content, but the test only asserts the file count is <= 3. It does not check content integrity, such as every line being intact and not interleaved. The test also calls require.NoError inside goroutines; testify requires FailNow to run on the test goroutine. The assertion is weaker than the comment claims.",
+   "evidence": "rotate_test.go:168-178: require.NoError is called inside a goroutine, and the only final assertion is require.LessOrEqual(t, len(entries), 3)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 49,
+   "description": "The desktop initLogger has no test. The acceptance item 'desktop app writes desklink.log in the user log directory' is covered only indirectly through DesktopLogDir and OpenLogger. Also, main exits through os.Exit(1) in several error branches, which skips the deferred logCloser.Close. Writes are unbuffered, so no data is lost, but the deferred close is pointless on those paths.",
+   "evidence": "No test file exists under apps/desktop/cmd/desklink. Lines 75/82/110/153 in main.go call os.Exit(1), as shown by grep."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/cmd/desk-link/main_test.go",
+   "line": 21,
+   "description": "initLogger calls slog.SetDefault, and the tests never restore the previous default. After a test, the global default logger still points at a rotating file that has been closed, so later slog output in the same package is silently lost. This global side effect can hide problems.",
+   "evidence": "In main_test.go, every test calls initLogger then closer.Close(), and none saves or restores slog.Default()."
+  }
+ ],
+ "created_at": "2026-12-08T04:19:06Z"
+}
