@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -148,17 +151,20 @@ func TestNewClipboardAndFileClientsUseInjectedFactories(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	var clipboardPeer, filePeer netip.Addr
+	var clipboardFingerprint, fileFingerprint string
 
 	service, err := NewService(Options{
 		Peers:    newFakePeers(),
 		Loopback: &fakeLoopback{recorder: recorder},
-		NewClipboardClient: func(peer netip.Addr) desklinkv1connect.ClipboardServiceClient {
+		NewClipboardClient: func(peer netip.Addr, fingerprint string) desklinkv1connect.ClipboardServiceClient {
 			clipboardPeer = peer
+			clipboardFingerprint = fingerprint
 
 			return desklinkv1connect.NewClipboardServiceClient(server.Client(), server.URL)
 		},
-		NewFileClient: func(peer netip.Addr) desklinkv1connect.FileServiceClient {
+		NewFileClient: func(peer netip.Addr, fingerprint string) desklinkv1connect.FileServiceClient {
 			filePeer = peer
+			fileFingerprint = fingerprint
 
 			return desklinkv1connect.NewFileServiceClient(server.Client(), server.URL)
 		},
@@ -167,23 +173,27 @@ func TestNewClipboardAndFileClientsUseInjectedFactories(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { service.Close(context.Background()) })
 
-	assert.NotNil(t, service.NewClipboardClient(testPeerAddress))
-	assert.NotNil(t, service.NewFileClient(testPeerAddress))
+	session := ActiveSession{PeerAddress: testPeerAddress, PeerFingerprint: "AABBCCDD"}
+
+	assert.NotNil(t, service.NewClipboardClient(session))
+	assert.NotNil(t, service.NewFileClient(session))
 	assert.Equal(t, testPeerAddress, clipboardPeer)
 	assert.Equal(t, testPeerAddress, filePeer)
+	assert.Equal(t, "AABBCCDD", clipboardFingerprint)
+	assert.Equal(t, "AABBCCDD", fileFingerprint)
 }
 
 func TestDefaultStreamClientsDialPeerOverPlainHTTP2(t *testing.T) {
 	peers := newFakePeers()
-	newClipboardClient, newFileClient, closeIdle := newDefaultStreamClients(peers)
+	newClipboardClient, newFileClient, closeIdle := newDefaultStreamClients(peers, ports.RemoteAPIPort)
 
 	defer closeIdle()
 
-	_, err := newFileClient(testPeerAddress).PrepareUpload(context.Background(), connect.NewRequest(&desklinkv1.PrepareUploadRequest{FileCount: 1}))
+	_, err := newFileClient(testPeerAddress, "").PrepareUpload(context.Background(), connect.NewRequest(&desklinkv1.PrepareUploadRequest{FileCount: 1}))
 
 	require.Error(t, err)
 
-	stream := newClipboardClient(testPeerAddress).Sync(context.Background())
+	stream := newClipboardClient(testPeerAddress, "").Sync(context.Background())
 
 	_ = stream.Send(nil)
 	_, err = stream.Receive()
@@ -194,4 +204,26 @@ func TestDefaultStreamClientsDialPeerOverPlainHTTP2(t *testing.T) {
 
 	require.NotEmpty(t, records)
 	assert.Equal(t, "tcp 100.64.0.2:47980", records[0])
+}
+
+func TestGetActiveSessionCarriesVerifiedFingerprintOnlyForDirectSession(t *testing.T) {
+	handler := &recordingSessionHandler{}
+	server, _ := startTLSSessionServer(t, "", handler)
+	service := newTLSDirectService(t, filepath.Join(t.TempDir(), "connection.json"), parseServerPort(t, server))
+
+	require.NoError(t, connectDirect(service, strings.ToLower(getServerFingerprint(server))))
+
+	session, isFound := service.GetActiveSession("127.0.0.1")
+
+	require.True(t, isFound)
+	assert.Equal(t, getServerFingerprint(server), session.PeerFingerprint, "直连会话应记录规范化后的已核对指纹")
+
+	testHarness := newHarness(t)
+
+	testHarness.mustConnect(t)
+
+	tailnetSession, isFound := testHarness.service.GetActiveSession(testDeviceID)
+
+	require.True(t, isFound)
+	assert.Empty(t, tailnetSession.PeerFingerprint, "tailnet 会话不携带证书指纹")
 }

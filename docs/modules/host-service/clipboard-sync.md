@@ -20,7 +20,7 @@
                                            v
                                +--------------------------+  ServeRemote   +-------------------+
                                | clipboardsync.Hub        | <------------- | 控制端 Sync 流    |
-                               |  1 个本地端              |   (被控角色)   | (tailnet 接口)    |
+                               |  1 个本地端              |   (被控角色)   | (tailnet 或局域网)|
                                |  每角色 1 个远端         |                +-------------------+
                                +--------------------------+
                                            ^
@@ -49,7 +49,7 @@ apps/host-service/internal/connection/
 
 ## Hub
 ### 功能描述
-同一时刻至多一个本地端（桌面端的 SyncClipboard 流）与若干远端。远端分两个角色，每个角色至多一个：被控角色是控制端经 tailnet 接口打开的 Sync 流，控制角色是本机向对端打开的 Sync 客户端流。`Hub` 实现 `remoteapi.ClipboardRelay`，即被控角色的 `ServeRemote`。
+同一时刻至多一个本地端（桌面端的 SyncClipboard 流）与若干远端。远端分两个角色，每个角色至多一个：被控角色是控制端经 tailnet 接口或连接码直连的局域网接口打开的 Sync 流，控制角色是本机向对端打开的 Sync 客户端流。`Hub` 实现 `remoteapi.ClipboardRelay`，即被控角色的 `ServeRemote`。
 
 ### 接口信息
 | 方法 | 说明 |
@@ -64,7 +64,7 @@ apps/host-service/internal/connection/
                                                       +----------------------------+                          +----------------+
 +-------------------+                                 | clipboardsync.Hub          | ServeRemote              | 控制端 Sync 流 |
 | 桌面端            | 本机内容                        | 本地端 x1                  |<------------------------>| 被控角色远端   |
-| SyncClipboard 流  |-------------------------------->| 远端 每角色 x1             | 控制端经 tailnet 打开    +----------------+
+| SyncClipboard 流  |-------------------------------->| 远端 每角色 x1             | 控制端经 tailnet/局域网  +----------------+
 | 本地端，至多 1 个 |<--------------------------------| 每端发送队列 4 条          |
 +-------------------+ 对端内容与 is_session_active    | 两个方向都校验大小         | ServeController          +-----------------------+
                                                       | 集合空与非空切换才推送状态 |<------------------------>| 对端 ClipboardService |
@@ -141,15 +141,16 @@ apps/host-service/internal/connection/
 ## connection 包的新增能力
 | 项 | 说明 |
 | --- | --- |
-| `ActiveSession` | deviceID、对端地址 PeerAddress、sessionID、sessionToken |
+| `ActiveSession` | deviceID、对端地址 PeerAddress、sessionID、sessionToken、用户核对过的对端证书指纹 PeerFingerprint（tailnet 会话为空） |
 | `Service.GetActiveSession(deviceID)` | 有进行中的连接时返回会话与 true，否则 false |
 | `Service.WatchSessions(ctx)` | 订阅会话建立与释放事件，不重放订阅前的事件；每个订阅者有独立的无上限队列，慢订阅者不阻塞连接流程；ctx 取消后关闭通道 |
 | 事件时机 | `startConnection` 登记连接后发出建立事件；`releaseConnection` 摘除当前连接后、通知被控端之前发出释放事件，心跳判定会话结束时同样发出 |
-| `Options.NewClipboardClient`、`NewFileClient` | 按对端地址创建客户端，为 nil 时经 `Peers.Dial` 以明文 HTTP/2 访问 `ports.RemoteAPIPort`，复用现有拨号；测试用于指向假被控端 |
+| `Options.NewClipboardClient`、`NewFileClient` | 按对端地址与已核对指纹创建客户端，为 nil 时与会话客户端同一规则：tailnet 地址经 `Peers.Dial` 以明文 HTTP/2 访问 `ports.RemoteAPIPort`，其余地址走 HTTPS 且只信任规范化后等于该指纹的证书，直连客户端按对端地址与指纹缓存复用；测试用于指向假被控端 |
+| `Service.NewClipboardClient(session)`、`NewFileClient(session)` | 传入 `ActiveSession`，取其 `PeerAddress` 与 `PeerFingerprint` 选择传输，会话令牌仍由调用方写入请求头；指纹为空或不一致时调用返回可用 `errors.As` 解析为 `*DirectCertificateError` 的错误，被控端收不到请求（决定 51） |
 
 ## daemon 接线
 1. 接收目录记录文件路径由 `getReceiveDirectoryPath(options)` 取 `Options.ConnectionStatePath` 所在的数据目录加 `receive-dir.json`；`ConnectionStatePath` 为空时不创建文件接收器，`remoteapi.Dependencies.Files` 保持 nil（FileService 返回 `Unimplemented`），接收目录读写返回 `FailedPrecondition`。
-2. `startAPIServers` 创建 Hub，配置了路径时再创建 `filerecv.DirectoryStore` 与 `filerecv.Receiver`；`Clipboard` 与 `Files` 填入 tailnet 接口依赖。
+2. `startAPIServers` 创建 Hub，配置了路径时再创建 `filerecv.DirectoryStore` 与 `filerecv.Receiver`；`Clipboard` 与 `Files` 填入 tailnet 与局域网两个接口共用的依赖，连接码直连会话的剪贴板与文件经证书指纹 TLS 访问对端局域网接口（决定 51，替代决定 41）。
 3. `startLocalAPI` 把 LocalTransferService 挂到本地 mux，创建并启动 Controller；退出时先 `Stop` Controller，再关闭连接服务。
 
 ## 注入与测试

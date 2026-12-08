@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/netip"
 
 	"connectrpc.com/connect"
 
@@ -29,7 +28,7 @@ var ErrInvalidOptions = errors.New("本地传输服务配置无效")
 // SessionSource 提供设备的活动会话与对端文件客户端，由 *connection.Service 实现。
 type SessionSource interface {
 	GetActiveSession(deviceID string) (connection.ActiveSession, bool)
-	NewFileClient(peer netip.Addr) desklinkv1connect.FileServiceClient
+	NewFileClient(session connection.ActiveSession) desklinkv1connect.FileServiceClient
 }
 
 // ClipboardHub 把桌面端的剪贴板流挂到转发中枢，由 *clipboardsync.Hub 实现。
@@ -108,7 +107,7 @@ func (service *Service) PrepareFileUpload(ctx context.Context, request *connect.
 	})
 	remoteRequest.Header().Set(remoteapi.SessionTokenHeader, session.SessionToken)
 
-	response, err := service.sessions.NewFileClient(session.PeerAddress).PrepareUpload(ctx, remoteRequest)
+	response, err := service.sessions.NewFileClient(session).PrepareUpload(ctx, remoteRequest)
 
 	if err != nil {
 		return nil, convertRemoteError(err)
@@ -134,7 +133,7 @@ func (service *Service) UploadFile(ctx context.Context, stream *connect.ClientSt
 	uploadCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	upstream := service.sessions.NewFileClient(session.PeerAddress).Upload(uploadCtx)
+	upstream := service.sessions.NewFileClient(session).Upload(uploadCtx)
 	upstream.RequestHeader().Set(remoteapi.SessionTokenHeader, session.SessionToken)
 
 	err = upstream.Send(&desklinkv1.UploadRequest{

@@ -26,6 +26,8 @@ type ActiveSession struct {
 	PeerAddress  netip.Addr
 	SessionID    string
 	SessionToken string
+	// PeerFingerprint 是建立会话时用户核对过的对端证书指纹，大写十六进制，tailnet 会话为空。
+	PeerFingerprint string
 }
 
 // SessionEvent 是一次会话建立或释放的通知。
@@ -147,9 +149,10 @@ func (service *Service) publishSessionEvent(kind SessionEventKind, conn *connect
 // toActiveSession 把连接转换为对外的活动会话。
 func (conn *connection) toActiveSession() ActiveSession {
 	return ActiveSession{
-		DeviceID:     conn.deviceID,
-		PeerAddress:  conn.peerAddress,
-		SessionID:    conn.sessionID,
-		SessionToken: conn.sessionToken,
+		DeviceID:        conn.deviceID,
+		PeerAddress:     conn.peerAddress,
+		SessionID:       conn.sessionID,
+		SessionToken:    conn.sessionToken,
+		PeerFingerprint: conn.peerFingerprint,
 	}
 }

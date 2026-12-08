@@ -36,7 +36,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 
 监听在节点启动后立即建立，不等待登录，也不随"允许被远程控制"开关起停：关闭被控后接口仍然应答，`GetHostInfo` 返回 `is_remote_control_allowed=false` 供设备列表显示"不接受远程控制"，`RequestSession` 返回 `FailedPrecondition`。PRD 3.7 要求关闭被控时不监听的是 Sunshine 转发端口，由端口转发任务负责。
 
-未登录时的局域网监听（PRD 3.5）由连接码任务接入，同一个处理器可以挂在局域网监听器上，此时没有 WhoIs 结果，只能走 `RequestSession` 的连接码方式。
+未登录时的局域网监听（PRD 3.5）已接入，同一个处理器挂在局域网监听器上，此时没有 WhoIs 结果，只能走 `RequestSession` 的连接码方式。连接码直连会话的 ClipboardService 与 FileService 由控制端经证书指纹 TLS 访问该局域网接口，规则与 SessionService 一致（decisions.md 51）。
 
 ### 接口信息
 | 项 | 值 |

@@ -126,6 +126,9 @@ func (handler *fakeFileHandler) Upload(ctx context.Context, stream *connect.Clie
 type fakeSessions struct {
 	sessions map[string]connection.ActiveSession
 	client   desklinkv1connect.FileServiceClient
+
+	mutex        sync.Mutex
+	lastSessions []connection.ActiveSession
 }
 
 func (sessions *fakeSessions) GetActiveSession(deviceID string) (connection.ActiveSession, bool) {
@@ -134,8 +137,20 @@ func (sessions *fakeSessions) GetActiveSession(deviceID string) (connection.Acti
 	return session, isFound
 }
 
-func (sessions *fakeSessions) NewFileClient(_ netip.Addr) desklinkv1connect.FileServiceClient {
+func (sessions *fakeSessions) NewFileClient(session connection.ActiveSession) desklinkv1connect.FileServiceClient {
+	sessions.mutex.Lock()
+	defer sessions.mutex.Unlock()
+
+	sessions.lastSessions = append(sessions.lastSessions, session)
+
 	return sessions.client
+}
+
+func (sessions *fakeSessions) getLastSessions() []connection.ActiveSession {
+	sessions.mutex.Lock()
+	defer sessions.mutex.Unlock()
+
+	return append([]connection.ActiveSession(nil), sessions.lastSessions...)
 }
 
 // fakeClipboardHub 实现 ClipboardHub，阻塞到 ctx 取消。
@@ -269,6 +284,23 @@ func TestPrepareFileUploadForwardsWithSessionToken(t *testing.T) {
 	assert.Equal(t, testSessionID, testFixture.remote.prepareRequest.GetSessionId())
 	assert.Equal(t, uint32(3), testFixture.remote.prepareRequest.GetFileCount())
 	assert.Equal(t, uint64(99), testFixture.remote.prepareRequest.GetTotalBytes())
+}
+
+func TestPrepareFileUploadPassesWholeSessionToClientFactory(t *testing.T) {
+	testFixture := newFixture(t)
+	session := testFixture.sessions.sessions[testDeviceID]
+	session.PeerAddress = netip.MustParseAddr("192.168.1.8")
+	session.PeerFingerprint = "AABBCCDD"
+	testFixture.sessions.sessions[testDeviceID] = session
+
+	_, err := testFixture.client.PrepareFileUpload(context.Background(), connect.NewRequest(&desklinkv1.PrepareFileUploadRequest{DeviceId: testDeviceID, FileCount: 1}))
+
+	require.NoError(t, err)
+
+	opened := testFixture.sessions.getLastSessions()
+
+	require.NotEmpty(t, opened)
+	assert.Equal(t, session, opened[0], "客户端工厂应收到包含地址与指纹的完整会话")
 }
 
 func TestPrepareFileUploadPassesThroughRemoteCode(t *testing.T) {
