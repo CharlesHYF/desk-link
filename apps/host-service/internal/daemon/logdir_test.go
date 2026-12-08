@@ -41,7 +41,7 @@ func TestGetLogDirForSystemDarwinMatchesPlistLogDir(t *testing.T) {
 	logDir, err := getLogDirForSystem("darwin", newFakeGetenv(nil))
 	require.NoError(t, err)
 	require.Equal(t, layout.LogDir(), logDir)
-	require.Equal(t, "/Library/Logs/DeskLink", logDir)
+	require.Equal(t, filepath.FromSlash("/Library/Logs/DeskLink"), logDir)
 }
 
 // 设置数据目录覆盖变量时各系统都使用其下的 logs
