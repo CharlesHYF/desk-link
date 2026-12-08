@@ -22,7 +22,7 @@
 | TDN-015 | P1 | 防火墙规则列表失败后继续 | ListNames 注入错误 | KeepData=false | 残留一条，ManualAction 说明删除名称以 DeskLink 开头的入站规则；安装目录被删除 | 与预计一致 | Pass | TestRunContinuesAfterFirewallListFails |
 | TDN-016 | P1 | 结束进程失败后继续 | TerminateUnderDir 注入错误 | KeepData=false | 残留一条，ManualAction 指向任务管理器；服务与安装目录仍被删除 | 与预计一致 | Pass | TestRunContinuesAfterProcessTerminateFails |
 | TDN-017 | P1 | 卸载项删除失败后继续 | DeleteUninstallEntry 注入错误 | KeepData=false | 残留"卸载项 DeskLink"，ManualAction 含注册表路径；数据目录被删除 | 与预计一致 | Pass | TestRunContinuesAfterUninstallEntryDeleteFails |
-| TDN-018 | P0 | 占用文件登记重启后删除 | 整体删除安装目录与 sunshinesvc.exe 都返回占用错误 | KeepData=false | RebootRequired 为 true；残留一条，Item 为该文件，ManualAction 为"重启电脑后自动删除"；登记顺序为文件、sunshine 目录、安装目录；其他文件已删除；服务、卸载项、数据继续处理 | 与预计一致 | Pass | TestRunSchedulesLockedFileForRebootDelete |
+| TDN-018 | P0 | 占用文件登记重启后删除 | 整体删除安装目录与 sunshinesvc.exe 都返回占用错误 | KeepData=false | RebootRequired 为 true；残留一条，Item 为该文件，ManualAction 为"重启电脑后自动删除"；登记顺序为文件、tools 目录、sunshine 目录、安装目录；其他文件已删除；服务、卸载项、数据继续处理 | 与预计一致 | Pass | TestRunSchedulesLockedFileForRebootDelete |
 | TDN-019 | P1 | 重启后删除也登记失败 | ScheduleDeleteOnReboot 注入错误，desklink.exe 占用 | KeepData=false | RebootRequired 为 false；残留 ManualAction 为"关闭占用它的程序后手动删除 <路径>"；没有登记记录 | 与预计一致 | Pass | TestRunReportsManualActionWhenRebootScheduleFails |
 | TDN-020 | P0 | 卸载程序自身在安装目录内 | SelfExePath 为安装目录内的 uninstall.exe | KeepData=false | 自身文件不被删除，登记重启后删除，其他文件已删除；登记顺序为自身、安装目录；RebootRequired 为 true | 与预计一致 | Pass | TestRunSchedulesSelfExeInsideInstallDirWithoutDeletingIt |
 | TDN-021 | P1 | 卸载程序自身在安装目录外 | SelfExePath 在临时目录 | KeepData=false | 与正常卸载一致：无残留、无登记、RebootRequired 为 false | 与预计一致 | Pass | TestRunIgnoresSelfExeOutsideInstallDir |

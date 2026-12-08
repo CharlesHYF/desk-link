@@ -1,6 +1,6 @@
 // desk-link 后台服务入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package main
 
@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,6 +17,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/daemon"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/deploy"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/winservice"
+	"github.com/CharlesHYF/desk-link/packages/core/logging"
 )
 
 const serviceName = "desk-link"
@@ -29,13 +31,39 @@ const (
 )
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	slog.SetDefault(logger)
+	logger, logCloser := initLogger(os.Args[1:])
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	exitCode := dispatch(ctx, logger, os.Args[1:])
 
-	os.Exit(dispatch(ctx, logger, os.Args[1:]))
+	stop()
+	_ = logCloser.Close()
+
+	os.Exit(exitCode)
+}
+
+// initLogger 创建并设为默认的日志器：run 模式只写日志目录下的轮转文件，其他子命令只写 stderr。
+// launchd 与 Windows 服务运行时 stderr 不是可读的日志去处，run 模式不再同时写 stderr。
+func initLogger(args []string) (*slog.Logger, io.Closer) {
+	var logger *slog.Logger
+	var logCloser io.Closer = io.NopCloser(nil)
+
+	isRunMode := len(args) == 0 || args[0] == "run"
+	logDir, err := daemon.GetLogDir()
+
+	switch {
+	case !isRunMode:
+		logger = logging.NewLogger(nil, false)
+	case err != nil:
+		logger = logging.NewLogger(nil, false)
+		logger.Warn("解析日志目录失败，降级为只写 stderr", "error", err)
+	default:
+		logger, logCloser = logging.OpenLogger(logDir, daemon.LogFileName, false)
+	}
+
+	slog.SetDefault(logger)
+
+	return logger, logCloser
 }
 
 // dispatch 按第一个参数分发子命令并返回进程退出码，无参数或 run 运行后台服务。

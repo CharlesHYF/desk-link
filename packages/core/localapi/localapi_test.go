@@ -1,6 +1,6 @@
 // 本地接口发现文件、请求校验与客户端的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package localapi
 
@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -127,6 +128,40 @@ func TestWriteDiscoveryOverwritesPreviousToken(t *testing.T) {
 	discovery, err := ReadDiscovery(path)
 	require.NoError(t, err)
 	assert.Equal(t, "new-token", discovery.Token)
+}
+
+func TestDiscoveryReadAndWriteSucceedWhileOtherSideIsBusy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), DiscoveryFileName)
+	discovery := Discovery{Address: "127.0.0.1:44989", Token: testToken}
+	require.NoError(t, WriteDiscovery(path, discovery))
+
+	var isWriting atomic.Bool
+	isWriting.Store(true)
+	writeFailures := atomic.Int32{}
+	writerDone := make(chan struct{})
+
+	// Windows 上读取与改名覆盖同时发生时双方都可能被拒绝，并发读写用来复现这种冲突
+	go func() {
+		defer close(writerDone)
+
+		for isWriting.Load() {
+			if err := WriteDiscovery(path, discovery); err != nil {
+				writeFailures.Add(1)
+			}
+		}
+	}()
+
+	for index := 0; index < 300; index++ {
+		readDiscovery, err := ReadDiscovery(path)
+
+		assert.NoError(t, err, "写入方替换文件时读取仍要成功")
+		assert.Equal(t, discovery, readDiscovery)
+	}
+
+	isWriting.Store(false)
+	<-writerDone
+
+	assert.Zero(t, writeFailures.Load(), "读取方打开文件时写入仍要成功")
 }
 
 func TestDiscoveryRejectsIncompleteContent(t *testing.T) {

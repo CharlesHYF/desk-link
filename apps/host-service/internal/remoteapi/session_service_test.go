@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -8,15 +8,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/display"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
+	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -228,6 +233,38 @@ func TestRequestSessionCredentialMethodsMapVerifierResults(t *testing.T) {
 	assert.NotEmpty(t, response.Msg.GetSessionToken())
 	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.lastMethod)
 	assert.Equal(t, "secret-pass1", env.credentials.lastCredential)
+	assert.Equal(t, 1, env.credentials.completedCount)
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.completedBy)
+}
+
+func TestRequestSessionCredentialRemoteControlOffFailsBeforeCompleting(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+	require.NoError(t, env.provider.SetRemoteControlAllowed(false))
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"))
+
+	requireCode(t, err, connect.CodeFailedPrecondition)
+	assert.Equal(t, 0, env.credentials.completedCount)
+}
+
+func TestRequestSessionCredentialWhileBusyFailsBeforeCompleting(t *testing.T) {
+	env := newTestEnv(t, true)
+	client := env.sessionClient()
+
+	_, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+
+	env.verifier.setSameAccount(false)
+	completedBefore := env.credentials.completedCount
+
+	other := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	other.Msg.ClientId = "client-2"
+
+	_, err = client.RequestSession(context.Background(), other)
+
+	requireCode(t, err, connect.CodeAborted)
+	assert.Equal(t, completedBefore, env.credentials.completedCount)
 }
 
 func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testing.T) {
@@ -304,6 +341,44 @@ func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {
 	env.pairing.result = errors.New("Sunshine 未启动")
 	_, err = client.SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc"}, token))
 	requireCode(t, err, connect.CodeUnavailable)
+}
+
+func TestSubmitPairingPinForcesSessionClientNameForCredentialSession(t *testing.T) {
+	methods := []desklinkv1.AuthMethod{
+		desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
+	}
+
+	for _, method := range methods {
+		t.Run(method.String(), func(t *testing.T) {
+			env := newTestEnv(t, true)
+			response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(method, "123456"))
+			require.NoError(t, err)
+
+			_, err = env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{
+				SessionId:  response.Msg.GetSessionId(),
+				Pin:        "0420",
+				ClientName: "Renamed Attacker",
+			}, response.Msg.GetSessionToken()))
+
+			require.NoError(t, err)
+			assert.Equal(t, "home-pc", env.pairing.lastClient)
+		})
+	}
+}
+
+func TestSubmitPairingPinKeepsRequestedClientNameForSameAccountSession(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{
+		SessionId:  sessionID,
+		Pin:        "0420",
+		ClientName: "other-name",
+	}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, "other-name", env.pairing.lastClient)
 }
 
 func TestSubmitPairingPinMapsPairingErrors(t *testing.T) {
@@ -392,4 +467,169 @@ func TestEndSessionInvalidatesTokenAndAllowsNextSession(t *testing.T) {
 
 	_, nextToken := env.openSession(t)
 	assert.NotEqual(t, token, nextToken)
+}
+
+// fakePrimaryOperator 在 fakeOperator 上增加切回主屏的记录。
+type fakePrimaryOperator struct {
+	fakeOperator
+
+	primaryCalls int
+}
+
+func (operator *fakePrimaryOperator) SwitchToPrimaryDisplay(_ context.Context) error {
+	operator.primaryCalls++
+
+	return operator.result
+}
+
+func TestSwitchDisplayMapsDisplayNotFoundToNotFound(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+	env.operator.result = fmt.Errorf("显示器 %q: %w", "display-9", hostinfo.ErrDisplayNotFound)
+
+	_, err := env.sessionClient().SwitchDisplay(context.Background(), withToken(&desklinkv1.SwitchDisplayRequest{SessionId: sessionID, DisplayId: "display-9"}, token))
+
+	requireCode(t, err, connect.CodeNotFound)
+}
+
+func TestSetPrivacyModeMapsUnimplementedErrorToUnimplemented(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+	env.operator.result = hostinfo.ErrPrivacyModeUnimplemented
+
+	_, err := env.sessionClient().SetPrivacyMode(context.Background(), withToken(&desklinkv1.SetPrivacyModeRequest{SessionId: sessionID, IsEnabled: true}, token))
+
+	requireCode(t, err, connect.CodeUnimplemented)
+}
+
+func TestRequestSessionAppliesDisplayBeforeOpeningSession(t *testing.T) {
+	env := newTestEnv(t, true)
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.DisplayId = "display-2"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	require.NoError(t, err)
+	assert.Equal(t, "display-2", env.operator.lastDisplayID)
+
+	_, hasActive := env.sessions.GetActive()
+	assert.True(t, hasActive)
+}
+
+func TestRequestSessionRejectsUnknownDisplayWithInvalidArgument(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.operator.result = hostinfo.ErrDisplayNotFound
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.DisplayId = "display-9"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, hasActive := env.sessions.GetActive()
+	assert.False(t, hasActive, "显示器不存在时不得建立会话")
+}
+
+func TestRequestSessionDoesNotSwitchDisplayWhenBusy(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.openSession(t)
+	env.operator.lastDisplayID = ""
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.ClientId = "client-2"
+	request.Msg.DisplayId = "display-2"
+
+	_, err := env.sessionClient().RequestSession(context.Background(), request)
+
+	requireCode(t, err, connect.CodeAborted)
+	assert.Empty(t, env.operator.lastDisplayID)
+}
+
+func TestRequestSessionSwitchesToPrimaryWhenDisplayEmpty(t *testing.T) {
+	env := newTestEnv(t, true)
+	operator := &fakePrimaryOperator{}
+	handler, err := NewHandler(Dependencies{
+		Verifier: env.verifier,
+		Sessions: env.sessions,
+		HostInfo: env.provider,
+		Settings: env.provider,
+		Operator: operator,
+	})
+	require.NoError(t, err)
+
+	server := newServerForHandler(t, handler)
+	client := desklinkv1connect.NewSessionServiceClient(httpClientForTest(), server.URL)
+
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, operator.primaryCalls)
+	assert.Empty(t, operator.lastDisplayID)
+}
+
+// recordingOutputController 记录 Sunshine 输出显示器的改写。
+type recordingOutputController struct {
+	names []string
+}
+
+func (controller *recordingOutputController) SetOutputName(_ context.Context, outputName string) error {
+	controller.names = append(controller.names, outputName)
+
+	return nil
+}
+
+func TestRequestSessionOnWindowsAppliesNonPrimaryDisplayByDeviceID(t *testing.T) {
+	const (
+		primaryGdiName   = `\\.\DISPLAY1`
+		secondaryGdiName = `\\.\DISPLAY2`
+		secondaryID      = "{a1b2c3d4-0000-5abc-8def-0123456789a2}"
+	)
+
+	env := newTestEnv(t, true)
+	lister := func(_ context.Context) ([]display.Display, error) {
+		return []display.Display{
+			{ID: primaryGdiName, DeviceID: "{a1b2c3d4-0000-5abc-8def-0123456789a1}", Name: "主屏", IsPrimary: true},
+			{ID: secondaryGdiName, DeviceID: secondaryID, Name: "副屏"},
+		}, nil
+	}
+	provider := hostinfo.NewProvider("work-pc", hostinfo.WithDisplayLister(lister))
+	provider.Refresh(context.Background())
+
+	output := &recordingOutputController{}
+	handler, err := NewHandler(Dependencies{
+		Verifier: env.verifier,
+		Sessions: env.sessions,
+		HostInfo: provider,
+		Settings: provider,
+		Operator: hostinfo.NewSwitcher(provider, output, hostinfo.WithSwitcherGOOS("windows")),
+	})
+	require.NoError(t, err)
+
+	server := newServerForHandler(t, handler)
+	client := desklinkv1connect.NewSessionServiceClient(httpClientForTest(), server.URL)
+	request := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	request.Msg.DisplayId = secondaryGdiName
+
+	_, err = client.RequestSession(context.Background(), request)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{secondaryID}, output.names, "Windows 上写入 Sunshine 的必须是设备 ID")
+
+	_, hasActive := env.sessions.GetActive()
+	assert.True(t, hasActive)
+}
+
+// newServerForHandler 用支持明文 HTTP/2 的配置启动测试服务。
+func newServerForHandler(t *testing.T, handler http.Handler) *httptest.Server {
+	t.Helper()
+
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.Protocols = protocols
+	server.Start()
+	t.Cleanup(server.Close)
+
+	return server
 }

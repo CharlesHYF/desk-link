@@ -109,6 +109,7 @@ vi.mock("@/services", async () => {
 			onConnectFinished: subscribe("connectFinished"),
 			onSessionEnded: subscribe("sessionEnded"),
 		},
+		connectCodeDataSource: mockModule.mockConnectCodeDataSource,
 		installerDataSource: {},
 	};
 });
@@ -208,6 +209,22 @@ describe("loadDeskData", () => {
 		expect(deskData.devices.length).toBeGreaterThan(0);
 		expect(prototypeState.connectCode).toBe(deskData.localMachine.connectCode);
 		expect(prototypeState.hasFixedPassword).toBe(deskData.localMachine.hasFixedPassword);
+		expect(deskData.localMachine.lanIp).toBe("192.168.1.23");
+	});
+
+	it("连接码状态读取失败时清空模拟的连接码与局域网 IP", async () => {
+		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
+		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo").mockRejectedValue(new Error("本机服务未启动"));
+
+		try {
+			await loadDeskData();
+
+			expect(prototypeState.connectCode).toBe("");
+			expect(prototypeState.hasFixedPassword).toBe(false);
+			expect(deskData.localMachine.lanIp).toBe("");
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it("每次读取得到的是数据副本，修改界面数据不影响数据源", async () => {

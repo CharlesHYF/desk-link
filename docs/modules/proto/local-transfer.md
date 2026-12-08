@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.8 剪贴板与文件传输
 
 ## 当前状态
-接口定义、生成代码、限额常量、客户端与服务端处理器（`apps/host-service/internal/localtransfer`，见 `docs/modules/host-service/clipboard-sync.md`）均已完成。与 `LocalService` 共用同一个本地接口端口与访问令牌，决定见 `docs/decisions.md` 决定 27 至 30。
+接口定义、生成代码、限额常量、客户端与服务端处理器（`apps/host-service/internal/localtransfer`，见 `docs/modules/host-service/clipboard-sync.md`）均已完成。与 `LocalService` 共用同一个本地接口端口与访问令牌，决定见 `docs/decisions.md` 决定 34 至 37。
 
 ## 总览
 ```ascii

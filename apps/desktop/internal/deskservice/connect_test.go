@@ -1,13 +1,17 @@
 // 设备连接、取消、结束会话与连接事件推送的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +21,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
@@ -32,11 +37,13 @@ type fakeConnection struct {
 	endCalls     int
 	forgetCalls  int
 	connectCalls int
+	requests     []*desklinkv1.ConnectDeviceRequest
 }
 
 func (fake *fakeConnection) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
 	fake.mutex.Lock()
 	fake.connectCalls++
+	fake.requests = append(fake.requests, request.Msg)
 	fake.mutex.Unlock()
 
 	if fake.connectFunc != nil {
@@ -82,6 +89,14 @@ func (fake *fakeConnection) ForgetPairing(ctx context.Context, request *connect.
 	return connect.NewResponse(&desklinkv1.ForgetPairingResponse{}), nil
 }
 
+// getRequests 返回收到的全部 ConnectDevice 请求。
+func (fake *fakeConnection) getRequests() []*desklinkv1.ConnectDeviceRequest {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return append([]*desklinkv1.ConnectDeviceRequest(nil), fake.requests...)
+}
+
 func (fake *fakeConnection) getEndCalls() int {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -105,6 +120,8 @@ type fakeRunner struct {
 	pairError   error
 	streamError error
 	handles     []*fakeHandle
+	streamArgs  [][]string
+	plainStarts int
 }
 
 func (fake *fakeRunner) Pair(ctx context.Context, address string, pin string) error {
@@ -119,10 +136,43 @@ func (fake *fakeRunner) Stream(ctx context.Context, address string, appName stri
 		return nil, fake.streamError
 	}
 
+	fake.plainStarts++
 	handle := newFakeHandle()
 	fake.handles = append(fake.handles, handle)
 
 	return handle, nil
+}
+
+// StreamWithArgs 记录追加的串流参数，使假启动器同时满足 connector.QualityRunner。
+func (fake *fakeRunner) StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (connector.StreamHandle, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if fake.streamError != nil {
+		return nil, fake.streamError
+	}
+
+	fake.streamArgs = append(fake.streamArgs, append([]string(nil), extraArgs...))
+	handle := newFakeHandle()
+	fake.handles = append(fake.handles, handle)
+
+	return handle, nil
+}
+
+// getStreamArgs 返回每次带参数串流收到的参数。
+func (fake *fakeRunner) getStreamArgs() [][]string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return append([][]string(nil), fake.streamArgs...)
+}
+
+// getPlainStarts 返回不带参数的串流启动次数。
+func (fake *fakeRunner) getPlainStarts() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return fake.plainStarts
 }
 
 // getHandle 返回第 index 个串流进程，不存在时返回 nil。
@@ -669,4 +719,330 @@ func TestServiceShutdownCancelsConnectingWithoutEvents(t *testing.T) {
 
 	assert.Empty(t, fix.emitter.getNamed(EventConnectFinished))
 	assert.Equal(t, 1, fix.connection.getEndCalls())
+}
+
+// watchRecord 是一次 WatchSession 调用的入参与退出状态。
+type watchRecord struct {
+	deviceID string
+	session  *connector.ActiveConnection
+	plan     ConnectQuality
+}
+
+// fakeSessionQuality 是假 SessionQuality，WatchSession 阻塞到 ctx 取消。
+type fakeSessionQuality struct {
+	plan       ConnectQuality
+	buildError error
+
+	mutex         sync.Mutex
+	buildDevices  []string
+	watches       []watchRecord
+	watchStarted  chan struct{}
+	isWatchExited atomic.Bool
+	isCtxCanceled atomic.Bool
+}
+
+func newFakeSessionQuality(plan ConnectQuality) *fakeSessionQuality {
+	return &fakeSessionQuality{plan: plan, watchStarted: make(chan struct{}, 4)}
+}
+
+func (fake *fakeSessionQuality) BuildConnectQuality(ctx context.Context, deviceID string) (ConnectQuality, error) {
+	fake.mutex.Lock()
+	fake.buildDevices = append(fake.buildDevices, deviceID)
+	fake.mutex.Unlock()
+
+	if fake.buildError != nil {
+		return ConnectQuality{}, fake.buildError
+	}
+
+	return fake.plan, nil
+}
+
+func (fake *fakeSessionQuality) WatchSession(ctx context.Context, deviceID string, session *connector.ActiveConnection, plan ConnectQuality) {
+	fake.mutex.Lock()
+	fake.watches = append(fake.watches, watchRecord{deviceID: deviceID, session: session, plan: plan})
+	fake.mutex.Unlock()
+
+	fake.watchStarted <- struct{}{}
+
+	<-ctx.Done()
+
+	fake.isCtxCanceled.Store(true)
+	fake.isWatchExited.Store(true)
+}
+
+// getWatches 返回 WatchSession 的全部调用记录。
+func (fake *fakeSessionQuality) getWatches() []watchRecord {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return append([]watchRecord(nil), fake.watches...)
+}
+
+// orderEmitter 在推送 desk:session-ended 时记录当时 WatchSession 是否已返回。
+type orderEmitter struct {
+	inner                EventEmitter
+	quality              *fakeSessionQuality
+	isWatchExitedAtEnded atomic.Bool
+}
+
+func (emitter *orderEmitter) Emit(name string, data ...any) bool {
+	if name == EventSessionEnded {
+		emitter.isWatchExitedAtEnded.Store(emitter.quality.isWatchExited.Load())
+	}
+
+	return emitter.inner.Emit(name, data...)
+}
+
+// useQuality 给已创建的服务注入假 SessionQuality，必须在 ConnectDevice 之前调用。
+func (fix *fixture) useQuality(quality SessionQuality) {
+	fix.service.mutex.Lock()
+	defer fix.service.mutex.Unlock()
+
+	fix.service.quality = quality
+}
+
+// newSmoothPlan 返回流畅档、副显示器的连接画质计划。
+func newSmoothPlan() ConnectQuality {
+	return ConnectQuality{
+		Selection: quality.Selection{Preset: quality.PresetSmooth, Resolution: quality.Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 10, Codec: quality.CodecH264},
+		Requested: quality.Selection{Preset: quality.PresetHD},
+		DisplayID: "display-2",
+		IsRelay:   true,
+	}
+}
+
+func TestConnectDeviceAppliesQualityArgs(t *testing.T) {
+	fix := newFixture(t)
+	plan := newSmoothPlan()
+	fix.useQuality(newFakeSessionQuality(plan))
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	requests := fix.connection.getRequests()
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, "display-2", requests[0].GetDisplayId())
+	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH, requests[0].GetQualityPreset())
+	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(plan.Selection)}, fix.runner.getStreamArgs())
+	assert.Zero(t, fix.runner.getPlainStarts())
+}
+
+func TestConnectDeviceStartsSessionWatch(t *testing.T) {
+	fix := newFixture(t)
+	plan := newSmoothPlan()
+	fakeQuality := newFakeSessionQuality(plan)
+	ordered := &orderEmitter{inner: fix.emitter, quality: fakeQuality}
+	fix.service.emitter = ordered
+	fix.useQuality(fakeQuality)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	watches := fakeQuality.getWatches()
+
+	require.Len(t, watches, 1)
+	assert.Equal(t, testDeviceID, watches[0].deviceID)
+	assert.NotNil(t, watches[0].session)
+	assert.Equal(t, plan, watches[0].plan)
+	assert.False(t, fakeQuality.isWatchExited.Load(), "会话期间 WatchSession 持续运行")
+
+	fix.waitForHandle(t, 0).exit(nil)
+	fix.emitter.waitForCount(t, EventSessionEnded, 1)
+
+	assert.True(t, fakeQuality.isCtxCanceled.Load(), "Moonlight 退出后 watch ctx 已取消")
+	assert.True(t, ordered.isWatchExitedAtEnded.Load(), "推送 session-ended 前 WatchSession 已返回")
+}
+
+func TestConnectDeviceQualityBuildFailureStillConnects(t *testing.T) {
+	fix := newFixture(t)
+	fakeQuality := newFakeSessionQuality(ConnectQuality{})
+	fakeQuality.buildError = errors.New("读取被控端信息失败")
+	fix.useQuality(fakeQuality)
+
+	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	finished, isFinished := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isFinished)
+	assert.True(t, finished.IsSuccess)
+	assert.Empty(t, fix.runner.getStreamArgs(), "构建失败时不传画质参数")
+	assert.Equal(t, 1, fix.runner.getPlainStarts())
+
+	requests := fix.connection.getRequests()
+
+	require.Len(t, requests, 1)
+	assert.Empty(t, requests[0].GetDisplayId())
+
+	watches := fakeQuality.getWatches()
+
+	require.Len(t, watches, 1)
+	assert.Equal(t, ConnectQuality{}, watches[0].plan, "构建失败时 plan 为零值")
+}
+
+func TestConnectByCodeSendsCodeRequestAndEmitsSuccess(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.connection.mutex.Lock()
+	requests := append([]*desklinkv1.ConnectDeviceRequest(nil), fix.connection.requests...)
+	fix.connection.mutex.Unlock()
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, requests[0].GetAuthMethod())
+	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{DeviceID: "192.168.1.41", DeviceName: "办公室电脑", IsSuccess: true, Stage: "streaming"},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodeUsesFixedPasswordMethod(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	fix.connection.mutex.Lock()
+	defer fix.connection.mutex.Unlock()
+
+	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, fix.connection.requests[0].GetAuthMethod())
+}
+
+func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
+	fix := newFixture(t)
+
+	require.Error(t, fix.service.ConnectByCode("", CodeMethodTemporary, "123456", ""))
+	require.Error(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "", ""))
+	require.Error(t, fix.service.ConnectByCode("192.168.1.41", "unknown", "123456", ""))
+	assert.Equal(t, 0, fix.connection.connectCalls)
+}
+
+func TestConnectByCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
+	fix := newFixture(t)
+	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	fix.connection.connectFunc = func(_ context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, remoteError
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "000000", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{
+			DeviceID:   "192.168.1.41",
+			DeviceName: "192.168.1.41",
+			Stage:      "identity",
+			Reason:     "credential-rejected",
+			Message:    "连接码或密码不正确，还可以再试 4 次",
+		},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodeReportsCertificateUnverifiedWithFingerprint(t *testing.T) {
+	fix := newFixture(t)
+	fingerprint := strings.Repeat("CD", 32)
+	remoteError := connect.NewError(connect.CodeFailedPrecondition, errors.New("尚未核对对方电脑的证书指纹，凭据没有发送"))
+	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
+		Reason:                     desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED,
+		PeerCertificateFingerprint: fingerprint,
+	})
+	require.NoError(t, err)
+	remoteError.AddDetail(detail)
+
+	fix.connection.connectFunc = func(_ context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, remoteError
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	assert.Equal(t, []any{
+		ConnectFinishedEvent{
+			DeviceID:                   "192.168.1.41",
+			DeviceName:                 "192.168.1.41",
+			Stage:                      "identity",
+			Reason:                     "certificate-unverified",
+			Message:                    "尚未核对对方电脑的证书指纹，凭据没有发送",
+			PeerCertificateFingerprint: fingerprint,
+		},
+	}, fix.emitter.getNamed(EventConnectFinished))
+}
+
+func TestConnectByCodePeerUnreachableEmitsPRDMessage(t *testing.T) {
+	fix := newFixture(t)
+	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
+	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		return nil, failure
+	}
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+
+	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isEvent)
+	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", event.Message)
+	assert.Equal(t, reasonPeerOffline, event.Reason)
+}
+
+func TestConnectByCodeAppliesQualityArgsAndDisplay(t *testing.T) {
+	fix := newFixture(t)
+	plan := newSmoothPlan()
+	fakeQuality := newFakeSessionQuality(plan)
+	fix.useQuality(fakeQuality)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	requests := fix.connection.getRequests()
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
+	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, "display-2", requests[0].GetDisplayId())
+	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH, requests[0].GetQualityPreset())
+	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(plan.Selection)}, fix.runner.getStreamArgs())
+	assert.Zero(t, fix.runner.getPlainStarts())
+	assert.Equal(t, []string{"192.168.1.41"}, fakeQuality.buildDevices)
+}
+
+func TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce(t *testing.T) {
+	fix := newFixture(t)
+	fakeQuality := newFakeSessionQuality(ConnectQuality{})
+	fakeQuality.buildError = errors.New("读取被控端信息失败")
+	fix.useQuality(fakeQuality)
+
+	var logOutput bytes.Buffer
+
+	fix.service.logger = slog.New(slog.NewTextHandler(&logOutput, nil))
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	finished, isFinished := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isFinished)
+	assert.True(t, finished.IsSuccess)
+	assert.Empty(t, fix.runner.getStreamArgs(), "构建失败时不传画质参数")
+	assert.Equal(t, 1, fix.runner.getPlainStarts())
+
+	requests := fix.connection.getRequests()
+
+	require.Len(t, requests, 1)
+	assert.Empty(t, requests[0].GetDisplayId())
+	assert.Equal(t, 1, strings.Count(logOutput.String(), "构建连接画质失败"), "同一次连接只记录一次降级日志")
 }

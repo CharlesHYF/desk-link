@@ -158,7 +158,7 @@
 ```
 
 ## daemon 接入
-daemon 在配置了 `DESKLINK_SUNSHINE_BIN` 时用 `pairing.NewSubmitter(clientSource, pairing.Options{})` 创建提交器并注入 `remoteapi.Dependencies.Pairing`，`clientSource` 每次从当前 Sunshine 实例取客户端。Sunshine 创建或启动失败时 `clientSource` 返回错误，提交器返回 `ErrSunshineUnavailable`，接口映射为 `Unavailable`。接口错误码映射：`ErrPairingTimeout` 为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 为 `InvalidArgument`，其余为 `Unavailable`，详见 docs/modules/proto/remote-api.md。没有配置 Sunshine 二进制时不注入提交器。
+daemon 定位到 Sunshine 时（环境变量 `DESKLINK_SUNSHINE_BIN` 为开发覆盖，其余按平台自动定位内置 Sunshine，规则见 docs/modules/host-service/overview.md 的"Sunshine 定位规则与启动模式"）用 `pairing.NewSubmitter(clientSource, pairing.Options{})` 创建提交器并注入 `remoteapi.Dependencies.Pairing`，`clientSource` 每次从当前 Sunshine 实例取客户端。Sunshine 创建或启动失败时 `clientSource` 返回错误，提交器返回 `ErrSunshineUnavailable`，接口映射为 `Unavailable`。接口错误码映射：`ErrPairingTimeout` 为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 为 `InvalidArgument`，其余为 `Unavailable`，详见 docs/modules/proto/remote-api.md。没有定位到 Sunshine 二进制时不注入提交器。
 
 ## 测试
 - 用例文档：`test_cases/host-service/unit/pairing_test_cases.md`

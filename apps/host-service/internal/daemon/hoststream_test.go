@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -78,13 +78,72 @@ func (recorder *callRecorder) getCalls() []string {
 	return append([]string(nil), recorder.calls...)
 }
 
-// fakeSunshineAPI 是假的 Sunshine 管理接口，记录配对提交与关闭串流调用。
+// fakeSunshineAPI 是假的 Sunshine 管理接口，记录配对提交、取消配对与关闭串流调用。
 type fakeSunshineAPI struct {
-	mutex      sync.Mutex
-	closeErr   error
-	closeCount int
-	listCount  int
-	submits    []sunshine.SubmitPinRequest
+	mutex         sync.Mutex
+	closeErr      error
+	closeCount    int
+	listCount     int
+	submits       []sunshine.SubmitPinRequest
+	pairedClients []sunshine.PairedClient
+	// pairedAfterSubmit 是 SubmitPin 成功后新增到已配对列表的客户端，模拟 Sunshine 完成配对。
+	pairedAfterSubmit []sunshine.PairedClient
+	unpairedUUIDs     []string
+	unpairErr         error
+	unpairAllCount    int
+	listClientsError  error
+	pendingPairingID  string
+}
+
+func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return append([]sunshine.PairedClient(nil), api.pairedClients...), api.listClientsError
+}
+
+func (api *fakeSunshineAPI) UnpairClient(_ context.Context, uuid string) error {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	if api.unpairErr != nil {
+		return api.unpairErr
+	}
+
+	api.unpairedUUIDs = append(api.unpairedUUIDs, uuid)
+
+	return nil
+}
+
+// setUnpairError 设置之后取消配对返回的错误，传 nil 恢复成功。
+func (api *fakeSunshineAPI) setUnpairError(err error) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.unpairErr = err
+}
+
+func (api *fakeSunshineAPI) UnpairAllClients(_ context.Context) error {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.unpairAllCount++
+
+	return nil
+}
+
+func (api *fakeSunshineAPI) getUnpairedUUIDs() []string {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return append([]string(nil), api.unpairedUUIDs...)
+}
+
+func (api *fakeSunshineAPI) getUnpairAllCount() int {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return api.unpairAllCount
 }
 
 // ListPendingPairings 第一次查询（申请会话时记录基线）返回空，之后返回一个新出现的待配对请求。
@@ -98,7 +157,21 @@ func (api *fakeSunshineAPI) ListPendingPairings(_ context.Context) ([]sunshine.P
 		return nil, nil
 	}
 
-	return []sunshine.PendingPairing{{PairingID: "pair-1", Name: "Control Mac"}}, nil
+	pairingID := api.pendingPairingID
+
+	if pairingID == "" {
+		pairingID = "pair-1"
+	}
+
+	return []sunshine.PendingPairing{{PairingID: pairingID, Name: "Control Mac"}}, nil
+}
+
+// setPendingPairingID 设置之后查询返回的待配对请求编号，默认为 pair-1。
+func (api *fakeSunshineAPI) setPendingPairingID(pairingID string) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.pendingPairingID = pairingID
 }
 
 func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.SubmitPinRequest) error {
@@ -106,8 +179,17 @@ func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.Submit
 	defer api.mutex.Unlock()
 
 	api.submits = append(api.submits, request)
+	api.pairedClients = append(api.pairedClients, api.pairedAfterSubmit...)
 
 	return nil
+}
+
+// setPairedAfterSubmit 替换 SubmitPin 成功后新增的已配对客户端。
+func (api *fakeSunshineAPI) setPairedAfterSubmit(pairedClients []sunshine.PairedClient) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.pairedAfterSubmit = pairedClients
 }
 
 func (api *fakeSunshineAPI) CloseApp(_ context.Context) error {
@@ -177,6 +259,17 @@ func (forwarding *fakeForwarding) Close() error {
 	return nil
 }
 
+// fakeLANForwarding 是假的局域网转发，关闭时记录调用。
+type fakeLANForwarding struct {
+	recorder *callRecorder
+}
+
+func (forwarding *fakeLANForwarding) Close() error {
+	forwarding.recorder.record("lan-forwarding-close")
+
+	return nil
+}
+
 // streamFixture 汇总被控端串流测试的假依赖。
 type streamFixture struct {
 	node              *fakeServiceNode
@@ -189,6 +282,14 @@ type streamFixture struct {
 	forwardConfigs    []ports.HostForwardConfig
 	createdOptions    []sunshine.Options
 	createInstanceErr error
+	lanStartCount     int
+}
+
+func (fixture *streamFixture) getLANStartCount() int {
+	fixture.mutex.Lock()
+	defer fixture.mutex.Unlock()
+
+	return fixture.lanStartCount
 }
 
 func (fixture *streamFixture) getForwardConfigs() []ports.HostForwardConfig {
@@ -227,6 +328,8 @@ func newStreamFixture(t *testing.T) *streamFixture {
 	fixture.options = newServiceOptions(fixture.node, filepath.Join(dataDir, localapi.DiscoveryFileName), ":47980")
 	fixture.options.SunshineBinaryPath = "/fake/sunshine"
 	fixture.options.SunshineConfigDir = filepath.Join(dataDir, "DeskLink", "sunshine")
+	fixture.options.SunshineConfigFile = filepath.Join(dataDir, "DeskLink", "install", "sunshine", "config", "sunshine.conf")
+	fixture.options.RevocablePairingsPath = filepath.Join(dataDir, RevocablePairingsFileName)
 	fixture.options.NewSunshine = func(options sunshine.Options) (SunshineInstance, error) {
 		fixture.mutex.Lock()
 		defer fixture.mutex.Unlock()
@@ -238,6 +341,14 @@ func newStreamFixture(t *testing.T) *streamFixture {
 		}
 
 		return fixture.instance, nil
+	}
+	fixture.options.StartLANForwarding = func(_ ports.PortSet) (io.Closer, error) {
+		fixture.mutex.Lock()
+		defer fixture.mutex.Unlock()
+
+		fixture.lanStartCount++
+
+		return &fakeLANForwarding{recorder: recorder}, nil
 	}
 	fixture.options.StartHostForwarding = func(config ports.HostForwardConfig) (io.Closer, error) {
 		fixture.mutex.Lock()
@@ -368,6 +479,46 @@ func TestSubmitPairingPinSucceedsThroughInjectedSubmitter(t *testing.T) {
 	require.Len(t, fixture.createdOptions, 1)
 	assert.Equal(t, "/fake/sunshine", fixture.createdOptions[0].BinaryPath)
 	assert.Equal(t, fixture.options.SunshineConfigDir, fixture.createdOptions[0].ConfigDir)
+	assert.Equal(t, fixture.options.SunshineConfigFile, fixture.createdOptions[0].ConfigFile)
+}
+
+// failingServiceControl 是启动必定失败的服务控制，用来在 conf 写好后中止启动。
+type failingServiceControl struct{}
+
+// Start 返回固定错误。
+func (failingServiceControl) Start(_ context.Context) error {
+	return errors.New("测试中止服务启动")
+}
+
+// Stop 什么也不做。
+func (failingServiceControl) Stop(_ context.Context) error {
+	return nil
+}
+
+func TestCreateInstanceWritesWindowsServiceConfigToSunshineExeDirectory(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "DeskLink")
+	configDir := filepath.Join(root, "sunshine")
+	configFile := filepath.Join(root, "install", "sunshine", "config", "sunshine.conf")
+	options := Options{
+		SunshineConfigDir:      configDir,
+		SunshineConfigFile:     configFile,
+		SunshineServiceControl: failingServiceControl{},
+	}
+	stream := newHostStream(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), nil, options)
+
+	instance, err := stream.createInstance()
+	require.NoError(t, err)
+
+	_, startErr := instance.Start(context.Background())
+	require.Error(t, startErr, "替身服务拒绝启动，此时 conf 已经写好")
+
+	content, err := os.ReadFile(configFile)
+	require.NoError(t, err, "sunshine.exe 无参数时读取的位置必须有 conf")
+	assert.Contains(t, string(content), "bind_address = 127.0.0.1\n")
+	assert.Regexp(t, `(?m)^port = \d+$`, string(content))
+	assert.Contains(t, string(content), "file_state = "+filepath.Join(configDir, "sunshine_state.json")+"\n")
+	assert.NoFileExists(t, filepath.Join(configDir, "sunshine.conf"))
+	assert.FileExists(t, filepath.Join(configDir, "desklink-instance.json"), "凭据与实例文件仍在配置目录")
 }
 
 func TestRequestSessionReturnsSunshineCertificateFingerprint(t *testing.T) {
@@ -450,7 +601,7 @@ func TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4(t *testing.T) {
 
 	stop()
 
-	assert.Equal(t, []string{"sunshine-start", "forwarding-close", "sunshine-stop"}, fixture.recorder.getCalls(), "退出时先停转发再停 Sunshine")
+	assert.Equal(t, []string{"sunshine-start", "lan-forwarding-close", "forwarding-close", "sunshine-stop"}, fixture.recorder.getCalls(), "未登录时开始局域网转发，登录后关闭，退出时先停转发再停 Sunshine")
 }
 
 func TestHostForwardingRetriesAfterStartFailure(t *testing.T) {
@@ -601,4 +752,170 @@ func TestHostStreamIsInertWithoutSunshineBinary(t *testing.T) {
 	assert.Nil(t, stream.buildPairingSubmitter())
 	assert.Nil(t, stream.buildCertificateSource())
 	assert.Empty(t, fixture.recorder.getCalls())
+}
+
+// fakeServiceControl 是假的 Sunshine 服务控制，只用来判断选项是否被透传。
+type fakeServiceControl struct{}
+
+func (control *fakeServiceControl) Start(_ context.Context) error {
+	return nil
+}
+
+func (control *fakeServiceControl) Stop(_ context.Context) error {
+	return nil
+}
+
+func TestHostStreamPassesServiceControlToSunshineOptions(t *testing.T) {
+	fixture := newStreamFixture(t)
+	serviceControl := &fakeServiceControl{}
+	fixture.options.SunshineServiceControl = serviceControl
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+
+	stream.Start(context.Background())
+
+	fixture.mutex.Lock()
+	defer fixture.mutex.Unlock()
+
+	require.Len(t, fixture.createdOptions, 1)
+	assert.Same(t, serviceControl, fixture.createdOptions[0].ServiceControl, "服务模式下透传服务控制")
+	assert.Equal(t, fixture.options.SunshineBinaryPath, fixture.createdOptions[0].BinaryPath)
+}
+
+func TestHostStreamLeavesServiceControlNilInSubprocessMode(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+
+	stream.Start(context.Background())
+
+	fixture.mutex.Lock()
+	defer fixture.mutex.Unlock()
+
+	require.Len(t, fixture.createdOptions, 1)
+	assert.Nil(t, fixture.createdOptions[0].ServiceControl, "子进程模式下服务控制为 nil")
+}
+
+// fakeSwitchingInstance 是切换显示器时换端口组的假 Sunshine 实例，由 SetOutputName 把端口组切到 nextSet。
+type fakeSwitchingInstance struct {
+	*fakeSunshineInstance
+
+	mutex      sync.Mutex
+	currentSet ports.PortSet
+	nextSet    ports.PortSet
+}
+
+func (instance *fakeSwitchingInstance) Start(_ context.Context) (ports.PortSet, error) {
+	instance.recorder.record("sunshine-start")
+
+	instance.mutex.Lock()
+	defer instance.mutex.Unlock()
+
+	return instance.currentSet, nil
+}
+
+func (instance *fakeSwitchingInstance) SetOutputName(_ context.Context, _ string) error {
+	instance.mutex.Lock()
+	defer instance.mutex.Unlock()
+
+	instance.currentSet = instance.nextSet
+
+	return nil
+}
+
+func (instance *fakeSwitchingInstance) PortSet() (ports.PortSet, bool) {
+	instance.mutex.Lock()
+	defer instance.mutex.Unlock()
+
+	return instance.currentSet, true
+}
+
+// lanOpenRecorder 记录一次局域网转发打开使用的端口组。
+type lanOpenRecorder struct {
+	mutex    sync.Mutex
+	openSets []ports.PortSet
+}
+
+func (recorder *lanOpenRecorder) getOpenSets() []ports.PortSet {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+
+	return append([]ports.PortSet(nil), recorder.openSets...)
+}
+
+// newSwitchingStream 创建以端口组 A 启动的串流，tailnet 为未登录状态，局域网转发会打开并记录端口组。
+func newSwitchingStream(t *testing.T, fixture *streamFixture) (*streamOutputController, *hostStream, *lanOpenRecorder, ports.PortSet, ports.PortSet) {
+	t.Helper()
+
+	setA := fixture.instance.portSet
+	setB, err := ports.DerivePortSet(setA.Base + 100)
+	require.NoError(t, err)
+
+	lanRecorder := &lanOpenRecorder{}
+	fixture.options.StartLANForwarding = func(actualSet ports.PortSet) (io.Closer, error) {
+		lanRecorder.mutex.Lock()
+		defer lanRecorder.mutex.Unlock()
+
+		lanRecorder.openSets = append(lanRecorder.openSets, actualSet)
+
+		return &fakeLANForwarding{recorder: fixture.recorder}, nil
+	}
+	fixture.node.setStatus(tailnet.NodeStatus{State: tailnet.LoginStateNeedsLogin})
+
+	instance := &fakeSwitchingInstance{fakeSunshineInstance: fixture.instance, currentSet: setA, nextSet: setB}
+	fixture.options.NewSunshine = func(_ sunshine.Options) (SunshineInstance, error) {
+		return instance, nil
+	}
+
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.Start(context.Background())
+
+	return &streamOutputController{stream: stream}, stream, lanRecorder, setA, setB
+}
+
+func TestSwitchOutputRebuildsLANForwardingWhenPortSetChanges(t *testing.T) {
+	fixture := newStreamFixture(t)
+	controller, _, lanRecorder, setA, setB := newSwitchingStream(t, fixture)
+
+	require.Equal(t, []ports.PortSet{setA}, lanRecorder.getOpenSets(), "启动后局域网转发指向端口组 A")
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.True(t, containsCall(fixture.recorder, "lan-forwarding-close"), "旧局域网转发必须关闭")
+	assert.Equal(t, []ports.PortSet{setA, setB}, lanRecorder.getOpenSets(), "新局域网转发必须指向端口组 B")
+}
+
+func TestSwitchOutputKeepsForwardingWhenPortSetUnchanged(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.node.setStatus(tailnet.NodeStatus{State: tailnet.LoginStateRunning, TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.5")}})
+	fixture.options.IsLANForwardingEnabled = true
+
+	lanRecorder := &lanOpenRecorder{}
+	fixture.options.StartLANForwarding = func(actualSet ports.PortSet) (io.Closer, error) {
+		lanRecorder.mutex.Lock()
+		defer lanRecorder.mutex.Unlock()
+
+		lanRecorder.openSets = append(lanRecorder.openSets, actualSet)
+
+		return &fakeLANForwarding{recorder: fixture.recorder}, nil
+	}
+
+	setA := fixture.instance.portSet
+	instance := &fakeSwitchingInstance{fakeSunshineInstance: fixture.instance, currentSet: setA, nextSet: setA}
+	fixture.options.NewSunshine = func(_ sunshine.Options) (SunshineInstance, error) {
+		return instance, nil
+	}
+
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.Start(context.Background())
+
+	require.Equal(t, []ports.PortSet{setA}, lanRecorder.getOpenSets())
+	require.Len(t, fixture.getForwardConfigs(), 1)
+
+	controller := &streamOutputController{stream: stream}
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.False(t, containsCall(fixture.recorder, "lan-forwarding-close"), "端口组不变时不关闭局域网转发")
+	assert.False(t, containsCall(fixture.recorder, "forwarding-close"), "端口组不变时不关闭 tailnet 转发")
+	assert.Len(t, lanRecorder.getOpenSets(), 1, "端口组不变时不重建局域网转发")
+	assert.Len(t, fixture.getForwardConfigs(), 1, "端口组不变时不重建 tailnet 转发")
 }

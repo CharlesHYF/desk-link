@@ -1,6 +1,6 @@
 // 渲染并原子写入 Sunshine 实例的配置文件与目录结构
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -26,12 +26,13 @@ const webUIOrigin = "pc"
 // instanceHostName 是该实例在 Moonlight 中显示的主机名，与用户自己的 Sunshine 区分。
 const instanceHostName = "DeskLink"
 
-// EnsureDirs 创建配置目录、证书目录与子进程 HOME 目录。
+// EnsureDirs 创建配置目录、证书目录、子进程 HOME 目录与配置文件所在目录。
 func (layout Layout) EnsureDirs() error {
 	dirs := []string{
 		layout.configDir,
 		filepath.Dir(layout.CertFile()),
 		layout.HomeDir(),
+		filepath.Dir(layout.ConfigFile()),
 	}
 
 	for _, dir := range dirs {
@@ -43,8 +44,14 @@ func (layout Layout) EnsureDirs() error {
 	return nil
 }
 
-// RenderConfig 渲染 sunshine.conf 内容，路径项全部使用配置目录下的绝对路径。
+// RenderConfig 渲染不指定输出显示器的 sunshine.conf 内容。
 func (layout Layout) RenderConfig(base int) (string, error) {
+	return layout.RenderConfigWithOutput(base, "")
+}
+
+// RenderConfigWithOutput 渲染 sunshine.conf 内容，路径项全部使用配置目录下的绝对路径。
+// outputName 非空时写入 output_name，用于指定串流的显示器。
+func (layout Layout) RenderConfigWithOutput(base int, outputName string) (string, error) {
 	if _, err := ports.DerivePortSet(base); err != nil {
 		return "", err
 	}
@@ -67,6 +74,13 @@ func (layout Layout) RenderConfig(base int) (string, error) {
 		{"file_apps", layout.AppsFile()},
 	}
 
+	if outputName != "" {
+		entries = append(entries, struct {
+			key   string
+			value string
+		}{"output_name", outputName})
+	}
+
 	var builder strings.Builder
 
 	for _, entry := range entries {
@@ -83,9 +97,14 @@ func (layout Layout) RenderConfig(base int) (string, error) {
 	return builder.String(), nil
 }
 
-// WriteConfig 创建目录并写入 sunshine.conf。
+// WriteConfig 创建目录并写入不指定输出显示器的 sunshine.conf。
 func (layout Layout) WriteConfig(base int) error {
-	content, err := layout.RenderConfig(base)
+	return layout.WriteConfigWithOutput(base, "")
+}
+
+// WriteConfigWithOutput 创建目录并写入 sunshine.conf，outputName 非空时指定串流显示器。
+func (layout Layout) WriteConfigWithOutput(base int, outputName string) error {
+	content, err := layout.RenderConfigWithOutput(base, outputName)
 
 	if err != nil {
 		return err

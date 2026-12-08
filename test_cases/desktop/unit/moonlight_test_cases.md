@@ -27,6 +27,16 @@
 | MO-021 | P1 | pair 时配置目录不可创建 | 配置目录的父路径是普通文件 | Pair | 返回错误且不是 ErrPairFailed，不含 PIN，Moonlight 进程未被启动 | 与预计一致 | Pass | TestPairFailsWithoutLaunchingWhenConfigDirUnavailable（`moonlight_test.go`） |
 | MO-022 | P1 | stream 时配置目录不可创建 | 配置目录的父路径是普通文件 | Stream | 返回错误且不是 ErrStreamLaunchFailed，句柄为 nil，Moonlight 进程未被启动 | 与预计一致 | Pass | TestStreamFailsWithoutLaunchingWhenConfigDirUnavailable（`process_test.go`） |
 | MO-023 | P2 | 用户配置目录不可取得 | 环境变量已指定 Moonlight 路径，HOME 与 XDG_CONFIG_HOME 为空（Windows 跳过） | Locate | 返回错误，Options 为零值 | 与预计一致 | Pass | TestLocateReturnsErrorWhenUserConfigDirUnavailable（`moonlight_test.go`） |
+| MO-024 | P0 | Windows 内置位置优先于系统位置缺失 | 安装目录下有 moonlight\Moonlight.exe，系统位置没有 | locateBinaryIn("windows", 安装目录下的 desklink.exe) | 返回内置路径 | 与预计一致 | Pass | TestLocateBinaryInFindsWindowsBundledNextToExecutable（`moonlight_test.go`） |
+| MO-025 | P0 | Windows ProgramFiles 为空仍找到内置位置 | 同上，ProgramFiles 为空 | locateBinaryIn | 返回内置路径 | 与预计一致 | Pass | TestLocateBinaryInFindsWindowsBundledWhenProgramFilesEmpty（`moonlight_test.go`） |
+| MO-026 | P0 | macOS 应用包内 Moonlight.app | 当前程序为 X.app/Contents/MacOS/desklink，Resources 下有 Moonlight.app，系统位置也存在 | locateBinaryIn("darwin", ...) | 返回应用包内路径 | 与预计一致 | Pass | TestLocateBinaryInFindsMacOSBundledInsideAppBundle（`moonlight_test.go`） |
+| MO-027 | P1 | macOS 程序不在应用包内跳过内置位置 | 当前程序为 bin/desklink，旁边有同构目录 | locateBinaryIn | 不使用内置路径，回退系统位置 | 与预计一致 | Pass | TestLocateBinaryInIgnoresMacOSExecutableOutsideAppBundle（`moonlight_test.go`） |
+| MO-028 | P0 | 内置位置缺失回退系统安装 | 内置路径不存在，系统位置存在 | locateBinaryIn("windows", ...) | 返回系统安装路径 | 与预计一致 | Pass | TestLocateBinaryInFallsBackToSystemInstallWhenBundledMissing（`moonlight_test.go`） |
+| MO-029 | P1 | 内置位置优先于系统安装位置 | 两处都存在 | locateBinaryIn | 返回内置路径 | 与预计一致 | Pass | TestLocateBinaryInPrefersBundledOverSystemInstall（`moonlight_test.go`） |
+| MO-030 | P1 | 环境变量优先于内置位置 | 环境变量非空且内置位置存在 | locateBinaryIn | 返回环境变量值 | 与预计一致 | Pass | TestLocateBinaryInEnvOverridesBundled（`moonlight_test.go`） |
+| MO-031 | P0 | 全部缺失返回 ErrMoonlightNotFound 并列出路径 | Windows 与 macOS 各一组，内置与系统位置都不存在 | locateBinaryIn | errors.Is 匹配 ErrMoonlightNotFound，信息含内置路径与系统路径 | 与预计一致 | Pass | TestLocateBinaryInListsEveryCheckedPathWhenNotFound、TestLocateBinaryInListsMacOSPathsWhenNotFound（`moonlight_test.go`） |
+| MO-032 | P1 | ProgramFiles 为空且全部缺失 | Windows，内置位置不存在 | locateBinaryIn | 返回 ErrMoonlightNotFound，信息注明 ProgramFiles 为空 | 与预计一致 | Pass | TestLocateBinaryInReportsSkippedProgramFilesWhenNotFound（`moonlight_test.go`） |
+| MO-033 | P2 | 当前程序路径未知 | 当前程序路径为空，系统位置存在 | locateBinaryIn | 跳过内置位置，返回系统路径 | 与预计一致 | Pass | TestLocateBinaryInSkipsBundledWhenExecutableUnknown（`moonlight_test.go`） |
 | CN-001 | P0 | 未配对时四步进度顺序 | 假服务端 is_paired 为 false，PIN 4821 | Connect | 进度依次为检查网络、验证身份、配对、启动画面；Pair 参数为地址与 PIN，Stream 参数为地址与 Desktop；PairDevice 调用 1 次，未调用 EndConnection | 与预计一致 | Pass | TestConnectReportsFourStagesInOrderWhenUnpaired（`connector_test.go`） |
 | CN-002 | P0 | 已配对跳过配对阶段 | 假服务端 is_paired 为 true | Connect | 进度为检查网络、验证身份、启动画面；不调用 Moonlight pair 与 PairDevice | 与预计一致 | Pass | TestConnectSkipsPairingWhenAlreadyPaired（`connector_test.go`） |
 | CN-003 | P2 | 进度回调为 nil | - | Connect(report 为 nil) | 不 panic，连接成功 | 与预计一致 | Pass | TestConnectAcceptsNilReporter（`connector_test.go`） |
@@ -61,3 +71,11 @@
 | FL-004 | P1 | 接口原因转换 | - | convertReason | 六个取值与未指定都转换到对应 Reason | 与预计一致 | Pass | TestConvertReasonMapsEveryReason（`failure_test.go`） |
 | FL-005 | P2 | 已是 ConnectError 的错误不重复包装 | 错误链里已有 ConnectError | newConnectError | 返回原来的 ConnectError | 与预计一致 | Pass | TestNewConnectErrorKeepsExistingConnectError（`failure_test.go`） |
 | FL-006 | P2 | ConnectError 保留底层错误 | - | errors.Is 与 Error() | 能匹配底层错误，Error() 等于文案 | 与预计一致 | Pass | TestConnectErrorUnwrapsCause（`failure_test.go`） |
+| MO-020 | P0 | stream 追加额外参数 | 假 Moonlight 记录参数 | Stream(地址，DefaultAppName，--resolution 等画质参数) | 参数依次为 stream、地址、Desktop，其后按顺序为全部额外参数 | 与预计一致 | Pass | TestStreamAppendsExtraArgsAfterAppName（`process_test.go`） |
+| CN-029 | P0 | Connect 传递画质参数与 display_id | 假服务端已配对，假启动器支持 QualityRunner | Connect(WithQuality(选择，display-2)) | ConnectDevice 请求带 display_id 与档位枚举；Stream 收到 BuildMoonlightArgs 生成的参数；Selection() 为传入值 | 与预计一致 | Pass | TestConnectPassesQualityArgsAndDisplayID（`connector_test.go`） |
+| CN-030 | P1 | 不传画质参数保持原行为 | 假服务端已配对 | Connect 不带选项 | 走 Stream 且没有额外参数，display_id 为空 | 与预计一致 | Pass | TestConnectWithoutQualityKeepsPlainStream（`connector_test.go`） |
+| CN-031 | P0 | Restream 停旧启新且不重新配对 | 未配对连接成功后 | Restream(新选择) | 旧进程 Stop 一次；新进程用新参数在同一地址启动；配对只发生 1 次；不调用 EndConnection；期间 Wait 不返回；Stop 后 Wait 返回并清理一次 | 与预计一致 | Pass | TestRestreamStopsOldProcessAndStartsNewWithoutPairing（`connector_test.go`） |
+| CN-032 | P0 | Restream 新进程启动失败 | 启动器返回错误 | Restream | 返回错误，Wait 返回并调用 EndConnection 一次 | 与预计一致 | Pass | TestRestreamFailureEndsConnection（`connector_test.go`） |
+| CN-033 | P1 | Stop 之后 Restream | 连接已 Stop | Restream | 返回 ErrConnectionStopped | 与预计一致 | Pass | TestRestreamAfterStopReturnsError（`connector_test.go`） |
+| CN-034 | P1 | 启动器不支持追加参数 | 启动器只实现 MoonlightRunner | Connect(WithQuality) | 启动画面阶段失败，错误链含 ErrQualityUnsupported | 与预计一致 | Pass | TestConnectWithQualityFailsWhenRunnerCannotAppendArgs（`connector_test.go`） |
+| CN-035 | P0 | Moonlight 自行退出后 Restream | Moonlight 自行退出且 Wait 已清理会话 | Restream | 返回 ErrConnectionStopped，不启动新进程，不再次调用 EndConnection | 与预计一致 | Pass | TestRestreamAfterMoonlightExitedReturnsError（`connector_test.go`） |

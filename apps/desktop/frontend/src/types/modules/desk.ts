@@ -18,8 +18,6 @@ export type ResolutionKey = "720p" | "1080p" | "1440p" | "2160p";
 
 export type VideoCodec = "H.264" | "HEVC" | "AV1";
 
-export type CodecChoice = VideoCodec | "auto";
-
 export interface DisplayCapability {
 	id: string;
 	label: string;
@@ -45,31 +43,6 @@ export interface ControllerCapability {
 	decoderCodecs: VideoCodec[];
 }
 
-export interface QualityChoice<T> {
-	label: string;
-	value: T;
-	isDisabled: boolean;
-	reason: string;
-}
-
-export interface QualityPresetChoice {
-	value: QualityPreset;
-	label: string;
-	resolution: ResolutionKey;
-	frameRate: number;
-	bitrateMbps: number;
-}
-
-export interface QualityOptions {
-	resolutions: QualityChoice<ResolutionKey>[];
-	frameRates: QualityChoice<number>[];
-	codecs: QualityChoice<CodecChoice>[];
-	presets: QualityPresetChoice[];
-	maxFrameRate: number;
-	hdrReason: string;
-	isVirtualDisplay: boolean;
-}
-
 export interface DeskDevice {
 	id: string;
 	name: string;
@@ -80,8 +53,6 @@ export interface DeskDevice {
 	latencyMs: number;
 	lastSeen: string;
 	tailnetIp: string;
-	canWake: boolean;
-	wakeRelayName: string;
 	kindText: string;
 	displays: DisplayCapability[];
 	encoder: EncoderCapability;
@@ -97,6 +68,7 @@ export interface LocalMachine {
 	tailnetIp: string;
 	connectCode: string;
 	hasFixedPassword: boolean;
+	certificateFingerprint: string;
 }
 
 export interface DeskAccount {
@@ -153,6 +125,15 @@ export interface InstallTask {
 	detail: string;
 }
 
+/**
+ * 串流中的实时统计，没有真实来源时为 null，界面显示暂无数据
+ */
+export interface StreamStats {
+	latencyMs: number;
+	bitrateMbps: number;
+	bitrateHistory: number[];
+}
+
 export interface DeskSnapshot {
 	account: DeskAccount;
 	localMachine: LocalMachine;
@@ -164,10 +145,11 @@ export interface DeskSnapshot {
 	releaseNotes: string[];
 	installTasks: InstallTask[];
 	uninstallTasks: InstallTask[];
+	streamStats?: StreamStats | null;
 }
 
 /**
- * 真实服务能提供的快照字段，其余字段由入口补充模拟数据
+ * 真实服务能提供的快照字段，其余字段在 Wails 环境内取空值或安全默认值
  */
 export interface DeskRealSnapshot {
 	account: DeskAccount;
@@ -300,6 +282,7 @@ export interface ConnectFinishedRespVO {
 	stage: ConnectStage;
 	reason: string;
 	message: string;
+	peerCertificateFingerprint: string;
 }
 
 export interface SessionEndedRespVO {
@@ -377,6 +360,15 @@ export interface ConnectDeviceReqVO {
 	deviceName: string;
 }
 
+export type ConnectCodeMethod = "code" | "password";
+
+export interface ConnectByCodeReqVO {
+	address: string;
+	method: ConnectCodeMethod;
+	credential: string;
+	peerFingerprint: string;
+}
+
 export interface SetRemoteControlReqVO {
 	isAllowed: boolean;
 }
@@ -416,6 +408,7 @@ export interface DeskDataSource {
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
+	connectByCode(request: ConnectByCodeReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
 	endActiveSession(): Promise<void>;
@@ -437,4 +430,42 @@ export interface DeskDataSource {
 	onTransferStarted(handler: InstallerEventHandler<TransferStartedRespVO>): InstallerUnsubscribe;
 	onTransferProgress(handler: InstallerEventHandler<TransferProgressRespVO>): InstallerUnsubscribe;
 	onTransferFinished(handler: InstallerEventHandler<TransferFinishedRespVO>): InstallerUnsubscribe;
+}
+
+/**
+ * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo
+ */
+export interface ConnectCodeInfo {
+	temporaryCode: string;
+	hasFixedPassword: boolean;
+	isConfirmRequired: boolean;
+	isSuspended: boolean;
+	lanIps: string[];
+	certificateFingerprint: string;
+}
+
+/**
+ * 本机确认请求事件，isResolved 为 true 表示请求已结束，界面应关闭弹窗
+ * isStateChanged 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态
+ */
+export interface ConnectRequestEvent {
+	requestId: string;
+	sourceHost: string;
+	expiresAtMs: number;
+	isResolved: boolean;
+	isStateChanged: boolean;
+}
+
+/**
+ * 连接码数据来源，Wails 环境经 /api/local 代理访问本机服务，浏览器开发模式使用模拟实现
+ */
+export interface ConnectCodeDataSource {
+	getConnectCodeInfo(): Promise<ConnectCodeInfo>;
+	refreshConnectCode(): Promise<string>;
+	setFixedPassword(password: string): Promise<void>;
+	clearFixedPassword(): Promise<void>;
+	setConfirmRequired(isRequired: boolean): Promise<void>;
+	resumeConnectCode(): Promise<void>;
+	respondConnectRequest(requestId: string, isAllowed: boolean): Promise<void>;
+	watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal): Promise<void>;
 }

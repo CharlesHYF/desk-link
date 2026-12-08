@@ -118,7 +118,9 @@ JSON 字段为小驼峰。
       v
 +----------------------------+
 | macdeploy.QueryStatus      |
-| expectedVersion=version.Get|
+| Version=version.Get        |
+| HelperSourcePath=应用内    |
+| desk-link(存在时)          |
 +----------------------------+
       |
       v
@@ -126,6 +128,7 @@ JSON 字段为小驼峰。
 ```
 
 - 不在 `.app` 内运行（开发时直接运行二进制）时跳过应用包位置检查，直接查询服务状态。
+- 在 `.app` 内运行时用 `resolveHelperPath` 得到服务程序来源（`DESKLINK_HELPER_BINARY` 优先，否则 `Contents/Resources/desk-link`）传给 `ExpectedService.HelperSourcePath`，版本号相同而内容不同时返回 `outdated`；来源文件不存在时传空路径，不比较内容；不在 `.app` 内时不比较内容。
 - 状态与 message 对应：not-deployed"后台服务尚未部署"、outdated"后台服务需要更新"、stopped"后台服务已部署但没有运行"、ready"后台服务运行正常"、bundle-not-installed"请先把 DeskLink 拖进'应用程序'再打开"。
 
 ### 异常与错误码
@@ -149,9 +152,10 @@ JSON 字段为小驼峰。
 1. 非 darwin：返回 `unsupported`，不执行任何命令。
 2. 已有部署在进行：返回 `ErrDeployInProgress`，不弹第二个授权框。
 3. 解析应用包路径；不在 `.app` 内返回包装了 `ErrBundleNotFound` 的错误；位于 `/Volumes/` 或含 `/AppTranslocation/` 时返回 `bundle-not-installed` 状态且不执行 osascript。
-4. 取 helper 来源：环境变量 `DESKLINK_HELPER_BINARY` 非空时用它，否则 `<App>/Contents/Resources/desk-link`。
-5. `buildDeployScript` 生成 AppleScript：`do shell script (quoted form of "<helper>") & " install --app-bundle " & (quoted form of "<bundle>") with administrator privileges`；版本为 `0.0.0-dev`（开发构建）时在 `with administrator privileges` 前追加 `& " --allow-missing-sunshine"`。路径中的反斜杠、双引号、换行、回车、制表符按 AppleScript 字符串规则转义，路径再经 `quoted form of` 交给 shell，空格与单引号由它处理。
-6. 执行 `osascript -e <脚本>`。成功后重新调用查询并返回状态。
+4. 版本不是 `0.0.0-dev` 且应用包缺少 `Contents/Resources/Sunshine.app` 目录（路径取 `macdeploy.SunshineBundleRelativePath`）：返回 `ErrSunshineBundleMissing`，不执行 osascript，不弹管理员授权；开发构建跳过该检查。
+5. 取 helper 来源：环境变量 `DESKLINK_HELPER_BINARY` 非空时用它，否则 `<App>/Contents/Resources/desk-link`。
+6. `buildDeployScript` 生成 AppleScript：`do shell script (quoted form of "<helper>") & " install --app-bundle " & (quoted form of "<bundle>") with administrator privileges`；版本为 `0.0.0-dev`（开发构建）时在 `with administrator privileges` 前追加 `& " --allow-missing-sunshine"`。路径中的反斜杠、双引号、换行、回车、制表符按 AppleScript 字符串规则转义，路径再经 `quoted form of` 交给 shell，空格与单引号由它处理。
+7. 执行 `osascript -e <脚本>`。成功后重新调用查询并返回状态。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
@@ -160,6 +164,7 @@ JSON 字段为小驼峰。
 | 包装错误 | 其他 osascript 失败 | 错误文本含标准输出前 256 字节摘要与底层错误（含 stderr 摘要），前端显示失败并允许重试 |
 | `ErrDeployInProgress` | 并发调用 Deploy | 前端忽略，等待第一次结果 |
 | `ErrBundleNotFound` | 不在 `.app` 内运行 | 开发时请把构建产物放进 `.app` 再部署 |
+| `ErrSunshineBundleMissing` | 非开发版本的应用包缺少 `Contents/Resources/Sunshine.app` | 提示重新安装完整的 DeskLink，不弹授权框 |
 
 ## 检测权限
 ### 功能描述
@@ -238,8 +243,8 @@ JSON 字段为小驼峰。
 
 ## 开发调试
 - `DESKLINK_HELPER_BINARY`：覆盖 helper 来源，只影响部署时复制的 desk-link 服务程序。
-- 开发构建指版本恰好为 `0.0.0-dev` 的构建，部署时自动追加 `--allow-missing-sunshine`，Sunshine 分支尚未接入时也能完成部署。Makefile 的 `VERSION` 默认取 `git describe`，默认版本的 `make` 产物不会追加该参数；构建开发包须执行 `make build-desktop VERSION=0.0.0-dev`，或不带 ldflags 直接 `go build`。
-- 部署必须在 `.app` 内运行；`make run-desktop` 直接运行裸二进制时只能查询状态。
+- 开发构建指版本恰好为 `0.0.0-dev` 的构建，部署时自动追加 `--allow-missing-sunshine`，应用包缺少 Sunshine.app 时也能完成部署；非开发版本缺少 Sunshine.app 会在授权前报错。Makefile 的 `VERSION` 默认取 `git describe`，默认版本的 `make` 产物不会追加该参数；构建开发包须执行 `make build-desktop VERSION=0.0.0-dev`，或不带 ldflags 直接 `go build`；`make build-macos-app` 与 `make run-desktop` 在未给 `SUNSHINE_APP` 且未显式给 `VERSION` 时默认以 `0.0.0-dev` 构建，给了 `SUNSHINE_APP` 时取 `git describe`。
+- 部署必须在 `.app` 内运行；`make run-desktop` 在 macOS 上构建并 `open bin/DeskLink.app`，可以完成部署；直接运行裸二进制（如 `bin/desklink` 或其他系统）时只能查询状态。
 
 ## 已知限制
 - 权限检测的是 DeskLink 桌面应用进程自己的授权。实际抓屏与注入输入的 Sunshine 以 LaunchDaemon 运行，系统把权限归到哪个进程，需要在真实机器上实测确认（见 notes.md 待实测）。

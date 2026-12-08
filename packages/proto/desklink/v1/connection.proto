@@ -1,11 +1,12 @@
 // 控制端本机的连接编排接口，供桌面界面发起连接、配对与断开
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 syntax = "proto3";
 
 package desklink.v1;
 
+import "desklink/v1/host_info.proto";
 import "desklink/v1/session.proto";
 
 option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
@@ -21,6 +22,12 @@ service ConnectionService {
   rpc EndConnection(EndConnectionRequest) returns (EndConnectionResponse);
   // ForgetPairing 删除本机保存的指定设备配对记录，下次连接需要重新配对。
   rpc ForgetPairing(ForgetPairingRequest) returns (ForgetPairingResponse);
+  // GetPeerHostInfo 经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+  rpc GetPeerHostInfo(GetPeerHostInfoRequest) returns (GetPeerHostInfoResponse);
+  // WatchPeerHostInfo 先推送对端当前设备信息，之后每次变化推送一次，调用方取消或对端流结束时结束。
+  rpc WatchPeerHostInfo(WatchPeerHostInfoRequest) returns (stream WatchPeerHostInfoResponse);
+  // SwitchPeerDisplay 要求对端切换串流显示器，该设备没有活动连接时返回 FAILED_PRECONDITION。
+  rpc SwitchPeerDisplay(SwitchPeerDisplayRequest) returns (SwitchPeerDisplayResponse);
 }
 
 // ConnectFailureReason 是连接失败的原因，界面按它显示对应提示。
@@ -38,6 +45,10 @@ enum ConnectFailureReason {
   CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING = 5;
   // 配对 PIN 在时限内没有完成配对
   CONNECT_FAILURE_REASON_PAIRING_TIMEOUT = 6;
+  // 临时码或固定密码未通过校验，或被控端锁定、拒绝、确认超时，文案取自被控端错误信息
+  CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED = 7;
+  // 直连对端的证书指纹未经用户核对或与期望不一致，凭据没有发出
+  CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED = 8;
 }
 
 // ConnectFailure 以 connect 错误详情返回，附在 ConnectDevice 与 PairDevice 的失败错误上。
@@ -45,12 +56,24 @@ message ConnectFailure {
   ConnectFailureReason reason = 1;
   // 仅 reason 为 PEER_BUSY 时有值，是占用被控端的控制端名称
   string busy_client_name = 2;
+  // 仅 reason 为 CERTIFICATE_UNVERIFIED 时有值，是直连对端实际出示的证书指纹，大写十六进制
+  string peer_certificate_fingerprint = 3;
 }
 
 message ConnectDeviceRequest {
   // 对端设备 ID，取 Tailscale StableNodeID
   string device_id = 1;
   QualityPreset quality_preset = 2;
+  // 非空时按该 IP 直连被控端并忽略 tailnet 查找，device_id 取同一个 IP 作为本机记录键
+  string peer_address = 3;
+  // 直连时的认证方式，仅 TEMPORARY_CODE 与 FIXED_PASSWORD 有效
+  AuthMethod auth_method = 4;
+  // 直连时的临时码或固定密码
+  string credential = 5;
+  // 直连时用户从被控端界面核对过的证书指纹，为空或与对端实际证书不一致时拒绝发送凭据
+  string peer_certificate_fingerprint = 6;
+  // 开始串流的显示器编号，为空时使用对端主屏
+  string display_id = 7;
 }
 
 message ConnectDeviceResponse {
@@ -85,3 +108,26 @@ message ForgetPairingRequest {
 }
 
 message ForgetPairingResponse {}
+
+message GetPeerHostInfoRequest {
+  string device_id = 1;
+}
+
+message GetPeerHostInfoResponse {
+  HostInfo host_info = 1;
+}
+
+message WatchPeerHostInfoRequest {
+  string device_id = 1;
+}
+
+message WatchPeerHostInfoResponse {
+  HostInfo host_info = 1;
+}
+
+message SwitchPeerDisplayRequest {
+  string device_id = 1;
+  string display_id = 2;
+}
+
+message SwitchPeerDisplayResponse {}

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mxfile host="drawio">
   <diagram name="macOS 首次启动部署">
-    <mxGraphModel grid="1" gridSize="10" background="#ffffff" pageWidth="1080" pageHeight="800">
+    <mxGraphModel grid="1" gridSize="10" background="#ffffff" pageWidth="1080" pageHeight="1120">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -20,13 +20,13 @@
         <mxCell id="install" value="4 desk-link install&#xa;--app-bundle 应用包路径" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="640" y="60" width="160" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="copy" value="5 复制 helper 与 Sunshine" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="copy" value="5 复制 helper 与&#xa;整包 Sunshine.app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="840" y="60" width="160" height="80" as="geometry" />
         </mxCell>
         <mxCell id="plist" value="6 写入两个 plist&#xa;与安装记录" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="840" y="200" width="160" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="boot" value="7 launchctl bootstrap&#xa;先 Sunshine 后 desk-link" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="boot" value="7 launchctl bootstrap&#xa;Sunshine 只加载不启动" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="640" y="200" width="160" height="80" as="geometry" />
         </mxCell>
         <mxCell id="perm" value="8 权限引导&#xa;屏幕录制与辅助功能" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
@@ -59,16 +59,70 @@
         <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="perm" target="login">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="flow-note" value="步骤 4 至 7 以 root 身份在 desk-link install 内完成，任一步失败立即停止并提示部署失败。每次启动还会比对服务版本，不一致时提示后台服务需要更新。" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;" vertex="1" parent="1">
+        <mxCell id="flow-note" value="步骤 4 至 7 以 root 身份在 desk-link install 内完成，任一步失败立即停止并提示部署失败。desk-link 随开机自动启动，Sunshine 由 desk-link 写好配置后启动。每次启动按下方状态判定图检查部署状态，需要更新时提示后台服务需要更新。" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="40" y="300" width="960" height="40" as="geometry" />
         </mxCell>
+        <mxCell id="state" value="每次启动的部署状态判定（QueryStatus）" style="swimlane;startSize=30;html=1;whiteSpace=wrap;fontSize=14;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="360" width="960" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="服务程序与两个 plist&#xa;是否齐全" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="20" y="50" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="执行 helper version&#xa;版本与应用一致" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="210" y="50" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="版本相同时比较&#xa;服务程序 SHA-256" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="390" y="50" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="launchctl print 两个&#xa;服务是否都已加载" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="590" y="50" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="ready&#xa;可正常使用" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="760" y="50" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="not-deployed&#xa;有残留先清理" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="20" y="170" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" value="outdated&#xa;版本失败或不同" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="210" y="170" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" value="outdated&#xa;内容不同，读取失败也算" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="390" y="170" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="r4" value="stopped&#xa;任一服务未加载" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="state">
+          <mxGeometry x="590" y="170" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="se1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s1" target="s2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="se2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s2" target="s3">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="se3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s3" target="s4">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="se4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s4" target="s5">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="sr1" value="缺失" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="s1" target="r1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="sr2" value="失败或不同" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="s2" target="r2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="sr3" value="不同" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="s3" target="r3">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="sr4" value="非零" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endSize=8;strokeColor=#333333;fontSize=12;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="s4" target="r4">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
         <mxCell id="files" value="部署后的文件位置" style="swimlane;startSize=30;html=1;whiteSpace=wrap;fontSize=14;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="40" y="360" width="960" height="370" as="geometry" />
+          <mxGeometry x="40" y="640" width="960" height="410" as="geometry" />
         </mxCell>
         <mxCell id="path0" value="/Applications/DeskLink.app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="40" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc0" value="应用包，用户可删除；内含 Contents/Resources/desk-link 与 sunshine/" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc0" value="应用包，用户可删除；内含 Contents/Resources 下的 desk-link、Sunshine.app、Moonlight.app" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="40" width="480" height="30" as="geometry" />
         </mxCell>
         <mxCell id="path1" value="/Library/PrivilegedHelperTools/com.desklink.core" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
@@ -86,19 +140,19 @@
         <mxCell id="path3" value="/Library/LaunchDaemons/com.desklink.sunshine.plist" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="160" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc3" value="Sunshine 的 LaunchDaemon，启动命令为 sunshine 加 sunshine.conf" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc3" value="Sunshine 的 LaunchDaemon，RunAtLoad 与 KeepAlive 为 false，由 desk-link 启停" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="160" width="480" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="path4" value="/Library/Application Support/DeskLink/bin/sunshine" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
+        <mxCell id="path4" value="/Library/Application Support/DeskLink/bin/Sunshine.app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="200" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc4" value="Sunshine 分支程序，部署时从应用包复制" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc4" value="上游完整 Sunshine.app，部署时从应用包整包复制" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="200" width="480" height="30" as="geometry" />
         </mxCell>
         <mxCell id="path5" value="/Library/Application Support/DeskLink/sunshine/" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="240" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc5" value="Sunshine 独立配置、凭据与证书所在目录，含 sunshine.conf" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc5" value="Sunshine 独立配置、凭据与证书所在目录，sunshine.conf 由 desk-link 选好端口后写入" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="240" width="480" height="30" as="geometry" />
         </mxCell>
         <mxCell id="path6" value="/Library/Application Support/DeskLink/install.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
@@ -107,50 +161,56 @@
         <mxCell id="desc6" value="安装记录；watch-pause.json 为更新期间的暂停监视标记" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="280" width="480" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="path7" value="/Library/Logs/DeskLink/" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
+        <mxCell id="path7" value="/Library/Logs/DeskLink/desk-link.log" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
           <mxGeometry x="20" y="320" width="440" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desc7" value="core.log 与 sunshine.log" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+        <mxCell id="desc7" value="服务日志，5 MiB 轮转保留 3 个备份；同目录另有 launchd 输出 core.log 与 sunshine.log" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
           <mxGeometry x="470" y="320" width="480" height="30" as="geometry" />
         </mxCell>
+        <mxCell id="path8" value="~/Library/Logs/DeskLink/desklink.log" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="files">
+          <mxGeometry x="20" y="360" width="440" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="desc8" value="桌面应用日志，在登录用户的主目录下，轮转规则同服务日志" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="files">
+          <mxGeometry x="470" y="360" width="480" height="30" as="geometry" />
+        </mxCell>
         <mxCell id="legend-title" value="图例" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="750" width="50" height="20" as="geometry" />
+          <mxGeometry x="40" y="1070" width="50" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-box-0" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="100" y="750" width="20" height="20" as="geometry" />
+          <mxGeometry x="100" y="1070" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-text-0" value="界面与应用包" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="130" y="750" width="120" height="20" as="geometry" />
+          <mxGeometry x="130" y="1070" width="120" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-box-1" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="260" y="750" width="20" height="20" as="geometry" />
+          <mxGeometry x="260" y="1070" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-text-1" value="系统授权" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="290" y="750" width="120" height="20" as="geometry" />
+          <mxGeometry x="290" y="1070" width="120" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-box-2" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="420" y="750" width="20" height="20" as="geometry" />
+          <mxGeometry x="420" y="1070" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-text-2" value="root 部署动作与文件" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="450" y="750" width="120" height="20" as="geometry" />
+          <mxGeometry x="450" y="1070" width="120" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-box-3" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="580" y="750" width="20" height="20" as="geometry" />
+          <mxGeometry x="580" y="1070" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-text-3" value="等待用户操作" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="610" y="750" width="120" height="20" as="geometry" />
+          <mxGeometry x="610" y="1070" width="120" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-box-4" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="740" y="750" width="20" height="20" as="geometry" />
+          <mxGeometry x="740" y="1070" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-text-4" value="Sunshine 程序与数据" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="770" y="750" width="120" height="20" as="geometry" />
+          <mxGeometry x="770" y="1070" width="120" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-box-5" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="900" y="750" width="20" height="20" as="geometry" />
+          <mxGeometry x="900" y="1070" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="legend-text-5" value="日志" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="930" y="750" width="120" height="20" as="geometry" />
+          <mxGeometry x="930" y="1070" width="120" height="20" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

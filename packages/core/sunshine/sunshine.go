@@ -1,6 +1,6 @@
 // DeskLink 自有 Sunshine 实例的公共常量与错误定义
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 // Package sunshine 管理 DeskLink 自己的 Sunshine 实例，包含独立配置、启停健康检查与接口客户端。
 package sunshine
@@ -47,6 +47,12 @@ var (
 
 	// ErrAPIRejected 表示 Sunshine 接口返回了失败状态。
 	ErrAPIRejected = errors.New("接口返回失败")
+
+	// ErrServiceControlFailed 表示启动或停止 Sunshine 系统服务失败。
+	ErrServiceControlFailed = errors.New("控制 Sunshine 服务失败")
+
+	// ErrServiceUnsupported 表示当前系统不支持该服务控制实现。
+	ErrServiceUnsupported = errors.New("当前系统不支持该服务控制")
 
 	// ErrCertificateMismatch 表示管理接口证书与配置目录里的证书不一致。
 	ErrCertificateMismatch = errors.New("证书与配置目录不一致")

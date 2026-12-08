@@ -4,10 +4,10 @@
 ```text
 docs/modules/
   README.md
-  desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md、clipboard.md、file-transfer.md)
-  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、clipboard-sync.md、file-receive.md)
+  desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md、clipboard.md、file-transfer.md、quality.md、streaming.md)
+  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、hostinfo.md、connect-code.md、clipboard-sync.md、file-receive.md)
   installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
-  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md；localapi 见 proto/local-api.md)
+  core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md、display.md、ciworkflow.md、logging.md；localapi 见 proto/local-api.md)
   proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md、local-transfer.md)
 ```
 
@@ -25,3 +25,4 @@ docs/modules/
 - `host-service/file-receive.md`：被控端文件接收器，接收目录、预检、`.desklink-part` 写盘与重命名
 - `proto/local-transfer.md`：桌面端调用本机 desk-link 的 LocalTransferService 接口与限额常量
 - 端到端数据流图见 `docs/diagrams/clipboard-file.drawio`（同名 PNG 为导出图）
+- `core/logging.md`：轮转日志，带大小轮转的文件日志、各平台日志目录与打开失败时降级为 stderr

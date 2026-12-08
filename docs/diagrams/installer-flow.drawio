@@ -32,10 +32,10 @@
         <mxCell id="i-copy" value="复制文件并生成 uninstall.exe,创建数据目录(仅 SYSTEM 与管理员可访问)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="40" y="540" width="240" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="i-register" value="注册两个服务、添加两条防火墙规则、写入卸载项、创建快捷方式" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="i-register" value="注册两个服务(desk-link-sunshine 手动启动)、添加防火墙规则、写入卸载项、创建快捷方式" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="40" y="660" width="240" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="i-start-services" value="启动 desk-link-sunshine 与 desk-link" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="i-start-services" value="只启动 desk-link，desk-link-sunshine 由它写好配置后启动" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="40" y="780" width="240" height="60" as="geometry" />
         </mxCell>
         <mxCell id="i-done" value="安装完成,删除 .backup,可立即启动 DeskLink" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">

@@ -2,7 +2,7 @@
 
 // 部署流程测试：应用包位置拒绝、AppleScript 转义、授权取消与部署后重新查询
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package setup
 
@@ -16,7 +16,34 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
+
+// TestMain 把服务程序来源指向不存在的路径，避免用例读取本机已安装的真实应用包。
+func TestMain(m *testing.M) {
+	missingHelperPath := filepath.Join(os.TempDir(), "desklink-setup-test-missing", "desk-link")
+
+	err := os.Setenv(helperBinaryEnvName, missingHelperPath)
+	if err != nil {
+		os.Exit(1)
+	}
+
+	os.Exit(m.Run())
+}
+
+// newDeployableService 创建应用包内带 Sunshine.app 的服务，非开发版本可以直接部署。
+func newDeployableService(t *testing.T) (*Service, *fakeRunner) {
+	t.Helper()
+
+	service, runner, _ := newTestService(t)
+	bundlePath := filepath.Join(t.TempDir(), "DeskLink.app")
+	sunshineBundle := filepath.Join(bundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))
+	require.NoError(t, os.MkdirAll(sunshineBundle, 0o755))
+	service.BundlePathResolver = fakeResolver{bundlePath: bundlePath}
+
+	return service, runner
+}
 
 func TestBundleNotInstalledPathsRejectedWithoutOsascript(t *testing.T) {
 	bundlePaths := []string{
@@ -117,7 +144,7 @@ func TestDeployReturnsCanceledWhenOutputContainsMinus128(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			service, runner, _ := newTestService(t)
+			service, runner := newDeployableService(t)
 			runner.handler = func(string, []string) ([]byte, error) {
 				return []byte(testCase.stdout), testCase.err
 			}
@@ -131,7 +158,7 @@ func TestDeployReturnsCanceledWhenOutputContainsMinus128(t *testing.T) {
 }
 
 func TestDeployWrapsOtherFailureWithOutputSummary(t *testing.T) {
-	service, runner, _ := newTestService(t)
+	service, runner := newDeployableService(t)
 	cause := errors.New("exit status 1")
 	runner.handler = func(string, []string) ([]byte, error) {
 		return []byte("install: sunshine missing\n"), cause
@@ -146,7 +173,7 @@ func TestDeployWrapsOtherFailureWithOutputSummary(t *testing.T) {
 }
 
 func TestDeployTruncatesLongOutputSummary(t *testing.T) {
-	service, runner, _ := newTestService(t)
+	service, runner := newDeployableService(t)
 	longOutput := make([]byte, 4096)
 	for index := range longOutput {
 		longOutput[index] = 'a'
@@ -174,7 +201,7 @@ func TestDeployAddsAllowMissingSunshineOnlyForDevVersion(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			service, runner, _ := newTestService(t)
+			service, runner := newDeployableService(t)
 			service.GetVersion = func() string { return testCase.version }
 
 			_, err := service.Deploy(context.Background())
@@ -188,8 +215,55 @@ func TestDeployAddsAllowMissingSunshineOnlyForDevVersion(t *testing.T) {
 	}
 }
 
+func TestDeployRejectsReleaseBundleWithoutSunshineApp(t *testing.T) {
+	service, runner := newDeployableService(t)
+	bundlePath, err := service.BundlePathResolver.ResolveBundlePath()
+	require.NoError(t, err)
+	require.NoError(t, os.RemoveAll(filepath.Join(bundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))))
+	service.GetVersion = func() string { return "1.2.3" }
+
+	_, err = service.Deploy(context.Background())
+
+	require.ErrorIs(t, err, ErrSunshineBundleMissing)
+	assert.Contains(t, err.Error(), "Sunshine.app")
+	assert.Empty(t, runner.findCalls("osascript"))
+	assert.Empty(t, runner.calls)
+}
+
+func TestDeployRejectsReleaseBundleWhenSunshineAppIsFile(t *testing.T) {
+	service, runner := newDeployableService(t)
+	bundlePath, err := service.BundlePathResolver.ResolveBundlePath()
+	require.NoError(t, err)
+	sunshineBundle := filepath.Join(bundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))
+	require.NoError(t, os.RemoveAll(sunshineBundle))
+	require.NoError(t, os.WriteFile(sunshineBundle, []byte("file"), 0o644))
+
+	_, err = service.Deploy(context.Background())
+
+	require.ErrorIs(t, err, ErrSunshineBundleMissing)
+	assert.Empty(t, runner.calls)
+}
+
+func TestDeployDevVersionAllowsMissingSunshineApp(t *testing.T) {
+	service, runner := newDeployableService(t)
+	bundlePath, err := service.BundlePathResolver.ResolveBundlePath()
+	require.NoError(t, err)
+	require.NoError(t, os.RemoveAll(filepath.Join(bundlePath, filepath.FromSlash(macdeploy.SunshineBundleRelativePath))))
+	service.GetVersion = func() string { return devVersion }
+
+	_, err = service.Deploy(context.Background())
+
+	require.NoError(t, err)
+	osascriptCalls := runner.findCalls("osascript")
+	require.Len(t, osascriptCalls, 1)
+	assert.Contains(t, osascriptCalls[0].Args[1], "--allow-missing-sunshine")
+}
+
 func TestDeployUsesBundleHelperByDefaultAndEnvOverride(t *testing.T) {
+	t.Setenv(helperBinaryEnvName, "")
+
 	service, runner, _ := newTestService(t)
+	service.GetVersion = func() string { return devVersion }
 
 	_, err := service.Deploy(context.Background())
 	require.NoError(t, err)
@@ -208,7 +282,7 @@ func TestDeployUsesBundleHelperByDefaultAndEnvOverride(t *testing.T) {
 func TestDeployReturnsRequeriedStatusOnSuccess(t *testing.T) {
 	skipUnlessDarwin(t)
 
-	service, runner, _ := newTestService(t)
+	service, runner := newDeployableService(t)
 	runner.handler = func(name string, _ []string) ([]byte, error) {
 		if name == "osascript" {
 			writeDeployedFiles(t, service.Layout)
@@ -233,6 +307,71 @@ func TestDeployReturnsRequeriedStatusOnSuccess(t *testing.T) {
 	assert.Equal(t, DeployStateReady, response.State)
 	assert.Equal(t, testAppVersion, response.ServiceVersion)
 	assert.Len(t, runner.findCalls("osascript"), 1)
+}
+
+// writeBundleHelper 在应用包内写入服务程序并返回其路径。
+func writeBundleHelper(t *testing.T, bundlePath string, content string) string {
+	t.Helper()
+
+	helperPath := filepath.Join(bundlePath, "Contents", "Resources", "desk-link")
+	require.NoError(t, os.MkdirAll(filepath.Dir(helperPath), 0o755))
+	require.NoError(t, os.WriteFile(helperPath, []byte(content), 0o755))
+
+	return helperPath
+}
+
+func TestGetDeployStatusOutdatedWhenBundleHelperContentDiffers(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	testCases := []struct {
+		name          string
+		bundleContent string
+		expectedState string
+	}{
+		{name: "应用内服务程序内容不同", bundleContent: "new-build", expectedState: DeployStateOutdated},
+		{name: "应用内服务程序内容相同", bundleContent: "x", expectedState: DeployStateReady},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(helperBinaryEnvName, "")
+
+			service, runner := newDeployableService(t)
+			bundlePath, err := service.BundlePathResolver.ResolveBundlePath()
+			require.NoError(t, err)
+			writeBundleHelper(t, bundlePath, testCase.bundleContent)
+			writeDeployedFiles(t, service.Layout)
+			runner.handler = func(name string, _ []string) ([]byte, error) {
+				if name == service.Layout.HelperBinary() {
+					return []byte(testAppVersion + "\n"), nil
+				}
+
+				return nil, nil
+			}
+
+			response, err := service.GetDeployStatus(context.Background())
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expectedState, response.State)
+			assert.Equal(t, testAppVersion, response.ServiceVersion)
+		})
+	}
+}
+
+func TestResolveExistingHelperPath(t *testing.T) {
+	t.Setenv(helperBinaryEnvName, "")
+
+	bundlePath := filepath.Join(t.TempDir(), "DeskLink.app")
+
+	missingPath, err := resolveExistingHelperPath(bundlePath)
+	require.NoError(t, err)
+	assert.Empty(t, missingPath)
+
+	helperPath := writeBundleHelper(t, bundlePath, "x")
+
+	existingPath, err := resolveExistingHelperPath(bundlePath)
+	require.NoError(t, err)
+	assert.Equal(t, helperPath, existingPath)
 }
 
 func TestDeployReturnsUnsupportedOnNonMacOS(t *testing.T) {
@@ -282,7 +421,7 @@ func TestGetDeployStatusReturnsResolverFailure(t *testing.T) {
 }
 
 func TestDeployRejectsConcurrentCalls(t *testing.T) {
-	service, runner, _ := newTestService(t)
+	service, runner := newDeployableService(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
 	runner.handler = func(name string, _ []string) ([]byte, error) {

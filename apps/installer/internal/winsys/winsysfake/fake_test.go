@@ -1,6 +1,6 @@
 // winsysfake 内存实现的单元测试，覆盖调用记录、错误注入与预置状态隔离
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package winsysfake
 
@@ -140,6 +140,26 @@ func TestServiceControllerSemantics(t *testing.T) {
 
 	require.NoError(t, services.Stop(ctx, "desk-link"))
 	assert.Equal(t, winsys.ServiceStateStopped, fake.ServiceState("desk-link"))
+}
+
+func TestServiceControllerRecordsStartType(t *testing.T) {
+	fake := New()
+	services := fake.System().Services
+
+	spec := newDeskLinkSpec("desk-link-sunshine")
+	spec.StartType = winsys.ServiceStartManual
+	require.NoError(t, services.Create(spec))
+
+	status, err := services.Query("desk-link-sunshine")
+	require.NoError(t, err)
+	assert.Equal(t, winsys.ServiceStartManual, status.StartType)
+
+	spec.StartType = winsys.ServiceStartAutomatic
+	require.NoError(t, services.UpdateConfig(spec))
+
+	recorded, found := fake.ServiceSpec("desk-link-sunshine")
+	require.True(t, found)
+	assert.Equal(t, winsys.ServiceStartAutomatic, recorded.StartType)
 }
 
 func TestCanceledContextFailsServiceWaits(t *testing.T) {

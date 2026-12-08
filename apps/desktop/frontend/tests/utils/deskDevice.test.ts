@@ -1,11 +1,11 @@
 /**
  * 对端链路转设备、链路文案、设备排序与过滤的单元测试
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-08
  */
 import { describe, expect, it } from "vitest";
 
-import { buildDeskDevice, buildLinkText, filterDeskDevices, sortDeskDevices } from "@/utils/deskDevice";
+import { buildCodePeerDevice, buildDeskDevice, buildLinkText, filterDeskDevices, sortDeskDevices } from "@/utils/deskDevice";
 
 import type { DeskDevice, PeerLinkRespVO } from "@/types";
 
@@ -89,7 +89,7 @@ describe("buildDeskDevice", () => {
 		expect(device.isLinkKnown).toBe(false);
 	});
 
-	it("系统、显示器、编码器与唤醒使用默认值，标识与名称取自对端", () => {
+	it("系统、显示器与编码器使用默认值，标识与名称取自对端", () => {
 		const device = buildDeskDevice(buildPeerLink({}));
 
 		expect(device.id).toBe("peer-1");
@@ -97,7 +97,6 @@ describe("buildDeskDevice", () => {
 		expect(device.dnsName).toBe("office-pc.tail.example.com");
 		expect(device.os).toBe("unknown");
 		expect(device.displays).toEqual([]);
-		expect(device.canWake).toBe(false);
 		expect(device.encoder.codecs).toEqual(["H.264"]);
 	});
 
@@ -234,5 +233,16 @@ describe("filterDeskDevices", () => {
 
 	it("没有匹配时返回空数组", () => {
 		expect(getFilteredIds("不存在")).toEqual([]);
+	});
+});
+
+describe("buildCodePeerDevice", () => {
+	it("以 IP 作为设备 ID 与名称，链路未知时显示检测中", () => {
+		const device = buildCodePeerDevice("192.168.1.41");
+
+		expect(device.id).toBe("192.168.1.41");
+		expect(device.name).toBe("192.168.1.41");
+		expect(device.isOnline).toBe(true);
+		expect(buildLinkText(device)).toBe("检测中");
 	});
 });

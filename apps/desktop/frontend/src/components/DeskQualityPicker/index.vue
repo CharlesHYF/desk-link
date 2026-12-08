@@ -1,7 +1,7 @@
 <!--
-画质选择器：按目标设备显示器、编码器与本机能力的交集给出预设和自定义选项
+画质选择器：渲染画质服务返回的三档预设与自定义选项，选择后保存并刷新
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-07
 -->
 <template>
 	<div
@@ -10,20 +10,53 @@
 			'is-compact': compact,
 		}"
 	>
-		<Transition
-			name="desk-swap"
-			mode="out-in"
+		<div
+			v-if="deviceQuality.errorMessage !== ''"
+			class="quality__error"
+			data-testid="quality-error"
+		>
+			<ChAlert
+				type="error"
+				title="画质选项读取失败"
+			>
+				{{ deviceQuality.errorMessage }}
+			</ChAlert>
+
+			<ChButton
+				size="sm"
+				variant="secondary"
+				data-testid="quality-retry"
+				@click="retryLoad"
+			>
+				重试
+			</ChButton>
+		</div>
+
+		<div
+			v-if="!options && deviceQuality.errorMessage === ''"
+			class="quality__loading desk-faint"
+			data-testid="quality-loading"
+		>
+			<ChSpinner
+				:size="18"
+			/>
+
+			正在读取画质选项
+		</div>
+
+		<template
+			v-if="options"
 		>
 			<div
-				:key="capabilityKey"
 				class="quality__caps"
+				data-testid="quality-caps"
 			>
 				<span>
 					<b>
 						目标
 					</b>
 
-					{{ display.label }} · {{ RESOLUTION_LABEL_MAP[display.nativeResolution] }} {{ display.maxRefreshHz }} Hz{{ display.hasHdr ? " · HDR" : "" }} · {{ device.encoder.name }}
+					{{ targetText }}
 				</span>
 
 				<span>
@@ -31,448 +64,555 @@
 						本机
 					</b>
 
-					{{ deskData.controller.refreshHz }} Hz · 解码 {{ deskData.controller.decoderCodecs.join("/") }}
+					{{ options.controller.refreshHz }} Hz · 解码 {{ options.controller.decoderCodecs.join("/") }}
 				</span>
 			</div>
-		</Transition>
 
-		<div
-			class="desk-expand"
-			:class="{
-				'is-open': relayLimited || options.isVirtualDisplay,
-			}"
-		>
 			<div
-				class="desk-expand__inner"
+				class="desk-expand"
+				:class="{
+					'is-open': isRelayLocked || options.isVirtualDisplay,
+				}"
 			>
 				<div
-					class="desk-expand__content quality__notes"
+					class="desk-expand__inner"
 				>
 					<div
-						class="desk-expand"
-						:class="{
-							'is-open': relayLimited,
-						}"
-						:aria-hidden="!relayLimited"
+						class="desk-expand__content quality__notes"
 					>
 						<div
-							class="desk-expand__inner"
+							class="desk-expand"
+							:class="{
+								'is-open': isRelayLocked,
+							}"
+							:aria-hidden="!isRelayLocked"
 						>
 							<div
-								class="desk-expand__content"
+								class="desk-expand__inner"
 							>
-								<ChAlert
-									type="warning"
-									title="中继连接"
+								<div
+									class="desk-expand__content"
 								>
-									已锁定为流畅，码率不超过 {{ RELAY_MAX_BITRATE_MBPS }} Mbps。恢复直连后可重新选择。
-								</ChAlert>
+									<ChAlert
+										type="warning"
+										title="中继连接"
+										data-testid="quality-relay"
+									>
+										{{ relayText }}
+									</ChAlert>
+								</div>
 							</div>
 						</div>
-					</div>
 
-					<div
-						class="desk-expand"
-						:class="{
-							'is-open': options.isVirtualDisplay,
-						}"
-						:aria-hidden="!options.isVirtualDisplay"
-					>
 						<div
-							class="desk-expand__inner"
+							class="desk-expand"
+							:class="{
+								'is-open': options.isVirtualDisplay,
+							}"
+							:aria-hidden="!options.isVirtualDisplay"
 						>
 							<div
-								class="desk-expand__content"
+								class="desk-expand__inner"
 							>
-								<ChAlert
-									type="info"
-									title="防窥虚拟显示器"
+								<div
+									class="desk-expand__content"
 								>
-									Windows 防窥会改为串流一块与本机屏幕同分辨率的虚拟显示器，可选分辨率按本机屏幕计算。
-								</ChAlert>
+									<ChAlert
+										type="info"
+										:title="QUALITY_VIRTUAL_DISPLAY_TEXT"
+										data-testid="quality-virtual"
+									>
+										Windows 防窥会串流一块与本机屏幕同分辨率的虚拟显示器，可选分辨率按本机屏幕计算。
+									</ChAlert>
+								</div>
 							</div>
 						</div>
 					</div>
 				</div>
 			</div>
-		</div>
 
-		<Transition
-			name="desk-swap"
-			mode="out-in"
-		>
+			<ChAlert
+				v-if="deviceQuality.restorePreset !== ''"
+				type="info"
+				title="已恢复直连"
+				data-testid="quality-direct-restored"
+			>
+				<ChButton
+					size="sm"
+					variant="secondary"
+					data-testid="quality-restore"
+					@click="restoreOriginalPreset"
+				>
+					恢复为 {{ restorePresetLabel }}
+				</ChButton>
+			</ChAlert>
+
 			<ChTabs
-				:key="presetKey"
-				:model-value="prototypeState.qualityPreset"
+				:key="`preset-${controlSyncKey}`"
+				:model-value="options.selection.preset"
 				:items="presetItems"
 				variant="pill"
 				block
 				data-testid="quality-presets"
 				@change="applyPreset"
 			/>
-		</Transition>
 
-		<div
-			class="desk-expand"
-			:class="{
-				'is-open': !compact || prototypeState.qualityPreset === 'custom',
-			}"
-		>
 			<div
-				class="desk-expand__inner"
+				class="desk-expand"
+				:class="{
+					'is-open': !compact || options.selection.preset === 'custom',
+				}"
 			>
 				<div
-					class="desk-expand__content quality__detail"
+					class="desk-expand__inner"
 				>
 					<div
-						class="quality__row"
+						class="desk-expand__content quality__detail"
 					>
-						<span
-							class="quality__label"
+						<div
+							class="quality__row"
 						>
-							分辨率
-						</span>
+							<span
+								class="quality__label"
+							>
+								分辨率
+							</span>
+
+							<div
+								class="quality__options"
+							>
+								<ChTooltip
+									v-for="choice in options.resolutions"
+									:key="`${choice.width}x${choice.height}`"
+									:content="choice.reason"
+									:disabled="!choice.isDisabled"
+								>
+									<ChButton
+										size="sm"
+										:variant="isResolutionSelected(choice) ? 'soft' : 'ghost'"
+										:disabled="choice.isDisabled || isRelayLocked"
+										:data-resolution="`${choice.width}x${choice.height}`"
+										@click="pickResolution(choice)"
+									>
+										{{ choice.label }}
+									</ChButton>
+								</ChTooltip>
+							</div>
+						</div>
 
 						<div
-							class="quality__options"
+							class="quality__row"
 						>
-							<ChTooltip
-								v-for="choice in options.resolutions"
-								:key="choice.value"
-								:content="choice.reason"
-								:disabled="!choice.isDisabled"
+							<span
+								class="quality__label"
 							>
-								<ChButton
-									size="sm"
-									:variant="choice.value === prototypeState.resolution ? 'soft' : 'ghost'"
-									:disabled="choice.isDisabled"
-									:data-resolution="choice.value"
-									@click="pickResolution(choice.value)"
-								>
-									{{ choice.label }}
-								</ChButton>
-							</ChTooltip>
-						</div>
-					</div>
+								帧率
+							</span>
 
-					<div
-						class="quality__row"
-					>
-						<span
-							class="quality__label"
-						>
-							帧率
-						</span>
+							<div
+								class="quality__options"
+							>
+								<ChTooltip
+									v-for="choice in options.frameRates"
+									:key="choice.value"
+									:content="choice.reason"
+									:disabled="!choice.isDisabled"
+								>
+									<ChButton
+										size="sm"
+										:variant="choice.value === options.selection.fps ? 'soft' : 'ghost'"
+										:disabled="choice.isDisabled || isRelayLocked"
+										:data-fps="choice.value"
+										@click="pickFrameRate(choice)"
+									>
+										{{ choice.label }}
+									</ChButton>
+								</ChTooltip>
+							</div>
+						</div>
 
 						<div
-							class="quality__options"
+							class="quality__row"
 						>
-							<ChTooltip
-								v-for="choice in options.frameRates"
-								:key="choice.value"
-								:content="choice.reason"
-								:disabled="!choice.isDisabled"
+							<span
+								class="quality__label"
 							>
-								<ChButton
-									size="sm"
-									:variant="choice.value === prototypeState.frameRate ? 'soft' : 'ghost'"
-									:disabled="choice.isDisabled"
-									:data-fps="choice.value"
-									@click="pickFrameRate(choice.value)"
-								>
-									{{ choice.label }}
-								</ChButton>
-							</ChTooltip>
-						</div>
-					</div>
+								编码
+							</span>
 
-					<div
-						class="quality__row"
-					>
-						<span
-							class="quality__label"
-						>
-							编码
-						</span>
+							<div
+								class="quality__options"
+							>
+								<ChTooltip
+									v-for="choice in options.codecs"
+									:key="choice.value"
+									:content="choice.reason"
+									:disabled="!choice.isDisabled"
+								>
+									<ChButton
+										size="sm"
+										:variant="choice.value === options.selection.codec ? 'soft' : 'ghost'"
+										:disabled="choice.isDisabled || isRelayLocked"
+										:data-codec="choice.value"
+										@click="pickCodec(choice)"
+									>
+										{{ choice.label }}
+									</ChButton>
+								</ChTooltip>
+							</div>
+						</div>
 
 						<div
-							class="quality__options"
+							class="quality__row"
 						>
-							<ChTooltip
-								v-for="choice in options.codecs"
-								:key="choice.value"
-								:content="choice.reason"
-								:disabled="!choice.isDisabled"
+							<span
+								class="quality__label"
 							>
-								<ChButton
-									size="sm"
-									:variant="choice.value === prototypeState.codec ? 'soft' : 'ghost'"
-									:disabled="choice.isDisabled"
-									:data-codec="choice.value"
-									@click="prototypeState.codec = choice.value"
-								>
-									{{ choice.label }}
-								</ChButton>
-							</ChTooltip>
-						</div>
-					</div>
+								HDR
+							</span>
 
-					<div
-						class="quality__row"
-					>
-						<span
-							class="quality__label"
-						>
-							HDR
-						</span>
+							<div
+								class="quality__options"
+							>
+								<ChTooltip
+									:content="options.hdr.reason"
+									:disabled="!options.hdr.isDisabled"
+								>
+									<ChSwitch
+										:key="`hdr-${controlSyncKey}`"
+										:model-value="options.selection.isHdr"
+										:disabled="options.hdr.isDisabled || isRelayLocked"
+										data-testid="hdr-switch"
+										@change="pickHdr"
+									>
+										{{ options.hdr.isDisabled ? `不可用：${options.hdr.reason}` : "开启 10-bit HDR" }}
+									</ChSwitch>
+								</ChTooltip>
+							</div>
+						</div>
 
 						<div
-							class="quality__options"
+							class="quality__row quality__row--slider"
 						>
-							<ChTooltip
-								:content="options.hdrReason"
-								:disabled="!options.hdrReason"
+							<span
+								class="quality__label"
 							>
-								<ChSwitch
-									v-model="prototypeState.isHdrOn"
-									:disabled="Boolean(options.hdrReason)"
-									data-testid="hdr-switch"
-								>
-									{{ options.hdrReason ? `不可用：${options.hdrReason}` : "开启 10-bit HDR" }}
-								</ChSwitch>
-							</ChTooltip>
+								码率
+							</span>
+
+							<ChSlider
+								:key="`bitrate-${controlSyncKey}`"
+								v-model="draftBitrateMbps"
+								:min="options.bitrate.minMbps"
+								:max="options.bitrate.maxMbps"
+								:step="options.bitrate.stepMbps"
+								:disabled="isRelayLocked"
+								aria-label="码率"
+								data-testid="bitrate-slider"
+								@commit="commitBitrate"
+							/>
+
+							<span
+								class="quality__bitrate desk-mono"
+							>
+								{{ draftBitrateMbps.toFixed(1) }} Mbps
+							</span>
 						</div>
-					</div>
-
-					<div
-						class="quality__row quality__row--slider"
-					>
-						<span
-							class="quality__label"
-						>
-							码率
-						</span>
-
-						<ChSlider
-							v-model="prototypeState.bitrateMbps"
-							:min="BITRATE_MIN_MBPS"
-							:max="relayLimited ? RELAY_MAX_BITRATE_MBPS : BITRATE_MAX_MBPS"
-							:step="BITRATE_STEP_MBPS"
-							aria-label="码率"
-							@change="markCustom"
-						/>
 
 						<span
-							class="quality__bitrate desk-mono"
-						>
-							{{ prototypeState.bitrateMbps.toFixed(1) }} Mbps
-						</span>
-					</div>
-
-					<Transition
-						name="desk-swap"
-						mode="out-in"
-					>
-						<span
-							:key="suggestedBitrate"
 							class="desk-faint"
 						>
-							{{ formatQuality(prototypeState.resolution, prototypeState.frameRate) }} 默认 {{ suggestedBitrate }} Mbps；中继连接时强制流畅且不超过 {{ RELAY_MAX_BITRATE_MBPS }} Mbps
+							当前设置推荐码率 {{ options.bitrate.recommendedMbps }} Mbps
 						</span>
-					</Transition>
+
+						<span
+							v-if="options.bitrate.isHigh"
+							class="quality__warn"
+							data-testid="bitrate-high"
+						>
+							{{ QUALITY_BITRATE_HIGH_TEXT }}
+						</span>
+					</div>
 				</div>
 			</div>
-		</div>
+
+			<div
+				v-if="options.adjustments.length > 0"
+				class="quality__adjustments"
+			>
+				<ChAlert
+					v-for="adjustment in options.adjustments"
+					:key="adjustment"
+					type="warning"
+					data-testid="quality-adjustment"
+				>
+					{{ adjustment }}
+				</ChAlert>
+			</div>
+		</template>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
-import { toast } from "@/components";
-import { BITRATE_MAX_MBPS, BITRATE_MIN_MBPS, BITRATE_STEP_MBPS, RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskData, prototypeState } from "@/store";
-import { computeQualityOptions, findDisplay, formatQuality, suggestBitrate } from "@/utils/streamQuality";
+import { QUALITY_BITRATE_HIGH_TEXT, QUALITY_PRESET_LABEL_MAP, QUALITY_RELAY_TEXT, QUALITY_VIRTUAL_DISPLAY_TEXT } from "@/constants";
+import {
+	acquireQualityDevice,
+	getDeviceQuality,
+	loadQualityOptions,
+	restoreQualityPreset,
+	saveQualitySelection,
+	startQualityWatch,
+} from "@/store";
+import { formatDisplayDetail } from "@/utils/streamQuality";
 
-import type { DeskDevice, OptionValue, QualityChoice, QualityPreset, ResolutionKey } from "@/types";
+import type {
+	InstallerUnsubscribe,
+	OptionItem,
+	OptionValue,
+	QualityCodecChoiceRespVO,
+	QualityFrameRateChoiceRespVO,
+	QualityPreset,
+	QualityResolutionChoiceRespVO,
+	QualitySelectionRespVO,
+} from "@/types";
 
 interface QualityPickerProps {
-	device: DeskDevice;
+	deviceId: string;
 	compact?: boolean;
-	relayLimited?: boolean;
 }
 
 const props = withDefaults(defineProps<QualityPickerProps>(), {
 	compact: false,
-	relayLimited: false,
 });
 
-const display = computed(() => findDisplay(props.device, prototypeState.qualityMonitorId));
+const draftBitrateMbps = ref(0);
 
-const options = computed(() => computeQualityOptions(props.device, display.value, deskData.controller, prototypeState.isPrivacyOn));
+const controlSyncKey = ref(0);
 
-const capabilityKey = computed(() => `${props.device.id}-${display.value.id}`);
+let stopQualityWatch: InstallerUnsubscribe | null = null;
+
+let releaseQualityDevice: InstallerUnsubscribe | null = null;
+
+const deviceQuality = computed(() => getDeviceQuality(props.deviceId));
+
+const options = computed(() => deviceQuality.value.options);
+
+const isRelayLocked = computed(() => Boolean(options.value?.isRelay) || deviceQuality.value.isRelayLocked);
+
+const relayText = computed(() => deviceQuality.value.relayMessage === "" ? QUALITY_RELAY_TEXT : deviceQuality.value.relayMessage);
+
+const restorePresetLabel = computed(() => QUALITY_PRESET_LABEL_MAP[deviceQuality.value.restorePreset] ?? deviceQuality.value.restorePreset);
+
+const targetText = computed(() => {
+	if (!options.value) {
+		return "";
+	}
+
+	if (options.value.isVirtualDisplay) {
+		return QUALITY_VIRTUAL_DISPLAY_TEXT;
+	}
+
+	for (const display of options.value.host.displays) {
+		if (display.id === options.value.selectedDisplayId) {
+			return `${display.name} · ${formatDisplayDetail(display)}`;
+		}
+	}
+
+	return options.value.host.deviceName;
+});
 
 const presetItems = computed(() => {
-	const items = [];
+	const items: OptionItem[] = [];
+
+	if (!options.value) {
+		return items;
+	}
 
 	for (const preset of options.value.presets) {
 		items.push({
 			label: preset.label,
 			value: preset.value,
-			disabled: props.relayLimited && preset.value !== "smooth",
+			disabled: isRelayLocked.value && preset.value !== "smooth",
 		});
 	}
 
 	items.push({
 		label: "自定义",
 		value: "custom",
-		disabled: props.relayLimited,
+		disabled: isRelayLocked.value,
 	});
 
 	return items;
 });
 
-const presetKey = computed(() => {
-	let key = "";
-
-	for (const preset of options.value.presets) {
-		key += preset.label;
-	}
-
-	return key;
-});
-
-const suggestedBitrate = computed(() => suggestBitrate(prototypeState.resolution, prototypeState.frameRate));
-
-watch([options, () => props.relayLimited], () => {
-	if (props.relayLimited) {
-		applyPreset("smooth");
-		prototypeState.bitrateMbps = Math.min(prototypeState.bitrateMbps, RELAY_MAX_BITRATE_MBPS);
-
-		return;
-	}
-
-	if (prototypeState.qualityPreset !== "custom") {
-		applyPreset(prototypeState.qualityPreset);
-
-		return;
-	}
-
-	clampCustomChoice(true);
-}, {
-	immediate: true,
-});
-
-watch(() => options.value.hdrReason, (reason) => {
-	if (reason) {
-		prototypeState.isHdrOn = false;
+watch(() => options.value?.selection.bitrateMbps, (value) => {
+	if (value !== undefined) {
+		draftBitrateMbps.value = value;
 	}
 }, {
 	immediate: true,
 });
 
+watch(() => props.deviceId, () => {
+	if (releaseQualityDevice !== null) {
+		releaseQualityDevice();
+	}
+
+	releaseQualityDevice = acquireQualityDevice(props.deviceId);
+	void loadQualityOptions(props.deviceId);
+});
+
+onMounted(() => {
+	stopQualityWatch = startQualityWatch();
+	releaseQualityDevice = acquireQualityDevice(props.deviceId);
+	void loadQualityOptions(props.deviceId);
+});
+
+onUnmounted(() => {
+	if (stopQualityWatch !== null) {
+		stopQualityWatch();
+	}
+
+	if (releaseQualityDevice !== null) {
+		releaseQualityDevice();
+	}
+});
+
 /**
- * 判断某个选项在当前能力下是否可用
- * @param choices 选项列表
- * @param value 当前取值
+ * 判断分辨率选项是否为当前选择
+ * @param choice 分辨率选项
  */
-function isAvailable<T>(choices: QualityChoice<T>[], value: T): boolean {
-	for (const choice of choices) {
-		if (choice.value === value) {
-			return !choice.isDisabled;
+function isResolutionSelected(choice: QualityResolutionChoiceRespVO): boolean {
+	if (!options.value) {
+		return false;
+	}
+
+	return choice.width === options.value.selection.width && choice.height === options.value.selection.height;
+}
+
+/**
+ * 以当前选择为基础应用修改并保存，保存失败时由状态记录错误并让控件回到实际生效的选择
+ * @param changes 要修改的字段
+ */
+async function saveChange(changes: Partial<QualitySelectionRespVO>): Promise<void> {
+	if (!options.value || isRelayLocked.value) {
+		return;
+	}
+
+	await saveQualitySelection(props.deviceId, {
+		...options.value.selection,
+		...changes,
+	});
+	syncControls(changes);
+}
+
+/**
+ * 保存结束后对比实际生效的选择，不一致时重建标签、开关与滑块，让它们回到实际值
+ * @param changes 本次请求修改的字段
+ */
+function syncControls(changes: Partial<QualitySelectionRespVO>): void {
+	if (!options.value) {
+		return;
+	}
+
+	const currentSelection = options.value.selection;
+	let isMismatch = false;
+
+	for (const key of Object.keys(changes) as Array<keyof QualitySelectionRespVO>) {
+		if (currentSelection[key] !== changes[key]) {
+			isMismatch = true;
 		}
 	}
 
-	return false;
+	if (draftBitrateMbps.value !== currentSelection.bitrateMbps) {
+		draftBitrateMbps.value = currentSelection.bitrateMbps;
+	}
+
+	if (isMismatch) {
+		controlSyncKey.value += 1;
+	}
 }
 
 /**
- * 取选项列表里最后一个可用值，即能力上限
- * @param choices 选项列表
+ * 重新读取画质选项
  */
-function lastAvailable<T>(choices: QualityChoice<T>[]): T {
-	let result = choices[0].value;
-
-	for (const choice of choices) {
-		if (!choice.isDisabled) {
-			result = choice.value;
-		}
-	}
-
-	return result;
+function retryLoad(): void {
+	void loadQualityOptions(props.deviceId);
 }
 
 /**
- * 把超出能力的选择收回到最接近的可用值，需要时提示用户
- * @param shouldNotify 是否弹出提示
+ * 链路恢复直连后，按降档前的档位恢复画质
  */
-function clampCustomChoice(shouldNotify = false): void {
-	const changes: string[] = [];
-
-	if (!isAvailable(options.value.resolutions, prototypeState.resolution)) {
-		prototypeState.resolution = lastAvailable(options.value.resolutions);
-		changes.push(`分辨率 ${RESOLUTION_LABEL_MAP[prototypeState.resolution]}`);
-	}
-
-	if (!isAvailable(options.value.frameRates, prototypeState.frameRate)) {
-		prototypeState.frameRate = lastAvailable(options.value.frameRates);
-		changes.push(`${prototypeState.frameRate} 帧`);
-	}
-
-	if (!isAvailable(options.value.codecs, prototypeState.codec)) {
-		prototypeState.codec = "auto";
-		changes.push("编码自动");
-	}
-
-	if (shouldNotify && changes.length > 0) {
-		toast.warning(`当前显示器不支持原来的设置，已调整为 ${changes.join("、")}`);
-	}
+function restoreOriginalPreset(): void {
+	void restoreQualityPreset(props.deviceId);
 }
 
 /**
- * 应用预设，自定义只切换模式不改数值
+ * 切换预设档位，自定义只切换模式并沿用当前数值
  * @param value 预设取值
  */
 function applyPreset(value: OptionValue): void {
-	prototypeState.qualityPreset = value as QualityPreset;
-
-	for (const preset of options.value.presets) {
-		if (preset.value === value) {
-			prototypeState.resolution = preset.resolution;
-			prototypeState.frameRate = preset.frameRate;
-			prototypeState.bitrateMbps = preset.bitrateMbps;
-		}
-	}
-
-	clampCustomChoice();
+	void saveChange({
+		preset: value as QualityPreset,
+	});
 }
 
 /**
- * 手动调整后切换为自定义
+ * 选择分辨率并切换为自定义
+ * @param choice 分辨率选项
  */
-function markCustom(): void {
-	prototypeState.qualityPreset = "custom";
+function pickResolution(choice: QualityResolutionChoiceRespVO): void {
+	void saveChange({
+		preset: "custom",
+		width: choice.width,
+		height: choice.height,
+	});
 }
 
 /**
- * 选择分辨率，并把码率移到建议值
- * @param value 分辨率
+ * 选择帧率并切换为自定义
+ * @param choice 帧率选项
  */
-function pickResolution(value: ResolutionKey): void {
-	prototypeState.resolution = value;
-	prototypeState.bitrateMbps = suggestBitrate(value, prototypeState.frameRate);
-	markCustom();
+function pickFrameRate(choice: QualityFrameRateChoiceRespVO): void {
+	void saveChange({
+		preset: "custom",
+		fps: choice.value,
+	});
 }
 
 /**
- * 选择帧率，并把码率移到建议值
- * @param value 帧率
+ * 选择编码格式并切换为自定义
+ * @param choice 编码选项
  */
-function pickFrameRate(value: number): void {
-	prototypeState.frameRate = value;
-	prototypeState.bitrateMbps = suggestBitrate(prototypeState.resolution, value);
-	markCustom();
+function pickCodec(choice: QualityCodecChoiceRespVO): void {
+	void saveChange({
+		preset: "custom",
+		codec: choice.value,
+	});
+}
+
+/**
+ * 开关 HDR 并切换为自定义
+ * @param isHdr 是否开启
+ */
+function pickHdr(isHdr: boolean): void {
+	void saveChange({
+		preset: "custom",
+		isHdr,
+	});
+}
+
+/**
+ * 松开码率滑块后保存并切换为自定义
+ * @param bitrateMbps 码率
+ */
+function commitBitrate(bitrateMbps: number): void {
+	void saveChange({
+		preset: "custom",
+		bitrateMbps,
+	});
 }
 </script>
 
@@ -484,6 +624,19 @@ function pickFrameRate(value: number): void {
 
 .quality.is-compact {
 	gap: 10px;
+}
+
+.quality__error {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+}
+
+.quality__loading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
 }
 
 .quality__caps {
@@ -504,6 +657,11 @@ function pickFrameRate(value: number): void {
 
 .quality__notes .desk-expand + .desk-expand .desk-expand__content {
 	padding-top: 8px;
+}
+
+.quality__adjustments {
+	display: grid;
+	gap: 8px;
 }
 
 .quality__detail {
@@ -549,5 +707,10 @@ function pickFrameRate(value: number): void {
 .quality__bitrate {
 	text-align: right;
 	font-size: 13px;
+}
+
+.quality__warn {
+	color: var(--ch-warning);
+	font-size: 12px;
 }
 </style>

@@ -7,7 +7,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | SET-001 | P0 | 应用包在磁盘映像或随机化路径 | 假 Runner | `/Volumes/DeskLink/DeskLink.app`、含 `/AppTranslocation/` 的路径 | GetDeployStatus 与 Deploy 均返回 bundle-not-installed 与提示文案，Runner 无任何调用 | 与预计一致 | Pass | TestBundleNotInstalledPathsRejectedWithoutOsascript |
 | SET-002 | P0 | AppleScript 转义 | - | 路径含空格、双引号、反斜杠、反斜杠紧邻双引号、换行 | 与 prd 约定的脚本逐字相等，特殊字符按 AppleScript 规则转义 | 与预计一致 | Pass | TestBuildDeployScript |
-| SET-003 | P0 | 开发构建追加参数 | 版本 0.0.0-dev | Deploy | 脚本含 `--allow-missing-sunshine`；发布版本不含 | 与预计一致 | Pass | TestDeployAddsAllowMissingSunshineOnlyForDevVersion |
+| SET-003 | P0 | 开发构建追加参数 | 版本 0.0.0-dev，应用包含 Sunshine.app | Deploy | 脚本含 `--allow-missing-sunshine`；发布版本不含 | 与预计一致 | Pass | TestDeployAddsAllowMissingSunshineOnlyForDevVersion |
 | SET-004 | P0 | 用户取消授权 | osascript 错误信息或标准输出含 -128 | Deploy | 返回 ErrDeployCanceled，文案"已取消管理员授权" | 与预计一致 | Pass | TestDeployReturnsCanceledWhenOutputContainsMinus128 |
 | SET-005 | P0 | 其他部署失败 | osascript 返回错误与输出 | Deploy | 返回包装错误，含输出摘要，errors.Is 可取到底层错误，不是取消错误 | 与预计一致 | Pass | |
 | SET-006 | P1 | 输出摘要截断 | 输出 4096 字节 | Deploy | 错误文本不超过 512 字节 | 与预计一致 | Pass | 边界 |
@@ -40,3 +40,6 @@
 | SET-033 | P1 | 状态文件路径 | - | resolveReauthStatePath | 位于 `os.UserConfigDir()/DeskLink/permission-state.json` | 与预计一致 | Pass | |
 | SET-034 | P0 | 权限响应映射 | 假探测器 granted 与 missing | GetPermissionStatus | screenRecording、accessibility 原样映射，settingsEntryName 为 DeskLink | 与预计一致 | Pass | |
 | SET-035 | P1 | 真实装配 | - | NewService | 依赖全部非空，GOOS 与版本取运行时值，Layout 根为 `/` | 与预计一致 | Pass | |
+| SET-036 | P0 | 发布版本缺少 Sunshine.app | 版本 1.2.3，应用包无 Contents/Resources/Sunshine.app | Deploy | 返回 ErrSunshineBundleMissing 且文案含 Sunshine.app；Runner 无任何调用，不弹管理员授权 | 与预计一致 | Pass | TestDeployRejectsReleaseBundleWithoutSunshineApp |
+| SET-037 | P1 | Sunshine.app 路径是普通文件 | 版本 1.0.0，Sunshine.app 是文件 | Deploy | 返回 ErrSunshineBundleMissing，Runner 无任何调用 | 与预计一致 | Pass | TestDeployRejectsReleaseBundleWhenSunshineAppIsFile |
+| SET-038 | P0 | 开发版本缺少 Sunshine.app | 版本 0.0.0-dev，应用包无 Sunshine.app | Deploy | 调用一次 osascript，脚本含 `--allow-missing-sunshine` | 与预计一致 | Pass | TestDeployDevVersionAllowsMissingSunshineApp |

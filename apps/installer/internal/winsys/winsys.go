@@ -1,6 +1,6 @@
 // Windows 系统操作接口、数据类型、错误与命令行及卸载项参数的组装函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-07
 
 // Package winsys 为安装与卸载引擎提供可替换的 Windows 系统操作接口。
 package winsys
@@ -57,28 +57,40 @@ var (
 	ErrAccessDenied = errors.New("权限不足")
 )
 
-// ServiceSpec 描述要创建或更新的 Windows 服务，启动类型固定为自动、运行账户固定为 LocalSystem。
+// ServiceStartType 是服务的启动类型，零值为自动启动。
+type ServiceStartType int
+
+// 服务启动类型取值。
+const (
+	ServiceStartAutomatic ServiceStartType = iota
+	ServiceStartManual
+)
+
+// ServiceSpec 描述要创建或更新的 Windows 服务，运行账户固定为 LocalSystem。
 type ServiceSpec struct {
 	Name        string
 	DisplayName string
 	Description string
 	BinaryPath  string
 	Args        []string
+	StartType   ServiceStartType
 }
 
 // ServiceStatus 是服务的查询结果，BinaryPath 为可执行文件路径，不含引号与启动参数。
+// StartType 只区分手动与自动，除手动以外的启动类型一律按自动返回。
 type ServiceStatus struct {
 	State      ServiceState
 	BinaryPath string
+	StartType  ServiceStartType
 }
 
 // ServiceController 管理 Windows 服务。
 type ServiceController interface {
 	// Query 查询服务状态，服务不存在时返回 ServiceStateNotFound 且无错误。
 	Query(name string) (ServiceStatus, error)
-	// Create 创建自动启动的 LocalSystem 服务，同名服务已存在时返回 ErrServiceExists。
+	// Create 按 spec.StartType 创建 LocalSystem 服务，同名服务已存在时返回 ErrServiceExists。
 	Create(spec ServiceSpec) error
-	// UpdateConfig 更新已有服务的显示名、描述与启动命令行。
+	// UpdateConfig 更新已有服务的显示名、描述、启动命令行与启动类型。
 	UpdateConfig(spec ServiceSpec) error
 	// Start 启动服务并等待进入 running，ctx 超时返回错误。
 	Start(ctx context.Context, name string) error

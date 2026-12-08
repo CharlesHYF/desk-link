@@ -108,10 +108,11 @@ func newFileHandler(receiver FileReceiver, option connect.HandlerOption) (string
 }
 
 // Serve 在监听器上提供服务直到 ctx 取消，取消后等待在途请求结束再返回 nil。
-// 同时接受 HTTP/1.1 与明文 HTTP/2，双向流（剪贴板）需要 HTTP/2。
+// 同时接受 HTTP/1.1 与 HTTP/2（明文与 TLS 监听器均可），双向流（剪贴板）需要 HTTP/2。
 func Serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
 	protocols.SetUnencryptedHTTP2(true)
 
 	server := &http.Server{

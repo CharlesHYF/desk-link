@@ -281,7 +281,7 @@ func TestEventJSONFieldNames(t *testing.T) {
 		{name: "NodeStateEvent", payload: NodeStateEvent{}, wantKeys: []string{"state", "authUrl", "isLoginFinished", "errorMessage"}},
 		{name: "ServiceStatusEvent", payload: ServiceStatusEvent{}, wantKeys: []string{"isAvailable", "message"}},
 		{name: "ConnectProgressEvent", payload: ConnectProgressEvent{}, wantKeys: []string{"deviceId", "stage"}},
-		{name: "ConnectFinishedEvent", payload: ConnectFinishedEvent{}, wantKeys: []string{"deviceId", "deviceName", "isSuccess", "stage", "reason", "message"}},
+		{name: "ConnectFinishedEvent", payload: ConnectFinishedEvent{}, wantKeys: []string{"deviceId", "deviceName", "isSuccess", "stage", "reason", "message", "peerCertificateFingerprint"}},
 		{name: "SessionEndedEvent", payload: SessionEndedEvent{}, wantKeys: []string{"deviceId", "errorMessage"}},
 	}
 

@@ -20,6 +20,9 @@ apps/desktop/
   internal/deskservice/   Wails 服务 DeskService，转交本机服务数据并推送事件，见 desk-service.md
   internal/clipboard/     本机剪贴板读写与同步 Agent，见 clipboard.md
   internal/transfer/      文件扫描、逐个上传与进度计算，见 file-transfer.md
+  internal/quality/       画质可选项、三档预设与 Moonlight 参数的纯计算，见 quality.md
+  internal/capability/    控制端主屏与硬件解码能力查询，见 streaming.md
+  internal/streaming/     画质 Wails 服务、画质设置存储与中继降档，见 streaming.md
   internal/update/        自动更新的 Wails 服务、本机会话探测与平台安装器选择，见 update.md
   frontend/
     src/
@@ -27,11 +30,11 @@ apps/desktop/
       components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）与部署权限 Wails 绑定实现（modules/wails.ts）
-      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState
+      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）、部署权限 Wails 绑定实现（modules/wails.ts）与画质 Wails 绑定实现（modules/quality.ts）
+      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState、画质状态 qualityState（modules/quality.ts）
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
-      utils/              工具函数，含画质规则 streamQuality.ts 与设备转换 deskDevice.ts
+      utils/              工具函数，含画质展示格式化 streamQuality.ts 与设备转换 deskDevice.ts
       views/              页面
     tests/                Vitest 单元测试
 ```
@@ -47,8 +50,8 @@ apps/desktop/
 | `/onboarding` | 首次启动引导 | macOS：欢迎、部署、系统权限、登录 Tailscale、允许被控、完成，登录步骤接入真实 desk-link 服务；unsupported 时去掉部署步骤，权限页只显示无需授权说明。`?step=deploy` 直接定位到部署步骤；见下文"首次启动引导与账号登录" |
 | `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
-| `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
-| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
+| `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、文件传输 |
+| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、剪贴板与文件、更新、诊断、关于（网络唤醒与防窥已推迟到后续版本，见 decisions.md 31，没有设置分组） |
 | `/installer` | 安装向导 | 四步：欢迎与许可、安装位置、安装进度、完成，由 Windows 安装器窗口加载 |
 | `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
@@ -60,7 +63,7 @@ apps/desktop/
 - 挂载时 `startDevicePolling()`，卸载时 `stopDevicePolling()`；列表来自 `deskData.devices`，用 `filterDeskDevices` 按设备名与 DNS 名过滤，再按在线、离线标签筛选
 - 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
-- 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有主按钮（后台暂无唤醒数据，`canWake` 恒为 false，唤醒入口与模拟唤醒已移除）
+- 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有任何操作（网络唤醒推迟到后续版本，`DeskDevice` 没有 `canWake` 与 `wakeRelayName` 字段）
 - 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `setRemoteControlAllowed`，失败时 store 回滚开关，卡片提示"设置失败：原因"
 
 ### 连接进度
@@ -94,16 +97,18 @@ apps/desktop/
 | store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession`、`refreshClipboardState`、`setClipboardSyncEnabled`、`pickFilesToSend`、`sendFiles`、`cancelTransfer`、`getReceiveDirectory`、`pickReceiveDirectory` |
 
 ### 字段来源
-Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
+Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不调用 `mockDeskDataSource.loadSnapshot`；浏览器开发模式全部来自模拟数据：
 
 | 字段 | 来源 |
 | --- | --- |
 | account | 真实：`accountLoginName`、`tailnetName` |
 | localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
-| localMachine.lanIp、connectCode、hasFixedPassword | 模拟数据（已知缺口） |
+| localMachine.lanIp、connectCode、hasFixedPassword、certificateFingerprint | 空值，由 `loadConnectCodeInfo` 经连接码数据源写入 |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
-| connectionRecords、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| connectionRecords、componentVersions、releaseNotes | 空数组，暂无真实来源 |
 | transfers | 空数组，由 `desk:transfer-*` 事件驱动，见"串流页剪贴板与文件传输"一节；原型的 `incomingFileNames` 与"模拟收到文件"已作废并删除 |
+| controller | 空文案与安全默认值（displayText 为空、1080p、60 Hz、无 HDR、解码器为空），暂无真实来源 |
+| streamStats | null，界面显示暂无数据，字段来源与显示规则见 `streaming.md` 的统计显示一节 |
 | installTasks、uninstallTasks | 原型遗留，安装器页面已改用真实进度事件，不再读取 |
 
 后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
@@ -121,9 +126,9 @@ Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全�
 | peer-relay | `linkMode=relay`，`regionName=对等中继` |
 | unknown | 在线，`isLinkKnown=false` |
 
-后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值、`canWake=false`。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
+后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
 
-`displays` 为空时消费方回退到 `utils/streamQuality.ts` 的 `DEFAULT_DISPLAY`（主屏 `m1`、1080p、60 Hz、无 HDR，与默认编码器一致）：`findDisplay` 在显示器列表为空时返回它，串流页与画质选择器据此取显示器编号与可选画质。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
+`DeskDevice` 上的 `displays` 与 `encoder` 只保留给浏览器开发模式的模拟设备，画质与显示器列表不再读取它们，统一来自画质服务，见下文"画质数据源"。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
 
 ### 业务流程
 ```ascii
@@ -131,7 +136,7 @@ main.ts
   |
   +-- loadDeskData()                              store/modules/desk.ts
   |     +-- 订阅五类 desk:* 事件
-  |     +-- deskDataSource.loadSnapshot()         真实字段 + 模拟字段
+  |     +-- deskDataSource.loadSnapshot()         Wails 内为真实字段加空值，浏览器预览为模拟数据
   |     +-- refreshLocalStatus()                  写入 deskStatus、isSignedIn、被控状态
   |
   +-- createApp(App).use(ChUI).use(router).mount("#app")
@@ -169,8 +174,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
-| 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
-| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入；文件传输与剪贴板同步已改为真实数据，不再是缺口 |
+| 无真实来源的字段 | `connectionRecords`、`controller`、`componentVersions`、`releaseNotes`、`streamStats` | Wails 窗口内为空值，最近连接显示空状态，串流统计显示暂无数据，对应后台接口随各自任务接入；文件传输与剪贴板同步已改为真实数据，不再是缺口 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
 
 ### 状态同步规则
@@ -186,14 +190,46 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | `desk:clipboard-skipped` | `deskClipboard.lastNotice` 取后台 message（为空取 `剪贴板内容过大，未同步`），`skippedNonce` 加 1，串流页 `toast.warning` 提示 |
 | `setClipboardSyncEnabled` 失败 | 回滚 `deskClipboard.isEnabled` 与 `prototypeState.isClipboardSync` 并抛出错误，设置页 `toast.error('设置失败：<原因>')` |
 | `desk:session-ended` | `connect.status` 回到 `idle`，`sessionEnded.nonce` 加 1 并写入 `sessionEnded.deviceId` 与 `sessionEnded.message`；原型的 `connectionLostNonce` 与模拟重连已作废并删除 |
-| 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
+| 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
 | 被控横幅点击"断开" | 经 `store.endActiveSession` 调用 `DeskService.EndActiveSession` 结束后台会话，调用期间按钮禁用；无论成败都刷新本机状态，横幅以刷新后的 `hasActiveSession` 为准，不乐观隐藏；成功 `toast.success('已断开 <控制端名称> 的远程控制')`，失败 `toast.error('断开失败：<原因>')` |
-| 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后关闭防窥、`toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
+| 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后 `toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
+| 串流页画质选项的 `selectedDisplayId` 变化 | 被控端拔掉正在串流的显示器并自动切回主屏时，`toast.info('被控端显示器已断开，已切换到 <显示器名>')`，显示器名按 id 在 `host.displays` 中查找，找不到时用显示器编号；以下情况不提示：选项首次加载（变化前后任一为 `DEFAULT_DISPLAY.id`）、变化前后任一为虚拟防窥显示器 `virtual-privacy`、用户经显示器面板切换期间（由 `changeMonitor` 自己提示 `已切换到 <显示器名>，画质选项已更新`）、设备不存在 |
 
 `refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
 
 ### 浏览器开发模式
 `mockDeskDataSource` 的登录在 3 秒后推送 `isLoginFinished`，连接按检查网络、验证身份、配对、启动画面四步推送进度；每种失败原因各有一台设备名以 `失败演示` 开头的模拟设备（设备 ID 为 `mock-fail-<reason>`），轮询刷新后出现在设备列表末尾。
+
+### 画质数据源
+画质可选项、预设、置灰原因与码率提示全部由 Go 的 `streaming.Service` 计算，前端只渲染返回值，不保留任何 TS 版计算，契约见 [streaming.md](streaming.md)。
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 类型 | `types/modules/quality.ts` | 请求、响应与事件载荷（`QualityOptionsReqVO`、`SaveQualitySelectionReqVO`、`SwitchDisplayReqVO`、`DeviceReqVO`、`DefaultPresetReqVO`、`QualityOptionsRespVO` 及子结构、`RelayDowngradedRespVO`、`DirectRestoredRespVO`），字段与 Go 的 JSON 一一对应，分辨率为 `width`、`height` 数值 |
+| 常量 | `constants/modules/quality.ts` | 绑定前缀 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service`、三个事件名、码率偏高与中继文案 |
+| 数据源 | `services/modules/quality.ts` | 用 `Call.ByName` 调用 `GetQualityOptions`、`StopWatchingHostInfo`、`SaveQualitySelection`、`GetDefaultPreset`、`SetDefaultPreset`、`SwitchDisplay`、`RestorePreset`，用 `Events.On` 订阅 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored`；运行时按需加载 |
+| 模拟 | `services/modules/mock.ts` 的 `mockQualityDataSource` | 浏览器预览用，静态返回 PRD 3.6 三组硬件的结果（`render-box` 为 4K 144 Hz 被控端加 1440p 120 Hz 控制端，`office-pc` 为 1440p 60 Hz 加 1080p 60 Hz 控制端且有两块显示器，`meeting-room` 为 1080p 且中继），保存与切换显示器只回填请求值 |
+| 入口 | `services/index.ts` 的 `qualityDataSource` | 按现有 `resolveSource` 模式在每次调用与订阅时选择 Wails 或模拟实现 |
+| 状态 | `store/modules/quality.ts` | `qualityState.devices[设备编号]` 保存最新选项、加载中、错误消息、中继锁定、中继提示与恢复按钮的档位；`qualityState.defaultPreset` 保存默认档位 |
+
+状态动作与规则：
+
+| 动作 | 说明 |
+| --- | --- |
+| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器；请求不再带防窥标记（防窥推迟到后续版本，Go 侧取默认值 false）；失败写入 `errorMessage` 不抛出。有活动会话时 Go 按会话状态的显示器与防窥标记计算，见 [streaming.md](streaming.md) |
+| `saveQualitySelection(deviceId, selection)`、`switchQualityDisplay(deviceId, displayId)` | 调用后用返回的选项替换该设备的选项，失败只记录错误并保留原选项 |
+| `startQualityWatch()` | 订阅三个事件，多个调用方共用一组订阅，全部取消后才真正取消；`quality:options` 替换对应设备的选项，`relay-downgraded` 设置 `isRelayLocked` 与提示、清除恢复按钮并重新读取选项（Go 不会为降档推送 `quality:options`，重新读取后当前档位才变为流畅），`direct-restored` 解除锁定、记录 `restorePreset` 并重新读取选项以清除 `isRelay` |
+| `acquireQualityDevice(deviceId)` | 登记设备的使用方，最后一个使用方释放后调用 `StopWatchingHostInfo` |
+| `restoreQualityPreset(deviceId)` | 成功后清除恢复按钮与中继提示并重读选项，失败保留按钮并记录错误 |
+| `loadDefaultPreset()`、`changeDefaultPreset(preset)` | 默认档位只存档位名（`hd`、`balanced`、`smooth`） |
+
+界面接入：
+- `DeskQualityPicker`（属性 `deviceId`、`compact`）挂载时订阅事件、登记设备并读取选项，卸载时全部释放；按 `presets` 渲染三档加"自定义"，分辨率、帧率、编码、HDR 按 `isDisabled` 置灰并用提示显示 `reason`，码率滑块范围与步长取 `bitrate`，`bitrate.isHigh` 时显示"码率明显高于推荐值，可能超出网络带宽"，`adjustments` 逐条展示；`isRelay` 或收到降档事件时除流畅外的档位、自定义与全部详情选项不可选并显示"已切换到中继，画质降为流畅"；收到恢复直连事件后显示"恢复为 {原档位}"按钮；`isVirtualDisplay` 时目标显示"虚拟显示器（防窥）"并展开说明；任何选择变更调用保存，码率在松开滑块后保存；读取失败显示错误消息与重试按钮。
+- 设备卡片"更多"菜单（仅在线设备）：显示器对话框列出 `host.displays` 的名称、原生分辨率、最高刷新率、HDR 与主屏，选择调用切换显示器，关闭时释放订阅；画质对话框打开 `DeskQualityPicker`。
+- 串流页会话面板：状态栏显示当前档位与选择摘要，画质面板显示当前显示器，显示器面板列出显示器并点击切换，切换失败在面板显示原因，被控端自动切换显示器时提示"被控端显示器已断开，已切换到 <显示器名>"（规则见状态同步表），画质面板嵌入紧凑的 `DeskQualityPicker`。
+- 设置页画质区：默认档位只提供流畅、均衡、高清，显示器标签在多于一块时展开，目标设备下嵌入 `DeskQualityPicker`。
+- `utils/streamQuality.ts` 只保留展示格式化：`formatResolution`、`formatDisplayDetail`、`formatDisplayName`、`formatSelectionSummary`、`buildDisplayOptions`，以及被控端没有返回显示器列表时界面回退使用的 `DEFAULT_DISPLAY`（主屏 `m1`，只用于展示，不参与画质计算）。
+- 串流页与设置页画质区在显示器列表为空时显示 `DEFAULT_DISPLAY`，串流页同步 `prototypeState.qualityMonitorId`；画质事件订阅失败时降级为只读取不接收推送。
 
 ### 串流页剪贴板与文件传输
 需求来源 `docs/prd.md` 3.8。Go 侧见 `clipboard.md`、`file-transfer.md`，方法名与事件载荷见 `desk-service.md`。
@@ -220,11 +256,12 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 浏览器开发模式的模拟：发送路径名为 `项目资料` 的文件夹展开为 3 个文件，含 `mock-too-many` 的路径超过 1000 个而报错，含 `mock-disk-full` 的路径以 `local-N` 批次推送 `rejected`；传输按 8 MB 每秒、250 毫秒一次推进，可取消，会话结束时以 `会话已结束，传输中断` 中断；会话期间每 5 秒推送一次剪贴板同步，每第三次推送超限未同步。
 
 ### 访问边界
-`.import-boundaries` 约束四条规则，由 `make lint` 检查：
+`.import-boundaries` 约束下列规则，由 `make lint` 检查：
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
 - `services/modules/wails` 只能被 `src/services/index.ts` 与 `tests/` 引用
-- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/setup.ts`、`src/services/` 与 `tests/` 引用
-- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails` 与 `tests/` 引用
+- `services/modules/quality` 只能被 `src/services/index.ts` 与 `tests/` 引用
+- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/quality.ts`、`src/store/modules/setup.ts`、`src/store/modules/update.ts`、`src/services/` 与 `tests/` 引用
+- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails`、`services/modules/update`、`services/modules/quality` 与 `tests/` 引用
 
 ## 首次启动引导与账号登录
 ### 功能描述
@@ -345,6 +382,8 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | `make run-desktop` | 构建并启动桌面应用 |
 
 Go 入口用 `go:embed` 内嵌 `frontend/dist`，编译前必须先执行 `npm run build`。
+
+日志位置：桌面应用经 `logging.OpenLogger` 同时写 stderr 与用户日志目录下的轮转文件 `desklink.log`，macOS 为 `~/Library/Logs/DeskLink`，Windows 为 `%LOCALAPPDATA%\DeskLink\logs`，单文件 5 MiB、保留 3 个备份；打开失败时降级为只写 stderr。详见 `docs/modules/core/logging.md`。
 
 ## Moonlight 管理与连接流程
 Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `ConnectionService` 完成连接，详见 `moonlight.md`。界面已经由 DeskService 调用 `connector` 接入（见 `desk-service.md` 的连接时序），无界面的 `desklink-connect` 命令仍可用于真机实测。

@@ -20,11 +20,12 @@
 | LAY-013 | P0 | 数据目录不随安装目录变化 | 安装到 D:\Apps | New(roots, `D:\Apps`) | DataDir 仍为 `C:\ProgramData\DeskLink`，程序路径在 `D:\Apps\DeskLink` | 与预计一致 | Pass | - |
 | LAY-014 | P1 | 宿主系统 roots | t.TempDir() | New(roots, "") | 路径用 filepath.Join 拼接 | 与预计一致 | Pass | - |
 | LAY-015 | P0 | 卸载命令带引号 | - | UninstallString() | `"C:\Program Files\DeskLink\uninstall.exe" --uninstall` | 与预计一致 | Pass | - |
-| LAY-016 | P0 | 服务定义顺序与命令 | - | Services() | 先 desk-link-sunshine（显示名 DeskLink Sunshine，程序 sunshinesvc.exe，参数为 sunshine.conf），后 desk-link（显示名 DeskLink，程序 desk-link.exe，无参数） | 与预计一致 | Pass | - |
+| LAY-016 | P0 | 服务定义顺序与命令 | - | Services() | 先 desk-link-sunshine（显示名 DeskLink Sunshine，程序 sunshine\tools\sunshinesvc.exe，无参数），后 desk-link（显示名 DeskLink，程序 desk-link.exe，无参数） | 与预计一致 | Pass | TestServicesOrderAndCommands |
 | LAY-017 | P0 | 防火墙规则只放行自己的程序 | - | FirewallRules() | `DeskLink Service` 放行 desk-link.exe，`DeskLink Desktop` 放行 desklink.exe，不含 Sunshine 程序 | 与预计一致 | Pass | - |
 | LAY-018 | P0 | 服务名所有权 | - | desk-link、desk-link-sunshine、SunshineService、Tailscale、desk-link-other、Desk-Link、空串 | 前两个 true，其余 false | 与预计一致 | Pass | - |
 | LAY-019 | P0 | 防火墙规则名所有权 | - | DeskLink Service、DeskLink Desktop、DeskLink、desklink service、Sunshine、My DeskLink、空串 | 前三个 true，其余 false | 与预计一致 | Pass | 区分大小写，只认 DeskLink 前缀 |
 | LAY-020 | P0 | 目录所有权 | - | `C:\Program Files\DeskLink`、`D:\Apps\desklink-beta`、`C:\Program Files\Sunshine`、`C:\Program Files\DeskLink\sunshine`、`D:\`、空串、`/` | 前两个 true，其余 false | 与预计一致 | Pass | - |
+| LAY-021 | P0 | 服务启动类型 | - | Services() | desk-link-sunshine 为 ServiceStartManual，desk-link 为 ServiceStartAutomatic | 与预计一致 | Pass | TestServicesStartTypes；LAY-016 的名称、程序与参数断言不变 |
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

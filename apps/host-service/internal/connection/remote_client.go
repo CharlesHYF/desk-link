@@ -6,12 +6,20 @@ package connection
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -22,24 +30,203 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
 
-// remoteIdleConnTimeout 是经 tailnet 复用的空闲连接保留时间。
+// remoteIdleConnTimeout 是复用的空闲连接保留时间。
 const remoteIdleConnTimeout = 90 * time.Second
 
-// newDefaultSessionClient 创建经 peers.Dial 访问 http://<peer>:RemoteAPIPort 的客户端工厂，并返回释放空闲连接的函数。
-func newDefaultSessionClient(peers PeerDirectory) (func(peer netip.Addr) desklinkv1connect.SessionServiceClient, func()) {
+// ErrDirectCertificateUnverified 表示直连对端的证书指纹没有经用户核对，凭据尚未发出。
+var ErrDirectCertificateUnverified = errors.New("尚未核对对方电脑的证书指纹，凭据没有发送")
+
+// ErrDirectCertificateMismatch 表示直连对端出示的证书与用户核对过的指纹不一致，可能被中间人劫持。
+var ErrDirectCertificateMismatch = errors.New("对方出示的证书与已核对的指纹不一致，可能被中间人劫持，凭据没有发送")
+
+// DirectCertificateError 是直连对端证书校验失败的结果，携带对端实际出示的证书指纹供界面核对。
+type DirectCertificateError struct {
+	// Cause 取 ErrDirectCertificateUnverified 或 ErrDirectCertificateMismatch。
+	Cause error
+	// Fingerprint 是对端实际出示证书的 SHA-256 指纹，大写十六进制。
+	Fingerprint string
+}
+
+// Error 返回失败文案。
+func (certificateError *DirectCertificateError) Error() string {
+	return certificateError.Cause.Error()
+}
+
+// Unwrap 返回失败类别，供 errors.Is 判断。
+func (certificateError *DirectCertificateError) Unwrap() error {
+	return certificateError.Cause
+}
+
+// normalizeFingerprint 去掉分隔符与空白并转为大写，便于比较用户核对过的指纹。
+func normalizeFingerprint(fingerprint string) string {
+	var builder strings.Builder
+
+	for _, character := range fingerprint {
+		if character == ':' || character == '-' || unicode.IsSpace(character) {
+			continue
+		}
+
+		builder.WriteRune(unicode.ToUpper(character))
+	}
+
+	return builder.String()
+}
+
+// isValidFingerprint 判断规范化后的指纹是否为 SHA-256 的 64 位十六进制。
+func isValidFingerprint(normalized string) bool {
+	if len(normalized) != sha256.Size*2 {
+		return false
+	}
+
+	_, err := hex.DecodeString(normalized)
+
+	return err == nil
+}
+
+// newDirectHTTPClient 创建直连对端的 HTTPS 客户端，对端自签名证书不走系统信任链，只接受指纹等于 expectedFingerprint 的证书。
+// expectedFingerprint 为空时握手一律失败并返回对端指纹，保证凭据在用户核对前不会发出。
+func newDirectHTTPClient(directDialer *net.Dialer, expectedFingerprint string) (*http.Client, *http.Transport) {
 	transport := &http.Transport{
+		DialContext: directDialer.DialContext,
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS13,
+			// 被控端使用自签名证书，信任关系由 VerifyPeerCertificate 的指纹比对承担。
+			InsecureSkipVerify: true,
+			VerifyPeerCertificate: func(rawCertificates [][]byte, _ [][]*x509.Certificate) error {
+				return verifyPeerFingerprint(rawCertificates, expectedFingerprint)
+			},
+		},
+		ForceAttemptHTTP2: true,
+		IdleConnTimeout:   remoteIdleConnTimeout,
+	}
+
+	return &http.Client{Transport: transport}, transport
+}
+
+// verifyPeerFingerprint 比对对端证书指纹与用户核对过的指纹，不一致或尚未核对时返回带实际指纹的 DirectCertificateError。
+func verifyPeerFingerprint(rawCertificates [][]byte, expectedFingerprint string) error {
+	if len(rawCertificates) == 0 {
+		return &DirectCertificateError{Cause: ErrDirectCertificateUnverified}
+	}
+
+	sum := sha256.Sum256(rawCertificates[0])
+	actualFingerprint := strings.ToUpper(hex.EncodeToString(sum[:]))
+
+	if expectedFingerprint == "" {
+		return &DirectCertificateError{Cause: ErrDirectCertificateUnverified, Fingerprint: actualFingerprint}
+	}
+
+	if subtle.ConstantTimeCompare([]byte(expectedFingerprint), []byte(actualFingerprint)) != 1 {
+		return &DirectCertificateError{Cause: ErrDirectCertificateMismatch, Fingerprint: actualFingerprint}
+	}
+
+	return nil
+}
+
+// directClientKey 标识一个直连客户端，指纹不同的客户端互不复用连接。
+type directClientKey struct {
+	peer        netip.Addr
+	fingerprint string
+}
+
+// directClientEntry 是缓存的直连 HTTP 客户端及其传输层。
+type directClientEntry struct {
+	httpClient *http.Client
+	transport  *http.Transport
+}
+
+// newDefaultSessionClient 创建访问对端 SessionService 的客户端工厂，并返回释放空闲连接的函数。
+func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient, func()) {
+	newSessionClient, _, closeIdle := newDefaultRemoteClients(peers, remotePort)
+
+	return newSessionClient, closeIdle
+}
+
+// newDefaultRemoteClients 创建会话与设备信息客户端工厂，两者共用同一个 tailnet 传输层，并返回释放空闲连接的函数。
+// tailnet 地址经 peers.Dial 走明文 HTTP（链路已由 WireGuard 加密），会话客户端对其余地址走 HTTPS 且只信任指纹等于 fingerprint 的证书，设备信息客户端只走 tailnet。
+func newDefaultRemoteClients(peers PeerDirectory, remotePort int) (func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient, func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient, func()) {
+	directDialer := &net.Dialer{}
+	tailnetTransport := &http.Transport{
 		DialContext: func(ctx context.Context, network string, address string) (net.Conn, error) {
 			return peers.Dial(ctx, network, address)
 		},
 		IdleConnTimeout: remoteIdleConnTimeout,
 	}
-	httpClient := &http.Client{Transport: transport}
+	tailnetClient := &http.Client{Transport: tailnetTransport}
 
-	newClient := func(peer netip.Addr) desklinkv1connect.SessionServiceClient {
-		return desklinkv1connect.NewSessionServiceClient(httpClient, getRemoteBaseURL(peer))
+	var mutex sync.Mutex
+
+	directClients := make(map[directClientKey]directClientEntry)
+	remotePortText := strconv.Itoa(remotePort)
+
+	newClient := func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient {
+		address := net.JoinHostPort(peer.String(), remotePortText)
+
+		if isTailnetAddress(address) {
+			return desklinkv1connect.NewSessionServiceClient(tailnetClient, "http://"+address)
+		}
+
+		key := directClientKey{peer: peer, fingerprint: normalizeFingerprint(fingerprint)}
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		entry, hasEntry := directClients[key]
+
+		if !hasEntry {
+			httpClient, transport := newDirectHTTPClient(directDialer, key.fingerprint)
+			entry = directClientEntry{httpClient: httpClient, transport: transport}
+			directClients[key] = entry
+		}
+
+		return desklinkv1connect.NewSessionServiceClient(entry.httpClient, "https://"+address)
 	}
 
-	return newClient, transport.CloseIdleConnections
+	newHostInfoClient := func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient {
+		return desklinkv1connect.NewHostInfoServiceClient(tailnetClient, "http://"+net.JoinHostPort(peer.String(), remotePortText))
+	}
+
+	closeIdle := func() {
+		tailnetTransport.CloseIdleConnections()
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		for _, entry := range directClients {
+			entry.transport.CloseIdleConnections()
+		}
+	}
+
+	return newClient, newHostInfoClient, closeIdle
+}
+
+// tailnetPrefixes 是 Tailscale 分配给设备的 IPv4 与 IPv6 地址段，落在其中的地址必须经 tailnet 拨号。
+var tailnetPrefixes = []netip.Prefix{
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("fd7a:115c:a1e0::/48"),
+}
+
+// isTailnetAddress 判断 host:port 的主机部分是否为 tailnet 地址，无法解析时按 tailnet 地址处理以保持原有拨号方式。
+func isTailnetAddress(address string) bool {
+	host, _, err := net.SplitHostPort(address)
+
+	if err != nil {
+		return true
+	}
+
+	parsed, err := netip.ParseAddr(host)
+
+	if err != nil {
+		return true
+	}
+
+	for _, prefix := range tailnetPrefixes {
+		if prefix.Contains(parsed.Unmap()) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // setSessionToken 把会话令牌写入请求头。
@@ -147,4 +334,26 @@ func (service *Service) NewClipboardClient(peer netip.Addr) desklinkv1connect.Cl
 // NewFileClient 按对端地址创建 FileService 客户端，供文件转发连接被控端。
 func (service *Service) NewFileClient(peer netip.Addr) desklinkv1connect.FileServiceClient {
 	return service.newFileClient(peer)
+}
+
+// mapCodeSessionError 把用连接码直连时 RequestSession 的失败映射为带原因的 connect 错误，凭据类失败保留被控端文案。
+func mapCodeSessionError(err error) error {
+	var remoteError *connect.Error
+
+	if !errors.As(err, &remoteError) {
+		return newConnectFailureError(connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "", err)
+	}
+
+	switch remoteError.Code() {
+	case connect.CodeFailedPrecondition:
+		return newConnectFailureError(connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED, "", err)
+	case connect.CodeAborted:
+		return newConnectFailureError(connect.CodeAborted, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_BUSY, getBusyClientName(remoteError), err)
+	case connect.CodeUnauthenticated, connect.CodeResourceExhausted, connect.CodePermissionDenied, connect.CodeDeadlineExceeded:
+		return newConnectFailureError(remoteError.Code(), desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED, "", errors.New(remoteError.Message()))
+	case connect.CodeUnavailable:
+		return newConnectFailureError(connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "", err)
+	default:
+		return connect.NewError(connect.CodeInternal, err)
+	}
 }
