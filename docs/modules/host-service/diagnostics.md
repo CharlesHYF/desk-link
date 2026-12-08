@@ -58,7 +58,7 @@ LocalService.ExportDiagnostics
 ## 接线
 - `daemon/apiservers.go` 的 `newDiagnosticsCollector` 创建 Collector 并经 `localservice.WithDiagnostics` 注入；日志目录为 `ConnectionStatePath` 所在目录下的 `logs`（`daemon.LogDirName`），与 `cmd/desk-link` 写日志的 `<数据目录>/logs` 是同一个目录；没有配置设备记录文件时不含服务日志。
 - `cmd/desk-link/main.go` 运行后台服务时日志同时写 stderr 与 `<数据目录>/logs/desk-link-YYYY-MM-DD.log`，日志文件无法打开时只写 stderr。deploy 等一次性子命令不写日志文件。
-- Sunshine 版本目前没有来源，`sunshine_version` 为空串。
+- `sunshine_version` 经运行中 Sunshine 的 `/serverinfo` 读取 `appversion`，超时 2 秒；Sunshine 没有运行时为空串且不记录错误，读取失败时为空串并在 `errors` 记录原因。
 
 ## 异常
 | 场景 | 行为 |

@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -30,6 +31,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -687,4 +689,101 @@ func TestStreamPortsSourceTreatsInstanceWithoutReportAsNotReused(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.False(t, info.IsReusedPrevious)
+}
+
+// fakeServerInfoAPI 是能读取 serverinfo 的假 Sunshine 客户端。
+type fakeServerInfoAPI struct {
+	*fakeSunshineAPI
+
+	info sunshine.ServerInfo
+	err  error
+}
+
+func (api *fakeServerInfoAPI) GetServerInfo(_ context.Context) (sunshine.ServerInfo, error) {
+	return api.info, api.err
+}
+
+// fakeServerInfoInstance 返回能读取 serverinfo 的假客户端。
+type fakeServerInfoInstance struct {
+	*fakeSunshineInstance
+
+	client SunshineAPI
+}
+
+func (instance *fakeServerInfoInstance) NewClient() (SunshineAPI, error) {
+	return instance.client, nil
+}
+
+func TestNewSunshineVersionReaderReadsServerInfoVersion(t *testing.T) {
+	testCases := []struct {
+		name            string
+		client          SunshineAPI
+		hasInstance     bool
+		expectedVersion string
+		expectedError   string
+	}{
+		{name: "Sunshine 没有运行", hasInstance: false},
+		{name: "读取到版本", hasInstance: true, client: &fakeServerInfoAPI{fakeSunshineAPI: &fakeSunshineAPI{}, info: sunshine.ServerInfo{AppVersion: "2026.914.0"}}, expectedVersion: "2026.914.0"},
+		{name: "serverinfo 请求失败", hasInstance: true, client: &fakeServerInfoAPI{fakeSunshineAPI: &fakeSunshineAPI{}, err: errors.New("连接被拒绝")}, expectedError: "读取 serverinfo 失败"},
+		{name: "客户端不支持 serverinfo", hasInstance: true, client: &fakeSunshineAPI{}, expectedError: errServerInfoUnsupported.Error()},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			stream := &hostStream{}
+
+			if testCase.hasInstance {
+				stream.instance = &fakeServerInfoInstance{fakeSunshineInstance: &fakeSunshineInstance{}, client: testCase.client}
+			}
+
+			version, err := newSunshineVersionReader(stream)(context.Background())
+
+			if testCase.expectedError != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), testCase.expectedError)
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expectedVersion, version)
+		})
+	}
+}
+
+func TestNewDiagnosticsCollectorFillsSunshineVersion(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	stream := &hostStream{}
+	stream.instance = &fakeServerInfoInstance{
+		fakeSunshineInstance: &fakeSunshineInstance{},
+		client:               &fakeServerInfoAPI{fakeSunshineAPI: &fakeSunshineAPI{}, info: sunshine.ServerInfo{AppVersion: "2026.914.0"}},
+	}
+	store, err := records.New(records.Options{})
+	require.NoError(t, err)
+
+	archive, _, err := newDiagnosticsCollector(node, nil, store, stream, options).Export(context.Background())
+
+	require.NoError(t, err)
+
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	require.NoError(t, err)
+
+	for _, file := range reader.File {
+		if file.Name != "manifest.json" {
+			continue
+		}
+
+		opened, openErr := file.Open()
+		require.NoError(t, openErr)
+
+		content, readErr := io.ReadAll(opened)
+		require.NoError(t, readErr)
+		require.NoError(t, opened.Close())
+		assert.Contains(t, string(content), `"sunshine_version": "2026.914.0"`)
+
+		return
+	}
+
+	t.Fatal("压缩包缺少 manifest.json")
 }

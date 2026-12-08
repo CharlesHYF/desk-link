@@ -36,6 +36,9 @@ const expiryCheckInterval = 5 * time.Second
 // connectionCloseTimeout 是退出时通知被控端结束会话并关闭回环转发的上限。
 const connectionCloseTimeout = 5 * time.Second
 
+// sunshineVersionTimeout 是导出诊断信息时读取 Sunshine 版本的超时。
+const sunshineVersionTimeout = 2 * time.Second
+
 // ServiceNode 是提供 ConnectRPC 接口所需的完整节点能力，由 tailnet.Node 实现。
 type ServiceNode interface {
 	TailnetNode
@@ -227,6 +230,7 @@ func newDiagnosticsCollector(node ServiceNode, links localservice.PeerLinkSource
 		Node:              node,
 		Ports:             &streamPortsSource{stream: stream},
 		Records:           store,
+		SunshineVersion:   newSunshineVersionReader(stream),
 	}
 
 	if links != nil {
@@ -234,6 +238,38 @@ func newDiagnosticsCollector(node ServiceNode, links localservice.PeerLinkSource
 	}
 
 	return diagnostics.NewCollector(collectorOptions)
+}
+
+// newSunshineVersionReader 创建读取运行中 Sunshine 版本的函数，Sunshine 没有运行时返回空串且不报错。
+func newSunshineVersionReader(stream *hostStream) func(ctx context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		client, err := stream.newSunshineClient()
+
+		if errors.Is(err, errSunshineNotRunning) {
+			return "", nil
+		}
+
+		if err != nil {
+			return "", fmt.Errorf("获取 Sunshine 客户端失败: %w", err)
+		}
+
+		reader, isReader := client.(hostinfo.ServerInfoReader)
+
+		if !isReader {
+			return "", errServerInfoUnsupported
+		}
+
+		requestCtx, cancel := context.WithTimeout(ctx, sunshineVersionTimeout)
+		defer cancel()
+
+		info, err := reader.GetServerInfo(requestCtx)
+
+		if err != nil {
+			return "", fmt.Errorf("读取 serverinfo 失败: %w", err)
+		}
+
+		return info.AppVersion, nil
+	}
 }
 
 // streamPortsSource 把被控端串流当前使用的端口组提供给诊断信息导出器。

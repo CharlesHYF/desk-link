@@ -18,3 +18,5 @@
 | DG-014 | P0 | ports.json 的 is_reused_previous 取自实例的沿用上次记录 | 实例报告沿用、回退、基准恰为 41989 但未沿用、Sunshine 未运行、实例不支持报告 | GetPortsInfo | 仅沿用且已运行时为 true | 与预计一致 | Pass | TestStreamPortsSourceUsesInstanceLastBaseReport、TestStreamPortsSourceTreatsInstanceWithoutReportAsNotReused |
 | DG-012 | P0 | 接入后 LocalService.ExportDiagnostics 返回压缩包 | 起服务，日志目录含一份 .log | ExportDiagnostics | archive 非空且是合法 zip，文件名符合格式，含 manifest、tailnet 与日志条目 | 与预计一致 | Pass | TestRunExportDiagnosticsReturnsRedactedArchive |
 | DG-013 | P0 | 验收 27：截断点落在凭据或 IP 中间不泄露片段 | 日志含 code=654321 与 100.64.1.23，截断大小从 1 遍历到全长 | readFileTail 后 RedactText | 内容不含 654321、4.1.23、1.23 | 与预计一致 | Pass | TestReadFileTailCutInsideSecretsNeverLeaksFragments |
+| DG-015 | P0 | sunshine_version 取自运行中 Sunshine 的 serverinfo | 未运行、返回 appversion、请求失败、客户端不支持 serverinfo | newSunshineVersionReader | 未运行返回空串无错误；读到版本原样返回；失败与不支持返回错误 | 与预计一致 | Pass | TestNewSunshineVersionReaderReadsServerInfoVersion |
+| DG-016 | P0 | 接线后 manifest.json 含 Sunshine 版本 | 串流实例返回 appversion 2026.914.0 | newDiagnosticsCollector 后 Export | manifest.json 的 sunshine_version 为 2026.914.0 | 与预计一致 | Pass | TestNewDiagnosticsCollectorFillsSunshineVersion |
