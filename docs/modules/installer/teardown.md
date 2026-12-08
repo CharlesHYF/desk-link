@@ -86,6 +86,8 @@ apps/installer/internal/teardown/
 
 桌面应用登录项：桌面应用启动时在当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `DeskLink` 值，卸载时 `DeleteUserRunValue("DeskLink")` 同时删除当前进程 HKCU 下的该值，以及 `HKEY_USERS` 下全部已加载用户配置单元（`HKU\<SID>\Software\Microsoft\Windows\CurrentVersion\Run`，只取本地、域与微软账户用户的 SID，排除 `_Classes`）中的该值，覆盖提权账户与登录用户不同的情况。值或键不存在视为成功。已知限制：不加载未登录用户的配置单元，这些账户下的残留值需要用户登录后手动删除，值指向已删除的 exe 时登录只会提示找不到文件。
 
+winsys 的 `RegistryController.DeleteUserRunValue(name string) error` 删除当前进程 HKCU 与 `HKEY_USERS` 下每个已加载用户配置单元的 Run 值，键或值不存在返回 nil，单个配置单元失败时继续处理其余并用 `errors.Join` 汇总；`winsysfake` 用 `SeedUserRunValue` 与 `UserRunValue` 预置和读取各配置单元的值。
+
 步骤状态：没有残留为 `done`，有残留为 `failed`，ctx 取消后未执行的步骤为 `skipped`，消息为"卸载已取消，该步骤没有执行"。
 
 ## 占用文件处理

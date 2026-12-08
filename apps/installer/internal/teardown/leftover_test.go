@@ -1,6 +1,6 @@
 // 卸载引擎遇到服务删除失败、文件占用与取消时继续执行并生成残留报告的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-04
 
 package teardown
 
@@ -333,28 +333,4 @@ func TestRunKeepDataWithUserAppDataListFailureDoesNotAskToDeleteData(t *testing.
 
 	states, _ := finalStates(*events)
 	assert.Equal(t, progress.StateSkipped, states[progress.StepRemoveData])
-}
-
-func TestRunSucceedsWhenDesktopRunValueDoesNotExist(t *testing.T) {
-	env := newFixture(t)
-	require.NoError(t, env.fake.System().Registry.DeleteUserRunValue(desktopRunValueName))
-
-	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
-	require.NoError(t, err)
-
-	assert.Empty(t, report.Leftovers)
-}
-
-func TestRunReportsDesktopRunValueLeftoverWhenDeleteFails(t *testing.T) {
-	env := newFixture(t)
-	env.fake.SetError(winsysfake.MethodRegistryDeleteRun, "", errors.New("注册表拒绝访问"))
-
-	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
-	require.NoError(t, err)
-
-	leftover := findLeftover(t, report.Leftovers, "登录项 DeskLink")
-	assert.Contains(t, leftover.ManualAction, winsys.UserRunRegistryPath)
-
-	_, hasEntry := env.fake.UninstallEntry(layout.UninstallKeyName)
-	assert.False(t, hasEntry)
 }

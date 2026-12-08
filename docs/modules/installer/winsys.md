@@ -126,9 +126,6 @@ Add 同名规则存在时先删除再添加，成功返回 nil；ListNames 返�
 | WriteUninstallEntry | `WriteUninstallEntry(entry UninstallEntry) error` |
 | ReadUninstallEntry | `ReadUninstallEntry(keyName string) (UninstallEntry, bool, error)` |
 | DeleteUninstallEntry | `DeleteUninstallEntry(keyName string) error` |
-| DeleteUserRunValue | `DeleteUserRunValue(name string) error` |
-
-DeleteUserRunValue 删除当前进程 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 与 `HKEY_USERS` 下每个已加载本地、域或微软账户用户配置单元（`<SID>`，不含 `_Classes`）同一路径下名为 name 的值；键或值不存在返回 nil，单个配置单元失败时继续处理其余并用 `errors.Join` 汇总，不加载未登录用户的配置单元。`winsysfake` 用 `SeedUserRunValue` 与 `UserRunValue` 预置和读取各配置单元的值。
 
 ### 入参要求
 | 字段 | 注册表值 | 类型 | 说明 |

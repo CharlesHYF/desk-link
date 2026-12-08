@@ -384,3 +384,27 @@ func TestCheckActiveSession(t *testing.T) {
 		})
 	}
 }
+
+func TestRunSucceedsWhenDesktopRunValueDoesNotExist(t *testing.T) {
+	env := newFixture(t)
+	require.NoError(t, env.fake.System().Registry.DeleteUserRunValue(desktopRunValueName))
+
+	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	assert.Empty(t, report.Leftovers)
+}
+
+func TestRunReportsDesktopRunValueLeftoverWhenDeleteFails(t *testing.T) {
+	env := newFixture(t)
+	env.fake.SetError(winsysfake.MethodRegistryDeleteRun, "", errors.New("注册表拒绝访问"))
+
+	report, err := Run(context.Background(), env.options(false), env.dependencies(), nil)
+	require.NoError(t, err)
+
+	leftover := findLeftover(t, report.Leftovers, "登录项 DeskLink")
+	assert.Contains(t, leftover.ManualAction, winsys.UserRunRegistryPath)
+
+	_, hasEntry := env.fake.UninstallEntry(layout.UninstallKeyName)
+	assert.False(t, hasEntry)
+}
