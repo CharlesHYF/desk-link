@@ -1,0 +1,132 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "5a99656cd567a07b4e87e1264d58f95b1f73f960",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:facfd01d-f4aa-4010-96b3-24d7d28ba9de",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T1:5a99656cd567",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "a7503bd4041577b928f9c5de89e64b7c76dee291b5d7951c5ea3a57e1e4bacdc",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-296438998/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..5a99656cd567a07b4e87e1264d58f95b1f73f960; git log -1 --format='%an %ae%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d3121cb686b92d2041923b9b7d3f6cd2afb4a282f89450b42f56b803faea732f",
+   "output_tail": "\n修复：工作目录改为 filepath.Dir(BinaryPath)，macOS .app 的 ../Resources/assets\n与 Windows 的 assets 都以它为基准；--creds 执行后核验 credentials_file 存在且\n非空，否则返回 ErrCredentialsFailed，输出中的密码替换为 ***。\n\n测试：替身按工作目录查找 assets/apps.json，新增 creds-silent 模式，测试使用\n带 assets 的替身副本；回归说明见 test_cases/core/regression/sunshine_creds_workdir.md。\n"
+  },
+  {
+   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..5a99656cd567a07b4e87e1264d58f95b1f73f960",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e1cf0003738baccdd990bf3d5882b3fa49a94bf81ae2448c347d852d42fdbf6c",
+   "output_tail": "+| R2 | 同目录没有 assets | 替身可执行文件目录下没有 assets，替身输出 `Failed to apply config` 且退出码为 0 | 返回 ErrCredentialsFailed，错误信息含替身输出，不含密码，凭据文件不存在 | TestWriteCredentialsFailsWhenAssetsMissingNextToBinary |\n+| R3 | 退出码 0 但没有写凭据文件 | 替身退出码 0 且不写文件 | 返回 ErrCredentialsFailed，错误信息含 `凭据文件未生成`，不含密码 | TestWriteCredentialsFailsWhenCredentialsFileNotWritten |\n+| R4 | 凭据文件为空 | 凭据文件存在但大小为 0 | verifyCredentialsFile 返回 ErrCredentialsFailed | TestWriteCredentialsFailsWhenCredentialsFileEmpty |\n+| R5 | 子进程工作目录 | 子进程模式调用 Start | `--creds` 与正式启动两次调用的工作目录都等于可执行文件目录 | TestStartSpawnsInBinaryDirectory |\n+| R6 | 退出码非 0 分支不变 | 替身 `--creds` 返回 1 | 返回 ErrCredentialsFailed，错误信息不含密码 | TestStartFailsWhenCredentialsCommandFails |\n+\n+## 预期\n+`go test ./packages/core/sunshine/...` 在 macOS 与 Windows runner 均通过；R1 至 R5 在修复前失败（凭据文件不存在或错误为 nil），修复后通过。"
+  },
+  {
+   "cmd": "S=/Library/CodeProject/desk-link-sunshine; sed -n 1858,1870p $S/src/config.cpp; echo ---; sed -n 50,56p $S/cmake/compile_definitions/common.cmake; sed -n 200,206p $S/cmake/compile_definitions/common.cmake; echo ---; sed -n 1,12p $S/cmake/compile_definitions/macos.cmake; echo ---; sed -n 1,12p $S/cmake/compile_definitions/unix.cmake; echo; grep -n ASSETS $S/cmake/compile_definitions/windows.cmake; sed -n 44,49p $S/cmake/packaging/windows.cmake",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test -count=1 ./packages/core/sunshine/... 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "58103f9e721d23c5c33ef26111cd848a37dd4389f178867509410c112863382d",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t37.920s"
+  },
+  {
+   "cmd": "mkdir -p /tmp/t1verify_pre2 && git archive HEAD | tar -x -C /tmp/t1verify_pre2 && git show 2b213620e1bb7f278db3b00848df23ba1167e53d:packages/core/sunshine/manager.go > /tmp/t1verify_pre2/packages/core/sunshine/manager.go && echo ok",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/t1verify_pre2/packages/core/sunshine && go test -count=1 -run 'TestWriteCredentials|TestStartSpawnsInBinaryDirectory' . 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/t1verify_pre2/packages/core/sunshine && python3 - <<'EOF'\nimport re\np='manager_test.go'\ns=open(p).read()\nstart=s.index('func TestWriteCredentialsFailsWhenCredentialsFileEmpty')\nend=s.index('func TestStartSpawnsInBinaryDirectory')\ns=s[:start]+s[end:]\nopen(p,'w').write(s)\nEOF\ngo test -count=1 -run 'TestWriteCredentials|TestStartSpawnsInBinaryDirectory' . 2>&1 | grep -E '^(--- |FAIL|ok)|Error:|manager_test' | head -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "mkdir -p /tmp/t1verify_head && git archive HEAD | tar -x -C /tmp/t1verify_head && cat > /tmp/t1verify_head/packages/core/sunshine/probe_verify_test.go <<'EOF'\n// 探测：凭据文件预先存在时 creds-silent 是否仍被视为成功\n// 创建日期：2026-12-08\n// 修改日期：2026-12-08\n\npackage sunshine\n\nimport (\n\t\"context\"\n\t\"os\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestProbeStaleStateFileMasksSilentFailure(t *testing.T) {\n\tmanager, instance := prepareCredentialsManager(t, \"creds-silent\", fakeBinaryPath)\n\tif err := os.WriteFile(manager.Layout().StateFile(), []byte(\"{\\\"root\\\":{\\\"uniqueid\\\":\\\"x\\\"}}\"), 0o600); err != nil {\n\t\tt.Fatal(err)\n\t}\n\terr := manager.writeCredentials(context.Background(), instance)\n\tt.Logf(\"stale state file, creds-silent -> err=%v\", err)\n}\n\nfunc TestProbePasswordMaskedInNonZeroExit(t *testing.T) {\n\tmanager, instance := prepareCredentialsManager(t, \"creds-fail\", fakeBinaryPath)\n\terr := manager.writeCredentials(context.Background(), instance)\n\tif err == nil || strings.Contains(err.Error(), instance.Password) {\n\t\tt.Fatalf(\"unexpected: %v\", err)\n\t}\n\tt.Logf(\"creds-fail -> %v\", err)\n}\nEOF\ncd /tmp/t1verify_head/packages/core/sunshine && go test -count=1 -v -run 'TestProbe' . 2>&1 | grep -E 'probe_verify|---|ok|FAIL' | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local > /tmp/t1verify_ci.log 2>&1; echo exit=$?; tail -25 /tmp/t1verify_ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a1c996d57f2e2cff5a80fd320c8da4f70368c562bc9bacee6745f788d7d667fb",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-351307072/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\n=== Windows 交叉编译 ===\n=== Windows go vet ./apps/desktop ===\n=== Windows go vet ./apps/host-service ===\n=== Windows go vet ./apps/installer ===\n=== Windows go vet ./packages/core ===\n=== Windows go vet ./packages/proto ===\n[OK] 本地 CI 全部通过，可以推送。"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/scripts/syncFrontendDeps.test.ts 2>&1 | tail -6",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/devtest-fixes/_review-T1-verify-1-5a99656c && make ci-local > /tmp/t1verify_ci2.log 2>&1; echo exit=$?; grep -nE '\\[OK\\]|\\[NG\\]|^ok|^FAIL|^--- FAIL' /tmp/t1verify_ci2.log | head -40; tail -5 /tmp/t1verify_ci2.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go vet ./... && go test -count=1 ./... -cover 2>&1 | tail -15 && (command -v golangci-lint >/dev/null && golangci-lint run ./... ; echo lint_exit=$?)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/devtest-fixes/_review-T1-verify-1-5a99656c/packages/core && GOOS=windows GOARCH=arm64 go vet ./sunshine/ && GOOS=windows GOARCH=arm64 go test -c -o /tmp/t1verify_sunshine_win.test.exe ./sunshine/ && echo win_build_ok",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 431,
+   "description": "verifyCredentialsFile 只检查 StateFile 存在且非空。config.go:68-69 里 file_state 和 credentials_file 指向同一个文件，第一次启动后这个文件就一直存在（里面有 uniqueid、配对信息）。所以从第二次 Start 起，--creds 即使退出码为 0 却什么都没写，核验也照样通过。这个实现符合子任务说明的字面要求（存在且非空），但对已部署机器基本没有防护作用。建议在执行 --creds 前记下 StateFile 的修改时间并在执行后对比，或者解析 JSON 核验 username 字段与 instance.Username 一致。",
+   "evidence": "探测测试 TestProbeStaleStateFileMasksSilentFailure（放在 /tmp/t1verify_head 副本中运行）：预先写入非空 StateFile，再用 creds-silent 模式，输出 'stale state file, creds-silent -> err=<nil>'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager_test.go",
+   "line": 293,
+   "description": "TestWriteCredentialsFailsWhenCredentialsFileEmpty 直接调用 verifyCredentialsFile(\"\")，传入的输出是空串，所以 assert.NotContains(err.Error(), instance.Password) 恒为真，没有检验任何东西；它也没覆盖 writeCredentials 在文件为空时的完整路径。",
+   "evidence": "代码阅读：manager_test.go:290-296 调用 manager.verifyCredentialsFile(\"\")"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/scripts/syncFrontendDeps.test.ts",
+   "line": 117,
+   "description": "make ci-local 两次都失败在这个前端测试的 5000ms 超时上（两次是不同子用例），与本次 Go 改动无关：本次 diff 没碰前端，单独运行这个文件 7 个用例全部通过，运行期间本机 load average 在 38-50 之间。因为前端阶段先失败，test.sh 没继续跑 Go 部分，所以我手动补跑了 packages/core 的 go vet、go test 和 golangci-lint，全部通过。'make verify 全绿' 这条验收点在本机这次运行中未能复现为通过，需要在负载正常的机器或 CI 上重跑确认。",
+   "evidence": "make ci-local 输出：'FAIL tests/scripts/syncFrontendDeps.test.ts > ... Test timed out in 5000ms'，'[OK] 规范校验通过。'，'[NG] 测试 未通过'；单独运行 npx vitest run tests/scripts/syncFrontendDeps.test.ts 输出 '7 passed'；uptime 显示 load averages: 38.95 49.48 45.35"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/sunshine_creds_workdir.md",
+   "line": 19,
+   "description": "验收点要求 PR 描述附修复前后两次 go test 输出，但待验证的提交没有对应 PR，无法核对。我自己复现过：用修复前的 manager.go 运行，R1、R2、R3、R5 失败；R4 依赖新增的 verifyCredentialsFile，修复前编译不过。用修复后的代码运行全部通过。",
+   "evidence": "在 /tmp/t1verify_pre2（修复前 manager.go + 新测试，并删掉 R4）运行，输出 '--- FAIL: TestWriteCredentialsRunsInBinaryDirectory'、'--- FAIL: TestWriteCredentialsFailsWhenAssetsMissingNextToBinary ... got nil'、'--- FAIL: TestWriteCredentialsFailsWhenCredentialsFileNotWritten ... got nil'、'--- FAIL: TestStartSpawnsInBinaryDirectory'；在 HEAD 上运行 go test ./packages/core/sunshine/... 输出 ok"
+  }
+ ],
+ "created_at": "2026-12-08T03:14:16Z"
+}
