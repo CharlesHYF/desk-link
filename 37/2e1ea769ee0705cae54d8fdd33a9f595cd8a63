@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "372e1ea769ee0705cae54d8fdd33a9f595cd8a63",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:b6b00ea2-fc40-4a9d-b9e9-e5e208bbc8d4",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:372e1ea769ee",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "083bf5b6057ede83f55cf16f2622c3d98ccd10ca9469bfd26c70ceedb31aa492",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2968984491/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..372e1ea769ee0705cae54d8fdd33a9f595cd8a63",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "48ef631fe84d2bbed57a3f6ea106d30a9b562dad1397568a14ee33244394d69b",
+   "output_tail": " apps/desktop/internal/deskservice/connect.go       |   2 +-\n apps/desktop/internal/deskservice/connect_test.go  |  52 ++++++++\n apps/host-service/internal/connection/direct.go    |  16 ++-\n .../internal/connection/direct_test.go             | 132 ++++++++++++++++++++-\n docs/modules/desktop/quality.md                    |   2 +\n docs/modules/host-service/connection.md            |  21 +++-\n docs/modules/proto/connection-api.md               |   3 +-\n 9 files changed, 274 insertions(+), 17 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5afebf53d4e69284eb8654d8f985354db19d5cb4ee78d149b617299a98544312",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2338946610/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "16559595ad7a8f5420d54a8f459ccd68cd202f8870e60a2447aef9564e1ee3ce",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1822395666/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "uvx pytest -q -s verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 308,
+   "description": "验收点要求 test_cases/host-service/regression/ 下有对应用例说明，AGENTS.md 第 8 节的 Bug 修复闸门也要求用例说明写进 test_cases/<应用名>/regression/。本提交没有在该目录新增或修改任何文件，回归用例表 RG-CDQ-001~010 被写进了模块文档 docs/modules/host-service/connection.md 的\"连接码直连回归用例\"小节。",
+   "evidence": "git diff --stat 906720c..372e1ea 只列出 9 个文件，全部不在 test_cases/ 下；ls test_cases/host-service/regression/ 只有 lan_api_tls_test_cases.md、connect_code_page_prototype_test_cases.md、lan_forwarding_policy_test_cases.md 等旧文件，没有连接码直连画质与显示器相关用例"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/connection.md",
+   "line": 316,
+   "description": "回归用例 RG-CDQ-004 写明等待上限耗尽后\"返回 Unavailable\"，但实际返回的是 DeadlineExceeded，附带的失败原因是 CREDENTIAL_REJECTED。对应测试 TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch 只断言 require.Error，没有检查错误码和失败原因，所以发现不了文档与实现不一致。另外，确认已通过、超时发生在显示器切换阶段时，界面会提示凭据或确认超时，用户可能被误导（mapCodeSessionError 的映射在本次改动之前就已存在）。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_timeout_error_code_matches_regression_doc 失败，输出 PROBE code=deadline_exceeded reason=CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 363,
+   "description": "TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch 在假被控端的 handler 里调用 require.True。handler 运行在 httptest 服务的 goroutine 中，不是测试 goroutine，在这里调用 t.FailNow 不符合 testing 包的约束：断言失败时不会正确终止测试。应改为在 handler 里记录结果，回到测试 goroutine 再断言。",
+   "evidence": "direct_test.go:359-367 的 setRequestFunc 回调中写有 require.True(t, hasDeadline)"
+  }
+ ],
+ "created_at": "2026-12-08T00:00:07Z"
+}
