@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "47beb89cccc158afb99ffc302691ee38adf54748",
+ "base_sha": "8608d64b02b758c2a52504837dba43d2d1b870e4",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:2c9075f3-ffa6-4e33-96ed-f99476ea727e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:R1-1:47beb89cccc1",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "6a45b166b40337d18d594e91f4a4dc4ce7083c8479e45fd0fd46ecafba08a0ce",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1243075570/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 8608d64b02b758c2a52504837dba43d2d1b870e4..47beb89cccc158afb99ffc302691ee38adf54748",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1c5e431661848a3bcca6eb9d94bf7a63706da44006b9f99ec7ba0e514f49f662",
+   "output_tail": " .../internal/winsys/winsys_windows_test.go         |  5 +-\n .../internal/winsys/winsysfake/fake_test.go        | 72 ++++++++++++++++++++++\n docs/decisions.md                                  |  2 +-\n docs/modules/installer/overview.md                 |  8 ++-\n docs/modules/installer/teardown.md                 |  8 +--\n docs/modules/installer/winsys.md                   |  6 +-\n .../user_local_appdata_cleanup_regression.md       | 16 +++++\n 12 files changed, 211 insertions(+), 32 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ls apps/installer/internal/winsys/userdirs_test.go",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "7b96c4e35f0647f18429b5ead7dff8ad08561f04028ae25575ca37713b8dc4bb",
+   "output_tail": "ls: apps/installer/internal/winsys/userdirs_test.go: No such file or directory"
+  },
+  {
+   "cmd": "cd /private/tmp/claude-501/r1-1-v3-probe/repo/apps/installer && go test ./internal/teardown -run TestProbe -v -count=1",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/host-security-settings/_review-R1-1-verify-3-47beb89c/apps/installer && GOOS=windows GOARCH=amd64 go vet ./internal/winsys/... ./internal/teardown/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/host-security-settings/_review-R1-1-verify-3-47beb89c/apps/installer && go test ./internal/winsys/... ./internal/teardown/... -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/installer/internal/teardown/steps.go",
+   "line": 129,
+   "description": "remove-data 步骤在 ctx 取消且 KeepData=false 时登记的残留 ManualAction 只写'与每个用户的 %APPDATA%\\DeskLink'，漏写 %LOCALAPPDATA%\\DeskLink。卸载中途取消后，含未脱敏邮箱和 IP 的桌面端日志目录会留下，报告也不提示，这正是本次根因里的'卸载报告不提示残留'。子任务要求残留文案同时写明两个目录（'steps.go:364、:374、:401、:410-411 等'），这条取消文案漏改，也没有测试覆盖。修复：改用 userAppDataDirsDisplay 常量，并补一个取消场景的测试。",
+   "evidence": "在临时副本 /private/tmp/claude-501/r1-1-v3-probe/repo 中加入探测测试 TestProbeCancelledRemoveDataLeftoverMentionsLocalAppData（先取消 ctx，KeepData=false，用 seedUserLocalDir 预置 Local 目录），结果 FAIL：manual=\"手动删除目录 .../ProgramData/DeskLink 与每个用户的 %APPDATA%\\\\DeskLink\" does not contain \"%LOCALAPPDATA%\\\\DeskLink\""
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/winsys.md",
+   "line": 224,
+   "description": "测试一节列出 `userdirs_test.go`，但仓库里没有这个文件。BuildUserAppDataDirs 的用例实际在 winsysfake/fake_test.go，文档与实现不一致。",
+   "evidence": "ls apps/installer/internal/winsys/userdirs_test.go -> No such file or directory"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsysfake/fake_test.go",
+   "line": 383,
+   "description": "验收点要求跨平台用例放在 winsys 包无构建标签的 _test.go（已有 winsys_test.go，文件头写的是 winsys 跨平台纯函数的单元测试）。实际放在 winsysfake 包的 fake_test.go，该文件头写的是 winsysfake 内存实现的单元测试，与新增内容不符。原因可能是允许修改的文件里没有 winsys_test.go，需要确认放置位置。",
+   "evidence": "git diff 8608d64b..47beb89 显示 fake_test.go 新增 TestBuildUserAppDataDirs*；head -5 winsys_test.go 与 fake_test.go 两个文件头的说明"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/diagrams/installer-flow.drawio",
+   "line": 92,
+   "description": "卸载流程图节点仍只写'删除 ProgramData\\DeskLink 与各用户 %APPDATA%\\DeskLink'（同名 PNG 同理）；docs/guides/windows-install.md:60、test_cases/installer/unit/winsys_test_cases.md:26（WS-019 仍要求以 AppData\\Roaming\\DeskLink 结尾）、teardown_test_cases.md:31 也没有同步。这些文件不在本子任务允许修改的范围内，建议另开任务补齐。",
+   "evidence": "grep -rn 'APPDATA\\|Roaming' docs/ test_cases/ 输出：installer-flow.drawio:92、windows-install.md:60、winsys_test_cases.md:26、teardown_test_cases.md:31"
+  }
+ ],
+ "created_at": "2026-12-08T13:56:58Z"
+}
