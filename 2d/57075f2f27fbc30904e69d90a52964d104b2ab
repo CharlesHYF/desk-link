@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R4-2",
+ "verified_sha": "2d57075f2f27fbc30904e69d90a52964d104b2ab",
+ "base_sha": "15423b96fc20361aaf4c49fcdf8e8a70d233898c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:4917b831-1bdc-4d6d-8432-0fd3ee297bd8",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:R4-2:2d57075f2f27",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "5e6ac49cc6afbedbadd98c92d24233d73eeccde4cc9af5cd86644c166a56484b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1393078464/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 15423b96fc20361aaf4c49fcdf8e8a70d233898c..2d57075f2f27fbc30904e69d90a52964d104b2ab",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5767f8ead81f0aa87951bb9f61345904433ccf1d43c1d52a53fd5ed6c3bf2412",
+   "output_tail": "+| --- | --- | --- | --- | --- |\n+| RG-UPLOADID-001 | 发送 Upload，首条 FileInfo 的 transfer_id 为空 | 实现返回 InvalidArgument，决定 27 写 NotFound | 实现不变，文档写 InvalidArgument | TestUploadRejectsEmptyTransferID |\n+| RG-UPLOADID-002 | 检查 decisions.md 决定 27 | 出现 \"按 NotFound 处理\" | 写明 InvalidArgument，NotFound 仅用于 transfer_id 非空但无效 | grep -n \"InvalidArgument\" docs/decisions.md |\n+| RG-UPLOADID-003 | 检查生成代码注释 | 无空值说明 | file.pb.go 与 file_pb.ts 含 \"Upload 时为空返回 InvalidArgument\" | make proto-check |\n+\n+复现命令：`cd apps/host-service && go test ./internal/remoteapi -run '^TestUploadRejectsEmptyTransferID$' -count=1 -v`，预期输出 `--- PASS`。\n+\n+测试代码：`apps/host-service/internal/remoteapi/file_service_test.go`。"
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/remoteapi -run '^TestUploadRejectsEmptyTransferID$' -count=1 -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -n \"NotFound\" docs/decisions.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "66596661f8cc4bd851b9cc0dd1878c963a0bc6b6b4ab4302ddacfe4a00560b46",
+   "output_tail": "178:**影响**：`FileInfo.transfer_id` 对 `Upload` 必填、对 `Download` 不使用；旧版控制端不带 `transfer_id` 的 `Upload` 由被控端返回 `InvalidArgument`；`transfer_id` 非空但不存在、已过期或不属于当前会话返回 `NotFound`（与决定 28、29 一致）。\n183:**影响**：被控端需要保存 `transfer_id` 到会话与有效期的对应关系，过期、不存在或不属于当前会话一律返回 `NotFound`；预检通过不保证传输期间磁盘空间不被其他程序占用，写入失败仍会返回错误。\n186:**决定**：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；接收方磁盘剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；被控端未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`；本地接口找不到与 `device_id` 的会话返回 `FailedPrecondition`；对端返回 `Unauthenticated` 或 `PermissionDenied`（会话结束或会话令牌失效）时，本机服务转为 `FailedPrecondition`（会话已结束），其余错误码转发时不改写。\n228:**影响**：实收超过声明值返回 `InvalidArgument`，批次失效后返回 `NotFound`（见决定 29）。"
+  },
+  {
+   "cmd": "grep -n \"为空返回 InvalidArgument\" packages/proto/gen/go/desklink/v1/file.pb.go packages/proto/gen/ts/desklink/v1/file_pb.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "bb08528f1ef757a4825ae9d00c275e0a0acf7142930adf1f1d73bd9f227c2b60",
+   "output_tail": "packages/proto/gen/go/desklink/v1/file.pb.go:35:\t// Upload 时为空返回 InvalidArgument\npackages/proto/gen/ts/desklink/v1/file_pb.ts:39:   * Upload 时为空返回 InvalidArgument"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git status --porcelain",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/proto/desklink/v1/file.proto",
+   "line": 3,
+   "description": "file.proto 这次改了注释，但文件头 `修改日期` 仍是 2026-12-07，没有按 AGENTS.md 第 3 节改成当天 2026-12-08。如果改了日期，生成的 desklinkv1connect/file.connect.go 文件头也会跟着变，而这个文件不在允许修改范围内。提交 833cfb8 对 local_transfer.proto 也是这样处理的，所以这里算范围限制和规范之间的已知冲突，不影响正确性；建议由负责人决定是否放开 file.connect.go 的修改范围后统一更新日期。",
+   "evidence": "`head -3 packages/proto/desklink/v1/file.proto` 输出 `// 修改日期：2026-12-07`；`head -4 packages/proto/gen/go/desklink/v1/desklinkv1connect/file.connect.go` 显示它的文件头取自 proto；check.sh 只校验日期格式，不校验日期是否更新"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/local-transfer.md",
+   "line": 79,
+   "description": "本机接口的错误码表只写了 transfer_id 不存在、已过期或不属于当前会话时返回 NotFound，没有写 transfer_id 为空时被控端返回 InvalidArgument、本机服务原样转发。这和更新后的决定 27 及 file.proto 注释相比少了一条，不过本次任务没有要求改这个文件，属于可选的同步补充。",
+   "evidence": "`sed -n 70,85p docs/modules/proto/local-transfer.md` 的错误码表中没有空 transfer_id 这一行"
+  }
+ ],
+ "created_at": "2026-12-08T12:38:39Z"
+}
