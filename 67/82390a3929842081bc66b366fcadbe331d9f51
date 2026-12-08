@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "6782390a3929842081bc66b366fcadbe331d9f51",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:48f39871-8654-4e23-98ee-db410926bc1f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:uninstaller-launch-mode:T1:6782390a3929",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "4f010ce950045991e55fa2fb5896db49b30689256c061df4251f9d726d9c0cef",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-839531079/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..6782390a3929842081bc66b366fcadbe331d9f51",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "78af940733779086e8222aaaea3aa1175d59506accb0be4bfcb80d0e6e462840",
+   "output_tail": "+| 编号 | 复现步骤 | 修复前 | 修复后 | 测试 |\n+| --- | --- | --- | --- | --- |\n+| RG-UNINSTALLER-001 | 从卸载程序启动，不带参数 | 安装模式 | 卸载模式 | TestParseLaunchModeTreatsUninstallerWithoutArgumentsAsUninstall |\n+| RG-UNINSTALLER-002 | 从卸载程序启动并带 `--silent` | 静默覆盖安装 | 报参数错误 | TestParseLaunchModeRejectsSilentForUninstaller |\n+| RG-UNINSTALLER-003 | 文件名为 `Uninstall.EXE`、安装包、卸载临时副本 | 无判定 | 只有 uninstall.exe（不区分大小写）判定为卸载程序 | TestIsUninstallerExeMatchesFileNameIgnoringCase |\n+| RG-UNINSTALLER-004 | 手工：安装后在安装目录双击 uninstall.exe | 打开安装界面 | 打开卸载界面 | 手工验证 |\n+\n+测试代码：`apps/installer/cmd/desklink-setup/main_test.go`、`apps/installer/internal/layout/layout_test.go`。"
+  },
+  {
+   "cmd": "git log -1 --format='%H%n%an <%ae>%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b5aaf07ef2a81f20a15092b7a7b77cd9623edf2a7780cfb19b5a51af6bb17591",
+   "output_tail": "6782390a3929842081bc66b366fcadbe331d9f51\nCharlesHYF <w1400214654@outlook.com>\nfix(installer): 双击安装目录内的 uninstall.exe 进入卸载模式\n\nuninstall.exe 是安装器副本，只按 --uninstall 参数判定卸载，直接双击没有参数时打开了安装界面。\n按自身文件名识别卸载程序，没有参数时也进入卸载模式，--silent 不能用于卸载程序。\n"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3bb6558e84a4e66f308cfbf6433108a6345ef56c099e93446cdba6ecbea915eb",
+   "output_tail": "test_binary_named_uninstall_rejects_silent (verify_probe.test_probe_verify.ProbeUninstallerLaunchModeTest.test_binary_named_uninstall_rejects_silent) ... ok\ntest_is_uninstaller_exe_edge_names (verify_probe.test_probe_verify.ProbeUninstallerLaunchModeTest.test_is_uninstaller_exe_edge_names) ... ok\ntest_parse_launch_mode_edge_combinations (verify_probe.test_probe_verify.ProbeUninstallerLaunchModeTest.test_parse_launch_mode_edge_combinations) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 4.183s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/layout.md",
+   "line": 115,
+   "description": "改动在 layout 包新增导出函数 IsUninstallerExe，但 layout 模块文档的接口表（IsOwnedServiceName / IsOwnedFirewallRuleName / IsOwnedDir 所在小节）没有登记它，只在 overview.md 里顺带提到。",
+   "evidence": "grep -n 'IsUninstallerExe' docs/modules/installer/layout.md 无输出；overview.md:35 有提及"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/unit/app_test_cases.md",
+   "line": 8,
+   "description": "单元用例文档 APP-001 / APP-050 仍按旧的单参数 parseLaunchMode 描述，没有补上 isUninstallerExe 分支；layout_test_cases.md 也没有 IsUninstallerExe 的用例行。新测试只登记在回归文档里。",
+   "evidence": "grep 'TestParseLaunchModeTreats|TestIsUninstallerExe' test_cases docs 只命中 regression/uninstaller_double_click_regression.md"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/regression/uninstaller_double_click_regression.md",
+   "line": 1,
+   "description": "回归文档的格式和同目录其他回归文档（如 install_dir_not_empty_regression.md）不一致：缺少被测代码 / 执行命令 / 复现方式表头，表格列也不同；而且没有写明复现测试在修复前确实失败过，第 8 节要求 Bug 修复先写复现测试并确认它失败。",
+   "evidence": "对比 install_dir_not_empty_regression.md 第 2-5 行的被测代码/执行命令/根因/复现方式表头"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 118,
+   "description": "uninstall.exe 只带 --silent 时，报错文案是 '--silent 不能与卸载参数一起使用'，但用户其实没传任何卸载参数，文案容易误导。另外 run 里调了两次 os.Executable（181、193 行），第一次的错误被直接忽略。这两点都不影响结果：第一次调用失败时按非卸载程序处理，第二次调用失败时进程直接退出，退出码 1。",
+   "evidence": "探测 test_binary_named_uninstall_rejects_silent：把编译产物命名为 uninstall.exe 后执行 --silent，退出码 2，stderr 含 --silent"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main_test.go",
+   "line": 39,
+   "description": "新增单测只测纯函数 parseLaunchMode(args, true)，run 里用 os.Executable + layout.IsUninstallerExe 判定文件名的那段接线没有自动化测试，回归文档也只写了手工验证（RG-UNINSTALLER-004）。验证者用编译产物改名的端到端探测补测过，结果正确。",
+   "evidence": "verify_probe/test_probe_verify.py::test_binary_named_uninstall_rejects_silent 通过"
+  }
+ ],
+ "created_at": "2026-12-08T05:40:33Z"
+}
