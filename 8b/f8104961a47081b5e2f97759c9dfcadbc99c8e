@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "W1-1",
+ "verified_sha": "8bf8104961a47081b5e2f97759c9dfcadbc99c8e",
+ "base_sha": "cee6208fc6b49faa4dcc25bed513a119f1c2148b",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:8e191efd-b824-41dc-a5a6-16785eb460b2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:W1-1:8bf8104961a4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "f607aebbc23343dc98e581bc3f81fca9249de6293b5ec1941801e92c9bf55b85",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-756283958/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff cee6208fc6b49faa4dcc25bed513a119f1c2148b..8bf8104961a47081b5e2f97759c9dfcadbc99c8e --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "57f7a2790716b66bf79c8d51725377dba6bcef4e154364e3de1940d2a7a3cdb6",
+   "output_tail": " apps/host-service/internal/filerecv/policy.go      | 10 +++++++++-\n apps/host-service/internal/filerecv/receiver.go    |  9 ++++++++-\n .../internal/filerecv/receiver_test.go             | 15 +++++++++++++-\n apps/host-service/internal/filerecv/store.go       |  9 +++++++--\n apps/host-service/internal/filerecv/store_test.go  | 16 ++++++++++++++-\n docs/modules/host-service/file-receive.md          |  3 ++-\n .../receive_directory_boundary_test_cases.md       |  7 +++++--\n 9 files changed, 95 insertions(+), 13 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows GOARCH=amd64 go test -c -o /tmp/w11verify/daemon.test.exe ./internal/daemon && GOOS=windows GOARCH=amd64 go test -c -o /tmp/w11verify/filerecv.test.exe ./internal/filerecv",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ssh -o BatchMode=yes w1400@192.168.37.128 \"type C:\\w11verify\\out2.txt\" | iconv -f GBK -t UTF-8 -c | grep -av \"^=== RUN\" | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 148,
+   "description": "策略注入用的是生产代码里的包级可变变量 receiveDirectoryPolicyOverride，而不是 Options 字段。测试先改写这个全局变量，再由 t.Cleanup 复位。现在 daemon 包的测试都没有调用 t.Parallel，所以没有问题；以后如果有用例改成并行，就会出现数据竞争，策略也可能被别的用例改掉。改成 Options 中的可选字段，状态会更清楚地限定在单个用例内。",
+   "evidence": "在 apps/host-service/internal/daemon 下 grep \"Parallel\"，没有匹配；探测用例 TestProbeOverrideIsResetAfterHelper 以 SYSTEM 身份通过，说明 Cleanup 复位生效"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/policy.go",
+   "line": 29,
+   "description": "NewUnprivilegedPolicy、NewDirectoryStoreWithPolicy 和 Options.Policy 都是生产代码里导出的标识符，host-service 内任何包都能用它们绕过按进程身份进行的特权判定。\"只供测试注入\"只写在注释里，没有编译期限制，例如放进 export_test.go 或加构建标签。生产路径目前没有调用它们，所以默认行为没有变。",
+   "evidence": "在 apps/host-service 下 grep NewDirectoryStore/NewReceiver，生产代码只在 apiservers.go:163/165/168 使用，且注入值只来自测试"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/receiver_test.go",
+   "line": 880,
+   "description": "新增测试的断言偏弱。TestNewReceiverUsesPolicyFromOptions 注入 isPrivileged:true，可是在 Windows SYSTEM 下默认值本来也是 true，测试分不出策略是否真的来自 Options。TestNewReceiverKeepsProcessDefaultPolicyWhenOptionIsNil 和 TestNewDirectoryStoreKeepsProcessDefaultPolicy 只比较 isPrivileged，不检查 getAllowedRoot。TestReceiveDirectoryPolicyOverrideIsNilByDefault 只断言变量为 nil。生产默认路径在特权进程下仍会拒绝临时目录，这一点没有对应的自动化用例，是由验证者的探测用例补充确认的。",
+   "evidence": "探测用例 TestProbeDefaultPolicyStillRejectsTempDirWhenPrivileged 以 nt authority\\system 身份运行通过：未注入策略时 SetReceiveDirectory(C:\\Windows\\SystemTemp\\...) 返回 invalid_argument \"不在用户目录 C:\\Users\\w1400 内: 接收目录不允许由服务写入\""
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/stress_server_test.go",
+   "line": 64,
+   "description": "压测服务仍用 filerecv.NewDirectoryStore 取默认策略。以 SYSTEM 或 root 身份运行，并把 DESKLINK_STRESS_DIR 设在用户目录外时，会遇到同类拒绝。这个用例默认会被跳过，不影响 CI。",
+   "evidence": "stress_server_test.go:64 require.NoError(t, filerecv.NewDirectoryStore(getReceiveDirectoryPath(options)).Set(...))"
+  }
+ ],
+ "created_at": "2026-12-08T16:18:27Z"
+}
