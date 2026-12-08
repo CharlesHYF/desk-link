@@ -4,7 +4,7 @@
 > 所属应用：apps/desktop
 > 关联表：无
 > 关联服务：读取 `desklink.v1.HostInfo`（见 `docs/modules/proto/host-info.md`），结果供界面与 `moonlight` 包使用
-> 需求来源：docs/prd.md 3.6 可选项的计算、预设档位、默认码率公式、中继自动降档，3.10 防窥例外
+> 需求来源：docs/prd.md 3.6 可选项的计算、预设档位、默认码率公式、中继自动降档（3.10 防窥已推迟到后续版本，防窥分支保留但 1.0 界面不触发）
 
 ## 当前状态
 Go 包 `apps/desktop/internal/quality` 已实现，纯计算、无 IO、无全局状态，是画质可选项的唯一计算来源，前端不再自行计算。`Compute` 由 `internal/streaming` 的 `Resolver` 调用，Wails 服务、界面连接与命令行 `desklink-connect` 共用。

@@ -48,8 +48,8 @@ apps/desktop/
 | `/onboarding` | 首次启动引导 | macOS：欢迎、部署、系统权限、登录 Tailscale、允许被控、完成，登录步骤接入真实 desk-link 服务；unsupported 时去掉部署步骤，权限页只显示无需授权说明。`?step=deploy` 直接定位到部署步骤；见下文"首次启动引导与账号登录" |
 | `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
 | `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
-| `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
-| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
+| `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、文件传输 |
+| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、剪贴板与文件、更新、诊断、关于（网络唤醒与防窥已推迟到后续版本，见 decisions.md 31，没有设置分组） |
 | `/installer` | 安装向导 | 四步：欢迎与许可、安装位置、安装进度、完成，由 Windows 安装器窗口加载 |
 | `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
@@ -61,7 +61,7 @@ apps/desktop/
 - 挂载时 `startDevicePolling()`，卸载时 `stopDevicePolling()`；列表来自 `deskData.devices`，用 `filterDeskDevices` 按设备名与 DNS 名过滤，再按在线、离线标签筛选
 - 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
-- 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有主按钮（后台暂无唤醒数据，`canWake` 恒为 false，唤醒入口与模拟唤醒已移除）
+- 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有任何操作（网络唤醒推迟到后续版本，`DeskDevice` 没有 `canWake` 与 `wakeRelayName` 字段）
 - 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `setRemoteControlAllowed`，失败时 store 回滚开关，卡片提示"设置失败：原因"
 
 ### 连接进度
@@ -121,7 +121,7 @@ Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不
 | peer-relay | `linkMode=relay`，`regionName=对等中继` |
 | unknown | 在线，`isLinkKnown=false` |
 
-后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值、`canWake=false`。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
+后台不提供系统与显示器信息，`os` 为 `unknown`、`displays` 为空、`encoder` 取默认值。`buildLinkText` 返回 `直连 12 ms`、`中继·香港 86 ms`、`检测中`、`离线`；`sortDeskDevices` 在线在前、同组按名称排序；`filterDeskDevices` 按设备名与 `dnsName` 不区分大小写过滤。`DeskDevice` 为此新增 `dnsName`、`regionName`、`isLinkKnown` 三个字段。
 
 `DeskDevice` 上的 `displays` 与 `encoder` 只保留给浏览器开发模式的模拟设备，画质与显示器列表不再读取它们，统一来自画质服务，见下文"画质数据源"。串流页的设备在 `deskData.devices` 中找不到时不再回退到第一台设备，直接 `router.replace('/devices')`；设置页画质区在设备列表为空时只显示空态提示，不渲染设备选择、显示器折叠行与画质选择器。
 
@@ -169,7 +169,6 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
-| 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
 | 无真实来源的字段 | `connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes`、`streamStats` | Wails 窗口内为空值，最近连接显示空状态，串流统计显示暂无数据，对应后台接口随各自任务接入 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
 
@@ -182,9 +181,9 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
 | `desk:connect-finished` | 成功写 `success`，用户取消回到 `idle`，其余写 `failed` 与原因 |
 | `desk:session-ended` | `connect.status` 回到 `idle`，`sessionEnded.nonce` 加 1 并写入 `sessionEnded.deviceId` 与 `sessionEnded.message`；原型的 `connectionLostNonce` 与模拟重连已作废并删除 |
-| 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，关闭防窥并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
+| 串流页收到会话结束且设备为当前串流设备 | 原因为空 `toast.info('与 <设备名> 的连接已断开')`，非空 `toast.error('与 <设备名> 的连接已断开：<原因>')`，并跳转 `/devices`；用户主动断开期间收到的会话结束不重复提示 |
 | 被控横幅点击"断开" | 经 `store.endActiveSession` 调用 `DeskService.EndActiveSession` 结束后台会话，调用期间按钮禁用；无论成败都刷新本机状态，横幅以刷新后的 `hasActiveSession` 为准，不乐观隐藏；成功 `toast.success('已断开 <控制端名称> 的远程控制')`，失败 `toast.error('断开失败：<原因>')` |
-| 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后关闭防窥、`toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
+| 串流页点击"断开"或"放弃并断开" | 先 `await endConnection()`，成功后 `toast.info('已断开与 <设备名> 的连接')` 并跳转 `/devices`；失败 `toast.error('断开失败：<原因>')` 并留在串流页，可再次点击 |
 | 串流页画质选项的 `selectedDisplayId` 变化 | 被控端拔掉正在串流的显示器并自动切回主屏时，`toast.info('被控端显示器已断开，已切换到 <显示器名>')`，显示器名按 id 在 `host.displays` 中查找，找不到时用显示器编号；以下情况不提示：选项首次加载（变化前后任一为 `DEFAULT_DISPLAY.id`）、变化前后任一为虚拟防窥显示器 `virtual-privacy`、用户经显示器面板切换期间（由 `changeMonitor` 自己提示 `已切换到 <显示器名>，画质选项已更新`）、设备不存在 |
 
 `refreshDevices` 会保留上一轮同一设备已知的显示器与系统信息，使浏览器开发模式的模拟设备不因轮询丢失能力数据；真实服务下上一轮没有这些信息，该规则不生效。
@@ -208,7 +207,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 
 | 动作 | 说明 |
 | --- | --- |
-| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器，防窥状态取 `prototypeState.isPrivacyOn`；失败写入 `errorMessage` 不抛出。`isPrivacyOn` 变化时对所有已读取过选项的设备自动重新读取，使分辨率上限与"虚拟显示器（防窥）"说明跟随开关变化，仅在没有活动会话时生效，有活动会话时 Go 按会话状态的显示器与防窥标记计算，忽略界面传入的防窥状态，见 [streaming.md](streaming.md) |
+| `loadQualityOptions(deviceId, displayId?)` | 读取选项，未指定显示器沿用上次选中的显示器；请求不再带防窥标记（防窥推迟到后续版本，Go 侧取默认值 false）；失败写入 `errorMessage` 不抛出。有活动会话时 Go 按会话状态的显示器与防窥标记计算，见 [streaming.md](streaming.md) |
 | `saveQualitySelection(deviceId, selection)`、`switchQualityDisplay(deviceId, displayId)` | 调用后用返回的选项替换该设备的选项，失败只记录错误并保留原选项 |
 | `startQualityWatch()` | 订阅三个事件，多个调用方共用一组订阅，全部取消后才真正取消；`quality:options` 替换对应设备的选项，`relay-downgraded` 设置 `isRelayLocked` 与提示、清除恢复按钮并重新读取选项（Go 不会为降档推送 `quality:options`，重新读取后当前档位才变为流畅），`direct-restored` 解除锁定、记录 `restorePreset` 并重新读取选项以清除 `isRelay` |
 | `acquireQualityDevice(deviceId)` | 登记设备的使用方，最后一个使用方释放后调用 `StopWatchingHostInfo` |

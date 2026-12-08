@@ -59,7 +59,7 @@
 **影响**：会话接口必须带能力上报与变更推送（`GetHostInfo`、`WatchHostInfo`），手机控制端将来也用同一套。
 
 ## 14. 不提供高于被控端原生分辨率的选项，防窥虚拟显示器除外
-**选择**：1.0 分辨率上限为所选显示器的原生分辨率，不用虚拟显示器放大；Windows 防窥模式本来就会新建虚拟显示器，此时按控制端屏幕的原生分辨率创建，上限随之放开。macOS 跟随防窥预研结果。
+**选择**：1.0 分辨率上限为所选显示器的原生分辨率，不用虚拟显示器放大；Windows 防窥模式本来就会新建虚拟显示器，此时按控制端屏幕的原生分辨率创建，上限随之放开。macOS 跟随防窥预研结果。2026-12-08 起防窥推迟到后续版本（见 31），1.0 界面不再传入防窥标记，后端该分支保持现状。
 **理由**：超出物理屏只能放大，画面不会更清楚，还白占编码与带宽；虚拟显示器既然要建，按控制端分辨率建能让控制端得到点对点清晰的画面。
 
 ## 15. 能力探测方式：显示器问系统，编码格式问 Sunshine，编码上限由 Sunshine 分支探测
@@ -135,7 +135,7 @@
 **影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
 
 ## 待定：macOS 防窥路线
-预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
+防窥模式已推迟到后续版本（见 31），路线选择随后续版本再定；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`（提交 89be477e）。
 
 ## macOS 部署子命令与删除监视接入（T3）
 **决定**：
@@ -226,7 +226,18 @@
 **影响**：`desklink-encoder-capabilities.json` 的版本 1 格式、`quality.json` 的版本 1 格式、Wails 方法名与 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored` 三个事件名视为约定，改动要兼容旧数据；界面显示的可选项与 Moonlight 启动参数始终来自同一次 `Compute` 结果；文档位置见 `docs/modules/core/display.md`、`docs/modules/host-service/hostinfo.md`、`docs/modules/desktop/quality.md`、`docs/modules/desktop/streaming.md`。
 **放弃的方案**：解析 Sunshine 日志取显示器，格式随版本变化；改 Sunshine 分支接受 GDI 名称，要长期维护分支补丁；用系统热插拔事件替代轮询，两个平台接口差异大，1 秒轮询已满足提示延迟；中继变直连时自动升档，会在链路抖动时反复重启串流；前端与 Go 各保留一份计算，两份规则迟早不一致。
 
-## 31. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
+## 31. 网络唤醒与防窥模式推迟到后续版本（2026-12-08）
+**选择**：
+- 网络唤醒（prd.md 3.9）与防窥模式（prd.md 3.10，Windows 与 macOS 都包括）不进入 1.0，推迟到后续版本，由项目负责人在 2026-12-08 决定。
+- prd.md 两节原文保留并标注推迟，其余引用（角色表、1.0 功能列表、服务职责、设备卡片状态、设置分组、被控提示条、HostInfoService 能力、WakeService 与 SetPrivacyMode 接口行、验收 17c 与 22 至 24、里程碑 M3 与 M4、macOS 防窥风险）同步删改，验收 22 至 24 标注作废并保留编号。
+- 前端移除唤醒与防窥入口：设置页 WakeSection 与 PrivacySection 及其侧栏项，串流面板的防窥工具与开关及"防窥已开启"提示，`DeskDevice` 的 `canWake` 与 `wakeRelayName`，`prototypeState.isPrivacyOn`。离线设备卡片没有任何操作。
+- 画质请求不再带 `isPrivacyMode`，界面不再因防窥切换重新读取可选项；后端画质计算中防窥虚拟显示器的分支保持现状，只由后端状态触发。
+- 后端不改：`SetPrivacyMode` 继续返回未实现，`wake.proto` 与 `WakeService` 定义保留，macOS 清理步骤继续处理预留的防窥辅助程序（没有则跳过）。
+**理由**：1.0 先交付连接、画质、传输与安装卸载主链路；唤醒依赖网卡与局域网环境，防窥依赖 Windows 虚拟显示驱动与 macOS 没有公开接口的抓屏过滤，验证成本高，不应拖住 1.0。
+**影响**：1.0 离线设备不能被唤醒，被控端会话中本地屏幕始终可见；"正在被远程控制"提示条与被控端安全不受影响；后续版本恢复这两项时按 prd.md 保留的 3.9 与 3.10 重新评审并补回前端入口；`isPrivacyMode` 在 Wails 画质绑定的 Go 请求结构里仍存在，前端不传时取默认值 false。
+**放弃的方案**：1.0 只做 Windows 防窥、macOS 推迟，两端体验不一致且仍要承担虚拟显示驱动的安装与回滚风险；保留界面入口但置灰，会给用户一个 1.0 永远不会生效的功能暗示。
+
+## 32. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
 **选择**：
 - sunshinesvc.exe 安装到 `<安装目录>\sunshine\tools\sunshinesvc.exe`，清单路径 `sunshine/tools/sunshinesvc.exe`；`desk-link-sunshine` 服务定义不再带参数。
 - `sunshine.conf` 在 Windows 服务模式下的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`，路径经 `sunshineLaunch.ConfigFile`、`daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 传到 Manager；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
@@ -236,7 +247,8 @@
 **代价**：配置文件落在 Program Files 下，普通用户不可写（写入由未指定账户、默认 LocalSystem 的 desk-link 服务完成），卸载随安装目录一起删除；conf 与状态文件分处两个目录，`Layout.ConfigFile()` 不再等于 `ConfigDir()/sunshine.conf`；`daemon.Options` 与 `sunshine.Options` 因此各多一个可选的配置文件字段。
 **影响**：决策 29 中"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。
 **放弃的方案**：用 `sc config` 或 `sunshine.exe` 命令行参数转交 conf，sunshinesvc 不转交；改 Sunshine 分支让它读环境变量，要长期维护分支补丁；让 desk-link 把 conf 写到 `ProgramData` 再复制到 sunshine 目录，两份文件会不一致。
-## 连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）
+
+## 33. 连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）
 **选择**：连接码页的指纹面板明确写出尚未校验连接码、核对指纹后才会提交，确认按钮写"指纹一致，提交连接码"，连接中显示已等待秒数与约 20 秒后提示的进度文案；Wails 环境的界面快照改为空快照合并真实字段，最近连接与串流统计没有真实来源时显示空状态与"暂无数据"。
 **理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
 **代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。
