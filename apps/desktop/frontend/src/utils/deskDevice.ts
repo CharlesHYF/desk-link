@@ -1,7 +1,7 @@
 /**
  * 把后台对端链路转换为界面设备，并提供设备排序、过滤与链路文案
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import type { DeskDevice, EncoderCapability, PeerLinkRespVO } from "@/types";
 
@@ -41,8 +41,6 @@ export function buildDeskDevice(peerLink: PeerLinkRespVO): DeskDevice {
 		latencyMs: peerLink.latencyMs,
 		lastSeen: isOnline ? "在线" : "离线",
 		tailnetIp: "",
-		canWake: false,
-		wakeRelayName: "",
 		kindText: "",
 		displays: [],
 		encoder: structuredClone(DEFAULT_ENCODER),

@@ -210,7 +210,7 @@ RequestSession
 | 方法 | 入参 | 行为 | 错误码 |
 | --- | --- | --- | --- |
 | `SwitchDisplay` | session_id、display_id（非空） | 转交会话操作器切换串流显示器，被控端会重启 Sunshine，控制端调用上限 80 秒 | 空 display_id 为 `InvalidArgument`；显示器不存在 `NotFound`；其余失败 `Unavailable`；未接入 `Unimplemented` |
-| `SetPrivacyMode` | session_id、is_enabled | 转交会话操作器开关防窥 | 注入的操作器（`hostinfo.Switcher`）始终返回防窥未实现，接口返回 `Unimplemented`，未注入操作器时同为 `Unimplemented`；接口层对操作器返回的其他错误仍映射为 `Unavailable`，当前实现不会触发 |
+| `SetPrivacyMode` | session_id、is_enabled | 转交会话操作器开关防窥 | 注入的操作器（`hostinfo.Switcher`）始终返回防窥未实现（防窥推迟到后续版本，见 decisions.md 31），接口返回 `Unimplemented`，未注入操作器时同为 `Unimplemented`；接口层对操作器返回的其他错误仍映射为 `Unavailable`，当前实现不会触发 |
 | `EndSession` | session_id | 结束会话，令牌立即失效，允许下一个会话 | 会话已不存在 `NotFound`（令牌已失效时在鉴权阶段为 `Unauthenticated`） |
 | `Heartbeat` | session_id | 续约会话租约，返回租约秒数 | 会话已被回收时在鉴权阶段为 `Unauthenticated` |
 
@@ -233,7 +233,7 @@ RequestSession
 | HostInfoService | GetHostInfo、WatchHostInfo | 同账号或令牌 | 已实现，详见 host-info.md |
 | ClipboardService | Sync（双向流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
 | FileService | Upload（客户端流）、Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
-| WakeService | WakePeer | 同账号 | 通过鉴权后返回 `Unimplemented` |
+| WakeService | WakePeer | 同账号 | 通过鉴权后返回 `Unimplemented`；网络唤醒推迟到后续版本（decisions.md 31），1.0 不调用 |
 
 这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只实现处理器，不改接口。
 

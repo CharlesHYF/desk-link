@@ -50,6 +50,12 @@ const windowsSunshineDirName = "sunshine"
 // windowsSunshineBinaryName 是 Windows 安装目录下 Sunshine 的可执行文件名。
 const windowsSunshineBinaryName = "sunshine.exe"
 
+// windowsSunshineConfigDirName 是 Sunshine 目录下无参数启动时读取配置的子目录名。
+const windowsSunshineConfigDirName = "config"
+
+// windowsSunshineConfigFileName 是 Sunshine 无参数启动时读取的配置文件名。
+const windowsSunshineConfigFileName = "sunshine.conf"
+
 // bundledCoreExecutableName 是应用包 Contents/Resources 下 desk-link 服务程序的文件名。
 const bundledCoreExecutableName = "desk-link"
 
@@ -79,6 +85,8 @@ type sunshineLaunch struct {
 	ServiceName string
 	// ServiceControl 是服务模式下的服务控制，子进程模式为 nil。
 	ServiceControl sunshine.ServiceControl
+	// ConfigFile 是服务模式下 sunshine.conf 的路径，为空表示沿用数据目录下的默认位置。
+	ConfigFile string
 }
 
 // DefaultOptions 按当前系统解析默认运行配置。
@@ -109,6 +117,11 @@ func DefaultOptions() (Options, error) {
 		return Options{}, fmt.Errorf("定位 Sunshine 失败: %w", err)
 	}
 
+	return buildDefaultOptions(dataDir, hostname, appWatch, launch), nil
+}
+
+// buildDefaultOptions 按数据目录、电脑名、应用包监视与 Sunshine 定位结果组装默认运行配置。
+func buildDefaultOptions(dataDir string, hostname string, appWatch AppWatcher, launch sunshineLaunch) Options {
 	return Options{
 		LocalAPIAccess: getLocalAPIAccess(),
 		TailnetConfig: tailnet.Config{
@@ -124,12 +137,13 @@ func DefaultOptions() (Options, error) {
 		SunshineBinaryPath:     launch.BinaryPath,
 		SunshineServiceControl: launch.ServiceControl,
 		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
+		SunshineConfigFile:     launch.ConfigFile,
 		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
 		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
 		AppWatch:               appWatch,
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
-	}, nil
+	}
 }
 
 // GetDefaultLogDir 返回服务日志目录，位于数据目录下，目录由日志写入器在打开时创建。
@@ -221,6 +235,7 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 				BinaryPath:     installedBinary,
 				ServiceName:    windowsSunshineServiceName,
 				ServiceControl: sunshine.NewWindowsServiceControl(windowsSunshineServiceName),
+				ConfigFile:     filepath.Join(filepath.Dir(installedBinary), windowsSunshineConfigDirName, windowsSunshineConfigFileName),
 			}, nil
 		}
 

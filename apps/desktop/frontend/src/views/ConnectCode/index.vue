@@ -94,12 +94,13 @@
 									v-if="phase === 'verify'"
 									key="verify"
 									type="warning"
-									title="请先核对对方电脑的证书指纹"
+									title="尚未校验连接码，请先核对对方电脑的证书指纹"
+									data-testid="fingerprint-panel"
 								>
 									<p
 										class="code-page__verify-text"
 									>
-										{{ errorMessage }}
+										连接码和固定密码还没有发送给对方，对方尚未校验连接码，核对指纹后才会提交。
 									</p>
 
 									<p
@@ -112,7 +113,7 @@
 									<p
 										class="code-page__verify-text"
 									>
-										请在对方电脑的 DeskLink 首页找到"证书指纹"，逐段对照上面这串字符。一致才继续，不一致说明网络可能被他人拦截，请取消。
+										请在对方电脑的 DeskLink 首页找到"证书指纹"，逐段对照上面这串字符。一致再提交连接码，不一致说明网络可能被他人拦截，请取消。
 									</p>
 
 									<div
@@ -123,7 +124,7 @@
 											data-action="confirm-fingerprint"
 											@click="confirmFingerprint"
 										>
-											指纹一致，继续连接
+											指纹一致，提交连接码
 										</ChButton>
 
 										<ChButton
@@ -158,6 +159,14 @@
 						</div>
 					</div>
 				</div>
+
+				<p
+					v-if="phase === 'connecting'"
+					class="desk-muted code-page__progress"
+					data-testid="connect-progress"
+				>
+					正在连接对方电脑，已等待 {{ waitedSeconds }} 秒，对方不在线时约 {{ CONNECT_TIMEOUT_HINT_SECONDS }} 秒后提示
+				</p>
 
 				<div
 					class="code-page__actions"
@@ -206,7 +215,15 @@
 				empty-title="还没有连接记录"
 				empty-description="用连接码连过的电脑会出现在这里，方便下次填写"
 			>
+				<ChEmpty
+					v-if="recentRecords.length === 0"
+					title="还没有连接记录"
+					description="用连接码连过的电脑会出现在这里，方便下次填写"
+					data-testid="recent-empty"
+				/>
+
 				<TransitionGroup
+					v-else
 					name="desk-row"
 					tag="div"
 					class="code-page__list"
@@ -275,6 +292,10 @@ const SUCCESS_ENTER_DELAY_MS = 700;
 
 const RECENT_RECORD_LIMIT = 5;
 
+const PROGRESS_TICK_MS = 1000;
+
+const CONNECT_TIMEOUT_HINT_SECONDS = 20;
+
 const TAILSCALE_HINT = "没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。";
 
 const LOCK_RULE_HINT = "同一来源连续输错 5 次，会锁定 5 分钟；1 小时内累计输错 20 次，对方会暂停连接码连接并刷新临时码。";
@@ -306,9 +327,13 @@ const errorMessage = ref("");
 
 const peerFingerprint = ref("");
 
+const waitedSeconds = ref(0);
+
 let pendingAddress = "";
 
 let enterTimer: ReturnType<typeof setTimeout> | null = null;
+
+let progressTimer: ReturnType<typeof setInterval> | null = null;
 
 const peerFingerprintText = computed(() => formatFingerprint(peerFingerprint.value));
 
@@ -379,6 +404,21 @@ watch(() => deskStatus.connect.status, (status) => {
 	flush: "sync",
 });
 
+watch(phase, (currentPhase) => {
+	stopProgressTimer();
+
+	if (currentPhase !== "connecting") {
+		return;
+	}
+
+	waitedSeconds.value = 0;
+	progressTimer = setInterval(() => {
+		waitedSeconds.value++;
+	}, PROGRESS_TICK_MS);
+}, {
+	flush: "sync",
+});
+
 watch(credentialType, () => {
 	secretInput.value = "";
 	secretError.value = "";
@@ -396,6 +436,18 @@ function formatRecordTime(startedAt: number): string {
 	const date = new Date(startedAt);
 
 	return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${padNumber(date.getHours())}:${padNumber(date.getMinutes())}`;
+}
+
+/**
+ * 停止连接中的等待计时
+ */
+function stopProgressTimer(): void {
+	if (progressTimer === null) {
+		return;
+	}
+
+	clearInterval(progressTimer);
+	progressTimer = null;
 }
 
 /**
@@ -463,6 +515,7 @@ function rejectFingerprint(): void {
 
 onBeforeUnmount(() => {
 	pendingAddress = "";
+	stopProgressTimer();
 
 	if (enterTimer !== null) {
 		clearTimeout(enterTimer);
@@ -500,6 +553,12 @@ onBeforeUnmount(() => {
 	align-items: center;
 	justify-content: flex-end;
 	gap: 12px;
+}
+
+.code-page__progress {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.6;
 }
 
 .code-page__hints {

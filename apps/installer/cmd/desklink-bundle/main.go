@@ -1,6 +1,6 @@
 // 组装 Windows 安装器离线组件包的命令行工具
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package main
 
@@ -37,6 +37,7 @@ const (
 	missingItemSeparator = "、"
 	sunshineToolsDirName = "tools"
 	sunshineServiceName  = "sunshinesvc.exe"
+	rootSunshineService  = "sunshine/sunshinesvc.exe"
 	usageRecommendation  = "推荐版本：Sunshine LizardByte v2026.914.233613（Sunshine-Windows-AMD64-lite.zip 解压目录）、Moonlight moonlight-qt v6.2.0（Windows 便携包解压目录）"
 )
 
@@ -92,7 +93,7 @@ func run(args []string, stdout io.Writer, stderr io.Writer) int {
 	flags.StringVar(&options.DesktopExe, "desktop-exe", "", "桌面应用 desklink.exe 路径")
 	flags.StringVar(&options.CoreExe, "core-exe", "", "后台服务 desk-link.exe 路径")
 	flags.StringVar(&options.Icon, "icon", "", "图标 desklink.ico 路径")
-	flags.StringVar(&options.SunshineDir, "sunshine-dir", "", "Sunshine 程序目录，需含 sunshine.exe 与 sunshinesvc.exe，后者在根目录或 tools 子目录均可，推荐 LizardByte v2026.914.233613 的 lite 包")
+	flags.StringVar(&options.SunshineDir, "sunshine-dir", "", "Sunshine 程序目录，需含 sunshine.exe 与 sunshinesvc.exe，后者在根目录或 tools 子目录均可，组件包里统一放在 sunshine/tools，推荐 LizardByte v2026.914.233613 的 lite 包")
 	flags.StringVar(&options.SunshineVersion, "sunshine-version", "", "Sunshine 版本号")
 	flags.StringVar(&options.SunshineLicense, "sunshine-license", "", "Sunshine 许可文件路径，缺省时在 Sunshine 目录里查找")
 	flags.StringVar(&options.MoonlightDir, "moonlight-dir", "", "Moonlight 程序目录，需含 Moonlight.exe，推荐 moonlight-qt v6.2.0 的 Windows 便携包")
@@ -207,16 +208,16 @@ func listMissingInputs(options bundleOptions) []string {
 	return missing
 }
 
-// resolveSunshineService 返回 Sunshine 服务程序在磁盘上的路径，先找根目录再找 tools 子目录，都没有返回空串。
+// resolveSunshineService 返回 Sunshine 服务程序在磁盘上的路径，先找 tools 子目录再找根目录，都没有返回空串。
 func resolveSunshineService(sunshineDir string) string {
-	rootPath := filepath.Join(sunshineDir, sunshineServiceName)
-	if isRegularFile(rootPath) {
-		return rootPath
-	}
-
 	toolsPath := filepath.Join(sunshineDir, sunshineToolsDirName, sunshineServiceName)
 	if isRegularFile(toolsPath) {
 		return toolsPath
+	}
+
+	rootPath := filepath.Join(sunshineDir, sunshineServiceName)
+	if isRegularFile(rootPath) {
+		return rootPath
 	}
 
 	return ""
@@ -224,10 +225,10 @@ func resolveSunshineService(sunshineDir string) string {
 
 // describeMissingSunshineService 生成 sunshinesvc.exe 的缺项说明，写明已查过的两个路径。
 func describeMissingSunshineService(sunshineDir string) string {
-	rootPath := filepath.Join(sunshineDir, sunshineServiceName)
 	toolsPath := filepath.Join(sunshineDir, sunshineToolsDirName, sunshineServiceName)
+	rootPath := filepath.Join(sunshineDir, sunshineServiceName)
 
-	return fmt.Sprintf("%s (-sunshine-dir 下已查找 %s 与 %s，均不存在)", payload.PathSunshineService, rootPath, toolsPath)
+	return fmt.Sprintf("%s (-sunshine-dir 下已查找 %s 与 %s，均不存在)", payload.PathSunshineService, toolsPath, rootPath)
 }
 
 // describeMissing 生成一条缺项说明。
@@ -279,7 +280,7 @@ func collectSources(options bundleOptions) ([]bundleSource, error) {
 		return nil, err
 	}
 
-	sunshineSources = appendSunshineServiceFromTools(options.SunshineDir, sunshineSources)
+	sunshineSources = normalizeSunshineService(options.SunshineDir, sunshineSources)
 
 	sources = append(sources, sunshineSources...)
 	sources = append(sources, moonlightSources...)
@@ -301,20 +302,33 @@ func collectSources(options bundleOptions) ([]bundleSource, error) {
 	return sources, nil
 }
 
-// appendSunshineServiceFromTools 在根目录没有 sunshinesvc.exe 但 tools 子目录有时，把它再登记到 sunshine/sunshinesvc.exe。
-func appendSunshineServiceFromTools(sunshineDir string, sources []bundleSource) []bundleSource {
+// normalizeSunshineService 把 sunshinesvc.exe 统一登记到 sunshine/tools，根目录来源改登记到 tools 路径且不再在根目录留一份。
+func normalizeSunshineService(sunshineDir string, sources []bundleSource) []bundleSource {
+	isToolsPresent := false
+	normalized := make([]bundleSource, 0, len(sources)+1)
+
 	for _, source := range sources {
-		if source.ArchivePath == payload.PathSunshineService {
-			return sources
+		if source.ArchivePath == rootSunshineService {
+			continue
 		}
+
+		if source.ArchivePath == payload.PathSunshineService {
+			isToolsPresent = true
+		}
+
+		normalized = append(normalized, source)
+	}
+
+	if isToolsPresent {
+		return normalized
 	}
 
 	servicePath := resolveSunshineService(sunshineDir)
 	if servicePath == "" {
-		return sources
+		return normalized
 	}
 
-	return append(sources, bundleSource{
+	return append(normalized, bundleSource{
 		ArchivePath: payload.PathSunshineService,
 		DiskPath:    servicePath,
 		Component:   payload.ComponentSunshine,

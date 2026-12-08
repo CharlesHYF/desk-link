@@ -18,3 +18,5 @@
 | CIWF-010 | P1 | 模块文档写明 runner 必须以管理员或 LocalSystem 运行及原因 | - | 读取 `docs/modules/core/ciworkflow.md` | 含 LocalSystem、NETWORK SERVICE、管理员、HKLM 与 desklink-win | 与预计一致 | Pass | 对应 NETWORK SERVICE 无权创建服务导致 CI 失败 |
 | CIWF-011 | P1 | 提权失败文案与模块文档一致 | - | 对比 build job 与文档中的 `[NG]` 文案 | 两处都含 `runner 进程未以管理员或 SYSTEM 身份运行` | 与预计一致 | Pass | 文案改动时文档同步 |
 | CIWF-012 | P0 | 决定与触发范围如实描述 runner 安全边界 | 复现 PR 审查：文档称 fork PR 回退托管 runner 就不会在自托管机器执行外部代码，但守卫在 PR 自带的 workflow 文件中 | 读取 `docs/decisions.md` 第 28 条与 `ciworkflow.md` 触发范围小节，测试文件 `security_boundary_doc_test.go` | 不含已证伪的 "不在自托管机器上执行代码" 表述；含私有仓库、Require approval for all outside collaborators、runner 组、不是安全边界、仓库可见性与待项目负责人确认 | 与预计一致 | Pass | 旧文档下失败（回归） |
+| CIWF-013 | P0 | 任务分支不触发 push CI | - | 解析 verify.yml 的 on 字段（`workflow_trigger_test.go`） | push.branches 与 pull_request.branches 都只有 main | 与预计一致 | Pass | 旧配置含 feature/** 与 agents/** 时失败 |
+| CIWF-014 | P1 | 自托管构建不使用 GitHub 缓存服务 | - | 读取 build job（`workflow_trigger_test.go`） | setup-go 与 setup-node 的 cache 在 desklink-win 上为关闭 | 与预计一致 | Pass | 旧配置下失败 |

@@ -226,8 +226,6 @@ function mergeKnownCapabilities(device: DeskDevice, previousDevices: DeskDevice[
 			os: previousDevice.os,
 			osVersion: previousDevice.osVersion,
 			tailnetIp: previousDevice.tailnetIp,
-			canWake: previousDevice.canWake,
-			wakeRelayName: previousDevice.wakeRelayName,
 			kindText: previousDevice.kindText,
 			displays: previousDevice.displays,
 			encoder: previousDevice.encoder,

@@ -104,7 +104,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 {
   "productVersion": "1.0.0",
   "installedAt": "2026-12-04T08:00:00Z",
-  "files": ["desklink.exe", "sunshine/sunshinesvc.exe", "uninstall.exe"]
+  "files": ["desklink.exe", "sunshine/tools/sunshinesvc.exe", "uninstall.exe"]
 }
 ```
 `files` 为相对安装目录的斜杠路径，含 `uninstall.exe`，不含记录文件自身。

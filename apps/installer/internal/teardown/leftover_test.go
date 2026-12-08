@@ -154,6 +154,7 @@ func TestRunContinuesAfterUninstallEntryDeleteFails(t *testing.T) {
 func TestRunSchedulesLockedFileForRebootDelete(t *testing.T) {
 	env := newFixture(t)
 	lockedFile := env.layout.SunshineServiceExe()
+	toolsDir := filepath.Dir(lockedFile)
 	sunshineDir := env.layout.SunshineDir()
 	options := env.options(false)
 	options.RemoveAll = lockPath(env.layout.InstallDir(), lockedFile)
@@ -167,7 +168,8 @@ func TestRunSchedulesLockedFileForRebootDelete(t *testing.T) {
 	assert.Contains(t, leftover.Reason, winsys.ErrFileInUse.Error())
 	assert.Len(t, report.Leftovers, 1)
 
-	assert.Equal(t, []string{lockedFile, sunshineDir, env.layout.InstallDir()}, env.fake.RebootDeletePaths())
+	assert.Equal(t, filepath.Join(sunshineDir, "tools"), toolsDir)
+	assert.Equal(t, []string{lockedFile, toolsDir, sunshineDir, env.layout.InstallDir()}, env.fake.RebootDeletePaths())
 
 	assert.True(t, pathExists(lockedFile))
 	assert.False(t, pathExists(env.layout.DesktopExe()))

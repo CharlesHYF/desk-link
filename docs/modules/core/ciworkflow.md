@@ -44,8 +44,13 @@ build job 的第一步用 System32 的 `whoami.exe /groups` 检查进程完整�
 2. 不使用 `net session`：它依赖 Server 服务，服务未启动时已提权也会返回非零。
 3. whoami 自身失败时核验同样失败，不放行。
 
+## 自托管构建的缓存
+- Windows 自托管 runner 的 `setup-go` 与 `setup-node` 关闭 GitHub 缓存服务，Go 构建缓存、模块缓存与 npm 缓存直接使用 runner 本机磁盘上的持久目录。
+- 原因：2026-12-08 实测一次 Windows 构建 32 分钟中，`setup-go` 用 14 分 05 秒、`setup-node` 用 10 分 07 秒、收尾保存缓存 1 分 39 秒，编译与测试合计不到 6 分钟；时间主要花在经网络下载与上传缓存包。GitHub 托管的 macOS 构建每次是新机器，继续使用缓存服务。
+
 ## 触发范围
 ### 功能描述
+- 只有 main 的 push、对 main 的 PR 与 workflow_dispatch 触发云端 CI；子任务合并进 `feature/*` 集成分支、推送 `agents/*` 分支时不触发，只跑本地 `make ci-local`，整个任务对 main 开 PR 后再跑一次云端 CI（2026-12-08 项目负责人决定，避免唯一的自托管 runner 被子任务排满）。
 - push、workflow_dispatch 与同仓库 PR 使用自托管 runner。
 - 来自 fork 的 PR 由 runner 表达式路由到 GitHub 托管的 `windows-latest`，这只对善意的 fork PR 生效，不是安全边界。
 

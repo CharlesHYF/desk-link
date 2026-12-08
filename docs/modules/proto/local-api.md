@@ -103,7 +103,7 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 
 `SetRemoteControlAllowed` 先把开关写入数据目录下的 `remote-control.json`（原子替换，权限 0600），写入成功后才更新内存并推送 `WatchHostInfo`；写入失败返回 `Internal`，开关保持原值。服务重启后读取该文件恢复开关，文件不存在时默认开启，内容损坏时服务启动失败并提示删除或修复该文件，不静默恢复为开启。
 
-关闭时由被控端串流落实：保存后 1 秒内结束当前会话（断开原因 REMOTE_CONTROL_DISABLED）并停止 Sunshine 实例，重新开启时启动 Sunshine 并恢复转发，见 `docs/modules/host-service/records.md` 与 docs/decisions.md 第 31 条。
+关闭时由被控端串流落实：保存后 1 秒内结束当前会话（断开原因 REMOTE_CONTROL_DISABLED）并停止 Sunshine 实例，重新开启时启动 Sunshine 并恢复转发，见 `docs/modules/host-service/records.md` 与 docs/decisions.md 第 34 条。
 
 ## 连接记录与会话订阅
 ### 枚举

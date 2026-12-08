@@ -42,7 +42,7 @@
 ### 返回
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| ConfigFile | `<dir>/sunshine.conf` | 启动 Sunshine 时作为位置参数传入 |
+| ConfigFile | `<dir>/sunshine.conf`，调用过 `WithConfigFile` 时为覆盖路径 | 启动 Sunshine 时作为位置参数传入 |
 | StateFile | `<dir>/sunshine_state.json` | Sunshine 的 `file_state` 与 `credentials_file` |
 | AppsFile | `<dir>/apps.json` | Sunshine 的 `file_apps` |
 | KeyFile / CertFile | `<dir>/credentials/cakey.pem`、`cacert.pem` | Sunshine 的 `pkey` 与 `cert`，独立证书 |
@@ -50,10 +50,13 @@
 | InstanceFile | `<dir>/desklink-instance.json` | DeskLink 自己保存的 API 凭据与上次基准端口，权限 0600 |
 | HomeDir | `<dir>/home` | 子进程的 HOME 与 XDG 目录 |
 
+### 配置文件路径覆盖
+`Layout.WithConfigFile(path)` 返回只改 `ConfigFile()` 的新布局：Windows 服务模式下 sunshinesvc 不转交参数，Sunshine 读 `<sunshine.exe 目录>\config\sunshine.conf`，所以 conf 要写到该处。`StateFile`、`AppsFile`、`KeyFile`、`CertFile`、`LogFile`、`InstanceFile` 与 `HomeDir` 仍在配置目录，conf 内这些键继续写绝对路径。`EnsureDirs` 同时创建 conf 所在目录。
+
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |
-| `ErrConfigDirInvalid` | 目录为空、不是绝对路径、含 `..` 或路径中没有 DeskLink 目录 | 调用方修正配置，不启动 |
+| `ErrConfigDirInvalid` | 目录为空、不是绝对路径、含 `..` 或路径中没有 DeskLink 目录；`WithConfigFile` 的路径同样规则校验 | 调用方修正配置，不启动 |
 
 ## 写入配置
 ### 功能描述
@@ -142,6 +145,7 @@
 | --- | --- | --- | --- | --- |
 | Options.BinaryPath | string | 是 | 绝对路径，文件存在且不是目录 | Sunshine 可执行文件 |
 | Options.ConfigDir | string | 是 | 同配置目录布局 | 独立配置目录 |
+| Options.ConfigFile | string | 否 | 同 `WithConfigFile`，为空沿用 `ConfigDir/sunshine.conf` | 覆盖 sunshine.conf 的位置，Windows 服务模式指向 sunshine.exe 目录下的 config |
 | Options.StartTimeout | time.Duration | 否 | 默认 30 秒 | 等待健康检查通过的上限 |
 | Options.StopTimeout | time.Duration | 否 | 默认 10 秒 | 等待进程退出的上限，超时强制结束 |
 | Options.IsPortSetFree | func(ports.PortSet) bool | 否 | 默认 `IsPortSetFree` | 端口探测，测试时注入 |
@@ -164,6 +168,7 @@ Start(ctx)
   |     +-- 超过 StartTimeout 或 ctx 取消 ------------> 结束进程，ErrStartTimeout
 ```
 
+- 工作目录与凭据核验：`--creds` 与正式启动的子进程工作目录都是 `filepath.Dir(Options.BinaryPath)`，Sunshine 按相对路径 `SUNSHINE_ASSETS_DIR` 查找 `assets`（macOS .app 为 `../Resources/assets`，Windows 为 `assets`），依据见 `docs/notes.md`。Sunshine 在 `Failed to apply config` 时退出码仍为 0，所以 `--creds` 执行后 Manager 还要核验 `credentials_file` 存在且非空，否则返回 `ErrCredentialsFailed: 凭据文件未生成: <脱敏输出>`；输出里的密码替换为 `***`。
 - 启动命令的参数顺序固定为配置文件路径在前，`--creds <用户名> <密码>` 在后：Sunshine 遇到第一个 `--` 参数后把其余参数作为命令参数，配置文件必须先出现才能让 `--creds` 写入我们自己的凭据文件。
 - `Stop`：Windows 直接结束进程；其他系统先发 SIGTERM，超过 StopTimeout 再强制结束。没有运行时返回 `ErrNotRunning`。
 - `CheckHealth`：进程已退出返回 `ErrProcessExited`；`/serverinfo` 不通或状态码不是 200 返回 `ErrUnhealthy`。
@@ -175,7 +180,7 @@ Start(ctx)
 | `ErrBinaryInvalid` | 二进制路径为空、非绝对路径、不存在或是目录 | 构造 Manager 时返回 |
 | `ErrAlreadyRunning` | 重复启动 | 调用方先 Stop |
 | `ports.ErrNoFreePortSet` | 上次与全部候选端口组都不空闲 | 设置页提示"找不到可用端口"，本机不可被控 |
-| `ErrCredentialsFailed` | `--creds` 命令失败，错误信息包含命令输出（不含密码） | 返回错误，不启动 |
+| `ErrCredentialsFailed` | `--creds` 命令失败，或退出码为 0 但凭据文件未生成或为空，错误信息包含命令输出（不含密码） | 返回错误，不启动 |
 | `ErrProcessExited` | 启动期间或健康检查时进程已退出 | 调用方记录日志并决定是否重启 |
 | `ErrStartTimeout` | 超时内健康检查未通过 | 已结束子进程后返回 |
 | `ErrNotRunning` | 未启动时 Stop | 调用方忽略或记录 |
@@ -208,6 +213,7 @@ Start(ctx)
   +-- WriteConfig(base)  ------------------------失败--> 返回，不调用 ServiceControl
   +-- ServiceControl.Stop  清掉上次残留 ---------失败--> ErrServiceControlFailed
   +-- BinaryPath 非空时执行 --creds ------------失败--> ErrCredentialsFailed，不调用 Start
+  |     工作目录为可执行文件目录，之后核验凭据文件非空，为空同样失败
   +-- ServiceControl.Start ---------------------失败--> ErrServiceControlFailed
   +-- 每 200 毫秒请求 /serverinfo
   |     +-- 返回 200 ---------------------------------> 记录 LastBase，返回端口组
@@ -216,7 +222,7 @@ Start(ctx)
 ```
 
 - macOS 的 sunshine plist `RunAtLoad` 与 `KeepAlive` 均为 false，服务只加载不自启，`kill SIGTERM` 后不会被 launchd 拉起，由 desk-link 手动启停，见 `docs/modules/core/macdeploy.md`。
-- `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`，服务的启动参数必须指向该文件。
+- `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`；macOS 服务的启动参数必须指向该文件，Windows 的 sunshinesvc 不转交参数，改由 `WithConfigFile` 把该路径设为 Sunshine 自己读取的位置。
 - 服务模式下 Manager 在 `ServiceControl.Stop` 之后、`ServiceControl.Start` 之前执行一次 `sunshine <conf> --creds <用户名> <密码>`，写入 `sunshine.conf` 中 `credentials_file` 指向的状态文件，服务读取同一份配置，管理接口才能通过 Basic 认证；Manager 仍不直接启动 Sunshine 进程。
 - 凭据在旧实例停止之后写入，避免旧实例退出时保存的状态覆盖新凭据；`--creds` 失败时返回包装了 `ErrCredentialsFailed` 的错误（密码替换为 `***`），不调用 `ServiceControl.Start`，Manager 保持未运行，可以重试。
 - `Options.BinaryPath` 在服务模式下用于执行 `--creds`：非空时要求绝对路径、文件存在且不是目录，否则返回 `ErrBinaryInvalid`；为空时不报错，但会跳过 `--creds` 直接启动服务，管理接口无法通过认证，自动配对会被 Sunshine 拒绝。子进程模式规则不变，仍必填。
@@ -283,7 +289,7 @@ Start(ctx)
 desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
 
 ### Windows 服务启动方式（T4 installer）
-Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。
+Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名不变，程序路径改为 `sunshine\tools\sunshinesvc.exe`、服务不再带参数，conf 的目标位置为 `sunshine\config\sunshine.conf`（`Options.ConfigFile` 非空时 Manager 用 `Layout.WithConfigFile` 覆盖，daemon 在 Windows 服务模式下传入），见 `docs/modules/installer/layout.md` 与 `docs/decisions.md` 第 32 条。
 
 ### 服务模式启动时序图（M1 集成 T6）
 下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 29 条。
@@ -302,6 +308,7 @@ host-service      Manager             配置目录          ServiceControl      
      |              |------------------------------------------>|                   |
      |              |  执行 --creds       |                    |                    |
      |              |  (BinaryPath 非空时)|                    |                    |
+     |              |  核验凭据文件       |                    |                    |
      |              |-------------------->|                    |                    |
      |              |  Start(启动服务)    |                    |                    |
      |              |------------------------------------------>|  kickstart/Start  |
@@ -318,5 +325,30 @@ host-service      Manager             配置目录          ServiceControl      
 ```
 
 - 写配置在启动服务之前：服务只读 `sunshine.conf`，先启动会读到过期端口。
+- Windows 的服务启动链如下图：sunshinesvc 不转交参数，Sunshine 无参数时读取自己目录下的 `config\sunshine.conf`，所以 `Layout.WithConfigFile` 把 conf 写到该处，其余状态文件仍在数据目录，见 `docs/decisions.md` 第 32 条。
+
+```ascii
++----------------------------------+
+| SCM Start desk-link-sunshine     |
+| sunshine\tools\sunshinesvc.exe   |
++----------------------------------+
+      |  工作目录设为 sunshine\
+      v
++----------------------------------+
+| 在用户会话启动 Sunshine.exe      |
+| 无参数                           |
++----------------------------------+
+      |  读取
+      v
++----------------------------------+
+| sunshine\config\sunshine.conf    |
++----------------------------------+
+      |  file_state、credentials_file、pkey、cert、log_path、file_apps
+      v
++----------------------------------+
+| ProgramData\DeskLink\sunshine\   |
+| 绝对路径，不依赖工作目录         |
++----------------------------------+
+```
 - `--creds` 在停止残留之后、启动服务之前执行，失败返回 `ErrCredentialsFailed` 且不调用 `ServiceControl.Start`。
 - 健康检查超时或 ctx 取消时 Manager 调用 `ServiceControl.Stop` 后返回错误，回到未运行。

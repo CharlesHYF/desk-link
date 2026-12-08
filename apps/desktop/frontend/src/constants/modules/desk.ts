@@ -217,21 +217,9 @@ export const SETTINGS_NAV_GROUPS: SideGroup[] = [
 			},
 
 			{
-				label: "防窥",
-				value: "privacy",
-				icon: ICONS.eyeOff,
-			},
-
-			{
 				label: "剪贴板与文件",
 				value: "clipboard",
 				icon: ICONS.clipboard,
-			},
-
-			{
-				label: "唤醒",
-				value: "wake",
-				icon: ICONS.power,
 			},
 		],
 	},

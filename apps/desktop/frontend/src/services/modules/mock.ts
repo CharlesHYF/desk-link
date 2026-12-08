@@ -50,10 +50,11 @@ import type {
 	SaveQualitySelectionReqVO,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
+	SetRemoteControlReqVO,
 	SettingsDataSource,
 	SettingsRespVO,
 	SettingsSaveReqVO,
-	SetRemoteControlReqVO,
+	StreamStats,
 	SwitchDisplayReqVO,
 	TransferItem,
 	UninstallFinishedRespVO,
@@ -93,8 +94,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 6,
 		lastSeen: "在线",
 		tailnetIp: "100.88.41.17",
-		canWake: true,
-		wakeRelayName: "",
 		kindText: "台式机 · 双显示器",
 		dnsName: "office-pc.lin-chen.example.com",
 		regionName: "",
@@ -141,8 +140,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 48,
 		lastSeen: "在线",
 		tailnetIp: "100.64.9.200",
-		canWake: false,
-		wakeRelayName: "",
 		kindText: "Mac Studio · Studio Display",
 		dnsName: "home-studio.lin-chen.example.com",
 		regionName: "香港",
@@ -179,8 +176,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 0,
 		lastSeen: "2 小时前",
 		tailnetIp: "100.92.3.55",
-		canWake: true,
-		wakeRelayName: "办公室台式机",
 		kindText: "工作站 · 高刷 4K",
 		dnsName: "render-box.lin-chen.example.com",
 		regionName: "",
@@ -218,8 +213,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 0,
 		lastSeen: "3 天前",
 		tailnetIp: "100.77.120.4",
-		canWake: false,
-		wakeRelayName: "",
 		kindText: "一体机",
 		dnsName: "parents-imac.lin-chen.example.com",
 		regionName: "东京",
@@ -256,8 +249,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 11,
 		lastSeen: "在线",
 		tailnetIp: "100.70.33.91",
-		canWake: true,
-		wakeRelayName: "",
 		kindText: "笔记本 · 1080p 屏",
 		dnsName: "meeting-room.lin-chen.example.com",
 		regionName: "",
@@ -453,6 +444,23 @@ const MOCK_INSTALL_TASKS: InstallTask[] = [
 		detail: "DeskLink",
 	},
 ];
+
+const MOCK_STREAM_STATS: StreamStats = {
+	latencyMs: 8,
+	bitrateMbps: 20,
+	bitrateHistory: [
+		19.2,
+		20.4,
+		21.1,
+		18.8,
+		20.0,
+		19.6,
+		21.3,
+		20.7,
+		19.9,
+		20.2,
+	],
+};
 
 const MOCK_UNINSTALL_TASKS: InstallTask[] = [
 	{
@@ -1151,6 +1159,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			releaseNotes: MOCK_RELEASE_NOTES,
 			installTasks: MOCK_INSTALL_TASKS,
 			uninstallTasks: MOCK_UNINSTALL_TASKS,
+			streamStats: MOCK_STREAM_STATS,
 		});
 	},
 

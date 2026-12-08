@@ -192,13 +192,21 @@
 暂无。
 
 ## 调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）
-- 未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe。本次环境拒绝了对 raw.githubusercontent.com 的下载请求，没有读到上游 `tools/sunshinesvc.cpp`，也没有下载 Sunshine-Windows-AMD64-lite.zip（v2026.914.233613）与 moonlight-qt v6.2.0 便携包，所以 moonlight-qt 便携包的目录结构未确认。
+- 已核实（2026-12-08，依据见下方 devtest-fixes T2 调查记录）：sunshinesvc.exe 不把命令行参数转交给 sunshine.exe，`CreateProcessAsUserW` 的命令行只有程序名 `Sunshine.exe`。原记录：本次环境拒绝了对 raw.githubusercontent.com 的下载请求，没有读到上游 `tools/sunshinesvc.cpp`，也没有下载 Sunshine-Windows-AMD64-lite.zip（v2026.914.233613）与 moonlight-qt v6.2.0 便携包，所以 moonlight-qt 便携包的目录结构未确认。
 - 部分确认：本机另一个会话的临时目录里有一份 `Sunshine-Windows-AMD64-lite.zip`（38060196 字节，条目日期 2026-09-15，文件名不含版本，无法证明就是 v2026.914.233613），`unzip -l` 列表显示：全部内容在顶层目录 `Sunshine/` 下，`Sunshine/sunshine.exe` 在该目录根，`Sunshine/tools/` 下有 `audio-info.exe`、`dxgi-info.exe`、`sunshinesvc.exe`，根目录没有 `sunshinesvc.exe`，另有 `assets/`、`scripts/`、`zlib1.dll`。因此 `-sunshine-dir` 要指向解压出的 `Sunshine` 子目录，而不是压缩包解压位置；本次未执行其中任何程序。
-- 影响（若不转交）：`desk-link-sunshine` 的 Args 里的 sunshine.conf 路径不会传到 sunshine.exe，Sunshine 会读自己的默认配置，desk-link 写入的端口、凭据与只监听回环地址的设置全部不生效。按任务要求不改服务参数，列为交付待确认项。
-- 影响（若 sunshinesvc.exe 按自身所在目录定位 sunshine.exe）：它在上游压缩包的 `tools\` 下时，定位的是 `tools\` 的上一级或同级，而 bundle 把它额外放到 `sunshine/sunshinesvc.exe`，与 `sunshine.exe` 同目录；这一点同样未确认，真机启动 desk-link-sunshine 后核对。
-- 确认方法：读上游 `tools/sunshinesvc.cpp` 里构造 sunshine.exe 命令行与查找 sunshine.exe 路径的部分；解压两个压缩包列出目录；真机在 Windows 上 `sc start desk-link-sunshine` 后用 `wmic process where name="sunshine.exe" get commandline` 看实际命令行。
-- 已做的兼容：`desklink-bundle` 先找 `-sunshine-dir` 根目录的 sunshinesvc.exe，没有再找 `tools\sunshinesvc.exe` 并额外登记为 `sunshine/sunshinesvc.exe`，`tools\` 下原文件保留；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
+- 已核实（不转交成立）：`desk-link-sunshine` 服务参数里的 sunshine.conf 路径从未传到 sunshine.exe，Sunshine 读的是自己目录下 `config\sunshine.conf`，desk-link 写入的端口、凭据与只监听回环地址的设置全部不生效；已改为服务不带参数，conf 的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，desk-link 经 `daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 与 `Layout.WithConfigFile` 写到该位置，见 `docs/decisions.md` 第 32 条。
+- 已核实（按自身所在目录定位成立）：sunshinesvc.exe 把当前目录设为自身路径去掉文件名与所在目录后的目录，再以相对名 `Sunshine.exe` 启动；它放在 `sunshine\` 根目录时当前目录变成安装根目录，找不到 Sunshine.exe。已改为安装到 `sunshine\tools\sunshinesvc.exe`，去掉两级后正是 `sunshine.exe` 所在目录，与上游压缩包的 `tools\` 布局一致。
+- 已执行的确认方法：读上游分支 `tools/sunshinesvc.cpp`、`src/platform/windows/misc.cpp`、`src/config.cpp`，行号见下方 devtest-fixes T2 调查记录；真机 `sc start desk-link-sunshine` 后 session 1 出现 sunshine.exe 与 30 秒健康检查仍需手工实跑，步骤见 `test_cases/installer/manual/windows_sunshine_service_launch.md`。
+- 已做的兼容（2026-12-08 更新）：`desklink-bundle` 统一把 sunshinesvc.exe 登记到 `sunshine/tools/sunshinesvc.exe`，`-sunshine-dir` 下 `tools\` 与根目录两处来源都接受，两处都有时以 `tools\` 为准，根目录来源不再在包内 `sunshine/` 根目录留一份；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
 - 推荐版本已写入 `desklink-bundle -h` 与 `docs/modules/installer/payload.md`：Sunshine LizardByte v2026.914.233613（Sunshine-Windows-AMD64-lite.zip）、Moonlight moonlight-qt v6.2.0。
+## 调查记录：sunshinesvc 查找 sunshine.exe 与参数转交（devtest-fixes T2，2026-12-08）
+- 依据源码：`/Library/CodeProject/desk-link-sunshine`（Sunshine 分支，提交 89be477e），只读源码，没有执行任何程序。
+- 工作目录：`tools/sunshinesvc.cpp:378-390` 的 `main` 取 `GetModuleFileNameW` 得到的路径，循环两次（382 行）各去掉最后一级，再 `SetCurrentDirectoryW`（388 行）；注释（379 行）写明去掉的是文件名和最后一个文件夹。sunshinesvc.exe 在 `sunshine\tools\` 下，工作目录就是 `sunshine\`。
+- 启动方式：`tools/sunshinesvc.cpp:298` 为 `CreateProcessAsUserW(console_token, L"Sunshine.exe", nullptr, ...)`，应用名为相对名、命令行为空，靠当前目录查找 `Sunshine.exe`，服务参数（`ServiceMain` 收到的 argv）没有任何转交。`main` 唯一识别的参数是 `--terminate <pid>`（373 行），用于向 Sunshine 发送 Ctrl-C。
+- 配置位置：`src/platform/windows/misc.cpp:168-172` 的 `appdata()` 为 `sunshine.exe` 所在目录下的 `config`；`src/config.cpp:883` 把默认 `config_file` 设为 `appdata()/sunshine.conf`，`src/config.cpp:2099-2104` 在不存在时创建 `config` 目录与空 conf。所以无参数启动的 Sunshine 读 `<sunshine.exe 目录>\config\sunshine.conf`。
+- 结论：旧布局下 sunshinesvc.exe 在 `sunshine\` 根目录，工作目录变成安装根目录，`Sunshine.exe` 找不到，服务 Args 里的 conf 路径即使存在也不会被使用。修正见 `docs/decisions.md` 第 32 条。
+- 未确认：真实 SCM 启动后 session 1 出现 sunshine.exe、30 秒内健康检查通过，需要 Windows 真机，步骤见 `test_cases/installer/manual/windows_sunshine_service_launch.md`。
+- 已验证（自动测试）：`sunshineLaunch.ConfigFile` 经 `buildDefaultOptions`、`hostStream.createInstance` 传给 `sunshine.NewManager`，Manager 用 `Layout.WithConfigFile` 生成布局；服务模式启动时 conf 写在覆盖路径，状态与凭据文件仍在数据目录，见 `TestCreateInstanceWritesWindowsServiceConfigToSunshineExeDirectory`、`TestServiceModeWritesConfigToConfigFileOverride`。
 ## 调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）
 - 未确认：2026-12-07 计划下载 LizardByte/Sunshine v2026.914.233613 的 `Sunshine-macOS-arm64.dmg`，用 `hdiutil attach -nobrowse -readonly` 挂载后执行 `plutil -extract CFBundleExecutable raw -o - /Volumes/<卷名>/Sunshine.app/Contents/Info.plist` 读取，但当前执行环境拒绝了 `gh release view` 与 `curl` 的网络请求，没有取得 DMG，也没有实跑上述命令，所以没有任何命令输出可作依据。
 - 暂定值：`macdeploy.SunshineExecutableName = "sunshine"`，来源是对上游构建目标名的推测，不是查证结果。
@@ -231,3 +239,18 @@
 - 未验证：`/control-banner` 页面 `--wails-draggable: drag` 在 Wails 无边框窗口内是否整条可拖动、断开按钮是否不触发拖动。单元测试只核对样式声明。确认方法：Go 侧创建提示窗口后真机拖动整条与点击断开。
 - 未验证：连接记录页与 `ListConnectionRecords` 的真实联调。单元测试用假 `fetch` 核对请求体与枚举转换。确认方法：真机产生一次成功与一次密码错误的连接后打开 `/records`，核对时间、链路与时长。
 - 未确认：protojson 在 Connect JSON 下省略默认值，`isLanConnectAllowed` 为 false 时字段缺失，前端按缺省 false 解析；若 host-service 配置了输出默认值则两种写法都能解析。确认方法：抓取 `GetConnectCodeInfo` 响应体。
+## 调查记录：Sunshine --creds 工作目录与 assets 查找方式（devtest-fixes T1，2026-12-08）
+- 现象：`sunshine <conf> --creds <用户名> <密码>` 在 `file_apps` 不存在时输出 `Failed to apply config` 但退出码为 0，`credentials_file` 没有生成，之后子进程模式启动时替身与真实 Sunshine 都读不到凭据。
+- 依据：分支 `/Library/CodeProject/desk-link-sunshine` 的 `src/config.cpp:1860-1868` 在 `file_apps` 不存在时执行 `fs::copy_file(SUNSHINE_ASSETS_DIR "/apps.json", stream.file_apps)`，复制失败抛出文件系统异常，由上层打印 `Failed to apply config`。`SUNSHINE_ASSETS_DIR` 是编译期字符串，经 `cmake/compile_definitions/common.cmake:202-205` 写入编译定义，没有定义时默认 `assets`（`common.cmake:53-54`），因此按进程工作目录解析。
+- macOS .app 构建：`cmake/compile_definitions/macos.cmake:8-10` 把 `SUNSHINE_ASSETS_DIR_DEF` 设为 `../Resources/assets`，相对 `Sunshine.app/Contents/MacOS`（可执行文件目录）解析为 `Contents/Resources/assets`，所以工作目录取可执行文件目录即可，不需要改成 `Contents/Resources`。Homebrew 构建（`macos.cmake:5-6`）用安装前缀绝对路径，不受工作目录影响。
+- Windows：`cmake/compile_definitions/windows.cmake` 没有覆盖该变量，`unix.cmake:8-9` 的前缀拼接只对非 Apple 的 unix 生效，保持默认 `assets`；`cmake/packaging/windows.cmake:46-48` 把 assets 安装到 `sunshine.exe` 同级的 `assets` 目录，工作目录取可执行文件目录即可。
+- 主进程同样受影响：`src/confighttp.h:26` 的 `WEB_DIR`、`src/process.h:30` 的默认应用图片、`src/process.cpp:612,623` 的应用图片、`src/platform/windows/display_vram.cpp:39` 的着色器目录都按同一相对路径读取，所以 `spawn` 的工作目录一并改为可执行文件目录；conf 中的路径（`credentials_file`、`file_apps`、`log_path`、证书）均为绝对路径，不依赖工作目录。
+- 未验证：上游发布包（LizardByte v2026.914.233613 的 `Sunshine.app` 与 Windows lite 压缩包）的编译定义没有读取，上述结论来自本仓库依赖的分支源码；确认方法：真机在 `Contents/MacOS` 之外的目录执行 `Sunshine.app/Contents/MacOS/sunshine <conf> --creds u p`，确认 `credentials_file` 生成。
+
+## 调查记录：文件日志与 core.log 中 MallocStackLogging 提示（devtest-fixes T4，2026-12-08）
+- 日志现状：`apps/host-service/cmd/desk-link/main.go` 与 `apps/desktop/cmd/desklink/main.go` 原先只写 stderr。Windows 服务没有 stderr 去处，`C:\ProgramData\DeskLink\logs` 为空；macOS 由 plist 的 `StandardErrorPath` 写入 `core.log`，没有轮转。现改为 run 模式写 `desk-link.log`、桌面应用写 `desklink.log`，均 5 MiB 轮转保留 3 个备份，设计见 `docs/modules/core/logging.md`。
+- MallocStackLogging 来源核查：在仓库内搜索 `MallocStackLogging`、`MALLOC_STACK` 与 `EnvironmentVariables` 均无命中；`BuildCorePlist` 与 `BuildSunshinePlist`（`packages/core/macdeploy/plist.go`）只写 Label、ProgramArguments、RunAtLoad、KeepAlive、WorkingDirectory、StandardOutPath、StandardErrorPath，没有 `EnvironmentVariables` 键。结论：来源不是 plist，不修改 `plist.go`，`plist_test` 增加断言防止今后写入该环境。
+- 环境继承路径：launchd 起 LaunchDaemon 时只带 plist 声明的环境与系统默认环境，所以该提示更可能来自 launchd 域内的环境（例如曾执行 `sudo launchctl setenv MallocStackLogging 1`），或来自在 Xcode、带 `MallocStackLogging` 的终端里手动启动的进程。desk-link 启动 Sunshine 子进程时 `packages/core/sunshine/manager.go:505` 用 `os.Environ()` 继承自身环境，`ExecRunner` 执行 `launchctl`、`plutil` 等命令同样继承，因此环境里有该变量时每个子进程退出时都会向 stderr 打印提示。
+- 未确认：本机没有已部署的 `com.desklink.core`（`launchctl print system/com.desklink.core` 返回 Could not find service），`/Library/Logs/DeskLink/core.log` 不存在，`launchctl getenv MallocStackLogging` 为空，所以没有取得提示的原始输出与真实来源。确认方法：在出现提示的机器上执行 `sudo launchctl print system | grep -i malloc`、`launchctl getenv MallocStackLogging`、`ps eww -p $(pgrep -x com.desklink.core) | tr ' ' '\n' | grep -i malloc`。若变量来自 launchd 域，用 `sudo launchctl unsetenv MallocStackLogging` 清除；若来自启动方式，改用不带该变量的终端启动。
+- 日志内容检查：服务与桌面现有 `logger` 调用的字段只含错误、路径、端口、会话 ID、主机名，没有连接码、固定密码、Sunshine 密码与令牌。
+- tsnet 日志已被接管：`packages/core/tailnet/tsnet_backend.go:54` 设置了 `UserLogf: newUserLogf(config.Logger)`，`:60-72` 丢弃含 `://` 的行，一次性登录链接不会写入日志文件；tsnet v1.102.4 的 `Logf` 为 nil 时 `tsLogf` 直接返回（`tsnet.go:829-831`），不走标准库 `log`。该包无需为本任务再改。
