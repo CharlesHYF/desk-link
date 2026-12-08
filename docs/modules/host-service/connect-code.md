@@ -63,6 +63,20 @@
 - 本机确认默认开启，可在设置中关闭；只对临时码生效，固定密码连接不弹确认。同一时刻只处理一个确认请求，其余请求直接返回"对方正在处理另一个连接请求，请稍后再试"。确认超时默认 30 秒，按拒绝处理，拒绝与超时不计入输错，也不刷新临时码。
 - 同一来源连续输错 5 次锁定 5 分钟，输对后清零该来源的连续次数；核验前先预占名额，已输错次数加核验中的次数达到 5 时直接按锁定处理，所以并发输错也最多核验 5 次；固定密码的 argon2id 核验同时最多 2 个，限制内存占用；全局 1 小时内累计输错 20 次，暂停全部连接码连接并自动刷新临时码，直到设备主人调用 `ResumeConnectCode`。已处于锁定或暂停时的请求不再计入输错。
 - 设置文件损坏时服务启动失败，不静默清除固定密码；保存失败时内存保持原值。
+- 本机断开会话后刷新临时码：`LocalService.EndActiveSession` 成功后调用 `RefreshCode`，界面经 `WatchConnectRequests` 收到 `is_state_changed` 后重读状态；没有会话时返回 `NotFound`，临时码不变。
+
+## 允许局域网连接码连接
+### 功能描述
+设置 被控 的"允许局域网连接码连接"开关，默认允许。`storedSettings` 新增字段 `is_lan_connect_disabled`（取反保存，旧文件没有该字段时按允许处理，保存时不丢失固定密码与确认开关）。`Manager.SetLANConnectAllowed(isAllowed)` 保存后，`LocalService.SetLANConnectAllowed` 调用 `hostStream.HandleLANConnectChanged` 重新判定局域网接口与局域网转发。
+
+### 入参与返回
+| 接口 | 入参 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| `SetLANConnectAllowed` | is_allowed | 空 | 保存失败返回 `Internal`，设置保持原值 |
+| `GetConnectCodeInfo` | 无 | 新增 `is_lan_connect_allowed` | 默认 true |
+
+### 判定规则
+局域网接口监听与局域网转发共用同一规则（`hostStream.isLANForwardingEnabled` 与 `shouldForwardOnLAN`）：被控开关开启，并且（tailnet 要求登录，或 `Options.IsLANForwardingEnabled` 与用户设置都为允许）。所以关闭设置后，已登录 tailnet 的电脑不再监听局域网接口与局域网转发；未登录 tailnet 时没有其他连接途径，仍按 PRD 3.5 保持监听。重启后从 `connect-code.json` 读取设置，局域网接口按设置启动。
 
 ## 本机确认事件
 `WatchRequests(ctx)` 先推送等待中的请求，再推送新请求与结束事件（`IsResolved` 为 true）；临时码更换、全局暂停、恢复连接时推送 `IsStateChanged` 为 true 的事件（其余字段为空），界面据此重新读取 `GetConnectCodeInfo`；订阅者通道已满时丢弃事件，不阻塞校验。`RespondRequest(id, isAllowed)` 在请求不存在、已结束或已被响应过时返回 `ErrUnknownRequest`，重复响应不会阻塞。

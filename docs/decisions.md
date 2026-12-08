@@ -225,3 +225,19 @@
 **代价**：Windows 实现只通过交叉编译与 vet，没有在真机核对；守护进程下 CoreGraphics 是否可用、切换显示器 5 秒内恢复、中继下重新协商的黑屏时长都待实测（见 notes.md 待实测）；显示器查询每秒一次系统调用；切换显示器会重启 Sunshine，进行中的串流会中断；Windows 设备 ID 算法复刻自 libdisplaydevice，该库升级后需重新对照；编码器能力文件由 Sunshine 分支写入，写入方不在本仓库。
 **影响**：`desklink-encoder-capabilities.json` 的版本 1 格式、`quality.json` 的版本 1 格式、Wails 方法名与 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored` 三个事件名视为约定，改动要兼容旧数据；界面显示的可选项与 Moonlight 启动参数始终来自同一次 `Compute` 结果；文档位置见 `docs/modules/core/display.md`、`docs/modules/host-service/hostinfo.md`、`docs/modules/desktop/quality.md`、`docs/modules/desktop/streaming.md`。
 **放弃的方案**：解析 Sunshine 日志取显示器，格式随版本变化；改 Sunshine 分支接受 GDI 名称，要长期维护分支补丁；用系统热插拔事件替代轮询，两个平台接口差异大，1 秒轮询已满足提示延迟；中继变直连时自动升档，会在链路抖动时反复重启串流；前端与 Go 各保留一份计算，两份规则迟早不一致。
+
+## 31. 主机安全与连接记录实现取舍（T1，2026-12-08）
+**选择**：
+- 本地接口契约一次定下：`ListConnectionRecords`、`ClearConnectionRecords`、`SetLANConnectAllowed`、`WatchActiveSession`、`ExportDiagnostics` 五个方法与 `ConnectionRecord` 及五个枚举，`GetConnectCodeInfoResponse` 新增 `is_lan_connect_allowed`。生成代码无法合并，之后其他任务不再改 `local.proto`。
+- 连接记录由 `internal/records` 保存为数据目录下的 `connection-records.json`，整文件原子替换，写入与加载时先删 180 天前的记录再只留最新 5000 条。记录结构里没有连接码、密码、令牌、密钥的字段，从结构上排除泄露。
+- 被控侧在 `RequestSession` 外层包一层记录，控制侧在 `ConnectDevice` 外层包一层记录，两侧都只注入 `Append` 与 `Finish` 两个方法的接口。被控会话结束靠 `Session.RecordID` 加 `session.Manager` 结束处理函数补全，不在 remoteapi 里另建会话到记录的映射。
+- `session.Manager` 新增 `EndWithReason`，`End` 等价于原因未指定，结束处理函数收到的 `Session.EndReason` 在租约过期时为 NETWORK_LOST。新增 `Watch` 订阅当前会话状态，订阅方过慢时丢弃最旧状态，保证最后读到的是最新状态。
+- 被控开关关闭由 `hostStream.HandleRemoteControlChanged` 落实：先结束会话（原因 REMOTE_CONTROL_DISABLED）再停止转发与 Sunshine，开启时启动被挂起的实例并恢复转发。开关关闭时启动服务只创建 Sunshine 实例不启动。这与第 17 条一致：tailnet 接口 47980 仍常驻，由 `RequestSession` 拒绝连接，停止的是 Sunshine 转发端口与局域网接口；与第 29 条一致：Sunshine 由 desk-link 按需启停。
+- 记录路径取 `Options.ConnectionStatePath` 所在目录下的 `connection-records.json`，被控侧记录依赖用 `remoteapi.WithRecording` 包装处理器，经请求上下文传给 `RequestSession`，局域网入口额外标记 `IsLANEntry`。
+- 控制端心跳把 `Unauthenticated` 与 `PermissionDenied` 都视为被控端已没有该会话并立即清理，不再等 3 次失败。被控端令牌失效返回的就是 `Unauthenticated`，原先只识别 `PermissionDenied` 是 connection.md 记录过的缺口。
+- 允许局域网连接码连接保存在 `connect-code.json`（`is_lan_connect_disabled`，旧文件缺省为允许），与 `Options.IsLANForwardingEnabled` 同时为允许才监听，规则仍按 PRD 3.5：未登录 tailnet 时不受设置限制。
+- 本机断开会话后刷新临时码，沿用 `WatchConnectRequests` 的 `is_state_changed` 通知界面，不新增事件。
+**理由**：PRD 3.7 要求关闭被控后立即断开且 Sunshine 停止，必须先结束会话，因为结束处理函数要经运行中的 Sunshine 关闭串流并取消连接码配对，反过来先停 Sunshine 会让配对残留到下次启动才取消。记录文件按整文件原子写，5000 条约 1 MB，写入频率只有连接申请，不需要追加日志或数据库。控制端能区分的断开原因只有三种，所以无法区分被控端本地断开与关闭被控，统一记为被控端本地断开。
+**代价**：重新开启被控开关时要等 Sunshine 启动（最长 30 秒）才恢复转发，期间变化通知串行处理，此时再次关闭开关会等启动结束才结束会话，不满足 1 秒；每次写入重写整个文件；启动时残留的进行中记录不知道结束时间，时长保持 0；记录路径没有独立的 `Options` 字段，取 `ConnectionStatePath` 所在目录；记录依赖经 `remoteapi.WithRecording` 的上下文传入，不是 `Dependencies` 字段，二者都是为了不改 `daemon.go` 与 `remoteapi/server.go`，后续若放开这两个文件可改为显式字段。
+**影响**：`connection-records.json` 的版本 1 格式与五个枚举的数值视为约定，改动要兼容旧数据；诊断导出由 `localservice.DiagnosticsExporter` 注入，未注入时返回 `Unimplemented`；文档位置见 `docs/modules/host-service/records.md`、`connection.md`、`connect-code.md` 与 `docs/modules/proto/local-api.md`。
+**放弃的方案**：在 remoteapi 里维护会话编号到记录编号的映射，会话由租约过期或替换结束时没有通知入口，要再接一套回调；记录追加写日志文件，清理 180 天与 5000 条需要重写文件，复杂度更高；先停 Sunshine 再结束会话，配对取消会失败；关闭局域网设置时不论是否登录都停止监听，未登录的电脑会彻底无法连接，与 PRD 3.5 冲突。

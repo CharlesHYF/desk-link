@@ -1,6 +1,6 @@
 // 被控端局域网接口的 TLS 监听生命周期，按被控开关与登录状态开启或关闭监听
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -38,13 +38,13 @@ type lanAPIServer struct {
 
 // newLANAPIServer 创建局域网接口，地址为空、创建处理器或证书失败时返回 nil，失败只记录告警。
 // 局域网上的临时码、固定密码与会话令牌必须加密传输，证书无法就绪时宁可不提供直连。
-func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, address string, certificatePath string) *lanAPIServer {
+func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, recording remoteapi.RecordingOptions, address string, certificatePath string) *lanAPIServer {
 	if address == "" {
 		return nil
 	}
 
 	dependencies.Verifier = lanAccountVerifier{}
-	handler, err := remoteapi.NewHandler(dependencies)
+	baseHandler, err := remoteapi.NewHandler(dependencies)
 
 	if err != nil {
 		logger.Warn("创建局域网接口失败，连接码直连不可用", "error", err)
@@ -52,6 +52,8 @@ func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, a
 		return nil
 	}
 
+	recording.IsLANEntry = true
+	handler := remoteapi.WithRecording(baseHandler, recording)
 	certificate, err := loadOrCreateLANCertificate(logger, certificatePath)
 
 	if err != nil {

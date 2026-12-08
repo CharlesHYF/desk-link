@@ -1,6 +1,6 @@
 // 局域网接口与局域网端口转发的单元测试，覆盖未登录时用连接码直连被控端的链路
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -346,4 +348,94 @@ func TestLocalAPIExposesLANCertificateFingerprint(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, getCertificateFingerprint(tls.Certificate{Certificate: [][]byte{state.PeerCertificates[0].Raw}}), info.Msg.GetCertificateFingerprint(), "界面展示的指纹必须等于局域网接口实际出示的证书指纹")
+}
+
+func TestLANRequestSessionRecordsLANControlledRecordsWithoutSecrets(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
+	options.ConnectionStatePath = filepath.Join(t.TempDir(), "connections.json")
+	localClient, stop := runUntilLocalAPIReady(t, options)
+
+	_, err := localClient.SetConnectConfirmRequired(context.Background(), connect.NewRequest(&desklinkv1.SetConnectConfirmRequiredRequest{IsRequired: false}))
+	require.NoError(t, err)
+
+	info, err := localClient.GetConnectCodeInfo(context.Background(), connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+
+	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+options.LANRemoteAPIAddress)
+	request := func(credential string) *connect.Request[desklinkv1.RequestSessionRequest] {
+		return connect.NewRequest(&desklinkv1.RequestSessionRequest{
+			ClientId:   "client-1",
+			ClientName: "Control PC",
+			AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+			Credential: credential,
+		})
+	}
+
+	_, err = lanClient.RequestSession(context.Background(), request("000000"))
+	require.Error(t, err)
+
+	_, err = lanClient.RequestSession(context.Background(), request(info.Msg.GetTemporaryCode()))
+	require.NoError(t, err)
+
+	response, err := localClient.ListConnectionRecords(context.Background(), connect.NewRequest(&desklinkv1.ListConnectionRecordsRequest{}))
+	require.NoError(t, err)
+
+	require.Len(t, response.Msg.GetRecords(), 2)
+	assert.Equal(t, desklinkv1.ConnectionResult_CONNECTION_RESULT_SUCCESS, response.Msg.GetRecords()[0].GetResult())
+	assert.Equal(t, desklinkv1.ConnectionResult_CONNECTION_RESULT_WRONG_PASSWORD, response.Msg.GetRecords()[1].GetResult())
+
+	for _, record := range response.Msg.GetRecords() {
+		assert.Equal(t, desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROLLED, record.GetDirection())
+		assert.Equal(t, desklinkv1.ConnectionLink_CONNECTION_LINK_LAN, record.GetLink())
+		assert.Equal(t, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE, record.GetMethod())
+		assert.Equal(t, "Control PC", record.GetPeerName())
+	}
+
+	stop()
+
+	content, err := os.ReadFile(getConnectionRecordsPath(options))
+	require.NoError(t, err)
+	assert.NotContains(t, string(content), info.Msg.GetTemporaryCode(), "记录文件不得出现连接码")
+	assert.NotContains(t, string(content), "000000", "记录文件不得出现输错的连接码")
+
+	reloaded, err := records.New(records.Options{Path: getConnectionRecordsPath(options)})
+	require.NoError(t, err)
+
+	for _, record := range reloaded.List(records.Filter{}, 0) {
+		assert.False(t, record.IsInProgress, "服务退出时进行中的记录必须已结束")
+	}
+}
+
+func TestClearConnectionRecordsThroughLocalAPIPersistsEmptyList(t *testing.T) {
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	options.LANRemoteAPIAddress = pickFreeLoopbackAddress(t)
+	options.IsLANForwardingEnabled = true
+	options.ConnectionStatePath = filepath.Join(t.TempDir(), "connections.json")
+	localClient, stop := runUntilLocalAPIReady(t, options)
+
+	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+options.LANRemoteAPIAddress)
+	_, err := lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "Control PC",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		Credential: "000000",
+	}))
+	require.Error(t, err)
+
+	_, err = localClient.ClearConnectionRecords(context.Background(), connect.NewRequest(&desklinkv1.ClearConnectionRecordsRequest{}))
+	require.NoError(t, err)
+
+	response, err := localClient.ListConnectionRecords(context.Background(), connect.NewRequest(&desklinkv1.ListConnectionRecordsRequest{}))
+	require.NoError(t, err)
+	assert.Empty(t, response.Msg.GetRecords())
+
+	stop()
+
+	reloaded, err := records.New(records.Options{Path: getConnectionRecordsPath(options)})
+	require.NoError(t, err)
+	assert.Empty(t, reloaded.List(records.Filter{}, 0))
 }

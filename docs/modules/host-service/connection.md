@@ -46,6 +46,8 @@
 | NewHostInfoClient | 经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，只走 tailnet，与 SessionService 的 tailnet 客户端共用同一个传输 | 按对端 tailnet 地址创建 HostInfoService 客户端 |
 | PairingTimeout | 70 秒 | PairDevice 等待上限：被控端排队最长 30 秒、30 秒配对锁，再留 10 秒余量 |
 | Logger | 丢弃日志 | 日志输出 |
+| Recorder | nil | 连接记录写入，`records.Store` 满足，为 nil 时不记录，见 `docs/modules/host-service/records.md` |
+| Links | nil | 对端链路快照，`tailnet.LinkMonitor` 满足，用于判定连接记录的链路，为 nil 时经 tailnet 的记录链路为未知 |
 
 远端调用的单次超时分两档，均不对外暴露为选项：
 
@@ -201,10 +203,21 @@
 | 该设备没有活动连接 | `FailedPrecondition` | 没有会话令牌，不调用对端 |
 | 对端返回错误 | 与对端相同 | 显示器不存在为 `NotFound`，切换失败为 `Unavailable` |
 
+## 连接记录
+`ConnectDevice`（含 `peer_address` 直连）每次有效发起记一条 CONTROL 记录：参数校验通过后才算有效尝试，之后无论成败都记录。失败按 `ConnectFailure` 原因映射结果，成功的记录标记为进行中，保存在连接对象的 `recordID` 上；连接释放时（`releaseConnection`）补全时长与断开原因：
+
+| 释放原因 | 断开原因 |
+| --- | --- |
+| `releaseByCaller`（EndConnection、重复连接、服务关闭） | CONTROLLER_ENDED |
+| `releaseByHeartbeat`（心跳返回令牌失效或会话编号不匹配，被控端已没有该会话） | HOST_LOCAL_ENDED |
+| `releaseByHeartbeatFailure`（心跳连续 3 次失败） | NETWORK_LOST |
+
+映射表、字段取值与保留策略见 `docs/modules/host-service/records.md`。记录失败只写日志，不影响连接结果。
+
 ## 心跳
 - 间隔：首次未知时 10 秒；每次心跳成功后取远端 `lease_seconds` 的三分之一，租约为 0 时沿用上次间隔。
 - 请求：带 `session_id` 与请求头 `x-desklink-session-token`，单次超时 10 秒。
-- 会话结束判定：远端返回 `PermissionDenied` 立即判定；其余错误连续 3 次失败判定，成功一次清零计数。
+- 会话结束判定：远端返回 `Unauthenticated`（令牌失效）或 `PermissionDenied`（会话编号与令牌不匹配）立即判定；其余错误连续 3 次失败判定，成功一次清零计数。
 - 判定后清理该连接：从内存移除并关闭回环转发，不再通知远端（对端已拒绝或不可达）。仅当它仍是该设备的当前连接时才关闭回环转发，避免旧连接的清理误关新连接的转发。
 - 心跳协程由连接自己的 context 控制，EndConnection、Close 或判定会话结束时退出。
 
@@ -277,14 +290,14 @@ runHeartbeat 每轮
         |
         +-- 成功            --> failureCount 清零, 间隔取 lease_seconds / 3
         |
-        +-- PermissionDenied --> 立即判定会话结束 --> releaseConnection(releaseByHeartbeat)
-        |                      (被控端只在 session_id 与令牌不匹配时返回)
+        +-- Unauthenticated / PermissionDenied --> 立即判定会话结束 --> releaseConnection(releaseByHeartbeat)
+        |                      (令牌失效或 session_id 与令牌不匹配)
         |
         +-- 其他错误        --> failureCount 加 1
               |
               +-- 小于 3 次 --> 沿用间隔, 继续下一轮
               |
-              +-- 达到 3 次 --> releaseConnection(releaseByHeartbeat)
+              +-- 达到 3 次 --> releaseConnection(releaseByHeartbeatFailure)
 
 releaseConnection(releaseByHeartbeat)
   |
@@ -293,7 +306,7 @@ releaseConnection(releaseByHeartbeat)
   +-- 不调用 EndSession
 ```
 
-- 被控端会话正常结束（EndSession、本机断开、租约过期）后令牌失效，Heartbeat 在鉴权阶段返回 `Unauthenticated`（`remoteapi/auth.go`），不会出现 `PermissionDenied`；控制端按普通失败计数，连续 3 次后清理，从会话结束起约 20 至 35 秒。只识别 `PermissionDenied` 为立即结束是当前实现的已知缺口，待代码任务改为同时识别会话令牌失效。
+- 被控端会话正常结束（EndSession、本机断开、关闭被控、租约过期）后令牌失效，Heartbeat 在鉴权阶段返回 `Unauthenticated`（`remoteapi/auth.go`）；控制端同时识别 `Unauthenticated` 与 `PermissionDenied` 为会话已结束并立即清理，断开原因记为 HOST_LOCAL_ENDED。被控服务重启后令牌全部失效，同样按此处理。
 - 心跳判定会话结束后只清理控制端一侧：对端已拒绝或不可达，不再通知被控端。
 - 被控端侧的收尾由租约过期回收完成：会话管理器 `RunExpiryCheck` 每 5 秒检查，过期后调用结束处理函数请求 Sunshine 关闭串流。
 

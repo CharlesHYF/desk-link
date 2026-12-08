@@ -1,6 +1,6 @@
 // connection 包测试共用的假依赖、假被控端与测试装配
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connection
 
@@ -21,6 +21,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -405,8 +406,40 @@ func (remote *fakeRemote) getEndSessionIDs() []string {
 	return append([]string(nil), remote.endSessionIDs...)
 }
 
+// testClock 是可手动推进的测试时钟。
+type testClock struct {
+	mutex   sync.Mutex
+	current time.Time
+}
+
+func (clock *testClock) now() time.Time {
+	clock.mutex.Lock()
+	defer clock.mutex.Unlock()
+
+	return clock.current
+}
+
+func (clock *testClock) advance(duration time.Duration) {
+	clock.mutex.Lock()
+	defer clock.mutex.Unlock()
+
+	clock.current = clock.current.Add(duration)
+}
+
+// fakeLinks 返回预设的对端链路快照。
+type fakeLinks struct {
+	links []tailnet.PeerLink
+}
+
+func (links *fakeLinks) GetLinks() []tailnet.PeerLink {
+	return links.links
+}
+
 // harness 是一套装配好的连接服务与全部假依赖。
 type harness struct {
+	records   *records.Store
+	clock     *testClock
+	links     *fakeLinks
 	service   *Service
 	peers     *fakePeers
 	loopback  *fakeLoopback
@@ -430,10 +463,17 @@ func newHarness(t *testing.T) *harness {
 	peers := newFakePeers()
 	loopback := &fakeLoopback{recorder: recorder}
 	statePath := filepath.Join(t.TempDir(), "connection.json")
+	clock := &testClock{current: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
+	links := &fakeLinks{}
+	recordStore, err := records.New(records.Options{Now: clock.now})
+	require.NoError(t, err)
+
 	service, err := NewService(Options{
 		Peers:     peers,
 		Loopback:  loopback,
 		StatePath: statePath,
+		Recorder:  recordStore,
+		Links:     links,
 		NewSessionClient: func(_ netip.Addr, _ string) desklinkv1connect.SessionServiceClient {
 			return desklinkv1connect.NewSessionServiceClient(server.Client(), server.URL)
 		},
@@ -443,12 +483,16 @@ func newHarness(t *testing.T) *harness {
 	require.NoError(t, err)
 
 	service.heartbeatInterval = 20 * time.Millisecond
+	service.now = clock.now
 
 	t.Cleanup(func() {
 		service.Close(context.Background())
 	})
 
 	return &harness{
+		records:   recordStore,
+		clock:     clock,
+		links:     links,
 		service:   service,
 		peers:     peers,
 		loopback:  loopback,

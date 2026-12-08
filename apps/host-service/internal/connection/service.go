@@ -19,6 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -50,6 +51,17 @@ type LoopbackForwarder interface {
 	Close(deviceID string)
 }
 
+// ConnectionRecorder 保存控制侧的连接记录，由 records.Store 实现，未接入时不记录。
+type ConnectionRecorder interface {
+	Append(record records.Record) (string, error)
+	Finish(recordID string, endedAt time.Time, reason desklinkv1.ConnectionEndReason) error
+}
+
+// PeerLinkSource 返回最近一次的对端链路快照，用于判定连接记录的链路类型，由 tailnet.LinkMonitor 实现。
+type PeerLinkSource interface {
+	GetLinks() []tailnet.PeerLink
+}
+
 // Options 是连接服务的依赖与可调参数。
 type Options struct {
 	Peers    PeerDirectory
@@ -65,6 +77,10 @@ type Options struct {
 	// PairingTimeout 是 PairDevice 的等待上限，0 取 70 秒。
 	PairingTimeout time.Duration
 	Logger         *slog.Logger
+	// Recorder 保存控制侧连接记录，为 nil 时不记录。
+	Recorder ConnectionRecorder
+	// Links 提供对端链路快照，为 nil 时经 tailnet 的连接记录链路为未知。
+	Links PeerLinkSource
 }
 
 // connection 是与一台被控端的进行中连接。
@@ -81,14 +97,20 @@ type connection struct {
 	heartbeatDone chan struct{}
 	// pin 只在尚未配对时有值，由 Service.mutex 保护。
 	pin string
+	// recordID 是该连接对应的连接记录编号，没有记录时为空。
+	recordID string
 }
 
 // releaseReason 表示连接被清理的原因，决定是否通知被控端与等待心跳协程。
 type releaseReason int
 
 const (
+	// releaseByCaller 表示本机调用结束连接。
 	releaseByCaller releaseReason = iota
+	// releaseByHeartbeat 表示心跳得知被控端会话已不存在。
 	releaseByHeartbeat
+	// releaseByHeartbeatFailure 表示心跳连续失败，判定网络中断。
+	releaseByHeartbeatFailure
 )
 
 // Service 实现 desklinkv1connect.ConnectionServiceHandler。
@@ -107,6 +129,9 @@ type Service struct {
 	logger               *slog.Logger
 	baseContext          context.Context
 	cancelBase           context.CancelFunc
+	recorder             ConnectionRecorder
+	links                PeerLinkSource
+	now                  func() time.Time
 
 	mutex       sync.Mutex
 	isClosed    bool
@@ -174,6 +199,9 @@ func NewService(options Options) (*Service, error) {
 		logger:               logger,
 		baseContext:          baseContext,
 		cancelBase:           cancelBase,
+		recorder:             options.Recorder,
+		links:                options.Links,
+		now:                  time.Now,
 		connections:          make(map[string]*connection),
 		deviceLocks:          make(map[string]*sync.Mutex),
 	}, nil
@@ -199,13 +227,31 @@ func (service *Service) Close(ctx context.Context) {
 	service.closeIdle()
 }
 
-// ConnectDevice 申请被控端会话、开启回环转发，尚未配对时生成 PIN。
+// ConnectDevice 申请被控端会话、开启回环转发，尚未配对时生成 PIN，每次发起无论成败都记录一条控制侧连接记录。
 func (service *Service) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	attempt := &connectAttempt{startedAt: service.now()}
+
+	var response *connect.Response[desklinkv1.ConnectDeviceResponse]
+	var err error
+
 	if strings.TrimSpace(request.Msg.GetPeerAddress()) != "" {
-		return service.connectByAddress(ctx, request.Msg)
+		response, err = service.connectByAddress(ctx, request.Msg, attempt)
+	} else {
+		response, err = service.connectByDevice(ctx, request.Msg, attempt)
 	}
 
-	deviceID := strings.TrimSpace(request.Msg.GetDeviceId())
+	if err != nil {
+		service.recordFailedAttempt(attempt, err)
+
+		return nil, err
+	}
+
+	return response, nil
+}
+
+// connectByDevice 以同账号方式按设备 ID 经 tailnet 连接被控端。
+func (service *Service) connectByDevice(ctx context.Context, message *desklinkv1.ConnectDeviceRequest, attempt *connectAttempt) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	deviceID := strings.TrimSpace(message.GetDeviceId())
 
 	if deviceID == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("device_id 不能为空"))
@@ -215,6 +261,8 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("连接服务已关闭"))
 	}
 
+	attempt.begin(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, records.ResolvePeerName("", deviceID), netip.Addr{}, false)
+
 	unlock := service.lockDevice(deviceID)
 	defer unlock()
 
@@ -223,6 +271,9 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	if err != nil {
 		return nil, err
 	}
+
+	attempt.peerName = records.ResolvePeerName(peer.Name, deviceID)
+	attempt.peerAddress = peer.Address
 
 	localStatus, err := service.peers.GetStatus(ctx)
 
@@ -237,7 +288,7 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	service.endExistingConnection(ctx, deviceID)
 
 	client := service.newSessionClient(peer.Address, "")
-	sessionResponse, err := service.requestSession(ctx, client, localStatus, request.Msg.GetQualityPreset(), strings.TrimSpace(request.Msg.GetDisplayId()))
+	sessionResponse, err := service.requestSession(ctx, client, localStatus, message.GetQualityPreset(), strings.TrimSpace(message.GetDisplayId()))
 
 	if connect.CodeOf(err) == connect.CodeInvalidArgument {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -266,7 +317,7 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, localStatus.Hostname, client, service.loopback, sessionResponse, pin)
+	service.startConnection(deviceID, localStatus.Hostname, client, service.loopback, sessionResponse, pin, attempt)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
@@ -428,8 +479,8 @@ func (service *Service) saveLoopbackBase(deviceID string, base int) {
 	}
 }
 
-// startConnection 登记连接并启动心跳协程。
-func (service *Service) startConnection(deviceID string, clientName string, client desklinkv1connect.SessionServiceClient, loopback LoopbackForwarder, session *desklinkv1.RequestSessionResponse, pin string) {
+// startConnection 登记连接、记录成功的连接并启动心跳协程。
+func (service *Service) startConnection(deviceID string, clientName string, client desklinkv1connect.SessionServiceClient, loopback LoopbackForwarder, session *desklinkv1.RequestSessionResponse, pin string, attempt *connectAttempt) {
 	connectionContext, cancel := context.WithCancel(service.baseContext)
 	conn := &connection{
 		deviceID:      deviceID,
@@ -442,6 +493,7 @@ func (service *Service) startConnection(deviceID string, clientName string, clie
 		cancel:        cancel,
 		heartbeatDone: make(chan struct{}),
 		pin:           pin,
+		recordID:      service.recordSucceededAttempt(attempt),
 	}
 
 	service.mutex.Lock()
@@ -514,6 +566,8 @@ func (service *Service) releaseConnection(ctx context.Context, conn *connection,
 	}
 
 	service.mutex.Unlock()
+
+	service.finishRecord(conn, reason)
 
 	if reason == releaseByCaller {
 		<-conn.heartbeatDone
@@ -588,4 +642,153 @@ func (service *Service) lockDevice(deviceID string) func() {
 	deviceLock.Lock()
 
 	return deviceLock.Unlock
+}
+
+// connectAttempt 汇总一次连接发起写入连接记录所需的信息，参数校验通过后才算有效尝试。
+type connectAttempt struct {
+	startedAt   time.Time
+	isStarted   bool
+	method      desklinkv1.AuthMethod
+	peerName    string
+	peerAddress netip.Addr
+	isLAN       bool
+}
+
+// begin 标记参数校验已通过，此后失败的发起才会写入连接记录。
+func (attempt *connectAttempt) begin(method desklinkv1.AuthMethod, peerName string, peerAddress netip.Addr, isLAN bool) {
+	attempt.isStarted = true
+	attempt.method = method
+	attempt.peerName = peerName
+	attempt.peerAddress = peerAddress
+	attempt.isLAN = isLAN
+}
+
+// buildRecord 按发起信息组装控制侧记录，链路：直连 IP 固定为局域网，tailnet 地址按链路快照判定。
+func (service *Service) buildRecord(attempt *connectAttempt, result desklinkv1.ConnectionResult) records.Record {
+	link := desklinkv1.ConnectionLink_CONNECTION_LINK_UNSPECIFIED
+	regionName := ""
+
+	if attempt.isLAN {
+		link = desklinkv1.ConnectionLink_CONNECTION_LINK_LAN
+	} else if service.links != nil && attempt.peerAddress.IsValid() {
+		link, regionName = records.FindPeerLink(service.links.GetLinks(), attempt.peerAddress.String())
+	}
+
+	return records.Record{
+		StartedAtUnixMs: attempt.startedAt.UnixMilli(),
+		Direction:       desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROL,
+		PeerName:        attempt.peerName,
+		Method:          records.ConvertMethod(attempt.method),
+		Link:            link,
+		RegionName:      regionName,
+		Result:          result,
+	}
+}
+
+// recordSucceededAttempt 记录一次成功的发起并返回记录编号，成功记录标记为进行中，开始时间取会话建立时刻，没有接入记录器或保存失败时返回空串。
+func (service *Service) recordSucceededAttempt(attempt *connectAttempt) string {
+	if service.recorder == nil || attempt == nil || !attempt.isStarted {
+		return ""
+	}
+
+	record := service.buildRecord(attempt, desklinkv1.ConnectionResult_CONNECTION_RESULT_SUCCESS)
+	record.StartedAtUnixMs = service.now().UnixMilli()
+	record.IsInProgress = true
+
+	recordID, err := service.recorder.Append(record)
+
+	if err != nil {
+		service.logger.Warn("保存连接记录失败", "error", err)
+	}
+
+	return recordID
+}
+
+// recordFailedAttempt 记录一次失败的发起，参数校验阶段的失败不记录，保存失败只写日志。
+func (service *Service) recordFailedAttempt(attempt *connectAttempt, failure error) {
+	if service.recorder == nil || !attempt.isStarted {
+		return
+	}
+
+	if _, err := service.recorder.Append(service.buildRecord(attempt, convertConnectResult(failure))); err != nil {
+		service.logger.Warn("保存连接记录失败", "error", err)
+	}
+}
+
+// finishRecord 在连接释放时补全记录的时长与断开原因，没有记录编号时跳过，保存失败只写日志。
+func (service *Service) finishRecord(conn *connection, reason releaseReason) {
+	if service.recorder == nil || conn.recordID == "" {
+		return
+	}
+
+	if err := service.recorder.Finish(conn.recordID, service.now(), convertReleaseReason(reason)); err != nil {
+		service.logger.Warn("补全连接记录失败", "device_id", conn.deviceID, "error", err)
+	}
+}
+
+// convertReleaseReason 把连接释放原因转换为记录的断开原因：本机结束为控制端断开，心跳得知会话不存在为被控端本地断开，心跳失败为网络中断。
+func convertReleaseReason(reason releaseReason) desklinkv1.ConnectionEndReason {
+	switch reason {
+	case releaseByHeartbeat:
+		return desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_HOST_LOCAL_ENDED
+	case releaseByHeartbeatFailure:
+		return desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_NETWORK_LOST
+	default:
+		return desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_CONTROLLER_ENDED
+	}
+}
+
+// convertConnectResult 把连接失败错误转换为记录结果：凭据类失败按被控端返回的错误码区分，账号不一致为被拒绝，配对超时为超时，其余为对方不可用。
+func convertConnectResult(failure error) desklinkv1.ConnectionResult {
+	switch getConnectFailureReason(failure) {
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED:
+		return convertCredentialResult(connect.CodeOf(failure))
+	default:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE
+	}
+}
+
+// convertCredentialResult 把凭据类失败的错误码转换为记录结果：未通过校验为密码错误，输错过多为被锁定，本机拒绝为被拒绝，确认超时为超时。
+func convertCredentialResult(code connect.Code) desklinkv1.ConnectionResult {
+	switch code {
+	case connect.CodeUnauthenticated:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_WRONG_PASSWORD
+	case connect.CodeResourceExhausted:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_LOCKED
+	case connect.CodePermissionDenied:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED
+	case connect.CodeDeadlineExceeded:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT
+	default:
+		return desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE
+	}
+}
+
+// getConnectFailureReason 从错误详情取出连接失败原因，没有详情时返回 UNSPECIFIED。
+func getConnectFailureReason(failure error) desklinkv1.ConnectFailureReason {
+	var connectError *connect.Error
+
+	if !errors.As(failure, &connectError) {
+		return desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_UNSPECIFIED
+	}
+
+	for _, detail := range connectError.Details() {
+		value, err := detail.Value()
+
+		if err != nil {
+			continue
+		}
+
+		connectFailure, isConnectFailure := value.(*desklinkv1.ConnectFailure)
+
+		if isConnectFailure {
+			return connectFailure.GetReason()
+		}
+	}
+
+	return desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_UNSPECIFIED
 }

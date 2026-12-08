@@ -1,6 +1,6 @@
 // LocalService 的服务端实现，把本机节点与被控开关暴露给桌面界面
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package localservice 实现桌面界面调用的本地接口，鉴权由 packages/core/localapi 的校验中间件完成。
 package localservice
@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -31,10 +32,11 @@ type RemoteControlSwitch interface {
 	SetRemoteControlAllowed(isAllowed bool) error
 }
 
-// ActiveSessionSource 返回并结束当前会话，由 session.Manager 实现。
+// ActiveSessionSource 返回、结束并订阅当前会话，由 session.Manager 实现。
 type ActiveSessionSource interface {
 	GetActive() (session.Session, bool)
-	End(sessionID string) error
+	EndWithReason(sessionID string, reason session.EndReason) error
+	Watch(ctx context.Context) <-chan session.ActiveState
 }
 
 // PeerLinkSource 返回最近一次的对端链路快照，由 tailnet.LinkMonitor 实现，为 nil 时返回空列表。
@@ -50,6 +52,9 @@ type Service struct {
 	links                     PeerLinkSource
 	codes                     ConnectCodeController
 	getCertificateFingerprint func() string
+	records                   RecordStore
+	diagnostics               DiagnosticsExporter
+	onLANConnectChanged       func()
 }
 
 // New 创建 LocalService，links 允许为 nil。
@@ -146,11 +151,50 @@ func (service *Service) EndActiveSession(_ context.Context, _ *connect.Request[d
 		return nil, connect.NewError(connect.CodeNotFound, session.ErrSessionNotFound)
 	}
 
-	if err := service.sessions.End(active.ID); err != nil {
+	if err := service.sessions.EndWithReason(active.ID, session.EndReasonHostLocalEnded); err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 
+	service.refreshCodeAfterLocalEnd()
+
 	return connect.NewResponse(&desklinkv1.EndActiveSessionResponse{}), nil
+}
+
+// WatchActiveSession 先推送当前会话状态，之后在会话开始、结束、替换时推送，直到调用方取消或订阅结束。
+func (service *Service) WatchActiveSession(ctx context.Context, _ *connect.Request[desklinkv1.WatchActiveSessionRequest], stream *connect.ServerStream[desklinkv1.WatchActiveSessionResponse]) error {
+	states := service.sessions.Watch(ctx)
+
+	for {
+		select {
+		case state, isOpen := <-states:
+			if !isOpen {
+				return nil
+			}
+
+			sendErr := stream.Send(&desklinkv1.WatchActiveSessionResponse{
+				HasActiveSession: state.HasActive,
+				ClientName:       state.Session.ClientName,
+				SessionId:        state.Session.ID,
+			})
+
+			if sendErr != nil {
+				return sendErr
+			}
+		case <-ctx.Done():
+			return nil
+		}
+	}
+}
+
+// refreshCodeAfterLocalEnd 在本机断开会话后刷新临时连接码，刷新会经 WatchConnectRequests 通知界面，失败只记录日志。
+func (service *Service) refreshCodeAfterLocalEnd() {
+	if service.codes == nil {
+		return
+	}
+
+	if _, err := service.codes.RefreshCode(); err != nil {
+		slog.Warn("本机断开会话后刷新临时连接码失败", "error", err)
+	}
 }
 
 func (service *Service) ListPeerLinks(_ context.Context, _ *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error) {

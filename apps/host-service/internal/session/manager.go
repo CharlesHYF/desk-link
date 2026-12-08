@@ -1,6 +1,6 @@
 // 被控端会话的创建、令牌校验、租约回收与结束，同一时刻只允许一个会话
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package session 管理被控端的当前会话与会话令牌。
 package session
@@ -31,6 +31,25 @@ var ErrSessionActive = errors.New("已有会话在进行")
 // ErrSessionNotFound 表示要结束的会话不存在。
 var ErrSessionNotFound = errors.New("会话不存在")
 
+// EndReason 是会话结束的原因，供结束处理函数写入连接记录。
+type EndReason int
+
+const (
+	// EndReasonUnspecified 表示调用方没有指定原因，即 End 的默认值。
+	EndReasonUnspecified EndReason = iota
+	// EndReasonControllerEnded 表示控制端主动结束，或同一设备重连替换了旧会话。
+	EndReasonControllerEnded
+	// EndReasonHostLocalEnded 表示被控端本机用户断开或服务退出。
+	EndReasonHostLocalEnded
+	// EndReasonNetworkLost 表示租约过期，控制端已经没有任何会话内调用。
+	EndReasonNetworkLost
+	// EndReasonRemoteControlDisabled 表示被控开关被关闭。
+	EndReasonRemoteControlDisabled
+)
+
+// activeSubscriberBuffer 是会话状态订阅通道的缓冲长度，满时丢弃最旧的一条，订阅方总能读到最新状态。
+const activeSubscriberBuffer = 4
+
 // Session 是一次被控会话。
 type Session struct {
 	ID         string
@@ -41,6 +60,16 @@ type Session struct {
 	PeerHost string
 	// IsPairingRevocable 表示会话由连接码或固定密码建立，结束时应取消该控制端的配对。
 	IsPairingRevocable bool
+	// RecordID 是该会话对应的连接记录编号，没有记录时为空，结束时据此补全时长与断开原因。
+	RecordID string
+	// EndReason 只在传给结束处理函数的副本里有值，进行中的会话为 EndReasonUnspecified。
+	EndReason EndReason
+}
+
+// ActiveState 是当前会话的状态快照，没有会话时 HasActive 为 false 且 Session 为零值。
+type ActiveState struct {
+	HasActive bool
+	Session   Session
 }
 
 // Manager 保存当前会话，令牌只存在内存里，服务重启后全部失效。
@@ -53,6 +82,7 @@ type Manager struct {
 	now            func() time.Time
 	endHandler     func(Session)
 	replaceHandler func(replaced Session, opened Session)
+	subscribers    map[chan ActiveState]struct{}
 }
 
 // NewManager 创建没有会话的管理器，租约时间为 DefaultLeaseDuration。
@@ -65,6 +95,7 @@ func NewManagerWithLease(leaseDuration time.Duration, now func() time.Time) *Man
 	return &Manager{
 		leaseDuration: leaseDuration,
 		now:           now,
+		subscribers:   make(map[chan ActiveState]struct{}),
 	}
 }
 
@@ -159,6 +190,7 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 	manager.current = &opened
 	manager.currentEnded = make(chan struct{})
 	manager.lastSeenAt = manager.now()
+	manager.publishLocked()
 
 	return opened, nil
 }
@@ -173,6 +205,20 @@ func (manager *Manager) MarkPairingRevocable(sessionID string) bool {
 	}
 
 	manager.current.IsPairingRevocable = true
+
+	return true
+}
+
+// MarkRecord 为当前会话登记连接记录编号，会话已不是当前会话时返回 false。
+func (manager *Manager) MarkRecord(sessionID string, recordID string) bool {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	if manager.current == nil || manager.current.ID != sessionID {
+		return false
+	}
+
+	manager.current.RecordID = recordID
 
 	return true
 }
@@ -243,8 +289,13 @@ func (manager *Manager) GetActive() (Session, bool) {
 	return *manager.current, true
 }
 
-// End 结束指定会话并使令牌失效，编号与当前会话不符时返回 ErrSessionNotFound。
+// End 结束指定会话并使令牌失效，编号与当前会话不符时返回 ErrSessionNotFound，结束原因为 EndReasonUnspecified。
 func (manager *Manager) End(sessionID string) error {
+	return manager.EndWithReason(sessionID, EndReasonUnspecified)
+}
+
+// EndWithReason 结束指定会话并把结束原因交给结束处理函数，编号与当前会话不符时返回 ErrSessionNotFound。
+func (manager *Manager) EndWithReason(sessionID string, reason EndReason) error {
 	var ended []Session
 
 	defer func() {
@@ -260,10 +311,43 @@ func (manager *Manager) End(sessionID string) error {
 		return ErrSessionNotFound
 	}
 
-	ended = append(ended, *manager.current)
+	endedSession := *manager.current
+	endedSession.EndReason = reason
+	ended = append(ended, endedSession)
 	manager.clearCurrentLocked()
+	manager.publishLocked()
 
 	return nil
+}
+
+// Watch 订阅当前会话状态，先推送当前状态，之后在会话开始、结束、替换时推送，ctx 取消后关闭通道。
+// 订阅方读取过慢时丢弃最旧的状态，保证读到的最后一条是最新状态。
+func (manager *Manager) Watch(ctx context.Context) <-chan ActiveState {
+	var ended []Session
+
+	defer func() {
+		manager.notifyEnded(ended)
+	}()
+
+	states := make(chan ActiveState, activeSubscriberBuffer)
+
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	ended = manager.expireLocked(ended)
+	manager.subscribers[states] = struct{}{}
+	states <- manager.buildActiveStateLocked()
+
+	go func() {
+		<-ctx.Done()
+
+		manager.mu.Lock()
+		delete(manager.subscribers, states)
+		manager.mu.Unlock()
+		close(states)
+	}()
+
+	return states
 }
 
 // WatchEnd 返回指定会话结束时关闭的通道，会话已结束或不是当前会话时返回已关闭的通道。
@@ -300,10 +384,45 @@ func (manager *Manager) expireLocked(ended []Session) []Session {
 		return ended
 	}
 
-	ended = append(ended, *manager.current)
+	expiredSession := *manager.current
+	expiredSession.EndReason = EndReasonNetworkLost
+	ended = append(ended, expiredSession)
 	manager.clearCurrentLocked()
+	manager.publishLocked()
 
 	return ended
+}
+
+// buildActiveStateLocked 返回当前会话状态快照，调用方必须持有锁。
+func (manager *Manager) buildActiveStateLocked() ActiveState {
+	if manager.current == nil {
+		return ActiveState{}
+	}
+
+	return ActiveState{HasActive: true, Session: *manager.current}
+}
+
+// publishLocked 向全部订阅者推送当前会话状态，通道已满时丢弃最旧的一条，调用方必须持有锁。
+func (manager *Manager) publishLocked() {
+	state := manager.buildActiveStateLocked()
+
+	for subscriber := range manager.subscribers {
+		select {
+		case subscriber <- state:
+			continue
+		default:
+		}
+
+		select {
+		case <-subscriber:
+		default:
+		}
+
+		select {
+		case subscriber <- state:
+		default:
+		}
+	}
 }
 
 // notifyEnded 在锁外对每个已结束的会话调用一次结束处理函数。

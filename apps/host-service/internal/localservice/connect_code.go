@@ -1,6 +1,6 @@
 // LocalService 中连接码相关接口的实现，把连接码管理器暴露给桌面界面
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package localservice
 
@@ -24,6 +24,8 @@ type ConnectCodeController interface {
 	SetFixedPassword(password string) error
 	ClearFixedPassword() error
 	SetConfirmRequired(isRequired bool) error
+	IsLANConnectAllowed() bool
+	SetLANConnectAllowed(isAllowed bool) error
 	Resume()
 	WatchRequests(ctx context.Context) <-chan connectcode.ConfirmEvent
 	RespondRequest(requestID string, isAllowed bool) error
@@ -32,6 +34,13 @@ type ConnectCodeController interface {
 // WithConnectCodes 接入连接码管理器，未接入时连接码相关接口返回 Unimplemented。
 func (service *Service) WithConnectCodes(codes ConnectCodeController) *Service {
 	service.codes = codes
+
+	return service
+}
+
+// WithLANConnectChangeHandler 设置局域网连接码连接开关保存后的回调，被控端串流据此重新判定局域网接口与转发。
+func (service *Service) WithLANConnectChangeHandler(handler func()) *Service {
+	service.onLANConnectChanged = handler
 
 	return service
 }
@@ -62,6 +71,7 @@ func (service *Service) GetConnectCodeInfo(_ context.Context, _ *connect.Request
 		IsSuspended:            info.IsSuspended,
 		LanIps:                 listLanIPs(),
 		CertificateFingerprint: certificateFingerprint,
+		IsLanConnectAllowed:    info.IsLANConnectAllowed,
 	}), nil
 }
 
@@ -119,6 +129,22 @@ func (service *Service) SetConnectConfirmRequired(_ context.Context, request *co
 	}
 
 	return connect.NewResponse(&desklinkv1.SetConnectConfirmRequiredResponse{}), nil
+}
+
+func (service *Service) SetLANConnectAllowed(_ context.Context, request *connect.Request[desklinkv1.SetLANConnectAllowedRequest]) (*connect.Response[desklinkv1.SetLANConnectAllowedResponse], error) {
+	if service.codes == nil {
+		return nil, newConnectCodeUnimplemented()
+	}
+
+	if err := service.codes.SetLANConnectAllowed(request.Msg.GetIsAllowed()); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	if service.onLANConnectChanged != nil {
+		service.onLANConnectChanged()
+	}
+
+	return connect.NewResponse(&desklinkv1.SetLANConnectAllowedResponse{}), nil
 }
 
 func (service *Service) ResumeConnectCode(_ context.Context, _ *connect.Request[desklinkv1.ResumeConnectCodeRequest]) (*connect.Response[desklinkv1.ResumeConnectCodeResponse], error) {

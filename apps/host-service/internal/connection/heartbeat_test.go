@@ -1,6 +1,6 @@
 // 心跳间隔计算、请求内容与失败后自动清理连接的测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package connection
 
@@ -11,6 +11,8 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
 func TestGetHeartbeatIntervalUsesOneThirdOfLease(t *testing.T) {
@@ -128,4 +130,62 @@ func TestHeartbeatCleanupKeepsReplacementConnectionLoopback(t *testing.T) {
 
 	require.Equal(t, closedBefore, len(testHarness.loopback.getClosedDevices()))
 	require.NotNil(t, testHarness.service.getConnection(testDeviceID))
+}
+
+func TestHeartbeatFailureFinishesRecordAsNetworkLost(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.remote.setHeartbeatFunc(func(_ int) error {
+		return connect.NewError(connect.CodeUnavailable, errors.New("down"))
+	})
+
+	testHarness.mustConnect(t)
+
+	waitUntil(t, func() bool {
+		return testHarness.service.getConnection(testDeviceID) == nil
+	}, "连续失败后应清理连接")
+
+	recorded := testHarness.listRecords()
+
+	require.Len(t, recorded, 1)
+	require.False(t, recorded[0].IsInProgress)
+	require.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_NETWORK_LOST, recorded[0].EndReason)
+}
+
+func TestHeartbeatSessionGoneFinishesRecordAsHostLocalEnded(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.remote.setHeartbeatFunc(func(_ int) error {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("会话编号与令牌不匹配"))
+	})
+
+	testHarness.mustConnect(t)
+
+	waitUntil(t, func() bool {
+		return testHarness.service.getConnection(testDeviceID) == nil
+	}, "被控端拒绝后应清理连接")
+
+	recorded := testHarness.listRecords()
+
+	require.Len(t, recorded, 1)
+	require.False(t, recorded[0].IsInProgress)
+	require.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_HOST_LOCAL_ENDED, recorded[0].EndReason)
+}
+
+func TestHeartbeatUnauthenticatedMeansSessionGoneAndFinishesRecordAsHostLocalEnded(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.remote.setHeartbeatFunc(func(_ int) error {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("需要有效的会话令牌"))
+	})
+
+	testHarness.mustConnect(t)
+
+	waitUntil(t, func() bool {
+		return testHarness.service.getConnection(testDeviceID) == nil
+	}, "令牌失效后应立即清理连接")
+
+	require.Equal(t, 1, testHarness.remote.getHeartbeatCount(), "令牌失效不需要累计 3 次失败")
+
+	recorded := testHarness.listRecords()
+
+	require.Len(t, recorded, 1)
+	require.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_HOST_LOCAL_ENDED, recorded[0].EndReason)
 }

@@ -1,6 +1,6 @@
 // LocalService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package localservice
 
@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
@@ -305,4 +306,141 @@ func TestConvertLinkKindCoversAllKinds(t *testing.T) {
 	assert.Equal(t, desklinkv1.LinkKind_LINK_KIND_DIRECT, convertLinkKind(tailnet.LinkKindDirect))
 	assert.Equal(t, desklinkv1.LinkKind_LINK_KIND_PEER_RELAY, convertLinkKind(tailnet.LinkKindPeerRelay))
 	assert.Equal(t, desklinkv1.LinkKind_LINK_KIND_OFFLINE, convertLinkKind(tailnet.LinkKindOffline))
+}
+
+// newLocalEnvWithCodes 创建接入了真实连接码管理器的本地服务环境。
+func newLocalEnvWithCodes(t *testing.T) (*localEnv, *connectcode.Manager) {
+	t.Helper()
+
+	codes, err := connectcode.NewManager(connectcode.Options{})
+	require.NoError(t, err)
+
+	env := &localEnv{
+		node:     &fakeNode{events: make(chan tailnet.StateEvent, 4)},
+		provider: hostinfo.NewProvider("work-mac"),
+		sessions: session.NewManager(),
+	}
+	mux := http.NewServeMux()
+	mux.Handle(desklinkv1connect.NewLocalServiceHandler(New(env.node, env.provider, env.sessions, nil).WithConnectCodes(codes)))
+
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	env.client = desklinkv1connect.NewLocalServiceClient(http.DefaultClient, server.URL)
+
+	return env, codes
+}
+
+func TestEndActiveSessionRefreshesTemporaryCodeAndNotifiesStateChange(t *testing.T) {
+	env, codes := newLocalEnvWithCodes(t)
+	codeBefore := codes.GetInfo().TemporaryCode
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	events := codes.WatchRequests(ctx)
+
+	_, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
+	require.NoError(t, err)
+
+	_, err = env.client.EndActiveSession(context.Background(), connect.NewRequest(&desklinkv1.EndActiveSessionRequest{}))
+	require.NoError(t, err)
+
+	assert.NotEqual(t, codeBefore, codes.GetInfo().TemporaryCode, "本机断开后临时码必须刷新")
+
+	select {
+	case event := <-events:
+		assert.True(t, event.IsStateChanged)
+	case <-time.After(time.Second):
+		t.Fatal("本机断开后没有收到 is_state_changed 通知")
+	}
+}
+
+func TestEndActiveSessionWithoutSessionKeepsTemporaryCode(t *testing.T) {
+	env, codes := newLocalEnvWithCodes(t)
+	codeBefore := codes.GetInfo().TemporaryCode
+
+	_, err := env.client.EndActiveSession(context.Background(), connect.NewRequest(&desklinkv1.EndActiveSessionRequest{}))
+
+	requireConnectCode(t, err, connect.CodeNotFound)
+	assert.Equal(t, codeBefore, codes.GetInfo().TemporaryCode)
+}
+
+func TestEndActiveSessionPassesHostLocalEndedReason(t *testing.T) {
+	env := newLocalEnv(t, nil)
+	reasons := make(chan session.EndReason, 1)
+	env.sessions.SetEndHandler(func(ended session.Session) {
+		reasons <- ended.EndReason
+	})
+
+	_, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
+	require.NoError(t, err)
+
+	_, err = env.client.EndActiveSession(context.Background(), connect.NewRequest(&desklinkv1.EndActiveSessionRequest{}))
+	require.NoError(t, err)
+
+	assert.Equal(t, session.EndReasonHostLocalEnded, <-reasons)
+}
+
+func TestWatchActiveSessionPushesCurrentStateThenStartAndEnd(t *testing.T) {
+	env := newLocalEnv(t, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	stream, err := env.client.WatchActiveSession(ctx, connect.NewRequest(&desklinkv1.WatchActiveSessionRequest{}))
+	require.NoError(t, err)
+
+	require.True(t, stream.Receive())
+	assert.False(t, stream.Msg().GetHasActiveSession(), "首条消息是当前状态：没有会话")
+
+	opened, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.True(t, stream.Receive())
+	assert.True(t, stream.Msg().GetHasActiveSession())
+	assert.Equal(t, "home-pc", stream.Msg().GetClientName())
+	assert.Equal(t, opened.ID, stream.Msg().GetSessionId())
+
+	require.NoError(t, env.sessions.End(opened.ID))
+
+	require.True(t, stream.Receive())
+	assert.False(t, stream.Msg().GetHasActiveSession())
+	assert.Empty(t, stream.Msg().GetSessionId())
+}
+
+func TestWatchActiveSessionFirstMessageReflectsExistingSession(t *testing.T) {
+	env := newLocalEnv(t, nil)
+	opened, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	stream, err := env.client.WatchActiveSession(ctx, connect.NewRequest(&desklinkv1.WatchActiveSessionRequest{}))
+	require.NoError(t, err)
+
+	require.True(t, stream.Receive())
+	assert.True(t, stream.Msg().GetHasActiveSession())
+	assert.Equal(t, opened.ID, stream.Msg().GetSessionId())
+}
+
+func TestWatchActiveSessionPushesReplacedSession(t *testing.T) {
+	env := newLocalEnv(t, nil)
+	first, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	stream, err := env.client.WatchActiveSession(ctx, connect.NewRequest(&desklinkv1.WatchActiveSessionRequest{}))
+	require.NoError(t, err)
+	require.True(t, stream.Receive())
+
+	second, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
+	require.NoError(t, err)
+	require.NotEqual(t, first.ID, second.ID)
+
+	require.True(t, stream.Receive())
+	assert.True(t, stream.Msg().GetHasActiveSession())
+	assert.Equal(t, second.ID, stream.Msg().GetSessionId())
 }

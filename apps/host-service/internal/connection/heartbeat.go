@@ -1,6 +1,6 @@
 // 控制端对被控端会话的心跳续约与失败后的连接清理
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package connection
 
@@ -60,7 +60,7 @@ func (service *Service) runHeartbeat(conn *connection) {
 			return
 		}
 
-		if connect.CodeOf(err) == connect.CodePermissionDenied {
+		if isSessionGoneError(err) {
 			service.logger.Info("被控端已结束会话，清理连接", "device_id", conn.deviceID)
 			service.releaseConnection(context.Background(), conn, releaseByHeartbeat)
 
@@ -72,7 +72,7 @@ func (service *Service) runHeartbeat(conn *connection) {
 			service.logger.Warn("心跳失败", "device_id", conn.deviceID, "count", failureCount, "error", err)
 
 			if failureCount >= maxHeartbeatFailures {
-				service.releaseConnection(context.Background(), conn, releaseByHeartbeat)
+				service.releaseConnection(context.Background(), conn, releaseByHeartbeatFailure)
 
 				return
 			}
@@ -83,6 +83,13 @@ func (service *Service) runHeartbeat(conn *connection) {
 
 		timer.Reset(interval)
 	}
+}
+
+// isSessionGoneError 判断心跳错误是否表示被控端已没有该会话：令牌失效返回 Unauthenticated，会话编号与令牌不匹配返回 PermissionDenied。
+func isSessionGoneError(err error) bool {
+	code := connect.CodeOf(err)
+
+	return code == connect.CodeUnauthenticated || code == connect.CodePermissionDenied
 }
 
 // sendHeartbeat 向被控端发送一次心跳。

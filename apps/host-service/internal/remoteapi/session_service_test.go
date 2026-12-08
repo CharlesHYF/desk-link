@@ -1,15 +1,17 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package remoteapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -17,9 +19,11 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/display"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 	"github.com/stretchr/testify/assert"
@@ -632,4 +636,218 @@ func newServerForHandler(t *testing.T, handler http.Handler) *httptest.Server {
 	t.Cleanup(server.Close)
 
 	return server
+}
+
+// listAllRecords 返回测试环境里的全部连接记录，按开始时间倒序。
+func listAllRecords(env *testEnv) []records.Record {
+	return env.store.List(records.Filter{}, 0)
+}
+
+func TestRequestSessionRecordsControlledRecordPerOutcome(t *testing.T) {
+	const temporaryCode = "482913"
+
+	testCases := []struct {
+		name          string
+		method        desklinkv1.AuthMethod
+		credentialErr error
+		isRemoteOff   bool
+		wantResult    desklinkv1.ConnectionResult
+		wantMethod    desklinkv1.ConnectionMethod
+	}{
+		{"临时码错误", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, ErrCredentialRejected, false, desklinkv1.ConnectionResult_CONNECTION_RESULT_WRONG_PASSWORD, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE},
+		{"本机拒绝", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, ErrConnectDenied, false, desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE},
+		{"确认超时", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, ErrConnectTimeout, false, desklinkv1.ConnectionResult_CONNECTION_RESULT_TIMEOUT, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE},
+		{"输错过多被锁定", desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, ErrCredentialLocked, false, desklinkv1.ConnectionResult_CONNECTION_RESULT_LOCKED, desklinkv1.ConnectionMethod_CONNECTION_METHOD_FIXED_PASSWORD},
+		{"被控开关关闭", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, nil, true, desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE},
+		{"成功", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, nil, false, desklinkv1.ConnectionResult_CONNECTION_RESULT_SUCCESS, desklinkv1.ConnectionMethod_CONNECTION_METHOD_TEMPORARY_CODE},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			env.verifier.setSameAccount(false)
+			env.credentials.result = testCase.credentialErr
+
+			if testCase.isRemoteOff {
+				require.NoError(t, env.provider.SetRemoteControlAllowed(false))
+			}
+
+			_, _ = env.sessionClient().RequestSession(context.Background(), newRequestSession(testCase.method, temporaryCode))
+
+			recorded := listAllRecords(env)
+
+			require.Len(t, recorded, 1)
+			assert.Equal(t, desklinkv1.ConnectionDirection_CONNECTION_DIRECTION_CONTROLLED, recorded[0].Direction)
+			assert.Equal(t, testCase.wantResult, recorded[0].Result)
+			assert.Equal(t, testCase.wantMethod, recorded[0].Method)
+			assert.Equal(t, "home-pc", recorded[0].PeerName)
+			assert.Equal(t, testCase.wantResult == desklinkv1.ConnectionResult_CONNECTION_RESULT_SUCCESS, recorded[0].IsInProgress)
+
+			content, err := json.Marshal(recorded)
+			require.NoError(t, err)
+			assert.NotContains(t, string(content), temporaryCode, "记录里不得出现连接码")
+		})
+	}
+}
+
+func TestRequestSessionRecordDoesNotContainFixedPassword(t *testing.T) {
+	const fixedPassword = "Secret-pass-8899"
+
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, fixedPassword))
+	require.NoError(t, err)
+
+	content, err := json.Marshal(listAllRecords(env))
+	require.NoError(t, err)
+
+	assert.NotContains(t, string(content), fixedPassword)
+	assert.Equal(t, desklinkv1.ConnectionMethod_CONNECTION_METHOD_FIXED_PASSWORD, listAllRecords(env)[0].Method)
+}
+
+func TestRequestSessionRecordsSameAccountMismatchAsRejected(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+
+	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	requireCode(t, err, connect.CodePermissionDenied)
+
+	recorded := listAllRecords(env)
+
+	require.Len(t, recorded, 1)
+	assert.Equal(t, desklinkv1.ConnectionResult_CONNECTION_RESULT_REJECTED, recorded[0].Result)
+	assert.Equal(t, desklinkv1.ConnectionMethod_CONNECTION_METHOD_SAME_ACCOUNT, recorded[0].Method)
+}
+
+func TestRequestSessionRecordsBusyAsPeerUnavailable(t *testing.T) {
+	env := newTestEnv(t, true)
+	client := env.sessionClient()
+
+	_, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+
+	other := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "")
+	other.Msg.ClientId = "client-2"
+	other.Msg.ClientName = "other-pc"
+
+	_, err = client.RequestSession(context.Background(), other)
+	requireCode(t, err, connect.CodeAborted)
+
+	recorded := listAllRecords(env)
+
+	require.Len(t, recorded, 2)
+	assert.Equal(t, desklinkv1.ConnectionResult_CONNECTION_RESULT_PEER_UNAVAILABLE, recorded[0].Result)
+	assert.Equal(t, "other-pc", recorded[0].PeerName)
+}
+
+func TestRequestSessionDoesNotRecordInvalidArguments(t *testing.T) {
+	env := newTestEnv(t, true)
+	client := env.sessionClient()
+
+	_, err := client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT,
+	}))
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, err = client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:   "client-1",
+		ClientName: "home-pc",
+	}))
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	assert.Empty(t, listAllRecords(env))
+}
+
+func TestRequestSessionRecordsLinkFromPeerLinks(t *testing.T) {
+	testCases := []struct {
+		name       string
+		links      []tailnet.PeerLink
+		wantLink   desklinkv1.ConnectionLink
+		wantRegion string
+	}{
+		{"直连", []tailnet.PeerLink{{Address: netip.MustParseAddr("127.0.0.1"), LinkInfo: tailnet.LinkInfo{Kind: tailnet.LinkKindDirect}}}, desklinkv1.ConnectionLink_CONNECTION_LINK_DIRECT, ""},
+		{"中继带区域", []tailnet.PeerLink{{Address: netip.MustParseAddr("127.0.0.1"), LinkInfo: tailnet.LinkInfo{Kind: tailnet.LinkKindRelay, RegionName: "东京"}}}, desklinkv1.ConnectionLink_CONNECTION_LINK_RELAY, "东京"},
+		{"没有快照", nil, desklinkv1.ConnectionLink_CONNECTION_LINK_UNSPECIFIED, ""},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			env := newTestEnv(t, true)
+			env.links.links = testCase.links
+
+			_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+			require.NoError(t, err)
+
+			recorded := listAllRecords(env)
+
+			require.Len(t, recorded, 1)
+			assert.Equal(t, testCase.wantLink, recorded[0].Link)
+			assert.Equal(t, testCase.wantRegion, recorded[0].RegionName)
+		})
+	}
+}
+
+func TestRequestSessionRecordsLANLinkForLANEntry(t *testing.T) {
+	env := newTestEnv(t, true)
+	handler, err := NewHandler(Dependencies{
+		Verifier: env.verifier,
+		Sessions: env.sessions,
+		HostInfo: env.provider,
+		Settings: env.provider,
+	})
+	require.NoError(t, err)
+
+	server := newServerForHandler(t, WithRecording(handler, RecordingOptions{
+		Recorder:   env.store,
+		IsLANEntry: true,
+	}))
+	client := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, server.URL)
+
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+	require.NoError(t, err)
+
+	assert.Equal(t, desklinkv1.ConnectionLink_CONNECTION_LINK_LAN, listAllRecords(env)[0].Link)
+}
+
+func TestEndSessionFinishesRecordAsControllerEnded(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().EndSession(context.Background(), withToken(&desklinkv1.EndSessionRequest{SessionId: sessionID}, token))
+	require.NoError(t, err)
+
+	recorded := listAllRecords(env)
+
+	require.Len(t, recorded, 1)
+	assert.False(t, recorded[0].IsInProgress)
+	assert.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_CONTROLLER_ENDED, recorded[0].EndReason)
+}
+
+func TestLeaseExpiryFinishesRecordAsNetworkLost(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.openSession(t)
+
+	env.clock.Advance(31 * time.Second)
+	_, hasActive := env.sessions.GetActive()
+	require.False(t, hasActive)
+
+	recorded := listAllRecords(env)
+
+	require.Len(t, recorded, 1)
+	assert.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_NETWORK_LOST, recorded[0].EndReason)
+}
+
+func TestSameDeviceReconnectFinishesOldRecordAsControllerEnded(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.openSession(t)
+	env.openSession(t)
+
+	recorded := listAllRecords(env)
+
+	require.Len(t, recorded, 2)
+	assert.True(t, recorded[0].IsInProgress)
+	assert.False(t, recorded[1].IsInProgress)
+	assert.Equal(t, desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_CONTROLLER_ENDED, recorded[1].EndReason)
 }
