@@ -559,6 +559,7 @@ type fakeServiceControl struct {
 	configAtStart  string
 	hasConfig      bool
 	child          *exec.Cmd
+	children       []*exec.Cmd
 }
 
 // Start 记录调用与此刻的配置文件，isServing 为 true 时用测试二进制替身冒充服务进程。
@@ -596,8 +597,13 @@ func (control *fakeServiceControl) Stop(ctx context.Context) error {
 
 	control.mutex.Unlock()
 
+	// 模拟服务停止卡住时仍保留替身进程，交给测试清理时的 Stop 结束，避免进程残留
 	if control.isStopBlocking {
 		<-ctx.Done()
+
+		control.mutex.Lock()
+		control.child = child
+		control.mutex.Unlock()
 
 		return ctx.Err()
 	}
@@ -613,6 +619,22 @@ func (control *fakeServiceControl) Stop(ctx context.Context) error {
 // Name 返回测试用服务名。
 func (control *fakeServiceControl) Name() string {
 	return "fake-sunshine-service"
+}
+
+// countExitedChildren 统计已经退出并被回收的替身进程数。
+func (control *fakeServiceControl) countExitedChildren() int {
+	control.mutex.Lock()
+	defer control.mutex.Unlock()
+
+	exitedCount := 0
+
+	for _, child := range control.children {
+		if child.ProcessState != nil {
+			exitedCount++
+		}
+	}
+
+	return exitedCount
 }
 
 // spawnChild 写入替身需要的凭据文件后启动测试二进制，行为等同服务被拉起。
@@ -647,6 +669,7 @@ func (control *fakeServiceControl) spawnChild() error {
 	}
 
 	control.child = command
+	control.children = append(control.children, command)
 
 	return nil
 }
@@ -966,6 +989,31 @@ func TestServiceModeStopHonorsStopTimeout(t *testing.T) {
 	assert.Less(t, time.Since(began), 3*time.Second)
 
 	control.isStopBlocking = false
+}
+
+func TestServiceModeStopTimeoutLeavesNoFakeProcessAfterCleanup(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+
+	t.Run("停止超时", func(t *testing.T) {
+		manager := newServiceManager(t, control, pickFreeBase(t))
+		manager.options.StopTimeout = 300 * time.Millisecond
+
+		_, err := manager.Start(context.Background())
+		require.NoError(t, err)
+
+		control.isStopBlocking = true
+
+		require.ErrorIs(t, manager.Stop(context.Background()), context.DeadlineExceeded)
+
+		control.isStopBlocking = false
+	})
+
+	control.mutex.Lock()
+	child := control.child
+	control.mutex.Unlock()
+
+	assert.Nil(t, child, "清理后不再持有替身进程")
+	assert.Equal(t, 1, control.countExitedChildren(), "停止超时后替身进程仍要在测试清理时退出，否则 Windows 上删不掉测试二进制")
 }
 
 func TestNewManagerServiceModeAllowsEmptyBinaryButValidatesGivenPath(t *testing.T) {
