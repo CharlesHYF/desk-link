@@ -64,7 +64,7 @@ apps/desktop/
 - 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
 - 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有主按钮（后台暂无唤醒数据，`canWake` 恒为 false，唤醒入口与模拟唤醒已移除）
-- 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `setRemoteControlAllowed`，失败时 store 回滚开关，卡片提示"设置失败：原因"
+- 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `requestRemoteControlAllowed`，"缺少权限，不能被控制"标签点击调用 `openPermissionGuide` 打开权限引导，失败时 store 回滚开关，卡片提示"设置失败：原因"
 
 ### 连接进度
 `ConnectOverlay` 不再自带计时，四步（检查网络、验证身份、配对、启动画面）由 `deskStatus.connect` 驱动：
@@ -246,7 +246,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | --- | --- |
 | 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"跳转 `/connect-code` |
 | 欢迎、部署、系统权限 | 步骤顺序与权限真实检测见下文"部署与权限数据源"的引导流程；权限由 `setup.Service` 检测，打开系统设置经 setup store 的 `openPermissionSettings(kind)`，失败写入 `setupState.permissionError` 并在权限页显示，不再显示"无法自动检测" |
-| 允许被控 | 开关调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚 |
+| 允许被控 | 开关调用 `requestRemoteControlAllowed`（`store/modules/permissionGuide.ts`）；macOS 缺屏幕录制或辅助功能权限时不调用后台，开关保持关闭并打开 Shell 挂载的权限引导；Windows 或权限齐全时调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚，详见下文"被控权限引导" |
 | 完成 | 点"进入设备列表"跳转 `/devices` |
 
 ### 引导完成标记与路由守卫
@@ -319,7 +319,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 ## 被控权限引导
 ### 功能描述
-权限缺失时打开被控开关，原先会直接调用后台并提示"已允许本机被远程控制"，开关看似打开而实际无法被控。现在本机卡片与设置页被控设置的开关都改为调用 `requestRemoteControlAllowed(isAllowed)`（`store/modules/permissionGuide.ts`），缺权限时不调用后台、开关保持关闭并弹出权限引导。需求来源：`docs/prd.md` 3.2 与负责人 2026-12-08 实测反馈，用例见 `test_cases/desktop/regression/permission_guide_test_cases.md`。
+权限缺失时打开被控开关，原先会直接调用后台并提示"已允许本机被远程控制"，开关看似打开而实际无法被控。现在设备页本机卡片、设置页被控设置、首次启动引导页的"允许本机被远程控制？"步骤的开关都改为调用 `requestRemoteControlAllowed(isAllowed)`（`store/modules/permissionGuide.ts`），缺权限时不调用后台、开关保持关闭并弹出权限引导；引导页在 Shell 的 `bare` 布局下渲染，复用 Shell 挂载的 `PermissionGuideDialog`，不再单独挂载。需求来源：`docs/prd.md` 3.2 与负责人 2026-12-08 实测反馈，用例见 `test_cases/desktop/regression/permission_guide_test_cases.md`。
 
 ### 状态
 | 字段 | 含义 |
