@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { ICONS } from "@/utils/icons";
 
@@ -211,21 +211,9 @@ export const SETTINGS_NAV_GROUPS: SideGroup[] = [
 			},
 
 			{
-				label: "防窥",
-				value: "privacy",
-				icon: ICONS.eyeOff,
-			},
-
-			{
 				label: "剪贴板与文件",
 				value: "clipboard",
 				icon: ICONS.clipboard,
-			},
-
-			{
-				label: "唤醒",
-				value: "wake",
-				icon: ICONS.power,
 			},
 		],
 	},

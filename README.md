@@ -16,7 +16,7 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 - 同账号设备自动出现，免 IP、免 PIN 一键连接，直连或中继自动选择
 - 画质按两端显示器与编码能力现算，三档预设加自定义
 - 与用户自己的 Sunshine、Tailscale、Moonlight 共存，端口冲突时自动换端口
-- 剪贴板、文件传输、网络唤醒、防窥模式
+- 剪贴板、文件传输
 - 没有自己的账号体系，没有遥测，诊断包只导出到本地
 - 每 24 小时检查 GitHub Releases，更新包经 SHA-256 校验，DeskLink 与内置的 Sunshine、Moonlight 一起升级，串流中推迟到会话结束后安装
 

@@ -63,7 +63,7 @@
 | FE-060 | P0 | 画质事件订阅与取消 | mock Events.On | 订阅 quality:options、quality:relay-downgraded、quality:direct-restored；订阅完成前取消 | 事件名正确并转发 event.data，取消后释放订阅；订阅完成前取消不再注册 | 与预计一致 | Pass | 同上 |
 | FE-061 | P0 | 画质数据源选择 | 有无 window._wails.environment | 导入 services/index.ts 调用 qualityDataSource | 有 environment 走 Wails 并订阅 Wails 事件，无则走模拟实现且不调用 Wails | 与预计一致 | Pass | 同上 |
 | FE-062 | P1 | 画质模拟数据覆盖 PRD 3.6 三组硬件 | 模拟数据源 | 读取 render-box、office-pc、meeting-room | 4K 144 Hz 被控端的帧率 144 置灰并写原因、高清为 4K 120 fps 113 Mbps；1440p 60 Hz 被控端 HDR 置灰；1080p 被控端为中继、流畅档、码率上限 10；保存与切换显示器只回填请求值 | 与预计一致 | Pass | 同上 |
-| FE-063 | P0 | 读取画质选项 | spy 数据源 | loadQualityOptions；失败后重试；再次读取 | 请求带设备编号、显示器与防窥状态并保存选项；失败记录错误文案不抛出，重试成功清除；再次读取沿用上次显示器 | 与预计一致 | Pass | `tests/store/quality.test.ts` |
+| FE-063 | P0 | 读取画质选项 | spy 数据源 | loadQualityOptions；失败后重试；再次读取 | 请求只带设备编号与显示器（不再带防窥标记）并保存选项；失败记录错误文案不抛出，重试成功清除；再次读取沿用上次显示器 | 与预计一致 | Pass | `tests/store/quality.test.ts` |
 | FE-064 | P0 | quality:options 事件替换选项 | 两台设备已读取选项 | 推送其中一台的事件 | 只有对应设备的选项被替换并清除错误，没有记录的设备创建记录 | 与预计一致 | Pass | 同上 |
 | FE-065 | P0 | 中继降档与恢复状态 | startQualityWatch 已订阅 | 推送 relay-downgraded、direct-restored，再调用 restoreQualityPreset（成功与失败） | 降档后锁定为流畅、记录提示并重新读取选项，选项中当前档位为流畅；恢复直连后重新读取选项、解除锁定并出现恢复按钮状态；恢复成功清除按钮并重读选项，失败保留按钮并记录错误；再次降档清除按钮 | 与预计一致 | Pass | 同上 |
 | FE-066 | P0 | 保存选择与切换显示器 | spy 数据源 | saveQualitySelection、switchQualityDisplay，成功与失败 | 请求带完整选择与当前显示器并用返回值刷新；失败保留原选项并记录错误（含会话中切换虚拟显示器被拒绝） | 与预计一致 | Pass | 同上 |
@@ -85,4 +85,7 @@
 | FE-082 | P0 | 保存失败后画质选择器控件回到实际生效的选择 | 保存画质选择的调用被拒绝 | 点击高清预设、HDR 开关，拖动码率滑块并松开 | 预设标签仍高亮原档位，HDR 开关回到原状态，滑块与码率数值回到原值，并显示错误态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
 | FE-083 | P0 | 切换显示器失败后单选回到实际生效的显示器 | switchDisplay 被拒绝（含会话中切换虚拟显示器的错误） | 在设备卡片显示器对话框与串流页显示器面板选择另一块显示器 | 单选仍停在服务返回的显示器，面板显示错误原因 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
 | FE-084 | P0 | 保存默认档位失败后档位标签回到已保存的档位 | setDefaultPreset 被拒绝 | 在设置页点击另一个默认档位 | 标签仍高亮原默认档位，显示保存失败的错误 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
-| FE-085 | P0 | 防窥开关切换后画质选项重新读取 | 设备已读取过选项，数据源按防窥状态返回不同选项 | 切换 prototypeState.isPrivacyOn；挂载选择器后在会话中打开防窥 | 已读取的设备以新防窥状态重新读取，未读取的设备不读取；读取失败记录错误；选择器显示"虚拟显示器（防窥）"说明 | 与预计一致 | Pass | `tests/store/quality.test.ts`、`tests/components/DeskQualityPicker.test.ts` |
+| FE-085 | P0 | （作废）防窥开关切换后画质选项重新读取 | 防窥推迟到后续版本（2026-12-08 负责人决定，decisions.md 31），开关与 `prototypeState.isPrivacyOn` 已移除 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/store/quality.test.ts`、`tests/components/DeskQualityPicker.test.ts` |
+| FE-086 | P0 | 设置页侧栏不含唤醒与防窥 | 读取 `SETTINGS_NAV_GROUPS` 与 `prototypeState` | 收集全部入口值；读取原型状态的键 | 入口依次为 general、network、host、quality、clipboard、update、diagnostics、about，不含 wake 与 privacy；原型状态没有 `isPrivacyOn` | 与预计一致 | Pass | `tests/constants/settingsNav.test.ts` |
+| FE-087 | P0 | 串流页工具栏不含防窥 | 一台真实设备，挂载串流页 | 查找工具按钮与防窥开关 | 只有 quality、monitor、files 三个工具，没有 privacy 工具与 `privacy-switch`，页面不出现"防窥"字样 | 与预计一致 | Pass | `tests/views/stream.test.ts` |
+| FE-088 | P0 | 设备对象不含唤醒字段 | 对端链路转换为设备 | buildDeskDevice | 系统、显示器与编码器取默认值，`DeskDevice` 没有 `canWake` 与 `wakeRelayName`；离线卡片没有任何按钮（DC-005） | 与预计一致 | Pass | `tests/utils/deskDevice.test.ts`、`tests/views/deviceCard.test.ts` |

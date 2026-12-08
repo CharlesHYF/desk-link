@@ -3,10 +3,9 @@
  * 创建日期：2026-12-07
  * 修改日期：2026-12-08
  */
-import { reactive, watch } from "vue";
+import { reactive } from "vue";
 
 import { qualityDataSource } from "@/services";
-import { prototypeState } from "@/store/modules/prototype";
 
 import type {
 	DefaultQualityPreset,
@@ -123,24 +122,8 @@ export async function loadQualityOptions(deviceId: string, displayId = ""): Prom
 	await runOptionsRequest(deviceId, () => qualityDataSource.getQualityOptions({
 		deviceId,
 		displayId: displayId === "" ? lastDisplayId : displayId,
-		isPrivacyMode: prototypeState.isPrivacyOn,
 	}));
 }
-
-/**
- * 防窥模式切换后，对所有已读取过可选项的设备重新读取，使分辨率上限与虚拟显示器说明跟随变化
- */
-function reloadLoadedDevices(): void {
-	for (const deviceId of Object.keys(qualityState.devices)) {
-		if (qualityState.devices[deviceId].options === null) {
-			continue;
-		}
-
-		void loadQualityOptions(deviceId);
-	}
-}
-
-watch(() => prototypeState.isPrivacyOn, reloadLoadedDevices);
 
 /**
  * 保存设备的画质选择，并用返回的可选项刷新界面
@@ -153,7 +136,6 @@ export async function saveQualitySelection(deviceId: string, selection: QualityS
 	await runOptionsRequest(deviceId, () => qualityDataSource.saveQualitySelection({
 		deviceId,
 		displayId,
-		isPrivacyMode: prototypeState.isPrivacyOn,
 		preset: selection.preset,
 		width: selection.width,
 		height: selection.height,

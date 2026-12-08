@@ -42,7 +42,7 @@ packages/proto/
 | os | OperatingSystem | WINDOWS 或 MACOS，UNSPECIFIED 表示未知 |
 | is_remote_control_allowed | bool | 是否允许被控 |
 | permissions | HostPermissions | 屏幕录制与辅助功能的授权状态，取值 GRANTED、DENIED、NOT_REQUIRED（当前系统不需要该权限） |
-| features | HostFeatures | 是否支持防窥、是否可代发唤醒包 |
+| features | HostFeatures | 是否支持防窥、是否可代发唤醒包（网络唤醒与防窥推迟到后续版本，见 decisions.md 31，1.0 两项恒为 false） |
 | displays | repeated Display | 每块显示器的编号、名称、是否主屏、原生模式、全部显示模式、最高刷新率、是否开启 HDR；来自系统显示器查询的缓存，首次查询完成前或一直查询失败时为空列表 |
 | encoder | Encoder | 编码器支持的格式（H264、HEVC、AV1 及是否支持 10bit）与各分辨率下的最高帧率；格式来自 Sunshine `/serverinfo`，上限来自能力文件。不会为空：没有配置 Sunshine、Sunshine 没有运行或 `/serverinfo` 读取失败时格式只有 H264 且不支持 10bit，能力文件不可用时上限按 4K 60 fps 兜底 |
 | active_display_id | string | 当前串流（会话中）或将要串流的显示器编号：会话中且串流显示器仍在显示器列表中时为该显示器，其余情况为主屏编号（没有标记主屏时取第一块），显示器列表为空时为空串 |
