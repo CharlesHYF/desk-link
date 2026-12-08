@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "cc672232c1ba98495ff858f53de174d6fdab8826",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:ca9587e1-9be1-492a-a82e-ed1e5e56a950",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:clipboard-file:C1-1:220155ff4175",
+   "coder:clipboard-file:P1-1:3e28bfd362a1",
+   "coder:clipboard-file:P1-2:77df8d7e4e6f",
+   "coder:clipboard-file:R1-1:10ad28ea88d3",
+   "coder:clipboard-file:R2-1:973185b5d617",
+   "coder:clipboard-file:R2-2:621bf88b57d5",
+   "coder:clipboard-file:R3-1:214b45b917b7",
+   "coder:clipboard-file:R4-1:833cfb8401f0",
+   "coder:clipboard-file:R4-2:2d57075f2f27",
+   "coder:clipboard-file:S1-1:db55bf5b3b9c",
+   "coder:clipboard-file:S1-2:09115f39848d",
+   "coder:clipboard-file:T1:63b7bc103052",
+   "coder:clipboard-file:T2:96102ff72586",
+   "coder:clipboard-file:T3:10de2316ffb5",
+   "coder:clipboard-file:T4:2a0dba9eaeb7",
+   "coder:clipboard-file:T5:681cb5957335",
+   "coder:clipboard-file:T6:14712e307a94"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "4f109a4e7ff34533e0fa13ab63e6eeef49df582a6bba8aea8c8023ad29fbaa49",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2899349719/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review3a1-ci.log 2>&1; echo EXIT=$? >> /tmp/review3a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-3-a1 && python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | grep -v \"^ld: warning\" | tail -60; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue",
+   "line": 296,
+   "description": "PRD 3.8 要求显示每个文件的进度、速度与剩余时间，一批最多 1000 个文件。传输面板用 rows.slice(0, TRANSFER_VISIBLE_FILE_LIMIT=50) 固定只显示每批的前 50 行。第 51 个及以后的文件在传输时，正在传输那一行的进度、速度、剩余时间都不显示。界面上只有 50 行'已完成'、批次标签'传输中'和'另有 N 个文件未显示'，看起来像卡住了。现有测试 transferPanel.test.ts:308 只断言'显示 50 行加剩余数量'，覆盖不到这个问题；模块文档 docs/modules/desktop/file-transfer.md 也没有记录这个显示上限。",
+   "evidence": "探测测试 verify_probe/test_probe_pr.py::test_panel_probe 构造了 100 个文件，第 60 个处于 running（40%、1000 B/s、剩余 5 s）。实跑输出：'PROBE visible names: 50 contains file-60: false'，渲染文本以 'file-50.txt100 B已完成100%另有 50 个文件未显示' 结尾，没有 file-60.txt，也没有任何速度和剩余时间。断言失败：expected '...' to contain 'file-60.txt'。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 188,
+   "description": "Start 在预检阶段用应用生命周期 ctx 同步调用 PrepareFileUpload，整条链路（桌面端到本机服务再到对端）都没有超时。此时 sender.current 还是 nil，会话结束时 connect.go:279 调用的 Interrupt 返回 false，管不到这个阶段。用户也拿不到 transferId，没法取消。对端网络在请求途中挂起时，isBusy 会一直占着，之后每次发送都报'正在传输文件'，直到 TCP 超时或应用退出。",
+   "evidence": "探测测试 TestProbeInterruptDuringPrepareDoesNotUnblockStart 实跑输出：'Start still blocked 300ms after Interrupt; Interrupt returned false'，'second Start err=正在传输文件，请等待完成或取消后再发送'。grep 结果显示 connection/remote_client.go 里 NewFileClient 使用的 http.Client 没有设置 Timeout，也没有 HTTP/2 ReadIdleTimeout。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/transfer.go",
+   "line": 153,
+   "description": "拖放发送失败时（例如已有批次在传输，或文件数超过上限）推送的 TransferFinished 事件 TransferID 是空串。前端 handleTransferFinished 找不到对应批次，就新建一个 transferId 为 '' 的批次，显示'共 0 个文件'。之后每次拖放失败都覆盖这同一条记录，TransitionGroup 的 key 也是空串。",
+   "evidence": "transfer.go:152-155 的 TransferFinishedEvent 没有设置 TransferID。store/modules/desk.ts 的 handleTransferFinished 在 findTransferBatch 返回 null 时，用 payload.transferId 执行 unshift。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 433,
+   "description": "readCurrentLocked 总是先读 PNG（Windows 上没有 PNG 时还会把 CF_DIB/CF_DIBV5 转成 PNG）。如果应用复制文本时同时放了位图（例如复制 Excel 单元格），同步过去的是图片而不是文本，和 PRD 3.8 '富文本按纯文本同步'不一致。模块文档把'优先图片再文本'写成了设计，但没有讨论这种情况。",
+   "evidence": "agent.go:433-437 在 ReadPNG 返回 isImage 时直接按图片组装请求；access_windows.go:125-170 在没有 PNG 时把 CF_DIBV5/CF_DIB 转为 PNG。真实应用里的行为没有实测，Windows 环境无法在本机验证。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue",
+   "line": 41,
+   "description": "拖放区写死了'发送到对方的 下载/DeskLink 文件夹'，但被控端可以在设置里改接收目录（PRD 3.8、决定 39），改过之后这句提示就不对了。",
+   "evidence": "index.vue:41 是固定文案；被控端接收目录由 SetReceiveDirectory 写入 receive-dir.json，控制端拿不到对端的实际目录。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 287,
+   "description": "决定 40 把 PRD 3.8 的'被控端发往控制端（托盘发送文件到控制端）'划出了本次范围，日期是 2026-12-07，但没有写负责人确认。AGENTS.md 10.3 规定范围类问题必须由设备主人确认；PRD 3.9、3.10 的推迟都注明了'负责人决定'。任务说明列出的文件传输要点虽然和本次实现一致，范围缩减是否已经确认仍需要负责人确认。",
+   "evidence": "docs/decisions.md:286-289 原文：'托盘\"发送文件到控制端\"与 FileService.Download 本次不实现'，没有确认人。"
+  }
+ ],
+ "created_at": "2026-12-08T15:36:26Z"
+}
