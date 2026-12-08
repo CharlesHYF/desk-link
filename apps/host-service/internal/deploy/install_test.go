@@ -2,7 +2,7 @@
 
 // 部署流程的单元测试，全部使用临时目录布局与假命令执行器
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deploy
 
@@ -500,7 +500,7 @@ func TestQueryStatusReadyAfterInstallSkippedSunshine(t *testing.T) {
 
 	runner := &statusRunner{versionOutput: version.Get() + "\n"}
 
-	status, err := macdeploy.QueryStatus(context.Background(), fixture.layout, runner, version.Get())
+	status, err := macdeploy.QueryStatus(context.Background(), fixture.layout, runner, macdeploy.ExpectedService{Version: version.Get()})
 	require.NoError(t, err)
 
 	assert.Equal(t, macdeploy.StateReady, status.State)
