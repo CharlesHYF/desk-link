@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-4",
+ "verified_sha": "696ec2c74039fd78813a129948e0bfa5fbb54c7d",
+ "base_sha": "652dbb54dde5aa55f0219a89b147b2fc5ab0cce4",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:73735191-4f72-4449-ac06-caa18a0946cd",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-4:696ec2c74039",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "c74ae9b94d805b77641b0682d0351b6102c3354cb299a4fc0d52f973ab35bafa",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3030135609/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 652dbb54dde5aa55f0219a89b147b2fc5ab0cce4..696ec2c74039fd78813a129948e0bfa5fbb54c7d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b9227058d8bba47f8942a24572c732b647bf49913e917977f148d947f89e5fd4",
+   "output_tail": " ## 范围与局限\n 1. 压测对象是真实的路由、鉴权拦截器、会话管理与本地校验中间件，但 tailnet 身份用的是恒定返回同账号的假节点，没有经过真实 tsnet 的 WhoIs；真实 WhoIs 的耗时需要在两台设备组成的 tailnet 上实测，不在本次范围内。\n@@ -38,4 +48,4 @@ main 实测（2026-12-07 重跑，含连接码四个场景）：八个场景的\n 3. 压测服务所在电脑的显示器查询用真实的 `display.List`，每秒轮询一次不在请求路径上；Sunshine 没有运行，encoder 为降级结果（仅 H.264，4K 60 fps），Sunshine 在线时 serverinfo 读取同样发生在 30 秒刷新里，不影响 GetHostInfo 耗时。\n 4. 错误连接码场景只来自同一个来源 IP，会很快进入 5 分钟锁定并返回 429，没有覆盖全局 20 次暂停；该规则由单元测试覆盖。固定密码连接的 argon2id 校验耗时只在 SetFixedPassword 中测到哈希成本，连接路径的校验成本相同量级，约 20 ms，由输错锁定规则限制频率。\n 5. 当前接口都是轻量的内存操作；剪贴板、文件、配对等后续实现的接口需要在落地时补压测场景。\n-6. 2026-12-07 新增局域网接口监听与 `ConnectDevice` 直连参数，没有重新运行 k6：局域网接口复用 tailnet 处理器，压测服务未开启局域网监听，场景与数据不变；需要实测局域网监听时给压测服务设置 `LANRemoteAPIAddress` 后复跑 `run.sh`。\n+6. 局域网接口监听与 `ConnectDevice` 直连参数复用 tailnet 处理器，压测服务未开启局域网监听，本次复跑没有覆盖局域网入口；需要实测局域网监听时给压测服务设置 `LANRemoteAPIAddress` 后复跑 `run.sh`。"
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh 2>&1 | tail -80",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "for c in 0456f3e 0646026 d7f0192 a9e9b01 652dbb5; do echo \"== $c\"; git show \"${c}:test_cases/stress/remote_api.js\" | grep -E \"^\\s+'(http_req|checks)|^\\s+checks\" ; done; git diff 652dbb5 696ec2c -- test_cases/stress/remote_api.js | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local > /tmp/s14-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/s14-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "make verify > /tmp/s14-verify.log 2>&1; echo \"exit=$?\"; grep -v \"^ld: warning\" /tmp/s14-verify.log | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "280497e5a1fdb93a3143fb09644397a880ceae51e041c5ff7cb579385634e65b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.6% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  },
+  {
+   "cmd": "go version; grep -rn \"func (.*) applyRequestedDisplay\" -A40 apps/host-service/internal | head -60",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/README.md",
+   "line": 7,
+   "description": "README 的脚本表里有两行 remote_api.js，一行写\"五个并行场景\"，一行写\"八个并行场景\"，是合并冲突留下的重复行。合并后实际是九个场景，和本次重写后的 report.md（九个场景）对不上。session_cycle 那一行也没写进 Heartbeat 和 EndActiveSession。README 不在本子任务允许修改的范围内，问题在 S1-1 合并时就已存在，需要另开任务修正。",
+   "evidence": "cat test_cases/stress/README.md 输出：'| `remote_api.js` | k6 脚本，五个并行场景 ...' 和 '| `remote_api.js` | k6 脚本，八个并行场景 ...' 两行同时存在；remote_api.js 的 options.scenarios 共有 9 个"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/stress/report.md",
+   "line": 14,
+   "description": "报告标题写\"关键输出（k6 THRESHOLDS 节）\"，但代码块不是 k6 原样输出：k6 原本每个阈值分两行，报告压成了一行；九个 http_req_failed 阈值被合并成一行概括（\"http_req_failed 各场景\"），这一行不是 k6 的输出。数字本身和本次复跑在同一量级，不影响结论。",
+   "evidence": "本次复跑 bash test_cases/stress/run.sh 时，k6 THRESHOLDS 节每项格式为 'http_req_failed{scenario:session_cycle}' 换行 '✓ 'rate<0.01' rate=0.00%'，输出里没有\"各场景\"这样的汇总行"
+  }
+ ],
+ "created_at": "2026-12-08T01:03:56Z"
+}
