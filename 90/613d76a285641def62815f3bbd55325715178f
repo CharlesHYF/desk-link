@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-1",
+ "verified_sha": "90613d76a285641def62815f3bbd55325715178f",
+ "base_sha": "8608d64b02b758c2a52504837dba43d2d1b870e4",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:1c2525da-0ff7-4623-bdfd-94b5c1cf9b3c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:R1-1:90613d76a285",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "44271416e34bf65b37b2f8764be1054c5d4e3f1cb757bfe853cbbafea428e23e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1341130261/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/installer && go test ./internal/winsys/... ./internal/teardown/... -run 'BuildUserAppDataDirs|UserLocalAppData|UserAppDataList' -v -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ls test_cases/installer/regression/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6eb536a8077117ed5d872cceca4c096e27742b7ee17b50c033dc83f993f1c68c",
+   "output_tail": "data_dir_acl.md\ninstall_dir_not_empty_regression.md\ninstall_size_regression.md\nshortcut_unicode_regression.md\nsunshine_service_manual_start.md"
+  },
+  {
+   "cmd": "ls apps/installer/internal/winsys/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c8b4a9d449c1bff51c67db05bd4b216efe572fef666cc76def95a62f6e6b77f2",
+   "output_tail": "service_windows.go\nshortcut_windows.go\nsystem_windows.go\nwinsys.go\nwinsys_other.go\nwinsys_test.go\nwinsys_windows_test.go\nwinsysfake"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/installer/regression/",
+   "line": 0,
+   "description": "缺少回归用例说明。子任务说明'怎么改'第 4 条要求在 test_cases/installer/regression/ 下新增或追加一条回归说明；AGENTS.md 第 8 节的 Bug 修复闸门也要求把用例说明写进 test_cases/<应用名>/regression/。允许范围里明确列了这个目录，但这次提交没有新增也没有修改任何回归文档，提交信息自己也写了'未写'。",
+   "evidence": "git diff --stat 8608d64..90613d7 只改了 11 个文件，里面没有 test_cases/ 路径；ls test_cases/installer/regression/ 只有 data_dir_acl.md、install_dir_not_empty_regression.md、install_size_regression.md、shortcut_unicode_regression.md、sunshine_service_manual_start.md；提交信息原文：'未做：test_cases/installer/regression/ 的回归说明未写'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/winsys.md",
+   "line": 224,
+   "description": "模块文档的测试小节列出了 `userdirs_test.go`，但这个文件不存在。BuildUserAppDataDirs 的跨平台用例实际写在 winsysfake/fake_test.go，文档与实现不一致。",
+   "evidence": "ls apps/installer/internal/winsys/ 的结果：elevation_windows.go firewall_windows.go process_windows.go registry_windows.go service_windows.go shortcut_windows.go system_windows.go winsys.go winsys_other.go winsys_test.go winsys_windows_test.go winsysfake，其中没有 userdirs_test.go"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsysfake/fake_test.go",
+   "line": 383,
+   "description": "验收点要求在 winsys 包的无构建标签 _test.go 里写跨平台单元测试，实际写在 winsysfake 包，通过导出函数 winsys.BuildUserAppDataDirs 测试，所以 isExistingDir 这个真实判断函数没有被覆盖。原因可能是允许范围不含 winsys/winsys_test.go，但这与验收点的字面要求不一致。",
+   "evidence": "go test -run BuildUserAppDataDirs 时 winsys 包输出 '[no tests to run]'，5 个用例全部在 winsysfake 包里通过"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/unit/teardown_test_cases.md",
+   "line": 31,
+   "description": "用例清单没有同步：TDN-024 仍只写 ManualAction 含 %APPDATA%\\DeskLink，WS-019 仍写只以 AppData\\Roaming\\DeskLink 结尾；新增的 BuildUserAppDataDirs 用例和 teardown 中 Local 目录的删除、保留用例都没有登记。这些文件不在允许范围内，需要另行处理。",
+   "evidence": "grep 的输出：teardown_test_cases.md:31 'ManualAction 含 %APPDATA%\\DeskLink'；winsys_test_cases.md:26 '每项以 `AppData\\Roaming\\DeskLink` 结尾'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/teardown/teardown_test.go",
+   "line": 423,
+   "description": "teardown 新增的 Local 目录删除和保留用例只依赖 fake 预置的目录列表，修复前也能通过，作者在提交信息里也承认了这一点。所以它们不是复现测试，真正在修复前失败的只有 leftover_test 的文案断言和 BuildUserAppDataDirs 用例。这是 fake 架构决定的，不影响正确性。",
+   "evidence": "提交信息原文：'teardown 两个删除与保留用例只依赖 fake 的目录列表，修复前也通过，作为保护用例'；在临时 worktree 中复跑修复前代码的请求被权限拒绝，因此没有独立复现"
+  }
+ ],
+ "created_at": "2026-12-08T13:34:48Z"
+}
