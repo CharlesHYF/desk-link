@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "a7349d8fdcf505d88b6b082636b09a2ffe4b335a",
+ "base_sha": "d7f019239cf7098a2356b82b5f0a8c579db4dff7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:fb3e895c-ad65-4efc-9d27-8da1657f5d5e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:quality-display:R1-1:1a582278b9d4",
+   "coder:quality-display:R1-2:3a68320880dd",
+   "coder:quality-display:R2-1:050c3457879a",
+   "coder:quality-display:R2-2:f5ded88dc982",
+   "coder:quality-display:R3-1:6c72ac700a8d",
+   "coder:quality-display:R3-2:cd1997b61f8e",
+   "coder:quality-display:R4-1:bc9de084c68e",
+   "coder:quality-display:R4-2:4280a2e73a6a",
+   "coder:quality-display:R5-1:f3c59f0c745f",
+   "coder:quality-display:R6-1:177739d78d1d",
+   "coder:quality-display:R7-1:e7e78b4dd69b",
+   "coder:quality-display:R7-2:a211e1c4be75",
+   "coder:quality-display:R8-1:a7bd4a6faa52",
+   "coder:quality-display:S1-1:a9e9b014dd8e",
+   "coder:quality-display:S1-2:2f23650f1b41",
+   "coder:quality-display:S1-3:1dbf86849f43",
+   "coder:quality-display:S1-4:696ec2c74039",
+   "coder:quality-display:T1:b5c8f0d9b3f0",
+   "coder:quality-display:T2:68af3396937c",
+   "coder:quality-display:T3:f7b5a9c6743a",
+   "coder:quality-display:T4:3d4b36185114",
+   "coder:quality-display:T5:d879a785a523",
+   "coder:quality-display:T6:3143c7731f7f"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "01e0c0976d74f6266f56ea8684ba5783aa0515c15576f223b473c1507ef34e75",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1790328116/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-pr-review-1-a1 && make ci-local > /tmp/review-a1-ci.log 2>&1; echo \"exit=$?\" >> /tmp/review-a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-pr-review-1-a1 && python3 verify_probe/test_probe_pr.py 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/selection.go",
+   "line": 166,
+   "description": "自定义画质里同时选 H.264 和 HDR 时不会被降级。HDR 的可选条件只看显示器、10 位编码器和控制端，不看当前选的编码格式，所以会以 --video-codec H.264 --hdr 启动 Moonlight。H.264 本身不支持 HDR：Moonlight 只会给出警告并按 SDR 串流，界面却仍显示 HDR 已开启。",
+   "evidence": "探测测试 TestProbeCustomHDRWithH264Accepted 的输出：codec=H.264 hdr=true args=[--resolution 1920x1080 --fps 60 --bitrate 20000 --video-codec H.264 --hdr]。resolveSelection 在 selection.go:166-171 只判断 hdr.IsDisabled，没有检查 selection.Codec。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/remoteapi/session_service.go",
+   "line": 56,
+   "description": "申请会话的流程是先 checkConnectable，再 applyRequestedDisplay（会改写 output_name 并重启 Sunshine），最后才 sessions.Open。两个请求并发且都通过了占用检查时，后到的请求会在先到的会话刚打开后再次切换显示器、重启 Sunshine，打断正在建立的串流；之后它自己的 Open 又会因会话已占用而失败。同账号认证不需要本机确认，这个时间窗口更容易出现。",
+   "evidence": "session_service.go:52-60 的顺序是 checkConnectable -> applyRequestedDisplay -> sessions.Open。switcher.go:78-104 的 SwitchDisplay 只用 switcher.mu 让切换排队执行，不检查当前会话是否已被占用。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/relay.go",
+   "line": 231,
+   "description": "中继降档时，downgrade 先用 Get 读出会话状态，耗时数秒执行 Restream，再用 Set 写回整份状态。如果用户在这期间切换了显示器（SwitchDisplay 内的 applyDisplayToSession 写入了新的 DisplayID），这份新状态会被旧的 DisplayID 覆盖，之后按会话计算画质和判断 Moonlight 退出原因时都会用错显示器。",
+   "evidence": "relay.go:231 调用 monitor.sessions.Get，relay.go:251 调用 state.Session.Restream，relay.go:264 调用 monitor.sessions.Set(deviceID, state)。service.go 中 applyDisplayToSession 写入同一份登记，两处没有共用的锁，也没有版本校验。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 226,
+   "description": "SetOutputName 先读取 isRunning，再在锁外调用 Stop。如果 Sunshine 恰好在这两步之间退出，Stop 会返回 ErrNotRunning，整次切换被报告为'重启 Sunshine 前停止失败'，而新的 output_name 已写进内存、配置并没有重写。",
+   "evidence": "manager.go:222-235：isRunning 在 mutex 内读取，Stop(restartCtx) 在锁外调用。Stop 在没有运行实例时返回 ErrNotRunning（manager.go Stop 函数内第 289 行附近）。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/display/normalize.go",
+   "line": 51,
+   "description": "多处代码块与前一条同级语句之间没有空行，不符合 AGENTS.md 第 5 节'完整代码块与相邻同级语句之间留空行'。scripts/check.sh 不检查 Go 的这一项，所以 CI 没有拦下。",
+   "evidence": "normalize.go:50-51 的 rounded := ... 后面紧跟 if rounded < 1 {；normalize.go:93-94 的 mode := ... 后面紧跟 if seenModes[mode] {；display.go List 中 rawDisplays, err := queryDisplays(ctx) 后面紧跟 if err != nil {；switcher.go:82-83 的 target, isFound := ... 后面紧跟 if !isFound {。"
+  }
+ ],
+ "created_at": "2026-12-08T01:10:04Z"
+}
