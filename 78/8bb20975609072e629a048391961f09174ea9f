@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-1",
+ "verified_sha": "788bb20975609072e629a048391961f09174ea9f",
+ "base_sha": "a53cf3575b24c993ef5118f99fbe803c03d2e0cc",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:0c1ae4e7-8c82-4962-bead-e32901a698a0",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:S1-1:788bb2097560",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "6f2e9b293e6ec4c58cb025c86d32220e165f011895c13d32f3eec46456945312",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3878020489/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git log --format='%H %P %s' -1 HEAD; git diff --stat a53cf3575b24c993ef5118f99fbe803c03d2e0cc..HEAD | tail -5; git diff --check a53cf3575b24c993ef5118f99fbe803c03d2e0cc..HEAD; echo check=$?; git grep -nE '^(<<<<<<<|=======|>>>>>>>)'; echo grep=$?",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "86ff7b60f5a057bcfb2c50f77a75f64e5c5974686f79cc178abcbf3499c59e2b",
+   "output_tail": "788bb20975609072e629a048391961f09174ea9f be8f51b2fd719e5a9fcb1fd529e0068d055e2875 a53cf3575b24c993ef5118f99fbe803c03d2e0cc Merge remote-tracking branch 'origin/main' into agents/feature/devtest-fixes-9\n .../regression/sunshine_service_tools_layout.md    |  27 ++\n test_cases/installer/unit/layout_test_cases.md     |   2 +-\n test_cases/installer/unit/payload_test_cases.md    |   9 +-\n test_cases/installer/unit/teardown_test_cases.md   |   2 +-\n 77 files changed, 2971 insertions(+), 334 deletions(-)\ncheck=0\ngrep=1"
+  },
+  {
+   "cmd": "git diff be8f51b..HEAD --stat; echo ---; git merge-tree --write-tree be8f51b a53cf35 | head -3; git diff dad92ff HEAD --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "737f61736d1682d45c0cf6416fd857ebcc28b9fae4f473f8f301a377a78add91",
+   "output_tail": " apps/desktop/frontend/tests/views/stream.test.ts   |  6 ++---\n docs/decisions.md                                  | 26 ++++++++++++----------\n docs/modules/core/sunshine.md                      |  4 ++--\n docs/modules/desktop/overview.md                   |  5 -----\n docs/modules/installer/layout.md                   |  2 +-\n docs/notes.md                                      |  4 ++--\n .../manual/windows_sunshine_service_launch.md      |  2 +-\n 7 files changed, 23 insertions(+), 26 deletions(-)"
+  },
+  {
+   "cmd": "git diff dad92ff HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c13ded8b67446021d77bcd557f55c146cb74b8d091fd0c4b324da4fee59123e6",
+   "output_tail": " # Windows 真机 desk-link-sunshine 服务拉起 sunshine.exe 手工验证步骤\n > 用途：在 Windows 真机上验证 sunshinesvc.exe 安装到 `sunshine\\tools` 后，服务能在控制台用户会话拉起 sunshine.exe，并读取 `sunshine\\config\\sunshine.conf`\n > 类型：手工执行，没有自动化测试代码，CI 无法创建真实 SCM 服务与用户会话；自动化用例见 `test_cases/installer/regression/sunshine_service_tools_layout.md`\n-> 依据：`docs/decisions.md` 第 31 条、`docs/notes.md` 的 devtest-fixes T2 调查记录\n+> 依据：`docs/decisions.md` 第 32 条、`docs/notes.md` 的 devtest-fixes T2 调查记录\n \n ## 前置条件\n - Windows 10 或 11 真机（x64 或 ARM64），有一个已登录的控制台用户（session 1），管理员权限的 PowerShell。"
+  },
+  {
+   "cmd": "git grep -nE '第 ?3[123] ?条|决策 ?3[123]|decisions.md.{0,20}3[123]'; echo ---; grep -nE '^## [0-9]+\\.|^## ' docs/decisions.md | tail -6; echo ---; git grep -nE 'canWake|wakeRelayName|isPrivacyOn|isPrivacyMode|privacy-switch' -- apps/desktop/frontend/src apps/desktop/frontend/tests",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -oE '^## [0-9]+\\.' docs/decisions.md | awk '{print $2+0}' | awk 'NR>1 && $1!=prev+1{print \"gap/dup at\",$1} {prev=$1} END{print \"last\",prev, NR}'; grep -nE '^## [^0-9]' docs/decisions.md; sed -n 236,262p docs/decisions.md | grep -n '^$' ; git grep -nE 'decisions\\.md' -- '*.md' | grep -E 'devtest|指纹|T5' | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "485ca37e9352e622823df76b53354bb06a6c9cad8f127237e799698957d25a0b",
+   "output_tail": "140:## macOS 部署子命令与删除监视接入（T3）\n150:## macOS 部署与卸载实现约定（T6）\n4:\n15:\ndocs/modules/host-service/connect-code.md:84:- 被控端 `LANRemoteAPIAddress`（默认 `:47980`）上提供接口，不依赖 tailnet 登录；监听条件与局域网转发一致（被控开关开启，并且 tailnet 要求登录或 `IsLANForwardingEnabled` 为 true），由 `hostStream.reconcileForwarding` 在开关变化与 tailnet 状态变化时重新判定，条件不满足时关闭监听。局域网处理器使用独立的账号核验器，来源一律判定为非同账号（WhoIs 只按来源 IP 查找，局域网上的来源 IP 可被伪造），所以 `SAME_ACCOUNT` 认证方式、设备信息读取（无令牌）与唤醒接口都被拒绝，只有 `RequestSession` 的临时码与固定密码校验和会话令牌能通过鉴权。监听失败只记录告警，不影响 tailnet 接口。局域网接口只提供 TLS 1.3（自签名 ECDSA 证书，保存在数据目录 `lan-api-cert.pem`，权限 0600），不接受明文 HTTP，所以临时码、固定密码与会话令牌不会在网络上明文出现；证书无法准备时不提供局域网接口。控制端对非 tailnet 地址一律走 HTTPS，第一次握手记录对端证书的 SHA-256 指纹，本次运行内同一 IP 的指纹变化时拒绝连接且不发送凭据；tailnet 地址仍走明文 HTTP（WireGuard 已加密）。取舍见 docs/decisions.md 第 27 条。\ndocs/modules/host-service/connect-code.md:105:3. 局域网接口的证书是自签名的，信任靠用户带外核对：被控端首页显示证书 SHA-256 指纹，控制端首次连接某个 IP 时握手被拒绝并显示对端指纹，用户核对一致后才带着指纹重发请求，凭据在核对前不会发出；核对过的指纹按 IP 持久化，证书变化时需重新核对。用户不核对直接点继续时，仍会信任对端出示的证书。是否进一步限制固定密码只能经 tailnet 使用，待项目负责人确认（见 docs/decisions.md 第 27 条）。\ntest_cases/host-service/regression/lan_api_tls_test_cases.md:12:局域网接口改为 TLS 1.3（自签名证书持久化在数据目录）；控制端对非 tailnet 地址走 HTTPS，握手只接受用户从被控端首页核对过的证书指纹，核对前与指纹不符时都不发送凭据；核对过的指纹按 IP 持久化；tailnet 地址保持明文。取舍见 docs/decisions.md 第 27 条。\ntest_cases/installer/manual/windows_sunshine_service_launch.md:4:> 依据：`docs/decisions.md` 第 32 条、`docs/notes.md` 的 devtest-fixes T2 调查记录"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views/stream.test.ts 2>&1 | tail -15",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/devtest-fixes/_review-S1-1-verify-1-788bb209 && git diff be8f51b HEAD -- apps/desktop/frontend/tests/views/stream.test.ts; echo ======; git diff a53cf35 HEAD -- apps/desktop/frontend/tests/views/stream.test.ts | head -80",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -nE 'canWake|wakeRelayName|isPrivacyOn|PrivacySection|WakeSection' -- ':!apps/desktop/frontend/tests' | head -20; echo ---; sed -n 160,180p docs/modules/desktop/overview.md | grep -nE '唤醒|模拟字段|streamStats'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "for r in 2b21362 be8f51b a53cf35 HEAD; do echo \"$r: $(git show ${r}':test_cases/desktop/unit/desk_data_test_cases.md' | grep -c canWake)\"; done",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py -v 2>&1 | tail -15",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3fb564aeb1691a9d51701816ac7db6a2c912118c4b6c4f25608f6963fc16c911",
+   "output_tail": "AssertionError: '**影响**：界面铺满原生窗口内容区，原型里的窗口框外观不再保留；视觉样式以原生标[50 chars]外观\"。' != ''\n- **影响**：界面铺满原生窗口内容区，原型里的窗口框外观不再保留；视觉样式以原生标题栏为准，布局细节见 `docs/modules/desktop/overview.md` 的\"窗口外观\"。\n : ## 25. macOS 卸载监视与清理的取舍（T2）\n\n----------------------------------------------------------------------\nRan 4 tests in 0.003s\n\nFAILED (failures=1)"
+  },
+  {
+   "cmd": "for r in be8f51b a53cf35 HEAD; do echo \"== $r\"; git show ${r}':docs/decisions.md' | awk 'prev!=\"\" && /^## /{print NR\": \"$0} {prev=$0}'; done",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/desk_data_test_cases.md",
+   "line": 7,
+   "description": "DD-001 的预期结果仍写着 'canWake 为 false'，但 drop-wol 已经从 DeskDevice 移除 canWake，FE-088 也已改为断言没有这个字段。这是 main 原有的过时文本，2b21362、be8f51b、a53cf35 三个提交里都有，不是本次合并引入，而且不在 S1-1 的允许修改范围内。建议另开任务修正。",
+   "evidence": "for r in 2b21362 be8f51b a53cf35 HEAD; do ... grep -c canWake -> 每个版本都是 1；git grep 输出：desk_data_test_cases.md:7 '... displays 为空，canWake 为 false'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 129,
+   "description": "'## 25. macOS 卸载监视与清理的取舍（T2）' 前面没有空行。这个问题 main（a53cf35）和集成分支（be8f51b）上原本就有，不是本次合并引入。本次合并要求的 31/32/33 三条之间都已补上空行，原来 T5 条与下一个标题之间缺的空行也补了。",
+   "evidence": "verify_probe/test_probe_verify.py::test_headings_preceded_by_blank_line 只在第 129 行失败；awk 检查结果：a53cf35 和 be8f51b 的第 129 行都缺空行，HEAD 只剩第 129 行这一处"
+  }
+ ],
+ "created_at": "2026-12-08T10:11:01Z"
+}
