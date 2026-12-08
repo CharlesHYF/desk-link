@@ -271,3 +271,15 @@
 **代价**：包级登记表按实例保存扩展状态，写法不如结构体字段直接，实例不会被清理（桌面应用只有一个实例）；会话订阅的启动与停止由 `main.go` 负责，不随 `ServiceStartup` 自动发生；`AddActiveSessionListener` 带函数参数，会被 Wails 绑定成方法但界面不能调用；默认接收目录例外使"目录必须已存在"的规则多一个分支；日志读取逻辑重复一份。
 **影响**：`desktop-settings.json` 的字段名与 `SettingsService` 的方法名、JSON 字段名视为约定；`desk:active-session` 载荷 `{hasActiveSession, clientName, sessionId}` 与 `AddActiveSessionListener` 供托盘与提示条使用；文档位置见 `docs/modules/desktop/settings.md`、`docs/modules/desktop/desk-service.md`。
 **放弃的方案**：把两个新方法加进 `LocalClient`，要同步改 `fakeLocal`；在 `Options` 与 `DeskService` 上增加字段并改 `ServiceStartup`，超出本任务文件范围；先打开保存对话框再取诊断包，默认文件名拿不到；设置保存失败后仍通知订阅方，托盘会读到未落盘的值；用户选择的路径直接写入，写到一半失败会留下残缺 zip。
+
+## 34. 桌面前端权限引导、设置与连接记录接入取舍（T5，2026-12-08）
+**选择**：
+- 打开被控开关统一经 `requestRemoteControlAllowed`：先检测权限，缺权限不调用后台、开关保持关闭并打开引导，轮询与焦点检测放在 store 而不是弹窗组件里，引导是否挂载都不影响自动允许；提示文案（已允许、已关闭、设置失败）一并收进 store，两个开关入口不再各写一份。
+- 开关因缺权限没有改变绑定值时，`ChSwitch` 内部状态已翻转，用 `permissionGuideState.resetNonce` 作为组件 key 重新挂载，不改 `Ch*` 组件。
+- 连接记录与局域网开关放在独立接口 `ConnectionRecordDataSource`，不并入 `ConnectCodeDataSource`，原因是后者的假实现分散在既有测试里，加必需方法会让这些测试编译失败；`ConnectCodeInfo.isLanConnectAllowed` 为可选字段，缺省按允许处理。
+- `DeskSnapshot.connectionRecords` 与旧 `ConnectionRecord` 类型作废并删除，连接记录由 `recordsState` 按筛选读取；被控设置里的"同账号设备连接时"单选没有后台实现，随连接记录卡片一并移出。
+- 被控会话事件由提示条页面自己订阅（`startActiveSessionWatch`），不加进 `loadDeskData` 的全局订阅，主窗口横幅继续依赖本机状态轮询。
+**理由**：提示条是独立窗口，只有它需要事件的低延迟；全局订阅会让所有既有的假数据源都必须实现新事件。
+**代价**：开关重新挂载会丢失键盘焦点；连接码页"最近连接"只列出对端为 IP 的记录，设备名对端不能填入 IP 输入框；protojson 省略默认值，`isLanConnectAllowed` 缺省被解析为 false，旧服务不返回该字段时界面显示为关闭。
+**影响**：`.import-boundaries` 登记 `services/modules/settings`、`store/modules/settings`、`store/modules/permissionGuide`；文档位置见 `docs/modules/desktop/overview.md`。
+**放弃的方案**：把权限检测放在弹窗组件里，引导挂载前后行为不一致；在 `ChSwitch` 增加强制同步属性，超出本任务的文件范围；连接记录继续放在快照里，筛选与清空无法按接口执行。

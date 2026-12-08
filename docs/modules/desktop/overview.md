@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 1 形态、3.3 至 3.14 的界面部分
 
 ## 当前状态
-界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；部署与系统权限经 `setup.Service` 真实检测；原型控制台已移除。
+界面从本地 Vue 原型迁移而来，交互逻辑与状态以原型为准，视觉可以重新设计。Wails 窗口内的账号、本机名称与系统、tailnet IP、设备列表、登录、退出登录、被控开关与连接已接入 DeskService（见 `desk-service.md`），浏览器开发模式仍使用模拟实现；仍是模拟数据的字段与后台缺口见下文"已知缺口"；`/installer` 与 `/uninstaller` 页面在 Wails 安装器窗口内已接入真实的 InstallerService；部署与系统权限经 `setup.Service` 真实检测；连接记录、局域网连接开关、桌面设置与诊断导出已接入真实服务；原型控制台已移除。
 
 ## 目录结构
 ```text
@@ -25,11 +25,11 @@ apps/desktop/
   frontend/
     src/
       assets/             品牌图标、字体与许可文件
-      components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo
+      components/         CH UI 组件库（Ch*）与应用组件 DeskStatePane、DeskQualityPicker、DeskBrandLogo、DeskPermissionList
       constants/          选项与导航配置
       router/             路由表（hash 模式）
-      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）、部署权限 Wails 绑定实现（modules/wails.ts）与画质 Wails 绑定实现（modules/quality.ts）
-      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState、画质状态 qualityState（modules/quality.ts）
+      services/           数据源入口、模拟实现、安装器真实适配器（modules/installer.ts）、桌面真实适配器（modules/desk.ts）、部署权限 Wails 绑定实现（modules/wails.ts）、画质 Wails 绑定实现（modules/quality.ts）、本机服务 ConnectRPC 客户端（modules/local.ts）与设置 Wails 实现（modules/settings.ts）
+      store/              界面数据 deskData、界面状态 prototypeState、部署与权限状态 setupState、画质状态 qualityState（modules/quality.ts）、设置状态 settingsState（modules/settings.ts）、权限引导状态 permissionGuideState（modules/permissionGuide.ts）
       style/              组件库样式、设计令牌与 desk-app.css
       types/              类型定义
       utils/              工具函数，含画质展示格式化 streamQuality.ts 与设备转换 deskDevice.ts
@@ -38,7 +38,7 @@ apps/desktop/
 ```
 
 ## 窗口外观
-主窗口与安装器窗口都使用 Wails 的系统原生标题栏，`views/Shell/index.vue` 不再渲染模拟的红绿灯、Windows 标题栏按钮与窗口外圆角、阴影，main、bare、installer 三种布局的界面铺满原生窗口内容区，浏览器开发模式同样不渲染模拟窗口框。窗口标题由 Go 入口设置，不随路由变化。
+主窗口与安装器窗口都使用 Wails 的系统原生标题栏，`views/Shell/index.vue` 不再渲染模拟的红绿灯、Windows 标题栏按钮与窗口外圆角、阴影，main、bare、installer、banner 四种布局的界面铺满原生窗口内容区，浏览器开发模式同样不渲染模拟窗口框。窗口标题由 Go 入口设置，不随路由变化。
 
 画质折叠行与中继提示的收起过渡依赖 `.desk-expand` 的 `grid-template-rows` 过渡，收起时内容节点必须保留在 DOM 中，根因与用例见 `test_cases/desktop/regression/quality_collapse_test_cases.md`。
 
@@ -47,9 +47,11 @@ apps/desktop/
 | --- | --- | --- |
 | `/onboarding` | 首次启动引导 | macOS：欢迎、部署、系统权限、登录 Tailscale、允许被控、完成，登录步骤接入真实 desk-link 服务；unsupported 时去掉部署步骤，权限页只显示无需授权说明。`?step=deploy` 直接定位到部署步骤；见下文"首次启动引导与账号登录" |
 | `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
-| `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码 |
+| `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码；最近连接读取本机控制过且成功的记录，只列出 IP 对端并按 IP 去重，最多 5 条 |
+| `/records` | 连接记录 | 侧边导航第三项，布局 main；按方向与结果筛选，清空需二次确认，见下文"连接记录页" |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、防窥、文件传输 |
-| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于 |
+| `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、防窥、剪贴板与文件、唤醒、更新、诊断、关于；通用、被控、防窥、诊断已接入真实设置与诊断导出，见下文"设置页数据接入" |
+| `/control-banner` | 被控提示条 | 布局 banner，由被控提示窗口加载；Shell 不渲染导航、横幅与对话框，见下文"被控提示条页面" |
 | `/installer` | 安装向导 | 四步：欢迎与许可、安装位置、安装进度、完成，由 Windows 安装器窗口加载 |
 | `/uninstaller` | 卸载向导 | 三步：确认、卸载、完成，由 Windows 安装器以 `--uninstall` 加载 |
 
@@ -89,8 +91,9 @@ apps/desktop/
 | 本机与设备 | `getLocalStatus()`、`listPeerLinks()` |
 | 登录与被控 | `startLogin()`、`openLoginPage()`、`logout()`、`setRemoteControlAllowed({isAllowed})`；权限的检测与打开系统设置不在 `DeskDataSource`，统一经 `DeskSetupSource`，见"部署与权限数据源"一节 |
 | 连接 | `connectDevice({deviceId, deviceName})`、`cancelConnect()`、`endConnection()`、`endActiveSession()` |
-| 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`，返回取消订阅函数 |
-| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession` |
+| 诊断 | `exportDiagnostics()` 调用 `DeskService.ExportDiagnostics`，返回 `{filePath, isCancelled}` |
+| 事件订阅 | `onNodeState`、`onServiceStatus`、`onConnectProgress`、`onConnectFinished`、`onSessionEnded`、`onActiveSession`（`desk:active-session`，载荷 `{hasActiveSession, clientName, sessionId}`），返回取消订阅函数 |
+| store 动作 | `loadDeskData`、`refreshLocalStatus`、`refreshDevices`、`startDevicePolling`、`stopDevicePolling`、`startLocalStatusPolling`、`stopLocalStatusPolling`、`startLogin`、`reopenLoginPage`、`logout`、`setRemoteControlAllowed`、`connectDevice`、`retryConnect`、`cancelConnect`、`endConnection`、`endActiveSession`、`exportDiagnostics`、`startActiveSessionWatch`、`loadConnectionRecords`、`loadRecentConnectionRecords`、`clearConnectionRecords`、`saveLanConnectAllowed` |
 
 ### 字段来源
 Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全部来自模拟数据：
@@ -99,9 +102,11 @@ Wails 窗口内 `DeskSnapshot` 的字段来源如下，浏览器开发模式全�
 | --- | --- |
 | account | 真实：`accountLoginName`、`tailnetName` |
 | localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
-| localMachine.lanIp、connectCode、hasFixedPassword | 模拟数据（已知缺口） |
+| localMachine.lanIp、connectCode、hasFixedPassword、certificateFingerprint | 真实：`LocalService.GetConnectCodeInfo`（`lanIps[0]`、`temporaryCode`、`hasFixedPassword`、`certificateFingerprint`），读取失败时清空，快照里的模拟值不展示 |
+| 局域网连接码连接开关 `deskStatus.isLanConnectAllowed` | 真实：`GetConnectCodeInfo.isLanConnectAllowed`，修改经 `SetLANConnectAllowed` |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
-| connectionRecords、transfers、incomingFileNames、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
+| 连接记录 `recordsState` | 真实：`LocalService.ListConnectionRecords`、`ClearConnectionRecords`，不再属于 `DeskSnapshot`（`connectionRecords` 字段与旧 `ConnectionRecord` 类型已作废并删除） |
+| transfers、incomingFileNames、controller、componentVersions、releaseNotes | 模拟数据（已知缺口） |
 | installTasks、uninstallTasks | 原型遗留，安装器页面已改用真实进度事件，不再读取 |
 
 后台服务不可用时快照的真实字段为空，`refreshLocalStatus` 把 `deskStatus.isServiceAvailable` 置为 false 并记录原因。
@@ -168,7 +173,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
 | 唤醒 | 后台没有唤醒数据，`canWake` 恒为 false | 离线设备没有唤醒入口 |
-| 模拟字段 | `localMachine.lanIp`、`connectCode`、`hasFixedPassword`、`connectionRecords`、`transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
+| 模拟字段 | `transfers`、`incomingFileNames`、`controller`、`componentVersions`、`releaseNotes` | Wails 窗口内仍显示模拟值，对应后台接口随各自任务接入 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
 
 ### 状态同步规则
@@ -226,8 +231,11 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 - `services/modules/mock` 只能被 `src/services/index.ts` 与 `tests/` 引用
 - `services/modules/wails` 只能被 `src/services/index.ts` 与 `tests/` 引用
 - `services/modules/quality` 只能被 `src/services/index.ts` 与 `tests/` 引用
-- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/quality.ts`、`src/store/modules/setup.ts`、`src/store/modules/update.ts`、`src/services/` 与 `tests/` 引用
-- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails`、`services/modules/update`、`services/modules/quality` 与 `tests/` 引用
+- `services/modules/local` 只能被 `src/services/index.ts` 与 `tests/` 引用
+- `services/modules/settings` 只能被 `src/services/index.ts` 与 `tests/` 引用
+- `store/modules/settings` 与 `store/modules/permissionGuide` 只能被 `src/store/index.ts` 与 `tests/` 引用，页面一律从 `@/store` 引用
+- `@/services` 只能被 `src/store/modules/desk.ts`、`src/store/modules/quality.ts`、`src/store/modules/settings.ts`、`src/store/modules/setup.ts`、`src/store/modules/update.ts`、`src/services/` 与 `tests/` 引用
+- `@wailsio/runtime` 只能被 `services/modules/installer`、`services/modules/desk`、`services/modules/wails`、`services/modules/update`、`services/modules/quality`、`services/modules/settings` 与 `tests/` 引用
 
 ## 首次启动引导与账号登录
 ### 功能描述
@@ -296,7 +304,8 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 - 部署页："继续"触发 `runDeploy`，进行中按钮显示加载；取消授权显示"已取消管理员授权，点继续重试"；其他失败显示"部署失败：原因"；`bundle-not-installed` 显示后端 message 并禁用继续；状态已是 ready 时继续直接前进，不再弹授权框。
 - 权限页：每项显示已授权或未授权，缺权限时显示要勾选的条目 `settingsEntryName`；进入页面时检测一次，之后每 `PERMISSION_POLL_MS`（2000 毫秒）检测一次，离开页面清除计时器；窗口 focus 与 `visibilitychange`（可见时）在引导页存在期间都会检测；两项通过显示"可以被远程控制了"，否则按钮为"暂不授权"，可跳过。
-- 本机卡片：`isHostReady` 为 false 时显示"缺少权限，不能被控制"。
+- 本机卡片：`isHostReady` 为 false 时显示"缺少权限，不能被控制"，该标签是原生按钮，点击打开权限引导，见下文"被控权限引导"。
+- 逐项权限列表（状态标签、"去授权"按钮、"在系统设置的列表中勾选 <settingsEntryName>"提示）抽为全局组件 `DeskPermissionList`，引导页与权限引导弹窗共用，在 `main.ts` 注册。
 
 ### 启动检查
 在 `views/Shell/index.vue` 挂载时执行（Shell 是应用根视图，不放进路由守卫，避免阻塞首屏）：
@@ -307,6 +316,88 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。
 5. `isReauthRequired` 为 true：打开 `ReauthDialog`"更新后需要重新授权"，文案写明先移除旧的 DeskLink 条目再重新添加并勾选；"去授权"打开屏幕录制设置，"稍后"调用 `acknowledgeReauth` 并关闭；弹窗打开期间窗口重新获得焦点会重新检测，授权恢复后自动关闭。
 6. 查询失败不阻塞界面，错误写入 `deployError` 或 `permissionError`。
+
+## 被控权限引导
+### 功能描述
+权限缺失时打开被控开关，原先会直接调用后台并提示"已允许本机被远程控制"，开关看似打开而实际无法被控。现在本机卡片与设置页被控设置的开关都改为调用 `requestRemoteControlAllowed(isAllowed)`（`store/modules/permissionGuide.ts`），缺权限时不调用后台、开关保持关闭并弹出权限引导。需求来源：`docs/prd.md` 3.2 与负责人 2026-12-08 实测反馈，用例见 `test_cases/desktop/regression/permission_guide_test_cases.md`。
+
+### 状态
+| 字段 | 含义 |
+| --- | --- |
+| `permissionGuideState.isOpen` | 权限引导弹窗是否打开 |
+| `permissionGuideState.pendingAllow` | 引导由打开开关触发，授权完成后需要自动允许被控 |
+| `permissionGuideState.resetNonce` | 因缺权限没有改变开关值时加 1，开关组件以它为 key 重新挂载，回到与状态一致的关闭外观 |
+
+### 流程
+```ascii
+开关 --> requestRemoteControlAllowed(isAllowed)
+          |
+          +-- 关闭 --> setRemoteControlAllowed(false)
+          |
+          +-- 打开 --> refreshPermissionStatus
+                        |
+                        +-- isHostReady(含 Windows 不需要) --> setRemoteControlAllowed(true) + "已允许本机被远程控制"
+                        |
+                        +-- 缺权限 --> 不调用后台，pendingAllow=true，打开引导
+                                        |
+                                        | 每 PERMISSION_POLL_MS 轮询 + 窗口 focus / 页面回到前台立即检测
+                                        v
+                                    两项通过 --> "可以被远程控制了"，pendingAllow 时 setRemoteControlAllowed(true)，关闭引导
+                                    "暂不授权" / 关闭按钮 / Esc --> 关闭引导，开关保持关闭，不提示已允许
+```
+- `openPermissionGuide()` 只打开引导（本机卡片标签调用），不记录 `pendingAllow`，打开时立即检测一次，授权完成后只提示"可以被远程控制了"，不改开关。
+- 轮询与焦点监听由 store 在引导打开时登记、关闭时取消，不依赖弹窗组件是否挂载；上一次检测未返回时不叠加新的检测。
+- 修改开关失败时提示 `设置失败：<原因>`，开关由 `setRemoteControlAllowed` 回滚。
+- `PermissionGuideDialog` 挂在 Shell，`banner` 布局不渲染。
+
+## 连接记录页
+### 功能描述
+`/records` 展示本机的连接申请记录，来源 `LocalService.ListConnectionRecords`，经 `services/modules/local.ts` 的 `localConnectionRecordDataSource` 调用，枚举字符串转为界面类型 `ConnectionRecordRespVO`。需求来源：`docs/prd.md` 3.7、3.14。
+
+### ConnectionRecordRespVO
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `recordId` | string | 记录编号 |
+| `startedAt` | number | 开始时间，Unix 毫秒 |
+| `direction` | `control` / `controlled` | 本机控制其他设备 / 被其他设备控制 |
+| `peerName` | string | 对端设备名，没有设备名时为 IP |
+| `method` | `same-account` / `temporary-code` / `fixed-password` / `unknown` | 认证方式 |
+| `linkKind` | `direct` / `relay` / `lan` / `unknown` | 链路 |
+| `regionName` | string | 中继区域名，非中继时为空 |
+| `durationMs` | number | 会话时长，失败与进行中为 0 |
+| `isInProgress` | boolean | 是否进行中 |
+| `result` | `success` / `wrong-password` / `rejected` / `timeout` / `peer-unavailable` / `locked` | 结果 |
+| `endReason` | `controller-ended` / `host-local-ended` / `network-lost` / `remote-control-disabled` / `none` | 断开原因 |
+
+### 页面规则
+- 表格列：时间（本地时间，精确到秒，`YYYY-MM-DD HH:mm:ss`）、方向、对端、方式、链路（直连 / 中继 · 区域 / 局域网）、时长、结果、断开原因。
+- 时长：结果不是成功时为空，进行中显示"进行中"，其余按"X 小时 Y 分"、"X 分 Y 秒"、"X 秒"显示。
+- 筛选：方向（全部、控制其他设备、被其他设备控制）与结果（全部与六种结果）经接口筛选，选择全部时请求不带对应字段；较早发出的请求晚返回时丢弃。
+- 清空：点"清空记录"弹出确认框，确认后调用 `ClearConnectionRecords`，成功后列表变空并提示"已清空连接记录"，失败提示错误原文并保留列表；列表为空时按钮禁用。
+- 空列表与读取失败用 `DeskStatePane` 的空状态与错误状态。
+- 连接码页的"最近连接"读取 `direction=control`、`result=success` 的记录，只列出对端为 IP 的记录并按 IP 去重，点击填入 IP。
+
+## 设置页数据接入
+### 设置服务
+设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isOpenWindowAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`isPrivacyAutoOn`、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
+
+`store/modules/settings.ts`：
+| 动作 | 行为 |
+| --- | --- |
+| `loadSettings` | 读取并写入 `settingsState.settings`，失败记录 `errorMessage` |
+| `saveSettings(changes)` | 与当前值合并为全量请求，先写入界面，失败时回滚界面值并 `toast.error(错误原文)`，返回是否成功 |
+| `chooseFileReceiveDir` | 打开目录选择框，所选目录非空时保存为 `fileReceiveDir`；用户取消不保存也不提示，失败 `toast.error(错误原文)` |
+
+### 分区内容
+| 分区 | 内容 |
+| --- | --- |
+| 通用 | 开机时打开 DeskLink 窗口（默认关）；关闭窗口时（最小化到菜单栏或托盘 / 退出，标签随系统）；本机设备名（只读，来自本机状态 `hostname`）；外观（沿用主题逻辑）；语言（只有简体中文）。"启动时最小化到菜单栏"与 English 选项已作废并删除 |
+| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；被控时自动开启防窥（与防窥分区共用 `isPrivacyAutoOn`）；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
+| 防窥 | 被控时自动开启防窥绑定 `isPrivacyAutoOn`；屏幕提示文字仍为界面本地值 |
+| 诊断 | 内容固定，没有勾选项；说明"导出的压缩包只保存在本机，不会自动上传"；导出中显示不确定进度，成功显示返回的 `filePath` 并 `toast.success`，用户取消不提示，失败 `toast.error(错误原文)` |
+
+## 被控提示条页面
+`/control-banner` 由被控提示窗口加载（窗口由 Go 侧创建）。Shell 识别 `layout: "banner"` 后只渲染页面内容，不渲染导航、被控横幅、更新按钮与全部对话框，不执行启动检查与确认请求订阅，仍同步本机状态。页面内容"正在被 <控制端名称> 远程控制 · 断开"，控制端名称来自 `deskStatus.activeClientName`，页面挂载时经 `startActiveSessionWatch` 订阅 `desk:active-session` 并在卸载时取消；整条使用 `--wails-draggable: drag`，断开按钮为 `no-drag`，点"断开"调用 `endActiveSession`，失败 `toast.error(错误原文)`。
 
 ## 安装器与卸载器数据源
 ### 功能描述

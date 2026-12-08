@@ -1,7 +1,7 @@
 <!--
 本机卡片：本机名称与 IP、临时连接码、固定密码与允许被控开关
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-08
 -->
 <template>
 	<ChCard
@@ -202,20 +202,23 @@
 				class="local__controls"
 			>
 				<ChSwitch
+					:key="permissionGuideState.resetNonce"
 					:model-value="prototypeState.isAllowRemote"
 					data-testid="allow-remote"
-					@change="changeAllowRemote"
+					@change="requestRemoteControlAllowed"
 				>
 					允许被远程控制
 				</ChSwitch>
 
-				<ChTag
+				<button
 					v-if="!isHostReady"
-					type="warning"
+					type="button"
+					class="ch-tag ch-tag--warning local__missing"
 					data-testid="host-permission-missing"
+					@click="openPermissionGuide"
 				>
 					缺少权限，不能被控制
-				</ChTag>
+				</button>
 
 				<div
 					class="local__password"
@@ -319,11 +322,13 @@ import {
 	clearFixedPassword,
 	deskData,
 	isHostReady,
+	openPermissionGuide,
+	permissionGuideState,
 	prototypeState,
 	refreshConnectCode,
+	requestRemoteControlAllowed,
 	resumeConnectCode,
 	saveFixedPassword,
-	setRemoteControlAllowed,
 } from "@/store";
 import { formatFingerprint } from "@/utils/fingerprint";
 import { ICONS } from "@/utils/icons";
@@ -401,28 +406,6 @@ function copyCode(): void {
 	setTimeout(() => {
 		isCopied.value = false;
 	}, 1600);
-}
-
-/**
- * 保存允许被控开关，失败时由 store 回滚开关并在此提示原因
- * @param isAllowed 是否允许
- */
-async function changeAllowRemote(isAllowed: boolean): Promise<void> {
-	try {
-		await setRemoteControlAllowed(isAllowed);
-	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-
-		toast.error(`设置失败：${reason}`);
-
-		return;
-	}
-
-	if (isAllowed) {
-		toast.success("已允许本机被远程控制");
-	} else {
-		toast.info("已关闭被控，其他设备将无法连接本机");
-	}
 }
 
 /**
@@ -565,6 +548,20 @@ async function savePassword(): Promise<void> {
 	display: grid;
 	gap: 8px;
 	justify-items: start;
+}
+
+.local__missing {
+	cursor: pointer;
+	font-family: inherit;
+}
+
+.local__missing:hover {
+	text-decoration: underline;
+}
+
+.local__missing:focus-visible {
+	outline: 2px solid var(--ch-primary);
+	outline-offset: 2px;
 }
 
 .local__password {

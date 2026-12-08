@@ -105,3 +105,6 @@ SaveSettings
 
 ## 测试
 用例见 `test_cases/desktop/unit/settings_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/settings/`。
+
+## 前端接入
+前端经 `frontend/src/services/modules/settings.ts` 调用本服务，状态在 `store/modules/settings.ts`：通用设置、被控设置的防窥与文件接收目录、防窥分区读取同一份 `settingsState.settings`；保存失败回滚界面值并提示错误原文，语言只有 `zh-CN`。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。
