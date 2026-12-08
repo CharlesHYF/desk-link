@@ -360,3 +360,12 @@ Go 侧在用户会话里启动 Moonlight，调用本机 desk-link 服务的 `Con
 
 ## 剪贴板与文件传输（Go 侧）
 `deskservice` 在 `ServiceStartup` 时后台运行剪贴板 Agent（`internal/clipboard`，`main.go` 注入系统剪贴板实现，当前系统不支持时不启动），文件发送由 `internal/transfer` 完成，两者经 DeskService 的方法与 `desk:clipboard-*`、`desk:transfer-*` 事件暴露给界面，见 `clipboard.md`、`file-transfer.md` 与 `desk-service.md`。主窗口开启 Wails 文件拖放（`EnableFileDrop`），收到 `WindowFilesDropped` 且有活动连接时调用 `HandleFilesDropped` 发送给当前会话设备，没有活动连接时忽略；拖放目标元素需带 `data-file-drop-target` 属性。界面侧已接入：传输面板拖放区带该属性，数据流见"串流页剪贴板与文件传输"一节。
+
+数据流总览如下，Agent 与 Sender 的细节见 `clipboard.md`、`file-transfer.md`，跨进程的完整数据流见 `docs/modules/proto/local-transfer.md`，可编辑的 drawio 图见 `docs/diagrams/clipboard-file.drawio`。
+```ascii
++------------------+            +-----------------+               +----------------------+
+| Vue 界面         | 方法调用   | DeskService     | 回环 + 令牌   | 本机 desk-link       |
+| desk:clipboard-* |<---------->| clipboard.Agent |<------------->| LocalTransferService |
+| desk:transfer-*  | 事件推送   | transfer.Sender |               |                      |
++------------------+            +-----------------+               +----------------------+
+```

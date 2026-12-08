@@ -7,15 +7,24 @@
 > 需求来源：docs/prd.md 3.8 剪贴板同步、3.15 文件传输
 
 ## 当前状态
-接口定义、生成代码、限额常量与客户端已完成；服务端处理器由后续子任务实现，在此之前调用返回 `Unimplemented`。与 `LocalService` 共用同一个本地接口端口与访问令牌，决定见 `docs/decisions.md` 决定 27 至 30。
+接口定义、生成代码、限额常量、客户端与服务端处理器（`apps/host-service/internal/localtransfer`，见 `docs/modules/host-service/clipboard-sync.md`）均已完成。与 `LocalService` 共用同一个本地接口端口与访问令牌，决定见 `docs/decisions.md` 决定 27 至 30。
 
 ## 总览
 ```ascii
-桌面应用                      本机 desk-link 服务                     被控端
-+--------------+  回环 + 令牌  +----------------------+   tailnet   +-------------+
-| Transfer     | ------------> | LocalTransferService | ----------> | FileService |
-| Client (h2c) |               +----------------------+             +-------------+
-+--------------+
+剪贴板同步
++--------+                 +----------------------+                 +-------------------+                 +--------+
+| 控制端 | SyncClipboard   | 控制端 desk-link     | Sync            | 被控端 desk-link  | SyncClipboard   | 被控端 |
+| 桌面端 |<--------------->| LocalTransferService |<--------------->| ClipboardService  |<--------------->| 桌面端 |
+|        | 回环 + 令牌     | clipboardsync.Hub    | tailnet 47980   | clipboardsync.Hub | 回环 + 令牌     |        |
++--------+                 +----------------------+                 +-------------------+                 +--------+
+
+
+文件传输
++--------+                     +----------------------+                 +-------------------+                       +--------+
+| 控制端 | PrepareFileUpload   | 控制端 desk-link     | PrepareUpload   | 被控端 desk-link  | SetReceiveDirectory   | 被控端 |
+| 桌面端 |-------------------->| LocalTransferService |---------------->| FileService       |<----------------------| 桌面端 |
+|        | UploadFile          | 转发上传             | Upload          | filerecv.Receiver | 回环 + 令牌           |        |
++--------+                     +----------------------+                 +-------------------+                       +--------+
 ```
 
 ## 接口信息

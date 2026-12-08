@@ -59,6 +59,19 @@ apps/host-service/internal/connection/
 | `ServeRemote(ctx, receive, send)` | 被控角色远端，按 SyncRequest 读取、SyncResponse 发送 |
 | `ServeController(ctx, receive, send)` | 控制角色远端，按 SyncResponse 读取、SyncRequest 发送 |
 
+### 数据流
+```ascii
+                                                      +----------------------------+                          +----------------+
++-------------------+                                 | clipboardsync.Hub          | ServeRemote              | 控制端 Sync 流 |
+| 桌面端            | 本机内容                        | 本地端 x1                  |<------------------------>| 被控角色远端   |
+| SyncClipboard 流  |-------------------------------->| 远端 每角色 x1             | 控制端经 tailnet 打开    +----------------+
+| 本地端，至多 1 个 |<--------------------------------| 每端发送队列 4 条          |
++-------------------+ 对端内容与 is_session_active    | 两个方向都校验大小         | ServeController          +-----------------------+
+                                                      | 集合空与非空切换才推送状态 |<------------------------>| 对端 ClipboardService |
+                                                      +----------------------------+ Controller 向对端打开    | 控制角色远端          |
+                                                                                                              +-----------------------+
+```
+
 ### 业务流程
 1. 本地端内容转发给全部远端，远端内容转发给本地端；对端不在时直接丢弃，不缓存。
 2. 每个端点有一个最多 4 条的发送队列，队列满时丢弃新内容，慢对端不会阻塞另一侧的读取。
@@ -69,6 +82,35 @@ apps/host-service/internal/connection/
 ## Controller
 ### 功能描述
 控制角色下，会话建立后用会话令牌（请求头 `x-desklink-session-token`）经 tsnet 以明文 HTTP/2 向对端打开 `ClipboardService.Sync`，作为远端挂到 Hub；会话释放时关闭流并从 Hub 摘除。
+
+### 建立与释放
+```ascii
+     桌面端                        Hub                       Controller                  connection.Service                      被控端 ClipboardService
+        |                           |                             | SessionEstablished            |                                         |
+        |                           |                             |<------------------------------|                                         |
+        |                           |                             |                               |                                         |
+        |                           |                             | Sync，带令牌头，再 Send(nil)  |                                         |
+        |                           |                             |------------------------------------------------------------------------>|
+        |                           |                             |                               |                                         |
+        |                           | ServeController 挂为远端    |                               |                                         |
+        |                           |<----------------------------|                               |                                         |
+        |                           |                             |                               |                                         |
+        | is_session_active=true    |                             |                               |                                         |
+        |<--------------------------|                             |                               |                                         |
+        |                           |                             |                               |                                         |
+        |                           |                             | SessionReleased               |                                         |
+        |                           |                             |<------------------------------|                                         |
+        |                           |                             |                               |                                         |
+        |                           |                             | 关闭 Sync 流                  |                                         |
+        |                           |                             |------------------------------------------------------------------------>|
+        |                           |                             |                               |                                         |
+        |                           | ctx 取消，摘除远端          |                               |                                         |
+        |                           |<----------------------------|                               |                                         |
+        |                           |                             |                               |                                         |
+        | is_session_active=false   |                             |                               |                                         |
+        |<--------------------------|                             |                               |                                         |
+        |                           |                             |                               |                                         |
+```
 
 ### 业务流程
 1. `Start(ctx)` 订阅 `connection.Service.WatchSessions`，`Stop()` 取消订阅、关闭全部流并等待协程退出。

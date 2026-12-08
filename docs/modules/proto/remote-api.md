@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。ClipboardService 与 FileService 的处理器已实现，依赖 `ClipboardRelay` 与 `FileReceiver` 接口注入：`Dependencies.Clipboard` 或 `Files` 为 nil 时对应服务仍返回 `Unimplemented`，daemon 接线由其他任务负责；`FileService.Download` 本次不做，保持 `Unimplemented`（决定 33）。接口包名 `desklink.v1`，向后兼容只加不改（决定 27）。`FileService` 已新增 `PrepareUpload` 与 `FileInfo.transfer_id`。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中 Sunshine 配对提交已接入：daemon 配置了 `DESKLINK_SUNSHINE_BIN` 时注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有配置时 `SubmitPairingPin` 仍返回 `Unimplemented`。WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。ClipboardService 与 FileService 的处理器已实现，依赖 `ClipboardRelay` 与 `FileReceiver` 接口注入：`Dependencies.Clipboard` 或 `Files` 为 nil 时对应服务仍返回 `Unimplemented`，daemon 已接线（见 clipboard-sync.md 与 file-receive.md）；`FileService.Download` 本次不做，保持 `Unimplemented`（决定 33）。接口包名 `desklink.v1`，向后兼容只加不改（决定 27）。`FileService` 已新增 `PrepareUpload` 与 `FileInfo.transfer_id`。
 
 ## 总览
 ```ascii
