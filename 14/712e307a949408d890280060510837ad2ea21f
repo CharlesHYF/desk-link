@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "14712e307a949408d890280060510837ad2ea21f",
+ "base_sha": "129aa80a68dbc86834566b8218204cb59ef3d3b6",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:2881977b-6ff0-4be1-9751-40445303a28c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T6:14712e307a94",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "1c017edf57da25e14f20d23c71fa1f5c58b621c88c100b4b37e729f7ee6cc7ab",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1911806715/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 129aa80a68dbc86834566b8218204cb59ef3d3b6..14712e307a949408d890280060510837ad2ea21f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "65f520eb9c797e4a2451c078975d66076ffc3d748c28207c9f77e2be99f71fb4",
+   "output_tail": " docs/modules/desktop/file-transfer.md       |  39 ++++++++-\n docs/modules/desktop/overview.md            |   9 ++\n docs/modules/host-service/clipboard-sync.md |  42 ++++++++++\n docs/modules/host-service/file-receive.md   |  42 +++++++++-\n docs/modules/host-service/overview.md       |  10 +++\n docs/modules/proto/local-transfer.md        |  21 +++--\n docs/modules/proto/remote-api.md            |   2 +-\n 13 files changed, 361 insertions(+), 14 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/ -run 'Readme|README|Decision|Modules' -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7124a07b533c023c3ff2301a1b3fbd61995a97305a89b5bfffeb28e38e1ae082",
+   "output_tail": "=== RUN   TestModulesReadmeHostServiceLineListsModules\n--- PASS: TestModulesReadmeHostServiceLineListsModules (0.01s)\n=== RUN   TestStressReadmeHasNoStaleNotApplicableLine\n--- PASS: TestStressReadmeHasNoStaleNotApplicableLine (0.00s)\n=== RUN   TestStressReadmeExplainsConnectionAndPairingNotApplicable\n--- PASS: TestStressReadmeExplainsConnectionAndPairingNotApplicable (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t(cached)"
+  },
+  {
+   "cmd": "file docs/diagrams/clipboard-file.png",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ls docs/modules/desktop docs/modules/host-service docs/modules/proto",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "864fea73ef4403bb9149c37bfd7a114c95923ce9382d9d41764e25e30723652b",
+   "output_tail": "\ndocs/modules/proto:\nconnection-api.md\nhost-info.md\nlocal-api.md\nlocal-transfer.md\nmobile-client.md\nremote-api.md"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/clipboard-sync.md",
+   "line": 273,
+   "description": "图中释放顺序画反了：图上先\"关闭 Sync 流\"，再\"ctx 取消，摘除远端\"。实际代码是 stopWorker 先取消 ctx，Hub.ServeController 返回后由 removeRemote 摘除远端并推送 is_session_active=false，之后 serveStream 的 defer 才执行 CloseRequest/CloseResponse 关闭流。",
+   "evidence": "apps/host-service/internal/clipboardsync/controller.go:185 worker.cancel() -> controller.go:262 hub.ServeController 返回 -> hub.go:237 defer hub.removeRemote -> controller.go:254-257 defer 关闭流"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/file-transfer.md",
+   "line": 200,
+   "description": "发送流程图把 \"Cancel 或 Interrupt\" 分支画在 \"回调 finished\" 方框上。实际取消发生在逐个上传的循环里：当前文件的流被取消，排队文件标记为 cancelled，finished 是在这之后才回调的。图示容易让人以为 finished 之后才能取消。",
+   "evidence": "apps/desktop/internal/transfer/sender.go:369-381、468-474 在循环内处理取消；sender.go:409-419 最后才回调 onFinished"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/file-receive.md",
+   "line": 321,
+   "description": "\"Upload 开始\" 的失败分支只列了 ErrTransferNotFound 与 ErrUploadInvalid。ReceiveFile 会再次读取接收目录，目录未设置时也可能返回 ErrReceiveDirectoryNotSet；beginFile 还会校验累计字节不超过声明值，图中没有写出这一项。",
+   "evidence": "apps/host-service/internal/filerecv/receiver.go:176 getReceiveDirectory 返回 ErrReceiveDirectoryNotSet（receiver.go:208）；receiver.go:237-241 累计字节校验"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/clipboard-sync.md",
+   "line": 10,
+   "description": "\"当前状态\"里仍写着 \"桌面端侧的剪贴板监听与文件选择由桌面端任务负责\"。子任务要求回改 \"由其他子任务负责\" 这类过期说法，桌面端已实现（docs/modules/desktop/clipboard.md、file-transfer.md），这里应改为指向这两份文档。",
+   "evidence": "grep -n 输出 10: ...桌面端侧的剪贴板监听与文件选择由桌面端任务负责。"
+  }
+ ],
+ "created_at": "2026-12-08T07:44:34Z"
+}
