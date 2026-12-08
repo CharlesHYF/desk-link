@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "973b57295a166afd1d1531aa77a84c34a77691de",
+ "base_sha": "c140253bf1591677ecb63fedd1df278b8d673160",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:99e305e5-8a76-482d-938f-5d8d0f252cad",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T3:973b57295a16",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "dfa2aead3bbd6970755c8c83ec141d0d4d6f919f124280315ed588d98f1ad517",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3699372718/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat c140253bf1591677ecb63fedd1df278b8d673160..973b57295a166afd1d1531aa77a84c34a77691de",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "df68179114877790f8dc9064439caeb4f17a93f9c3cc94516c40c6a16df9bccb",
+   "output_tail": " apps/desktop/internal/settings/store_test.go       | 209 ++++++++++\n docs/decisions.md                                  |  16 +\n docs/modules/README.md                             |   1 +\n docs/modules/desktop/desk-service.md               |  89 ++++-\n docs/modules/desktop/settings.md                   | 107 +++++\n .../desktop/unit/diagnostics_export_test_cases.md  |  36 ++\n test_cases/desktop/unit/settings_test_cases.md     |  20 +\n 20 files changed, 2623 insertions(+), 10 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=1 ./internal/settings/... ./internal/deskservice/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e575a4e551b0dff79b5fcdf5818acf600f768a092848ca6bec7a0b6697fb62d4",
+   "output_tail": "    zz_probe_test.go:18: save after toggle err=文件接收目录必须是绝对路径\n--- PASS: TestProbeLoadAcceptsRelativeReceiveDir (0.00s)\n=== RUN   TestProbeConcurrentSaveListenerOrder\n    zz_probe_test.go:46: listener last value differs from Get in 0/300 rounds\n--- PASS: TestProbeConcurrentSaveListenerOrder (0.18s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/settings\t1.225s\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/settings/store.go",
+   "line": 236,
+   "description": "Loading accepts a relative fileReceiveDir path. loadSettings only rejects an empty fileReceiveDir, so a hand-edited or older file containing a relative path is kept as is. Saving checks for an absolute path, so after that load the user cannot save any setting, not even a single toggle, until they pick a new directory. Loading and saving should apply the same rule: an invalid path should be treated as corrupt, or should fall back to the default directory.",
+   "evidence": "verify_probe/test_probe_verify.py TestProbeLoadAcceptsRelativeReceiveDir: loaded fileReceiveDir=\"relative/dir\"; save after toggle err=文件接收目录必须是绝对路径"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 240,
+   "description": "The doc says ServiceShutdown cancels the session watch loop. It does not: the loop is stopped only by the function StartSessionWatch returns, which main.go registers with app.OnShutdown. ServiceShutdown only sets isClosed, which stops the frontend event. publishActiveSession (session_watch.go:144-148) still calls the Go-side listeners after isClosed is set. TestSessionWatchStopsPublishingAfterShutdown (session_watch_test.go:409-425) asserts right after shutdown while the stream is still open and never disconnects, so it would pass even without the isClosed check. It does not test the behavior it describes.",
+   "evidence": "Read session_watch.go:129-149, service.go:167-177 (emit only checks isClosed) and session_watch_test.go:409-425: after ServiceShutdown the test does not push an end message or close the stream."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/settings/store.go",
+   "line": 125,
+   "description": "The default receive directory is hard-coded as ~/Downloads/DeskLink. On Windows, if the user has moved the Downloads folder (a Known Folder), this path is not the user's real Downloads directory. The spec asks for the DeskLink subdirectory of the user's Downloads directory. The Windows Known Folder API could be used here later.",
+   "evidence": "store.go:126-133 uses filepath.Join(homeDir, \"Downloads\", configDirName)"
+  }
+ ],
+ "created_at": "2026-12-08T11:22:26Z"
+}
