@@ -146,6 +146,38 @@ func TestNewRotatingFileRejectsInvalidArguments(t *testing.T) {
 	require.Error(t, err)
 }
 
+// 轮转改名失败后原文件被重新打开，阻塞解除后后续写入恢复正常
+func TestRotatingFileRecoversAfterRotateFailure(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "x.log")
+	rotatingFile, err := NewRotatingFile(logPath, 10, 1)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = rotatingFile.Close()
+	})
+
+	_, err = rotatingFile.Write([]byte("0123456789"))
+	require.NoError(t, err)
+
+	blockerDir := logPath + ".1"
+	require.NoError(t, os.MkdirAll(filepath.Join(blockerDir, "keep"), 0o755))
+
+	_, err = rotatingFile.Write([]byte("abc"))
+	require.Error(t, err)
+
+	require.NoError(t, os.RemoveAll(blockerDir))
+
+	_, err = rotatingFile.Write([]byte("def"))
+	require.NoError(t, err)
+
+	backupContent, err := os.ReadFile(logPath + ".1")
+	require.NoError(t, err)
+	require.Equal(t, "0123456789", string(backupContent))
+
+	currentContent, err := os.ReadFile(logPath)
+	require.NoError(t, err)
+	require.Equal(t, "def", string(currentContent))
+}
+
 // 并发写入不丢内容，且文件总数不超过 maxBackups+1
 func TestRotatingFileIsSafeForConcurrentWrites(t *testing.T) {
 	logDir := t.TempDir()

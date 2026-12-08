@@ -141,15 +141,18 @@ func (rotatingFile *RotatingFile) openFile() error {
 	return nil
 }
 
-// rotate 关闭当前文件，依次改名备份并删除超出个数的旧备份，再打开新文件。
+// rotate 关闭当前文件后改名备份并打开新文件，改名或删除失败时重新打开原文件以便后续写入恢复。
 func (rotatingFile *RotatingFile) rotate() error {
-	err := rotatingFile.file.Close()
-	if err != nil {
-		return fmt.Errorf("关闭日志文件失败: %w", err)
-	}
+	// 关闭失败时文件描述符已失效，仍继续改名并重新打开
+	_ = rotatingFile.file.Close()
 
-	err = rotatingFile.shiftBackups()
+	err := rotatingFile.shiftBackups()
 	if err != nil {
+		reopenErr := rotatingFile.openFile()
+		if reopenErr != nil {
+			return errors.Join(err, reopenErr)
+		}
+
 		return err
 	}
 

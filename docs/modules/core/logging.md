@@ -57,7 +57,7 @@ Write(content)
 | --- | --- |
 | 路径为空、maxBytes 不大于 0、maxBackups 为负 | `NewRotatingFile` 返回错误 |
 | 目录无法创建或文件无法打开 | `NewRotatingFile` 返回包装错误 |
-| 轮转中改名或删除失败 | `Write` 返回错误，调用方（slog）丢弃该条日志，不影响业务 |
+| 轮转中改名或删除失败 | 重新打开原文件，`Write` 返回错误，调用方（slog）丢弃该条日志，阻塞解除后下一次写入重新轮转并恢复 |
 | 关闭后写入 | 返回 `ErrRotatingFileClosed` |
 
 ## 日志器与降级
