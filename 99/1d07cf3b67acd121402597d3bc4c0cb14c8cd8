@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "991d07cf3b67acd121402597d3bc4c0cb14c8cd8",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:45e20e99-bc81-46f5-a58a-9f5275500b08",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:clipboard-file:C1-1:220155ff4175",
+   "coder:clipboard-file:R1-1:10ad28ea88d3",
+   "coder:clipboard-file:R2-1:973185b5d617",
+   "coder:clipboard-file:R2-2:621bf88b57d5",
+   "coder:clipboard-file:R3-1:214b45b917b7",
+   "coder:clipboard-file:R4-1:833cfb8401f0",
+   "coder:clipboard-file:R4-2:2d57075f2f27",
+   "coder:clipboard-file:S1-1:db55bf5b3b9c",
+   "coder:clipboard-file:S1-2:09115f39848d",
+   "coder:clipboard-file:T1:63b7bc103052",
+   "coder:clipboard-file:T2:96102ff72586",
+   "coder:clipboard-file:T3:10de2316ffb5",
+   "coder:clipboard-file:T4:2a0dba9eaeb7",
+   "coder:clipboard-file:T5:681cb5957335",
+   "coder:clipboard-file:T6:14712e307a94"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "31a25df9deb3eed07aee8a1b647eb21841b860266bb7f780601c40320f4ed55b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-489757714/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review-pr2-a1-ci.log 2>&1; echo \"EXIT=$?\" >> /tmp/review-pr2-a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_pr as probe; probe.test_same_name_folders_overwrite(); print('PROBE_PASSED')\" 2>&1 | grep -E 'PROBE|AssertionError|ok |FAIL|Error' | head -30",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "33266cc6eb7c38d997cceb89eabb355f27cd3e424c016c18f098395da1ebbbea",
+   "output_tail": "    probe_scan_test.go:22: PROBE_SCAN docs/readme.txt\n    probe_scan_test.go:22: PROBE_SCAN docs/readme.txt\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/transfer\t0.476s\n    probe_recv_test.go:14: PROBE_RECV first=/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeReceiveSameFolderName3347248637/002/DeskLink/docs/readme.txt err=<nil>\n    probe_recv_test.go:15: PROBE_RECV second=/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeReceiveSameFolderName3347248637/002/DeskLink/docs/readme.txt err=<nil>\n    probe_recv_test.go:20: PROBE_FILE /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestProbeReceiveSameFolderName3347248637/002/DeskLink/docs/readme.txt=BBBB\n    probe_recv_test.go:25: PROBE_COUNT 1\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv\t0.579s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/filerecv/receiver.go",
+   "line": 336,
+   "description": "如果同一批次里有两个同名的顶层文件夹（例如 /a/docs 和 /b/docs，从 Finder 或资源管理器的搜索结果拖放时可能出现），被控端会把它们并进同一个目录，里面同名的文件会被后收到的那个静默覆盖，但两个文件都报告发送成功。原因有两处：一是 Scan（apps/desktop/internal/transfer/scan.go:115）给两边的文件生成了相同的 RelativePath \"docs/readme.txt\"；二是 resolveTopName 按顶层名缓存 folderNames，第二个 docs 直接复用第一个目录，随后 writeFile 用 root.Rename（receiver.go:437）覆盖已存在的目标文件。这违反 PRD 3.8 \"重名时自动加(1)后缀\"，结果是用户少收到文件，界面却显示全部成功。修复建议：Rename 前在锁内检查目标是否已存在，存在时为叶子文件另取唯一名或拒绝；或者在发送端 Scan 阶段为重名的顶层条目加后缀或直接拒绝；并补上对应的回归测试。",
+   "evidence": "python3 -c \"...probe.test_same_name_folders_overwrite()\" 的输出：PROBE_SCAN docs/readme.txt（出现两次）；PROBE_RECV first=.../DeskLink/docs/readme.txt err=<nil>；PROBE_RECV second=.../DeskLink/docs/readme.txt err=<nil>；PROBE_FILE .../docs/readme.txt=BBBB；PROBE_COUNT 1 -> AssertionError: 同一批次两个文件都成功，但被控端只剩一个文件"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/clipboardsync/hub.go",
+   "line": 59,
+   "description": "违反 AGENTS.md 第 1 节命名硬约束。该节明确禁止用 `box` 这类比喻命名，但 hub.go 的接收者 `func (box *outbox)` 和字段 `endpoint.box` 都用了 `box`，在 pushItem、setState、pop、notify 以及 runEndpoint 的 `current.box.wake` 等多处出现。scripts/check.sh 检查四没有拦到这个词，所以本机 CI 能通过。建议把类型改为 `sendQueue` 之类的名字，接收者与字段改为 `queue`。",
+   "evidence": "git diff 4217b47..991d07c -- '*.go' | grep -nwE 'box' 命中：+func (box *outbox) pushItem(...)、+\tbox.mutex.Lock()、+\tbox      *outbox、+\tlocal.box.setState(...)、+\t\tcase <-current.box.wake: 等 20 余处"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/transfer/sender.go",
+   "line": 463,
+   "description": "模块文档说\"发送过程中文件大小变化\"记为 failed，但这里用 io.LimitReader(source, entry.SizeBytes) 只读到扫描时记录的大小：文件变小能发现，变大则会被静默截断成旧的长度并报告成功，和文档不完全一致。可以在读满之后再读 1 个字节或重新 Stat 一次来判断文件是否变大。",
+   "evidence": "sender.go:463 reader := io.LimitReader(source, entry.SizeBytes)；sender.go:500 只判断 sentBytes != entry.SizeBytes；docs/modules/desktop/file-transfer.md 的错误分类表写着\"发送过程中文件大小变化 | failed\""
+  }
+ ],
+ "created_at": "2026-12-08T14:42:21Z"
+}
