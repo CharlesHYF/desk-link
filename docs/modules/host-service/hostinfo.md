@@ -96,7 +96,7 @@ SwitchDisplay(displayID)
 2. 轮询发现当前串流显示器已不在列表时，`Switcher.recoverMissingDisplay` 调用 `SetOutputName(主屏)`，更新当前显示器，与缓存变化合并为一次通知，控制端 `checkSessionExit` 据 `active_display_id` 变化重新拉起 Moonlight，串流页监听画质选项 `selectedDisplayId` 的非用户切换变化并提示"被控端显示器已断开，已切换到 <显示器名>"，见 `docs/modules/desktop/overview.md`。切回失败只记录告警，下一次轮询重试。
 3. `SetOutputName` 的实现是 `sunshine.Manager.SetOutputName`：改写 `output_name`，Sunshine 运行中时重启使其生效，未运行时只改配置。重启期间正在进行的串流会中断，控制端由 `ActiveConnection.Wait` 的退出检查恢复：读取最新 `active_display_id`，变化时在 5 秒内用新显示器的画质重新启动 Moonlight，见 `docs/modules/desktop/moonlight.md` 与 `streaming.md`。
 4. 重启使用脱离调用方取消的 ctx，只受停止与启动超时之和限制：RPC 请求超时或被取消不会让 Sunshine 停在停止状态，切换完成后仍更新 `active_display_id` 并通知。新显示器启动失败时回滚为原显示器并再次启动，两次都失败才返回组合错误。
-5. 重启时 `Manager.Start` 会重新选端口组，原端口被占用会换到另一组。`daemon.streamOutputController` 在 `SetOutputName` 返回后（成功或失败都）读取 `PortSet`，变化时更新 `hostStream.actualSet`、关闭旧转发并按新端口重建。
+5. 重启时 `Manager.Start` 会重新选端口组，原端口被占用会换到另一组。`daemon.streamOutputController` 在 `SetOutputName` 返回后（成功或失败都）读取 `PortSet`，变化时更新 `hostStream.actualSet`、同时关闭旧 tailnet 转发与旧局域网转发，再由转发判定按新端口重建，端口组不变时不动任何转发。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
