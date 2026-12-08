@@ -10,7 +10,7 @@
 | CB-004 | P0 | 超限内容不发送 | 会话进行中 | 1 MiB+1 文本；16 MiB+1 PNG | 不发送，回调 skipped，文案 剪贴板内容过大，未同步，sizeBytes 为实际大小 | 与预计一致 | Pass | TestPollSkipsOversizeContent（`agent_test.go`） |
 | CB-005 | P1 | 恰好等于上限与空内容 | 会话进行中 | 恰好 1 MiB 文本；空文本 | 前者发送且无 skipped；后者不发送 | 与预计一致 | Pass | TestPollSendsContentAtExactLimit、TestPollIgnoresEmptyClipboard（`agent_test.go`） |
 | CB-006 | P0 | 写入远端内容后不回传 | 会话进行中 | 收到远端文本 from-remote，随后本地复制相同文本，再复制不同文本 | 写入本地并回调 incoming；相同内容不回传；不同内容发送 | 与预计一致 | Pass | TestPollDoesNotSendRemoteContentBack（`agent_test.go`） |
-| CB-007 | P1 | 不重复发送最近一次已发送内容 | 会话进行中 | same、same、other、same | 发送 same、other、same 共三次 | 与预计一致 | Pass | TestPollDoesNotResendLastSentContent（`agent_test.go`） |
+| CB-007 | P1 | 本端已发送的内容再次复制仍发送 | 会话进行中 | same、same、other、same | 四次都发送，共四次 | 与预计一致 | Pass | TestPollResendsRecopiedContent（`agent_test.go`） |
 | CB-008 | P1 | 远端内容覆盖后仍可发送自己的旧内容 | 已发送 mine，收到远端 theirs | 再次复制 mine | 发送，共两次 | 与预计一致 | Pass | TestPollAllowsSendingAfterRemoteContentReplacesSentContent（`agent_test.go`） |
 | CB-009 | P0 | 没有会话时不读取不发送 | 服务推送 is_session_active=false | 复制文本，之后会话变为 true | 全程不读取、不发送，会话开始前复制的内容不补发 | 与预计一致 | Pass | TestPollSkipsReadingWithoutActiveSession（`agent_test.go`） |
 | CB-010 | P0 | 开关关闭时不发送也不写入 | 调用 SetEnabled(false) | 收到远端内容、本地复制、重新开启 | 不写入、不读取、不发送；重新开启后不补发，之后的新复制正常发送 | 与预计一致 | Pass | TestDisabledAgentNeitherSendsNorWrites（`agent_test.go`） |
