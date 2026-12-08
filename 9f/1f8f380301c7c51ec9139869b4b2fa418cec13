@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "9f1f8f380301c7c51ec9139869b4b2fa418cec13",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:dad73d26-e3e9-477b-9aa1-1c808bc528b9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-pr-only:T1:9f1f8f380301",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "0cfd008b19291d5b6284386542106b4fbbe88d665ee51781da55a702836c54b6",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3403650012/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..9f1f8f380301c7c51ec9139869b4b2fa418cec13 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fe8120f27b1a51bb115e4acc15692d40d829974bf6df5231383f8cd3ced60762",
+   "output_tail": " .github/workflows/verify.yml                      |  5 ++-\n docs/modules/core/ciworkflow.md                   |  1 +\n packages/core/ciworkflow/workflow_trigger_test.go | 38 +++++++++++++++++++++++\n test_cases/core/unit/ciworkflow_test_cases.md     |  1 +\n 4 files changed, 42 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f9732132c68bded6440d157649117ccdc1c8a1410370b2cee42ddf5e2686bc79",
+   "output_tail": "FAIL\nFAIL\tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.438s\nFAIL\n \nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ciworkflow\t0.432s\n \nRESULTS {'current': 0, 'old_config': 1, 'no_workflow_dispatch': 0}\nGAP: 删除 workflow_dispatch 后测试仍通过"
+  },
+  {
+   "cmd": "grep -n '功能分支' .github/workflows/verify.yml",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b08df6da48671101bdad45ff70ed6d76d4e4679bd6af3be4912aff6a5a914766",
+   "output_tail": "41:          # 主干与 PR 走全量，功能分支走增量：越接近交付，检查越全"
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' 9f1f8f3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1538331b18d13debbfcecb7dc06372e0c5e9cd8473b7f583e4ccc788fb10ac8b",
+   "output_tail": "CharlesHYF <w1400214654@outlook.com>\nci: 任务分支只在对 main 开 PR 后跑云端 CI\n\n子任务每次合并进 feature/* 集成分支、推送 agents/* 分支都会触发 verify，唯一的自托管 Windows runner 被排满，一次排队超过 30 分钟。\npush 触发只保留 main，子任务阶段只跑本地 make ci-local，对 main 开 PR 后由 pull_request 跑一次云端 CI；新增触发条件测试。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/workflow_trigger_test.go",
+   "line": 29,
+   "description": "子任务说明要求 pull_request 对 main 与 workflow_dispatch 都不变，但测试只断言 push.branches 与 pull_request.branches，没有断言 on 下仍有 workflow_dispatch 键。如果误删 workflow_dispatch，测试仍会通过，这项要求没有测试覆盖。建议在 workflowTriggers 中解析 workflow_dispatch（例如用 map[string]yaml.Node 判断键存在），并断言该键存在。",
+   "evidence": "python3 verify_probe/test_probe_verify.py 把 verify.yml 换成删掉 '  workflow_dispatch:' 的版本后重跑 TestVerifyWorkflowRunsPushOnlyOnMain，结果仍为 ok（RESULTS {'current': 0, 'old_config': 1, 'no_workflow_dispatch': 0}），并打印 'GAP: 删除 workflow_dispatch 后测试仍通过'"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 41,
+   "description": "lint job 选择检查范围这一步的注释仍写着“功能分支走增量”。改动后功能分支不再触发 push，非 main 分支只能经 workflow_dispatch 进入后面几个 elif/else 分支，而这时 github.event.before 为空，`--changed` 实际不带基线，由 check.sh 退回到 merge-base。这行注释与新的触发范围不一致。",
+   "evidence": "grep -n '功能分支' .github/workflows/verify.yml -> 41: # 主干与 PR 走全量，功能分支走增量：越接近交付，检查越全；on.push.branches 现在只剩 main"
+  }
+ ],
+ "created_at": "2026-12-08T05:40:29Z"
+}
