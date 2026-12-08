@@ -48,6 +48,8 @@ type Options struct {
 	BinaryPath string
 	// ConfigDir 是独立配置目录，规则见 NewLayout。
 	ConfigDir string
+	// ConfigFile 非空时覆盖 sunshine.conf 的位置，规则见 Layout.WithConfigFile，其余状态文件仍在 ConfigDir。
+	ConfigFile string
 	// StartTimeout 为 0 时使用默认 30 秒。
 	StartTimeout time.Duration
 	// StopTimeout 为 0 时使用默认 10 秒。
@@ -116,6 +118,14 @@ func NewManager(options Options) (*Manager, error) {
 
 	if err != nil {
 		return nil, err
+	}
+
+	if options.ConfigFile != "" {
+		layout, err = layout.WithConfigFile(options.ConfigFile)
+
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if options.StartTimeout <= 0 {

@@ -192,13 +192,21 @@
 暂无。
 
 ## 调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）
-- 未确认：sunshinesvc.exe 是否把命令行参数（sunshine.conf 路径）转交给 sunshine.exe。本次环境拒绝了对 raw.githubusercontent.com 的下载请求，没有读到上游 `tools/sunshinesvc.cpp`，也没有下载 Sunshine-Windows-AMD64-lite.zip（v2026.914.233613）与 moonlight-qt v6.2.0 便携包，所以 moonlight-qt 便携包的目录结构未确认。
+- 已核实（2026-12-08，依据见下方 devtest-fixes T2 调查记录）：sunshinesvc.exe 不把命令行参数转交给 sunshine.exe，`CreateProcessAsUserW` 的命令行只有程序名 `Sunshine.exe`。原记录：本次环境拒绝了对 raw.githubusercontent.com 的下载请求，没有读到上游 `tools/sunshinesvc.cpp`，也没有下载 Sunshine-Windows-AMD64-lite.zip（v2026.914.233613）与 moonlight-qt v6.2.0 便携包，所以 moonlight-qt 便携包的目录结构未确认。
 - 部分确认：本机另一个会话的临时目录里有一份 `Sunshine-Windows-AMD64-lite.zip`（38060196 字节，条目日期 2026-09-15，文件名不含版本，无法证明就是 v2026.914.233613），`unzip -l` 列表显示：全部内容在顶层目录 `Sunshine/` 下，`Sunshine/sunshine.exe` 在该目录根，`Sunshine/tools/` 下有 `audio-info.exe`、`dxgi-info.exe`、`sunshinesvc.exe`，根目录没有 `sunshinesvc.exe`，另有 `assets/`、`scripts/`、`zlib1.dll`。因此 `-sunshine-dir` 要指向解压出的 `Sunshine` 子目录，而不是压缩包解压位置；本次未执行其中任何程序。
-- 影响（若不转交）：`desk-link-sunshine` 的 Args 里的 sunshine.conf 路径不会传到 sunshine.exe，Sunshine 会读自己的默认配置，desk-link 写入的端口、凭据与只监听回环地址的设置全部不生效。按任务要求不改服务参数，列为交付待确认项。
-- 影响（若 sunshinesvc.exe 按自身所在目录定位 sunshine.exe）：它在上游压缩包的 `tools\` 下时，定位的是 `tools\` 的上一级或同级，而 bundle 把它额外放到 `sunshine/sunshinesvc.exe`，与 `sunshine.exe` 同目录；这一点同样未确认，真机启动 desk-link-sunshine 后核对。
-- 确认方法：读上游 `tools/sunshinesvc.cpp` 里构造 sunshine.exe 命令行与查找 sunshine.exe 路径的部分；解压两个压缩包列出目录；真机在 Windows 上 `sc start desk-link-sunshine` 后用 `wmic process where name="sunshine.exe" get commandline` 看实际命令行。
-- 已做的兼容：`desklink-bundle` 先找 `-sunshine-dir` 根目录的 sunshinesvc.exe，没有再找 `tools\sunshinesvc.exe` 并额外登记为 `sunshine/sunshinesvc.exe`，`tools\` 下原文件保留；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
+- 已核实（不转交成立）：`desk-link-sunshine` 服务参数里的 sunshine.conf 路径从未传到 sunshine.exe，Sunshine 读的是自己目录下 `config\sunshine.conf`，desk-link 写入的端口、凭据与只监听回环地址的设置全部不生效；已改为服务不带参数，conf 的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，desk-link 经 `daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 与 `Layout.WithConfigFile` 写到该位置，见 `docs/decisions.md` 第 31 条。
+- 已核实（按自身所在目录定位成立）：sunshinesvc.exe 把当前目录设为自身路径去掉文件名与所在目录后的目录，再以相对名 `Sunshine.exe` 启动；它放在 `sunshine\` 根目录时当前目录变成安装根目录，找不到 Sunshine.exe。已改为安装到 `sunshine\tools\sunshinesvc.exe`，去掉两级后正是 `sunshine.exe` 所在目录，与上游压缩包的 `tools\` 布局一致。
+- 已执行的确认方法：读上游分支 `tools/sunshinesvc.cpp`、`src/platform/windows/misc.cpp`、`src/config.cpp`，行号见下方 devtest-fixes T2 调查记录；真机 `sc start desk-link-sunshine` 后 session 1 出现 sunshine.exe 与 30 秒健康检查仍需手工实跑，步骤见 `test_cases/installer/manual/windows_sunshine_service_launch.md`。
+- 已做的兼容（2026-12-08 更新）：`desklink-bundle` 统一把 sunshinesvc.exe 登记到 `sunshine/tools/sunshinesvc.exe`，`-sunshine-dir` 下 `tools\` 与根目录两处来源都接受，两处都有时以 `tools\` 为准，根目录来源不再在包内 `sunshine/` 根目录留一份；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
 - 推荐版本已写入 `desklink-bundle -h` 与 `docs/modules/installer/payload.md`：Sunshine LizardByte v2026.914.233613（Sunshine-Windows-AMD64-lite.zip）、Moonlight moonlight-qt v6.2.0。
+## 调查记录：sunshinesvc 查找 sunshine.exe 与参数转交（devtest-fixes T2，2026-12-08）
+- 依据源码：`/Library/CodeProject/desk-link-sunshine`（Sunshine 分支，提交 89be477e），只读源码，没有执行任何程序。
+- 工作目录：`tools/sunshinesvc.cpp:378-390` 的 `main` 取 `GetModuleFileNameW` 得到的路径，循环两次（382 行）各去掉最后一级，再 `SetCurrentDirectoryW`（388 行）；注释（379 行）写明去掉的是文件名和最后一个文件夹。sunshinesvc.exe 在 `sunshine\tools\` 下，工作目录就是 `sunshine\`。
+- 启动方式：`tools/sunshinesvc.cpp:298` 为 `CreateProcessAsUserW(console_token, L"Sunshine.exe", nullptr, ...)`，应用名为相对名、命令行为空，靠当前目录查找 `Sunshine.exe`，服务参数（`ServiceMain` 收到的 argv）没有任何转交。`main` 唯一识别的参数是 `--terminate <pid>`（373 行），用于向 Sunshine 发送 Ctrl-C。
+- 配置位置：`src/platform/windows/misc.cpp:168-172` 的 `appdata()` 为 `sunshine.exe` 所在目录下的 `config`；`src/config.cpp:883` 把默认 `config_file` 设为 `appdata()/sunshine.conf`，`src/config.cpp:2099-2104` 在不存在时创建 `config` 目录与空 conf。所以无参数启动的 Sunshine 读 `<sunshine.exe 目录>\config\sunshine.conf`。
+- 结论：旧布局下 sunshinesvc.exe 在 `sunshine\` 根目录，工作目录变成安装根目录，`Sunshine.exe` 找不到，服务 Args 里的 conf 路径即使存在也不会被使用。修正见 `docs/decisions.md` 第 31 条。
+- 未确认：真实 SCM 启动后 session 1 出现 sunshine.exe、30 秒内健康检查通过，需要 Windows 真机，步骤见 `test_cases/installer/manual/windows_sunshine_service_launch.md`。
+- 已验证（自动测试）：`sunshineLaunch.ConfigFile` 经 `buildDefaultOptions`、`hostStream.createInstance` 传给 `sunshine.NewManager`，Manager 用 `Layout.WithConfigFile` 生成布局；服务模式启动时 conf 写在覆盖路径，状态与凭据文件仍在数据目录，见 `TestCreateInstanceWritesWindowsServiceConfigToSunshineExeDirectory`、`TestServiceModeWritesConfigToConfigFileOverride`。
 ## 调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）
 - 未确认：2026-12-07 计划下载 LizardByte/Sunshine v2026.914.233613 的 `Sunshine-macOS-arm64.dmg`，用 `hdiutil attach -nobrowse -readonly` 挂载后执行 `plutil -extract CFBundleExecutable raw -o - /Volumes/<卷名>/Sunshine.app/Contents/Info.plist` 读取，但当前执行环境拒绝了 `gh release view` 与 `curl` 的网络请求，没有取得 DMG，也没有实跑上述命令，所以没有任何命令输出可作依据。
 - 暂定值：`macdeploy.SunshineExecutableName = "sunshine"`，来源是对上游构建目标名的推测，不是查证结果。

@@ -1,6 +1,6 @@
 // 校验 Sunshine 独立配置目录并给出各状态文件的绝对路径
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -16,6 +16,8 @@ const instanceDirPrefix = "desklink"
 // Layout 是 DeskLink 自有 Sunshine 实例的配置目录布局。
 type Layout struct {
 	configDir string
+	// configFile 非空时覆盖默认的 sunshine.conf 位置，其余状态文件仍在 configDir。
+	configFile string
 }
 
 // NewLayout 校验配置目录：必须是绝对路径、不含 ..，且路径中至少有一级目录名以 DeskLink 开头。
@@ -39,6 +41,32 @@ func NewLayout(configDir string) (Layout, error) {
 	}
 
 	return Layout{configDir: cleaned}, nil
+}
+
+// WithConfigFile 返回 sunshine.conf 改放到指定路径的布局，其余文件仍在配置目录。
+// 路径必须是绝对路径、不含 .. 且路径中有以 DeskLink 开头的目录名，否则返回 ErrConfigDirInvalid。
+func (layout Layout) WithConfigFile(configFile string) (Layout, error) {
+	if configFile == "" {
+		return Layout{}, fmt.Errorf("配置文件路径为空: %w", ErrConfigDirInvalid)
+	}
+
+	if !filepath.IsAbs(configFile) {
+		return Layout{}, fmt.Errorf("配置文件路径不是绝对路径 %q: %w", configFile, ErrConfigDirInvalid)
+	}
+
+	if hasParentSegment(configFile) {
+		return Layout{}, fmt.Errorf("配置文件路径含 .. %q: %w", configFile, ErrConfigDirInvalid)
+	}
+
+	cleaned := filepath.Clean(configFile)
+
+	if !hasInstanceSegment(cleaned) {
+		return Layout{}, fmt.Errorf("配置文件路径不在 DeskLink 目录下 %q: %w", configFile, ErrConfigDirInvalid)
+	}
+
+	layout.configFile = cleaned
+
+	return layout, nil
 }
 
 // hasParentSegment 判断路径是否含 .. 段，清理前检查以免被 Clean 吞掉。
@@ -72,8 +100,12 @@ func (layout Layout) ConfigDir() string {
 	return layout.configDir
 }
 
-// ConfigFile 返回启动 Sunshine 时传入的配置文件路径。
+// ConfigFile 返回启动 Sunshine 时传入的配置文件路径，设置过覆盖路径时返回覆盖值。
 func (layout Layout) ConfigFile() string {
+	if layout.configFile != "" {
+		return layout.configFile
+	}
+
 	return filepath.Join(layout.configDir, "sunshine.conf")
 }
 

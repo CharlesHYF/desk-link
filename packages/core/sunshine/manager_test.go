@@ -1138,3 +1138,74 @@ func TestNewManagerWithoutServiceControlStillRequiresBinary(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrBinaryInvalid)
 }
+
+func TestNewManagerAppliesConfigFileOverride(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+	configFile := filepath.Join(t.TempDir(), "DeskLink", "sunshine", "config", "sunshine.conf")
+
+	manager, err := NewManager(Options{ServiceControl: &fakeServiceControl{}, ConfigDir: configDir, ConfigFile: configFile})
+
+	require.NoError(t, err)
+	assert.Equal(t, configFile, manager.Layout().ConfigFile())
+	assert.Equal(t, configDir, manager.Layout().ConfigDir())
+	assert.Equal(t, filepath.Join(configDir, "sunshine_state.json"), manager.Layout().StateFile(), "状态文件仍在配置目录")
+}
+
+func TestNewManagerRejectsInvalidConfigFile(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "DeskLink", "sunshine")
+
+	cases := []struct {
+		name       string
+		configFile string
+	}{
+		{name: "相对路径", configFile: "config/sunshine.conf"},
+		{name: "不属于 DeskLink", configFile: filepath.Join(t.TempDir(), "sunshine", "config", "sunshine.conf")},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			manager, err := NewManager(Options{ServiceControl: &fakeServiceControl{}, ConfigDir: configDir, ConfigFile: testCase.configFile})
+
+			require.ErrorIs(t, err, ErrConfigDirInvalid)
+			assert.Nil(t, manager)
+		})
+	}
+}
+
+func TestServiceModeWritesConfigToConfigFileOverride(t *testing.T) {
+	base := pickFreeBase(t)
+	root := filepath.Join(t.TempDir(), "DeskLink")
+	configDir := filepath.Join(root, "sunshine")
+	configFile := filepath.Join(root, "install", "sunshine", "config", "sunshine.conf")
+	control := &fakeServiceControl{isServing: true}
+
+	manager, err := NewManager(Options{
+		ConfigDir:      configDir,
+		ConfigFile:     configFile,
+		StartTimeout:   15 * time.Second,
+		StopTimeout:    2 * time.Second,
+		ServiceControl: control,
+		IsPortSetFree: func(portSet ports.PortSet) bool {
+			return portSet.Base == base && IsPortSetFree(portSet)
+		},
+	})
+	require.NoError(t, err)
+
+	control.layout = manager.Layout()
+
+	t.Cleanup(func() {
+		_ = control.Stop(context.Background())
+	})
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err)
+
+	content, err := os.ReadFile(configFile)
+	require.NoError(t, err, "sunshine.exe 读取的位置必须有 conf")
+	assert.Contains(t, string(content), "port = "+strconv.Itoa(base)+"\n")
+	assert.Contains(t, string(content), "bind_address = 127.0.0.1\n")
+	assert.Contains(t, string(content), "file_state = "+filepath.Join(configDir, "sunshine_state.json")+"\n", "状态文件仍写配置目录下的绝对路径")
+	assert.Equal(t, string(content), control.configAtStart, "启动服务时 conf 已写好")
+	assert.NoFileExists(t, filepath.Join(configDir, "sunshine.conf"), "默认位置不再生成 conf")
+	assert.FileExists(t, filepath.Join(configDir, "desklink-instance.json"))
+}

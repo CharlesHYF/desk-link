@@ -504,6 +504,7 @@ func (stream *hostStream) createInstance() (SunshineInstance, error) {
 	sunshineOptions := sunshine.Options{
 		BinaryPath:     stream.options.SunshineBinaryPath,
 		ConfigDir:      stream.options.SunshineConfigDir,
+		ConfigFile:     stream.options.SunshineConfigFile,
 		ServiceControl: stream.options.SunshineServiceControl,
 	}
 
