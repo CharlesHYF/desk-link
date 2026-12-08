@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "fc512040857bc0e7cb3bd1977d88b980af28529d",
+ "base_sha": "2cdc5fa02a7d97e5d98d6a0c30c1864b663673fd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:c672c3de-de75-4be5-9c5e-d44c5f55008d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:uninstaller-launch-mode:T1:6782390a3929"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "0070c8f769e6a638856f65c48326aa27473b1611bdebfb65f90c1e1188af25bf",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1943471062/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2cdc5fa02a7d97e5d98d6a0c30c1864b663673fd..fc512040857bc0e7cb3bd1977d88b980af28529d --stat; git diff 2cdc5fa02a7d97e5d98d6a0c30c1864b663673fd..fc512040857bc0e7cb3bd1977d88b980af28529d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c4827807f19a8bb0ed226c24f79cef4066a596ed980ce78400a35aa7b718cb26",
+   "output_tail": "+| 编号 | 复现步骤 | 修复前 | 修复后 | 测试 |\n+| --- | --- | --- | --- | --- |\n+| RG-UNINSTALLER-001 | 从卸载程序启动，不带参数 | 安装模式 | 卸载模式 | TestParseLaunchModeTreatsUninstallerWithoutArgumentsAsUninstall |\n+| RG-UNINSTALLER-002 | 从卸载程序启动并带 `--silent` | 静默覆盖安装 | 报参数错误 | TestParseLaunchModeRejectsSilentForUninstaller |\n+| RG-UNINSTALLER-003 | 文件名为 `Uninstall.EXE`、安装包、卸载临时副本 | 无判定 | 只有 uninstall.exe（不区分大小写）判定为卸载程序 | TestIsUninstallerExeMatchesFileNameIgnoringCase |\n+| RG-UNINSTALLER-004 | 手工：安装后在安装目录双击 uninstall.exe | 打开安装界面 | 打开卸载界面 | 手工验证 |\n+\n+测试代码：`apps/installer/cmd/desklink-setup/main_test.go`、`apps/installer/internal/layout/layout_test.go`。"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review-a1-ci.log 2>&1; echo \"exit=$?\" >> /tmp/review-a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest -q -s verify_probe/test_probe_pr.py 2>&1 | grep -E \"match=|mode=|passed|failed\"",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 218,
+   "description": "IsUninstallerExe 用 filepath.Base 取文件名，没有用本包已有、同时按 \\ 和 / 两种分隔符拆分的 lastSegment(layout.go:413)。layout 包其他函数都能处理盘符风格路径，这个函数在非 Windows 平台上处理不了。生产环境只在 Windows 运行，filepath.Base 在 Windows 上能识别反斜杠，所以不影响实际行为；但本包自己生成的路径传进来会判错，新增测试全部用 filepath.Join 构造路径，没有覆盖盘符风格输入。",
+   "evidence": "探测 verify_probe/test_probe_pr.py 在 macOS 上的输出：windowsStyle UninstallerExe=\"C:\\\\Program Files\\\\DeskLink\\\\uninstall.exe\" match=false；backslash only match=false。uninstall.exe.bak 判为 false，/a/UNINSTALL.EXE 判为 true，与预期一致。建议改用 strings.EqualFold(lastSegment(exePath), uninstallerExeName)，并补一条盘符风格路径的用例。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 181,
+   "description": "run 先调用一次 os.Executable 并丢弃错误，几行后（main.go:189）又调用一次 os.Executable 得到 selfExePath。两次调用重复。第一次失败时会静默按非卸载程序判定模式，随后第二次调用通常也会失败并返回退出码 1，因此结果正确；可以合并为一次调用，让模式判定和后续流程使用同一个路径。",
+   "evidence": "main.go:181 `launchPath, _ := os.Executable()`；main.go:189 `selfExePath, err := os.Executable()`。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/regression/uninstaller_double_click_regression.md",
+   "line": 22,
+   "description": "run 中把 IsUninstallerExe 的结果传给 parseLaunchMode 的这一步，也就是修复真正生效的接线，没有自动化测试覆盖。单元测试只分别覆盖了两个纯函数。手工用例 RG-UNINSTALLER-004 的结果也没有记录。此外，任务只有一个提交，无法从历史确认复现测试先失败、再改实现。",
+   "evidence": "main_test.go 只调用 parseLaunchMode(args, bool)；layout_test.go 只调用 IsUninstallerExe；回归文档中 RG-UNINSTALLER-004 一栏只写了“手工验证”，没有结果；git log 2cdc5fa..fc51204 中只有 6782390 一个实现提交。"
+  }
+ ],
+ "created_at": "2026-12-08T07:02:12Z"
+}
