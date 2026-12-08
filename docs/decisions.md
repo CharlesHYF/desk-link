@@ -225,3 +225,14 @@
 **代价**：Windows 实现只通过交叉编译与 vet，没有在真机核对；守护进程下 CoreGraphics 是否可用、切换显示器 5 秒内恢复、中继下重新协商的黑屏时长都待实测（见 notes.md 待实测）；显示器查询每秒一次系统调用；切换显示器会重启 Sunshine，进行中的串流会中断；Windows 设备 ID 算法复刻自 libdisplaydevice，该库升级后需重新对照；编码器能力文件由 Sunshine 分支写入，写入方不在本仓库。
 **影响**：`desklink-encoder-capabilities.json` 的版本 1 格式、`quality.json` 的版本 1 格式、Wails 方法名与 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored` 三个事件名视为约定，改动要兼容旧数据；界面显示的可选项与 Moonlight 启动参数始终来自同一次 `Compute` 结果；文档位置见 `docs/modules/core/display.md`、`docs/modules/host-service/hostinfo.md`、`docs/modules/desktop/quality.md`、`docs/modules/desktop/streaming.md`。
 **放弃的方案**：解析 Sunshine 日志取显示器，格式随版本变化；改 Sunshine 分支接受 GDI 名称，要长期维护分支补丁；用系统热插拔事件替代轮询，两个平台接口差异大，1 秒轮询已满足提示延迟；中继变直连时自动升档，会在链路抖动时反复重启串流；前端与 Go 各保留一份计算，两份规则迟早不一致。
+
+## 31. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
+**选择**：
+- sunshinesvc.exe 安装到 `<安装目录>\sunshine\tools\sunshinesvc.exe`，清单路径 `sunshine/tools/sunshinesvc.exe`；`desk-link-sunshine` 服务定义不再带参数。
+- `sunshine.conf` 在 Windows 服务模式下写到 `<sunshine.exe 目录>\config\sunshine.conf`，由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
+- macOS 行为不变，plist 直接把 conf 路径作为参数传给 Sunshine。
+- 覆盖安装沿用"旧安装目录改名为 .backup、解压新包、已有服务 UpdateConfig"的流程，旧版 `sunshine\sunshinesvc.exe` 随旧目录进入备份并在成功后删除，服务 BinaryPath 更新为 tools 子路径。
+**理由**：上游 sunshinesvc 把工作目录设为自身路径去掉两级后的目录，再以相对名启动 `Sunshine.exe`，且不转交任何服务参数；无参数的 Sunshine 只读自己目录下的 `config\sunshine.conf`。服务参数无效、sunshinesvc 放在 `sunshine\` 根目录时找不到 Sunshine.exe，两件事都只能顺着上游行为解决，不改 Sunshine 分支与 sunshinesvc。依据与源码行号见 `docs/notes.md` 的 devtest-fixes T2 调查记录。
+**代价**：配置文件落在 Program Files 下，普通用户不可写（写入由未指定账户、默认 LocalSystem 的 desk-link 服务完成），卸载随安装目录一起删除；conf 与状态文件分处两个目录，`Layout.ConfigFile()` 不再等于 `ConfigDir()/sunshine.conf`；Manager 与 daemon 需要增加配置文件字段才能使用覆盖路径，该接线不在本任务范围内。
+**影响**：决策 29 中"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。
+**放弃的方案**：用 `sc config` 或 `sunshine.exe` 命令行参数转交 conf，sunshinesvc 不转交；改 Sunshine 分支让它读环境变量，要长期维护分支补丁；让 desk-link 把 conf 写到 `ProgramData` 再复制到 sunshine 目录，两份文件会不一致。

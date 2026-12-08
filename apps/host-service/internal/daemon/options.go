@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -50,6 +50,12 @@ const windowsSunshineDirName = "sunshine"
 // windowsSunshineBinaryName 是 Windows 安装目录下 Sunshine 的可执行文件名。
 const windowsSunshineBinaryName = "sunshine.exe"
 
+// windowsSunshineConfigDirName 是 Sunshine 目录下无参数启动时读取配置的子目录名。
+const windowsSunshineConfigDirName = "config"
+
+// windowsSunshineConfigFileName 是 Sunshine 无参数启动时读取的配置文件名。
+const windowsSunshineConfigFileName = "sunshine.conf"
+
 // bundledCoreExecutableName 是应用包 Contents/Resources 下 desk-link 服务程序的文件名。
 const bundledCoreExecutableName = "desk-link"
 
@@ -76,6 +82,8 @@ type sunshineLaunch struct {
 	ServiceName string
 	// ServiceControl 是服务模式下的服务控制，子进程模式为 nil。
 	ServiceControl sunshine.ServiceControl
+	// ConfigFile 是服务模式下 sunshine.conf 的路径，为空表示沿用数据目录下的默认位置。
+	ConfigFile string
 }
 
 // DefaultOptions 按当前系统解析默认运行配置。
@@ -208,6 +216,7 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 				BinaryPath:     installedBinary,
 				ServiceName:    windowsSunshineServiceName,
 				ServiceControl: sunshine.NewWindowsServiceControl(windowsSunshineServiceName),
+				ConfigFile:     filepath.Join(filepath.Dir(installedBinary), windowsSunshineConfigDirName, windowsSunshineConfigFileName),
 			}, nil
 		}
 

@@ -1,6 +1,6 @@
 // 离线组件包清单的数据结构、解析与完整性校验
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package payload
 
@@ -27,11 +27,12 @@ const (
 )
 
 // 组件包内必需文件的相对路径，斜杠分隔。
+// sunshinesvc.exe 必须在 sunshine/tools/ 下，它以去掉两级后的目录为工作目录启动 sunshine.exe。
 const (
 	PathDesktopExe      = "desklink.exe"
 	PathCoreExe         = "desk-link.exe"
 	PathIcon            = "desklink.ico"
-	PathSunshineService = "sunshine/sunshinesvc.exe"
+	PathSunshineService = "sunshine/tools/sunshinesvc.exe"
 	PathSunshineExe     = "sunshine/sunshine.exe"
 	PathMoonlightExe    = "moonlight/Moonlight.exe"
 	PathProductLicense  = "licenses/LICENSE"

@@ -278,6 +278,8 @@ main
 
 服务模式下 Sunshine 由系统服务拉起，读取的 `sunshine.conf` 必须就是 desk-link 写入的那份，所以 `SunshineConfigDir`（数据目录下的 `sunshine`）要与部署侧一致：macOS 部署等于 `macdeploy.Layout.SunshineConfigDir()`（`/Library/Application Support/DeskLink/sunshine`），Windows 等于 `%ProgramData%\DeskLink\sunshine`。设置 `DESKLINK_DATA_DIR` 会改变该目录，只用于开发的子进程模式。
 
+Windows 的 sunshinesvc 不转交服务参数，Sunshine 无参数时读取 `<sunshine.exe 目录>\config\sunshine.conf`，所以规则 4 的定位结果带 `ConfigFile`（`sunshineLaunch.ConfigFile`）；其余状态与凭据文件仍在 `%ProgramData%\DeskLink\sunshine`。`ConfigFile` 传给 Manager 需要 `daemon.Options` 与 `sunshine.Options` 增加字段，当前未接线，见 `docs/notes.md` 的 devtest-fixes T2 调查记录。
+
 ### 返回与错误
 | 情况 | 行为 |
 | --- | --- |

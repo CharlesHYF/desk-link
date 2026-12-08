@@ -1,6 +1,6 @@
 // 服务默认运行配置解析的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -363,6 +363,39 @@ func TestResolveSunshineLaunchUsesServiceModeInWindowsInstallDir(t *testing.T) {
 	assert.Equal(t, sunshineBinary, launch.BinaryPath)
 	assert.NotNil(t, launch.ServiceControl)
 	assert.Equal(t, "desk-link-sunshine", launch.ServiceName)
+}
+
+func TestResolveSunshineLaunchPlacesWindowsConfigFileNextToSunshineExe(t *testing.T) {
+	fixture := newLocateFixture(t)
+	installDir := filepath.Join(t.TempDir(), "DeskLink")
+	sunshineDir := filepath.Join(installDir, "sunshine")
+	fixture.existing[filepath.Join(sunshineDir, "sunshine.exe")] = true
+
+	launch, err := fixture.resolve("windows", filepath.Join(installDir, "desk-link.exe"))
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(sunshineDir, "config", "sunshine.conf"), launch.ConfigFile, "sunshinesvc 不转交参数，sunshine.exe 无参数时读取自身目录下 config 里的配置")
+}
+
+func TestResolveSunshineLaunchLeavesConfigFileEmptyOutsideWindowsServiceMode(t *testing.T) {
+	fixture := newLocateFixture(t)
+
+	fixture.environment[SunshineBinaryEnv] = "/opt/sunshine/sunshine"
+
+	overrideLaunch, err := fixture.resolve("windows", `C:\Program Files\DeskLink\desk-link.exe`)
+
+	require.NoError(t, err)
+	assert.Empty(t, overrideLaunch.ConfigFile, "环境变量覆盖的子进程模式沿用数据目录下的配置文件")
+
+	delete(fixture.environment, SunshineBinaryEnv)
+
+	deployedBinary := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "sunshine")
+	fixture.existing[deployedBinary] = true
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.Empty(t, launch.ConfigFile, "macOS plist 直接传 conf 参数，行为不变")
 }
 
 func TestResolveSunshineLaunchDisablesAndWarnsWhenNothingFound(t *testing.T) {

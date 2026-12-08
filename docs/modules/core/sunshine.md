@@ -42,7 +42,7 @@
 ### 返回
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| ConfigFile | `<dir>/sunshine.conf` | 启动 Sunshine 时作为位置参数传入 |
+| ConfigFile | `<dir>/sunshine.conf`，调用过 `WithConfigFile` 时为覆盖路径 | 启动 Sunshine 时作为位置参数传入 |
 | StateFile | `<dir>/sunshine_state.json` | Sunshine 的 `file_state` 与 `credentials_file` |
 | AppsFile | `<dir>/apps.json` | Sunshine 的 `file_apps` |
 | KeyFile / CertFile | `<dir>/credentials/cakey.pem`、`cacert.pem` | Sunshine 的 `pkey` 与 `cert`，独立证书 |
@@ -50,10 +50,13 @@
 | InstanceFile | `<dir>/desklink-instance.json` | DeskLink 自己保存的 API 凭据与上次基准端口，权限 0600 |
 | HomeDir | `<dir>/home` | 子进程的 HOME 与 XDG 目录 |
 
+### 配置文件路径覆盖
+`Layout.WithConfigFile(path)` 返回只改 `ConfigFile()` 的新布局：Windows 服务模式下 sunshinesvc 不转交参数，Sunshine 读 `<sunshine.exe 目录>\config\sunshine.conf`，所以 conf 要写到该处。`StateFile`、`AppsFile`、`KeyFile`、`CertFile`、`LogFile`、`InstanceFile` 与 `HomeDir` 仍在配置目录，conf 内这些键继续写绝对路径。`EnsureDirs` 同时创建 conf 所在目录。
+
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |
-| `ErrConfigDirInvalid` | 目录为空、不是绝对路径、含 `..` 或路径中没有 DeskLink 目录 | 调用方修正配置，不启动 |
+| `ErrConfigDirInvalid` | 目录为空、不是绝对路径、含 `..` 或路径中没有 DeskLink 目录；`WithConfigFile` 的路径同样规则校验 | 调用方修正配置，不启动 |
 
 ## 写入配置
 ### 功能描述
@@ -216,7 +219,7 @@ Start(ctx)
 ```
 
 - macOS 的 sunshine plist `RunAtLoad` 与 `KeepAlive` 均为 false，服务只加载不自启，`kill SIGTERM` 后不会被 launchd 拉起，由 desk-link 手动启停，见 `docs/modules/core/macdeploy.md`。
-- `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`，服务的启动参数必须指向该文件。
+- `sunshine.conf` 与子进程模式写在同一路径 `Layout.ConfigFile()`；macOS 服务的启动参数必须指向该文件，Windows 的 sunshinesvc 不转交参数，改由 `WithConfigFile` 把该路径设为 Sunshine 自己读取的位置。
 - 服务模式下 Manager 在 `ServiceControl.Stop` 之后、`ServiceControl.Start` 之前执行一次 `sunshine <conf> --creds <用户名> <密码>`，写入 `sunshine.conf` 中 `credentials_file` 指向的状态文件，服务读取同一份配置，管理接口才能通过 Basic 认证；Manager 仍不直接启动 Sunshine 进程。
 - 凭据在旧实例停止之后写入，避免旧实例退出时保存的状态覆盖新凭据；`--creds` 失败时返回包装了 `ErrCredentialsFailed` 的错误（密码替换为 `***`），不调用 `ServiceControl.Start`，Manager 保持未运行，可以重试。
 - `Options.BinaryPath` 在服务模式下用于执行 `--creds`：非空时要求绝对路径、文件存在且不是目录，否则返回 `ErrBinaryInvalid`；为空时不报错，但会跳过 `--creds` 直接启动服务，管理接口无法通过认证，自动配对会被 Sunshine 拒绝。子进程模式规则不变，仍必填。
@@ -283,7 +286,7 @@ Start(ctx)
 desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
 
 ### Windows 服务启动方式（T4 installer）
-Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名、程序路径与参数不变，见 `docs/modules/installer/layout.md`。
+Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名不变，程序路径改为 `sunshine\tools\sunshinesvc.exe`、服务不再带参数，conf 写到 `sunshine\config\sunshine.conf`，见 `docs/modules/installer/layout.md` 与 `docs/decisions.md` 第 31 条。
 
 ### 服务模式启动时序图（M1 集成 T6）
 下图是服务模式 `Manager.Start` 与退出时 `Manager.Stop` 的先后关系，函数名与上文业务流程一致，取舍见 docs/decisions.md 第 29 条。
