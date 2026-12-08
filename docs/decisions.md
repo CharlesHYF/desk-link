@@ -175,7 +175,7 @@
 ## 27. 剪贴板与文件传输接口只加不改（2026-12-07）
 **决定**：`desklink.v1` 向后兼容，只加不改。`FileService` 新增 `PrepareUpload`，`FileInfo` 追加 `transfer_id = 3`，原有字段编号与语义不变；本机侧新增 `local_transfer.proto`，`LocalService` 与 `ClipboardService` 不动。
 **理由**：旧版控制端与被控端会在同一 tailnet 内共存，改字段编号或语义会让旧版对端解析出错；新增 rpc 与字段，旧版调用 `PrepareUpload` 只会得到 `Unimplemented`。
-**影响**：`FileInfo.transfer_id` 对 `Upload` 必填、对 `Download` 不使用；旧版控制端不带 `transfer_id` 的 `Upload` 由被控端按 `NotFound` 处理。
+**影响**：`FileInfo.transfer_id` 对 `Upload` 必填、对 `Download` 不使用；旧版控制端不带 `transfer_id` 的 `Upload` 由被控端返回 `InvalidArgument`；`transfer_id` 非空但不存在、已过期或不属于当前会话返回 `NotFound`（与决定 28、29 一致）。
 
 ## 28. 文件上传先预检再传输（2026-12-07）
 **决定**：控制端发送一批文件前先调用 `PrepareUpload`（本机侧为 `PrepareFileUpload`），被控端校验文件数量与磁盘剩余空间后返回 `transfer_id`，每个文件的 `Upload` 首条消息都带该标识。

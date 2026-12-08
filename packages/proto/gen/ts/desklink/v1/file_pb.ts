@@ -36,6 +36,7 @@ export type FileInfo = Message<"desklink.v1.FileInfo"> & {
 
   /**
    * PrepareUpload 返回的传输标识，Upload 必填，Download 不使用
+   * Upload 时为空返回 InvalidArgument
    * transfer_id 不存在、已过期或不属于当前会话返回 NotFound
    *
    * @generated from field: string transfer_id = 3;
