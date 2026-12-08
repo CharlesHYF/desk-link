@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "5d4de9d2eb4a14ebca8e9c6b164cd521600b88b3",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:22c2c91f-78bd-44b5-9597-e445787e4037",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T1:5d4de9d2eb4a",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "6b9f1f72a37860a78c21738df46c60d87cef905f5586d4267cd7ccdff94e8615",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-571316870/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a1c011c80ecc2e344e0e1c48198083dc0e1e753026294b2059648319ed1457bd",
+   "output_tail": "PASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/records\t6.146s\n=== RUN   TestProbeVerifyWatchCancelDuringPublishNoPanic\n--- PASS: TestProbeVerifyWatchCancelDuringPublishNoPanic (0.03s)\n=== RUN   TestProbeVerifyReplaceKeepsRecordOfOldOnly\n--- PASS: TestProbeVerifyReplaceKeepsRecordOfOldOnly (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/session\t4.383s"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=1 ./internal/records/ ./internal/session/ ./internal/remoteapi/ ./internal/connection/ ./internal/localservice/ ./internal/connectcode/ ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 185,
+   "description": "The task asks for a new ConnectionRecordsPath field on daemon Options. Instead, the records path comes from the directory of ConnectionStatePath via getConnectionRecordsPath, and options.go only has its date updated. The Options struct is defined in daemon.go, which is outside the allowed scope, so adding the field would have required touching that file. The tradeoff is recorded in decisions.md entry 31. Behavior matches: the file is <dataDir>/connection-records.json. Downstream task T2 (diagnostics export) has no Options field to read and must reuse getConnectionRecordsPath to find the records file.",
+   "evidence": "`git diff 2b21362..5d4de9d -- apps/host-service/internal/daemon/options.go` only changes the 修改日期 line. `grep -rn ConnectionRecordsPath` finds no matches. options_test.go asserts `getConnectionRecordsPath(options) == dataDir/connection-records.json`."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 90,
+   "description": "Connect-code (direct IP) CONTROL records always set peer_name to the IP. The task says to use the device name first and fall back to the IP only when there is no device name. The host's device name is not fetched on this path (for example through GetHostInfo), so these records always show an IP.",
+   "evidence": "`attempt.begin(method, records.ResolvePeerName(\"\", deviceID), ...)` passes an empty device name. TestConnectByCodeRecordsLANControlRecordWithoutCredential only checks the IP case."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/localservice/service.go",
+   "line": 196,
+   "description": "refreshCodeAfterLocalEnd logs through the global slog.Warn instead of the injected service logger, so this warning is not written to the service log the daemon configures.",
+   "evidence": "service.go:196 `slog.Warn(\"本机断开会话后刷新临时连接码失败\", ...)`. localservice.Service has no logger field."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/records/store.go",
+   "line": 309,
+   "description": "Records left in progress from a previous run are closed as NETWORK_LOST at startup, but duration_ms stays 0 because the real end time is unknown. This is listed as 未确认 in docs/notes.md, and the UI needs to handle it, for example by showing an unknown duration.",
+   "evidence": "Probe TestProbeVerifyReloadKeepsRecordsAndFinishAfterReload: after reload, the leftover record has EndReason=NETWORK_LOST and IsInProgress=false, and a later Finish does not overwrite it."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream.go",
+   "line": 202,
+   "description": "Possible race, found by reading the code only and not reproduced. Start checks isRemoteControlAllowed and then writes suspended without holding reconcileMutex. If the remote-control switch is turned on inside that very small window, resumeSunshine on the WatchRemoteControl goroutine reads a nil suspended, and Sunshine does not start until the switch changes again.",
+   "evidence": "Code reading: hoststream.go Start does `if !stream.isRemoteControlAllowed() { stream.mutex.Lock(); stream.suspended = instance ... }` without reconcileMutex, while resumeSunshine reads stream.suspended. The race-detector run reported no data race (go test -race passed)."
+  }
+ ],
+ "created_at": "2026-12-08T06:04:49Z"
+}
