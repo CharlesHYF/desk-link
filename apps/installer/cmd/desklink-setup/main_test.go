@@ -1,6 +1,6 @@
 // 命令行模式判定、日志文件名、页面地址与提权判断的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package main
 
@@ -28,12 +28,40 @@ func TestParseLaunchMode(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			mode, err := parseLaunchMode(testCase.args)
+			mode, err := parseLaunchMode(testCase.args, false)
 
 			require.NoError(t, err)
 			assert.Equal(t, testCase.expectedMode, mode)
 		})
 	}
+}
+
+func TestParseLaunchModeTreatsUninstallerWithoutArgumentsAsUninstall(t *testing.T) {
+	testCases := []struct {
+		name         string
+		args         []string
+		expectedMode launchMode
+	}{
+		{name: "双击安装目录内的卸载程序进入卸载", args: nil, expectedMode: launchModeUninstall},
+		{name: "卸载程序带 --uninstall 仍为卸载", args: []string{"--uninstall"}, expectedMode: launchModeUninstall},
+		{name: "卸载程序的临时副本参数不变", args: []string{"--uninstall", "--from-temp"}, expectedMode: launchModeUninstallFromTemp},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			mode, err := parseLaunchMode(testCase.args, true)
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expectedMode, mode)
+		})
+	}
+}
+
+func TestParseLaunchModeRejectsSilentForUninstaller(t *testing.T) {
+	_, err := parseLaunchMode([]string{"--silent"}, true)
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, errUnknownArgument)
 }
 
 func TestParseLaunchModeRejectsInvalidArguments(t *testing.T) {
@@ -51,7 +79,7 @@ func TestParseLaunchModeRejectsInvalidArguments(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, err := parseLaunchMode(testCase.args)
+			_, err := parseLaunchMode(testCase.args, false)
 
 			require.Error(t, err)
 			assert.ErrorIs(t, err, errUnknownArgument)
