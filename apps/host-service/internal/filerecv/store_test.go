@@ -14,6 +14,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// newUnprivilegedDirectoryStore 创建使用非特权策略的接收目录记录，避免测试结果依赖进程运行身份。
+func newUnprivilegedDirectoryStore(path string) *DirectoryStore {
+	store := NewDirectoryStore(path)
+	store.policy = directoryPolicy{}
+
+	return store
+}
+
 func TestDirectoryStoreGetReturnsEmptyWhenNeverSet(t *testing.T) {
 	store := NewDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName))
 
@@ -28,7 +36,7 @@ func TestDirectoryStoreSetCreatesNestedDirectoryAndPersists(t *testing.T) {
 	recordPath := filepath.Join(dataDirectory, "service", DirectoryFileName)
 	receiveDirectory := filepath.Join(t.TempDir(), "Downloads", "DeskLink")
 
-	require.NoError(t, NewDirectoryStore(recordPath).Set(receiveDirectory))
+	require.NoError(t, newUnprivilegedDirectoryStore(recordPath).Set(receiveDirectory))
 
 	info, err := os.Stat(receiveDirectory)
 	require.NoError(t, err)
@@ -40,7 +48,7 @@ func TestDirectoryStoreSetCreatesNestedDirectoryAndPersists(t *testing.T) {
 }
 
 func TestDirectoryStoreSetRejectsRelativePath(t *testing.T) {
-	store := NewDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName))
+	store := newUnprivilegedDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName))
 
 	err := store.Set("Downloads/DeskLink")
 
@@ -52,7 +60,7 @@ func TestDirectoryStoreSetRejectsRelativePath(t *testing.T) {
 }
 
 func TestDirectoryStoreSetRejectsPathThatIsFile(t *testing.T) {
-	store := NewDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName))
+	store := newUnprivilegedDirectoryStore(filepath.Join(t.TempDir(), DirectoryFileName))
 	filePath := filepath.Join(t.TempDir(), "occupied")
 	require.NoError(t, os.WriteFile(filePath, []byte("x"), 0o600))
 
@@ -63,7 +71,7 @@ func TestDirectoryStoreSetRejectsPathThatIsFile(t *testing.T) {
 
 func TestDirectoryStoreSetReplacesRecordWithoutLeavingTemporaryFiles(t *testing.T) {
 	dataDirectory := t.TempDir()
-	store := NewDirectoryStore(filepath.Join(dataDirectory, DirectoryFileName))
+	store := newUnprivilegedDirectoryStore(filepath.Join(dataDirectory, DirectoryFileName))
 	firstDirectory := filepath.Join(t.TempDir(), "first")
 	secondDirectory := filepath.Join(t.TempDir(), "second")
 

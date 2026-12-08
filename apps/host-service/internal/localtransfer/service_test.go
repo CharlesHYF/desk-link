@@ -171,12 +171,38 @@ func (hub *fakeClipboardHub) ServeLocal(ctx context.Context, _ func() (*desklink
 	return ctx.Err()
 }
 
+// memoryDirectoryStore 是内存实现的接收目录存储，不依赖进程身份与磁盘策略，落盘与策略由 filerecv 包测试覆盖。
+type memoryDirectoryStore struct {
+	mu   sync.Mutex
+	path string
+}
+
+func (store *memoryDirectoryStore) Get() (string, error) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+
+	return store.path, nil
+}
+
+func (store *memoryDirectoryStore) Set(path string) error {
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("%q: %w", path, filerecv.ErrDirectoryNotAbsolute)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+
+	store.path = filepath.Clean(path)
+
+	return nil
+}
+
 // fixture 是一套装配好的本地传输服务、假对端与客户端。
 type fixture struct {
 	client    desklinkv1connect.LocalTransferServiceClient
 	remote    *fakeFileHandler
 	hub       *fakeClipboardHub
-	directory *filerecv.DirectoryStore
+	directory *memoryDirectoryStore
 	sessions  *fakeSessions
 }
 
@@ -218,8 +244,7 @@ func newFixture(t *testing.T) *fixture {
 		client: desklinkv1connect.NewFileServiceClient(remoteClient, remoteServer.URL),
 	}
 	hub := &fakeClipboardHub{called: make(chan struct{})}
-	directoryPath := filepath.Join(t.TempDir(), "receive-dir.json")
-	directory := filerecv.NewDirectoryStore(directoryPath)
+	directory := &memoryDirectoryStore{}
 	path, handler, err := NewHandler(Options{Sessions: sessions, Clipboard: hub, Directory: directory})
 
 	require.NoError(t, err)
