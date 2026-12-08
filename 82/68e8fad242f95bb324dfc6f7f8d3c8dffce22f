@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "L1-1",
+ "verified_sha": "8268e8fad242f95bb324dfc6f7f8d3c8dffce22f",
+ "base_sha": "375d401f984fbc4bf047acafa52252097fde655e",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e29f91d0-d735-418f-bc33-0a2846bb3554",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:L1-1:8268e8fad242",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "05555eef56dc4402d63b242e3f4944eab95310c8075a549a49d86522d393733f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3710248184/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 375d401f984fbc4bf047acafa52252097fde655e..8268e8fad242f95bb324dfc6f7f8d3c8dffce22f --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "60270edbcdcb99157aea2646a311040e2d37b3ce3f7785ab61c7e3e9b3aeccc0",
+   "output_tail": " packages/core/sunshine/manager_test.go             | 48 ++++++++++++++++++++++\n .../fake_sunshine_process_leak_test_cases.md       | 21 ++++++++++\n 2 files changed, 69 insertions(+)"
+  },
+  {
+   "cmd": "cd packages/core && go test ./sunshine/ -count 1; echo EXIT=$?; sleep 1; pgrep -fl sunshine.test; echo PGREP=$?",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go test -race ./sunshine/ -count 1 -run 'StopTimeout|StopHonors' -v",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "PROBE_DIR=$(mktemp -d) && cp -R packages/core \"$PROBE_DIR/core\" && cd \"$PROBE_DIR/core\" && perl -0pi -e 's/\\t\\tcontrol\\.mutex\\.Lock\\(\\)\\n\\t\\tcontrol\\.child = child\\n\\t\\tcontrol\\.mutex\\.Unlock\\(\\)\\n\\n//' sunshine/manager_test.go && GOWORK=off go test ./sunshine/ -count 1 -run 'TestServiceModeStopTimeoutLeavesNoFakeProcessAfterCleanup' -v",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3f6659487e3713fec30d84d8c505775ee082f1154e6550d45eb2f04544c83c78",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1761029759/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "PROBE_DIR=$(mktemp -d) && cp -R packages/core \"$PROBE_DIR/core\" && cd \"$PROBE_DIR/core\" && perl -0pi -e 's/\\t\\tif IsPortSetFree\\(portSet\\) \\{/\\t\\tif false && IsPortSetFree(portSet) {/' sunshine/testutil_test.go && GOWORK=off go test ./sunshine/ -count 1 -run 'TestServiceModeStopTimeoutLeavesNoFakeProcessAfterCleanup|TestServiceModeStopHonorsStopTimeout' -v",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git status --porcelain",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager_test.go",
+   "line": 994,
+   "description": "新用例 TestServiceModeStopTimeoutLeavesNoFakeProcessAfterCleanup 在子测试里调用 pickFreeBase。没有空闲端口时，t.Skip 只会跳过子测试，外层仍会断言 countExitedChildren()==1，于是本应跳过的环境问题会被报成 FAIL；同文件其他服务模式用例在这种情况下都是 SKIP。另外，子测试里的 require 失败后外层还会继续断言，失败信息会重复。建议在外层先调用 pickFreeBase 再传入子测试，或在外层断言前检查 len(control.children)==0 时 t.Skip。不影响修复本身的正确性，CI 环境端口空闲时能通过。",
+   "evidence": "在临时副本里把 pickFreeBase 改成始终找不到空闲端口：TestServiceModeStopHonorsStopTimeout 为 SKIP，新用例为 '--- FAIL ... --- SKIP: .../停止超时'，manager_test.go:1016 期望 1、实际 0"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/fake_sunshine_process_leak_test_cases.md",
+   "line": 19,
+   "description": "RG-FAKE-LEAK-002 把 TestServiceModeStopHonorsStopTimeout 列为对应测试，但这个用例并不断言进程是否退出、测试二进制能否删除。Windows 上能否删除只能靠 Windows CI 中 go test 删除测试二进制这一步间接证明，建议在用例说明中写明这一点。",
+   "evidence": "阅读 manager_test.go:976-992：该用例只断言 DeadlineExceeded 与耗时"
+  }
+ ],
+ "created_at": "2026-12-08T01:43:52Z"
+}
