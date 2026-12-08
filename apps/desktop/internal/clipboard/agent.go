@@ -1,6 +1,6 @@
 // 轮询本机剪贴板变化并经本地流与 desk-link 服务双向同步，带去抖、回环抑制与断线重连
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package clipboard
 
@@ -93,15 +93,15 @@ type Agent struct {
 	onSynced   func(event SyncedEvent)
 	onSkipped  func(event SkippedEvent)
 
-	mutex           sync.Mutex
-	isEnabled       bool
-	isSessionActive bool
-	stream          LocalStream
-	lastCount       int64
-	hasPending      bool
-	pendingSince    time.Time
-	hasSynced       bool
-	lastSyncedHash  [sha256.Size]byte
+	mutex             sync.Mutex
+	isEnabled         bool
+	isSessionActive   bool
+	stream            LocalStream
+	lastCount         int64
+	hasPending        bool
+	pendingSince      time.Time
+	hasRemoteWritten  bool
+	remoteWrittenHash [sha256.Size]byte
 }
 
 // systemClock 是基于系统时间的 Clock。
@@ -159,7 +159,7 @@ func (agent *Agent) GetState() State {
 	return agent.getStateLocked()
 }
 
-// SetEnabled 设置同步开关，状态变化时回调 OnState，关闭期间的剪贴板变化不会在重新开启后补发。
+// SetEnabled 设置同步开关，状态变化时清除回环记录并回调 OnState，关闭期间的剪贴板变化不会在重新开启后补发。
 func (agent *Agent) SetEnabled(isEnabled bool) {
 	agent.mutex.Lock()
 
@@ -170,6 +170,7 @@ func (agent *Agent) SetEnabled(isEnabled bool) {
 	}
 
 	agent.isEnabled = isEnabled
+	agent.hasRemoteWritten = false
 	state := agent.getStateLocked()
 	agent.mutex.Unlock()
 
@@ -296,10 +297,11 @@ func (agent *Agent) serveStream(ctx context.Context) bool {
 	}
 }
 
-// releaseStream 关闭本地流并把会话状态置为无会话。
+// releaseStream 关闭本地流、清除回环记录并把会话状态置为无会话。
 func (agent *Agent) releaseStream(stream LocalStream) {
 	agent.mutex.Lock()
 	agent.stream = nil
+	agent.hasRemoteWritten = false
 	agent.mutex.Unlock()
 
 	_ = stream.CloseRequest()
@@ -321,7 +323,7 @@ func (agent *Agent) handleResponse(response *desklinkv1.SyncClipboardResponse) {
 	}
 }
 
-// setSessionActive 更新会话状态，变化时回调 OnState。
+// setSessionActive 更新会话状态，变化时清除回环记录并回调 OnState。
 func (agent *Agent) setSessionActive(isActive bool) {
 	agent.mutex.Lock()
 
@@ -332,13 +334,14 @@ func (agent *Agent) setSessionActive(isActive bool) {
 	}
 
 	agent.isSessionActive = isActive
+	agent.hasRemoteWritten = false
 	state := agent.getStateLocked()
 	agent.mutex.Unlock()
 
 	agent.notifyState(state)
 }
 
-// writeRemoteContent 开关开启时把对端内容写入本地剪贴板，并记录内容哈希与写入后的变化计数。
+// writeRemoteContent 开关开启时把对端内容写入本地剪贴板，并记录回环哈希与写入后的变化计数。
 func (agent *Agent) writeRemoteContent(contentType desklinkv1.ClipboardContentType, content []byte) {
 	if transferlimit.ValidateClipboardSize(contentType, len(content)) != nil {
 		agent.logger.Warn("丢弃无效的对端剪贴板内容", "type", contentType.String(), "size", len(content))
@@ -371,8 +374,8 @@ func (agent *Agent) writeRemoteContent(contentType desklinkv1.ClipboardContentTy
 		return
 	}
 
-	agent.lastSyncedHash = hashContent(contentType, content)
-	agent.hasSynced = true
+	agent.remoteWrittenHash = hashContent(contentType, content)
+	agent.hasRemoteWritten = true
 	agent.lastCount = agent.access.GetChangeCount()
 	agent.hasPending = false
 	agent.mutex.Unlock()
@@ -425,8 +428,13 @@ func (agent *Agent) poll() {
 	agent.sendRequest(stream, request)
 }
 
-// readCurrentLocked 优先读取图片再读取文本，返回待发送请求或超限提示，内容为空或与最近同步内容相同时两者都为 nil。
+// readCurrentLocked 优先读取图片再读取文本，返回待发送请求或超限提示，内容为空或命中回环记录时两者都为 nil。
+// 每次读取结束都清除回环记录，超限、空内容与非文本内容同样清除。
 func (agent *Agent) readCurrentLocked() (*desklinkv1.SyncClipboardRequest, *SkippedEvent) {
+	defer func() {
+		agent.hasRemoteWritten = false
+	}()
+
 	imageType := desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_IMAGE_PNG
 	textType := desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT
 
@@ -455,7 +463,7 @@ func (agent *Agent) readCurrentLocked() (*desklinkv1.SyncClipboardRequest, *Skip
 	return agent.buildRequestLocked(textType, ContentTypeText, []byte(text))
 }
 
-// buildRequestLocked 校验大小与回环后组装请求，通过时记录内容哈希。
+// buildRequestLocked 校验大小后对比回环记录，命中时跳过，未命中时组装请求。
 func (agent *Agent) buildRequestLocked(contentType desklinkv1.ClipboardContentType, eventType string, content []byte) (*desklinkv1.SyncClipboardRequest, *SkippedEvent) {
 	if transferlimit.ValidateClipboardSize(contentType, len(content)) != nil {
 		return nil, &SkippedEvent{ContentType: eventType, SizeBytes: len(content), Message: SkippedMessage}
@@ -463,24 +471,17 @@ func (agent *Agent) buildRequestLocked(contentType desklinkv1.ClipboardContentTy
 
 	contentHash := hashContent(contentType, content)
 
-	if agent.hasSynced && agent.lastSyncedHash == contentHash {
+	if agent.hasRemoteWritten && agent.remoteWrittenHash == contentHash {
 		return nil, nil
 	}
-
-	agent.lastSyncedHash = contentHash
-	agent.hasSynced = true
 
 	return &desklinkv1.SyncClipboardRequest{ContentType: contentType, Content: content}, nil
 }
 
-// sendRequest 经本地流发送内容，失败时清除同步记录以便下次复制重新发送。
+// sendRequest 经本地流发送内容，失败时只记录日志，不回调 synced。
 func (agent *Agent) sendRequest(stream LocalStream, request *desklinkv1.SyncClipboardRequest) {
 	if err := stream.Send(request); err != nil {
 		agent.logger.Warn("发送剪贴板内容失败", "error", err)
-
-		agent.mutex.Lock()
-		agent.hasSynced = false
-		agent.mutex.Unlock()
 
 		return
 	}
@@ -498,7 +499,7 @@ func (agent *Agent) sendRequest(stream LocalStream, request *desklinkv1.SyncClip
 	agent.onSynced(SyncedEvent{Direction: DirectionOutgoing, ContentType: eventType, SizeBytes: len(request.GetContent())})
 }
 
-// hashContent 计算内容类型与字节的哈希，用于识别刚写入或刚发送的内容。
+// hashContent 计算内容类型与字节的哈希，用于识别刚由对端写入的内容。
 func hashContent(contentType desklinkv1.ClipboardContentType, content []byte) [sha256.Size]byte {
 	hasher := sha256.New()
 

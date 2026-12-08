@@ -1,6 +1,6 @@
 // 剪贴板 Agent 的去抖、大小限制、回环抑制、会话与开关控制、断线重连及位图转换的单元测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package clipboard
 
@@ -515,7 +515,7 @@ func TestPollDoesNotSendRemoteContentBack(t *testing.T) {
 	assert.Len(t, fix.stream.getSent(), 1)
 }
 
-func TestPollDoesNotResendLastSentContent(t *testing.T) {
+func TestPollResendsRecopiedContent(t *testing.T) {
 	fix := newAgentFixture(t)
 
 	fix.access.copyText("same")
@@ -523,14 +523,149 @@ func TestPollDoesNotResendLastSentContent(t *testing.T) {
 	fix.access.copyText("same")
 	fix.settle()
 
-	assert.Len(t, fix.stream.getSent(), 1)
+	assert.Len(t, fix.stream.getSent(), 2, "本端已发送的内容再次复制仍发送")
 
 	fix.access.copyText("other")
 	fix.settle()
 	fix.access.copyText("same")
 	fix.settle()
 
-	assert.Len(t, fix.stream.getSent(), 3)
+	assert.Len(t, fix.stream.getSent(), 4)
+}
+
+func TestPollResendsSameContentAfterSessionRestart(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.access.copyText("X")
+	fix.settle()
+
+	fix.activateSession(false)
+	fix.activateSession(true)
+	fix.access.copyText("X")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 2, "会话重启后再次复制同一内容仍发送")
+}
+
+func TestPollResendsSameContentInSameSession(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.access.copyText("X")
+	fix.settle()
+	fix.access.copyText("X")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 2)
+}
+
+func TestPollSendsRemoteWrittenContentAfterSessionRestart(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.activateSession(false)
+	fix.activateSession(true)
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 1, "会话状态变化后清除回环记录，复制对端写入过的内容直接发送")
+}
+
+func TestPollSuppressesRemoteLoopbackOnlyOnce(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Empty(t, fix.stream.getSent(), "对端写入后立即读到相同内容时跳过")
+
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 1, "回环记录只抑制一次")
+}
+
+func TestPollClearsRemoteLoopbackWhenDifferentContentRead(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.access.copyText("local")
+	fix.settle()
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 2, "读取到不同内容后回环记录已清除")
+}
+
+func TestPollClearsRemoteLoopbackWhenOversizeContentRead(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.access.copyText(strings.Repeat("a", transferlimit.MaxClipboardTextBytes+1))
+	fix.settle()
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 1, "读取到超限内容后回环记录已清除")
+}
+
+func TestPollClearsRemoteLoopbackWhenEmptyContentRead(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.access.copyText("")
+	fix.settle()
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 1, "读取到空内容后回环记录已清除")
+}
+
+func TestPollSendsRemoteWrittenContentAfterSwitchToggle(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.agent.SetEnabled(false)
+	fix.agent.SetEnabled(true)
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 1, "开关变化后清除回环记录")
+}
+
+func TestPollResendsSentContentAfterLocalStreamReconnect(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.access.copyText("X")
+	fix.settle()
+
+	fix.agent.releaseStream(fix.stream)
+
+	reconnected := newFakeStream(context.Background())
+
+	fix.agent.stream = reconnected
+	fix.activateSession(true)
+	fix.access.copyText("X")
+	fix.settle()
+
+	assert.Len(t, fix.stream.getSent(), 1)
+	assert.Len(t, reconnected.getSent(), 1, "本地流重连后再次复制同一内容仍发送")
+}
+
+func TestPollClearsRemoteLoopbackWhenStreamReleased(t *testing.T) {
+	fix := newAgentFixture(t)
+
+	fix.receiveRemote(desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT, []byte("Y"))
+	fix.agent.releaseStream(fix.stream)
+
+	reconnected := newFakeStream(context.Background())
+
+	fix.agent.stream = reconnected
+	fix.activateSession(true)
+	fix.access.copyText("Y")
+	fix.settle()
+
+	assert.Len(t, reconnected.getSent(), 1, "本地流断开后清除回环记录")
 }
 
 func TestPollAllowsSendingAfterRemoteContentReplacesSentContent(t *testing.T) {
