@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "2f23650f1b413b484d6318d5bde5a12c659b252a",
+ "base_sha": "906720c5cc14344d1c830d3a13aa8cadcd9acfd6",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f64f24a1-ca9a-4be3-9087-199c9b469043",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:quality-display:S1-2:2f23650f1b41",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "0486c879006bd9a2058d6ddb8c375bbdd9e9e5b404cafe193e6a66d2c74fe85f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1464933709/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 906720c5cc14344d1c830d3a13aa8cadcd9acfd6..2f23650f1b413b484d6318d5bde5a12c659b252a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fe897f1f47e91aee8b4fca0c3f1aecc9c0edcf239fb359a461042e957ed9e026",
+   "output_tail": " apps/desktop/internal/deskservice/connect_test.go  |  52 ++++++++\n apps/host-service/internal/connection/direct.go    |  16 ++-\n .../internal/connection/direct_test.go             | 132 ++++++++++++++++++++-\n docs/modules/desktop/quality.md                    |   2 +\n docs/modules/host-service/connection.md            |   6 +-\n docs/modules/proto/connection-api.md               |   3 +-\n .../code_session_quality_display_test_cases.md     |  29 +++++\n 10 files changed, 288 insertions(+), 17 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local > /tmp/s12-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/s12-ci-local.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "mkdir -p /tmp/s12mut-a && git archive HEAD | tar -x -C /tmp/s12mut-a",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/s12mut-a/apps/host-service && sed -i '' 's/codeConfirmTimeout+service.displaySwitchTimeout)/codeConfirmTimeout)/' internal/connection/direct.go && grep -n \"WithTimeout(ctx, codeConfirmTimeout\" internal/connection/direct.go && go test ./internal/connection/ -run 'TestConnectByCode' -count=1 2>&1 | grep -E \"^(--- FAIL|ok|FAIL)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/s12mut-a/apps/host-service && sed -i '' 's/codeConfirmTimeout)/codeConfirmTimeout+service.displaySwitchTimeout)/; /DisplayId:     strings.TrimSpace(message.GetDisplayId()),/d; /if connect.CodeOf(err) == connect.CodeInvalidArgument {/{N;N;d;}' internal/connection/direct.go && git diff --no-index /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-S1-2-verify-1-2f23650f/apps/host-service/internal/connection/direct.go internal/connection/direct.go; go test ./internal/connection/ -run 'TestConnectByCode' -count=1 2>&1 | grep -E \"^(--- FAIL|ok|FAIL)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/s12mut-a/apps/desktop && sed -i '' 's/attempt.peerFingerprint, reportProgress, connectOptions...)/attempt.peerFingerprint, reportProgress)/' internal/deskservice/connect.go && sed -i '' 's/active, err := connector.connectWith(ctx, request, peerID, address, report, settings)/active, err := connector.connectWith(ctx, request, peerID, address, report, connectSettings{})/' internal/connector/connector.go && mkdir -p frontend/dist && touch frontend/dist/index.html && go test ./internal/deskservice/ ./internal/connector/ -run 'TestConnectByCode' -count=1 2>&1 | grep -E \"^(--- FAIL|ok|FAIL)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/s12probe-b/apps/host-service && go test ./internal/connection/ -run 'TestProbe' -count=1 -v 2>&1 | grep -E \"probe_verify|^(--- |ok|FAIL)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify > /tmp/s12-verify.log 2>&1; echo \"exit=$?\"; grep -v \"ld: warning\" /tmp/s12-verify.log | tail -8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "280497e5a1fdb93a3143fb09644397a880ceae51e041c5ff7cb579385634e65b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.6% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/code_session_quality_display_test_cases.md",
+   "line": 21,
+   "description": "RG-CDQ-004 says the expected result after the timeout is 'Unavailable', but the code actually returns DeadlineExceeded. mapCodeSessionError then maps it to CREDENTIAL_REJECTED with the message 'context deadline exceeded'. The test TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch (direct_test.go:347) only asserts require.Error, so neither the error code nor the reason is checked. As a result, once the 120-second limit is hit because the display switch hung, the UI shows a credential-rejected message. That mapping existed before this change and is not a regression, but the regression doc does not match how the code behaves.",
+   "evidence": "Probe test TestProbeTimeoutCode (/tmp/s12probe-b/apps/host-service/internal/connection/probe_verify_test.go) output: code=deadline_exceeded err=deadline_exceeded: context deadline exceeded"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_test.go",
+   "line": 350,
+   "description": "TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch has two weaknesses. (1) Its lower bound is 30s+80s-5s=105s, not codeConfirmTimeout+displaySwitchTimeout (120s), so changing the timeout to 30s+80s would still pass and the spec's 'not less than the sum of the two' is not actually enforced. (2) It calls require.True inside the fake host's handler goroutine. FailNow in a non-test goroutine breaks testing's rules, and if it ever triggers it causes a confusing failure.",
+   "evidence": "Code reading: require.GreaterOrEqual(t, remainingTimeout, remoteConfirmWindow+testHarness.service.displaySwitchTimeout-5*time.Second), where remoteConfirmWindow=30s"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct.go",
+   "line": 111,
+   "description": "The InvalidArgument pass-through wraps the host's *connect.Error again, so the error text carries the prefix twice: 'invalid_argument: invalid_argument: 显示器不存在'. This matches the tailnet path in service.go:243, so it is consistent, but the message shown in the UI carries the extra prefix.",
+   "evidence": "Probe test TestProbeInvalidArgumentMessage output: code=invalid_argument err=invalid_argument: invalid_argument: 显示器不存在"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/code_session_quality_display_test_cases.md",
+   "line": 1,
+   "description": "The commit message says 'the regression case description is written into the connection.md section... so it is not a separate file', but the commit actually adds a standalone test_cases/host-service/regression/code_session_quality_display_test_cases.md. connection.md only links to it. The commit message does not match what the commit contains.",
+   "evidence": "git log -1 2f23650f body vs git diff --stat showing the new file code_session_quality_display_test_cases.md (+29)"
+  }
+ ],
+ "created_at": "2026-12-08T00:38:52Z"
+}
