@@ -406,31 +406,60 @@ func (manager *Manager) getCurrent() (*runningInstance, error) {
 	return manager.current, nil
 }
 
-// writeCredentials 执行 sunshine <配置文件> --creds <用户名> <密码>，把凭据写入独立状态文件。
+// writeCredentials 执行 sunshine <配置文件> --creds <用户名> <密码>，把凭据写入独立状态文件并核验文件已生成。
+// 工作目录为可执行文件目录，Sunshine 才能按相对路径找到 assets；它在配置失败时仍以退出码 0 退出。
 func (manager *Manager) writeCredentials(ctx context.Context, instance Instance) error {
 	command := exec.CommandContext(ctx, manager.options.BinaryPath, manager.layout.ConfigFile(), "--creds", instance.Username, instance.Password)
-	command.Dir = manager.layout.ConfigDir()
+	command.Dir = manager.getWorkDir()
 	command.Env = manager.buildEnvironment()
 
 	output, err := command.CombinedOutput()
+	message := maskPassword(strings.TrimSpace(string(output)), instance.Password)
 
 	if err != nil {
 		if ctx.Err() != nil {
 			return fmt.Errorf("写入 Sunshine 凭据被中断: %w", ctx.Err())
 		}
 
-		message := strings.ReplaceAll(strings.TrimSpace(string(output)), instance.Password, "***")
-
 		return fmt.Errorf("%w: %w: %s", ErrCredentialsFailed, err, message)
+	}
+
+	return manager.verifyCredentialsFile(message)
+}
+
+// verifyCredentialsFile 核验 credentials_file 已生成且非空，output 是已脱敏的命令输出。
+func (manager *Manager) verifyCredentialsFile(output string) error {
+	info, err := os.Stat(manager.layout.StateFile())
+
+	if err != nil {
+		return fmt.Errorf("%w: 凭据文件未生成: %s", ErrCredentialsFailed, output)
+	}
+
+	if info.Size() == 0 {
+		return fmt.Errorf("%w: 凭据文件为空: %s", ErrCredentialsFailed, output)
 	}
 
 	return nil
 }
 
+// maskPassword 把输出中的密码替换为 ***，密码为空时原样返回。
+func maskPassword(output string, password string) string {
+	if password == "" {
+		return output
+	}
+
+	return strings.ReplaceAll(output, password, "***")
+}
+
+// getWorkDir 返回 Sunshine 的工作目录：可执行文件所在目录，SUNSHINE_ASSETS_DIR 的相对路径以它为基准。
+func (manager *Manager) getWorkDir() string {
+	return filepath.Dir(manager.options.BinaryPath)
+}
+
 // spawn 启动 Sunshine 子进程并开始监听其退出。
 func (manager *Manager) spawn(portSet ports.PortSet, instance Instance) (*runningInstance, error) {
 	command := exec.Command(manager.options.BinaryPath, manager.layout.ConfigFile())
-	command.Dir = manager.layout.ConfigDir()
+	command.Dir = manager.getWorkDir()
 	command.Env = manager.buildEnvironment()
 
 	output := &tailBuffer{}

@@ -220,3 +220,11 @@
 - 查证结论不在此重复：Windows 压缩包结构与 `sunshinesvc.exe` 参数转交见上文"调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）"，macOS `Sunshine.app` 可执行文件名见"调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）"，服务模式的 launchd 与 SCM 行为见"调查记录：Sunshine 服务模式（T1 core/sunshine）"。
 - 未确认：以上两个版本的实际下载包未在本任务内取得，T2 与 T4 记录的环境都拒绝了网络请求；版本号来自任务约定，不是本次下载核对的结果。确认方法：在可联网机器上下载两个文件，核对 `Sunshine-macOS-arm64.dmg` 内 `Sunshine.app` 的 `CFBundleShortVersionString` 与压缩包文件名，把输出补写到本节。
 - 服务模型取舍见 `docs/decisions.md` 第 29 条。
+
+## 调查记录：Sunshine --creds 工作目录与 assets 查找方式（devtest-fixes T1，2026-12-08）
+- 现象：`sunshine <conf> --creds <用户名> <密码>` 在 `file_apps` 不存在时输出 `Failed to apply config` 但退出码为 0，`credentials_file` 没有生成，之后子进程模式启动时替身与真实 Sunshine 都读不到凭据。
+- 依据：分支 `/Library/CodeProject/desk-link-sunshine` 的 `src/config.cpp:1860-1868` 在 `file_apps` 不存在时执行 `fs::copy_file(SUNSHINE_ASSETS_DIR "/apps.json", stream.file_apps)`，复制失败抛出文件系统异常，由上层打印 `Failed to apply config`。`SUNSHINE_ASSETS_DIR` 是编译期字符串，经 `cmake/compile_definitions/common.cmake:202-205` 写入编译定义，没有定义时默认 `assets`（`common.cmake:53-54`），因此按进程工作目录解析。
+- macOS .app 构建：`cmake/compile_definitions/macos.cmake:8-10` 把 `SUNSHINE_ASSETS_DIR_DEF` 设为 `../Resources/assets`，相对 `Sunshine.app/Contents/MacOS`（可执行文件目录）解析为 `Contents/Resources/assets`，所以工作目录取可执行文件目录即可，不需要改成 `Contents/Resources`。Homebrew 构建（`macos.cmake:5-6`）用安装前缀绝对路径，不受工作目录影响。
+- Windows：`cmake/compile_definitions/windows.cmake` 没有覆盖该变量，`unix.cmake:8-9` 的前缀拼接只对非 Apple 的 unix 生效，保持默认 `assets`；`cmake/packaging/windows.cmake:46-48` 把 assets 安装到 `sunshine.exe` 同级的 `assets` 目录，工作目录取可执行文件目录即可。
+- 主进程同样受影响：`src/confighttp.h:26` 的 `WEB_DIR`、`src/process.h:30` 的默认应用图片、`src/process.cpp:612,623` 的应用图片、`src/platform/windows/display_vram.cpp:39` 的着色器目录都按同一相对路径读取，所以 `spawn` 的工作目录一并改为可执行文件目录；conf 中的路径（`credentials_file`、`file_apps`、`log_path`、证书）均为绝对路径，不依赖工作目录。
+- 未验证：上游发布包（LizardByte v2026.914.233613 的 `Sunshine.app` 与 Windows lite 压缩包）的编译定义没有读取，上述结论来自本仓库依赖的分支源码；确认方法：真机在 `Contents/MacOS` 之外的目录执行 `Sunshine.app/Contents/MacOS/sunshine <conf> --creds u p`，确认 `credentials_file` 生成。
