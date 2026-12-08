@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "4a1351933cd52493737a4b2983817b4dc0b10b23",
+ "base_sha": "9a69e60a602c9f8f7e3d2bc544589effcaf51fdb",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:02cb3964-1617-47d5-b626-557a78242056",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T2:4a1351933cd5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "49d5e6b8bf08e361f73e11d6ed6b2d667e306845e044fad4e82e0cb545c0f8cc",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4093172148/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 9a69e60a602c9f8f7e3d2bc544589effcaf51fdb..4a1351933cd52493737a4b2983817b4dc0b10b23",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "538c8fa5cc6c52cf5af7c67b12bd07b45505432a56462b1721f4932ba13e2f0a",
+   "output_tail": " packages/core/redact/redact_test.go                | 101 ++++++\n test_cases/core/unit/logfile_test_cases.md         |  13 +\n test_cases/core/unit/redact_test_cases.md          |  16 +\n .../host-service/unit/diagnostics_test_cases.md    |  18 ++\n test_cases/stress/README.md                        |  11 +-\n test_cases/stress/remote_api.js                    |  82 +++++\n test_cases/stress/report.md                        |  63 ++--\n 26 files changed, 2125 insertions(+), 41 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "576df62e44171b26ccaa1ac8fd51fcab717c6839bd07f426a79362be81500ab4",
+   "output_tail": "$ go test -count=1 -v -overlay /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/tmpfapjaqfz.json -run TestProbe ./internal/daemon (cwd=apps/host-service)\n=== RUN   TestProbeIsReusedPrevious\n    zz_ports_probe_test.go:14: actual base=41989 base_port=47989 is_reused_previous=false\n    zz_ports_probe_test.go:14: actual base=42089 base_port=47989 is_reused_previous=true\n--- PASS: TestProbeIsReusedPrevious (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.932s\n "
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/diagnostics/archive.go",
+   "line": 84,
+   "description": "readFileTail 从任意字节偏移截取末尾 10 MiB，且按文档设计'不丢弃半行'。截断点落在凭据字段名内部时（如 'code=654321' 被截成 'ode=654321'），credentialFieldPattern 匹配不到，临时码原样写进诊断包；截断点落在 IP 中间时（'100.64.1.23' 被截成 '4.1.23'）同样不会脱敏。这违反了验收 27（诊断包中不得出现临时码与完整 tailnet IP），而日志超过 10 MB 本来就是方案明确要处理的情况。修复方法：偏移大于 0 时丢弃第一个换行符之前的不完整行（PEM 截断也有类似处理）。",
+   "evidence": "python3 verify_probe/test_probe_verify.py -> TestProbeTailCutLeaksCode FAIL：条目以 \"ode=654321 from 100.64.1.x\\nzzz...\" 开头，断言 '临时码 654321 出现在诊断包日志中'"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 255,
+   "description": "ports.json 的 is_reused_previous 用 actualSet.Base != ports.FirstCandidateBase 推断，与方案的'是否沿用上次'不一致，常见情况下结果是错的：上次就用 41989 并沿用时（最常见）报 false；首次启动因 41989 被占而选中 42089 时报 true。sunshine.Manager 已经有 instance.LastBase（packages/core/sunshine/manager.go:184 与 :200），可以拿到准确值。decisions.md 第 32 条承认了这个问题，但方案要求的输出仍然错误，会误导排查。",
+   "evidence": "verify_probe TestProbeIsReusedPrevious：actual base=41989 -> is_reused_previous=false；actual base=42089 -> is_reused_previous=true"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 30,
+   "description": "凭据字段名后面要求 \\b，所以带后缀或复数的字段不会脱敏：secret_key=、passwordHash、\"credentials\":\"...\"。方案列举的是 code=/password=/... 这类形式，字面上没有违反，但固定密码哈希、各类 *_key 一旦进入日志就会泄露。另外 host_100.64.1.23 这种 IP 前面紧接单词字符时，\\b 不成立，IPv4 也不会脱敏。",
+   "evidence": "verify_probe TestProbeRedactSuffixedKeys：\"secret_key=abc123secret\"、{\"passwordHash\":\"hashvalue999\"}、{\"credentials\":\"credvalue777\"}、\"host_100.64.1.23 up\" 都原样输出"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 224,
+   "description": "Collector 没有注入 SunshineVersion，manifest.sunshine_version 永远是空串。docs/decisions.md 第 32 条与 diagnostics.md 都写'Sunshine 版本没有可读来源'，与事实不符：Sunshine 运行时可经 sunshine.Client.GetServerInfo 的 AppVersion（packages/core/sunshine/client.go:60）读取，hostinfo/encoder.go:69 已经在调用这个接口。方案要求'可得则填'。",
+   "evidence": "grep -rn AppVersion packages/core/sunshine/client.go:60；hostinfo/encoder.go:69 调用 GetServerInfo"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 71,
+   "description": "方案要求在 options.go 增加 LogDir 选项，实现改为从 ConnectionStatePath 推导日志目录（getLogDir）。没有配置 ConnectionStatePath 时，诊断包不含服务日志。理由（Options 定义在不允许修改的 daemon.go）已写入 decisions.md 第 32 条，属于有记录的偏离。",
+   "evidence": "apiservers.go:213 getLogDir 依赖 options.ConnectionStatePath；decisions.md 第 32 条理由段"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers_test.go",
+   "line": 622,
+   "description": "TestRunExportDiagnosticsReturnsRedactedArchive 名为 Redacted，但没有解压内容检查 654321 与 owner@example.com 是否已脱敏，只检查了条目名，断言偏弱。另外 newServiceOptions 会读取 DESKLINK_STRESS_DIR 环境变量，并在测试辅助函数里写压测日志（失败时 panic），所有共用这个辅助函数的测试都会受环境变量影响。",
+   "evidence": "apiservers_test.go:610-639 只断言 entryNames 包含 manifest/tailnet/日志条目"
+  }
+ ],
+ "created_at": "2026-12-08T08:20:56Z"
+}
