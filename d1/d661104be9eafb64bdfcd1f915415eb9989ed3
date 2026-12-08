@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "d1d661104be9eafb64bdfcd1f915415eb9989ed3",
+ "base_sha": "3257daf2139f7968a5e66db85ba3e346e234d0ef",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:71506018-be72-4b64-9443-99a326fb12c9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:host-security-settings:C1-1:40bb66667b1e",
+   "coder:host-security-settings:C1-2:34310947a0ec",
+   "coder:host-security-settings:R1-1:dcc590da9946",
+   "coder:host-security-settings:R1-2:9c6bb1eb4d93",
+   "coder:host-security-settings:R2-1:d1bb39019a4a",
+   "coder:host-security-settings:R3-1:a19d51b76236",
+   "coder:host-security-settings:S1-1:f3bf48f86dd1",
+   "coder:host-security-settings:S1-2:a52c03e5c83f",
+   "coder:host-security-settings:S1-3:73f852616793",
+   "coder:host-security-settings:S1-4:d442e8b33c2e",
+   "coder:host-security-settings:S2-1:f125c64f5019",
+   "coder:host-security-settings:T1:5d4de9d2eb4a",
+   "coder:host-security-settings:T2:c5a9a306ef34",
+   "coder:host-security-settings:T3:973b57295a16",
+   "coder:host-security-settings:T4:ac9be7a9af83",
+   "coder:host-security-settings:T5:f101426725cb",
+   "coder:host-security-settings:T6:df87e2b2df08"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "45a0069c55518e5754644df2841578e5debf101dbcbcbb6612f004a30c14cb0f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2466723288/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 3257daf2139f7968a5e66db85ba3e346e234d0ef..d1d661104be9eafb64bdfcd1f915415eb9989ed3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a43f267ed3cd33b56527a7efc9fb10dec92c4203628053ae44b2dab4de0bbab3",
+   "output_tail": " .../host-service/unit/diagnostics_test_cases.md    |   25 +\n .../host-service/unit/host_security_test_cases.md  |   43 +\n test_cases/host-service/unit/records_test_cases.md |   36 +\n .../user_local_appdata_cleanup_regression.md       |   17 +\n test_cases/stress/README.md                        |   15 +-\n test_cases/stress/remote_api.js                    |   82 ++\n test_cases/stress/report.md                        |   62 +-\n 176 files changed, 18510 insertions(+), 851 deletions(-)"
+  },
+  {
+   "cmd": "git log --format='%H %an <%ae>%n%b' 3257daf2139f7968a5e66db85ba3e346e234d0ef..d1d661104be9eafb64bdfcd1f915415eb9989ed3 | grep -ci \"co-authored\\|claude\\|anthropic\\|codex\"",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+   "output_tail": "0"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0, 'verify_probe')\nimport test_probe_pr as probe\nfor name in ['test_redact_probe', 'test_records_retention_probe', 'test_frontend_permission_failure_probe']:\n    try:\n        getattr(probe, name)(); print('PASS', name)\n    except AssertionError:\n        print('FAIL', name)\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "954923672c3ccb6237064f635e75890d479a0c1e546c6a18c9e2a014401817e8",
+   "output_tail": "\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  03:45:49\n   Duration  1.72s (transform 1.10s, setup 5ms, collect 1.37s, tests 8ms, environment 183ms, prepare 32ms)\n\n \nPASS test_frontend_permission_failure_probe"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/permissionGuide.ts",
+   "line": 150,
+   "description": "requestRemoteControlAllowed(true) 在 refreshPermissionStatus 失败时沿用 setupState 里的旧权限状态。setupState 的初始值是 not-required（setup.ts:35-36），所以在 macOS 上，如果启动后一次权限检测都没成功、这次又检测失败，开关会被直接打开，不弹权限引导。如果之前已检测到缺权限，失败时仍会正常打开引导。",
+   "evidence": "探测 verify_probe/test_probe_pr.py::test_frontend_permission_failure_probe 实跑输出：PROBE_DEFAULT_STATE setRemoteControlAllowed calls=1 guideOpen=false；已知缺权限的用例：setRemoteControlAllowed 未调用，引导已打开，permissionError 含 probe。权限检测走桌面进程内的 Wails 绑定，实际出错的概率低，所以不算阻塞。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/diagnostics.go",
+   "line": 229,
+   "description": "desktop/ 下的错误汇总条目直接写入原始错误文本，没有经过 redact.RedactText。其他条目都脱敏了：host 端 archive.go:45 统一脱敏，桌面日志在 diagnostics.go:273 脱敏。错误文本里有本机路径（含用户目录名），和\"所有内容写入前脱敏\"的写法不一致。",
+   "evidence": "diagnostics.go:229 addTextEntry(writer, desktopErrorsEntryName, strings.Join(problems, \"\\n\")+\"\\n\")；problems 来自 readErr.Error() 和 ListRecentLogFiles 的错误（含路径）。PRD 3.14 列出的脱敏项不包括路径，所以不违反 PRD。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/records/store.go",
+   "line": 136,
+   "description": "每次 Append 都把全部记录重新 JSON 编码，并用 fsync 加改名整文件替换。记录接近 5000 条上限时，每次连接尝试都要写入约 MB 级文件，失败尝试也算。",
+   "evidence": "探测 test_records_retention_probe 连续 Append 5003 条用时 27-28 秒（ok ... records 28.010s），平均每次约 5.5ms。功能正确：180 天与 5000 条在写入和重新加载时都生效。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/permission_darwin.go",
+   "line": 24,
+   "description": "负责人要求\"授权完成后自动刷新状态，不需要重启应用\"。前端已用 PERMISSION_POLL_MS 轮询，并在窗口获得焦点或页面回到前台时重新检测。但屏幕录制检测靠 CGPreflightScreenCaptureAccess，授权后不重启进程能否立即返回 true，docs/notes.md:142 列为待实测项。该文件不在本 PR 改动内，真机效果未确认。",
+   "evidence": "docs/notes.md:142 \"CGPreflightScreenCaptureAccess 与 AXIsProcessTrusted 是否立即返回 false（无需重启应用）\"为待实测项；git diff 3257daf..d1d6611 --stat -- apps/desktop/internal/setup 无输出。确认方法：在未授权的 macOS 真机上授权屏幕录制后，观察引导是否自动关闭并开启被控。"
+  }
+ ],
+ "created_at": "2026-12-08T19:45:51Z"
+}
