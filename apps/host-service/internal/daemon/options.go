@@ -114,6 +114,11 @@ func DefaultOptions() (Options, error) {
 		return Options{}, fmt.Errorf("定位 Sunshine 失败: %w", err)
 	}
 
+	return buildDefaultOptions(dataDir, hostname, appWatch, launch), nil
+}
+
+// buildDefaultOptions 按数据目录、电脑名、应用包监视与 Sunshine 定位结果组装默认运行配置。
+func buildDefaultOptions(dataDir string, hostname string, appWatch AppWatcher, launch sunshineLaunch) Options {
 	return Options{
 		LocalAPIAccess: getLocalAPIAccess(),
 		TailnetConfig: tailnet.Config{
@@ -129,12 +134,13 @@ func DefaultOptions() (Options, error) {
 		SunshineBinaryPath:     launch.BinaryPath,
 		SunshineServiceControl: launch.ServiceControl,
 		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
+		SunshineConfigFile:     launch.ConfigFile,
 		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
 		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
 		AppWatch:               appWatch,
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
-	}, nil
+	}
 }
 
 // resolveDefaultSunshineLaunch 按当前系统、环境变量与程序路径定位 Sunshine。

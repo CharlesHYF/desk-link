@@ -495,3 +495,22 @@ func formatLogValue(value string) string {
 
 	return formatted
 }
+
+func TestBuildDefaultOptionsPassesWindowsConfigFileFromLaunch(t *testing.T) {
+	dataDir := t.TempDir()
+	configFile := filepath.Join(`C:\Program Files`, "DeskLink", "sunshine", "config", "sunshine.conf")
+
+	options := buildDefaultOptions(dataDir, "office-pc", nil, sunshineLaunch{
+		BinaryPath: `C:\Program Files\DeskLink\sunshine\sunshine.exe`,
+		ConfigFile: configFile,
+	})
+
+	assert.Equal(t, configFile, options.SunshineConfigFile)
+	assert.Equal(t, filepath.Join(dataDir, "sunshine"), options.SunshineConfigDir, "状态与凭据目录不变")
+}
+
+func TestBuildDefaultOptionsLeavesConfigFileEmptyWithoutLaunchConfigFile(t *testing.T) {
+	options := buildDefaultOptions(t.TempDir(), "office-pc", nil, sunshineLaunch{BinaryPath: "/opt/sunshine/sunshine"})
+
+	assert.Empty(t, options.SunshineConfigFile, "macOS 与子进程模式沿用数据目录下的配置文件")
+}

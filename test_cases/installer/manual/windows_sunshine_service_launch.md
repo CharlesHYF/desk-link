@@ -24,5 +24,5 @@
 | WSL-11 | P1 | 关闭被控后 `sc.exe query desk-link-sunshine` 与 `Get-Process sunshine` | 服务为 STOPPED，sunshine.exe 随之退出 | | |
 | WSL-12 | P1 | 卸载 DeskLink | `C:\Program Files\DeskLink` 与 `C:\ProgramData\DeskLink` 被删除，包含 `sunshine\config\sunshine.conf`；服务与进程不残留 | | |
 
-## 已知缺口
-- desk-link 把 `sunshineLaunch.ConfigFile` 传给 Manager 的接线需要 `sunshine.Options`、`daemon.Options` 增加配置文件字段，本任务文件范围不含 `manager.go`、`daemon.go`、`hoststream.go`。接线之前 WSL-07 会看到 conf 仍写在 `C:\ProgramData\DeskLink\sunshine\sunshine.conf`，WSL-06 至 WSL-09 会因 Sunshine 读到空配置而失败，属已知，不是安装布局问题。
+## 说明
+- desk-link 到 Manager 的 conf 路径传递已由自动测试覆盖（REG-SST-016），本用例只验证真实 SCM 启动后 sunshine.exe 实际读到该文件。WSL-07 若看到 conf 仍在 `C:\ProgramData\DeskLink\sunshine\sunshine.conf`，说明运行的是旧版 desk-link.exe。

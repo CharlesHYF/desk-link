@@ -3,7 +3,7 @@
 > 执行命令：`go test ./apps/installer/... ./packages/core/sunshine/... ./apps/host-service/internal/daemon/... -count=1`；Windows 交叉编译检查：`GOOS=windows GOARCH=amd64 go vet ./apps/installer/... ./packages/core/sunshine/... ./apps/host-service/internal/daemon/...`
 > 根因：上游 sunshinesvc 把工作目录设为自身路径去掉两级后的目录并以相对名启动 `Sunshine.exe`，且不转交服务参数；安装器把它放在 `sunshine\` 根目录，工作目录变成安装根目录，找不到 Sunshine.exe，服务参数里的 conf 路径也被忽略。依据见 `docs/notes.md` 的 devtest-fixes T2 调查记录
 > 修复：sunshinesvc.exe 改装到 `sunshine\tools\`，服务不再带参数；Windows 服务模式下 conf 写到 `<sunshine.exe 目录>\config\sunshine.conf`，状态与凭据文件仍在 `ProgramData\DeskLink\sunshine`
-> 复现方式：新增用例在修复前的提交上编译失败（`SunshineToolsDir`、`SunshineExe`、`WithConfigFile` 未定义，`sunshineLaunch.ConfigFile` 未定义）或断言失败（清单路径、bundle 登记路径、服务 BinaryPath 与 Args），修复后通过
+> 复现方式：新增用例在修复前的提交上编译失败（`SunshineToolsDir`、`SunshineExe`、`WithConfigFile` 未定义，`sunshineLaunch.ConfigFile`、`sunshine.Options.ConfigFile`、`daemon.Options.SunshineConfigFile`、`buildDefaultOptions` 未定义）或断言失败（清单路径、bundle 登记路径、服务 BinaryPath 与 Args），修复后通过
 > 取代关系：`sunshine_service_manual_start.md` 中 REG-SSM-008 的"包内 sunshine/sunshinesvc.exe"、REG-SSM-003 的"程序与参数为新定义"里的参数部分作废，以本文件为准
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
@@ -23,5 +23,5 @@
 | REG-SST-013 | P0 | 覆盖 conf 路径后写配置 | 覆盖路径的父目录不存在 | WriteConfig | 创建父目录并写入 conf；file_state、credentials_file、pkey、cert、log_path、file_apps 仍是配置目录下的绝对路径；默认位置不生成 conf | 与预计一致 | Pass | TestWriteConfigWithOverrideCreatesConfigParentAndKeepsStateInConfigDir |
 | REG-SST-014 | P0 | Windows 服务模式的 conf 位于 sunshine.exe 目录下的 config | `<安装目录>\sunshine\sunshine.exe` 存在 | resolveSunshineLaunch("windows", ...) | ConfigFile 为 `<安装目录>\sunshine\config\sunshine.conf` | 与预计一致 | Pass | TestResolveSunshineLaunchPlacesWindowsConfigFileNextToSunshineExe |
 | REG-SST-015 | P1 | 其他模式不带 conf 覆盖 | 环境变量覆盖、macOS 已部署 | resolveSunshineLaunch | ConfigFile 为空，macOS 行为不变 | 与预计一致 | Pass | TestResolveSunshineLaunchLeavesConfigFileEmptyOutsideWindowsServiceMode |
-| REG-SST-016 | P0 | desk-link 把覆盖路径传给 Manager | 无 | daemon 创建 Manager | Manager 使用覆盖后的 ConfigFile | 未验证：需要 `sunshine.Options`、`daemon.Options` 增加配置文件字段，不在本任务文件范围 | 未验证 | 接线待后续任务，见 `docs/notes.md` |
+| REG-SST-016 | P0 | desk-link 把覆盖路径传给 Manager | 无 | daemon 创建 Manager 并启动服务模式 | `sunshine.Options.ConfigFile` 等于 `daemon.Options.SunshineConfigFile`；conf 写在覆盖路径且含回环绑定、端口与配置目录下的 file_state，默认位置不生成 conf，`desklink-instance.json` 仍在配置目录；`DefaultOptions` 把 launch.ConfigFile 放入 Options | 与预计一致 | Pass | TestBuildDefaultOptionsPassesWindowsConfigFileFromLaunch、TestBuildDefaultOptionsLeavesConfigFileEmptyWithoutLaunchConfigFile、TestSubmitPairingPinSucceedsThroughInjectedSubmitter、TestCreateInstanceWritesWindowsServiceConfigToSunshineExeDirectory、TestNewManagerAppliesConfigFileOverride、TestNewManagerRejectsInvalidConfigFile、TestServiceModeWritesConfigToConfigFileOverride |
 | REG-SST-017 | P0 | 真实 SCM 启动后 sunshine.exe 在用户会话出现 | Windows 真机 | 见 `test_cases/installer/manual/windows_sunshine_service_launch.md` | session 1 出现 sunshine.exe，健康检查 30 秒内通过 | 未验证（未在 Windows 真机实跑） | 未验证 | 手工用例 |
