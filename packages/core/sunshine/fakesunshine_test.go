@@ -1,6 +1,6 @@
 // 测试用 Sunshine 替身，由测试二进制自身按 Sunshine 命令行约定冒充
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -37,7 +39,14 @@ type fakeRecord struct {
 	Args []string `json:"args"`
 	Home string   `json:"home"`
 	XDG  string   `json:"xdg"`
+	Dir  string   `json:"dir"`
 }
+
+// fakeAppsRelativePath 是替身按当前工作目录查找的默认应用清单，对应 Sunshine 的 SUNSHINE_ASSETS_DIR "/apps.json"。
+var fakeAppsRelativePath = filepath.Join("assets", "apps.json")
+
+// fakeBinaryPath 是带 assets/apps.json 的替身可执行文件副本，由 TestMain 在替身模式之外创建。
+var fakeBinaryPath string
 
 // fakeState 是替身保存的凭据。
 type fakeState struct {
@@ -53,10 +62,97 @@ func TestMain(m *testing.M) {
 		os.Exit(runFakeSunshine(mode, os.Args[1:]))
 	}
 
-	os.Exit(m.Run())
+	os.Exit(runWithFakeBinary(m))
 }
 
-// runFakeSunshine 按模式运行替身：ok、ignore-term、exit、silent、creds-fail。
+// runWithFakeBinary 创建替身可执行文件副本与 assets/apps.json，运行全部测试后清理副本目录。
+func runWithFakeBinary(m *testing.M) int {
+	fakeDir, err := os.MkdirTemp("", "desklink-fake-sunshine-")
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "创建替身目录失败", err)
+
+		return 1
+	}
+
+	defer func() {
+		_ = os.RemoveAll(fakeDir)
+	}()
+
+	fakeBinaryPath, err = installFakeBinary(fakeDir, true)
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "安装替身失败", err)
+
+		return 1
+	}
+
+	return m.Run()
+}
+
+// installFakeBinary 把测试二进制复制到 dir 作为替身，withAssets 为 true 时在同目录写入 assets/apps.json。
+func installFakeBinary(dir string, withAssets bool) (string, error) {
+	sourcePath, err := os.Executable()
+
+	if err != nil {
+		return "", err
+	}
+
+	name := "sunshine-fake"
+
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+
+	targetPath := filepath.Join(dir, name)
+
+	if err := copyFakeFile(sourcePath, targetPath, 0o755); err != nil {
+		return "", err
+	}
+
+	if !withAssets {
+		return targetPath, nil
+	}
+
+	if err := os.MkdirAll(filepath.Join(dir, "assets"), 0o755); err != nil {
+		return "", err
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, fakeAppsRelativePath), []byte("{\"apps\":[]}\n"), 0o644); err != nil {
+		return "", err
+	}
+
+	return targetPath, nil
+}
+
+// copyFakeFile 复制文件内容并设置权限。
+func copyFakeFile(sourcePath string, targetPath string, mode os.FileMode) error {
+	source, err := os.Open(sourcePath)
+
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		_ = source.Close()
+	}()
+
+	target, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(target, source); err != nil {
+		_ = target.Close()
+
+		return err
+	}
+
+	return target.Close()
+}
+
+// runFakeSunshine 按模式运行替身：ok、ignore-term、exit、silent、creds-fail、creds-silent。
 func runFakeSunshine(mode string, args []string) int {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		fmt.Fprintln(os.Stderr, "缺少配置文件参数")
@@ -129,6 +225,10 @@ func recordFakeStart(configFile string, args []string) {
 		XDG:  os.Getenv("XDG_CONFIG_HOME"),
 	}
 
+	if workDir, err := os.Getwd(); err == nil {
+		record.Dir = workDir
+	}
+
 	content, err := json.Marshal(record)
 
 	if err != nil {
@@ -160,6 +260,16 @@ func runFakeCredentials(mode string, settings map[string]string, credentialArgs 
 		return 1
 	}
 
+	if mode == "creds-silent" {
+		return 0
+	}
+
+	if err := applyFakeAppsFile(settings["file_apps"]); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to apply config: %v\n", err)
+
+		return 0
+	}
+
 	content, err := json.Marshal(fakeState{Username: credentialArgs[0], Password: credentialArgs[1]})
 
 	if err != nil {
@@ -173,6 +283,25 @@ func runFakeCredentials(mode string, settings map[string]string, credentialArgs 
 	}
 
 	return 0
+}
+
+// applyFakeAppsFile 与 Sunshine 一致：应用清单不存在时按当前工作目录相对路径复制默认清单，找不到则返回文件系统错误。
+func applyFakeAppsFile(appsFile string) error {
+	if appsFile == "" {
+		return nil
+	}
+
+	if _, err := os.Stat(appsFile); err == nil {
+		return nil
+	}
+
+	content, err := os.ReadFile(fakeAppsRelativePath)
+
+	if err != nil {
+		return fmt.Errorf("filesystem error: cannot copy file [%s] to [%s]: %w", fakeAppsRelativePath, appsFile, err)
+	}
+
+	return os.WriteFile(appsFile, content, 0o600)
 }
 
 // fakeServer 保存替身的内存状态。
