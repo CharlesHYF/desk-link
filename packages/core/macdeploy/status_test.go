@@ -2,7 +2,7 @@
 
 // 校验部署状态查询在各种部署情况下的返回
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package macdeploy
 
@@ -106,7 +106,7 @@ func TestQueryStatusUnsupportedOffDarwin(t *testing.T) {
 		t.Skip("本用例只在非 macOS 上断言")
 	}
 
-	status, err := QueryStatus(context.Background(), newTestLayout(t), &fakeRunner{}, "1.0.0")
+	status, err := QueryStatus(context.Background(), newTestLayout(t), &fakeRunner{}, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, StateUnsupported, status.State)
@@ -115,7 +115,7 @@ func TestQueryStatusUnsupportedOffDarwin(t *testing.T) {
 func TestQueryStatusNotDeployedWithoutResidue(t *testing.T) {
 	skipUnlessDarwin(t)
 
-	status, err := QueryStatus(context.Background(), newTestLayout(t), &fakeRunner{}, "1.0.0")
+	status, err := QueryStatus(context.Background(), newTestLayout(t), &fakeRunner{}, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, DeployStatus{State: StateNotDeployed, HasResidue: false}, status)
@@ -137,7 +137,7 @@ func TestQueryStatusNotDeployedWithResidue(t *testing.T) {
 			layout := newTestLayout(t)
 			require.NoError(t, os.MkdirAll(testCase.residueDir(layout), 0o755))
 
-			status, err := QueryStatus(context.Background(), layout, &fakeRunner{}, "1.0.0")
+			status, err := QueryStatus(context.Background(), layout, &fakeRunner{}, ExpectedService{Version: "1.0.0"})
 			require.NoError(t, err)
 
 			assert.Equal(t, StateNotDeployed, status.State)
@@ -153,7 +153,7 @@ func TestQueryStatusNotDeployedWhenPlistMissing(t *testing.T) {
 	writeDeployedFiles(t, layout)
 	require.NoError(t, os.Remove(layout.SunshinePlist()))
 
-	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, DeployStatus{State: StateNotDeployed, HasResidue: false}, status)
@@ -167,7 +167,7 @@ func TestQueryStatusReadyWhenSunshineSkippedByRecord(t *testing.T) {
 	require.NoError(t, WriteInstallRecord(layout, InstallRecord{Version: "1.0.0", IsSunshineSkipped: true}))
 	runner := &fakeRunner{helperOutput: "1.0.0\n", failedLabels: map[string]bool{"system/" + SunshineLabel: true}}
 
-	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, DeployStatus{State: StateReady, ServiceVersion: "1.0.0"}, status)
@@ -183,7 +183,7 @@ func TestQueryStatusStoppedWhenSunshineSkippedAndCoreNotLoaded(t *testing.T) {
 	require.NoError(t, WriteInstallRecord(layout, InstallRecord{Version: "1.0.0", IsSunshineSkipped: true}))
 	runner := &fakeRunner{helperOutput: "1.0.0\n", failedLabels: map[string]bool{"system/" + CoreLabel: true}}
 
-	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, StateStopped, status.State)
@@ -221,7 +221,7 @@ func TestQueryStatusStrictWhenRecordDoesNotSkipSunshine(t *testing.T) {
 			writeSkippedSunshineFiles(t, layout)
 			testCase.writeRecord(t, layout)
 
-			status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, "1.0.0")
+			status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, ExpectedService{Version: "1.0.0"})
 			require.NoError(t, err)
 
 			assert.Equal(t, StateNotDeployed, status.State)
@@ -238,7 +238,7 @@ func TestQueryStatusStrictLabelsWhenRecordCorrupted(t *testing.T) {
 	require.NoError(t, os.WriteFile(layout.InstallRecordFile(), []byte("{broken"), 0o644))
 	runner := &fakeRunner{helperOutput: "1.0.0\n"}
 
-	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, StateReady, status.State)
@@ -251,11 +251,128 @@ func TestQueryStatusOutdatedWhenVersionDiffers(t *testing.T) {
 	layout := newTestLayout(t)
 	writeDeployedFiles(t, layout)
 
-	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "0.9.0\nextra\n"}, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "0.9.0\nextra\n"}, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, StateOutdated, status.State)
 	assert.Equal(t, "0.9.0", status.ServiceVersion)
+}
+
+// writeHelperSource 创建应用内服务程序并返回路径。
+func writeHelperSource(t *testing.T, content string) string {
+	t.Helper()
+
+	helperSourcePath := filepath.Join(t.TempDir(), "desk-link")
+	require.NoError(t, os.WriteFile(helperSourcePath, []byte(content), 0o755))
+
+	return helperSourcePath
+}
+
+func TestQueryStatusOutdatedWhenSameVersionButContentDiffers(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	helperSourcePath := writeHelperSource(t, "new-build")
+	runner := &fakeRunner{helperOutput: "0.0.0-dev\n"}
+
+	status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "0.0.0-dev", HelperSourcePath: helperSourcePath})
+	require.NoError(t, err)
+
+	assert.Equal(t, DeployStatus{State: StateOutdated, ServiceVersion: "0.0.0-dev"}, status)
+	assert.False(t, hasPrintCall(runner, CoreLabel))
+}
+
+func TestQueryStatusContinuesToLaunchctlWhenContentSame(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	testCases := []struct {
+		name          string
+		failedLabels  map[string]bool
+		expectedState DeployState
+	}{
+		{name: "服务已加载", expectedState: StateReady},
+		{name: "服务未加载", failedLabels: map[string]bool{"system/" + CoreLabel: true}, expectedState: StateStopped},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			layout := newTestLayout(t)
+			writeDeployedFiles(t, layout)
+			helperSourcePath := writeHelperSource(t, "x")
+			runner := &fakeRunner{helperOutput: "0.0.0-dev\n", failedLabels: testCase.failedLabels}
+
+			status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "0.0.0-dev", HelperSourcePath: helperSourcePath})
+			require.NoError(t, err)
+
+			assert.Equal(t, testCase.expectedState, status.State)
+			assert.Equal(t, "0.0.0-dev", status.ServiceVersion)
+			assert.True(t, hasPrintCall(runner, CoreLabel))
+		})
+	}
+}
+
+func TestQueryStatusOutdatedWhenVersionDiffersEvenIfContentSame(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	helperSourcePath := writeHelperSource(t, "x")
+
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "0.9.0\n"}, ExpectedService{Version: "1.0.0", HelperSourcePath: helperSourcePath})
+	require.NoError(t, err)
+
+	assert.Equal(t, StateOutdated, status.State)
+	assert.Equal(t, "0.9.0", status.ServiceVersion)
+}
+
+func TestQueryStatusSkipsContentCompareWhenSourcePathEmpty(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, ExpectedService{Version: "1.0.0"})
+	require.NoError(t, err)
+
+	assert.Equal(t, StateReady, status.State)
+}
+
+func TestQueryStatusReturnsErrorWhenSourceUnreadable(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	missingSourcePath := filepath.Join(t.TempDir(), "missing", "desk-link")
+
+	_, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, ExpectedService{Version: "1.0.0", HelperSourcePath: missingSourcePath})
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestQueryStatusOutdatedWhenDeployedHelperUnreadable(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	layout := newTestLayout(t)
+	writeDeployedFiles(t, layout)
+	require.NoError(t, os.Chmod(layout.HelperBinary(), 0o000))
+	t.Cleanup(func() {
+		_ = os.Chmod(layout.HelperBinary(), 0o755)
+	})
+
+	if file, openErr := os.Open(layout.HelperBinary()); openErr == nil {
+		_ = file.Close()
+		t.Skip("当前用户可忽略文件权限，无法构造不可读的已部署服务程序")
+	}
+
+	helperSourcePath := writeHelperSource(t, "x")
+
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperOutput: "1.0.0\n"}, ExpectedService{Version: "1.0.0", HelperSourcePath: helperSourcePath})
+	require.NoError(t, err)
+
+	assert.Equal(t, StateOutdated, status.State)
+	assert.Equal(t, "1.0.0", status.ServiceVersion)
 }
 
 func TestQueryStatusOutdatedWhenHelperFails(t *testing.T) {
@@ -264,7 +381,7 @@ func TestQueryStatusOutdatedWhenHelperFails(t *testing.T) {
 	layout := newTestLayout(t)
 	writeDeployedFiles(t, layout)
 
-	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperErr: errors.New("exec format error")}, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, &fakeRunner{helperErr: errors.New("exec format error")}, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, StateOutdated, status.State)
@@ -280,7 +397,7 @@ func TestQueryStatusStoppedWhenLaunchctlFails(t *testing.T) {
 			writeDeployedFiles(t, layout)
 			runner := &fakeRunner{helperOutput: "1.0.0\n", failedLabels: map[string]bool{"system/" + failedLabel: true}}
 
-			status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+			status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "1.0.0"})
 			require.NoError(t, err)
 
 			assert.Equal(t, StateStopped, status.State)
@@ -296,7 +413,7 @@ func TestQueryStatusReady(t *testing.T) {
 	writeDeployedFiles(t, layout)
 	runner := &fakeRunner{helperOutput: " 1.0.0 \n"}
 
-	status, err := QueryStatus(context.Background(), layout, runner, "1.0.0")
+	status, err := QueryStatus(context.Background(), layout, runner, ExpectedService{Version: "1.0.0"})
 	require.NoError(t, err)
 
 	assert.Equal(t, DeployStatus{State: StateReady, ServiceVersion: "1.0.0"}, status)

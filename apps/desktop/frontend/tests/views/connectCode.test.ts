@@ -1,7 +1,7 @@
 /**
- * 连接码页面的单元测试：提交调用真实连接动作，按连接结果显示失败文案或进入串流页
+ * 连接码页面的单元测试：提交调用真实连接动作，按连接结果显示失败文案或进入串流页，指纹核对面板说明连接码尚未校验，连接中显示等待进度
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -258,6 +258,73 @@ describe("连接码页面提交", () => {
 			credential: "123456",
 			peerFingerprint: "",
 		});
+	});
+});
+
+describe("连接码页面指纹核对文案", () => {
+	const FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
+	it("指纹面板说明连接码尚未校验，核对指纹后才会提交，确认按钮写明提交连接码", async () => {
+		const page = mountPage();
+
+		await submitCode(page, "192.168.1.41", "123456");
+
+		deskStatus.connect.reason = "certificate-unverified";
+		deskStatus.connect.peerCertificateFingerprint = FINGERPRINT;
+		deskStatus.connect.message = "尚未核对对方电脑的证书指纹，凭据没有发送";
+		deskStatus.connect.status = "failed";
+		await flushPromises();
+
+		const panelText = page.find("[data-testid=\"fingerprint-panel\"]").text();
+
+		expect(panelText).toContain("尚未校验连接码");
+		expect(panelText).toContain("核对指纹后才会提交");
+		expect(panelText).not.toContain("123456");
+		expect(page.find("[data-action=\"confirm-fingerprint\"]").text()).toContain("提交连接码");
+		expect(page.find("[data-action=\"confirm-fingerprint\"]").text()).not.toBe("指纹一致，继续连接");
+	});
+
+	it("连接请求进行中显示等待进度，请求返回后清除", async () => {
+		let finishRequest: () => void = () => undefined;
+		fakeSource.connectByCode.mockImplementation(() => new Promise<void>((resolve) => {
+			finishRequest = resolve;
+		}));
+		const page = mountPage();
+
+		await submitCode(page, "192.168.1.41", "123456");
+
+		const progress = page.find("[data-testid=\"connect-progress\"]");
+
+		expect(progress.exists()).toBe(true);
+		expect(progress.text()).toContain("正在连接对方电脑");
+		expect(progress.text()).toContain("约 20 秒后提示");
+
+		await vi.advanceTimersByTimeAsync(7000);
+
+		expect(page.find("[data-testid=\"connect-progress\"]").text()).toContain("已等待 7 秒");
+		expect(page.find("[data-testid=\"connect-progress\"]").text()).not.toContain("123456");
+
+		finishRequest();
+		deskStatus.connect.status = "failed";
+		deskStatus.connect.message = "连接超时";
+		await flushPromises();
+
+		expect(page.find("[data-testid=\"connect-progress\"]").exists()).toBe(false);
+	});
+
+	it("连接请求返回前计时持续推进，返回后不再保留进度文案", async () => {
+		fakeSource.connectByCode.mockImplementation(() => new Promise<void>(() => undefined));
+		const page = mountPage();
+
+		await submitCode(page, "192.168.1.41", "123456");
+		await vi.advanceTimersByTimeAsync(19000);
+
+		expect(page.find("[data-testid=\"connect-progress\"]").text()).toContain("已等待 19 秒");
+
+		deskStatus.connect.status = "success";
+		await flushPromises();
+
+		expect(page.find("[data-testid=\"connect-progress\"]").exists()).toBe(false);
 	});
 });
 

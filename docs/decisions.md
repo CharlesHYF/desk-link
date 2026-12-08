@@ -236,3 +236,7 @@
 **代价**：配置文件落在 Program Files 下，普通用户不可写（写入由未指定账户、默认 LocalSystem 的 desk-link 服务完成），卸载随安装目录一起删除；conf 与状态文件分处两个目录，`Layout.ConfigFile()` 不再等于 `ConfigDir()/sunshine.conf`；`daemon.Options` 与 `sunshine.Options` 因此各多一个可选的配置文件字段。
 **影响**：决策 29 中"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。
 **放弃的方案**：用 `sc config` 或 `sunshine.exe` 命令行参数转交 conf，sunshinesvc 不转交；改 Sunshine 分支让它读环境变量，要长期维护分支补丁；让 desk-link 把 conf 写到 `ProgramData` 再复制到 sunshine 目录，两份文件会不一致。
+## 连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）
+**选择**：连接码页的指纹面板明确写出尚未校验连接码、核对指纹后才会提交，确认按钮写"指纹一致，提交连接码"，连接中显示已等待秒数与约 20 秒后提示的进度文案；Wails 环境的界面快照改为空快照合并真实字段，最近连接与串流统计没有真实来源时显示空状态与"暂无数据"。
+**理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
+**代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。

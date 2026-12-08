@@ -228,3 +228,19 @@
 - 查证结论不在此重复：Windows 压缩包结构与 `sunshinesvc.exe` 参数转交见上文"调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）"，macOS `Sunshine.app` 可执行文件名见"调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）"，服务模式的 launchd 与 SCM 行为见"调查记录：Sunshine 服务模式（T1 core/sunshine）"。
 - 未确认：以上两个版本的实际下载包未在本任务内取得，T2 与 T4 记录的环境都拒绝了网络请求；版本号来自任务约定，不是本次下载核对的结果。确认方法：在可联网机器上下载两个文件，核对 `Sunshine-macOS-arm64.dmg` 内 `Sunshine.app` 的 `CFBundleShortVersionString` 与压缩包文件名，把输出补写到本节。
 - 服务模型取舍见 `docs/decisions.md` 第 29 条。
+
+## 调查记录：Sunshine --creds 工作目录与 assets 查找方式（devtest-fixes T1，2026-12-08）
+- 现象：`sunshine <conf> --creds <用户名> <密码>` 在 `file_apps` 不存在时输出 `Failed to apply config` 但退出码为 0，`credentials_file` 没有生成，之后子进程模式启动时替身与真实 Sunshine 都读不到凭据。
+- 依据：分支 `/Library/CodeProject/desk-link-sunshine` 的 `src/config.cpp:1860-1868` 在 `file_apps` 不存在时执行 `fs::copy_file(SUNSHINE_ASSETS_DIR "/apps.json", stream.file_apps)`，复制失败抛出文件系统异常，由上层打印 `Failed to apply config`。`SUNSHINE_ASSETS_DIR` 是编译期字符串，经 `cmake/compile_definitions/common.cmake:202-205` 写入编译定义，没有定义时默认 `assets`（`common.cmake:53-54`），因此按进程工作目录解析。
+- macOS .app 构建：`cmake/compile_definitions/macos.cmake:8-10` 把 `SUNSHINE_ASSETS_DIR_DEF` 设为 `../Resources/assets`，相对 `Sunshine.app/Contents/MacOS`（可执行文件目录）解析为 `Contents/Resources/assets`，所以工作目录取可执行文件目录即可，不需要改成 `Contents/Resources`。Homebrew 构建（`macos.cmake:5-6`）用安装前缀绝对路径，不受工作目录影响。
+- Windows：`cmake/compile_definitions/windows.cmake` 没有覆盖该变量，`unix.cmake:8-9` 的前缀拼接只对非 Apple 的 unix 生效，保持默认 `assets`；`cmake/packaging/windows.cmake:46-48` 把 assets 安装到 `sunshine.exe` 同级的 `assets` 目录，工作目录取可执行文件目录即可。
+- 主进程同样受影响：`src/confighttp.h:26` 的 `WEB_DIR`、`src/process.h:30` 的默认应用图片、`src/process.cpp:612,623` 的应用图片、`src/platform/windows/display_vram.cpp:39` 的着色器目录都按同一相对路径读取，所以 `spawn` 的工作目录一并改为可执行文件目录；conf 中的路径（`credentials_file`、`file_apps`、`log_path`、证书）均为绝对路径，不依赖工作目录。
+- 未验证：上游发布包（LizardByte v2026.914.233613 的 `Sunshine.app` 与 Windows lite 压缩包）的编译定义没有读取，上述结论来自本仓库依赖的分支源码；确认方法：真机在 `Contents/MacOS` 之外的目录执行 `Sunshine.app/Contents/MacOS/sunshine <conf> --creds u p`，确认 `credentials_file` 生成。
+
+## 调查记录：文件日志与 core.log 中 MallocStackLogging 提示（devtest-fixes T4，2026-12-08）
+- 日志现状：`apps/host-service/cmd/desk-link/main.go` 与 `apps/desktop/cmd/desklink/main.go` 原先只写 stderr。Windows 服务没有 stderr 去处，`C:\ProgramData\DeskLink\logs` 为空；macOS 由 plist 的 `StandardErrorPath` 写入 `core.log`，没有轮转。现改为 run 模式写 `desk-link.log`、桌面应用写 `desklink.log`，均 5 MiB 轮转保留 3 个备份，设计见 `docs/modules/core/logging.md`。
+- MallocStackLogging 来源核查：在仓库内搜索 `MallocStackLogging`、`MALLOC_STACK` 与 `EnvironmentVariables` 均无命中；`BuildCorePlist` 与 `BuildSunshinePlist`（`packages/core/macdeploy/plist.go`）只写 Label、ProgramArguments、RunAtLoad、KeepAlive、WorkingDirectory、StandardOutPath、StandardErrorPath，没有 `EnvironmentVariables` 键。结论：来源不是 plist，不修改 `plist.go`，`plist_test` 增加断言防止今后写入该环境。
+- 环境继承路径：launchd 起 LaunchDaemon 时只带 plist 声明的环境与系统默认环境，所以该提示更可能来自 launchd 域内的环境（例如曾执行 `sudo launchctl setenv MallocStackLogging 1`），或来自在 Xcode、带 `MallocStackLogging` 的终端里手动启动的进程。desk-link 启动 Sunshine 子进程时 `packages/core/sunshine/manager.go:505` 用 `os.Environ()` 继承自身环境，`ExecRunner` 执行 `launchctl`、`plutil` 等命令同样继承，因此环境里有该变量时每个子进程退出时都会向 stderr 打印提示。
+- 未确认：本机没有已部署的 `com.desklink.core`（`launchctl print system/com.desklink.core` 返回 Could not find service），`/Library/Logs/DeskLink/core.log` 不存在，`launchctl getenv MallocStackLogging` 为空，所以没有取得提示的原始输出与真实来源。确认方法：在出现提示的机器上执行 `sudo launchctl print system | grep -i malloc`、`launchctl getenv MallocStackLogging`、`ps eww -p $(pgrep -x com.desklink.core) | tr ' ' '\n' | grep -i malloc`。若变量来自 launchd 域，用 `sudo launchctl unsetenv MallocStackLogging` 清除；若来自启动方式，改用不带该变量的终端启动。
+- 日志内容检查：服务与桌面现有 `logger` 调用的字段只含错误、路径、端口、会话 ID、主机名，没有连接码、固定密码、Sunshine 密码与令牌。
+- tsnet 日志已被接管：`packages/core/tailnet/tsnet_backend.go:54` 设置了 `UserLogf: newUserLogf(config.Logger)`，`:60-72` 丢弃含 `://` 的行，一次性登录链接不会写入日志文件；tsnet v1.102.4 的 `Logf` 为 nil 时 `tsLogf` 直接返回（`tsnet.go:829-831`），不走标准库 `log`。该包无需为本任务再改。

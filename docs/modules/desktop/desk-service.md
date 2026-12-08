@@ -236,3 +236,17 @@ connector.Connect(deviceId, deviceName, WithQuality)
 
 ## 前端对接
 真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。数据流总图见 `docs/diagrams/desktop-wiring.drawio`。
+
+## 前端快照字段来源
+`apps/desktop/frontend/src/services/index.ts` 的 `loadDeskSnapshot` 在 Wails 环境内先构造空快照，再合并 `loadRealSnapshot` 的真实字段，不再展开模拟快照；浏览器预览（非 Wails）直接返回 `mockDeskDataSource.loadSnapshot()`。
+
+| 字段 | Wails 环境取值 |
+| --- | --- |
+| account、localMachine.name、os、tailnetIp、devices | 真实：`GetLocalStatus` 与 `ListPeerLinks` |
+| localMachine.lanIp、certificateFingerprint | 空字符串，随后由连接码状态读取写入 |
+| localMachine.connectCode、hasFixedPassword | 空字符串与 false，随后由连接码状态读取写入 |
+| connectionRecords、transfers、incomingFileNames、componentVersions、releaseNotes、installTasks、uninstallTasks | 空数组 |
+| controller | displayText 为空、1080p、60 Hz、无 HDR、decoderCodecs 为空 |
+| streamStats | null，后台暂无串流统计 |
+
+读取真实字段失败时账号、本机与设备保持空值，其余字段取值不变。用例见 `test_cases/desktop/regression/real_env_no_mock_data_test_cases.md`。

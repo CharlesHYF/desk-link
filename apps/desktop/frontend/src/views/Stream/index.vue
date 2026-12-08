@@ -84,21 +84,33 @@
 
 					<div
 						class="stream__stats desk-mono"
+						data-testid="stream-stats"
 					>
-						<span>
-							{{ latencyMs }} ms
-						</span>
+						<template
+							v-if="streamStats"
+						>
+							<span>
+								{{ streamStats.latencyMs }} ms
+							</span>
 
-						<span>
-							{{ bitrateNow.toFixed(1) }} Mbps
-						</span>
+							<span>
+								{{ streamStats.bitrateMbps.toFixed(1) }} Mbps
+							</span>
 
-						<ChSparkline
-							:data="bitrateHistory"
-							:width="64"
-							:height="20"
-							area
-						/>
+							<ChSparkline
+								:data="streamStats.bitrateHistory"
+								:width="64"
+								:height="20"
+								area
+							/>
+						</template>
+
+						<span
+							v-else
+							class="desk-faint"
+						>
+							暂无数据
+						</span>
 
 						<Transition
 							name="desk-swap"
@@ -410,12 +422,6 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 	},
 };
 
-const STATS_TICK_MS = 1000;
-
-const HISTORY_LENGTH = 20;
-
-const FALLBACK_BITRATE_MBPS = 20;
-
 const PRIMARY_REMOTE_MONITOR_ID = "m1";
 
 const route = useRoute();
@@ -430,17 +436,9 @@ const isSwitchingMonitor = ref(false);
 
 const openPanel = ref<PanelKey | null>(null);
 
-const bitrateHistory = ref<number[]>([]);
-
-const bitrateNow = ref(0);
-
-const jitterMs = ref(0);
-
 const isClipFlash = ref(false);
 
 const isEndingByUser = ref(false);
-
-let statsTimer: ReturnType<typeof setInterval> | null = null;
 
 let clipTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -462,7 +460,7 @@ const device = computed<DeskDevice | null>(() => {
 	return null;
 });
 
-const latencyMs = computed(() => (prototypeState.streamLinkMode === "direct" ? 6 : 46) + jitterMs.value);
+const streamStats = computed(() => deskData.streamStats ?? null);
 
 const deviceQuality = computed(() => getDeviceQuality(device.value?.id ?? ""));
 
@@ -599,11 +597,6 @@ onMounted(() => {
 	releaseQualityDevice = acquireQualityDevice(device.value.id);
 	void loadQualityOptions(device.value.id);
 
-	for (let index = 0; index < HISTORY_LENGTH; index++) {
-		bitrateHistory.value.push(nextBitrate());
-	}
-
-	statsTimer = setInterval(tickStats, STATS_TICK_MS);
 	clipTimer = setInterval(flashClipboard, 5000);
 });
 
@@ -616,35 +609,10 @@ onUnmounted(() => {
 		releaseQualityDevice();
 	}
 
-	if (statsTimer) {
-		clearInterval(statsTimer);
-	}
-
 	if (clipTimer) {
 		clearInterval(clipTimer);
 	}
 });
-
-/**
- * 生成一个围绕目标码率波动的模拟值
- */
-function nextBitrate(): number {
-	const target = deviceQuality.value.options?.selection.bitrateMbps ?? FALLBACK_BITRATE_MBPS;
-
-	return Math.max(1, target * (0.85 + Math.random() * 0.3));
-}
-
-/**
- * 每秒刷新延迟与码率统计
- */
-function tickStats(): void {
-	const value = nextBitrate();
-	bitrateNow.value = value;
-	jitterMs.value = Math.round(Math.random() * 4);
-	const history = bitrateHistory.value.slice(1);
-	history.push(value);
-	bitrateHistory.value = history;
-}
 
 /**
  * 模拟剪贴板同步时图标闪烁

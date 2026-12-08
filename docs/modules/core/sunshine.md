@@ -168,6 +168,7 @@ Start(ctx)
   |     +-- 超过 StartTimeout 或 ctx 取消 ------------> 结束进程，ErrStartTimeout
 ```
 
+- 工作目录与凭据核验：`--creds` 与正式启动的子进程工作目录都是 `filepath.Dir(Options.BinaryPath)`，Sunshine 按相对路径 `SUNSHINE_ASSETS_DIR` 查找 `assets`（macOS .app 为 `../Resources/assets`，Windows 为 `assets`），依据见 `docs/notes.md`。Sunshine 在 `Failed to apply config` 时退出码仍为 0，所以 `--creds` 执行后 Manager 还要核验 `credentials_file` 存在且非空，否则返回 `ErrCredentialsFailed: 凭据文件未生成: <脱敏输出>`；输出里的密码替换为 `***`。
 - 启动命令的参数顺序固定为配置文件路径在前，`--creds <用户名> <密码>` 在后：Sunshine 遇到第一个 `--` 参数后把其余参数作为命令参数，配置文件必须先出现才能让 `--creds` 写入我们自己的凭据文件。
 - `Stop`：Windows 直接结束进程；其他系统先发 SIGTERM，超过 StopTimeout 再强制结束。没有运行时返回 `ErrNotRunning`。
 - `CheckHealth`：进程已退出返回 `ErrProcessExited`；`/serverinfo` 不通或状态码不是 200 返回 `ErrUnhealthy`。
@@ -179,7 +180,7 @@ Start(ctx)
 | `ErrBinaryInvalid` | 二进制路径为空、非绝对路径、不存在或是目录 | 构造 Manager 时返回 |
 | `ErrAlreadyRunning` | 重复启动 | 调用方先 Stop |
 | `ports.ErrNoFreePortSet` | 上次与全部候选端口组都不空闲 | 设置页提示"找不到可用端口"，本机不可被控 |
-| `ErrCredentialsFailed` | `--creds` 命令失败，错误信息包含命令输出（不含密码） | 返回错误，不启动 |
+| `ErrCredentialsFailed` | `--creds` 命令失败，或退出码为 0 但凭据文件未生成或为空，错误信息包含命令输出（不含密码） | 返回错误，不启动 |
 | `ErrProcessExited` | 启动期间或健康检查时进程已退出 | 调用方记录日志并决定是否重启 |
 | `ErrStartTimeout` | 超时内健康检查未通过 | 已结束子进程后返回 |
 | `ErrNotRunning` | 未启动时 Stop | 调用方忽略或记录 |

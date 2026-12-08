@@ -134,6 +134,8 @@ cleanup.Run (非残留模式)
 
 macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指向用户目录。
 
+日志位置：run 模式（无参数或 `run`）经 `logging.OpenLogger` 把日志只写入轮转文件 `desk-link.log`，目录由 `daemon.GetLogDir` 解析：Windows 为 `C:\ProgramData\DeskLink\logs`，macOS 为 `/Library/Logs/DeskLink`（与 plist 中 core.log 同目录），设置 `DESKLINK_DATA_DIR` 时为其下 `logs`。单文件 5 MiB、保留 3 个备份；打开失败时降级为只写 stderr 并记录警告。`version`、`install` 等子命令只写 stderr。详见 `docs/modules/core/logging.md`。
+
 `Options` 中对应的字段是 `SunshineBinaryPath`、`SunshineServiceControl`、`SunshineConfigDir`、`SunshineConfigFile`、`ConnectionStatePath`；另有 `NewSunshine` 与 `StartHostForwarding` 两个注入点，为 nil 时分别创建真实的 Sunshine 子进程管理器与调用 `ports.StartHostForwarding`，测试用假实现替换。
 
 ### 接口信息

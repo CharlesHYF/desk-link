@@ -118,7 +118,9 @@ JSON 字段为小驼峰。
       v
 +----------------------------+
 | macdeploy.QueryStatus      |
-| expectedVersion=version.Get|
+| Version=version.Get        |
+| HelperSourcePath=应用内    |
+| desk-link(存在时)          |
 +----------------------------+
       |
       v
@@ -126,6 +128,7 @@ JSON 字段为小驼峰。
 ```
 
 - 不在 `.app` 内运行（开发时直接运行二进制）时跳过应用包位置检查，直接查询服务状态。
+- 在 `.app` 内运行时用 `resolveHelperPath` 得到服务程序来源（`DESKLINK_HELPER_BINARY` 优先，否则 `Contents/Resources/desk-link`）传给 `ExpectedService.HelperSourcePath`，版本号相同而内容不同时返回 `outdated`；来源文件不存在时传空路径，不比较内容；不在 `.app` 内时不比较内容。
 - 状态与 message 对应：not-deployed"后台服务尚未部署"、outdated"后台服务需要更新"、stopped"后台服务已部署但没有运行"、ready"后台服务运行正常"、bundle-not-installed"请先把 DeskLink 拖进'应用程序'再打开"。
 
 ### 异常与错误码

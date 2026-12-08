@@ -152,12 +152,13 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 
 ## 查询部署状态
 ### 功能描述
-`QueryStatus(ctx, layout, runner, expectedVersion)` 判断后台服务的部署状态，供启动时的部署页决定显示什么。
+`QueryStatus(ctx, layout, runner, expected)` 判断后台服务的部署状态，供启动时的部署页决定显示什么。版本号相同时还会对比服务程序内容，开发构建的版本号恒为 `0.0.0-dev`，只比版本号会让新构建沿用旧服务。
 
 ### 接口信息
 | 项 | 值 |
 | --- | --- |
-| 函数 | `func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expectedVersion string) (DeployStatus, error)` |
+| 函数 | `func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expected ExpectedService) (DeployStatus, error)` |
+| 入参 | `ExpectedService{Version, HelperSourcePath}`：Version 为应用版本号；HelperSourcePath 为应用内服务程序路径（`.app/Contents/Resources/desk-link`），为空时跳过内容比较 |
 | 返回 | `DeployStatus{State, ServiceVersion, HasResidue}` |
 
 ### 状态
@@ -165,11 +166,13 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 | --- | --- |
 | `unsupported` | 当前系统不是 darwin |
 | `not-deployed` | HelperBinary 或任一必需 plist 缺失；此时 DataDir 或 LogDir 存在则 HasResidue 为 true |
-| `outdated` | 执行 `<HelperBinary> version` 失败，或输出首行去空白后与 expectedVersion 不同 |
-| `stopped` | 版本一致，但 `launchctl print system/<label>` 对任一必需 label 非零退出 |
+| `outdated` | 执行 `<HelperBinary> version` 失败；输出首行去空白后与 expected.Version 不同；版本一致但已部署服务程序与 HelperSourcePath 的 SHA-256 不同（已部署文件读取失败同样视为不同） |
+| `stopped` | 版本与内容一致，但 `launchctl print system/<label>` 对任一必需 label 非零退出 |
 | `ready` | 以上都不满足 |
 
 查询前先用 `ReadInstallRecord` 读取安装记录：读取成功且 `isSunshineSkipped` 为 true 时，必需文件只有 HelperBinary 与 CorePlist，只检查 CoreLabel，不检查 Sunshine plist 与 `system/com.desklink.sunshine`。记录缺失（`ErrRecordMissing`）、读取或解析失败、`isSunshineSkipped` 为 false 时，仍严格要求两个 plist 与两个 label；读取记录失败不会让 `QueryStatus` 返回 error。
+
+内容比较流式读取两个文件计算 SHA-256；读取 HelperSourcePath 失败返回 error，读取已部署文件失败按 `outdated` 处理，`outdated` 结果仍带上 ServiceVersion。
 
 ### 业务流程
 ```ascii
@@ -188,6 +191,11 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 +----------------+              +----------+
      | 一致
      v
++----------------+  不同  +----------+
+| 服务程序 SHA256| -----> | outdated |
++----------------+        +----------+
+     | 相同或不比较
+     v
 +----------------+  非零  +---------+
 | launchctl 两个 | -----> | stopped |
 +----------------+        +---------+
@@ -203,6 +211,8 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 | 情况 | 处理方式 |
 | --- | --- |
 | 执行 helper 失败 | 返回 `outdated` 状态，不返回 error |
+| 读取 HelperSourcePath 失败 | 返回 error |
+| 读取已部署服务程序失败 | 返回 `outdated` 状态，不返回 error |
 | 检查文件时遇到不存在以外的错误（如权限不足） | 返回 error |
 
 ## 命令执行

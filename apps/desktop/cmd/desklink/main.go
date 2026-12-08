@@ -5,8 +5,11 @@
 package main
 
 import (
+	"errors"
+	"io"
 	"log/slog"
 	"os"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -16,6 +19,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
+	"github.com/CharlesHYF/desk-link/packages/core/logging"
 )
 
 // appBridge 在 Wails 应用创建后，为 DeskService 与更新服务提供事件推送、浏览器打开与退出能力。
@@ -38,8 +42,32 @@ func (bridge *appBridge) Quit() {
 	bridge.application.Quit()
 }
 
+// desktopLogFileName 是桌面应用在用户日志目录下的日志文件名。
+const desktopLogFileName = "desklink.log"
+
+// initLogger 创建同时写用户日志目录轮转文件与 stderr 的日志器，目录解析或文件打开失败时降级为只写 stderr。
+func initLogger() (*slog.Logger, io.Closer) {
+	homeDir, homeErr := os.UserHomeDir()
+	logDir, err := logging.DesktopLogDir(runtime.GOOS, homeDir, os.Getenv("LOCALAPPDATA"))
+
+	if err != nil {
+		logger := logging.NewLogger(nil, false)
+		logger.Warn("解析日志目录失败，降级为只写 stderr", "error", errors.Join(homeErr, err))
+
+		return logger, io.NopCloser(nil)
+	}
+
+	return logging.OpenLogger(logDir, desktopLogFileName, true)
+}
+
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	logger, logCloser := initLogger()
+	defer func() {
+		_ = logCloser.Close()
+	}()
+
+	slog.SetDefault(logger)
+
 	assets, err := desktop.FrontendAssets()
 
 	if err != nil {
