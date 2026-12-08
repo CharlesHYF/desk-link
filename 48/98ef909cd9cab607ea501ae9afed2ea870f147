@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P2-1",
+ "verified_sha": "4898ef909cd9cab607ea501ae9afed2ea870f147",
+ "base_sha": "cc672232c1ba98495ff858f53de174d6fdab8826",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:e48119a7-ffe4-41c5-80a2-2250ca646056",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:P2-1:4898ef909cd9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "6274f7fd2ee121e1bdc465c3f3b136e2eab4d571c953607ff545ec4ea834cb5d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-282037134/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff cc672232c1ba98495ff858f53de174d6fdab8826..4898ef909cd9cab607ea501ae9afed2ea870f147",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3c9f38f90df582a8224b22f4d519c9a9c1836fbe69bca3c50e70f07d0ab647ef",
+   "output_tail": " | ST-011 | P0 | 进行中文件显示完整信息 | 一个 running 行：2 MB、50%、512 KB/s、剩余 2 秒 | 挂载面板 | 显示名称、2.0 MB、50%、512.0 KB/s、剩余 2 秒、传输中 | 与预计一致 | Pass | `transferPanel.test.ts` 传输列表 |\n | ST-012 | P0 | 进行中批次的取消按钮 | 进行中批次 t-9 | 点击取消 | 按钮文字为 `取消`，调用 cancelTransfer(`t-9`)；已结束批次不显示取消按钮；取消失败提示 `取消失败：<原因>` | 与预计一致 | Pass | 同上 |\n | ST-013 | P0 | rejected 与失败显示后台文案 | rejected 批次含磁盘不足文案；失败文件含 message | 挂载面板 | 批次状态为 `已拒绝`，显示 `对方磁盘剩余空间不足，已取消发送`，无取消按钮；失败文件显示后台 message 与批次文案 | 与预计一致 | Pass | 同上 |\n-| ST-014 | P1 | 超过显示上限 | 一批 60 个文件 | 挂载面板 | 只显示前 50 个文件，显示 `另有 10 个文件未显示` | 与预计一致 | Pass | 同上 |\n+| ST-014 | P1 | 超过显示上限 | 一批 60 个文件，状态均为排队中 | 挂载面板 | 只显示 50 个文件，显示 `另有 10 个文件未显示`；超过上限时按进行中、失败或取消、排队、已完成的优先级挑选并按批内原始顺序显示，见 `test_cases/desktop/regression/transfer_panel_visible_running_row_test_cases.md` | 与预计一致 | Pass | 同上 |\n | ST-015 | P0 | 中继提示 | streamLinkMode 为 relay 或 direct | 挂载面板 | relay 显示 `当前为中继连接，传输速度可能较慢`，direct 不显示 | 与预计一致 | Pass | `transferPanel.test.ts` 中继提示 |\n | ST-016 | P0 | 设置页同步开关 | 假数据源 | 点击开关；setClipboardSyncEnabled 拒绝；当前系统不支持 | 成功时调用数据源、prototypeState 与 deskClipboard 同为关闭并提示已关闭；失败回滚并提示 `设置失败：<原因>`；不支持时开关禁用并显示说明 | 与预计一致 | Pass | `clipboardSection.test.ts` 同步开关 |\n | ST-017 | P0 | 描述与图片行 | 设置页挂载 | 读取文本 | 描述为 `串流时双向同步复制的文字与 PNG 图片`，没有 `同时同步图片` 与 `20 MB` | 与预计一致 | Pass | 同上 |"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git show cc672232c1ba98495ff858f53de174d6fdab8826:apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue > apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue && (cd apps/desktop/frontend && npx vitest run tests/views/transferPanel.test.ts 2>&1 | grep -E \"✓|×|FAIL|Tests |AssertionError\" | head -40); git checkout -- apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue; git status --short",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "49feb02261c184893c4076693ed7cbb1456f2b91800e6f44f89faaa217ad7fb4",
+   "output_tail": "   ✓ 中继提示 > 中继连接时显示传输速度可能较慢 2ms\n   ✓ 中继提示 > 直连时不显示中继提示 2ms\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n FAIL  tests/views/transferPanel.test.ts > 传输列表 > 一批 100 个文件中第 60 个进行中时仍显示该行的速度与剩余时间\nAssertionError: expected '文件传输拖到这里发送到对方的 下载/DeskLink 文件夹发送文件发送文…' to contain 'file-60.txt'\n FAIL  tests/views/transferPanel.test.ts > 传输列表 > 超过显示上限时失败文件的 message 仍可见，且可见行按批内原始顺序渲染\nAssertionError: expected '文件传输拖到这里发送到对方的 下载/DeskLink 文件夹发送文件发送文…' to contain '对方磁盘写入失败'\n      Tests  2 failed | 17 passed (19)"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config ../../../verify_probe/probe.vitest.config.ts transferPanelPriority",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/transferPanel.test.ts",
+   "line": 376,
+   "description": "新增测试未覆盖 cancelled 行在超过上限时的优先显示，也未覆盖 queued 优先于 done 的挑选顺序；实现正确但这两条优先级规则没有仓库内测试保护，回归时无法发现。",
+   "evidence": "verify_probe/transferPanelPriority.probe.test.ts 的 'mixed: done 1-80, cancelled 81, failed 90, running 95, queued 96-200' 探测通过，输出可见行为 [81,90,95,96..142]，但 tests/ 中无对应用例"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/transferPanel.test.ts",
+   "line": 326,
+   "description": "100 行用例只断言 file-60 及其文案存在，未断言可见行顺序；顺序断言只在 60 行 failed 用例中，且该用例除第 55 行外其余均为 done，排序缺失时也只会把 55 移到首位，覆盖面偏窄。",
+   "evidence": "阅读 diff：第一个新增用例无顺序断言；第二个用例用 toEqual(sorted) 校验顺序"
+  }
+ ],
+ "created_at": "2026-12-08T15:50:10Z"
+}
