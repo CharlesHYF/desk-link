@@ -247,7 +247,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 串流页剪贴板图标 | 删除 5 秒一次的模拟闪烁；收到 `desk:clipboard-synced` 闪烁 900 毫秒；收到 `desk:clipboard-skipped` 提示 `剪贴板内容过大，未同步`；提示文案保持 `剪贴板同步中` 与 `剪贴板同步已关闭`；图标旁有同步开关（`data-testid="stream-clipboard-switch"`，`aria-label` 为 `剪贴板同步`），切换调用 `setClipboardSyncEnabled`，与设置页共用 `prototypeState.isClipboardSync`，成功 `toast.success('已开启剪贴板同步')` 或 `toast.info('已关闭剪贴板同步')`，失败回滚并 `toast.error('设置失败：<原因>')`，当前系统不支持时开关禁用 |
 | 文件传输面板拖放区 | 带 `data-file-drop-target` 属性，提示 `拖到这里发送到对方的 下载/DeskLink 文件夹`；浏览器上传与"模拟收到文件"已删除 |
 | 发送文件、发送文件夹 | 调用 `pickFilesToSend(false|true)`，用户取消（空数组）不发送，否则 `sendFiles(当前设备, 路径)`；失败 `toast.error('发送失败：<原因>')`；已有批次进行中或选择对话框打开时两个按钮禁用 |
-| 传输列表 | 按批次分组，批次头显示状态、文件数与"取消"按钮（仅进行中，调用 `cancelTransfer`，失败 `toast.error('取消失败：<原因>')`）；文件行显示名称、大小、百分比、进度条与状态，进行中再显示速度与剩余时间，失败与取消显示后台 message；批次有 message（含 `rejected`）时显示在批次头下；一批最多显示前 50 个文件，其余显示"另有 N 个文件未显示" |
+| 传输列表 | 按批次分组，批次头显示状态、文件数与"取消"按钮（仅进行中，调用 `cancelTransfer`，失败 `toast.error('取消失败：<原因>')`）；文件行显示名称、大小、百分比、进度条与状态，进行中再显示速度与剩余时间，失败与取消显示后台 message；批次有 message（含 `rejected`）时显示在批次头下；一批最多显示 50 个文件，超过时按进行中、失败或取消、排队、已完成的优先级挑选并按批内原始顺序渲染，其余显示"另有 N 个文件未显示"（详见 `file-transfer.md` 前端显示上限） |
 | 中继提示 | `prototypeState.streamLinkMode` 为 `relay` 时显示 `当前为中继连接，传输速度可能较慢` |
 | 设置页剪贴板与文件 | 开关描述 `串流时双向同步复制的文字与 PNG 图片`，切换调用 `setClipboardSyncEnabled`，成功 `toast.success` 或 `toast.info`，失败回滚并 `toast.error`；当前系统不支持时开关禁用；"同时同步图片"行已删除（PRD 没有该开关，图片上限 16 MB）；"收到的文件保存到"显示 `getReceiveDirectory`，未设置显示 `尚未设置`，"更改"调用 `pickReceiveDirectory` 后重新读取并刷新，读取失败时显示选择结果；`收到文件后打开所在文件夹` 保持原型状态 |
 

@@ -322,6 +322,142 @@ describe("传输列表", () => {
 		expect(page.findAll("[data-testid=\"transfer-item\"]").length).toBe(50);
 		expect(page.text()).toContain("另有 10 个文件未显示");
 	});
+
+	it("一批 100 个文件中第 60 个进行中时仍显示该行的速度与剩余时间", () => {
+		const rows: TransferItem[] = [];
+
+		for (let index = 1; index <= 100; index++) {
+			if (index < 60) {
+				rows.push(buildRow({
+					fileId: `f${index}`,
+					name: `file-${index}.txt`,
+					percent: 100,
+					status: "done",
+				}));
+
+				continue;
+			}
+
+			if (index === 60) {
+				rows.push(buildRow({
+					fileId: `f${index}`,
+					name: `file-${index}.txt`,
+					percent: 40,
+					bytesPerSecond: 1000,
+					remainingSeconds: 5,
+					status: "running",
+				}));
+
+				continue;
+			}
+
+			rows.push(buildRow({
+				fileId: `f${index}`,
+				name: `file-${index}.txt`,
+			}));
+		}
+
+		deskTransferBatches.push(buildBatch({
+			fileCount: 100,
+		}));
+		deskData.transfers = rows;
+		const page = mountPanel();
+		const text = page.text();
+
+		expect(text).toContain("file-60.txt");
+		expect(text).toContain("40%");
+		expect(text).toContain("1000 B/s");
+		expect(text).toContain("剩余 5 秒");
+		expect(page.findAll("[data-testid=\"transfer-item\"]").length).toBe(50);
+		expect(text).toContain("另有 50 个文件未显示");
+	});
+
+	it("超过显示上限时失败文件的 message 仍可见，且可见行按批内原始顺序渲染", () => {
+		const rows: TransferItem[] = [];
+
+		for (let index = 1; index <= 60; index++) {
+			if (index === 55) {
+				rows.push(buildRow({
+					fileId: `f${index}`,
+					name: `file-${index}.txt`,
+					status: "failed",
+					message: "对方磁盘写入失败",
+				}));
+
+				continue;
+			}
+
+			rows.push(buildRow({
+				fileId: `f${index}`,
+				name: `file-${index}.txt`,
+				percent: 100,
+				status: "done",
+			}));
+		}
+
+		deskTransferBatches.push(buildBatch({
+			status: "failed",
+			fileCount: 60,
+		}));
+		deskData.transfers = rows;
+		const page = mountPanel();
+		const names = page.findAll(".transfer__name");
+		const visibleIndexes: number[] = [];
+
+		for (const nameElement of names) {
+			const matched = /file-(\d+)\.txt/.exec(nameElement.text());
+
+			if (matched !== null) {
+				visibleIndexes.push(Number(matched[1]));
+			}
+		}
+
+		expect(page.text()).toContain("对方磁盘写入失败");
+		expect(visibleIndexes.length).toBe(50);
+		expect(visibleIndexes).toContain(55);
+		expect(visibleIndexes).toEqual([...visibleIndexes].sort((first, second) => first - second));
+		expect(page.text()).toContain("另有 10 个文件未显示");
+	});
+
+	it("文件数不超过上限时全部按原顺序显示且不提示剩余数量", () => {
+		const rows: TransferItem[] = [];
+		const statuses: TransferItem["status"][] = [
+			"done",
+			"running",
+			"queued",
+			"failed",
+			"cancelled",
+		];
+
+		for (let index = 1; index <= 5; index++) {
+			rows.push(buildRow({
+				fileId: `f${index}`,
+				name: `file-${index}.txt`,
+				status: statuses[index - 1],
+			}));
+		}
+
+		deskTransferBatches.push(buildBatch({
+			fileCount: 5,
+		}));
+		deskData.transfers = rows;
+		const page = mountPanel();
+		const names = page.findAll(".transfer__name");
+		const visibleNames: string[] = [];
+
+		for (const nameElement of names) {
+			visibleNames.push(nameElement.text());
+		}
+
+		expect(visibleNames).toEqual([
+			"file-1.txt",
+			"file-2.txt",
+			"file-3.txt",
+			"file-4.txt",
+			"file-5.txt",
+		]);
+		expect(page.text()).not.toContain("个文件未显示");
+	});
 });
 
 describe("中继提示", () => {

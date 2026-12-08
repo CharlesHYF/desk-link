@@ -273,6 +273,63 @@ const hasRunningBatch = computed(() => {
 
 const isSendDisabled = computed(() => isPicking.value || hasRunningBatch.value);
 
+/**
+ * 按进行中、失败或取消、排队、已完成的优先级挑选不超过显示上限的文件行，并按批内原始顺序输出
+ * @param rows 同一批次的全部文件行
+ */
+function selectVisibleRows(rows: TransferItem[]): TransferItem[] {
+	if (rows.length <= TRANSFER_VISIBLE_FILE_LIMIT) {
+		return rows;
+	}
+
+	const runningIndexes: number[] = [];
+	const abnormalIndexes: number[] = [];
+	const queuedIndexes: number[] = [];
+	const doneIndexes: number[] = [];
+
+	for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+		const status = rows[rowIndex].status;
+
+		if (status === "running") {
+			runningIndexes.push(rowIndex);
+		} else if (status === "failed" || status === "cancelled") {
+			abnormalIndexes.push(rowIndex);
+		} else if (status === "queued") {
+			queuedIndexes.push(rowIndex);
+		} else {
+			doneIndexes.push(rowIndex);
+		}
+	}
+
+	const selectedIndexes: number[] = [];
+	const priorityGroups = [
+		runningIndexes,
+		abnormalIndexes,
+		queuedIndexes,
+		doneIndexes,
+	];
+
+	for (const groupIndexes of priorityGroups) {
+		for (const rowIndex of groupIndexes) {
+			if (selectedIndexes.length >= TRANSFER_VISIBLE_FILE_LIMIT) {
+				break;
+			}
+
+			selectedIndexes.push(rowIndex);
+		}
+	}
+
+	selectedIndexes.sort((first, second) => first - second);
+
+	const visibleRows: TransferItem[] = [];
+
+	for (const rowIndex of selectedIndexes) {
+		visibleRows.push(rows[rowIndex]);
+	}
+
+	return visibleRows;
+}
+
 const batchGroups = computed<TransferGroup[]>(() => {
 	const rowsByTransferId = new Map<string, TransferItem[]>();
 
@@ -290,11 +347,12 @@ const batchGroups = computed<TransferGroup[]>(() => {
 
 	for (const batch of deskTransferBatches) {
 		const rows = rowsByTransferId.get(batch.transferId) ?? [];
+		const visibleRows = selectVisibleRows(rows);
 
 		groups.push({
 			batch,
-			rows: rows.slice(0, TRANSFER_VISIBLE_FILE_LIMIT),
-			hiddenCount: Math.max(0, rows.length - TRANSFER_VISIBLE_FILE_LIMIT),
+			rows: visibleRows,
+			hiddenCount: Math.max(0, rows.length - visibleRows.length),
 		});
 	}
 
