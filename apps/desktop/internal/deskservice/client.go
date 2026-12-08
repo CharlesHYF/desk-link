@@ -1,6 +1,6 @@
 // 读取本地接口发现文件并创建带令牌的客户端，令牌失效或连接被拒绝时重新读取并重试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -14,6 +14,8 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/clipboard"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/transfer"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -67,10 +69,20 @@ type LocalClient interface {
 	ListPeerLinks(ctx context.Context, request *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error)
 }
 
-// Clients 是同一份发现信息创建出的两个服务客户端。
+// TransferClient 是 LocalTransferService 客户端，两个流式方法返回接口以便测试替换。
+type TransferClient interface {
+	SyncClipboard(ctx context.Context) (clipboard.LocalStream, error)
+	PrepareFileUpload(ctx context.Context, request *connect.Request[desklinkv1.PrepareFileUploadRequest]) (*connect.Response[desklinkv1.PrepareFileUploadResponse], error)
+	UploadFile(ctx context.Context) transfer.UploadStream
+	GetReceiveDirectory(ctx context.Context, request *connect.Request[desklinkv1.GetReceiveDirectoryRequest]) (*connect.Response[desklinkv1.GetReceiveDirectoryResponse], error)
+	SetReceiveDirectory(ctx context.Context, request *connect.Request[desklinkv1.SetReceiveDirectoryRequest]) (*connect.Response[desklinkv1.SetReceiveDirectoryResponse], error)
+}
+
+// Clients 是同一份发现信息创建出的服务客户端，Transfer 为空时文件传输与剪贴板同步不可用。
 type Clients struct {
 	Local      LocalClient
 	Connection desklinkv1connect.ConnectionServiceClient
+	Transfer   TransferClient
 }
 
 // localAdapter 把生成的 LocalServiceClient 适配为 LocalClient。
@@ -99,6 +111,43 @@ func (adapter localAdapter) WatchActiveSession(ctx context.Context, request *con
 
 	return stream, nil
 }
+
+// transferAdapter 把生成的 LocalTransferServiceClient 适配为 TransferClient。
+type transferAdapter struct {
+	desklinkv1connect.LocalTransferServiceClient
+}
+
+// uploadStreamAdapter 把 connect 的客户端流适配为 transfer.UploadStream。
+type uploadStreamAdapter struct {
+	stream *connect.ClientStreamForClient[desklinkv1.UploadFileRequest, desklinkv1.UploadFileResponse]
+}
+
+// SyncClipboard 创建双向流并作为 clipboard.LocalStream 返回。
+func (adapter transferAdapter) SyncClipboard(ctx context.Context) (clipboard.LocalStream, error) {
+	return adapter.LocalTransferServiceClient.SyncClipboard(ctx), nil
+}
+
+// UploadFile 创建客户端流并作为 transfer.UploadStream 返回。
+func (adapter transferAdapter) UploadFile(ctx context.Context) transfer.UploadStream {
+	return uploadStreamAdapter{stream: adapter.LocalTransferServiceClient.UploadFile(ctx)}
+}
+
+func (adapter uploadStreamAdapter) Send(request *desklinkv1.UploadFileRequest) error {
+	return adapter.stream.Send(request)
+}
+
+func (adapter uploadStreamAdapter) CloseAndReceive() (*desklinkv1.UploadFileResponse, error) {
+	response, err := adapter.stream.CloseAndReceive()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return response.Msg, nil
+}
+
+// transferHTTPClient 是所有本地传输客户端共用的明文 HTTP/2 客户端，双向流需要 HTTP/2。
+var transferHTTPClient = localapi.NewH2CHTTPClient()
 
 // ReadDiscoveryFunc 读取本地接口发现信息。
 type ReadDiscoveryFunc func() (localapi.Discovery, error)
@@ -130,6 +179,7 @@ func newDefaultClients(discovery localapi.Discovery) Clients {
 	return Clients{
 		Local:      localAdapter{LocalServiceClient: localapi.NewClient(nil, discovery)},
 		Connection: localapi.NewConnectionClient(nil, discovery),
+		Transfer:   transferAdapter{LocalTransferServiceClient: localapi.NewTransferClient(transferHTTPClient, discovery)},
 	}
 }
 

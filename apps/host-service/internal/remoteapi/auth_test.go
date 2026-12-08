@@ -1,6 +1,6 @@
 // 鉴权拦截器与访问策略的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package remoteapi
 
@@ -153,4 +153,14 @@ func TestNewHandlerRejectsMissingDependencies(t *testing.T) {
 	_, err := NewHandler(Dependencies{})
 
 	assert.ErrorIs(t, err, ErrInvalidDependencies)
+}
+
+func TestPrepareUploadRequiresSessionToken(t *testing.T) {
+	assert.Equal(t, accessToken, accessPolicies[desklinkv1connect.FileServicePrepareUploadProcedure])
+}
+
+func TestLocalTransferServiceIsNotRegisteredInRemotePolicies(t *testing.T) {
+	_, isRegistered := accessPolicies[desklinkv1connect.LocalTransferServiceSyncClipboardProcedure]
+
+	assert.False(t, isRegistered, "本地传输接口不能经 tailnet 暴露")
 }

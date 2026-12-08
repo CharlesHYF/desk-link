@@ -1,5 +1,5 @@
 /**
- * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转，以及串流统计的显示与无数据时的空状态
+ * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转，串流统计的显示与无数据时的空状态，剪贴板图标闪烁与超限提示，文件传输结束提示
  * 创建日期：2026-12-07
  * 修改日期：2026-12-08
  */
@@ -9,7 +9,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import { ChUI, toast } from "@/components";
 import DeskQualityPicker from "@/components/DeskQualityPicker/index.vue";
-import { deskData, deskStatus, loadDeskData, prototypeState, qualityState } from "@/store";
+import { deskClipboard, deskData, deskStatus, loadDeskData, prototypeState, qualityState } from "@/store";
 import { buildDeskDevice } from "@/utils/deskDevice";
 import { mockQualityDataSource } from "@/services/modules/mock";
 import { DEFAULT_DISPLAY } from "@/utils/streamQuality";
@@ -21,6 +21,8 @@ import type { DeskDevice, QualityOptionsRespVO } from "@/types";
 const fakeSource = vi.hoisted(() => ({
 	handlers: {} as Record<string, (payload: unknown) => void>,
 	getLocalStatus: vi.fn(),
+	getClipboardState: vi.fn(),
+	setClipboardSyncEnabled: vi.fn(),
 	endConnection: vi.fn(),
 	getQualityOptions: vi.fn(),
 	switchDisplay: vi.fn(),
@@ -45,6 +47,14 @@ vi.mock("@/services", async () => {
 			loadSnapshot: mockModule.mockDeskDataSource.loadSnapshot,
 			getLocalStatus: fakeSource.getLocalStatus,
 			endConnection: fakeSource.endConnection,
+			getClipboardState: fakeSource.getClipboardState,
+			setClipboardSyncEnabled: fakeSource.setClipboardSyncEnabled,
+			onClipboardState: subscribe("clipboardState"),
+			onClipboardSynced: subscribe("clipboardSynced"),
+			onClipboardSkipped: subscribe("clipboardSkipped"),
+			onTransferStarted: subscribe("transferStarted"),
+			onTransferProgress: subscribe("transferProgress"),
+			onTransferFinished: subscribe("transferFinished"),
 			onNodeState: subscribe("nodeState"),
 			onServiceStatus: subscribe("serviceStatus"),
 			onConnectProgress: subscribe("connectProgress"),
@@ -151,6 +161,12 @@ async function mountStream(path: string) {
 beforeEach(async () => {
 	fakeSource.getLocalStatus.mockReset().mockRejectedValue(new Error("未提供本机状态"));
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
+	fakeSource.getClipboardState.mockReset().mockResolvedValue({
+		isEnabled: true,
+		isSessionActive: true,
+		isSupported: true,
+	});
+	fakeSource.setClipboardSyncEnabled.mockReset().mockResolvedValue(undefined);
 	fakeSource.getQualityOptions.mockReset().mockRejectedValue(new Error("未提供画质选项"));
 	fakeSource.switchDisplay.mockReset().mockRejectedValue(new Error("未提供显示器切换"));
 	qualityState.devices = {};
@@ -478,6 +494,259 @@ describe("串流页断开", () => {
 
 		expect(infoSpy).toHaveBeenCalledWith("与 Peer 的连接已断开");
 		expect(router.currentRoute.value.path).toBe("/devices");
+	});
+});
+
+describe("串流页剪贴板同步", () => {
+	const CLIPBOARD_ICON_SELECTOR = "[data-testid=\"stream-clipboard-icon\"]";
+
+	const CLIPBOARD_SWITCH_SELECTOR = "[data-testid=\"stream-clipboard-switch\"]";
+
+	const CLIPBOARD_FLASH_WAIT_MS = 900;
+
+	const OLD_SIMULATION_WAIT_MS = 15000;
+
+	it("收到 clipboard-synced 后图标闪烁，约 900 毫秒后恢复", async () => {
+		vi.useFakeTimers();
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-flash");
+
+		fakeSource.handlers.clipboardSynced({
+			direction: "incoming",
+			contentType: "text",
+			sizeBytes: 8,
+		});
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-flash");
+
+		await vi.advanceTimersByTimeAsync(CLIPBOARD_FLASH_WAIT_MS);
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-flash");
+	});
+
+	it("没有同步事件时图标不会自行闪烁，不再有模拟计时", async () => {
+		vi.useFakeTimers();
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await vi.advanceTimersByTimeAsync(OLD_SIMULATION_WAIT_MS);
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-flash");
+	});
+
+	it("收到 clipboard-skipped 后提示剪贴板内容过大，未同步", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		const warningSpy = vi.spyOn(toast, "warning");
+
+		await mountStream("/stream/peer-1");
+
+		fakeSource.handlers.clipboardSkipped({
+			contentType: "image",
+			sizeBytes: 20000000,
+			message: "剪贴板内容过大，未同步",
+		});
+		await flushPromises();
+
+		expect(warningSpy).toHaveBeenCalledTimes(1);
+		expect(warningSpy).toHaveBeenCalledWith("剪贴板内容过大，未同步");
+	});
+
+	it("开关文案随同步状态显示剪贴板同步中或已关闭", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-off");
+
+		fakeSource.handlers.clipboardState({
+			isEnabled: false,
+			isSessionActive: true,
+			isSupported: true,
+		});
+		await flushPromises();
+
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-off");
+	});
+
+	it("工具栏有剪贴板同步开关，初始跟随同步状态为开启", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+		const clipboardSwitch = page.find(CLIPBOARD_SWITCH_SELECTOR);
+
+		expect(clipboardSwitch.exists()).toBe(true);
+		expect(clipboardSwitch.attributes("role")).toBe("switch");
+		expect(clipboardSwitch.attributes("aria-label")).toBe("剪贴板同步");
+		expect(clipboardSwitch.attributes("aria-checked")).toBe("true");
+		expect(clipboardSwitch.attributes("disabled")).toBeUndefined();
+	});
+
+	it("点击开关调用 setClipboardSyncEnabled，关闭后图标置灰并提示，再次点击重新开启", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		const infoSpy = vi.spyOn(toast, "info");
+		const successSpy = vi.spyOn(toast, "success");
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledTimes(1);
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenLastCalledWith(false);
+		expect(prototypeState.isClipboardSync).toBe(false);
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-off");
+		expect(page.find(CLIPBOARD_SWITCH_SELECTOR).attributes("aria-checked")).toBe("false");
+		expect(infoSpy).toHaveBeenCalledWith("已关闭剪贴板同步");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledTimes(2);
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenLastCalledWith(true);
+		expect(prototypeState.isClipboardSync).toBe(true);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-off");
+		expect(successSpy).toHaveBeenCalledWith("已开启剪贴板同步");
+	});
+
+	it("关闭后图标提示文案为剪贴板同步已关闭", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		const iconTooltip = page.find(CLIPBOARD_ICON_SELECTOR).element.closest(".ch-tooltip");
+
+		expect(iconTooltip?.textContent).toContain("剪贴板同步中");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(iconTooltip?.textContent).toContain("剪贴板同步已关闭");
+	});
+
+	it("设置失败时开关回滚为原值并提示原因", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		fakeSource.setClipboardSyncEnabled.mockRejectedValue(new Error("当前系统不支持剪贴板同步"));
+		const errorSpy = vi.spyOn(toast, "error");
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledWith(false);
+		expect(prototypeState.isClipboardSync).toBe(true);
+		expect(deskClipboard.isEnabled).toBe(true);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-off");
+		expect(errorSpy).toHaveBeenCalledWith("设置失败：当前系统不支持剪贴板同步");
+	});
+
+	it("系统不支持剪贴板同步时开关禁用", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		fakeSource.handlers.clipboardState({
+			isEnabled: true,
+			isSessionActive: true,
+			isSupported: false,
+		});
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_SWITCH_SELECTOR).attributes("disabled")).toBeDefined();
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).not.toHaveBeenCalled();
+	});
+});
+
+describe("串流页文件传输提示", () => {
+	it.each([
+		{
+			title: "发送完成提示已发送文件数",
+			status: "done",
+			message: "",
+			spyName: "success",
+			expectedText: "已发送 2 个文件",
+		},
+
+		{
+			title: "取消提示取消原因",
+			status: "cancelled",
+			message: "已取消发送",
+			spyName: "info",
+			expectedText: "已取消发送",
+		},
+
+		{
+			title: "被拒绝提示后台文案",
+			status: "rejected",
+			message: "对方磁盘剩余空间不足，已取消发送",
+			spyName: "error",
+			expectedText: "对方磁盘剩余空间不足，已取消发送",
+		},
+	] as const)("$title", async ({ status, message, spyName, expectedText }) => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		const spy = vi.spyOn(toast, spyName);
+
+		await mountStream("/stream/peer-1");
+		spy.mockClear();
+
+		fakeSource.handlers.transferFinished({
+			transferId: "t-1",
+			status,
+			message,
+			fileCount: 2,
+			failedCount: 0,
+		});
+		await flushPromises();
+
+		expect(spy).toHaveBeenCalledTimes(1);
+		expect(spy).toHaveBeenCalledWith(expectedText);
+	});
+
+	it("打开文件传输面板后显示拖放目标与发送位置提示", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find("[data-tool=\"files\"]").trigger("click");
+		await flushPromises();
+
+		expect(page.find("[data-file-drop-target]").exists()).toBe(true);
+		expect(page.text()).toContain("拖到这里发送到对方的 下载/DeskLink 文件夹");
 	});
 });
 

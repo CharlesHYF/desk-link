@@ -377,3 +377,112 @@ func TestConnectionClientKeepsCustomHTTPClient(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Bearer "+testToken, receivedAuthorization)
 }
+
+// transferService 是 LocalTransferService 的测试实现，回显收到的剪贴板内容并记录请求头。
+type transferService struct {
+	desklinkv1connect.UnimplementedLocalTransferServiceHandler
+
+	receivedAuthorization chan string
+}
+
+func (service transferService) SyncClipboard(_ context.Context, stream *connect.BidiStream[desklinkv1.SyncClipboardRequest, desklinkv1.SyncClipboardResponse]) error {
+	service.receivedAuthorization <- stream.RequestHeader().Get("Authorization")
+
+	for {
+		request, err := stream.Receive()
+		if err != nil {
+			return nil
+		}
+
+		sendErr := stream.Send(&desklinkv1.SyncClipboardResponse{
+			Payload: &desklinkv1.SyncClipboardResponse_Content{
+				Content: &desklinkv1.ClipboardContent{
+					ContentType: request.GetContentType(),
+					Content:     request.GetContent(),
+				},
+			},
+		})
+		if sendErr != nil {
+			return sendErr
+		}
+	}
+}
+
+func (service transferService) GetReceiveDirectory(_ context.Context, request *connect.Request[desklinkv1.GetReceiveDirectoryRequest]) (*connect.Response[desklinkv1.GetReceiveDirectoryResponse], error) {
+	service.receivedAuthorization <- request.Header().Get("Authorization")
+
+	return connect.NewResponse(&desklinkv1.GetReceiveDirectoryResponse{Path: "/data/receive"}), nil
+}
+
+// startTransferServer 启动开启明文 HTTP/2 且带访问令牌校验的 LocalTransferService 测试服务。
+func startTransferServer(t *testing.T) (string, chan string) {
+	t.Helper()
+
+	receivedAuthorization := make(chan string, 4)
+	mux := http.NewServeMux()
+	mux.Handle(desklinkv1connect.NewLocalTransferServiceHandler(transferService{receivedAuthorization: receivedAuthorization}))
+
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+
+	server := httptest.NewUnstartedServer(NewGuard(testToken, mux))
+	server.Config.Protocols = protocols
+	server.Start()
+	t.Cleanup(server.Close)
+
+	return server.Listener.Addr().String(), receivedAuthorization
+}
+
+func TestTransferClientCarriesTokenOnUnaryCall(t *testing.T) {
+	address, receivedAuthorization := startTransferServer(t)
+	client := NewTransferClient(nil, Discovery{Address: address, Token: testToken})
+
+	response, err := client.GetReceiveDirectory(context.Background(), connect.NewRequest(&desklinkv1.GetReceiveDirectoryRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, "/data/receive", response.Msg.GetPath())
+	assert.Equal(t, "Bearer "+testToken, <-receivedAuthorization)
+}
+
+func TestTransferClientRejectsWrongToken(t *testing.T) {
+	address, _ := startTransferServer(t)
+	client := NewTransferClient(nil, Discovery{Address: address, Token: "wrong"})
+
+	_, err := client.GetReceiveDirectory(context.Background(), connect.NewRequest(&desklinkv1.GetReceiveDirectoryRequest{}))
+
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestTransferClientSyncClipboardBidirectionalStreamOverH2C(t *testing.T) {
+	address, receivedAuthorization := startTransferServer(t)
+	client := NewTransferClient(NewH2CHTTPClient(), Discovery{Address: address, Token: testToken})
+
+	stream := client.SyncClipboard(context.Background())
+
+	for _, text := range []string{"第一条", "second"} {
+		require.NoError(t, stream.Send(&desklinkv1.SyncClipboardRequest{
+			ContentType: desklinkv1.ClipboardContentType_CLIPBOARD_CONTENT_TYPE_TEXT,
+			Content:     []byte(text),
+		}))
+
+		response, err := stream.Receive()
+		require.NoError(t, err)
+		assert.Equal(t, text, string(response.GetContent().GetContent()))
+	}
+
+	assert.Equal(t, "Bearer "+testToken, <-receivedAuthorization)
+	require.NoError(t, stream.CloseRequest())
+	require.NoError(t, stream.CloseResponse())
+}
+
+func TestTransferClientSyncClipboardWrongTokenFailsStream(t *testing.T) {
+	address, _ := startTransferServer(t)
+	client := NewTransferClient(NewH2CHTTPClient(), Discovery{Address: address, Token: "wrong"})
+
+	stream := client.SyncClipboard(context.Background())
+	_ = stream.Send(&desklinkv1.SyncClipboardRequest{})
+
+	_, err := stream.Receive()
+
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}

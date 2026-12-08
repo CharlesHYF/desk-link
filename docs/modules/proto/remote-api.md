@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中连接码与固定密码校验已由 `connectcode.Manager` 接入（见 docs/modules/host-service/connect-code.md），拒绝本机确认与超时分别返回 `PermissionDenied` 与 `DeadlineExceeded`；切换显示器已接入：daemon 定位到 Sunshine 时注入 `hostinfo.Switcher` 作为会话操作器，tailnet 接口与局域网接口共用，防窥仍返回 `Unimplemented`；Sunshine 配对提交已接入：daemon 定位到 Sunshine 时（`DESKLINK_SUNSHINE_BIN` 为开发覆盖，已部署的 macOS 与已安装的 Windows 自动定位内置 Sunshine）注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有定位到时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中连接码与固定密码校验已由 `connectcode.Manager` 接入（见 docs/modules/host-service/connect-code.md），拒绝本机确认与超时分别返回 `PermissionDenied` 与 `DeadlineExceeded`；切换显示器已接入：daemon 定位到 Sunshine 时注入 `hostinfo.Switcher` 作为会话操作器，tailnet 接口与局域网接口共用，防窥仍返回 `Unimplemented`；Sunshine 配对提交已接入：daemon 定位到 Sunshine 时（`DESKLINK_SUNSHINE_BIN` 为开发覆盖，已部署的 macOS 与已安装的 Windows 自动定位内置 Sunshine）注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有定位到时 `SubmitPairingPin` 仍返回 `Unimplemented`。WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，网络唤醒推迟到后续版本（decisions.md 31）。ClipboardService 与 FileService 的处理器已实现，依赖 `ClipboardRelay` 与 `FileReceiver` 接口注入：`Dependencies.Clipboard` 或 `Files` 为 nil 时对应服务仍返回 `Unimplemented`，daemon 已接线（见 clipboard-sync.md 与 file-receive.md）；`FileService.Download` 本次不做，保持 `Unimplemented`（决定 40）。接口包名 `desklink.v1`，向后兼容只加不改（决定 34）。`FileService` 已新增 `PrepareUpload` 与 `FileInfo.transfer_id`。
 
 ## 总览
 ```ascii
@@ -36,7 +36,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 
 监听在节点启动后立即建立，不等待登录，也不随"允许被远程控制"开关起停：关闭被控后接口仍然应答，`GetHostInfo` 返回 `is_remote_control_allowed=false` 供设备列表显示"不接受远程控制"，`RequestSession` 返回 `FailedPrecondition`。PRD 3.7 要求关闭被控时不监听的是 Sunshine 转发端口，由端口转发任务负责。
 
-未登录时的局域网监听（PRD 3.5）由连接码任务接入，同一个处理器可以挂在局域网监听器上，此时没有 WhoIs 结果，只能走 `RequestSession` 的连接码方式。
+未登录时的局域网监听（PRD 3.5）已接入，同一个处理器挂在局域网监听器上，此时没有 WhoIs 结果，只能走 `RequestSession` 的连接码方式。连接码直连会话的 ClipboardService 与 FileService 由控制端经证书指纹 TLS 访问该局域网接口，规则与 SessionService 一致（decisions.md 51）。
 
 ### 接口信息
 | 项 | 值 |
@@ -60,7 +60,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | --- | --- | --- |
 | 公开 | 传输层不检查，由接口自己校验凭据 | `SessionService.RequestSession` |
 | 同账号或令牌 | WhoIs 同账号，或令牌有效 | `HostInfoService.GetHostInfo`、`WatchHostInfo` |
-| 令牌 | 令牌有效，且请求里的 `session_id` 与令牌对应的会话一致 | `SubmitPairingPin`、`SwitchDisplay`、`SetPrivacyMode`、`EndSession`、`Heartbeat`、`ClipboardService.Sync`、`FileService.Upload`、`Download` |
+| 令牌 | 令牌有效，且请求里的 `session_id` 与令牌对应的会话一致 | `SubmitPairingPin`、`SwitchDisplay`、`SetPrivacyMode`、`EndSession`、`Heartbeat`、`ClipboardService.Sync`、`FileService.PrepareUpload`、`Upload`、`Download` |
 | 同账号 | 只接受 WhoIs 同账号 | `WakeService.WakePeer` |
 
 设计取舍：
@@ -231,11 +231,48 @@ RequestSession
 | 服务 | 方法 | 策略 | 当前行为 |
 | --- | --- | --- | --- |
 | HostInfoService | GetHostInfo、WatchHostInfo | 同账号或令牌 | 已实现，详见 host-info.md |
-| ClipboardService | Sync（双向流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
-| FileService | Upload（客户端流）、Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented` |
+| ClipboardService | Sync（双向流） | 令牌 | 已实现，接入转发器后校验并转交控制端内容，未接入返回 `Unimplemented` |
+| FileService | PrepareUpload、Upload（客户端流） | 令牌 | 已实现，接入接收器后预检与接收文件，未接入返回 `Unimplemented`，详见 file-receive.md |
+| FileService | Download（服务端流） | 令牌 | 通过鉴权后返回 `Unimplemented`，被控端发往控制端延后（决定 40） |
 | WakeService | WakePeer | 同账号 | 通过鉴权后返回 `Unimplemented`；网络唤醒推迟到后续版本（decisions.md 31），1.0 不调用 |
 
-这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只实现处理器，不改接口。
+这些服务在接口里已经固定消息结构（剪贴板内容类型与大小上限写在 proto 注释，文件按相对路径与分块传输），后续任务只加不改，原有字段编号与语义不变，见决定 34。
+
+### FileService 补充
+| 接口 | 入参 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| PrepareUpload | `session_id`、`file_count`、`total_bytes` | `transfer_id` | 控制端发送一批文件前调用，被控端校验文件数量与磁盘剩余空间 |
+| Upload | 首条 `FileInfo`（含 `transfer_id`，必填），其后为分块 | `saved_path` | `transfer_id` 来自 `PrepareUpload` |
+| Download | `relative_path` | 首条 `FileInfo`，其后为分块 | 不使用 `FileInfo.transfer_id` |
+
+错误码：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`，见决定 35 与 36。
+
+### FileService 处理器行为
+| 方法 | 行为 |
+| --- | --- |
+| PrepareUpload | 先要求 `session_id` 与令牌对应的会话一致，否则 `PermissionDenied`；再转交 `FileReceiver.PrepareUpload` |
+| Upload | 首条消息必须是带非空 `transfer_id` 的 `file_info`，否则 `InvalidArgument`；之后只接受分块，收到 `file_info` 返回 `InvalidArgument`；用令牌对应的会话编号调用 `FileReceiver.ReceiveFile`，一次调用只传一个文件；读取上限 `transferlimit.FileReadMaxBytes` |
+| Download | 保持 `Unimplemented` |
+
+接收器错误到 Connect 错误码的映射：
+
+| 接收器错误 | 错误码 | 文案 |
+| --- | --- | --- |
+| `ErrUploadInvalid` | `InvalidArgument` | 接收器给出的原因 |
+| `ErrInsufficientSpace` | `ResourceExhausted` | 含需要与可用字节 |
+| `ErrReceiveDirectoryNotSet` | `FailedPrecondition` | 被控端尚未设置文件接收目录 |
+| `ErrTransferNotFound` | `NotFound` | 接收器给出的原因 |
+| 已是 Connect 错误（流读取失败等） | 原样返回 | 原文案 |
+| 调用取消或超时 | `Canceled`、`DeadlineExceeded` | 原因 |
+| 其余 | `Internal` | 接收文件失败 |
+
+### ClipboardService 处理器行为
+`Sync` 是双向流，策略为令牌，读取上限 `transferlimit.ClipboardReadMaxBytes`（16 MiB 加 64 KiB 协议余量）。处理器在独立协程里读取控制端消息，所以会话结束取消 ctx 时不会卡在阻塞读取上，流以 `Unauthenticated` 结束（见"鉴权"第 5 条）。
+
+1. 收到的每条消息先用 `transferlimit.ValidateClipboardSize` 校验，文本超过 1 MiB、PNG 超过 16 MiB 或类型未指定的消息被丢弃并记调试日志，不断开流；超过读取上限的消息由 Connect 拒绝并结束流。
+2. 合法消息经 `ClipboardRelay.ServeRemote` 的 `receive` 回调交给转发器，转发器通过 `send` 回调向控制端发送内容；处理器对 `send` 加锁，转发器可以并发调用。
+3. 控制端关闭发送端时 `receive` 返回 `io.EOF`；ctx 取消时 `receive` 返回 ctx 错误，转发器应返回。转发器返回 `nil` 或 `context.Canceled` 时处理器正常结束，返回其他错误时映射为 `Internal`。
+4. 转发器把内容送到本机桌面端（决定 38），本机服务侧的转发实现见 clipboard-sync.md。
 
 ## 测试
 测试代码在 `apps/host-service/internal/remoteapi/*_test.go`、`session/manager_test.go`、`hostinfo/provider_test.go`、`daemon/hoststream_test.go`，用例清单见 `test_cases/host-service/unit/remote_api_test_cases.md`。压测见 `test_cases/stress/`。

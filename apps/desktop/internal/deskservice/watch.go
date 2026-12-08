@@ -1,6 +1,6 @@
 // 后台监视本机节点状态，向界面推送状态事件并在服务断开后按退避重连
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -30,6 +30,8 @@ func (service *DeskService) ServiceStartup(ctx context.Context, options applicat
 	service.tasks.Add(1)
 	service.mutex.Unlock()
 
+	service.startClipboard(watchCtx)
+
 	go func() {
 		defer service.tasks.Done()
 		defer service.recoverTask("节点状态监视")
@@ -49,6 +51,7 @@ func (service *DeskService) ServiceShutdown() error {
 	service.mutex.Unlock()
 
 	cancelLifecycle()
+	service.sender.Wait()
 
 	var stopError error
 
@@ -80,6 +83,8 @@ func (service *DeskService) runWatchLoop(ctx context.Context) {
 
 				service.emit(EventServiceStatus, ServiceStatusEvent{IsAvailable: true})
 			}
+
+			service.ensureReceiveDirectory(ctx)
 		})
 
 		if ctx.Err() != nil {

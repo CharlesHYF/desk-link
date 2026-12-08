@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -74,6 +74,10 @@ type Options struct {
 	NewSessionClient func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient
 	// NewHostInfoClient 按对端地址创建 HostInfoService 客户端，只走 tailnet，nil 时经 Peers.Dial 访问对端的 RemoteAPIPort。
 	NewHostInfoClient func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient
+	// NewClipboardClient 按对端地址与用户核对过的证书指纹创建 ClipboardService 客户端，nil 时 tailnet 地址经 Peers.Dial 走明文 HTTP/2，其余地址走指纹固定的 HTTPS。
+	NewClipboardClient func(peer netip.Addr, fingerprint string) desklinkv1connect.ClipboardServiceClient
+	// NewFileClient 按对端地址与用户核对过的证书指纹创建 FileService 客户端，nil 时的传输选择与 NewClipboardClient 相同。
+	NewFileClient func(peer netip.Addr, fingerprint string) desklinkv1connect.FileServiceClient
 	// PairingTimeout 是 PairDevice 的等待上限，0 取 70 秒。
 	PairingTimeout time.Duration
 	Logger         *slog.Logger
@@ -86,13 +90,16 @@ type Options struct {
 // connection 是与一台被控端的进行中连接。
 type connection struct {
 	deviceID     string
+	peerAddress  netip.Addr
 	clientName   string
 	sessionID    string
 	sessionToken string
-	client       desklinkv1connect.SessionServiceClient
-	loopback     LoopbackForwarder
-	context      context.Context
-	cancel       context.CancelFunc
+	// peerFingerprint 是建立会话时用户核对过的对端证书指纹，tailnet 会话为空。
+	peerFingerprint string
+	client          desklinkv1connect.SessionServiceClient
+	loopback        LoopbackForwarder
+	context         context.Context
+	cancel          context.CancelFunc
 	// heartbeatDone 在心跳协程退出后关闭。
 	heartbeatDone chan struct{}
 	// pin 只在尚未配对时有值，由 Service.mutex 保护。
@@ -121,6 +128,8 @@ type Service struct {
 	store                *deviceStore
 	newSessionClient     func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient
 	newHostInfoClient    func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient
+	newClipboardClient   func(peer netip.Addr, fingerprint string) desklinkv1connect.ClipboardServiceClient
+	newFileClient        func(peer netip.Addr, fingerprint string) desklinkv1connect.FileServiceClient
 	closeIdle            func()
 	pairingTimeout       time.Duration
 	remoteTimeout        time.Duration
@@ -137,6 +146,7 @@ type Service struct {
 	isClosed    bool
 	connections map[string]*connection
 	deviceLocks map[string]*sync.Mutex
+	watchers    map[*sessionWatcher]struct{}
 }
 
 var _ desklinkv1connect.ConnectionServiceHandler = (*Service)(nil)
@@ -182,6 +192,27 @@ func NewService(options Options) (*Service, error) {
 		directLoopback = options.Loopback
 	}
 
+	newClipboardClient := options.NewClipboardClient
+	newFileClient := options.NewFileClient
+
+	if newClipboardClient == nil || newFileClient == nil {
+		defaultClipboardClient, defaultFileClient, closeStreamIdle := newDefaultStreamClients(options.Peers, ports.RemoteAPIPort)
+
+		if newClipboardClient == nil {
+			newClipboardClient = defaultClipboardClient
+		}
+
+		if newFileClient == nil {
+			newFileClient = defaultFileClient
+		}
+
+		previousCloseIdle := closeIdle
+		closeIdle = func() {
+			previousCloseIdle()
+			closeStreamIdle()
+		}
+	}
+
 	baseContext, cancelBase := context.WithCancel(context.Background())
 
 	return &Service{
@@ -191,6 +222,8 @@ func NewService(options Options) (*Service, error) {
 		store:                newDeviceStore(options.StatePath, logger),
 		newSessionClient:     newSessionClient,
 		newHostInfoClient:    newHostInfoClient,
+		newClipboardClient:   newClipboardClient,
+		newFileClient:        newFileClient,
 		closeIdle:            closeIdle,
 		pairingTimeout:       pairingTimeout,
 		remoteTimeout:        defaultRemoteTimeout,
@@ -204,6 +237,7 @@ func NewService(options Options) (*Service, error) {
 		now:                  time.Now,
 		connections:          make(map[string]*connection),
 		deviceLocks:          make(map[string]*sync.Mutex),
+		watchers:             make(map[*sessionWatcher]struct{}),
 	}, nil
 }
 
@@ -317,7 +351,7 @@ func (service *Service) connectByDevice(ctx context.Context, message *desklinkv1
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, localStatus.Hostname, client, service.loopback, sessionResponse, pin, attempt)
+	service.startConnection(deviceID, peer.Address, localStatus.Hostname, client, service.loopback, sessionResponse, pin, attempt)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
@@ -479,26 +513,37 @@ func (service *Service) saveLoopbackBase(deviceID string, base int) {
 	}
 }
 
-// startConnection 登记连接、记录成功的连接并启动心跳协程。
-func (service *Service) startConnection(deviceID string, clientName string, client desklinkv1connect.SessionServiceClient, loopback LoopbackForwarder, session *desklinkv1.RequestSessionResponse, pin string, attempt *connectAttempt) {
+// startConnection 登记连接、记录成功的连接，非 tailnet 地址记录已核对指纹并启动心跳协程。
+func (service *Service) startConnection(deviceID string, peerAddress netip.Addr, clientName string, client desklinkv1connect.SessionServiceClient, loopback LoopbackForwarder, session *desklinkv1.RequestSessionResponse, pin string, attempt *connectAttempt) {
 	connectionContext, cancel := context.WithCancel(service.baseContext)
+	peerFingerprint := ""
+
+	// 直连握手只接受设备记录里的指纹，保存发生在登记之前，写盘失败时内存记录也已更新。
+	if !isTailnetAddress(net.JoinHostPort(peerAddress.String(), "0")) {
+		peerFingerprint = service.store.getRecord(deviceID).PeerFingerprint
+	}
+
 	conn := &connection{
-		deviceID:      deviceID,
-		clientName:    clientName,
-		sessionID:     session.GetSessionId(),
-		sessionToken:  session.GetSessionToken(),
-		client:        client,
-		loopback:      loopback,
-		context:       connectionContext,
-		cancel:        cancel,
-		heartbeatDone: make(chan struct{}),
-		pin:           pin,
-		recordID:      service.recordSucceededAttempt(attempt),
+		deviceID:        deviceID,
+		peerAddress:     peerAddress,
+		clientName:      clientName,
+		sessionID:       session.GetSessionId(),
+		sessionToken:    session.GetSessionToken(),
+		peerFingerprint: peerFingerprint,
+		client:          client,
+		loopback:        loopback,
+		context:         connectionContext,
+		cancel:          cancel,
+		heartbeatDone:   make(chan struct{}),
+		pin:             pin,
+		recordID:        service.recordSucceededAttempt(attempt),
 	}
 
 	service.mutex.Lock()
 	service.connections[deviceID] = conn
 	service.mutex.Unlock()
+
+	service.publishSessionEvent(SessionEstablished, conn)
 
 	go service.runHeartbeat(conn)
 }
@@ -568,6 +613,10 @@ func (service *Service) releaseConnection(ctx context.Context, conn *connection,
 	service.mutex.Unlock()
 
 	service.finishRecord(conn, reason)
+
+	if isCurrent {
+		service.publishSessionEvent(SessionReleased, conn)
+	}
 
 	if reason == releaseByCaller {
 		<-conn.heartbeatDone

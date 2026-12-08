@@ -1,6 +1,6 @@
 // 控制端按 IP 与临时连接码或固定密码直连被控端，不依赖 tailnet 登录
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package connection
 
@@ -140,7 +140,7 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 	}
 
 	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
-	service.startConnection(deviceID, clientName, client, loopback, sessionResponse, pin, attempt)
+	service.startConnection(deviceID, peer, clientName, client, loopback, sessionResponse, pin, attempt)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),

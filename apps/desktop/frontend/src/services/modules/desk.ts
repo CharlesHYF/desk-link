@@ -7,6 +7,9 @@ import { buildDeskDevice } from "@/utils/deskDevice";
 
 import type {
 	ActiveSessionRespVO,
+	ClipboardSkippedRespVO,
+	ClipboardStateRespVO,
+	ClipboardSyncedRespVO,
 	ConnectByCodeReqVO,
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
@@ -22,6 +25,9 @@ import type {
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
 	SetRemoteControlReqVO,
+	TransferFinishedRespVO,
+	TransferProgressRespVO,
+	TransferStartedRespVO,
 } from "@/types";
 
 type WailsRuntime = typeof import("@wailsio/runtime");
@@ -35,6 +41,12 @@ export const DESK_EVENTS = {
 	connectFinished: "desk:connect-finished",
 	sessionEnded: "desk:session-ended",
 	activeSession: "desk:active-session",
+	clipboardState: "desk:clipboard-state",
+	clipboardSynced: "desk:clipboard-synced",
+	clipboardSkipped: "desk:clipboard-skipped",
+	transferStarted: "desk:transfer-started",
+	transferProgress: "desk:transfer-progress",
+	transferFinished: "desk:transfer-finished",
 } as const;
 
 let wailsRuntimePromise: Promise<WailsRuntime> | null = null;
@@ -182,6 +194,36 @@ export const wailsDeskDataSource = {
 		await callService<void>("EndConnection");
 	},
 
+	async getClipboardState(): Promise<ClipboardStateRespVO> {
+		return await callService<ClipboardStateRespVO>("GetClipboardState");
+	},
+
+	async setClipboardSyncEnabled(isEnabled: boolean): Promise<void> {
+		await callService<void>("SetClipboardSyncEnabled", isEnabled);
+	},
+
+	async pickFilesToSend(isDirectory: boolean): Promise<string[]> {
+		const paths = await callService<string[] | null>("PickFilesToSend", isDirectory);
+
+		return paths ?? [];
+	},
+
+	async sendFiles(deviceId: string, paths: string[]): Promise<string> {
+		return await callService<string>("SendFiles", deviceId, paths);
+	},
+
+	async cancelTransfer(transferId: string): Promise<void> {
+		await callService<void>("CancelTransfer", transferId);
+	},
+
+	async getReceiveDirectory(): Promise<string> {
+		return await callService<string>("GetReceiveDirectory");
+	},
+
+	async pickReceiveDirectory(): Promise<string> {
+		return await callService<string>("PickReceiveDirectory");
+	},
+
 	onNodeState(handler: InstallerEventHandler<NodeStateRespVO>): InstallerUnsubscribe {
 		return subscribeEvent<NodeStateRespVO>(DESK_EVENTS.nodeState, handler);
 	},
@@ -204,5 +246,29 @@ export const wailsDeskDataSource = {
 
 	onActiveSession(handler: InstallerEventHandler<ActiveSessionRespVO>): InstallerUnsubscribe {
 		return subscribeEvent<ActiveSessionRespVO>(DESK_EVENTS.activeSession, handler);
+	},
+
+	onClipboardState(handler: InstallerEventHandler<ClipboardStateRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ClipboardStateRespVO>(DESK_EVENTS.clipboardState, handler);
+	},
+
+	onClipboardSynced(handler: InstallerEventHandler<ClipboardSyncedRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ClipboardSyncedRespVO>(DESK_EVENTS.clipboardSynced, handler);
+	},
+
+	onClipboardSkipped(handler: InstallerEventHandler<ClipboardSkippedRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<ClipboardSkippedRespVO>(DESK_EVENTS.clipboardSkipped, handler);
+	},
+
+	onTransferStarted(handler: InstallerEventHandler<TransferStartedRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<TransferStartedRespVO>(DESK_EVENTS.transferStarted, handler);
+	},
+
+	onTransferProgress(handler: InstallerEventHandler<TransferProgressRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<TransferProgressRespVO>(DESK_EVENTS.transferProgress, handler);
+	},
+
+	onTransferFinished(handler: InstallerEventHandler<TransferFinishedRespVO>): InstallerUnsubscribe {
+		return subscribeEvent<TransferFinishedRespVO>(DESK_EVENTS.transferFinished, handler);
 	},
 };
