@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "10de2316ffb57e9609bffceb7e8a819957f06ed5",
+ "base_sha": "05f1c7ecae1046851f8ba9f0ccf43d92936860b0",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ab1ca1c7-2324-406b-a86b-5603ae0ab818",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T3:10de2316ffb5",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "dd91f6acf02594589c4eaeb83e7546f131267b6f0be2fea009b5e2a40bd5c84b",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3367880179/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 05f1c7ecae1046851f8ba9f0ccf43d92936860b0..10de2316ffb57e9609bffceb7e8a819957f06ed5",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "47e7f065a12119965b472be020c0ce023af5e89e565e6c0f3d8edbee0584820d",
+   "output_tail": " .../host-service/unit/connection_test_cases.md     |   9 +-\n test_cases/host-service/unit/daemon_test_cases.md  |   6 +\n .../host-service/unit/local_transfer_test_cases.md |  21 +\n test_cases/stress/README.md                        |  10 +-\n test_cases/stress/file_upload.js                   | 151 +++++++\n test_cases/stress/report.md                        |  25 ++\n test_cases/stress/run.sh                           |  22 +-\n 26 files changed, 3398 insertions(+), 55 deletions(-)"
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "41b35df2900abbcc87485204fcca790fe2e9e4321fa066c43d9f1b18dded4d58",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1389211822/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=10 ./internal/clipboardsync/ ./internal/localtransfer/ ./internal/connection/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -race -count=3 ./internal/daemon/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "bash test_cases/stress/run.sh file_upload",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cp /tmp/t3probe/probe_verify_test.go apps/host-service/internal/localtransfer/zz_probe_verify_test.go && cp /tmp/t3probe/probe_clipboard_verify_test.go apps/host-service/internal/clipboardsync/zz_probe_verify_test.go && (cd apps/host-service && go test -count=1 -v -run 'TestProbe' ./internal/localtransfer/ ./internal/clipboardsync/ 2>&1 | grep -E \"probe|Probe|ok|FAIL|code=|true=\" ); rm -f apps/host-service/internal/localtransfer/zz_probe_verify_test.go apps/host-service/internal/clipboardsync/zz_probe_verify_test.go; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/localtransfer/service.go",
+   "line": 73,
+   "description": "The plan says the local interface should cap message reads at FileReadMaxBytes (1 MiB) for file upload and at ClipboardReadMaxBytes for clipboard. Instead, the whole LocalTransferService uses ClipboardReadMaxBytes (about 16 MiB). UploadFile only checks chunk length after the message is already read (forwardUploadChunks:256). As a result, the local interface accepts a single file message of up to 16 MiB into memory, and oversized chunks are rejected with InvalidArgument instead of the ResourceExhausted that the read limit would produce. The module doc admits the difference, but it still doesn't meet the plan's wording. remoteapi/server.go:90/101 already shows the approach of setting the limit per service; the same could be done by building the routes separately per method.",
+   "evidence": "Temporary probe TestProbeUploadFileReadLimitIsFileLimit: sent a header and then a 2 MiB chunk; the output was `2 MiB chunk code=invalid_argument err=invalid_argument: 文件分块超过大小上限`, which shows the 1 MiB read limit is not in effect (ClipboardReadMaxBytes=16842752, FileReadMaxBytes=1048576)."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/clipboardsync/controller.go",
+   "line": 262,
+   "description": "In the controller role, serveStream attaches the stream to the Hub (ServeController) as a remote before the peer has confirmed it. When the peer is unavailable, every retry flips the local is_session_active to true and then back to false. The desktop therefore sees the session state flicker on every backoff cycle, and content sent during the true window is discarded. The plan's intent is to push true only when an actual remote exists. The doc describes this behavior (clipboard-sync.md Controller step 5), but it is not good UX. A fix is to register with the Hub only after the first Receive succeeds or the response headers arrive.",
+   "evidence": "Temporary probe TestProbeSessionStateFlapsWhilePeerUnavailable (peer always returns Unavailable, backoff 10ms to 40ms): in 300 ms the local end received `is_session_active true=7 false=7 attempts=7`."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 664,
+   "description": "The plan calls for 'options 增加接收目录存储文件路径'. The implementation adds no Options field; getReceiveDirectoryPath derives the path from the ConnectionStatePath directory. This couples file receiving to the controller device record path: when ConnectionStatePath is empty, FileService returns Unimplemented. The commit message says 'Options 新增接收目录记录文件路径', which does not match the actual code.",
+   "evidence": "git diff 05f1c7e..10de231 -- apps/host-service/internal/daemon/options.go adds only the getReceiveDirectoryPath function and no Options field; apiservers_test.go TestStartAPIServersWithoutConnectionStatePathLeavesFilesUnimplemented confirms the coupling."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/clipboardsync/hub.go",
+   "line": 314,
+   "description": "runEndpoint starts a receive goroutine that is not tracked by a WaitGroup, and the function returns without waiting for it to exit. The goroutine depends on the caller closing the stream so that receive() returns. This falls short of the code-organization requirement that concurrency use ctx and a WaitGroup to guarantee exit. No leak was observed, but exit is not guaranteed by the function itself.",
+   "evidence": "Code reading at hub.go:309-328; go test -race -count=10 ./internal/clipboardsync/ passed with no race reported."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/clipboardsync/controller_test.go",
+   "line": 253,
+   "description": "The retry test only checks that a retry happens. It does not check the default 1-second start and 10-second cap, the doubling of the backoff, or the reset after a long-lived stream. Every test injects 10ms/40ms, so the default constants and the reset logic (controller.go:228) are not covered.",
+   "evidence": "grep shows the tests always use MinBackoff: testMinBackoff, MaxBackoff: 4*testMinBackoff; no test asserts defaultMinBackoff/defaultMaxBackoff or the time.Since(startedAt) reset branch."
+  }
+ ],
+ "created_at": "2026-12-08T04:01:28Z"
+}
