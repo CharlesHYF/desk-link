@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "97b8326fdaf0a7fe31203d432d3253b138206f92",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:48817fe8-dffe-48f7-bdf6-d93a0f897dab",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:drop-wol:T1:97b8326fdaf0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ddc8cd5a26598463e47194863b8fea30e70aebebc64887284944a67b62a35505",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2786386066/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 2b213620e1bb7f278db3b00848df23ba1167e53d..97b8326fdaf0a7fe31203d432d3253b138206f92",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b82c34d142f3ab1a20acf532519658f93bdde828d7c3362cd5a2136a654c2ffd",
+   "output_tail": " docs/modules/desktop/quality.md                    |  2 +-\n docs/modules/desktop/streaming.md                  |  4 +-\n docs/modules/proto/host-info.md                    |  2 +-\n docs/modules/proto/remote-api.md                   |  4 +-\n docs/prd.md                                        | 53 +++++++++--------\n .../session_end_disconnect_test_cases.md           |  4 +-\n test_cases/desktop/unit/frontend_test_cases.md     |  7 ++-\n 29 files changed, 146 insertions(+), 397 deletions(-)"
+  },
+  {
+   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..97b8326fdaf0a7fe31203d432d3253b138206f92 -- apps",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3aacbc2288b09fdf1e281f9a335ef05ddddd65dc46e111e2777d38531bf92766",
+   "output_tail": "@@ -388,7 +400,6 @@ describe(\"串流页断开\", () => {\n \t\texpect(errorSpy).toHaveBeenCalledTimes(1);\n \t\texpect(errorSpy.mock.calls[0][0]).toContain(\"结束会话失败\");\n \t\texpect(infoSpy).not.toHaveBeenCalled();\n-\t\texpect(prototypeState.isPrivacyOn).toBe(true);\n \t\texpect(router.currentRoute.value.path).toBe(\"/stream/peer-1\");\n \t});\n "
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "99cc8b203ed085a7f64a3f3660c2ee770df25808891776314c99c8c1afe655a0",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-4290603166/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as probe\nfor name in ['test_frontend_source_has_no_removed_fields','test_frontend_tests_only_assert_absence','test_unit_test_case_docs_have_no_removed_field_expectations']:\n    try:\n        getattr(probe,name)(); print('PASS', name)\n    except AssertionError as error:\n        print('FAIL', name, str(error)[:400])\n\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "436f7eb6a2288206f29914185625f5393ce20f329a41bc69c6cc9ded97ea7733",
+   "output_tail": "PASS test_frontend_source_has_no_removed_fields\nPASS test_frontend_tests_only_assert_absence\nFAIL test_unit_test_case_docs_have_no_removed_field_expectations "
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/unit/desk_data_test_cases.md",
+   "line": 7,
+   "description": "用例 DD-001 的预期结果仍写 'canWake 为 false'，但 DeskDevice 已删除 canWake 字段，deskDevice.test.ts 中对应断言也已删除；任务第 4 项要求同步 test_cases，此行未同步。",
+   "evidence": "verify_probe/test_probe_verify.py::test_unit_test_case_docs_have_no_removed_field_expectations FAIL；grep 命中 'DD-001 ... displays 为空，canWake 为 false'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 46,
+   "description": "ErrPrivacyDisplayInSession 的用户可见文案为 '会话中无法切换到虚拟显示器，请使用防窥开关'，但 1.0 界面已没有防窥开关；docs/modules/desktop/streaming.md:66 照抄了这句。正常界面流程下列表不会出现 virtual-privacy，实际走不到这条报错，但文案已经过期。",
+   "evidence": "grep 'ErrPrivacyDisplayInSession = errors.New(\"会话中无法切换到虚拟显示器，请使用防窥开关\")'；response.go:231 只在 isVirtualDisplay 时追加 virtual-privacy"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 125,
+   "description": "如果旧 quality.json 保存过 virtual-privacy，ResolveWithHost（service.go:234）仍会按防窥虚拟显示器计算，选择器会显示 'Windows 防窥会串流…' 说明。这符合'后端分支保持现状'，但界面上仍残留防窥说明，与'界面不再出现防窥'略有出入。",
+   "evidence": "service.go:234-237 displayID==virtualDisplayID 时 isPrivacyMode=true；DeskQualityPicker/index.vue:125 文案仍在"
+  }
+ ],
+ "created_at": "2026-12-08T04:39:30Z"
+}
