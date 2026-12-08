@@ -138,6 +138,8 @@ SwitchDisplay(displayID)
 ## 测试
 单元测试在 `apps/host-service/internal/hostinfo/*_test.go`，用假 `DisplayLister`、假 `EncoderSource` 与假 `OutputController`，用例清单见 `test_cases/host-service/unit/hostinfo_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/hostinfo/...`。
 
+涉及显示器切换的用例必须用 `WithSwitcherGOOS` 显式固定 GOOS，不依赖运行平台；非 Windows 用例固定 `darwin`，Windows 设备 ID 用例固定 `windows`。回归说明见 `test_cases/host-service/regression/display_switch_test_goos_test_cases.md`。
+
 ## 能力采集与推送时序图
 ```ascii
      系统显示器           Provider            HostInfo            本地代理            桌面服务              界面

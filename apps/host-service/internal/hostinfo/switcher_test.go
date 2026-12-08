@@ -1,6 +1,6 @@
 // 切换显示器与显示器断开自动切回主屏的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package hostinfo
 
@@ -51,8 +51,7 @@ func newTestSwitcher(t *testing.T) (*Provider, *Switcher, *fakeDisplayLister, *f
 	lister := &fakeDisplayLister{displays: []display.Display{newTestDisplay("1", true), newTestDisplay("2", false)}}
 	output := &fakeOutputController{}
 	provider := NewProvider("work-pc", WithDisplayLister(lister.List))
-	switcher := NewSwitcher(provider, output)
-	switcher.goos = "darwin"
+	switcher := NewSwitcher(provider, output, WithSwitcherGOOS("darwin"))
 
 	provider.refreshDisplays(context.Background())
 
@@ -120,7 +119,7 @@ func TestActiveDisplayIsPrimaryOutsideSession(t *testing.T) {
 	provider := NewProvider("work-pc", WithDisplayLister(lister.List), WithSessionChecker(func() bool {
 		return isSessionActive
 	}))
-	switcher := NewSwitcher(provider, &fakeOutputController{})
+	switcher := NewSwitcher(provider, &fakeOutputController{}, WithSwitcherGOOS("darwin"))
 
 	provider.refreshDisplays(context.Background())
 	require.NoError(t, switcher.SwitchDisplay(context.Background(), "2"))
