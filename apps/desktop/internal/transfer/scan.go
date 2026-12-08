@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/CharlesHYF/desk-link/packages/core/transferlimit"
 )
@@ -36,6 +37,7 @@ type FileEntry struct {
 // 文件数超过上限返回 ErrTooManyFiles，没有文件返回 ErrNoFiles。
 func Scan(paths []string) ([]FileEntry, error) {
 	entries := []FileEntry{}
+	usedTopNames := make(map[string]bool)
 
 	for _, path := range paths {
 		info, err := os.Lstat(path)
@@ -49,6 +51,8 @@ func Scan(paths []string) ([]FileEntry, error) {
 		}
 
 		if info.Mode().IsRegular() {
+			usedTopNames[strings.ToLower(info.Name())] = true
+
 			entries = append(entries, FileEntry{
 				AbsolutePath: path,
 				Name:         info.Name(),
@@ -67,7 +71,8 @@ func Scan(paths []string) ([]FileEntry, error) {
 			continue
 		}
 
-		folderEntries, err := scanFolder(path, len(entries))
+		topName := pickTopFolderName(usedTopNames, filepath.Base(path))
+		folderEntries, err := scanFolder(path, topName, len(entries))
 
 		if err != nil {
 			return nil, err
@@ -83,9 +88,22 @@ func Scan(paths []string) ([]FileEntry, error) {
 	return entries, nil
 }
 
-// scanFolder 递归遍历文件夹，existingCount 是此前已收集的文件数，用于提前判断数量超限。
-func scanFolder(root string, existingCount int) ([]FileEntry, error) {
-	folderName := filepath.Base(root)
+// pickTopFolderName 返回本批次内不重名的顶层文件夹名并登记，重名时依次加 " (1)"、" (2)"，比较忽略大小写。
+// 忽略大小写是因为 macOS 与 Windows 默认文件系统会把 Docs 与 docs 合并成同一个目录。
+func pickTopFolderName(usedTopNames map[string]bool, baseName string) string {
+	candidate := baseName
+
+	for suffixCount := 1; usedTopNames[strings.ToLower(candidate)]; suffixCount++ {
+		candidate = fmt.Sprintf("%s (%d)", baseName, suffixCount)
+	}
+
+	usedTopNames[strings.ToLower(candidate)] = true
+
+	return candidate
+}
+
+// scanFolder 递归遍历文件夹，folderName 是它在相对路径中的顶层名，existingCount 是此前已收集的文件数，用于提前判断数量超限。
+func scanFolder(root string, folderName string, existingCount int) ([]FileEntry, error) {
 	entries := []FileEntry{}
 
 	walkErr := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {

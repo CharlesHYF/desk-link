@@ -158,3 +158,85 @@ func TestScanCountsFilesAcrossTopLevelPaths(t *testing.T) {
 
 	assert.ErrorIs(t, err, ErrTooManyFiles)
 }
+
+func TestScanSuffixesDuplicateTopLevelFolderNames(t *testing.T) {
+	root := t.TempDir()
+	firstFolder := filepath.Join(root, "a", "docs")
+	secondFolder := filepath.Join(root, "b", "docs")
+	thirdFolder := filepath.Join(root, "c", "docs")
+
+	writeTestFile(t, filepath.Join(firstFolder, "readme.txt"), "AAAA")
+	writeTestFile(t, filepath.Join(secondFolder, "readme.txt"), "BBBB")
+	writeTestFile(t, filepath.Join(secondFolder, "sub", "x.txt"), "x")
+	writeTestFile(t, filepath.Join(thirdFolder, "readme.txt"), "CCCC")
+
+	entries, err := Scan([]string{firstFolder, secondFolder, thirdFolder})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"docs/readme.txt",
+		"docs (1)/readme.txt",
+		"docs (1)/sub/x.txt",
+		"docs (2)/readme.txt",
+	}, collectRelativePaths(entries))
+	assert.Equal(t, filepath.Join(secondFolder, "readme.txt"), entries[1].AbsolutePath)
+	assert.Equal(t, "readme.txt", entries[1].Name)
+	assert.Equal(t, int64(4), entries[1].SizeBytes)
+}
+
+func TestScanSuffixesTopLevelFolderNamesIgnoringCase(t *testing.T) {
+	root := t.TempDir()
+	lowerFolder := filepath.Join(root, "a", "docs")
+	upperFolder := filepath.Join(root, "b", "Docs")
+
+	writeTestFile(t, filepath.Join(lowerFolder, "readme.txt"), "a")
+	writeTestFile(t, filepath.Join(upperFolder, "readme.txt"), "b")
+
+	entries, err := Scan([]string{lowerFolder, upperFolder})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"docs/readme.txt",
+		"Docs (1)/readme.txt",
+	}, collectRelativePaths(entries))
+}
+
+func TestScanSuffixAvoidsTopLevelNamesAlreadyUsedInBatch(t *testing.T) {
+	root := t.TempDir()
+	firstFolder := filepath.Join(root, "a", "docs")
+	secondFolder := filepath.Join(root, "b", "docs")
+	namedFolder := filepath.Join(root, "c", "docs (1)")
+	singleFile := filepath.Join(root, "d", "docs (2)")
+
+	writeTestFile(t, filepath.Join(firstFolder, "r.txt"), "1")
+	writeTestFile(t, filepath.Join(secondFolder, "r.txt"), "2")
+	writeTestFile(t, filepath.Join(namedFolder, "r.txt"), "3")
+	writeTestFile(t, singleFile, "4")
+
+	entries, err := Scan([]string{firstFolder, secondFolder, namedFolder, singleFile})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"docs/r.txt",
+		"docs (1)/r.txt",
+		"docs (1) (1)/r.txt",
+		"docs (2)",
+	}, collectRelativePaths(entries))
+}
+
+func TestScanSuffixesFolderNameThatMatchesEarlierTopLevelFile(t *testing.T) {
+	root := t.TempDir()
+	singleFile := filepath.Join(root, "a", "docs")
+	folder := filepath.Join(root, "b", "docs")
+
+	writeTestFile(t, singleFile, "file")
+	writeTestFile(t, filepath.Join(folder, "r.txt"), "folder")
+
+	entries, err := Scan([]string{singleFile, folder})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"docs",
+		"docs (1)/r.txt",
+	}, collectRelativePaths(entries))
+}
