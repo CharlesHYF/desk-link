@@ -144,3 +144,6 @@ ReceiveFile
 
 ## 注入与测试
 `NewReceiver(source, Options)` 的 `Options` 可注入时钟 `Now`、空闲时间 `IdleTimeout`、磁盘空间查询 `GetFreeBytes` 与日志 `Logger`，零值取默认。测试代码在 `apps/host-service/internal/filerecv/*_test.go`，用例清单见 `test_cases/host-service/unit/file_receive_test_cases.md`。压测由 daemon 接线任务统一提供，见 `test_cases/stress/`。
+
+## daemon 接线
+`daemon` 已接线：`startAPIServers` 在 `Options.ConnectionStatePath` 非空时（接收目录记录文件 `receive-dir.json` 与它同目录）创建 `DirectoryStore` 与 `Receiver` 并填入 `remoteapi.Dependencies.Files`，本地接口的 `GetReceiveDirectory` 与 `SetReceiveDirectory` 读写同一个 `DirectoryStore`，控制端文件转发见 `clipboard-sync.md`。上文"当前状态"中"daemon 尚未接线"的说法以本节为准。文件上传压测见 `test_cases/stress/file_upload.js`。

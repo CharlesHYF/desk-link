@@ -1,5 +1,5 @@
 # 控制端连接服务单元测试用例
-> 测试代码：`apps/host-service/internal/connection/` 下的 `service_test.go`、`heartbeat_test.go`、`store_test.go`、`pin_test.go`、`remote_client_test.go`
+> 测试代码：`apps/host-service/internal/connection/active_session_test.go`、`apps/host-service/internal/connection/` 下的 `service_test.go`、`heartbeat_test.go`、`store_test.go`、`pin_test.go`、`remote_client_test.go`
 > 执行命令：`cd apps/host-service && go test -race ./internal/connection/... -v`
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
@@ -49,3 +49,10 @@
 | CN-043 | P0 | 远端错误映射表 | 七类错误输入 | mapRequestSessionError | 错误码与 ConnectFailure 原因一一对应，其余错误码为 Internal 无详情 | 与预计一致 | Pass | TestMapRequestSessionErrorCoversEveryReason |
 | CN-044 | P0 | 提取对方设备名 | Aborted 带 SessionBusyDetail | mapRequestSessionError | busy_client_name 为 office-pc | 与预计一致 | Pass | TestMapRequestSessionErrorExtractsBusyClientName |
 | CN-045 | P1 | 配对超时判定 | 远端 DeadlineExceeded、本地 context 超时、其它错误 | isPairingTimeoutError | 前两者为 true，其余为 false | 与预计一致 | Pass | TestIsPairingTimeoutError |
+| CN-046 | P0 | 会话建立后返回活动会话，释放后返回 false | 假被控端 | ConnectDevice 后 GetActiveSession，再 EndConnection 后 GetActiveSession | 建立后含 sessionID、会话令牌与对端地址，释放后返回 false | 与预计一致 | Pass | TestGetActiveSessionReturnsTokenAfterConnectAndFalseAfterRelease |
+| CN-047 | P0 | 会话建立与释放发出事件 | 已订阅 WatchSessions | ConnectDevice，再 EndConnection | 依次收到 SessionEstablished 与 SessionReleased，事件携带活动会话 | 与预计一致 | Pass | TestWatchSessionsEmitsEstablishedAndReleasedEvents |
+| CN-048 | P1 | 心跳发现会话结束也发出释放事件 | 假被控端心跳返回 PermissionDenied | ConnectDevice | 收到 SessionEstablished 与 SessionReleased | 与预计一致 | Pass | TestWatchSessionsEmitsReleasedWhenHeartbeatEndsSession |
+| CN-049 | P1 | 多个订阅者按顺序收到事件 | 两个订阅者 | ConnectDevice，再 EndConnection | 每个订阅者都按建立、释放的顺序收到 | 与预计一致 | Pass | TestWatchSessionsDeliversToEveryWatcherInOrder |
+| CN-050 | P1 | ctx 取消后关闭通道并摘除订阅 | 已订阅 | 取消 ctx | 通道关闭，订阅者登记被清除 | 与预计一致 | Pass | TestWatchSessionsClosesChannelWhenContextCanceled |
+| CN-051 | P1 | 注入的剪贴板与文件客户端工厂生效 | Options 注入两个工厂 | NewClipboardClient 与 NewFileClient | 返回非空客户端，工厂收到对端地址 | 与预计一致 | Pass | TestNewClipboardAndFileClientsUseInjectedFactories |
+| CN-052 | P0 | 默认客户端经 Dial 以明文 HTTP/2 访问对端 | 假对端目录，拨号返回已关闭连接 | 经默认客户端调用 PrepareUpload 与 Sync | 两次调用都返回错误，拨号记录为 tcp 100.64.0.2:47980 | 与预计一致 | Pass | TestDefaultStreamClientsDialPeerOverPlainHTTP2 |

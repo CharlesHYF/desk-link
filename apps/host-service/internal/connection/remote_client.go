@@ -1,6 +1,6 @@
-// 控制端访问被控端 SessionService 的客户端构造与远端错误映射
+// 控制端访问被控端 SessionService、ClipboardService 与 FileService 的客户端构造及远端错误映射
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-08
 
 package connection
 
@@ -17,6 +17,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/transferlimit"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -35,9 +36,7 @@ func newDefaultSessionClient(peers PeerDirectory) (func(peer netip.Addr) desklin
 	httpClient := &http.Client{Transport: transport}
 
 	newClient := func(peer netip.Addr) desklinkv1connect.SessionServiceClient {
-		baseURL := "http://" + net.JoinHostPort(peer.String(), strconv.Itoa(ports.RemoteAPIPort))
-
-		return desklinkv1connect.NewSessionServiceClient(httpClient, baseURL)
+		return desklinkv1connect.NewSessionServiceClient(httpClient, getRemoteBaseURL(peer))
 	}
 
 	return newClient, transport.CloseIdleConnections
@@ -109,4 +108,43 @@ func getBusyClientName(remoteError *connect.Error) string {
 // isPairingTimeoutError 判断提交配对 PIN 的失败是否为超时，远端返回 DeadlineExceeded 与本地超时都算。
 func isPairingTimeoutError(err error) bool {
 	return connect.CodeOf(err) == connect.CodeDeadlineExceeded || errors.Is(err, context.DeadlineExceeded)
+}
+
+// newDefaultStreamClients 创建经 peers.Dial 以明文 HTTP/2 访问对端的 ClipboardService 与 FileService 客户端工厂，并返回释放空闲连接的函数。
+func newDefaultStreamClients(peers PeerDirectory) (func(peer netip.Addr) desklinkv1connect.ClipboardServiceClient, func(peer netip.Addr) desklinkv1connect.FileServiceClient, func()) {
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+
+	transport := &http.Transport{
+		DialContext: func(ctx context.Context, network string, address string) (net.Conn, error) {
+			return peers.Dial(ctx, network, address)
+		},
+		Protocols:       protocols,
+		IdleConnTimeout: remoteIdleConnTimeout,
+	}
+	httpClient := &http.Client{Transport: transport}
+
+	newClipboardClient := func(peer netip.Addr) desklinkv1connect.ClipboardServiceClient {
+		return desklinkv1connect.NewClipboardServiceClient(httpClient, getRemoteBaseURL(peer), connect.WithReadMaxBytes(transferlimit.ClipboardReadMaxBytes))
+	}
+	newFileClient := func(peer netip.Addr) desklinkv1connect.FileServiceClient {
+		return desklinkv1connect.NewFileServiceClient(httpClient, getRemoteBaseURL(peer), connect.WithReadMaxBytes(transferlimit.FileReadMaxBytes))
+	}
+
+	return newClipboardClient, newFileClient, transport.CloseIdleConnections
+}
+
+// getRemoteBaseURL 返回对端 tailnet 接口的明文 HTTP 地址。
+func getRemoteBaseURL(peer netip.Addr) string {
+	return "http://" + net.JoinHostPort(peer.String(), strconv.Itoa(ports.RemoteAPIPort))
+}
+
+// NewClipboardClient 按对端地址创建 ClipboardService 客户端，供剪贴板转发连接被控端。
+func (service *Service) NewClipboardClient(peer netip.Addr) desklinkv1connect.ClipboardServiceClient {
+	return service.newClipboardClient(peer)
+}
+
+// NewFileClient 按对端地址创建 FileService 客户端，供文件转发连接被控端。
+func (service *Service) NewFileClient(peer netip.Addr) desklinkv1connect.FileServiceClient {
+	return service.newFileClient(peer)
 }
