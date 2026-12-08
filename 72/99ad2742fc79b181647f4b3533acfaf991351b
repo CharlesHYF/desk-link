@@ -6,7 +6,7 @@
  "base_sha": "bcabcf052c9f781b0285277da3d2364c0cddc48f",
  "verdict": "fail",
  "verifier": {
-  "agent_id": "task-verifier:0ad6d585-499b-4f9d-ae80-edb69f6c995a",
+  "agent_id": "task-verifier:20d5db85-d603-417b-8565-02cc7eee05b8",
   "model": "opus"
  },
  "author": {
@@ -16,10 +16,15 @@
  "ci": {
   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
   "exit_code": 0,
-  "output_sha256": "ca7de5dc205315498b70ae04d3ee7660b8d09c64d18b52d2e21ff87c35d38514",
-  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-952324828/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  "output_sha256": "a17820919d15c16b741275cf788d9a17683bac6e16bb47105ea4d8876c95ea8e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1323514010/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
  },
  "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
   {
    "cmd": "git diff --stat bcabcf052c9f781b0285277da3d2364c0cddc48f..7299ad2742fc79b181647f4b3533acfaf991351b",
    "claimed_exit": 0,
@@ -29,49 +34,26 @@
    "output_tail": " docs/decisions.md                                  |  18 ++\n docs/modules/README.md                             |   1 +\n docs/modules/desktop/presence.md                   | 133 ++++++++++++\n docs/modules/desktop/settings.md                   |   2 +-\n docs/modules/host-service/cleanup.md               |   2 +-\n docs/modules/installer/teardown.md                 |   2 +\n test_cases/desktop/unit/presence_test_cases.md     |  53 +++++\n 26 files changed, 2146 insertions(+), 10 deletions(-)"
   },
   {
-   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
-   "claimed_exit": 0,
+   "cmd": "uv run --no-project --with pytest python -m pytest -q -p no:cacheprovider verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
    "replayed": false
-  },
-  {
-   "cmd": "git diff --name-only bcabcf052c9f781b0285277da3d2364c0cddc48f..7299ad2742fc79b181647f4b3533acfaf991351b -- apps/installer",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "output_tail": ""
-  },
-  {
-   "cmd": "python3 -c \"\nimport sys; sys.path.insert(0,'verify_probe')\nimport test_probe_verify as p\nfor name in ['test_teardown_deletes_hkcu_run_value','test_external_quit_is_intercepted_by_close_to_tray','test_plist_idempotent_with_unicode_path']:\n    try:\n        getattr(p,name)(); print('PASS', name)\n    except AssertionError as e:\n        print('FAIL', name, str(e)[:300])\n\"",
-   "claimed_exit": 0,
-   "exit_code": 0,
-   "replayed": true,
-   "output_sha256": "87ec7fb41c78eaa9fe079ccbb1f0f849a4c12b5c8331919bc57ffb261a35a6e1",
-   "output_tail": "FAIL test_teardown_deletes_hkcu_run_value \nPASS test_external_quit_is_intercepted_by_close_to_tray\nPASS test_plist_idempotent_with_unicode_path"
   }
  ],
  "findings": [
   {
    "severity": "blocking",
    "file": "apps/installer/internal/teardown/steps.go",
-   "line": 1,
-   "description": "子任务说明第二部分要求 Windows 卸载在 teardown/steps.go 删除当前用户 HKCU Run 的 DeskLink 值（不存在视为成功），并通过 winsys 抽象和 winsysfake 测试。验收点也写明“cleanup 与 teardown 测试：删除登录项 plist 与 Run 值”。本次提交没有改动 apps/installer 下的任何文件，作者在 docs/modules/installer/teardown.md 和 docs/decisions.md 第 34 条里把它登记为“尚未实现”。实际影响：桌面应用发布构建启动时会写入 HKCU Run 的 DeskLink 值（loginitem_windows.go），卸载后这个值仍然留在注册表里，用户每次登录 Windows 都会去启动一个已经不存在的 exe。作者认为 winsys 不在文件范围内（winsys.RegistryController 确实只有 Write/Read/DeleteUninstallEntry，没有读写 HKCU 的方法），但这一点应该在交付前升级给负责人，让负责人决定扩大范围或拆出任务，不能把验收点直接留空。",
-   "evidence": "探测 verify_probe/test_probe_verify.py::test_teardown_deletes_hkcu_run_value 失败。在 steps.go 和 winsys.go 中执行 grep -n \"Run\\b\\|HKCU\\|CURRENT_USER\"，没有任何匹配。执行 git diff --name-only bcabcf0..7299ad2 -- apps/installer，输出为空。teardown.md 新增的说明原文：'本次任务文件范围不含 winsys，该项尚未实现'。"
+   "line": 329,
+   "description": "子任务说明第二部分和验收点“cleanup 与 teardown 测试：删除登录项 plist 与 Run 值，不存在时不报错”都要求 Windows 卸载删除当前用户 HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 下的 DeskLink 值，本次提交没有实现。apps/installer 下没有任何文件改动，teardown.md 和 decisions.md 第 34 条把它记为“尚未实现”。发布构建启动时，loginitem_windows.go:55-68 会写入该 Run 值。卸载后这个值仍然留在注册表里，用户每次登录 Windows 都会尝试启动一个已经被删除的 exe。作者的反驳承认问题存在，没有证明实现符合方案。反驳只说明 winsys.RegistryController 缺少 HKCU 方法、而 winsys 不在文件范围内。这个范围冲突应在交付前交给负责人决定（扩大范围或拆成独立任务），不能直接放过验收点。所以这个问题仍然阻塞。",
+   "evidence": "探测 verify_probe/test_probe_verify.py::test_teardown_deletes_hkcu_run_value 失败，输出“AssertionError: teardown/steps.go 没有删除 HKCU Run 的 DeskLink 值”。winsys.go:133-140 的 RegistryController 只有 Write/Read/DeleteUninstallEntry 三个方法。git diff --stat bcabcf0..7299ad2 的 26 个改动文件里没有 apps/installer 下的文件。docs/modules/installer/teardown.md 新增的说明原文是“本次任务文件范围不含 winsys，该项尚未实现”。"
   },
   {
    "severity": "minor",
-   "file": "apps/desktop/internal/presence/window.go",
-   "line": 55,
-   "description": "isQuitting 只在 WindowLifecycle.Quit 中置位，也就是托盘“退出”和关闭到托盘关闭时的退出这两条路径。其他路径发起的退出不经过它：update.NewDefaultService 收到的是 bridge.Quit（main.go:233），macOS 还有 Cmd+Q 和 Dock 的“退出”。这些路径会走 Wails App.cleanup，cleanup 对每个窗口调用 window.Close() 并发出 WindowClosing。此时如果 isCloseToTray=true，HandleClosing 会把这次关闭当作关闭到托盘：隐藏窗口并取消关闭。进程最后仍会退出，看 Wails 源码目前不会挂住，但退出语义和文档“退出过程中的窗口关闭请求不再被关闭到托盘拦截”不一致。建议把 update 服务的退出也接到 lifecycle.Quit，或者在 OnShutdown 中置位 isQuitting。",
-   "evidence": "探测 TestProbeExternalQuitIsInterceptedWhenCloseToTray 通过：没调用 lifecycle.Quit 时，HandleClosing 返回 cancelled=true，并且 hideCount=1。Wails v3.1.0 的 application.go:974-979 在 cleanup 中对每个窗口调用 window.Close()，webview_window.go:1287-1293 的 Close 会发出 WindowClosing。"
-  },
-  {
-   "severity": "minor",
-   "file": "apps/desktop/cmd/desklink/main.go",
-   "line": 95,
-   "description": "macOS 上以 --background 启动且 isOpenWindowAtLogin=false 时，代码只把主窗口设为 Hidden，没有切换 ActivationPolicy，所以 Dock 图标仍然显示。子任务要求的是“不显示主窗口，只常驻托盘”，Mac 上实际是常驻菜单栏，同时还留着 Dock 图标。presence.md 没有说明这个差异，建议在文档中写明，或者另开任务处理。",
-   "evidence": "代码阅读：main.go 只设置了 Hidden: !presence.ShouldShowMainWindow(...)，application.Options.Mac 中只改了 ApplicationShouldTerminateAfterLastWindowClosed，没有设置 ActivationPolicy。"
+   "file": "apps/desktop/internal/presence/banner.go",
+   "line": 71,
+   "description": "布尔字段名 isCloseAllow 语法不完整，应改为 isCloseAllowed，见名知义更清楚。",
+   "evidence": "banner.go:71 `isCloseAllow atomic.Bool`"
   }
  ],
- "created_at": "2026-12-08T11:42:25Z"
+ "created_at": "2026-12-08T11:50:41Z"
 }
