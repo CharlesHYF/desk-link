@@ -127,7 +127,10 @@ func TestUserAppDataDirsReturnsOnlyExistingDirectories(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, dir := range dirs {
-		assert.True(t, strings.HasSuffix(strings.ToLower(dir), `appdata\roaming\desklink`), dir)
+		lowerDir := strings.ToLower(dir)
+		isRoamingDir := strings.HasSuffix(lowerDir, `appdata\roaming\desklink`)
+		isLocalDir := strings.HasSuffix(lowerDir, `appdata\local\desklink`)
+		assert.True(t, isRoamingDir || isLocalDir, dir)
 
 		stat, err := os.Stat(dir)
 		require.NoError(t, err, dir)

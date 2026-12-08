@@ -8,6 +8,7 @@ package winsys
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 )
 
@@ -51,6 +52,12 @@ const (
 
 // userProfileSIDPrefixes 是本地与域用户、微软账户用户的 SID 前缀，系统服务账户的 SID 不在其中。
 var userProfileSIDPrefixes = []string{"S-1-5-21-", "S-1-12-1-"}
+
+// userAppDataRelativeDirs 是用户配置目录下 DeskLink 目录的相对路径，Roaming 存界面设置，Local 存桌面端日志。
+var userAppDataRelativeDirs = [][]string{
+	{"AppData", "Roaming", "DeskLink"},
+	{"AppData", "Local", "DeskLink"},
+}
 
 var (
 	// ErrUnsupportedPlatform 表示当前平台不是 Windows，没有可用的系统操作实现。
@@ -192,7 +199,7 @@ type SystemInfo interface {
 	Folders() (Folders, error)
 	// FreeBytes 返回 path 所在磁盘对当前用户的可用字节数，path 不存在时取最近的已存在上级目录。
 	FreeBytes(path string) (uint64, error)
-	// UserAppDataDirs 返回每个本地用户已存在的 AppData\Roaming\DeskLink 目录。
+	// UserAppDataDirs 返回每个本地用户已存在的 AppData\Roaming\DeskLink 与 AppData\Local\DeskLink 目录。
 	UserAppDataDirs() ([]string, error)
 }
 
@@ -423,4 +430,27 @@ func parseUninstallValues(keyName string, values uninstallValues) UninstallEntry
 		InstallLocation: values.Strings[uninstallValueInstallLocation],
 		EstimatedSizeKB: values.DWords[uninstallValueEstimatedSize],
 	}
+}
+
+// BuildUserAppDataDirs 按用户配置目录列表依次拼接各相对路径，只返回 isDirectory 判定存在的目录，跳过空路径。
+func BuildUserAppDataDirs(profilePaths []string, isDirectory func(path string) bool) []string {
+	appDataDirs := []string{}
+
+	for _, profilePath := range profilePaths {
+		if profilePath == "" {
+			continue
+		}
+
+		for _, relativeParts := range userAppDataRelativeDirs {
+			appDataDir := filepath.Join(append([]string{profilePath}, relativeParts...)...)
+
+			if !isDirectory(appDataDir) {
+				continue
+			}
+
+			appDataDirs = append(appDataDirs, appDataDir)
+		}
+	}
+
+	return appDataDirs
 }

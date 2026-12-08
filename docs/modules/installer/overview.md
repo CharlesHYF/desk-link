@@ -334,9 +334,11 @@ apps/installer/
              |
              v
 +---------------------------+  KeepData 为真   +--------------------------+
-| 9 remove-data             | ---------------> | skipped，保留 DataDir 与 |
-| KeepData 为假时删除       |                  | %APPDATA%\DeskLink，     |
-| DataDir 与各用户目录      |                  | 填写 KeptDataDirs        |
+| 9 remove-data             | ---------------> | skipped，保留 DataDir、  |
+| KeepData 为假时删除       |                  | %APPDATA%\DeskLink 与    |
+| DataDir 与各用户          |                  | %LOCALAPPDATA%\DeskLink，|
+| %APPDATA%\DeskLink 与     |                  | 填写 KeptDataDirs        |
+| %LOCALAPPDATA%\DeskLink   |                  |                          |
 +---------------------------+                  +--------------------------+
              |
              v

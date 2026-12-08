@@ -1,6 +1,6 @@
 // Windows 真实实现的系统入口、COM 初始化、系统目录查询与文件权限操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package winsys
 
@@ -22,8 +22,6 @@ const (
 	profileListRegistryPath = `SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`
 	// profileImagePathValue 是 ProfileList 子键里保存用户配置目录的值名。
 	profileImagePathValue = "ProfileImagePath"
-	// userAppDataRelativePath 是用户配置目录下 DeskLink 界面设置的相对路径。
-	userAppDataRelativePath = `AppData\Roaming\DeskLink`
 	// secureDataDirSDDL 授予 SYSTEM 与管理员完全控制，Users 只读根目录下的文件，并禁止继承上级目录权限。
 	secureDataDirSDDL = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)(A;OINP;FR;;;BU)"
 	// dataDirPermission 是创建数据目录时的基础权限位，Windows 上实际访问控制由 DACL 决定。
@@ -179,7 +177,7 @@ func findExistingPath(path string) string {
 	}
 }
 
-// UserAppDataDirs 从 ProfileList 枚举本地用户配置目录，只返回已存在的 AppData\Roaming\DeskLink。
+// UserAppDataDirs 从 ProfileList 枚举本地用户配置目录，只返回已存在的 AppData\Roaming\DeskLink 与 AppData\Local\DeskLink。
 func (systemInfo) UserAppDataDirs() ([]string, error) {
 	profileList, err := registry.OpenKey(registry.LOCAL_MACHINE, profileListRegistryPath, registry.ENUMERATE_SUB_KEYS|registry.WOW64_64KEY)
 	if err != nil {
@@ -192,7 +190,7 @@ func (systemInfo) UserAppDataDirs() ([]string, error) {
 		return nil, fmt.Errorf("枚举用户配置列表失败: %w", err)
 	}
 
-	appDataDirs := []string{}
+	profilePaths := []string{}
 
 	for _, sid := range sids {
 		if !isUserProfileSID(sid) {
@@ -204,17 +202,17 @@ func (systemInfo) UserAppDataDirs() ([]string, error) {
 			continue
 		}
 
-		appDataDir := filepath.Join(profilePath, userAppDataRelativePath)
-		stat, err := os.Stat(appDataDir)
-
-		if err != nil || !stat.IsDir() {
-			continue
-		}
-
-		appDataDirs = append(appDataDirs, appDataDir)
+		profilePaths = append(profilePaths, profilePath)
 	}
 
-	return appDataDirs, nil
+	return BuildUserAppDataDirs(profilePaths, isExistingDir), nil
+}
+
+// isExistingDir 判断路径是否存在且是目录。
+func isExistingDir(path string) bool {
+	stat, err := os.Stat(path)
+
+	return err == nil && stat.IsDir()
 }
 
 // readProfileImagePath 读取指定 SID 的用户配置目录并展开环境变量。
