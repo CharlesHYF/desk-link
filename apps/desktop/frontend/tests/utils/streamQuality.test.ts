@@ -1,156 +1,139 @@
 /**
- * 画质交集、预设与默认码率规则的测试
+ * 画质展示格式化函数的单元测试：分辨率、显示器文案、当前选择摘要与显示器单选项
  * 创建日期：2026-12-04
  * 修改日期：2026-12-07
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { mockDeskDataSource } from "@/services/modules/mock";
-import { computeQualityOptions, DEFAULT_DISPLAY, findDisplay, suggestBitrate, summarizeHost } from "@/utils/streamQuality";
+import { buildDisplayOptions, formatDisplayDetail, formatDisplayName, formatResolution, formatSelectionSummary } from "@/utils/streamQuality";
 
-import type { DeskDevice, DeskSnapshot } from "@/types";
+import type { QualityHostDisplayRespVO, QualitySelectionRespVO } from "@/types";
 
-let fixture: DeskSnapshot;
+const PRIMARY_DISPLAY: QualityHostDisplayRespVO = {
+	id: "display-1",
+	name: "主显示器",
+	isPrimary: true,
+	width: 3840,
+	height: 2160,
+	maxRefreshHz: 144,
+	isHdrEnabled: true,
+};
 
-beforeAll(async () => {
-	fixture = await mockDeskDataSource.loadSnapshot();
-});
+const SECONDARY_DISPLAY: QualityHostDisplayRespVO = {
+	id: "display-2",
+	name: "副显示器",
+	isPrimary: false,
+	width: 1920,
+	height: 1080,
+	maxRefreshHz: 60,
+	isHdrEnabled: false,
+};
 
-/**
- * 按编号取模拟设备
- * @param id 设备编号
- */
-function deviceById(id: string): DeskDevice {
-	for (const device of fixture.devices) {
-		if (device.id === id) {
-			return device;
-		}
-	}
+const VIRTUAL_DISPLAY: QualityHostDisplayRespVO = {
+	id: "virtual-privacy",
+	name: "虚拟显示器（防窥）",
+	isPrimary: false,
+	width: 0,
+	height: 0,
+	maxRefreshHz: 0,
+	isHdrEnabled: false,
+};
 
-	throw new Error(`未找到设备 ${id}`);
-}
+const SELECTION: QualitySelectionRespVO = {
+	preset: "balanced",
+	width: 2560,
+	height: 1440,
+	fps: 60,
+	bitrateMbps: 40,
+	codec: "auto",
+	isHdr: false,
+};
 
-describe("suggestBitrate", () => {
-	it("与 moonlight-qt 默认码率一致", () => {
-		expect(suggestBitrate("1080p", 60)).toBe(20);
-		expect(suggestBitrate("1440p", 60)).toBe(40);
-		expect(suggestBitrate("2160p", 60)).toBe(80);
-		expect(suggestBitrate("2160p", 120)).toBe(113);
+describe("formatResolution", () => {
+	it("按宽×高格式化数值分辨率", () => {
+		expect(formatResolution(3840, 2160)).toBe("3840×2160");
+		expect(formatResolution(1280, 720)).toBe("1280×720");
 	});
 });
 
-describe("computeQualityOptions", () => {
-	it("4K 60Hz HDR 显示器：高清 4K 60、均衡 2K 60、流畅 1080p 60，90 帧不可选", () => {
-		const device = deviceById("office-pc");
-		const options = computeQualityOptions(device, findDisplay(device, "m1"), fixture.controller, false);
-		const labels: string[] = [];
-
-		for (const preset of options.presets) {
-			labels.push(preset.label);
-		}
-
-		expect(labels).toEqual(["流畅 · 1080p 60", "均衡 · 2K 60", "高清 · 4K 60"]);
-		expect(options.frameRates[2]).toMatchObject({
-			value: 90,
-			isDisabled: true,
-			reason: "目标显示器最高 60 Hz",
-		});
-		expect(options.hdrReason).toBe("");
+describe("formatDisplayDetail", () => {
+	it("写出原生分辨率与最高刷新率，开启 HDR 时追加 HDR", () => {
+		expect(formatDisplayDetail(PRIMARY_DISPLAY)).toBe("3840×2160 · 144 Hz · HDR");
 	});
 
-	it("2K 165Hz 显示器：4K 不可选，帧率受本机 120Hz 与编码器限制", () => {
-		const device = deviceById("office-pc");
-		const options = computeQualityOptions(device, findDisplay(device, "m2"), fixture.controller, false);
-
-		expect(options.resolutions[3]).toMatchObject({
-			isDisabled: true,
-			reason: "目标显示器最高 2K",
-		});
-		expect(options.maxFrameRate).toBe(120);
-		expect(options.presets[2].label).toBe("高清 · 2K 120");
-		expect(options.hdrReason).toBe("目标显示器未开启 HDR");
-	});
-
-	it("1080p 60 笔记本：均衡与高清同分辨率时码率取 60%，流畅降到 720p", () => {
-		const device = deviceById("meeting-room");
-		const options = computeQualityOptions(device, findDisplay(device, "m1"), fixture.controller, false);
-
-		expect(options.presets[0]).toMatchObject({
-			resolution: "720p",
-			frameRate: 60,
-		});
-		expect(options.presets[1]).toMatchObject({
-			resolution: "1080p",
-			bitrateMbps: 12,
-		});
-		expect(options.presets[2]).toMatchObject({
-			resolution: "1080p",
-			bitrateMbps: 20,
-		});
-	});
-
-	it("Windows 防窥开启后按本机屏幕分辨率提供虚拟显示器", () => {
-		const device = deviceById("meeting-room");
-		const options = computeQualityOptions(device, findDisplay(device, "m1"), fixture.controller, true);
-
-		expect(options.isVirtualDisplay).toBe(true);
-		expect(options.resolutions[2].isDisabled).toBe(false);
-		expect(options.resolutions[3].isDisabled).toBe(true);
-	});
-
-	it("编码选项只保留双方都支持的格式，并提供自动", () => {
-		const device = deviceById("office-pc");
-		const options = computeQualityOptions(device, findDisplay(device, "m1"), fixture.controller, false);
-
-		expect(options.codecs[0].value).toBe("auto");
-		expect(options.codecs[3]).toMatchObject({
-			value: "AV1",
-			isDisabled: true,
-			reason: "本机不支持 AV1 解码",
-		});
+	it("未开启 HDR 时不追加 HDR", () => {
+		expect(formatDisplayDetail(SECONDARY_DISPLAY)).toBe("1920×1080 · 60 Hz");
 	});
 });
 
-describe("summarizeHost", () => {
-	it("按显示器分别列出画质，编码格式只列一次", () => {
-		expect(summarizeHost(deviceById("office-pc"))).toBe("4K 60 HDR / 2K 120 · HEVC/AV1");
-		expect(summarizeHost(deviceById("render-box"))).toBe("4K 144 HDR · HEVC/AV1");
-		expect(summarizeHost(deviceById("meeting-room"))).toBe("1080p 60 · HEVC");
+describe("formatDisplayName", () => {
+	it("主屏追加主屏标记，其他显示器只写名称", () => {
+		expect(formatDisplayName(PRIMARY_DISPLAY)).toBe("主显示器（主屏）");
+		expect(formatDisplayName(SECONDARY_DISPLAY)).toBe("副显示器");
 	});
 });
 
-describe("findDisplay", () => {
-	it("找不到编号时返回设备的第一块显示器", () => {
-		const device = deviceById("office-pc");
-
-		expect(findDisplay(device, "missing")).toBe(device.displays[0]);
-		expect(findDisplay(device, "m2")).toBe(device.displays[1]);
+describe("formatSelectionSummary", () => {
+	it("写出分辨率、帧率与自动编码", () => {
+		expect(formatSelectionSummary(SELECTION)).toBe("2560×1440 · 60 fps · 自动编码");
 	});
 
-	it("显示器列表为空时返回默认显示器：主屏、1080p、60 Hz、无 HDR", () => {
-		const device: DeskDevice = {
-			...deviceById("office-pc"),
-			displays: [],
-		};
-		const display = findDisplay(device, "m1");
+	it("指定编码并开启 HDR 时写出编码与 HDR", () => {
+		expect(formatSelectionSummary({
+			...SELECTION,
+			codec: "HEVC",
+			isHdr: true,
+		})).toBe("2560×1440 · 60 fps · HEVC · HDR");
+	});
+});
 
-		expect(display).toBe(DEFAULT_DISPLAY);
-		expect(display).toMatchObject({
-			id: "m1",
-			nativeResolution: "1080p",
-			maxRefreshHz: 60,
-			hasHdr: false,
-			isPrimary: true,
-		});
+describe("buildDisplayOptions", () => {
+	it("按显示器顺序生成单选项，描述为分辨率、刷新率与 HDR", () => {
+		const options = buildDisplayOptions([
+			PRIMARY_DISPLAY,
+			SECONDARY_DISPLAY,
+		]);
+
+		expect(options).toEqual([
+			{
+				label: "主显示器（主屏）",
+				desc: "3840×2160 · 144 Hz · HDR",
+				value: "display-1",
+			},
+
+			{
+				label: "副显示器",
+				desc: "1920×1080 · 60 Hz",
+				value: "display-2",
+			},
+		]);
 	});
 
-	it("默认显示器可用于计算画质选项", () => {
-		const device: DeskDevice = {
-			...deviceById("office-pc"),
-			displays: [],
-		};
-		const options = computeQualityOptions(device, findDisplay(device, ""), fixture.controller, false);
+	it("没有分辨率的虚拟显示器不写描述", () => {
+		const options = buildDisplayOptions([
+			VIRTUAL_DISPLAY,
+		]);
 
-		expect(options.presets.length).toBeGreaterThan(0);
+		expect(options[0].label).toBe("虚拟显示器（防窥）");
+		expect(options[0].desc).toBe("");
+	});
+
+	it("显示器列表为空时返回空数组", () => {
+		expect(buildDisplayOptions([])).toEqual([]);
+	});
+});
+
+describe("TS 侧不再保留画质计算", () => {
+	it("模块只导出格式化函数与默认显示器常量", async () => {
+		const exported = await import("@/utils/streamQuality");
+
+		expect(Object.keys(exported).sort()).toEqual([
+			"DEFAULT_DISPLAY",
+			"buildDisplayOptions",
+			"formatDisplayDetail",
+			"formatDisplayName",
+			"formatResolution",
+			"formatSelectionSummary",
+		]);
 	});
 });

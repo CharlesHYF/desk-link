@@ -1,6 +1,6 @@
 // 会话管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package session
 
@@ -197,6 +197,24 @@ func TestReconnectRequiresSameClientIDAndPeerHost(t *testing.T) {
 	assert.ErrorIs(t, err, ErrSessionActive, "空 client_id 不能顶替")
 }
 
+func TestCheckOpenableMatchesOpenWithoutCreatingSession(t *testing.T) {
+	manager, clock := newClockedManager()
+	require.NoError(t, manager.CheckOpenable("client-1", "100.64.0.1"))
+
+	_, hasActive := manager.GetActive()
+	assert.False(t, hasActive, "预检不能创建会话")
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.NoError(t, manager.CheckOpenable("client-1", "100.64.0.1"), "同一设备重连可以通过")
+	assert.ErrorIs(t, manager.CheckOpenable("client-2", "100.64.0.1"), ErrSessionActive)
+	assert.ErrorIs(t, manager.CheckOpenable("client-1", "100.64.0.9"), ErrSessionActive)
+
+	clock.Advance(31 * time.Second)
+	require.NoError(t, manager.CheckOpenable("client-2", "100.64.0.2"), "过期会话不再占用")
+}
+
 func TestEndRejectsExpiredSession(t *testing.T) {
 	manager, clock := newClockedManager()
 	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
@@ -349,6 +367,50 @@ func TestEndHandlerNotCalledWhenSameDeviceReplacesSession(t *testing.T) {
 	assert.Empty(t, recorder.getSessions())
 }
 
+func TestReplaceHandlerReceivesReplacedAndOpenedSession(t *testing.T) {
+	manager, _ := newClockedManager()
+	replacedSessions := []Session{}
+	openedSessions := []Session{}
+
+	manager.SetReplaceHandler(func(replaced Session, opened Session) {
+		replacedSessions = append(replacedSessions, replaced)
+		openedSessions = append(openedSessions, opened)
+
+		_, hasActive := manager.GetActive()
+		assert.True(t, hasActive, "替换处理函数在锁外执行")
+	})
+
+	first, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.True(t, manager.MarkPairingRevocable(first.ID))
+
+	assert.Empty(t, replacedSessions, "首次创建会话没有被替换的会话")
+
+	second, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	require.Len(t, replacedSessions, 1)
+	assert.Equal(t, first.ID, replacedSessions[0].ID)
+	assert.True(t, replacedSessions[0].IsPairingRevocable)
+	assert.Equal(t, second.ID, openedSessions[0].ID)
+}
+
+func TestReplaceHandlerNotCalledWhenOpenIsRejected(t *testing.T) {
+	manager, _ := newClockedManager()
+	callCount := 0
+
+	manager.SetReplaceHandler(func(Session, Session) {
+		callCount++
+	})
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	_, err = manager.Open("client-2", "other-mac", "100.64.0.2")
+
+	require.ErrorIs(t, err, ErrSessionActive)
+	assert.Zero(t, callCount)
+}
+
 func TestEndHandlerRunsOutsideLock(t *testing.T) {
 	manager, _ := newClockedManager()
 	callCount := 0
@@ -434,4 +496,33 @@ func TestRunExpiryCheckReturnsImmediatelyForNonPositiveInterval(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("interval 为 0 时应立即返回")
 	}
+}
+
+func TestMarkPairingRevocableIsPassedToEndHandler(t *testing.T) {
+	manager, _ := newClockedManager()
+	recorder := &endRecorder{}
+	manager.SetEndHandler(recorder.handle)
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	require.False(t, opened.IsPairingRevocable)
+	require.True(t, manager.MarkPairingRevocable(opened.ID))
+	require.NoError(t, manager.End(opened.ID))
+
+	ended := recorder.getSessions()
+
+	require.Len(t, ended, 1)
+	assert.True(t, ended[0].IsPairingRevocable)
+}
+
+func TestMarkPairingRevocableRejectsUnknownSession(t *testing.T) {
+	manager, _ := newClockedManager()
+
+	assert.False(t, manager.MarkPairingRevocable("missing"))
+
+	opened, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	assert.False(t, manager.MarkPairingRevocable("other-id"))
+	assert.False(t, opened.IsPairingRevocable)
 }

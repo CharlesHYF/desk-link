@@ -16,8 +16,8 @@
 | HS-010 | P0 | 环境变量覆盖默认配置 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_HOSTNAME | DefaultOptions | 状态目录为数据目录下的 tailnet，设备名取环境变量 | 与预计一致 | Pass | options_test.go |
 | HS-011 | P1 | 设备名默认取电脑名 | DESKLINK_HOSTNAME 为空 | DefaultOptions | 设备名等于 os.Hostname | 与预计一致 | Pass | options_test.go |
 | HS-012 | P2 | 数据目录系统默认位置 | 未设置 DESKLINK_DATA_DIR | getDataDir | macOS 为 /Library/Application Support/DeskLink，Windows 为 ProgramData 下的 DeskLink | 与预计一致 | Pass | options_test.go |
-| HS-013 | P0 | 环境变量与默认路径 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_SUNSHINE_BIN | DefaultOptions | SunshineBinaryPath 取环境变量，SunshineConfigDir 为数据目录下的 sunshine，ConnectionStatePath 为数据目录下的 connections.json | 与预计一致 | Pass | options_test.go |
-| HS-014 | P1 | 未设置 Sunshine 环境变量 | DESKLINK_SUNSHINE_BIN 为空 | DefaultOptions | SunshineBinaryPath 为空 | 与预计一致 | Pass | TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment |
+| HS-013 | P0 | 环境变量与默认路径 | 设置 DESKLINK_DATA_DIR 与 DESKLINK_SUNSHINE_BIN | DefaultOptions | SunshineBinaryPath 取环境变量，SunshineServiceControl 为 nil，SunshineConfigDir 为数据目录下的 sunshine，ConnectionStatePath 为数据目录下的 connections.json | 与预计一致 | Pass | options_test.go |
+| HS-014 | P1 | 未设置 Sunshine 环境变量 | DESKLINK_SUNSHINE_BIN 为空，测试程序不在已部署或安装路径 | DefaultOptions | SunshineBinaryPath 为空 | 与预计一致 | Pass | TestDefaultOptionsLeavesSunshineBinaryEmptyWithoutEnvironment |
 | HS-015 | P0 | 未配置 Sunshine 时配对保持未实现 | SunshineBinaryPath 为空，假 Sunshine 工厂 | Run 后申请会话并 SubmitPairingPin | `Unimplemented`，证书指纹为空，没有创建或启动 Sunshine | 与预计一致 | Pass | TestSubmitPairingPinIsUnimplementedWithoutSunshineBinary |
 | HS-016 | P0 | 配置后经注入的提交器配对成功 | 假 Sunshine 申请会话时没有待配对请求，之后出现一个 | 申请会话后 SubmitPairingPin(4321) | 成功，假 Sunshine 收到 pairing_id、PIN 与客户端名；工厂收到二进制路径与配置目录 | 与预计一致 | Pass | TestSubmitPairingPinSucceedsThroughInjectedSubmitter |
 | HS-017 | P0 | 证书指纹填充 | 配置文件含一张 PEM 证书 | RequestSession | certificate_fingerprint 等于证书 DER 的 SHA-256 小写十六进制 | 与预计一致 | Pass | TestRequestSessionReturnsSunshineCertificateFingerprint |
@@ -38,9 +38,22 @@
 | HS-032 | P0 | DESKLINK_DISABLE_APPWATCH=1 时不监视 | 设置该环境变量为 1 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsDisablesAppWatchWithDisableEnv |
 | HS-033 | P1 | 当前程序不是已部署服务程序时不监视 | 未设置两个环境变量，测试程序不在 HelperBinary 路径 | DefaultOptions | AppWatch 为 nil | 与预计一致 | Pass | TestDefaultOptionsSkipsAppWatchWhenNotRunningFromHelperPath |
 | HS-034 | P0 | 创建监视的系统与路径条件 | 临时目录布局 | createAppWatch 传入 darwin 与 HelperBinary、windows、linux、应用包内路径 | 仅 darwin 且路径等于 HelperBinary 时返回非 nil | 与预计一致 | Pass | TestCreateAppWatchRequiresDarwinAndHelperPath |
-| HS-035 | P0 | 本地接口读写接收目录 | 配置了控制端设备记录文件路径 | 经本地传输接口 GetReceiveDirectory、SetReceiveDirectory(相对路径)、SetReceiveDirectory(绝对路径) | 初始为空；相对路径 InvalidArgument；设置后读回绝对路径 | 与预计一致 | Pass | TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory |
-| HS-036 | P0 | 本地传输接口校验访问令牌 | 服务已启动 | 用错误令牌调用 GetReceiveDirectory | Unauthenticated | 与预计一致 | Pass | TestStartAPIServersLocalTransferRejectsWrongToken |
-| HS-037 | P0 | tailnet 接口完成 PrepareUpload 与 Upload | 接收目录已设置，假节点同账号 | RequestSession 后 PrepareUpload，再 Upload 一个 5 字节文件 | 返回 saved_path 位于接收目录，文件内容为 hello | 与预计一致 | Pass | TestStartAPIServersRemoteInterfaceReceivesUploadedFile |
-| HS-038 | P0 | tailnet 接口的 ClipboardService 已接线 | 会话已建立 | 带令牌打开 Sync 后关闭请求端 | 流正常结束为 io.EOF，不是 Unimplemented | 与预计一致 | Pass | TestStartAPIServersRemoteClipboardIsImplemented |
-| HS-039 | P1 | 未配置控制端设备记录文件路径时文件接收保持未实现 | ConnectionStatePath 为空 | PrepareUpload | Unimplemented | 与预计一致 | Pass | TestStartAPIServersWithoutConnectionStatePathLeavesFilesUnimplemented |
-| HS-040 | P0 | 默认配置推导接收目录记录文件路径 | 设置 DESKLINK_DATA_DIR | DefaultOptions 后调用 getReceiveDirectoryPath | 为数据目录下的 receive-dir.json | 与预计一致 | Pass | options_test.go |
+| HS-035 | P0 | 环境变量优先 | 环境变量设置 /opt/sunshine/sunshine，同时已部署的 Sunshine 存在 | resolveSunshineLaunch(darwin, HelperBinary) | BinaryPath 为环境变量值，ServiceControl 为 nil | 与预计一致 | Pass | TestResolveSunshineLaunchPrefersEnvironmentOverride |
+| HS-036 | P0 | darwin 已部署启用服务模式 | 未设置环境变量，当前程序等于 HelperBinary，SunshineBinary 存在 | resolveSunshineLaunch(darwin, HelperBinary) | BinaryPath 为 SunshineBinary，ServiceControl 非 nil，ServiceName 为 com.desklink.sunshine | 与预计一致 | Pass | TestResolveSunshineLaunchUsesServiceModeWhenDarwinDeployed |
+| HS-037 | P1 | darwin 已部署但缺 Sunshine.app | 当前程序等于 HelperBinary，SunshineBinary 不存在 | resolveSunshineLaunch | 不启用，日志含 SunshineBinary 路径 | 与预计一致 | Pass | TestResolveSunshineLaunchDisablesWhenDarwinDeployedWithoutSunshineApp |
+| HS-038 | P0 | darwin 应用包内启用子进程模式 | 当前程序为 X.app/Contents/Resources/desk-link，包内 Sunshine 可执行文件存在 | resolveSunshineLaunch(darwin, 应用包内路径) | BinaryPath 为包内可执行文件，ServiceControl 为 nil | 与预计一致 | Pass | TestResolveSunshineLaunchUsesSubprocessInsideAppBundle |
+| HS-039 | P1 | 应用包规则的边界 | 程序名不是 desk-link、不在 Resources、不在 .app 内、系统为 linux | resolveSunshineLaunch | 均不启用 | 与预计一致 | Pass | TestResolveSunshineLaunchIgnoresPathsOutsideAppBundle |
+| HS-040 | P0 | windows 安装目录启用服务模式 | 当前程序目录下存在 sunshine/sunshine.exe | resolveSunshineLaunch(windows, 安装目录下的 desk-link.exe) | BinaryPath 为该 sunshine.exe，ServiceControl 非 nil，ServiceName 为 desk-link-sunshine | 与预计一致 | Pass | TestResolveSunshineLaunchUsesServiceModeInWindowsInstallDir |
+| HS-041 | P0 | 全部缺失时禁用并告警 | darwin 已部署、windows 安装目录、linux 都没有 Sunshine | resolveSunshineLaunch | 不启用，恰好一条 Warn，日志含查过的路径 | 与预计一致 | Pass | TestResolveSunshineLaunchDisablesAndWarnsWhenNothingFound |
+| HS-042 | P2 | 当前程序路径为空 | 未设置环境变量，路径为空 | resolveSunshineLaunch | 返回错误 | 与预计一致 | Pass | TestResolveSunshineLaunchRejectsEmptyExecutablePathWithoutOverride |
+| HS-043 | P0 | macOS 部署配置目录一致 | darwin 系统数据目录 | getDataDirForSystem 与 sunshine.NewLayout | 配置目录等于 macdeploy Layout.SunshineConfigDir，sunshine.conf 等于 SunshineConfigFile | 与预计一致 | Pass | TestSunshineConfigDirMatchesDarwinServiceConfigFile |
+| HS-044 | P0 | Windows 配置目录一致 | ProgramData 为临时目录 | getDataDirForSystem 与 sunshine.NewLayout | 配置目录为 ProgramData/DeskLink/sunshine，sunshine.conf 在其下 | 与预计一致 | Pass | TestSunshineConfigDirMatchesWindowsServiceConfigFile |
+| HS-045 | P0 | 服务控制透传 | Options.SunshineServiceControl 非 nil | hostStream.Start | 传给 sunshine.Options.ServiceControl 的是同一个对象 | 与预计一致 | Pass | TestHostStreamPassesServiceControlToSunshineOptions |
+| HS-046 | P0 | 子进程模式服务控制为 nil | Options.SunshineServiceControl 为 nil | hostStream.Start | sunshine.Options.ServiceControl 为 nil | 与预计一致 | Pass | TestHostStreamLeavesServiceControlNilInSubprocessMode |
+| HS-047 | P1 | 环境变量覆盖时 DefaultOptions 不带服务控制 | 设置 DESKLINK_SUNSHINE_BIN | DefaultOptions | SunshineServiceControl 为 nil | 与预计一致 | Pass | TestDefaultOptionsKeepsServiceControlNilWithEnvironmentOverride |
+| HS-048 | P0 | 本地接口读写接收目录 | 配置了控制端设备记录文件路径 | 经本地传输接口 GetReceiveDirectory、SetReceiveDirectory(相对路径)、SetReceiveDirectory(绝对路径) | 初始为空；相对路径 InvalidArgument；设置后读回绝对路径 | 与预计一致 | Pass | TestStartAPIServersLocalInterfaceReadsAndWritesReceiveDirectory |
+| HS-049 | P0 | 本地传输接口校验访问令牌 | 服务已启动 | 用错误令牌调用 GetReceiveDirectory | Unauthenticated | 与预计一致 | Pass | TestStartAPIServersLocalTransferRejectsWrongToken |
+| HS-050 | P0 | tailnet 接口完成 PrepareUpload 与 Upload | 接收目录已设置，假节点同账号 | RequestSession 后 PrepareUpload，再 Upload 一个 5 字节文件 | 返回 saved_path 位于接收目录，文件内容为 hello | 与预计一致 | Pass | TestStartAPIServersRemoteInterfaceReceivesUploadedFile |
+| HS-051 | P0 | tailnet 接口的 ClipboardService 已接线 | 会话已建立 | 带令牌打开 Sync 后关闭请求端 | 流正常结束为 io.EOF，不是 Unimplemented | 与预计一致 | Pass | TestStartAPIServersRemoteClipboardIsImplemented |
+| HS-052 | P1 | 未配置控制端设备记录文件路径时文件接收保持未实现 | ConnectionStatePath 为空 | PrepareUpload | Unimplemented | 与预计一致 | Pass | TestStartAPIServersWithoutConnectionStatePathLeavesFilesUnimplemented |
+| HS-053 | P0 | 默认配置推导接收目录记录文件路径 | 设置 DESKLINK_DATA_DIR | DefaultOptions 后调用 getReceiveDirectoryPath | 为数据目录下的 receive-dir.json | 与预计一致 | Pass | options_test.go |

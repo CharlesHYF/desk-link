@@ -19,7 +19,7 @@ apps/desktop/internal/deskservice/service.go    DeskService、可注入依赖、
 apps/desktop/internal/deskservice/types.go      返回结构、事件载荷、取值转换
 apps/desktop/internal/deskservice/client.go     发现文件读取、客户端缓存、令牌失效重试
 apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节点状态监视与退避重连
-apps/desktop/internal/deskservice/connect.go    异步连接、取消、结束会话
+apps/desktop/internal/deskservice/connect.go    异步连接、画质计划、会话画质监视、取消、结束会话
 apps/desktop/internal/deskservice/datadir.go    GetDataDir，desklink-connect 共用
 apps/desktop/internal/deskservice/clipboard.go  剪贴板同步开关、状态与 Agent 装配，见 clipboard.md
 apps/desktop/internal/deskservice/transfer.go   文件选择、发送、取消与拖放，见 file-transfer.md
@@ -69,8 +69,9 @@ Vue 界面          DeskService            LocalService        系统浏览器
 ```ascii
 Vue 界面          DeskService          connector / ConnectionService      Moonlight
   |  ConnectDevice    |                          |                           |
-  |------------------>|  Connect                 |                           |
-  |  立即返回         |------------------------->|                           |
+  |------------------>|  BuildConnectQuality(streaming.Service) 算生效选择   |
+  |  立即返回         |  Connect(..., WithQuality)                           |
+  |                   |------------------------->|                           |
   |                   |  stage: network   (ConnectDevice 申请会话)           |
   |  desk:connect-progress                       |                           |
   |<------------------|                          |                           |
@@ -83,12 +84,15 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
   |                   |                          |-------------------------->|
   |  desk:connect-finished(isSuccess=true)       |                           |
   |<------------------|                          |                           |
+  |                   |  WatchSession(streaming.Service) 登记会话并监视链路  |
   |                   |                          |    Moonlight 退出         |
   |                   |<-------------------------------------------------------|
-  |                   |  Wait 返回，EndConnection 清理服务端会话             |
+  |                   |  Wait 返回，停止 WatchSession，EndConnection 清理服务端会话 |
   |  desk:session-ended                          |                           |
   |<------------------|                          |                           |
 ```
+`BuildConnectQuality` 由 `streaming.Service` 读取该设备保存的画质与显示器并调用 `quality.Compute`，返回的生效选择与显示器经 `connector.WithQuality` 传给 `Connect`，`Connect` 把画质参数追加到 Moonlight 串流命令。连接成功后 `WatchSession` 登记会话并启动 `RelayMonitor.Watch`，会话中显示器切换、中继降档与恢复档位依赖该登记。
+`ConnectQuality.StreamDisplayID` 是被控端实际串流的显示器编号，只用于会话登记，不随 `WithQuality` 发给被控端；发给被控端的仍是 `DisplayID`，未保存显示器或保存 `virtual-privacy` 时为空。
 任一步失败时推送 `desk:connect-finished(isSuccess=false, stage, reason, message)`，不再有后续步骤事件与会话结束事件；`CancelConnect` 推送 `reason=cancelled` 的结束事件。
 
 ## 发现文件与客户端
@@ -159,6 +163,7 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
 | EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
+| ConnectByCode | address: string, method: "code" 或 "password", credential: string | 无 | 用临时连接码或固定密码按 IP 异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送，设备 ID 与设备名为 IP；认证方式取值无效、地址或凭据为空时返回错误 |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 | GetClipboardState | 无 | ClipboardStateResponse{isEnabled, isSessionActive, isSupported} | 剪贴板同步状态，当前系统不支持时三项都为 false |
@@ -179,17 +184,28 @@ ConnectDevice(deviceId, deviceName)
   +-- 发现文件读取失败 ------------> 返回错误 未连接到 DeskLink 后台服务...
   |
   v
-后台 goroutine: connector.Connect(deviceId, deviceName)
+后台 goroutine
+  |
+  +-- Options.Quality 为空 ---------> 不带画质参数
+  +-- BuildConnectQuality 失败 -----> 记录日志, 不带画质参数
+  +-- BuildConnectQuality 成功 -----> WithQuality(生效选择, 显示器)
+  |
+  v
+connector.Connect(deviceId, deviceName, WithQuality)
   |  每步推送 desk:connect-progress
   +-- 失败 --> desk:connect-finished(isSuccess=false, reason, message)
   +-- 成功 --> desk:connect-finished(isSuccess=true)
                  |
                  v
-              ActiveConnection.Wait 返回
+              WatchSession 登记会话, RelayMonitor.Watch 监视链路
+                 |
+                 v
+              ActiveConnection.Wait 返回, 停止 WatchSession
                  |
                  v
               desk:session-ended
 ```
+`Options.Quality` 是 `SessionQuality` 接口，桌面应用注入 `streaming.Service`；该接口由 `deskservice` 定义，避免与 `streaming` 包循环依赖。`Options.Quality` 为空时不计算画质、不带 `WithQuality`、不启动会话监视，`Connect` 使用 Moonlight 默认画质。`BuildConnectQuality` 失败时记录日志并同样不带画质参数连接。
 `deviceName` 由界面按设备列表传入，用于第一步失败（对端离线、关闭被控、账号不一致、正被控、缺权限）的文案 `{设备名} 已离线` 等，为空时退回 `deviceId`；失败与取消事件的 `deviceName` 同样取该值。成功后 `deviceName` 仍优先取服务端响应里的设备名。
 连接与会话期间一直占用 DeskService，Moonlight 退出或失败后才允许下一次 `ConnectDevice`。`CancelConnect` 返回后占用要等服务端会话清理完成才释放，期间再次连接会得到 `已有连接正在进行`。
 
@@ -234,7 +250,7 @@ ConnectDevice(deviceId, deviceName)
 节点状态监视收到每条非空 authUrl 时都记录为最近链接。`StartLogin` 在调用 Login 之前先置位，所以 Login 返回前或返回后收到的第一个非空 authUrl 都会触发一次浏览器打开；Login 失败时撤销置位。打开浏览器失败只记录日志，界面仍能通过 `OpenLoginPage` 重试。
 
 ## 可注入依赖
-`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、重连等待、日志、系统名、剪贴板读写、剪贴板时钟、文件选择对话框与用户主目录获取都可注入。`LocalClient`、`NodeStateStream` 与 `TransferClient` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
+`Options` 中的事件推送器、浏览器、发现文件读取、客户端创建、Moonlight 启动器、画质服务（`Quality`）、重连等待、日志、系统名、剪贴板读写、剪贴板时钟、文件选择对话框与用户主目录获取都可注入。`LocalClient`、`NodeStateStream` 与 `TransferClient` 是窄接口，测试用假实现，不依赖真实 Wails 运行时与真实服务。
 
 ## 异常与边界
 | 情况 | 行为 |
@@ -249,3 +265,17 @@ ConnectDevice(deviceId, deviceName)
 
 ## 前端对接
 真实适配器为 `apps/desktop/frontend/src/services/modules/desk.ts`，状态与动作见 `docs/modules/desktop/overview.md` 的界面数据源一节，用例见 `test_cases/desktop/unit/desk_data_test_cases.md`。数据流总图见 `docs/diagrams/desktop-wiring.drawio`。
+
+## 前端快照字段来源
+`apps/desktop/frontend/src/services/index.ts` 的 `loadDeskSnapshot` 在 Wails 环境内先构造空快照，再合并 `loadRealSnapshot` 的真实字段，不再展开模拟快照；浏览器预览（非 Wails）直接返回 `mockDeskDataSource.loadSnapshot()`。
+
+| 字段 | Wails 环境取值 |
+| --- | --- |
+| account、localMachine.name、os、tailnetIp、devices | 真实：`GetLocalStatus` 与 `ListPeerLinks` |
+| localMachine.lanIp、certificateFingerprint | 空字符串，随后由连接码状态读取写入 |
+| localMachine.connectCode、hasFixedPassword | 空字符串与 false，随后由连接码状态读取写入 |
+| connectionRecords、transfers、incomingFileNames、componentVersions、releaseNotes、installTasks、uninstallTasks | 空数组 |
+| controller | displayText 为空、1080p、60 Hz、无 HDR、decoderCodecs 为空 |
+| streamStats | null，后台暂无串流统计 |
+
+读取真实字段失败时账号、本机与设备保持空值，其余字段取值不变。用例见 `test_cases/desktop/regression/real_env_no_mock_data_test_cases.md`。

@@ -1,25 +1,36 @@
 /**
- * 界面数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
+ * 界面数据源、连接码数据源、部署权限数据源、安装器数据源、更新数据源与画质数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
  * 修改日期：2026-12-08
  */
 import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
-import { mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { localConnectCodeDataSource } from "@/services/modules/local";
+import { mockConnectCodeDataSource, mockDeskDataSource, mockDeskSetupSource, mockInstallerDataSource, mockQualityDataSource, mockUpdateDataSource } from "@/services/modules/mock";
+import { wailsQualityDataSource } from "@/services/modules/quality";
 import { wailsUpdateDataSource } from "@/services/modules/update";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 import type {
+	ConnectByCodeReqVO,
+	ConnectCodeDataSource,
 	ConnectDeviceReqVO,
+	ConnectRequestEvent,
+	DefaultPresetReqVO,
 	DeskDataSource,
 	DeskRealSnapshot,
 	DeskSetupSource,
 	DeskSnapshot,
+	DeviceReqVO,
 	InstallerDataSource,
 	InstallerUnsubscribe,
 	InstallReqVO,
 	OpenPermissionSettingsReqVO,
+	QualityDataSource,
+	QualityOptionsReqVO,
+	SaveQualitySelectionReqVO,
 	SetRemoteControlReqVO,
+	SwitchDisplayReqVO,
 	UninstallReqVO,
 	UpdateDataSource,
 	UpdateStatusRespVO,
@@ -87,6 +98,10 @@ function resolveUpdateDataSource(): Promise<UpdateDataSource> {
 	return resolveSource(wailsUpdateDataSource, mockUpdateDataSource);
 }
 
+function resolveQualityDataSource(): Promise<QualityDataSource> {
+	return resolveSource(wailsQualityDataSource, mockQualityDataSource);
+}
+
 /**
  * 订阅事件时数据源可能尚未确定，确定后再订阅，取消订阅对两种时机都有效
  * @param resolve 获取已确定的数据源
@@ -122,46 +137,65 @@ function resolveDeskDataSource(): Promise<typeof wailsDeskDataSource | DeskDataS
 }
 
 /**
- * 读取界面快照：Wails 窗口内账号、本机名称与系统、tailnet IP、设备列表来自真实服务，其余字段暂用模拟数据
- * 真实服务不可用时这些字段为空，由 store 的本机状态读取记录不可用原因
+ * 组装空快照，Wails 环境内没有真实来源的字段取空值或安全默认值，不含任何模拟数据
+ */
+function buildEmptySnapshot(): DeskSnapshot {
+	return {
+		account: {
+			email: "",
+			tailnetName: "",
+		},
+		localMachine: {
+			name: "",
+			os: "unknown",
+			lanIp: "",
+			tailnetIp: "",
+			connectCode: "",
+			hasFixedPassword: false,
+			certificateFingerprint: "",
+		},
+		devices: [],
+		connectionRecords: [],
+		transfers: [],
+		controller: {
+			displayText: "",
+			nativeResolution: "1080p",
+			refreshHz: 60,
+			hasHdrDisplay: false,
+			decoderCodecs: [],
+		},
+		componentVersions: [],
+		releaseNotes: [],
+		installTasks: [],
+		uninstallTasks: [],
+		streamStats: null,
+	};
+}
+
+/**
+ * 读取界面快照：浏览器预览使用模拟数据，Wails 窗口内只合并真实服务提供的账号、本机名称与系统、tailnet IP、设备列表
+ * 真实服务不可用时这些字段保持为空，由 store 的本机状态读取记录不可用原因
  */
 async function loadDeskSnapshot(): Promise<DeskSnapshot> {
-	const mockSnapshot = await mockDeskDataSource.loadSnapshot();
-
 	if ((await resolveDeskDataSource()) !== wailsDeskDataSource) {
-		return mockSnapshot;
+		return mockDeskDataSource.loadSnapshot();
 	}
 
-	let realSnapshot: DeskRealSnapshot;
+	const snapshot = buildEmptySnapshot();
 
 	try {
-		realSnapshot = await wailsDeskDataSource.loadRealSnapshot();
+		const realSnapshot: DeskRealSnapshot = await wailsDeskDataSource.loadRealSnapshot();
+
+		snapshot.account = realSnapshot.account;
+		snapshot.localMachine.name = realSnapshot.localMachine.name;
+		snapshot.localMachine.os = realSnapshot.localMachine.os;
+		snapshot.localMachine.tailnetIp = realSnapshot.localMachine.tailnetIp;
+		snapshot.devices = realSnapshot.devices;
 	} catch {
-		realSnapshot = {
-			account: {
-				email: "",
-				tailnetName: "",
-			},
-			localMachine: {
-				name: "",
-				os: "unknown",
-				tailnetIp: "",
-			},
-			devices: [],
-		};
+		return snapshot;
 	}
 
-	return {
-		...mockSnapshot,
-		account: realSnapshot.account,
-		localMachine: {
-			...mockSnapshot.localMachine,
-			name: realSnapshot.localMachine.name,
-			os: realSnapshot.localMachine.os,
-			tailnetIp: realSnapshot.localMachine.tailnetIp,
-		},
-		devices: realSnapshot.devices,
-	};
+	return snapshot;
 }
 
 export const deskDataSource: DeskDataSource = {
@@ -197,6 +231,10 @@ export const deskDataSource: DeskDataSource = {
 
 	async connectDevice(request: ConnectDeviceReqVO) {
 		await (await resolveDeskDataSource()).connectDevice(request);
+	},
+
+	async connectByCode(request: ConnectByCodeReqVO) {
+		await (await resolveDeskDataSource()).connectByCode(request);
 	},
 
 	async cancelConnect() {
@@ -375,5 +413,85 @@ export const updateDataSource: UpdateDataSource = {
 
 	onStatusChanged(handler: (status: UpdateStatusRespVO) => void) {
 		return subscribeWhenResolved(resolveUpdateDataSource, (dataSource) => dataSource.onStatusChanged(handler));
+	},
+};
+
+export const qualityDataSource: QualityDataSource = {
+	async getQualityOptions(request: QualityOptionsReqVO) {
+		return (await resolveQualityDataSource()).getQualityOptions(request);
+	},
+
+	async stopWatchingHostInfo(request: DeviceReqVO) {
+		await (await resolveQualityDataSource()).stopWatchingHostInfo(request);
+	},
+
+	async saveQualitySelection(request: SaveQualitySelectionReqVO) {
+		return (await resolveQualityDataSource()).saveQualitySelection(request);
+	},
+
+	async getDefaultPreset() {
+		return (await resolveQualityDataSource()).getDefaultPreset();
+	},
+
+	async setDefaultPreset(request: DefaultPresetReqVO) {
+		await (await resolveQualityDataSource()).setDefaultPreset(request);
+	},
+
+	async switchDisplay(request: SwitchDisplayReqVO) {
+		return (await resolveQualityDataSource()).switchDisplay(request);
+	},
+
+	async restorePreset(request: DeviceReqVO) {
+		await (await resolveQualityDataSource()).restorePreset(request);
+	},
+
+	onQualityOptions(handler) {
+		return subscribeWhenResolved(resolveQualityDataSource, (dataSource) => dataSource.onQualityOptions(handler));
+	},
+
+	onRelayDowngraded(handler) {
+		return subscribeWhenResolved(resolveQualityDataSource, (dataSource) => dataSource.onRelayDowngraded(handler));
+	},
+
+	onDirectRestored(handler) {
+		return subscribeWhenResolved(resolveQualityDataSource, (dataSource) => dataSource.onDirectRestored(handler));
+	},
+};
+
+function resolveConnectCodeDataSource(): Promise<ConnectCodeDataSource> {
+	return resolveSource(localConnectCodeDataSource, mockConnectCodeDataSource);
+}
+
+export const connectCodeDataSource: ConnectCodeDataSource = {
+	async getConnectCodeInfo() {
+		return (await resolveConnectCodeDataSource()).getConnectCodeInfo();
+	},
+
+	async refreshConnectCode() {
+		return (await resolveConnectCodeDataSource()).refreshConnectCode();
+	},
+
+	async setFixedPassword(password: string) {
+		await (await resolveConnectCodeDataSource()).setFixedPassword(password);
+	},
+
+	async clearFixedPassword() {
+		await (await resolveConnectCodeDataSource()).clearFixedPassword();
+	},
+
+	async setConfirmRequired(isRequired: boolean) {
+		await (await resolveConnectCodeDataSource()).setConfirmRequired(isRequired);
+	},
+
+	async resumeConnectCode() {
+		await (await resolveConnectCodeDataSource()).resumeConnectCode();
+	},
+
+	async respondConnectRequest(requestId: string, isAllowed: boolean) {
+		await (await resolveConnectCodeDataSource()).respondConnectRequest(requestId, isAllowed);
+	},
+
+	async watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal) {
+		await (await resolveConnectCodeDataSource()).watchConnectRequests(onEvent, signal);
 	},
 };

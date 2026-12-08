@@ -1,6 +1,6 @@
 // macOS 部署目录布局与 DeskLink 自有路径校验
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 package macdeploy
 
@@ -16,6 +16,8 @@ var ownedPathPrefixes = []string{"desklink", "com.desklink"}
 // Layout 是 macOS 部署文件的目录布局，root 为空表示系统根目录。
 type Layout struct {
 	root string
+	// sunshineExecutable 为空时取 SunshineExecutableName。
+	sunshineExecutable string
 }
 
 // NewLayout 创建部署布局，root 为空表示系统根目录，否则必须是绝对路径。
@@ -75,9 +77,26 @@ func (layout Layout) SunshineBinDir() string {
 	return filepath.Join(layout.DataDir(), "bin")
 }
 
-// SunshineBinary 获取 Sunshine 程序路径。
+// SunshineAppBundle 获取部署后的完整 Sunshine.app 路径。
+func (layout Layout) SunshineAppBundle() string {
+	return filepath.Join(layout.SunshineBinDir(), "Sunshine.app")
+}
+
+// SunshineBinary 获取 Sunshine.app 内可执行文件的路径。
 func (layout Layout) SunshineBinary() string {
-	return filepath.Join(layout.SunshineBinDir(), "sunshine")
+	executableName := layout.sunshineExecutable
+	if executableName == "" {
+		executableName = SunshineExecutableName
+	}
+
+	return filepath.Join(layout.SunshineAppBundle(), "Contents", "MacOS", executableName)
+}
+
+// WithSunshineExecutable 获取使用指定 Sunshine 可执行文件名的布局，名称由 Info.plist 的 CFBundleExecutable 解析得到。
+func (layout Layout) WithSunshineExecutable(executableName string) Layout {
+	layout.sunshineExecutable = executableName
+
+	return layout
 }
 
 // SunshineConfigDir 获取 Sunshine 独立配置目录。

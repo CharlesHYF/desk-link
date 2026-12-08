@@ -1,6 +1,6 @@
 // Windows 安装目录布局与 DeskLink 资源所有权判定
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package layout
 
@@ -28,7 +28,9 @@ const (
 	desktopExeName         = "desklink.exe"
 	coreServiceExeName     = "desk-link.exe"
 	sunshineDirName        = "sunshine"
+	sunshineToolsDirName   = "tools"
 	sunshineServiceExeName = "sunshinesvc.exe"
+	sunshineExeName        = "sunshine.exe"
 	moonlightDirName       = "moonlight"
 	moonlightExeName       = "Moonlight.exe"
 	iconFileName           = "desklink.ico"
@@ -65,6 +67,15 @@ type Roots struct {
 	CommonDesktop  string
 }
 
+// ServiceStartType 是服务的启动类型，零值为自动启动。
+type ServiceStartType int
+
+// 服务启动类型取值，手动启动的服务由其他程序在配置就绪后启动。
+const (
+	ServiceStartAutomatic ServiceStartType = iota
+	ServiceStartManual
+)
+
 // ServiceDefinition 描述一个要注册的 Windows 服务。
 type ServiceDefinition struct {
 	Name        string
@@ -72,6 +83,7 @@ type ServiceDefinition struct {
 	Description string
 	BinaryPath  string
 	Args        []string
+	StartType   ServiceStartType
 }
 
 // FirewallRuleDefinition 描述一条放行 DeskLink 自己程序的防火墙规则。
@@ -178,9 +190,19 @@ func (layout Layout) SunshineDir() string {
 	return joinPath(layout.installDir, sunshineDirName)
 }
 
-// SunshineServiceExe 返回 Sunshine 服务程序路径。
+// SunshineToolsDir 返回 sunshinesvc.exe 所在的 tools 目录。
+func (layout Layout) SunshineToolsDir() string {
+	return joinPath(layout.SunshineDir(), sunshineToolsDirName)
+}
+
+// SunshineServiceExe 返回 Sunshine 服务程序路径，在 tools 下才能让 sunshinesvc 以 sunshine 目录为工作目录。
 func (layout Layout) SunshineServiceExe() string {
-	return joinPath(layout.SunshineDir(), sunshineServiceExeName)
+	return joinPath(layout.SunshineToolsDir(), sunshineServiceExeName)
+}
+
+// SunshineExe 返回 Sunshine 主程序路径。
+func (layout Layout) SunshineExe() string {
+	return joinPath(layout.SunshineDir(), sunshineExeName)
 }
 
 // MoonlightDir 返回 Moonlight 程序目录。
@@ -203,6 +225,11 @@ func (layout Layout) UninstallerExe() string {
 	return joinPath(layout.installDir, uninstallerExeName)
 }
 
+// IsUninstallerExe 判断程序文件名是否为安装目录内的卸载程序，Windows 文件名不区分大小写。
+func IsUninstallerExe(exePath string) bool {
+	return strings.EqualFold(filepath.Base(exePath), uninstallerExeName)
+}
+
 // MarkerFile 返回记录安装信息的标记文件路径。
 func (layout Layout) MarkerFile() string {
 	return joinPath(layout.installDir, InstallMarkerFile)
@@ -218,7 +245,7 @@ func (layout Layout) SunshineConfigDir() string {
 	return joinPath(layout.DataDir(), sunshineDirName)
 }
 
-// SunshineConfigFile 返回 Sunshine 配置文件路径。
+// SunshineConfigFile 返回数据目录下旧版使用的 Sunshine 配置文件路径，新版配置文件在 sunshine 目录的 config 下。
 func (layout Layout) SunshineConfigFile() string {
 	return joinPath(layout.SunshineConfigDir(), sunshineConfigName)
 }
@@ -253,7 +280,7 @@ func (layout Layout) UninstallString() string {
 	return `"` + layout.UninstallerExe() + `" ` + uninstallArgument
 }
 
-// Services 按创建顺序返回两个服务定义，desk-link-sunshine 在前，desk-link 在后。
+// Services 按创建顺序返回两个服务定义，desk-link-sunshine 手动启动在前，desk-link 自动启动在后。
 func (layout Layout) Services() []ServiceDefinition {
 	return []ServiceDefinition{
 		{
@@ -261,13 +288,14 @@ func (layout Layout) Services() []ServiceDefinition {
 			DisplayName: sunshineDisplayName,
 			Description: sunshineDescription,
 			BinaryPath:  layout.SunshineServiceExe(),
-			Args:        []string{layout.SunshineConfigFile()},
+			StartType:   ServiceStartManual,
 		},
 		{
 			Name:        ServiceCoreName,
 			DisplayName: coreDisplayName,
 			Description: coreDescription,
 			BinaryPath:  layout.CoreServiceExe(),
+			StartType:   ServiceStartAutomatic,
 		},
 	}
 }

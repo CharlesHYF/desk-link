@@ -1,6 +1,6 @@
 // macOS 部署的服务标签常量与公共错误定义
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 // Package macdeploy 描述 DeskLink 在 macOS 上的部署布局，并提供 plist 生成、部署状态查询、安装记录与暂停监视标记。
 package macdeploy
@@ -19,6 +19,12 @@ const (
 
 	// PrivacyLabel 是防窥辅助程序预留的标签，清理时一并处理。
 	PrivacyLabel = "com.desklink.privacy"
+
+	// SunshineBundleRelativePath 是完整 Sunshine.app 在 DeskLink.app 内的相对路径。
+	SunshineBundleRelativePath = "Contents/Resources/Sunshine.app"
+
+	// SunshineExecutableName 是 Sunshine.app 的 Contents/MacOS 下的可执行文件名，未经上游安装包核实，见 docs/notes.md。
+	SunshineExecutableName = "sunshine"
 )
 
 // 以下错误供调用方用 errors.Is 判断。

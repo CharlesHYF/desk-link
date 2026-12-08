@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.4 同账号连接、3.13 端口与网络
 
 ## 当前状态
-接口定义、生成代码、带令牌的客户端 `localapi.NewConnectionClient` 与服务端实现均已完成：四个方法由 desk-link 服务的 `apps/host-service/internal/connection` 实现，桌面端经 `apps/desktop/internal/connector` 调用。接口包名 `desklink.v1`，向后兼容只加不改。
+接口定义、生成代码、带令牌的客户端 `localapi.NewConnectionClient` 与服务端实现均已完成：七个方法由 desk-link 服务的 `apps/host-service/internal/connection` 实现，桌面端经 `apps/desktop/internal/connector` 调用。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii
@@ -31,7 +31,7 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 `ConnectionService` 只在控制端本机回环地址上提供，与 `LocalService` 挂在同一个监听端口，经同一个 `Guard`（回环、Host、Origin、Bearer 令牌四层检查，见 `local-api.md`），共用本机访问令牌。令牌缺失或错误返回 HTTP 401，客户端表现为 `Unauthenticated`。
 
 ## 接口一览
-所有方法在 `desklink.v1.ConnectionService` 下，均为一元调用。`device_id` 一律是对端的 Tailscale StableNodeID，取自 `LocalService.ListPeerLinks` 的 `device_id` 或 `tailnet.PeerInfo.DeviceID`。
+所有方法在 `desklink.v1.ConnectionService` 下，除 WatchPeerHostInfo 是服务端流外均为一元调用。`device_id` 一律是对端的 Tailscale StableNodeID，取自 `LocalService.ListPeerLinks` 的 `device_id` 或 `tailnet.PeerInfo.DeviceID`。
 
 | 方法 | 说明 |
 | --- | --- |
@@ -39,6 +39,9 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | PairDevice | 把 ConnectDevice 生成的 PIN 交给被控端，由被控端代为提交给 Sunshine |
 | EndConnection | 结束与指定设备的连接并释放回环转发，幂等 |
 | ForgetPairing | 删除本机保存的该设备配对记录 |
+| GetPeerHostInfo | 经 tailnet 读取对端设备信息快照 |
+| WatchPeerHostInfo | 服务端流，先推送对端当前设备信息，之后每次变化推送一次 |
+| SwitchPeerDisplay | 要求对端切换串流显示器，需要该设备有活动连接 |
 
 ## ConnectDevice
 ### 功能描述
@@ -49,6 +52,21 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | --- | --- | --- | --- | --- |
 | device_id | string | 是 | 非空 | 对端 StableNodeID |
 | quality_preset | QualityPreset | 否 | 取值见 `session.proto`，UNSPECIFIED 由服务端取默认档 | 画质预设 |
+| peer_address | string | 否 | 非空时必须是 IP 地址，此时按连接码直连，`device_id` 取同一个 IP | 直连地址，见下文"连接码直连" |
+| auth_method | AuthMethod | 直连时必填 | 只能是 TEMPORARY_CODE 或 FIXED_PASSWORD | 直连的认证方式 |
+| credential | string | 直连时必填 | 非空 | 临时连接码或固定密码 |
+| peer_certificate_fingerprint | string | 否 | 为空或 64 位十六进制（大小写、冒号、短横线、空白不敏感），其余返回 `InvalidArgument` | 用户从被控端首页核对过的证书指纹；为空时沿用本机保存的同一 IP 的已核对指纹 |
+| display_id | string（字段号 7） | 否 | 取自 HostInfo.displays，空串表示对端主屏 | 开始串流的显示器，对端返回显示器不存在时本方法返回 `InvalidArgument` |
+
+### 连接码直连
+`peer_address` 非空时跳过 tailnet 设备查找与探测拨号，用 `auth_method` 与 `credential` 向 `peer_address:RemoteAPIPort` 调用 `RequestSession`，控制端不需要登录 tailnet。`device_id` 取 IP，之后的 `PairDevice`、`EndConnection` 与心跳都以这个 IP 作为设备 ID，配对记录也按 IP 保存。
+
+- 地址在 100.64.0.0/10 或 fd7a:115c:a1e0::/48 内时经 tailnet 拨号并使用 tailnet 回环转发，其余地址（局域网或公网）直接拨号并使用本机网络栈的回环转发。
+- 非 tailnet 地址走 TLS 1.3，握手只接受指纹等于 `peer_certificate_fingerprint`（为空时取本机保存的该 IP 已核对指纹）的证书；两者都没有或不一致时握手失败，临时码、固定密码与会话令牌都不会发出，返回 `CERTIFICATE_UNVERIFIED`，详情 `peer_certificate_fingerprint` 为对端实际出示的指纹。握手成功后本机保存该指纹，下次同一 IP 自动沿用。
+- `display_id` 与 `quality_preset` 与同账号连接一样生效：`display_id` 去掉首尾空白后写入 `RequestSession`，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回 `InvalidArgument`，不附带 ConnectFailure。
+- 申请会话的等待上限为 120 秒：本机确认窗口 40 秒（覆盖被控端 30 秒的本机确认）加显示器切换上限 80 秒。被控端确认通过后才会切换显示器并可能重启 Sunshine，只等 40 秒会让控制端先超时而被控端已开会话。
+- 控制端未登录 tailnet 时，`client_id` 取 `desklink-` 加电脑名，`client_name` 取电脑名。
+- 凭据类失败（码或密码错误、来源被锁定、被控端拒绝、确认超时）统一返回 `CREDENTIAL_REJECTED`，connect 错误码沿用被控端返回的 Unauthenticated、ResourceExhausted、PermissionDenied、DeadlineExceeded，错误信息保留被控端文案并由界面原样显示。
 
 ### 返回
 | 字段 | 类型 | 说明 |
@@ -98,6 +116,47 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 ### 返回
 空消息。
 
+## GetPeerHostInfo
+### 功能描述
+经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| host_info | HostInfo | 对端设备信息，字段见 host-info.md |
+
+对端不存在或离线返回 `Unavailable` 并附带 `PEER_OFFLINE`，对端返回的错误保留原错误码。
+
+## WatchPeerHostInfo
+### 功能描述
+服务端流，先推送对端当前设备信息，之后每次对端推送更新就转发一次，调用方取消或对端流结束时结束。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+
+### 返回
+流中每条消息含 `host_info`（HostInfo）。错误码同 GetPeerHostInfo。
+
+## SwitchPeerDisplay
+### 功能描述
+要求对端切换串流显示器，使用该设备活动连接的会话令牌。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 非空 | 对端 StableNodeID |
+| display_id | string | 是 | 非空 | 目标显示器，取自 HostInfo.displays |
+
+### 返回
+空消息。该设备没有活动连接返回 `FailedPrecondition`，对端返回的错误保留原错误码（显示器不存在为 `NotFound`）。
+
 ## 错误码与 ConnectFailure 约定
 ### 功能描述
 业务失败以 connect 错误返回，错误详情携带 `ConnectFailure`（`desklink.v1.ConnectFailure`），界面按 `reason` 显示文案，不解析错误信息字符串。入参错误、内部错误等与业务原因无关的失败不带 `ConnectFailure`。
@@ -120,11 +179,13 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | `CONNECT_FAILURE_REASON_PEER_BUSY` | 被控端已有其他控制端在使用 | `Aborted` | {设备名} 正在被 {busy_client_name} 控制；`busy_client_name` 为空时为 {设备名} 正在被其他设备控制 |
 | `CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING` | 被控端缺少串流所需的系统权限；目前没有远端错误来源，本模块不产生 | `FailedPrecondition` | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
 | `CONNECT_FAILURE_REASON_PAIRING_TIMEOUT` | 配对 PIN 在时限内没有完成配对 | `DeadlineExceeded` | 自动配对超时，请重试；多次失败可导出诊断信息 |
+| `CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED` | 连接码直连时凭据未通过、来源被锁定、被控端拒绝或确认超时 | `Unauthenticated`、`ResourceExhausted`、`PermissionDenied`、`DeadlineExceeded` | 原样显示被控端文案，没有文案时为"连接码或密码未通过校验，请确认后重试" |
+| `CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED` | 连接码直连时对端证书指纹没有核对过，或与已核对的指纹不一致，凭据没有发出 | `FailedPrecondition` | 界面显示对端指纹并要求与被控端首页核对，一致后带着指纹重新连接 |
 
 ### 其他错误码
 | 错误码 | 触发条件 | 处理方式 |
 | --- | --- | --- |
-| `InvalidArgument` | device_id 为空 | 内部错误，不展示 |
+| `InvalidArgument` | device_id 为空，或直连时 peer_address 不是 IP、auth_method 不是临时码与固定密码、credential 为空 | 内部错误，不展示 |
 | `Unauthenticated` | 本机访问令牌缺失或错误 | 重新读取发现文件 |
 | `Unavailable` | 没有 ConnectFailure 详情时表示 tailnet 节点未启动或本机状态读取失败，带 `PEER_OFFLINE` 详情时表示对端不在线 | 无详情时界面显示服务启动中并重试，有详情时按文案表显示 |
 

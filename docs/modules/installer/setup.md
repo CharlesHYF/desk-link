@@ -75,15 +75,15 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | 序号 | 步骤 ID | 全新安装 | 覆盖安装 | 动作 |
 | --- | --- | --- | --- | --- |
 | 1 | check-space | 执行 | 执行 | 读取 `SelfExePath` 文件大小，取安装目录所在卷的可用字节数，小于"组件包大小 + uninstall.exe 大小 + 64 MiB"时失败，错误含所需与可用字节数；`SelfExePath` 为空或读取失败时按普通错误失败，不归为磁盘不足 |
-| 2 | stop-services | 跳过 | 执行 | 记录已存在的服务，按 desk-link-sunshine、desk-link 顺序停止，每个最多 30 秒 |
+| 2 | stop-services | 跳过 | 执行 | 按 desk-link-sunshine、desk-link 顺序停止已存在的服务，每个最多 30 秒，只记录停止前处于运行中的服务供回滚重启 |
 | 3 | stop-processes | 跳过 | 执行 | `TerminateUnderDir` 结束安装目录下的进程，覆盖桌面界面与 Moonlight |
 | 4 | copy-files | 执行 | 执行 | 覆盖安装先把安装目录改名为 `<目录>.backup`；`Extract` 到安装目录；复制 `SelfExePath` 为 `uninstall.exe`；写入 `desklink-install.json` |
 | 5 | create-data-dir | 执行 | 执行 | `SecureDataDir(DataDir)`，再创建 `sunshine` 与 `logs` 子目录，已有数据不清空 |
-| 6 | register-services | 执行 | 执行 | 按 `Layout.Services()` 顺序，不存在则 `Create`，存在则 `UpdateConfig` |
+| 6 | register-services | 执行 | 执行 | 按 `Layout.Services()` 顺序，不存在则 `Create`，存在则 `UpdateConfig`；启动类型取自服务定义，覆盖安装把旧版的自动启动改为手动 |
 | 7 | add-firewall-rules | 执行 | 执行 | 按 `Layout.FirewallRules()` 逐条 `Add` |
 | 8 | write-uninstall-entry | 执行 | 执行 | 写入卸载项，字段见下表 |
 | 9 | create-shortcuts | 执行 | 执行 | 开始菜单两个快捷方式；选项为真时建桌面快捷方式，覆盖安装且选项为假时删除已有桌面快捷方式 |
-| 10 | start-services | 执行 | 执行 | 按 desk-link-sunshine、desk-link 顺序启动，每个最多 30 秒 |
+| 10 | start-services | 执行 | 执行 | 只启动自动启动的服务，即只启动 desk-link，最多 30 秒；手动启动的 desk-link-sunshine 不由安装器启动，由 desk-link 写好 `sunshine.conf` 后启停 |
 
 全部成功后删除 `.backup` 目录，删除失败只记录警告。
 
@@ -104,7 +104,7 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 {
   "productVersion": "1.0.0",
   "installedAt": "2026-12-04T08:00:00Z",
-  "files": ["desklink.exe", "sunshine/sunshinesvc.exe", "uninstall.exe"]
+  "files": ["desklink.exe", "sunshine/tools/sunshinesvc.exe", "uninstall.exe"]
 }
 ```
 `files` 为相对安装目录的斜杠路径，含 `uninstall.exe`，不含记录文件自身。
@@ -118,10 +118,10 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 | create-shortcuts | 删除本次创建的快捷方式 | 保留快捷方式（路径与旧安装相同），恢复被删除的桌面快捷方式 |
 | write-uninstall-entry | 删除卸载项 | 写回旧卸载项 |
 | add-firewall-rules | 删除本次新增的规则 | 同左，安装前已存在的同名规则保持不动 |
-| register-services | 停止并删除本次创建的服务；已存在的服务把启动路径恢复为原值 | 同左 |
+| register-services | 停止并删除本次创建的服务；已存在的服务把启动路径与启动类型恢复为原值 | 同左 |
 | create-data-dir | 数据目录是本次创建的则删除，否则只删除本次创建且为空的子目录 | 同左，旧数据不动 |
 | copy-files | 删除本次写入的文件，安装目录是本次创建的则整个删除 | 删除新安装目录，把 `.backup` 改名回安装目录 |
-| stop-services | 无 | 重新启动覆盖安装前已存在的服务（最后执行） |
+| stop-services | 无 | 重新启动覆盖安装前处于运行中的服务（最后执行），原本停止的服务不启动 |
 
 回滚过程中某一步出错不会中止，其余撤销照常执行，错误收集到 `InstallError.RollbackErrors`，该步事件的 `Message` 提示出错数量。
 
@@ -149,9 +149,38 @@ Run --> DetectExisting --> 目录不同 --> ErrInstallDirMismatch（不执行任
 - 上次失败遗留的 `.backup` 目录在下次覆盖安装开始时删除，名称不以 DeskLink 开头的目录一律拒绝删除。
 - 全新安装目标目录已存在时（只可能是空目录）不改名也不整体删除，回滚只删除本次写入的文件与变空的子目录。
 - 上次卸载因文件被占用留下的残留目录会被判为非空，需要重启电脑或手动删除后才能再次全新安装到同一目录；界面提示见 `app.reasonDirNotEmpty`。
-- 服务查询只能得到启动路径，回滚时已有服务只恢复启动路径，显示名与参数沿用新版本定义（同一安装目录下两者相同）。
+- 服务查询只能得到启动路径与启动类型，回滚时已有服务只恢复这两项，显示名与参数沿用新版本定义（同一安装目录下两者相同）。
+- 覆盖安装时 desk-link-sunshine 在 stop-services 被停止后不再由安装器启动，覆盖安装成功后它保持停止，由 desk-link 按需启动；覆盖安装失败回滚时 stop-services 只记录停止前处于 running 或 start-pending 的服务，只重新启动这些服务，原本停止的 desk-link-sunshine 不会被回滚启动。
 - 覆盖安装回滚时是否恢复被删除的桌面快捷方式，依据删除前该路径上是否存在文件判断。
 - 压测：不适用，安装引擎不对外提供接口，见 `test_cases/stress/README.md`。
 
 ## 测试
 用例见 `test_cases/installer/unit/setup_test_cases.md`，执行命令 `cd apps/installer && go test ./internal/setup -race -v`。
+
+## 与 desk-link 服务的约定
+desk-link 服务在安装目录下按 `<当前程序目录>\sunshine\sunshine.exe` 定位 Sunshine，存在即用 `desk-link-sunshine` 服务模式启动，服务名与本模块的 `ServiceSunshineName` 一致。Sunshine 配置目录固定为 `%ProgramData%\DeskLink\sunshine`，与 `layout.SunshineConfigDir()` 一致，修改任一处需同步另一处，见 docs/modules/host-service/overview.md。
+
+## 服务启动顺序图（M1 集成 T6）
+下图是安装引擎注册与启动服务的顺序，`desk-link-sunshine` 为手动启动，不由安装器启动，取舍见 docs/decisions.md 第 29 条。
+
+```ascii
++---------------------+     +----------------------+     +------------------------+
+| 6 register-services | --> | 10 start-services    | --> | 安装完成               |
+| 创建或更新两个服务  |     | 只启动 desk-link     |     | desk-link 运行中       |
++---------------------+     +----------------------+     +------------------------+
+ desk-link          自动启动                                      |
+ desk-link-sunshine 手动启动(demand start)                        | 需要被控时
+                                                                  v
+                                       +--------------------------------------------+
+                                       | desk-link 选好端口，写好 sunshine.conf     |
+                                       | 启动 desk-link-sunshine，健康检查通过      |
+                                       +--------------------------------------------+
+                                                                  |
+                                                                  | 退出或关闭被控
+                                                                  v
+                                       +--------------------------------------------+
+                                       | desk-link 停止 desk-link-sunshine          |
+                                       +--------------------------------------------+
+```
+
+覆盖安装时 stop-services 先停 desk-link-sunshine 再停 desk-link，成功后 desk-link-sunshine 保持停止。

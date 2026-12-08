@@ -1,6 +1,6 @@
 // 桌面界面与本机 desk-link 服务之间的本地接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 syntax = "proto3";
 
@@ -24,6 +24,22 @@ service LocalService {
   rpc EndActiveSession(EndActiveSessionRequest) returns (EndActiveSessionResponse);
   // ListPeerLinks 获取同一 tailnet 中各对端的链路类型与延迟。
   rpc ListPeerLinks(ListPeerLinksRequest) returns (ListPeerLinksResponse);
+  // GetConnectCodeInfo 获取本机 IP、临时连接码与固定密码、本机确认、暂停状态。
+  rpc GetConnectCodeInfo(GetConnectCodeInfoRequest) returns (GetConnectCodeInfoResponse);
+  // RefreshConnectCode 手动刷新临时连接码。
+  rpc RefreshConnectCode(RefreshConnectCodeRequest) returns (RefreshConnectCodeResponse);
+  // SetFixedPassword 设置或修改固定密码，不满足 8 到 64 位且含字母和数字时返回 InvalidArgument。
+  rpc SetFixedPassword(SetFixedPasswordRequest) returns (SetFixedPasswordResponse);
+  // ClearFixedPassword 清除固定密码。
+  rpc ClearFixedPassword(ClearFixedPasswordRequest) returns (ClearFixedPasswordResponse);
+  // SetConnectConfirmRequired 设置临时码连接是否需要本机确认。
+  rpc SetConnectConfirmRequired(SetConnectConfirmRequiredRequest) returns (SetConnectConfirmRequiredResponse);
+  // ResumeConnectCode 由设备主人手动恢复被暂停的连接码连接。
+  rpc ResumeConnectCode(ResumeConnectCodeRequest) returns (ResumeConnectCodeResponse);
+  // WatchConnectRequests 先推送等待确认的请求，之后推送新请求与请求结束事件。
+  rpc WatchConnectRequests(WatchConnectRequestsRequest) returns (stream WatchConnectRequestsResponse);
+  // RespondConnectRequest 提交本机用户对连接请求的允许或拒绝，请求不存在或已结束时返回 NotFound。
+  rpc RespondConnectRequest(RespondConnectRequestRequest) returns (RespondConnectRequestResponse);
 }
 
 enum NodeState {
@@ -109,3 +125,66 @@ message PeerLink {
   // 对端的 Tailscale StableNodeID，与 ConnectionService 的 device_id 一致
   string device_id = 6;
 }
+
+message GetConnectCodeInfoRequest {}
+
+message GetConnectCodeInfoResponse {
+  // 6 位数字临时连接码
+  string temporary_code = 1;
+  bool has_fixed_password = 2;
+  // 临时码连接是否需要本机确认
+  bool is_confirm_required = 3;
+  // 是否因全局输错过多而暂停全部连接码连接
+  bool is_suspended = 4;
+  // 本机局域网 IP，不含回环与链路本地地址
+  repeated string lan_ips = 5;
+  // 局域网接口 TLS 证书的 SHA-256 指纹，大写十六进制，控制端直连时需与它核对
+  string certificate_fingerprint = 6;
+}
+
+message RefreshConnectCodeRequest {}
+
+message RefreshConnectCodeResponse {
+  string temporary_code = 1;
+}
+
+message SetFixedPasswordRequest {
+  string password = 1;
+}
+
+message SetFixedPasswordResponse {}
+
+message ClearFixedPasswordRequest {}
+
+message ClearFixedPasswordResponse {}
+
+message SetConnectConfirmRequiredRequest {
+  bool is_required = 1;
+}
+
+message SetConnectConfirmRequiredResponse {}
+
+message ResumeConnectCodeRequest {}
+
+message ResumeConnectCodeResponse {}
+
+message WatchConnectRequestsRequest {}
+
+message WatchConnectRequestsResponse {
+  string request_id = 1;
+  // 请求来源 IP
+  string source_host = 2;
+  // 请求超时时间，Unix 毫秒
+  int64 expires_at_unix_ms = 3;
+  // 为 true 表示该请求已结束，界面应关闭确认弹窗
+  bool is_resolved = 4;
+  // 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态，其余字段为空
+  bool is_state_changed = 5;
+}
+
+message RespondConnectRequestRequest {
+  string request_id = 1;
+  bool is_allowed = 2;
+}
+
+message RespondConnectRequestResponse {}

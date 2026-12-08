@@ -6,33 +6,35 @@
 ## 前置条件
 ### 设备与账号
 - 两台电脑，分别作被控端与控制端（macOS 与 Windows 任意组合，建议两个方向各测一遍）。
-- 两台电脑登录同一个 Tailscale 账号，在各自的 desk-link 服务里完成登录（服务日志出现 `tailnet 登录完成`，状态为 Running）。
+- 两台电脑登录同一个 Tailscale 账号，在各自的 desk-link 服务里完成登录（服务日志出现 `tailnet 登录完成`，状态为 Running；Windows 安装版没有日志文件，改用下文前台运行查看）。
 - 账号不一致、正被控两条用例需要额外的另一账号与另一台同账号电脑，见各用例前置。
 
 ### 被控端
-1. 准备 Sunshine 分支二进制，设置环境变量 `DESKLINK_SUNSHINE_BIN` 为它的绝对路径。
-2. 开发时用 `DESKLINK_DATA_DIR` 指向用户目录（macOS 系统目录需要 root）。要启动 Sunshine 时，该路径里必须带以 DeskLink 开头的目录名，例如 `~/DeskLink-dev`。
-3. 前台运行服务：`make run-host-service`（或直接运行 `bin/desk-link`）。日志写在这个终端的标准错误里，应依次看到 `Sunshine 已启动`、`tailnet 状态变化`、`被控端端口转发已启动`。
-4. 确认允许被远程控制为开（默认状态以 `GetLocalStatus` 返回为准）。
+按下面三种方式任选其一，推荐前两种，它们不需要设置 `DESKLINK_SUNSHINE_BIN`。
+- 安装版（Windows）：运行 `DeskLink-Setup-<版本>-windows-x64.exe` 安装。`desk-link` 服务自动启动并定位 `<安装目录>\sunshine\sunshine.exe`，`desk-link-sunshine` 为手动启动，由 `desk-link` 写好 `sunshine.conf` 后启动。`desk-link` 只把日志写到标准错误，作为 Windows 服务运行时没有日志文件，`C:\ProgramData\DeskLink\logs` 目录为空；需要核对日志时，用管理员终端执行 `sc stop desk-link` 停止服务，再前台运行 `<安装目录>\desk-link.exe run`，日志写在该终端，核对完 Ctrl+C 并执行 `sc start desk-link` 恢复服务。
+- 部署版（macOS）：执行 `make build-macos-app SUNSHINE_APP=<Sunshine.app> MOONLIGHT_APP=<Moonlight.app>`，把 `bin/DeskLink.app` 拖进"应用程序"打开，在部署页授权，`desk-link` 服务按 `/Library/Application Support/DeskLink/bin/Sunshine.app` 自动定位 Sunshine。服务日志在 `/Library/Logs/DeskLink/core.log`。
+- 开发覆盖（仅开发机）：准备 Sunshine 二进制，设置环境变量 `DESKLINK_SUNSHINE_BIN` 为它的绝对路径，Sunshine 以子进程启动，不经过系统服务；开发时用 `DESKLINK_DATA_DIR` 指向用户目录（macOS 系统目录需要 root），要启动 Sunshine 时该路径里必须带以 DeskLink 开头的目录名，例如 `~/DeskLink-dev`；再前台运行 `make run-host-service`（或直接运行 `bin/desk-link`），日志写在这个终端的标准错误里。
+
+三种方式启动后日志（Windows 安装版为前台运行的终端输出）都应依次看到 `Sunshine 已启动`、`tailnet 状态变化`、`被控端端口转发已启动`。最后确认允许被远程控制为开（默认状态以 `GetLocalStatus` 返回为准）。
 
 ### 控制端
-1. 安装 Moonlight（macOS 默认 `/Applications/Moonlight.app`，Windows 默认 `%ProgramFiles%\Moonlight Game Streaming\Moonlight.exe`）；安装在其他位置时设置 `DESKLINK_MOONLIGHT_BIN` 为可执行文件绝对路径。
-2. 同样设置 `DESKLINK_DATA_DIR`（与本机 desk-link 服务一致），前台运行 `make run-host-service`。
+1. Moonlight 定位顺序为 `DESKLINK_MOONLIGHT_BIN`、内置位置（Windows `<安装目录>\moonlight\Moonlight.exe`，macOS `DeskLink.app/Contents/Resources/Moonlight.app`）、系统安装位置（macOS `/Applications/Moonlight.app`，Windows `%ProgramFiles%\Moonlight Game Streaming\Moonlight.exe`）。安装版与部署版已内置 Moonlight，但内置位置只对随安装包放置的 `desklink` 程序生效；第 3 步编译到 `bin/desklink-connect` 的控制端命令不在应用包或安装目录内，不会使用内置 Moonlight。该命令需要先在系统安装位置装好 Moonlight，或设置 `DESKLINK_MOONLIGHT_BIN` 指向内置的可执行文件（Windows `<安装目录>\moonlight\Moonlight.exe`，macOS `/Applications/DeskLink.app/Contents/Resources/Moonlight.app/Contents/MacOS/Moonlight`）；开发覆盖时同样设置 `DESKLINK_MOONLIGHT_BIN` 为可执行文件绝对路径。
+2. 安装版与部署版的 `desk-link` 服务已在后台运行，不需要再执行 `make run-host-service`。开发覆盖时同样设置 `DESKLINK_DATA_DIR`（与本机 desk-link 服务一致），前台运行 `make run-host-service`。
 3. 构建控制端命令：`cd apps/desktop && go build -o ../../bin/desklink-connect ./cmd/desklink-connect`。
 
 ### 取得被控端 device_id
 `device_id` 是对端的 Tailscale StableNodeID，没有图形界面时用本地接口查询：
-1. 在控制端打开 `DESKLINK_DATA_DIR`（默认数据目录）下的 `local-api.json`，读出 `address` 与 `token`。
+1. 在控制端打开数据目录下的 `local-api.json`（安装版为 `C:\ProgramData\DeskLink`，部署版为 `/Library/Application Support/DeskLink`，开发覆盖为 `DESKLINK_DATA_DIR`），读出 `address` 与 `token`。
 2. 执行：`curl -s -X POST http://<address>/desklink.v1.LocalService/ListPeerLinks -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{}'`。
 3. 在返回的链路里按 `name` 找到被控端，取它的 `deviceId`（即 `device_id`）。被控端不在列表里说明两端尚未进入同一 tailnet。
 
 ### 日志与文件位置
 | 内容 | 位置 |
 | --- | --- |
-| 两端 desk-link 服务日志 | 各自运行服务的终端标准错误 |
+| 两端 desk-link 服务日志 | 部署版为 `/Library/Logs/DeskLink/core.log`，Windows 安装版与开发覆盖为前台运行 `desk-link` 的终端标准错误 |
 | 进度与失败文案 | 控制端 `desklink-connect` 终端，进度在标准输出，失败在标准错误 |
-| Sunshine 日志 | 被控端 `<DESKLINK_DATA_DIR>/sunshine/sunshine.log` |
-| 控制端设备记录 | 控制端 `<DESKLINK_DATA_DIR>/connections.json`，字段 `loopback_base`、`is_paired` |
+| Sunshine 日志 | 被控端 `<数据目录>/sunshine/sunshine.log`，部署版另有 `/Library/Logs/DeskLink/sunshine.log` |
+| 控制端设备记录 | 控制端 `<数据目录>/connections.json`，字段 `loopback_base`、`is_paired` |
 | Moonlight 独立配置 | macOS `~/Library/Application Support/DeskLink/moonlight`，Windows `%AppData%\DeskLink\moonlight` |
 
 ### 记录约定

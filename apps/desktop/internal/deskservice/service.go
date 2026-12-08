@@ -20,6 +20,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/clipboard"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/quality"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/transfer"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
@@ -57,8 +58,27 @@ type ResolveHomeDirFunc func() (string, error)
 // ResolveDownloadsDirFunc 获取当前用户的下载文件夹。
 type ResolveDownloadsDirFunc func() (string, error)
 
+// ConnectQuality 是发起连接前算出的画质计划，Selection 为生效选择，Requested 为用户原本选择的画质。
+// DisplayID 经 WithQuality 发给被控端，为空表示由被控端选主屏；StreamDisplayID 是被控端实际串流的显示器，只用于会话登记。
+type ConnectQuality struct {
+	Selection       quality.Selection
+	Requested       quality.Selection
+	DisplayID       string
+	StreamDisplayID string
+	IsPrivacyMode   bool
+	IsRelay         bool
+}
+
+// SessionQuality 为界面连接流程提供画质计划与会话期间的画质监视，由 streaming.Service 实现。
+type SessionQuality interface {
+	// BuildConnectQuality 读取该设备的保存设置、显示器与链路并算出连接用的画质计划。
+	BuildConnectQuality(ctx context.Context, deviceID string) (ConnectQuality, error)
+	// WatchSession 登记会话并监视链路变化，阻塞到 ctx 取消，退出时删除会话登记。
+	WatchSession(ctx context.Context, deviceID string, session *connector.ActiveConnection, plan ConnectQuality)
+}
+
 // Options 是 DeskService 的可注入依赖，除 Emitter 与 Browser 外都有默认实现。
-// ClipboardAccess 为空表示不启动剪贴板同步，Dialogs 为空时选择对话框方法返回错误。
+// Quality 为空时连接不带画质参数，ClipboardAccess 为空表示不启动剪贴板同步，Dialogs 为空时选择对话框方法返回错误。
 type Options struct {
 	Emitter         EventEmitter
 	Browser         BrowserOpener
@@ -66,6 +86,7 @@ type Options struct {
 	NewClients      NewClientsFunc
 	NewRunner       NewRunnerFunc
 	Sleep           SleepFunc
+	Quality         SessionQuality
 	Logger          *slog.Logger
 	GOOS            string
 	ClipboardAccess clipboard.Access
@@ -83,6 +104,7 @@ type DeskService struct {
 	provider     *clientProvider
 	newRunner    NewRunnerFunc
 	sleep        SleepFunc
+	quality      SessionQuality
 	logger       *slog.Logger
 	goos         string
 	dialogs      FileDialogs
@@ -146,6 +168,7 @@ func NewDeskService(options Options) *DeskService {
 		},
 		newRunner:       options.NewRunner,
 		sleep:           options.Sleep,
+		quality:         options.Quality,
 		logger:          options.Logger,
 		goos:            options.GOOS,
 		dialogs:         options.Dialogs,

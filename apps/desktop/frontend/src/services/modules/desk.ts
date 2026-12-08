@@ -9,6 +9,7 @@ import type {
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
+	ConnectByCodeReqVO,
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
 	ConnectProgressRespVO,
@@ -172,6 +173,10 @@ export const wailsDeskDataSource = {
 
 	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {
 		await callService<void>("ConnectDevice", request.deviceId, request.deviceName);
+	},
+
+	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+		await callService<void>("ConnectByCode", request.address, request.method, request.credential, request.peerFingerprint);
 	},
 
 	async cancelConnect(): Promise<void> {

@@ -47,9 +47,14 @@
 | BND-001 | P0 | 齐全输入生成可打开的包 | 临时目录里的全部必需文件与组件许可 | buildBundle(options) | payload.Open 成功，11 个文件，版本、组件、必需文件、组件归属、许可文本均正确，Extract 写出 11 个文件 | 与预计一致 | Pass | - |
 | BND-002 | P1 | 组件目录里自动查找许可文件 | Sunshine 目录里有 LICENSE，未传 -sunshine-license | buildBundle | Sunshine 许可文本为该文件内容；Moonlight 没有许可文件，LicenseText 返回 ErrLicenseMissing | 与预计一致 | Pass | - |
 | BND-003 | P1 | 输出可重现 | 相同输入 | 连续两次 buildBundle | 两次 payload.zip 字节完全相同 | 与预计一致 | Pass | - |
-| BND-004 | P0 | 缺 Sunshine | 未指定 -sunshine-dir | buildBundle | 返回错误，列出 sunshine/sunshinesvc.exe 与 sunshine/sunshine.exe 及 -sunshine-dir，不含 Moonlight；不创建输出目录 | 与预计一致 | Pass | - |
+| BND-004 | P0 | 缺 Sunshine | 未指定 -sunshine-dir | buildBundle | 返回错误，列出 sunshine/tools/sunshinesvc.exe 与 sunshine/sunshine.exe 及 -sunshine-dir，不含 Moonlight；不创建输出目录 | 与预计一致 | Pass | - |
 | BND-005 | P0 | 列出全部缺项 | 缺 Sunshine、Moonlight、桌面程序、后台服务、图标、许可证 | buildBundle | 错误信息包含每一个缺失的包内路径 | 与预计一致 | Pass | - |
 | BND-006 | P1 | 版本不能为空 | -version 为空白 | buildBundle | 返回含 -version 的错误 | 与预计一致 | Pass | - |
 | BND-007 | P0 | 缺项时退出码为 1 | 缺 Sunshine 与 Moonlight | run(args) | 退出码 1，标准错误列出缺项，标准输出为空 | 与预计一致 | Pass | - |
 | BND-008 | P1 | 按参数组装成功 | 齐全输入 | run(args) | 退出码 0，输出含"已生成离线组件包"，manifest.json 与 payload.zip 存在 | 与预计一致 | Pass | - |
 | BND-009 | P2 | 未知参数 | -unknown | run(args) | 退出码 2 | 与预计一致 | Pass | - |
+| BND-010 | P0 | sunshinesvc.exe 只在 tools 下 | Sunshine 目录根没有 sunshinesvc.exe，tools/sunshinesvc.exe 存在 | buildBundle | 成功；清单含 sunshine/tools/sunshinesvc.exe，组件为 sunshine，大小与内容与 tools 下文件一致；包内 sunshine/ 根目录没有 sunshinesvc.exe | 与预计一致 | Pass | TestBuildBundleKeepsSunshineServiceFromToolsDir |
+| BND-011 | P1 | 两处都有时以 tools 为准 | 根目录与 tools 下都有该文件且内容不同 | buildBundle | 清单中 sunshine/tools/sunshinesvc.exe 只有一条，内容取自 tools 下，不含 sunshine/sunshinesvc.exe | 与预计一致 | Pass | 边界，TestBuildBundlePrefersToolsSunshineServiceOverRootDir |
+| BND-012 | P0 | 两处都没有 sunshinesvc.exe | 根目录与 tools 下都没有 | buildBundle | 返回错误，含 sunshine/tools/sunshinesvc.exe 以及已查找的 tools 与根目录两个磁盘路径；不创建输出目录 | 与预计一致 | Pass | 异常，TestBuildBundleReportsBothCheckedPathsWhenSunshineServiceMissing |
+| BND-013 | P2 | 帮助文案写明推荐版本 | - | run(["-h"]) | 退出码 2，标准错误含 v2026.914.233613、Sunshine-Windows-AMD64-lite.zip、v6.2.0 | 与预计一致 | Pass | TestRunHelpMentionsRecommendedVersions |
+| BND-014 | P0 | 只有根目录有 sunshinesvc.exe | 根目录有 sunshinesvc.exe，tools 下没有 | buildBundle | 成功；清单登记 sunshine/tools/sunshinesvc.exe，包内 sunshine/ 根目录不留一份 | 与预计一致 | Pass | TestBuildBundleRegistersRootSunshineServiceUnderToolsDir |

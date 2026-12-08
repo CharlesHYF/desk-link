@@ -1,6 +1,6 @@
 // 离线组件包打开、清单校验与许可文本读取的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package payload
 
@@ -349,4 +349,21 @@ func TestEmbeddedWithoutBundleReturnsMissing(t *testing.T) {
 	}
 
 	assert.ErrorIs(t, err, ErrBundleMissing)
+}
+
+func TestRequiredFilePathsPlacesSunshineServiceUnderToolsDir(t *testing.T) {
+	assert.Equal(t, "sunshine/tools/sunshinesvc.exe", PathSunshineService)
+	assert.Contains(t, RequiredFilePaths(), "sunshine/tools/sunshinesvc.exe")
+	assert.NotContains(t, RequiredFilePaths(), "sunshine/sunshinesvc.exe")
+}
+
+func TestOpenReturnsIncompleteWhenSunshineServiceOnlyInRootDir(t *testing.T) {
+	files := newTestFiles()
+	delete(files, PathSunshineService)
+	files["sunshine/sunshinesvc.exe"] = "legacy sunshine service"
+
+	_, err := Open(newTestFS(t, newTestManifest(files), newTestZip(t, files)))
+
+	require.ErrorIs(t, err, ErrBundleIncomplete)
+	assert.Contains(t, err.Error(), "文件 sunshine/tools/sunshinesvc.exe")
 }

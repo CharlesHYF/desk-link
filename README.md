@@ -16,7 +16,7 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 - 同账号设备自动出现，免 IP、免 PIN 一键连接，直连或中继自动选择
 - 画质按两端显示器与编码能力现算，三档预设加自定义
 - 与用户自己的 Sunshine、Tailscale、Moonlight 共存，端口冲突时自动换端口
-- 剪贴板、文件传输、网络唤醒、防窥模式
+- 剪贴板、文件传输
 - 没有自己的账号体系，没有遥测，诊断包只导出到本地
 - 每 24 小时检查 GitHub Releases，更新包经 SHA-256 校验，DeskLink 与内置的 Sunshine、Moonlight 一起升级，串流中推迟到会话结束后安装
 
@@ -28,8 +28,8 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 | Windows 安装器 | `apps/installer` | Go + Wails 写的安装与卸载程序 |
 | 共享库 | `packages/core` | 各应用共用的 Go 代码，如弹性端口、Sunshine 实例管理 |
 | 接口定义 | `packages/proto` | DeskLink 之间与手机端将来使用的 Protobuf 与 ConnectRPC 接口 |
-| Sunshine 分支 | 独立仓库（后续接入） | 被控端抓屏、编码、注入键鼠 |
-| Moonlight | 打包上游 moonlight-qt（后续接入） | 控制端解码与显示 |
+| Sunshine | 上游 LizardByte v2026.914.233613，分支后续接入 | 被控端抓屏、编码、注入键鼠，macOS 内置完整 Sunshine.app，Windows 内置 lite 压缩包 |
+| Moonlight | 上游 moonlight-qt v6.2.0 | 控制端解码与显示，macOS 内置 Moonlight.app，Windows 内置便携包 |
 
 同账号设备的自动配对与串流路径如下，对应 [docs/prd.md](docs/prd.md) 3.4，可编辑源文件为 [docs/diagrams/auto-pair.drawio](docs/diagrams/auto-pair.drawio)：
 
@@ -43,10 +43,20 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 
 ![剪贴板同步与文件传输的数据流](docs/diagrams/clipboard-file.png)
 
+被控端上报显示器与编码能力，控制端据此计算画质可选项、在中继时降为流畅档，并生成 Moonlight 启动参数，流程如下，可编辑源文件为 [docs/diagrams/stream-quality.drawio](docs/diagrams/stream-quality.drawio)，模块说明见 [docs/modules/desktop/quality.md](docs/modules/desktop/quality.md) 与 [docs/modules/host-service/hostinfo.md](docs/modules/host-service/hostinfo.md)：
+
+![被控端能力上报到控制端画质选择与 Moonlight 启动](docs/diagrams/stream-quality.png)
+
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
+当前固定的第三方版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 [docs/notes.md](docs/notes.md) 末尾。
+
+`desk-link-sunshine` 服务注册为手动启动：desk-link 选好端口、写好 `sunshine.conf`、以 Sunshine 可执行文件所在目录为工作目录执行 `--creds` 并核验凭据文件后启动它，退出或关闭被控时停止它。Windows 由 `sunshine\tools\sunshinesvc.exe` 以 `sunshine\` 为工作目录在用户会话启动无参数的 `Sunshine.exe`，它读取 `sunshine\config\sunshine.conf`，conf 内的状态、凭据、证书与日志仍指向 `ProgramData\DeskLink\sunshine`。两个平台的启停流程如下，可编辑源文件为 [docs/diagrams/sunshine-service-model.drawio](docs/diagrams/sunshine-service-model.drawio)，取舍见 [docs/decisions.md](docs/decisions.md) 第 29 条：
+
+![Sunshine 服务启停流程](docs/diagrams/sunshine-service-model.png)
+
 ### macOS 部署与卸载
-首次启动部署流程与部署后的文件位置（[drawio 源文件](docs/diagrams/macos-deploy.drawio)）：
+首次启动部署流程、每次启动的部署状态判定（版本号相同时再比较服务程序 SHA-256，开发构建的版本号恒为 `0.0.0-dev`）与部署后的文件位置（[drawio 源文件](docs/diagrams/macos-deploy.drawio)）。服务日志为 macOS `/Library/Logs/DeskLink/desk-link.log`、Windows `C:\ProgramData\DeskLink\logs\desk-link.log`，桌面应用日志为 macOS `~/Library/Logs/DeskLink/desklink.log`、Windows `%LOCALAPPDATA%\DeskLink\logs\desklink.log`，轮转规则与降级见 [docs/modules/core/logging.md](docs/modules/core/logging.md)：
 
 ![macOS 首次启动部署](docs/diagrams/macos-deploy.png)
 
@@ -69,9 +79,23 @@ cd desk-link
 make setup               # 安装 pre-push 钩子
 make frontend-install    # 安装桌面前端依赖
 make frontend-dev        # 在浏览器中预览界面（模拟数据）
-make run-desktop         # 构建前端并启动桌面应用
+make run-desktop         # macOS 构建并打开 bin/DeskLink.app，其他系统运行 bin/desklink
 make run-host-service    # 前台运行 desk-link 服务
 ```
+
+`make run-desktop` 在 macOS 上先执行 `make build-macos-app`（未给 `SUNSHINE_APP` 时使用开发版本 `0.0.0-dev`），再用 `open bin/DeskLink.app` 启动，所以桌面应用始终在应用包内运行，能按应用包位置找到内置的 Sunshine.app 与 Moonlight.app。
+
+### 构建 macOS 应用包
+`make build-macos-app` 产出 `bin/DeskLink.app`，参数为空时跳过对应组件。`SUNSHINE_APP` 与 `MOONLIGHT_APP` 指向上游解压出的完整 `.app`，整包复制到 `Contents/Resources/Sunshine.app` 与 `Contents/Resources/Moonlight.app`，路径不存在或不以 `.app` 结尾时脚本退出非 0。
+
+```bash
+make build-macos-app SUNSHINE_APP=/path/to/Sunshine.app MOONLIGHT_APP=/path/to/Moonlight.app
+make build-macos-app     # 不内置 Sunshine 与 Moonlight，以开发版本 0.0.0-dev 构建，用于界面与服务开发
+```
+
+不带 `SUNSHINE_APP` 时应用包以 `0.0.0-dev` 构建，部署时自动追加 `--allow-missing-sunshine`，可以完成部署但不启用被控端串流。发布构建必须同时带 `SUNSHINE_APP` 与 `MOONLIGHT_APP`，版本取 `git describe`，也可用 `VERSION=` 显式指定；显式给 `VERSION` 时始终使用该值。
+
+Sunshine.app 取自上游 `Sunshine-macOS-arm64.dmg`（v2026.914.233613），Moonlight.app 取自 moonlight-qt v6.2.0；发布构建必须两个参数都带。验证步骤见 [test_cases/desktop/manual/build_macos_app.md](test_cases/desktop/manual/build_macos_app.md)。
 
 ### 构建 Windows 安装器
 安装器内嵌离线组件包，先用 `make bundle` 组装组件包，再用 `make build-installer` 构建，顺序不能反。组件包需要已构建的 `desklink.exe`、`desk-link.exe`、图标，以及 Sunshine 分支与 Moonlight 的 Windows 程序目录。
@@ -95,7 +119,7 @@ DeskLink 没有开发者签名与公证，首次打开会被系统拦截，按�
 
 "仍要打开"按钮只在尝试打开后约一小时内出现。超过一小时按钮消失时，重新尝试打开一次 DeskLink，再回到"隐私与安全性"页面底部操作。
 
-首次启动会进入"部署"页，点"继续"后输入管理员密码，DeskLink 安装两个后台服务，随后进入权限引导与登录。
+首次启动会进入"部署"页，点"继续"后输入管理员密码，DeskLink 安装两个后台服务（`desk-link` 随开机自动启动，`desk-link-sunshine` 为手动启动，由 `desk-link` 在需要被控时启动），并把应用包内的 Sunshine.app 整包复制到 `/Library/Application Support/DeskLink/bin/Sunshine.app`，随后进入权限引导与登录。安装版与部署版不需要设置任何环境变量。
 
 ### macOS 更新
 自动更新下载 DMG 并校验后，经一次管理员授权替换"应用程序"中的 DeskLink，替换期间暂停应用包删除监视，完成后自动重新打开，随后按"更新后需要重新授权"提示处理系统权限。DeskLink 必须在"应用程序"里才能更新。
@@ -141,6 +165,9 @@ Windows 11 开启"智能应用控制"时，未签名文件可能被直接拦截�
 - 入口：设置 > 应用 > 已安装的应用 > DeskLink > 卸载，或开始菜单里的"卸载 DeskLink"。
 - 确认页有"保留我的数据（设置、连接记录、配对信息）"选项，默认不勾选；勾选后保留 `C:\ProgramData\DeskLink` 与各用户的 `%APPDATA%\DeskLink`，重装后可以继续使用。
 - 某一步没删干净时卸载会继续其余步骤，最后列出残留项目和手动处理方法；被占用的文件在下次重启时删除。
+
+### 后台服务启动方式
+安装器注册 `desk-link` 与 `desk-link-sunshine` 两个服务：`desk-link` 开机自动启动，`desk-link-sunshine` 为手动启动，安装器不启动它。`desk-link` 选好端口、写好 `sunshine.conf` 后启动它，退出或关闭被控时停止它，所以没有被控需求时 Sunshine 不会常驻。
 
 ### 不会动你自己的软件
 安装与卸载只处理名字明确属于 DeskLink 的服务（`desk-link`、`desk-link-sunshine`）、名称以 `DeskLink` 开头的防火墙规则和 `DeskLink` 开头的目录。你自己安装的 Sunshine（服务名 `SunshineService`）、Tailscale、Moonlight 不会被修改、停止或删除。

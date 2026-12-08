@@ -4,10 +4,10 @@
 > 所属应用：apps/host-service
 > 关联表：无
 > 关联服务：tailnet 接口的 FileService 处理器（apps/host-service/internal/remoteapi/file_service.go）调用本模块，限额常量来自 packages/core/transferlimit，接口见 docs/modules/proto/remote-api.md
-> 需求来源：docs/prd.md 3.8 文件传输、第 4 章安全底线，docs/decisions.md 决定 28、29、32、35、36、37
+> 需求来源：docs/prd.md 3.8 文件传输、第 4 章安全底线，docs/decisions.md 决定 35、36、39、42、43、44
 
 ## 当前状态
-已实现控制端到被控端的上传：`DirectoryStore` 保存接收目录，`Receiver` 实现 `remoteapi.FileReceiver`。`daemon` 已接线（见文末"daemon 接线"），`remoteapi.Dependencies.Files` 为 nil 时 FileService 仍返回 `Unimplemented`。被控端发往控制端的 `Download` 本次不做（决定 33）。
+已实现控制端到被控端的上传：`DirectoryStore` 保存接收目录，`Receiver` 实现 `remoteapi.FileReceiver`。`daemon` 已接线（见文末"daemon 接线"），`remoteapi.Dependencies.Files` 为 nil 时 FileService 仍返回 `Unimplemented`。被控端发往控制端的 `Download` 本次不做（决定 40）。
 
 ## 总览
 ```ascii
@@ -103,7 +103,7 @@ apps/host-service/internal/filerecv/
 | --- | --- | --- | --- | --- |
 | sessionID | string | 是 | 由调用方保证与令牌对应的会话一致 | 批次绑定到该会话 |
 | fileCount | uint32 | 是 | 1 到 1000（`transferlimit.MaxFilesPerTransfer`） | 为 0 或超过上限返回 `ErrUploadInvalid` |
-| totalBytes | uint64 | 是 | 不大于接收目录所在磁盘的剩余空间 | 不额外预留（决定 35） |
+| totalBytes | uint64 | 是 | 不大于接收目录所在磁盘的剩余空间 | 不额外预留（决定 42） |
 
 ### 返回
 16 字节随机数的十六进制串（32 个字符），作为 `transfer_id`。接收器记录会话编号、声明的文件数与字节数、已收文件数与字节数、文件夹改名映射与最近活动时间。
@@ -144,7 +144,7 @@ PrepareUpload
 ### 业务规则
 1. 批次存在性与有效期：`transfer_id` 不存在、不属于该会话或空闲满 10 分钟（`DefaultIdleTimeout`）返回 `ErrTransferNotFound`；每次预检与每个文件接收开始、结束都会刷新空闲时间；过期批次在查找时或下一次预检时删除。
 2. 数量与字节：已收文件数达到声明数量、本文件的 `size_bytes` 加上已收字节超过声明总字节，开始接收前就返回 `ErrUploadInvalid`；写入过程中累计字节超过 `size_bytes` 立即停止，收完后实收字节与 `size_bytes` 不符同样返回 `ErrUploadInvalid`。
-3. 同一批次同一时刻只接收一个文件，并发的第二个调用返回 `ErrUploadInvalid`（决定 38 约定控制端顺序上传）。
+3. 同一批次同一时刻只接收一个文件，并发的第二个调用返回 `ErrUploadInvalid`（决定 45 约定控制端顺序上传）。
 4. 失败的文件不计入已收数量与字节，批次保持有效，控制端可以继续发送其余文件。
 
 ### 路径校验

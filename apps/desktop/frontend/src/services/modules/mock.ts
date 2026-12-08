@@ -17,23 +17,30 @@ import {
 	TRANSFER_SESSION_ENDED_TEXT,
 	TRANSFER_TOO_MANY_TEXT,
 } from "@/constants";
+import { normalizeFingerprint } from "@/utils/fingerprint";
 
 import type {
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
 	ComponentVersion,
+	ConnectByCodeReqVO,
+	ConnectCodeDataSource,
+	ConnectCodeInfo,
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
 	ConnectionRecord,
 	ConnectProgressRespVO,
 	ConnectStage,
 	ControllerCapability,
+	DefaultPresetReqVO,
+	DefaultQualityPreset,
 	DeployStatusRespVO,
 	DeskAccount,
 	DeskDataSource,
 	DeskDevice,
 	DeskSetupSource,
+	DirectRestoredRespVO,
 	InstallerDataSource,
 	InstallerEventHandler,
 	InstallerUnsubscribe,
@@ -48,9 +55,16 @@ import type {
 	NodeStateRespVO,
 	PeerLinkRespVO,
 	PermissionStatusRespVO,
+	QualityDataSource,
+	QualityOptionsReqVO,
+	QualityOptionsRespVO,
+	RelayDowngradedRespVO,
+	SaveQualitySelectionReqVO,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
+	StreamStats,
 	SetRemoteControlReqVO,
+	SwitchDisplayReqVO,
 	TransferFinishedRespVO,
 	TransferProgressRespVO,
 	TransferStartedFileRespVO,
@@ -69,6 +83,8 @@ const MOCK_ACCOUNT: DeskAccount = {
 	tailnetName: "lin-chen.example.com",
 };
 
+const MOCK_CERTIFICATE_FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
 const MOCK_LOCAL_MACHINE: LocalMachine = {
 	name: "Lin 的 MacBook Pro",
 	os: "macos",
@@ -76,6 +92,7 @@ const MOCK_LOCAL_MACHINE: LocalMachine = {
 	tailnetIp: "100.101.12.8",
 	connectCode: "482913",
 	hasFixedPassword: false,
+	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
 };
 
 const MOCK_DEVICES: DeskDevice[] = [
@@ -89,8 +106,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 6,
 		lastSeen: "在线",
 		tailnetIp: "100.88.41.17",
-		canWake: true,
-		wakeRelayName: "",
 		kindText: "台式机 · 双显示器",
 		dnsName: "office-pc.lin-chen.example.com",
 		regionName: "",
@@ -137,8 +152,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 48,
 		lastSeen: "在线",
 		tailnetIp: "100.64.9.200",
-		canWake: false,
-		wakeRelayName: "",
 		kindText: "Mac Studio · Studio Display",
 		dnsName: "home-studio.lin-chen.example.com",
 		regionName: "香港",
@@ -175,8 +188,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 0,
 		lastSeen: "2 小时前",
 		tailnetIp: "100.92.3.55",
-		canWake: true,
-		wakeRelayName: "办公室台式机",
 		kindText: "工作站 · 高刷 4K",
 		dnsName: "render-box.lin-chen.example.com",
 		regionName: "",
@@ -214,8 +225,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 0,
 		lastSeen: "3 天前",
 		tailnetIp: "100.77.120.4",
-		canWake: false,
-		wakeRelayName: "",
 		kindText: "一体机",
 		dnsName: "parents-imac.lin-chen.example.com",
 		regionName: "东京",
@@ -252,8 +261,6 @@ const MOCK_DEVICES: DeskDevice[] = [
 		latencyMs: 11,
 		lastSeen: "在线",
 		tailnetIp: "100.70.33.91",
-		canWake: true,
-		wakeRelayName: "",
 		kindText: "笔记本 · 1080p 屏",
 		dnsName: "meeting-room.lin-chen.example.com",
 		regionName: "",
@@ -397,6 +404,23 @@ const MOCK_INSTALL_TASKS: InstallTask[] = [
 		detail: "DeskLink",
 	},
 ];
+
+const MOCK_STREAM_STATS: StreamStats = {
+	latencyMs: 8,
+	bitrateMbps: 20,
+	bitrateHistory: [
+		19.2,
+		20.4,
+		21.1,
+		18.8,
+		20.0,
+		19.6,
+		21.3,
+		20.7,
+		19.9,
+		20.2,
+	],
+};
 
 const MOCK_UNINSTALL_TASKS: InstallTask[] = [
 	{
@@ -824,6 +848,8 @@ const MOCK_AUTH_URL = "https://login.tailscale.com/a/mock-login";
 
 const MOCK_FAILURE_PEER_PREFIX = "mock-fail-";
 
+const MOCK_REJECTED_CREDENTIAL = "000000";
+
 const MOCK_FAILURES: Array<{ reason: string; stage: ConnectStage; name: string; message: string }> = [
 	{
 		reason: "peer-offline",
@@ -1056,6 +1082,7 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 				stage: stage.key,
 				reason: failure.reason,
 				message: failure.message,
+				peerCertificateFingerprint: "",
 			});
 
 			return;
@@ -1077,6 +1104,69 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 		stage: "streaming",
 		reason: "",
 		message: "",
+		peerCertificateFingerprint: "",
+	});
+}
+
+/**
+ * 模拟连接码直连：凭据为 MOCK_REJECTED_CREDENTIAL 时在验证身份步骤失败，其余走完四步成功
+ * @param request 直连请求
+ * @param connectToken 本次连接的序号，被取消后不再推送结果
+ */
+async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: number): Promise<void> {
+	for (const stage of CONNECT_STAGES) {
+		mockConnectProgressRegistry.emit({
+			deviceId: request.address,
+			stage: stage.key,
+		});
+
+		await waitConnectStageTime();
+
+		if (connectToken !== mockDeskState.connectToken) {
+			return;
+		}
+
+		if (stage.key === "identity" && normalizeFingerprint(request.peerFingerprint) !== MOCK_CERTIFICATE_FINGERPRINT) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId: request.address,
+				deviceName: request.address,
+				isSuccess: false,
+				stage: "identity",
+				reason: "certificate-unverified",
+				message: "尚未核对对方电脑的证书指纹，凭据没有发送",
+				peerCertificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
+			});
+
+			return;
+		}
+
+		if (stage.key === "identity" && request.credential === MOCK_REJECTED_CREDENTIAL) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId: request.address,
+				deviceName: request.address,
+				isSuccess: false,
+				stage: "identity",
+				reason: "credential-rejected",
+				message: "连接码或密码不正确，还可以再试 4 次",
+				peerCertificateFingerprint: "",
+			});
+
+			return;
+		}
+	}
+
+	mockDeskState.isConnecting = false;
+	mockDeskState.hasActiveSession = true;
+	mockConnectFinishedRegistry.emit({
+		deviceId: request.address,
+		deviceName: request.address,
+		isSuccess: true,
+		stage: "streaming",
+		reason: "",
+		message: "",
+		peerCertificateFingerprint: "",
 	});
 }
 
@@ -1314,6 +1404,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			releaseNotes: MOCK_RELEASE_NOTES,
 			installTasks: MOCK_INSTALL_TASKS,
 			uninstallTasks: MOCK_UNINSTALL_TASKS,
+			streamStats: MOCK_STREAM_STATS,
 		});
 	},
 
@@ -1393,6 +1484,17 @@ export const mockDeskDataSource: DeskDataSource = {
 		void playMockConnect(request.deviceId, mockDeskState.connectToken);
 	},
 
+	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+		if (mockDeskState.isConnecting || mockDeskState.hasActiveSession) {
+			throw new Error("已有连接正在进行");
+		}
+
+		mockDeskState.isConnecting = true;
+		mockDeskState.activeDeviceId = request.address;
+		mockDeskState.connectToken += 1;
+		void playMockCodeConnect(request, mockDeskState.connectToken);
+	},
+
 	async cancelConnect(): Promise<void> {
 		if (!mockDeskState.isConnecting) {
 			return;
@@ -1407,6 +1509,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			stage: "network",
 			reason: "cancelled",
 			message: "已取消连接",
+			peerCertificateFingerprint: "",
 		});
 	},
 
@@ -1670,3 +1773,698 @@ export function createMockUpdateDataSource(currentVersion: string): UpdateDataSo
 }
 
 export const mockUpdateDataSource: UpdateDataSource = createMockUpdateDataSource("1.0.0");
+
+const MOCK_QUALITY_FALLBACK_DEVICE_ID = "office-pc";
+
+const MOCK_DEFAULT_QUALITY_PRESET: DefaultQualityPreset = "balanced";
+
+/**
+ * 画质模拟返回值：覆盖 PRD 3.6 示例表的三组硬件，数值直接写成静态数据，不在前端计算
+ */
+const MOCK_QUALITY_OPTIONS: Record<string, QualityOptionsRespVO> = {
+	"render-box": {
+		deviceId: "render-box",
+		host: {
+			deviceName: "渲染工作站",
+			os: "windows",
+			activeDisplayId: "display-1",
+			displays: [
+				{
+					id: "display-1",
+					name: "主显示器",
+					isPrimary: true,
+					width: 3840,
+					height: 2160,
+					maxRefreshHz: 144,
+					isHdrEnabled: true,
+				},
+			],
+		},
+		controller: {
+			width: 2560,
+			height: 1440,
+			refreshHz: 120,
+			isHdrSupported: true,
+			decoderCodecs: [
+				"H.264",
+				"HEVC",
+			],
+		},
+		selectedDisplayId: "display-1",
+		isVirtualDisplay: false,
+		isRelay: false,
+		resolutions: [
+			{
+				width: 3840,
+				height: 2160,
+				label: "3840×2160",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 2560,
+				height: 1440,
+				label: "2560×1440",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1920,
+				height: 1080,
+				label: "1920×1080",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1280,
+				height: 720,
+				label: "1280×720",
+				isDisabled: false,
+				reason: "",
+			},
+		],
+		frameRates: [
+			{
+				value: 30,
+				label: "30 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 60,
+				label: "60 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 90,
+				label: "90 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 120,
+				label: "120 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 144,
+				label: "144 fps",
+				isDisabled: true,
+				reason: "本机显示器最高 120 Hz",
+			},
+		],
+		codecs: [
+			{
+				value: "auto",
+				label: "自动",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "H.264",
+				label: "H.264",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "HEVC",
+				label: "HEVC",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "AV1",
+				label: "AV1",
+				isDisabled: true,
+				reason: "本机不支持 AV1 硬件解码",
+			},
+		],
+		hdr: {
+			isDisabled: false,
+			reason: "",
+		},
+		bitrate: {
+			minMbps: 1,
+			maxMbps: 150,
+			stepMbps: 0.5,
+			recommendedMbps: 40,
+			isHigh: false,
+		},
+		presets: [
+			{
+				value: "hd",
+				label: "高清 · 3840×2160 · 120 fps · 113 Mbps",
+				width: 3840,
+				height: 2160,
+				fps: 120,
+				bitrateMbps: 113,
+			},
+
+			{
+				value: "balanced",
+				label: "均衡 · 2560×1440 · 60 fps · 40 Mbps",
+				width: 2560,
+				height: 1440,
+				fps: 60,
+				bitrateMbps: 40,
+			},
+
+			{
+				value: "smooth",
+				label: "流畅 · 1920×1080 · 60 fps · 20 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 20,
+			},
+		],
+		selection: {
+			preset: "balanced",
+			width: 2560,
+			height: 1440,
+			fps: 60,
+			bitrateMbps: 40,
+			codec: "auto",
+			isHdr: false,
+		},
+		adjustments: [],
+	},
+
+	"office-pc": {
+		deviceId: "office-pc",
+		host: {
+			deviceName: "办公室台式机",
+			os: "windows",
+			activeDisplayId: "display-1",
+			displays: [
+				{
+					id: "display-1",
+					name: "主显示器",
+					isPrimary: true,
+					width: 2560,
+					height: 1440,
+					maxRefreshHz: 60,
+					isHdrEnabled: false,
+				},
+
+				{
+					id: "display-2",
+					name: "副显示器",
+					isPrimary: false,
+					width: 1920,
+					height: 1080,
+					maxRefreshHz: 60,
+					isHdrEnabled: false,
+				},
+			],
+		},
+		controller: {
+			width: 1920,
+			height: 1080,
+			refreshHz: 60,
+			isHdrSupported: false,
+			decoderCodecs: [
+				"H.264",
+				"HEVC",
+			],
+		},
+		selectedDisplayId: "display-1",
+		isVirtualDisplay: false,
+		isRelay: false,
+		resolutions: [
+			{
+				width: 2560,
+				height: 1440,
+				label: "2560×1440",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1920,
+				height: 1080,
+				label: "1920×1080",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1280,
+				height: 720,
+				label: "1280×720",
+				isDisabled: false,
+				reason: "",
+			},
+		],
+		frameRates: [
+			{
+				value: 30,
+				label: "30 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 60,
+				label: "60 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 90,
+				label: "90 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 120,
+				label: "120 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 144,
+				label: "144 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+		],
+		codecs: [
+			{
+				value: "auto",
+				label: "自动",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "H.264",
+				label: "H.264",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "HEVC",
+				label: "HEVC",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "AV1",
+				label: "AV1",
+				isDisabled: true,
+				reason: "被控端不支持 AV1 编码",
+			},
+		],
+		hdr: {
+			isDisabled: true,
+			reason: "被控端显示器未开启 HDR",
+		},
+		bitrate: {
+			minMbps: 1,
+			maxMbps: 150,
+			stepMbps: 0.5,
+			recommendedMbps: 20,
+			isHigh: false,
+		},
+		presets: [
+			{
+				value: "hd",
+				label: "高清 · 2560×1440 · 60 fps · 40 Mbps",
+				width: 2560,
+				height: 1440,
+				fps: 60,
+				bitrateMbps: 40,
+			},
+
+			{
+				value: "balanced",
+				label: "均衡 · 1920×1080 · 60 fps · 20 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 20,
+			},
+
+			{
+				value: "smooth",
+				label: "流畅 · 1280×720 · 60 fps · 10 Mbps",
+				width: 1280,
+				height: 720,
+				fps: 60,
+				bitrateMbps: 10,
+			},
+		],
+		selection: {
+			preset: "balanced",
+			width: 1920,
+			height: 1080,
+			fps: 60,
+			bitrateMbps: 20,
+			codec: "auto",
+			isHdr: false,
+		},
+		adjustments: [],
+	},
+
+	"meeting-room": {
+		deviceId: "meeting-room",
+		host: {
+			deviceName: "会议室笔记本",
+			os: "windows",
+			activeDisplayId: "display-1",
+			displays: [
+				{
+					id: "display-1",
+					name: "笔记本内建屏幕",
+					isPrimary: true,
+					width: 1920,
+					height: 1080,
+					maxRefreshHz: 60,
+					isHdrEnabled: false,
+				},
+			],
+		},
+		controller: {
+			width: 1920,
+			height: 1080,
+			refreshHz: 60,
+			isHdrSupported: false,
+			decoderCodecs: [
+				"H.264",
+				"HEVC",
+			],
+		},
+		selectedDisplayId: "display-1",
+		isVirtualDisplay: false,
+		isRelay: true,
+		resolutions: [
+			{
+				width: 1920,
+				height: 1080,
+				label: "1920×1080",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				width: 1280,
+				height: 720,
+				label: "1280×720",
+				isDisabled: false,
+				reason: "",
+			},
+		],
+		frameRates: [
+			{
+				value: 30,
+				label: "30 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 60,
+				label: "60 fps",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: 90,
+				label: "90 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 120,
+				label: "120 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+
+			{
+				value: 144,
+				label: "144 fps",
+				isDisabled: true,
+				reason: "被控端显示器最高 60 Hz",
+			},
+		],
+		codecs: [
+			{
+				value: "auto",
+				label: "自动",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "H.264",
+				label: "H.264",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "HEVC",
+				label: "HEVC",
+				isDisabled: false,
+				reason: "",
+			},
+
+			{
+				value: "AV1",
+				label: "AV1",
+				isDisabled: true,
+				reason: "被控端不支持 AV1 编码",
+			},
+		],
+		hdr: {
+			isDisabled: true,
+			reason: "被控端显示器未开启 HDR",
+		},
+		bitrate: {
+			minMbps: 1,
+			maxMbps: 10,
+			stepMbps: 0.5,
+			recommendedMbps: 10,
+			isHigh: false,
+		},
+		presets: [
+			{
+				value: "hd",
+				label: "高清 · 1920×1080 · 60 fps · 20 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 20,
+			},
+
+			{
+				value: "balanced",
+				label: "均衡 · 1920×1080 · 60 fps · 12 Mbps",
+				width: 1920,
+				height: 1080,
+				fps: 60,
+				bitrateMbps: 12,
+			},
+
+			{
+				value: "smooth",
+				label: "流畅 · 1280×720 · 60 fps · 10 Mbps",
+				width: 1280,
+				height: 720,
+				fps: 60,
+				bitrateMbps: 10,
+			},
+		],
+		selection: {
+			preset: "smooth",
+			width: 1280,
+			height: 720,
+			fps: 60,
+			bitrateMbps: 10,
+			codec: "auto",
+			isHdr: false,
+		},
+		adjustments: [],
+	},
+};
+
+/**
+ * 读取设备的画质模拟返回值副本，没有专门数据的设备使用办公室台式机的数据
+ * @param deviceId 设备编号
+ */
+function cloneMockQualityOptions(deviceId: string): QualityOptionsRespVO {
+	const source = MOCK_QUALITY_OPTIONS[deviceId] ?? MOCK_QUALITY_OPTIONS[MOCK_QUALITY_FALLBACK_DEVICE_ID];
+	const options = structuredClone(source);
+	options.deviceId = deviceId;
+
+	return options;
+}
+
+const mockQualityOptionsRegistry = createHandlerRegistry<QualityOptionsRespVO>();
+
+const mockRelayDowngradedRegistry = createHandlerRegistry<RelayDowngradedRespVO>();
+
+const mockDirectRestoredRegistry = createHandlerRegistry<DirectRestoredRespVO>();
+
+let mockDefaultQualityPreset: DefaultQualityPreset = MOCK_DEFAULT_QUALITY_PRESET;
+
+/**
+ * 浏览器开发模式使用的画质模拟实现：返回静态数据，保存与切换显示器只回填请求值
+ */
+export const mockQualityDataSource: QualityDataSource = {
+	async getQualityOptions(request: QualityOptionsReqVO) {
+		const options = cloneMockQualityOptions(request.deviceId);
+
+		if (request.displayId !== "") {
+			options.selectedDisplayId = request.displayId;
+		}
+
+		return options;
+	},
+
+	async stopWatchingHostInfo() {},
+
+	async saveQualitySelection(request: SaveQualitySelectionReqVO) {
+		const options = cloneMockQualityOptions(request.deviceId);
+
+		if (request.displayId !== "") {
+			options.selectedDisplayId = request.displayId;
+		}
+
+		if (options.isRelay) {
+			return options;
+		}
+
+		options.selection = {
+			preset: request.preset,
+			width: request.width,
+			height: request.height,
+			fps: request.fps,
+			bitrateMbps: request.bitrateMbps,
+			codec: request.codec,
+			isHdr: request.isHdr,
+		};
+
+		for (const preset of options.presets) {
+			if (preset.value === request.preset) {
+				options.selection.width = preset.width;
+				options.selection.height = preset.height;
+				options.selection.fps = preset.fps;
+				options.selection.bitrateMbps = preset.bitrateMbps;
+			}
+		}
+
+		return options;
+	},
+
+	async getDefaultPreset() {
+		return mockDefaultQualityPreset;
+	},
+
+	async setDefaultPreset(request: DefaultPresetReqVO) {
+		mockDefaultQualityPreset = request.preset;
+	},
+
+	async switchDisplay(request: SwitchDisplayReqVO) {
+		const options = cloneMockQualityOptions(request.deviceId);
+		options.selectedDisplayId = request.displayId;
+		options.host.activeDisplayId = request.displayId;
+
+		return options;
+	},
+
+	async restorePreset() {},
+
+	onQualityOptions: mockQualityOptionsRegistry.subscribe,
+
+	onRelayDowngraded: mockRelayDowngradedRegistry.subscribe,
+
+	onDirectRestored: mockDirectRestoredRegistry.subscribe,
+};
+
+const MOCK_CODE_DIGITS = 6;
+
+const mockCodeState: ConnectCodeInfo = {
+	temporaryCode: MOCK_LOCAL_MACHINE.connectCode,
+	hasFixedPassword: false,
+	isConfirmRequired: true,
+	isSuspended: false,
+	lanIps: [MOCK_LOCAL_MACHINE.lanIp],
+	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
+};
+
+/**
+ * 生成模拟的 6 位临时连接码
+ */
+function buildMockCode(): string {
+	let code = "";
+
+	for (let index = 0; index < MOCK_CODE_DIGITS; index++) {
+		code += String(Math.floor(Math.random() * 10));
+	}
+
+	return code;
+}
+
+export const mockConnectCodeDataSource: ConnectCodeDataSource = {
+	async getConnectCodeInfo() {
+		return structuredClone(mockCodeState);
+	},
+
+	async refreshConnectCode() {
+		mockCodeState.temporaryCode = buildMockCode();
+
+		return mockCodeState.temporaryCode;
+	},
+
+	async setFixedPassword() {
+		mockCodeState.hasFixedPassword = true;
+	},
+
+	async clearFixedPassword() {
+		mockCodeState.hasFixedPassword = false;
+	},
+
+	async setConfirmRequired(isRequired) {
+		mockCodeState.isConfirmRequired = isRequired;
+	},
+
+	async resumeConnectCode() {
+		mockCodeState.isSuspended = false;
+	},
+
+	async respondConnectRequest() {},
+
+	watchConnectRequests(_onEvent, signal) {
+		return new Promise<void>((resolve) => {
+			if (signal.aborted) {
+				resolve();
+
+				return;
+			}
+
+			signal.addEventListener("abort", () => resolve(), { once: true });
+		});
+	},
+};

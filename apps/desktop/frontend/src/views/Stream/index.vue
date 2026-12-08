@@ -1,5 +1,5 @@
 <!--
-串流中页面：远端画面与可收起的控制条，含画质、统计、防窥、多显示器、剪贴板与文件传输
+串流中页面：远端画面与可收起的控制条，含画质、统计、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
 修改日期：2026-12-08
 -->
@@ -10,7 +10,7 @@
 	>
 		<RemoteDesktop
 			:os="device.os"
-			:monitor-id="prototypeState.qualityMonitorId"
+			:monitor-id="remoteMonitorId"
 		/>
 
 		<Transition
@@ -84,21 +84,33 @@
 
 					<div
 						class="stream__stats desk-mono"
+						data-testid="stream-stats"
 					>
-						<span>
-							{{ latencyMs }} ms
-						</span>
+						<template
+							v-if="streamStats"
+						>
+							<span>
+								{{ streamStats.latencyMs }} ms
+							</span>
 
-						<span>
-							{{ bitrateNow.toFixed(1) }} Mbps
-						</span>
+							<span>
+								{{ streamStats.bitrateMbps.toFixed(1) }} Mbps
+							</span>
 
-						<ChSparkline
-							:data="bitrateHistory"
-							:width="64"
-							:height="20"
-							area
-						/>
+							<ChSparkline
+								:data="streamStats.bitrateHistory"
+								:width="64"
+								:height="20"
+								area
+							/>
+						</template>
+
+						<span
+							v-else
+							class="desk-faint"
+						>
+							暂无数据
+						</span>
 
 						<Transition
 							name="desk-swap"
@@ -230,9 +242,15 @@
 							画质
 						</b>
 
+						<span
+							class="desk-faint"
+							data-testid="stream-current-display"
+						>
+							当前显示器：{{ currentDisplayName }}
+						</span>
+
 						<DeskQualityPicker
-							:device="device"
-							:relay-limited="prototypeState.streamLinkMode === 'relay'"
+							:device-id="device.id"
 							compact
 						/>
 
@@ -246,16 +264,36 @@
 					</template>
 
 					<template
-						v-else-if="openPanel === 'monitor'"
+						v-else
 					>
 						<b>
 							选择显示器
 						</b>
 
+						<span
+							v-if="!deviceQuality.options && deviceQuality.errorMessage === ''"
+							class="desk-faint"
+							data-testid="monitor-loading"
+						>
+							正在读取显示器列表
+						</span>
+
 						<ChRadioGroup
-							v-model="prototypeState.qualityMonitorId"
+							v-if="deviceQuality.options || deviceQuality.errorMessage !== ''"
+							:key="`monitor-${monitorSyncKey}`"
+							:model-value="prototypeState.qualityMonitorId"
 							:options="monitorOptions"
+							data-testid="monitor-list"
+							@change="changeMonitor"
 						/>
+
+						<span
+							v-if="deviceQuality.errorMessage !== ''"
+							class="stream__error"
+							data-testid="monitor-error"
+						>
+							{{ deviceQuality.errorMessage }}
+						</span>
 
 						<span
 							class="desk-faint"
@@ -263,47 +301,9 @@
 							切换显示器后，可选画质会按该显示器重新计算。
 						</span>
 					</template>
-
-					<template
-						v-else
-					>
-						<b>
-							防窥模式
-						</b>
-
-						<ChSwitch
-							v-model="prototypeState.isPrivacyOn"
-							data-testid="privacy-switch"
-						>
-							熄灭对方显示器并屏蔽本地输入
-						</ChSwitch>
-
-						<span
-							class="desk-faint"
-						>
-							对方屏幕会显示"正在被远程维护"，断开后自动恢复。
-						</span>
-					</template>
 				</div>
 			</Transition>
 		</div>
-
-		<Transition
-			name="desk-pop"
-		>
-			<div
-				v-if="prototypeState.isPrivacyOn"
-				class="stream__privacy"
-			>
-				<span
-					class="stream__icon"
-					v-html="ICONS.eyeOff"
-				>
-				</span>
-
-				防窥已开启 · 对方显示器已熄灭
-			</div>
-		</Transition>
 
 		<Transition
 			name="stream-side"
@@ -326,17 +326,31 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { toast } from "@/components";
-import { CLIPBOARD_FLASH_MS, RELAY_MAX_BITRATE_MBPS, RESOLUTION_LABEL_MAP } from "@/constants";
-import { deskClipboard, deskData, deskStatus, deskTransferNotice, endConnection, prototypeState, setClipboardSyncEnabled } from "@/store";
+import { CLIPBOARD_FLASH_MS, QUALITY_PRESET_LABEL_MAP, QUALITY_VIRTUAL_DISPLAY_ID } from "@/constants";
+import {
+	acquireQualityDevice,
+	codePeerState,
+	deskClipboard,
+	deskData,
+	deskStatus,
+	deskTransferNotice,
+	endConnection,
+	getDeviceQuality,
+	loadQualityOptions,
+	prototypeState,
+	setClipboardSyncEnabled,
+	startQualityWatch,
+	switchQualityDisplay,
+} from "@/store";
 import { ICONS } from "@/utils/icons";
-import { DEFAULT_DISPLAY, findDisplay, formatQuality } from "@/utils/streamQuality";
+import { buildDisplayOptions, DEFAULT_DISPLAY, formatDisplayName, formatSelectionSummary } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
 import RemoteDesktop from "@/views/Stream/components/RemoteDesktop/index.vue";
 import TransferPanel from "@/views/Stream/components/TransferPanel/index.vue";
 
-import type { DeskDevice } from "@/types";
+import type { DeskDevice, InstallerUnsubscribe, OptionValue } from "@/types";
 
-type PanelKey = "quality" | "monitor" | "privacy" | "files";
+type PanelKey = "quality" | "monitor" | "files";
 
 type OverlayKind = "waiting" | "reconnecting" | "empty";
 
@@ -351,12 +365,6 @@ const TOOLS: Array<{ key: PanelKey; label: string; icon: string }> = [
 		key: "monitor",
 		label: "显示器",
 		icon: ICONS.monitor,
-	},
-
-	{
-		key: "privacy",
-		label: "防窥",
-		icon: ICONS.eyeOff,
 	},
 
 	{
@@ -383,9 +391,7 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 	},
 };
 
-const STATS_TICK_MS = 1000;
-
-const HISTORY_LENGTH = 20;
+const PRIMARY_REMOTE_MONITOR_ID = "m1";
 
 const route = useRoute();
 
@@ -393,21 +399,21 @@ const router = useRouter();
 
 const isToolbarOpen = ref(true);
 
+const monitorSyncKey = ref(0);
+
+const isSwitchingMonitor = ref(false);
+
 const openPanel = ref<PanelKey | null>(null);
-
-const bitrateHistory = ref<number[]>([]);
-
-const bitrateNow = ref(0);
-
-const jitterMs = ref(0);
 
 const isClipFlash = ref(false);
 
 const isEndingByUser = ref(false);
 
-let statsTimer: ReturnType<typeof setInterval> | null = null;
-
 let clipFlashTimer: ReturnType<typeof setTimeout> | null = null;
+
+let stopQualityWatch: InstallerUnsubscribe | null = null;
+
+let releaseQualityDevice: InstallerUnsubscribe | null = null;
 
 const device = computed<DeskDevice | null>(() => {
 	for (const item of deskData.devices) {
@@ -416,35 +422,72 @@ const device = computed<DeskDevice | null>(() => {
 		}
 	}
 
+	if (codePeerState.device !== null && codePeerState.device.id === route.params.deviceId) {
+		return codePeerState.device;
+	}
+
 	return null;
 });
 
-const latencyMs = computed(() => (prototypeState.streamLinkMode === "direct" ? 6 : 46) + jitterMs.value);
+const streamStats = computed(() => deskData.streamStats ?? null);
+
+const deviceQuality = computed(() => getDeviceQuality(device.value?.id ?? ""));
 
 const qualityText = computed(() => {
-	const codecText = prototypeState.codec === "auto" ? "自动编码" : prototypeState.codec;
-	const hdrText = prototypeState.isHdrOn ? " · HDR" : "";
+	const options = deviceQuality.value.options;
 
-	return `${formatQuality(prototypeState.resolution, prototypeState.frameRate)} · ${codecText}${hdrText}`;
+	if (!options) {
+		return "画质读取中";
+	}
+
+	return `${QUALITY_PRESET_LABEL_MAP[options.selection.preset]} · ${formatSelectionSummary(options.selection)}`;
 });
 
 const monitorOptions = computed(() => {
-	if (!device.value) {
-		return [];
+	const displays = deviceQuality.value.options?.host.displays ?? [];
+
+	if (displays.length === 0) {
+		return [
+			{
+				label: DEFAULT_DISPLAY.label,
+				value: DEFAULT_DISPLAY.id,
+			},
+		];
 	}
 
-	const options = [];
-	const displays = device.value.displays.length > 0 ? device.value.displays : [DEFAULT_DISPLAY];
+	return buildDisplayOptions(displays);
+});
 
-	for (const display of displays) {
-		options.push({
-			label: `${display.label}${display.isPrimary ? "（主屏）" : ""}`,
-			desc: `${RESOLUTION_LABEL_MAP[display.nativeResolution]} · ${display.maxRefreshHz} Hz${display.hasHdr ? " · HDR" : ""}`,
-			value: display.id,
-		});
+const currentDisplayName = computed(() => {
+	const options = deviceQuality.value.options;
+
+	if (!options) {
+		return DEFAULT_DISPLAY.label;
 	}
 
-	return options;
+	for (const display of options.host.displays) {
+		if (display.id === options.selectedDisplayId) {
+			return formatDisplayName(display);
+		}
+	}
+
+	return DEFAULT_DISPLAY.label;
+});
+
+const remoteMonitorId = computed(() => {
+	const options = deviceQuality.value.options;
+
+	if (!options) {
+		return PRIMARY_REMOTE_MONITOR_ID;
+	}
+
+	for (const display of options.host.displays) {
+		if (display.id === options.selectedDisplayId && display.isPrimary) {
+			return PRIMARY_REMOTE_MONITOR_ID;
+		}
+	}
+
+	return options.selectedDisplayId;
 });
 
 const overlayKind = computed<OverlayKind | null>(() => {
@@ -476,7 +519,6 @@ watch(() => deskStatus.sessionEnded.nonce, () => {
 		toast.error(`与 ${device.value.name} 的连接已断开：${endedMessage}`);
 	}
 
-	prototypeState.isPrivacyOn = false;
 	router.push("/devices");
 });
 
@@ -496,6 +538,31 @@ watch(() => deskTransferNotice.nonce, () => {
 	}
 });
 
+watch(() => deviceQuality.value.options?.selectedDisplayId ?? DEFAULT_DISPLAY.id, (value, previousValue) => {
+	if (device.value) {
+		prototypeState.qualityMonitorId = value;
+	}
+
+	const isUnsetDisplay = previousValue === undefined || previousValue === DEFAULT_DISPLAY.id || value === DEFAULT_DISPLAY.id;
+	const isVirtualDisplay = previousValue === QUALITY_VIRTUAL_DISPLAY_ID || value === QUALITY_VIRTUAL_DISPLAY_ID;
+
+	if (!device.value || isUnsetDisplay || isVirtualDisplay || previousValue === value || isSwitchingMonitor.value) {
+		return;
+	}
+
+	let switchedDisplayName = value;
+
+	for (const display of deviceQuality.value.options?.host.displays ?? []) {
+		if (display.id === value) {
+			switchedDisplayName = display.name;
+		}
+	}
+
+	toast.info(`被控端显示器已断开，已切换到 ${switchedDisplayName}`);
+}, {
+	immediate: true,
+});
+
 watch(device, (value) => {
 	if (value === null) {
 		router.replace("/devices");
@@ -504,59 +571,30 @@ watch(device, (value) => {
 	immediate: true,
 });
 
-watch(() => prototypeState.qualityMonitorId, (value) => {
-	if (!device.value) {
-		return;
-	}
-
-	toast.info(`已切换到 ${findDisplay(device.value, value).label}，画质选项已更新`);
-});
-
 onMounted(() => {
 	if (!device.value) {
 		return;
 	}
 
 	prototypeState.qualityHostId = device.value.id;
-	prototypeState.qualityMonitorId = findDisplay(device.value, "").id;
-
-	for (let index = 0; index < HISTORY_LENGTH; index++) {
-		bitrateHistory.value.push(nextBitrate());
-	}
-
-	statsTimer = setInterval(tickStats, STATS_TICK_MS);
+	stopQualityWatch = startQualityWatch();
+	releaseQualityDevice = acquireQualityDevice(device.value.id);
+	void loadQualityOptions(device.value.id);
 });
 
 onUnmounted(() => {
-	if (statsTimer) {
-		clearInterval(statsTimer);
+	if (stopQualityWatch !== null) {
+		stopQualityWatch();
+	}
+
+	if (releaseQualityDevice !== null) {
+		releaseQualityDevice();
 	}
 
 	if (clipFlashTimer) {
 		clearTimeout(clipFlashTimer);
 	}
 });
-
-/**
- * 生成一个围绕目标码率波动的模拟值
- */
-function nextBitrate(): number {
-	const target = prototypeState.streamLinkMode === "relay" ? Math.min(prototypeState.bitrateMbps, RELAY_MAX_BITRATE_MBPS) : prototypeState.bitrateMbps;
-
-	return Math.max(1, target * (0.85 + Math.random() * 0.3));
-}
-
-/**
- * 每秒刷新延迟与码率统计
- */
-function tickStats(): void {
-	const value = nextBitrate();
-	bitrateNow.value = value;
-	jitterMs.value = Math.round(Math.random() * 4);
-	const history = bitrateHistory.value.slice(1);
-	history.push(value);
-	bitrateHistory.value = history;
-}
 
 /**
  * 收到剪贴板同步完成事件后让图标闪烁一次，连续同步时重新计时
@@ -621,6 +659,42 @@ function collapseToolbar(): void {
 }
 
 /**
+ * 切换要串流的显示器，成功后提示新显示器，失败时在面板显示错误原因
+ * @param value 显示器编号
+ */
+async function changeMonitor(value: OptionValue): Promise<void> {
+	if (!device.value) {
+		return;
+	}
+
+	const deviceId = device.value.id;
+
+	isSwitchingMonitor.value = true;
+
+	try {
+		await switchQualityDisplay(deviceId, String(value));
+	} finally {
+		isSwitchingMonitor.value = false;
+	}
+
+	const options = getDeviceQuality(deviceId).options;
+
+	if (options?.selectedDisplayId !== String(value)) {
+		monitorSyncKey.value += 1;
+	}
+
+	if (getDeviceQuality(deviceId).errorMessage !== "" || !options) {
+		return;
+	}
+
+	for (const display of options.host.displays) {
+		if (display.id === options.selectedDisplayId) {
+			toast.info(`已切换到 ${display.name}，画质选项已更新`);
+		}
+	}
+}
+
+/**
  * 结束远程会话并回到设备列表，结束失败时提示原因并留在串流页
  */
 async function disconnect(): Promise<void> {
@@ -638,8 +712,6 @@ async function disconnect(): Promise<void> {
 
 		return;
 	}
-
-	prototypeState.isPrivacyOn = false;
 
 	if (device.value) {
 		toast.info(`已断开与 ${device.value.name} 的连接`);
@@ -789,19 +861,9 @@ async function disconnect(): Promise<void> {
 	transform-origin: top center;
 }
 
-.stream__privacy {
-	position: absolute;
-	left: 16px;
-	bottom: 16px;
-	z-index: 4;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border-radius: 10px;
-	background: var(--desk-glass);
-	color: var(--desk-on-glass);
-	font-size: 13px;
+.stream__error {
+	color: var(--ch-danger);
+	font-size: 12px;
 }
 
 .stream__overlay {

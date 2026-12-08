@@ -66,6 +66,12 @@
 | T22 | 系统显示器接口 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-querydisplayconfig、https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsexw、https://developer.apple.com/documentation/coregraphics/cgdisplaycopyalldisplaymodes(_:_:) | QueryDisplayConfig 返回活动显示路径与模式，配合 DisplayConfigGetDeviceInfo 取显示器名称等信息；EnumDisplaySettingsEx 从 0 递增序号列出全部模式，含宽、高、刷新率；CGDisplayCopyAllDisplayModes 返回显示器支持的全部模式（Apple 页面抓取只拿到标题，内容按接口文档常识，实现时核对）。HDR 状态在 Windows 用高级色彩信息查询、在 macOS 用屏幕扩展动态范围能力，具体接口实现时查证 |
 | T23 | 编码器能力查询 | https://developer.apple.com/documentation/videotoolbox/vtcopyvideoencoderlist(_:_:)、https://docs.nvidia.com/video-technologies/video-codec-sdk/13.0/nvenc-video-encoder-api-prog-guide/index.html | VideoToolbox 可列出编码器及其是否硬件加速（Apple 页面只拿到标题）；NVENC 提供 `NvEncGetEncodeCaps` 查询能力，但各厂商接口不同，所以采用试建编码会话的统一探测方式 |
 | T19 | 串流延迟公开数据 | 未找到可信的一手测量 | Moonlight 统计叠加层（Ctrl+Alt+Shift+S）可显示主机处理、网络、解码延迟，但没有找到可引用的局域网实测数字。prd.md 的延迟目标是项目目标值，必须实测修正 |
+| T24 | Windows DisplayConfig 与模式枚举 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-querydisplayconfig、https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-displayconfiggetdeviceinfo、https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-displayconfig_get_advanced_color_info、https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaysettingsexw | `QDC_ONLY_ACTIVE_PATHS` 只取活动路径，镜像显示器共享同一源，按 GDI 名去重；`DisplayConfigGetDeviceInfo` 请求类型 1、2、3、9 对应源名称、目标名称、首选模式、高级色彩信息；`advancedColorSupported` 直接映射为 HDR 支持；`EnumDisplaySettingsEx` 不加 `EDS_RAWMODE`，序号从 0 递增至返回 0。Windows 实现只做了交叉编译与 vet，未在真机运行。用于 docs/modules/core/display.md |
+| T25 | macOS CoreGraphics 与 NSScreen | https://developer.apple.com/documentation/coregraphics/cgdisplaycopyalldisplaymodes(_:_:)、https://developer.apple.com/documentation/appkit/nsscreen/maximumpotentialextendeddynamicrangecolorcomponentvalue | `CGDisplayCopyAllDisplayModes` 带 `kCGDisplayShowDuplicateLowResolutionModes` 才列出高分屏的全部缩放模式；镜像从属显示器由 `CGDisplayMirrorsDisplay` 判断并跳过；名称取 `NSScreen.localizedName`；HDR 只能取到"潜在"动态范围，所以支持与开启取同一值。Apple 文档页面抓取只拿到标题，接口行为以本机实测为准。用于 docs/modules/core/display.md |
+| T26 | Sunshine output_name 取值格式 | desk-link-sunshine 分支源码（提交 89be477e）：`src/video.cpp`、`src/display_device.cpp:932-948`、`src/platform/macos/display.mm:45-58`，及其依赖 libdisplaydevice 标签 v2026.1008.124543 的 `src/windows/win_display_device_general.cpp:86-110`、`src/windows/win_api_layer.cpp:564-602`、`405-431` | Windows 只接受 libdisplaydevice 的 `{uuid}` 设备 ID，传 `\\.\DISPLAYn` 会映射为空并静默回落默认显示器；设备 ID 由 EDID 与实例 ID 稳定部分做 SHA1 UUID 得到；macOS 直接传十进制 CGDirectDisplayID，解析失败回落主屏。本机阅读源码得出，未在 Windows 真机与 Sunshine 实际生成的 ID 对比。用于 decisions.md 30、docs/modules/host-service/hostinfo.md |
+| T27 | moonlight-common-c 编码位 | moonlight-common-c 的 `SCM_*` 常量（具体文件未联网核对，来源为 docs/modules/host-service/hostinfo.md 调研依据） | `ServerCodecModeSupport` 位：H264 为 0x1，HEVC 为 0x100，HEVC_MAIN10 为 0x200，AV1_MAIN8 为 0x10000，AV1_MAIN10 为 0x20000，4:4:4 位忽略。用于 `sunshine.ParseCodecModeSupport`，见 docs/modules/host-service/hostinfo.md |
+| T28 | moonlight-qt 串流命令行参数 | https://github.com/moonlight-stream/moonlight-qt/blob/master/app/cli/commandlineparser.cpp | `stream` 的 `--resolution <宽>x<高>`、`--fps`、`--bitrate`（Kbps）、`--video-codec`（auto、H.264、HEVC、AV1）、`--hdr` 与 `--no-hdr` 成对出现；本次环境无法联网重新核对源文件，`--video-codec` 取值写法与 `--hdr` 成对出现仍待真机确认。用于 docs/modules/desktop/moonlight.md 串流参数 |
+| T29 | 控制端硬件解码查询 | Apple VideoToolbox 的 `VTIsHardwareDecodeSupported` 与 Microsoft Media Foundation 的 `MFTEnumEx` 接口文档（页面链接未联网核对，来源为 docs/modules/desktop/streaming.md 调研依据） | macOS 用 `VTIsHardwareDecodeSupported(CMVideoCodecType)` 依次检查 H.264、HEVC、AV1，AV1 的 FourCC 用字面值 `av01`；Windows 用 `MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, MFT_ENUM_FLAG_HARDWARE, 输入类型)`，调用方逐个 Release `IMFActivate` 并 `CoTaskMemFree` 数组。本机 macOS 实跑返回三种格式；Windows 只做了 `GOOS=windows go vet`，未在真机运行。用于 docs/modules/desktop/streaming.md |
 
 ### 执行方决定的数值
 | 数值 | 决定 | 依据 |
@@ -114,6 +120,10 @@
 - `winsys` 在真实 Windows 上的全部集成用例（`winsys_windows_test.go` 与 `winservice_windows_test.go`）：本次只在 macOS 上做了 Windows 交叉编译与 go vet，没有在 Windows 上实跑。
 
 - macOS 上 root 服务能否用 `tccutil reset` 清除指定应用的屏幕录制与辅助功能授权记录。
+- 守护进程下 CoreGraphics 是否可用：被控端 host-service 以 LaunchAgent 或 LaunchDaemon 运行、无人登录或锁屏时，`display.List` 能否取到显示器、`NSScreen` 名称与 HDR；取不到时返回空切片。确认方法：真机无人登录与锁屏状态下读取 `GetHostInfo`。
+- 切换显示器 5 秒恢复：`SwitchDisplay` 重启 Sunshine 后，从点击到串流画面恢复是否在 5 秒内，含端口组变化时转发重建的耗时。确认方法：两台真机各测 3 次，记录从调用到画面恢复的时间。
+- 中继下重新协商黑屏时长：会话中直连变中继触发 `Restream` 时，Moonlight 重新协商到画面恢复的黑屏时长是否可接受。确认方法：用 Tailscale 强制中继的环境，记录降档重新串流的黑屏秒数。
+- 编码器能力文件由 Sunshine 分支产出：`desklink-encoder-capabilities.json`（版本 1，limits 含宽、高、帧率）的写入方在 Sunshine 分支，本仓库只读取并在缺失时降级为 4K 60 fps。确认方法：Sunshine 分支接入后，在 NVIDIA、AMD、Intel 与 Apple 芯片机器上检查文件内容与降级日志。
 
 ## 调查记录：launchctl 权限（T1 macdeploy）
 - 2026-12-05 在 macOS 26（Darwin 25.5.0）用普通用户（uid 501）实测：`launchctl print system/com.apple.syslogd` 退出码 0 并输出 `state = running`；`launchctl print system/com.desklink.core`（未加载）退出码 113，输出 `Could not find service "com.desklink.core" in domain for system`。
@@ -168,5 +178,69 @@
 - macOS：应用包替换期间正在运行的旧进程退出是否稳定，`open -n` 延迟 1 秒是否足够。
 - 真实 Release 上传 `SHA256SUMS` 与安装包后端到端更新一次，确认文件名约定与发布流程一致。
 
+## 调查记录：Sunshine 服务模式（T1 core/sunshine）
+- launchd 启动用 `launchctl kickstart system/<label>`，服务未加载时先 `launchctl bootstrap system <plist>`；停止用 `launchctl kill SIGTERM system/<label>` 并轮询 `launchctl print` 的 `pid = N` 行。未加载判定复用 `macdeploy.IsServiceNotLoaded`（退出码 3、5、113 与两段 stderr 文本）。2026-12-07 只在假 runner 下验证了命令参数与顺序，没有在真实 launchd 上执行。
+- Windows 实现使用 `golang.org/x/sys/windows/svc/mgr`（`Connect`、`OpenService`、`Query`、`Start`、`Control(svc.Stop)`），`golang.org/x/sys` 由 indirect 改为 `packages/core/go.mod` 的直接依赖。本机是 macOS，只做了 `GOOS=windows GOARCH=amd64 go vet ./...`，没有在真实 Windows 服务上运行。
+
+## 待实测（T1 core/sunshine 服务模式）
+- macOS：真机上 `kickstart` 对已运行服务是否保持不重启、`bootstrap` 对已加载服务的返回码，以及 `launchctl print` 输出的 `pid = N` 行格式在目标系统版本上是否一致。
+- 已解决：sunshine plist 已由部署侧改为 `RunAtLoad`、`KeepAlive` 均为 false，`kill SIGTERM` 后不会被 launchd 拉起，与手动启动模型一致，依据 `packages/core/macdeploy/plist.go` 的 `BuildSunshinePlist`（调用 `writeDaemonEntries(..., logFile, false)`）与 `plist_test` 的 IsFalse 断言。
+- 已确定：服务模式下 `--creds` 由 desk-link 的 Manager 在每次启动服务前执行，顺序为停止残留、执行 `--creds`、启动服务，依据 `packages/core/sunshine/manager.go` 的 `startService`（约 445-457 行）；`BinaryPath` 为空时跳过，管理接口会无法鉴权。真机上服务读取该状态文件的效果仍需随 Windows 与 macOS 联调确认。
+- Windows：真机上 `sunshinesvc.exe` 服务从 Stopped 到 Running 的耗时是否在默认 StartTimeout 30 秒内，Stop 后 `sunshine.exe` 是否随服务一起退出。
+
 ## 交付记录
 暂无。
+
+## 调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）
+- 已核实（2026-12-08，依据见下方 devtest-fixes T2 调查记录）：sunshinesvc.exe 不把命令行参数转交给 sunshine.exe，`CreateProcessAsUserW` 的命令行只有程序名 `Sunshine.exe`。原记录：本次环境拒绝了对 raw.githubusercontent.com 的下载请求，没有读到上游 `tools/sunshinesvc.cpp`，也没有下载 Sunshine-Windows-AMD64-lite.zip（v2026.914.233613）与 moonlight-qt v6.2.0 便携包，所以 moonlight-qt 便携包的目录结构未确认。
+- 部分确认：本机另一个会话的临时目录里有一份 `Sunshine-Windows-AMD64-lite.zip`（38060196 字节，条目日期 2026-09-15，文件名不含版本，无法证明就是 v2026.914.233613），`unzip -l` 列表显示：全部内容在顶层目录 `Sunshine/` 下，`Sunshine/sunshine.exe` 在该目录根，`Sunshine/tools/` 下有 `audio-info.exe`、`dxgi-info.exe`、`sunshinesvc.exe`，根目录没有 `sunshinesvc.exe`，另有 `assets/`、`scripts/`、`zlib1.dll`。因此 `-sunshine-dir` 要指向解压出的 `Sunshine` 子目录，而不是压缩包解压位置；本次未执行其中任何程序。
+- 已核实（不转交成立）：`desk-link-sunshine` 服务参数里的 sunshine.conf 路径从未传到 sunshine.exe，Sunshine 读的是自己目录下 `config\sunshine.conf`，desk-link 写入的端口、凭据与只监听回环地址的设置全部不生效；已改为服务不带参数，conf 的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，desk-link 经 `daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 与 `Layout.WithConfigFile` 写到该位置，见 `docs/decisions.md` 第 32 条。
+- 已核实（按自身所在目录定位成立）：sunshinesvc.exe 把当前目录设为自身路径去掉文件名与所在目录后的目录，再以相对名 `Sunshine.exe` 启动；它放在 `sunshine\` 根目录时当前目录变成安装根目录，找不到 Sunshine.exe。已改为安装到 `sunshine\tools\sunshinesvc.exe`，去掉两级后正是 `sunshine.exe` 所在目录，与上游压缩包的 `tools\` 布局一致。
+- 已执行的确认方法：读上游分支 `tools/sunshinesvc.cpp`、`src/platform/windows/misc.cpp`、`src/config.cpp`，行号见下方 devtest-fixes T2 调查记录；真机 `sc start desk-link-sunshine` 后 session 1 出现 sunshine.exe 与 30 秒健康检查仍需手工实跑，步骤见 `test_cases/installer/manual/windows_sunshine_service_launch.md`。
+- 已做的兼容（2026-12-08 更新）：`desklink-bundle` 统一把 sunshinesvc.exe 登记到 `sunshine/tools/sunshinesvc.exe`，`-sunshine-dir` 下 `tools\` 与根目录两处来源都接受，两处都有时以 `tools\` 为准，根目录来源不再在包内 `sunshine/` 根目录留一份；两处都没有时报错并写明查过的路径。`-moonlight-dir` 仍要求根目录直接有 Moonlight.exe，便携包若多一层顶层目录，需把该子目录作为参数传入。
+- 推荐版本已写入 `desklink-bundle -h` 与 `docs/modules/installer/payload.md`：Sunshine LizardByte v2026.914.233613（Sunshine-Windows-AMD64-lite.zip）、Moonlight moonlight-qt v6.2.0。
+## 调查记录：sunshinesvc 查找 sunshine.exe 与参数转交（devtest-fixes T2，2026-12-08）
+- 依据源码：`/Library/CodeProject/desk-link-sunshine`（Sunshine 分支，提交 89be477e），只读源码，没有执行任何程序。
+- 工作目录：`tools/sunshinesvc.cpp:378-390` 的 `main` 取 `GetModuleFileNameW` 得到的路径，循环两次（382 行）各去掉最后一级，再 `SetCurrentDirectoryW`（388 行）；注释（379 行）写明去掉的是文件名和最后一个文件夹。sunshinesvc.exe 在 `sunshine\tools\` 下，工作目录就是 `sunshine\`。
+- 启动方式：`tools/sunshinesvc.cpp:298` 为 `CreateProcessAsUserW(console_token, L"Sunshine.exe", nullptr, ...)`，应用名为相对名、命令行为空，靠当前目录查找 `Sunshine.exe`，服务参数（`ServiceMain` 收到的 argv）没有任何转交。`main` 唯一识别的参数是 `--terminate <pid>`（373 行），用于向 Sunshine 发送 Ctrl-C。
+- 配置位置：`src/platform/windows/misc.cpp:168-172` 的 `appdata()` 为 `sunshine.exe` 所在目录下的 `config`；`src/config.cpp:883` 把默认 `config_file` 设为 `appdata()/sunshine.conf`，`src/config.cpp:2099-2104` 在不存在时创建 `config` 目录与空 conf。所以无参数启动的 Sunshine 读 `<sunshine.exe 目录>\config\sunshine.conf`。
+- 结论：旧布局下 sunshinesvc.exe 在 `sunshine\` 根目录，工作目录变成安装根目录，`Sunshine.exe` 找不到，服务 Args 里的 conf 路径即使存在也不会被使用。修正见 `docs/decisions.md` 第 32 条。
+- 未确认：真实 SCM 启动后 session 1 出现 sunshine.exe、30 秒内健康检查通过，需要 Windows 真机，步骤见 `test_cases/installer/manual/windows_sunshine_service_launch.md`。
+- 已验证（自动测试）：`sunshineLaunch.ConfigFile` 经 `buildDefaultOptions`、`hostStream.createInstance` 传给 `sunshine.NewManager`，Manager 用 `Layout.WithConfigFile` 生成布局；服务模式启动时 conf 写在覆盖路径，状态与凭据文件仍在数据目录，见 `TestCreateInstanceWritesWindowsServiceConfigToSunshineExeDirectory`、`TestServiceModeWritesConfigToConfigFileOverride`。
+## 调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）
+- 未确认：2026-12-07 计划下载 LizardByte/Sunshine v2026.914.233613 的 `Sunshine-macOS-arm64.dmg`，用 `hdiutil attach -nobrowse -readonly` 挂载后执行 `plutil -extract CFBundleExecutable raw -o - /Volumes/<卷名>/Sunshine.app/Contents/Info.plist` 读取，但当前执行环境拒绝了 `gh release view` 与 `curl` 的网络请求，没有取得 DMG，也没有实跑上述命令，所以没有任何命令输出可作依据。
+- 暂定值：`macdeploy.SunshineExecutableName = "sunshine"`，来源是对上游构建目标名的推测，不是查证结果。
+- 降级方案（已实现）：部署时先检查 `Sunshine.app/Contents/MacOS/sunshine` 是否存在，不存在则执行 `plutil -extract CFBundleExecutable raw -o - <Info.plist>` 取实际名称，经 `Layout.WithSunshineExecutable` 写入 Sunshine plist；名称为空、含 `/` 或对应文件不存在时返回 `ErrSunshineExecutableMissing`，该检查位于停止旧服务之前。
+- 确认方法：在可联网的 macOS 上执行 `hdiutil attach -nobrowse -readonly -mountpoint <空目录> Sunshine-macOS-arm64.dmg` 后读取上面的 `CFBundleExecutable` 并 `ls Sunshine.app/Contents/MacOS`，把输出写回本节，必要时修改 `SunshineExecutableName` 与 `docs/modules/core/macdeploy.md`。
+- 其他未验证项：DataDir/bin/Sunshine.app 整包复制后在真实机器上 `codesign --verify --deep --strict` 是否通过，以及 root 以 LaunchDaemon 方式启动公证应用包内可执行文件是否被 Gatekeeper 拦截，本次只用假 Sunshine.app 验证了符号链接、权限与目录结构被保留。
+
+## 2026-12-07 desk-link 服务自动定位内置 Sunshine
+- 根因：`DefaultOptions` 只在设置 `DESKLINK_SUNSHINE_BIN` 时启用 Sunshine，LaunchDaemon plist 与 Windows 服务都不设置该变量，安装或部署后的被控端没有 Sunshine 与自动配对。
+- 修复：按平台自动定位，规则与优先级见 docs/modules/host-service/overview.md；复现测试见 `test_cases/host-service/regression/sunshine_auto_locate.md`。
+- 未验证：Windows 安装目录下 `sunshine\sunshine.exe` 的存在以及 macOS 已部署后 `launchctl` 实际拉起 Sunshine 的端到端效果，本次只用注入的路径与假服务控制验证了定位与选项透传。
+
+## 第三方组件固定版本（M1 集成 T6，2026-12-07）
+| 组件 | 上游 | 版本 | 文件 |
+| --- | --- | --- | --- |
+| Sunshine | LizardByte/Sunshine | v2026.914.233613 | macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip` |
+| Moonlight | moonlight-stream/moonlight-qt | v6.2.0 | macOS 使用官方 `Moonlight.app`，Windows 使用便携包 |
+
+- 查证结论不在此重复：Windows 压缩包结构与 `sunshinesvc.exe` 参数转交见上文"调查记录：sunshinesvc 参数转交与上游压缩包结构（T4 installer，2026-12-07）"，macOS `Sunshine.app` 可执行文件名见"调查记录：Sunshine.app 可执行文件名（T2 macOS 内置 Sunshine.app）"，服务模式的 launchd 与 SCM 行为见"调查记录：Sunshine 服务模式（T1 core/sunshine）"。
+- 未确认：以上两个版本的实际下载包未在本任务内取得，T2 与 T4 记录的环境都拒绝了网络请求；版本号来自任务约定，不是本次下载核对的结果。确认方法：在可联网机器上下载两个文件，核对 `Sunshine-macOS-arm64.dmg` 内 `Sunshine.app` 的 `CFBundleShortVersionString` 与压缩包文件名，把输出补写到本节。
+- 服务模型取舍见 `docs/decisions.md` 第 29 条。
+
+## 调查记录：Sunshine --creds 工作目录与 assets 查找方式（devtest-fixes T1，2026-12-08）
+- 现象：`sunshine <conf> --creds <用户名> <密码>` 在 `file_apps` 不存在时输出 `Failed to apply config` 但退出码为 0，`credentials_file` 没有生成，之后子进程模式启动时替身与真实 Sunshine 都读不到凭据。
+- 依据：分支 `/Library/CodeProject/desk-link-sunshine` 的 `src/config.cpp:1860-1868` 在 `file_apps` 不存在时执行 `fs::copy_file(SUNSHINE_ASSETS_DIR "/apps.json", stream.file_apps)`，复制失败抛出文件系统异常，由上层打印 `Failed to apply config`。`SUNSHINE_ASSETS_DIR` 是编译期字符串，经 `cmake/compile_definitions/common.cmake:202-205` 写入编译定义，没有定义时默认 `assets`（`common.cmake:53-54`），因此按进程工作目录解析。
+- macOS .app 构建：`cmake/compile_definitions/macos.cmake:8-10` 把 `SUNSHINE_ASSETS_DIR_DEF` 设为 `../Resources/assets`，相对 `Sunshine.app/Contents/MacOS`（可执行文件目录）解析为 `Contents/Resources/assets`，所以工作目录取可执行文件目录即可，不需要改成 `Contents/Resources`。Homebrew 构建（`macos.cmake:5-6`）用安装前缀绝对路径，不受工作目录影响。
+- Windows：`cmake/compile_definitions/windows.cmake` 没有覆盖该变量，`unix.cmake:8-9` 的前缀拼接只对非 Apple 的 unix 生效，保持默认 `assets`；`cmake/packaging/windows.cmake:46-48` 把 assets 安装到 `sunshine.exe` 同级的 `assets` 目录，工作目录取可执行文件目录即可。
+- 主进程同样受影响：`src/confighttp.h:26` 的 `WEB_DIR`、`src/process.h:30` 的默认应用图片、`src/process.cpp:612,623` 的应用图片、`src/platform/windows/display_vram.cpp:39` 的着色器目录都按同一相对路径读取，所以 `spawn` 的工作目录一并改为可执行文件目录；conf 中的路径（`credentials_file`、`file_apps`、`log_path`、证书）均为绝对路径，不依赖工作目录。
+- 未验证：上游发布包（LizardByte v2026.914.233613 的 `Sunshine.app` 与 Windows lite 压缩包）的编译定义没有读取，上述结论来自本仓库依赖的分支源码；确认方法：真机在 `Contents/MacOS` 之外的目录执行 `Sunshine.app/Contents/MacOS/sunshine <conf> --creds u p`，确认 `credentials_file` 生成。
+
+## 调查记录：文件日志与 core.log 中 MallocStackLogging 提示（devtest-fixes T4，2026-12-08）
+- 日志现状：`apps/host-service/cmd/desk-link/main.go` 与 `apps/desktop/cmd/desklink/main.go` 原先只写 stderr。Windows 服务没有 stderr 去处，`C:\ProgramData\DeskLink\logs` 为空；macOS 由 plist 的 `StandardErrorPath` 写入 `core.log`，没有轮转。现改为 run 模式写 `desk-link.log`、桌面应用写 `desklink.log`，均 5 MiB 轮转保留 3 个备份，设计见 `docs/modules/core/logging.md`。
+- MallocStackLogging 来源核查：在仓库内搜索 `MallocStackLogging`、`MALLOC_STACK` 与 `EnvironmentVariables` 均无命中；`BuildCorePlist` 与 `BuildSunshinePlist`（`packages/core/macdeploy/plist.go`）只写 Label、ProgramArguments、RunAtLoad、KeepAlive、WorkingDirectory、StandardOutPath、StandardErrorPath，没有 `EnvironmentVariables` 键。结论：来源不是 plist，不修改 `plist.go`，`plist_test` 增加断言防止今后写入该环境。
+- 环境继承路径：launchd 起 LaunchDaemon 时只带 plist 声明的环境与系统默认环境，所以该提示更可能来自 launchd 域内的环境（例如曾执行 `sudo launchctl setenv MallocStackLogging 1`），或来自在 Xcode、带 `MallocStackLogging` 的终端里手动启动的进程。desk-link 启动 Sunshine 子进程时 `packages/core/sunshine/manager.go:505` 用 `os.Environ()` 继承自身环境，`ExecRunner` 执行 `launchctl`、`plutil` 等命令同样继承，因此环境里有该变量时每个子进程退出时都会向 stderr 打印提示。
+- 未确认：本机没有已部署的 `com.desklink.core`（`launchctl print system/com.desklink.core` 返回 Could not find service），`/Library/Logs/DeskLink/core.log` 不存在，`launchctl getenv MallocStackLogging` 为空，所以没有取得提示的原始输出与真实来源。确认方法：在出现提示的机器上执行 `sudo launchctl print system | grep -i malloc`、`launchctl getenv MallocStackLogging`、`ps eww -p $(pgrep -x com.desklink.core) | tr ' ' '\n' | grep -i malloc`。若变量来自 launchd 域，用 `sudo launchctl unsetenv MallocStackLogging` 清除；若来自启动方式，改用不带该变量的终端启动。
+- 日志内容检查：服务与桌面现有 `logger` 调用的字段只含错误、路径、端口、会话 ID、主机名，没有连接码、固定密码、Sunshine 密码与令牌。
+- tsnet 日志已被接管：`packages/core/tailnet/tsnet_backend.go:54` 设置了 `UserLogf: newUserLogf(config.Logger)`，`:60-72` 丢弃含 `://` 的行，一次性登录链接不会写入日志文件；tsnet v1.102.4 的 `Logf` 为 nil 时 `tsLogf` 直接返回（`tsnet.go:829-831`），不走标准库 `log`。该包无需为本任务再改。

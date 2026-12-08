@@ -1,6 +1,6 @@
 // LocalService 的服务端实现，把本机节点与被控开关暴露给桌面界面
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 // Package localservice 实现桌面界面调用的本地接口，鉴权由 packages/core/localapi 的校验中间件完成。
 package localservice
@@ -44,10 +44,12 @@ type PeerLinkSource interface {
 
 // Service 实现 LocalService。
 type Service struct {
-	node     NodeController
-	remote   RemoteControlSwitch
-	sessions ActiveSessionSource
-	links    PeerLinkSource
+	node                      NodeController
+	remote                    RemoteControlSwitch
+	sessions                  ActiveSessionSource
+	links                     PeerLinkSource
+	codes                     ConnectCodeController
+	getCertificateFingerprint func() string
 }
 
 // New 创建 LocalService，links 允许为 nil。

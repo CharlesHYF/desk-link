@@ -5,6 +5,7 @@
  */
 export * from "./modules/component";
 export * from "./modules/desk";
+export * from "./modules/quality";
 export * from "./modules/setup";
 export * from "./modules/theme";
 export * from "./modules/update";

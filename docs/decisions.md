@@ -59,7 +59,7 @@
 **影响**：会话接口必须带能力上报与变更推送（`GetHostInfo`、`WatchHostInfo`），手机控制端将来也用同一套。
 
 ## 14. 不提供高于被控端原生分辨率的选项，防窥虚拟显示器除外
-**选择**：1.0 分辨率上限为所选显示器的原生分辨率，不用虚拟显示器放大；Windows 防窥模式本来就会新建虚拟显示器，此时按控制端屏幕的原生分辨率创建，上限随之放开。macOS 跟随防窥预研结果。
+**选择**：1.0 分辨率上限为所选显示器的原生分辨率，不用虚拟显示器放大；Windows 防窥模式本来就会新建虚拟显示器，此时按控制端屏幕的原生分辨率创建，上限随之放开。macOS 跟随防窥预研结果。2026-12-08 起防窥推迟到后续版本（见 31），1.0 界面不再传入防窥标记，后端该分支保持现状。
 **理由**：超出物理屏只能放大，画面不会更清楚，还白占编码与带宽；虚拟显示器既然要建，按控制端分辨率建能让控制端得到点对点清晰的画面。
 
 ## 15. 能力探测方式：显示器问系统，编码格式问 Sunshine，编码上限由 Sunshine 分支探测
@@ -112,7 +112,7 @@
 **影响**：列表里可能出现不能被控制的对端，点连接时由 `ConnectDevice` 返回 `peer-offline` 等失败原因；host-service 后续在 `PeerLink` 增加这些字段（只增不改）后，界面再过滤并显示状态。
 
 ## 22. 范围外字段继续使用模拟数据（2026-12-07）
-**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接；连接记录、文件传输（部分作废，见决定 27 至 30，文件传输改为接入真实接口）、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
+**选择**：本次只接入账号、本机名称与系统、tailnet IP、设备列表、登录、被控开关与连接；连接记录、文件传输（部分作废，见决定 34 至 37，文件传输改为接入真实接口）、控制端能力、组件版本、更新说明、本机局域网 IP、连接码与固定密码状态仍由 `services/modules/mock.ts` 的数据填充，Wails 窗口内也一样。
 **理由**：这些字段在后台没有对应接口，各有独立任务；接口缺失时清空字段会让页面退化为空白，保留模拟值至少不破坏界面结构。
 **影响**：Wails 窗口内可能显示与真实状态不符的连接码与局域网 IP，缺口清单见 `docs/modules/desktop/overview.md` 的"已知缺口"；对应接口接入时逐项替换，不再回退到模拟数据。
 
@@ -135,7 +135,7 @@
 **影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
 
 ## 待定：macOS 防窥路线
-预研完成后在这里补记选择了虚拟显示器（私有接口）还是遮罩窗口加抓屏排除，以及理由。
+防窥模式已推迟到后续版本（见 31），路线选择随后续版本再定；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`（提交 89be477e）。
 
 ## macOS 部署子命令与删除监视接入（T3）
 **决定**：
@@ -153,7 +153,7 @@
 - 暂停标记：更新替换应用包前写入 `/Library/Application Support/DeskLink/watch-pause.json`，内容 `{"until":"<RFC3339>"}`；`--minutes` 默认 15，超过 30 按 30 处理；到期自动失效；标记损坏时记日志并按未暂停处理。
 - AppTranslocation 拒绝：`install` 的 `--app-bundle` 路径以 `/Volumes/` 开头或含 `/AppTranslocation/` 时返回 `ErrBundleNotInstalled`，桌面应用在查询部署状态时同样返回 `bundle-not-installed` 且不弹授权框，文案"请先把 DeskLink 拖进'应用程序'再打开"。
 - 副本查找方式：确认删除前先用 `mdfind` 按应用标识 `com.desklink.app` 查询，再始终扫描 `/Applications` 与各用户的 `~/Applications`（最多 3 层，不进入 .app 内部与以 `.` 开头的目录）；任何路径含 `.Trash` 或 `.Trashes` 的候选排除；多个副本按路径排序取第一个作为新的监视路径。`mdfind` 失败只记日志，不影响目录扫描。
-- Sunshine 载荷位置：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
+- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 29 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。
 - DMG 背景图延后：本次不制作 DMG 与背景图，打开步骤与卸载说明先写进 README；DMG 打包任务落地时，按 prd.md 3.1 把同样的文案放进背景图。
 **理由**：命令行与暂停标记是两个进程之间唯一的接口，先定死才能分头实现；拒绝 AppTranslocation 与 DMG 路径，是因为这类路径会随弹出或重启变化，被记入安装记录后会被误判为应用被删除；副本查找兼顾 Spotlight 被关闭的情况；Sunshine 载荷放在应用包内，部署时才能离线复制。
 **影响**：用户必须先把应用拖进"应用程序"才能完成部署；README 与 DMG 背景图的文案需要保持一致；`docs/diagrams/` 下的 PNG 由 drawio 源文件导出，改图时两个文件一起更新。
@@ -172,87 +172,168 @@
 **影响**：发布流程必须产出约定的文件名与校验文件；`--silent` 参数名视为桌面应用与安装器之间的约定，不得改动；`update.json` 字段改名要兼容旧文件。
 **放弃的方案**：以 `HEAD` 请求预检下载地址、断点续传、增量更新，收益小于复杂度；在更新器内自行提权，Windows 由安装器自提权、macOS 由 osascript 授权，更新器不持有管理员权限。
 
-## 27. 剪贴板与文件传输接口只加不改（2026-12-07）
+## 27. 局域网直连接口改用 TLS，控制端核对证书指纹后才发送凭据（P5）
+**选择**：
+- 被控端局域网接口（`LANRemoteAPIAddress`）只提供 TLS 1.3，不再接受明文 HTTP；证书为 ECDSA P-256 自签名，保存在数据目录 `lan-api-cert.pem`（权限 0600，剩余有效期不足 7 天或文件损坏时重新生成）。tailnet 接口保持明文 HTTP，链路已由 WireGuard 加密。
+- 被控端本机首页显示该证书的 SHA-256 指纹（`GetConnectCodeInfo.certificate_fingerprint`），设备主人可口头或当面告诉控制端。
+- 控制端对非 tailnet 地址一律走 HTTPS，不降级到明文；对端证书不走系统信任链，TLS 握手阶段只接受指纹等于"用户核对过的指纹"的证书，握手通过前不发送临时码、固定密码与会话令牌。
+- 控制端第一次连某个 IP 时没有核对过的指纹，握手被拒绝，凭据没有发出，错误详情 `CERTIFICATE_UNVERIFIED` 带回对端实际指纹；界面显示这串指纹，用户与被控端首页的指纹逐段核对一致后点"指纹一致，继续连接"，请求带着该指纹重发。
+- 核对过的指纹由连接服务按 IP 持久化（`connection.json` 的 `peer_fingerprint`），之后同一 IP 自动沿用；对端证书变化（重装、重新生成、被中间人替换）时握手失败，界面再次要求核对新指纹。
+**理由**：只靠加密挡不住路径上的主动中间人，它出示自己的证书仍能在 TLS 终点拿到固定密码并长期无人值守控制；必须有带外校验，由用户对照被控端屏幕上的指纹完成，不增加密码学协议复杂度。指纹不进连接码，因为 6 位临时码长度不足以承载指纹，且固定密码场景没有连接码。
+**代价**：
+- 第一次连接某个 IP 多一步指纹核对；被控端证书重新生成后需重新核对。
+- 用户不核对、直接点继续，仍会信任出示的证书，核对责任在用户，界面文案要求逐段对照并说明不一致时应取消。
+- 老版本控制端（明文）无法再连新版本被控端的局域网接口，两端须同时升级。
+**待项目负责人确认**：是否进一步限制固定密码只能经 tailnet 使用；确认前固定密码允许直连，但必须先通过指纹核对。
+**放弃的方案**：首次使用信任（TOFU）仅记录在进程内，重启后重新信任，主动中间人可在重启后冒充被控端，不满足安全边界；PAKE 握手需要引入第三方库并改两端协议，当前指纹核对已能覆盖同一威胁。
+
+## 28. Windows 构建改用自托管 runner（2026-12-07）
+**选择**：
+- `.github/workflows/verify.yml` 的 build job 中，Windows 项运行在标签为 `self-hosted`、`desklink-win` 的自托管 runner 上，macOS 仍用 GitHub 托管机器。
+- 自托管 runner 的 Windows 服务必须以管理员或 LocalSystem 身份运行，不得使用默认的 NETWORK SERVICE。
+- `verify.yml` 的 runner 表达式把来自 fork 的 PR 路由到 GitHub 托管的 `windows-latest`，这只是对善意 fork PR 的分流，不是安全边界：`pull_request` 事件使用 PR 合并提交里的 workflow 文件，恶意 PR 可以删掉该判断或直接写 `runs-on: [self-hosted, desklink-win]`，在自托管机器上以管理员或 LocalSystem 身份执行任意代码。
+- 自托管 runner 真正的防护来自仓库与 runner 设置，满足其中至少一项才允许启用：仓库保持私有仓库；或 Actions 设置为 Require approval for all outside collaborators；或把 runner 放入 runner 组，并限制该组只能被指定仓库与指定 workflow 使用。
+- build job 设置 `DESKLINK_REQUIRE_ELEVATED=1`，并在检出前按进程完整性级别（High 或 System）核验提权，未提权时直接失败。
+**理由**：GitHub 托管 Windows 机器上的失败只在合并阶段暴露，每次失败都会给仓库主人发通知邮件；自托管 runner 让 Windows 下的 vet、测试与编译在合并前真实运行。`winsys` 测试要创建服务、添加防火墙规则并写入 HKLM，都需要管理员权限。
+**待项目负责人确认**：合并前确认仓库可见性（公开或私有）与上述设置已生效；仓库为公开且没有启用任一项防护时，不得在其上注册自托管 runner。确认结果记入本条。
+**确认记录**：未确认（记录日期 2026-12-07）。项目负责人尚未确认仓库可见性与防护设置，确认前只能发起 PR，不能合并，也不得注册自托管 runner；runner 未注册期间 PR 的 desklink-win 构建会排队。负责人确认后在此处写明确认人、确认日期、仓库可见性与已生效的防护项，再注册 runner 并合并。
+**影响**：runner 虚拟机离线时 Windows 构建会一直排队；修改 runner 服务账户后须重启服务并重跑失败的构建；细则见 `docs/modules/core/ciworkflow.md`。
+**放弃的方案**：沿用 `windows-latest` 加失败后修复，问题仍要等远端 CI 才发现；对所有 PR 都用自托管 runner，且不限制谁能触发 workflow，会让 fork 的 PR 在仓库主人的机器上执行代码；只靠 YAML 里的 fork 判断做隔离同样不可靠，因为该判断随 PR 一起被修改。
+
+## 29. M1 集成：Sunshine 服务模型与内置组件定位（2026-12-07）
+**选择**：
+- 服务名与卸载清理不变：`desk-link-sunshine`（macOS `com.desklink.sunshine`），清理仍按服务名与 `DeskLink` 前缀目录处理。
+- 服务注册为手动启动：macOS plist 写 `RunAtLoad=false`、`KeepAlive=false`，Windows 为 demand start。安装与部署只注册不启动 Sunshine；desk-link 选好端口、写好 `sunshine.conf` 后才启动该服务，退出或关闭被控时停止该服务。
+- `DESKLINK_SUNSHINE_BIN` 仅作开发覆盖，设置后以子进程启动 Sunshine，不经过系统服务。
+- Sunshine 定位顺序：开发覆盖环境变量，其次已部署的 macOS（`DataDir/bin/Sunshine.app` 内可执行文件，服务模式），其次 macOS 应用包内 `Contents/Resources/Sunshine.app`（子进程，开发直接运行），其次 Windows 安装目录 `sunshine\sunshine.exe`（服务模式），都没有则不启用并记录告警。完整规则见 `docs/modules/host-service/overview.md`。
+- Moonlight 定位顺序：`DESKLINK_MOONLIGHT_BIN`，其次内置位置（Windows `<安装目录>\moonlight\Moonlight.exe`，macOS `DeskLink.app/Contents/Resources/Moonlight.app`），其次系统安装位置。完整规则见 `docs/modules/desktop/moonlight.md`。
+- macOS 内置完整 `Sunshine.app`：放在 `DeskLink.app/Contents/Resources/Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，由 `make build-macos-app SUNSHINE_APP=<路径>` 构建进应用包。上游 Sunshine.app 已签名公证且依赖 `Contents/Frameworks`，只能整包使用，不能拆出可执行文件。
+- 第三方版本固定：Sunshine 上游 LizardByte v2026.914.233613，Moonlight moonlight-qt v6.2.0，来源与文件名见 `docs/notes.md`。
+**理由**：Sunshine 的端口由 desk-link 在运行时选择，选定后才能写出有效的 `sunshine.conf`；手动启动保证服务只在配置就绪后运行，也保证关闭被控时 Sunshine 一起停止，不在后台留下未受控的抓屏进程。保持服务名不变，卸载清理、防火墙规则与已有安装记录都不用迁移。开发覆盖走子进程，开发者不需要管理员权限与系统服务。整包内置 Sunshine.app 才能保留上游签名与框架依赖。
+**影响**：`sunshine.conf` 只由 desk-link 写入，服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`；Windows 覆盖安装成功后 `desk-link-sunshine` 保持停止，由 desk-link 按需启动；macOS 已部署机器重新部署后 plist 改为手动启动；服务模式下由 desk-link 在每次启动服务前执行 `--creds`（`packages/core/sunshine/manager.go` 的 `startService`），Windows `sunshinesvc.exe` 是否转交配置路径仍待实测（见 `docs/notes.md`）；发布构建必须带 `SUNSHINE_APP` 与 `MOONLIGHT_APP`，否则 macOS 应用包没有内置组件。
+**放弃的方案**：部署时写一份初始 `sunshine.conf` 并让服务常驻启动，端口会随占用情况变化，端口变化后必须在运行时重写配置并重启服务，常驻实例与 desk-link 再启动的实例会争用同一组端口，出现两个实例冲突；拆出 Sunshine 可执行文件单独复制，破坏上游签名与框架依赖。
+
+## 30. 画质与多显示器实现取舍（T1 至 T5，2026-12-07）
+**选择**：
+- 拆分：T1 `apps/desktop/internal/quality` 只做纯计算；T2 `packages/core/display` 向系统查询显示器；T3 `apps/host-service/internal/hostinfo` 采集、缓存、推送能力并执行切换显示器；T4 `internal/capability` 与 `internal/streaming` 提供控制端能力、Wails 画质服务、存储与中继降档；T5 前端只渲染 `QualityOptionsResponse`。画质可选项只由 `quality.Compute` 计算，前端不保留 TS 版计算。
+- 显示器查询：Windows 用 `golang.org/x/sys/windows` 的 LazyDLL 调用 user32，不用 cgo；macOS 用 cgo 加 Objective-C，返回制表符文本由 Go 解析。镜像显示器只保留一条，刷新率取整，0 按 60。
+- 切换显示器：Windows 在 `display` 包按 libdisplaydevice 算法生成 `DeviceID` 写入 Sunshine 的 `output_name`，macOS 直接用 CGDirectDisplayID；无法转换时返回 `ErrOutputNameUnsupported`，不透传 GDI 名称。重启 Sunshine 使用脱离调用方取消的 ctx，失败回滚为原显示器。
+- 能力采集：`GetHostInfo` 只读缓存；显示器每 1 秒轮询并用 `display.Equal` 比较，编码器每 30 秒刷新，降级时每 5 秒重试，有变化才调用 `NotifyChanged`。会话外 `active_display_id` 上报主屏，申请会话时先判断占用再切换。
+- 计算规则：中继强制流畅档，码率取 min(流畅档码率, 10 Mbps)，不追加调整说明，由 `IsRelay` 让界面提示；预设码率保持公式值；防窥虚拟显示器的 HDR 置灰；控制端解码格式为空时只认 H.264；编码器某分辨率下的最高帧率按像素数匹配 limit，不比较宽高比。
+- 控制端服务：`quality.json` 保存用户请求的值而不是降级后的值；只切换显示器时不写入档位；中继变直连只发 `quality:direct-restored`，由用户点击恢复；订阅断开后不自动重连；读取链路失败按直连处理；会话中拒绝切换到 `virtual-privacy`；会话中保存档位立即按新档位 Restream，中继期间只更新恢复目标，重新串流失败时报错且下次连接生效；画质响应在会话中显示会话实际使用的档位。`Connector.Connect` 用可变参数选项 `WithQuality`，不改函数签名。
+**理由**：显示器与解码能力只有本机系统接口能给，Sunshine 接口没有（见 notes.md T20）；计算集中在一处，界面、Moonlight 参数与中继降档才不会各算各的；轮询缓存让请求成本固定，也避开两个平台差异很大的热插拔事件接口；保存请求值让被控端能力恢复后自动回到用户原来的选择；透传 GDI 名称会让 Sunshine 静默回落默认显示器，控制端提示已切换而画面没变，报错更容易定位；重启与请求 ctx 解耦，是因为控制端超时 10 秒而 Sunshine 停止加启动最多 40 秒，沿用请求 ctx 会留下停止状态的 Sunshine 且服务不会监督重启。
+**代价**：Windows 实现只通过交叉编译与 vet，没有在真机核对；守护进程下 CoreGraphics 是否可用、切换显示器 5 秒内恢复、中继下重新协商的黑屏时长都待实测（见 notes.md 待实测）；显示器查询每秒一次系统调用；切换显示器会重启 Sunshine，进行中的串流会中断；Windows 设备 ID 算法复刻自 libdisplaydevice，该库升级后需重新对照；编码器能力文件由 Sunshine 分支写入，写入方不在本仓库。
+**影响**：`desklink-encoder-capabilities.json` 的版本 1 格式、`quality.json` 的版本 1 格式、Wails 方法名与 `quality:options`、`quality:relay-downgraded`、`quality:direct-restored` 三个事件名视为约定，改动要兼容旧数据；界面显示的可选项与 Moonlight 启动参数始终来自同一次 `Compute` 结果；文档位置见 `docs/modules/core/display.md`、`docs/modules/host-service/hostinfo.md`、`docs/modules/desktop/quality.md`、`docs/modules/desktop/streaming.md`。
+**放弃的方案**：解析 Sunshine 日志取显示器，格式随版本变化；改 Sunshine 分支接受 GDI 名称，要长期维护分支补丁；用系统热插拔事件替代轮询，两个平台接口差异大，1 秒轮询已满足提示延迟；中继变直连时自动升档，会在链路抖动时反复重启串流；前端与 Go 各保留一份计算，两份规则迟早不一致。
+
+## 31. 网络唤醒与防窥模式推迟到后续版本（2026-12-08）
+**选择**：
+- 网络唤醒（prd.md 3.9）与防窥模式（prd.md 3.10，Windows 与 macOS 都包括）不进入 1.0，推迟到后续版本，由项目负责人在 2026-12-08 决定。
+- prd.md 两节原文保留并标注推迟，其余引用（角色表、1.0 功能列表、服务职责、设备卡片状态、设置分组、被控提示条、HostInfoService 能力、WakeService 与 SetPrivacyMode 接口行、验收 17c 与 22 至 24、里程碑 M3 与 M4、macOS 防窥风险）同步删改，验收 22 至 24 标注作废并保留编号。
+- 前端移除唤醒与防窥入口：设置页 WakeSection 与 PrivacySection 及其侧栏项，串流面板的防窥工具与开关及"防窥已开启"提示，`DeskDevice` 的 `canWake` 与 `wakeRelayName`，`prototypeState.isPrivacyOn`。离线设备卡片没有任何操作。
+- 画质请求不再带 `isPrivacyMode`，界面不再因防窥切换重新读取可选项；后端画质计算中防窥虚拟显示器的分支保持现状，只由后端状态触发。
+- 后端不改：`SetPrivacyMode` 继续返回未实现，`wake.proto` 与 `WakeService` 定义保留，macOS 清理步骤继续处理预留的防窥辅助程序（没有则跳过）。
+**理由**：1.0 先交付连接、画质、传输与安装卸载主链路；唤醒依赖网卡与局域网环境，防窥依赖 Windows 虚拟显示驱动与 macOS 没有公开接口的抓屏过滤，验证成本高，不应拖住 1.0。
+**影响**：1.0 离线设备不能被唤醒，被控端会话中本地屏幕始终可见；"正在被远程控制"提示条与被控端安全不受影响；后续版本恢复这两项时按 prd.md 保留的 3.9 与 3.10 重新评审并补回前端入口；`isPrivacyMode` 在 Wails 画质绑定的 Go 请求结构里仍存在，前端不传时取默认值 false。
+**放弃的方案**：1.0 只做 Windows 防窥、macOS 推迟，两端体验不一致且仍要承担虚拟显示驱动的安装与回滚风险；保留界面入口但置灰，会给用户一个 1.0 永远不会生效的功能暗示。
+
+## 32. Windows Sunshine 配置文件位置与 sunshinesvc 安装位置（devtest-fixes T2，2026-12-08）
+**选择**：
+- sunshinesvc.exe 安装到 `<安装目录>\sunshine\tools\sunshinesvc.exe`，清单路径 `sunshine/tools/sunshinesvc.exe`；`desk-link-sunshine` 服务定义不再带参数。
+- `sunshine.conf` 在 Windows 服务模式下的目标位置为 `<sunshine.exe 目录>\config\sunshine.conf`，由 `sunshine.Layout.WithConfigFile` 覆盖 `ConfigFile()`，路径经 `sunshineLaunch.ConfigFile`、`daemon.Options.SunshineConfigFile`、`sunshine.Options.ConfigFile` 传到 Manager；状态文件、凭据、证书、日志、apps.json 与 `desklink-instance.json` 仍在 `ProgramData\DeskLink\sunshine`，conf 里这些键继续写绝对路径。
+- macOS 行为不变，plist 直接把 conf 路径作为参数传给 Sunshine。
+- 覆盖安装沿用"旧安装目录改名为 .backup、解压新包、已有服务 UpdateConfig"的流程，旧版 `sunshine\sunshinesvc.exe` 随旧目录进入备份并在成功后删除，服务 BinaryPath 更新为 tools 子路径。
+**理由**：上游 sunshinesvc 把工作目录设为自身路径去掉两级后的目录，再以相对名启动 `Sunshine.exe`，且不转交任何服务参数；无参数的 Sunshine 只读自己目录下的 `config\sunshine.conf`。服务参数无效、sunshinesvc 放在 `sunshine\` 根目录时找不到 Sunshine.exe，两件事都只能顺着上游行为解决，不改 Sunshine 分支与 sunshinesvc。依据与源码行号见 `docs/notes.md` 的 devtest-fixes T2 调查记录。
+**代价**：配置文件落在 Program Files 下，普通用户不可写（写入由未指定账户、默认 LocalSystem 的 desk-link 服务完成），卸载随安装目录一起删除；conf 与状态文件分处两个目录，`Layout.ConfigFile()` 不再等于 `ConfigDir()/sunshine.conf`；`daemon.Options` 与 `sunshine.Options` 因此各多一个可选的配置文件字段。
+**影响**：决策 29 中"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。
+**放弃的方案**：用 `sc config` 或 `sunshine.exe` 命令行参数转交 conf，sunshinesvc 不转交；改 Sunshine 分支让它读环境变量，要长期维护分支补丁；让 desk-link 把 conf 写到 `ProgramData` 再复制到 sunshine 目录，两份文件会不一致。
+
+## 33. 连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）
+**选择**：连接码页的指纹面板明确写出尚未校验连接码、核对指纹后才会提交，确认按钮写"指纹一致，提交连接码"，连接中显示已等待秒数与约 20 秒后提示的进度文案；Wails 环境的界面快照改为空快照合并真实字段，最近连接与串流统计没有真实来源时显示空状态与"暂无数据"。
+**理由**：核对指纹前不发送凭据的安全设计不变，但旧面板像是连接码已通过；模拟的最近连接、延迟与码率在真实环境里会被当成真实数据。
+**代价**：串流统计只随快照读取一次，后台提供统计接口前真实环境没有延迟与码率显示；传输面板收到文件的模拟入口在真实环境没有文件名可用。
+
+## 34. 剪贴板与文件传输接口只加不改（2026-12-07）
 **决定**：`desklink.v1` 向后兼容，只加不改。`FileService` 新增 `PrepareUpload`，`FileInfo` 追加 `transfer_id = 3`，原有字段编号与语义不变；本机侧新增 `local_transfer.proto`，`LocalService` 与 `ClipboardService` 不动。
 **理由**：旧版控制端与被控端会在同一 tailnet 内共存，改字段编号或语义会让旧版对端解析出错；新增 rpc 与字段，旧版调用 `PrepareUpload` 只会得到 `Unimplemented`。
-**影响**：`FileInfo.transfer_id` 对 `Upload` 必填、对 `Download` 不使用；旧版控制端不带 `transfer_id` 的 `Upload` 由被控端返回 `InvalidArgument`；`transfer_id` 非空但不存在、已过期或不属于当前会话返回 `NotFound`（与决定 28、29 一致）。
+**影响**：`FileInfo.transfer_id` 对 `Upload` 必填、对 `Download` 不使用；旧版控制端不带 `transfer_id` 的 `Upload` 由被控端返回 `InvalidArgument`；`transfer_id` 非空但不存在、已过期或不属于当前会话返回 `NotFound`（与决定 35、36 一致）。
 
-## 28. 文件上传先预检再传输（2026-12-07）
+## 35. 文件上传先预检再传输（2026-12-07）
 **决定**：控制端发送一批文件前先调用 `PrepareUpload`（本机侧为 `PrepareFileUpload`），被控端校验文件数量与磁盘剩余空间后返回 `transfer_id`，每个文件的 `Upload` 首条消息都带该标识。
 **理由**：大文件传到一半才发现磁盘不足或没有接收目录，浪费时间且留下残缺文件；预检把这类失败提前到传输之前，并把一批文件绑定到同一个会话与有效期。
 **影响**：被控端需要保存 `transfer_id` 到会话与有效期的对应关系，过期、不存在或不属于当前会话一律返回 `NotFound`；预检通过不保证传输期间磁盘空间不被其他程序占用，写入失败仍会返回错误。
 
-## 29. 传输错误码约定（2026-12-07）
+## 36. 传输错误码约定（2026-12-07）
 **决定**：文件数为 0 或超过 1000、路径非法、实收字节与声明不符返回 `InvalidArgument`；接收方磁盘剩余空间小于 `total_bytes` 返回 `ResourceExhausted`；被控端未设置接收目录返回 `FailedPrecondition`；`transfer_id` 不存在、已过期或不属于当前会话返回 `NotFound`；本地接口找不到与 `device_id` 的会话返回 `FailedPrecondition`；对端返回 `Unauthenticated` 或 `PermissionDenied`（会话结束或会话令牌失效）时，本机服务转为 `FailedPrecondition`（会话已结束），其余错误码转发时不改写。
 **理由**：桌面端按错误码区分提示文案与是否可重试，约定写进 proto 注释与 `docs/modules/proto/local-transfer.md`，被控端与本机服务两层使用同一套码；桌面端把 `Unauthenticated` 只当作本机令牌失效，对端的同名错误码原样转发会让用户看到"未连接到 DeskLink 后台服务"或"本机服务认证失效"，提示原因错误。
 **影响**：新增失败原因时优先复用以上错误码，确需新增时先改本条与模块文档。
 
-## 30. 传输限额集中在 transferlimit 包（2026-12-07）
+## 37. 传输限额集中在 transferlimit 包（2026-12-07）
 **决定**：限额常量放 `packages/core/transferlimit`：文本 1 MiB、PNG 16 MiB、单次最多 1000 个文件、文件分块 256 KiB、剪贴板防抖 300 毫秒、轮询间隔 100 毫秒；`ClipboardReadMaxBytes` 为 16 MiB 加 64 KiB，`FileReadMaxBytes` 为 1 MiB，分别供 `connect.WithReadMaxBytes` 使用。
 **理由**：桌面端、本机服务与被控端三处都要判断同一批数字，分散定义会出现两端上限不一致；读取上限必须略大于内容上限，否则合法的最大 PNG 会被 Connect 当作超长消息拒绝。
 **影响**：改动任一常量需同时检查三处调用方；`NewTransferClient` 的读取上限取 `ClipboardReadMaxBytes`；`SyncClipboard` 是双向流，需要 HTTP/2，客户端须用 `localapi.NewH2CHTTPClient`。
 
-## 31. 剪贴板由桌面端用户会话进程读写（2026-12-07）
+## 38. 剪贴板由桌面端用户会话进程读写（2026-12-07）
 **决定**：控制端与被控端都由桌面端读写剪贴板，desk-link 服务只经 tailnet 转发；两者通过 `LocalTransferService.SyncClipboard` 双向流衔接。被控端未运行桌面端时剪贴板不同步。
 **理由**：desk-link 服务以 LocalSystem 或 LaunchDaemon 身份运行，不在用户登录的用户会话里，访问不到用户剪贴板；与决定 18（服务持有 tsnet，用户会话内的操作由桌面端完成）一致。
 **影响**：被控端用户未登录或桌面端退出时，该端不读取也不写入剪贴板，控制端的内容会被服务丢弃。
 
-## 32. 接收目录由服务写盘并持久化到 receive-dir.json（2026-12-07）
+## 39. 接收目录由服务写盘并持久化到 receive-dir.json（2026-12-07）
 **决定**：被控端收到的文件由 desk-link 服务直接写入接收目录。桌面端启动时通过 `SetReceiveDirectory` 注册目录（默认"下载/DeskLink"，可在设置中修改），服务把它持久化到数据目录的 `receive-dir.json`；unix 上新文件 chown 给接收目录属主。写盘安全约束：服务以 root 或 LocalSystem 运行时，unix 要求接收目录属主不是 root，Windows 要求接收目录的真实路径（解析联接与符号链接后）位于控制台登录用户的配置目录内；校验对象是已打开的目录句柄，`SetReceiveDirectory` 与每次预检、接收都重新校验；接收目录内的所有写操作经 `os.Root`，不跟随指向接收目录之外的链接。
 **理由**：写盘、磁盘空间检查与半文件清理都在同一进程完成，不要求被控端桌面界面在传输时运行；服务以系统身份运行，不知道用户下载目录，只能由桌面端告知。目录由普通用户进程登记却由特权服务写入，不加约束时 Windows 标准用户可把目录设为系统目录，macOS 用户可把子目录换成符号链接，让特权服务写到任意位置。
 **影响**：服务重启后沿用 `receive-dir.json`；从未注册过目录时 `PrepareUpload` 返回 `FailedPrecondition`；记录的目录不再满足约束时同样返回 `FailedPrecondition`，`SetReceiveDirectory` 返回 `InvalidArgument`。**代价**：Windows 上没有用户登录控制台时所有目录都不允许；接收目录不能放在用户配置目录之外（例如另一块盘），需要时另行决定；本地接口令牌文件对标准用户可读（安装器 DACL）属于另一议题，本决定不改变它，只保证即使令牌被滥用也写不到用户目录之外。
 
-## 33. 被控端发往控制端的传输本次不做（2026-12-07）
+## 40. 被控端发往控制端的传输本次不做（2026-12-07）
 **决定**：托盘"发送文件到控制端"与 `FileService.Download` 本次不实现，`Download` 保持 `Unimplemented`，串流面板去掉"模拟收到文件"按钮。
 **理由**：桌面端目前没有托盘与菜单栏入口，本任务聚焦串流面板内的单次 1000 个文件、磁盘空间预检、进度与取消；托盘任务再接入。
 **影响**：决定 22 中"文件传输由模拟数据填充"部分作废后，接收方向在界面上暂无入口；`FileInfo.transfer_id` 对 `Download` 不使用，后续实现时也不得要求该字段。
 
-## 34. 局域网通道本次不接入文件与剪贴板（2026-12-07）
+## 41. 局域网通道本次不接入文件与剪贴板（2026-12-07）
 **决定**：本次只走 tailnet 通道，局域网通道随连接码任务接入；同一组处理器可直接挂到局域网监听器。
 **理由**：连接码与局域网监听尚未实现，`docs/modules/proto/remote-api.md` 已约定由连接码任务接入。
 **影响**：连接码直连的会话暂时没有剪贴板同步与文件传输；接入时不需要改 proto。
 
-## 35. 磁盘空间不足的判定与映射（2026-12-07）
+## 42. 磁盘空间不足的判定与映射（2026-12-07）
 **决定**：接收目录所在磁盘剩余空间小于声明总字节即拒绝，不额外预留；返回 `ResourceExhausted`，控制端提示"对方磁盘剩余空间不足，已取消发送"；写盘时 `ENOSPC` 同样映射为 `ResourceExhausted`。
 **理由**：PRD 3.8 只要求不足时直接拒绝，预留比例没有依据，不自创规则。
 **影响**：预检通过后磁盘被其他程序占满，写盘阶段仍会以同一错误码失败，桌面端提示文案相同。
 
-## 36. 重名按顶层条目加 (1) 后缀（2026-12-07）
+## 43. 重名按顶层条目加 (1) 后缀（2026-12-07）
 **决定**：每个批次内对顶层条目（文件或文件夹）解析一次唯一名，在扩展名前加 " (1)"、" (2)" 递增；同一顶层文件夹下的文件都放进改名后的文件夹。
 **理由**：PRD 只说重名加"(1)"后缀；按顶层条目处理可避免同一文件夹被拆散到新旧两处。
 **影响**：同一顶层文件夹下的文件不会被拆散到重名前后的两处。
 
-## 37. 用临时文件保证不留半个文件，批次空闲 10 分钟失效（2026-12-07）
+## 44. 用临时文件保证不留半个文件，批次空闲 10 分钟失效（2026-12-07）
 **决定**：先写 `<目标名>.desklink-part`，收完再 rename；失败、取消、会话结束都删除临时文件。`transfer_id` 空闲 10 分钟或会话变化即失效，实收文件数与字节数不得超过 `PrepareUpload` 声明值。
-**理由**：满足 PRD"不留半个文件"，并防止跳过预检直接上传超量数据；与决定 28 的预检约束配合。
-**影响**：实收超过声明值返回 `InvalidArgument`，批次失效后返回 `NotFound`（见决定 29）。
+**理由**：满足 PRD"不留半个文件"，并防止跳过预检直接上传超量数据；与决定 35 的预检约束配合。
+**影响**：实收超过声明值返回 `InvalidArgument`，批次失效后返回 `NotFound`（见决定 36）。
 
-## 38. 发送端同一时刻只允许一批且整批取消（2026-12-07）
+## 45. 发送端同一时刻只允许一批且整批取消（2026-12-07）
 **决定**：控制端同一时刻只允许一批文件，批内文件顺序上传；取消作用于整批。本地读取失败的单个文件标记失败并继续下一个；被控端返回磁盘不足、无会话、令牌失效等错误时中止剩余文件。
 **理由**：顺序上传实现简单，足以达到千兆网络 50 MB/s 的目标；整批取消与 PRD"可取消"一致，避免多文件并发写盘的复杂度。
 **影响**：批内某个文件读取失败不影响其余文件，磁盘不足等服务端错误会中止剩余文件。
 
-## 39. 进度事件节流 250 毫秒，速度取 3 秒滑动窗口（2026-12-07）
+## 46. 进度事件节流 250 毫秒，速度取 3 秒滑动窗口（2026-12-07）
 **决定**：每个文件的进度事件节流到 250 ms 一次，状态变化立即推送；速度取最近 3 秒的滑动窗口，剩余时间等于本批剩余字节除以当前速度。
 **理由**：避免 Wails 事件刷屏，同时让速度与剩余时间的显示保持稳定。
 **影响**：同一文件的进度更新最多每 250 ms 推送一次，状态变化不受节流限制。
 
-## 40. 剪贴板同步开关只存内存且默认开启（2026-12-07）
+## 47. 剪贴板同步开关只存内存且默认开启（2026-12-07）
 **决定**：开关只保存在桌面端进程内存，默认开启；串流面板与设置页共用同一状态；关闭时本机既不发送也不写入对端内容。设置页删除原型里"同时同步图片，单张不超过 20 MB"一行。
 **理由**：PRD 只要求会话面板有开关且默认开启；PRD 没有单独的图片开关，且原型的 20 MB 与 PRD 的 16 MiB 冲突。
 **影响**：桌面端重启后开关恢复为开启；需要持久化时另立决定。
 
-## 41. 用 ClipboardSessionState 表示会话期间可用（2026-12-07）
+## 48. 用 ClipboardSessionState 表示会话期间可用（2026-12-07）
 **决定**：desk-link 服务在 `SyncClipboard` 流上推送 `ClipboardSessionState`，有对端流时为 true；桌面端只在 true 时读取并发送，内容在无对端时直接丢弃，不缓存。
 **理由**：避免没有会话时反复读取最大 16 MiB 的图片，符合 PRD"只在会话期间可用"。
 **影响**：无对端时产生的剪贴板内容不会在会话建立后补发。
 
-## 42. 剪贴板平台实现不引入第三方库（2026-12-07）
+## 49. 剪贴板平台实现不引入第三方库（2026-12-07）
 **决定**：macOS 用 cgo 调用 `NSPasteboard`，Windows 用 `golang.org/x/sys/windows`，其余系统提供不支持实现。
 **理由**：CI 在 ubuntu 上跑 Go 测试，常见剪贴板库在 Linux 需要 X11 头文件；变化检测要用 changeCount 或序列号才能做到 100 ms 级轮询，第三方库通常只提供读写。
 **影响**：Linux 等其他系统的剪贴板读写返回不支持；macOS 构建依赖 cgo。
 
-## 43. 文档与压测的负责分工（2026-12-07）
-**决定**：`docs/decisions.md` 只由 T1 续写（编号 27 起），`docs/modules/README.md` 只由 T6 修改，压测脚本、报告与 README 只由 T3 负责；`PrepareUpload` 的访问策略由 T1 在 `remoteapi/auth.go` 登记为令牌策略，处理器先保持 `Unimplemented`。
+## 50. 文档与压测的负责分工（2026-12-07）
+**决定**：`docs/decisions.md` 只由 T1 续写（编号 34 起），`docs/modules/README.md` 只由 T6 修改，压测脚本、报告与 README 只由 T3 负责；`PrepareUpload` 的访问策略由 T1 在 `remoteapi/auth.go` 登记为令牌策略，处理器先保持 `Unimplemented`。
 **理由**：`daemon` 下的文档测试校验编号与目录行唯一，多任务改同一行必然冲突；文件上传是新增对外写接口，需要 k6 脚本，压测依赖 T3 完成 daemon 接线；`auth_test` 枚举 proto 全部接口检查策略，不登记会让 CI 失败。
 **影响**：后续子任务需要新增决定时，把条目交给 T1 或在合并阶段统一续写，不得各自改 `docs/decisions.md`。

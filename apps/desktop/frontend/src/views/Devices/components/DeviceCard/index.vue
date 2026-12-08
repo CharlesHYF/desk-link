@@ -1,7 +1,7 @@
 <!--
-同账号设备卡片，展示在线状态、链路文案与连接操作
+同账号设备卡片，展示在线状态、链路文案，提供连接操作与显示器、画质入口
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-07
 -->
 <template>
 	<ChCard
@@ -65,7 +65,7 @@
 		</div>
 
 		<div
-			v-if="device.displays.length > 0"
+			v-if="device.kindText !== ''"
 			class="device__caps"
 		>
 			<span
@@ -74,7 +74,7 @@
 			>
 			</span>
 
-			{{ device.kindText }} · {{ capabilityText }}
+			{{ device.kindText }}
 		</div>
 
 		<div
@@ -105,35 +105,117 @@
 				/>
 			</div>
 
-			<ChButton
+			<div
 				v-if="device.isOnline"
-				size="sm"
-				data-action="connect"
-				@click="startConnect"
+				class="device__actions"
 			>
-				连接
-			</ChButton>
+				<ChDropdown
+					:items="MORE_ITEMS"
+					align="end"
+					@select="selectMore"
+				>
+					<ChButton
+						size="sm"
+						variant="ghost"
+						data-action="more"
+					>
+						更多
+					</ChButton>
+				</ChDropdown>
+
+				<ChButton
+					size="sm"
+					data-action="connect"
+					@click="startConnect"
+				>
+					连接
+				</ChButton>
+			</div>
 		</div>
+
+		<ChModal
+			v-model="isDisplayOpen"
+			title="显示器"
+		>
+			<span
+				v-if="!deviceQuality.options && deviceQuality.errorMessage === ''"
+				class="desk-faint"
+				data-testid="display-loading"
+			>
+				正在读取显示器列表
+			</span>
+
+			<ChRadioGroup
+				v-if="deviceQuality.options"
+				:key="`display-${displaySyncKey}`"
+				:model-value="deviceQuality.options.selectedDisplayId"
+				:options="displayOptions"
+				data-testid="display-list"
+				@change="changeDisplay"
+			/>
+
+			<div
+				v-if="deviceQuality.errorMessage !== ''"
+				class="device__error"
+				data-testid="display-error"
+			>
+				<span>
+					{{ deviceQuality.errorMessage }}
+				</span>
+
+				<ChButton
+					size="sm"
+					variant="secondary"
+					data-testid="display-retry"
+					@click="reloadDisplays"
+				>
+					重试
+				</ChButton>
+			</div>
+		</ChModal>
+
+		<ChModal
+			v-model="isQualityOpen"
+			title="画质"
+			width="520px"
+		>
+			<DeskQualityPicker
+				v-if="isQualityOpen"
+				:device-id="device.id"
+			/>
+		</ChModal>
 	</ChCard>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 
 import { OS_MAP } from "@/constants";
-import { connectDevice } from "@/store";
+import { acquireQualityDevice, connectDevice, getDeviceQuality, loadQualityOptions, startQualityWatch, switchQualityDisplay } from "@/store";
 import { buildLinkText } from "@/utils/deskDevice";
 import { ICONS } from "@/utils/icons";
-import { summarizeHost } from "@/utils/streamQuality";
+import { buildDisplayOptions } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
 
-import type { DeskDevice } from "@/types";
+import type { DeskDevice, InstallerUnsubscribe, MenuItem, OptionValue } from "@/types";
 
 interface DeviceCardProps {
 	device: DeskDevice;
 }
 
 const RELAY_TIP_TEXT = "无法直连，正在通过 Tailscale 中继服务器转发，延迟较高，画质会自动降到流畅档";
+
+const MORE_ITEMS: MenuItem[] = [
+	{
+		label: "显示器",
+		value: "displays",
+	},
+
+	{
+		label: "画质",
+		value: "quality",
+	},
+];
 
 const props = defineProps<DeviceCardProps>();
 
@@ -185,7 +267,91 @@ const metaText = computed(() => {
 	return parts.join(" · ");
 });
 
-const capabilityText = computed(() => summarizeHost(props.device));
+const isDisplayOpen = ref(false);
+
+const displaySyncKey = ref(0);
+
+const isQualityOpen = ref(false);
+
+let stopQualityWatch: InstallerUnsubscribe | null = null;
+
+let releaseQualityDevice: InstallerUnsubscribe | null = null;
+
+const deviceQuality = computed(() => getDeviceQuality(props.device.id));
+
+const displayOptions = computed(() => buildDisplayOptions(deviceQuality.value.options?.host.displays ?? []));
+
+watch(isDisplayOpen, (isOpen) => {
+	if (isOpen) {
+		return;
+	}
+
+	releaseDisplays();
+});
+
+onUnmounted(() => {
+	releaseDisplays();
+});
+
+/**
+ * 处理"更多"菜单的选择，显示器与画质各打开一个对话框
+ * @param item 菜单项
+ */
+function selectMore(item: MenuItem): void {
+	if (item.value === "displays") {
+		openDisplays();
+
+		return;
+	}
+
+	if (item.value === "quality") {
+		isQualityOpen.value = true;
+	}
+}
+
+/**
+ * 打开显示器对话框，开始订阅事件并读取被控端显示器列表
+ */
+function openDisplays(): void {
+	isDisplayOpen.value = true;
+	stopQualityWatch = startQualityWatch();
+	releaseQualityDevice = acquireQualityDevice(props.device.id);
+	void loadQualityOptions(props.device.id);
+}
+
+/**
+ * 关闭对话框时取消事件订阅并释放设备订阅
+ */
+function releaseDisplays(): void {
+	if (stopQualityWatch !== null) {
+		stopQualityWatch();
+		stopQualityWatch = null;
+	}
+
+	if (releaseQualityDevice !== null) {
+		releaseQualityDevice();
+		releaseQualityDevice = null;
+	}
+}
+
+/**
+ * 重新读取显示器列表
+ */
+function reloadDisplays(): void {
+	void loadQualityOptions(props.device.id);
+}
+
+/**
+ * 选择连接时使用的显示器，画质可选项随之按该显示器重算
+ * @param value 显示器编号
+ */
+async function changeDisplay(value: OptionValue): Promise<void> {
+	await switchQualityDisplay(props.device.id, String(value));
+
+	if (getDeviceQuality(props.device.id).options?.selectedDisplayId !== String(value)) {
+		displaySyncKey.value += 1;
+	}
+}
 
 /**
  * 发起连接并通知页面打开连接进度
@@ -283,5 +449,19 @@ function startConnect(): void {
 
 .device__badge {
 	min-width: 0;
+}
+
+.device__actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.device__error {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	color: var(--ch-danger);
+	font-size: 13px;
 }
 </style>

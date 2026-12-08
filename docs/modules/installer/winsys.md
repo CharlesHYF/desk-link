@@ -54,7 +54,7 @@ apps/installer/internal/winsys/
 
 ## 服务控制（ServiceController）
 ### 功能描述
-创建、更新、查询、启动、停止与删除 Windows 服务。创建的服务启动类型固定为"自动"，运行账户固定为 LocalSystem。
+创建、更新、查询、启动、停止与删除 Windows 服务。启动类型由 `spec.StartType` 决定（`ServiceStartAutomatic` 为零值，`ServiceStartManual` 对应 SCM 的按需启动），运行账户固定为 LocalSystem。
 
 ### 接口信息
 | 方法 | 签名 |
@@ -74,12 +74,13 @@ apps/installer/internal/winsys/
 | spec.Description | string | 否 | 服务描述 |
 | spec.BinaryPath | string | 是 | 可执行文件完整路径，含空格时自动加引号 |
 | spec.Args | []string | 否 | 启动参数，含空格或引号的参数自动转义 |
+| spec.StartType | ServiceStartType | 否 | 启动类型，缺省为自动；Create 与 UpdateConfig 都按它设置，覆盖安装时旧服务的启动类型随之改变 |
 | ctx | context.Context | 是 | 控制等待时长；没有截止时间时默认最多等待 30 秒 |
 
 ### 返回
 | 方法 | 成功 | 特殊情况 |
 | --- | --- | --- |
-| Query | 状态为 not-found、stopped、start-pending、running、stop-pending 之一，BinaryPath 是不含引号与参数的可执行文件路径 | 服务不存在返回 not-found 且无错误；暂停相关状态按 running 处理 |
+| Query | 状态为 not-found、stopped、start-pending、running、stop-pending 之一，BinaryPath 是不含引号与参数的可执行文件路径，StartType 为手动或自动 | 服务不存在返回 not-found 且无错误；暂停相关状态按 running 处理；除手动以外的启动类型一律按自动返回 |
 | Create | nil | 同名已存在返回 ErrServiceExists |
 | UpdateConfig | nil | 服务不存在返回错误 |
 | Start | 服务进入 running 后返回 nil | 服务启动后提前退出返回含退出码的错误；ctx 超时返回含 context 错误的错误 |
@@ -209,7 +210,7 @@ info.folders
 | 查询 | HasService、ServiceState、ServiceSpec、ServiceNames、FirewallNames、FirewallRule、UninstallEntry、ShortcutPaths、Shortcut、RunningProcesses、RebootDeletePaths、SecuredDataDirs、Calls、ResetCalls |
 
 ### 行为约定
-与真实实现一致的语义：Query 对不存在的服务返回 not-found 且无错误；Create 同名返回 ErrServiceExists；Stop、Delete 对不存在的服务返回 nil；Delete 只删除指定名称，预置的 `SunshineService` 不受影响；防火墙与卸载项、快捷方式的删除不存在时返回 nil。不同之处：Start、Stop、Delete 不真正等待，只检查 ctx 是否已取消；FreeBytes 与路径无关，返回预置值（默认 1 TiB）。
+winsysfake 在 `ServiceSpec` 里记录启动类型，Query 返回它，测试用 `ServiceSpec(name)` 断言。与真实实现一致的语义：Query 对不存在的服务返回 not-found 且无错误；Create 同名返回 ErrServiceExists；Stop、Delete 对不存在的服务返回 nil；Delete 只删除指定名称，预置的 `SunshineService` 不受影响；防火墙与卸载项、快捷方式的删除不存在时返回 nil。不同之处：Start、Stop、Delete 不真正等待，只检查 ctx 是否已取消；FreeBytes 与路径无关，返回预置值（默认 1 TiB）。
 
 ## 异常与错误码
 | 场景 | 处理方式 |

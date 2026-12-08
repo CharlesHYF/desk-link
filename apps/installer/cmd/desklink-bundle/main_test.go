@@ -1,6 +1,6 @@
 // 离线组件包组装工具的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package main
 
@@ -130,6 +130,121 @@ func TestBuildBundleFindsComponentLicenseInComponentDir(t *testing.T) {
 	assert.ErrorIs(t, err, payload.ErrLicenseMissing)
 }
 
+// readBundleFiles 打开输出目录里的组件包，返回清单文件项与解压到临时目录后的位置。
+func readBundleFiles(t *testing.T, options bundleOptions) (map[string]payload.FileEntry, string) {
+	t.Helper()
+
+	bundle, err := payload.Open(os.DirFS(options.OutDir))
+	require.NoError(t, err)
+
+	defer func() { _ = bundle.Close() }()
+
+	paths := map[string]payload.FileEntry{}
+	for _, entry := range bundle.Manifest().Files {
+		paths[entry.Path] = entry
+	}
+
+	destDir := filepath.Join(t.TempDir(), "DeskLink")
+	_, err = bundle.Extract(context.Background(), destDir, nil)
+	require.NoError(t, err)
+
+	return paths, destDir
+}
+
+func TestBuildBundleRegistersRootSunshineServiceUnderToolsDir(t *testing.T) {
+	options := newTestOptions(t)
+	fillComponentDirs(t, options)
+
+	_, err := buildBundle(options)
+	require.NoError(t, err)
+
+	paths, destDir := readBundleFiles(t, options)
+
+	require.Contains(t, paths, payload.PathSunshineService)
+	assert.Equal(t, "sunshine/tools/sunshinesvc.exe", payload.PathSunshineService)
+	assert.Equal(t, payload.ComponentSunshine, paths[payload.PathSunshineService].Component)
+	assert.NotContains(t, paths, "sunshine/sunshinesvc.exe", "根目录来源不应再在 sunshine 根目录留一份")
+
+	content, err := os.ReadFile(filepath.Join(destDir, "sunshine", "tools", "sunshinesvc.exe"))
+	require.NoError(t, err)
+	assert.Equal(t, "sunshine service", string(content))
+	assert.NoFileExists(t, filepath.Join(destDir, "sunshine", "sunshinesvc.exe"))
+}
+
+func TestBuildBundleKeepsSunshineServiceFromToolsDir(t *testing.T) {
+	options := newTestOptions(t)
+	fillComponentDirs(t, options)
+	require.NoError(t, os.Remove(filepath.Join(options.SunshineDir, "sunshinesvc.exe")))
+	writeInputFile(t, options.SunshineDir, "tools/sunshinesvc.exe", "tools sunshine service")
+
+	_, err := buildBundle(options)
+	require.NoError(t, err)
+
+	paths, destDir := readBundleFiles(t, options)
+
+	require.Contains(t, paths, payload.PathSunshineService)
+	assert.Equal(t, int64(len("tools sunshine service")), paths[payload.PathSunshineService].Size)
+
+	content, err := os.ReadFile(filepath.Join(destDir, "sunshine", "tools", "sunshinesvc.exe"))
+	require.NoError(t, err)
+	assert.Equal(t, "tools sunshine service", string(content))
+	assert.NoFileExists(t, filepath.Join(destDir, "sunshine", "sunshinesvc.exe"))
+}
+
+func TestBuildBundlePrefersToolsSunshineServiceOverRootDir(t *testing.T) {
+	options := newTestOptions(t)
+	fillComponentDirs(t, options)
+	writeInputFile(t, options.SunshineDir, "tools/sunshinesvc.exe", "tools sunshine service")
+
+	_, err := buildBundle(options)
+	require.NoError(t, err)
+
+	paths, destDir := readBundleFiles(t, options)
+
+	content, err := os.ReadFile(filepath.Join(destDir, "sunshine", "tools", "sunshinesvc.exe"))
+	require.NoError(t, err)
+	assert.Equal(t, "tools sunshine service", string(content), "两处都有时以 tools 下的文件为准")
+	assert.NotContains(t, paths, "sunshine/sunshinesvc.exe")
+
+	serviceEntryCount := 0
+
+	for path := range paths {
+		if path == payload.PathSunshineService {
+			serviceEntryCount++
+		}
+	}
+
+	assert.Equal(t, 1, serviceEntryCount)
+}
+
+func TestBuildBundleReportsBothCheckedPathsWhenSunshineServiceMissing(t *testing.T) {
+	options := newTestOptions(t)
+	fillComponentDirs(t, options)
+	require.NoError(t, os.Remove(filepath.Join(options.SunshineDir, "sunshinesvc.exe")))
+
+	_, err := buildBundle(options)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), payload.PathSunshineService)
+	assert.Contains(t, err.Error(), filepath.Join(options.SunshineDir, "sunshinesvc.exe"))
+	assert.Contains(t, err.Error(), filepath.Join(options.SunshineDir, "tools", "sunshinesvc.exe"))
+
+	_, statErr := os.Stat(options.OutDir)
+	assert.True(t, os.IsNotExist(statErr), "缺项时不能创建输出目录")
+}
+
+func TestRunHelpMentionsRecommendedVersions(t *testing.T) {
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+
+	exitCode := run([]string{"-h"}, &stdout, &stderr)
+
+	assert.Equal(t, 2, exitCode)
+	assert.Contains(t, stderr.String(), "v2026.914.233613")
+	assert.Contains(t, stderr.String(), "Sunshine-Windows-AMD64-lite.zip")
+	assert.Contains(t, stderr.String(), "v6.2.0")
+}
+
 func TestBuildBundleIsReproducible(t *testing.T) {
 	options := newTestOptions(t)
 	fillComponentDirs(t, options)
@@ -158,7 +273,7 @@ func TestBuildBundleListsMissingSunshineFiles(t *testing.T) {
 	_, err := buildBundle(options)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "sunshine/sunshinesvc.exe")
+	assert.Contains(t, err.Error(), payload.PathSunshineService)
 	assert.Contains(t, err.Error(), "sunshine/sunshine.exe")
 	assert.Contains(t, err.Error(), "-sunshine-dir")
 	assert.NotContains(t, err.Error(), "moonlight/Moonlight.exe")
@@ -218,7 +333,7 @@ func TestRunReturnsFailureCodeAndListsMissing(t *testing.T) {
 	exitCode := run([]string{"-out", filepath.Join(t.TempDir(), "bundle"), "-license", filepath.Join(t.TempDir(), "none")}, &stdout, &stderr)
 
 	assert.Equal(t, 1, exitCode)
-	assert.Contains(t, stderr.String(), "sunshine/sunshinesvc.exe")
+	assert.Contains(t, stderr.String(), payload.PathSunshineService)
 	assert.Empty(t, stdout.String())
 }
 
