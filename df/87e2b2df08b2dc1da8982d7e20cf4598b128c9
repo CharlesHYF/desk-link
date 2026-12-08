@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T6",
+ "verified_sha": "df87e2b2df08b2dc1da8982d7e20cf4598b128c9",
+ "base_sha": "eaf60911233905fe10eafef7ff84cc017b20fbf7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:6b495f89-db4a-4b3a-9f1d-7e8913ddeb8f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T6:df87e2b2df08",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "b44295bd31d433ca3ee853e00906db9adcf4db5398ab749e65b4ab12c3b6da56",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3355663202/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat eaf60911233905fe10eafef7ff84cc017b20fbf7..df87e2b2df08b2dc1da8982d7e20cf4598b128c9",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "befd943da2c9e094f3e6481857435c921473ff897c6abf88ffcc1c738dc5c43f",
+   "output_tail": " docs/diagrams/host-security.drawio       | 125 +++++++++++++++++++++++++++++++\n docs/diagrams/host-security.png          | Bin 0 -> 579094 bytes\n docs/modules/README.md                   |   2 +-\n docs/modules/desktop/presence.md         |  51 +++++++++++++\n docs/modules/desktop/settings.md         |  33 ++++++++\n docs/modules/host-service/diagnostics.md |  43 +++++++++++\n docs/modules/host-service/records.md     |  35 +++++++++\n 8 files changed, 292 insertions(+), 1 deletion(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon -run TestModulesReadme -count=1 -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e28ba6e3acf8d8f3f606f1778697f257729d2c54f20db6ef3b3ee612dc905d9b",
+   "output_tail": "=== RUN   TestModulesReadmeDirectoryAppearsOnce\n--- PASS: TestModulesReadmeDirectoryAppearsOnce (0.00s)\n=== RUN   TestModulesReadmeDesktopLineListsModules\n--- PASS: TestModulesReadmeDesktopLineListsModules (0.00s)\n=== RUN   TestModulesReadmeHostServiceLineListsModules\n--- PASS: TestModulesReadmeHostServiceLineListsModules (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.598s"
+  },
+  {
+   "cmd": "python3 -I -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as t; [getattr(t,n)() for n in dir(t) if n.startswith('test_')]; print('ok')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dc51b8c96c2d745df3bd5590d990230a482fd247123599548e0632fdbf97fc22",
+   "output_tail": "ok"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/settings.md",
+   "line": 124,
+   "description": "图中把 settings.Store.OnChange 的订阅方写成 '托盘、窗口行为等 Go 侧订阅方 (presence)'。代码里只有一个订阅方：presence.WindowLifecycle.ApplySettings，它只更新关闭到托盘开关，托盘本身没有订阅设置变化。",
+   "evidence": "grep OnChange apps/desktop：只有 apps/desktop/internal/presence/presence.go:89 presence.options.Settings.OnChange(presence.window.ApplySettings)；window.go:48 ApplySettings 只写 isCloseToTray。同一措辞在本文件第 27 行已存在，不是本次新引入"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/settings.md",
+   "line": 116,
+   "description": "同一行混用两层命名：getSettings / saveSettings 是前端数据源方法名，ChooseFileReceiveDir 是 Go 方法名（前端对应 chooseFileReceiveDir）。建议统一写 Go 侧的 GetSettings / SaveSettings / ChooseFileReceiveDir。",
+   "evidence": "apps/desktop/frontend/src/services/modules/settings.ts:22-31 前端为 getSettings/saveSettings/chooseFileReceiveDir；Go 侧为 apps/desktop/internal/settings/service.go:56,61,72 GetSettings/SaveSettings/ChooseFileReceiveDir"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/presence.md",
+   "line": 136,
+   "description": "'## 数据流图' 标题前有连续两个空行，与其余文档的排版不一致。",
+   "evidence": "git diff 中 presence.md 第 134-135 行新增了两个空行"
+  }
+ ],
+ "created_at": "2026-12-08T12:57:21Z"
+}
