@@ -269,7 +269,7 @@ func (controller *streamOutputController) SetOutputName(ctx context.Context, dis
 	return setErr
 }
 
-// syncPortSet 在 Sunshine 重启后换了端口组时更新实际端口组并按新端口重建转发，端口组不变或没有运行时不做任何事。
+// syncPortSet 在 Sunshine 重启后换了端口组时更新实际端口组并按新端口重建 tailnet 与局域网转发，端口组不变或没有运行时不做任何事。
 func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInstance) {
 	reporter, isReporter := instance.(portSetReporter)
 
@@ -288,10 +288,12 @@ func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInst
 	stream.mutex.Lock()
 	hasChanged := stream.actualSet != currentSet
 	oldForwarding := stream.forwarding
+	oldLANForward := stream.lanForward
 
 	if hasChanged {
 		stream.actualSet = currentSet
 		stream.forwarding = nil
+		stream.lanForward = nil
 	}
 	stream.mutex.Unlock()
 
@@ -304,6 +306,12 @@ func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInst
 	if oldForwarding != nil {
 		if err := oldForwarding.Close(); err != nil {
 			stream.logger.Error("关闭旧端口转发失败", "error", err)
+		}
+	}
+
+	if oldLANForward != nil {
+		if err := oldLANForward.Close(); err != nil {
+			stream.logger.Error("关闭旧局域网端口转发失败", "error", err)
 		}
 	}
 
