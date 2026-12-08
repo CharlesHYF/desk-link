@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "92c923d3e3d4cbe2d89a2a67611928e9ff234a43",
+ "base_sha": "fea58aac8548858ba4e8c9b1415215842d292026",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:9c0fd31f-17e3-4293-9709-b9f35ac4ecec",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T5:92c923d3e3d4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "f01f45de8975ed86f2ca237d3f0c11b70c73c2f7269e36f44dc305c4c65de30d",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2308018997/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fea58aac8548858ba4e8c9b1415215842d292026..92c923d3e3d4cbe2d89a2a67611928e9ff234a43; git log --format='%H %an %s%n%b' -3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "18c683bc576bb430e07de40cba87eb3ae85a8132fb67e07457a3f327f26990d4",
+   "output_tail": "\n修复：工作目录改为 filepath.Dir(BinaryPath)，macOS .app 的 ../Resources/assets\n与 Windows 的 assets 都以它为基准；--creds 执行后核验 credentials_file 存在且\n非空，否则返回 ErrCredentialsFailed，输出中的密码替换为 ***。\n\n测试：替身按工作目录查找 assets/apps.json，新增 creds-silent 模式，测试使用\n带 assets 的替身副本；回归说明见 test_cases/core/regression/sunshine_creds_workdir.md。\n"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/t5-verify3-ci.log 2>&1; echo \"EXIT=$?\" >> /tmp/t5-verify3-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/devtest-fixes/_review-T5-verify-3-92c923d3 && git archive fea58aac8548858ba4e8c9b1415215842d292026 apps/desktop/frontend | tar -x -C apps/desktop/frontend/verify_probe/before && ls apps/desktop/frontend/verify_probe/before/apps/desktop/frontend | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "B=apps/desktop/frontend/verify_probe/before/apps/desktop/frontend; for f in tests/views/connectCode.test.ts tests/views/stream.test.ts tests/services/desk.test.ts; do git show 92c923d3e3d4cbe2d89a2a67611928e9ff234a43:apps/desktop/frontend/$f > $B/$f; done; ln -s \"$PWD/apps/desktop/frontend/node_modules\" $B/node_modules; cd $B && npx vitest run tests/views/connectCode.test.ts tests/views/stream.test.ts tests/services/desk.test.ts 2>&1 | grep -E \"×|Test Files|Tests \" | head -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "npx vitest run --config verify_probe/vitest.probe.config.ts verify_probe/ 2>&1 | grep -E \"✓|×|Test Files|Tests |AssertionError|expected\" | head -30",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "npx vitest run --config verify_probe/vitest.probe.config.ts verify_probe/ -t \"baseline\" 2>&1 | grep -E \"TIMERS|×|Tests \"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "npx vitest run --config verify_probe/vitest.probe.config.ts verify_probe/ -t \"probe unmount\" 2>&1 | grep -E \"✓|×|Tests |expected\"",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/real_env_no_mock_data_test_cases.md",
+   "line": 29,
+   "description": "回归说明称 HostSection 在 records 为空时显示\"暂无连接记录\"，与实际不符。DeskStatePane 的 empty 插槽只在 prototypeState.viewState === 'empty' 时显示。Wails 真实环境的 viewState 为 success，记录为空时 HostSection 走 v-else 分支，显示的是 ChEmpty title=\"记录已清空\"。用户从未有过记录时却看到\"记录已清空\"，文案有误导，交付说明也没有把它列为遗留。",
+   "evidence": "apps/desktop/frontend/src/components/DeskStatePane/index.vue:111 currentState = props.state ?? prototypeState.viewState；apps/desktop/frontend/src/views/Settings/components/HostSection/index.vue:159-162 <ChEmpty v-else title=\"记录已清空\" />；HostSection 中 empty-title=\"暂无连接记录\" 只在 viewState 为 empty 时生效"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Stream/components/TransferPanel/index.vue",
+   "line": 182,
+   "description": "Wails 快照的 incomingFileNames 现在为空数组，TransferPanel.receiveFile 计算 receiveCount % 0 得到 NaN，取到的 name 为 undefined，在真实环境点击模拟收文件会插入一条名称为 undefined 的传输。该文件不在本任务允许修改的范围内，作者已在 decisions.md 代价与回归说明\"已知遗留\"中写明，记录在此作为后续跟进项。",
+   "evidence": "src/services/index.ts buildEmptySnapshot 中 incomingFileNames: []；TransferPanel/index.vue:182 const name = deskData.incomingFileNames[receiveCount % deskData.incomingFileNames.length]"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/mock.ts",
+   "line": 49,
+   "description": "新增的 type import StreamStats 插在 SessionEndedRespVO 与 SetRemoteControlReqVO 之间，破坏了该 import type 列表原有的字母顺序（应位于 SetRemoteControlReqVO 之后、SwitchDisplayReqVO 之前）。lint 不拦截，只影响可读性。",
+   "evidence": "git diff fea58aa..92c923d -- apps/desktop/frontend/src/services/modules/mock.ts：+\tStreamStats, 位于 SessionEndedRespVO 与 SetRemoteControlReqVO 之间"
+  }
+ ],
+ "created_at": "2026-12-08T06:11:26Z"
+}
