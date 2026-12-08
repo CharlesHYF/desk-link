@@ -774,3 +774,32 @@ func TestReceiveFileKeepsWorkingWhenPrivilegedAndDirectoryIsUserOwned(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(env.directory, "sub", "a.txt"), savedPath)
 }
+
+func TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 不修改属主")
+	}
+
+	baseDirectory := t.TempDir()
+	rootDirectory := filepath.Join(baseDirectory, "root")
+	outsideFile := filepath.Join(baseDirectory, "outside.txt")
+	require.NoError(t, os.Mkdir(rootDirectory, 0o755))
+	require.NoError(t, os.WriteFile(outsideFile, []byte("x"), 0o644))
+
+	root, err := os.OpenRoot(rootDirectory)
+	require.NoError(t, err)
+
+	defer func() {
+		_ = root.Close()
+	}()
+
+	owner, err := getRootOwner(root)
+	require.NoError(t, err)
+	require.NoError(t, root.Mkdir("sub", 0o755))
+	require.NoError(t, root.Remove("sub"))
+	require.NoError(t, os.Link(outsideFile, filepath.Join(rootDirectory, "sub")))
+
+	err = applyDirectoryOwner(root, "sub", owner)
+
+	require.Error(t, err)
+}

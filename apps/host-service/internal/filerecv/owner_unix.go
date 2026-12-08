@@ -43,9 +43,19 @@ func applyFileOwner(file *os.File, owner fileOwner) error {
 	return ignoreOwnerError(file.Chown(owner.userID, owner.groupID))
 }
 
-// applyDirectoryOwner 把 root 内目录 name 的属主改为 owner，不跟随符号链接，规则同 applyFileOwner。
+// applyDirectoryOwner 以目录方式打开 root 内的 name 并用描述符修改属主，名称被换成硬链接或符号链接时打开失败，规则同 applyFileOwner。
 func applyDirectoryOwner(root *os.Root, name string, owner fileOwner) error {
-	return ignoreOwnerError(root.Lchown(name, owner.userID, owner.groupID))
+	directory, err := root.OpenFile(name, os.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
+
+	if err != nil {
+		return fmt.Errorf("打开目录 %s 失败: %w", name, err)
+	}
+
+	defer func() {
+		_ = directory.Close()
+	}()
+
+	return ignoreOwnerError(directory.Chown(owner.userID, owner.groupID))
 }
 
 // ignoreOwnerError 放行文件系统不支持属主与账号无权修改属主的错误，其余错误包装后返回。

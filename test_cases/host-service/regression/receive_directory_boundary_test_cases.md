@@ -23,6 +23,7 @@
 | RG-RECVDIR-006 | SetReceiveDirectory 存储返回 `ErrDirectoryNotAllowed` | 返回 Internal | 返回 InvalidArgument | TestSetReceiveDirectoryReturnsInvalidArgumentWhenNotAllowed |
 | RG-RECVDIR-007 | isPathWithin 对比 C:\Users\bob 与 Downloads 子目录、System32、alice、bobby | 无该判断 | 子目录为真，其余为假，bobby 不算在 bob 内 | TestIsPathWithinHandlesWindowsPaths |
 | RG-RECVDIR-008 | 非特权运行时 Set(t.TempDir()) 与原有全部用例 | 通过 | 仍通过，断言不变 | store_test.go、receiver_test.go 原有用例 |
+| RG-RECVDIR-009 | root.Mkdir 后目录名被删除并换成指向接收目录外文件的硬链接，再调用 applyDirectoryOwner | root.Lchown 成功，外部文件属主被改 | 返回错误，外部文件不受影响 | TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory |
 
 RG-RECVDIR-001、002、003、005 先在修复前的代码上以编译失败（缺少 `directoryPolicy` 与 `ErrDirectoryNotAllowed`）复现；RG-RECVDIR-004 在修复前的代码上实跑失败（`An error is expected but got nil`，文件写进外部目录）。Windows 的联接与真实路径校验（`policy_windows.go`）在本机无 Windows 环境，只做了 `GOOS=windows go vet`，需要在 Windows 上实机核验。
 

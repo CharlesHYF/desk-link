@@ -53,3 +53,4 @@
 | FR-046 | P0 | 同批次后续文件遇到子目录被换成外部链接 | unix，批次 2 个文件 | 接收 sub/a.txt；把 sub 换成指向外部目录的符号链接；接收 sub/b.txt | 第二个返回错误，外部目录没有新文件也没有 .desklink-part | 与预计一致 | Pass | TestReceiveFileRejectsSymlinkedSubdirectory |
 | FR-047 | P1 | 接收目录里预先存在的符号链接文件夹按重名处理 | unix，接收目录下 sub 是指向外部目录的链接 | 接收 sub/a.txt | 保存到 `sub (1)/a.txt`，外部目录为空 | 与预计一致 | Pass | TestReceiveFileRenamesPreexistingSymlinkedFolder |
 | FR-048 | P0 | 记录的目录不允许写入时预检与接收失败 | unix，receive-dir.json 写入 /usr，策略 isPrivileged 为 true | PrepareUpload；用旧 transfer_id ReceiveFile | 都满足 `errors.Is(err, remoteapi.ErrReceiveDirectoryNotSet)`，/usr 下没有新文件 | 与预计一致 | Pass | TestReceiveFileRejectsStoredDirectoryNotAllowed |
+| FR-049 | P0 | 刚建的子目录名被换成指向接收目录外文件的硬链接时不修改外部属主 | unix，root.Mkdir("sub") 后删除并建硬链接 | applyDirectoryOwner(root, "sub", owner) | 返回错误，外部文件不受影响 | 与预计一致 | Pass | TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory |

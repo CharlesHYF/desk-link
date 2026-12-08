@@ -172,7 +172,7 @@ ReceiveFile
 
 - ctx 取消、读流出错、校验失败、写盘失败都走清理分支，接收目录里不留 `.desklink-part`，也不留本次新建的空目录；同一批次已成功的文件保留。
 - 写盘失败的错误是 `ENOSPC` 或配额用尽（unix），或 `ERROR_DISK_FULL`（Windows）时映射为 `ErrInsufficientSpace`，同时保留原始错误供 `errors.Is` 判断。
-- unix 上新建的文件（已打开文件的 fchown）与目录（`root.Lchown`）属主改为接收目录属主（服务以 root 运行，文件要归用户所有）；文件系统不支持属主或当前账号无权修改时保持原属主，不视为失败。Windows 不修改属主，新文件沿用接收目录继承的 ACL，安全性由"安全边界"的位置校验保证，不再单靠继承的 ACL。
+- unix 上新建的文件（已打开文件的 fchown）与目录（以 `O_DIRECTORY|O_NOFOLLOW` 打开后 fchown）属主改为接收目录属主（服务以 root 运行，文件要归用户所有）；文件系统不支持属主或当前账号无权修改时保持原属主，不视为失败。Windows 不修改属主，新文件沿用接收目录继承的 ACL，安全性由"安全边界"的位置校验保证，不再单靠继承的 ACL。
 - 阻塞在读取下一个分块时的取消由 Connect 流的 ctx 保证，接收器在每个分块之间检查 ctx。
 
 ### 返回
@@ -199,7 +199,7 @@ ReceiveFile
 1. 特权判定：unix 为 `os.Geteuid() == 0`；Windows 为进程令牌用户是 LocalSystem（读取失败按特权处理）。非特权运行（开发、CI、测试）时写入受操作系统按当前账号限制，跳过属主与位置校验，`os.Root` 写入仍然生效。
 2. unix 校验：特权时对 `os.OpenRoot(接收目录)` 的 `root.Stat(".")` 要求属主 uid 不为 0。`Set` 在创建缺失目录前对最近一个已存在的祖先目录做同样校验，不在 root 属主的目录下替用户新建目录。
 3. Windows 校验：特权时用 `CreateFile(FILE_FLAG_BACKUP_SEMANTICS)` 与 `GetFinalPathNameByHandle` 取得解析联接与符号链接后的真实路径，用 `os.SameFile` 确认它与 `root.Stat(".")` 是同一目录，再要求真实路径位于控制台会话用户的配置目录内（`WTSGetActiveConsoleSessionId`、`WTSQueryUserToken`、`GetUserProfileDirectory`，大小写不敏感，路径包含判断见 `isPathWithin`）。取不到控制台用户时返回 `ErrDirectoryNotAllowed`。这样同时拒绝 `%SystemRoot%`、`%ProgramFiles%`、`%ProgramData%` 与其他用户的配置目录。
-4. 属主修改不用 `root.Chown`（unix 上有竞争）：文件用已打开文件的 `file.Chown`，目录用 `root.Lchown`。
+4. 属主修改不用 `root.Chown`（unix 上有竞争）：文件用已打开文件的 `file.Chown`；目录先经 `root.OpenFile(O_RDONLY|O_DIRECTORY|O_NOFOLLOW)` 打开再 `file.Chown`，不用 `root.Lchown`，因为刚建的目录名可能在 `Mkdir` 与修改属主之间被换成指向外部 root 属主文件的硬链接（`os.Root` 不拦截硬链接），`O_DIRECTORY` 会让这种名称打开失败。
 5. 子目录逐级 `root.Mkdir`，已存在时用 `root.Stat` 确认它在接收目录内解析为目录；批次内文件夹名只解析一次，同批次后续文件会复用该名称，所以目录被换成外部链接后写入会被 `os.Root` 拒绝，不会写出接收目录。
 
 已知限制：本地接口的鉴权方式与安装器的 `local-api.json` 访问控制不在本模块范围；Windows 位置校验依赖控制台会话，没有用户登录控制台时所有目录都不允许，上传返回 `FailedPrecondition`。
