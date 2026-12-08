@@ -67,5 +67,11 @@
 | CN-061 | P1 | 心跳发现会话结束也发出释放事件 | 假被控端心跳返回 PermissionDenied | ConnectDevice | 收到 SessionEstablished 与 SessionReleased | 与预计一致 | Pass | TestWatchSessionsEmitsReleasedWhenHeartbeatEndsSession |
 | CN-062 | P1 | 多个订阅者按顺序收到事件 | 两个订阅者 | ConnectDevice，再 EndConnection | 每个订阅者都按建立、释放的顺序收到 | 与预计一致 | Pass | TestWatchSessionsDeliversToEveryWatcherInOrder |
 | CN-063 | P1 | ctx 取消后关闭通道并摘除订阅 | 已订阅 | 取消 ctx | 通道关闭，订阅者登记被清除 | 与预计一致 | Pass | TestWatchSessionsClosesChannelWhenContextCanceled |
-| CN-064 | P1 | 注入的剪贴板与文件客户端工厂生效 | Options 注入两个工厂 | NewClipboardClient 与 NewFileClient | 返回非空客户端，工厂收到对端地址 | 与预计一致 | Pass | TestNewClipboardAndFileClientsUseInjectedFactories |
+| CN-064 | P1 | 注入的剪贴板与文件客户端工厂生效 | Options 注入两个工厂 | NewClipboardClient 与 NewFileClient 传入带对端地址与指纹的会话 | 返回非空客户端，工厂收到对端地址与指纹 | 与预计一致 | Pass | TestNewClipboardAndFileClientsUseInjectedFactories |
 | CN-065 | P0 | 默认客户端经 Dial 以明文 HTTP/2 访问对端 | 假对端目录，拨号返回已关闭连接 | 经默认客户端调用 PrepareUpload 与 Sync | 两次调用都返回错误，拨号记录为 tcp 100.64.0.2:47980 | 与预计一致 | Pass | TestDefaultStreamClientsDialPeerOverPlainHTTP2 |
+| CN-066 | P0 | 直连会话的剪贴板与文件经指纹固定的 TLS 到达被控端 | 回环 TLS 被控端挂 ClipboardService 与 FileService，会话为非 tailnet 回环地址并带正确指纹 | NewClipboardClient 的 Sync 与 NewFileClient 的 PrepareUpload | 两次调用都到达被控端且请求头带会话令牌，没有经 Peers.Dial 拨号 | 与预计一致 | Pass | TestDirectSessionClipboardAndFileReachPeerOverPinnedTLS |
+| CN-067 | P0 | 指纹为空或不一致时拒绝直连且被控端收不到请求 | 同 CN-066，指纹分别为空与随机错误值 | Sync 与 PrepareUpload | 错误可用 errors.As 解析为 *DirectCertificateError，原因分别为未核对与不一致并带对端实际指纹，被控端请求数为 0 | 与预计一致 | Pass | TestDirectSessionClipboardAndFileRejectEmptyOrMismatchedFingerprint，异常 |
+| CN-068 | P1 | 直连客户端按对端与规范化指纹缓存复用 | 直连客户端池 | 同一对端分别传大写与小写等价指纹，再换指纹、换对端 | 等价指纹复用同一客户端，指纹或对端不同则不复用 | 与预计一致 | Pass | TestDirectClientPoolReusesClientByPeerAndNormalizedFingerprint |
+| CN-069 | P1 | closeIdle 释放直连传输层的空闲连接 | 回环 TLS 被控端，已完成一次 PrepareUpload | closeIdle | 被控端上的连接数由 1 降为 0 | 与预计一致 | Pass | TestDefaultStreamClientsCloseIdleReleasesDirectConnections |
+| CN-070 | P0 | tailnet 地址不论指纹仍经 Peers.Dial 走明文 | 假对端目录，拨号返回已关闭连接 | tailnet 地址加指纹与空指纹分别调用 PrepareUpload 与 Sync | 两次拨号记录均为 tcp 100.64.0.2:47980 | 与预计一致 | Pass | TestDefaultStreamClientsKeepTailnetAddressOnPlainDial |
+| CN-071 | P0 | 活动会话携带已核对指纹，tailnet 会话为空 | 直连回环 TLS 被控端与 tailnet 假被控端 | 带小写指纹直连后 GetActiveSession，再 tailnet ConnectDevice 后 GetActiveSession | 直连会话的 PeerFingerprint 为大写规范化指纹，tailnet 会话为空 | 与预计一致 | Pass | TestGetActiveSessionCarriesVerifiedFingerprintOnlyForDirectSession |

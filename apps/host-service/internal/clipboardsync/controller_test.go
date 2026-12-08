@@ -109,6 +109,9 @@ func (handler *fakeClipboardHandler) getTokens() []string {
 type fakeSessions struct {
 	events chan connection.SessionEvent
 	client desklinkv1connect.ClipboardServiceClient
+
+	mutex        sync.Mutex
+	lastSessions []connection.ActiveSession
 }
 
 func (sessions *fakeSessions) WatchSessions(ctx context.Context) <-chan connection.SessionEvent {
@@ -134,8 +137,20 @@ func (sessions *fakeSessions) WatchSessions(ctx context.Context) <-chan connecti
 	return out
 }
 
-func (sessions *fakeSessions) NewClipboardClient(_ netip.Addr) desklinkv1connect.ClipboardServiceClient {
+func (sessions *fakeSessions) NewClipboardClient(session connection.ActiveSession) desklinkv1connect.ClipboardServiceClient {
+	sessions.mutex.Lock()
+	defer sessions.mutex.Unlock()
+
+	sessions.lastSessions = append(sessions.lastSessions, session)
+
 	return sessions.client
+}
+
+func (sessions *fakeSessions) getLastSessions() []connection.ActiveSession {
+	sessions.mutex.Lock()
+	defer sessions.mutex.Unlock()
+
+	return append([]connection.ActiveSession(nil), sessions.lastSessions...)
 }
 
 // newControllerFixture 启动假被控端并创建控制器，返回处理器、会话源、中枢与控制器。
@@ -189,6 +204,27 @@ func testSession() connection.ActiveSession {
 		SessionID:    testSessionID,
 		SessionToken: testSessionToken,
 	}
+}
+
+func TestControllerPassesWholeSessionToClientFactory(t *testing.T) {
+	handler := newFakeClipboardHandler()
+	sessions, hub, _ := newControllerFixture(t, handler, nil)
+	local := startLocal(t, hub)
+	session := testSession()
+	session.PeerAddress = netip.MustParseAddr("192.168.1.8")
+	session.PeerFingerprint = "AABBCCDD"
+
+	expectState(t, local, false)
+
+	sessions.events <- connection.SessionEvent{Kind: connection.SessionEstablished, Session: session}
+
+	expectState(t, local, true)
+	waitTokenCount(t, handler, 1)
+
+	opened := sessions.getLastSessions()
+
+	require.NotEmpty(t, opened)
+	assert.Equal(t, session, opened[0], "客户端工厂应收到包含地址与指纹的完整会话")
 }
 
 func TestControllerOpensSyncWithTokenAndForwardsBothWays(t *testing.T) {

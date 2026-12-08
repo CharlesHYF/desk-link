@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/netip"
 	"sync"
 	"time"
 
@@ -30,7 +29,7 @@ const (
 // SessionSource 提供会话变化通知与对端剪贴板客户端，由 *connection.Service 实现。
 type SessionSource interface {
 	WatchSessions(ctx context.Context) <-chan connection.SessionEvent
-	NewClipboardClient(peer netip.Addr) desklinkv1connect.ClipboardServiceClient
+	NewClipboardClient(session connection.ActiveSession) desklinkv1connect.ClipboardServiceClient
 }
 
 // ControllerOptions 是控制器的依赖与可调参数。
@@ -248,7 +247,7 @@ func (controller *Controller) serveStream(parentCtx context.Context, session con
 	ctx, cancel := context.WithCancel(parentCtx)
 	defer cancel()
 
-	stream := controller.sessions.NewClipboardClient(session.PeerAddress).Sync(ctx)
+	stream := controller.sessions.NewClipboardClient(session).Sync(ctx)
 	stream.RequestHeader().Set(remoteapi.SessionTokenHeader, session.SessionToken)
 
 	defer func() {
