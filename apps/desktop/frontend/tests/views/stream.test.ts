@@ -21,6 +21,7 @@ const fakeSource = vi.hoisted(() => ({
 	handlers: {} as Record<string, (payload: unknown) => void>,
 	getLocalStatus: vi.fn(),
 	getClipboardState: vi.fn(),
+	setClipboardSyncEnabled: vi.fn(),
 	endConnection: vi.fn(),
 }));
 
@@ -44,6 +45,7 @@ vi.mock("@/services", async () => {
 			getLocalStatus: fakeSource.getLocalStatus,
 			endConnection: fakeSource.endConnection,
 			getClipboardState: fakeSource.getClipboardState,
+			setClipboardSyncEnabled: fakeSource.setClipboardSyncEnabled,
 			onClipboardState: subscribe("clipboardState"),
 			onClipboardSynced: subscribe("clipboardSynced"),
 			onClipboardSkipped: subscribe("clipboardSkipped"),
@@ -132,6 +134,7 @@ beforeEach(async () => {
 		isSessionActive: true,
 		isSupported: true,
 	});
+	fakeSource.setClipboardSyncEnabled.mockReset().mockResolvedValue(undefined);
 	await loadDeskData();
 	prototypeState.qualityHostId = "";
 	prototypeState.qualityMonitorId = STALE_MONITOR_ID;
@@ -399,6 +402,8 @@ describe("串流页断开", () => {
 describe("串流页剪贴板同步", () => {
 	const CLIPBOARD_ICON_SELECTOR = "[data-testid=\"stream-clipboard-icon\"]";
 
+	const CLIPBOARD_SWITCH_SELECTOR = "[data-testid=\"stream-clipboard-switch\"]";
+
 	const CLIPBOARD_FLASH_WAIT_MS = 900;
 
 	const OLD_SIMULATION_WAIT_MS = 15000;
@@ -479,6 +484,109 @@ describe("串流页剪贴板同步", () => {
 
 		expect(deskClipboard.isEnabled).toBe(false);
 		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-off");
+	});
+
+	it("工具栏有剪贴板同步开关，初始跟随同步状态为开启", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+		const clipboardSwitch = page.find(CLIPBOARD_SWITCH_SELECTOR);
+
+		expect(clipboardSwitch.exists()).toBe(true);
+		expect(clipboardSwitch.attributes("role")).toBe("switch");
+		expect(clipboardSwitch.attributes("aria-label")).toBe("剪贴板同步");
+		expect(clipboardSwitch.attributes("aria-checked")).toBe("true");
+		expect(clipboardSwitch.attributes("disabled")).toBeUndefined();
+	});
+
+	it("点击开关调用 setClipboardSyncEnabled，关闭后图标置灰并提示，再次点击重新开启", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		const infoSpy = vi.spyOn(toast, "info");
+		const successSpy = vi.spyOn(toast, "success");
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledTimes(1);
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenLastCalledWith(false);
+		expect(prototypeState.isClipboardSync).toBe(false);
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-off");
+		expect(page.find(CLIPBOARD_SWITCH_SELECTOR).attributes("aria-checked")).toBe("false");
+		expect(infoSpy).toHaveBeenCalledWith("已关闭剪贴板同步");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledTimes(2);
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenLastCalledWith(true);
+		expect(prototypeState.isClipboardSync).toBe(true);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-off");
+		expect(successSpy).toHaveBeenCalledWith("已开启剪贴板同步");
+	});
+
+	it("关闭后图标提示文案为剪贴板同步已关闭", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		const iconTooltip = page.find(CLIPBOARD_ICON_SELECTOR).element.closest(".ch-tooltip");
+
+		expect(iconTooltip?.textContent).toContain("剪贴板同步中");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(iconTooltip?.textContent).toContain("剪贴板同步已关闭");
+	});
+
+	it("设置失败时开关回滚为原值并提示原因", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		fakeSource.setClipboardSyncEnabled.mockRejectedValue(new Error("当前系统不支持剪贴板同步"));
+		const errorSpy = vi.spyOn(toast, "error");
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).toHaveBeenCalledWith(false);
+		expect(prototypeState.isClipboardSync).toBe(true);
+		expect(deskClipboard.isEnabled).toBe(true);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-off");
+		expect(errorSpy).toHaveBeenCalledWith("设置失败：当前系统不支持剪贴板同步");
+	});
+
+	it("系统不支持剪贴板同步时开关禁用", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		fakeSource.handlers.clipboardState({
+			isEnabled: true,
+			isSessionActive: true,
+			isSupported: false,
+		});
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_SWITCH_SELECTOR).attributes("disabled")).toBeDefined();
+
+		await page.find(CLIPBOARD_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setClipboardSyncEnabled).not.toHaveBeenCalled();
 	});
 });
 
