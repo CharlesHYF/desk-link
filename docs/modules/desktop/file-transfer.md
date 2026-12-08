@@ -102,9 +102,9 @@ Start -> 占用批次 -> Scan -> PrepareFileUpload -> 返回 transferID
 | --- | --- | --- |
 | 本地打开或读取失败 | `failed`，读取失败时取消该文件的流，由被控端删除未完成部分 | 继续 |
 | 发送过程中文件大小变化 | `failed`，文案 `文件在发送过程中被修改`，取消该文件的流 | 继续 |
-| `FailedPrecondition`（会话结束或对端未设置接收目录） | `failed` | 标记 `cancelled`，整批 `failed`，文案 `会话已结束或对方未设置接收目录，已中止发送` |
+| `FailedPrecondition`（会话结束或对端未设置接收目录，含被控端令牌失效或会话结束时本机服务转换而来的情况） | `failed` | 标记 `cancelled`，整批 `failed`，文案 `会话已结束或对方未设置接收目录，已中止发送` |
 | `NotFound`（transfer_id 失效） | `failed` | 同上，文案 `传输已失效，已中止发送` |
-| `Unauthenticated`（本机令牌失效） | `failed` | 同上，文案 `本机服务认证失效，已中止发送` |
+| `Unauthenticated`（只来自本机服务令牌失效，被控端的同名错误码已由本机服务转为 `FailedPrecondition`） | `failed` | 同上，文案 `本机服务认证失效，已中止发送` |
 | `ResourceExhausted`（被控端写盘时磁盘空间不足） | `failed` | 同上，文案 `对方磁盘剩余空间不足，已取消发送` |
 | 其他错误 | `failed`，文案 `发送失败: 服务端消息` | 继续 |
 

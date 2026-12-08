@@ -93,7 +93,7 @@ func (service *Service) SyncClipboard(ctx context.Context, stream *connect.BidiS
 	return connect.NewError(connect.CodeInternal, err)
 }
 
-// PrepareFileUpload 带会话令牌调用对端预检，对端错误码原样透传。
+// PrepareFileUpload 带会话令牌调用对端预检，对端会话结束转为 FailedPrecondition，其余错误码原样透传。
 func (service *Service) PrepareFileUpload(ctx context.Context, request *connect.Request[desklinkv1.PrepareFileUploadRequest]) (*connect.Response[desklinkv1.PrepareFileUploadResponse], error) {
 	session, err := service.getSession(request.Msg.GetDeviceId())
 
@@ -111,7 +111,7 @@ func (service *Service) PrepareFileUpload(ctx context.Context, request *connect.
 	response, err := service.sessions.NewFileClient(session.PeerAddress).PrepareUpload(ctx, remoteRequest)
 
 	if err != nil {
-		return nil, passThroughRemoteError(err)
+		return nil, convertRemoteError(err)
 	}
 
 	return connect.NewResponse(&desklinkv1.PrepareFileUploadResponse{TransferId: response.Msg.GetTransferId()}), nil
@@ -154,7 +154,7 @@ func (service *Service) UploadFile(ctx context.Context, stream *connect.ClientSt
 	response, closeErr := upstream.CloseAndReceive()
 
 	if closeErr != nil {
-		return nil, passThroughRemoteError(closeErr)
+		return nil, convertRemoteError(closeErr)
 	}
 
 	return connect.NewResponse(&desklinkv1.UploadFileResponse{SavedPath: response.Msg.GetSavedPath()}), nil
@@ -273,11 +273,15 @@ func forwardUploadChunks(ctx context.Context, stream *connect.ClientStream[deskl
 	return ctx.Err()
 }
 
-// passThroughRemoteError 保留对端返回的错误码，非 connect 错误按 Unavailable 处理。
-func passThroughRemoteError(err error) error {
+// convertRemoteError 把对端的 Unauthenticated 与 PermissionDenied 转为 FailedPrecondition，其余 connect 错误码不变，非 connect 错误按 Unavailable 处理。
+func convertRemoteError(err error) error {
 	var remoteError *connect.Error
 
 	if errors.As(err, &remoteError) {
+		if remoteError.Code() == connect.CodeUnauthenticated || remoteError.Code() == connect.CodePermissionDenied {
+			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("与对端的会话已结束或令牌失效: %w", remoteError))
+		}
+
 		return remoteError
 	}
 

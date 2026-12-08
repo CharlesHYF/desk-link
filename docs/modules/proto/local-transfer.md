@@ -77,9 +77,10 @@
 | 被控端未设置接收目录 | `FailedPrecondition` |
 | `transfer_id` 不存在、已过期或不属于当前会话 | `NotFound` |
 | 本地接口找不到与 `device_id` 的会话 | `FailedPrecondition` |
-| 令牌缺失或错误 | `Unauthenticated`（HTTP 401） |
+| 对端会话结束或会话令牌失效（被控端返回 `Unauthenticated` 或 `PermissionDenied`） | `FailedPrecondition` |
+| 本机令牌缺失或错误 | `Unauthenticated`（HTTP 401），只指本机访问令牌 |
 
-本机服务转发被控端错误时保持原错误码不变。
+本机服务转发被控端错误时保持原错误码不变，唯一例外是被控端的 `Unauthenticated` 与 `PermissionDenied` 转为 `FailedPrecondition`，消息为"与对端的会话已结束或令牌失效"。
 
 ## 限额常量
 放在 `packages/core/transferlimit`：`MaxClipboardTextBytes`、`MaxClipboardPNGBytes`、`MaxFilesPerTransfer`、`FileChunkBytes`、`ClipboardDebounce`、`ClipboardPollInterval`、`ClipboardReadMaxBytes`、`FileReadMaxBytes`；`ValidateClipboardSize` 对超限返回 `ErrClipboardTooLarge`，类型未指定返回 `ErrClipboardTypeUnsupported`。

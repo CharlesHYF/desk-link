@@ -127,8 +127,8 @@ apps/host-service/internal/connection/
 | 方法 | 行为 | 错误码 |
 | --- | --- | --- |
 | `SyncClipboard` | 作为本地端挂到 Hub，阻塞到 ctx 取消或被替换 | 被替换为 `Aborted`，其余内部错误为 `Internal` |
-| `PrepareFileUpload` | 取活动会话，带令牌调用对端 `PrepareUpload`，session_id 取活动会话 | device_id 为空 `InvalidArgument`；没有会话 `FailedPrecondition`，文案"没有与该设备的会话"；对端错误码原样透传 |
-| `UploadFile` | 首条必须是 header（含 device_id 与 file_info），向对端打开 `Upload` 流逐块转发，成功返回对端的 saved_path | 首条不是 header 或缺 device_id、file_info 为 `InvalidArgument`；没有会话 `FailedPrecondition`；对端错误码原样透传 |
+| `PrepareFileUpload` | 取活动会话，带令牌调用对端 `PrepareUpload`，session_id 取活动会话 | device_id 为空 `InvalidArgument`；没有会话 `FailedPrecondition`，文案"没有与该设备的会话"；对端 `Unauthenticated`/`PermissionDenied` 转为 `FailedPrecondition`（会话已结束），其余对端错误码原样透传 |
+| `UploadFile` | 首条必须是 header（含 device_id 与 file_info），向对端打开 `Upload` 流逐块转发，成功返回对端的 saved_path | 首条不是 header 或缺 device_id、file_info 为 `InvalidArgument`；没有会话 `FailedPrecondition`；对端 `Unauthenticated`/`PermissionDenied` 转为 `FailedPrecondition`（会话已结束），其余对端错误码原样透传 |
 | `GetReceiveDirectory` | 读取 `filerecv.DirectoryStore` | 未配置存储 `FailedPrecondition` |
 | `SetReceiveDirectory` | 写入 `filerecv.DirectoryStore` | 路径为空或不是绝对路径 `InvalidArgument`；未配置存储 `FailedPrecondition` |
 
