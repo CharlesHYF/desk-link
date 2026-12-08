@@ -280,7 +280,7 @@
 - `cmd/desk-link` 只在运行后台服务时写日志文件（stderr 加 `GetLogDir()` 下轮转的 `desk-link.log`（原按日文件已作废）），部署子命令不写，避免普通用户执行 `version` 时在系统数据目录创建文件；日志文件无法打开时降级为只写 stderr，并输出原因；同时写两个目标的写入器在任一目标失败时继续写另一个，因为 Windows 服务没有控制台时 stderr 写入会失败。
 **理由**：诊断包是用户会发给他人的文件，宁可多脱敏；统一在写入 zip 的位置脱敏，比逐个字段审查更不容易漏。`Options` 定义在 `daemon.go`，本任务没有改它的权限，所以不新增 `LogDir` 字段，日志目录原先取 `ConnectionStatePath` 所在目录下的 `logs`（该做法已作废，daemon 中重复的日志目录名常量与默认日志目录函数已删除），现改为 `daemon.GetLogDir()`，与 `main.go` 写日志的目录一致。
 **代价**：丢弃不完整行会多丢最多一行日志，换取截断点落在凭据字段名或 IP 中间时不会绕过脱敏；末尾 10 MiB 内没有换行符的文件导出为空内容；Sunshine 没有运行时 `manifest.json` 的 `sunshine_version` 为空串；日志目录没有配置设备记录文件时不含服务日志；脱敏约 80 ms 每 MiB，最坏 16 个 10 MiB 文件约十几秒，导出期间占用一个 CPU 核；脱敏按关键词匹配会多脱敏部分普通字段。
-**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。
+**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。日志文件以 `core/logging` 的轮转日志为准（任务 2 已切换，见第 39 条），本条中按日切分的 logfile 方案作废。
 **放弃的方案**：只在 `tailnet.json` 内逐字段脱敏，日志与记录里的邮箱和 IP 会漏；日志超限时丢弃整个文件，最需要的最新日志会丢；改 `daemon.go` 新增 `LogDir` 字段，超出本任务的文件范围；桌面端与服务各写一份脱敏，两份规则迟早不一致。
 
 ## 36. 桌面端设置、诊断包导出与被控会话订阅实现取舍（T3，2026-12-08）
