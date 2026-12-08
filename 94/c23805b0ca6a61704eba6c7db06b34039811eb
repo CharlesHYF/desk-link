@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "94c23805b0ca6a61704eba6c7db06b34039811eb",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:186de785-0b28-4912-bf58-52f10a80e355",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:clipboard-file:C1-1:220155ff4175",
+   "coder:clipboard-file:P1-1:3e28bfd362a1",
+   "coder:clipboard-file:P1-2:77df8d7e4e6f",
+   "coder:clipboard-file:P2-1:4898ef909cd9",
+   "coder:clipboard-file:R1-1:10ad28ea88d3",
+   "coder:clipboard-file:R2-1:973185b5d617",
+   "coder:clipboard-file:R2-2:621bf88b57d5",
+   "coder:clipboard-file:R3-1:214b45b917b7",
+   "coder:clipboard-file:R4-1:833cfb8401f0",
+   "coder:clipboard-file:R4-2:2d57075f2f27",
+   "coder:clipboard-file:S1-1:db55bf5b3b9c",
+   "coder:clipboard-file:S1-2:09115f39848d",
+   "coder:clipboard-file:T1:63b7bc103052",
+   "coder:clipboard-file:T2:96102ff72586",
+   "coder:clipboard-file:T3:10de2316ffb5",
+   "coder:clipboard-file:T4:2a0dba9eaeb7",
+   "coder:clipboard-file:T5:681cb5957335",
+   "coder:clipboard-file:T6:14712e307a94",
+   "coder:clipboard-file:W1-1:8bf8104961a4"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "fc2a34d0e288f8f4c6f21c607e657743a35f72905efa9943a564070186d087ef",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1026260818/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-5-a1 && bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review5a1-ci.log 2>&1; echo \"EXIT=$?\" >> /tmp/review5a1-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-pr-review-5-a1 && python3 verify_probe/test_probe_pr.py -v 2>&1 | grep -E \"PROBE|ok|FAIL|Error|Ran|OK\" | head -30; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 466,
+   "description": "剪贴板发送端按 lastSyncedHash 去重，与最近一次发送或接收内容相同就不发送；该记录在会话结束或本地流断开时不清除（setSessionActive/releaseStream 都不重置 hasSynced），也不感知对端剪贴板已被文件复制、超限内容等不同步内容改变。用户重新连接后再次复制之前发过的文本，或对端剪贴板变化后再复制同一内容，都会被静默丢弃，违反 PRD 3.8 双向同步。修复：会话状态变化与断流时清除 hasSynced，去重只针对最近写入的对端内容（回环抑制），并补回归测试。",
+   "evidence": "verify_probe/test_probe_pr.py 实跑：会话1复制 X 并发送，activateSession(false)->activateSession(true) 后再复制 X，输出 'PROBE new-session sent=1'（第二次未发送）；同会话重复复制输出 'PROBE same-session-recopy sent=1'。agent.go:466 'if agent.hasSynced && agent.lastSyncedHash == contentHash { return nil, nil }'，agent.go:325-339 setSessionActive 不重置 hasSynced。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/path.go",
+   "line": 42,
+   "description": "接收端对任何含 ':' 的路径段一律返回 InvalidArgument；macOS 上冒号是合法文件名字符（Finder 中的 '/' 在磁盘上存为 ':'），mac 之间发送这类文件会单独失败。建议只在 Windows 接收端拒绝盘符与冒号，或由发送端替换并给出提示。",
+   "evidence": "探测 parseRelativePath(\"Report 1:2.txt\") 输出 'PROBE colon err=relative_path 不能包含盘符或冒号: 上传请求无效'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 433,
+   "description": "读取时优先图片再文本；Windows 上 Excel 复制单元格会同时提供 CF_BITMAP/CF_DIB（可合成 CF_DIB），导致文本被当作 PNG 同步，与 PRD '富文本按纯文本同步' 的预期不一致。建议剪贴板同时有 Unicode 文本时优先发文本。未在 Windows 实机验证。",
+   "evidence": "agent.go:433-441 先 ReadPNG，isImage 为真即返回；access_windows.go:145-168 在 CF_DIBV5/CF_DIB 可用时转换为 PNG；docs/modules/desktop/clipboard.md:123 写明'优先图片再文本'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/access_windows.go",
+   "line": 285,
+   "description": "writeFormat 在 SetClipboardData 失败时未 GlobalFree 已分配的全局内存，导致泄漏。",
+   "evidence": "access_windows.go:270-289：GlobalAlloc 后 SetClipboardData 返回 0 时直接 return errors.New(\"写入剪贴板数据失败\")，没有释放 handle"
+  }
+ ],
+ "created_at": "2026-12-08T16:30:34Z"
+}
