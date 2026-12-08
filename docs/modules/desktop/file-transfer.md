@@ -95,7 +95,7 @@ Start -> 占用批次 -> Scan -> PrepareFileUpload -> 返回 transferID
 | 节流 | `ProgressThrottle` 对每个文件 250 ms 内最多回调一次；状态变化（running、done、failed、cancelled）立即回调并重新计时 |
 | fileId | 批内按顺序编号 `f1`、`f2` 等，同一批内唯一 |
 
-失败或取消的文件其已发送字节计入累计，未发送部分仍计入剩余字节。
+失败或取消的文件其已发送字节计入累计，未发送部分不再计入剩余字节，整批结束时剩余时间为 0。
 
 ## 接收目录
 | 项 | 规则 |

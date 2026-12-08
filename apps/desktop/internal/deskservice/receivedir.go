@@ -54,6 +54,11 @@ func (service *DeskService) PickReceiveDirectory() (string, error) {
 
 	picked, err := service.dialogs.PickDirectory("选择文件接收目录")
 
+	if isDialogCancelled(err) {
+		picked = ""
+		err = nil
+	}
+
 	if err != nil {
 		return "", fmt.Errorf("选择接收目录失败: %w", err)
 	}

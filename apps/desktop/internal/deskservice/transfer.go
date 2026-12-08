@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -17,6 +18,9 @@ import (
 
 // errDeviceIDEmpty 表示发送文件时没有指定对端设备。
 var errDeviceIDEmpty = errors.New("设备 ID 不能为空")
+
+// dialogCancelledMessage 是 Wails 在 Windows 用户取消原生对话框时返回的错误文案，对应不可导入的 cfd.ErrorCancelled。
+const dialogCancelledMessage = "cancelled by user"
 
 // transferClient 按需读取服务客户端，让 Sender 复用重试与服务恢复逻辑。
 type transferClient struct {
@@ -87,6 +91,11 @@ func (client transferClient) UploadFile(ctx context.Context) (transfer.UploadStr
 	return clients.Transfer.UploadFile(ctx), nil
 }
 
+// isDialogCancelled 判断错误是否为用户取消原生对话框，Windows 取消时返回错误而不是空结果。
+func isDialogCancelled(err error) bool {
+	return err != nil && strings.Contains(err.Error(), dialogCancelledMessage)
+}
+
 // PickFilesToSend 弹出系统对话框选择待发送的文件或文件夹，用户取消时返回空切片。
 func (service *DeskService) PickFilesToSend(isDirectory bool) ([]string, error) {
 	if service.dialogs == nil {
@@ -94,6 +103,10 @@ func (service *DeskService) PickFilesToSend(isDirectory bool) ([]string, error) 
 	}
 
 	paths, err := service.dialogs.PickSendPaths(isDirectory)
+
+	if isDialogCancelled(err) {
+		return []string{}, nil
+	}
 
 	if err != nil {
 		return []string{}, fmt.Errorf("选择文件失败: %w", err)

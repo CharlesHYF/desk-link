@@ -7,6 +7,7 @@ package deskservice
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -435,6 +436,18 @@ func TestPickFilesToSendReturnsSelection(t *testing.T) {
 
 func TestPickFilesToSendReturnsEmptySliceWhenCancelled(t *testing.T) {
 	fix := newFixture(t)
+
+	paths, err := fix.service.PickFilesToSend(false)
+
+	require.NoError(t, err)
+	assert.NotNil(t, paths)
+	assert.Empty(t, paths)
+}
+
+func TestPickFilesToSendReturnsEmptySliceWhenWindowsDialogCancelled(t *testing.T) {
+	fix := newFixture(t)
+
+	fix.dialogs.err = fmt.Errorf("取消: %w", errors.New("cancelled by user"))
 
 	paths, err := fix.service.PickFilesToSend(false)
 

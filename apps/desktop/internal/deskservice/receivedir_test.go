@@ -188,6 +188,19 @@ func TestPickReceiveDirectoryKeepsCurrentWhenCancelled(t *testing.T) {
 	assert.Empty(t, fix.transfer.getSavedDirectories())
 }
 
+func TestPickReceiveDirectoryKeepsCurrentWhenWindowsDialogCancelled(t *testing.T) {
+	fix := newFixture(t)
+
+	fix.transfer.receiveDirectory = "/data/incoming"
+	fix.dialogs.err = errors.New("cancelled by user")
+
+	directory, err := fix.service.PickReceiveDirectory()
+
+	require.NoError(t, err)
+	assert.Equal(t, "/data/incoming", directory)
+	assert.Empty(t, fix.transfer.getSavedDirectories())
+}
+
 func TestPickReceiveDirectoryReportsErrors(t *testing.T) {
 	fix := newFixture(t)
 

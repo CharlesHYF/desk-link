@@ -569,7 +569,7 @@ func describeError(err error) string {
 	return err.Error()
 }
 
-// progressReporter 汇总整批已发送字节，计算速度与剩余时间并按节流规则回调进度。
+// progressReporter 汇总整批已发送字节，计算速度与剩余时间并按节流规则回调进度，失败或取消文件未发送的字节不计入剩余。
 type progressReporter struct {
 	sender      *Sender
 	transferID  string
@@ -577,6 +577,7 @@ type progressReporter struct {
 	meter       *SpeedMeter
 	throttle    *ProgressThrottle
 	completed   int64
+	abandoned   int64
 	currentSent int64
 }
 
@@ -593,6 +594,7 @@ func (reporter *progressReporter) report(file FileInfo, sentBytes int64, status 
 
 	if status == StatusFailed || status == StatusCancelled {
 		reporter.completed += sentBytes
+		reporter.abandoned += file.SizeBytes - sentBytes
 		reporter.currentSent = 0
 	}
 
@@ -612,7 +614,7 @@ func (reporter *progressReporter) report(file FileInfo, sentBytes int64, status 
 		SentBytes:        sentBytes,
 		SizeBytes:        file.SizeBytes,
 		BytesPerSecond:   bytesPerSecond,
-		RemainingSeconds: CalculateRemainingSeconds(reporter.totalBytes-totalSent, bytesPerSecond),
+		RemainingSeconds: CalculateRemainingSeconds(reporter.totalBytes-reporter.abandoned-totalSent, bytesPerSecond),
 		Status:           status,
 		Message:          message,
 	})

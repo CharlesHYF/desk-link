@@ -393,6 +393,39 @@ func TestSenderContinuesAfterLocalReadFailure(t *testing.T) {
 	assert.Equal(t, "1 个文件发送失败", finished[0].Message)
 }
 
+func TestSenderExcludesFailedFileBytesFromRemainingSeconds(t *testing.T) {
+	fix := newSenderFixture(t)
+	chunkBytes := transferlimit.FileChunkBytes
+	paths := createFiles(t, []string{"a.bin", "b.bin"}, []int{chunkBytes, chunkBytes})
+
+	fix.client.beforePrepare = func() {
+		require.NoError(t, os.Remove(paths[0]))
+	}
+	fix.onEvent = func(event ProgressEvent) {
+		fix.mutex.Lock()
+		fix.now = fix.now.Add(time.Second)
+		fix.mutex.Unlock()
+	}
+
+	_, err := fix.sender.Start(context.Background(), "node-b", paths)
+
+	require.NoError(t, err)
+	fix.sender.Wait()
+
+	assert.Equal(t, []string{StatusFailed}, fix.getFileStatuses("f1"))
+
+	var doneEvent ProgressEvent
+
+	for _, event := range fix.getProgress() {
+		if event.FileID == "f2" && event.Status == StatusDone {
+			doneEvent = event
+		}
+	}
+
+	assert.Equal(t, int64(chunkBytes), doneEvent.SentBytes)
+	assert.Equal(t, int64(0), doneEvent.RemainingSeconds, "失败文件未发送的字节不计入剩余，整批结束剩余时间为 0")
+}
+
 func TestSenderFailsFileWhenSizeChangesDuringUpload(t *testing.T) {
 	fix := newSenderFixture(t)
 	paths := createFiles(t, []string{"a.txt", "b.txt"}, []int{10, 4})

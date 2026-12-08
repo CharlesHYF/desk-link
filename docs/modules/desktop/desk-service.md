@@ -163,11 +163,11 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 | GetClipboardState | 无 | ClipboardStateResponse{isEnabled, isSessionActive, isSupported} | 剪贴板同步状态，当前系统不支持时三项都为 false |
 | SetClipboardSyncEnabled | isEnabled: bool | 无 | 设置同步开关，只保存在进程内存，默认开启；当前系统不支持时返回错误 |
-| PickFilesToSend | isDirectory: bool | string[] | 弹出系统对话框选择多个文件，isDirectory 为 true 时选择文件夹；用户取消返回空数组 |
+| PickFilesToSend | isDirectory: bool | string[] | 弹出系统对话框选择多个文件，isDirectory 为 true 时选择文件夹；用户取消返回空数组（Windows 取消时 Wails 返回错误文案 `cancelled by user`，同样按取消处理）|
 | SendFiles | deviceId: string, paths: string[] | string（transferId） | 扫描并向对端预检后返回 transferId，上传在后台进行；没有文件、超过 1000 个文件、已有批次进行中时返回错误 |
 | CancelTransfer | transferId: string | 无 | 取消整批，批次已结束或不存在时返回 nil |
 | GetReceiveDirectory | 无 | string | 本机文件接收目录，未设置时为空字符串 |
-| PickReceiveDirectory | 无 | string | 弹出系统对话框选择文件夹并保存，返回新目录；用户取消时不修改并返回当前目录 |
+| PickReceiveDirectory | 无 | string | 弹出系统对话框选择文件夹并保存，返回新目录；用户取消时不修改并返回当前目录（Windows 取消错误同样按取消处理）|
 | HandleFilesDropped | paths: string[] | 无 | 主窗口收到拖放事件时由 `main.go` 调用，有活动连接时发送给该设备，没有时忽略；发送失败推送 `rejected` 的 `desk:transfer-finished`，界面一般不直接调用 |
 
 ### ConnectDevice 业务流程
