@@ -27,7 +27,7 @@ LocalService.ExportDiagnostics
 | 条目 | 内容 |
 | --- | --- |
 | manifest.json | `exported_at`（RFC 3339）、`desklink_version`（`packages/core/version`）、`sunshine_version`（取不到时为空串）、`system_name`、`system_version`、`errors`（字符串列表，无错误时为空列表） |
-| ports.json | `base_port`（tailnet 对外基准端口，即标准基准端口）、`actual_set`（Sunshine 实际端口组，没有运行时为零值）、`is_reused_previous`（实际基准端口不是首选候选端口 41989，表示沿用上次记录或回退到其他候选） |
+| ports.json | `base_port`（tailnet 对外基准端口，即标准基准端口）、`actual_set`（Sunshine 实际端口组，没有运行时为零值）、`is_reused_previous`（最近一次启动 Sunshine 时实际基准端口等于启动前保存的 `LastBase`，取自 `sunshine.Manager.IsReusedLastBase`；首次启动、回退到其他候选或 Sunshine 没有运行时为 false） |
 | tailnet.json | `login_state`、`account`（经 MaskEmail）、`tailnet_name`（经 RedactText）、`tailnet_ips`（经 MaskIP）、`peers`（每个对端的 `name` 与 `link_kind`，不含对端 IP 与直连端点） |
 | connection-records.json | 最近 `MaxRecordCount`（50）条连接记录，最新的在前 |
 | logs/desk-link/ | 服务日志目录中最近 7 天修改过的 `.log` 文件 |
@@ -51,7 +51,7 @@ LocalService.ExportDiagnostics
 ## 上限常量
 | 常量 | 值 | 说明 |
 | --- | --- | --- |
-| MaxLogBytes | 10 MiB | 每个日志文件只取末尾这么多字节，不丢弃半行 |
+| MaxLogBytes | 10 MiB | 每个日志文件只取末尾这么多字节，截断点不在文件开头时丢弃第一个换行符之前的不完整行 |
 | MaxRecordCount | 50 | 连接记录条数 |
 | logfile.RetentionDays | 7 | 日志时间窗，以导出时间为基准，按文件修改时间判断 |
 

@@ -69,6 +69,7 @@ func (builder *archiveBuilder) Finish() ([]byte, error) {
 }
 
 // readFileTail 读取文件末尾最多 maxBytes 字节，文件更短时读取全部。
+// 从偏移大于 0 处截取时丢弃第一个换行符之前的不完整行，避免截断点落在凭据字段名或 IP 中间而绕过脱敏。
 func readFileTail(path string, maxBytes int64) ([]byte, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -96,5 +97,20 @@ func readFileTail(path string, maxBytes int64) ([]byte, error) {
 		return nil, fmt.Errorf("读取文件失败: %w", err)
 	}
 
-	return content, nil
+	if offset == 0 {
+		return content, nil
+	}
+
+	return dropPartialFirstLine(content), nil
+}
+
+// dropPartialFirstLine 丢弃第一个换行符及其之前的内容，没有换行符时整段都是不完整行，返回空内容。
+func dropPartialFirstLine(content []byte) []byte {
+	newlineIndex := bytes.IndexByte(content, '\n')
+
+	if newlineIndex < 0 {
+		return []byte{}
+	}
+
+	return content[newlineIndex+1:]
 }

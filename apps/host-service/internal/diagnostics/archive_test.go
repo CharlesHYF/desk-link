@@ -15,6 +15,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/CharlesHYF/desk-link/packages/core/redact"
 )
 
 // readZipEntries 解压压缩包的全部条目，返回条目名到内容的映射。
@@ -65,14 +67,48 @@ func TestReadFileTailReturnsWholeShortFile(t *testing.T) {
 	assert.Equal(t, "hello", string(content))
 }
 
-func TestReadFileTailKeepsOnlyLastBytes(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "long.log")
-	require.NoError(t, os.WriteFile(path, []byte("0123456789"), 0o600))
+func TestReadFileTailDropsPartialFirstLine(t *testing.T) {
+	testCases := []struct {
+		name     string
+		content  string
+		maxBytes int64
+		expected string
+	}{
+		{name: "截断点在行中间时丢弃该行", content: "0123456789\nabcd\nefgh\n", maxBytes: 9, expected: "efgh\n"},
+		{name: "截断点恰在换行符上时只丢弃换行符", content: "0123456789\nabcd\n", maxBytes: 6, expected: "abcd\n"},
+		{name: "截断后没有换行符时返回空内容", content: "0123456789", maxBytes: 4, expected: ""},
+		{name: "截断点在凭据字段名中间", content: "line one\nconnect code=654321 ok\n", maxBytes: 22, expected: ""},
+	}
 
-	content, err := readFileTail(path, 4)
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "long.log")
+			require.NoError(t, os.WriteFile(path, []byte(testCase.content), 0o600))
 
-	require.NoError(t, err)
-	assert.Equal(t, "6789", string(content))
+			content, err := readFileTail(path, testCase.maxBytes)
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, string(content))
+		})
+	}
+}
+
+func TestReadFileTailCutInsideSecretsNeverLeaksFragments(t *testing.T) {
+	secretLines := "boot ok\nconnect code=654321 from 100.64.1.23 done\nnext line\n"
+
+	for maxBytes := int64(1); maxBytes < int64(len(secretLines)); maxBytes++ {
+		path := filepath.Join(t.TempDir(), "secret.log")
+		require.NoError(t, os.WriteFile(path, []byte(secretLines), 0o600))
+
+		content, err := readFileTail(path, maxBytes)
+		require.NoError(t, err)
+
+		redacted := redact.RedactText(string(content))
+
+		assert.NotContains(t, redacted, "654321", "截断大小 %d", maxBytes)
+		assert.NotContains(t, redacted, "4.1.23", "截断大小 %d", maxBytes)
+		assert.NotContains(t, redacted, "1.23", "截断大小 %d", maxBytes)
+	}
 }
 
 func TestReadFileTailReturnsErrorForMissingFile(t *testing.T) {

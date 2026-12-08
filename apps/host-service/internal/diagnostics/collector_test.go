@@ -193,20 +193,20 @@ func TestExportKeepsDeviceNamesAndLoopbackInLogs(t *testing.T) {
 func TestExportKeepsOnlyLastMaxLogBytes(t *testing.T) {
 	options := newTestOptions(t)
 	path := filepath.Join(options.LogDir, "desk-link-2026-12-07.log")
-	head := strings.Repeat("a", MaxLogBytes/2)
-	middle := strings.Repeat("b", MaxLogBytes)
-	tail := strings.Repeat("c", MaxLogBytes/2)
+	tailLine := strings.Repeat("c", 1023) + "\n"
+	tail := strings.Repeat(tailLine, MaxLogBytes/len(tailLine)-1)
+	head := strings.Repeat("a", MaxLogBytes) + "\n"
 
-	require.NoError(t, os.WriteFile(path, []byte(head+middle+tail), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte(head+tail), 0o600))
 
 	archive, _, err := NewCollector(options).Export(context.Background())
 	require.NoError(t, err)
 
 	content := readZipEntries(t, archive)["logs/desk-link/desk-link-2026-12-07.log"]
 
-	assert.Len(t, content, MaxLogBytes)
-	assert.False(t, strings.Contains(content, "a"))
-	assert.True(t, strings.HasSuffix(content, tail))
+	assert.LessOrEqual(t, len(content), MaxLogBytes)
+	assert.False(t, strings.Contains(content, "a"), "截断点所在的不完整行必须丢弃")
+	assert.Equal(t, tail, content)
 }
 
 func TestExportSkipsLogsOlderThanRetention(t *testing.T) {

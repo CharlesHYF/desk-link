@@ -637,3 +637,54 @@ func TestRunExportDiagnosticsReturnsRedactedArchive(t *testing.T) {
 	assert.Contains(t, entryNames, "tailnet.json")
 	assert.Contains(t, entryNames, "logs/desk-link/desk-link-2026-12-08.log")
 }
+
+// fakeLastBaseInstance 报告最近一次启动是否沿用上次基准端口。
+type fakeLastBaseInstance struct {
+	*fakeSunshineInstance
+
+	isReused bool
+}
+
+func (instance *fakeLastBaseInstance) IsReusedLastBase() bool {
+	return instance.isReused
+}
+
+func TestStreamPortsSourceUsesInstanceLastBaseReport(t *testing.T) {
+	testCases := []struct {
+		name     string
+		isReused bool
+		base     int
+		expected bool
+	}{
+		{name: "沿用上次端口", isReused: true, base: testSunshineBase, expected: true},
+		{name: "回退到其他候选端口", isReused: false, base: testSunshineBase, expected: false},
+		{name: "基准端口恰为首选候选但没有沿用", isReused: false, base: ports.FirstCandidateBase, expected: false},
+		{name: "Sunshine 没有运行", isReused: true, base: 0, expected: false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newStreamFixture(t)
+			stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+			stream.instance = &fakeLastBaseInstance{fakeSunshineInstance: fixture.instance, isReused: testCase.isReused}
+			stream.actualSet = ports.PortSet{Base: testCase.base}
+
+			info, err := (&streamPortsSource{stream: stream}).GetPortsInfo()
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, info.IsReusedPrevious)
+		})
+	}
+}
+
+func TestStreamPortsSourceTreatsInstanceWithoutReportAsNotReused(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.instance = fixture.instance
+	stream.actualSet = fixture.instance.portSet
+
+	info, err := (&streamPortsSource{stream: stream}).GetPortsInfo()
+
+	require.NoError(t, err)
+	assert.False(t, info.IsReusedPrevious)
+}

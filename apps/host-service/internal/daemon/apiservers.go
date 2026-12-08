@@ -247,13 +247,31 @@ var _ diagnostics.PortsSource = (*streamPortsSource)(nil)
 func (source *streamPortsSource) GetPortsInfo() (diagnostics.PortsInfo, error) {
 	source.stream.mutex.Lock()
 	actualSet := source.stream.actualSet
+	instance := source.stream.instance
 	source.stream.mutex.Unlock()
+
+	isReused := false
+	reporter, isReporter := instance.(lastBaseReporter)
+
+	if isReporter {
+		isReused = reporter.IsReusedLastBase()
+	}
 
 	return diagnostics.PortsInfo{
 		BasePort:         ports.StandardBase,
 		ActualSet:        actualSet,
-		IsReusedPrevious: actualSet.Base != 0 && actualSet.Base != ports.FirstCandidateBase,
+		IsReusedPrevious: actualSet.Base != 0 && isReused,
 	}, nil
+}
+
+// lastBaseReporter 是可以报告最近一次启动是否沿用上次基准端口的 Sunshine 实例。
+type lastBaseReporter interface {
+	IsReusedLastBase() bool
+}
+
+// IsReusedLastBase 返回运行中 Sunshine 最近一次启动是否沿用了上次保存的基准端口。
+func (instance *managerInstance) IsReusedLastBase() bool {
+	return instance.manager.IsReusedLastBase()
 }
 
 // buildSessionEndHandler 创建会话结束处理函数：先补全连接记录，配置了 Sunshine 时再关闭串流。
