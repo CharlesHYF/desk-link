@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "55b926e17bd94a6b03e6b22b9bce664a33198773",
+ "base_sha": "2cdc5fa02a7d97e5d98d6a0c30c1864b663673fd",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:78e2e195-c44c-4653-b91b-d0d785e89e4e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:ci-speed:T1:55b926e17bd9",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "840b723bed31fd468cc875e5d8c451a2125f7d0d333655aa334cbcdc11ef7b68",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2005849349/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2cdc5fa02a7d97e5d98d6a0c30c1864b663673fd..55b926e17bd94a6b03e6b22b9bce664a33198773 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ab7d0d679f162cf03bfc0da7a87286932b885cbaea0f66ee5cd582179d3a1edb",
+   "output_tail": " .github/workflows/verify.yml                      |  9 +++--\n docs/modules/core/ciworkflow.md                   |  5 +++\n packages/core/ciworkflow/workflow_trigger_test.go | 46 +++++++++++++++++++++++\n test_cases/core/unit/ciworkflow_test_cases.md     |  2 +\n 4 files changed, 58 insertions(+), 4 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd packages/core && go test ./ciworkflow/ -run 'TestVerifyWorkflowRunsPushOnlyOnMain|TestBuildJobSkipsActionsCacheOnSelfHostedRunner' -v -count=1",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "D=$(mktemp -d /tmp/t1probe.XXXX) && git archive 55b926e | tar -x -C $D && git show 2cdc5fa:.github/workflows/verify.yml > $D/.github/workflows/verify.yml && (cd $D/packages/core && go test ./ciworkflow/ -run 'TestVerifyWorkflowRunsPushOnlyOnMain|TestBuildJobSkipsActionsCacheOnSelfHostedRunner' -count=1)",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5d28c5e887088027461efecc70a646873e95d03a24f827aa0e738e8b0d86dcc3",
+   "output_tail": "test_lint_branch_scope_now_unreachable_on_push (__main__.ProbeVerifyWorkflow.test_lint_branch_scope_now_unreachable_on_push) ... ok\ntest_other_jobs_keep_cache (__main__.ProbeVerifyWorkflow.test_other_jobs_keep_cache) ... ok\ntest_push_trigger_only_main (__main__.ProbeVerifyWorkflow.test_push_trigger_only_main) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.001s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 158,
+   "description": "setup-go/setup-node 的缓存开关按 matrix.os 判断，而不是按实际 runner 判断。来自 fork 的 PR 的 matrix.os 仍是 desklink-win，但会被路由到 GitHub 托管的 windows-latest（第 135 行），这时也关闭了缓存服务；托管机器每次都是新机器，构建会变慢。模块文档写的是只对 Windows 自托管 runner 关闭缓存，与实际行为不一致。这不影响正确性，fork PR 本来也不是主要路径。",
+   "evidence": "verify_probe/test_probe_verify.py::test_fork_pr_hosted_windows_also_loses_cache 通过：build job 中 desklink-win 这一项在 fork PR 时 runner 为 windows-latest，evaluate_go_cache('desklink-win') 为 False"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/verify.yml",
+   "line": 41,
+   "description": "push 只保留 main 之后，lint job 里的注释'功能分支走增量'和第 48-52 行的功能分支增量判断，在 push 事件下已经走不到（只有在非 main 分支上手动运行 workflow_dispatch 时才会进入），注释已经过时，本次改动没有同步修改。",
+   "evidence": "verify_probe/test_probe_verify.py::test_lint_branch_scope_now_unreachable_on_push 通过，lint job 仍含'功能分支走增量'；on.push.branches 只剩 main"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ciworkflow/workflow_trigger_test.go",
+   "line": 44,
+   "description": "TestBuildJobSkipsActionsCacheOnSelfHostedRunner 只在整个 build job 文本里用 strings.Contains 查两条表达式，没有确认表达式分别属于 setup-go 和 setup-node 步骤，也没有确认 macOS 仍然启用缓存。TestVerifyWorkflowRunsPushOnlyOnMain 没有确认 workflow_dispatch 仍然保留。两项断言偏弱，但已经能拦住这次要防的回退（旧配置下两项测试都失败）。",
+   "evidence": "用 git archive 导出 55b926e 到临时目录，把 verify.yml 换回 2cdc5fa 版本后执行 go test，两项测试均为 FAIL；当前提交下两项均为 PASS"
+  }
+ ],
+ "created_at": "2026-12-08T08:17:42Z"
+}
