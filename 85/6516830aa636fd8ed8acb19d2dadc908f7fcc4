@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "856516830aa636fd8ed8acb19d2dadc908f7fcc4",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:33983cfe-2843-4551-960f-611afcba9d3d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T2:856516830aa6",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "bc2bc871ea183f6b59b16d5279314310b2a36ec617b89f659cca0b1cdfdc4387",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-711256034/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/t2-verify-ci.log 2>&1; echo \"exit=$?\" >> /tmp/t2-verify-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test -count=1 ./apps/installer/... ./packages/core/sunshine/... ./apps/host-service/internal/daemon/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ebc265a004c1bee5ac936667ae86b48bd461dfa44fed440cbe0836a94a45eaf1",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3210278608/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -I verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "f5735724c38ed2189548f7d2ce50a54c0d2de9b71d4c2cb3c8b5e823a473ee83",
+   "output_tail": "    self.assertIn(\"/tmp/desklink.conf accepted=false\", output, \"文件名以 desklink 开头不应算作 DeskLink 目录段\")\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '/tmp/desklink.conf accepted=false' not found in '/tmp/desklink.conf accepted=true\\n/etc/desklink-evil.conf accepted=true\\n/tmp/Sunshine/config/sunshine.conf accepted=false\\n' : 文件名以 desklink 开头不应算作 DeskLink 目录段\n\n----------------------------------------------------------------------\nRan 1 test in 0.671s\n\nFAILED (failures=1)"
+  },
+  {
+   "cmd": "mkdir -p /tmp/t2old && git archive 2b213620e1bb7f278db3b00848df23ba1167e53d | tar -x -C /tmp/t2old && for f in apps/installer/internal/layout/layout_test.go apps/installer/internal/payload/payload_test.go apps/installer/internal/setup/upgrade_test.go apps/installer/cmd/desklink-bundle/main_test.go; do git show 856516830aa636fd8ed8acb19d2dadc908f7fcc4:$f > /tmp/t2old/$f; done && echo ok",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/t2old && go test -count=1 ./apps/installer/internal/payload/... ./apps/installer/internal/setup/... ./apps/installer/cmd/desklink-bundle/... 2>&1 | grep -E \"^(---|FAIL|ok)|Error:|expected|actual\" | head -40",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/layout.go",
+   "line": 63,
+   "description": "子任务说明要求配置文件路径里有以 desklink 开头的目录。WithConfigFile 复用的 hasInstanceSegment 却连文件名一起检查，所以 /tmp/desklink.conf、/etc/desklink-evil.conf 这种目录里没有 DeskLink 的路径也能通过。目前唯一的调用方传入的是安装目录下的路径，实际触发不到，但校验比方案宽松。建议校验 filepath.Dir(cleaned)，并在 TestWithConfigFileRejectsInvalidPath 补一条只有文件名以 desklink 开头的用例。",
+   "evidence": "python3 -I verify_probe/test_probe_verify.py 输出：/tmp/desklink.conf accepted=true，/etc/desklink-evil.conf accepted=true，/tmp/Sunshine/config/sunshine.conf accepted=false"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/payload.md",
+   "line": 134,
+   "description": "desklink-bundle 的行为已经改成先找 tools、统一登记到 sunshine/tools/sunshinesvc.exe，但 payload.md 还写着先找根目录、额外登记为 sunshine/sunshinesvc.exe。第 44 行必需文件仍列 sunshine/sunshinesvc.exe，第 131 行仍说参数转交未确认。setup.md:107 的标记文件示例也还是旧路径。这两个文件不在本任务允许修改的范围内，需要另开任务同步。",
+   "evidence": "Grep 'sunshine[/\\\\]sunshinesvc|sunshinesvc\\.exe' docs：payload.md:44、payload.md:131、payload.md:134、setup.md:107 仍是旧描述"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 213,
+   "description": "第 29 条影响段仍写着服务启动参数必须指向 DataDir/sunshine/sunshine.conf，以及 sunshinesvc 是否转交参数仍待实测。第 31 条推翻了这两点，但旧条目没有标注作废，也没有指向第 31 条。",
+   "evidence": "docs/decisions.md:213 原文：服务启动参数必须指向 `DataDir/sunshine/sunshine.conf` ... Windows `sunshinesvc.exe` 是否转交配置路径仍待实测"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/sunshine.md",
+   "line": 45,
+   "description": "返回表里 ConfigFile 的说明仍是\"启动 Sunshine 时作为位置参数传入\"。Windows 服务模式下这个路径不会作为参数传给 Sunshine，只用于 --creds，以及作为 Sunshine 自己读取 conf 的位置，表格说明与新行为不符。",
+   "evidence": "git diff 2b21362..8565168 -- docs/modules/core/sunshine.md：该行只追加了覆盖路径，没有修改用途说明"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 283,
+   "description": "提交粒度：本任务拆成了 3 个提交（113a563、7e7322a、8565168），而规范要求一个任务交付时整理为一个 commit。合并前需要压成一个。",
+   "evidence": "git log --oneline 2b213620..8565168 输出 3 个提交"
+  }
+ ],
+ "created_at": "2026-12-08T07:09:34Z"
+}
