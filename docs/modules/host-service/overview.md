@@ -369,5 +369,15 @@ Execute:
 - running 在 run 启动后立即上报，没有等 tailnet 节点与接口服务就绪，后续再评估是否增加就绪回调。
 - 服务方式运行时进程没有控制台，当前日志写到 stderr 看不到，后续接入文件日志（`C:\ProgramData\DeskLink\logs`）后才能排查服务内部错误。
 
+## 剪贴板与文件传输
+剪贴板转发见 `clipboard-sync.md`，文件接收见 `file-receive.md`，接口见 `docs/modules/proto/local-transfer.md` 与 `remote-api.md`，端到端数据流图见 `docs/diagrams/clipboard-file.drawio`。
+```ascii
++----------------------+                +-------------------+                         +--------------------+
+| 本地接口 127.0.0.1   | 剪贴板、上传   | clipboardsync     | ServeRemote、Receiver   | tailnet 接口 47980 |
+| LocalTransferService |<-------------->| Hub 与 Controller |<----------------------->| ClipboardService   |
+| localtransfer        | 接收目录读写   | filerecv 接收器   | Controller 打开 Sync    | FileService        |
++----------------------+                +-------------------+                         +--------------------+
+```
+
 ## 测试
 单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，以及 `apps/host-service/internal/winservice/winservice_windows_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md` 与 `test_cases/host-service/unit/winservice_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。Windows 服务处理器的测试只在 Windows 上编译。部署子命令的测试在 `apps/host-service/internal/deploy/` 下的 `command_test.go`、`install_test.go`、`pause_test.go`，全部使用临时目录布局、假命令执行器与假 root 判定，用例清单见 `test_cases/host-service/unit/deploy_test_cases.md`。

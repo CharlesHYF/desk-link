@@ -4,11 +4,11 @@
 ```text
 docs/modules/
   README.md
-  desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md)
-  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md)
+  desktop/        apps/desktop 的模块文档(overview.md、setup.md、moonlight.md、update.md、clipboard.md、file-transfer.md)
+  host-service/   apps/host-service 的模块文档(overview.md、appwatch.md、cleanup.md、pairing.md、connection.md、clipboard-sync.md、file-receive.md)
   installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
   core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md；localapi 见 proto/local-api.md)
-  proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md)
+  proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md、local-transfer.md)
 ```
 
 ## 要求
@@ -19,3 +19,9 @@ docs/modules/
 
 ## 索引追加
 - `desktop/desk-service.md`：桌面应用 DeskService，Wails 绑定、本地接口转交、节点状态事件与设备连接流程
+- `desktop/clipboard.md`：桌面端剪贴板同步，Access 平台实现、Agent 的轮询去抖、大小校验、回环抑制与接收写入路径
+- `desktop/file-transfer.md`：桌面端文件发送，扫描、预检、顺序上传、进度事件与取消、错误分支
+- `host-service/clipboard-sync.md`：剪贴板转发中枢 Hub、控制角色 Controller 与本地传输接口 LocalTransferService 的实现
+- `host-service/file-receive.md`：被控端文件接收器，接收目录、预检、`.desklink-part` 写盘与重命名
+- `proto/local-transfer.md`：桌面端调用本机 desk-link 的 LocalTransferService 接口与限额常量
+- 端到端数据流图见 `docs/diagrams/clipboard-file.drawio`（同名 PNG 为导出图）

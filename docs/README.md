@@ -9,6 +9,8 @@ DeskLink 是一款开源免费（GPL-3.0）的远程桌面应用，把 Tailscale
 | [prd.md](prd.md) | 产品定义与 1.0 需求：用户、范围、功能模块、流程、关键数值、验收标准、风险 |
 | [decisions.md](decisions.md) | 不可逆或影响较大的取舍及理由 |
 | [notes.md](notes.md) | 需求确认记录、调查记录（含来源链接）、待实测项 |
+| [modules/README.md](modules/README.md) | 模块文档目录与索引，含剪贴板同步与文件传输的模块文档 |
+| [diagrams/clipboard-file.drawio](diagrams/clipboard-file.drawio) | 剪贴板同步与文件传输的数据流图，导出图为同名 PNG |
 
 原型：交互原型由单独的本地 Vue 原型维护，不在本仓库文档内。
 

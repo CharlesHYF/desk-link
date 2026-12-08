@@ -10,7 +10,7 @@
 ## 简介
 DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一个桌面应用：两台电脑各装一次、登录同一个 Tailscale 账号，就能在设备列表里一键远程控制另一台，不需要配 IP、开端口或输 PIN。没有登录时也可以用 IP 加临时连接码连接局域网内的电脑。
 
-当前状态：1.0 开发中，桌面应用窗口内的账号、设备列表、登录与连接已接入本机服务，连接记录、文件传输等其余界面数据仍为模拟数据，浏览器预览模式全部使用模拟数据。
+当前状态：1.0 开发中，桌面应用窗口内的账号、设备列表、登录与连接已接入本机服务，连接记录等其余界面数据仍为模拟数据，剪贴板同步与文件传输已接入真实数据，浏览器预览模式全部使用模拟数据。
 
 ## 特性
 - 同账号设备自动出现，免 IP、免 PIN 一键连接，直连或中继自动选择
@@ -38,6 +38,10 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 桌面界面经 Wails 绑定 DeskService 调用本机 desk-link 服务，服务状态与连接进度以 `desk:*` 事件推送回界面，数据流如下，可编辑源文件为 [docs/diagrams/desktop-wiring.drawio](docs/diagrams/desktop-wiring.drawio)，方法与事件见 [docs/modules/desktop/desk-service.md](docs/modules/desktop/desk-service.md)：
 
 ![桌面界面接入本机服务的数据流](docs/diagrams/desktop-wiring.png)
+
+剪贴板同步与文件传输从控制端桌面端出发，经控制端 desk-link、tailnet 到被控端 desk-link 与桌面端，可编辑源文件为 [docs/diagrams/clipboard-file.drawio](docs/diagrams/clipboard-file.drawio)，模块文档见 [docs/modules/proto/local-transfer.md](docs/modules/proto/local-transfer.md)：
+
+![剪贴板同步与文件传输的数据流](docs/diagrams/clipboard-file.png)
 
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
