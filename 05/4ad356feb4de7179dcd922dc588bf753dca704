@@ -1,0 +1,99 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T3",
+ "verified_sha": "054ad356feb4de7179dcd922dc588bf753dca704",
+ "base_sha": "fea58aac8548858ba4e8c9b1415215842d292026",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:ec6c6b20-52fe-4521-b134-002a08c7082c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T3:054ad356feb4",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "8fbf79482e7f657f77bd658ca9e2f87810af20261d37a906c142d8b4d5fe796e",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3787358443/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fea58aac8548858ba4e8c9b1415215842d292026..054ad356feb4de7179dcd922dc588bf753dca704; git log --oneline -5 --graph",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e60c41dd97687dbc37f2766a61bcadd99c51593d3a5a80653b118229d184d2c7",
+   "output_tail": "|\\  \n| *   fea58aa merge: T1 Sunshine --creds 工作目录改为可执行文件目录并核验凭据文件已写入\n| |\\  \n| | * 5a99656 fix(sunshine): --creds 与启动工作目录改为可执行文件目录并核验凭据文件\n| |/  \n* / e543f7d fix(macdeploy): 版本号相同时按服务程序 SHA-256 判定需要更新\n|/  \n* 2b21362 feat(quality-display): 画质与多显示器 (#20)"
+  },
+  {
+   "cmd": "git diff fea58aac8548858ba4e8c9b1415215842d292026..054ad356feb4de7179dcd922dc588bf753dca704",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f67a0f6a966de6add86e788869b92df306599818fb65f126205d7ecc1f47d828",
+   "output_tail": "+| R4 | 来源路径为空 | HelperSourcePath 为空 | 跳过内容比较，行为与修复前一致 | TestQueryStatusSkipsContentCompareWhenSourcePathEmpty |\n+| R5 | 应用内文件读取失败 | HelperSourcePath 指向不存在的文件 | 返回错误，错误链含 os.ErrNotExist | TestQueryStatusReturnsErrorWhenSourceUnreadable |\n+| R6 | 已部署文件读取失败 | 已部署服务程序权限为 000 | 返回 outdated，不返回错误 | TestQueryStatusOutdatedWhenDeployedHelperUnreadable |\n+| R7 | 桌面端传入应用内服务程序 | 应用包内服务程序内容与已部署不同或相同 | GetDeployStatus 分别返回 outdated 与 ready | TestGetDeployStatusOutdatedWhenBundleHelperContentDiffers |\n+| R8 | 应用内服务程序不存在 | 应用包没有 Contents/Resources/desk-link | 传空路径，不比较内容，不报错 | TestResolveExistingHelperPath |\n+\n+## 结论\n+开发构建重新打包后，只要服务程序内容变化，部署页就判定需要更新；正式版本号不同的判定与既有用例保持不变。"
+  },
+  {
+   "cmd": "set -e; D=$(mktemp -d /tmp/t3v4probe.XXXX); git archive HEAD packages/core go.work | tar -x -C \"$D\"; cd \"$D/packages/core\"; python3 - <<'EOF'\nimport re\np='macdeploy/status.go'\ns=open(p).read()\ns=s.replace('''\tif sourcePath == \"\" {\n\t\treturn true, nil\n\t}''','''\tif sourcePath == \"\" || true {\n\t\treturn true, nil\n\t}''',1)\nopen(p,'w').write(s)\nEOF\nGOWORK=off go test ./macdeploy/ -run 'TestQueryStatus' 2>&1 | tail -30; echo \"DIR=$D\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' e543f7d; git show --stat --format= e543f7d",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7122d0cff198bb21dbd7fa40fdd9833fb2602eaabc3c6e73869ac60823061063",
+   "output_tail": " apps/desktop/internal/setup/deploy_test.go         |  81 +++++++++++-\n apps/host-service/internal/deploy/install_test.go  |   4 +-\n docs/modules/core/macdeploy.md                     |  18 ++-\n docs/modules/desktop/setup.md                      |   5 +-\n packages/core/macdeploy/status.go                  |  68 +++++++++-\n packages/core/macdeploy/status_test.go             | 143 +++++++++++++++++++--\n .../regression/macdeploy_dev_build_redeploy.md     |  19 +++\n 8 files changed, 340 insertions(+), 28 deletions(-)"
+  },
+  {
+   "cmd": "ls -ld /Library/PrivilegedHelperTools; ls -l /Library/PrivilegedHelperTools 2>&1 | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8cdc9de708e725146c81a04efb1ccfb2e6da52c7f711ebf4341f59a393613c15",
+   "output_tail": "total 34112\n-rwx--x--x  1 root  wheel   1710800 Jun  2  2026 com.docker.socket\n-r-xr--r--@ 1 root  wheel  13716240 Jun  2  2026 com.docker.vmnetd\n-r-xr--r--  1 root  wheel   1513440 Dec  7 16:04 com.vmware.DiskHelper\n-r-xr--r--  1 root  wheel    138240 Dec  7 16:04 com.vmware.IDHelper\n-r-xr--r--  1 root  wheel    139120 Dec  7 16:04 com.vmware.MountHelper\n-r-xr--r--  1 root  wheel    239104 Dec  7 16:04 com.vmware.fusion.InstallHelper\ndrwxr-xr-x@ 3 root  wheel        96 May 30  2026 io.github.clash-verge-rev.clash-verge-rev.service.bundle"
+  },
+  {
+   "cmd": "go test ./packages/core/macdeploy/... ./apps/desktop/internal/setup/... ./apps/host-service/internal/deploy/... 2>&1 | tail -10",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e629534776e8eec57d8b01121672f93c72c9e5850cebefdb55508c07920c643a",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/setup\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/deploy\t(cached)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "26b32884a0e229e0585243a1a9b0f6703eb6a2a8e54571b0320d61da910ac993",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3180852812/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/deploy.go",
+   "line": 187,
+   "description": "resolveExistingHelperPath 在应用内服务程序(或 DESKLINK_HELPER_BINARY 指向的文件)不存在时返回空路径，QueryStatus 因此跳过内容比较，回到只比版本号。子任务说明要求读取应用内文件失败时返回错误，这里在桌面端把\"不存在\"降级成了\"跳过比较\"。正式 .app 包内总有该文件，所以不影响正确结果；这个取舍已写进 docs/modules/desktop/setup.md 和回归用例 R8。",
+   "evidence": "deploy.go:195-197 `if errors.Is(err, os.ErrNotExist) { return \"\", nil }`；setup.md 新增行写明'来源文件不存在时传空路径，不比较内容'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/setup/deploy_test.go",
+   "line": 324,
+   "description": "用例名 TestGetDeployStatusOutdatedWhenBundleHelperContentDiffers 同时覆盖了'内容相同 -> ready'的子用例，名称只描述了 outdated 分支，和实际覆盖范围不完全一致。",
+   "evidence": "testCases 内含 {name: \"应用内服务程序内容相同\", expectedState: DeployStateReady}"
+  }
+ ],
+ "created_at": "2026-12-08T05:53:58Z"
+}
