@@ -145,6 +145,17 @@ Start -> 占用批次 -> Scan -> PrepareFileUpload -> 返回 transferID
 
 下载文件夹解析：优先调用 `clipboard.GetKnownDownloadsDir`，Windows 经 `SHGetKnownFolderPath(FOLDERID_Downloads)` 取已知文件夹，跟随用户迁移后的位置；其余系统或查询失败时降级为主目录下的 `Downloads`（macOS 为 `~/Downloads`）。目录用 `os.MkdirAll(0o755)` 先创建，以便选择器和设置页直接显示该目录。
 
+## 前端显示上限
+传输面板每批最多渲染 `TRANSFER_VISIBLE_FILE_LIMIT`（50）个文件行，避免 1000 个文件全量渲染。文件行不超过 50 个时全部按原顺序显示。
+
+超过 50 个时由 `selectVisibleRows` 按以下优先级挑选，直到凑满 50 个：
+1. 进行中（`running`）的文件。
+2. 失败与取消（`failed`、`cancelled`）的文件，以便显示后台 message。
+3. 排队中（`queued`）的文件，按批内顺序。
+4. 已完成（`done`）的文件补足剩余名额。
+
+挑选完成后按文件在批内的原始顺序渲染，未显示的数量显示为"另有 N 个文件未显示"，N 为批内文件总数减去可见行数。
+
 ## 依赖变更
 无新增第三方依赖；`golang.org/x/sys v0.48.0`（已在 `apps/desktop/go.mod`）新增用于 Windows 剪贴板读写。
 

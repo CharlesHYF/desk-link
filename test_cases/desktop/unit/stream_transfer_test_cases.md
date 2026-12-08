@@ -18,7 +18,7 @@
 | ST-011 | P0 | 进行中文件显示完整信息 | 一个 running 行：2 MB、50%、512 KB/s、剩余 2 秒 | 挂载面板 | 显示名称、2.0 MB、50%、512.0 KB/s、剩余 2 秒、传输中 | 与预计一致 | Pass | `transferPanel.test.ts` 传输列表 |
 | ST-012 | P0 | 进行中批次的取消按钮 | 进行中批次 t-9 | 点击取消 | 按钮文字为 `取消`，调用 cancelTransfer(`t-9`)；已结束批次不显示取消按钮；取消失败提示 `取消失败：<原因>` | 与预计一致 | Pass | 同上 |
 | ST-013 | P0 | rejected 与失败显示后台文案 | rejected 批次含磁盘不足文案；失败文件含 message | 挂载面板 | 批次状态为 `已拒绝`，显示 `对方磁盘剩余空间不足，已取消发送`，无取消按钮；失败文件显示后台 message 与批次文案 | 与预计一致 | Pass | 同上 |
-| ST-014 | P1 | 超过显示上限 | 一批 60 个文件 | 挂载面板 | 只显示前 50 个文件，显示 `另有 10 个文件未显示` | 与预计一致 | Pass | 同上 |
+| ST-014 | P1 | 超过显示上限 | 一批 60 个文件，状态均为排队中 | 挂载面板 | 只显示 50 个文件，显示 `另有 10 个文件未显示`；超过上限时按进行中、失败或取消、排队、已完成的优先级挑选并按批内原始顺序显示，见 `test_cases/desktop/regression/transfer_panel_visible_running_row_test_cases.md` | 与预计一致 | Pass | 同上 |
 | ST-015 | P0 | 中继提示 | streamLinkMode 为 relay 或 direct | 挂载面板 | relay 显示 `当前为中继连接，传输速度可能较慢`，direct 不显示 | 与预计一致 | Pass | `transferPanel.test.ts` 中继提示 |
 | ST-016 | P0 | 设置页同步开关 | 假数据源 | 点击开关；setClipboardSyncEnabled 拒绝；当前系统不支持 | 成功时调用数据源、prototypeState 与 deskClipboard 同为关闭并提示已关闭；失败回滚并提示 `设置失败：<原因>`；不支持时开关禁用并显示说明 | 与预计一致 | Pass | `clipboardSection.test.ts` 同步开关 |
 | ST-017 | P0 | 描述与图片行 | 设置页挂载 | 读取文本 | 描述为 `串流时双向同步复制的文字与 PNG 图片`，没有 `同时同步图片` 与 `20 MB` | 与预计一致 | Pass | 同上 |
