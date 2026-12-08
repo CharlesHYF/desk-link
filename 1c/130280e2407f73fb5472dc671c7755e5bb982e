@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "1c130280e2407f73fb5472dc671c7755e5bb982e",
+ "base_sha": "3257daf2139f7968a5e66db85ba3e346e234d0ef",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:f5e30395-d118-4e5b-8f39-1905221dc7e9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:host-security-settings:R1-1:dcc590da9946",
+   "coder:host-security-settings:R1-2:9c6bb1eb4d93",
+   "coder:host-security-settings:R2-1:d1bb39019a4a",
+   "coder:host-security-settings:R3-1:a19d51b76236",
+   "coder:host-security-settings:S1-1:f3bf48f86dd1",
+   "coder:host-security-settings:S1-2:a52c03e5c83f",
+   "coder:host-security-settings:S1-3:73f852616793",
+   "coder:host-security-settings:S1-4:d442e8b33c2e",
+   "coder:host-security-settings:S2-1:f125c64f5019",
+   "coder:host-security-settings:T1:5d4de9d2eb4a",
+   "coder:host-security-settings:T2:c5a9a306ef34",
+   "coder:host-security-settings:T3:973b57295a16",
+   "coder:host-security-settings:T4:ac9be7a9af83",
+   "coder:host-security-settings:T5:f101426725cb",
+   "coder:host-security-settings:T6:df87e2b2df08"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "7fd6067e9bf74b1d3c92b4ba4b17dc7043fa5f5153220ba8e67364294e968697",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2287857491/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cc07ee1a32e8ea6b5eced8610bc75f426da2b2bfdd6980ba454781b80ddaa769",
+   "output_tail": "test_frontend_permission (verify_probe.test_probe_pr.ProbeTest.test_frontend_permission) ... ok\ntest_records_retention (verify_probe.test_probe_pr.ProbeTest.test_records_retention) ... ok\ntest_redact (verify_probe.test_probe_pr.ProbeTest.test_redact) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 34.251s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/permissionGuide.ts",
+   "line": 143,
+   "description": "打开开关前的权限检测在 refreshPermissionStatus 失败时不会中断，会沿用上一次的 permissionStatus。setupState 的初始值是两项 not-required（store/modules/setup.ts:35-36），如果 macOS 启动时的检测也失败了，打开开关会跳过权限引导，直接调用后台允许被控。",
+   "evidence": "在临时导出副本中跑探测（verify_probe/test_probe_pr.py 的 test_frontend_permission）：getPermissionStatus 抛错且状态为 not-required 时，requestRemoteControlAllowed(true) 输出 'PROBE_CALLED 1 GUIDE_OPEN false'，即调用了后台一次，引导没有打开。建议检测失败时打开引导或提示失败，不要直接允许。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/permissionGuide.ts",
+   "line": 131,
+   "description": "closePermissionGuide 会停止轮询和焦点检测，Shell 也只在启动时调用一次 refreshPermissionStatus（views/Shell/index.vue:298）。用户点了\"暂不授权\"之后再自己去系统设置授权，本机卡片上的\"缺少权限，不能被控制\"标签不会自动消失，要重启应用或再点一次标签才会刷新。在引导内完成授权的主流程不受影响。",
+   "evidence": "grep 结果：src 下调用 refreshPermissionStatus 的只有 permissionGuide.ts:102/150、Onboarding、ReauthDialog 和 Shell 的 runStartupCheck，引导关闭后没有任何轮询或焦点触发的刷新。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 30,
+   "description": "凭据字段的关键词只有 code/password/pin/token/credential/secret，'Authorization: Bearer <令牌>' 这种请求头格式不会被脱敏。目前代码里没有把 Authorization 头写进日志的地方，所以不构成实际泄露，算是防御上的缺口。",
+   "evidence": "探测 TestProbeRedactGapBearer 输出：bearer -> \"Authorization: Bearer s3cr3tT0kenValue\"（原样保留）。PRD 3.14 列出的邮箱、tailnet IP、公网 IP、connectCode、password、Pin、tskey 已在 TestProbeRedactCovered 中逐一验证会被脱敏。"
+  }
+ ],
+ "created_at": "2026-12-08T19:07:49Z"
+}
