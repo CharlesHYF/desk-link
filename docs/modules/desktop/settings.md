@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.14 设置与诊断（通用与被控分组中的桌面端设置）
 
 ## 当前状态
-`apps/desktop/internal/settings` 已实现并注册到 `cmd/desklink/main.go`。本次只负责持久化与校验：`isOpenWindowAtLogin` 与 `isCloseToTray` 的行为由 `internal/presence` 读取 `Store.Get()` 并订阅 `OnChange` 实现，见 `presence.md`，`isPrivacyAutoOn` 的行为由防窥任务实现，`fileReceiveDir` 的使用由文件接收任务实现。
+`apps/desktop/internal/settings` 已实现并注册到 `cmd/desklink/main.go`。本次只负责持久化与校验：`isOpenWindowAtLogin` 与 `isCloseToTray` 的行为由 `internal/presence` 读取 `Store.Get()` 并订阅 `OnChange` 实现，见 `presence.md`，`fileReceiveDir` 的使用由文件接收任务实现。
 
 ## 目录结构
 ```text
@@ -34,7 +34,6 @@ Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/
 | isOpenWindowAtLogin | bool | false | 开机自动启动界面，后台服务始终随系统启动，与此无关 |
 | isCloseToTray | bool | true | 关闭窗口时最小化到托盘或菜单栏 |
 | language | string | `zh-CN` | 界面语言，1.0 只接受 `zh-CN` |
-| isPrivacyAutoOn | bool | false | 被控时自动开启防窥，本次只持久化 |
 | fileReceiveDir | string | 用户主目录下 `Downloads/DeskLink` | 文件接收目录，必须是绝对路径，本次只持久化 |
 
 ## 存储位置
@@ -59,7 +58,7 @@ Go 方法没有 `ctx` 参数，界面调用时同样不传。
 | ChooseFileReceiveDir | 无 | string | 打开系统目录选择框，起始位置为当前文件接收目录（目录存在时），返回所选目录；用户取消返回空串；不保存设置，界面拿到目录后调用 `SaveSettings` |
 
 ### SettingsSaveRequest 与 SettingsResponse
-两者字段相同：`isOpenWindowAtLogin`、`isCloseToTray`、`language`、`isPrivacyAutoOn`、`fileReceiveDir`，类型见上表。请求是全量字段，不支持只传部分字段。
+两者字段相同：`isOpenWindowAtLogin`、`isCloseToTray`、`language`、`fileReceiveDir`，类型见上表。请求是全量字段，不支持只传部分字段。旧版本写入的 `isPrivacyAutoOn` 键已随防窥推迟（decisions.md 31）删除，读取旧文件时按未知字段忽略，不触发 `.corrupt`，下次保存时从文件中消失。
 
 ### 校验
 ```ascii
@@ -107,7 +106,7 @@ SaveSettings
 用例见 `test_cases/desktop/unit/settings_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/settings/`。
 
 ## 前端接入
-前端经 `frontend/src/services/modules/settings.ts` 调用本服务，状态在 `store/modules/settings.ts`：通用设置、被控设置的防窥与文件接收目录、防窥分区读取同一份 `settingsState.settings`；保存失败回滚界面值并提示错误原文，语言只有 `zh-CN`。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。
+前端经 `frontend/src/services/modules/settings.ts` 调用本服务，状态在 `store/modules/settings.ts`：通用设置与被控设置的文件接收目录读取同一份 `settingsState.settings`；保存失败回滚界面值并提示错误原文，语言只有 `zh-CN`。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。
 
 ### 被控开关入口
 打开或关闭"允许本机被远程控制"有三个界面入口：设备页本机卡片、设置页被控设置、首次启动引导页的"允许本机被远程控制？"步骤，都绑定 `store/modules/permissionGuide.ts` 的 `requestRemoteControlAllowed(isAllowed)`，不直接调用 `setRemoteControlAllowed`。macOS 缺屏幕录制或辅助功能权限时不调用后台，开关经 `permissionGuideState.resetNonce` 重新挂载回到关闭并打开权限引导；Windows 或权限齐全时直接开启。引导页在 Shell 的 `bare` 布局下渲染，复用 Shell 挂载的 `PermissionGuideDialog`。
@@ -154,4 +153,4 @@ SaveSettings
 ```
 
 - 桌面端设置只保存在 `desktop-settings.json`，不经过 host-service；被控开关保存在 `remote-control.json`，局域网连接、连接确认与固定密码保存在 `connect-code.json`，均由 host-service 写入。
-- 两类设置在同一个设置页里展示，保存时各走各的通道，互不回滚；`isPrivacyAutoOn` 属于桌面端设置，本模块只持久化。
+- 两类设置在同一个设置页里展示，保存时各走各的通道，互不回滚。

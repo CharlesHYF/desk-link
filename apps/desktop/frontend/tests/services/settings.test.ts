@@ -1,7 +1,7 @@
 /**
  * 设置数据源的单元测试：Wails 调用的服务名与参数、环境选择与浏览器模拟实现
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +23,6 @@ const SAVE_REQUEST: SettingsSaveReqVO = {
 	isOpenWindowAtLogin: true,
 	isCloseToTray: false,
 	language: "zh-CN",
-	isPrivacyAutoOn: true,
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
 };
 

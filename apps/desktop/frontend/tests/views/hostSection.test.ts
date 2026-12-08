@@ -1,7 +1,7 @@
 /**
- * 设置页被控设置区的单元测试：允许被控开关与权限引导、固定密码、确认、防窥、接收目录与局域网连接
+ * 设置页被控设置区的单元测试：允许被控开关与权限引导、固定密码、确认、接收目录与局域网连接
  * 创建日期：2026-12-07
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,7 +54,6 @@ const STORED_SETTINGS: SettingsRespVO = {
 	isOpenWindowAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
-	isPrivacyAutoOn: false,
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
 };
 
@@ -263,32 +262,13 @@ describe("设置页被控其他设置项", () => {
 		expect(fakeSource.saveSettings).not.toHaveBeenCalled();
 	});
 
-	it("被控时自动开启防窥开关保存到设置", async () => {
+	it("被控分区不提供防窥开关，页面不出现防窥字样", async () => {
 		const section = mountSection();
 
 		await flushPromises();
-		await section.find("[data-testid=\"host-privacy-auto-on\"]").trigger("click");
-		await flushPromises();
 
-		expect(fakeSource.saveSettings).toHaveBeenCalledWith({
-			...STORED_SETTINGS,
-			isPrivacyAutoOn: true,
-		});
-	});
-
-	it("防窥保存失败时回滚开关并提示错误原文", async () => {
-		const errorSpy = vi.spyOn(toast, "error");
-
-		fakeSource.saveSettings.mockRejectedValue(new Error("设置文件不可写"));
-
-		const section = mountSection();
-
-		await flushPromises();
-		await section.find("[data-testid=\"host-privacy-auto-on\"]").trigger("click");
-		await flushPromises();
-
-		expect(errorSpy).toHaveBeenCalledWith("设置文件不可写");
-		expect(settingsState.settings.isPrivacyAutoOn).toBe(false);
+		expect(section.find("[data-testid=\"host-privacy-auto-on\"]").exists()).toBe(false);
+		expect(section.text()).not.toContain("防窥");
 	});
 
 	it("局域网连接码开关调用 setLanConnectAllowed", async () => {

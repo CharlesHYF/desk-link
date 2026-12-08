@@ -1,6 +1,6 @@
 // 暴露给桌面界面的设置读取、保存与文件接收目录选择
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package settings
 
@@ -25,7 +25,6 @@ type SettingsResponse struct {
 	IsOpenWindowAtLogin bool   `json:"isOpenWindowAtLogin"`
 	IsCloseToTray       bool   `json:"isCloseToTray"`
 	Language            string `json:"language"`
-	IsPrivacyAutoOn     bool   `json:"isPrivacyAutoOn"`
 	FileReceiveDir      string `json:"fileReceiveDir"`
 }
 
@@ -34,7 +33,6 @@ type SettingsSaveRequest struct {
 	IsOpenWindowAtLogin bool   `json:"isOpenWindowAtLogin"`
 	IsCloseToTray       bool   `json:"isCloseToTray"`
 	Language            string `json:"language"`
-	IsPrivacyAutoOn     bool   `json:"isPrivacyAutoOn"`
 	FileReceiveDir      string `json:"fileReceiveDir"`
 }
 

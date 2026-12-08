@@ -94,7 +94,7 @@
 | FE-091 | P0 | 设置状态读取与保存 | 设置数据源为假实现 | loadSettings；saveSettings 成功、保存中、失败；chooseFileReceiveDir 选择、取消、失败 | 保存合并为全量请求并以返回值为准，保存期间先显示新值；失败回滚界面值并 toast.error 错误原文；选择目录后保存，取消不保存不提示，失败提示原文 | 与预计一致 | Pass | `tests/store/settings.test.ts` |
 | FE-092 | P0 | 权限引导状态 | setup 与 desk 数据源为假实现，假定时器 | requestRemoteControlAllowed 的关闭、已授权、不需要、缺权限；轮询、焦点、暂不授权、只打开引导 | 缺权限不调用后台并打开引导；轮询与焦点检测通过后自动允许并关闭；暂不授权后停止检测；只打开引导时授权后不改开关；检测未返回时不叠加 | 与预计一致 | Pass | `tests/store/permissionGuide.test.ts` |
 | FE-093 | P0 | 通用设置页 | 设置数据源为假实现 | 挂载；切换开机打开窗口；选择退出；选择语言；保存失败 | 读取后反映设置值，没有启动时最小化与 English；本机设备名只读；关闭窗口选项按系统显示菜单栏或托盘；保存为全量请求，失败回滚并提示原文 | 与预计一致 | Pass | `tests/views/generalSection.test.ts` |
-| FE-094 | P0 | 被控设置页其他设置项 | 设置、连接码、连接记录数据源为假实现 | 文件接收目录更改；防窥开关；局域网连接码开关；临时码确认；固定密码设置与清除；检查连接记录卡片 | 更改经目录选择框保存，取消不保存；防窥保存到设置，失败回滚；局域网开关调用 setLanConnectAllowed，失败回滚并提示；固定密码校验强度与一致性后保存，清除按钮只在已设置时出现；连接记录卡片已移出 | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
+| FE-094 | P0 | 被控设置页其他设置项 | 设置、连接码、连接记录数据源为假实现 | 文件接收目录更改；局域网连接码开关；临时码确认；固定密码设置与清除；检查连接记录卡片 | 更改经目录选择框保存，取消不保存；局域网开关调用 setLanConnectAllowed，失败回滚并提示；固定密码校验强度与一致性后保存，清除按钮只在已设置时出现；连接记录卡片已移出 | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
 | FE-095 | P0 | 诊断导出 | deskDataSource.exportDiagnostics 为假实现 | 点导出诊断包：成功、取消、失败、导出中再次点击 | 没有内容勾选项并说明只保存在本机；导出中显示进度且不重复调用；成功显示返回的 filePath；取消不提示；失败提示错误原文并可重试 | 与预计一致 | Pass | `tests/views/diagnosticsSection.test.ts` |
 | FE-096 | P0 | 连接记录页 | 连接记录数据源为假实现 | 挂载；失败与进行中记录；按方向与结果筛选；清空确认与取消；清空失败；空列表与读取失败 | 列依次为时间（精确到秒）、方向、对端、方式、链路、时长、结果、断开原因；失败记录时长为空，进行中显示进行中；筛选以对应参数调用 ListConnectionRecords；确认后才调用清空，失败提示原文；空列表用 DeskStatePane | 与预计一致 | Pass | `tests/views/records.test.ts` |
 | FE-097 | P1 | 连接码页最近连接 | 连接记录数据源返回控制成功的记录 | 挂载连接码页，点击最近连接 | 以 direction=control、result=success 读取，只列出对端为 IP 的记录并按 IP 去重，点击填入 IP 输入框 | 与预计一致 | Pass | `tests/views/records.test.ts` |
@@ -103,3 +103,5 @@
 | FE-100 | P1 | 连接记录与提示条路由 | 真实路由表 | 导航到 /records、/control-banner | /records 为 main 布局、/control-banner 为 banner 布局且不被引导守卫重定向；侧边导航含连接记录项 | 与预计一致 | Pass | `tests/router/index.test.ts` |
 | FE-101 | P0 | 被控会话事件与连接记录状态 | desk 数据源为假实现 | startActiveSessionWatch；loadConnectionRecords；loadRecentConnectionRecords；clearConnectionRecords；saveLanConnectAllowed；exportDiagnostics | 事件写入控制端名称并可取消；按筛选读取，晚返回的旧请求被丢弃，失败保留原列表；清空成功后列表为空，失败保留；局域网开关失败回滚；诊断导出原样返回结果 | 与预计一致 | Pass | `tests/store/desk.test.ts` |
 | FE-102 | P1 | 浏览器模拟的连接记录、局域网开关与诊断导出 | 非 Wails 环境 | 调用 mockConnectionRecordDataSource、mockDeskDataSource.exportDiagnostics | 按方向与结果筛选，清空后为空；局域网开关写入连接码状态；诊断导出返回保存路径；结束被控会话推送无会话事件 | 与预计一致 | Pass | `tests/services/desk.test.ts` |
+| FE-103 | P0 | 被控分区不含防窥开关 | 设置数据源为假实现，防窥推迟到后续版本（2026-12-08 负责人决定，decisions.md 31），界面入口与 `isPrivacyAutoOn` 字段删除 | 挂载被控分区 | 找不到 `host-privacy-auto-on`，文本不含"防窥" | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
+| FE-104 | P0 | （作废）被控时自动开启防窥开关保存与回滚 | 原 FE-094 中的防窥开关两个用例（保存到设置、失败回滚），决策 31 删除入口 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |

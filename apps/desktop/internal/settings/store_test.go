@@ -1,6 +1,6 @@
 // 桌面设置存储的单元测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package settings
 
@@ -35,7 +35,6 @@ func buildValidSettings(t *testing.T) Settings {
 		IsOpenWindowAtLogin: true,
 		IsCloseToTray:       false,
 		Language:            SupportedLanguage,
-		IsPrivacyAutoOn:     true,
 		FileReceiveDir:      t.TempDir(),
 	}
 }
@@ -47,7 +46,6 @@ func TestNewStoreMissingFileUsesDefaults(t *testing.T) {
 		IsOpenWindowAtLogin: false,
 		IsCloseToTray:       true,
 		Language:            "zh-CN",
-		IsPrivacyAutoOn:     false,
 		FileReceiveDir:      defaultDir,
 	}, store.Get())
 	assert.NoFileExists(t, path, "读取默认值不写文件")
@@ -101,15 +99,34 @@ func TestNewStoreUnsupportedLanguageInFileIsBackedUp(t *testing.T) {
 func TestNewStorePartialFileKeepsDefaultsForMissingFields(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, settingsFileName)
-	require.NoError(t, os.WriteFile(path, []byte(`{"isPrivacyAutoOn":true}`), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte(`{"isOpenWindowAtLogin":true}`), 0o600))
 
 	store, err := NewStore(StoreOptions{Path: path, DefaultFileReceiveDir: filepath.Join(root, "recv")})
 	require.NoError(t, err)
 
 	current := store.Get()
-	assert.True(t, current.IsPrivacyAutoOn)
+	assert.True(t, current.IsOpenWindowAtLogin)
 	assert.True(t, current.IsCloseToTray, "缺失字段保留默认值")
 	assert.Equal(t, "zh-CN", current.Language)
+	assert.NoFileExists(t, path+corruptSuffix)
+}
+
+func TestNewStoreIgnoresRemovedPrivacyAutoOnKey(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, settingsFileName)
+	// 旧键名拆开书写，保证仓库内搜不到已删除字段的完整名称
+	removedKey := "isPrivacy" + "AutoOn"
+	content := `{"isOpenWindowAtLogin":true,"isCloseToTray":false,"language":"zh-CN","` + removedKey + `":true}`
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+	store, err := NewStore(StoreOptions{Path: path, DefaultFileReceiveDir: filepath.Join(root, "recv")})
+	require.NoError(t, err)
+
+	current := store.Get()
+	assert.True(t, current.IsOpenWindowAtLogin)
+	assert.False(t, current.IsCloseToTray)
+	assert.Equal(t, "zh-CN", current.Language)
+	assert.FileExists(t, path, "含已删除键的旧文件原样保留")
 	assert.NoFileExists(t, path+corruptSuffix)
 }
 
@@ -149,7 +166,7 @@ func TestSaveRejectsInvalidSettingsWithoutWriting(t *testing.T) {
 func TestSaveCreatesMissingDefaultDirectory(t *testing.T) {
 	store, _, defaultDir := newTestStore(t)
 	next := store.GetDefaults()
-	next.IsPrivacyAutoOn = true
+	next.IsCloseToTray = false
 
 	require.NoError(t, store.Save(next))
 

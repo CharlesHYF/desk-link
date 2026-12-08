@@ -1,7 +1,7 @@
 /**
  * 设置状态的单元测试：读取、保存成功与失败回滚、选择文件接收目录
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,7 +31,6 @@ const STORED_SETTINGS: SettingsRespVO = {
 	isOpenWindowAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
-	isPrivacyAutoOn: false,
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
 };
 
@@ -102,14 +101,14 @@ describe("saveSettings", () => {
 		}));
 
 		const pending = saveSettings({
-			isPrivacyAutoOn: true,
+			isOpenWindowAtLogin: true,
 		});
 
-		expect(settingsState.settings.isPrivacyAutoOn).toBe(true);
+		expect(settingsState.settings.isOpenWindowAtLogin).toBe(true);
 
 		resolveSave({
 			...STORED_SETTINGS,
-			isPrivacyAutoOn: true,
+			isOpenWindowAtLogin: true,
 		});
 		await pending;
 	});

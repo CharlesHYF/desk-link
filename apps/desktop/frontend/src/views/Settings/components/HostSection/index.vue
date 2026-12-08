@@ -1,7 +1,7 @@
 <!--
-被控设置：允许被控、固定密码、临时码确认、被控防窥、文件接收目录与局域网连接
+被控设置：允许被控、固定密码、临时码确认、文件接收目录与局域网连接
 创建日期：2026-12-04
-修改日期：2026-12-08
+修改日期：2026-12-09
 -->
 <template>
 	<div
@@ -70,17 +70,6 @@
 								:model-value="prototypeState.isConfirmRequired"
 								data-testid="confirm-required"
 								@change="changeConfirmRequired"
-							/>
-						</SettingRow>
-
-						<SettingRow
-							title="被控时自动开启防窥"
-							desc="本机显示器熄灭，本地键鼠输入被屏蔽，断开后恢复"
-						>
-							<ChSwitch
-								:model-value="settingsState.settings.isPrivacyAutoOn"
-								data-testid="host-privacy-auto-on"
-								@change="changePrivacyAutoOn"
 							/>
 						</SettingRow>
 
@@ -187,7 +176,6 @@ import {
 	saveConfirmRequired,
 	saveFixedPassword,
 	saveLanConnectAllowed,
-	saveSettings,
 	settingsState,
 } from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
@@ -251,16 +239,6 @@ async function changeConfirmRequired(isRequired: boolean): Promise<void> {
 	} catch (error) {
 		toast.error(readErrorText(error, "保存设置失败"));
 	}
-}
-
-/**
- * 保存被控时是否自动开启防窥
- * @param isEnabled 是否开启
- */
-async function changePrivacyAutoOn(isEnabled: boolean): Promise<void> {
-	await saveSettings({
-		isPrivacyAutoOn: isEnabled,
-	});
 }
 
 /**
