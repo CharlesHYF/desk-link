@@ -1,16 +1,15 @@
 # CI 交付闸门
 # 创建日期：2026-08-10
-# 修改日期：2026-12-07
+# 修改日期：2026-12-08
 name: verify
 
 # 云端交付闸门：汇总 job ci 是默认分支 ruleset 要求的 required check
 # push 默认分支必须在列：PR 合并后在默认分支上再跑一次，发现问题走 revert 流程
+# 任务分支只在对 main 开 PR 后由 pull_request 触发，子任务合并进集成分支时只跑本地 CI
 on:
   push:
     branches:
       - main
-      - "feature/**"
-      - "agents/**"
   pull_request:
     branches:
       - main
