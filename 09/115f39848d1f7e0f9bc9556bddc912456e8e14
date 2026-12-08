@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-2",
+ "verified_sha": "09115f39848d1f7e0f9bc9556bddc912456e8e14",
+ "base_sha": "8fb5e569355dc9269f95dc033d849a9509081462",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:24a8432e-3383-4d1b-a322-28bce6fcc20e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:S1-2:09115f39848d",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "1a0693631611ccb76918777d4ad522e2a2427b3a0264377605b55912d4a01fdb",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-474455991/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 8fb5e569355dc9269f95dc033d849a9509081462..09115f39848d1f7e0f9bc9556bddc912456e8e14",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8c2f9dc2fc5c2f4b4376c9dcfc29435e2382aff39fdcb86fd7f57499c2fad236",
+   "output_tail": " apps/host-service/internal/connection/service.go   |  56 +++--\n .../host-service/internal/localtransfer/service.go |   7 +-\n .../internal/localtransfer/service_test.go         |  34 ++-\n docs/decisions.md                                  |  11 +-\n docs/modules/host-service/clipboard-sync.md        |  13 +-\n docs/modules/proto/remote-api.md                   |   2 +-\n .../host-service/unit/connection_test_cases.md     |   8 +-\n 13 files changed, 519 insertions(+), 100 deletions(-)"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-S1-2-verify-1-09115f39/apps/host-service && go test -count=1 -race -run 'TestProbe' -v ./internal/connection/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-S1-2-verify-1-09115f39/apps/host-service && go test -count=1 -race ./internal/connection/... ./internal/clipboardsync/... ./internal/localtransfer/... ./internal/daemon/...",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/proto/local-transfer.md",
+   "line": 6,
+   "description": "This doc still says the local service calls the controlled side's FileService over tailnet only, and the overview diagram (line 18) still labels the Sync link 'tailnet 47980'. After decision 51, sessions opened with a connection code reach the peer's LAN interface over fingerprint-pinned TLS. The file is on the allowed shared-file list but was not updated. The same tailnet-only wording is in docs/modules/host-service/file-receive.md:6.",
+   "evidence": "grep output: local-transfer.md:6 '本机服务再经 tailnet 调用被控端 `FileService`'; local-transfer.md:18 '| 回环 + 令牌 | clipboardsync.Hub | tailnet 47980 |'. clipboard-sync.md and remote-api.md were updated to say 'tailnet 或局域网'."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/service.go",
+   "line": 470,
+   "description": "startConnection does not receive the fingerprint that ConnectDevice actually used for the handshake (expectedFingerprint). It reads it back from store.getRecord(deviceID).PeerFingerprint instead. This only works because updateRecord writes the in-memory record before the disk write (store.go:71-75), so a failed disk write does not lose it. Passing expectedFingerprint straight into startConnection would remove that hidden dependency on store internals. Behaviour today is correct.",
+   "evidence": "direct.go:117 savePeerFingerprint(deviceID, expectedFingerprint) -> direct.go:139 startConnection(...) -> service.go:472 peerFingerprint = service.store.getRecord(deviceID).PeerFingerprint. Probe TestProbeConnectDirectThenFileClientUsesSessionFingerprint (temporary, deleted after the run) confirmed that both the first connect (fingerprint written with colons in lowercase) and a reconnect without a fingerprint (reusing the stored one) produce a session PeerFingerprint equal to the normalized uppercase value. PASS."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/remote_client_test.go",
+   "line": 341,
+   "description": "Two weaknesses in the tests. (1) TestDefaultStreamClientsCloseIdleReleasesDirectConnections receives newClipboardClient and then throws it away with `_ = newClipboardClient`; the return value should be discarded with `_` in the assignment itself. (2) TestDefaultStreamClientsKeepTailnetAddressOnPlainDial slices peers.getDialRecord()[:2] directly. If there are fewer than 2 dial records the test panics instead of failing with a readable assertion, and records after the first two are never checked.",
+   "evidence": "remote_client_test.go diff: '_ = newClipboardClient'; 'peers.getDialRecord()[:2]'"
+  }
+ ],
+ "created_at": "2026-12-08T13:51:01Z"
+}
