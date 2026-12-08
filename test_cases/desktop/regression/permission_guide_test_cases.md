@@ -25,3 +25,11 @@
 ## 复现测试先失败的记录
 - 实现前运行 `npx vitest run tests/views/permissionGuide.test.ts`：PG-01 失败于 `expected "setRemoteControlAllowed" to not be called at all, but actually been called 1 times`；PG-02 至 PG-05 因没有权限引导弹窗与标签是 `SPAN` 而失败（`expected null not to be null`、`expected 'SPAN' to be 'BUTTON'`）。
 - PG-06 在实现前已通过，作为防回退用例保留。
+
+## R-02 引导页重复挂载权限引导对话框
+- 问题：`/onboarding` 缺权限时打开"允许本机被远程控制"开关，页面出现两层遮罩，Esc 与关闭按钮各触发一次。
+- 根因：`App.vue` 始终渲染 `ShellView`，`/onboarding`（`bare` 布局）在 Shell 的 `RouterView` 内，Shell 已挂载 `PermissionGuideDialog`，引导页又挂了一份。
+- 复现步骤：挂载 `ShellView`，进入 `/onboarding` 的允许被控步骤，屏幕录制与辅助功能都缺失时打开开关。
+- 修复前结果：`document.body.querySelectorAll('[data-testid="permission-guide"]').length` 为 2，断言失败于 `expected 2 to be 1`。
+- 预期结果：长度为 1，引导页只复用 Shell 的对话框。
+- 对应测试：`tests/views/onboarding.test.ts` 的"引导页允许被控开关经权限引导 > 引导页缺少权限打开开关后权限引导对话框在页面中只有 1 个"，OA-01 与 OA-02 同样改为挂载 Shell 后进入 `/onboarding`。

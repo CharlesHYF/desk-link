@@ -110,17 +110,18 @@ SaveSettings
 前端经 `frontend/src/services/modules/settings.ts` 调用本服务，状态在 `store/modules/settings.ts`：通用设置、被控设置的防窥与文件接收目录、防窥分区读取同一份 `settingsState.settings`；保存失败回滚界面值并提示错误原文，语言只有 `zh-CN`。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。
 
 ### 被控开关入口
-打开或关闭"允许本机被远程控制"有三个界面入口：设备页本机卡片、设置页被控设置、首次启动引导页的"允许本机被远程控制？"步骤，都绑定 `store/modules/permissionGuide.ts` 的 `requestRemoteControlAllowed(isAllowed)`，不直接调用 `setRemoteControlAllowed`。macOS 缺屏幕录制或辅助功能权限时不调用后台，开关经 `permissionGuideState.resetNonce` 重新挂载回到关闭并打开权限引导；Windows 或权限齐全时直接开启。引导页是顶层路由 `/onboarding`，不在 Shell 下，所以 `PermissionGuideDialog` 同时挂在 Shell 与引导页，两者不会同时渲染。
+打开或关闭"允许本机被远程控制"有三个界面入口：设备页本机卡片、设置页被控设置、首次启动引导页的"允许本机被远程控制？"步骤，都绑定 `store/modules/permissionGuide.ts` 的 `requestRemoteControlAllowed(isAllowed)`，不直接调用 `setRemoteControlAllowed`。macOS 缺屏幕录制或辅助功能权限时不调用后台，开关经 `permissionGuideState.resetNonce` 重新挂载回到关闭并打开权限引导；Windows 或权限齐全时直接开启。引导页在 Shell 的 `bare` 布局下渲染，复用 Shell 挂载的 `PermissionGuideDialog`。
 
 引导页入口的回归用例在 `tests/views/onboarding.test.ts` 的"引导页允许被控开关经权限引导"：
 
 | 编号 | 场景 | 期望 |
 | --- | --- | --- |
-| OA-01 | 屏幕录制与辅助功能都缺失，打开开关 | 不调用后台，`permissionGuideState.isOpen` 与 `pendingAllow` 为 true，对话框可见，开关保持关闭 |
-| OA-02 | 只缺辅助功能，打开开关 | 同 OA-01 |
+| OA-01 | 挂载 Shell 后进入 `/onboarding`，屏幕录制与辅助功能都缺失，打开开关 | 不调用后台，`permissionGuideState.isOpen` 与 `pendingAllow` 为 true，对话框可见，开关保持关闭 |
+| OA-02 | 挂载 Shell 后进入 `/onboarding`，只缺辅助功能，打开开关 | 同 OA-01 |
 | OA-03 | 权限齐全，打开开关 | 以 `{ isAllowed: true }` 调用后台 1 次，引导不打开 |
 | OA-04 | 无需授权（Windows），打开开关 | 直接调用后台，引导不打开 |
 | OA-05 | 开关已开启，点击关闭 | 以 `{ isAllowed: false }` 直接调用后台，不检测权限 |
+| OA-06 | 挂载 Shell 后进入 `/onboarding`，缺权限打开开关 | `document.body` 中 `data-testid="permission-guide"` 只有 1 个 |
 
 ## 数据流图
 ```text

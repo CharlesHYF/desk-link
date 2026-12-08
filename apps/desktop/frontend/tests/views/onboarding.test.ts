@@ -217,6 +217,45 @@ async function finishLoginStep(): Promise<void> {
 	await flushPromises();
 }
 
+/**
+ * 按 App.vue 的结构挂载 Shell 并进入引导页的允许被控步骤
+ */
+async function mountOnboardingInShell(): Promise<VueWrapper> {
+	setDeployState("ready", "后台服务运行正常");
+
+	const router = createTestRouter();
+
+	lastRouter = router;
+	await router.push({
+		name: "onboarding",
+		query: {
+			step: "deploy",
+		},
+	});
+	await router.isReady();
+
+	const wrapper = mount(ShellView, {
+		attachTo: document.body,
+		global: {
+			plugins: [
+				ChUI,
+				router,
+			],
+			components: {
+				DeskBrandLogo,
+				DeskPermissionList,
+			},
+		},
+	});
+
+	await flushPromises();
+	await clickAction(wrapper, "deploy");
+	await clickAction(wrapper, "next");
+	await finishLoginStep();
+
+	return wrapper;
+}
+
 beforeEach(async () => {
 	await loadDeskData();
 	setDeployState("not-deployed", "后台服务尚未部署");
@@ -964,9 +1003,8 @@ describe("引导页被控设置与完成", () => {
 describe("引导页允许被控开关经权限引导", () => {
 	it("缺少权限时打开开关不调用后台，弹出权限引导且开关保持关闭", async () => {
 		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
-		const wrapper = await mountAtLoginStep();
+		const wrapper = await mountOnboardingInShell();
 
-		await finishLoginStep();
 		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
 		await flushPromises();
 
@@ -985,15 +1023,26 @@ describe("引导页允许被控开关经权限引导", () => {
 		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "missing"));
 
 		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
-		const wrapper = await mountAtLoginStep();
+		const wrapper = await mountOnboardingInShell();
 
-		await finishLoginStep();
 		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
 		await flushPromises();
 
 		expect(backendSpy).not.toHaveBeenCalled();
 		expect(permissionGuideState.isOpen).toBe(true);
 		expect(document.body.querySelector(GUIDE_SELECTOR)).not.toBeNull();
+
+		wrapper.unmount();
+	});
+
+	it("引导页缺少权限打开开关后权限引导对话框在页面中只有 1 个", async () => {
+		const wrapper = await mountOnboardingInShell();
+
+		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(permissionGuideState.isOpen).toBe(true);
+		expect(document.body.querySelectorAll(GUIDE_SELECTOR).length).toBe(1);
 
 		wrapper.unmount();
 	});
