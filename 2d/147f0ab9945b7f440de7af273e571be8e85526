@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P3-1",
+ "verified_sha": "2d147f0ab9945b7f440de7af273e571be8e85526",
+ "base_sha": "94c23805b0ca6a61704eba6c7db06b34039811eb",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:a8d3f8cc-2430-436f-816d-76ba439c0463",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:P3-1:2d147f0ab994",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "8e06dc6108ffc86c9a50724f1a7df14def564f533bdd48ce36d77b9fa3dfefc8",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-588996838/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 94c23805b0ca6a61704eba6c7db06b34039811eb..2d147f0ab9945b7f440de7af273e571be8e85526 --stat; git diff 94c23805b0ca6a61704eba6c7db06b34039811eb..2d147f0ab9945b7f440de7af273e571be8e85526 -- apps/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "6a489a39adfee3c137f30e7fb15545d3499ac8b1c8da4143e5e7f8b219686a27",
+   "output_tail": "+\tfix.activateSession(true)\n+\tfix.access.copyText(\"Y\")\n+\tfix.settle()\n+\n+\tassert.Len(t, reconnected.getSent(), 1, \"本地流断开后清除回环记录\")\n }\n \n func TestPollAllowsSendingAfterRemoteContentReplacesSentContent(t *testing.T) {"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "set -e; D=$(mktemp -d /tmp/p31probe.XXXX); git archive HEAD | tar -x -C $D; cd $D\n# 探测1：新测试放到修复前实现上\ngit -C /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-P3-1-verify-1-2d147f0a show 94c2380:apps/desktop/internal/clipboard/agent.go > apps/desktop/internal/clipboard/agent.go\ncd apps/desktop && go test ./internal/clipboard/ -run 'TestPoll|TestSend|TestDisabled' -count=1 2>&1 | grep -E \"^(--- FAIL|ok|FAIL)\" ; echo \"D=$D\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-P3-1-verify-1-2d147f0a/apps/desktop && go test -race ./internal/clipboard/... -count=1 2>&1 | tail -3",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git log -1 --format='%an <%ae>%n%B' 2d147f0",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c230e6d3800184514efb4adc8e89ee6a571bde7d9acb8d8ce3d2d0a436490992",
+   "output_tail": "本端已发送的内容再次复制被丢弃；setSessionActive、releaseStream、SetEnabled 都不清除，会话重连后再复制同一内容同样被丢弃。\n\n修复：记录改名为 hasRemoteWritten/remoteWrittenHash，只在 writeRemoteContent 成功写入时设置；\nbuildRequestLocked 不再在发送时记录，读取到相同内容时跳过一次并清除，读取到不同内容时也清除；\n会话状态变化、本地流断开、开关变化时清除；删除发送失败分支的清除逻辑。\n同步更新模块文档流程图与规则表、CB-007 用例，新增回归用例文档。\nTestPollDoesNotResendLastSentContent 断言的是被修复的错误行为，改为 TestPollResendsRecopiedContent。\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/clipboard/agent.go",
+   "line": 463,
+   "description": "回环记录只会在 buildRequestLocked 里大小校验通过后清除。本地读取到超限内容（buildRequestLocked 在第 463 行附近、清除之前就返回 skipped），或读取到空内容和非文本非图片内容（例如复制文件，readCurrentLocked 在调用 buildRequestLocked 之前就返回 nil,nil）时，都不清除对端写入的哈希。这时对端内容已经不在剪贴板里，但记录还在，用户之后再复制同一内容 Y 会被当作回环丢弃一次。这与子任务第 2 条和模块文档规则表新写的'读取到不同内容时也清除'不一致，属于本次要修的同一类问题（合法复制被静默丢弃）。建议在 poll 读取前，或在 readCurrentLocked 的每个返回路径上，只要计数变化并完成一次读取就清除记录；读取命中回环哈希的情况除外，命中时跳过并清除。同时补充对应测试。",
+   "evidence": "在临时副本 /tmp/p31probe.0MS9 中运行探测测试 TestProbeOversizeReadKeepsLoopbackRecord（receiveRemote(Y) -> 复制 1MiB+1 文本 -> 复制 Y，期望发送 1 次）和 TestProbeNonTextReadKeepsLoopbackRecord（receiveRemote(Y) -> 复制空内容 -> 复制 Y，期望发送 1 次），两者在修复后的代码上都 FAIL：--- FAIL: TestProbeOversizeReadKeepsLoopbackRecord；--- FAIL: TestProbeNonTextReadKeepsLoopbackRecord。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent_test.go",
+   "line": 630,
+   "description": "TestPollClearsRemoteLoopbackWhenStreamReleased（回归文档 RC-06）没有单独验证 releaseStream 清除回环记录。releaseStream 内部会调用 setSessionActive(false)，重连后又必须经过 setSessionActive(true)，状态变化本身就会清除记录。所以删掉 releaseStream 里的清除后，所有测试仍然通过，这条清除实际上是冗余的、无法观测的。回归文档把 RC-06 写成验证'本地流断开后清除回环记录'，与它实际的验证能力不符。",
+   "evidence": "变异探测：删除 releaseStream 中的 agent.hasRemoteWritten = false 后，go test ./internal/clipboard/ 输出 ok（变异未被发现）；删除 setSessionActive、SetEnabled 或未命中分支的清除时，分别被 TestPollSendsRemoteWrittenContentAfterSessionRestart、TestPollSendsRemoteWrittenContentAfterSwitchToggle、TestPollClearsRemoteLoopbackWhenDifferentContentRead 发现。另写了探测测试 TestProbeReleaseStreamClearsWhenSessionAlreadyInactive，它在变异版本上也通过。"
+  }
+ ],
+ "created_at": "2026-12-08T16:51:47Z"
+}
