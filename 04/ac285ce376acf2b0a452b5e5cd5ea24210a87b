@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "04ac285ce376acf2b0a452b5e5cd5ea24210a87b",
+ "base_sha": "2b213620e1bb7f278db3b00848df23ba1167e53d",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:0c13b47b-0038-41be-a197-c0782e91211d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:uninstaller-launch-mode:T1:04ac285ce376",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "38b9177457db5c18d7b3f09a2b5f5d702a495a0753acd42119d2f465f462daa9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-271777134/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2b213620e1bb7f278db3b00848df23ba1167e53d..04ac285ce376acf2b0a452b5e5cd5ea24210a87b --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f0efcd84b09d4c8cbd5fb3647de8ebe78a7a7389fabf9765892ec5399f0d6d0d",
+   "output_tail": " apps/installer/cmd/desklink-setup/main.go          | 14 +++++----\n apps/installer/cmd/desklink-setup/main_test.go     | 34 ++++++++++++++++++++--\n apps/installer/internal/layout/layout.go           |  7 ++++-\n apps/installer/internal/layout/layout_test.go      | 22 +++++++++++++-\n .../uninstaller_double_click_regression.md         | 23 +++++++++++++++\n 5 files changed, 90 insertions(+), 10 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 2,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/scripts/syncFrontendDeps.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "sed -n 1,90p docs/modules/installer/overview.md",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/modules/installer/overview.md",
+   "line": 31,
+   "description": "模块文档的入参表没有随修复更新，现在和实现对不上。第 31 行仍写着 `| 无 | 安装 |`，第 35 行只说 `--silent` 与卸载参数同时出现会报错。修复后，文件名为 uninstall.exe（不区分大小写）的进程在没有参数时进入卸载模式，带 `--silent` 时报参数错误。AGENTS.md 第 8 节对 Bug 修复的要求是'文档与实现不符时回改'，本次提交没有修改任何 docs/ 文件。",
+   "evidence": "运行 `sed -n 1,90p docs/modules/installer/overview.md`，第 31 行为 `| 无 | 安装 | 加载 /#/installer |`。`git diff --stat` 显示没有改动 docs/ 文件。"
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/frontend/tests/scripts/syncFrontendDeps.test.ts",
+   "line": 128,
+   "description": "验收点 `make ci-local` 失败：ci-serial.sh 退出码为 2，前端测试 'node_modules 存在但没有摘要文件时重新安装' 在 5000ms 处超时。这次提交没有改前端；单独重跑该文件时 7 个用例全部通过，所以大概率是机器负载高导致的偶发失败。但本轮 ci-local 确实没有全绿，必须重跑到通过。",
+   "evidence": "/tmp/ci-serial-T1.log：`FAIL tests/scripts/syncFrontendDeps.test.ts > ... Error: Test timed out in 5000ms.`、`Tests 1 failed | 566 passed (567)`、`make: *** [ci-local] Error 1`。单独重跑：`Tests 7 passed (7)`。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/installer/layout.md",
+   "line": 111,
+   "description": "layout.md 的接口表没有登记新的导出函数 `IsUninstallerExe`，也没写它的匹配规则（只看文件名，不区分大小写）。",
+   "evidence": "在 docs/modules/installer/*.md 中 grep `IsUninstaller`，没有匹配。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/installer/unit/app_test_cases.md",
+   "line": 8,
+   "description": "单元用例文档 APP-001/APP-002/APP-050 没有补充 isUninstallerExe 的场景。新回归文档的格式跟同目录其他回归文档不一致，缺少'修复前测试失败'的复现说明。",
+   "evidence": "对比 install_dir_not_empty_regression.md 和 uninstaller_double_click_regression.md 的表头。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 118,
+   "description": "卸载程序带 --silent 时，报错写的是'不能与卸载参数一起使用'，但这时命令行里没有卸载参数。另外第 181 行和第 193 行各调用了一次 os.Executable，第一次的错误被忽略。",
+   "evidence": "阅读代码 main.go:117-118、181、193。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout_test.go",
+   "line": 274,
+   "description": "测试没有覆盖 uninstall.exe.bak、myuninstall.exe 这类相似名称，也没有覆盖 isUninstallerExe=true 时单独的 --from-temp 和未知参数。临时探测测试确认这些场景的实现都正确。",
+   "evidence": "临时文件 probe_verify_test.go 中的 TestProbeUninstallerEdgeCases 通过，该文件跑完已删除。"
+  }
+ ],
+ "created_at": "2026-12-08T04:27:08Z"
+}
