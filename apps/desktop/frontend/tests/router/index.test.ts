@@ -1,10 +1,11 @@
 /**
- * 路由引导守卫的单元测试：未完成引导且未登录时从根路径与设备列表重定向到引导页
+ * 路由表与引导守卫的单元测试：连接记录与提示条路由、未完成引导且未登录时从根路径与设备列表重定向到引导页
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-08
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAIN_NAV_GROUPS } from "@/constants";
 import { router } from "@/router";
 import { deskStatus } from "@/store";
 
@@ -38,6 +39,18 @@ vi.mock("@/views/Uninstaller/index.vue", () => ({
 }));
 
 vi.mock("@/views/ConnectCode/index.vue", () => ({
+	default: {
+		template: "<div></div>",
+	},
+}));
+
+vi.mock("@/views/Records/index.vue", () => ({
+	default: {
+		template: "<div></div>",
+	},
+}));
+
+vi.mock("@/views/ControlBanner/index.vue", () => ({
 	default: {
 		template: "<div></div>",
 	},
@@ -99,5 +112,33 @@ describe("路由引导守卫", () => {
 
 		expect(await navigateTo("/devices")).toBe("/devices");
 		getItemSpy.mockRestore();
+	});
+});
+
+describe("连接记录与提示条路由", () => {
+	it("/records 使用主界面布局且不受引导守卫影响", async () => {
+		expect(await navigateTo("/records")).toBe("/records");
+		expect(router.currentRoute.value.name).toBe("records");
+		expect(router.currentRoute.value.meta.layout).toBe("main");
+		expect(router.currentRoute.value.meta.title).toBe("连接记录");
+	});
+
+	it("/control-banner 使用提示条布局且不受引导守卫影响", async () => {
+		expect(await navigateTo("/control-banner")).toBe("/control-banner");
+		expect(router.currentRoute.value.name).toBe("control-banner");
+		expect(router.currentRoute.value.meta.layout).toBe("banner");
+	});
+
+	it("侧边导航包含连接记录项，且路由名与导航值一致", () => {
+		const navValues: string[] = [];
+
+		for (const group of MAIN_NAV_GROUPS) {
+			for (const item of group.children) {
+				navValues.push(item.value);
+			}
+		}
+
+		expect(navValues).toContain("records");
+		expect(router.hasRoute("records")).toBe(true);
 	});
 });

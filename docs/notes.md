@@ -225,3 +225,9 @@
 - 未验证：关闭被控开关后 `sunshine.Manager.Stop` 再 `Start` 在 macOS LaunchDaemon 与 Windows 服务模式下的耗时与端口组是否变化，本次只用假实例验证了调用顺序、会话 1 秒内结束与转发重建。确认方法：真机开启被控后会话中关闭开关，记录会话结束与 Sunshine 进程消失的时间，再开启后核对转发端口与实际端口组一致。
 - 未验证：被控端 `RequestSession` 记录的链路类型依赖 `tailnet.LinkMonitor` 的 5 秒快照，快照里没有对端时链路为 UNSPECIFIED，界面应显示为空而不是直连。确认方法：真机同账号连接后读取 `ListConnectionRecords` 的 `link` 与 `region_name`。
 - 未确认：服务异常退出后残留的进行中记录按 NETWORK_LOST 结束且时长为 0，PRD 没有规定这种记录的展示，界面可显示"时长未知"。
+
+## 待实测项：权限引导、提示条与连接记录页（T5 host-security-settings，2026-12-08）
+- 未验证：权限引导在真机 macOS 上的完整流程。单元测试用假检测结果模拟"两项变为已授权"，没有走真实的系统设置授权与窗口焦点回切。确认方法：真机缺权限时打开本机卡片开关，按提示在系统设置勾选两项后回到 DeskLink，观察引导自动关闭且开关变为开启。
+- 未验证：`/control-banner` 页面 `--wails-draggable: drag` 在 Wails 无边框窗口内是否整条可拖动、断开按钮是否不触发拖动。单元测试只核对样式声明。确认方法：Go 侧创建提示窗口后真机拖动整条与点击断开。
+- 未验证：连接记录页与 `ListConnectionRecords` 的真实联调。单元测试用假 `fetch` 核对请求体与枚举转换。确认方法：真机产生一次成功与一次密码错误的连接后打开 `/records`，核对时间、链路与时长。
+- 未确认：protojson 在 Connect JSON 下省略默认值，`isLanConnectAllowed` 为 false 时字段缺失，前端按缺省 false 解析；若 host-service 配置了输出默认值则两种写法都能解析。确认方法：抓取 `GetConnectCodeInfo` 响应体。

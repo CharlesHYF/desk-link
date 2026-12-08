@@ -1,7 +1,7 @@
 /**
  * 原型路由表，按窗口布局区分主界面、全屏页和安装器
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-08
  */
 import { createRouter, createWebHashHistory } from "vue-router";
 
@@ -11,7 +11,7 @@ import type { RouteRecordRaw } from "vue-router";
 
 declare module "vue-router" {
 	interface RouteMeta {
-		layout: "main" | "bare" | "installer";
+		layout: "main" | "bare" | "installer" | "banner";
 		title: string;
 	}
 }
@@ -57,6 +57,16 @@ const ROUTES: RouteRecordRaw[] = [
 	},
 
 	{
+		path: "/records",
+		name: "records",
+		component: () => import("@/views/Records/index.vue"),
+		meta: {
+			layout: "main",
+			title: "连接记录",
+		},
+	},
+
+	{
 		path: "/stream/:deviceId",
 		name: "stream",
 		component: () => import("@/views/Stream/index.vue"),
@@ -73,6 +83,16 @@ const ROUTES: RouteRecordRaw[] = [
 		meta: {
 			layout: "main",
 			title: "设置",
+		},
+	},
+
+	{
+		path: "/control-banner",
+		name: "control-banner",
+		component: () => import("@/views/ControlBanner/index.vue"),
+		meta: {
+			layout: "banner",
+			title: "被控提示",
 		},
 	},
 

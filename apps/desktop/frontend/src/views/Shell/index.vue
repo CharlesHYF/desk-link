@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -17,6 +17,7 @@
 				:class="`shell__window--${windowKind}`"
 			>
 				<div
+					v-if="windowKind !== 'banner'"
 					class="desk-expand shell__banner-wrap"
 					:class="{
 						'is-open': isBannerVisible,
@@ -54,7 +55,7 @@
 					class="shell__stage"
 				>
 					<ChButton
-						v-if="windowKind !== 'installer' && hasNewVersion"
+						v-if="windowKind !== 'installer' && windowKind !== 'banner' && hasNewVersion"
 						class="shell__update"
 						size="sm"
 						data-action="open-update-badge"
@@ -184,13 +185,19 @@
 			</section>
 		</Transition>
 
-		<UpdateDialog />
+		<template
+			v-if="windowKind !== 'banner'"
+		>
+			<UpdateDialog />
 
-		<ServiceUpdateDialog />
+			<ServiceUpdateDialog />
 
-		<ReauthDialog />
+			<ReauthDialog />
 
-		<ConnectRequestDialog />
+			<ConnectRequestDialog />
+
+			<PermissionGuideDialog />
+		</template>
 	</div>
 </template>
 
@@ -216,6 +223,7 @@ import {
 	updateState,
 } from "@/store";
 import ConnectRequestDialog from "@/views/Shell/components/ConnectRequestDialog/index.vue";
+import PermissionGuideDialog from "@/views/Shell/components/PermissionGuideDialog/index.vue";
 import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
 import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
 import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
@@ -235,6 +243,10 @@ const activeNav = computed(() => String(route.name ?? ""));
 const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用连接码"));
 
 onMounted(() => {
+	if (windowKind.value === "banner") {
+		return;
+	}
+
 	stopWatchRequests = startWatchConnectRequests();
 });
 
@@ -246,7 +258,7 @@ const isBannerVisible = computed(() => prototypeState.isBeingControlled && windo
 
 const isDisconnecting = ref(false);
 
-const stopUpdateWatch = startUpdateWatch();
+const stopUpdateWatch = windowKind.value === "banner" ? () => undefined : startUpdateWatch();
 
 watch(windowKind, (kind) => {
 	if (kind === "installer") {
@@ -265,7 +277,7 @@ onUnmounted(() => {
 });
 
 onMounted(() => {
-	if (windowKind.value === "installer") {
+	if (windowKind.value === "installer" || windowKind.value === "banner") {
 		return;
 	}
 

@@ -1,7 +1,7 @@
 <!--
 连接码连接：输入对方 IP 与临时连接码或固定密码后发起连接
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-08
 -->
 <template>
 	<div
@@ -213,11 +213,11 @@
 				>
 					<ChCard
 						v-for="record in recentRecords"
-						:key="record.id"
+						:key="record.recordId"
 						class="code-page__item"
 						:reveal="false"
 						hoverable
-						@click="fillRecord(record.peerIp)"
+						@click="fillRecord(record.peerName)"
 					>
 						<div
 							class="code-page__item-row"
@@ -229,15 +229,9 @@
 							</span>
 
 							<span
-								class="desk-mono desk-faint"
-							>
-								{{ record.peerIp }}
-							</span>
-
-							<span
 								class="desk-faint"
 							>
-								{{ record.startedAt }}
+								{{ formatRecordTime(record.startedAt) }}
 							</span>
 						</div>
 					</ChCard>
@@ -248,15 +242,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { CONNECT_CODE_LENGTH } from "@/constants";
-import { connectByCode, deskData, deskStatus, prototypeState } from "@/store";
+import { connectByCode, deskStatus, loadRecentConnectionRecords, prototypeState, recordsState } from "@/store";
+import { padNumber } from "@/utils/date";
 import { formatFingerprint } from "@/utils/fingerprint";
 import { isValidIpAddress } from "@/utils/ipAddress";
 
-import type { ConnectionRecord, ViewState } from "@/types";
+import type { ConnectionRecordRespVO, ViewState } from "@/types";
 
 type CodePhase = "form" | "connecting" | "success" | "error" | "verify";
 
@@ -277,6 +272,8 @@ const CERTIFICATE_UNVERIFIED_REASON = "certificate-unverified";
 const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
 
 const SUCCESS_ENTER_DELAY_MS = 700;
+
+const RECENT_RECORD_LIMIT = 5;
 
 const TAILSCALE_HINT = "没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。";
 
@@ -316,15 +313,27 @@ let enterTimer: ReturnType<typeof setTimeout> | null = null;
 const peerFingerprintText = computed(() => formatFingerprint(peerFingerprint.value));
 
 const recentRecords = computed(() => {
-	const result: ConnectionRecord[] = [];
+	const records: ConnectionRecordRespVO[] = [];
+	const seenPeerNames = new Set<string>();
 
-	for (const record of deskData.connectionRecords) {
-		if (record.isSuccess) {
-			result.push(record);
+	for (const record of recordsState.recentRecords) {
+		if (!isValidIpAddress(record.peerName) || seenPeerNames.has(record.peerName)) {
+			continue;
+		}
+
+		seenPeerNames.add(record.peerName);
+		records.push(record);
+
+		if (records.length >= RECENT_RECORD_LIMIT) {
+			break;
 		}
 	}
 
-	return result;
+	return records;
+});
+
+onMounted(() => {
+	void loadRecentConnectionRecords();
 });
 
 watch(() => prototypeState.viewState, (state) => {
@@ -378,6 +387,16 @@ watch(credentialType, () => {
 watch(ipInput, () => {
 	peerFingerprint.value = "";
 });
+
+/**
+ * 把记录开始时间格式化为月日时分
+ * @param startedAt 开始时间，Unix 毫秒
+ */
+function formatRecordTime(startedAt: number): string {
+	const date = new Date(startedAt);
+
+	return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${padNumber(date.getHours())}:${padNumber(date.getMinutes())}`;
+}
 
 /**
  * 用历史记录填入 IP
@@ -531,7 +550,7 @@ onBeforeUnmount(() => {
 
 .code-page__item-row {
 	display: grid;
-	grid-template-columns: 1fr auto auto;
+	grid-template-columns: 1fr auto;
 	gap: 16px;
 	align-items: center;
 }

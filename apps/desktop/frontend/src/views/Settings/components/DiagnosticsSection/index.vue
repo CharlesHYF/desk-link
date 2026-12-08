@@ -1,7 +1,7 @@
 <!--
-诊断导出：选择内容后打包日志
+诊断导出：导出固定内容的诊断压缩包并显示保存路径
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-08
 -->
 <template>
 	<ChCard
@@ -12,18 +12,6 @@
 		>
 			导出的压缩包只保存在本机，不会自动上传。反馈问题时可以把它发给支持人员。
 		</p>
-
-		<div
-			class="diag__options"
-		>
-			<ChCheckbox
-				v-for="item in items"
-				:key="item.key"
-				v-model="item.isChecked"
-			>
-				{{ item.label }}
-			</ChCheckbox>
-		</div>
 
 		<div
 			class="desk-expand"
@@ -38,8 +26,10 @@
 					class="desk-expand__content diag__progress"
 				>
 					<ChProgress
-						:value="percent"
+						:value="phase === 'done' ? 100 : 0"
+						:indeterminate="phase === 'running'"
 						:status="phase === 'done' ? 'success' : ''"
+						:show-text="false"
 					/>
 
 					<Transition
@@ -49,8 +39,9 @@
 						<span
 							:key="phase"
 							class="desk-faint desk-mono"
+							data-testid="diagnostics-status"
 						>
-							{{ phase === "done" ? "~/Desktop/desklink-diagnostics-20261204.zip" : "正在收集日志…" }}
+							{{ phase === "done" ? exportedPath : "正在导出诊断包…" }}
 						</span>
 					</Transition>
 				</div>
@@ -63,6 +54,7 @@
 			<ChButton
 				v-if="phase === 'done'"
 				variant="secondary"
+				data-action="finish-diagnostics"
 				@click="phase = 'idle'"
 			>
 				完成
@@ -81,59 +73,41 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { ref } from "vue";
 
 import { toast } from "@/components";
-
-const items = reactive([
-	{
-		key: "app",
-		label: "DeskLink 日志",
-		isChecked: true,
-	},
-
-	{
-		key: "tailscale",
-		label: "Tailscale 网络状态",
-		isChecked: true,
-	},
-
-	{
-		key: "sunshine",
-		label: "Sunshine 与 Moonlight 日志",
-		isChecked: true,
-	},
-
-	{
-		key: "system",
-		label: "系统与显卡信息",
-		isChecked: false,
-	},
-]);
+import { exportDiagnostics } from "@/store";
 
 const phase = ref<"idle" | "running" | "done">("idle");
 
-const percent = ref(0);
+const exportedPath = ref("");
 
 /**
- * 模拟打包诊断文件
+ * 导出诊断包：成功时显示实际保存路径，用户取消时回到空闲且不提示，失败时提示错误原文
  */
-function startExport(): void {
+async function startExport(): Promise<void> {
 	if (phase.value === "running") {
 		return;
 	}
 
 	phase.value = "running";
-	percent.value = 0;
-	const timer = setInterval(() => {
-		percent.value = Math.min(100, percent.value + 14);
 
-		if (percent.value >= 100) {
-			clearInterval(timer);
-			phase.value = "done";
-			toast.success("诊断包已导出到桌面");
+	try {
+		const result = await exportDiagnostics();
+
+		if (result.isCancelled) {
+			phase.value = "idle";
+
+			return;
 		}
-	}, 160);
+
+		exportedPath.value = result.filePath;
+		phase.value = "done";
+		toast.success("诊断包已导出");
+	} catch (error) {
+		phase.value = "idle";
+		toast.error(error instanceof Error ? error.message : String(error));
+	}
 }
 </script>
 
@@ -141,11 +115,6 @@ function startExport(): void {
 .diag__lead {
 	margin: 0 0 var(--desk-settings-row-pad);
 	line-height: 1.6;
-}
-
-.diag__options {
-	display: grid;
-	gap: var(--desk-space-2);
 }
 
 .diag__progress {

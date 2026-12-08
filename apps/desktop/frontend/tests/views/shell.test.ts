@@ -1,7 +1,7 @@
 /**
- * 桌面窗口外壳的单元测试：三种布局的窗口框、被控横幅断开、本机状态轮询与启动检查
+ * 桌面窗口外壳的单元测试：各布局的窗口框、被控横幅断开、本机状态轮询、启动检查与提示条窗口
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
@@ -18,8 +18,14 @@ import {
 	prototypeState,
 	refreshPermissionStatus,
 	startLocalStatusPolling,
+	startWatchConnectRequests,
 	stopLocalStatusPolling,
 } from "@/store";
+import ConnectRequestDialog from "@/views/Shell/components/ConnectRequestDialog/index.vue";
+import PermissionGuideDialog from "@/views/Shell/components/PermissionGuideDialog/index.vue";
+import ReauthDialog from "@/views/Shell/components/ReauthDialog/index.vue";
+import ServiceUpdateDialog from "@/views/Shell/components/ServiceUpdateDialog/index.vue";
+import UpdateDialog from "@/views/Shell/components/UpdateDialog/index.vue";
 import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
@@ -34,6 +40,7 @@ vi.mock("@/store", async () => {
 		loadDeployStatus: vi.fn(),
 		refreshPermissionStatus: vi.fn(),
 		startLocalStatusPolling: vi.fn(),
+		startWatchConnectRequests: vi.fn(() => () => undefined),
 		stopLocalStatusPolling: vi.fn(),
 	};
 });
@@ -101,6 +108,16 @@ async function mountShell(path: string): Promise<VueWrapper> {
 		});
 	}
 
+	routes.push({
+		path: "/banner",
+		name: "banner",
+		component: emptyPage,
+		meta: {
+			layout: "banner",
+			title: "被控提示",
+		},
+	});
+
 	const router = createRouter({
 		history: createMemoryHistory(),
 		routes,
@@ -128,6 +145,7 @@ async function mountShell(path: string): Promise<VueWrapper> {
 beforeEach(() => {
 	vi.mocked(endActiveSession).mockReset().mockResolvedValue();
 	vi.mocked(startLocalStatusPolling).mockReset();
+	vi.mocked(startWatchConnectRequests).mockClear();
 	vi.mocked(stopLocalStatusPolling).mockReset();
 	vi.mocked(loadDeployStatus).mockReset().mockResolvedValue();
 	vi.mocked(refreshPermissionStatus).mockReset().mockResolvedValue();
@@ -278,6 +296,44 @@ describe("Shell 窗口外壳", () => {
 
 		expect(loadDeployStatus).not.toHaveBeenCalled();
 		expect(refreshPermissionStatus).not.toHaveBeenCalled();
+
+		shell.unmount();
+	});
+
+	it("main 布局挂载全部对话框，包含权限引导", async () => {
+		const shell = await mountShell("/main");
+
+		expect(shell.findComponent(PermissionGuideDialog).exists()).toBe(true);
+		expect(shell.findComponent(UpdateDialog).exists()).toBe(true);
+		expect(shell.findComponent(ServiceUpdateDialog).exists()).toBe(true);
+		expect(shell.findComponent(ReauthDialog).exists()).toBe(true);
+		expect(shell.findComponent(ConnectRequestDialog).exists()).toBe(true);
+		expect(startWatchConnectRequests).toHaveBeenCalledTimes(1);
+	});
+
+	it("提示条窗口只渲染页面内容，不渲染导航、横幅与任何对话框", async () => {
+		prototypeState.isBeingControlled = true;
+
+		const shell = await mountShell("/banner");
+
+		expect(shell.find(".page-stub").exists()).toBe(true);
+		expect(shell.find(".shell__nav").exists()).toBe(false);
+		expect(shell.find(".shell__banner-wrap").exists()).toBe(false);
+		expect(shell.find(".shell__window").classes()).toContain("shell__window--banner");
+		expect(shell.findComponent(PermissionGuideDialog).exists()).toBe(false);
+		expect(shell.findComponent(UpdateDialog).exists()).toBe(false);
+		expect(shell.findComponent(ServiceUpdateDialog).exists()).toBe(false);
+		expect(shell.findComponent(ReauthDialog).exists()).toBe(false);
+		expect(shell.findComponent(ConnectRequestDialog).exists()).toBe(false);
+	});
+
+	it("提示条窗口不执行启动检查，不订阅确认请求，仍同步本机状态", async () => {
+		const shell = await mountShell("/banner");
+
+		expect(loadDeployStatus).not.toHaveBeenCalled();
+		expect(refreshPermissionStatus).not.toHaveBeenCalled();
+		expect(startWatchConnectRequests).not.toHaveBeenCalled();
+		expect(startLocalStatusPolling).toHaveBeenCalledTimes(1);
 
 		shell.unmount();
 	});

@@ -1,7 +1,7 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { ChUI, toast } from "@/components";
 import ChSwitch from "@/components/ChSwitch/index.vue";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
+import DeskPermissionList from "@/components/DeskPermissionList/index.vue";
 import { PERMISSION_POLL_MS } from "@/constants";
 import { deskSetupSource } from "@/services";
 import {
@@ -141,6 +142,7 @@ async function mountOnboarding(query: Record<string, string> = {}): Promise<VueW
 			],
 			components: {
 				DeskBrandLogo,
+				DeskPermissionList,
 			},
 		},
 	});
@@ -561,6 +563,7 @@ describe("Shell 启动检查", () => {
 				],
 				components: {
 					DeskBrandLogo,
+					DeskPermissionList,
 				},
 			},
 		});

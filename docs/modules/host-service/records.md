@@ -150,3 +150,6 @@
 
 ## 测试
 测试代码在 `apps/host-service/internal/records/store_test.go`、`internal/remoteapi/session_service_test.go`、`internal/connection/service_test.go`、`direct_test.go`、`heartbeat_test.go`、`internal/session/manager_test.go`、`internal/localservice/records_test.go`、`internal/daemon/hoststream_policy_test.go`、`lanapi_test.go`，用例清单见 `test_cases/host-service/unit/records_test_cases.md` 与 `host_security_test_cases.md`。
+
+## 前端接入
+桌面前端经 `/api/local` 代理调用 `ListConnectionRecords`、`ClearConnectionRecords` 与 `SetLANConnectAllowed`，枚举字符串转为界面类型 `ConnectionRecordRespVO`；`/records` 页面按方向与结果筛选，清空需二次确认，失败记录时长为空，进行中显示"进行中"。规则见 `docs/modules/desktop/overview.md` 的"连接记录页"。

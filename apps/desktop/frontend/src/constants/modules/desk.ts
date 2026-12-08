@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { ICONS } from "@/utils/icons";
 
@@ -161,6 +161,12 @@ export const MAIN_NAV_GROUPS: SideGroup[] = [
 				label: "连接码连接",
 				value: "connect-code",
 				icon: ICONS.key,
+			},
+
+			{
+				label: "连接记录",
+				value: "records",
+				icon: ICONS.clock,
 			},
 		],
 	},
