@@ -1,0 +1,122 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-1",
+ "verified_sha": "08dd408f6f91df34023189ba5c0f82f2078f278e",
+ "base_sha": "4217b474354bac138c85cdbd2ab712e475beda7e",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:9a6fe694-dfde-4028-abf2-19aaa73e0766",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:S1-1:08dd408f6f91",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "93832b17b44e1390524a04b2aeee0a1a6760a70e449ff8e804873f3807e26376",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2283858460/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git merge-tree --write-tree HEAD main",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)'",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "git merge-tree --write-tree --name-only 754d7ad 4217b47",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "go test ./apps/host-service/cmd/desk-link/... -run . -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "913bc76716c528eb70302f0c59032941d3205291b7cb2772aebb6d3919644e98",
+   "output_tail": "time=2026-12-08T23:49:16.083+08:00 level=INFO msg=子命令输出\n--- PASS: TestInitLoggerSkipsFileForOtherCommands (0.00s)\n=== RUN   TestInitLoggerFallsBackWhenLogDirectoryUnavailable\ntime=2026-12-08T23:49:16.083+08:00 level=WARN msg=\"打开日志文件失败，降级为只写 stderr\" dir=/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestInitLoggerFallsBackWhenLogDirectoryUnavailable1940026165/001/blocker/logs file=desk-link.log error=\"创建日志目录失败: mkdir /var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/TestInitLoggerFallsBackWhenLogDirectoryUnavailable1940026165/001/blocker: not a directory\"\ntime=2026-12-08T23:49:16.083+08:00 level=INFO msg=降级后仍可输出\n--- PASS: TestInitLoggerFallsBackWhenLogDirectoryUnavailable (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/cmd/desk-link\t(cached)"
+  },
+  {
+   "cmd": "go test ./apps/host-service/cmd/desk-link/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ae57ed1646e367c8e7d070846b6bc1d7a50fc2a175f692bbfe58908bc6c409ee",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/cmd/desk-link\t(cached)"
+  },
+  {
+   "cmd": "go build ./apps/desktop/...",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/services/desk.test.ts tests/views/connectCode.test.ts tests/constants/settingsNav.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vue-tsc --noEmit",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make verify",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "67507c14e533c527b32545cee2fd979a4baed8aba3245e464de3d83a1cf6ccc4",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-114495565/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_verify.py",
+   "claimed_exit": 1,
+   "exit_code": 1,
+   "replayed": true,
+   "output_sha256": "49da2bd0ef5706356e8332cda91885c86cc021e605ec863b8f6d046f720390dc",
+   "output_tail": "    self.assertIn(\"主机安全\", get_decision_title(31))\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '主机安全' not found in '网络唤醒与防窥模式推迟到后续版本（2026-12-08）'\n\n----------------------------------------------------------------------\nRan 3 tests in 0.005s\n\nFAILED (failures=3)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "docs/decisions.md",
+   "line": 256,
+   "description": "子任务说明明确写了“本任务不改 decisions.md 编号（由后续任务处理）”，但合并提交仍把本分支的决策 31-35 重编号为 34-38，且没有同步更新本分支文档里的引用，导致 3 处引用指向错误的决策：docs/modules/host-service/records.md:137 和 docs/modules/proto/local-api.md:106 写的“docs/decisions.md 第 31 条”原指主机安全与连接记录（现为第 34 条），现在的第 31 条却是网络唤醒与防窥推迟；docs/modules/desktop/desk-service.md:305 写的“第 33 条”原指桌面端设置、诊断包导出与被控会话订阅（现为第 36 条），现在的第 33 条却是连接码指纹核对文案。修复方式二选一：撤回重编号，保持方案约定（重复编号留给后续任务处理）；或在同一提交里把这 3 处引用分别改为第 34 条和第 36 条。",
+   "evidence": "python3 -m unittest verify_probe/test_probe_verify.py -> FAILED (failures=3)：AssertionError: '主机安全' not found in '网络唤醒与防窥模式推迟到后续版本（2026-12-08）'；'被控会话订阅' not found in '连接码指纹核对文案与真实环境不显示模拟数据（devtest-fixes T5，2026-12-08）'。git diff 856ecd6 08dd408 -- docs/decisions.md 显示 '-## 31. 主机安全与连接记录实现取舍' 变为 '+## 34. ...'，32 至 35 也依次变为 35 至 38。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/real_env_no_mock_data_test_cases.md",
+   "line": 25,
+   "description": "“复现测试先失败的记录”一节记录的是修复前复现测试的真实失败结果。合并时把这段历史记录也改写了：原来实测的“connectionRecords 长度大于 0”被换成了“快照含模拟的传输与组件版本”，后者没有实跑记录作依据。方案只要求从该文档去掉 connectionRecords 字段。建议保留原失败证据，另加一句说明该字段后来已删除，而不是改写原文。",
+   "evidence": "git show 08dd408 --cc -- test_cases/desktop/regression/real_env_no_mock_data_test_cases.md：'-- D-01、D-02 在修复前失败：`connectionRecords` 长度大于 0，连接码为 482913。' 被改为 '++- D-01、D-02 在修复前失败：快照含模拟的传输与组件版本，连接码为 482913。'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/desk-service.md",
+   "line": 331,
+   "description": "合并后 DeskSnapshot 已没有 connectionRecords 字段，但 desk-service.md 的快照默认值表（来自 main 侧，自动合并进来）仍把 connectionRecords 列为空数组。overview.md 已按方案删掉这个字段，两份文档现在说法不一致。这个文件不在本任务的允许修改范围内，建议由后续任务修正。",
+   "evidence": "git grep -n connectionRecords -- docs → docs/modules/desktop/desk-service.md:331:| connectionRecords、transfers、incomingFileNames、componentVersions、releaseNotes、installTasks、uninstallTasks | 空数组 |"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/options.go",
+   "line": 150,
+   "description": "合并后服务日志由 main 的 daemon.GetLogDir() 写入：macOS 下是 macdeploy 布局的 LogDir，其他系统是数据目录下的 logs/desk-link.log。但本分支的 GetDefaultLogDir 和诊断包读取的路径 apiservers.go:222（ConnectionStatePath 所在目录下的 logs）仍是另一套解析，且 logs 目录名常量重复定义了两份（logdir.go 的 logDirName 和 options.go 的 LogDirName）。macOS 默认部署下，诊断包读的目录与日志实际写入的目录可能不一致，导致诊断包采不到服务日志。方案已把诊断包采集推迟到后续任务，这里只作为已知缺口记录，后续任务需要统一成一个日志目录入口。",
+   "evidence": "git grep 显示：apps/host-service/internal/daemon/logdir.go:23 func GetLogDir（darwin 返回 layout.LogDir()）；options.go:150 func GetDefaultLogDir（返回 dataDir/logs）；apiservers.go:222 return filepath.Join(filepath.Dir(options.ConnectionStatePath), LogDirName)。"
+  }
+ ],
+ "created_at": "2026-12-08T15:53:09Z"
+}
