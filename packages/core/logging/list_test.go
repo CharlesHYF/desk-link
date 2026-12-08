@@ -49,7 +49,7 @@ func TestListRecentLogFilesSkipsOtherNames(t *testing.T) {
 	directory := t.TempDir()
 	recent := time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)
 
-	for _, name := range []string{"notes.txt", "desk-link.log.bak", "desk-link.log.", "desk-link.log.1.gz", "logfile", "sunshine.conf"} {
+	for _, name := range []string{"notes.txt", "desk-link.log.bak", "desk-link.log.1.gz", "logfile", "sunshine.conf"} {
 		writeLogFile(t, directory, name, recent)
 	}
 
@@ -59,6 +59,27 @@ func TestListRecentLogFilesSkipsOtherNames(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Empty(t, paths)
+}
+
+func TestLogFileNamePatternMatchesOnlyLogAndNumberedBackups(t *testing.T) {
+	testCases := []struct {
+		name      string
+		fileName  string
+		isMatched bool
+	}{
+		{name: "末尾带点的 log 不匹配", fileName: "desk-link.log.", isMatched: false},
+		{name: "非数字后缀不匹配", fileName: "desk-link.log.bak", isMatched: false},
+		{name: "压缩的轮转备份不匹配", fileName: "desk-link.log.1.gz", isMatched: false},
+		{name: "无扩展名不匹配", fileName: "logfile", isMatched: false},
+		{name: "当前日志匹配", fileName: "desk-link.log", isMatched: true},
+		{name: "数字轮转备份匹配", fileName: "desk-link.log.12", isMatched: true},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.fileName, func(t *testing.T) {
+			assert.Equal(t, testCase.isMatched, logFileNamePattern.MatchString(testCase.fileName), testCase.name)
+		})
+	}
 }
 
 func TestListRecentLogFilesSkipsFilesNotNewerThanSince(t *testing.T) {
