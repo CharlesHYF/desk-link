@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "R1-2",
+ "verified_sha": "9c6bb1eb4d93c94347a871ef9a49904b8779b8ee",
+ "base_sha": "73047d525b70a08d7ab28ea47ff0b7fc3bdf5636",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:f949a342-6191-4a13-8ebc-2c4f5def1b5b",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:R1-2:9c6bb1eb4d93",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "f7aa74ff893a8ba2f717d132b77b3cd40bad9315debfd180b8b08252c5bb27a7",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2847296463/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 73047d525b70a08d7ab28ea47ff0b7fc3bdf5636..9c6bb1eb4d93c94347a871ef9a49904b8779b8ee",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d98bb0d1086df5bb28d9221f805aa3aa1652e61682b1b832e991229702e61c32",
+   "output_tail": "+| OA-02 | 只缺辅助功能，打开开关 | 同 OA-01 |\n+| OA-03 | 权限齐全，打开开关 | 以 `{ isAllowed: true }` 调用后台 1 次，引导不打开 |\n+| OA-04 | 无需授权（Windows），打开开关 | 直接调用后台，引导不打开 |\n+| OA-05 | 开关已开启，点击关闭 | 以 `{ isAllowed: false }` 直接调用后台，不检测权限 |\n+\n ## 数据流图\n ```text\n 设置页 (Vue)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config verify_probe/vitest.config.ts verify_probe/probe_parent.test.ts",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run --config verify_probe/vitest.config.ts verify_probe/probe_flow.test.ts",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/settings.md",
+   "line": 112,
+   "description": "The task asked for the regression case notes to go in test_cases/desktop/regression/, and AGENTS.md section 8 requires the same for bug fixes. The commit put the OA-01 to OA-05 case table in settings.md instead. Nothing was added to test_cases/desktop/regression/permission_guide_test_cases.md, so its PG table still has no onboarding-entry case. The notes also don't record that the repro case failed before the fix. The commit message gives the reason: the scope list entry 'test_cases/desktop/regression/' is a directory, so fnmatch can't match any file under it. That would be a limitation of the orchestration engine's scope list. The coordinator should either fix the scope entry and add the notes as a new OA/PG entry, or accept the deviation.",
+   "evidence": "git diff --stat 73047d5..9c6bb1e changes only 3 files and none under test_cases/; the commit message says 'the regression notes were merged into settings.md instead of adding a test_cases file'"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 351,
+   "description": "The permission-guide section of the module docs is out of date. overview.md:322 still says only 'the local machine card and the settings page host section' switches go through requestRemoteControlAllowed. overview.md:351 still says 'PermissionGuideDialog is mounted in Shell', but this commit also mounts it on the onboarding page. docs/decisions.md:277 still says 'two switch entries'. Only settings.md was updated, so the docs now contradict each other. overview.md is outside the allowed scope; decisions.md is in the shared scope.",
+   "evidence": "grep -rn 'requestRemoteControlAllowed\\|PermissionGuideDialog' docs/ -> overview.md:322, overview.md:351, decisions.md:277 do not mention the onboarding entry"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/onboarding.test.ts",
+   "line": 895,
+   "description": "The commit edited two existing onboarding test cases. Their assertions changed from 'the mocked @/store setRemoteControlAllowed was called' to 'the deskDataSource spy was called', and the failure toast text changed from '设置失败，已恢复原状态：' to '设置失败：'. This conflicts on paper with the acceptance point 'existing assertions not modified'. The change is forced by the task, though: the switch now calls the store-internal applyRemoteControlAllowed, which can't be intercepted by vi.mock on the export, and the task forbids wrapping a second toast around it. The hostSection, localMachineCard and permissionGuide tests were not touched.",
+   "evidence": "The diff shows the two modified cases; running them against the parent implementation (probe_parent) fails both with 'expected \"setRemoteControlAllowed\" to be called with arguments' and 'expected \"spy\" to be called with arguments: [ '设置失败：服务未响应' ]'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/onboarding.test.ts",
+   "line": 964,
+   "description": "The new tests only cover the switch click itself. They don't cover what happens after the guide opens on the onboarding page: auto-enable once permission is granted, closing the guide with '暂不授权' (not now), or rendering exactly one dialog instance. The probe tests show all three work, but no regression test guards them.",
+   "evidence": "Probe file verify_probe/probe_flow.test.ts adds three cases (focus after grant auto-enables with {isAllowed:true} and aria-checked=true; '暂不授权' closes the guide with no backend call and the switch off; querySelectorAll(permission-guide).length==1). 55 passed"
+  }
+ ],
+ "created_at": "2026-12-08T14:22:04Z"
+}
