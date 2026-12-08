@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "1b777d466015c1558aab44d0875a0f38f75c2dcc",
+ "base_sha": "a53cf3575b24c993ef5118f99fbe803c03d2e0cc",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:e6a3e386-955b-42ff-9f44-8aeae21d4fd1",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:uninstaller-dblclick:T1:428d8f80d0e6"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "cfb39880a20954b82834ff0c0f315845189431c9695a3388b90d5e0d1f56e8aa",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2694032887/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat a53cf3575b24c993ef5118f99fbe803c03d2e0cc..1b777d466015c1558aab44d0875a0f38f75c2dcc; git diff a53cf3575b24c993ef5118f99fbe803c03d2e0cc..1b777d466015c1558aab44d0875a0f38f75c2dcc; git log --format='%H %an %s%n%b' a53cf35..1b777d4",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b23fa1aced1e21ff417e61d8b103853a07fafcac06a9ba2f2ae8156a2a72e39c",
+   "output_tail": "+\n+测试代码：`apps/installer/cmd/desklink-setup/main_test.go`、`apps/installer/internal/layout/layout_test.go`。\n1b777d466015c1558aab44d0875a0f38f75c2dcc CharlesHYF merge: T1 双击 uninstall.exe 进入卸载模式\n\n428d8f80d0e69b828f936ae2b94a26675ec6f253 CharlesHYF fix(installer): 双击安装目录内的 uninstall.exe 进入卸载模式\nuninstall.exe 是安装器副本，只按 --uninstall 参数判定卸载，直接双击没有参数时打开了安装界面。\n按自身文件名识别卸载程序，没有参数时也进入卸载模式，--silent 不能用于卸载程序。\n"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh > /tmp/review-uninst-ci.log 2>&1; echo \"exit=$?\" >> /tmp/review-uninst-ci.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -m unittest verify_probe/test_probe_pr.py -v 2>&1 | tail -20",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cad2912effe39a9a66c59114ff09bb85668a57e8e62c2dc489d9ce0bc1f86053",
+   "output_tail": "test_layout_uninstaller_name_edges (verify_probe.test_probe_pr.ProbePullRequestTest.test_layout_uninstaller_name_edges) ... ok\ntest_setup_argument_combos (verify_probe.test_probe_pr.ProbePullRequestTest.test_setup_argument_combos) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 4.487s\n\nOK"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 181,
+   "description": "`launchPath, _ := os.Executable()` 丢弃了错误，第 193 行又调用了一次 os.Executable。行为上无害：获取失败时程序先按安装模式解析，随后第 193 行同样失败并返回退出码 1。但它和项目的错误处理风格不一致，可以合并成一次调用。",
+   "evidence": "main.go:181 `launchPath, _ := os.Executable()`；main.go:193-198 再次调用 os.Executable，失败时记日志并 return exitCodeFailure。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/cmd/desklink-setup/main.go",
+   "line": 118,
+   "description": "从 uninstall.exe 启动并且只带 `--silent` 时，报错文案是 \"--silent 不能与卸载参数一起使用\"，但用户其实没有传卸载参数，提示与实际原因不完全对应。这不影响正确性。",
+   "evidence": "main.go:117-118：条件里加了 isUninstallerExe，文案没有改。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 217,
+   "description": "只按文件名判断：用 8.3 短名（UNINST~1.EXE）启动，或者把卸载程序改名后启动，都不会被识别为卸载程序；把安装包改名成 uninstall.exe 会进入卸载模式。资源管理器双击使用长文件名，所以本次要修的场景能覆盖到。这属于已知边界，可以记进模块文档。",
+   "evidence": "layout.go:218 `strings.EqualFold(filepath.Base(exePath), uninstallerExeName)`。探测测试已确认 `uninstall.exe.bak`、`my-uninstall.exe` 判为 false，`UNINSTALL.EXE` 判为 true。"
+  }
+ ],
+ "created_at": "2026-12-08T10:21:47Z"
+}
