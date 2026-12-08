@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService 与 ConnectionService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -213,19 +213,15 @@ func newRecordStore(options Options, logger *slog.Logger) *records.Store {
 	return memoryStore
 }
 
-// getLogDir 返回服务日志目录，与控制端设备记录文件同目录下的 logs 子目录，没有配置设备记录文件时返回空字符串。
-func getLogDir(options Options) string {
-	if options.ConnectionStatePath == "" {
-		return ""
+// newDiagnosticsCollector 创建诊断信息导出器，日志目录取 GetLogDir 与服务写日志的目录一致，目录解析失败或 Sunshine 配置目录没有配置时压缩包不含对应日志。
+func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links localservice.PeerLinkSource, store *records.Store, stream *hostStream, options Options) *diagnostics.Collector {
+	logDir, err := GetLogDir()
+	if err != nil {
+		logger.Warn("解析服务日志目录失败，诊断包不含服务日志", "error", err)
 	}
 
-	return filepath.Join(filepath.Dir(options.ConnectionStatePath), LogDirName)
-}
-
-// newDiagnosticsCollector 创建诊断信息导出器，日志目录与 Sunshine 配置目录没有配置时压缩包不含对应日志。
-func newDiagnosticsCollector(node ServiceNode, links localservice.PeerLinkSource, store *records.Store, stream *hostStream, options Options) *diagnostics.Collector {
 	collectorOptions := diagnostics.Options{
-		LogDir:            getLogDir(options),
+		LogDir:            logDir,
 		SunshineConfigDir: options.SunshineConfigDir,
 		Node:              node,
 		Ports:             &streamPortsSource{stream: stream},
@@ -624,7 +620,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	mux := http.NewServeMux()
 	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
 	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
-	localService.WithDiagnostics(newDiagnosticsCollector(node, links, recording.store, stream, options))
+	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, stream, options))
 	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localService))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 

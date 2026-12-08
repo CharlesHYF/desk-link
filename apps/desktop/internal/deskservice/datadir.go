@@ -1,12 +1,11 @@
-// 解析 host-service 数据目录与桌面端日志目录，用于定位本地接口发现文件和导出诊断包
+// 解析 host-service 数据目录，用于定位本地接口发现文件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -45,40 +44,5 @@ func getDataDirIn(goos string, getenv func(string) string, getUserConfigDir func
 		}
 
 		return filepath.Join(configDir, "DeskLink"), nil
-	}
-}
-
-// ResolveDesktopLogDir 返回桌面端日志目录：macOS 为 ~/Library/Logs/DeskLink，Windows 为 %LOCALAPPDATA%\DeskLink\logs，其他系统为用户缓存目录下的 DeskLink/logs。
-func ResolveDesktopLogDir() (string, error) {
-	return resolveDesktopLogDirIn(runtime.GOOS, os.Getenv, os.UserHomeDir, os.UserCacheDir)
-}
-
-// resolveDesktopLogDirIn 按指定系统、环境变量读取函数、用户主目录函数与用户缓存目录函数解析桌面端日志目录。
-func resolveDesktopLogDirIn(goos string, getenv func(string) string, getHomeDir func() (string, error), getCacheDir func() (string, error)) (string, error) {
-	switch goos {
-	case "windows":
-		localAppData := getenv("LOCALAPPDATA")
-
-		if localAppData == "" {
-			return "", errors.New("环境变量 LOCALAPPDATA 为空")
-		}
-
-		return filepath.Join(localAppData, "DeskLink", "logs"), nil
-	case "darwin":
-		homeDir, err := getHomeDir()
-
-		if err != nil {
-			return "", fmt.Errorf("获取用户主目录失败: %w", err)
-		}
-
-		return filepath.Join(homeDir, "Library", "Logs", "DeskLink"), nil
-	default:
-		cacheDir, err := getCacheDir()
-
-		if err != nil {
-			return "", fmt.Errorf("获取用户缓存目录失败: %w", err)
-		}
-
-		return filepath.Join(cacheDir, "DeskLink", "logs"), nil
 	}
 }

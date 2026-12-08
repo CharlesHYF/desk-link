@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -133,7 +133,12 @@ func newServiceOptions(node *fakeServiceNode, discoveryPath string, remoteAddres
 
 	if stressDir != "" {
 		options.ConnectionStatePath = filepath.Join(stressDir, "connections.json")
-		writeStressLogs(filepath.Join(stressDir, LogDirName))
+
+		if err := os.Setenv(DataDirEnv, stressDir); err != nil {
+			panic("设置压测数据目录失败: " + err.Error())
+		}
+
+		writeStressLogs(filepath.Join(stressDir, "logs"))
 	}
 
 	return options
@@ -612,11 +617,14 @@ func TestRunFallsBackToMemoryRecordsWhenRecordsFileIsUnreadable(t *testing.T) {
 func TestRunExportDiagnosticsReturnsRedactedArchive(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
-	stateDir := t.TempDir()
-	logDir := filepath.Join(stateDir, LogDirName)
-	options.ConnectionStatePath = filepath.Join(stateDir, "connections.json")
+	dataDir := t.TempDir()
+	t.Setenv(DataDirEnv, dataDir)
+
+	logDir := filepath.Join(dataDir, "logs")
+	options.ConnectionStatePath = filepath.Join(t.TempDir(), "connections.json")
 	require.NoError(t, os.MkdirAll(logDir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(logDir, "desk-link-2026-12-08.log"), []byte("pair code=654321 owner@example.com\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, LogFileName), []byte("pair code=654321 owner@example.com\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, LogFileName+".1"), []byte("old code=111222 owner@example.com\n"), 0o600))
 	localClient, stop := runUntilLocalAPIReady(t, options)
 	defer stop()
 
@@ -637,7 +645,38 @@ func TestRunExportDiagnosticsReturnsRedactedArchive(t *testing.T) {
 
 	assert.Contains(t, entryNames, "manifest.json")
 	assert.Contains(t, entryNames, "tailnet.json")
-	assert.Contains(t, entryNames, "logs/desk-link/desk-link-2026-12-08.log")
+	assert.Contains(t, entryNames, "logs/desk-link/desk-link.log")
+	assert.Contains(t, entryNames, "logs/desk-link/desk-link.log.1")
+}
+
+func TestNewDiagnosticsCollectorUsesGetLogDir(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv(DataDirEnv, dataDir)
+
+	logDir, err := GetLogDir()
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(dataDir, "logs"), logDir)
+	require.NoError(t, os.MkdirAll(logDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, LogFileName), []byte("hello\n"), 0o600))
+
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	options := Options{}
+	store, err := records.New(records.Options{})
+	require.NoError(t, err)
+
+	archive, _, err := newDiagnosticsCollector(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), node, nil, store, &hostStream{}, options).Export(context.Background())
+	require.NoError(t, err)
+
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	require.NoError(t, err)
+
+	entryNames := []string{}
+
+	for _, file := range reader.File {
+		entryNames = append(entryNames, file.Name)
+	}
+
+	assert.Contains(t, entryNames, "logs/desk-link/"+LogFileName, "没有配置设备记录文件时仍应采集 GetLogDir 目录下的日志")
 }
 
 // fakeLastBaseInstance 报告最近一次启动是否沿用上次基准端口。
@@ -762,7 +801,7 @@ func TestNewDiagnosticsCollectorFillsSunshineVersion(t *testing.T) {
 	store, err := records.New(records.Options{})
 	require.NoError(t, err)
 
-	archive, _, err := newDiagnosticsCollector(node, nil, store, stream, options).Export(context.Background())
+	archive, _, err := newDiagnosticsCollector(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), node, nil, store, stream, options).Export(context.Background())
 
 	require.NoError(t, err)
 

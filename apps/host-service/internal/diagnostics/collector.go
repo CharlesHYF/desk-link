@@ -1,6 +1,6 @@
 // 收集端口、tailnet、连接记录与日志并生成脱敏的诊断压缩包
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package diagnostics 生成用户导出的诊断信息 zip，所有内容写入前经 redact.RedactText 脱敏。
 package diagnostics
@@ -13,7 +13,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localservice"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
-	"github.com/CharlesHYF/desk-link/packages/core/logfile"
+	"github.com/CharlesHYF/desk-link/packages/core/logging"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/redact"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
@@ -76,7 +76,7 @@ type RecordSource interface {
 
 // Options 是 Collector 的数据来源，除 Now 与 SystemInfo 外都允许为空，缺失的部分在压缩包中留空。
 type Options struct {
-	// LogDir 是 desk-link 服务日志目录。
+	// LogDir 是 desk-link 服务日志目录，包含 desk-link.log 及轮转备份，macOS 下还含 launchd 输出的 core.log 与 sunshine.log。
 	LogDir string
 	// SunshineConfigDir 是 Sunshine 配置目录，只读取其中最近 7 天的 .log 文件。
 	SunshineConfigDir string
@@ -296,10 +296,10 @@ func (collector *Collector) addRecords(builder *archiveBuilder) error {
 	return builder.AddJSON(recordsEntryName, recordList)
 }
 
-// addLogs 写入服务日志目录与 Sunshine 配置目录最近 7 天的 .log 文件末尾，返回读取失败的原因列表。
+// addLogs 写入服务日志目录与 Sunshine 配置目录最近 7 天的 .log 与 .log.<数字> 文件末尾，返回读取失败的原因列表。
 func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder, exportedAt time.Time) []string {
 	collectErrors := []string{}
-	since := exportedAt.AddDate(0, 0, -logfile.RetentionDays)
+	since := exportedAt.AddDate(0, 0, -logging.RecentLogRetentionDays)
 
 	sources := []struct {
 		directory string
@@ -314,7 +314,7 @@ func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder
 			continue
 		}
 
-		paths, err := logfile.ListRecent(source.directory, since)
+		paths, err := logging.ListRecentLogFiles(source.directory, since)
 		if err != nil {
 			collectErrors = append(collectErrors, source.prefix+": "+err.Error())
 

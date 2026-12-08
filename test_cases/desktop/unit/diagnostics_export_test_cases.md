@@ -19,7 +19,7 @@
 | DG-012 | P0 | 末尾截取与不完整行 | 文件超过上限；没有换行符的长文件；文件不存在 | readFileTail | 超限时只取末尾并丢弃不完整的第一行；没有换行符时为空；不存在返回错误 | 与预计一致 | Pass | TestReadFileTailDropsPartialFirstLine（`diagnostics_test.go`） |
 | DG-013 | P2 | 建议文件名只保留文件部分 | 含路径、空串、空白 | getSuggestedFileName | 去掉目录部分；空与空白用 desklink-diagnostics.zip | 与预计一致 | Pass | TestGetSuggestedFileName（`diagnostics_test.go`） |
 | DG-014 | P0 | 默认客户端对真实服务导出 | 真实 ConnectRPC 服务端实现 ExportDiagnostics 与 WatchActiveSession | ExportDiagnostics | 默认文件名取服务端 suggested_file_name，目标 zip 含服务端条目 | 与预计一致 | Pass | TestDefaultClientsWatchSessionAndExportDiagnosticsAgainstRealServer（`client_test.go`） |
-| DG-015 | P0 | 桌面端日志目录解析 | 指定系统、主目录、缓存目录、环境变量 | resolveDesktopLogDirIn | macOS 为 ~/Library/Logs/DeskLink；Windows 为 LOCALAPPDATA\DeskLink\logs；其他为缓存目录/DeskLink/logs；取值失败或 LOCALAPPDATA 为空返回错误 | 与预计一致 | Pass | TestResolveDesktopLogDirIn、TestResolveDesktopLogDirInErrors（`datadir_test.go`） |
+| DG-015 | P0 | 桌面端日志目录含轮转备份时一并导出 | 日志目录含 desklink.log、desklink.log.2、desklink.log.bak，内容含邮箱 | ExportDiagnostics | desktop/ 下含 desklink.log 与 desklink.log.2，不含 .log.bak；备份内邮箱已脱敏 | 与预计一致 | Pass | TestExportDiagnosticsIncludesRotatedDesktopLogBackups（`diagnostics_test.go`）；日志目录解析由 `packages/core/logging` 的 `TestDesktopLogDirPerPlatform` 等覆盖 |
 
 ## 被控会话订阅
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |

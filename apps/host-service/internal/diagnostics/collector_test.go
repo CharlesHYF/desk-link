@@ -1,6 +1,6 @@
 // 校验诊断包的内容结构、脱敏结果、日志截取与部分失败时的降级
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package diagnostics
 
@@ -286,4 +286,24 @@ func TestExportReturnsErrorWhenContextIsCancelled(t *testing.T) {
 	_, _, err := NewCollector(newTestOptions(t)).Export(ctx)
 
 	assert.ErrorIs(t, err, context.Canceled)
+}
+
+func TestExportIncludesRotatedLogBackups(t *testing.T) {
+	options := newTestOptions(t)
+
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "desk-link.log"), []byte("current "+testEmail+"\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "desk-link.log.1"), []byte("backup "+testEmail+"\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "core.log"), []byte("launchd core\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(options.LogDir, "notes.txt"), []byte("not a log\n"), 0o600))
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	entries := readZipEntries(t, archive)
+
+	assert.Contains(t, entries, "logs/desk-link/desk-link.log")
+	assert.Contains(t, entries, "logs/desk-link/desk-link.log.1")
+	assert.Contains(t, entries, "logs/desk-link/core.log")
+	assert.NotContains(t, entries, "logs/desk-link/notes.txt")
+	assert.NotContains(t, entries["logs/desk-link/desk-link.log.1"], testEmail, "轮转备份同样需要脱敏")
 }
