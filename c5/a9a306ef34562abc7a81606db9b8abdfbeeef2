@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T2",
+ "verified_sha": "c5a9a306ef34562abc7a81606db9b8abdfbeeef2",
+ "base_sha": "9a69e60a602c9f8f7e3d2bc544589effcaf51fdb",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:657e391b-0d6e-4a70-b912-f5ea7cb82c17",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:T2:c5a9a306ef34",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "81e3a5713b0981bf80712f9a6144719513d73d7a5728108b17d6a658b481f8ac",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1843269989/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff --stat 9a69e60a602c9f8f7e3d2bc544589effcaf51fdb..c5a9a306ef34562abc7a81606db9b8abdfbeeef2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4236eb201ecbdd4b18f59502e12b8a138d9656af958c0b7bac45244c4db4b776",
+   "output_tail": " packages/core/sunshine/manager_test.go             |  38 +++\n test_cases/core/unit/logfile_test_cases.md         |  13 +\n test_cases/core/unit/redact_test_cases.md          |  16 +\n .../host-service/unit/diagnostics_test_cases.md    |  22 ++\n test_cases/stress/README.md                        |  11 +-\n test_cases/stress/remote_api.js                    |  82 +++++\n test_cases/stress/report.md                        |  63 ++--\n 28 files changed, 2437 insertions(+), 41 deletions(-)"
+  },
+  {
+   "cmd": "cd packages/core && go test -overlay ../../verify_probe/overlay_redact.json -run TestProbeRedact -v ./redact/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test -overlay ../../verify_probe/overlay_collector.json -run TestProbeGithubTailnetName -v ./internal/diagnostics/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 -c \"import sys; sys.path.insert(0,'verify_probe'); import test_probe_verify as p; p.test_github_login_name_not_redacted_by_redact_text(); p.test_github_tailnet_name_leaks_into_tailnet_json(); print('probes confirmed')\"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59c531b57cbf886bb0563418c9f4222676aca2cc15cca01beae2866d38399b30",
+   "output_tail": "probes confirmed"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 28,
+   "description": "emailPattern 要求域名带点号和顶级域，Tailscale 的 GitHub 等第三方登录名（如 alice@github）不会被 RedactText 掩码。Collector 对 TailnetName 只调用 RedactText，所以这类账号会原样写进 tailnet.json；Account 字段走 MaskEmail，不受影响。按子任务说明 tailnet 名称只需经 RedactText，所以这条属于规则覆盖面不足，不算违反方案。建议对 TailnetName 也用 MaskEmail，或者让 emailPattern 也识别 xxx@provider 这种没有顶级域的写法。",
+   "evidence": "探测 TestProbeRedact：\"login alice@github ok\" -> \"login alice@github ok\"；探测 TestProbeGithubTailnetName：tailnet.json 中 \"tailnet_name\": \"alice@github\"（account 为 \"a***@github\"），contains alice@github: true"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/redact/redact.go",
+   "line": 30,
+   "description": "凭据字段关键词后面要求单词边界，password_hash= 和 \"passwordHash\":\"...\" 这类派生字段不会被替换；没有分隔符的中文写法（如 \"连接码 654321\"）也不会被替换。当前 slog 输出的是 key=value 形式，code=/password= 能覆盖到，但以后有人新写这种日志字段就会漏掉脱敏。",
+   "evidence": "探测 TestProbeRedact：\"password_hash=abcdef123\" 原样保留；{\"passwordHash\":\"abcdef123\"} 原样保留；\"连接码 654321\" 原样保留"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/apiservers.go",
+   "line": 217,
+   "description": "子任务说明要求增加 LogDir 选项，实现改为从 ConnectionStatePath 所在目录推出 logs 子目录，没有配置 ConnectionStatePath 时诊断包不含服务日志。默认配置下这个目录和 main.go 写日志的 <数据目录>/logs 是同一个；docs/decisions.md 第 32 条写明了原因：Options 定义在 daemon.go，不在本任务允许修改的范围内。这条只是和方案措辞不一致。",
+   "evidence": "options.go:127 ConnectionStatePath = dataDir/connections.json；GetDefaultLogDir = dataDir/logs；decisions.md 第 32 条理由段"
+  }
+ ],
+ "created_at": "2026-12-08T10:28:55Z"
+}
