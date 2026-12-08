@@ -1,4 +1,4 @@
-// verify.yml 触发条件测试：任务分支只在对 main 开 PR 后跑云端 CI
+// verify.yml 触发条件与自托管构建缓存设置测试
 // 创建日期：2026-12-08
 // 修改日期：2026-12-08
 
@@ -7,6 +7,7 @@ package ciworkflow
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,4 +36,11 @@ func TestVerifyWorkflowRunsPushOnlyOnMain(t *testing.T) {
 
 	assert.Equal(t, []string{"main"}, triggers.On.Push.Branches, "子任务合并进集成分支时不触发云端 CI，只有 main 的 push 触发")
 	assert.Equal(t, []string{"main"}, triggers.On.PullRequest.Branches, "对 main 的 PR 必须触发云端 CI")
+}
+
+func TestBuildJobSkipsActionsCacheOnSelfHostedRunner(t *testing.T) {
+	buildJob := readBuildJob(t)
+
+	assert.True(t, strings.Contains(buildJob, "cache: ${{ matrix.os != 'desklink-win' }}"), "自托管 runner 的 setup-go 不使用 GitHub 缓存服务")
+	assert.True(t, strings.Contains(buildJob, "cache: ${{ matrix.os != 'desklink-win' && 'npm' || '' }}"), "自托管 runner 的 setup-node 不使用 GitHub 缓存服务")
 }
