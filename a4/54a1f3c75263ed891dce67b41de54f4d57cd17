@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T4",
+ "verified_sha": "a454a1f3c75263ed891dce67b41de54f4d57cd17",
+ "base_sha": "fea58aac8548858ba4e8c9b1415215842d292026",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:a59bb394-cdd7-450a-9713-8638c4d49349",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:devtest-fixes:T4:a454a1f3c752",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "86659421da60e59657a9a0b1380b630199d3431a560a04b127dacd8d013fbd79",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2470314108/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fea58aac8548858ba4e8c9b1415215842d292026..a454a1f3c75263ed891dce67b41de54f4d57cd17",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "253154ae671c1c1066178550cddd4e97e859b1dcbd0570535e846b4963ed5d77",
+   "output_tail": " packages/core/logging/logging.go                   |  52 ++++\n packages/core/logging/rotate.go                    | 206 +++++++++++++++\n packages/core/logging/rotate_test.go               | 285 +++++++++++++++++++++\n packages/core/macdeploy/plist_test.go              |  22 +-\n test_cases/README.md                               |   1 +\n .../launchdaemon_malloc_stack_logging.md           |  14 +\n .../core/regression/service_desktop_file_log.md    |  22 ++\n 19 files changed, 1107 insertions(+), 8 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a4ae9c22fd17434669c0ab36aedab25d08d00b850f1cb168609b02961357f2e5",
+   "output_tail": "--- PASS: TestProbeOversizedSingleWriteNotSplit (0.00s)\n=== RUN   TestProbeWritesDroppedWhileRotateBlocked\n    probe_test.go:95: failed writes=3 current=\"0123456789\"\n--- PASS: TestProbeWritesDroppedWhileRotateBlocked (0.00s)\nPASS\nok  \tprobe/logging\t1.865s\n\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/rotate.go",
+   "line": 88,
+   "description": "When rotation fails (a backup cannot be renamed or removed), Write returns an error and drops the log line. While the cause persists, every write that would push the file over the limit retries the rotation and fails again, so all of those log lines are lost. On Windows this can happen when another program holds a handle to x.log.N without FILE_SHARE_DELETE. The module doc states this behavior. A safer fallback would be to keep appending past the limit and retry rotation later.",
+   "evidence": "verify_probe/test_probe_verify.py TestProbeWritesDroppedWhileRotateBlocked: with x.log.1 blocked by a non-empty directory, 3 consecutive writes all failed and current file stayed \"0123456789\"; output 'failed writes=3'"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/rotate.go",
+   "line": 158,
+   "description": "In rotate(), if shiftBackups succeeds but openFile fails, rotatingFile.file still points to the closed handle and size keeps its old value. A later small write where size+len<=maxBytes skips rotation and writes to the closed fd, returning an error. Logging recovers only after a write big enough to trigger rotation. Resetting size or marking the file as needing reopen would fix this.",
+   "evidence": "Code reading: rotate() returns openFile() error without resetting file/size; Write() at line 87-95 checks size+len>maxBytes before deciding to rotate"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/rotate_test.go",
+   "line": 198,
+   "description": "In the concurrency test, require.NoError runs inside a child goroutine, but t.FailNow must not be called outside the test goroutine. The comment claims '并发写入不丢内容' (no lost content under concurrent writes), yet the test only checks the file count and never counts total lines, so the assertion is weak.",
+   "evidence": "rotate_test.go:198 require.NoError(t, writeErr) inside go func; the probe TestProbeConcurrentNoLineLoss had to add the 400-line count check separately (passed under -race)"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/core/logging.md",
+   "line": 98,
+   "description": "The test section of the module doc lists packages/core/logging/logging_test.go, but that file does not exist. The NewLogger/OpenLogger tests are in rotate_test.go.",
+   "evidence": "ls packages/core/logging -> logdir.go logdir_test.go logging.go rotate.go rotate_test.go"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/cmd/desk-link/main_test.go",
+   "line": 47,
+   "description": "initLogger calls slog.SetDefault, and the tests never restore the previous default logger. After a test ends, the global default logger still points at a RotatingFile that has already been closed, which pollutes global state. TestInitLoggerFallsBackWhenLogDirectoryUnavailable also does not assert that the warning was written to stderr; that is covered only by core's openLogger test.",
+   "evidence": "main_test.go has no t.Cleanup(func(){ slog.SetDefault(previous) })"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/logdir_test.go",
+   "line": 68,
+   "description": "The comment says the test checks that the path 'ends with logs or the system log directory', but the test sets DESKLINK_DATA_DIR and only checks the override path. The comment does not match what the test does.",
+   "evidence": "TestGetLogDirUsesCurrentSystem: t.Setenv(DataDirEnv, \"/tmp/desklink-dev\") then require.Equal(.../logs)"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main.go",
+   "line": 45,
+   "description": "The constant desktopLogFileName is declared after the appBridge methods, which goes against the file-organization rule that types and constants come before functions. Desktop initLogger also has no test, and the os.Exit(1) paths skip the deferred logCloser.Close; the impact is small.",
+   "evidence": "main.go:45-61 const/initLogger placed after appBridge methods; main.go:76 os.Exit(1) after defer"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/logging/logdir.go",
+   "line": 31,
+   "description": "DesktopLogDir is supposed to be a parameterized implementation, but for systems other than darwin/windows it calls os.Getenv(\"XDG_CACHE_HOME\") internally, so that branch depends on the process environment.",
+   "evidence": "logdir.go:31 cacheDir := os.Getenv(\"XDG_CACHE_HOME\")"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/notes.md",
+   "line": 233,
+   "description": "The source of the MallocStackLogging message is still unconfirmed: the service is not deployed on this machine, so the original output could not be obtained. Not modifying plist.go and only adding a guard assertion follows the task instructions. The unconfirmed status and how to confirm it are recorded truthfully, but the real source still needs to be checked on a machine that shows the message.",
+   "evidence": "docs/notes.md T4 调查记录 '未确认：本机没有已部署的 com.desklink.core'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/cmd/desk-link/main_test.go",
+   "line": 1,
+   "description": "The acceptance criterion requires the tests to pass on macOS and Windows runners. This verification ran on macOS only; for Windows, the local CI only cross-compiled and ran go vet, and the tests were not executed. The reproduction tests failing before the change rests only on the logging package not existing at the base commit (compile failure); they were not actually run against the base.",
+   "evidence": "make ci-local output: '=== Windows go vet ./packages/core ===' with no Windows go test step"
+  }
+ ],
+ "created_at": "2026-12-08T06:02:20Z"
+}
