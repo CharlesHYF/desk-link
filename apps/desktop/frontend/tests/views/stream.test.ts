@@ -1,7 +1,7 @@
 /**
- * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开与会话结束的提示和跳转
+ * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开与会话结束的提示和跳转，剪贴板图标闪烁与超限提示，文件传输结束提示
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import { ChUI, toast } from "@/components";
 import DeskQualityPicker from "@/components/DeskQualityPicker/index.vue";
-import { deskData, deskStatus, loadDeskData, prototypeState } from "@/store";
+import { deskClipboard, deskData, deskStatus, loadDeskData, prototypeState } from "@/store";
 import { buildDeskDevice } from "@/utils/deskDevice";
 import { DEFAULT_DISPLAY } from "@/utils/streamQuality";
 import StreamView from "@/views/Stream/index.vue";
@@ -20,6 +20,7 @@ import type { DeskDevice } from "@/types";
 const fakeSource = vi.hoisted(() => ({
 	handlers: {} as Record<string, (payload: unknown) => void>,
 	getLocalStatus: vi.fn(),
+	getClipboardState: vi.fn(),
 	endConnection: vi.fn(),
 }));
 
@@ -42,6 +43,13 @@ vi.mock("@/services", async () => {
 			loadSnapshot: mockModule.mockDeskDataSource.loadSnapshot,
 			getLocalStatus: fakeSource.getLocalStatus,
 			endConnection: fakeSource.endConnection,
+			getClipboardState: fakeSource.getClipboardState,
+			onClipboardState: subscribe("clipboardState"),
+			onClipboardSynced: subscribe("clipboardSynced"),
+			onClipboardSkipped: subscribe("clipboardSkipped"),
+			onTransferStarted: subscribe("transferStarted"),
+			onTransferProgress: subscribe("transferProgress"),
+			onTransferFinished: subscribe("transferFinished"),
 			onNodeState: subscribe("nodeState"),
 			onServiceStatus: subscribe("serviceStatus"),
 			onConnectProgress: subscribe("connectProgress"),
@@ -119,6 +127,11 @@ async function mountStream(path: string) {
 beforeEach(async () => {
 	fakeSource.getLocalStatus.mockReset().mockRejectedValue(new Error("未提供本机状态"));
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
+	fakeSource.getClipboardState.mockReset().mockResolvedValue({
+		isEnabled: true,
+		isSessionActive: true,
+		isSupported: true,
+	});
 	await loadDeskData();
 	prototypeState.qualityHostId = "";
 	prototypeState.qualityMonitorId = STALE_MONITOR_ID;
@@ -380,5 +393,153 @@ describe("串流页断开", () => {
 
 		expect(infoSpy).toHaveBeenCalledWith("与 Peer 的连接已断开");
 		expect(router.currentRoute.value.path).toBe("/devices");
+	});
+});
+
+describe("串流页剪贴板同步", () => {
+	const CLIPBOARD_ICON_SELECTOR = "[data-testid=\"stream-clipboard-icon\"]";
+
+	const CLIPBOARD_FLASH_WAIT_MS = 900;
+
+	const OLD_SIMULATION_WAIT_MS = 15000;
+
+	it("收到 clipboard-synced 后图标闪烁，约 900 毫秒后恢复", async () => {
+		vi.useFakeTimers();
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-flash");
+
+		fakeSource.handlers.clipboardSynced({
+			direction: "incoming",
+			contentType: "text",
+			sizeBytes: 8,
+		});
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-flash");
+
+		await vi.advanceTimersByTimeAsync(CLIPBOARD_FLASH_WAIT_MS);
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-flash");
+	});
+
+	it("没有同步事件时图标不会自行闪烁，不再有模拟计时", async () => {
+		vi.useFakeTimers();
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await vi.advanceTimersByTimeAsync(OLD_SIMULATION_WAIT_MS);
+		await flushPromises();
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-flash");
+	});
+
+	it("收到 clipboard-skipped 后提示剪贴板内容过大，未同步", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		const warningSpy = vi.spyOn(toast, "warning");
+
+		await mountStream("/stream/peer-1");
+
+		fakeSource.handlers.clipboardSkipped({
+			contentType: "image",
+			sizeBytes: 20000000,
+			message: "剪贴板内容过大，未同步",
+		});
+		await flushPromises();
+
+		expect(warningSpy).toHaveBeenCalledTimes(1);
+		expect(warningSpy).toHaveBeenCalledWith("剪贴板内容过大，未同步");
+	});
+
+	it("开关文案随同步状态显示剪贴板同步中或已关闭", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).not.toContain("is-off");
+
+		fakeSource.handlers.clipboardState({
+			isEnabled: false,
+			isSessionActive: true,
+			isSupported: true,
+		});
+		await flushPromises();
+
+		expect(deskClipboard.isEnabled).toBe(false);
+		expect(page.find(CLIPBOARD_ICON_SELECTOR).classes()).toContain("is-off");
+	});
+});
+
+describe("串流页文件传输提示", () => {
+	it.each([
+		{
+			title: "发送完成提示已发送文件数",
+			status: "done",
+			message: "",
+			spyName: "success",
+			expectedText: "已发送 2 个文件",
+		},
+
+		{
+			title: "取消提示取消原因",
+			status: "cancelled",
+			message: "已取消发送",
+			spyName: "info",
+			expectedText: "已取消发送",
+		},
+
+		{
+			title: "被拒绝提示后台文案",
+			status: "rejected",
+			message: "对方磁盘剩余空间不足，已取消发送",
+			spyName: "error",
+			expectedText: "对方磁盘剩余空间不足，已取消发送",
+		},
+	] as const)("$title", async ({ status, message, spyName, expectedText }) => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+		const spy = vi.spyOn(toast, spyName);
+
+		await mountStream("/stream/peer-1");
+		spy.mockClear();
+
+		fakeSource.handlers.transferFinished({
+			transferId: "t-1",
+			status,
+			message,
+			fileCount: 2,
+			failedCount: 0,
+		});
+		await flushPromises();
+
+		expect(spy).toHaveBeenCalledTimes(1);
+		expect(spy).toHaveBeenCalledWith(expectedText);
+	});
+
+	it("打开文件传输面板后显示拖放目标与发送位置提示", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		await page.find("[data-tool=\"files\"]").trigger("click");
+		await flushPromises();
+
+		expect(page.find("[data-file-drop-target]").exists()).toBe(true);
+		expect(page.text()).toContain("拖到这里发送到对方的 下载/DeskLink 文件夹");
 	});
 });

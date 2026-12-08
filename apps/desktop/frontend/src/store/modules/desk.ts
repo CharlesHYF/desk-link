@@ -1,16 +1,20 @@
 /**
- * 界面展示的设备、账号、本机数据与连接状态，以及登录、设备刷新和连接动作
+ * 界面展示的设备、账号、本机数据、连接状态、剪贴板同步与文件传输，以及登录、设备刷新、连接和传输动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { reactive } from "vue";
 
-import { DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
+import { CLIPBOARD_SKIPPED_TEXT, DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
 import { deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
 import { buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
+import { calculatePercent } from "@/utils/transfer";
 
 import type {
+	ClipboardSkippedRespVO,
+	ClipboardStateRespVO,
+	ClipboardSyncedRespVO,
 	ConnectFinishedRespVO,
 	ConnectProgressRespVO,
 	ConnectStage,
@@ -28,6 +32,11 @@ import type {
 	NodeStateRespVO,
 	ServiceStatusRespVO,
 	SessionEndedRespVO,
+	TransferBatch,
+	TransferFinishedRespVO,
+	TransferItem,
+	TransferProgressRespVO,
+	TransferStartedRespVO,
 	UninstallFinishedRespVO,
 	UninstallInfoRespVO,
 	UninstallReqVO,
@@ -51,7 +60,6 @@ export const deskData = reactive<DeskSnapshot>({
 	devices: [],
 	connectionRecords: [],
 	transfers: [],
-	incomingFileNames: [],
 	controller: {
 		displayText: "",
 		nativeResolution: "1080p",
@@ -115,7 +123,47 @@ export const deskStatus = reactive<DeskStatus>({
 	},
 });
 
+export interface DeskClipboardStatus {
+	isEnabled: boolean;
+	isSessionActive: boolean;
+	isSupported: boolean;
+	lastNotice: string;
+	syncedNonce: number;
+	skippedNonce: number;
+}
+
+export interface DeskTransferNotice {
+	nonce: number;
+	transferId: string;
+	status: TransferBatch["status"];
+	message: string;
+	fileCount: number;
+	failedCount: number;
+}
+
+export const deskClipboard = reactive<DeskClipboardStatus>({
+	isEnabled: true,
+	isSessionActive: false,
+	isSupported: true,
+	lastNotice: "",
+	syncedNonce: 0,
+	skippedNonce: 0,
+});
+
+export const deskTransferBatches = reactive<TransferBatch[]>([]);
+
+export const deskTransferNotice = reactive<DeskTransferNotice>({
+	nonce: 0,
+	transferId: "",
+	status: "done",
+	message: "",
+	fileCount: 0,
+	failedCount: 0,
+});
+
 const CANCELLED_REASON = "cancelled";
+
+const MAX_TRANSFER_BATCH_HISTORY = 20;
 
 const UNKNOWN_REASON = "unknown";
 
@@ -313,6 +361,221 @@ function handleSessionEnded(payload: SessionEndedRespVO): void {
 }
 
 /**
+ * 把剪贴板状态写入界面状态，并同步设置页与串流面板共用的同步开关
+ * @param payload 后台返回的剪贴板状态
+ */
+function applyClipboardState(payload: ClipboardStateRespVO): void {
+	deskClipboard.isEnabled = payload.isEnabled;
+	deskClipboard.isSessionActive = payload.isSessionActive;
+	deskClipboard.isSupported = payload.isSupported;
+	prototypeState.isClipboardSync = payload.isEnabled;
+}
+
+/**
+ * 处理剪贴板状态事件
+ * @param payload 剪贴板状态事件载荷
+ */
+function handleClipboardState(payload: ClipboardStateRespVO): void {
+	applyClipboardState(payload);
+}
+
+/**
+ * 处理剪贴板同步完成事件，串流页据此闪烁剪贴板图标
+ * @param _payload 剪贴板同步事件载荷
+ */
+function handleClipboardSynced(_payload: ClipboardSyncedRespVO): void {
+	deskClipboard.syncedNonce += 1;
+}
+
+/**
+ * 处理剪贴板内容超限未同步事件，后台没有给出文案时使用默认提示
+ * @param payload 剪贴板跳过事件载荷
+ */
+function handleClipboardSkipped(payload: ClipboardSkippedRespVO): void {
+	deskClipboard.lastNotice = payload.message === "" ? CLIPBOARD_SKIPPED_TEXT : payload.message;
+	deskClipboard.skippedNonce += 1;
+}
+
+/**
+ * 查找一条文件传输行
+ * @param transferId 批次编号
+ * @param fileId 批内文件编号
+ */
+function findTransferRow(transferId: string, fileId: string): TransferItem | null {
+	for (const row of deskData.transfers) {
+		if (row.transferId === transferId && row.fileId === fileId) {
+			return row;
+		}
+	}
+
+	return null;
+}
+
+/**
+ * 查找一个传输批次
+ * @param transferId 批次编号
+ */
+function findTransferBatch(transferId: string): TransferBatch | null {
+	for (const batch of deskTransferBatches) {
+		if (batch.transferId === transferId) {
+			return batch;
+		}
+	}
+
+	return null;
+}
+
+/**
+ * 删除一个批次及其文件行
+ * @param transferId 批次编号
+ */
+function removeTransferBatch(transferId: string): void {
+	const keptRows: TransferItem[] = [];
+
+	for (const row of deskData.transfers) {
+		if (row.transferId !== transferId) {
+			keptRows.push(row);
+		}
+	}
+
+	deskData.transfers = keptRows;
+
+	for (const [index, batch] of deskTransferBatches.entries()) {
+		if (batch.transferId === transferId) {
+			deskTransferBatches.splice(index, 1);
+
+			return;
+		}
+	}
+}
+
+/**
+ * 批次数超过上限时从最旧的已结束批次开始删除，进行中的批次保留
+ */
+function trimTransferHistory(): void {
+	while (deskTransferBatches.length > MAX_TRANSFER_BATCH_HISTORY) {
+		let oldestFinishedId = "";
+
+		for (const batch of deskTransferBatches) {
+			if (batch.status !== "running") {
+				oldestFinishedId = batch.transferId;
+			}
+		}
+
+		if (oldestFinishedId === "") {
+			return;
+		}
+
+		removeTransferBatch(oldestFinishedId);
+	}
+}
+
+/**
+ * 处理批次开始事件：建立批次与排队中的文件行，新批次排在最前
+ * @param payload 批次开始事件载荷
+ */
+function handleTransferStarted(payload: TransferStartedRespVO): void {
+	removeTransferBatch(payload.transferId);
+
+	const files = payload.files ?? [];
+	const rows: TransferItem[] = [];
+
+	for (const file of files) {
+		rows.push({
+			transferId: payload.transferId,
+			fileId: file.fileId,
+			name: file.name,
+			relativePath: file.relativePath,
+			sizeBytes: file.sizeBytes,
+			sentBytes: 0,
+			percent: 0,
+			bytesPerSecond: 0,
+			remainingSeconds: -1,
+			status: "queued",
+			message: "",
+		});
+	}
+
+	deskData.transfers = [...rows, ...deskData.transfers];
+	deskTransferBatches.unshift({
+		transferId: payload.transferId,
+		deviceId: payload.deviceId,
+		status: "running",
+		message: "",
+		fileCount: files.length,
+		failedCount: 0,
+	});
+	trimTransferHistory();
+}
+
+/**
+ * 处理文件进度事件，更新对应文件行的字节、速度、剩余时间与状态，找不到文件行时忽略
+ * @param payload 文件进度事件载荷
+ */
+function handleTransferProgress(payload: TransferProgressRespVO): void {
+	const row = findTransferRow(payload.transferId, payload.fileId);
+
+	if (row === null) {
+		return;
+	}
+
+	row.sizeBytes = payload.sizeBytes;
+	row.sentBytes = payload.sentBytes;
+	row.percent = payload.status === "done" ? 100 : calculatePercent(payload.sentBytes, payload.sizeBytes);
+	row.bytesPerSecond = payload.bytesPerSecond;
+	row.remainingSeconds = payload.remainingSeconds;
+	row.status = payload.status;
+	row.message = payload.message;
+}
+
+/**
+ * 处理批次结束事件：汇总整批结果，未完成的文件行按整批结果收尾，并记录结束提示
+ * @param payload 批次结束事件载荷
+ */
+function handleTransferFinished(payload: TransferFinishedRespVO): void {
+	let batch = findTransferBatch(payload.transferId);
+
+	if (batch === null) {
+		deskTransferBatches.unshift({
+			transferId: payload.transferId,
+			deviceId: "",
+			status: "running",
+			message: "",
+			fileCount: payload.fileCount,
+			failedCount: 0,
+		});
+		batch = deskTransferBatches[0];
+	}
+
+	batch.status = payload.status;
+	batch.message = payload.message;
+	batch.fileCount = payload.fileCount;
+	batch.failedCount = payload.failedCount;
+
+	for (const row of deskData.transfers) {
+		if (row.transferId !== payload.transferId || (row.status !== "queued" && row.status !== "running")) {
+			continue;
+		}
+
+		row.status = payload.status === "cancelled" ? "cancelled" : "failed";
+		row.bytesPerSecond = 0;
+		row.remainingSeconds = 0;
+
+		if (row.message === "") {
+			row.message = payload.message;
+		}
+	}
+
+	deskTransferNotice.transferId = payload.transferId;
+	deskTransferNotice.status = payload.status;
+	deskTransferNotice.message = payload.message;
+	deskTransferNotice.fileCount = payload.fileCount;
+	deskTransferNotice.failedCount = payload.failedCount;
+	deskTransferNotice.nonce += 1;
+	trimTransferHistory();
+}
+
+/**
  * 订阅全部后台事件，重复调用时先取消上一次的订阅
  */
 function subscribeDeskEvents(): void {
@@ -330,6 +593,18 @@ function subscribeDeskEvents(): void {
 		deskDataSource.onConnectFinished(handleConnectFinished),
 
 		deskDataSource.onSessionEnded(handleSessionEnded),
+
+		deskDataSource.onClipboardState(handleClipboardState),
+
+		deskDataSource.onClipboardSynced(handleClipboardSynced),
+
+		deskDataSource.onClipboardSkipped(handleClipboardSkipped),
+
+		deskDataSource.onTransferStarted(handleTransferStarted),
+
+		deskDataSource.onTransferProgress(handleTransferProgress),
+
+		deskDataSource.onTransferFinished(handleTransferFinished),
 	];
 }
 
@@ -347,6 +622,18 @@ export async function loadDeskData(): Promise<void> {
 		prototypeState.hasFixedPassword = snapshot.localMachine.hasFixedPassword;
 	} finally {
 		await refreshLocalStatus();
+		await refreshClipboardState();
+	}
+}
+
+/**
+ * 读取剪贴板同步状态并写入界面，读取失败时保留当前状态
+ */
+export async function refreshClipboardState(): Promise<void> {
+	try {
+		applyClipboardState(await deskDataSource.getClipboardState());
+	} catch {
+		return;
 	}
 }
 
@@ -502,6 +789,65 @@ export async function setRemoteControlAllowed(isAllowed: boolean): Promise<void>
 
 		throw error;
 	}
+}
+
+/**
+ * 设置剪贴板同步开关，失败时回滚开关并抛出错误
+ * @param isEnabled 是否开启同步
+ */
+export async function setClipboardSyncEnabled(isEnabled: boolean): Promise<void> {
+	const previousValue = deskClipboard.isEnabled;
+
+	deskClipboard.isEnabled = isEnabled;
+	prototypeState.isClipboardSync = isEnabled;
+
+	try {
+		await deskDataSource.setClipboardSyncEnabled(isEnabled);
+	} catch (error) {
+		deskClipboard.isEnabled = previousValue;
+		prototypeState.isClipboardSync = previousValue;
+
+		throw error;
+	}
+}
+
+/**
+ * 弹出系统对话框选择待发送的文件或文件夹，用户取消时返回空数组
+ * @param isDirectory 为 true 时选择文件夹
+ */
+export function pickFilesToSend(isDirectory: boolean): Promise<string[]> {
+	return deskDataSource.pickFilesToSend(isDirectory);
+}
+
+/**
+ * 向设备发送文件，进度与结果经事件写入传输列表，返回批次编号
+ * @param deviceId 接收设备 ID
+ * @param paths 待发送的文件或文件夹路径
+ */
+export function sendFiles(deviceId: string, paths: string[]): Promise<string> {
+	return deskDataSource.sendFiles(deviceId, paths);
+}
+
+/**
+ * 取消一整批文件传输
+ * @param transferId 批次编号
+ */
+export function cancelTransfer(transferId: string): Promise<void> {
+	return deskDataSource.cancelTransfer(transferId);
+}
+
+/**
+ * 读取本机文件接收目录，未设置时为空字符串
+ */
+export function getReceiveDirectory(): Promise<string> {
+	return deskDataSource.getReceiveDirectory();
+}
+
+/**
+ * 弹出系统对话框选择文件接收目录，返回保存后的目录，用户取消时返回当前目录
+ */
+export function pickReceiveDirectory(): Promise<string> {
+	return deskDataSource.pickReceiveDirectory();
 }
 
 /**

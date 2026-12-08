@@ -374,3 +374,124 @@ body {
 		animation: none;
 	}
 }
+
+.transfer {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	height: 100%;
+	padding: 16px;
+	box-sizing: border-box;
+	overflow-y: auto;
+}
+
+.transfer__head,
+.transfer__list-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.transfer__close {
+	display: flex;
+}
+
+.transfer__close svg {
+	width: 14px;
+	height: 14px;
+}
+
+.transfer__drop {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: 20px 16px;
+	border: 1px dashed var(--ch-border);
+	border-radius: var(--ch-radius);
+	background: var(--ch-surface);
+	color: var(--ch-text-2);
+	font-size: 13px;
+	text-align: center;
+	transition:
+		border-color var(--desk-d) var(--desk-ease),
+		background var(--desk-d) var(--desk-ease);
+}
+
+.transfer__drop.file-drop-target-active {
+	border-color: var(--ch-primary);
+	background: var(--ch-primary-soft);
+}
+
+.transfer__drop-actions {
+	display: flex;
+	gap: 8px;
+}
+
+.transfer__relay {
+	font-size: 12px;
+}
+
+.transfer__list {
+	position: relative;
+	display: grid;
+	gap: 10px;
+}
+
+.transfer__batch {
+	display: grid;
+	gap: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--ch-border);
+	border-radius: var(--ch-radius-sm);
+	background: var(--ch-surface);
+}
+
+.transfer__batch-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.transfer__cancel {
+	margin-left: auto;
+}
+
+.transfer__item {
+	display: grid;
+	gap: 4px;
+}
+
+.transfer__item-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.transfer__item-meta {
+	display: flex;
+	gap: 10px;
+	font-size: 12px;
+}
+
+.transfer__name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.transfer__status {
+	color: var(--ch-text-2);
+	font-size: 12px;
+}
+
+.transfer__status.is-failed,
+.transfer__message {
+	color: var(--ch-danger);
+	font-size: 12px;
+}
+
+.transfer__more {
+	font-size: 12px;
+}

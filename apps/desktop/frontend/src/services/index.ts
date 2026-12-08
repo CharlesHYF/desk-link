@@ -1,7 +1,7 @@
 /**
  * 界面数据源、部署权限数据源、安装器数据源与更新数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
@@ -207,6 +207,34 @@ export const deskDataSource: DeskDataSource = {
 		await (await resolveDeskDataSource()).endConnection();
 	},
 
+	async getClipboardState() {
+		return (await resolveDeskDataSource()).getClipboardState();
+	},
+
+	async setClipboardSyncEnabled(isEnabled: boolean) {
+		await (await resolveDeskDataSource()).setClipboardSyncEnabled(isEnabled);
+	},
+
+	async pickFilesToSend(isDirectory: boolean) {
+		return (await resolveDeskDataSource()).pickFilesToSend(isDirectory);
+	},
+
+	async sendFiles(deviceId: string, paths: string[]) {
+		return (await resolveDeskDataSource()).sendFiles(deviceId, paths);
+	},
+
+	async cancelTransfer(transferId: string) {
+		await (await resolveDeskDataSource()).cancelTransfer(transferId);
+	},
+
+	async getReceiveDirectory() {
+		return (await resolveDeskDataSource()).getReceiveDirectory();
+	},
+
+	async pickReceiveDirectory() {
+		return (await resolveDeskDataSource()).pickReceiveDirectory();
+	},
+
 	onNodeState(handler) {
 		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onNodeState(handler));
 	},
@@ -225,6 +253,30 @@ export const deskDataSource: DeskDataSource = {
 
 	onSessionEnded(handler) {
 		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onSessionEnded(handler));
+	},
+
+	onClipboardState(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onClipboardState(handler));
+	},
+
+	onClipboardSynced(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onClipboardSynced(handler));
+	},
+
+	onClipboardSkipped(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onClipboardSkipped(handler));
+	},
+
+	onTransferStarted(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onTransferStarted(handler));
+	},
+
+	onTransferProgress(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onTransferProgress(handler));
+	},
+
+	onTransferFinished(handler) {
+		return subscribeWhenResolved(resolveDeskDataSource, (dataSource) => dataSource.onTransferFinished(handler));
 	},
 };
 

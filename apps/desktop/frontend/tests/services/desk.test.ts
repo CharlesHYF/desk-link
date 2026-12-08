@@ -1,15 +1,19 @@
 /**
- * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录与连接
+ * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录、连接、剪贴板与文件传输
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
+	ClipboardStateRespVO,
 	ConnectFinishedRespVO,
 	ConnectProgressRespVO,
 	NodeStateRespVO,
 	PeerLinkRespVO,
+	TransferFinishedRespVO,
+	TransferProgressRespVO,
+	TransferStartedRespVO,
 } from "@/types";
 
 const wailsRuntime = vi.hoisted(() => ({
@@ -148,6 +152,55 @@ describe("Wails 数据源方法调用", () => {
 			args: [],
 			call: (source) => source.endActiveSession(),
 		},
+
+		{
+			method: "getClipboardState",
+			serviceMethod: "GetClipboardState",
+			args: [],
+			call: (source) => source.getClipboardState(),
+		},
+
+		{
+			method: "setClipboardSyncEnabled",
+			serviceMethod: "SetClipboardSyncEnabled",
+			args: [false],
+			call: (source) => source.setClipboardSyncEnabled(false),
+		},
+
+		{
+			method: "pickFilesToSend",
+			serviceMethod: "PickFilesToSend",
+			args: [true],
+			call: (source) => source.pickFilesToSend(true),
+		},
+
+		{
+			method: "sendFiles",
+			serviceMethod: "SendFiles",
+			args: ["peer-1", ["/a/b.txt", "/a/c"]],
+			call: (source) => source.sendFiles("peer-1", ["/a/b.txt", "/a/c"]),
+		},
+
+		{
+			method: "cancelTransfer",
+			serviceMethod: "CancelTransfer",
+			args: ["t-1"],
+			call: (source) => source.cancelTransfer("t-1"),
+		},
+
+		{
+			method: "getReceiveDirectory",
+			serviceMethod: "GetReceiveDirectory",
+			args: [],
+			call: (source) => source.getReceiveDirectory(),
+		},
+
+		{
+			method: "pickReceiveDirectory",
+			serviceMethod: "PickReceiveDirectory",
+			args: [],
+			call: (source) => source.pickReceiveDirectory(),
+		},
 	];
 
 	for (const methodCase of METHOD_CASES) {
@@ -161,6 +214,38 @@ describe("Wails 数据源方法调用", () => {
 			expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.${methodCase.serviceMethod}`, ...methodCase.args);
 		});
 	}
+
+	it("pickFilesToSend 收到 null 时返回空数组，用户取消不报错", async () => {
+		wailsRuntime.callByName.mockResolvedValue(null);
+		const { wailsDataSource } = await loadModules();
+
+		expect(await wailsDataSource.pickFilesToSend(false)).toEqual([]);
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.PickFilesToSend`, false);
+	});
+
+	it("sendFiles 返回后台的批次编号，getReceiveDirectory 返回目录文本", async () => {
+		wailsRuntime.callByName.mockResolvedValueOnce("t-7");
+		wailsRuntime.callByName.mockResolvedValueOnce("/Users/lin/Downloads/DeskLink");
+		const { wailsDataSource } = await loadModules();
+
+		expect(await wailsDataSource.sendFiles("peer-1", ["/a"])).toBe("t-7");
+		expect(await wailsDataSource.getReceiveDirectory()).toBe("/Users/lin/Downloads/DeskLink");
+	});
+
+	it("getClipboardState 原样返回后台的三个字段", async () => {
+		wailsRuntime.callByName.mockResolvedValue({
+			isEnabled: true,
+			isSessionActive: false,
+			isSupported: true,
+		});
+		const { wailsDataSource } = await loadModules();
+
+		expect(await wailsDataSource.getClipboardState()).toEqual({
+			isEnabled: true,
+			isSessionActive: false,
+			isSupported: true,
+		});
+	});
 
 	it("listPeerLinks 收到 null 时返回空数组", async () => {
 		wailsRuntime.callByName.mockResolvedValue(null);
@@ -217,6 +302,36 @@ describe("Wails 数据源事件订阅", () => {
 		{
 			method: "onSessionEnded",
 			eventName: "desk:session-ended",
+		},
+
+		{
+			method: "onClipboardState",
+			eventName: "desk:clipboard-state",
+		},
+
+		{
+			method: "onClipboardSynced",
+			eventName: "desk:clipboard-synced",
+		},
+
+		{
+			method: "onClipboardSkipped",
+			eventName: "desk:clipboard-skipped",
+		},
+
+		{
+			method: "onTransferStarted",
+			eventName: "desk:transfer-started",
+		},
+
+		{
+			method: "onTransferProgress",
+			eventName: "desk:transfer-progress",
+		},
+
+		{
+			method: "onTransferFinished",
+			eventName: "desk:transfer-finished",
 		},
 	] as const;
 
@@ -395,6 +510,20 @@ describe("桌面数据源选择与快照合并", () => {
 
 		expect(wailsRuntime.eventsOn.mock.calls[0][0]).toBe("desk:session-ended");
 		expect(cancelEvent).toHaveBeenCalledTimes(1);
+	});
+
+	it("入口把剪贴板与传输方法转交给真实服务", async () => {
+		injectWailsEnvironment();
+		wailsRuntime.callByName.mockResolvedValue("t-1");
+		const { deskDataSource } = await loadModules();
+
+		await deskDataSource.sendFiles("peer-1", ["/a"]);
+		await deskDataSource.cancelTransfer("t-1");
+		await deskDataSource.setClipboardSyncEnabled(true);
+
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.SendFiles`, "peer-1", ["/a"]);
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.CancelTransfer`, "t-1");
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.SetClipboardSyncEnabled`, true);
 	});
 
 	it("入口事件订阅在订阅函数返回前取消时不订阅", async () => {
@@ -618,5 +747,214 @@ describe("浏览器模拟实现", () => {
 		});
 
 		expect((await mockDataSource.getLocalStatus()).isRemoteControlAllowed).toBe(false);
+	});
+});
+
+describe("浏览器模拟剪贴板与文件传输", () => {
+	/**
+	 * 收集模拟数据源的传输事件
+	 */
+	async function collectTransferEvents() {
+		const { mockDataSource } = await loadModules();
+		const startedEvents: TransferStartedRespVO[] = [];
+		const progressEvents: TransferProgressRespVO[] = [];
+		const finishedEvents: TransferFinishedRespVO[] = [];
+
+		mockDataSource.onTransferStarted((payload) => {
+			startedEvents.push(payload);
+		});
+		mockDataSource.onTransferProgress((payload) => {
+			progressEvents.push(payload);
+		});
+		mockDataSource.onTransferFinished((payload) => {
+			finishedEvents.push(payload);
+		});
+
+		return {
+			mockDataSource,
+			startedEvents,
+			progressEvents,
+			finishedEvents,
+		};
+	}
+
+	it("剪贴板状态默认开启，切换开关后推送状态事件", async () => {
+		const { mockDataSource } = await loadModules();
+		const stateEvents: ClipboardStateRespVO[] = [];
+		mockDataSource.onClipboardState((payload) => {
+			stateEvents.push(payload);
+		});
+
+		expect((await mockDataSource.getClipboardState()).isEnabled).toBe(true);
+
+		await mockDataSource.setClipboardSyncEnabled(false);
+
+		expect((await mockDataSource.getClipboardState()).isEnabled).toBe(false);
+		expect(stateEvents.length).toBe(1);
+		expect(stateEvents[0].isEnabled).toBe(false);
+	});
+
+	it("选择文件返回两个路径，选择文件夹返回一个路径", async () => {
+		const { mockDataSource } = await loadModules();
+
+		expect((await mockDataSource.pickFilesToSend(false)).length).toBe(2);
+		expect((await mockDataSource.pickFilesToSend(true)).length).toBe(1);
+	});
+
+	it("发送文件后推送 started，逐个文件推进进度，完成后推送 done", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, startedEvents, progressEvents, finishedEvents } = await collectTransferEvents();
+
+		const transferId = await mockDataSource.sendFiles("peer-1", ["/a/报告.pdf"]);
+		await vi.advanceTimersByTimeAsync(20000);
+
+		expect(startedEvents.length).toBe(1);
+		expect(startedEvents[0].transferId).toBe(transferId);
+		expect(startedEvents[0].files.length).toBe(1);
+		expect(startedEvents[0].files[0].name).toBe("报告.pdf");
+		expect(progressEvents.length).toBeGreaterThan(2);
+		expect(progressEvents[0].status).toBe("running");
+		expect(progressEvents[progressEvents.length - 1].status).toBe("done");
+		expect(progressEvents[progressEvents.length - 1].sentBytes).toBe(progressEvents[0].sizeBytes);
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].status).toBe("done");
+		expect(finishedEvents[0].fileCount).toBe(1);
+	});
+
+	it("文件夹展开为多个带相对路径的文件", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, startedEvents } = await collectTransferEvents();
+
+		await mockDataSource.sendFiles("peer-1", await mockDataSource.pickFilesToSend(true));
+		await mockDataSource.cancelTransfer(startedEvents[0].transferId);
+
+		expect(startedEvents[0].files.length).toBe(3);
+		expect(startedEvents[0].files[0].relativePath).toBe("项目资料/需求说明.docx");
+		expect(startedEvents[0].files[0].fileId).toBe("f1");
+	});
+
+	it("进行中取消整批：文件标记取消并推送 cancelled，之后不再推进", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, progressEvents, finishedEvents } = await collectTransferEvents();
+
+		const transferId = await mockDataSource.sendFiles("peer-1", ["/a/b.pdf", "/a/c.pdf"]);
+		await vi.advanceTimersByTimeAsync(500);
+		await mockDataSource.cancelTransfer(transferId);
+		const eventCountAfterCancel = progressEvents.length;
+		await vi.advanceTimersByTimeAsync(20000);
+
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].status).toBe("cancelled");
+		expect(finishedEvents[0].message).toBe("已取消发送");
+		expect(progressEvents.length).toBe(eventCountAfterCancel);
+		expect(progressEvents[progressEvents.length - 1].status).toBe("cancelled");
+	});
+
+	it("取消不存在的批次时不推送任何事件", async () => {
+		const { mockDataSource, finishedEvents } = await collectTransferEvents();
+
+		await mockDataSource.cancelTransfer("missing");
+
+		expect(finishedEvents).toEqual([]);
+	});
+
+	it("已有批次进行中时再次发送被拒绝，没有路径时报没有可发送的文件", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+
+		await expect(mockDataSource.sendFiles("peer-1", [])).rejects.toThrow("没有可发送的文件");
+
+		const transferId = await mockDataSource.sendFiles("peer-1", ["/a/b.pdf"]);
+
+		await expect(mockDataSource.sendFiles("peer-1", ["/a/c.pdf"])).rejects.toThrow("正在传输文件，请等待完成或取消后再发送");
+
+		await mockDataSource.cancelTransfer(transferId);
+	});
+
+	it("超过 1000 个文件时拒绝并报错，不推送 started", async () => {
+		const { mockDataSource, startedEvents } = await collectTransferEvents();
+
+		await expect(mockDataSource.sendFiles("peer-1", ["/a/mock-too-many"])).rejects.toThrow("单次最多发送 1000 个文件，请分批发送");
+
+		expect(startedEvents).toEqual([]);
+	});
+
+	it("对方磁盘不足时用 local 编号推送 started 与 rejected，且不占用批次", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, startedEvents, finishedEvents } = await collectTransferEvents();
+
+		const localId = await mockDataSource.sendFiles("peer-1", ["/a/mock-disk-full.bin"]);
+
+		expect(localId.startsWith("local-")).toBe(true);
+		expect(startedEvents[0].transferId).toBe(localId);
+		expect(finishedEvents[0].status).toBe("rejected");
+		expect(finishedEvents[0].message).toBe("对方磁盘剩余空间不足，已取消发送");
+
+		const nextId = await mockDataSource.sendFiles("peer-1", ["/a/b.pdf"]);
+
+		expect(nextId.startsWith("mock-transfer-")).toBe(true);
+
+		await mockDataSource.cancelTransfer(nextId);
+	});
+
+	it("会话结束时中断进行中的传输并推送会话结束文案", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource, finishedEvents } = await collectTransferEvents();
+
+		await mockDataSource.connectDevice({
+			deviceId: "office-pc",
+			deviceName: "office-pc",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+		await mockDataSource.sendFiles("office-pc", ["/a/b.pdf"]);
+		await mockDataSource.endConnection();
+
+		expect(finishedEvents.length).toBe(1);
+		expect(finishedEvents[0].status).toBe("cancelled");
+		expect(finishedEvents[0].message).toBe("会话已结束，传输中断");
+	});
+
+	it("接收目录可更改，更改后读取到新目录", async () => {
+		const { mockDataSource } = await loadModules();
+
+		const firstDirectory = await mockDataSource.getReceiveDirectory();
+		const pickedDirectory = await mockDataSource.pickReceiveDirectory();
+
+		expect(pickedDirectory).not.toBe(firstDirectory);
+		expect(await mockDataSource.getReceiveDirectory()).toBe(pickedDirectory);
+	});
+
+	it("会话建立后按间隔推送剪贴板同步，关闭同步时不推送，会话结束后停止", async () => {
+		vi.useFakeTimers();
+		const { mockDataSource } = await loadModules();
+		let syncedCount = 0;
+		let skippedCount = 0;
+		mockDataSource.onClipboardSynced(() => {
+			syncedCount += 1;
+		});
+		mockDataSource.onClipboardSkipped(() => {
+			skippedCount += 1;
+		});
+
+		await mockDataSource.connectDevice({
+			deviceId: "office-pc",
+			deviceName: "office-pc",
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+		await vi.advanceTimersByTimeAsync(15000);
+
+		expect(syncedCount).toBe(2);
+		expect(skippedCount).toBe(1);
+
+		await mockDataSource.setClipboardSyncEnabled(false);
+		await vi.advanceTimersByTimeAsync(15000);
+
+		expect(syncedCount).toBe(2);
+
+		await mockDataSource.setClipboardSyncEnabled(true);
+		await mockDataSource.endConnection();
+		await vi.advanceTimersByTimeAsync(15000);
+
+		expect(syncedCount).toBe(2);
 	});
 });
