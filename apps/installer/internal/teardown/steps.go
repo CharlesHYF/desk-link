@@ -1,6 +1,6 @@
 // 卸载引擎的各个步骤实现与占用文件的重启删除处理
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 package teardown
 
@@ -23,6 +23,9 @@ const (
 	selfRunningReason    = "卸载程序自身正在运行"
 	virtualDisplayReason = "1.0 安装器不安装虚拟显示驱动，没有需要卸载的内容"
 )
+
+// desktopRunValueName 是桌面应用写入用户 Run 键的登录项值名，与 apps/desktop/internal/presence 的登录项保持一致。
+const desktopRunValueName = "DeskLink"
 
 // buildSteps 按 progress.UninstallSteps 的顺序组装步骤，每个步骤带取消时的残留说明。
 func (runner *engine) buildSteps() []stepDefinition {
@@ -102,7 +105,7 @@ func (runner *engine) buildSteps() []stepDefinition {
 				return &Leftover{
 					Item:         "卸载项 " + layout.UninstallKeyName,
 					Reason:       cancelledReason,
-					ManualAction: buildUninstallEntryAction(),
+					ManualAction: buildUninstallEntryAction() + "；" + buildRunValueAction(),
 				}
 			},
 		},
@@ -136,6 +139,11 @@ func buildCancelledServiceLeftover(serviceName string) *Leftover {
 // buildUninstallEntryAction 返回手动删除卸载项的操作说明。
 func buildUninstallEntryAction() string {
 	return `在注册表编辑器中删除 HKEY_LOCAL_MACHINE\` + winsys.UninstallRegistryPath + `\` + layout.UninstallKeyName
+}
+
+// buildRunValueAction 返回手动删除桌面应用登录项的操作说明。
+func buildRunValueAction() string {
+	return `在注册表编辑器中删除每个用户 HKEY_CURRENT_USER\` + winsys.UserRunRegistryPath + `\` + desktopRunValueName + ` 值`
 }
 
 // buildOutcome 按残留数量得出步骤结果，没有残留为 done，有残留为 failed。
@@ -324,20 +332,33 @@ func (runner *engine) runRemoveShortcuts(ctx context.Context) stepOutcome {
 	return buildOutcome(leftovers)
 }
 
-// runRemoveUninstallEntry 删除"应用和功能"里的 DeskLink 卸载项。
+// runRemoveUninstallEntry 删除"应用和功能"里的 DeskLink 卸载项与各用户的桌面应用登录项，两项互不影响，各自失败各记残留。
 func (runner *engine) runRemoveUninstallEntry(context.Context) stepOutcome {
+	var leftovers []Leftover
+
 	err := runner.deps.Registry.DeleteUninstallEntry(layout.UninstallKeyName)
 	if err != nil {
 		runner.logger.Error("删除卸载项失败", "key", layout.UninstallKeyName, "error", err)
 
-		return buildOutcome([]Leftover{{
+		leftovers = append(leftovers, Leftover{
 			Item:         "卸载项 " + layout.UninstallKeyName,
 			Reason:       err.Error(),
 			ManualAction: buildUninstallEntryAction(),
-		}})
+		})
 	}
 
-	return stepOutcome{state: progress.StateDone}
+	err = runner.deps.Registry.DeleteUserRunValue(desktopRunValueName)
+	if err != nil {
+		runner.logger.Error("删除桌面应用登录项失败", "value", desktopRunValueName, "error", err)
+
+		leftovers = append(leftovers, Leftover{
+			Item:         "登录项 " + desktopRunValueName,
+			Reason:       err.Error(),
+			ManualAction: buildRunValueAction(),
+		})
+	}
+
+	return buildOutcome(leftovers)
 }
 
 // runRemoveData 按用户选择删除或保留数据目录与各用户的 %APPDATA%\DeskLink。

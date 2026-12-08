@@ -286,6 +286,6 @@
 - `main.go` 中会话订阅的启动移到提示条与托盘启动之后，保证首条会话状态不会在监听方登记前发出；主窗口创建提前到该处。
 **理由**：窗口、托盘与登录项都是平台能力，直接依赖 Wails 与注册表会让这些行为无法在 CI 上测试；会话编号去重比时间窗口去重更确定；登录项一次注册、运行时判断，避免设置页的一个开关要改动系统文件。
 **代价**：提示条位置重启后丢失；登录后即使不显示主窗口也有一个短暂的进程启动；关闭判断依赖 Wails 窗口关闭事件，窗口被系统强制终止时不经过它；Windows 登录项写入使用的依赖在 `go.mod` 里仍标记为间接依赖。
-**影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载删除 Run 值需要 `winsys` 新增接口，当前没有实现，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
+**影响**：登录项文件与注册表值名（`com.desklink.desktop.plist`、`DeskLink`）与 `--background` 参数视为约定，改动要同步 host-service 清理与安装器卸载；Windows 卸载在 `remove-uninstall-entry` 步骤调用 `RegistryController.DeleteUserRunValue("DeskLink")`，删除当前进程 HKCU 与 `HKEY_USERS` 下全部已加载用户配置单元的 Run 值（提权账户与登录用户不同时也能清掉），不加载未登录用户的配置单元，这些账户的残留值只能手动删除，见 `docs/modules/installer/teardown.md`；文档位置见 `docs/modules/desktop/presence.md`、`docs/modules/host-service/cleanup.md`。
 **放弃的方案**：设置开关改变时增删登录项，需要处理失败回滚与提权；用定时器判断会话结束后关闭提示条，延迟不确定且不满足 1 秒；Windows 用 `reg.exe` 命令行写 Run 值，要处理控制台窗口闪烁与输出解析；在 `presence` 里直接引用 Wails 窗口类型，测试要启动真实窗口。
 

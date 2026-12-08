@@ -1,6 +1,6 @@
 // winsysfake 内存实现的单元测试，覆盖调用记录、错误注入与预置状态隔离
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package winsysfake
 
@@ -225,6 +225,28 @@ func TestRegistryReadsSeededAndDeletesEntries(t *testing.T) {
 	assert.False(t, found)
 }
 
+func TestRegistryDeletesUserRunValueFromEveryHive(t *testing.T) {
+	fake := New()
+	registryController := fake.System().Registry
+
+	fake.SeedUserRunValue("current", "DeskLink", `"C:\DeskLink.exe" --background`)
+	fake.SeedUserRunValue("S-1-5-21-1-2-3-1001", "DeskLink", `"C:\DeskLink.exe" --background`)
+	fake.SeedUserRunValue("S-1-5-21-1-2-3-1001", "Other", "other.exe")
+
+	require.NoError(t, registryController.DeleteUserRunValue("DeskLink"))
+	require.NoError(t, registryController.DeleteUserRunValue("DeskLink"))
+
+	_, found := fake.UserRunValue("current", "DeskLink")
+	assert.False(t, found)
+
+	_, found = fake.UserRunValue("S-1-5-21-1-2-3-1001", "DeskLink")
+	assert.False(t, found)
+
+	command, found := fake.UserRunValue("S-1-5-21-1-2-3-1001", "Other")
+	assert.True(t, found)
+	assert.Equal(t, "other.exe", command)
+}
+
 func TestShortcutsCreateAndDelete(t *testing.T) {
 	fake := New()
 	shortcuts := fake.System().Shortcuts
@@ -306,6 +328,9 @@ func TestInjectedErrorsReachEveryController(t *testing.T) {
 			_, _, err := system.Registry.ReadUninstallEntry("x")
 
 			return err
+		}},
+		{name: "registry.delete-user-run", method: MethodRegistryDeleteRun, call: func(system winsys.System) error {
+			return system.Registry.DeleteUserRunValue("x")
 		}},
 		{name: "shortcut.create", method: MethodShortcutCreate, call: func(system winsys.System) error {
 			return system.Shortcuts.Create(winsys.Shortcut{Path: "x"})

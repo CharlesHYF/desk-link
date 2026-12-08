@@ -1,5 +1,5 @@
 # 被控提示、托盘与登录项单元测试用例
-> 测试代码：`apps/desktop/internal/presence/`、`apps/host-service/internal/cleanup/users_test.go`（Go 测试与源码同目录）
+> 测试代码：`apps/desktop/internal/presence/`、`apps/host-service/internal/cleanup/users_test.go`、`apps/installer/internal/teardown/`、`apps/installer/internal/winsys/`（Go 测试与源码同目录）
 > 执行命令：`cd apps/desktop && go test -race ./internal/presence/...`，`cd apps/host-service && go test -race ./internal/cleanup/...`
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
@@ -47,7 +47,11 @@
 | PR-041 | P0 | 开发构建 Start 不注册登录项 | 版本 0.0.0-dev | Start | 登录项不注册 | 与预计一致 | Pass | TestStartSkipsLoginItemForDevBuild |
 | PR-042 | P0 | 清理删除每个用户的登录项 plist | 两个用户都有 plist 与无关 plist | removeUserData | 登录项 plist 被删除，无关 plist 保留，无失败 | 与预计一致 | Pass | TestRemoveUserDataDeletesLoginItemPlistOfEveryUser（`apps/host-service/internal/cleanup/users_test.go`） |
 | PR-043 | P0 | 登录项 plist 不存在不报错 | 用户目录没有 plist | removeUserData | 无失败记录 | 与预计一致 | Pass | TestRemoveUserDataWithoutLoginItemPlistReportsNoFailure |
+| PR-044 | P0 | 卸载删除当前用户与其他已加载用户的 Run 值 | 两个用户配置单元都有 DeskLink 值 | teardown.Run | 两处值都被删除，无残留 | 与预计一致 | Pass | TestRunRemovesEverythingWhenNotKeepingData（`apps/installer/internal/teardown/teardown_test.go`）、TestRegistryDeletesUserRunValueFromEveryHive（`winsysfake`） |
+| PR-045 | P0 | Run 值不存在时卸载不报错 | 没有 Run 值 | teardown.Run | 无残留 | 与预计一致 | Pass | TestRunSucceedsWhenDesktopRunValueDoesNotExist（`leftover_test.go`） |
+| PR-046 | P1 | Run 值删除失败时记残留且卸载项仍被删除 | 注入 registry.delete-user-run 错误 | teardown.Run | 残留 `登录项 DeskLink` 含手动操作，卸载项已删除 | 与预计一致 | Pass | TestRunReportsDesktopRunValueLeftoverWhenDeleteFails |
+| PR-047 | P1 | 仅用户配置单元名被识别 | 用户 SID、_Classes、系统 SID、空串 | isLoadedUserHiveName | 只有用户 SID 为 true | 与预计一致 | Pass | TestIsLoadedUserHiveName（`apps/installer/internal/winsys/winsys_test.go`） |
 
 ## 未覆盖
 - Wails 适配器（`WailsBannerFactory`、`WailsTrayView`、`WailsMainWindow`）与 Windows 注册表实现需要真实窗口系统与注册表，只做编译检查，手工验证项待补充到 `test_cases/desktop/manual/`。
-- Windows 卸载删除 HKCU Run 值：`winsys` 没有对应接口，本次未实现，见 `docs/modules/installer/teardown.md`。
+- Windows 注册表真实实现 `DeleteUserRunValue` 只在 Windows 提权环境跑 `winsys_windows_test.go`，本机只做 `GOOS=windows` 编译与 vet。

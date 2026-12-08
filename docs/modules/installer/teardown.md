@@ -81,10 +81,10 @@ apps/installer/internal/teardown/
 | 5 | `remove-virtual-display` | 1.0 安装器不安装虚拟显示驱动，上报 skipped，保留步骤位置 | 无 |
 | 6 | `remove-program-files` | `RemoveAll(安装目录)`，失败时逐个文件删除，删不掉的登记重启后删除 | 登记失败记需要手动删除的残留 |
 | 7 | `remove-shortcuts` | 删除开始菜单快捷方式、卸载快捷方式、公共桌面快捷方式，再删除开始菜单 DeskLink 目录 | 记残留 |
-| 8 | `remove-uninstall-entry` | `DeleteUninstallEntry("DeskLink")` | 记残留 |
+| 8 | `remove-uninstall-entry` | `DeleteUninstallEntry("DeskLink")`，随后 `DeleteUserRunValue("DeskLink")` 删除桌面应用登录项，两项互不影响 | 各自失败各记一条残留 |
 | 9 | `remove-data` | `KeepData=false` 删除 DataDir 与 `Info.UserAppDataDirs()` 返回的各目录；`KeepData=true` 上报 skipped 并填写 `KeptDataDirs`，用户目录列表失败时只在步骤消息说明这些目录保留，不记删除类残留 | `KeepData=false` 时记残留 |
 
-桌面应用登录项：桌面应用启动时在当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `DeskLink` 值，卸载应删除该值，值不存在视为成功。`winsys.RegistryController` 目前没有读写 HKCU 的方法，要实现需新增 `DeleteUserRunValue(name)`、对应的 `registry_windows.go` 与 `winsysfake` 实现，再在 `remove-uninstall-entry` 步骤之后调用；本次任务文件范围不含 `winsys`，该项尚未实现。
+桌面应用登录项：桌面应用启动时在当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `DeskLink` 值，卸载时 `DeleteUserRunValue("DeskLink")` 同时删除当前进程 HKCU 下的该值，以及 `HKEY_USERS` 下全部已加载用户配置单元（`HKU\<SID>\Software\Microsoft\Windows\CurrentVersion\Run`，只取本地、域与微软账户用户的 SID，排除 `_Classes`）中的该值，覆盖提权账户与登录用户不同的情况。值或键不存在视为成功。已知限制：不加载未登录用户的配置单元，这些账户下的残留值需要用户登录后手动删除，值指向已删除的 exe 时登录只会提示找不到文件。
 
 步骤状态：没有残留为 `done`，有残留为 `failed`，ctx 取消后未执行的步骤为 `skipped`，消息为"卸载已取消，该步骤没有执行"。
 
@@ -117,6 +117,7 @@ RemoveAll(目录) --成功--> 结束
 | 重启后删除也登记失败 | 文件 <路径> | 关闭占用它的程序后手动删除 <路径> |
 | 快捷方式删除失败 | 快捷方式 <路径> | 手动删除文件 <路径> |
 | 卸载项删除失败 | 卸载项 DeskLink | 在注册表编辑器中删除 HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\DeskLink |
+| 登录项删除失败 | 登录项 DeskLink | 在注册表编辑器中删除每个用户 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run\DeskLink 值 |
 | 用户目录列表失败（KeepData=false） | 各用户的 %APPDATA%\DeskLink | 手动删除每个用户的 %APPDATA%\DeskLink 目录 |
 | 目录名不属于 DeskLink | 数据目录 <路径> | 确认目录内容后手动删除 <路径>，引擎不会删除 |
 | ctx 取消 | 对应步骤的项目 | 与上面同类的手动处理方法，Reason 为"卸载已取消，该步骤没有执行" |

@@ -1,6 +1,6 @@
 // Windows 系统操作接口、数据类型、错误与命令行及卸载项参数的组装函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 // Package winsys 为安装与卸载引擎提供可替换的 Windows 系统操作接口。
 package winsys
@@ -31,6 +31,12 @@ const (
 const (
 	// UninstallRegistryPath 是卸载项所在的注册表路径，位于 HKLM 的 64 位视图。
 	UninstallRegistryPath = `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`
+
+	// UserRunRegistryPath 是用户级登录项所在的注册表路径，位于 HKCU 或 HKEY_USERS\<SID> 之下。
+	UserRunRegistryPath = `Software\Microsoft\Windows\CurrentVersion\Run`
+
+	// loadedUserHiveClassesSuffix 是 HKEY_USERS 下用户类注册表的键名后缀，它不是用户配置单元。
+	loadedUserHiveClassesSuffix = "_Classes"
 
 	uninstallValueDisplayName     = "DisplayName"
 	uninstallValueDisplayVersion  = "DisplayVersion"
@@ -137,6 +143,8 @@ type RegistryController interface {
 	ReadUninstallEntry(keyName string) (UninstallEntry, bool, error)
 	// DeleteUninstallEntry 删除卸载项，不存在时返回 nil。
 	DeleteUninstallEntry(keyName string) error
+	// DeleteUserRunValue 删除当前用户与 HKEY_USERS 下全部已加载用户配置单元的 Run 值 name，值或键不存在时返回 nil，不加载未登录用户的配置单元。
+	DeleteUserRunValue(name string) error
 }
 
 // Shortcut 描述一个 .lnk 快捷方式。
@@ -236,6 +244,15 @@ func IsPathUnderDir(path string, dir string) bool {
 	}
 
 	return strings.HasPrefix(normalizedPath, normalizedDir+`\`)
+}
+
+// isLoadedUserHiveName 判断 HKEY_USERS 下的子键名是否为本地或域用户的配置单元，排除系统账户与 _Classes 键。
+func isLoadedUserHiveName(name string) bool {
+	if strings.HasSuffix(name, loadedUserHiveClassesSuffix) {
+		return false
+	}
+
+	return isUserProfileSID(name)
 }
 
 // normalizeWindowsPath 把路径转为小写反斜杠形式并去掉末尾分隔符。

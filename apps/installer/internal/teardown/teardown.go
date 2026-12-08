@@ -1,6 +1,6 @@
 // Windows 卸载引擎入口，按步骤停止服务、删除规则与文件并汇总残留报告
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-08
 
 // Package teardown 实现 DeskLink 的 Windows 卸载流程，只处理 DeskLink 自己的服务、规则与目录。
 package teardown
@@ -81,7 +81,7 @@ type engine struct {
 	report  Report
 }
 
-// Run 按卸载步骤顺序清理服务、规则、文件、快捷方式、卸载项与数据，单步失败时记录残留并继续。
+// Run 按卸载步骤顺序清理服务、规则、文件、快捷方式、卸载项、桌面应用登录项与数据，单步失败时记录残留并继续。
 // 只有前置校验失败才返回 error：安装目录不属于 DeskLink 或缺少安装标记时返回 ErrNotDeskLinkInstall，且不执行任何删除。
 func Run(ctx context.Context, options Options, deps Dependencies, reporter progress.Reporter) (Report, error) {
 	if err := validateDependencies(deps); err != nil {

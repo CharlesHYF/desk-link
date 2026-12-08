@@ -117,7 +117,7 @@ apps/desktop/internal/presence/loginitem_other.go   其他系统空实现
 | 平台 | 清理 |
 | --- | --- |
 | macOS | host-service 清理执行器步骤 6 在每个用户目录下同时删除 `Library/LaunchAgents/com.desklink.desktop.plist`，见 `docs/modules/host-service/cleanup.md` |
-| Windows | 安装器卸载需删除当前用户 HKCU Run 的 `DeskLink` 值，见 `docs/modules/installer/teardown.md` 的待办说明 |
+| Windows | 安装器卸载删除当前用户与已加载用户配置单元的 Run `DeskLink` 值，见 `docs/modules/installer/teardown.md` |
 
 ## 异常与边界
 | 情况 | 行为 |
