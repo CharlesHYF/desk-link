@@ -32,6 +32,7 @@ type FileInfo struct {
 	RelativePath string `protobuf:"bytes,1,opt,name=relative_path,json=relativePath,proto3" json:"relative_path,omitempty"`
 	SizeBytes    uint64 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	// PrepareUpload 返回的传输标识，Upload 必填，Download 不使用
+	// Upload 时为空返回 InvalidArgument
 	// transfer_id 不存在、已过期或不属于当前会话返回 NotFound
 	TransferId    string `protobuf:"bytes,3,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
