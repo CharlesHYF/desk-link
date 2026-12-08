@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "S1-4",
+ "verified_sha": "d442e8b33c2ebd79fdf0c642140df3b3e545b7bc",
+ "base_sha": "6ac4da65d603713659f612744f914aa96abdf450",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:10d6c2e7-eecc-4833-8913-587ab188121c",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:host-security-settings:S1-4:d442e8b33c2e",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "dadff1bf143dad1b0f5f67d53209756a03be5d8861ae535d8e06c05c182ae6fc",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-119089630/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 6ac4da65d603713659f612744f914aa96abdf450..d442e8b33c2ebd79fdf0c642140df3b3e545b7bc --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "56712dfb06a6e267eb299bfbd774b812508a89b7366d794701441abcf57f624c",
+   "output_tail": " docs/decisions.md      | 2 +-\n docs/modules/README.md | 2 +-\n 2 files changed, 2 insertions(+), 2 deletions(-)"
+  },
+  {
+   "cmd": "grep -c '^## 3[1-8]\\. ' docs/decisions.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aa67a169b0bba217aa0aa88a65346920c84c42447c36ba5f7ea65f422c1fe5d8",
+   "output_tail": "8"
+  },
+  {
+   "cmd": "bash -c \"grep '^## ' docs/decisions.md | sort | uniq -d\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git diff main --stat -- docs/decisions.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9bdb0521bebdf4093722c97e4c8f082c9f6dc03f499db3674e0794f13adcbabf",
+   "output_tail": " docs/decisions.md | 85 +++++++++++++++++++++++++++++++++++++++++++++++++++++++\n 1 file changed, 85 insertions(+)"
+  },
+  {
+   "cmd": "git grep -nE '(decisions\\.md`? ?(第 ?)?|决策 ?)3[1-9]([^0-9]|$)'",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "grep -nE '第 ?[0-9]+ ?条|决策 ?[0-9]+|decisions\\.md ?[0-9]' docs/decisions.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61c8dba5e49a0ad230440c72cc5522f8abd9e3cccdbc850995b6f4c536801ca0",
+   "output_tail": "105:**理由**：安装与卸载必须规范且不碰用户自己的 Sunshine、Tailscale、Moonlight（第 8 条）；离线打包保证安装过程不联网；其余几条都是为了让失败可回滚、卸载可删净。\n156:- Sunshine 载荷位置（已作废，改为内置完整 `Sunshine.app`，位于 `Contents/Resources/Sunshine.app` 并部署到 `DataDir/bin/Sunshine.app`，见第 29 条）：应用包内 `Contents/Resources/sunshine/`，部署时复制到 `/Library/Application Support/DeskLink/bin`；缺失且未带 `--allow-missing-sunshine` 时部署失败；开发构建指版本恰好为 `0.0.0-dev` 的构建，自动带该参数，Makefile 的 `VERSION` 默认取 `git describe`，构建开发包须执行 `make build-desktop VERSION=0.0.0-dev` 或不带 ldflags 直接 `go build`，默认版本的 `make` 产物不会带该参数。跳过 Sunshine 的部署会在安装记录写入 `isSunshineSkipped`，状态查询据此不再要求 Sunshine plist 与服务。Sunshine 分支接入后发布构建不得缺少该目录。\n248:**影响**：决策 29 中\"服务启动参数必须指向 `DataDir/sunshine/sunshine.conf`\"在 Windows 上作废，以本条为准；`desklink-bundle` 的 `-sunshine-dir` 仍接受根目录或 `tools\\` 来源，统一登记到 `sunshine/tools/`；安装器 `Layout.SunshineConfigFile()` 仅表示数据目录下的旧位置。\n262:- 被控开关关闭由 `hostStream.HandleRemoteControlChanged` 落实：先结束会话（原因 REMOTE_CONTROL_DISABLED）再停止转发与 Sunshine，开启时启动被挂起的实例并恢复转发。开关关闭时启动服务只创建 Sunshine 实例不启动。这与第 17 条一致：tailnet 接口 47980 仍常驻，由 `RequestSession` 拒绝连接，停止的是 Sunshine 转发端口与局域网接口；与第 29 条一致：Sunshine 由 desk-link 按需启停。\n283:**影响**：zip 内条目名与 JSON 字段名视为约定，改动要同步 `docs/modules/host-service/diagnostics.md`；文档位置见 `docs/modules/host-service/diagnostics.md`、`docs/modules/core/logging.md`、`docs/modules/core/redact.md`。日志文件以 `core/logging` 的轮转日志为准（任务 2 已切换，见第 39 条），本条中按日切分的 logfile 方案作废。"
+  },
+  {
+   "cmd": "git diff --name-only 6ac4da65d603713659f612744f914aa96abdf450..HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e92e6c24c7154955a7f7ded9359fa4677718a04a7767f02104dfd2121152d56e",
+   "output_tail": "docs/decisions.md\ndocs/modules/README.md"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 331,
+   "description": "验收点要求 `git diff main -- docs/decisions.md` 只出现新增的 34 至 38，实际还多出第 39 条。第 39 条是 S1-2 子任务（host-security-settings S1-2，2026-12-09）新增的，不是本提交引入，也不与 main 重号。它属于纯新增，main 原有的 31 至 33 没有任何删除或改动（85 行新增，0 行删除）。不影响正确性，记录在此，方便编排方核对验收口径。",
+   "evidence": "git diff main -- docs/decisions.md | grep -E '^[-+]## ' 输出 +## 34 至 +## 39，没有 - 行；git diff main --stat -- docs/decisions.md: 85 insertions(+)"
+  }
+ ],
+ "created_at": "2026-12-08T17:55:42Z"
+}
