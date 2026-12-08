@@ -69,3 +69,6 @@ LocalService.ExportDiagnostics
 | 日志目录无法读取 | `errors` 记目录与原因 |
 | 系统信息读取失败 | 系统名称回退为 `macOS`、`Windows` 或 `runtime.GOOS`，版本留空，`errors` 记 `system: ...` |
 | ctx 取消 | 返回错误，不生成压缩包 |
+
+## 前端接入
+设置页诊断分区调用 `DeskService.ExportDiagnostics`：内容固定，没有勾选项；导出中显示不确定进度，成功显示返回的 `filePath`，`isCancelled` 为 true 时不提示，失败提示错误原文。界面规则见 `docs/modules/desktop/overview.md` 的"设置页数据接入"。

@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录与连接
  * 创建日期：2026-12-06
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -162,6 +162,13 @@ describe("Wails 数据源方法调用", () => {
 			args: [],
 			call: (source) => source.endActiveSession(),
 		},
+
+		{
+			method: "exportDiagnostics",
+			serviceMethod: "ExportDiagnostics",
+			args: [],
+			call: (source) => source.exportDiagnostics(),
+		},
 	];
 
 	for (const methodCase of METHOD_CASES) {
@@ -193,6 +200,19 @@ describe("Wails 数据源方法调用", () => {
 		const status = await wailsDataSource.getLocalStatus();
 
 		expect(status.tailscaleIps).toEqual([]);
+	});
+
+	it("exportDiagnostics 原样返回保存路径与取消标记", async () => {
+		wailsRuntime.callByName.mockResolvedValue({
+			filePath: "/Users/demo/Desktop/desklink-diagnostics.zip",
+			isCancelled: false,
+		});
+		const { wailsDataSource } = await loadModules();
+
+		expect(await wailsDataSource.exportDiagnostics()).toEqual({
+			filePath: "/Users/demo/Desktop/desklink-diagnostics.zip",
+			isCancelled: false,
+		});
 	});
 
 	it("服务方法失败时错误原样抛出", async () => {
@@ -231,6 +251,11 @@ describe("Wails 数据源事件订阅", () => {
 		{
 			method: "onSessionEnded",
 			eventName: "desk:session-ended",
+		},
+
+		{
+			method: "onActiveSession",
+			eventName: "desk:active-session",
 		},
 	] as const;
 
@@ -363,7 +388,6 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(snapshot.localMachine.connectCode).toBe("482913");
 		expect(snapshot.devices.length).toBe(1);
 		expect(snapshot.devices[0].regionName).toBe("香港");
-		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
 		expect(snapshot.controller.displayText).not.toBe("");
 	});
 
@@ -394,7 +418,7 @@ describe("桌面数据源选择与快照合并", () => {
 
 		expect(snapshot.account.email).toBe("");
 		expect(snapshot.devices).toEqual([]);
-		expect(snapshot.connectionRecords.length).toBeGreaterThan(0);
+		expect(snapshot.releaseNotes.length).toBeGreaterThan(0);
 	});
 
 	it("入口事件订阅在 Wails 环境内订阅真实事件，取消订阅生效", async () => {
@@ -705,5 +729,69 @@ describe("浏览器模拟实现", () => {
 		});
 
 		expect((await mockDataSource.getLocalStatus()).isRemoteControlAllowed).toBe(false);
+	});
+});
+
+describe("浏览器模拟的连接记录、局域网开关与诊断导出", () => {
+	it("连接记录按方向与结果筛选，清空后为空", async () => {
+		const { mockConnectionRecordDataSource } = await import("@/services/modules/mock");
+
+		const allRecords = await mockConnectionRecordDataSource.listConnectionRecords({
+			direction: "all",
+			result: "all",
+		});
+		const controlRecords = await mockConnectionRecordDataSource.listConnectionRecords({
+			direction: "control",
+			result: "all",
+		});
+		const failedRecords = await mockConnectionRecordDataSource.listConnectionRecords({
+			direction: "all",
+			result: "wrong-password",
+		});
+
+		expect(allRecords.length).toBeGreaterThan(controlRecords.length);
+		expect(controlRecords.every((record) => record.direction === "control")).toBe(true);
+		expect(failedRecords.length).toBeGreaterThan(0);
+		expect(failedRecords.every((record) => record.result === "wrong-password")).toBe(true);
+
+		await mockConnectionRecordDataSource.clearConnectionRecords();
+
+		expect(await mockConnectionRecordDataSource.listConnectionRecords({
+			direction: "all",
+			result: "all",
+		})).toEqual([]);
+	});
+
+	it("局域网连接开关写入连接码状态", async () => {
+		const { mockConnectCodeDataSource, mockConnectionRecordDataSource } = await import("@/services/modules/mock");
+
+		await mockConnectionRecordDataSource.setLanConnectAllowed(false);
+
+		expect((await mockConnectCodeDataSource.getConnectCodeInfo()).isLanConnectAllowed).toBe(false);
+
+		await mockConnectionRecordDataSource.setLanConnectAllowed(true);
+
+		expect((await mockConnectCodeDataSource.getConnectCodeInfo()).isLanConnectAllowed).toBe(true);
+	});
+
+	it("诊断导出返回保存路径，结束被控会话时推送无会话事件", async () => {
+		const { mockDeskDataSource } = await import("@/services/modules/mock");
+		const handler = vi.fn();
+		const unsubscribe = mockDeskDataSource.onActiveSession(handler);
+
+		const result = await mockDeskDataSource.exportDiagnostics();
+
+		expect(result.isCancelled).toBe(false);
+		expect(result.filePath).not.toBe("");
+
+		await mockDeskDataSource.endActiveSession();
+
+		expect(handler).toHaveBeenCalledWith({
+			hasActiveSession: false,
+			clientName: "",
+			sessionId: "",
+		});
+
+		unsubscribe();
 	});
 });

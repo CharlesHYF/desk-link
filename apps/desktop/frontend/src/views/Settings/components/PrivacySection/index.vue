@@ -1,18 +1,20 @@
 <!--
-防窥设置：默认开启与对方屏幕提示
+防窥设置：被控时自动开启与屏幕提示文字
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-08
 -->
 <template>
 	<ChCard
 		:reveal="false"
 	>
 		<SettingRow
-			title="连接后自动开启防窥"
-			desc="对方显示器熄灭，本地键鼠输入被屏蔽，断开后恢复"
+			title="被控时自动开启防窥"
+			desc="本机显示器熄灭，本地键鼠输入被屏蔽，断开后恢复"
 		>
 			<ChSwitch
-				v-model="prototypeState.isPrivacyOn"
+				:model-value="settingsState.settings.isPrivacyAutoOn"
+				data-testid="privacy-auto-on"
+				@change="changePrivacyAutoOn"
 			/>
 		</SettingRow>
 
@@ -35,12 +37,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
-import { prototypeState } from "@/store";
+import { loadSettings, saveSettings, settingsState } from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
 const privacyText = ref("这台电脑正在被远程维护");
+
+onMounted(() => {
+	void loadSettings();
+});
+
+/**
+ * 保存被控时是否自动开启防窥
+ * @param isEnabled 是否开启
+ */
+async function changePrivacyAutoOn(isEnabled: boolean): Promise<void> {
+	await saveSettings({
+		isPrivacyAutoOn: isEnabled,
+	});
+}
 </script>
 
 <style scoped>
