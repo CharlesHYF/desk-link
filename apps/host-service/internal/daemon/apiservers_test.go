@@ -5,6 +5,7 @@
 package daemon
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
@@ -119,11 +120,44 @@ func (node *fakeServiceNode) getListenURL() string {
 }
 
 func newServiceOptions(node *fakeServiceNode, discoveryPath string, remoteAddress string) Options {
-	return Options{
+	options := Options{
 		TailnetConfig:         tailnet.Config{Hostname: "work-mac", StateDir: "/tmp/desklink/tailnet"},
 		NewTailnetNode:        func(_ tailnet.Config) (TailnetNode, error) { return node, nil },
 		RemoteAPIAddress:      remoteAddress,
 		LocalAPIDiscoveryPath: discoveryPath,
+	}
+
+	stressDir := os.Getenv("DESKLINK_STRESS_DIR")
+
+	if stressDir != "" {
+		options.ConnectionStatePath = filepath.Join(stressDir, "connections.json")
+		writeStressLogs(filepath.Join(stressDir, LogDirName))
+	}
+
+	return options
+}
+
+// stressLogFileCount 与 stressLogFileBytes 决定压测导出诊断包时日志目录的固定大小。
+const (
+	stressLogFileCount = 2
+	stressLogFileBytes = 1024 * 1024
+)
+
+// writeStressLogs 在目录下写入固定数量与大小的测试日志，供压测导出诊断包，失败时直接中止压测服务。
+func writeStressLogs(logDir string) {
+	if err := os.MkdirAll(logDir, 0o700); err != nil {
+		panic("创建压测日志目录失败: " + err.Error())
+	}
+
+	line := "2026-12-08T10:20:30 level=INFO msg=pair owner@example.com from 100.64.1.23 code=654321 listen=127.0.0.1:47980\n"
+	content := strings.Repeat(line, stressLogFileBytes/len(line))
+
+	for index := range stressLogFileCount {
+		path := filepath.Join(logDir, "desk-link-stress-"+strconv.Itoa(index)+".log")
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			panic("写入压测日志失败: " + err.Error())
+		}
 	}
 }
 
@@ -573,13 +607,33 @@ func TestRunFallsBackToMemoryRecordsWhenRecordsFileIsUnreadable(t *testing.T) {
 	assert.Empty(t, response.Msg.GetRecords())
 }
 
-func TestRunExportDiagnosticsIsUnimplementedUntilExporterIsInjected(t *testing.T) {
+func TestRunExportDiagnosticsReturnsRedactedArchive(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	options := newServiceOptions(node, filepath.Join(t.TempDir(), localapi.DiscoveryFileName), ":47980")
+	stateDir := t.TempDir()
+	logDir := filepath.Join(stateDir, LogDirName)
+	options.ConnectionStatePath = filepath.Join(stateDir, "connections.json")
+	require.NoError(t, os.MkdirAll(logDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, "desk-link-2026-12-08.log"), []byte("pair code=654321 owner@example.com\n"), 0o600))
 	localClient, stop := runUntilLocalAPIReady(t, options)
 	defer stop()
 
-	_, err := localClient.ExportDiagnostics(context.Background(), connect.NewRequest(&desklinkv1.ExportDiagnosticsRequest{}))
+	response, err := localClient.ExportDiagnostics(context.Background(), connect.NewRequest(&desklinkv1.ExportDiagnosticsRequest{}))
 
-	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
+	require.NoError(t, err)
+	assert.Regexp(t, `^desklink-diagnostics-\d{8}-\d{6}\.zip$`, response.Msg.GetSuggestedFileName())
+	require.NotEmpty(t, response.Msg.GetArchive())
+
+	reader, err := zip.NewReader(bytes.NewReader(response.Msg.GetArchive()), int64(len(response.Msg.GetArchive())))
+	require.NoError(t, err)
+
+	entryNames := []string{}
+
+	for _, file := range reader.File {
+		entryNames = append(entryNames, file.Name)
+	}
+
+	assert.Contains(t, entryNames, "manifest.json")
+	assert.Contains(t, entryNames, "tailnet.json")
+	assert.Contains(t, entryNames, "logs/desk-link/desk-link-2026-12-08.log")
 }

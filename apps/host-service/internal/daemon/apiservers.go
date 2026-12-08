@@ -17,6 +17,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connection"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/diagnostics"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localservice"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
@@ -207,6 +208,52 @@ func newRecordStore(options Options, logger *slog.Logger) *records.Store {
 	}
 
 	return memoryStore
+}
+
+// getLogDir 返回服务日志目录，与控制端设备记录文件同目录下的 logs 子目录，没有配置设备记录文件时返回空字符串。
+func getLogDir(options Options) string {
+	if options.ConnectionStatePath == "" {
+		return ""
+	}
+
+	return filepath.Join(filepath.Dir(options.ConnectionStatePath), LogDirName)
+}
+
+// newDiagnosticsCollector 创建诊断信息导出器，日志目录与 Sunshine 配置目录没有配置时压缩包不含对应日志。
+func newDiagnosticsCollector(node ServiceNode, links localservice.PeerLinkSource, store *records.Store, stream *hostStream, options Options) *diagnostics.Collector {
+	collectorOptions := diagnostics.Options{
+		LogDir:            getLogDir(options),
+		SunshineConfigDir: options.SunshineConfigDir,
+		Node:              node,
+		Ports:             &streamPortsSource{stream: stream},
+		Records:           store,
+	}
+
+	if links != nil {
+		collectorOptions.Links = links
+	}
+
+	return diagnostics.NewCollector(collectorOptions)
+}
+
+// streamPortsSource 把被控端串流当前使用的端口组提供给诊断信息导出器。
+type streamPortsSource struct {
+	stream *hostStream
+}
+
+var _ diagnostics.PortsSource = (*streamPortsSource)(nil)
+
+// GetPortsInfo 返回 tailnet 对外基准端口与 Sunshine 实际端口组，Sunshine 没有运行时实际端口组为零值。
+func (source *streamPortsSource) GetPortsInfo() (diagnostics.PortsInfo, error) {
+	source.stream.mutex.Lock()
+	actualSet := source.stream.actualSet
+	source.stream.mutex.Unlock()
+
+	return diagnostics.PortsInfo{
+		BasePort:         ports.StandardBase,
+		ActualSet:        actualSet,
+		IsReusedPrevious: actualSet.Base != 0 && actualSet.Base != ports.FirstCandidateBase,
+	}, nil
 }
 
 // buildSessionEndHandler 创建会话结束处理函数：先补全连接记录，配置了 Sunshine 时再关闭串流。
@@ -523,6 +570,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	mux := http.NewServeMux()
 	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
 	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
+	localService.WithDiagnostics(newDiagnosticsCollector(node, links, recording.store, stream, options))
 	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localService))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 

@@ -1,0 +1,71 @@
+# 诊断包（diagnostics）
+> 模块职责：生成脱敏的诊断信息 zip，供界面导出，只保存到用户选择的位置，不上传
+> 负责人：Claude Sonnet 5.5
+> 所属应用：apps/host-service（`internal/diagnostics`，接入点 `internal/daemon/apiservers.go`）
+> 关联表：无
+> 关联服务：本地接口 `ExportDiagnostics`（见 docs/modules/proto/local-api.md），脱敏见 docs/modules/core/redact.md，日志文件见 docs/modules/core/logfile.md，连接记录见 records.md
+> 需求来源：docs/prd.md 3.14 诊断包、第 4 节安全与隐私底线、验收 27
+
+## 总览
+```ascii
+LocalService.ExportDiagnostics
+          |
+          v
++----------------------+   读取   +---------------------------+
+| diagnostics.Collector| -------> | 端口 / tailnet / 连接记录 |
++----------------------+          | 日志目录 / Sunshine 目录  |
+          |                       +---------------------------+
+          | 每个条目写入前 redact.RedactText
+          v
+   zip 字节 + desklink-diagnostics-YYYYMMDD-HHMMSS.zip
+```
+
+## 功能描述
+`Collector.Export(ctx)` 返回 zip 字节与建议文件名 `desklink-diagnostics-YYYYMMDD-HHMMSS.zip`（本地时间）。任一部分读取失败时在 `manifest.json` 的 `errors` 写明原因并继续，不整体失败；只有 ctx 取消或压缩包本身写入失败才返回错误。
+
+## zip 结构
+| 条目 | 内容 |
+| --- | --- |
+| manifest.json | `exported_at`（RFC 3339）、`desklink_version`（`packages/core/version`）、`sunshine_version`（取不到时为空串）、`system_name`、`system_version`、`errors`（字符串列表，无错误时为空列表） |
+| ports.json | `base_port`（tailnet 对外基准端口，即标准基准端口）、`actual_set`（Sunshine 实际端口组，没有运行时为零值）、`is_reused_previous`（实际基准端口不是首选候选端口 41989，表示沿用上次记录或回退到其他候选） |
+| tailnet.json | `login_state`、`account`（经 MaskEmail）、`tailnet_name`（经 RedactText）、`tailnet_ips`（经 MaskIP）、`peers`（每个对端的 `name` 与 `link_kind`，不含对端 IP 与直连端点） |
+| connection-records.json | 最近 `MaxRecordCount`（50）条连接记录，最新的在前 |
+| logs/desk-link/ | 服务日志目录中最近 7 天修改过的 `.log` 文件 |
+| logs/sunshine/ | Sunshine 配置目录顶层最近 7 天修改过的 `.log` 文件，不递归，不读 `credentials/` 等子目录 |
+
+系统版本：macOS 读 `sw_vers`（`-productName`、`-productVersion`，超时 5 秒），Windows 读注册表 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` 的 `ProductName`、`DisplayVersion` 与 `CurrentBuildNumber`，其他系统 `system_name` 写 `runtime.GOOS`、版本留空。
+
+## 脱敏规则
+全部条目内容（含 JSON）在写入 zip 前统一经 `redact.RedactText`，规则表见 docs/modules/core/redact.md；`tailnet.json` 的账号、tailnet IP 与名称另外先单独掩码，不依赖全文脱敏兜住。
+
+| 内容 | 处理 |
+| --- | --- |
+| 账号邮箱 | `a***@example.com` |
+| tailnet IP、公网 IP | 末段替换为 `x`，回环地址与端口号保持原样 |
+| 设备名 | 保留 |
+| 连接码、固定密码、令牌、凭据字段 | 值替换为 `***` |
+| PEM 私钥块、`tskey-`、`nodekey:`、`privkey:` | 整体替换为占位文字 |
+
+不读取：连接码、固定密码哈希（`connect-code.json`）、`local-api.json` 令牌、tsnet 状态目录、Sunshine 凭据与证书私钥。读取范围只有上表的来源，Sunshine 配置目录只枚举 `.log` 文件。
+
+## 上限常量
+| 常量 | 值 | 说明 |
+| --- | --- | --- |
+| MaxLogBytes | 10 MiB | 每个日志文件只取末尾这么多字节，不丢弃半行 |
+| MaxRecordCount | 50 | 连接记录条数 |
+| logfile.RetentionDays | 7 | 日志时间窗，以导出时间为基准，按文件修改时间判断 |
+
+## 接线
+- `daemon/apiservers.go` 的 `newDiagnosticsCollector` 创建 Collector 并经 `localservice.WithDiagnostics` 注入；日志目录为 `ConnectionStatePath` 所在目录下的 `logs`（`daemon.LogDirName`），与 `cmd/desk-link` 写日志的 `<数据目录>/logs` 是同一个目录；没有配置设备记录文件时不含服务日志。
+- `cmd/desk-link/main.go` 运行后台服务时日志同时写 stderr 与 `<数据目录>/logs/desk-link-YYYY-MM-DD.log`，日志文件无法打开时只写 stderr。deploy 等一次性子命令不写日志文件。
+- Sunshine 版本目前没有来源，`sunshine_version` 为空串。
+
+## 异常
+| 场景 | 行为 |
+| --- | --- |
+| tailnet 状态读取失败 | `tailnet.json` 仍写入（含对端），`errors` 记 `tailnet.json: ...` |
+| 端口读取失败 | `ports.json` 写零值，`errors` 记 `ports.json: ...` |
+| 某个日志文件读取失败 | 跳过该文件，`errors` 记条目名与原因 |
+| 日志目录无法读取 | `errors` 记目录与原因 |
+| 系统信息读取失败 | 系统名称回退为 `macOS`、`Windows` 或 `runtime.GOOS`，版本留空，`errors` 记 `system: ...` |
+| ctx 取消 | 返回错误，不生成压缩包 |

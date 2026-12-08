@@ -3,49 +3,58 @@
 > 脚本：`test_cases/stress/remote_api.js`，运行：`bash test_cases/stress/run.sh`
 > 环境：Apple M5，macOS 26.5.1，Go 1.27.2，k6 v2.3.0，服务与 k6 在同一台电脑，经 127.0.0.1 回环
 
-## 本次更新（合并后全量复跑）
-合并 origin/main 后，`remote_api.js` 同时含画质分支的 peer_host_info 与 main 的连接码、固定密码、错误连接码共九个场景，被控端 RequestSession 流程变为 checkConnectable、applyRequestedDisplay、Open。此前两侧报告的数字都来自合并前的单侧代码，不能代表合并后的接口，本次在合并后的代码上运行 `run.sh` 全部九个场景一次，下方数字全部取自这一次运行，旧数字已删除。
-阈值与合并前两侧完全一致，没有放宽，场景没有删减；脚本本次没有改动。
-GetHostInfo 增加 displays、encoder 与 active_display_id，内容来自每秒轮询的缓存，请求路径不调用系统接口；本地接口新增 GetPeerHostInfo、WatchPeerHostInfo、SwitchPeerDisplay。peer_host_info 压测 GetPeerHostInfo：压测服务的假节点没有对端，请求走"对端不存在"的错误路径（返回 unavailable）并混入空 device_id 的参数校验路径，测的是本地代理的校验、对端查找与错误映射成本，不含真实 tailnet 往返。WatchPeerHostInfo 与 SwitchPeerDisplay 依赖活动连接与对端流，只靠单元测试覆盖，不纳入压测。
+## 本次更新（主机安全设置：新增四个本地接口）
+新增 `records_list`（ListConnectionRecords）、`records_clear`（ClearConnectionRecords，写操作）、`lan_connect_toggle`（SetLANConnectAllowed，每轮关闭再开启，写操作）与 `diagnostics_export`（ExportDiagnostics）四个场景，脚本共十三个场景，原九个场景的阈值没有改动。下方数字全部取自合并本次改动后运行 `run.sh` 的同一次结果。
+压测服务为这次改动设置了数据目录：`newServiceOptions` 在 `DESKLINK_STRESS_DIR` 存在时把 `ConnectionStatePath` 指向压测目录，使连接记录落盘，并写入固定的测试日志目录：2 个 `desk-link-stress-*.log`，每个约 1 MiB，每行含邮箱、tailnet IP、连接码与回环地址，导出时要全部读取并脱敏。ExportDiagnostics 的负载是这 2 MiB 日志加端口、tailnet、连接记录与 manifest，不含真实 Sunshine 日志。
 
 ## 结论
-已验证：2026-12-08 在合并后的代码上运行 `bash test_cases/stress/run.sh`，九个场景的全部阈值通过，k6 退出码 0；检查项 386409 次全部成功（100.00%，阈值 rate>0.99）。session_cycle 每轮含 RequestSession、Heartbeat，并交替用 EndSession 与本地 EndActiveSession 结束会话，请求不带 display_id，applyRequestedDisplay 走切到主屏分支；压测服务的会话操作器是否在该电脑上实际触发显示器切换，本次没有单独核实。
+已验证：2026-12-08 运行 `bash test_cases/stress/run.sh`，十三个场景的全部阈值通过，k6 退出码 0；检查项 34390 次全部成功（100.00%，阈值 rate>0.99）。ExportDiagnostics 返回 200、文件名符合 `desklink-diagnostics-YYYYMMDD-HHMMSS.zip`、压缩包以 zip 文件头开头，三项检查全部通过。
 
 关键输出（k6 THRESHOLDS 节）：
 
 ```
 checks                                         'rate>0.99'   rate=100.00%
-http_req_duration{scenario:code_wrong_attempts}    'p(95)<50'   p(95)=340µs
-http_req_duration{scenario:connect_code_info}      'p(95)<50'   p(95)=299.14µs
-http_req_duration{scenario:connect_code_refresh}   'p(95)<50'   p(95)=261.09µs
-http_req_duration{scenario:fixed_password_cycle}   'p(95)<500'  p(95)=35.84ms
-http_req_duration{scenario:host_info}              'p(95)<50'   p(95)=205µs
-http_req_duration{scenario:local_status}           'p(95)<50'   p(95)=257.29µs
-http_req_duration{scenario:local_without_token}    'p(95)<50'   p(95)=238µs
-http_req_duration{scenario:peer_host_info}         'p(95)<50'   p(95)=253.04µs
-http_req_duration{scenario:session_cycle}          'p(95)<50'   p(95)=111µs
-http_req_failed 各场景                             'rate<0.01'  rate=0.00%
+http_req_duration{scenario:code_wrong_attempts}    'p(95)<50'    p(95)=12.42ms
+http_req_duration{scenario:connect_code_info}      'p(95)<50'    p(95)=1.53ms
+http_req_duration{scenario:connect_code_refresh}   'p(95)<50'    p(95)=1.21ms
+http_req_duration{scenario:diagnostics_export}     'p(95)<1500'  p(95)=512.26ms
+http_req_duration{scenario:fixed_password_cycle}   'p(95)<500'   p(95)=37.69ms
+http_req_duration{scenario:host_info}              'p(95)<50'    p(95)=1.25ms
+http_req_duration{scenario:lan_connect_toggle}     'p(95)<100'   p(95)=2.53ms
+http_req_duration{scenario:local_status}           'p(95)<50'    p(95)=1.2ms
+http_req_duration{scenario:local_without_token}    'p(95)<50'    p(95)=1.23ms
+http_req_duration{scenario:peer_host_info}         'p(95)<50'    p(95)=893.84us
+http_req_duration{scenario:records_clear}          'p(95)<100'   p(95)=10.11ms
+http_req_duration{scenario:records_list}           'p(95)<50'    p(95)=7.55ms
+http_req_duration{scenario:session_cycle}          'p(95)<50'    p(95)=7.92ms
+http_req_failed 各场景                             'rate<0.01'   rate=0.00%
 ```
 
 ## 结果
 | 场景 | 请求数 | 失败率 | p95 | 阈值 | 结论 |
 | --- | --- | --- | --- | --- | --- |
-| host_info（200/s，响应含显示器与编码器） | 4001 | 0.00% | 205 us | p95 < 50 ms | 通过 |
-| session_cycle（1 用户循环，含 Heartbeat 与结束会话） | 218355 | 0.00% | 111 us | p95 < 50 ms | 通过 |
-| local_status（50/s） | 1000 | 0.00% | 257.29 us | p95 < 50 ms | 通过 |
-| peer_host_info（50 轮每秒，每轮 2 个请求，期望 503 与 400） | 2000 | 0.00% | 253.04 us | p95 < 50 ms | 通过 |
-| local_without_token（50/s，期望 401） | 约 1000 | 按期望 401 计入成功 | 238 us | p95 < 50 ms | 通过 |
-| connect_code_info（100/s，GetConnectCodeInfo） | 2000 | 0.00% | 299.14 us | p95 < 50 ms | 通过 |
-| connect_code_refresh（50/s，RefreshConnectCode 写操作） | 1000 | 0.00% | 261.09 us | p95 < 50 ms | 通过 |
-| fixed_password_cycle（2/s，SetFixedPassword 加 ClearFixedPassword，含 argon2id） | 80 | 0.00% | 35.84 ms | p95 < 500 ms | 通过 |
-| code_wrong_attempts（20/s，错误连接码，期望 401 或 429） | 约 400 | 按期望 401 与 429 计入成功 | 340 us | p95 < 50 ms | 通过 |
+| host_info（200/s） | 4000 | 0.00% | 1.25 ms | p95 < 50 ms | 通过 |
+| session_cycle（1 用户循环，含 Heartbeat 与结束会话） | 6108 | 0.00% | 7.92 ms | p95 < 50 ms | 通过 |
+| local_status（50/s） | 1001 | 0.00% | 1.2 ms | p95 < 50 ms | 通过 |
+| peer_host_info（50 轮每秒，每轮 2 个请求） | 2000 | 0.00% | 893.84 us | p95 < 50 ms | 通过 |
+| local_without_token（50/s，期望 401） | 约 1000 | 按期望 401 计入成功 | 1.23 ms | p95 < 50 ms | 通过 |
+| connect_code_info（100/s） | 2000 | 0.00% | 1.53 ms | p95 < 50 ms | 通过 |
+| connect_code_refresh（50/s，写操作） | 1000 | 0.00% | 1.21 ms | p95 < 50 ms | 通过 |
+| fixed_password_cycle（2/s，含 argon2id） | 82 | 0.00% | 37.69 ms | p95 < 500 ms | 通过 |
+| code_wrong_attempts（20/s，期望 401 或 429） | 约 400 | 按期望 401 与 429 计入成功 | 12.42 ms | p95 < 50 ms | 通过 |
+| records_list（50/s，ListConnectionRecords） | 1001 | 0.00% | 7.55 ms | p95 < 50 ms | 通过 |
+| records_clear（10/s，ClearConnectionRecords，写操作） | 200 | 0.00% | 10.11 ms | p95 < 100 ms | 通过 |
+| lan_connect_toggle（10 轮每秒，每轮关闭加开启，写操作） | 402 | 0.00% | 2.53 ms | p95 < 100 ms | 通过 |
+| diagnostics_export（2/s，ExportDiagnostics，2 MiB 测试日志） | 41 | 0.00% | 512.26 ms | p95 < 1500 ms | 通过 |
 
-整体：229837 个请求，约 11491 请求每秒，平均耗时 75.8 us，p95 120 us，最大 42.17 ms；迭代 83227 次。local_without_token 与 code_wrong_attempts 没有设置失败率阈值，请求数为总请求数减去其余场景后的约数。
+整体：19236 个请求，约 950 请求每秒，平均耗时 2.39 ms，p95 6.93 ms，最大 566.76 ms。local_without_token 与 code_wrong_attempts 没有设置失败率阈值，请求数为总请求数减去其余场景后的约数。
+
+与上一次报告（九个场景）相比，原有场景的 p95 普遍从几百微秒升到 1 至 2 毫秒，session_cycle 的请求数从 218355 降到 6108，原因有两个，数字不能直接对比：一是 diagnostics_export 每次读取并脱敏 2 MiB 日志，约 0.3 秒的 CPU 与其他场景同时竞争；二是压测服务这次让连接记录落盘，session_cycle 每轮会话都要整文件原子写一次记录，而上一次记录只在内存。原阈值依然通过，没有放宽。
 
 ## 范围与局限
 1. 压测对象是真实的路由、鉴权拦截器、会话管理与本地校验中间件，但 tailnet 身份用的是恒定返回同账号的假节点，没有经过真实 tsnet 的 WhoIs；真实 WhoIs 的耗时需要在两台设备组成的 tailnet 上实测，不在本次范围内。
 2. 回环网络没有 tailnet 加密与中继开销，数值只说明服务端处理本身不是瓶颈，不能当作跨网络延迟。
 3. 压测服务所在电脑的显示器查询用真实的 `display.List`，每秒轮询一次不在请求路径上；Sunshine 没有运行，encoder 为降级结果（仅 H.264，4K 60 fps），Sunshine 在线时 serverinfo 读取同样发生在 30 秒刷新里，不影响 GetHostInfo 耗时。
 4. 错误连接码场景只来自同一个来源 IP，会很快进入 5 分钟锁定并返回 429，没有覆盖全局 20 次暂停；该规则由单元测试覆盖。固定密码连接的 argon2id 校验耗时只在 SetFixedPassword 中测到哈希成本，连接路径的校验成本相同量级，约 20 ms，由输错锁定规则限制频率。
-5. 当前接口都是轻量的内存操作；剪贴板、文件、配对等后续实现的接口需要在落地时补压测场景。
+5. ExportDiagnostics 的耗时随日志大小线性增长（脱敏约 80 ms 每 MiB），真实导出每个文件最多读取末尾 10 MiB、日志目录与 Sunshine 目录最多各 8 个文件，最坏约 160 MiB 文本的脱敏耗时约十几秒，本压测只测固定 2 MiB 的规模，最坏规模由单元测试验证截取行为、没有压测。除 ExportDiagnostics 外的接口都是轻量的内存或小文件操作；剪贴板、文件、配对等后续实现的接口需要在落地时补压测场景。
 6. 局域网接口监听与 `ConnectDevice` 直连参数复用 tailnet 处理器，压测服务未开启局域网监听，本次复跑没有覆盖局域网入口；需要实测局域网监听时给压测服务设置 `LANRemoteAPIAddress` 后复跑 `run.sh`。

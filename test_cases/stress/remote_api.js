@@ -6,6 +6,7 @@
 
 import http from 'k6/http';
 import { check } from 'k6';
+import encoding from 'k6/encoding';
 
 const DISCOVERY = JSON.parse(open(__ENV.DISCOVERY_FILE));
 const REMOTE_URL = `http://${__ENV.REMOTE_ADDR}`;
@@ -97,6 +98,42 @@ export const options = {
 			maxVUs: 50,
 			exec: 'requestSessionWithWrongCode',
 		},
+		records_list: {
+			executor: 'constant-arrival-rate',
+			rate: 50,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 5,
+			maxVUs: 50,
+			exec: 'listConnectionRecords',
+		},
+		records_clear: {
+			executor: 'constant-arrival-rate',
+			rate: 10,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 2,
+			maxVUs: 20,
+			exec: 'clearConnectionRecords',
+		},
+		lan_connect_toggle: {
+			executor: 'constant-arrival-rate',
+			rate: 10,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 2,
+			maxVUs: 20,
+			exec: 'toggleLANConnectAllowed',
+		},
+		diagnostics_export: {
+			executor: 'constant-arrival-rate',
+			rate: 2,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 2,
+			maxVUs: 20,
+			exec: 'exportDiagnostics',
+		},
 	},
 	thresholds: {
 		'http_req_duration{scenario:host_info}': ['p(95)<50'],
@@ -115,6 +152,14 @@ export const options = {
 		'http_req_duration{scenario:fixed_password_cycle}': ['p(95)<500'],
 		'http_req_failed{scenario:fixed_password_cycle}': ['rate<0.01'],
 		'http_req_duration{scenario:code_wrong_attempts}': ['p(95)<50'],
+		'http_req_duration{scenario:records_list}': ['p(95)<50'],
+		'http_req_failed{scenario:records_list}': ['rate<0.01'],
+		'http_req_duration{scenario:records_clear}': ['p(95)<100'],
+		'http_req_failed{scenario:records_clear}': ['rate<0.01'],
+		'http_req_duration{scenario:lan_connect_toggle}': ['p(95)<100'],
+		'http_req_failed{scenario:lan_connect_toggle}': ['rate<0.01'],
+		'http_req_duration{scenario:diagnostics_export}': ['p(95)<1500'],
+		'http_req_failed{scenario:diagnostics_export}': ['rate<0.01'],
 		checks: ['rate>0.99'],
 	},
 };
@@ -248,4 +293,41 @@ export function requestSessionWithWrongCode() {
 	);
 
 	check(response, { '错误连接码被拒绝为 401 或 429': (reply) => reply.status === 401 || reply.status === 429 });
+}
+
+export function listConnectionRecords() {
+	const response = http.post(`${LOCAL_URL}/desklink.v1.LocalService/ListConnectionRecords`, '{}', { headers: LOCAL_HEADERS });
+
+	check(response, { 'ListConnectionRecords 返回 200': (reply) => reply.status === 200 });
+}
+
+export function clearConnectionRecords() {
+	const response = http.post(`${LOCAL_URL}/desklink.v1.LocalService/ClearConnectionRecords`, '{}', { headers: LOCAL_HEADERS });
+
+	check(response, { 'ClearConnectionRecords 返回 200': (reply) => reply.status === 200 });
+}
+
+export function toggleLANConnectAllowed() {
+	const disable = http.post(`${LOCAL_URL}/desklink.v1.LocalService/SetLANConnectAllowed`, JSON.stringify({ isAllowed: false }), { headers: LOCAL_HEADERS });
+	const enable = http.post(`${LOCAL_URL}/desklink.v1.LocalService/SetLANConnectAllowed`, JSON.stringify({ isAllowed: true }), { headers: LOCAL_HEADERS });
+
+	check(disable, { 'SetLANConnectAllowed 关闭返回 200': (reply) => reply.status === 200 });
+	check(enable, { 'SetLANConnectAllowed 开启返回 200': (reply) => reply.status === 200 });
+}
+
+export function exportDiagnostics() {
+	const response = http.post(`${LOCAL_URL}/desklink.v1.LocalService/ExportDiagnostics`, '{}', { headers: LOCAL_HEADERS });
+
+	const isOk = check(response, {
+		'ExportDiagnostics 返回 200': (reply) => reply.status === 200,
+		'ExportDiagnostics 文件名符合格式': (reply) => /^desklink-diagnostics-\d{8}-\d{6}\.zip$/.test(reply.json('suggestedFileName')),
+	});
+
+	if (!isOk) {
+		return;
+	}
+
+	const archive = encoding.b64decode(response.json('archive'));
+
+	check(archive, { 'ExportDiagnostics 压缩包非空且是 zip': (bytes) => bytes.byteLength > 22 && new Uint8Array(bytes)[0] === 0x50 && new Uint8Array(bytes)[1] === 0x4b });
 }
