@@ -1,10 +1,12 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package deskservice
 
 import (
+	"sync"
+
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
@@ -20,6 +22,8 @@ const (
 	EventConnectFinished = "desk:connect-finished"
 	// EventSessionEnded 推送会话结束。
 	EventSessionEnded = "desk:session-ended"
+	// EventActiveSession 推送本机被控会话的开始与结束。
+	EventActiveSession = "desk:active-session"
 )
 
 const (
@@ -129,6 +133,39 @@ type ConnectFinishedEvent struct {
 type SessionEndedEvent struct {
 	DeviceID     string `json:"deviceId"`
 	ErrorMessage string `json:"errorMessage"`
+}
+
+// ActiveSessionState 是本机被控会话状态，既是 desk:active-session 事件载荷，也是 Go 侧监听方收到的参数。
+type ActiveSessionState struct {
+	HasActiveSession bool   `json:"hasActiveSession"`
+	ClientName       string `json:"clientName"`
+	SessionID        string `json:"sessionId"`
+}
+
+// DiagnosticsExportResponse 是导出诊断包的结果，用户在保存对话框中取消时 IsCancelled 为 true 且 FilePath 为空。
+type DiagnosticsExportResponse struct {
+	FilePath    string `json:"filePath"`
+	IsCancelled bool   `json:"isCancelled"`
+}
+
+// serviceExtension 保存 DeskService 的诊断包导出与被控会话订阅状态，按服务实例登记在 serviceExtensions 中。
+type serviceExtension struct {
+	mutex              sync.Mutex
+	saveDialog         SaveFileDialog
+	desktopLogDir      string
+	sessionListeners   []func(ActiveSessionState)
+	lastActiveSession  ActiveSessionState
+	isSessionPublished bool
+}
+
+// serviceExtensions 按 DeskService 实例保存 serviceExtension，实例为单例，不做清理。
+var serviceExtensions sync.Map
+
+// getServiceExtension 获取服务实例对应的扩展状态，不存在时创建。
+func getServiceExtension(service *DeskService) *serviceExtension {
+	extension, _ := serviceExtensions.LoadOrStore(service, &serviceExtension{})
+
+	return extension.(*serviceExtension)
 }
 
 // convertNodeState 把接口的节点状态转换为界面取值。

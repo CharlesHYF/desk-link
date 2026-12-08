@@ -1,6 +1,6 @@
 // 数据目录解析规则的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-08
 
 package deskservice
 
@@ -68,4 +68,48 @@ func TestGetDataDirReadsEnvironment(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "/tmp/desklink-env", dataDir)
+}
+
+func TestResolveDesktopLogDirIn(t *testing.T) {
+	getHomeDir := func() (string, error) {
+		return "/Users/me", nil
+	}
+	getCacheDir := func() (string, error) {
+		return "/home/me/.cache", nil
+	}
+
+	testCases := []struct {
+		name string
+		goos string
+		env  map[string]string
+		want string
+	}{
+		{name: "macOS 使用用户日志目录", goos: "darwin", env: map[string]string{}, want: filepath.Join("/Users/me", "Library", "Logs", "DeskLink")},
+		{name: "Windows 使用 LOCALAPPDATA", goos: "windows", env: map[string]string{"LOCALAPPDATA": "C:\\Users\\me\\AppData\\Local"}, want: filepath.Join("C:\\Users\\me\\AppData\\Local", "DeskLink", "logs")},
+		{name: "其他系统使用用户缓存目录", goos: "linux", env: map[string]string{}, want: filepath.Join("/home/me/.cache", "DeskLink", "logs")},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got, err := resolveDesktopLogDirIn(testCase.goos, newGetenv(testCase.env), getHomeDir, getCacheDir)
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.want, got)
+		})
+	}
+}
+
+func TestResolveDesktopLogDirInErrors(t *testing.T) {
+	failure := func() (string, error) {
+		return "", errors.New("无法获取")
+	}
+
+	_, err := resolveDesktopLogDirIn("windows", newGetenv(map[string]string{}), failure, failure)
+	require.Error(t, err)
+
+	_, err = resolveDesktopLogDirIn("darwin", newGetenv(map[string]string{}), failure, failure)
+	require.Error(t, err)
+
+	_, err = resolveDesktopLogDirIn("linux", newGetenv(map[string]string{}), failure, failure)
+	require.Error(t, err)
 }
