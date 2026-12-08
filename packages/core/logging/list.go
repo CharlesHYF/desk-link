@@ -19,13 +19,23 @@ const RecentLogRetentionDays = 7
 // logFileNamePattern 匹配当前日志 *.log 与轮转备份 *.log.<数字>。
 var logFileNamePattern = regexp.MustCompile(`\.log(\.[0-9]+)?$`)
 
-// ListRecentLogFiles 返回目录顶层修改时间晚于 since 的日志文件完整路径，匹配 *.log 与 *.log.<数字>，按文件名排序，目录不存在时返回空列表。
+// ListRecentLogFiles 返回目录顶层修改时间晚于 since 的日志文件完整路径，匹配 *.log 与 *.log.<数字>，按文件名排序。
+// 目录不存在时返回空列表；路径是文件或无法读取时返回错误，先用 Stat 判定以避开 Windows 上 ReadDir 对文件报路径不存在。
 func ListRecentLogFiles(directory string, since time.Time) ([]string, error) {
-	entries, err := os.ReadDir(directory)
-	if os.IsNotExist(err) {
+	directoryInfo, statErr := os.Stat(directory)
+	if os.IsNotExist(statErr) {
 		return []string{}, nil
 	}
 
+	if statErr != nil {
+		return nil, fmt.Errorf("读取日志目录失败: %w", statErr)
+	}
+
+	if !directoryInfo.IsDir() {
+		return nil, fmt.Errorf("读取日志目录失败: %s 不是目录", directory)
+	}
+
+	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return nil, fmt.Errorf("读取日志目录失败: %w", err)
 	}
