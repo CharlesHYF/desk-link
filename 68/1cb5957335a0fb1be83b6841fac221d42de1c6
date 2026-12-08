@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T5",
+ "verified_sha": "681cb5957335a0fb1be83b6841fac221d42de1c6",
+ "base_sha": "7980020bdb298282fac8eeb31ba25913d93cad8c",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:23ffa349-ffb2-4135-ba69-c65d96250d91",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-file:T5:681cb5957335",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+  "exit_code": 0,
+  "output_sha256": "3458ed0ee4a125c63ccfbfac985379a61be303e6adc6dee8e4b2846e9b5b43da",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-835318002/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 7980020bdb298282fac8eeb31ba25913d93cad8c..681cb5957335a0fb1be83b6841fac221d42de1c6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d6cb82ae814ac75a4575a476cbb6ec198b812af8c68c990a9f5439327864d185",
+   "output_tail": " apps/desktop/frontend/tests/utils/transfer.test.ts | 214 ++++++++++\n .../frontend/tests/views/clipboardSection.test.ts  | 174 ++++++++\n apps/desktop/frontend/tests/views/stream.test.ts   | 167 +++++++-\n .../frontend/tests/views/transferPanel.test.ts     | 340 +++++++++++++++\n docs/modules/desktop/overview.md                   |  43 +-\n test_cases/desktop/unit/desk_data_test_cases.md    |  20 +-\n .../desktop/unit/stream_transfer_test_cases.md     |  28 ++\n 20 files changed, 3245 insertions(+), 279 deletions(-)"
+  },
+  {
+   "cmd": "bash /private/tmp/claude-501/-Library-CodeProject-desk-link/33894dfa-7fd2-4d2c-aa36-48a5d6925a3c/scratchpad/ci-serial.sh",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T5-verify-1-681cb595/apps/desktop/frontend && ./node_modules/.bin/vitest run --config ../../../verify_probe/vitest.probe.config.mts",
+   "claimed_exit": 1,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-file/_review-T5-verify-1-681cb595 && grep -n \"界面接入\\|其他子任务\" docs/modules/desktop/clipboard.md docs/modules/desktop/file-transfer.md",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/utils/transfer.ts",
+   "line": 43,
+   "description": "formatBytes/formatSpeed decide the unit before rounding. Values just under a unit boundary round up to 1024.0 of the smaller unit. For example, 1048575 B shows as '1024.0 KB' instead of '1.0 MB', and 1048570 B/s shows as '1024.0 KB/s'. This affects file size and speed shown in the transfer list. The boundary tests only use exact values like 1023 and 1024, so they miss it. Fix: round first, and if the rounded value reaches 1024, move up one unit.",
+   "evidence": "Probe probe_format_bytes_rounding_boundary: expected '1.0 MB', got '1024.0 KB'. Probe probe_format_speed_rounding_boundary: expected '1.0 MB/s', got '1024.0 KB/s'."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/modules/mock.ts",
+   "line": 1452,
+   "description": "The spec says the mock simulates the over-1000-files and disk-full rejections for browser dev mode. The mock only rejects when a path contains the keyword mock-too-many or mock-disk-full. But pickFilesToSend always returns fixed paths that contain neither keyword, so the 'Send files' and 'Send folder' buttons in browser dev mode can never reach these rejection paths. Only unit tests that call sendFiles directly can. Fix: make one of the mock's pick calls (for example, cycling through results) return a path with the keyword.",
+   "evidence": "Probe probe_mock_rejection_reachable_from_ui: no path returned by pickFilesToSend(false/true) contains a keyword, so isReachable=false."
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/services/index.ts",
+   "line": 210,
+   "description": "This file is outside the allowed change list. It adds the entry-point forwarding for 7 methods and 6 event subscriptions. The change is needed: without it, deskDataSource does not satisfy the extended DeskDataSource interface and type checking fails. It follows the existing pattern and has no side effects. This looks like an omission in the task's allowed list, but it should be recorded.",
+   "evidence": "git diff --name-only 7980020..681cb59, filtered against the allowed list, leaves only apps/desktop/frontend/src/services/index.ts."
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/file-transfer.md",
+   "line": 10,
+   "description": "After T5 connected the UI, docs/modules/desktop/file-transfer.md:10 and docs/modules/desktop/clipboard.md:10 still say 'UI integration is handled by other subtasks'. That statement is now out of date. overview.md is updated, but these two shared docs are not.",
+   "evidence": "grep -n 界面接入 docs/modules/desktop/clipboard.md docs/modules/desktop/file-transfer.md -> clipboard.md:10 '界面接入与服务端处理器由其他子任务负责', file-transfer.md:10 '界面接入由其他子任务负责'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/stream.test.ts",
+   "line": 464,
+   "description": "The test named 'switch text shows clipboard sync on or off' only asserts the is-off class. It never asserts the tooltip text '剪贴板同步中' or '剪贴板同步已关闭'. Test case ST-004 also says the tooltip is not checked. If the text were changed by mistake, the test would still pass, so it is a weak assertion.",
+   "evidence": "stream.test.ts:464-482 asserts only classes() contains/not contains 'is-off' and deskClipboard.isEnabled."
+  }
+ ],
+ "created_at": "2026-12-08T06:20:14Z"
+}
