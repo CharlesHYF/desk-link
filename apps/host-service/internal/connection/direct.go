@@ -1,6 +1,6 @@
 // 控制端按 IP 与临时连接码或固定密码直连被控端，不依赖 tailnet 登录
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connection
 
@@ -22,8 +22,8 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
 
-// codeRequestTimeout 是连接码申请会话的单次超时，覆盖被控端 30 秒的本机确认等待与网络往返。
-const codeRequestTimeout = 40 * time.Second
+// codeConfirmTimeout 是连接码申请会话中本机确认的等待窗口，覆盖被控端 30 秒确认与网络往返，测试中可缩短。
+var codeConfirmTimeout = 40 * time.Second
 
 // getDirectClientIdentity 返回直连时上报给被控端的设备标识与名称，未登录 tailnet 时用电脑名生成标识。
 func (service *Service) getDirectClientIdentity(ctx context.Context) (string, string) {
@@ -105,6 +105,10 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 
 		if errors.As(err, &certificateError) {
 			return nil, newCertificateFailureError(certificateError)
+		}
+
+		if connect.CodeOf(err) == connect.CodeInvalidArgument {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 
 		return nil, mapCodeSessionError(err)
@@ -193,9 +197,10 @@ func (service *Service) resetPairing(deviceID string) deviceRecord {
 	return service.store.getRecord(deviceID)
 }
 
-// requestCodeSession 以连接码或固定密码向被控端申请会话，等待时间覆盖本机确认。
+// requestCodeSession 以连接码或固定密码向被控端申请会话，等待时间为本机确认窗口加显示器切换上限。
 func (service *Service) requestCodeSession(ctx context.Context, client desklinkv1connect.SessionServiceClient, clientID string, clientName string, method desklinkv1.AuthMethod, message *desklinkv1.ConnectDeviceRequest) (*desklinkv1.RequestSessionResponse, error) {
-	callContext, cancel := context.WithTimeout(ctx, codeRequestTimeout)
+	// 被控端确认通过后才切换显示器并可能重启 Sunshine，所以确认窗口之后还要留出切换上限。
+	callContext, cancel := context.WithTimeout(ctx, codeConfirmTimeout+service.displaySwitchTimeout)
 	defer cancel()
 
 	response, err := client.RequestSession(callContext, connect.NewRequest(&desklinkv1.RequestSessionRequest{
@@ -204,6 +209,7 @@ func (service *Service) requestCodeSession(ctx context.Context, client desklinkv
 		AuthMethod:    method,
 		Credential:    message.GetCredential(),
 		QualityPreset: message.GetQualityPreset(),
+		DisplayId:     strings.TrimSpace(message.GetDisplayId()),
 	}))
 
 	if err != nil {

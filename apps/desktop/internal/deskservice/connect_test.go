@@ -5,8 +5,10 @@
 package deskservice
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -993,4 +995,54 @@ func TestConnectByCodePeerUnreachableEmitsPRDMessage(t *testing.T) {
 	require.True(t, isEvent)
 	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", event.Message)
 	assert.Equal(t, reasonPeerOffline, event.Reason)
+}
+
+func TestConnectByCodeAppliesQualityArgsAndDisplay(t *testing.T) {
+	fix := newFixture(t)
+	plan := newSmoothPlan()
+	fakeQuality := newFakeSessionQuality(plan)
+	fix.useQuality(fakeQuality)
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	requests := fix.connection.getRequests()
+
+	require.Len(t, requests, 1)
+	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
+	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, "display-2", requests[0].GetDisplayId())
+	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH, requests[0].GetQualityPreset())
+	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(plan.Selection)}, fix.runner.getStreamArgs())
+	assert.Zero(t, fix.runner.getPlainStarts())
+	assert.Equal(t, []string{"192.168.1.41"}, fakeQuality.buildDevices)
+}
+
+func TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce(t *testing.T) {
+	fix := newFixture(t)
+	fakeQuality := newFakeSessionQuality(ConnectQuality{})
+	fakeQuality.buildError = errors.New("读取被控端信息失败")
+	fix.useQuality(fakeQuality)
+
+	var logOutput bytes.Buffer
+
+	fix.service.logger = slog.New(slog.NewTextHandler(&logOutput, nil))
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	finished, isFinished := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+	require.True(t, isFinished)
+	assert.True(t, finished.IsSuccess)
+	assert.Empty(t, fix.runner.getStreamArgs(), "构建失败时不传画质参数")
+	assert.Equal(t, 1, fix.runner.getPlainStarts())
+
+	requests := fix.connection.getRequests()
+
+	require.Len(t, requests, 1)
+	assert.Empty(t, requests[0].GetDisplayId())
+	assert.Equal(t, 1, strings.Count(logOutput.String(), "构建连接画质失败"), "同一次连接只记录一次降级日志")
 }

@@ -63,7 +63,8 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 
 - 地址在 100.64.0.0/10 或 fd7a:115c:a1e0::/48 内时经 tailnet 拨号并使用 tailnet 回环转发，其余地址（局域网或公网）直接拨号并使用本机网络栈的回环转发。
 - 非 tailnet 地址走 TLS 1.3，握手只接受指纹等于 `peer_certificate_fingerprint`（为空时取本机保存的该 IP 已核对指纹）的证书；两者都没有或不一致时握手失败，临时码、固定密码与会话令牌都不会发出，返回 `CERTIFICATE_UNVERIFIED`，详情 `peer_certificate_fingerprint` 为对端实际出示的指纹。握手成功后本机保存该指纹，下次同一 IP 自动沿用。
-- 申请会话的等待上限为 40 秒，覆盖被控端 30 秒的本机确认。
+- `display_id` 与 `quality_preset` 与同账号连接一样生效：`display_id` 去掉首尾空白后写入 `RequestSession`，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回 `InvalidArgument`，不附带 ConnectFailure。
+- 申请会话的等待上限为 120 秒：本机确认窗口 40 秒（覆盖被控端 30 秒的本机确认）加显示器切换上限 80 秒。被控端确认通过后才会切换显示器并可能重启 Sunshine，只等 40 秒会让控制端先超时而被控端已开会话。
 - 控制端未登录 tailnet 时，`client_id` 取 `desklink-` 加电脑名，`client_name` 取电脑名。
 - 凭据类失败（码或密码错误、来源被锁定、被控端拒绝、确认超时）统一返回 `CREDENTIAL_REJECTED`，connect 错误码沿用被控端返回的 Unauthenticated、ResourceExhausted、PermissionDenied、DeadlineExceeded，错误信息保留被控端文案并由界面原样显示。
 

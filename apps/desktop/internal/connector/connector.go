@@ -102,10 +102,10 @@ var ErrQualityUnsupported = errors.New("当前 Moonlight 启动器不支持画�
 // 返回 true 时附带按新显示器重算的画质选择，连接据此重新启动 Moonlight。
 type ExitChecker func(ctx context.Context) (quality.Selection, bool)
 
-// ConnectOption 是 Connect 的可选项。
+// ConnectOption 是 Connect 与 ConnectByCode 的可选项。
 type ConnectOption func(settings *connectSettings)
 
-// connectSettings 汇总 Connect 的可选项。
+// connectSettings 汇总 Connect 与 ConnectByCode 的可选项。
 type connectSettings struct {
 	isQualitySet bool
 	selection    quality.Selection
@@ -215,18 +215,27 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 
 // ConnectByCode 用临时连接码或固定密码按 IP 直连被控端，后续配对与串流步骤与 Connect 相同，IP 同时作为设备 ID。
 // peerFingerprint 是用户从被控端界面核对过的证书指纹，为空时被控端不会收到凭据。
-func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, peerFingerprint string, report ProgressReporter) (*ActiveConnection, error) {
+// options 里的 WithQuality 与 Connect 一样透传 display_id 与档位，并把画质参数追加到串流命令。
+func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, peerFingerprint string, report ProgressReporter, options ...ConnectOption) (*ActiveConnection, error) {
+	settings := connectSettings{}
+
+	for _, option := range options {
+		option(&settings)
+	}
+
 	peerID := normalizePeerAddress(address)
 	request := &desklinkv1.ConnectDeviceRequest{
-		DeviceId:    peerID,
-		PeerAddress: peerID,
-		AuthMethod:  method,
-		Credential:  credential,
+		DeviceId:      peerID,
+		PeerAddress:   peerID,
+		AuthMethod:    method,
+		Credential:    credential,
+		QualityPreset: convertQualityPreset(settings.selection.Preset),
+		DisplayId:     settings.displayID,
 
 		PeerCertificateFingerprint: peerFingerprint,
 	}
 
-	active, err := connector.connectWith(ctx, request, peerID, address, report, connectSettings{})
+	active, err := connector.connectWith(ctx, request, peerID, address, report, settings)
 
 	if err == nil {
 		return active, nil

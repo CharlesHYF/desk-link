@@ -239,7 +239,7 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 	var active *connector.ActiveConnection
 
 	if attempt.codeMethod != desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED {
-		active, err = deskConnector.ConnectByCode(ctx, deviceID, attempt.codeMethod, attempt.credential, attempt.peerFingerprint, reportProgress)
+		active, err = deskConnector.ConnectByCode(ctx, deviceID, attempt.codeMethod, attempt.credential, attempt.peerFingerprint, reportProgress, connectOptions...)
 	} else {
 		active, err = deskConnector.Connect(ctx, deviceID, attempt.deviceName, reportProgress, connectOptions...)
 	}
