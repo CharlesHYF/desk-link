@@ -2,7 +2,7 @@
 
 // 部署流程测试：应用包位置拒绝、AppleScript 转义、授权取消与部署后重新查询
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package setup
 
@@ -19,6 +19,18 @@ import (
 
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
+
+// TestMain 把服务程序来源指向不存在的路径，避免用例读取本机已安装的真实应用包。
+func TestMain(m *testing.M) {
+	missingHelperPath := filepath.Join(os.TempDir(), "desklink-setup-test-missing", "desk-link")
+
+	err := os.Setenv(helperBinaryEnvName, missingHelperPath)
+	if err != nil {
+		os.Exit(1)
+	}
+
+	os.Exit(m.Run())
+}
 
 // newDeployableService 创建应用包内带 Sunshine.app 的服务，非开发版本可以直接部署。
 func newDeployableService(t *testing.T) (*Service, *fakeRunner) {
@@ -248,6 +260,8 @@ func TestDeployDevVersionAllowsMissingSunshineApp(t *testing.T) {
 }
 
 func TestDeployUsesBundleHelperByDefaultAndEnvOverride(t *testing.T) {
+	t.Setenv(helperBinaryEnvName, "")
+
 	service, runner, _ := newTestService(t)
 	service.GetVersion = func() string { return devVersion }
 
@@ -293,6 +307,71 @@ func TestDeployReturnsRequeriedStatusOnSuccess(t *testing.T) {
 	assert.Equal(t, DeployStateReady, response.State)
 	assert.Equal(t, testAppVersion, response.ServiceVersion)
 	assert.Len(t, runner.findCalls("osascript"), 1)
+}
+
+// writeBundleHelper 在应用包内写入服务程序并返回其路径。
+func writeBundleHelper(t *testing.T, bundlePath string, content string) string {
+	t.Helper()
+
+	helperPath := filepath.Join(bundlePath, "Contents", "Resources", "desk-link")
+	require.NoError(t, os.MkdirAll(filepath.Dir(helperPath), 0o755))
+	require.NoError(t, os.WriteFile(helperPath, []byte(content), 0o755))
+
+	return helperPath
+}
+
+func TestGetDeployStatusOutdatedWhenBundleHelperContentDiffers(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	testCases := []struct {
+		name          string
+		bundleContent string
+		expectedState string
+	}{
+		{name: "应用内服务程序内容不同", bundleContent: "new-build", expectedState: DeployStateOutdated},
+		{name: "应用内服务程序内容相同", bundleContent: "x", expectedState: DeployStateReady},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Setenv(helperBinaryEnvName, "")
+
+			service, runner := newDeployableService(t)
+			bundlePath, err := service.BundlePathResolver.ResolveBundlePath()
+			require.NoError(t, err)
+			writeBundleHelper(t, bundlePath, testCase.bundleContent)
+			writeDeployedFiles(t, service.Layout)
+			runner.handler = func(name string, _ []string) ([]byte, error) {
+				if name == service.Layout.HelperBinary() {
+					return []byte(testAppVersion + "\n"), nil
+				}
+
+				return nil, nil
+			}
+
+			response, err := service.GetDeployStatus(context.Background())
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expectedState, response.State)
+			assert.Equal(t, testAppVersion, response.ServiceVersion)
+		})
+	}
+}
+
+func TestResolveExistingHelperPath(t *testing.T) {
+	t.Setenv(helperBinaryEnvName, "")
+
+	bundlePath := filepath.Join(t.TempDir(), "DeskLink.app")
+
+	missingPath, err := resolveExistingHelperPath(bundlePath)
+	require.NoError(t, err)
+	assert.Empty(t, missingPath)
+
+	helperPath := writeBundleHelper(t, bundlePath, "x")
+
+	existingPath, err := resolveExistingHelperPath(bundlePath)
+	require.NoError(t, err)
+	assert.Equal(t, helperPath, existingPath)
 }
 
 func TestDeployReturnsUnsupportedOnNonMacOS(t *testing.T) {
