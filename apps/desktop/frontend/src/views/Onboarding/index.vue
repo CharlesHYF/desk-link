@@ -459,9 +459,10 @@
 						:reveal="false"
 					>
 						<ChSwitch
+							:key="permissionGuideState.resetNonce"
 							:model-value="deskStatus.isRemoteControlAllowed"
 							data-testid="onboard-allow"
-							@update:model-value="changeRemoteControl"
+							@update:model-value="requestRemoteControlAllowed"
 						>
 							允许本机被远程控制
 						</ChSwitch>
@@ -557,6 +558,9 @@
 				</section>
 			</Transition>
 		</div>
+
+		<PermissionGuideDialog
+		/>
 	</div>
 </template>
 
@@ -564,22 +568,23 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { toast } from "@/components";
 import { ONBOARDING_STEPS, PERMISSION_POLL_MS } from "@/constants";
 import { ONBOARDING_COMPLETED_KEY } from "@/router";
 import {
 	deskData,
 	deskStatus,
 	isHostReady,
+	permissionGuideState,
 	prototypeState,
 	refreshPermissionStatus,
 	reopenLoginPage,
+	requestRemoteControlAllowed,
 	runDeploy,
-	setRemoteControlAllowed,
 	setupState,
 	startLogin,
 } from "@/store";
 import { ICONS } from "@/utils/icons";
+import PermissionGuideDialog from "@/views/Shell/components/PermissionGuideDialog/index.vue";
 
 type LoginPhase = "idle" | "waiting" | "approval" | "success" | "error";
 
@@ -856,18 +861,6 @@ async function reopenLogin(): Promise<void> {
 function skipLogin(): void {
 	markOnboardingCompleted();
 	void router.push("/connect-code");
-}
-
-/**
- * 修改是否允许被远程控制，失败时提示原因，开关由 store 回滚
- * @param isAllowed 是否允许
- */
-async function changeRemoteControl(isAllowed: boolean): Promise<void> {
-	try {
-		await setRemoteControlAllowed(isAllowed);
-	} catch (error) {
-		toast.error(`设置失败，已恢复原状态：${getErrorText(error)}`);
-	}
 }
 
 /**

@@ -12,11 +12,13 @@ import ChSwitch from "@/components/ChSwitch/index.vue";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
 import DeskPermissionList from "@/components/DeskPermissionList/index.vue";
 import { PERMISSION_POLL_MS } from "@/constants";
-import { deskSetupSource } from "@/services";
+import { deskDataSource, deskSetupSource } from "@/services";
 import {
+	closePermissionGuide,
 	deskData,
 	deskStatus,
 	loadDeskData,
+	permissionGuideState,
 	prototypeState,
 	reopenLoginPage,
 	setRemoteControlAllowed,
@@ -47,6 +49,10 @@ const STUB_COMPONENT = {
 };
 
 const COMPLETED_KEY = "desklink.onboarding.completed";
+
+const ALLOW_SWITCH_SELECTOR = "[data-testid=\"onboard-allow\"]";
+
+const GUIDE_SELECTOR = "[data-testid=\"permission-guide\"]";
 
 let lastRouter: Router | null = null;
 
@@ -241,6 +247,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+	closePermissionGuide();
+	permissionGuideState.resetNonce = 0;
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	document.body.innerHTML = "";
@@ -885,20 +893,26 @@ describe("引导页登录步骤", () => {
 });
 
 describe("引导页被控设置与完成", () => {
-	it("开关调用 setRemoteControlAllowed", async () => {
+	it("开关调用后台允许被控", async () => {
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "granted"));
+
+		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
 		const wrapper = await mountAtLoginStep();
 
 		await finishLoginStep();
 		wrapper.findComponent(ChSwitch).vm.$emit("update:modelValue", true);
 		await flushPromises();
 
-		expect(setRemoteControlAllowed).toHaveBeenCalledWith(true);
+		expect(backendSpy).toHaveBeenCalledWith({
+			isAllowed: true,
+		});
 
 		wrapper.unmount();
 	});
 
 	it("开关设置失败时 toast 提示且状态保持原值", async () => {
-		vi.mocked(setRemoteControlAllowed).mockRejectedValueOnce(new Error("服务未响应"));
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "granted"));
+		vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockRejectedValueOnce(new Error("服务未响应"));
 
 		const errorSpy = vi.spyOn(toast, "error").mockReturnValue(() => {});
 		const wrapper = await mountAtLoginStep();
@@ -907,7 +921,7 @@ describe("引导页被控设置与完成", () => {
 		wrapper.findComponent(ChSwitch).vm.$emit("update:modelValue", true);
 		await flushPromises();
 
-		expect(errorSpy).toHaveBeenCalledWith("设置失败，已恢复原状态：服务未响应");
+		expect(errorSpy).toHaveBeenCalledWith("设置失败：服务未响应");
 		expect(deskStatus.isRemoteControlAllowed).toBe(false);
 
 		wrapper.unmount();
@@ -942,6 +956,104 @@ describe("引导页被控设置与完成", () => {
 		await clickAction(wrapper, "next");
 
 		expect(wrapper.text()).toContain("已全部授权");
+
+		wrapper.unmount();
+	});
+});
+
+describe("引导页允许被控开关经权限引导", () => {
+	it("缺少权限时打开开关不调用后台，弹出权限引导且开关保持关闭", async () => {
+		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(setRemoteControlAllowed).not.toHaveBeenCalled();
+		expect(backendSpy).not.toHaveBeenCalled();
+		expect(permissionGuideState.isOpen).toBe(true);
+		expect(permissionGuideState.pendingAllow).toBe(true);
+		expect(document.body.querySelector(GUIDE_SELECTOR)).not.toBeNull();
+		expect(wrapper.find(ALLOW_SWITCH_SELECTOR).attributes("aria-checked")).toBe("false");
+		expect(deskStatus.isRemoteControlAllowed).toBe(false);
+
+		wrapper.unmount();
+	});
+
+	it("只缺辅助功能权限时同样弹出权限引导", async () => {
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "missing"));
+
+		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(backendSpy).not.toHaveBeenCalled();
+		expect(permissionGuideState.isOpen).toBe(true);
+		expect(document.body.querySelector(GUIDE_SELECTOR)).not.toBeNull();
+
+		wrapper.unmount();
+	});
+
+	it("权限齐全时打开开关调用后台允许被控且不打开引导", async () => {
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "granted"));
+
+		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(backendSpy).toHaveBeenCalledTimes(1);
+		expect(backendSpy).toHaveBeenCalledWith({
+			isAllowed: true,
+		});
+		expect(permissionGuideState.isOpen).toBe(false);
+		expect(document.body.querySelector(GUIDE_SELECTOR)).toBeNull();
+		expect(wrapper.find(ALLOW_SWITCH_SELECTOR).attributes("aria-checked")).toBe("true");
+
+		wrapper.unmount();
+	});
+
+	it("无需授权的平台打开开关直接允许被控且不打开引导", async () => {
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("not-required", "not-required"));
+
+		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(backendSpy).toHaveBeenCalledWith({
+			isAllowed: true,
+		});
+		expect(permissionGuideState.isOpen).toBe(false);
+
+		wrapper.unmount();
+	});
+
+	it("关闭开关直接调用后台关闭被控且不打开引导", async () => {
+		const backendSpy = vi.spyOn(deskDataSource, "setRemoteControlAllowed").mockResolvedValue();
+
+		deskStatus.isRemoteControlAllowed = true;
+
+		const wrapper = await mountAtLoginStep();
+
+		await finishLoginStep();
+		await wrapper.find(ALLOW_SWITCH_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(backendSpy).toHaveBeenCalledTimes(1);
+		expect(backendSpy).toHaveBeenCalledWith({
+			isAllowed: false,
+		});
+		expect(permissionGuideState.isOpen).toBe(false);
+		expect(document.body.querySelector(GUIDE_SELECTOR)).toBeNull();
 
 		wrapper.unmount();
 	});
