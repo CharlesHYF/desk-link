@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -53,8 +53,6 @@ export interface DeskDevice {
 	latencyMs: number;
 	lastSeen: string;
 	tailnetIp: string;
-	canWake: boolean;
-	wakeRelayName: string;
 	kindText: string;
 	displays: DisplayCapability[];
 	encoder: EncoderCapability;
