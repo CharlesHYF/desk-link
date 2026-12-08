@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "375d401f984fbc4bf047acafa52252097fde655e",
+ "base_sha": "d7f019239cf7098a2356b82b5f0a8c579db4dff7",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:57309f8b-e336-48ab-a9a6-765001223ffd",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:quality-display:C1-1:69350c8ca5c7",
+   "coder:quality-display:R1-1:1a582278b9d4",
+   "coder:quality-display:R1-2:3a68320880dd",
+   "coder:quality-display:R2-1:050c3457879a",
+   "coder:quality-display:R2-2:f5ded88dc982",
+   "coder:quality-display:R3-1:6c72ac700a8d",
+   "coder:quality-display:R3-2:cd1997b61f8e",
+   "coder:quality-display:R4-1:bc9de084c68e",
+   "coder:quality-display:R4-2:4280a2e73a6a",
+   "coder:quality-display:R5-1:f3c59f0c745f",
+   "coder:quality-display:R6-1:177739d78d1d",
+   "coder:quality-display:R7-1:e7e78b4dd69b",
+   "coder:quality-display:R7-2:a211e1c4be75",
+   "coder:quality-display:R8-1:a7bd4a6faa52",
+   "coder:quality-display:S1-1:a9e9b014dd8e",
+   "coder:quality-display:S1-2:2f23650f1b41",
+   "coder:quality-display:S1-3:1dbf86849f43",
+   "coder:quality-display:S1-4:696ec2c74039",
+   "coder:quality-display:T1:b5c8f0d9b3f0",
+   "coder:quality-display:T2:68af3396937c",
+   "coder:quality-display:T3:f7b5a9c6743a",
+   "coder:quality-display:T4:3d4b36185114",
+   "coder:quality-display:T5:d879a785a523",
+   "coder:quality-display:T6:3143c7731f7f"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "ee9eb1e4d63a356f582b18cf44eedad9b87f1276b68d3ce64f31c9ca6cdc44c1",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3767184659/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat d7f019239cf7098a2356b82b5f0a8c579db4dff7..375d401f984fbc4bf047acafa52252097fde655e | tail -80; git log --oneline d7f019239cf7098a2356b82b5f0a8c579db4dff7..375d401f984fbc4bf047acafa52252097fde655e | wc -l",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7fe96eea3d2a4b0ceaf2d5497354ad3408aa5e8b33e124fdb1554748ac503d98",
+   "output_tail": " .../host-service/unit/hostinfo_test_cases.md       |   34 +\n .../host-service/unit/remote_api_test_cases.md     |    7 +\n test_cases/stress/README.md                        |    6 +-\n test_cases/stress/remote_api.js                    |   34 +-\n test_cases/stress/report.md                        |   51 +-\n test_cases/stress/run.sh                           |    2 +-\n 148 files changed, 20542 insertions(+), 1265 deletions(-)\n      58"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-review-a1.log 2>&1; echo \"EXIT=$?\" >> /tmp/ci-local-review-a1.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/quality-display/_review-pr-review-2-a1 && sed -i '' 's/OPERATING_SYSTEM_DARWIN/OPERATING_SYSTEM_MACOS/' verify_probe/zz_probe_quality_test.go.txt && python3 verify_probe/test_probe_pr.py 2>&1 | head -60",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/manager.go",
+   "line": 225,
+   "description": "SetOutputName 先把 manager.outputName 改成新显示器，再停止 Sunshine。Stop 失败时（line 237 直接 return）没有把 outputName 回滚到原值；进程在 isRunning 判断之后、Stop 之前自行退出时，Stop 返回 ErrNotRunning，也走同一路径。此时 Switcher 不会更新 provider.streamDisplayID，但下一次 Start（健康恢复或下次会话）会按新 output_name 写配置。结果是被控端实际串流的显示器与 HostInfo 上报的 active_display_id 不一致。只有 Start 失败的路径走了 rollbackOutputName。",
+   "evidence": "manager.go:223-226 在锁内执行 previousName := manager.outputName; manager.outputName = displayID；manager.go:236-238 为 if err := manager.Stop(restartCtx); err != nil { return fmt.Errorf(\"重启 Sunshine 前停止失败: %w\", err) }，这条路径没有恢复 previousName；switcher.go SwitchDisplay 在 SetOutputName 出错时直接返回，不调用 setStreamDisplayID。触发条件是停止失败或竞态，属于少见情形，不影响主流程。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/quality/preset.go",
+   "line": 28,
+   "description": "被控端原生分辨率低于 1080p 且不是 720p 时（例如 1280×800），均衡档与高清档分辨率相同，码率按 PRD 规则取公式值的 60%，于是低于流畅档：均衡 1280×800 的码率为 6.5 Mbps，流畅 1152×720 为 9 Mbps。档位名称上的码率与\"流畅\"低于\"均衡\"的直觉相反。这是 PRD 3.6 码率规则在小屏上的直接结果，不违反 PRD 文字，建议在 docs/notes.md 记录或让流畅档码率不超过均衡档。",
+   "evidence": "探测 python3 verify_probe/test_probe_pr.py 的输出为 TestProbeLowResolutionDisplay：'高清 · 1280×800 · 60 fps · 11 Mbps'、'均衡 · 1280×800 · 60 fps · 6.5 Mbps'、'流畅 · 1152×720 · 60 fps · 9 Mbps'。preset.go:28-30 只在 balancedResolution == highResolution 时把均衡码率乘 0.6，没有和流畅档比较。"
+  }
+ ],
+ "created_at": "2026-12-08T01:26:26Z"
+}
