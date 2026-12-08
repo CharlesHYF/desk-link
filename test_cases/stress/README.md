@@ -1,9 +1,10 @@
 # 压测说明
-> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService）与本地接口（LocalService）。其余应用与模块没有对外接口，不适用压测。
+> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService）与本地接口（LocalService、ConnectionService.GetPeerHostInfo）。其余应用与模块没有对外接口，不适用压测。
 
 ## 脚本与运行
 | 文件 | 说明 |
 | --- | --- |
+| `remote_api.js` | k6 脚本，五个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
 | `remote_api.js` | k6 脚本，八个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
 | `run.sh` | 编译并启动压测服务（`apps/host-service/internal/daemon/stress_server_test.go`，走真实的 `startAPIServers` 接线），读取发现文件后运行 k6，结束清理 |
 
@@ -15,6 +16,7 @@
 | host_info | GetHostInfo，恒定 200 请求每秒，20 秒 | p95 < 50 ms，失败率 < 1% |
 | session_cycle | 1 个虚拟用户循环 RequestSession 加 EndSession（同一时刻只允许一个会话，不并发） | p95 < 50 ms，失败率 < 1% |
 | local_status | 本地接口 GetLocalStatus（带令牌），恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
+| peer_host_info | 本地接口 ConnectionService.GetPeerHostInfo，每轮一次对端不存在（期望 unavailable）与一次空 device_id（期望 invalid_argument），恒定 50 轮每秒 | p95 < 50 ms，失败率 < 1% |
 | local_without_token | 本地接口不带令牌，期望全部 401，恒定 50 请求每秒 | p95 < 50 ms |
 | connect_code_info | 本地接口 GetConnectCodeInfo，恒定 100 请求每秒 | p95 < 50 ms，失败率 < 1% |
 | connect_code_refresh | 本地接口 RefreshConnectCode（写操作），恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
@@ -32,7 +34,7 @@ macOS 部署与权限服务（`apps/desktop/internal/setup`）是桌面进程内
 应用包删除监视（`apps/host-service/internal/appwatch`）与卸载清理执行器（`apps/host-service/internal/cleanup`）是后台服务内部的文件监视与一次性清理流程，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
 
 部署子命令（`apps/host-service/internal/deploy` 的 install、pause-watch、resume-watch）与后台服务内的应用包删除监视接入，是本机管理员命令与进程内监视，不是对外接口，也没有批量导入导出，压测：不适用。
-ConnectionService（本地接口）只在本机回环上供本机界面调用，每次连接都依赖真实的被控端与 tailnet；SubmitPairingPin（tailnet 接口）按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，压测不能代表真实负载，压测：不适用。会话结束后关闭 Sunshine 串流只由 EndSession、租约过期与本机断开触发，没有额外对外接口。
+ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理的校验与错误路径（见 peer_host_info 项），WatchPeerHostInfo 与 SwitchPeerDisplay 依赖活动连接与对端流，由单元测试覆盖；ConnectDevice 等其余方法只在本机回环上供本机界面调用，每次连接都依赖真实的被控端与 tailnet；SubmitPairingPin（tailnet 接口）按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，压测不能代表真实负载，压测：不适用。会话结束后关闭 Sunshine 串流只由 EndSession、租约过期与本机断开触发，没有额外对外接口。
 
 ## Windows 安装器
 

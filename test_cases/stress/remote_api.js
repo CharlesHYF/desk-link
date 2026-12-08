@@ -1,7 +1,7 @@
 /**
  * desk-link tailnet 接口与本地接口的 k6 压测脚本
  * 创建日期：2026-12-04
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-08
  */
 
 import http from 'k6/http';
@@ -42,6 +42,15 @@ export const options = {
 			preAllocatedVUs: 5,
 			maxVUs: 50,
 			exec: 'getLocalStatus',
+		},
+		peer_host_info: {
+			executor: 'constant-arrival-rate',
+			rate: 50,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 5,
+			maxVUs: 50,
+			exec: 'getPeerHostInfo',
 		},
 		local_without_token: {
 			executor: 'constant-arrival-rate',
@@ -96,6 +105,8 @@ export const options = {
 		'http_req_failed{scenario:session_cycle}': ['rate<0.01'],
 		'http_req_duration{scenario:local_status}': ['p(95)<50'],
 		'http_req_failed{scenario:local_status}': ['rate<0.01'],
+		'http_req_duration{scenario:peer_host_info}': ['p(95)<50'],
+		'http_req_failed{scenario:peer_host_info}': ['rate<0.01'],
 		'http_req_duration{scenario:local_without_token}': ['p(95)<50'],
 		'http_req_duration{scenario:connect_code_info}': ['p(95)<50'],
 		'http_req_failed{scenario:connect_code_info}': ['rate<0.01'],
@@ -114,6 +125,7 @@ export function getHostInfo() {
 	check(response, {
 		'GetHostInfo 返回 200': (reply) => reply.status === 200,
 		'GetHostInfo 含设备名': (reply) => reply.json('hostInfo.deviceName') === 'work-mac',
+		'GetHostInfo 含编码器': (reply) => (reply.json('hostInfo.encoder.codecs') || []).length >= 1,
 	});
 }
 
@@ -181,6 +193,26 @@ export function getLocalStatusWithoutToken() {
 }
 
 const LOCAL_HEADERS = Object.assign({ Authorization: `Bearer ${DISCOVERY.token}` }, JSON_HEADERS);
+
+export function getPeerHostInfo() {
+	const offline = http.post(`${LOCAL_URL}/desklink.v1.ConnectionService/GetPeerHostInfo`, JSON.stringify({ deviceId: 'stress-peer' }), {
+		headers: LOCAL_HEADERS,
+		responseCallback: http.expectedStatuses(503),
+	});
+
+	check(offline, {
+		'GetPeerHostInfo 对端离线返回 unavailable': (reply) => reply.status === 503 && reply.json('code') === 'unavailable',
+	});
+
+	const empty = http.post(`${LOCAL_URL}/desklink.v1.ConnectionService/GetPeerHostInfo`, '{}', {
+		headers: LOCAL_HEADERS,
+		responseCallback: http.expectedStatuses(400),
+	});
+
+	check(empty, {
+		'GetPeerHostInfo 空 device_id 返回 invalid_argument': (reply) => reply.status === 400 && reply.json('code') === 'invalid_argument',
+	});
+}
 
 export function getConnectCodeInfo() {
 	const response = http.post(`${LOCAL_URL}/desklink.v1.LocalService/GetConnectCodeInfo`, '{}', { headers: LOCAL_HEADERS });

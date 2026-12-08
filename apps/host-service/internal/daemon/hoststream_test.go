@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
@@ -751,4 +751,130 @@ func TestHostStreamLeavesServiceControlNilInSubprocessMode(t *testing.T) {
 
 	require.Len(t, fixture.createdOptions, 1)
 	assert.Nil(t, fixture.createdOptions[0].ServiceControl, "子进程模式下服务控制为 nil")
+}
+
+// fakeSwitchingInstance 是切换显示器时换端口组的假 Sunshine 实例，由 SetOutputName 把端口组切到 nextSet。
+type fakeSwitchingInstance struct {
+	*fakeSunshineInstance
+
+	mutex      sync.Mutex
+	currentSet ports.PortSet
+	nextSet    ports.PortSet
+}
+
+func (instance *fakeSwitchingInstance) Start(_ context.Context) (ports.PortSet, error) {
+	instance.recorder.record("sunshine-start")
+
+	instance.mutex.Lock()
+	defer instance.mutex.Unlock()
+
+	return instance.currentSet, nil
+}
+
+func (instance *fakeSwitchingInstance) SetOutputName(_ context.Context, _ string) error {
+	instance.mutex.Lock()
+	defer instance.mutex.Unlock()
+
+	instance.currentSet = instance.nextSet
+
+	return nil
+}
+
+func (instance *fakeSwitchingInstance) PortSet() (ports.PortSet, bool) {
+	instance.mutex.Lock()
+	defer instance.mutex.Unlock()
+
+	return instance.currentSet, true
+}
+
+// lanOpenRecorder 记录一次局域网转发打开使用的端口组。
+type lanOpenRecorder struct {
+	mutex    sync.Mutex
+	openSets []ports.PortSet
+}
+
+func (recorder *lanOpenRecorder) getOpenSets() []ports.PortSet {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+
+	return append([]ports.PortSet(nil), recorder.openSets...)
+}
+
+// newSwitchingStream 创建以端口组 A 启动的串流，tailnet 为未登录状态，局域网转发会打开并记录端口组。
+func newSwitchingStream(t *testing.T, fixture *streamFixture) (*streamOutputController, *hostStream, *lanOpenRecorder, ports.PortSet, ports.PortSet) {
+	t.Helper()
+
+	setA := fixture.instance.portSet
+	setB, err := ports.DerivePortSet(setA.Base + 100)
+	require.NoError(t, err)
+
+	lanRecorder := &lanOpenRecorder{}
+	fixture.options.StartLANForwarding = func(actualSet ports.PortSet) (io.Closer, error) {
+		lanRecorder.mutex.Lock()
+		defer lanRecorder.mutex.Unlock()
+
+		lanRecorder.openSets = append(lanRecorder.openSets, actualSet)
+
+		return &fakeLANForwarding{recorder: fixture.recorder}, nil
+	}
+	fixture.node.setStatus(tailnet.NodeStatus{State: tailnet.LoginStateNeedsLogin})
+
+	instance := &fakeSwitchingInstance{fakeSunshineInstance: fixture.instance, currentSet: setA, nextSet: setB}
+	fixture.options.NewSunshine = func(_ sunshine.Options) (SunshineInstance, error) {
+		return instance, nil
+	}
+
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.Start(context.Background())
+
+	return &streamOutputController{stream: stream}, stream, lanRecorder, setA, setB
+}
+
+func TestSwitchOutputRebuildsLANForwardingWhenPortSetChanges(t *testing.T) {
+	fixture := newStreamFixture(t)
+	controller, _, lanRecorder, setA, setB := newSwitchingStream(t, fixture)
+
+	require.Equal(t, []ports.PortSet{setA}, lanRecorder.getOpenSets(), "启动后局域网转发指向端口组 A")
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.True(t, containsCall(fixture.recorder, "lan-forwarding-close"), "旧局域网转发必须关闭")
+	assert.Equal(t, []ports.PortSet{setA, setB}, lanRecorder.getOpenSets(), "新局域网转发必须指向端口组 B")
+}
+
+func TestSwitchOutputKeepsForwardingWhenPortSetUnchanged(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.node.setStatus(tailnet.NodeStatus{State: tailnet.LoginStateRunning, TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.5")}})
+	fixture.options.IsLANForwardingEnabled = true
+
+	lanRecorder := &lanOpenRecorder{}
+	fixture.options.StartLANForwarding = func(actualSet ports.PortSet) (io.Closer, error) {
+		lanRecorder.mutex.Lock()
+		defer lanRecorder.mutex.Unlock()
+
+		lanRecorder.openSets = append(lanRecorder.openSets, actualSet)
+
+		return &fakeLANForwarding{recorder: fixture.recorder}, nil
+	}
+
+	setA := fixture.instance.portSet
+	instance := &fakeSwitchingInstance{fakeSunshineInstance: fixture.instance, currentSet: setA, nextSet: setA}
+	fixture.options.NewSunshine = func(_ sunshine.Options) (SunshineInstance, error) {
+		return instance, nil
+	}
+
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.Start(context.Background())
+
+	require.Equal(t, []ports.PortSet{setA}, lanRecorder.getOpenSets())
+	require.Len(t, fixture.getForwardConfigs(), 1)
+
+	controller := &streamOutputController{stream: stream}
+
+	require.NoError(t, controller.SetOutputName(context.Background(), "2"))
+
+	assert.False(t, containsCall(fixture.recorder, "lan-forwarding-close"), "端口组不变时不关闭局域网转发")
+	assert.False(t, containsCall(fixture.recorder, "forwarding-close"), "端口组不变时不关闭 tailnet 转发")
+	assert.Len(t, lanRecorder.getOpenSets(), 1, "端口组不变时不重建局域网转发")
+	assert.Len(t, fixture.getForwardConfigs(), 1, "端口组不变时不重建 tailnet 转发")
 }

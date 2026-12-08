@@ -8,6 +8,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { HostInfo } from "./host_info_pb";
+import { file_desklink_v1_host_info } from "./host_info_pb";
 import type { AuthMethod, QualityPreset } from "./session_pb";
 import { file_desklink_v1_session } from "./session_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -16,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file desklink/v1/connection.proto.
  */
 export const file_desklink_v1_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChxkZXNrbGluay92MS9jb25uZWN0aW9uLnByb3RvEgtkZXNrbGluay52MSKDAQoOQ29ubmVjdEZhaWx1cmUSMQoGcmVhc29uGAEgASgOMiEuZGVza2xpbmsudjEuQ29ubmVjdEZhaWx1cmVSZWFzb24SGAoQYnVzeV9jbGllbnRfbmFtZRgCIAEoCRIkChxwZWVyX2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAMgASgJItsBChRDb25uZWN0RGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSMgoOcXVhbGl0eV9wcmVzZXQYAiABKA4yGi5kZXNrbGluay52MS5RdWFsaXR5UHJlc2V0EhQKDHBlZXJfYWRkcmVzcxgDIAEoCRIsCgthdXRoX21ldGhvZBgEIAEoDjIXLmRlc2tsaW5rLnYxLkF1dGhNZXRob2QSEgoKY3JlZGVudGlhbBgFIAEoCRIkChxwZWVyX2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAYgASgJItwBChVDb25uZWN0RGV2aWNlUmVzcG9uc2USEgoKc2Vzc2lvbl9pZBgBIAEoCRIZChFtb29ubGlnaHRfYWRkcmVzcxgCIAEoCRIaChJsb29wYmFja19iYXNlX3BvcnQYAyABKA0SGgoSaXNfbG9vcGJhY2tfcmV1c2VkGAQgASgIEhEKCWlzX3BhaXJlZBgFIAEoCBITCgtwYWlyaW5nX3BpbhgGIAEoCRITCgtkZXZpY2VfbmFtZRgHIAEoCRIfChdjZXJ0aWZpY2F0ZV9maW5nZXJwcmludBgIIAEoCSImChFQYWlyRGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiFAoSUGFpckRldmljZVJlc3BvbnNlIikKFEVuZENvbm5lY3Rpb25SZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSIXChVFbmRDb25uZWN0aW9uUmVzcG9uc2UiKQoURm9yZ2V0UGFpcmluZ1JlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIhcKFUZvcmdldFBhaXJpbmdSZXNwb25zZSqxAwoUQ29ubmVjdEZhaWx1cmVSZWFzb24SJgoiQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9VTlNQRUNJRklFRBAAEicKI0NPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEVFUl9PRkZMSU5FEAESMgouQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9SRU1PVEVfQ09OVFJPTF9ESVNBQkxFRBACEisKJ0NPTk5FQ1RfRkFJTFVSRV9SRUFTT05fQUNDT1VOVF9NSVNNQVRDSBADEiQKIENPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEVFUl9CVVNZEAQSMgouQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9QRUVSX1BFUk1JU1NJT05fTUlTU0lORxAFEioKJkNPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEFJUklOR19USU1FT1VUEAYSLgoqQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9DUkVERU5USUFMX1JFSkVDVEVEEAcSMQotQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9DRVJUSUZJQ0FURV9VTlZFUklGSUVEEAgy6gIKEUNvbm5lY3Rpb25TZXJ2aWNlElYKDUNvbm5lY3REZXZpY2USIS5kZXNrbGluay52MS5Db25uZWN0RGV2aWNlUmVxdWVzdBoiLmRlc2tsaW5rLnYxLkNvbm5lY3REZXZpY2VSZXNwb25zZRJNCgpQYWlyRGV2aWNlEh4uZGVza2xpbmsudjEuUGFpckRldmljZVJlcXVlc3QaHy5kZXNrbGluay52MS5QYWlyRGV2aWNlUmVzcG9uc2USVgoNRW5kQ29ubmVjdGlvbhIhLmRlc2tsaW5rLnYxLkVuZENvbm5lY3Rpb25SZXF1ZXN0GiIuZGVza2xpbmsudjEuRW5kQ29ubmVjdGlvblJlc3BvbnNlElYKDUZvcmdldFBhaXJpbmcSIS5kZXNrbGluay52MS5Gb3JnZXRQYWlyaW5nUmVxdWVzdBoiLmRlc2tsaW5rLnYxLkZvcmdldFBhaXJpbmdSZXNwb25zZUJOWkxnaXRodWIuY29tL0NoYXJsZXNIWUYvZGVzay1saW5rL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9kZXNrbGluay92MTtkZXNrbGlua3YxYgZwcm90bzM", [file_desklink_v1_session]);
+  fileDesc("ChxkZXNrbGluay92MS9jb25uZWN0aW9uLnByb3RvEgtkZXNrbGluay52MSKDAQoOQ29ubmVjdEZhaWx1cmUSMQoGcmVhc29uGAEgASgOMiEuZGVza2xpbmsudjEuQ29ubmVjdEZhaWx1cmVSZWFzb24SGAoQYnVzeV9jbGllbnRfbmFtZRgCIAEoCRIkChxwZWVyX2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAMgASgJIu8BChRDb25uZWN0RGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSMgoOcXVhbGl0eV9wcmVzZXQYAiABKA4yGi5kZXNrbGluay52MS5RdWFsaXR5UHJlc2V0EhQKDHBlZXJfYWRkcmVzcxgDIAEoCRIsCgthdXRoX21ldGhvZBgEIAEoDjIXLmRlc2tsaW5rLnYxLkF1dGhNZXRob2QSEgoKY3JlZGVudGlhbBgFIAEoCRIkChxwZWVyX2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAYgASgJEhIKCmRpc3BsYXlfaWQYByABKAki3AEKFUNvbm5lY3REZXZpY2VSZXNwb25zZRISCgpzZXNzaW9uX2lkGAEgASgJEhkKEW1vb25saWdodF9hZGRyZXNzGAIgASgJEhoKEmxvb3BiYWNrX2Jhc2VfcG9ydBgDIAEoDRIaChJpc19sb29wYmFja19yZXVzZWQYBCABKAgSEQoJaXNfcGFpcmVkGAUgASgIEhMKC3BhaXJpbmdfcGluGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJEh8KF2NlcnRpZmljYXRlX2ZpbmdlcnByaW50GAggASgJIiYKEVBhaXJEZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSIUChJQYWlyRGV2aWNlUmVzcG9uc2UiKQoURW5kQ29ubmVjdGlvblJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIhcKFUVuZENvbm5lY3Rpb25SZXNwb25zZSIpChRGb3JnZXRQYWlyaW5nUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiFwoVRm9yZ2V0UGFpcmluZ1Jlc3BvbnNlIisKFkdldFBlZXJIb3N0SW5mb1JlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIkMKF0dldFBlZXJIb3N0SW5mb1Jlc3BvbnNlEigKCWhvc3RfaW5mbxgBIAEoCzIVLmRlc2tsaW5rLnYxLkhvc3RJbmZvIi0KGFdhdGNoUGVlckhvc3RJbmZvUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiRQoZV2F0Y2hQZWVySG9zdEluZm9SZXNwb25zZRIoCglob3N0X2luZm8YASABKAsyFS5kZXNrbGluay52MS5Ib3N0SW5mbyJBChhTd2l0Y2hQZWVyRGlzcGxheVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJEhIKCmRpc3BsYXlfaWQYAiABKAkiGwoZU3dpdGNoUGVlckRpc3BsYXlSZXNwb25zZSqxAwoUQ29ubmVjdEZhaWx1cmVSZWFzb24SJgoiQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9VTlNQRUNJRklFRBAAEicKI0NPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEVFUl9PRkZMSU5FEAESMgouQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9SRU1PVEVfQ09OVFJPTF9ESVNBQkxFRBACEisKJ0NPTk5FQ1RfRkFJTFVSRV9SRUFTT05fQUNDT1VOVF9NSVNNQVRDSBADEiQKIENPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEVFUl9CVVNZEAQSMgouQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9QRUVSX1BFUk1JU1NJT05fTUlTU0lORxAFEioKJkNPTk5FQ1RfRkFJTFVSRV9SRUFTT05fUEFJUklOR19USU1FT1VUEAYSLgoqQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9DUkVERU5USUFMX1JFSkVDVEVEEAcSMQotQ09OTkVDVF9GQUlMVVJFX1JFQVNPTl9DRVJUSUZJQ0FURV9VTlZFUklGSUVEEAgykgUKEUNvbm5lY3Rpb25TZXJ2aWNlElYKDUNvbm5lY3REZXZpY2USIS5kZXNrbGluay52MS5Db25uZWN0RGV2aWNlUmVxdWVzdBoiLmRlc2tsaW5rLnYxLkNvbm5lY3REZXZpY2VSZXNwb25zZRJNCgpQYWlyRGV2aWNlEh4uZGVza2xpbmsudjEuUGFpckRldmljZVJlcXVlc3QaHy5kZXNrbGluay52MS5QYWlyRGV2aWNlUmVzcG9uc2USVgoNRW5kQ29ubmVjdGlvbhIhLmRlc2tsaW5rLnYxLkVuZENvbm5lY3Rpb25SZXF1ZXN0GiIuZGVza2xpbmsudjEuRW5kQ29ubmVjdGlvblJlc3BvbnNlElYKDUZvcmdldFBhaXJpbmcSIS5kZXNrbGluay52MS5Gb3JnZXRQYWlyaW5nUmVxdWVzdBoiLmRlc2tsaW5rLnYxLkZvcmdldFBhaXJpbmdSZXNwb25zZRJcCg9HZXRQZWVySG9zdEluZm8SIy5kZXNrbGluay52MS5HZXRQZWVySG9zdEluZm9SZXF1ZXN0GiQuZGVza2xpbmsudjEuR2V0UGVlckhvc3RJbmZvUmVzcG9uc2USZAoRV2F0Y2hQZWVySG9zdEluZm8SJS5kZXNrbGluay52MS5XYXRjaFBlZXJIb3N0SW5mb1JlcXVlc3QaJi5kZXNrbGluay52MS5XYXRjaFBlZXJIb3N0SW5mb1Jlc3BvbnNlMAESYgoRU3dpdGNoUGVlckRpc3BsYXkSJS5kZXNrbGluay52MS5Td2l0Y2hQZWVyRGlzcGxheVJlcXVlc3QaJi5kZXNrbGluay52MS5Td2l0Y2hQZWVyRGlzcGxheVJlc3BvbnNlQk5aTGdpdGh1Yi5jb20vQ2hhcmxlc0hZRi9kZXNrLWxpbmsvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2Rlc2tsaW5rL3YxO2Rlc2tsaW5rdjFiBnByb3RvMw", [file_desklink_v1_host_info, file_desklink_v1_session]);
 
 /**
  * ConnectFailure 以 connect 错误详情返回，附在 ConnectDevice 与 PairDevice 的失败错误上。
@@ -94,6 +96,13 @@ export type ConnectDeviceRequest = Message<"desklink.v1.ConnectDeviceRequest"> &
    * @generated from field: string peer_certificate_fingerprint = 6;
    */
   peerCertificateFingerprint: string;
+
+  /**
+   * 开始串流的显示器编号，为空时使用对端主屏
+   *
+   * @generated from field: string display_id = 7;
+   */
+  displayId: string;
 };
 
 /**
@@ -254,6 +263,109 @@ export const ForgetPairingResponseSchema: GenMessage<ForgetPairingResponse> = /*
   messageDesc(file_desklink_v1_connection, 8);
 
 /**
+ * @generated from message desklink.v1.GetPeerHostInfoRequest
+ */
+export type GetPeerHostInfoRequest = Message<"desklink.v1.GetPeerHostInfoRequest"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+};
+
+/**
+ * Describes the message desklink.v1.GetPeerHostInfoRequest.
+ * Use `create(GetPeerHostInfoRequestSchema)` to create a new message.
+ */
+export const GetPeerHostInfoRequestSchema: GenMessage<GetPeerHostInfoRequest> = /*@__PURE__*/
+  messageDesc(file_desklink_v1_connection, 9);
+
+/**
+ * @generated from message desklink.v1.GetPeerHostInfoResponse
+ */
+export type GetPeerHostInfoResponse = Message<"desklink.v1.GetPeerHostInfoResponse"> & {
+  /**
+   * @generated from field: desklink.v1.HostInfo host_info = 1;
+   */
+  hostInfo?: HostInfo | undefined;
+};
+
+/**
+ * Describes the message desklink.v1.GetPeerHostInfoResponse.
+ * Use `create(GetPeerHostInfoResponseSchema)` to create a new message.
+ */
+export const GetPeerHostInfoResponseSchema: GenMessage<GetPeerHostInfoResponse> = /*@__PURE__*/
+  messageDesc(file_desklink_v1_connection, 10);
+
+/**
+ * @generated from message desklink.v1.WatchPeerHostInfoRequest
+ */
+export type WatchPeerHostInfoRequest = Message<"desklink.v1.WatchPeerHostInfoRequest"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+};
+
+/**
+ * Describes the message desklink.v1.WatchPeerHostInfoRequest.
+ * Use `create(WatchPeerHostInfoRequestSchema)` to create a new message.
+ */
+export const WatchPeerHostInfoRequestSchema: GenMessage<WatchPeerHostInfoRequest> = /*@__PURE__*/
+  messageDesc(file_desklink_v1_connection, 11);
+
+/**
+ * @generated from message desklink.v1.WatchPeerHostInfoResponse
+ */
+export type WatchPeerHostInfoResponse = Message<"desklink.v1.WatchPeerHostInfoResponse"> & {
+  /**
+   * @generated from field: desklink.v1.HostInfo host_info = 1;
+   */
+  hostInfo?: HostInfo | undefined;
+};
+
+/**
+ * Describes the message desklink.v1.WatchPeerHostInfoResponse.
+ * Use `create(WatchPeerHostInfoResponseSchema)` to create a new message.
+ */
+export const WatchPeerHostInfoResponseSchema: GenMessage<WatchPeerHostInfoResponse> = /*@__PURE__*/
+  messageDesc(file_desklink_v1_connection, 12);
+
+/**
+ * @generated from message desklink.v1.SwitchPeerDisplayRequest
+ */
+export type SwitchPeerDisplayRequest = Message<"desklink.v1.SwitchPeerDisplayRequest"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: string display_id = 2;
+   */
+  displayId: string;
+};
+
+/**
+ * Describes the message desklink.v1.SwitchPeerDisplayRequest.
+ * Use `create(SwitchPeerDisplayRequestSchema)` to create a new message.
+ */
+export const SwitchPeerDisplayRequestSchema: GenMessage<SwitchPeerDisplayRequest> = /*@__PURE__*/
+  messageDesc(file_desklink_v1_connection, 13);
+
+/**
+ * @generated from message desklink.v1.SwitchPeerDisplayResponse
+ */
+export type SwitchPeerDisplayResponse = Message<"desklink.v1.SwitchPeerDisplayResponse"> & {
+};
+
+/**
+ * Describes the message desklink.v1.SwitchPeerDisplayResponse.
+ * Use `create(SwitchPeerDisplayResponseSchema)` to create a new message.
+ */
+export const SwitchPeerDisplayResponseSchema: GenMessage<SwitchPeerDisplayResponse> = /*@__PURE__*/
+  messageDesc(file_desklink_v1_connection, 14);
+
+/**
  * ConnectFailureReason 是连接失败的原因，界面按它显示对应提示。
  *
  * @generated from enum desklink.v1.ConnectFailureReason
@@ -373,6 +485,36 @@ export const ConnectionService: GenService<{
     methodKind: "unary";
     input: typeof ForgetPairingRequestSchema;
     output: typeof ForgetPairingResponseSchema;
+  },
+  /**
+   * GetPeerHostInfo 经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+   *
+   * @generated from rpc desklink.v1.ConnectionService.GetPeerHostInfo
+   */
+  getPeerHostInfo: {
+    methodKind: "unary";
+    input: typeof GetPeerHostInfoRequestSchema;
+    output: typeof GetPeerHostInfoResponseSchema;
+  },
+  /**
+   * WatchPeerHostInfo 先推送对端当前设备信息，之后每次变化推送一次，调用方取消或对端流结束时结束。
+   *
+   * @generated from rpc desklink.v1.ConnectionService.WatchPeerHostInfo
+   */
+  watchPeerHostInfo: {
+    methodKind: "server_streaming";
+    input: typeof WatchPeerHostInfoRequestSchema;
+    output: typeof WatchPeerHostInfoResponseSchema;
+  },
+  /**
+   * SwitchPeerDisplay 要求对端切换串流显示器，该设备没有活动连接时返回 FAILED_PRECONDITION。
+   *
+   * @generated from rpc desklink.v1.ConnectionService.SwitchPeerDisplay
+   */
+  switchPeerDisplay: {
+    methodKind: "unary";
+    input: typeof SwitchPeerDisplayRequestSchema;
+    output: typeof SwitchPeerDisplayResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_desklink_v1_connection, 0);

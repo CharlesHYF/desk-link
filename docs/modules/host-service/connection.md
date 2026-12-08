@@ -43,8 +43,17 @@
 | Loopback | 必填 | 回环转发 |
 | StatePath | 空 | 设备记录 JSON 文件路径，为空时只在内存中保存 |
 | NewSessionClient | tailnet 地址经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，其余地址访问 `https://<peer>:ports.RemoteAPIPort` 且只信任指纹等于入参 `fingerprint` 的证书 | 按对端地址与用户核对过的证书指纹创建 SessionService 客户端，测试用于指向假被控端 |
+| NewHostInfoClient | 经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，只走 tailnet，与 SessionService 的 tailnet 客户端共用同一个传输 | 按对端 tailnet 地址创建 HostInfoService 客户端 |
 | PairingTimeout | 70 秒 | PairDevice 等待上限：被控端排队最长 30 秒、30 秒配对锁，再留 10 秒余量 |
 | Logger | 丢弃日志 | 日志输出 |
+
+远端调用的单次超时分两档，均不对外暴露为选项：
+
+| 调用 | 超时 | 理由 |
+| --- | --- | --- |
+| 申请会话 `RequestSession`、切换显示器 `SwitchDisplay` | 80 秒 | 两者都可能让被控端重启 Sunshine（`display_id` 为空时同样切回主屏）：停止 10 秒、启动 30 秒、启动失败后回滚原显示器再启动 30 秒，再留 10 秒余量；10 秒会在被控端完成切换前先超时，两端显示器状态不一致 |
+| 拨号探测、心跳、结束会话、读取设备信息 | 10 秒 | 不触发 Sunshine 重启 |
+| 连接码直连申请会话 | 120 秒 | 本机确认窗口 40 秒（`codeConfirmTimeout`，覆盖被控端 30 秒本机确认）加 80 秒显示器切换上限；被控端确认通过后才切换显示器，两段串行发生，等待上限不得小于两者之和 |
 
 ## ConnectDevice
 ### 功能描述
@@ -55,6 +64,7 @@
 | --- | --- | --- | --- | --- |
 | device_id | string | 是 | 去掉首尾空白后非空 | 对端 StableNodeID |
 | quality_preset | QualityPreset | 否 | 无 | 原样传给 RequestSession |
+| display_id | string | 否 | 去掉首尾空白后原样透传 | 开始串流的显示器，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回，不附带 ConnectFailure；连接码直连（`peer_address` 非空）同样生效 |
 
 ### 返回
 | 字段 | 取值 |
@@ -143,6 +153,53 @@
 ## ForgetPairing
 ### 功能描述
 把设备记录中的 `is_paired` 置为 false，不影响 `loopback_base`。device_id 为空返回 `InvalidArgument`，设备没有记录时也成功。
+
+## GetPeerHostInfo
+### 功能描述
+经 tailnet 调用对端 `HostInfoService.GetHostInfo`，原样返回对端设备信息快照。该设备有活动连接时在请求头附带会话令牌，没有连接时不带令牌（被控端按同账号 WhoIs 鉴权）。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 去掉首尾空白后非空 | 对端 StableNodeID |
+
+### 返回
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| host_info | HostInfo | 对端返回的快照，含 displays、encoder 与 active_display_id |
+
+### 异常与错误码
+| 情况 | 错误码 | 说明 |
+| --- | --- | --- |
+| device_id 为空 | `InvalidArgument` | 无 |
+| 对端不存在、离线或拨号失败 | `Unavailable` | 附带 ConnectFailure `PEER_OFFLINE` |
+| 对端返回错误 | 与对端相同 | 保留原错误码，消息前加"对端返回错误" |
+| 网络调用失败（拨号失败、连接中断等客户端生成的错误，connect.IsWireError 为假） | `Unavailable` | 附带 ConnectFailure `PEER_OFFLINE` |
+| 调用方取消 | `Canceled` | 无 |
+
+## WatchPeerHostInfo
+### 功能描述
+经 tailnet 订阅对端 `HostInfoService.WatchHostInfo`，先转发对端当前快照，之后每次对端推送更新就转发一次。调用方取消或对端流正常结束时本流结束并返回成功；对端流以错误结束时按 GetPeerHostInfo 的规则返回错误。入参与鉴权同 GetPeerHostInfo。
+
+## SwitchPeerDisplay
+### 功能描述
+要求对端切换串流显示器：用该设备活动连接的 `session_id` 与会话令牌调用对端 `SessionService.SwitchDisplay`。
+
+### 入参要求
+| 参数名 | 类型 | 必填 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- |
+| device_id | string | 是 | 去掉首尾空白后非空 | 对端 StableNodeID |
+| display_id | string | 是 | 去掉首尾空白后非空 | 目标显示器 ID，取自 HostInfo.displays |
+
+### 返回
+空消息。
+
+### 异常与错误码
+| 情况 | 错误码 | 说明 |
+| --- | --- | --- |
+| device_id 或 display_id 为空 | `InvalidArgument` | 无 |
+| 该设备没有活动连接 | `FailedPrecondition` | 没有会话令牌，不调用对端 |
+| 对端返回错误 | 与对端相同 | 显示器不存在为 `NotFound`，切换失败为 `Unavailable` |
 
 ## 心跳
 - 间隔：首次未知时 10 秒；每次心跳成功后取远端 `lease_seconds` 的三分之一，租约为 0 时沿用上次间隔。
@@ -247,3 +304,6 @@ releaseConnection(releaseByHeartbeat)
 
 ## 测试
 单元测试在 `apps/host-service/internal/connection/` 下，远端用 `httptest` 起假 SessionService，回环转发与对端目录用假实现，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/connection/...`。
+
+### 连接码直连回归用例
+回归用例说明见 `test_cases/host-service/regression/code_session_quality_display_test_cases.md`。

@@ -1,6 +1,6 @@
 // 被控端设备信息与串流能力接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-07
 
 syntax = "proto3";
 
@@ -58,6 +58,8 @@ message HostInfo {
   HostFeatures features = 5;
   repeated Display displays = 6;
   Encoder encoder = 7;
+  // 当前串流（会话中）或将要串流的显示器编号，没有会话时为主屏编号，没有显示器时为空
+  string active_display_id = 8;
 }
 
 // HostPermissions 是被控所需系统权限的授权状态。

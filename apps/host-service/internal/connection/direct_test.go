@@ -1,6 +1,6 @@
 // 连接码直连的单元测试，覆盖参数校验、凭据透传、失败映射与回环转发选择
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connection
 
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -260,4 +261,133 @@ func TestConnectByCodeRequiresPairingAgainAfterPreviousSession(t *testing.T) {
 	require.Regexp(t, fourDigitPattern, second.GetPairingPin())
 	require.NoError(t, testHarness.pairDevice(testLanAddress))
 	require.Equal(t, 2, testHarness.recorder.count("remote-pair"))
+}
+
+func TestConnectByCodeForwardsDisplayAndQuality(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	_, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
+		DeviceId:      testLanAddress,
+		PeerAddress:   testLanAddress,
+		AuthMethod:    desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		Credential:    "123456",
+		DisplayId:     " display-2 ",
+		QualityPreset: desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH,
+	}))
+
+	require.NoError(t, err)
+
+	messages := testHarness.remote.getRequestMessages()
+
+	require.Len(t, messages, 1)
+	require.Equal(t, "display-2", messages[0].GetDisplayId())
+	require.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH, messages[0].GetQualityPreset())
+}
+
+func TestConnectByCodeKeepsDisplayEmptyWhenNotSelected(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+	require.Empty(t, testHarness.remote.getRequestMessages()[0].GetDisplayId())
+}
+
+func TestConnectByCodeWaitsForConfirmWindowPlusDisplaySwitch(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	originalConfirmTimeout := codeConfirmTimeout
+	codeConfirmTimeout = 100 * time.Millisecond
+	testHarness.service.displaySwitchTimeout = 5 * time.Second
+
+	t.Cleanup(func() {
+		codeConfirmTimeout = originalConfirmTimeout
+	})
+
+	testHarness.remote.setRequestFunc(func(ctx context.Context) error {
+		time.Sleep(400 * time.Millisecond)
+
+		return ctx.Err()
+	})
+
+	response, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
+		DeviceId:    testLanAddress,
+		PeerAddress: testLanAddress,
+		AuthMethod:  desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		Credential:  "123456",
+		DisplayId:   "display-2",
+	}))
+
+	require.NoError(t, err)
+	require.Equal(t, "session-1", response.Msg.GetSessionId())
+}
+
+func TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	originalConfirmTimeout := codeConfirmTimeout
+	codeConfirmTimeout = 100 * time.Millisecond
+	testHarness.service.displaySwitchTimeout = 200 * time.Millisecond
+
+	t.Cleanup(func() {
+		codeConfirmTimeout = originalConfirmTimeout
+	})
+
+	testHarness.remote.setRequestFunc(func(ctx context.Context) error {
+		<-ctx.Done()
+
+		return ctx.Err()
+	})
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.Error(t, err)
+	require.Equal(t, 0, testHarness.recorder.count("loopback-open"))
+}
+
+func TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+
+	const remoteConfirmWindow = 30 * time.Second
+
+	var remainingTimeout time.Duration
+
+	testHarness.remote.setRequestFunc(func(ctx context.Context) error {
+		deadline, hasDeadline := ctx.Deadline()
+
+		require.True(t, hasDeadline)
+
+		remainingTimeout = time.Until(deadline)
+
+		return nil
+	})
+
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, remainingTimeout, remoteConfirmWindow+testHarness.service.displaySwitchTimeout-5*time.Second)
+}
+
+func TestConnectByCodePassesThroughInvalidArgumentWhenDisplayRejected(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.useDirectLoopback()
+	testHarness.remote.setRequestFunc(func(_ context.Context) error {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("显示器不存在"))
+	})
+
+	_, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
+		DeviceId:    testLanAddress,
+		PeerAddress: testLanAddress,
+		AuthMethod:  desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
+		Credential:  "123456",
+		DisplayId:   "display-9",
+	}))
+
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	require.Equal(t, 0, testHarness.recorder.count("loopback-open"))
 }

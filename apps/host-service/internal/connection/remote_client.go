@@ -1,6 +1,6 @@
 // 控制端访问被控端 SessionService 的客户端构造与远端错误映射
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package connection
 
@@ -134,8 +134,15 @@ type directClientEntry struct {
 }
 
 // newDefaultSessionClient 创建访问对端 SessionService 的客户端工厂，并返回释放空闲连接的函数。
-// tailnet 地址经 peers.Dial 走明文 HTTP（链路已由 WireGuard 加密），其余地址一律走 HTTPS，只信任指纹等于 fingerprint 的证书。
 func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient, func()) {
+	newSessionClient, _, closeIdle := newDefaultRemoteClients(peers, remotePort)
+
+	return newSessionClient, closeIdle
+}
+
+// newDefaultRemoteClients 创建会话与设备信息客户端工厂，两者共用同一个 tailnet 传输层，并返回释放空闲连接的函数。
+// tailnet 地址经 peers.Dial 走明文 HTTP（链路已由 WireGuard 加密），会话客户端对其余地址走 HTTPS 且只信任指纹等于 fingerprint 的证书，设备信息客户端只走 tailnet。
+func newDefaultRemoteClients(peers PeerDirectory, remotePort int) (func(peer netip.Addr, fingerprint string) desklinkv1connect.SessionServiceClient, func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient, func()) {
 	directDialer := &net.Dialer{}
 	tailnetTransport := &http.Transport{
 		DialContext: func(ctx context.Context, network string, address string) (net.Conn, error) {
@@ -173,6 +180,10 @@ func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer net
 		return desklinkv1connect.NewSessionServiceClient(entry.httpClient, "https://"+address)
 	}
 
+	newHostInfoClient := func(peer netip.Addr) desklinkv1connect.HostInfoServiceClient {
+		return desklinkv1connect.NewHostInfoServiceClient(tailnetClient, "http://"+net.JoinHostPort(peer.String(), remotePortText))
+	}
+
 	closeIdle := func() {
 		tailnetTransport.CloseIdleConnections()
 
@@ -184,7 +195,7 @@ func newDefaultSessionClient(peers PeerDirectory, remotePort int) (func(peer net
 		}
 	}
 
-	return newClient, closeIdle
+	return newClient, newHostInfoClient, closeIdle
 }
 
 // tailnetPrefixes 是 Tailscale 分配给设备的 IPv4 与 IPv6 地址段，落在其中的地址必须经 tailnet 拨号。

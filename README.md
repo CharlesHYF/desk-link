@@ -39,6 +39,10 @@ DeskLink 把 Tailscale（内嵌 tsnet）、Sunshine 与 Moonlight 打包成一�
 
 ![桌面界面接入本机服务的数据流](docs/diagrams/desktop-wiring.png)
 
+被控端上报显示器与编码能力，控制端据此计算画质可选项、在中继时降为流畅档，并生成 Moonlight 启动参数，流程如下，可编辑源文件为 [docs/diagrams/stream-quality.drawio](docs/diagrams/stream-quality.drawio)，模块说明见 [docs/modules/desktop/quality.md](docs/modules/desktop/quality.md) 与 [docs/modules/host-service/hostinfo.md](docs/modules/host-service/hostinfo.md)：
+
+![被控端能力上报到控制端画质选择与 Moonlight 启动](docs/diagrams/stream-quality.png)
+
 Sunshine 分支不放在本仓库：它是 C++ 项目，构建链与发布节奏和 DeskLink 不同，后续以独立仓库维护，再以子模块或构建产物的方式接入。Moonlight 同样不内置源码，打包时使用固定版本的上游发布物。
 
 当前固定的第三方版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 [docs/notes.md](docs/notes.md) 末尾。

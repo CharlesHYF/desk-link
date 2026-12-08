@@ -71,3 +71,11 @@
 | FL-004 | P1 | 接口原因转换 | - | convertReason | 六个取值与未指定都转换到对应 Reason | 与预计一致 | Pass | TestConvertReasonMapsEveryReason（`failure_test.go`） |
 | FL-005 | P2 | 已是 ConnectError 的错误不重复包装 | 错误链里已有 ConnectError | newConnectError | 返回原来的 ConnectError | 与预计一致 | Pass | TestNewConnectErrorKeepsExistingConnectError（`failure_test.go`） |
 | FL-006 | P2 | ConnectError 保留底层错误 | - | errors.Is 与 Error() | 能匹配底层错误，Error() 等于文案 | 与预计一致 | Pass | TestConnectErrorUnwrapsCause（`failure_test.go`） |
+| MO-020 | P0 | stream 追加额外参数 | 假 Moonlight 记录参数 | Stream(地址，DefaultAppName，--resolution 等画质参数) | 参数依次为 stream、地址、Desktop，其后按顺序为全部额外参数 | 与预计一致 | Pass | TestStreamAppendsExtraArgsAfterAppName（`process_test.go`） |
+| CN-029 | P0 | Connect 传递画质参数与 display_id | 假服务端已配对，假启动器支持 QualityRunner | Connect(WithQuality(选择，display-2)) | ConnectDevice 请求带 display_id 与档位枚举；Stream 收到 BuildMoonlightArgs 生成的参数；Selection() 为传入值 | 与预计一致 | Pass | TestConnectPassesQualityArgsAndDisplayID（`connector_test.go`） |
+| CN-030 | P1 | 不传画质参数保持原行为 | 假服务端已配对 | Connect 不带选项 | 走 Stream 且没有额外参数，display_id 为空 | 与预计一致 | Pass | TestConnectWithoutQualityKeepsPlainStream（`connector_test.go`） |
+| CN-031 | P0 | Restream 停旧启新且不重新配对 | 未配对连接成功后 | Restream(新选择) | 旧进程 Stop 一次；新进程用新参数在同一地址启动；配对只发生 1 次；不调用 EndConnection；期间 Wait 不返回；Stop 后 Wait 返回并清理一次 | 与预计一致 | Pass | TestRestreamStopsOldProcessAndStartsNewWithoutPairing（`connector_test.go`） |
+| CN-032 | P0 | Restream 新进程启动失败 | 启动器返回错误 | Restream | 返回错误，Wait 返回并调用 EndConnection 一次 | 与预计一致 | Pass | TestRestreamFailureEndsConnection（`connector_test.go`） |
+| CN-033 | P1 | Stop 之后 Restream | 连接已 Stop | Restream | 返回 ErrConnectionStopped | 与预计一致 | Pass | TestRestreamAfterStopReturnsError（`connector_test.go`） |
+| CN-034 | P1 | 启动器不支持追加参数 | 启动器只实现 MoonlightRunner | Connect(WithQuality) | 启动画面阶段失败，错误链含 ErrQualityUnsupported | 与预计一致 | Pass | TestConnectWithQualityFailsWhenRunnerCannotAppendArgs（`connector_test.go`） |
+| CN-035 | P0 | Moonlight 自行退出后 Restream | Moonlight 自行退出且 Wait 已清理会话 | Restream | 返回 ErrConnectionStopped，不启动新进程，不再次调用 EndConnection | 与预计一致 | Pass | TestRestreamAfterMoonlightExitedReturnsError（`connector_test.go`） |

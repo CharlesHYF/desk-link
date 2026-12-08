@@ -7,15 +7,15 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接与自动配对
 
 ## 当前状态
-Go 侧能力与无界面命令 `desklink-connect` 已完成，用于两台真机实测。Vue 界面与 Wails 绑定不在本任务内，后续由界面数据源调用 `connector.Connector`。
+Go 侧能力与无界面命令 `desklink-connect` 已完成，用于两台真机实测。Wails 界面的连接已由 `DeskService.runConnect` 调用 `connector.Connector`，并把 `Stage` 转换为连接进度事件，见 `desk-service.md`。
 
 Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行，不启动 Moonlight，所以这部分放在桌面应用而不是 host-service。
 
 ## 目录结构
 ```text
 apps/desktop/internal/moonlight/moonlight.go   Options、Locate、内置位置查找、Launcher、EnsureConfigDir、Pair
-apps/desktop/internal/moonlight/process.go     Stream、StreamProcess（Wait、Stop）
-apps/desktop/internal/connector/connector.go   Stage、Connector、ActiveConnection
+apps/desktop/internal/moonlight/process.go     Stream（含 extraArgs）、StreamProcess（Wait、Stop）
+apps/desktop/internal/connector/connector.go   Stage、Connector、WithQuality、ActiveConnection（含 Restream、RestreamWithSwitch、退出检查）
 apps/desktop/internal/connector/failure.go     ConnectError、Reason、失败文案
 apps/desktop/cmd/desklink-connect/main.go      无界面控制端命令
 ```
@@ -76,7 +76,7 @@ macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 
 | 方法 | 命令 | 说明 |
 | --- | --- | --- |
 | `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 等待命令结束，退出码 0 为成功 |
-| `Stream(ctx, address, appName)` | `<bin> stream <address> <appName>` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"` |
+| `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；`extraArgs` 按顺序追加在 `appName` 之后，可为 nil |
 
 PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
 
@@ -88,6 +88,19 @@ PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息
 | `context` 错误 | 调用方取消 ctx：`Pair` 终止命令，`Stream` 在启动观察期内终止进程 |
 
 `Stream` 在 3 秒观察期内以退出码 0 结束视为正常，返回的句柄 `Wait` 立即返回。观察期结束后进程继续运行，退出不再算启动失败。`Stream` 启动的进程不随 ctx 取消结束，只由 `Stop` 或用户关闭窗口结束。
+
+### 串流参数
+画质参数由 `quality.BuildMoonlightArgs` 生成，经 `extraArgs` 传给 `stream`，DeskLink 不修改 Moonlight 的设置文件。
+
+| 参数 | 写法与取值 | 来源 |
+| --- | --- | --- |
+| `--resolution` | `<宽>x<高>`，如 `2560x1440` | 生效选择的分辨率 |
+| `--fps` | 整数，如 `60`；Moonlight 接受 10 到 480，越界只告警 | 生效选择的帧率 |
+| `--bitrate` | 整数 Kbps，如 `30000` 表示 30 Mbps；Moonlight 接受 500 到 500000 | 生效选择的码率乘 1000 取整 |
+| `--video-codec` | `auto`、`H.264`、`HEVC`、`AV1` | 生效选择的编码格式，空值按 `auto` |
+| `--hdr` 或 `--no-hdr` | 开关型参数，二选一 | 生效选择的 HDR |
+
+依据：`docs/notes.md` 调查记录 T3 与 `docs/prd.md` 3.6 引用的 moonlight-qt `app/cli/commandlineparser.cpp`。本次实现环境无法联网重新核对该源文件，`--video-codec` 的取值写法与 `--hdr`、`--no-hdr` 成对出现这两点沿用 `docs/modules/desktop/quality.md` 的结论，仍待真机实测确认。
 
 ### StreamProcess
 | 方法 | 说明 |
@@ -105,6 +118,14 @@ PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息
 | `StageVerifyIdentity` | 验证身份 | `ConnectDevice` 成功之后 |
 | `StagePairing` | 配对 | `is_paired` 为 false 时，开始配对之前 |
 | `StageStartStream` | 启动画面 | 调用 `Stream` 之前 |
+
+### 画质参数
+`Connect(ctx, deviceID, requestedName, report, options...)` 的可选项 `WithQuality(selection, displayID)` 设置画质：
+
+- `ConnectDevice` 请求带上 `display_id`，并把档位转换为 `quality_preset`（hd 对应 HIGH，balanced、smooth 同名，custom 为未指定）。
+- `Stream` 阶段改用 `StreamWithArgs`，把 `quality.BuildMoonlightArgs(selection)` 追加到命令行。
+- 不传 `WithQuality` 时行为不变，仍是 `Stream(address, appName)`，`deskservice` 现有调用不受影响。
+- 传了 `WithQuality` 而启动器没有实现 `QualityRunner` 时返回 `ErrQualityUnsupported`，`NewMoonlightRunner` 返回的适配器实现了它。
 
 ### 业务流程
 ```ascii
@@ -137,9 +158,51 @@ Connect
 | --- | --- |
 | `Wait() error` | 等待 Moonlight 退出，然后调用 `EndConnection`；返回进程退出错误与清理错误的合并结果 |
 | `Stop() error` | 终止 Moonlight，然后调用 `EndConnection`，会话结束清理；可重复调用 |
+| `Restream(ctx, selection) error` | 停止当前 Moonlight 进程，用新画质参数在同一回环地址重新启动 `stream`，不重新配对、不调用 `EndConnection`；重新串流期间 `Wait` 不返回，改为等待新进程 |
+| `RestreamWithSwitch(ctx, selection, switchFn) error` | 会话中切换被控端显示器：先停止旧 Moonlight，再执行 `switchFn`（`SwitchPeerDisplay`，被控端重启完 Sunshine 才返回），最后用 `selection` 启动新 Moonlight；整个过程 `Wait` 不返回 |
+| `SetExitChecker(checker)` | 注入退出检查钩子，`Wait` 在 Moonlight 自行退出时调用，未注入时保持直接结束 |
+| `SetReconnectPolicy(deadline, retryInterval)` | 设置被控端切换后的重连期限与重试间隔，不大于 0 取默认值（5 秒与 500 毫秒），测试用 |
+| `Selection() quality.Selection` | 当前串流使用的画质选择 |
 | `DeviceID()`、`DeviceName()` | 对端设备 ID 与显示名；显示名优先取 `ConnectDevice` 响应的设备名，没有时取 `requestedName`，二者都为空时为设备 ID |
 
+`Restream` 失败（旧进程已停止而新进程没有启动）时返回错误，`Wait` 随后返回并清理服务端会话；连接已结束（`Stop`，或 Moonlight 自行退出后 `Wait` 已清理会话）时调用返回 `ErrConnectionStopped`，不再启动新的 Moonlight；中继监视收到该错误时不发送 `quality:relay-downgraded`。`Restream` 与 `Stop` 串行执行。
+
 `EndConnection` 只调用一次，`Wait` 与 `Stop` 同时调用也不会重复。清理使用独立于调用方 ctx 的 10 秒超时，因为会话结束时调用方的 ctx 可能已经取消。
+
+### 会话中切换显示器
+被控端 `SwitchDisplay` 会先停止再启动 Sunshine，Moonlight 串流随之中断，所以切换显示器无论画质选择是否变化都必须重新拉起 Moonlight。若先调用 `SwitchPeerDisplay` 再 `Restream`，Moonlight 在被控端重启期间退出，`Wait` 会判定会话结束并调用 `EndConnection`，之后的 `Restream` 只能返回 `ErrConnectionStopped`。`RestreamWithSwitch` 在 `controlMutex` 下先置 `isRestreaming` 并创建 `restreamDone`，再停止旧进程，所以旧进程退出不会结束会话。
+
+| 情况 | 行为 |
+| --- | --- |
+| `switchFn` 成功 | 用 `selection` 启动新 Moonlight，更新 `Selection()`，返回 nil |
+| `switchFn` 失败 | 被控端返回错误时已回滚原显示器；网络中断等无法确认被控端结果时，以被控端推送的 `active_display_id` 为准。用原画质重新启动 Moonlight，返回 `switchFn` 的错误，会话不结束 |
+| 重新启动失败 | 返回错误（含 `switchFn` 错误），`Wait` 随后结束会话并调用 `EndConnection` |
+| 连接已结束 | 返回 `ErrConnectionStopped`，不执行 `switchFn` |
+
+被控端已重启完 Sunshine 时，调用方取消 ctx 也要拉起 Moonlight，所以重新启动使用 `context.WithoutCancel(ctx)`。
+
+### 被控端自动切回主屏
+被控端轮询发现串流显示器被拔掉时会自行切回主屏并重启 Sunshine，控制端没有发起任何调用。`Wait` 在 Moonlight 自行退出、没有在重新串流、也没有被 `Stop` 时，先调用 `SetExitChecker` 注入的钩子，再决定是否结束会话：
+
+```ascii
+Moonlight 退出 (非 Restream、非 Stop)
+  |
+  +-- 未注入钩子 --------------------------------------> 结束会话 (EndConnection)
+  |
+  +-- 调用钩子 (ctx 随 Stop 取消)
+        |
+        +-- 返回 false (用户关闭窗口、读取被控端失败) --> 立即结束会话，不增加延迟
+        |
+        +-- 返回 true + 新画质 (被控端串流显示器已变)
+              |
+              +-- 重连期限 5 秒内重试启动 Moonlight ----> 成功: Wait 继续等待新进程
+              +-- 期限内仍失败 ------------------------> 结束会话 (EndConnection)
+```
+
+重连期限 `defaultReconnectDeadline` 取 PRD 3.6 的 5 秒重连目标；Sunshine 仍在启动、Moonlight 在 3 秒观察期内失败时，间隔 500 毫秒重试，剩余时间不足一个间隔就停止。重连期间 `Stop` 先取消生命周期 ctx，不必等满期限；重连与 `Restream`、`Stop` 共用 `controlMutex` 串行执行，放弃重连时在释放 `controlMutex` 前标记连接已结束。钩子由 `streaming.Service.WatchSession` 注入，判定规则见 `streaming.md`。
+
+### 回环地址与被控端端口组
+`address` 是 `ConnectDevice` 返回的 `moonlight_address`，形如 `127.0.0.1:<控制端回环基准端口>`，取自控制端本机的 `LoopbackForward.PortSet.Base`（`apps/host-service/internal/connection/service.go:253`）。被控端重启 Sunshine 可能换端口组，但被控端把 tailnet 标准端口转发到本机实际端口（`packages/core/ports/host_forward.go` 的 `BuildHostRoutes`），并在重启后重建转发（见 `docs/modules/host-service/hostinfo.md` 第 5 条）。控制端地址不含被控端端口，所以重新启动 Moonlight 复用同一 `address`，不需要重新读取。
 
 ## 失败文案
 ### 功能描述
@@ -165,14 +228,18 @@ Connect
 无界面的控制端命令，用于两台真机实测，不依赖 Vue 界面。
 
 ```text
-desklink-connect -device <device_id> [-discovery <local-api.json 路径>] [-forget]
+desklink-connect -device <device_id> [-preset hd|balanced|smooth] [-display <显示器编号>] [-discovery <local-api.json 路径>] [-forget]
 ```
 
 | 参数 | 说明 |
 | --- | --- |
 | `-device` | 必填，对端 StableNodeID，可由 `LocalService.ListPeerLinks` 获取 |
 | `-discovery` | 本地接口发现文件路径；默认按 host-service 数据目录规则拼接：`DESKLINK_DATA_DIR` 优先，否则 Windows 为 `%ProgramData%\DeskLink`，macOS 为 `/Library/Application Support/DeskLink`，其他系统为用户配置目录下的 `DeskLink` |
+| `-preset` | 画质档位，默认 `balanced`；只接受 hd、balanced、smooth，其他值退出码为 2 |
+| `-display` | 开始串流的被控端显示器编号，默认对端主屏；经 `streaming.BuildConnectDisplayID` 处理后作为 `ConnectDevice` 的 `display_id` 发送，请求的显示器不存在时改发活动显示器或主屏 |
 | `-forget` | 调用 `ForgetPairing` 删除该设备的配对记录后退出 |
+
+启动前先用 `GetPeerHostInfo`、`ListPeerLinks` 与本机能力算出生效画质并打印（链路为中继时直接用流畅档，码率不超过 10 Mbps）；连接成功后按 2 秒间隔监视链路，直连变中继时自动重新串流并打印 `[事件] quality:relay-downgraded ...`，中继变直连只打印 `[事件] quality:direct-restored ...`，见 `streaming.md`。
 
 输出：逐行打印 `[1/4] 检查网络` 到 `[4/4] 启动画面`；失败时在标准错误打印步骤与失败文案，并附底层详情；连接成功后等待 Moonlight 退出，收到 SIGINT 或 SIGTERM 时调用 `Stop` 后退出。退出码：成功 0，失败 1，缺少 `-device` 为 2。Moonlight 路径取 `Locate()`，开发时可用 `DESKLINK_MOONLIGHT_BIN` 覆盖。
 
@@ -211,5 +278,4 @@ desklink-connect -device <device_id> [-discovery <local-api.json 路径>] [-forg
 Go 测试与源码同目录。Moonlight 用 `TestMain` 重入当前测试二进制模拟，ConnectionService 用假实现，都不依赖真实 Moonlight。用例清单见 `test_cases/desktop/unit/moonlight_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/...`。
 
 ## 后续任务
-- 界面数据源调用 `Connector`，把 `Stage` 映射到连接进度界面，失败文案对应"重试"按钮
 - 真机实测 `portable.dat` 的识别方式与 Moonlight 命令行参数在两个平台上的行为

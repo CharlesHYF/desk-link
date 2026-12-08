@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package remoteapi
 
@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
@@ -49,6 +50,10 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
 
 	if err := service.checkConnectable(message.GetClientId(), peerHost); err != nil {
+		return nil, err
+	}
+
+	if err := service.applyRequestedDisplay(ctx, message.GetDisplayId()); err != nil {
 		return nil, err
 	}
 
@@ -132,7 +137,7 @@ func (service *sessionService) SwitchDisplay(ctx context.Context, request *conne
 	}
 
 	if err := service.operator.SwitchDisplay(ctx, message.GetDisplayId()); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("切换显示器失败: %w", err))
+		return nil, convertDisplayError(err)
 	}
 
 	return connect.NewResponse(&desklinkv1.SwitchDisplayResponse{}), nil
@@ -150,6 +155,10 @@ func (service *sessionService) SetPrivacyMode(ctx context.Context, request *conn
 	}
 
 	if err := service.operator.SetPrivacyMode(ctx, message.GetIsEnabled()); err != nil {
+		if errors.Is(err, hostinfo.ErrPrivacyModeUnimplemented) {
+			return nil, newUnimplementedError("防窥模式")
+		}
+
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("设置防窥模式失败: %w", err))
 	}
 
@@ -180,6 +189,33 @@ func (service *sessionService) Heartbeat(ctx context.Context, request *connect.R
 	}), nil
 }
 
+// applyRequestedDisplay 在建立会话前应用申请的显示器，为空时切到主屏，没有接入会话操作时跳过。
+func (service *sessionService) applyRequestedDisplay(ctx context.Context, displayID string) error {
+	if service.operator == nil {
+		return nil
+	}
+
+	if strings.TrimSpace(displayID) != "" {
+		if err := service.operator.SwitchDisplay(ctx, displayID); err != nil {
+			return convertRequestDisplayError(err)
+		}
+
+		return nil
+	}
+
+	primarySwitcher, isPrimarySwitcher := service.operator.(PrimaryDisplaySwitcher)
+
+	if !isPrimarySwitcher {
+		return nil
+	}
+
+	if err := primarySwitcher.SwitchToPrimaryDisplay(ctx); err != nil {
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("切换到主屏失败: %w", err))
+	}
+
+	return nil
+}
+
 // checkConnectable 检查被控开关与会话占用，凭据匹配后、弹出本机确认前先调用，避免确认后才发现无法连接。
 func (service *sessionService) checkConnectable(clientID string, peerHost string) error {
 	if !service.settings.IsRemoteControlAllowed() {
@@ -193,6 +229,28 @@ func (service *sessionService) checkConnectable(clientID string, peerHost string
 	}
 
 	return nil
+}
+
+// convertDisplayError 把切换显示器错误转换为 Connect 错误：显示器不存在为 NotFound，其余为 Unavailable。
+func convertDisplayError(err error) error {
+	wrapped := fmt.Errorf("切换显示器失败: %w", err)
+
+	if errors.Is(err, hostinfo.ErrDisplayNotFound) {
+		return connect.NewError(connect.CodeNotFound, wrapped)
+	}
+
+	return connect.NewError(connect.CodeUnavailable, wrapped)
+}
+
+// convertRequestDisplayError 把申请会话时的显示器错误转换为 Connect 错误：显示器不存在为 InvalidArgument，其余为 Unavailable。
+func convertRequestDisplayError(err error) error {
+	wrapped := fmt.Errorf("切换显示器失败: %w", err)
+
+	if errors.Is(err, hostinfo.ErrDisplayNotFound) {
+		return connect.NewError(connect.CodeInvalidArgument, wrapped)
+	}
+
+	return connect.NewError(connect.CodeUnavailable, wrapped)
 }
 
 // isCredentialMethod 判断认证方式是否为临时连接码或固定密码。

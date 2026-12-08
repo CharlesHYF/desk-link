@@ -24,7 +24,7 @@ apps/host-service/
   internal/pairing/               被控端自动配对提交器，见 pairing.md
   internal/connectcode/           临时连接码、固定密码、输错锁定与本机确认，见 connect-code.md
   internal/session/               当前会话、令牌与租约回收
-  internal/hostinfo/              设备信息快照、被控开关（持久化）与变化通知
+  internal/hostinfo/              设备信息快照、被控开关（持久化）、显示器与编码能力轮询、切换显示器，见 hostinfo.md
   internal/daemon/options.go      数据目录、设备名、接口地址与应用包监视等默认运行配置
   internal/daemon/daemon_test.go  运行主流程单元测试
   internal/daemon/options_test.go 默认运行配置单元测试
@@ -151,6 +151,8 @@ macOS 系统目录需要 root 写权限，开发时用 `DESKLINK_DATA_DIR` 指�
 ## 运行主流程
 ### 功能描述
 `daemon.Run` 启动服务并阻塞到 ctx 取消，取消后先等待应用包监视结束，再依次停止接口、被控端端口转发、Sunshine，最后停止 tailnet 节点，记录停止日志并返回 nil。入口把系统信号转换为 ctx 取消，并经 winservice.Run 调用 daemon.Run。tailnet 节点通过 `Options.NewTailnetNode` 注入，为 nil 时创建真实 tsnet 节点，测试传入假节点。
+
+启动 tailnet 接口前创建设备信息提供者：先同步刷新一次显示器与编码能力，再随服务 ctx 启动轮询（显示器每 1 秒，编码能力每 30 秒），配置了 Sunshine 时把切换器作为会话操作器传给 tailnet 接口，细节见 hostinfo.md。
 
 节点未登录时服务照常运行，状态停在 `needs-login`，等待界面调用登录。登录链接含一次性凭据，不写入日志。
 

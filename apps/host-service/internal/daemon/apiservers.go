@@ -1,11 +1,12 @@
 // 启动 tailnet 接口与本地接口（含 LocalService 与 ConnectionService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -21,6 +22,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -52,13 +54,16 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}
 
 	ctx, cancel := context.WithCancel(parentCtx)
-	provider, err := newProvider(options)
+	sessions := session.NewManager()
+	provider, switcher, err := newProvider(options, logger, stream, sessions)
 
 	if err != nil {
 		cancel()
 
 		return nil, err
 	}
+
+	provider.Refresh(ctx)
 
 	codes, err := connectcode.NewManager(connectcode.Options{SettingsPath: options.ConnectCodeSettingsPath})
 
@@ -67,8 +72,6 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 		return nil, fmt.Errorf("创建连接码管理器失败: %w", err)
 	}
-
-	sessions := session.NewManager()
 
 	stream.BindSessions(sessions)
 
@@ -93,11 +96,19 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	go func() {
 		defer waitGroup.Done()
 
+		provider.Run(ctx)
+	}()
+
+	waitGroup.Add(1)
+
+	go func() {
+		defer waitGroup.Done()
+
 		stream.WatchRemoteControl(ctx)
 	}()
 
 	if options.RemoteAPIAddress != "" {
-		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, sessions, stream, codes, options); err != nil {
+		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, switcher, sessions, stream, codes, options); err != nil {
 			cancel()
 			waitGroup.Wait()
 
@@ -132,13 +143,42 @@ func endActiveSession(sessions *session.Manager) {
 	_ = sessions.End(activeSession.ID)
 }
 
-// newProvider 创建设备信息提供者，配置了开关文件路径时读取并保存被控开关。
-func newProvider(options Options) (*hostinfo.Provider, error) {
-	if options.RemoteSettingsPath == "" {
-		return hostinfo.NewProvider(options.TailnetConfig.Hostname), nil
+// newProvider 创建设备信息提供者与切换显示器的操作器，配置了开关文件路径时读取并保存被控开关。
+// 没有配置 Sunshine 时不创建操作器，切换显示器保持未实现。
+func newProvider(options Options, logger *slog.Logger, stream *hostStream, sessions *session.Manager) (*hostinfo.Provider, *hostinfo.Switcher, error) {
+	providerOptions := []hostinfo.Option{
+		hostinfo.WithLogger(logger),
+		hostinfo.WithSessionChecker(func() bool {
+			_, isActive := sessions.GetActive()
+
+			return isActive
+		}),
 	}
 
-	provider, err := hostinfo.NewPersistentProvider(options.TailnetConfig.Hostname, options.RemoteSettingsPath)
+	if stream.isEnabled() {
+		providerOptions = append(providerOptions, hostinfo.WithEncoderSource(newEncoderSource(logger, stream, options)))
+	}
+
+	provider, err := buildProvider(options, providerOptions)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if !stream.isEnabled() {
+		return provider, nil, nil
+	}
+
+	return provider, hostinfo.NewSwitcher(provider, &streamOutputController{stream: stream}), nil
+}
+
+// buildProvider 按是否配置开关文件路径创建内存或持久化的提供者。
+func buildProvider(options Options, providerOptions []hostinfo.Option) (*hostinfo.Provider, error) {
+	if options.RemoteSettingsPath == "" {
+		return hostinfo.NewProvider(options.TailnetConfig.Hostname, providerOptions...), nil
+	}
+
+	provider, err := hostinfo.NewPersistentProvider(options.TailnetConfig.Hostname, options.RemoteSettingsPath, providerOptions...)
 
 	if err != nil {
 		return nil, fmt.Errorf("加载被控开关失败: %w", err)
@@ -147,8 +187,140 @@ func newProvider(options Options) (*hostinfo.Provider, error) {
 	return provider, nil
 }
 
+// newEncoderSource 创建读取本机 Sunshine serverinfo 与能力文件的编码能力来源。
+func newEncoderSource(logger *slog.Logger, stream *hostStream, options Options) hostinfo.EncoderSource {
+	capabilityPath := ""
+	layout, err := sunshine.NewLayout(options.SunshineConfigDir)
+
+	if err != nil {
+		logger.Warn("Sunshine 配置目录无效，无法读取编码能力文件", "error", err)
+	} else {
+		capabilityPath = layout.EncoderCapabilityFile()
+	}
+
+	return hostinfo.NewSunshineEncoderSource(func() (hostinfo.ServerInfoReader, error) {
+		client, err := stream.newSunshineClient()
+
+		if err != nil {
+			return nil, err
+		}
+
+		reader, isReader := client.(hostinfo.ServerInfoReader)
+
+		if !isReader {
+			return nil, errServerInfoUnsupported
+		}
+
+		return reader, nil
+	}, capabilityPath)
+}
+
+// errServerInfoUnsupported 表示 Sunshine 客户端不能读取 serverinfo。
+var errServerInfoUnsupported = errors.New("本机 Sunshine 客户端不支持读取 serverinfo")
+
+// errOutputUnsupported 表示 Sunshine 实例不支持切换输出显示器。
+var errOutputUnsupported = errors.New("本机 Sunshine 实例不支持切换输出显示器")
+
+// outputNameSetter 是可以改写输出显示器的 Sunshine 实例。
+type outputNameSetter interface {
+	SetOutputName(ctx context.Context, displayID string) error
+}
+
+// portSetReporter 是可以报告当前实际端口组的 Sunshine 实例。
+type portSetReporter interface {
+	PortSet() (ports.PortSet, bool)
+}
+
+// PortSet 返回运行中 Sunshine 使用的端口组，没有运行时第二个返回值为 false。
+func (instance *managerInstance) PortSet() (ports.PortSet, bool) {
+	return instance.manager.PortSet()
+}
+
+// streamOutputController 把切换显示器请求交给当前运行的 Sunshine 实例，由 hostinfo.Switcher 调用。
+type streamOutputController struct {
+	stream *hostStream
+}
+
+var _ hostinfo.OutputController = (*streamOutputController)(nil)
+
+// SetOutputName 改写 Sunshine 的输出显示器并在重启后同步端口组，实例未创建时返回 errSunshineNotRunning。
+func (controller *streamOutputController) SetOutputName(ctx context.Context, displayID string) error {
+	controller.stream.mutex.Lock()
+	instance := controller.stream.instance
+	controller.stream.mutex.Unlock()
+
+	var setter outputNameSetter
+
+	switch typed := instance.(type) {
+	case nil:
+		return errSunshineNotRunning
+	case outputNameSetter:
+		setter = typed
+	case *managerInstance:
+		setter = typed.manager
+	default:
+		return errOutputUnsupported
+	}
+
+	setErr := setter.SetOutputName(ctx, displayID)
+
+	controller.stream.syncPortSet(context.WithoutCancel(ctx), instance)
+
+	return setErr
+}
+
+// syncPortSet 在 Sunshine 重启后换了端口组时更新实际端口组并按新端口重建 tailnet 与局域网转发，端口组不变或没有运行时不做任何事。
+func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInstance) {
+	reporter, isReporter := instance.(portSetReporter)
+
+	if !isReporter {
+		return
+	}
+
+	currentSet, isRunning := reporter.PortSet()
+
+	if !isRunning {
+		stream.logger.Warn("切换显示器后 Sunshine 没有运行，无法同步端口组")
+
+		return
+	}
+
+	stream.mutex.Lock()
+	hasChanged := stream.actualSet != currentSet
+	oldForwarding := stream.forwarding
+	oldLANForward := stream.lanForward
+
+	if hasChanged {
+		stream.actualSet = currentSet
+		stream.forwarding = nil
+		stream.lanForward = nil
+	}
+	stream.mutex.Unlock()
+
+	if !hasChanged {
+		return
+	}
+
+	stream.logger.Info("切换显示器后 Sunshine 端口组已变化，重建端口转发", "baseTCP", currentSet.TCP[0], "baseUDP", currentSet.UDP[0])
+
+	if oldForwarding != nil {
+		if err := oldForwarding.Close(); err != nil {
+			stream.logger.Error("关闭旧端口转发失败", "error", err)
+		}
+	}
+
+	if oldLANForward != nil {
+		if err := oldLANForward.Close(); err != nil {
+			stream.logger.Error("关闭旧局域网端口转发失败", "error", err)
+		}
+	}
+
+	stream.HandleTailnetEvent(ctx)
+}
+
 // startRemoteAPI 在 tailnet 地址上启动对其他设备开放的接口，并交给串流按被控开关与登录状态管理局域网接口，局域网接口只有临时连接码与固定密码能通过鉴权。
-func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, options Options) error {
+// switcher 非空时设置为会话操作器，tailnet 接口与局域网接口共用同一份 dependencies，都能切换显示器。
+func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, switcher *hostinfo.Switcher, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, options Options) error {
 	address := options.RemoteAPIAddress
 	dependencies := remoteapi.Dependencies{
 		Verifier:    node,
@@ -160,6 +332,11 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		Certificate: stream.buildCertificateSource(),
 		Logger:      logger,
 	}
+
+	if switcher != nil {
+		dependencies.Operator = switcher
+	}
+
 	handler, err := remoteapi.NewHandler(dependencies)
 
 	if err != nil {

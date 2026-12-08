@@ -177,8 +177,10 @@ type ConnectDeviceRequest struct {
 	Credential string `protobuf:"bytes,5,opt,name=credential,proto3" json:"credential,omitempty"`
 	// 直连时用户从被控端界面核对过的证书指纹，为空或与对端实际证书不一致时拒绝发送凭据
 	PeerCertificateFingerprint string `protobuf:"bytes,6,opt,name=peer_certificate_fingerprint,json=peerCertificateFingerprint,proto3" json:"peer_certificate_fingerprint,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// 开始串流的显示器编号，为空时使用对端主屏
+	DisplayId     string `protobuf:"bytes,7,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectDeviceRequest) Reset() {
@@ -249,6 +251,13 @@ func (x *ConnectDeviceRequest) GetCredential() string {
 func (x *ConnectDeviceRequest) GetPeerCertificateFingerprint() string {
 	if x != nil {
 		return x.PeerCertificateFingerprint
+	}
+	return ""
+}
+
+func (x *ConnectDeviceRequest) GetDisplayId() string {
+	if x != nil {
+		return x.DisplayId
 	}
 	return ""
 }
@@ -597,15 +606,279 @@ func (*ForgetPairingResponse) Descriptor() ([]byte, []int) {
 	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{8}
 }
 
+type GetPeerHostInfoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPeerHostInfoRequest) Reset() {
+	*x = GetPeerHostInfoRequest{}
+	mi := &file_desklink_v1_connection_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPeerHostInfoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPeerHostInfoRequest) ProtoMessage() {}
+
+func (x *GetPeerHostInfoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_connection_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPeerHostInfoRequest.ProtoReflect.Descriptor instead.
+func (*GetPeerHostInfoRequest) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetPeerHostInfoRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+type GetPeerHostInfoResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HostInfo      *HostInfo              `protobuf:"bytes,1,opt,name=host_info,json=hostInfo,proto3" json:"host_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPeerHostInfoResponse) Reset() {
+	*x = GetPeerHostInfoResponse{}
+	mi := &file_desklink_v1_connection_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPeerHostInfoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPeerHostInfoResponse) ProtoMessage() {}
+
+func (x *GetPeerHostInfoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_connection_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPeerHostInfoResponse.ProtoReflect.Descriptor instead.
+func (*GetPeerHostInfoResponse) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetPeerHostInfoResponse) GetHostInfo() *HostInfo {
+	if x != nil {
+		return x.HostInfo
+	}
+	return nil
+}
+
+type WatchPeerHostInfoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchPeerHostInfoRequest) Reset() {
+	*x = WatchPeerHostInfoRequest{}
+	mi := &file_desklink_v1_connection_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchPeerHostInfoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchPeerHostInfoRequest) ProtoMessage() {}
+
+func (x *WatchPeerHostInfoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_connection_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchPeerHostInfoRequest.ProtoReflect.Descriptor instead.
+func (*WatchPeerHostInfoRequest) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *WatchPeerHostInfoRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+type WatchPeerHostInfoResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HostInfo      *HostInfo              `protobuf:"bytes,1,opt,name=host_info,json=hostInfo,proto3" json:"host_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchPeerHostInfoResponse) Reset() {
+	*x = WatchPeerHostInfoResponse{}
+	mi := &file_desklink_v1_connection_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchPeerHostInfoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchPeerHostInfoResponse) ProtoMessage() {}
+
+func (x *WatchPeerHostInfoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_connection_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchPeerHostInfoResponse.ProtoReflect.Descriptor instead.
+func (*WatchPeerHostInfoResponse) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WatchPeerHostInfoResponse) GetHostInfo() *HostInfo {
+	if x != nil {
+		return x.HostInfo
+	}
+	return nil
+}
+
+type SwitchPeerDisplayRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	DisplayId     string                 `protobuf:"bytes,2,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SwitchPeerDisplayRequest) Reset() {
+	*x = SwitchPeerDisplayRequest{}
+	mi := &file_desklink_v1_connection_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SwitchPeerDisplayRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SwitchPeerDisplayRequest) ProtoMessage() {}
+
+func (x *SwitchPeerDisplayRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_connection_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SwitchPeerDisplayRequest.ProtoReflect.Descriptor instead.
+func (*SwitchPeerDisplayRequest) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SwitchPeerDisplayRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *SwitchPeerDisplayRequest) GetDisplayId() string {
+	if x != nil {
+		return x.DisplayId
+	}
+	return ""
+}
+
+type SwitchPeerDisplayResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SwitchPeerDisplayResponse) Reset() {
+	*x = SwitchPeerDisplayResponse{}
+	mi := &file_desklink_v1_connection_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SwitchPeerDisplayResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SwitchPeerDisplayResponse) ProtoMessage() {}
+
+func (x *SwitchPeerDisplayResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_connection_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SwitchPeerDisplayResponse.ProtoReflect.Descriptor instead.
+func (*SwitchPeerDisplayResponse) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_connection_proto_rawDescGZIP(), []int{14}
+}
+
 var File_desklink_v1_connection_proto protoreflect.FileDescriptor
 
 const file_desklink_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x1cdesklink/v1/connection.proto\x12\vdesklink.v1\x1a\x19desklink/v1/session.proto\"\xb7\x01\n" +
+	"\x1cdesklink/v1/connection.proto\x12\vdesklink.v1\x1a\x1bdesklink/v1/host_info.proto\x1a\x19desklink/v1/session.proto\"\xb7\x01\n" +
 	"\x0eConnectFailure\x129\n" +
 	"\x06reason\x18\x01 \x01(\x0e2!.desklink.v1.ConnectFailureReasonR\x06reason\x12(\n" +
 	"\x10busy_client_name\x18\x02 \x01(\tR\x0ebusyClientName\x12@\n" +
-	"\x1cpeer_certificate_fingerprint\x18\x03 \x01(\tR\x1apeerCertificateFingerprint\"\xb5\x02\n" +
+	"\x1cpeer_certificate_fingerprint\x18\x03 \x01(\tR\x1apeerCertificateFingerprint\"\xd4\x02\n" +
 	"\x14ConnectDeviceRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12A\n" +
 	"\x0equality_preset\x18\x02 \x01(\x0e2\x1a.desklink.v1.QualityPresetR\rqualityPreset\x12!\n" +
@@ -615,7 +888,9 @@ const file_desklink_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"credential\x18\x05 \x01(\tR\n" +
 	"credential\x12@\n" +
-	"\x1cpeer_certificate_fingerprint\x18\x06 \x01(\tR\x1apeerCertificateFingerprint\"\xd7\x02\n" +
+	"\x1cpeer_certificate_fingerprint\x18\x06 \x01(\tR\x1apeerCertificateFingerprint\x12\x1d\n" +
+	"\n" +
+	"display_id\x18\a \x01(\tR\tdisplayId\"\xd7\x02\n" +
 	"\x15ConnectDeviceResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12+\n" +
@@ -636,7 +911,20 @@ const file_desklink_v1_connection_proto_rawDesc = "" +
 	"\x15EndConnectionResponse\"3\n" +
 	"\x14ForgetPairingRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\"\x17\n" +
-	"\x15ForgetPairingResponse*\xb1\x03\n" +
+	"\x15ForgetPairingResponse\"5\n" +
+	"\x16GetPeerHostInfoRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\"M\n" +
+	"\x17GetPeerHostInfoResponse\x122\n" +
+	"\thost_info\x18\x01 \x01(\v2\x15.desklink.v1.HostInfoR\bhostInfo\"7\n" +
+	"\x18WatchPeerHostInfoRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\"O\n" +
+	"\x19WatchPeerHostInfoResponse\x122\n" +
+	"\thost_info\x18\x01 \x01(\v2\x15.desklink.v1.HostInfoR\bhostInfo\"V\n" +
+	"\x18SwitchPeerDisplayRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1d\n" +
+	"\n" +
+	"display_id\x18\x02 \x01(\tR\tdisplayId\"\x1b\n" +
+	"\x19SwitchPeerDisplayResponse*\xb1\x03\n" +
 	"\x14ConnectFailureReason\x12&\n" +
 	"\"CONNECT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12'\n" +
 	"#CONNECT_FAILURE_REASON_PEER_OFFLINE\x10\x01\x122\n" +
@@ -646,13 +934,16 @@ const file_desklink_v1_connection_proto_rawDesc = "" +
 	".CONNECT_FAILURE_REASON_PEER_PERMISSION_MISSING\x10\x05\x12*\n" +
 	"&CONNECT_FAILURE_REASON_PAIRING_TIMEOUT\x10\x06\x12.\n" +
 	"*CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED\x10\a\x121\n" +
-	"-CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED\x10\b2\xea\x02\n" +
+	"-CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED\x10\b2\x92\x05\n" +
 	"\x11ConnectionService\x12V\n" +
 	"\rConnectDevice\x12!.desklink.v1.ConnectDeviceRequest\x1a\".desklink.v1.ConnectDeviceResponse\x12M\n" +
 	"\n" +
 	"PairDevice\x12\x1e.desklink.v1.PairDeviceRequest\x1a\x1f.desklink.v1.PairDeviceResponse\x12V\n" +
 	"\rEndConnection\x12!.desklink.v1.EndConnectionRequest\x1a\".desklink.v1.EndConnectionResponse\x12V\n" +
-	"\rForgetPairing\x12!.desklink.v1.ForgetPairingRequest\x1a\".desklink.v1.ForgetPairingResponseBNZLgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1b\x06proto3"
+	"\rForgetPairing\x12!.desklink.v1.ForgetPairingRequest\x1a\".desklink.v1.ForgetPairingResponse\x12\\\n" +
+	"\x0fGetPeerHostInfo\x12#.desklink.v1.GetPeerHostInfoRequest\x1a$.desklink.v1.GetPeerHostInfoResponse\x12d\n" +
+	"\x11WatchPeerHostInfo\x12%.desklink.v1.WatchPeerHostInfoRequest\x1a&.desklink.v1.WatchPeerHostInfoResponse0\x01\x12b\n" +
+	"\x11SwitchPeerDisplay\x12%.desklink.v1.SwitchPeerDisplayRequest\x1a&.desklink.v1.SwitchPeerDisplayResponseBNZLgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1b\x06proto3"
 
 var (
 	file_desklink_v1_connection_proto_rawDescOnce sync.Once
@@ -667,38 +958,53 @@ func file_desklink_v1_connection_proto_rawDescGZIP() []byte {
 }
 
 var file_desklink_v1_connection_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_desklink_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_desklink_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_desklink_v1_connection_proto_goTypes = []any{
-	(ConnectFailureReason)(0),     // 0: desklink.v1.ConnectFailureReason
-	(*ConnectFailure)(nil),        // 1: desklink.v1.ConnectFailure
-	(*ConnectDeviceRequest)(nil),  // 2: desklink.v1.ConnectDeviceRequest
-	(*ConnectDeviceResponse)(nil), // 3: desklink.v1.ConnectDeviceResponse
-	(*PairDeviceRequest)(nil),     // 4: desklink.v1.PairDeviceRequest
-	(*PairDeviceResponse)(nil),    // 5: desklink.v1.PairDeviceResponse
-	(*EndConnectionRequest)(nil),  // 6: desklink.v1.EndConnectionRequest
-	(*EndConnectionResponse)(nil), // 7: desklink.v1.EndConnectionResponse
-	(*ForgetPairingRequest)(nil),  // 8: desklink.v1.ForgetPairingRequest
-	(*ForgetPairingResponse)(nil), // 9: desklink.v1.ForgetPairingResponse
-	(QualityPreset)(0),            // 10: desklink.v1.QualityPreset
-	(AuthMethod)(0),               // 11: desklink.v1.AuthMethod
+	(ConnectFailureReason)(0),         // 0: desklink.v1.ConnectFailureReason
+	(*ConnectFailure)(nil),            // 1: desklink.v1.ConnectFailure
+	(*ConnectDeviceRequest)(nil),      // 2: desklink.v1.ConnectDeviceRequest
+	(*ConnectDeviceResponse)(nil),     // 3: desklink.v1.ConnectDeviceResponse
+	(*PairDeviceRequest)(nil),         // 4: desklink.v1.PairDeviceRequest
+	(*PairDeviceResponse)(nil),        // 5: desklink.v1.PairDeviceResponse
+	(*EndConnectionRequest)(nil),      // 6: desklink.v1.EndConnectionRequest
+	(*EndConnectionResponse)(nil),     // 7: desklink.v1.EndConnectionResponse
+	(*ForgetPairingRequest)(nil),      // 8: desklink.v1.ForgetPairingRequest
+	(*ForgetPairingResponse)(nil),     // 9: desklink.v1.ForgetPairingResponse
+	(*GetPeerHostInfoRequest)(nil),    // 10: desklink.v1.GetPeerHostInfoRequest
+	(*GetPeerHostInfoResponse)(nil),   // 11: desklink.v1.GetPeerHostInfoResponse
+	(*WatchPeerHostInfoRequest)(nil),  // 12: desklink.v1.WatchPeerHostInfoRequest
+	(*WatchPeerHostInfoResponse)(nil), // 13: desklink.v1.WatchPeerHostInfoResponse
+	(*SwitchPeerDisplayRequest)(nil),  // 14: desklink.v1.SwitchPeerDisplayRequest
+	(*SwitchPeerDisplayResponse)(nil), // 15: desklink.v1.SwitchPeerDisplayResponse
+	(QualityPreset)(0),                // 16: desklink.v1.QualityPreset
+	(AuthMethod)(0),                   // 17: desklink.v1.AuthMethod
+	(*HostInfo)(nil),                  // 18: desklink.v1.HostInfo
 }
 var file_desklink_v1_connection_proto_depIdxs = []int32{
 	0,  // 0: desklink.v1.ConnectFailure.reason:type_name -> desklink.v1.ConnectFailureReason
-	10, // 1: desklink.v1.ConnectDeviceRequest.quality_preset:type_name -> desklink.v1.QualityPreset
-	11, // 2: desklink.v1.ConnectDeviceRequest.auth_method:type_name -> desklink.v1.AuthMethod
-	2,  // 3: desklink.v1.ConnectionService.ConnectDevice:input_type -> desklink.v1.ConnectDeviceRequest
-	4,  // 4: desklink.v1.ConnectionService.PairDevice:input_type -> desklink.v1.PairDeviceRequest
-	6,  // 5: desklink.v1.ConnectionService.EndConnection:input_type -> desklink.v1.EndConnectionRequest
-	8,  // 6: desklink.v1.ConnectionService.ForgetPairing:input_type -> desklink.v1.ForgetPairingRequest
-	3,  // 7: desklink.v1.ConnectionService.ConnectDevice:output_type -> desklink.v1.ConnectDeviceResponse
-	5,  // 8: desklink.v1.ConnectionService.PairDevice:output_type -> desklink.v1.PairDeviceResponse
-	7,  // 9: desklink.v1.ConnectionService.EndConnection:output_type -> desklink.v1.EndConnectionResponse
-	9,  // 10: desklink.v1.ConnectionService.ForgetPairing:output_type -> desklink.v1.ForgetPairingResponse
-	7,  // [7:11] is the sub-list for method output_type
-	3,  // [3:7] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	16, // 1: desklink.v1.ConnectDeviceRequest.quality_preset:type_name -> desklink.v1.QualityPreset
+	17, // 2: desklink.v1.ConnectDeviceRequest.auth_method:type_name -> desklink.v1.AuthMethod
+	18, // 3: desklink.v1.GetPeerHostInfoResponse.host_info:type_name -> desklink.v1.HostInfo
+	18, // 4: desklink.v1.WatchPeerHostInfoResponse.host_info:type_name -> desklink.v1.HostInfo
+	2,  // 5: desklink.v1.ConnectionService.ConnectDevice:input_type -> desklink.v1.ConnectDeviceRequest
+	4,  // 6: desklink.v1.ConnectionService.PairDevice:input_type -> desklink.v1.PairDeviceRequest
+	6,  // 7: desklink.v1.ConnectionService.EndConnection:input_type -> desklink.v1.EndConnectionRequest
+	8,  // 8: desklink.v1.ConnectionService.ForgetPairing:input_type -> desklink.v1.ForgetPairingRequest
+	10, // 9: desklink.v1.ConnectionService.GetPeerHostInfo:input_type -> desklink.v1.GetPeerHostInfoRequest
+	12, // 10: desklink.v1.ConnectionService.WatchPeerHostInfo:input_type -> desklink.v1.WatchPeerHostInfoRequest
+	14, // 11: desklink.v1.ConnectionService.SwitchPeerDisplay:input_type -> desklink.v1.SwitchPeerDisplayRequest
+	3,  // 12: desklink.v1.ConnectionService.ConnectDevice:output_type -> desklink.v1.ConnectDeviceResponse
+	5,  // 13: desklink.v1.ConnectionService.PairDevice:output_type -> desklink.v1.PairDeviceResponse
+	7,  // 14: desklink.v1.ConnectionService.EndConnection:output_type -> desklink.v1.EndConnectionResponse
+	9,  // 15: desklink.v1.ConnectionService.ForgetPairing:output_type -> desklink.v1.ForgetPairingResponse
+	11, // 16: desklink.v1.ConnectionService.GetPeerHostInfo:output_type -> desklink.v1.GetPeerHostInfoResponse
+	13, // 17: desklink.v1.ConnectionService.WatchPeerHostInfo:output_type -> desklink.v1.WatchPeerHostInfoResponse
+	15, // 18: desklink.v1.ConnectionService.SwitchPeerDisplay:output_type -> desklink.v1.SwitchPeerDisplayResponse
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_desklink_v1_connection_proto_init() }
@@ -706,6 +1012,7 @@ func file_desklink_v1_connection_proto_init() {
 	if File_desklink_v1_connection_proto != nil {
 		return
 	}
+	file_desklink_v1_host_info_proto_init()
 	file_desklink_v1_session_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -713,7 +1020,7 @@ func file_desklink_v1_connection_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_desklink_v1_connection_proto_rawDesc), len(file_desklink_v1_connection_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   9,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

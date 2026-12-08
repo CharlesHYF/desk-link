@@ -49,6 +49,15 @@ const (
 	// ConnectionServiceForgetPairingProcedure is the fully-qualified name of the ConnectionService's
 	// ForgetPairing RPC.
 	ConnectionServiceForgetPairingProcedure = "/desklink.v1.ConnectionService/ForgetPairing"
+	// ConnectionServiceGetPeerHostInfoProcedure is the fully-qualified name of the ConnectionService's
+	// GetPeerHostInfo RPC.
+	ConnectionServiceGetPeerHostInfoProcedure = "/desklink.v1.ConnectionService/GetPeerHostInfo"
+	// ConnectionServiceWatchPeerHostInfoProcedure is the fully-qualified name of the
+	// ConnectionService's WatchPeerHostInfo RPC.
+	ConnectionServiceWatchPeerHostInfoProcedure = "/desklink.v1.ConnectionService/WatchPeerHostInfo"
+	// ConnectionServiceSwitchPeerDisplayProcedure is the fully-qualified name of the
+	// ConnectionService's SwitchPeerDisplay RPC.
+	ConnectionServiceSwitchPeerDisplayProcedure = "/desklink.v1.ConnectionService/SwitchPeerDisplay"
 )
 
 // ConnectionServiceClient is a client for the desklink.v1.ConnectionService service.
@@ -62,6 +71,12 @@ type ConnectionServiceClient interface {
 	EndConnection(context.Context, *connect.Request[v1.EndConnectionRequest]) (*connect.Response[v1.EndConnectionResponse], error)
 	// ForgetPairing 删除本机保存的指定设备配对记录，下次连接需要重新配对。
 	ForgetPairing(context.Context, *connect.Request[v1.ForgetPairingRequest]) (*connect.Response[v1.ForgetPairingResponse], error)
+	// GetPeerHostInfo 经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+	GetPeerHostInfo(context.Context, *connect.Request[v1.GetPeerHostInfoRequest]) (*connect.Response[v1.GetPeerHostInfoResponse], error)
+	// WatchPeerHostInfo 先推送对端当前设备信息，之后每次变化推送一次，调用方取消或对端流结束时结束。
+	WatchPeerHostInfo(context.Context, *connect.Request[v1.WatchPeerHostInfoRequest]) (*connect.ServerStreamForClient[v1.WatchPeerHostInfoResponse], error)
+	// SwitchPeerDisplay 要求对端切换串流显示器，该设备没有活动连接时返回 FAILED_PRECONDITION。
+	SwitchPeerDisplay(context.Context, *connect.Request[v1.SwitchPeerDisplayRequest]) (*connect.Response[v1.SwitchPeerDisplayResponse], error)
 }
 
 // NewConnectionServiceClient constructs a client for the desklink.v1.ConnectionService service. By
@@ -99,15 +114,36 @@ func NewConnectionServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(connectionServiceMethods.ByName("ForgetPairing")),
 			connect.WithClientOptions(opts...),
 		),
+		getPeerHostInfo: connect.NewClient[v1.GetPeerHostInfoRequest, v1.GetPeerHostInfoResponse](
+			httpClient,
+			baseURL+ConnectionServiceGetPeerHostInfoProcedure,
+			connect.WithSchema(connectionServiceMethods.ByName("GetPeerHostInfo")),
+			connect.WithClientOptions(opts...),
+		),
+		watchPeerHostInfo: connect.NewClient[v1.WatchPeerHostInfoRequest, v1.WatchPeerHostInfoResponse](
+			httpClient,
+			baseURL+ConnectionServiceWatchPeerHostInfoProcedure,
+			connect.WithSchema(connectionServiceMethods.ByName("WatchPeerHostInfo")),
+			connect.WithClientOptions(opts...),
+		),
+		switchPeerDisplay: connect.NewClient[v1.SwitchPeerDisplayRequest, v1.SwitchPeerDisplayResponse](
+			httpClient,
+			baseURL+ConnectionServiceSwitchPeerDisplayProcedure,
+			connect.WithSchema(connectionServiceMethods.ByName("SwitchPeerDisplay")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // connectionServiceClient implements ConnectionServiceClient.
 type connectionServiceClient struct {
-	connectDevice *connect.Client[v1.ConnectDeviceRequest, v1.ConnectDeviceResponse]
-	pairDevice    *connect.Client[v1.PairDeviceRequest, v1.PairDeviceResponse]
-	endConnection *connect.Client[v1.EndConnectionRequest, v1.EndConnectionResponse]
-	forgetPairing *connect.Client[v1.ForgetPairingRequest, v1.ForgetPairingResponse]
+	connectDevice     *connect.Client[v1.ConnectDeviceRequest, v1.ConnectDeviceResponse]
+	pairDevice        *connect.Client[v1.PairDeviceRequest, v1.PairDeviceResponse]
+	endConnection     *connect.Client[v1.EndConnectionRequest, v1.EndConnectionResponse]
+	forgetPairing     *connect.Client[v1.ForgetPairingRequest, v1.ForgetPairingResponse]
+	getPeerHostInfo   *connect.Client[v1.GetPeerHostInfoRequest, v1.GetPeerHostInfoResponse]
+	watchPeerHostInfo *connect.Client[v1.WatchPeerHostInfoRequest, v1.WatchPeerHostInfoResponse]
+	switchPeerDisplay *connect.Client[v1.SwitchPeerDisplayRequest, v1.SwitchPeerDisplayResponse]
 }
 
 // ConnectDevice calls desklink.v1.ConnectionService.ConnectDevice.
@@ -130,6 +166,21 @@ func (c *connectionServiceClient) ForgetPairing(ctx context.Context, req *connec
 	return c.forgetPairing.CallUnary(ctx, req)
 }
 
+// GetPeerHostInfo calls desklink.v1.ConnectionService.GetPeerHostInfo.
+func (c *connectionServiceClient) GetPeerHostInfo(ctx context.Context, req *connect.Request[v1.GetPeerHostInfoRequest]) (*connect.Response[v1.GetPeerHostInfoResponse], error) {
+	return c.getPeerHostInfo.CallUnary(ctx, req)
+}
+
+// WatchPeerHostInfo calls desklink.v1.ConnectionService.WatchPeerHostInfo.
+func (c *connectionServiceClient) WatchPeerHostInfo(ctx context.Context, req *connect.Request[v1.WatchPeerHostInfoRequest]) (*connect.ServerStreamForClient[v1.WatchPeerHostInfoResponse], error) {
+	return c.watchPeerHostInfo.CallServerStream(ctx, req)
+}
+
+// SwitchPeerDisplay calls desklink.v1.ConnectionService.SwitchPeerDisplay.
+func (c *connectionServiceClient) SwitchPeerDisplay(ctx context.Context, req *connect.Request[v1.SwitchPeerDisplayRequest]) (*connect.Response[v1.SwitchPeerDisplayResponse], error) {
+	return c.switchPeerDisplay.CallUnary(ctx, req)
+}
+
 // ConnectionServiceHandler is an implementation of the desklink.v1.ConnectionService service.
 type ConnectionServiceHandler interface {
 	// ConnectDevice 向被控端申请会话并准备本机回环转发，返回 Moonlight 应连接的地址。
@@ -141,6 +192,12 @@ type ConnectionServiceHandler interface {
 	EndConnection(context.Context, *connect.Request[v1.EndConnectionRequest]) (*connect.Response[v1.EndConnectionResponse], error)
 	// ForgetPairing 删除本机保存的指定设备配对记录，下次连接需要重新配对。
 	ForgetPairing(context.Context, *connect.Request[v1.ForgetPairingRequest]) (*connect.Response[v1.ForgetPairingResponse], error)
+	// GetPeerHostInfo 经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+	GetPeerHostInfo(context.Context, *connect.Request[v1.GetPeerHostInfoRequest]) (*connect.Response[v1.GetPeerHostInfoResponse], error)
+	// WatchPeerHostInfo 先推送对端当前设备信息，之后每次变化推送一次，调用方取消或对端流结束时结束。
+	WatchPeerHostInfo(context.Context, *connect.Request[v1.WatchPeerHostInfoRequest], *connect.ServerStream[v1.WatchPeerHostInfoResponse]) error
+	// SwitchPeerDisplay 要求对端切换串流显示器，该设备没有活动连接时返回 FAILED_PRECONDITION。
+	SwitchPeerDisplay(context.Context, *connect.Request[v1.SwitchPeerDisplayRequest]) (*connect.Response[v1.SwitchPeerDisplayResponse], error)
 }
 
 // NewConnectionServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -174,6 +231,24 @@ func NewConnectionServiceHandler(svc ConnectionServiceHandler, opts ...connect.H
 		connect.WithSchema(connectionServiceMethods.ByName("ForgetPairing")),
 		connect.WithHandlerOptions(opts...),
 	)
+	connectionServiceGetPeerHostInfoHandler := connect.NewUnaryHandler(
+		ConnectionServiceGetPeerHostInfoProcedure,
+		svc.GetPeerHostInfo,
+		connect.WithSchema(connectionServiceMethods.ByName("GetPeerHostInfo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectionServiceWatchPeerHostInfoHandler := connect.NewServerStreamHandler(
+		ConnectionServiceWatchPeerHostInfoProcedure,
+		svc.WatchPeerHostInfo,
+		connect.WithSchema(connectionServiceMethods.ByName("WatchPeerHostInfo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectionServiceSwitchPeerDisplayHandler := connect.NewUnaryHandler(
+		ConnectionServiceSwitchPeerDisplayProcedure,
+		svc.SwitchPeerDisplay,
+		connect.WithSchema(connectionServiceMethods.ByName("SwitchPeerDisplay")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/desklink.v1.ConnectionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConnectionServiceConnectDeviceProcedure:
@@ -184,6 +259,12 @@ func NewConnectionServiceHandler(svc ConnectionServiceHandler, opts ...connect.H
 			connectionServiceEndConnectionHandler.ServeHTTP(w, r)
 		case ConnectionServiceForgetPairingProcedure:
 			connectionServiceForgetPairingHandler.ServeHTTP(w, r)
+		case ConnectionServiceGetPeerHostInfoProcedure:
+			connectionServiceGetPeerHostInfoHandler.ServeHTTP(w, r)
+		case ConnectionServiceWatchPeerHostInfoProcedure:
+			connectionServiceWatchPeerHostInfoHandler.ServeHTTP(w, r)
+		case ConnectionServiceSwitchPeerDisplayProcedure:
+			connectionServiceSwitchPeerDisplayHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -207,4 +288,16 @@ func (UnimplementedConnectionServiceHandler) EndConnection(context.Context, *con
 
 func (UnimplementedConnectionServiceHandler) ForgetPairing(context.Context, *connect.Request[v1.ForgetPairingRequest]) (*connect.Response[v1.ForgetPairingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.ConnectionService.ForgetPairing is not implemented"))
+}
+
+func (UnimplementedConnectionServiceHandler) GetPeerHostInfo(context.Context, *connect.Request[v1.GetPeerHostInfoRequest]) (*connect.Response[v1.GetPeerHostInfoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.ConnectionService.GetPeerHostInfo is not implemented"))
+}
+
+func (UnimplementedConnectionServiceHandler) WatchPeerHostInfo(context.Context, *connect.Request[v1.WatchPeerHostInfoRequest], *connect.ServerStream[v1.WatchPeerHostInfoResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.ConnectionService.WatchPeerHostInfo is not implemented"))
+}
+
+func (UnimplementedConnectionServiceHandler) SwitchPeerDisplay(context.Context, *connect.Request[v1.SwitchPeerDisplayRequest]) (*connect.Response[v1.SwitchPeerDisplayResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.ConnectionService.SwitchPeerDisplay is not implemented"))
 }

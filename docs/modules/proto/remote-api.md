@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.0 整体架构、3.4 同账号连接、3.15 手机控制端接口预留、第 4 章安全底线
 
 ## 当前状态
-HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中连接码与固定密码校验已由 `connectcode.Manager` 接入（见 docs/modules/host-service/connect-code.md），拒绝本机确认与超时分别返回 `PermissionDenied` 与 `DeadlineExceeded`；Sunshine 配对提交已接入：daemon 定位到 Sunshine 时（`DESKLINK_SUNSHINE_BIN` 为开发覆盖，已部署的 macOS 与已安装的 Windows 自动定位内置 Sunshine）注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有定位到时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
+HostInfoService 与 SessionService 已实现；SessionService 中依赖其他模块的能力（连接码与固定密码校验、Sunshine 配对提交、切换显示器、防窥）通过接口注入，未接入时对应调用返回 `Unimplemented`。其中连接码与固定密码校验已由 `connectcode.Manager` 接入（见 docs/modules/host-service/connect-code.md），拒绝本机确认与超时分别返回 `PermissionDenied` 与 `DeadlineExceeded`；切换显示器已接入：daemon 定位到 Sunshine 时注入 `hostinfo.Switcher` 作为会话操作器，tailnet 接口与局域网接口共用，防窥仍返回 `Unimplemented`；Sunshine 配对提交已接入：daemon 定位到 Sunshine 时（`DESKLINK_SUNSHINE_BIN` 为开发覆盖，已部署的 macOS 与已安装的 Windows 自动定位内置 Sunshine）注入自动配对提交器，`RequestSession` 返回 Sunshine 证书指纹，会话结束时关闭 Sunshine 串流；没有定位到时 `SubmitPairingPin` 仍返回 `Unimplemented`。ClipboardService、FileService、WakeService 只有接口定义与鉴权，方法返回 `Unimplemented`，后续任务补实现。接口包名 `desklink.v1`，向后兼容只加不改。
 
 ## 总览
 ```ascii
@@ -96,7 +96,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 
 ## RequestSession
 ### 功能描述
-控制端申请会话。校验认证方式、被控开关与当前会话，通过后创建会话并返回会话令牌。同一时刻只允许一个会话；已有会话时，来自同一设备（`client_id` 相同且来源主机相同）的申请视为重连，直接替换旧会话，旧令牌立即失效，其他申请返回 `Aborted`。
+控制端申请会话。校验认证方式、被控开关与当前会话，通过后创建会话并返回会话令牌。同一时刻只允许一个会话；已有会话时，来自同一设备（`client_id` 相同且来源主机相同）的申请视为重连，直接替换旧会话，旧令牌立即失效，其他申请返回 `Aborted`。占用判断通过后、创建会话前，按 `display_id` 切换 Sunshine 的串流显示器，同一设备重连也会执行，其他设备被拒绝时不会切换。
 
 ### 接口信息
 | 项 | 值 |
@@ -111,8 +111,8 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | client_name | string | 是 | 去掉首尾空白后非空 | 控制端名称，显示在被控端提示条与"正被 {名称} 控制" |
 | auth_method | AuthMethod | 是 | SAME_ACCOUNT、TEMPORARY_CODE、FIXED_PASSWORD 之一 | UNSPECIFIED 返回 `InvalidArgument` |
 | credential | string | 连接码与密码方式必填 | 由凭据校验器判断 | 同账号方式留空 |
-| quality_preset | QualityPreset | 否 | - | 请求的档位，当前只记录在接口中，画质协商由后续任务使用 |
-| display_id | string | 否 | - | 请求串流的显示器，留空为主屏，当前只记录在接口中 |
+| quality_preset | QualityPreset | 否 | - | 请求的档位，被控端实现不读取该字段，只随请求发送 |
+| display_id | string | 否 | - | 请求串流的显示器。非空时切换 Sunshine 到该显示器；留空且会话操作器支持切回主屏时切到主屏；没有注入会话操作器（没有配置 Sunshine）时不切换 |
 
 ### 返回
 | 字段 | 类型 | 说明 |
@@ -121,6 +121,8 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | session_token | string | 会话令牌，会话内调用放在请求头 `x-desklink-session-token` |
 | sunshine_base_port | uint32 | Sunshine 标准基准端口 47989，控制端据此推导 tailnet 地址上的标准端口组 |
 | certificate_fingerprint | string | Sunshine 证书 DER 的 SHA-256，小写十六进制且没有分隔符；没有配置 Sunshine、Sunshine 没有运行或读取证书失败时为空，不影响会话申请 |
+
+切换显示器会让被控端停止再启动 Sunshine，目标显示器与当前串流显示器相同时直接成功、不重启。控制端对 `RequestSession` 与 `SwitchDisplay` 的单次调用上限是 80 秒（`connection.defaultDisplaySwitchTimeout`），覆盖 Sunshine 停止 10 秒、启动 30 秒、启动失败后回滚再启动 30 秒的最坏耗时并留 10 秒余量；上限过短会让控制端先超时，而被控端随后仍完成切换，两端显示器状态不一致。
 
 创建会话成功后、返回响应前，已接入配对提交器时调用 `RecordExistingPairings` 记录 Sunshine 里已有的待配对请求，作为该会话的基线供 `SubmitPairingPin` 区分新旧请求；查询失败只记录日志，不影响会话申请，最多多等 2 秒。
 
@@ -144,13 +146,22 @@ RequestSession
   +-- 已有会话且是同一设备重连 ----------------------> 替换旧会话，继续创建
   +-- 已有会话且是其他设备 --------------------------> Aborted，文案含当前控制端名称
   |
+  +-- 应用 display_id
+  |     +-- 未注入会话操作器 --------------------------> 跳过，不切换
+  |     +-- display_id 非空 -> 切换到该显示器
+  |     |     +-- 显示器不存在 -------------------------> InvalidArgument
+  |     |     +-- 其他失败 -----------------------------> Unavailable
+  |     +-- display_id 为空，操作器支持切回主屏 -> 切到主屏
+  |     |     +-- 失败 ---------------------------------> Unavailable
+  |     +-- display_id 为空，操作器不支持切回主屏 -----> 跳过，不切换
+  |
   +-- 创建会话，返回令牌
 ```
 
 ### 异常与错误码
 | 错误码 | 触发条件 | 界面文案对应（PRD 3.4） |
 | --- | --- | --- |
-| `InvalidArgument` | client_name 为空、auth_method 未指定 | 内部错误，不展示 |
+| `InvalidArgument` | client_name 为空、auth_method 未指定、display_id 指定的显示器不存在 | 内部错误，不展示 |
 | `PermissionDenied` | 同账号方式但来源不是同账号 | "不属于当前账号，请改用连接码连接" |
 | `Unauthenticated` | 连接码或密码不正确 | "连接码或密码不正确，还可以再试 {n} 次" |
 | `ResourceExhausted` | 来源被锁定或连接码连接被暂停 | "尝试次数过多，请 {m} 分钟后再试" |
@@ -158,6 +169,7 @@ RequestSession
 | `DeadlineExceeded` | 临时码连接时本机 30 秒无响应 | "对方没有响应，请让对方点击'允许'" |
 | `FailedPrecondition` | 对方关闭了允许被远程控制 | "没有开启允许被远程控制" |
 | `Aborted` | 对方已有其他设备的会话，且未超过租约 | "正在被 {另一设备名} 控制" |
+| `Unavailable` | 切换到 display_id 指定的显示器或主屏失败，例如 Sunshine 没有运行、重启失败、显示器无法转换为 Sunshine 的输出名 | 内部错误，不展示 |
 | `Unimplemented` | 连接码或固定密码校验器未注入（daemon 已注入，仅测试装配可能出现） | 不会在正常运行中出现 |
 
 `Aborted` 错误附带 `SessionBusyDetail`（`desklink.v1.SessionBusyDetail`）作为 connect 错误详情，字段 `active_client_name` 是占用被控端的控制端名称，控制端据此填入 `ConnectFailure.busy_client_name`，不必解析错误文案。`SessionBusyDetail` 是只增不改的新增消息，旧控制端忽略详情，仍按错误码与文案处理。
@@ -197,8 +209,8 @@ RequestSession
 
 | 方法 | 入参 | 行为 | 错误码 |
 | --- | --- | --- | --- |
-| `SwitchDisplay` | session_id、display_id（非空） | 转交会话操作器切换串流显示器 | 空 display_id 为 `InvalidArgument`；操作失败 `Unavailable`；未接入 `Unimplemented` |
-| `SetPrivacyMode` | session_id、is_enabled | 转交会话操作器开关防窥 | 操作失败 `Unavailable`；未接入 `Unimplemented` |
+| `SwitchDisplay` | session_id、display_id（非空） | 转交会话操作器切换串流显示器，被控端会重启 Sunshine，控制端调用上限 80 秒 | 空 display_id 为 `InvalidArgument`；显示器不存在 `NotFound`；其余失败 `Unavailable`；未接入 `Unimplemented` |
+| `SetPrivacyMode` | session_id、is_enabled | 转交会话操作器开关防窥 | 注入的操作器（`hostinfo.Switcher`）始终返回防窥未实现，接口返回 `Unimplemented`，未注入操作器时同为 `Unimplemented`；接口层对操作器返回的其他错误仍映射为 `Unavailable`，当前实现不会触发 |
 | `EndSession` | session_id | 结束会话，令牌立即失效，允许下一个会话 | 会话已不存在 `NotFound`（令牌已失效时在鉴权阶段为 `Unauthenticated`） |
 | `Heartbeat` | session_id | 续约会话租约，返回租约秒数 | 会话已被回收时在鉴权阶段为 `Unauthenticated` |
 

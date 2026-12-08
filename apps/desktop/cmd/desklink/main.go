@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package main
 
@@ -14,6 +14,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/localproxy"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/setup"
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
 )
 
@@ -47,9 +48,31 @@ func main() {
 	}
 
 	bridge := &appBridge{}
+	qualityStore, err := streaming.NewStore("", logger)
+	if err != nil {
+		logger.Error("创建画质设置存储失败", "error", err)
+		os.Exit(1)
+	}
+
+	qualitySessions := streaming.NewSessionRegistry()
+	relayMonitor := streaming.NewRelayMonitor(streaming.RelayOptions{
+		Resolver: streaming.NewResolver(nil, nil),
+		Sessions: qualitySessions,
+		Emitter:  bridge,
+		Logger:   logger,
+	})
+	streamingService := streaming.NewService(streaming.Options{
+		Emitter:  bridge,
+		Store:    qualityStore,
+		Sessions: qualitySessions,
+		Relay:    relayMonitor,
+		Logger:   logger,
+	})
+
 	deskService := deskservice.NewDeskService(deskservice.Options{
 		Emitter: bridge,
 		Browser: bridge,
+		Quality: streamingService,
 		Logger:  logger,
 	})
 
@@ -76,6 +99,7 @@ func main() {
 			application.NewService(setup.NewService()),
 			application.NewService(deskService),
 			application.NewService(updateService),
+			application.NewService(streamingService),
 		},
 		Assets: application.AssetOptions{
 			Handler: assetHandler,

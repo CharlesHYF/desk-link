@@ -1,6 +1,6 @@
 // Sunshine 实例管理器的启动、停止与健康检查单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-08
 
 package sunshine
 
@@ -436,6 +436,113 @@ func TestManagerClientRejectsWrongPassword(t *testing.T) {
 	require.ErrorIs(t, err, ErrAPIRejected)
 }
 
+func TestSetOutputNameRestartsRunningInstance(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	require.NoError(t, manager.SetOutputName(context.Background(), "69733250"))
+
+	assert.True(t, manager.IsRunning())
+	require.NoError(t, manager.CheckHealth(context.Background()))
+
+	config, err := os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(config), "output_name = 69733250\n")
+
+	records := readFakeRecords(t, manager.Layout())
+	require.Len(t, records, 4, "凭据与启动各两次")
+	assert.Equal(t, []string{manager.Layout().ConfigFile()}, records[3].Args)
+}
+
+func TestSetOutputNameOnlyWritesConfigWhenNotRunning(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	require.NoError(t, manager.SetOutputName(context.Background(), "69733250"))
+
+	assert.False(t, manager.IsRunning())
+
+	config, err := os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(config), "output_name = 69733250\n")
+
+	_, err = os.Stat(filepath.Join(manager.Layout().ConfigDir(), "fake-record.jsonl"))
+	assert.ErrorIs(t, err, os.ErrNotExist, "未运行时不得启动进程")
+
+	_, err = manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	config, err = os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(config), "output_name = 69733250\n", "后续启动沿用已设置的显示器")
+}
+
+func TestSetOutputNameRejectsNewline(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	err := manager.SetOutputName(context.Background(), "1\nupnp = on")
+
+	require.ErrorIs(t, err, ErrConfigDirInvalid)
+}
+
+func TestSetOutputNameRestartsEvenWhenCallerContextIsCanceled(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	require.NoError(t, manager.SetOutputName(canceledCtx, "69733250"))
+
+	assert.True(t, manager.IsRunning(), "调用方取消后 Sunshine 仍须重新启动")
+	require.NoError(t, manager.CheckHealth(context.Background()))
+}
+
+func TestSetOutputNameRollsBackWhenRestartFails(t *testing.T) {
+	manager := newFakeManager(t, "ok", pickFreeBase(t))
+	allowPorts := manager.options.IsPortSetFree
+
+	manager.options.IsPortSetFree = func(portSet ports.PortSet) bool {
+		if manager.outputName == "bad-display" {
+			return false
+		}
+
+		return allowPorts(portSet)
+	}
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	defer func() {
+		_ = manager.Stop(context.Background())
+	}()
+
+	err = manager.SetOutputName(context.Background(), "bad-display")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "已恢复原显示器")
+	assert.True(t, manager.IsRunning(), "回滚后 Sunshine 必须重新运行")
+
+	config, readErr := os.ReadFile(manager.Layout().ConfigFile())
+	require.NoError(t, readErr)
+	assert.NotContains(t, string(config), "bad-display")
+}
+
 // errFakeService 是假服务控制返回的固定错误。
 var errFakeService = errors.New("假服务控制失败")
 
@@ -452,6 +559,7 @@ type fakeServiceControl struct {
 	configAtStart  string
 	hasConfig      bool
 	child          *exec.Cmd
+	children       []*exec.Cmd
 }
 
 // Start 记录调用与此刻的配置文件，isServing 为 true 时用测试二进制替身冒充服务进程。
@@ -489,8 +597,13 @@ func (control *fakeServiceControl) Stop(ctx context.Context) error {
 
 	control.mutex.Unlock()
 
+	// 模拟服务停止卡住时仍保留替身进程，交给测试清理时的 Stop 结束，避免进程残留
 	if control.isStopBlocking {
 		<-ctx.Done()
+
+		control.mutex.Lock()
+		control.child = child
+		control.mutex.Unlock()
 
 		return ctx.Err()
 	}
@@ -506,6 +619,22 @@ func (control *fakeServiceControl) Stop(ctx context.Context) error {
 // Name 返回测试用服务名。
 func (control *fakeServiceControl) Name() string {
 	return "fake-sunshine-service"
+}
+
+// countExitedChildren 统计已经退出并被回收的替身进程数。
+func (control *fakeServiceControl) countExitedChildren() int {
+	control.mutex.Lock()
+	defer control.mutex.Unlock()
+
+	exitedCount := 0
+
+	for _, child := range control.children {
+		if child.ProcessState != nil {
+			exitedCount++
+		}
+	}
+
+	return exitedCount
 }
 
 // spawnChild 写入替身需要的凭据文件后启动测试二进制，行为等同服务被拉起。
@@ -540,6 +669,7 @@ func (control *fakeServiceControl) spawnChild() error {
 	}
 
 	control.child = command
+	control.children = append(control.children, command)
 
 	return nil
 }
@@ -824,6 +954,24 @@ func TestServiceModeStopFailureIsWrappedAndStateResets(t *testing.T) {
 	assert.False(t, manager.IsRunning())
 }
 
+func TestServiceModeSetOutputNameRestartsServiceWithOutputName(t *testing.T) {
+	base := pickFreeBase(t)
+	control := &fakeServiceControl{isServing: true}
+	manager := newServiceManager(t, control, base)
+
+	_, err := manager.Start(context.Background())
+	require.NoError(t, err)
+
+	assert.NotContains(t, control.configAtStart, "output_name", "初次启动未指定显示器")
+
+	require.NoError(t, manager.SetOutputName(context.Background(), "69733250"))
+
+	assert.Equal(t, []string{"stop", "start", "stop", "stop", "start"}, control.getCalls(), "重启先停止服务再启动，Start 内部会再清一次残留")
+	assert.Contains(t, control.configAtStart, "output_name = 69733250\n", "服务重启时配置必须已含新显示器")
+	assert.True(t, manager.IsRunning())
+	require.NoError(t, manager.CheckHealth(context.Background()))
+}
+
 func TestServiceModeStopHonorsStopTimeout(t *testing.T) {
 	control := &fakeServiceControl{isServing: true}
 	manager := newServiceManager(t, control, pickFreeBase(t))
@@ -841,6 +989,31 @@ func TestServiceModeStopHonorsStopTimeout(t *testing.T) {
 	assert.Less(t, time.Since(began), 3*time.Second)
 
 	control.isStopBlocking = false
+}
+
+func TestServiceModeStopTimeoutLeavesNoFakeProcessAfterCleanup(t *testing.T) {
+	control := &fakeServiceControl{isServing: true}
+
+	t.Run("停止超时", func(t *testing.T) {
+		manager := newServiceManager(t, control, pickFreeBase(t))
+		manager.options.StopTimeout = 300 * time.Millisecond
+
+		_, err := manager.Start(context.Background())
+		require.NoError(t, err)
+
+		control.isStopBlocking = true
+
+		require.ErrorIs(t, manager.Stop(context.Background()), context.DeadlineExceeded)
+
+		control.isStopBlocking = false
+	})
+
+	control.mutex.Lock()
+	child := control.child
+	control.mutex.Unlock()
+
+	assert.Nil(t, child, "清理后不再持有替身进程")
+	assert.Equal(t, 1, control.countExitedChildren(), "停止超时后替身进程仍要在测试清理时退出，否则 Windows 上删不掉测试二进制")
 }
 
 func TestNewManagerServiceModeAllowsEmptyBinaryButValidatesGivenPath(t *testing.T) {

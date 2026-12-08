@@ -6,6 +6,7 @@ syntax = "proto3";
 
 package desklink.v1;
 
+import "desklink/v1/host_info.proto";
 import "desklink/v1/session.proto";
 
 option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
@@ -21,6 +22,12 @@ service ConnectionService {
   rpc EndConnection(EndConnectionRequest) returns (EndConnectionResponse);
   // ForgetPairing 删除本机保存的指定设备配对记录，下次连接需要重新配对。
   rpc ForgetPairing(ForgetPairingRequest) returns (ForgetPairingResponse);
+  // GetPeerHostInfo 经 tailnet 读取对端设备信息快照，有活动连接时附带会话令牌。
+  rpc GetPeerHostInfo(GetPeerHostInfoRequest) returns (GetPeerHostInfoResponse);
+  // WatchPeerHostInfo 先推送对端当前设备信息，之后每次变化推送一次，调用方取消或对端流结束时结束。
+  rpc WatchPeerHostInfo(WatchPeerHostInfoRequest) returns (stream WatchPeerHostInfoResponse);
+  // SwitchPeerDisplay 要求对端切换串流显示器，该设备没有活动连接时返回 FAILED_PRECONDITION。
+  rpc SwitchPeerDisplay(SwitchPeerDisplayRequest) returns (SwitchPeerDisplayResponse);
 }
 
 // ConnectFailureReason 是连接失败的原因，界面按它显示对应提示。
@@ -65,6 +72,8 @@ message ConnectDeviceRequest {
   string credential = 5;
   // 直连时用户从被控端界面核对过的证书指纹，为空或与对端实际证书不一致时拒绝发送凭据
   string peer_certificate_fingerprint = 6;
+  // 开始串流的显示器编号，为空时使用对端主屏
+  string display_id = 7;
 }
 
 message ConnectDeviceResponse {
@@ -99,3 +108,26 @@ message ForgetPairingRequest {
 }
 
 message ForgetPairingResponse {}
+
+message GetPeerHostInfoRequest {
+  string device_id = 1;
+}
+
+message GetPeerHostInfoResponse {
+  HostInfo host_info = 1;
+}
+
+message WatchPeerHostInfoRequest {
+  string device_id = 1;
+}
+
+message WatchPeerHostInfoResponse {
+  HostInfo host_info = 1;
+}
+
+message SwitchPeerDisplayRequest {
+  string device_id = 1;
+  string display_id = 2;
+}
+
+message SwitchPeerDisplayResponse {}

@@ -68,3 +68,8 @@ type SessionOperator interface {
 	SwitchDisplay(ctx context.Context, displayID string) error
 	SetPrivacyMode(ctx context.Context, isEnabled bool) error
 }
+
+// PrimaryDisplaySwitcher 是 SessionOperator 的可选扩展，申请会话未指定显示器时用于切回主屏。
+type PrimaryDisplaySwitcher interface {
+	SwitchToPrimaryDisplay(ctx context.Context) error
+}

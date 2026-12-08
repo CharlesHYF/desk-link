@@ -1,6 +1,6 @@
 // 启动 Moonlight 串流进程并提供等待与终止操作
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-07
 
 package moonlight
 
@@ -33,14 +33,15 @@ type StreamProcess struct {
 	stopMutex sync.Mutex
 }
 
-// Stream 执行 <bin> stream <address> <appName>，启动失败返回 ErrStreamLaunchFailed。
+// Stream 执行 <bin> stream <address> <appName> [extraArgs...]，extraArgs 追加在 appName 之后，启动失败返回 ErrStreamLaunchFailed。
 // 进程在启动观察时长内以非零状态退出也算启动失败；退出码为 0 视为已正常结束，返回的句柄 Wait 立即返回。
-func (launcher *Launcher) Stream(ctx context.Context, address string, appName string) (*StreamProcess, error) {
+func (launcher *Launcher) Stream(ctx context.Context, address string, appName string, extraArgs []string) (*StreamProcess, error) {
 	if err := launcher.EnsureConfigDir(); err != nil {
 		return nil, err
 	}
 
-	command := exec.Command(launcher.options.BinaryPath, "stream", address, appName)
+	arguments := append([]string{"stream", address, appName}, extraArgs...)
+	command := exec.Command(launcher.options.BinaryPath, arguments...)
 	command.Dir = launcher.options.ConfigDir
 
 	if err := command.Start(); err != nil {
