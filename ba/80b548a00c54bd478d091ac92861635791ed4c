@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "scope": "sunshine-managed-notify/T1",
+  "role": "task-verifier",
+  "base_sha": "902a0afe0556adab578c2b3c77e2a29654b0ad19",
+  "verified_sha": "ba80b548a00c54bd478d091ac92861635791ed4c",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "e593e703-e0e9-41e7-9e81-2802a1524592",
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "agent_id": "bfac5b7b-1535-47ea-9744-1a26dce3d354",
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/verify_probe/replay.sh base",
+      "claimed_exit": 1,
+      "exit_code": 1,
+      "replayed": true,
+      "log": "initial-base.log",
+      "replay_log": "replay-base.log"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/verify_probe/replay.sh head",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-head.log",
+      "replay_log": "replay-head.log"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/verify_probe/replay.sh isolation",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-isolation.log",
+      "replay_log": "replay-isolation.log"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/verify_probe/replay.sh policy",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-policy.log",
+      "replay_log": "replay-policy.log"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-managed-notify/T1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/verify-result.json -- make verify",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "verify.log"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-managed-notify/T1 && make ci-local",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "ci-local.log"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-managed-notify/T1 && make verify",
+      "claimed_exit": 2,
+      "exit_code": 2,
+      "replayed": false,
+      "log": "verify-lock-contention.log"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-managed-notify/T1 && env TMPDIR=/tmp/desklink-review-notify-ba80b548 GOMAXPROCS=4 GOFLAGS=-p=4 make verify",
+      "claimed_exit": 2,
+      "exit_code": 2,
+      "replayed": false,
+      "log": "verify-tmpdir-contention-retry.log"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "ci-local.log"
+  },
+  "verify": {
+    "cmd": "make verify",
+    "exit_code": 0,
+    "log": "verify.log"
+  },
+  "limits": [
+    "双端真实配对、采集、权限弹窗、停止与通知的实机联合验收留给负责人。"
+  ],
+  "created_at": "2026-12-09T06:30:16.737744+00:00"
+}
