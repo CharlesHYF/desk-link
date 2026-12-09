@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "role": "pr-reviewer",
+  "scope": "macos-capture-permission",
+  "base_sha": "a4b6339f3cf3bfbd09f4d8f1ab8a79831d2abd2b",
+  "verified_sha": "407f043a169aa48dda5e39df8526702faabaa2ce",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    },
+    {
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/_integration && env GOMAXPROCS=4 GOFLAGS=-p=4 go test -count=1 -v ./apps/host-service/internal/cleanup -run '^TestRun(PreservesFilesWhenLegacyProcessInspectionFails|ExecutesCommandsInPRDOrder|RetainsLegacySunshineWhenJobRemainsLoaded)$'",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "sha": "407f043a169aa48dda5e39df8526702faabaa2ce",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/native.log"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/_integration && env CGO_ENABLED=0 GOMAXPROCS=4 GOFLAGS=-p=4 go test -count=1 -v ./apps/host-service/internal/cleanup -run '^TestRun(PreservesFilesWhenLegacyProcessInspectionFails|PreservesDeploymentWhenLegacyProcessInspectionUnavailable|ExecutesCommandsInPRDOrder)$'",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "sha": "407f043a169aa48dda5e39df8526702faabaa2ce",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/without-native.log"
+    },
+    {
+      "cmd": "git diff --exit-code bbe9930877f2b86a5f0b3ebb0cd45942655f1814 407f043a169aa48dda5e39df8526702faabaa2ce",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/delta-check.json"
+    },
+    {
+      "cmd": "git diff --check a4b6339f3cf3bfbd09f4d8f1ab8a79831d2abd2b 407f043a169aa48dda5e39df8526702faabaa2ce",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/delta-check.json"
+    },
+    {
+      "cmd": "git diff --exit-code d9abd481 407f043a -- .github/workflows Makefile scripts/ci-local.sh",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/delta-check.json"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/ci-local.log",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/ci-result.json",
+    "source_record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-permission/407f043a/ci-result.json",
+    "output_sha256": "d18c2e9eb6f1afeafa743744b7206028605c447dee182f8975d04d7a3de8c9e7",
+    "executed_by": "集成负责人",
+    "reviewer_verified": true
+  },
+  "prior_review": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/review.json",
+  "task_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/task-notes.json",
+  "ci_host_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/ci-host-results.json",
+  "historical_failures": [
+    {
+      "sha": "d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+      "scope": "PR37 远端原 Linux CI 宿主 cleanup 包",
+      "observed_failing_tests": 14,
+      "corroboration": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/407f043a/delta-check.json"
+    }
+  ],
+  "limits": [
+    "十三场景混合压测中，诊断导出修复前后 p95 分别为 3.81 秒、10.50 秒，均超过 1.5 秒阈值。此权限提交未重跑该负载，独立诊断分支的结果不能作为此提交通过该压力场景的证据。",
+    "真实安装后的系统权限申请、采集首帧、键鼠输入、用户切换、Windows 实机和较低 macOS 版本仍待设备验收。",
+    "最终提交新的 GitHub PR 检查在向 PR37 推送后产生，双端安装由用户验收。"
+  ]
+}
