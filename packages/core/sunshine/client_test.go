@@ -1,6 +1,6 @@
 // Sunshine 接口客户端的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -299,6 +299,12 @@ func TestAdminCallsAcceptStatusVariants(t *testing.T) {
 	}
 }
 
+// realPendingID 与 realOlderPendingID 取自 Sunshine 真实响应的 32 位十六进制编号格式。
+const (
+	realPendingID      = "6c4f0123fd49cff8c4567d9a33b6e257"
+	realOlderPendingID = "d7fa1cadbbed01237d279b00c94df24a"
+)
+
 func TestListPendingPairings(t *testing.T) {
 	cases := []struct {
 		name string
@@ -306,23 +312,16 @@ func TestListPendingPairings(t *testing.T) {
 		want []PendingPairing
 	}{
 		{
-			name: "顶层数组",
-			body: `[{"pairing_id":"a","name":"Mac"},{"pairing_id":"b","name":"PC"}]`,
-			want: []PendingPairing{{PairingID: "a", Name: "Mac"}, {PairingID: "b", Name: "PC"}},
+			name: "真实响应单个待配对请求",
+			body: `{"pairings":[{"address":"127.0.0.1","id":"` + realPendingID + `","name":"roth"}]}`,
+			want: []PendingPairing{{PairingID: realPendingID, Name: "roth"}},
 		},
 		{
-			name: "对象中的数组字段",
-			body: `{"status":true,"pairing_requests":[{"pairing_id":"a","name":"Mac"}]}`,
-			want: []PendingPairing{{PairingID: "a", Name: "Mac"}},
+			name: "真实响应旧请求在前新请求在后",
+			body: `{"pairings":[{"address":"127.0.0.1","id":"` + realOlderPendingID + `","name":"roth"},{"address":"127.0.0.1","id":"` + realPendingID + `","name":"roth"}]}`,
+			want: []PendingPairing{{PairingID: realOlderPendingID, Name: "roth"}, {PairingID: realPendingID, Name: "roth"}},
 		},
-		{
-			name: "跳过没有 pairing_id 的元素",
-			body: `[{"name":"orphan"},{"pairing_id":"b","name":"PC"}]`,
-			want: []PendingPairing{{PairingID: "b", Name: "PC"}},
-		},
-		{name: "没有待配对请求", body: `{"status":true,"pairing_requests":[]}`},
-		{name: "对象中没有数组", body: `{"status":true}`},
-		{name: "空响应体", body: ``},
+		{name: "没有待配对请求", body: `{"pairings":[]}`},
 	}
 
 	for _, testCase := range cases {
@@ -336,16 +335,61 @@ func TestListPendingPairings(t *testing.T) {
 			request := fixture.lastRequest(t)
 			assert.Equal(t, http.MethodGet, request.Method)
 			assert.Equal(t, "/api/pin", request.Path)
+			assert.Empty(t, request.Body)
 		})
 	}
 }
 
-func TestListPendingPairingsRejectsBrokenJSON(t *testing.T) {
-	fixture := newAdminFixture(t, respondJSON(200, `{"pairing_requests":`))
+func TestListPendingPairingsRejectsUnexpectedResponses(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{name: "空响应体", body: ``},
+		{name: "非法 JSON", body: `{"pairings":`},
+		{name: "不是 JSON", body: `not json`},
+		{name: "缺少 pairings 字段", body: `{"status":true}`},
+		{name: "旧字段名 pairing_id 不被识别", body: `{"pairings":[{"pairing_id":"` + realPendingID + `","name":"roth"}]}`},
+		{name: "元素缺少 id", body: `{"pairings":[{"address":"127.0.0.1","name":"roth"}]}`},
+		{name: "pairings 为 null", body: `{"pairings":null}`},
+		{name: "pairings 不是数组", body: `{"pairings":"oops"}`},
+		{name: "顶层数组", body: `[{"id":"` + realPendingID + `","name":"roth"}]`},
+	}
 
-	_, err := fixture.client.ListPendingPairings(context.Background())
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newAdminFixture(t, respondJSON(200, testCase.body))
 
-	require.Error(t, err)
+			got, err := fixture.client.ListPendingPairings(context.Background())
+
+			require.Error(t, err)
+			assert.Empty(t, got)
+		})
+	}
+}
+
+func TestListPendingPairingsReportsAPIRejection(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{name: "业务 status 为 false", status: 200, body: `{"status":false,"error":"busy","pairings":[]}`},
+		{name: "业务 status 为字符串 false", status: 200, body: `{"status":"false"}`},
+		{name: "状态码 401", status: 401, body: ``},
+		{name: "状态码 500", status: 500, body: `{"pairings":[]}`},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture := newAdminFixture(t, respondJSON(testCase.status, testCase.body))
+
+			got, err := fixture.client.ListPendingPairings(context.Background())
+
+			require.ErrorIs(t, err, ErrAPIRejected)
+			assert.Empty(t, got)
+		})
+	}
 }
 
 func TestListClients(t *testing.T) {

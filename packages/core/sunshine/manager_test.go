@@ -1,6 +1,6 @@
 // Sunshine 实例管理器的启动、停止与健康检查单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -523,7 +523,7 @@ func TestManagerClientTalksToRunningInstance(t *testing.T) {
 	pairings, err := client.ListPendingPairings(ctx)
 	require.NoError(t, err)
 	require.Len(t, pairings, 1)
-	assert.Equal(t, "pair-1", pairings[0].PairingID)
+	assert.Equal(t, fakePairingID, pairings[0].PairingID)
 
 	require.NoError(t, client.SubmitPin(ctx, SubmitPinRequest{PairingID: pairings[0].PairingID, PIN: "4321", Name: "Control Mac"}))
 
@@ -533,7 +533,7 @@ func TestManagerClientTalksToRunningInstance(t *testing.T) {
 	var submitted map[string]string
 
 	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(string(pinLog))), &submitted))
-	assert.Equal(t, map[string]string{"pairing_id": "pair-1", "pin": "4321", "name": "Control Mac"}, submitted)
+	assert.Equal(t, map[string]string{"pairing_id": fakePairingID, "pin": "4321", "name": "Control Mac"}, submitted)
 
 	err = client.SubmitPin(ctx, SubmitPinRequest{PairingID: "unknown", PIN: "4321", Name: "Control Mac"})
 	require.ErrorIs(t, err, ErrAPIRejected)

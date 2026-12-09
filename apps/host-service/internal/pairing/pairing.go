@@ -1,6 +1,6 @@
 // 被控端串行自动配对提交器，向本机 Sunshine 提交控制端生成的 PIN
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 // Package pairing 把控制端的 PIN 与客户端名串行提交给本机 Sunshine。
 package pairing
@@ -233,7 +233,10 @@ func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx cont
 		pairings, err := client.ListPendingPairings(pairCtx)
 		switch {
 		case err != nil:
-			lastListErr = err
+			// 配对超时取消正在进行的查询时，保留此前真实的查询错误，不被取消错误覆盖。
+			if pairCtx.Err() == nil || lastListErr == nil {
+				lastListErr = err
+			}
 		case baseline == nil:
 			baseline = buildPairingIDSet(pairings)
 		default:
