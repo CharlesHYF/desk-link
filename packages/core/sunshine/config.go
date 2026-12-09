@@ -1,6 +1,6 @@
 // 渲染并原子写入 Sunshine 实例的配置文件与目录结构
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -22,6 +22,9 @@ const (
 
 // webUIOrigin 限制管理网页只接受本机来源。
 const webUIOrigin = "pc"
+
+// systemTrayDisabled 是 DeskLink 写入自有实例的托盘关闭值。
+const systemTrayDisabled = "disabled"
 
 // instanceHostName 是该实例在 Moonlight 中显示的主机名，与用户自己的 Sunshine 区分。
 const instanceHostName = "DeskLink"
@@ -66,6 +69,7 @@ func (layout Layout) RenderConfigWithOutput(base int, outputName string) (string
 		{"origin_web_ui_allowed", webUIOrigin},
 		{"upnp", "off"},
 		{"sunshine_name", instanceHostName},
+		{"system_tray", systemTrayDisabled},
 		{"file_state", layout.StateFile()},
 		{"credentials_file", layout.StateFile()},
 		{"pkey", layout.KeyFile()},
