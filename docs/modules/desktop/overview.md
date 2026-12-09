@@ -186,6 +186,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 触发 | 行为 |
 | --- | --- |
 | 节点状态为 running 或 `isLoginFinished` | `isLoginPending=false`，刷新本机状态与设备 |
+| `cancelLoginWait` | `isLoginPending=false`，`loginError` 清空，并使尚未返回的 `startLogin` 失败不再写入错误；不改 `nodeState`、`authUrl`，不调用 `logout` |
 | 本机状态读取成功 | `isSignedIn` 等于 `nodeState==="running"`，`isAllowRemote`、`isBeingControlled`、`controllerName` 与本机状态一致 |
 | `refreshDevices` 失败 | 保留上次列表，写入 `devicesError` |
 | `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
@@ -278,7 +279,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 ### 引导流程
 | 步骤 | 行为 |
 | --- | --- |
-| 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"跳转 `/connect-code` |
+| 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"先调用 `cancelLoginWait` 清除本次等待与错误再跳转 `/connect-code`，之后重新进入引导页登录步骤显示可点击的"登录 Tailscale"，不退出账号，旧浏览器随后完成登录时仍按 `running` 同步 |
 | 欢迎、部署、系统权限 | 步骤顺序与权限真实检测见下文"部署与权限数据源"的引导流程；权限由 `setup.Service` 检测，打开系统设置经 setup store 的 `openPermissionSettings(kind)`，失败写入 `setupState.permissionError` 并在权限页显示，不再显示"无法自动检测" |
 | 允许被控 | 开关调用 `requestRemoteControlAllowed`（`store/modules/permissionGuide.ts`）；macOS 缺屏幕录制或辅助功能权限时不调用后台，开关保持关闭并打开 Shell 挂载的权限引导；Windows 或权限齐全时调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚，详见下文"被控权限引导" |
 | 完成 | 点"进入设备列表"跳转 `/devices` |
