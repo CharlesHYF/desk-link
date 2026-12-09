@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "94c46d0425f3281702adaa58aefc9bc6a4e0422e",
+ "base_sha": "6d6aff601a746206d01521a7f32922554854ddd8",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:dc69a2ca-50ec-47ea-b4f0-117bf3069ae9",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:sunshine-pair-id:T1:94c46d0425f3",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "d3967813c7e53322b0e8e9f889eb029269520cf23894a40168828dc8c1f77950",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3969827038/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 6d6aff601a746206d01521a7f32922554854ddd8..94c46d0425f3281702adaa58aefc9bc6a4e0422e; git log -1 --format='%an <%ae>%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0cbeb1ad0340d5cb124742c5cfc04df2553366d100efc80a2dd187e8e4020b63",
+   "output_tail": "\n测试：先用真实响应 fixture 写失败测试并确认失败，再修复；新增真实\nsunshine.Client 到 Submitter 的提交链测试，覆盖空基线、新旧 pending、\nstatus=false、非法 JSON、API 错误。假 Sunshine 改为真实响应格式。\n同步更新模块文档、回归用例与压测不适用说明。\n\n未验证：单元测试不代表产品配对成功，实机握手与首帧需另行验收。\n"
+  },
+  {
+   "cmd": "git diff 6d6aff601a746206d01521a7f32922554854ddd8..94c46d0425f3281702adaa58aefc9bc6a4e0422e -- packages apps docs test_cases/stress",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1a1328c7e32a50af16b68219f951a94beb5a20eedb1c4f6bf9312d65f9a28e12",
+   "output_tail": "@@ -59,3 +59,7 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理\n \n ## 局域网接口\n 局域网接口（`LANRemoteAPIAddress`）与 tailnet 接口共用同一个处理器，`session_cycle` 与 `host_info` 场景覆盖的代码路径相同，监听地址不同；新增的 `ConnectDevice` 直连参数只在控制端本机回环接口上使用，不开放给其他设备。本次没有重新运行 k6，见 `report.md` 的未验证说明。\n+\n+## Sunshine 待配对响应解析\n+\n+压测：不适用。本次只修正 `packages/core/sunshine` 客户端解析 `GET /api/pin` 响应的字段名，并让提交器保留真实查询错误，没有新增或改动对外接口、写操作与批量导入导出；SubmitPairingPin 仍按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，正确性由 `test_cases/core/regression/sunshine_pending_id_field.md` 与 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md` 覆盖。"
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-pair-id/_review-T1-verify-1-94c46d04 && make ci-local > /tmp/verify-T1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/verify-T1-ci-local.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-pair-id/_review-T1-verify-1-94c46d04/verify_probe && GOWORK=off GOFLAGS=-mod=mod go test ./... -count=1 -v 2>&1 | tail -15",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "git -C /Library/CodeProject/desk-link/.charles-coding/wt/sunshine-pair-id/_review-T1-verify-1-94c46d04 status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/sunshine_test_cases.md",
+   "line": 33,
+   "description": "单元用例文档没有同步更新。SUN-026 仍写着宽松解析：接受顶层数组、对象内数组、缺 pairing_id 的元素和空响应体，结果为 Pass。本次提交已把这些输入改为返回 ErrUnexpectedResponse，该行与实现矛盾，测试记录也不再属实。SUN-027 对应的 TestListPendingPairingsRejectsBrokenJSON 已被改名合并，文档没有改。",
+   "evidence": "Grep 第 33 行：'| SUN-026 | P0 | 获取待配对请求 | 响应为顶层数组、对象内数组、缺 pairing_id 元素、空数组、无数组、空体 | GET /api/pin | 按宽松规则取出 pairing_id 与名称，缺失时返回空 | 与预计一致 | Pass |'。git diff 6d6aff6..94c46d0 的改动文件里没有这个文件"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/client_test.go",
+   "line": 655,
+   "description": "TestListPendingPairingsRejectsUnexpectedResponses 只断言 require.Error，没有断言 ErrorIs(err, ErrUnexpectedResponse)。如果以后误把这些输入归为 ErrAPIRejected 或别的错误，core 层测试发现不了。提交链测试只用 ErrorIs 覆盖了其中 3 种和旧字段这一种。",
+   "evidence": "探测 verify_probe/probe_verify_test.go 的 TestProbeUnexpectedResponseKinds 用 10 种异常响应体实测，结果全部 errors.Is ErrUnexpectedResponse，PASS。所以当前行为正确，只是测试断言偏弱"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/unit/pairing_test_cases.md",
+   "line": 1,
+   "description": "pairing_test.go 新增的单元测试 TestSubmitPairingPinKeepsListErrorWhenInFlightQueryIsCancelled 只登记在回归文档 RG-CHAIN-009，没有登记进单元用例文档。新的提交链测试文件也只在模块文档里提到。",
+   "evidence": "git diff --stat 里没有 test_cases/host-service/unit/pairing_test_cases.md"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/pairing/pairing_client_test.go",
+   "line": 50,
+   "description": "字段名 postedBodys 拼写错误，应为 postedBodies，不符合'变量见名知义'的要求。",
+   "evidence": "diff 第 78 行：'postedBodys []map[string]string'"
+  }
+ ],
+ "created_at": "2026-12-09T03:34:40Z"
+}
