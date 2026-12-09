@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "scope": "sunshine-managed-notify",
+  "role": "pr-reviewer",
+  "verified_sha": "70ed90e345efe41029de7770ac3615f16477fa83",
+  "base_sha": "178a7cfd800c2e5639ba7336d2e674dabe777bb6",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "e593e703-e0e9-41e7-9e81-2802a1524592",
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "agent_id": "bfac5b7b-1535-47ea-9744-1a26dce3d354",
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "env GOMAXPROCS=4 GOFLAGS=-p=4 NO_COLOR=1 bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/replay.sh base",
+      "exit_code": 1,
+      "claimed_exit": 1,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/base.log"
+    },
+    {
+      "cmd": "env GOMAXPROCS=4 GOFLAGS=-p=4 NO_COLOR=1 bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/replay.sh head",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/head.log"
+    },
+    {
+      "cmd": "env GOMAXPROCS=4 GOFLAGS=-p=4 NO_COLOR=1 bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/replay.sh isolation",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/isolation.log"
+    },
+    {
+      "cmd": "env GOMAXPROCS=4 GOFLAGS=-p=4 NO_COLOR=1 bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/replay.sh policy",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/policy.log"
+    },
+    {
+      "cmd": "git diff --check 178a7cfd800c2e5639ba7336d2e674dabe777bb6 70ed90e345efe41029de7770ac3615f16477fa83",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/diff-result.json"
+    },
+    {
+      "cmd": "git merge-tree --write-tree 178a7cfd800c2e5639ba7336d2e674dabe777bb6 ba80b548a00c54bd478d091ac92861635791ed4c",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/diff-result.json"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/ci-local.log",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/ci-result.json",
+    "source_record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-notify/ci-result.json",
+    "verified_start_sha": "70ed90e345efe41029de7770ac3615f16477fa83",
+    "verified_end_sha": "70ed90e345efe41029de7770ac3615f16477fa83",
+    "output_sha256": "0959b5a214691202cc9f6cc16e16aa8718fca74851f4cf416718a7e89198c33a",
+    "executed_by": "集成负责人",
+    "reviewer_verified": true
+  },
+  "task_evidence": {
+    "notes": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/task-notes.json",
+    "latest": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-notify-final/review.json"
+  },
+  "tree_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-notify/70ed90e3/diff-result.json",
+  "limits": [
+    "未验证真实 macOS 与 Windows 无托盘启动、配对、画面及输入、停止和通知外观。维护分支 89be477e 的 src/main.cpp:151 及 src/platform/macos/misc.mm:174、185 表明原生权限请求与无托盘运行仍需安装验收。安全提示缺口见 docs/modules/core/sunshine.md:86。"
+  ]
+}
