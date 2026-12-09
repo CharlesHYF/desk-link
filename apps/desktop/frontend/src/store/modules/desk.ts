@@ -215,6 +215,8 @@ let lastConnectDeviceId = "";
 
 let recordsRequestSerial = 0;
 
+let loginAttemptSerial = 0;
+
 /**
  * 取出错误的可读文案
  * @param error 捕获到的错误
@@ -806,26 +808,49 @@ export function stopLocalStatusPolling(): void {
  * 发起登录并进入等待状态，失败时记录原因
  */
 export async function startLogin(): Promise<void> {
+	loginAttemptSerial += 1;
+
+	const attemptSerial = loginAttemptSerial;
+
 	deskStatus.isLoginPending = true;
 	deskStatus.loginError = "";
 
 	try {
 		await deskDataSource.startLogin();
 	} catch (error) {
+		if (attemptSerial !== loginAttemptSerial) {
+			return;
+		}
+
 		deskStatus.isLoginPending = false;
 		deskStatus.loginError = getErrorMessage(error);
 	}
 }
 
 /**
- * 重新用浏览器打开登录页，失败时记录原因
+ * 放弃本次界面登录等待并清除登录错误，不退出账号也不影响后台随后返回的登录结果
+ */
+export function cancelLoginWait(): void {
+	loginAttemptSerial += 1;
+	deskStatus.isLoginPending = false;
+	deskStatus.loginError = "";
+}
+
+/**
+ * 重新用浏览器打开登录页，返回结果只更新发出请求的登录轮次
  */
 export async function reopenLoginPage(): Promise<void> {
+	const attemptSerial = loginAttemptSerial;
+	let loginError = "";
+
 	try {
 		await deskDataSource.openLoginPage();
-		deskStatus.loginError = "";
 	} catch (error) {
-		deskStatus.loginError = getErrorMessage(error);
+		loginError = getErrorMessage(error);
+	}
+
+	if (attemptSerial === loginAttemptSerial) {
+		deskStatus.loginError = loginError;
 	}
 }
 
