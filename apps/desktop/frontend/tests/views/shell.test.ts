@@ -1,7 +1,7 @@
 /**
  * 桌面窗口外壳的单元测试：各布局的窗口框、被控横幅断开、本机状态轮询、启动检查与提示条窗口
  * 创建日期：2026-12-06
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
@@ -20,6 +20,7 @@ import {
 	setupState,
 	startLocalStatusPolling,
 	startRuntimeRecoveryWatch,
+	startUpdateWatch,
 	startWatchConnectRequests,
 	stopLocalStatusPolling,
 } from "@/store";
@@ -43,6 +44,7 @@ vi.mock("@/store", async () => {
 		refreshPermissionStatus: vi.fn(),
 		startLocalStatusPolling: vi.fn(),
 		startRuntimeRecoveryWatch: vi.fn(() => () => undefined),
+		startUpdateWatch: vi.fn(() => () => undefined),
 		startWatchConnectRequests: vi.fn(() => () => undefined),
 		stopLocalStatusPolling: vi.fn(),
 	};
@@ -332,6 +334,16 @@ describe("Shell 窗口外壳", () => {
 			setupState.deployStatus = previousStatus;
 			setupState.isServiceUpdateOpen = wasServiceUpdateOpen;
 		}
+	});
+
+	it("installer 布局不订阅连接确认请求，也不启动更新监视", async () => {
+		vi.mocked(startWatchConnectRequests).mockClear();
+		vi.mocked(startUpdateWatch).mockClear();
+
+		await mountShell("/installer");
+
+		expect(startWatchConnectRequests).not.toHaveBeenCalled();
+		expect(startUpdateWatch).not.toHaveBeenCalled();
 	});
 
 	it("installer 布局不执行启动检查", async () => {
