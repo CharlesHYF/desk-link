@@ -17,6 +17,7 @@ apps/desktop/internal/clipboard/access_windows.go  user32 与 kernel32 实现（
 apps/desktop/internal/clipboard/access_other.go    其他系统返回 ErrUnsupported
 apps/desktop/internal/clipboard/agent.go           Agent：轮询、去抖、回环抑制、本地流与重连
 apps/desktop/internal/clipboard/agent_test.go      Agent 与位图转换的单元测试
+apps/desktop/internal/clipboard/agent_stop_test.go 真实明文 HTTP/2 流上取消退出的回归测试
 ```
 
 ## 总览
@@ -128,7 +129,35 @@ Windows 打开剪贴板被其他进程占用时每 10 ms 重试，最多 10 次�
 | 开关 | 只保存在进程内存，默认开启 |
 | 建流 | 建流后先调用 `Send(nil)` 发出请求头，否则 connect-go 要等到首次发送内容才建立请求，服务端的会话状态推送收不到 |
 | 重连 | 本地流断开后等待 1 秒起、每次翻倍、最多 10 秒后重连，收到消息后回到 1 秒；断开时会话状态复位为 false |
+| 取消停止 | `Run` 的 ctx 取消时主动关闭当前本地流的请求端与响应端，再等待轮询与连接任务返回；仅取消 ctx 不会唤醒阻塞在 HTTP/2 上的 `Receive` 或发送，见下文 |
 | 不支持 | `Options.Access` 为空时 `Run` 返回 `ErrUnsupported`，`GetState` 的 `IsSupported` 为 false |
+
+### 取消停止
+```ascii
++--------------------+  取消 ctx   +-----------------------------+
+| DeskService 退出   |------------>| Run 的 ctx                  |
+| ServiceShutdown    |             +-----------------------------+
++--------------------+                  |                  |
+         ^                              | AfterFunc        | Sleep 返回
+         | tasks.Wait 返回              v                  v
+         |              +-----------------------+   +-------------+
+         |              | closeStreamEnds       |   | Run 等待    |
+         |              | CloseRequest 再       |   | 连接任务    |
+         |              | CloseResponse         |   +-------------+
+         |              +-----------------------+          ^
+         |                       | Receive 或 Send 返回    |
+         |                       v                         |
+         |              +-----------------------+          |
+         +--------------| serveStream 退出      |----------+
+                        | releaseStream         |
+                        +-----------------------+
+```
+- 根因：ConnectRPC 的请求体是 `io.Pipe`，HTTP/2 读取协程阻塞在响应体上，取消 ctx 本身不会唤醒 `Receive`，原先流只在 `Receive` 返回后的 defer 里关闭，退出清理永远等不到。
+- `serveStream` 建流后立即登记 `context.AfterFunc(ctx, ...)`，先于 `Send(nil)` 与 `Receive`；流退出时调用返回的停止函数，不遗留监听任务。
+- `closableStream` 让请求端与响应端各只关闭一次，取消监听与 `releaseStream` 并发调用时后到者等待先到者完成，关闭不在 Agent 锁内执行。
+- `releaseStream` 只在 Agent 仍持有该流时清除流引用、回环记录并复位会话状态，旧流退出不影响已建立的新流。
+- `runConnection` 在 ctx 已取消时不再建流，对已取消的 ctx 重复调用 `Run` 立即返回。
+- 本次只解除桌面退出时的阻塞，整体自有后台服务的停止由后续退出任务负责。
 
 ## 回调
 | 回调 | 载荷 | 触发 |
@@ -151,6 +180,8 @@ Windows 打开剪贴板被其他进程占用时每 10 ms 重试，最多 10 次�
 | 对端内容类型未指定或超限 | 记录日志并丢弃 |
 | 写入本地剪贴板失败 | 记录日志，不回调 synced |
 | Agent 协程 panic | 捕获并记录，不影响进程 |
+| 空闲 Receive、发送卡在流控窗口、重连后、服务断开时取消 | 主动关闭当前流两端，`Run` 立即返回 |
+| 重复取消或对已取消的 ctx 再次 Run | 幂等，不再建流 |
 
 ## 测试
-用例见 `test_cases/desktop/unit/clipboard_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/clipboard/`。
+用例见 `test_cases/desktop/unit/clipboard_test_cases.md`，退出回归见 `test_cases/desktop/regression/clipboard_stop_stream_test_cases.md`，执行 `cd apps/desktop && go test -race ./internal/clipboard/`。
