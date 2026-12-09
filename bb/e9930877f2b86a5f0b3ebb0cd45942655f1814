@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "role": "task-verifier",
+  "task": "macos-capture-permission-ci",
+  "scope": "P1 清理单测依赖隔离和生产默认失败行为；仅在已有 CI 镜像重放 cleanup",
+  "verdict": "pass",
+  "base_sha": "d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+  "verified_sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verifier": {
+    "agent_id": "codex:/root/permission_review:01a259c0-2c18-78a3-a23b-1f1cb91a1d7d",
+    "model": "gpt-6.2-astra"
+  },
+  "commands": [
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission-ci/Codex1 && python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/verify_ci_host.py",
+      "exit_code": 0,
+      "log": "ci-host.log",
+      "log_sha256": "24609a31e370452474664d821b07acaa05b89f2d88b5cb1b7666f563ee551861",
+      "result": "ci-host-results.json",
+      "result_sha256": "19a400be07cee261102302d6625408d87683c467cefad2a20e2b1fdcad107f38"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission-ci/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/verify-result.json -- make verify",
+      "exit_code": 0,
+      "sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+      "after_sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+      "started_at": "2026-12-09T09:37:54.288808+00:00",
+      "finished_at": "2026-12-09T09:41:32.946101+00:00",
+      "log": "verify.log",
+      "log_sha256": "d2114a126655d7d51c3d656615e4d523c854140a3ea7fa3488c23b68f8b42aff",
+      "result": "verify-result.json",
+      "result_sha256": "80c8cbf6bd3eddc2a67c56a94b80cf309ac629b2825e181fe9bd472464a515b2"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission-ci/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/ci-local-result.json -- make ci-local",
+      "exit_code": 0,
+      "sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+      "after_sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+      "started_at": "2026-12-09T09:41:38.626369+00:00",
+      "finished_at": "2026-12-09T09:44:08.987226+00:00",
+      "log": "ci-local.log",
+      "log_sha256": "5fd8ea01263c1b529168deccaeaf04bf661995c1bbeb82dfd6fa3bf080e8efbe",
+      "result": "ci-local-result.json",
+      "result_sha256": "ad72858ec939839d220d8810dfcf7de089fa870b7a2933c89438f2e6c52acb68"
+    }
+  ],
+  "ci_host_replay": {
+    "head": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+    "parent": "d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+    "image": "golang@sha256:116d58cbd88c1297624acc6e967a060012422bacf9930927e23fb719189c6f36",
+    "remote_failures": [
+      "TestRunAcceptsConfirmedLegacyAbsenceAfterBootoutIOError",
+      "TestRunContinuesAfterFileRemovalFailureAndSkipsSelfRemoval",
+      "TestRunExecutesCommandsInPRDOrder",
+      "TestRunFallsBackToLoggerWhenSystemLogCommandFails",
+      "TestRunIgnoresTccutilFailureInReport",
+      "TestRunInterleavesFileRemovalWithCommandsInPRDOrder",
+      "TestRunRecordsFailureWhenPacketFilterAnchorDirectoryIsNotReadable",
+      "TestRunRecordsPfctlFailureButStillRemovesAnchorFile",
+      "TestRunRecordsPkillFailureOtherThanNoMatch",
+      "TestRunRemovesAllDeskLinkPathsAndKeepsUnrelatedFiles",
+      "TestRunResidueModePreservesRunningApplicationAndPermissionSettings",
+      "TestRunTreatsExitCodeFiveWithEmptyStderrAsNotLoadedAndRemovesSelf",
+      "TestRunTreatsNoMatchAndNotLoadedAsSuccess",
+      "TestRunWritesFailureToSystemLogAfterLogDirRemoved"
+    ],
+    "remote_log_sha256": "19a22fa17824ad95f7df29ea9e1f85a698cb7d75b5027bb3b00df63cd7e096d3",
+    "runs": {
+      "red": {
+        "sha": "d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+        "cmd": "docker run --rm --pull=never --network=none --cpus=4 --user 501:20 --mount type=bind,source=/tmp/desklink-review-permission-p1-7wiar6cm/red,target=/src,readonly --mount type=bind,source=/tmp/desklink-permission-linux-ci-repair/cache,target=/cache --workdir /src -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e GOFLAGS=-p=4 golang@sha256:116d58cbd88c1297624acc6e967a060012422bacf9930927e23fb719189c6f36 go test -count=1 -json ./apps/host-service/internal/cleanup",
+        "start": "2026-12-09T09:41:33.479464+00:00",
+        "finish": "2026-12-09T09:41:36.377049+00:00",
+        "exit_code": 1,
+        "log": "red.jsonl",
+        "log_sha256": "d0de5f97fb5c0897aab94599de9f01e3eaf640b3bf3b0bf4298c4d3aa828c55c",
+        "tests": {
+          "pass": [
+            "TestIsExitCodeUnwrapsWrappedErrors",
+            "TestListUserHomesMissingRootReturnsEmpty",
+            "TestListUserHomesReportsUnreadableRoot",
+            "TestListUserHomesReturnsOnlyDirectoriesWithLibrary",
+            "TestNewCleanerDefaultsUsersRootUnderLayoutRoot",
+            "TestRemoveOwnedPathDeletesDirectoryTree",
+            "TestRemoveOwnedPathDoesNotFollowSymlinkToForeignTarget",
+            "TestRemoveOwnedPathRejectsPathsOutsideDeskLink",
+            "TestRemoveOwnedPathTreatsMissingPathAsSuccess",
+            "TestRemoveUserDataDeletesEveryUserDeskLinkPath",
+            "TestRemoveUserDataDeletesLoginItemPlistOfEveryUser",
+            "TestRemoveUserDataRecordsFailureWhenUsersRootUnreadable",
+            "TestRemoveUserDataWithoutLoginItemPlistReportsNoFailure",
+            "TestRunPreservesFilesWhenSunshineCannotStop",
+            "TestRunPreservesFilesWhenSunshineInstallRecordIsInvalid",
+            "TestRunPreservesLegacySunshineWhenBundleWasRemoved",
+            "TestRunRequiresProofAfterLegacySunshineBootoutIOError",
+            "TestRunRetainsLegacySunshineWhenJobRemainsLoaded",
+            "TestRunWithNothingDeployedSucceedsWithoutPfctl",
+            "TestRunWritesFailureToLoggerBeforeLogDirRemoved"
+          ],
+          "fail": [
+            "TestRunAcceptsConfirmedLegacyAbsenceAfterBootoutIOError",
+            "TestRunContinuesAfterFileRemovalFailureAndSkipsSelfRemoval",
+            "TestRunExecutesCommandsInPRDOrder",
+            "TestRunFallsBackToLoggerWhenSystemLogCommandFails",
+            "TestRunIgnoresTccutilFailureInReport",
+            "TestRunInterleavesFileRemovalWithCommandsInPRDOrder",
+            "TestRunRecordsFailureWhenPacketFilterAnchorDirectoryIsNotReadable",
+            "TestRunRecordsPfctlFailureButStillRemovesAnchorFile",
+            "TestRunRecordsPkillFailureOtherThanNoMatch",
+            "TestRunRemovesAllDeskLinkPathsAndKeepsUnrelatedFiles",
+            "TestRunResidueModePreservesRunningApplicationAndPermissionSettings",
+            "TestRunTreatsExitCodeFiveWithEmptyStderrAsNotLoadedAndRemovesSelf",
+            "TestRunTreatsNoMatchAndNotLoadedAsSuccess",
+            "TestRunWritesFailureToSystemLogAfterLogDirRemoved"
+          ],
+          "skip": []
+        }
+      },
+      "green": {
+        "sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+        "cmd": "docker run --rm --pull=never --network=none --cpus=4 --user 501:20 --mount type=bind,source=/tmp/desklink-review-permission-p1-7wiar6cm/green,target=/src,readonly --mount type=bind,source=/tmp/desklink-permission-linux-ci-repair/cache,target=/cache --workdir /src -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e GOFLAGS=-p=4 golang@sha256:116d58cbd88c1297624acc6e967a060012422bacf9930927e23fb719189c6f36 go test -count=1 -json ./apps/host-service/internal/cleanup",
+        "start": "2026-12-09T09:41:36.874897+00:00",
+        "finish": "2026-12-09T09:41:38.365184+00:00",
+        "exit_code": 0,
+        "log": "green.jsonl",
+        "log_sha256": "d303a6f2c01e39e8d67dbdb9890ebd2a295f16aa818eb10e27040cd79b3255e1",
+        "tests": {
+          "pass": [
+            "TestIsExitCodeUnwrapsWrappedErrors",
+            "TestListUserHomesMissingRootReturnsEmpty",
+            "TestListUserHomesReportsUnreadableRoot",
+            "TestListUserHomesReturnsOnlyDirectoriesWithLibrary",
+            "TestNewCleanerDefaultsUsersRootUnderLayoutRoot",
+            "TestRemoveOwnedPathDeletesDirectoryTree",
+            "TestRemoveOwnedPathDoesNotFollowSymlinkToForeignTarget",
+            "TestRemoveOwnedPathRejectsPathsOutsideDeskLink",
+            "TestRemoveOwnedPathTreatsMissingPathAsSuccess",
+            "TestRemoveUserDataDeletesEveryUserDeskLinkPath",
+            "TestRemoveUserDataDeletesLoginItemPlistOfEveryUser",
+            "TestRemoveUserDataRecordsFailureWhenUsersRootUnreadable",
+            "TestRemoveUserDataWithoutLoginItemPlistReportsNoFailure",
+            "TestRunAcceptsConfirmedLegacyAbsenceAfterBootoutIOError",
+            "TestRunContinuesAfterFileRemovalFailureAndSkipsSelfRemoval",
+            "TestRunExecutesCommandsInPRDOrder",
+            "TestRunFallsBackToLoggerWhenSystemLogCommandFails",
+            "TestRunIgnoresTccutilFailureInReport",
+            "TestRunInterleavesFileRemovalWithCommandsInPRDOrder",
+            "TestRunPreservesDeploymentWhenLegacyProcessInspectionUnavailable",
+            "TestRunPreservesFilesWhenLegacyProcessInspectionFails",
+            "TestRunPreservesFilesWhenSunshineCannotStop",
+            "TestRunPreservesFilesWhenSunshineInstallRecordIsInvalid",
+            "TestRunPreservesLegacySunshineWhenBundleWasRemoved",
+            "TestRunRecordsFailureWhenPacketFilterAnchorDirectoryIsNotReadable",
+            "TestRunRecordsPfctlFailureButStillRemovesAnchorFile",
+            "TestRunRecordsPkillFailureOtherThanNoMatch",
+            "TestRunRemovesAllDeskLinkPathsAndKeepsUnrelatedFiles",
+            "TestRunRequiresProofAfterLegacySunshineBootoutIOError",
+            "TestRunResidueModePreservesRunningApplicationAndPermissionSettings",
+            "TestRunRetainsLegacySunshineWhenJobRemainsLoaded",
+            "TestRunTreatsExitCodeFiveWithEmptyStderrAsNotLoadedAndRemovesSelf",
+            "TestRunTreatsNoMatchAndNotLoadedAsSuccess",
+            "TestRunWithNothingDeployedSucceedsWithoutPfctl",
+            "TestRunWritesFailureToLoggerBeforeLogDirRemoved",
+            "TestRunWritesFailureToSystemLogAfterLogDirRemoved"
+          ],
+          "fail": [],
+          "skip": []
+        }
+      }
+    }
+  },
+  "verify": {
+    "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission-ci/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/verify-result.json -- make verify",
+    "exit_code": 0,
+    "sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+    "after_sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+    "started_at": "2026-12-09T09:37:54.288808+00:00",
+    "finished_at": "2026-12-09T09:41:32.946101+00:00",
+    "log": "verify.log",
+    "log_sha256": "d2114a126655d7d51c3d656615e4d523c854140a3ea7fa3488c23b68f8b42aff",
+    "result": "verify-result.json",
+    "result_sha256": "80c8cbf6bd3eddc2a67c56a94b80cf309ac629b2825e181fe9bd472464a515b2"
+  },
+  "ci": {
+    "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission-ci/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-p1/ci-local-result.json -- make ci-local",
+    "exit_code": 0,
+    "sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+    "after_sha": "bbe9930877f2b86a5f0b3ebb0cd45942655f1814",
+    "started_at": "2026-12-09T09:41:38.626369+00:00",
+    "finished_at": "2026-12-09T09:44:08.987226+00:00",
+    "log": "ci-local.log",
+    "log_sha256": "5fd8ea01263c1b529168deccaeaf04bf661995c1bbeb82dfd6fa3bf080e8efbe",
+    "result": "ci-local-result.json",
+    "result_sha256": "ad72858ec939839d220d8810dfcf7de089fa870b7a2933c89438f2e6c52acb68"
+  },
+  "findings": [],
+  "limits": [
+    "Linux 为原 CI 宿主复现，使用已有 Bookworm arm64 Go 镜像，不代表新的产品目标或 GitHub 实际运行器",
+    "本次 PR 头云端 CI 与真实设备安装、TCC 与功能由后续验收分别确认"
+  ]
+}
