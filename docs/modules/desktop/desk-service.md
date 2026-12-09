@@ -69,6 +69,8 @@ Vue 界面          DeskService            LocalService        系统浏览器
 
 用户在等待登录时点"不登录，用连接码连接"，引导页调用 `cancelLoginWait` 清除 `isLoginPending` 与 `loginError`，不调用 `Logout`，`lastAuthURL` 与节点状态保持不变；再次进入登录步骤可重新调用 `StartLogin` 或 `OpenLoginPage`，旧浏览器随后完成登录时仍经 `desk:node-state` 的 `running` 同步账号。
 
+前端仅在 `OpenLoginPage` 返回时仍处于发出请求的登录轮次，才根据结果更新 `loginError`。放弃等待或再次发起登录都会结束上一轮。
+
 ### 连接时序
 ```ascii
 Vue 界面          DeskService          connector / ConnectionService      Moonlight

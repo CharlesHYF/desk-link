@@ -418,3 +418,72 @@ describe("暂不登录后后台推送新的登录错误", () => {
 		secondWrapper.unmount();
 	});
 });
+
+describe("暂不登录后收到上一轮重新打开登录页的结果", () => {
+	it("上一轮打开登录页失败时保持本轮等待", async () => {
+		let rejectReopen: (reason: Error) => void = () => undefined;
+
+		vi.mocked(deskDataSource.openLoginPage).mockImplementationOnce(() => new Promise<void>((_resolve, reject) => {
+			rejectReopen = reject;
+		}));
+
+		const firstWrapper = await mountAtLoginStep();
+
+		await clickAction(firstWrapper, "login");
+		await clickAction(firstWrapper, "reopen-login");
+		expect(deskDataSource.openLoginPage).toHaveBeenCalledTimes(1);
+		await clickAction(firstWrapper, "skip-login");
+		firstWrapper.unmount();
+		await visitPage("/devices");
+
+		const secondWrapper = await mountAtLoginStep();
+
+		try {
+			await clickAction(secondWrapper, "login");
+			expect(secondWrapper.text()).toContain(WAITING_TEXT);
+
+			rejectReopen(new Error("旧链接打开失败"));
+			await flushPromises();
+
+			expect(secondWrapper.find('[data-testid="login-error"]').exists()).toBe(false);
+			expect(secondWrapper.text()).toContain(WAITING_TEXT);
+			expect(deskStatus.loginError).toBe("");
+		} finally {
+			secondWrapper.unmount();
+		}
+	});
+
+	it("上一轮打开登录页成功时保留本轮失败原因", async () => {
+		let resolveReopen: () => void = () => undefined;
+
+		vi.mocked(deskDataSource.openLoginPage).mockImplementationOnce(() => new Promise<void>((resolve) => {
+			resolveReopen = resolve;
+		}));
+
+		const firstWrapper = await mountAtLoginStep();
+
+		await clickAction(firstWrapper, "login");
+		await clickAction(firstWrapper, "reopen-login");
+		expect(deskDataSource.openLoginPage).toHaveBeenCalledTimes(1);
+		await clickAction(firstWrapper, "skip-login");
+		firstWrapper.unmount();
+		await visitPage("/devices");
+
+		const secondWrapper = await mountAtLoginStep();
+
+		try {
+			vi.mocked(deskDataSource.startLogin).mockRejectedValueOnce(new Error("本轮登录失败"));
+			await clickAction(secondWrapper, "login");
+			expect(secondWrapper.get('[data-testid="login-error"]').text()).toBe("本轮登录失败");
+
+			resolveReopen();
+			await flushPromises();
+
+			expect(deskStatus.loginError).toBe("本轮登录失败");
+			expect(secondWrapper.get('[data-testid="login-error"]').text()).toBe("本轮登录失败");
+			expect(secondWrapper.text()).not.toContain(WAITING_TEXT);
+		} finally {
+			secondWrapper.unmount();
+		}
+	});
+});
