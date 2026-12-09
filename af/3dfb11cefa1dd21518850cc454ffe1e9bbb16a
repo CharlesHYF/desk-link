@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "role": "task-verifier",
+  "task": "macos-deploy-readback",
+  "base_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+  "verified_sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+  "tree_sha": "591148f9e7affa88d51e96e9df237ae11c48e76f",
+  "verdict": "pass",
+  "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "verifier": {
+    "agent_id": "codex:/root/lifecycle_review:01a25991-a427-7052-8f97-62557081c2cd",
+    "model": "gpt-6.2-astra"
+  },
+  "commands": [
+    {
+      "cmd": "go test -count=1 -v ./apps/desktop/internal/setup",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/setup.log",
+      "log_sha256": "a4ae29617639ab43d0f37995597243d052c33d782169d72b52ac4fa8f8d862ea",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -race -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify_probe/candidate-http.json -run '^TestReviewDeployReadOnlyHTTPTransition$' ./apps/desktop/internal/setup",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/http-green.log",
+      "log_sha256": "e1a62f4c74ea6cc9c347e37b2151300550429427fbcab864c93f59733d89c728",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "npm test -- tests/store/setup.test.ts",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1/apps/desktop/frontend",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/frontend.log",
+      "log_sha256": "272c76d931e78260bc48fb1b955e8c69927c48deb61edd549e45b1bc0cdb2d12",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -race -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify_probe/candidate.json -run '^TestReviewDeploymentConfirmation$' ./apps/desktop/internal/setup",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/own-corrected.log",
+      "log_sha256": "e95576cc234a8befdcbda3f04019ab2ad9b96f41651f1201555afc32e6257b32",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -race -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify_probe/base-http.json -run '^TestReviewDeployReadOnlyHTTPTransition$' ./apps/desktop/internal/setup",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/http-red.log",
+      "log_sha256": "2724cfd5b8c26609e1c0ea4d8871c9065dc51c7cd9d28be81aceeaf6a825c084",
+      "claimed_exit": 1,
+      "exit_code": 1,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -race -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify_probe/base.json -run '^TestReviewDeploymentConfirmation$' ./apps/desktop/internal/setup",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/own-base-corrected.log",
+      "log_sha256": "574268366b03b57c72d9328291ce6d70f6401148d8910e019b76bd2d43ed9a87",
+      "claimed_exit": 1,
+      "exit_code": 1,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -race -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify_probe/deadline.json -run '^TestReviewFullDeployDeadlineAndRetry$' ./apps/desktop/internal/setup",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/full-deadline.log",
+      "log_sha256": "181be95fc72360513a3722c7130812453d9eb5830ce17f23dcff251a3bb40f82",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "npm test -- tests/store/setup.test.ts",
+      "workdir": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify_probe/frontend-base/apps/desktop/frontend",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/frontend-base.log",
+      "log_sha256": "aff11c5e052dcdaf5cdb7e433fde869be19d9cd0454d55651bdc2e8080d46d50",
+      "claimed_exit": 1,
+      "exit_code": 1,
+      "replayed": true
+    },
+    {
+      "cmd": "git diff --name-only HEAD^ HEAD -- '*.go' | xargs gofmt -l",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/gofmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "git diff --check HEAD^ HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify-result.json -- make verify",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify.log",
+      "log_sha256": "c0ebd677c5c8f18afa7d0e469c2e22b8d5206414012fa67455180767e6e874c4",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/ci-local-result.json -- make ci-local",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/ci-local.log",
+      "log_sha256": "23b60ab0efa2dcc7c44e3001adaa57200714a88079d85ebc6945f26365c50d3f",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true
+    }
+  ],
+  "findings": [],
+  "coverage": [
+    "真实回环 HTTP Connect 服务只允许使用本次测试的认证令牌查询 GetRuntimeStatus：实际 404、starting、running 保序，最终 ready，未调用业务启动、停止或第二次提权。",
+    "独立验证重复操作、未知状态、认证拒绝、未注册时不读运行信息且用户看到状态提示；候选 50 项 setup 包测试和 20 项前端用例全部通过。",
+    "实际 25 秒期限运行到超时，返回带中文提示的截止错误；同一服务随后变为 running，用户再次检查便成功，全程一次模拟授权。返回 running 的同时取消不会被当成成功。",
+    "同一新前端断言在 cd6b61d 的前端源码归档中独立重放，旧版漏掉错误文案（1失败、19通过），修复版20项全部通过。",
+    "代码复核确认以 QueryStatus 核对已加载状态、版本与可用的包内 helper 摘要，以要求系统归属的 RuntimeRepository 读取发现信息，使用携带凭据的只读本机 RPC。"
+  ],
+  "quick_review": "quick-review.json",
+  "fixture_correction": "初版隔离断言错误地要求未注册必须返回 Go error。实际接口返回带明确文案的 stopped，前端 store 负责显示。按此端到端契约更正独立断言，并在两个 SHA 重放。",
+  "limits": [
+    "新候选完整包的安装与实际首次向导体验由用户测试。现有现场服务后来处于运行态，未据此认定首次向导通过。",
+    "本轮独立 HTTP 与前端测试运行在隔离环境，模拟 osascript；没有申请系统管理员或 TCC 授权。",
+    "已签名完整应用包提供 helper；仓库原有 GetDeployStatus 在 helper 来源缺失时允许省略内容比较。"
+  ],
+  "verify": {
+    "command": [
+      "make",
+      "verify"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+    "sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+    "after_sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+    "exit_code": 0,
+    "started_at": "2026-12-09T10:36:17.455717+00:00",
+    "finished_at": "2026-12-09T10:40:10.532278+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/verify.log",
+    "result_sha256": "6dbac9b5652852bc33b0da61560603aec8697371bb837d785dd00e757dec9582",
+    "log_sha256": "c0ebd677c5c8f18afa7d0e469c2e22b8d5206414012fa67455180767e6e874c4"
+  },
+  "ci": {
+    "command": [
+      "make",
+      "ci-local"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1",
+    "sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+    "after_sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+    "exit_code": 0,
+    "started_at": "2026-12-09T10:40:10.633984+00:00",
+    "finished_at": "2026-12-09T10:42:13.101693+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/ci-local.log",
+    "result_sha256": "633677c08770772e6d1cd249abf37739bc2fe20d8f2fd301f98ddab634844059",
+    "log_sha256": "23b60ab0efa2dcc7c44e3001adaa57200714a88079d85ebc6945f26365c50d3f"
+  },
+  "ci_command": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-deploy-readback/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/ci-local-result.json -- make ci-local"
+}
