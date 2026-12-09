@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "1258cfb3b764282365b9824ae915444f1657b3f6",
+ "base_sha": "897d0162f2b36b6b7335b78791ee9f3d01dc6631",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:feda6047-1f28-4007-8166-0cdd473fc12a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:sunshine-pair-id:P1:1258cfb3b764",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "b5265965430a198e13a43785d2e3fbb088ed222709c904c4740a356546b38876",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3584037905/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 897d0162f2b36b6b7335b78791ee9f3d01dc6631..1258cfb3b764282365b9824ae915444f1657b3f6",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "95601bf6c722eec2e8b3c842b4079b5f5b9d41e23eca0da1fbc63cf73a089b65",
+   "output_tail": "+| PR-031 | P0 | 真实响应的新待配对请求被提交 | 真实 sunshine.Client 加 httptest 服务端，空基线后 GET 返回真实格式新请求 | 提交 PIN | POST 体含 pairing_id、pin、name，提交成功 | 与预计一致 | Pass | TestChainSubmitsNewPendingWithRealSunshineResponse |\n+| PR-032 | P0 | 提交链只提交新请求 | 基线含旧请求，之后 GET 返回旧与新两个请求 | 提交 PIN | 只 POST 一次且为新请求编号，旧请求不被提交 | 与预计一致 | Pass | TestChainSubmitsOnlyNewPendingAndKeepsOlderRequest |\n+| PR-033 | P0 | 提交链基线只有旧请求 | 基线含旧请求，之后没有新请求 | 提交 PIN | 返回 `ErrPairingTimeout`，没有 POST | 与预计一致 | Pass | TestChainDoesNotSubmitWhenOnlyOlderPendingExists |\n+| PR-034 | P1 | 提交链空基线后延迟出现新请求 | 空基线，50 毫秒后才出现新请求 | 提交 PIN | 等到新请求后提交一次 | 与预计一致 | Pass | TestChainWaitsForNewPendingAfterEmptyBaseline |\n+| PR-035 | P0 | 提交链旧字段列表 | GET 返回元素只含旧字段 pairing_id | 提交 PIN | 返回 `ErrPairingTimeout` 且包装 `sunshine.ErrUnexpectedResponse`，没有 POST | 与预计一致 | Pass | TestChainRejectsLegacyPairingIDListWithoutSubmitting，异常 |\n+| PR-036 | P0 | 提交链列表响应不符合契约 | GET 返回空响应、非法 JSON、缺少 pairings | 提交 PIN | 均返回 `ErrPairingTimeout` 且包装 `sunshine.ErrUnexpectedResponse`，没有 POST | 与预计一致 | Pass | TestChainReportsUnexpectedListResponses，异常 |\n+| PR-037 | P0 | 提交链列表被接口拒绝 | GET 返回业务 status 为 false 或状态码 401 | 提交 PIN | 返回 `ErrPairingTimeout` 且包装 `sunshine.ErrAPIRejected`，没有 POST | 与预计一致 | Pass | TestChainReportsListAPIRejection，异常 |\n+| PR-038 | P0 | 提交链提交被接口拒绝 | POST 返回业务 status 为 false 或状态码 400 | 提交 PIN | 返回 `sunshine.ErrAPIRejected`，不是超时，只 POST 一次 | 与预计一致 | Pass | TestChainReportsSubmitRejection，异常 |"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-1258cfb3.log 2>&1; echo \"exit=$?\"; tail -30 /tmp/ci-local-1258cfb3.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fadf0c59c473ab487d77d3e8382e491c4cf15cac0a3a8289888ffb2e8fbb9fdb",
+   "output_tail": "0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\nError: parallel golangci-lint is running\nThe command is terminated due to an error: parallel golangci-lint is running\n[NG] 测试 未通过，请修复后再推送。\nmake: *** [ci-local] Error 1"
+  },
+  {
+   "cmd": "sed -i '' '408s/.*/\t\treturn nil, err/' packages/core/sunshine/client.go && sed -n 405,410p packages/core/sunshine/client.go && (cd packages/core && go test ./sunshine -run 'TestListPendingPairingsRejectsUnexpectedResponses' -count=1 2>&1 | grep -E \"^(---|ok|FAIL)|Error:\" | head -15); git checkout -- packages/core/sunshine/client.go; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/host-service && go test ./internal/pairing/... -race -count=1 -run 'TestChain|KeepsListErrorWhenInFlight' -v 2>&1 | grep -E \"^(--- |ok|FAIL)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/sunshine_test_cases.md",
+   "line": 35,
+   "description": "The new case ID SUN-027A breaks the three-digit SUN-0xx numbering used by every other row. The commit inserted it to avoid renumbering the rows that follow, so the content is correct but the ID format is inconsistent. A later pass could switch it to the next free number.",
+   "evidence": "grep -n 'SUN-0' test_cases/core/unit/sunshine_test_cases.md: every other row is SUN-001 to SUN-0xx; only this row has a letter suffix."
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/unit/pairing_test_cases.md",
+   "line": 36,
+   "description": "The new IDs PR-030 to PR-038 match the existing PR-030 to PR-039 in test_cases/desktop/unit/presence_test_cases.md. These are separate apps, and the PR- prefix collision already existed (pairing already used PR-001 to PR-029). This commit did not introduce it, but it extends the overlap, so a cross-document search for an ID can be ambiguous.",
+   "evidence": "grep -rn 'PR-03' test_cases shows that presence_test_cases.md:36-45 has the same IDs."
+  }
+ ],
+ "created_at": "2026-12-09T04:08:19Z"
+}
