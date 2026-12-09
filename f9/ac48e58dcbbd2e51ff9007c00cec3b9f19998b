@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "scope": "review-pr-fingerprint",
+  "role": "pr-reviewer",
+  "verified_sha": "f9ac48e58dcbbd2e51ff9007c00cec3b9f19998b",
+  "base_sha": "902a0afe0556adab578c2b3c77e2a29654b0ad19",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "git diff --exit-code b4fc45575d306b9483daeb16cfcdbae6639b248c f9ac48e58dcbbd2e51ff9007c00cec3b9f19998b",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false
+    },
+    {
+      "cmd": "git diff --check 902a0afe0556adab578c2b3c77e2a29654b0ad19 f9ac48e58dcbbd2e51ff9007c00cec3b9f19998b",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-fingerprint/verify_probe/replay.sh head",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "targeted.log"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-fingerprint/ci-local.log",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-fingerprint/ci-result.json",
+    "output_sha256": "da9737657ebb00978080c84b20892ba3e85925b117e589bec994014b0907de06",
+    "executed_by": "集成负责人",
+    "reviewer_verified": true
+  },
+  "task_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-fingerprint/review.json",
+  "limits": [
+    "原生桌面窗口交互未验收。"
+  ]
+}
