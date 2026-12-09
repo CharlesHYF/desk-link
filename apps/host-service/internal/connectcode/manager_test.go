@@ -1,6 +1,6 @@
 // 连接码管理器的临时码、固定密码、锁定与本机确认测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package connectcode
 
@@ -469,6 +469,38 @@ func TestConfirmEventsAnnounceRequestAndResolution(t *testing.T) {
 	require.NoError(t, manager.RespondRequest(requested.RequestID, true))
 	require.NoError(t, <-result)
 	assert.True(t, (<-events).IsResolved)
+}
+
+func TestIsRequestPendingRejectsAcceptedAndExpiredRequests(t *testing.T) {
+	manager, clock := newTestManager(t, Options{})
+	request := &pendingConfirm{
+		event: ConfirmEvent{
+			RequestID: "awaiting-answer",
+			ExpiresAt: clock.Now().Add(time.Second),
+		},
+		decision: make(chan bool, 1),
+	}
+	manager.pending = request
+
+	require.False(t, manager.IsRequestPending("different-request"))
+	require.True(t, manager.IsRequestPending(request.event.RequestID))
+	require.NoError(t, manager.RespondRequest(request.event.RequestID, true))
+	require.True(t, <-request.decision)
+	require.False(t, manager.IsRequestPending(request.event.RequestID))
+	require.ErrorIs(t, manager.RespondRequest(request.event.RequestID, false), ErrUnknownRequest)
+
+	manager.pending = &pendingConfirm{
+		event: ConfirmEvent{
+			RequestID: "expiring-request",
+			ExpiresAt: clock.Now().Add(time.Second),
+		},
+		decision: make(chan bool, 1),
+	}
+	require.True(t, manager.IsRequestPending("expiring-request"))
+	clock.Advance(time.Second)
+	require.False(t, manager.IsRequestPending("expiring-request"))
+	require.ErrorIs(t, manager.RespondRequest("expiring-request", false), ErrUnknownRequest)
+	require.Empty(t, manager.pending.decision)
 }
 
 func TestSecondConfirmWhilePendingIsDenied(t *testing.T) {

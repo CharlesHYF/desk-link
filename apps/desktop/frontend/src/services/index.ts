@@ -18,7 +18,7 @@ import type {
 	ConnectDeviceReqVO,
 	ConnectionRecordDataSource,
 	ConnectionRecordFilterReqVO,
-	ConnectRequestEvent,
+	ConnectRequestsRespVO,
 	DefaultPresetReqVO,
 	DeskDataSource,
 	DeskRealSnapshot,
@@ -26,6 +26,7 @@ import type {
 	DeskSnapshot,
 	DeviceReqVO,
 	InstallerDataSource,
+	InstallerEventHandler,
 	InstallerUnsubscribe,
 	InstallReqVO,
 	OpenPermissionSettingsReqVO,
@@ -499,12 +500,38 @@ export const connectCodeDataSource: ConnectCodeDataSource = {
 		await (await resolveConnectCodeDataSource()).resumeConnectCode();
 	},
 
+	async verifyConnectRequest(requestId: string) {
+		return (await resolveConnectCodeDataSource()).verifyConnectRequest(requestId);
+	},
+
 	async respondConnectRequest(requestId: string, isAllowed: boolean) {
 		await (await resolveConnectCodeDataSource()).respondConnectRequest(requestId, isAllowed);
 	},
+};
 
-	async watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal) {
-		await (await resolveConnectCodeDataSource()).watchConnectRequests(onEvent, signal);
+export const connectRequestDataSource = {
+	async getConnectRequests(): Promise<ConnectRequestsRespVO> {
+		const source = await resolveDeskDataSource();
+
+		if ("getConnectRequests" in source) {
+			return await source.getConnectRequests();
+		}
+
+		return {
+			revision: 0,
+			pending: null,
+			isStateChanged: false,
+		};
+	},
+
+	async subscribeConnectRequests(handler: InstallerEventHandler<ConnectRequestsRespVO>): Promise<InstallerUnsubscribe> {
+		const source = await resolveDeskDataSource();
+
+		if ("subscribeConnectRequests" in source) {
+			return await source.subscribeConnectRequests(handler);
+		}
+
+		return () => undefined;
 	},
 };
 

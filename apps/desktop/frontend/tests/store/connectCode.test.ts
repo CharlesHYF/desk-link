@@ -1,10 +1,12 @@
 /**
  * 连接码状态操作与本机确认事件的单元测试
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-09
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { connectCodeDataSource } from "@/services";
 import {
 	clearFixedPassword,
 	connectRequestState,
@@ -19,18 +21,20 @@ import {
 	startWatchConnectRequests,
 } from "@/store";
 
-import type { ConnectCodeDataSource, ConnectRequestEvent } from "@/types";
+import type { ConnectCodeDataSource, ConnectRequestRespVO, ConnectRequestsRespVO } from "@/types";
 
-type WatchHandler = (event: ConnectRequestEvent) => void;
+type WatchHandler = (snapshot: ConnectRequestsRespVO) => void;
 
 const sourceCalls = vi.hoisted(() => ({
 	responses: [] as { requestId: string; isAllowed: boolean }[],
 	handler: null as WatchHandler | null,
-	signal: null as AbortSignal | null,
-	watchCount: 0,
-	nextWatchResult: "hang" as "resolve" | "reject" | "hang",
-	endWatch: null as (() => void) | null,
+	getConnectRequests: vi.fn(),
+	subscribeConnectRequests: vi.fn(),
+	verifyConnectRequest: vi.fn(),
+	unsubscribe: vi.fn(),
 }));
+
+let stopWatchRequests: (() => void) | undefined;
 
 vi.mock("@/services", () => {
 	const source: ConnectCodeDataSource = {
@@ -51,48 +55,63 @@ vi.mock("@/services", () => {
 		async clearFixedPassword() {},
 		async setConfirmRequired() {},
 		async resumeConnectCode() {},
+		verifyConnectRequest: sourceCalls.verifyConnectRequest,
 		async respondConnectRequest(requestId, isAllowed) {
 			sourceCalls.responses.push({ requestId, isAllowed });
 		},
-		async watchConnectRequests(onEvent, signal) {
-			sourceCalls.handler = onEvent;
-			sourceCalls.signal = signal;
-			sourceCalls.watchCount += 1;
-
-			if (sourceCalls.nextWatchResult === "reject") {
-				throw new Error("service unavailable");
-			}
-
-			if (sourceCalls.nextWatchResult === "hang") {
-				await new Promise<void>((resolve) => {
-					sourceCalls.endWatch = resolve;
-					signal.addEventListener("abort", () => resolve(), { once: true });
-				});
-			}
-		},
 	};
 
-	return { connectCodeDataSource: source };
+	return {
+		connectCodeDataSource: source,
+		connectRequestDataSource: {
+			getConnectRequests: sourceCalls.getConnectRequests,
+			subscribeConnectRequests: sourceCalls.subscribeConnectRequests,
+		},
+	};
 });
 
-const pendingRequest: ConnectRequestEvent = {
-	requestId: "req-1",
-	sourceHost: "192.168.1.8",
-	expiresAtMs: Date.now() + 30000,
-	isResolved: false,
-	isStateChanged: false,
-};
+function buildPendingRequest(requestId = "req-1", expiresAtMs = Date.now() + 30000): ConnectRequestRespVO {
+	return {
+		requestId,
+		sourceHost: "192.168.1.8",
+		expiresAtMs,
+	};
+}
+
+function buildSnapshot(revision: number, pending: ConnectRequestRespVO | null, isStateChanged = false): ConnectRequestsRespVO {
+	return {
+		revision,
+		pending,
+		isStateChanged,
+	};
+}
+
+async function startWatching(): Promise<void> {
+	stopWatchRequests = startWatchConnectRequests();
+	await flushPromises();
+}
+
+beforeEach(() => {
+	sourceCalls.responses.length = 0;
+	sourceCalls.handler = null;
+	sourceCalls.unsubscribe.mockReset();
+	sourceCalls.getConnectRequests.mockReset().mockResolvedValue(buildSnapshot(0, null));
+	sourceCalls.verifyConnectRequest.mockReset().mockResolvedValue(false);
+	sourceCalls.subscribeConnectRequests.mockReset().mockImplementation(async (handler: WatchHandler) => {
+		sourceCalls.handler = handler;
+
+		return sourceCalls.unsubscribe;
+	});
+	connectRequestState.pending = null;
+});
+
+afterEach(() => {
+	stopWatchRequests?.();
+	stopWatchRequests = undefined;
+	vi.useRealTimers();
+});
 
 describe("连接码状态", () => {
-	beforeEach(() => {
-		sourceCalls.responses.length = 0;
-		sourceCalls.handler = null;
-		sourceCalls.watchCount = 0;
-		sourceCalls.nextWatchResult = "hang";
-		sourceCalls.endWatch = null;
-		connectRequestState.pending = null;
-	});
-
 	it("读取状态后同步临时码、固定密码、确认开关、暂停与局域网 IP", async () => {
 		await loadConnectCodeInfo();
 
@@ -125,256 +144,359 @@ describe("连接码状态", () => {
 
 		expect(prototypeState.isConnectCodeSuspended).toBe(true);
 	});
+});
 
-	it("收到请求事件后展示弹窗，结束事件关闭弹窗", () => {
-		const stop = startWatchConnectRequests();
+describe("本机确认请求", () => {
+	it("先监听桌面事件，启动时读取已存在的确认请求", async () => {
+		const request = buildPendingRequest();
 
-		sourceCalls.handler?.(pendingRequest);
-		expect(connectRequestState.pending?.requestId).toBe("req-1");
+		sourceCalls.getConnectRequests.mockImplementation(async () => {
+			expect(sourceCalls.handler).not.toBeNull();
 
-		sourceCalls.handler?.({ ...pendingRequest, isResolved: true });
+			return buildSnapshot(1, request);
+		});
+
+		await startWatching();
+
+		expect(connectRequestState.pending).toEqual(request);
+		sourceCalls.handler?.(buildSnapshot(2, null, true));
 		expect(connectRequestState.pending).toBeNull();
-
-		stop();
-		expect(sourceCalls.signal?.aborted).toBe(true);
 	});
 
-	it("其他请求的结束事件不会关闭当前弹窗", () => {
-		const stop = startWatchConnectRequests();
+	it("较旧的启动快照在结束事件之后返回时不会重新显示请求", async () => {
+		let resolveSnapshot: (snapshot: ConnectRequestsRespVO) => void = () => undefined;
 
-		sourceCalls.handler?.(pendingRequest);
-		sourceCalls.handler?.({ ...pendingRequest, requestId: "other", isResolved: true });
+		sourceCalls.getConnectRequests.mockImplementationOnce(() => new Promise<ConnectRequestsRespVO>((resolve) => {
+			resolveSnapshot = resolve;
+		}));
+		await startWatching();
+		sourceCalls.handler?.(buildSnapshot(2, null, true));
+		resolveSnapshot(buildSnapshot(1, buildPendingRequest()));
+		await flushPromises();
 
-		expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-		stop();
+		expect(connectRequestState.pending).toBeNull();
 	});
 
 	it("收到状态变化事件后重新读取临时码与暂停状态，不影响当前弹窗", async () => {
-		const stop = startWatchConnectRequests();
+		await startWatching();
+
+		const request = buildPendingRequest();
 
 		prototypeState.connectCode = "000000";
 		prototypeState.isConnectCodeSuspended = false;
-		sourceCalls.handler?.(pendingRequest);
-		sourceCalls.handler?.({ requestId: "", sourceHost: "", expiresAtMs: 0, isResolved: false, isStateChanged: true });
+		sourceCalls.handler?.(buildSnapshot(1, request));
+		sourceCalls.handler?.(buildSnapshot(2, request, true));
+		sourceCalls.handler?.(buildSnapshot(1, null));
+		await flushPromises();
 
-		await vi.waitFor(() => expect(prototypeState.connectCode).toBe("123456"));
+		expect(prototypeState.connectCode).toBe("123456");
 		expect(prototypeState.isConnectCodeSuspended).toBe(true);
-		expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-		stop();
+		expect(connectRequestState.pending).toEqual(request);
 	});
 
-	it("允许或拒绝会提交并关闭弹窗，没有请求时不提交", async () => {
-		await respondConnectRequest(true);
-		expect(sourceCalls.responses).toHaveLength(0);
+	it("恢复前台时补读漏掉的请求，取消订阅后不再更新", async () => {
+		await startWatching();
 
-		connectRequestState.pending = pendingRequest;
-		await respondConnectRequest(false);
+		const request = buildPendingRequest();
 
-		expect(sourceCalls.responses).toEqual([{ requestId: "req-1", isAllowed: false }]);
+		sourceCalls.getConnectRequests.mockResolvedValueOnce(buildSnapshot(2, request));
+		window.dispatchEvent(new Event("focus"));
+		await flushPromises();
+
+		expect(connectRequestState.pending).toEqual(request);
+		stopWatchRequests?.();
+		stopWatchRequests = undefined;
+		window.dispatchEvent(new Event("focus"));
+		sourceCalls.handler?.(buildSnapshot(3, request));
+		await flushPromises();
+
+		expect(sourceCalls.unsubscribe).toHaveBeenCalledTimes(1);
+		expect(sourceCalls.getConnectRequests).toHaveBeenCalledTimes(2);
 		expect(connectRequestState.pending).toBeNull();
 	});
 
-	it("订阅失败后按退避间隔重连，停止订阅后不再重连", async () => {
-		vi.useFakeTimers();
+	it("重连前清除旧请求，重连补收到的新请求可允许一次", async () => {
+		await startWatching();
 
-		try {
-			sourceCalls.nextWatchResult = "reject";
+		const request = buildPendingRequest("req-new");
 
-			const stop = startWatchConnectRequests();
+		sourceCalls.handler?.(buildSnapshot(1, buildPendingRequest()));
+		expect(connectRequestState.pending?.requestId).toBe("req-1");
+		sourceCalls.handler?.(buildSnapshot(2, null, true));
+		expect(connectRequestState.pending).toBeNull();
+		sourceCalls.handler?.(buildSnapshot(3, request));
+		expect(connectRequestState.pending).toEqual(request);
 
-			await vi.advanceTimersByTimeAsync(0);
-			expect(sourceCalls.watchCount).toBe(1);
+		await respondConnectRequest(true);
+		sourceCalls.handler?.(buildSnapshot(4, request));
+		await respondConnectRequest(false);
 
-			await vi.advanceTimersByTimeAsync(2000);
-			expect(sourceCalls.watchCount).toBe(2);
-
-			sourceCalls.nextWatchResult = "resolve";
-			await vi.advanceTimersByTimeAsync(4000);
-			expect(sourceCalls.watchCount).toBe(3);
-
-			stop();
-
-			const countAfterStop = sourceCalls.watchCount;
-
-			await vi.advanceTimersByTimeAsync(60000);
-			expect(sourceCalls.watchCount).toBe(countAfterStop);
-		} finally {
-			vi.useRealTimers();
-		}
+		expect(sourceCalls.responses).toEqual([{ requestId: "req-new", isAllowed: true }]);
+		expect(connectRequestState.pending).toBeNull();
 	});
 
-	it("订阅流结束后清除旧弹窗并重新订阅", async () => {
-		vi.useFakeTimers();
+	it("拒绝会提交并关闭弹窗，没有请求时不提交", async () => {
+		await respondConnectRequest(true);
+		expect(sourceCalls.responses).toHaveLength(0);
 
-		try {
-			const stop = startWatchConnectRequests();
+		connectRequestState.pending = buildPendingRequest("req-deny");
+		await respondConnectRequest(false);
 
-			await vi.advanceTimersByTimeAsync(0);
-			sourceCalls.handler?.(pendingRequest);
-			expect(sourceCalls.watchCount).toBe(1);
-			expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-			sourceCalls.endWatch?.();
-			await vi.advanceTimersByTimeAsync(0);
-			expect(connectRequestState.pending).toBeNull();
-
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(sourceCalls.watchCount).toBe(2);
-
-			sourceCalls.handler?.(pendingRequest);
-			expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-			stop();
-		} finally {
-			vi.useRealTimers();
-		}
+		expect(sourceCalls.responses).toEqual([{ requestId: "req-deny", isAllowed: false }]);
+		expect(connectRequestState.pending).toBeNull();
 	});
 
-	it("连续多次断线后重连间隔最长 10 秒，不再增长", async () => {
-		vi.useFakeTimers();
+	it("到期后关闭弹窗，重连重放已过期请求不展示也不提交", async () => {
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+		await startWatching();
 
-		try {
-			sourceCalls.nextWatchResult = "reject";
+		const request = buildPendingRequest("req-expiring", Date.now() + 1000);
 
-			const stop = startWatchConnectRequests();
+		sourceCalls.handler?.(buildSnapshot(1, request));
+		expect(connectRequestState.pending).toEqual(request);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(connectRequestState.pending).toBeNull();
+		sourceCalls.handler?.(buildSnapshot(2, request));
+		await respondConnectRequest(true);
 
-			await vi.advanceTimersByTimeAsync(0);
-			expect(sourceCalls.watchCount).toBe(1);
-
-			await vi.advanceTimersByTimeAsync(1999);
-			expect(sourceCalls.watchCount).toBe(1);
-			await vi.advanceTimersByTimeAsync(1);
-			expect(sourceCalls.watchCount).toBe(2);
-
-			await vi.advanceTimersByTimeAsync(4000);
-			expect(sourceCalls.watchCount).toBe(3);
-
-			await vi.advanceTimersByTimeAsync(8000);
-			expect(sourceCalls.watchCount).toBe(4);
-
-			await vi.advanceTimersByTimeAsync(9999);
-			expect(sourceCalls.watchCount).toBe(4);
-			await vi.advanceTimersByTimeAsync(1);
-			expect(sourceCalls.watchCount).toBe(5);
-
-			await vi.advanceTimersByTimeAsync(10000);
-			expect(sourceCalls.watchCount).toBe(6);
-
-			await vi.advanceTimersByTimeAsync(10000);
-			expect(sourceCalls.watchCount).toBe(7);
-
-			stop();
-		} finally {
-			vi.useRealTimers();
-		}
+		expect(sourceCalls.responses).toEqual([]);
+		expect(connectRequestState.pending).toBeNull();
 	});
+});
 
-	it("订阅恢复后退避间隔回到 1 秒，再次断线时重新累计", async () => {
-		vi.useFakeTimers();
+describe("确认窗短暂交付失败后的恢复", () => {
+	it("主机已收到答复时，未更新的桌面快照不恢复弹窗或再次提交", async () => {
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
 
-		try {
-			sourceCalls.nextWatchResult = "reject";
+		const pending = buildPendingRequest("pending-after-host-accepted");
+		const desktopCache = buildSnapshot(5, pending);
+		let accepted = 0;
 
-			const stop = startWatchConnectRequests();
+		sourceCalls.getConnectRequests.mockResolvedValue(desktopCache);
+		sourceCalls.verifyConnectRequest.mockImplementation(async () => accepted === 0);
+		await startWatching();
 
-			await vi.advanceTimersByTimeAsync(0);
-			await vi.advanceTimersByTimeAsync(2000);
-			expect(sourceCalls.watchCount).toBe(2);
+		const respond = vi.spyOn(connectCodeDataSource, "respondConnectRequest").mockImplementation(async () => {
+			if (accepted === 0) {
+				accepted += 1;
 
-			sourceCalls.nextWatchResult = "resolve";
-			await vi.advanceTimersByTimeAsync(4000);
-			expect(sourceCalls.watchCount).toBe(3);
+				throw new Error("缺少答复结果");
+			}
 
-			await vi.advanceTimersByTimeAsync(999);
-			expect(sourceCalls.watchCount).toBe(3);
-			await vi.advanceTimersByTimeAsync(1);
-			expect(sourceCalls.watchCount).toBe(4);
-
-			sourceCalls.nextWatchResult = "hang";
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(sourceCalls.watchCount).toBe(5);
-
-			sourceCalls.handler?.(pendingRequest);
-			expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-			sourceCalls.nextWatchResult = "reject";
-			sourceCalls.endWatch?.();
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(sourceCalls.watchCount).toBe(6);
-
-			await vi.advanceTimersByTimeAsync(1999);
-			expect(sourceCalls.watchCount).toBe(6);
-			await vi.advanceTimersByTimeAsync(1);
-			expect(sourceCalls.watchCount).toBe(7);
-
-			stop();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it("重连期间到来的请求在重连后由服务重新推送并弹出确认", async () => {
-		vi.useFakeTimers();
+			throw new Error("请求已结束");
+		});
 
 		try {
-			const stop = startWatchConnectRequests();
+			await expect(respondConnectRequest(true)).rejects.toThrow("缺少答复结果");
+			expect(accepted).toBe(1);
+			await vi.advanceTimersByTimeAsync(350);
 
-			await vi.advanceTimersByTimeAsync(0);
-			expect(sourceCalls.watchCount).toBe(1);
+			const shownAgain = connectRequestState.pending?.requestId ?? null;
 
-			sourceCalls.endWatch?.();
-			await vi.advanceTimersByTimeAsync(0);
-			expect(connectRequestState.pending).toBeNull();
-
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(sourceCalls.watchCount).toBe(2);
-
-			sourceCalls.handler?.(pendingRequest);
-			expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-			await respondConnectRequest(true);
-
-			expect(sourceCalls.responses).toEqual([{ requestId: "req-1", isAllowed: true }]);
-			expect(connectRequestState.pending).toBeNull();
-
-			stop();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it("重连期间已超时结束的请求不会再弹出确认", async () => {
-		vi.useFakeTimers();
-
-		try {
-			const stop = startWatchConnectRequests();
-
-			await vi.advanceTimersByTimeAsync(0);
-			sourceCalls.handler?.(pendingRequest);
-			expect(connectRequestState.pending?.requestId).toBe("req-1");
-
-			sourceCalls.endWatch?.();
-			await vi.advanceTimersByTimeAsync(0);
-			expect(connectRequestState.pending).toBeNull();
-
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(sourceCalls.watchCount).toBe(2);
-
-			sourceCalls.handler?.({
-				...pendingRequest,
-				isResolved: true,
+			await respondConnectRequest(false).catch(() => undefined);
+			sourceCalls.handler?.(buildSnapshot(6, null, true));
+			expect(sourceCalls.verifyConnectRequest).toHaveBeenCalledExactlyOnceWith(pending.requestId);
+			expect({
+				shownAgain,
+				sent: respond.mock.calls.length,
+				accepted,
+			}).toEqual({
+				shownAgain: null,
+				sent: 1,
+				accepted: 1,
 			});
+		} finally {
+			respond.mockRestore();
+		}
+	});
+
+	it("答复未送达后前台快照仍有原请求，人工可以再次确认", async () => {
+		const pending = buildPendingRequest("pending-after-send-error");
+		const snapshot = buildSnapshot(5, pending);
+
+		sourceCalls.getConnectRequests.mockResolvedValue(snapshot);
+		sourceCalls.verifyConnectRequest.mockResolvedValue(true);
+		await startWatching();
+
+		const respond = vi.spyOn(connectCodeDataSource, "respondConnectRequest").mockRejectedValueOnce(new Error("服务未收到答复"));
+
+		try {
+			await expect(respondConnectRequest(true)).rejects.toThrow("服务未收到答复");
+			window.dispatchEvent(new Event("focus"));
+			await flushPromises();
+			expect(sourceCalls.getConnectRequests).toHaveBeenCalledTimes(2);
+			expect(connectRequestState.pending?.requestId).toBe(pending.requestId);
+			await respondConnectRequest(true);
+			expect(respond).toHaveBeenCalledTimes(2);
+			expect(sourceCalls.verifyConnectRequest.mock.calls).toEqual([[pending.requestId], [pending.requestId]]);
+		} finally {
+			respond.mockRestore();
+		}
+	});
+
+	it("重新显示后请求在主机端结束，点击重试时只核验并关闭", async () => {
+		const pending = buildPendingRequest("pending-resolved-before-manual-retry");
+		const snapshot = buildSnapshot(5, pending);
+
+		sourceCalls.getConnectRequests.mockResolvedValue(snapshot);
+		sourceCalls.verifyConnectRequest.mockResolvedValueOnce(true);
+		await startWatching();
+
+		const respond = vi.spyOn(connectCodeDataSource, "respondConnectRequest").mockRejectedValueOnce(new Error("服务未收到答复"));
+
+		try {
+			await expect(respondConnectRequest(true)).rejects.toThrow("服务未收到答复");
+			window.dispatchEvent(new Event("focus"));
+			await flushPromises();
+			expect(connectRequestState.pending).toEqual(pending);
+
+			await respondConnectRequest(false);
+			sourceCalls.handler?.(snapshot);
+			expect(respond).toHaveBeenCalledTimes(1);
+			expect(sourceCalls.verifyConnectRequest.mock.calls).toEqual([[pending.requestId], [pending.requestId]]);
+			expect(connectRequestState.pending).toBeNull();
+		} finally {
+			respond.mockRestore();
+		}
+	});
+
+	it("权威核验尚未返回时收到结束事件，迟到的待处理答复不恢复弹窗", async () => {
+		const pending = buildPendingRequest("pending-resolved-during-verification");
+		const snapshot = buildSnapshot(5, pending);
+		let resolveVerification: (isPending: boolean) => void = () => undefined;
+
+		sourceCalls.getConnectRequests.mockResolvedValue(snapshot);
+		sourceCalls.verifyConnectRequest.mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+			resolveVerification = resolve;
+		}));
+		await startWatching();
+
+		const respond = vi.spyOn(connectCodeDataSource, "respondConnectRequest").mockRejectedValueOnce(new Error("缺少答复结果"));
+
+		try {
+			await expect(respondConnectRequest(true)).rejects.toThrow("缺少答复结果");
+			window.dispatchEvent(new Event("focus"));
+			await flushPromises();
+			expect(sourceCalls.verifyConnectRequest).toHaveBeenCalledExactlyOnceWith(pending.requestId);
+			sourceCalls.handler?.(buildSnapshot(6, null, true));
+			resolveVerification(true);
+			await flushPromises();
+			expect(connectRequestState.pending).toBeNull();
+			await respondConnectRequest(false);
+			expect(respond).toHaveBeenCalledTimes(1);
+		} finally {
+			respond.mockRestore();
+		}
+	});
+
+	it("提交中不重复答复，丢失响应后旧快照和已结束请求不恢复弹窗", async () => {
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+
+		const pending = buildPendingRequest("pending-after-lost-reply");
+		const snapshot = buildSnapshot(5, pending);
+		let resolveSnapshot: (snapshot: ConnectRequestsRespVO) => void = () => undefined;
+		let rejectReply: (error: Error) => void = () => undefined;
+
+		sourceCalls.getConnectRequests.mockResolvedValueOnce(snapshot);
+		await startWatching();
+		sourceCalls.getConnectRequests.mockImplementationOnce(() => new Promise<ConnectRequestsRespVO>((resolve) => {
+			resolveSnapshot = resolve;
+		}));
+		window.dispatchEvent(new Event("focus"));
+
+		const respond = vi.spyOn(connectCodeDataSource, "respondConnectRequest").mockImplementationOnce(() => new Promise<void>((_resolve, reject) => {
+			rejectReply = reject;
+		}));
+
+		try {
+			const submission = respondConnectRequest(true);
+
+			sourceCalls.handler?.(snapshot);
+			await respondConnectRequest(false);
+			expect(respond).toHaveBeenCalledTimes(1);
 			expect(connectRequestState.pending).toBeNull();
 
-			await respondConnectRequest(true);
+			const failure = expect(submission).rejects.toThrow("未收到答复结果");
 
-			expect(sourceCalls.responses).toEqual([]);
+			rejectReply(new Error("未收到答复结果"));
+			await failure;
+			resolveSnapshot(snapshot);
+			sourceCalls.handler?.(snapshot);
+			await flushPromises();
+			expect(connectRequestState.pending).toBeNull();
 
-			stop();
+			sourceCalls.getConnectRequests.mockResolvedValueOnce(buildSnapshot(6, null));
+			await vi.advanceTimersByTimeAsync(350);
+			sourceCalls.handler?.(snapshot);
+			await respondConnectRequest(false);
+			expect(sourceCalls.getConnectRequests).toHaveBeenCalledTimes(3);
+			expect(respond).toHaveBeenCalledTimes(1);
+			expect(connectRequestState.pending).toBeNull();
 		} finally {
-			vi.useRealTimers();
+			respond.mockRestore();
 		}
+	});
+
+	it("初次桌面事件注册临时失败，恢复前台可以读取有效请求", async () => {
+		const pending = buildPendingRequest("pending-after-subscription-error");
+
+		sourceCalls.subscribeConnectRequests.mockRejectedValueOnce(new Error("注册暂时不可用"));
+		await startWatching();
+		expect(sourceCalls.getConnectRequests).toHaveBeenCalledTimes(1);
+		expect(connectRequestState.pending).toBeNull();
+		sourceCalls.getConnectRequests.mockResolvedValue(buildSnapshot(9, pending));
+		window.dispatchEvent(new Event("focus"));
+		await flushPromises();
+		expect(connectRequestState.pending?.requestId).toBe(pending.requestId);
+	});
+
+	it("监听临时失败后自动重试，失败监听和卸载后的回调不能更新弹窗", async () => {
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+
+		const pending = buildPendingRequest("pending-after-subscription-retry");
+		let rejectedHandler: WatchHandler = () => undefined;
+
+		sourceCalls.subscribeConnectRequests.mockImplementationOnce(async (handler: WatchHandler) => {
+			rejectedHandler = handler;
+
+			throw new Error("注册暂时不可用");
+		});
+		await startWatching();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(sourceCalls.subscribeConnectRequests).toHaveBeenCalledTimes(2);
+		rejectedHandler(buildSnapshot(3, pending));
+		expect(connectRequestState.pending).toBeNull();
+		sourceCalls.handler?.(buildSnapshot(2, pending));
+		expect(connectRequestState.pending).toEqual(pending);
+
+		stopWatchRequests?.();
+		stopWatchRequests = undefined;
+		sourceCalls.handler?.(buildSnapshot(4, pending));
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(sourceCalls.subscribeConnectRequests).toHaveBeenCalledTimes(2);
+		expect(sourceCalls.unsubscribe).toHaveBeenCalledTimes(1);
+		expect(connectRequestState.pending).toBeNull();
+	});
+
+	it("注册持续失败时退避有上限，卸载后收到注册结果立即取消", async () => {
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+		let resolveSubscription: (unsubscribe: () => void) => void = () => undefined;
+
+		sourceCalls.subscribeConnectRequests.mockRejectedValue(new Error("注册暂时不可用"));
+		await startWatching();
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(sourceCalls.subscribeConnectRequests).toHaveBeenCalledTimes(4);
+
+		sourceCalls.subscribeConnectRequests.mockImplementationOnce(() => new Promise<() => void>((resolve) => {
+			resolveSubscription = resolve;
+		}));
+		window.dispatchEvent(new Event("focus"));
+		stopWatchRequests?.();
+		stopWatchRequests = undefined;
+		resolveSubscription(sourceCalls.unsubscribe);
+		await flushPromises();
+
+		expect(sourceCalls.subscribeConnectRequests).toHaveBeenCalledTimes(5);
+		expect(sourceCalls.unsubscribe).toHaveBeenCalledTimes(1);
 	});
 });

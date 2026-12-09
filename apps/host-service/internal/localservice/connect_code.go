@@ -1,6 +1,6 @@
 // LocalService 中连接码相关接口的实现，把连接码管理器暴露给桌面界面
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package localservice
 
@@ -28,6 +28,7 @@ type ConnectCodeController interface {
 	SetLANConnectAllowed(isAllowed bool) error
 	Resume()
 	WatchRequests(ctx context.Context) <-chan connectcode.ConfirmEvent
+	IsRequestPending(requestID string) bool
 	RespondRequest(requestID string, isAllowed bool) error
 }
 
@@ -187,6 +188,22 @@ func (service *Service) WatchConnectRequests(ctx context.Context, _ *connect.Req
 			return nil
 		}
 	}
+}
+
+// VerifyConnectRequest 核验指定请求仍可接受本机答复。
+func (service *Service) VerifyConnectRequest(_ context.Context, request *connect.Request[desklinkv1.VerifyConnectRequestRequest]) (*connect.Response[desklinkv1.VerifyConnectRequestResponse], error) {
+	if service.codes == nil {
+		return nil, newConnectCodeUnimplemented()
+	}
+
+	requestID := request.Msg.GetRequestId()
+	if requestID == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少确认请求编号"))
+	}
+
+	return connect.NewResponse(&desklinkv1.VerifyConnectRequestResponse{
+		IsPending: service.codes.IsRequestPending(requestID),
+	}), nil
 }
 
 func (service *Service) RespondConnectRequest(_ context.Context, request *connect.Request[desklinkv1.RespondConnectRequestRequest]) (*connect.Response[desklinkv1.RespondConnectRequestResponse], error) {

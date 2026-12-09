@@ -38,6 +38,8 @@ service LocalService {
   rpc ResumeConnectCode(ResumeConnectCodeRequest) returns (ResumeConnectCodeResponse);
   // WatchConnectRequests 先推送等待确认的请求，之后推送新请求与请求结束事件。
   rpc WatchConnectRequests(WatchConnectRequestsRequest) returns (stream WatchConnectRequestsResponse);
+  // VerifyConnectRequest 核验指定请求是否仍等待答复。
+  rpc VerifyConnectRequest(VerifyConnectRequestRequest) returns (VerifyConnectRequestResponse);
   // RespondConnectRequest 提交本机用户对连接请求的允许或拒绝，请求不存在或已结束时返回 NotFound。
   rpc RespondConnectRequest(RespondConnectRequestRequest) returns (RespondConnectRequestResponse);
   // ListConnectionRecords 按开始时间倒序查询连接记录，direction 与 result 为 UNSPECIFIED 表示不筛选，limit 为 0 表示全部。
@@ -192,6 +194,14 @@ message WatchConnectRequestsResponse {
   bool is_resolved = 4;
   // 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态，其余字段为空
   bool is_state_changed = 5;
+}
+
+message VerifyConnectRequestRequest {
+  string request_id = 1;
+}
+
+message VerifyConnectRequestResponse {
+  bool is_pending = 1;
 }
 
 message RespondConnectRequestRequest {

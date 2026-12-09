@@ -1,6 +1,6 @@
 // 被控端连接码管理器，维护临时码、固定密码、输错锁定与本机确认
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package connectcode 实现未登录场景下的临时连接码与固定密码校验。
 package connectcode
@@ -342,16 +342,20 @@ func (manager *Manager) WatchRequests(ctx context.Context) <-chan ConfirmEvent {
 	return events
 }
 
-// RespondRequest 记录本机用户对确认请求的允许或拒绝，请求已被响应后再次响应返回 ErrUnknownRequest。
+// IsRequestPending 核验请求仍待答复且未过期。
+func (manager *Manager) IsRequestPending(requestID string) bool {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	return manager.isRequestPendingLocked(requestID)
+}
+
+// RespondRequest 记录本机用户的决定，请求已结束或过期时返回 ErrUnknownRequest。
 func (manager *Manager) RespondRequest(requestID string, isAllowed bool) error {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 
-	if manager.pending == nil || manager.pending.event.RequestID != requestID {
-		return ErrUnknownRequest
-	}
-
-	if manager.pending.isResponded {
+	if !manager.isRequestPendingLocked(requestID) {
 		return ErrUnknownRequest
 	}
 
@@ -359,6 +363,12 @@ func (manager *Manager) RespondRequest(requestID string, isAllowed bool) error {
 	manager.pending.decision <- isAllowed
 
 	return nil
+}
+
+// isRequestPendingLocked 使用持锁状态核验尚可接受答复的请求。
+func (manager *Manager) isRequestPendingLocked(requestID string) bool {
+	return manager.pending != nil && manager.pending.event.RequestID == requestID &&
+		!manager.pending.isResponded && manager.pending.event.ExpiresAt.After(manager.now())
 }
 
 // reserveAttempt 检查连接码连接是否被暂停、来源是否被锁定，并为本次核验预占一个尝试名额。

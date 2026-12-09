@@ -1,6 +1,6 @@
 // 主窗口的关闭到托盘、重新打开与退出行为，随设置变更立即生效
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package presence
 
@@ -10,13 +10,21 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice"
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/settings"
 )
+
+// MainWindowTitle 是 DeskLink 主窗口的默认标题。
+const MainWindowTitle = "DeskLink"
+
+const connectRequestWindowTitle = MainWindowTitle + " - 有人请求控制这台电脑"
 
 // MainWindow 是主窗口的显示层，真实实现由 Wails 提供。
 type MainWindow interface {
 	// Show 显示并聚焦窗口，窗口被最小化时先还原。
 	Show()
+	// SetConnectRequestAttention 显示待确认请求，结束后清除窗口的请求提示。
+	SetConnectRequestAttention(isPending bool)
 	// Hide 隐藏窗口，应用继续常驻托盘。
 	Hide()
 	// SetCloseHandler 登记关闭请求处理函数，返回 true 表示取消本次关闭。
@@ -27,10 +35,11 @@ type MainWindow interface {
 
 // WindowLifecycle 决定主窗口关闭时隐藏到托盘还是退出应用。
 type WindowLifecycle struct {
-	window        MainWindow
-	quit          func()
-	isCloseToTray atomic.Bool
-	isQuitting    atomic.Bool
+	window             MainWindow
+	quit               func()
+	isCloseToTray      atomic.Bool
+	isQuitting         atomic.Bool
+	displayedRequestID string
 }
 
 // NewWindowLifecycle 创建主窗口生命周期控制器，初始关闭行为取自 current。
@@ -72,6 +81,26 @@ func (lifecycle *WindowLifecycle) ShowMainWindow() {
 	lifecycle.window.Show()
 }
 
+// ApplyConnectRequest 在主线程更新窗口提示，退出或重复收到同一请求时跳过。
+func (lifecycle *WindowLifecycle) ApplyConnectRequest(request *deskservice.ConnectRequestResponse) {
+	if lifecycle.isQuitting.Load() {
+		return
+	}
+
+	requestID := ""
+
+	if request != nil {
+		requestID = request.RequestID
+	}
+
+	if requestID == lifecycle.displayedRequestID {
+		return
+	}
+
+	lifecycle.displayedRequestID = requestID
+	lifecycle.window.SetConnectRequestAttention(requestID != "")
+}
+
 // Quit 标记正在退出后退出应用，之后的窗口关闭请求不再被拦截。
 func (lifecycle *WindowLifecycle) Quit() {
 	lifecycle.isQuitting.Store(true)
@@ -103,6 +132,43 @@ func (adapter *WailsMainWindow) Show() {
 	adapter.window.UnMinimise()
 	adapter.window.Show()
 	adapter.window.Focus()
+}
+
+// SetConnectRequestAttention 还原并显示主窗口，系统未授予焦点时提示用户切换窗口。
+func (adapter *WailsMainWindow) SetConnectRequestAttention(isPending bool) {
+	if adapter.app.Context().Err() != nil {
+		return
+	}
+
+	if !isPending {
+		adapter.window.Flash(false)
+		adapter.window.SetTitle(MainWindowTitle)
+
+		return
+	}
+
+	adapter.window.SetTitle(connectRequestWindowTitle)
+
+	if adapter.window.IsFocused() {
+		return
+	}
+
+	if adapter.window.IsMinimised() {
+		adapter.window.UnMinimise()
+	}
+
+	adapter.window.Show()
+
+	// 首次 Show 可能只创建以隐藏状态启动的窗口。
+	if !adapter.window.IsVisible() {
+		adapter.window.Show()
+	}
+
+	adapter.window.Focus()
+
+	if !adapter.window.IsFocused() {
+		adapter.window.Flash(true)
+	}
 }
 
 // Hide 隐藏窗口。
