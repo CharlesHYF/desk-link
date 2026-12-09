@@ -104,6 +104,15 @@ type Agent struct {
 	remoteWrittenHash [sha256.Size]byte
 }
 
+// closableStream 包装本地流，请求端与响应端各只关闭一次，取消监听与正常退出可以并发关闭。
+type closableStream struct {
+	LocalStream
+	closeRequestOnce  sync.Once
+	closeResponseOnce sync.Once
+	closeRequestErr   error
+	closeResponseErr  error
+}
+
 // systemClock 是基于系统时间的 Clock。
 type systemClock struct{}
 
@@ -133,6 +142,24 @@ func NewAgent(options Options) *Agent {
 	}
 
 	return agent
+}
+
+// CloseRequest 关闭请求端，重复与并发调用只执行一次，其余调用等待首次关闭完成并返回同一结果。
+func (stream *closableStream) CloseRequest() error {
+	stream.closeRequestOnce.Do(func() {
+		stream.closeRequestErr = stream.LocalStream.CloseRequest()
+	})
+
+	return stream.closeRequestErr
+}
+
+// CloseResponse 关闭响应端，重复与并发调用只执行一次，其余调用等待首次关闭完成并返回同一结果。
+func (stream *closableStream) CloseResponse() error {
+	stream.closeResponseOnce.Do(func() {
+		stream.closeResponseErr = stream.LocalStream.CloseResponse()
+	})
+
+	return stream.closeResponseErr
 }
 
 func (systemClock) Now() time.Time {
@@ -233,7 +260,7 @@ func (agent *Agent) recoverPanic(name string) {
 func (agent *Agent) runConnection(ctx context.Context) {
 	backoff := reconnectInitialBackoff
 
-	for {
+	for ctx.Err() == nil {
 		isReceived := agent.serveStream(ctx)
 
 		if ctx.Err() != nil {
@@ -253,11 +280,12 @@ func (agent *Agent) runConnection(ctx context.Context) {
 }
 
 // serveStream 建立一条本地流并处理其消息直到断开，返回是否收到过消息。
+// ctx 取消时主动关闭流两端，Receive 与发送阻塞在 HTTP/2 上时仅取消 ctx 不会返回。
 func (agent *Agent) serveStream(ctx context.Context) bool {
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	stream, err := agent.openStream(streamCtx)
+	openedStream, err := agent.openStream(streamCtx)
 
 	if err != nil {
 		agent.logger.Warn("建立剪贴板本地流失败", "error", err)
@@ -265,11 +293,18 @@ func (agent *Agent) serveStream(ctx context.Context) bool {
 		return false
 	}
 
+	stream := &closableStream{LocalStream: openedStream}
+
 	agent.mutex.Lock()
 	agent.stream = stream
 	agent.mutex.Unlock()
 
 	defer agent.releaseStream(stream)
+
+	stopWatching := context.AfterFunc(ctx, func() {
+		closeStreamEnds(stream)
+	})
+	defer stopWatching()
 
 	// 发送空消息让 ConnectRPC 立即发出请求头，否则服务端要等到首次发送内容后才推送会话状态。
 	if err := stream.Send(nil); err != nil {
@@ -297,17 +332,30 @@ func (agent *Agent) serveStream(ctx context.Context) bool {
 	}
 }
 
-// releaseStream 关闭本地流、清除回环记录并把会话状态置为无会话。
+// releaseStream 关闭本地流，仅当 Agent 仍持有该流时清除回环记录并把会话状态置为无会话，旧流不影响新流。
 func (agent *Agent) releaseStream(stream LocalStream) {
 	agent.mutex.Lock()
-	agent.stream = nil
-	agent.hasRemoteWritten = false
+
+	isCurrent := agent.stream == stream
+
+	if isCurrent {
+		agent.stream = nil
+		agent.hasRemoteWritten = false
+	}
+
 	agent.mutex.Unlock()
 
+	closeStreamEnds(stream)
+
+	if isCurrent {
+		agent.setSessionActive(false)
+	}
+}
+
+// closeStreamEnds 先关闭请求端再关闭响应端，不得在持有 mutex 时调用。
+func closeStreamEnds(stream LocalStream) {
 	_ = stream.CloseRequest()
 	_ = stream.CloseResponse()
-
-	agent.setSessionActive(false)
 }
 
 // handleResponse 处理服务推送的会话状态或对端剪贴板内容。
