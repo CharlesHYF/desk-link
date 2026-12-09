@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "dd3d84c9a7e1e5d344ab37d69302e381d9a08bdd",
+ "base_sha": "902a0afe0556adab578c2b3c77e2a29654b0ad19",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:fe123341-0174-41a1-9330-65123142ca6d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:sunshine-managed-notify:T1:dd3d84c9a7e1",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "5fcaf34201f11968e69c92abc6c4f8932a3e5562f170e629b8521567bac1c739",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-229267969/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 902a0afe0556adab578c2b3c77e2a29654b0ad19..dd3d84c9a7e1e5d344ab37d69302e381d9a08bdd; git log -1 --format='%an <%ae>%n%B' HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "67c44c1d936beeae31e8c8dfbf7388547ffd25c199c9d6102cb3b99146dd4563",
+   "output_tail": "system_tray = disabled（上游 to_bool 不做大小写归一，必须小写）。管理接口配置、\n确认策略、系统权限提示与手柄驱动均不改动。\n\n同步 docs/modules/core/sunshine.md（无托盘模式与被控指示完整性审查，缺口只记录\n不删除安全提示）、单元用例 SUN-066 至 SUN-068 与回归用例\nsunshine_system_tray_disabled.md。无托盘模式下启动、配对、串流、停止的实机验收\n由负责人统一执行，本提交未做。压测：不适用，仅写本地配置文件，无对外接口。\n"
+  },
+  {
+   "cmd": "git diff 902a0afe0556adab578c2b3c77e2a29654b0ad19..dd3d84c9a7e1e5d344ab37d69302e381d9a08bdd",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8e43edc1fc33ed9ac89885102eaaf64119409ef1b6e0c6c70c289f95adb0d044",
+   "output_tail": " | SUN-064 | P0 | 运行中切换显示器 | Sunshine 替身运行中 | SetOutputName(\"69733250\") | 配置写入 output_name，进程重启（共 4 次调用），健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsRunningInstance（manager_test.go） |\n | SUN-065 | P0 | 未运行时切换显示器 | Sunshine 未启动 | SetOutputName 后再 Start | 只改配置不启动进程，后续启动沿用 output_name | 与预计一致 | Pass | TestSetOutputNameOnlyWritesConfigWhenNotRunning |\n+| SUN-066 | P0 | 关闭托盘 | 无 | RenderConfig、RenderConfigWithOutput 渲染 | 含且只含一行 `system_tray = disabled`，与 output_name 并存 | 与预计一致 | Pass | TestRenderConfigDisablesSystemTray、TestRenderConfigDisablesSystemTrayWithOutputName |\n+| SUN-067 | P0 | 关闭托盘不影响管理接口 | 无 | RenderConfig 渲染 | port、bind_address、origin_web_ui_allowed、credentials_file 保持；无 web_ui_ 开头项与手柄项 | 与预计一致 | Pass | TestRenderConfigKeepsManagementAPIReachable |\n+| SUN-068 | P0 | 写入文件含关闭托盘 | 无 | WriteConfig 与覆盖路径下 WriteConfig | 实际落盘文件含 `system_tray = disabled` | 与预计一致 | Pass | TestWriteConfigPersistsSystemTrayDisabled、TestWriteConfigWithOverrideDisablesSystemTray |\n | SUN-066 | P1 | 切换显示器含换行 | 无 | SetOutputName 传入含换行的 ID | 返回 ErrConfigDirInvalid | 与预计一致 | Pass | TestSetOutputNameRejectsNewline，异常 |\n | SUN-067 | P0 | 调用方 ctx 已取消仍完成重启 | Sunshine 替身运行中 | 用已取消的 ctx 调用 SetOutputName | 返回成功，Sunshine 仍在运行且健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsEvenWhenCallerContextIsCanceled，异常 |\n | SUN-068 | P0 | 新显示器启动失败回滚 | Sunshine 替身运行中，新显示器下端口检查失败 | SetOutputName(\"bad-display\") | 返回含\"已恢复原显示器\"的错误，Sunshine 重新运行，配置不含新值 | 与预计一致 | Pass | TestSetOutputNameRollsBackWhenRestartFails，异常 |"
+  },
+  {
+   "cmd": "grep -n \"SUN-06[0-9]\\|SUN-07\" test_cases/core/unit/sunshine_test_cases.md; grep -rn \"SUN-066\" test_cases docs | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "cb25b649bf4728a852771d3af57fa7c75f8bddb822fc448d733eba7725caf1d5",
+   "output_tail": "74:| SUN-066 | P0 | 关闭托盘 | 无 | RenderConfig、RenderConfigWithOutput 渲染 | 含且只含一行 `system_tray = disabled`，与 output_name 并存 | 与预计一致 | Pass | TestRenderConfigDisablesSystemTray、TestRenderConfigDisablesSystemTrayWithOutputName |\n75:| SUN-067 | P0 | 关闭托盘不影响管理接口 | 无 | RenderConfig 渲染 | port、bind_address、origin_web_ui_allowed、credentials_file 保持；无 web_ui_ 开头项与手柄项 | 与预计一致 | Pass | TestRenderConfigKeepsManagementAPIReachable |\n76:| SUN-068 | P0 | 写入文件含关闭托盘 | 无 | WriteConfig 与覆盖路径下 WriteConfig | 实际落盘文件含 `system_tray = disabled` | 与预计一致 | Pass | TestWriteConfigPersistsSystemTrayDisabled、TestWriteConfigWithOverrideDisablesSystemTray |\n77:| SUN-066 | P1 | 切换显示器含换行 | 无 | SetOutputName 传入含换行的 ID | 返回 ErrConfigDirInvalid | 与预计一致 | Pass | TestSetOutputNameRejectsNewline，异常 |\n78:| SUN-067 | P0 | 调用方 ctx 已取消仍完成重启 | Sunshine 替身运行中 | 用已取消的 ctx 调用 SetOutputName | 返回成功，Sunshine 仍在运行且健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsEvenWhenCallerContextIsCanceled，异常 |\n79:| SUN-068 | P0 | 新显示器启动失败回滚 | Sunshine 替身运行中，新显示器下端口检查失败 | SetOutputName(\"bad-display\") | 返回含\"已恢复原显示器\"的错误，Sunshine 重新运行，配置不含新值 | 与预计一致 | Pass | TestSetOutputNameRollsBackWhenRestartFails，异常 |\ntest_cases/core/unit/sunshine_test_cases.md:74:| SUN-066 | P0 | 关闭托盘 | 无 | RenderConfig、RenderConfigWithOutput 渲染 | 含且只含一行 `system_tray = disabled`，与 output_name 并存 | 与预计一致 | Pass | TestRenderConfigDisablesSystemTray、TestRenderConfigDisablesSystemTrayWithOutputName |\ntest_cases/core/unit/sunshine_test_cases.md:77:| SUN-066 | P1 | 切换显示器含换行 | 无 | SetOutputName 传入含换行的 ID | 返回 ErrConfigDirInvalid | 与预计一致 | Pass | TestSetOutputNameRejectsNewline，异常 |"
+  },
+  {
+   "cmd": "mkdir -p /tmp/desklink-T1-verify-dd3d84c9/red && git archive HEAD packages/core | tar -x -C /tmp/desklink-T1-verify-dd3d84c9/red",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /tmp/desklink-T1-verify-dd3d84c9/red/packages/core && sed -i '' '/{\"system_tray\", systemTrayDisabled},/d' sunshine/config.go && grep -c '\"system_tray\"' sunshine/config.go; GOWORK=off go test ./sunshine/ -run 'SystemTray|ManagementAPI' -count=1 -v 2>&1 | grep -E \"^(--- |FAIL|ok|PASS)\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "c583d042fb0524b1c887c6c9e5c851251fbf0318eb6bffe5bf7f9fdc7c141c3b",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-557023197/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "grep -rn \"Incoming Pairing\\|system_tray\\|Sunshine 托盘\\|Sunshine 的托盘\\|Sunshine 通知\" docs README* 2>/dev/null | grep -v \"docs/modules/core/sunshine.md\" | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/core/unit/sunshine_test_cases.md",
+   "line": 74,
+   "description": "The 3 new unit test cases reuse IDs SUN-066, SUN-067 and SUN-068. Those IDs already belong to the SetOutputName cases on lines 77-79 (newline in display ID, restart with canceled ctx, rollback on failure), so the list now has 3 pairs of duplicate IDs. The commit message's 'SUN-066 至 SUN-068' therefore points at 2 different case groups. The task requires keeping the test_cases docs in sync, and this makes case-to-test traceability ambiguous. The new cases should be renumbered SUN-069 to SUN-071 (or the next free numbers), with the commit message updated to match.",
+   "evidence": "grep -n \"SUN-06[0-9]\\|SUN-07\" test_cases/core/unit/sunshine_test_cases.md shows line 74 'SUN-066 | P0 | 关闭托盘' and line 77 'SUN-066 | P1 | 切换显示器含换行', and likewise 75/78 for SUN-067 and 76/79 for SUN-068. The diff shows lines 74-76 were added by this commit."
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/regression/sunshine_system_tray_disabled.md",
+   "line": 17,
+   "description": "The 'failure output before the fix' section is a hand-written summary with placeholders such as '<落盘内容>' and '<路径>', not real go test output. It also uses '落盘', a term AGENTS.md section 2 asks to rewrite when it is not a formal project term. The red-then-green order itself checks out: in a verifier-made temp copy, 4 of the new tests failed once the fix was removed.",
+   "evidence": "In a temp copy with the system_tray line removed, go test -run 'SystemTray|ManagementAPI' gave FAIL for TestRenderConfigDisablesSystemTray, TestRenderConfigDisablesSystemTrayWithOutputName, TestWriteConfigPersistsSystemTrayDisabled and TestWriteConfigWithOverrideDisablesSystemTray."
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/config_test.go",
+   "line": 93,
+   "description": "TestRenderConfigKeepsManagementAPIReachable passes with or without the fix, so it is not a red test for this change. Its NotContains checks are negative assertions on keys the code never writes, so they are weak; it only works as a guard against future changes. The contract itself is correct: upstream to_bool does not actually lowercase the value, so the lowercase 'disabled' is required and parses to false.",
+   "evidence": "With the fix reverted, the temp copy still reported '--- PASS: TestRenderConfigKeepsManagementAPIReachable'. The verifier read sunshine-running-config.cpp:1316-1327 (for_each result discarded), :890 and :1854."
+  }
+ ],
+ "created_at": "2026-12-09T05:07:40Z"
+}
