@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "role": "task-verifier",
+  "task": "macos-sunshine-stop-probe",
+  "base_sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+  "verified_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+  "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+  "tree_sha": "fb904cc97c4ece3c2afd1b0e7b2650e5fbcec115",
+  "verdict": "pass",
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "verifier": {
+    "agent_id": "codex:/root/lifecycle_review:01a25991-a427-7052-8f97-62557081c2cd",
+    "model": "gpt-6.2-astra"
+  },
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "go test -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify_probe/base-install.json -run '^TestInstallWaitsForPreviousSunshineUserJobToUnload$' ./apps/host-service/internal/deploy",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex6",
+      "exit_code": 1,
+      "claimed_exit": 1,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/install-base.log",
+      "log_sha256": "bcf09d01066ec56e897516b474b2f48b758ab8cfb04d25c58206cd20d6aee483"
+    },
+    {
+      "cmd": "go test -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify_probe/base.json -run '^TestReviewSunshineStopDuringUnload$' ./packages/core/macdeploy",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex6",
+      "exit_code": 1,
+      "claimed_exit": 1,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/own-red.log",
+      "log_sha256": "9f3a5d5efb3e03d5dd403eac89dc7f70a874d77d417df26d8049a65584faf5b0"
+    },
+    {
+      "cmd": "go test -race -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify_probe/candidate.json -run '^TestReviewSunshineStopDuringUnload$' ./packages/core/macdeploy",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/own-green.log",
+      "log_sha256": "3614c27314f1d74709d7e6c98fc6158c77dba18d9e3e948d32dcc1fde177d97c"
+    },
+    {
+      "cmd": "go test -count=1 -v -run '^TestInstallWaitsForPreviousSunshineUserJobToUnload$' ./apps/host-service/internal/deploy",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/install-green.log",
+      "log_sha256": "bcf5bf3a7be7fc8355e3622b68e85b99431656ad2b13ca098ca7cbbf090a7f9d"
+    },
+    {
+      "cmd": "go test -p 2 -count=1 -v -run '^TestStopSunshine' ./packages/core/macdeploy",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/targeted-green.log",
+      "log_sha256": "cef41fd06b4a35d48ccc02fae0f54a14f4e4880145cf740440faeeb8f434d604"
+    },
+    {
+      "cmd": "go test -count=1 -race -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify_probe/escalation.json -run '^TestReviewKeepsProcessEscalationDuringUnload$' ./packages/core/macdeploy",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/escalation.log",
+      "log_sha256": "39015be32dbf8b848c850cb387144092dae341aa2b4fb88f2387d3f88ba5d35c"
+    },
+    {
+      "cmd": "git diff --check HEAD^ HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify-result.json -- make verify",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify.log",
+      "log_sha256": "04038d3cf8dbef411668f24b2fc73d4ae8cab0ff1d3eec8c0ac9a5cc8f7601ef"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/ci-local-result.json -- make ci-local",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/ci-local.log",
+      "log_sha256": "b9832615f74cc02a09b920c7cfca77d30281ed18d62fdd2d14841aa51a970977"
+    }
+  ],
+  "coverage": [
+    "同一真实 Install 路径测试在旧 SHA 重现用户错误，在新 SHA 通过，两次测试文件逐字一致。",
+    "独立四情形 race 测试验证延迟卸载、持续可见到截止、归属变化、查询失败；另外在独立检测中使用模拟不响应 TERM 的进程，验证约五秒后 KILL 使用同一已核验身份和原有时间预算，一个作业只发一次 bootout。",
+    "原生 UID/程序/配置/启动代次测试及取消回归重放，生产改动只位于 macdeploy 的停止流程。"
+  ],
+  "limits": [
+    "Install 路径在临时部署目录中运行，launchctl 状态参数模拟。实际产品部署和最终用户功能测试由用户自行执行。",
+    "作者在本人 GUI 域运行的延迟退出 LaunchAgent 观测用作系统现象佐证，本验证者独立核读其原始数据。未据此宣称以 root 身份重复该设备现场。"
+  ],
+  "quick_review": "quick-review.json",
+  "verify": {
+    "command": [
+      "make",
+      "verify"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+    "sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+    "after_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+    "exit_code": 0,
+    "started_at": "2026-12-09T10:20:26.258225+00:00",
+    "finished_at": "2026-12-09T10:28:08.524001+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/verify.log",
+    "log_sha256": "04038d3cf8dbef411668f24b2fc73d4ae8cab0ff1d3eec8c0ac9a5cc8f7601ef",
+    "result_sha256": "3433395f4f9a536eecba34f3dc5602919b3891dd851b7905d58399f3fdc87f06"
+  },
+  "ci": {
+    "command": [
+      "make",
+      "ci-local"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1",
+    "sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+    "after_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+    "exit_code": 0,
+    "started_at": "2026-12-09T10:28:09.565197+00:00",
+    "finished_at": "2026-12-09T10:33:38.102226+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/ci-local.log",
+    "log_sha256": "b9832615f74cc02a09b920c7cfca77d30281ed18d62fdd2d14841aa51a970977",
+    "result_sha256": "b95de6190c8c5901d8495ecfb805ce760af80db198fd524da599e84b037339da"
+  },
+  "ci_command": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-sunshine-stop-probe/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/ci-local-result.json -- make ci-local"
+}
