@@ -33,6 +33,10 @@ func newArchiveBuilder(modifiedAt time.Time) *archiveBuilder {
 
 // AddText 脱敏文本后写入名为 name 的条目。
 func (builder *archiveBuilder) AddText(name string, content string) error {
+	return builder.addRedactedText(name, redact.RedactText(content))
+}
+
+func (builder *archiveBuilder) addRedactedText(name string, content string) error {
 	entry, err := builder.writer.CreateHeader(&zip.FileHeader{
 		Name:     name,
 		Method:   zip.Deflate,
@@ -42,7 +46,7 @@ func (builder *archiveBuilder) AddText(name string, content string) error {
 		return fmt.Errorf("创建压缩包条目 %s 失败: %w", name, err)
 	}
 
-	if _, err := io.WriteString(entry, redact.RedactText(content)); err != nil {
+	if _, err := io.WriteString(entry, content); err != nil {
 		return fmt.Errorf("写入压缩包条目 %s 失败: %w", name, err)
 	}
 
