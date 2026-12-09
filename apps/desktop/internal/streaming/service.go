@@ -1,6 +1,6 @@
 // 画质 Wails 服务，向界面提供画质可选项、选择保存、显示器切换与被控端变化推送
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package streaming 汇总控制端画质：计算可选项、保存选择、监视被控端变化并在中继时降档。
 package streaming
@@ -389,12 +389,17 @@ func NewService(options Options) *Service {
 	}
 }
 
-// ServiceShutdown 取消全部被控端订阅并等待后台任务退出。
+// ServiceShutdown 取消被控端订阅，无需在原生线程等待。
 func (service *Service) ServiceShutdown() error {
 	service.cancelAll()
-	service.tasks.Wait()
 
 	return nil
+}
+
+// PrepareQuit 取消被控端订阅并在后台等待其释放资源。
+func PrepareQuit(service *Service) {
+	service.cancelAll()
+	service.tasks.Wait()
 }
 
 // GetQualityOptions 读取被控端能力并计算画质可选项，同时开始订阅该设备的被控端变化。

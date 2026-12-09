@@ -23,6 +23,11 @@ const plistFooter = `</dict>
 
 // BuildCorePlist 组装 desk-link 服务的 plist，内含路径一律是系统根下的路径。
 func BuildCorePlist(layout Layout) ([]byte, error) {
+	return BuildCorePlistForApp(layout, "/Applications/DeskLink.app")
+}
+
+// BuildCorePlistForApp 组装系统服务及登记应用包的路径提示。
+func BuildCorePlistForApp(layout Layout, appBundlePath string) ([]byte, error) {
 	logFile := filepath.Join(layout.SystemPath(layout.LogDir()), "core.log")
 
 	var buffer bytes.Buffer
@@ -33,6 +38,23 @@ func BuildCorePlist(layout Layout) ([]byte, error) {
 		return nil, fmt.Errorf("生成 desk-link 服务 plist 失败: %w", err)
 	}
 
+	buffer.WriteString("\t<key>Sockets</key>\n\t<dict>\n\t<key>Activation</key>\n\t<dict>\n")
+	if err := writeStringEntry(&buffer, "SockPathName", filepath.Join(layout.SystemPath(layout.DataDir()), "core-activate.sock")); err != nil {
+		return nil, err
+	}
+
+	buffer.WriteString("\t<key>SockPathMode</key>\n\t<integer>432</integer>\n")
+	buffer.WriteString("\t<key>SockPathOwner</key>\n\t<integer>0</integer>\n")
+	buffer.WriteString("\t<key>SockPathGroup</key>\n\t<integer>80</integer>\n")
+	buffer.WriteString("\t</dict>\n\t</dict>\n")
+	buffer.WriteString("\t<key>StartInterval</key>\n\t<integer>15</integer>\n")
+
+	appPathXML, err := escapeText(appBundlePath)
+	if err != nil {
+		return nil, err
+	}
+
+	buffer.WriteString("\t<key>WatchPaths</key>\n\t<array>\n\t\t<string>" + appPathXML + "</string>\n\t</array>\n")
 	buffer.WriteString(plistFooter)
 
 	return buffer.Bytes(), nil
@@ -67,8 +89,8 @@ func BuildSunshinePlist(layout Layout) ([]byte, error) {
 }
 
 // writeDaemonEntries 写入 LaunchDaemon 的各个键值，workingDirectory 为空时不写 WorkingDirectory。
-// isAlwaysRunning 为 true 时 RunAtLoad 与 KeepAlive 写 true，否则写 false，由 desk-link 按需启停。
-func writeDaemonEntries(buffer *bytes.Buffer, label string, arguments []string, workingDirectory string, logFile string, isAlwaysRunning bool) error {
+// core 开机执行并只从异常退出恢复，Sunshine 由服务按需启动。
+func writeDaemonEntries(buffer *bytes.Buffer, label string, arguments []string, workingDirectory string, logFile string, isCore bool) error {
 	err := writeStringEntry(buffer, "Label", label)
 	if err != nil {
 		return err
@@ -87,12 +109,17 @@ func writeDaemonEntries(buffer *bytes.Buffer, label string, arguments []string, 
 
 	buffer.WriteString("\t</array>\n")
 	autoStartValue := "<false/>"
-	if isAlwaysRunning {
+	if isCore {
 		autoStartValue = "<true/>"
 	}
 
 	buffer.WriteString("\t<key>RunAtLoad</key>\n\t" + autoStartValue + "\n")
-	buffer.WriteString("\t<key>KeepAlive</key>\n\t" + autoStartValue + "\n")
+	buffer.WriteString("\t<key>KeepAlive</key>\n")
+	if isCore {
+		buffer.WriteString("\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n")
+	} else {
+		buffer.WriteString("\t<false/>\n")
+	}
 
 	if workingDirectory != "" {
 		err = writeStringEntry(buffer, "WorkingDirectory", workingDirectory)

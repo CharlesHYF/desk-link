@@ -20,6 +20,7 @@ export interface SetupState {
 	isDeploying: boolean;
 	isPermissionActionPending: boolean;
 	deployError: string;
+	runtimeRecoveryMessage: string;
 	permissionError: string;
 	isServiceUpdateOpen: boolean;
 	isReauthOpen: boolean;
@@ -56,6 +57,7 @@ export const setupState = reactive<SetupState>({
 	isDeploying: false,
 	isPermissionActionPending: false,
 	deployError: "",
+	runtimeRecoveryMessage: "",
 	permissionError: "",
 	isServiceUpdateOpen: false,
 	isReauthOpen: false,
@@ -76,6 +78,13 @@ function getErrorText(error: unknown): string {
 	}
 
 	return String(error);
+}
+
+// 同步明确打开的恢复提示，收到成功状态时清除上一次失败。
+export function startRuntimeRecoveryWatch(): () => void {
+	return deskSetupSource.watchRuntimeRecovery((status) => {
+		setupState.runtimeRecoveryMessage = status.message;
+	});
 }
 
 /**

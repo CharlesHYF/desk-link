@@ -151,6 +151,7 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 		PairingPin:             pin,
 		DeviceName:             deviceID,
 		CertificateFingerprint: sessionResponse.GetCertificateFingerprint(),
+		CanEndBySessionId:      true,
 	}), nil
 }
 

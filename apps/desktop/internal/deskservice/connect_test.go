@@ -1,6 +1,6 @@
 // 设备连接、取消、结束会话与连接事件推送的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -30,14 +30,15 @@ const testDeviceName = "家里 NUC"
 
 // fakeConnection 是可编排的假 ConnectionService 客户端。
 type fakeConnection struct {
-	mutex        sync.Mutex
-	connectFunc  func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error)
-	pairFunc     func(ctx context.Context) error
-	endError     error
-	endCalls     int
-	forgetCalls  int
-	connectCalls int
-	requests     []*desklinkv1.ConnectDeviceRequest
+	mutex         sync.Mutex
+	connectFunc   func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error)
+	pairFunc      func(ctx context.Context) error
+	endError      error
+	endCalls      int
+	endSessionIDs []string
+	forgetCalls   int
+	connectCalls  int
+	requests      []*desklinkv1.ConnectDeviceRequest
 }
 
 func (fake *fakeConnection) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
@@ -72,6 +73,7 @@ func (fake *fakeConnection) PairDevice(ctx context.Context, request *connect.Req
 func (fake *fakeConnection) EndConnection(ctx context.Context, request *connect.Request[desklinkv1.EndConnectionRequest]) (*connect.Response[desklinkv1.EndConnectionResponse], error) {
 	fake.mutex.Lock()
 	fake.endCalls++
+	fake.endSessionIDs = append(fake.endSessionIDs, request.Msg.GetSessionId())
 	fake.mutex.Unlock()
 
 	if fake.endError != nil {
@@ -102,6 +104,13 @@ func (fake *fakeConnection) getEndCalls() int {
 	defer fake.mutex.Unlock()
 
 	return fake.endCalls
+}
+
+func (fake *fakeConnection) getEndSessionIDs() []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return append([]string(nil), fake.endSessionIDs...)
 }
 
 // newConnectResponse 返回 ConnectDevice 的成功响应，isPaired 为 false 时包含配对步骤。
@@ -700,7 +709,9 @@ func TestServiceShutdownEndsSessionWithoutEvents(t *testing.T) {
 
 	handle := fix.waitForHandle(t, 0)
 
-	require.NoError(t, fix.service.ServiceShutdown())
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
+	defer cancel()
+	require.NoError(t, PrepareQuit(ctx, fix.service, false))
 
 	assert.Equal(t, 1, handle.getStopCalls())
 	assert.Empty(t, fix.emitter.getNamed(EventSessionEnded), "关闭后不再推送")
@@ -715,7 +726,9 @@ func TestServiceShutdownCancelsConnectingWithoutEvents(t *testing.T) {
 	require.NoError(t, fix.service.ConnectDevice(testDeviceID, testDeviceName))
 	<-entered
 
-	require.NoError(t, fix.service.ServiceShutdown())
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
+	defer cancel()
+	require.NoError(t, PrepareQuit(ctx, fix.service, false))
 
 	assert.Empty(t, fix.emitter.getNamed(EventConnectFinished))
 	assert.Equal(t, 1, fix.connection.getEndCalls())

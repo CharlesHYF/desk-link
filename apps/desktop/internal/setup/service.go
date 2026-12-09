@@ -11,9 +11,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
 
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/version"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
 // reauthStateDirName 是用户配置目录下保存权限状态的目录名。
@@ -24,13 +29,15 @@ const reauthStateFileName = "permission-state.json"
 
 // Service 是 Wails 绑定服务，全部外部依赖可注入，绑定名为 setup.Service.<方法>。
 type Service struct {
-	Layout               macdeploy.Layout
-	Runner               macdeploy.CommandRunner
-	NewPermissionsClient func() (PermissionsClient, error)
-	ReauthStore          ReauthStore
-	BundlePathResolver   BundlePathResolver
-	GOOS                 string
-	GetVersion           func() string
+	Layout                     macdeploy.Layout
+	Runner                     macdeploy.CommandRunner
+	NewPermissionsClient       func() (PermissionsClient, error)
+	ReauthStore                ReauthStore
+	BundlePathResolver         BundlePathResolver
+	GOOS                       string
+	GetVersion                 func() string
+	GetRuntimeState            func(context.Context) (string, error)
+	ReadRuntimeRecoveryMessage func(context.Context) string
 
 	deployLock sync.Mutex
 	reauthLock sync.Mutex
@@ -51,12 +58,40 @@ func NewService() *Service {
 		BundlePathResolver:   ExecutableBundleResolver{},
 		GOOS:                 runtime.GOOS,
 		GetVersion:           version.Get,
+		GetRuntimeState:      func(ctx context.Context) (string, error) { return getDeployRuntimeState(ctx, layout) },
 	}
+}
+
+func getDeployRuntimeState(ctx context.Context, layout macdeploy.Layout) (string, error) {
+	repository := localapi.RuntimeRepository{Directory: layout.DataDir(), RequireSystemOwner: true}
+	discovery, err := repository.ReadRuntimeDiscovery()
+	if err != nil {
+		return "", err
+	}
+
+	callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+
+	response, err := localapi.NewRuntimeClient(discovery).GetRuntimeStatus(callCtx, connect.NewRequest(&desklinkv1.GetRuntimeStatusRequest{}))
+	if err != nil {
+		return "", err
+	}
+
+	return response.Msg.GetState(), nil
 }
 
 // GetDeployStatus 查询后台服务的部署状态。
 func (service *Service) GetDeployStatus(ctx context.Context) (DeployStatusResponse, error) {
 	return service.queryDeployStatus(ctx)
+}
+
+// GetRuntimeRecoveryStatus 只读取最近一次明确打开的失败原因。
+func (service *Service) GetRuntimeRecoveryStatus(ctx context.Context) RuntimeRecoveryResponse {
+	if service.ReadRuntimeRecoveryMessage == nil {
+		return RuntimeRecoveryResponse{}
+	}
+
+	return RuntimeRecoveryResponse{Message: service.ReadRuntimeRecoveryMessage(ctx)}
 }
 
 // Deploy 弹出管理员授权并部署后台服务，成功后返回重新查询的状态。

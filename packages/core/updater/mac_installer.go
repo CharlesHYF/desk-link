@@ -1,6 +1,6 @@
 // macOS 更新安装：挂载 DMG，管理员授权后替换应用包并重新打开
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package updater
 
@@ -23,6 +23,9 @@ const (
 
 	// relaunchDelaySeconds 是重新打开应用前的等待秒数，等当前进程退出。
 	relaunchDelaySeconds = 1
+
+	// MaintenanceRelaunchArgument 让更新后自动打开桌面时保留后台运行意图。
+	MaintenanceRelaunchArgument = "--maintenance-relaunch"
 )
 
 var (
@@ -149,10 +152,16 @@ func escapeAppleScriptString(value string) string {
 
 // StartDetachedRelaunch 启动一个不等待的 shell，延迟一秒后用 open -n 打开应用包。
 func StartDetachedRelaunch(bundlePath string) error {
-	command := exec.Command("/bin/sh", "-c", fmt.Sprintf(`sleep %d; open -n "$1"`, relaunchDelaySeconds), "sh", bundlePath)
+	command := createDetachedRelaunchCommand(bundlePath)
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("启动重新打开命令失败: %w", err)
 	}
 
 	return command.Process.Release()
+}
+
+func createDetachedRelaunchCommand(bundlePath string) *exec.Cmd {
+	script := fmt.Sprintf(`sleep %d; open -n "$1" --args "$2"`, relaunchDelaySeconds)
+
+	return exec.Command("/bin/sh", "-c", script, "sh", bundlePath, MaintenanceRelaunchArgument)
 }

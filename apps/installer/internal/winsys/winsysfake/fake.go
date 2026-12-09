@@ -1,6 +1,6 @@
 // winsys 全部接口的内存实现，按调用顺序记录调用并支持预置状态与按方法注入错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package winsysfake 供安装与卸载引擎的测试替换真实 Windows 系统操作。
 package winsysfake
@@ -17,27 +17,29 @@ import (
 
 // 方法名常量，作为 SetError 的 method 参数，也是 Calls 记录里每条调用的前缀。
 const (
-	MethodServiceQuery        = "service.query"
-	MethodServiceCreate       = "service.create"
-	MethodServiceUpdateConfig = "service.update-config"
-	MethodServiceStart        = "service.start"
-	MethodServiceStop         = "service.stop"
-	MethodServiceDelete       = "service.delete"
-	MethodFirewallAdd         = "firewall.add"
-	MethodFirewallList        = "firewall.list"
-	MethodFirewallDelete      = "firewall.delete"
-	MethodRegistryWrite       = "registry.write"
-	MethodRegistryRead        = "registry.read"
-	MethodRegistryDelete      = "registry.delete"
-	MethodRegistryDeleteRun   = "registry.delete-user-run"
-	MethodShortcutCreate      = "shortcut.create"
-	MethodShortcutDelete      = "shortcut.delete"
-	MethodProcessTerminate    = "process.terminate"
-	MethodInfoFolders         = "info.folders"
-	MethodInfoFreeBytes       = "info.free-bytes"
-	MethodInfoUserAppDataDirs = "info.user-appdata-dirs"
-	MethodFileScheduleDelete  = "file.schedule-delete"
-	MethodFileSecureDataDir   = "file.secure-data-dir"
+	MethodServiceQuery             = "service.query"
+	MethodServiceCreate            = "service.create"
+	MethodServiceUpdateConfig      = "service.update-config"
+	MethodServiceEnableActivation  = "service.enable-activation"
+	MethodServiceDisableActivation = "service.disable-activation"
+	MethodServiceStart             = "service.start"
+	MethodServiceStop              = "service.stop"
+	MethodServiceDelete            = "service.delete"
+	MethodFirewallAdd              = "firewall.add"
+	MethodFirewallList             = "firewall.list"
+	MethodFirewallDelete           = "firewall.delete"
+	MethodRegistryWrite            = "registry.write"
+	MethodRegistryRead             = "registry.read"
+	MethodRegistryDelete           = "registry.delete"
+	MethodRegistryDeleteRun        = "registry.delete-user-run"
+	MethodShortcutCreate           = "shortcut.create"
+	MethodShortcutDelete           = "shortcut.delete"
+	MethodProcessTerminate         = "process.terminate"
+	MethodInfoFolders              = "info.folders"
+	MethodInfoFreeBytes            = "info.free-bytes"
+	MethodInfoUserAppDataDirs      = "info.user-appdata-dirs"
+	MethodFileScheduleDelete       = "file.schedule-delete"
+	MethodFileSecureDataDir        = "file.secure-data-dir"
 )
 
 // errorKey 是注入错误的查找键，name 为空表示匹配该方法的任意调用对象。
@@ -67,8 +69,9 @@ type Fake struct {
 
 // serviceRecord 是假服务的状态与创建时的配置。
 type serviceRecord struct {
-	spec  winsys.ServiceSpec
-	state winsys.ServiceState
+	spec          winsys.ServiceSpec
+	state         winsys.ServiceState
+	hasActivation bool
 }
 
 // New 创建空的内存系统，默认可用磁盘空间为 1 TiB，系统目录取常见的 Windows 默认值。
@@ -436,6 +439,38 @@ func (controller serviceFake) UpdateConfig(spec winsys.ServiceSpec) error {
 	fake.services[spec.Name] = record
 
 	return nil
+}
+
+// EnableRuntimeActivation 记录后台激活触发器，触发器已存在时返回 false。
+func (controller serviceFake) EnableRuntimeActivation(name string) (bool, error) {
+	return controller.setActivation(name, MethodServiceEnableActivation, true)
+}
+
+// DisableRuntimeActivation 移除已记录的后台激活触发器。
+func (controller serviceFake) DisableRuntimeActivation(name string) error {
+	_, err := controller.setActivation(name, MethodServiceDisableActivation, false)
+	return err
+}
+
+func (controller serviceFake) setActivation(name string, method string, shouldEnable bool) (bool, error) {
+	fake := controller.fake
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if err := fake.begin(method, name); err != nil {
+		return false, err
+	}
+
+	record, isFound := fake.services[name]
+	if !isFound {
+		return false, errServiceNotFound(name)
+	}
+
+	hasChanged := record.hasActivation != shouldEnable
+	record.hasActivation = shouldEnable
+	fake.services[name] = record
+
+	return hasChanged, nil
 }
 
 // Start 把服务置为 running，服务不存在时返回错误。

@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/CharlesHYF/desk-link/apps/desktop v0.0.0
+	github.com/CharlesHYF/desk-link/packages/core v0.0.0
 	github.com/go-ole/go-ole v1.3.0
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v3 v3.1.0
@@ -19,3 +20,5 @@ require (
 )
 
 replace github.com/CharlesHYF/desk-link/apps/desktop => ../desktop
+
+replace github.com/CharlesHYF/desk-link/packages/core => ../../packages/core

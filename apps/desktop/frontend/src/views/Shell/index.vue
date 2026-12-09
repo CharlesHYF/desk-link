@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-08
+修改日期：2026-12-09
 -->
 <template>
 	<div
@@ -50,6 +50,14 @@
 						</div>
 					</div>
 				</div>
+
+				<ChAlert
+					v-if="windowKind !== 'installer' && windowKind !== 'banner' && setupState.runtimeRecoveryMessage"
+					type="warning"
+					title="无法恢复后台服务"
+				>
+					{{ setupState.runtimeRecoveryMessage }}
+				</ChAlert>
 
 				<div
 					class="shell__stage"
@@ -217,6 +225,7 @@ import {
 	refreshPermissionStatus,
 	setupState,
 	startLocalStatusPolling,
+	startRuntimeRecoveryWatch,
 	startUpdateWatch,
 	startWatchConnectRequests,
 	stopLocalStatusPolling,
@@ -233,6 +242,7 @@ import type { NavItem } from "@/types";
 const route = useRoute();
 
 let stopWatchRequests: (() => void) | null = null;
+let stopRuntimeRecoveryWatch: (() => void) | null = null;
 
 const router = useRouter();
 
@@ -274,6 +284,7 @@ watch(windowKind, (kind) => {
 
 onUnmounted(() => {
 	stopLocalStatusPolling();
+	stopRuntimeRecoveryWatch?.();
 });
 
 onMounted(() => {
@@ -281,6 +292,7 @@ onMounted(() => {
 		return;
 	}
 
+	stopRuntimeRecoveryWatch = startRuntimeRecoveryWatch();
 	void runStartupCheck();
 });
 
@@ -315,7 +327,7 @@ async function runStartupCheck(): Promise<void> {
 		});
 	}
 
-	if (deployState === "outdated" || deployState === "stopped") {
+	if (deployState === "outdated" || (deployState === "stopped" && !setupState.deployStatus.isServiceLoaded)) {
 		setupState.isServiceUpdateOpen = true;
 	}
 

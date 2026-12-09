@@ -362,6 +362,7 @@ func (service *Service) connectByDevice(ctx context.Context, message *desklinkv1
 		PairingPin:             pin,
 		DeviceName:             peer.Name,
 		CertificateFingerprint: sessionResponse.GetCertificateFingerprint(),
+		CanEndBySessionId:      true,
 	}), nil
 }
 
@@ -415,7 +416,11 @@ func (service *Service) EndConnection(ctx context.Context, request *connect.Requ
 	unlock := service.lockDevice(deviceID)
 	defer unlock()
 
-	service.endExistingConnection(ctx, deviceID)
+	conn := service.getConnection(deviceID)
+	sessionID := request.Msg.GetSessionId()
+	if conn != nil && (sessionID == "" || conn.sessionID == sessionID) {
+		service.releaseConnection(ctx, conn, releaseByCaller)
+	}
 
 	return connect.NewResponse(&desklinkv1.EndConnectionResponse{}), nil
 }

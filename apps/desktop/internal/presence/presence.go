@@ -50,6 +50,9 @@ type Options struct {
 	MainWindow           MainWindow
 	ScheduleWindowUpdate func(func())
 	Quit                 func()
+	CanClose             func() bool
+	CanShow              func() bool
+	Open                 func()
 	LoginItem            LoginItemRegistrar
 	ExecutablePath       string
 	Version              string
@@ -83,13 +86,16 @@ func NewPresence(options Options) (*Presence, error) {
 	}
 
 	idleIcon, activeIcon := LoadTrayIcons()
+	window := NewWindowLifecycle(options.MainWindow, options.Quit, options.Settings.Get())
+	window.canClose = options.CanClose
+	window.canShow = options.CanShow
 
 	return &Presence{
 		options: options,
 		logger:  logger,
 		banner:  NewBanner(options.BannerFactory, logger),
 		tray:    NewTray(options.TrayView, options.Ender, idleIcon, activeIcon, logger),
-		window:  NewWindowLifecycle(options.MainWindow, options.Quit, options.Settings.Get()),
+		window:  window,
 	}, nil
 }
 
@@ -97,11 +103,11 @@ func NewPresence(options Options) (*Presence, error) {
 // 需在 StartSessionWatch 之前调用，保证第一条会话状态不会漏掉。
 func (presence *Presence) Start() {
 	presence.options.MainWindow.SetCloseHandler(presence.window.HandleClosing)
-	presence.options.MainWindow.SetReopenHandler(presence.window.ShowMainWindow)
+	presence.options.MainWindow.SetReopenHandler(presence.openMainWindow)
 	presence.options.Settings.OnChange(presence.window.ApplySettings)
 
 	presence.tray.Install(TrayHandlers{
-		OpenMainWindow: presence.window.ShowMainWindow,
+		OpenMainWindow: presence.openMainWindow,
 		Quit:           presence.window.Quit,
 	})
 	presence.options.Sessions.AddActiveSessionListener(presence.handleSession)
@@ -111,6 +117,17 @@ func (presence *Presence) Start() {
 	}
 
 	RegisterLoginItem(presence.options.LoginItem, presence.options.ExecutablePath, presence.options.Version, presence.logger)
+}
+
+// openMainWindow 处理托盘或 Dock 发出的明确打开操作。
+func (presence *Presence) openMainWindow() {
+	if !presence.window.ShowMainWindow() {
+		return
+	}
+
+	if presence.options.Open != nil {
+		presence.options.Open()
+	}
 }
 
 // handleSession 把一次会话状态变化同时交给提示条与托盘。

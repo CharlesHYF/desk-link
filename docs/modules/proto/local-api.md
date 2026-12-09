@@ -166,3 +166,31 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 
 ## 测试
 测试代码在 `packages/core/localapi/localapi_test.go`、`apps/host-service/internal/localservice/connect_code_test.go`、`apps/host-service/internal/localservice/service_test.go`、`apps/host-service/internal/localservice/records_test.go`、`apps/host-service/internal/localservice/diagnostics_test.go`、`apps/host-service/internal/daemon/apiservers_test.go`，用例清单见 `test_cases/core/unit/localapi_test_cases.md` 与 `test_cases/host-service/unit/local_api_test_cases.md`。
+
+## 安装态运行生命周期
+
+本机启停由 `desklink.v1.RuntimeLifecycleService` 提供。服务复用 `127.0.0.1`、发现文件和 `localapi.NewGuard` 的回环、Host、Origin 与 Bearer 校验，由桌面 Go 原生客户端调用。`apps/desktop/internal/localproxy/proxy.go` 只放行 `/desklink.v1.LocalService/` 前缀并替渲染页面加令牌。生命周期接口使用独立服务名，使 `/api/local` 保持现有白名单，Windows WebView 与 macOS WebView 无法借代理调用这组接口。tailnet 与 LAN 的 mux 仅注册对端业务服务。原生激活 socket/pipe 只唤醒进程，所有启停命令经认证的 HTTP 接口提交。
+
+| 方法 | 请求字段 | 响应与行为 |
+| --- | --- | --- |
+| `GetRuntimeStatus` | 空 | `instance_id`、`state`、当前操作摘要。实例编号由 core 启动时随机生成并持有。状态取 `waiting-for-auth`、`waiting-for-stop-retry`、`starting`、`running`、`stopping`、`stop-failed`、`failed`。等待停止重试时可读取原操作的实例、请求、操作编号及完成摘要。查询不延长认证期限、不改变状态。 |
+| `StartRuntime` | `instance_id` | 只接受当前实例。认证成功且持久化 `active` 后受理并返回操作编号。`starting` 或 `running` 的重复请求返回同一次启动或已运行状态。`waiting-for-stop-retry`、`stopping` 或 `stop-failed` 返回 `FailedPrecondition`。 |
+| `StopRuntime` | `instance_id`、`request_id`，显式重试时另带 `retry_of_instance_id`、`retry_of_operation_id`，或待机重试标记 `require_idle_stop` | 先持久化 `stopped`，再返回 `operation_id` 和受理状态，返回后异步停止。普通请求的重传不产生新的操作。相同请求编号的重传返回当前操作，已经有停止操作时拒绝另一个请求编号。失败后只有匹配最新未成功操作的显式重试可创建下一次尝试，重放旧重试请求不能重新执行。 |
+
+`instance_id`、`operation_id` 使用固定长度的不透明随机编号。桌面 Go 为一次停止尝试生成 `request_id`，重复提交复用原值。仅接受约定长度与格式的编号，实例不匹配、操作不属于当前实例或重试条件不满足返回 `FailedPrecondition`，格式无效返回 `InvalidArgument`，运行意图未能持久化返回 `Internal`。响应中的受理状态表示已登记任务。桌面等待最终结果前保存所接收的实例、请求及操作编号。输入字段均用于识别任务，无路径、UID、PID、服务名或任意命令。
+
+桌面生命周期客户端读取安装态的可信发现文件，发送令牌前核实地址为 `127.0.0.1` 和有效端口，禁止跟随重定向。重新读取发现文件可恢复认证查询。普通停止重传保持原 `instance_id`。仅显式重试使用一个新的 `request_id`，`instance_id` 为受理本次停止的 core，`retry_of_instance_id` 和 `retry_of_operation_id` 指向上一尝试。
+
+跨实例重试只在 `waiting-for-stop-retry` 受理。core 验证同次系统运行仍为 `stopped`，且受保护的运行意图中的上一停止操作与两个重试字段一致。已有对应的结果文件时，仅接受失败、超时或未确认的结果。结果缺失时使用已持久化的受理身份。原退出流程的桌面须以保存的旧实例与请求编号核对身份。重新打开的桌面仅在用户确认后提交认证状态所报告的待清理操作。旧成功、过时的关联、跨系统启动会话重放或已恢复业务均返回 `FailedPrecondition`。受理时持久化本次身份及上一操作关联，保留 `stopped`。新操作完成后替换固定结果文件，运行意图始终指向最近一次受理。
+
+待机重试标记只允许在 `waiting-for-auth` 核对同次系统启动的 `stopped` 及对应的完整成功结果。该标记与旧失败关联字段互斥。旧成功仅证明允许重新停止。新实例实际核验残留采集及监听，生成自己的停止操作与结果。跨启动代次、未知记录或已恢复业务时拒绝。
+
+未认证唤醒后的阶段只注册这组生命周期接口。在通过 `StartRuntime` 或可信系统启动策略进入业务后，再注册全部已有本地接口。控制监听从认证延续到启动与停止阶段。初始限制为 10 秒认证等待、最多 8 个并行短连接、请求体最多 4 KiB、读头 1 秒、请求读写各 2 秒，均受阶段总期限限制。请求处理后关闭连接，尽快释放其他控制请求的配额。提前关闭或超时释放句柄。限制作用于认证入口，不给原有文件、剪贴板或确认流增加读写期限。这个入口和认证等待日志不记录令牌、请求头或请求原文。
+
+### 停止结果文件
+
+`<DataDir>/runtime-stop-result.json` 由 core 写入受保护的固定目录，同目录原子替换，授权读范围与现有发现文件一致（macOS root:admin 0640，Windows SYSTEM/Administrators 写、既有 Users 读）。状态、清理结果和读取权限独立于核心运行意图文件。客户端应拒读解析失败、错误所有者或归属、符号链接/重解析点、超限或实例不匹配的文件。路径与安全属性由安装配置确定。 macOS 读取前核验固定目录及其父级为 root 所有且不可由非所有者写入。结果和发现文件允许 root 与 admin 组只读共享，接受更严格的私有读取模式。运行意图只允许 root 读取和写入。
+
+记录包含格式版本、`instance_id`、`request_id`、`operation_id`、开始与结束时间、固定阶段名与结果、允许公开的错误摘要、已核验自有 PID/启动代次或服务状态。重试结果同时记录 `retry_of_instance_id` 和 `retry_of_operation_id`。结果区分 `succeeded`、`failed`、`timed-out`、`unverified`。退出应答丢失时，桌面用当次实例与请求编号匹配同一条结果，取得操作编号后也核对该编号。已有成功文件、旧进程记录、单纯缺少发现文件或 `exit 0` 均无法单独确认本次完成。桌面只在收到匹配的最终结果并被动核对相关实例及系统状态后报告已停止。 Windows 受限用户在服务仍退出时可能无法读取 LocalSystem 的进程创建时间。SCM 停止状态、已匹配的结果和 PID 代次核验仍须通过，短暂的权限拒绝在现有期限内重新查询。结果文件不携带 Bearer token、连接码、密码、PIN、完整命令行或证书材料。
+
+验证应包含错误或缺失令牌、Origin/Host/回环拒绝、WebView 代理直接请求这组路由的拒绝且请求未到 core、tailnet/LAN 无挂载、Bootstrap 认证前访问业务失败及只读请求不能续期。另覆盖重复受理、错误实例、丢失应答、相同请求编号重放、旧结果拒绝、失败重试与 API 停止后可信读回。接口生成与并发阈值压测属于实现交付验证。

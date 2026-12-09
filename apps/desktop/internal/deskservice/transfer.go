@@ -1,6 +1,6 @@
 // DeskService 的文件选择、发送、取消与拖放入口，并把传输事件推送给界面
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -127,8 +127,17 @@ func (service *DeskService) SendFiles(deviceID string, paths []string) (string, 
 	}
 
 	service.mutex.Lock()
+	if service.isClosed {
+		service.mutex.Unlock()
+
+		return "", errDesktopClosing
+	}
+
 	lifecycleCtx := service.lifecycleCtx
+	service.tasks.Add(1)
 	service.mutex.Unlock()
+
+	defer service.tasks.Done()
 
 	return service.sender.Start(lifecycleCtx, deviceID, paths)
 }

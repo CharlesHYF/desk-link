@@ -1,6 +1,6 @@
 // 安装流程的十个步骤实现与步骤间共享的安装状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package setup
 
@@ -65,9 +65,10 @@ type installation struct {
 	isInstallDirCreated bool
 	writtenFiles        []string
 
-	servicesToRestart []string
-	serviceChanges    []serviceChange
-	attemptedStarts   []string
+	servicesToRestart         []string
+	serviceChanges            []serviceChange
+	attemptedStarts           []string
+	hasAddedRuntimeActivation bool
 
 	isDataDirCreated   bool
 	createdDataSubdirs []string
@@ -426,6 +427,12 @@ func (run *installation) registerServices(_ context.Context) error {
 		previousSpec.BinaryPath = status.BinaryPath
 		previousSpec.StartType = status.StartType
 		run.serviceChanges = append(run.serviceChanges, serviceChange{name: definition.Name, previousSpec: previousSpec})
+	}
+
+	hasAdded, err := run.deps.Services.EnableRuntimeActivation(layout.ServiceCoreName)
+	run.hasAddedRuntimeActivation = hasAdded
+	if err != nil {
+		return fmt.Errorf("注册后台激活触发器失败: %w", err)
 	}
 
 	return nil

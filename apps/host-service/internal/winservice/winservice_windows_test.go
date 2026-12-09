@@ -1,6 +1,6 @@
 // winservice 服务处理器的测试，用模拟的 ChangeRequest 通道驱动 Execute
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package winservice
 
@@ -32,7 +32,13 @@ func startExecute(t *testing.T, run func(ctx context.Context) error) (chan svc.C
 	results := make(chan executeResult, 1)
 
 	go func() {
-		isServiceSpecific, exitCode := (&serviceHandler{run: run}).Execute(nil, requests, statuses)
+		handler := &serviceHandler{
+			run: run,
+			getStartReason: func() (svc.StartReason, error) {
+				return svc.StartReasonTrigger, nil
+			},
+		}
+		isServiceSpecific, exitCode := handler.Execute(nil, requests, statuses)
 		results <- executeResult{isServiceSpecific: isServiceSpecific, exitCode: exitCode}
 	}()
 
@@ -170,6 +176,42 @@ func TestExecuteReturnsFailureExitCodeWhenRunFails(t *testing.T) {
 	assert.Equal(t, executeResult{exitCode: runFailedExitCode}, waitResult(t, results))
 }
 
+func TestExecuteUsesStartReasonBeforeRunning(t *testing.T) {
+	launchReasons := make(chan LaunchReason, 1)
+	_, statuses, results := startExecute(t, func(ctx context.Context) error {
+		reason, isService := GetLaunchReason(ctx)
+		assert.True(t, isService)
+		launchReasons <- reason
+
+		return nil
+	})
+
+	waitStatus(t, statuses)
+	require.Equal(t, executeResult{}, waitResult(t, results))
+	assert.Equal(t, LaunchTrigger, <-launchReasons)
+}
+
+func TestConvertLaunchReasonRequiresUnambiguousSCMValue(t *testing.T) {
+	assert.Equal(t, LaunchAuto, convertLaunchReason(svc.StartReasonAuto))
+	assert.Equal(t, LaunchDelayedAuto, convertLaunchReason(svc.StartReasonDelayedAuto))
+	assert.Equal(t, LaunchDemand, convertLaunchReason(svc.StartReasonDemand))
+	assert.Equal(t, LaunchRestartOnFailure, convertLaunchReason(svc.StartReasonRestartOnFailure))
+	assert.Equal(t, LaunchTrigger, convertLaunchReason(svc.StartReasonTrigger))
+	assert.Equal(t, LaunchTrigger, convertLaunchReason(svc.StartReasonDemand|svc.StartReasonTrigger))
+	assert.Equal(t, LaunchUnknown, convertLaunchReason(svc.StartReasonAuto|svc.StartReasonTrigger))
+	assert.Equal(t, LaunchUnknown, convertLaunchReason(0))
+	assert.Equal(t, LaunchUnknown, convertLaunchReason(0x20))
+}
+
+func TestQueryLaunchReasonTreatsFailedLookupAsUnknown(t *testing.T) {
+	handler := &serviceHandler{
+		getStartReason: func() (svc.StartReason, error) {
+			return svc.StartReasonAuto, errors.New("无法读取 SCM 状态")
+		},
+	}
+	assert.Equal(t, LaunchUnknown, handler.queryLaunchReason())
+}
+
 func TestRunExecutesInForegroundWhenNotStartedByScm(t *testing.T) {
 	expected := errors.New("前台运行结果")
 	called := false
@@ -178,6 +220,8 @@ func TestRunExecutesInForegroundWhenNotStartedByScm(t *testing.T) {
 		called = true
 
 		assert.NoError(t, ctx.Err())
+		_, isService := GetLaunchReason(ctx)
+		assert.False(t, isService)
 
 		return expected
 	})

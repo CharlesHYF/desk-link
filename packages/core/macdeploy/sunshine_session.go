@@ -50,6 +50,13 @@ type sunshineProcessSource struct {
 	signal func(sunshineProcessTarget, ProcessIdentity, syscall.Signal) error
 }
 
+// InstalledSunshineStopOptions 配置已安装 Sunshine 的命令执行与旧进程核验。
+type InstalledSunshineStopOptions struct {
+	Runner CommandRunner
+	// StopLegacyProcesses 为空时使用原生进程检查。
+	StopLegacyProcesses func(context.Context, Layout) error
+}
+
 // SunshineSessionControl 仅控制已安装的 Sunshine 和已登记的 Aqua 会话。
 type SunshineSessionControl struct {
 	owner     ConsoleUser
@@ -213,6 +220,46 @@ func (control *SunshineSessionControl) Stop(ctx context.Context) error {
 	}
 
 	return stopSunshineProcesses(stopCtx, control.target, control.processes)
+}
+
+// StopInstalledSunshine 核验部署记录并停止已登记的用户作业与旧系统作业。
+func StopInstalledSunshine(ctx context.Context, layout Layout, options InstalledSunshineStopOptions) error {
+	runner := options.Runner
+	if runner == nil {
+		runner = ExecRunner{}
+	}
+
+	record, err := ReadSunshineInstallRecord(layout)
+	if err != nil {
+		return err
+	}
+
+	layout, hasPrevious, err := ResolveSunshineStopLayout(ctx, runner, layout, record)
+	if err != nil {
+		return err
+	}
+
+	if err := StopLegacySunshineJob(ctx, runner); err != nil {
+		return err
+	}
+
+	if !hasPrevious {
+		return nil
+	}
+
+	if record.SunshineUser != nil {
+		control := NewSunshineSessionControl(layout, *record.SunshineUser, runner)
+		if err := control.Stop(ctx); err != nil {
+			return err
+		}
+	}
+
+	stopLegacyProcesses := options.StopLegacyProcesses
+	if stopLegacyProcesses == nil {
+		stopLegacyProcesses = StopLegacySunshineProcesses
+	}
+
+	return stopLegacyProcesses(ctx, layout)
 }
 
 // StopLegacySunshineJob 停止旧 system 作业并复核已卸载。

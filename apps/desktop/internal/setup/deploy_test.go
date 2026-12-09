@@ -2,7 +2,7 @@
 
 // 部署流程测试：应用包位置拒绝、AppleScript 转义、授权取消与部署后重新查询
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package setup
 
@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
 
@@ -307,6 +308,32 @@ func TestDeployReturnsRequeriedStatusOnSuccess(t *testing.T) {
 	assert.Equal(t, DeployStateReady, response.State)
 	assert.Equal(t, testAppVersion, response.ServiceVersion)
 	assert.Len(t, runner.findCalls("osascript"), 1)
+}
+
+func TestGetDeployStatusDistinguishesRegisteredServiceFromRunningBusiness(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	service, runner := newDeployableService(t)
+	writeDeployedFiles(t, service.Layout)
+	runner.handler = func(name string, _ []string) ([]byte, error) {
+		if name == service.Layout.HelperBinary() {
+			return []byte(testAppVersion + "\n"), nil
+		}
+
+		return nil, nil
+	}
+
+	service.GetRuntimeState = func(context.Context) (string, error) { return localapi.RuntimeWaiting, nil }
+	idle, err := service.GetDeployStatus(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, DeployStateStopped, idle.State)
+	require.True(t, idle.IsServiceLoaded)
+
+	service.GetRuntimeState = func(context.Context) (string, error) { return localapi.RuntimeRunning, nil }
+	active, err := service.GetDeployStatus(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, DeployStateReady, active.State)
+	require.True(t, active.IsServiceLoaded)
 }
 
 // writeBundleHelper 在应用包内写入服务程序并返回其路径。

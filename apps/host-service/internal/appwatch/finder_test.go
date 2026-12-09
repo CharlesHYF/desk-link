@@ -2,7 +2,7 @@
 
 // 校验副本查找器的目录扫描、Spotlight 合并与过滤规则
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package appwatch
 
@@ -224,4 +224,29 @@ func TestHasTrashSegment(t *testing.T) {
 	assert.True(t, hasTrashSegment("/Volumes/X/.Trashes/501/DeskLink.app"))
 	assert.False(t, hasTrashSegment("/Applications/Trash.app"))
 	assert.False(t, hasTrashSegment("/Applications/DeskLink.app"))
+}
+
+func TestFindCopiesReturnsFailureForUnreadableApplicationDirectory(t *testing.T) {
+	layout := newTestLayout(t)
+	applications := filepath.Join(layout.Root(), "Applications")
+	require.NoError(t, os.WriteFile(applications, []byte("无法枚举的测试目录"), 0o600))
+
+	finder := SystemCopyFinder{Layout: layout}
+	copies, err := finder.FindCopies(context.Background())
+
+	require.Error(t, err)
+	require.Empty(t, copies)
+}
+
+func TestFindCopiesKeepsVerifiedAlternativeWhenAnotherDirectoryFails(t *testing.T) {
+	layout := newTestLayout(t)
+	applications := filepath.Join(layout.Root(), "Applications")
+	require.NoError(t, os.WriteFile(applications, []byte("无法枚举的目录"), 0o600))
+	validCopy := filepath.Join(layout.Root(), "Users", "charles", "Applications", "DeskLink.app")
+	writeBundle(t, validCopy, macdeploy.AppBundleID)
+
+	copies, err := (SystemCopyFinder{Layout: layout}).FindCopies(context.Background())
+
+	require.NoError(t, err)
+	require.Equal(t, []string{validCopy}, copies)
 }

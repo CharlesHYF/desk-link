@@ -1,6 +1,6 @@
 // 校验 macOS 更新安装的挂载、替换脚本、取消与失败处理
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package updater
 
@@ -195,4 +195,17 @@ func TestMacInstallerReportsAttachFailure(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "挂载")
 	assert.Len(t, runner.calls, 1)
+}
+
+func TestDetachedRelaunchPassesMaintenanceArgumentSeparately(t *testing.T) {
+	command := createDetachedRelaunchCommand("/Applications/DeskLink 测试.app")
+
+	require.Equal(t, []string{
+		"/bin/sh",
+		"-c",
+		`sleep 1; open -n "$1" --args "$2"`,
+		"sh",
+		"/Applications/DeskLink 测试.app",
+		MaintenanceRelaunchArgument,
+	}, command.Args)
 }

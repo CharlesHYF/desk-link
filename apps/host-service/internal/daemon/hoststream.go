@@ -1021,6 +1021,10 @@ func (stream *hostStream) StopWithContext(ctx context.Context) error {
 	stream.stopLANAPI()
 
 	if !isRunning || instance == nil {
+		if stream.options.stopInstalledSunshine != nil {
+			return stream.options.stopInstalledSunshine(ctx)
+		}
+
 		return nil
 	}
 

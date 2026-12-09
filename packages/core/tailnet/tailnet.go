@@ -1,6 +1,6 @@
 // 内嵌 tsnet 节点的生命周期、登录登出与状态读取
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 // Package tailnet 封装 DeskLink 内嵌的 tsnet 节点，提供登录、同账号核验与对端链路类型。
 package tailnet
@@ -62,6 +62,7 @@ type Node struct {
 
 	mu        sync.Mutex
 	isStarted bool
+	stopErr   error
 }
 
 // NewNode 用给定后端创建节点，单元测试传入假后端。
@@ -102,6 +103,10 @@ func (node *Node) Start(ctx context.Context) error {
 		return ErrAlreadyStarted
 	}
 
+	if node.stopErr != nil {
+		return node.stopErr
+	}
+
 	if err := node.backend.Start(ctx); err != nil {
 		return fmt.Errorf("启动 tailnet 节点失败: %w", err)
 	}
@@ -112,19 +117,22 @@ func (node *Node) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop 停止节点，重复调用或未启动时直接返回 nil。
+// Stop 关闭已启动的后端并保留实际关闭结果，重复操作读取同一结果。
 func (node *Node) Stop() error {
 	node.mu.Lock()
 	defer node.mu.Unlock()
 
 	if !node.isStarted {
-		return nil
+		return node.stopErr
 	}
 
+	err := node.backend.Close()
 	node.isStarted = false
 
-	if err := node.backend.Close(); err != nil {
-		return fmt.Errorf("停止 tailnet 节点失败: %w", err)
+	if err != nil {
+		node.stopErr = fmt.Errorf("停止 tailnet 节点失败: %w", err)
+
+		return node.stopErr
 	}
 
 	node.logger.Info("tailnet 节点已停止")

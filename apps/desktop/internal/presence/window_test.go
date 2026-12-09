@@ -59,13 +59,28 @@ func TestCloseToTrayHidesWindowWithoutQuitting(t *testing.T) {
 	assert.Zero(t, *quitCount)
 }
 
-func TestCloseWithoutCloseToTrayQuitsApplication(t *testing.T) {
+func TestCloseWithoutCloseToTrayRequestsQuit(t *testing.T) {
 	lifecycle, window, quitCount := newTestLifecycle(false)
 
 	isCancelled := lifecycle.HandleClosing()
 
-	assert.False(t, isCancelled)
+	assert.True(t, isCancelled)
 	assert.Zero(t, window.hideCount)
+	assert.Equal(t, 1, *quitCount)
+}
+
+func TestWindowCloseIsCancelledWhileQuitIsRequested(t *testing.T) {
+	lifecycle, window, quitCount := newTestLifecycle(false)
+	isReadyToClose := false
+	lifecycle.canClose = func() bool { return isReadyToClose }
+
+	assert.True(t, lifecycle.HandleClosing(), "窗口须等待退出协调完成")
+	assert.True(t, lifecycle.HandleClosing())
+	assert.Equal(t, 1, *quitCount)
+	assert.Zero(t, window.hideCount)
+
+	isReadyToClose = true
+	assert.False(t, lifecycle.HandleClosing())
 	assert.Equal(t, 1, *quitCount)
 }
 
@@ -74,7 +89,7 @@ func TestSettingsChangeTakesEffectOnNextClose(t *testing.T) {
 
 	lifecycle.ApplySettings(settings.Settings{IsCloseToTray: false})
 
-	assert.False(t, lifecycle.HandleClosing())
+	assert.True(t, lifecycle.HandleClosing())
 	assert.Equal(t, 1, *quitCount)
 	assert.Zero(t, window.hideCount)
 }
@@ -91,10 +106,14 @@ func TestSettingsChangeBackToCloseToTrayHidesAgain(t *testing.T) {
 
 func TestQuitFromTrayIsNotInterceptedByCloseToTray(t *testing.T) {
 	lifecycle, window, quitCount := newTestLifecycle(true)
+	isReadyToClose := false
+	lifecycle.canClose = func() bool { return isReadyToClose }
 
 	lifecycle.Quit()
 
 	assert.Equal(t, 1, *quitCount)
+	assert.True(t, lifecycle.HandleClosing())
+	isReadyToClose = true
 	assert.False(t, lifecycle.HandleClosing())
 	assert.Zero(t, window.hideCount)
 	assert.Equal(t, 1, *quitCount)

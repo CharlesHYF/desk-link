@@ -51,6 +51,8 @@ const windowsSunshineDirName = "sunshine"
 // windowsSunshineBinaryName 是 Windows 安装目录下 Sunshine 的可执行文件名。
 const windowsSunshineBinaryName = "sunshine.exe"
 
+const windowsSunshineServiceBinary = "sunshinesvc.exe"
+
 // windowsSunshineConfigDirName 是 Sunshine 目录下无参数启动时读取配置的子目录名。
 const windowsSunshineConfigDirName = "config"
 
@@ -233,7 +235,7 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 			return sunshineLaunch{
 				BinaryPath:     installedBinary,
 				ServiceName:    windowsSunshineServiceName,
-				ServiceControl: sunshine.NewWindowsServiceControl(windowsSunshineServiceName),
+				ServiceControl: newInstalledWindowsSunshineControl(executablePath),
 				ConfigFile:     filepath.Join(filepath.Dir(installedBinary), windowsSunshineConfigDirName, windowsSunshineConfigFileName),
 			}, nil
 		}
@@ -244,6 +246,12 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 	logger.Warn("没有找到内置 Sunshine，不启用被控端串流与自动配对", "system", goos, "executable", executablePath, "checkedPaths", strings.Join(checkedPaths, ", "))
 
 	return sunshineLaunch{}, nil
+}
+
+func newInstalledWindowsSunshineControl(executablePath string) sunshine.ServiceControl {
+	wrapper := filepath.Join(filepath.Dir(executablePath), windowsSunshineDirName, "tools", windowsSunshineServiceBinary)
+
+	return sunshine.NewWindowsServiceControl(windowsSunshineServiceName, wrapper)
 }
 
 // resolveDeployedSunshineLaunch 检查部署身份，旧 system 作业不再承接采集。
@@ -325,6 +333,10 @@ func createAppWatch(goos string, executablePath string, layout macdeploy.Layout,
 		return nil, nil
 	}
 
+	return newInstallWatcher(layout, logger, nil)
+}
+
+func newInstallWatcher(layout macdeploy.Layout, logger *slog.Logger, verifyDeletion func() error) (*appwatch.Watcher, error) {
 	runner := macdeploy.ExecRunner{}
 
 	watcher, err := appwatch.NewWatcher(appwatch.WatcherOptions{
@@ -332,6 +344,12 @@ func createAppWatch(goos string, executablePath string, layout macdeploy.Layout,
 		Finder: appwatch.SystemCopyFinder{Layout: layout, Runner: runner, Logger: logger},
 		Logger: logger,
 		OnConfirmDelete: func(ctx context.Context) error {
+			if verifyDeletion != nil {
+				if err := verifyDeletion(); err != nil {
+					return err
+				}
+			}
+
 			report := cleanup.Run(ctx, cleanup.Options{Layout: layout, Runner: runner, Logger: logger})
 			if len(report.FailedSteps) > 0 {
 				return fmt.Errorf("卸载清理有 %d 个步骤失败，服务继续运行", len(report.FailedSteps))
