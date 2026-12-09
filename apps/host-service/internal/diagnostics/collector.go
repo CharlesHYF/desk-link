@@ -134,7 +134,8 @@ type tailnetFile struct {
 
 // Collector 生成诊断压缩包，实现 localservice.DiagnosticsExporter。
 type Collector struct {
-	options Options
+	options       Options
+	logRedactions *logRedactionCache
 }
 
 var _ localservice.DiagnosticsExporter = (*Collector)(nil)
@@ -149,7 +150,10 @@ func NewCollector(options Options) *Collector {
 		options.SystemInfo = getSystemInfo
 	}
 
-	return &Collector{options: options}
+	return &Collector{
+		options:       options,
+		logRedactions: newLogRedactionCache(),
+	}
 }
 
 // Export 生成诊断压缩包并返回字节与建议文件名，某一部分读取失败时记入 manifest 的 errors 并继续。
@@ -309,7 +313,7 @@ func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder
 	if collector.options.OpenSunshineRuntimeLog != nil {
 		sunshineLogDir = ""
 		entryName := logsEntryPrefix + sunshineLogSubdirectory + "sunshine.log"
-		if err := collector.addSunshineRuntimeLog(builder, entryName, since); err != nil {
+		if err := collector.addSunshineRuntimeLog(ctx, builder, entryName, since); err != nil {
 			collectErrors = append(collectErrors, entryName+": "+err.Error())
 		}
 	}
@@ -348,7 +352,7 @@ func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder
 				continue
 			}
 
-			if addErr := builder.AddText(entryName, string(content)); addErr != nil {
+			if addErr := collector.addLog(ctx, builder, entryName, content); addErr != nil {
 				collectErrors = append(collectErrors, entryName+": "+addErr.Error())
 			}
 		}
@@ -357,7 +361,16 @@ func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder
 	return collectErrors
 }
 
-func (collector *Collector) addSunshineRuntimeLog(builder *archiveBuilder, entryName string, since time.Time) error {
+func (collector *Collector) addLog(ctx context.Context, builder *archiveBuilder, entryName string, content []byte) error {
+	output, err := collector.logRedactions.getRedactedLog(ctx, content)
+	if err != nil {
+		return err
+	}
+
+	return builder.addRedactedText(entryName, output)
+}
+
+func (collector *Collector) addSunshineRuntimeLog(ctx context.Context, builder *archiveBuilder, entryName string, since time.Time) error {
 	file, err := collector.options.OpenSunshineRuntimeLog()
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -385,5 +398,5 @@ func (collector *Collector) addSunshineRuntimeLog(builder *archiveBuilder, entry
 		return err
 	}
 
-	return builder.AddText(entryName, string(content))
+	return collector.addLog(ctx, builder, entryName, content)
 }

@@ -21,6 +21,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
+	"github.com/CharlesHYF/desk-link/packages/core/redact"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 )
 
@@ -306,4 +307,89 @@ func TestExportIncludesRotatedLogBackups(t *testing.T) {
 	assert.Contains(t, entries, "logs/desk-link/core.log")
 	assert.NotContains(t, entries, "logs/desk-link/notes.txt")
 	assert.NotContains(t, entries["logs/desk-link/desk-link.log.1"], testEmail, "轮转备份同样需要脱敏")
+}
+
+func TestExportRereadsLogWhenSizeAndModificationTimeMatch(t *testing.T) {
+	logDir := t.TempDir()
+	logPath := filepath.Join(logDir, "desk-link.log")
+	first := "desk old contact=owner@example.com code=654321\n"
+	second := "desk new contact=other@example.com code=555111\n"
+	require.Len(t, second, len(first))
+	require.NoError(t, os.WriteFile(logPath, []byte(first), 0o600))
+	modifiedAt := time.Now().Truncate(time.Second)
+	require.NoError(t, os.Chtimes(logPath, modifiedAt, modifiedAt))
+	info, err := os.Stat(logPath)
+	require.NoError(t, err)
+
+	collector := NewCollector(Options{
+		LogDir: logDir,
+		SystemInfo: func(context.Context) (SystemInfo, error) {
+			return SystemInfo{}, nil
+		},
+	})
+	const entryName = "logs/desk-link/desk-link.log"
+
+	archive, _, err := collector.Export(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, redact.RedactText(first), readZipEntries(t, archive)[entryName])
+
+	require.NoError(t, os.WriteFile(logPath, []byte(second), 0o600))
+	require.NoError(t, os.Chtimes(logPath, info.ModTime(), info.ModTime()))
+	changedInfo, err := os.Stat(logPath)
+	require.NoError(t, err)
+	require.Equal(t, info.Size(), changedInfo.Size())
+	require.True(t, info.ModTime().Equal(changedInfo.ModTime()))
+
+	archive, _, err = collector.Export(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, redact.RedactText(second), readZipEntries(t, archive)[entryName])
+
+	require.NoError(t, os.Remove(logPath))
+	archive, _, err = collector.Export(t.Context())
+	require.NoError(t, err)
+	require.NotContains(t, readZipEntries(t, archive), entryName)
+}
+
+func TestExportRedactionMatchesWholeLogOnBothSources(t *testing.T) {
+	logDir := t.TempDir()
+	runtimePath := filepath.Join(t.TempDir(), "sunshine.log")
+	content := "user owner@example.com from 100.64.1.23 code=654321\n" +
+		"-----BEGIN PRIVATE KEY-----\nunprotected secret line\n-----END PRIVATE KEY-----\ncontinued"
+	require.NoError(t, os.WriteFile(filepath.Join(logDir, "desk-link.log"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(runtimePath, []byte(content), 0o600))
+
+	var openError error
+	collector := NewCollector(Options{
+		LogDir: logDir,
+		OpenSunshineRuntimeLog: func() (*os.File, error) {
+			if openError != nil {
+				return nil, openError
+			}
+
+			return os.Open(runtimePath)
+		},
+		SystemInfo: func(context.Context) (SystemInfo, error) {
+			return SystemInfo{}, nil
+		},
+	})
+
+	for range 2 {
+		archive, _, err := collector.Export(t.Context())
+		require.NoError(t, err)
+		entries := readZipEntries(t, archive)
+		expected := redact.RedactText(content)
+
+		assert.Equal(t, expected, entries["logs/desk-link/desk-link.log"])
+		assert.Equal(t, expected, entries["logs/sunshine/sunshine.log"])
+		assert.Contains(t, expected, redact.PrivateKeyPlaceholder)
+		assert.NotContains(t, expected, "unprotected secret line")
+	}
+
+	openError = os.ErrPermission
+	archive, _, err := collector.Export(t.Context())
+	require.NoError(t, err)
+	entries := readZipEntries(t, archive)
+	assert.NotContains(t, entries, "logs/sunshine/sunshine.log")
+	assert.Contains(t, entries["manifest.json"], "logs/sunshine/sunshine.log")
+
 }
