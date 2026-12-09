@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "fef596389017416941191d5a050236a65d817444",
+ "base_sha": "6d6aff601a746206d01521a7f32922554854ddd8",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "task-verifier:4876c7eb-5f83-4519-9f4c-81656653366d",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-stop:T1:fef596389017",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "934654b523465929afef9bf5576031cf83f193375442088f002114798b93bb90",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3369949553/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-stop/_review-T1-verify-1-fef59638 && make ci-local > /tmp/verify-T1-ci-local.log 2>&1; echo \"exit=$?\" >> /tmp/verify-T1-ci-local.log",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-stop/_review-T1-verify-1-fef59638 && python3 -I verify_probe/test_probe_verify.py -v 2>&1 | tail -60",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-stop/_review-T1-verify-1-fef59638 && python3 -I verify_probe/test_probe_verify.py 2>&1 | grep -E \"^(FAIL:|ERROR:|OK|FAILED|Ran|AssertionError)\"; tail -15 /tmp/verify-T1-ci-local.log; grep -n \"clipboard\" /tmp/verify-T1-ci-local.log | head",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-stop/_review-T1-verify-1-fef59638/apps/desktop && go test -race -count=3 ./internal/clipboard/ ./internal/deskservice/ 2>&1 | tail -5",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/clipboard-stop/_review-T1-verify-1-fef59638 && make verify 2>&1 | tail -6; echo \"exit=${pipestatus[1]}\"",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "apps/desktop/internal/clipboard/agent_stop_test.go",
+   "line": 436,
+   "description": "任务要求'不遗留取消监听任务'需有测试覆盖，回归文档 RS-08 声称 TestRunLeavesNoCancelWatcherAfterNormalExit 证明没有遗留监听，但该测试无法发现缺陷：closableStream 的 sync.Once 已在 releaseStream 时关闭过请求端，即便遗留 AfterFunc 在取消后执行，内层 blockingStream 的 closeRequestN 也不会增加，断言恒成立。应改为统计 AfterFunc 注册/停止（自定义 Context 实现 AfterFunc 方法）或使用不经 Once 包装即可观测的检测方式。",
+   "evidence": "verify_probe/test_probe_verify.py::test_without_stop_watching_is_detected：把 agent.go 的 `defer stopWatching()` 变异为 `_ = stopWatching` 后，go test -race -run TestRunLeavesNoCancelWatcherAfterNormalExit 输出 ok（1.621s），探测断言 'AssertionError: 0 == 0 : 去掉 stopWatching 后 RS-08 应失败'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent_stop_test.go",
+   "line": 185,
+   "description": "run 的注释'返回可取消的 ctx 对应的取消函数已保存到 fixture'语句不通，返回的 ctx 无任何调用方使用；测试中 fix、closeRequestN/closeResponseN 等缩写命名不够见名知义，stalledStream 在空闲/重连场景同样使用，命名与用途不符。",
+   "evidence": "阅读 agent_stop_test.go:56-80、185-205；所有调用均为 fix.run(t) 丢弃返回值"
+  }
+ ],
+ "created_at": "2026-12-09T03:39:44Z"
+}
