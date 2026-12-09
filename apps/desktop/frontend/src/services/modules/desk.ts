@@ -14,6 +14,7 @@ import type {
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
 	ConnectProgressRespVO,
+	ConnectRequestsRespVO,
 	DeskDevice,
 	DeskRealSnapshot,
 	DiagnosticsExportRespVO,
@@ -41,6 +42,7 @@ export const DESK_EVENTS = {
 	connectFinished: "desk:connect-finished",
 	sessionEnded: "desk:session-ended",
 	activeSession: "desk:active-session",
+	connectRequests: "desk:connect-requests",
 	clipboardState: "desk:clipboard-state",
 	clipboardSynced: "desk:clipboard-synced",
 	clipboardSkipped: "desk:clipboard-skipped",
@@ -56,7 +58,11 @@ let wailsRuntimePromise: Promise<WailsRuntime> | null = null;
  */
 function loadWailsRuntime(): Promise<WailsRuntime> {
 	if (wailsRuntimePromise === null) {
-		wailsRuntimePromise = import("@wailsio/runtime");
+		wailsRuntimePromise = import("@wailsio/runtime").catch((error: unknown) => {
+			wailsRuntimePromise = null;
+
+			throw error;
+		});
 	}
 
 	return wailsRuntimePromise;
@@ -172,6 +178,18 @@ export const wailsDeskDataSource = {
 
 	async endActiveSession(): Promise<void> {
 		await callService<void>("EndActiveSession");
+	},
+
+	async getConnectRequests(): Promise<ConnectRequestsRespVO> {
+		return await callService<ConnectRequestsRespVO>("GetConnectRequests");
+	},
+
+	async subscribeConnectRequests(handler: InstallerEventHandler<ConnectRequestsRespVO>): Promise<InstallerUnsubscribe> {
+		const runtime = await loadWailsRuntime();
+
+		return runtime.Events.On(DESK_EVENTS.connectRequests, (event) => {
+			handler(event.data as ConnectRequestsRespVO);
+		});
 	},
 
 	async exportDiagnostics(): Promise<DiagnosticsExportRespVO> {

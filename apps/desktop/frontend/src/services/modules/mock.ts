@@ -2521,19 +2521,12 @@ export const mockConnectCodeDataSource: ConnectCodeDataSource = {
 		mockCodeState.isSuspended = false;
 	},
 
+	async verifyConnectRequest() {
+		return false;
+	},
+
 	async respondConnectRequest() {},
 
-	watchConnectRequests(_onEvent, signal) {
-		return new Promise<void>((resolve) => {
-			if (signal.aborted) {
-				resolve();
-
-				return;
-			}
-
-			signal.addEventListener("abort", () => resolve(), { once: true });
-		});
-	},
 };
 
 export const mockConnectionRecordDataSource: ConnectionRecordDataSource = {

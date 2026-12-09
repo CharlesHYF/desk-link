@@ -21,6 +21,7 @@ apps/desktop/internal/deskservice/client.go     发现文件读取、客户端�
 apps/desktop/internal/deskservice/watch.go      Wails 服务生命周期、节点状态监视与退避重连
 apps/desktop/internal/deskservice/connect.go    异步连接、画质计划、会话画质监视、取消、结束会话
 apps/desktop/internal/deskservice/session_watch.go  被控会话订阅、desk:active-session 事件、Go 侧监听方
+apps/desktop/internal/deskservice/connect_request_watch.go  确认请求订阅、快照与 desk:connect-requests 事件
 apps/desktop/internal/deskservice/diagnostics.go    导出诊断包：保存对话框、合并本机服务诊断包与桌面端日志
 apps/desktop/internal/deskservice/datadir.go    GetDataDir（desklink-connect 共用）
 apps/desktop/internal/deskservice/clipboard.go  剪贴板同步开关、状态与 Agent 装配，见 clipboard.md
@@ -144,6 +145,7 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
 | `desk:connect-finished` | `ConnectFinishedEvent{deviceId, deviceName, isSuccess, stage, reason, message}` | 连接成功或失败各推送一次，成功时 stage 为 `streaming`、reason 与 message 为空；message 直接使用 `ConnectError.Message` |
 | `desk:session-ended` | `SessionEndedEvent{deviceId, errorMessage}` | Moonlight 退出或会话被结束时推送，正常结束 errorMessage 为空 |
 | `desk:active-session` | `ActiveSessionState{hasActiveSession, clientName, sessionId}` | 本机被控会话开始、结束、替换时推送，没有会话时 clientName 与 sessionId 为空；本机服务不可用按无会话处理，详见被控会话订阅一节 |
+| `desk:connect-requests` | `ConnectRequestsResponse{revision, pending, isStateChanged}` | 当前待确认请求变化或确认流中断时推送。`pending` 为 `null` 或 `{requestId, sourceHost, expiresAtMs}`，`isStateChanged` 为 true 时重读临时码及暂停状态 |
 | `desk:clipboard-state` | `ClipboardStateEvent{isEnabled, isSessionActive, isSupported}` | 同步开关或会话状态变化时推送 |
 | `desk:clipboard-synced` | `ClipboardSyncedEvent{direction, contentType, sizeBytes}` | 一次同步完成，direction 取 `incoming`、`outgoing`，contentType 取 `text`、`image` |
 | `desk:clipboard-skipped` | `ClipboardSkippedEvent{contentType, sizeBytes, message}` | 内容超过大小上限未同步，message 为 `剪贴板内容过大，未同步` |
@@ -165,6 +167,7 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | Logout | 无 | 无 | 退出账号并清除最近的登录链接 |
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
 | EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
+| GetConnectRequests | 无 | ConnectRequestsResponse | 读取桌面进程缓存的确认请求，用于窗口加载和恢复前台。没有有效请求时 `pending` 为 `null` |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
 | ConnectByCode | address: string, method: "code" 或 "password", credential: string | 无 | 用临时连接码或固定密码按 IP 异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送，设备 ID 与设备名为 IP；认证方式取值无效、地址或凭据为空时返回错误 |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
@@ -265,6 +268,16 @@ connector.Connect(deviceId, deviceName, WithQuality)
 重连退避与节点状态监视相同（起始 1 秒、翻倍、上限 10 秒，收到消息后重置），每次重连前重新读取发现文件。Go 侧监听方由 T4 的托盘与提示条使用：`AddActiveSessionListener(listener func(ActiveSessionState))`，回调在订阅 goroutine 中执行，不得长时间阻塞。该方法带函数参数，只供 Go 侧调用，界面不调用。
 
 本地客户端未实现 `ActiveSessionWatcher`（只有测试替身会出现）时记录一条错误并结束循环，不重试。
+
+## 临时码确认请求订阅
+
+DeskService 首次读取本机服务发现文件后启动独立的 `WatchConnectRequests` 订阅。服务端在登记订阅时补发仍待确认的请求，之后推送新的请求、结束事件及连接码状态变化。Go 将请求缓存为带序号的状态，并经 Wails 事件立即通知界面。旧的 WebView `fetch` 流方案已作废。Wails 3.1.0 的 Windows AssetServer 在 `Finish` 时才提交累积响应，持续打开的确认流无法及时递交。
+
+断线时清除缓存的旧请求，重读发现文件，按 1 秒到 10 秒的退避间隔重连。收到消息后重置间隔。退出时结束任务并主动关闭流的接收端，解除空闲 `Receive` 的等待。窗口提示的监听方只把工作投递到主线程，由主线程按最新状态处理。
+
+桌面加载时先尝试注册 Wails 事件。注册失败仍尝试读取当前快照，并按 500 毫秒、1 秒和 2 秒退避重试注册。恢复前台始终可以读取快照，并在尚未注册时启动一轮注册。卸载会取消注册、定时重试和前台监听。
+
+允许或拒绝提交期间阻止相同请求重复提交，成功后忽略该请求的重放。答复失败后，桌面补读 Go 快照定位该请求，并调用本机 `VerifyConnectRequest` 核验主机是否仍待答复。只有主机返回待确认且当前 Go 快照仍指向同一有效请求时才恢复弹窗。用户再次点击时重新核验，核验接口失败或超过 2 秒时继续等待前台补读。主机已处理、超时或收到请求结束事件，弹窗保持关闭。后台按请求 ID 只接受一次决定。
 
 ## 导出诊断包
 ### 功能描述

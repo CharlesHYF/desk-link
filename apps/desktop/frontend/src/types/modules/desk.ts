@@ -477,14 +477,17 @@ export interface ConnectCodeInfo {
 }
 
 /**
- * 本机确认请求事件，isResolved 为 true 表示请求已结束，界面应关闭弹窗
- * isStateChanged 为 true 表示临时码或暂停状态已变化，界面应重新读取连接码状态
+ * 当前等待本机用户确认的请求
  */
-export interface ConnectRequestEvent {
+export interface ConnectRequestRespVO {
 	requestId: string;
 	sourceHost: string;
 	expiresAtMs: number;
-	isResolved: boolean;
+}
+
+export interface ConnectRequestsRespVO {
+	revision: number;
+	pending: ConnectRequestRespVO | null;
 	isStateChanged: boolean;
 }
 
@@ -498,8 +501,8 @@ export interface ConnectCodeDataSource {
 	clearFixedPassword(): Promise<void>;
 	setConfirmRequired(isRequired: boolean): Promise<void>;
 	resumeConnectCode(): Promise<void>;
+	verifyConnectRequest(requestId: string): Promise<boolean>;
 	respondConnectRequest(requestId: string, isAllowed: boolean): Promise<void>;
-	watchConnectRequests(onEvent: (event: ConnectRequestEvent) => void, signal: AbortSignal): Promise<void>;
 }
 
 /**

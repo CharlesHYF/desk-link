@@ -429,6 +429,12 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
 | 诊断 | 内容固定，没有勾选项；说明"导出的压缩包只保存在本机，不会自动上传"；导出中显示不确定进度，成功显示返回的 `filePath` 并 `toast.success`，用户取消不提示，失败 `toast.error(错误原文)` |
 
+## 临时码连接确认
+
+主窗口先订阅 `desk:connect-requests`，再通过 `GetConnectRequests` 读取启动时已有的待确认请求。窗口获得焦点或恢复可见时补读，旧序号的事件和查询结果不会覆盖新状态。断线时清除旧确认框，重连后用后台补推恢复有效请求。连接码状态变化时刷新本机卡片。
+
+确认框显示来源和剩余时间。点击允许或拒绝只提交一次。请求过期后自动关闭，超时结果由后台服务处理。主窗口还原、焦点受限时的任务栏提示和退出保护见 `presence.md`。
+
 ## 被控提示条页面
 `/control-banner` 由被控提示窗口加载（窗口由 Go 侧创建）。Shell 识别 `layout: "banner"` 后只渲染页面内容，不渲染导航、被控横幅、更新按钮与全部对话框，不执行启动检查与确认请求订阅，仍同步本机状态。页面内容"正在被 <控制端名称> 远程控制 · 断开"，控制端名称来自 `deskStatus.activeClientName`，页面挂载时经 `startActiveSessionWatch` 订阅 `desk:active-session` 并在卸载时取消；整条使用 `--wails-draggable: drag`，断开按钮为 `no-drag`，点"断开"调用 `endActiveSession`，失败 `toast.error(错误原文)`。
 

@@ -77,6 +77,9 @@ const (
 	// LocalServiceWatchConnectRequestsProcedure is the fully-qualified name of the LocalService's
 	// WatchConnectRequests RPC.
 	LocalServiceWatchConnectRequestsProcedure = "/desklink.v1.LocalService/WatchConnectRequests"
+	// LocalServiceVerifyConnectRequestProcedure is the fully-qualified name of the LocalService's
+	// VerifyConnectRequest RPC.
+	LocalServiceVerifyConnectRequestProcedure = "/desklink.v1.LocalService/VerifyConnectRequest"
 	// LocalServiceRespondConnectRequestProcedure is the fully-qualified name of the LocalService's
 	// RespondConnectRequest RPC.
 	LocalServiceRespondConnectRequestProcedure = "/desklink.v1.LocalService/RespondConnectRequest"
@@ -127,6 +130,8 @@ type LocalServiceClient interface {
 	ResumeConnectCode(context.Context, *connect.Request[v1.ResumeConnectCodeRequest]) (*connect.Response[v1.ResumeConnectCodeResponse], error)
 	// WatchConnectRequests 先推送等待确认的请求，之后推送新请求与请求结束事件。
 	WatchConnectRequests(context.Context, *connect.Request[v1.WatchConnectRequestsRequest]) (*connect.ServerStreamForClient[v1.WatchConnectRequestsResponse], error)
+	// VerifyConnectRequest 核验指定请求是否仍等待答复。
+	VerifyConnectRequest(context.Context, *connect.Request[v1.VerifyConnectRequestRequest]) (*connect.Response[v1.VerifyConnectRequestResponse], error)
 	// RespondConnectRequest 提交本机用户对连接请求的允许或拒绝，请求不存在或已结束时返回 NotFound。
 	RespondConnectRequest(context.Context, *connect.Request[v1.RespondConnectRequestRequest]) (*connect.Response[v1.RespondConnectRequestResponse], error)
 	// ListConnectionRecords 按开始时间倒序查询连接记录，direction 与 result 为 UNSPECIFIED 表示不筛选，limit 为 0 表示全部。
@@ -236,6 +241,12 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("WatchConnectRequests")),
 			connect.WithClientOptions(opts...),
 		),
+		verifyConnectRequest: connect.NewClient[v1.VerifyConnectRequestRequest, v1.VerifyConnectRequestResponse](
+			httpClient,
+			baseURL+LocalServiceVerifyConnectRequestProcedure,
+			connect.WithSchema(localServiceMethods.ByName("VerifyConnectRequest")),
+			connect.WithClientOptions(opts...),
+		),
 		respondConnectRequest: connect.NewClient[v1.RespondConnectRequestRequest, v1.RespondConnectRequestResponse](
 			httpClient,
 			baseURL+LocalServiceRespondConnectRequestProcedure,
@@ -291,6 +302,7 @@ type localServiceClient struct {
 	setConnectConfirmRequired *connect.Client[v1.SetConnectConfirmRequiredRequest, v1.SetConnectConfirmRequiredResponse]
 	resumeConnectCode         *connect.Client[v1.ResumeConnectCodeRequest, v1.ResumeConnectCodeResponse]
 	watchConnectRequests      *connect.Client[v1.WatchConnectRequestsRequest, v1.WatchConnectRequestsResponse]
+	verifyConnectRequest      *connect.Client[v1.VerifyConnectRequestRequest, v1.VerifyConnectRequestResponse]
 	respondConnectRequest     *connect.Client[v1.RespondConnectRequestRequest, v1.RespondConnectRequestResponse]
 	listConnectionRecords     *connect.Client[v1.ListConnectionRecordsRequest, v1.ListConnectionRecordsResponse]
 	clearConnectionRecords    *connect.Client[v1.ClearConnectionRecordsRequest, v1.ClearConnectionRecordsResponse]
@@ -369,6 +381,11 @@ func (c *localServiceClient) WatchConnectRequests(ctx context.Context, req *conn
 	return c.watchConnectRequests.CallServerStream(ctx, req)
 }
 
+// VerifyConnectRequest calls desklink.v1.LocalService.VerifyConnectRequest.
+func (c *localServiceClient) VerifyConnectRequest(ctx context.Context, req *connect.Request[v1.VerifyConnectRequestRequest]) (*connect.Response[v1.VerifyConnectRequestResponse], error) {
+	return c.verifyConnectRequest.CallUnary(ctx, req)
+}
+
 // RespondConnectRequest calls desklink.v1.LocalService.RespondConnectRequest.
 func (c *localServiceClient) RespondConnectRequest(ctx context.Context, req *connect.Request[v1.RespondConnectRequestRequest]) (*connect.Response[v1.RespondConnectRequestResponse], error) {
 	return c.respondConnectRequest.CallUnary(ctx, req)
@@ -429,6 +446,8 @@ type LocalServiceHandler interface {
 	ResumeConnectCode(context.Context, *connect.Request[v1.ResumeConnectCodeRequest]) (*connect.Response[v1.ResumeConnectCodeResponse], error)
 	// WatchConnectRequests 先推送等待确认的请求，之后推送新请求与请求结束事件。
 	WatchConnectRequests(context.Context, *connect.Request[v1.WatchConnectRequestsRequest], *connect.ServerStream[v1.WatchConnectRequestsResponse]) error
+	// VerifyConnectRequest 核验指定请求是否仍等待答复。
+	VerifyConnectRequest(context.Context, *connect.Request[v1.VerifyConnectRequestRequest]) (*connect.Response[v1.VerifyConnectRequestResponse], error)
 	// RespondConnectRequest 提交本机用户对连接请求的允许或拒绝，请求不存在或已结束时返回 NotFound。
 	RespondConnectRequest(context.Context, *connect.Request[v1.RespondConnectRequestRequest]) (*connect.Response[v1.RespondConnectRequestResponse], error)
 	// ListConnectionRecords 按开始时间倒序查询连接记录，direction 与 result 为 UNSPECIFIED 表示不筛选，limit 为 0 表示全部。
@@ -534,6 +553,12 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("WatchConnectRequests")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServiceVerifyConnectRequestHandler := connect.NewUnaryHandler(
+		LocalServiceVerifyConnectRequestProcedure,
+		svc.VerifyConnectRequest,
+		connect.WithSchema(localServiceMethods.ByName("VerifyConnectRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
 	localServiceRespondConnectRequestHandler := connect.NewUnaryHandler(
 		LocalServiceRespondConnectRequestProcedure,
 		svc.RespondConnectRequest,
@@ -600,6 +625,8 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceResumeConnectCodeHandler.ServeHTTP(w, r)
 		case LocalServiceWatchConnectRequestsProcedure:
 			localServiceWatchConnectRequestsHandler.ServeHTTP(w, r)
+		case LocalServiceVerifyConnectRequestProcedure:
+			localServiceVerifyConnectRequestHandler.ServeHTTP(w, r)
 		case LocalServiceRespondConnectRequestProcedure:
 			localServiceRespondConnectRequestHandler.ServeHTTP(w, r)
 		case LocalServiceListConnectionRecordsProcedure:
@@ -675,6 +702,10 @@ func (UnimplementedLocalServiceHandler) ResumeConnectCode(context.Context, *conn
 
 func (UnimplementedLocalServiceHandler) WatchConnectRequests(context.Context, *connect.Request[v1.WatchConnectRequestsRequest], *connect.ServerStream[v1.WatchConnectRequestsResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.LocalService.WatchConnectRequests is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) VerifyConnectRequest(context.Context, *connect.Request[v1.VerifyConnectRequestRequest]) (*connect.Response[v1.VerifyConnectRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.LocalService.VerifyConnectRequest is not implemented"))
 }
 
 func (UnimplementedLocalServiceHandler) RespondConnectRequest(context.Context, *connect.Request[v1.RespondConnectRequestRequest]) (*connect.Response[v1.RespondConnectRequestResponse], error) {

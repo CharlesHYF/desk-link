@@ -63,3 +63,7 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 ## Sunshine 待配对响应解析
 
 压测：不适用。本次只修正 `packages/core/sunshine` 客户端解析 `GET /api/pin` 响应的字段名，并让提交器保留真实查询错误，没有新增或改动对外接口、写操作与批量导入导出；SubmitPairingPin 仍按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，正确性由 `test_cases/core/regression/sunshine_pending_id_field.md` 与 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md` 覆盖。
+
+## 桌面临时码连接确认
+
+`bash test_cases/stress/verify_connect_request.sh` 独立执行本机 `VerifyConnectRequest` 压测。测试进程在随机回环端口启动由现有令牌校验保护的真实 LocalService，创建一条等待确认的请求。k6 以每秒 100 轮读取待处理 ID 和未知 ID，持续 15 秒。阈值为 p95 < 50 毫秒、HTTP 失败率 < 1%、检查通过率 > 99%、丢弃轮数为零，见 `report.md`。桌面进程内转发事件、断线重连与退出取消由 `test_cases/desktop/regression/connect_request_event_delivery_test_cases.md` 覆盖。

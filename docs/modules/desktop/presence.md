@@ -40,6 +40,7 @@ apps/desktop/internal/presence/loginitem_other.go   其他系统空实现
 | 接口 | 方法 | 真实实现 |
 | --- | --- | --- |
 | ActiveSessionSource | `AddActiveSessionListener(func(deskservice.ActiveSessionState))` | `*deskservice.DeskService` |
+| ConnectRequestSource | `AddConnectRequestListener(func())`、`GetConnectRequests()` | `*deskservice.DeskService` |
 | SessionEnder | `EndActiveSession(ctx) error` | `*deskservice.DeskService` |
 | SettingsSource | `Get() settings.Settings`、`OnChange(func(settings.Settings))` | `*settings.Store` |
 | BannerWindowFactory | `GetPrimaryWorkArea() ScreenArea`、`CreateBannerWindow(BannerWindowSpec) BannerWindow` | `WailsBannerFactory` |
@@ -90,6 +91,12 @@ apps/desktop/internal/presence/loginitem_other.go   其他系统空实现
 - 开关值启动时取 `Store.Get()`，之后随 `OnChange` 更新，保存设置后的下一次关闭请求立即按新值处理。
 - macOS 的 `ApplicationShouldTerminateAfterLastWindowClosed` 为 false，隐藏或关闭窗口不退出应用。
 - 点击 Dock 图标（`ApplicationShouldHandleReopen`）与托盘"打开 DeskLink"都显示并聚焦主窗口；Wails 默认只在没有可见窗口时处理 Dock 点击，提示条可见时不会显示主窗口，所以这里单独处理。
+
+## 临时码连接确认
+
+- 确认流报告待确认请求时，`Presence` 用 `application.InvokeAsync` 安排窗口更新。主线程读取当前请求，并检查窗口退出标记与应用上下文。已解决、已过期的请求不会触发窗口显示。
+- 主窗口在前台时直接呈现确认框。处于最小化或隐藏状态时，还原并显示主窗口，再请求焦点。Windows 未授予焦点时，任务栏闪烁并显示中文标题"DeskLink - 有人请求控制这台电脑"，用户可切换到该窗口操作。请求结束后清除标题和闪烁。
+- 窗口显示使用现有主窗口与托盘处理，窗口关闭行为仍由用户设置决定。前台恢复后界面读取当前请求，处理详情见 `overview.md`。
 
 ## 登录项
 | 平台 | 位置 | 内容 |

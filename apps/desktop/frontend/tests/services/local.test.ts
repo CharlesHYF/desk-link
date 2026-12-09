@@ -1,53 +1,34 @@
 /**
  * 本机服务 ConnectRPC 客户端的单元测试，使用假的 fetch
  * 创建日期：2026-12-07
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { localConnectCodeDataSource, localConnectionRecordDataSource } from "@/services/modules/local";
 
-import type { ConnectRequestEvent } from "@/types";
-
 const BASE_PATH = "/api/local/desklink.v1.LocalService";
-
-/**
- * 构造 Connect 流式帧
- * @param flags 帧标志
- * @param payload 帧内容
- */
-function buildFrame(flags: number, payload: object): Uint8Array {
-	const body = new TextEncoder().encode(JSON.stringify(payload));
-	const frame = new Uint8Array(5 + body.length);
-
-	frame[0] = flags;
-	new DataView(frame.buffer).setUint32(1, body.length);
-	frame.set(body, 5);
-
-	return frame;
-}
-
-/**
- * 用给定的分块构造流式响应
- * @param chunks 依次推送的字节块
- */
-function buildStreamResponse(chunks: Uint8Array[]): Response {
-	const stream = new ReadableStream<Uint8Array>({
-		start(controller) {
-			for (const chunk of chunks) {
-				controller.enqueue(chunk);
-			}
-
-			controller.close();
-		},
-	});
-
-	return new Response(stream, { status: 200 });
-}
 
 describe("本机服务客户端", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.useRealTimers();
+	});
+
+	it("本机核验超时会取消读取", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+		const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+			init.signal?.addEventListener("abort", () => reject(new DOMException("核验已取消", "AbortError")), { once: true });
+		}));
+
+		vi.stubGlobal("fetch", fetchMock);
+
+		const result = expect(localConnectCodeDataSource.verifyConnectRequest("ab01")).rejects.toThrow("核验已取消");
+
+		await vi.advanceTimersByTimeAsync(2000);
+		await result;
+		expect(fetchMock.mock.calls[0][1].signal?.aborted).toBe(true);
 	});
 
 	it("读取连接码状态时 POST JSON 并转换字段", async () => {
@@ -122,43 +103,28 @@ describe("本机服务客户端", () => {
 		await expect(localConnectCodeDataSource.setFixedPassword("x")).rejects.toThrow("固定密码需 8 到 64 位");
 	});
 
+	it("通过本机代理核验指定确认请求，响应省略布尔字段时视为已结束", async () => {
+		const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+			.mockResolvedValueOnce(Response.json({ isPending: true }))
+			.mockResolvedValueOnce(Response.json({}));
+
+		vi.stubGlobal("fetch", fetchMock);
+
+		await expect(localConnectCodeDataSource.verifyConnectRequest("ab01")).resolves.toBe(true);
+		await expect(localConnectCodeDataSource.verifyConnectRequest("ab01")).resolves.toBe(false);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+
+		for (const [url, init] of fetchMock.mock.calls) {
+			expect(url).toBe(`${BASE_PATH}/VerifyConnectRequest`);
+			expect(init.method).toBe("POST");
+			expect(JSON.parse(String(init.body))).toEqual({ requestId: "ab01" });
+		}
+	});
+
 	it("响应不是 JSON 时抛出状态码描述", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => new Response("denied", { status: 401 })));
 
 		await expect(localConnectCodeDataSource.refreshConnectCode()).rejects.toThrow("本机服务返回 401");
-	});
-
-	it("订阅确认请求时解析跨块的流式帧并忽略结束帧", async () => {
-		const first = buildFrame(0, { requestId: "req-1", sourceHost: "192.168.1.8", expiresAtUnixMs: "1700000000000" });
-		const second = buildFrame(0, { requestId: "req-1", isResolved: true });
-		const third = buildFrame(0, { isStateChanged: true });
-		const endFrame = buildFrame(2, {});
-		const merged = new Uint8Array([...first, ...second, ...third, ...endFrame]);
-		const fetchMock = vi.fn(async () => buildStreamResponse([merged.slice(0, 7), merged.slice(7)]));
-
-		vi.stubGlobal("fetch", fetchMock);
-
-		const events: ConnectRequestEvent[] = [];
-
-		await localConnectCodeDataSource.watchConnectRequests((event) => events.push(event), new AbortController().signal);
-
-		expect(events).toEqual([
-			{ requestId: "req-1", sourceHost: "192.168.1.8", expiresAtMs: 1700000000000, isResolved: false, isStateChanged: false },
-			{ requestId: "req-1", sourceHost: "", expiresAtMs: 0, isResolved: true, isStateChanged: false },
-			{ requestId: "", sourceHost: "", expiresAtMs: 0, isResolved: false, isStateChanged: true },
-		]);
-
-		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-
-		expect(url).toBe(`${BASE_PATH}/WatchConnectRequests`);
-		expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/connect+json");
-		expect(init.body).toBeInstanceOf(Uint8Array);
-	});
-
-	it("订阅失败时抛出错误", async () => {
-		vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "本机服务未启动" }, { status: 503 })));
-
-		await expect(localConnectCodeDataSource.watchConnectRequests(() => undefined, new AbortController().signal)).rejects.toThrow("本机服务未启动");
 	});
 
 	it("读取连接码状态时没有局域网字段按不允许处理", async () => {

@@ -1,6 +1,6 @@
 // 把本机被控会话状态分发给提示条窗口与托盘图标，并装配关闭到托盘与登录项
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package presence 负责被控端在场反馈：正在被控提示条、托盘菜单栏、关闭到托盘与登录项。
 package presence
@@ -19,6 +19,12 @@ type ActiveSessionSource interface {
 	AddActiveSessionListener(listener func(deskservice.ActiveSessionState))
 }
 
+// ConnectRequestSource 提供当前待确认请求并通知状态变化。
+type ConnectRequestSource interface {
+	AddConnectRequestListener(listener func())
+	GetConnectRequests() deskservice.ConnectRequestsResponse
+}
+
 // SessionEnder 结束当前正在控制本机的会话，由 DeskService 实现。
 type SessionEnder interface {
 	EndActiveSession(ctx context.Context) error
@@ -33,19 +39,21 @@ type SettingsSource interface {
 // ErrOptionsIncomplete 表示创建 Presence 时缺少必需的依赖。
 var ErrOptionsIncomplete = errors.New("presence 依赖不完整")
 
-// Options 是 Presence 的依赖，除 Logger 与 LoginItem 外都必须提供。
+// Options 是 Presence 的依赖，启用 ConnectRequests 时必须提供异步窗口调度函数。
 type Options struct {
-	Sessions       ActiveSessionSource
-	Ender          SessionEnder
-	Settings       SettingsSource
-	BannerFactory  BannerWindowFactory
-	TrayView       TrayView
-	MainWindow     MainWindow
-	Quit           func()
-	LoginItem      LoginItemRegistrar
-	ExecutablePath string
-	Version        string
-	Logger         *slog.Logger
+	Sessions             ActiveSessionSource
+	ConnectRequests      ConnectRequestSource
+	Ender                SessionEnder
+	Settings             SettingsSource
+	BannerFactory        BannerWindowFactory
+	TrayView             TrayView
+	MainWindow           MainWindow
+	ScheduleWindowUpdate func(func())
+	Quit                 func()
+	LoginItem            LoginItemRegistrar
+	ExecutablePath       string
+	Version              string
+	Logger               *slog.Logger
 }
 
 // Presence 把会话状态同时分发给提示条与托盘，并持有主窗口的关闭行为。
@@ -61,6 +69,10 @@ type Presence struct {
 func NewPresence(options Options) (*Presence, error) {
 	if options.Sessions == nil || options.Ender == nil || options.Settings == nil ||
 		options.BannerFactory == nil || options.TrayView == nil || options.MainWindow == nil || options.Quit == nil {
+		return nil, ErrOptionsIncomplete
+	}
+
+	if options.ConnectRequests != nil && options.ScheduleWindowUpdate == nil {
 		return nil, ErrOptionsIncomplete
 	}
 
@@ -94,6 +106,10 @@ func (presence *Presence) Start() {
 	})
 	presence.options.Sessions.AddActiveSessionListener(presence.handleSession)
 
+	if presence.options.ConnectRequests != nil {
+		presence.options.ConnectRequests.AddConnectRequestListener(presence.scheduleConnectRequestWindow)
+	}
+
 	RegisterLoginItem(presence.options.LoginItem, presence.options.ExecutablePath, presence.options.Version, presence.logger)
 }
 
@@ -101,4 +117,12 @@ func (presence *Presence) Start() {
 func (presence *Presence) handleSession(state deskservice.ActiveSessionState) {
 	presence.banner.Apply(state)
 	presence.tray.Apply(state)
+}
+
+// scheduleConnectRequestWindow 将窗口操作交给主线程，执行时读取仍有效的请求。
+func (presence *Presence) scheduleConnectRequestWindow() {
+	presence.options.ScheduleWindowUpdate(func() {
+		state := presence.options.ConnectRequests.GetConnectRequests()
+		presence.window.ApplyConnectRequest(state.Pending)
+	})
 }

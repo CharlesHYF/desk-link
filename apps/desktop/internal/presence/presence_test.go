@@ -1,6 +1,6 @@
 // Presence 装配与会话分发的测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package presence
 
@@ -27,6 +27,19 @@ func (source *fakeSessionSource) emit(state deskservice.ActiveSessionState) {
 	for _, listener := range source.listeners {
 		listener(state)
 	}
+}
+
+type fakeConnectRequestSource struct {
+	state    deskservice.ConnectRequestsResponse
+	listener func()
+}
+
+func (source *fakeConnectRequestSource) AddConnectRequestListener(listener func()) {
+	source.listener = listener
+}
+
+func (source *fakeConnectRequestSource) GetConnectRequests() deskservice.ConnectRequestsResponse {
+	return source.state
 }
 
 // fakeSettingsSource 保存当前设置与变更监听方。
@@ -169,4 +182,62 @@ func TestTrayQuitQuitsEvenWhenCloseToTrayEnabled(t *testing.T) {
 
 	assert.Equal(t, 1, fixture.quitCount)
 	assert.False(t, fixture.window.closeHandler())
+}
+
+func TestConnectRequestSchedulesWindowAttentionAndClearsOnResolution(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	source := &fakeConnectRequestSource{}
+	windowUpdates := make(chan func(), 1)
+	presence.options.ConnectRequests = source
+	presence.options.ScheduleWindowUpdate = func(update func()) { windowUpdates <- update }
+	presence.Start()
+
+	require.True(t, fixture.window.closeHandler())
+	require.Equal(t, 1, fixture.window.hideCount)
+	source.state.Pending = &deskservice.ConnectRequestResponse{RequestID: "request-a"}
+	source.listener()
+	require.Empty(t, fixture.window.requestAttention)
+	(<-windowUpdates)()
+
+	source.listener()
+	(<-windowUpdates)()
+	require.Equal(t, []bool{true}, fixture.window.requestAttention)
+
+	source.state.Pending = nil
+	source.listener()
+	(<-windowUpdates)()
+	require.Equal(t, []bool{true, false}, fixture.window.requestAttention)
+}
+
+func TestConnectRequestQueuedWhileQuitDoesNotShowWindow(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	source := &fakeConnectRequestSource{}
+	windowUpdates := make(chan func(), 1)
+	presence.options.ConnectRequests = source
+	presence.options.ScheduleWindowUpdate = func(update func()) { windowUpdates <- update }
+	presence.Start()
+
+	source.state.Pending = &deskservice.ConnectRequestResponse{RequestID: "request-a"}
+	source.listener()
+	fixture.tray.handlers.Quit()
+	(<-windowUpdates)()
+
+	require.Equal(t, 1, fixture.quitCount)
+	require.Empty(t, fixture.window.requestAttention)
+}
+
+func TestConnectRequestResolvedBeforeQueuedUpdateDoesNotShowWindow(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	source := &fakeConnectRequestSource{}
+	windowUpdates := make(chan func(), 1)
+	presence.options.ConnectRequests = source
+	presence.options.ScheduleWindowUpdate = func(update func()) { windowUpdates <- update }
+	presence.Start()
+
+	source.state.Pending = &deskservice.ConnectRequestResponse{RequestID: "request-a"}
+	source.listener()
+	source.state.Pending = nil
+	(<-windowUpdates)()
+
+	require.Empty(t, fixture.window.requestAttention)
 }

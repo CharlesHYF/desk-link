@@ -63,7 +63,7 @@
 - 本机确认默认开启，可在设置中关闭；只对临时码生效，固定密码连接不弹确认。同一时刻只处理一个确认请求，其余请求直接返回"对方正在处理另一个连接请求，请稍后再试"。确认超时默认 30 秒，按拒绝处理，拒绝与超时不计入输错，也不刷新临时码。
 - 同一来源连续输错 5 次锁定 5 分钟，输对后清零该来源的连续次数；核验前先预占名额，已输错次数加核验中的次数达到 5 时直接按锁定处理，所以并发输错也最多核验 5 次；固定密码的 argon2id 核验同时最多 2 个，限制内存占用；全局 1 小时内累计输错 20 次，暂停全部连接码连接并自动刷新临时码，直到设备主人调用 `ResumeConnectCode`。已处于锁定或暂停时的请求不再计入输错。
 - 设置文件损坏时服务启动失败，不静默清除固定密码；保存失败时内存保持原值。
-- 本机断开会话后刷新临时码：`LocalService.EndActiveSession` 成功后调用 `RefreshCode`，界面经 `WatchConnectRequests` 收到 `is_state_changed` 后重读状态；没有会话时返回 `NotFound`，临时码不变。
+- 本机断开会话后刷新临时码：`LocalService.EndActiveSession` 成功后调用 `RefreshCode`，桌面 Go 侧从 `WatchConnectRequests` 收到 `is_state_changed` 并通知界面重读状态。没有会话时返回 `NotFound`。
 
 ## 允许局域网连接码连接
 ### 功能描述
@@ -79,7 +79,9 @@
 局域网接口监听与局域网转发共用同一规则（`hostStream.isLANForwardingEnabled` 与 `shouldForwardOnLAN`）：被控开关开启，并且（tailnet 要求登录，或 `Options.IsLANForwardingEnabled` 与用户设置都为允许）。所以关闭设置后，已登录 tailnet 的电脑不再监听局域网接口与局域网转发；未登录 tailnet 时没有其他连接途径，仍按 PRD 3.5 保持监听。重启后从 `connect-code.json` 读取设置，局域网接口按设置启动。
 
 ## 本机确认事件
-`WatchRequests(ctx)` 先推送等待中的请求，再推送新请求与结束事件（`IsResolved` 为 true）；临时码更换、全局暂停、恢复连接时推送 `IsStateChanged` 为 true 的事件（其余字段为空），界面据此重新读取 `GetConnectCodeInfo`；订阅者通道已满时丢弃事件，不阻塞校验。`RespondRequest(id, isAllowed)` 在请求不存在、已结束或已被响应过时返回 `ErrUnknownRequest`，重复响应不会阻塞。
+`WatchRequests(ctx)` 先推送等待中的请求，再推送新请求与结束事件（`IsResolved` 为 true）；临时码更换、全局暂停、恢复连接时推送 `IsStateChanged` 为 true 的事件（其余字段为空），界面据此重新读取 `GetConnectCodeInfo`；订阅者通道已满时丢弃事件，不阻塞校验。`RespondRequest(id, isAllowed)` 在请求不存在、已答复或已过期时返回 `ErrUnknownRequest`，重复响应不会阻塞。
+
+`IsRequestPending(id)` 与 `RespondRequest(id, isAllowed)` 在同一管理器锁下检查当前请求编号、答复标记和截止时间。`VerifyConnectRequest` 通过这项只读核验确认请求是否仍可答复，即使流中的结束事件还未送达，已经答复的请求也会返回 `false`。
 
 ## 控制端直连与局域网监听
 未登录 tailnet 的双方也能用连接码连接，链路如下：
@@ -108,7 +110,7 @@
 | 首页本机卡片 | 显示局域网 IP（双栈网络下优先私网 IPv4，排除 Tailscale 地址，复制的也是这个地址）、临时码、刷新按钮、局域网接口证书指纹（每 4 位一组，供控制端核对）；固定密码弹窗保存或清除，失败原因显示在密码框下；连接码被暂停时显示"恢复连接" |
 | 设置 被控 | "临时连接码连接需要本机确认"开关；固定密码已设置时可清除 |
 | 连接码页 | 输入对方 IPv4 或 IPv6 地址（格式错误提示"请输入正确的 IP 地址"）与 6 位临时码或固定密码，提交调用 `connectByCode`；失败显示被控端文案，成功进入串流页；对方证书指纹没有核对过时暂停并显示对端指纹，用户与对方首页的指纹一致后点"指纹一致，继续连接"才带着该指纹重发，不一致点"不一致，取消"；5 次输错、锁定、被拒绝与确认超时的文案都来自被控端 |
-| 窗口外壳 | 订阅 `WatchConnectRequests`，状态变化事件到达后刷新本机卡片的临时码与暂停提示；`ConnectRequestDialog` 弹出"{IP} 正在请求控制这台电脑"，允许或拒绝，显示剩余秒数；订阅失败或流断开后按 1 秒起、最长 10 秒的退避间隔自动重连，断开时清除旧弹窗并重读状态 |
+| 窗口外壳 | 经桌面 Go 侧的 `desk:connect-requests` 事件接收当前确认请求或连接码状态变化。`ConnectRequestDialog` 显示来源与剩余时间，可选择允许或拒绝。启动和恢复前台时查询当前请求。订阅断线时清除旧弹窗，Go 侧按 1 秒起、最长 10 秒的退避间隔重连，由后台补推仍待确认的请求 |
 
 ## 异常与错误码
 见"校验凭据"的返回表；本地接口错误见 docs/modules/proto/local-api.md。

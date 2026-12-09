@@ -1,6 +1,6 @@
 // 桌面界面经 Wails 绑定调用的 DeskService，转交本机 desk-link 服务的账号、设备与权限操作
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package deskservice 在桌面应用 Go 侧持有本地接口令牌，把服务数据与连接流程转交给界面。
 package deskservice
@@ -121,6 +121,11 @@ type DeskService struct {
 	attempt            *connectAttempt
 	isClipboardRunning bool
 	tasks              sync.WaitGroup
+
+	pendingConnectRequest   ConnectRequestResponse
+	connectRequestRevision  uint64
+	connectRequestListeners []func()
+	isConnectWatchStarted   bool
 }
 
 // NewDeskService 创建 DeskService，未提供的依赖使用真实实现。
