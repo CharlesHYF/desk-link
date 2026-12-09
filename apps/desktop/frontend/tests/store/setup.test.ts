@@ -1,9 +1,11 @@
 /**
  * 部署与权限界面状态的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-09
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildPermissionStatus } from "../permissions";
 
 import { deskSetupSource } from "@/services";
 import {
@@ -16,7 +18,7 @@ import {
 	setupState,
 } from "@/store";
 
-import type { DeployStatusRespVO, PermissionState, PermissionStatusRespVO } from "@/types";
+import type { DeployStatusRespVO } from "@/types";
 
 const NOT_DEPLOYED_STATUS: DeployStatusRespVO = {
 	state: "not-deployed",
@@ -31,20 +33,6 @@ const READY_STATUS: DeployStatusRespVO = {
 	serviceVersion: "1.0.0",
 	message: "后台服务运行正常",
 };
-
-/**
- * 组装测试用的权限状态
- * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
- */
-function buildPermissionStatus(screenRecording: PermissionState, accessibility: PermissionState): PermissionStatusRespVO {
-	return {
-		screenRecording,
-		accessibility,
-		isReauthRequired: false,
-		settingsEntryName: "DeskLink",
-	};
-}
 
 beforeEach(() => {
 	setupState.deployStatus = {
@@ -201,16 +189,16 @@ describe("权限相关动作", () => {
 		await refreshPermissionStatus();
 
 		expect(setupState.permissionError).toBe("检测失败");
-		expect(setupState.permissionStatus.screenRecording).toBe("missing");
+		expect(setupState.permissionStatus.screenRecording.status).toBe("unknown");
 	});
 
 	it("openPermissionSettings 以权限类型调用数据源", async () => {
 		const openSpy = vi.spyOn(deskSetupSource, "openPermissionSettings").mockResolvedValue(undefined);
 
-		await openPermissionSettings("accessibility");
+		await openPermissionSettings("input");
 
 		expect(openSpy).toHaveBeenCalledWith({
-			kind: "accessibility",
+			kind: "input",
 		});
 	});
 
@@ -235,8 +223,8 @@ describe("权限相关动作", () => {
 		expect(acknowledgeSpy).toHaveBeenCalledTimes(1);
 		expect(getSpy).toHaveBeenCalledTimes(1);
 		expect(setupState.permissionStatus.isReauthRequired).toBe(false);
-		expect(setupState.permissionStatus.screenRecording).toBe("missing");
-		expect(setupState.permissionStatus.settingsEntryName).toBe("DeskLink");
+		expect(setupState.permissionStatus.screenRecording.status).toBe("missing");
+		expect(setupState.permissionStatus.screenRecording.settingsEntryName).toBe("Sunshine");
 	});
 
 	it("acknowledgeReauth 失败时保留重新授权标记并记录错误", async () => {

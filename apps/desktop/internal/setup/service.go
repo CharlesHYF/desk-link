@@ -1,6 +1,6 @@
 // 桌面应用 macOS 部署与权限服务，向 Wails 前端暴露绑定方法
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package setup
 
@@ -24,13 +24,13 @@ const reauthStateFileName = "permission-state.json"
 
 // Service 是 Wails 绑定服务，全部外部依赖可注入，绑定名为 setup.Service.<方法>。
 type Service struct {
-	Layout             macdeploy.Layout
-	Runner             macdeploy.CommandRunner
-	PermissionProbe    PermissionProbe
-	ReauthStore        ReauthStore
-	BundlePathResolver BundlePathResolver
-	GOOS               string
-	GetVersion         func() string
+	Layout               macdeploy.Layout
+	Runner               macdeploy.CommandRunner
+	NewPermissionsClient func() (PermissionsClient, error)
+	ReauthStore          ReauthStore
+	BundlePathResolver   BundlePathResolver
+	GOOS                 string
+	GetVersion           func() string
 
 	deployLock sync.Mutex
 	reauthLock sync.Mutex
@@ -44,13 +44,13 @@ func NewService() *Service {
 	}
 
 	return &Service{
-		Layout:             layout,
-		Runner:             macdeploy.ExecRunner{},
-		PermissionProbe:    newSystemPermissionProbe(),
-		ReauthStore:        NewFileReauthStore(resolveReauthStatePath()),
-		BundlePathResolver: ExecutableBundleResolver{},
-		GOOS:               runtime.GOOS,
-		GetVersion:         version.Get,
+		Layout:               layout,
+		Runner:               macdeploy.ExecRunner{},
+		NewPermissionsClient: newSunshinePermissionsClient,
+		ReauthStore:          NewFileReauthStore(resolveReauthStatePath()),
+		BundlePathResolver:   ExecutableBundleResolver{},
+		GOOS:                 runtime.GOOS,
+		GetVersion:           version.Get,
 	}
 }
 
@@ -64,12 +64,17 @@ func (service *Service) Deploy(ctx context.Context) (DeployStatusResponse, error
 	return service.runDeploy(ctx)
 }
 
-// GetPermissionStatus 检测屏幕录制与辅助功能权限，并判定更新后是否需要重新授权。
+// GetPermissionStatus 读取 Sunshine 当前权限及是否需要重新授权。
 func (service *Service) GetPermissionStatus(ctx context.Context) (PermissionStatusResponse, error) {
 	return service.queryPermissionStatus(ctx)
 }
 
-// OpenPermissionSettings 打开系统设置中对应的权限页。
+// UpdatePermissionCheck 开始或取消本地检查，或请求重新启动 Sunshine。
+func (service *Service) UpdatePermissionCheck(ctx context.Context, request UpdatePermissionCheckRequest) error {
+	return service.updatePermissionCheck(ctx, request)
+}
+
+// OpenPermissionSettings 让实际采集进程发起原生权限请求。
 func (service *Service) OpenPermissionSettings(ctx context.Context, request OpenPermissionSettingsRequest) error {
 	return service.openSettings(ctx, request)
 }

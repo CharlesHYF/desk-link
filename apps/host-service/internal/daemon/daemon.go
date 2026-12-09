@@ -1,6 +1,6 @@
 // desk-link 后台服务的运行主流程
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 // Package daemon 负责 desk-link 后台服务的启动、运行与退出。
 package daemon
@@ -12,6 +12,7 @@ import (
 	"log/slog"
 
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
@@ -60,7 +61,11 @@ type Options struct {
 	// SunshineConfigDir 是 Sunshine 的独立配置目录，路径中需要有以 DeskLink 开头的目录名。
 	SunshineConfigDir string
 	// SunshineConfigFile 非空时覆盖 sunshine.conf 的位置，Windows 服务模式指向 sunshine.exe 目录下的 config，为空时放在 SunshineConfigDir。
-	SunshineConfigFile string
+	SunshineConfigFile  string
+	SunshineRuntimeUser *macdeploy.ConsoleUser
+	SunshineSignature   string
+	SunshineCapture     sunshineCaptureSession
+	IsInstalledMacOS    bool
 	// ConnectCodeSettingsPath 是固定密码哈希与本机确认开关文件的路径，为空时只保存在内存。
 	ConnectCodeSettingsPath string
 	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。
@@ -98,7 +103,11 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 
 	stream := newHostStream(logger, node, options)
 
-	defer stream.Stop()
+	defer func() {
+		if err := stream.Stop(); err != nil {
+			logger.Error("停止 Sunshine 失败", "error", err)
+		}
+	}()
 
 	stopAPIServers, err := startAPIServers(ctx, logger, node, options, stream)
 
@@ -109,6 +118,21 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 	defer stopAPIServers()
 
 	stream.Start(ctx)
+
+	if stream.permissionState != nil {
+		monitorCtx, cancelMonitor := context.WithCancel(ctx)
+		monitorDone := make(chan struct{})
+		go func() {
+			defer close(monitorDone)
+
+			stream.runSunshinePermissionMonitor(monitorCtx)
+		}()
+
+		defer func() {
+			cancelMonitor()
+			<-monitorDone
+		}()
+	}
 
 	events, err := node.WatchState(ctx)
 

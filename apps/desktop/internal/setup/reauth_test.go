@@ -1,6 +1,6 @@
 // 更新后重新授权判定与权限状态文件读写测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package setup
 
@@ -75,25 +75,25 @@ func TestFirstRunDoesNotPromptAndRecordsState(t *testing.T) {
 			assert.False(t, isRequired)
 			state, isFound := loadStoredState(t, service)
 			require.True(t, isFound)
-			assert.Equal(t, ReauthState{LastVersion: testAppVersion, WasAllGranted: testCase.expectedAllGranted}, state)
+			assert.Equal(t, ReauthState{SignatureIdentity: testAppVersion, WasAllGranted: testCase.expectedAllGranted}, state)
 		})
 	}
 }
 
 func TestVersionChangeWithLostPermissionRequiresReauth(t *testing.T) {
 	service, _, probe := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: "0.9.0", WasAllGranted: true})
-	probe.accessibility = PermissionMissing
+	seedState(t, service, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: true})
+	probe.input = PermissionMissing
 
 	assert.True(t, queryReauthRequired(t, service))
 	assert.True(t, queryReauthRequired(t, service))
 	state, _ := loadStoredState(t, service)
-	assert.Equal(t, ReauthState{LastVersion: "0.9.0", WasAllGranted: true}, state)
+	assert.Equal(t, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: true}, state)
 }
 
 func TestAcknowledgeReauthStopsPrompt(t *testing.T) {
 	service, _, probe := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: "0.9.0", WasAllGranted: true})
+	seedState(t, service, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: true})
 	probe.screenRecording = PermissionMissing
 	require.True(t, queryReauthRequired(t, service))
 
@@ -101,30 +101,30 @@ func TestAcknowledgeReauthStopsPrompt(t *testing.T) {
 
 	assert.False(t, queryReauthRequired(t, service))
 	state, _ := loadStoredState(t, service)
-	assert.Equal(t, ReauthState{LastVersion: testAppVersion, WasAllGranted: false}, state)
+	assert.Equal(t, ReauthState{SignatureIdentity: testAppVersion, WasAllGranted: false}, state)
 }
 
 func TestAcknowledgeReauthWhenAllGrantedKeepsBaseline(t *testing.T) {
 	service, _, _ := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: "0.9.0", WasAllGranted: true})
+	seedState(t, service, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: true})
 
 	require.NoError(t, service.AcknowledgeReauth(context.Background()))
 
 	state, _ := loadStoredState(t, service)
-	assert.Equal(t, ReauthState{LastVersion: testAppVersion, WasAllGranted: true}, state)
+	assert.Equal(t, ReauthState{SignatureIdentity: testAppVersion, WasAllGranted: true}, state)
 }
 
 func TestSameVersionMissingPermissionDoesNotPrompt(t *testing.T) {
 	service, _, probe := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: testAppVersion, WasAllGranted: true})
-	probe.accessibility = PermissionMissing
+	seedState(t, service, ReauthState{SignatureIdentity: testAppVersion, WasAllGranted: true})
+	probe.input = PermissionMissing
 
 	assert.False(t, queryReauthRequired(t, service))
 }
 
 func TestVersionChangeWithoutPreviousFullGrantDoesNotPrompt(t *testing.T) {
 	service, _, probe := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: "0.9.0", WasAllGranted: false})
+	seedState(t, service, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: false})
 	probe.screenRecording = PermissionMissing
 
 	assert.False(t, queryReauthRequired(t, service))
@@ -132,28 +132,28 @@ func TestVersionChangeWithoutPreviousFullGrantDoesNotPrompt(t *testing.T) {
 
 func TestVersionChangeWithAllGrantedUpdatesBaseline(t *testing.T) {
 	service, _, _ := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: "0.9.0", WasAllGranted: true})
+	seedState(t, service, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: true})
 
 	assert.False(t, queryReauthRequired(t, service))
 	state, _ := loadStoredState(t, service)
-	assert.Equal(t, ReauthState{LastVersion: testAppVersion, WasAllGranted: true}, state)
+	assert.Equal(t, ReauthState{SignatureIdentity: testAppVersion, WasAllGranted: true}, state)
 }
 
 func TestRegrantedPermissionClearsPrompt(t *testing.T) {
 	service, _, probe := newTestService(t)
-	seedState(t, service, ReauthState{LastVersion: "0.9.0", WasAllGranted: true})
-	probe.accessibility = PermissionMissing
+	seedState(t, service, ReauthState{SignatureIdentity: "0.9.0", WasAllGranted: true})
+	probe.input = PermissionMissing
 	require.True(t, queryReauthRequired(t, service))
 
-	probe.accessibility = PermissionGranted
+	probe.input = PermissionGranted
 
 	assert.False(t, queryReauthRequired(t, service))
-	probe.accessibility = PermissionMissing
+	probe.input = PermissionMissing
 	assert.False(t, queryReauthRequired(t, service))
 }
 
 func TestCorruptedStateFileTreatedAsFirstRun(t *testing.T) {
-	corruptedContents := []string{"{broken", "", "[]", `{"lastVersion": 3}`, "{}"}
+	corruptedContents := []string{"{broken", "", "[]", `{"signatureIdentity": 3}`, "{}"}
 
 	for _, corruptedContent := range corruptedContents {
 		t.Run(corruptedContent, func(t *testing.T) {
@@ -168,7 +168,7 @@ func TestCorruptedStateFileTreatedAsFirstRun(t *testing.T) {
 			assert.False(t, isRequired)
 			state, isFound := loadStoredState(t, service)
 			require.True(t, isFound)
-			assert.Equal(t, ReauthState{LastVersion: testAppVersion, WasAllGranted: false}, state)
+			assert.Equal(t, ReauthState{SignatureIdentity: testAppVersion, WasAllGranted: false}, state)
 		})
 	}
 }
@@ -181,19 +181,19 @@ func TestFileReauthStoreRoundTripAndFormat(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, isFoundBefore)
 
-	require.NoError(t, store.Save(ReauthState{LastVersion: "1.2.3", WasAllGranted: true}))
-	require.NoError(t, store.Save(ReauthState{LastVersion: "1.2.4", WasAllGranted: false}))
+	require.NoError(t, store.Save(ReauthState{SignatureIdentity: "1.2.3", WasAllGranted: true}))
+	require.NoError(t, store.Save(ReauthState{SignatureIdentity: "1.2.4", WasAllGranted: false}))
 
 	state, isFound, err := store.Load()
 	require.NoError(t, err)
 	require.True(t, isFound)
-	assert.Equal(t, ReauthState{LastVersion: "1.2.4", WasAllGranted: false}, state)
+	assert.Equal(t, ReauthState{SignatureIdentity: "1.2.4", WasAllGranted: false}, state)
 
 	content, err := os.ReadFile(statePath)
 	require.NoError(t, err)
 	var fields map[string]any
 	require.NoError(t, json.Unmarshal(content, &fields))
-	assert.Equal(t, map[string]any{"lastVersion": "1.2.4", "wasAllGranted": false}, fields)
+	assert.Equal(t, map[string]any{"signatureIdentity": "1.2.4", "wasAllGranted": false}, fields)
 
 	entries, err := os.ReadDir(filepath.Dir(statePath))
 	require.NoError(t, err)
@@ -215,7 +215,7 @@ func TestFileReauthStoreSaveReturnsFailureWhenDirectoryBlocked(t *testing.T) {
 	require.NoError(t, os.WriteFile(blockerPath, []byte("x"), 0o644))
 	store := NewFileReauthStore(filepath.Join(blockerPath, "permission-state.json"))
 
-	err := store.Save(ReauthState{LastVersion: "1.0.0"})
+	err := store.Save(ReauthState{SignatureIdentity: "1.0.0"})
 
 	require.Error(t, err)
 }

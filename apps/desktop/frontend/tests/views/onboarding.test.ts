@@ -1,9 +1,11 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
+
+import { buildPermissionStatus } from "../permissions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -31,7 +33,7 @@ import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
 import type { Router } from "vue-router";
-import type { DeployState, PermissionState, PermissionStatusRespVO } from "@/types";
+import type { DeployState } from "@/types";
 
 vi.mock("@/store", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/store")>();
@@ -55,21 +57,6 @@ const ALLOW_SWITCH_SELECTOR = "[data-testid=\"onboard-allow\"]";
 const GUIDE_SELECTOR = "[data-testid=\"permission-guide\"]";
 
 let lastRouter: Router | null = null;
-
-/**
- * 组装测试用的权限状态
- * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
- * @param isReauthRequired 是否需要重新授权
- */
-function buildPermissionStatus(screenRecording: PermissionState, accessibility: PermissionState, isReauthRequired = false): PermissionStatusRespVO {
-	return {
-		screenRecording,
-		accessibility,
-		isReauthRequired,
-		settingsEntryName: "DeskLink",
-	};
-}
 
 /**
  * 设置当前部署状态
@@ -445,8 +432,8 @@ describe("系统权限步骤", () => {
 		const wrapper = await mountAtPermissionStep();
 
 		expect(wrapper.find('[data-testid="status-screen"]').text()).toBe("未授权");
-		expect(wrapper.find('[data-testid="status-accessibility"]').text()).toBe("未授权");
-		expect(wrapper.find('[data-testid="entry-hint-screen"]').text()).toContain("DeskLink");
+		expect(wrapper.find('[data-testid="status-input"]').text()).toBe("未授权");
+		expect(wrapper.find('[data-testid="entry-hint-screen"]').text()).toContain("Sunshine");
 
 		wrapper.unmount();
 	});
@@ -456,13 +443,13 @@ describe("系统权限步骤", () => {
 		const wrapper = await mountAtPermissionStep();
 
 		await clickAction(wrapper, "grant-screen");
-		await clickAction(wrapper, "grant-accessibility");
+		await clickAction(wrapper, "grant-input");
 
 		expect(openSpy).toHaveBeenNthCalledWith(1, {
 			kind: "screen-recording",
 		});
 		expect(openSpy).toHaveBeenNthCalledWith(2, {
-			kind: "accessibility",
+			kind: "input",
 		});
 
 		wrapper.unmount();
@@ -570,7 +557,7 @@ describe("系统权限步骤", () => {
 		const wrapper = await mountAtPermissionStep();
 
 		expect(wrapper.find('[data-action="grant-screen"]').attributes("disabled")).toBeDefined();
-		expect(wrapper.find('[data-action="grant-accessibility"]').attributes("disabled")).toBeUndefined();
+		expect(wrapper.find('[data-action="grant-input"]').attributes("disabled")).toBeUndefined();
 
 		wrapper.unmount();
 	});
@@ -696,7 +683,7 @@ describe("Shell 启动检查", () => {
 		wrapper.unmount();
 	});
 
-	it("isReauthRequired 为 true 时显示重新授权弹窗并写明移除旧条目", async () => {
+	it("isReauthRequired 为 true 时显示 Sunshine 分项重新授权提示", async () => {
 		setDeployState("ready", "后台服务运行正常");
 		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("missing", "missing", true));
 
@@ -704,8 +691,9 @@ describe("Shell 启动检查", () => {
 
 		expect(setupState.isReauthOpen).toBe(true);
 		expect(document.body.textContent).toContain("更新后需要重新授权");
-		expect(document.body.textContent).toContain("移除");
-		expect(document.body.textContent).toContain("旧条目不移除时勾选无效");
+		expect(document.body.textContent).toContain("新的签名身份");
+		expect(document.body.textContent).toContain("键鼠控制");
+		expect(document.body.querySelector('[data-action="grant-input"]')).not.toBeNull();
 
 		wrapper.unmount();
 	});
@@ -718,7 +706,7 @@ describe("Shell 启动检查", () => {
 		const acknowledgeSpy = vi.spyOn(deskSetupSource, "acknowledgeReauth").mockResolvedValue(undefined);
 		const { wrapper } = await mountShell("/devices");
 
-		document.body.querySelector('[data-action="reauth-go"]')?.dispatchEvent(new Event("click"));
+		document.body.querySelector('[data-action="grant-screen"]')?.dispatchEvent(new Event("click"));
 		await flushPromises();
 
 		expect(openSpy).toHaveBeenCalledWith({
@@ -776,7 +764,7 @@ describe("系统权限步骤的真实检测", () => {
 
 		const wrapper = await mountAtPermissionStep();
 
-		await clickAction(wrapper, "grant-accessibility");
+		await clickAction(wrapper, "grant-input");
 
 		expect(setupState.permissionError).toBe("无法打开");
 		expect(wrapper.find('[data-testid="permission-error"]').text()).toContain("无法打开");

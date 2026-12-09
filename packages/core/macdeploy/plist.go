@@ -1,6 +1,6 @@
-// 生成 desk-link 与 Sunshine 两个 LaunchDaemon 的 plist 内容
+// 生成 desk-link 系统服务与 Sunshine 用户会话服务的 plist
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package macdeploy
 
@@ -38,19 +38,29 @@ func BuildCorePlist(layout Layout) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-// BuildSunshinePlist 组装 Sunshine 服务的 plist，内含路径一律是系统根下的路径。
+// BuildSunshinePlist 组装仅在 Aqua 用户会话运行的 Sunshine plist。
 func BuildSunshinePlist(layout Layout) ([]byte, error) {
-	logFile := filepath.Join(layout.SystemPath(layout.LogDir()), "sunshine.log")
+	runtimeDir := layout.SystemPath(layout.SunshineRuntimeDir())
 	arguments := []string{layout.SystemPath(layout.SunshineBinary()), layout.SystemPath(layout.SunshineConfigFile())}
 
 	var buffer bytes.Buffer
 	buffer.WriteString(plistHeader)
 
-	err := writeDaemonEntries(&buffer, SunshineLabel, arguments, layout.SystemPath(layout.SunshineConfigDir()), logFile, false)
+	err := writeDaemonEntries(&buffer, SunshineLabel, arguments, filepath.Dir(arguments[0]), "/dev/null", false)
 	if err != nil {
 		return nil, fmt.Errorf("生成 Sunshine 服务 plist 失败: %w", err)
 	}
 
+	if err := writeStringEntry(&buffer, "LimitLoadToSessionType", "Aqua"); err != nil {
+		return nil, err
+	}
+
+	buffer.WriteString("\t<key>EnvironmentVariables</key>\n\t<dict>\n")
+	if err := writeStringEntry(&buffer, "HOME", filepath.Join(runtimeDir, "home")); err != nil {
+		return nil, err
+	}
+
+	buffer.WriteString("\t</dict>\n")
 	buffer.WriteString(plistFooter)
 
 	return buffer.Bytes(), nil

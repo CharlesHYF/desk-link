@@ -1,6 +1,6 @@
 // 组装 tailnet 接口的路由并在监听器上提供服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package remoteapi
 
@@ -31,17 +31,18 @@ var ErrInvalidDependencies = errors.New("tailnet 接口依赖无效")
 
 // Dependencies 是 tailnet 接口的依赖，Credentials、Pairing、Certificate、Operator、Files、Clipboard 为可选项，为 nil 时对应能力返回未实现或留空。
 type Dependencies struct {
-	Verifier    AccountVerifier
-	Sessions    *session.Manager
-	HostInfo    HostInfoSource
-	Settings    RemoteControlSettings
-	Credentials CredentialVerifier
-	Pairing     PairingSubmitter
-	Certificate CertificateSource
-	Operator    SessionOperator
-	Files       FileReceiver
-	Clipboard   ClipboardRelay
-	Logger      *slog.Logger
+	Verifier         AccountVerifier
+	Sessions         *session.Manager
+	HostInfo         HostInfoSource
+	Settings         RemoteControlSettings
+	Credentials      CredentialVerifier
+	Pairing          PairingSubmitter
+	Certificate      CertificateSource
+	Operator         SessionOperator
+	Files            FileReceiver
+	Clipboard        ClipboardRelay
+	Logger           *slog.Logger
+	CanAcceptSession func(context.Context) bool
 
 	// StreamCheckInterval 是流式调用检查租约到期的间隔，为 0 时取默认值，测试用它缩短等待。
 	StreamCheckInterval time.Duration
@@ -70,13 +71,14 @@ func NewHandler(deps Dependencies) (http.Handler, error) {
 
 	mux.Handle(desklinkv1connect.NewHostInfoServiceHandler(&hostInfoService{source: deps.HostInfo}, option))
 	mux.Handle(desklinkv1connect.NewSessionServiceHandler(&sessionService{
-		sessions:    deps.Sessions,
-		settings:    deps.Settings,
-		credentials: deps.Credentials,
-		pairing:     deps.Pairing,
-		certificate: deps.Certificate,
-		logger:      logger,
-		operator:    deps.Operator,
+		sessions:         deps.Sessions,
+		settings:         deps.Settings,
+		credentials:      deps.Credentials,
+		pairing:          deps.Pairing,
+		certificate:      deps.Certificate,
+		logger:           logger,
+		operator:         deps.Operator,
+		canAcceptSession: deps.CanAcceptSession,
 	}, option))
 	mux.Handle(newClipboardHandler(deps.Clipboard, logger, option))
 	mux.Handle(newFileHandler(deps.Files, option))

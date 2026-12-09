@@ -65,3 +65,9 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 ## Sunshine 待配对响应解析
 
 压测：不适用。本次只修正 `packages/core/sunshine` 客户端解析 `GET /api/pin` 响应的字段名，并让提交器保留真实查询错误，没有新增或改动对外接口、写操作与批量导入导出；SubmitPairingPin 仍按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，正确性由 `test_cases/core/regression/sunshine_pending_id_field.md` 与 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md` 覆盖。
+
+## macOS Sunshine 权限接口
+
+运行 `bash test_cases/stress/sunshine_permissions.sh`。测试以独立回环服务运行真实本机 API 和令牌校验，分为已认证权限查询、开始检查/申请/取消以及无令牌拒绝三个场景。不发起实际系统授权。k6 阈值定义在 `sunshine_permissions.js`，结果见 `report.md`。
+
+macOS 用户会话日志导出使用 `DESKLINK_STRESS_SUNSHINE_RUNTIME_LOG=1 bash test_cases/stress/run.sh remote_api` 验证。诊断包读取两个约 1 MiB 的合成日志，其中一个来自 Sunshine 用户会话的固定文件。场景复用原导出频率和阈值。默认回环端口已被占用时，可以用 `DESKLINK_STRESS_REMOTE_PORT` 指定其他空闲端口。

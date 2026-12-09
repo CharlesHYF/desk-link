@@ -1,6 +1,6 @@
 // 启动、停止并检查 DeskLink 自有 Sunshine 的健康状态，支持子进程与系统服务两种模式
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 )
 
@@ -58,6 +59,7 @@ type Options struct {
 	IsPortSetFree func(ports.PortSet) bool
 	// ServiceControl 为 nil 时以子进程运行 Sunshine，非 nil 时启停系统服务。
 	ServiceControl ServiceControl
+	RuntimeUser    *macdeploy.ConsoleUser
 }
 
 // Manager 管理一个 Sunshine 子进程。
@@ -128,6 +130,14 @@ func NewManager(options Options) (*Manager, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	if options.RuntimeUser != nil {
+		if !options.RuntimeUser.IsValid() || options.ServiceControl == nil {
+			return nil, macdeploy.ErrNoConsoleUser
+		}
+
+		layout = layout.withUserRuntime()
 	}
 
 	if options.StartTimeout <= 0 {
@@ -313,11 +323,22 @@ func (manager *Manager) Stop(ctx context.Context) error {
 	}
 
 	stopping := manager.current
-	manager.current = nil
 
 	if stopping.isService {
-		return manager.stopService(ctx)
+		if manager.options.RuntimeUser == nil {
+			manager.current = nil
+		}
+
+		if err := manager.stopService(ctx); err != nil {
+			return err
+		}
+
+		manager.current = nil
+
+		return nil
 	}
+
+	manager.current = nil
 
 	if stopping.isExited() {
 		return nil
@@ -436,6 +457,12 @@ func (manager *Manager) writeCredentials(ctx context.Context, instance Instance)
 	command.Dir = manager.getWorkDir()
 	command.Env = manager.buildEnvironment()
 
+	if manager.options.RuntimeUser != nil {
+		if err := configureRuntimeCredentials(command, *manager.options.RuntimeUser); err != nil {
+			return err
+		}
+	}
+
 	output, err := command.CombinedOutput()
 	message := maskPassword(strings.TrimSpace(string(output)), instance.Password)
 
@@ -452,7 +479,23 @@ func (manager *Manager) writeCredentials(ctx context.Context, instance Instance)
 
 // verifyCredentialsFile 核验 credentials_file 已生成且非空，output 是已脱敏的命令输出。
 func (manager *Manager) verifyCredentialsFile(output string) error {
-	info, err := os.Stat(manager.layout.StateFile())
+	var info os.FileInfo
+	var err error
+
+	if manager.options.RuntimeUser == nil {
+		info, err = os.Stat(manager.layout.StateFile())
+	} else {
+		file, openErr := macdeploy.OpenSunshineRuntimeState(manager.layout.ConfigDir(), *manager.options.RuntimeUser)
+		if openErr != nil {
+			err = openErr
+		} else {
+			defer func() {
+				_ = file.Close()
+			}()
+
+			info, err = file.Stat()
+		}
+	}
 
 	if err != nil {
 		return fmt.Errorf("%w: 凭据文件未生成: %s", ErrCredentialsFailed, output)

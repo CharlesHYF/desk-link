@@ -1,6 +1,6 @@
 // 被控端待取消配对记录，持久化连接码与固定密码会话新增的配对编号
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -141,7 +141,7 @@ func (store *revocablePairingStore) Add(newUUIDs ...string) error {
 	return store.saveLocked()
 }
 
-// Remove 删除已取消的配对编号并立即保存，编号不在记录里时不做任何事。
+// Remove 删除已取消的配对编号，保存失败时保留记录供后续重试。
 func (store *revocablePairingStore) Remove(removedUUID string) error {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
@@ -163,9 +163,16 @@ func (store *revocablePairingStore) Remove(removedUUID string) error {
 		return nil
 	}
 
+	previousUUIDs := store.uuids
 	store.uuids = remainingUUIDs
 
-	return store.saveLocked()
+	if err := store.saveLocked(); err != nil {
+		store.uuids = previousUUIDs
+
+		return err
+	}
+
+	return nil
 }
 
 // saveLocked 先写同目录临时文件再改名，保证记录文件要么是旧内容要么是新内容，调用方必须持有 mutex。

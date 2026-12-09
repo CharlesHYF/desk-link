@@ -1,5 +1,5 @@
 # macOS 部署与权限服务（setup）
-> 模块职责：桌面应用首次启动与更新后，检查并部署 macOS 后台服务，检测屏幕录制与辅助功能权限，判定更新后是否需要重新授权
+> 模块职责：检查并部署 macOS 后台服务，呈现 Sunshine 的屏幕录制与键鼠控制权限，判定是否需要重新授权
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/desktop（`apps/desktop/internal/setup`）
 > 关联表：无
@@ -12,7 +12,7 @@
 | 前端部署页     | ------------> | setup.Service  |
 | 前端权限引导页 |               +----------------+
 +----------------+                |    |    |
-                                  |    |    +--> CGPreflightScreenCaptureAccess / AXIsProcessTrusted
+                                  |    |    +--> LocalService / Sunshine 权限检查
                                   |    |
                                   |    +--> osascript(管理员授权) / open(系统设置)
                                   |
@@ -21,7 +21,7 @@
                                   +--> 用户配置目录 DeskLink/permission-state.json
 ```
 
-- 全部系统调用经接口注入：`macdeploy.CommandRunner`（osascript、open、launchctl）、`PermissionProbe`、`ReauthStore`、`BundlePathResolver`，单元测试不执行真实 osascript 与 open，也不读写真实用户目录。
+- 部署命令、权限客户端、重新授权状态存储和应用路径解析均可注入。单元测试使用隔离路径与假服务。
 - 本模块没有网络接口与持久化业务数据，是桌面进程内的本机调用，不适用三层架构。
 
 部署调用链：
@@ -50,6 +50,7 @@
 | `setup.Service.GetDeployStatus` | `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.GetDeployStatus` |
 | `setup.Service.Deploy` | `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.Deploy` |
 | `setup.Service.GetPermissionStatus` | `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.GetPermissionStatus` |
+| `setup.Service.UpdatePermissionCheck` | `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.UpdatePermissionCheck` |
 | `setup.Service.OpenPermissionSettings` | `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.OpenPermissionSettings` |
 | `setup.Service.AcknowledgeReauth` | `github.com/CharlesHYF/desk-link/apps/desktop/internal/setup.Service.AcknowledgeReauth` |
 
@@ -57,9 +58,9 @@
 | 名称 | 值或含义 |
 | --- | --- |
 | 部署状态 | `not-deployed`、`outdated`、`stopped`、`ready`、`unsupported`、`bundle-not-installed` |
-| 权限状态 | `granted`、`missing`、`not-required` |
-| 权限类型 | `screen-recording`、`accessibility` |
-| `SettingsEntryName` | `DeskLink`，系统设置权限列表中需要勾选的条目名称 |
+| 权限状态 | `granted`、`missing`、`not-determined`、`not-required`、`unknown` |
+| 权限类型 | `screen-recording`、`input` |
+| 系统设置条目 | Sunshine；权限结果只对应实际运行的 Sunshine 身份 |
 | `ErrDeployCanceled` | 文案"已取消管理员授权"，用户取消了授权框 |
 | `ErrDeployInProgress` | 上一次部署还没结束 |
 | `ErrBundleNotFound` | 当前进程不在 `.app` 内运行 |
@@ -82,16 +83,18 @@ JSON 字段为小驼峰。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| screenRecording | string | 屏幕录制权限状态 |
-| accessibility | string | 辅助功能权限状态 |
+| screenRecording | object | 录屏项，含 `status`、`isRequired`、`isVerifiable`、`isRequestable`、`settingsEntryName` |
+| input | object | 键鼠投递项，字段同录屏项 |
+| checkStatus | string | 当前检查状态，用于区分组件缺失、无用户会话、未开始、过期、旧版本与查询失败 |
+| isHostReady | bool | 必需权限和当前执行进程均已通过检查，可继续启用被控 |
+| isRestartRequired | bool | 需要重新启动 Sunshine，再核对实际权限结果 |
 | isReauthRequired | bool | 更新后权限失效，需要弹出重新授权引导 |
-| settingsEntryName | string | 固定 `DeskLink` |
 
 `OpenPermissionSettingsRequest`
 
 | 字段 | 类型 | 校验规则 |
 | --- | --- | --- |
-| kind | string | 必填，只能是 `screen-recording` 或 `accessibility` |
+| kind | string | 必填，只能是 `screen-recording` 或 `input` |
 
 ## 查询部署状态
 ### 功能描述
@@ -166,80 +169,33 @@ JSON 字段为小驼峰。
 | `ErrBundleNotFound` | 不在 `.app` 内运行 | 开发时请把构建产物放进 `.app` 再部署 |
 | `ErrSunshineBundleMissing` | 非开发版本的应用包缺少 `Contents/Resources/Sunshine.app` | 提示重新安装完整的 DeskLink，不弹授权框 |
 
-## 检测权限
-### 功能描述
-`GetPermissionStatus` 在引导页打开、应用回到前台和每次启动时调用，返回两项权限状态与是否需要重新授权。
+## 检测 Sunshine 权限
 
-### 接口信息
-| 项 | 值 |
+被控端的录屏和键鼠事件投递均由登录用户会话中的 Sunshine 完成。桌面端经已有本地令牌访问 desk-link 服务，读取同一 Sunshine 实例的权限检查。历史上通过 DeskLink 进程检查自身录屏与辅助功能的做法作废。界面分别提示系统设置中的 Sunshine 项目：
+
+| 页面检查项 | Sunshine 字段 | 系统设置位置 |
+| --- | --- | --- |
+| 屏幕录制 | `screen_recording` | 隐私与安全性 > 屏幕与系统音频录制 |
+| 键鼠控制 | `input` | 隐私与安全性 > 辅助功能 |
+
+`GetPermissionStatus` 只读取真实结果，返回每项的 `status`、`isRequired`、`isVerifiable`、`isRequestable`、`settingsEntryName`，以及实例可用状态和被控就绪状态。非 macOS 继续返回两项均无须检查。受支持的 macOS 上，按以下规则显示和判断：
+
+| 条件 | 界面状态 |
 | --- | --- |
-| 绑定名 | `setup.Service.GetPermissionStatus` |
-| 签名 | `GetPermissionStatus(ctx context.Context) (PermissionStatusResponse, error)` |
-| 入参 | 无 |
+| `required=false`，字段完整且结果来自当前实例 | 无需授权 |
+| `required=true`、`verifiable=true`，且当前采集进程结果为 `granted` | 已授权 |
+| 需要验证且状态为 `denied` / `not_determined` | 未授权 / 尚未申请；`denied` 仅表示当前无访问权 |
+| 相关字段缺失、重复、不可验证、值未识别或版本尚无接口（HTTP 404） | 未确认，提示缺少检查结果或更新 Sunshine |
+| 没有可用 GUI 会话、被控关闭且未启动检查、服务不可达、认证失败 | 分别显示等待登录、待开始检查或暂不可用 |
+| 录屏已授予，但刚得到授权的进程尚未重新初始化屏幕采集 | 需要重启 Sunshine 并重新检查 |
 
-### 业务流程
-- 屏幕录制：`CGPreflightScreenCaptureAccess()`，只检测，不弹系统授权框；辅助功能：`AXIsProcessTrusted()`，同样不弹框。cgo 实现在 `permission_darwin.go`，链接 CoreGraphics 与 ApplicationServices。
-- 非 macOS（`permission_other.go`）两项都返回 `not-required`；两项都是 `not-required` 时不读写状态文件，`isReauthRequired` 为 false。
-- 重新授权判定见下一节。
-
-### 异常与错误码
-| 情况 | 返回 |
-| --- | --- |
-| 状态文件读写失败（非"不存在"） | 返回包装后的错误 |
-
-## 打开系统设置
-### 功能描述
-点"去授权"时跳转到系统设置对应页面，界面同时显示 `settingsEntryName` 提示要勾选的条目。
-
-### 接口信息
-| 项 | 值 |
-| --- | --- |
-| 绑定名 | `setup.Service.OpenPermissionSettings` |
-| 签名 | `OpenPermissionSettings(ctx context.Context, request OpenPermissionSettingsRequest) error` |
-
-### 入参要求
-| 参数名 | 类型 | 必填 | 校验规则 |
-| --- | --- | --- | --- |
-| request.kind | string | 是 | `screen-recording` 或 `accessibility`，区分大小写 |
-
-### 业务流程
-执行 `open <深链>`：`screen-recording` 对应 `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`，`accessibility` 对应 `...?Privacy_Accessibility`。
-
-### 异常与错误码
-| 错误 | 触发条件 |
-| --- | --- |
-| `ErrPermissionKindInvalid` | kind 不在两个取值内，不执行命令 |
-| `ErrPermissionSettingsUnsupported` | 非 macOS |
-| 包装错误 | `open` 执行失败 |
+启动检查与点击单项"去授权"均经认证本地接口。启动检查在已允许被控时使用当前进程。被控关闭时，由用户操作发起最多三分钟的临时检查，期间保持被控开关关闭及外部转发关闭。Sunshine 自身启动可能发起必要权限提示。单项动作只有在当前结果明确需要验证且可以申请时才执行，成功响应表示动作已发起。打开引导、回到前台以及执行授权后重新查询，全部必要权限及重启检查都通过后才能完成待开启的被控操作。无法确认权限时仍允许使用控制端功能。 被控开关以最新显式操作为准。关闭使已经等待的开启查询和旧引导失效。已经提交的保存按顺序完成，避免旧请求在较新的关闭请求后重新打开被控。
 
 ## 更新后重新授权判定
-### 功能描述
-使用本地 ad-hoc 签名时，应用的代码要求随构建内容变化，更新后原有授权可能失效（prd 3.2）。服务在每用户状态文件里记录上次的版本与授权情况，据此判断"更新后丢失"。
 
-### 状态文件
-路径 `os.UserConfigDir()/DeskLink/permission-state.json`（macOS 为 `~/Library/Application Support/DeskLink/permission-state.json`），内容：
+用户状态文件 `~/Library/Application Support/DeskLink/permission-state.json` 记录上次验证成功的 Sunshine 签名身份与必需权限情况。原先记录 DeskLink 自身授权状态的文件不作为 Sunshine 基线。查询临时不可用或结果不完整时保留已知基线。当前 Sunshine 签名身份改变且必需项从已授权变为明确未授权时进入重新授权引导。若尚未取得有效签名身份或实际授权结果，保持未确认。确认引导只更新提示基线，不会改动系统权限。
 
-```json
-{"lastVersion": "1.0.0", "wasAllGranted": true}
-```
-
-文件不存在、不是合法 JSON 或 `lastVersion` 为空都视为没有文件。写入先写 `.part` 再重命名。该目录在 macdeploy 的每用户数据路径内，删除应用后的清理会一并删除。
-
-### 判定规则
-`GetPermissionStatus` 每次调用按下表处理，"当前全部满足"指没有任何一项为 `missing`。
-
-| 条件 | isReauthRequired | 状态文件 |
-| --- | --- | --- |
-| 没有文件 | false | 写入 `{当前版本, 当前是否全部满足}` |
-| 当前全部满足 | false | 写入 `{当前版本, true}`（内容已相同则不写） |
-| 当前有 missing，`lastVersion` 与当前版本相同 | false | 不变 |
-| 当前有 missing，版本不同，`wasAllGranted` 为 false | false | 不变 |
-| 当前有 missing，版本不同，`wasAllGranted` 为 true | true | 不变，因此后续调用持续为 true |
-
-`AcknowledgeReauth` 重新检测两项权限，写入 `{当前版本, 当前是否全部满足}` 作为新基线：用户知晓后不再重复提示；若此时仍缺权限，`wasAllGranted` 记为 false，之后的更新不再把"早已缺失"当作更新导致的失效。两项恢复授权后下一次 `GetPermissionStatus` 自动写回 `true` 并停止提示。
-
-### 异常与错误码
-状态文件读取失败（权限、目录等）与写入失败返回包装错误，不静默忽略。
+本地 ad-hoc 签名的代码要求可能随 Sunshine 构建变化，重建后可能需要重新授权。采集和投递仍以最终运行的 Sunshine 进程为准。
 
 ## 开发调试
 - `DESKLINK_HELPER_BINARY`：覆盖 helper 来源，只影响部署时复制的 desk-link 服务程序。
@@ -247,4 +203,4 @@ JSON 字段为小驼峰。
 - 部署必须在 `.app` 内运行；`make run-desktop` 在 macOS 上构建并 `open bin/DeskLink.app`，可以完成部署；直接运行裸二进制（如 `bin/desklink` 或其他系统）时只能查询状态。
 
 ## 已知限制
-- 权限检测的是 DeskLink 桌面应用进程自己的授权。实际抓屏与注入输入的 Sunshine 以 LaunchDaemon 运行，系统把权限归到哪个进程，需要在真实机器上实测确认（见 notes.md 待实测）。
+- 最终 macOS 验收须核对系统设置实际显示的条目、授权前后的首帧与键鼠输入，并覆盖 Sunshine 禁用托盘的原生请求路径。

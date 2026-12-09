@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -65,7 +65,7 @@ type LANConnectSource interface {
 
 // RemoteControlSource 提供被控开关的当前值与变化通知，由 hostinfo.Provider 实现。
 type RemoteControlSource interface {
-	IsRemoteControlAllowed() bool
+	GetRemoteControlState() (bool, uint64)
 	WatchChanges(ctx context.Context) <-chan struct{}
 }
 
@@ -117,9 +117,10 @@ func (instance *managerInstance) GetCertFile() string {
 
 // hostStream 管理被控端串流的全部资源，没有配置 Sunshine 二进制时所有方法都不做任何事。
 type hostStream struct {
-	logger  *slog.Logger
-	node    ServiceNode
-	options Options
+	logger          *slog.Logger
+	node            ServiceNode
+	options         Options
+	permissionState *sunshinePermissionState
 
 	// reconcileMutex 串行执行转发的启停判定，避免并发事件重复启动同一组转发。
 	reconcileMutex sync.Mutex
@@ -148,6 +149,10 @@ func newHostStream(logger *slog.Logger, node TailnetNode, options Options) *host
 	stream := &hostStream{
 		logger:  logger,
 		options: options,
+	}
+
+	if options.SunshineCapture != nil {
+		stream.permissionState = &sunshinePermissionState{}
 	}
 
 	serviceNode, isServiceNode := node.(ServiceNode)
@@ -212,6 +217,27 @@ func (stream *hostStream) Start(ctx context.Context) {
 		return
 	}
 
+	if stream.permissionState != nil {
+		stream.reconcileMutex.Lock()
+		stream.permissionState.context = ctx
+		stream.mutex.Lock()
+		stream.suspended = instance
+		stream.mutex.Unlock()
+
+		stopCtx, cancel := context.WithTimeout(ctx, sunshineStopTimeout)
+
+		if err := stream.options.SunshineServiceControl.Stop(stopCtx); err != nil {
+			stream.permissionState.isStopPending = true
+			stream.logger.Warn("上次 Sunshine 进程尚未完成清理", "error", err)
+		}
+
+		cancel()
+		stream.reconcileMutex.Unlock()
+		stream.reconcileForwarding(ctx)
+
+		return
+	}
+
 	if !stream.isRemoteControlAllowed() {
 		stream.mutex.Lock()
 		stream.suspended = instance
@@ -236,10 +262,16 @@ func (stream *hostStream) startInstance(ctx context.Context, instance SunshineIn
 	if err != nil {
 		stream.logger.Error("启动 Sunshine 失败，被控端串流不可用", "error", err)
 
+		if stream.permissionState != nil {
+			stream.permissionState.isStopPending = true
+		}
+
 		return false
 	}
 
-	stream.revokeLeftoverPairings(instance)
+	if stream.permissionState == nil && stream.isRemoteControlAllowed() {
+		stream.revokeLeftoverPairings(ctx, instance)
+	}
 
 	stream.mutex.Lock()
 	stream.instance = instance
@@ -344,10 +376,9 @@ func (stream *hostStream) WatchRemoteControl(ctx context.Context) {
 	}
 }
 
-// HandleRemoteControlChanged 在被控开关变化后落实开关：关闭时先结束当前会话，再停止转发、局域网接口与 Sunshine，开启时启动 Sunshine 并恢复转发。
-// 先结束会话是因为结束处理函数要经运行中的 Sunshine 关闭串流并取消连接码配对。
+// HandleRemoteControlChanged 复核被控开关与运行条件，显示器和编码能力变化也会触发。
 func (stream *hostStream) HandleRemoteControlChanged(ctx context.Context) {
-	if !stream.isRemoteControlAllowed() {
+	if stream.permissionState == nil && !stream.isRemoteControlAllowed() {
 		stream.endActiveSessionForDisabled()
 	}
 
@@ -391,15 +422,21 @@ func (stream *hostStream) endActiveSessionForDisabled() {
 
 // isRemoteControlAllowed 返回被控开关是否开启，未绑定开关来源时返回 true。
 func (stream *hostStream) isRemoteControlAllowed() bool {
+	isAllowed, _ := stream.getRemoteControlState()
+
+	return isAllowed
+}
+
+func (stream *hostStream) getRemoteControlState() (bool, uint64) {
 	stream.mutex.Lock()
 	source := stream.remoteControl
 	stream.mutex.Unlock()
 
 	if source == nil {
-		return true
+		return true, 0
 	}
 
-	return source.IsRemoteControlAllowed()
+	return source.GetRemoteControlState()
 }
 
 // reconcileForwarding 按被控开关与 tailnet 登录状态启停局域网接口、局域网转发与 tailnet 转发。
@@ -407,6 +444,12 @@ func (stream *hostStream) isRemoteControlAllowed() bool {
 func (stream *hostStream) reconcileForwarding(ctx context.Context) {
 	stream.reconcileMutex.Lock()
 	defer stream.reconcileMutex.Unlock()
+
+	if stream.permissionState != nil {
+		stream.reconcileMacSunshine(ctx)
+
+		return
+	}
 
 	stream.reconcileLANAPILocked(ctx)
 	stream.reconcileSunshineForwardingLocked(ctx)
@@ -430,7 +473,7 @@ func (stream *hostStream) reconcileLANAPILocked(ctx context.Context) {
 		return
 	}
 
-	if !stream.isRemoteControlAllowed() {
+	if !stream.isRemoteControlAllowed() || (stream.permissionState != nil && !stream.permissionState.wasHostReady) {
 		server.Stop()
 
 		return
@@ -462,6 +505,10 @@ func (stream *hostStream) reconcileSunshineForwardingLocked(ctx context.Context)
 
 	stream.resumeSunshine(ctx)
 
+	stream.startSunshineForwarding(ctx)
+}
+
+func (stream *hostStream) startSunshineForwarding(ctx context.Context) {
 	stream.mutex.Lock()
 	isRunning := stream.isRunning
 	actualSet := stream.actualSet
@@ -660,6 +707,7 @@ func (stream *hostStream) createInstance() (SunshineInstance, error) {
 		ConfigDir:      stream.options.SunshineConfigDir,
 		ConfigFile:     stream.options.SunshineConfigFile,
 		ServiceControl: stream.options.SunshineServiceControl,
+		RuntimeUser:    stream.options.SunshineRuntimeUser,
 	}
 
 	if stream.options.NewSunshine != nil {
@@ -824,35 +872,36 @@ func (stream *hostStream) unpairSessionClient(client SunshineAPI, endedSession s
 	}
 }
 
-// revokeLeftoverPairings 用指定 Sunshine 实例取消待取消记录里的全部配对，启动时与退出前各调用一次。
-// 取消失败的编号保留在记录里，下次再试，Sunshine 里已不存在的编号直接删除记录。
-func (stream *hostStream) revokeLeftoverPairings(instance SunshineInstance) {
-	if stream.revocations == nil || len(stream.revocations.List()) == 0 {
-		return
+// revokeLeftoverPairings 取消已登记的临时配对，全部记录移除时返回 true。
+func (stream *hostStream) revokeLeftoverPairings(ctx context.Context, instance SunshineInstance) bool {
+	if stream.revocations == nil {
+		return true
+	}
+
+	pending := stream.revocations.List()
+	if len(pending) == 0 {
+		return true
 	}
 
 	client, err := instance.NewClient()
-
 	if err != nil {
 		stream.logger.Warn("Sunshine 不可用，无法取消残留的连接码配对", "error", err)
 
-		return
+		return false
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), revokePairingsTimeout)
+	ctx, cancel := context.WithTimeout(ctx, revokePairingsTimeout)
 	defer cancel()
 
 	pairedClients, listErr := client.ListClients(ctx)
-
 	if listErr != nil {
 		stream.logger.Warn("查询已配对客户端失败，直接按记录取消残留的连接码配对", "error", listErr)
 	}
 
 	pairedUUIDs := buildPairedUUIDSet(pairedClients)
 
-	for _, storedUUID := range stream.revocations.List() {
+	for _, storedUUID := range pending {
 		_, isPaired := pairedUUIDs[storedUUID]
-
 		if listErr == nil && !isPaired {
 			stream.removeRevocation(storedUUID)
 
@@ -868,6 +917,8 @@ func (stream *hostStream) revokeLeftoverPairings(instance SunshineInstance) {
 		stream.logger.Info("已取消残留的连接码配对")
 		stream.removeRevocation(storedUUID)
 	}
+
+	return len(stream.revocations.List()) == 0
 }
 
 // removeRevocation 删除一条待取消配对记录，失败只记录日志。
@@ -923,21 +974,46 @@ func (stream *hostStream) GetCertificateFingerprint() (string, error) {
 	}
 }
 
-// Stop 先取消残留的连接码配对，再停止端口转发与 Sunshine，失败只记录日志。
-func (stream *hostStream) Stop() {
-	stream.reconcileMutex.Lock()
+// Stop 在固定预算内关闭接入并核验 Sunshine 退出。
+func (stream *hostStream) Stop() error {
+	ctx, cancel := context.WithTimeout(context.Background(), sunshineStopTimeout)
+	defer cancel()
+
+	return stream.StopWithContext(ctx)
+}
+
+// StopWithContext 让退出协调传入包含锁等待的停止预算。
+func (stream *hostStream) StopWithContext(ctx context.Context) error {
+	lockWait := time.NewTicker(50 * time.Millisecond)
+	defer lockWait.Stop()
+
+	for !stream.reconcileMutex.TryLock() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-lockWait.C:
+		}
+	}
+
 	defer stream.reconcileMutex.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if stream.permissionState != nil {
+		stream.permissionState.isStopping = true
+
+		return stream.stopPermissionInstance(ctx)
+	}
 
 	stream.mutex.Lock()
 	instance := stream.instance
 	isRunning := stream.isRunning
-	stream.instance = nil
-	stream.isRunning = false
-	stream.suspended = nil
 	stream.mutex.Unlock()
 
 	if isRunning && instance != nil {
-		stream.revokeLeftoverPairings(instance)
+		stream.revokeLeftoverPairings(ctx, instance)
 	}
 
 	stream.stopForwarding()
@@ -945,13 +1021,18 @@ func (stream *hostStream) Stop() {
 	stream.stopLANAPI()
 
 	if !isRunning || instance == nil {
-		return
+		return nil
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), sunshineStopTimeout)
-	defer cancel()
 
 	if err := instance.Stop(ctx); err != nil {
-		stream.logger.Error("停止 Sunshine 失败", "error", err)
+		return err
 	}
+
+	stream.mutex.Lock()
+	stream.instance = nil
+	stream.isRunning = false
+	stream.suspended = nil
+	stream.mutex.Unlock()
+
+	return nil
 }

@@ -574,6 +574,7 @@ import {
 	permissionGuideState,
 	prototypeState,
 	refreshPermissionStatus,
+	updatePermissionCheck,
 	reopenLoginPage,
 	requestRemoteControlAllowed,
 	runDeploy,
@@ -713,8 +714,12 @@ watch(() => deskStatus.nodeState, (state) => {
 	}
 });
 
-watch(stepKey, (key) => {
+watch(stepKey, (key, previousKey) => {
 	stopPermissionPolling();
+
+	if (previousKey === "permission" && key !== "permission") {
+		void updatePermissionCheck("cancel");
+	}
 
 	if (key === "permission") {
 		startPermissionPolling();
@@ -732,6 +737,10 @@ onBeforeUnmount(() => {
 	window.removeEventListener("focus", handleWindowFocus);
 	document.removeEventListener("visibilitychange", handleVisibilityChange);
 	stopPermissionPolling();
+
+	if (stepKey.value === "permission") {
+		void updatePermissionCheck("cancel");
+	}
 });
 
 /**

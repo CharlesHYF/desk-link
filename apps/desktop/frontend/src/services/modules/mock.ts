@@ -59,6 +59,8 @@ import type {
 	NodeStateRespVO,
 	PeerLinkRespVO,
 	PermissionStatusRespVO,
+	PermissionState,
+	PermissionItemRespVO,
 	QualityDataSource,
 	QualityOptionsReqVO,
 	QualityOptionsRespVO,
@@ -473,7 +475,7 @@ const MOCK_UNINSTALL_TASKS: InstallTask[] = [
 
 const MOCK_APP_VERSION = "0.0.0-dev";
 
-const MOCK_SETTINGS_ENTRY_NAME = "DeskLink";
+const MOCK_SETTINGS_ENTRY_NAME = "Sunshine";
 
 const MOCK_CANCELED_TEXT = "已取消管理员授权";
 
@@ -603,7 +605,11 @@ const MOCK_UNINSTALL_LOG_PATH = "C:\\Users\\Lin\\AppData\\Local\\Temp\\DeskLink\
 
 export interface MockSetupOptions {
 	deployState: DeployStatusRespVO["state"];
-	permissions: Pick<PermissionStatusRespVO, "screenRecording" | "accessibility" | "isReauthRequired">;
+	permissions: {
+		screenRecording: PermissionState;
+		input: PermissionState;
+		isReauthRequired: boolean;
+	};
 	isDeployCanceled: boolean;
 }
 
@@ -614,7 +620,7 @@ export interface MockSetupOptions {
 export function createMockDeskSetupSource(options: MockSetupOptions): DeskSetupSource {
 	let deployState = options.deployState;
 	let screenRecording = options.permissions.screenRecording;
-	let accessibility = options.permissions.accessibility;
+	let input = options.permissions.input;
 	let isReauthRequired = options.permissions.isReauthRequired;
 
 	/**
@@ -633,10 +639,25 @@ export function createMockDeskSetupSource(options: MockSetupOptions): DeskSetupS
 	 * 组装当前权限状态响应
 	 */
 	function buildPermissionStatus(): PermissionStatusRespVO {
+		const isHostReady = (screenRecording === "granted" || screenRecording === "not-required")
+			&& (input === "granted" || input === "not-required");
+
 		return {
-			screenRecording,
-			accessibility,
+			screenRecording: buildPermissionItem(screenRecording),
+			input: buildPermissionItem(input),
+			checkStatus: isHostReady ? "ready" : "checking",
+			isHostReady,
+			isRestartRequired: false,
 			isReauthRequired,
+		};
+	}
+
+	function buildPermissionItem(status: PermissionState): PermissionItemRespVO {
+		return {
+			status,
+			isRequired: status !== "not-required",
+			isVerifiable: status !== "unknown",
+			isRequestable: status === "missing" || status === "not-determined",
 			settingsEntryName: MOCK_SETTINGS_ENTRY_NAME,
 		};
 	}
@@ -662,13 +683,17 @@ export function createMockDeskSetupSource(options: MockSetupOptions): DeskSetupS
 			return buildPermissionStatus();
 		},
 
+		async updatePermissionCheck() {
+			return;
+		},
+
 		async openPermissionSettings(request) {
 			if (request.kind === "screen-recording" && screenRecording === "missing") {
 				screenRecording = "granted";
 			}
 
-			if (request.kind === "accessibility" && accessibility === "missing") {
-				accessibility = "granted";
+			if (request.kind === "input" && input === "missing") {
+				input = "granted";
 			}
 		},
 
@@ -766,7 +791,7 @@ export const mockDeskSetupSource: DeskSetupSource = createMockDeskSetupSource({
 	deployState: "unsupported",
 	permissions: {
 		screenRecording: "not-required",
-		accessibility: "not-required",
+		input: "not-required",
 		isReauthRequired: false,
 	},
 	isDeployCanceled: false,

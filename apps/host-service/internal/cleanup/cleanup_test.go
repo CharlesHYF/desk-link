@@ -2,7 +2,7 @@
 
 // 校验清理执行器的步骤顺序、保留范围、失败继续与残留模式
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package cleanup
 
@@ -23,7 +23,8 @@ import (
 
 const (
 	pkillCommand           = `pkill -f DeskLink\.app/Contents/`
-	bootoutSunshineCommand = "launchctl bootout system/com.desklink.sunshine"
+	bootoutSunshineCommand = "/bin/launchctl bootout system/com.desklink.sunshine"
+	querySunshineCommand   = "/bin/launchctl print system/com.desklink.sunshine"
 	bootoutPrivacyCommand  = "launchctl bootout system/com.desklink.privacy"
 	pfctlCommand           = "pfctl -a com.desklink -F all"
 	tccScreenCommand       = "tccutil reset ScreenCapture com.desklink.app"
@@ -101,7 +102,7 @@ func newDeployment(t *testing.T) *deployment {
 	writeTestFile(t, layout.CorePlist())
 	writeTestFile(t, layout.SunshinePlist())
 	writeTestFile(t, layout.HelperBinary())
-	writeTestFile(t, layout.InstallRecordFile())
+	require.NoError(t, macdeploy.WriteInstallRecord(layout, macdeploy.InstallRecord{Version: "1.0.0"}))
 	writeTestFile(t, layout.SunshineConfigFile())
 	writeTestFile(t, filepath.Join(layout.LogDir(), "core.log"))
 	writeTestFile(t, state.privacyPlist)
@@ -141,9 +142,30 @@ func newDeployment(t *testing.T) *deployment {
 	return state
 }
 
+func newLegacyDeployment(t *testing.T) *deployment {
+	t.Helper()
+
+	state := newDeployment(t)
+	writeTestFile(t, state.layout.SunshineBinary())
+
+	return state
+}
+
 // options 返回使用假 Runner 与临时根目录的清理选项。
 func (state *deployment) options(runner *fakeRunner) Options {
+	setLegacySunshineAbsent(runner)
+
 	return Options{Layout: state.layout, Runner: runner, UsersRoot: state.usersRoot}
+}
+
+func setLegacySunshineAbsent(runner *fakeRunner) {
+	if runner.errorsByCommand == nil {
+		runner.errorsByCommand = make(map[string]error)
+	}
+
+	if _, isConfigured := runner.errorsByCommand[querySunshineCommand]; !isConfigured {
+		runner.errorsByCommand[querySunshineCommand] = &macdeploy.ExitError{Name: "launchctl", ExitCode: 113}
+	}
 }
 
 // assertPathsRemoved 断言所有路径都已不存在。
@@ -166,7 +188,7 @@ func assertPathsKept(t *testing.T, paths []string) {
 }
 
 func TestRunExecutesCommandsInPRDOrder(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{}
 
 	report := Run(context.Background(), state.options(runner))
@@ -175,6 +197,7 @@ func TestRunExecutesCommandsInPRDOrder(t *testing.T) {
 	assert.Equal(t, []string{
 		pkillCommand,
 		bootoutSunshineCommand,
+		querySunshineCommand,
 		bootoutPrivacyCommand,
 		pfctlCommand,
 		tccScreenCommand,
@@ -184,7 +207,7 @@ func TestRunExecutesCommandsInPRDOrder(t *testing.T) {
 }
 
 func TestRunInterleavesFileRemovalWithCommandsInPRDOrder(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	layout := state.layout
 	runner := &fakeRunner{}
 	runner.beforeRun = func(command string) {
@@ -194,6 +217,9 @@ func TestRunInterleavesFileRemovalWithCommandsInPRDOrder(t *testing.T) {
 			assert.DirExists(t, layout.DataDir())
 		case bootoutSunshineCommand:
 			assert.FileExists(t, layout.SunshinePlist(), "先卸载服务再删 plist")
+			assert.DirExists(t, layout.DataDir())
+		case querySunshineCommand:
+			assert.FileExists(t, layout.SunshinePlist(), "核验卸载结果前保留 plist")
 			assert.DirExists(t, layout.DataDir())
 		case bootoutPrivacyCommand:
 			assert.NoFileExists(t, layout.SunshinePlist())
@@ -218,11 +244,11 @@ func TestRunInterleavesFileRemovalWithCommandsInPRDOrder(t *testing.T) {
 	report := Run(context.Background(), state.options(runner))
 
 	assert.Empty(t, report.FailedSteps)
-	assert.Len(t, runner.commands, 7)
+	assert.Len(t, runner.commands, 8)
 }
 
 func TestRunRemovesAllDeskLinkPathsAndKeepsUnrelatedFiles(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	layout := state.layout
 
 	report := Run(context.Background(), state.options(&fakeRunner{}))
@@ -247,6 +273,7 @@ func TestRunWithNothingDeployedSucceedsWithoutPfctl(t *testing.T) {
 	layout, err := macdeploy.NewLayout(root)
 	require.NoError(t, err)
 	runner := &fakeRunner{}
+	setLegacySunshineAbsent(runner)
 
 	report := Run(context.Background(), Options{Layout: layout, Runner: runner})
 
@@ -255,8 +282,8 @@ func TestRunWithNothingDeployedSucceedsWithoutPfctl(t *testing.T) {
 	assert.True(t, runner.hasCommand(bootoutCoreCommand))
 }
 
-func TestRunContinuesAfterCommandFailureAndSkipsSelfRemoval(t *testing.T) {
-	state := newDeployment(t)
+func TestRunPreservesFilesWhenSunshineCannotStop(t *testing.T) {
+	state := newLegacyDeployment(t)
 	sunshineErr := &macdeploy.ExitError{Name: "launchctl", ExitCode: 1, Stderr: "Operation not permitted"}
 	runner := &fakeRunner{errorsByCommand: map[string]error{bootoutSunshineCommand: sunshineErr}}
 
@@ -266,14 +293,29 @@ func TestRunContinuesAfterCommandFailureAndSkipsSelfRemoval(t *testing.T) {
 	assert.Equal(t, stepRemoveSunshine, report.FailedSteps[0].Step)
 	require.ErrorIs(t, report.FailedSteps[0].Err, sunshineErr)
 
-	assert.True(t, runner.hasCommand(bootoutPrivacyCommand))
-	assert.True(t, runner.hasCommand(pfctlCommand))
-	assert.True(t, runner.hasCommand(tccScreenCommand))
+	assert.False(t, runner.hasCommand(bootoutPrivacyCommand))
+	assert.False(t, runner.hasCommand(pfctlCommand))
+	assert.False(t, runner.hasCommand(tccScreenCommand))
 	assert.False(t, runner.hasCommand(bootoutCoreCommand), "前序步骤失败时不移除自身")
 	assert.FileExists(t, state.layout.CorePlist())
 	assert.FileExists(t, state.layout.HelperBinary())
-	assert.NoDirExists(t, state.layout.DataDir())
-	assertPathsRemoved(t, state.userPaths)
+	assert.DirExists(t, state.layout.DataDir())
+	assert.FileExists(t, state.layout.SunshinePlist())
+}
+
+func TestRunPreservesFilesWhenSunshineInstallRecordIsInvalid(t *testing.T) {
+	state := newLegacyDeployment(t)
+	require.NoError(t, os.WriteFile(state.layout.InstallRecordFile(), []byte("{broken"), 0o644))
+	runner := &fakeRunner{}
+
+	report := Run(t.Context(), state.options(runner))
+
+	require.Len(t, report.FailedSteps, 1)
+	assert.Equal(t, stepRemoveSunshine, report.FailedSteps[0].Step)
+	assert.False(t, runner.hasCommand(bootoutCoreCommand))
+	assert.FileExists(t, state.layout.InstallRecordFile())
+	assert.FileExists(t, state.layout.SunshinePlist())
+	assert.FileExists(t, state.layout.HelperBinary())
 }
 
 func TestRunContinuesAfterFileRemovalFailureAndSkipsSelfRemoval(t *testing.T) {
@@ -281,7 +323,7 @@ func TestRunContinuesAfterFileRemovalFailureAndSkipsSelfRemoval(t *testing.T) {
 		t.Skip("root 不受目录权限限制，无法构造删除失败")
 	}
 
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	lockedDir := filepath.Join(state.layout.DataDir(), "locked")
 	writeTestFile(t, filepath.Join(lockedDir, "pinned.txt"))
 	require.NoError(t, os.Chmod(lockedDir, 0o500))
@@ -301,7 +343,7 @@ func TestRunContinuesAfterFileRemovalFailureAndSkipsSelfRemoval(t *testing.T) {
 }
 
 func TestRunTreatsNoMatchAndNotLoadedAsSuccess(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		pkillCommand:           &macdeploy.ExitError{Name: "pkill", ExitCode: 1},
 		bootoutSunshineCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 113, Stderr: "Could not find service"},
@@ -315,7 +357,7 @@ func TestRunTreatsNoMatchAndNotLoadedAsSuccess(t *testing.T) {
 }
 
 func TestRunTreatsExitCodeFiveWithEmptyStderrAsNotLoadedAndRemovesSelf(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 5},
 	}}
@@ -329,7 +371,7 @@ func TestRunTreatsExitCodeFiveWithEmptyStderrAsNotLoadedAndRemovesSelf(t *testin
 }
 
 func TestRunRecordsPkillFailureOtherThanNoMatch(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		pkillCommand: &macdeploy.ExitError{Name: "pkill", ExitCode: 2, Stderr: "invalid"},
 	}}
@@ -342,7 +384,7 @@ func TestRunRecordsPkillFailureOtherThanNoMatch(t *testing.T) {
 }
 
 func TestRunIgnoresTccutilFailureInReport(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		tccScreenCommand:    &macdeploy.ExitError{Name: "tccutil", ExitCode: 1, Stderr: "failed"},
 		tccAccessibilityCmd: errors.New("tccutil 不可用"),
@@ -357,7 +399,7 @@ func TestRunIgnoresTccutilFailureInReport(t *testing.T) {
 }
 
 func TestRunRecordsPfctlFailureButStillRemovesAnchorFile(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		pfctlCommand: &macdeploy.ExitError{Name: "pfctl", ExitCode: 1, Stderr: "pf not enabled"},
 	}}
@@ -370,8 +412,8 @@ func TestRunRecordsPfctlFailureButStillRemovesAnchorFile(t *testing.T) {
 	assert.False(t, runner.hasCommand(bootoutCoreCommand))
 }
 
-func TestRunResidueModeSkipsPkillAndSelfRemoval(t *testing.T) {
-	state := newDeployment(t)
+func TestRunResidueModePreservesRunningApplicationAndPermissionSettings(t *testing.T) {
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{}
 	options := state.options(runner)
 	options.IsResidueMode = true
@@ -381,10 +423,9 @@ func TestRunResidueModeSkipsPkillAndSelfRemoval(t *testing.T) {
 	assert.Empty(t, report.FailedSteps)
 	assert.Equal(t, []string{
 		bootoutSunshineCommand,
+		querySunshineCommand,
 		bootoutPrivacyCommand,
 		pfctlCommand,
-		tccScreenCommand,
-		tccAccessibilityCmd,
 	}, runner.commands)
 	assert.FileExists(t, state.layout.CorePlist())
 	assert.FileExists(t, state.layout.HelperBinary())
@@ -393,7 +434,7 @@ func TestRunResidueModeSkipsPkillAndSelfRemoval(t *testing.T) {
 }
 
 func TestRunWritesFailureToLoggerBeforeLogDirRemoved(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		pkillCommand: &macdeploy.ExitError{Name: "pkill", ExitCode: 2, Stderr: "invalid"},
 	}}
@@ -412,7 +453,7 @@ func TestRunWritesFailureToLoggerBeforeLogDirRemoved(t *testing.T) {
 }
 
 func TestRunWritesFailureToSystemLogAfterLogDirRemoved(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 1, Stderr: "boom"},
 	}}
@@ -437,7 +478,7 @@ func TestRunWritesFailureToSystemLogAfterLogDirRemoved(t *testing.T) {
 }
 
 func TestRunFallsBackToLoggerWhenSystemLogCommandFails(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	runner := &fakeRunner{errorsByCommand: map[string]error{
 		bootoutPrivacyCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 1, Stderr: "boom"},
 	}}
@@ -453,4 +494,62 @@ func TestRunFallsBackToLoggerWhenSystemLogCommandFails(t *testing.T) {
 	Run(context.Background(), options)
 
 	assert.Contains(t, logBuffer.String(), stepRemovePrivacy)
+}
+
+func TestRunPreservesLegacySunshineWhenBundleWasRemoved(t *testing.T) {
+	state := newDeployment(t)
+	require.NoDirExists(t, state.layout.SunshineAppBundle())
+	runner := &fakeRunner{}
+
+	report := Run(t.Context(), state.options(runner))
+
+	require.Len(t, report.FailedSteps, 1)
+	assert.Equal(t, stepRemoveSunshine, report.FailedSteps[0].Step)
+	assert.FileExists(t, state.layout.SunshinePlist())
+	assert.FileExists(t, state.layout.InstallRecordFile())
+	assert.FileExists(t, state.layout.HelperBinary())
+}
+
+func TestRunRequiresProofAfterLegacySunshineBootoutIOError(t *testing.T) {
+	state := newLegacyDeployment(t)
+	bootoutError := &macdeploy.ExitError{Name: "launchctl", ExitCode: 5, Stderr: "Input/output error"}
+	runner := &fakeRunner{errorsByCommand: map[string]error{
+		bootoutSunshineCommand: bootoutError,
+		querySunshineCommand:   &macdeploy.ExitError{Name: "launchctl", ExitCode: 5, Stderr: "Input/output error"},
+	}}
+
+	report := Run(t.Context(), state.options(runner))
+
+	assert.True(t, runner.hasCommand(querySunshineCommand))
+	require.Len(t, report.FailedSteps, 1)
+	require.ErrorIs(t, report.FailedSteps[0].Err, bootoutError)
+	assert.FileExists(t, state.layout.SunshinePlist())
+	assert.FileExists(t, state.layout.InstallRecordFile())
+	assert.FileExists(t, state.layout.HelperBinary())
+}
+
+func TestRunAcceptsConfirmedLegacyAbsenceAfterBootoutIOError(t *testing.T) {
+	state := newLegacyDeployment(t)
+	runner := &fakeRunner{errorsByCommand: map[string]error{
+		bootoutSunshineCommand: &macdeploy.ExitError{Name: "launchctl", ExitCode: 5, Stderr: "Input/output error"},
+		querySunshineCommand:   &macdeploy.ExitError{Name: "launchctl", ExitCode: 113, Stderr: "Could not find service"},
+	}}
+
+	report := Run(t.Context(), state.options(runner))
+
+	require.Empty(t, report.FailedSteps)
+	assert.True(t, runner.hasCommand(querySunshineCommand))
+	assert.NoFileExists(t, state.layout.SunshinePlist())
+}
+
+func TestRunRetainsLegacySunshineWhenJobRemainsLoaded(t *testing.T) {
+	state := newLegacyDeployment(t)
+	runner := &fakeRunner{errorsByCommand: map[string]error{querySunshineCommand: nil}}
+
+	report := Run(t.Context(), state.options(runner))
+
+	require.Len(t, report.FailedSteps, 1)
+	require.ErrorContains(t, report.FailedSteps[0].Err, "仍能查到旧 Sunshine 系统服务")
+	assert.FileExists(t, state.layout.SunshinePlist())
+	assert.FileExists(t, state.layout.InstallRecordFile())
 }

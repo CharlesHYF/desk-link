@@ -1,6 +1,6 @@
 // 保存每用户权限状态并判定更新后是否需要重新授权
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package setup
 
@@ -19,10 +19,10 @@ const reauthDirPermission = 0o755
 // reauthFilePermission 是权限状态文件的权限位。
 const reauthFilePermission = 0o644
 
-// ReauthState 是上次检测时记录的版本与授权情况。
+// ReauthState 是上次检测到的 Sunshine 签名身份与授权情况。
 type ReauthState struct {
-	LastVersion   string `json:"lastVersion"`
-	WasAllGranted bool   `json:"wasAllGranted"`
+	SignatureIdentity string `json:"signatureIdentity"`
+	WasAllGranted     bool   `json:"wasAllGranted"`
 }
 
 // ReauthStore 读写权限状态，Load 在无记录或记录损坏时返回 isFound 为 false。
@@ -41,7 +41,7 @@ func NewFileReauthStore(path string) *FileReauthStore {
 	return &FileReauthStore{path: path}
 }
 
-// Load 读取权限状态，文件不存在、损坏或缺少版本号都视为无记录。
+// Load 读取 Sunshine 权限状态，旧版 DeskLink 自身状态不作为授权基线。
 func (store *FileReauthStore) Load() (ReauthState, bool, error) {
 	content, err := os.ReadFile(store.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -53,7 +53,7 @@ func (store *FileReauthStore) Load() (ReauthState, bool, error) {
 	}
 
 	var state ReauthState
-	if json.Unmarshal(content, &state) != nil || state.LastVersion == "" {
+	if json.Unmarshal(content, &state) != nil || state.SignatureIdentity == "" {
 		return ReauthState{}, false, nil
 	}
 
@@ -87,16 +87,15 @@ func (store *FileReauthStore) Save(state ReauthState) error {
 }
 
 // judgeReauth 判定是否需要重新授权，并在需要时更新状态文件基线。
-func (service *Service) judgeReauth(screenRecording string, accessibility string) (bool, error) {
-	if screenRecording == PermissionNotRequired && accessibility == PermissionNotRequired {
+func (service *Service) judgeReauth(identity string, response PermissionStatusResponse) (bool, error) {
+	if !hasKnownPermissions(identity, response) {
 		return false, nil
 	}
 
 	service.reauthLock.Lock()
 	defer service.reauthLock.Unlock()
 
-	currentVersion := service.GetVersion()
-	isAllGranted := checkAllPermissionsSatisfied(screenRecording, accessibility)
+	isAllGranted := permissionIsSatisfied(response.ScreenRecording) && permissionIsSatisfied(response.Input)
 
 	state, isFound, err := service.ReauthStore.Load()
 	if err != nil {
@@ -104,32 +103,45 @@ func (service *Service) judgeReauth(screenRecording string, accessibility string
 	}
 
 	if !isFound {
-		return false, service.ReauthStore.Save(ReauthState{LastVersion: currentVersion, WasAllGranted: isAllGranted})
+		return false, service.ReauthStore.Save(ReauthState{SignatureIdentity: identity, WasAllGranted: isAllGranted})
 	}
 
 	if isAllGranted {
-		if state.LastVersion == currentVersion && state.WasAllGranted {
+		if state.SignatureIdentity == identity && state.WasAllGranted {
 			return false, nil
 		}
 
-		return false, service.ReauthStore.Save(ReauthState{LastVersion: currentVersion, WasAllGranted: true})
+		return false, service.ReauthStore.Save(ReauthState{SignatureIdentity: identity, WasAllGranted: true})
 	}
 
-	return state.LastVersion != currentVersion && state.WasAllGranted, nil
+	return state.SignatureIdentity != identity && state.WasAllGranted, nil
 }
 
-// recordReauthAcknowledged 把当前版本与当前授权情况记为新的基线。
-func (service *Service) recordReauthAcknowledged(_ context.Context) error {
-	screenRecording := service.PermissionProbe.CheckScreenRecording()
-	accessibility := service.PermissionProbe.CheckAccessibility()
+// recordReauthAcknowledged 仅使用已确认的 Sunshine 状态更新当前授权基线。
+func (service *Service) recordReauthAcknowledged(ctx context.Context) error {
+	if service.GOOS != "darwin" {
+		return nil
+	}
+
+	state := service.getSunshinePermissions(ctx)
+	identity := state.GetSignatureIdentity()
+	response := buildPermissionResponse(state)
+
+	if !hasKnownPermissions(identity, response) {
+		return nil
+	}
 
 	service.reauthLock.Lock()
 	defer service.reauthLock.Unlock()
 
-	state := ReauthState{
-		LastVersion:   service.GetVersion(),
-		WasAllGranted: checkAllPermissionsSatisfied(screenRecording, accessibility),
-	}
+	return service.ReauthStore.Save(ReauthState{
+		SignatureIdentity: identity,
+		WasAllGranted:     permissionIsSatisfied(response.ScreenRecording) && permissionIsSatisfied(response.Input),
+	})
+}
 
-	return service.ReauthStore.Save(state)
+func hasKnownPermissions(identity string, response PermissionStatusResponse) bool {
+	return identity != "" &&
+		response.ScreenRecording.Status != PermissionUnknown &&
+		response.Input.Status != PermissionUnknown
 }

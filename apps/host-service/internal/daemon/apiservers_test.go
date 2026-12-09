@@ -31,6 +31,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
@@ -1022,4 +1023,70 @@ func TestNewDiagnosticsCollectorFillsSunshineVersion(t *testing.T) {
 	}
 
 	t.Fatal("压缩包缺少 manifest.json")
+}
+
+func TestExportDiagnosticsUsesFixedSunshineRuntimeLog(t *testing.T) {
+	if runtime.GOOS != "darwin" || os.Geteuid() < 500 {
+		t.Skip("需要 macOS 普通用户来模拟已登记的 Sunshine 运行目录")
+	}
+
+	dataDir := t.TempDir()
+	t.Setenv(DataDirEnv, dataDir)
+	configDir := filepath.Join(dataDir, "sunshine")
+	runtimeDir := filepath.Join(configDir, "runtime")
+	logPath := filepath.Join(runtimeDir, "sunshine.log")
+	secretPath := filepath.Join(dataDir, "outside.log")
+	require.NoError(t, os.MkdirAll(runtimeDir, 0o700))
+	require.NoError(t, os.WriteFile(logPath, []byte("current Sunshine owner@example.com\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(configDir, "sunshine.log"), []byte("legacy Sunshine\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(runtimeDir, "extra.log"), []byte("unrelated runtime file\n"), 0o600))
+	require.NoError(t, os.WriteFile(secretPath, []byte("outside file must never be read\n"), 0o600))
+	options := Options{
+		SunshineConfigDir: configDir,
+		SunshineRuntimeUser: &macdeploy.ConsoleUser{
+			UID: uint32(os.Geteuid()),
+			GID: uint32(os.Getegid()),
+		},
+		IsInstalledMacOS: true,
+	}
+	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
+	store, err := records.New(records.Options{})
+	require.NoError(t, err)
+	collector := newDiagnosticsCollector(newDiscardLogger(), node, nil, store, &hostStream{}, options)
+	collectEntries := func() map[string]string {
+		archive, _, err := collector.Export(t.Context())
+		require.NoError(t, err)
+		reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+		require.NoError(t, err)
+		entries := make(map[string]string)
+
+		for _, entry := range reader.File {
+			file, err := entry.Open()
+			require.NoError(t, err)
+			content, err := io.ReadAll(file)
+			require.NoError(t, err)
+			require.NoError(t, file.Close())
+			entries[entry.Name] = string(content)
+		}
+
+		return entries
+	}
+	const logEntry = "logs/sunshine/sunshine.log"
+	entries := collectEntries()
+	assert.Contains(t, entries[logEntry], "current Sunshine")
+	assert.NotContains(t, entries[logEntry], "owner@example.com")
+	assert.NotContains(t, entries, "logs/sunshine/extra.log")
+
+	require.NoError(t, os.Remove(logPath))
+	require.NoError(t, os.Symlink(secretPath, logPath))
+	entries = collectEntries()
+	assert.NotContains(t, entries, logEntry)
+	assert.Contains(t, entries["manifest.json"], logEntry)
+	assert.NotContains(t, entries["manifest.json"], "outside file must never be read")
+
+	require.NoError(t, os.Rename(runtimeDir, filepath.Join(configDir, "runtime-saved")))
+	require.NoError(t, os.Symlink(dataDir, runtimeDir))
+	entries = collectEntries()
+	assert.NotContains(t, entries, logEntry)
+	assert.Contains(t, entries["manifest.json"], logEntry)
 }

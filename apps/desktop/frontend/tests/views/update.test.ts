@@ -1,9 +1,11 @@
 /**
  * 更新入口、新版本弹窗与设置页更新区的界面测试
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
+
+import { buildPermissionStatus } from "../permissions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -135,12 +137,7 @@ beforeEach(async () => {
 		message: "",
 	};
 	vi.spyOn(deskSetupSource, "getDeployStatus").mockImplementation(async () => setupState.deployStatus);
-	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue({
-		screenRecording: "not-required",
-		accessibility: "not-required",
-		isReauthRequired: false,
-		settingsEntryName: "DeskLink",
-	});
+	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus("not-required", "not-required"));
 });
 
 afterEach(() => {

@@ -11,7 +11,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/sunshine"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
@@ -271,6 +274,13 @@ func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links locals
 		collectorOptions.Links = links
 	}
 
+	if options.SunshineRuntimeUser != nil {
+		user := *options.SunshineRuntimeUser
+		collectorOptions.OpenSunshineRuntimeLog = func() (*os.File, error) {
+			return macdeploy.OpenSunshineRuntimeLog(options.SunshineConfigDir, user)
+		}
+	}
+
 	return diagnostics.NewCollector(collectorOptions)
 }
 
@@ -485,11 +495,26 @@ func (controller *streamOutputController) SetOutputName(ctx context.Context, dis
 		return errOutputUnsupported
 	}
 
-	setErr := setter.SetOutputName(ctx, displayID)
+	setErr := controller.setSunshineOutput(ctx, setter, displayID)
 
 	controller.stream.syncPortSet(context.WithoutCancel(ctx), instance)
 
 	return setErr
+}
+
+func (controller *streamOutputController) setSunshineOutput(ctx context.Context, setter outputNameSetter, displayID string) error {
+	if controller.stream.permissionState == nil {
+		return setter.SetOutputName(ctx, displayID)
+	}
+
+	controller.stream.reconcileMutex.Lock()
+	defer controller.stream.reconcileMutex.Unlock()
+
+	if err := controller.stream.options.SunshineCapture.CheckConsole(ctx); err != nil {
+		return err
+	}
+
+	return setter.SetOutputName(ctx, displayID)
 }
 
 // syncPortSet 在 Sunshine 重启后换了端口组时更新实际端口组并按新端口重建 tailnet 与局域网转发，端口组不变或没有运行时不做任何事。
@@ -546,15 +571,16 @@ func (stream *hostStream) syncPortSet(ctx context.Context, instance SunshineInst
 func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.WaitGroup, node ServiceNode, provider *hostinfo.Provider, switcher *hostinfo.Switcher, sessions *session.Manager, stream *hostStream, codes *connectcode.Manager, recording *connectionRecording, transfer *transferDependencies, options Options) error {
 	address := options.RemoteAPIAddress
 	dependencies := remoteapi.Dependencies{
-		Verifier:    node,
-		Sessions:    sessions,
-		HostInfo:    provider,
-		Settings:    provider,
-		Credentials: codes,
-		Pairing:     stream.buildPairingSubmitter(),
-		Certificate: stream.buildCertificateSource(),
-		Clipboard:   transfer.hub,
-		Logger:      logger,
+		Verifier:         node,
+		Sessions:         sessions,
+		HostInfo:         provider,
+		Settings:         provider,
+		Credentials:      codes,
+		Pairing:          stream.buildPairingSubmitter(),
+		Certificate:      stream.buildCertificateSource(),
+		CanAcceptSession: stream.canAcceptSunshineSession,
+		Clipboard:        transfer.hub,
+		Logger:           logger,
 	}
 	recordingOptions := remoteapi.RecordingOptions{
 		Recorder: recording.store,
@@ -672,6 +698,10 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
 	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
 	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, stream, options))
+	if runtime.GOOS == "darwin" || options.SunshineCapture != nil {
+		localService.WithSunshinePermissions(stream)
+	}
+
 	mux.Handle(desklinkv1connect.NewLocalServiceHandler(localService))
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 	mux.Handle(transferPath, transferHandler)

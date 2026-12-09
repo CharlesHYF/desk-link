@@ -1,6 +1,6 @@
 // macOS 卸载清理执行器，按固定顺序删除 DeskLink 的服务、数据与自身
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 // Package cleanup 在确认 DeskLink.app 被删除后清理后台服务、数据与授权记录。
 package cleanup
@@ -45,7 +45,7 @@ type Options struct {
 	Logger *slog.Logger
 	// UsersRoot 是用户主目录的父目录，为空时取部署根目录下的 Users。
 	UsersRoot string
-	// IsResidueMode 为 true 表示重新安装时清理旧残留，跳过结束界面进程与移除自身。
+	// IsResidueMode 为 true 表示重新安装时清理旧残留，跳过结束界面进程、清除授权记录与移除自身。
 	IsResidueMode bool
 }
 
@@ -57,7 +57,8 @@ type StepFailure struct {
 
 // Report 是一次清理的结果。
 type Report struct {
-	FailedSteps []StepFailure
+	FailedSteps   []StepFailure
+	SunshineError error
 }
 
 // cleaner 保存一次清理的运行状态，非并发安全。
@@ -70,8 +71,8 @@ type cleaner struct {
 	isLogDirRemoved bool
 }
 
-// Run 按卸载流程依次执行各步骤，任何一步失败都继续后续步骤。
-// 步骤 1 到 6 有失败时跳过移除自身，保留服务以便下次开机重试。
+// Run 按卸载流程依次执行各步骤，Sunshine 停止失败时保留全部部署数据。
+// 有失败时保留服务以便下次开机重试。
 func Run(ctx context.Context, options Options) Report {
 	current := newCleaner(options)
 
@@ -79,7 +80,15 @@ func Run(ctx context.Context, options Options) Report {
 		current.stopApps(ctx)
 	}
 
+	failuresBeforeSunshine := len(current.failures)
 	current.removeSunshineService(ctx)
+	if len(current.failures) > failuresBeforeSunshine {
+		return Report{
+			FailedSteps:   current.failures,
+			SunshineError: current.failures[failuresBeforeSunshine].Err,
+		}
+	}
+
 	current.removeDataAndLogs(ctx)
 	current.removePrivacyHelper(ctx)
 	current.removePacketFilterAnchor(ctx)
@@ -87,7 +96,9 @@ func Run(ctx context.Context, options Options) Report {
 
 	hasEarlierFailure := len(current.failures) > 0
 
-	current.resetPermissions(ctx)
+	if !options.IsResidueMode {
+		current.resetPermissions(ctx)
+	}
 
 	switch {
 	case options.IsResidueMode:

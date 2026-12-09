@@ -1,6 +1,6 @@
 // 读取与保存 DeskLink 访问本机 Sunshine 管理接口的凭据与上次基准端口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -60,7 +60,7 @@ func (layout Layout) SaveInstance(instance Instance) error {
 		return err
 	}
 
-	return writeFileAtomic(layout.InstanceFile(), content)
+	return writeFileAtomic(layout.InstanceFile(), content, filePermission)
 }
 
 // createInstance 生成随机密码并保存新的实例信息。
