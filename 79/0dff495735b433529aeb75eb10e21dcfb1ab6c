@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "role": "pr-reviewer",
+  "task": "owned-process-exit",
+  "base_sha": "2a7353cb5f291b689bc7d99d8b88fcd1f5033cec",
+  "verified_sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+  "tree": "db8bac0c31bf28181254038e0dfc0332ea3aa66b",
+  "delta_sha256": "466318fb7320c8fe42a95f445a449dd7f2b684f084f0071f4032b3071368a1c5",
+  "verdict": "pass",
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "identity": "codex:/root/simple_fixes",
+      "model": "gpt-6.2-sol",
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9"
+    },
+    {
+      "identity": "codex:/root/windows_activation",
+      "model": "gpt-6.2-sol",
+      "agent_id": "codex:/root/windows_activation"
+    },
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verifier": {
+    "identity": "codex:/root/lifecycle_review",
+    "model": "gpt-6.2-astra",
+    "role": "independent non-author verifier",
+    "agent_id": "codex:/root/lifecycle_review:01a25991-a427-7052-8f97-62557081c2cd"
+  },
+  "ci": {
+    "command": [
+      "make",
+      "ci-local"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+    "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "after_sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "exit_code": 0,
+    "started_at": "2026-12-09T11:28:23.178239+00:00",
+    "finished_at": "2026-12-09T11:30:25.313002+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/ci-local.log",
+    "log_sha256": "c5034bc727d17758835f57d5dedb9228da638786aa94789f05a87cec0e2b7216",
+    "result_sha256": "b7994da4cc39667cdd86dc5b1e934d10fcbb269f2d4979011a0e360f71961ff4",
+    "inherited_git_environment": {
+      "GIT_DIR": "/Library/CodeProject/desk-link/.git/worktrees/Codex112",
+      "GIT_PREFIX": ""
+    },
+    "executed_sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "executed_tree": "db8bac0c31bf28181254038e0dfc0332ea3aa66b",
+    "verified_equivalent_sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+    "reused_from": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/review.json",
+    "replayed_on_pr_head": false
+  },
+  "ci_command": "GIT_DIR=/Library/CodeProject/desk-link/.git/worktrees/Codex112 GIT_PREFIX=\"\" make ci-local",
+  "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+  "commands": [
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/verify_probe/history.py",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/history.log",
+      "log_sha256": "95f4cbdb979eb5fddfd4fda90e753cd09f1e81c581b2ca1e8d47627175f40519"
+    },
+    {
+      "cmd": "git diff --check 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec 790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "claimed_exit": 2,
+      "exit_code": 2,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/diff-check.log",
+      "log_sha256": "54f532aeaa9c5f9cb7b9ae343766c2145b291991bbff7b06a3ed3f750c145eba"
+    },
+    {
+      "cmd": "git diff --check HEAD^ HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/increment-diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "cmd": "git diff --name-status 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec 790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/changed-files.log",
+      "log_sha256": "dc438bd8aece80faad402c41ddad1d860709315e6ceab6ab1a60796e6625c7b3"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/probe/integration-target.py 790dff495735b433529aeb75eb10e21dcfb1ab6c 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec /Users/hola/Documents/desklink-investigation-20261209/codex-team/local-ci.lock",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "790dff495735b433529aeb75eb10e21dcfb1ab6c",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/hook-windows.log",
+      "log_sha256": "03050a96e294c652a65c6c018e4730c1250b63e9f375c5863c1d4065ae377cf0"
+    }
+  ],
+  "source_task_notes": [
+    {
+      "sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "base_sha": "d761502c95250f6bb5ea372d989c7205d04d0f11",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-b703/review.json",
+      "sha256": "15edc430fa22ce841350be9f0e8aa8118052f0f898d88aefdd73776c7f92b4df"
+    },
+    {
+      "sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+      "base_sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/review.json",
+      "sha256": "8de2dee232e957c4fc59d40396151c4bc37163a29344a428e1e1cda72ee496e0"
+    },
+    {
+      "sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+      "base_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/review.json",
+      "sha256": "020a072bfbbd9128a1df046b72549390b23f56f72e94962333826fcb2f5c9b54"
+    },
+    {
+      "sha": "7e886601874e06abbd535e77b52f50d27ec0d364",
+      "base_sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-cross-platform-ci-7e/review.json",
+      "sha256": "d5f8d99f737a57d80ca1653373550665cb0d39054ea2d81609c717fc8167b80a"
+    },
+    {
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "base_sha": "7e886601874e06abbd535e77b52f50d27ec0d364",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/review.json",
+      "sha256": "52621169c39912b6b091dc7463eaa67f07f58773633cc81e78b88bf250cc5209"
+    }
+  ],
+  "history": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/history.log",
+  "verification_preflight": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/verification-preflight.json",
+  "scope": [
+    "主干到集成的 147 个文件已覆盖。完整补丁与 d761..0cb 逐字等价。9 次任务合并、3 次主干同步均重新核对，新增 tasknote 与正式报告字节完全相同。",
+    "与 381 比较，仅 scripts/ci-local.sh 的 Windows 增量 linter 显式指定根工作树和相应用例文档变化。两份文件已独立审查，应用代码保持之前审查的精确版本。",
+    "本次集成提交以私有 Git 目录和空 GIT_PREFIX 运行生产脚本中的 Windows 五模块 vet 和增量 lint、完整桌面入口 lint。基线为主干 2a7353c。完整 CI 使用相同源树 0cb 的实跑证据，包括 856 项前端测试、Protobuf、构建和静态检查。"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/proto/gen/ts/desklink/v1/runtime_pb.ts",
+      "line": 244,
+      "description": "固定生成器在 TypeScript 文件尾部输出空行。额外 diff --check exit 2；完整 CI 再生成结果一致。",
+      "evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/790dff49/diff-check.log；等树完整 CI 的 Proto 再生成记录 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/ci-local.log"
+    }
+  ],
+  "limits": [
+    "实际完整 make ci-local 执行在 0cb2462。790dff4 上执行了所有与 Git 钩子环境和新共同祖先有关的 Windows 门槛。实际项目 pre-push 及远端结果待推送。",
+    "Windows 跨模块扩展扫描中 36 条原有 errcheck 与主干逐条匹配。",
+    "Windows Sunshine 人工健康启动仍失败。最终安装、TCC、Dock、首帧与输入由用户验收；本次未做软硬件实机验收或低版本 macOS 发布签名验证。"
+  ],
+  "prior_evidence": [
+    {
+      "scope": "生命周期与旧会话压力在 b703 实跑，本次 PR 未重跑 k6。",
+      "sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-b703/pressure.log",
+      "log_sha256": "3d65e646d819d4845ee47b6514b07563054effeb9ced36ed17a7af310a592de7",
+      "results": "3605/2403 请求，p95 8.95/5.13 ms，请求失败与丢弃迭代 0。"
+    },
+    {
+      "scope": "真实隔离 LaunchAgent 的两次基线失败及两次修复成功由生产作者运行。",
+      "fixed_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+      "baseline_sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "baseline_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/macos-sunshine-stop-probe/live-baseline.log",
+      "fixed_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/macos-sunshine-stop-probe/live-fixed.log"
+    },
+    {
+      "scope": "历史 PR 审查和生命周期实跑归属旧头；旧远端随后发现 U1000。",
+      "sha": "13f35ac84072b9ca009f3269dcb7863c6d4214a0",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/13f35ac8/review.json",
+      "sha256": "d87e77aaf7b94db6c24841af8f631708ebc0c1081f0ab5d37c9f0989a6bece59",
+      "remote_error": "2026-12-09T10:53:19.3747255Z ##[error]apps/desktop/cmd/desklink/quit_runtime.go:24:2: field hasPendingAppleEvent is unused (unused)",
+      "remote_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-owned/13f35ac8/remote/test-failure.log",
+      "remote_log_sha256": "43f2938e68524289bb456dfb98a864f6d3c95bed881ad3ea80c3dd5c12799144"
+    },
+    {
+      "scope": "最终任务独立红绿、真实候选 race 和主干告警分类。",
+      "sha": "7e886601874e06abbd535e77b52f50d27ec0d364",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-cross-platform-ci-7e/review.json",
+      "sha256": "d5f8d99f737a57d80ca1653373550665cb0d39054ea2d81609c717fc8167b80a"
+    },
+    {
+      "scope": "381 的普通环境手工 CI 实际通过，其真实 pre-push 在同一基线将五条主干旧告警误判为新增并中止。该次未更新远端。",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "manual_report": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/review.json",
+      "manual_sha256": "ee7205378cd9b5bf69901f32668811c5f86b79460916f379f0da59ba054057b2",
+      "push_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-owned/38161c6a/push.log",
+      "push_log_sha256": "8282c3d6c4aec5c8ff8c2b104ecb61450545f5fe2fe5bbec2562ed13061347f8"
+    },
+    {
+      "scope": "0cb 以真实钩子环境完整运行 CI，以及独立临时仓库真实 Git dry-run 的父版本误报、候选通过、新问题仍拒绝。",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/review.json",
+      "sha256": "52621169c39912b6b091dc7463eaa67f07f58773633cc81e78b88bf250cc5209"
+    }
+  ]
+}
