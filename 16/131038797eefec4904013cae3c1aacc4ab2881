@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "16131038797eefec4904013cae3c1aacc4ab2881",
+ "base_sha": "c04866296aa1f28ef389a46bee7d89164883a29a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "pr-reviewer:f5d2ede6-fa3b-4cf3-81c6-5d559a6e780a",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:sunshine-pair-id:P1:1258cfb3b764",
+   "coder:sunshine-pair-id:T1:94c46d0425f3"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e9978640a84d345c470f750efce38f59cb47f032cb985a3a6ce9e388dce66e64",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3305028861/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff c04866296aa1f28ef389a46bee7d89164883a29a..16131038797eefec4904013cae3c1aacc4ab2881 -- packages apps docs",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4331882dcf9ac0766f3eca6d51022b5404a45fa2761baf72d10120a686f08db5",
+   "output_tail": " \tErrAPIRejected = errors.New(\"接口返回失败\")\n \n+\t// ErrUnexpectedResponse 表示 Sunshine 接口响应不符合已知契约，如待配对列表为空响应或缺少 id。\n+\tErrUnexpectedResponse = errors.New(\"接口响应不符合预期\")\n+\n \t// ErrServiceControlFailed 表示启动或停止 Sunshine 系统服务失败。\n \tErrServiceControlFailed = errors.New(\"控制 Sunshine 服务失败\")\n "
+  },
+  {
+   "cmd": "git diff c04866296aa1f28ef389a46bee7d89164883a29a..16131038797eefec4904013cae3c1aacc4ab2881 -- test_cases",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3fb8c3c3a1aec8e9f9ec5b2aa84c07d43b777d9b5cb60a69099e95b2113b28a8",
+   "output_tail": "@@ -59,3 +59,7 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理\n \n ## 局域网接口\n 局域网接口（`LANRemoteAPIAddress`）与 tailnet 接口共用同一个处理器，`session_cycle` 与 `host_info` 场景覆盖的代码路径相同，监听地址不同；新增的 `ConnectDevice` 直连参数只在控制端本机回环接口上使用，不开放给其他设备。本次没有重新运行 k6，见 `report.md` 的未验证说明。\n+\n+## Sunshine 待配对响应解析\n+\n+压测：不适用。本次只修正 `packages/core/sunshine` 客户端解析 `GET /api/pin` 响应的字段名，并让提交器保留真实查询错误，没有新增或改动对外接口、写操作与批量导入导出；SubmitPairingPin 仍按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，正确性由 `test_cases/core/regression/sunshine_pending_id_field.md` 与 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md` 覆盖。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-pr2-a1-ci.log 2>&1; echo EXIT=$? >> /tmp/review-pr2-a1-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_pr.py 2>&1 | grep -E \"^(test_|Ran|OK|FAILED)|\\.\\.\\. \"",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "82227125d717334520cbf8f381a44a75dd63face6e764259a34e7b7eb920e32e",
+   "output_tail": "test_base_client_fails_new_tests (__main__.ProbePendingPairingFix.test_base_client_fails_new_tests) ... ok\ntest_base_poll_loses_list_error (__main__.ProbePendingPairingFix.test_base_poll_loses_list_error) ... ok\ntest_edge_responses_on_head (__main__.ProbePendingPairingFix.test_edge_responses_on_head) ... ok\nRan 3 tests in 10.982s\nOK"
+  },
+  {
+   "cmd": "git log --format='%h %an <%ae> | %s%n%b---' c04866296aa1f28ef389a46bee7d89164883a29a..16131038797eefec4904013cae3c1aacc4ab2881 | grep -vE '^\\s*$' | head -40; grep -nE \"check.sh|规范校验|lint\" /tmp/review-pr2-a1-ci.log | head; grep -nE \"internal/pairing|packages/core/sunshine\" /tmp/review-pr2-a1-ci.log | head",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "039ffaec101e08c63f60d47300743ef3778953a752ac4bf94f7293e98981b695",
+   "output_tail": "2:=== 规范校验 ===\n3:=== charles-coding 规范校验 ===\n22:[OK] 规范校验通过。\n28:> desk-link-desktop@0.1.0 lint\n29:> eslint .\n1704:cd packages/proto && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint && go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate\n1645:ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/pairing\t(cached)\tcoverage: 98.4% of statements\n1692:ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\tcoverage: 91.6% of statements"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/pairing.md",
+   "line": 104,
+   "description": "这一句把错误来源和错误类型连在一起写，读起来像是『业务 status 为 false』对应 ErrUnexpectedResponse，和实现不一致。实现是：空响应、非法 JSON、缺 pairings 返回 ErrUnexpectedResponse，status 为 false 返回 ErrAPIRejected。建议拆开写成『响应为空、非法 JSON、缺少 pairings 返回 ErrUnexpectedResponse；业务 status 为 false 或非 2xx 返回 ErrAPIRejected』。",
+   "evidence": "pairing.md:104 原文是『包括响应为空、非法 JSON、缺少 `pairings`、业务 `status` 为 false 的 `ErrUnexpectedResponse` 与 `ErrAPIRejected`』。实现中 client.go 的 callAdmin 先调 validateAdminStatus，status 为 false 时返回 ErrAPIRejected；parsePendingPairings 只返回 ErrUnexpectedResponse。sunshine.md 错误表的写法是正确的。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/core/unit/sunshine_test_cases.md",
+   "line": 35,
+   "description": "新增的编号 SUN-027A 不符合文档原有的连续三位编号格式（SUN-001 到 SUN-0xx）。建议改为该表下一个空闲编号，或在备注里说明为什么插入 A 后缀。",
+   "evidence": "sunshine_test_cases.md:33-35 依次是 SUN-026、SUN-027、SUN-027A，表中其他行都是纯数字编号。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/client.go",
+   "line": 479,
+   "description": "PR 里有两个内容提交：94c46d0 是修复，1258cfb 是审查后补的测试记录同步。AGENTS 8.1 要求一个任务交付时整理为一个 commit，合并到 main 时应 squash 成一个提交。两个提交的作者都是 Charles/CharlesHYF <w1400214654@outlook.com>，没有 AI 联合署名。",
+   "evidence": "命令 git log c04866296aa1f28ef389a46bee7d89164883a29a..16131038797eefec4904013cae3c1aacc4ab2881 的输出：94c46d0 fix(sunshine)...、1258cfb test(sunshine)...，另有 897d016、527fee9、1613103 三个 merge/sync 提交。"
+  }
+ ],
+ "created_at": "2026-12-09T04:38:34Z"
+}
