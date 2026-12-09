@@ -67,6 +67,7 @@ apps/desktop/
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
 - 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有任何操作（网络唤醒推迟到后续版本，`DeskDevice` 没有 `canWake` 与 `wakeRelayName` 字段）
 - 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `requestRemoteControlAllowed`，"缺少权限，不能被控制"标签点击调用 `openPermissionGuide` 打开权限引导，失败时 store 回滚开关，卡片提示"设置失败：原因"
+- 本机卡片有证书指纹时，在局域网与 Tailscale IP 下方显示默认收起的"连接详情"。用鼠标点击或按 Enter、空格展开后，证书指纹按每 4 个字符一组显示。指纹为空时隐藏入口。连接码页提示前往对方电脑的 DeskLink 首页展开"连接详情"核对指纹。原先在本机卡片直接显示指纹的行为于 2026-12-09 废止。用例见 `test_cases/desktop/regression/local_fingerprint_collapse_test_cases.md`
 
 ### 连接进度
 `ConnectOverlay` 不再自带计时，四步（检查网络、验证身份、配对、启动画面）由 `deskStatus.connect` 驱动：
