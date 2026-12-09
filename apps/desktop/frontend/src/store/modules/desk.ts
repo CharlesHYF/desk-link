@@ -837,14 +837,20 @@ export function cancelLoginWait(): void {
 }
 
 /**
- * 重新用浏览器打开登录页，失败时记录原因
+ * 重新用浏览器打开登录页，返回结果只更新发出请求的登录轮次
  */
 export async function reopenLoginPage(): Promise<void> {
+	const attemptSerial = loginAttemptSerial;
+	let loginError = "";
+
 	try {
 		await deskDataSource.openLoginPage();
-		deskStatus.loginError = "";
 	} catch (error) {
-		deskStatus.loginError = getErrorMessage(error);
+		loginError = getErrorMessage(error);
+	}
+
+	if (attemptSerial === loginAttemptSerial) {
+		deskStatus.loginError = loginError;
 	}
 }
 
