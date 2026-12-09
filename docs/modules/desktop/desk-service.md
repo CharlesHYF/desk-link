@@ -67,6 +67,10 @@ Vue 界面          DeskService            LocalService        系统浏览器
 ```
 `StartLogin` 在调用 `Login` 之前先置位，第一个非空 authUrl 只打开一次浏览器，界面可用 `OpenLoginPage` 重新打开。状态变为 `running` 或收到 `isLoginFinished` 后，store 把 `isLoginPending` 置为 false 并调用 `refreshLocalStatus` 与 `refreshDevices`（`apps/desktop/frontend/src/store/modules/desk.ts` 的 `handleNodeState`），引导页检测到 `nodeState` 为 `running` 进入下一步，点"进入设备列表"后跳转 `/devices`。
 
+用户在等待登录时点"不登录，用连接码连接"，引导页调用 `cancelLoginWait` 清除 `isLoginPending` 与 `loginError`，不调用 `Logout`，`lastAuthURL` 与节点状态保持不变；再次进入登录步骤可重新调用 `StartLogin` 或 `OpenLoginPage`，旧浏览器随后完成登录时仍经 `desk:node-state` 的 `running` 同步账号。
+
+前端仅在 `OpenLoginPage` 返回时仍处于发出请求的登录轮次，才根据结果更新 `loginError`。放弃等待或再次发起登录都会结束上一轮。
+
 ### 连接时序
 ```ascii
 Vue 界面          DeskService          connector / ConnectionService      Moonlight

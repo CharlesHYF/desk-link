@@ -1,7 +1,7 @@
 <!--
 首次启动引导：欢迎、部署后台服务、系统权限、登录 Tailscale、允许被控、完成
 创建日期：2026-12-04
-修改日期：2026-12-08
+修改日期：2026-12-09
 -->
 <template>
 	<div
@@ -568,6 +568,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ONBOARDING_STEPS, PERMISSION_POLL_MS } from "@/constants";
 import { ONBOARDING_COMPLETED_KEY } from "@/router";
 import {
+	cancelLoginWait,
 	deskData,
 	deskStatus,
 	isHostReady,
@@ -852,9 +853,12 @@ async function reopenLogin(): Promise<void> {
 }
 
 /**
- * 跳过登录并跳转连接码页面
+ * 跳过登录并跳转连接码页面，同时清除本次登录等待与错误
  */
 function skipLogin(): void {
+	cancelLoginWait();
+	hasRequestedLogin.value = false;
+	localLoginError.value = "";
 	markOnboardingCompleted();
 	void router.push("/connect-code");
 }
