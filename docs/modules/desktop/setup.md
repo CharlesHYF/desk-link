@@ -161,7 +161,7 @@ JSON 字段为小驼峰。
 
 ## 管理员授权部署
 ### 功能描述
-`Deploy` 弹出系统管理员授权框，以管理员权限运行应用包内的 desk-link 服务程序 `install` 子命令，完成部署后重新查询状态返回。
+`Deploy` 在安装需要更新或修复时以管理员权限运行应用包内的 `desk-link install`。完成部署后，等待已加载的后台以认证接口确认业务已运行。
 
 ### 接口信息
 | 项 | 值 |
@@ -177,7 +177,8 @@ JSON 字段为小驼峰。
 4. 版本不是 `0.0.0-dev` 且应用包缺少 `Contents/Resources/Sunshine.app` 目录（路径取 `macdeploy.SunshineBundleRelativePath`）：返回 `ErrSunshineBundleMissing`，不执行 osascript，不弹管理员授权；开发构建跳过该检查。
 5. 取 helper 来源：环境变量 `DESKLINK_HELPER_BINARY` 非空时用它，否则 `<App>/Contents/Resources/desk-link`。
 6. `buildDeployScript` 生成 AppleScript：`do shell script (quoted form of "<helper>") & " install --app-bundle " & (quoted form of "<bundle>") with administrator privileges`；版本为 `0.0.0-dev`（开发构建）时在 `with administrator privileges` 前追加 `& " --allow-missing-sunshine"`。路径中的反斜杠、双引号、换行、回车、制表符按 AppleScript 字符串规则转义，路径再经 `quoted form of` 交给 shell，空格与单引号由它处理。
-7. 执行 `osascript -e <脚本>`。成功后重新调用查询并返回状态。
+7. 先核对当前版本、程序内容和 core 作业。当前版本已经安装并加载时，直接进入运行状态确认。需要安装或修复时执行 `osascript -e <脚本>`，命令成功后重新核对安装和加载状态。
+8. 已核验加载的服务最多等待 25 秒。发现文件暂缺、连接尚未建立、接口尚未挂载或状态为 `starting` 时，限时重新读取已认证的 `GetRuntimeStatus`。确认 `running` 后返回 `ready`，明确失败、认证或信任校验失败、取消和超时均呈现实际提示。状态确认不会主动启动后台。
 
 ### 异常与错误码
 | 错误 | 触发条件 | 处理方式 |

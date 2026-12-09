@@ -94,7 +94,7 @@ func (service *Service) GetRuntimeRecoveryStatus(ctx context.Context) RuntimeRec
 	return RuntimeRecoveryResponse{Message: service.ReadRuntimeRecoveryMessage(ctx)}
 }
 
-// Deploy 弹出管理员授权并部署后台服务，成功后返回重新查询的状态。
+// Deploy 在需要时通过管理员授权安装后台服务，核验实际运行状态后返回。
 func (service *Service) Deploy(ctx context.Context) (DeployStatusResponse, error) {
 	return service.runDeploy(ctx)
 }
