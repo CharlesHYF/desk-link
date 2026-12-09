@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "role": "task-verifier",
+  "task": "ci-hook-git-context",
+  "base_sha": "7e886601874e06abbd535e77b52f50d27ec0d364",
+  "verified_sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+  "tree_sha": "db8bac0c31bf28181254038e0dfc0332ea3aa66b",
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "verifier": {
+    "agent_id": "codex:/root/lifecycle_review:01a25991-a427-7052-8f97-62557081c2cd",
+    "model": "gpt-6.2-astra"
+  },
+  "verdict": "pass",
+  "scope": [
+    "本提交仅为 Windows 模块增量 linter 设置已解析的仓库工作树根目录，附回归用例。Git 共同祖先选择、钩子、构建、全量入口、vet 和规则均保持。",
+    "对 38161c6 的原失败独立还原相同五条告警，定位 Git 将模块误作根、三个已跟踪文件被视为新增。临时库真实 pre-push 比较父/候选对旧问题的行为，并暂存不同于作者用例的新 os.Remove 错误，验证准确拒绝且接收端零引用。"
+  ],
+  "commands": [
+    {
+      "cmd": "GIT_DIR=/Library/CodeProject/desk-link/.git/worktrees/_integration14 GIT_PREFIX=\"\" GOOS=windows GOARCH=amd64 CGO_ENABLED=0 golangci-lint run --new-from-rev 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec ./...",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration/apps/desktop",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "exit_code": 1,
+      "claimed_exit": 1,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-prepush-env/hook-red.log",
+      "log_sha256": "cd3be5987d934f591edef99fddb7e021192d0b0f7fedefa2a991e38743517ab2"
+    },
+    {
+      "cmd": "env -u GIT_DIR -u GIT_PREFIX GOOS=windows GOARCH=amd64 CGO_ENABLED=0 golangci-lint run --new-from-rev 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec ./...",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration/apps/desktop",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-prepush-env/normal-green.log",
+      "log_sha256": "e92606b0bf483111dff0a120c315ea165821348f31365020e2468a0059095c47"
+    },
+    {
+      "cmd": "GIT_DIR=/Library/CodeProject/desk-link/.git/worktrees/_integration14 GIT_WORK_TREE=/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration GIT_PREFIX=\"\" GOOS=windows GOARCH=amd64 CGO_ENABLED=0 golangci-lint run --new-from-rev 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec ./...",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration/apps/desktop",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-prepush-env/bound-green.log",
+      "log_sha256": "e92606b0bf483111dff0a120c315ea165821348f31365020e2468a0059095c47"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/probe/linked.py",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/fixture-series.log",
+      "log_sha256": "64f6588be2e8a9458d6cab5d8e27e466b0c3903945215b185844292cb913f30f"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr39-ci-fix/verify_probe/fallback.py /Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/probe",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/no-main.log",
+      "log_sha256": "7e6f2be3330036f7be483a24d9dbabb1eafac3ca9f347dd3d14f1437bdf19713"
+    },
+    {
+      "cmd": "git diff --check HEAD^ HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/diffcheck.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "cmd": "make frontend-install",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/frontend-install.log",
+      "log_sha256": "49d01d6572c48d2b8ef05f3f7e55dbfc4db0b051ab2c2978c841155f28af9af4"
+    },
+    {
+      "cmd": "make verify",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/verify.log",
+      "log_sha256": "7bf5470dc904d075800a679ad3b0ec7ecda2a702e712b121be67aa9399484d86"
+    },
+    {
+      "cmd": "GIT_DIR=/Library/CodeProject/desk-link/.git/worktrees/Codex112 GIT_PREFIX=\"\" make ci-local",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+      "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/ci-local.log",
+      "log_sha256": "c5034bc727d17758835f57d5dedb9228da638786aa94789f05a87cec0e2b7216"
+    }
+  ],
+  "ci": {
+    "command": [
+      "make",
+      "ci-local"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+    "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "after_sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "exit_code": 0,
+    "started_at": "2026-12-09T11:28:23.178239+00:00",
+    "finished_at": "2026-12-09T11:30:25.313002+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/ci-local.log",
+    "log_sha256": "c5034bc727d17758835f57d5dedb9228da638786aa94789f05a87cec0e2b7216",
+    "result_sha256": "b7994da4cc39667cdd86dc5b1e934d10fcbb269f2d4979011a0e360f71961ff4",
+    "inherited_git_environment": {
+      "GIT_DIR": "/Library/CodeProject/desk-link/.git/worktrees/Codex112",
+      "GIT_PREFIX": ""
+    }
+  },
+  "verify": {
+    "command": [
+      "make",
+      "verify"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/ci-hook-git-context/Codex1",
+    "sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "after_sha": "0cb24627f230aebe4457df9828f277854c5f48b0",
+    "exit_code": 0,
+    "started_at": "2026-12-09T11:25:52.612750+00:00",
+    "finished_at": "2026-12-09T11:28:23.009165+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb2/verify.log",
+    "log_sha256": "7bf5470dc904d075800a679ad3b0ec7ecda2a702e712b121be67aa9399484d86",
+    "result_sha256": "94773c77cfe3f2a7d7999b87037263b20ea79faa9e0120d3fb57c43ae67a95fc"
+  },
+  "additional_evidence": {
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-prepush-env/actual-hook-env.log": "41cc4404f3b0a049b374ff4eeb53ae3998b461783ddb2ffe76f5e0422a60f951",
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-prepush-env/root-and-untracked.log": "1409cd34608dfcb4d40606179b857d566062c62ddb7f4e2b3aaea3ede5359b2a",
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-prepush-env/old-known-red.log": "ed0c362a647708c1d137aae713a7596d5c77adde773fb847c11af8a0f40505e9",
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/parent-fixture.log": "049dab8fad9102071115b6d53f317fe50d483d7deefb1e2e69f1a238566d2f2a",
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/candidate-fixture.log": "83948ce4de05c7b9b3d53e9e19067d46ca20a1a0a3aefbf080ce70b59d38e778",
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-ci-hook-git-context-0cb/candidate-staged-fixture.log": "64364aee7e1d833014b9539b1e35a0d04d8498779986594144bc78ebf36e901f",
+    "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-owned/38161c6a/push.log": "8282c3d6c4aec5c8ff8c2b104ecb61450545f5fe2fe5bbec2562ed13061347f8"
+  },
+  "findings": [],
+  "limits": [
+    "38161c6 之前的手工完整 CI 通过与其真实项目 pre-push 失败均保留。该次实际推送没有更新远端。",
+    "本轮仅本地验证。新的实际项目推送与远端 CI 需在集成新提交后进行。Windows Sunshine 人工启动仍失败。36 条原有全模块 errcheck 与之前记录相同。"
+  ],
+  "check_common": []
+}
