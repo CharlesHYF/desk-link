@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "897d0162f2b36b6b7335b78791ee9f3d01dc6631",
+ "base_sha": "6d6aff601a746206d01521a7f32922554854ddd8",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:a32728f7-a86a-47bd-b9ac-5f9866cb9739",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:sunshine-pair-id:T1:94c46d0425f3"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "342ce6b2891f848807e6b585435667e0c160c3eab2313aa6fd08f3874704d8b9",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3052613473/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 6d6aff601a746206d01521a7f32922554854ddd8..897d0162f2b36b6b7335b78791ee9f3d01dc6631 -- packages apps docs",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "69aeaeddc7811086a46db64b5a5f9434d4e0a3a8df5cf14759fa4cdbb85ded0b",
+   "output_tail": " \tErrAPIRejected = errors.New(\"接口返回失败\")\n \n+\t// ErrUnexpectedResponse 表示 Sunshine 接口响应不符合已知契约，如待配对列表为空响应或缺少 id。\n+\tErrUnexpectedResponse = errors.New(\"接口响应不符合预期\")\n+\n \t// ErrServiceControlFailed 表示启动或停止 Sunshine 系统服务失败。\n \tErrServiceControlFailed = errors.New(\"控制 Sunshine 服务失败\")\n "
+  },
+  {
+   "cmd": "make ci-local > /tmp/review-pair-id-ci.log 2>&1; echo \"exit=$?\" >> /tmp/review-pair-id-ci.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "uv run --no-project --with pytest python -m pytest verify_probe/test_probe_pr.py -v -s 2>&1 | grep -E \"PASSED|FAILED|--- (PASS|FAIL)|^ok|\\['\" ; git status --short",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "blocking",
+   "file": "test_cases/core/unit/sunshine_test_cases.md",
+   "line": 33,
+   "description": "The PR leaves SUN-026 and SUN-027 stale even though the owner's delivery rules require them to be synced before this PR ships. SUN-026 still describes the lenient parse (top-level array, array field inside an object, pairing_id, empty list when the field is missing) and is still marked Pass. SUN-027 still refers to the old TestListPendingPairingsRejectsBrokenJSON test, which this PR deletes. The real contract is now {\"pairings\":[{\"id\"}]}: anything unexpected returns ErrUnexpectedResponse, and status=false or a non-2xx response returns ErrAPIRejected. The tests are now TestListPendingPairings, TestListPendingPairingsRejectsUnexpectedResponses and TestListPendingPairingsReportsAPIRejection. So the test record contradicts the implementation, which breaks the rule that test records must be truthful.",
+   "evidence": "In the PR diff (6d6aff6..897d016), only the two regression docs and stress/README.md change under test_cases. Line 33 still reads '按宽松规则取出 pairing_id 与名称，缺失时返回空 | 与预计一致 | Pass'. The probe test_probe_minor_items_resolved reports 'SUN-026 仍写宽松解析'."
+  },
+  {
+   "severity": "blocking",
+   "file": "test_cases/host-service/unit/pairing_test_cases.md",
+   "line": 16,
+   "description": "The PR does not add the new unit test or the new submit-chain tests to the pairing unit test cases, which the owner required. The document stops at PR-010. TestSubmitPairingPinKeepsListErrorWhenInFlightQueryIsCancelled and the eight TestChain* tests in pairing_client_test.go only appear in the regression doc. The file's '测试代码' header also still lists only pairing_test.go.",
+   "evidence": "The PR diff does not touch this file. grep -n 'Chain\\|KeepsListError' test_cases/host-service/unit/pairing_test_cases.md finds nothing. The probe reports 'pairing_test_cases.md 缺新单元与提交链测试'."
+  },
+  {
+   "severity": "blocking",
+   "file": "packages/core/sunshine/client_test.go",
+   "line": 365,
+   "description": "The contract-violation cases in TestListPendingPairingsRejectsUnexpectedResponses only check require.Error. They never assert ErrorIs ErrUnexpectedResponse, which the owner required. If the implementation went back to returning raw json errors, or to an error that does not wrap the sentinel, these core-package tests would still pass and would not catch the change in error type. The implementation does wrap correctly today: the probe TestProbeUnexpectedResponsesWrapSentinel passes on all 9 bodies.",
+   "evidence": "client_test.go:365 `require.Error(t, err)`. The probe reports 'client_test.go 异常契约用例缺 ErrUnexpectedResponse 断言'."
+  },
+  {
+   "severity": "blocking",
+   "file": "apps/host-service/internal/pairing/pairing_client_test.go",
+   "line": 48,
+   "description": "The new field postedBodys is still misspelled and has not been renamed to postedBodies as the owner required. It appears at lines 48, 105 and 124. This is a naming issue in code this PR adds, and the owner listed it as an item that must be fixed before delivery.",
+   "evidence": "grep -n postedBodys finds pairing_client_test.go:48, :105 and :124. The probe reports 'pairing_client_test.go 仍用 postedBodys'."
+  }
+ ],
+ "created_at": "2026-12-09T03:46:59Z"
+}
