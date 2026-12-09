@@ -362,7 +362,8 @@ func TestListPendingPairingsRejectsUnexpectedResponses(t *testing.T) {
 
 			got, err := fixture.client.ListPendingPairings(context.Background())
 
-			require.Error(t, err)
+			require.ErrorIs(t, err, ErrUnexpectedResponse)
+			assert.NotErrorIs(t, err, ErrAPIRejected)
 			assert.Empty(t, got)
 		})
 	}
