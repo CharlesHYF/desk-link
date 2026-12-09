@@ -123,7 +123,7 @@ func matchesWindowsServiceBinary(actualPath, installedPath string) bool {
 
 func verifyWindowsServiceProcess(processID uint32, installedPath string) error {
 	if processID == 0 {
-		return errors.New("Sunshine 服务的运行进程编号不可用")
+		return errors.New("无法获取 Sunshine 服务的运行进程编号")
 	}
 
 	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, processID)
@@ -141,7 +141,7 @@ func verifyWindowsServiceProcess(processID uint32, installedPath string) error {
 	}
 
 	if !matchesWindowsServiceBinary(windows.UTF16ToString(imagePath[:length]), installedPath) {
-		return errors.New("Sunshine 服务进程与已安装程序不匹配")
+		return errors.New("核验 Sunshine 服务进程失败，进程与已安装程序不匹配")
 	}
 
 	return nil

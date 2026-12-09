@@ -13,12 +13,18 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
+
+type nativeQuitGate struct {
+	nativeQuitState
+	hasPendingAppleEvent atomic.Bool
+}
 
 func (gate *nativeQuitGate) interceptWindowsMessage(uintptr, uint32, uintptr, uintptr) (uintptr, bool) {
 	return 0, false
