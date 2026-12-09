@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "role": "task-verifier",
+  "task": "macos-capture-permission",
+  "scope": "macOS 采集权限代码及本地门槛；完整产品实机和全场景诊断性能独立验收",
+  "verdict": "pass",
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verifier": {
+    "agent_id": "codex:/root/permission_review:01a259c0-2c18-78a3-a23b-1f1cb91a1d7d",
+    "model": "gpt-6.2-astra"
+  },
+  "base_sha": "56aaf42bd56b1c8475696c798150fddd8452eac2",
+  "verified_sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+  "ci": {
+    "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/ci-local-result.json -- make ci-local",
+    "exit_code": 0,
+    "sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+    "after_sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+    "started_at": "2026-12-09T08:27:25.305445+00:00",
+    "finished_at": "2026-12-09T08:29:05.397035+00:00",
+    "log": "ci-local.log",
+    "log_sha256": "41a154e568376578eb08ba7114227bb44b4034b6bd07eb314001838911a1e97c",
+    "result": "ci-local-result.json"
+  },
+  "verify": {
+    "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/verify-result.json -- make verify",
+    "exit_code": 0,
+    "sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+    "after_sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+    "started_at": "2026-12-09T08:19:53.933569+00:00",
+    "finished_at": "2026-12-09T08:23:24.478929+00:00",
+    "log": "verify.log",
+    "log_sha256": "7f9400149472e794f67b71277e572e20d87b5fcc719ee3994ac5abada92256ba",
+    "result": "verify-result.json"
+  },
+  "commands": [
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 && env GOMAXPROCS=4 go test -p=2 -count=1 -overlay=/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/verify_probe/overlay.json -run '^Test(Review|InstallMigratesLegacySunshineWithTrustedOldRecordAndBundle|RunRequiresProofAfterLegacySunshineBootoutIOError|RunAcceptsConfirmedLegacyAbsenceAfterBootoutIOError|SunshinePromotionRevokesLeftoverTemporaryPairingsBeforeAdmission)' -v ./apps/host-service/internal/deploy ./apps/host-service/internal/cleanup ./apps/host-service/internal/daemon ./apps/host-service/internal/localservice ./packages/core/macdeploy",
+      "exit_code": 0,
+      "log": "replay.log",
+      "log_sha256": "7252fa64d9a9b7f88610245eeee3af9cabe80f4acb6f6fb974e288f246ff6d96"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4/apps/host-service && env GOMAXPROCS=4 GOFLAGS=-p=4 golangci-lint run ./...",
+      "exit_code": 0,
+      "log": "host-service-lint.log",
+      "log_sha256": "e92606b0bf483111dff0a120c315ea165821348f31365020e2468a0059095c47"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 && git diff --unified=3 e50c37bae2d06b96fb626add1affbb4435d55e0d..46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+      "exit_code": 0,
+      "log": "delta.log",
+      "log_sha256": "a87d16ff0fc4a8d3e0679a27b59f95f095c204fc7be7e8fa06ae2a4920675c1a"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 && git diff --check 56aaf42bd56b1c8475696c798150fddd8452eac2..46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+      "exit_code": 0,
+      "log": "diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/verify-result.json -- make verify",
+      "exit_code": 0,
+      "sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+      "after_sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+      "started_at": "2026-12-09T08:19:53.933569+00:00",
+      "finished_at": "2026-12-09T08:23:24.478929+00:00",
+      "log": "verify.log",
+      "log_sha256": "7f9400149472e794f67b71277e572e20d87b5fcc719ee3994ac5abada92256ba",
+      "result": "verify-result.json"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/Codex4 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-permission-467/ci-local-result.json -- make ci-local",
+      "exit_code": 0,
+      "sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+      "after_sha": "46721e3c5e7c7b033fe0490ee04ed23c416e13d9",
+      "started_at": "2026-12-09T08:27:25.305445+00:00",
+      "finished_at": "2026-12-09T08:29:05.397035+00:00",
+      "log": "ci-local.log",
+      "log_sha256": "41a154e568376578eb08ba7114227bb44b4034b6bd07eb314001838911a1e97c",
+      "result": "ci-local-result.json"
+    }
+  ],
+  "findings": [],
+  "prior_evidence": {
+    "sha": "e50c37bae2d06b96fb626add1affbb4435d55e0d",
+    "report": "../review-permission-e50/review.json",
+    "report_sha256": "1b0b3eec1bd21b60f43e0caaaa6912c38f2d4ebcb09af300eeae9790aac380b6",
+    "scope": "前端独立乱序、Go race、证书和唯一日志、隔离安装及签名、484 次权限压力"
+  },
+  "limits": [
+    "全场景诊断导出在原对照中未达到 p95 < 1.5 秒，k6 退出 99，未在本提交重跑",
+    "未实测正式安装、TCC、无托盘原生申请、切换真实用户、首帧、真实键鼠输入、Windows 实机或较低 macOS",
+    "macOS 本机构建报告部分对象部署目标 26.0 高于链接目标 11.0"
+  ]
+}
