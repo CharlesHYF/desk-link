@@ -259,7 +259,7 @@ connector.Connect(deviceId, deviceName, WithQuality)
 | 收到消息，状态与上次推送的相同 | 不推送 |
 | 流结束、出错、读不到发现文件（本机服务不可用） | 按无会话处理：上次状态有会话时推送 `{hasActiveSession:false}`，之后按退避重连 |
 | 重连后第一条消息 | 与上次推送比较，不同才推送 |
-| `ServiceShutdown` | 取消循环，不再推送，也不因退出时的断开推送无会话 |
+| `ServiceShutdown` | 取消循环，不再推送，也不因退出时的断开推送无会话；剪贴板本地流在取消时被主动关闭，空闲 `Receive` 不会阻塞等待任务结束，见 `clipboard.md` 取消停止 |
 | 监听方 panic | 捕获并记录日志，不影响其他监听方与订阅循环 |
 
 重连退避与节点状态监视相同（起始 1 秒、翻倍、上限 10 秒，收到消息后重置），每次重连前重新读取发现文件。Go 侧监听方由 T4 的托盘与提示条使用：`AddActiveSessionListener(listener func(ActiveSessionState))`，回调在订阅 goroutine 中执行，不得长时间阻塞。该方法带函数参数，只供 Go 侧调用，界面不调用。
