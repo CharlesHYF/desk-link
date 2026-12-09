@@ -19,7 +19,8 @@
 | LS-06 | `startLogin` 失败显示错误后不登录，再进入 | 不再显示旧错误，可重新发起登录 | `tests/views/onboardingLoginSkip.test.ts` |
 | LS-07 | `startLogin` 请求未返回时不登录，请求随后失败 | 失败不写入 `loginError`，`isLoginPending` 为 false，再进入无错误区 | `tests/views/onboardingLoginSkip.test.ts` |
 | LS-08 | 不登录后旧浏览器完成登录，推送 `running` | `nodeState` 为 `running`，`isSignedIn` 为 true，账号同步，不调用 `logout` | `tests/views/onboardingLoginSkip.test.ts` |
-| LS-09 | LS-08 之后重新进入登录步骤 | 不显示等待文案，保持已登录 | `tests/views/onboardingLoginSkip.test.ts` |
+| LS-09 | LS-08 之后重新进入登录步骤 | 不显示等待文案，显示"已登录 owner@example.com"与下一步按钮，不显示登录按钮 | `tests/views/onboardingLoginSkip.test.ts` |
+| LS-10 | 不登录后后台推送带 `errorMessage` 的 `needs-login` 事件 | `isLoginPending` 为 false，`loginError` 保留该新错误，重新进入显示该错误且不显示等待文案 | `tests/views/onboardingLoginSkip.test.ts` |
 
 ## 复现测试先失败的记录
 - 修复前命令：`npx vitest run tests/views/onboardingLoginSkip.test.ts`，9 项中 6 项失败。
@@ -27,4 +28,4 @@
 - LS-03 失败：`Cannot call trigger on an empty DOMWrapper`，重新进入后没有登录按钮。
 - LS-06 失败：`expected '服务未响应' to be ''`。
 - LS-07 失败：`expected '连接超时' to be ''`。
-- LS-02、LS-08、LS-09 在修复前已通过，作为防回退用例保留。
+- LS-02、LS-08、LS-09、LS-10 在修复前已通过，作为防回退用例保留。LS-09 与 LS-10 来自 PR 审查意见，只补强断言与边界覆盖，不改实现。

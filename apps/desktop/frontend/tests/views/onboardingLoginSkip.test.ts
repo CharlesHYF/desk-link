@@ -383,7 +383,37 @@ describe("暂不登录后旧浏览器延迟登录成功", () => {
 		const secondWrapper = await mountAtLoginStep();
 
 		expect(secondWrapper.text()).not.toContain(WAITING_TEXT);
+		expect(secondWrapper.text()).toContain("已登录 owner@example.com");
+		expect(secondWrapper.find('[data-action="login"]').exists()).toBe(false);
+		expect(secondWrapper.find('[data-action="next"]').exists()).toBe(true);
 		expect(deskStatus.nodeState).toBe("running");
+		expect(deskData.account.email).toBe("owner@example.com");
+
+		secondWrapper.unmount();
+	});
+});
+
+describe("暂不登录后后台推送新的登录错误", () => {
+	it("暂不登录后收到带错误信息的节点状态事件，错误按后台新事件保留且不再等待", async () => {
+		const firstWrapper = await mountAtLoginStep();
+
+		await loginThenSkipToDevices(firstWrapper);
+
+		nodeStateHandler?.({
+			state: "needs-login",
+			authUrl: LOGIN_AUTH_URL,
+			isLoginFinished: false,
+			errorMessage: "后台登录失败",
+		});
+		await flushPromises();
+
+		expect(deskStatus.isLoginPending).toBe(false);
+		expect(deskStatus.loginError).toBe("后台登录失败");
+
+		const secondWrapper = await mountAtLoginStep();
+
+		expect(secondWrapper.find('[data-testid="login-error"]').text()).toBe("后台登录失败");
+		expect(secondWrapper.text()).not.toContain(WAITING_TEXT);
 
 		secondWrapper.unmount();
 	});
