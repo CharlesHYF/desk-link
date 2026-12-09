@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "ce18581bdd4c59af6253e0ded39e83c041a953e6",
+ "base_sha": "c04866296aa1f28ef389a46bee7d89164883a29a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:484d3bf1-4841-411b-80e3-e29ff7f24a2f",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:login-skip-state:T1:ce18581bdd4c",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "85e4266af4eb1dda153d8d997a591a432d342a8b1ca3eb2a4fa0cdce4c2a5ed4",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-261388448/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat c04866296aa1f28ef389a46bee7d89164883a29a..ce18581bdd4c59af6253e0ded39e83c041a953e6; git log -1 --format='%an <%ae>%n%B' ce18581",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2de265f3e8e65776d72ec8d0e1a6a6d5541e6730c7230d66f0025287ed816bce",
+   "output_tail": "fix(onboarding): 跳过登录时清除登录等待与错误状态\n\n根因：引导页 skipLogin 只写完成标记并跳转，没有清除全局状态 deskStatus.isLoginPending 与 loginError。重新挂载的引导页在 isLoginPending 为 true 时判定为 waiting，导致登录 Loading -> 暂不登录 -> 首页 -> 再登录仍显示等待。\n\n修复：store 新增 cancelLoginWait，清除等待与错误，并用登录尝试序号丢弃跳过后才返回的 startLogin 失败；skipLogin 调用它并重置页面局部状态。不调用 Logout，不改 nodeState 与 authUrl，旧浏览器随后完成登录时仍按 running 同步。\n\n测试：tests/views/onboardingLoginSkip.test.ts 用真实 store 与路由覆盖连续流程、重复跳过、接口失败、延迟登录成功，修复前 6 项失败。同步 overview.md、desk-service.md 与 test_cases/desktop/regression。\n"
+  },
+  {
+   "cmd": "git diff c04866296aa1f28ef389a46bee7d89164883a29a..ce18581bdd4c59af6253e0ded39e83c041a953e6 -- apps/desktop/frontend/src docs test_cases",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "454a36f3bafc1ac7015eb418b187f5826847a215af5d660f1920befc5ef8ef75",
+   "output_tail": "+\n+## 复现测试先失败的记录\n+- 修复前命令：`npx vitest run tests/views/onboardingLoginSkip.test.ts`，9 项中 6 项失败。\n+- LS-01、LS-04、LS-05 失败：`expected true to be false`，对应 `deskStatus.isLoginPending` 跳过后仍为 true。\n+- LS-03 失败：`Cannot call trigger on an empty DOMWrapper`，重新进入后没有登录按钮。\n+- LS-06 失败：`expected '服务未响应' to be ''`。\n+- LS-07 失败：`expected '连接超时' to be ''`。\n+- LS-02、LS-08、LS-09 在修复前已通过，作为防回退用例保留。"
+  },
+  {
+   "cmd": "mkdir -p /tmp/desklink-T1-verify-ce18581b && (make ci-local > /tmp/desklink-T1-verify-ce18581b/ci-local.log 2>&1; echo $? > /tmp/desklink-T1-verify-ce18581b/ci-local.exit)",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-T1-verify-1-ce18581b/apps/desktop/frontend && mkdir -p .verify_probe_T1/tests && cp ../../../verify_probe/tests/probe_verify.test.ts .verify_probe_T1/tests/ && npx vitest run --dir .verify_probe_T1 2>&1 | tail -40",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "D=/tmp/desklink-T1-verify-ce18581b/parent; git -C /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-T1-verify-1-ce18581b archive c04866296aa1f28ef389a46bee7d89164883a29a apps/desktop/frontend | (mkdir -p $D && tar -x -C $D) && ln -s /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-T1-verify-1-ce18581b/apps/desktop/frontend/node_modules $D/apps/desktop/frontend/node_modules && cp /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-T1-verify-1-ce18581b/apps/desktop/frontend/tests/views/onboardingLoginSkip.test.ts $D/apps/desktop/frontend/tests/views/ && mkdir -p $D/apps/desktop/frontend/.verify_probe_T1/tests && cp /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-T1-verify-1-ce18581b/verify_probe/tests/probe_verify.test.ts $D/apps/desktop/frontend/.verify_probe_T1/tests/ && cd $D/apps/desktop/frontend && npx vitest run tests/views/onboardingLoginSkip.test.ts 2>&1 | grep -E \"✓|×|Tests |FAIL\" | head -20; npx vitest run --dir .verify_probe_T1 2>&1 | grep -E \"✓|×|Tests |AssertionError|PROBE\" | head",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/onboardingLoginSkip.test.ts",
+   "line": 75,
+   "description": "任务要求用真实 store 和路由跑完连续流程，但新测试是在测试内用 createMemoryHistory 自建了只含 3 条桩路由的路由，并直接 mount OnboardingView，绕过了应用真实路由表 @/router 的 beforeEach 引导守卫，也没走设备页的'去登录'入口(router.push('/onboarding') 会从欢迎页开始)。用户的真实操作'首页 -> 再登录'只是用桩路由模拟的。目前实现在真实路由下行为正确，所以只算测试覆盖缺口，不影响结果正确性。",
+   "evidence": "verify_probe/tests/probe_verify.test.ts 的用例'守卫进入引导 -> 登录 -> 不登录 -> 设备页去登录 -> 登录步骤可再次登录'用的是真实 @/router、真实 Devices 页和 RouterView：在 ce18581 上通过；在父提交 c048662 上失败，报 AssertionError: expected '欢迎部署系统权限4登录5允许被控6完成登录 Tailscale...' not to contain '请在浏览器中完成登录'"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 311,
+   "description": "cancelLoginWait 只拦住了跳过后才返回的 startLogin 失败，没有拦 handleNodeState 里跳过后才推送的 errorMessage(来源是 host-service localservice/service.go:111 的 event.ErrMessage)。跳过后如果旧登录再推来错误，deskStatus.loginError 会被重新写入，重新进入登录步骤时显示'登录没有完成'和重试按钮，看不到'登录 Tailscale'按钮。任务没有明确规定这种情况，影响较小，可以考虑在跳过后对非 running 状态的旧错误也做同样处理。",
+   "evidence": "探测用例'跳过后旧登录推送错误消息时，重新进入是否仍显示旧错误'的输出：PROBE late-error loginError= \"旧登录失败\" hasLoginButton= false"
+  }
+ ],
+ "created_at": "2026-12-09T04:44:48Z"
+}
