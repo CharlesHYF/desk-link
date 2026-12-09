@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "role": "pr-reviewer",
+ "scope": "pr",
+ "verified_sha": "d370b17c25697e1d9284b2fe5248d1f61754b743",
+ "base_sha": "902a0afe0556adab578c2b3c77e2a29654b0ad19",
+ "verdict": "fail",
+ "verifier": {
+  "agent_id": "pr-reviewer:77c4ddaa-a5ea-4f1d-8e96-812400d7114e",
+  "model": "opus"
+ },
+ "author": {
+  "agent_ids": [
+   "coder:login-skip-state:T1:ce18581bdd4c"
+  ],
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 2,
+  "output_sha256": "ef96db48f72fa45cb249bbd98ff257664cc5d8af1e837aca44bab2ccae70ab6f",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3352419659/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nmake: *** [ci-local] Error 1"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 902a0afe0556adab578c2b3c77e2a29654b0ad19..d370b17c25697e1d9284b2fe5248d1f61754b743 -- apps/desktop/frontend/src docs test_cases",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "454a36f3bafc1ac7015eb418b187f5826847a215af5d660f1920befc5ef8ef75",
+   "output_tail": "+\n+## 复现测试先失败的记录\n+- 修复前命令：`npx vitest run tests/views/onboardingLoginSkip.test.ts`，9 项中 6 项失败。\n+- LS-01、LS-04、LS-05 失败：`expected true to be false`，对应 `deskStatus.isLoginPending` 跳过后仍为 true。\n+- LS-03 失败：`Cannot call trigger on an empty DOMWrapper`，重新进入后没有登录按钮。\n+- LS-06 失败：`expected '服务未响应' to be ''`。\n+- LS-07 失败：`expected '连接超时' to be ''`。\n+- LS-02、LS-08、LS-09 在修复前已通过，作为防回退用例保留。"
+  },
+  {
+   "cmd": "git log --format='%h %an <%ae> | %cn%n%B---' 902a0af..d370b17 | cat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "08032a8aaf5979d61dc6db3bd9b354a139919808986849250195fb39d3d1b6c2",
+   "output_tail": "fix(onboarding): 跳过登录时清除登录等待与错误状态\n\n根因：引导页 skipLogin 只写完成标记并跳转，没有清除全局状态 deskStatus.isLoginPending 与 loginError。重新挂载的引导页在 isLoginPending 为 true 时判定为 waiting，导致登录 Loading -> 暂不登录 -> 首页 -> 再登录仍显示等待。\n\n修复：store 新增 cancelLoginWait，清除等待与错误，并用登录尝试序号丢弃跳过后才返回的 startLogin 失败；skipLogin 调用它并重置页面局部状态。不调用 Logout，不改 nodeState 与 authUrl，旧浏览器随后完成登录时仍按 running 同步。\n\n测试：tests/views/onboardingLoginSkip.test.ts 用真实 store 与路由覆盖连续流程、重复跳过、接口失败、延迟登录成功，修复前 6 项失败。同步 overview.md、desk-service.md 与 test_cases/desktop/regression。\n---"
+  },
+  {
+   "cmd": "mkdir -p /tmp/desklink-review-login-skip-a1 && make ci-local > /tmp/desklink-review-login-skip-a1/ci-local.log 2>&1; echo \"exit=$?\" > /tmp/desklink-review-login-skip-a1/ci-local.exit; tail -40 /tmp/desklink-review-login-skip-a1/ci-local.log; cat /tmp/desklink-review-login-skip-a1/ci-local.exit",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-pr-review-1-a1/verify_probe && ln -sfn ../apps/desktop/frontend/node_modules node_modules && python3 test_probe_pr.py; echo \"exit=$?\"",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "mkdir -p /tmp/desklink-review-login-skip-a1/base2 && git -C /Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-pr-review-1-a1 archive c048662 apps/desktop/frontend | tar -x -C /tmp/desklink-review-login-skip-a1/base2",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "ROOT=/Library/CodeProject/desk-link/.charles-coding/wt/login-skip-state/_review-pr-review-1-a1; BASE=/tmp/desklink-review-login-skip-a1/base2/apps/desktop/frontend; cp $ROOT/apps/desktop/frontend/tests/views/onboardingLoginSkip.test.ts $BASE/tests/views/ && ln -sfn $ROOT/apps/desktop/frontend/node_modules $BASE/node_modules && cd $BASE && npx vitest run tests/views/onboardingLoginSkip.test.ts 2>&1 | grep -E \"✓|×|Tests |AssertionError|Error:\" | head -30",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/views/onboardingLoginSkip.test.ts",
+   "line": 369,
+   "description": "测试名写的是\"延迟登录成功后重新进入引导，登录步骤显示已登录账号\"，但断言只检查了没有等待文案、nodeState 为 running，没有检查账号是否显示，也没有检查引导是否自动越过登录步骤。名字承诺的内容比实际验证的多，这个用例防不住\"账号显示错误\"类的回退。",
+   "evidence": "onboardingLoginSkip.test.ts:385-386 只有 expect(secondWrapper.text()).not.toContain(WAITING_TEXT) 和 expect(deskStatus.nodeState).toBe(\"running\")。账号同步只在 LS-08（第 365 行）用 deskData.account.email 断言过。我补的探测 P3（verify_probe/login_skip_probe.test.ts）确认：重新进入并停在登录步骤时收到 running，页面会进入下一步、账号同步为 owner@example.com，探测通过。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/store/modules/desk.ts",
+   "line": 311,
+   "description": "cancelLoginWait 只拦截跳过之后才返回的 startLogin 失败。跳过后如果后台再推送带 errorMessage 的 desk:node-state，handleNodeState 仍会写入 loginError，重新进入登录步骤时会显示这条错误。这是后台的新事件，不是本次界面状态，符合任务里\"清理本次界面等待和错误\"的范围，不算缺陷；只是 overview.md 里没有写明这一点。",
+   "evidence": "探测 P4 实跑通过：跳过后调用 nodeStateHandler({state:\"needs-login\", errorMessage:\"后台登录失败\"})，之后 deskStatus.loginError === \"后台登录失败\"，isLoginPending === false。desk.ts:311-313：if (payload.errorMessage !== \"\") { deskStatus.loginError = payload.errorMessage; }"
+  }
+ ],
+ "created_at": "2026-12-09T04:57:57Z"
+}
