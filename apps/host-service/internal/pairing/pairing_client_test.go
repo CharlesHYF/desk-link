@@ -40,13 +40,13 @@ const chainTimeout = 400 * time.Millisecond
 
 // chainSunshine 是按真实 Sunshine 管理接口契约响应的 HTTPS 测试服务端。
 type chainSunshine struct {
-	mutex       sync.Mutex
-	getBody     string
-	getStatus   int
-	postBody    string
-	postStatus  int
-	postedBodys []map[string]string
-	client      *sunshine.Client
+	mutex        sync.Mutex
+	getBody      string
+	getStatus    int
+	postBody     string
+	postStatus   int
+	postedBodies []map[string]string
+	client       *sunshine.Client
 }
 
 // newChainSunshine 启动测试服务端并创建核对其证书的真实 sunshine.Client。
@@ -102,7 +102,7 @@ func (fake *chainSunshine) serve(writer http.ResponseWriter, request *http.Reque
 	var posted map[string]string
 
 	_ = json.Unmarshal(content, &posted)
-	fake.postedBodys = append(fake.postedBodys, posted)
+	fake.postedBodies = append(fake.postedBodies, posted)
 
 	writer.WriteHeader(fake.postStatus)
 	_, _ = writer.Write([]byte(fake.postBody))
@@ -121,7 +121,7 @@ func (fake *chainSunshine) getPosted() []map[string]string {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 
-	return append([]map[string]string(nil), fake.postedBodys...)
+	return append([]map[string]string(nil), fake.postedBodies...)
 }
 
 // newChainSubmitter 创建使用真实 sunshine.Client 的提交器。

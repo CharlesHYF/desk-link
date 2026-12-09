@@ -30,8 +30,9 @@
 | SUN-023 | P1 | 提交 PIN 边界 | - | 名称 1 字节、128 字节、42 个汉字 | 提交成功 | 与预计一致 | Pass | 边界 |
 | SUN-024 | P0 | 接口拒绝 | 状态码 400、401；响应 status 为 false、"false"、"False" | 提交 PIN | 返回 ErrAPIRejected，错误信息含状态码或原因，不含密码 | 与预计一致 | Pass | 异常 |
 | SUN-025 | P1 | 成功响应的 status 变体 | status 为 true、"true"、缺省、空体、非 JSON | 忘记全部客户端 | 视为成功 | 与预计一致 | Pass | 响应字段未能联网核对，见模块文档待实测 |
-| SUN-026 | P0 | 获取待配对请求 | 响应为顶层数组、对象内数组、缺 pairing_id 元素、空数组、无数组、空体 | GET /api/pin | 按宽松规则取出 pairing_id 与名称，缺失时返回空 | 与预计一致 | Pass | - |
-| SUN-027 | P2 | 待配对响应不是合法 JSON | 响应体被截断 | GET /api/pin | 返回错误 | 与预计一致 | Pass | 异常 |
+| SUN-026 | P0 | 获取待配对请求 | 响应为真实格式单个请求、旧请求在前新请求在后的两个请求、空数组 | GET /api/pin | 按响应顺序取出 id 与 name；`{"pairings":[]}` 返回空列表 | 与预计一致 | Pass | TestListPendingPairings，契约为 `{"pairings":[{"id","name"}]}` |
+| SUN-027 | P0 | 待配对响应不符合契约 | 空体、非法 JSON、非 JSON、缺 pairings、pairings 为 null 或非数组、顶层数组、旧字段 pairing_id、元素缺 id | GET /api/pin | 均返回 ErrUnexpectedResponse，不返回列表，也不是 ErrAPIRejected | 与预计一致 | Pass | TestListPendingPairingsRejectsUnexpectedResponses，异常 |
+| SUN-027A | P0 | 待配对请求被接口拒绝 | 业务 status 为 false、字符串 false、状态码 401、500 | GET /api/pin | 均返回 ErrAPIRejected，不返回列表 | 与预计一致 | Pass | TestListPendingPairingsReportsAPIRejection，异常 |
 | SUN-028 | P0 | 获取已配对客户端 | 响应含两个客户端 | GET /api/clients/list | 返回名称与 uuid；空列表返回空 | 与预计一致 | Pass | - |
 | SUN-029 | P0 | 忘记一个与全部客户端 | - | uuid = u-1；全部 | POST /api/clients/unpair 带 uuid；POST /api/clients/unpair-all | 与预计一致 | Pass | prd 3.4 |
 | SUN-030 | P1 | uuid 为空 | - | uuid = "" | 返回 ErrInvalidArgument，不发送请求 | 与预计一致 | Pass | 异常 |
