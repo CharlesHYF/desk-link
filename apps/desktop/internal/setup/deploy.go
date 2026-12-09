@@ -8,9 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
@@ -25,6 +29,9 @@ const (
 
 	// bundleNotInstalledMessage 是应用包不在"应用程序"目录时给用户的提示。
 	bundleNotInstalledMessage = "请先把 DeskLink 拖进'应用程序'再打开"
+
+	deployRuntimeTimeout      = 25 * time.Second
+	deployRuntimePollInterval = 250 * time.Millisecond
 
 	// maxOutputSummaryLength 是错误信息中保留的 osascript 输出最大字节数。
 	maxOutputSummaryLength = 256
@@ -85,8 +92,24 @@ func checkBundleInstalled(bundlePath string) bool {
 	return !strings.Contains(bundlePath, "/AppTranslocation/")
 }
 
-// queryDeployStatus 先检查应用包位置，再查询后台服务状态。
+// queryDeployStatus 一次读取部署及认证运行状态。
 func (service *Service) queryDeployStatus(ctx context.Context) (DeployStatusResponse, error) {
+	response, err := service.queryDeployment(ctx)
+	if err != nil || !response.IsServiceLoaded || service.GetRuntimeState == nil {
+		return response, err
+	}
+
+	runtimeState, stateErr := service.GetRuntimeState(ctx)
+	if stateErr != nil || runtimeState != localapi.RuntimeRunning {
+		response.State = DeployStateStopped
+		response.Message = "后台服务已加载，尚未启动业务"
+	}
+
+	return response, nil
+}
+
+// queryDeployment 核对安装文件、版本及已加载的后台服务定义。
+func (service *Service) queryDeployment(ctx context.Context) (DeployStatusResponse, error) {
 	if service.GOOS != "darwin" {
 		return service.buildStatusResponse(DeployStateUnsupported, "", "当前系统不需要部署后台服务"), nil
 	}
@@ -116,21 +139,12 @@ func (service *Service) queryDeployStatus(ctx context.Context) (DeployStatusResp
 	}
 
 	response := service.buildStatusResponse(string(status.State), status.ServiceVersion, describeDeployState(status.State))
-	if status.State == macdeploy.StateReady {
-		response.IsServiceLoaded = true
-		if service.GetRuntimeState != nil {
-			runtimeState, stateErr := service.GetRuntimeState(ctx)
-			if stateErr != nil || runtimeState != localapi.RuntimeRunning {
-				response.State = DeployStateStopped
-				response.Message = "后台服务已加载，尚未启动业务"
-			}
-		}
-	}
+	response.IsServiceLoaded = status.State == macdeploy.StateReady
 
 	return response, nil
 }
 
-// runDeploy 执行管理员授权部署，成功后重新查询状态。
+// runDeploy 仅在需要安装时请求管理员授权，并等待已加载的后台服务就绪。
 func (service *Service) runDeploy(ctx context.Context) (DeployStatusResponse, error) {
 	if service.GOOS != "darwin" {
 		return service.buildStatusResponse(DeployStateUnsupported, "", "当前系统不需要部署后台服务"), nil
@@ -159,6 +173,15 @@ func (service *Service) runDeploy(ctx context.Context) (DeployStatusResponse, er
 		}
 	}
 
+	installed, statusErr := service.queryDeployment(ctx)
+	if err := ctx.Err(); err != nil {
+		return DeployStatusResponse{}, err
+	}
+
+	if statusErr == nil && installed.IsServiceLoaded {
+		return service.waitForDeployRuntime(ctx, installed)
+	}
+
 	helperPath := resolveHelperPath(bundlePath)
 	script := buildDeployScript(helperPath, bundlePath, allowMissingSunshine)
 
@@ -167,7 +190,86 @@ func (service *Service) runDeploy(ctx context.Context) (DeployStatusResponse, er
 		return DeployStatusResponse{}, classifyDeployError(stdout, err)
 	}
 
-	return service.queryDeployStatus(ctx)
+	installed, err = service.queryDeployment(ctx)
+	if contextErr := ctx.Err(); contextErr != nil {
+		return DeployStatusResponse{}, contextErr
+	}
+
+	if err != nil || !installed.IsServiceLoaded {
+		return installed, err
+	}
+
+	return service.waitForDeployRuntime(ctx, installed)
+}
+
+// waitForDeployRuntime 只读取已加载服务的认证状态，持续未就绪时报告超时。
+func (service *Service) waitForDeployRuntime(ctx context.Context, response DeployStatusResponse) (DeployStatusResponse, error) {
+	if service.GetRuntimeState == nil {
+		return response, nil
+	}
+
+	waitCtx, cancel := context.WithTimeout(ctx, deployRuntimeTimeout)
+	defer cancel()
+
+	ticker := time.NewTicker(deployRuntimePollInterval)
+	defer ticker.Stop()
+
+	var lastError error
+	for waitCtx.Err() == nil {
+		state, err := service.GetRuntimeState(waitCtx)
+		if waitCtx.Err() != nil {
+			break
+		}
+
+		switch {
+		case err == nil && state == localapi.RuntimeRunning:
+			return response, nil
+		case err == nil && state != localapi.RuntimeStarting:
+			return DeployStatusResponse{}, describeDeployRuntimeFailure(state)
+		case err != nil && !shouldRetryDeployRuntimeRead(err):
+			return DeployStatusResponse{}, fmt.Errorf("无法核验后台服务的运行状态: %w", err)
+		}
+
+		lastError = err
+		select {
+		case <-waitCtx.Done():
+		case <-ticker.C:
+		}
+	}
+
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return DeployStatusResponse{}, context.Canceled
+	}
+
+	return DeployStatusResponse{}, fmt.Errorf("等待后台服务启动超时，请稍候后点继续重新检查: %w", errors.Join(waitCtx.Err(), lastError))
+}
+
+func shouldRetryDeployRuntimeRead(err error) bool {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+
+	switch connect.CodeOf(err) {
+	case connect.CodeUnimplemented, connect.CodeUnavailable, connect.CodeDeadlineExceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+func describeDeployRuntimeFailure(state string) error {
+	switch state {
+	case localapi.RuntimeWaiting:
+		return errors.New("后台服务等待启动，请重新打开 DeskLink")
+	case localapi.RuntimeRetryOnly, localapi.RuntimeStopFailed:
+		return errors.New("后台服务仍需完成上一次退出清理")
+	case localapi.RuntimeStopping:
+		return errors.New("后台服务正在退出，请稍候后重新检查")
+	case localapi.RuntimeFailed:
+		return errors.New("后台服务启动失败，请查看诊断日志")
+	default:
+		return fmt.Errorf("无法核验后台服务的运行状态: %q", state)
+	}
 }
 
 // checkSunshineBundle 检查应用包内存在 Sunshine.app 目录，缺失时返回 ErrSunshineBundleMissing。

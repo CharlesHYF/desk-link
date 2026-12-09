@@ -110,7 +110,12 @@ export async function runDeploy(): Promise<void> {
 	setupState.deployError = "";
 
 	try {
-		setupState.deployStatus = await deskSetupSource.deploy();
+		const status = await deskSetupSource.deploy();
+		setupState.deployStatus = status;
+
+		if (status.state === "stopped" || status.state === "not-deployed" || status.state === "outdated") {
+			setupState.deployError = status.message || "无法确认后台服务已就绪";
+		}
 	} catch (error) {
 		setupState.deployError = getErrorText(error);
 	} finally {
