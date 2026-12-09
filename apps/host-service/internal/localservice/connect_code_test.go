@@ -1,6 +1,6 @@
 // LocalService 连接码接口的集成测试，使用真实的连接码管理器
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package localservice
 
@@ -147,6 +147,9 @@ func TestConnectCodeRpcsReturnUnimplementedWithoutManager(t *testing.T) {
 	_, err = client.RespondConnectRequest(ctx, connect.NewRequest(&desklinkv1.RespondConnectRequestRequest{}))
 	requireConnectCode(t, err, connect.CodeUnimplemented)
 
+	_, err = client.VerifyConnectRequest(ctx, connect.NewRequest(&desklinkv1.VerifyConnectRequestRequest{RequestId: "unknown"}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
+
 	stream, err := client.WatchConnectRequests(ctx, connect.NewRequest(&desklinkv1.WatchConnectRequestsRequest{}))
 	require.NoError(t, err)
 	assert.False(t, stream.Receive())
@@ -186,6 +189,49 @@ func TestWatchConnectRequestsAndRespond(t *testing.T) {
 
 	require.True(t, stream.Receive())
 	assert.True(t, stream.Msg().GetIsResolved())
+}
+
+func TestVerifyConnectRequestConfirmsHostStateBeforeStreamIsConsumed(t *testing.T) {
+	manager := newRealManager(t, 5*time.Second)
+	client := newConnectCodeClient(t, manager)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	events := manager.WatchRequests(ctx)
+	result := make(chan error, 1)
+	code := manager.GetInfo().TemporaryCode
+
+	go func() {
+		result <- manager.VerifyCredential(ctx, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, code, "192.0.2.4:9", nil)
+	}()
+
+	var pending connectcode.ConfirmEvent
+	select {
+	case pending = <-events:
+	case <-ctx.Done():
+		t.Fatal("等待主机发出确认请求超时")
+	}
+
+	verifyRequest := &desklinkv1.VerifyConnectRequestRequest{RequestId: pending.RequestID}
+	response, err := client.VerifyConnectRequest(ctx, connect.NewRequest(verifyRequest))
+	require.NoError(t, err)
+	require.True(t, response.Msg.GetIsPending())
+
+	unknown, err := client.VerifyConnectRequest(ctx, connect.NewRequest(&desklinkv1.VerifyConnectRequestRequest{RequestId: "unknown"}))
+	require.NoError(t, err)
+	require.False(t, unknown.Msg.GetIsPending())
+
+	_, err = client.VerifyConnectRequest(ctx, connect.NewRequest(&desklinkv1.VerifyConnectRequestRequest{}))
+	requireConnectCode(t, err, connect.CodeInvalidArgument)
+
+	_, err = client.RespondConnectRequest(ctx, connect.NewRequest(&desklinkv1.RespondConnectRequestRequest{RequestId: pending.RequestID, IsAllowed: true}))
+	require.NoError(t, err)
+
+	response, err = client.VerifyConnectRequest(ctx, connect.NewRequest(verifyRequest))
+	require.NoError(t, err)
+	require.False(t, response.Msg.GetIsPending())
+	require.NoError(t, <-result)
+	require.True(t, (<-events).IsResolved)
 }
 
 func TestRespondUnknownConnectRequestReturnsNotFound(t *testing.T) {

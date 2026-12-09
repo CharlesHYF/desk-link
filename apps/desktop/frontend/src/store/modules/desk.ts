@@ -6,7 +6,7 @@
 import { reactive } from "vue";
 
 import { CLIPBOARD_SKIPPED_TEXT, DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTERVAL_MS } from "@/constants";
-import { connectCodeDataSource, connectionRecordDataSource, deskDataSource, installerDataSource } from "@/services";
+import { connectCodeDataSource, connectionRecordDataSource, connectRequestDataSource, deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
 import { buildCodePeerDevice, buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
 import { calculatePercent } from "@/utils/transfer";
@@ -22,7 +22,8 @@ import type {
 	ConnectionRecordFilterReqVO,
 	ConnectionRecordRespVO,
 	ConnectProgressRespVO,
-	ConnectRequestEvent,
+	ConnectRequestRespVO,
+	ConnectRequestsRespVO,
 	ConnectStage,
 	DeskDevice,
 	DeskSessionEnded,
@@ -51,8 +52,12 @@ import type {
 	ValidateInstallDirRespVO,
 } from "@/types";
 
-const WATCH_RETRY_MIN_MS = 1000;
-const WATCH_RETRY_MAX_MS = 10000;
+interface ConnectRequestReply {
+	phase: "submitting" | "awaiting-verification" | "retry-ready" | "closed";
+	expiresAtMs: number;
+	retryVersion: number;
+	isVerifying: boolean;
+}
 
 export const deskData = reactive<DeskSnapshot>({
 	account: {
@@ -127,7 +132,7 @@ export const recordsState = reactive<RecordsState>({
 	errorMessage: "",
 });
 
-export const connectRequestState = reactive<{ pending: ConnectRequestEvent | null }>({
+export const connectRequestState = reactive<{ pending: ConnectRequestRespVO | null }>({
 	pending: null,
 });
 
@@ -199,6 +204,10 @@ export const deskTransferNotice = reactive<DeskTransferNotice>({
 
 const CANCELLED_REASON = "cancelled";
 
+const CONNECT_REQUEST_SUBSCRIBE_RETRY_MS = 500;
+
+const MAX_CONNECT_REQUEST_SUBSCRIBE_RETRIES = 3;
+
 const MAX_TRANSFER_BATCH_HISTORY = 20;
 
 const UNKNOWN_REASON = "unknown";
@@ -216,6 +225,12 @@ let lastConnectDeviceId = "";
 let recordsRequestSerial = 0;
 
 let loginAttemptSerial = 0;
+
+const connectRequestReplies = new Map<string, ConnectRequestReply>();
+
+let connectRequestRetryVersion = 0;
+
+let scheduleConnectRequestRefresh: (() => void) | undefined;
 
 /**
  * 取出错误的可读文案
@@ -1214,7 +1229,42 @@ export async function respondConnectRequest(isAllowed: boolean): Promise<void> {
 	}
 
 	connectRequestState.pending = null;
-	await connectCodeDataSource.respondConnectRequest(request.requestId, isAllowed);
+
+	const previousReply = connectRequestReplies.get(request.requestId);
+
+	if (request.expiresAtMs <= Date.now() || (previousReply && previousReply.phase !== "retry-ready")) {
+		return;
+	}
+
+	const reply: ConnectRequestReply = {
+		phase: "submitting",
+		expiresAtMs: request.expiresAtMs,
+		retryVersion: 0,
+		isVerifying: false,
+	};
+	connectRequestReplies.set(request.requestId, reply);
+
+	try {
+		if (previousReply) {
+			const isPending = await connectCodeDataSource.verifyConnectRequest(request.requestId);
+
+			if (!isPending || request.expiresAtMs <= Date.now()) {
+				reply.phase = "closed";
+
+				return;
+			}
+		}
+
+		await connectCodeDataSource.respondConnectRequest(request.requestId, isAllowed);
+		reply.phase = "closed";
+	} catch (error) {
+		connectRequestRetryVersion += 1;
+		reply.phase = "awaiting-verification";
+		reply.retryVersion = connectRequestRetryVersion;
+		scheduleConnectRequestRefresh?.();
+
+		throw error;
+	}
 }
 
 /**
@@ -1295,83 +1345,218 @@ export async function clearConnectionRecords(): Promise<void> {
 }
 
 /**
- * 等待指定毫秒数，signal 取消时提前结束
- * @param delayMs 等待毫秒数
- * @param signal 取消等待的信号
+ * 订阅桌面确认事件，在监听就绪、答复失败和窗口恢复时读取当前请求
  */
-function waitDelay(delayMs: number, signal: AbortSignal): Promise<void> {
-	return new Promise((resolve) => {
-		const timer = setTimeout(resolve, delayMs);
+export function startWatchConnectRequests(): () => void {
+	let isStopped = false;
+	let lastRevision = -1;
+	let latestRequest: ConnectRequestRespVO | null = null;
+	let hasTriedSubscription = false;
+	let isSubscribing = false;
+	let subscribeRetryCount = 0;
+	let unsubscribe: InstallerUnsubscribe | undefined;
+	let expirationTimer: ReturnType<typeof setTimeout> | undefined;
+	let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+	let subscribeRetryTimer: ReturnType<typeof setTimeout> | undefined;
 
-		signal.addEventListener(
-			"abort",
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true },
-		);
-	});
-}
-
-/**
- * 处理一条本机确认请求事件，请求结束或状态变化后同步刷新连接码状态
- * @param event 订阅收到的事件
- */
-function applyConnectRequestEvent(event: ConnectRequestEvent): void {
-	if (event.isStateChanged) {
-		loadConnectCodeInfo().catch(() => undefined);
-
-		return;
-	}
-
-	if (!event.isResolved) {
-		connectRequestState.pending = event;
-
-		return;
-	}
-
-	if (connectRequestState.pending?.requestId === event.requestId) {
-		connectRequestState.pending = null;
-	}
-
-	loadConnectCodeInfo().catch(() => undefined);
-}
-
-/**
- * 订阅本机确认请求，订阅失败或连接断开后按退避间隔自动重连，signal 取消后停止
- * @param signal 停止订阅的信号
- */
-async function runConnectRequestWatch(signal: AbortSignal): Promise<void> {
-	let retryDelayMs = WATCH_RETRY_MIN_MS;
-
-	while (!signal.aborted) {
-		try {
-			await connectCodeDataSource.watchConnectRequests(applyConnectRequestEvent, signal);
-			retryDelayMs = WATCH_RETRY_MIN_MS;
-		} catch {
-			retryDelayMs = Math.min(retryDelayMs * 2, WATCH_RETRY_MAX_MS);
-		}
-
-		if (signal.aborted) {
+	function applySnapshot(snapshot: ConnectRequestsRespVO, retryVersion?: number): void {
+		if (isStopped) {
 			return;
 		}
 
-		// 断开期间可能错过请求结束事件，清除旧弹窗并重新读取状态，重连后服务会重新推送等待中的请求
-		connectRequestState.pending = null;
-		loadConnectCodeInfo().catch(() => undefined);
+		if (snapshot.isStateChanged) {
+			void loadConnectCodeInfo().catch(() => undefined);
+		}
 
-		await waitDelay(retryDelayMs, signal);
+		if (snapshot.revision < lastRevision) {
+			return;
+		}
+
+		lastRevision = snapshot.revision;
+
+		const now = Date.now();
+
+		for (const [requestId, reply] of connectRequestReplies) {
+			if (reply.expiresAtMs <= now) {
+				connectRequestReplies.delete(requestId);
+			}
+		}
+
+		const request = snapshot.pending;
+		latestRequest = request;
+
+		if (!request || request.expiresAtMs <= now) {
+			showPendingRequest(null);
+
+			return;
+		}
+
+		const reply = connectRequestReplies.get(request.requestId);
+
+		if (reply && reply.phase !== "retry-ready") {
+			showPendingRequest(null);
+
+			if (reply.phase === "awaiting-verification" && retryVersion !== undefined && retryVersion >= reply.retryVersion && !reply.isVerifying) {
+				void verifyRetry(request.requestId, reply);
+			}
+
+			return;
+		}
+
+		showPendingRequest(request);
 	}
-}
 
-/**
- * 订阅本机确认请求与连接码状态变化，断线后自动重连，返回停止订阅的函数
- */
-export function startWatchConnectRequests(): () => void {
-	const controller = new AbortController();
+	function showPendingRequest(request: ConnectRequestRespVO | null): void {
+		clearTimeout(expirationTimer);
 
-	runConnectRequestWatch(controller.signal).catch(() => undefined);
+		const now = Date.now();
 
-	return () => controller.abort();
+		if (!request || request.expiresAtMs <= now) {
+			connectRequestState.pending = null;
+
+			return;
+		}
+
+		connectRequestState.pending = request;
+		expirationTimer = setTimeout(() => {
+			connectRequestState.pending = null;
+		}, request.expiresAtMs - now);
+	}
+
+	async function verifyRetry(requestId: string, reply: ConnectRequestReply): Promise<void> {
+		reply.isVerifying = true;
+
+		try {
+			const isPending = await connectCodeDataSource.verifyConnectRequest(requestId);
+
+			if (isStopped || connectRequestReplies.get(requestId) !== reply) {
+				return;
+			}
+
+			if (!isPending) {
+				reply.phase = "closed";
+
+				return;
+			}
+
+			if (latestRequest?.requestId === requestId && latestRequest.expiresAtMs > Date.now()) {
+				reply.phase = "retry-ready";
+				showPendingRequest(latestRequest);
+			}
+		} catch {
+			// 核验失败时继续等待，前台读取可再次核验。
+		} finally {
+			reply.isVerifying = false;
+		}
+	}
+
+	function refreshSnapshot(): void {
+		clearTimeout(refreshTimer);
+
+		const retryVersion = connectRequestRetryVersion;
+
+		void connectRequestDataSource.getConnectRequests().then((snapshot) => {
+			applySnapshot(snapshot, retryVersion);
+		}).catch(() => undefined);
+	}
+
+	function scheduleSnapshotRefresh(): void {
+		clearTimeout(refreshTimer);
+		refreshTimer = setTimeout(refreshSnapshot, 0);
+	}
+
+	function scheduleSubscriptionRetry(): void {
+		if (subscribeRetryCount >= MAX_CONNECT_REQUEST_SUBSCRIBE_RETRIES) {
+			return;
+		}
+
+		const delay = CONNECT_REQUEST_SUBSCRIBE_RETRY_MS * 2 ** subscribeRetryCount;
+
+		subscribeRetryCount += 1;
+		subscribeRetryTimer = setTimeout(subscribe, delay);
+	}
+
+	async function subscribe(): Promise<void> {
+		if (isStopped || isSubscribing || unsubscribe) {
+			return;
+		}
+
+		const isFirstAttempt = !hasTriedSubscription;
+
+		hasTriedSubscription = true;
+		isSubscribing = true;
+
+		let isAttemptActive = true;
+		let stopSubscription: InstallerUnsubscribe;
+
+		try {
+			stopSubscription = await connectRequestDataSource.subscribeConnectRequests((snapshot) => {
+				if (isAttemptActive) {
+					applySnapshot(snapshot);
+				}
+			});
+		} catch {
+			isAttemptActive = false;
+
+			if (isStopped) {
+				return;
+			}
+
+			if (isFirstAttempt) {
+				refreshSnapshot();
+			}
+
+			scheduleSubscriptionRetry();
+
+			return;
+		} finally {
+			isSubscribing = false;
+		}
+
+		if (isStopped) {
+			stopSubscription();
+
+			return;
+		}
+
+		unsubscribe = stopSubscription;
+		refreshSnapshot();
+	}
+
+	function refreshFocusedWindow(): void {
+		refreshSnapshot();
+
+		if (!unsubscribe && !isSubscribing) {
+			clearTimeout(subscribeRetryTimer);
+			subscribeRetryCount = 0;
+			void subscribe();
+		}
+	}
+
+	function refreshVisibleWindow(): void {
+		if (!document.hidden) {
+			refreshFocusedWindow();
+		}
+	}
+
+	scheduleConnectRequestRefresh = scheduleSnapshotRefresh;
+	window.addEventListener("focus", refreshFocusedWindow);
+	document.addEventListener("visibilitychange", refreshVisibleWindow);
+	void subscribe();
+
+	return () => {
+		isStopped = true;
+		unsubscribe?.();
+		window.removeEventListener("focus", refreshFocusedWindow);
+		document.removeEventListener("visibilitychange", refreshVisibleWindow);
+		clearTimeout(expirationTimer);
+		clearTimeout(refreshTimer);
+		clearTimeout(subscribeRetryTimer);
+
+		if (scheduleConnectRequestRefresh === scheduleSnapshotRefresh) {
+			scheduleConnectRequestRefresh = undefined;
+		}
+
+		connectRequestState.pending = null;
+	};
 }

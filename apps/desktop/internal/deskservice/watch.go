@@ -1,6 +1,6 @@
 // 后台监视本机节点状态，向界面推送状态事件并在服务断开后按退避重连
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -20,12 +20,13 @@ const watchInitialBackoff = time.Second
 // watchMaxBackoff 是重连等待时长上限，避免服务长时间不可用时等待过久。
 const watchMaxBackoff = 10 * time.Second
 
-// ServiceStartup 在应用启动时开始后台监视节点状态，ctx 在应用退出前取消。
+// ServiceStartup 在应用启动时开始监视节点状态与待确认请求，ctx 在应用退出前取消。
 func (service *DeskService) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	service.mutex.Lock()
 	service.cancelLifecycle()
 	service.lifecycleCtx, service.cancelLifecycle = context.WithCancel(ctx)
 	service.isClosed = false
+	service.isConnectWatchStarted = false
 	watchCtx := service.lifecycleCtx
 	service.tasks.Add(1)
 	service.mutex.Unlock()
@@ -46,6 +47,7 @@ func (service *DeskService) ServiceStartup(ctx context.Context, options applicat
 func (service *DeskService) ServiceShutdown() error {
 	service.mutex.Lock()
 	service.isClosed = true
+	service.pendingConnectRequest = ConnectRequestResponse{}
 	cancelLifecycle := service.cancelLifecycle
 	attempt := service.attempt
 	service.mutex.Unlock()
@@ -123,6 +125,10 @@ func (service *DeskService) watchOnce(ctx context.Context, onFirstMessage func()
 
 	if err != nil {
 		return false, err
+	}
+
+	if watcher, isSupported := clients.Local.(connectRequestWatcher); isSupported {
+		service.startConnectRequestWatch(ctx, watcher)
 	}
 
 	stream, err := clients.Local.WatchNodeState(ctx, connect.NewRequest(&desklinkv1.WatchNodeStateRequest{}))

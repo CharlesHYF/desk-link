@@ -133,17 +133,19 @@ func startPresence(app *application.App, dependencies presenceDependencies) {
 	}
 
 	presenceService, err := presence.NewPresence(presence.Options{
-		Sessions:       dependencies.sessions,
-		Ender:          dependencies.sessions,
-		Settings:       dependencies.settings,
-		BannerFactory:  presence.NewWailsBannerFactory(app),
-		TrayView:       presence.NewWailsTrayView(app),
-		MainWindow:     presence.NewWailsMainWindow(app, dependencies.mainWindow),
-		Quit:           dependencies.quit,
-		LoginItem:      loginItem,
-		ExecutablePath: executablePath,
-		Version:        version.Get(),
-		Logger:         dependencies.logger,
+		Sessions:             dependencies.sessions,
+		ConnectRequests:      dependencies.sessions,
+		Ender:                dependencies.sessions,
+		Settings:             dependencies.settings,
+		BannerFactory:        presence.NewWailsBannerFactory(app),
+		TrayView:             presence.NewWailsTrayView(app),
+		MainWindow:           presence.NewWailsMainWindow(app, dependencies.mainWindow),
+		ScheduleWindowUpdate: application.InvokeAsync,
+		Quit:                 dependencies.quit,
+		LoginItem:            loginItem,
+		ExecutablePath:       executablePath,
+		Version:              version.Get(),
+		Logger:               dependencies.logger,
 	})
 
 	if err != nil {
@@ -273,7 +275,7 @@ func main() {
 	isBackgroundStart := presence.ParseBackgroundArg(os.Args[1:])
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:          "DeskLink",
+		Title:          presence.MainWindowTitle,
 		Width:          1200,
 		Height:         780,
 		MinWidth:       960,

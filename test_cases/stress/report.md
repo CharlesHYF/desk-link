@@ -1,4 +1,20 @@
 # 接口压测报告
+
+## 本机确认请求核验（2026-12-09）
+
+在 macOS 26.5.1 arm64（Go 1.27.2、k6 2.3.0）执行 `env GOMAXPROCS=4 GOFLAGS=-p=4 bash test_cases/stress/verify_connect_request.sh`，退出码 0。测试进程在随机回环端口运行令牌保护的真实 LocalService 和连接码管理器。每轮核验一个有效待确认 ID 和一个未知 ID，持续 15 秒。
+
+| 指标 | 实测 | 阈值 |
+| --- | --- | --- |
+| HTTP 请求数 | 3000（1500 轮） | 100 轮每秒 |
+| p95 | 2.12 ms | < 50 ms |
+| HTTP 失败率 | 0.00% | < 1% |
+| 检查通过率 | 100.00%（3000/3000） | > 99% |
+| 丢弃轮数 | 0 | 0 |
+
+原始输出见调查目录 `implementation-evidence/confirm-event-delivery/authority/k6.txt`。
+
+## 既有远程与本机接口
 > 日期：2026-12-08
 > 脚本：`test_cases/stress/remote_api.js`，运行：`bash test_cases/stress/run.sh`
 > 环境：Apple M5，macOS 26.5.1，Go 1.27.2，k6 v2.3.0，服务与 k6 在同一台电脑，经 127.0.0.1 回环

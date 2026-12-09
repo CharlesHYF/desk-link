@@ -50,6 +50,7 @@ async function loadModules() {
 	const mockModule = await import("@/services/modules/mock");
 
 	return {
+		connectRequestDataSource: services.connectRequestDataSource,
 		deskDataSource: services.deskDataSource,
 		wailsDataSource: deskModule.wailsDeskDataSource,
 		mockDataSource: mockModule.mockDeskDataSource,
@@ -417,6 +418,51 @@ describe("Wails 数据源事件订阅", () => {
 });
 
 describe("桌面数据源选择与快照合并", () => {
+	it("确认请求通过 Wails 事件立即递交，启动快照通过 Go 绑定读取", async () => {
+		injectWailsEnvironment();
+
+		const unsubscribe = vi.fn();
+		const handler = vi.fn();
+		const snapshot = {
+			revision: 1,
+			pending: {
+				requestId: "req-1",
+				sourceHost: "192.0.2.1",
+				expiresAtMs: Date.now() + 30000,
+			},
+			isStateChanged: false,
+		};
+
+		wailsRuntime.eventsOn.mockReturnValue(unsubscribe);
+		wailsRuntime.callByName.mockResolvedValue(snapshot);
+
+		const { connectRequestDataSource } = await loadModules();
+		const stop = await connectRequestDataSource.subscribeConnectRequests(handler);
+
+		expect(wailsRuntime.eventsOn.mock.calls[0][0]).toBe("desk:connect-requests");
+		wailsRuntime.eventsOn.mock.calls[0][1]({ data: snapshot });
+		expect(handler).toHaveBeenCalledWith(snapshot);
+		await expect(connectRequestDataSource.getConnectRequests()).resolves.toEqual(snapshot);
+		expect(wailsRuntime.callByName).toHaveBeenCalledWith(`${SERVICE_PREFIX}.GetConnectRequests`);
+
+		stop();
+		expect(unsubscribe).toHaveBeenCalledTimes(1);
+	});
+
+	it("浏览器预览无本机确认请求，不调用 Wails 运行时", async () => {
+		const { connectRequestDataSource } = await loadModules();
+		const stop = await connectRequestDataSource.subscribeConnectRequests(vi.fn());
+
+		await expect(connectRequestDataSource.getConnectRequests()).resolves.toEqual({
+			revision: 0,
+			pending: null,
+			isStateChanged: false,
+		});
+		stop();
+		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
+		expect(wailsRuntime.eventsOn).not.toHaveBeenCalled();
+	});
+
 	it("非 Wails 环境使用模拟实现，不调用 Wails 运行时", async () => {
 		const { deskDataSource } = await loadModules();
 

@@ -1,6 +1,6 @@
 // 主窗口关闭到托盘、退出与后台启动显示判断的测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package presence
 
@@ -14,14 +14,19 @@ import (
 
 // fakeMainWindow 记录显示与隐藏次数并保存登记的处理函数。
 type fakeMainWindow struct {
-	showCount     int
-	hideCount     int
-	closeHandler  func() bool
-	reopenHandler func()
+	showCount        int
+	hideCount        int
+	closeHandler     func() bool
+	reopenHandler    func()
+	requestAttention []bool
 }
 
 func (window *fakeMainWindow) Show() {
 	window.showCount++
+}
+
+func (window *fakeMainWindow) SetConnectRequestAttention(isPending bool) {
+	window.requestAttention = append(window.requestAttention, isPending)
 }
 
 func (window *fakeMainWindow) Hide() {

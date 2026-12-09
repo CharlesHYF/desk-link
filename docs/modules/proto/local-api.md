@@ -81,7 +81,8 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | SetConnectConfirmRequired | 一元 | is_required | 空 | 设置临时码连接是否需要本机确认 |
 | ResumeConnectCode | 一元 | 无 | 空 | 设备主人手动恢复被全局暂停的连接码连接，并清空输错记录 |
 | WatchConnectRequests | 服务端流 | 无 | request_id、source_host、expires_at_unix_ms、is_resolved、is_state_changed | 先推送等待中的确认请求，之后推送新请求与结束事件；临时码更换、全局暂停与恢复时推送 is_state_changed 为 true 的事件，界面据此重读状态；流在调用方取消时关闭 |
-| RespondConnectRequest | 一元 | request_id、is_allowed | 空 | 提交本机用户的允许或拒绝，请求不存在或已结束返回 `NotFound` |
+| VerifyConnectRequest | 一元，只读 | request_id | is_pending | 在主机连接码管理器内核验指定请求仍是当前请求、未答复且未过期。空编号返回 `InvalidArgument`，未知或已结束返回 `false`。只经本机认证接口，供答复失败后的重试核验 |
+| RespondConnectRequest | 一元 | request_id、is_allowed | 空 | 提交本机用户的允许或拒绝，请求不存在、已答复或已过期时返回 `NotFound` |
 | ListConnectionRecords | 一元 | direction、result、limit | records（ConnectionRecord 列表） | 按开始时间倒序返回连接记录，direction 与 result 为 UNSPECIFIED 表示不筛选，limit 为 0 表示全部；未接入记录存储返回 `Unimplemented` |
 | ClearConnectionRecords | 一元 | 无 | 空 | 清空全部连接记录，不提供单条删除；保存失败返回 `Internal` |
 | SetLANConnectAllowed | 一元 | is_allowed | 空 | 设置是否允许局域网连接码连接，持久化在 `connect-code.json`，保存后立即重新判定局域网接口与局域网转发；未接入连接码管理器返回 `Unimplemented` |
