@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "scope": "confirm-event-delivery",
+  "role": "pr-reviewer",
+  "base_sha": "d9fb3de5360b4dae17b8dc3ea4193de7c2909d2a",
+  "verified_sha": "d740c50894168ade60f9d59c05411ea938f06610",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/confirm-event-delivery/_integration/apps/desktop/frontend && ./node_modules/.bin/vitest run --maxWorkers=2 tests/views/onboardingLoginSkip.test.ts tests/views/connectCode.test.ts tests/views/onboarding.test.ts tests/store/connectCode.test.ts tests/services/local.test.ts",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/confirm-event-delivery/_integration/apps/desktop/frontend",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/frontend.log"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/confirm-event-delivery/_integration && env GOMAXPROCS=4 GOFLAGS=-p=4 go test -count=1 -v ./apps/host-service/internal/connection -run '(Fingerprint|PinnedTLS)'",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/confirm-event-delivery/_integration",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/tls.log"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/confirm-event-delivery/_integration && bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/authority.sh",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/confirm-event-delivery/_integration",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/authority.log"
+    },
+    {
+      "cmd": "git diff --check d9fb3de5360b4dae17b8dc3ea4193de7c2909d2a d740c50894168ade60f9d59c05411ea938f06610",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/tree-check.json"
+    },
+    {
+      "cmd": "git merge-tree --write-tree --name-only d9fb3de5360b4dae17b8dc3ea4193de7c2909d2a a2990c2acd0de9596800ee0556301d12dc400a0e",
+      "exit_code": 1,
+      "claimed_exit": 1,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/merge-tree.log"
+    },
+    {
+      "cmd": "git merge-tree --write-tree d9fb3de5360b4dae17b8dc3ea4193de7c2909d2a 7c1a2a615d0723cb7347d0ff07f59904ec760ae6",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/tree-check.json"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/ci-local.log",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/ci-result.json",
+    "source_record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-confirm/d740c508/ci-result.json",
+    "output_sha256": "2e4c64fa31c8b4c4fdc9ce26835722cc43a1ce847473b67f483919c4911b73ff",
+    "executed_by": "集成负责人",
+    "reviewer_verified": true
+  },
+  "tree_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/tree-check.json",
+  "task_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-confirm/d740c508/task-note.json",
+  "limits": [
+    "Windows 与 macOS 的安装版主窗口处于前台、最小化和关闭到托盘时的实际可见性、任务栏闪烁和中文窗口标题、终端用户操作，仍需实机验收。",
+    "代码通过主机管理器锁下的当前 ID、答复标志和到期时间核验。若在最后一次核验和提交期间主机状态再变化，原子答复检查拒绝失效的决定。"
+  ]
+}
