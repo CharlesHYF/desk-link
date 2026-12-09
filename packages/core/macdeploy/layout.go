@@ -1,6 +1,6 @@
 // macOS 部署目录布局与 DeskLink 自有路径校验
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package macdeploy
 
@@ -67,6 +67,11 @@ func (layout Layout) SunshinePlist() string {
 	return layout.join("/Library/LaunchDaemons/" + SunshineLabel + ".plist")
 }
 
+// SunshineAgentPlist 获取由 core 加载到已登录用户会话的 plist。
+func (layout Layout) SunshineAgentPlist() string {
+	return filepath.Join(layout.DataDir(), "launchd", SunshineLabel+".plist")
+}
+
 // DataDir 获取 DeskLink 系统级数据目录。
 func (layout Layout) DataDir() string {
 	return layout.join("/Library/Application Support/DeskLink")
@@ -107,6 +112,11 @@ func (layout Layout) SunshineConfigDir() string {
 // SunshineConfigFile 获取 Sunshine 配置文件路径。
 func (layout Layout) SunshineConfigFile() string {
 	return filepath.Join(layout.SunshineConfigDir(), "sunshine.conf")
+}
+
+// SunshineRuntimeDir 获取仅允许运行用户写入的 Sunshine 数据目录。
+func (layout Layout) SunshineRuntimeDir() string {
+	return filepath.Join(layout.SunshineConfigDir(), "runtime")
 }
 
 // LogDir 获取 DeskLink 系统级日志目录。

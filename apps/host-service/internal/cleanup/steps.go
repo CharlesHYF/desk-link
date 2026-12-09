@@ -1,6 +1,6 @@
 // 卸载清理的各个步骤，每个步骤对应 PRD 3.1 macOS 卸载第 5 条的一环
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-09
 
 package cleanup
 
@@ -42,10 +42,46 @@ func (current *cleaner) stopApps(ctx context.Context) {
 	current.recordFailure(ctx, stepStopApps, fmt.Errorf("结束进程失败: %w", err))
 }
 
-// removeSunshineService 卸载 Sunshine 的 LaunchDaemon 并删除其 plist。
+// removeSunshineService 核验两种部署方式的自有 Sunshine 均已退出后删除 plist。
 func (current *cleaner) removeSunshineService(ctx context.Context) {
-	current.bootoutService(ctx, stepRemoveSunshine, macdeploy.SunshineLabel)
-	current.removeOwnedPaths(ctx, stepRemoveSunshine, []string{current.options.Layout.SunshinePlist()})
+	layout := current.options.Layout
+	if err := current.stopSunshineProcesses(ctx); err != nil {
+		current.recordFailure(ctx, stepRemoveSunshine, err)
+
+		return
+	}
+
+	current.removeOwnedPaths(ctx, stepRemoveSunshine, []string{layout.SunshinePlist(), layout.SunshineAgentPlist()})
+}
+
+func (current *cleaner) stopSunshineProcesses(ctx context.Context) error {
+	layout := current.options.Layout
+	record, err := macdeploy.ReadSunshineInstallRecord(layout)
+	if err != nil {
+		return err
+	}
+
+	layout, hasPrevious, err := macdeploy.ResolveSunshineStopLayout(ctx, current.runner, layout, record)
+	if err != nil {
+		return err
+	}
+
+	if err := macdeploy.StopLegacySunshineJob(ctx, current.runner); err != nil {
+		return err
+	}
+
+	if !hasPrevious {
+		return nil
+	}
+
+	if record.SunshineUser != nil {
+		control := macdeploy.NewSunshineSessionControl(layout, *record.SunshineUser, current.runner)
+		if err := control.Stop(ctx); err != nil {
+			return err
+		}
+	}
+
+	return macdeploy.StopLegacySunshineProcesses(ctx, layout)
 }
 
 // removeDataAndLogs 删除系统级数据目录与日志目录，日志目录删除后日志改写系统统一日志。

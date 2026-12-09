@@ -4,6 +4,8 @@
  * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
+
+import { buildPermissionStatus } from "../permissions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChUI, toast } from "@/components";
@@ -11,11 +13,12 @@ import { closePermissionGuide, deskStatus, permissionGuideState, prototypeState,
 import HostSection from "@/views/Settings/components/HostSection/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
-import type { PermissionStatusRespVO, SettingsRespVO } from "@/types";
+import type { SettingsRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	setRemoteControlAllowed: vi.fn(),
 	getPermissionStatus: vi.fn(),
+		updatePermissionCheck: vi.fn(),
 	getSettings: vi.fn(),
 	saveSettings: vi.fn(),
 	chooseFileReceiveDir: vi.fn(),
@@ -57,12 +60,7 @@ const STORED_SETTINGS: SettingsRespVO = {
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
 };
 
-const READY_STATUS: PermissionStatusRespVO = {
-	screenRecording: "not-required",
-	accessibility: "not-required",
-	isReauthRequired: false,
-	settingsEntryName: "DeskLink",
-};
+const READY_STATUS = buildPermissionStatus("not-required", "not-required");
 
 const SWITCH_SELECTOR = "[data-testid=\"host-allow-remote\"]";
 
@@ -213,11 +211,7 @@ describe("设置页被控开关与权限引导", () => {
 
 		prototypeState.isAllowRemote = false;
 		deskStatus.isRemoteControlAllowed = false;
-		fakeSource.getPermissionStatus.mockResolvedValue({
-			...READY_STATUS,
-			screenRecording: "missing",
-			accessibility: "missing",
-		});
+		fakeSource.getPermissionStatus.mockResolvedValue(buildPermissionStatus("missing", "missing"));
 
 		const section = mountSection();
 

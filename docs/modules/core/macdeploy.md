@@ -1,5 +1,5 @@
 # macOS 部署模块（macdeploy）
-> 模块职责：描述 DeskLink 在 macOS 上的部署文件布局，生成两个 LaunchDaemon 的 plist，查询部署状态，保存安装记录与暂停监视标记
+> 模块职责：描述 DeskLink 在 macOS 上的部署布局，管理系统服务与 Sunshine 用户会话配置、部署状态及安装记录
 > 负责人：Claude Sonnet 5.5
 > 所属应用：packages/core（共享库，被 host-service 与 desktop 同时引用）
 > 关联表：无
@@ -41,7 +41,7 @@
 | 名称 | 值或含义 |
 | --- | --- |
 | `CoreLabel` | `com.desklink.core`，desk-link 服务的 LaunchDaemon 标签 |
-| `SunshineLabel` | `com.desklink.sunshine`，Sunshine 服务的标签 |
+| `SunshineLabel` | `com.desklink.sunshine`，Sunshine 用户服务及旧系统服务的标签 |
 | `AppBundleID` | `com.desklink.app`，应用标识 |
 | `PrivacyLabel` | `com.desklink.privacy`，防窥辅助程序预留标签，清理时处理 |
 | `ErrPathInvalid` | 路径不是 DeskLink 自己的路径，或部署根目录不是绝对路径 |
@@ -68,13 +68,15 @@
 | --- | --- |
 | HelperBinary | `/Library/PrivilegedHelperTools/com.desklink.core` |
 | CorePlist | `/Library/LaunchDaemons/com.desklink.core.plist` |
-| SunshinePlist | `/Library/LaunchDaemons/com.desklink.sunshine.plist` |
+| SunshinePlist | `/Library/LaunchDaemons/com.desklink.sunshine.plist`，旧版部署升级清理使用 |
+| SunshineAgentPlist | `<DataDir>/launchd/com.desklink.sunshine.plist`，由 core 按 Aqua 会话加载 |
 | DataDir | `/Library/Application Support/DeskLink` |
 | SunshineBinDir | `<DataDir>/bin` |
 | SunshineAppBundle | `<DataDir>/bin/Sunshine.app` |
 | SunshineBinary | `<SunshineAppBundle>/Contents/MacOS/<SunshineExecutableName>` |
 | WithSunshineExecutable(name) | 返回改用指定可执行文件名的布局，名称取自 Sunshine.app 的 `CFBundleExecutable`，只在约定名称不存在时由部署流程使用 |
 | SunshineConfigDir | `<DataDir>/sunshine` |
+| SunshineRuntimeDir | `<SunshineConfigDir>/runtime`，已登记 UID 的可写运行目录 |
 | SunshineConfigFile | `<DataDir>/sunshine/sunshine.conf` |
 | LogDir | `/Library/Logs/DeskLink` |
 | InstallRecordFile | `<DataDir>/install.json` |
@@ -144,8 +146,10 @@ Sunshine 常量：`SunshineBundleRelativePath = "Contents/Resources/Sunshine.app
 | Label | `com.desklink.core` | `com.desklink.sunshine` |
 | ProgramArguments | `[HelperBinary, "run"]` | `[SunshineBinary, SunshineConfigFile]` |
 | RunAtLoad / KeepAlive | true / true | false / false |
-| WorkingDirectory | 不写 | SunshineConfigDir |
-| StandardOutPath / StandardErrorPath | `<LogDir>/core.log` | `<LogDir>/sunshine.log` |
+| WorkingDirectory | 不写 | Sunshine 可执行程序所在目录 |
+| StandardOutPath / StandardErrorPath | `<LogDir>/core.log` | `/dev/null`，Sunshine 根据配置写用户运行日志 |
+| LimitLoadToSessionType | 不写 | Aqua |
+| HOME | 继承系统服务环境 | `<SunshineRuntimeDir>/home` |
 
 Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 desk-link 写好配置后启停（见 `docs/decisions.md`）。
 
@@ -172,7 +176,9 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 | `stopped` | 版本与内容一致，但 `launchctl print system/<label>` 对任一必需 label 非零退出 |
 | `ready` | 以上都不满足 |
 
-查询前先用 `ReadInstallRecord` 读取安装记录：读取成功且 `isSunshineSkipped` 为 true 时，必需文件只有 HelperBinary 与 CorePlist，只检查 CoreLabel，不检查 Sunshine plist 与 `system/com.desklink.sunshine`。记录缺失（`ErrRecordMissing`）、读取或解析失败、`isSunshineSkipped` 为 false 时，仍严格要求两个 plist 与两个 label；读取记录失败不会让 `QueryStatus` 返回 error。
+查询前先用 `ReadInstallRecord` 读取安装记录：读取成功且 `isSunshineSkipped` 为 true 时，必需文件只有 HelperBinary 与 CorePlist，只检查 CoreLabel，不检查 Sunshine plist 与 `system/com.desklink.sunshine`。记录缺失（`ErrRecordMissing`）、读取或解析失败，或记录中没有 Sunshine 用户且未跳过 Sunshine 时，按旧版部署检查两个系统 plist 与两个 label。读取记录失败不会让 `QueryStatus` 返回 error。
+
+记录中有 Sunshine 用户时，核对完整 Sunshine.app 与用户会话 plist 是否存在，仅检查 core 的 system 域加载状态。采集权限和当前 Aqua 会话由权限查询单独判定。
 
 内容比较流式读取两个文件计算 SHA-256；读取 HelperSourcePath 失败返回 error，读取已部署文件失败按 `outdated` 处理，`outdated` 结果仍带上 ServiceVersion。
 
@@ -236,12 +242,13 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 | 函数 | 说明 |
 | --- | --- |
 | `ReadInstallRecord(layout) (InstallRecord, error)` | 读取；文件不存在返回 `ErrRecordMissing`，内容损坏返回解析错误 |
+| `ReadTrustedInstallRecord(layout) (InstallRecord, error)` | 特权启动、安装、应用包监视和清理使用，从部署根目录逐级按目录描述符打开。校验目录与记录归属，拒绝他人可写目录、非普通文件、符号链接、硬链接和超过 64 KiB 的记录。不可信时保留部署 |
 | `WriteInstallRecord(layout, record) error` | 先写同目录临时文件再 rename 覆盖，自动创建 DataDir |
 
 ### 返回
 JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt`（RFC3339 时间）、`isSunshineSkipped`（bool，可选）。
 
-`isSunshineSkipped` 为 true 表示部署时有意跳过 Sunshine（`install --allow-missing-sunshine` 且应用包缺少 Sunshine 程序），为 false 时不写入该字段；旧记录没有该字段，读取为 false，状态查询保持严格检查。appwatch 更新监视路径时整条读改写，该字段自动保留。
+`isSunshineSkipped` 为 true 表示部署时有意跳过 Sunshine（`install --allow-missing-sunshine` 且应用包缺少 Sunshine 程序），为 false 时不写入该字段。用户会话部署另外记录 `sunshineUser` 的 UID/GID 与已验签主程序的 SHA-256 `sunshineSignature` 及文件名 `sunshineExecutable`。appwatch 更改监视路径时保留这些字段。
 
 ## 暂停监视标记
 ### 功能描述
@@ -285,8 +292,25 @@ desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineApp
 
 版本规则：显式给 `VERSION` 时用该值；未给且 `SUNSHINE_APP` 为空时用开发版本 `0.0.0-dev`（部署允许缺少 Sunshine.app）；未给但 `SUNSHINE_APP` 非空时取 `git describe`。构建步骤见 `test_cases/desktop/manual/build_macos_app.md`，开发版本和签名回归用例分别见 `test_cases/desktop/regression/macos_app_dev_version.md` 与 `test_cases/desktop/regression/macos_app_bundle_identity.md`。
 
+macOS 采集权限开发验收须内置带权限接口的完整维护版 Sunshine。当前已审定本地候选为提交 `89be477e5caeb6724b6ba83e515d7134b36dde9e`，归档及签名证据见 `docs/notes.md`。旧版返回 HTTP 404 时界面提示更新 Sunshine，并保持权限状态未确认。
+
+## Sunshine 用户会话部署
+
+用户确认的修复目标是让系统权限对应实际采集与键鼠投递进程。desk-link core 仍是现有 system LaunchDaemon，保留开机启动、tailnet、转发、认证与安装职责。授权安装时由 SystemConfiguration 的 `SCDynamicStoreCopyConsoleUser` 读取主控台 UID/GID，排除未登录、loginwindow、root 和系统账户，并核对该 UID 的 Aqua 登录域。首次部署或迁移旧部署时记录该 UID 及签名身份。覆盖安装保留已登记 UID。发现其他主控台用户时暂停采集，原用户重新登录或切回后恢复。没有可用 Aqua 会话时 core 可运行，采集状态为等待登录。 [Apple 主控台用户接口](https://developer.apple.com/documentation/systemconfiguration/scdynamicstorecopyconsoleuser(_:_:_:)) [LaunchAgents 与 LaunchDaemons](https://developer.apple.com/documentation/servicemanagement)
+
+旧 `system/com.desklink.sunshine` 作废。管理员安装在校验新签名成品、用户会话和迁移来源后，停止旧服务与精确匹配的遗留自有进程，核实退出后再替换完整 Sunshine.app。新 plist 由 root 写入 `<DataDir>/launchd/com.desklink.sunshine.plist`，含固定程序、配置及独立 HOME 路径，只用于 `gui/<安装记录中的 UID>`，`RunAtLoad=false`、`KeepAlive=false`。安装仅引导 core；由 core 按需加载和启动 Sunshine。GUI 域尚未建立时保证不调用旧 root Sunshine，状态查询也不把 GUI 未登录当成安装缺失。卸载按已记录 UID 和程序路径清除自有 GUI job 与旧 system job。作业停止后复查加载状态，核实进程退出后才删除自有数据。进程枚举异常、作业查询失败或程序移除后仍有归属待确认的进程时保留数据，待核验后重试。 旧格式安装保留原有迁移入口。程序名未记载时从旧 Sunshine.app 解析。旧部署标记还在且无法还原程序路径时保留数据，要求恢复旧程序包后重试。已有用户会话 plist 时，必须先从可信安装记录核验 UID/GID，禁止以当前主控台用户接管。
+
+| 对象 | 归属与约束 |
+| --- | --- |
+| `Sunshine.app`、plist、上级目录、控制配置与证书公钥 | 保持 root 所有且普通用户不可写。运行用户只读取所需程序和配置；仅配置路径、端口等无秘密内容可读 |
+| `desklink-instance.json`、本地接口令牌、tailnet 账户状态 | 沿用现有 root 权限规则；令牌和 Sunshine Basic 认证凭据只在各自服务端及原有授权客户端使用 |
+| `sunshine/runtime` | 专用 UID 所有，目录 0700，承载该实例可写的 Sunshine 状态、应用列表、日志与独立 HOME；单独限制写入范围 |
+| `credentials/cacert.pem` 与 `credentials/cakey.pem` | 保留已有证书、公私钥内容与配对关系；公钥证书保持 root 所有，私钥文件仅授予该运行 UID 0600 访问，固定父目录仍由 root 所有。仅全新部署创建初始工作证书，已有任一材料残缺时报错 |
+
+旧配对状态及应用清单按固定文件清单从可信旧目录迁移到新目录，不覆写已迁移的有效状态。复制只打开普通文件，拒绝符号链接、非受信目录或所有者，使用基于目录描述符且不跟随链接的打开与替换，应用所有权变更前先完成暂存文件校验。失败保留原账户、证书、配对与安装记录以便安全重试。root 不把 GUI 用户可写路径用作可执行、TLS 信任源或任意写入目标。服务需要读取用户日志等固定输入时，仅打开该目录下的有界普通文件。运行期调用 Sunshine 的凭据初始化命令也使用记录的 UID/GID 及隔离 HOME。
+
 ## 新部署布局目录树（M1 集成 T6）
-应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 29 条。
+应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 29 条。下图的 Sunshine LaunchDaemon 记录历史部署布局，用户会话部署以本节上方为准。
 
 ```ascii
 /Applications/DeskLink.app/Contents/

@@ -276,6 +276,7 @@ DeskLink 是 macOS 与 Windows 之间一对一低延迟远程桌面：内嵌 tsn
 - `apps/desktop` 编译前必须先 `npm run build`，否则 `go:embed` 找不到 `frontend/dist`。
 - Sunshine 分支与 Moonlight 不放在本仓库，Sunshine 分支后续以独立仓库或子模块接入。
 - 第三方固定版本：Sunshine 上游 LizardByte v2026.914.233613（macOS `Sunshine-macOS-arm64.dmg`，Windows `Sunshine-Windows-AMD64-lite.zip`），Moonlight moonlight-qt v6.2.0，依据见 `docs/notes.md` 末尾。macOS 用 `make build-macos-app SUNSHINE_APP=... MOONLIGHT_APP=...` 内置，服务模型见 `docs/decisions.md` 第 29 条。
+- macOS 权限修复的本地开发验收使用 **维护提交 `89be477e`** 的完整已验签 Sunshine.app。归档摘要、旧版权限接口限制与适用系统见 `docs/notes.md`。
 - 前端模块边界写在 `.import-boundaries`：模拟数据只能由 `services/index.ts` 与测试引用，`@/services` 只能由 `store/modules/desk.ts` 与测试引用。
 
 ### 10.3 文档协作约定

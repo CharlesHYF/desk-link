@@ -254,3 +254,9 @@
 - 未确认：本机没有已部署的 `com.desklink.core`（`launchctl print system/com.desklink.core` 返回 Could not find service），`/Library/Logs/DeskLink/core.log` 不存在，`launchctl getenv MallocStackLogging` 为空，所以没有取得提示的原始输出与真实来源。确认方法：在出现提示的机器上执行 `sudo launchctl print system | grep -i malloc`、`launchctl getenv MallocStackLogging`、`ps eww -p $(pgrep -x com.desklink.core) | tr ' ' '\n' | grep -i malloc`。若变量来自 launchd 域，用 `sudo launchctl unsetenv MallocStackLogging` 清除；若来自启动方式，改用不带该变量的终端启动。
 - 日志内容检查：服务与桌面现有 `logger` 调用的字段只含错误、路径、端口、会话 ID、主机名，没有连接码、固定密码、Sunshine 密码与令牌。
 - tsnet 日志已被接管：`packages/core/tailnet/tsnet_backend.go:54` 设置了 `UserLogf: newUserLogf(config.Logger)`，`:60-72` 丢弃含 `://` 的行，一次性登录链接不会写入日志文件；tsnet v1.102.4 的 `Logf` 为 nil 时 `tsLogf` 直接返回（`tsnet.go:829-831`），不走标准库 `log`。该包无需为本任务再改。
+
+## 调查记录：macOS Sunshine 权限接口候选（2026-12-09）
+
+- 权限开发验收使用 DeskLink Sunshine 维护提交 `89be477e5caeb6724b6ba83e515d7134b36dde9e`。该提交的 `src/confighttp.cpp:2114`、`:2155` 实现管理端 `GET /api/permissions` 与 `POST /api/permissions/request`，历史安装版本 `63d35f702ee9e362e43263742981836ec0710384` 缺少这些接口。旧包返回 HTTP 404 时需更新内置 Sunshine。Windows 继续使用现有组件基线。
+- 在指定提交清洁工作树构建完整 Runtime 安装目录，包含 Frameworks 与 PlugIns。经开发 ad-hoc 签名后，暂存目录与解压副本均通过 `codesign --verify --deep --strict`，实际执行 `Sunshine --help` 成功。归档 `Sunshine-89be477e-macos-arm64-dev.zip` 的 SHA-256 为 `159ad3964ab179035c9dfaa969cc5296b1daa5110d70cb53cd7a2cbdd941cf12`，签名后主程序 SHA-256 为 `2f5dc055ecc230efe1f01c384e4ca8829c86d12174841c110988e990f02dba1b`。本次工作记录保存在仓库外的 `sunshine-candidate-build.md` 与 `sunshine-candidate-evidence/`。
+- 当前归档供 macOS 26.5.1 arm64 本地开发验收，已核查依赖的最低系统版本为 macOS 26.0。完整发布包需要重建符合目标兼容系统的依赖并使用正式签名。本地运行冒烟只确认了动态库加载，真实权限申请、采集及键鼠输入为单独验收项。

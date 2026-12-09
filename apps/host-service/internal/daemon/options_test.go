@@ -212,12 +212,39 @@ func (fixture *locateFixture) resolveExecutable(appBundle string) (string, bool)
 	return "", false
 }
 
+func writeSunshineLaunchRecord(t *testing.T, fixture *locateFixture, binary string) {
+	t.Helper()
+
+	require.NoError(t, os.MkdirAll(filepath.Dir(binary), 0o755))
+	require.NoError(t, os.WriteFile(binary, []byte("signed-binary"), 0o755))
+	fixture.existing[binary] = true
+	signature, err := macdeploy.GetSunshineSignatureIdentity(binary)
+	require.NoError(t, err)
+	require.NoError(t, macdeploy.WriteInstallRecord(fixture.layout, macdeploy.InstallRecord{
+		SunshineUser:      &macdeploy.ConsoleUser{UID: 501, GID: 20},
+		SunshineSignature: signature,
+	}))
+}
+
+func TestInstalledMacOSDoesNotUseLegacyOrOverrideSunshine(t *testing.T) {
+	fixture := newLocateFixture(t)
+	fixture.environment[SunshineBinaryEnv] = "/path/to/development/sunshine"
+	fixture.existing[fixture.layout.SunshineBinary()] = true
+
+	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+
+	require.NoError(t, err)
+	assert.True(t, launch.IsInstalledMacOS)
+	assert.Empty(t, launch.BinaryPath)
+	assert.Nil(t, launch.ServiceControl)
+}
+
 func TestResolveSunshineLaunchPrefersEnvironmentOverride(t *testing.T) {
 	fixture := newLocateFixture(t)
 	fixture.environment[SunshineBinaryEnv] = "/opt/sunshine/sunshine"
 	fixture.existing[fixture.layout.SunshineBinary()] = true
 
-	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
+	launch, err := fixture.resolve("darwin", "/usr/local/bin/desk-link")
 
 	require.NoError(t, err)
 	assert.Equal(t, "/opt/sunshine/sunshine", launch.BinaryPath)
@@ -227,7 +254,7 @@ func TestResolveSunshineLaunchPrefersEnvironmentOverride(t *testing.T) {
 
 func TestResolveSunshineLaunchUsesServiceModeWhenDarwinDeployed(t *testing.T) {
 	fixture := newLocateFixture(t)
-	fixture.existing[fixture.layout.SunshineBinary()] = true
+	writeSunshineLaunchRecord(t, fixture, fixture.layout.SunshineBinary())
 
 	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
 
@@ -240,7 +267,7 @@ func TestResolveSunshineLaunchUsesServiceModeWhenDarwinDeployed(t *testing.T) {
 func TestResolveSunshineLaunchUsesServiceModeWhenDeployedExecutableIsRenamed(t *testing.T) {
 	fixture := newLocateFixture(t)
 	renamedBinary := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "Sunshine")
-	fixture.existing[renamedBinary] = true
+	writeSunshineLaunchRecord(t, fixture, renamedBinary)
 
 	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
 
@@ -307,7 +334,7 @@ func TestResolveSunshineLaunchSharesExecutableResolutionWithDeploy(t *testing.T)
 	fixture := newLocateFixture(t)
 	macosDir := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS")
 	require.NoError(t, os.MkdirAll(macosDir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(macosDir, "SunshineApp"), []byte("x"), 0o755))
+	writeSunshineLaunchRecord(t, fixture, filepath.Join(macosDir, "SunshineApp"))
 
 	resolveExecutable := func(appBundle string) (string, bool) {
 		executableName, resolveErr := macdeploy.ResolveSunshineExecutable(context.Background(), plistRunner{executableName: "SunshineApp"}, appBundle)
@@ -392,12 +419,12 @@ func TestResolveSunshineLaunchLeavesConfigFileEmptyOutsideWindowsServiceMode(t *
 	delete(fixture.environment, SunshineBinaryEnv)
 
 	deployedBinary := filepath.Join(fixture.layout.SunshineAppBundle(), "Contents", "MacOS", "sunshine")
-	fixture.existing[deployedBinary] = true
+	writeSunshineLaunchRecord(t, fixture, deployedBinary)
 
 	launch, err := fixture.resolve("darwin", fixture.layout.HelperBinary())
 
 	require.NoError(t, err)
-	assert.Empty(t, launch.ConfigFile, "macOS plist 直接传 conf 参数，行为不变")
+	assert.Equal(t, fixture.layout.SunshineConfigFile(), launch.ConfigFile)
 }
 
 func TestResolveSunshineLaunchDisablesAndWarnsWhenNothingFound(t *testing.T) {

@@ -1,6 +1,6 @@
 // 桌面界面与本机 desk-link 服务之间的本地接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 syntax = "proto3";
 
@@ -12,6 +12,15 @@ option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/deskl
 service LocalService {
   // GetLocalStatus 获取本机节点状态与被控开关。
   rpc GetLocalStatus(GetLocalStatusRequest) returns (GetLocalStatusResponse);
+
+  // GetSunshinePermissionStatus 查询当前采集进程与权限状态。
+  rpc GetSunshinePermissionStatus(GetSunshinePermissionStatusRequest) returns (GetSunshinePermissionStatusResponse);
+
+  // UpdateSunshinePermissionCheck 管理短期权限检查及必要的进程重启。
+  rpc UpdateSunshinePermissionCheck(UpdateSunshinePermissionCheckRequest) returns (UpdateSunshinePermissionCheckResponse);
+
+  // RequestSunshinePermission 让正在运行的 Sunshine 发起原生授权请求。
+  rpc RequestSunshinePermission(RequestSunshinePermissionRequest) returns (RequestSunshinePermissionResponse);
   // WatchNodeState 先推送当前节点状态，之后在状态、登录链接变化时推送。
   rpc WatchNodeState(WatchNodeStateRequest) returns (stream WatchNodeStateResponse);
   // Login 发起 Tailscale 登录，登录链接经 WatchNodeState 推送。
@@ -82,6 +91,66 @@ message NodeStatus {
   string tailnet_name = 7;
   // 本机的 Tailscale StableNodeID，未登录时为空
   string device_id = 8;
+}
+
+message GetSunshinePermissionStatusRequest {}
+
+enum SunshinePermissionCheckStatus {
+  SUNSHINE_PERMISSION_CHECK_STATUS_UNSPECIFIED = 0;
+  SUNSHINE_PERMISSION_CHECK_STATUS_NOT_INSTALLED = 1;
+  SUNSHINE_PERMISSION_CHECK_STATUS_NO_GUI_SESSION = 2;
+  SUNSHINE_PERMISSION_CHECK_STATUS_IDLE = 3;
+  SUNSHINE_PERMISSION_CHECK_STATUS_CHECKING = 4;
+  SUNSHINE_PERMISSION_CHECK_STATUS_EXPIRED = 5;
+  SUNSHINE_PERMISSION_CHECK_STATUS_UNSUPPORTED_API = 6;
+  SUNSHINE_PERMISSION_CHECK_STATUS_UNAVAILABLE = 7;
+  SUNSHINE_PERMISSION_CHECK_STATUS_READY = 8;
+}
+
+message SunshinePermissionStatus {
+  string status = 1;
+  bool is_required = 2;
+  bool is_verifiable = 3;
+  bool is_requestable = 4;
+}
+
+message GetSunshinePermissionStatusResponse {
+  SunshinePermissionCheckStatus check_status = 1;
+  SunshinePermissionStatus screen_recording = 2;
+  SunshinePermissionStatus input = 3;
+  bool is_host_ready = 4;
+  bool is_restart_required = 5;
+  string signature_identity = 6;
+  int64 expires_at_unix_ms = 7;
+}
+
+enum SunshinePermissionCheckAction {
+  SUNSHINE_PERMISSION_CHECK_ACTION_UNSPECIFIED = 0;
+  SUNSHINE_PERMISSION_CHECK_ACTION_START = 1;
+  SUNSHINE_PERMISSION_CHECK_ACTION_CANCEL = 2;
+  SUNSHINE_PERMISSION_CHECK_ACTION_RESTART = 3;
+}
+
+message UpdateSunshinePermissionCheckRequest {
+  SunshinePermissionCheckAction action = 1;
+}
+
+message UpdateSunshinePermissionCheckResponse {
+  GetSunshinePermissionStatusResponse status = 1;
+}
+
+enum SunshinePermissionKind {
+  SUNSHINE_PERMISSION_KIND_UNSPECIFIED = 0;
+  SUNSHINE_PERMISSION_KIND_SCREEN_RECORDING = 1;
+  SUNSHINE_PERMISSION_KIND_INPUT = 2;
+}
+
+message RequestSunshinePermissionRequest {
+  SunshinePermissionKind kind = 1;
+}
+
+message RequestSunshinePermissionResponse {
+  bool is_requested = 1;
 }
 
 message GetLocalStatusRequest {}

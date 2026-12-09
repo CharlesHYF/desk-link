@@ -12,11 +12,14 @@ import (
 	"sync"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/version"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
 const testAppVersion = "1.0.0"
@@ -62,17 +65,54 @@ func (runner *fakeRunner) findCalls(name string) []commandCall {
 	return matchedCalls
 }
 
-type fakeProbe struct {
+type fakePermissionsClient struct {
 	screenRecording string
-	accessibility   string
+	input           string
+	queryErr        error
+	requestErr      error
+	isRequested     bool
+	requested       desklinkv1.SunshinePermissionKind
 }
 
-func (probe *fakeProbe) CheckScreenRecording() string {
-	return probe.screenRecording
+func (client *fakePermissionsClient) GetSunshinePermissionStatus(_ context.Context, _ *connect.Request[desklinkv1.GetSunshinePermissionStatusRequest]) (*connect.Response[desklinkv1.GetSunshinePermissionStatusResponse], error) {
+	if client.queryErr != nil {
+		return nil, client.queryErr
+	}
+
+	return connect.NewResponse(&desklinkv1.GetSunshinePermissionStatusResponse{
+		CheckStatus:       desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_CHECKING,
+		ScreenRecording:   buildTestPermission(client.screenRecording),
+		Input:             buildTestPermission(client.input),
+		IsHostReady:       true,
+		SignatureIdentity: testAppVersion,
+	}), nil
 }
 
-func (probe *fakeProbe) CheckAccessibility() string {
-	return probe.accessibility
+func buildTestPermission(status string) *desklinkv1.SunshinePermissionStatus {
+	if status == PermissionMissing {
+		status = "denied"
+	}
+
+	return &desklinkv1.SunshinePermissionStatus{
+		Status:        status,
+		IsRequired:    status != PermissionNotRequired,
+		IsVerifiable:  true,
+		IsRequestable: true,
+	}
+}
+
+func (client *fakePermissionsClient) UpdateSunshinePermissionCheck(_ context.Context, _ *connect.Request[desklinkv1.UpdateSunshinePermissionCheckRequest]) (*connect.Response[desklinkv1.UpdateSunshinePermissionCheckResponse], error) {
+	return connect.NewResponse(&desklinkv1.UpdateSunshinePermissionCheckResponse{}), nil
+}
+
+func (client *fakePermissionsClient) RequestSunshinePermission(_ context.Context, request *connect.Request[desklinkv1.RequestSunshinePermissionRequest]) (*connect.Response[desklinkv1.RequestSunshinePermissionResponse], error) {
+	client.requested = request.Msg.GetKind()
+
+	if client.requestErr != nil {
+		return nil, client.requestErr
+	}
+
+	return connect.NewResponse(&desklinkv1.RequestSunshinePermissionResponse{IsRequested: client.isRequested}), nil
 }
 
 type fakeResolver struct {
@@ -85,22 +125,22 @@ func (resolver fakeResolver) ResolveBundlePath() (string, error) {
 }
 
 // newTestService 创建使用临时目录与假依赖的服务，默认已授权且应用包位于"应用程序"。
-func newTestService(t *testing.T) (*Service, *fakeRunner, *fakeProbe) {
+func newTestService(t *testing.T) (*Service, *fakeRunner, *fakePermissionsClient) {
 	t.Helper()
 
 	layout, err := macdeploy.NewLayout(t.TempDir())
 	require.NoError(t, err)
 
 	runner := &fakeRunner{}
-	probe := &fakeProbe{screenRecording: PermissionGranted, accessibility: PermissionGranted}
+	probe := &fakePermissionsClient{screenRecording: PermissionGranted, input: PermissionGranted, isRequested: true}
 	service := &Service{
-		Layout:             layout,
-		Runner:             runner,
-		PermissionProbe:    probe,
-		ReauthStore:        NewFileReauthStore(filepath.Join(t.TempDir(), "DeskLink", reauthStateFileName)),
-		BundlePathResolver: fakeResolver{bundlePath: testBundlePath},
-		GOOS:               "darwin",
-		GetVersion:         func() string { return testAppVersion },
+		Layout:               layout,
+		Runner:               runner,
+		NewPermissionsClient: func() (PermissionsClient, error) { return probe, nil },
+		ReauthStore:          NewFileReauthStore(filepath.Join(t.TempDir(), "DeskLink", reauthStateFileName)),
+		BundlePathResolver:   fakeResolver{bundlePath: testBundlePath},
+		GOOS:                 "darwin",
+		GetVersion:           func() string { return testAppVersion },
 	}
 
 	return service, runner, probe
@@ -174,34 +214,36 @@ func TestGetDeployStatusMapsMacdeployStates(t *testing.T) {
 	}
 }
 
-func TestGetPermissionStatusMapsProbeResults(t *testing.T) {
+func TestGetPermissionStatusMapsSunshineResults(t *testing.T) {
 	service, _, probe := newTestService(t)
 	probe.screenRecording = PermissionGranted
-	probe.accessibility = PermissionMissing
+	probe.input = PermissionMissing
 
 	response, err := service.GetPermissionStatus(context.Background())
 
 	require.NoError(t, err)
-	assert.Equal(t, PermissionGranted, response.ScreenRecording)
-	assert.Equal(t, PermissionMissing, response.Accessibility)
+	assert.Equal(t, PermissionGranted, response.ScreenRecording.Status)
+	assert.Equal(t, PermissionMissing, response.Input.Status)
 	assert.False(t, response.IsReauthRequired)
-	assert.Equal(t, "DeskLink", response.SettingsEntryName)
+	assert.Equal(t, "Sunshine", response.Input.SettingsEntryName)
+	assert.False(t, response.IsHostReady)
 }
 
-func TestOpenPermissionSettingsDelegatesToRunner(t *testing.T) {
-	service, runner, _ := newTestService(t)
+func TestOpenPermissionSettingsDelegatesToSunshine(t *testing.T) {
+	service, runner, client := newTestService(t)
 
-	err := service.OpenPermissionSettings(context.Background(), OpenPermissionSettingsRequest{Kind: PermissionKindAccessibility})
+	err := service.OpenPermissionSettings(context.Background(), OpenPermissionSettingsRequest{Kind: PermissionKindInput})
 
 	require.NoError(t, err)
-	require.Len(t, runner.findCalls("open"), 1)
+	assert.Equal(t, desklinkv1.SunshinePermissionKind_SUNSHINE_PERMISSION_KIND_INPUT, client.requested)
+	assert.Empty(t, runner.findCalls("open"))
 }
 
 func TestNewServiceUsesSystemDependencies(t *testing.T) {
 	service := NewService()
 
 	assert.NotNil(t, service.Runner)
-	assert.NotNil(t, service.PermissionProbe)
+	assert.NotNil(t, service.NewPermissionsClient)
 	assert.NotNil(t, service.ReauthStore)
 	assert.NotNil(t, service.BundlePathResolver)
 	assert.Equal(t, runtime.GOOS, service.GOOS)

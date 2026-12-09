@@ -1,12 +1,38 @@
 <!--
-逐项展示屏幕录制与辅助功能权限状态，缺失时提供去授权按钮与系统设置勾选提示
+展示 Sunshine 录屏与键鼠控制权限及可用操作
 创建日期：2026-12-08
-修改日期：2026-12-08
+修改日期：2026-12-09
 -->
 <template>
 	<div
 		class="perm-list"
 	>
+		<ChAlert
+			v-if="checkMessage"
+			type="warning"
+			:title="checkMessage"
+		/>
+
+		<ChButton
+			v-if="isStartAvailable"
+			variant="secondary"
+			:disabled="setupState.isPermissionActionPending"
+			data-action="start-permission-check"
+			@click="updatePermissionCheck('start')"
+		>
+			开始权限检查
+		</ChButton>
+
+		<ChButton
+			v-if="setupState.permissionStatus.isRestartRequired"
+			variant="secondary"
+			:disabled="setupState.isPermissionActionPending"
+			data-action="restart-for-permissions"
+			@click="updatePermissionCheck('restart')"
+		>
+			重启 Sunshine 并复查
+		</ChButton>
+
 		<ChCard
 			v-for="permission in permissionItems"
 			:key="permission.key"
@@ -35,16 +61,16 @@
 					</span>
 
 					<span
-						v-if="permission.state === 'missing'"
+						v-if="permission.canRequest"
 						class="desk-faint"
 						:data-testid="`entry-hint-${permission.key}`"
 					>
-						在系统设置的列表中勾选"{{ setupState.permissionStatus.settingsEntryName }}"
+						在系统设置中勾选"{{ permission.settingsEntryName }}"
 					</span>
 				</div>
 
 				<ChTag
-					:type="permission.state === 'missing' ? 'warning' : 'success'"
+					:type="permission.tagType"
 					:data-testid="`status-${permission.key}`"
 				>
 					{{ PERMISSION_STATUS_TEXT[permission.state] }}
@@ -53,7 +79,7 @@
 				<ChButton
 					size="sm"
 					variant="secondary"
-					:disabled="permission.state !== 'missing'"
+					:disabled="!permission.canRequest || setupState.isPermissionActionPending"
 					:data-action="`grant-${permission.key}`"
 					@click="grantPermission(permission.kind)"
 				>
@@ -67,10 +93,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { openPermissionSettings, setupState } from "@/store";
+import { openPermissionSettings, setupState, updatePermissionCheck } from "@/store";
 import { ICONS } from "@/utils/icons";
 
-import type { PermissionKind, PermissionState } from "@/types";
+import type { PermissionCheckState, PermissionItemRespVO, PermissionKind, PermissionState } from "@/types";
 
 interface PermissionItem {
 	key: string;
@@ -79,33 +105,68 @@ interface PermissionItem {
 	desc: string;
 	icon: string;
 	state: PermissionState;
+	settingsEntryName: string;
+	canRequest: boolean;
+	tagType: "warning" | "success" | "info";
 }
 
 const PERMISSION_STATUS_TEXT: Record<PermissionState, string> = {
 	missing: "未授权",
 	granted: "已授权",
 	"not-required": "无需授权",
+	"not-determined": "尚未申请",
+	unknown: "未确认",
 };
+
+const CHECK_MESSAGES: Partial<Record<PermissionCheckState, string>> = {
+	"not-installed": "需要安装包含 Sunshine 的 DeskLink。",
+	"no-gui-session": "请登录部署时登记的 macOS 用户后再检查。",
+	idle: "被控已关闭。可临时启动 Sunshine 检查权限。",
+	expired: "临时权限检查已结束。可重新开始检查。",
+	"unsupported-api": "现有服务无法读取 Sunshine 权限，请更新 DeskLink 和内置 Sunshine。",
+	unavailable: "暂时无法确认 Sunshine 权限。",
+};
+
+const checkMessage = computed(() => CHECK_MESSAGES[setupState.permissionStatus.checkStatus]);
+const isStartAvailable = computed(() => ["idle", "expired", "unavailable"].includes(setupState.permissionStatus.checkStatus));
 
 const permissionItems = computed<PermissionItem[]>(() => [
 	{
+		...buildPermissionItem(setupState.permissionStatus.screenRecording),
 		key: "screen",
 		kind: "screen-recording",
 		title: "屏幕录制",
 		desc: "让远端看到本机画面",
 		icon: ICONS.monitor,
-		state: setupState.permissionStatus.screenRecording,
 	},
 
 	{
-		key: "accessibility",
-		kind: "accessibility",
-		title: "辅助功能",
+		...buildPermissionItem(setupState.permissionStatus.input),
+		key: "input",
+		kind: "input",
+		title: "键鼠控制",
 		desc: "让远端的键盘和鼠标操作生效",
 		icon: ICONS.sliders,
-		state: setupState.permissionStatus.accessibility,
 	},
 ]);
+
+function buildPermissionItem(item: PermissionItemRespVO): Pick<PermissionItem, "state" | "settingsEntryName" | "canRequest" | "tagType"> {
+	const isMissing = item.status === "missing" || item.status === "not-determined";
+	let tagType: PermissionItem["tagType"] = "info";
+
+	if (isMissing) {
+		tagType = "warning";
+	} else if (item.status === "granted") {
+		tagType = "success";
+	}
+
+	return {
+		state: item.status,
+		settingsEntryName: item.settingsEntryName,
+		canRequest: item.isRequired && item.isVerifiable && item.isRequestable && isMissing,
+		tagType,
+	};
+}
 
 /**
  * 打开系统设置中对应权限的页面，失败原因由 setupState.permissionError 呈现

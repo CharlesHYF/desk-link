@@ -1,6 +1,6 @@
 // 应用包监视器，检测 DeskLink.app 被删除后在等待期满时触发清理回调
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 package appwatch
 
@@ -75,7 +75,9 @@ func NewWatcher(options WatcherOptions) (*Watcher, error) {
 
 // Run 启动时立即检查一次，之后由文件事件与轮询驱动，直到确认删除并完成回调或 ctx 取消；ctx 取消返回 nil。
 func (watcher *Watcher) Run(ctx context.Context) error {
-	watcher.loadRecord()
+	if err := watcher.loadRecord(); err != nil {
+		return err
+	}
 
 	watcher.eventSource = watcher.options.EventSource
 	if watcher.eventSource == nil {
@@ -122,23 +124,29 @@ func (watcher *Watcher) Run(ctx context.Context) error {
 	}
 }
 
-// loadRecord 读取安装记录，缺失或损坏时按应用包已消失处理。
-func (watcher *Watcher) loadRecord() {
-	record, err := macdeploy.ReadInstallRecord(watcher.options.Layout)
+// loadRecord 读取安装记录，无法核验文件归属时保留部署。
+func (watcher *Watcher) loadRecord() error {
+	record, err := macdeploy.ReadTrustedInstallRecord(watcher.options.Layout)
+	if errors.Is(err, macdeploy.ErrRecordUntrusted) {
+		return err
+	}
+
 	if errors.Is(err, macdeploy.ErrRecordMissing) {
 		watcher.logger.Warn("安装记录缺失，按应用包已消失处理")
 
-		return
+		return nil
 	}
 
 	if err != nil {
 		watcher.logger.Warn("安装记录无法读取，按应用包已消失处理", "error", err)
 
-		return
+		return nil
 	}
 
 	watcher.record = record
 	watcher.appPath = record.AppBundlePath
+
+	return nil
 }
 
 // check 读取暂停标记与应用包状态，把结果交给状态机并执行动作。

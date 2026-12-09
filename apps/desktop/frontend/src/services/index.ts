@@ -30,6 +30,7 @@ import type {
 	InstallerUnsubscribe,
 	InstallReqVO,
 	OpenPermissionSettingsReqVO,
+	UpdatePermissionCheckReqVO,
 	QualityDataSource,
 	QualityOptionsReqVO,
 	SaveQualitySelectionReqVO,
@@ -342,6 +343,10 @@ export const deskSetupSource: DeskSetupSource = {
 
 	getPermissionStatus() {
 		return selectSetupSource().getPermissionStatus();
+	},
+
+	updatePermissionCheck(request: UpdatePermissionCheckReqVO) {
+		return selectSetupSource().updatePermissionCheck(request);
 	},
 
 	openPermissionSettings(request: OpenPermissionSettingsReqVO) {

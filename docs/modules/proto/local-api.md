@@ -106,6 +106,22 @@ ListPeerLinks 的 PeerLink 字段新增 device_id（对端 StableNodeID），与
 
 关闭时由被控端串流落实：保存后 1 秒内结束当前会话（断开原因 REMOTE_CONTROL_DISABLED）并停止 Sunshine 实例，重新开启时启动 Sunshine 并恢复转发，见 `docs/modules/host-service/records.md` 与 docs/decisions.md 第 52 条。
 
+## macOS Sunshine 权限
+
+以下方法位于同一套已有 `LocalService` 回环令牌校验中。tailnet 和局域网接口没有对应方法，客户端不提交进程路径、UID、任意 URL 或 Sunshine 认证材料。
+
+| 方法 | 请求字段 | 响应字段 | 行为 |
+| --- | --- | --- | --- |
+| `GetSunshinePermissionStatus` | 空 | 实例状态、录屏及键鼠项、`is_host_ready`、`is_restart_required`、已检查的 Sunshine 签名身份 | 返回当前检查结果，不启动进程或请求授权 |
+| `UpdateSunshinePermissionCheck` | 操作枚举 `START`、`CANCEL`、`RESTART` | 当前检查状态及检查有效期 | 开始、结束短时检查，或在确需重启时重启已核验的实例；并发开始共用同一次检查，取消重复请求安全 |
+| `RequestSunshinePermission` | 权限枚举 `SCREEN_RECORDING` 或 `INPUT` | `is_requested` | 只对当前必需、可验证且可申请的未授权项发起操作，随后重新读取真实状态 |
+
+每项记录原始状态 `granted`、`denied`、`not_determined`、`on_use` 或 `unknown`，以及 `is_required`、`is_requestable`、`is_verifiable`。无 GUI 会话、未部署、开关关闭、检查期限届满、旧版接口未提供、依赖不可达与状态无法解析分别返回明确状态。无效枚举或不支持的动作返回 `InvalidArgument`，其他平台返回 `Unimplemented`，已退出、未验证实例或不满足动作条件时返回 `FailedPrecondition`，实际临时通信失败返回 `Unavailable`。缺少旧接口时不回退到 DeskLink 的权限。
+
+后端只使用已核验实例的 127.0.0.1 管理 HTTPS，复用原有 Basic 认证和固定证书校验。GET `/api/permissions` 要求返回 `permissions` 数组。POST `/api/permissions/request` 发送 `application/json` 与固定的 `{"id":"screen_recording"}` 或 `{"id":"input"}`；该维护版允许不携带浏览器 Origin/Referer 的认证原生客户端，原浏览器 CSRF 策略保留。仅接受 JSON 布尔值 `status:true` 作为已发起，绝不据此修改授权状态。未知值、HTTP 404、权限拒绝、TLS 或身份校验失败都追踪为实际错误。
+
+验证覆盖真实本地鉴权、两项独立状态及拒绝、请求后复查、进程代次变化、失效实例和非 macOS 兼容。新接口及写操作用隔离的本地服务起监听执行压测，注入固定权限与进程假实现，避免重复调起系统授权。k6 验证认证合法/拒绝、GET 与写操作的预期结果、通过率和有界响应时间，命令与输出归档到 `test_cases/stress/`。
+
 ## 连接记录与会话订阅
 ### 枚举
 | 枚举 | 取值 |

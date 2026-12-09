@@ -1,6 +1,6 @@
 // 压测用的接口服务进程，仅在设置 DESKLINK_STRESS_DIR 时运行
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -11,12 +11,14 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	"github.com/stretchr/testify/require"
 )
@@ -60,6 +62,19 @@ func TestStressServer(t *testing.T) {
 	discoveryPath := filepath.Join(stressDir, localapi.DiscoveryFileName)
 	options := newServiceOptions(node.fakeServiceNode, discoveryPath, ":0")
 	options.ConnectionStatePath = filepath.Join(stressDir, "connections.json")
+
+	if os.Getenv("DESKLINK_STRESS_SUNSHINE_RUNTIME_LOG") == "1" {
+		require.Equal(t, "darwin", runtime.GOOS)
+		user := macdeploy.ConsoleUser{UID: uint32(os.Geteuid()), GID: uint32(os.Getegid())}
+		require.True(t, user.IsValid())
+
+		options.SunshineConfigDir = filepath.Join(stressDir, "sunshine")
+		options.SunshineRuntimeUser = &user
+		runtimeDir := filepath.Join(options.SunshineConfigDir, "runtime")
+		require.NoError(t, os.MkdirAll(runtimeDir, 0o700))
+		serviceLog := filepath.Join(stressDir, "logs", "desk-link-stress-1.log")
+		require.NoError(t, os.Rename(serviceLog, filepath.Join(runtimeDir, "sunshine.log")))
+	}
 
 	require.NoError(t, filerecv.NewDirectoryStore(getReceiveDirectoryPath(options)).Set(filepath.Join(stressDir, "received")))
 

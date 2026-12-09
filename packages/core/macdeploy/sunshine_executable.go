@@ -1,6 +1,6 @@
 // 解析 Sunshine.app 内可执行文件名，供部署与服务运行时共用
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package macdeploy
 
@@ -42,7 +42,7 @@ func ResolveSunshineExecutable(ctx context.Context, runner CommandRunner, appBun
 	}
 
 	executableName := strings.TrimSpace(string(output))
-	if executableName == "" || executableName == "." || executableName == ".." || strings.ContainsRune(executableName, '/') {
+	if !isValidSunshineExecutableName(executableName) {
 		return "", fmt.Errorf("%s 的值 %q 不是有效的文件名: %w", bundleExecutableKey, executableName, ErrSunshineExecutableMissing)
 	}
 
@@ -56,6 +56,45 @@ func ResolveSunshineExecutable(ctx context.Context, runner CommandRunner, appBun
 	}
 
 	return executableName, nil
+}
+
+// ResolveSunshineStopLayout 获取上次部署的程序路径，即使文件已删除也能检查残留进程。
+func ResolveSunshineStopLayout(ctx context.Context, runner CommandRunner, layout Layout, record InstallRecord) (Layout, bool, error) {
+	if record.SunshineExecutable != "" {
+		if !isValidSunshineExecutableName(record.SunshineExecutable) {
+			return Layout{}, false, ErrRecordUntrusted
+		}
+
+		return layout.WithSunshineExecutable(record.SunshineExecutable), true, nil
+	}
+
+	if _, err := os.Lstat(layout.SunshineAppBundle()); errors.Is(err, os.ErrNotExist) {
+		_, legacyPlistErr := os.Lstat(layout.SunshinePlist())
+		hasPreviousInstall := record.Version != "" || record.AppBundlePath != "" || !record.InstalledAt.IsZero()
+
+		if legacyPlistErr != nil && !errors.Is(legacyPlistErr, os.ErrNotExist) {
+			return Layout{}, false, fmt.Errorf("无法读取旧 Sunshine 系统服务文件: %w", legacyPlistErr)
+		}
+
+		if record.SunshineUser != nil || legacyPlistErr == nil || (hasPreviousInstall && !record.IsSunshineSkipped) {
+			return Layout{}, false, errors.New("无法核验旧 Sunshine 程序路径，请先恢复已安装的应用包")
+		}
+
+		return layout, false, nil
+	} else if err != nil {
+		return Layout{}, false, err
+	}
+
+	executable, err := ResolveSunshineExecutable(ctx, runner, layout.SunshineAppBundle())
+	if err != nil {
+		return Layout{}, false, err
+	}
+
+	return layout.WithSunshineExecutable(executable), true, nil
+}
+
+func isValidSunshineExecutableName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\x00")
 }
 
 // checkRegularFile 判断路径是否为普通文件，路径不存在返回 false。

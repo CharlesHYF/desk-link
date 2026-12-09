@@ -1,6 +1,6 @@
 // 读写 macOS 部署时保存的安装记录
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-09
 
 package macdeploy
 
@@ -13,19 +13,63 @@ import (
 	"time"
 )
 
+var ErrRecordUntrusted = errors.New("安装记录的路径、归属或权限无法核验")
+
 // InstallRecord 是部署时写入的安装记录，服务据此监视应用包。
 type InstallRecord struct {
 	AppBundlePath string    `json:"appBundlePath"`
 	Version       string    `json:"version"`
 	InstalledAt   time.Time `json:"installedAt"`
 	// IsSunshineSkipped 为 true 表示部署时有意跳过 Sunshine，状态查询不再要求其 plist 与服务。
-	IsSunshineSkipped bool `json:"isSunshineSkipped,omitempty"`
+	IsSunshineSkipped  bool         `json:"isSunshineSkipped,omitempty"`
+	SunshineUser       *ConsoleUser `json:"sunshineUser,omitempty"`
+	SunshineSignature  string       `json:"sunshineSignature,omitempty"`
+	SunshineExecutable string       `json:"sunshineExecutable,omitempty"`
 }
 
 // ReadInstallRecord 读取安装记录，文件不存在返回 ErrRecordMissing。
 func ReadInstallRecord(layout Layout) (InstallRecord, error) {
 	content, err := os.ReadFile(layout.InstallRecordFile())
-	if errors.Is(err, os.ErrNotExist) {
+
+	return parseInstallRecord(layout, content, err)
+}
+
+// ReadTrustedInstallRecord 从特权部署目录读取可作为运行身份依据的安装记录。
+func ReadTrustedInstallRecord(layout Layout) (InstallRecord, error) {
+	content, err := readTrustedInstallRecordFile(layout)
+
+	return parseInstallRecord(layout, content, err)
+}
+
+// ReadSunshineInstallRecord 核验已部署 Sunshine 的安装记录及用户会话归属。
+func ReadSunshineInstallRecord(layout Layout) (InstallRecord, error) {
+	record, err := ReadTrustedInstallRecord(layout)
+	if err != nil && !errors.Is(err, ErrRecordMissing) {
+		return InstallRecord{}, err
+	}
+
+	if record.SunshineUser != nil {
+		if !record.SunshineUser.IsValid() {
+			return InstallRecord{}, fmt.Errorf("无法核验已登记的 Sunshine 运行用户: %w", ErrNoConsoleUser)
+		}
+
+		return record, nil
+	}
+
+	_, statErr := os.Lstat(layout.SunshineAgentPlist())
+	if errors.Is(statErr, os.ErrNotExist) {
+		return record, nil
+	}
+
+	if statErr != nil {
+		return InstallRecord{}, fmt.Errorf("无法读取 Sunshine 用户服务文件: %w", statErr)
+	}
+
+	return InstallRecord{}, fmt.Errorf("无法核验现有 Sunshine 用户服务的归属: %w", ErrNoConsoleUser)
+}
+
+func parseInstallRecord(layout Layout, content []byte, err error) (InstallRecord, error) {
+	if errors.Is(err, os.ErrNotExist) && !errors.Is(err, ErrRecordUntrusted) {
 		return InstallRecord{}, fmt.Errorf("读取安装记录 %s: %w", layout.InstallRecordFile(), ErrRecordMissing)
 	}
 

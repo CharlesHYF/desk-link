@@ -1,6 +1,6 @@
 // 校验 Sunshine 独立配置目录并给出各状态文件的绝对路径
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -18,6 +18,21 @@ type Layout struct {
 	configDir string
 	// configFile 非空时覆盖默认的 sunshine.conf 位置，其余状态文件仍在 configDir。
 	configFile string
+	runtimeDir string
+}
+
+func (layout Layout) withUserRuntime() Layout {
+	layout.runtimeDir = filepath.Join(layout.configDir, "runtime")
+
+	return layout
+}
+
+func (layout Layout) getRuntimeDir() string {
+	if layout.runtimeDir == "" {
+		return layout.configDir
+	}
+
+	return layout.runtimeDir
 }
 
 // NewLayout 校验配置目录：必须是绝对路径、不含 ..，且路径中至少有一级目录名以 DeskLink 开头。
@@ -111,12 +126,12 @@ func (layout Layout) ConfigFile() string {
 
 // StateFile 返回 Sunshine 的状态与凭据文件路径。
 func (layout Layout) StateFile() string {
-	return filepath.Join(layout.configDir, "sunshine_state.json")
+	return filepath.Join(layout.getRuntimeDir(), "sunshine_state.json")
 }
 
 // AppsFile 返回 Sunshine 应用列表文件路径。
 func (layout Layout) AppsFile() string {
-	return filepath.Join(layout.configDir, "apps.json")
+	return filepath.Join(layout.getRuntimeDir(), "apps.json")
 }
 
 // KeyFile 返回独立证书的私钥文件路径。
@@ -131,7 +146,7 @@ func (layout Layout) CertFile() string {
 
 // LogFile 返回 Sunshine 日志文件路径。
 func (layout Layout) LogFile() string {
-	return filepath.Join(layout.configDir, "sunshine.log")
+	return filepath.Join(layout.getRuntimeDir(), "sunshine.log")
 }
 
 // InstanceFile 返回 DeskLink 保存 API 凭据与上次基准端口的文件路径。
@@ -141,5 +156,5 @@ func (layout Layout) InstanceFile() string {
 
 // HomeDir 返回子进程重定向使用的 HOME 与 XDG 目录。
 func (layout Layout) HomeDir() string {
-	return filepath.Join(layout.configDir, "home")
+	return filepath.Join(layout.getRuntimeDir(), "home")
 }

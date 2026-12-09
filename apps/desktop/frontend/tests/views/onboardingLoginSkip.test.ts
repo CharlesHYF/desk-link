@@ -7,6 +7,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
+import { buildPermissionStatus } from "../permissions";
 import { ChUI } from "@/components";
 import DeskBrandLogo from "@/components/DeskBrandLogo/index.vue";
 import DeskPermissionList from "@/components/DeskPermissionList/index.vue";
@@ -34,12 +35,7 @@ const WAITING_TEXT = "请在浏览器中完成登录";
 
 const LOGIN_AUTH_URL = "https://login.example.com/a/stub-login-link";
 
-const PERMISSION_MISSING_STATUS: PermissionStatusRespVO = {
-	screenRecording: "missing",
-	accessibility: "missing",
-	isReauthRequired: false,
-	settingsEntryName: "DeskLink",
-};
+const PERMISSION_MISSING_STATUS: PermissionStatusRespVO = buildPermissionStatus("missing", "missing");
 
 let lastRouter: Router | null = null;
 

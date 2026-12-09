@@ -1,9 +1,11 @@
 /**
  * 权限缺失时打开被控开关的权限引导回归测试：开关、缺少权限标签、自动授权与暂不授权
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
+
+import { buildPermissionStatus } from "../permissions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -16,7 +18,7 @@ import LocalMachineCard from "@/views/Devices/components/LocalMachineCard/index.
 import ShellView from "@/views/Shell/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
-import type { PermissionState, PermissionStatusRespVO } from "@/types";
+import type { PermissionState } from "@/types";
 
 vi.mock("@/store", async () => {
 	const actualStore = await vi.importActual<typeof import("@/store")>("@/store");
@@ -42,26 +44,12 @@ const DISMISS_SELECTOR = "[data-action=\"dismiss-permission-guide\"]";
 let wrapper: VueWrapper | null = null;
 
 /**
- * 组装测试用的权限状态
- * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
- */
-function buildPermissionStatus(screenRecording: PermissionState, accessibility: PermissionState): PermissionStatusRespVO {
-	return {
-		screenRecording,
-		accessibility,
-		isReauthRequired: false,
-		settingsEntryName: "DeskLink",
-	};
-}
-
-/**
  * 让后台权限检测返回指定状态
  * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
+ * @param input 辅助功能状态
  */
-function mockPermissionStatus(screenRecording: PermissionState, accessibility: PermissionState): void {
-	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus(screenRecording, accessibility));
+function mockPermissionStatus(screenRecording: PermissionState, input: PermissionState): void {
+	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus(screenRecording, input));
 }
 
 /**
@@ -148,7 +136,7 @@ describe("权限缺失时打开被控开关", () => {
 		expect(deskDataSource.setRemoteControlAllowed).not.toHaveBeenCalled();
 		expect(successSpy).not.toHaveBeenCalledWith("已允许本机被远程控制");
 		expect(findGuide()).not.toBeNull();
-		expect(findGuide()?.textContent).toContain("在系统设置的列表中勾选\"DeskLink\"");
+		expect(findGuide()?.textContent).toContain("在系统设置中勾选\"Sunshine\"");
 		expect(findGuide()?.textContent).toContain("去授权");
 		expect(wrapper?.find(SWITCH_SELECTOR).attributes("aria-checked")).toBe("false");
 	});

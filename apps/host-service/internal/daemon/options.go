@@ -84,7 +84,10 @@ type sunshineLaunch struct {
 	// ServiceControl 是服务模式下的服务控制，子进程模式为 nil。
 	ServiceControl sunshine.ServiceControl
 	// ConfigFile 是服务模式下 sunshine.conf 的路径，为空表示沿用数据目录下的默认位置。
-	ConfigFile string
+	ConfigFile        string
+	RuntimeUser       *macdeploy.ConsoleUser
+	SignatureIdentity string
+	IsInstalledMacOS  bool
 }
 
 // DefaultOptions 按当前系统解析默认运行配置。
@@ -120,6 +123,12 @@ func DefaultOptions() (Options, error) {
 
 // buildDefaultOptions 按数据目录、电脑名、应用包监视与 Sunshine 定位结果组装默认运行配置。
 func buildDefaultOptions(dataDir string, hostname string, appWatch AppWatcher, launch sunshineLaunch) Options {
+	configDir := filepath.Join(dataDir, sunshineDirName)
+	capture, _ := launch.ServiceControl.(sunshineCaptureSession)
+	if launch.RuntimeUser != nil {
+		configDir = filepath.Dir(launch.ConfigFile)
+	}
+
 	return Options{
 		LocalAPIAccess: getLocalAPIAccess(),
 		TailnetConfig: tailnet.Config{
@@ -134,8 +143,12 @@ func buildDefaultOptions(dataDir string, hostname string, appWatch AppWatcher, l
 		RemoteSettingsPath:     filepath.Join(dataDir, hostinfo.SettingsFileName),
 		SunshineBinaryPath:     launch.BinaryPath,
 		SunshineServiceControl: launch.ServiceControl,
-		SunshineConfigDir:      filepath.Join(dataDir, sunshineDirName),
+		SunshineConfigDir:      configDir,
 		SunshineConfigFile:     launch.ConfigFile,
+		SunshineRuntimeUser:    launch.RuntimeUser,
+		SunshineSignature:      launch.SignatureIdentity,
+		SunshineCapture:        capture,
+		IsInstalledMacOS:       launch.IsInstalledMacOS,
 		ConnectionStatePath:    filepath.Join(dataDir, connectionStateFileName),
 		RevocablePairingsPath:  filepath.Join(dataDir, RevocablePairingsFileName),
 		AppWatch:               appWatch,
@@ -180,7 +193,7 @@ func resolveDefaultSunshineLaunch() (sunshineLaunch, error) {
 func resolveSunshineLaunch(goos string, executablePath string, getenv func(name string) string, isFileExists func(path string) bool, resolveExecutable func(appBundle string) (string, bool), layout macdeploy.Layout, logger *slog.Logger) (sunshineLaunch, error) {
 	overridePath := getenv(SunshineBinaryEnv)
 
-	if overridePath != "" {
+	if overridePath != "" && (goos != "darwin" || executablePath != layout.HelperBinary()) {
 		return sunshineLaunch{BinaryPath: overridePath}, nil
 	}
 
@@ -195,14 +208,12 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 		if executablePath == layout.HelperBinary() {
 			deployedBinary, isDeployedResolved := resolveExecutable(layout.SunshineAppBundle())
 			if isDeployedResolved {
-				return sunshineLaunch{
-					BinaryPath:     deployedBinary,
-					ServiceName:    macdeploy.SunshineLabel,
-					ServiceControl: sunshine.NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist()),
-				}, nil
+				return resolveDeployedSunshineLaunch(layout, deployedBinary, logger), nil
 			}
 
-			checkedPaths = append(checkedPaths, layout.SunshineBinary())
+			logger.Warn("没有找到已部署的 Sunshine，被控端不可用", "checkedPaths", layout.SunshineBinary())
+
+			return sunshineLaunch{IsInstalledMacOS: true}, nil
 		}
 
 		bundledApp, isInsideBundle := getBundledSunshineApp(executablePath)
@@ -233,6 +244,35 @@ func resolveSunshineLaunch(goos string, executablePath string, getenv func(name 
 	logger.Warn("没有找到内置 Sunshine，不启用被控端串流与自动配对", "system", goos, "executable", executablePath, "checkedPaths", strings.Join(checkedPaths, ", "))
 
 	return sunshineLaunch{}, nil
+}
+
+// resolveDeployedSunshineLaunch 检查部署身份，旧 system 作业不再承接采集。
+func resolveDeployedSunshineLaunch(layout macdeploy.Layout, binary string, logger *slog.Logger) sunshineLaunch {
+	record, err := macdeploy.ReadTrustedInstallRecord(layout)
+	if err != nil || record.IsSunshineSkipped || record.SunshineUser == nil || !record.SunshineUser.IsValid() {
+		logger.Warn("尚未部署 Sunshine 用户会话，被控端不可用")
+
+		return sunshineLaunch{IsInstalledMacOS: true}
+	}
+
+	signature, err := macdeploy.GetSunshineSignatureIdentity(binary)
+	if err != nil || signature != record.SunshineSignature {
+		logger.Warn("Sunshine 程序与安装签名身份不一致，被控端不可用", "error", err)
+
+		return sunshineLaunch{IsInstalledMacOS: true}
+	}
+
+	layout = layout.WithSunshineExecutable(filepath.Base(binary))
+
+	return sunshineLaunch{
+		BinaryPath:        binary,
+		ServiceName:       macdeploy.SunshineLabel,
+		ServiceControl:    macdeploy.NewSunshineSessionControl(layout, *record.SunshineUser, nil),
+		ConfigFile:        layout.SunshineConfigFile(),
+		RuntimeUser:       record.SunshineUser,
+		SignatureIdentity: signature,
+		IsInstalledMacOS:  true,
+	}
 }
 
 // getBundledSunshineApp 在程序位于 <X>.app/Contents/Resources/desk-link 时返回应用包内 Sunshine.app 的路径。

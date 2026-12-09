@@ -1,9 +1,11 @@
 /**
  * 本机卡片的单元测试：允许被控开关走权限引导、缺少权限标签可点击打开引导
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
+
+import { buildPermissionStatus } from "../permissions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChUI, toast } from "@/components";
@@ -18,7 +20,7 @@ import {
 import LocalMachineCard from "@/views/Devices/components/LocalMachineCard/index.vue";
 
 import type { VueWrapper } from "@vue/test-utils";
-import type { PermissionState, PermissionStatusRespVO } from "@/types";
+import type { PermissionState } from "@/types";
 
 const SWITCH_SELECTOR = "[data-testid=\"allow-remote\"]";
 
@@ -27,27 +29,13 @@ const MISSING_TAG_SELECTOR = "[data-testid=\"host-permission-missing\"]";
 let wrapper: VueWrapper | null = null;
 
 /**
- * 组装测试用的权限状态
- * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
- */
-function buildPermissionStatus(screenRecording: PermissionState, accessibility: PermissionState): PermissionStatusRespVO {
-	return {
-		screenRecording,
-		accessibility,
-		isReauthRequired: false,
-		settingsEntryName: "DeskLink",
-	};
-}
-
-/**
  * 设置当前权限状态，后台检测也返回同样的状态
  * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
+ * @param input 辅助功能状态
  */
-function setPermission(screenRecording: PermissionState, accessibility: PermissionState): void {
-	setupState.permissionStatus = buildPermissionStatus(screenRecording, accessibility);
-	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus(screenRecording, accessibility));
+function setPermission(screenRecording: PermissionState, input: PermissionState): void {
+	setupState.permissionStatus = buildPermissionStatus(screenRecording, input);
+	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus(screenRecording, input));
 }
 
 /**

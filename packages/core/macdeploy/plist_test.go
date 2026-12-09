@@ -2,7 +2,7 @@
 
 // 校验 LaunchDaemon plist 的结构与路径转义
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package macdeploy
 
@@ -111,19 +111,20 @@ func TestBuildSunshinePlist(t *testing.T) {
 	entries := parsePlistDict(t, content)
 
 	assert.Equal(t, SunshineLabel, entries["Label"].Text)
+	assert.Equal(t, "Aqua", entries["LimitLoadToSessionType"].Text)
 	assert.Equal(t, []string{
 		"/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS/" + SunshineExecutableName,
 		"/Library/Application Support/DeskLink/sunshine/sunshine.conf",
 	}, entries["ProgramArguments"].Strings)
 	assert.True(t, entries["RunAtLoad"].IsFalse)
 	assert.True(t, entries["KeepAlive"].IsFalse)
-	assert.Equal(t, "/Library/Application Support/DeskLink/sunshine", entries["WorkingDirectory"].Text)
-	assert.Equal(t, "/Library/Logs/DeskLink/sunshine.log", entries["StandardOutPath"].Text)
-	assert.Equal(t, "/Library/Logs/DeskLink/sunshine.log", entries["StandardErrorPath"].Text)
+	assert.Equal(t, "/Library/Application Support/DeskLink/bin/Sunshine.app/Contents/MacOS", entries["WorkingDirectory"].Text)
+	assert.Equal(t, "/dev/null", entries["StandardOutPath"].Text)
+	assert.Equal(t, "/dev/null", entries["StandardErrorPath"].Text)
+	assert.Equal(t, "/Library/Application Support/DeskLink/sunshine/runtime/home", entries["HOME"].Text)
 }
 
-// 两个 plist 都不声明环境变量，更不写入 MallocStackLogging，避免子进程输出该提示
-func TestBuildPlistDeclaresNoEnvironmentVariables(t *testing.T) {
+func TestBuildPlistDeclaresOnlySunshineHome(t *testing.T) {
 	layout, err := NewLayout("")
 	require.NoError(t, err)
 
@@ -133,10 +134,10 @@ func TestBuildPlistDeclaresNoEnvironmentVariables(t *testing.T) {
 	sunshinePlist, err := BuildSunshinePlist(layout)
 	require.NoError(t, err)
 
-	for _, content := range [][]byte{corePlist, sunshinePlist} {
-		entries := parsePlistDict(t, content)
+	assert.NotContains(t, string(corePlist), "EnvironmentVariables")
+	assert.Contains(t, string(sunshinePlist), "EnvironmentVariables")
 
-		assert.NotContains(t, entries, "EnvironmentVariables")
+	for _, content := range [][]byte{corePlist, sunshinePlist} {
 		assert.NotContains(t, string(content), "MallocStackLogging")
 		assert.NotContains(t, string(content), "MallocStackLoggingNoCompact")
 	}

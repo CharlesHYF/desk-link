@@ -1,7 +1,7 @@
 /**
  * macOS 部署状态、系统权限状态与部署进度的界面状态
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-09
  */
 import { computed, reactive } from "vue";
 
@@ -9,8 +9,8 @@ import { deskSetupSource } from "@/services";
 
 import type {
 	DeployStatusRespVO,
+	PermissionCheckAction,
 	PermissionKind,
-	PermissionState,
 	PermissionStatusRespVO,
 } from "@/types";
 
@@ -18,11 +18,32 @@ export interface SetupState {
 	deployStatus: DeployStatusRespVO;
 	permissionStatus: PermissionStatusRespVO;
 	isDeploying: boolean;
+	isPermissionActionPending: boolean;
 	deployError: string;
 	permissionError: string;
 	isServiceUpdateOpen: boolean;
 	isReauthOpen: boolean;
 }
+
+const UNKNOWN_PERMISSION = {
+	status: "unknown",
+	isRequired: false,
+	isVerifiable: false,
+	isRequestable: false,
+	settingsEntryName: "Sunshine",
+} as const;
+
+const UNKNOWN_PERMISSIONS: PermissionStatusRespVO = {
+	screenRecording: UNKNOWN_PERMISSION,
+	input: UNKNOWN_PERMISSION,
+	checkStatus: "unavailable",
+	isHostReady: false,
+	isRestartRequired: false,
+	isReauthRequired: false,
+};
+
+let permissionRequestVersion = 0;
+let permissionActionError = "";
 
 export const setupState = reactive<SetupState>({
 	deployStatus: {
@@ -31,13 +52,9 @@ export const setupState = reactive<SetupState>({
 		serviceVersion: "",
 		message: "",
 	},
-	permissionStatus: {
-		screenRecording: "not-required",
-		accessibility: "not-required",
-		isReauthRequired: false,
-		settingsEntryName: "DeskLink",
-	},
+	permissionStatus: UNKNOWN_PERMISSIONS,
 	isDeploying: false,
+	isPermissionActionPending: false,
 	deployError: "",
 	permissionError: "",
 	isServiceUpdateOpen: false,
@@ -47,17 +64,7 @@ export const setupState = reactive<SetupState>({
 /**
  * 两项权限都是已授权或无需授权时，本机可以被远程控制
  */
-export const isHostReady = computed(() => {
-	return isPermissionPassed(setupState.permissionStatus.screenRecording) && isPermissionPassed(setupState.permissionStatus.accessibility);
-});
-
-/**
- * 判断单项权限是否满足被控要求
- * @param state 权限状态
- */
-function isPermissionPassed(state: PermissionState): boolean {
-	return state === "granted" || state === "not-required";
-}
+export const isHostReady = computed(() => setupState.permissionStatus.isHostReady);
 
 /**
  * 从错误对象取出给用户看的文案
@@ -106,11 +113,62 @@ export async function runDeploy(): Promise<void> {
  * 重新检测两项系统权限与是否需要重新授权
  */
 export async function refreshPermissionStatus(): Promise<void> {
+	permissionRequestVersion += 1;
+	const requestVersion = permissionRequestVersion;
+
 	try {
-		setupState.permissionStatus = await deskSetupSource.getPermissionStatus();
-		setupState.permissionError = "";
+		const status = await deskSetupSource.getPermissionStatus();
+
+		if (requestVersion === permissionRequestVersion) {
+			setupState.permissionStatus = status;
+
+			if (setupState.permissionError !== permissionActionError) {
+				setupState.permissionError = "";
+			}
+		}
 	} catch (error) {
-		setupState.permissionError = getErrorText(error);
+		if (requestVersion === permissionRequestVersion) {
+			setupState.permissionStatus = UNKNOWN_PERMISSIONS;
+			setupState.permissionError = getErrorText(error);
+		}
+	}
+}
+
+/**
+ * 启动或结束临时检查，或重新启动 Sunshine
+ */
+export async function updatePermissionCheck(action: PermissionCheckAction): Promise<void> {
+	if (action === "cancel") {
+		try {
+			await deskSetupSource.updatePermissionCheck({
+				action,
+			});
+		} catch (error) {
+			permissionActionError = getErrorText(error);
+			setupState.permissionError = permissionActionError;
+		}
+
+		return;
+	}
+
+	if (setupState.isPermissionActionPending) {
+		return;
+	}
+
+	setupState.isPermissionActionPending = true;
+
+	try {
+		await deskSetupSource.updatePermissionCheck({
+			action,
+		});
+		permissionActionError = "";
+		setupState.permissionError = "";
+		await refreshPermissionStatus();
+	} catch (error) {
+		permissionActionError = getErrorText(error);
+		setupState.permissionError = permissionActionError;
+	} finally {
+		setupState.isPermissionActionPending = false;
 	}
 }
 
@@ -119,13 +177,24 @@ export async function refreshPermissionStatus(): Promise<void> {
  * @param kind 权限类型
  */
 export async function openPermissionSettings(kind: PermissionKind): Promise<void> {
+	if (setupState.isPermissionActionPending) {
+		return;
+	}
+
+	setupState.isPermissionActionPending = true;
+
 	try {
 		await deskSetupSource.openPermissionSettings({
 			kind,
 		});
+		permissionActionError = "";
 		setupState.permissionError = "";
+		await refreshPermissionStatus();
 	} catch (error) {
-		setupState.permissionError = getErrorText(error);
+		permissionActionError = getErrorText(error);
+		setupState.permissionError = permissionActionError;
+	} finally {
+		setupState.isPermissionActionPending = false;
 	}
 }
 

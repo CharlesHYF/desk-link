@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package remoteapi
 
@@ -28,13 +28,14 @@ const pairingPinLength = 4
 
 // sessionService 实现 SessionService，可选依赖为 nil 时对应接口返回未实现。
 type sessionService struct {
-	sessions    *session.Manager
-	settings    RemoteControlSettings
-	credentials CredentialVerifier
-	pairing     PairingSubmitter
-	certificate CertificateSource
-	logger      *slog.Logger
-	operator    SessionOperator
+	sessions         *session.Manager
+	settings         RemoteControlSettings
+	credentials      CredentialVerifier
+	pairing          PairingSubmitter
+	certificate      CertificateSource
+	logger           *slog.Logger
+	operator         SessionOperator
+	canAcceptSession func(context.Context) bool
 }
 
 // RequestSession 校验申请并建立会话，每次有效申请无论成败都记录一条被控侧连接记录。
@@ -65,11 +66,15 @@ func (service *sessionService) openSession(ctx context.Context, message *desklin
 
 	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
 
-	if err := service.checkConnectable(message.GetClientId(), peerHost); err != nil {
+	if err := service.checkConnectable(ctx, message.GetClientId(), peerHost); err != nil {
 		return nil, nil, err
 	}
 
 	if err := service.applyRequestedDisplay(ctx, message.GetDisplayId()); err != nil {
+		return nil, nil, err
+	}
+
+	if err := service.checkCaptureAvailability(ctx); err != nil {
 		return nil, nil, err
 	}
 
@@ -319,15 +324,27 @@ func (service *sessionService) applyRequestedDisplay(ctx context.Context, displa
 }
 
 // checkConnectable 检查被控开关与会话占用，凭据匹配后、弹出本机确认前先调用，避免确认后才发现无法连接。
-func (service *sessionService) checkConnectable(clientID string, peerHost string) error {
+func (service *sessionService) checkConnectable(ctx context.Context, clientID string, peerHost string) error {
 	if !service.settings.IsRemoteControlAllowed() {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("对方没有开启允许被远程控制"))
+	}
+
+	if err := service.checkCaptureAvailability(ctx); err != nil {
+		return err
 	}
 
 	if err := service.sessions.CheckOpenable(clientID, peerHost); err != nil {
 		active, _ := service.sessions.GetActive()
 
 		return newSessionBusyError(active.ClientName)
+	}
+
+	return nil
+}
+
+func (service *sessionService) checkCaptureAvailability(ctx context.Context) error {
+	if service.canAcceptSession != nil && !service.canAcceptSession(ctx) {
+		return connect.NewError(connect.CodeUnavailable, errors.New("被控端的屏幕采集与输入权限尚未就绪"))
 	}
 
 	return nil
@@ -451,7 +468,7 @@ func (service *sessionService) verifyCredential(ctx context.Context, message *de
 	peerHost := parsePeerHost(caller.RemoteAddr)
 
 	checkConnectable := func() error {
-		return service.checkConnectable(message.GetClientId(), peerHost)
+		return service.checkConnectable(ctx, message.GetClientId(), peerHost)
 	}
 
 	err := service.credentials.VerifyCredential(ctx, message.GetAuthMethod(), message.GetCredential(), caller.RemoteAddr, checkConnectable)
