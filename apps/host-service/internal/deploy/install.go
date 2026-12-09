@@ -18,6 +18,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup"
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/version"
 )
@@ -73,6 +74,7 @@ type InstallOptions struct {
 	ConsoleUser            func() (macdeploy.ConsoleUser, error)
 	PrepareSunshineStorage func(macdeploy.Layout, macdeploy.ConsoleUser) error
 	StopLegacySunshine     func(context.Context, macdeploy.Layout) error
+	ReadRuntimeBootSession func() (string, error)
 }
 
 // installer 保存一次部署补全后的依赖，非并发安全。
@@ -163,6 +165,10 @@ func Install(ctx context.Context, options InstallOptions) error {
 		return err
 	}
 
+	if err := current.initializeRuntimeIntent(); err != nil {
+		return err
+	}
+
 	return current.bootstrapCore(ctx)
 }
 
@@ -211,6 +217,10 @@ func newInstaller(options InstallOptions) (*installer, error) {
 
 	if options.StopLegacySunshine == nil {
 		options.StopLegacySunshine = macdeploy.StopLegacySunshineProcesses
+	}
+
+	if options.ReadRuntimeBootSession == nil && options.Layout.Root() == "/" {
+		options.ReadRuntimeBootSession = macdeploy.ReadRuntimeBootSession
 	}
 
 	return &installer{
@@ -516,7 +526,7 @@ func (current *installer) createDirectories() error {
 func (current *installer) writePlists(hasSunshine bool) error {
 	layout := current.options.Layout
 
-	corePlist, err := macdeploy.BuildCorePlist(layout)
+	corePlist, err := macdeploy.BuildCorePlistForApp(layout, current.options.AppBundlePath)
 	if err != nil {
 		return fmt.Errorf("部署失败: %w", err)
 	}
@@ -541,6 +551,37 @@ func (current *installer) writePlists(hasSunshine bool) error {
 	}
 
 	return nil
+}
+
+func (current *installer) initializeRuntimeIntent() error {
+	if current.options.ReadRuntimeBootSession == nil {
+		return nil
+	}
+
+	repository := localapi.RuntimeRepository{
+		Directory:          current.options.Layout.DataDir(),
+		RequireSystemOwner: current.options.Layout.Root() == "/",
+	}
+	_, err := repository.ReadIntent()
+	if err == nil {
+		return nil
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		current.logger.Warn("保留无法核验的后台运行意图，等待明确打开", "error", err)
+
+		return nil
+	}
+
+	bootSession, err := current.options.ReadRuntimeBootSession()
+	if err != nil || bootSession == "" {
+		return errors.Join(errors.New("部署失败: 无法核验系统启动代次"), err)
+	}
+
+	return repository.SaveIntent(localapi.RuntimeIntent{
+		BootSession:  bootSession,
+		DesiredState: localapi.RuntimeActiveIntent,
+	})
 }
 
 // recordInstall 写入安装记录并删除遗留的暂停标记，没有 Sunshine 时标记为已跳过。

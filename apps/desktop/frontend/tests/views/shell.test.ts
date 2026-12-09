@@ -1,7 +1,7 @@
 /**
  * 桌面窗口外壳的单元测试：各布局的窗口框、被控横幅断开、本机状态轮询、启动检查与提示条窗口
  * 创建日期：2026-12-06
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
@@ -17,7 +17,9 @@ import {
 	loadDeployStatus,
 	prototypeState,
 	refreshPermissionStatus,
+	setupState,
 	startLocalStatusPolling,
+	startRuntimeRecoveryWatch,
 	startWatchConnectRequests,
 	stopLocalStatusPolling,
 } from "@/store";
@@ -40,6 +42,7 @@ vi.mock("@/store", async () => {
 		loadDeployStatus: vi.fn(),
 		refreshPermissionStatus: vi.fn(),
 		startLocalStatusPolling: vi.fn(),
+		startRuntimeRecoveryWatch: vi.fn(() => () => undefined),
 		startWatchConnectRequests: vi.fn(() => () => undefined),
 		stopLocalStatusPolling: vi.fn(),
 	};
@@ -145,6 +148,7 @@ async function mountShell(path: string): Promise<VueWrapper> {
 beforeEach(() => {
 	vi.mocked(endActiveSession).mockReset().mockResolvedValue();
 	vi.mocked(startLocalStatusPolling).mockReset();
+	vi.mocked(startRuntimeRecoveryWatch).mockClear();
 	vi.mocked(startWatchConnectRequests).mockClear();
 	vi.mocked(stopLocalStatusPolling).mockReset();
 	vi.mocked(loadDeployStatus).mockReset().mockResolvedValue();
@@ -290,6 +294,45 @@ describe("Shell 窗口外壳", () => {
 			shell.unmount();
 		});
 	}
+
+	it("明确打开失败显示实际原因，恢复后清除提示", async () => {
+		const shell = await mountShell("/main");
+		expect(startRuntimeRecoveryWatch).toHaveBeenCalledOnce();
+
+		try {
+			setupState.runtimeRecoveryMessage = "本机激活入口拒绝连接";
+			await flushPromises();
+			expect(shell.text()).toContain("无法恢复后台服务");
+			expect(shell.text()).toContain("本机激活入口拒绝连接");
+
+			setupState.runtimeRecoveryMessage = "";
+			await flushPromises();
+			expect(shell.text()).not.toContain("本机激活入口拒绝连接");
+		} finally {
+			setupState.runtimeRecoveryMessage = "";
+		}
+	});
+
+	it("已安装且已加载的后台尚未启动业务时不弹修复窗口", async () => {
+		const previousStatus = setupState.deployStatus;
+		const wasServiceUpdateOpen = setupState.isServiceUpdateOpen;
+
+		try {
+			setupState.isServiceUpdateOpen = false;
+			setupState.deployStatus = {
+				...previousStatus,
+				state: "stopped",
+				isServiceLoaded: true,
+			};
+
+			await mountShell("/main");
+
+			expect(setupState.isServiceUpdateOpen).toBe(false);
+		} finally {
+			setupState.deployStatus = previousStatus;
+			setupState.isServiceUpdateOpen = wasServiceUpdateOpen;
+		}
+	});
 
 	it("installer 布局不执行启动检查", async () => {
 		const shell = await mountShell("/installer");

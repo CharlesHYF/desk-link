@@ -62,6 +62,8 @@ apps/installer/internal/winsys/
 | Query | `Query(name string) (ServiceStatus, error)` |
 | Create | `Create(spec ServiceSpec) error` |
 | UpdateConfig | `UpdateConfig(spec ServiceSpec) error` |
+| EnableRuntimeActivation | `EnableRuntimeActivation(name string) (bool, error)` |
+| DisableRuntimeActivation | `DisableRuntimeActivation(name string) error` |
 | Start | `Start(ctx context.Context, name string) error` |
 | Stop | `Stop(ctx context.Context, name string) error` |
 | Delete | `Delete(ctx context.Context, name string) error` |
@@ -83,6 +85,8 @@ apps/installer/internal/winsys/
 | Query | 状态为 not-found、stopped、start-pending、running、stop-pending 之一，BinaryPath 是不含引号与参数的可执行文件路径，StartType 为手动或自动 | 服务不存在返回 not-found 且无错误；暂停相关状态按 running 处理；除手动以外的启动类型一律按自动返回 |
 | Create | nil | 同名已存在返回 ErrServiceExists |
 | UpdateConfig | nil | 服务不存在返回错误 |
+| EnableRuntimeActivation | 返回本次是否新增后台激活触发器 | 保留已注册的其他触发器 |
+| DisableRuntimeActivation | nil | 仅移除后台激活触发器，未注册该触发器时直接返回 |
 | Start | 服务进入 running 后返回 nil | 服务启动后提前退出返回含退出码的错误；ctx 超时返回含 context 错误的错误 |
 | Stop | 服务进入 stopped 后返回 nil | 服务不存在或已停止返回 nil；ctx 超时返回错误 |
 | Delete | 服务从 SCM 消失后返回 nil | 服务不存在返回 nil；服务仍在运行时不会自行停止，调用方应先 Stop，否则会等到 ctx 超时 |
@@ -93,6 +97,8 @@ Start:  OpenService --> StartService --> 每 200ms 查询 --> running 返回 / s
 Stop:   OpenService --> 查询 --> 非 stop-pending 则发送停止 --> 每 200ms 重试到 stopped
 Delete: DeleteService(标记删除) --> 每 200ms 尝试打开 --> 打不开(不存在)即返回
 ```
+
+安装与升级只为 `desk-link` 注册 `DeskLink.Core.Activation` 命名管道启动触发器。安装事务后续失败时，仅移除本次新增的触发器。服务保留自动启动类型。
 
 ## 防火墙（FirewallController）
 ### 功能描述

@@ -153,3 +153,37 @@ upload 场景全部阈值通过，检查项全部成功，100 个文件共 400 M
 | 修复版 | 5.78 | 6,556,037 | 254 |
 
 首轮诊断导出达到原阈值，整轮仍因 `code_wrong_attempts` 与 `records_list` 退出 99。两场在基线同样超阈值。主干 CI 48258400769 的 Windows VM 构建与整轮 CI 已通过，待独立核验在该构建结束后用相同原负载复测一次。
+
+## 本机后台启停（2026-12-09）
+
+执行 `env GOMAXPROCS=4 GOFLAGS=-p=4 bash test_cases/stress/runtime_lifecycle.sh`。同机 macOS 26.5.1 arm64，Go 1.27.2，k6 2.3.0，随机回环地址与临时目录。真实认证和受理处理器正常运行，只有 k6 专用测试进程，不停止系统服务。
+
+每秒 100 轮，持续 12 秒，每轮校验状态、同一编号重复停止及无令牌拒绝。预先分配 10 个虚拟用户时，首次有 6 个丢弃轮次，其他阈值通过。预先分配 40 个虚拟用户后，保持同一负载与阈值重跑通过。
+
+| 指标 | 结果 | 阈值 |
+| --- | --- | --- |
+| HTTP 请求 | 3605 | 100 轮每秒 |
+| p95 | 4.8 ms | < 50 ms |
+| 失败率 | 0.00% | < 1% |
+| 校验通过率 | 100.00%（3603/3603） | > 99% |
+| 丢弃轮次 | 0 | 0 |
+
+原始输出见调查目录 `implementation-evidence/owned-process-exit/runtime-k6-first.log` 与 `runtime-k6.log`。
+
+集成 Windows 激活与同次系统运行停止重试后，以 `GOFLAGS=-p=4 bash test_cases/stress/runtime_lifecycle.sh` 复跑。1200 轮共 3602 个 HTTP 请求，校验 3600/3600，p95 8.19 ms，失败率 0%，丢弃 0 轮，全部阈值通过。原始输出为 `runtime-integrated-k6.log`。
+
+启动和停止阶段改为沿用实际控制监听器后，以同一负载和阈值复测。第一轮 3605 个 HTTP 请求全部通过，p95 5.55 ms，最慢请求 19.65 秒。连接较多的虚拟用户保留了空闲连接。控制监听关闭长连接复用后重跑，3605 个请求的 p95 为 1.93 ms，最慢 28.91 ms，校验 3603/3603，零失败、零丢弃。实际控制监听器保留 8 个并发连接上限。原始输出为 `review-revision/k6-control.log` 与 `review-revision/k6-final.log`。
+
+## 结束会话的编号核验（2026-12-09）
+
+执行 `GOMAXPROCS=4 GOFLAGS=-p=4 bash test_cases/stress/runtime_lifecycle.sh connection_quit`。在隔离测试进程使用真实 ConnectionService、回环令牌和替身对端。同一设备先结束原会话，再建立替代会话。每秒 100 轮持续 12 秒，核验带旧编号的结束请求返回成功，替代会话始终有效。结束时按替代会话自己的编号关闭并复核。
+
+| 指标 | 结果 | 阈值 |
+| --- | --- | --- |
+| HTTP 请求 | 2405 | 100 轮每秒 |
+| p95 | 6.26 ms | < 50 ms |
+| 失败率 | 0.00% | < 1% |
+| 校验通过率 | 100.00%（2404/2404） | > 99% |
+| 丢弃轮次 | 0 | 0 |
+
+原始输出和共享锁执行记录见调查目录 `review-83f/connection-k6.log`、`review-83f/connection-k6-result.json`。

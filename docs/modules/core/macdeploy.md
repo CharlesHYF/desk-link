@@ -234,6 +234,37 @@ Sunshine 的 RunAtLoad 与 KeepAlive 为 false：服务只加载不启动，由 
 | `*ExitError` 的 stderr 含 Could not find 或 No such process | true |
 | 其他 `*ExitError`、非 `*ExitError` 的错误、nil | false |
 
+## core 运行意图与按需激活
+
+core 延续现有 `system/com.desklink.core`、安装路径和 `RunAtLoad=true`。安装使用的 plist 将无条件 `KeepAlive=true` 替换为仅 `KeepAlive={SuccessfulExit:false}`，并在 `Sockets` 字典中声明 `Activation`。正常明确退出以进程码 0 表达有意结束，组件停止结果独立保存。异常非零退出可由 launchd 恢复。`SuccessfulExit` 条件与 socket 激活分别生效，禁止组合其他 KeepAlive 条件来模拟与运算。现有 macOS `launchd.plist(5)` 证据见调查目录 `lifecycle-evidence/launchd-plist-man.txt` 第 185、199 至 204 行。 [Apple launchd](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
+
+| 对象 | 设计约束 |
+| --- | --- |
+| 激活 socket | `<DataDir>/core-activate.sock`。launchd 创建和持有监听端，`SockPathOwner=0`、`SockPathGroup=80`（admin）、`SockPathMode=432`（0660）。安装期复核固定父目录由 root 所有且授权客户端不可写。访问主体与现有 root:admin 0640 发现文件对齐。 |
+| 进程侧 FD | core 在已安装模式调用 `launch_activate_socket("Activation", ...)` 接管已监听 FD，核验是约定的本地实例，释放 API 分配的数组和多余描述符。连接只用于唤醒，接收后立即关闭。FD 取得失败按真正部署或激活错误处理，旧 plist 引导更新。 [Apple launch_activate_socket](https://developer.apple.com/documentation/xpc/launch_activate_socket) |
+| 卸载维护唤醒 | 同一 launchd job 通过 `WatchPaths` 订阅部署时登记的应用包路径，`StartInterval` 初定 15 秒，按当前安装记录补充检查。两种触发都只提示复核安装状态。路径通知可能漏报，休眠可能略过周期。重复唤醒交由同一 job 和同一检查任务处理。 |
+| 运行意图 | `<DataDir>/runtime-intent.json`，root 所有、0600，受保护的同目录临时文件同步后原子替换。包含 `{bootSessionUUID, desiredState}`、当前明确停止的实例、请求和操作编号。重试时同时保留上一操作的实例及操作编号。合法开始和明确停止才更新意图，部署步骤可在已有管理员授权下初始化。 |
+
+`unix.Sysctl("kern.bootsessionuuid")` 提供本次内核启动会话的 UUID。读取 socket FD 与 `launchctl print` 输出均只作资源和部署诊断。启动策略根据有效意图决定。 [Apple XNU 只读启动会话节点](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_sysctl.c)
+
+| 当前启动会话与持久状态 | core 行为 |
+| --- | --- |
+| 有效记录的 UUID 属于上一次系统启动 | 在启动任何业务前持久写入本次 UUID 和 `active`，执行既有开机自启。 |
+| 本次 UUID，`active` | 按既有策略恢复异常退出后的业务。 |
+| 本次 UUID，`stopped`，当次停止已核实成功 | 短暂执行安装状态检查。存在本地激活连接时才开启有界认证入口。合法的显式启动请求把状态改为 `active` 后才启动业务。 |
+| 本次 UUID，`stopped`，当次停止仍待核验或失败 | 短暂执行安装状态检查。本地连接开启的有界控制阶段只允许认证状态读取和显式停止重试。重试使用已安装 GUI 作业身份核验和清理遗留采集进程，保留 `stopped`。 |
+| 记录缺失、损坏或 UUID 读取失败 | 记录实际原因。没有真实激活连接时完成一次短期安装检查即返回。收到本地连接才启动有界认证。UUID 有效时允许合法显式启动并重建记录。仍无法取得 UUID 时拒绝无从持久化的启动。 |
+
+明确退出应先原子保存本次 UUID 的 `stopped`，再承诺受理停止。持久化失败时向桌面报告失败。及时接收并关闭已有激活连接，禁止停止中的进程受理启动请求。正常停止保留 job 和安装状态。若写入 `stopped` 后到进程退出前发生崩溃，launchd 可能创建一个短期替代进程，继续按同次启动的停止策略检查。安装、升级及卸载继续处理各自的注册与清理。升级已有部署时保留有效的同次启动停止意图。旧 `system/com.desklink.sunshine` 的迁移与 `gui/<UID>` 采集身份由 Sunshine 权限设计负责，见 [采集进程](../host-service/overview.md#明确退出和按需恢复)。
+
+定时和路径触发可以临时唤醒现有 core 进程来维护卸载，正常在位检查完成即结束。应用移到有效新路径时更新现有安装记录，后续定时检查按新路径运行。路径提示可在下次授权部署时刷新。 维护等待期间收到明确打开连接时停止等待并进入认证。已移动的应用由现有副本查找器找到，Start 复核新路径的应用标识与废纸篓位置。维护保留 `stopped`、使用现有 job 及权限、无需增加常驻进程。检查与删除判定见 [退出后卸载](../host-service/overview.md#macos-明确退出后的卸载维护)。
+
+部署状态分开记录 `installed`（文件和版本校验）、`loaded`（已知 core job 已加载）、`active`（认证的运行状态已就绪）。旧流程把 `launchctl print` 成功直接解释为后台运行正常的规则作废。`print` 成功只证明加载，实际冷启动、停止与恢复由 [桌面恢复流程](../desktop/setup.md#普通打开恢复) 核实。
+
+本机隔离 `gui/501` 原型两次连接均启动新 PID，正常结束后 job 仍加载。证据见调查目录 `lifecycle-evidence/macos-socket-probe.log`。system 域实际部署、socket 属主与非授权用户拒绝、开机与休眠边界、停止后业务不恢复和短期维护进程的实际开销仍需核对。
+
+用 `gui/501` 临时 job 分别验证定时和路径提示。改名后的新进程分别在约 14.93 秒和 10.03 秒读取到原路径不在位，两个 job 均保持已加载且无运行进程。仅监听路径的 job 在改名前也额外启动了一次。测试只执行假应用路径检查，观察到的延迟包含调度和冷启动，不能作为产品时限。原始日志见调查目录 `lifecycle-evidence/maintenance-probe.log`。
+
 ## 安装记录
 ### 功能描述
 部署时保存 DeskLink.app 的路径与版本，服务据此监视应用包。文件为 `install.json`，权限 0644。

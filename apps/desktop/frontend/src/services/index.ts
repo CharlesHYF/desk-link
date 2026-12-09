@@ -337,6 +337,10 @@ export const deskSetupSource: DeskSetupSource = {
 		return selectSetupSource().getDeployStatus();
 	},
 
+	watchRuntimeRecovery(handler) {
+		return selectSetupSource().watchRuntimeRecovery(handler);
+	},
+
 	deploy() {
 		return selectSetupSource().deploy();
 	},

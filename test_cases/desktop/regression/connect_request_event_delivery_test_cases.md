@@ -24,6 +24,7 @@ Wails 3.1.0 Windows WebView AssetServer 在 `responsewriter_windows.go` 的 `Wri
 | CE-07 | 托盘隐藏时收到请求，或请求到达与退出并发 | 只安排异步窗口更新，执行时读取有效请求，已退出或已解决时不显示窗口。`TestConnectRequestSchedulesWindowAttentionAndClearsOnResolution`、`TestConnectRequestQueuedWhileQuitDoesNotShowWindow`、`TestConnectRequestResolvedBeforeQueuedUpdateDoesNotShowWindow` |
 | CE-08 | 答复未送达或答复结果丢失 | 使用主机只读接口核验同 ID 仍待答复才恢复弹窗，由用户决定是否再次提交。点击重试时再次核验。主机已接收答复时，即使结束事件晚到，旧快照也不会重显或再次提交。验证用例位于 `frontend/tests/store/connectCode.test.ts`，真实主机接口由 `TestVerifyConnectRequestConfirmsHostStateBeforeStreamIsConsumed` 覆盖。 |
 | CE-09 | Wails 首次注册失败、持续失败或注册未完成就卸载 | 启动和前台仍能读取快照。注册按有界退避重试，失败回调不能更新界面，卸载后立即取消迟到的成功注册。`frontend/tests/store/connectCode.test.ts` |
+| CE-10 | 明确退出时确认流保持打开，或原生退出前已有排队更新 | 取消并等待本机长流结束，推送一次序号递增的空快照关闭旧提示，已结束请求的旧更新也会被丢弃。排队请求、Dock 和托盘入口不重新显示窗口。`TestPrepareQuitCancelsConfirmationStreamAndClearsPending`、`TestPrepareQuitPublishesOneTerminalConfirmationStateAfterResolution`、`TestNativeQuitBlocksQueuedRequestAndWindowReopen` |
 
 ## 原生窗口待验收
 

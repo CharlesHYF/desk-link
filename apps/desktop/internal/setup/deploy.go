@@ -1,6 +1,6 @@
 // 解析应用包路径、查询部署状态并通过管理员授权执行部署
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package setup
 
@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
 
@@ -114,7 +115,19 @@ func (service *Service) queryDeployStatus(ctx context.Context) (DeployStatusResp
 		return DeployStatusResponse{}, fmt.Errorf("查询后台服务部署状态失败: %w", err)
 	}
 
-	return service.buildStatusResponse(string(status.State), status.ServiceVersion, describeDeployState(status.State)), nil
+	response := service.buildStatusResponse(string(status.State), status.ServiceVersion, describeDeployState(status.State))
+	if status.State == macdeploy.StateReady {
+		response.IsServiceLoaded = true
+		if service.GetRuntimeState != nil {
+			runtimeState, stateErr := service.GetRuntimeState(ctx)
+			if stateErr != nil || runtimeState != localapi.RuntimeRunning {
+				response.State = DeployStateStopped
+				response.Message = "后台服务已加载，尚未启动业务"
+			}
+		}
+	}
+
+	return response, nil
 }
 
 // runDeploy 执行管理员授权部署，成功后重新查询状态。

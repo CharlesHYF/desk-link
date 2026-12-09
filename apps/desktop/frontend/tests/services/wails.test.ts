@@ -12,11 +12,15 @@ import { wailsDeskSetupSource } from "@/services/modules/wails";
 
 const mocks = vi.hoisted(() => ({
 	callByName: vi.fn(),
+	onEvent: vi.fn(),
 }));
 
 vi.mock("@wailsio/runtime", () => ({
 	Call: {
 		ByName: mocks.callByName,
+	},
+	Events: {
+		On: mocks.onEvent,
 	},
 }));
 
@@ -31,6 +35,7 @@ const READY_RESPONSE = {
 
 beforeEach(() => {
 	mocks.callByName.mockReset();
+	mocks.onEvent.mockReset();
 	vi.resetModules();
 });
 
@@ -104,6 +109,36 @@ describe("deskSetupSource 选择", () => {
 });
 
 describe("wailsDeskSetupSource", () => {
+	it("订阅后补读当前恢复错误，收到状态更新后清除", async () => {
+		const unsubscribe = vi.fn();
+		const handler = vi.fn();
+		mocks.onEvent.mockReturnValue(unsubscribe);
+		mocks.callByName.mockResolvedValueOnce({
+			message: "系统拒绝后台激活",
+		}).mockResolvedValueOnce({
+			message: "",
+		});
+		const stop = wailsDeskSetupSource.watchRuntimeRecovery(handler);
+
+		try {
+			await vi.waitFor(() => expect(handler).toHaveBeenCalledWith({
+				message: "系统拒绝后台激活",
+			}));
+			expect(mocks.callByName).toHaveBeenCalledWith(`${BINDING_PREFIX}.GetRuntimeRecoveryStatus`);
+			const [eventName, refresh] = mocks.onEvent.mock.calls[0];
+			expect(eventName).toBe("setup:runtime-recovery-changed");
+
+			refresh();
+			await vi.waitFor(() => expect(handler).toHaveBeenLastCalledWith({
+				message: "",
+			}));
+		} finally {
+			stop();
+		}
+
+		expect(unsubscribe).toHaveBeenCalledOnce();
+	});
+
 	it("getDeployStatus 调用 GetDeployStatus 绑定且不带参数", async () => {
 		mocks.callByName.mockResolvedValue({
 			state: "outdated",

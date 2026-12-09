@@ -339,6 +339,46 @@ func TestRunPreservesFilesWhenLegacyProcessInspectionFails(t *testing.T) {
 	assert.DirExists(t, layout.LogDir())
 }
 
+func TestRunRequiresRegisteredSunshineJobVerificationBeforeLegacyProcesses(t *testing.T) {
+	state := newLegacyDeployment(t)
+	layout := state.layout
+	writeTestFile(t, layout.SunshineAgentPlist())
+	owner := macdeploy.ConsoleUser{
+		UID: 501,
+		GID: 20,
+	}
+	require.NoError(t, macdeploy.WriteInstallRecord(layout, macdeploy.InstallRecord{
+		Version:            "1.0.0",
+		SunshineUser:       &owner,
+		SunshineExecutable: macdeploy.SunshineExecutableName,
+	}))
+
+	const queryUserJob = "/bin/launchctl print gui/501/com.desklink.sunshine"
+	queryError := &macdeploy.ExitError{
+		Name:     "launchctl",
+		ExitCode: 5,
+		Stderr:   "Input/output error",
+	}
+	runner := &fakeRunner{errorsByCommand: map[string]error{queryUserJob: queryError}}
+	options := state.options(runner)
+	options.stopLegacySunshineProcesses = func(context.Context, macdeploy.Layout) error {
+		t.Fatal("用户会话作业未核验，不应继续处理旧系统进程")
+
+		return nil
+	}
+
+	report := Run(t.Context(), options)
+
+	require.ErrorIs(t, report.SunshineError, queryError)
+	require.Len(t, report.FailedSteps, 1)
+	assert.Equal(t, stepRemoveSunshine, report.FailedSteps[0].Step)
+	assert.Equal(t, []string{pkillCommand, bootoutSunshineCommand, querySunshineCommand, queryUserJob}, runner.commands)
+	assert.FileExists(t, layout.SunshineAgentPlist())
+	assert.FileExists(t, layout.SunshinePlist())
+	assert.FileExists(t, layout.InstallRecordFile())
+	assert.FileExists(t, layout.SunshineConfigFile())
+}
+
 func TestRunPreservesFilesWhenSunshineInstallRecordIsInvalid(t *testing.T) {
 	state := newLegacyDeployment(t)
 	require.NoError(t, os.WriteFile(state.layout.InstallRecordFile(), []byte("{broken"), 0o644))

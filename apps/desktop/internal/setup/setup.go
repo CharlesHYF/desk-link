@@ -70,10 +70,16 @@ var (
 
 // DeployStatusResponse 是部署状态查询与部署操作的返回。
 type DeployStatusResponse struct {
-	State          string `json:"state"`
-	AppVersion     string `json:"appVersion"`
-	ServiceVersion string `json:"serviceVersion"`
-	Message        string `json:"message"`
+	State           string `json:"state"`
+	AppVersion      string `json:"appVersion"`
+	ServiceVersion  string `json:"serviceVersion"`
+	IsServiceLoaded bool   `json:"isServiceLoaded"`
+	Message         string `json:"message"`
+}
+
+// RuntimeRecoveryResponse 提供最近一次明确打开的失败提示。
+type RuntimeRecoveryResponse struct {
+	Message string `json:"message"`
 }
 
 // PermissionStatusResponse 是权限检测的返回。

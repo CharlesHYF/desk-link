@@ -1,6 +1,6 @@
 // 本机服务请求转发处理器的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package localproxy
 
@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -85,6 +86,23 @@ func TestRejectsServicesOtherThanLocalService(t *testing.T) {
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/local/desklink.v1.ConnectionService/ConnectDevice", strings.NewReader("{}")))
 
 	assert.Equal(t, http.StatusForbidden, recorder.Code)
+}
+
+func TestWebViewCannotForwardRuntimeStop(t *testing.T) {
+	var backendRequests atomic.Int32
+	discoveryPath := startBackend(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		backendRequests.Add(1)
+		writer.WriteHeader(http.StatusAccepted)
+	}))
+	handler := NewHandler(discoveryPath, newFallback())
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/local/desklink.v1.RuntimeLifecycleService/StopRuntime", strings.NewReader("{}"))
+	request.Header.Set("Origin", "wails://wails")
+
+	handler.ServeHTTP(recorder, request)
+
+	require.Equal(t, http.StatusForbidden, recorder.Code)
+	require.Zero(t, backendRequests.Load())
 }
 
 func TestRejectsPathTraversalOutOfLocalService(t *testing.T) {

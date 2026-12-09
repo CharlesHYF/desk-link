@@ -1,6 +1,6 @@
 // 安装失败后按已开始步骤逆序撤销本次写入的文件、服务、规则、卸载项与快捷方式
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package setup
 
@@ -164,6 +164,12 @@ func (run *installation) undoCreateDataDir(_ context.Context) []error {
 // undoRegisterServices 逆序删除本次创建的服务，并把已有服务的启动路径恢复为原值。
 func (run *installation) undoRegisterServices(ctx context.Context) []error {
 	errs := []error{}
+
+	if run.hasAddedRuntimeActivation {
+		if err := run.deps.Services.DisableRuntimeActivation(layout.ServiceCoreName); err != nil {
+			errs = append(errs, fmt.Errorf("撤销后台激活触发器失败: %w", err))
+		}
+	}
 
 	for position := len(run.serviceChanges) - 1; position >= 0; position-- {
 		change := run.serviceChanges[position]

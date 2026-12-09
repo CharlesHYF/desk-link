@@ -1,6 +1,6 @@
 // 在废纸篓以外查找 DeskLink.app 副本的查找器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 package appwatch
 
@@ -42,37 +42,26 @@ type SystemCopyFinder struct {
 	Logger    *slog.Logger
 }
 
-// FindCopies 返回去重并按路径排序的副本列表，ctx 取消时返回 ctx 的错误。
+// FindCopies 返回有效副本，找不到副本且查询不完整时返回错误。
 func (finder SystemCopyFinder) FindCopies(ctx context.Context) ([]string, error) {
 	logger := finder.Logger
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
 
+	spotlight, spotlightErr := finder.querySpotlight(ctx, logger)
+	scanned, scanErr := finder.scanApplicationDirs(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("查找副本被取消: %w", err)
+	}
+
 	copySet := make(map[string]struct{})
-
-	for _, candidate := range finder.querySpotlight(ctx, logger) {
-		if !isValidCopy(candidate, true, logger) {
-			continue
+	checkErr := addValidCopies(copySet, spotlight, true, logger)
+	scanCheckErr := addValidCopies(copySet, scanned, false, logger)
+	if len(copySet) == 0 {
+		if err := errors.Join(spotlightErr, scanErr, checkErr, scanCheckErr); err != nil {
+			return nil, err
 		}
-
-		copySet[candidate] = struct{}{}
-	}
-
-	if ctx.Err() != nil {
-		return nil, fmt.Errorf("查找副本被取消: %w", ctx.Err())
-	}
-
-	for _, candidate := range finder.scanApplicationDirs(ctx, logger) {
-		if !isValidCopy(candidate, false, logger) {
-			continue
-		}
-
-		copySet[candidate] = struct{}{}
-	}
-
-	if ctx.Err() != nil {
-		return nil, fmt.Errorf("查找副本被取消: %w", ctx.Err())
 	}
 
 	copies := make([]string, 0, len(copySet))
@@ -85,23 +74,36 @@ func (finder SystemCopyFinder) FindCopies(ctx context.Context) ([]string, error)
 	return copies, nil
 }
 
-// querySpotlight 用 mdfind 按应用标识查询候选路径，失败只记日志并返回空。
-func (finder SystemCopyFinder) querySpotlight(ctx context.Context, logger *slog.Logger) []string {
+func addValidCopies(copies map[string]struct{}, candidates []string, isSpotlightResult bool, logger *slog.Logger) error {
+	var failures []error
+	for _, candidate := range candidates {
+		isValid, err := isValidCopy(candidate, isSpotlightResult, logger)
+		if err != nil {
+			failures = append(failures, err)
+
+			continue
+		}
+
+		if isValid {
+			copies[candidate] = struct{}{}
+		}
+	}
+
+	return errors.Join(failures...)
+}
+
+func (finder SystemCopyFinder) querySpotlight(ctx context.Context, logger *slog.Logger) ([]string, error) {
 	if finder.Runner == nil {
-		return nil
+		return nil, nil
 	}
 
 	query := fmt.Sprintf("kMDItemCFBundleIdentifier == \"%s\"", macdeploy.AppBundleID)
-
 	output, err := finder.Runner.Run(ctx, "mdfind", query)
 	if err != nil {
-		logger.Warn("Spotlight 查询副本失败，只使用目录扫描结果", "error", err)
-
-		return nil
+		logger.Warn("Spotlight 查询副本失败，检查已知应用目录", "error", err)
 	}
 
 	var candidates []string
-
 	for _, line := range strings.Split(string(output), "\n") {
 		trimmedLine := strings.TrimSpace(line)
 		if trimmedLine == "" {
@@ -111,28 +113,21 @@ func (finder SystemCopyFinder) querySpotlight(ctx context.Context, logger *slog.
 		candidates = append(candidates, filepath.Clean(trimmedLine))
 	}
 
-	return candidates
+	return candidates, err
 }
 
-// scanApplicationDirs 扫描 /Applications 与每个用户的 ~/Applications，返回候选 .app 路径。
-func (finder SystemCopyFinder) scanApplicationDirs(ctx context.Context, logger *slog.Logger) []string {
-	var candidates []string
-
+func (finder SystemCopyFinder) scanApplicationDirs(ctx context.Context) ([]string, error) {
 	systemApplications := filepath.Join(finder.Layout.Root(), "Applications")
-	candidates = append(candidates, scanForApps(ctx, systemApplications, 1, logger)...)
+	candidates, scanErr := scanForApps(ctx, systemApplications, 1)
 
 	usersRoot := finder.UsersRoot
 	if usersRoot == "" {
 		usersRoot = filepath.Join(finder.Layout.Root(), "Users")
 	}
 
-	entries, err := os.ReadDir(usersRoot)
+	entries, err := readApplicationDirectory(usersRoot)
 	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			logger.Warn("读取用户目录失败，跳过用户应用目录扫描", "path", usersRoot, "error", err)
-		}
-
-		return candidates
+		return candidates, errors.Join(scanErr, err)
 	}
 
 	for _, entry := range entries {
@@ -141,65 +136,77 @@ func (finder SystemCopyFinder) scanApplicationDirs(ctx context.Context, logger *
 		}
 
 		userApplications := filepath.Join(usersRoot, entry.Name(), "Applications")
-		candidates = append(candidates, scanForApps(ctx, userApplications, 1, logger)...)
+		userCopies, err := scanForApps(ctx, userApplications, 1)
+		candidates = append(candidates, userCopies...)
+		scanErr = errors.Join(scanErr, err)
 	}
 
-	return candidates
+	return candidates, scanErr
 }
 
-// scanForApps 递归扫描目录下的 .app，depth 为 dir 内条目所处的层数，不进入 .app 与隐藏目录。
-func scanForApps(ctx context.Context, dir string, depth int, logger *slog.Logger) []string {
+func scanForApps(ctx context.Context, directory string, depth int) ([]string, error) {
 	if depth > maxScanDepth || ctx.Err() != nil {
-		return nil
+		return nil, ctx.Err()
 	}
 
-	entries, err := os.ReadDir(dir)
+	entries, err := readApplicationDirectory(directory)
 	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			logger.Warn("读取应用目录失败，跳过", "path", dir, "error", err)
-		}
-
-		return nil
+		return nil, err
 	}
 
 	var candidates []string
-
+	var scanErr error
 	for _, entry := range entries {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 
-		entryPath := filepath.Join(dir, entry.Name())
-
+		entryPath := filepath.Join(directory, entry.Name())
 		if strings.HasSuffix(entry.Name(), appSuffix) {
 			candidates = append(candidates, entryPath)
 
 			continue
 		}
 
-		candidates = append(candidates, scanForApps(ctx, entryPath, depth+1, logger)...)
+		childCopies, err := scanForApps(ctx, entryPath, depth+1)
+		candidates = append(candidates, childCopies...)
+		scanErr = errors.Join(scanErr, err)
 	}
 
-	return candidates
+	return candidates, scanErr
 }
 
-// isValidCopy 校验候选路径：不在废纸篓内，且 Info.plist 的应用标识为 DeskLink。
-// isSpotlightResult 为 true 时 Spotlight 已按标识匹配，plist 格式无法解析也接受。
-func isValidCopy(candidate string, isSpotlightResult bool, logger *slog.Logger) bool {
-	if hasTrashSegment(candidate) || !strings.HasSuffix(candidate, appSuffix) {
-		return false
-	}
-
-	identifier, err := ReadBundleIdentifier(candidate)
-	if errors.Is(err, ErrPlistUnsupported) && isSpotlightResult {
-		logger.Warn("副本的 Info.plist 无法解析，按 Spotlight 结果接受", "path", candidate)
-
-		return true
+func readApplicationDirectory(directory string) ([]os.DirEntry, error) {
+	entries, err := os.ReadDir(directory)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
 	}
 
 	if err != nil {
-		return false
+		return nil, fmt.Errorf("读取应用目录失败: %w", err)
 	}
 
-	return identifier == macdeploy.AppBundleID
+	return entries, nil
+}
+
+// isValidCopy 校验候选路径及应用标识，Spotlight 已匹配的二进制 plist 保留为有效候选。
+func isValidCopy(candidate string, isSpotlightResult bool, logger *slog.Logger) (bool, error) {
+	if hasTrashSegment(candidate) || !strings.HasSuffix(candidate, appSuffix) {
+		return false, nil
+	}
+
+	identifier, err := ReadBundleIdentifier(candidate)
+	if errors.Is(err, ErrPlistUnsupported) {
+		if isSpotlightResult {
+			logger.Warn("副本的 Info.plist 无法解析，按 Spotlight 结果接受", "path", candidate)
+		}
+
+		return isSpotlightResult, nil
+	}
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+
+	return identifier == macdeploy.AppBundleID, err
 }

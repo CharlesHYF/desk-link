@@ -1,6 +1,6 @@
 // 异步执行设备连接并推送进度、结果与会话结束事件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package deskservice
 
@@ -46,6 +46,15 @@ type connectAttempt struct {
 
 // stop 取消进行中的连接，已有会话时终止 Moonlight 并清理服务端会话。
 func (attempt *connectAttempt) stop() error {
+	active := attempt.cancelActive()
+	if active == nil {
+		return nil
+	}
+
+	return active.Stop()
+}
+
+func (attempt *connectAttempt) cancelActive() *connector.ActiveConnection {
 	attempt.mutex.Lock()
 	attempt.isCancelled = true
 	active := attempt.active
@@ -53,11 +62,16 @@ func (attempt *connectAttempt) stop() error {
 
 	attempt.cancel()
 
+	return active
+}
+
+func (attempt *connectAttempt) stopForQuit(ctx context.Context, isRetry bool, hasVerifiedCoreStop bool) (bool, error) {
+	active := attempt.cancelActive()
 	if active == nil {
-		return nil
+		return false, nil
 	}
 
-	return active.Stop()
+	return true, active.StopForQuit(ctx, isRetry, hasVerifiedCoreStop)
 }
 
 // ConnectDevice 异步连接设备并立即返回，进度与结果经事件推送。
@@ -109,6 +123,12 @@ func (service *DeskService) ConnectByCode(address string, method string, credent
 // startAttempt 占用 DeskService 并在后台执行连接，已有连接时返回 errConnectBusy。
 func (service *DeskService) startAttempt(attempt *connectAttempt) error {
 	service.mutex.Lock()
+
+	if service.isClosed {
+		service.mutex.Unlock()
+
+		return errDesktopClosing
+	}
 
 	if service.attempt != nil {
 		service.mutex.Unlock()

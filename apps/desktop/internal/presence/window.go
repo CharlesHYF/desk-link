@@ -37,6 +37,8 @@ type MainWindow interface {
 type WindowLifecycle struct {
 	window             MainWindow
 	quit               func()
+	canClose           func() bool
+	canShow            func() bool
 	isCloseToTray      atomic.Bool
 	isQuitting         atomic.Bool
 	displayedRequestID string
@@ -59,10 +61,14 @@ func (lifecycle *WindowLifecycle) ApplySettings(current settings.Settings) {
 }
 
 // HandleClosing 处理主窗口的关闭请求，返回 true 表示取消关闭。
-// 开启关闭到托盘时只隐藏窗口，关闭时退出应用，已经在退出过程中则放行。
+// 仅退出协调完成后放行原生窗口关闭。
 func (lifecycle *WindowLifecycle) HandleClosing() bool {
-	if lifecycle.isQuitting.Load() {
+	if lifecycle.canClose != nil && lifecycle.canClose() {
 		return false
+	}
+
+	if !lifecycle.canShowWindow() {
+		return true
 	}
 
 	if lifecycle.isCloseToTray.Load() {
@@ -73,17 +79,27 @@ func (lifecycle *WindowLifecycle) HandleClosing() bool {
 
 	lifecycle.Quit()
 
-	return false
+	return true
 }
 
-// ShowMainWindow 显示并聚焦主窗口。
-func (lifecycle *WindowLifecycle) ShowMainWindow() {
+// ShowMainWindow 在允许恢复时显示并聚焦主窗口。
+func (lifecycle *WindowLifecycle) ShowMainWindow() bool {
+	if !lifecycle.canShowWindow() {
+		return false
+	}
+
 	lifecycle.window.Show()
+
+	return true
 }
 
-// ApplyConnectRequest 在主线程更新窗口提示，退出或重复收到同一请求时跳过。
+func (lifecycle *WindowLifecycle) canShowWindow() bool {
+	return !lifecycle.isQuitting.Load() && (lifecycle.canShow == nil || lifecycle.canShow())
+}
+
+// ApplyConnectRequest 在主线程更新窗口提示，退出时只允许清除提示。
 func (lifecycle *WindowLifecycle) ApplyConnectRequest(request *deskservice.ConnectRequestResponse) {
-	if lifecycle.isQuitting.Load() {
+	if request != nil && !lifecycle.canShowWindow() {
 		return
 	}
 
@@ -101,7 +117,7 @@ func (lifecycle *WindowLifecycle) ApplyConnectRequest(request *deskservice.Conne
 	lifecycle.window.SetConnectRequestAttention(requestID != "")
 }
 
-// Quit 标记正在退出后退出应用，之后的窗口关闭请求不再被拦截。
+// Quit 受理明确退出，原生窗口等待完成后再关闭。
 func (lifecycle *WindowLifecycle) Quit() {
 	lifecycle.isQuitting.Store(true)
 	lifecycle.quit()

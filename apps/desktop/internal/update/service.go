@@ -1,6 +1,6 @@
 // 桌面应用自动更新服务，向 Wails 前端暴露检查、更新与自动检查开关
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 // Package update 把共享更新器接入桌面应用：本机会话探测、平台安装器选择与 Wails 绑定。
 package update
@@ -56,9 +56,14 @@ func (service *Service) ServiceStartup(_ context.Context, _ application.ServiceO
 
 // ServiceShutdown 在应用退出时停止后台任务。
 func (service *Service) ServiceShutdown() error {
-	service.updater.Close()
+	service.updater.Cancel()
 
 	return nil
+}
+
+// PrepareQuit 取消更新后台任务并等待其退出。
+func PrepareQuit(service *Service) {
+	service.updater.Close()
 }
 
 // GetUpdateStatus 获取当前更新状态。

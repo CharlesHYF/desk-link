@@ -189,3 +189,48 @@ apps/desktop/internal/presence/loginitem_other.go   其他系统空实现
 
 - 会话结束后 host-service 再推送无会话状态，`Presence` 关闭提示条并把托盘切回空闲，断开动作本身不直接操作窗口。
 - 提示条页面自己也订阅 `desk:active-session`，用于显示控制端名称，断开请求进行中按钮禁用。
+
+## 明确退出与普通打开
+
+明确退出结束本次系统运行内的 DeskLink 后台业务。运行意图、停止结果和下次开机策略见 [后台服务退出设计](../host-service/overview.md#明确退出和按需恢复)。
+
+### 入口与 Wails 生命周期
+
+| 入口 | 处理 |
+| --- | --- |
+| macOS 应用菜单"退出 DeskLink"与 `Cmd+Q` | 用带 `CmdOrCtrl+q` 的普通菜单项替换默认 Quit role，保留其余菜单项和角色。菜单回调只受理 `RequestQuit`，由后台协调器执行停止。 |
+| macOS Dock 内建"退出" | 通过经验证的原生 Quit Apple Event 来源识别明确退出，受理同一 `RequestQuit`。 |
+| 托盘菜单"退出 DeskLink" | 同一个 `RequestQuit` 入口。 |
+| 主窗口关闭，`isCloseToTray=false` | `WindowClosing` hook 立即 `event.Cancel()`，受理 `RequestQuit` 并返回。退出期间的重复关闭继续取消。到最终退出阶段才放行 Wails 自身的关闭。 |
+| 主窗口关闭，`isCloseToTray=true` | 取消关闭并隐藏主窗口，保留本次运行，不进入退出协调。 |
+| 首次部署页取消并退出 | 进入退出协调。仅当平台检查确认没有安装、已加载的服务或受管残留时，完成桌面自有资源清理后退出。 |
+| 安装或更新结束桌面进程 | 维护入口声明维护原因，仍按各自已有流程交接与重开，保留后台运行意图。 |
+| 操作系统注销、关机、外部终止或崩溃 | 只执行系统退出允许的本地清理。系统服务自身处理系统停止，保持正常开机与崩溃恢复策略。 |
+
+基线中，`main.go` 将托盘、窗口关闭和更新的退出回调都接到 `appBridge.Quit`。`presence/window.go` 当前在不关闭到托盘时直接调用 Quit。Wails 3.1.0 的 macOS 默认 `AppMenu` 使用 Quit role 和 `CmdOrCtrl+q`。`application_darwin_delegate.m` 的 `applicationShouldTerminate:` 同步调用 `application_darwin.go` 的 Go 回调和 `Options.ShouldQuit`。窗口关闭经 `webview_window_darwin.m` 的 `windowShouldClose:` 或 `webview_window_windows.go` 的 `WM_CLOSE` 到 `WindowClosing`。 [Apple 终止回调](https://developer.apple.com/documentation/appkit/nsapplicationdelegate/applicationshouldterminate%28_%3A%29?language=objc) [Apple DTS Dock 退出调用链](https://developer.apple.com/forums/thread/809062)
+
+Darwin 原生接缝只处理本进程应用级 dispatcher 的 `(aevt,quit)`。在 AppKit 已注册处理器后，通过 `AEGetEventHandler` 保存既有回调与引用值，再用 `AEInstallEventHandler` 安装包装。读取失败或未找到可链回的原处理器时保留系统默认行为并记录来源不可核验。包装从收到的事件复制 class、ID、`why?` 和系统只读的 `keyActualSenderAuditToken`。在同一线程用值保存当前调用的来源，原样将事件、应答描述符和引用值传给原处理器一次，原样返回其值并恢复线程上前次来源。跨回调只保留具体值，事件描述符仅在其作用域内使用。实现无需替换 Wails 或修改其他 Apple Event。 [Apple Event Manager](https://developer.apple.com/documentation/applicationservices/apple_event_manager)
+
+`ShouldQuit` 先读取明确的 `closing` 或安装更新原因并按已有终止门控放行。系统的 `kAEShutDown`、`kAERestart` 和 `kAEReallyLogOut` 以及独立的 `kAEQuitAll` 分支保留系统结束语义。仅存在完整 Quit 事件且无系统或未知 reason、发送方待核验时，回调复制值并取消本次默认关闭。后台用事件的 audit token 核验实测系统发送方的 Apple 代码签名要求和标识，匹配才受理 `RequestQuit`。候选未通过核验则按原生结束门控结束，不记录明确停止意图。缺少原始事件的回调保持原生关闭行为。主线程不等待签名核验、HTTP 或后台停止结果。 [Apple currentAppleEvent 的有效范围](https://developer.apple.com/documentation/foundation/nsappleeventmanager/currentappleevent.md)
+
+隔离探针在当前 macOS 取得 AppKit 的应用级原处理器，并用构造的 Quit 事件链回真实处理器。`applicationShouldTerminate:` 同步执行一次，能读取线程内来源，返回取消后线程来源恢复。另七条构造事件核对传给原处理器的引用值、应答、错误返回及四种 SDK reason 和未知来源。原始日志见调查目录 `lifecycle-evidence/quit-chain-appkit.log`。真实 Dock 菜单需在产品验收确认事件字段、实际 audit token 和发送方签名要求。另四次隔离记录只操作应用菜单或快捷键。
+
+Windows `application_windows.go` 的应用窗口过程在默认处理前调用 `Windows.WndProcInterceptor`。`WM_QUERYENDSESSION` 只记录系统正在询问。拦截 `WM_ENDSESSION` 时，`wParam=FALSE` 清除此标记并消费该条消息，防止 Wails 对取消通知也调用 `Quit`。`wParam=TRUE` 记录系统结束原因并继续原生流程。取消和确认路径均不受理明确的停止操作。 [Microsoft WM_ENDSESSION](https://learn.microsoft.com/en-us/windows/win32/shutdown/wm-endsession)
+
+`RequestQuit` 原子地把桌面状态从 `running` 置为 `quitting`，同一时刻只执行一次退出尝试。这个状态立即关闭发起连接、文件发送、自动重连和后台激活入口，并由排队的确认窗等原生更新在执行时复核。Wails `application.go` 的 `cleanup` 先取消应用上下文，再通过 `InvokeSync` 执行 `OnShutdown`、`ServiceShutdown` 和窗口销毁。退出协调器必须在这之前完成网络控制和等待，使用独立且有界的退出上下文。只有停止核验通过才把状态置为 `closing` 并用 `application.InvokeAsync` 提交平台退出。`OnShutdown` 与 `ServiceShutdown` 只取消本地资源并消费已有结果，主线程不等待 HTTP 请求、服务退出、文件传输或需要主线程回调的 goroutine。即使 Wails 因系统原因直接进入 cleanup，也保持这个约束。
+
+### 退出顺序与完成条件
+
+1. 前 8 秒作为桌面清理预算。阻止新任务及重连，主动关闭剪贴板、传输及节点、会话、确认请求订阅中阻塞的读写，并停止由现有 `ActiveConnection` 持有的 Moonlight。正常结束当前控制会话只执行一次，Moonlight 用启动时保存的进程句柄，宽限后仅针对该句柄强制结束并核实，错误或超时记录为不完整。Moonlight 在进程句柄确认结束前保留实际停止结果。桌面退出的清理等待有期限。取消后台订阅的修复见 `clipboard-stop` 和 `confirm-event-delivery`。
+2. 本地工作完成或到达预算后，桌面 Go 用已认证的生命周期接口向当前 core 提交停止请求，由 core 终止被控会话、传输、自有 Sunshine、转发与内嵌 tsnet。桌面的等待只读取当前操作结果和 OS 状态，不触发激活。明确记录持有的实例身份。首次部署取消且核验从未安装时，后台停止阶段记录为无需执行。其他情况下未找到旧发现文件或不能连接时只读复核，未经核验的缺失、超时或换代记为 `unverified` 或失败。
+3. 每次尝试的桌面总预算初定 45 秒，后段留给 core（最多 30 秒）、只读停止核验与界面退出。仅当每个必需阶段成功且服务进程身份和系统状态核验通过，报告全部停止并退出。失败或超时进入 `quit-failed`，窗口继续响应，显示未确认停止的阶段和自有实例，并提供"重试退出"。失败状态保持后台自动重连和新业务暂停。错误日志只使用操作编号、阶段和摘要。并发 Quit 共用当前尝试的预算和结果。
+
+原生退出准备通过 Go 包函数执行。Wails 的业务对象仅保留框架生命周期方法和既有业务调用。Moonlight 进程退出与本机会话状态分别核验。普通关闭或 Wait 并发时共享首次本机结束调用。明确退出发生临时错误后，只有本机核心在建立会话时确认支持按编号结束，才重新发送匹配原会话的请求。已取得本次可信核心停止结果并核实进程退出时，可证明本机连接和转发已释放。远端本身仍按原有会话结束通知和租约清理，不重新启动业务。
+
+用户点"重试退出"时复用已经核验的阶段。原 core 仍能联系且结果尚未确定时，核对原操作，必要时以同一请求编号重传。若旧 core 已退出且其停止结果失败或未能确认，桌面最多发起一次平台激活，在 5 秒内核验新 core 的发现记录和原操作身份。新的请求绑定新实例并关联旧操作，只调用认证状态读取和 `StopRuntime`。服务已可核验停止时只重试未完成的桌面阶段。身份不匹配、无法核实原停止已受理或超过预算时，窗口保留真实失败状态。结果接受当前尝试的实例、请求和操作编号，仍须核对相关新旧进程及服务的 OS 状态。如果后台安装仍在且已被动核验停止，首次退出联系不到 core 时保持被动。用户点"重试退出"后才短期激活。若后台仍待清理，绑定原停止操作。若是同次系统运行中先前已成功停止，认证端核验原成功和启动代次，重新执行一次仅清理的停止并产生本次结果。该入口不会调用普通打开恢复，也无需关闭当前桌面实例。 [停止重试契约](../proto/local-api.md#安装态运行生命周期)
+
+macOS 在最终核验期间可能短暂启动安装检查进程。先核对原停止实例的身份与结果，再在剩余预算内只读复查系统进程状态。出现新 PID 时继续核验其退出或仅执行安装维护的状态。缺少发现文件不足以确认新进程的用途。 明确打开或重试可以连接正在运行的维护进程。重试先核验上次停止进程已离开。自动登录启动和健康查询不发送激活连接。 [卸载维护](../host-service/overview.md#macos-明确退出后的卸载维护)
+
+### 普通打开与后台启动
+
+无 `--background` 的普通启动、用户点托盘"打开 DeskLink"、macOS 收到明确的 `ApplicationShouldHandleReopen` 时才可执行一次恢复流程。`--background` 来自现有登录项。即使 `isOpenWindowAtLogin=true` 让其显示窗口，该次启动仍只读取状态。窗口获焦、确认请求唤起窗口、状态轮询、权限检查和重连均只使用现有已运行的端点。恢复过程和安装状态见 [部署与恢复](setup.md#普通打开恢复)。退出开始后，同一桌面实例拒绝恢复。即使退出从原生菜单发起，排队的确认窗口更新、Dock 重新打开和托盘打开也都复核同一退出状态。已显示的确认提示随清空快照移除。另一个明确打开的桌面实例如果遇到 core 正在停止，等待旧实例结束后才可尝试恢复，整个等待受恢复预算限制。

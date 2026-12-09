@@ -1,0 +1,57 @@
+// 桌面与已安装后台服务之间的本机启停接口
+// 创建日期：2026-12-09
+// 修改日期：2026-12-09
+
+syntax = "proto3";
+
+package desklink.v1;
+
+option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
+
+service RuntimeLifecycleService {
+  rpc GetRuntimeStatus(GetRuntimeStatusRequest) returns (GetRuntimeStatusResponse);
+  rpc StartRuntime(StartRuntimeRequest) returns (StartRuntimeResponse);
+  rpc StopRuntime(StopRuntimeRequest) returns (StopRuntimeResponse);
+}
+
+message RuntimeStopIdentity {
+  string instance_id = 1;
+  string request_id = 2;
+  string operation_id = 3;
+  string retry_of_instance_id = 4;
+  string retry_of_operation_id = 5;
+  int64 process_id = 6;
+  uint64 process_started_at = 7;
+}
+
+message GetRuntimeStatusRequest {}
+
+message GetRuntimeStatusResponse {
+  string instance_id = 1;
+  string state = 2;
+  RuntimeStopIdentity stop_operation = 3;
+  int64 process_id = 4;
+  uint64 process_started_at = 5;
+}
+
+message StartRuntimeRequest {
+  string instance_id = 1;
+}
+
+message StartRuntimeResponse {
+  string operation_id = 1;
+  string state = 2;
+}
+
+message StopRuntimeRequest {
+  string instance_id = 1;
+  string request_id = 2;
+  string retry_of_instance_id = 3;
+  string retry_of_operation_id = 4;
+  bool require_idle_stop = 5;
+}
+
+message StopRuntimeResponse {
+  RuntimeStopIdentity operation = 1;
+  string state = 2;
+}

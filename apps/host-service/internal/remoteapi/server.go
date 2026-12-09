@@ -109,7 +109,7 @@ func newFileHandler(receiver FileReceiver, option connect.HandlerOption) (string
 	return desklinkv1connect.NewFileServiceHandler(&fileService{receiver: receiver}, option, readLimit)
 }
 
-// Serve 在监听器上提供服务直到 ctx 取消，取消后等待在途请求结束再返回 nil。
+// Serve 在监听器上提供服务直到 ctx 取消，取消在途请求后等待处理完成，并返回停止错误。
 // 同时接受 HTTP/1.1 与 HTTP/2（明文与 TLS 监听器均可），双向流（剪贴板）需要 HTTP/2。
 func Serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
 	protocols := new(http.Protocols)
@@ -121,6 +121,7 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 		Handler:           handler,
 		Protocols:         protocols,
 		ReadHeaderTimeout: readHeaderTimeout,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 	serveErrors := make(chan error, 1)
 
@@ -137,13 +138,14 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		_ = server.Close()
+	shutdownErr := server.Shutdown(shutdownCtx)
+	if shutdownErr != nil {
+		shutdownErr = errors.Join(shutdownErr, server.Close())
 	}
 
 	if err := <-serveErrors; err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+		return errors.Join(shutdownErr, err)
 	}
 
-	return nil
+	return shutdownErr
 }

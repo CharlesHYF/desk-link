@@ -1,6 +1,6 @@
 // Node 生命周期、登录登出、状态读取与事件订阅的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 package tailnet
 
@@ -90,6 +90,9 @@ func TestStopReturnsCloseError(t *testing.T) {
 	node := newStartedNode(t, backend)
 
 	assert.ErrorIs(t, node.Stop(), backend.closeErr)
+	assert.ErrorIs(t, node.Stop(), backend.closeErr)
+	assert.Equal(t, 1, backend.closeCount)
+
 }
 
 func TestOperationsRequireStartedNode(t *testing.T) {

@@ -2,15 +2,19 @@
 
 // 通过 Windows 服务控制管理器启停 Sunshine 系统服务
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package sunshine
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
+	"strings"
 	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 )
@@ -18,14 +22,16 @@ import (
 // windowsServiceControl 用 SCM 控制一个按名称注册的 Windows 服务。
 type windowsServiceControl struct {
 	name         string
+	binaryPath   string
 	waitTimeout  time.Duration
 	pollInterval time.Duration
 }
 
 // NewWindowsServiceControl 创建 Windows 服务控制，Start 等到 Running，Stop 等到 Stopped。
-func NewWindowsServiceControl(name string) ServiceControl {
+func NewWindowsServiceControl(name, binaryPath string) ServiceControl {
 	return &windowsServiceControl{
 		name:         name,
+		binaryPath:   binaryPath,
 		waitTimeout:  serviceWaitTimeout,
 		pollInterval: servicePollInterval,
 	}
@@ -82,11 +88,25 @@ func (control *windowsServiceControl) Stop(ctx context.Context) error {
 			return fmt.Errorf("查询服务 %s 状态失败: %w", control.name, err)
 		}
 
+		config, err := service.Config()
+		if err != nil {
+			return fmt.Errorf("读取 Sunshine 服务配置失败: %w", err)
+		}
+
+		arguments, err := windows.DecomposeCommandLine(config.BinaryPathName)
+		if err != nil || len(arguments) != 1 || !matchesWindowsServiceBinary(arguments[0], control.binaryPath) {
+			return errors.New("无法核验 Sunshine 服务配置对应已安装程序")
+		}
+
 		if status.State == svc.Stopped {
 			return nil
 		}
 
 		if status.State != svc.StopPending {
+			if err := verifyWindowsServiceProcess(status.ProcessId, control.binaryPath); err != nil {
+				return err
+			}
+
 			if _, err := service.Control(svc.Stop); err != nil {
 				return fmt.Errorf("停止服务 %s 失败: %w", control.name, err)
 			}
@@ -94,6 +114,37 @@ func (control *windowsServiceControl) Stop(ctx context.Context) error {
 
 		return control.waitState(waitCtx, service, svc.Stopped)
 	})
+}
+
+func matchesWindowsServiceBinary(actualPath, installedPath string) bool {
+	return filepath.IsAbs(actualPath) && filepath.IsAbs(installedPath) &&
+		strings.EqualFold(filepath.Clean(actualPath), filepath.Clean(installedPath))
+}
+
+func verifyWindowsServiceProcess(processID uint32, installedPath string) error {
+	if processID == 0 {
+		return errors.New("Sunshine 服务的运行进程编号不可用")
+	}
+
+	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, processID)
+	if err != nil {
+		return fmt.Errorf("读取 Sunshine 服务进程失败: %w", err)
+	}
+
+	defer func() { _ = windows.CloseHandle(process) }()
+
+	const maxWindowsPathLength = 32768
+	var imagePath [maxWindowsPathLength]uint16
+	length := uint32(len(imagePath))
+	if err := windows.QueryFullProcessImageName(process, 0, &imagePath[0], &length); err != nil {
+		return fmt.Errorf("读取 Sunshine 服务进程程序路径失败: %w", err)
+	}
+
+	if !matchesWindowsServiceBinary(windows.UTF16ToString(imagePath[:length]), installedPath) {
+		return errors.New("Sunshine 服务进程与已安装程序不匹配")
+	}
+
+	return nil
 }
 
 // withService 连接 SCM 并打开服务，执行完 action 后释放句柄。

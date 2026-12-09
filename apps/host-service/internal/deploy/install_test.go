@@ -194,7 +194,7 @@ func TestInstallDeploysEverything(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "helper-binary", string(helperContent))
 
-	expectedCorePlist, err := macdeploy.BuildCorePlist(fixture.layout)
+	expectedCorePlist, err := macdeploy.BuildCorePlistForApp(fixture.layout, fixture.appBundlePath)
 	require.NoError(t, err)
 	actualCorePlist, err := os.ReadFile(fixture.layout.CorePlist())
 	require.NoError(t, err)

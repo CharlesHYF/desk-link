@@ -15,9 +15,14 @@ export type PermissionCheckAction = "start" | "cancel" | "restart";
 export type PermissionCheckState = "not-required" | "not-installed" | "no-gui-session" | "idle" | "checking" | "expired" | "unsupported-api" | "unavailable" | "ready";
 
 export interface DeployStatusRespVO {
+	isServiceLoaded?: boolean;
 	state: DeployState;
 	appVersion: string;
 	serviceVersion: string;
+	message: string;
+}
+
+export interface RuntimeRecoveryRespVO {
 	message: string;
 }
 
@@ -51,6 +56,7 @@ export interface UpdatePermissionCheckReqVO {
  */
 export interface DeskSetupSource {
 	getDeployStatus(): Promise<DeployStatusRespVO>;
+	watchRuntimeRecovery(handler: (status: RuntimeRecoveryRespVO) => void): () => void;
 	deploy(): Promise<DeployStatusRespVO>;
 	getPermissionStatus(): Promise<PermissionStatusRespVO>;
 	updatePermissionCheck(request: UpdatePermissionCheckReqVO): Promise<void>;

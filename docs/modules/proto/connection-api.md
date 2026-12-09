@@ -79,6 +79,7 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | pairing_pin | string | 仅 `is_paired` 为 false 时有值，4 位数字，由桌面应用经 `moonlight pair --pin` 传给 Moonlight，用户不需要输入 |
 | device_name | string | 对端设备显示名 |
 | certificate_fingerprint | string | 被控端 Sunshine 证书 DER 的 SHA-256；被控端没有配置 Sunshine、Sunshine 没有运行或读取失败时为空 |
+| can_end_by_session_id | bool | 本机核心支持按会话编号核对 EndConnection，旧核心返回默认 false |
 
 ## PairDevice
 ### 功能描述
@@ -94,15 +95,16 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 
 ## EndConnection
 ### 功能描述
-结束与指定设备的连接，结束被控端会话并释放本机回环转发。幂等：没有连接、已经结束或重复调用都返回成功。
+结束与指定设备的连接，结束被控端会话并释放本机回环转发。指定会话编号时，原会话已结束或已被替换均返回成功，保留该设备上的新会话。
 
 ### 入参要求
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- |
-| device_id | string | 是 | 非空 | 对端 StableNodeID |
+| device_id | string | 是 | 非空 | 对端 StableNodeID 或直连地址 |
+| session_id | string（字段号 2） | 否 | 非空时与 ConnectDevice 返回值精确比较 | 按当前设备上的会话编号结束，保留空值的既有按设备清理行为 |
 
 ### 返回
-空消息。
+空消息。桌面只有在原连接收到 `can_end_by_session_id=true` 时，才在明确退出重试中重新发送带编号的请求。旧核心不会收到无编号的失败重传。
 
 ## ForgetPairing
 ### 功能描述

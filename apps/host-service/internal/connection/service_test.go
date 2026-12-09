@@ -1,6 +1,6 @@
 // 连接服务的连接、配对、结束与忘记配对行为测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package connection
 
@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -349,6 +350,54 @@ func TestConnectDeviceReplacesExistingConnectionAfterCleaningOldOne(t *testing.T
 	require.Greater(t, secondRequestIndex, closeIndex)
 	require.Equal(t, []int{0, testLoopback}, testHarness.loopback.getOpenedBases())
 	require.Equal(t, "session-2", testHarness.service.getConnection(testDeviceID).sessionID)
+}
+
+func TestEndConnectionRetryDoesNotEndReplacementSession(t *testing.T) {
+	testHarness := newHarness(t)
+	first := testHarness.mustConnect(t)
+	request := &desklinkv1.EndConnectionRequest{DeviceId: testDeviceID, SessionId: first.GetSessionId()}
+	_, handler := desklinkv1connect.NewConnectionServiceHandler(testHarness.service)
+	var hasDroppedResponse atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == desklinkv1connect.ConnectionServiceEndConnectionProcedure && !hasDroppedResponse.Swap(true) {
+			handler.ServeHTTP(httptest.NewRecorder(), request)
+			connection, _, err := http.NewResponseController(writer).Hijack()
+			if err != nil {
+				writer.WriteHeader(http.StatusServiceUnavailable)
+
+				return
+			}
+
+			_ = connection.Close()
+
+			return
+		}
+
+		handler.ServeHTTP(writer, request)
+	}))
+	defer server.Close()
+
+	client := desklinkv1connect.NewConnectionServiceClient(server.Client(), server.URL)
+	_, err := client.EndConnection(context.Background(), connect.NewRequest(request))
+	require.Error(t, err)
+	require.True(t, hasDroppedResponse.Load())
+	require.Nil(t, testHarness.service.getConnection(testDeviceID))
+
+	replacement := testHarness.mustConnect(t)
+	require.NotEqual(t, first.GetSessionId(), replacement.GetSessionId())
+
+	_, err = client.EndConnection(context.Background(), connect.NewRequest(request))
+	require.NoError(t, err)
+	current := testHarness.service.getConnection(testDeviceID)
+	require.NotNil(t, current)
+	require.Equal(t, replacement.GetSessionId(), current.sessionID)
+	require.Equal(t, []string{first.GetSessionId()}, testHarness.remote.getEndSessionIDs())
+	require.True(t, first.GetCanEndBySessionId())
+	require.True(t, replacement.GetCanEndBySessionId())
+
+	require.NoError(t, testHarness.endConnection(testDeviceID))
+	require.Nil(t, testHarness.service.getConnection(testDeviceID))
+	require.Equal(t, []string{first.GetSessionId(), replacement.GetSessionId()}, testHarness.remote.getEndSessionIDs())
 }
 
 func TestPairDeviceRequiresConnection(t *testing.T) {

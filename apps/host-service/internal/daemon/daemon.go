@@ -7,6 +7,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -75,12 +76,55 @@ type Options struct {
 	// NewSunshine 创建 Sunshine 实例，为 nil 时创建真实的 Sunshine 子进程管理器，测试用它替换。
 	NewSunshine func(options sunshine.Options) (SunshineInstance, error)
 	// StartHostForwarding 开始被控端端口转发，为 nil 时使用 ports.StartHostForwarding，测试用它替换。
-	StartHostForwarding func(config ports.HostForwardConfig) (io.Closer, error)
+	StartHostForwarding   func(config ports.HostForwardConfig) (io.Closer, error)
+	runtime               *runtimeController
+	stopInstalledSunshine func(context.Context) error
+	runtimeControl        *runtimeControlServer
 }
 
 // Run 启动 tailnet 节点、Sunshine 与 ConnectRPC 接口并阻塞到 ctx 取消。
 // tailnet 进入 Running 后开始端口转发，退出时依次停止接口、端口转发、Sunshine 与节点。
-func Run(ctx context.Context, logger *slog.Logger, options Options) error {
+func Run(ctx context.Context, logger *slog.Logger, options Options) (runErr error) {
+	shutdown := runtimeBusinessShutdown{stopSunshine: options.stopInstalledSunshine}
+	if options.runtime != nil {
+		control := options.runtimeControl
+		if control == nil {
+			var err error
+			control, err = startRuntimeControlServer(options.runtime)
+			if err != nil {
+				return err
+			}
+		}
+
+		shutdown.stopControl = control.stop
+		businessCtx, cancel := context.WithCancel(ctx)
+
+		go func() {
+			select {
+			case <-options.runtime.stopRequested:
+				cancel()
+			case <-businessCtx.Done():
+			}
+		}()
+
+		ctx = businessCtx
+		defer func() {
+			cancel()
+
+			if options.runtime.finishRuntimeStop(logger, shutdown, runErr) {
+				runErr = nil
+				return
+			}
+
+			shutdown.stopExternally(logger)
+			runErr = errors.Join(runErr, control.stop(context.Background()))
+		}()
+
+		if !options.runtime.allowsBusiness() {
+			return nil
+		}
+	}
+
 	standard, err := ports.DerivePortSet(ports.StandardBase)
 
 	if err != nil {
@@ -95,19 +139,35 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 		return fmt.Errorf("创建 tailnet 节点失败: %w", err)
 	}
 
-	if err := node.Start(ctx); err != nil {
-		return fmt.Errorf("启动 tailnet 节点失败: %w", err)
-	}
+	if options.runtime == nil {
+		if err := node.Start(ctx); err != nil {
+			return fmt.Errorf("启动 tailnet 节点失败: %w", err)
+		}
 
-	defer stopTailnetNode(node, logger)
+		defer stopTailnetNode(node, logger)
+	} else {
+		shutdown.nodeStartup = beginRuntimeNodeStart(ctx, node)
+		startErr := shutdown.nodeStartup.wait(ctx)
+		if ctx.Err() != nil || !options.runtime.allowsBusiness() {
+			return nil
+		}
+
+		if startErr != nil {
+			return fmt.Errorf("启动 tailnet 节点失败: %w", startErr)
+		}
+	}
 
 	stream := newHostStream(logger, node, options)
 
-	defer func() {
-		if err := stream.Stop(); err != nil {
-			logger.Error("停止 Sunshine 失败", "error", err)
-		}
-	}()
+	if options.runtime == nil {
+		defer func() {
+			if err := stream.Stop(); err != nil {
+				logger.Error("停止 Sunshine 失败", "error", err)
+			}
+		}()
+	} else {
+		shutdown.stopSunshine = stream.StopWithContext
+	}
 
 	stopAPIServers, err := startAPIServers(ctx, logger, node, options, stream)
 
@@ -115,7 +175,11 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 		return fmt.Errorf("启动接口服务失败: %w", err)
 	}
 
-	defer stopAPIServers()
+	if options.runtime == nil {
+		defer stopAPIServers()
+	} else {
+		shutdown.stopAPIServers = stopAPIServers
+	}
 
 	stream.Start(ctx)
 
@@ -128,10 +192,15 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 			stream.runSunshinePermissionMonitor(monitorCtx)
 		}()
 
-		defer func() {
-			cancelMonitor()
-			<-monitorDone
-		}()
+		defer cancelMonitor()
+		if options.runtime == nil {
+			defer func() {
+				cancelMonitor()
+				<-monitorDone
+			}()
+		} else {
+			shutdown.monitorDone = monitorDone
+		}
 	}
 
 	events, err := node.WatchState(ctx)
@@ -141,7 +210,12 @@ func Run(ctx context.Context, logger *slog.Logger, options Options) error {
 	}
 
 	appWatchDone := startAppWatch(ctx, logger, options.AppWatch)
-	defer waitAppWatch(appWatchDone)
+	if options.runtime == nil {
+		defer waitAppWatch(appWatchDone)
+	} else {
+		shutdown.appWatchDone = appWatchDone
+		options.runtime.markRunning()
+	}
 
 	logger.Info("desk-link 服务已启动", "standardTCP", standard.TCP, "standardUDP", standard.UDP)
 	logTailnetEvents(ctx, logger, events, stream)

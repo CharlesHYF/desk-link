@@ -274,7 +274,7 @@ main
 | 1 | `DESKLINK_SUNSHINE_BIN` 非空 | 子进程（开发覆盖） | 该环境变量的值 |
 | 2 | darwin，当前程序等于 `layout.HelperBinary()`，且 `layout.SunshineAppBundle()` 能解析出可执行文件 | 服务，`sunshine.NewLaunchdServiceControl(com.desklink.sunshine, layout.SunshinePlist())` | `<layout.SunshineAppBundle()>/Contents/MacOS/<解析出的名称>` |
 | 3 | darwin，当前程序位于 `<X>.app/Contents/Resources/desk-link`，且 `<X>.app/Contents/Resources/Sunshine.app` 能解析出可执行文件 | 子进程（开发直接运行应用包内服务） | `<X>.app/Contents/Resources/Sunshine.app/Contents/MacOS/<解析出的名称>` |
-| 4 | windows，`<当前程序目录>\sunshine\sunshine.exe` 存在 | 服务，`sunshine.NewWindowsServiceControl("desk-link-sunshine")` | 该 `sunshine.exe` |
+| 4 | windows，`<当前程序目录>\sunshine\sunshine.exe` 存在 | 服务，`sunshine.NewWindowsServiceControl("desk-link-sunshine", wrapperPath)` | 该 `sunshine.exe` |
 | 5 | 以上都不满足 | 不启用 | 空，记录一条 Warn 日志，写明系统、当前程序与查过的路径；自动配对保持 `Unimplemented` |
 
 可执行文件解析：规则 2 与 3 的 `resolveExecutable` 在生产环境调用 `macdeploy.ResolveSunshineExecutable`（`macdeploy.ExecRunner`，超时 5 秒），与部署流程 `internal/deploy` 共用同一个函数，先取约定名称 `sunshine`，不存在时读取 `Info.plist` 的 `CFBundleExecutable`，daemon 不再写死默认名。解析失败记录一条 Warn 日志并继续后续规则，规则 5 的日志写明查过的路径，已部署规则记录 `layout.SunshineBinary()`，应用包内规则记录 `Sunshine.app` 路径。
@@ -421,6 +421,78 @@ Execute:
 
 ## 测试
 单元测试在 `apps/host-service/internal/daemon/` 下的 `daemon_test.go`、`options_test.go`、`apiservers_test.go` 与 `hoststream_test.go`，以及 `apps/host-service/internal/winservice/winservice_windows_test.go`，用例清单见 `test_cases/host-service/unit/daemon_test_cases.md` 与 `test_cases/host-service/unit/winservice_test_cases.md`。接口服务的测试见 `remote_api_test_cases.md` 与 `local_api_test_cases.md`。Windows 服务处理器的测试只在 Windows 上编译。部署子命令的测试在 `apps/host-service/internal/deploy/` 下的 `command_test.go`、`install_test.go`、`pause_test.go`，全部使用临时目录布局、假命令执行器与假 root 判定，用例清单见 `test_cases/host-service/unit/deploy_test_cases.md`。
+
+## 明确退出和按需恢复
+
+本节适用于安装态的 `desk-link` core。现有桌面启动和关闭到托盘行为由 [Presence](../desktop/presence.md#明确退出与普通打开) 界定。明确退出只对本次系统运行有效，系统自启按 `docs/prd.md` 第 3.14 节保留。开发前台运行、升级、系统停止和崩溃走各自路径。旧流程把任何 `ctx` 取消都当作成功退出、把停止错误只写日志的规则作废。
+
+### 认证前启动与状态转换
+
+Windows 服务入口和 macOS 安装态入口先得出运行意图，再决定是否调用业务 `daemon.Run`。接到固定 socket 或 pipe 的控制激活后，认证阶段只构造有时限的回环生命周期接口、写入本机发现文件，并接收和关闭激活连接。延后 `NewTailnetNode`、`node.Start`、Sunshine、局域网或 tailnet 监听、文件和剪贴板中枢及会触发业务的其他初始化。允许系统开机和可信的崩溃恢复直接进入业务启动。认证前可能创建一个短期 root 或 SYSTEM 进程，系统管理器继续负责按需激活。macOS 安装检查独立于认证与业务初始化。
+
+认证阶段在端点就绪后最多等 10 秒。启动接口要求现有本机令牌与当前 core 实例编号。成功受理时先保存 `active` 意图，响应后才在独立任务启动业务。超时后排空并关闭激活连接和控制接口，清理本代发现文件并正常结束。健康查询和状态读取不延长等待，只有认证的启停请求改变运行意图。每次启动生成随机 `instance_id` 和当前进程专用的本地令牌。认证后的启动继续沿用已发布的控制监听。系统可信启动在开始 tsnet 前发布同样的认证控制监听。启动、停止接入和等待底层结束均可读取当前操作状态。若认证与业务使用独立监听器，业务就绪后按原有权限原子替换发现文件，旧监听器只可删除自己发布的版本。业务就绪意味着认证后的本机接口和 core 可处理业务，`needs-login` 及 Sunshine 权限待检查属于独立状态。
+
+### 停止受理、阶段和持久结果
+
+桌面 Go 调用独立 [本机生命周期接口](../proto/local-api.md#安装态运行生命周期)。首个有效停止请求在同一状态转换中关闭接入、持久化 `stopped` 意图、登记操作编号。持久化成功后返回受理编号。最外层 Go HTTP 调度完成响应写入后通知停止任务，处理器与响应中间件均不等待任务。客户端断连致应答丢失时，响应路径结束后仍执行已受理的停止，桌面可用相同请求编号核对结果。任务再取消业务上下文并关闭业务监听，避免 HTTP shutdown 等待同一停止请求。停止期间拒绝 `StartRuntime`、新连接和续租、确认与配对、文件与剪贴板新流、设置或权限检查引发的启动。已建立的资源按剩余预算处理。
+
+| 阶段 | 预算初值 | 清理和核验 |
+| --- | --- | --- |
+| 接入与会话 | 4 秒 | 拒绝新的连接及传输。结束自有控制及被控会话、传输和剪贴板，先停自动重连、过期检查和健康任务。复用现有会话结束处理，清理本次临时配对，允许已进入清理的受控操作完成。 |
+| 被控串流与自有 Sunshine | 15 秒 | 调用权限任务提供的 `hostStream.Stop() error` 同一实现。协调器通过其 `StopWithContext(ctx)` 传入剩余期限，从等待协调锁起计时。它关闭回环、局域网和 tailnet 串流转发，停止 Sunshine 并核实自有实例退出。 |
+| 内嵌 tsnet 与接口 | 7 秒 | 停止本进程的 `tailnet.Node` 与 `tsnet.Server.Close`，取消监听器、主动关断流、限时等待并核对转发和业务监听。继续处理已受理的停止结果。节点和监听停止错误进入阶段结果。 |
+| 写入结果与进程结束 | 4 秒 | 用户可读的结果按固定路径原子写入。关闭生命周期监听和发现文件后复核本进程资源。最终结果记录监听与发现文件清理错误。桌面独立核对实际 PID/启动代次、SCM 状态或同等系统证据后才能判定完成。 |
+
+上述预算包含等待和退避。总期限初定 30 秒，单个动作使用阶段与总期限中较短的剩余时间。等待任务前先关闭其阻塞的流或监听；不得以新 goroutine 包装无限等待并视为成功。任务对同一操作只执行一次。可核验的已结束阶段可在显式重试中复用，不重做已经完成的会话和配对清理。查不到身份、停止失败、无法核验和超时使用各自的结果。成功需要业务资源、进程与发现文件证据一致。停止保留账号、设置、长期配对、设备记录与用户已接收文件，作用范围是已认证所属的具体进程及服务。
+
+`tailnet.Node.Stop` 保留底层对象的关闭完成状态与错误，重复停止读取同一个结果。`tsnet` v1.102.4 要求 `Close` 晚于 `Start` 且两者不能并行。停止先关闭新启动和接入，向现有启动任务发取消信号，并在剩余期限内取得其结果。已经成功启动的对象只执行一次真实 `Close`，保存完成信号和错误，重试只读取或等待同一次真实结果。启动仍未完成或关闭超过期限时报告超时。启动失败且无法确认底层资源时报告未核验。新 core 只能用旧实例及其监听的系统终态核验前次资源，不能用自身未启动的节点状态证明前次已停止。
+
+macOS Sunshine 的 UID、已安装程序和隔离配置路径由权限任务验证并保存。`macdeploy.SunshineSessionControl.Stop(ctx)` 跟踪 GUI job、PID 和启动时间，复核 supervisor 与重挂子进程，传播停止失败并保留对象。Windows 核验 `desk-link-sunshine` 注册的程序与当前运行程序均为已安装的 `sunshine/tools/sunshinesvc.exe` 后才停止服务。发布版本的 wrapper 关闭所属的进程 Job 和子进程句柄后报告 SCM STOPPED。设备验收还需查询实际采集 PID。 [Sunshine Windows 服务源码](https://github.com/LizardByte/Sunshine/blob/v2026.914.233613/tools/sunshinesvc.cpp#L237-L295)新 core 即使没有上次的内存对象，`hostStream.Start` 也须通过同一控制在新采集启动前复核残留。残留清理失败时保持采集/转发不可用并保留可重试错误。普通外部 Sunshine、Moonlight 和 Tailscale 进程不属于目标集。
+
+任一必需阶段失败时，状态为 `stop-failed`，公开业务仍暂停。core 保存失败结果后按明确停止意图正常结束。已受理操作的同编号重传可正常结束原响应，下一次停止操作由短期 core 处理。结果作为失败保留，桌面窗口继续响应。若最后的结果写入或生命周期监听关闭失败，记录本地错误，桌面以未确认处理。状态文件和 `exit 0` 分别表示组件结果和系统进程正常结束意图，系统进程码不足以验证资源都已停止。安装态以 `<DataDir>/runtime-stop-result.json` 保存最后一次结果，见 [结果文件契约](../proto/local-api.md#安装态运行生命周期)。
+
+### 原 core 已退出后的停止重试
+
+短期 core 在启动业务前核验本次系统运行的 `stopped` 意图及其关联的原停止操作。原操作失败、超时或缺少可核验的完成结果时进入 `waiting-for-stop-retry`。在已经核验停止的同次系统运行中，用户再次打开仅后台桌面并明确重试时，可使用 `waiting-for-auth` 执行一次重新核验的停止。两条路径都不开始业务。该阶段沿用 10 秒认证窗口，只接受认证状态查询和匹配原操作的 `StopRuntime`。`StartRuntime` 返回 `FailedPrecondition`。发起激活连接和状态读取不会受理停止任务。已有可信成功结果、同一次系统运行以外的操作、`active` 意图或其他实例正在运行时，不允许以旧操作提交跨实例停止重试。
+
+新 core 用最新受保护的意图与结果核对旧实例及停止操作。原受理响应丢失时，认证状态提供旧实例、请求和操作编号，以及只读的完成摘要。仍在原退出流程的桌面用保存的旧实例和请求编号匹配。重新打开的桌面可显示认证状态提供的待清理操作，等待用户明确重试。重试受理后生成新操作编号，保持同次系统运行的 `stopped`，原子写入新旧两次操作的关联，再返回受理结果。独立清理任务沿用停止期限。新进程从未初始化业务的阶段用该实例的启动状态和旧进程的系统证据核验。对仍可能存活的 Sunshine 和 wrapper，使用同一停止实现与受信任的安装记录检查 UID 或服务归属、程序及配置路径、PID 和启动时间。停止执行所需的安装态控制对象单独构造，不依赖业务 `daemon.Run`。归属无法核验时报告实际失败，保持 `stopped`，供下一次明确重试。
+
+即使清理失败，控制实例也在记录结果、关闭控制监听并清理本代发现文件后正常结束。此流程不构造或启动内嵌 tsnet、Sunshine、会话、业务接口、转发和应用监视。完成结果绑定本次实例、请求和操作，以前次身份作关联证据。新一次操作必须拥有自己的核验结果。
+
+### macOS 明确退出后的卸载维护
+
+保留 `docs/prd.md` macOS 卸载的自动清理。正常停止后由现有系统 job 按 [macOS 部署定义](../core/macdeploy.md#core-运行意图与按需激活) 短暂唤醒同一 core 程序。维护直接读取受保护的安装记录、更新暂停标记和登记的应用包状态。现有应用包在位或更新暂停时尽快结束。仅有定时或路径触发时不等待 10 秒认证窗口，不创建本机发现文件和 HTTP 监听，不初始化内嵌 tsnet、Sunshine、远控会话、转发等业务资源。维护和状态查询均保持同次系统运行的 `stopped`。只有另行受理明确打开后的认证启动才恢复业务，新开机沿用系统启动规则。
+
+只有可信记录指向的应用包确实不在原处或位于废纸篓时才进入 60 秒等待期。复用现有删除判定，检查放回、更新暂停和废纸篓外有效副本。判断期间更新暂停或放回则取消。确认副本移动则更新安装记录后结束。记录无效，或未发现有效副本且有目录读取、候选读取或 Spotlight 查询错误时保留数据；收到提示或定时触发本身不能授权删除。等待期后再次核验仍无有效副本，才执行既有受管卸载。实际清理限于已验证所属资源，卸载成功后现有 job、服务文件和安装记录随卸载移除。维护进程的等待与清理各自设期限，结束或需要下一轮复查时退出。
+
+同一次唤醒如果还收到固定 socket 的明确本地激活请求，则按现有令牌和实例核验开启有时限的控制入口。只有应用包在位、未提交卸载且停止状态允许恢复时，才可受理独立的 `StartRuntime`。已经确认卸载后的激活返回实际状态。定时触发、路径变化、后台登录项和只读查询均不视为用户操作。
+
+上述路径保留先退出后删除的自动清理。PRD 第 5 节第 3 条的 90 秒专用于有会话时的删除，这个场景仍由已运行 core 的现有监视负责。先退出后的验收应实测通知触发、遗漏通知后的定时触发、进程启动开销、60 秒放回机会、移动与更新暂停、休眠恢复及最终清理时长。使用隔离安装布局验证进程、监听与运行意图，再在正式验收验证真实安装。路径提示的可靠性与退出后总时长以实测记录为准。
+
+### Windows SCM 激活和结束
+
+`desk-link` 保持 `AUTO_START` 和现有 LocalSystem 服务账户，`desk-link-sunshine` 保持按需启动。安装/升级在已有管理员授权下给 core 注册唯一的 `SERVICE_TRIGGER_TYPE_NETWORK_ENDPOINT`、`NAMED_PIPE_EVENT_GUID` 启动触发器，使用固定本地管道 `\\.\pipe\DeskLink.Core.Activation`。在现有 `winsys/service_windows.go` 的安装服务配置中使用 `ChangeServiceConfig2` 子配置，合并保留其他已登记触发器，升级失败按安装器事务恢复旧配置。普通桌面使用 `CreateFile` 的最小 `GENERIC_READ` 触发，查询只用既有 `SERVICE_QUERY_STATUS`。退出通过本机 API 触发服务自身结束。SCM 服务 DACL 保持现有权限。 [Microsoft 服务触发器](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_trigger) [Microsoft 服务访问权限](https://learn.microsoft.com/en-us/windows/win32/services/service-security-and-access-rights)
+
+服务端以 `FILE_FLAG_FIRST_PIPE_INSTANCE` 创建单实例管道，使用 `PIPE_REJECT_REMOTE_CLIENTS`。安全描述符让本机 SYSTEM 和管理员管理管道，普通读取主体与现有 `ProgramData\DeskLink\local-api.json` 的读权限一致。普通客户端只获读权限。管道只接受唤醒连接。桌面确认服务端所有者后主动关闭。服务端等待客户端完成校验与断开，设有一秒上限。遇到同名资源冲突或 Windows 拒绝时，报告不可用。启动业务由认证 HTTP 接口独立决定。 [Microsoft CreateNamedPipeW](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-createnamedpipew) [Microsoft 管道访问权限](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)
+
+`winservice.Execute` 在注册 SCM 处理器后、启动 `handler.run` goroutine 前查询 `golang.org/x/sys/windows/svc.DynamicStartReason()`（项目固定 v0.48.0），把结果传入 `daemon`。不以进程参数或 `OpenService` 控制句柄推断可信来源。 [Go DynamicStartReason](https://pkg.go.dev/golang.org/x/sys@v0.48.0/windows/svc#DynamicStartReason) [Microsoft QueryServiceDynamicInformation](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-queryservicedynamicinformation)
+
+| 原因 | 策略 |
+| --- | --- |
+| `Auto` 或 `DelayedAuto` | 按系统启动策略持久写入 `active` 后恢复业务。 |
+| `Demand` | 属于经当前 SCM DACL 的 `SERVICE_START` 授权的操作。只有安装配置通过核验才允许写入 `active` 并启动业务。记录实际原因，用户身份仍由各自权限检查判定。 |
+| `RestartOnFailure` | 已有有效 `active` 意图时才恢复业务。明确 `stopped` 或意图文件不能核验时进入认证等待。只有真实激活连接才开启认证等待。 |
+| `Trigger`、已实测的 `Demand \| Trigger`、未知值、含触发的未验证组合、查询失败 | 有真实激活连接才开启认证入口。同次系统运行还需核实之前的 `stopped` 操作时，只开放停止重试。其他情况可在有效令牌显式启动后更新 `active` 并启动业务。 |
+
+`RuntimeLifecycleService` 提供业务状态，SCM `Running` 单独表示服务进程可接受控制。正常自停在正式提交进程结束时报告 `StopPending`，由 `Execute` 收到退出结果再报告 `Stopped`。SCM Stop/Shutdown 给系统流程单独预算，不写明确停止意图。停止过程中收到的触发不会使现有进程恢复业务。SCM 在停止期间可能积压触发；若由此产生新进程，仍走短期认证阶段。实际触发类别和停止时序按产品日志和 SCM 状态核验，不以隔离服务的结果代替。 [Microsoft 服务触发与停止并发](https://learn.microsoft.com/en-us/windows/win32/services/service-trigger-events)
+
+### 验证
+
+- 先用回归测试证明现有关闭路径、流阻塞与重复等待的缺陷。覆盖空闲、控制或被控会话及文件传输中、后台不可达、失败可重试、重复 Quit、旧操作结果、`--background` 同次系统运行内无法恢复、明确打开恢复、操作系统重启和维护结束。模拟时钟验证 45 秒桌面和 30 秒 core 边界，保留回归红绿证据。
+- 证明旧 core 在停止 Sunshine 失败后已经离开，且仅用户点"重试退出"时激活新 core。跟踪本次停止的两个实例编号、两个操作编号和实际遗留 PID。覆盖旧响应丢失、旧成功结果、重放、令牌错误和身份不能核验，断言没有 `StartRuntime`、业务构造和运行意图改回 `active`。
+- 核验首次授权取消后的纯桌面退出、部分部署残留需继续核验、Windows 系统注销确认与取消不受理明确停止、节点仍在启动时退出、实际 `Close` 未完成或失败后重试仍保留真实结果。
+- 新接口用本机隔离实例和可注入假停止器执行 k6。覆盖同实例并发请求的幂等、有效与无效令牌、恶意重放、阶段超时、Bootstrap 请求限制、WebView 代理拒绝以及 tailnet 和 LAN 未挂载。k6 脚本、阈值与实跑报告放 `test_cases/stress/`。压测不得调用系统启停、安装或真实权限动作。
+- macOS system 域和 Windows 真实有限令牌分别核对安装态恢复、真实启动原因、未授权和远程唤醒资源边界、停止后无业务重启、用户数据保留和实际自有 PID 消失。Windows 隔离原型两次唤醒与停止已有实跑。源码及原始日志见调查目录 `lifecycle-architecture-research.md` A 至 E 节及 `lifecycle-evidence/windows-trigger-probe-v2.log`。生产 pipe 拒绝未授权连接前是否已经触发 SCM 创建进程仍待实测。
 
 ### Sunshine 定位决策流程图（M1 集成 T6）
 下图对应 `resolveSunshineLaunch` 的优先级判断，条件与表格一致，取舍见 docs/decisions.md 第 29 条。

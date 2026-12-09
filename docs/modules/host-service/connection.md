@@ -150,7 +150,7 @@
 
 ## EndConnection
 ### 功能描述
-停止心跳、尽力调用远端 `EndSession`（失败只记日志）、关闭回环转发。未知设备直接成功，重复调用幂等。device_id 为空返回 `InvalidArgument`。
+停止心跳、尽力调用远端 `EndSession`（失败只记日志）、关闭回环转发。未知设备直接成功。请求指定会话编号时，在同一设备锁内核对当前会话，编号不同表示原会话已经结束，返回成功并保留替代会话。旧客户端没有发送编号时仍按设备结束当前连接。device_id 为空返回 `InvalidArgument`。
 
 ## ForgetPairing
 ### 功能描述

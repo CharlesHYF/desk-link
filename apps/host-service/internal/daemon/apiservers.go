@@ -145,8 +145,8 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 	return func() {
 		cancel()
-		waitGroup.Wait()
 		endActiveSession(sessions)
+		waitGroup.Wait()
 	}, nil
 }
 
@@ -602,8 +602,14 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 	}
 
 	handler := remoteapi.WithRecording(baseHandler, recordingOptions)
-
-	stream.BindLANAPI(newLANAPIServer(logger, dependencies, recordingOptions, options.LANRemoteAPIAddress, options.LANCertificatePath))
+	lanServer := newLANAPIServer(logger, dependencies, recordingOptions, options.LANRemoteAPIAddress, options.LANCertificatePath)
+	if options.runtime != nil {
+		handler = options.runtime.guardBusiness(handler)
+		if lanServer != nil {
+			lanServer.handler = options.runtime.guardBusiness(lanServer.handler)
+		}
+	}
+	stream.BindLANAPI(lanServer)
 	stream.reconcileLANAPI(ctx)
 
 	listener, err := node.Listen("tcp", address)
@@ -619,6 +625,10 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		defer waitGroup.Done()
 
 		if err := remoteapi.Serve(ctx, listener, handler); err != nil {
+			if options.runtime != nil {
+				options.runtime.recordListenerError(err)
+			}
+
 			logger.Error("tailnet 接口异常退出", "error", err)
 		}
 	}()
@@ -706,6 +716,14 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	mux.Handle(desklinkv1connect.NewConnectionServiceHandler(connectionService))
 	mux.Handle(transferPath, transferHandler)
 
+	var localHandler http.Handler = mux
+	if options.runtime != nil {
+		protectedMux := http.NewServeMux()
+		options.runtime.mount(protectedMux)
+		protectedMux.Handle("/", options.runtime.guardBusiness(mux))
+		localHandler = protectedMux
+	}
+
 	clipboardController := clipboardsync.NewController(clipboardsync.ControllerOptions{
 		Hub:      transfer.hub,
 		Sessions: connectionService,
@@ -735,7 +753,11 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 		defer closeConnectionService(connectionService, loopback, directLoopback)
 		defer clipboardController.Stop()
 
-		if err := remoteapi.Serve(ctx, listener, localapi.NewGuard(token, mux)); err != nil {
+		if err := remoteapi.Serve(ctx, listener, localapi.NewGuard(token, localHandler)); err != nil {
+			if options.runtime != nil {
+				options.runtime.recordListenerError(err)
+			}
+
 			logger.Error("本地接口异常退出", "error", err)
 		}
 	}()
