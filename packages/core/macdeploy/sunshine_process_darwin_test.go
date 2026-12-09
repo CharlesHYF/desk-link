@@ -213,5 +213,118 @@ func TestStopSunshineVerifiesLaunchJobIsUnloaded(t *testing.T) {
 		return nil, nil
 	}
 
-	require.Error(t, control.Stop(t.Context()), "bootout 后作业仍存在时不能宣称停止")
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+
+	err = control.Stop(ctx)
+	require.Error(t, err, "bootout 后作业仍存在时不能宣称停止")
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.ErrorContains(t, err, "停止后仍能查到 Sunshine 用户服务")
+}
+
+type sunshineStopCommand func(string, string) ([]byte, error)
+
+func (command sunshineStopCommand) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	return command(args[0], args[1])
+}
+
+func TestStopSunshineRejectsUnverifiedJobAfterProcessStop(t *testing.T) {
+	for _, scenario := range []struct {
+		name         string
+		verifyJob    func(string, context.CancelFunc) ([]byte, error)
+		message      string
+		contextError error
+	}{
+		{
+			name: "归属变化",
+			verifyJob: func(output string, _ context.CancelFunc) ([]byte, error) {
+				return []byte(output + ".replaced"), nil
+			},
+			message: "无法核验 Sunshine 用户服务的归属",
+		},
+		{
+			name: "查询失败",
+			verifyJob: func(string, context.CancelFunc) ([]byte, error) {
+				return nil, &ExitError{
+					Name:     launchctlPath,
+					ExitCode: 5,
+					Stderr:   "Input/output error",
+				}
+			},
+			message: "查询 Sunshine 用户服务失败",
+		},
+		{
+			name: "确认退出前取消",
+			verifyJob: func(_ string, cancel context.CancelFunc) ([]byte, error) {
+				cancel()
+
+				return nil, &ExitError{
+					Name:     launchctlPath,
+					ExitCode: 113,
+					Stderr:   "Could not find service",
+				}
+			},
+			contextError: context.Canceled,
+		},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			layout, err := NewLayout(t.TempDir())
+			require.NoError(t, err)
+			loaded := "path = " + layout.SunshineAgentPlist() + "\nprogram = " + layout.SunshineBinary()
+			var stops, queries int
+			isProcessStopped := false
+			runner := sunshineStopCommand(func(action, target string) ([]byte, error) {
+				require.Equal(t, "gui/501/com.desklink.sunshine", target)
+				if action == "bootout" {
+					stops++
+
+					return nil, nil
+				}
+
+				require.Equal(t, "print", action)
+				queries++
+				if queries == 1 {
+					return []byte(loaded), nil
+				}
+
+				assert.True(t, isProcessStopped)
+
+				return scenario.verifyJob(loaded, cancel)
+			})
+			control := NewSunshineSessionControl(layout, ConsoleUser{UID: 501, GID: 20}, runner)
+			process := ProcessIdentity{PID: 272, StartedSec: 1}
+			control.processes.list = func(sunshineProcessTarget) ([]ProcessIdentity, error) {
+				if isProcessStopped {
+					return nil, nil
+				}
+
+				return []ProcessIdentity{process}, nil
+			}
+			control.processes.signal = func(_ sunshineProcessTarget, current ProcessIdentity, signal syscall.Signal) error {
+				assert.Equal(t, process, current)
+				assert.Equal(t, syscall.SIGTERM, signal)
+				isProcessStopped = true
+
+				return nil
+			}
+
+			err = control.Stop(ctx)
+
+			require.Error(t, err)
+			if scenario.message != "" {
+				require.ErrorContains(t, err, scenario.message)
+			}
+
+			if scenario.contextError != nil {
+				require.ErrorIs(t, err, scenario.contextError)
+			}
+
+			assert.True(t, isProcessStopped)
+			assert.Equal(t, 1, stops)
+			assert.Equal(t, 2, queries)
+		})
+	}
 }
