@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "scope": "macos-bundle-identity",
+  "role": "pr-reviewer",
+  "base_sha": "d15fd0e9e27b62046d54d27e3e808cb029dce690",
+  "verified_sha": "23ff9f41600aacb0956638f7faed802932eedb04",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/replay.sh head",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/head.log"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/replay.sh artifact",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/artifact.log"
+    },
+    {
+      "cmd": "git diff --check d15fd0e9e27b62046d54d27e3e808cb029dce690 23ff9f41600aacb0956638f7faed802932eedb04",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/diff-result.json"
+    },
+    {
+      "cmd": "git merge-tree --write-tree d15fd0e9e27b62046d54d27e3e808cb029dce690 56aaf42bd56b1c8475696c798150fddd8452eac2",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/diff-result.json"
+    },
+    {
+      "cmd": "git merge-tree --write-tree d15fd0e9e27b62046d54d27e3e808cb029dce690 35315b20e70367aa4f93a4709b7adc5427dfdf33",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/diff-result.json"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/ci-local.log",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/ci-result.json",
+    "source_record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-bundle/23ff9f41/ci-result.json",
+    "output_sha256": "f084affd27c4a9819c7d19b861f1ae051cc99af51c01c8292ae9bf7b0b79a7d6",
+    "executed_by": "集成负责人",
+    "reviewer_verified": true
+  },
+  "task_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/task-note.json",
+  "previous_review": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/35315b20/review.json",
+  "tree_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-bundle/23ff9f41/diff-result.json",
+  "limits": [
+    "未验证 Developer ID 签名、公证、低版本 macOS 兼容性，以及安装后的 TCC、实际采集与输入。"
+  ]
+}
