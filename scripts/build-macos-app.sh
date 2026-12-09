@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # 组装 bin/DeskLink.app，可选内置完整 Sunshine.app 与 Moonlight.app
 # 创建日期：2026-12-07
-# 修改日期：2026-12-07
+# 修改日期：2026-12-09
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_DIR="${BIN_DIR:-${REPO_ROOT}/bin}"
-APP_DIR="${BIN_DIR}/DeskLink.app"
-CONTENTS_DIR="${APP_DIR}/Contents"
-RESOURCES_DIR="${CONTENTS_DIR}/Resources"
+OUTPUT_APP_DIR="${BIN_DIR}/DeskLink.app"
+APP_BUNDLE_ID="com.desklink.app"
+HELPER_ID="com.desklink.core"
 ICON_SOURCE="${REPO_ROOT}/apps/desktop/frontend/src/assets/brand/export/desklink.icns"
 VERSION="${VERSION:-0.0.0-dev}"
 LDFLAGS="${LDFLAGS:-}"
 SUNSHINE_APP="${SUNSHINE_APP:-}"
 MOONLIGHT_APP="${MOONLIGHT_APP:-}"
+MACOS_SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 
 fail() {
 	echo "[NG] $1" >&2
@@ -43,13 +44,20 @@ bundle_app() {
 	local label="$1"
 	local app_path="${2%/}"
 	local target_name="$3"
+	local target_path="${RESOURCES_DIR}/${target_name}"
 
 	if [ -z "${app_path}" ]; then
 		echo "跳过：未指定 ${label}，应用包内不含 ${target_name}。"
 		return 0
 	fi
 
-	ditto "${app_path}" "${RESOURCES_DIR}/${target_name}"
+	ditto "${app_path}" "${target_path}"
+
+	# 资源目录下的应用包需要单独核验内部代码签名
+	if ! codesign --verify --deep --strict "${target_path}"; then
+		fail "${label} 应用包签名校验失败: ${app_path}"
+	fi
+
 	echo "已内置 ${target_name}: ${app_path}"
 }
 
@@ -76,7 +84,13 @@ write_info_plist() {
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.desklink.app</string>
+	<string>${APP_BUNDLE_ID}</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh-Hans</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>DeskLink</string>
 	<key>CFBundleDisplayName</key>
@@ -100,6 +114,21 @@ write_info_plist() {
 PLIST
 }
 
+sign_app_bundle() {
+	local helper_path="${RESOURCES_DIR}/desk-link"
+	local signing_options=(--options 0 --timestamp=none)
+
+	# 临时签名没有 Team ID，使用发布签名时才启用 Hardened Runtime
+	if [ "${MACOS_SIGN_IDENTITY}" != "-" ]; then
+		signing_options=(--options runtime --timestamp)
+	fi
+
+	codesign --force --sign "${MACOS_SIGN_IDENTITY}" "${signing_options[@]}" --identifier "${HELPER_ID}" "${helper_path}"
+	codesign --verify --strict -R "=identifier \"${HELPER_ID}\"" "${helper_path}"
+	codesign --force --sign "${MACOS_SIGN_IDENTITY}" "${signing_options[@]}" "${APP_DIR}"
+	codesign --verify --deep --strict --verbose=2 -R "=identifier \"${APP_BUNDLE_ID}\"" "${APP_DIR}"
+}
+
 if [ "$(uname -s)" != "Darwin" ]; then
 	fail "build-macos-app 只能在 macOS 上执行"
 fi
@@ -112,7 +141,12 @@ if [ -n "${MOONLIGHT_APP}" ]; then
 	validate_app_path "MOONLIGHT_APP" "${MOONLIGHT_APP}"
 fi
 
-rm -rf "${APP_DIR}"
+mkdir -p "${BIN_DIR}"
+BUILD_DIR="$(mktemp -d "${BIN_DIR}/.desklink-macos.XXXXXXXX")"
+trap 'rm -rf "${BUILD_DIR}"' EXIT
+APP_DIR="${BUILD_DIR}/DeskLink.app"
+CONTENTS_DIR="${APP_DIR}/Contents"
+RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 mkdir -p "${CONTENTS_DIR}/MacOS" "${RESOURCES_DIR}"
 
 cd "${REPO_ROOT}"
@@ -132,4 +166,8 @@ if ! plutil -lint "${CONTENTS_DIR}/Info.plist"; then
 	fail "Info.plist 校验失败"
 fi
 
-echo "已生成 ${APP_DIR}"
+sign_app_bundle
+
+rm -rf "${OUTPUT_APP_DIR}"
+mv "${APP_DIR}" "${BIN_DIR}/"
+echo "已生成 ${OUTPUT_APP_DIR}"

@@ -36,6 +36,8 @@
 
 macOS 部署（`packages/core/macdeploy`）只生成 plist、读写本机小文件并调用 launchctl，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
 
+macOS 应用包签名与本地化是本机构建步骤，没有对外接口、业务写操作或批量导入导出，压测：不适用。
+
 macOS 部署与权限服务（`apps/desktop/internal/setup`）是桌面进程内的 Wails 本机绑定，调用 osascript、open 与系统权限接口，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
 应用包删除监视（`apps/host-service/internal/appwatch`）与卸载清理执行器（`apps/host-service/internal/cleanup`）是后台服务内部的文件监视与一次性清理流程，不是 HTTP 或 RPC 接口，也没有批量导入导出，压测：不适用。
 

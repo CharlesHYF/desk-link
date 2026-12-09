@@ -214,7 +214,7 @@ JSON 字段为小驼峰。
 
 ## 更新后重新授权判定
 ### 功能描述
-没有开发者签名，每次更新后应用身份变化，系统会让旧授权失效（prd 3.2）。服务在每用户状态文件里记录上次的版本与授权情况，据此判断"更新后丢失"。
+使用本地 ad-hoc 签名时，应用的代码要求随构建内容变化，更新后原有授权可能失效（prd 3.2）。服务在每用户状态文件里记录上次的版本与授权情况，据此判断"更新后丢失"。
 
 ### 状态文件
 路径 `os.UserConfigDir()/DeskLink/permission-state.json`（macOS 为 `~/Library/Application Support/DeskLink/permission-state.json`），内容：
