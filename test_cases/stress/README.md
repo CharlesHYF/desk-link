@@ -59,3 +59,7 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 
 ## 局域网接口
 局域网接口（`LANRemoteAPIAddress`）与 tailnet 接口共用同一个处理器，`session_cycle` 与 `host_info` 场景覆盖的代码路径相同，监听地址不同；新增的 `ConnectDevice` 直连参数只在控制端本机回环接口上使用，不开放给其他设备。本次没有重新运行 k6，见 `report.md` 的未验证说明。
+
+## Sunshine 待配对响应解析
+
+压测：不适用。本次只修正 `packages/core/sunshine` 客户端解析 `GET /api/pin` 响应的字段名，并让提交器保留真实查询错误，没有新增或改动对外接口、写操作与批量导入导出；SubmitPairingPin 仍按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，正确性由 `test_cases/core/regression/sunshine_pending_id_field.md` 与 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md` 覆盖。

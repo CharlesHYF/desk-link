@@ -1,6 +1,6 @@
 // 串行自动配对提交器的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 package pairing
 
@@ -37,6 +37,8 @@ type fakeSunshine struct {
 	maxActive     int
 	listFunc      func(callIndex int) ([]sunshine.PendingPairing, error)
 	isListBlocked bool
+	// blockFromCall 大于 0 时，从该次查询起阻塞到 ctx 结束，模拟超时瞬间仍在进行的查询。
+	blockFromCall int
 	submitFunc    func(ctx context.Context, request sunshine.SubmitPinRequest) error
 }
 
@@ -45,7 +47,7 @@ func (fake *fakeSunshine) ListPendingPairings(ctx context.Context) ([]sunshine.P
 	fake.listCallCount++
 	callIndex := fake.listCallCount
 	listFunc := fake.listFunc
-	isListBlocked := fake.isListBlocked
+	isListBlocked := fake.isListBlocked || (fake.blockFromCall > 0 && callIndex >= fake.blockFromCall)
 	fake.mu.Unlock()
 
 	if isListBlocked {
@@ -350,6 +352,24 @@ func TestSubmitPairingPinTimesOutWhenNoPairingAppears(t *testing.T) {
 	fake.mu.Unlock()
 	recordBaseline(submitter, fake, testSessionID)
 	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+}
+
+func TestSubmitPairingPinKeepsListErrorWhenInFlightQueryIsCancelled(t *testing.T) {
+	listErr := errors.New("接口返回失败")
+	fake := &fakeSunshine{
+		blockFromCall: 2,
+		listFunc: func(int) ([]sunshine.PendingPairing, error) {
+			return nil, listErr
+		},
+	}
+	submitter := newTestSubmitter(fake, 50*time.Millisecond)
+
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+
+	require.ErrorIs(t, err, ErrPairingTimeout)
+	require.ErrorIs(t, err, listErr)
+	assert.NotErrorIs(t, err, context.DeadlineExceeded)
+	assert.Empty(t, fake.getSubmitted())
 }
 
 func TestSubmitPairingPinTimesOutWhenSubmitHangs(t *testing.T) {

@@ -1,6 +1,6 @@
 // 测试用 Sunshine 替身，由测试二进制自身按 Sunshine 命令行约定冒充
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -417,13 +417,16 @@ func (server *fakeServer) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// fakePairingID 是假 Sunshine 返回的待配对请求编号，格式与真实 Sunshine 一致。
+const fakePairingID = "0123456789abcdef0123456789abcdef"
+
 // fakePinPattern 与 Sunshine 一致，PIN 必须是 4 位数字。
 var fakePinPattern = regexp.MustCompile(`^[0-9]{4}$`)
 
 // handlePin 处理待配对列表与 PIN 提交。
 func (server *fakeServer) handlePin(writer http.ResponseWriter, request *http.Request) {
 	if request.Method == http.MethodGet {
-		_, _ = fmt.Fprint(writer, `{"pairing_requests":[{"pairing_id":"pair-1","name":"Pending Mac"}],"status":true}`)
+		_, _ = fmt.Fprint(writer, `{"pairings":[{"address":"127.0.0.1","id":"`+fakePairingID+`","name":"Pending Mac"}]}`)
 
 		return
 	}

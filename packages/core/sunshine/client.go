@@ -1,6 +1,6 @@
 // 访问本机 Sunshine 的 serverinfo、配对 PIN 与已配对客户端接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -19,7 +19,6 @@ import (
 	"net/url"
 	"os"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -222,7 +221,7 @@ func (client *Client) GetServerInfo(ctx context.Context) (ServerInfo, error) {
 	return document.ServerInfo, nil
 }
 
-// ListPendingPairings 请求 GET /api/pin 并取出待配对请求。
+// ListPendingPairings 请求 GET /api/pin 并取出待配对请求，响应里的 id 对应 POST 的 pairing_id。
 func (client *Client) ListPendingPairings(ctx context.Context) ([]PendingPairing, error) {
 	body, err := client.callAdmin(ctx, http.MethodGet, "/api/pin", nil)
 
@@ -389,71 +388,39 @@ func validateAdminStatus(body []byte, path string) error {
 	return fmt.Errorf("%s 拒绝请求: %w", path, ErrAPIRejected)
 }
 
-// parsePendingPairings 宽松解析 /api/pin 的响应：顶层数组，或对象中第一个带 pairing_id 的数组字段。
+// parsePendingPairings 按 Sunshine 真实契约解析 GET /api/pin 响应，格式为 {"pairings":[{"id","name","address"}]}。
+// 响应为空、不是 JSON、缺少 pairings 数组或元素缺少 id 时返回错误，不静默当作没有待配对请求。
 func parsePendingPairings(body []byte) ([]PendingPairing, error) {
 	trimmed := bytes.TrimSpace(body)
 
 	if len(trimmed) == 0 {
-		return nil, nil
+		return nil, fmt.Errorf("待配对请求响应为空: %w", ErrUnexpectedResponse)
 	}
 
-	if trimmed[0] == '[' {
-		return decodePairingList(trimmed)
+	var response struct {
+		Pairings *[]struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"pairings"`
 	}
 
-	var fields map[string]json.RawMessage
-
-	if err := json.Unmarshal(trimmed, &fields); err != nil {
-		return nil, fmt.Errorf("解析待配对请求失败: %w", err)
+	if err := json.Unmarshal(trimmed, &response); err != nil {
+		return nil, fmt.Errorf("解析待配对请求失败 %w: %w", err, ErrUnexpectedResponse)
 	}
 
-	keys := make([]string, 0, len(fields))
-
-	for key := range fields {
-		keys = append(keys, key)
+	if response.Pairings == nil {
+		return nil, fmt.Errorf("待配对请求响应缺少 pairings 数组: %w", ErrUnexpectedResponse)
 	}
 
-	sort.Strings(keys)
+	var pairings []PendingPairing
 
-	for _, key := range keys {
-		value := bytes.TrimSpace(fields[key])
-
-		if len(value) == 0 || value[0] != '[' {
-			continue
-		}
-
-		pairings, err := decodePairingList(value)
-
-		if err != nil || len(pairings) == 0 {
-			continue
-		}
-
-		return pairings, nil
-	}
-
-	return nil, nil
-}
-
-// decodePairingList 解析元素为对象的数组，缺少 pairing_id 的元素被跳过。
-func decodePairingList(content []byte) ([]PendingPairing, error) {
-	var entries []struct {
-		PairingID string `json:"pairing_id"`
-		Name      string `json:"name"`
-	}
-
-	if err := json.Unmarshal(content, &entries); err != nil {
-		return nil, fmt.Errorf("解析待配对列表失败: %w", err)
-	}
-
-	pairings := make([]PendingPairing, 0, len(entries))
-
-	for _, entry := range entries {
-		if entry.PairingID == "" {
-			continue
+	for _, entry := range *response.Pairings {
+		if entry.ID == "" {
+			return nil, fmt.Errorf("待配对请求缺少 id: %w", ErrUnexpectedResponse)
 		}
 
 		pairings = append(pairings, PendingPairing{
-			PairingID: entry.PairingID,
+			PairingID: entry.ID,
 			Name:      entry.Name,
 		})
 	}
