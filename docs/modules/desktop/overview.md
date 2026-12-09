@@ -186,7 +186,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 触发 | 行为 |
 | --- | --- |
 | 节点状态为 running 或 `isLoginFinished` | `isLoginPending=false`，刷新本机状态与设备 |
-| `cancelLoginWait` | `isLoginPending=false`，`loginError` 清空，并使尚未返回的 `startLogin` 失败不再写入错误；不改 `nodeState`、`authUrl`，不调用 `logout` |
+| `cancelLoginWait` | `isLoginPending=false`，`loginError` 清空，并使尚未返回的 `startLogin` 失败不再写入错误；不改 `nodeState`、`authUrl`，不调用 `logout`；跳过之后后台新推送的带 `errorMessage` 的 `desk:node-state` 仍写入 `loginError`，视为新事件 |
 | 本机状态读取成功 | `isSignedIn` 等于 `nodeState==="running"`，`isAllowRemote`、`isBeingControlled`、`controllerName` 与本机状态一致 |
 | `refreshDevices` 失败 | 保留上次列表，写入 `devicesError` |
 | `setRemoteControlAllowed` 失败 | 回滚开关并抛出错误 |
