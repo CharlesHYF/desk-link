@@ -1,5 +1,5 @@
 # 自动配对提交器单元测试用例
-> 测试代码：`apps/host-service/internal/pairing/pairing_test.go`
+> 测试代码：`apps/host-service/internal/pairing/pairing_test.go`、`apps/host-service/internal/pairing/pairing_client_test.go`
 > 执行命令：`cd apps/host-service && go test ./internal/pairing/... -race -v`
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
@@ -33,3 +33,12 @@
 | PR-027 | P1 | 只保留最近一个会话的基线 | 先后为 session-old、session-new 记录基线 | 读取两个会话的基线 | session-old 的基线被覆盖为缺失，session-new 只含自己的 stale-new | 与预计一致 | Pass | TestRecordExistingPairingsKeepsOnlyLatestSession |
 | PR-028 | P0 | 记录基线不等待配对锁 | 配对锁被占用 | RecordExistingPairings | 立即返回并保存基线，不被配对锁阻塞；PR-013 中第一个请求持锁时记录第二个会话的基线也不影响串行 | 与预计一致 | Pass | TestRecordExistingPairingsDoesNotWaitForPairingLock、TestSubmitPairingPinSerializesConcurrentRequests |
 | PR-029 | P1 | 记录基线查询无响应 | 查询阻塞到 ctx 结束，调用方 ctx 50 毫秒后到期 | RecordExistingPairings | 按超时返回，不返回错误，该会话基线缺失；生产环境上限为 2 秒 | 与预计一致 | Pass | TestRecordExistingPairingsReturnsWhenQueryHangs |
+| PR-030 | P0 | 在途查询被超时取消时保留真实查询错误 | 第 1 次查询返回错误，第 2 次起阻塞到 ctx 结束，超时 50 毫秒 | 提交 PIN | 返回 `ErrPairingTimeout` 并包装第 1 次的真实错误，不含 `context.DeadlineExceeded`，没有提交 | 与预计一致 | Pass | TestSubmitPairingPinKeepsListErrorWhenInFlightQueryIsCancelled |
+| PR-031 | P0 | 真实响应的新待配对请求被提交 | 真实 sunshine.Client 加 httptest 服务端，空基线后 GET 返回真实格式新请求 | 提交 PIN | POST 体含 pairing_id、pin、name，提交成功 | 与预计一致 | Pass | TestChainSubmitsNewPendingWithRealSunshineResponse |
+| PR-032 | P0 | 提交链只提交新请求 | 基线含旧请求，之后 GET 返回旧与新两个请求 | 提交 PIN | 只 POST 一次且为新请求编号，旧请求不被提交 | 与预计一致 | Pass | TestChainSubmitsOnlyNewPendingAndKeepsOlderRequest |
+| PR-033 | P0 | 提交链基线只有旧请求 | 基线含旧请求，之后没有新请求 | 提交 PIN | 返回 `ErrPairingTimeout`，没有 POST | 与预计一致 | Pass | TestChainDoesNotSubmitWhenOnlyOlderPendingExists |
+| PR-034 | P1 | 提交链空基线后延迟出现新请求 | 空基线，50 毫秒后才出现新请求 | 提交 PIN | 等到新请求后提交一次 | 与预计一致 | Pass | TestChainWaitsForNewPendingAfterEmptyBaseline |
+| PR-035 | P0 | 提交链旧字段列表 | GET 返回元素只含旧字段 pairing_id | 提交 PIN | 返回 `ErrPairingTimeout` 且包装 `sunshine.ErrUnexpectedResponse`，没有 POST | 与预计一致 | Pass | TestChainRejectsLegacyPairingIDListWithoutSubmitting，异常 |
+| PR-036 | P0 | 提交链列表响应不符合契约 | GET 返回空响应、非法 JSON、缺少 pairings | 提交 PIN | 均返回 `ErrPairingTimeout` 且包装 `sunshine.ErrUnexpectedResponse`，没有 POST | 与预计一致 | Pass | TestChainReportsUnexpectedListResponses，异常 |
+| PR-037 | P0 | 提交链列表被接口拒绝 | GET 返回业务 status 为 false 或状态码 401 | 提交 PIN | 返回 `ErrPairingTimeout` 且包装 `sunshine.ErrAPIRejected`，没有 POST | 与预计一致 | Pass | TestChainReportsListAPIRejection，异常 |
+| PR-038 | P0 | 提交链提交被接口拒绝 | POST 返回业务 status 为 false 或状态码 400 | 提交 PIN | 返回 `sunshine.ErrAPIRejected`，不是超时，只 POST 一次 | 与预计一致 | Pass | TestChainReportsSubmitRejection，异常 |
