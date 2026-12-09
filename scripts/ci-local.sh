@@ -46,7 +46,9 @@ echo "Windows 增量静态检查基线：${WINDOWS_LINT_BASE}"
 while read -r module_dir; do
 	[ -n "${module_dir}" ] || continue
 	run_step "Windows go vet ${module_dir}" bash -c "cd '${module_dir}' && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./..."
-	run_step "Windows 增量 Go 静态检查 ${module_dir}" env GOOS=windows GOARCH=amd64 CGO_ENABLED=0 bash -c \
+	# 指定 Git 工作树根目录，确保推送钩子在子模块内按正确路径筛选改动。
+	run_step "Windows 增量 Go 静态检查 ${module_dir}" env GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
+		GIT_WORK_TREE="${REPO_ROOT}" bash -c \
 		'cd "$1" && golangci-lint run --new-from-rev "$2" ./...' bash "${module_dir}" "${WINDOWS_LINT_BASE}"
 done < <(go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p')
 
