@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "role": "pr-reviewer",
+  "scope": "macos-capture-permission",
+  "base_sha": "a4b6339f3cf3bfbd09f4d8f1ab8a79831d2abd2b",
+  "verified_sha": "d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    },
+    {
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "git diff --exit-code a4b6339f3cf3bfbd09f4d8f1ab8a79831d2abd2b d740c50894168ade60f9d59c05411ea938f06610",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/tree-check.json"
+    },
+    {
+      "cmd": "git diff --exit-code 90141d15bcd965c6decce3db80d473b4baf4f48c d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/tree-check.json"
+    },
+    {
+      "cmd": "git diff --check a4b6339f3cf3bfbd09f4d8f1ab8a79831d2abd2b d9abd481c94ebb5ccf531838bdc3227dae9e64d3",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/tree-check.json"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/ci-local.log",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/ci-result.json",
+    "source_record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-permission/d9abd481/ci-result.json",
+    "output_sha256": "2caa7522451603f972878a803baa2ed81d4e3dcb7d6fa3b79e4e878146b9193c",
+    "executed_by": "集成负责人",
+    "reviewer_verified": true
+  },
+  "task_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/task-notes.json",
+  "tree_evidence": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/d9abd481/tree-check.json",
+  "same_tree_replays": {
+    "verified_sha": "90141d15bcd965c6decce3db80d473b4baf4f48c",
+    "git_tree": "ec483eef6007573d75106068eaff7598563e5f2c",
+    "record": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/90141d15/preliminary.json",
+    "commands": [
+      {
+        "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/90141d15/reconstruct.py",
+        "exit_code": 0,
+        "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/90141d15/reconstruct.log"
+      },
+      {
+        "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/_integration/apps/desktop/frontend && ./node_modules/.bin/vitest run --maxWorkers=2 tests/views/onboardingLoginSkip.test.ts tests/views/onboarding.test.ts tests/views/connectCode.test.ts tests/store/connectCode.test.ts tests/store/permissionGuide.test.ts tests/views/permissionGuide.test.ts tests/store/setup.test.ts",
+        "exit_code": 0,
+        "claimed_exit": 0,
+        "replayed": true,
+        "sha": "90141d15bcd965c6decce3db80d473b4baf4f48c",
+        "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/90141d15/frontend.log"
+      },
+      {
+        "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/macos-capture-permission/_integration && env GOFLAGS=-p=4 GOMAXPROCS=4 go test -race -count=1 -v ./apps/host-service/internal/daemon ./apps/host-service/internal/localservice ./apps/host-service/internal/remoteapi ./apps/host-service/internal/connectcode ./apps/desktop/internal/setup ./apps/host-service/internal/connection -run '^Test(TemporarySunshineCheckNeverOpensRemoteAdmission|SunshinePromotionRevokesLeftoverTemporaryPairingsBeforeAdmission|ExpiredSunshineCheckStopsAndRetainsInstanceForRetryOnFailure|GetPermissionStatusCannotUseDeskLinkAuthorizationWithoutSunshine|GetPermissionStatusAllowsSunshineWithoutDeskLinkAuthorization|OpenPermissionSettingsRejectsInvalidKind|VerifyConnectRequestConfirmsHostStateBeforeStreamIsConsumed|FixedPasswordConnectSkipsConfirmAndKeepsCode|ConfirmAllowedConnectsAndKeepsCodeUntilCompleted|RequestSessionSameAccountReturnsTokenAndPort|RequestSessionSameAccountRejectsOtherAccount|DefaultSessionClientWithholdsCredentialUntilFingerprintVerified|DefaultSessionClientRejectsCertificateDifferentFromVerifiedFingerprint)$'",
+        "exit_code": 0,
+        "claimed_exit": 0,
+        "replayed": true,
+        "sha": "90141d15bcd965c6decce3db80d473b4baf4f48c",
+        "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-permission/90141d15/boundary.log"
+      }
+    ]
+  },
+  "limits": [
+    "十三场景混合压测中，诊断导出修复前后 p95 分别为 3.81 秒、10.50 秒，均超过 1.5 秒阈值。此权限提交未重跑该负载，独立诊断分支的结果不能作为此提交通过该压力场景的证据。",
+    "真实安装后的系统权限申请、采集首帧、键鼠输入、用户切换、Windows 实机和较低 macOS 版本仍待设备验收。"
+  ]
+}
