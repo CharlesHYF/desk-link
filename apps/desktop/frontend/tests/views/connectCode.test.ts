@@ -1,7 +1,7 @@
 /**
  * 连接码页面的单元测试：提交调用真实连接动作，按连接结果显示失败文案或进入串流页，指纹核对面板说明连接码尚未校验，连接中显示等待进度
  * 创建日期：2026-12-07
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -282,6 +282,24 @@ describe("连接码页面指纹核对文案", () => {
 		expect(panelText).not.toContain("123456");
 		expect(page.find("[data-action=\"confirm-fingerprint\"]").text()).toContain("提交连接码");
 		expect(page.find("[data-action=\"confirm-fingerprint\"]").text()).not.toBe("指纹一致，继续连接");
+	});
+
+	it("指纹面板提示到对方首页展开连接详情核对证书指纹，并保留一致与不一致两个入口", async () => {
+		const page = mountPage();
+
+		await submitCode(page, "192.168.1.41", "123456");
+
+		deskStatus.connect.reason = "certificate-unverified";
+		deskStatus.connect.peerCertificateFingerprint = FINGERPRINT;
+		deskStatus.connect.message = "尚未核对对方电脑的证书指纹，凭据没有发送";
+		deskStatus.connect.status = "failed";
+		await flushPromises();
+
+		const panelText = page.find("[data-testid=\"fingerprint-panel\"]").text();
+
+		expect(panelText).toContain('在对方电脑的 DeskLink 首页展开"连接详情"，找到"证书指纹"');
+		expect(page.get("[data-action=\"confirm-fingerprint\"]").text()).toBe("指纹一致，提交连接码");
+		expect(page.get("[data-action=\"reject-fingerprint\"]").text()).toBe("不一致，取消");
 	});
 
 	it("连接请求进行中显示等待进度，请求返回后清除", async () => {
