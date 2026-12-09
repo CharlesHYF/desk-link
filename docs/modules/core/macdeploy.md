@@ -277,7 +277,13 @@ JSON 字段：`appBundlePath`（string）、`version`（string）、`installedAt
 desk-link 服务定位 Sunshine 时读取 `Layout.HelperBinary()`、`SunshineAppBundle()`、`SunshinePlist()`，用 `ResolveSunshineExecutable` 解析可执行文件名，并读取常量 `SunshineLabel`、`SunshineBundleRelativePath`，规则见 docs/modules/host-service/overview.md。服务模式下 `Layout.SunshineConfigDir()` 必须等于服务数据目录下的 `sunshine`，由 daemon 的单元测试断言。
 
 ## 应用包构建（make build-macos-app）
-`scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`，Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`，复制用 `ditto` 保留符号链接与权限。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不存在或不以 `.app` 结尾时退出非 0。版本规则：显式给 `VERSION` 时用该值；未给且 `SUNSHINE_APP` 为空时用开发版本 `0.0.0-dev`（部署允许缺少 Sunshine.app）；未给但 `SUNSHINE_APP` 非空时取 `git describe`。步骤见 `test_cases/desktop/manual/build_macos_app.md`，回归见 `test_cases/desktop/regression/macos_app_dev_version.md`。
+`scripts/build-macos-app.sh` 产出 `bin/DeskLink.app`。Sunshine.app 复制到 `SunshineBundleRelativePath`（`Contents/Resources/Sunshine.app`），Moonlight.app 复制到 `Contents/Resources/Moonlight.app`。使用 `ditto` 保留已有签名、符号链接与权限，对每个内置应用副本单独做严格验签。参数 `SUNSHINE_APP`、`MOONLIGHT_APP` 为空时跳过，路径不符合要求或签名校验失败时退出非 0。
+
+完成资源和 `Info.plist` 后，先签名 desk-link 服务程序（`com.desklink.core`），再签名整个 DeskLink.app（`com.desklink.app`）。外层应用签名的标识与 `CFBundleIdentifier` 一致。签名和严格验签均通过后替换输出目录中的旧应用包。`Info.plist` 声明 `CFBundleLocalizations` 与 `CFBundleDevelopmentRegion` 为简体中文 `zh-Hans`，AppKit 据此为原生文件选择器选用简体中文。
+
+`MACOS_SIGN_IDENTITY` 缺省或为 `-` 时使用本地 ad-hoc 签名，签名不带安全时间戳及 Hardened Runtime。可为该变量指定钥匙串中已有的 Developer ID Application 签名身份，构建将使用安全时间戳和 Hardened Runtime。公证属于后续发布步骤。本地 ad-hoc 签名的代码要求随构建内容变化，更新或重建后可能要重新授予 macOS 隐私权限。
+
+版本规则：显式给 `VERSION` 时用该值；未给且 `SUNSHINE_APP` 为空时用开发版本 `0.0.0-dev`（部署允许缺少 Sunshine.app）；未给但 `SUNSHINE_APP` 非空时取 `git describe`。构建步骤见 `test_cases/desktop/manual/build_macos_app.md`，开发版本和签名回归用例分别见 `test_cases/desktop/regression/macos_app_dev_version.md` 与 `test_cases/desktop/regression/macos_app_bundle_identity.md`。
 
 ## 新部署布局目录树（M1 集成 T6）
 应用包内置完整 `Sunshine.app`，部署时整包复制到 `DataDir/bin/Sunshine.app`，旧的 `Contents/Resources/sunshine/` 载荷位置已作废，见 docs/decisions.md 第 29 条。
