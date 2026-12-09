@@ -71,8 +71,31 @@
 | `origin_web_ui_allowed` | `pc` | 管理网页只接受本机来源 |
 | `upnp` | `off` | 不向路由器映射端口 |
 | `sunshine_name` | `DeskLink` | 与用户自己的 Sunshine 区分主机名 |
+| `system_tray` | `disabled` | 关闭自有实例的托盘与业务通知，见下文"无托盘模式" |
 | `file_state`、`credentials_file`、`pkey`、`cert`、`log_path`、`file_apps` | 配置目录下的绝对路径 | 独立状态、凭据、证书、日志 |
 | `output_name` | 显示器 ID，仅 `RenderConfigWithOutput` 的 outputName 非空时写入 | 指定串流的显示器，含换行返回 `ErrConfigDirInvalid` |
+
+### 无托盘模式
+DeskLink 在自有实例的 `sunshine.conf` 中固定写入 `system_tray = disabled`。运行版本的 `to_bool` 将该值解析为 `false`。
+
+背景与依据（核查日期 2026-12-09，运行版本提交 63d35f702ee9e362e43263742981836ec0710384，原文见调查目录 `sunshine-notifications.md`）：
+- `system_tray` 上游默认开启。托盘启用时，等待 PIN 的配对请求创建后可显示 `Incoming Pairing Request`，点击该通知打开 `/pin`。
+- 托盘更新驱动状态时，若未选手柄驱动，可显示 `Choose a Gamepad Driver`，点击该通知打开 `/config#gamepad_driver`。串流开始、串流暂停和应用停止各自触发对应的状态通知。
+- 保持不变：`port`、`bind_address`、`origin_web_ui_allowed`、`credentials_file` 等管理接口配置，DeskLink 仍经 `Client` 访问管理接口；不修改正式确认策略；不关闭系统 TCC 权限提示（提示中的 Sunshine 是真实采集程序身份，与托盘无关）；不安装或购买虚拟手柄驱动，也不配置手柄相关项。
+- 关闭托盘后，必要的连接确认、正在被控提示和故障提示由 DeskLink 桌面应用提供，不再依赖 Sunshine 通知。
+
+被控指示完整性审查（只依据已读到的文档与源码，未做实机验证）：
+| 场景 | DeskLink 现有指示 | 结论 |
+| --- | --- | --- |
+| 会话进行中 | 提示条与托盘变色，见 `docs/modules/desktop/presence.md`，来源 `AddActiveSessionListener` | 已覆盖 |
+| 临时码连接需本机确认 | 桌面端"允许 / 拒绝"确认窗，见 `docs/modules/desktop/overview.md` | 有缺口：调查结论称 Windows 上待确认请求无法实时送达前端（Wails 流式响应只在结束时交付），由确认事件推送任务修复，未修复前不得把它当作已可替代 Sunshine 的 Incoming Pairing Request |
+| 同账号或固定密码连接 | 无确认，只有会话提示条，符合 PRD 3.4 | 已覆盖，本任务不扩大确认策略 |
+| 会话结束、串流暂停 | 提示条关闭，没有单独的结束通知 | 缺口：原 Sunshine 的 Stream Paused、Application Stopped 通知消失后没有替代，是否补"连接已结束"提示需产品决定，未擅自新增 |
+| 会话监听断开 | 监听断开按无会话处理，提示条会关闭，见 `apps/desktop/internal/deskservice/session_watch.go` | 缺口：服务重启期间若串流仍在，提示条会暂时消失，未确认实际是否发生 |
+| Sunshine 启动失败或健康检查超时 | 错误经 desk-link 写日志并返回调用方 | 未确认桌面端是否有可见中文提示，确认方法是实机停掉 Sunshine 观察界面 |
+| 虚拟手柄驱动缺失 | 无 | 产品范围为键鼠远程桌面，不安装驱动；若后续需要手柄，另行设计提示 |
+
+上述缺口只记录，不静默删除任何安全相关提示：本任务只关闭 Sunshine 自带通知，未改动任何 DeskLink 提示。无托盘模式下的启动、配对、串流、停止需实机验收，由负责人统一安装验证，本任务未执行。
 
 ### 入参要求
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
@@ -284,7 +307,7 @@ Start(ctx)
 - `sunshine <conf> --creds <user> <pass>` 的参数顺序与 `bind_address`、`origin_web_ui_allowed` 的实际行为按上游文档与源码结构确定，同样需要真实二进制验证。
 
 ## 测试
-单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md` 与 `sunshine_service_control_test_cases.md`，服务模式写配置先于启动服务的回归见 `test_cases/core/regression/sunshine_service_config_order.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
+单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md` 与 `sunshine_service_control_test_cases.md`，服务模式写配置先于启动服务的回归见 `test_cases/core/regression/sunshine_service_config_order.md`，托盘关闭的回归见 `test_cases/core/regression/sunshine_system_tray_disabled.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
 
 ### desk-link 服务如何选择启动模式
 desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
