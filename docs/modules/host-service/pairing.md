@@ -101,7 +101,9 @@
 | 包装原错误 | `SubmitPin` 返回错误（如 Sunshine 拒绝 PIN） | 不重试，错误原样透传，失败的 `pairing_id` 不再被后续请求选中 |
 | `context.Canceled` / `context.DeadlineExceeded` | 调用方 ctx 在排队或轮询期间取消 | 立即返回，不占锁，不按配对超时处理 |
 
-轮询中 `ListPendingPairings` 的瞬时错误不立即返回，继续重试直到出现请求或超时。
+轮询中 `ListPendingPairings` 的错误（包括响应为空、非法 JSON、缺少 `pairings`、业务 `status` 为 false 的 `ErrUnexpectedResponse` 与 `ErrAPIRejected`）不立即返回，继续重试直到出现请求或超时；超时时包装最后一次真实的查询错误，配对超时取消正在进行的查询所产生的取消错误不会覆盖它。
+
+`GET /api/pin` 返回的待配对元素编号字段是 `id`，`sunshine.Client` 把它读为 `PendingPairing.PairingID`，`POST /api/pin` 仍以 `pairing_id` 提交。提交器只按基线之后新出现的编号提交，不会把 PIN 提交给基线里的旧请求，也不取消或清理其他客户端的配对。
 
 ## 配对时序
 ### 功能描述
@@ -163,4 +165,5 @@ daemon 定位到 Sunshine 时（环境变量 `DESKLINK_SUNSHINE_BIN` 为开发�
 ## 测试
 - 用例文档：`test_cases/host-service/unit/pairing_test_cases.md`
 - 测试代码：`apps/host-service/internal/pairing/pairing_test.go`，用假 Sunshine 客户端与毫秒级超时，不等待真实 30 秒。
+- 提交链测试：`apps/host-service/internal/pairing/pairing_client_test.go`，用真实响应格式的 HTTPS 测试服务端驱动真实 `sunshine.Client` 与 `Submitter`，回归说明见 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md`。
 - 执行命令：`cd apps/host-service && go test ./internal/pairing/... -race -v`

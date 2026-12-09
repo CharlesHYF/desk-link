@@ -1,6 +1,6 @@
 // DeskLink 自有 Sunshine 实例的公共常量与错误定义
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 // Package sunshine 管理 DeskLink 自己的 Sunshine 实例，包含独立配置、启停健康检查与接口客户端。
 package sunshine
@@ -47,6 +47,9 @@ var (
 
 	// ErrAPIRejected 表示 Sunshine 接口返回了失败状态。
 	ErrAPIRejected = errors.New("接口返回失败")
+
+	// ErrUnexpectedResponse 表示 Sunshine 接口响应不符合已知契约，如待配对列表为空响应或缺少 id。
+	ErrUnexpectedResponse = errors.New("接口响应不符合预期")
 
 	// ErrServiceControlFailed 表示启动或停止 Sunshine 系统服务失败。
 	ErrServiceControlFailed = errors.New("控制 Sunshine 服务失败")
