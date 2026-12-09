@@ -1,7 +1,7 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1109,6 +1109,8 @@ describe("引导页允许被控开关经权限引导", () => {
 });
 
 describe("LocalMachineCard", () => {
+	const FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+
 	/**
 	 * 挂载本机卡片
 	 */
@@ -1143,17 +1145,83 @@ describe("LocalMachineCard", () => {
 		wrapper.unmount();
 	});
 
-	it("显示局域网接口证书指纹供控制端核对，没有指纹时不显示", async () => {
-		deskData.localMachine.certificateFingerprint = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
+	it("有证书指纹时显示收起的连接详情入口，默认不展开", () => {
+		deskData.localMachine.certificateFingerprint = FINGERPRINT;
+
+		const wrapper = mountCard();
+		const details = wrapper.find<HTMLDetailsElement>('[data-testid="local-details"]');
+
+		expect(details.exists()).toBe(true);
+		expect(details.element.tagName).toBe("DETAILS");
+		expect(details.element.open).toBe(false);
+		expect(wrapper.find('[data-testid="local-details-toggle"]').text()).toBe("连接详情");
+
+		wrapper.unmount();
+	});
+
+	it("点击连接详情后显示四字符分组指纹，再次点击收起", async () => {
+		deskData.localMachine.certificateFingerprint = FINGERPRINT;
+
+		const wrapper = mountCard();
+		const details = wrapper.get<HTMLDetailsElement>('[data-testid="local-details"]');
+		const toggle = wrapper.find('[data-testid="local-details-toggle"]');
+
+		await toggle.trigger("click");
+
+		expect(details.element.open).toBe(true);
+		expect(wrapper.find('[data-testid="local-fingerprint"]').text()).toBe("3FA9 C27D 18E4 5B60 A1D2 F709 4C8E 5B3A 6D7F 10E2 948B C5A7 D316 0F2E 8B49 C0D1");
+
+		await toggle.trigger("click");
+
+		expect(details.element.open).toBe(false);
+
+		wrapper.unmount();
+	});
+
+	it("连接详情使用原生 summary 控件并保留键盘访问", () => {
+		deskData.localMachine.certificateFingerprint = FINGERPRINT;
+
+		const wrapper = mountCard();
+		const details = wrapper.get('[data-testid="local-details"]');
+		const toggle = wrapper.get('[data-testid="local-details-toggle"]');
+
+		expect(toggle.element.tagName).toBe("SUMMARY");
+		expect(details.element.firstElementChild).toBe(toggle.element);
+		expect(toggle.attributes("tabindex")).not.toBe("-1");
+		expect(toggle.attributes("disabled")).toBeUndefined();
+
+		wrapper.unmount();
+	});
+
+	it("没有证书指纹时不显示连接详情入口，也不显示空指纹", async () => {
+		deskData.localMachine.certificateFingerprint = FINGERPRINT;
 
 		const wrapper = mountCard();
 
-		expect(wrapper.find('[data-testid="local-fingerprint"]').text()).toBe("3FA9 C27D 18E4 5B60 A1D2 F709 4C8E 5B3A 6D7F 10E2 948B C5A7 D316 0F2E 8B49 C0D1");
+		expect(wrapper.find('[data-testid="local-details"]').exists()).toBe(true);
 
 		deskData.localMachine.certificateFingerprint = "";
 		await wrapper.vm.$nextTick();
 
+		expect(wrapper.find('[data-testid="local-details"]').exists()).toBe(false);
+		expect(wrapper.find('[data-testid="local-details-toggle"]').exists()).toBe(false);
 		expect(wrapper.find('[data-testid="local-fingerprint"]').exists()).toBe(false);
+
+		wrapper.unmount();
+	});
+
+	it("折叠连接详情不影响局域网 IP、Tailscale IP 与连接码的显示", () => {
+		deskData.localMachine.certificateFingerprint = FINGERPRINT;
+		deskData.localMachine.tailnetIp = "100.64.0.1";
+		prototypeState.isSignedIn = true;
+
+		const wrapper = mountCard();
+
+		expect(wrapper.text()).toContain(deskData.localMachine.lanIp);
+		expect(wrapper.text()).toContain(deskData.localMachine.tailnetIp);
+		expect(wrapper.find('[data-testid="connect-code"]').exists()).toBe(true);
+		expect(wrapper.text()).toContain("局域网");
+		expect(wrapper.text()).toContain("Tailscale");
 
 		wrapper.unmount();
 	});

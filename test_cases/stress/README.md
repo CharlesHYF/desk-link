@@ -65,3 +65,6 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 ## Sunshine 待配对响应解析
 
 压测：不适用。本次只修正 `packages/core/sunshine` 客户端解析 `GET /api/pin` 响应的字段名，并让提交器保留真实查询错误，没有新增或改动对外接口、写操作与批量导入导出；SubmitPairingPin 仍按设计串行，每次配对需要真实 Sunshine 与 Moonlight 握手，正确性由 `test_cases/core/regression/sunshine_pending_id_field.md` 与 `test_cases/host-service/regression/sunshine_pending_id_field_test_cases.md` 覆盖。
+
+## 首页证书指纹默认收起（桌面前端）
+仅调整本机卡片与连接码页的前端展示，不新增或改动接口、写操作与批量导入导出，压测：不适用。
