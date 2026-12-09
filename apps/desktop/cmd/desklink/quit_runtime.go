@@ -17,11 +17,10 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/update"
 )
 
-type nativeQuitGate struct {
-	coordinator          *presence.QuitCoordinator
-	application          *application.App
-	allowNative          atomic.Bool
-	hasPendingAppleEvent atomic.Bool
+type nativeQuitState struct {
+	coordinator *presence.QuitCoordinator
+	application *application.App
+	allowNative atomic.Bool
 }
 
 func (gate *nativeQuitGate) isNativeAllowed() bool {
