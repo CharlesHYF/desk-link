@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "role": "pr-reviewer",
+  "task": "owned-process-exit",
+  "base_sha": "2a7353cb5f291b689bc7d99d8b88fcd1f5033cec",
+  "verified_sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+  "tree": "c7c2c6239e17556cc1320619a47a57ad0623a445",
+  "delta_sha256": "5852726b073cc7eb704c0c55d665189ad3ec696bc80a70f485ff3ceece33ce85",
+  "verdict": "pass",
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "identity": "codex:/root/simple_fixes",
+      "model": "gpt-6.2-sol",
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9"
+    },
+    {
+      "identity": "codex:/root/windows_activation",
+      "model": "gpt-6.2-sol",
+      "agent_id": "codex:/root/windows_activation"
+    },
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verifier": {
+    "identity": "codex:/root/lifecycle_review",
+    "model": "gpt-6.2-astra",
+    "role": "independent non-author verifier",
+    "agent_id": "codex:/root/lifecycle_review:01a25991-a427-7052-8f97-62557081c2cd"
+  },
+  "ci": {
+    "command": [
+      "make",
+      "ci-local"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+    "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+    "after_sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+    "exit_code": 0,
+    "started_at": "2026-12-09T11:16:06.444944+00:00",
+    "finished_at": "2026-12-09T11:17:46.641291+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/ci-local.log",
+    "log_sha256": "9dea89399c8b51caa7990d6c0c84e73aa3c64bed111e4edae87004c92606c9ce",
+    "result_sha256": "fc2ec2e3efc213504d768476cd5d7d316220804fae4b9fe3b33e24928d1dc4d1"
+  },
+  "ci_command": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/ci-local-result.json -- make ci-local",
+  "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+  "commands": [
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/verify_probe/history.py",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/history.log",
+      "log_sha256": "1fbfffc42a849323a5c67230e59fd60b57f09b0821f7b08a9c450fa623e15e10"
+    },
+    {
+      "cmd": "git diff --check 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec 38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "claimed_exit": 2,
+      "exit_code": 2,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/diff-check.log",
+      "log_sha256": "54f532aeaa9c5f9cb7b9ae343766c2145b291991bbff7b06a3ed3f750c145eba"
+    },
+    {
+      "cmd": "git diff --check HEAD^ HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/increment-diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "cmd": "git diff --name-status 2a7353cb5f291b689bc7d99d8b88fcd1f5033cec HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/changed-files.log",
+      "log_sha256": "dc438bd8aece80faad402c41ddad1d860709315e6ceab6ab1a60796e6625c7b3"
+    },
+    {
+      "cmd": "make ci-local",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/_integration",
+      "sha": "38161c6a03b99c7166b4e529c27c420d7e2bbf9d",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/ci-local.log",
+      "log_sha256": "9dea89399c8b51caa7990d6c0c84e73aa3c64bed111e4edae87004c92606c9ce"
+    }
+  ],
+  "source_task_notes": [
+    {
+      "sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "base_sha": "d761502c95250f6bb5ea372d989c7205d04d0f11",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-b703/review.json",
+      "sha256": "15edc430fa22ce841350be9f0e8aa8118052f0f898d88aefdd73776c7f92b4df"
+    },
+    {
+      "sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+      "base_sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-sunshine-stop/review.json",
+      "sha256": "8de2dee232e957c4fc59d40396151c4bc37163a29344a428e1e1cda72ee496e0"
+    },
+    {
+      "sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+      "base_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-macos-deploy-readback/review.json",
+      "sha256": "020a072bfbbd9128a1df046b72549390b23f56f72e94962333826fcb2f5c9b54"
+    },
+    {
+      "sha": "7e886601874e06abbd535e77b52f50d27ec0d364",
+      "base_sha": "af3dfb11cefa1dd21518850cc454ffe1e9bbb16a",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-cross-platform-ci-7e/review.json",
+      "sha256": "d5f8d99f737a57d80ca1653373550665cb0d39054ea2d81609c717fc8167b80a"
+    }
+  ],
+  "history": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/history.log",
+  "verification_preflight": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/38161c6a/verification-preflight.json",
+  "scope": [
+    "主干基线到最终集成共 147 个路径，完整差异与 d761..7e88660 的补丁逐字相同。核对首父 8 个任务合并和 3 个主干同步，全部任务真实 notes 均通过身份、模型和运行结果检查。",
+    "复用 13f35ac 的生命周期全量源码与定向复放。7e88660 的 7 项文件变更重新核对，Darwin 退出回调函数体保持，Windows Sunshine 只改两处错误消息，Wails 绑定及归属核验保持。",
+    "本轮在 38161c6 实跑完整增强 CI，包含 856 项前端测试、Go 测试及静态检查、Protobuf 重新生成、本地及 Windows 构建、Windows 五模块 vet、五模块增量 lint 和桌面入口全量 lint。"
+  ],
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/proto/gen/ts/desklink/v1/runtime_pb.ts",
+      "line": 244,
+      "description": "固定生成器在 TypeScript 文件尾部输出空行。额外 diff --check exit 2；完整 CI 再生成结果一致。",
+      "evidence": "diff-check.log、ci-local.log"
+    }
+  ],
+  "limits": [
+    "用户反馈 Windows Sunshine 实机健康启动失败，仍待单独排查；本次代码与 CI 通过不代表 Windows 实机启动、首帧或输入通过。",
+    "用户自行进行两端最终安装与功能验收。没有执行产品 Dock 退出、TCC、输入、首帧、真实卸载及操作系统注销或重启。未根据此前 cd6 的现场现象推断 af3 首次向导体验。",
+    "macOS 低版本与产品发布签名未由本次代码验证覆盖。",
+    "Windows 五模块扩展扫描的 36 条既有 errcheck 与主干逐项匹配。本次增量范围零告警、完整桌面入口零告警；尚待本提交的远端 CI 运行。"
+  ],
+  "prior_evidence": [
+    {
+      "scope": "生命周期与旧会话压力在 b703 实跑，本次 PR 未重跑 k6。",
+      "sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-b703/pressure.log",
+      "log_sha256": "3d65e646d819d4845ee47b6514b07563054effeb9ced36ed17a7af310a592de7",
+      "results": "3605/2403 请求，p95 8.95/5.13 ms，请求失败与丢弃迭代 0。"
+    },
+    {
+      "scope": "真实隔离 LaunchAgent 的两次基线失败及两次修复成功由生产作者运行。",
+      "fixed_sha": "cd6b61d62a5d6bd6fd0580134cfaa896cd315adf",
+      "baseline_sha": "b703dae2eb13e4bf135dbd33cf06e4925dd9ee41",
+      "baseline_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/macos-sunshine-stop-probe/live-baseline.log",
+      "fixed_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/macos-sunshine-stop-probe/live-fixed.log"
+    },
+    {
+      "scope": "历史 PR 审查和生命周期实跑归属旧头；旧远端随后发现 U1000。",
+      "sha": "13f35ac84072b9ca009f3269dcb7863c6d4214a0",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-pr-owned/13f35ac8/review.json",
+      "sha256": "d87e77aaf7b94db6c24841af8f631708ebc0c1081f0ab5d37c9f0989a6bece59",
+      "remote_error": "2026-12-09T10:53:19.3747255Z ##[error]apps/desktop/cmd/desklink/quit_runtime.go:24:2: field hasPendingAppleEvent is unused (unused)",
+      "remote_log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/integration-owned/13f35ac8/remote/test-failure.log",
+      "remote_log_sha256": "43f2938e68524289bb456dfb98a864f6d3c95bed881ad3ea80c3dd5c12799144"
+    },
+    {
+      "scope": "最终任务独立红绿、真实候选 race 和主干告警分类。",
+      "sha": "7e886601874e06abbd535e77b52f50d27ec0d364",
+      "path": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-cross-platform-ci-7e/review.json",
+      "sha256": "d5f8d99f737a57d80ca1653373550665cb0d39054ea2d81609c717fc8167b80a"
+    }
+  ]
+}
