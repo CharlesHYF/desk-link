@@ -81,7 +81,7 @@ func (current *cleaner) stopSunshineProcesses(ctx context.Context) error {
 		}
 	}
 
-	return macdeploy.StopLegacySunshineProcesses(ctx, layout)
+	return current.options.stopLegacySunshineProcesses(ctx, layout)
 }
 
 // removeDataAndLogs 删除系统级数据目录与日志目录，日志目录删除后日志改写系统统一日志。
