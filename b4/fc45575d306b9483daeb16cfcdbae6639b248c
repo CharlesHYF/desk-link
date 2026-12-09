@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "scope": "fingerprint-details/T1",
+  "role": "task-verifier",
+  "base_sha": "902a0afe0556adab578c2b3c77e2a29654b0ad19",
+  "verified_sha": "b4fc45575d306b9483daeb16cfcdbae6639b248c",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-fingerprint/verify_probe/replay.sh base",
+      "claimed_exit": 1,
+      "exit_code": 1,
+      "replayed": true,
+      "log": "initial-base.log",
+      "replay_log": "replay-base.log",
+      "output_sha256": "dd6299cf6bde3b9b9bc69976b6abdae6617ad1a8f6789409a18a9b39851dc84d"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-fingerprint/verify_probe/replay.sh head",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-head.log",
+      "replay_log": "replay-head.log",
+      "output_sha256": "6d448b33f36206442f603e830c06a026a22fc6f99cdf4ec7a9163f514544ae96"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-fingerprint/verify_probe/replay.sh browser",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-browser.log",
+      "replay_log": "replay-browser.log",
+      "output_sha256": "e158aad311f23aa56e49067ef02c0c3c6b2e01bb0a2a7534879f74bc733a25bc"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-fingerprint/verify_probe/replay.sh tls",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-tls.log",
+      "replay_log": "replay-tls.log",
+      "output_sha256": "8ee6dd743afe01d037977988969cd33461e6e9e19faba44c2d4b3986d115e0b1"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/fingerprint-details/T1 && make verify",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "verify.log",
+      "output_sha256": "169ab5f4be2616ef912378901475aea34a73c9b26a050523f6a1304c1a68a35a"
+    },
+    {
+      "cmd": "cd /Library/CodeProject/desk-link/.charles-coding/wt/fingerprint-details/T1 && make ci-local",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "ci-local.log",
+      "output_sha256": "f50dc46eb696b787e444ab94f08af815dbf7a20619b9cf2422922b2354ac7576"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "ci-local.log",
+    "output_sha256": "f50dc46eb696b787e444ab94f08af815dbf7a20619b9cf2422922b2354ac7576"
+  },
+  "verify": {
+    "cmd": "make verify",
+    "exit_code": 0,
+    "log": "verify.log"
+  },
+  "limits": [
+    "Chrome 158 的模拟数据首页键鼠验证；macOS/Windows 原生桌面窗口未验收。"
+  ],
+  "created_at": "2026-12-09T06:21:37.596121+00:00"
+}
