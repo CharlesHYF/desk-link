@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "P1",
+ "verified_sha": "5d87ec0e5ff0435eedde19ffc02df38731f8e2a8",
+ "base_sha": "d370b17c25697e1d9284b2fe5248d1f61754b743",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:37d6f97a-01cd-4788-8b08-b39e78b30cd2",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:login-skip-state:P1:5d87ec0e5ff0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "e65d00f924dc3b7f092b073a048ac40d832ac0ccb32aa327f926a37dc48abd73",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2780259781/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "git diff d370b17c25697e1d9284b2fe5248d1f61754b743..5d87ec0e5ff0435eedde19ffc02df38731f8e2a8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ddd74a1c6ba18af75003850a54cce147d9586f031d556ca6d43756d8252f258b",
+   "output_tail": " ## 复现测试先失败的记录\n - 修复前命令：`npx vitest run tests/views/onboardingLoginSkip.test.ts`，9 项中 6 项失败。\n@@ -27,4 +28,4 @@\n - LS-03 失败：`Cannot call trigger on an empty DOMWrapper`，重新进入后没有登录按钮。\n - LS-06 失败：`expected '服务未响应' to be ''`。\n - LS-07 失败：`expected '连接超时' to be ''`。\n-- LS-02、LS-08、LS-09 在修复前已通过，作为防回退用例保留。\n+- LS-02、LS-08、LS-09、LS-10 在修复前已通过，作为防回退用例保留。LS-09 与 LS-10 来自 PR 审查意见，只补强断言与边界覆盖，不改实现。"
+  },
+  {
+   "cmd": "make ci-local > /tmp/ci-local-5d87ec0e.log 2>&1; echo \"exit=$?\" >> /tmp/ci-local-5d87ec0e.log",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "python3 verify_probe/test_probe_verify.py",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a5e888417c488ef032d36fa14bd91e8e153a39aeca803d73e0ad2b9c789fbfeb",
+   "output_tail": "    × 暂不登录后后台推送新的登录错误 > 暂不登录后收到带错误信息的节点状态事件，错误按后台新事件保留且不再等待 32ms\n    Tests  1 failed | 9 passed (10)\n    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n[OK] 本机状态不同步账号 (LS-09) vitest exit=1\n    × 暂不登录后旧浏览器延迟登录成功 > 暂不登录后收到 running 事件，状态同步为已登录并保持不再等待 31ms\n    × 暂不登录后旧浏览器延迟登录成功 > 延迟登录成功后重新进入引导，登录步骤显示已登录账号 103ms\n    Tests  2 failed | 8 passed (10)\n    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/login_skip_pending_test_cases.md",
+   "line": 25,
+   "description": "The record of the pre-fix run still says '9 项中 6 项失败' (6 of 9 failed), but the test file now has 10 cases. The text is a snapshot of the earlier T1 fix, so it is not wrong. It just doesn't say that the count dates from before LS-10 was added. The note that LS-09 and LS-10 already passed before the fix also has no attached run output.",
+   "evidence": "git diff d370b17..5d87ec0 changes only line 31 of this file and adds the LS-10 row. Line 25 is unchanged. vitest now reports 'Tests 10' for onboardingLoginSkip.test.ts."
+  }
+ ],
+ "created_at": "2026-12-09T05:09:16Z"
+}
