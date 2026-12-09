@@ -1,6 +1,6 @@
 // 控制端按 IP 与临时连接码或固定密码直连被控端，不依赖 tailnet 登录
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package connection
 
@@ -104,6 +104,13 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 	client := service.newSessionClient(peer, expectedFingerprint)
 	sessionResponse, err := service.requestCodeSession(ctx, client, clientID, clientName, method, message)
 
+	// 首次连接没有保存过指纹时信任对方出示的证书，用该指纹重新握手后才发出凭据
+	if trustedFingerprint := getFirstUseFingerprint(err, expectedFingerprint); trustedFingerprint != "" {
+		expectedFingerprint = trustedFingerprint
+		client = service.newSessionClient(peer, expectedFingerprint)
+		sessionResponse, err = service.requestCodeSession(ctx, client, clientID, clientName, method, message)
+	}
+
 	if err != nil {
 		var certificateError *DirectCertificateError
 
@@ -153,6 +160,17 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 		CertificateFingerprint: sessionResponse.GetCertificateFingerprint(),
 		CanEndBySessionId:      true,
 	}), nil
+}
+
+// getFirstUseFingerprint 在没有期望指纹且握手因证书未核对失败时返回对方出示的指纹，其余情况返回空字符串。
+func getFirstUseFingerprint(err error, expectedFingerprint string) string {
+	var certificateError *DirectCertificateError
+
+	if expectedFingerprint != "" || !errors.As(err, &certificateError) || !errors.Is(certificateError, ErrDirectCertificateUnverified) {
+		return ""
+	}
+
+	return certificateError.Fingerprint
 }
 
 // savePeerFingerprint 保存已通过校验的对端证书指纹，下次直连同一 IP 时自动沿用，指纹为空或没有变化时跳过。
