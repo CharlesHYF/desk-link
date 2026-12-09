@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "T1",
+ "verified_sha": "082ad0dc92b011a3b53ae4ee5dcc5a773e658215",
+ "base_sha": "6d6aff601a746206d01521a7f32922554854ddd8",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "task-verifier:6e867ea5-c69e-4f21-95dd-edc8a66adfbc",
+  "model": "opus"
+ },
+ "author": {
+  "agent_id": "coder:clipboard-stop:T1:082ad0dc92b0",
+  "model": "sonnet"
+ },
+ "ci": {
+  "cmd": "make ci-local",
+  "exit_code": 0,
+  "output_sha256": "7783382a3036be5a848870297aa03f56c22f3504419ea1ee30fc54acee7fe984",
+  "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3033450689/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+ },
+ "commands": [
+  {
+   "cmd": "make ci-local",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "06b795728ed29b741aa88d068e8dc9add233e1aa1bc0fe7be512ae3c393a1970",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-655633177/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "git diff --stat 6d6aff601a746206d01521a7f32922554854ddd8..082ad0dc92b011a3b53ae4ee5dcc5a773e658215",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2fba1b3dd66ca129cd3d1a4a2fa54e2cd803ee6db55935c932edf7fd3856f350",
+   "output_tail": " apps/desktop/internal/clipboard/agent.go           |  62 ++-\n apps/desktop/internal/clipboard/agent_stop_test.go | 600 +++++++++++++++++++++\n .../deskservice/clipboard_shutdown_test.go         |  46 ++\n docs/modules/desktop/clipboard.md                  |  33 +-\n docs/modules/desktop/desk-service.md               |   2 +-\n .../regression/clipboard_stop_stream_test_cases.md |  44 ++\n test_cases/desktop/unit/clipboard_test_cases.md    |   1 +\n 7 files changed, 779 insertions(+), 9 deletions(-)"
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=10 -run 'OnRealStream|ClosesStreamEndsOnce|NoCancelWatcher|KeepsNewerStream' ./internal/clipboard/",
+   "claimed_exit": 0,
+   "replayed": false
+  },
+  {
+   "cmd": "cd apps/desktop && go test -race -count=10 -run TestServiceShutdownReturnsWhileClipboardReceiveIsIdle ./internal/deskservice/",
+   "claimed_exit": 0,
+   "replayed": false
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent_stop_test.go",
+   "line": 56,
+   "description": "测试包装类型 stalledStream 被 OpenStream 用来包装所有模式下的每条流，作用是记录 Send 是否已进入、是否已返回，并不只用于发送卡住的场景。类型名说的是发送卡住，和实际职责不符，容易误导读者。",
+   "evidence": "newStopFixture（agent_stop_test.go:186-187）在 modeIdle、modeSilent、modeBreakFirst 下同样用 &stalledStream{...} 包装每条流"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/clipboard/agent_stop_test.go",
+   "line": 200,
+   "description": "fixture.run 返回了 ctx，但所有调用方都没有用这个返回值。注释“返回可取消的 ctx 对应的取消函数已保存到 fixture”写成了一句不通的话，没说清返回什么、保存了什么。",
+   "evidence": "TestRunStops* 里都写成 fix.run(t)，丢弃了返回值"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/clipboard.md",
+   "line": 136,
+   "description": "“取消停止”的 ASCII 图里，“serveStream 退出”直接画箭头连到 ServiceShutdown（tasks.Wait 返回），跳过了“Run 等待连接任务（group.Wait）返回”这一步，和实际调用链 serveStream -> runConnection -> Run 的 group.Wait -> tasks.Wait 不完全一致。这不影响正确性。",
+   "evidence": "对照 agent.go:213-224 的 Run 与 deskservice/watch.go:62 的 tasks.Wait 核实"
+  }
+ ],
+ "created_at": "2026-12-09T03:59:40Z"
+}
