@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService、ConnectionService 与 LocalTransferService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -578,6 +578,7 @@ func startRemoteAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wa
 		Credentials:      codes,
 		Pairing:          stream.buildPairingSubmitter(),
 		Certificate:      stream.buildCertificateSource(),
+		SunshinePorts:    stream,
 		CanAcceptSession: stream.canAcceptSunshineSession,
 		Clipboard:        transfer.hub,
 		Logger:           logger,

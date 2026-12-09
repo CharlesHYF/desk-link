@@ -72,8 +72,8 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | session_id | string | 被控端返回的会话 ID |
-| moonlight_address | string | 形如 `127.0.0.1:<回环基准端口>`，Moonlight 连接这个地址 |
-| loopback_base_port | uint32 | 本机回环基准端口 |
+| moonlight_address | string | 形如 `[::1]:<对端 Sunshine 实际基准端口>`，Moonlight 连接这个地址（2026-12-10 起，见 docs/decisions.md 第 58 条） |
+| loopback_base_port | uint32 | 本机回环监听的基准端口，等于对端 Sunshine 实际基准端口 |
 | is_loopback_reused | bool | 复用了该设备已有的回环转发 |
 | is_paired | bool | 本机与该设备已经配对过 |
 | pairing_pin | string | 仅 `is_paired` 为 false 时有值，4 位数字，由桌面应用经 `moonlight pair --pin` 传给 Moonlight，用户不需要输入 |

@@ -121,6 +121,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | session_token | string | 会话令牌，会话内调用放在请求头 `x-desklink-session-token` |
 | sunshine_base_port | uint32 | Sunshine 标准基准端口 47989，控制端据此推导 tailnet 地址上的标准端口组 |
 | certificate_fingerprint | string | Sunshine 证书 DER 的 SHA-256，小写十六进制且没有分隔符；没有配置 Sunshine、Sunshine 没有运行或读取证书失败时为空，不影响会话申请 |
+| sunshine_actual_base_port | uint32 | 被控端 Sunshine 实际基准端口，Moonlight 收到的 HTTPS、RTSP 与 UDP 端口都由它推导，控制端在 `::1` 上监听同号端口；Sunshine 没有运行时为 0（2026-12-10 新增，见 docs/decisions.md 第 58 条） |
 
 切换显示器会让被控端停止再启动 Sunshine，目标显示器与当前串流显示器相同时直接成功、不重启。控制端对 `RequestSession` 与 `SwitchDisplay` 的单次调用上限是 80 秒（`connection.defaultDisplaySwitchTimeout`），覆盖 Sunshine 停止 10 秒、启动 30 秒、启动失败后回滚再启动 30 秒的最坏耗时并留 10 秒余量；上限过短会让控制端先超时，而被控端随后仍完成切换，两端显示器状态不一致。
 

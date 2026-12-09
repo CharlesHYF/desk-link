@@ -1,12 +1,13 @@
 // 连接服务的连接、配对、结束与忘记配对行为测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package connection
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -28,7 +29,7 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
 
-const pairedState = `{"devices":{"nodeABC":{"loopback_base":49989,"is_paired":true}}}`
+const pairedState = `{"devices":{"nodeABC":{"is_paired":true}}}`
 
 var fourDigitPattern = regexp.MustCompile(`^[0-9]{4}$`)
 
@@ -116,8 +117,8 @@ func TestConnectDeviceReturnsLoopbackAddressAndPin(t *testing.T) {
 	response := testHarness.mustConnect(t)
 
 	require.Equal(t, "session-1", response.GetSessionId())
-	require.Equal(t, "127.0.0.1:"+strconv.Itoa(testLoopback), response.GetMoonlightAddress())
-	require.Equal(t, uint32(testLoopback), response.GetLoopbackBasePort())
+	require.Equal(t, "[::1]:"+strconv.Itoa(testRemoteActualBase), response.GetMoonlightAddress())
+	require.Equal(t, uint32(testRemoteActualBase), response.GetLoopbackBasePort())
 	require.False(t, response.GetIsLoopbackReused())
 	require.False(t, response.GetIsPaired())
 	require.Regexp(t, fourDigitPattern, response.GetPairingPin())
@@ -131,7 +132,7 @@ func TestConnectDeviceReturnsLoopbackAddressAndPin(t *testing.T) {
 	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, message.GetAuthMethod())
 	require.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_BALANCED, message.GetQualityPreset())
 	require.Equal(t, testPeerAddress, testHarness.loopback.getOpenedArgs()[0])
-	require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":49989,"is_paired":false}}}`, testHarness.readState(t))
+	require.False(t, testHarness.service.store.getRecord(testDeviceID).IsPaired)
 }
 
 func TestConnectDeviceReportsPeerOffline(t *testing.T) {
@@ -303,22 +304,45 @@ func TestConnectDeviceDoesNotReturnPinWhenPaired(t *testing.T) {
 
 	require.True(t, response.GetIsPaired())
 	require.Empty(t, response.GetPairingPin())
-	require.True(t, response.GetIsLoopbackReused())
-	require.Equal(t, []int{testLoopback}, testHarness.loopback.getOpenedBases())
+	require.Equal(t, []int{testRemoteActualBase}, testHarness.loopback.getOpenedBases())
 }
 
-func TestConnectDeviceKeepsPairedWhenLoopbackPortChanges(t *testing.T) {
+func TestConnectDeviceKeepsPairedWhenPeerActualPortChanges(t *testing.T) {
 	testHarness := newHarness(t)
 	testHarness.writeState(t, pairedState)
-	testHarness.loopback.nextBase = 50089
+	testHarness.remote.actualBase = 42089
 
 	response := testHarness.mustConnect(t)
 
 	require.True(t, response.GetIsPaired())
 	require.Empty(t, response.GetPairingPin())
-	require.Equal(t, "127.0.0.1:50089", response.GetMoonlightAddress())
-	require.False(t, response.GetIsLoopbackReused())
-	require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":50089,"is_paired":true}}}`, testHarness.readState(t))
+	require.Equal(t, "[::1]:42089", response.GetMoonlightAddress())
+	require.Equal(t, []int{42089}, testHarness.loopback.getOpenedBases())
+	require.JSONEq(t, `{"devices":{"nodeABC":{"is_paired":true}}}`, testHarness.readState(t))
+}
+
+func TestConnectDeviceFailsWhenPeerReturnsNoActualPort(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.remote.isActualBaseMissing = true
+
+	_, err := testHarness.connectDevice(testDeviceID)
+
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.ErrorContains(t, err, "串流服务没有运行")
+	require.Empty(t, testHarness.loopback.getOpenedBases())
+	require.Equal(t, []string{"session-1"}, testHarness.remote.getEndSessionIDs())
+	require.Nil(t, testHarness.service.getConnection(testDeviceID))
+}
+
+func TestConnectDeviceFailsWhenLoopbackPortsInUse(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.loopback.openError = fmt.Errorf("开启回环转发失败 41989: %w", ports.ErrLoopbackPortsInUse)
+
+	_, err := testHarness.connectDevice(testDeviceID)
+
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.ErrorContains(t, err, "相同端口")
+	require.Equal(t, []string{"session-1"}, testHarness.remote.getEndSessionIDs())
 }
 
 func TestConnectDeviceReplacesExistingConnectionAfterCleaningOldOne(t *testing.T) {
@@ -348,7 +372,7 @@ func TestConnectDeviceReplacesExistingConnectionAfterCleaningOldOne(t *testing.T
 	require.GreaterOrEqual(t, endIndex, 0)
 	require.Greater(t, closeIndex, endIndex)
 	require.Greater(t, secondRequestIndex, closeIndex)
-	require.Equal(t, []int{0, testLoopback}, testHarness.loopback.getOpenedBases())
+	require.Equal(t, []int{testRemoteActualBase, testRemoteActualBase}, testHarness.loopback.getOpenedBases())
 	require.Equal(t, "session-2", testHarness.service.getConnection(testDeviceID).sessionID)
 }
 
@@ -473,7 +497,7 @@ func TestPairDeviceReportsPairingTimeout(t *testing.T) {
 			err := testHarness.pairDevice(testDeviceID)
 
 			requireFailure(t, err, connect.CodeDeadlineExceeded, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PAIRING_TIMEOUT)
-			require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":49989,"is_paired":false}}}`, testHarness.readState(t))
+			require.False(t, testHarness.service.store.getRecord(testDeviceID).IsPaired)
 			require.NotEmpty(t, testHarness.service.getPin(testHarness.service.getConnection(testDeviceID)))
 		})
 	}
@@ -560,12 +584,12 @@ func TestEndConnectionClosesLoopbackWhenRemoteEndFails(t *testing.T) {
 	require.Nil(t, testHarness.service.getConnection(testDeviceID))
 }
 
-func TestForgetPairingClearsPairedFlagAndKeepsLoopbackBase(t *testing.T) {
+func TestForgetPairingClearsPairedFlag(t *testing.T) {
 	testHarness := newHarness(t)
 	testHarness.writeState(t, pairedState)
 
 	require.NoError(t, testHarness.forgetPairing(testDeviceID))
-	require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":49989,"is_paired":false}}}`, testHarness.readState(t))
+	require.JSONEq(t, `{"devices":{"nodeABC":{"is_paired":false}}}`, testHarness.readState(t))
 
 	response := testHarness.mustConnect(t)
 
