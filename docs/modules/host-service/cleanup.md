@@ -21,14 +21,14 @@
 
 ## 执行步骤
 ### 功能描述
-`cleanup.Run` 严格按下表顺序执行，任何一步失败都继续后续步骤。
+`cleanup.Run` 按下表顺序执行。Sunshine 停止失败时立即返回并保留部署数据以便重试。
 
 | 步骤 | 动作 | 成功判定 |
 | --- | --- | --- |
 | 1 结束界面与 Moonlight | `pkill -f 'DeskLink\.app/Contents/'`，只按应用包路径匹配，不碰用户自己的 Moonlight | 退出码 0 或 1（无匹配进程） |
-| 2 移除 Sunshine 服务 | `launchctl bootout system/com.desklink.sunshine`，再删除其 plist | 服务未加载（退出码 3、5、113，或 stderr 含 Could not find、No such process，由 `macdeploy.IsServiceNotLoaded` 判定）视为成功 |
+| 2 移除 Sunshine 服务 | 有运行用户记录时停止已登记 GUI 实例及其匹配子进程。旧部署停止 system 域实例及其匹配遗留进程 | 独立查询确认系统作业卸载并核验归属进程退出后删除 plist |
 | 3 删除数据与日志 | 删除 `/Library/Application Support/DeskLink` 与 `/Library/Logs/DeskLink` | 路径不存在视为成功 |
-| 4 移除防窥辅助程序 | `launchctl bootout system/com.desklink.privacy`，删除 `/Library/LaunchDaemons/com.desklink.privacy.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.privacy` | 服务未加载（规则同步骤 2，退出码 3、5、113 等）与路径不存在均视为成功 |
+| 4 移除防窥辅助程序 | `launchctl bootout system/com.desklink.privacy`，删除 `/Library/LaunchDaemons/com.desklink.privacy.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.privacy` | 命令报告服务未加载（退出码 3、5、113 等）与路径不存在均视为成功 |
 | 5 清除 pf 规则 | 仅当 `/etc/pf.anchors/com.desklink` 存在时执行 `pfctl -a com.desklink -F all` 并删除该文件 | pfctl 失败仍删除文件，失败计入报告 |
 | 6 删除用户数据 | 枚举 UsersRoot 下含 `Library` 目录的用户，删除 `Layout.UserDataPaths(home)` 的四个路径与桌面应用登录项 `Library/LaunchAgents/com.desklink.desktop.plist` | 路径不存在视为成功 |
 | 7 清除授权记录 | `tccutil reset ScreenCapture com.desklink.app` 与 `tccutil reset Accessibility com.desklink.app` | 失败只记日志，不计入失败步骤 |
@@ -38,9 +38,9 @@
 
 - 每次删除前调用 `macdeploy.ValidateOwnedPath`，不通过则跳过并记为失败；删除符号链接时只删链接本身，不进入指向的目录。
 - 步骤 1 至 6 有任一失败时跳过步骤 8，保留服务，下次开机 appwatch 会再次走判定与清理。
-- 残留模式（`IsResidueMode = true`，重新安装时清理旧残留）跳过步骤 1 与步骤 8，其余照常。
+- 残留模式（`IsResidueMode = true`，重新安装时清理旧残留）跳过步骤 1、7 与 8。
 - 失败项先用 Logger 记录；步骤 3 删除日志目录之后改为执行 `logger -t desk-link <消息>` 写入系统统一日志，该命令失败时回退到 Logger。
-- 保留不碰：`/Applications/Sunshine.app`、`~/Library/Application Support/Tailscale`、用户自己的 Moonlight 与其配置。
+- 保留不碰：`/Applications/Sunshine.app`、`~/Library/Application Support/Tailscale`、用户自己的 Moonlight 与其配置，以及 Sunshine 的系统授权记录。
 
 `Run` 的执行顺序与失败分支：
 
@@ -51,17 +51,18 @@ Run
  |
  +-- 步骤 2 Sunshine 服务 --> 步骤 3 数据与日志 --> 步骤 4 防窥辅助程序
  |        --> 步骤 5 pf 规则 --> 步骤 6 用户数据
+ |    Sunshine 停止失败时返回并保留数据
  |
  +-- 记录步骤 1 至 6 是否有失败
  |
- +-- 步骤 7 授权记录 tccutil（失败只记日志，不计入失败）
+ +-- 非残留模式 --> 步骤 7 授权记录 tccutil（失败只记日志）
  |
  +-- 残留模式 -----------> 跳过步骤 8，只记日志
  +-- 步骤 1 至 6 有失败 --> 跳过步骤 8，保留服务，下次开机重试
  +-- 其余 ---------------> 步骤 8 移除自身（最后执行 bootout，进程随之结束）
 ```
 
-图注：每个步骤失败都不中断后续步骤，失败项汇总进 `Report.FailedSteps`。
+图注：失败项汇总进 `Report.FailedSteps`。
 
 ### 接口信息
 | 项 | 值 |
@@ -79,7 +80,7 @@ Run
 | IsResidueMode | bool | 否 | 默认 false | true 表示清理旧残留 |
 
 ### 返回
-`Report{FailedSteps []StepFailure}`，每个失败含步骤名与错误；FailedSteps 为空表示步骤 1 至 6 与 8 全部成功。
+`FailedSteps` 记录失败步骤与错误。`SunshineError` 记录步骤 2 无法完成的原因，重新安装遇到该错误时保留原部署并停止替换。
 
 ### 异常与错误码
 | 场景 | 处理方式 |

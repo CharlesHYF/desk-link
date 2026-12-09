@@ -1,6 +1,6 @@
 // 诊断压缩包的条目写入与日志文件末尾截取
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package diagnostics
 
@@ -82,10 +82,14 @@ func readFileTail(path string, maxBytes int64) ([]byte, error) {
 		return nil, fmt.Errorf("读取文件信息失败: %w", err)
 	}
 
+	return readLogTail(file, info.Size(), maxBytes)
+}
+
+func readLogTail(file *os.File, size int64, maxBytes int64) ([]byte, error) {
 	offset := int64(0)
 
-	if info.Size() > maxBytes {
-		offset = info.Size() - maxBytes
+	if size > maxBytes {
+		offset = size - maxBytes
 	}
 
 	if _, err := file.Seek(offset, io.SeekStart); err != nil {

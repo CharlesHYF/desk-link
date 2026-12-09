@@ -1,48 +1,209 @@
-// 检测屏幕录制与辅助功能权限，并打开系统设置对应权限页
+// 读取实际 Sunshine 进程的权限并转交原生申请操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 package setup
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/localproxy"
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
+	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
-// PermissionProbe 检测本应用的系统权限，返回 granted、missing 或 not-required。
-type PermissionProbe interface {
-	CheckScreenRecording() string
-	CheckAccessibility() string
+const (
+	permissionQueryTimeout  = 4 * time.Second
+	permissionActionTimeout = 45 * time.Second
+)
+
+type PermissionsClient interface {
+	GetSunshinePermissionStatus(context.Context, *connect.Request[desklinkv1.GetSunshinePermissionStatusRequest]) (*connect.Response[desklinkv1.GetSunshinePermissionStatusResponse], error)
+	UpdateSunshinePermissionCheck(context.Context, *connect.Request[desklinkv1.UpdateSunshinePermissionCheckRequest]) (*connect.Response[desklinkv1.UpdateSunshinePermissionCheckResponse], error)
+	RequestSunshinePermission(context.Context, *connect.Request[desklinkv1.RequestSunshinePermissionRequest]) (*connect.Response[desklinkv1.RequestSunshinePermissionResponse], error)
 }
 
-// permissionSettingsURLs 是各权限类型对应的系统设置深链。
-var permissionSettingsURLs = map[string]string{
-	PermissionKindScreenRecording: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
-	PermissionKindAccessibility:   "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-}
-
-// queryPermissionStatus 检测两项权限并结合状态文件判定是否需要重新授权。
-func (service *Service) queryPermissionStatus(_ context.Context) (PermissionStatusResponse, error) {
-	screenRecording := service.PermissionProbe.CheckScreenRecording()
-	accessibility := service.PermissionProbe.CheckAccessibility()
-
-	isReauthRequired, err := service.judgeReauth(screenRecording, accessibility)
+func newSunshinePermissionsClient() (PermissionsClient, error) {
+	path, err := localproxy.ResolveDiscoveryPath()
 	if err != nil {
-		return PermissionStatusResponse{}, err
+		return nil, err
 	}
 
-	return PermissionStatusResponse{
-		ScreenRecording:   screenRecording,
-		Accessibility:     accessibility,
-		IsReauthRequired:  isReauthRequired,
-		SettingsEntryName: SettingsEntryName,
-	}, nil
+	discovery, err := localapi.ReadDiscovery(path)
+	if err != nil {
+		return nil, errors.New("未连接到 DeskLink 后台服务")
+	}
+
+	return localapi.NewClient(nil, discovery), nil
 }
 
-// openSettings 用 open 命令打开权限页，权限类型无效时返回错误。
+func (service *Service) queryPermissionStatus(ctx context.Context) (PermissionStatusResponse, error) {
+	if service.GOOS != "darwin" {
+		return PermissionStatusResponse{
+			ScreenRecording: PermissionItemResponse{Status: PermissionNotRequired},
+			Input:           PermissionItemResponse{Status: PermissionNotRequired},
+			CheckStatus:     "not-required",
+			IsHostReady:     true,
+		}, nil
+	}
+
+	state := service.getSunshinePermissions(ctx)
+	response := buildPermissionResponse(state)
+	isReauthRequired, err := service.judgeReauth(state.GetSignatureIdentity(), response)
+	if err != nil {
+		return response, err
+	}
+
+	response.IsReauthRequired = isReauthRequired
+
+	return response, nil
+}
+
+func (service *Service) getSunshinePermissions(ctx context.Context) *desklinkv1.GetSunshinePermissionStatusResponse {
+	client, err := service.getPermissionClient()
+	if err != nil {
+		return nil
+	}
+
+	queryCtx, cancel := context.WithTimeout(ctx, permissionQueryTimeout)
+	defer cancel()
+
+	response, err := client.GetSunshinePermissionStatus(queryCtx, connect.NewRequest(&desklinkv1.GetSunshinePermissionStatusRequest{}))
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		return &desklinkv1.GetSunshinePermissionStatusResponse{
+			CheckStatus: desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_UNSUPPORTED_API,
+		}
+	}
+
+	if err != nil || response == nil {
+		return nil
+	}
+
+	return response.Msg
+}
+
+func (service *Service) getPermissionClient() (PermissionsClient, error) {
+	if service.NewPermissionsClient == nil {
+		return nil, errors.New("无法检查 Sunshine 权限")
+	}
+
+	return service.NewPermissionsClient()
+}
+
+func buildPermissionResponse(response *desklinkv1.GetSunshinePermissionStatusResponse) PermissionStatusResponse {
+	screen := buildPermissionItem(response.GetScreenRecording())
+	input := buildPermissionItem(response.GetInput())
+
+	return PermissionStatusResponse{
+		ScreenRecording:   screen,
+		Input:             input,
+		CheckStatus:       getPermissionCheckStatus(response.GetCheckStatus()),
+		IsHostReady:       response.GetIsHostReady() && permissionIsSatisfied(screen) && permissionIsSatisfied(input),
+		IsRestartRequired: response.GetIsRestartRequired(),
+	}
+}
+
+func buildPermissionItem(item *desklinkv1.SunshinePermissionStatus) PermissionItemResponse {
+	response := PermissionItemResponse{
+		Status:            PermissionUnknown,
+		SettingsEntryName: SettingsEntryName,
+	}
+
+	if item == nil {
+		return response
+	}
+
+	response.IsRequired = item.GetIsRequired()
+	response.IsVerifiable = item.GetIsVerifiable()
+	response.IsRequestable = item.GetIsRequestable()
+
+	switch {
+	case !response.IsRequired:
+		response.Status = PermissionNotRequired
+	case !response.IsVerifiable:
+	case item.GetStatus() == "granted":
+		response.Status = PermissionGranted
+	case item.GetStatus() == "denied":
+		response.Status = PermissionMissing
+	case item.GetStatus() == "not_determined":
+		response.Status = PermissionNotDetermined
+	}
+
+	return response
+}
+
+func getPermissionCheckStatus(status desklinkv1.SunshinePermissionCheckStatus) string {
+	switch status {
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_NOT_INSTALLED:
+		return "not-installed"
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_NO_GUI_SESSION:
+		return "no-gui-session"
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_IDLE:
+		return "idle"
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_CHECKING:
+		return "checking"
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_EXPIRED:
+		return "expired"
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_UNSUPPORTED_API:
+		return "unsupported-api"
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_READY:
+		return "ready"
+	default:
+		return "unavailable"
+	}
+}
+
+func permissionIsSatisfied(item PermissionItemResponse) bool {
+	return item.Status == PermissionGranted || item.Status == PermissionNotRequired
+}
+
+func (service *Service) updatePermissionCheck(ctx context.Context, request UpdatePermissionCheckRequest) error {
+	var action desklinkv1.SunshinePermissionCheckAction
+
+	switch request.Action {
+	case "start":
+		action = desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_START
+	case "cancel":
+		action = desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_CANCEL
+	case "restart":
+		action = desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_RESTART
+	default:
+		return errors.New("权限检查操作无效")
+	}
+
+	if service.GOOS != "darwin" {
+		return ErrPermissionSettingsUnsupported
+	}
+
+	client, err := service.getPermissionClient()
+	if err != nil {
+		return err
+	}
+
+	actionCtx, cancel := context.WithTimeout(ctx, permissionActionTimeout)
+	defer cancel()
+
+	_, err = client.UpdateSunshinePermissionCheck(actionCtx, connect.NewRequest(&desklinkv1.UpdateSunshinePermissionCheckRequest{
+		Action: action,
+	}))
+
+	return err
+}
+
 func (service *Service) openSettings(ctx context.Context, request OpenPermissionSettingsRequest) error {
-	settingsURL, isValid := permissionSettingsURLs[request.Kind]
-	if !isValid {
+	var kind desklinkv1.SunshinePermissionKind
+
+	switch request.Kind {
+	case PermissionKindScreenRecording:
+		kind = desklinkv1.SunshinePermissionKind_SUNSHINE_PERMISSION_KIND_SCREEN_RECORDING
+	case PermissionKindInput:
+		kind = desklinkv1.SunshinePermissionKind_SUNSHINE_PERMISSION_KIND_INPUT
+	default:
 		return fmt.Errorf("权限类型 %q: %w", request.Kind, ErrPermissionKindInvalid)
 	}
 
@@ -50,15 +211,24 @@ func (service *Service) openSettings(ctx context.Context, request OpenPermission
 		return ErrPermissionSettingsUnsupported
 	}
 
-	_, err := service.Runner.Run(ctx, "open", settingsURL)
+	client, err := service.getPermissionClient()
 	if err != nil {
-		return fmt.Errorf("打开系统设置 %s 失败: %w", request.Kind, err)
+		return err
+	}
+
+	actionCtx, cancel := context.WithTimeout(ctx, permissionActionTimeout)
+	defer cancel()
+
+	response, err := client.RequestSunshinePermission(actionCtx, connect.NewRequest(&desklinkv1.RequestSunshinePermissionRequest{
+		Kind: kind,
+	}))
+	if err != nil {
+		return err
+	}
+
+	if response == nil || !response.Msg.GetIsRequested() {
+		return errors.New("未收到 Sunshine 权限操作确认")
 	}
 
 	return nil
-}
-
-// checkAllPermissionsSatisfied 判断两项权限是否都已满足，不需要的权限视为满足。
-func checkAllPermissionsSatisfied(screenRecording string, accessibility string) bool {
-	return screenRecording != PermissionMissing && accessibility != PermissionMissing
 }

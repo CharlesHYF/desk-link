@@ -1,6 +1,6 @@
 // macOS 部署与权限服务的 Wails 绑定请求响应类型及状态常量
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-09
 
 // Package setup 为桌面应用提供 macOS 后台服务部署、系统权限检测与更新后重新授权判定。
 package setup
@@ -35,19 +35,21 @@ const (
 	PermissionMissing = "missing"
 
 	// PermissionNotRequired 表示当前系统不需要该权限。
-	PermissionNotRequired = "not-required"
+	PermissionNotRequired   = "not-required"
+	PermissionUnknown       = "unknown"
+	PermissionNotDetermined = "not-determined"
 )
 
 const (
 	// PermissionKindScreenRecording 表示屏幕录制权限页。
 	PermissionKindScreenRecording = "screen-recording"
 
-	// PermissionKindAccessibility 表示辅助功能权限页。
-	PermissionKindAccessibility = "accessibility"
+	// PermissionKindInput 表示 Sunshine 键鼠事件投递权限。
+	PermissionKindInput = "input"
 )
 
 // SettingsEntryName 是系统设置权限列表中需要用户勾选的条目名称。
-const SettingsEntryName = "DeskLink"
+const SettingsEntryName = "Sunshine"
 
 var (
 	// ErrDeployCanceled 表示用户取消了管理员授权。
@@ -76,13 +78,27 @@ type DeployStatusResponse struct {
 
 // PermissionStatusResponse 是权限检测的返回。
 type PermissionStatusResponse struct {
-	ScreenRecording   string `json:"screenRecording"`
-	Accessibility     string `json:"accessibility"`
-	IsReauthRequired  bool   `json:"isReauthRequired"`
+	ScreenRecording   PermissionItemResponse `json:"screenRecording"`
+	Input             PermissionItemResponse `json:"input"`
+	CheckStatus       string                 `json:"checkStatus"`
+	IsHostReady       bool                   `json:"isHostReady"`
+	IsRestartRequired bool                   `json:"isRestartRequired"`
+	IsReauthRequired  bool                   `json:"isReauthRequired"`
+}
+
+type PermissionItemResponse struct {
+	Status            string `json:"status"`
+	IsRequired        bool   `json:"isRequired"`
+	IsVerifiable      bool   `json:"isVerifiable"`
+	IsRequestable     bool   `json:"isRequestable"`
 	SettingsEntryName string `json:"settingsEntryName"`
 }
 
 // OpenPermissionSettingsRequest 是打开系统设置权限页的请求。
 type OpenPermissionSettingsRequest struct {
 	Kind string `json:"kind"`
+}
+
+type UpdatePermissionCheckRequest struct {
+	Action string `json:"action"`
 }

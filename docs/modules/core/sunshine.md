@@ -263,6 +263,11 @@ Start(ctx)
 | `ErrBinaryInvalid` | 服务模式下 BinaryPath 非空但无效 | 构造 Manager 时返回 |
 
 ## Sunshine 接口客户端
+
+macOS 已部署实例在主控台用户的 Aqua 会话中运行。root 管理程序包、启动目标、端口和 HTTPS 信任证书，实际状态读写与原生权限留在 Sunshine 用户进程。具体 UID、目录和迁移规则见 `docs/modules/core/macdeploy.md`，进程重启及接入就绪规则见 `docs/modules/host-service/overview.md`。以下原有 system 服务模式说明保留用于记录旧版 macOS 部署；Windows 服务不采用用户会话改动。
+
+维护分支的 `GET /api/permissions` 返回 `permissions`，每一项提供 `id`、`status`、`required`、`verifiable`、`requestable`。DeskLink 选取 `screen_recording` 和 `input`，分别判定必需状态。确认项目需要申请后用 `POST /api/permissions/request` 传对应 ID；`status:true` 表示已发起，授权由新的 GET 验证。两个端点复用回环、Basic 认证和证书固定，禁止把 HTTP 404 或无法验证的状态当作通过。原生客户端不发送 Origin/Referer；Sunshine 的浏览器 CSRF 校验保持原样。
+
 ### 功能描述
 `Client` 只访问本机回环地址上的 Sunshine：`/serverinfo` 走 `http://127.0.0.1:P`，管理接口走 `https://127.0.0.1:P+1` 并带 Basic 认证。管理接口的证书由 Sunshine 自签，客户端不关闭校验，而是核对服务端证书与配置目录里的 `cacert.pem` 完全一致。
 

@@ -1,9 +1,11 @@
 /**
  * 被控权限引导状态的单元测试：打开开关的分支、轮询与焦点检测、自动允许与暂不授权
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildPermissionStatus } from "../permissions";
 
 import { toast } from "@/components";
 import { PERMISSION_POLL_MS } from "@/constants";
@@ -17,7 +19,6 @@ import {
 	setupState,
 } from "@/store";
 
-import type { PermissionState, PermissionStatusRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	getPermissionStatus: vi.fn(),
@@ -38,20 +39,6 @@ vi.mock("@/services", () => ({
 	updateDataSource: {},
 	qualityDataSource: {},
 }));
-
-/**
- * 组装测试用的权限状态
- * @param screenRecording 屏幕录制状态
- * @param accessibility 辅助功能状态
- */
-function buildPermissionStatus(screenRecording: PermissionState, accessibility: PermissionState): PermissionStatusRespVO {
-	return {
-		screenRecording,
-		accessibility,
-		isReauthRequired: false,
-		settingsEntryName: "DeskLink",
-	};
-}
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -258,9 +245,134 @@ describe("引导打开期间", () => {
 
 		const callsAfterOpen = fakeSource.getPermissionStatus.mock.calls.length;
 
-		fakeSource.getPermissionStatus.mockImplementation(() => new Promise(() => undefined));
+		let resolvePermission!: (permission: ReturnType<typeof buildPermissionStatus>) => void;
+		fakeSource.getPermissionStatus.mockReturnValueOnce(new Promise((resolve) => {
+			resolvePermission = resolve;
+		}));
 		await vi.advanceTimersByTimeAsync(PERMISSION_POLL_MS * 3);
 
 		expect(fakeSource.getPermissionStatus.mock.calls.length).toBe(callsAfterOpen + 1);
+		resolvePermission(buildPermissionStatus("missing", "missing"));
+		await vi.advanceTimersByTimeAsync(0);
+	});
+});
+
+describe("连续操作的被控开关", () => {
+	it("关闭意图使仍在等待的打开检测失效", async () => {
+		let resolvePermission!: (permission: ReturnType<typeof buildPermissionStatus>) => void;
+		fakeSource.getPermissionStatus.mockReturnValueOnce(new Promise((resolve) => {
+			resolvePermission = resolve;
+		}));
+
+		const opening = requestRemoteControlAllowed(true);
+		await requestRemoteControlAllowed(false);
+		resolvePermission(buildPermissionStatus("granted", "granted"));
+		await opening;
+
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenCalledTimes(1);
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenLastCalledWith({
+			isAllowed: false,
+		});
+		expect(permissionGuideState.pendingAllow).toBe(false);
+		expect(permissionGuideState.isOpen).toBe(false);
+	});
+
+	it("关闭在先前已提交的开启保存后生效", async () => {
+		let resolveOpening!: () => void;
+		let isSavedAllowed = false;
+		fakeSource.getPermissionStatus.mockResolvedValue(buildPermissionStatus("granted", "granted"));
+		fakeSource.setRemoteControlAllowed
+			.mockImplementationOnce(async () => {
+				await new Promise<void>((resolve) => {
+					resolveOpening = resolve;
+				});
+
+				isSavedAllowed = true;
+			})
+			.mockImplementationOnce(async () => {
+				isSavedAllowed = false;
+			});
+
+		const opening = requestRemoteControlAllowed(true);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenCalledTimes(1);
+		const closing = requestRemoteControlAllowed(false);
+		await vi.advanceTimersByTimeAsync(0);
+		resolveOpening();
+		await Promise.all([
+			opening,
+
+			closing,
+		]);
+
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenNthCalledWith(1, {
+			isAllowed: true,
+		});
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenNthCalledWith(2, {
+			isAllowed: false,
+		});
+		expect(isSavedAllowed).toBe(false);
+		expect(deskStatus.isRemoteControlAllowed).toBe(false);
+	});
+
+	it("手动打开权限引导仍保留待保存的关闭请求", async () => {
+		let resolveOpening!: () => void;
+		fakeSource.getPermissionStatus.mockResolvedValue(buildPermissionStatus("granted", "granted"));
+		fakeSource.setRemoteControlAllowed.mockReturnValueOnce(new Promise<void>((resolve) => {
+			resolveOpening = resolve;
+		}));
+
+		const opening = requestRemoteControlAllowed(true);
+		await vi.advanceTimersByTimeAsync(0);
+		const closing = requestRemoteControlAllowed(false);
+		fakeSource.getPermissionStatus.mockResolvedValue(buildPermissionStatus("missing", "missing"));
+		openPermissionGuide();
+		await vi.advanceTimersByTimeAsync(0);
+		resolveOpening();
+		await Promise.all([
+			opening,
+
+			closing,
+		]);
+
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenCalledTimes(2);
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenLastCalledWith({
+			isAllowed: false,
+		});
+		expect(deskStatus.isRemoteControlAllowed).toBe(false);
+		expect(permissionGuideState.isOpen).toBe(true);
+	});
+
+	it("已关闭的引导不会被延迟返回的缺失状态重新打开", async () => {
+		let resolvePermission!: (permission: ReturnType<typeof buildPermissionStatus>) => void;
+		fakeSource.getPermissionStatus.mockReturnValueOnce(new Promise((resolve) => {
+			resolvePermission = resolve;
+		}));
+
+		const opening = requestRemoteControlAllowed(true);
+		await requestRemoteControlAllowed(false);
+		resolvePermission(buildPermissionStatus("missing", "missing"));
+		await opening;
+
+		expect(permissionGuideState.pendingAllow).toBe(false);
+		expect(permissionGuideState.isOpen).toBe(false);
+	});
+
+	it("关闭使旧引导轮询失效，重新打开以新查询为准", async () => {
+		let resolvePreviousCheck!: (permission: ReturnType<typeof buildPermissionStatus>) => void;
+		await requestRemoteControlAllowed(true);
+		fakeSource.getPermissionStatus.mockReturnValueOnce(new Promise((resolve) => {
+			resolvePreviousCheck = resolve;
+		}));
+		await vi.advanceTimersByTimeAsync(PERMISSION_POLL_MS);
+		await requestRemoteControlAllowed(false);
+		expect(permissionGuideState.isOpen).toBe(false);
+		await requestRemoteControlAllowed(true);
+		resolvePreviousCheck(buildPermissionStatus("granted", "granted"));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenCalledTimes(1);
+		expect(permissionGuideState.pendingAllow).toBe(true);
+		expect(permissionGuideState.isOpen).toBe(true);
 	});
 });

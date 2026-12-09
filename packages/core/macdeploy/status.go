@@ -1,6 +1,6 @@
 // 查询 macOS 后台服务的部署与运行状态
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package macdeploy
 
@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -55,9 +56,9 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 		return DeployStatus{State: StateUnsupported}, nil
 	}
 
-	isSunshineSkipped := checkSunshineSkipped(layout)
+	record, _ := ReadInstallRecord(layout)
 
-	isDeployed, err := checkDeployedFiles(layout, isSunshineSkipped)
+	isDeployed, err := checkDeployedFiles(layout, record)
 	if err != nil {
 		return DeployStatus{}, err
 	}
@@ -91,7 +92,7 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 	}
 
 	labels := []string{CoreLabel}
-	if !isSunshineSkipped {
+	if !record.IsSunshineSkipped && record.SunshineUser == nil {
 		labels = append(labels, SunshineLabel)
 	}
 
@@ -103,6 +104,16 @@ func QueryStatus(ctx context.Context, layout Layout, runner CommandRunner, expec
 	}
 
 	return DeployStatus{State: StateReady, ServiceVersion: serviceVersion}, nil
+}
+
+// GetSunshineSignatureIdentity 计算已严格验签的 Sunshine 主程序标识。
+func GetSunshineSignatureIdentity(path string) (string, error) {
+	digest, err := computeFileDigest(path)
+	if err != nil {
+		return "", err
+	}
+
+	return hex.EncodeToString(digest), nil
 }
 
 // checkHelperContentSame 对比已部署与应用内服务程序的 SHA-256，开发构建版本号不变时靠它识别新构建。
@@ -152,20 +163,15 @@ func parseServiceVersion(output []byte) string {
 	return strings.TrimSpace(firstLine)
 }
 
-// checkSunshineSkipped 读取安装记录判断部署是否有意跳过 Sunshine，记录缺失或读取失败时按未跳过处理。
-func checkSunshineSkipped(layout Layout) bool {
-	record, err := ReadInstallRecord(layout)
-	if err != nil {
-		return false
-	}
-
-	return record.IsSunshineSkipped
-}
-
 // checkDeployedFiles 检查服务程序与 plist 是否都存在，跳过 Sunshine 时不检查 Sunshine plist。
-func checkDeployedFiles(layout Layout, isSunshineSkipped bool) (bool, error) {
+func checkDeployedFiles(layout Layout, record InstallRecord) (bool, error) {
 	requiredFiles := []string{layout.HelperBinary(), layout.CorePlist()}
-	if !isSunshineSkipped {
+
+	switch {
+	case record.IsSunshineSkipped:
+	case record.SunshineUser != nil:
+		requiredFiles = append(requiredFiles, layout.SunshineAgentPlist(), layout.SunshineAppBundle())
+	default:
 		requiredFiles = append(requiredFiles, layout.SunshinePlist())
 	}
 

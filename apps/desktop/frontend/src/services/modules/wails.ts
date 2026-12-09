@@ -1,7 +1,7 @@
 /**
  * 通过 Wails 绑定调用本机 setup 服务的部署与权限数据源
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-09
  */
 import { WAILS_BINDING_PREFIX } from "@/constants";
 
@@ -10,6 +10,7 @@ import type {
 	DeskSetupSource,
 	OpenPermissionSettingsReqVO,
 	PermissionStatusRespVO,
+	UpdatePermissionCheckReqVO,
 } from "@/types";
 
 /**
@@ -35,6 +36,10 @@ export const wailsDeskSetupSource: DeskSetupSource = {
 
 	getPermissionStatus() {
 		return callBinding<PermissionStatusRespVO>("GetPermissionStatus");
+	},
+
+	async updatePermissionCheck(request: UpdatePermissionCheckReqVO) {
+		await callBinding<void>("UpdatePermissionCheck", request);
 	},
 
 	async openPermissionSettings(request: OpenPermissionSettingsReqVO) {

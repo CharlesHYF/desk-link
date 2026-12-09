@@ -71,3 +71,8 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 ## 桌面临时码连接确认
 
 `bash test_cases/stress/verify_connect_request.sh` 独立执行本机 `VerifyConnectRequest` 压测。测试进程在随机回环端口启动由现有令牌校验保护的真实 LocalService，创建一条等待确认的请求。k6 以每秒 100 轮读取待处理 ID 和未知 ID，持续 15 秒。阈值为 p95 < 50 毫秒、HTTP 失败率 < 1%、检查通过率 > 99%、丢弃轮数为零，见 `report.md`。桌面进程内转发事件、断线重连与退出取消由 `test_cases/desktop/regression/connect_request_event_delivery_test_cases.md` 覆盖。
+## macOS Sunshine 权限接口
+
+运行 `bash test_cases/stress/sunshine_permissions.sh`。测试以独立回环服务运行真实本机 API 和令牌校验，分为已认证权限查询、开始检查/申请/取消以及无令牌拒绝三个场景。不发起实际系统授权。k6 阈值定义在 `sunshine_permissions.js`，结果见 `report.md`。
+
+macOS 用户会话日志导出使用 `DESKLINK_STRESS_SUNSHINE_RUNTIME_LOG=1 bash test_cases/stress/run.sh remote_api` 验证。诊断包读取两个约 1 MiB 的合成日志，其中一个来自 Sunshine 用户会话的固定文件。场景复用原导出频率和阈值。默认回环端口已被占用时，可以用 `DESKLINK_STRESS_REMOTE_PORT` 指定其他空闲端口。

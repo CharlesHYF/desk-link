@@ -1,14 +1,14 @@
 /**
  * 被控权限引导的界面状态：打开被控开关时检测权限、引导授权，授权完成后自动允许被控
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-09
  */
 import { reactive } from "vue";
 
 import { toast } from "@/components";
 import { PERMISSION_POLL_MS } from "@/constants";
 import { setRemoteControlAllowed } from "@/store/modules/desk";
-import { isHostReady, refreshPermissionStatus } from "@/store/modules/setup";
+import { isHostReady, refreshPermissionStatus, setupState, updatePermissionCheck } from "@/store/modules/setup";
 
 export interface PermissionGuideState {
 	isOpen: boolean;
@@ -24,29 +24,9 @@ export const permissionGuideState = reactive<PermissionGuideState>({
 
 let guidePollTimer: ReturnType<typeof setInterval> | null = null;
 
-let isGuideChecking = false;
-
-/**
- * 保存允许被控开关并提示结果，失败时由 setRemoteControlAllowed 回滚开关，这里只提示原因
- * @param isAllowed 是否允许
- */
-async function applyRemoteControlAllowed(isAllowed: boolean): Promise<void> {
-	try {
-		await setRemoteControlAllowed(isAllowed);
-	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-
-		toast.error(`设置失败：${reason}`);
-
-		return;
-	}
-
-	if (isAllowed) {
-		toast.success("已允许本机被远程控制");
-	} else {
-		toast.info("已关闭被控，其他设备将无法连接本机");
-	}
-}
+let remoteControlIntentVersion = 0;
+let checkingIntentVersion: number | null = null;
+let remoteControlSave: Promise<void> = Promise.resolve();
 
 /**
  * 引导打开期间窗口重新获得焦点或页面回到前台时立即检测权限
@@ -92,65 +72,90 @@ function stopGuideWatch(): void {
  * 检测权限，两项都通过后提示可以被控，有待允许的开关时自动允许，然后关闭引导
  */
 export async function checkPermissionGuide(): Promise<void> {
-	if (!permissionGuideState.isOpen || isGuideChecking) {
+	const intentVersion = remoteControlIntentVersion;
+	if (!permissionGuideState.isOpen || checkingIntentVersion === intentVersion) {
 		return;
 	}
 
-	isGuideChecking = true;
+	checkingIntentVersion = intentVersion;
 
 	try {
 		await refreshPermissionStatus();
+
+		if (intentVersion !== remoteControlIntentVersion || !permissionGuideState.isOpen || !isHostReady.value) {
+			return;
+		}
+
+		toast.success("可以被远程控制了");
+
+		if (permissionGuideState.pendingAllow) {
+			await applyRemoteControlAllowed(true, intentVersion);
+		}
+
+		if (intentVersion === remoteControlIntentVersion) {
+			closePermissionGuide();
+		}
 	} finally {
-		isGuideChecking = false;
-	}
-
-	if (!permissionGuideState.isOpen || !isHostReady.value) {
-		return;
-	}
-
-	const shouldAllow = permissionGuideState.pendingAllow;
-
-	toast.success("可以被远程控制了");
-	closePermissionGuide();
-
-	if (shouldAllow) {
-		await applyRemoteControlAllowed(true);
+		if (checkingIntentVersion === intentVersion) {
+			checkingIntentVersion = null;
+		}
 	}
 }
 
 /**
- * 只打开权限引导，不记录待允许的开关，授权完成后不修改被控开关
+ * 手动打开权限引导，授权完成后保持被控开关
  */
 export function openPermissionGuide(): void {
+	remoteControlIntentVersion += 1;
+	permissionGuideState.pendingAllow = false;
 	permissionGuideState.isOpen = true;
 	startGuideWatch();
 	void checkPermissionGuide();
 }
 
 /**
- * 关闭权限引导并清除待允许标记，开关保持当前状态
+ * 关闭权限引导并使未完成的申请失效
  */
 export function closePermissionGuide(): void {
+	remoteControlIntentVersion += 1;
+
+	const wasOpen = permissionGuideState.isOpen;
 	permissionGuideState.isOpen = false;
 	permissionGuideState.pendingAllow = false;
 	stopGuideWatch();
+
+	if (wasOpen && setupState.permissionStatus.checkStatus !== "not-required") {
+		void updatePermissionCheck("cancel");
+	}
 }
 
 /**
- * 请求修改允许被控开关：关闭直接生效，打开时先检测权限，缺权限则不调用后台并打开引导
- * @param isAllowed 开关的目标状态
+ * 请求修改被控开关，打开前查询权限并进入引导
  */
 export async function requestRemoteControlAllowed(isAllowed: boolean): Promise<void> {
 	if (!isAllowed) {
-		await applyRemoteControlAllowed(false);
+		closePermissionGuide();
+		await applyRemoteControlAllowed(false, remoteControlIntentVersion);
 
 		return;
 	}
 
+	remoteControlIntentVersion += 1;
+	const intentVersion = remoteControlIntentVersion;
+	permissionGuideState.pendingAllow = false;
+	stopGuideWatch();
+
 	await refreshPermissionStatus();
+	if (intentVersion !== remoteControlIntentVersion) {
+		return;
+	}
 
 	if (isHostReady.value) {
-		await applyRemoteControlAllowed(true);
+		await applyRemoteControlAllowed(true, intentVersion);
+
+		if (intentVersion === remoteControlIntentVersion && permissionGuideState.isOpen) {
+			closePermissionGuide();
+		}
 
 		return;
 	}
@@ -159,4 +164,39 @@ export async function requestRemoteControlAllowed(isAllowed: boolean): Promise<v
 	permissionGuideState.resetNonce += 1;
 	permissionGuideState.isOpen = true;
 	startGuideWatch();
+}
+
+/**
+ * 按意图顺序保存被控开关，跳过已经失效的开启操作
+ */
+function applyRemoteControlAllowed(isAllowed: boolean, intentVersion: number): Promise<void> {
+	remoteControlSave = remoteControlSave.then(async () => {
+		if (isAllowed && intentVersion !== remoteControlIntentVersion) {
+			return;
+		}
+
+		try {
+			await setRemoteControlAllowed(isAllowed);
+		} catch (error) {
+			if (intentVersion === remoteControlIntentVersion) {
+				const reason = error instanceof Error ? error.message : String(error);
+
+				toast.error(`设置失败：${reason}`);
+			}
+
+			return;
+		}
+
+		if (intentVersion !== remoteControlIntentVersion) {
+			return;
+		}
+
+		if (isAllowed) {
+			toast.success("已允许本机被远程控制");
+		} else {
+			toast.info("已关闭被控，其他设备将无法连接本机");
+		}
+	});
+
+	return remoteControlSave;
 }

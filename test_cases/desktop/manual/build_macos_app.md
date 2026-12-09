@@ -5,6 +5,7 @@
 ## 前置条件
 - macOS，已安装 Go 与 Node.js，已执行 `make frontend-install`。
 - 准备可严格验签的 Sunshine.app 与 Moonlight.app，分别保存到下文的 `$SUNSHINE_APP` 和 `$MOONLIGHT_APP` 路径。
+- macOS 权限修复本地验收使用维护提交 `89be477e5caeb6724b6ba83e515d7134b36dde9e` 的完整 Sunshine 开发归档，SHA-256 为 `159ad3964ab179035c9dfaa969cc5296b1daa5110d70cb53cd7a2cbdd941cf12`。用 `ditto -x -k` 解压到隔离目录，严格验签后将其中的 Sunshine.app 传给构建命令。该候选仅验证 macOS 26.5.1 arm64，实际依赖要求至少 macOS 26.0。发行版还需兼容目标系统的完整构建与发布签名。旧 Sunshine 权限接口返回 HTTP 404 时更换为包含权限接口的构建。
 
 ## 用例
 | 编号 | 优先级 | 步骤 | 预计结果 | 实际结果 | 是否通过 |

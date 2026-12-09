@@ -1,6 +1,6 @@
-// 把 DeskLink 后台服务与 Sunshine 部署为 macOS LaunchDaemon
+// 部署 macOS 系统服务与 Sunshine 用户会话程序
 // 创建日期：2026-12-06
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package deploy
 
@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,16 +69,22 @@ type InstallOptions struct {
 	// Now 为 nil 时使用系统时间。
 	Now func() time.Time
 	// ChangeOwner 把文件改为 root:wheel，为 nil 时调用 os.Chown，测试传入假实现。
-	ChangeOwner func(path string) error
+	ChangeOwner            func(path string) error
+	ConsoleUser            func() (macdeploy.ConsoleUser, error)
+	PrepareSunshineStorage func(macdeploy.Layout, macdeploy.ConsoleUser) error
+	StopLegacySunshine     func(context.Context, macdeploy.Layout) error
 }
 
 // installer 保存一次部署补全后的依赖，非并发安全。
 type installer struct {
-	options     InstallOptions
-	runner      macdeploy.CommandRunner
-	logger      *slog.Logger
-	now         func() time.Time
-	changeOwner func(path string) error
+	options            InstallOptions
+	runner             macdeploy.CommandRunner
+	logger             *slog.Logger
+	now                func() time.Time
+	changeOwner        func(path string) error
+	sunshineUser       *macdeploy.ConsoleUser
+	sunshineSignature  string
+	sunshineExecutable string
 }
 
 // Install 校验应用包后部署服务程序、Sunshine、plist 与安装记录并加载服务，覆盖安装走同一流程。
@@ -100,8 +107,16 @@ func Install(ctx context.Context, options InstallOptions) error {
 		return err
 	}
 
+	previousRecord, err := macdeploy.ReadSunshineInstallRecord(current.options.Layout)
+	if err != nil {
+		return fmt.Errorf("部署失败: 读取现有安装记录失败: %w", err)
+	}
+
+	current.sunshineUser = previousRecord.SunshineUser
+	current.sunshineExecutable = previousRecord.SunshineExecutable
+
 	if hasSunshine {
-		err = current.resolveSunshineExecutable(ctx, sunshineSource)
+		err = current.validateSunshineInstall(ctx, sunshineSource)
 		if err != nil {
 			return err
 		}
@@ -117,19 +132,23 @@ func Install(ctx context.Context, options InstallOptions) error {
 		return err
 	}
 
-	err = current.installHelper()
+	err = current.createDirectories()
 	if err != nil {
 		return err
 	}
 
 	if hasSunshine {
-		err = current.installSunshine(sunshineSource)
+		if err := current.options.PrepareSunshineStorage(current.options.Layout, *current.sunshineUser); err != nil {
+			return fmt.Errorf("部署失败: 准备 Sunshine 用户数据失败: %w", err)
+		}
+
+		err = current.installSunshine(ctx, sunshineSource)
 		if err != nil {
 			return err
 		}
 	}
 
-	err = current.createDirectories()
+	err = current.installHelper()
 	if err != nil {
 		return err
 	}
@@ -144,7 +163,7 @@ func Install(ctx context.Context, options InstallOptions) error {
 		return err
 	}
 
-	return current.bootstrapServices(ctx, hasSunshine)
+	return current.bootstrapCore(ctx)
 }
 
 // newInstaller 校验必填项并补全默认依赖。
@@ -180,6 +199,18 @@ func newInstaller(options InstallOptions) (*installer, error) {
 		}
 
 		options.HelperSource = executablePath
+	}
+
+	if options.ConsoleUser == nil {
+		options.ConsoleUser = macdeploy.GetConsoleUser
+	}
+
+	if options.PrepareSunshineStorage == nil {
+		options.PrepareSunshineStorage = macdeploy.PrepareSunshineStorage
+	}
+
+	if options.StopLegacySunshine == nil {
+		options.StopLegacySunshine = macdeploy.StopLegacySunshineProcesses
 	}
 
 	return &installer{
@@ -239,12 +270,56 @@ func (current *installer) checkSunshinePayload(sunshineSource string) (bool, err
 	return false, nil
 }
 
+// validateSunshineInstall 校验签名与可执行文件并确认运行用户。
+func (current *installer) validateSunshineInstall(ctx context.Context, source string) error {
+	if err := current.verifySunshineSignature(ctx, source); err != nil {
+		return err
+	}
+
+	if err := current.resolveSunshineExecutable(ctx, source); err != nil {
+		return err
+	}
+
+	if current.sunshineUser != nil {
+		if !current.sunshineUser.IsValid() {
+			return fmt.Errorf("部署失败: 原 Sunshine 用户记录无效: %w", macdeploy.ErrNoConsoleUser)
+		}
+
+		return nil
+	}
+
+	user, err := current.options.ConsoleUser()
+	if err != nil || !user.IsValid() {
+		return fmt.Errorf("部署失败: 请先登录用于屏幕共享的 macOS 用户: %w", macdeploy.ErrNoConsoleUser)
+	}
+
+	domain := "gui/" + strconv.FormatUint(uint64(user.UID), 10)
+	if _, err := current.runner.Run(ctx, "/bin/launchctl", "print", domain); err != nil {
+		return fmt.Errorf("部署失败: 无法确认 Aqua 登录会话: %w", err)
+	}
+
+	current.sunshineUser = &user
+
+	return nil
+}
+
+func (current *installer) verifySunshineSignature(ctx context.Context, appPath string) error {
+	if _, err := current.runner.Run(ctx, "/usr/bin/codesign", "--verify", "--strict", "--deep",
+		"-R", `=identifier "dev.lizardbyte.app.Sunshine"`, appPath); err != nil {
+		return fmt.Errorf("部署失败: Sunshine.app 签名校验失败: %w", err)
+	}
+
+	return nil
+}
+
 // resolveSunshineExecutable 确认 Sunshine.app 内存在可执行文件，约定名称不存在时按 CFBundleExecutable 解析实际名称并更新布局。
 func (current *installer) resolveSunshineExecutable(ctx context.Context, sunshineSource string) error {
 	executableName, err := macdeploy.ResolveSunshineExecutable(ctx, current.runner, sunshineSource)
 	if err != nil {
 		return fmt.Errorf("部署失败: %w", err)
 	}
+
+	current.sunshineExecutable = executableName
 
 	if executableName == macdeploy.SunshineExecutableName {
 		return nil
@@ -259,6 +334,16 @@ func (current *installer) resolveSunshineExecutable(ctx context.Context, sunshin
 // cleanResidue 在服务程序或 plist 缺失而数据或日志目录仍在时清理旧残留，清理失败只记警告。
 func (current *installer) cleanResidue(ctx context.Context) error {
 	layout := current.options.Layout
+
+	if _, err := macdeploy.ReadTrustedInstallRecord(layout); !errors.Is(err, macdeploy.ErrRecordMissing) {
+		return nil
+	}
+
+	for _, name := range []string{"sunshine_state.json", "desklink-instance.json", "credentials", "runtime"} {
+		if _, err := os.Lstat(filepath.Join(layout.SunshineConfigDir(), name)); !errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+	}
 
 	isHelperMissing, err := checkPathMissing(layout.HelperBinary())
 	if err != nil {
@@ -297,6 +382,10 @@ func (current *installer) cleanResidue(ctx context.Context) error {
 		IsResidueMode: true,
 	})
 
+	if report.SunshineError != nil {
+		return fmt.Errorf("部署失败: 无法清理旧 Sunshine 服务: %w", report.SunshineError)
+	}
+
 	for _, failure := range report.FailedSteps {
 		current.logger.Warn("清理旧残留的步骤失败", "step", failure.Step, "error", failure.Err)
 	}
@@ -304,20 +393,39 @@ func (current *installer) cleanResidue(ctx context.Context) error {
 	return nil
 }
 
-// bootoutServices 卸载两个已加载的服务，未加载视为成功。
+// bootoutServices 停止旧 core 与 Sunshine 并核实遗留的自有进程退出。
 func (current *installer) bootoutServices(ctx context.Context) error {
-	labels := []string{macdeploy.SunshineLabel, macdeploy.CoreLabel}
-
-	for _, label := range labels {
-		_, err := current.runner.Run(ctx, "launchctl", "bootout", "system/"+label)
-		if err == nil || macdeploy.IsServiceNotLoaded(err) {
-			continue
-		}
-
-		return fmt.Errorf("部署失败: 卸载旧服务 %s 失败: %w", label, err)
+	layout := current.options.Layout
+	previous, err := macdeploy.ReadSunshineInstallRecord(layout)
+	if err != nil {
+		return fmt.Errorf("部署失败: 读取旧 Sunshine 安装记录失败: %w", err)
 	}
 
-	return nil
+	oldLayout, hasPrevious, err := macdeploy.ResolveSunshineStopLayout(ctx, current.runner, layout, previous)
+	if err != nil {
+		return fmt.Errorf("部署失败: 无法核验旧 Sunshine 进程的程序路径: %w", err)
+	}
+
+	if _, err := current.runner.Run(ctx, "launchctl", "bootout", "system/"+macdeploy.CoreLabel); err != nil && !macdeploy.IsServiceNotLoaded(err) {
+		return fmt.Errorf("部署失败: 卸载旧服务 %s 失败: %w", macdeploy.CoreLabel, err)
+	}
+
+	if err := macdeploy.StopLegacySunshineJob(ctx, current.runner); err != nil {
+		return fmt.Errorf("部署失败: %w", err)
+	}
+
+	if !hasPrevious {
+		return nil
+	}
+
+	if previous.SunshineUser != nil {
+		control := macdeploy.NewSunshineSessionControl(oldLayout, *previous.SunshineUser, current.runner)
+		if err := control.Stop(ctx); err != nil {
+			return fmt.Errorf("部署失败: 停止旧 Sunshine 用户进程失败: %w", err)
+		}
+	}
+
+	return current.options.StopLegacySunshine(ctx, oldLayout)
 }
 
 // installHelper 把服务程序复制到固定安装路径。
@@ -332,8 +440,8 @@ func (current *installer) installHelper() error {
 	return nil
 }
 
-// installSunshine 删除旧的 Sunshine 程序目录后整包复制应用包内的 Sunshine.app，保留符号链接与权限。
-func (current *installer) installSunshine(sunshineSource string) error {
+// installSunshine 严格验签暂存应用，再替换旧的 Sunshine 程序目录。
+func (current *installer) installSunshine(ctx context.Context, sunshineSource string) error {
 	layout := current.options.Layout
 
 	err := macdeploy.ValidateOwnedPath(layout.SunshineBinDir())
@@ -341,14 +449,49 @@ func (current *installer) installSunshine(sunshineSource string) error {
 		return fmt.Errorf("部署失败: Sunshine 程序目录不合法: %w", err)
 	}
 
-	err = os.RemoveAll(layout.SunshineBinDir())
+	stage, err := os.MkdirTemp(layout.DataDir(), ".sunshine-app.")
 	if err != nil {
-		return fmt.Errorf("部署失败: 删除旧 Sunshine 程序目录失败: %w", err)
+		return fmt.Errorf("部署失败: 创建 Sunshine 暂存目录失败: %w", err)
 	}
 
-	err = copyDirectory(sunshineSource, layout.SunshineAppBundle())
+	shouldRemoveStage := true
+	defer func() {
+		if shouldRemoveStage {
+			_ = os.RemoveAll(stage)
+		}
+	}()
+
+	stagedBinDir := filepath.Join(stage, "bin")
+	stagedApp := filepath.Join(stagedBinDir, "Sunshine.app")
+	err = copyDirectory(sunshineSource, stagedApp)
 	if err != nil {
 		return fmt.Errorf("部署失败: 复制 Sunshine.app 失败: %w", err)
+	}
+
+	if err := current.verifySunshineSignature(ctx, stagedApp); err != nil {
+		return err
+	}
+
+	stagedExecutable := filepath.Join(stagedApp, "Contents", "MacOS", filepath.Base(layout.SunshineBinary()))
+	current.sunshineSignature, err = macdeploy.GetSunshineSignatureIdentity(stagedExecutable)
+	if err != nil {
+		return fmt.Errorf("部署失败: 读取 Sunshine 签名身份失败: %w", err)
+	}
+
+	oldBinDir := filepath.Join(stage, "previous")
+	if err := os.Rename(layout.SunshineBinDir(), oldBinDir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("部署失败: 暂存旧 Sunshine 程序失败: %w", err)
+	}
+
+	if err := os.Rename(stagedBinDir, layout.SunshineBinDir()); err != nil {
+		restoreErr := os.Rename(oldBinDir, layout.SunshineBinDir())
+		if restoreErr != nil && !errors.Is(restoreErr, os.ErrNotExist) {
+			shouldRemoveStage = false
+
+			return fmt.Errorf("部署失败: 恢复旧 Sunshine 程序失败，原程序保留在 %s: %w", oldBinDir, errors.Join(err, restoreErr))
+		}
+
+		return fmt.Errorf("部署失败: 安装 Sunshine 程序失败: %w", err)
 	}
 
 	return nil
@@ -392,7 +535,7 @@ func (current *installer) writePlists(hasSunshine bool) error {
 		return fmt.Errorf("部署失败: %w", err)
 	}
 
-	err = current.writeFileAtomic(layout.SunshinePlist(), sunshinePlist, plistFileMode)
+	err = current.writeFileAtomic(layout.SunshineAgentPlist(), sunshinePlist, plistFileMode)
 	if err != nil {
 		return fmt.Errorf("部署失败: 写入 Sunshine plist 失败: %w", err)
 	}
@@ -405,10 +548,13 @@ func (current *installer) recordInstall(hasSunshine bool) error {
 	layout := current.options.Layout
 
 	err := macdeploy.WriteInstallRecord(layout, macdeploy.InstallRecord{
-		AppBundlePath:     current.options.AppBundlePath,
-		Version:           version.Get(),
-		InstalledAt:       current.now(),
-		IsSunshineSkipped: !hasSunshine,
+		AppBundlePath:      current.options.AppBundlePath,
+		Version:            version.Get(),
+		InstalledAt:        current.now(),
+		IsSunshineSkipped:  !hasSunshine,
+		SunshineUser:       current.sunshineUser,
+		SunshineSignature:  current.sunshineSignature,
+		SunshineExecutable: current.sunshineExecutable,
 	})
 	if err != nil {
 		return fmt.Errorf("部署失败: 写入安装记录失败: %w", err)
@@ -422,20 +568,16 @@ func (current *installer) recordInstall(hasSunshine bool) error {
 	return nil
 }
 
-// bootstrapServices 先加载 Sunshine 再加载 desk-link 服务。
-func (current *installer) bootstrapServices(ctx context.Context, hasSunshine bool) error {
+// bootstrapCore 加载系统服务，Sunshine 由 core 按用户会话启动。
+func (current *installer) bootstrapCore(ctx context.Context) error {
 	layout := current.options.Layout
-	plistPaths := []string{layout.CorePlist()}
 
-	if hasSunshine {
-		plistPaths = []string{layout.SunshinePlist(), layout.CorePlist()}
+	if err := os.Remove(layout.SunshinePlist()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("部署失败: 删除旧 Sunshine 系统服务文件失败: %w", err)
 	}
 
-	for _, plistPath := range plistPaths {
-		_, err := current.runner.Run(ctx, "launchctl", "bootstrap", "system", plistPath)
-		if err != nil {
-			return fmt.Errorf("部署失败: 加载服务 %s 失败: %w", plistPath, err)
-		}
+	if _, err := current.runner.Run(ctx, "launchctl", "bootstrap", "system", layout.CorePlist()); err != nil {
+		return fmt.Errorf("部署失败: 加载系统服务失败: %w", err)
 	}
 
 	return nil
@@ -536,7 +678,7 @@ func copyDirectory(sourceDir string, targetDir string) error {
 		case info.Mode()&fs.ModeSymlink != 0:
 			return copySymlink(path, targetPath)
 		case info.Mode().IsRegular():
-			return copyRegularFile(path, targetPath, info.Mode().Perm())
+			return copyRegularFile(path, targetPath, info.Mode().Perm()&^0o022)
 		default:
 			return fmt.Errorf("不支持的文件类型 %s", path)
 		}

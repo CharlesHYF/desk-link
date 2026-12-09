@@ -1,9 +1,11 @@
 /**
  * 部署数据源选择与 Wails 绑定调用的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-09
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildPermissionStatus } from "../permissions";
 
 import { createMockDeskSetupSource, mockDeskSetupSource } from "@/services/modules/mock";
 import { wailsDeskSetupSource } from "@/services/modules/wails";
@@ -128,16 +130,11 @@ describe("wailsDeskSetupSource", () => {
 	});
 
 	it("getPermissionStatus 调用 GetPermissionStatus 绑定", async () => {
-		mocks.callByName.mockResolvedValue({
-			screenRecording: "granted",
-			accessibility: "missing",
-			isReauthRequired: false,
-			settingsEntryName: "DeskLink",
-		});
+		mocks.callByName.mockResolvedValue(buildPermissionStatus("granted", "missing"));
 
 		const status = await wailsDeskSetupSource.getPermissionStatus();
 
-		expect(status.accessibility).toBe("missing");
+		expect(status.input.status).toBe("missing");
 		expect(mocks.callByName).toHaveBeenCalledWith(`${BINDING_PREFIX}.GetPermissionStatus`);
 	});
 
@@ -175,8 +172,8 @@ describe("mockDeskSetupSource", () => {
 		const permissionStatus = await mockDeskSetupSource.getPermissionStatus();
 
 		expect(deployStatus.state).toBe("unsupported");
-		expect(permissionStatus.screenRecording).toBe("not-required");
-		expect(permissionStatus.accessibility).toBe("not-required");
+		expect(permissionStatus.screenRecording.status).toBe("not-required");
+		expect(permissionStatus.input.status).toBe("not-required");
 	});
 });
 
@@ -186,7 +183,7 @@ describe("createMockDeskSetupSource", () => {
 			deployState: "not-deployed",
 			permissions: {
 				screenRecording: "missing",
-				accessibility: "missing",
+				input: "missing",
 				isReauthRequired: false,
 			},
 			isDeployCanceled: false,
@@ -202,7 +199,7 @@ describe("createMockDeskSetupSource", () => {
 			deployState: "not-deployed",
 			permissions: {
 				screenRecording: "missing",
-				accessibility: "missing",
+				input: "missing",
 				isReauthRequired: false,
 			},
 			isDeployCanceled: true,
@@ -217,7 +214,7 @@ describe("createMockDeskSetupSource", () => {
 			deployState: "bundle-not-installed",
 			permissions: {
 				screenRecording: "missing",
-				accessibility: "missing",
+				input: "missing",
 				isReauthRequired: false,
 			},
 			isDeployCanceled: false,
@@ -231,7 +228,7 @@ describe("createMockDeskSetupSource", () => {
 			deployState: "ready",
 			permissions: {
 				screenRecording: "missing",
-				accessibility: "missing",
+				input: "missing",
 				isReauthRequired: false,
 			},
 			isDeployCanceled: false,
@@ -243,8 +240,8 @@ describe("createMockDeskSetupSource", () => {
 
 		const status = await source.getPermissionStatus();
 
-		expect(status.screenRecording).toBe("granted");
-		expect(status.accessibility).toBe("missing");
+		expect(status.screenRecording.status).toBe("granted");
+		expect(status.input.status).toBe("missing");
 	});
 
 	it("确认重新授权后 isReauthRequired 变为 false", async () => {
@@ -252,7 +249,7 @@ describe("createMockDeskSetupSource", () => {
 			deployState: "ready",
 			permissions: {
 				screenRecording: "missing",
-				accessibility: "missing",
+				input: "missing",
 				isReauthRequired: true,
 			},
 			isDeployCanceled: false,

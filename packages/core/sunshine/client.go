@@ -106,6 +106,19 @@ type adminStatusResponse struct {
 	Error  string          `json:"error"`
 }
 
+type httpStatusError struct {
+	path       string
+	statusCode int
+}
+
+func (statusError httpStatusError) Error() string {
+	return fmt.Sprintf("%s 返回状态码 %d: %s", statusError.path, statusError.statusCode, ErrAPIRejected)
+}
+
+func (statusError httpStatusError) Unwrap() error {
+	return ErrAPIRejected
+}
+
 // NewClient 按连接参数创建客户端。
 func NewClient(options ClientOptions) *Client {
 	timeout := options.Timeout
@@ -133,6 +146,9 @@ func NewClient(options ClientOptions) *Client {
 		secure: &http.Client{
 			Timeout:   timeout,
 			Transport: transport,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		},
 	}
 }
@@ -361,7 +377,10 @@ func (client *Client) send(httpClient *http.Client, request *http.Request, path 
 	}
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("%s 返回状态码 %d: %w", path, response.StatusCode, ErrAPIRejected)
+		return nil, httpStatusError{
+			path:       path,
+			statusCode: response.StatusCode,
+		}
 	}
 
 	return body, nil

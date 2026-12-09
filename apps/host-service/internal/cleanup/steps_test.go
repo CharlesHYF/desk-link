@@ -2,7 +2,7 @@
 
 // 校验清理步骤的路径校验与命令错误判断
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package cleanup
 
@@ -72,7 +72,7 @@ func TestIsExitCodeUnwrapsWrappedErrors(t *testing.T) {
 }
 
 func TestRunRecordsFailureWhenPacketFilterAnchorDirectoryIsNotReadable(t *testing.T) {
-	state := newDeployment(t)
+	state := newLegacyDeployment(t)
 	require.NoError(t, os.RemoveAll(filepath.Join(state.layout.Root(), "etc", "pf.anchors")))
 	writeTestFile(t, filepath.Join(state.layout.Root(), "etc", "pf.anchors"))
 	runner := &fakeRunner{}

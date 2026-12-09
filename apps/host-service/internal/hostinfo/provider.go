@@ -1,6 +1,6 @@
 // 被控端设备信息提供者，保存被控开关并在变化时通知订阅者
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 // Package hostinfo 提供 HostInfoService 使用的被控端设备信息与变化通知。
 package hostinfo
@@ -106,16 +106,17 @@ type Provider struct {
 	encoderRefreshInterval time.Duration
 	encoderRetryInterval   time.Duration
 
-	mu                  sync.Mutex
-	isRemoteAllowed     bool
-	subscribers         map[chan struct{}]struct{}
-	operatingSystemName string
-	displays            []display.Display
-	encoder             *desklinkv1.Encoder
-	isEncoderDegraded   bool
-	streamDisplayID     string
-	lastDisplayError    string
-	recoverStreamHook   func(ctx context.Context) bool
+	mu                    sync.Mutex
+	isRemoteAllowed       bool
+	remoteDisableRevision uint64
+	subscribers           map[chan struct{}]struct{}
+	operatingSystemName   string
+	displays              []display.Display
+	encoder               *desklinkv1.Encoder
+	isEncoderDegraded     bool
+	streamDisplayID       string
+	lastDisplayError      string
+	recoverStreamHook     func(ctx context.Context) bool
 }
 
 // NewProvider 创建只保存在内存的提供者，被控开关默认开启，重启后不保留。
@@ -176,6 +177,14 @@ func (provider *Provider) IsRemoteControlAllowed() bool {
 	return provider.isRemoteAllowed
 }
 
+// GetRemoteControlState 获取被控开关与关闭次数，区分设备信息更新与开关关闭。
+func (provider *Provider) GetRemoteControlState() (bool, uint64) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+
+	return provider.isRemoteAllowed, provider.remoteDisableRevision
+}
+
 // SetRemoteControlAllowed 保存并更新被控开关，取值变化时通知全部订阅者。
 // 保存失败时开关保持原值并返回错误。
 func (provider *Provider) SetRemoteControlAllowed(isAllowed bool) error {
@@ -191,6 +200,11 @@ func (provider *Provider) SetRemoteControlAllowed(isAllowed bool) error {
 	}
 
 	provider.isRemoteAllowed = isAllowed
+
+	if !isAllowed {
+		provider.remoteDisableRevision++
+	}
+
 	provider.notifyLocked()
 
 	return nil

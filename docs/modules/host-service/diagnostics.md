@@ -31,7 +31,7 @@ LocalService.ExportDiagnostics
 | tailnet.json | `login_state`、`account`（经 MaskEmail）、`tailnet_name`（经 RedactText）、`tailnet_ips`（经 MaskIP）、`peers`（每个对端的 `name` 与 `link_kind`，不含对端 IP 与直连端点） |
 | connection-records.json | 最近 `MaxRecordCount`（50）条连接记录，最新的在前 |
 | logs/desk-link/ | 服务日志目录（`daemon.GetLogDir()`）中最近 7 天修改过的 `desk-link.log` 及轮转备份 `desk-link.log.1..3`；macOS 该目录还含 launchd 输出的 `core.log`、`sunshine.log`，一并采集 |
-| logs/sunshine/ | Sunshine 配置目录顶层最近 7 天修改过的 `.log` 与 `.log.<数字>` 文件，不递归，不读 `credentials/` 等子目录 |
+| logs/sunshine/ | macOS 已登记用户会话只读取 `sunshine/runtime/sunshine.log`，沿固定目录描述符打开并核验普通文件、归属和链接数。Windows 与开发模式保留顶层 `.log` 与 `.log.<数字>`。均只采集最近 7 天修改的文件 |
 
 系统版本：macOS 读 `sw_vers`（`-productName`、`-productVersion`，超时 5 秒），Windows 读注册表 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` 的 `ProductName`、`DisplayVersion` 与 `CurrentBuildNumber`，其他系统 `system_name` 写 `runtime.GOOS`、版本留空。
 
@@ -46,7 +46,7 @@ LocalService.ExportDiagnostics
 | 连接码、固定密码、令牌、凭据字段 | 值替换为 `***` |
 | PEM 私钥块、`tskey-`、`nodekey:`、`privkey:` | 整体替换为占位文字 |
 
-不读取：连接码、固定密码哈希（`connect-code.json`）、`local-api.json` 令牌、tsnet 状态目录、Sunshine 凭据与证书私钥。读取范围只有上表的来源，Sunshine 配置目录只枚举 `.log` 与 `.log.<数字>` 文件。
+不读取：连接码、固定密码哈希（`connect-code.json`）、`local-api.json` 令牌、tsnet 状态目录、Sunshine 凭据与证书私钥。读取范围只有上表的来源。用户会话日志缺失时略过，路径或文件核验失败时写入 manifest。
 
 ## 上限常量
 | 常量 | 值 | 说明 |

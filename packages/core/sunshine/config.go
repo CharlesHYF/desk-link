@@ -31,6 +31,10 @@ const instanceHostName = "DeskLink"
 
 // EnsureDirs 创建配置目录、证书目录、子进程 HOME 目录与配置文件所在目录。
 func (layout Layout) EnsureDirs() error {
+	if layout.runtimeDir != "" {
+		return nil
+	}
+
 	dirs := []string{
 		layout.configDir,
 		filepath.Dir(layout.CertFile()),
@@ -118,11 +122,16 @@ func (layout Layout) WriteConfigWithOutput(base int, outputName string) error {
 		return err
 	}
 
-	return writeFileAtomic(layout.ConfigFile(), []byte(content))
+	mode := filePermission
+	if layout.runtimeDir != "" {
+		mode = 0o644
+	}
+
+	return writeFileAtomic(layout.ConfigFile(), []byte(content), mode)
 }
 
 // writeFileAtomic 先写同目录临时文件再重命名，避免进程中断时留下半个文件。
-func writeFileAtomic(path string, content []byte) error {
+func writeFileAtomic(path string, content []byte, mode os.FileMode) error {
 	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.part")
 
 	if err != nil {
@@ -131,7 +140,7 @@ func writeFileAtomic(path string, content []byte) error {
 
 	partPath := file.Name()
 
-	if err := writePartFile(file, content); err != nil {
+	if err := writePartFile(file, content, mode); err != nil {
 		_ = os.Remove(partPath)
 
 		return fmt.Errorf("写入临时文件失败 %s: %w", path, err)
@@ -147,14 +156,14 @@ func writeFileAtomic(path string, content []byte) error {
 }
 
 // writePartFile 写入内容、设置权限并关闭文件。
-func writePartFile(file *os.File, content []byte) error {
+func writePartFile(file *os.File, content []byte, mode os.FileMode) error {
 	if _, err := file.Write(content); err != nil {
 		_ = file.Close()
 
 		return err
 	}
 
-	if err := file.Chmod(filePermission); err != nil {
+	if err := file.Chmod(mode); err != nil {
 		_ = file.Close()
 
 		return err

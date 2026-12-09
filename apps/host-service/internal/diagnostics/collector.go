@@ -7,7 +7,9 @@ package diagnostics
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -78,12 +80,14 @@ type RecordSource interface {
 type Options struct {
 	// LogDir 是 desk-link 服务日志目录，包含 desk-link.log 及轮转备份，macOS 下还含 launchd 输出的 core.log 与 sunshine.log。
 	LogDir string
-	// SunshineConfigDir 是 Sunshine 配置目录，只读取其中最近 7 天的 .log 文件。
+	// SunshineConfigDir 是 Windows 或开发模式的 Sunshine 配置目录。
 	SunshineConfigDir string
-	Node              NodeStatusSource
-	Links             LinkSource
-	Ports             PortsSource
-	Records           RecordSource
+	// OpenSunshineRuntimeLog 打开 macOS 用户会话的固定 Sunshine 日志，设置后跳过旧日志目录。
+	OpenSunshineRuntimeLog func() (*os.File, error)
+	Node                   NodeStatusSource
+	Links                  LinkSource
+	Ports                  PortsSource
+	Records                RecordSource
 	// SunshineVersion 返回 Sunshine 版本，为 nil 或返回空串时 manifest 中留空。
 	SunshineVersion func(ctx context.Context) (string, error)
 	// Now 返回当前时间，为 nil 时使用 time.Now。
@@ -301,12 +305,21 @@ func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder
 	collectErrors := []string{}
 	since := exportedAt.AddDate(0, 0, -logging.RecentLogRetentionDays)
 
+	sunshineLogDir := collector.options.SunshineConfigDir
+	if collector.options.OpenSunshineRuntimeLog != nil {
+		sunshineLogDir = ""
+		entryName := logsEntryPrefix + sunshineLogSubdirectory + "sunshine.log"
+		if err := collector.addSunshineRuntimeLog(builder, entryName, since); err != nil {
+			collectErrors = append(collectErrors, entryName+": "+err.Error())
+		}
+	}
+
 	sources := []struct {
 		directory string
 		prefix    string
 	}{
 		{directory: collector.options.LogDir, prefix: logsEntryPrefix + serviceLogSubdirectory},
-		{directory: collector.options.SunshineConfigDir, prefix: logsEntryPrefix + sunshineLogSubdirectory},
+		{directory: sunshineLogDir, prefix: logsEntryPrefix + sunshineLogSubdirectory},
 	}
 
 	for _, source := range sources {
@@ -342,4 +355,35 @@ func (collector *Collector) addLogs(ctx context.Context, builder *archiveBuilder
 	}
 
 	return collectErrors
+}
+
+func (collector *Collector) addSunshineRuntimeLog(builder *archiveBuilder, entryName string, since time.Time) error {
+	file, err := collector.options.OpenSunshineRuntimeLog()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		_ = file.Close()
+	}()
+
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+
+	if info.ModTime().Before(since) {
+		return nil
+	}
+
+	content, err := readLogTail(file, info.Size(), MaxLogBytes)
+	if err != nil {
+		return err
+	}
+
+	return builder.AddText(entryName, string(content))
 }

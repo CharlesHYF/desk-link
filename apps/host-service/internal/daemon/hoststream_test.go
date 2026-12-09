@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package daemon
 
@@ -746,7 +746,7 @@ func TestHostStreamIsInertWithoutSunshineBinary(t *testing.T) {
 
 	stream.Start(context.Background())
 	stream.HandleTailnetEvent(context.Background())
-	stream.Stop()
+	require.NoError(t, stream.Stop())
 
 	assert.False(t, stream.isEnabled())
 	assert.Nil(t, stream.buildPairingSubmitter())
