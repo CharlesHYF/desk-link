@@ -74,3 +74,6 @@
 | SUN-066 | P1 | 切换显示器含换行 | 无 | SetOutputName 传入含换行的 ID | 返回 ErrConfigDirInvalid | 与预计一致 | Pass | TestSetOutputNameRejectsNewline，异常 |
 | SUN-067 | P0 | 调用方 ctx 已取消仍完成重启 | Sunshine 替身运行中 | 用已取消的 ctx 调用 SetOutputName | 返回成功，Sunshine 仍在运行且健康检查通过 | 与预计一致 | Pass | TestSetOutputNameRestartsEvenWhenCallerContextIsCanceled，异常 |
 | SUN-068 | P0 | 新显示器启动失败回滚 | Sunshine 替身运行中，新显示器下端口检查失败 | SetOutputName("bad-display") | 返回含"已恢复原显示器"的错误，Sunshine 重新运行，配置不含新值 | 与预计一致 | Pass | TestSetOutputNameRollsBackWhenRestartFails，异常 |
+| SUN-069 | P0 | 关闭托盘 | 无 | RenderConfig、RenderConfigWithOutput 渲染 | 含且只含一行 `system_tray = disabled`，与 output_name 并存 | 与预计一致 | Pass | TestRenderConfigDisablesSystemTray、TestRenderConfigDisablesSystemTrayWithOutputName |
+| SUN-070 | P0 | 关闭托盘不影响管理接口 | 无 | RenderConfig 渲染 | port、bind_address、origin_web_ui_allowed、credentials_file 保持；无 web_ui_ 开头项与手柄项 | 与预计一致 | Pass | TestRenderConfigKeepsManagementAPIReachable |
+| SUN-071 | P0 | 写入文件含关闭托盘 | 无 | WriteConfig 与覆盖路径下 WriteConfig | 写入的配置文件含 `system_tray = disabled` | 与预计一致 | Pass | TestWriteConfigPersistsSystemTrayDisabled、TestWriteConfigWithOverrideDisablesSystemTray |
