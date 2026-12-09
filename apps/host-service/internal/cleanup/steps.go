@@ -55,33 +55,10 @@ func (current *cleaner) removeSunshineService(ctx context.Context) {
 }
 
 func (current *cleaner) stopSunshineProcesses(ctx context.Context) error {
-	layout := current.options.Layout
-	record, err := macdeploy.ReadSunshineInstallRecord(layout)
-	if err != nil {
-		return err
-	}
-
-	layout, hasPrevious, err := macdeploy.ResolveSunshineStopLayout(ctx, current.runner, layout, record)
-	if err != nil {
-		return err
-	}
-
-	if err := macdeploy.StopLegacySunshineJob(ctx, current.runner); err != nil {
-		return err
-	}
-
-	if !hasPrevious {
-		return nil
-	}
-
-	if record.SunshineUser != nil {
-		control := macdeploy.NewSunshineSessionControl(layout, *record.SunshineUser, current.runner)
-		if err := control.Stop(ctx); err != nil {
-			return err
-		}
-	}
-
-	return current.options.stopLegacySunshineProcesses(ctx, layout)
+	return macdeploy.StopInstalledSunshine(ctx, current.options.Layout, macdeploy.InstalledSunshineStopOptions{
+		Runner:              current.runner,
+		StopLegacyProcesses: current.options.stopLegacySunshineProcesses,
+	})
 }
 
 // removeDataAndLogs 删除系统级数据目录与日志目录，日志目录删除后日志改写系统统一日志。

@@ -160,7 +160,7 @@ func TestSettingsChangeAfterStartAppliesToWindowClose(t *testing.T) {
 
 	fixture.settings.save(settings.Settings{IsCloseToTray: false})
 
-	assert.False(t, fixture.window.closeHandler())
+	assert.True(t, fixture.window.closeHandler())
 	assert.Equal(t, 1, fixture.quitCount)
 }
 
@@ -176,11 +176,15 @@ func TestReopenAndTrayOpenShowMainWindow(t *testing.T) {
 
 func TestTrayQuitQuitsEvenWhenCloseToTrayEnabled(t *testing.T) {
 	presence, fixture := newPresenceFixture(t, "1.0.0")
+	isReadyToClose := false
+	presence.window.canClose = func() bool { return isReadyToClose }
 	presence.Start()
 
 	fixture.tray.handlers.Quit()
 
 	assert.Equal(t, 1, fixture.quitCount)
+	assert.True(t, fixture.window.closeHandler())
+	isReadyToClose = true
 	assert.False(t, fixture.window.closeHandler())
 }
 
@@ -224,6 +228,41 @@ func TestConnectRequestQueuedWhileQuitDoesNotShowWindow(t *testing.T) {
 
 	require.Equal(t, 1, fixture.quitCount)
 	require.Empty(t, fixture.window.requestAttention)
+}
+
+func TestNativeQuitBlocksQueuedRequestAndWindowReopen(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	source := &fakeConnectRequestSource{}
+	windowUpdates := make(chan func(), 1)
+	canRestore := true
+	openCount := 0
+	presence.window.canShow = func() bool { return canRestore }
+	presence.options.Open = func() { openCount++ }
+	presence.options.ConnectRequests = source
+	presence.options.ScheduleWindowUpdate = func(update func()) { windowUpdates <- update }
+	presence.Start()
+
+	source.state.Pending = &deskservice.ConnectRequestResponse{RequestID: "visible-request"}
+	source.listener()
+	(<-windowUpdates)()
+	require.Equal(t, []bool{true}, fixture.window.requestAttention)
+
+	source.state.Pending = &deskservice.ConnectRequestResponse{RequestID: "queued-request"}
+	source.listener()
+	canRestore = false
+	(<-windowUpdates)()
+	fixture.window.reopenHandler()
+	fixture.tray.handlers.OpenMainWindow()
+	require.True(t, fixture.window.closeHandler())
+	require.Equal(t, []bool{true}, fixture.window.requestAttention)
+	require.Zero(t, fixture.window.showCount)
+	require.Zero(t, fixture.window.hideCount)
+	require.Zero(t, openCount)
+
+	source.state.Pending = nil
+	source.listener()
+	(<-windowUpdates)()
+	require.Equal(t, []bool{true, false}, fixture.window.requestAttention)
 }
 
 func TestConnectRequestResolvedBeforeQueuedUpdateDoesNotShowWindow(t *testing.T) {

@@ -109,6 +109,21 @@ describe("runDeploy", () => {
 		expect(setupState.isDeploying).toBe(false);
 	});
 
+	it("后台未加载时保留状态并显示部署错误", async () => {
+		vi.spyOn(deskSetupSource, "deploy").mockResolvedValue({
+			state: "stopped",
+			appVersion: "1.0.0",
+			serviceVersion: "1.0.0",
+			message: "后台服务已部署但没有运行",
+		});
+
+		await runDeploy();
+
+		expect(setupState.deployStatus.state).toBe("stopped");
+		expect(setupState.deployError).toBe("后台服务已部署但没有运行");
+		expect(setupState.isDeploying).toBe(false);
+	});
+
 	it("后端返回 bundle-not-installed 时保留后端文案", async () => {
 		vi.spyOn(deskSetupSource, "deploy").mockResolvedValue({
 			state: "bundle-not-installed",

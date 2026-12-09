@@ -1,6 +1,6 @@
 // 启动 Moonlight 串流进程并提供等待与终止操作
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package moonlight
 
@@ -98,6 +98,14 @@ func (process *StreamProcess) Wait() error {
 
 // Stop 终止进程并等待其退出，先请求正常结束，超过等待时长后强制结束，可重复调用。
 func (process *StreamProcess) Stop() error {
+	ctx, cancel := context.WithTimeout(context.Background(), process.stopGrace+defaultStopGrace)
+	defer cancel()
+
+	return process.StopWithContext(ctx)
+}
+
+// StopWithContext 使用启动时的进程句柄请求结束，并限时核验实际停止。
+func (process *StreamProcess) StopWithContext(ctx context.Context) error {
 	process.stopOnce.Do(func() {
 		process.stopMutex.Lock()
 		process.isStopped = true
@@ -110,21 +118,29 @@ func (process *StreamProcess) Stop() error {
 		}
 
 		process.requestStop()
-
-		timer := time.NewTimer(process.stopGrace)
-		defer timer.Stop()
-
-		select {
-		case <-process.done:
-		case <-timer.C:
-			_ = process.command.Process.Kill()
-			<-process.done
-		}
 	})
 
-	<-process.done
+	timer := time.NewTimer(process.stopGrace)
+	defer timer.Stop()
 
-	return nil
+	select {
+	case <-process.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+	}
+
+	if err := process.command.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return fmt.Errorf("强制结束 Moonlight 失败: %w", err)
+	}
+
+	select {
+	case <-process.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // requestStop 请求进程正常结束，Windows 不支持信号，直接强制结束。

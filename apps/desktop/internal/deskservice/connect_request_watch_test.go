@@ -131,6 +131,77 @@ func TestWatchConnectRequestsDeliversBeforeStreamEnds(t *testing.T) {
 	require.Len(t, emitter.getNamed(EventConnectRequests), 1)
 }
 
+func TestPrepareQuitCancelsConfirmationStreamAndClearsPending(t *testing.T) {
+	streamDone := make(chan struct{})
+	var connections atomic.Int32
+	handler := &connectRequestTestHandler{watch: func(ctx context.Context, stream *connect.ServerStream[desklinkv1.WatchConnectRequestsResponse]) error {
+		if connections.Add(1) != 1 {
+			t.Error("明确退出后重新订阅了确认流")
+
+			return nil
+		}
+
+		defer close(streamDone)
+
+		if err := stream.Send(buildPendingConnectMessage("request-a")); err != nil {
+			return err
+		}
+
+		<-ctx.Done()
+
+		return nil
+	}}
+	service, emitter := newConnectRequestTestService(t, handler, nil)
+	emitter.waitForCount(t, EventConnectRequests, 1)
+	initial := service.GetConnectRequests()
+	require.NotNil(t, initial.Pending)
+	notifications := make(chan ConnectRequestsResponse, 1)
+	service.AddConnectRequestListener(func() { notifications <- service.GetConnectRequests() })
+
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
+	defer cancel()
+	require.NoError(t, PrepareQuit(ctx, service, false))
+
+	select {
+	case <-streamDone:
+	case <-ctx.Done():
+		t.Fatal("明确退出后本机确认流仍在运行")
+	}
+
+	require.EqualValues(t, 1, connections.Load())
+	cleared := service.GetConnectRequests()
+	require.Nil(t, cleared.Pending)
+	require.Greater(t, cleared.Revision, initial.Revision)
+	require.Equal(t, []any{initial, cleared}, emitter.getNamed(EventConnectRequests))
+
+	select {
+	case notification := <-notifications:
+		require.Equal(t, cleared, notification)
+	default:
+		t.Fatal("明确退出未清除窗口的待确认提示")
+	}
+}
+
+func TestPrepareQuitPublishesOneTerminalConfirmationStateAfterResolution(t *testing.T) {
+	emitter := &fakeEmitter{}
+	service := NewDeskService(Options{Emitter: emitter})
+	service.publishConnectRequests(buildPendingConnectMessage("request-a"))
+	service.publishConnectRequests(&desklinkv1.WatchConnectRequestsResponse{RequestId: "request-a", IsResolved: true})
+	resolved := service.GetConnectRequests()
+	require.Nil(t, resolved.Pending)
+
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
+	defer cancel()
+	require.NoError(t, PrepareQuit(ctx, service, false))
+	require.NoError(t, PrepareQuit(ctx, service, false))
+
+	terminal := service.GetConnectRequests()
+	require.Equal(t, ConnectRequestsResponse{Revision: resolved.Revision + 1}, terminal)
+	events := emitter.getNamed(EventConnectRequests)
+	require.Len(t, events, 3)
+	require.Equal(t, terminal, events[2])
+}
+
 func TestWatchConnectRequestsReconnectsAndRestoresPending(t *testing.T) {
 	closeFirstStream := make(chan struct{})
 	retry := make(chan struct{})

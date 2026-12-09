@@ -1,6 +1,6 @@
 // 更新状态机与调度器：定时检查、下载校验、会话结束后安装
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package updater
 
@@ -56,6 +56,9 @@ var (
 
 	// ErrNoUpdate 表示当前没有可安装的新版本。
 	ErrNoUpdate = errors.New("没有可安装的新版本")
+
+	// ErrClosed 表示退出已取消更新服务及其后台任务。
+	ErrClosed = errors.New("更新服务已关闭")
 )
 
 // Status 是展示给界面的更新状态快照。
@@ -123,6 +126,7 @@ type Updater struct {
 	selected        Package
 	lastPercent     int64
 	isScheduleStart bool
+	isClosed        bool
 }
 
 // New 创建 Updater 并读取设置与待确认的安装记录，缺少必填依赖时返回错误。
@@ -183,24 +187,32 @@ func (updater *Updater) GetStatus() Status {
 // Start 启动后台调度：先检查一次，之后按间隔检查，自动检查关闭时只等待不检查，重复调用无效。
 func (updater *Updater) Start() {
 	updater.mutex.Lock()
-	if updater.isScheduleStart {
+	if updater.isScheduleStart || updater.isClosed {
 		updater.mutex.Unlock()
 
 		return
 	}
 
 	updater.isScheduleStart = true
-	updater.mutex.Unlock()
-
 	updater.tasks.Add(1)
+	updater.mutex.Unlock()
 
 	go updater.runSchedule()
 }
 
 // Close 取消后台任务并等待其结束。
 func (updater *Updater) Close() {
-	updater.cancelBase()
+	updater.Cancel()
 	updater.tasks.Wait()
+}
+
+// Cancel 取消正在运行的更新任务，无需等待任务退出。
+func (updater *Updater) Cancel() {
+	updater.mutex.Lock()
+	updater.isClosed = true
+	updater.mutex.Unlock()
+
+	updater.cancelBase()
 }
 
 // SetAutoCheck 设置是否自动检查并保存，保存失败时返回错误但内存中的开关已生效。
@@ -226,7 +238,25 @@ func (updater *Updater) DismissInstallResult() {
 
 // CheckNow 立即检查一次，不受自动检查开关影响，已有流程进行时返回 ErrBusy。
 func (updater *Updater) CheckNow(ctx context.Context) (Status, error) {
-	err := updater.check(ctx)
+	updater.mutex.Lock()
+	if updater.isClosed {
+		status := updater.status
+		updater.mutex.Unlock()
+
+		return status, ErrClosed
+	}
+
+	updater.tasks.Add(1)
+	updater.mutex.Unlock()
+	defer updater.tasks.Done()
+
+	checkCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	stopCancel := context.AfterFunc(updater.baseCtx, cancel)
+	defer stopCancel()
+
+	err := updater.check(checkCtx)
 
 	return updater.GetStatus(), err
 }
@@ -235,6 +265,10 @@ func (updater *Updater) CheckNow(ctx context.Context) (Status, error) {
 func (updater *Updater) StartUpdate() error {
 	updater.mutex.Lock()
 	defer updater.mutex.Unlock()
+
+	if updater.isClosed {
+		return ErrClosed
+	}
 
 	isRetryable := updater.status.State == StateFailed && updater.selected.Installer.Name != ""
 	if updater.status.State != StateAvailable && !isRetryable {
@@ -266,7 +300,7 @@ func (updater *Updater) runSchedule() {
 
 	for {
 		if updater.GetStatus().IsAutoCheckEnabled {
-			if err := updater.check(updater.baseCtx); err != nil && !errors.Is(err, ErrBusy) {
+			if err := updater.check(updater.baseCtx); err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrClosed) {
 				updater.logger.Warn("自动检查更新失败", "error", err)
 			}
 		}
@@ -281,6 +315,10 @@ func (updater *Updater) runSchedule() {
 
 // check 请求最新 Release 并更新状态，开发构建与忙碌状态不发请求。
 func (updater *Updater) check(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	if updater.options.CurrentVersion == DevVersion {
 		updater.apply(func(status *Status) {
 			status.Message = "开发构建不检查更新"
@@ -290,6 +328,12 @@ func (updater *Updater) check(ctx context.Context) error {
 	}
 
 	updater.mutex.Lock()
+	if updater.isClosed {
+		updater.mutex.Unlock()
+
+		return ErrClosed
+	}
+
 	if updater.isBusyState() {
 		updater.mutex.Unlock()
 

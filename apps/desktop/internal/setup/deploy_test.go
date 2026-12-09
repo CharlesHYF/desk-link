@@ -2,21 +2,26 @@
 
 // 部署流程测试：应用包位置拒绝、AppleScript 转义、授权取消与部署后重新查询
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package setup
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"connectrpc.com/connect"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 )
 
@@ -307,6 +312,199 @@ func TestDeployReturnsRequeriedStatusOnSuccess(t *testing.T) {
 	assert.Equal(t, DeployStateReady, response.State)
 	assert.Equal(t, testAppVersion, response.ServiceVersion)
 	assert.Len(t, runner.findCalls("osascript"), 1)
+}
+
+func TestDeployWaitsForAuthenticatedRuntimeAfterAuthorization(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	service, runner := newDeployableService(t)
+	runner.handler = func(name string, _ []string) ([]byte, error) {
+		if name == "osascript" {
+			writeDeployedFiles(t, service.Layout)
+
+			return nil, nil
+		}
+
+		if name == service.Layout.HelperBinary() {
+			return []byte(testAppVersion + "\n"), nil
+		}
+
+		return nil, nil
+	}
+
+	var queries int
+	service.GetRuntimeState = func(context.Context) (string, error) {
+		queries++
+		switch queries {
+		case 1:
+			return "", fmt.Errorf("本机接口暂未就绪: %w", os.ErrNotExist)
+		case 2:
+			return "", connect.NewError(connect.CodeUnimplemented, errors.New("404 Not Found"))
+		case 3:
+			return localapi.RuntimeStarting, nil
+		default:
+			return localapi.RuntimeRunning, nil
+		}
+	}
+
+	response, err := service.Deploy(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, DeployStateReady, response.State)
+	assert.True(t, response.IsServiceLoaded)
+	assert.Equal(t, 4, queries)
+	assert.Len(t, runner.findCalls("osascript"), 1)
+
+	ready, err := service.Deploy(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, DeployStateReady, ready.State)
+	assert.Equal(t, 5, queries)
+	assert.Len(t, runner.findCalls("osascript"), 1)
+}
+
+func TestDeployReportsRuntimeFailureWithoutRequestingAuthorizationAgain(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	for _, scenario := range []struct {
+		name    string
+		state   string
+		err     error
+		message string
+	}{
+		{
+			name:    "等待明确打开",
+			state:   localapi.RuntimeWaiting,
+			message: "后台服务等待启动",
+		},
+		{
+			name:    "后台启动失败",
+			state:   localapi.RuntimeFailed,
+			message: "后台服务启动失败",
+		},
+		{
+			name:    "认证失败",
+			err:     connect.NewError(connect.CodeUnauthenticated, errors.New("认证失败")),
+			message: "无法核验后台服务的运行状态",
+		},
+		{
+			name:    "发现文件不可读",
+			err:     os.ErrPermission,
+			message: "无法核验后台服务的运行状态",
+		},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			service, runner := newDeployableService(t)
+			writeDeployedFiles(t, service.Layout)
+			runner.handler = func(name string, _ []string) ([]byte, error) {
+				if name == service.Layout.HelperBinary() {
+					return []byte(testAppVersion + "\n"), nil
+				}
+
+				return nil, nil
+			}
+
+			var queries int
+			service.GetRuntimeState = func(context.Context) (string, error) {
+				queries++
+
+				return scenario.state, scenario.err
+			}
+
+			_, err := service.Deploy(t.Context())
+
+			require.ErrorContains(t, err, scenario.message)
+			assert.Equal(t, 1, queries)
+			assert.Empty(t, runner.findCalls("osascript"))
+		})
+	}
+}
+
+func TestDeployDoesNotRequestAuthorizationAfterPreflightCancellation(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	service, runner := newDeployableService(t)
+	writeDeployedFiles(t, service.Layout)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	runner.handler = func(name string, _ []string) ([]byte, error) {
+		if name == service.Layout.HelperBinary() {
+			cancel()
+
+			return nil, context.Canceled
+		}
+
+		return nil, nil
+	}
+
+	_, err := service.Deploy(ctx)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, runner.findCalls("osascript"))
+}
+
+func TestDeployRuntimeWaitReportsTimeoutAndCancellation(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	service, runner := newDeployableService(t)
+	writeDeployedFiles(t, service.Layout)
+	runner.handler = func(name string, _ []string) ([]byte, error) {
+		if name == service.Layout.HelperBinary() {
+			return []byte(testAppVersion + "\n"), nil
+		}
+
+		return nil, nil
+	}
+
+	timeoutContext, stopTimeout := context.WithTimeout(t.Context(), 350*time.Millisecond)
+	defer stopTimeout()
+
+	service.GetRuntimeState = func(context.Context) (string, error) {
+		return localapi.RuntimeStarting, nil
+	}
+
+	_, err := service.Deploy(timeoutContext)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.ErrorContains(t, err, "等待后台服务启动超时")
+
+	cancelContext, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	service.GetRuntimeState = func(context.Context) (string, error) {
+		cancel()
+
+		return localapi.RuntimeRunning, nil
+	}
+
+	_, err = service.Deploy(cancelContext)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, runner.findCalls("osascript"))
+}
+
+func TestGetDeployStatusDistinguishesRegisteredServiceFromRunningBusiness(t *testing.T) {
+	skipUnlessDarwin(t)
+
+	service, runner := newDeployableService(t)
+	writeDeployedFiles(t, service.Layout)
+	runner.handler = func(name string, _ []string) ([]byte, error) {
+		if name == service.Layout.HelperBinary() {
+			return []byte(testAppVersion + "\n"), nil
+		}
+
+		return nil, nil
+	}
+
+	service.GetRuntimeState = func(context.Context) (string, error) { return localapi.RuntimeWaiting, nil }
+	idle, err := service.GetDeployStatus(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, DeployStateStopped, idle.State)
+	require.True(t, idle.IsServiceLoaded)
+
+	service.GetRuntimeState = func(context.Context) (string, error) { return localapi.RuntimeRunning, nil }
+	active, err := service.GetDeployStatus(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, DeployStateReady, active.State)
+	require.True(t, active.IsServiceLoaded)
 }
 
 // writeBundleHelper 在应用包内写入服务程序并返回其路径。

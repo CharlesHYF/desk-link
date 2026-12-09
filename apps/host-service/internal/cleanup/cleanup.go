@@ -121,10 +121,6 @@ func newCleaner(options Options) *cleaner {
 		runner = macdeploy.ExecRunner{}
 	}
 
-	if options.stopLegacySunshineProcesses == nil {
-		options.stopLegacySunshineProcesses = macdeploy.StopLegacySunshineProcesses
-	}
-
 	logger := options.Logger
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)

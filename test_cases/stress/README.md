@@ -76,3 +76,9 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 运行 `bash test_cases/stress/sunshine_permissions.sh`。测试以独立回环服务运行真实本机 API 和令牌校验，分为已认证权限查询、开始检查/申请/取消以及无令牌拒绝三个场景。不发起实际系统授权。k6 阈值定义在 `sunshine_permissions.js`，结果见 `report.md`。
 
 macOS 用户会话日志导出使用 `DESKLINK_STRESS_SUNSHINE_RUNTIME_LOG=1 bash test_cases/stress/run.sh remote_api` 验证。诊断包读取两个约 1 MiB 的合成日志，其中一个来自 Sunshine 用户会话的固定文件。场景复用原导出频率和阈值。默认回环端口已被占用时，可以用 `DESKLINK_STRESS_REMOTE_PORT` 指定其他空闲端口。
+
+## 本机后台启停
+
+`bash test_cases/stress/runtime_lifecycle.sh` 使用随机回环地址和临时目录运行实际的生命周期认证、状态及停止受理。每轮核对当前操作、幂等重传、无令牌拒绝，阈值由 k6 判断。进程停止及系统恢复由实际安装态验收。
+
+`bash test_cases/stress/runtime_lifecycle.sh connection_quit` 使用隔离的本机会话接口及替身对端。压测带原编号的停止重传和替代会话校验，阈值见 `connection_quit.js`。

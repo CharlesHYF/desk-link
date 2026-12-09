@@ -218,13 +218,15 @@ Start(ctx)
 | --- | --- |
 | 接口 | `type ServiceControl interface { Start(ctx context.Context) error; Stop(ctx context.Context) error }` |
 | macOS 实现 | `func NewLaunchdServiceControl(label string, plistPath string) ServiceControl` |
-| Windows 实现 | `func NewWindowsServiceControl(name string) ServiceControl`，非 Windows 构建的所有方法返回 `ErrServiceUnsupported` |
+| Windows 实现 | `func NewWindowsServiceControl(name, binaryPath string) ServiceControl`，非 Windows 构建的所有方法返回 `ErrServiceUnsupported` |
 | 可选方法 | 实现可提供 `Name() string`，Manager 用它给错误信息带上服务名，缺省为 `desk-link-sunshine` |
 
 - `Start`：等到服务进入运行状态或 ctx 到期。`Stop`：服务已停止时返回 nil。
 - launchd `Start`：`launchctl kickstart system/<label>`；错误被判定为服务未加载（退出码 3、5、113，或 stderr 含 `Could not find`、`No such process`，与 `macdeploy.IsServiceNotLoaded` 同一规则）时，先 `launchctl bootstrap system <plistPath>` 再 kickstart 一次；之后每 200 毫秒执行 `launchctl print system/<label>` 直到输出出现 `pid = N`。
 - launchd `Stop`：`launchctl kill SIGTERM system/<label>`，服务未加载或没有进程时直接返回 nil；否则轮询 `launchctl print` 直到没有 pid 或服务已卸载。命令通过 `macdeploy.CommandRunner` 注入，等待上限为 ctx 与 30 秒中较短者。
 - Windows `Start`：用 `golang.org/x/sys/windows/svc/mgr` 连接服务控制管理器，服务正在停止时先等到 Stopped，已是 Running 直接返回，否则 Start 并轮询到 Running。`Stop`：已是 Stopped 返回 nil，否则发送 `svc.Stop` 并轮询到 Stopped。
+
+Windows 停止前核验 SCM 注册的程序和现场进程路径均为已安装的 wrapper。服务处于停止中时等待 SCM 确认，返回错误时保留完整原因。
 
 ### 业务流程
 ```ascii
@@ -315,7 +317,7 @@ macOS 已部署实例在主控台用户的 Aqua 会话中运行。root 管理程
 单元测试在 `packages/core/sunshine/*_test.go`，用例清单见 `test_cases/core/unit/sunshine_test_cases.md` 与 `sunshine_service_control_test_cases.md`，服务模式写配置先于启动服务的回归见 `test_cases/core/regression/sunshine_service_config_order.md`，托盘关闭的回归见 `test_cases/core/regression/sunshine_system_tray_disabled.md`。启动与停止用测试二进制自身冒充 Sunshine（按 Sunshine 的命令行约定解析参数、在 P 与 P+1 上提供 `/serverinfo` 与管理接口），不依赖真实 Sunshine。
 
 ### desk-link 服务如何选择启动模式
-desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine")`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
+desk-link 服务启动时由 `apps/host-service/internal/daemon` 的 `resolveSunshineLaunch` 选择：已部署的 macOS（当前程序等于 `macdeploy.Layout.HelperBinary()`，且 `macdeploy.ResolveSunshineExecutable` 能从 `layout.SunshineAppBundle()` 解析出可执行文件，先取约定名 `sunshine`，不存在时读 `Info.plist` 的 `CFBundleExecutable`）用 `NewLaunchdServiceControl(macdeploy.SunshineLabel, layout.SunshinePlist())`，Windows 安装目录下存在 `sunshine\sunshine.exe` 时用 `NewWindowsServiceControl("desk-link-sunshine", wrapperPath)`，两者都以服务模式启动；`DESKLINK_SUNSHINE_BIN` 与 macOS 应用包内直接运行用子进程模式，应用包内同样按 `Contents/Resources/Sunshine.app` 调用 `ResolveSunshineExecutable` 解析。完整规则见 docs/modules/host-service/overview.md。
 
 ### Windows 服务启动方式（T4 installer）
 Windows 安装器把 `desk-link-sunshine` 注册为手动启动（SCM 按需启动），安装流程只启动 `desk-link`。`sunshine.conf` 只由 `desk-link` 写入，所以由 `desk-link` 写好配置后启动、退出前停止该服务，开机不自启。服务名不变，程序路径改为 `sunshine\tools\sunshinesvc.exe`、服务不再带参数，conf 的目标位置为 `sunshine\config\sunshine.conf`（`Options.ConfigFile` 非空时 Manager 用 `Layout.WithConfigFile` 覆盖，daemon 在 Windows 服务模式下传入），见 `docs/modules/installer/layout.md` 与 `docs/decisions.md` 第 32 条。

@@ -95,10 +95,25 @@ func TestBuildCorePlist(t *testing.T) {
 	assert.Equal(t, CoreLabel, entries["Label"].Text)
 	assert.Equal(t, []string{"/Library/PrivilegedHelperTools/com.desklink.core", "run"}, entries["ProgramArguments"].Strings)
 	assert.True(t, entries["RunAtLoad"].IsTrue)
-	assert.True(t, entries["KeepAlive"].IsTrue)
+	assert.Contains(t, string(content), "<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>")
 	assert.Equal(t, "/Library/Logs/DeskLink/core.log", entries["StandardOutPath"].Text)
 	assert.Equal(t, "/Library/Logs/DeskLink/core.log", entries["StandardErrorPath"].Text)
 	assert.NotContains(t, entries, "WorkingDirectory")
+}
+
+func TestCorePlistDeclaresDemandActivationWithoutUnconditionalKeepAlive(t *testing.T) {
+	layout, err := NewLayout("")
+	require.NoError(t, err)
+
+	content, err := BuildCorePlist(layout)
+	require.NoError(t, err)
+	plist := string(content)
+
+	require.Contains(t, plist, "<key>SuccessfulExit</key>")
+	require.Contains(t, plist, "<key>SockPathName</key>")
+	require.Contains(t, plist, "/Library/Application Support/DeskLink/core-activate.sock")
+	require.Contains(t, plist, "<key>StartInterval</key>")
+	require.NotContains(t, plist, "<key>KeepAlive</key>\n\t<true/>")
 }
 
 func TestBuildSunshinePlist(t *testing.T) {

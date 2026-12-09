@@ -121,6 +121,9 @@ type DeskService struct {
 	attempt            *connectAttempt
 	isClipboardRunning bool
 	tasks              sync.WaitGroup
+	shutdownDone       chan struct{}
+	shutdownAttempt    *connectAttempt
+	shutdownErr        error
 
 	pendingConnectRequest   ConnectRequestResponse
 	connectRequestRevision  uint64

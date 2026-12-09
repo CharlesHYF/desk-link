@@ -50,6 +50,13 @@ type sunshineProcessSource struct {
 	signal func(sunshineProcessTarget, ProcessIdentity, syscall.Signal) error
 }
 
+// InstalledSunshineStopOptions 配置已安装 Sunshine 的命令执行与旧进程核验。
+type InstalledSunshineStopOptions struct {
+	Runner CommandRunner
+	// StopLegacyProcesses 为空时使用原生进程检查。
+	StopLegacyProcesses func(context.Context, Layout) error
+}
+
 // SunshineSessionControl 仅控制已安装的 Sunshine 和已登记的 Aqua 会话。
 type SunshineSessionControl struct {
 	owner     ConsoleUser
@@ -202,17 +209,50 @@ func (control *SunshineSessionControl) Stop(ctx context.Context) error {
 			return errors.Join(fmt.Errorf("停止 Sunshine 用户服务失败: %w", err), stopSunshineProcesses(stopCtx, control.target, control.processes))
 		}
 
-		isLoaded, err = control.checkJob(stopCtx)
-		if err != nil {
-			return errors.Join(err, stopSunshineProcesses(stopCtx, control.target, control.processes))
-		}
-
-		if isLoaded {
-			return errors.Join(errors.New("停止后仍能查到 Sunshine 用户服务"), stopSunshineProcesses(stopCtx, control.target, control.processes))
-		}
+		return stopSunshineProcessesWithJobCheck(stopCtx, control.target, control.processes, control.checkJob)
 	}
 
 	return stopSunshineProcesses(stopCtx, control.target, control.processes)
+}
+
+// StopInstalledSunshine 核验部署记录并停止已登记的用户作业与旧系统作业。
+func StopInstalledSunshine(ctx context.Context, layout Layout, options InstalledSunshineStopOptions) error {
+	runner := options.Runner
+	if runner == nil {
+		runner = ExecRunner{}
+	}
+
+	record, err := ReadSunshineInstallRecord(layout)
+	if err != nil {
+		return err
+	}
+
+	layout, hasPrevious, err := ResolveSunshineStopLayout(ctx, runner, layout, record)
+	if err != nil {
+		return err
+	}
+
+	if err := StopLegacySunshineJob(ctx, runner); err != nil {
+		return err
+	}
+
+	if !hasPrevious {
+		return nil
+	}
+
+	if record.SunshineUser != nil {
+		control := NewSunshineSessionControl(layout, *record.SunshineUser, runner)
+		if err := control.Stop(ctx); err != nil {
+			return err
+		}
+	}
+
+	stopLegacyProcesses := options.StopLegacyProcesses
+	if stopLegacyProcesses == nil {
+		stopLegacyProcesses = StopLegacySunshineProcesses
+	}
+
+	return stopLegacyProcesses(ctx, layout)
 }
 
 // StopLegacySunshineJob 停止旧 system 作业并复核已卸载。
@@ -302,21 +342,42 @@ func isSunshineJobNotLoaded(err error) bool {
 }
 
 func stopSunshineProcesses(ctx context.Context, target sunshineProcessTarget, source sunshineProcessSource) error {
+	return stopSunshineProcessesWithJobCheck(ctx, target, source, nil)
+}
+
+// stopSunshineProcessesWithJobCheck 在同一截止时间内停止自有进程并核验作业已卸载。
+func stopSunshineProcessesWithJobCheck(ctx context.Context, target sunshineProcessTarget, source sunshineProcessSource, checkJob func(context.Context) (bool, error)) error {
 	graceDeadline := time.Now().Add(processGracePeriod)
 	ticker := time.NewTicker(processPollInterval)
 	defer ticker.Stop()
 
 	signaled := make(map[ProcessIdentity]syscall.Signal)
 	isEmpty := false
+	isJobLoaded := false
 
-	for {
+	for ctx.Err() == nil {
 		processes, err := source.list(target)
 		if err != nil {
 			return err
 		}
 
+		if ctx.Err() != nil {
+			break
+		}
+
 		if len(processes) == 0 && isEmpty {
-			return nil
+			if checkJob == nil {
+				return nil
+			}
+
+			isJobLoaded, err = checkJob(ctx)
+			if err != nil {
+				return errors.Join(err, ctx.Err())
+			}
+
+			if !isJobLoaded && ctx.Err() == nil {
+				return nil
+			}
 		}
 
 		isEmpty = len(processes) == 0
@@ -340,8 +401,13 @@ func stopSunshineProcesses(ctx context.Context, target sunshineProcessTarget, so
 
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("未能核实所有 Sunshine 进程退出: %w", ctx.Err())
 		case <-ticker.C:
 		}
 	}
+
+	if isEmpty && isJobLoaded {
+		return fmt.Errorf("停止后仍能查到 Sunshine 用户服务: %w", ctx.Err())
+	}
+
+	return fmt.Errorf("未能核实所有 Sunshine 进程退出: %w", ctx.Err())
 }

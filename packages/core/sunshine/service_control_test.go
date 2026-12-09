@@ -1,6 +1,6 @@
 // launchd 与 Windows 服务控制的单元测试，命令执行用假 runner
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 package sunshine
 
@@ -238,7 +238,7 @@ func TestWindowsServiceControlIsUnsupportedOffWindows(t *testing.T) {
 		t.Skip("Windows 上由真实服务控制管理器处理")
 	}
 
-	control := NewWindowsServiceControl("desk-link-sunshine")
+	control := NewWindowsServiceControl("desk-link-sunshine", "sunshinesvc.exe")
 
 	require.ErrorIs(t, control.Start(context.Background()), ErrServiceUnsupported)
 	require.ErrorIs(t, control.Stop(context.Background()), ErrServiceUnsupported)

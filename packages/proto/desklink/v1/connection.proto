@@ -1,6 +1,6 @@
 // 控制端本机的连接编排接口，供桌面界面发起连接、配对与断开
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-09
 
 syntax = "proto3";
 
@@ -89,6 +89,8 @@ message ConnectDeviceResponse {
   string pairing_pin = 6;
   string device_name = 7;
   string certificate_fingerprint = 8;
+  // 支持按会话编号核对结束请求时为 true
+  bool can_end_by_session_id = 9;
 }
 
 message PairDeviceRequest {
@@ -99,6 +101,8 @@ message PairDeviceResponse {}
 
 message EndConnectionRequest {
   string device_id = 1;
+  // 非空时只结束同一编号的会话，原会话已结束时返回成功
+  string session_id = 2;
 }
 
 message EndConnectionResponse {}

@@ -6,6 +6,7 @@ package deskservice
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,6 +20,8 @@ const watchInitialBackoff = time.Second
 
 // watchMaxBackoff 是重连等待时长上限，避免服务长时间不可用时等待过久。
 const watchMaxBackoff = 10 * time.Second
+
+var errDesktopClosing = errors.New("DeskLink 正在退出")
 
 // ServiceStartup 在应用启动时开始监视节点状态与待确认请求，ctx 在应用退出前取消。
 func (service *DeskService) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
@@ -43,27 +46,107 @@ func (service *DeskService) ServiceStartup(ctx context.Context, options applicat
 	return nil
 }
 
-// ServiceShutdown 取消后台监视与进行中的连接，等待它们退出后不再推送事件。
+// ServiceShutdown 取消本地任务，Wails 主线程无需等待后台停止。
 func (service *DeskService) ServiceShutdown() error {
+	service.beginShutdown(context.Background(), false, false)
+
+	return nil
+}
+
+// PrepareQuit 在后台等待桌面资源释放并返回真实结果。
+func PrepareQuit(ctx context.Context, service *DeskService, hasVerifiedCoreStop bool) error {
+	done := service.beginShutdown(ctx, true, hasVerifiedCoreStop)
+
+	select {
+	case <-done:
+		service.mutex.Lock()
+		defer service.mutex.Unlock()
+
+		return service.shutdownErr
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (service *DeskService) beginShutdown(ctx context.Context, isNativeQuit bool, hasVerifiedCoreStop bool) <-chan struct{} {
 	service.mutex.Lock()
+	isRetry := service.shutdownDone != nil
+	if isRetry {
+		select {
+		case <-service.shutdownDone:
+			if !isNativeQuit || service.shutdownErr == nil {
+				defer service.mutex.Unlock()
+
+				return service.shutdownDone
+			}
+		default:
+			defer service.mutex.Unlock()
+
+			return service.shutdownDone
+		}
+	}
+
 	service.isClosed = true
+
+	// 明确退出仍可能保留窗口，需用新序号关闭已经显示的确认提示。
+	shouldClearConnectRequests := isNativeQuit && !isRetry
 	service.pendingConnectRequest = ConnectRequestResponse{}
+	var clearedRequests ConnectRequestsResponse
+	var requestListeners []func()
+
+	if shouldClearConnectRequests {
+		service.connectRequestRevision++
+		clearedRequests = service.getConnectRequestsLocked()
+		requestListeners = append(requestListeners, service.connectRequestListeners...)
+	}
+
+	if service.shutdownAttempt == nil {
+		service.shutdownAttempt = service.attempt
+	}
+
 	cancelLifecycle := service.cancelLifecycle
-	attempt := service.attempt
+	attempt := service.shutdownAttempt
+	done := make(chan struct{})
+	service.shutdownDone = done
 	service.mutex.Unlock()
 
 	cancelLifecycle()
-	service.sender.Wait()
 
-	var stopError error
+	go func() {
+		if shouldClearConnectRequests {
+			if service.emitter != nil {
+				service.emitter.Emit(EventConnectRequests, clearedRequests)
+			}
 
-	if attempt != nil {
-		stopError = attempt.stop()
-	}
+			for _, listener := range requestListeners {
+				service.notifyConnectRequestListener(listener)
+			}
+		}
 
-	service.tasks.Wait()
+		var stopErr error
+		var hadActive bool
+		if attempt != nil {
+			if isNativeQuit {
+				hadActive, stopErr = attempt.stopForQuit(ctx, isRetry, hasVerifiedCoreStop)
+			} else {
+				stopErr = attempt.stop()
+			}
+		}
 
-	return stopError
+		service.tasks.Wait()
+		service.sender.Wait()
+
+		if isNativeQuit && attempt != nil && !hadActive {
+			_, stopErr = attempt.stopForQuit(ctx, isRetry, hasVerifiedCoreStop)
+		}
+
+		service.mutex.Lock()
+		service.shutdownErr = stopErr
+		close(done)
+		service.mutex.Unlock()
+	}()
+
+	return done
 }
 
 // recoverTask 捕获后台任务的 panic 并记录，避免拖垮整个进程。

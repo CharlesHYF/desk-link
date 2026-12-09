@@ -10,8 +10,11 @@ import type {
 	DeskSetupSource,
 	OpenPermissionSettingsReqVO,
 	PermissionStatusRespVO,
+	RuntimeRecoveryRespVO,
 	UpdatePermissionCheckReqVO,
 } from "@/types";
+
+const RUNTIME_RECOVERY_POLL_MS = 2000;
 
 /**
  * 按绑定全名调用 Wails 方法，运行时模块在首次调用时才加载，避免导入时写入 window._wails
@@ -28,6 +31,45 @@ async function callBinding<TResult>(methodName: string, ...args: unknown[]): Pro
 export const wailsDeskSetupSource: DeskSetupSource = {
 	getDeployStatus() {
 		return callBinding<DeployStatusRespVO>("GetDeployStatus");
+	},
+
+	watchRuntimeRecovery(handler) {
+		let isCancelled = false;
+		let requestVersion = 0;
+		let unsubscribe: (() => void) | null = null;
+		let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+
+		function refresh(): void {
+			clearTimeout(recoveryTimer);
+			const version = ++requestVersion;
+
+			void callBinding<RuntimeRecoveryRespVO>("GetRuntimeRecoveryStatus").then((status) => {
+				if (isCancelled || version !== requestVersion) {
+					return;
+				}
+
+				handler(status);
+
+				if (status.message !== "") {
+					recoveryTimer = setTimeout(refresh, RUNTIME_RECOVERY_POLL_MS);
+				}
+			}).catch(() => undefined);
+		}
+
+		void import("@wailsio/runtime").then(({ Events }) => {
+			if (isCancelled) {
+				return;
+			}
+
+			unsubscribe = Events.On("setup:runtime-recovery-changed", refresh);
+			refresh();
+		});
+
+		return () => {
+			isCancelled = true;
+			clearTimeout(recoveryTimer);
+			unsubscribe?.();
+		};
 	},
 
 	deploy() {

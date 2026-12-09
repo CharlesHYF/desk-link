@@ -6,4 +6,5 @@ Linux CI 的清理用例在临时目录内模拟 macOS 部署。旧部署调用�
 | --- | --- | --- |
 | `TestRunExecutesCommandsInPRDOrder` 等原有清理用例 | Linux 和 macOS，模拟命令与进程核验 | 原有命令顺序、删除范围和失败处理断言全部通过 |
 | `TestRunPreservesFilesWhenLegacyProcessInspectionFails` | 已核验旧 system 作业卸载，但旧进程检查失败 | 上报原错误，保留 Sunshine plist、配置、安装记录、核心服务和日志 |
+| `TestRunRequiresRegisteredSunshineJobVerificationBeforeLegacyProcesses` | 可信记录登记了用户会话，查询对应 GUI 作业返回 I/O 错误 | 上报查询错误，保留用户与系统作业文件，旧进程核验未被调用 |
 | `TestRunPreservesDeploymentWhenLegacyProcessInspectionUnavailable` | Linux 或无 cgo 的 macOS，使用默认进程检查 | 返回 `ErrNoConsoleUser` 并保留部署文件，停止后续清理 |

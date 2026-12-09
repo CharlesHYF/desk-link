@@ -1,6 +1,6 @@
 // desk-link 后台服务入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 package main
 
@@ -94,17 +94,10 @@ func dispatch(ctx context.Context, logger *slog.Logger, args []string) int {
 // runDaemon 经 winservice.Run 解析默认配置并运行后台服务，Windows 由 SCM 启动时接管停止信号。
 func runDaemon(logger *slog.Logger) int {
 	err := winservice.Run(serviceName, func(ctx context.Context) error {
-		options, err := daemon.DefaultOptions()
-		if err != nil {
-			logger.Error("解析 desk-link 运行配置失败", "error", err)
-
-			return err
-		}
-
 		signalCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		defer stop()
 
-		return daemon.Run(signalCtx, logger, options)
+		return daemon.RunDefault(signalCtx, logger)
 	})
 	if err != nil {
 		logger.Error("desk-link 服务异常退出", "error", err)

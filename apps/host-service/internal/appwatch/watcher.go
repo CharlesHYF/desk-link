@@ -75,7 +75,16 @@ func NewWatcher(options WatcherOptions) (*Watcher, error) {
 
 // Run 启动时立即检查一次，之后由文件事件与轮询驱动，直到确认删除并完成回调或 ctx 取消；ctx 取消返回 nil。
 func (watcher *Watcher) Run(ctx context.Context) error {
-	if err := watcher.loadRecord(); err != nil {
+	return watcher.run(ctx, false)
+}
+
+// RunMaintenance 检查安装状态，应用在位或删除等待结束后返回。
+func (watcher *Watcher) RunMaintenance(ctx context.Context) error {
+	return watcher.run(ctx, true)
+}
+
+func (watcher *Watcher) run(ctx context.Context, isMaintenance bool) error {
+	if err := watcher.loadRecord(isMaintenance); err != nil {
 		return err
 	}
 
@@ -95,7 +104,7 @@ func (watcher *Watcher) Run(ctx context.Context) error {
 	}()
 
 	isDone, err := watcher.check(ctx)
-	if err != nil || isDone {
+	if err != nil || isDone || (isMaintenance && watcher.judge.State() != StateWaiting) {
 		return err
 	}
 
@@ -118,16 +127,16 @@ func (watcher *Watcher) Run(ctx context.Context) error {
 			isDone, err = watcher.handleWaitExpired(ctx)
 		}
 
-		if err != nil || isDone {
+		if err != nil || isDone || (isMaintenance && watcher.judge.State() != StateWaiting) {
 			return err
 		}
 	}
 }
 
 // loadRecord 读取安装记录，无法核验文件归属时保留部署。
-func (watcher *Watcher) loadRecord() error {
+func (watcher *Watcher) loadRecord(isMaintenance bool) error {
 	record, err := macdeploy.ReadTrustedInstallRecord(watcher.options.Layout)
-	if errors.Is(err, macdeploy.ErrRecordUntrusted) {
+	if errors.Is(err, macdeploy.ErrRecordUntrusted) || (isMaintenance && err != nil) {
 		return err
 	}
 

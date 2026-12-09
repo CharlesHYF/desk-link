@@ -1,6 +1,6 @@
 // Windows 系统操作接口、数据类型、错误与命令行及卸载项参数的组装函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package winsys 为安装与卸载引擎提供可替换的 Windows 系统操作接口。
 package winsys
@@ -105,6 +105,10 @@ type ServiceController interface {
 	Create(spec ServiceSpec) error
 	// UpdateConfig 更新已有服务的显示名、描述、启动命令行与启动类型。
 	UpdateConfig(spec ServiceSpec) error
+	// EnableRuntimeActivation 添加后台激活触发器，布尔值表示本次修改了配置。
+	EnableRuntimeActivation(name string) (bool, error)
+	// DisableRuntimeActivation 移除指定的后台激活触发器，保留其余触发器。
+	DisableRuntimeActivation(name string) error
 	// Start 启动服务并等待进入 running，ctx 超时返回错误。
 	Start(ctx context.Context, name string) error
 	// Stop 停止服务并等待进入 stopped，服务不存在或已停止时返回 nil。

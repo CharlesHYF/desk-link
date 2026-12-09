@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-09
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -167,22 +167,25 @@ func New(client desklinkv1connect.ConnectionServiceClient, runner MoonlightRunne
 
 // ActiveConnection 是已建立的连接，Moonlight 退出或 Stop 时清理服务端会话。
 type ActiveConnection struct {
-	client     desklinkv1connect.ConnectionServiceClient
-	runner     MoonlightRunner
-	deviceID   string
-	deviceName string
-	address    string
-	endOnce    sync.Once
-	endError   error
+	client       desklinkv1connect.ConnectionServiceClient
+	runner       MoonlightRunner
+	deviceID     string
+	deviceName   string
+	address      string
+	endSessionID string
+	endOnce      sync.Once
+	endError     error
 
 	// controlMutex 串行化 Restream、RestreamWithSwitch、被控端切换后的重连与 Stop，stateMutex 保护下面的字段。
-	controlMutex  sync.Mutex
-	stateMutex    sync.Mutex
-	process       StreamHandle
-	selection     quality.Selection
-	isEnded       bool
-	isRestreaming bool
-	restreamDone  chan struct{}
+	controlMutex          sync.Mutex
+	stateMutex            sync.Mutex
+	process               StreamHandle
+	selection             quality.Selection
+	isEnded               bool
+	isRestreaming         bool
+	restreamDone          chan struct{}
+	hasQuitProcessStopped bool
+	hasQuitSessionEnded   bool
 
 	// exitChecker 为空时 Moonlight 退出直接结束会话；两个重连参数为 0 时取默认值。
 	exitChecker            ExitChecker
@@ -308,12 +311,18 @@ func (connector *Connector) connectWith(ctx context.Context, request *desklinkv1
 
 	lifecycleCtx, cancelLifecycle := context.WithCancel(context.Background())
 
+	var endSessionID string
+	if response.Msg.GetCanEndBySessionId() {
+		endSessionID = response.Msg.GetSessionId()
+	}
+
 	return &ActiveConnection{
 		client:          connector.client,
 		runner:          connector.runner,
 		deviceID:        deviceID,
 		deviceName:      deviceName,
 		address:         address,
+		endSessionID:    endSessionID,
 		process:         process,
 		selection:       settings.selection,
 		lifecycleCtx:    lifecycleCtx,
@@ -396,7 +405,7 @@ func (connector *Connector) pair(ctx context.Context, deviceID string, address s
 
 // abort 清理服务端会话并把失败转换为返回给调用方的错误。
 func (connector *Connector) abort(ctx context.Context, deviceID string, deviceName string, stage Stage, cause error) error {
-	_ = endConnection(context.WithoutCancel(ctx), connector.client, deviceID)
+	_ = endConnection(context.WithoutCancel(ctx), connector.client, deviceID, "")
 
 	if ctx.Err() != nil {
 		return fmt.Errorf("连接已取消: %w", ctx.Err())
@@ -406,11 +415,11 @@ func (connector *Connector) abort(ctx context.Context, deviceID string, deviceNa
 }
 
 // endConnection 调用 EndConnection 清理会话，返回调用错误。
-func endConnection(ctx context.Context, client desklinkv1connect.ConnectionServiceClient, deviceID string) error {
+func endConnection(ctx context.Context, client desklinkv1connect.ConnectionServiceClient, deviceID string, sessionID string) error {
 	endCtx, cancel := context.WithTimeout(ctx, endConnectionTimeout)
 	defer cancel()
 
-	_, err := client.EndConnection(endCtx, connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: deviceID}))
+	_, err := client.EndConnection(endCtx, connect.NewRequest(&desklinkv1.EndConnectionRequest{DeviceId: deviceID, SessionId: sessionID}))
 
 	if err != nil {
 		return fmt.Errorf("结束连接失败: %w", err)
@@ -724,21 +733,53 @@ func (active *ActiveConnection) Stop() error {
 	active.controlMutex.Lock()
 	defer active.controlMutex.Unlock()
 
+	return errors.Join(active.stopProcess(), active.end())
+}
+
+// StopForQuit 核验 Moonlight 退出，显式重试只结束已核对编号的原会话。
+func (active *ActiveConnection) StopForQuit(ctx context.Context, isRetry bool, hasVerifiedCoreStop bool) error {
+	active.cancelLifecycle()
+
+	active.controlMutex.Lock()
+	defer active.controlMutex.Unlock()
+
+	var processErr error
+	if !active.hasQuitProcessStopped {
+		processErr = active.stopProcess()
+		active.hasQuitProcessStopped = processErr == nil
+	}
+
+	var sessionErr error
+	if hasVerifiedCoreStop {
+		active.hasQuitSessionEnded = true
+	}
+
+	if !active.hasQuitSessionEnded {
+		sessionErr = active.end()
+		if sessionErr != nil && isRetry && active.endSessionID != "" {
+			sessionErr = endConnection(ctx, active.client, active.deviceID, active.endSessionID)
+		}
+
+		active.hasQuitSessionEnded = sessionErr == nil
+	}
+
+	return errors.Join(processErr, sessionErr)
+}
+
+func (active *ActiveConnection) stopProcess() error {
 	active.stateMutex.Lock()
 	active.isEnded = true
 	process := active.process
 	active.stateMutex.Unlock()
 
-	stopError := process.Stop()
-
-	return errors.Join(stopError, active.end())
+	return process.Stop()
 }
 
 // end 清理服务端会话，只执行一次，之后返回同一个结果。
 func (active *ActiveConnection) end() error {
 	active.endOnce.Do(func() {
 		// 会话结束时调用方的 ctx 可能早已取消，清理必须独立于它完成。
-		active.endError = endConnection(context.Background(), active.client, active.deviceID)
+		active.endError = endConnection(context.Background(), active.client, active.deviceID, active.endSessionID)
 	})
 
 	return active.endError

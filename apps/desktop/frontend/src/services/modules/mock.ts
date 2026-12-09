@@ -667,6 +667,14 @@ export function createMockDeskSetupSource(options: MockSetupOptions): DeskSetupS
 			return buildDeployStatus();
 		},
 
+		watchRuntimeRecovery(handler) {
+			handler({
+				message: "",
+			});
+
+			return () => undefined;
+		},
+
 		async deploy() {
 			if (options.isDeployCanceled) {
 				throw new Error(MOCK_CANCELED_TEXT);
