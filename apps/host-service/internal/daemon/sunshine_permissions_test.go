@@ -1,6 +1,6 @@
 // 验证临时 Sunshine 检查与实际采集代次的被控条件
 // 创建日期：2026-12-09
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -61,12 +61,13 @@ func (*permissionRemoteSwitch) WatchChanges(context.Context) <-chan struct{} {
 
 type permissionAPI struct {
 	fakeSunshineAPI
-	permissions sunshine.PermissionsResponse
-	requested   []sunshine.PermissionID
+	permissions    sunshine.PermissionsResponse
+	permissionsErr error
+	requested      []sunshine.PermissionID
 }
 
 func (client *permissionAPI) GetPermissions(context.Context) (sunshine.PermissionsResponse, error) {
-	return client.permissions, nil
+	return client.permissions, client.permissionsErr
 }
 
 func (client *permissionAPI) RequestPermission(_ context.Context, id sunshine.PermissionID) error {
@@ -291,4 +292,55 @@ func TestSunshinePromotionRevokesLeftoverTemporaryPairingsBeforeAdmission(t *tes
 	assert.Equal(t, []string{"uuid-ended-code-session"}, instance.client.getUnpairedUUIDs())
 	assert.Empty(t, readStoredRevocations(t, path))
 	assert.Equal(t, 1, instance.starts)
+}
+
+// newReadyPermissionStream 创建已开启被控且权限齐全、已进入可被控状态的 macOS 被控端。
+func newReadyPermissionStream(t *testing.T) (*hostStream, *permissionInstance) {
+	t.Helper()
+
+	stream, instance, settings := newPermissionStreamFixture(t)
+	instance.client.permissions.ScreenRecording.Status = sunshine.PermissionGranted
+	settings.isAllowed = true
+	stream.HandleRemoteControlChanged(t.Context())
+	stream.permissionState.readyAfter = time.Now().Add(-time.Second)
+	stream.HandleRemoteControlChanged(t.Context())
+	require.True(t, stream.permissionState.wasHostReady)
+
+	return stream, instance
+}
+
+func TestMacHostKeepsAdmissionWhenPermissionQueryFailsBriefly(t *testing.T) {
+	stream, instance := newReadyPermissionStream(t)
+	instance.client.permissionsErr = context.DeadlineExceeded
+
+	stream.HandleRemoteControlChanged(t.Context())
+	stream.HandleRemoteControlChanged(t.Context())
+
+	assert.True(t, stream.permissionState.wasHostReady, "Sunshine 权限查询短暂失败时不应关闭被控准入并结束会话")
+
+	instance.client.permissionsErr = nil
+	stream.HandleRemoteControlChanged(t.Context())
+
+	assert.True(t, stream.permissionState.wasHostReady)
+	assert.True(t, stream.permissionState.queryFailedSince.IsZero(), "查询恢复后清除失败起点")
+}
+
+func TestMacHostClosesAdmissionWhenPermissionQueryKeepsFailing(t *testing.T) {
+	stream, instance := newReadyPermissionStream(t)
+	instance.client.permissionsErr = context.DeadlineExceeded
+
+	stream.HandleRemoteControlChanged(t.Context())
+	stream.permissionState.queryFailedSince = time.Now().Add(-sunshinePermissionQueryFailureGrace - time.Second)
+	stream.HandleRemoteControlChanged(t.Context())
+
+	assert.False(t, stream.permissionState.wasHostReady)
+}
+
+func TestMacHostClosesAdmissionImmediatelyWhenScreenPermissionRevoked(t *testing.T) {
+	stream, instance := newReadyPermissionStream(t)
+	instance.client.permissions.ScreenRecording.Status = sunshine.PermissionDenied
+
+	stream.HandleRemoteControlChanged(t.Context())
+
+	assert.False(t, stream.permissionState.wasHostReady)
 }
