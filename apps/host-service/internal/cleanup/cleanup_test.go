@@ -151,11 +151,16 @@ func newLegacyDeployment(t *testing.T) *deployment {
 	return state
 }
 
-// options 返回使用假 Runner 与临时根目录的清理选项。
+// options 为临时部署提供命令执行与进程核验的测试实现。
 func (state *deployment) options(runner *fakeRunner) Options {
 	setLegacySunshineAbsent(runner)
 
-	return Options{Layout: state.layout, Runner: runner, UsersRoot: state.usersRoot}
+	return Options{
+		Layout:                      state.layout,
+		Runner:                      runner,
+		UsersRoot:                   state.usersRoot,
+		stopLegacySunshineProcesses: func(context.Context, macdeploy.Layout) error { return nil },
+	}
 }
 
 func setLegacySunshineAbsent(runner *fakeRunner) {
@@ -301,6 +306,37 @@ func TestRunPreservesFilesWhenSunshineCannotStop(t *testing.T) {
 	assert.FileExists(t, state.layout.HelperBinary())
 	assert.DirExists(t, state.layout.DataDir())
 	assert.FileExists(t, state.layout.SunshinePlist())
+}
+
+func TestRunPreservesFilesWhenLegacyProcessInspectionFails(t *testing.T) {
+	state := newLegacyDeployment(t)
+	layout := state.layout
+	runner := &fakeRunner{}
+	inspectionError := errors.New("无法枚举测试部署的进程")
+	options := state.options(runner)
+	options.stopLegacySunshineProcesses = func(ctx context.Context, stopLayout macdeploy.Layout) error {
+		assert.Same(t, t.Context(), ctx)
+		assert.Equal(t, layout.SunshineBinary(), stopLayout.SunshineBinary())
+		assert.Equal(t, layout.SunshineConfigFile(), stopLayout.SunshineConfigFile())
+		assert.Equal(t, []string{pkillCommand, bootoutSunshineCommand, querySunshineCommand}, runner.commands)
+		assert.FileExists(t, layout.SunshinePlist())
+		assert.FileExists(t, layout.InstallRecordFile())
+
+		return inspectionError
+	}
+
+	report := Run(t.Context(), options)
+
+	require.ErrorIs(t, report.SunshineError, inspectionError)
+	require.Len(t, report.FailedSteps, 1)
+	assert.Equal(t, stepRemoveSunshine, report.FailedSteps[0].Step)
+	assert.Equal(t, []string{pkillCommand, bootoutSunshineCommand, querySunshineCommand}, runner.commands)
+	assert.FileExists(t, layout.SunshinePlist())
+	assert.FileExists(t, layout.InstallRecordFile())
+	assert.FileExists(t, layout.SunshineConfigFile())
+	assert.FileExists(t, layout.CorePlist())
+	assert.FileExists(t, layout.HelperBinary())
+	assert.DirExists(t, layout.LogDir())
 }
 
 func TestRunPreservesFilesWhenSunshineInstallRecordIsInvalid(t *testing.T) {

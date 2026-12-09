@@ -47,6 +47,8 @@ type Options struct {
 	UsersRoot string
 	// IsResidueMode 为 true 表示重新安装时清理旧残留，跳过结束界面进程、清除授权记录与移除自身。
 	IsResidueMode bool
+
+	stopLegacySunshineProcesses func(context.Context, macdeploy.Layout) error
 }
 
 // StepFailure 记录一个失败的清理步骤。
@@ -117,6 +119,10 @@ func newCleaner(options Options) *cleaner {
 	runner := options.Runner
 	if runner == nil {
 		runner = macdeploy.ExecRunner{}
+	}
+
+	if options.stopLegacySunshineProcesses == nil {
+		options.stopLegacySunshineProcesses = macdeploy.StopLegacySunshineProcesses
 	}
 
 	logger := options.Logger
