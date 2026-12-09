@@ -1,0 +1,254 @@
+{
+  "schema": 1,
+  "role": "task-verifier",
+  "author": {
+    "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "identity": "codex:/root/simple_fixes",
+      "model": "gpt-6.2-sol",
+      "agent_id": "codex:/root/simple_fixes:01a2596e-7cd3-7be0-b293-4ca30731e8b9"
+    },
+    {
+      "identity": "codex:/root/windows_activation",
+      "model": "gpt-6.2-sol",
+      "agent_id": "codex:/root/windows_activation"
+    }
+  ],
+  "verifier": {
+    "identity": "codex:/root/lifecycle_review",
+    "model": "gpt-6.2-astra",
+    "role": "independent non-author verifier",
+    "agent_id": "codex:/root/lifecycle_review:01a25991-a427-7052-8f97-62557081c2cd"
+  },
+  "task": "owned-process-exit 综合父候选",
+  "coverage": [
+    "核对旧退出改动与本次 135 文件的补丁差异。综合父 58 个路径有 41 个 Git 对象完全一致。剩余 17 个交叠路径中，父任务新增或修改的 23 个 Go 测试函数逐字保留，6 个前端测试文件逐字保留。",
+    "原 4 项和原 6 项回归的检查涵盖慢启动期间的认证停止、Start/Close 顺序、关闭错误重试、文件搜索错误保护、维护唤醒、绑定、按会话代次重试、Darwin 文件读取范围、更新准入、恢复提示与 Go 格式。",
+    "新候选 Go overlay 11 项及独立真实 Wails 方法表 1 项通过。新编组合测试在明确退出后提交八次迟到确认并重复退出，校验仅发布一次新序号和普通 ServiceShutdown 不推送终态。实际 25 秒恢复超时与前端乱序、清除及取消均重放通过。",
+    "完整重放 63 项组合 race 检查和 55 项退出、准入、恢复与清理检查。包括真实确认长流取消、终态、排队的窗口注意提示、显式重开、WebView 拒绝生命周期 RPC、服务端会话代次以及旧核心无能力位时避免盲目重试。",
+    "Wails v3.1.0 实际 NewBindings→Add→Get 在内存传输层中登记 main 的五个服务；各自只读方法存在，PrepareQuit、StartRuntime、StopRuntime 和 ServiceShutdown 均未注册，未调用任何业务方法。",
+    "综合父的 VerifyConnectRequest 与 3 个 Sunshine 权限接口保留。独立 RuntimeLifecycleService、按 session_id 结束连接的能力位及空字段兼容均保留。系统 admin 组实查 GID 80，元数据拒绝过宽模式及错误组。"
+  ],
+  "limits": [
+    "最终 macOS/Windows 安装、Dock Quit、系统注销/重启、TCC、实机首帧和输入、实际卸载由用户验收。",
+    "未启动现场产品或注册真实系统服务；Windows 限权普通用户与两端发布包不属于本次隔离验证，未验证低版本兼容。",
+    "macOS 本轮链接器有 SDK/部署目标版本提示，不能据此确认低版本系统可运行。"
+  ],
+  "regression_baseline": {
+    "e864": "../review-owned-final/review.json",
+    "candidate_83f": "../review-owned-83f/review.json",
+    "independently_verified_011": "../review-owned-011/review.json",
+    "author_combination_red": "../../implementation-evidence/owned-process-exit/integration-360/combination-red.log",
+    "scope": "旧红报告和作者组合红日志仅作回归来源；本报告命令与结果全部来自当前候选。"
+  },
+  "verified_sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+  "base_sha": "360695c2502415d52dc39cea4dcac69e9a4b1876",
+  "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+  "verdict": "pass",
+  "commands": [
+    {
+      "cmd": "go test -p 2 -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/overlay.json -run '^TestReview' ./apps/host-service/internal/daemon ./packages/core/tailnet ./apps/host-service/internal/appwatch ./apps/desktop/internal/presence ./apps/desktop/cmd/desklink ./apps/desktop/internal/deskservice ./packages/core/localapi ./packages/core/updater ./apps/host-service/internal/connection",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/frozen-probes.log",
+      "log_sha256": "7296716dd2311af7cf041a48f36bc7bddf529f65d903a145b156427803ace186",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -race -p 2 -count=1 -v -run '^Test(Runtime|Guard|WebViewCannot|QuitWaits|Window|WatchConnectRequest|PrepareQuit|NativeQuit|ConnectRequest|VerifyConnectRequest|.*SunshinePermission|RetryDesktop|EndConnectionRetry|Close|.*Redact.*Cache)' ./apps/desktop/internal/deskservice ./apps/desktop/internal/presence ./apps/host-service/internal/connectcode ./apps/host-service/internal/localservice ./apps/host-service/internal/daemon ./apps/host-service/internal/remoteapi ./apps/host-service/internal/connection ./apps/host-service/internal/diagnostics ./packages/core/localapi ./packages/core/sunshine ./packages/core/updater",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/combination-race.log",
+      "log_sha256": "fdda0cb87d45e1c78f94205f9096262870f90cb2f01c1ceff4e3eec6c32c224d",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false
+    },
+    {
+      "cmd": "go test -p 2 -count=1 -v -run '^Test(Runtime|Guard|WebViewCannot|QuitWaits|Window|WatcherPutBack|WatcherPauseMarker|WatcherRewatches|Serve.*Cancel|EndConnectionRetry|RetryDesktop|Close|Ended|CheckNow)' ./apps/host-service/internal/daemon ./apps/host-service/internal/connection ./apps/host-service/internal/remoteapi ./apps/desktop/internal/localproxy ./apps/desktop/internal/presence ./apps/desktop/internal/deskservice ./apps/host-service/internal/appwatch ./packages/core/localapi ./packages/core/updater",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/contracts.log",
+      "log_sha256": "3a99afc260b550b83eba157b1710e7cbc73ee7ba3a733e22f535bb0e032363db",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "go test -p 1 -count=1 -v -overlay /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/wails-overlay.json -run '^TestReviewWailsRegistry$' ./apps/desktop/cmd/desklink",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/wails-registry.log",
+      "log_sha256": "cd2fb3bd176c0edc597f33299c57267b4758a14f12248240abcfe3d0dd9e2f3c",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false
+    },
+    {
+      "cmd": "node /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/restore-order.cjs",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5/apps/desktop/frontend",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ui-order.log",
+      "log_sha256": "3d197d0a327d0f2dfa81b0fd4561d12b7be53b57466ec594ab042d53f4e07c92",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/parent_paths.py",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/parent-paths.log",
+      "log_sha256": "56916dcd4eea0311eac6c1cce364a4a03ac2b2b4dd992e9934078df7f28296bf",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/parent_assertions.py",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/parent-go-tests.log",
+      "log_sha256": "41be319ff67d460230a0b991f6a76000f2305367c89ca7fc4275cbc02f3904d3",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": false
+    },
+    {
+      "cmd": "git diff --name-only HEAD^ HEAD -- '*.go' | xargs gofmt -l",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/gofmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "( stat -f '%N uid=%u gid=%g mode=%Sp' / /Library '/Library/Application Support'\nls -lde / /Library '/Library/Application Support'\ndscacheutil -q group -a name admin | rg '^name:|^gid:' )",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/darwin-read-scope.log",
+      "log_sha256": "cd4576b899e4a82dce926111cc5fc55d62ed440c52492f8ea3988211df8e5467",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "git diff --check HEAD^ HEAD",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/diff-check.log",
+      "log_sha256": "54f532aeaa9c5f9cb7b9ae343766c2145b291991bbff7b06a3ed3f750c145eba",
+      "exit_code": 2,
+      "claimed_exit": 2,
+      "replayed": true
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify-result.json -- make verify",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify.log",
+      "log_sha256": "34526563658d6ce18f56a18b11ff416e35366ccd8b270074d367c3b3b5f6ca4c",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ci-local-result.json -- make ci-local",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ci-local.log",
+      "log_sha256": "ff71f4cb709b3692fac5e107fbbb810d7db197fd531c8df56f9bc9c61d814fb0",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/pressure.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/pressure-result.json -- make -f /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/k6.mk verify-pressure",
+      "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+      "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/pressure.log",
+      "log_sha256": "18cec30196e96d9c676aeb24c2d36ac2a792cf5aae1a811cbac5040274ec9b23",
+      "exit_code": 0,
+      "claimed_exit": 0,
+      "replayed": true
+    }
+  ],
+  "verify": {
+    "command": [
+      "make",
+      "verify"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+    "sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+    "after_sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+    "exit_code": 0,
+    "started_at": "2026-12-09T09:15:34.876257+00:00",
+    "finished_at": "2026-12-09T09:19:11.741557+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify.log",
+    "log_sha256": "34526563658d6ce18f56a18b11ff416e35366ccd8b270074d367c3b3b5f6ca4c",
+    "result_sha256": "0dad5d547bcea90784cbeaf563d883ebe959f948d9741e095488c1b037b13080"
+  },
+  "ci": {
+    "command": [
+      "make",
+      "ci-local"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+    "sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+    "after_sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+    "exit_code": 0,
+    "started_at": "2026-12-09T09:19:11.866852+00:00",
+    "finished_at": "2026-12-09T09:22:01.298481+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ci-local.log",
+    "log_sha256": "ff71f4cb709b3692fac5e107fbbb810d7db197fd531c8df56f9bc9c61d814fb0",
+    "result_sha256": "a6258840649e862a8d62ec9a7788817ec591839d3998971a8dd69981992b54ce"
+  },
+  "ci_command": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/ci-local-result.json -- make ci-local",
+  "stress": {
+    "command": [
+      "make",
+      "-f",
+      "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/verify_probe/k6.mk",
+      "verify-pressure"
+    ],
+    "workdir": "/Library/CodeProject/desk-link/.charles-coding/wt/owned-process-exit/Codex5",
+    "sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+    "after_sha": "3aab973dd0cb0a49ed8502ba045873de3bf3c185",
+    "exit_code": 0,
+    "started_at": "2026-12-09T09:22:01.426169+00:00",
+    "finished_at": "2026-12-09T09:22:38.659733+00:00",
+    "environment": {
+      "GOMAXPROCS": "4",
+      "GOFLAGS": "-p=4",
+      "TMPDIR": "未设置",
+      "VITEST_MAX_THREADS": "2",
+      "VITEST_MIN_THREADS": "1",
+      "VITEST_MAX_FORKS": "2",
+      "VITEST_MIN_FORKS": "1"
+    },
+    "log": "/Users/hola/Documents/desklink-investigation-20261209/codex-team/review-owned-3aab/pressure.log",
+    "log_sha256": "18cec30196e96d9c676aeb24c2d36ac2a792cf5aae1a811cbac5040274ec9b23",
+    "result_sha256": "06866e19b6e5b801e319dcfc7a358c620b7c23b8896c5bcf1939e888f4136aaa"
+  },
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "packages/proto/gen/ts/desklink/v1/runtime_pb.ts",
+      "line": 244,
+      "description": "git diff --check 报告固定工具生成的 TypeScript 文件尾部空行。",
+      "evidence": "diff-check.log 退出 2；ci-local.log 第 1995 至 1998 行重新生成结果与提交一致，随后构建通过。"
+    }
+  ]
+}
