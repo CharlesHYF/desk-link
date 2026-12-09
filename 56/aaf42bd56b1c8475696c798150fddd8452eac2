@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "scope": "macos-bundle-identity/Codex1",
+  "role": "task-verifier",
+  "base_sha": "902a0afe0556adab578c2b3c77e2a29654b0ad19",
+  "verified_sha": "56aaf42bd56b1c8475696c798150fddd8452eac2",
+  "verifier": {
+    "agent_id": "codex:/root/review_login:01a2596e-a985-7ce2-b372-128ab7ee0ca3",
+    "model": "gpt-6.2-astra"
+  },
+  "author": {
+    "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+    "model": "gpt-6.2-sol"
+  },
+  "authors": [
+    {
+      "agent_id": "codex:/root/bundle_signing:01a2596e-e1ab-7d60-8ce4-47215dd7a3ff",
+      "model": "gpt-6.2-sol"
+    }
+  ],
+  "verdict": "pass",
+  "findings": [],
+  "commands": [
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/verify_probe/replay.sh base",
+      "claimed_exit": 1,
+      "exit_code": 1,
+      "replayed": true,
+      "log": "initial-base.log",
+      "replay_log": "replay-base.log"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/verify_probe/replay.sh head",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": true,
+      "log": "initial-head.log",
+      "replay_log": "replay-head.log"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-bundle-identity/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/verify.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/verify-result.json -- make verify",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "verify.log"
+    },
+    {
+      "cmd": "python3 /Users/hola/Documents/desklink-investigation-20261209/codex-team/run_guarded.py --workdir /Library/CodeProject/desk-link/.charles-coding/wt/macos-bundle-identity/Codex1 --log /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/ci-local.log --result /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/ci-local-result.json -- make ci-local",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "ci-local.log"
+    },
+    {
+      "cmd": "bash /Users/hola/Documents/desklink-investigation-20261209/codex-team/review-bundle/verify_probe/replay.sh artifact",
+      "claimed_exit": 0,
+      "exit_code": 0,
+      "replayed": false,
+      "log": "real-artifact.log"
+    }
+  ],
+  "ci": {
+    "cmd": "make ci-local",
+    "exit_code": 0,
+    "log": "ci-local.log"
+  },
+  "verify": {
+    "cmd": "make verify",
+    "exit_code": 0,
+    "log": "verify.log"
+  },
+  "limits": [
+    "本机开发 ad-hoc 签名。Developer ID 发布签名与公证、跨升级的 TCC 信任、低版本 macOS 兼容性和安装后的采集/输入未验收。"
+  ]
+}
