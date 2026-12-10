@@ -1,6 +1,6 @@
 // 验证桌面后台停止的结果绑定与失联后的仅清理重试
 // 创建日期：2026-12-09
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package presence
 
@@ -467,4 +467,13 @@ func TestRuntimeRestorePublishesFailureAndClearsItWhenRunning(t *testing.T) {
 	client.Restore(func(err error) { results <- err })
 	require.NoError(t, waitResult())
 	require.Empty(t, client.RuntimeRecoveryMessage(context.Background()))
+}
+
+func TestRuntimeOpenTimeoutCoversCoreStartupWithSlowSunshine(t *testing.T) {
+	// 实机 Windows x64 上后台服务从启动到报告运行中用时约 40 秒，其中 Sunshine 编码器探测约 35 秒，Sunshine 启动上限为 90 秒
+	measuredCoreStartup := 40 * time.Second
+	sunshineStartLimit := 90 * time.Second
+
+	require.Greater(t, runtimeOpenTimeout, measuredCoreStartup, "打开应用时等待后台恢复的时长短于实测服务启动耗时，会先显示超时再自行恢复")
+	require.GreaterOrEqual(t, runtimeOpenTimeout, sunshineStartLimit, "等待时长需覆盖 Sunshine 启动上限")
 }
