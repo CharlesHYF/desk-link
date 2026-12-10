@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/loopback-actual-ports",
+ "verified_sha": "2ee7211499ad6f16d432e4e45d06c795d743ba14",
+ "base_sha": "e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a15530c4d8c008376",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/loopback-actual-ports:2ee7211499ad",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "a64394aef034d073a3e7dd1676769fbbe0fba9d7114f4c5007bf0301efc87f2f",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.101s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.463s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./packages/core/ports/... ./apps/host-service/internal/connection/... ./apps/host-service/internal/remoteapi/... ./apps/host-service/internal/daemon/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a1e045426184287cdabd74d11d5a650ffbb679a2c8c1f40eab918ccfb58c26b4",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t(cached)"
+  },
+  {
+   "cmd": "go vet ./packages/core/ports/... ./apps/host-service/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward.go",
+   "line": 0,
+   "description": "Open 在 StartForwarder 失败时一律包装为 ErrLoopbackPortsInUse，非端口占用的绑定失败（例如系统不支持 IPv6 回环）也会提示端口被占用。",
+   "evidence": "loopback_forward.go 中 fmt.Errorf(\"开启回环转发失败 %d: %w: %w\", remoteActualBase, ErrLoopbackPortsInUse, err)，原始错误仍保留在错误链里，仅影响用户提示的准确性。"
+  },
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/loopback_forward.go",
+   "line": 0,
+   "description": "::1 监听依赖 IPv6 回环可用，PR 自述已承认未实机验证 Moonlight 使用 [::1] 地址的配对与串流。",
+   "evidence": "PR 说明\"未验证\"一栏；代码无 IPv6 不可用时的降级路径。"
+  }
+ ],
+ "summary": "改动与 PR 声称的修复一致：被控端经 RequestSessionResponse 返回 Sunshine 实际基准端口，控制端在 ::1 上按同号端口监听并转发到对端标准端口，Moonlight 地址为 [::1]:<实际基准端口>。对端未返回实际端口或 ::1 端口被占用时返回 FailedPrecondition 并结束对端会话。相关包测试、go vet 与增量规范校验均通过。Moonlight 使用 [::1] 配对与串流需要两端实机确认，本次未覆盖。",
+ "created_at": "2026-12-10T01:00:57Z"
+}
