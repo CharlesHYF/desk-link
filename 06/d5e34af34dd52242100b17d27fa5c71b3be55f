@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/stop-cancels-reconnect",
+ "verified_sha": "06d5e34af34dd52242100b17d27fa5c71b3be55f",
+ "base_sha": "b3c9b421c8eaafafc8da548ba2262bc5f17d3279",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a234e53ae848339a7",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/stop-cancels-reconnect:06d5e34af34d",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "b715ed1169edf588ac7cc40f0cf90af1ddcb659ca482677e428da76071cffe84",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat b3c9b421c8eaafafc8da548ba2262bc5f17d3279 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "dcfb27a600c79ce70e9b780e57966bfb1ae2e12061474b9c55022f1d3d6013c6",
+   "output_tail": " docs/modules/desktop/streaming.md                  |  2 +-\n docs/modules/host-service/connection.md            |  4 ++\n packages/proto/desklink/v1/connection.proto        |  4 +-\n packages/proto/gen/go/desklink/v1/connection.pb.go | 24 ++++++++----\n .../v1/desklinkv1connect/connection.connect.go     |  2 +-\n packages/proto/gen/ts/desklink/v1/connection_pb.ts | 11 +++++-\n .../stop_cancels_reconnect_test_cases.md           | 30 +++++++++++++++\n 16 files changed, 259 insertions(+), 23 deletions(-)"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/connector/ ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/streaming/ ./apps/host-service/internal/connection/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/connector/ ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/streaming/ ./apps/host-service/internal/connection/ -count=1 -race",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4f3f7a9dc731538a32e6f52416a16cb2c1e618de0d720a0e16ba99244ceb7b51",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000020.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3701711804/000054.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed b3c9b421c8eaafafc8da548ba2262bc5f17d3279",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/process_test.go",
+   "line": 0,
+   "description": "上一版已提出：moonlight 包的新增取消用例在还原 process.go 后仍然通过，没有直接覆盖 Launcher.Stream 的取消保护，该保护由 connector 层测试间接覆盖。本版未变化，不阻塞。",
+   "evidence": "上一轮在 vtmp57 还原 process.go 后，go test ./apps/desktop/internal/moonlight/ 仍输出 ok"
+  }
+ ],
+ "summary": "合入最新 main 后，PR 相对新 base 的改动与上一版一致：同样是 16 个文件、+259/-23，各文件改动行数相同。相关四个包在 -race 下测试通过，go vet 无输出，scripts/check.sh 通过，未发现冲突或行为回退。",
+ "created_at": "2026-12-10T14:49:45Z"
+}
