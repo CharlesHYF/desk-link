@@ -1,6 +1,6 @@
 // Moonlight 定位、配置目录与配对命令的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package moonlight
 
@@ -40,6 +40,12 @@ const helperIgnoreTermEnv = "DESKLINK_TEST_MOONLIGHT_IGNORE_TERM"
 
 // helperOutputEnv 是假 Moonlight 输出到标准输出的文本。
 const helperOutputEnv = "DESKLINK_TEST_MOONLIGHT_OUTPUT"
+
+// helperSettingsPathEnv 是假 Moonlight 在等待结束后写入配置的路径，模拟配对成功后保存被控端证书。
+const helperSettingsPathEnv = "DESKLINK_TEST_MOONLIGHT_SETTINGS_PATH"
+
+// helperSettingsContentEnv 是假 Moonlight 写入配置的内容。
+const helperSettingsContentEnv = "DESKLINK_TEST_MOONLIGHT_SETTINGS_CONTENT"
 
 // testWait 是等待异步结果的上限，只在测试失败时才会耗尽。
 const testWait = 5 * time.Second
@@ -82,6 +88,11 @@ func runHelper() {
 
 	if delay, err := strconv.Atoi(os.Getenv(helperDelayEnv)); err == nil {
 		time.Sleep(time.Duration(delay) * time.Millisecond)
+	}
+
+	if settingsPath := os.Getenv(helperSettingsPathEnv); settingsPath != "" {
+		_ = os.MkdirAll(filepath.Dir(settingsPath), 0o700)
+		_ = os.WriteFile(settingsPath, []byte(os.Getenv(helperSettingsContentEnv)), 0o600)
 	}
 
 	if os.Getenv(helperHangEnv) == "1" {
@@ -415,10 +426,69 @@ func TestLocateReturnsErrorWhenUserConfigDirUnavailable(t *testing.T) {
 	assert.Equal(t, Options{}, options)
 }
 
+// pairedSettingsContent 返回 Moonlight 配对成功后保存的主机配置。
+func pairedSettingsContent(serverUUID string) string {
+	return "[hosts]\n1\\hostname=DeskLink\n1\\srvcert=@ByteArray(cert)\n1\\uuid=" + serverUUID + "\nsize=1\n"
+}
+
+// setHelperSavesPairing 让假 Moonlight 在 delayMs 毫秒后保存被控端证书，然后停在成功提示上不退出。
+func setHelperSavesPairing(t *testing.T, launcher *Launcher, delayMs string) {
+	t.Helper()
+
+	t.Setenv(helperDelayEnv, delayMs)
+	t.Setenv(helperHangEnv, "1")
+	t.Setenv(helperSettingsPathEnv, filepath.Join(launcher.options.ConfigDir, "moonlight-stream.com", "Moonlight.ini"))
+	t.Setenv(helperSettingsContentEnv, pairedSettingsContent(testServerUUID))
+}
+
+func TestPairEndsMoonlightOnceServerCertificateSaved(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	address := startServerInfo(t, testServerUUID)
+	setHelperSavesPairing(t, launcher, "300")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	err := launcher.Pair(ctx, address, "4821")
+
+	require.NoError(t, err, "Moonlight 保存证书后应立即结束配对，不等待用户关闭成功提示")
+}
+
+func TestPairReportsFailureWhenMoonlightExitsWithoutCertificate(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	address := startServerInfo(t, testServerUUID)
+
+	err := launcher.Pair(context.Background(), address, "4821")
+
+	require.ErrorIs(t, err, ErrPairFailed, "Moonlight 配对失败也以 0 退出，没有保存证书时必须判定失败")
+}
+
+func TestPairRemovesStaleEntryOfSameServerBeforePairing(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	address := startServerInfo(t, testServerUUID)
+	settingsPath := filepath.Join(launcher.options.ConfigDir, "moonlight-stream.com", "Moonlight.ini")
+	require.NoError(t, os.MkdirAll(filepath.Dir(settingsPath), 0o700))
+	require.NoError(t, os.WriteFile(settingsPath, []byte(pairedSettingsContent(testServerUUID)), 0o600))
+	t.Setenv(helperHangEnv, "1")
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	err := launcher.Pair(ctx, address, "4821")
+
+	require.ErrorIs(t, err, context.DeadlineExceeded, "旧证书不能被当作本次配对成功")
+
+	content, readErr := os.ReadFile(settingsPath)
+	require.NoError(t, readErr)
+	assert.NotContains(t, string(content), testServerUUID, "Moonlight 保留旧证书时会以已经配对拒绝配对，配对前必须删除")
+}
+
 func TestPairPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	launcher, recordPath := newTestLauncher(t)
+	address := startServerInfo(t, testServerUUID)
+	setHelperSavesPairing(t, launcher, "0")
 
-	require.NoError(t, launcher.Pair(context.Background(), "127.0.0.1:47989", "4821"))
+	require.NoError(t, launcher.Pair(context.Background(), address, "4821"))
 
 	record := readRecord(t, recordPath)
 	expectedDir, err := filepath.EvalSymlinks(launcher.options.ConfigDir)
@@ -426,7 +496,7 @@ func TestPairPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	actualDir, err := filepath.EvalSymlinks(record.WorkingDir)
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{"pair", "127.0.0.1:47989", "--pin", "4821"}, record.Args)
+	assert.Equal(t, []string{"pair", address, "--pin", "4821"}, record.Args)
 	assert.Equal(t, expectedDir, actualDir)
 	assert.FileExists(t, filepath.Join(launcher.options.ConfigDir, "portable.dat"))
 }
