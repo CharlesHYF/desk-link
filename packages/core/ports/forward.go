@@ -1,6 +1,6 @@
 // 在监听端点与目标端点之间转发 TCP 连接和 UDP 数据报
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-10
 
 package ports
 
@@ -29,6 +29,13 @@ const DefaultUDPIdleTimeout = 2 * time.Minute
 
 // maxDatagramSize 是单个 UDP 数据报的读取缓冲大小。
 const maxDatagramSize = 64 * 1024
+
+// udpSocketBufferSize 是转发 UDP 套接字的收发缓冲，可容纳 80 Mbps 串流约 400 毫秒的突发视频包。
+// Windows 默认接收缓冲只有 64 KiB，关键帧突发会在转发协程读取前溢出丢包。
+const udpSocketBufferSize = 4 << 20
+
+// fallbackUDPSocketBufferSize 是系统上限低于 udpSocketBufferSize 时改用的缓冲大小。
+const fallbackUDPSocketBufferSize = 1 << 20
 
 // ErrForwarderClosed 表示转发器已关闭。
 var ErrForwarderClosed = errors.New("转发器已关闭")
@@ -175,6 +182,8 @@ func (forwarder *Forwarder) startRoute(route Route) error {
 		if err != nil {
 			return err
 		}
+
+		configureUDPBuffers(packetConn)
 
 		if !forwarder.addPacketConn(packetConn) {
 			return ErrForwarderClosed
@@ -386,6 +395,8 @@ func (forwarder *Forwarder) openUDPSession(targetAddress string) *udpSession {
 		return nil
 	}
 
+	configureUDPBuffers(upstream)
+
 	if !forwarder.trackConn(upstream) {
 		return nil
 	}
@@ -433,4 +444,27 @@ func isIdleTimeout(err error) bool {
 	var netErr net.Error
 
 	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// udpBufferSetter 是可以调整收发缓冲的 UDP 套接字，本机 *net.UDPConn 满足它，tsnet 的 UDP 连接不满足。
+type udpBufferSetter interface {
+	SetReadBuffer(bytes int) error
+	SetWriteBuffer(bytes int) error
+}
+
+// configureUDPBuffers 把套接字收发缓冲调到 udpSocketBufferSize，超过系统上限时降到 fallbackUDPSocketBufferSize，失败不影响转发。
+func configureUDPBuffers(connection any) {
+	setter, isSetter := connection.(udpBufferSetter)
+
+	if !isSetter {
+		return
+	}
+
+	if err := setter.SetReadBuffer(udpSocketBufferSize); err != nil {
+		_ = setter.SetReadBuffer(fallbackUDPSocketBufferSize)
+	}
+
+	if err := setter.SetWriteBuffer(udpSocketBufferSize); err != nil {
+		_ = setter.SetWriteBuffer(fallbackUDPSocketBufferSize)
+	}
 }
