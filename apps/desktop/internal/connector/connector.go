@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"strings"
 	"sync"
@@ -89,6 +90,11 @@ type MoonlightRunner interface {
 	Stream(ctx context.Context, address string, appName string) (StreamHandle, error)
 }
 
+// HostPreparer 在配对与串流前核对 Moonlight 已保存的主机，返回 Moonlight 是否保存了目标地址上当前被控端的配对。
+type HostPreparer interface {
+	PrepareHost(ctx context.Context, address string) (bool, error)
+}
+
 // QualityRunner 是支持追加串流参数的 Moonlight 启动器，画质参数与会话中重新串流依赖它。
 type QualityRunner interface {
 	// StreamWithArgs 启动串流进程，extraArgs 追加在 stream <address> <appName> 之后。
@@ -137,6 +143,20 @@ func (adapter *moonlightAdapter) Pair(ctx context.Context, address string, pin s
 
 func (adapter *moonlightAdapter) Stream(ctx context.Context, address string, appName string) (StreamHandle, error) {
 	return adapter.StreamWithArgs(ctx, address, appName, nil)
+}
+
+func (adapter *moonlightAdapter) PrepareHost(ctx context.Context, address string) (bool, error) {
+	state, err := adapter.launcher.ReconcileHost(ctx, address)
+
+	if err != nil {
+		return false, err
+	}
+
+	if state.RemovedCount > 0 {
+		slog.Info("已删除 Moonlight 中同一地址的旧主机", "address", address, "count", state.RemovedCount)
+	}
+
+	return state.IsPaired, nil
 }
 
 func (adapter *moonlightAdapter) StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (StreamHandle, error) {
@@ -288,6 +308,12 @@ func (connector *Connector) connectWith(ctx context.Context, request *desklinkv1
 
 	reportStage(report, StageVerifyIdentity)
 
+	response, err = connector.prepareHost(ctx, request, deviceID, response)
+
+	if err != nil {
+		return nil, connector.abort(ctx, deviceID, deviceName, StageVerifyIdentity, err)
+	}
+
 	address := response.Msg.GetMoonlightAddress()
 
 	if !response.Msg.GetIsPaired() {
@@ -328,6 +354,48 @@ func (connector *Connector) connectWith(ctx context.Context, request *desklinkv1
 		lifecycleCtx:    lifecycleCtx,
 		cancelLifecycle: cancelLifecycle,
 	}, nil
+}
+
+// prepareHost 核对 Moonlight 已保存的主机；被控端记录已配对但 Moonlight 没有当前被控端的配对时，忘记配对并重新申请会话以取得 PIN。
+// 核对失败只记录日志，按被控端记录继续连接。
+func (connector *Connector) prepareHost(ctx context.Context, request *desklinkv1.ConnectDeviceRequest, deviceID string, response *connect.Response[desklinkv1.ConnectDeviceResponse]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
+	preparer, isSupported := connector.runner.(HostPreparer)
+
+	if !isSupported {
+		return response, nil
+	}
+
+	isMoonlightPaired, err := preparer.PrepareHost(ctx, response.Msg.GetMoonlightAddress())
+
+	if err != nil {
+		slog.Warn("核对 Moonlight 已保存的主机失败，按被控端记录继续连接", "device_id", deviceID, "error", err)
+
+		return response, nil
+	}
+
+	if !response.Msg.GetIsPaired() || isMoonlightPaired {
+		return response, nil
+	}
+
+	slog.Info("Moonlight 没有当前被控端的配对，重新配对", "device_id", deviceID)
+
+	if err := forgetPairing(ctx, connector.client, deviceID); err != nil {
+		return nil, fmt.Errorf("清除失效的配对记录失败: %w", err)
+	}
+
+	_ = endConnection(context.WithoutCancel(ctx), connector.client, deviceID, "")
+
+	retried, err := connector.client.ConnectDevice(ctx, connect.NewRequest(request))
+
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := preparer.PrepareHost(ctx, retried.Msg.GetMoonlightAddress()); err != nil {
+		slog.Warn("核对 Moonlight 已保存的主机失败，按被控端记录继续连接", "device_id", deviceID, "error", err)
+	}
+
+	return retried, nil
 }
 
 // startStream 启动串流，设置了画质时按生效选择追加 Moonlight 参数。
@@ -410,6 +478,8 @@ func (connector *Connector) abort(ctx context.Context, deviceID string, deviceNa
 	if ctx.Err() != nil {
 		return fmt.Errorf("连接已取消: %w", ctx.Err())
 	}
+
+	slog.Warn("连接设备失败", "device_id", deviceID, "stage", stage, "error", cause)
 
 	return newConnectError(stage, deviceName, cause)
 }

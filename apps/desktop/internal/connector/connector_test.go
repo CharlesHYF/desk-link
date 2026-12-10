@@ -1,6 +1,6 @@
 // 连接编排流程的单元测试，使用假 ConnectionService 与假 Moonlight 启动器
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package connector
 
@@ -382,6 +382,88 @@ func TestConnectSkipsPairingWhenAlreadyPaired(t *testing.T) {
 	assert.Zero(t, runner.pairCallCount)
 	assert.Zero(t, client.getPairCallCount())
 	assert.Zero(t, client.getForgetCallCount())
+}
+
+// preparingRunner 是会核对 Moonlight 已保存主机的假启动器。
+type preparingRunner struct {
+	fakeRunner
+	isHostPaired bool
+	prepareError error
+	// events 按顺序记录核对、配对与串流调用，用来检查核对发生在配对之前。
+	events []string
+}
+
+func (runner *preparingRunner) PrepareHost(ctx context.Context, address string) (bool, error) {
+	runner.mutex.Lock()
+	runner.events = append(runner.events, "prepare|"+address)
+	runner.mutex.Unlock()
+
+	return runner.isHostPaired, runner.prepareError
+}
+
+func (runner *preparingRunner) Pair(ctx context.Context, address string, pin string) error {
+	runner.mutex.Lock()
+	runner.events = append(runner.events, "pair|"+address)
+	runner.mutex.Unlock()
+
+	return runner.fakeRunner.Pair(ctx, address, pin)
+}
+
+func TestConnectRepairsWhenMoonlightHasNoPairingForHost(t *testing.T) {
+	responses := []*desklinkv1.ConnectDeviceResponse{
+		{
+			MoonlightAddress: "127.0.0.1:44989",
+			IsPaired:         true,
+			DeviceName:       "办公室电脑",
+		},
+
+		{
+			MoonlightAddress: "127.0.0.1:44989",
+			IsPaired:         false,
+			PairingPin:       "4821",
+			DeviceName:       "办公室电脑",
+		},
+	}
+	client := &fakeClient{}
+	client.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+		client.mutex.Lock()
+		defer client.mutex.Unlock()
+
+		response := responses[0]
+		responses = responses[1:]
+
+		return response, nil
+	}
+	runner := &preparingRunner{fakeRunner: fakeRunner{handle: newFakeHandle()}}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	assert.Len(t, client.connectRequests, 2, "被控端记录已配对但 Moonlight 没有该主机的配对，必须重新申请会话并配对")
+	assert.Equal(t, []string{testDeviceID}, client.getForgetDeviceIDs())
+	assert.Equal(t, 1, client.getEndCallCount())
+	assert.Equal(t, []string{"127.0.0.1:44989|4821"}, runner.pairCalls)
+	assert.True(t, runner.getStreamCallSeen())
+}
+
+func TestConnectChecksMoonlightHostBeforePairing(t *testing.T) {
+	runner := &preparingRunner{fakeRunner: fakeRunner{handle: newFakeHandle()}}
+
+	_, err := New(newUnpairedClient(), runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"prepare|127.0.0.1:47984", "pair|127.0.0.1:47984"}, runner.events)
+}
+
+func TestConnectStreamsWhenMoonlightHostCheckFails(t *testing.T) {
+	client := newPairedClient()
+	runner := &preparingRunner{fakeRunner: fakeRunner{handle: newFakeHandle()}, prepareError: errors.New("读取 serverinfo 失败")}
+
+	_, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	assert.Zero(t, client.getForgetCallCount())
+	assert.True(t, runner.getStreamCallSeen())
 }
 
 func TestConnectAcceptsNilReporter(t *testing.T) {
