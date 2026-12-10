@@ -2,7 +2,7 @@
 
 // 校验 LaunchDaemon plist 的结构与路径转义
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package macdeploy
 
@@ -112,7 +112,7 @@ func TestCorePlistDeclaresDemandActivationWithoutUnconditionalKeepAlive(t *testi
 	require.Contains(t, plist, "<key>SuccessfulExit</key>")
 	require.Contains(t, plist, "<key>SockPathName</key>")
 	require.Contains(t, plist, "/Library/Application Support/DeskLink/core-activate.sock")
-	require.Contains(t, plist, "<key>StartInterval</key>")
+	require.Contains(t, plist, "<key>StartInterval</key>\n\t<integer>300</integer>")
 	require.NotContains(t, plist, "<key>KeepAlive</key>\n\t<true/>")
 }
 

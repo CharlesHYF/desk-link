@@ -1,6 +1,6 @@
 // 生成 desk-link 系统服务与 Sunshine 用户会话服务的 plist
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package macdeploy
 
@@ -20,6 +20,9 @@ const plistHeader = `<?xml version="1.0" encoding="UTF-8"?>
 const plistFooter = `</dict>
 </plist>
 `
+
+// coreMaintenanceIntervalSeconds 是用户退出后 launchd 唤醒 core 复核应用包的间隔，删除主要由 WatchPaths 即时唤醒发现。
+const coreMaintenanceIntervalSeconds = 300
 
 // BuildCorePlist 组装 desk-link 服务的 plist，内含路径一律是系统根下的路径。
 func BuildCorePlist(layout Layout) ([]byte, error) {
@@ -47,7 +50,7 @@ func BuildCorePlistForApp(layout Layout, appBundlePath string) ([]byte, error) {
 	buffer.WriteString("\t<key>SockPathOwner</key>\n\t<integer>0</integer>\n")
 	buffer.WriteString("\t<key>SockPathGroup</key>\n\t<integer>80</integer>\n")
 	buffer.WriteString("\t</dict>\n\t</dict>\n")
-	buffer.WriteString("\t<key>StartInterval</key>\n\t<integer>15</integer>\n")
+	fmt.Fprintf(&buffer, "\t<key>StartInterval</key>\n\t<integer>%d</integer>\n", coreMaintenanceIntervalSeconds)
 
 	appPathXML, err := escapeText(appBundlePath)
 	if err != nil {

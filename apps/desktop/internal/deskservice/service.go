@@ -1,6 +1,6 @@
 // 桌面界面经 Wails 绑定调用的 DeskService，转交本机 desk-link 服务的账号、设备与权限操作
 // 创建日期：2026-12-06
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 // Package deskservice 在桌面应用 Go 侧持有本地接口令牌，把服务数据与连接流程转交给界面。
 package deskservice
@@ -68,6 +68,9 @@ type ConnectQuality struct {
 	IsPrivacyMode   bool
 	IsRelay         bool
 }
+
+// ErrConnectQualityUnavailable 表示按 IP 直连时会话建立前读取不到对端显示器与解码能力，按默认画质连接属于预期。
+var ErrConnectQualityUnavailable = errors.New("按 IP 直连时会话建立前无法读取对端显示器与解码能力")
 
 // SessionQuality 为界面连接流程提供画质计划与会话期间的画质监视，由 streaming.Service 实现。
 type SessionQuality interface {

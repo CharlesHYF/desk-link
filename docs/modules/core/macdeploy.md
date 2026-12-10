@@ -242,7 +242,7 @@ core 延续现有 `system/com.desklink.core`、安装路径和 `RunAtLoad=true`�
 | --- | --- |
 | 激活 socket | `<DataDir>/core-activate.sock`。launchd 创建和持有监听端，`SockPathOwner=0`、`SockPathGroup=80`（admin）、`SockPathMode=432`（0660）。安装期复核固定父目录由 root 所有且授权客户端不可写。访问主体与现有 root:admin 0640 发现文件对齐。 |
 | 进程侧 FD | core 在已安装模式调用 `launch_activate_socket("Activation", ...)` 接管已监听 FD，核验是约定的本地实例，释放 API 分配的数组和多余描述符。连接只用于唤醒，接收后立即关闭。FD 取得失败按真正部署或激活错误处理，旧 plist 引导更新。 [Apple launch_activate_socket](https://developer.apple.com/documentation/xpc/launch_activate_socket) |
-| 卸载维护唤醒 | 同一 launchd job 通过 `WatchPaths` 订阅部署时登记的应用包路径，`StartInterval` 初定 15 秒，按当前安装记录补充检查。两种触发都只提示复核安装状态。路径通知可能漏报，休眠可能略过周期。重复唤醒交由同一 job 和同一检查任务处理。 |
+| 卸载维护唤醒 | 同一 launchd job 通过 `WatchPaths` 订阅部署时登记的应用包路径，`StartInterval` 为 300 秒（2026-12-10 由 15 秒调整：15 秒会在用户退出后每 15 秒拉起一次 core），按当前安装记录补充检查；维护检查只轮询，不打开应用包所在目录，应用位于文稿等受隐私保护目录时也不重复告警。两种触发都只提示复核安装状态。路径通知可能漏报，休眠可能略过周期。重复唤醒交由同一 job 和同一检查任务处理。 |
 | 运行意图 | `<DataDir>/runtime-intent.json`，root 所有、0600，受保护的同目录临时文件同步后原子替换。包含 `{bootSessionUUID, desiredState}`、当前明确停止的实例、请求和操作编号。重试时同时保留上一操作的实例及操作编号。合法开始和明确停止才更新意图，部署步骤可在已有管理员授权下初始化。 |
 
 `unix.Sysctl("kern.bootsessionuuid")` 提供本次内核启动会话的 UUID。读取 socket FD 与 `launchctl print` 输出均只作资源和部署诊断。启动策略根据有效意图决定。 [Apple XNU 只读启动会话节点](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_sysctl.c)

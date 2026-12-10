@@ -1,6 +1,6 @@
 // 启动、停止并检查 DeskLink 自有 Sunshine 的健康状态，支持子进程与系统服务两种模式
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package sunshine
 
@@ -21,9 +21,9 @@ import (
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 )
 
-// 启动与停止的默认等待时间。
+// 启动与停止的默认等待时间，Sunshine 完成编码器探测后才监听，慢机器上探测需 30 秒以上。
 const (
-	defaultStartTimeout = 30 * time.Second
+	defaultStartTimeout = 90 * time.Second
 	defaultStopTimeout  = 10 * time.Second
 )
 
@@ -51,7 +51,7 @@ type Options struct {
 	ConfigDir string
 	// ConfigFile 非空时覆盖 sunshine.conf 的位置，规则见 Layout.WithConfigFile，其余状态文件仍在 ConfigDir。
 	ConfigFile string
-	// StartTimeout 为 0 时使用默认 30 秒。
+	// StartTimeout 为 0 时使用默认 90 秒。
 	StartTimeout time.Duration
 	// StopTimeout 为 0 时使用默认 10 秒。
 	StopTimeout time.Duration
