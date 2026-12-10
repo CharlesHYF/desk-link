@@ -55,5 +55,5 @@
   }
  ],
  "summary": "PR #63 仅修改 docs/decisions.md，新增第 62 条并补了两处空行。事实与代码、PRD 一致：托盘三项菜单文字与 apps/desktop/internal/presence/tray.go:21-23 一致，断开远程控制只在本机被控会话时启用（tray.go:159、81-96），决定 40 确为被控端发往控制端的传输本次不做，PRD 会话面板一段与第 62 条一致。格式合规，scripts/check.sh --changed 通过。两条 minor 为措辞建议，不影响合并。",
- "created_at": "2026-12-10T16:34:28Z"
+ "created_at": "2026-12-10T16:47:32Z"
 }
