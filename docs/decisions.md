@@ -449,3 +449,8 @@
 **理由**：设备主人要求首次配对不出现需要点击的弹窗，并且 DeskLink、Moonlight、Sunshine 三方的"已配对"一致。Moonlight 6.2.0 的 `pair` 成功与失败都弹提示并以 0 退出，没有关闭提示的参数；三方中只有被控端 Sunshine 的记录决定能否串流。
 **影响**：配对窗口会短暂出现后自动关闭；被控端撤销或禁用配对后，下一次连接自动走一次配对，不再出现"已经配对"或串流时报未配对。核验请求失败（网络错误）时按 Moonlight 配置判断，不阻断连接。
 **放弃的方案**：修改 Moonlight 源码去掉提示，需要维护 Moonlight 分支；只比较 DeskLink 与 Moonlight 本地记录，无法发现被控端撤销。
+## 61. 关闭 DeskLink 内置 Moonlight 的 mDNS 发现，不为 Moonlight 添加防火墙规则（2026-12-10）
+**选择**：`EnsureConfigDir` 在 DeskLink 独立的 Moonlight 配置 `[General]` 中写入 `mdns=false`；Windows 安装器继续只为 `desk-link.exe` 与 `desklink.exe` 添加防火墙规则。
+**理由**：Moonlight 默认开启 mDNS，启动 `pair` 或 `stream` 时在全部网卡上监听 UDP 5353，Windows 首次会弹出防火墙"是否允许访问网络"，macOS 会弹出本地网络权限请求。DeskLink 总是显式传入 `[::1]` 地址，不需要发现；视频与音频 UDP 绑定在到被控端的本地地址 `::1` 上，不经过防火墙入站过滤。关闭发现比为 Moonlight 放行入站更少暴露端口。
+**影响**：DeskLink 内置的 Moonlight 不再列出局域网内的其他串流主机；用户自己安装的 Moonlight 配置不受影响。
+**放弃的方案**：安装器为 `Moonlight.exe` 添加入站放行规则，会放开 Moonlight 在公用网络上的全部入站端口，且 macOS 的本地网络弹窗仍在。

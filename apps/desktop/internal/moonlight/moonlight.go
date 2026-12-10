@@ -192,7 +192,7 @@ func NewLauncher(options Options) *Launcher {
 	}
 }
 
-// EnsureConfigDir 创建配置目录并写入空的 portable.dat，使 Moonlight 使用 DeskLink 独立配置。
+// EnsureConfigDir 创建配置目录并写入空的 portable.dat，使 Moonlight 使用 DeskLink 独立配置，并关闭 mDNS 发现。
 func (launcher *Launcher) EnsureConfigDir() error {
 	if err := os.MkdirAll(launcher.options.ConfigDir, 0o700); err != nil {
 		return fmt.Errorf("创建 Moonlight 配置目录失败: %w", err)
@@ -209,7 +209,7 @@ func (launcher *Launcher) EnsureConfigDir() error {
 		return fmt.Errorf("关闭 %s 失败: %w", portableFileName, err)
 	}
 
-	return nil
+	return launcher.disableMdns()
 }
 
 // Pair 执行 <bin> pair <address> --pin <pin>，在 Moonlight 保存被控端证书后立即结束配对窗口，不等待用户关闭成功提示。

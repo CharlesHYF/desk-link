@@ -37,7 +37,7 @@ Moonlight 的工作目录为 DeskLink 独立配置目录。
 
 ## 独立配置目录
 ### 功能描述
-DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。
+DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。它同时在当前平台的配置文件 `[General]` 中写入 `mdns=false`（已有其他键时保留原内容与行尾），关闭 Moonlight 的局域网发现，避免启动时监听 UDP 5353 触发 Windows 防火墙与 macOS 本地网络权限弹窗，决定见 `docs/decisions.md` 第 61 条。
 
 ### 路径
 | 项 | 值 |

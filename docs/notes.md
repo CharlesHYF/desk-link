@@ -273,3 +273,8 @@
 - Moonlight 6.2.0 偏好分包为 0 时使用 1392 字节（`app/streaming/session.cpp`），STREAM_CFG_AUTO 下只有判定为远程网络才降到 1024（moonlight-common-c `src/Connection.c`）。DeskLink 让 Moonlight 连接 `[::1]`，按本地网络处理，保持 1392。
 - Sunshine 每个视频分片的 UDP 负载为分包大小加 RTP 头 16 字节，启用加密时再加 32 字节前缀（DeskLink Sunshine 分支 `src/stream.cpp` 的 `blocksize` 与 `video_packet_enc_prefix_t`）。1392 加开销后约 1468 字节，超过 1280，每个视频包被拆成两个分片；任一分片丢失整包作废，经中继或无线网络时丢包率接近翻倍，表现为卡顿与花屏后的模糊。
 - moonlight-qt `app/cli/commandlineparser.cpp` 的 `stream` 支持 `--packet-size`，小于 1024 报错。DeskLink 固定传 1024，开销后最多 1120 字节，不再分片。实机效果需按实验清单 E1、E4 对比。
+## 调查记录：首次连接时的 Moonlight 网络权限弹窗（2026-12-10）
+
+- moonlight-qt v6.2.0 `app/backend/computermanager.cpp`：`enableMdns` 为真时创建 `QMdnsEngine::Server` 与 `Browser`；`app/settings/streamingpreferences.cpp` 中键名为 `mdns`（`SER_MDNS`），默认 true；`stream` 命令行没有关闭它的参数。CLI 的 `pair` 与 `stream` 经 `ComputerSeeker` 使用 `ComputerManager`。
+- moonlight-common-c `src/VideoStream.c`、`src/AudioStream.c` 的接收 socket 绑定在 `LocalAddr`（到被控端路由的本地地址），DeskLink 连接 `[::1]` 时即 `::1`。
+- 安装器只为 `desk-link.exe` 与 `desklink.exe` 添加防火墙规则（`apps/installer/internal/layout/layout.go` 的 `FirewallRules`）。首次连接时的防火墙弹窗推测来自 Moonlight 的 mDNS 监听，未在 Windows 实机确认；处理方式见 `docs/decisions.md` 第 61 条，实机确认项为实验清单 C1。
