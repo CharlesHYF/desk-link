@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -939,6 +939,18 @@ func (stream *hostStream) newSunshineClient() (SunshineAPI, error) {
 	}
 
 	return instance.NewClient()
+}
+
+// GetSunshineActualBase 返回运行中 Sunshine 的实际基准端口，没有运行时第二个返回值为 false。
+func (stream *hostStream) GetSunshineActualBase() (int, bool) {
+	stream.mutex.Lock()
+	defer stream.mutex.Unlock()
+
+	if !stream.isRunning || stream.actualSet.Base == 0 {
+		return 0, false
+	}
+
+	return stream.actualSet.Base, true
 }
 
 // GetCertificateFingerprint 返回 Sunshine 证书 DER 的 SHA-256，小写十六进制且没有分隔符。

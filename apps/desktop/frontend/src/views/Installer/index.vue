@@ -1,7 +1,7 @@
 <!--
 Windows 安装向导：欢迎与许可、安装位置、安装进度、完成
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-10
 -->
 <template>
 	<InstallerFrame
@@ -268,6 +268,7 @@ Windows 安装向导：欢迎与许可、安装位置、安装进度、完成
 			<ChButton
 				v-else
 				data-action="installer-finish"
+				:disabled="isFinishing"
 				@click="finish"
 			>
 				完成
@@ -350,6 +351,9 @@ const isDesktopShortcut = ref(true);
 const isLaunchAfter = ref(true);
 
 const launchError = ref("");
+
+// 完成操作进行中时禁用按钮，防止连点启动多个 DeskLink
+const isFinishing = ref(false);
 
 const stepRows = ref<InstallProgressRespVO[]>([]);
 
@@ -587,6 +591,11 @@ async function quit(): Promise<void> {
  * 点完成：按选择以普通权限启动 DeskLink，然后退出安装器
  */
 async function finish(): Promise<void> {
+	if (isFinishing.value) {
+		return;
+	}
+
+	isFinishing.value = true;
 	launchError.value = "";
 
 	if (isLaunchAfter.value) {
@@ -594,6 +603,7 @@ async function finish(): Promise<void> {
 			await launchDesktop();
 		} catch (error) {
 			launchError.value = `启动 DeskLink 失败：${describeError(error)}。可取消勾选后直接完成。`;
+			isFinishing.value = false;
 
 			return;
 		}

@@ -1,6 +1,6 @@
 // 连接码直连的单元测试，覆盖参数校验、凭据透传、失败映射与回环转发选择
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package connection
 
@@ -38,7 +38,7 @@ func (testHarness *harness) connectByCode(address string, method desklinkv1.Auth
 
 // useDirectLoopback 为直连配置独立的假回环转发，便于区分两类转发。
 func (testHarness *harness) useDirectLoopback() *fakeLoopback {
-	direct := &fakeLoopback{recorder: testHarness.recorder, nextBase: testLoopback + 100}
+	direct := &fakeLoopback{recorder: testHarness.recorder}
 	testHarness.service.directLoopback = direct
 
 	return direct
@@ -51,7 +51,8 @@ func TestConnectByCodeSendsCredentialAndUsesDirectLoopback(t *testing.T) {
 	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
 
 	require.NoError(t, err)
-	require.Equal(t, "127.0.0.1:"+strconv.Itoa(testLoopback+100), response.GetMoonlightAddress())
+	require.Equal(t, "[::1]:"+strconv.Itoa(testRemoteActualBase), response.GetMoonlightAddress())
+	require.Equal(t, []int{testRemoteActualBase}, direct.getOpenedBases())
 	require.Regexp(t, fourDigitPattern, response.GetPairingPin())
 	require.Equal(t, testLanAddress, response.GetDeviceName())
 

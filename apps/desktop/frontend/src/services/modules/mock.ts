@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -1183,7 +1183,7 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 			return;
 		}
 
-		if (stage.key === "identity" && normalizeFingerprint(request.peerFingerprint) !== MOCK_CERTIFICATE_FINGERPRINT) {
+		if (stage.key === "identity" && request.peerFingerprint !== "" && normalizeFingerprint(request.peerFingerprint) !== MOCK_CERTIFICATE_FINGERPRINT) {
 			mockDeskState.isConnecting = false;
 			mockConnectFinishedRegistry.emit({
 				deviceId: request.address,
@@ -1191,7 +1191,7 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 				isSuccess: false,
 				stage: "identity",
 				reason: "certificate-unverified",
-				message: "尚未核对对方电脑的证书指纹，凭据没有发送",
+				message: "对方出示的证书与已核对的指纹不一致",
 				peerCertificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
 			});
 

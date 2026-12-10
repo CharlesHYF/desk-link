@@ -128,35 +128,36 @@ SelectPortSet(previousBase, isFree)
 
 ## 控制端回环转发
 ### 功能描述
-Moonlight 访问不了 tsnet 地址，控制端为每台远端设备在 127.0.0.1 开一组转发，用 `127.0.0.1:<回环基准端口>` 启动 Moonlight。回环端口组与 Sunshine 同偏移：回环 L-5、L、L+21 转发到远端 tailnet 地址的 47984、47989、48010，L+9、L+10、L+11 转发到 47998、47999、48000（UDP）。L+1 不转发，也不要求空闲。
+Moonlight 访问不了 tsnet 地址，控制端为每台远端设备在 IPv6 回环地址 `::1` 上开一组转发，用 `[::1]:<远端实际基准端口>` 启动 Moonlight。监听端口等于远端 Sunshine 实际使用的端口组 R（由会话申请响应的 `sunshine_actual_base_port` 给出）：R-5、R、R+21 转发到远端地址的 47984、47989、48010，R+9、R+10、R+11 转发到 47998、47999、48000（UDP）。R+1 不转发。
 
-候选回环基准端口从 44989 起每次加 100，共 20 个（到 46889），覆盖 44984 到 46910，与被控端候选不重叠且低于动态端口段 49152。优先沿用上次的基准端口，被占用时在候选中另找一组；探测空闲后绑定仍失败（被抢占）时排除该组并重选。已绑定的端口被自己的其他设备占用时视为不空闲，所以每台设备拿到不同的端口组。
+监听端口必须等于远端实际端口，因为 Sunshine 在 `/serverinfo` 的 `HttpsPort`、RTSP 地址与 RTSP SETUP 回复的 UDP 端口里上报的都是自己的实际端口，Moonlight 按上报的端口再次连接本机。监听在 `::1` 而不是 `127.0.0.1`，是因为两端的 Sunshine 通常选中同一个候选端口组，而本机 Sunshine 只监听 `127.0.0.1`，同号端口在 `::1` 上不冲突。决定见 `docs/decisions.md` 第 58 条。
+
+> 作废（2026-12-10）：原方案在 `127.0.0.1` 上从 44989 起的候选端口组监听并持久化上次的回环基准端口，Moonlight 按远端上报的实际端口连回本机，配对第 5 步 HTTPS 握手失败。
 
 ### 接口信息
 | 项 | 值 |
 | --- | --- |
 | 构造 | `func NewLoopbackManager(config LoopbackConfig) (*LoopbackManager, error)` |
-| 开启 | `func (manager *LoopbackManager) Open(deviceID string, remoteAddress netip.Addr, previousBase int) (LoopbackForward, error)` |
+| 开启 | `func (manager *LoopbackManager) Open(deviceID string, remoteAddress netip.Addr, remoteActualBase int) (LoopbackForward, error)` |
+| Moonlight 地址 | `func (forward LoopbackForward) MoonlightAddress() string`，返回 `[::1]:<PortSet.Base>` |
 | 关闭与查询 | `Close(deviceID)`、`CloseAll()`、`List()` |
-| 候选 | `func LoopbackCandidateBases() []int`、`func SelectPortSetFrom(previousBase int, candidateBases []int, isFree func(PortSet) bool) (PortSet, error)` |
-| 探测 | `func IsForwardPortSetFree(portSet PortSet) bool`，只检查需要转发的端口 |
 
 ### 入参要求
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- |
 | deviceID | string | 是 | 非空 | 远端设备标识，同一设备只保留一组转发 |
-| remoteAddress | netip.Addr | 是 | 有效地址 | 远端 tailnet IP |
-| previousBase | int | 否 | 0 表示无记录 | 上次使用的回环基准端口，由调用方持久化 |
+| remoteAddress | netip.Addr | 是 | 有效地址 | 远端 tailnet IP 或局域网 IP |
+| remoteActualBase | int | 是 | 1029 到 65514 | 远端 Sunshine 实际基准端口 |
 
 ### 返回
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | DeviceID、RemoteAddress | 同入参 | - |
-| PortSet | PortSet | 回环端口组，`PortSet.Base` 即 Moonlight 使用的端口 |
-| IsReused | bool | 是否沿用了 previousBase，供设置页"是否沿用上次"显示 |
-| error | error | 入参缺项为 `ErrInvalidForwardConfig`；20 个候选都不可用为 `ErrNoFreePortSet` |
+| PortSet | PortSet | 本机监听的端口组，等于远端实际端口组 |
+| IsReused | bool | 设备已有地址与端口都相同的转发时为 true |
+| error | error | 入参缺项为 `ErrInvalidForwardConfig`；端口超出范围为 `ErrBaseOutOfRange`；端口在 `::1` 上被占用（例如另一台实际端口相同的设备正在连接）为 `ErrLoopbackPortsInUse` |
 
-同一设备再次 `Open`：远端地址不变直接返回现有转发；地址变了先关闭旧转发，沿用它的回环端口重开，使 Moonlight 主机条目的端口不变。端口真正变化时，由调用方更新 Moonlight 主机条目地址（实机验证见 docs/prd.md 验收标准 14、15，本模块不涉及 Moonlight）。
+同一设备再次 `Open`：地址与端口都不变时沿用现有转发；任一变化时先关闭旧转发再按新值重开。
 
 ## 转发行为
 | 项 | 行为 |
@@ -169,7 +170,7 @@ Moonlight 访问不了 tsnet 地址，控制端为每台远端设备在 127.0.0.
 ## 测试
 单元测试在 `packages/core/ports/*_test.go`，用例清单见 `test_cases/core/unit/ports_test_cases.md`，候选端口范围的回归用例见 `test_cases/core/regression/port-candidates-dynamic-range.md`。
 
-测试约定：断言选中具体候选的用例用注入的假探测器判断空闲；必须真实绑定的用例先在运行时找出空闲端口组再使用，不假设固定端口空闲；公共的标准端口组起点 `testFirstBase` 取 20000，低于全部系统动态端口段。
+测试约定：断言选中具体候选的用例用注入的假探测器判断空闲；回环转发用例先在运行时找出 `::1` 与 `127.0.0.1` 上都空闲的端口组；必须真实绑定的用例先在运行时找出空闲端口组再使用，不假设固定端口空闲；公共的标准端口组起点 `testFirstBase` 取 20000，低于全部系统动态端口段。
 
 ## RemoteAPIPort
-`ports.RemoteAPIPort`（47980）是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，固定不随 Sunshine 基准端口变化，控制端与手机端按这个端口连接。它不在 Sunshine 的端口组（TCP 47984、47989、47990、48010，UDP 47998 至 48000）内，也不在候选基准端口 41989 到 46889 的范围内。
+`ports.RemoteAPIPort`（47980）是 DeskLink ConnectRPC 接口在被控端 tailnet 地址上的监听端口，固定不随 Sunshine 基准端口变化，控制端与手机端按这个端口连接。它不在 Sunshine 的端口组（TCP 47984、47989、47990、48010，UDP 47998 至 48000）内，也不在被控端候选基准端口 41989 到 43889 的范围内。

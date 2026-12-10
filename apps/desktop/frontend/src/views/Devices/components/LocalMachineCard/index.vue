@@ -1,7 +1,7 @@
 <!--
 本机卡片：本机名称与 IP、临时连接码、固定密码与允许被控开关
 创建日期：2026-12-04
-修改日期：2026-12-09
+修改日期：2026-12-10
 -->
 <template>
 	<ChCard
@@ -65,36 +65,6 @@
 							{{ tailnetIpText }}
 						</span>
 					</div>
-
-					<details
-						v-if="fingerprintText"
-						class="local__details"
-						data-testid="local-details"
-					>
-						<summary
-							class="desk-faint local__details-toggle"
-							data-testid="local-details-toggle"
-						>
-							连接详情
-						</summary>
-
-						<div
-							class="local__details-body"
-						>
-							<span
-								class="desk-faint"
-							>
-								证书指纹
-							</span>
-
-							<span
-								class="desk-mono local__fingerprint"
-								data-testid="local-fingerprint"
-							>
-								{{ fingerprintText }}
-							</span>
-						</div>
-					</details>
 				</div>
 			</div>
 
@@ -345,7 +315,6 @@ import {
 	resumeConnectCode,
 	saveFixedPassword,
 } from "@/store";
-import { formatFingerprint } from "@/utils/fingerprint";
 import { ICONS } from "@/utils/icons";
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,64}$/;
@@ -365,8 +334,6 @@ const passwordError = ref("");
 const confirmError = ref("");
 
 const codeDigits = computed(() => prototypeState.connectCode.split(""));
-
-const fingerprintText = computed(() => formatFingerprint(deskData.localMachine.certificateFingerprint));
 
 const tailnetIpText = computed(() => {
 	if (!prototypeState.isSignedIn) {
@@ -513,35 +480,6 @@ async function savePassword(): Promise<void> {
 	gap: 2px 8px;
 	margin-top: 6px;
 	font-size: 13px;
-}
-
-.local__details {
-	margin-top: 6px;
-	font-size: 13px;
-}
-
-.local__details-toggle {
-	cursor: pointer;
-	width: fit-content;
-	border-radius: 4px;
-}
-
-.local__details-toggle:focus-visible {
-	outline: 2px solid var(--ch-primary);
-	outline-offset: 2px;
-}
-
-.local__details-body {
-	display: grid;
-	grid-template-columns: auto auto;
-	gap: 2px 8px;
-	margin-top: 4px;
-}
-
-.local__fingerprint {
-	max-width: 260px;
-	font-size: 12px;
-	word-break: break-all;
 }
 
 .local__code-head {

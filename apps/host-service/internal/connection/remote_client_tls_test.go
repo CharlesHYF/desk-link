@@ -1,6 +1,6 @@
 // 控制端直连非 tailnet 地址时传输加密与证书固定的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package connection
 
@@ -111,8 +111,9 @@ func (handler *recordingSessionHandler) RequestSession(_ context.Context, reques
 	handler.mutex.Unlock()
 
 	return connect.NewResponse(&desklinkv1.RequestSessionResponse{
-		SessionId:    "session-1",
-		SessionToken: tlsTestSessionToken,
+		SessionId:              "session-1",
+		SessionToken:           tlsTestSessionToken,
+		SunshineActualBasePort: testRemoteActualBase,
 	}), nil
 }
 

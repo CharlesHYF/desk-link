@@ -1,7 +1,7 @@
 /**
  * 安装向导页面的单元测试：许可确认、空间校验、失败展示与完成页启动
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-10
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -415,5 +415,47 @@ describe("安装向导完成页", () => {
 
 		expect(wrapper.get('[data-testid="launch-error"]').text()).toContain("找不到 desklink.exe");
 		expect(fakeSource.quit).not.toHaveBeenCalled();
+	});
+
+	it("启动未结束时连续点完成只启动一次主应用，按钮保持禁用", async () => {
+		let resolveLaunch: () => void = () => {};
+
+		fakeSource.launchDesktop.mockImplementation(() => {
+			return new Promise<void>((resolve) => {
+				resolveLaunch = resolve;
+			});
+		});
+
+		const wrapper = await reachFinishedStep();
+		const finishButton = wrapper.get('[data-action="installer-finish"]');
+
+		await finishButton.trigger("click");
+		await finishButton.trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.launchDesktop).toHaveBeenCalledTimes(1);
+		expect(isButtonDisabled(wrapper, "installer-finish")).toBe(true);
+
+		resolveLaunch();
+		await flushPromises();
+
+		expect(fakeSource.quit).toHaveBeenCalledTimes(1);
+	});
+
+	it("启动失败后完成按钮恢复可用，再点会重新启动", async () => {
+		fakeSource.launchDesktop.mockRejectedValueOnce(new Error("找不到 desklink.exe"));
+
+		const wrapper = await reachFinishedStep();
+
+		await wrapper.get('[data-action="installer-finish"]').trigger("click");
+		await flushPromises();
+
+		expect(isButtonDisabled(wrapper, "installer-finish")).toBe(false);
+
+		await wrapper.get('[data-action="installer-finish"]').trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.launchDesktop).toHaveBeenCalledTimes(2);
+		expect(fakeSource.quit).toHaveBeenCalledTimes(1);
 	});
 });
