@@ -1,16 +1,16 @@
 <!--
-串流中页面：远端画面与可收起的控制条，含画质、统计、多显示器、剪贴板与文件传输
+串流中页面：Moonlight 状态说明与可收起的控制条，含画质、统计、多显示器、剪贴板与文件传输
 创建日期：2026-12-04
-修改日期：2026-12-08
+修改日期：2026-12-10
 -->
 <template>
 	<div
 		v-if="device"
 		class="stream"
 	>
-		<RemoteDesktop
-			:os="device.os"
-			:monitor-id="remoteMonitorId"
+		<MoonlightStatus
+			:device-name="device.name"
+			:display-name="currentDisplayName"
 		/>
 
 		<Transition
@@ -345,7 +345,7 @@ import {
 import { ICONS } from "@/utils/icons";
 import { buildDisplayOptions, DEFAULT_DISPLAY, formatDisplayName, formatSelectionSummary } from "@/utils/streamQuality";
 import LinkBadge from "@/views/Devices/components/LinkBadge/index.vue";
-import RemoteDesktop from "@/views/Stream/components/RemoteDesktop/index.vue";
+import MoonlightStatus from "@/views/Stream/components/MoonlightStatus/index.vue";
 import TransferPanel from "@/views/Stream/components/TransferPanel/index.vue";
 
 import type { DeskDevice, InstallerUnsubscribe, OptionValue } from "@/types";
@@ -390,8 +390,6 @@ const OVERLAY_TEXT: Record<OverlayKind, { title: string; desc: string }> = {
 		desc: "对方显示器可能已休眠，移动鼠标即可唤醒",
 	},
 };
-
-const PRIMARY_REMOTE_MONITOR_ID = "m1";
 
 const route = useRoute();
 
@@ -472,22 +470,6 @@ const currentDisplayName = computed(() => {
 	}
 
 	return DEFAULT_DISPLAY.label;
-});
-
-const remoteMonitorId = computed(() => {
-	const options = deviceQuality.value.options;
-
-	if (!options) {
-		return PRIMARY_REMOTE_MONITOR_ID;
-	}
-
-	for (const display of options.host.displays) {
-		if (display.id === options.selectedDisplayId && display.isPrimary) {
-			return PRIMARY_REMOTE_MONITOR_ID;
-		}
-	}
-
-	return options.selectedDisplayId;
 });
 
 const overlayKind = computed<OverlayKind | null>(() => {
