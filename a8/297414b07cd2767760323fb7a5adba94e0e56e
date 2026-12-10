@@ -6,7 +6,7 @@
  "base_sha": "8ce1e8c445bc453a635d3f638386497f3f41775a",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "verifier:x",
+  "agent_id": "verifier:a51c0423babf61bd2",
   "model": "sonnet"
  },
  "author": {
@@ -49,16 +49,16 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "44888e00ab392465a00a1b64c06f78f594d08f51674bd0f796fb3c459ac87512",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t2.378s"
+   "output_sha256": "5bad3cd474007180288124a264204249d6ad2e4649d456943a4ca08d1ef28f22",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)"
   },
   {
    "cmd": "go test ./apps/host-service/internal/daemon/ -run 'TestRepeatedPairingWithSameCertificate|TestCodeSessionReusingAccountIdentityKeepsItAfterEnd|TestCodeSessionNewIdentityIsStillRevokedAtEnd|TestSunshineStart'",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "9dd85679a01aa6d31ee93dbb31003d05ebe61a462b2e17e7b579a47a1ef39238",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.830s"
+   "output_sha256": "a57a544d31eca0d0886c970dc6cab8f0b1444bba7b79bef4caa2aa4609aecac1",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t(cached)"
   }
  ],
  "findings": [
@@ -78,5 +78,5 @@
   }
  ],
  "summary": "四项重点均核实通过：去重按证书 DER 完全相同分组，同名不同证书与同公钥不同证书不合并，组内有禁用记录时保留禁用记录；沿用账号证书的新编号被标记为不属于本会话，会话结束不会撤销，新证书仍被撤销，编号替换后撤销记录一致；SubmitPin 改用无固定超时的客户端，调用方有截止时间则遵守，没有则 30 秒。相关包测试、go vet 与规范检查都已实跑通过；去重复现测试在还原实现的临时 worktree 中失败，SubmitPin 的复现测试没有单独还原验证。",
- "created_at": "2026-12-10T14:00:38Z"
+ "created_at": "2026-12-10T14:02:02Z"
 }
