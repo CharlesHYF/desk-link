@@ -1,6 +1,6 @@
 // Sunshine 接口客户端的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package sunshine
 
@@ -222,6 +222,50 @@ func TestSubmitPinSendsExpectedRequest(t *testing.T) {
 		"pin":        "0427",
 		"name":       "我的 MacBook",
 	}, body)
+}
+
+func TestSubmitPinWaitsForPairingCompletionBeyondClientTimeout(t *testing.T) {
+	fixture := newAdminFixture(t, func(writer http.ResponseWriter, _ *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		respondJSON(200, `{"status":true}`)(writer, nil)
+	})
+	client := newShortTimeoutClient(t, fixture, 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	err := client.SubmitPin(ctx, SubmitPinRequest{PairingID: "p", PIN: "1234", Name: "n"})
+
+	require.NoError(t, err, "Sunshine 在配对全部完成后才响应 /api/pin，不能按通用请求超时判失败")
+}
+
+func TestSubmitPinStillHonorsCallerDeadline(t *testing.T) {
+	fixture := newAdminFixture(t, func(writer http.ResponseWriter, _ *http.Request) {
+		time.Sleep(time.Second)
+		respondJSON(200, `{"status":true}`)(writer, nil)
+	})
+	client := newShortTimeoutClient(t, fixture, 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+
+	err := client.SubmitPin(ctx, SubmitPinRequest{PairingID: "p", PIN: "1234", Name: "n"})
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
+
+// newShortTimeoutClient 创建连接同一测试服务端、通用请求超时为 timeout 的客户端。
+func newShortTimeoutClient(t *testing.T, fixture *adminFixture, timeout time.Duration) *Client {
+	t.Helper()
+
+	certFile := filepath.Join(t.TempDir(), "cacert.pem")
+	writeCertificateFile(t, certFile, fixture.server.Certificate().Raw)
+
+	return NewClient(ClientOptions{
+		WebUIURL: fixture.server.URL,
+		Username: "desklink",
+		Password: "secret-pass",
+		CertFile: certFile,
+		Timeout:  timeout,
+	})
 }
 
 func TestSubmitPinRejectsInvalidArgumentsWithoutRequest(t *testing.T) {

@@ -115,6 +115,10 @@ func (instance *managerInstance) GetCertFile() string {
 	return instance.manager.Layout().CertFile()
 }
 
+func (instance *managerInstance) GetStateFile() string {
+	return instance.manager.Layout().StateFile()
+}
+
 // hostStream 管理被控端串流的全部资源，没有配置 Sunshine 二进制时所有方法都不做任何事。
 type hostStream struct {
 	logger          *slog.Logger
@@ -277,6 +281,8 @@ func (stream *hostStream) startInstance(ctx context.Context, instance SunshineIn
 	if stream.permissionState == nil && stream.isRemoteControlAllowed() {
 		stream.revokeLeftoverPairings(ctx, instance)
 	}
+
+	stream.removeDuplicateIdentities(ctx, instance, nil)
 
 	stream.mutex.Lock()
 	stream.instance = instance

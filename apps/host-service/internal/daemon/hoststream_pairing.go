@@ -1,6 +1,6 @@
 // 被控端会话配对记录器，记录每个会话提交 PIN 后 Sunshine 新增的配对，供会话结束时按配对编号取消
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -21,6 +21,10 @@ type sessionPairingRecord struct {
 	baselineUUIDs map[string]struct{}
 	// pairedUUIDs 是提交 PIN 后新增的配对编号。
 	pairedUUIDs []string
+	// baselineCertificates 是基线配对编号到证书 DER 的对应，状态文件不可读时为 nil。
+	baselineCertificates map[string]string
+	// reusedUUIDs 是不属于本会话的编号：沿用基线证书身份的新编号与已取消的重复记录。
+	reusedUUIDs []string
 }
 
 // sessionPairingTracker 包装配对提交器，在提交 PIN 前后对比 Sunshine 的已配对列表以获得本会话新增的配对编号。
@@ -60,6 +64,7 @@ func (tracker *sessionPairingTracker) SubmitPairingPin(ctx context.Context, sess
 		return err
 	}
 
+	tracker.reconcileIdentities(ctx, sessionID)
 	tracker.recordNewPairings(ctx, sessionID, "")
 
 	return nil
@@ -84,9 +89,84 @@ func (tracker *sessionPairingTracker) captureBaseline(ctx context.Context, sessi
 		record.baselineUUIDs = buildPairedUUIDSet(pairedClients)
 	}
 
+	identities, err := readPairedIdentities(tracker.stream.currentInstance())
+
+	if err == nil {
+		record.baselineCertificates = buildCertificateIndex(identities)
+	}
+
 	tracker.mutex.Lock()
 	tracker.records[sessionID] = record
 	tracker.mutex.Unlock()
+}
+
+// reconcileIdentities 在提交 PIN 成功后取消同一证书的重复记录，并把沿用基线证书身份的新编号标记为不属于本会话。
+// 同一客户端再次配对时，旧版 Sunshine 追加新记录，新版 Sunshine 用新编号替换旧记录，两种情况都不能当作本会话新增的授权。
+func (tracker *sessionPairingTracker) reconcileIdentities(ctx context.Context, sessionID string) {
+	tracker.mutex.Lock()
+	record := tracker.records[sessionID]
+	tracker.mutex.Unlock()
+
+	if record == nil || record.baselineUUIDs == nil {
+		return
+	}
+
+	instance := tracker.stream.currentInstance()
+	removedUUIDs := tracker.stream.removeDuplicateIdentities(ctx, instance, record.baselineUUIDs)
+	identities, err := readPairedIdentities(instance)
+
+	tracker.mutex.Lock()
+	defer tracker.mutex.Unlock()
+
+	record.reusedUUIDs = append(record.reusedUUIDs, removedUUIDs...)
+
+	if err != nil || record.baselineCertificates == nil {
+		return
+	}
+
+	for _, identity := range identities {
+		_, isBaseline := record.baselineUUIDs[identity.UUID]
+
+		if isBaseline || len(identity.CertificateDER) == 0 {
+			continue
+		}
+
+		replacedUUID := findUUIDByCertificate(record.baselineCertificates, string(identity.CertificateDER))
+
+		if replacedUUID == "" {
+			continue
+		}
+
+		record.reusedUUIDs = append(record.reusedUUIDs, identity.UUID)
+		tracker.replaceRecordedUUIDLocked(replacedUUID, identity.UUID)
+	}
+}
+
+// replaceRecordedUUIDLocked 把其他会话与待取消记录中的旧编号换成沿用同一证书的新编号，调用方须持有 mutex。
+func (tracker *sessionPairingTracker) replaceRecordedUUIDLocked(replacedUUID string, replacementUUID string) {
+	for _, record := range tracker.records {
+		replaceUUIDInList(record.pairedUUIDs, replacedUUID, replacementUUID)
+	}
+
+	for _, carriedUUIDs := range tracker.carried {
+		replaceUUIDInList(carriedUUIDs, replacedUUID, replacementUUID)
+	}
+
+	revocations := tracker.stream.revocations
+
+	if revocations == nil || !containsUUID(revocations.List(), replacedUUID) {
+		return
+	}
+
+	if err := revocations.Add(replacementUUID); err != nil {
+		tracker.logger.Warn("更新待取消配对记录失败", "error", err)
+
+		return
+	}
+
+	if err := revocations.Remove(replacedUUID); err != nil {
+		tracker.logger.Warn("删除待取消配对记录失败", "error", err)
+	}
 }
 
 // recordNewPairings 把基线之后新增的配对编号记入该会话，clientName 非空时只记录名称相同的配对。
@@ -145,6 +225,10 @@ func (tracker *sessionPairingTracker) appendNewPairings(record *sessionPairingRe
 		}
 
 		if containsUUID(record.pairedUUIDs, pairedClient.UUID) {
+			continue
+		}
+
+		if containsUUID(record.reusedUUIDs, pairedClient.UUID) {
 			continue
 		}
 
@@ -247,4 +331,24 @@ func containsUUID(uuids []string, target string) bool {
 	}
 
 	return false
+}
+
+// findUUIDByCertificate 返回证书相同的编号，没有时返回空字符串。
+func findUUIDByCertificate(certificates map[string]string, certificateDER string) string {
+	for uuid, storedDER := range certificates {
+		if storedDER == certificateDER {
+			return uuid
+		}
+	}
+
+	return ""
+}
+
+// replaceUUIDInList 把列表中的旧编号原位替换为新编号。
+func replaceUUIDInList(uuids []string, replacedUUID string, replacementUUID string) {
+	for index, uuid := range uuids {
+		if uuid == replacedUUID {
+			uuids[index] = replacementUUID
+		}
+	}
 }

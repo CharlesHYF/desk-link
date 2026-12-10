@@ -1,6 +1,6 @@
 // 访问本机 Sunshine 的 serverinfo、配对 PIN 与已配对客户端接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package sunshine
 
@@ -28,6 +28,9 @@ import (
 
 // defaultClientTimeout 是单次接口请求的默认超时。
 const defaultClientTimeout = 10 * time.Second
+
+// defaultPinTimeout 是调用方没有给出截止时间时 /api/pin 的最长等待，Sunshine 在配对全部完成或失败后才响应。
+const defaultPinTimeout = 30 * time.Second
 
 // maxResponseBytes 限制读取的响应体大小，防止异常响应占满内存。
 const maxResponseBytes = 1 << 20
@@ -90,6 +93,8 @@ type Client struct {
 	options ClientOptions
 	plain   *http.Client
 	secure  *http.Client
+	// pairing 没有固定超时，/api/pin 要等到配对全部完成才响应，由调用方的 ctx 限定时长。
+	pairing *http.Client
 }
 
 // serverInfoDocument 对应 /serverinfo 的 XML 根节点。
@@ -145,6 +150,12 @@ func NewClient(options ClientOptions) *Client {
 		},
 		secure: &http.Client{
 			Timeout:   timeout,
+			Transport: transport,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+		pairing: &http.Client{
 			Transport: transport,
 			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 				return http.ErrUseLastResponse
@@ -268,7 +279,13 @@ func (client *Client) SubmitPin(ctx context.Context, request SubmitPinRequest) e
 		"name":       request.Name,
 	}
 
-	_, err := client.callAdmin(ctx, http.MethodPost, "/api/pin", payload)
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultPinTimeout)
+		defer cancel()
+	}
+
+	_, err := client.callAdminWith(ctx, client.pairing, http.MethodPost, "/api/pin", payload)
 
 	return err
 }
@@ -319,6 +336,11 @@ func (client *Client) CloseApp(ctx context.Context) error {
 
 // callAdmin 带 Basic 认证请求管理接口，并按响应体的 status 字段判定成功。
 func (client *Client) callAdmin(ctx context.Context, method string, path string, payload any) ([]byte, error) {
+	return client.callAdminWith(ctx, client.secure, method, path, payload)
+}
+
+// callAdminWith 用指定的 HTTP 客户端请求管理接口。
+func (client *Client) callAdminWith(ctx context.Context, httpClient *http.Client, method string, path string, payload any) ([]byte, error) {
 	var requestBody io.Reader
 
 	if payload != nil {
@@ -349,7 +371,7 @@ func (client *Client) callAdmin(ctx context.Context, method string, path string,
 		request.Header.Set("Content-Type", "application/json")
 	}
 
-	body, err := client.send(client.secure, request, path)
+	body, err := client.send(httpClient, request, path)
 
 	if err != nil {
 		return nil, err

@@ -94,6 +94,9 @@ type fakeSunshineAPI struct {
 	unpairAllCount    int
 	listClientsError  error
 	pendingPairingID  string
+	// onSubmit 与 onUnpair 在持有 mutex 时调用，模拟 Sunshine 同步更新状态文件。
+	onSubmit func(api *fakeSunshineAPI)
+	onUnpair func(api *fakeSunshineAPI, uuid string)
 }
 
 func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
@@ -112,6 +115,10 @@ func (api *fakeSunshineAPI) UnpairClient(_ context.Context, uuid string) error {
 	}
 
 	api.unpairedUUIDs = append(api.unpairedUUIDs, uuid)
+
+	if api.onUnpair != nil {
+		api.onUnpair(api, uuid)
+	}
 
 	return nil
 }
@@ -182,6 +189,10 @@ func (api *fakeSunshineAPI) SubmitPin(_ context.Context, request sunshine.Submit
 	api.submits = append(api.submits, request)
 	api.pairedClients = append(api.pairedClients, api.pairedAfterSubmit...)
 
+	if api.onSubmit != nil {
+		api.onSubmit(api)
+	}
+
 	return nil
 }
 
@@ -222,7 +233,9 @@ type fakeSunshineInstance struct {
 	portSet  ports.PortSet
 	api      *fakeSunshineAPI
 	certFile string
-	recorder *callRecorder
+	// stateFile 是模拟的 sunshine_state.json 路径，为空时实例不提供状态文件。
+	stateFile string
+	recorder  *callRecorder
 }
 
 func (instance *fakeSunshineInstance) Start(_ context.Context) (ports.PortSet, error) {
@@ -247,6 +260,10 @@ func (instance *fakeSunshineInstance) NewClient() (SunshineAPI, error) {
 
 func (instance *fakeSunshineInstance) GetCertFile() string {
 	return instance.certFile
+}
+
+func (instance *fakeSunshineInstance) GetStateFile() string {
+	return instance.stateFile
 }
 
 // fakeForwarding 是假的端口转发，关闭时记录调用。
