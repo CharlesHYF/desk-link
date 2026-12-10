@@ -16,6 +16,7 @@ import {
 	endActiveSession,
 	loadDeployStatus,
 	prototypeState,
+	recheckPermissionsAfterSettings,
 	refreshPermissionStatus,
 	setupState,
 	startLocalStatusPolling,
@@ -41,6 +42,7 @@ vi.mock("@/store", async () => {
 		...actualStore,
 		endActiveSession: vi.fn(),
 		loadDeployStatus: vi.fn(),
+		recheckPermissionsAfterSettings: vi.fn(),
 		refreshPermissionStatus: vi.fn(),
 		startLocalStatusPolling: vi.fn(),
 		startRuntimeRecoveryWatch: vi.fn(() => () => undefined),
@@ -155,6 +157,7 @@ beforeEach(() => {
 	vi.mocked(stopLocalStatusPolling).mockReset();
 	vi.mocked(loadDeployStatus).mockReset().mockResolvedValue();
 	vi.mocked(refreshPermissionStatus).mockReset().mockResolvedValue();
+	vi.mocked(recheckPermissionsAfterSettings).mockReset().mockResolvedValue();
 	vi.mocked(toast.success).mockReset();
 	vi.mocked(toast.error).mockReset();
 });
@@ -364,6 +367,17 @@ describe("Shell 窗口外壳", () => {
 		expect(shell.findComponent(ReauthDialog).exists()).toBe(true);
 		expect(shell.findComponent(ConnectRequestDialog).exists()).toBe(true);
 		expect(startWatchConnectRequests).toHaveBeenCalledTimes(1);
+	});
+
+	it("重新授权弹框打开期间窗口获得焦点时，去过系统设置则先重启 Sunshine 复查", async () => {
+		await mountShell("/main");
+		setupState.isReauthOpen = true;
+
+		window.dispatchEvent(new Event("focus"));
+		await flushPromises();
+
+		expect(recheckPermissionsAfterSettings).toHaveBeenCalledTimes(1);
+		setupState.isReauthOpen = false;
 	});
 
 	it("提示条窗口只渲染页面内容，不渲染导航、横幅与任何对话框", async () => {

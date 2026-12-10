@@ -262,6 +262,10 @@ main
 3. 配对：`pairing.NewSubmitter` 的客户端来源每次从当前 Sunshine 实例取客户端（Sunshine 重启后端口会变），注入 `remoteapi.Dependencies.Pairing`。
 4. 证书指纹：读取 Sunshine 配置目录里的证书，取第一张 CERTIFICATE 的 DER 计算 SHA-256，小写十六进制且没有分隔符，注入 `remoteapi.Dependencies.Certificate`，`RequestSession` 返回给控制端核对。读取失败只记录告警，响应里指纹为空。
 5. 结束串流：daemon 给会话管理器注册结束处理函数，会话经 `EndSession`、租约过期回收或本机 `EndActiveSession` 结束时，在锁外各调用一次，请求 Sunshine `POST /api/apps/close`（`sunshine.Client.CloseApp`，5 秒超时），连接码与固定密码建立的会话还取消该会话提交 PIN 后新增的配对（`sessionPairingTracker` 对比提交前后的 `ListClients`，按 UUID 调用 `UnpairClient`，不按客户端名取消），失败只记录日志。取消配对后控制端不能绕过 `RequestSession` 直接用 Moonlight 连接，必须重新校验并配对；同账号会话保留配对。待取消的 UUID 在提交 PIN 后立即写入 `Options.RevocablePairingsPath`（数据目录下 `revocable-pairings.json`，权限 0600，为空时只保存在内存），取消成功后删除记录。同一设备重连替换旧会话不触发结束处理，改为触发替换处理函数（`SetReplaceHandler`），把旧连接码会话新增的配对并入新会话，新会话结束时一并取消。租约过期由 `RunExpiryCheck` 每 5 秒主动回收，不依赖下一次访问。
+
+   同一客户端证书只能有一条配对记录：Sunshine 遇到同一证书的多条启用记录会拒绝认证（`Client certificate identity is not enabled`），v2026.914.233613（提交 63d35f7）每次配对都追加新记录，上游 #5737（提交 0daeb0e3）之后改为删除旧记录再追加新编号。`sessionPairingTracker` 在提交 PIN 前从 `sunshine_state.json` 读取各编号的证书 DER，提交成功后按证书 DER 完全相同分组（不按名称或公钥合并），每组只保留一条：组内有禁用记录时保留禁用记录，不自动恢复授权；全部启用时保留提交前已有的编号，经 `/api/clients/unpair` 取消其余编号，Sunshine 同时更新内存、信任库与状态文件。新编号沿用提交前已有的证书时不算本会话新增，连接码会话结束时不会撤销同账号保留的授权；被替换的旧编号若在待取消记录中，记录换成新编号。Sunshine 每次启动后也按同一规则整理历史重复记录。状态文件不可读时跳过整理，只记录告警。
+
+   提交 PIN 时 Sunshine 的 `/api/pin` 要等 Moonlight 完成全部配对步骤或等待上限（`ping_timeout`，默认 10 秒）到期才响应，与管理接口的通用请求超时同为 10 秒。因此 `SubmitPin` 改用不设固定超时的请求，由配对流程的 30 秒期限约束，读取 Sunshine 自己返回的成功或失败结果。每次提交记录 `session_id`、`pairing_id`、耗时与结果分类（`canceled`、`timeout`、`rejected`、`error`），不记录 PIN。
 6. 启动只清理记录里的残留配对：Sunshine 就绪后、对外提供服务前，按 `revocable-pairings.json` 里的 UUID 取消仍存在的配对并删除记录，取消失败的记录保留；不取消记录之外的配对，因为控制端把已配对标记持久化在本地，取消全部配对会让同账号设备每次连接被 Sunshine 拒绝。记录文件损坏时改名为 `.corrupt` 保留，不取消任何配对。
 7. 退出：接口服务停止后先结束进行中的会话（触发上述结束处理取消该会话新增的配对），再在停止转发与 Sunshine 前按记录清扫一次。
 7. 退出：先关闭 tailnet 转发与局域网转发再停止 Sunshine（最多等待 15 秒），失败只记录日志。

@@ -127,6 +127,8 @@ type fakePeer struct {
 	switchRequests []*desklinkv1.SwitchPeerDisplayRequest
 	switchError    error
 	hostInfoCount  int
+	// isSessionEnded 模拟被控端已结束会话：要求核验会话的请求返回 FailedPrecondition，其余请求仍返回设备信息。
+	isSessionEnded bool
 }
 
 func (peer *fakePeer) GetPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.GetPeerHostInfoRequest]) (*connect.Response[desklinkv1.GetPeerHostInfoResponse], error) {
@@ -137,6 +139,10 @@ func (peer *fakePeer) GetPeerHostInfo(ctx context.Context, request *connect.Requ
 
 	if peer.hostError != nil {
 		return nil, peer.hostError
+	}
+
+	if peer.isSessionEnded && request.Msg.GetRequireActiveSession() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("被控端已结束会话"))
 	}
 
 	return connect.NewResponse(&desklinkv1.GetPeerHostInfoResponse{HostInfo: peer.host}), nil
@@ -1606,6 +1612,17 @@ func TestCheckSessionExitReturnsNewSelectionWhenHostSwitchedDisplay(t *testing.T
 	require.True(t, isFound)
 	assert.Equal(t, "display-2", state.DisplayID)
 	assert.Equal(t, selection, state.Selection)
+}
+
+func TestCheckSessionExitDoesNotReconnectAfterHostEndedSession(t *testing.T) {
+	fixture := newServiceFixture(t)
+	fixture.peer.isSessionEnded = true
+	fixture.peer.host.ActiveDisplayId = "display-1"
+	fixture.sessions.Set(testDeviceID, SessionState{DisplayID: "display-2", Selection: hdSelection()})
+
+	_, isSwitched := fixture.service.checkSessionExit(context.Background(), testDeviceID)
+
+	assert.False(t, isSwitched, "被控端结束会话后改报主屏，不能当作切换显示器重新启动 Moonlight")
 }
 
 func TestCheckSessionExitTreatsMissingDisplayAsSwitched(t *testing.T) {

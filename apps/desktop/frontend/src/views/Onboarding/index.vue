@@ -1,7 +1,7 @@
 <!--
 首次启动引导：欢迎、部署后台服务、系统权限、登录 Tailscale、允许被控、完成
 创建日期：2026-12-04
-修改日期：2026-12-09
+修改日期：2026-12-10
 -->
 <template>
 	<div
@@ -574,6 +574,7 @@ import {
 	isHostReady,
 	permissionGuideState,
 	prototypeState,
+	recheckPermissionsAfterSettings,
 	refreshPermissionStatus,
 	updatePermissionCheck,
 	reopenLoginPage,
@@ -765,18 +766,20 @@ function goPrev(): void {
 }
 
 /**
- * 窗口重新获得焦点时重新检测权限，用户从系统设置回来后立刻生效
+ * 窗口重新获得焦点时重新检测权限，去过系统设置则先重启 Sunshine 复查
  */
 function handleWindowFocus(): void {
-	refreshPermissionStatus();
+	void recheckPermissionsAfterSettings().finally(() => {
+		refreshPermissionStatus();
+	});
 }
 
 /**
- * 页面从后台切回前台时重新检测权限
+ * 页面从后台切回前台时重新检测权限，去过系统设置则先重启 Sunshine 复查
  */
 function handleVisibilityChange(): void {
 	if (document.visibilityState === "visible") {
-		refreshPermissionStatus();
+		handleWindowFocus();
 	}
 }
 

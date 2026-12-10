@@ -1,11 +1,12 @@
 // 控制端本地代理 GetPeerHostInfo、WatchPeerHostInfo 与 SwitchPeerDisplay 的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package connection
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -183,6 +184,46 @@ func TestGetPeerHostInfoAttachesSessionTokenWhenConnected(t *testing.T) {
 	tokens := env.peer.getTokens()
 	require.Len(t, tokens, 1)
 	assert.True(t, strings.HasPrefix(tokens[0], testPeerSecret), "应附带会话令牌")
+}
+
+func TestGetPeerHostInfoRequiringSessionFailsWithoutConnection(t *testing.T) {
+	env := newProxyEnv(t)
+
+	_, err := env.client.GetPeerHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetPeerHostInfoRequest{
+		DeviceId:             testDeviceID,
+		RequireActiveSession: true,
+	}))
+
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+}
+
+func TestGetPeerHostInfoRequiringSessionReportsHostEndedSession(t *testing.T) {
+	env := newProxyEnv(t)
+	env.harness.mustConnect(t)
+	env.harness.remote.setHeartbeatFunc(func(_ int) error {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("会话不存在"))
+	})
+
+	_, err := env.client.GetPeerHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetPeerHostInfoRequest{
+		DeviceId:             testDeviceID,
+		RequireActiveSession: true,
+	}))
+
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "被控端结束会话后不能返回改报主屏的设备信息")
+	assert.Nil(t, env.harness.service.getConnection(testDeviceID), "会话已结束时释放连接")
+}
+
+func TestGetPeerHostInfoRequiringSessionReturnsSnapshotWhileSessionAlive(t *testing.T) {
+	env := newProxyEnv(t)
+	env.harness.mustConnect(t)
+
+	response, err := env.client.GetPeerHostInfo(context.Background(), connect.NewRequest(&desklinkv1.GetPeerHostInfoRequest{
+		DeviceId:             testDeviceID,
+		RequireActiveSession: true,
+	}))
+
+	require.NoError(t, err)
+	assert.Equal(t, "home-pc", response.Msg.GetHostInfo().GetDeviceName())
 }
 
 func TestPeerHostInfoRejectsEmptyDeviceID(t *testing.T) {

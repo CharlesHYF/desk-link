@@ -1,6 +1,6 @@
 // 控制端本机的连接编排接口，供桌面界面发起连接、配对与断开
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 syntax = "proto3";
 
@@ -115,6 +115,8 @@ message ForgetPairingResponse {}
 
 message GetPeerHostInfoRequest {
   string device_id = 1;
+  // 为 true 时先向被控端核验与该设备的会话仍然有效，没有连接或会话已结束时返回 FAILED_PRECONDITION
+  bool require_active_session = 2;
 }
 
 message GetPeerHostInfoResponse {

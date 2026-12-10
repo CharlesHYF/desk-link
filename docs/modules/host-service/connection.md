@@ -164,6 +164,7 @@
 | 参数名 | 类型 | 必填 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- |
 | device_id | string | 是 | 去掉首尾空白后非空 | 对端 StableNodeID |
+| require_active_session | bool | 否 | 无 | 为 true 时先向被控端发送一次心跳核验会话仍有效，再读取快照 |
 
 ### 返回
 | 字段 | 类型 | 说明 |
@@ -178,6 +179,9 @@
 | 对端返回错误 | 与对端相同 | 保留原错误码，消息前加"对端返回错误" |
 | 网络调用失败（拨号失败、连接中断等客户端生成的错误，connect.IsWireError 为假） | `Unavailable` | 附带 ConnectFailure `PEER_OFFLINE` |
 | 调用方取消 | `Canceled` | 无 |
+| `require_active_session` 为 true 且该设备没有连接 | `FailedPrecondition` | 无 |
+| `require_active_session` 为 true 且心跳返回 `Unauthenticated` 或 `PermissionDenied` | `FailedPrecondition` | 按心跳得知会话结束的规则释放连接，记录断开原因为被控端本地断开 |
+| `require_active_session` 为 true 且心跳因其他原因失败 | `Unavailable` | 不释放连接 |
 
 ## WatchPeerHostInfo
 ### 功能描述

@@ -558,7 +558,7 @@ func (active *ActiveConnection) SetReconnectPolicy(deadline time.Duration, retry
 func (active *ActiveConnection) beginRestream() (StreamHandle, quality.Selection, func(), error) {
 	active.stateMutex.Lock()
 
-	if active.isEnded {
+	if active.isEnded || active.lifecycleCtx.Err() != nil {
 		active.stateMutex.Unlock()
 
 		return nil, quality.Selection{}, nil, ErrConnectionStopped
@@ -748,6 +748,11 @@ func (active *ActiveConnection) reconnectAfterExit(exited StreamHandle) bool {
 	expireAt := time.Now().Add(deadline)
 
 	for {
+		// 退出检查返回前连接可能已被 Stop 结束，迟到的检查结果不能再启动 Moonlight。
+		if active.lifecycleCtx.Err() != nil {
+			return false
+		}
+
 		process, err := startQualityStream(active.lifecycleCtx, active.runner, active.address, selection)
 
 		if err == nil {
@@ -768,11 +773,11 @@ func (active *ActiveConnection) reconnectAfterExit(exited StreamHandle) bool {
 	}
 }
 
-// installReconnected 保存重连后的进程，连接已被 Stop 结束时终止新进程并返回 false。
+// installReconnected 保存重连后的进程，连接已结束或已请求停止时终止新进程并返回 false。
 func (active *ActiveConnection) installReconnected(process StreamHandle, selection quality.Selection) bool {
 	active.stateMutex.Lock()
 
-	if active.isEnded {
+	if active.isEnded || active.lifecycleCtx.Err() != nil {
 		active.stateMutex.Unlock()
 		_ = process.Stop()
 
