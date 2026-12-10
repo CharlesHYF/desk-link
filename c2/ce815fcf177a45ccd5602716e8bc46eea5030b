@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-stale-host",
+ "verified_sha": "c2ce815fcf177a45ccd5602716e8bc46eea5030b",
+ "base_sha": "1c3b9556dc1441b5a4c04e5ec29333dac4f4cf02",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a69a8d9f5b68ff3a3",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-stale-host:c2ce815fcf17",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "9b5ed43e129479e454a4e365a01bb781abe88d352990bc1132f1a0a3122026c4",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight ./apps/desktop/internal/connector",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "122048b2a8f49b8256750601193ad217ebda9496ea16cdd98f0b4756f37b7cb6",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t(cached)"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight -run Reconcile -count=1 -v",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "55e03c8e738ab852bdbe04b372b6b556f10ece1b05f2f5e0a8ef8eeb184f3a78",
+   "output_tail": "=== RUN   TestReconcileHostWithoutSettingsFileReportsUnpaired\n--- PASS: TestReconcileHostWithoutSettingsFileReportsUnpaired (0.00s)\n=== RUN   TestReconcileHostFailsWhenServerInfoUnavailable\n--- PASS: TestReconcileHostFailsWhenServerInfoUnavailable (0.00s)\n=== RUN   TestReconcileHostHandlesWindowsLayoutAndCRLF\n--- PASS: TestReconcileHostHandlesWindowsLayoutAndCRLF (0.00s)\nPASS\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t0.588s"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/moonlight ./apps/desktop/internal/connector",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 1c3b9556dc1441b5a4c04e5ec29333dac4f4cf02",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/hosts_test.go",
+   "line": 1,
+   "description": "没有用方括号 IPv6 地址作为 ReconcileHost 入参的测试，测试夹具只监听 127.0.0.1。",
+   "evidence": "hosts.go:70 用 net.SplitHostPort 得到 host 为 ::1，hosts.go:117 拼出合法 URL，hosts.go:243 比较不带方括号的 manualaddress。"
+  }
+ ],
+ "summary": "ReconcileHost 对 [::1]:port 的解析与匹配正确，Moonlight 与 connector 两个包的测试、go vet 和 scripts/check.sh 规范校验都通过。唯一不足是没有 IPv6 地址的测试用例。",
+ "created_at": "2026-12-10T03:58:36Z"
+}
