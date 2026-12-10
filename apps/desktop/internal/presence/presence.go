@@ -1,6 +1,6 @@
 // 把本机被控会话状态分发给提示条窗口与托盘图标，并装配关闭到托盘与登录项
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 // Package presence 负责被控端在场反馈：正在被控提示条、托盘菜单栏、关闭到托盘与登录项。
 package presence
@@ -117,6 +117,11 @@ func (presence *Presence) Start() {
 	}
 
 	RegisterLoginItem(presence.options.LoginItem, presence.options.ExecutablePath, presence.options.Version, presence.logger)
+}
+
+// OpenMainWindow 处理用户再次启动应用的打开操作，行为与托盘的"打开 DeskLink"一致，需在主线程调用。
+func (presence *Presence) OpenMainWindow() {
+	presence.openMainWindow()
 }
 
 // openMainWindow 处理托盘或 Dock 发出的明确打开操作。

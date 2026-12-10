@@ -1,7 +1,7 @@
 <!--
 设备列表首页：本机卡片、同账号设备、搜索筛选、未登录引导与连接进度
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-10
 -->
 <template>
 	<div
@@ -100,7 +100,20 @@
 				</ChAlert>
 
 				<div
-					v-if="deskData.devices.length === 0 && deskStatus.devicesError === ''"
+					v-if="!deskStatus.isDevicesLoaded"
+					class="devices__loading"
+				>
+					<ChSpinner
+						:size="16"
+					/>
+
+					<span>
+						正在加载设备
+					</span>
+				</div>
+
+				<div
+					v-else-if="deskData.devices.length === 0 && deskStatus.devicesError === ''"
 					class="devices__empty"
 				>
 					<ChEmpty
@@ -264,6 +277,15 @@ function enterStream(device: DeskDevice): void {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 16px;
+}
+
+.devices__loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 280px;
+	color: var(--ch-text-3);
 }
 
 .devices__empty {

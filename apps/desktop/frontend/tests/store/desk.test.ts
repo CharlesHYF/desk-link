@@ -1,7 +1,7 @@
 /**
  * 界面数据读取、本机状态同步、设备刷新、登录、连接、剪贴板同步与文件传输事件的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -593,6 +593,22 @@ describe("refreshDevices", () => {
 		expect(deskData.devices.length).toBe(1);
 		expect(deskData.devices[0].id).toBe("peer-1");
 		expect(deskStatus.devicesError).toBe("读取设备失败");
+	});
+
+	it("首次读取结束后标记设备列表已加载，读取失败也算结束", async () => {
+		deskStatus.isDevicesLoaded = false;
+		fakeSource.listPeerLinks.mockRejectedValueOnce(new Error("读取设备失败"));
+
+		await refreshDevices();
+
+		expect(deskStatus.isDevicesLoaded).toBe(true);
+
+		deskStatus.isDevicesLoaded = false;
+		fakeSource.listPeerLinks.mockResolvedValueOnce([]);
+
+		await refreshDevices();
+
+		expect(deskStatus.isDevicesLoaded).toBe(true);
 	});
 
 	it("再次成功后清除 devicesError", async () => {

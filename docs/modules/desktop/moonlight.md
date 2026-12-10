@@ -215,7 +215,7 @@ Moonlight 退出 (非 Restream、非 Stop)
 重连期限 `defaultReconnectDeadline` 取 PRD 3.6 的 5 秒重连目标；Sunshine 仍在启动、Moonlight 在 3 秒观察期内失败时，间隔 500 毫秒重试，剩余时间不足一个间隔就停止。重连期间 `Stop` 先取消生命周期 ctx，不必等满期限；重连与 `Restream`、`Stop` 共用 `controlMutex` 串行执行，放弃重连时在释放 `controlMutex` 前标记连接已结束。钩子由 `streaming.Service.WatchSession` 注入，判定规则见 `streaming.md`。
 
 ### 回环地址与被控端端口组
-`address` 是 `ConnectDevice` 返回的 `moonlight_address`，形如 `127.0.0.1:<控制端回环基准端口>`，取自控制端本机的 `LoopbackForward.PortSet.Base`（`apps/host-service/internal/connection/service.go:253`）。被控端重启 Sunshine 可能换端口组，但被控端把 tailnet 标准端口转发到本机实际端口（`packages/core/ports/host_forward.go` 的 `BuildHostRoutes`），并在重启后重建转发（见 `docs/modules/host-service/hostinfo.md` 第 5 条）。控制端地址不含被控端端口，所以重新启动 Moonlight 复用同一 `address`，不需要重新读取。
+`address` 是 `ConnectDevice` 返回的 `moonlight_address`，形如 `[::1]:<对端 Sunshine 实际基准端口>`（2026-12-10 起，原为 `127.0.0.1:<控制端回环基准端口>`，见 docs/decisions.md 第 58 条），取自控制端本机的 `LoopbackForward.PortSet.Base`（`apps/host-service/internal/connection/service.go:253`）。被控端重启 Sunshine 可能换端口组，但被控端把 tailnet 标准端口转发到本机实际端口（`packages/core/ports/host_forward.go` 的 `BuildHostRoutes`），并在重启后重建转发（见 `docs/modules/host-service/hostinfo.md` 第 5 条）。控制端地址不含被控端端口，所以重新启动 Moonlight 复用同一 `address`，不需要重新读取。
 
 ## 失败文案
 ### 功能描述

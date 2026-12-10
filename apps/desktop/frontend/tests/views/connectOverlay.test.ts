@@ -1,7 +1,7 @@
 /**
  * 连接进度遮罩的单元测试：四步进度、失败原因与重试、取消与关闭、成功跳转串流页
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-10
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -331,11 +331,13 @@ describe("连接成功", () => {
 		deskData.devices = [
 			buildDevice(),
 		];
+		deskStatus.isDevicesLoaded = true;
 	});
 
 	afterEach(() => {
 		prototypeState.isSignedIn = false;
 		deskData.devices = [];
+		deskStatus.isDevicesLoaded = false;
 	});
 
 	it("遮罩在连接成功时通知页面", async () => {
