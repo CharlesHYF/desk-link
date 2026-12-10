@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/tailnet-packet-size",
+ "verified_sha": "c514d9b7795edcbd9bfa69696596a074fdbf9a6f",
+ "base_sha": "88e220d7f460b7ebb879a304566ba7d9e8ba243f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a2d3737fc4c601e9c",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/tailnet-packet-size:c514d9b7795e",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "c33971a29e7ea75485a4eb8316d733944ca1230a44162a4c0f5a87fe656e4083",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat 88e220d7f460b7ebb879a304566ba7d9e8ba243f HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "f98ed699e99a7742fa6cc4b7da175f7163608fa7227ff53272d42ea19012d35d",
+   "output_tail": " apps/desktop/internal/quality/selection.go         | 12 +++++++++-\n apps/desktop/internal/quality/selection_test.go    | 26 ++++++++++++++++++----\n docs/modules/desktop/moonlight.md                  |  1 +\n docs/modules/desktop/quality.md                    |  5 ++++-\n docs/notes.md                                      |  7 ++++++\n .../regression/tailnet_packet_size_test_cases.md   | 21 +++++++++++++++++\n 6 files changed, 66 insertions(+), 6 deletions(-)"
+  },
+  {
+   "cmd": "git diff 88e220d7f460b7ebb879a304566ba7d9e8ba243f HEAD -- docs/notes.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "8e8a9d9a5e5cea674c447bb0877f9cd07acf99a50c61d452c76d75ca7bb238e9",
+   "output_tail": " - tsnet 一侧的 UDP 连接由 gVisor netstack 提供，默认接收缓冲 212 KiB（`gvisor.dev/gvisor/pkg/tcpip/stack/stack_options.go` 的 `DefaultBufferSize`），`gonet.UDPConn` 不提供调整接口，本次未修改。Windows 实机上调大缓冲后的卡顿变化需由负责人按实验清单 E1、E2 测量。\n+\n+## 调查记录：视频分包超过 tailnet MTU（2026-12-10）\n+\n+- tailscale v1.102.4 的虚拟网卡 MTU 固定为 1280（`net/tstun/mtu.go` 的 `safeTUNMTU`），tsnet 内的 gVisor netstack 对超过 MTU 的 IPv4 包分片（`pkg/tcpip/network/ipv4/ipv4.go` 的 `handleFragments`）。\n+- Moonlight 6.2.0 偏好分包为 0 时使用 1392 字节（`app/streaming/session.cpp`），STREAM_CFG_AUTO 下只有判定为远程网络才降到 1024（moonlight-common-c `src/Connection.c`）。DeskLink 让 Moonlight 连接 `[::1]`，按本地网络处理，保持 1392。\n+- Sunshine 每个视频分片的 UDP 负载为分包大小加 RTP 头 16 字节，启用加密时再加 32 字节前缀（DeskLink Sunshine 分支 `src/stream.cpp` 的 `blocksize` 与 `video_packet_enc_prefix_t`）。1392 加开销后约 1468 字节，超过 1280，每个视频包被拆成两个分片；任一分片丢失整包作废，经中继或无线网络时丢包率接近翻倍，表现为卡顿与花屏后的模糊。\n+- moonlight-qt `app/cli/commandlineparser.cpp` 的 `stream` 支持 `--packet-size`，小于 1024 报错。DeskLink 固定传 1024，开销后最多 1120 字节，不再分片。实机效果需按实验清单 E1、E4 对比。"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/quality/ ./apps/desktop/internal/connector/ ./apps/desktop/internal/deskservice/ ./apps/desktop/internal/streaming/ -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "550769ca9dc2a234ce45248f082f2862d6ca9e88a98c493755bdb9ab8f2cdbd5",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1400410025/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/quality/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 88e220d7f460b7ebb879a304566ba7d9e8ba243f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [],
+ "summary": "在新 head c514d9b 复核通过。相对新 base 88e220d 的改动与上次一致：6 个文件，66 行新增、6 行删除，没有回退。docs/notes.md 只追加 7 行，位于 #59 的 UDP 缓冲调查记录之后，原有内容完整。四个包的测试、go vet、scripts/check.sh --changed 均已实跑通过。上一轮已确认去掉 --packet-size 追加行后两个复现测试失败、恢复后通过，1024+96=1120 不超过 tailnet MTU 1280。",
+ "created_at": "2026-12-10T15:37:20Z"
+}
