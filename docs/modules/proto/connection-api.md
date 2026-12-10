@@ -55,14 +55,14 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | peer_address | string | 否 | 非空时必须是 IP 地址，此时按连接码直连，`device_id` 取同一个 IP | 直连地址，见下文"连接码直连" |
 | auth_method | AuthMethod | 直连时必填 | 只能是 TEMPORARY_CODE 或 FIXED_PASSWORD | 直连的认证方式 |
 | credential | string | 直连时必填 | 非空 | 临时连接码或固定密码 |
-| peer_certificate_fingerprint | string | 否 | 为空或 64 位十六进制（大小写、冒号、短横线、空白不敏感），其余返回 `InvalidArgument` | 用户从被控端首页核对过的证书指纹；为空时沿用本机保存的同一 IP 的已核对指纹 |
+| peer_certificate_fingerprint | string | 否 | 为空或 64 位十六进制（大小写、冒号、短横线、空白不敏感），其余返回 `InvalidArgument` | 用户确认信任的对端证书指纹；为空时沿用本机保存的同一 IP 的指纹，本机也没有时信任首次握手出示的证书（2026-12-10 起） |
 | display_id | string（字段号 7） | 否 | 取自 HostInfo.displays，空串表示对端主屏 | 开始串流的显示器，对端返回显示器不存在时本方法返回 `InvalidArgument` |
 
 ### 连接码直连
 `peer_address` 非空时跳过 tailnet 设备查找与探测拨号，用 `auth_method` 与 `credential` 向 `peer_address:RemoteAPIPort` 调用 `RequestSession`，控制端不需要登录 tailnet。`device_id` 取 IP，之后的 `PairDevice`、`EndConnection` 与心跳都以这个 IP 作为设备 ID，配对记录也按 IP 保存。
 
 - 地址在 100.64.0.0/10 或 fd7a:115c:a1e0::/48 内时经 tailnet 拨号并使用 tailnet 回环转发，其余地址（局域网或公网）直接拨号并使用本机网络栈的回环转发。
-- 非 tailnet 地址走 TLS 1.3，握手只接受指纹等于 `peer_certificate_fingerprint`（为空时取本机保存的该 IP 已核对指纹）的证书；两者都没有或不一致时握手失败，临时码、固定密码与会话令牌都不会发出，返回 `CERTIFICATE_UNVERIFIED`，详情 `peer_certificate_fingerprint` 为对端实际出示的指纹。握手成功后本机保存该指纹，下次同一 IP 自动沿用。
+- 非 tailnet 地址走 TLS 1.3，握手只接受指纹等于 `peer_certificate_fingerprint`（为空时取本机保存的该 IP 已核对指纹）的证书；两者都没有时先握手取得对端指纹，再用该指纹重新握手后发出凭据（首次使用信任，2026-12-10 起）；不一致时握手失败，临时码、固定密码与会话令牌都不会发出，返回 `CERTIFICATE_UNVERIFIED`，详情 `peer_certificate_fingerprint` 为对端实际出示的指纹。握手成功后本机保存该指纹，下次同一 IP 自动沿用。
 - `display_id` 与 `quality_preset` 与同账号连接一样生效：`display_id` 去掉首尾空白后写入 `RequestSession`，为空时被控端用主屏；被控端返回 `InvalidArgument`（显示器不存在）时原样返回 `InvalidArgument`，不附带 ConnectFailure。
 - 申请会话的等待上限为 120 秒：本机确认窗口 40 秒（覆盖被控端 30 秒的本机确认）加显示器切换上限 80 秒。被控端确认通过后才会切换显示器并可能重启 Sunshine，只等 40 秒会让控制端先超时而被控端已开会话。
 - 控制端未登录 tailnet 时，`client_id` 取 `desklink-` 加电脑名，`client_name` 取电脑名。
@@ -72,8 +72,8 @@ apps/desktop/internal/connector/               桌面端调用与失败文案
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | session_id | string | 被控端返回的会话 ID |
-| moonlight_address | string | 形如 `127.0.0.1:<回环基准端口>`，Moonlight 连接这个地址 |
-| loopback_base_port | uint32 | 本机回环基准端口 |
+| moonlight_address | string | 形如 `[::1]:<对端 Sunshine 实际基准端口>`，Moonlight 连接这个地址（2026-12-10 起，见 docs/decisions.md 第 58 条） |
+| loopback_base_port | uint32 | 本机回环监听的基准端口，等于对端 Sunshine 实际基准端口 |
 | is_loopback_reused | bool | 复用了该设备已有的回环转发 |
 | is_paired | bool | 本机与该设备已经配对过 |
 | pairing_pin | string | 仅 `is_paired` 为 false 时有值，4 位数字，由桌面应用经 `moonlight pair --pin` 传给 Moonlight，用户不需要输入 |

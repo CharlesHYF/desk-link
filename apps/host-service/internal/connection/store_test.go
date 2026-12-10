@@ -1,6 +1,6 @@
 // 设备记录 JSON 存储的读写、原子替换与损坏文件处理测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-10
 
 package connection
 
@@ -35,14 +35,13 @@ func TestStoreWritesDocumentedJsonWithOwnerOnlyPermission(t *testing.T) {
 	store, path := newTestStore(t)
 
 	require.NoError(t, store.updateRecord("nodeABC", func(record *deviceRecord) {
-		record.LoopbackBase = 49989
 		record.IsPaired = true
 	}))
 
 	content, err := os.ReadFile(path)
 
 	require.NoError(t, err)
-	require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":49989,"is_paired":true}}}`, string(content))
+	require.JSONEq(t, `{"devices":{"nodeABC":{"is_paired":true}}}`, string(content))
 
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(path)
@@ -56,12 +55,22 @@ func TestStoreReloadsRecordsFromFile(t *testing.T) {
 	store, path := newTestStore(t)
 
 	require.NoError(t, store.updateRecord("nodeABC", func(record *deviceRecord) {
-		record.LoopbackBase = 50089
+		record.IsPaired = true
 	}))
 
 	reloaded := newDeviceStore(path, slog.New(slog.DiscardHandler))
 
-	require.Equal(t, deviceRecord{LoopbackBase: 50089}, reloaded.getRecord("nodeABC"))
+	require.Equal(t, deviceRecord{IsPaired: true}, reloaded.getRecord("nodeABC"))
+}
+
+func TestStoreIgnoresLegacyLoopbackBase(t *testing.T) {
+	_, path := newTestStore(t)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.WriteFile(path, []byte(`{"devices":{"nodeABC":{"loopback_base":44989,"is_paired":true}}}`), 0o600))
+
+	reloaded := newDeviceStore(path, slog.New(slog.DiscardHandler))
+
+	require.Equal(t, deviceRecord{IsPaired: true}, reloaded.getRecord("nodeABC"))
 }
 
 func TestStoreLeavesNoTempFilesAfterRepeatedWrites(t *testing.T) {
@@ -69,7 +78,7 @@ func TestStoreLeavesNoTempFilesAfterRepeatedWrites(t *testing.T) {
 
 	for index := range 5 {
 		require.NoError(t, store.updateRecord("nodeABC", func(record *deviceRecord) {
-			record.LoopbackBase = 49989 + index
+			record.IsPaired = index%2 == 0
 		}))
 	}
 
@@ -117,7 +126,7 @@ func TestStoreTreatsCorruptFileAsEmptyAndRecovers(t *testing.T) {
 	content, err := os.ReadFile(path)
 
 	require.NoError(t, err)
-	require.JSONEq(t, `{"devices":{"nodeABC":{"loopback_base":0,"is_paired":true}}}`, string(content))
+	require.JSONEq(t, `{"devices":{"nodeABC":{"is_paired":true}}}`, string(content))
 }
 
 func TestStoreKeepsOtherDevicesWhenUpdatingOne(t *testing.T) {
@@ -127,11 +136,11 @@ func TestStoreKeepsOtherDevicesWhenUpdatingOne(t *testing.T) {
 		record.IsPaired = true
 	}))
 	require.NoError(t, store.updateRecord("second", func(record *deviceRecord) {
-		record.LoopbackBase = 50089
+		record.PeerFingerprint = "AB"
 	}))
 
 	require.True(t, store.getRecord("first").IsPaired)
-	require.Equal(t, 50089, store.getRecord("second").LoopbackBase)
+	require.Equal(t, "AB", store.getRecord("second").PeerFingerprint)
 }
 
 func TestStoreWithoutPathOnlyKeepsRecordsInMemory(t *testing.T) {
@@ -157,7 +166,7 @@ func TestStoreConcurrentUpdatesAreRaceFree(t *testing.T) {
 			deviceID := "device-" + strconv.Itoa(index%4)
 
 			require.NoError(t, store.updateRecord(deviceID, func(record *deviceRecord) {
-				record.LoopbackBase = 49989 + index
+				record.IsPaired = true
 			}))
 			_ = store.getRecord(deviceID)
 		}()
@@ -168,6 +177,6 @@ func TestStoreConcurrentUpdatesAreRaceFree(t *testing.T) {
 	reloaded := newDeviceStore(path, slog.New(slog.DiscardHandler))
 
 	for index := range 4 {
-		require.NotZero(t, reloaded.getRecord("device-"+strconv.Itoa(index)).LoopbackBase)
+		require.True(t, reloaded.getRecord("device-"+strconv.Itoa(index)).IsPaired)
 	}
 }

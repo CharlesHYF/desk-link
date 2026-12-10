@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package remoteapi
 
@@ -53,6 +53,26 @@ func TestRequestSessionSameAccountReturnsTokenAndPort(t *testing.T) {
 	active, hasActive := env.sessions.GetActive()
 	require.True(t, hasActive)
 	assert.Equal(t, "home-pc", active.ClientName)
+}
+
+func TestRequestSessionReturnsSunshineActualBasePort(t *testing.T) {
+	env := newTestEnv(t, true)
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.EqualValues(t, 41989, response.Msg.GetSunshineActualBasePort())
+	assert.EqualValues(t, ports.StandardBase, response.Msg.GetSunshineBasePort())
+}
+
+func TestRequestSessionReturnsZeroActualBasePortWhenSunshineStopped(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.ports.isRunning = false
+
+	response, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, ""))
+
+	require.NoError(t, err)
+	assert.Zero(t, response.Msg.GetSunshineActualBasePort())
 }
 
 func TestRequestSessionSameAccountRejectsOtherAccount(t *testing.T) {

@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package main
 
@@ -128,8 +128,8 @@ type presenceDependencies struct {
 	logger     *slog.Logger
 }
 
-// startPresence 创建并启动提示条、托盘、关闭到托盘与登录项，失败只记录日志，应用仍可使用。
-func startPresence(app *application.App, dependencies presenceDependencies) {
+// startPresence 创建并启动提示条、托盘、关闭到托盘与登录项，失败只记录日志并返回 nil，应用仍可使用。
+func startPresence(app *application.App, dependencies presenceDependencies) *presence.Presence {
 	executablePath, err := os.Executable()
 
 	if err != nil {
@@ -164,10 +164,12 @@ func startPresence(app *application.App, dependencies presenceDependencies) {
 	if err != nil {
 		dependencies.logger.Error("创建被控提示与托盘失败", "error", err)
 
-		return
+		return nil
 	}
 
 	presenceService.Start()
+
+	return presenceService
 }
 
 // desktopLogFileName 是桌面应用在用户日志目录下的日志文件名。
@@ -302,6 +304,9 @@ func main() {
 	setupService := setup.NewService()
 	setupService.ReadRuntimeRecoveryMessage = runtimeClient.RuntimeRecoveryMessage
 
+	// openForSecondInstance 在主窗口与托盘创建后赋值，只在主线程读取
+	var openForSecondInstance func()
+
 	app := application.New(application.Options{
 		Name:        "DeskLink",
 		Description: "低延迟远程桌面",
@@ -323,6 +328,11 @@ func main() {
 			WndProcInterceptor: quitGate.interceptWindowsMessage,
 		},
 		ShouldQuit: quitGate.shouldQuit,
+		SingleInstance: buildSingleInstanceOptions(os.Args[1:], application.InvokeAsync, func() {
+			if openForSecondInstance != nil {
+				openForSecondInstance()
+			}
+		}),
 	})
 
 	bridge.application = app
@@ -372,7 +382,7 @@ func main() {
 		deskService.HandleFilesDropped(event.Context().DroppedFiles())
 	})
 
-	startPresence(app, presenceDependencies{
+	presenceService := startPresence(app, presenceDependencies{
 		sessions:   deskService,
 		settings:   settingsStore,
 		mainWindow: mainWindow,
@@ -382,6 +392,17 @@ func main() {
 		open:       restore,
 		logger:     logger,
 	})
+
+	openForSecondInstance = func() {
+		if presenceService != nil {
+			presenceService.OpenMainWindow()
+
+			return
+		}
+
+		mainWindow.Show()
+		mainWindow.Focus()
+	}
 
 	stopSessionWatch = deskservice.StartSessionWatch(deskService)
 	app.OnShutdown(func() { go stopSessionWatch() })
