@@ -1,6 +1,6 @@
 // 计算编码格式与 HDR 可选项，校验并降级生效选择，生成 Moonlight 参数
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package quality
 
@@ -287,6 +287,15 @@ func degradeCodec(choices []Choice[Codec], requested Codec) (Codec, string) {
 	return CodecAuto, "编码格式 已调整为 自动：" + reason
 }
 
+// VideoPacketSizeBytes 是 Moonlight 请求的视频分包大小，Moonlight 允许的最小值，保证视频包不超过 tailnet MTU。
+const VideoPacketSizeBytes = 1024
+
+// tailnetMTUBytes 是 tailscale 虚拟网卡的 MTU，超过它的 UDP 包会在 netstack 中分片。
+const tailnetMTUBytes = 1280
+
+// videoPacketOverheadBytes 是视频分包之外的最大开销：RTP 头 16、加密前缀 32、UDP 头 8、IPv6 头 40。
+const videoPacketOverheadBytes = 96
+
 // BuildMoonlightArgs 把生效选择转换为 Moonlight 串流命令行参数，码率换算为 Kbps。
 func BuildMoonlightArgs(selection Selection) []string {
 	hdrFlag := "--no-hdr"
@@ -306,5 +315,6 @@ func BuildMoonlightArgs(selection Selection) []string {
 		"--bitrate", strconv.FormatInt(int64(math.Round(selection.BitrateMbps*1000)), 10),
 		"--video-codec", string(codec),
 		hdrFlag,
+		"--packet-size", strconv.Itoa(VideoPacketSizeBytes),
 	}
 }

@@ -1,10 +1,11 @@
 // 验证编码格式与 HDR 置灰、自定义降级与 Moonlight 参数生成
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package quality
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -239,7 +240,7 @@ func TestBuildMoonlightArgs(t *testing.T) {
 		Codec:       CodecHEVC,
 		IsHDR:       true,
 	})
-	assert.Equal(t, []string{"--resolution", "2560x1440", "--fps", "120", "--bitrate", "57500", "--video-codec", "HEVC", "--hdr"}, args)
+	assert.Equal(t, []string{"--resolution", "2560x1440", "--fps", "120", "--bitrate", "57500", "--video-codec", "HEVC", "--hdr", "--packet-size", "1024"}, args)
 
 	args = BuildMoonlightArgs(Selection{
 		Resolution:  Resolution{Width: 1920, Height: 1080},
@@ -247,8 +248,25 @@ func TestBuildMoonlightArgs(t *testing.T) {
 		BitrateMbps: 20,
 		Codec:       CodecAuto,
 	})
-	assert.Equal(t, []string{"--resolution", "1920x1080", "--fps", "60", "--bitrate", "20000", "--video-codec", "auto", "--no-hdr"}, args)
+	assert.Equal(t, []string{"--resolution", "1920x1080", "--fps", "60", "--bitrate", "20000", "--video-codec", "auto", "--no-hdr", "--packet-size", "1024"}, args)
 
 	args = BuildMoonlightArgs(Selection{Resolution: Resolution{Width: 1280, Height: 720}, FPS: 30, BitrateMbps: 1})
-	assert.Equal(t, []string{"--resolution", "1280x720", "--fps", "30", "--bitrate", "1000", "--video-codec", "auto", "--no-hdr"}, args)
+	assert.Equal(t, []string{"--resolution", "1280x720", "--fps", "30", "--bitrate", "1000", "--video-codec", "auto", "--no-hdr", "--packet-size", "1024"}, args)
+}
+
+func TestBuildMoonlightArgsKeepsVideoPacketsWithinTailnetMTU(t *testing.T) {
+	args := BuildMoonlightArgs(Selection{Resolution: Resolution{Width: 1920, Height: 1080}, FPS: 60, BitrateMbps: 20})
+
+	packetSizeIndex := -1
+
+	for index, arg := range args {
+		if arg == "--packet-size" {
+			packetSizeIndex = index
+		}
+	}
+
+	require.GreaterOrEqual(t, packetSizeIndex, 0, "Moonlight 经 [::1] 连接时按本地默认 1392 字节分包，超过 tailnet MTU 1280 会被分片")
+	require.Less(t, packetSizeIndex+1, len(args))
+	assert.Equal(t, strconv.Itoa(VideoPacketSizeBytes), args[packetSizeIndex+1])
+	assert.LessOrEqual(t, VideoPacketSizeBytes+videoPacketOverheadBytes, tailnetMTUBytes)
 }

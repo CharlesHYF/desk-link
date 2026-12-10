@@ -112,6 +112,7 @@ PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息
 | `--bitrate` | 整数 Kbps，如 `30000` 表示 30 Mbps；Moonlight 接受 500 到 500000 | 生效选择的码率乘 1000 取整 |
 | `--video-codec` | `auto`、`H.264`、`HEVC`、`AV1` | 生效选择的编码格式，空值按 `auto` |
 | `--hdr` 或 `--no-hdr` | 开关型参数，二选一 | 生效选择的 HDR |
+| `--packet-size` | 整数字节，Moonlight 要求不小于 1024 | 固定 1024，保证视频包不超过 tailnet MTU，见 `docs/modules/desktop/quality.md` |
 
 依据：`docs/notes.md` 调查记录 T3 与 `docs/prd.md` 3.6 引用的 moonlight-qt `app/cli/commandlineparser.cpp`。本次实现环境无法联网重新核对该源文件，`--video-codec` 的取值写法与 `--hdr`、`--no-hdr` 成对出现这两点沿用 `docs/modules/desktop/quality.md` 的结论，仍待真机实测确认。
 

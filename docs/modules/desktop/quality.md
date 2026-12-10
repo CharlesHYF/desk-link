@@ -75,7 +75,9 @@ apps/desktop/internal/quality/selection.go    编码格式与 HDR、生效选择
 `SuggestBitrate(resolution Resolution, fps uint32) float64` 返回推荐码率（Mbps），结果为 1 到 150 的整数，规则见上文第 8 条。
 
 ## BuildMoonlightArgs
-`BuildMoonlightArgs(selection Selection) []string` 返回 `--resolution WxH --fps N --bitrate <Kbps> --video-codec <auto|H.264|HEVC|AV1> --hdr|--no-hdr`，Kbps 为 Mbps×1000 取整；编码为空按 auto。
+`BuildMoonlightArgs(selection Selection) []string` 返回 `--resolution WxH --fps N --bitrate <Kbps> --video-codec <auto|H.264|HEVC|AV1> --hdr|--no-hdr --packet-size 1024`，Kbps 为 Mbps×1000 取整；编码为空按 auto。
+
+`--packet-size` 固定为 1024 字节：Moonlight 连接 `[::1]` 时按本地网络使用 1392 字节分包，加上 RTP 头、加密前缀与 UDP/IP 头后超过 tailnet MTU 1280，被控端 netstack 会把每个视频包拆成两个 IP 分片，任一分片丢失整包作废。1024 是 Moonlight 允许的最小值，也是 Moonlight 判定远程网络时自己使用的值，加上最多 96 字节开销不超过 1280。
 
 ## 设计取舍
 - 分辨率系数表的 480p 用 moonlight-qt 的 854×480 像素数。
@@ -149,5 +151,6 @@ S 为被控端所选显示器，E 为被控端编码器能力，C 为控制端�
 | --resolution --fps                     |
 | --bitrate --video-codec                |
 | --hdr 或 --no-hdr                      |
+| --packet-size 1024                     |
 +----------------------------------------+
 ```

@@ -266,3 +266,10 @@
 - 被控端转发器从本机 Sunshine 读取视频包的上游套接字原先使用系统默认接收缓冲，Windows 默认 64 KiB。Sunshine 发送关键帧时短时间内连续发出数百个包，转发协程来不及读取时内核直接丢弃，Moonlight 表现为成批丢包与卡顿，码率越高突发越大。
 - 本机实验（macOS 26.5.1，`packages/core/ports` 转发器，目标端一次连续发出 3000 个 1200 字节数据报，客户端接收缓冲 8 MiB，3 轮）：默认缓冲只收到 1282、2885、1304 个；把转发器本机套接字收发缓冲调到 4 MiB 后 3 轮均收到 3000 个。实验代码未提交，结论用于确定缓冲大小。
 - tsnet 一侧的 UDP 连接由 gVisor netstack 提供，默认接收缓冲 212 KiB（`gvisor.dev/gvisor/pkg/tcpip/stack/stack_options.go` 的 `DefaultBufferSize`），`gonet.UDPConn` 不提供调整接口，本次未修改。Windows 实机上调大缓冲后的卡顿变化需由负责人按实验清单 E1、E2 测量。
+
+## 调查记录：视频分包超过 tailnet MTU（2026-12-10）
+
+- tailscale v1.102.4 的虚拟网卡 MTU 固定为 1280（`net/tstun/mtu.go` 的 `safeTUNMTU`），tsnet 内的 gVisor netstack 对超过 MTU 的 IPv4 包分片（`pkg/tcpip/network/ipv4/ipv4.go` 的 `handleFragments`）。
+- Moonlight 6.2.0 偏好分包为 0 时使用 1392 字节（`app/streaming/session.cpp`），STREAM_CFG_AUTO 下只有判定为远程网络才降到 1024（moonlight-common-c `src/Connection.c`）。DeskLink 让 Moonlight 连接 `[::1]`，按本地网络处理，保持 1392。
+- Sunshine 每个视频分片的 UDP 负载为分包大小加 RTP 头 16 字节，启用加密时再加 32 字节前缀（DeskLink Sunshine 分支 `src/stream.cpp` 的 `blocksize` 与 `video_packet_enc_prefix_t`）。1392 加开销后约 1468 字节，超过 1280，每个视频包被拆成两个分片；任一分片丢失整包作废，经中继或无线网络时丢包率接近翻倍，表现为卡顿与花屏后的模糊。
+- moonlight-qt `app/cli/commandlineparser.cpp` 的 `stream` 支持 `--packet-size`，小于 1024 报错。DeskLink 固定传 1024，开销后最多 1120 字节，不再分片。实机效果需按实验清单 E1、E4 对比。
