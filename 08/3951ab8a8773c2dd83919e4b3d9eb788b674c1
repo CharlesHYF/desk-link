@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/installer-shell-bindings",
+ "verified_sha": "083951ab8a8773c2dd83919e4b3d9eb788b674c1",
+ "base_sha": "e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ad3cec14afdd0fe59",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/installer-shell-bindings:083951ab8a87",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "fc6b5ca4e6bac6a988d120eff4a241a72817fd6bb07621f0e26cd910b83e7b33",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.107s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.572s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/main.test.ts tests/views/shell.test.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d03765237c7e4e87f9af08773d55da0869472e1c8448863e0dcd66593699cefc",
+   "output_tail": "\nstderr | tests/views/shell.test.ts > Shell 窗口外壳 > main 布局挂载全部对话框，包含权限引导\n[Vue warn]: Failed to resolve component: DeskPermissionList\nIf this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. \n  at <Index> \n  at <Index ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/main.ts",
+   "line": 0,
+   "description": "主窗口的 loadDeskData() 现在要等首个路由解析完成才开始，启动时序略有后移。",
+   "evidence": "router.isReady() 在 loadDeskData() 之前 await；/devices 的测试仍通过，影响很小。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/main.test.ts",
+   "line": 0,
+   "description": "测试输出里有 Vue warn 栈信息，不影响通过。",
+   "evidence": "vitest 输出出现 \"at <Index>\" 等警告栈，24 个测试全部通过。"
+  }
+ ],
+ "summary": "改动正确：main.ts 等 router.isReady() 后再挂载，installer 布局跳过 loadDeskData()；Shell 在 installer 布局下不订阅连接确认请求、不启动更新监视，与 PR 说明的根因一致。新增的 3 个入口测试和 shell 测试实跑通过，规范校验通过。",
+ "created_at": "2026-12-10T01:01:21Z"
+}
