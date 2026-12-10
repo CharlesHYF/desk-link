@@ -1,6 +1,6 @@
 // 控制端本地代理：经 tailnet 读取、订阅对端设备信息并转交切换显示器请求
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package connection
 
@@ -22,6 +22,12 @@ func (service *Service) GetPeerHostInfo(ctx context.Context, request *connect.Re
 
 	if err != nil {
 		return nil, err
+	}
+
+	if request.Msg.GetRequireActiveSession() {
+		if err := service.verifyActiveSession(strings.TrimSpace(request.Msg.GetDeviceId())); err != nil {
+			return nil, err
+		}
 	}
 
 	callContext, cancel := context.WithTimeout(ctx, service.remoteTimeout)
@@ -135,6 +141,34 @@ func (service *Service) preparePeerHostInfoClient(ctx context.Context, rawDevice
 	}
 
 	return service.newHostInfoClient(peer.Address), sessionToken, nil
+}
+
+// verifyActiveSession 向被控端发送一次心跳核验会话仍然有效，被控端已结束会话时释放连接。
+// 被控端结束会话后设备信息改报主屏，调用方据此判断显示器切换会把主动结束误当作切换。
+func (service *Service) verifyActiveSession(deviceID string) error {
+	conn := service.getConnection(deviceID)
+
+	if conn == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("与该设备没有进行中的会话"))
+	}
+
+	_, err := service.sendHeartbeat(conn)
+
+	if isSessionGoneError(err) {
+		service.logger.Info("核验会话时被控端已结束会话，清理连接", "device_id", deviceID)
+
+		if service.getConnection(deviceID) == conn {
+			service.releaseConnection(context.Background(), conn, releaseByHeartbeat)
+		}
+
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("被控端已结束会话"))
+	}
+
+	if err != nil {
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("核验会话失败: %w", err))
+	}
+
+	return nil
 }
 
 // mapPeerHostInfoError 把对端调用失败转换为 connect 错误：对端经线路返回的错误保留原错误码，拨号失败、连接中断等客户端生成的错误按对端离线处理。

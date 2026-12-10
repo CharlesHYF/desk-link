@@ -1682,6 +1682,51 @@ func TestStopDuringExitCheckDoesNotWaitForReconnectDeadline(t *testing.T) {
 	assert.Equal(t, 1, client.getEndCallCount())
 }
 
+func TestLateExitCheckResultAfterStopStartsNoMoonlight(t *testing.T) {
+	client := newPairedClient()
+	firstHandle := newFakeHandle()
+	secondHandle := newFakeHandle()
+	runner := &fakeRunner{handle: firstHandle, queuedHandles: []*fakeHandle{firstHandle, secondHandle}}
+	original, next := switchTestSelections()
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(original, ""))
+	require.NoError(t, err)
+
+	entered := make(chan struct{})
+	active.SetExitChecker(func(ctx context.Context) (quality.Selection, bool) {
+		close(entered)
+		<-ctx.Done()
+
+		return next, true
+	})
+
+	waitResult := startWait(active)
+
+	firstHandle.exit()
+	<-entered
+
+	require.NoError(t, active.Stop())
+	assert.NoError(t, assertWaitReturns(t, waitResult))
+	assert.Len(t, runner.getStreamArgs(), 1, "主动断开后迟到的切换显示器结果不能再启动 Moonlight")
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestRestreamAfterStopRequestedStartsNoMoonlight(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	runner := &fakeRunner{handle: handle}
+	original, next := switchTestSelections()
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil, WithQuality(original, ""))
+	require.NoError(t, err)
+
+	active.cancelLifecycle()
+
+	assert.ErrorIs(t, active.Restream(context.Background(), next), ErrConnectionStopped)
+	assert.Len(t, runner.getStreamArgs(), 1, "已请求停止时切换画质不能再启动 Moonlight")
+	require.NoError(t, active.Stop())
+}
+
 func TestWaitWithoutExitCheckerEndsImmediatelyAfterMoonlightExit(t *testing.T) {
 	client := newPairedClient()
 	handle := newFakeHandle()

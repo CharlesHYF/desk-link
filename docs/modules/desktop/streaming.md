@@ -166,7 +166,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 | 链路类型 | `desklink.v1.LinkKind` 与 `ListPeerLinksResponse.PeerLink.device_id`，`device_id` 与 `ConnectionService` 的设备编号一致 |
 
 ## 被控端自动切回主屏的恢复
-- `WatchSession` 给 `ActiveConnection` 注入退出检查钩子 `checkSessionExit`：Moonlight 自行退出时读取被控端最新信息（独立于会话 ctx，超时 3 秒，读取失败按会话结束处理并记录日志）。
+- `WatchSession` 给 `ActiveConnection` 注入退出检查钩子 `checkSessionExit`：Moonlight 自行退出时以 `require_active_session` 读取被控端最新信息（独立于会话 ctx，超时 3 秒）：控制端后台先发一次心跳核验会话仍有效，被控端已结束会话或读取失败都按会话结束处理并记录日志。被控端结束会话后设备信息改报主屏，不核验会话会把主动断开误判为切换显示器而重新启动 Moonlight。
 - 会话登记的是被控端实际串流的显示器（`ConnectQuality.StreamDisplayID`，即 `quality.Compute` 的 `Options.Display`），默认会话与 `virtual-privacy` 会话也登记物理主屏编号；`DisplayID` 仍保持为空发给被控端由其选主屏，`StreamDisplayID` 只用于会话登记，`WatchSession` 优先登记它，为空时回退 `DisplayID`。
 - 会话登记的 `DisplayID` 非空，且不在 `host.Displays` 中或与 `host.ActiveDisplayId` 不同，说明被控端切换了显示器（含主屏被拔掉后被控端重启 Sunshine 到新主屏）：按 `ActiveDisplayId` 与会话当前档位重算画质，更新会话的 `DisplayID` 与 `Selection`，返回给连接用新画质在 5 秒期限内重新启动 Moonlight，细节见 `moonlight.md`。
 - 显示器没有变化（用户关闭窗口）、`ActiveDisplayId` 为空，或会话没有登记显示器（只有画质计划构建失败时才会出现）时钩子返回未变化，会话立即结束，不增加延迟。
