@@ -1,7 +1,7 @@
 /**
  * 界面展示的设备、账号、本机数据、连接状态、剪贴板同步与文件传输，以及登录、设备刷新、连接和传输动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { reactive } from "vue";
 
@@ -110,6 +110,8 @@ export interface DeskStatus {
 	activeClientName: string;
 	isLanConnectAllowed: boolean;
 	devicesError: string;
+	// isDevicesLoaded 表示设备列表已完成首次读取，之前列表为空不代表账号下没有设备
+	isDevicesLoaded: boolean;
 	connect: DeskConnectStatus;
 	sessionEnded: DeskSessionEnded;
 }
@@ -148,6 +150,7 @@ export const deskStatus = reactive<DeskStatus>({
 	activeClientName: "",
 	isLanConnectAllowed: true,
 	devicesError: "",
+	isDevicesLoaded: false,
 	connect: {
 		deviceId: "",
 		deviceName: "",
@@ -756,6 +759,8 @@ export async function refreshDevices(): Promise<void> {
 	} catch (error) {
 		deskStatus.devicesError = getErrorMessage(error);
 	}
+
+	deskStatus.isDevicesLoaded = true;
 }
 
 /**
@@ -876,6 +881,7 @@ export async function logout(): Promise<void> {
 	await deskDataSource.logout();
 	deskStatus.isLoginPending = false;
 	deskData.devices = [];
+	deskStatus.isDevicesLoaded = false;
 	await refreshLocalStatus();
 }
 

@@ -64,6 +64,7 @@ apps/desktop/
 `/devices` 只从 `@/store` 读取数据，需求来源 PRD 3.3 与 3.4：
 - 挂载时 `startDevicePolling()`，卸载时 `stopDevicePolling()`；列表来自 `deskData.devices`，用 `filterDeskDevices` 按设备名与 DNS 名过滤，再按在线、离线标签筛选
 - 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
+- 设备列表完成首次读取前（`deskStatus.isDevicesLoaded` 为 false，读取成功或失败都算完成，退出账号后重置）显示"正在加载设备"，不显示空列表原文，避免用户误以为账号下没有设备（2026-12-10 起）。
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
 - 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有任何操作（网络唤醒推迟到后续版本，`DeskDevice` 没有 `canWake` 与 `wakeRelayName` 字段）
 - 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `requestRemoteControlAllowed`，"缺少权限，不能被控制"标签点击调用 `openPermissionGuide` 打开权限引导，失败时 store 回滚开关，卡片提示"设置失败：原因"
