@@ -1,6 +1,6 @@
 // 被控端串行自动配对提交器，向本机 Sunshine 提交控制端生成的 PIN
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 // Package pairing 把控制端的 PIN 与客户端名串行提交给本机 Sunshine。
 package pairing
@@ -152,14 +152,22 @@ func (submitter *Submitter) SubmitPairingPin(ctx context.Context, sessionID stri
 	// 先记录再提交，提交失败的请求下一次也不再被选中。
 	submitter.recordSubmitted(pairingID)
 
+	submitStartedAt := time.Now()
+	slog.Info("开始提交配对 PIN", "session_id", sessionID, "pairing_id", pairingID)
+
 	err = client.SubmitPin(pairCtx, sunshine.SubmitPinRequest{
 		PairingID: pairingID,
 		PIN:       pin,
 		Name:      name,
 	})
 	if err != nil {
-		return submitter.buildSubmitError(ctx, pairCtx, err)
+		submitErr := submitter.buildSubmitError(ctx, pairCtx, err)
+		slog.Warn("提交配对 PIN 失败", "session_id", sessionID, "pairing_id", pairingID, "duration", time.Since(submitStartedAt), "result", classifySubmitError(ctx, submitErr), "error", err)
+
+		return submitErr
 	}
+
+	slog.Info("配对 PIN 已被 Sunshine 接受", "session_id", sessionID, "pairing_id", pairingID, "duration", time.Since(submitStartedAt))
 
 	submitter.clearBaseline(sessionID)
 
@@ -355,6 +363,23 @@ func (submitter *Submitter) buildPollError(ctx context.Context, lastListErr erro
 	}
 
 	return fmt.Errorf("%w: %s 内没有出现待配对请求", ErrPairingTimeout, submitter.timeout)
+}
+
+// classifySubmitError 把提交失败归类为日志用的结果名：控制端取消、等待超时、Sunshine 拒绝或其他错误。
+func classifySubmitError(ctx context.Context, submitErr error) string {
+	if ctx.Err() != nil {
+		return "canceled"
+	}
+
+	if errors.Is(submitErr, ErrPairingTimeout) {
+		return "timeout"
+	}
+
+	if errors.Is(submitErr, sunshine.ErrAPIRejected) {
+		return "rejected"
+	}
+
+	return "error"
 }
 
 // buildSubmitError 组装提交失败的错误，超时内未完成按 ErrPairingTimeout 处理，其余包装原错误。

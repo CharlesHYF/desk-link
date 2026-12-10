@@ -1,7 +1,7 @@
 <!--
 提示更新后 Sunshine 的权限变化并提供分项检查
 创建日期：2026-12-04
-修改日期：2026-12-09
+修改日期：2026-12-10
 -->
 <template>
 	<ChModal
@@ -47,7 +47,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, watch } from "vue";
 
-import { acknowledgeReauth, refreshPermissionStatus, setupState, updatePermissionCheck } from "@/store";
+import { acknowledgeReauth, recheckPermissionsAfterSettings, refreshPermissionStatus, setupState, updatePermissionCheck } from "@/store";
 
 watch(() => setupState.isReauthOpen, (isOpen, wasOpen) => {
 	if (wasOpen && !isOpen) {
@@ -64,13 +64,14 @@ onBeforeUnmount(() => {
 });
 
 /**
- * 弹窗打开期间窗口重新获得焦点时重新检测权限，授权恢复后关闭弹窗
+ * 弹窗打开期间窗口重新获得焦点时重新检测权限，去过系统设置则先重启 Sunshine 复查，授权恢复后关闭弹窗
  */
 async function handleWindowFocus(): Promise<void> {
 	if (!setupState.isReauthOpen) {
 		return;
 	}
 
+	await recheckPermissionsAfterSettings();
 	await refreshPermissionStatus();
 
 	if (setupState.permissionStatus.isHostReady) {

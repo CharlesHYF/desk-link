@@ -250,6 +250,7 @@ beforeEach(async () => {
 	setupState.isDeploying = false;
 	setupState.deployError = "";
 	setupState.permissionError = "";
+	setupState.isAwaitingPermissionGrant = false;
 	setupState.isServiceUpdateOpen = false;
 	setupState.isReauthOpen = false;
 	vi.spyOn(deskSetupSource, "getPermissionStatus").mockResolvedValue(buildPermissionStatus("missing", "missing"));
@@ -464,6 +465,37 @@ describe("系统权限步骤", () => {
 		await flushPromises();
 
 		expect(permissionSpy.mock.calls.length).toBe(callsBeforeFocus + 1);
+
+		wrapper.unmount();
+	});
+
+	it("去系统设置授权后回到窗口时重启 Sunshine 复查权限", async () => {
+		vi.spyOn(deskSetupSource, "openPermissionSettings").mockResolvedValue(undefined);
+		const restartSpy = vi.spyOn(deskSetupSource, "updatePermissionCheck").mockResolvedValue(undefined);
+		const wrapper = await mountAtPermissionStep();
+
+		await clickAction(wrapper, "grant-screen");
+		window.dispatchEvent(new Event("focus"));
+		await flushPromises();
+
+		expect(restartSpy).toHaveBeenCalledWith({
+			action: "restart",
+		});
+
+		wrapper.unmount();
+	});
+
+	it("仍有未授权项时提供已在系统设置授权、重新检查的按钮", async () => {
+		const restartSpy = vi.spyOn(deskSetupSource, "updatePermissionCheck").mockResolvedValue(undefined);
+		const wrapper = await mountAtPermissionStep();
+
+		expect(wrapper.find('[data-action="restart-for-permissions"]').text()).toBe("已在系统设置授权，重新检查");
+
+		await clickAction(wrapper, "restart-for-permissions");
+
+		expect(restartSpy).toHaveBeenCalledWith({
+			action: "restart",
+		});
 
 		wrapper.unmount();
 	});

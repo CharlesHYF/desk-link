@@ -1,7 +1,7 @@
 /**
  * macOS 部署状态、系统权限状态与部署进度的界面状态
  * 创建日期：2026-12-04
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { computed, reactive } from "vue";
 
@@ -19,6 +19,7 @@ export interface SetupState {
 	permissionStatus: PermissionStatusRespVO;
 	isDeploying: boolean;
 	isPermissionActionPending: boolean;
+	isAwaitingPermissionGrant: boolean;
 	deployError: string;
 	runtimeRecoveryMessage: string;
 	permissionError: string;
@@ -56,6 +57,7 @@ export const setupState = reactive<SetupState>({
 	permissionStatus: UNKNOWN_PERMISSIONS,
 	isDeploying: false,
 	isPermissionActionPending: false,
+	isAwaitingPermissionGrant: false,
 	deployError: "",
 	runtimeRecoveryMessage: "",
 	permissionError: "",
@@ -67,6 +69,23 @@ export const setupState = reactive<SetupState>({
  * 两项权限都是已授权或无需授权时，本机可以被远程控制
  */
 export const isHostReady = computed(() => setupState.permissionStatus.isHostReady);
+
+/**
+ * 是否有必需且可验证的权限仍为未授权或尚未申请
+ */
+export const hasMissingPermission = computed(() => {
+	for (const item of [setupState.permissionStatus.screenRecording, setupState.permissionStatus.input]) {
+		if (!item.isRequired || !item.isVerifiable) {
+			continue;
+		}
+
+		if (item.status === "missing" || item.status === "not-determined") {
+			return true;
+		}
+	}
+
+	return false;
+});
 
 /**
  * 从错误对象取出给用户看的文案
@@ -201,6 +220,7 @@ export async function openPermissionSettings(kind: PermissionKind): Promise<void
 		await deskSetupSource.openPermissionSettings({
 			kind,
 		});
+		setupState.isAwaitingPermissionGrant = true;
 		permissionActionError = "";
 		setupState.permissionError = "";
 		await refreshPermissionStatus();
@@ -209,6 +229,23 @@ export async function openPermissionSettings(kind: PermissionKind): Promise<void
 		setupState.permissionError = permissionActionError;
 	} finally {
 		setupState.isPermissionActionPending = false;
+	}
+}
+
+/**
+ * 去系统设置授权后回到窗口时重启 Sunshine 复查，每次去系统设置只复查一次
+ * 运行中的 Sunshine 读不到之后授予的权限，只有新进程能读到授权结果
+ */
+export async function recheckPermissionsAfterSettings(): Promise<void> {
+	if (!setupState.isAwaitingPermissionGrant) {
+		return;
+	}
+
+	setupState.isAwaitingPermissionGrant = false;
+	await refreshPermissionStatus();
+
+	if (hasMissingPermission.value) {
+		await updatePermissionCheck("restart");
 	}
 }
 
