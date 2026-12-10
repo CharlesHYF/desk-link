@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/silent-pairing",
+ "verified_sha": "c9e5a17232367f5cb0ccccd6557f40e85e056aae",
+ "base_sha": "2de0c3e011b4a478a64919a2309095944323e796",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a18b498af17643482",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/silent-pairing:c9e5a1723236",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "b1459f760b5a471b552cbcfde5b03cb17b9537985b0998193c4fcc887774979a",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.195s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.680s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git diff 2de0c3e011b4a478a64919a2309095944323e796 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "2b103dcd85123344f7223bb9a1df1db4aac3f98c7d418928d597f893d35911c5",
+   "output_tail": " apps/desktop/internal/moonlight/moonlight.go       | 124 ++++++++-\n apps/desktop/internal/moonlight/moonlight_test.go  |  76 ++++-\n apps/desktop/internal/moonlight/pairstatus.go      | 308 +++++++++++++++++++++\n apps/desktop/internal/moonlight/pairstatus_test.go | 216 +++++++++++++++\n docs/decisions.md                                  |   6 +\n docs/modules/desktop/moonlight.md                  |   7 +-\n .../regression/silent_pairing_state_test_cases.md  |  30 ++\n 8 files changed, 878 insertions(+), 21 deletions(-)"
+  },
+  {
+   "cmd": "git diff 2de0c3e011b4a478a64919a2309095944323e796 -- docs/decisions.md docs/notes.md",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "335458a1c78d72a8f0e7f100f2282ca0b371df5a4c3ece0b0df5f66104702cf1",
+   "output_tail": " **影响**：首次连接无法发现同一时刻局域网内的中间人；凭据仍只在 TLS 握手按指纹校验通过后发出。作废决定 27 中\"首次连接需用户带外核对指纹\"的部分。\n **放弃的方案**：保留连接详情但移到设置页，用户仍需手动核对，没有解决多一步的问题。\n+\n+## 60. 首次配对不需要点击，配对状态以被控端核验结果为准（2026-12-10）\n+**选择**：`Pair` 在 Moonlight 把被控端证书写入配置后立即结束配对进程，以配置中是否有证书判定成功；配对前删除 Moonlight 中同一被控端的旧条目；每次连接前用 Moonlight 客户端证书经 HTTPS `/serverinfo` 向被控端核验，被控端不承认时按未配对处理并自动重新配对。\n+**理由**：设备主人要求首次配对不出现需要点击的弹窗，并且 DeskLink、Moonlight、Sunshine 三方的\"已配对\"一致。Moonlight 6.2.0 的 `pair` 成功与失败都弹提示并以 0 退出，没有关闭提示的参数；三方中只有被控端 Sunshine 的记录决定能否串流。\n+**影响**：配对窗口会短暂出现后自动关闭；被控端撤销或禁用配对后，下一次连接自动走一次配对，不再出现\"已经配对\"或串流时报未配对。核验请求失败（网络错误）时按 Moonlight 配置判断，不阻断连接。\n+**放弃的方案**：修改 Moonlight 源码去掉提示，需要维护 Moonlight 分支；只比较 DeskLink 与 Moonlight 本地记录，无法发现被控端撤销。"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/connector/ ./apps/desktop/internal/deskservice/ -count=1 -race",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "59829ae268afff629eebeb8e629d84bb53b6df4be926ae758b72a3e684ac888a",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-260179462/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/moonlight/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 2de0c3e011b4a478a64919a2309095944323e796",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/pairstatus.go",
+   "line": 0,
+   "description": "isTLSRejection 兜底用 strings.Contains(err.Error(), \"remote error: tls:\") 判断，依赖错误文本。已有 tls.AlertError 分支覆盖主要场景，无功能影响。",
+   "evidence": "见 isTLSRejection 函数。"
+  }
+ ],
+ "summary": "通过，无 blocking 或 major 问题。新 head c9e5a17 相对新 base 2de0c3e 的改动与上次一致，只多一处告警：moonlight.go 里检测到证书后 process.Stop() 失败改为 slog.Warn，上次的 minor 已处理。docs/decisions.md 只在末尾追加第 60 条，无冲突与回退。三个包在 -race 下全绿，go vet 无输出，check.sh 通过，moonlight.test 无残留进程。上一轮已确认 5 个目标复现测试在旧实现下失败、恢复后通过；TLS 由 VerifyPeerCertificate 逐字节比对 srvcert 补上校验；[::1]:port 的 HTTPS 端口计算正确；PIN 不进入日志与错误。",
+ "created_at": "2026-12-10T16:16:17Z"
+}
