@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/connect-quality-lan-peer",
+ "verified_sha": "8d8f2c5e4966c269d4718a4602e10662b4ce1adf",
+ "base_sha": "e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:abe05a6c853c78fa2",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/connect-quality-lan-peer:8d8f2c5e4966",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "a4b79be20b25937bf2fdef23f39c10b4e8cba21f8081a939d786c2c74e0d941f",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.017s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.983s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/deskservice ./apps/desktop/internal/streaming",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7917163c9cf57484eefdb52f6f8330db9c11ac3c4e17418be65296fa032c5d08",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1695221501/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/deskservice ./apps/desktop/internal/streaming",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/streaming/service.go",
+   "line": 688,
+   "description": "用 netip.ParseAddr 判断设备 ID 是否为 IP，tailnet 设备 ID 是 StableNodeID 字符串，不会被误判。但若将来设备 ID 格式改为类 IP 形式，此处会静默走默认画质。",
+   "evidence": "diff 中 BuildConnectQuality 新增的 netip.ParseAddr 判断；测试覆盖 IPv4、IPv6 与 100.64.0.2 三种地址并断言 hostInfoCount 为 0"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/deskservice/service.go",
+   "line": 72,
+   "description": "PR 自述的已知遗留(串流期间按 IP 读取画质可选项仍报对方设备不在线)未处理，属范围声明内，不阻塞。",
+   "evidence": "PR 说明\"已知遗留\"一节"
+  }
+ ],
+ "summary": "IP 直连不再查询对端：BuildConnectQuality 对 IP 设备 ID 直接返回 ErrConnectQualityUnavailable，deskservice 记 INFO 并按默认画质连接，其他失败仍记 WARN。两个相关包的测试、vet 与规范校验均通过，文档与实现一致，修复与声称一致。",
+ "created_at": "2026-12-10T01:01:23Z"
+}
