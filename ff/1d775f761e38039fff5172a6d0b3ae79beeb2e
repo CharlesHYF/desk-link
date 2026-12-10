@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/windows-exe-icon",
+ "verified_sha": "ff1d775f761e38039fff5172a6d0b3ae79beeb2e",
+ "base_sha": "e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:af58efa93fba648bf",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/windows-exe-icon:ff1d775f761e",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "e9b4970077ca48ab354e1003f3b70712ae1db117a384dea3f36a8b3db08b0769",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.485s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.784s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "bash scripts/check.sh --changed e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "404ea6b4774d1244cbb719492d0799d1430b06ab539bf5e131c32aa1f5f7a9f6",
+   "output_tail": "awk: towc: multibyte conversion failure on: '�\u0001'\n\n input record number 1, file apps/installer/cmd/desklink-setup/rsrc_windows_amd64.syso\n source line number 2\nawk: towc: multibyte conversion failure on: '�\u0001'\n\n input record number 1, file apps/installer/cmd/desklink-setup/rsrc_windows_arm64.syso\n source line number 2"
+  },
+  {
+   "cmd": "go test ./packages/core/ports/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fd9a0db642b15be716f13a614c9cbba10e40a0ef17a2027d42dce330be028fc6",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t(cached)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/icon_resource_test.go",
+   "line": 24,
+   "description": "dirs 切片的两个元素之间多了一个空行，排版不一致。",
+   "evidence": "文件第 22-26 行，\".\" 与 filepath.Join(...) 之间有空行。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/icon_resource_test.go",
+   "line": 0,
+   "description": "测试只检查 .syso 文件存在、架构正确且含 .rsrc 节，不验证资源编号 3 和 32512 是否真的存在。",
+   "evidence": "测试体只用 bytes.Contains 查找 \".rsrc\"，没有解析资源目录。资源编号由 tools/brand/winres/main.go 的 wailsWindowIconID 与 windowClassIconID 定义，Wails v3.1.0 的 application_windows.go:214 与 dialogs_windows.go:105 会按这两个编号加载图标。"
+  }
+ ],
+ "summary": "PR #48 的改动正确：在内容副本（补建 frontend/dist 占位）中，新增图标资源测试通过，Windows amd64/arm64 交叉编译通过，用 winres 重新生成的 .syso 与提交文件逐字节一致，规范校验通过。检出目录本身没有 frontend/dist，因此图标测试和安装器构建无法在检出目录内直接运行，这是环境缺失而非 PR 缺陷。",
+ "created_at": "2026-12-10T01:04:59Z"
+}
