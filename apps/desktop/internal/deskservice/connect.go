@@ -1,6 +1,6 @@
 // 异步执行设备连接并推送进度、结果与会话结束事件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package deskservice
 
@@ -315,6 +315,12 @@ func (service *DeskService) buildConnectOptions(ctx context.Context, deviceID st
 	}
 
 	plan, err := service.quality.BuildConnectQuality(ctx, deviceID)
+
+	if errors.Is(err, ErrConnectQualityUnavailable) {
+		service.logger.Info("局域网直连按默认画质连接", "deviceId", deviceID)
+
+		return ConnectQuality{}, nil
+	}
 
 	if err != nil {
 		service.logger.Warn("构建连接画质失败，按默认画质连接", "deviceId", deviceID, "error", err)
