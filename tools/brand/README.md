@@ -11,6 +11,7 @@
 | `apps/desktop/frontend/src/assets/brand/export/desklink-app-icon-{16..1024}.png` | 应用图标位图 |
 | `apps/desktop/frontend/src/assets/brand/export/desklink.icns`、`desklink.ico` | macOS 与 Windows 图标（ico 为铺满版，16 到 256） |
 | `apps/desktop/frontend/public/favicon.ico`、`favicon.svg` | 浏览器标签图标（铺满版，16/32/48） |
+| `apps/desktop/cmd/desklink/rsrc_windows_{amd64,arm64}.syso`、`apps/installer/cmd/desklink-setup/rsrc_windows_{amd64,arm64}.syso` | Windows exe 内嵌图标资源，由 `winres/` 从 `desklink.ico` 生成；资源编号 3 供 Wails 窗口与托盘、32512 供窗口类，任务栏、标题栏与资源管理器都显示该图标 |
 
 ## 输入
 | 文件 | 用途 |
@@ -29,3 +30,9 @@ python3 -m venv .venv-brand && .venv-brand/bin/pip install fonttools uharfbuzz p
 ```
 
 在仓库根目录执行；输出路径由脚本相对自身位置计算，与当前目录无关。
+
+`desklink.ico` 更新后重新生成 Windows 资源文件（`tools/brand/winres` 是独立模块，不在 `go.work` 中）：
+
+```bash
+cd tools/brand/winres && GOWORK=off go run . -icon ../../../apps/desktop/frontend/src/assets/brand/export/desklink.ico ../../../apps/desktop/cmd/desklink ../../../apps/installer/cmd/desklink-setup
+```

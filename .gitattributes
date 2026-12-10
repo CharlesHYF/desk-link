@@ -25,3 +25,4 @@
 *.so   binary
 *.dll  binary
 *.exe  binary
+*.syso binary

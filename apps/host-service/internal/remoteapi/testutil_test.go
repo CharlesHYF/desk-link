@@ -1,6 +1,6 @@
 // remoteapi 包测试共用的假依赖与测试服务器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package remoteapi
 
@@ -110,6 +110,16 @@ type fakeCertificate struct {
 
 func (certificate *fakeCertificate) GetCertificateFingerprint() (string, error) {
 	return certificate.fingerprint, certificate.err
+}
+
+// fakeSunshinePorts 返回预设的 Sunshine 实际基准端口。
+type fakeSunshinePorts struct {
+	base      int
+	isRunning bool
+}
+
+func (source *fakeSunshinePorts) GetSunshineActualBase() (int, bool) {
+	return source.base, source.isRunning
 }
 
 // fakeOperator 记录会话内操作。
@@ -268,6 +278,7 @@ type testEnv struct {
 	credentials *fakeCredentials
 	pairing     *fakePairing
 	certificate *fakeCertificate
+	ports       *fakeSunshinePorts
 	operator    *fakeOperator
 	store       *records.Store
 	links       *fakeLinks
@@ -288,6 +299,7 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		credentials: &fakeCredentials{},
 		pairing:     &fakePairing{},
 		certificate: &fakeCertificate{fingerprint: testFingerprint},
+		ports:       &fakeSunshinePorts{base: 41989, isRunning: true},
 		operator:    &fakeOperator{},
 		links:       &fakeLinks{},
 		files:       &fakeFileReceiver{transferID: "transfer-1", savedPath: "/receive/a.txt"},
@@ -313,6 +325,7 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		deps.Credentials = env.credentials
 		deps.Pairing = env.pairing
 		deps.Certificate = env.certificate
+		deps.SunshinePorts = env.ports
 		deps.Operator = env.operator
 		deps.Files = env.files
 		deps.Clipboard = env.clipboard

@@ -1,6 +1,6 @@
 // 桌面原生客户端启停后台服务并从系统核验停止
 // 创建日期：2026-12-09
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package presence
 
@@ -20,7 +20,8 @@ import (
 )
 
 const (
-	runtimeOpenTimeout            = 25 * time.Second
+	// runtimeOpenTimeout 覆盖后台服务启动全程，服务等 Sunshine 健康检查通过（上限 90 秒）后才报告运行中
+	runtimeOpenTimeout            = 120 * time.Second
 	runtimeRetryActivationTimeout = 5 * time.Second
 	runtimeCallTimeout            = 2 * time.Second
 	runtimePollInterval           = 180 * time.Millisecond

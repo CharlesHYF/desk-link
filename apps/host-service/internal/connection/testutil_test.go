@@ -1,6 +1,6 @@
 // connection 包测试共用的假依赖、假被控端与测试装配
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package connection
 
@@ -34,7 +34,8 @@ const (
 	testLocalName  = "work-mac"
 	testPeerName   = "home-pc"
 	testPeerSecret = "token-1"
-	testLoopback   = 49989
+	// testRemoteActualBase 是假对端 Sunshine 的实际基准端口。
+	testRemoteActualBase = 41989
 )
 
 // testPeerAddress 是假对端的 tailnet 地址。
@@ -164,35 +165,24 @@ type fakeLoopback struct {
 	recorder     *eventRecorder
 	mutex        sync.Mutex
 	openError    error
-	nextBase     int
 	openedBases  []int
 	openedArgs   []netip.Addr
 	closedDevice []string
 }
 
-func (loopback *fakeLoopback) Open(deviceID string, remoteAddress netip.Addr, previousBase int) (ports.LoopbackForward, error) {
+func (loopback *fakeLoopback) Open(deviceID string, remoteAddress netip.Addr, remoteActualBase int) (ports.LoopbackForward, error) {
 	loopback.recorder.add("loopback-open")
 	loopback.mutex.Lock()
 	defer loopback.mutex.Unlock()
 
-	loopback.openedBases = append(loopback.openedBases, previousBase)
+	loopback.openedBases = append(loopback.openedBases, remoteActualBase)
 	loopback.openedArgs = append(loopback.openedArgs, remoteAddress)
 
 	if loopback.openError != nil {
 		return ports.LoopbackForward{}, loopback.openError
 	}
 
-	base := loopback.nextBase
-
-	if base == 0 {
-		base = previousBase
-	}
-
-	if base == 0 {
-		base = testLoopback
-	}
-
-	portSet, err := ports.DerivePortSet(base)
+	portSet, err := ports.DerivePortSet(remoteActualBase)
 
 	if err != nil {
 		return ports.LoopbackForward{}, err
@@ -202,7 +192,6 @@ func (loopback *fakeLoopback) Open(deviceID string, remoteAddress netip.Addr, pr
 		DeviceID:      deviceID,
 		RemoteAddress: remoteAddress,
 		PortSet:       portSet,
-		IsReused:      previousBase != 0 && base == previousBase,
 	}, nil
 }
 
@@ -256,6 +245,9 @@ type fakeRemote struct {
 	leaseSeconds     uint32
 	fingerprint      string
 	heartbeatCounter int
+	// actualBase 为 0 时返回 testRemoteActualBase，isActualBaseMissing 为 true 时返回 0。
+	actualBase          uint32
+	isActualBaseMissing bool
 }
 
 func (remote *fakeRemote) RequestSession(ctx context.Context, request *connect.Request[desklinkv1.RequestSessionRequest]) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
@@ -266,7 +258,17 @@ func (remote *fakeRemote) RequestSession(ctx context.Context, request *connect.R
 	remote.sessionCount++
 	sessionNumber := remote.sessionCount
 	fingerprint := remote.fingerprint
+	actualBase := remote.actualBase
+	isActualBaseMissing := remote.isActualBaseMissing
 	remote.mutex.Unlock()
+
+	if actualBase == 0 {
+		actualBase = testRemoteActualBase
+	}
+
+	if isActualBaseMissing {
+		actualBase = 0
+	}
 
 	if requestFunc != nil {
 		if err := requestFunc(ctx); err != nil {
@@ -279,6 +281,7 @@ func (remote *fakeRemote) RequestSession(ctx context.Context, request *connect.R
 		SessionToken:           testPeerSecret + "-" + string(rune('0'+sessionNumber)),
 		SunshineBasePort:       ports.StandardBase,
 		CertificateFingerprint: fingerprint,
+		SunshineActualBasePort: actualBase,
 	}), nil
 }
 
