@@ -1,7 +1,7 @@
 <!--
 连接码连接：输入对方 IP 与临时连接码或固定密码后发起连接
 创建日期：2026-12-04
-修改日期：2026-12-09
+修改日期：2026-12-10
 -->
 <template>
 	<div
@@ -94,26 +94,13 @@
 									v-if="phase === 'verify'"
 									key="verify"
 									type="warning"
-									title="尚未校验连接码，请先核对对方电脑的证书指纹"
+									title="对方电脑的证书与上次连接时不同"
 									data-testid="fingerprint-panel"
 								>
 									<p
 										class="code-page__verify-text"
 									>
-										连接码和固定密码还没有发送给对方，对方尚未校验连接码，核对指纹后才会提交。
-									</p>
-
-									<p
-										class="desk-mono code-page__fingerprint"
-										data-testid="peer-fingerprint"
-									>
-										{{ peerFingerprintText }}
-									</p>
-
-									<p
-										class="code-page__verify-text"
-									>
-										请在对方电脑的 DeskLink 首页展开"连接详情"，找到"证书指纹"，逐段对照上面这串字符。一致再提交连接码，不一致说明网络可能被他人拦截，请取消。
+										可能是对方重装了 DeskLink，也可能有人冒充对方电脑。连接码还没有发送，确认对方重装过再继续，否则请取消。
 									</p>
 
 									<div
@@ -124,7 +111,7 @@
 											data-action="confirm-fingerprint"
 											@click="confirmFingerprint"
 										>
-											指纹一致，提交连接码
+											仍然连接
 										</ChButton>
 
 										<ChButton
@@ -133,7 +120,7 @@
 											data-action="reject-fingerprint"
 											@click="rejectFingerprint"
 										>
-											不一致，取消
+											取消
 										</ChButton>
 									</div>
 								</ChAlert>
@@ -265,7 +252,6 @@ import { useRouter } from "vue-router";
 import { CONNECT_CODE_LENGTH } from "@/constants";
 import { connectByCode, deskStatus, loadRecentConnectionRecords, prototypeState, recordsState } from "@/store";
 import { padNumber } from "@/utils/date";
-import { formatFingerprint } from "@/utils/fingerprint";
 import { isValidIpAddress } from "@/utils/ipAddress";
 
 import type { ConnectionRecordRespVO, ViewState } from "@/types";
@@ -334,8 +320,6 @@ let pendingAddress = "";
 let enterTimer: ReturnType<typeof setTimeout> | null = null;
 
 let progressTimer: ReturnType<typeof setInterval> | null = null;
-
-const peerFingerprintText = computed(() => formatFingerprint(peerFingerprint.value));
 
 const recentRecords = computed(() => {
 	const records: ConnectionRecordRespVO[] = [];
@@ -476,7 +460,7 @@ function validate(): boolean {
 
 /**
  * 发起连接：向被控端提交 IP 与连接码或固定密码，结果由连接状态变化驱动，成功后进入串流页
- * 只有用户核对过指纹后才带上它，否则被控端不会收到凭据
+ * 对方证书变化且用户确认继续后才带上新指纹，否则被控端不会收到凭据
  */
 async function submit(): Promise<void> {
 	if (phase.value === "connecting" || !validate()) {
@@ -498,14 +482,14 @@ async function submit(): Promise<void> {
 }
 
 /**
- * 用户确认对方电脑首页显示的指纹与这里一致后，带着该指纹重新发起连接
+ * 用户确认对方证书变化属于预期（例如对方重装）后，信任新指纹重新发起连接
  */
 async function confirmFingerprint(): Promise<void> {
 	await submit();
 }
 
 /**
- * 用户发现指纹不一致时放弃本次连接，清除待核对的指纹并回到表单
+ * 用户取消证书变化警告时放弃本次连接，清除待确认的指纹并回到表单
  */
 function rejectFingerprint(): void {
 	peerFingerprint.value = "";
@@ -575,12 +559,6 @@ onBeforeUnmount(() => {
 .code-page__verify-text {
 	margin: 0 0 8px;
 	line-height: 1.6;
-}
-
-.code-page__fingerprint {
-	margin: 0 0 8px;
-	font-size: 13px;
-	word-break: break-all;
 }
 
 .code-page__verify-actions {
