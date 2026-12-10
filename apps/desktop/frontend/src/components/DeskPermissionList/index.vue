@@ -1,7 +1,7 @@
 <!--
 展示 Sunshine 录屏与键鼠控制权限及可用操作
 创建日期：2026-12-08
-修改日期：2026-12-09
+修改日期：2026-12-10
 -->
 <template>
 	<div
@@ -24,13 +24,13 @@
 		</ChButton>
 
 		<ChButton
-			v-if="setupState.permissionStatus.isRestartRequired"
+			v-if="setupState.permissionStatus.isRestartRequired || hasMissingPermission"
 			variant="secondary"
 			:disabled="setupState.isPermissionActionPending"
 			data-action="restart-for-permissions"
 			@click="updatePermissionCheck('restart')"
 		>
-			重启 Sunshine 并复查
+			{{ restartText }}
 		</ChButton>
 
 		<ChCard
@@ -93,7 +93,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { openPermissionSettings, setupState, updatePermissionCheck } from "@/store";
+import { hasMissingPermission, openPermissionSettings, setupState, updatePermissionCheck } from "@/store";
 import { ICONS } from "@/utils/icons";
 
 import type { PermissionCheckState, PermissionItemRespVO, PermissionKind, PermissionState } from "@/types";
@@ -126,6 +126,9 @@ const CHECK_MESSAGES: Partial<Record<PermissionCheckState, string>> = {
 	"unsupported-api": "现有服务无法读取 Sunshine 权限，请更新 DeskLink 和内置 Sunshine。",
 	unavailable: "暂时无法确认 Sunshine 权限。",
 };
+
+// 运行中的 Sunshine 读不到之后授予的权限，已在系统设置授权时需重启后复查
+const restartText = computed(() => (setupState.permissionStatus.isRestartRequired ? "重启 Sunshine 并复查" : "已在系统设置授权，重新检查"));
 
 const checkMessage = computed(() => CHECK_MESSAGES[setupState.permissionStatus.checkStatus]);
 const isStartAvailable = computed(() => ["idle", "expired", "unavailable"].includes(setupState.permissionStatus.checkStatus));
