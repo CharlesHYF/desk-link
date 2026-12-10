@@ -1,14 +1,14 @@
 /**
  * 被控权限引导的界面状态：打开被控开关时检测权限、引导授权，授权完成后自动允许被控
  * 创建日期：2026-12-08
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { reactive } from "vue";
 
 import { toast } from "@/components";
 import { PERMISSION_POLL_MS } from "@/constants";
 import { setRemoteControlAllowed } from "@/store/modules/desk";
-import { isHostReady, refreshPermissionStatus, setupState, updatePermissionCheck } from "@/store/modules/setup";
+import { isHostReady, recheckPermissionsAfterSettings, refreshPermissionStatus, setupState, updatePermissionCheck } from "@/store/modules/setup";
 
 export interface PermissionGuideState {
 	isOpen: boolean;
@@ -29,14 +29,16 @@ let checkingIntentVersion: number | null = null;
 let remoteControlSave: Promise<void> = Promise.resolve();
 
 /**
- * 引导打开期间窗口重新获得焦点或页面回到前台时立即检测权限
+ * 引导打开期间窗口重新获得焦点或页面回到前台时，去过系统设置则先重启 Sunshine 复查，再检测权限
  */
 function handleGuideWakeUp(): void {
 	if (document.visibilityState === "hidden") {
 		return;
 	}
 
-	void checkPermissionGuide();
+	void recheckPermissionsAfterSettings().finally(() => {
+		void checkPermissionGuide();
+	});
 }
 
 /**
