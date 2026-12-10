@@ -1,7 +1,7 @@
 /**
  * 设备列表页的单元测试：未登录引导、轮询生命周期、关键字过滤、空列表与列表错误提示
  * 创建日期：2026-12-06
- * 修改日期：2026-12-06
+ * 修改日期：2026-12-10
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -145,6 +145,7 @@ beforeEach(() => {
 		}),
 	];
 	deskStatus.devicesError = "";
+	deskStatus.isDevicesLoaded = true;
 	deskStatus.isServiceAvailable = true;
 	deskStatus.serviceMessage = "";
 });
@@ -275,6 +276,17 @@ describe("设备页列表", () => {
 		expect(page.text()).toContain(EMPTY_LIST_TEXT);
 		expect(page.findAll(".device").length).toBe(0);
 		expect(page.text()).not.toContain("没有匹配的设备");
+	});
+
+	it("设备列表尚未加载完成时显示加载中，不显示空列表文案", async () => {
+		deskData.devices = [];
+		deskStatus.isDevicesLoaded = false;
+
+		const { page } = await mountDevices();
+
+		expect(page.find(".devices__loading").exists()).toBe(true);
+		expect(page.text()).toContain("正在加载设备");
+		expect(page.text()).not.toContain(EMPTY_LIST_TEXT);
 	});
 
 	it("devicesError 非空时保留旧列表并在列表上方显示警告", async () => {
