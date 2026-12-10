@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/sunshine-duplicate-identity",
+ "verified_sha": "f230624a44c122b668a4139aa4d9c9052c42f8a5",
+ "base_sha": "b9aaf0ac83f5bb7eb9433548528ded70c0d1ed38",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a51c0423babf61bd2",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/sunshine-duplicate-identity:f230624a44c1",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "903e3d42ac9e968033f33c2785dbb5f666595b268e50e761e4e093c936635700",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./packages/core/sunshine/ ./apps/host-service/internal/daemon/ ./apps/host-service/internal/pairing/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7f55494d85f2c0778089df5ba18dc9172e65645197b2af120b4675acbf73b8ac",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/pairing\t(cached)"
+  },
+  {
+   "cmd": "go vet ./packages/core/sunshine/ ./apps/host-service/internal/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed b9aaf0ac83f5bb7eb9433548528ded70c0d1ed38",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "git diff --stat b9aaf0ac83f5bb7eb9433548528ded70c0d1ed38 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "55e67f69f3a4e6497982398840521cb1798928dbe89a892a8f627e15e2708a22",
+   "output_tail": " apps/host-service/internal/pairing/pairing.go      |  29 ++-\n docs/modules/host-service/overview.md              |   4 +\n packages/core/sunshine/client.go                   |  28 ++-\n packages/core/sunshine/client_test.go              |  46 +++-\n packages/core/sunshine/paired_identity.go          | 163 +++++++++++++\n packages/core/sunshine/paired_identity_test.go     | 182 ++++++++++++++\n .../sunshine_duplicate_identity_test_cases.md      |  30 +++\n 12 files changed, 997 insertions(+), 8 deletions(-)"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/hoststream_identity.go",
+   "line": 0,
+   "description": "启动时去重中取消记录失败只记录告警并继续，没有测试覆盖这个失败分支。",
+   "evidence": "removeDuplicateIdentities 里 UnpairClient 出错时 logger.Warn 后 continue；hoststream_identity_test.go 没有构造取消失败的用例。"
+  }
+ ],
+ "summary": "新 head f230624 相对新 base b9aaf0a 的 PR 改动与上一版相同，仍为 12 个文件、997 行新增、8 行删除。合入 main 后没有冲突或行为回退：sunshine、daemon、pairing 三个包的测试通过，go vet 通过，规范检查通过。上一版的结论仍然成立：去重只合并证书 DER 完全相同的记录，禁用记录保留且不恢复授权；沿用账号证书的配对不被撤销，新证书仍被撤销；SubmitPin 不受 10 秒通用超时限制，仍遵守调用方截止时间。",
+ "created_at": "2026-12-10T14:33:25Z"
+}
