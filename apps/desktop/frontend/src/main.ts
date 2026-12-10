@@ -16,15 +16,13 @@ import { loadDeskData } from "@/store";
 import "@/style/index.css";
 
 /**
- * 等待首个路由解析后读取界面数据并挂载应用，读取失败时仍挂载并在控制台记录原因
- * 安装器与卸载器窗口没有桌面应用的后端接口，跳过读取界面数据
+ * 读取界面数据后安装路由并挂载应用，读取失败时仍挂载并在控制台记录原因
+ * 安装器与卸载器窗口没有桌面应用的后端接口，按打开时的地址判断后跳过读取界面数据
  */
 async function mountApp(): Promise<void> {
-	const app = createApp(App).use(ChUI).use(router).component("DeskStatePane", DeskStatePane).component("DeskBrandLogo", DeskBrandLogo).component("DeskPermissionList", DeskPermissionList).component("DeskQualityPicker", DeskQualityPicker);
+	const initialRoute = router.resolve(window.location.hash.replace(/^#/, "") || "/");
 
-	await router.isReady();
-
-	if (router.currentRoute.value.meta.layout !== "installer") {
+	if (initialRoute.meta.layout !== "installer") {
 		try {
 			await loadDeskData();
 		} catch (error) {
@@ -32,7 +30,7 @@ async function mountApp(): Promise<void> {
 		}
 	}
 
-	app.mount("#app");
+	createApp(App).use(ChUI).use(router).component("DeskStatePane", DeskStatePane).component("DeskBrandLogo", DeskBrandLogo).component("DeskPermissionList", DeskPermissionList).component("DeskQualityPicker", DeskQualityPicker).mount("#app");
 }
 
 mountApp();

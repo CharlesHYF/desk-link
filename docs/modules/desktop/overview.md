@@ -83,7 +83,7 @@ apps/desktop/
 
 ## 界面数据源
 ### 功能描述
-页面与组件只从 `@/store` 读取数据。`main.ts` 等首个路由解析后，在应用挂载前调用 `store/modules/desk.ts` 的 `loadDeskData()`；安装器与卸载器窗口（`layout` 为 `installer`）没有桌面应用的后端接口，跳过这一步，Shell 也不订阅连接确认请求、不启动更新监视、本机状态轮询与启动检查（2026-12-10 起）。`loadDeskData()`：读取快照写入响应式对象 `deskData`，读取本机状态，并订阅全部 `desk:*` 事件；连接、登录等运行状态写入响应式对象 `deskStatus`。数据源接口 `DeskDataSource` 定义在 `src/types/modules/desk.ts`，入口 `src/services/index.ts` 的 `deskDataSource` 在每次调用与订阅时才选择实现（Wails 在页面脚本之后才注入 environment）：
+页面与组件只从 `@/store` 读取数据。`main.ts` 先用 `router.resolve` 解析打开时的地址（不触发导航与守卫），在安装路由、应用挂载前调用 `store/modules/desk.ts` 的 `loadDeskData()`；安装器与卸载器窗口（`layout` 为 `installer`）没有桌面应用的后端接口，跳过这一步，Shell 也不订阅连接确认请求、不启动更新监视、本机状态轮询与启动检查（2026-12-10 起）。`loadDeskData()`：读取快照写入响应式对象 `deskData`，读取本机状态，并订阅全部 `desk:*` 事件；连接、登录等运行状态写入响应式对象 `deskStatus`。数据源接口 `DeskDataSource` 定义在 `src/types/modules/desk.ts`，入口 `src/services/index.ts` 的 `deskDataSource` 在每次调用与订阅时才选择实现（Wails 在页面脚本之后才注入 environment）：
 - environment 已注入则用 `services/modules/desk.ts`；页面由 Wails 原生窗口承载但尚未注入时等待 `wails:runtime-config-ready`；其余情况使用 `services/modules/mock.ts` 的 `mockDeskDataSource`
 - 真实实现用 `@wailsio/runtime` 的 `Call.ByName` 调用 `deskservice.DeskService`，用 `Events.On` 订阅 `desk:*` 事件，不生成绑定代码；方法名、事件名与字段名见 `desk-service.md`
 
@@ -140,7 +140,7 @@ Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不
 ```ascii
 main.ts
   |
-  +-- router.isReady()                            installer 布局到此为止，直接挂载
+  +-- router.resolve(打开时的 hash)               installer 布局到此为止，直接挂载
   +-- loadDeskData()                              store/modules/desk.ts
   |     +-- 订阅五类 desk:* 事件
   |     +-- deskDataSource.loadSnapshot()         Wails 内为真实字段加空值，浏览器预览为模拟数据
