@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-disable-mdns",
+ "verified_sha": "9b4a87f29f1e033fbed90815082a6289c1305738",
+ "base_sha": "e8636702972510e53168bfca036a79d6f4bf3077",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:aa4a13ed3c74a7383",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-disable-mdns:9b4a87f29f1e",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "7c365439e0e7de4b3099ba9f5d151862b824274dc13ea905395db8a12d595101",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.378s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.271s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git diff e8636702972510e53168bfca036a79d6f4bf3077 --stat",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "b40bd0ffab89e4f7abde78e8ab7eb334dd471e39bb79ea9a00bbe79fa58623a3",
+   "output_tail": " apps/desktop/internal/moonlight/moonlight.go       |   4 +-\n apps/desktop/internal/moonlight/preferences.go     | 107 +++++++++++++++++++++\n .../desktop/internal/moonlight/preferences_test.go |  52 ++++++++++\n docs/decisions.md                                  |   5 +\n docs/modules/desktop/moonlight.md                  |   2 +-\n docs/notes.md                                      |   5 +\n .../regression/moonlight_mdns_test_cases.md        |  22 +++++\n 7 files changed, 194 insertions(+), 3 deletions(-)"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/connector/ -count=1 -race",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a7e0bf13e6129b1713f64f7395ff70092e4c6c34d488ac67c1d2e299235c3565",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t9.402s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t3.443s"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/moonlight/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed e8636702972510e53168bfca036a79d6f4bf3077",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 452,
+   "description": "第 61 条标题紧跟在第 60 条最后一行之后，中间没有空行。只影响排版。",
+   "evidence": "第 451 行是第 60 条的放弃的方案，第 452 行直接是 ## 61.。"
+  }
+ ],
+ "summary": "新 head 9b4a87f 相对新 base e8636702 的改动只有本修复，共 7 个文件，没有混入 #61 的内容。BOM 与带空格键名两处处理正确：BOM 的 [General] 能被识别且 BOM 保留，mdns = true 被替换为 mdns=false，新增断言通过。moonlight 与 connector 包 -race 测试通过，go vet 通过，check.sh 规范校验通过。上一轮已确认 3 个复现测试在桩实现下失败、恢复后通过，写入失败与读写同一文件不会冲突。docs 只有一处排版问题。",
+ "created_at": "2026-12-10T16:24:25Z"
+}
