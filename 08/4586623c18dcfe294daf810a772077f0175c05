@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-stale-host",
+ "verified_sha": "084586623c18dcfe294daf810a772077f0175c05",
+ "base_sha": "e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a4f6f9e6f6ba78e99",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-stale-host:084586623c18",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "f9118940e855518619f696d1dbe159ca83164df58185e538c1cfce12ed7198c7",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.344s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.067s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight ./apps/desktop/internal/connector",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "122048b2a8f49b8256750601193ad217ebda9496ea16cdd98f0b4756f37b7cb6",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t(cached)"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/moonlight ./apps/desktop/internal/connector",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/hosts_test.go",
+   "line": 0,
+   "description": "测试没有覆盖 3 个以上主机时的重新编号、编号不连续或 10 以上编号的数值排序、[hosts] 之后还有其他小节、多主机条目带 apps\\ 嵌套键这几种场景，这些正是重点审查的改写风险。",
+   "evidence": "hosts.go 的 parseHostEntries、sortIndexes、buildHostsSection 已正确处理这些情形，但现有 6 个用例只用到 1 到 2 个主机。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/connector/connector.go",
+   "line": 395,
+   "description": "重新申请会话后，若 retried.IsPaired 仍为 true，流程会跳过配对，之后串流在 Moonlight 无配对时失败；该分支没有测试。",
+   "evidence": "失败会经 abort 清理会话，不会泄漏，只是失败阶段会落在串流。"
+  }
+ ],
+ "summary": "ini 改写与连接器重新配对流程未发现行为缺陷。未涉及主机的键原样保留，重新编号、size、CRLF 和小节边界处理正确。重新配对时旧会话已结束，后续失败路径也会清理，不会泄漏会话或重复忘记配对。两个包的测试、go vet 与 check.sh 均通过。",
+ "created_at": "2026-12-10T02:12:47Z"
+}
