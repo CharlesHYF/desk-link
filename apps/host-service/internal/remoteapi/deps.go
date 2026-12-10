@@ -1,6 +1,6 @@
 // tailnet 接口依赖的外部能力接口与哨兵错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 // Package remoteapi 在被控端 tailnet 地址上提供 ConnectRPC 接口，并按 WhoIs 或会话令牌鉴权。
 package remoteapi
@@ -76,6 +76,12 @@ type PairingSubmitter interface {
 type CertificateSource interface {
 	// GetCertificateFingerprint 返回证书 DER 的 SHA-256，小写十六进制且没有分隔符。
 	GetCertificateFingerprint() (string, error)
+}
+
+// SunshinePortSource 提供本机 Sunshine 的实际基准端口，控制端按它在本机回环地址上监听同号端口。
+type SunshinePortSource interface {
+	// GetSunshineActualBase 返回运行中 Sunshine 的实际基准端口，没有运行时第二个返回值为 false。
+	GetSunshineActualBase() (int, bool)
 }
 
 // SessionOperator 执行会话中的切换显示器与防窥操作，未接入时返回未实现。

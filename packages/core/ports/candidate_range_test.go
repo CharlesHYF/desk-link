@@ -1,6 +1,6 @@
 // 候选端口范围不进入系统动态端口段的回归测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-10
 
 package ports
 
@@ -20,7 +20,6 @@ func TestCandidatePortsStayBelowDynamicPortRange(t *testing.T) {
 		bases []int
 	}{
 		{name: "被控端候选", bases: CandidateBases()},
-		{name: "控制端回环候选", bases: LoopbackCandidateBases()},
 	}
 
 	for _, tc := range cases {
@@ -38,25 +37,11 @@ func TestCandidatePortsStayBelowDynamicPortRange(t *testing.T) {
 	}
 }
 
-func TestHostAndLoopbackCandidateRangesDoNotOverlap(t *testing.T) {
-	hostBases := CandidateBases()
-	loopbackBases := LoopbackCandidateBases()
-
-	hostLast, err := DerivePortSet(hostBases[len(hostBases)-1])
-	require.NoError(t, err)
-	loopbackFirst, err := DerivePortSet(loopbackBases[0])
-	require.NoError(t, err)
-
-	assert.Less(t, hostLast.TCP[3], loopbackFirst.TCP[0])
-}
-
 func TestCandidateRangesAvoidStandardPortsAndRemoteAPIPort(t *testing.T) {
 	standardSet, err := DerivePortSet(StandardBase)
 	require.NoError(t, err)
 
-	allBases := append(CandidateBases(), LoopbackCandidateBases()...)
-
-	for _, base := range allBases {
+	for _, base := range CandidateBases() {
 		portSet, err := DerivePortSet(base)
 		require.NoError(t, err)
 

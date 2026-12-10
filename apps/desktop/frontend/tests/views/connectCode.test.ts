@@ -1,7 +1,7 @@
 /**
  * 连接码页面的单元测试：提交调用真实连接动作，按连接结果显示失败文案或进入串流页，指纹核对面板说明连接码尚未校验，连接中显示等待进度
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -205,7 +205,7 @@ describe("连接码页面提交", () => {
 		});
 	});
 
-	it("对方证书指纹未核对时显示指纹并暂停，核对一致后带着指纹重新提交", async () => {
+	it("对方证书与上次不同时暂停并警告，用户确认后带着新指纹重新提交", async () => {
 		const page = mountPage();
 		const fingerprint = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
 
@@ -213,12 +213,12 @@ describe("连接码页面提交", () => {
 
 		deskStatus.connect.reason = "certificate-unverified";
 		deskStatus.connect.peerCertificateFingerprint = fingerprint;
-		deskStatus.connect.message = "尚未核对对方电脑的证书指纹，凭据没有发送";
+		deskStatus.connect.message = "对方出示的证书与已核对的指纹不一致";
 		deskStatus.connect.status = "failed";
 		await flushPromises();
 
-		expect(page.find("[data-testid=\"peer-fingerprint\"]").text()).toBe("3FA9 C27D 18E4 5B60 A1D2 F709 4C8E 5B3A 6D7F 10E2 948B C5A7 D316 0F2E 8B49 C0D1");
-		expect(page.text()).toContain("证书指纹");
+		expect(page.find("[data-testid=\"fingerprint-panel\"]").text()).toContain("与上次连接时不同");
+		expect(page.find("[data-testid=\"peer-fingerprint\"]").exists()).toBe(false);
 		expect(fakeSource.push).not.toHaveBeenCalled();
 		expect(fakeSource.connectByCode).toHaveBeenCalledTimes(1);
 
@@ -234,7 +234,7 @@ describe("连接码页面提交", () => {
 		});
 	});
 
-	it("用户判定指纹不一致时取消，不会带指纹重新提交", async () => {
+	it("用户取消证书变化警告时不会带新指纹重新提交", async () => {
 		const page = mountPage();
 
 		await submitCode(page, "192.168.1.41", "123456");
@@ -246,7 +246,7 @@ describe("连接码页面提交", () => {
 		await page.find("[data-action=\"reject-fingerprint\"]").trigger("click");
 		await flushPromises();
 
-		expect(page.find("[data-testid=\"peer-fingerprint\"]").exists()).toBe(false);
+		expect(page.find("[data-testid=\"fingerprint-panel\"]").exists()).toBe(false);
 		expect(fakeSource.connectByCode).toHaveBeenCalledTimes(1);
 
 		await page.find("form").trigger("submit");
@@ -261,45 +261,29 @@ describe("连接码页面提交", () => {
 	});
 });
 
-describe("连接码页面指纹核对文案", () => {
+describe("连接码页面证书变化提示文案", () => {
 	const FINGERPRINT = "3FA9C27D18E45B60A1D2F7094C8E5B3A6D7F10E2948BC5A7D3160F2E8B49C0D1";
 
-	it("指纹面板说明连接码尚未校验，核对指纹后才会提交，确认按钮写明提交连接码", async () => {
+	it("警告说明可能是对方重装或有人冒充，连接码还没有发送，不再引导查看连接详情", async () => {
 		const page = mountPage();
 
 		await submitCode(page, "192.168.1.41", "123456");
 
 		deskStatus.connect.reason = "certificate-unverified";
 		deskStatus.connect.peerCertificateFingerprint = FINGERPRINT;
-		deskStatus.connect.message = "尚未核对对方电脑的证书指纹，凭据没有发送";
+		deskStatus.connect.message = "对方出示的证书与已核对的指纹不一致";
 		deskStatus.connect.status = "failed";
 		await flushPromises();
 
 		const panelText = page.find("[data-testid=\"fingerprint-panel\"]").text();
 
-		expect(panelText).toContain("尚未校验连接码");
-		expect(panelText).toContain("核对指纹后才会提交");
+		expect(panelText).toContain("重装了 DeskLink");
+		expect(panelText).toContain("冒充");
+		expect(panelText).toContain("连接码还没有发送");
+		expect(panelText).not.toContain("连接详情");
 		expect(panelText).not.toContain("123456");
-		expect(page.find("[data-action=\"confirm-fingerprint\"]").text()).toContain("提交连接码");
-		expect(page.find("[data-action=\"confirm-fingerprint\"]").text()).not.toBe("指纹一致，继续连接");
-	});
-
-	it("指纹面板提示到对方首页展开连接详情核对证书指纹，并保留一致与不一致两个入口", async () => {
-		const page = mountPage();
-
-		await submitCode(page, "192.168.1.41", "123456");
-
-		deskStatus.connect.reason = "certificate-unverified";
-		deskStatus.connect.peerCertificateFingerprint = FINGERPRINT;
-		deskStatus.connect.message = "尚未核对对方电脑的证书指纹，凭据没有发送";
-		deskStatus.connect.status = "failed";
-		await flushPromises();
-
-		const panelText = page.find("[data-testid=\"fingerprint-panel\"]").text();
-
-		expect(panelText).toContain('在对方电脑的 DeskLink 首页展开"连接详情"，找到"证书指纹"');
-		expect(page.get("[data-action=\"confirm-fingerprint\"]").text()).toBe("指纹一致，提交连接码");
-		expect(page.get("[data-action=\"reject-fingerprint\"]").text()).toBe("不一致，取消");
+		expect(page.get("[data-action=\"confirm-fingerprint\"]").text()).toBe("仍然连接");
+		expect(page.get("[data-action=\"reject-fingerprint\"]").text()).toBe("取消");
 	});
 
 	it("连接请求进行中显示等待进度，请求返回后清除", async () => {

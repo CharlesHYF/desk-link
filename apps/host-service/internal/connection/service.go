@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -38,6 +38,12 @@ const defaultDisplaySwitchTimeout = 80 * time.Second
 // ErrInvalidOptions 表示创建连接服务的依赖缺失。
 var ErrInvalidOptions = errors.New("连接服务配置无效")
 
+// errPeerSunshinePortUnknown 表示对端没有返回 Sunshine 实际端口，对端串流服务没有运行或版本过旧。
+var errPeerSunshinePortUnknown = errors.New("对方电脑的串流服务没有运行，请确认对方已开启允许被远程控制，并把 DeskLink 更新到最新版本")
+
+// errLoopbackPortsInUse 表示本机回环地址上对端实际端口已被占用。
+var errLoopbackPortsInUse = errors.New("本机正在连接另一台使用相同端口的电脑，请先断开后再连接")
+
 // PeerDirectory 是连接服务用到的 tailnet 能力，*tailnet.Node 已满足。
 type PeerDirectory interface {
 	FindPeer(ctx context.Context, deviceID string) (tailnet.PeerInfo, error)
@@ -47,7 +53,7 @@ type PeerDirectory interface {
 
 // LoopbackForwarder 是连接服务用到的回环转发能力，*ports.LoopbackManager 已满足。
 type LoopbackForwarder interface {
-	Open(deviceID string, remoteAddress netip.Addr, previousBase int) (ports.LoopbackForward, error)
+	Open(deviceID string, remoteAddress netip.Addr, remoteActualBase int) (ports.LoopbackForward, error)
 	Close(deviceID string)
 }
 
@@ -333,12 +339,10 @@ func (service *Service) connectByDevice(ctx context.Context, message *desklinkv1
 	}
 
 	record := service.store.getRecord(deviceID)
-	forward, err := service.loopback.Open(deviceID, peer.Address, record.LoopbackBase)
+	forward, err := service.openLoopback(ctx, service.loopback, deviceID, peer.Address, client, sessionResponse)
 
 	if err != nil {
-		service.endRemoteSession(ctx, client, sessionResponse)
-
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("开启回环转发失败: %w", err))
+		return nil, err
 	}
 
 	pin, err := service.preparePin(record)
@@ -350,12 +354,11 @@ func (service *Service) connectByDevice(ctx context.Context, message *desklinkv1
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
 	service.startConnection(deviceID, peer.Address, localStatus.Hostname, client, service.loopback, sessionResponse, pin, attempt)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
-		MoonlightAddress:       net.JoinHostPort(ports.LoopbackHost, strconv.Itoa(forward.PortSet.Base)),
+		MoonlightAddress:       forward.MoonlightAddress(),
 		LoopbackBasePort:       uint32(forward.PortSet.Base),
 		IsLoopbackReused:       forward.IsReused,
 		IsPaired:               record.IsPaired,
@@ -505,17 +508,30 @@ func (service *Service) preparePin(record deviceRecord) (string, error) {
 	return generatePin()
 }
 
-// saveLoopbackBase 在回环基准端口变化时更新记录，端口变化不清除配对状态。
-func (service *Service) saveLoopbackBase(deviceID string, base int) {
-	if service.store.getRecord(deviceID).LoopbackBase == base {
-		return
+// openLoopback 按对端 Sunshine 实际基准端口开启回环转发，失败时结束对端会话并返回 connect 错误。
+// 对端没有返回实际端口（Sunshine 没有运行或对端版本过旧）时不开启转发。
+func (service *Service) openLoopback(ctx context.Context, loopback LoopbackForwarder, deviceID string, peer netip.Addr, client desklinkv1connect.SessionServiceClient, session *desklinkv1.RequestSessionResponse) (ports.LoopbackForward, error) {
+	remoteActualBase := int(session.GetSunshineActualBasePort())
+
+	if remoteActualBase == 0 {
+		service.endRemoteSession(ctx, client, session)
+
+		return ports.LoopbackForward{}, connect.NewError(connect.CodeFailedPrecondition, errPeerSunshinePortUnknown)
 	}
 
-	if err := service.store.updateRecord(deviceID, func(record *deviceRecord) {
-		record.LoopbackBase = base
-	}); err != nil {
-		service.logger.Warn("保存回环基准端口失败", "device_id", deviceID, "error", err)
+	forward, err := loopback.Open(deviceID, peer, remoteActualBase)
+
+	if err == nil {
+		return forward, nil
 	}
+
+	service.endRemoteSession(ctx, client, session)
+
+	if errors.Is(err, ports.ErrLoopbackPortsInUse) {
+		return ports.LoopbackForward{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: %w", errLoopbackPortsInUse, err))
+	}
+
+	return ports.LoopbackForward{}, connect.NewError(connect.CodeInternal, fmt.Errorf("开启回环转发失败: %w", err))
 }
 
 // startConnection 登记连接、记录成功的连接，非 tailnet 地址记录已核对指纹并启动心跳协程。

@@ -1,6 +1,6 @@
 // 应用包监视器，检测 DeskLink.app 被删除后在等待期满时触发清理回调
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package appwatch
 
@@ -39,6 +39,8 @@ type Watcher struct {
 	record      macdeploy.InstallRecord
 	appPath     string
 	waitTimer   Timer
+	// failedWatchPath 是最近一次监视失败的路径，同一路径重复失败不再记录告警。
+	failedWatchPath string
 }
 
 // NewWatcher 校验选项并创建监视器。
@@ -89,7 +91,10 @@ func (watcher *Watcher) run(ctx context.Context, isMaintenance bool) error {
 	}
 
 	watcher.eventSource = watcher.options.EventSource
-	if watcher.eventSource == nil {
+	if isMaintenance {
+		// 维护检查由 launchd 定期唤醒，只轮询，避免每次打开受隐私保护的应用目录失败
+		watcher.eventSource = pollOnlySource{}
+	} else if watcher.eventSource == nil {
 		watcher.eventSource = newEventSource(watcher.logger)
 	}
 
@@ -274,12 +279,23 @@ func (watcher *Watcher) stopWait() {
 	watcher.waitTimer = nil
 }
 
-// refreshEventSource 让信号源重新监视当前应用包路径，失败只记日志，由轮询兜底。
+// refreshEventSource 让信号源重新监视当前应用包路径，失败由轮询兜底，同一路径只记录一次告警。
 func (watcher *Watcher) refreshEventSource() {
 	err := watcher.eventSource.Watch(watcher.appPath)
-	if err != nil {
-		watcher.logger.Warn("切换事件监视路径失败，由轮询兜底", "path", watcher.appPath, "error", err)
+	if err == nil {
+		watcher.failedWatchPath = ""
+
+		return
 	}
+
+	if watcher.failedWatchPath == watcher.appPath {
+		watcher.logger.Debug("切换事件监视路径仍失败，继续轮询", "path", watcher.appPath, "error", err)
+
+		return
+	}
+
+	watcher.failedWatchPath = watcher.appPath
+	watcher.logger.Warn("切换事件监视路径失败，由轮询兜底", "path", watcher.appPath, "error", err)
 }
 
 // closeEventSource 关闭信号源，失败只记日志。

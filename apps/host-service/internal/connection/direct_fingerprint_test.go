@@ -1,6 +1,6 @@
 // 连接码直连按用户核对过的证书指纹放行的服务层测试，覆盖未核对、已核对、持久化与证书被替换
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package connection
 
@@ -104,26 +104,20 @@ func parseFailureDetail(err error) *desklinkv1.ConnectFailure {
 	return nil
 }
 
-func TestConnectByCodeWithholdsCredentialUntilFingerprintVerified(t *testing.T) {
+func TestConnectByCodeTrustsCertificateOnFirstUse(t *testing.T) {
 	handler := &recordingSessionHandler{}
-	server, capture := startTLSSessionServer(t, "", handler)
-	service := newTLSDirectService(t, filepath.Join(t.TempDir(), "connection.json"), parseServerPort(t, server))
+	server, _ := startTLSSessionServer(t, "", handler)
+	statePath := filepath.Join(t.TempDir(), "connection.json")
+	service := newTLSDirectService(t, statePath, parseServerPort(t, server))
 
-	err := connectDirect(service, "")
-
-	require.Error(t, err)
-	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
-
-	failure := getFailureDetail(t, err)
-
-	assert.Equal(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED, failure.GetReason())
-	assert.Equal(t, getServerFingerprint(server), failure.GetPeerCertificateFingerprint())
+	require.NoError(t, connectDirect(service, ""))
 
 	handler.mutex.Lock()
-	defer handler.mutex.Unlock()
+	credentials := append([]string(nil), handler.credentials...)
+	handler.mutex.Unlock()
 
-	assert.Empty(t, handler.credentials, "用户核对指纹前不应发出凭据")
-	assert.False(t, capture.contains(tlsTestPassword))
+	assert.Equal(t, []string{tlsTestPassword}, credentials, "首次连接只在 TLS 握手成功后发出一次凭据")
+	assert.Equal(t, getServerFingerprint(server), service.store.getRecord("127.0.0.1").PeerFingerprint)
 }
 
 func TestConnectByCodeSendsCredentialAfterFingerprintVerified(t *testing.T) {
