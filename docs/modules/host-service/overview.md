@@ -257,7 +257,7 @@ main
 ### 功能描述
 `hostStream`（`internal/daemon/hoststream.go`）负责被控端串流的全部接线，没有配置 `SunshineBinaryPath` 时所有方法都不做任何事，配对提交器与证书指纹来源为 nil。
 
-1. 启动：`Options.NewSunshine`（默认 `sunshine.NewManager`）按 `SunshineBinaryPath` 与 `SunshineConfigDir` 创建实例并 `Start`，得到 Sunshine 实际使用的端口组。创建或启动失败只记录错误日志，服务继续运行；此后配对返回 `Unavailable`，证书指纹为空，不会转发。
+1. 启动：`Options.NewSunshine`（默认 `sunshine.NewManager`）按 `SunshineBinaryPath` 与 `SunshineConfigDir` 创建实例并 `Start`，得到 Sunshine 实际使用的端口组。创建或启动失败只记录错误日志，服务继续运行；此后配对返回 `Unavailable`，证书指纹为空，不会转发。启动失败的实例保留为挂起状态，下一次转发判定（tailnet 状态事件、被控开关变化）时重新启动。
 2. 转发：Sunshine 启动后、每个 tailnet 状态事件后、被控开关变化后各重新判定一次（`reconcileForwarding`）。被控开关关闭时 tailnet 转发与局域网转发都关闭，不在任何网卡上监听 Sunshine 标准端口；开关开启时，状态为 Running 且有 IPv4 地址就调用 `ports.StartHostForwarding`，参数为节点 Transport、该 IPv4 地址与 Sunshine 实际端口组，启动失败只记录错误日志，下一次判定再重试。局域网转发（`ports.StartLANForwarding`）在 tailnet 要求登录时一律开启，已登录时由 `IsLANForwardingEnabled`（允许局域网连接码连接）决定，启动中的过渡状态不改变现有转发。
 3. 配对：`pairing.NewSubmitter` 的客户端来源每次从当前 Sunshine 实例取客户端（Sunshine 重启后端口会变），注入 `remoteapi.Dependencies.Pairing`。
 4. 证书指纹：读取 Sunshine 配置目录里的证书，取第一张 CERTIFICATE 的 DER 计算 SHA-256，小写十六进制且没有分隔符，注入 `remoteapi.Dependencies.Certificate`，`RequestSession` 返回给控制端核对。读取失败只记录告警，响应里指纹为空。
@@ -300,7 +300,7 @@ core 按已登记的 Aqua 主控台用户启动 Sunshine。core 保持 system La
 
 已鉴权的本地权限请求可以启动三分钟的临时检查。关闭引导、显式取消、超过检查期限、用户会话离开或 core 退出时停止该临时实例。检查期间 Sunshine 只监听 127.0.0.1，禁止建立被控会话和局域网或 tailnet 串流转发，保持被控设置不变。普通读状态不启动 Sunshine 或 core。显示器或编码能力更新不改变检查期限。用户确认启用被控后，只有同一实例就绪且待撤销的临时配对逐一核实取消后，才启用远端接入和转发。撤销失败保留记录，接入关闭直到复核成功；设置从开启变为关闭时结束会话、停转发并停实例。普通打开恢复由 core 的统一激活入口负责，权限接口不触发或替代明确退出后的认证恢复。
 
-Sunshine 管理 HTTPS 可达只说明可以检查权限。转发和接受新会话还要求当前活跃采集进程的必要可验证项已通过、服务端口健康且处于已确认的运行代次。当前代次在屏幕权限状态变化后报告需要重启，等待 Sunshine 自行切换 PID，或根据已认证的显式请求停止并重启自有实例。复核新活动 PID 和真实 GET 结果后才开放连接。权限撤销或查询失效时撤回接入就绪状态，不继续使用已失效的通过结果。
+Sunshine 管理 HTTPS 可达只说明可以检查权限。转发和接受新会话还要求当前活跃采集进程的必要可验证项已通过、服务端口健康且处于已确认的运行代次。当前代次在屏幕权限状态变化后报告需要重启，等待 Sunshine 自行切换 PID，或根据已认证的显式请求停止并重启自有实例。复核新活动 PID 和真实 GET 结果后才开放连接。权限撤销等明确结果立即撤回接入就绪状态，不继续使用已失效的通过结果。已就绪后权限查询失败（超时或读不到权限数据）连续不超过 15 秒时保持当前会话与转发，期间不接受新会话；超过 15 秒才撤回并结束会话（2026-12-10 起，原先一次查询失败即结束会话）。
 
 启动目标同时绑定已登记 UID、固定签名程序绝对路径、固定隔离配置绝对路径与启动身份。维护 Sunshine 在权限满足时会 fork 并由原进程保留为 supervisor，子进程可能进入不同进程组。跟踪 launchd job、父子进程关系与进程身份，补查重挂后仍匹配 UID、程序路径及配置参数的自有进程。先停止接入与转发，再停止 GUI job 及核实的自有实例，逐一核验 PID/启动时间已消失，未完成则返回错误并保留待停止实例。不得用全局 Sunshine 进程名选择停止目标。升级与清理也使用相同归属规则，更新本机别处安装的程序不在此流程内。依据为审定 Sunshine `89be477e` 的 `src/platform/macos/misc.mm:554`--`:609`。
 

@@ -53,7 +53,7 @@
 
 | 调用 | 超时 | 理由 |
 | --- | --- | --- |
-| 申请会话 `RequestSession`、切换显示器 `SwitchDisplay` | 80 秒 | 两者都可能让被控端重启 Sunshine（`display_id` 为空时同样切回主屏）：停止 10 秒、启动 30 秒、启动失败后回滚原显示器再启动 30 秒，再留 10 秒余量；10 秒会在被控端完成切换前先超时，两端显示器状态不一致 |
+| 申请会话 `RequestSession`、切换显示器 `SwitchDisplay` | 80 秒 | 两者都可能让被控端重启 Sunshine（`display_id` 为空时同样切回主屏）：停止 10 秒加一次正常启动（实测编码器探测约 35 秒），再留余量；启动上限为 90 秒，启动失败后回滚再启动的最坏耗时超过 80 秒，此时控制端先报超时，被控端的重启与请求 ctx 解耦继续完成；10 秒会在被控端完成切换前先超时，两端显示器状态不一致 |
 | 拨号探测、心跳、结束会话、读取设备信息 | 10 秒 | 不触发 Sunshine 重启 |
 | 连接码直连申请会话 | 120 秒 | 本机确认窗口 40 秒（`codeConfirmTimeout`，覆盖被控端 30 秒本机确认）加 80 秒显示器切换上限；被控端确认通过后才切换显示器，两段串行发生，等待上限不得小于两者之和 |
 
@@ -72,7 +72,7 @@
 | 字段 | 取值 |
 | --- | --- |
 | session_id | 被控端返回的会话 ID |
-| moonlight_address | `127.0.0.1:<PortSet.Base>` |
+| moonlight_address | `[::1]:<PortSet.Base>`，`PortSet` 等于对端 Sunshine 实际端口组（2026-12-10 起，见 docs/decisions.md 第 58 条） |
 | loopback_base_port | `PortSet.Base` |
 | is_loopback_reused | `LoopbackForward.IsReused` |
 | is_paired | 设备记录中的 `is_paired` |
@@ -97,8 +97,8 @@
 1. 查找对端：`FindPeer` 失败、`IsOnline` 为 false、没有 IPv4 地址，或探测拨号 `tcp <peer>:RemoteAPIPort` 失败，一律返回 `Unavailable` 加 `PEER_OFFLINE`。
 2. 读取本机 `NodeStatus`：`DeviceID` 作 `client_id`，`Hostname` 作 `client_name`；读取失败返回 `Unavailable`，`DeviceID` 为空（未登录）返回 `FailedPrecondition`，都不带 `ConnectFailure`。
 3. 同设备已有连接时先清理（等同 EndConnection），再调用远端 `RequestSession(auth_method=SAME_ACCOUNT)`。
-4. 以记录中的 `loopback_base` 作 `previousBase` 调用 `Loopback.Open`；失败时尽力对远端 `EndSession` 并返回 `Internal`。
-5. 仅 `is_paired` 为 false 时生成 PIN；保存新的 `loopback_base`，端口变化只更新端口，不清除 `is_paired`。
+4. 以会话响应的 `sunshine_actual_base_port` 调用 `Loopback.Open`；该值为 0 时对远端 `EndSession` 并返回 `FailedPrecondition`（对方串流服务没有运行）；`::1` 上端口被占用返回 `FailedPrecondition`；其他失败尽力对远端 `EndSession` 并返回 `Internal`。
+5. 仅 `is_paired` 为 false 时生成 PIN；对端实际端口变化不清除 `is_paired`。原来保存 `loopback_base` 的步骤作废（2026-12-10 起，见 docs/decisions.md 第 58 条）。
 6. 登记连接并启动心跳协程，返回结果。
 
 ### 异常与错误码
@@ -154,7 +154,7 @@
 
 ## ForgetPairing
 ### 功能描述
-把设备记录中的 `is_paired` 置为 false，不影响 `loopback_base`。device_id 为空返回 `InvalidArgument`，设备没有记录时也成功。
+把设备记录中的 `is_paired` 置为 false。device_id 为空返回 `InvalidArgument`，设备没有记录时也成功。
 
 ## GetPeerHostInfo
 ### 功能描述
@@ -228,7 +228,6 @@ JSON 文件，路径由 `Options.StatePath` 指定：
 {
   "devices": {
     "<device_id>": {
-      "loopback_base": 49989,
       "is_paired": true
     }
   }
@@ -237,8 +236,9 @@ JSON 文件，路径由 `Options.StatePath` 指定：
 
 | 字段 | 说明 |
 | --- | --- |
-| loopback_base | 上次使用的回环基准端口，0 表示没有记录 |
 | is_paired | 本机与该设备是否已经配对 |
+
+旧版本写入的 `loopback_base` 字段读取时忽略，下次写入时去掉（2026-12-10 起，见 docs/decisions.md 第 58 条）。
 
 - 写入：同目录创建临时文件，写入、`chmod 0600`、`fsync` 后 `rename` 覆盖；失败时删除临时文件，原文件不变。目录权限 0700。
 - 读取：首次访问时加载并缓存在内存；文件不存在按空处理；内容损坏时记录日志并按空处理，不阻塞连接，下次写入会用有效内容覆盖。
@@ -257,9 +257,9 @@ Connector      ConnectionService       被控端 SessionService       LoopbackMa
     |                  | RequestSession          |                        |
     |                  |------------------------>|                        |
     |                  |<------------------------| session_id、token      |
-    |                  | Open(deviceID, remote, previousBase)             |
+    |                  | Open(deviceID, remote, remoteActualBase)         |
     |                  |------------------------------------------------->|
-    |                  | 未配对时生成 PIN，保存 loopback_base             |
+    |                  | 未配对时生成 PIN                                 |
     |                  | 启动心跳协程                                     |
     |<-----------------| moonlight_address、pairing_pin、is_paired        |
     |                  |                         |                        |

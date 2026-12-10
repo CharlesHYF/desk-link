@@ -95,7 +95,7 @@ apps/desktop/internal/quality/selection.go    编码格式与 HDR、生效选择
 ## 画质服务接入
 控制端画质的读取、保存、被控端变化推送与中继降档由 `internal/streaming` 调用 `Compute` 实现，Wails 方法、事件与存储格式见 `streaming.md`。
 
-连接码直连（`ConnectByCode`）与 `Connect` 一样接收 `WithQuality`：`deskservice` 对两条路径都用 `BuildConnectQuality` 的结果，把 `display_id` 与档位写入请求、画质参数追加到 Moonlight 命令。对端是局域网 IP 无法按 tailnet 读取显示器与解码能力时，`BuildConnectQuality` 失败，只记录一条降级日志并按默认画质连接。
+连接码直连（`ConnectByCode`）与 `Connect` 一样接收 `WithQuality`：`deskservice` 对两条路径都用 `BuildConnectQuality` 的结果，把 `display_id` 与档位写入请求、画质参数追加到 Moonlight 命令。设备 ID 是 IP 地址（连接码直连）时，会话建立前本机服务按 tailnet 设备查不到对端显示器与解码能力，`BuildConnectQuality` 不查询对端，直接返回 `deskservice.ErrConnectQualityUnavailable`，`deskservice` 记录一条 INFO"局域网直连按默认画质连接"并按默认画质连接；其他构建失败仍记录 WARN（2026-12-10 起，原先 IP 直连也查询对端并记 WARN）。
 
 ## 前端接入
 界面不再自行计算可选项：`DeskQualityPicker`、设备卡片"更多"菜单、串流页会话面板与设置页画质区只渲染 `QualityOptionsResponse`，数据源、状态与界面规则见 [overview.md](overview.md) 的"画质数据源"一节，前端的 TS 版码率与交集计算已删除，`utils/streamQuality.ts` 只保留展示格式化。

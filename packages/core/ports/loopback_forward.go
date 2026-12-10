@@ -1,6 +1,6 @@
-// 控制端为每台远端设备管理 127.0.0.1 上的弹性回环转发
+// 控制端为每台远端设备管理 IPv6 回环地址上的转发，端口与远端 Sunshine 实际端口一致
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-10
 
 package ports
 
@@ -13,26 +13,31 @@ import (
 	"sync"
 )
 
+// LoopbackForwardHost 是控制端回环转发的监听地址；本机 Sunshine 只监听 IPv4 回环，同号端口不冲突。
+const LoopbackForwardHost = "::1"
+
 // ErrInvalidForwardConfig 表示转发配置缺少必填项。
 var ErrInvalidForwardConfig = errors.New("转发配置无效")
+
+// ErrLoopbackPortsInUse 表示远端实际端口组在本机回环地址上已被占用，常见于另一台实际端口相同的设备正在连接。
+var ErrLoopbackPortsInUse = errors.New("回环端口已被占用")
 
 // LoopbackConfig 是回环转发管理器的配置。
 type LoopbackConfig struct {
 	// Tailnet 是 tsnet 节点的 Transport，用于连接远端设备。
 	Tailnet Transport
-	// StandardSet 是远端看到的端口组，零值时取 Sunshine 标准端口组。
+	// StandardSet 是远端对外监听的端口组，零值时取 Sunshine 标准端口组。
 	StandardSet PortSet
-	// IsFree 判断回环端口组是否空闲，零值时用本机探测。
-	IsFree  func(PortSet) bool
-	Options ForwardOptions
+	Options     ForwardOptions
 }
 
 // LoopbackForward 是某台远端设备当前的回环转发。
 type LoopbackForward struct {
 	DeviceID      string
 	RemoteAddress netip.Addr
-	PortSet       PortSet
-	// IsReused 为 true 表示沿用了上次的回环基准端口。
+	// PortSet 是本机监听的端口组，等于远端 Sunshine 实际使用的端口组。
+	PortSet PortSet
+	// IsReused 为 true 表示沿用了该设备已有的转发。
 	IsReused  bool
 	forwarder *Forwarder
 }
@@ -60,34 +65,30 @@ func NewLoopbackManager(config LoopbackConfig) (*LoopbackManager, error) {
 		config.StandardSet = derived
 	}
 
-	if config.IsFree == nil {
-		config.IsFree = IsForwardPortSetFree
-	}
-
 	return &LoopbackManager{
 		config:   config,
 		forwards: make(map[string]*LoopbackForward),
 	}, nil
 }
 
-// BuildLoopbackRoutes 组装控制端路由：回环端口按偏移转发到远端 tailnet 地址的标准端口。
-func BuildLoopbackRoutes(loopbackSet PortSet, remoteAddress netip.Addr, standardSet PortSet) []Route {
-	routes := make([]Route, 0, len(loopbackSet.TCP)+len(loopbackSet.UDP))
-	loopbackTCP := ForwardedTCPPorts(loopbackSet)
+// BuildLoopbackRoutes 组装控制端路由：IPv6 回环地址上的远端实际端口按偏移转发到远端地址的标准端口。
+func BuildLoopbackRoutes(remoteActualSet PortSet, remoteAddress netip.Addr, standardSet PortSet) []Route {
+	routes := make([]Route, 0, len(remoteActualSet.TCP)+len(remoteActualSet.UDP))
+	listenTCP := ForwardedTCPPorts(remoteActualSet)
 	standardTCP := ForwardedTCPPorts(standardSet)
 
-	for index, loopbackPort := range loopbackTCP {
+	for index, listenPort := range listenTCP {
 		routes = append(routes, Route{
 			Network:       NetworkTCP,
-			ListenAddress: net.JoinHostPort(LoopbackHost, strconv.Itoa(loopbackPort)),
+			ListenAddress: net.JoinHostPort(LoopbackForwardHost, strconv.Itoa(listenPort)),
 			TargetAddress: net.JoinHostPort(remoteAddress.String(), strconv.Itoa(standardTCP[index])),
 		})
 	}
 
-	for index, loopbackPort := range loopbackSet.UDP {
+	for index, listenPort := range remoteActualSet.UDP {
 		routes = append(routes, Route{
 			Network:       NetworkUDP,
-			ListenAddress: net.JoinHostPort(LoopbackHost, strconv.Itoa(loopbackPort)),
+			ListenAddress: net.JoinHostPort(LoopbackForwardHost, strconv.Itoa(listenPort)),
 			TargetAddress: net.JoinHostPort(remoteAddress.String(), strconv.Itoa(standardSet.UDP[index])),
 		})
 	}
@@ -95,11 +96,22 @@ func BuildLoopbackRoutes(loopbackSet PortSet, remoteAddress netip.Addr, standard
 	return routes
 }
 
-// Open 为远端设备开启回环转发，优先沿用 previousBase；设备已有转发时先关闭再重开，并优先沿用它当前的端口。
-// previousBase 为 0 表示没有上次记录；找不到空闲端口组时返回 ErrNoFreePortSet。
-func (manager *LoopbackManager) Open(deviceID string, remoteAddress netip.Addr, previousBase int) (LoopbackForward, error) {
+// MoonlightAddress 返回 Moonlight 连接回环转发使用的地址，IPv6 地址带方括号。
+func (forward LoopbackForward) MoonlightAddress() string {
+	return net.JoinHostPort(LoopbackForwardHost, strconv.Itoa(forward.PortSet.Base))
+}
+
+// Open 按远端 Sunshine 实际基准端口为远端设备开启回环转发；设备已有相同地址与端口的转发时直接沿用，否则先关闭再重开。
+// 端口在本机回环地址上被占用时返回 ErrLoopbackPortsInUse。
+func (manager *LoopbackManager) Open(deviceID string, remoteAddress netip.Addr, remoteActualBase int) (LoopbackForward, error) {
 	if deviceID == "" || !remoteAddress.IsValid() {
 		return LoopbackForward{}, fmt.Errorf("开启回环转发失败: %w", ErrInvalidForwardConfig)
+	}
+
+	remoteActualSet, err := DerivePortSet(remoteActualBase)
+
+	if err != nil {
+		return LoopbackForward{}, fmt.Errorf("开启回环转发失败: %w", err)
 	}
 
 	manager.mutex.Lock()
@@ -108,21 +120,30 @@ func (manager *LoopbackManager) Open(deviceID string, remoteAddress netip.Addr, 
 	existing := manager.forwards[deviceID]
 
 	if existing != nil {
-		if existing.RemoteAddress == remoteAddress {
-			return *existing, nil
+		if existing.RemoteAddress == remoteAddress && existing.PortSet == remoteActualSet {
+			reused := *existing
+			reused.IsReused = true
+
+			return reused, nil
 		}
 
-		previousBase = existing.PortSet.Base
 		_ = existing.forwarder.Close()
 		delete(manager.forwards, deviceID)
 	}
 
-	forward, err := manager.startForward(deviceID, remoteAddress, previousBase)
+	routes := BuildLoopbackRoutes(remoteActualSet, remoteAddress, manager.config.StandardSet)
+	forwarder, err := StartForwarder(LocalTransport{}, manager.config.Tailnet, routes, manager.config.Options)
 
 	if err != nil {
-		return LoopbackForward{}, err
+		return LoopbackForward{}, fmt.Errorf("开启回环转发失败 %d: %w: %w", remoteActualBase, ErrLoopbackPortsInUse, err)
 	}
 
+	forward := &LoopbackForward{
+		DeviceID:      deviceID,
+		RemoteAddress: remoteAddress,
+		PortSet:       remoteActualSet,
+		forwarder:     forwarder,
+	}
 	manager.forwards[deviceID] = forward
 
 	return *forward, nil
@@ -166,40 +187,4 @@ func (manager *LoopbackManager) List() []LoopbackForward {
 	}
 
 	return forwards
-}
-
-// startForward 选出空闲端口组并启动转发；探测后绑定失败时排除该组重新选择。
-func (manager *LoopbackManager) startForward(deviceID string, remoteAddress netip.Addr, previousBase int) (*LoopbackForward, error) {
-	failedBases := make(map[int]bool)
-
-	isFree := func(portSet PortSet) bool {
-		return !failedBases[portSet.Base] && manager.config.IsFree(portSet)
-	}
-
-	for range CandidateCount + 1 {
-		loopbackSet, err := SelectPortSetFrom(previousBase, LoopbackCandidateBases(), isFree)
-
-		if err != nil {
-			return nil, err
-		}
-
-		routes := BuildLoopbackRoutes(loopbackSet, remoteAddress, manager.config.StandardSet)
-		forwarder, err := StartForwarder(LocalTransport{}, manager.config.Tailnet, routes, manager.config.Options)
-
-		if err != nil {
-			failedBases[loopbackSet.Base] = true
-
-			continue
-		}
-
-		return &LoopbackForward{
-			DeviceID:      deviceID,
-			RemoteAddress: remoteAddress,
-			PortSet:       loopbackSet,
-			IsReused:      previousBase != 0 && loopbackSet.Base == previousBase,
-			forwarder:     forwarder,
-		}, nil
-	}
-
-	return nil, ErrNoFreePortSet
 }

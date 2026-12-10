@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -17,6 +17,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -553,6 +554,25 @@ func TestSunshineStartFailureKeepsServiceRunningAndPairingUnavailable(t *testing
 	time.Sleep(50 * time.Millisecond)
 
 	assert.Empty(t, fixture.getForwardConfigs(), "Sunshine 启动失败时不应转发")
+}
+
+func TestSunshineStartFailureRetriesOnNextReconcile(t *testing.T) {
+	fixture := newStreamFixture(t)
+	fixture.instance.startErr = errors.New("等待 Sunshine 启动超时")
+	stop := fixture.runFixture(t)
+	defer stop()
+
+	waitUntil(t, "首次启动失败", func() bool { return strings.Contains(fixture.output.String(), "启动 Sunshine 失败") })
+	fixture.instance.startErr = nil
+	fixture.node.setStatus(tailnet.NodeStatus{
+		State:        tailnet.LoginStateRunning,
+		TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.5")},
+	})
+	fixture.node.events <- tailnet.StateEvent{State: tailnet.LoginStateRunning}
+
+	assert.Eventually(t, func() bool {
+		return len(fixture.getForwardConfigs()) > 0
+	}, 2*time.Second, 20*time.Millisecond, "Sunshine 首次启动失败后，下一次复核应重新启动并开始转发")
 }
 
 func TestSunshineCreateFailureKeepsServiceRunning(t *testing.T) {

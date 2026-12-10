@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-09
+修改日期：2026-12-10
 -->
 <template>
 	<div
@@ -253,7 +253,7 @@ const activeNav = computed(() => String(route.name ?? ""));
 const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用连接码"));
 
 onMounted(() => {
-	if (windowKind.value === "banner") {
+	if (windowKind.value === "banner" || windowKind.value === "installer") {
 		return;
 	}
 
@@ -268,7 +268,7 @@ const isBannerVisible = computed(() => prototypeState.isBeingControlled && windo
 
 const isDisconnecting = ref(false);
 
-const stopUpdateWatch = windowKind.value === "banner" ? () => undefined : startUpdateWatch();
+const stopUpdateWatch = windowKind.value === "banner" || windowKind.value === "installer" ? () => undefined : startUpdateWatch();
 
 watch(windowKind, (kind) => {
 	if (kind === "installer") {

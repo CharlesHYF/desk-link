@@ -44,6 +44,7 @@
 | 必需文件 | `desklink.exe`、`desk-link.exe`、`desklink.ico`、`sunshine/tools/sunshinesvc.exe`、`sunshine/sunshine.exe`、`moonlight/Moonlight.exe`、`licenses/LICENSE` |
 | 路径 | 斜杠分隔的相对路径；不含 `..`、`.`、空段、反斜杠、盘符与前导斜杠；不区分大小写后不得重复 |
 | 许可文件 | 组件的 `licenseFile` 非空时必须在 `files` 里；`desklink` 与 `desk-link` 共用 `licenses/LICENSE` |
+| exe 图标 | `desklink.ico` 只用于快捷方式与卸载项；`desklink.exe` 与 `desklink-setup.exe` 自身的图标来自编译时链接的 `rsrc_windows_<架构>.syso`，生成方法见 `tools/brand/README.md`（2026-12-10 起） |
 
 ## 打开组件包
 ### 功能描述

@@ -1,6 +1,6 @@
 // 协调 macOS Sunshine 权限检查、采集进程核验与被控接入
 // 创建日期：2026-12-09
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -22,6 +22,8 @@ const (
 	sunshinePermissionQueryTimeout  = 2 * time.Second
 	sunshinePermissionActionTimeout = 6 * time.Second
 	sunshineGenerationSettleTime    = 3 * time.Second
+	// sunshinePermissionQueryFailureGrace 是已可被控时容忍 Sunshine 权限查询连续失败的时长，超过后才关闭被控准入
+	sunshinePermissionQueryFailureGrace = 15 * time.Second
 )
 
 type sunshineCaptureSession interface {
@@ -46,6 +48,7 @@ type sunshinePermissionState struct {
 	readyAfter           time.Time
 	hadMissingScreen     bool
 	wasHostReady         bool
+	queryFailedSince     time.Time
 }
 
 func (stream *hostStream) GetSunshinePermissionStatus(ctx context.Context) *desklinkv1.GetSunshinePermissionStatusResponse {
@@ -348,11 +351,22 @@ func (stream *hostStream) reconcileMacSunshine(ctx context.Context) {
 
 	stream.resumeSunshine(ctx)
 	permission := stream.querySunshinePermissions(ctx)
+	if isAllowed && state.wasHostReady && isPermissionQueryFailed(permission) && stream.isWithinQueryFailureGrace() {
+		return
+	}
+
 	if !isAllowed || !permission.GetIsHostReady() {
+		if isAllowed && state.wasHostReady {
+			stream.logger.Warn("Sunshine 被控条件不满足，关闭被控准入并结束当前会话", "checkStatus", permission.GetCheckStatus().String())
+		}
+
+		state.queryFailedSince = time.Time{}
 		stream.closeSunshineAdmission()
 
 		return
 	}
+
+	state.queryFailedSince = time.Time{}
 
 	if !state.wasHostReady && !stream.prepareSunshineAdmission(ctx) {
 		return
@@ -361,6 +375,31 @@ func (stream *hostStream) reconcileMacSunshine(ctx context.Context) {
 	state.wasHostReady = true
 	stream.reconcileLANAPILocked(state.context)
 	stream.startSunshineForwarding(state.context)
+}
+
+// isPermissionQueryFailed 判断本次权限检查是否因读取失败而没有拿到权限数据，权限被拒绝等明确结果不算。
+func isPermissionQueryFailed(permission *desklinkv1.GetSunshinePermissionStatusResponse) bool {
+	switch permission.GetCheckStatus() {
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_UNAVAILABLE:
+		return true
+	case desklinkv1.SunshinePermissionCheckStatus_SUNSHINE_PERMISSION_CHECK_STATUS_CHECKING:
+		return permission.GetScreenRecording() == nil && permission.GetInput() == nil
+	default:
+		return false
+	}
+}
+
+// isWithinQueryFailureGrace 记录连续查询失败的起点，返回是否仍在容忍时长内，首次失败记录一条告警。
+func (stream *hostStream) isWithinQueryFailureGrace() bool {
+	state := stream.permissionState
+	now := time.Now()
+
+	if state.queryFailedSince.IsZero() {
+		state.queryFailedSince = now
+		stream.logger.Warn("读取 Sunshine 权限状态失败，暂时保持当前被控状态", "grace", sunshinePermissionQueryFailureGrace)
+	}
+
+	return now.Sub(state.queryFailedSince) < sunshinePermissionQueryFailureGrace
 }
 
 func (stream *hostStream) prepareSunshineAdmission(ctx context.Context) bool {

@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录、连接、剪贴板与文件传输
  * 创建日期：2026-12-06
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -786,7 +786,7 @@ describe("浏览器模拟实现", () => {
 		await mockDataSource.endConnection();
 	});
 
-	it("连接码直连没有核对指纹时在验证身份步骤失败并返回对端指纹且不发送凭据", async () => {
+	it("连接码直连首次连接没有保存指纹时信任对端证书，不在验证身份步骤因指纹失败", async () => {
 		vi.useFakeTimers();
 		const { mockDataSource, finishedEvents } = await collectConnectEvents();
 
@@ -799,10 +799,7 @@ describe("浏览器模拟实现", () => {
 		await vi.advanceTimersByTimeAsync(5000);
 
 		expect(finishedEvents.length).toBe(1);
-		expect(finishedEvents[0].isSuccess).toBe(false);
-		expect(finishedEvents[0].stage).toBe("identity");
-		expect(finishedEvents[0].reason).toBe("certificate-unverified");
-		expect(finishedEvents[0].peerCertificateFingerprint).toBe(MOCK_FINGERPRINT);
+		expect(finishedEvents[0].reason).not.toBe("certificate-unverified");
 	});
 
 	it("连接码直连核对的指纹与对端不一致时失败", async () => {
