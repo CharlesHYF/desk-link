@@ -1,7 +1,7 @@
 /**
  * 串流页的单元测试：真实设备显示器列表为空时回退默认显示器，设备不存在时跳转设备列表，断开、会话结束与被控端自动切换显示器的提示和跳转，串流统计的显示与无数据时的空状态，剪贴板图标闪烁与超限提示，文件传输结束提示
  * 创建日期：2026-12-07
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-10
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -187,6 +187,18 @@ afterEach(() => {
 });
 
 describe("串流页兼容真实设备", () => {
+	it("不显示模拟的远端桌面画面，说明画面在 Moonlight 窗口中显示", async () => {
+		deskData.devices = [
+			buildRealDevice(),
+		];
+
+		const { page } = await mountStream("/stream/peer-1");
+
+		expect(page.find(".remote").exists()).toBe(false);
+		expect(page.find("[data-testid=\"stream-moonlight-status\"]").text()).toContain("画面在 Moonlight 窗口中显示");
+		expect(page.find("[data-testid=\"stream-moonlight-status\"]").text()).toContain("Peer");
+	});
+
 	it("显示器列表为空的设备挂载不抛错，显示器编号回退到默认显示器", async () => {
 		deskData.devices = [
 			buildRealDevice(),

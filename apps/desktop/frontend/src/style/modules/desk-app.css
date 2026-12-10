@@ -16,9 +16,6 @@
 	--desk-settings-card-pad: var(--desk-space-5);
 	--desk-settings-row-pad: var(--desk-space-3);
 	--desk-stage-bg: color-mix(in oklch, var(--ch-text) 8%, var(--ch-bg));
-	--desk-remote-a: color-mix(in oklch, var(--ch-primary) 70%, var(--ch-chart-5));
-	--desk-remote-b: color-mix(in oklch, var(--ch-chart-2) 60%, var(--ch-primary));
-	--desk-remote-c: color-mix(in oklch, var(--ch-text) 85%, var(--ch-primary));
 	--desk-glass: color-mix(in oklch, var(--ch-text) 78%, transparent);
 	--desk-on-glass: var(--ch-surface);
 }
