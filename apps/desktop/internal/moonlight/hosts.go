@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -50,7 +51,7 @@ var hostAddressFields = [][2]string{
 
 // HostState 是核对后 Moonlight 对目标地址上主机的配对情况。
 type HostState struct {
-	// IsPaired 表示 Moonlight 保存了当前被控端标识的配对证书。
+	// IsPaired 表示 Moonlight 保存了当前被控端标识的配对证书，且被控端没有明确拒绝该配对。
 	IsPaired bool
 	// RemovedCount 是删除的旧主机条目数，这些条目地址相同但标识不同。
 	RemovedCount int
@@ -97,6 +98,20 @@ func (launcher *Launcher) ReconcileHost(ctx context.Context, address string) (Ho
 		if fileState.IsPaired {
 			state.IsPaired = true
 		}
+	}
+
+	if !state.IsPaired {
+		return state, nil
+	}
+
+	// Moonlight 保存了证书不代表被控端仍承认，被控端撤销或禁用后 Moonlight 会报"未配对"而 DeskLink 仍认为已配对。
+	err = launcher.verifyServerPairing(ctx, address, serverUUID)
+
+	if errors.Is(err, errPairingRejected) {
+		slog.Info("被控端不再承认 Moonlight 保存的配对，按未配对处理", "address", address, "error", err)
+		state.IsPaired = false
+	} else if err != nil {
+		slog.Warn("核验被控端配对状态失败，按 Moonlight 配置判断", "address", address, "error", err)
 	}
 
 	return state, nil
@@ -375,4 +390,119 @@ func writeFileAtomically(path string, content []byte) error {
 	}
 
 	return nil
+}
+
+// hostsFile 是读取后的 Moonlight 配置文件，lines 不含行尾，sectionStart 为 -1 表示没有 [hosts] 小节。
+type hostsFile struct {
+	lines        []string
+	lineEnding   string
+	sectionStart int
+	sectionEnd   int
+	entries      []*hostEntry
+	otherLines   []string
+}
+
+// readHostsFile 读取并解析 Moonlight 配置文件，文件不存在时返回 nil。
+func readHostsFile(settingsPath string) (*hostsFile, error) {
+	content, err := os.ReadFile(settingsPath)
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("读取 Moonlight 配置失败: %w", err)
+	}
+
+	file := &hostsFile{lineEnding: "\n"}
+
+	if strings.Contains(string(content), "\r\n") {
+		file.lineEnding = "\r\n"
+	}
+
+	file.lines = strings.Split(strings.ReplaceAll(string(content), "\r\n", "\n"), "\n")
+	file.sectionStart, file.sectionEnd = findHostsSection(file.lines)
+
+	if file.sectionStart >= 0 {
+		file.entries, file.otherLines = parseHostEntries(file.lines[file.sectionStart+1 : file.sectionEnd])
+	}
+
+	return file, nil
+}
+
+// isPaired 判断主机条目是否保存了被控端证书，Moonlight 只在配对成功后写入 srvcert。
+func (entry *hostEntry) isPaired() bool {
+	certificate := entry.values["srvcert"]
+
+	return certificate != "" && certificate != "@ByteArray()"
+}
+
+// isServerPairedInSettings 判断各配置文件中指定标识的被控端是否已保存配对证书。
+func (launcher *Launcher) isServerPairedInSettings(serverUUID string) (bool, error) {
+	for _, relativePath := range settingsRelativePaths {
+		file, err := readHostsFile(filepath.Join(launcher.options.ConfigDir, relativePath))
+
+		if err != nil {
+			return false, err
+		}
+
+		if file == nil {
+			continue
+		}
+
+		for _, entry := range file.entries {
+			if strings.EqualFold(entry.values["uuid"], serverUUID) && entry.isPaired() {
+				return true, nil
+			}
+		}
+	}
+
+	return false, nil
+}
+
+// forgetServerInSettings 删除各配置文件中指定标识的被控端条目，返回删除的条目数。
+// 被控端记录为未配对时 Moonlight 仍保留旧证书，会以"已经配对"拒绝配对且不提交 PIN，必须先删除。
+func (launcher *Launcher) forgetServerInSettings(serverUUID string) (int, error) {
+	removedCount := 0
+
+	for _, relativePath := range settingsRelativePaths {
+		settingsPath := filepath.Join(launcher.options.ConfigDir, relativePath)
+		file, err := readHostsFile(settingsPath)
+
+		if err != nil {
+			return removedCount, err
+		}
+
+		if file == nil || file.sectionStart < 0 {
+			continue
+		}
+
+		keptEntries := make([]*hostEntry, 0, len(file.entries))
+
+		for _, entry := range file.entries {
+			if strings.EqualFold(entry.values["uuid"], serverUUID) {
+				removedCount++
+
+				continue
+			}
+
+			keptEntries = append(keptEntries, entry)
+		}
+
+		if len(keptEntries) == len(file.entries) {
+			continue
+		}
+
+		sectionLines := buildHostsSection(keptEntries, file.otherLines)
+		updatedLines := make([]string, 0, len(file.lines)+len(sectionLines))
+		updatedLines = append(updatedLines, file.lines[:file.sectionStart+1]...)
+		updatedLines = append(updatedLines, sectionLines...)
+		updatedLines = append(updatedLines, file.lines[file.sectionEnd:]...)
+
+		if err := writeFileAtomically(settingsPath, []byte(strings.Join(updatedLines, file.lineEnding))); err != nil {
+			return removedCount, err
+		}
+	}
+
+	return removedCount, nil
 }

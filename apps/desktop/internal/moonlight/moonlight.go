@@ -1,6 +1,6 @@
 // 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 // Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
 package moonlight
@@ -10,11 +10,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -45,6 +47,9 @@ const windowsBundledBinaryName = "Moonlight.exe"
 
 // macOSBundledRelativePath 是 Moonlight.app 相对 DeskLink.app 的 Contents 目录的内置位置。
 const macOSBundledRelativePath = "Resources/Moonlight.app/Contents/MacOS/Moonlight"
+
+// pairPollInterval 是配对期间检查 Moonlight 配置的间隔。
+const pairPollInterval = 200 * time.Millisecond
 
 // maxOutputBytes 是保留的 Moonlight 输出长度，用于拼进错误信息。
 const maxOutputBytes = 512
@@ -207,39 +212,130 @@ func (launcher *Launcher) EnsureConfigDir() error {
 	return nil
 }
 
-// Pair 执行 <bin> pair <address> --pin <pin>，命令以非零状态退出时返回 ErrPairFailed，无法启动时同时包装 ErrStreamLaunchFailed。
-// PIN 只作为命令行参数传递，不写入日志，也不出现在返回的错误信息里。
+// Pair 执行 <bin> pair <address> --pin <pin>，在 Moonlight 保存被控端证书后立即结束配对窗口，不等待用户关闭成功提示。
+// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否保存了被控端证书为准；PIN 不写入日志与错误信息。
 func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) error {
 	if err := launcher.EnsureConfigDir(); err != nil {
 		return err
 	}
 
-	command := exec.CommandContext(ctx, launcher.options.BinaryPath, "pair", address, "--pin", pin)
+	serverUUID := launcher.prepareServerForPairing(ctx, address)
+	command := exec.Command(launcher.options.BinaryPath, "pair", address, "--pin", pin)
 	command.Dir = launcher.options.ConfigDir
 
-	var output limitedBuffer
+	var output lockedBuffer
 	command.Stdout = &output
 	command.Stderr = &output
 
-	err := command.Run()
-
-	if err == nil {
-		return nil
-	}
-
-	if ctx.Err() != nil {
-		return fmt.Errorf("配对被取消: %w", ctx.Err())
-	}
-
-	var exitError *exec.ExitError
-
-	if !errors.As(err, &exitError) {
+	if err := command.Start(); err != nil {
 		return fmt.Errorf("启动 Moonlight 配对失败: %w: %w", ErrStreamLaunchFailed, err)
 	}
 
-	detail := strings.ReplaceAll(output.String(), pin, "****")
+	process := &StreamProcess{
+		command:   command,
+		done:      make(chan struct{}),
+		stopGrace: launcher.stopGrace,
+	}
 
-	return fmt.Errorf("%w: 退出码 %d: %s", ErrPairFailed, exitError.ExitCode(), detail)
+	go process.waitExit()
+
+	ticker := time.NewTicker(pairPollInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			_ = process.Stop()
+
+			return fmt.Errorf("配对被取消: %w", ctx.Err())
+		case <-process.done:
+			return launcher.checkPairExit(ctx, address, serverUUID, process.exitError, strings.ReplaceAll(output.String(), pin, "****"))
+		case <-ticker.C:
+		}
+
+		if serverUUID == "" {
+			serverUUID, _ = queryServerUUID(ctx, address)
+		}
+
+		if serverUUID == "" {
+			continue
+		}
+
+		isPaired, err := launcher.isServerPairedInSettings(serverUUID)
+
+		if err != nil || !isPaired {
+			continue
+		}
+
+		// 配置已写入被控端证书，结束进程以关闭等待点击的成功提示；结束失败不影响配对结果。
+		if err := process.Stop(); err != nil {
+			slog.Warn("结束 Moonlight 配对进程失败", "error", err)
+		}
+
+		return nil
+	}
+}
+
+// prepareServerForPairing 读取被控端标识并删除 Moonlight 中该被控端的旧条目，读取失败时返回空串，配对过程中再重试。
+func (launcher *Launcher) prepareServerForPairing(ctx context.Context, address string) string {
+	serverUUID, err := queryServerUUID(ctx, address)
+
+	if err != nil {
+		return ""
+	}
+
+	removedCount, err := launcher.forgetServerInSettings(serverUUID)
+
+	if err != nil {
+		slog.Warn("配对前删除 Moonlight 旧主机失败", "address", address, "error", err)
+	} else if removedCount > 0 {
+		slog.Info("配对前已删除 Moonlight 中该被控端的旧条目", "address", address, "count", removedCount)
+	}
+
+	return serverUUID
+}
+
+// checkPairExit 在 Moonlight 配对进程自行退出后，按配置中是否保存了被控端证书判定结果。
+func (launcher *Launcher) checkPairExit(ctx context.Context, address string, serverUUID string, exitError error, detail string) error {
+	if serverUUID == "" {
+		serverUUID, _ = queryServerUUID(ctx, address)
+	}
+
+	if serverUUID != "" {
+		isPaired, err := launcher.isServerPairedInSettings(serverUUID)
+
+		if err == nil && isPaired {
+			return nil
+		}
+	}
+
+	var exitCodeError *exec.ExitError
+
+	if errors.As(exitError, &exitCodeError) {
+		return fmt.Errorf("%w: 退出码 %d: %s", ErrPairFailed, exitCodeError.ExitCode(), detail)
+	}
+
+	return fmt.Errorf("%w: Moonlight 已退出但没有保存被控端证书: %s", ErrPairFailed, detail)
+}
+
+// lockedBuffer 是可并发写入的 limitedBuffer，进程运行期间也会读取。
+type lockedBuffer struct {
+	mutex  sync.Mutex
+	buffer limitedBuffer
+}
+
+func (locked *lockedBuffer) Write(content []byte) (int, error) {
+	locked.mutex.Lock()
+	defer locked.mutex.Unlock()
+
+	return locked.buffer.Write(content)
+}
+
+func (locked *lockedBuffer) String() string {
+	locked.mutex.Lock()
+	defer locked.mutex.Unlock()
+
+	return locked.buffer.String()
 }
 
 // limitedBuffer 只保留前 maxOutputBytes 字节的输出，超出部分丢弃。

@@ -58,6 +58,7 @@ Moonlight 的 `pair` 与 `stream` 命令先按地址在已保存的主机中查�
 2. 删除 `[hosts]` 中任一保存地址等于 `address`、但 `uuid` 不同的主机，其余主机重新从 1 编号并更新 `size`，先写临时文件再替换。
 3. `uuid` 相同的主机把 `manualaddress` / `manualport` 改为 `address`。
 4. 返回该主机是否保存了配对证书（`srvcert` 非空）。
+5. 保存了证书时，再用 `[General]` 中的 `certificate`、`key`、`uniqueid` 经 `https://<地址>:<端口-5>/serverinfo` 核验：被控端出示的证书必须与 `srvcert` 一致，响应 `PairStatus=1` 才算已配对；被控端返回 401/403、TLS 拒绝客户端证书、证书不一致或 `PairStatus` 不为 1 时按未配对返回；网络错误时只记录 Warn 日志，按配置判断。被控端撤销或禁用配对后 Moonlight 会报未配对，而 DeskLink 与 Moonlight 配置仍显示已配对，这一步让三方状态以被控端为准。
 
 连接器据此处理：被控端记录已配对、但 Moonlight 没有当前被控端的配对证书时，先调用 `ForgetPairing`、结束本次会话，再重新调用一次 `ConnectDevice` 取得 PIN 并走自动配对。读取 serverinfo 或配置失败只记录 Warn 日志，按被控端记录继续连接。连接失败时记录失败阶段与原因。
 
@@ -88,16 +89,16 @@ macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 
 ### 功能描述
 | 方法 | 命令 | 说明 |
 | --- | --- | --- |
-| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 等待命令结束，退出码 0 为成功 |
+| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时以配置中是否有证书判定结果 |
 | `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；`extraArgs` 按顺序追加在 `appName` 之后，可为 nil |
 
-PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
+Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
 
 ### 返回与异常
 | 错误 | 触发条件 |
 | --- | --- |
 | `ErrStreamLaunchFailed` | `Stream` 的 exec 失败，或进程启动后 3 秒内以非零状态退出；`Pair` 的 exec 失败也包装它 |
-| `ErrPairFailed` | `Pair` 命令以非零状态退出，信息含退出码与前 512 字节输出 |
+| `ErrPairFailed` | `Pair` 进程退出时配置中没有被控端证书，信息含退出码（非零时）与前 512 字节输出 |
 | `context` 错误 | 调用方取消 ctx：`Pair` 终止命令，`Stream` 在启动观察期内终止进程 |
 
 `Stream` 在 3 秒观察期内以退出码 0 结束视为正常，返回的句柄 `Wait` 立即返回。观察期结束后进程继续运行，退出不再算启动失败。`Stream` 启动的进程不随 ctx 取消结束，只由 `Stop` 或用户关闭窗口结束。
