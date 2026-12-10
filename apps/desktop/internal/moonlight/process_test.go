@@ -1,6 +1,6 @@
 // Moonlight 串流进程的启动、等待与终止单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package moonlight
 
@@ -127,6 +127,22 @@ func TestStreamStopsWhenContextCanceledDuringGrace(t *testing.T) {
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Nil(t, process)
+}
+
+func TestStreamDoesNotLaunchWhenContextAlreadyCanceled(t *testing.T) {
+	launcher, recordPath := newTestLauncher(t)
+	t.Setenv(helperHangEnv, "1")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	process, err := launcher.Stream(ctx, "127.0.0.1:47989", DefaultAppName, nil)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Nil(t, process)
+
+	time.Sleep(200 * time.Millisecond)
+	assert.NoFileExists(t, recordPath, "已取消时不能启动 Moonlight 进程")
 }
 
 func TestStopTerminatesRunningProcess(t *testing.T) {

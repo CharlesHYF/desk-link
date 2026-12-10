@@ -182,6 +182,26 @@ func (resolver *Resolver) GetHostInfo(ctx context.Context, deviceID string) (*de
 	return response.Msg.GetHostInfo(), nil
 }
 
+// GetSessionHostInfo 先核验与该设备的会话仍然有效，再读取被控端设备信息快照，会话已结束时返回错误。
+func (resolver *Resolver) GetSessionHostInfo(ctx context.Context, deviceID string) (*desklinkv1.HostInfo, error) {
+	clients, err := resolver.clients()
+
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := clients.Peer.GetPeerHostInfo(ctx, connect.NewRequest(&desklinkv1.GetPeerHostInfoRequest{
+		DeviceId:             deviceID,
+		RequireActiveSession: true,
+	}))
+
+	if err != nil {
+		return nil, convertRPCError("读取被控端信息", err)
+	}
+
+	return response.Msg.GetHostInfo(), nil
+}
+
 // GetLinkKind 经本地接口读取对端链路类型，列表里没有该设备时返回未指定。
 func (resolver *Resolver) GetLinkKind(ctx context.Context, deviceID string) (desklinkv1.LinkKind, error) {
 	clients, err := resolver.clients()
@@ -776,7 +796,7 @@ func (service *Service) WatchSession(ctx context.Context, deviceID string, sessi
 	})
 }
 
-// checkSessionExit 在 Moonlight 自行退出时读取被控端最新信息，判断是否由被控端切换显示器引起。
+// checkSessionExit 在 Moonlight 自行退出时核验会话仍然有效并读取被控端最新信息，判断是否由被控端切换显示器引起。
 // 被控端串流显示器与会话记录不同时，按新显示器重算画质并更新会话，返回 true 让连接重新启动 Moonlight。
 // 只有画质计划构建失败的会话没有登记显示器，此时不判断，按会话结束处理。
 func (service *Service) checkSessionExit(ctx context.Context, deviceID string) (quality.Selection, bool) {
@@ -789,10 +809,10 @@ func (service *Service) checkSessionExit(ctx context.Context, deviceID string) (
 	checkCtx, cancel := context.WithTimeout(ctx, exitCheckTimeout)
 	defer cancel()
 
-	host, err := service.resolver.GetHostInfo(checkCtx, deviceID)
+	host, err := service.resolver.GetSessionHostInfo(checkCtx, deviceID)
 
 	if err != nil {
-		service.logger.Warn("Moonlight 退出后读取被控端信息失败，按会话结束处理", "deviceId", deviceID, "error", err)
+		service.logger.Info("Moonlight 退出后会话已结束或被控端信息不可读，按会话结束处理", "deviceId", deviceID, "error", err)
 
 		return quality.Selection{}, false
 	}

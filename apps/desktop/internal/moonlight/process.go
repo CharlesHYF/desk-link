@@ -1,6 +1,6 @@
 // 启动 Moonlight 串流进程并提供等待与终止操作
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package moonlight
 
@@ -38,6 +38,11 @@ type StreamProcess struct {
 func (launcher *Launcher) Stream(ctx context.Context, address string, appName string, extraArgs []string) (*StreamProcess, error) {
 	if err := launcher.EnsureConfigDir(); err != nil {
 		return nil, err
+	}
+
+	// 调用方已取消时不启动进程，否则 Moonlight 窗口会先弹出再被关闭。
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("启动串流被取消: %w", err)
 	}
 
 	arguments := append([]string{"stream", address, appName}, extraArgs...)
