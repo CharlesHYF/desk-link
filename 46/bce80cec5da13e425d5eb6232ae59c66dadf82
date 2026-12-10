@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/udp-forward-buffers",
+ "verified_sha": "46bce80cec5da13e425d5eb6232ae59c66dadf82",
+ "base_sha": "bc34eb72aa6d40e1410f997fea7339644672a6b8",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a9302ae65f39d9ebe",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/udp-forward-buffers:46bce80cec5d",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "d9842ef6211f14328f03ad4dc8b7efe37541225e6a0a37d07436f7a335cc97fa",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.456s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.068s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat bc34eb72aa6d40e1410f997fea7339644672a6b8 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "716effa0c969e82b26f3108eeab8c10d2168fb122b775478104cfcdc3f5abda7",
+   "output_tail": " docs/modules/core/ports.md                         |   2 +-\n docs/notes.md                                      |   6 +\n packages/core/ports/forward.go                     |  36 +++++-\n packages/core/ports/forward_buffer_test.go         | 127 +++++++++++++++++++++\n .../regression/udp_forward_buffer_test_cases.md    |  24 ++++\n 5 files changed, 193 insertions(+), 2 deletions(-)"
+  },
+  {
+   "cmd": "go test ./packages/core/ports/ -count=1 -race",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3f74bc45a0bcfe6acd766946aee53b0ac23c7bb301cd549925c7576220e76053",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t2.481s"
+  },
+  {
+   "cmd": "go vet ./packages/core/ports/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed bc34eb72aa6d40e1410f997fea7339644672a6b8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/forward.go",
+   "line": 461,
+   "description": "Linux 内核对超过 rmem_max 的 SO_RCVBUF 静默截断、不返回错误，降级分支在 Linux 上不会触发。当前目标平台是 Windows 与 macOS。",
+   "evidence": "configureUDPBuffers 仅在 err != nil 时降级。"
+  }
+ ],
+ "summary": "通过。相对新 base bc34eb72 的改动与上次一致，仍是 5 个文件、193 行新增、2 行删除，没有冲突，也没有回退。-race 测试通过，go vet 通过，check.sh --changed 通过。上一轮审阅确认监听端与上游连接都调用 configureUDPBuffers，tsnet 连接跳过，失败只降级不影响转发；还原旧实现后 TestForwardUDPEnlargesUpstreamSocketBuffers 失败。",
+ "created_at": "2026-12-10T15:13:42Z"
+}
