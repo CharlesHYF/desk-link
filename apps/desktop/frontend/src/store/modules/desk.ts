@@ -729,12 +729,17 @@ async function loadInitialConnectCodeInfo(): Promise<void> {
 
 /**
  * 读取本机状态并写入界面，读取失败时标记后台服务不可用
+ * 后台服务晚于界面启动时首次读取连接码会失败，读取成功后补读一次连接码状态
  */
 export async function refreshLocalStatus(): Promise<void> {
 	try {
 		applyLocalStatus(await deskDataSource.getLocalStatus());
 		deskStatus.isServiceAvailable = true;
 		deskStatus.serviceMessage = "";
+
+		if (prototypeState.connectCode === "") {
+			await loadConnectCodeInfo().catch(() => undefined);
+		}
 	} catch (error) {
 		deskStatus.isServiceAvailable = false;
 		deskStatus.serviceMessage = getErrorMessage(error);

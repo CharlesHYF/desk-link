@@ -378,4 +378,6 @@ LocalService.ExportDiagnostics (带重试规则)
 | controller | displayText 为空、1080p、60 Hz、无 HDR、decoderCodecs 为空 |
 | streamStats | null，后台暂无串流统计 |
 
+后台服务晚于桌面应用就绪时，启动时的连接码状态读取会失败。`refreshLocalStatus` 读取本机状态成功且连接码仍为空时补读一次连接码状态，本机状态轮询每 2 秒执行，服务就绪后本机卡片自动显示连接码与局域网 IP。
+
 读取真实字段失败时账号、本机与设备保持空值，其余字段取值不变。用例见 `test_cases/desktop/regression/real_env_no_mock_data_test_cases.md`。

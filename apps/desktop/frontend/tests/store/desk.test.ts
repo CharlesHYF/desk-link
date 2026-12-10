@@ -336,6 +336,49 @@ describe("loadDeskData", () => {
 	});
 });
 
+describe("连接码状态补读", () => {
+	afterEach(() => {
+		stopLocalStatusPolling();
+	});
+
+	it("后台服务晚于桌面应用启动时，本机状态轮询恢复后补读连接码与局域网 IP", async () => {
+		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
+		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo").mockRejectedValueOnce(new Error("本机服务未启动"));
+		fakeSource.getLocalStatus.mockRejectedValueOnce(new Error("未连接到 DeskLink 后台服务，请确认服务已启动"));
+
+		try {
+			await loadDeskData();
+
+			expect(deskStatus.isServiceAvailable).toBe(false);
+			expect(prototypeState.connectCode).toBe("");
+			expect(deskData.localMachine.lanIp).toBe("");
+
+			startLocalStatusPolling();
+			await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS);
+
+			expect(prototypeState.connectCode).not.toBe("");
+			expect(deskData.localMachine.lanIp).toBe("192.168.1.23");
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("连接码已读到时本机状态轮询不再重复读取", async () => {
+		await loadDeskData();
+		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
+		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo");
+
+		try {
+			startLocalStatusPolling();
+			await vi.advanceTimersByTimeAsync(LOCAL_STATUS_POLL_INTERVAL_MS * 3);
+
+			expect(spy).not.toHaveBeenCalled();
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});
+
 describe("服务状态事件", () => {
 	it("记录后台服务可用性与提示", () => {
 		emit("serviceStatus", {
