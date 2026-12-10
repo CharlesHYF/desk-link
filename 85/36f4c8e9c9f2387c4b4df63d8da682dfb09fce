@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/tray-window-decision",
+ "verified_sha": "8536f4c8e9c9f2387c4b4df63d8da682dfb09fce",
+ "base_sha": "fb56be296b30258f405b19b5398aa75153cc2898",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ac30cb5c251ce7e70",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/tray-window-decision:8536f4c8e9c9",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "08b424c939b1822caa2357829159a3f3292c1f2a17d88bd11ad0f1b54f89292f",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.455s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.952s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git diff --stat fb56be296b30258f405b19b5398aa75153cc2898 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e15d6f60b2c9a3e1bcd7d7186e0076e7af895ee58e2000698edc1ee54d4c34e7",
+   "output_tail": " docs/decisions.md | 7 +++++++\n 1 file changed, 7 insertions(+)"
+  },
+  {
+   "cmd": "git diff fb56be296b30258f405b19b5398aa75153cc2898 HEAD",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61b7caf24b4936584f05a575d6aee3c4d737d071a96500985ee2dabeac303a8e",
+   "output_tail": " **影响**：DeskLink 内置的 Moonlight 不再列出局域网内的其他串流主机；用户自己安装的 Moonlight 配置不受影响。\n **放弃的方案**：安装器为 `Moonlight.exe` 添加入站放行规则，会放开 Moonlight 在公用网络上的全部入站端口，且 macOS 的本地网络弹窗仍在。\n+\n+## 62. 串流画面继续使用独立 Moonlight 窗口，托盘只放被控端操作（2026-12-10）\n+**选择**：控制端画面继续由独立的 Moonlight 窗口显示，DeskLink 主窗口显示会话面板（`docs/prd.md` 会话面板一段）；托盘与菜单栏保留\"打开 DeskLink\"\"断开远程控制\"\"退出 DeskLink\"三项，其中\"断开远程控制\"只在本机被控制时可用。发起控制、切换画质、断开对外控制都在主窗口会话面板或 Moonlight 窗口中完成；\"允许被远程控制\"开关留在主窗口。\n+**理由**：把画面嵌入 DeskLink 窗口需要在 Wails 中自行实现解码与渲染，会失去 Moonlight 的硬件解码、帧同步与全屏输入捕获，延迟与画质都会变差，工作量大；独立窗口可以直接全屏并独占键盘快捷键。托盘是被控端在没有打开主窗口时唯一能立即结束被控的位置，所以只放被控端操作；发起控制需要选设备与画质，放在托盘里只能做成二级菜单，操作反而更多。\"允许被远程控制\"放进托盘容易误点关闭，导致对方连不上。\n+**影响**：PRD 中被控端托盘\"发送文件到控制端\"仍按决定 40 暂不实现。控制端用户在 Moonlight 窗口中按 Moonlight 退出快捷键或关窗即结束会话。\n+**放弃的方案**：统一窗口内嵌解码；托盘增加设备列表与\"允许被远程控制\"开关。"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed fb56be296b30258f405b19b5398aa75153cc2898",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 460,
+   "description": "断开对外控制一句可写成控制端断开，被控端本地断开另有提示条与托盘。",
+   "evidence": "docs/prd.md:364"
+  }
+ ],
+ "summary": "PR #63 仅修改 docs/decisions.md，新增第 62 条并补了两处空行。事实与代码、PRD 一致：托盘三项菜单文字与 apps/desktop/internal/presence/tray.go:21-23 一致，断开远程控制只在本机被控会话时启用（tray.go:159、81-96），决定 40 确为被控端发往控制端的传输本次不做，PRD 会话面板一段与第 62 条一致。格式合规，scripts/check.sh --changed 通过。两条 minor 为措辞建议，不影响合并。",
+ "created_at": "2026-12-10T16:34:28Z"
+}
