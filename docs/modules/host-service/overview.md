@@ -257,7 +257,7 @@ main
 ### 功能描述
 `hostStream`（`internal/daemon/hoststream.go`）负责被控端串流的全部接线，没有配置 `SunshineBinaryPath` 时所有方法都不做任何事，配对提交器与证书指纹来源为 nil。
 
-1. 启动：`Options.NewSunshine`（默认 `sunshine.NewManager`）按 `SunshineBinaryPath` 与 `SunshineConfigDir` 创建实例并 `Start`，得到 Sunshine 实际使用的端口组。创建或启动失败只记录错误日志，服务继续运行；此后配对返回 `Unavailable`，证书指纹为空，不会转发。
+1. 启动：`Options.NewSunshine`（默认 `sunshine.NewManager`）按 `SunshineBinaryPath` 与 `SunshineConfigDir` 创建实例并 `Start`，得到 Sunshine 实际使用的端口组。创建或启动失败只记录错误日志，服务继续运行；此后配对返回 `Unavailable`，证书指纹为空，不会转发。启动失败的实例保留为挂起状态，下一次转发判定（tailnet 状态事件、被控开关变化）时重新启动。
 2. 转发：Sunshine 启动后、每个 tailnet 状态事件后、被控开关变化后各重新判定一次（`reconcileForwarding`）。被控开关关闭时 tailnet 转发与局域网转发都关闭，不在任何网卡上监听 Sunshine 标准端口；开关开启时，状态为 Running 且有 IPv4 地址就调用 `ports.StartHostForwarding`，参数为节点 Transport、该 IPv4 地址与 Sunshine 实际端口组，启动失败只记录错误日志，下一次判定再重试。局域网转发（`ports.StartLANForwarding`）在 tailnet 要求登录时一律开启，已登录时由 `IsLANForwardingEnabled`（允许局域网连接码连接）决定，启动中的过渡状态不改变现有转发。
 3. 配对：`pairing.NewSubmitter` 的客户端来源每次从当前 Sunshine 实例取客户端（Sunshine 重启后端口会变），注入 `remoteapi.Dependencies.Pairing`。
 4. 证书指纹：读取 Sunshine 配置目录里的证书，取第一张 CERTIFICATE 的 DER 计算 SHA-256，小写十六进制且没有分隔符，注入 `remoteapi.Dependencies.Certificate`，`RequestSession` 返回给控制端核对。读取失败只记录告警，响应里指纹为空。

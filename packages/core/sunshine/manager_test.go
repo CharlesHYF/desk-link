@@ -1,6 +1,6 @@
 // Sunshine 实例管理器的启动、停止与健康检查单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package sunshine
 
@@ -58,6 +58,13 @@ func TestNewManagerValidatesBinaryAndConfigDir(t *testing.T) {
 	assert.Equal(t, defaultStartTimeout, manager.options.StartTimeout)
 	assert.Equal(t, defaultStopTimeout, manager.options.StopTimeout)
 	assert.NotNil(t, manager.options.IsPortSetFree)
+}
+
+func TestDefaultStartTimeoutCoversSlowEncoderProbe(t *testing.T) {
+	// 实机 Windows x64 上 Sunshine 编码器探测耗时约 35 秒，探测结束后才开始监听
+	measuredEncoderProbe := 35 * time.Second
+
+	assert.GreaterOrEqual(t, defaultStartTimeout, 2*measuredEncoderProbe, "启动等待需覆盖慢机器的编码器探测并留余量")
 }
 
 func TestNewManagerDoesNotCreateFiles(t *testing.T) {

@@ -249,6 +249,11 @@ func (stream *hostStream) Start(ctx context.Context) {
 	}
 
 	if !stream.startInstance(ctx, instance) {
+		// 保留实例为挂起状态，下一次转发复核时重新启动
+		stream.mutex.Lock()
+		stream.suspended = instance
+		stream.mutex.Unlock()
+
 		return
 	}
 

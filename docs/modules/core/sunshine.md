@@ -169,7 +169,7 @@ DeskLink 在自有实例的 `sunshine.conf` 中固定写入 `system_tray = disab
 | Options.BinaryPath | string | 是 | 绝对路径，文件存在且不是目录 | Sunshine 可执行文件 |
 | Options.ConfigDir | string | 是 | 同配置目录布局 | 独立配置目录 |
 | Options.ConfigFile | string | 否 | 同 `WithConfigFile`，为空沿用 `ConfigDir/sunshine.conf` | 覆盖 sunshine.conf 的位置，Windows 服务模式指向 sunshine.exe 目录下的 config |
-| Options.StartTimeout | time.Duration | 否 | 默认 30 秒 | 等待健康检查通过的上限 |
+| Options.StartTimeout | time.Duration | 否 | 默认 90 秒 | 等待健康检查通过的上限；Sunshine 完成编码器探测后才监听，实机 Windows x64 探测约 35 秒（2026-12-10 由 30 秒调整） |
 | Options.StopTimeout | time.Duration | 否 | 默认 10 秒 | 等待进程退出的上限，超时强制结束 |
 | Options.IsPortSetFree | func(ports.PortSet) bool | 否 | 默认 `IsPortSetFree` | 端口探测，测试时注入 |
 | Options.ServiceControl | ServiceControl | 否 | nil 为子进程模式，非 nil 为服务模式 | 见下文"服务模式" |
