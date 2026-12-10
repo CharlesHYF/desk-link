@@ -1,6 +1,6 @@
 // 会话申请、配对与会话内操作接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-10
 
 syntax = "proto3";
 
@@ -59,6 +59,8 @@ message RequestSessionResponse {
   uint32 sunshine_base_port = 3;
   // Sunshine 证书 DER 的 SHA-256，被控端没有配置 Sunshine、Sunshine 没有运行或读取失败时为空
   string certificate_fingerprint = 4;
+  // 被控端 Sunshine 实际基准端口，Moonlight 收到的 HTTPS、RTSP 与 UDP 端口都由它推导；Sunshine 没有运行时为 0
+  uint32 sunshine_actual_base_port = 5;
 }
 
 message SubmitPairingPinRequest {

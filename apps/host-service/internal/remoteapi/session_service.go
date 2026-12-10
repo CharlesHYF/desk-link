@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package remoteapi
 
@@ -33,6 +33,7 @@ type sessionService struct {
 	credentials      CredentialVerifier
 	pairing          PairingSubmitter
 	certificate      CertificateSource
+	sunshinePorts    SunshinePortSource
 	logger           *slog.Logger
 	operator         SessionOperator
 	canAcceptSession func(context.Context) bool
@@ -106,7 +107,23 @@ func (service *sessionService) openSession(ctx context.Context, message *desklin
 		SessionToken:           opened.Token,
 		SunshineBasePort:       ports.StandardBase,
 		CertificateFingerprint: service.getCertificateFingerprint(),
+		SunshineActualBasePort: service.getSunshineActualBase(),
 	}, &opened, nil
+}
+
+// getSunshineActualBase 读取本机 Sunshine 实际基准端口，未接入或没有运行时返回 0。
+func (service *sessionService) getSunshineActualBase() uint32 {
+	if service.sunshinePorts == nil {
+		return 0
+	}
+
+	base, isRunning := service.sunshinePorts.GetSunshineActualBase()
+
+	if !isRunning {
+		return 0
+	}
+
+	return uint32(base)
 }
 
 func (service *sessionService) SubmitPairingPin(ctx context.Context, request *connect.Request[desklinkv1.SubmitPairingPinRequest]) (*connect.Response[desklinkv1.SubmitPairingPinResponse], error) {

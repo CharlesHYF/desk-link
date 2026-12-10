@@ -2,11 +2,12 @@
 
 // 校验监视器的启动检查、60 秒等待期、暂停监视与安装记录更新
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-10
 
 package appwatch
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -142,6 +143,7 @@ type fakeEventSource struct {
 	signals    chan struct{}
 	watched    []string
 	closeCount int
+	watchErr   error
 }
 
 func newFakeEventSource() *fakeEventSource {
@@ -158,7 +160,7 @@ func (source *fakeEventSource) Watch(appPath string) error {
 
 	source.watched = append(source.watched, appPath)
 
-	return nil
+	return source.watchErr
 }
 
 func (source *fakeEventSource) Close() error {
@@ -715,4 +717,42 @@ func TestWatcherCorruptPauseMarkerIsTreatedAsNotPaused(t *testing.T) {
 	fixture.clock.Advance(DeleteConfirmWait)
 
 	fixture.expectConfirm(t)
+}
+
+func TestWatcherMaintenanceDoesNotWatchAppPath(t *testing.T) {
+	fixture := newWatcherFixture(t)
+	appPath := filepath.Join(fixture.layout.Root(), "Applications", "DeskLink.app")
+	writeBundle(t, appPath, macdeploy.AppBundleID)
+	fixture.writeRecord(t, appPath)
+
+	watcher, err := NewWatcher(WatcherOptions{
+		Layout: fixture.layout,
+		Finder: fixture.finder,
+		Clock:  fixture.clock,
+		OnConfirmDelete: func(_ context.Context) error {
+			return nil
+		},
+		EventSource: fixture.source,
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, watcher.RunMaintenance(context.Background()))
+	assert.Empty(t, fixture.source.getWatched(), "维护检查只轮询，不打开受隐私保护的应用目录")
+}
+
+func TestWatcherLogsWatchFailureOncePerPath(t *testing.T) {
+	var logBuffer bytes.Buffer
+	source := newFakeEventSource()
+	source.watchErr = errors.New("operation not permitted")
+	watcher := &Watcher{
+		logger:      slog.New(slog.NewTextHandler(&logBuffer, nil)),
+		eventSource: source,
+		appPath:     "/Users/test/Documents/DeskLink.app",
+	}
+
+	watcher.refreshEventSource()
+	watcher.refreshEventSource()
+	watcher.refreshEventSource()
+
+	assert.Equal(t, 1, bytes.Count(logBuffer.Bytes(), []byte("切换事件监视路径失败")))
 }
