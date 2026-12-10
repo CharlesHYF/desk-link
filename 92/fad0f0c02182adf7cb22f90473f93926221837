@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/remove-connect-details",
+ "verified_sha": "92fad0f0c02182adf7cb22f90473f93926221837",
+ "base_sha": "402bc95b47d4f09a6682040aecfe801f2f4a9dc2",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ac2cf35657b3c3405",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/remove-connect-details:92fad0f0c021",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "a881299c6a8234017c15fea50762e2f269aa6426d63a0738903db4377b57ae75",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/connection/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "fbac2d4c522ff86b7e4b483a825d204f9bf5e3f9f3aac5881742f2f861bcd306",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t(cached)"
+  },
+  {
+   "cmd": "go vet ./apps/host-service/internal/connection/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views/connectCode.test.ts tests/views/onboarding.test.ts tests/services/desk.test.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "79e872dba4405afda20bf203b56c61b3e98292e30927be66f5c02adcd211266e",
+   "output_tail": "   ✓ 浏览器模拟的连接记录、局域网开关与诊断导出 > 诊断导出返回保存路径，结束被控会话时推送无会话事件  801ms\n ✓ tests/views/onboarding.test.ts (54 tests) 826ms\n\n Test Files  3 passed (3)\n      Tests  161 passed (161)\n   Start at  10:28:54\n   Duration  4.73s (transform 3.18s, setup 21ms, collect 6.75s, tests 4.79s, environment 870ms, prepare 192ms)\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 402bc95b47d4f09a6682040aecfe801f2f4a9dc2",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 70,
+   "description": "括号里的作废说明插在句中，读起来像整条被作废，容易误读。",
+   "evidence": "overview.md 第 70 行"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connection/direct_fingerprint_test.go",
+   "line": 107,
+   "description": "首次信任用例没有断言握手出示的证书与重握手一致，由其他用例间接覆盖。",
+   "evidence": "direct_fingerprint_test.go:107-121 与 185-209"
+  }
+ ],
+ "summary": "首次使用信任与证书变化警告的实现与文档一致：Go 在没有指纹时用握手取得的指纹重握手后才发凭据，已保存指纹不符仍拒绝并回传新指纹；前端卡片已移除连接详情。相关 Go 与前端测试、规范校验均实跑通过，未发现阻塞问题。",
+ "created_at": "2026-12-10T02:29:02Z"
+}
