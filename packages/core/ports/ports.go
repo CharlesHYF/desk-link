@@ -1,6 +1,6 @@
 // Sunshine 弹性端口的推导与选择
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-10
 
 // Package ports 由基准端口推导 Sunshine 使用的整组端口，并在候选基准中选出全部空闲的一组。
 package ports
@@ -15,9 +15,6 @@ const StandardBase = 47989
 
 // FirstCandidateBase 是被控端候选基准端口的起点，避开 StandardBase 给用户自己的 Sunshine 使用，且全部候选低于动态端口段 49152。
 const FirstCandidateBase = 41989
-
-// LoopbackFirstCandidateBase 是控制端回环转发候选基准端口的起点，与被控端候选不重叠且低于动态端口段 49152。
-const LoopbackFirstCandidateBase = 44989
 
 // CandidateStep 是相邻候选基准端口的间隔，保证 P-5 到 P+21 的端口组互不重叠。
 const CandidateStep = 100
@@ -72,17 +69,6 @@ func CandidateBases() []int {
 
 	for index := range CandidateCount {
 		bases = append(bases, FirstCandidateBase+index*CandidateStep)
-	}
-
-	return bases
-}
-
-// LoopbackCandidateBases 返回控制端回环候选基准端口：从 LoopbackFirstCandidateBase 起每次加 CandidateStep，共 CandidateCount 个。
-func LoopbackCandidateBases() []int {
-	bases := make([]int, 0, CandidateCount)
-
-	for index := range CandidateCount {
-		bases = append(bases, LoopbackFirstCandidateBase+index*CandidateStep)
 	}
 
 	return bases
