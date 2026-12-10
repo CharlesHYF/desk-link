@@ -46,7 +46,20 @@ DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonl
 | 标记文件 | 配置目录下的 `portable.dat`，空文件，已存在时不改动 |
 | 工作目录 | 与配置目录相同，`exec.Cmd.Dir` 设为该目录 |
 
-Moonlight 是否在工作目录里识别 `portable.dat`，以真机实测为准（待实测，结论补入 `docs/notes.md`）。
+macOS 实测（2026-12-10）：Moonlight 6.2.0 识别 `portable.dat`，配置写在 `<配置目录>/moonlight-stream.com/Moonlight.ini`，运行日志为配置目录下的 `Moonlight-<时间戳>.log`。Windows 按 Qt 规则写在 `<配置目录>/Moonlight Game Streaming Project/Moonlight.ini`，`ReconcileHost` 两个位置都核对。
+
+## 串流前核对已保存的主机（2026-12-10 起）
+### 功能描述
+Moonlight 的 `pair` 与 `stream` 命令先按地址在已保存的主机中查找，找到后只轮询该主机的唯一标识。所有被控端 Sunshine 都叫 `DeskLink`，控制端又都经 `127.0.0.1:<端口>` 回环转发访问；同一端口换成另一台被控端，或被控端重装后 Sunshine 唯一标识变化，Moonlight 会一直记录 "Found unexpected PC" 并等待旧标识上线，直到超时退出，表现为连接后几秒到十几秒就断开，配对则会打到旧主机上提示 PIN 错误。
+
+`ReconcileHost(ctx, address)` 在每次连接申请到会话后、配对与串流前执行：
+
+1. 通过 `http://<address>/serverinfo` 读取被控端当前的 `uniqueid`，上限 5 秒。
+2. 删除 `[hosts]` 中任一保存地址等于 `address`、但 `uuid` 不同的主机，其余主机重新从 1 编号并更新 `size`，先写临时文件再替换。
+3. `uuid` 相同的主机把 `manualaddress` / `manualport` 改为 `address`。
+4. 返回该主机是否保存了配对证书（`srvcert` 非空）。
+
+连接器据此处理：被控端记录已配对、但 Moonlight 没有当前被控端的配对证书时，先调用 `ForgetPairing`、结束本次会话，再重新调用一次 `ConnectDevice` 取得 PIN 并走自动配对。读取 serverinfo 或配置失败只记录 Warn 日志，按被控端记录继续连接。连接失败时记录失败阶段与原因。
 
 ## Locate
 ### 功能描述
