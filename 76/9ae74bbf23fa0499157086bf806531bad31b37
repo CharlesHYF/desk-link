@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/windows-exe-icon",
+ "verified_sha": "769ae74bbf23fa0499157086bf806531bad31b37",
+ "base_sha": "25545666393361a8e24bf93c0782f9fad1365420",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a37ca364e827adc19",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/windows-exe-icon:769ae74bbf23",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "2fa38399f25aac3df27e15871201110fa8e906beaa242580de4019f844278800",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop && go test ./cmd/desklink -run Icon",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "d6b6673a9171603f496669322bf99cbf9af7eaba4673d8b5756f87a030937319",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000054.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000055.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000056.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000057.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000058.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000059.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000060.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-2894465081/000061.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 25545666393361a8e24bf93c0782f9fad1365420",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "404ea6b4774d1244cbb719492d0799d1430b06ab539bf5e131c32aa1f5f7a9f6",
+   "output_tail": "awk: towc: multibyte conversion failure on: '�\u0001'\n\n input record number 1, file apps/installer/cmd/desklink-setup/rsrc_windows_amd64.syso\n source line number 2\nawk: towc: multibyte conversion failure on: '�\u0001'\n\n input record number 1, file apps/installer/cmd/desklink-setup/rsrc_windows_arm64.syso\n source line number 2"
+  },
+  {
+   "cmd": "cd apps/installer && GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/desklink-setup",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/icon_resource_test.go",
+   "line": 28,
+   "description": "测试只校验 Machine 值与 .rsrc 字符串，不检查资源编号 3 和 32512。",
+   "evidence": "测试体只有两个断言"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/icon_resource_test.go",
+   "line": 1,
+   "description": "安装器 syso 的测试放在桌面应用包里，通过相对路径读取，跨应用耦合。",
+   "evidence": "dirs 列表含 installer 路径"
+  }
+ ],
+ "summary": "改动与 PR 说明一致：新增独立的 winres 生成工具和 4 个 amd64/arm64 的 .syso，登记资源编号 3 与 32512，已在 Wails v3.1.0 源码中核对。图标资源测试和规范校验实跑通过，安装器 Windows amd64 交叉编译成功；桌面应用 Windows 交叉编译因缺 dist 未验证。",
+ "created_at": "2026-12-10T03:34:50Z"
+}
