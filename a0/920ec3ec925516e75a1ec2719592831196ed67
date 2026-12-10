@@ -6,7 +6,7 @@
  "base_sha": "8ce1e8c445bc453a635d3f638386497f3f41775a",
  "verdict": "pass",
  "verifier": {
-  "agent_id": "verifier:x",
+  "agent_id": "verifier:a6cfbe705fc93db15",
   "model": "sonnet"
  },
  "author": {
@@ -25,8 +25,8 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "42d2c4ab306f449c06a6eb09e1e06efadbf7e74ba6127e63a26d04d8993d9343",
-   "output_tail": "\n ✓ tests/views/stream.test.ts (34 tests) 207ms\n\n Test Files  1 passed (1)\n      Tests  34 passed (34)\n   Start at  22:00:50\n   Duration  2.09s (transform 1.20s, setup 5ms, collect 1.51s, tests 207ms, environment 187ms, prepare 46ms)\n"
+   "output_sha256": "0e8913eaf14cbc48b058df01ca64754521f3cfc46d43c7b6926e7699e4b88e73",
+   "output_tail": "\n ✓ tests/views/stream.test.ts (34 tests) 313ms\n\n Test Files  1 passed (1)\n      Tests  34 passed (34)\n   Start at  22:02:15\n   Duration  2.93s (transform 1.68s, setup 7ms, collect 2.17s, tests 313ms, environment 216ms, prepare 56ms)\n"
   },
   {
    "cmd": "bash scripts/check.sh --changed 8ce1e8c445bc453a635d3f638386497f3f41775a",
@@ -55,5 +55,5 @@
  ],
  "findings": [],
  "summary": "新 head a0920ec 相对上一版只改了 MoonlightStatus 的类名，moonlight-status__box 已改为 moonlight-status__content（共 2 处）。stream 测试 34 项全过，规范校验通过。Stream 相关源码里已无 RemoteDesktop、--desk-remote-* 和 moonlight-status__box 的引用。",
- "created_at": "2026-12-10T14:00:54Z"
+ "created_at": "2026-12-10T14:02:20Z"
 }
