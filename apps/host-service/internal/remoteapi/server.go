@@ -1,6 +1,6 @@
 // 组装 tailnet 接口的路由并在监听器上提供服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package remoteapi
 
@@ -38,6 +38,7 @@ type Dependencies struct {
 	Credentials      CredentialVerifier
 	Pairing          PairingSubmitter
 	Certificate      CertificateSource
+	SunshinePorts    SunshinePortSource
 	Operator         SessionOperator
 	Files            FileReceiver
 	Clipboard        ClipboardRelay
@@ -76,6 +77,7 @@ func NewHandler(deps Dependencies) (http.Handler, error) {
 		credentials:      deps.Credentials,
 		pairing:          deps.Pairing,
 		certificate:      deps.Certificate,
+		sunshinePorts:    deps.SunshinePorts,
 		logger:           logger,
 		operator:         deps.Operator,
 		canAcceptSession: deps.CanAcceptSession,

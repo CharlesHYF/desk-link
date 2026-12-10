@@ -1,24 +1,21 @@
 // 控制端按 IP 与临时连接码或固定密码直连被控端，不依赖 tailnet 登录
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package connection
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/netip"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
-	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
@@ -122,12 +119,10 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 
 	loopback := service.pickLoopback(peer)
 	record := service.resetPairing(deviceID)
-	forward, err := loopback.Open(deviceID, peer, record.LoopbackBase)
+	forward, err := service.openLoopback(ctx, loopback, deviceID, peer, client, sessionResponse)
 
 	if err != nil {
-		service.endRemoteSession(ctx, client, sessionResponse)
-
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("开启回环转发失败: %w", err))
+		return nil, err
 	}
 
 	pin, err := service.preparePin(record)
@@ -139,12 +134,11 @@ func (service *Service) connectByAddress(ctx context.Context, message *desklinkv
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	service.saveLoopbackBase(deviceID, forward.PortSet.Base)
 	service.startConnection(deviceID, peer, clientName, client, loopback, sessionResponse, pin, attempt)
 
 	return connect.NewResponse(&desklinkv1.ConnectDeviceResponse{
 		SessionId:              sessionResponse.GetSessionId(),
-		MoonlightAddress:       net.JoinHostPort(ports.LoopbackHost, strconv.Itoa(forward.PortSet.Base)),
+		MoonlightAddress:       forward.MoonlightAddress(),
 		LoopbackBasePort:       uint32(forward.PortSet.Base),
 		IsLoopbackReused:       forward.IsReused,
 		IsPaired:               record.IsPaired,
