@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/daemon-test-sunshine-wait",
+ "verified_sha": "49a4fec58283ab9f8a05aea7bad73f6435ebbe1d",
+ "base_sha": "fd39fce6b945803d4de2d0518873fc570705db2a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a4e8e4e6450f65d95",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/daemon-test-sunshine-wait:49a4fec58283",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "f21d89d6d384b095ae39c049784b435839b530160809b5c62b2177d679e7a4b6",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.507s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t4.887s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "ea79a3691b91c06277a5c4b82dce640bfaccde9ac6f99b0111bc200f6bf7c840",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t4.661s"
+  },
+  {
+   "cmd": "go vet ./apps/host-service/internal/daemon",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/daemon/daemon.go",
+   "line": 184,
+   "description": "等待条件晚于 Sunshine 启动：daemon.go:172 写发现文件，184 行 stream.Start 同步返回，206 行才调用 node.WatchState；新夹具 hoststream_test.go:378-387 等待 watchCalled。无断言放宽，等待有 3 秒超时。核实结论，无缺陷。",
+   "evidence": "daemon.go:172/184/206；hoststream.go:251,264；hoststream_test.go:378-387"
+  }
+ ],
+ "summary": "改动只涉及测试夹具，等待条件(Run 订阅 tailnet 状态)确实晚于 Sunshine 启动完成。给 startInstance 加 300ms 延迟后，base 上整包 17 个用例失败，head 上整包通过。未放宽断言也未删用例，等待有 3 秒超时上限，Run 提前退出时立即失败。",
+ "created_at": "2026-12-10T13:27:58Z"
+}
