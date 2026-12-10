@@ -1,6 +1,6 @@
 // desk-link 后台服务运行主流程的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-06
+// 修改日期：2026-12-10
 
 package daemon
 
@@ -27,10 +27,16 @@ type fakeTailnetNode struct {
 	events     chan tailnet.StateEvent
 	startCount int
 	stopCount  int
+	// watchCalled 在首次调用 WatchState 时关闭，Run 在被控端串流启动流程结束后才订阅状态
+	watchCalled chan struct{}
+	watchOnce   sync.Once
 }
 
 func newFakeTailnetNode() *fakeTailnetNode {
-	return &fakeTailnetNode{events: make(chan tailnet.StateEvent, 8)}
+	return &fakeTailnetNode{
+		events:      make(chan tailnet.StateEvent, 8),
+		watchCalled: make(chan struct{}),
+	}
 }
 
 func (node *fakeTailnetNode) Start(_ context.Context) error {
@@ -52,6 +58,10 @@ func (node *fakeTailnetNode) Stop() error {
 }
 
 func (node *fakeTailnetNode) WatchState(_ context.Context) (<-chan tailnet.StateEvent, error) {
+	node.watchOnce.Do(func() {
+		close(node.watchCalled)
+	})
+
 	if node.watchErr != nil {
 		return nil, node.watchErr
 	}
