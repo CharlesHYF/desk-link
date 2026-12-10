@@ -25,15 +25,15 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "b890f3aa55b6032ef94cabeda9285af103de4b27c5b2833d264462e8ac2024d5",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t4.752s"
+   "output_sha256": "877f713b8a289db8b625b1a3a1938771406f7a45293b98509e4d7c460b8477fc",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t4.951s"
   },
   {
    "cmd": "cd apps/desktop/frontend && npx vitest run tests/store/permissionGuide.test.ts tests/views/onboarding.test.ts tests/views/shell.test.ts tests/store/setup.test.ts",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "6e0149c2f0939d290ba8baffb8f775fb4472047b1006a10f31ceacdea98bd22e",
+   "output_sha256": "297c6d8cd909dd9feaa536f3d974ddd78da0a8b8517a50a238574d7edc799a74",
    "output_tail": "\nstderr | tests/views/shell.test.ts > Shell 窗口外壳 > 重新授权弹框打开期间窗口获得焦点时，去过系统设置则先重启 Sunshine 复查\n[Vue warn]: Failed to resolve component: DeskPermissionList\nIf this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. \n  at <Index> \n  at <Index ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
   },
   {
@@ -47,5 +47,5 @@
  ],
  "findings": [],
  "summary": "新 head a889c92 相对 base 8ce1e8c 的改动与旧 PR 差异（fd39fce..dbe8d31）逐行一致，同为 12 个文件、+236/-19，没有冲突标记。daemon 整包测试、4 个前端测试文件和规范校验都已实跑通过。上一轮在旧 head 上已核实：修复前复现测试失败、修复后通过，权限已就绪时服务端仍拒绝重启。",
- "created_at": "2026-12-10T13:35:48Z"
+ "created_at": "2026-12-10T14:22:22Z"
 }
