@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/core-watchpath-respawn",
+ "verified_sha": "ea111e6680de11e04773db30d585f6abeda234db",
+ "base_sha": "e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:aa86a9ef260ff4dce",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/core-watchpath-respawn:ea111e6680de",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "8a6a083defbefe4f2761a6adf5297fe182eacc7acac34e61056916abe51f3119",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.921s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.190s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/appwatch/ ./packages/core/macdeploy/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5d533057c74e3777b73a60bf06652d6f648fda30ddf68b5cf5305d2c14ee03cd",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/appwatch\t(cached)\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t(cached)"
+  },
+  {
+   "cmd": "go vet ./apps/host-service/internal/appwatch/ ./packages/core/macdeploy/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed e398c5225d26a387c9a5f8abe6e8f4b98a8d6557",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/core_maintenance_respawn_test_cases.md",
+   "line": 26,
+   "description": "文档称已安装用户升级后会因服务版本不一致重新部署，plist 随之重写。本 PR 没有改动这部分逻辑，也没有测试覆盖这个升级路径。",
+   "evidence": "packages/core/macdeploy/status.go:81-82 在 serviceVersion != expected.Version 时返回 StateOutdated。新间隔能否生效取决于发版时版本号是否变化，本 diff 未涉及。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/appwatch/watcher.go",
+   "line": 94,
+   "description": "维护模式下 run() 先赋值 pollOnlySource，覆盖了 options.EventSource。测试 TestWatcherMaintenanceDoesNotWatchAppPath 传入 fake 信号源，只能证明 fake 的 Watch 没被调用，没有直接断言维护模式使用的就是 pollOnlySource。",
+   "evidence": "watcher.go:94-98；watcher_test.go 新增的 TestWatcherMaintenanceDoesNotWatchAppPath"
+  }
+ ],
+ "summary": "改动与 PR 说明一致：core plist 的 StartInterval 由 15 改为 300 秒，维护检查只轮询、不再监视应用包路径，常驻监视同一路径重复失败只告警一次。appwatch 与 macdeploy 的相关测试通过，go vet 无告警，规范校验通过。",
+ "created_at": "2026-12-10T01:01:12Z"
+}
