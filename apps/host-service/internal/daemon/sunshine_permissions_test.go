@@ -344,3 +344,36 @@ func TestMacHostClosesAdmissionImmediatelyWhenScreenPermissionRevoked(t *testing
 
 	assert.False(t, stream.permissionState.wasHostReady)
 }
+
+func TestRestartRechecksWhenRunningSunshineStillReportsDenied(t *testing.T) {
+	stream, instance, _ := newPermissionStreamFixture(t)
+	ctx := context.Background()
+
+	_, err := stream.UpdateSunshinePermissionCheck(ctx, desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_START)
+	require.NoError(t, err)
+	require.Equal(t, 1, instance.starts)
+
+	// 运行中的 Sunshine 在用户于系统设置授权后仍返回 denied，只有新进程才能读到授权结果
+	status := stream.GetSunshinePermissionStatus(ctx)
+	require.Equal(t, string(sunshine.PermissionDenied), status.GetScreenRecording().GetStatus())
+	require.False(t, status.GetIsRestartRequired())
+
+	_, err = stream.UpdateSunshinePermissionCheck(ctx, desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_RESTART)
+	require.NoError(t, err, "必需权限未授权时允许重启 Sunshine 复查")
+	assert.Equal(t, 2, instance.starts)
+}
+
+func TestRestartIsRejectedWhenHostIsReady(t *testing.T) {
+	stream, instance, _ := newPermissionStreamFixture(t)
+	ctx := context.Background()
+	instance.client.permissions.ScreenRecording.Status = sunshine.PermissionGranted
+
+	_, err := stream.UpdateSunshinePermissionCheck(ctx, desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_START)
+	require.NoError(t, err)
+	stream.permissionState.readyAfter = time.Now().Add(-time.Second)
+	require.True(t, stream.GetSunshinePermissionStatus(ctx).GetIsHostReady())
+
+	_, err = stream.UpdateSunshinePermissionCheck(ctx, desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_RESTART)
+	require.Error(t, err, "权限已就绪时不重启 Sunshine")
+	assert.Equal(t, 1, instance.starts)
+}

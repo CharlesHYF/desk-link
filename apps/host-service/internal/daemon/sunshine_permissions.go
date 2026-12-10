@@ -98,7 +98,7 @@ func (stream *hostStream) UpdateSunshinePermissionCheck(ctx context.Context, act
 		}
 	case desklinkv1.SunshinePermissionCheckAction_SUNSHINE_PERMISSION_CHECK_ACTION_RESTART:
 		current := stream.querySunshinePermissions(ctx)
-		if !current.GetIsRestartRequired() {
+		if !current.GetIsRestartRequired() && !hasMissingRequiredPermission(current) {
 			return nil, localservice.ErrPermissionActionUnavailable
 		}
 
@@ -251,6 +251,22 @@ func (stream *hostStream) buildSunshinePermissionStatus(active macdeploy.Process
 	}
 
 	return response
+}
+
+// hasMissingRequiredPermission 判断是否有必需且可验证的权限仍为未授权或尚未申请。
+// 运行中的 Sunshine 不会读到之后在系统设置中授予的权限，需要重启后由新进程复查。
+func hasMissingRequiredPermission(response *desklinkv1.GetSunshinePermissionStatusResponse) bool {
+	for _, item := range []*desklinkv1.SunshinePermissionStatus{response.GetScreenRecording(), response.GetInput()} {
+		if item == nil || !item.GetIsRequired() || !item.GetIsVerifiable() {
+			continue
+		}
+
+		if item.GetStatus() == string(sunshine.PermissionDenied) || item.GetStatus() == string(sunshine.PermissionNotDetermined) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func permissionCheckResponse(status desklinkv1.SunshinePermissionCheckStatus) *desklinkv1.GetSunshinePermissionStatusResponse {

@@ -1,7 +1,7 @@
 /**
  * 被控权限引导状态的单元测试：打开开关的分支、轮询与焦点检测、自动允许与暂不授权
  * 创建日期：2026-12-08
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-10
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import {
 	closePermissionGuide,
 	deskStatus,
 	openPermissionGuide,
+	openPermissionSettings,
 	permissionGuideState,
 	prototypeState,
 	requestRemoteControlAllowed,
@@ -23,11 +24,15 @@ import {
 const fakeSource = vi.hoisted(() => ({
 	getPermissionStatus: vi.fn(),
 	setRemoteControlAllowed: vi.fn(),
+	openPermissionSettings: vi.fn(),
+	updatePermissionCheck: vi.fn(),
 }));
 
 vi.mock("@/services", () => ({
 	deskSetupSource: {
 		getPermissionStatus: fakeSource.getPermissionStatus,
+		openPermissionSettings: fakeSource.openPermissionSettings,
+		updatePermissionCheck: fakeSource.updatePermissionCheck,
 	},
 	deskDataSource: {
 		setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
@@ -44,6 +49,9 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	fakeSource.getPermissionStatus.mockReset().mockResolvedValue(buildPermissionStatus("missing", "missing"));
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
+	fakeSource.openPermissionSettings.mockReset().mockResolvedValue(undefined);
+	fakeSource.updatePermissionCheck.mockReset().mockResolvedValue(undefined);
+	setupState.isAwaitingPermissionGrant = false;
 	setupState.permissionStatus = buildPermissionStatus("missing", "missing");
 	prototypeState.isAllowRemote = false;
 	deskStatus.isRemoteControlAllowed = false;
@@ -181,6 +189,43 @@ describe("引导打开期间", () => {
 		expect(fakeSource.getPermissionStatus.mock.calls.length).toBe(callsAfterOpen + 1);
 		expect(fakeSource.setRemoteControlAllowed).toHaveBeenCalledTimes(1);
 		expect(permissionGuideState.isOpen).toBe(false);
+	});
+
+	it("去系统设置授权后回到窗口时重启 Sunshine 复查，新进程读到授权后自动允许", async () => {
+		await requestRemoteControlAllowed(true);
+		await openPermissionSettings("screen-recording");
+
+		fakeSource.updatePermissionCheck.mockImplementation(async () => {
+			fakeSource.getPermissionStatus.mockResolvedValue(buildPermissionStatus("granted", "granted"));
+		});
+		window.dispatchEvent(new Event("focus"));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.updatePermissionCheck).toHaveBeenCalledWith({
+			action: "restart",
+		});
+		expect(fakeSource.setRemoteControlAllowed).toHaveBeenCalledTimes(1);
+		expect(permissionGuideState.isOpen).toBe(false);
+	});
+
+	it("没有去系统设置时窗口获得焦点不重启 Sunshine", async () => {
+		await requestRemoteControlAllowed(true);
+
+		window.dispatchEvent(new Event("focus"));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.updatePermissionCheck).not.toHaveBeenCalled();
+	});
+
+	it("每次去系统设置后只在回到窗口时重启一次", async () => {
+		await requestRemoteControlAllowed(true);
+		await openPermissionSettings("input");
+
+		window.dispatchEvent(new Event("focus"));
+		document.dispatchEvent(new Event("visibilitychange"));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(fakeSource.updatePermissionCheck).toHaveBeenCalledTimes(1);
 	});
 
 	it("自动允许失败时提示失败原因并关闭引导", async () => {
