@@ -363,7 +363,7 @@ func newStreamFixture(t *testing.T) *streamFixture {
 	return fixture
 }
 
-// runFixture 启动 Run 并等待接口就绪，返回停止函数，调用后等待 Run 退出。
+// runFixture 启动 Run 并等待 Sunshine 启动流程结束，返回停止函数，调用后等待 Run 退出。
 func (fixture *streamFixture) runFixture(t *testing.T) func() {
 	t.Helper()
 
@@ -375,7 +375,16 @@ func (fixture *streamFixture) runFixture(t *testing.T) func() {
 		done <- Run(ctx, logger, fixture.options)
 	}()
 
-	waitForFile(t, fixture.options.LocalAPIDiscoveryPath)
+	// 本地接口发现文件早于 Sunshine 启动写入，改为等待 Run 在串流启动流程结束后订阅 tailnet 状态
+	select {
+	case <-fixture.node.watchCalled:
+	case err := <-done:
+		cancel()
+		t.Fatalf("Run 在 Sunshine 启动流程结束前退出: %v", err)
+	case <-time.After(apiWaitTimeout):
+		cancel()
+		t.Fatal("等待 Sunshine 启动流程结束超时")
+	}
 
 	return func() {
 		cancel()
