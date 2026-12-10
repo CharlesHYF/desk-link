@@ -1,6 +1,6 @@
 // 设备连接、取消、结束会话与连接事件推送的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 package deskservice
 
@@ -1030,6 +1030,26 @@ func TestConnectByCodeAppliesQualityArgsAndDisplay(t *testing.T) {
 	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(plan.Selection)}, fix.runner.getStreamArgs())
 	assert.Zero(t, fix.runner.getPlainStarts())
 	assert.Equal(t, []string{"192.168.1.41"}, fakeQuality.buildDevices)
+}
+
+func TestConnectByCodeQualityUnavailableLogsInfoInsteadOfWarn(t *testing.T) {
+	fix := newFixture(t)
+	fakeQuality := newFakeSessionQuality(ConnectQuality{})
+	fakeQuality.buildError = ErrConnectQualityUnavailable
+	fix.useQuality(fakeQuality)
+
+	var logOutput bytes.Buffer
+
+	fix.service.logger = slog.New(slog.NewTextHandler(&logOutput, nil))
+
+	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	<-fakeQuality.watchStarted
+
+	assert.Equal(t, 1, fix.runner.getPlainStarts())
+	assert.NotContains(t, logOutput.String(), "level=WARN")
+	assert.NotContains(t, logOutput.String(), "构建连接画质失败")
+	assert.Equal(t, 1, strings.Count(logOutput.String(), "level=INFO msg=局域网直连按默认画质连接"))
 }
 
 func TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce(t *testing.T) {

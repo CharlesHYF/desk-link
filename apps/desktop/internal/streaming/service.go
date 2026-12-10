@@ -1,6 +1,6 @@
 // 画质 Wails 服务，向界面提供画质可选项、选择保存、显示器切换与被控端变化推送
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-10
 
 // Package streaming 汇总控制端画质：计算可选项、保存选择、监视被控端变化并在中继时降档。
 package streaming
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"path/filepath"
 	"sync"
 	"syscall"
@@ -682,6 +683,11 @@ func BuildConnectDisplayID(requestedDisplayID string, options quality.Options) s
 func (service *Service) BuildConnectQuality(ctx context.Context, deviceID string) (deskservice.ConnectQuality, error) {
 	if deviceID == "" {
 		return deskservice.ConnectQuality{}, ErrDeviceIDRequired
+	}
+
+	// 连接码直连以 IP 作设备 ID，会话建立前本机服务按 tailnet 设备查不到对端信息
+	if _, err := netip.ParseAddr(deviceID); err == nil {
+		return deskservice.ConnectQuality{}, deskservice.ErrConnectQualityUnavailable
 	}
 
 	setting := service.store.GetDevice(deviceID)

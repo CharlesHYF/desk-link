@@ -1,6 +1,6 @@
 // 画质 Wails 服务单元测试，使用假本地接口客户端、假能力查询与假事件推送
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-10
 
 package streaming
 
@@ -126,11 +126,14 @@ type fakePeer struct {
 	watchCount     int
 	switchRequests []*desklinkv1.SwitchPeerDisplayRequest
 	switchError    error
+	hostInfoCount  int
 }
 
 func (peer *fakePeer) GetPeerHostInfo(ctx context.Context, request *connect.Request[desklinkv1.GetPeerHostInfoRequest]) (*connect.Response[desklinkv1.GetPeerHostInfoResponse], error) {
 	peer.mutex.Lock()
 	defer peer.mutex.Unlock()
+
+	peer.hostInfoCount++
 
 	if peer.hostError != nil {
 		return nil, peer.hostError
@@ -767,6 +770,21 @@ func TestBuildConnectQualityFallsBackToDirectWhenLinkUnavailable(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, plan.IsRelay)
 	assert.Equal(t, quality.PresetBalanced, plan.Selection.Preset)
+}
+
+func TestBuildConnectQualityReturnsUnavailableForIPAddressWithoutQueryingPeer(t *testing.T) {
+	fixture := newServiceFixture(t)
+
+	for _, address := range []string{"192.168.37.128", "fe80::1", "100.64.0.2"} {
+		_, err := fixture.service.BuildConnectQuality(context.Background(), address)
+
+		assert.ErrorIs(t, err, deskservice.ErrConnectQualityUnavailable, address)
+	}
+
+	fixture.peer.mutex.Lock()
+	defer fixture.peer.mutex.Unlock()
+
+	assert.Zero(t, fixture.peer.hostInfoCount, "IP 直连在会话建立前不查询对端设备信息")
 }
 
 func TestBuildConnectQualityReadsDisplayFromMemoryThenStore(t *testing.T) {
