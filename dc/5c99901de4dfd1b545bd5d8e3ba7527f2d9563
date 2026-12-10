@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/stop-cancels-reconnect",
+ "verified_sha": "dc5c99901de4dfd1b545bd5d8e3ba7527f2d9563",
+ "base_sha": "8ce1e8c445bc453a635d3f638386497f3f41775a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:x",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/stop-cancels-reconnect:dc5c99901de4",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "e7532698982394a8aa8326208a6c39ff6dbdabe1050683b8031dc03814081495",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.905s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.574s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go build ./packages/proto/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/connector/ ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/streaming/ ./apps/host-service/internal/connection/ -count=1 -race",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "61cd07a39bf43ac7b6410bdcbff41c39d2dbcc810fe067d1345f7c538f65e3b6",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000020.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-1759666913/000054.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 8ce1e8c445bc453a635d3f638386497f3f41775a",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/process_test.go",
+   "line": 0,
+   "description": "moonlight 包的新增取消用例在还原 process.go 后仍然通过，没有覆盖 Launcher.Stream 已取消 ctx 时不启动进程的改动。该保护由 connector 层测试间接覆盖，不影响结论。",
+   "evidence": "在 vtmp57 还原 process.go 后，go test ./apps/desktop/internal/moonlight/ 仍输出 ok"
+  }
+ ],
+ "summary": "PR #57 的修复成立：退出检查改用 require_active_session 后，被控端结束会话不再被当作切换显示器，Stop 后重连、Restream、迟到的检查结果都不会再启动 Moonlight。proto 生成代码可编译，相关包的测试在 -race 下全部通过，还原实现文件后复现测试按预期失败。",
+ "created_at": "2026-12-10T14:00:49Z"
+}
