@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/mac-host-transient-permission",
+ "verified_sha": "fbe20e210ef1a72ca9d65143e06c47ee5e5f51ea",
+ "base_sha": "c0a859d6e0ef94b6d9e1f0a599e128fe1dee14c9",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:af70bd5f5d3b84204",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/mac-host-transient-permission:fbe20e210ef1",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "b45aed3ac9d129d1efbe7745d3719344e8411bfc6482b6abaa653a8477db741a",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon -run TestMacHost -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a73c85509c284fc1af7bc0a5e9391a528467d522dd385f1883e6a46bd8895dbb",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.706s"
+  },
+  {
+   "cmd": "go vet ./apps/host-service/internal/daemon",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed c0a859d6e0ef94b6d9e1f0a599e128fe1dee14c9",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/overview.md",
+   "line": 303,
+   "description": "文档写宽限期内不接受新会话，但代码只是提前 return 保持现状，没有主动阻止新会话。",
+   "evidence": "apps/host-service/internal/daemon/sunshine_permissions.go:354-356"
+  }
+ ],
+ "summary": "修复逻辑正确：已可被控后权限查询失败（UNAVAILABLE，或 CHECKING 且无权限数据）连续不超过 15 秒时保持会话与转发，权限被拒绝等明确结果仍立即撤回。新增三个回归用例、go vet 与规范检查均通过。",
+ "created_at": "2026-12-10T03:14:35Z"
+}
