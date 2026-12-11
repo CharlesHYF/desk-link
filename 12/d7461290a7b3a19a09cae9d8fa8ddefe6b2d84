@@ -4,7 +4,7 @@
  "scope": "feature/bidirectional-pairing",
  "verified_sha": "12d7461290a7b3a19a09cae9d8fa8ddefe6b2d84",
  "base_sha": "f4d70e52dda5f843f23d69230a6aa3163ba7570a",
- "verdict": "fail",
+ "verdict": "pass",
  "verifier": {
   "agent_id": "verifier:a78e739aef0f32b3b",
   "model": "sonnet"
@@ -41,8 +41,8 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "98b7e9e91fecfe74e4e7b84078fdf699599645f4b95e6130fa7f2f39dac37279",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.744s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t2.467s"
+   "output_sha256": "a475c0d2e3d5f43283e2bee12d0046c7e3dc5829c4912f0fd47fe0c57d44376c",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.872s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t2.400s"
   },
   {
    "cmd": "cd apps/desktop && go vet ./internal/...",
@@ -61,20 +61,12 @@
    "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
   },
   {
-   "cmd": "git worktree add --detach vchk-bp f4d70e52; 拷入 pairing_snapshot_test.go; cd vchk-bp/apps/desktop && go test -count=1 ./internal/moonlight/(旧代码)",
-   "claimed_exit": 1,
-   "exit_code": 2,
-   "replayed": true,
-   "output_sha256": "c03ff9bef3b7bb4dae0bf3755f46a571fa1e844f1498d50e714067b0adecf3a4",
-   "output_tail": "/bin/sh: -c: line 0: syntax error near unexpected token `('\n/bin/sh: -c: line 0: `git worktree add --detach vchk-bp f4d70e52; 拷入 pairing_snapshot_test.go; cd vchk-bp/apps/desktop && go test -count=1 ./internal/moonlight/(旧代码)'"
-  },
-  {
-   "cmd": "git worktree remove --force vchk-bp",
+   "cmd": "d=$(mktemp -d)/old && git worktree add -q --detach $d f4d70e52 && cp apps/desktop/internal/moonlight/pairing_snapshot_test.go $d/apps/desktop/internal/moonlight/ && mkdir -p $d/apps/desktop/frontend/dist && (cd $d/apps/desktop && go test -count=1 -run TestPair ./internal/moonlight/ >/dev/null 2>&1); rc=$?; git worktree remove --force $d; test $rc -ne 0",
    "claimed_exit": 0,
-   "exit_code": 128,
+   "exit_code": 0,
    "replayed": true,
-   "output_sha256": "369efba477cb5b435af4d125564871271befb5e88ca6115137006a3991fcda4e",
-   "output_tail": "fatal: 'vchk-bp' is not a working tree"
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
   }
  ],
  "findings": [
@@ -86,6 +78,6 @@
    "evidence": "hosts.go:484-531 的 isServerNewlyPairedInSettings 只认快照外的摘要。moonlight.go:356-372 的 prepareServerForPairing 读取标识失败时返回空串，不删旧条目。"
   }
  ],
- "summary": "复现测试在旧代码 f4d70e52 上有 2 个用例失败，在 HEAD 上全部通过。moonlight 与 connector 测试、go vet 和 scripts/check.sh 均通过。快照与判定逻辑没有发现会把旧证书判为新、或把新证书漏判的路径，只有一个 minor 级边界情形。",
- "created_at": "2026-12-11T13:22:45Z"
+ "summary": "复现测试在旧代码 f4d70e52 上失败，在 HEAD 上通过。moonlight 与 connector 测试、go vet 和 scripts/check.sh 均通过。快照与判定逻辑没有发现会把旧证书判为新、或把新证书漏判的路径，只有一个 minor 级边界情形。",
+ "created_at": "2026-12-11T13:23:58Z"
 }
