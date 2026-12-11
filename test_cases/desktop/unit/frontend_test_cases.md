@@ -69,7 +69,7 @@
 | FE-066 | P0 | 保存选择与切换显示器 | spy 数据源 | saveQualitySelection、switchQualityDisplay，成功与失败 | 请求带完整选择与当前显示器并用返回值刷新；失败保留原选项并记录错误（含会话中切换虚拟显示器被拒绝） | 与预计一致 | Pass | 同上 |
 | FE-067 | P0 | 订阅引用计数 | spy 数据源 | 多次 startQualityWatch、acquireQualityDevice 与重复释放 | 多个调用方共用一组事件订阅，全部取消后才取消；设备订阅在最后一个使用方释放后才调用 StopWatchingHostInfo；取消失败不抛出 | 与预计一致 | Pass | 同上 |
 | FE-068 | P1 | 默认档位读取与保存 | spy 数据源 | loadDefaultPreset、changeDefaultPreset，成功与失败 | 读取写入状态；保存只传档位名；失败保留原值并记录错误 | 与预计一致 | Pass | 同上 |
-| FE-069 | P0 | 画质选择器渲染服务返回的选项 | 模拟画质数据 | 挂载 DeskQualityPicker | 三档预设名称原样显示并追加自定义，当前档位高亮；分辨率、帧率、编码按服务顺序渲染；目标与本机能力文案取自服务；读取中显示加载状态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-069 | P0 | 画质选择器渲染服务返回的选项 | 模拟画质数据 | 挂载 DeskQualityPicker | 预设下拉框显示当前档位，展开后三档预设名称原样显示并追加自定义，当前档位高亮；分辨率、帧率、编码按服务顺序渲染；目标与本机能力文案取自服务；读取中显示加载状态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
 | FE-070 | P0 | 置灰选项与原因提示 | 服务返回置灰的帧率、编码、HDR、分辨率 | 挂载并点击置灰分辨率 | 置灰项带 disabled，提示内容为服务返回的 reason，可选项提示被禁用；点击置灰项不保存 | 与预计一致 | Pass | 同上 |
 | FE-071 | P0 | 码率提示与调整说明 | bitrate.isHigh 为 true；adjustments 两条 | 挂载 | 显示"码率明显高于推荐值，可能超出网络带宽"与推荐码率；isHigh 为 false 时不显示；两条调整说明逐条展示；滑块范围与步长取自服务；松开滑块以自定义档位保存 | 与预计一致 | Pass | 同上 |
 | FE-072 | P0 | 选择变更调用保存 | 模拟画质数据 | 点击预设、分辨率、帧率、编码、HDR 开关 | 分别以对应字段调用 saveQualitySelection（非预设改动为 custom，沿用其他数值）并用返回值刷新；保存失败显示错误态且不抛出未处理拒绝 | 与预计一致 | Pass | 同上 |
@@ -82,7 +82,7 @@
 | FE-079 | P0 | 串流页显示器列表为空时回退默认显示器 | 真实设备 displays 为空，画质数据源不可用 | 挂载串流页，打开画质面板与显示器面板 | qualityMonitorId 为 DEFAULT_DISPLAY 编号，画质面板显示当前显示器"主屏"，显示器面板列出默认显示器；画质事件订阅失败时不抛错 | 与预计一致 | Pass | `tests/views/stream.test.ts` |
 | FE-080 | P1 | 设置页显示器列表为空时回退默认显示器 | 真实设备 displays 为空，画质数据源不可用 | 挂载 QualitySection | 显示器标签列出默认显示器，折叠行保持收起，不抛错 | 与预计一致 | Pass | `tests/views/qualitySection.test.ts` |
 | FE-081 | P1 | 中继事件后重新读取失败与多设备隔离 | startQualityWatch 已订阅；getQualityOptions 拒绝 | 推送 relay-downgraded、direct-restored；两台设备分别推送 | 重新读取失败时锁定状态、提示与恢复按钮保持并记录错误、加载状态结束且不抛出未处理的拒绝；一台设备的降档不改变另一台设备的锁定与恢复按钮 | 与预计一致 | Pass | `tests/store/quality.test.ts` |
-| FE-082 | P0 | 保存失败后画质选择器控件回到实际生效的选择 | 保存画质选择的调用被拒绝 | 点击高清预设、HDR 开关，拖动码率滑块并松开 | 预设标签仍高亮原档位，HDR 开关回到原状态，滑块与码率数值回到原值，并显示错误态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
+| FE-082 | P0 | 保存失败后画质选择器控件回到实际生效的选择 | 保存画质选择的调用被拒绝 | 在预设下拉框中选择高清、点击 HDR 开关，拖动码率滑块并松开 | 预设下拉框仍显示原档位，HDR 开关回到原状态，滑块与码率数值回到原值，并显示错误态 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
 | FE-083 | P0 | 切换显示器失败后单选回到实际生效的显示器 | switchDisplay 被拒绝（含会话中切换虚拟显示器的错误） | 在设备卡片显示器对话框与串流页显示器面板选择另一块显示器 | 单选仍停在服务返回的显示器，面板显示错误原因 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
 | FE-084 | P0 | 保存默认档位失败后档位标签回到已保存的档位 | setDefaultPreset 被拒绝 | 在设置页点击另一个默认档位 | 标签仍高亮原默认档位，显示保存失败的错误 | 与预计一致 | Pass | `tests/components/DeskQualityPicker.test.ts` |
 | FE-085 | P0 | （作废）防窥开关切换后画质选项重新读取 | 防窥推迟到后续版本（2026-12-08 负责人决定，decisions.md 31），开关与 `prototypeState.isPrivacyOn` 已移除 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/store/quality.test.ts`、`tests/components/DeskQualityPicker.test.ts` |

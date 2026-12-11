@@ -233,7 +233,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | `loadDefaultPreset()`、`changeDefaultPreset(preset)` | 默认档位只存档位名（`hd`、`balanced`、`smooth`） |
 
 界面接入：
-- `DeskQualityPicker`（属性 `deviceId`、`compact`）挂载时订阅事件、登记设备并读取选项，卸载时全部释放；按 `presets` 渲染三档加"自定义"，分辨率、帧率、编码、HDR 按 `isDisabled` 置灰并用提示显示 `reason`，码率滑块范围与步长取 `bitrate`，`bitrate.isHigh` 时显示"码率明显高于推荐值，可能超出网络带宽"，`adjustments` 逐条展示；`isRelay` 或收到降档事件时除流畅外的档位、自定义与全部详情选项不可选并显示"已切换到中继，画质降为流畅"；收到恢复直连事件后显示"恢复为 {原档位}"按钮；`isVirtualDisplay` 时目标显示"虚拟显示器（防窥）"并展开说明；任何选择变更调用保存，码率在松开滑块后保存；读取失败显示错误消息与重试按钮。
+- `DeskQualityPicker`（属性 `deviceId`、`compact`）挂载时订阅事件、登记设备并读取选项，卸载时全部释放；按 `presets` 以下拉框渲染三档加"自定义"（预设名称含分辨率、帧率与码率，分段标签在窄窗口中放不下），分辨率、帧率、编码、HDR 按 `isDisabled` 置灰并用提示显示 `reason`，码率滑块范围与步长取 `bitrate`，`bitrate.isHigh` 时显示"码率明显高于推荐值，可能超出网络带宽"，`adjustments` 逐条展示；`isRelay` 或收到降档事件时除流畅外的档位、自定义与全部详情选项不可选并显示"已切换到中继，画质降为流畅"；收到恢复直连事件后显示"恢复为 {原档位}"按钮；`isVirtualDisplay` 时目标显示"虚拟显示器（防窥）"并展开说明；任何选择变更调用保存，码率在松开滑块后保存；读取失败显示错误消息与重试按钮。
 - 设备卡片"更多"菜单（仅在线设备）：显示器对话框列出 `host.displays` 的名称、原生分辨率、最高刷新率、HDR 与主屏，选择调用切换显示器，关闭时释放订阅；画质对话框打开 `DeskQualityPicker`。
 - 串流页会话面板：状态栏显示当前档位与选择摘要，画质面板显示当前显示器，显示器面板列出显示器并点击切换，切换失败在面板显示原因，被控端自动切换显示器时提示"被控端显示器已断开，已切换到 <显示器名>"（规则见状态同步表），画质面板嵌入紧凑的 `DeskQualityPicker`。
 - 设置页画质区：默认档位只提供流畅、均衡、高清，显示器标签在多于一块时展开，目标设备下嵌入 `DeskQualityPicker`。

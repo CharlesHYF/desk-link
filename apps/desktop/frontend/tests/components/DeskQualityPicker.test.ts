@@ -1,9 +1,9 @@
 /**
  * 画质选择器、设置页画质区与串流页显示器面板的单元测试：渲染服务返回的选项、置灰与原因提示、码率提示、调整说明、中继锁定、恢复按钮、错误重试、保存失败后控件回退与设备卡片更多菜单
  * 创建日期：2026-12-06
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-11
  */
-import { flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -17,7 +17,7 @@ import DeviceCard from "@/views/Devices/components/DeviceCard/index.vue";
 import QualitySection from "@/views/Settings/components/QualitySection/index.vue";
 import StreamView from "@/views/Stream/index.vue";
 
-import type { DOMWrapper, VueWrapper } from "@vue/test-utils";
+import type { VueWrapper } from "@vue/test-utils";
 import type { QualityOptionsRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
@@ -117,20 +117,42 @@ async function mountPicker(isCompact = false): Promise<VueWrapper> {
 }
 
 /**
- * 查找某个标签页按钮
+ * 展开画质预设下拉框，返回菜单中的全部选项
  * @param picker 画质选择器
- * @param text 按钮文字
  */
-function findTab(picker: VueWrapper, text: string): DOMWrapper<Element> {
-	const tabs = picker.findAll("[role=\"tab\"]");
+async function openPresetOptions(picker: VueWrapper): Promise<DOMWrapper<Element>[]> {
+	const trigger = picker.find("[data-testid=\"quality-presets\"] [role=\"combobox\"]");
 
-	for (const tab of tabs) {
-		if (tab.text().startsWith(text)) {
-			return tab;
+	if (trigger.attributes("aria-expanded") !== "true") {
+		await trigger.trigger("click");
+	}
+
+	return new DOMWrapper(document.body).findAll(".ch-select__menu [role=\"option\"]");
+}
+
+/**
+ * 展开画质预设下拉框并查找文字以指定内容开头的选项
+ * @param picker 画质选择器
+ * @param text 选项文字
+ */
+async function findPresetOption(picker: VueWrapper, text: string): Promise<DOMWrapper<Element>> {
+	const presetOptions = await openPresetOptions(picker);
+
+	for (const presetOption of presetOptions) {
+		if (presetOption.text().startsWith(text)) {
+			return presetOption;
 		}
 	}
 
-	throw new Error(`没有找到标签页 ${text}`);
+	throw new Error(`没有找到画质预设 ${text}`);
+}
+
+/**
+ * 读取画质预设下拉框当前显示的文字
+ * @param picker 画质选择器
+ */
+function getSelectedPresetText(picker: VueWrapper): string {
+	return picker.find("[data-testid=\"quality-presets\"] [role=\"combobox\"]").text();
 }
 
 /**
@@ -180,14 +202,16 @@ describe("DeskQualityPicker 渲染服务返回的选项", () => {
 			displayId: "",
 		});
 
-		const tabs = picker.findAll("[role=\"tab\"]");
+		expect(getSelectedPresetText(picker)).toBe("均衡 · 2560×1440 · 60 fps · 40 Mbps");
 
-		expect(tabs.length).toBe(4);
-		expect(tabs[0].text()).toBe("高清 · 3840×2160 · 120 fps · 113 Mbps");
-		expect(tabs[1].text()).toBe("均衡 · 2560×1440 · 60 fps · 40 Mbps");
-		expect(tabs[2].text()).toBe("流畅 · 1920×1080 · 60 fps · 20 Mbps");
-		expect(tabs[3].text()).toBe("自定义");
-		expect(findTab(picker, "均衡").classes()).toContain("is-active");
+		const presetOptions = await openPresetOptions(picker);
+
+		expect(presetOptions.length).toBe(4);
+		expect(presetOptions[0].text()).toBe("高清 · 3840×2160 · 120 fps · 113 Mbps");
+		expect(presetOptions[1].text()).toBe("均衡 · 2560×1440 · 60 fps · 40 Mbps");
+		expect(presetOptions[2].text()).toBe("流畅 · 1920×1080 · 60 fps · 20 Mbps");
+		expect(presetOptions[3].text()).toBe("自定义");
+		expect((await findPresetOption(picker, "均衡")).classes()).toContain("is-active");
 	});
 
 	it("分辨率、帧率、编码选项按服务返回的顺序渲染，当前选择高亮", async () => {
@@ -224,13 +248,13 @@ describe("DeskQualityPicker 渲染服务返回的选项", () => {
 		const picker = await mountPicker();
 
 		expect(picker.find("[data-testid=\"quality-loading\"]").exists()).toBe(true);
-		expect(picker.find("[role=\"tablist\"]").exists()).toBe(false);
+		expect(picker.find("[data-testid=\"quality-presets\"]").exists()).toBe(false);
 
 		resolveOptions(await buildOptions());
 		await flushPromises();
 
 		expect(picker.find("[data-testid=\"quality-loading\"]").exists()).toBe(false);
-		expect(picker.find("[role=\"tablist\"]").exists()).toBe(true);
+		expect(picker.find("[data-testid=\"quality-presets\"]").exists()).toBe(true);
 	});
 });
 
@@ -400,7 +424,7 @@ describe("DeskQualityPicker 保存选择", () => {
 
 		const picker = await mountPicker();
 
-		await findTab(picker, "高清").trigger("click");
+		await (await findPresetOption(picker, "高清")).trigger("click");
 		await flushPromises();
 
 		expect(fakeSource.saveQualitySelection).toHaveBeenCalledWith(expect.objectContaining({
@@ -408,7 +432,7 @@ describe("DeskQualityPicker 保存选择", () => {
 			displayId: "display-1",
 			preset: "hd",
 		}));
-		expect(findTab(picker, "高清").classes()).toContain("is-active");
+		expect((await findPresetOption(picker, "高清")).classes()).toContain("is-active");
 		expect(picker.find("input[type=\"range\"]").element).toHaveProperty("value", "113");
 	});
 
@@ -489,7 +513,7 @@ describe("DeskQualityPicker 保存选择", () => {
 
 		expect(picker.find("[data-testid=\"quality-error\"]").text()).toContain("读取被控端信息失败: 超时");
 		expect(picker.find("[data-testid=\"quality-retry\"]").exists()).toBe(true);
-		expect(picker.find("[role=\"tablist\"]").exists()).toBe(true);
+		expect(picker.find("[data-testid=\"quality-presets\"]").exists()).toBe(true);
 	});
 });
 
@@ -501,14 +525,14 @@ describe("DeskQualityPicker 保存失败后控件回到实际生效的选择", (
 		fakeSource.saveQualitySelection.mockRejectedValue(new Error("无法连接本机 DeskLink 服务"));
 
 		const picker = await mountPicker();
-		const activeBefore = picker.find("[role=\"tab\"].is-active").text();
+		const activeBefore = getSelectedPresetText(picker);
 
-		await findTab(picker, "高清").trigger("click");
+		await (await findPresetOption(picker, "高清")).trigger("click");
 		await flushPromises();
 
 		expect(getDeviceQuality(DEVICE_ID).options?.selection.preset).toBe(options.selection.preset);
-		expect(picker.find("[role=\"tab\"].is-active").text()).toBe(activeBefore);
-		expect(findTab(picker, "高清").classes()).not.toContain("is-active");
+		expect(getSelectedPresetText(picker)).toBe(activeBefore);
+		expect((await findPresetOption(picker, "高清")).classes()).not.toContain("is-active");
 	});
 
 	it("保存 HDR 失败后，开关回到原状态", async () => {
@@ -568,15 +592,15 @@ describe("DeskQualityPicker 中继锁定", () => {
 		const picker = wrapper;
 
 		expect(picker.find("[data-testid=\"quality-relay\"]").text()).toContain(RELAY_TEXT);
-		expect(findTab(picker, "高清").attributes("disabled")).toBeDefined();
-		expect(findTab(picker, "均衡").attributes("disabled")).toBeDefined();
-		expect(findTab(picker, "自定义").attributes("disabled")).toBeDefined();
-		expect(findTab(picker, "流畅").attributes("disabled")).toBeUndefined();
-		expect(findTab(picker, "流畅").classes()).toContain("is-active");
+		expect((await findPresetOption(picker, "高清")).classes()).toContain("is-disabled");
+		expect((await findPresetOption(picker, "均衡")).classes()).toContain("is-disabled");
+		expect((await findPresetOption(picker, "自定义")).classes()).toContain("is-disabled");
+		expect((await findPresetOption(picker, "流畅")).classes()).not.toContain("is-disabled");
+		expect((await findPresetOption(picker, "流畅")).classes()).toContain("is-active");
 		expect(picker.find("[data-fps=\"60\"]").attributes("disabled")).toBeDefined();
 		expect(picker.find("input[type=\"range\"]").attributes("disabled")).toBeDefined();
 
-		await findTab(picker, "高清").trigger("click");
+		await (await findPresetOption(picker, "高清")).trigger("click");
 
 		expect(fakeSource.saveQualitySelection).not.toHaveBeenCalled();
 	});
@@ -587,7 +611,7 @@ describe("DeskQualityPicker 中继锁定", () => {
 		const picker = await mountPicker();
 
 		expect(picker.find("[data-testid=\"quality-relay\"]").element.closest(".desk-expand")?.classList.contains("is-open")).toBe(false);
-		expect(findTab(picker, "均衡").classes()).toContain("is-active");
+		expect((await findPresetOption(picker, "均衡")).classes()).toContain("is-active");
 
 		const relayOptions = await buildOptions("meeting-room");
 
@@ -604,9 +628,9 @@ describe("DeskQualityPicker 中继锁定", () => {
 		expect(fakeSource.getQualityOptions).toHaveBeenCalledTimes(1);
 		expect(picker.find("[data-testid=\"quality-relay\"]").text()).toContain(RELAY_TEXT);
 		expect(picker.find("[data-testid=\"quality-relay\"]").element.closest(".desk-expand")?.classList.contains("is-open")).toBe(true);
-		expect(findTab(picker, "流畅").classes()).toContain("is-active");
-		expect(findTab(picker, "均衡").classes()).not.toContain("is-active");
-		expect(findTab(picker, "高清").attributes("disabled")).toBeDefined();
+		expect((await findPresetOption(picker, "流畅")).classes()).toContain("is-active");
+		expect((await findPresetOption(picker, "均衡")).classes()).not.toContain("is-active");
+		expect((await findPresetOption(picker, "高清")).classes()).toContain("is-disabled");
 		expect(picker.find("[data-resolution=\"1920x1080\"]").attributes("disabled")).toBeDefined();
 	});
 
@@ -630,7 +654,7 @@ describe("DeskQualityPicker 中继锁定", () => {
 
 		expect(restoreButton.text()).toBe("恢复为 高清");
 		expect(picker.find("[data-testid=\"quality-relay\"]").element.closest(".desk-expand")?.classList.contains("is-open")).toBe(false);
-		expect(findTab(picker, "高清").attributes("disabled")).toBeUndefined();
+		expect((await findPresetOption(picker, "高清")).classes()).not.toContain("is-disabled");
 
 		await restoreButton.trigger("click");
 		await flushPromises();
@@ -695,7 +719,7 @@ describe("DeskQualityPicker 加载失败", () => {
 
 		expect(picker.find("[data-testid=\"quality-error\"]").text()).toContain("对方设备不在线");
 		expect(picker.find("[data-testid=\"quality-loading\"]").exists()).toBe(false);
-		expect(picker.find("[role=\"tablist\"]").exists()).toBe(false);
+		expect(picker.find("[data-testid=\"quality-presets\"]").exists()).toBe(false);
 
 		fakeSource.getQualityOptions.mockResolvedValueOnce(await buildOptions());
 
@@ -704,7 +728,7 @@ describe("DeskQualityPicker 加载失败", () => {
 
 		expect(fakeSource.getQualityOptions).toHaveBeenCalledTimes(2);
 		expect(picker.find("[data-testid=\"quality-error\"]").exists()).toBe(false);
-		expect(picker.find("[role=\"tablist\"]").exists()).toBe(true);
+		expect(picker.find("[data-testid=\"quality-presets\"]").exists()).toBe(true);
 	});
 });
 
@@ -772,7 +796,7 @@ describe("DeskQualityPicker 收起动画", () => {
 
 		const picker = await mountPicker(true);
 
-		await findTab(picker, "均衡").trigger("click");
+		await (await findPresetOption(picker, "均衡")).trigger("click");
 		await flushPromises();
 
 		expect(getDetailExpand(picker).classes()).not.toContain("is-open");
@@ -791,7 +815,7 @@ describe("DeskQualityPicker 收起动画", () => {
 
 		expect(getDetailExpand(picker).classes()).not.toContain("is-open");
 
-		await findTab(picker, "自定义").trigger("click");
+		await (await findPresetOption(picker, "自定义")).trigger("click");
 		await flushPromises();
 
 		expect(getDetailExpand(picker).classes()).toContain("is-open");
