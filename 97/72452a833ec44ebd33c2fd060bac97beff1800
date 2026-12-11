@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/sunshine-ping-timeout",
+ "verified_sha": "9772452a833ec44ebd33c2fd060bac97beff1800",
+ "base_sha": "6ba0dff29a03d04dfcd8010fc1641d9827670938",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a53dbaa31996e6a35",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/sunshine-ping-timeout:9772452a833e",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "9f800a4cdf58d9bfddb529b0f18a148d49007c46b11826fd67449313c594ff48",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t2.713s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.513s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd packages/core && go test ./sunshine/ -run TestRenderConfig",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5bad3cd474007180288124a264204249d6ad2e4649d456943a4ca08d1ef28f22",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t(cached)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 6ba0dff29a03d04dfcd8010fc1641d9827670938",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/sunshine/config.go",
+   "line": 29,
+   "description": "常量注释把启动会话等待和串流心跳两个含义写在同一行，偏长，描述准确。",
+   "evidence": "Sunshine 分支 src/stream.cpp 在串流中用 ping_timeout 刷新 session->pingTimeout；docs/notes.md 已说明副作用。"
+  }
+ ],
+ "summary": "Sunshine 源码与 PR 描述一致：ping_timeout 按毫秒解析、默认 10 秒，同时决定启动会话过期时间和串流中的心跳超时。manager 每次启动都会重写配置，已安装实例升级后会生效。TestRenderConfig 与 check.sh 均通过；实机握手未验证，PR 自己也承认。",
+ "created_at": "2026-12-11T06:14:22Z"
+}
