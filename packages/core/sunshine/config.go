@@ -1,6 +1,6 @@
 // 渲染并原子写入 Sunshine 实例的配置文件与目录结构
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package sunshine
 
@@ -25,6 +25,9 @@ const webUIOrigin = "pc"
 
 // systemTrayDisabled 是 DeskLink 写入自有实例的托盘关闭值。
 const systemTrayDisabled = "disabled"
+
+// pingTimeoutMs 是启动会话等待 RTSP 握手完成与串流中等待客户端心跳的毫秒数，高延迟链路上默认 10 秒不够完成握手。
+const pingTimeoutMs = "30000"
 
 // instanceHostName 是该实例在 Moonlight 中显示的主机名，与用户自己的 Sunshine 区分。
 const instanceHostName = "DeskLink"
@@ -72,6 +75,7 @@ func (layout Layout) RenderConfigWithOutput(base int, outputName string) (string
 		{"address_family", "ipv4"},
 		{"origin_web_ui_allowed", webUIOrigin},
 		{"upnp", "off"},
+		{"ping_timeout", pingTimeoutMs},
 		{"sunshine_name", instanceHostName},
 		{"system_tray", systemTrayDisabled},
 		{"file_state", layout.StateFile()},

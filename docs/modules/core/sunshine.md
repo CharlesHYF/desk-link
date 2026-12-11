@@ -70,6 +70,7 @@
 | `address_family` | `ipv4` | 不监听 IPv6 |
 | `origin_web_ui_allowed` | `pc` | 管理网页只接受本机来源 |
 | `upnp` | `off` | 不向路由器映射端口 |
+| `ping_timeout` | `30000` | 启动会话等待 RTSP 握手完成、串流中等待客户端心跳的毫秒数。默认 10 秒，经 tailnet 回环转发时 RTSP 每个请求新建一条连接，往返 400 ms 以上的链路握手要 10 秒以上，超时后 Sunshine 丢弃启动会话，Moonlight 报"启动 RTSP handshake 失败: 错误 -1" |
 | `sunshine_name` | `DeskLink` | 与用户自己的 Sunshine 区分主机名 |
 | `system_tray` | `disabled` | 关闭自有实例的托盘与业务通知，见下文"无托盘模式" |
 | `file_state`、`credentials_file`、`pkey`、`cert`、`log_path`、`file_apps` | 配置目录下的绝对路径 | 独立状态、凭据、证书、日志 |
