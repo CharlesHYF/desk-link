@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package daemon
 
@@ -30,6 +30,7 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
+	"github.com/CharlesHYF/desk-link/packages/core/display"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/macdeploy"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
@@ -679,6 +680,39 @@ func TestNewProviderSkipsSwitcherWithoutSunshine(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, hostInfo.GetEncoder().GetLimits(), 1)
 	assert.Equal(t, uint32(60), hostInfo.GetEncoder().GetLimits()[0].GetMaxFps())
+}
+
+func TestNewProviderUsesConfiguredDisplayLister(t *testing.T) {
+	options := Options{
+		TailnetConfig: tailnet.Config{Hostname: "work-pc"},
+		DisplayLister: func(context.Context) ([]display.Display, error) {
+			return []display.Display{
+				{
+					ID:         "injected-display",
+					Name:       "注入的显示器",
+					IsPrimary:  true,
+					NativeMode: display.Mode{Width: 1920, Height: 1080, RefreshHz: 60},
+					Modes: []display.Mode{
+						{Width: 1920, Height: 1080, RefreshHz: 60},
+					},
+					MaxRefreshHz: 60,
+				},
+			}, nil
+		},
+	}
+	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
+	stream := newHostStream(logger, nil, options)
+
+	provider, _, err := newProvider(options, logger, stream, session.NewManager())
+
+	require.NoError(t, err)
+
+	provider.Refresh(context.Background())
+
+	hostInfo, err := provider.GetHostInfo(context.Background())
+	require.NoError(t, err)
+	require.Len(t, hostInfo.GetDisplays(), 1, "Windows 服务在会话 0 查不到显示器，必须使用注入的查询函数")
+	assert.Equal(t, "injected-display", hostInfo.GetDisplays()[0].GetId())
 }
 
 func TestNewProviderBuildsSwitcherAndEncoderSourceWithSunshine(t *testing.T) {

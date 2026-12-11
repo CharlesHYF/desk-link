@@ -25,6 +25,7 @@
 ```text
 apps/host-service/internal/hostinfo/provider.go    设备名、系统、被控开关、订阅通知与构造选项
 apps/host-service/internal/hostinfo/displays.go    显示器轮询缓存、当前显示器计算、转换为接口结构
+apps/host-service/internal/hostinfo/console_displays*.go  Windows 服务在会话 0 时以控制台用户身份运行 list-displays 子命令查询显示器
 apps/host-service/internal/hostinfo/encoder.go     编码能力来源、降级结果与刷新
 apps/host-service/internal/hostinfo/switcher.go    会话内切换显示器、显示器被拔掉后切回主屏
 apps/host-service/internal/daemon/apiservers.go    装配提供者、编码能力来源与切换器
@@ -39,6 +40,8 @@ apps/host-service/internal/daemon/apiservers.go    装配提供者、编码能�
 | displays | `DisplayLister`（默认 `display.List`） | 每 1 秒，用 `display.Equal` 比较，有变化才更新缓存并通知 | 记录日志并保留上一次结果，同一错误只记录一次 |
 | codecs | `EncoderSource.QueryCodecModes`：Sunshine `/serverinfo` 的 `ServerCodecModeSupport` 经 `sunshine.ParseCodecModeSupport` 解析 | 启动时与每 30 秒；上一次降级时每 5 秒重试 | serverinfo 不可达时只上报 H.264、无 10 位 |
 | limits | `EncoderSource.QueryEncodeLimits`：配置目录的 `desklink-encoder-capabilities.json` | 同 codecs | 文件不可用时为 `[{3840, 2160, 60}]` |
+
+Windows 服务以 LocalSystem 运行在会话 0，这个会话没有显示器，`QueryDisplayConfig` 返回 0 条活动路径且不报错，控制端因此报"被控端没有可用的显示器"。`daemon.buildDefaultOptions` 调用 `hostinfo.SelectDisplayLister`：当前进程在会话 0 时，改为用 `WTSQueryUserToken` 取控制台登录用户令牌，以该用户身份运行 `desk-link.exe list-displays`，解析它输出的 JSON；结果复用 3 秒，避免每秒启动查询进程。没有控制台登录用户时查询失败，按上表保留上一次结果。其他系统与非会话 0 的进程仍直接调用 `display.List`。
 
 编码器结果与上一次不同才通知。没有配置 Sunshine 时不接入编码能力来源，编码器固定为仅 H.264、4K 60 fps。
 
