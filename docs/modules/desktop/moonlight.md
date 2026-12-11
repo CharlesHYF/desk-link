@@ -57,7 +57,7 @@ Moonlight 的 `pair` 与 `stream` 命令先按地址在已保存的主机中查�
 1. 通过 `http://<address>/serverinfo` 读取被控端当前的 `uniqueid`，上限 5 秒。
 2. 删除 `[hosts]` 中任一保存地址等于 `address`、但 `uuid` 不同的主机，其余主机重新从 1 编号并更新 `size`，先写临时文件再替换。
 3. `uuid` 相同的主机把 `manualaddress` / `manualport` 改为 `address`。
-4. 返回该主机是否保存了配对证书（`srvcert` 非空）。
+4. 解码该主机的 `srvcert`，仅 PEM 类型为 `CERTIFICATE` 且 X.509 证书可解析时返回已保存配对证书；空 PEM 模板、截断或无效证书均视为未配对。配对轮询使用同一判定。
 5. 保存了证书时，再用 `[General]` 中的 `certificate`、`key`、`uniqueid` 经 `https://<地址>:<端口-5>/serverinfo` 核验：被控端出示的证书必须与 `srvcert` 一致，响应 `PairStatus=1` 才算已配对；被控端返回 401/403、TLS 拒绝客户端证书、证书不一致或 `PairStatus` 不为 1 时按未配对返回；网络错误时只记录 Warn 日志，按配置判断。被控端撤销或禁用配对后 Moonlight 会报未配对，而 DeskLink 与 Moonlight 配置仍显示已配对，这一步让三方状态以被控端为准。
 
 连接器据此处理：被控端记录已配对、但 Moonlight 没有当前被控端的配对证书时，先调用 `ForgetPairing`、结束本次会话，再重新调用一次 `ConnectDevice` 取得 PIN 并走自动配对。读取 serverinfo 或配置失败只记录 Warn 日志，按被控端记录继续连接。连接失败时记录失败阶段与原因。

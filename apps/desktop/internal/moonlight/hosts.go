@@ -1,13 +1,15 @@
 // 串流前按被控端 Sunshine 的实际标识核对 Moonlight 已保存的主机
 // 创建日期：2026-12-10
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package moonlight
 
 import (
 	"context"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/hex"
+	"encoding/pem"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -211,7 +213,7 @@ func reconcileSettingsFile(settingsPath string, serverUUID string, host string, 
 		}
 
 		if isSameServer {
-			if entry.values["srvcert"] != "" && entry.values["srvcert"] != "@ByteArray()" {
+			if entry.isPaired() {
 				state.IsPaired = true
 			}
 
@@ -430,11 +432,23 @@ func readHostsFile(settingsPath string) (*hostsFile, error) {
 	return file, nil
 }
 
-// isPaired 判断主机条目是否保存了被控端证书，Moonlight 只在配对成功后写入 srvcert。
+// isPaired 校验主机条目中的被控端证书，空 PEM 模板与无法解析的证书都不表示配对成功。
 func (entry *hostEntry) isPaired() bool {
-	certificate := entry.values["srvcert"]
+	certificatePEM, isFound := decodeQtByteArray(entry.values["srvcert"])
 
-	return certificate != "" && certificate != "@ByteArray()"
+	if !isFound {
+		return false
+	}
+
+	block, _ := pem.Decode(certificatePEM)
+
+	if block == nil || block.Type != "CERTIFICATE" {
+		return false
+	}
+
+	_, err := x509.ParseCertificate(block.Bytes)
+
+	return err == nil
 }
 
 // isServerPairedInSettings 判断各配置文件中指定标识的被控端是否已保存配对证书。
