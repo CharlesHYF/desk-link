@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/fixed-main-window",
+ "verified_sha": "4e92f9dc54352b1092baf8445dc1679c59bcff9e",
+ "base_sha": "ed866e8e27136cf19e10d15c0dadca5f3bffa879",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a65a3c2ffaf208ffb",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/fixed-main-window:4e92f9dc5435",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "636c7d94f36d53761490e4a5e602a004d75826e830ec6e53b56433f1fedd5da9",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.168s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.893s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop && go test -count=1 ./cmd/desklink/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5062a6b1dc4c4804761dadf3ddfa6bd4241f165f87d509d991f24cca25d3fbbe",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000054.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000055.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000056.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000057.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000058.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000059.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000060.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-227173567/000061.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "cd apps/desktop && GOOS=windows go vet ./cmd/desklink/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed ed866e8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/cmd/desklink/main_window_test.go",
+   "line": 0,
+   "description": "测试只断言 options 字段，真实窗口行为需真机确认。",
+   "evidence": "webview_window_darwin.go:1653、webview_window_windows.go:431-433、3151-3158。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/desktop/overview.md",
+   "line": 16,
+   "description": "Windows 全屏按钮设置是空操作，文档未说明。",
+   "evidence": "webview_window_windows.go:3174。"
+  }
+ ],
+ "summary": "主窗口固定 1200 x 780 的改动正确：Wails v3.1.0 源码中各字段在 macOS 与 Windows 上都有对应实现，原 main.go 窗口选项无遗漏，测试与规范校验实跑通过。",
+ "created_at": "2026-12-11T07:28:14Z"
+}
