@@ -1,6 +1,6 @@
 // DeskLink 桌面应用入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package main
 
@@ -367,16 +367,7 @@ func main() {
 		})
 	}
 
-	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:          presence.MainWindowTitle,
-		Width:          1200,
-		Height:         780,
-		MinWidth:       960,
-		MinHeight:      640,
-		URL:            "/",
-		Hidden:         !presence.ShouldShowMainWindow(isBackgroundStart, settingsStore.Get()),
-		EnableFileDrop: true,
-	})
+	mainWindow := app.Window.NewWithOptions(buildMainWindowOptions(!presence.ShouldShowMainWindow(isBackgroundStart, settingsStore.Get())))
 
 	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		deskService.HandleFilesDropped(event.Context().DroppedFiles())

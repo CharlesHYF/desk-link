@@ -13,7 +13,8 @@
 ```text
 apps/desktop/
   assets.go               内嵌 frontend/dist，供 Go 入口读取
-  cmd/desklink/main.go    Wails 应用入口，创建 1200 x 780 主窗口
+  cmd/desklink/main.go    Wails 应用入口，创建主窗口
+  cmd/desklink/main_window.go  主窗口参数：固定 1200 x 780，禁止调整大小、最大化与全屏
   cmd/desklink-connect/   无界面控制端连接命令，用于真机实测
   internal/moonlight/     定位 Moonlight、独立配置目录、pair 与 stream 命令
   internal/connector/     四步连接流程、失败文案与会话结束清理
