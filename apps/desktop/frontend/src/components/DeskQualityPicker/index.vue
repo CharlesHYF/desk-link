@@ -1,7 +1,7 @@
 <!--
 画质选择器：渲染画质服务返回的三档预设与自定义选项，选择后保存并刷新
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-11
 -->
 <template>
 	<div
@@ -147,12 +147,10 @@
 				</ChButton>
 			</ChAlert>
 
-			<ChTabs
+			<ChSelect
 				:key="`preset-${controlSyncKey}`"
 				:model-value="options.selection.preset"
-				:items="presetItems"
-				variant="pill"
-				block
+				:options="presetItems"
 				data-testid="quality-presets"
 				@change="applyPreset"
 			/>
@@ -553,7 +551,11 @@ function restoreOriginalPreset(): void {
  * 切换预设档位，自定义只切换模式并沿用当前数值
  * @param value 预设取值
  */
-function applyPreset(value: OptionValue): void {
+function applyPreset(value: OptionValue | OptionValue[] | null): void {
+	if (typeof value !== "string") {
+		return;
+	}
+
 	void saveChange({
 		preset: value as QualityPreset,
 	});
