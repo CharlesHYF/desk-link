@@ -1,6 +1,6 @@
 # CI 交付闸门
 # 创建日期：2026-08-10
-# 修改日期：2026-12-08
+# 修改日期：2026-12-11
 name: verify
 
 # 云端交付闸门：汇总 job ci 是默认分支 ruleset 要求的 required check
@@ -27,8 +27,32 @@ env:
   FRONTEND_DIR: apps/desktop/frontend
 
 jobs:
+  # 合并条件之二：非作者 Agent 的独立验证，证据存放在 refs/notes/charles-coding-verify；只在 PR 上运行，失败时其余 job 全部跳过
+  independent-verification:
+    name: independent-verification
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 拉取证据
+        run: git fetch origin "+refs/notes/charles-coding-verify:refs/notes/charles-coding-verify" || echo "远端还没有证据"
+
+      - name: 校验合并条件
+        run: python3 .github/scripts/check_verification.py --base origin/main --head HEAD
+
   lint:
     name: 规范校验
+    needs:
+      - independent-verification
+    if: ${{ !cancelled() && (needs.independent-verification.result == 'success' || needs.independent-verification.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +80,9 @@ jobs:
 
   commit-scan:
     name: 提交信息扫描
+    needs:
+      - independent-verification
+    if: ${{ !cancelled() && (needs.independent-verification.result == 'success' || needs.independent-verification.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +114,9 @@ jobs:
   # 与本地 make verify 的测试部分一致：前端测试与构建、Go 工作区 vet / test / golangci-lint
   test:
     name: 测试
+    needs:
+      - independent-verification
+    if: ${{ !cancelled() && (needs.independent-verification.result == 'success' || needs.independent-verification.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -121,6 +151,9 @@ jobs:
   # 目标平台编译：Windows 与 macOS 不签名，只确认三个应用都能编译、Go 测试在目标系统上通过
   build:
     name: 构建 (${{ matrix.os }})
+    needs:
+      - independent-verification
+    if: ${{ !cancelled() && (needs.independent-verification.result == 'success' || needs.independent-verification.result == 'skipped') }}
     # Windows 构建跑在仓库主人的 Windows 自托管 runner（标签 desklink-win），让 Windows 运行时问题在合并前暴露
     # 来自 fork 的 PR 不得在自托管机器上执行代码，回退到 GitHub 托管的 windows-latest
     runs-on: ${{ fromJSON(matrix.runner) }}
@@ -183,6 +216,9 @@ jobs:
   # 生成代码随仓库提交，这里重新生成并确认没有过期
   proto:
     name: Protobuf 生成检查
+    needs:
+      - independent-verification
+    if: ${{ !cancelled() && (needs.independent-verification.result == 'success' || needs.independent-verification.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -204,6 +240,7 @@ jobs:
     name: ci
     runs-on: ubuntu-latest
     needs:
+      - independent-verification
       - lint
       - commit-scan
       - test
@@ -213,6 +250,10 @@ jobs:
     steps:
       - name: 汇总交付闸门结论
         run: |
+          if [ "${{ needs.independent-verification.result }}" = "failure" ] || [ "${{ needs.independent-verification.result }}" = "cancelled" ]; then
+            echo "[NG] 独立验证未通过，其余检查已跳过"
+            exit 1
+          fi
           if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.commit-scan.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.build.result }}" != "success" ] || [ "${{ needs.proto.result }}" != "success" ]; then
             echo "[NG] 交付闸门未全部通过：lint=${{ needs.lint.result }} commit-scan=${{ needs.commit-scan.result }} test=${{ needs.test.result }} build=${{ needs.build.result }} proto=${{ needs.proto.result }}"
             exit 1

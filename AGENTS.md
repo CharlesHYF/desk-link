@@ -243,7 +243,7 @@ make proto-check       # 重新生成并确认提交的生成代码没有过期
 ```
 
 > `scripts/setup.sh` 会安装 `pre-push` 钩子：推 `main` 跑全量 `verify`，推其它分支跑增量校验。云端 CI 是二次确认，本地钩子才是拦截点。
-> CI：`.github/workflows/verify.yml`，汇总 job 名为 `ci`；独立验证 workflow 的检查名为 `independent-verification`。
+> CI：`.github/workflows/verify.yml`，汇总 job 名为 `ci`；独立验证是同一 workflow 的第一个 job，检查名为 `independent-verification`，失败时其余 job 跳过。
 
 ## 10. 项目概况
 DeskLink 是 macOS 与 Windows 之间一对一低延迟远程桌面：内嵌 tsnet 组网，被控端运行我们维护的 Sunshine 分支，控制端用 Moonlight 解码。需求以 `docs/prd.md` 为准，取舍见 `docs/decisions.md`，调研依据与待实测项见 `docs/notes.md`。

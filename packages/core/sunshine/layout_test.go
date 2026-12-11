@@ -1,6 +1,6 @@
 // 配置目录布局、配置渲染、实例凭据与端口探测的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-11
 
 package sunshine
 
@@ -91,6 +91,7 @@ func TestRenderConfig(t *testing.T) {
 	assert.Contains(t, content, "address_family = ipv4\n")
 	assert.Contains(t, content, "origin_web_ui_allowed = pc\n")
 	assert.Contains(t, content, "upnp = off\n")
+	assert.Contains(t, content, "ping_timeout = 30000\n", "高延迟链路上 RTSP 握手超过 Sunshine 默认的 10 秒会被丢弃启动会话")
 	assert.Contains(t, content, "file_state = "+layout.StateFile()+"\n")
 	assert.Contains(t, content, "credentials_file = "+layout.StateFile()+"\n")
 	assert.Contains(t, content, "pkey = "+layout.KeyFile()+"\n")

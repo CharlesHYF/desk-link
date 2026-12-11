@@ -278,3 +278,9 @@
 - moonlight-qt v6.2.0 `app/backend/computermanager.cpp`：`enableMdns` 为真时创建 `QMdnsEngine::Server` 与 `Browser`；`app/settings/streamingpreferences.cpp` 中键名为 `mdns`（`SER_MDNS`），默认 true；`stream` 命令行没有关闭它的参数。CLI 的 `pair` 与 `stream` 经 `ComputerSeeker` 使用 `ComputerManager`。
 - moonlight-common-c `src/VideoStream.c`、`src/AudioStream.c` 的接收 socket 绑定在 `LocalAddr`（到被控端路由的本地地址），DeskLink 连接 `[::1]` 时即 `::1`。
 - 安装器只为 `desk-link.exe` 与 `desklink.exe` 添加防火墙规则（`apps/installer/internal/layout/layout.go` 的 `FirewallRules`）。首次连接时的防火墙弹窗推测来自 Moonlight 的 mDNS 监听，未在 Windows 实机确认；处理方式见 `docs/decisions.md` 第 61 条，实机确认项为实验清单 C1。
+
+## 调查记录：高延迟链路 RTSP 握手失败（2026-12-11）
+
+- Sunshine 分支 `src/rtsp.cpp` `session_raise`：收到 `/launch` 后按 `config::stream.ping_timeout` 设定启动会话过期，默认 10 秒（`src/config.cpp`），配置项 `ping_timeout` 单位毫秒；同一个值也用于串流中等待客户端心跳。
+- 实机：macOS 控制端连接 Windows 被控端，链路直连约 440 ms，RTSP 每个请求耗时 1 到 6 秒，握手约 11 秒后失败，失败步骤不固定；被控端日志出现 "Initial Ping Timeout"。
+- 决定：DeskLink 自有实例写入 `ping_timeout = 30000`。取 30 秒能覆盖 440 ms 链路下约 20 秒的握手；会话结束由 DeskLink 主动关闭，客户端异常消失时 Sunshine 多保留 20 秒会话，影响可接受。

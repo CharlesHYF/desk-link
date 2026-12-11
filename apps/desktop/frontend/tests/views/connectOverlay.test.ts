@@ -1,7 +1,7 @@
 /**
  * 连接进度遮罩的单元测试：四步进度、失败原因与重试、取消与关闭、成功跳转串流页
  * 创建日期：2026-12-06
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-11
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,6 +98,9 @@ function mountOverlay(device: DeskDevice | null = buildDevice()): VueWrapper {
 			plugins: [
 				ChUI,
 			],
+			stubs: {
+				teleport: true,
+			},
 		},
 	});
 
@@ -106,6 +109,28 @@ function mountOverlay(device: DeskDevice | null = buildDevice()): VueWrapper {
 
 beforeEach(() => {
 	setConnect("network", "running");
+});
+
+describe("ConnectOverlay 遮住整个窗口", () => {
+	it("遮罩挂到 body 上，侧边栏也被遮住，连接中不能切换页面", () => {
+		wrapper = mount(ConnectOverlay, {
+			props: {
+				device: buildDevice(),
+			},
+			global: {
+				plugins: [
+					ChUI,
+				],
+			},
+			attachTo: document.body,
+		});
+
+		const overlayElement = document.body.querySelector("[data-testid=\"connect-overlay\"]");
+		const mountRoot = document.body.querySelector("[data-v-app]");
+
+		expect(overlayElement).not.toBeNull();
+		expect(mountRoot?.contains(overlayElement)).toBe(false);
+	});
 });
 
 afterEach(() => {
@@ -395,6 +420,9 @@ describe("连接成功", () => {
 					ChUI,
 					router,
 				],
+				stubs: {
+					teleport: true,
+				},
 			},
 		});
 		await flushPromises();
