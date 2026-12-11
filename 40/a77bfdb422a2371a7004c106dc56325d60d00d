@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-logs",
+ "verified_sha": "40a77bfdb422a2371a7004c106dc56325d60d00d",
+ "base_sha": "17a472a1b2894592a1a6bd484c0d50eb82a073dc",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a265644e2f343a453",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-logs:40a77bfdb422",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "4b894d19f48a362853aaabb89ad94b28dc4984e6ccf2a95927b590f7d6db9b64",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.217s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t4.790s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/deskservice/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4d1ffbfaf0d3bab70218d34ed9db552845470bab911a6884f76e7479020b7950",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-881398753/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows go vet ./apps/desktop/internal/moonlight/ ./apps/desktop/internal/deskservice/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 17a472a1b2894592a1a6bd484c0d50eb82a073dc",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight.go",
+   "line": 0,
+   "description": "isOutputLogged 只在 runtime.GOOS 为 windows 时开启，在 macOS 上实跑的测试只能强制开启该字段来覆盖写日志逻辑，Windows 真机行为（子进程继承 O_APPEND 句柄）无法实测。",
+   "evidence": "代码审读，go test 在 macOS 上运行。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight.go",
+   "line": 0,
+   "description": "removeOldOutputLogs 按文件名字符串排序，只有毫秒时间戳位数相同才等价于按时间排序；当前量级（13 位）到 2286 年才变化，可忽略。",
+   "evidence": "代码审读。"
+  }
+ ],
+ "summary": "改动与声称一致：Windows 上配对与串流输出写入配置目录的 Moonlight-desklink-<毫秒>.log 并保留最新 10 个，诊断包只追加最近 7 天的 Moonlight-*.log 且脱敏、不含 Moonlight.ini。moonlight 与 deskservice 包测试通过，GOOS=windows go vet 通过，规范校验通过；Windows 真机行为未实测。",
+ "created_at": "2026-12-11T01:09:11Z"
+}
