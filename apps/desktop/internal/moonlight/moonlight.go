@@ -275,13 +275,19 @@ func (launcher *Launcher) EnsureConfigDir() error {
 }
 
 // Pair 执行 <bin> pair <address> --pin <pin>，在 Moonlight 保存被控端证书后立即结束配对窗口，不等待用户关闭成功提示。
-// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否保存了被控端证书为准；PIN 不写入日志与错误信息。
+// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否新保存了被控端证书为准；PIN 不写入日志与错误信息。
 func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) error {
 	if err := launcher.EnsureConfigDir(); err != nil {
 		return err
 	}
 
 	serverUUID := launcher.prepareServerForPairing(ctx, address)
+	snapshot, err := launcher.queryCertificateSnapshot()
+
+	if err != nil {
+		return fmt.Errorf("读取 Moonlight 配对前证书失败: %w", err)
+	}
+
 	command := exec.Command(launcher.options.BinaryPath, "pair", address, "--pin", pin)
 	command.Dir = launcher.options.ConfigDir
 
@@ -319,7 +325,7 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 
 			return fmt.Errorf("配对被取消: %w", ctx.Err())
 		case <-process.done:
-			return launcher.checkPairExit(ctx, address, serverUUID, process.exitError, strings.ReplaceAll(output.String(), pin, "****"))
+			return launcher.checkPairExit(ctx, address, serverUUID, snapshot, process.exitError, strings.ReplaceAll(output.String(), pin, "****"))
 		case <-ticker.C:
 		}
 
@@ -331,7 +337,7 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 			continue
 		}
 
-		isPaired, err := launcher.isServerPairedInSettings(serverUUID)
+		isPaired, err := launcher.isServerNewlyPairedInSettings(serverUUID, snapshot)
 
 		if err != nil || !isPaired {
 			continue
@@ -365,14 +371,14 @@ func (launcher *Launcher) prepareServerForPairing(ctx context.Context, address s
 	return serverUUID
 }
 
-// checkPairExit 在 Moonlight 配对进程自行退出后，按配置中是否保存了被控端证书判定结果。
-func (launcher *Launcher) checkPairExit(ctx context.Context, address string, serverUUID string, exitError error, detail string) error {
+// checkPairExit 在 Moonlight 配对进程自行退出后，按配置中是否保存了启动前不存在的被控端证书判定结果。
+func (launcher *Launcher) checkPairExit(ctx context.Context, address string, serverUUID string, snapshot certificateSnapshot, exitError error, detail string) error {
 	if serverUUID == "" {
 		serverUUID, _ = queryServerUUID(ctx, address)
 	}
 
 	if serverUUID != "" {
-		isPaired, err := launcher.isServerPairedInSettings(serverUUID)
+		isPaired, err := launcher.isServerNewlyPairedInSettings(serverUUID, snapshot)
 
 		if err == nil && isPaired {
 			return nil
