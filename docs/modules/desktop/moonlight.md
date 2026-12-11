@@ -37,7 +37,7 @@ Moonlight 的工作目录为 DeskLink 独立配置目录。
 
 ## 独立配置目录
 ### 功能描述
-DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。它同时在当前平台的配置文件 `[General]` 中写入 `mdns=false`（已有其他键时保留原内容与行尾），关闭 Moonlight 的局域网发现，避免启动时监听 UDP 5353 触发 Windows 防火墙与 macOS 本地网络权限弹窗，决定见 `docs/decisions.md` 第 61 条。
+DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。它同时在当前平台的配置文件 `[General]` 中写入两项固定设置（已有其他键时保留原内容与行尾，同名键改为固定值）：`language=3` 使用简体中文界面，决定见 `docs/decisions.md` 第 64 条；`mdns=false` 关闭 Moonlight 的局域网发现，避免启动时监听 UDP 5353 触发 Windows 防火墙与 macOS 本地网络权限弹窗，决定见第 61 条。
 
 ### 路径
 | 项 | 值 |
@@ -90,7 +90,7 @@ macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 
 | 方法 | 命令 | 说明 |
 | --- | --- | --- |
 | `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时以配置中是否有证书判定结果 |
-| `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；`extraArgs` 按顺序追加在 `appName` 之后，可为 nil |
+| `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> --display-mode windowed --capture-system-keys always [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；两个固定参数让串流以窗口模式启动，并在鼠标已捕获、窗口有焦点时把 Win 与 Command 等系统键发给被控端（决定 64）；`extraArgs` 按顺序追加在固定参数之后，可为 nil |
 
 Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
 
