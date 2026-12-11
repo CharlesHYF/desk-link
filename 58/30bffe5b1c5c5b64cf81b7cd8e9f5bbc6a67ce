@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/quality-preset-select",
+ "verified_sha": "5830bffe5b1c5c5b64cf81b7cd8e9f5bbc6a67ce",
+ "base_sha": "97318638d92920ca5a9bf1f10b7421c8a8dfd595",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a77384ba478c84fda",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/quality-preset-select:5830bffe5b1c",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "e8324dab2f7385ec1f003ab6e592c2aef46d8ff229ca8fcdcdbe4a74a7ec1183",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.295s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.524s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/components/DeskQualityPicker.test.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "463c9104e25e35674ccf100f6d9f41c0e80d2d65a71ec38168bb5742ed28f771",
+   "output_tail": "\n ✓ tests/components/DeskQualityPicker.test.ts (45 tests) 436ms\n\n Test Files  1 passed (1)\n      Tests  45 passed (45)\n   Start at  11:00:00\n   Duration  2.18s (transform 1.16s, setup 5ms, collect 1.47s, tests 436ms, environment 107ms, prepare 32ms)\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 97318638d92920ca5a9bf1f10b7421c8a8dfd595",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskQualityPicker/index.vue",
+   "line": 551,
+   "description": "applyPreset 对非字符串取值直接忽略，没有测试覆盖这条分支。",
+   "evidence": "单选模式下 emit 的是 option.value，预设值全为字符串。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/tests/components/DeskQualityPicker.test.ts",
+   "line": 120,
+   "description": "下拉菜单通过 Teleport 挂在 document.body，可能造成用例间串扰。",
+   "evidence": "afterEach 清空 document.body，实跑 45 例全部通过。"
+  }
+ ],
+ "summary": "画质预设由 ChSelect 下拉框替代，改动正确：禁用项点击无效，change 事件取值由类型守卫处理，测试断言与原语义等价，文档与实现一致。DeskQualityPicker 测试 45 例全过，规范校验通过。",
+ "created_at": "2026-12-11T03:00:07Z"
+}
