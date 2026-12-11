@@ -72,9 +72,16 @@ build job 的第一步用 System32 的 `whoami.exe /groups` 检查进程完整�
 ### 待项目负责人确认
 合并前由项目负责人确认仓库可见性与上表设置已生效，结果记入 `docs/decisions.md` 第 28 条；未确认前不得注册自托管 runner。
 
+## 独立验证先行
+### 功能描述
+独立验证 `independent-verification` 是 `verify.yml` 的第一个 job，只在 `pull_request` 上运行。规范校验、提交信息扫描、测试、构建、Protobuf 检查都依赖它：它失败时这些 job 跳过，`ci` 汇总失败；在 push 与手动触发时它跳过，其余 job 照常运行。
+
+### 原因
+独立验证失败说明合并条件不满足，此时再占用自托管 Windows runner 跑构建没有意义。验证证据应在开 PR 之前推送到 `refs/notes/charles-coding-verify`，使首次运行即可通过；证据补推后用"重跑失败的 job"重跑，依赖它的 job 会一起重跑。
+
 ## 异常与错误码
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | 核验步骤输出 `[NG] runner 进程未以管理员或 SYSTEM 身份运行` | runner 服务账户不是管理员或 LocalSystem | 把服务登录账户改为 LocalSystem，重启服务后重跑 |
 | winsys 用例报无权创建服务、防火墙规则或写 HKLM | runner 以 NETWORK SERVICE 运行 | 同上 |
-| `independent-verification` 失败，提示缺少 PR 级独立验证证据 | 验证证据晚于 CI 推送 | 证据推送后重跑该检查 |
+| `independent-verification` 失败，提示缺少 PR 级独立验证证据，其余 job 显示跳过 | 验证证据晚于开 PR | 证据推送后对该次 verify 运行执行 `gh run rerun <运行号> --failed` |
