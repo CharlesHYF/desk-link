@@ -427,8 +427,12 @@ func TestLocateReturnsErrorWhenUserConfigDirUnavailable(t *testing.T) {
 }
 
 // pairedSettingsContent 返回 Moonlight 配对成功后保存的主机配置。
-func pairedSettingsContent(serverUUID string) string {
-	return "[hosts]\n1\\hostname=DeskLink\n1\\srvcert=@ByteArray(cert)\n1\\uuid=" + serverUUID + "\nsize=1\n"
+func pairedSettingsContent(t *testing.T, serverUUID string) string {
+	t.Helper()
+
+	certificate := encodeQtByteArray(buildTestKeyPair(t, "Sunshine Gamestream Host").certificatePEM)
+
+	return "[hosts]\n1\\hostname=DeskLink\n1\\srvcert=" + certificate + "\n1\\uuid=" + serverUUID + "\nsize=1\n"
 }
 
 // setHelperSavesPairing 让假 Moonlight 在 delayMs 毫秒后保存被控端证书，然后停在成功提示上不退出。
@@ -438,7 +442,7 @@ func setHelperSavesPairing(t *testing.T, launcher *Launcher, delayMs string) {
 	t.Setenv(helperDelayEnv, delayMs)
 	t.Setenv(helperHangEnv, "1")
 	t.Setenv(helperSettingsPathEnv, filepath.Join(launcher.options.ConfigDir, "moonlight-stream.com", "Moonlight.ini"))
-	t.Setenv(helperSettingsContentEnv, pairedSettingsContent(testServerUUID))
+	t.Setenv(helperSettingsContentEnv, pairedSettingsContent(t, testServerUUID))
 }
 
 func TestPairEndsMoonlightOnceServerCertificateSaved(t *testing.T) {
@@ -468,7 +472,7 @@ func TestPairRemovesStaleEntryOfSameServerBeforePairing(t *testing.T) {
 	address := startServerInfo(t, testServerUUID)
 	settingsPath := filepath.Join(launcher.options.ConfigDir, "moonlight-stream.com", "Moonlight.ini")
 	require.NoError(t, os.MkdirAll(filepath.Dir(settingsPath), 0o700))
-	require.NoError(t, os.WriteFile(settingsPath, []byte(pairedSettingsContent(testServerUUID)), 0o600))
+	require.NoError(t, os.WriteFile(settingsPath, []byte(pairedSettingsContent(t, testServerUUID)), 0o600))
 	t.Setenv(helperHangEnv, "1")
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
