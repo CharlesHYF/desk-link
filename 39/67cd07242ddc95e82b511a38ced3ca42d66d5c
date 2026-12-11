@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-empty-certificate",
+ "verified_sha": "3967cd07242ddc95e82b511a38ced3ca42d66d5c",
+ "base_sha": "3d69fcd5c56e9a6d7d4516ec7a8e92d55c487955",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:affd22f2cb4bdc222",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-empty-certificate:3967cd07242d",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "bdebf8432d9f56bda407c0deaa33c24b8ec4329f497ccc125246c17e80031bb2",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.708s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.939s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop && go test ./internal/moonlight/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "1094af2bcfad70fdbefd6599bc5bee79e2d909363d97bb1fc18766ee03c46dd1",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t(cached)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 3d69fcd",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/moonlight_empty_certificate_test_cases.md",
+   "line": 22,
+   "description": "修复前失败为只读推断，验证者未在旧代码上实跑。",
+   "evidence": "旧 isPaired 只排除空串与 @ByteArray()。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/hosts.go",
+   "line": 437,
+   "description": "新判定更严，真实配对条目须为合法 X.509 证书才算已配对。",
+   "evidence": "所有调用方 hosts.go:216、hosts.go:468、pairstatus.go:178 经由同一个 isPaired。"
+  }
+ ],
+ "summary": "修复正确：isPaired 先解码 Qt ByteArray，再要求 PEM 类型为 CERTIFICATE 且 x509.ParseCertificate 成功，空 PEM 模板不再算已配对。包内测试和增量规范校验均通过。",
+ "created_at": "2026-12-11T06:48:21Z"
+}
