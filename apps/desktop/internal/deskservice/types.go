@@ -1,6 +1,6 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package deskservice
 
@@ -165,6 +165,7 @@ type serviceExtension struct {
 	mutex              sync.Mutex
 	saveDialog         SaveFileDialog
 	desktopLogDir      string
+	moonlightLogDir    string
 	sessionListeners   []func(ActiveSessionState)
 	lastActiveSession  ActiveSessionState
 	isSessionPublished bool

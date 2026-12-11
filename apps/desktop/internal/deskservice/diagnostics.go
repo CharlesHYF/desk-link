@@ -1,6 +1,6 @@
-// 导出诊断压缩包：取本机服务的诊断包，追加脱敏后的桌面端日志，写入用户选择的路径
+// 导出诊断压缩包：取本机服务的诊断包，追加脱敏后的桌面端与 Moonlight 日志，写入用户选择的路径
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package deskservice
 
@@ -13,12 +13,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight"
 	"github.com/CharlesHYF/desk-link/packages/core/logging"
 	"github.com/CharlesHYF/desk-link/packages/core/redact"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
@@ -29,6 +31,12 @@ const maxDesktopLogBytes = 10 * 1024 * 1024
 
 // desktopEntryPrefix 是桌面端日志在诊断包内的目录前缀。
 const desktopEntryPrefix = "desktop/"
+
+// moonlightEntryPrefix 是 Moonlight 日志在诊断包内的目录前缀。
+const moonlightEntryPrefix = desktopEntryPrefix + "moonlight/"
+
+// moonlightLogPattern 匹配 Moonlight 自身日志与 DeskLink 记录的 Moonlight 输出日志，同目录的配置文件含客户端私钥，不导出。
+var moonlightLogPattern = regexp.MustCompile(`^Moonlight-[A-Za-z0-9-]+\.log$`)
 
 // desktopErrorsEntryName 是桌面端部分日志读取失败时写入的说明条目。
 const desktopErrorsEntryName = desktopEntryPrefix + "errors.txt"
@@ -64,9 +72,11 @@ type SaveFileDialog interface {
 type DiagnosticsOptions struct {
 	SaveDialog    SaveFileDialog
 	DesktopLogDir string
+	// MoonlightLogDir 是 DeskLink 独立的 Moonlight 配置目录，为空时取 moonlight.GetConfigDir 的结果。
+	MoonlightLogDir string
 }
 
-// ConfigureDiagnostics 设置服务导出诊断包用的保存对话框与桌面端日志目录，未设置保存对话框时导出返回错误。
+// ConfigureDiagnostics 设置服务导出诊断包用的保存对话框、桌面端日志目录与 Moonlight 日志目录，未设置保存对话框时导出返回错误。
 func ConfigureDiagnostics(service *DeskService, options DiagnosticsOptions) {
 	extension := getServiceExtension(service)
 	extension.mutex.Lock()
@@ -74,21 +84,23 @@ func ConfigureDiagnostics(service *DeskService, options DiagnosticsOptions) {
 
 	extension.saveDialog = options.SaveDialog
 	extension.desktopLogDir = options.DesktopLogDir
+	extension.moonlightLogDir = options.MoonlightLogDir
 }
 
-// getDiagnosticsOptions 获取当前登记的保存对话框与桌面端日志目录。
+// getDiagnosticsOptions 获取当前登记的保存对话框、桌面端日志目录与 Moonlight 日志目录。
 func (service *DeskService) getDiagnosticsOptions() DiagnosticsOptions {
 	extension := getServiceExtension(service)
 	extension.mutex.Lock()
 	defer extension.mutex.Unlock()
 
 	return DiagnosticsOptions{
-		SaveDialog:    extension.saveDialog,
-		DesktopLogDir: extension.desktopLogDir,
+		SaveDialog:      extension.saveDialog,
+		DesktopLogDir:   extension.desktopLogDir,
+		MoonlightLogDir: extension.moonlightLogDir,
 	}
 }
 
-// ExportDiagnostics 导出诊断包：取本机服务的诊断包，追加最近 7 天脱敏的桌面端日志，写入用户在保存对话框中选择的路径。
+// ExportDiagnostics 导出诊断包：取本机服务的诊断包，追加最近 7 天脱敏的桌面端与 Moonlight 日志，写入用户在保存对话框中选择的路径。
 // 用户取消时返回 IsCancelled 为 true 且不写文件，本机服务连不上时返回 ErrDiagnosticsServiceUnavailable，不提供任何上传。
 func (service *DeskService) ExportDiagnostics(ctx context.Context) (DiagnosticsExportResponse, error) {
 	options := service.getDiagnosticsOptions()
@@ -225,6 +237,14 @@ func (service *DeskService) fillDiagnosticsArchive(output io.Writer, reader *zip
 		return err
 	}
 
+	moonlightProblems, err := service.addMoonlightLogs(writer)
+
+	if err != nil {
+		return err
+	}
+
+	problems = append(problems, moonlightProblems...)
+
 	if len(problems) > 0 {
 		if err := addTextEntry(writer, desktopErrorsEntryName, strings.Join(problems, "\n")+"\n"); err != nil {
 			return err
@@ -263,6 +283,61 @@ func (service *DeskService) addDesktopLogs(writer *zip.Writer) ([]string, error)
 	for _, path := range paths {
 		entryName := desktopEntryPrefix + filepath.Base(path)
 		content, readErr := readFileTail(path, maxDesktopLogBytes)
+
+		if readErr != nil {
+			problems = append(problems, entryName+": "+readErr.Error())
+
+			continue
+		}
+
+		if addErr := addTextEntry(writer, entryName, redact.RedactText(string(content))); addErr != nil {
+			return problems, addErr
+		}
+	}
+
+	return problems, nil
+}
+
+// addMoonlightLogs 把 Moonlight 配置目录里最近 7 天的日志脱敏后写入 desktop/moonlight/，单个日志读取失败记入返回的问题列表，写入压缩包失败才返回错误。
+func (service *DeskService) addMoonlightLogs(writer *zip.Writer) ([]string, error) {
+	problems := []string{}
+	logDir := service.getDiagnosticsOptions().MoonlightLogDir
+
+	if logDir == "" {
+		resolved, err := moonlight.GetConfigDir()
+
+		if err != nil {
+			return append(problems, "解析 Moonlight 日志目录失败: "+err.Error()), nil
+		}
+
+		logDir = resolved
+	}
+
+	entries, err := os.ReadDir(logDir)
+
+	if errors.Is(err, os.ErrNotExist) {
+		return problems, nil
+	}
+
+	if err != nil {
+		return append(problems, "读取 Moonlight 日志目录失败: "+err.Error()), nil
+	}
+
+	since := time.Now().AddDate(0, 0, -logging.RecentLogRetentionDays)
+
+	for _, entry := range entries {
+		if entry.IsDir() || !moonlightLogPattern.MatchString(entry.Name()) {
+			continue
+		}
+
+		info, infoErr := entry.Info()
+
+		if infoErr != nil || !info.ModTime().After(since) {
+			continue
+		}
+
+		entryName := moonlightEntryPrefix + entry.Name()
+		content, readErr := readFileTail(filepath.Join(logDir, entry.Name()), maxDesktopLogBytes)
 
 		if readErr != nil {
 			problems = append(problems, entryName+": "+readErr.Error())

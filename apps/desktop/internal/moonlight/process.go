@@ -1,6 +1,6 @@
 // 启动 Moonlight 串流进程并提供等待与终止操作
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package moonlight
 
@@ -48,8 +48,21 @@ func (launcher *Launcher) Stream(ctx context.Context, address string, appName st
 	arguments := append([]string{"stream", address, appName}, extraArgs...)
 	command := exec.Command(launcher.options.BinaryPath, arguments...)
 	command.Dir = launcher.options.ConfigDir
+	logFile := launcher.openOutputLog()
 
-	if err := command.Start(); err != nil {
+	if logFile != nil {
+		command.Stdout = logFile
+		command.Stderr = logFile
+	}
+
+	err := command.Start()
+
+	// 子进程持有日志文件的独立句柄，启动后关闭本进程的句柄不影响子进程写入。
+	if logFile != nil {
+		_ = logFile.Close()
+	}
+
+	if err != nil {
 		return nil, fmt.Errorf("启动 Moonlight 串流失败: %w: %w", ErrStreamLaunchFailed, err)
 	}
 

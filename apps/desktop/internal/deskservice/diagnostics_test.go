@@ -1,6 +1,6 @@
 // 诊断包导出的单元测试，使用假本地客户端与假保存对话框
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package deskservice
 
@@ -121,11 +121,12 @@ func readTestArchive(t *testing.T, path string) map[string]string {
 
 // diagnosticsFixture 汇集导出诊断包用到的假依赖。
 type diagnosticsFixture struct {
-	service *DeskService
-	local   *diagnosticsLocal
-	dialog  *fakeSaveDialog
-	logDir  string
-	outDir  string
+	service         *DeskService
+	local           *diagnosticsLocal
+	dialog          *fakeSaveDialog
+	logDir          string
+	moonlightLogDir string
+	outDir          string
 }
 
 // newDiagnosticsFixture 创建带假本地客户端、假保存对话框与临时日志目录的 DeskService。
@@ -138,9 +139,10 @@ func newDiagnosticsFixture(t *testing.T) *diagnosticsFixture {
 			archive:       buildTestArchive(t, map[string]string{"manifest.json": "{}", "logs/service.log": "服务日志"}),
 			suggestedName: "desklink-diagnostics-test.zip",
 		},
-		dialog: &fakeSaveDialog{},
-		logDir: t.TempDir(),
-		outDir: t.TempDir(),
+		dialog:          &fakeSaveDialog{},
+		logDir:          t.TempDir(),
+		moonlightLogDir: t.TempDir(),
+		outDir:          t.TempDir(),
 	}
 	fix.dialog.path = filepath.Join(fix.outDir, "export.zip")
 
@@ -152,7 +154,7 @@ func newDiagnosticsFixture(t *testing.T) *diagnosticsFixture {
 			return Clients{Local: fix.local, Connection: &fakeConnection{}}
 		},
 	})
-	ConfigureDiagnostics(fix.service, DiagnosticsOptions{SaveDialog: fix.dialog, DesktopLogDir: fix.logDir})
+	ConfigureDiagnostics(fix.service, DiagnosticsOptions{SaveDialog: fix.dialog, DesktopLogDir: fix.logDir, MoonlightLogDir: fix.moonlightLogDir})
 
 	t.Cleanup(func() {
 		_ = fix.service.ServiceShutdown()
@@ -168,6 +170,37 @@ func (fix *diagnosticsFixture) writeLog(t *testing.T, name string, content strin
 	path := filepath.Join(fix.logDir, name)
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 	require.NoError(t, os.Chtimes(path, modifiedAt, modifiedAt))
+}
+
+// writeMoonlightLog 在 Moonlight 配置目录写入一个文件并设置修改时间。
+func (fix *diagnosticsFixture) writeMoonlightLog(t *testing.T, name string, content string, modifiedAt time.Time) {
+	t.Helper()
+
+	path := filepath.Join(fix.moonlightLogDir, name)
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	require.NoError(t, os.Chtimes(path, modifiedAt, modifiedAt))
+}
+
+func TestExportDiagnosticsIncludesRedactedMoonlightLogs(t *testing.T) {
+	fix := newDiagnosticsFixture(t)
+	now := time.Now()
+	fix.writeMoonlightLog(t, "Moonlight-1796923096.log", "Qt Critical: Incorrect PIN alice@example.com\n", now)
+	fix.writeMoonlightLog(t, "Moonlight-desklink-1796923100.log", "Executing request serverinfo\n", now)
+	fix.writeMoonlightLog(t, "Moonlight-1700000000.log", "太旧的日志\n", now.AddDate(0, 0, -10))
+	fix.writeMoonlightLog(t, "Moonlight.ini", "key=私钥\n", now)
+
+	_, err := fix.service.ExportDiagnostics(context.Background())
+
+	require.NoError(t, err)
+
+	entries := readTestArchive(t, fix.dialog.path)
+	moonlightLog, isFound := entries["desktop/moonlight/Moonlight-1796923096.log"]
+	require.True(t, isFound, "追加 Moonlight 日志")
+	assert.Contains(t, moonlightLog, "Incorrect PIN")
+	assert.NotContains(t, moonlightLog, "alice@example.com")
+	assert.Contains(t, entries, "desktop/moonlight/Moonlight-desklink-1796923100.log")
+	assert.NotContains(t, entries, "desktop/moonlight/Moonlight-1700000000.log", "只导出最近 7 天")
+	assert.NotContains(t, entries, "desktop/moonlight/Moonlight.ini", "配置文件含客户端私钥，不导出")
 }
 
 func TestExportDiagnosticsCancelledWritesNothing(t *testing.T) {

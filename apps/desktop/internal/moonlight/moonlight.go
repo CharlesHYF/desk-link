@@ -1,6 +1,6 @@
 // 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 // Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
 package moonlight
@@ -10,11 +10,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -51,6 +54,12 @@ const macOSBundledRelativePath = "Resources/Moonlight.app/Contents/MacOS/Moonlig
 // pairPollInterval 是配对期间检查 Moonlight 配置的间隔。
 const pairPollInterval = 200 * time.Millisecond
 
+// outputLogPrefix 是 DeskLink 记录 Moonlight 输出的日志文件名前缀，诊断包按 Moonlight-*.log 收集。
+const outputLogPrefix = "Moonlight-desklink-"
+
+// maxOutputLogFiles 是配置目录里保留的 DeskLink 输出日志个数，超出时删除最旧的。
+const maxOutputLogFiles = 10
+
 // maxOutputBytes 是保留的 Moonlight 输出长度，用于拼进错误信息。
 const maxOutputBytes = 512
 
@@ -76,6 +85,8 @@ type Launcher struct {
 	options     Options
 	launchGrace time.Duration
 	stopGrace   time.Duration
+	// isOutputLogged 为 true 时把 Moonlight 的标准输出与标准错误写入配置目录的日志文件。
+	isOutputLogged bool
 }
 
 // Locate 按环境变量、内置位置与平台默认位置查找 Moonlight，并给出 DeskLink 独立配置目录。
@@ -86,16 +97,27 @@ func Locate() (Options, error) {
 		return Options{}, err
 	}
 
-	userConfigDir, err := os.UserConfigDir()
+	configDir, err := GetConfigDir()
 
 	if err != nil {
-		return Options{}, fmt.Errorf("读取用户配置目录失败: %w", err)
+		return Options{}, err
 	}
 
 	return Options{
 		BinaryPath: binaryPath,
-		ConfigDir:  filepath.Join(userConfigDir, configDirName, moonlightDirName),
+		ConfigDir:  configDir,
 	}, nil
+}
+
+// GetConfigDir 返回 DeskLink 独立的 Moonlight 配置目录，Moonlight 的日志也写在这里。
+func GetConfigDir() (string, error) {
+	userConfigDir, err := os.UserConfigDir()
+
+	if err != nil {
+		return "", fmt.Errorf("读取用户配置目录失败: %w", err)
+	}
+
+	return filepath.Join(userConfigDir, configDirName, moonlightDirName), nil
 }
 
 // locateBinary 返回 Moonlight 可执行文件路径，依次查找环境变量、内置位置与系统安装位置。
@@ -189,6 +211,46 @@ func NewLauncher(options Options) *Launcher {
 		options:     options,
 		launchGrace: defaultLaunchGrace,
 		stopGrace:   defaultStopGrace,
+		// Windows 上 Moonlight 发现标准错误被重定向时不写自己的日志文件，由 DeskLink 记录输出。
+		isOutputLogged: runtime.GOOS == "windows",
+	}
+}
+
+// openOutputLog 在配置目录创建本次 Moonlight 进程的输出日志，未开启或创建失败时返回 nil，创建失败只记录日志。
+func (launcher *Launcher) openOutputLog() *os.File {
+	if !launcher.isOutputLogged {
+		return nil
+	}
+
+	removeOldOutputLogs(launcher.options.ConfigDir)
+
+	name := outputLogPrefix + strconv.FormatInt(time.Now().UnixMilli(), 10) + ".log"
+	file, err := os.OpenFile(filepath.Join(launcher.options.ConfigDir, name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+
+	if err != nil {
+		slog.Warn("创建 Moonlight 输出日志失败", "error", err)
+
+		return nil
+	}
+
+	return file
+}
+
+// removeOldOutputLogs 删除配置目录里多余的 DeskLink 输出日志，只留最新的 maxOutputLogFiles-1 个给本次新建的日志让位。
+func removeOldOutputLogs(configDir string) {
+	paths, err := filepath.Glob(filepath.Join(configDir, outputLogPrefix+"*.log"))
+
+	if err != nil || len(paths) < maxOutputLogFiles {
+		return
+	}
+
+	// 文件名后缀是毫秒时间戳且位数相同，按名称排序即按时间排序。
+	sort.Strings(paths)
+
+	for _, path := range paths[:len(paths)-maxOutputLogFiles+1] {
+		if removeErr := os.Remove(path); removeErr != nil {
+			slog.Warn("删除旧的 Moonlight 输出日志失败", "error", removeErr)
+		}
 	}
 }
 
@@ -224,8 +286,16 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 	command.Dir = launcher.options.ConfigDir
 
 	var output lockedBuffer
-	command.Stdout = &output
-	command.Stderr = &output
+	var writer io.Writer = &output
+
+	if logFile := launcher.openOutputLog(); logFile != nil {
+		defer func() { _ = logFile.Close() }()
+
+		writer = io.MultiWriter(&output, logFile)
+	}
+
+	command.Stdout = writer
+	command.Stderr = writer
 
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("启动 Moonlight 配对失败: %w: %w", ErrStreamLaunchFailed, err)

@@ -1,6 +1,6 @@
 // Moonlight 定位、配置目录与配对命令的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package moonlight
 
@@ -514,6 +514,38 @@ func TestPairReturnsErrPairFailedWithoutLeakingPin(t *testing.T) {
 	assert.Contains(t, err.Error(), "rejected")
 }
 
+func TestPairWritesMoonlightOutputToLogFileWhenOutputLogged(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	launcher.isOutputLogged = true
+	t.Setenv(helperExitEnv, "1")
+	t.Setenv(helperOutputEnv, "Incorrect PIN")
+
+	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
+
+	require.ErrorIs(t, err, ErrPairFailed)
+	assert.Contains(t, err.Error(), "Incorrect PIN", "日志文件之外仍保留输出用于错误信息")
+	assert.Contains(t, readOutputLogs(t, launcher.options.ConfigDir), "Incorrect PIN")
+}
+
+func TestPairKeepsLatestOutputLogsOnly(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	launcher.isOutputLogged = true
+	t.Setenv(helperExitEnv, "1")
+	require.NoError(t, os.MkdirAll(launcher.options.ConfigDir, 0o700))
+
+	for index := 0; index < maxOutputLogFiles+2; index++ {
+		name := outputLogPrefix + strconv.Itoa(1700000000000+index) + ".log"
+		require.NoError(t, os.WriteFile(filepath.Join(launcher.options.ConfigDir, name), []byte("旧日志"), 0o600))
+	}
+
+	_ = launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
+
+	paths, err := filepath.Glob(filepath.Join(launcher.options.ConfigDir, outputLogPrefix+"*.log"))
+	require.NoError(t, err)
+	assert.Len(t, paths, maxOutputLogFiles)
+	assert.NoFileExists(t, filepath.Join(launcher.options.ConfigDir, outputLogPrefix+"1700000000000.log"))
+}
+
 func TestPairReturnsLaunchFailedWhenBinaryMissing(t *testing.T) {
 	launcher := NewLauncher(Options{
 		BinaryPath: filepath.Join(t.TempDir(), "missing"),
@@ -538,4 +570,23 @@ func TestPairStopsWhenContextCanceled(t *testing.T) {
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Less(t, time.Since(startedAt), testWait)
+}
+
+// readOutputLogs 读取配置目录里 DeskLink 记录的全部 Moonlight 输出日志。
+func readOutputLogs(t *testing.T, configDir string) string {
+	t.Helper()
+
+	paths, err := filepath.Glob(filepath.Join(configDir, outputLogPrefix+"*.log"))
+	require.NoError(t, err)
+	require.NotEmpty(t, paths, "应写出 Moonlight 输出日志")
+
+	content := ""
+
+	for _, path := range paths {
+		data, readErr := os.ReadFile(path)
+		require.NoError(t, readErr)
+		content += string(data)
+	}
+
+	return content
 }
