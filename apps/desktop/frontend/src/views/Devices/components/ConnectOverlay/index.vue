@@ -1,162 +1,166 @@
 <!--
 连接进度遮罩，按后台推送的阶段展示检查网络、验证身份、配对、启动画面四步与失败原因
 创建日期：2026-12-04
-修改日期：2026-12-06
+修改日期：2026-12-11
 -->
 <template>
-	<Transition
-		name="desk-fade"
+	<Teleport
+		to="body"
 	>
-		<div
-			v-if="device"
-			class="connect"
-			role="dialog"
-			aria-modal="true"
-			data-testid="connect-overlay"
+		<Transition
+			name="desk-fade"
 		>
-			<Transition
-				name="desk-pop"
-				appear
+			<div
+				v-if="device"
+				class="connect"
+				role="dialog"
+				aria-modal="true"
+				data-testid="connect-overlay"
 			>
-				<div
-					class="connect__panel"
+				<Transition
+					name="desk-pop"
+					appear
 				>
 					<div
-						class="connect__head"
-					>
-						<span
-							class="connect__os"
-							v-html="osIcon"
-						>
-						</span>
-
-						<div>
-							<div
-								class="connect__title"
-							>
-								正在连接 {{ device.name }}
-							</div>
-
-							<div
-								class="desk-faint"
-							>
-								{{ deviceSubtitle }}
-							</div>
-						</div>
-					</div>
-
-					<ol
-						class="connect__stages"
-					>
-						<li
-							v-for="(stage, index) in CONNECT_STAGES"
-							:key="stage.key"
-							class="connect__stage"
-							:class="`is-${stageStatus(index)}`"
-							:data-stage="stage.key"
-						>
-							<span
-								class="connect__marker"
-							>
-								<Transition
-									name="desk-swap"
-									mode="out-in"
-								>
-									<span
-										:key="stageStatus(index)"
-										class="connect__marker-icon"
-										:class="{
-											'desk-spin': stageStatus(index) === 'active',
-										}"
-										v-html="markerIcon(index)"
-									>
-									</span>
-								</Transition>
-							</span>
-
-							<span
-								class="connect__line"
-							>
-								<span
-									class="connect__line-fill"
-								>
-								</span>
-							</span>
-
-							<div
-								class="connect__stage-text"
-							>
-								<div
-									class="connect__stage-title"
-								>
-									{{ stage.title }}
-								</div>
-
-								<Transition
-									name="desk-swap"
-									mode="out-in"
-								>
-									<div
-										:key="stageStatus(index)"
-										class="desk-faint"
-									>
-										{{ stageDesc(index) }}
-									</div>
-								</Transition>
-							</div>
-						</li>
-					</ol>
-
-					<div
-						class="desk-expand"
-						:class="{
-							'is-open': failedIndex >= 0,
-						}"
-						data-testid="connect-failure"
+						class="connect__panel"
 					>
 						<div
-							class="desk-expand__inner"
+							class="connect__head"
 						>
-							<div
-								class="desk-expand__content"
+							<span
+								class="connect__os"
+								v-html="osIcon"
 							>
-								<ChAlert
-									type="danger"
-									title="连接失败"
+							</span>
+
+							<div>
+								<div
+									class="connect__title"
 								>
-									{{ failureMessage }}
-								</ChAlert>
+									正在连接 {{ device.name }}
+								</div>
+
+								<div
+									class="desk-faint"
+								>
+									{{ deviceSubtitle }}
+								</div>
 							</div>
 						</div>
-					</div>
 
-					<div
-						class="connect__actions"
-					>
-						<ChButton
-							variant="ghost"
-							data-action="cancel-connect"
-							@click="closeOrCancel"
+						<ol
+							class="connect__stages"
 						>
-							{{ failedIndex >= 0 ? "关闭" : "取消" }}
-						</ChButton>
+							<li
+								v-for="(stage, index) in CONNECT_STAGES"
+								:key="stage.key"
+								class="connect__stage"
+								:class="`is-${stageStatus(index)}`"
+								:data-stage="stage.key"
+							>
+								<span
+									class="connect__marker"
+								>
+									<Transition
+										name="desk-swap"
+										mode="out-in"
+									>
+										<span
+											:key="stageStatus(index)"
+											class="connect__marker-icon"
+											:class="{
+												'desk-spin': stageStatus(index) === 'active',
+											}"
+											v-html="markerIcon(index)"
+										>
+										</span>
+									</Transition>
+								</span>
 
-						<Transition
-							name="desk-swap"
+								<span
+									class="connect__line"
+								>
+									<span
+										class="connect__line-fill"
+									>
+									</span>
+								</span>
+
+								<div
+									class="connect__stage-text"
+								>
+									<div
+										class="connect__stage-title"
+									>
+										{{ stage.title }}
+									</div>
+
+									<Transition
+										name="desk-swap"
+										mode="out-in"
+									>
+										<div
+											:key="stageStatus(index)"
+											class="desk-faint"
+										>
+											{{ stageDesc(index) }}
+										</div>
+									</Transition>
+								</div>
+							</li>
+						</ol>
+
+						<div
+							class="desk-expand"
+							:class="{
+								'is-open': failedIndex >= 0,
+							}"
+							data-testid="connect-failure"
+						>
+							<div
+								class="desk-expand__inner"
+							>
+								<div
+									class="desk-expand__content"
+								>
+									<ChAlert
+										type="danger"
+										title="连接失败"
+									>
+										{{ failureMessage }}
+									</ChAlert>
+								</div>
+							</div>
+						</div>
+
+						<div
+							class="connect__actions"
 						>
 							<ChButton
-								v-if="failedIndex >= 0"
-								data-action="retry-connect"
-								@click="retry"
+								variant="ghost"
+								data-action="cancel-connect"
+								@click="closeOrCancel"
 							>
-								重试
+								{{ failedIndex >= 0 ? "关闭" : "取消" }}
 							</ChButton>
-						</Transition>
+
+							<Transition
+								name="desk-swap"
+							>
+								<ChButton
+									v-if="failedIndex >= 0"
+									data-action="retry-connect"
+									@click="retry"
+								>
+									重试
+								</ChButton>
+							</Transition>
+						</div>
 					</div>
-				</div>
-			</Transition>
-		</div>
-	</Transition>
+				</Transition>
+			</div>
+		</Transition>
+	</Teleport>
 </template>
 
 <script setup lang="ts">
@@ -359,9 +363,9 @@ async function closeOrCancel(): Promise<void> {
 
 <style scoped>
 .connect {
-	position: absolute;
+	position: fixed;
 	inset: 0;
-	z-index: 20;
+	z-index: 1000;
 	display: flex;
 	align-items: center;
 	justify-content: center;
