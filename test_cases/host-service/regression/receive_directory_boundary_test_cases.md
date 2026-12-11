@@ -1,6 +1,6 @@
 # 接收目录写入越出用户目录回归用例
 > 创建日期：2026-12-08
-> 修改日期：2026-12-09
+> 修改日期：2026-12-11
 
 ## 问题
 接收目录由普通用户进程经本地接口登记，却由以 root 或 LocalSystem 运行的 desk-link 服务写入。Windows 标准用户可读到 `local-api.json` 令牌，把接收目录设为 `C:\Windows\System32` 等目录；macOS 用户可在接收目录内把已建的子目录换成指向任意位置的符号链接。服务随后以特权身份写到这些位置。
@@ -21,7 +21,7 @@
 | RG-RECVDIR-004 | 同批次接收 sub/a.txt 后把 sub 换成指向外部目录的符号链接，再接收 sub/b.txt | b.txt 与 .desklink-part 写进外部目录，返回成功 | 返回错误，外部目录为空 | TestReceiveFileRejectsSymlinkedSubdirectory |
 | RG-RECVDIR-005 | receive-dir.json 直接写入 /usr，特权策略下 PrepareUpload 与 ReceiveFile | 照常预检并写入 | 都返回 `ErrReceiveDirectoryNotSet`，/usr 下没有新文件 | TestReceiveFileRejectsStoredDirectoryNotAllowed |
 | RG-RECVDIR-006 | SetReceiveDirectory 存储返回 `ErrDirectoryNotAllowed` | 返回 Internal | 返回 InvalidArgument | TestSetReceiveDirectoryReturnsInvalidArgumentWhenNotAllowed |
-| RG-RECVDIR-007 | isPathWithin 对比 C:\Users\bob 与 Downloads 子目录、System32、alice、bobby | 无该判断 | 子目录为真，其余为假，bobby 不算在 bob 内 | TestIsPathWithinHandlesWindowsPaths |
+| RG-RECVDIR-007（已作废，2026-12-11 Windows 改为写入权限校验，isPathWithin 与该用例一并删除，见 receive_directory_outside_profile_test_cases.md） | isPathWithin 对比 C:\Users\bob 与 Downloads 子目录、System32、alice、bobby | 无该判断 | 子目录为真，其余为假，bobby 不算在 bob 内 | TestIsPathWithinHandlesWindowsPaths |
 | RG-RECVDIR-008 | 显式非特权策略下 Set(t.TempDir()) 与原有全部用例 | 通过 | 仍通过，断言不变 | store_test.go、receiver_test.go 原有用例 |
 | RG-RECVDIR-009 | root.Mkdir 后目录名被删除并换成指向接收目录外文件的硬链接，再调用 applyDirectoryOwner | root.Lchown 成功，外部文件属主被改 | 返回错误，外部文件不受影响 | TestApplyDirectoryOwnerRejectsHardlinkedFileReplacingDirectory |
 | RG-RECVDIR-010 | 以 SYSTEM 或 root 运行测试，在 t.TempDir() 下 Set 接收目录 | 进程身份判定为特权，临时目录被特权策略拒绝，返回 `ErrDirectoryNotAllowed`，用例失败 | 测试显式使用非特权策略（`directoryPolicy{}`），结果不依赖进程身份；localtransfer 用内存存储 | TestUnsetReceiverEnvUsesUnprivilegedPolicy、TestDirectoryStoreSetCreatesNestedDirectoryAndPersists、TestSetAndGetReceiveDirectory |
