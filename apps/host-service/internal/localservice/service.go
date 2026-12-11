@@ -1,6 +1,6 @@
 // LocalService 的服务端实现，把本机节点与被控开关暴露给桌面界面
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 // Package localservice 实现桌面界面调用的本地接口，鉴权由 packages/core/localapi 的校验中间件完成。
 package localservice
@@ -42,6 +42,11 @@ type ActiveSessionSource interface {
 // PeerLinkSource 返回最近一次的对端链路快照，由 tailnet.LinkMonitor 实现，为 nil 时返回空列表。
 type PeerLinkSource interface {
 	GetLinks() []tailnet.PeerLink
+}
+
+// runningPeerLinkSource 能返回节点运行后读取的链路快照，避免节点刚运行时返回运行前的空列表。
+type runningPeerLinkSource interface {
+	GetRunningLinks(ctx context.Context) ([]tailnet.PeerLink, error)
 }
 
 // Service 实现 LocalService。
@@ -198,14 +203,14 @@ func (service *Service) refreshCodeAfterLocalEnd() {
 	}
 }
 
-func (service *Service) ListPeerLinks(_ context.Context, _ *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error) {
+func (service *Service) ListPeerLinks(ctx context.Context, _ *connect.Request[desklinkv1.ListPeerLinksRequest]) (*connect.Response[desklinkv1.ListPeerLinksResponse], error) {
 	response := &desklinkv1.ListPeerLinksResponse{}
 
 	if service.links == nil {
 		return connect.NewResponse(response), nil
 	}
 
-	for _, link := range service.links.GetLinks() {
+	for _, link := range service.getPeerLinks(ctx) {
 		response.PeerLinks = append(response.PeerLinks, &desklinkv1.PeerLink{
 			DeviceId:   link.DeviceID,
 			Name:       link.Name,
@@ -217,6 +222,25 @@ func (service *Service) ListPeerLinks(_ context.Context, _ *connect.Request[desk
 	}
 
 	return connect.NewResponse(response), nil
+}
+
+// getPeerLinks 获取对端链路，来源支持按运行状态刷新时优先使用，刷新失败降级为最近一次快照。
+func (service *Service) getPeerLinks(ctx context.Context) []tailnet.PeerLink {
+	source, isRunningSource := service.links.(runningPeerLinkSource)
+
+	if !isRunningSource {
+		return service.links.GetLinks()
+	}
+
+	links, err := source.GetRunningLinks(ctx)
+
+	if err != nil {
+		slog.Warn("刷新对端链路失败，返回最近一次结果", "error", err)
+
+		return service.links.GetLinks()
+	}
+
+	return links
 }
 
 // buildNodeStatus 把节点状态摘要转换为接口消息。

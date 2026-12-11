@@ -1,6 +1,6 @@
 // 对端链路监视器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-11
 
 package tailnet
 
@@ -172,6 +172,43 @@ func TestGetLinksReturnsCopy(t *testing.T) {
 	links[0].Name = "被改写"
 
 	assert.Equal(t, "laptop", monitor.GetLinks()[0].Name)
+}
+
+func TestGetRunningLinksRefreshesWhenSnapshotTakenBeforeRunning(t *testing.T) {
+	backend := newPeerBackend()
+	runningStatus := backend.status
+	backend.status = &ipnstate.Status{BackendState: "Starting"}
+	monitor := NewLinkMonitor(newStartedNode(t, backend), time.Hour)
+
+	_, err := monitor.Refresh(context.Background())
+	require.NoError(t, err)
+	require.Empty(t, monitor.GetLinks(), "节点运行前的快照没有对端")
+
+	backend.mu.Lock()
+	backend.status = runningStatus
+	backend.mu.Unlock()
+
+	links, err := monitor.GetRunningLinks(context.Background())
+
+	require.NoError(t, err)
+	assert.Len(t, links, 3, "节点已运行而快照取自运行前时立即刷新，不返回空列表")
+}
+
+func TestGetRunningLinksReusesSnapshotTakenWhileRunning(t *testing.T) {
+	backend := newPeerBackend()
+	monitor := NewLinkMonitor(newStartedNode(t, backend), time.Hour)
+
+	_, err := monitor.Refresh(context.Background())
+	require.NoError(t, err)
+
+	backend.mu.Lock()
+	backend.statusErr = errors.New("不应再次读取状态")
+	backend.mu.Unlock()
+
+	links, err := monitor.GetRunningLinks(context.Background())
+
+	require.NoError(t, err)
+	assert.Len(t, links, 3)
 }
 
 func TestNewLinkMonitorUsesDefaultInterval(t *testing.T) {

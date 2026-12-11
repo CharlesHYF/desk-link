@@ -307,7 +307,7 @@ FindPeer(deviceID)
 | 判定 | `func ClassifyLink(peer ipnstate.PeerStatus, pingResult *ipnstate.PingResult) LinkInfo` |
 | 区域名 | `func GetRegionName(regionCode string) string`，已收录 hkg、tok、sin、sfo、sea、lax、nyc、fra、lhr、syd，其余显示大写代码 |
 | 延迟记录 | `LatencyTracker`：`Record`、`GetMedian`、`Retain`，每个对端保留最近 3 次，2 次时取平均，没有记录为 0 |
-| 监视器 | `NewLinkMonitor(node, interval)`、`Refresh(ctx)`、`GetLinks()`、`Run(ctx, onUpdate)` |
+| 监视器 | `NewLinkMonitor(node, interval)`、`Refresh(ctx)`、`GetLinks()`、`GetRunningLinks(ctx)`、`Run(ctx, onUpdate)`；`GetRunningLinks` 在最近一次快照取自节点运行前时立即刷新，供设备列表在节点刚进入运行状态时读取 |
 
 ### 返回
 `PeerLink`：
