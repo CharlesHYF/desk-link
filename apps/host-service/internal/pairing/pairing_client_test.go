@@ -1,6 +1,6 @@
 // 真实 Sunshine 响应格式下从 sunshine.Client 到 Submitter 的配对提交链测试
 // 创建日期：2026-12-09
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package pairing
 
@@ -157,7 +157,7 @@ func TestChainSubmitsNewPendingWithRealSunshineResponse(t *testing.T) {
 	submitter.RecordExistingPairings(context.Background(), testSessionID)
 	fake.setPendingList(buildPendingBody(chainNewPairingID))
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, []map[string]string{{
@@ -175,7 +175,7 @@ func TestChainSubmitsOnlyNewPendingAndKeepsOlderRequest(t *testing.T) {
 	submitter.RecordExistingPairings(context.Background(), testSessionID)
 	fake.setPendingList(buildPendingBody(chainOlderPairingID, chainNewPairingID))
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 	require.NoError(t, err)
 
@@ -191,7 +191,7 @@ func TestChainDoesNotSubmitWhenOnlyOlderPendingExists(t *testing.T) {
 	submitter := newChainSubmitter(fake)
 	submitter.RecordExistingPairings(context.Background(), testSessionID)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	assert.Empty(t, fake.getPosted())
@@ -208,7 +208,7 @@ func TestChainWaitsForNewPendingAfterEmptyBaseline(t *testing.T) {
 		fake.setPendingList(buildPendingBody(chainNewPairingID))
 	}()
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 	require.NoError(t, err)
 	assert.Len(t, fake.getPosted(), 1)
@@ -221,7 +221,7 @@ func TestChainRejectsLegacyPairingIDListWithoutSubmitting(t *testing.T) {
 	submitter.RecordExistingPairings(context.Background(), testSessionID)
 	fake.setPendingList(`{"pairings":[{"address":"127.0.0.1","pairing_id":"` + chainNewPairingID + `","name":"roth"}]}`)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	require.ErrorIs(t, err, sunshine.ErrUnexpectedResponse)
@@ -245,7 +245,7 @@ func TestChainReportsUnexpectedListResponses(t *testing.T) {
 
 			submitter := newChainSubmitter(fake)
 
-			err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+			err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 			require.ErrorIs(t, err, ErrPairingTimeout)
 			require.ErrorIs(t, err, sunshine.ErrUnexpectedResponse)
@@ -272,7 +272,7 @@ func TestChainReportsListAPIRejection(t *testing.T) {
 
 			submitter := newChainSubmitter(fake)
 
-			err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+			err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 			require.ErrorIs(t, err, ErrPairingTimeout)
 			require.ErrorIs(t, err, sunshine.ErrAPIRejected)
@@ -302,7 +302,7 @@ func TestChainReportsSubmitRejection(t *testing.T) {
 			submitter.RecordExistingPairings(context.Background(), testSessionID)
 			fake.setPendingList(buildPendingBody(chainNewPairingID))
 
-			err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName)
+			err := submitter.SubmitPairingPin(context.Background(), testSessionID, chainPIN, chainClientName, "")
 
 			require.ErrorIs(t, err, sunshine.ErrAPIRejected)
 			assert.NotErrorIs(t, err, ErrPairingTimeout)
