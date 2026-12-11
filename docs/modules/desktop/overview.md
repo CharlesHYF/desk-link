@@ -112,7 +112,7 @@ Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不
 | 局域网连接码连接开关 `deskStatus.isLanConnectAllowed` | 真实：`GetConnectCodeInfo.isLanConnectAllowed`，修改经 `SetLANConnectAllowed` |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
 | 连接记录 `recordsState` | 真实：`LocalService.ListConnectionRecords`、`ClearConnectionRecords`，不属于 `DeskSnapshot` |
-| componentVersions、releaseNotes | 空数组，暂无真实来源 |
+| releaseNotes | 空数组，暂无真实来源 |
 | transfers | 空数组，由 `desk:transfer-*` 事件驱动，见"串流页剪贴板与文件传输"一节；原型的 `incomingFileNames` 与"模拟收到文件"已作废并删除 |
 | controller | 空文案与安全默认值（displayText 为空、1080p、60 Hz、无 HDR、解码器为空），暂无真实来源 |
 | streamStats | null，界面显示暂无数据，字段来源与显示规则见 `streaming.md` 的统计显示一节 |
@@ -182,7 +182,7 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
 | 设备系统与被控状态 | `PeerLink` 没有系统、是否允许被控、是否正在被控字段，`os` 为 `unknown`，不过滤只装 Tailscale 的设备 | 设备卡片使用通用图标，列表里可能出现不能被控制的对端，需 host-service 扩展，取舍见 `docs/decisions.md` 第 21 条 |
-| 无真实来源的字段 | `controller`、`componentVersions`、`releaseNotes`、`streamStats` | Wails 窗口内为空值，串流统计显示暂无数据，对应后台接口随各自任务接入；文件传输与剪贴板同步已改为真实数据，不再是缺口 |
+| 无真实来源的字段 | `controller`、`releaseNotes`、`streamStats` | Wails 窗口内为空值，串流统计显示暂无数据，对应后台接口随各自任务接入；文件传输与剪贴板同步已改为真实数据，不再是缺口 |
 | 桌面端异常退出 | 正常退出由 `ServiceShutdown` 清理服务端连接，异常退出时无人调用 `EndConnection` | 服务端连接保留到同一设备再次连接或手动清理，见 `docs/decisions.md` 第 18 条 |
 
 ### 状态同步规则
