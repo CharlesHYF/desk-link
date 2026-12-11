@@ -1,6 +1,6 @@
 // 周期读取对端状态并 ping，维护各对端的链路类型与延迟中位数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-05
+// 修改日期：2026-12-11
 
 package tailnet
 
@@ -30,6 +30,8 @@ type LinkMonitor struct {
 
 	mu     sync.RWMutex
 	latest []PeerLink
+	// isLatestRunning 表示最近一次快照读取时节点已处于运行状态，运行前的快照没有对端
+	isLatestRunning bool
 }
 
 // NewLinkMonitor 创建监视器，interval 不大于 0 时使用 DefaultLinkInterval。
@@ -51,6 +53,19 @@ func (monitor *LinkMonitor) GetLinks() []PeerLink {
 	defer monitor.mu.RUnlock()
 
 	return slices.Clone(monitor.latest)
+}
+
+// GetRunningLinks 返回节点运行后读取的链路快照，最近一次快照取自运行前时立即刷新一次。
+func (monitor *LinkMonitor) GetRunningLinks(ctx context.Context) ([]PeerLink, error) {
+	monitor.mu.RLock()
+	isLatestRunning := monitor.isLatestRunning
+	monitor.mu.RUnlock()
+
+	if isLatestRunning {
+		return monitor.GetLinks(), nil
+	}
+
+	return monitor.Refresh(ctx)
 }
 
 // Refresh 读取对端状态，对在线对端并发 ping，更新并返回链路快照。
@@ -126,6 +141,7 @@ func (monitor *LinkMonitor) Refresh(ctx context.Context) ([]PeerLink, error) {
 
 	monitor.mu.Lock()
 	monitor.latest = links
+	monitor.isLatestRunning = parseBackendStateText(status.BackendState) == LoginStateRunning
 	monitor.mu.Unlock()
 
 	return slices.Clone(links), nil

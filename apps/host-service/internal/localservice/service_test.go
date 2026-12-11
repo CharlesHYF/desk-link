@@ -1,6 +1,6 @@
 // LocalService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-11
 
 package localservice
 
@@ -65,6 +65,20 @@ type fakeLinks struct {
 
 func (source *fakeLinks) GetLinks() []tailnet.PeerLink {
 	return source.links
+}
+
+// runningLinks 的快照取自节点运行前，GetRunningLinks 返回运行后重新读取的链路。
+type runningLinks struct {
+	stale   []tailnet.PeerLink
+	running []tailnet.PeerLink
+}
+
+func (source *runningLinks) GetLinks() []tailnet.PeerLink {
+	return source.stale
+}
+
+func (source *runningLinks) GetRunningLinks(_ context.Context) ([]tailnet.PeerLink, error) {
+	return source.running, nil
 }
 
 // localEnv 是一个运行中的本地服务与它的依赖。
@@ -284,6 +298,25 @@ func TestListPeerLinksConvertsLinks(t *testing.T) {
 	assert.Equal(t, "香港", response.Msg.GetPeerLinks()[0].GetRegionName())
 	assert.EqualValues(t, 86, response.Msg.GetPeerLinks()[0].GetLatencyMs())
 	assert.Equal(t, desklinkv1.LinkKind_LINK_KIND_UNSPECIFIED, response.Msg.GetPeerLinks()[1].GetKind())
+}
+
+func TestListPeerLinksUsesLinksReadAfterNodeRunning(t *testing.T) {
+	links := &runningLinks{
+		stale: []tailnet.PeerLink{},
+		running: []tailnet.PeerLink{
+			{
+				DeviceID: "nodehome456",
+				Name:     "home-pc",
+			},
+		},
+	}
+	env := newLocalEnv(t, links)
+
+	response, err := env.client.ListPeerLinks(context.Background(), connect.NewRequest(&desklinkv1.ListPeerLinksRequest{}))
+
+	require.NoError(t, err)
+	require.Len(t, response.Msg.GetPeerLinks(), 1, "节点刚进入运行状态时不能返回运行前的空快照")
+	assert.Equal(t, "home-pc", response.Msg.GetPeerLinks()[0].GetName())
 }
 
 func TestListPeerLinksIsEmptyWithoutMonitor(t *testing.T) {
