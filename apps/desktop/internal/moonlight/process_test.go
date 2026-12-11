@@ -1,6 +1,6 @@
 // Moonlight 串流进程的启动、等待与终止单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package moonlight
 
@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,6 +50,24 @@ func TestStreamPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	assert.Equal(t, []string{"stream", "127.0.0.1:47989", "Desktop"}, record.Args)
 	assert.Equal(t, expectedDir, actualDir)
 	assert.FileExists(t, filepath.Join(launcher.options.ConfigDir, "portable.dat"))
+}
+
+func TestStreamWritesMoonlightOutputToLogFileWhenOutputLogged(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	launcher.isOutputLogged = true
+	t.Setenv(helperOutputEnv, "Video stream is 1920x1080")
+	t.Setenv(helperHangEnv, "1")
+
+	process, err := launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
+
+	require.NoError(t, err)
+	defer func() { _ = process.Stop() }()
+
+	require.Eventually(t, func() bool {
+		paths, _ := filepath.Glob(filepath.Join(launcher.options.ConfigDir, outputLogPrefix+"*.log"))
+
+		return len(paths) > 0 && strings.Contains(readOutputLogs(t, launcher.options.ConfigDir), "1920x1080")
+	}, 5*time.Second, 50*time.Millisecond)
 }
 
 func TestStreamAppendsExtraArgsAfterAppName(t *testing.T) {
