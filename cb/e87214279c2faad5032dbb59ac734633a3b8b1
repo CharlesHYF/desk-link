@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/receive-directory-access",
+ "verified_sha": "cbe87214279c2faad5032dbb59ac734633a3b8b1",
+ "base_sha": "36afd245f15741133e3f667801428b458bd4d72a",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a859aae90c549c089",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/receive-directory-access:cbe87214279c",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "629e2f20185ba9f740230fc094ac83cbd49056634b2ad98544b1796f9137de18",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/host-service && go test -count=1 ./internal/filerecv/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "de36ffd8944c84b13891a9d88c60ad1e5a7959c9b60143bea79b4e73c7cbda48",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/filerecv\t0.587s"
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows go vet ./internal/filerecv/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd apps/host-service && GOOS=windows GOARCH=arm64 go test -c -o /dev/null ./internal/filerecv/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 36afd24",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/filerecv/policy_windows.go",
+   "line": 171,
+   "description": "os 在 Windows 上以 GENERIC_READ 打开，包含 READ_CONTROL；句柄在 AccessCheck 之后关闭，生命周期正确；ACL 从 root 已打开的同一目录读取，替换窗口已消除。",
+   "evidence": "policy_windows.go:171-186。"
+  }
+ ],
+ "summary": "新 head 上 root.Open(\".\") 加 GetSecurityInfo 的用法正确，三条 minor 均已处理，没有新缺陷。Linux 上的测试通过，Windows 的 vet 与交叉编译通过，规范校验通过。",
+ "created_at": "2026-12-11T07:17:17Z"
+}
