@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService、ConnectionService 与 LocalTransferService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package daemon
 
@@ -390,6 +390,10 @@ func newProvider(options Options, logger *slog.Logger, stream *hostStream, sessi
 
 	if stream.isEnabled() {
 		providerOptions = append(providerOptions, hostinfo.WithEncoderSource(newEncoderSource(logger, stream, options)))
+	}
+
+	if options.DisplayLister != nil {
+		providerOptions = append(providerOptions, hostinfo.WithDisplayLister(options.DisplayLister))
 	}
 
 	provider, err := buildProvider(options, providerOptions)

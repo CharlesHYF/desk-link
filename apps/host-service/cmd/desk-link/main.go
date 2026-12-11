@@ -1,6 +1,6 @@
 // desk-link 后台服务入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package main
 
@@ -16,6 +16,7 @@ import (
 
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/daemon"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/deploy"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/winservice"
 	"github.com/CharlesHYF/desk-link/packages/core/logging"
 )
@@ -77,6 +78,14 @@ func dispatch(ctx context.Context, logger *slog.Logger, args []string) int {
 		err := deploy.WriteVersion(os.Stdout)
 		if err != nil {
 			logger.Error("输出版本号失败", "error", err)
+
+			return exitCodeFailure
+		}
+
+		return 0
+	case hostinfo.ListDisplaysCommand:
+		if err := hostinfo.WriteDisplays(ctx, os.Stdout); err != nil {
+			logger.Error("查询显示器失败", "error", err)
 
 			return exitCodeFailure
 		}
