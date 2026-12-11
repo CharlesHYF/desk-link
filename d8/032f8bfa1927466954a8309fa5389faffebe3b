@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-empty-certificate",
+ "verified_sha": "d8032f8bfa1927466954a8309fa5389faffebe3b",
+ "base_sha": "3d69fcd5c56e9a6d7d4516ec7a8e92d55c487955",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:affd22f2cb4bdc222",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-empty-certificate:d8032f8bfa19",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "b4dfe8abf009559a941b88b96c868634f574f5d6014890f47d251de139a94615",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "git rev-parse HEAD 3967cd0^{tree} d8032f8^{tree}",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5339846948b4ffe192c1e5dfebe6c15813824e5ad667dab343da570f5f303610",
+   "output_tail": "d8032f8bfa1927466954a8309fa5389faffebe3b\nc5df7475220dd7dcfefbbeadba569604a7f4c530\nc5df7475220dd7dcfefbbeadba569604a7f4c530"
+  },
+  {
+   "cmd": "git diff --stat 3967cd0 d8032f8",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "cd apps/desktop && go test -count=1 ./internal/moonlight/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "3c7ec7b0a1bc3fc6dcd0145ae747b99ac1596e48f22e8a48fe13dca7e1984f73",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t6.274s"
+  }
+ ],
+ "findings": [],
+ "summary": "新 head d8032f8 与 3967cd0 的 tree 一致，三点 diff 3d69fcd...d8032f8 与 3d69fcd...3967cd0 的哈希相同，包内测试通过。沿用上次结论：修复正确，没有 blocking 问题。",
+ "created_at": "2026-12-11T06:56:19Z"
+}
