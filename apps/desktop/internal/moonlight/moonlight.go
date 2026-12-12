@@ -1,6 +1,6 @@
 // 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
 // 创建日期：2026-12-05
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 // Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
 package moonlight
@@ -275,7 +275,7 @@ func (launcher *Launcher) EnsureConfigDir() error {
 }
 
 // Pair 执行 <bin> pair <address> --pin <pin>，在 Moonlight 保存被控端证书后立即结束配对窗口，不等待用户关闭成功提示。
-// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否新保存了被控端证书为准；PIN 不写入日志与错误信息。
+// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否新保存了被控端证书为准，日志出现配对失败标记时优先判定失败；PIN 不写入日志与错误信息。
 func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) error {
 	if err := launcher.EnsureConfigDir(); err != nil {
 		return err
@@ -293,15 +293,18 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 
 	var output lockedBuffer
 	var writer io.Writer = &output
+	outputLogPath := ""
 
 	if logFile := launcher.openOutputLog(); logFile != nil {
 		defer func() { _ = logFile.Close() }()
 
 		writer = io.MultiWriter(&output, logFile)
+		outputLogPath = logFile.Name()
 	}
 
 	command.Stdout = writer
 	command.Stderr = writer
+	tail := newLogTail(launcher.options.ConfigDir, outputLogPath, time.Now())
 
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("启动 Moonlight 配对失败: %w: %w", ErrStreamLaunchFailed, err)
@@ -325,8 +328,21 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 
 			return fmt.Errorf("配对被取消: %w", ctx.Err())
 		case <-process.done:
+			if detail, isFailed := tail.queryPairFailure(); isFailed {
+				return fmt.Errorf("%w: %s", ErrPairFailed, detail)
+			}
+
 			return launcher.checkPairExit(ctx, address, serverUUID, snapshot, process.exitError, strings.ReplaceAll(output.String(), pin, "****"))
 		case <-ticker.C:
+		}
+
+		// Moonlight 配对失败后停在需要点击的错误对话框上不退出，按日志标记立即结束，不等到配对期限。
+		if detail, isFailed := tail.queryPairFailure(); isFailed {
+			if err := process.Stop(); err != nil {
+				slog.Warn("结束 Moonlight 配对进程失败", "error", err)
+			}
+
+			return fmt.Errorf("%w: %s", ErrPairFailed, detail)
 		}
 
 		if serverUUID == "" {

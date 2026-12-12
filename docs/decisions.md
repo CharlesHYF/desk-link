@@ -473,3 +473,9 @@
 **理由**：设备主人要求 Moonlight 显示中文、默认窗口模式、能把 Win 键发到被控端。Moonlight 6.2.0 的界面语言没有命令行参数，只能写配置；窗口模式与系统键都有命令行参数，不需要写配置。DeskLink 已经在独立配置里写 `mdns=false` 与主机条目，不影响用户自己安装的 Moonlight。
 **影响**：PRD"DeskLink 不修改 Moonlight 内部设置文件"一句改为只写独立配置中的固定项；用户在 Moonlight 里改了语言，下次启动串流会被改回简体中文。系统键只在鼠标已捕获且窗口有焦点时转发，macOS 控制端按 Command 键对应被控端的 Win 键。
 **放弃的方案**：维护 Moonlight 分支把呼出鼠标的快捷键改为 Ctrl+Command（Windows 为 Ctrl+Alt），快捷键在源码中固定为 Ctrl+Alt+Shift+Z，改动需要自行编译两个平台的 Moonlight 并随发行提供 GPL 源码，设备主人决定保持默认；窗口启动即最大化在 Moonlight 中没有设置项，设备主人决定只改为窗口模式。
+
+## 75. 配对结果以 Moonlight 日志的失败标记优先，其次才看新保存的被控端证书（2026-12-12）
+**选择**：`Pair` 在轮询与进程退出时先读取本次 Moonlight 进程的日志，出现 `Failed pairing at stage #N`、`Incorrect PIN`、`MITM detected`、`Server likely already pairing`、`"pair" request failed with error` 任一标记即结束 Moonlight 并判定配对失败；没有标记时仍按决定 60 与 #74 以配置中新保存的有效证书判定成功。
+**理由**：moonlight-qt 6.2.0 源码核实只在第 5 阶段 HTTPS `pairchallenge` 成功后才写入被控端证书（`app/backend/nvpairingmanager.cpp:370`、`app/backend/computermanager.cpp:615-619`），所以当前版本"证书有效但第 5 阶段失败"不会出现；实际问题是任一阶段失败后 Moonlight 停在错误对话框，DeskLink 等满 70 秒才报超时。日志标记由 Moonlight 在返回失败前同步写入，比要求被控端确认更直接：被控端 Sunshine 在第 4 阶段就已记录客户端（desk-link-sunshine `src/nvhttp.cpp:912`），第 5 阶段失败时它仍会报告已配对，不能作为成功依据。标记优先于证书，也挡住以后版本改变保存时机后的误报。
+**影响**：配对失败从约 70 秒缩短到 1 秒内提示"自动配对失败"；PairDevice 随之被取消，连接器回滚 DeskLink 的配对记录。日志标记只有固定英文文本，不含 PIN。
+**放弃的方案**：经被控端已配对客户端列表或 `PairDevice` 返回值确认，二者在第 4 阶段后即为成功，无法区分第 5 阶段失败。

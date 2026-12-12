@@ -89,16 +89,29 @@ macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 
 ### 功能描述
 | 方法 | 命令 | 说明 |
 | --- | --- | --- |
-| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时以配置中是否有证书判定结果 |
+| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒先检查 Moonlight 日志，出现配对失败标记时终止进程并返回 `ErrPairFailed`，再检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时同样先看日志标记，再以配置中是否有新证书判定结果 |
 | `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> --display-mode windowed --capture-system-keys always [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；两个固定参数让串流以窗口模式启动，并在鼠标已捕获、窗口有焦点时把 Win 与 Command 等系统键发给被控端（决定 64）；`extraArgs` 按顺序追加在固定参数之后，可为 nil |
 
 Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
+
+#### 配对失败日志标记（2026-12-12 起）
+Moonlight 配对失败后停在需要点击的错误对话框上，不会自行退出，配置里也不会出现证书，旧实现要等满 70 秒配对期限才报超时。`Pair` 按下表读取本次 Moonlight 进程的日志：macOS 为工作目录中文件名时间戳不早于进程启动时刻的 `Moonlight-<秒>.log`，Windows 为 DeskLink 重定向标准输出与标准错误的 `Moonlight-desklink-<毫秒>.log`。日志标记优先于证书判定，即使配置中出现有效证书也判定失败。
+
+| 日志标记 | 来源（moonlight-qt 6.2.0） | 说明 |
+| --- | --- | --- |
+| `Failed pairing at stage #N` | `app/backend/nvpairingmanager.cpp` 第 1 到第 5 阶段 | 配对在第 N 阶段失败 |
+| `Incorrect PIN` | 同上 | 配对 PIN 与被控端不一致 |
+| `MITM detected` | 同上 | 被控端证书签名校验失败 |
+| `Server likely already pairing` | 同上 | 被控端正在处理另一个配对请求 |
+| `"pair" request failed with error` | `app/backend/nvhttp.cpp` | 配对请求没有得到被控端响应 |
+
+源码核实：Moonlight 只在第 5 阶段 HTTPS `pairchallenge` 成功后才把被控端证书交给 `NvComputer` 并写入 `[hosts]`（`nvpairingmanager.cpp:370`、`computermanager.cpp:615-619`），第 5 阶段失败时配置中只有空 PEM 模板，详见 `test_cases/desktop/regression/moonlight_pair_stage_failure_test_cases.md`。
 
 ### 返回与异常
 | 错误 | 触发条件 |
 | --- | --- |
 | `ErrStreamLaunchFailed` | `Stream` 的 exec 失败，或进程启动后 3 秒内以非零状态退出；`Pair` 的 exec 失败也包装它 |
-| `ErrPairFailed` | `Pair` 进程退出时配置中没有被控端证书，信息含退出码（非零时）与前 512 字节输出 |
+| `ErrPairFailed` | `Pair` 进程退出时配置中没有被控端证书，信息含退出码（非零时）与前 512 字节输出；或日志出现配对失败标记，信息为标记对应的中文说明，不含 PIN |
 | `context` 错误 | 调用方取消 ctx：`Pair` 终止命令，`Stream` 在启动观察期内终止进程 |
 
 `Stream` 在 3 秒观察期内以退出码 0 结束视为正常，返回的句柄 `Wait` 立即返回。观察期结束后进程继续运行，退出不再算启动失败。`Stream` 启动的进程不随 ctx 取消结束，只由 `Stop` 或用户关闭窗口结束。
