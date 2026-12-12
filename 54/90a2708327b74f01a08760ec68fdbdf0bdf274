@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/settings-remove-blocks",
+ "verified_sha": "5490a2708327b74f01a08760ec68fdbdf0bdf274",
+ "base_sha": "b002cd13bef15f86110ba1523b8d77380873acbf",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ae809db1e02549c47",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/settings-remove-blocks:5490a2708327",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "c1df8c64349e5384fa2454835d26c00f51bfb9cb7a3680ca901d93dfeabbf79d",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.870s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.358s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views tests/services",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "72d52c70ca8474df322048a8b9aedd5604efe4af491759ad2f050340a220e644",
+   "output_tail": "    maxFps: \u001b[33m60\u001b[39m,\n    supportsTenBit: \u001b[33mfalse\u001b[39m\n  },\n  regionName: \u001b[32m''\u001b[39m,\n  isLinkKnown: \u001b[33mtrue\u001b[39m\n} ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vue-tsc --noEmit",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed b002cd13bef15f86110ba1523b8d77380873acbf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 115,
+   "description": "历史决策第 115 行仍列出组件版本由 mock 填充，但这是当时决策的记录，未标注该字段已删除。",
+   "evidence": "grep 命中 docs/decisions.md:115；该条只描述当时的取舍，不影响现行行为。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/real_env_no_mock_data_test_cases.md",
+   "line": 8,
+   "description": "历史回归用例 R-01 描述里仍出现组件版本，属于对旧缺陷的描述。",
+   "evidence": "grep 命中该行；它记录的是修复前的缺陷，保留可以接受。"
+  }
+ ],
+ "summary": "关于页卸载区块和更新页组件版本区块已干净删除。在 apps、packages、docs 中 grep componentVersion/ComponentVersion 无任何残留，Go 侧没有对应快照字段或接口。前端 vitest（tests/views 与 tests/services）、vue-tsc 和 check.sh --changed 均已实跑通过。PRD、模块文档和测试用例文档已同步，并新增了覆盖删除结果的测试。",
+ "created_at": "2026-12-12T08:32:36Z"
+}
