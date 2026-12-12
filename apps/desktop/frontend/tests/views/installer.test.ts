@@ -1,7 +1,7 @@
 /**
- * 安装向导页面的单元测试：许可确认、空间校验、失败展示与完成页启动
+ * 安装向导页面的单元测试：许可确认、空间校验、加载状态、失败展示与完成页启动
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-13
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -339,6 +339,96 @@ describe("安装向导安装进度页", () => {
 
 		expect(fakeSource.install).toHaveBeenCalledTimes(2);
 		expect(wrapper.find('[data-testid="install-failure"]').exists()).toBe(false);
+	});
+
+	it("覆盖安装期间显示正在覆盖安装与当前步骤文案，按钮禁用，成功后加载状态结束", async () => {
+		fakeSource.getInstallInfo.mockResolvedValue({
+			...INSTALL_INFO,
+			isUpgrade: true,
+			previousVersion: "0.9.0",
+		});
+
+		const wrapper = await mountInstaller();
+
+		await goToLocationStep(wrapper);
+		await wrapper.get('[data-action="installer-next"]').trigger("click");
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("正在覆盖安装");
+		expect(isButtonDisabled(wrapper, "installer-retry")).toBe(true);
+		expect(wrapper.get('[data-action="installer-retry"]').text()).toContain("安装中…");
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在准备安装…");
+		expect(wrapper.find('[data-testid="progress-caption"] .ch-spinner').exists()).toBe(true);
+
+		await emitProgress({
+			stepId: "stop-services",
+			title: "停止已有服务",
+			state: "running",
+			percent: 10,
+			message: "",
+		});
+
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在停止已有服务");
+
+		await emitProgress({
+			stepId: "stop-services",
+			title: "停止已有服务",
+			state: "done",
+			percent: 20,
+			message: "",
+		});
+		await emitProgress({
+			stepId: "copy-files",
+			title: "复制程序文件",
+			state: "running",
+			percent: 30,
+			message: "",
+		});
+
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在复制程序文件");
+
+		await emitFinished({
+			isSuccess: true,
+			reason: "",
+			failedStepId: "",
+			logPath: "C:\\Temp\\DeskLink\\setup.log",
+		});
+
+		expect(wrapper.find('[data-testid="progress-caption"]').exists()).toBe(false);
+		expect(wrapper.text()).toContain("安装完成");
+		expect(isButtonDisabled(wrapper, "installer-finish")).toBe(false);
+	});
+
+	it("全新安装进度页标题为正在安装，失败后去掉当前步骤文案并恢复重试按钮", async () => {
+		const wrapper = await mountInstaller();
+
+		await goToLocationStep(wrapper);
+		await wrapper.get('[data-action="installer-next"]').trigger("click");
+		await flushPromises();
+
+		expect(wrapper.get(".installer__title").text()).toBe("正在安装");
+
+		await emitProgress({
+			stepId: "register-services",
+			title: "注册后台服务",
+			state: "running",
+			percent: 50,
+			message: "",
+		});
+
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在注册后台服务");
+
+		await emitFinished({
+			isSuccess: false,
+			reason: "服务创建失败",
+			failedStepId: "register-services",
+			logPath: "C:\\Temp\\DeskLink\\setup.log",
+		});
+
+		expect(wrapper.find('[data-testid="progress-caption"]').exists()).toBe(false);
+		expect(wrapper.get(".installer__title").text()).toBe("安装没有完成");
+		expect(isButtonDisabled(wrapper, "installer-retry")).toBe(false);
+		expect(wrapper.get('[data-action="installer-retry"]').text()).toContain("重试");
 	});
 
 	it("请求安装本身失败时也显示原因", async () => {

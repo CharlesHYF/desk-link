@@ -106,3 +106,10 @@
 | FE-103 | P0 | 被控分区不含防窥开关 | 设置数据源为假实现，防窥推迟到后续版本（2026-12-08 负责人决定，decisions.md 31），界面入口与 `isPrivacyAutoOn` 字段删除 | 挂载被控分区 | 找不到 `host-privacy-auto-on`，文本不含"防窥" | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
 | FE-104 | P0 | （作废）被控时自动开启防窥开关保存与回滚 | 原 FE-094 中的防窥开关两个用例（保存到设置、失败回滚），决策 31 删除入口 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |
 | FE-105 | P1 | 设置页关于区不含卸载区块 | 挂载 AboutSection | 无 | 显示 DeskLink 与开源组件许可，不出现"卸载"文字与 macOS 卸载说明（2026-12-11 去掉卸载区块） | 与预计一致 | Pass | `tests/views/aboutSection.test.ts` |
+| FE-106 | P0 | 覆盖安装加载状态 | 安装信息 isUpgrade 为 true | 点安装，依次推送 stop-services running、done，copy-files running，再推送成功结束事件 | 标题"正在覆盖安装"；主按钮禁用并显示"安装中…"；progress-caption 带旋转图标，依次为"正在准备安装…""正在停止已有服务""正在复制程序文件"；成功后进入完成页，caption 消失 | 与预计一致 | Pass | `tests/views/installer.test.ts` |
+| FE-107 | P0 | 全新安装失败结束加载状态 | 全新安装 | 推送 register-services running，再推送失败结束事件 | 标题"正在安装"，caption 为"正在注册后台服务"；失败后 caption 消失，标题"安装没有完成"，按钮变为可用的"重试" | 与预计一致 | Pass | 同上 |
+| FE-108 | P0 | 卸载加载状态 | 卸载向导已读取卸载信息 | 点卸载，推送 stop-processes running、done，remove-program-files running，再推送成功结束事件 | 卸载中按钮禁用，caption 依次为"正在准备卸载…""正在结束相关进程""正在删除程序文件"并带旋转图标；结束后 caption 与禁用按钮消失，关闭按钮可用 | 与预计一致 | Pass | `tests/views/uninstaller.test.ts` |
+| FE-109 | P1 | 开始卸载请求失败结束加载状态 | 卸载请求返回错误"服务忙" | 点卸载 | caption 与卸载中按钮消失，完成页显示"无法开始卸载：服务忙" | 与预计一致 | Pass | 同上 |
+| FE-110 | P0 | macOS 覆盖安装后更新后台服务的加载状态 | 部署状态 outdated，部署请求挂起 | 点立即更新，按 Escape，再让部署成功 | 进行中显示 service-update-progress"正在更新后台服务"与旋转图标，稍后按钮禁用，Escape 不关闭弹窗；完成后加载状态结束并关闭弹窗 | 与预计一致 | Pass | `tests/views/onboarding.test.ts` |
+| FE-111 | P1 | 更新后台服务失败结束加载状态 | 部署请求返回"已取消管理员授权" | 点立即更新 | 加载文案消失，弹窗保持打开并显示原因，稍后按钮可用 | 与预计一致 | Pass | 同上 |
+| FE-112 | P1 | 首次部署加载状态 | 引导页部署步骤，部署请求挂起 | 点继续，再让部署成功或失败 | 进行中继续按钮加载、上一步禁用、deploy-progress 显示"正在部署后台服务"；结束后 deploy-progress 消失，失败时上一步恢复可用 | 与预计一致 | Pass | 同上 |

@@ -1,7 +1,7 @@
 <!--
 首次启动引导：欢迎、部署后台服务、系统权限、登录 Tailscale、允许被控、完成
 创建日期：2026-12-04
-修改日期：2026-12-10
+修改日期：2026-12-13
 -->
 <template>
 	<div
@@ -111,6 +111,20 @@
 						</ul>
 					</ChCard>
 
+					<p
+						v-if="setupState.isDeploying"
+						class="onboard__deploy-progress"
+						data-testid="deploy-progress"
+					>
+						<ChSpinner
+							:size="14"
+						/>
+
+						<span>
+							正在部署后台服务，请在系统授权框中输入本机密码
+						</span>
+					</p>
+
 					<ChAlert
 						v-if="setupState.deployStatus.state === 'bundle-not-installed'"
 						type="warning"
@@ -134,6 +148,8 @@
 					>
 						<ChButton
 							variant="ghost"
+							:disabled="setupState.isDeploying"
+							data-action="deploy-prev"
 							@click="goPrev"
 						>
 							上一步
@@ -1070,6 +1086,15 @@ function finishOnboarding(): void {
 .onboard__code-value {
 	font-size: 26px;
 	letter-spacing: 0.08em;
+}
+
+.onboard__deploy-progress {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--ch-text-2);
+	font-size: 13px;
 }
 
 .onboard__nav {
