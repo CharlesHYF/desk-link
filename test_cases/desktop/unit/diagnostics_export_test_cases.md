@@ -20,6 +20,7 @@
 | DG-013 | P2 | 建议文件名只保留文件部分 | 含路径、空串、空白 | getSuggestedFileName | 去掉目录部分；空与空白用 desklink-diagnostics.zip | 与预计一致 | Pass | TestGetSuggestedFileName（`diagnostics_test.go`） |
 | DG-014 | P0 | 默认客户端对真实服务导出 | 真实 ConnectRPC 服务端实现 ExportDiagnostics 与 WatchActiveSession | ExportDiagnostics | 默认文件名取服务端 suggested_file_name，目标 zip 含服务端条目 | 与预计一致 | Pass | TestDefaultClientsWatchSessionAndExportDiagnosticsAgainstRealServer（`client_test.go`） |
 | DG-015 | P0 | 桌面端日志目录含轮转备份时一并导出 | 日志目录含 desklink.log、desklink.log.2、desklink.log.bak，内容含邮箱 | ExportDiagnostics | desktop/ 下含 desklink.log 与 desklink.log.2，不含 .log.bak；备份内邮箱已脱敏 | 与预计一致 | Pass | TestExportDiagnosticsIncludesRotatedDesktopLogBackups（`diagnostics_test.go`）；日志目录解析由 `packages/core/logging` 的 `TestDesktopLogDirPerPlatform` 等覆盖 |
+| DG-016 | P0 | Moonlight 日志中的配对参数在导出时被替换 | Moonlight-1796975029.log 含 getservercert、pairchallenge、serverchallengeresp 三条请求 URL | ExportDiagnostics | desktop/moonlight/Moonlight-1796975029.log 不含 salt、clientchallenge、serverchallengeresp 明文，含 `&salt=***&clientcert=***`，uniqueid、uuid、devicename 保留 | 与预计一致 | Pass | TestExportDiagnosticsMasksMoonlightPairingParameters，安全回归 |
 
 ## 被控会话订阅
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |

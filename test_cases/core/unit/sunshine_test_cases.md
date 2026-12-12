@@ -77,3 +77,5 @@
 | SUN-069 | P0 | 关闭托盘 | 无 | RenderConfig、RenderConfigWithOutput 渲染 | 含且只含一行 `system_tray = disabled`，与 output_name 并存 | 与预计一致 | Pass | TestRenderConfigDisablesSystemTray、TestRenderConfigDisablesSystemTrayWithOutputName |
 | SUN-070 | P0 | 关闭托盘不影响管理接口 | 无 | RenderConfig 渲染 | port、bind_address、origin_web_ui_allowed、credentials_file 保持；无 web_ui_ 开头项与手柄项 | 与预计一致 | Pass | TestRenderConfigKeepsManagementAPIReachable |
 | SUN-071 | P0 | 写入文件含关闭托盘 | 无 | WriteConfig 与覆盖路径下 WriteConfig | 写入的配置文件含 `system_tray = disabled` | 与预计一致 | Pass | TestWriteConfigPersistsSystemTrayDisabled、TestWriteConfigWithOverrideDisablesSystemTray |
+| SUN-072 | P0 | 日志级别固定为 info | 无 | RenderConfigWithOutput 渲染，outputName 为空与非空 | 含且只含一行 `min_log_level = info`，不出现 debug 与 verbose | 与预计一致 | Pass | TestRenderConfigWritesInfoLogLevel |
+| SUN-073 | P1 | 写入文件含日志级别 | 无 | WriteConfig | 写入的配置文件含 `min_log_level = info` | 与预计一致 | Pass | TestWriteConfigPersistsInfoLogLevel |

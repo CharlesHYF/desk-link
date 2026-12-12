@@ -73,8 +73,34 @@
 | `ping_timeout` | `30000` | 启动会话等待 RTSP 握手完成、串流中等待客户端心跳的毫秒数。默认 10 秒，经 tailnet 回环转发时 RTSP 每个请求新建一条连接，往返 400 ms 以上的链路握手要 10 秒以上，超时后 Sunshine 丢弃启动会话，Moonlight 报"启动 RTSP handshake 失败: 错误 -1" |
 | `sunshine_name` | `DeskLink` | 与用户自己的 Sunshine 区分主机名 |
 | `system_tray` | `disabled` | 关闭自有实例的托盘与业务通知，见下文"无托盘模式" |
+| `min_log_level` | `info` | 日志级别显式固定为 `info`（与上游默认值相同）；`debug` 虽能记录每个 HTTP 请求，但串流中逐条记录键盘、文字与鼠标输入，见下文"日志级别" |
 | `file_state`、`credentials_file`、`pkey`、`cert`、`log_path`、`file_apps` | 配置目录下的绝对路径 | 独立状态、凭据、证书、日志 |
 | `output_name` | 显示器 ID，仅 `RenderConfigWithOutput` 的 outputName 非空时写入 | 指定串流的显示器，含换行返回 `ErrConfigDirInvalid` |
+
+### 日志级别
+DeskLink 在自有实例的 `sunshine.conf` 中写入 `min_log_level = info`。2026-12-11 为定位双向连接失败，曾考虑提高级别让 Sunshine 记录每个 HTTP/HTTPS 请求，核实源码后结论是：没有一个级别能做到"记录每个请求"而不在串流中逐条记录用户输入，因此不提高级别，请求是否到达 Sunshine、是否有响应字节改由端口转发诊断日志判断（见 `docs/modules/core/ports.md` 的"转发诊断日志"）。
+
+核实对象：macOS 内置分支 `/Library/CodeProject/desk-link-sunshine` master 提交 `89be477e`（下表"分支"），Windows 内置上游提交 `63d35f70`（下表"上游"，用 `git show 63d35f70:<路径>` 读取）。
+
+| 级别 | 取值 | 实际输出 | 依据 |
+| --- | --- | --- | --- |
+| verbose | 0 | 在 debug 基础上每个视频帧、音频包、控制心跳各一行 | 分支 `src/stream.cpp:1905`（Sent Frame seq）、`:1975`（Audio）、`:1194`（IDX_PERIODIC_PING）；上游 `src/stream.cpp:1825` |
+| debug | 1 | nvhttp 与 confighttp 每个请求打印方法、路径、全部请求头与全部查询参数；同时串流中每个输入包打印一段，含键盘键码、Unicode 文字内容、鼠标坐标 | 见下文 |
+| info | 2 | 上游默认值；不打印请求，只有启动、配对结果、会话起止等事件 | 分支 `src/config.cpp:877`（默认 2）、`:1983` 到 `:2007`（解析）；上游 `src/config.cpp:877`、`:1903` |
+
+debug 级别的请求打印（两个版本相同）：
+- nvhttp `print_req`：分支 `src/nvhttp.cpp:945` 到 `:962`，上游 `src/nvhttp.cpp:911` 到 `:928`。逐个打印请求头与查询参数的原值，没有任何脱敏。`/pair` 由 `pair` 调用（分支 `src/nvhttp.cpp:1087`，上游 `:1041`），因此 `salt`、`clientcert`、`clientchallenge`、`serverchallengeresp`、`clientpairingsecret` 与 `uniqueid`、`devicename`、`phrase` 全部明文进入日志；`/launch` 与 `/resume` 的 `rikey`（串流输入加密密钥，分支 `src/nvhttp.cpp:492` 读取，上游 `:474`）同样明文进入日志。
+- nvhttp 另把客户端证书以 PEM 原文打印一次：分支 `src/nvhttp.cpp:1020`，上游 `:981`。证书是公开信息。
+- 响应体不打印：`plaincert`、`challengeresponse`、`pairingsecret` 只写入 XML 响应（分支 `src/nvhttp.cpp:776`、`:826`、`:861`），没有日志语句输出。
+- PIN 不打印：PIN 只经 confighttp `/api/pin` 的 JSON 请求体传入（分支 `src/confighttp.cpp:1981` `savePin`，上游 `:1827`），请求体只被解析不被打印，`nvhttp::pin`（分支 `src/nvhttp.cpp:1152`）没有日志语句。
+- confighttp `print_req`：分支 `src/confighttp.cpp:569` 到 `:584`，上游 `:516` 到 `:531`。打印请求头与查询参数，`Authorization` 头替换为 `CREDENTIALS REDACTED`；请求体不打印。
+
+debug 级别的输入打印（不可接受的原因）：
+- 每个输入包都调用 `input::print`：分支 `src/input.cpp:2225`，上游 `:2068`；控制流每个输入包另记 `type [IDX_INPUT_DATA]`（分支 `src/stream.cpp:1241`，上游 `:1213`）。
+- 打印内容含键盘键码（分支 `src/input.cpp:548` 到 `:556`，上游 `:518`）、Unicode 文字原文（分支 `src/input.cpp:563` 到 `:568`，上游 `:534`）、鼠标相对位移与绝对坐标（分支 `:483`、`:496`，上游 `:453`、`:466`）。远程输入的密码会以键码或文字形式写入 `sunshine.log`，鼠标移动时每个事件一段日志。
+- 视频只在 IDR 关键帧时记一行（分支 `src/video.cpp:2101`，上游 `:1856`），不是每帧刷屏，刷屏与隐私问题都来自输入打印。
+
+若以后必须在 debug 级别排查，需先在分支中把 `input::print` 与 `IDX_INPUT_DATA` 两处改为 verbose 级别，再把本配置改为 `debug`；导出诊断包时配对参数与 `rikey` 由 `redact.RedactText` 替换为 `***`（见 `docs/modules/core/redact.md`），键码与文字无法可靠脱敏。
 
 ### 无托盘模式
 DeskLink 在自有实例的 `sunshine.conf` 中固定写入 `system_tray = disabled`。运行版本的 `to_bool` 将该值解析为 `false`。

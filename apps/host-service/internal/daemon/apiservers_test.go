@@ -1,6 +1,6 @@
 // 接口服务启动与停止的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -896,7 +896,7 @@ func TestNewDiagnosticsCollectorUsesGetLogDir(t *testing.T) {
 	store, err := records.New(records.Options{})
 	require.NoError(t, err)
 
-	archive, _, err := newDiagnosticsCollector(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), node, nil, store, &hostStream{}, options).Export(context.Background())
+	archive, _, err := newDiagnosticsCollector(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), node, nil, store, nil, &hostStream{}, options).Export(context.Background())
 	require.NoError(t, err)
 
 	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
@@ -1033,7 +1033,7 @@ func TestNewDiagnosticsCollectorFillsSunshineVersion(t *testing.T) {
 	store, err := records.New(records.Options{})
 	require.NoError(t, err)
 
-	archive, _, err := newDiagnosticsCollector(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), node, nil, store, stream, options).Export(context.Background())
+	archive, _, err := newDiagnosticsCollector(slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), node, nil, store, nil, stream, options).Export(context.Background())
 
 	require.NoError(t, err)
 
@@ -1086,7 +1086,7 @@ func TestExportDiagnosticsUsesFixedSunshineRuntimeLog(t *testing.T) {
 	node := &fakeServiceNode{fakeTailnetNode: newFakeTailnetNode()}
 	store, err := records.New(records.Options{})
 	require.NoError(t, err)
-	collector := newDiagnosticsCollector(newDiscardLogger(), node, nil, store, &hostStream{}, options)
+	collector := newDiagnosticsCollector(newDiscardLogger(), node, nil, store, nil, &hostStream{}, options)
 	collectEntries := func() map[string]string {
 		archive, _, err := collector.Export(t.Context())
 		require.NoError(t, err)

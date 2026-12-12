@@ -1,6 +1,6 @@
 // 控制端为每台远端设备管理 IPv6 回环地址上的转发，端口与远端 Sunshine 实际端口一致
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package ports
 
@@ -82,6 +82,7 @@ func BuildLoopbackRoutes(remoteActualSet PortSet, remoteAddress netip.Addr, stan
 			Network:       NetworkTCP,
 			ListenAddress: net.JoinHostPort(LoopbackForwardHost, strconv.Itoa(listenPort)),
 			TargetAddress: net.JoinHostPort(remoteAddress.String(), strconv.Itoa(standardTCP[index])),
+			Purpose:       forwardedTCPPurposes[index],
 		})
 	}
 
@@ -90,6 +91,7 @@ func BuildLoopbackRoutes(remoteActualSet PortSet, remoteAddress netip.Addr, stan
 			Network:       NetworkUDP,
 			ListenAddress: net.JoinHostPort(LoopbackForwardHost, strconv.Itoa(listenPort)),
 			TargetAddress: net.JoinHostPort(remoteAddress.String(), strconv.Itoa(standardSet.UDP[index])),
+			Purpose:       udpPurposes[index],
 		})
 	}
 

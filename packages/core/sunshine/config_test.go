@@ -1,6 +1,6 @@
 // RenderConfigWithOutput 输出显示器配置的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package sunshine
 
@@ -88,6 +88,30 @@ func TestRenderConfigDisablesSystemTrayWithOutputName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, content, "system_tray = disabled\n")
 	assert.Contains(t, content, "output_name = 69733250\n")
+}
+
+func TestRenderConfigWritesInfoLogLevel(t *testing.T) {
+	layout := newTestLayout(t)
+
+	for _, outputName := range []string{"", "69733250"} {
+		content, err := layout.RenderConfigWithOutput(48989, outputName)
+
+		require.NoError(t, err)
+		assert.Contains(t, content, "min_log_level = info\n")
+		assert.Equal(t, 1, strings.Count(content, "min_log_level"), "min_log_level 只应出现一次")
+		assert.NotContains(t, content, "min_log_level = debug", "debug 会记录串流输入的键码与文字")
+		assert.NotContains(t, content, "min_log_level = verbose")
+	}
+}
+
+func TestWriteConfigPersistsInfoLogLevel(t *testing.T) {
+	layout := newTestLayout(t)
+
+	require.NoError(t, layout.WriteConfig(48989))
+
+	content, err := os.ReadFile(layout.ConfigFile())
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "min_log_level = info\n")
 }
 
 func TestRenderConfigKeepsManagementAPIReachable(t *testing.T) {
