@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/hide-content-scrollbar",
+ "verified_sha": "36a5b986a9db374a14ef9350b842b6032b7c3a04",
+ "base_sha": "25e2a56b6e5e129d75205a024c96e9437fc6755f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:af23d518f38fe1f34",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/hide-content-scrollbar:36a5b986a9db",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "bf8c72e7832309d00ede778edac7b88be9f498894263df9c0d83d7cbc045d146",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "bash scripts/check.sh --changed b002cd13bef15f86110ba1523b8d77380873acbf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "5fcbfc269dbd324fc3cba7a73a78a4f118fd32fd50b481f551158f2913ccea7b",
+   "output_tail": "    maxFps: \u001b[33m60\u001b[39m,\n    supportsTenBit: \u001b[33mfalse\u001b[39m\n  },\n  regionName: \u001b[32m''\u001b[39m,\n  isLinkKnown: \u001b[33mtrue\u001b[39m\n} ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/",
+   "line": 0,
+   "description": "提交类型标为 fix，但没有补回归用例说明。纯视觉 CSS 改动，jsdom 无法写出先失败后通过的自动化复现测试。",
+   "evidence": "验证时 diff 只改动 Shell/index.vue；负责人随后补充 test_cases/desktop/regression/content_scrollbar_test_cases.md。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/views/Shell/index.vue",
+   "line": 543,
+   "description": "选择器只作用于 .shell__content，不会误伤其他滚动区域。",
+   "evidence": "grep shell__content 只命中 index.vue:156、543、551；同样写法已在 src/style/modules/tabs.css:9-12 使用。"
+  }
+ ],
+ "summary": "改动只给主窗口内容区 .shell__content 增加 scrollbar-width: none 与 ::-webkit-scrollbar { display: none }，保留 overflow-y: auto，可滚动。两条规则合起来覆盖 macOS WKWebView 与 Windows WebView2，选择器范围正确，样式块内无注释。缺回归说明文档，按 AGENTS.md 判为 minor。",
+ "created_at": "2026-12-12T18:12:12Z"
+}
