@@ -74,7 +74,7 @@ apps/installer/internal/teardown/
 ## 步骤表
 | 顺序 | 步骤 ID | 动作 | 失败时 |
 | --- | --- | --- | --- |
-| 1 | `stop-processes` | `TerminateUnderDir(安装目录)` 结束界面与 Moonlight，排除自身 | 记残留，继续 |
+| 1 | `stop-processes` | `TerminateUnderDir(安装目录)` 结束映像在安装目录下的界面与 Moonlight，再按进程快照的父进程号结束它们的全部后代（桌面端的 `msedgewebview2.exe`），排除自身及自身的后代；子进程创建时间早于父进程时不算后代，避免父进程号被复用后误伤 | 记残留，继续 |
 | 2 | `remove-service-sunshine` | 对 `desk-link-sunshine` 先 `Stop` 后 `Delete`，`Stop` 失败只记日志并继续 `Delete` | `Delete` 失败记残留 |
 | 3 | `remove-service-core` | 对 `desk-link` 同上 | 同上 |
 | 4 | `remove-firewall-rules` | `ListNames("DeskLink")` 后逐条 `Delete`，名称不通过 `IsOwnedFirewallRuleName`（区分大小写）的跳过 | 列表或单条删除失败记残留 |
@@ -82,11 +82,14 @@ apps/installer/internal/teardown/
 | 6 | `remove-program-files` | `RemoveAll(安装目录)`，失败时逐个文件删除，删不掉的登记重启后删除 | 登记失败记需要手动删除的残留 |
 | 7 | `remove-shortcuts` | 删除开始菜单快捷方式、卸载快捷方式、公共桌面快捷方式，再删除开始菜单 DeskLink 目录 | 记残留 |
 | 8 | `remove-uninstall-entry` | `DeleteUninstallEntry("DeskLink")`，随后 `DeleteUserRunValue("DeskLink")` 删除桌面应用登录项，两项互不影响 | 各自失败各记一条残留 |
-| 9 | `remove-data` | `KeepData=false` 删除 DataDir 与 `Info.UserAppDataDirs()` 返回的各目录（每个用户的 `AppData\Roaming\DeskLink` 与 `AppData\Local\DeskLink`，均经 `layout.IsOwnedDir` 校验）；`KeepData=true` 上报 skipped 并填写 `KeptDataDirs`，用户目录列表失败时只在步骤消息说明这些目录保留，不记删除类残留 | `KeepData=false` 时记残留 |
+| 9 | `remove-webview-cache` | 删除 `Info.UserWebViewDataDirs()` 返回的各目录：每个用户 `AppData\Roaming` 下以 `desklink` 开头、以 `.exe` 结尾的目录（不区分大小写），即 Wails 默认的 WebView2 用户数据目录 `%APPDATA%\<exe 名>`，覆盖桌面端 `desklink.exe` 与旧版安装器、卸载副本留下的目录。只存界面缓存，不受 `KeepData` 影响；删除走占用文件处理 | 列表失败或删不掉记残留 |
+| 10 | `remove-data` | `KeepData=false` 删除 DataDir 与 `Info.UserAppDataDirs()` 返回的各目录（每个用户的 `AppData\Roaming\DeskLink` 与 `AppData\Local\DeskLink`，均经 `layout.IsOwnedDir` 校验）；`KeepData=true` 上报 skipped 并填写 `KeptDataDirs`，用户目录列表失败时只在步骤消息说明这些目录保留，不记删除类残留 | `KeepData=false` 时记残留 |
 
 桌面应用登录项：桌面应用启动时在当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `DeskLink` 值，卸载时 `DeleteUserRunValue("DeskLink")` 同时删除当前进程 HKCU 下的该值，以及 `HKEY_USERS` 下全部已加载用户配置单元（`HKU\<SID>\Software\Microsoft\Windows\CurrentVersion\Run`，只取本地、域与微软账户用户的 SID，排除 `_Classes`）中的该值，覆盖提权账户与登录用户不同的情况。值或键不存在视为成功。已知限制：不加载未登录用户的配置单元，这些账户下的残留值需要用户登录后手动删除，值指向已删除的 exe 时登录只会提示找不到文件。
 
 winsys 的 `RegistryController.DeleteUserRunValue(name string) error` 删除当前进程 HKCU 与 `HKEY_USERS` 下每个已加载用户配置单元的 Run 值，键或值不存在返回 nil，单个配置单元失败时继续处理其余并用 `errors.Join` 汇总；`winsysfake` 用 `SeedUserRunValue` 与 `UserRunValue` 预置和读取各配置单元的值。
+
+安装器自身的 WebView2 用户数据目录：`desklink-setup` 用 `WindowsOptions.WebviewUserDataPath` 把它放在 `%TEMP%\DeskLink\webview2-<进程号>`，窗口关闭、`app.Run` 返回后删除，被占用时每 500 毫秒重试，最多 10 次，仍失败只记日志。卸载副本因此不再在 `%APPDATA%` 下每次新增一个 `DeskLink-Uninstall-<pid>.exe`。名为 `uninstall.exe` 的旧目录（副本启动失败、在安装目录原位运行时产生）名称不属于 DeskLink，不自动删除。
 
 步骤状态：没有残留为 `done`，有残留为 `failed`，ctx 取消后未执行的步骤为 `skipped`，消息为"卸载已取消，该步骤没有执行"。
 
@@ -120,6 +123,7 @@ RemoveAll(目录) --成功--> 结束
 | 快捷方式删除失败 | 快捷方式 <路径> | 手动删除文件 <路径> |
 | 卸载项删除失败 | 卸载项 DeskLink | 在注册表编辑器中删除 HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\DeskLink |
 | 登录项删除失败 | 登录项 DeskLink | 在注册表编辑器中删除每个用户 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run\DeskLink 值 |
+| 界面缓存列表失败或取消 | 各用户的界面缓存 %APPDATA%\desklink*.exe | 手动删除每个用户 %APPDATA% 下以 DeskLink 开头、以 .exe 结尾的目录 |
 | 用户目录列表失败（KeepData=false） | 各用户的 %APPDATA%\DeskLink 与 %LOCALAPPDATA%\DeskLink | 手动删除每个用户的 %APPDATA%\DeskLink 与 %LOCALAPPDATA%\DeskLink 目录 |
 | 目录名不属于 DeskLink | 数据目录 <路径> | 确认目录内容后手动删除 <路径>，引擎不会删除 |
 | ctx 取消 | 对应步骤的项目 | 与上面同类的手动处理方法，Reason 为"卸载已取消，该步骤没有执行" |

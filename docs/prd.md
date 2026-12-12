@@ -141,7 +141,7 @@ Moonlight 不是常驻服务，由界面在发起连接时作为独立进程启�
 
 1. 弹出卸载确认，含一个复选框"保留我的数据（设置、连接记录、配对信息）"，默认不勾选。
 2. 若有正在进行的远程会话，提示"有一个远程会话正在进行，卸载会立即断开它"，确认后才继续。
-3. 依次：结束 Moonlight 与界面进程 → 停止并删除 `desk-link-sunshine`、`desk-link` 服务 → 删除 DeskLink 防火墙规则 → 卸载虚拟显示驱动（若装过）→ 删除程序目录、快捷方式、卸载项 → 按用户选择删除或保留 `ProgramData\DeskLink` 与 `%APPDATA%\DeskLink`。
+3. 依次：结束 Moonlight 与界面进程及其 WebView2 子进程 → 停止并删除 `desk-link-sunshine`、`desk-link` 服务 → 删除 DeskLink 防火墙规则 → 卸载虚拟显示驱动（若装过）→ 删除程序目录、快捷方式、卸载项 → 删除各用户的界面缓存（`%APPDATA%\desklink.exe` 等 WebView2 用户数据目录，不论是否保留数据）→ 按用户选择删除或保留 `ProgramData\DeskLink`、`%APPDATA%\DeskLink` 与 `%LOCALAPPDATA%\DeskLink`。
 4. 只删除名字明确属于 DeskLink 的服务、规则、目录。用户自己安装的 Sunshine（服务名 `SunshineService`）、Tailscale、Moonlight 一概不碰。
 5. 某一步失败（如文件被占用）时继续其余步骤，最后列出没删干净的项目和手动处理方法；被占用文件登记为下次重启删除。
 
@@ -526,7 +526,7 @@ tsnet 的日志上传在启动前关闭（设置 `TS_NO_LOGS_NO_SUPPORT=true` �
 
 ### 安装、卸载、更新
 1. 断网的 Windows 电脑上运行安装器能完整安装，两个服务处于运行状态，"应用和功能"里能看到 DeskLink 的名称、版本、图标与发布者。
-2. Windows 卸载（不保留数据）后：`sc query` 查不到 `desk-link` 与 `desk-link-sunshine`；防火墙规则里没有名称以 DeskLink 开头的规则；`Program Files\DeskLink`、`ProgramData\DeskLink`、`%APPDATA%\DeskLink` 都不存在；用户事先装好的 Sunshine 服务与 Tailscale 仍在运行。
+2. Windows 卸载（不保留数据）后：`sc query` 查不到 `desk-link` 与 `desk-link-sunshine`；防火墙规则里没有名称以 DeskLink 开头的规则；`Program Files\DeskLink`、`ProgramData\DeskLink`、`%APPDATA%\DeskLink`、`%LOCALAPPDATA%\DeskLink`、`%APPDATA%\desklink.exe` 都不存在；用户事先装好的 Sunshine 服务与 Tailscale 仍在运行。
 3. macOS 在有会话进行时把 DeskLink.app 拖进废纸篓，不清空废纸篓、不做其他操作，90 秒内（等待期 60 秒加清理 30 秒）：`pgrep -fi desklink` 与 `pgrep -fi sunshine` 查不到 DeskLink 的进程；`launchctl print system/com.desklink.core` 与 `system/com.desklink.sunshine` 均报不存在；`/Library/LaunchDaemons` 中没有 DeskLink 的 plist；`/Library/PrivilegedHelperTools/com.desklink.core`、`/Library/Application Support/DeskLink` 与每个用户的 `~/Library/Application Support/DeskLink`、缓存、日志目录都不存在；用户事先装好的 Sunshine 与 Tailscale 仍在运行。
 4. macOS 把 DeskLink.app 拖进废纸篓后 30 秒内放回原处，或把它移到另一个文件夹：服务、数据与配对全部保留，DeskLink 照常可用。
 5. macOS 更新后两项权限失效时，DeskLink 启动 10 秒内弹出重新授权引导，按引导操作后能正常被控。

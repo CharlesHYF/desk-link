@@ -1,6 +1,6 @@
 // 卸载引擎主流程、数据保留、组件隔离、前置校验与会话探测的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package teardown
 
@@ -223,6 +223,7 @@ func TestRunCallsSystemInDocumentedOrder(t *testing.T) {
 		winsysfake.MethodShortcutDelete + " " + env.layout.DesktopShortcut(),
 		winsysfake.MethodRegistryDelete + " " + layout.UninstallKeyName,
 		winsysfake.MethodRegistryDeleteRun + " " + desktopRunValueName,
+		winsysfake.MethodInfoUserWebViewDataDirs,
 		winsysfake.MethodInfoUserAppDataDirs,
 	}
 

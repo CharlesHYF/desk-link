@@ -1,6 +1,6 @@
 // 安装与卸载共用的步骤进度类型与步骤标题
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-12
 
 package progress
 
@@ -39,6 +39,7 @@ const (
 	StepRemoveProgramFiles    = "remove-program-files"
 	StepRemoveShortcuts       = "remove-shortcuts"
 	StepRemoveUninstallEntry  = "remove-uninstall-entry"
+	StepRemoveWebViewCache    = "remove-webview-cache"
 	StepRemoveData            = "remove-data"
 )
 
@@ -73,6 +74,7 @@ var stepTitles = map[string]string{
 	StepRemoveProgramFiles:    "删除程序文件",
 	StepRemoveShortcuts:       "删除快捷方式",
 	StepRemoveUninstallEntry:  "删除卸载项",
+	StepRemoveWebViewCache:    "删除界面缓存",
 	StepRemoveData:            "删除数据目录",
 }
 
@@ -103,6 +105,7 @@ func UninstallSteps() []string {
 		StepRemoveProgramFiles,
 		StepRemoveShortcuts,
 		StepRemoveUninstallEntry,
+		StepRemoveWebViewCache,
 		StepRemoveData,
 	}
 }
