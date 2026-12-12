@@ -1,7 +1,7 @@
 /**
  * 更新入口、新版本弹窗与设置页更新区的界面测试
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-11
  */
 import { flushPromises, mount } from "@vue/test-utils";
 
@@ -409,7 +409,7 @@ describe("设置页更新区", () => {
 		wrapper.unmount();
 	});
 
-	it("发现新版本时组件版本标注随 DeskLink 一起更新", async () => {
+	it("更新设置不再显示组件版本区块", async () => {
 		updateState.status = buildStatus({
 			state: "available",
 			latestVersion: "1.1.0",
@@ -417,7 +417,8 @@ describe("设置页更新区", () => {
 
 		const wrapper = await mountSection();
 
-		expect(wrapper.text()).toContain("随 DeskLink 1.1.0 更新");
+		expect(wrapper.text()).not.toContain("组件版本");
+		expect(wrapper.text()).not.toContain("随 DeskLink 1.1.0 更新");
 
 		wrapper.unmount();
 	});

@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录、连接、剪贴板与文件传输
  * 创建日期：2026-12-06
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-11
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -565,7 +565,6 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(snapshot.transfers).toEqual([]);
 		expect(snapshot.controller.displayText).toBe("");
 		expect(snapshot.controller.decoderCodecs).toEqual([]);
-		expect(snapshot.componentVersions).toEqual([]);
 		expect(snapshot.releaseNotes).toEqual([]);
 		expect(snapshot.installTasks).toEqual([]);
 		expect(snapshot.uninstallTasks).toEqual([]);

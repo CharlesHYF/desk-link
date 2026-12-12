@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-11
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -24,7 +24,6 @@ import type {
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
-	ComponentVersion,
 	ConnectByCodeReqVO,
 	ConnectCodeDataSource,
 	ConnectCodeInfo,
@@ -365,32 +364,6 @@ const MOCK_CONTROLLER: ControllerCapability = {
 		"HEVC",
 	],
 };
-
-const MOCK_COMPONENT_VERSIONS: ComponentVersion[] = [
-	{
-		name: "DeskLink",
-		current: "1.0.0",
-		latest: "1.0.1",
-	},
-
-	{
-		name: "Sunshine",
-		current: "2025.118.151",
-		latest: "2025.118.151",
-	},
-
-	{
-		name: "Moonlight",
-		current: "6.1.0",
-		latest: "6.1.0",
-	},
-
-	{
-		name: "Tailscale（内置）",
-		current: "1.76.6",
-		latest: "1.78.1",
-	},
-];
 
 const MOCK_RELEASE_NOTES = [
 	"修复 macOS 15 上偶发的剪贴板同步延迟",
@@ -1456,7 +1429,6 @@ export const mockDeskDataSource: DeskDataSource = {
 			devices: MOCK_DEVICES,
 			transfers: [],
 			controller: MOCK_CONTROLLER,
-			componentVersions: MOCK_COMPONENT_VERSIONS,
 			releaseNotes: MOCK_RELEASE_NOTES,
 			installTasks: MOCK_INSTALL_TASKS,
 			uninstallTasks: MOCK_UNINSTALL_TASKS,
