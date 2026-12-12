@@ -418,7 +418,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 ## 设置页数据接入
 ### 设置服务
-设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isOpenWindowAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
+设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isLaunchAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
 
 `store/modules/settings.ts`：
 | 动作 | 行为 |

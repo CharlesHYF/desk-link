@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -2549,7 +2549,7 @@ export const mockConnectionRecordDataSource: ConnectionRecordDataSource = {
 };
 
 const mockSettings: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "~/Downloads/DeskLink",

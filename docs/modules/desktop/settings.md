@@ -7,7 +7,7 @@
 > 需求来源：docs/prd.md 3.14 设置与诊断（通用与被控分组中的桌面端设置）
 
 ## 当前状态
-`apps/desktop/internal/settings` 已实现并注册到 `cmd/desklink/main.go`。本次只负责持久化与校验：`isOpenWindowAtLogin` 与 `isCloseToTray` 的行为由 `internal/presence` 读取 `Store.Get()` 并订阅 `OnChange` 实现，见 `presence.md`，`fileReceiveDir` 的使用由文件接收任务实现。
+`apps/desktop/internal/settings` 已实现并注册到 `cmd/desklink/main.go`。本次只负责持久化与校验：`isLaunchAtLogin` 与 `isCloseToTray` 的行为由 `internal/presence` 读取 `Store.Get()` 并订阅 `OnChange` 实现，见 `presence.md`，`fileReceiveDir` 的使用由文件接收任务实现。
 
 ## 目录结构
 ```text
@@ -31,7 +31,7 @@ Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/
 ## 字段与默认值
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| isOpenWindowAtLogin | bool | false | 开机自动启动界面，后台服务始终随系统启动，与此无关 |
+| isLaunchAtLogin | bool | false | 开机自动启动：开启时注册登录项，登录后在后台启动且不打开窗口；关闭时移除登录项。后台服务始终随系统启动，与此无关 |
 | isCloseToTray | bool | true | 关闭窗口时最小化到托盘或菜单栏 |
 | language | string | `zh-CN` | 界面语言，1.0 只接受 `zh-CN` |
 | fileReceiveDir | string | 用户主目录下 `Downloads/DeskLink` | 文件接收目录，必须是绝对路径，本次只持久化 |
@@ -45,6 +45,7 @@ Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/
 | 写入 | 先写同目录临时文件（`desktop-settings.json.*.tmp`）再 `rename`，失败时删除临时文件，旧文件保持不变 |
 | 缺失 | 文件不存在使用默认值，不创建文件 |
 | 字段缺失 | 旧版本文件缺少某字段时该字段取默认值 |
+| 旧字段迁移 | 文件没有 `isLaunchAtLogin` 而有 2026-12-12 之前的 `isOpenWindowAtLogin` 时，取旧字段的值；下次保存只写新字段 |
 | 损坏 | JSON 无法解析，或语言不是 `zh-CN`、文件接收目录为空时，把文件改名为 `desktop-settings.json.corrupt`（覆盖上一份备份），记录 Warn 日志并使用默认值；改名失败只记录日志 |
 | 不可读 | 权限等原因读取失败，记录 Error 日志并使用默认值，不改动文件 |
 
@@ -58,7 +59,7 @@ Go 方法没有 `ctx` 参数，界面调用时同样不传。
 | ChooseFileReceiveDir | 无 | string | 打开系统目录选择框，起始位置为当前文件接收目录（目录存在时），返回所选目录；用户取消返回空串；不保存设置，界面拿到目录后调用 `SaveSettings` |
 
 ### SettingsSaveRequest 与 SettingsResponse
-两者字段相同：`isOpenWindowAtLogin`、`isCloseToTray`、`language`、`fileReceiveDir`，类型见上表。请求是全量字段，不支持只传部分字段。旧版本写入的 `isPrivacyAutoOn` 键已随防窥推迟（decisions.md 31）删除，读取旧文件时按未知字段忽略，不触发 `.corrupt`，下次保存时从文件中消失。
+两者字段相同：`isLaunchAtLogin`、`isCloseToTray`、`language`、`fileReceiveDir`，类型见上表。请求是全量字段，不支持只传部分字段。旧版本写入的 `isPrivacyAutoOn` 键已随防窥推迟（decisions.md 31）删除，读取旧文件时按未知字段忽略，不触发 `.corrupt`，下次保存时从文件中消失。
 
 ### 校验
 ```ascii
@@ -77,7 +78,7 @@ SaveSettings
 | 接口 | 说明 |
 | --- | --- |
 | `NewStore(StoreOptions) (*Store, error)` | `StoreOptions` 的 `Path`、`DefaultFileReceiveDir`、`Logger` 为空时取真实默认值，获取用户配置目录或主目录失败返回错误 |
-| `(*Store).Get() Settings` | 当前设置的副本，供托盘读取 `IsCloseToTray`、`IsOpenWindowAtLogin` |
+| `(*Store).Get() Settings` | 当前设置的副本，供托盘读取 `IsCloseToTray`、`IsLaunchAtLogin` |
 | `(*Store).Save(Settings) error` | 与 `SaveSettings` 相同的校验与写入 |
 | `(*Store).OnChange(func(Settings))` | 订阅保存成功事件，回调在调用 `Save` 的 goroutine 中按订阅顺序执行，每次成功保存各一次，回调里可以调用 `Get`，不得再调用 `Save` |
 | `(*Store).GetDefaults() Settings` | 默认设置 |

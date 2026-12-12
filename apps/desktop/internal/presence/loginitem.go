@@ -1,6 +1,6 @@
-// 用户级登录项的写入逻辑与后台启动参数解析，平台差异由 loginitem_*.go 提供
+// 用户级登录项的写入、移除与后台启动参数解析，平台差异由 loginitem_*.go 提供
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package presence
 
@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-// BackgroundArg 是登录项启动应用时附带的参数，表示只常驻托盘，是否显示主窗口由设置决定。
+// BackgroundArg 是登录项启动应用时附带的参数，表示只常驻托盘、不显示主窗口。
 const BackgroundArg = "--background"
 
 // LaunchAgentLabel 是 macOS 登录项的 Label 与 plist 文件名主体。
@@ -27,7 +27,7 @@ const RunValueName = "DeskLink"
 // launchAgentsDir 是用户主目录下存放 LaunchAgent 的相对路径。
 var launchAgentsDir = filepath.Join("Library", "LaunchAgents")
 
-// devVersionSuffix 是开发构建版本号的后缀，开发构建不注册登录项。
+// devVersionSuffix 是开发构建版本号的后缀，开发构建不改动登录项。
 const devVersionSuffix = "dev"
 
 // launchAgentTemplate 是 LaunchAgent plist 内容，依次填入 Label、可执行文件路径与后台参数。
@@ -51,15 +51,19 @@ const launchAgentTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 // ErrExecutablePathEmpty 表示没有可注册的可执行文件路径。
 var ErrExecutablePathEmpty = errors.New("可执行文件路径为空")
 
-// LoginItemRegistrar 把当前应用注册为用户级登录项，重复调用结果不变。
+// LoginItemRegistrar 注册或移除当前应用的用户级登录项，重复调用结果不变。
 type LoginItemRegistrar interface {
 	Register(executablePath string) error
+	// Unregister 移除登录项，登录项不存在时返回 nil。
+	Unregister() error
 }
 
 // RunValueStore 读写 Windows HKCU Run 键下的值，测试用内存实现替换。
 type RunValueStore interface {
 	GetRunValue(name string) (string, bool, error)
 	SetRunValue(name string, value string) error
+	// DeleteRunValue 删除 Run 值，键或值不存在时返回 nil。
+	DeleteRunValue(name string) error
 }
 
 // LaunchAgentRegistrar 在用户主目录的 Library/LaunchAgents 下写入登录项 plist。
@@ -88,14 +92,22 @@ func IsDevVersion(version string) bool {
 	return version == devVersionSuffix || strings.HasSuffix(version, "-"+devVersionSuffix)
 }
 
-// RegisterLoginItem 幂等注册登录项，开发构建与没有注册器时跳过，失败只记录日志不影响启动。
-func RegisterLoginItem(registrar LoginItemRegistrar, executablePath string, version string, logger *slog.Logger) {
+// SyncLoginItem 按开机自启开关注册或移除登录项，开发构建与没有注册器时跳过，失败只记录日志不影响启动。
+func SyncLoginItem(registrar LoginItemRegistrar, isLaunchAtLogin bool, executablePath string, version string, logger *slog.Logger) {
 	if registrar == nil {
 		return
 	}
 
 	if IsDevVersion(version) {
-		logger.Info("开发构建，跳过登录项注册", "version", version)
+		logger.Info("开发构建，跳过登录项同步", "version", version)
+
+		return
+	}
+
+	if !isLaunchAtLogin {
+		if err := registrar.Unregister(); err != nil {
+			logger.Warn("移除登录项失败，不影响应用使用", "error", err)
+		}
 
 		return
 	}
@@ -155,6 +167,17 @@ func (registrar LaunchAgentRegistrar) Register(executablePath string) error {
 	return nil
 }
 
+// Unregister 删除 plist，文件不存在时视为已移除。
+func (registrar LaunchAgentRegistrar) Unregister() error {
+	plistPath := GetLaunchAgentPath(registrar.HomeDir)
+
+	if err := os.Remove(plistPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("删除登录项 %s 失败: %w", plistPath, err)
+	}
+
+	return nil
+}
+
 // BuildRunCommand 组装 Run 键的命令行，可执行文件路径加引号并附后台参数。
 func BuildRunCommand(executablePath string) string {
 	return `"` + executablePath + `" ` + BackgroundArg
@@ -180,6 +203,15 @@ func (registrar RunKeyRegistrar) Register(executablePath string) error {
 
 	if err := registrar.Store.SetRunValue(RunValueName, expected); err != nil {
 		return fmt.Errorf("写入登录项失败: %w", err)
+	}
+
+	return nil
+}
+
+// Unregister 删除 Run 值，值不存在时视为已移除。
+func (registrar RunKeyRegistrar) Unregister() error {
+	if err := registrar.Store.DeleteRunValue(RunValueName); err != nil {
+		return fmt.Errorf("删除登录项失败: %w", err)
 	}
 
 	return nil
