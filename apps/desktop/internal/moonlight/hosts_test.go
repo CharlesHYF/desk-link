@@ -1,6 +1,6 @@
 // 验证串流前按被控端实际标识核对 Moonlight 已保存的主机
 // 创建日期：2026-12-10
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package moonlight
 
@@ -86,8 +86,9 @@ func TestReconcileHostRemovesStaleEntryAtSameAddress(t *testing.T) {
 func TestReconcileHostKeepsPairedEntryAndPointsItToCurrentAddress(t *testing.T) {
 	address := startServerInfo(t, testServerUUID)
 	host, port := splitAddress(t, address)
+	certificate := encodeQtByteArray(buildTestKeyPair(t, "Sunshine Gamestream Host").certificatePEM)
 	launcher, settingsPath := writeHostsFile(t, "[hosts]\n"+
-		"1\\hostname=DeskLink\n1\\manualaddress=::1\n1\\manualport=41989\n1\\srvcert=@ByteArray(cert)\n1\\uuid="+testServerUUID+"\n"+
+		"1\\hostname=DeskLink\n1\\manualaddress=::1\n1\\manualport=41989\n1\\srvcert="+certificate+"\n1\\uuid="+testServerUUID+"\n"+
 		"size=1\n")
 
 	state, err := launcher.ReconcileHost(context.Background(), address)
@@ -100,7 +101,7 @@ func TestReconcileHostKeepsPairedEntryAndPointsItToCurrentAddress(t *testing.T) 
 	require.NoError(t, err)
 	assert.Contains(t, string(content), "1\\manualaddress="+host+"\n")
 	assert.Contains(t, string(content), "1\\manualport="+port+"\n")
-	assert.Contains(t, string(content), "1\\srvcert=@ByteArray(cert)")
+	assert.Contains(t, string(content), "1\\srvcert="+certificate)
 }
 
 func TestReconcileHostReportsUnpairedWhenEntryHasNoCertificate(t *testing.T) {

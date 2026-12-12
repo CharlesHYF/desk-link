@@ -1,13 +1,16 @@
 // 串流前按被控端 Sunshine 的实际标识核对 Moonlight 已保存的主机
 // 创建日期：2026-12-10
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package moonlight
 
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
+	"encoding/pem"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -211,7 +214,7 @@ func reconcileSettingsFile(settingsPath string, serverUUID string, host string, 
 		}
 
 		if isSameServer {
-			if entry.values["srvcert"] != "" && entry.values["srvcert"] != "@ByteArray()" {
+			if entry.isPaired() {
 				state.IsPaired = true
 			}
 
@@ -430,11 +433,103 @@ func readHostsFile(settingsPath string) (*hostsFile, error) {
 	return file, nil
 }
 
-// isPaired 判断主机条目是否保存了被控端证书，Moonlight 只在配对成功后写入 srvcert。
+// isPaired 校验主机条目中的被控端证书，空 PEM 模板与无法解析的证书都不表示配对成功。
 func (entry *hostEntry) isPaired() bool {
-	certificate := entry.values["srvcert"]
+	_, isValid := entry.getCertificateDigest()
 
-	return certificate != "" && certificate != "@ByteArray()"
+	return isValid
+}
+
+// getCertificateDigest 计算主机条目中有效被控端证书 DER 的 SHA-256 摘要，证书无效时第二个返回值为 false。
+func (entry *hostEntry) getCertificateDigest() (string, bool) {
+	certificatePEM, isFound := decodeQtByteArray(entry.values["srvcert"])
+
+	if !isFound {
+		return "", false
+	}
+
+	block, _ := pem.Decode(certificatePEM)
+
+	if block == nil || block.Type != "CERTIFICATE" {
+		return "", false
+	}
+
+	if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+		return "", false
+	}
+
+	digest := sha256.Sum256(block.Bytes)
+
+	return hex.EncodeToString(digest[:]), true
+}
+
+// certificateSnapshot 记录配对进程启动前各被控端已保存的有效证书摘要，键为小写被控端标识。
+type certificateSnapshot map[string]map[string]bool
+
+// queryCertificateSnapshot 读取各配置文件中全部被控端的有效证书摘要，只保存摘要不保存证书正文。
+func (launcher *Launcher) queryCertificateSnapshot() (certificateSnapshot, error) {
+	snapshot := certificateSnapshot{}
+
+	for _, relativePath := range settingsRelativePaths {
+		file, err := readHostsFile(filepath.Join(launcher.options.ConfigDir, relativePath))
+
+		if err != nil {
+			return snapshot, err
+		}
+
+		if file == nil {
+			continue
+		}
+
+		for _, entry := range file.entries {
+			digest, isValid := entry.getCertificateDigest()
+
+			if !isValid {
+				continue
+			}
+
+			serverKey := strings.ToLower(entry.values["uuid"])
+
+			if snapshot[serverKey] == nil {
+				snapshot[serverKey] = map[string]bool{}
+			}
+
+			snapshot[serverKey][digest] = true
+		}
+	}
+
+	return snapshot, nil
+}
+
+// isServerNewlyPairedInSettings 判断指定被控端是否保存了快照中不存在的有效证书，启动前残留的旧证书不算本次配对成功。
+func (launcher *Launcher) isServerNewlyPairedInSettings(serverUUID string, snapshot certificateSnapshot) (bool, error) {
+	previousDigests := snapshot[strings.ToLower(serverUUID)]
+
+	for _, relativePath := range settingsRelativePaths {
+		file, err := readHostsFile(filepath.Join(launcher.options.ConfigDir, relativePath))
+
+		if err != nil {
+			return false, err
+		}
+
+		if file == nil {
+			continue
+		}
+
+		for _, entry := range file.entries {
+			if !strings.EqualFold(entry.values["uuid"], serverUUID) {
+				continue
+			}
+
+			digest, isValid := entry.getCertificateDigest()
+
+			if isValid && !previousDigests[digest] {
+				return true, nil
+			}
+		}
+	}
+
+	return false, nil
 }
 
 // isServerPairedInSettings 判断各配置文件中指定标识的被控端是否已保存配对证书。

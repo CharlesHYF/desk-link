@@ -74,7 +74,7 @@ apps/host-service/internal/filerecv/
   owner_windows.go     Windows 不修改属主，依赖继承的 ACL
   policy.go            ErrDirectoryNotAllowed、校验策略 directoryPolicy（导出别名 DirectoryPolicy 与测试用 NewUnprivilegedPolicy）、路径包含判断与按目录句柄打开接收目录
   policy_unix.go       unix 特权判定（euid 为 0）与目录属主不是 root 的校验
-  policy_windows.go    Windows 特权判定（LocalSystem）与真实路径位于控制台用户配置目录内的校验
+  policy_windows.go    Windows 特权判定（LocalSystem）与控制台用户对真实路径的写入权限校验
 ```
 
 ## DirectoryStore
@@ -195,13 +195,13 @@ ReceiveFile
 
 | 威胁 | 做法 |
 | --- | --- |
-| Windows 标准用户读到 `local-api.json` 令牌，把接收目录设为 `C:\Windows\System32` 等目录，由 SYSTEM 写入 | 特权（LocalSystem）运行时，真实路径必须位于当前控制台会话用户的配置目录内，否则返回 `ErrDirectoryNotAllowed` |
+| Windows 标准用户读到 `local-api.json` 令牌，把接收目录设为 `C:\Windows\System32` 等目录，由 SYSTEM 写入 | 特权（LocalSystem）运行时，当前控制台会话用户必须对真实路径有新建文件与新建子目录的权限，否则返回 `ErrDirectoryNotAllowed` |
 | macOS 上用户把接收目录内的子目录换成指向任意位置的符号链接，root 随后跟随链接写文件 | 接收目录内的所有写操作经 `os.Root`（`Mkdir`、`OpenFile`、`Rename`、`Remove`、`Lstat`），指向接收目录之外的链接被拒绝 |
 | 校验通过后目录被替换 | 校验的是已打开的目录句柄，不是路径字符串；每次 `PrepareUpload` 与 `ReceiveFile` 都重新打开并校验 |
 
 1. 特权判定：unix 为 `os.Geteuid() == 0`；Windows 为进程令牌用户是 LocalSystem（读取失败按特权处理）。非特权运行（开发、CI、测试）时写入受操作系统按当前账号限制，跳过属主与位置校验，`os.Root` 写入仍然生效。
 2. unix 校验：特权时对 `os.OpenRoot(接收目录)` 的 `root.Stat(".")` 要求属主 uid 不为 0。`Set` 在创建缺失目录前对最近一个已存在的祖先目录做同样校验，不在 root 属主的目录下替用户新建目录。
-3. Windows 校验：特权时用 `CreateFile(FILE_FLAG_BACKUP_SEMANTICS)` 与 `GetFinalPathNameByHandle` 取得解析联接与符号链接后的真实路径，用 `os.SameFile` 确认它与 `root.Stat(".")` 是同一目录，再要求真实路径位于控制台会话用户的配置目录内（`WTSGetActiveConsoleSessionId`、`WTSQueryUserToken`、`GetUserProfileDirectory`，大小写不敏感，路径包含判断见 `isPathWithin`）。取不到控制台用户时返回 `ErrDirectoryNotAllowed`。这样同时拒绝 `%SystemRoot%`、`%ProgramFiles%`、`%ProgramData%` 与其他用户的配置目录。
+3. Windows 校验：特权时用 `CreateFile(FILE_FLAG_BACKUP_SEMANTICS)` 与 `GetFinalPathNameByHandle` 取得解析联接与符号链接后的真实路径，用 `os.SameFile` 确认它与 `root.Stat(".")` 是同一目录，再取控制台会话用户的令牌（`WTSGetActiveConsoleSessionId`、`WTSQueryUserToken`），复制为模拟令牌后对真实路径的安全描述符调用 `AccessCheck`，要求同时具有 `FILE_ADD_FILE` 与 `FILE_ADD_SUBDIRECTORY`（`hasDirectoryWriteAccess`）。取不到控制台用户或权限不足时返回 `ErrDirectoryNotAllowed`。这样其他磁盘上用户可写的目录可以使用，`%SystemRoot%`、`%ProgramFiles%` 与其他用户的配置目录因用户没有写入权限被拒绝，依据见 `docs/decisions.md` 第 63 条。
 4. 属主修改不用 `root.Chown`（unix 上有竞争）：文件用已打开文件的 `file.Chown`；目录先经 `root.OpenFile(O_RDONLY|O_DIRECTORY|O_NOFOLLOW)` 打开再 `file.Chown`，不用 `root.Lchown`，因为刚建的目录名可能在 `Mkdir` 与修改属主之间被换成指向外部 root 属主文件的硬链接（`os.Root` 不拦截硬链接），`O_DIRECTORY` 会让这种名称打开失败。
 5. 子目录逐级 `root.Mkdir`，已存在时用 `root.Stat` 确认它在接收目录内解析为目录；批次内文件夹名只解析一次，同批次后续文件会复用该名称，所以目录被换成外部链接后写入会被 `os.Root` 拒绝，不会写出接收目录。
 
