@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/stream-page-layout",
+ "verified_sha": "1ffd348fb801de6ae15d9565c44919bb2f479791",
+ "base_sha": "f3e78d91f333deb686bc763c428fcb742d96f1d9",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a285674d4f6a25013",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/stream-page-layout:1ffd348fb801",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "f6bdeba97ac11686e45c1d84f19f250f1c409f07861a2532c0768eeb3e6b5b8a",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "123c62ce1f058ef786b7e8b85f89c39613847ac5733cf78edbac9bf3146f60d0",
+   "output_tail": "    maxFps: \u001b[33m60\u001b[39m,\n    supportsTenBit: \u001b[33mfalse\u001b[39m\n  },\n  regionName: \u001b[32m''\u001b[39m,\n  isLinkKnown: \u001b[33mtrue\u001b[39m\n} ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed b002cd13bef15f86110ba1523b8d77380873acbf",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "test_cases/desktop/regression/stream_page_layout_test_cases.md",
+   "line": 18,
+   "description": "Bug 修复没有自动化复现测试。jsdom 不计算布局，文档给出浏览器手工实测（修复前 scrollWidth 898，修复后 340）作为替代。",
+   "evidence": "文档只含 C-01 手工用例；TransferPanel/index.vue:90-143 的类名与 CSS 选择器一致。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/style/modules/desk-app.css",
+   "line": 382,
+   "description": ".transfer 的 overflow-x: hidden 会掩盖今后其他内容造成的横向溢出；主因已由 minmax(0,1fr) 解决。",
+   "evidence": "desk-app.css:382；用例文档 C-01 写明去掉后 scrollWidth 也是 340。"
+  }
+ ],
+ "summary": "CSS 改动能修复所述问题：三层网格（.transfer__list、.transfer__batch、.transfer__item）都加了 grid-template-columns: minmax(0, 1fr)，.transfer__name 本已有 flex:1、min-width:0、overflow:hidden、nowrap、ellipsis，省略号截断得以生效。回归用例文档给出了浏览器实测的复现与验证步骤，并说明了不写 jsdom 测试的原因。",
+ "created_at": "2026-12-12T13:13:48Z"
+}
