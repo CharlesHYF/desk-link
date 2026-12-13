@@ -1,6 +1,6 @@
 // 桌面端设置的读取、校验与原子保存，保存成功后通知变更订阅方
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 // Package settings 保存桌面应用的用户设置，并提供给界面与 Go 侧读取。
 package settings
@@ -47,10 +47,16 @@ var ErrFileReceiveDirNotFound = errors.New("文件接收目录不存在，请选
 
 // Settings 是桌面端的全部用户设置，JSON 字段名是界面的调用契约。
 type Settings struct {
-	IsOpenWindowAtLogin bool   `json:"isOpenWindowAtLogin"`
-	IsCloseToTray       bool   `json:"isCloseToTray"`
-	Language            string `json:"language"`
-	FileReceiveDir      string `json:"fileReceiveDir"`
+	IsLaunchAtLogin bool   `json:"isLaunchAtLogin"`
+	IsCloseToTray   bool   `json:"isCloseToTray"`
+	Language        string `json:"language"`
+	FileReceiveDir  string `json:"fileReceiveDir"`
+}
+
+// legacyLaunchSettings 读取开机自启字段与 2026-12-12 之前的开机打开窗口字段，用于迁移旧设置文件。
+type legacyLaunchSettings struct {
+	IsLaunchAtLogin     *bool `json:"isLaunchAtLogin"`
+	IsOpenWindowAtLogin *bool `json:"isOpenWindowAtLogin"`
 }
 
 // StoreOptions 是 Store 的可注入依赖，字段为空时使用真实默认值。
@@ -176,10 +182,10 @@ func (store *Store) Save(next Settings) error {
 // GetDefaults 返回默认设置。
 func (store *Store) GetDefaults() Settings {
 	return Settings{
-		IsOpenWindowAtLogin: false,
-		IsCloseToTray:       true,
-		Language:            SupportedLanguage,
-		FileReceiveDir:      store.defaultFileReceiveDir,
+		IsLaunchAtLogin: false,
+		IsCloseToTray:   true,
+		Language:        SupportedLanguage,
+		FileReceiveDir:  store.defaultFileReceiveDir,
 	}
 }
 
@@ -237,7 +243,24 @@ func (store *Store) loadSettings() Settings {
 		return store.GetDefaults()
 	}
 
+	loaded.IsLaunchAtLogin = resolveLaunchAtLogin(content, loaded.IsLaunchAtLogin)
+
 	return loaded
+}
+
+// resolveLaunchAtLogin 在文件没有开机自启字段时沿用旧的开机打开窗口字段，开启过打开窗口说明用户需要开机启动。
+func resolveLaunchAtLogin(content []byte, current bool) bool {
+	var legacy legacyLaunchSettings
+
+	if err := json.Unmarshal(content, &legacy); err != nil {
+		return current
+	}
+
+	if legacy.IsLaunchAtLogin != nil || legacy.IsOpenWindowAtLogin == nil {
+		return current
+	}
+
+	return *legacy.IsOpenWindowAtLogin
 }
 
 // backupCorruptFile 把损坏的设置文件改名为 .corrupt 并记录日志，改名失败只记录日志。

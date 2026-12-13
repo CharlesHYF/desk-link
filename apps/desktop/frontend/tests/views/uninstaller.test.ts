@@ -1,7 +1,7 @@
 /**
- * 卸载向导页面的单元测试：保留数据选项、活动会话确认、残留项展示
+ * 卸载向导页面的单元测试：保留数据选项、活动会话确认、加载状态、残留项展示
  * 创建日期：2026-12-04
- * 修改日期：2026-12-04
+ * 修改日期：2026-12-13
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -180,6 +180,71 @@ describe("卸载向导进度页与完成页", () => {
 		});
 
 		expect(wrapper.get('[data-state="running"]').text()).toContain("删除 DeskLink 服务");
+	});
+
+	it("卸载期间按钮禁用并显示旋转图标与当前步骤文案，结束后加载状态消失", async () => {
+		const wrapper = await mountUninstaller(false);
+
+		await wrapper.get('[data-action="uninstall-start"]').trigger("click");
+		await flushPromises();
+
+		expect(isButtonDisabled(wrapper, "uninstall-busy")).toBe(true);
+		expect(wrapper.get('[data-action="uninstall-busy"]').text()).toContain("卸载中…");
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在准备卸载…");
+		expect(wrapper.find('[data-testid="progress-caption"] .ch-spinner').exists()).toBe(true);
+
+		await emitProgress({
+			stepId: "stop-processes",
+			title: "结束相关进程",
+			state: "running",
+			percent: 5,
+			message: "",
+		});
+
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在结束相关进程");
+
+		await emitProgress({
+			stepId: "stop-processes",
+			title: "结束相关进程",
+			state: "done",
+			percent: 10,
+			message: "",
+		});
+		await emitProgress({
+			stepId: "remove-program-files",
+			title: "删除程序文件",
+			state: "running",
+			percent: 60,
+			message: "",
+		});
+
+		expect(wrapper.get('[data-testid="progress-caption"]').text()).toContain("正在删除程序文件");
+
+		await emitFinished({
+			isSuccess: true,
+			reason: "",
+			leftovers: [],
+			keptDataDirs: [],
+			rebootRequired: false,
+			logPath: "C:\\Temp\\DeskLink\\uninstall.log",
+		});
+
+		expect(wrapper.find('[data-testid="progress-caption"]').exists()).toBe(false);
+		expect(wrapper.find('[data-action="uninstall-busy"]').exists()).toBe(false);
+		expect(isButtonDisabled(wrapper, "uninstall-finish")).toBe(false);
+	});
+
+	it("请求开始卸载失败时结束加载状态并显示失败原因", async () => {
+		fakeSource.uninstall.mockRejectedValue(new Error("服务忙"));
+
+		const wrapper = await mountUninstaller(false);
+
+		await wrapper.get('[data-action="uninstall-start"]').trigger("click");
+		await flushPromises();
+
+		expect(wrapper.find('[data-testid="progress-caption"]').exists()).toBe(false);
+		expect(wrapper.find('[data-action="uninstall-busy"]').exists()).toBe(false);
+		expect(wrapper.get('[data-testid="uninstall-failure"]').text()).toContain("无法开始卸载：服务忙");
 	});
 
 	it("完成页列出残留项的项目、原因与手动处理方法，并提示需要重启", async () => {

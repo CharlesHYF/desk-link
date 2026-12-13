@@ -1,19 +1,19 @@
 /**
  * 桌面端设置的读取、保存请求与响应类型，以及设置数据来源接口
  * 创建日期：2026-12-08
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 export type SettingsLanguage = "zh-CN";
 
 export interface SettingsRespVO {
-	isOpenWindowAtLogin: boolean;
+	isLaunchAtLogin: boolean;
 	isCloseToTray: boolean;
 	language: SettingsLanguage;
 	fileReceiveDir: string;
 }
 
 export interface SettingsSaveReqVO {
-	isOpenWindowAtLogin: boolean;
+	isLaunchAtLogin: boolean;
 	isCloseToTray: boolean;
 	language: SettingsLanguage;
 	fileReceiveDir: string;

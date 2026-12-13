@@ -1,6 +1,6 @@
 // 卸载引擎的各个步骤实现与占用文件的重启删除处理
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package teardown
 
@@ -28,6 +28,12 @@ const (
 const (
 	userAppDataDirsDisplay = `%APPDATA%\` + layout.DefaultInstallDirName + ` 与 %LOCALAPPDATA%\` + layout.DefaultInstallDirName
 	userAppDataDirsItem    = "各用户的 " + userAppDataDirsDisplay
+)
+
+// 各用户 WebView2 用户数据目录在残留提示里的写法。
+const (
+	webViewCacheItem   = `各用户的界面缓存 %APPDATA%\desklink*.exe`
+	webViewCacheAction = `手动删除每个用户 %APPDATA% 下以 DeskLink 开头、以 .exe 结尾的目录`
 )
 
 // desktopRunValueName 是桌面应用写入用户 Run 键的登录项值名，与 apps/desktop/internal/presence 的登录项保持一致。
@@ -112,6 +118,17 @@ func (runner *engine) buildSteps() []stepDefinition {
 					Item:         "卸载项 " + layout.UninstallKeyName,
 					Reason:       cancelledReason,
 					ManualAction: buildUninstallEntryAction() + "；" + buildRunValueAction(),
+				}
+			},
+		},
+		{
+			id:  progress.StepRemoveWebViewCache,
+			run: runner.runRemoveWebViewCache,
+			cancelled: func() *Leftover {
+				return &Leftover{
+					Item:         webViewCacheItem,
+					Reason:       cancelledReason,
+					ManualAction: webViewCacheAction,
 				}
 			},
 		},
@@ -362,6 +379,34 @@ func (runner *engine) runRemoveUninstallEntry(context.Context) stepOutcome {
 			Reason:       err.Error(),
 			ManualAction: buildRunValueAction(),
 		})
+	}
+
+	return buildOutcome(leftovers)
+}
+
+// runRemoveWebViewCache 删除各用户的 WebView2 用户数据目录，它只存界面缓存，不受保留数据选项影响。
+func (runner *engine) runRemoveWebViewCache(ctx context.Context) stepOutcome {
+	webViewDirs, err := runner.deps.Info.UserWebViewDataDirs()
+	if err != nil {
+		runner.logger.Error("列出界面缓存目录失败", "error", err)
+
+		return buildOutcome([]Leftover{{
+			Item:         webViewCacheItem,
+			Reason:       err.Error(),
+			ManualAction: webViewCacheAction,
+		}})
+	}
+
+	leftovers := []Leftover{}
+
+	for _, webViewDir := range webViewDirs {
+		if !layout.IsOwnedDir(webViewDir) {
+			runner.logger.Warn("跳过不属于 DeskLink 的界面缓存目录", "dir", webViewDir)
+
+			continue
+		}
+
+		leftovers = append(leftovers, runner.removeTree(ctx, webViewDir)...)
 	}
 
 	return buildOutcome(leftovers)

@@ -1,7 +1,7 @@
 /**
  * 设置状态的单元测试：读取、保存成功与失败回滚、选择文件接收目录
  * 创建日期：2026-12-08
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +28,7 @@ vi.mock("@/services", () => ({
 }));
 
 const STORED_SETTINGS: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
@@ -82,15 +82,15 @@ describe("saveSettings", () => {
 		}));
 
 		const isSaved = await saveSettings({
-			isOpenWindowAtLogin: true,
+			isLaunchAtLogin: true,
 		});
 
 		expect(isSaved).toBe(true);
 		expect(fakeSource.saveSettings).toHaveBeenCalledWith({
 			...STORED_SETTINGS,
-			isOpenWindowAtLogin: true,
+			isLaunchAtLogin: true,
 		});
-		expect(settingsState.settings.isOpenWindowAtLogin).toBe(true);
+		expect(settingsState.settings.isLaunchAtLogin).toBe(true);
 	});
 
 	it("保存期间界面先显示新值", async () => {
@@ -101,14 +101,14 @@ describe("saveSettings", () => {
 		}));
 
 		const pending = saveSettings({
-			isOpenWindowAtLogin: true,
+			isLaunchAtLogin: true,
 		});
 
-		expect(settingsState.settings.isOpenWindowAtLogin).toBe(true);
+		expect(settingsState.settings.isLaunchAtLogin).toBe(true);
 
 		resolveSave({
 			...STORED_SETTINGS,
-			isOpenWindowAtLogin: true,
+			isLaunchAtLogin: true,
 		});
 		await pending;
 	});

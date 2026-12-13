@@ -8,7 +8,7 @@
 | MAC-001 | P0 | 相对路径 root 被拒绝 | - | `relative/root` | 返回 ErrPathInvalid | 与预计一致 | Pass | TestNewLayoutRejectsRelativeRoot |
 | MAC-002 | P0 | 空 root 对应系统根 | - | `""` | 各方法返回 prd 约定的系统路径 | 与预计一致 | Pass | TestNewLayoutEmptyRootMeansSystemRoot |
 | MAC-003 | P0 | 临时 root 前缀与绝对路径 | 临时目录 | 各路径方法 | 均为绝对路径且以 root 为前缀；SystemPath 还原系统路径 | 与预计一致 | Pass | TestLayoutPathsUseRootPrefix |
-| MAC-004 | P1 | 用户数据路径 | - | `/Users/alice` | 返回四个路径且都通过 ValidateOwnedPath | 与预计一致 | Pass | TestLayoutUserDataPaths |
+| MAC-004 | P1 | 用户数据路径 | - | `/Users/alice` | 返回五个路径（含 `Library/WebKit/com.desklink.app`）且都通过 ValidateOwnedPath | 与预计一致 | Pass | TestLayoutUserDataPaths |
 | MAC-005 | P0 | 自有路径校验 | - | DeskLink 数据目录、com.desklink.app 缓存、大小写变体 | 通过 | 与预计一致 | Pass | TestValidateOwnedPath |
 | MAC-006 | P0 | 非自有路径被拒绝 | - | `/Library/Application Support`、`/Applications/Sunshine.app`、含 `..`、相对、空、根 | 返回 ErrPathInvalid | 与预计一致 | Pass | 清理前校验 |
 | MAC-007 | P0 | core plist 内容 | - | BuildCorePlist | 可被 encoding/xml 解析；Label、ProgramArguments、RunAtLoad、KeepAlive、日志路径与约定一致 | 与预计一致 | Pass | TestBuildCorePlist |

@@ -30,7 +30,7 @@
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PRG-001 | P0 | 安装步骤均有中文标题 | - | InstallSteps() 的 10 个步骤 ID | TitleOf 返回含中文且不等于 ID 的标题 | 与预计一致 | Pass | - |
-| PRG-002 | P0 | 卸载步骤均有中文标题 | - | UninstallSteps() 的 9 个步骤 ID | 同上 | 与预计一致 | Pass | - |
+| PRG-002 | P0 | 卸载步骤均有中文标题 | - | UninstallSteps() 的 10 个步骤 ID | 同上 | 与预计一致 | Pass | - |
 | PRG-003 | P0 | 步骤 ID 取值与顺序 | - | InstallSteps()、UninstallSteps() | 与 prd 约定的 ID 及顺序一致 | 与预计一致 | Pass | - |
 | PRG-004 | P2 | 同一流程步骤 ID 不重复 | - | 两个流程 | 无重复 | 与预计一致 | Pass | - |
 | PRG-005 | P2 | 未登记步骤返回 ID | - | TitleOf("unknown-step") | 返回 unknown-step | 与预计一致 | Pass | - |

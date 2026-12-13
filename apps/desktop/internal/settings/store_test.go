@@ -1,6 +1,6 @@
 // 桌面设置存储的单元测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package settings
 
@@ -32,10 +32,10 @@ func buildValidSettings(t *testing.T) Settings {
 	t.Helper()
 
 	return Settings{
-		IsOpenWindowAtLogin: true,
-		IsCloseToTray:       false,
-		Language:            SupportedLanguage,
-		FileReceiveDir:      t.TempDir(),
+		IsLaunchAtLogin: true,
+		IsCloseToTray:   false,
+		Language:        SupportedLanguage,
+		FileReceiveDir:  t.TempDir(),
 	}
 }
 
@@ -43,10 +43,10 @@ func TestNewStoreMissingFileUsesDefaults(t *testing.T) {
 	store, path, defaultDir := newTestStore(t)
 
 	assert.Equal(t, Settings{
-		IsOpenWindowAtLogin: false,
-		IsCloseToTray:       true,
-		Language:            "zh-CN",
-		FileReceiveDir:      defaultDir,
+		IsLaunchAtLogin: false,
+		IsCloseToTray:   true,
+		Language:        "zh-CN",
+		FileReceiveDir:  defaultDir,
 	}, store.Get())
 	assert.NoFileExists(t, path, "读取默认值不写文件")
 }
@@ -99,13 +99,13 @@ func TestNewStoreUnsupportedLanguageInFileIsBackedUp(t *testing.T) {
 func TestNewStorePartialFileKeepsDefaultsForMissingFields(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, settingsFileName)
-	require.NoError(t, os.WriteFile(path, []byte(`{"isOpenWindowAtLogin":true}`), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte(`{"isLaunchAtLogin":true}`), 0o600))
 
 	store, err := NewStore(StoreOptions{Path: path, DefaultFileReceiveDir: filepath.Join(root, "recv")})
 	require.NoError(t, err)
 
 	current := store.Get()
-	assert.True(t, current.IsOpenWindowAtLogin)
+	assert.True(t, current.IsLaunchAtLogin)
 	assert.True(t, current.IsCloseToTray, "缺失字段保留默认值")
 	assert.Equal(t, "zh-CN", current.Language)
 	assert.NoFileExists(t, path+corruptSuffix)
@@ -116,14 +116,14 @@ func TestNewStoreIgnoresRemovedPrivacyAutoOnKey(t *testing.T) {
 	path := filepath.Join(root, settingsFileName)
 	// 旧键名拆开书写，保证仓库内搜不到已删除字段的完整名称
 	removedKey := "isPrivacy" + "AutoOn"
-	content := `{"isOpenWindowAtLogin":true,"isCloseToTray":false,"language":"zh-CN","` + removedKey + `":true}`
+	content := `{"isLaunchAtLogin":true,"isCloseToTray":false,"language":"zh-CN","` + removedKey + `":true}`
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 
 	store, err := NewStore(StoreOptions{Path: path, DefaultFileReceiveDir: filepath.Join(root, "recv")})
 	require.NoError(t, err)
 
 	current := store.Get()
-	assert.True(t, current.IsOpenWindowAtLogin)
+	assert.True(t, current.IsLaunchAtLogin)
 	assert.False(t, current.IsCloseToTray)
 	assert.Equal(t, "zh-CN", current.Language)
 	assert.FileExists(t, path, "含已删除键的旧文件原样保留")
@@ -223,4 +223,30 @@ func TestNewStoreUsesConfigDirEnv(t *testing.T) {
 
 	require.NoError(t, store.Save(buildValidSettings(t)))
 	assert.FileExists(t, filepath.Join(root, settingsFileName))
+}
+
+func TestNewStoreMigratesLegacyOpenWindowAtLoginToLaunchAtLogin(t *testing.T) {
+	testCases := []struct {
+		name     string
+		content  string
+		expected bool
+	}{
+		{name: "旧字段为 true 迁移为开机自启", content: `{"isOpenWindowAtLogin":true,"language":"zh-CN","fileReceiveDir":"/x"}`, expected: true},
+		{name: "旧字段为 false 保持关闭", content: `{"isOpenWindowAtLogin":false,"language":"zh-CN","fileReceiveDir":"/x"}`, expected: false},
+		{name: "新字段优先于旧字段", content: `{"isLaunchAtLogin":false,"isOpenWindowAtLogin":true,"language":"zh-CN","fileReceiveDir":"/x"}`, expected: false},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, settingsFileName)
+			require.NoError(t, os.WriteFile(path, []byte(testCase.content), 0o600))
+
+			store, err := NewStore(StoreOptions{Path: path, DefaultFileReceiveDir: filepath.Join(root, "recv")})
+			require.NoError(t, err)
+
+			assert.Equal(t, testCase.expected, store.Get().IsLaunchAtLogin)
+			assert.NoFileExists(t, path+corruptSuffix)
+		})
+	}
 }
