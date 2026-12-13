@@ -1,6 +1,6 @@
 // 控制端本机的连接编排接口，供桌面界面发起连接、配对与断开
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 syntax = "proto3";
 
@@ -95,6 +95,8 @@ message ConnectDeviceResponse {
 
 message PairDeviceRequest {
   string device_id = 1;
+  // 控制端 Moonlight 配置中的 uniqueid，被控端据此只向该客户端的待配对请求提交 PIN；为空表示没有取得
+  string client_unique_id = 2;
 }
 
 message PairDeviceResponse {}

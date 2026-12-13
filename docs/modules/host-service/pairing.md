@@ -88,7 +88,7 @@
 1. 校验 PIN 与客户端名，不合法返回 `ErrInvalidPairingRequest`，不进入排队。
 2. 用容量为 1 的 channel 作配对锁，排队等待只受调用方 ctx 约束；ctx 已取消或排队时取消，立即返回 ctx.Err()，不占锁，不影响后续请求。
 3. 拿到锁后开始本次 30 秒计时，调用 `ClientSource` 获取当前 Sunshine 客户端。
-4. 读取该会话的基线，按 `PollInterval` 轮询 `ListPendingPairings`（首次立即查询）。待配对列表按 Sunshine 追加顺序返回，取最后一个不在基线且未提交过的 `pairing_id`。基线缺失（记录时查询失败、客户端不可用，或会话编号不一致）时，把拿锁后第一次成功查询的结果作为基线，之后只接受新出现的请求，不退回到接受任意未提交的 ID。
+4. 读取该会话的基线，按 `PollInterval` 轮询 `ListPendingPairings`（首次立即查询）。待配对列表按 Sunshine 追加顺序返回，只在不在基线且未提交过的请求中选择：控制端提供了 Moonlight `client_unique_id` 且候选请求带 `unique_id`（DeskLink 的 Sunshine 分支返回）时，只选 `unique_id` 相同的最后一个，没有相同的就继续等待直到超时，绝不回退到其他客户端的请求；控制端没有提供 uniqueid 或 Sunshine 不返回 `unique_id`（上游版本）时取最后一个，并记录 WARN 说明无法按客户端绑定。选中时记录 `client_unique_id`、`selected_pairing_id`、`rule` 与全部候选的 `pairing_id/unique_id/地址`，不记录 PIN。基线缺失（记录时查询失败、客户端不可用，或会话编号不一致）时，把拿锁后第一次成功查询的结果作为基线，之后只接受新出现的请求，不退回到接受任意未提交的 ID。
 5. 提交前先把 `pairing_id` 记入内存，再调用 `SubmitPin`（`pairing_id`、`pin`、`name=clientName`）。已记录的 `pairing_id` 最多保留 64 个，超过后丢弃最早的，轮询时跳过它们，避免把 PIN 提交给上一次被放弃的请求；服务重启后记录清空。提交成功后清除该会话的基线，提交失败时保留基线，重试仍只取新出现的请求。
 6. 无论成功失败都释放配对锁。
 
@@ -103,7 +103,7 @@
 
 轮询中 `ListPendingPairings` 的错误（包括响应为空、非法 JSON、缺少 `pairings`、业务 `status` 为 false 的 `ErrUnexpectedResponse` 与 `ErrAPIRejected`）不立即返回，继续重试直到出现请求或超时；超时时包装最后一次真实的查询错误，配对超时取消正在进行的查询所产生的取消错误不会覆盖它。
 
-`GET /api/pin` 返回的待配对元素编号字段是 `id`，`sunshine.Client` 把它读为 `PendingPairing.PairingID`，`POST /api/pin` 仍以 `pairing_id` 提交。提交器只按基线之后新出现的编号提交，不会把 PIN 提交给基线里的旧请求，也不取消或清理其他客户端的配对。
+`GET /api/pin` 返回的待配对元素编号字段是 `id`，`sunshine.Client` 把它读为 `PendingPairing.PairingID`，`POST /api/pin` 仍以 `pairing_id` 提交。提交器只按基线之后新出现的编号提交，不会把 PIN 提交给基线里的旧请求，也不取消或清理其他客户端的配对。控制端桌面在配对前读取 DeskLink 独立 Moonlight 配置 `[General] uniqueid`，没有时按 Moonlight 6.2.0 的格式（64 位随机数的小写十六进制）预先写入，Moonlight 启动时沿用该值，再经 `PairDevice.client_unique_id` 与 `SubmitPairingPin.client_unique_id` 传到被控端。
 
 ## 配对时序
 ### 功能描述

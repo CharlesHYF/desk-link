@@ -304,7 +304,7 @@ macOS 已部署实例在主控台用户的 Aqua 会话中运行。root 管理程
 | 方法 | 对应接口 | 说明 |
 | --- | --- | --- |
 | `GetServerInfo(ctx) (ServerInfo, error)` | `GET /serverinfo` | 主机名、版本、编码能力位掩码、配对数、当前串流 |
-| `ListPendingPairings(ctx) ([]PendingPairing, error)` | `GET /api/pin` | 待配对请求，响应里的 `id` 即后续 POST 使用的 `pairing_id` |
+| `ListPendingPairings(ctx) ([]PendingPairing, error)` | `GET /api/pin` | 待配对请求，响应里的 `id` 即后续 POST 使用的 `pairing_id`；同时读取 `address` 与 `unique_id`（发起配对的 Moonlight uniqueid，只有 DeskLink 的 Sunshine 分支返回，上游为空） |
 | `SubmitPin(ctx, request SubmitPinRequest) error` | `POST /api/pin` | 提交 `pairing_id`、`pin`、`name` |
 | `ListClients(ctx) ([]PairedClient, error)` | `GET /api/clients/list` | 已配对客户端 |
 | `UnpairClient(ctx, uuid string) error` | `POST /api/clients/unpair` | 忘记一个客户端 |

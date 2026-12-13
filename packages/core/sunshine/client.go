@@ -1,6 +1,6 @@
 // 访问本机 Sunshine 的 serverinfo、配对 PIN 与已配对客户端接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package sunshine
 
@@ -73,6 +73,10 @@ type ServerInfo struct {
 type PendingPairing struct {
 	PairingID string
 	Name      string
+	// Address 是发起配对的客户端地址，Sunshine 没有返回时为空。
+	Address string
+	// UniqueID 是发起配对的 Moonlight 客户端 uniqueid，只有 DeskLink 的 Sunshine 分支返回，上游版本为空。
+	UniqueID string
 }
 
 // SubmitPinRequest 是提交配对 PIN 的参数。
@@ -429,7 +433,7 @@ func validateAdminStatus(body []byte, path string) error {
 	return fmt.Errorf("%s 拒绝请求: %w", path, ErrAPIRejected)
 }
 
-// parsePendingPairings 按 Sunshine 真实契约解析 GET /api/pin 响应，格式为 {"pairings":[{"id","name","address"}]}。
+// parsePendingPairings 按 Sunshine 真实契约解析 GET /api/pin 响应，格式为 {"pairings":[{"id","name","address","unique_id"}]}，unique_id 只有分支返回。
 // 响应为空、不是 JSON、缺少 pairings 数组或元素缺少 id 时返回错误，不静默当作没有待配对请求。
 func parsePendingPairings(body []byte) ([]PendingPairing, error) {
 	trimmed := bytes.TrimSpace(body)
@@ -440,8 +444,10 @@ func parsePendingPairings(body []byte) ([]PendingPairing, error) {
 
 	var response struct {
 		Pairings *[]struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
+			ID       string `json:"id"`
+			Name     string `json:"name"`
+			Address  string `json:"address"`
+			UniqueID string `json:"unique_id"`
 		} `json:"pairings"`
 	}
 
@@ -463,6 +469,8 @@ func parsePendingPairings(body []byte) ([]PendingPairing, error) {
 		pairings = append(pairings, PendingPairing{
 			PairingID: entry.ID,
 			Name:      entry.Name,
+			Address:   entry.Address,
+			UniqueID:  entry.UniqueID,
 		})
 	}
 

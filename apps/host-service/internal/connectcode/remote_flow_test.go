@@ -1,6 +1,6 @@
 // 经 tailnet 接口验证连接码申请会话、本机确认与代为完成配对的完整流程
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-11
 
 package connectcode
 
@@ -39,7 +39,7 @@ type recordingPairing struct {
 
 func (pairing *recordingPairing) RecordExistingPairings(_ context.Context, _ string) {}
 
-func (pairing *recordingPairing) SubmitPairingPin(_ context.Context, sessionID string, pin string, clientName string) error {
+func (pairing *recordingPairing) SubmitPairingPin(_ context.Context, sessionID string, pin string, clientName string, _ string) error {
 	pairing.sessionID = sessionID
 	pairing.pin = pin
 	pairing.clientName = clientName

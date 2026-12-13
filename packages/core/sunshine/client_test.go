@@ -1,6 +1,6 @@
 // Sunshine 接口客户端的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package sunshine
 
@@ -358,12 +358,17 @@ func TestListPendingPairings(t *testing.T) {
 		{
 			name: "真实响应单个待配对请求",
 			body: `{"pairings":[{"address":"127.0.0.1","id":"` + realPendingID + `","name":"roth"}]}`,
-			want: []PendingPairing{{PairingID: realPendingID, Name: "roth"}},
+			want: []PendingPairing{{PairingID: realPendingID, Name: "roth", Address: "127.0.0.1"}},
 		},
 		{
 			name: "真实响应旧请求在前新请求在后",
 			body: `{"pairings":[{"address":"127.0.0.1","id":"` + realOlderPendingID + `","name":"roth"},{"address":"127.0.0.1","id":"` + realPendingID + `","name":"roth"}]}`,
-			want: []PendingPairing{{PairingID: realOlderPendingID, Name: "roth"}, {PairingID: realPendingID, Name: "roth"}},
+			want: []PendingPairing{{PairingID: realOlderPendingID, Name: "roth", Address: "127.0.0.1"}, {PairingID: realPendingID, Name: "roth", Address: "127.0.0.1"}},
+		},
+		{
+			name: "分支响应带客户端 unique_id",
+			body: `{"pairings":[{"address":"100.64.0.2","id":"` + realPendingID + `","name":"roth","unique_id":"c10cd87664bb3d6c"}]}`,
+			want: []PendingPairing{{PairingID: realPendingID, Name: "roth", Address: "100.64.0.2", UniqueID: "c10cd87664bb3d6c"}},
 		},
 		{name: "没有待配对请求", body: `{"pairings":[]}`},
 	}

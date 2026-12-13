@@ -406,7 +406,7 @@ func (service *Service) PairDevice(ctx context.Context, request *connect.Request
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("没有可用的配对 PIN，请重新连接"))
 	}
 
-	if err := service.submitPairingPin(ctx, conn, pin); err != nil {
+	if err := service.submitPairingPin(ctx, conn, pin, strings.TrimSpace(request.Msg.GetClientUniqueId())); err != nil {
 		return nil, err
 	}
 
@@ -587,8 +587,8 @@ func (service *Service) startConnection(deviceID string, peerAddress netip.Addr,
 	go service.watchPathChanges(conn, service.findLink(conn.peerAddress))
 }
 
-// submitPairingPin 在 PairingTimeout 内把 PIN 提交给被控端，连接结束时中止等待。
-func (service *Service) submitPairingPin(ctx context.Context, conn *connection, pin string) error {
+// submitPairingPin 在 PairingTimeout 内把 PIN 与控制端 Moonlight uniqueid 提交给被控端，连接结束时中止等待。
+func (service *Service) submitPairingPin(ctx context.Context, conn *connection, pin string, clientUniqueID string) error {
 	pairContext, cancel := context.WithTimeout(ctx, service.pairingTimeout)
 	defer cancel()
 
@@ -596,9 +596,10 @@ func (service *Service) submitPairingPin(ctx context.Context, conn *connection, 
 	defer stopWatching()
 
 	request := connect.NewRequest(&desklinkv1.SubmitPairingPinRequest{
-		SessionId:  conn.sessionID,
-		Pin:        pin,
-		ClientName: conn.clientName,
+		SessionId:      conn.sessionID,
+		Pin:            pin,
+		ClientName:     conn.clientName,
+		ClientUniqueId: clientUniqueID,
 	})
 	setSessionToken(request, conn.sessionToken)
 
