@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/device-id-verify-code",
+ "verified_sha": "ee87d6b98ed14fb87846334d7bbd811656f3e58a",
+ "base_sha": "9df2f5d6376ef2d83527a838bf26ea151502b4ed",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a3d1e8643897d35a5",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/device-id-verify-code:ee87d6b98ed1",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "60d7caa33ea15ab0325a4267c7f591e78699a9d9ab1a3e0a3da9df19bf31ca7c",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t8.008s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t10.228s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/authproof/... ./apps/host-service/internal/connectcode/... ./apps/host-service/internal/connection/... ./apps/host-service/internal/remoteapi/... ./apps/host-service/internal/discovery/... ./apps/host-service/internal/daemon/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3905e6f526b25db3945e186c28194e93212bbdd6a117931b897e805b49b09cb",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/authproof\t0.764s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t1.504s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t7.770s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t2.515s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/discovery\t2.154s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t6.591s"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/connector/... ./apps/desktop/internal/moonlight/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9b8c6620020494bc446fe41d8529192f3923075b47b462634aeaf6cd776b461b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.616s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.755s"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e9d922f19f49c154a68a9fa0866b14b6c119746f58386069bb772de550d17a24",
+   "output_tail": "    maxFps: \u001b[33m60\u001b[39m,\n    supportsTenBit: \u001b[33mfalse\u001b[39m\n  },\n  regionName: \u001b[32m''\u001b[39m,\n  isLinkKnown: \u001b[33mtrue\u001b[39m\n} ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 42bd836f7d3eed0021e37ff35d708ee7cc9888fa",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/connectcode/manager.go",
+   "line": 36,
+   "description": "连续输错计数按来源主机而非 client_id，同一控制端效果一致。",
+   "evidence": "manager.go:36-43、631-653、734-800；lockout_test.go。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/layout/layout.go",
+   "line": 304,
+   "description": "防火墙规则按程序放行、协议 ANY，已覆盖 UDP 47980；UDP 47980 与 Sunshine 端口组不冲突。",
+   "evidence": "layout.go:304-317；firewall_windows.go:27-28、136；docs/modules/core/ports.md:176。"
+  }
+ ],
+ "summary": "11 项需求在代码中均有实现和测试，没有发现 blocking 问题。两条限速规则（连续 5 次锁 5 分钟、累计 10 次锁 30 分钟）和全局 1 小时 20 次规则都在代码里。Windows 安装器按程序放行、不限协议和端口，已覆盖新增的 UDP 47980 监听。Go 与前端测试及 check.sh 均通过。",
+ "created_at": "2026-12-13T09:24:36Z"
+}
