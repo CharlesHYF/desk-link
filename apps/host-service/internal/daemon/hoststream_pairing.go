@@ -1,6 +1,6 @@
 // 被控端会话配对记录器，记录每个会话提交 PIN 后 Sunshine 新增的配对，供会话结束时按配对编号取消
 // 创建日期：2026-12-07
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package daemon
 
@@ -57,10 +57,10 @@ func (tracker *sessionPairingTracker) RecordExistingPairings(ctx context.Context
 }
 
 // SubmitPairingPin 首次提交前记录已有配对，提交成功后记录新增的配对编号。
-func (tracker *sessionPairingTracker) SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string) error {
+func (tracker *sessionPairingTracker) SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string, clientUniqueID string) error {
 	tracker.captureBaseline(ctx, sessionID)
 
-	if err := tracker.inner.SubmitPairingPin(ctx, sessionID, pin, clientName); err != nil {
+	if err := tracker.inner.SubmitPairingPin(ctx, sessionID, pin, clientName, clientUniqueID); err != nil {
 		return err
 	}
 

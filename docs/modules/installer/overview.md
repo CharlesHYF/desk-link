@@ -333,8 +333,13 @@ apps/installer/
 +---------------------------+
              |
              v
++---------------------------+
+| 9 remove-webview-cache    | 删除各用户 %APPDATA%\desklink*.exe，不看 KeepData
++---------------------------+
+             |
+             v
 +---------------------------+  KeepData 为真   +--------------------------+
-| 9 remove-data             | ---------------> | skipped，保留 DataDir、  |
+| 10 remove-data            | ---------------> | skipped，保留 DataDir、  |
 | KeepData 为假时删除       |                  | %APPDATA%\DeskLink 与    |
 | DataDir 与各用户          |                  | %LOCALAPPDATA%\DeskLink，|
 | %APPDATA%\DeskLink 与     |                  | 填写 KeptDataDirs        |

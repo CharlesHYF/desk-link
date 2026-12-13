@@ -1,7 +1,7 @@
 /**
- * 设备列表页的单元测试：未登录引导、轮询生命周期、关键字过滤、空列表与列表错误提示
+ * 设备列表页的单元测试：未登录引导、轮询生命周期、关键字过滤、空列表、列表错误提示与手动刷新
  * 创建日期：2026-12-06
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,11 +17,13 @@ import type { DeskDevice, PeerLinkRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	setRemoteControlAllowed: vi.fn(),
+	listPeerLinks: vi.fn(),
 }));
 
 vi.mock("@/services", () => ({
 	deskDataSource: {
 		setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
+		listPeerLinks: fakeSource.listPeerLinks,
 	},
 	installerDataSource: {},
 }));
@@ -38,6 +40,14 @@ vi.mock("@/store", async (importOriginal) => {
 });
 
 const EMPTY_LIST_TEXT = "同一账号下还没有其他设备。在另一台电脑上安装 DeskLink 并登录同一个 Tailscale 账号，它会自动出现在这里。";
+
+const REFRESH_BUTTON_SELECTOR = "[data-action=\"refresh-devices\"]";
+
+const REFRESH_ICON_SELECTOR = "[data-testid=\"refresh-icon\"]";
+
+const REFRESH_STATUS_SELECTOR = "[data-testid=\"refresh-status\"]";
+
+const MIN_REFRESH_SPIN_MS = 500;
 
 let wrapper: VueWrapper | null = null;
 
@@ -112,8 +122,25 @@ async function mountDevices() {
 	};
 }
 
+/**
+ * 判断刷新图标是否正在旋转
+ * @param page 已挂载的设备页
+ */
+function isRefreshSpinning(page: VueWrapper): boolean {
+	return page.find(REFRESH_ICON_SELECTOR).classes().includes("desk-spin");
+}
+
+/**
+ * 判断刷新按钮是否禁用
+ * @param page 已挂载的设备页
+ */
+function isRefreshDisabled(page: VueWrapper): boolean {
+	return page.find(REFRESH_BUTTON_SELECTOR).attributes("disabled") !== undefined;
+}
+
 beforeEach(() => {
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
+	fakeSource.listPeerLinks.mockReset().mockResolvedValue([]);
 	prototypeState.isSignedIn = true;
 	prototypeState.isAllowRemote = true;
 	deskStatus.isRemoteControlAllowed = true;
@@ -162,7 +189,7 @@ afterEach(() => {
 });
 
 describe("设备页未登录", () => {
-	it("不渲染设备标题、搜索框与设备卡片，显示登录引导与连接码入口", async () => {
+	it("不渲染设备标题、搜索框与设备卡片，显示登录引导与设备 ID 连接入口", async () => {
 		prototypeState.isSignedIn = false;
 
 		const { page } = await mountDevices();
@@ -175,10 +202,10 @@ describe("设备页未登录", () => {
 		expect(page.text()).not.toContain(EMPTY_LIST_TEXT);
 		expect(page.text()).toContain("未登录 Tailscale");
 		expect(page.text()).toContain("去登录");
-		expect(page.text()).toContain("用连接码连接");
+		expect(page.text()).toContain("用设备 ID 连接");
 	});
 
-	it("去登录与用连接码连接按钮是提示框的后代节点", async () => {
+	it("去登录与用设备 ID 连接按钮是提示框的后代节点", async () => {
 		prototypeState.isSignedIn = false;
 
 		const { page } = await mountDevices();
@@ -188,10 +215,10 @@ describe("设备页未登录", () => {
 		expect(alertElement.find("[data-action=\"go-login\"]").exists()).toBe(true);
 		expect(alertElement.find("[data-action=\"go-connect-code\"]").exists()).toBe(true);
 		expect(alertElement.text()).toContain("去登录");
-		expect(alertElement.text()).toContain("用连接码连接");
+		expect(alertElement.text()).toContain("用设备 ID 连接");
 	});
 
-	it("点击去登录与用连接码连接分别跳转引导页与连接码页", async () => {
+	it("点击去登录与用设备 ID 连接分别跳转引导页与设备 ID 连接页", async () => {
 		prototypeState.isSignedIn = false;
 
 		const { page, pushSpy } = await mountDevices();
@@ -379,5 +406,144 @@ describe("设备页本机卡片", () => {
 		expect(deskStatus.isRemoteControlAllowed).toBe(true);
 		expect(switchButton.attributes("aria-checked")).toBe("true");
 		expect(errorSpy).toHaveBeenCalledWith("设置失败：服务未响应");
+	});
+});
+
+describe("设备页手动刷新", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("刷新按钮位于搜索框左边，悬停提示为刷新", async () => {
+		const { page } = await mountDevices();
+		const html = page.html();
+		const tooltip = page.find(".devices__tools .ch-tooltip");
+
+		expect(page.find(REFRESH_BUTTON_SELECTOR).exists()).toBe(true);
+		expect(tooltip.exists()).toBe(true);
+		expect(tooltip.text()).toBe("刷新");
+		expect(html.indexOf("refresh-devices")).toBeLessThan(html.indexOf("devices__search"));
+		expect(isRefreshSpinning(page)).toBe(false);
+		expect(isRefreshDisabled(page)).toBe(false);
+	});
+
+	it("读取很快完成时图标仍旋转满 500 ms 才停止", async () => {
+		fakeSource.listPeerLinks.mockResolvedValue([
+			{
+				deviceId: "office-pc",
+				name: "办公室台式机",
+				dnsName: "office-pc.tail.example.com",
+				regionName: "",
+				kind: "direct",
+				latencyMs: 12,
+			},
+		]);
+
+		const { page } = await mountDevices();
+
+		await page.find(REFRESH_BUTTON_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.listPeerLinks).toHaveBeenCalledTimes(1);
+		expect(page.findAll(".device").length).toBe(1);
+		expect(isRefreshSpinning(page)).toBe(true);
+		expect(isRefreshDisabled(page)).toBe(true);
+		expect(page.find(REFRESH_STATUS_SELECTOR).text()).toBe("刷新中");
+
+		await vi.advanceTimersByTimeAsync(MIN_REFRESH_SPIN_MS - 1);
+		await flushPromises();
+
+		expect(isRefreshSpinning(page)).toBe(true);
+		expect(isRefreshDisabled(page)).toBe(true);
+
+		await vi.advanceTimersByTimeAsync(1);
+		await flushPromises();
+
+		expect(isRefreshSpinning(page)).toBe(false);
+		expect(isRefreshDisabled(page)).toBe(false);
+		expect(page.find(REFRESH_STATUS_SELECTOR).exists()).toBe(false);
+	});
+
+	it("读取超过 500 ms 时图标持续旋转到读取完成才停止", async () => {
+		let resolvePeerLinks: (peerLinks: PeerLinkRespVO[]) => void = () => undefined;
+
+		fakeSource.listPeerLinks.mockReturnValue(new Promise<PeerLinkRespVO[]>((resolve) => {
+			resolvePeerLinks = resolve;
+		}));
+
+		const { page } = await mountDevices();
+
+		await page.find(REFRESH_BUTTON_SELECTOR).trigger("click");
+		await vi.advanceTimersByTimeAsync(MIN_REFRESH_SPIN_MS * 3);
+		await flushPromises();
+
+		expect(isRefreshSpinning(page)).toBe(true);
+		expect(isRefreshDisabled(page)).toBe(true);
+
+		resolvePeerLinks([]);
+		await flushPromises();
+
+		expect(isRefreshSpinning(page)).toBe(false);
+		expect(isRefreshDisabled(page)).toBe(false);
+	});
+
+	it("刷新期间连点只调用一次获取接口，结束后可以再次刷新", async () => {
+		const { page } = await mountDevices();
+		const refreshButton = page.find(REFRESH_BUTTON_SELECTOR);
+
+		void refreshButton.trigger("click");
+		void refreshButton.trigger("click");
+		await flushPromises();
+		await refreshButton.trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.listPeerLinks).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(MIN_REFRESH_SPIN_MS);
+		await flushPromises();
+		await refreshButton.trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.listPeerLinks).toHaveBeenCalledTimes(2);
+	});
+
+	it("刷新失败时保留原列表，停止旋转并提示刷新失败", async () => {
+		const errorSpy = vi.spyOn(toast, "error");
+
+		fakeSource.listPeerLinks.mockRejectedValue(new Error("dial tcp: connection refused"));
+
+		const { page } = await mountDevices();
+
+		await page.find(REFRESH_BUTTON_SELECTOR).trigger("click");
+		await flushPromises();
+
+		expect(errorSpy).not.toHaveBeenCalled();
+
+		await vi.advanceTimersByTimeAsync(MIN_REFRESH_SPIN_MS);
+		await flushPromises();
+
+		expect(page.findAll(".device").length).toBe(3);
+		expect(page.text()).toContain("办公室台式机");
+		expect(isRefreshSpinning(page)).toBe(false);
+		expect(isRefreshDisabled(page)).toBe(false);
+		expect(errorSpy).toHaveBeenCalledTimes(1);
+		expect(errorSpy).toHaveBeenCalledWith("刷新失败，请稍后重试");
+		expect(page.find(".devices__warning").text()).toContain("dial tcp: connection refused");
+	});
+
+	it("刷新成功时不提示错误", async () => {
+		const errorSpy = vi.spyOn(toast, "error");
+		const { page } = await mountDevices();
+
+		await page.find(REFRESH_BUTTON_SELECTOR).trigger("click");
+		await vi.advanceTimersByTimeAsync(MIN_REFRESH_SPIN_MS);
+		await flushPromises();
+
+		expect(errorSpy).not.toHaveBeenCalled();
+		expect(isRefreshSpinning(page)).toBe(false);
 	});
 });

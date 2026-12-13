@@ -1,6 +1,6 @@
-// 控制端设备记录的 JSON 文件存储，保存各设备的回环基准端口与配对状态
+// 控制端设备记录的 JSON 文件存储，保存各设备的配对状态、证书指纹与上次连接地址
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package connection
 
@@ -25,6 +25,8 @@ type deviceRecord struct {
 	IsPaired bool `json:"is_paired"`
 	// PeerFingerprint 是用户核对过的直连对端证书指纹，大写十六进制，为空表示尚未核对。
 	PeerFingerprint string `json:"peer_fingerprint,omitempty"`
+	// LastAddress 是按设备 ID 连接成功时对端的地址，用于区分设备 ID 不存在与对方离线。
+	LastAddress string `json:"last_address,omitempty"`
 }
 
 // stateFile 是状态文件的 JSON 结构。

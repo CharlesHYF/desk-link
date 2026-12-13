@@ -1,6 +1,6 @@
-// LocalService 中连接码相关接口的实现，把连接码管理器暴露给桌面界面
+// LocalService 中设备 ID、验证码与固定密码相关接口的实现，把凭据管理器暴露给桌面界面
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package localservice
 
@@ -23,6 +23,7 @@ type ConnectCodeController interface {
 	RefreshCode() (string, error)
 	SetFixedPassword(password string) error
 	ClearFixedPassword() error
+	SetVerificationMode(mode desklinkv1.VerificationMode) error
 	SetConfirmRequired(isRequired bool) error
 	IsLANConnectAllowed() bool
 	SetLANConnectAllowed(isAllowed bool) error
@@ -67,6 +68,8 @@ func (service *Service) GetConnectCodeInfo(_ context.Context, _ *connect.Request
 
 	return connect.NewResponse(&desklinkv1.GetConnectCodeInfoResponse{
 		TemporaryCode:          info.TemporaryCode,
+		DeviceCode:             info.DeviceCode,
+		VerificationMode:       info.VerificationMode,
 		HasFixedPassword:       info.HasFixedPassword,
 		IsConfirmRequired:      info.IsConfirmRequired,
 		IsSuspended:            info.IsSuspended,
@@ -118,6 +121,28 @@ func (service *Service) ClearFixedPassword(_ context.Context, _ *connect.Request
 	}
 
 	return connect.NewResponse(&desklinkv1.ClearFixedPasswordResponse{}), nil
+}
+
+func (service *Service) SetVerificationMode(_ context.Context, request *connect.Request[desklinkv1.SetVerificationModeRequest]) (*connect.Response[desklinkv1.SetVerificationModeResponse], error) {
+	if service.codes == nil {
+		return nil, newConnectCodeUnimplemented()
+	}
+
+	err := service.codes.SetVerificationMode(request.Msg.GetMode())
+
+	if errors.Is(err, connectcode.ErrInvalidVerificationMode) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	if errors.Is(err, connectcode.ErrPasswordRequired) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	return connect.NewResponse(&desklinkv1.SetVerificationModeResponse{}), nil
 }
 
 func (service *Service) SetConnectConfirmRequired(_ context.Context, request *connect.Request[desklinkv1.SetConnectConfirmRequiredRequest]) (*connect.Response[desklinkv1.SetConnectConfirmRequiredResponse], error) {

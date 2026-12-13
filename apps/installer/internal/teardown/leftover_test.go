@@ -1,6 +1,6 @@
 // 卸载引擎遇到服务删除失败、文件占用与取消时继续执行并生成残留报告的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package teardown
 
@@ -299,7 +299,8 @@ func TestRunStopsRemainingStepsWhenContextCancelledMidway(t *testing.T) {
 	assert.Equal(t, "以管理员身份运行 sc delete desk-link", findLeftover(t, report.Leftovers, "服务 desk-link").ManualAction)
 	findLeftover(t, report.Leftovers, "程序目录 "+env.layout.InstallDir())
 	findLeftover(t, report.Leftovers, "数据目录 "+env.layout.DataDir())
-	assert.Len(t, report.Leftovers, 6)
+	findLeftover(t, report.Leftovers, webViewCacheItem)
+	assert.Len(t, report.Leftovers, 7)
 }
 
 func TestRunStopsDeletingTreeWhenContextCancelledDuringFileRemoval(t *testing.T) {

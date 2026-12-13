@@ -1,6 +1,6 @@
 // Presence 装配与会话分发的测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package presence
 
@@ -113,7 +113,7 @@ func TestNewPresenceRejectsIncompleteOptions(t *testing.T) {
 	assert.ErrorIs(t, err, ErrOptionsIncomplete)
 }
 
-func TestStartInstallsTrayAndRegistersLoginItem(t *testing.T) {
+func TestStartInstallsTrayAndRemovesLoginItemByDefault(t *testing.T) {
 	presence, fixture := newPresenceFixture(t, "1.0.0")
 
 	presence.Start()
@@ -123,8 +123,19 @@ func TestStartInstallsTrayAndRegistersLoginItem(t *testing.T) {
 	assert.Equal(t, idleIcon, fixture.tray.icon)
 	assert.NotNil(t, fixture.window.closeHandler)
 	assert.NotNil(t, fixture.window.reopenHandler)
-	assert.Equal(t, []string{testExecutablePath}, fixture.loginItem.paths)
+	assert.Empty(t, fixture.loginItem.paths, "开机自启默认关闭，不注册登录项")
+	assert.Equal(t, 1, fixture.loginItem.unregisterCount)
 	assert.Len(t, fixture.sessions.listeners, 1)
+}
+
+func TestStartRegistersLoginItemWhenLaunchAtLoginEnabled(t *testing.T) {
+	presence, fixture := newPresenceFixture(t, "1.0.0")
+	fixture.settings.current.IsLaunchAtLogin = true
+
+	presence.Start()
+
+	assert.Equal(t, []string{testExecutablePath}, fixture.loginItem.paths)
+	assert.Zero(t, fixture.loginItem.unregisterCount)
 }
 
 func TestStartSkipsLoginItemForDevBuild(t *testing.T) {
@@ -133,6 +144,7 @@ func TestStartSkipsLoginItemForDevBuild(t *testing.T) {
 	presence.Start()
 
 	assert.Empty(t, fixture.loginItem.paths)
+	assert.Zero(t, fixture.loginItem.unregisterCount)
 }
 
 func TestSessionStartAndEndDriveBannerAndTray(t *testing.T) {

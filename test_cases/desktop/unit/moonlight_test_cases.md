@@ -14,7 +14,7 @@
 | MO-008 | P0 | pair 失败且不泄露 PIN | 假 Moonlight 退出码 1 并输出含 PIN 的文本 | Pair | 返回 ErrPairFailed，含退出码，错误信息不含 PIN，保留其余输出 | 与预计一致 | Pass | TestPairReturnsErrPairFailedWithoutLeakingPin（`moonlight_test.go`） |
 | MO-009 | P0 | pair 启动失败 | 可执行文件不存在 | Pair | 返回 ErrStreamLaunchFailed，错误信息不含 PIN | 与预计一致 | Pass | TestPairReturnsLaunchFailedWhenBinaryMissing（`moonlight_test.go`） |
 | MO-010 | P1 | pair 被取消 | 假 Moonlight 一直不退出，ctx 200 毫秒超时 | Pair | 返回 context.DeadlineExceeded 并终止进程 | 与预计一致 | Pass | TestPairStopsWhenContextCanceled（`moonlight_test.go`） |
-| MO-011 | P0 | stream 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Stream(地址，DefaultAppName) | 参数为 stream、地址、Desktop，工作目录为配置目录 | 与预计一致 | Pass | TestStreamPassesArgumentsAndRunsInConfigDir（`process_test.go`） |
+| MO-011 | P0 | stream 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Stream(地址，DefaultAppName) | 参数为 stream、地址、Desktop、--display-mode windowed、--capture-system-keys always，工作目录为配置目录 | 与预计一致 | Pass | TestStreamPassesArgumentsAndRunsInConfigDir（`process_test.go`） |
 | MO-012 | P0 | stream exec 失败 | 可执行文件不存在 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenBinaryMissing（`process_test.go`） |
 | MO-013 | P0 | stream 观察期内非零退出 | 假 Moonlight 立即以退出码 3 退出 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenExitsNonZeroWithinGrace（`process_test.go`） |
 | MO-014 | P1 | stream 观察期内零退出 | 假 Moonlight 立即以退出码 0 退出 | Stream 后 Wait | Stream 不报错，Wait 返回 nil | 与预计一致 | Pass | TestStreamAcceptsZeroExitWithinGrace（`process_test.go`） |
@@ -37,6 +37,7 @@
 | MO-031 | P0 | 全部缺失返回 ErrMoonlightNotFound 并列出路径 | Windows 与 macOS 各一组，内置与系统位置都不存在 | locateBinaryIn | errors.Is 匹配 ErrMoonlightNotFound，信息含内置路径与系统路径 | 与预计一致 | Pass | TestLocateBinaryInListsEveryCheckedPathWhenNotFound、TestLocateBinaryInListsMacOSPathsWhenNotFound（`moonlight_test.go`） |
 | MO-032 | P1 | ProgramFiles 为空且全部缺失 | Windows，内置位置不存在 | locateBinaryIn | 返回 ErrMoonlightNotFound，信息注明 ProgramFiles 为空 | 与预计一致 | Pass | TestLocateBinaryInReportsSkippedProgramFilesWhenNotFound（`moonlight_test.go`） |
 | MO-033 | P2 | 当前程序路径未知 | 当前程序路径为空，系统位置存在 | locateBinaryIn | 跳过内置位置，返回系统路径 | 与预计一致 | Pass | TestLocateBinaryInSkipsBundledWhenExecutableUnknown（`moonlight_test.go`） |
+| MO-034 | P0 | 配置改为简体中文界面 | 独立配置已有 language=1 与 mdns=false | EnsureConfigDir | `[General]` 中 language 改为 3，mdns 保持 false；新建配置时写入 language=3 与 mdns=false | 与预计一致 | Pass | TestEnsureConfigDirOverridesLanguageWithSimplifiedChinese、TestEnsureConfigDirDisablesMdnsInNewSettings（`preferences_test.go`） |
 | CN-001 | P0 | 未配对时四步进度顺序 | 假服务端 is_paired 为 false，PIN 4821 | Connect | 进度依次为检查网络、验证身份、配对、启动画面；Pair 参数为地址与 PIN，Stream 参数为地址与 Desktop；PairDevice 调用 1 次，未调用 EndConnection | 与预计一致 | Pass | TestConnectReportsFourStagesInOrderWhenUnpaired（`connector_test.go`） |
 | CN-002 | P0 | 已配对跳过配对阶段 | 假服务端 is_paired 为 true | Connect | 进度为检查网络、验证身份、启动画面；不调用 Moonlight pair 与 PairDevice | 与预计一致 | Pass | TestConnectSkipsPairingWhenAlreadyPaired（`connector_test.go`） |
 | CN-003 | P2 | 进度回调为 nil | - | Connect(report 为 nil) | 不 panic，连接成功 | 与预计一致 | Pass | TestConnectAcceptsNilReporter（`connector_test.go`） |
@@ -71,7 +72,7 @@
 | FL-004 | P1 | 接口原因转换 | - | convertReason | 六个取值与未指定都转换到对应 Reason | 与预计一致 | Pass | TestConvertReasonMapsEveryReason（`failure_test.go`） |
 | FL-005 | P2 | 已是 ConnectError 的错误不重复包装 | 错误链里已有 ConnectError | newConnectError | 返回原来的 ConnectError | 与预计一致 | Pass | TestNewConnectErrorKeepsExistingConnectError（`failure_test.go`） |
 | FL-006 | P2 | ConnectError 保留底层错误 | - | errors.Is 与 Error() | 能匹配底层错误，Error() 等于文案 | 与预计一致 | Pass | TestConnectErrorUnwrapsCause（`failure_test.go`） |
-| MO-020 | P0 | stream 追加额外参数 | 假 Moonlight 记录参数 | Stream(地址，DefaultAppName，--resolution 等画质参数) | 参数依次为 stream、地址、Desktop，其后按顺序为全部额外参数 | 与预计一致 | Pass | TestStreamAppendsExtraArgsAfterAppName（`process_test.go`） |
+| MO-020 | P0 | stream 追加额外参数 | 假 Moonlight 记录参数 | Stream(地址，DefaultAppName，--resolution 等画质参数) | 参数依次为 stream、地址、Desktop、两个固定参数，其后按顺序为全部额外参数 | 与预计一致 | Pass | TestStreamAppendsExtraArgsAfterAppName（`process_test.go`） |
 | CN-029 | P0 | Connect 传递画质参数与 display_id | 假服务端已配对，假启动器支持 QualityRunner | Connect(WithQuality(选择，display-2)) | ConnectDevice 请求带 display_id 与档位枚举；Stream 收到 BuildMoonlightArgs 生成的参数；Selection() 为传入值 | 与预计一致 | Pass | TestConnectPassesQualityArgsAndDisplayID（`connector_test.go`） |
 | CN-030 | P1 | 不传画质参数保持原行为 | 假服务端已配对 | Connect 不带选项 | 走 Stream 且没有额外参数，display_id 为空 | 与预计一致 | Pass | TestConnectWithoutQualityKeepsPlainStream（`connector_test.go`） |
 | CN-031 | P0 | Restream 停旧启新且不重新配对 | 未配对连接成功后 | Restream(新选择) | 旧进程 Stop 一次；新进程用新参数在同一地址启动；配对只发生 1 次；不调用 EndConnection；期间 Wait 不返回；Stop 后 Wait 返回并清理一次 | 与预计一致 | Pass | TestRestreamStopsOldProcessAndStartsNewWithoutPairing（`connector_test.go`） |
@@ -79,3 +80,18 @@
 | CN-033 | P1 | Stop 之后 Restream | 连接已 Stop | Restream | 返回 ErrConnectionStopped | 与预计一致 | Pass | TestRestreamAfterStopReturnsError（`connector_test.go`） |
 | CN-034 | P1 | 启动器不支持追加参数 | 启动器只实现 MoonlightRunner | Connect(WithQuality) | 启动画面阶段失败，错误链含 ErrQualityUnsupported | 与预计一致 | Pass | TestConnectWithQualityFailsWhenRunnerCannotAppendArgs（`connector_test.go`） |
 | CN-035 | P0 | Moonlight 自行退出后 Restream | Moonlight 自行退出且 Wait 已清理会话 | Restream | 返回 ErrConnectionStopped，不启动新进程，不再次调用 EndConnection | 与预计一致 | Pass | TestRestreamAfterMoonlightExitedReturnsError（`connector_test.go`） |
+| MO-035 | P0 | 写入关闭启动配置警告 | 新配置、已有其他键、已有 language | EnsureConfigDir | `[General]` 含 `confwarnings=false`，按键名顺序插入，保留其余键与行尾 | 与预计一致 | Pass | TestEnsureConfigDirDisablesMdnsInNewSettings 等（`preferences_test.go`） |
+| MO-036 | P0 | 已有 [hosts] 无 [General] 两次写入 | 配置只有 [hosts] 小节 | 连续两次 EnsureConfigDir | 首部新增一次 [General] 固定设置，[hosts] 原样保留 | 与预计一致 | Pass | TestEnsureConfigDirTwiceKeepsHostsWhenGeneralMissing（`preferences_test.go`） |
+| MO-037 | P0 | 预检通过 | 假被控端在线、承认配对、只有 Desktop、没有应用或 Desktop 在运行 | CheckStreamReady | 返回 nil；应用名忽略大小写 | 与预计一致 | Pass | TestCheckStreamReadyPassesWhenHostIdle、TestCheckStreamReadyPassesWhenTargetAppAlreadyRunning（`preflight_test.go`） |
+| MO-038 | P0 | 预检：被控端不可达 | 地址上没有监听 | CheckStreamReady | ErrStreamUnavailable，文案为画面服务没有响应 | 与预计一致 | Pass | TestCheckStreamReadyFailsWhenHostUnreachable（`preflight_test.go`） |
+| MO-039 | P0 | 预检：未配对 | Moonlight 只有空 PEM，或被控端拒绝客户端证书 | CheckStreamReady | ErrStreamUnavailable，文案为配对已失效 | 与预计一致 | Pass | TestCheckStreamReadyFailsWhenMoonlightHasNoCertificate、TestCheckStreamReadyFailsWhenHostRejectsPairing（`preflight_test.go`） |
+| MO-040 | P0 | 预检：缺少目标应用 | applist 没有 Desktop | CheckStreamReady | ErrStreamUnavailable，文案指出缺少 Desktop | 与预计一致 | Pass | TestCheckStreamReadyFailsWhenTargetAppMissing（`preflight_test.go`） |
+| MO-041 | P0 | 预检：被控端运行其他应用 | currentgame 为其他应用编号或未知编号 | CheckStreamReady | ErrStreamUnavailable，文案带应用名或"其他应用"，不启动 Moonlight | 与预计一致 | Pass | TestCheckStreamReadyFailsWhenOtherAppRunning、TestCheckStreamReadyFailsWhenUnknownAppRunning（`preflight_test.go`） |
+| MO-042 | P1 | 预检：本机缺少 Moonlight | 可执行文件不存在 | CheckStreamReady | ErrStreamLaunchFailed，不访问被控端 | 与预计一致 | Pass | TestCheckStreamReadyReportsLaunchFailureWhenMoonlightMissing（`preflight_test.go`） |
+| MO-043 | P0 | 串流日志标记映射 | - | 各错误码的 Connection terminated、阶段 failed、launch/resume 请求失败或超时；错误码 0、serverinfo 超时、SDL 初始化失败 | 前者映射为对应中文文案，后者不识别 | 与预计一致 | Pass | TestParseStreamFailureMapsMoonlightMarkers（`logwatch_test.go`） |
+| MO-044 | P0 | 串流中出现中断标记 | 假 Moonlight 写入 Connection terminated: -101 后停住 | Stream 后 Wait | Moonlight 被结束，Wait 返回 ErrStreamTerminated 与网络不佳文案 | 与预计一致 | Pass | TestStreamEndsMoonlightWhenLogShowsConnectionTerminated（`stream_logwatch_test.go`） |
+| MO-045 | P0 | 观察期内出现阶段失败 | 假 Moonlight 写入 RTSP handshake failed 后停住 | Stream | 返回 ErrStreamTerminated 与建立画面连接失败文案，不是 ErrStreamLaunchFailed | 与预计一致 | Pass | TestStreamReturnsFailureWhenLogShowsErrorDuringLaunchGrace（`stream_logwatch_test.go`） |
+| MO-046 | P1 | 用户先关掉错误对话框 | 假 Moonlight 写入中断标记后自行退出，轮询尚未执行 | Stream 后 Wait | 退出时补读日志，Wait 返回对应文案 | 与预计一致 | Pass | TestStreamReportsFailureWhenUserClosesErrorDialogBeforePoll（`stream_logwatch_test.go`） |
+| MO-047 | P1 | 正常结束标记 | 假 Moonlight 写入 Connection terminated: 0 后停住 | Stream，300 毫秒后 Stop | 不结束 Moonlight；Stop 后 Wait 返回 nil | 与预计一致 | Pass | TestStreamKeepsRunningAfterGracefulTerminationLog（`stream_logwatch_test.go`） |
+| CN-036 | P0 | 预检失败文案 | 启动器返回 *StreamFailure | Connect | 启动画面阶段失败，原因 ReasonStreamFailed，文案取 StreamFailure.Message，EndConnection 调用 1 次 | 与预计一致 | Pass | TestConnectShowsPreflightMessageWhenStreamUnavailable（`connector_test.go`） |
+| CN-037 | P0 | 串流中断文案透传 | 进程 Wait 返回 *StreamFailure | ActiveConnection.Wait | 错误文本等于 StreamFailure.Message，会话清理 1 次 | 与预计一致 | Pass | TestActiveConnectionWaitReturnsStreamFailureMessage（`connector_test.go`） |

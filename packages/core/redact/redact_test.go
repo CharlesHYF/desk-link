@@ -1,6 +1,6 @@
 // 校验文本脱敏对邮箱、IP、私钥、密钥串与凭据字段的处理
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package redact
 
@@ -98,4 +98,104 @@ func TestRedactTextIsIdempotent(t *testing.T) {
 	once := RedactText(input)
 
 	assert.Equal(t, once, RedactText(once))
+}
+
+// 以下常量是测试用的配对参数十六进制值，长度与格式接近 Moonlight 实际请求。
+const (
+	testPairingSalt      = "3fb3e35f0a1b2c3d4e5f60718293a4b5"
+	testClientChallenge  = "49ca825b00112233445566778899aabb"
+	testServerChallenge  = "7d06ab65ccddeeff0011223344556677"
+	testClientSecret     = "c98dec7e8899aabbccddeeff00112233"
+	testClientCert       = "2d2d2d2d2d424547494e204345525449"
+	testRemoteInputKey   = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+	testPairingUniqueID  = "a2bf2351c0ffee00"
+	testPairingRequestID = "4d3661a2-1111-2222-3333-444455556666"
+)
+
+func TestRedactTextMasksPairingParametersInMoonlightRequests(t *testing.T) {
+	requestPrefix := `Qt Info: Executing request: "http://[::1]:41989/pair?uniqueid=` + testPairingUniqueID + `&uuid=` + testPairingRequestID + `&devicename=roth&updateState=1`
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "getservercert 的 salt 与 clientcert",
+			input: requestPrefix + `&phrase=getservercert&salt=` + testPairingSalt + `&clientcert=` + testClientCert + `"`,
+			want:  requestPrefix + `&phrase=getservercert&salt=***&clientcert=***"`,
+		},
+		{
+			name:  "clientchallenge",
+			input: requestPrefix + `&clientchallenge=` + testClientChallenge + `"`,
+			want:  requestPrefix + `&clientchallenge=***"`,
+		},
+		{
+			name:  "serverchallengeresp",
+			input: requestPrefix + `&serverchallengeresp=` + testServerChallenge + `"`,
+			want:  requestPrefix + `&serverchallengeresp=***"`,
+		},
+		{
+			name:  "clientpairingsecret",
+			input: requestPrefix + `&clientpairingsecret=` + testClientSecret + `&updateState=1`,
+			want:  requestPrefix + `&clientpairingsecret=***&updateState=1`,
+		},
+		{
+			name:  "launch 的 rikey 保留 rikeyid",
+			input: `Executing request: "https://[::1]:41984/launch?uniqueid=` + testPairingUniqueID + `&appid=1&rikey=` + testRemoteInputKey + `&rikeyid=12345"`,
+			want:  `Executing request: "https://[::1]:41984/launch?uniqueid=` + testPairingUniqueID + `&appid=1&rikey=***&rikeyid=12345"`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.want, RedactText(test.input))
+		})
+	}
+}
+
+func TestRedactTextMasksPairingParametersInSunshineDebugLog(t *testing.T) {
+	input := "[2026-12-11 15:45:15.123]: Debug: uniqueid -- " + testPairingUniqueID + "\n" +
+		"[2026-12-11 15:45:15.123]: Debug: devicename -- roth\n" +
+		"[2026-12-11 15:45:15.123]: Debug: phrase -- getservercert\n" +
+		"[2026-12-11 15:45:15.123]: Debug: salt -- " + testPairingSalt + "\n" +
+		"[2026-12-11 15:45:15.123]: Debug: clientcert -- " + testClientCert + "\n" +
+		"[2026-12-11 15:45:16.123]: Debug: clientchallenge -- " + testClientChallenge + "\n" +
+		"[2026-12-11 15:45:17.123]: Debug: serverchallengeresp -- " + testServerChallenge + "\n" +
+		"[2026-12-11 15:45:18.123]: Debug: clientpairingsecret -- " + testClientSecret + "\n" +
+		"[2026-12-11 15:45:19.123]: Debug: rikey -- " + testRemoteInputKey + "\n"
+	want := "[2026-12-11 15:45:15.123]: Debug: uniqueid -- " + testPairingUniqueID + "\n" +
+		"[2026-12-11 15:45:15.123]: Debug: devicename -- roth\n" +
+		"[2026-12-11 15:45:15.123]: Debug: phrase -- getservercert\n" +
+		"[2026-12-11 15:45:15.123]: Debug: salt -- ***\n" +
+		"[2026-12-11 15:45:15.123]: Debug: clientcert -- ***\n" +
+		"[2026-12-11 15:45:16.123]: Debug: clientchallenge -- ***\n" +
+		"[2026-12-11 15:45:17.123]: Debug: serverchallengeresp -- ***\n" +
+		"[2026-12-11 15:45:18.123]: Debug: clientpairingsecret -- ***\n" +
+		"[2026-12-11 15:45:19.123]: Debug: rikey -- ***\n"
+
+	assert.Equal(t, want, RedactText(input))
+}
+
+func TestRedactTextMasksPairingValuesInResponseXML(t *testing.T) {
+	input := "<root><paired>1</paired><challengeresponse>" + testServerChallenge + "</challengeresponse><pairingsecret>" + testClientSecret + "</pairingsecret></root>"
+	want := "<root><paired>1</paired><challengeresponse>***</challengeresponse><pairingsecret>***</pairingsecret></root>"
+
+	assert.Equal(t, want, RedactText(input))
+}
+
+func TestRedactTextKeepsPairingLocatorFields(t *testing.T) {
+	input := `/pair?uniqueid=` + testPairingUniqueID + `&uuid=` + testPairingRequestID + `&devicename=roth&updateState=1&phrase=pairchallenge`
+
+	assert.Equal(t, input, RedactText(input))
+}
+
+func TestRedactTextMasksPairingParametersIdempotently(t *testing.T) {
+	input := `/pair?salt=` + testPairingSalt + `&clientpairingsecret=` + testClientSecret + `" serverchallenge -- ` + testServerChallenge
+	once := RedactText(input)
+
+	assert.Equal(t, once, RedactText(once))
+	assert.NotContains(t, once, testPairingSalt)
+	assert.NotContains(t, once, testClientSecret)
+	assert.NotContains(t, once, testServerChallenge)
 }

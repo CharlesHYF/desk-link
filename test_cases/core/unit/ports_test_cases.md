@@ -50,3 +50,16 @@
 | LAT-001 | P0 | TCP 附加延迟 | 本机回环 | 1000 次 64 字节往返，对比直连与转发中位数 | 附加延迟小于 2 ms | 与预计一致 | Pass | TestForwardTCPMedianOverheadWithinBudget |
 | LAT-002 | P0 | UDP 附加延迟 | 本机回环 | 1000 次 64 字节往返，对比直连与转发中位数 | 附加延迟小于 2 ms | 与预计一致 | Pass | TestForwardUDPMedianOverheadWithinBudget |
 | PORT-015 | P1 | 指定候选的选择 | 候选为 42089、42189，42089 被占用 | SelectPortSetFrom | 选中 42189；候选全占用返回 ErrNoFreePortSet | 与预计一致 | Pass | TestSelectPortSetFromUsesGivenCandidates |
+| FLOG-001 | P0 | TCP 正常往返日志 | 回环回显服务，Logger 捕获日志 | 客户端发 7 字节并读回后关闭 | 建立一行（purpose、peer、target、dialMs）；结束一行 reason=peer_eof，两个方向各 7 字节，firstResponseMs 不小于 0；日志不含载荷 | 与预计一致 | Pass | TestForwardTCPLogsRoundTrip |
+| FLOG-002 | P0 | TCP 拨号失败日志 | 目标端口无人监听 | 客户端连接转发端口 | 只有结束一行，WARN，reason=dial_failed，含 error，firstResponseMs=-1，没有建立行 | 与预计一致 | Pass | TestForwardTCPLogsDialFailure |
+| FLOG-003 | P0 | 目标先关闭 | 目标写 2 字节后关闭 | 客户端读完后关闭 | reason=target_eof，bytesFromTarget=2，bytesFromPeer=0 | 与预计一致 | Pass | TestForwardTCPLogsTargetClosedFirst |
+| FLOG-004 | P0 | 对端先关闭 | 目标读到 EOF 才关闭 | 客户端建立后直接关闭 | reason=peer_eof，两个方向 0 字节，firstResponseMs=-1 | 与预计一致 | Pass | TestForwardTCPLogsPeerClosedFirst |
+| FLOG-005 | P0 | 转发器关闭 | TCP 连接已往返 1 字节 | forwarder.Close | reason=forwarder_closed，两个方向各 1 字节 | 与预计一致 | Pass | TestForwardTCPLogsForwarderClosed |
+| FLOG-006 | P0 | UDP 汇总与回收 | 汇总间隔 50 ms，空闲回收 400 ms | 往返 3 个数据报后等待回收 | 建立只一行；各汇总区间包数之和两个方向都是 3；回收一行 reason=idle_timeout，累计 3 包 15 字节；回收后不再汇总；日志不含载荷 | 与预计一致 | Pass | TestForwardUDPLogsSummaryAndRecycle |
+| FLOG-007 | P1 | UDP 转发器关闭 | 会话已往返 1 个数据报 | forwarder.Close | 回收一行 reason=forwarder_closed | 与预计一致 | Pass | TestForwardUDPLogsForwarderClosed |
+| FLOG-008 | P0 | Logger 为 nil 不记录 | 默认 Logger 替换为捕获 Logger | TCP 往返、TCP 拨号失败、UDP 往返后关闭转发器 | 不写任何日志，也不写默认 Logger | 与预计一致 | Pass | TestForwardWithoutLoggerWritesNoLogs |
+| FLOG-009 | P1 | UDP 拨号失败限频 | 间隔 1 小时 | 连续 5 次拨号失败 | 只记录一行 WARN，reason=dial_failed，suppressedCount 计 4 | 与预计一致 | Pass | TestUDPDialFailureLogLimitsFrequency |
+| FLOG-010 | P0 | 路由端口用途 | 标准端口组与实际端口组 | BuildHostRoutes、BuildLANRoutes、BuildLoopbackRoutes | P-5、P、P+21 依次为 https、http、rtsp；P+9、P+10、P+11 依次为 video、control、audio | 与预计一致 | Pass | TestBuildHostRoutesMapsStandardPortsToActualPorts、TestBuildLANRoutesListensOnAllInterfaces、TestBuildLoopbackRoutesListensOnRemoteActualPortsAtIPv6Loopback |
+| FLOG-011 | P0 | 关闭时按路由汇总流量 | 一条 https TCP 路由与一条 video UDP 路由，目标为回显服务 | TCP 收发 applist 后关闭；UDP 收发 3 个 frame；Close | 只有一行 INFO `记录转发流量汇总`，reason=forwarder_closed；https 分组 connections=1、两个方向各 7 字节、无包数字段；video 分组 connections=1、两个方向各 3 包、读写错误为 0 | 与预计一致 | Pass | TestForwarderLogsTrafficSummaryOnClose |
+| FLOG-012 | P0 | 汇总只含上次汇总后的增量 | audio UDP 路由 | 收发 2 包后 LogTrafficSummary("session_end")，再收发 1 包后 Close | 第一行 reason=session_end、packetsFromTarget=2、connections=1；第二行 packetsFromTarget=1、connections=0 | 与预计一致 | Pass | TestForwarderTrafficSummaryReportsDeltaSinceLastSummary |
+| FLOG-013 | P1 | 拨号失败时汇总记 WARN | rtsp TCP 路由，目标端口无人监听 | 连接一次后 Close | 汇总为 WARN，dialFailures=1、connections=1 | 与预计一致 | Pass | TestForwarderTrafficSummaryWarnsOnDialFailure，异常 |

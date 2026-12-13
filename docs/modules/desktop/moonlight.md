@@ -14,7 +14,9 @@ Moonlight 必须在用户会话里启动，desk-link 服务以系统身份运行
 ## 目录结构
 ```text
 apps/desktop/internal/moonlight/moonlight.go   Options、Locate、内置位置查找、Launcher、EnsureConfigDir、Pair
-apps/desktop/internal/moonlight/process.go     Stream（含 extraArgs）、StreamProcess（Wait、Stop）
+apps/desktop/internal/moonlight/process.go     Stream（含 extraArgs）、StreamProcess（Wait、Stop、日志监视）
+apps/desktop/internal/moonlight/logwatch.go    Moonlight 日志查找与增量读取、配对与串流失败标记、StreamFailure
+apps/desktop/internal/moonlight/preflight.go   CheckStreamReady 串流前预检
 apps/desktop/internal/connector/connector.go   Stage、Connector、WithQuality、ActiveConnection（含 Restream、RestreamWithSwitch、退出检查）
 apps/desktop/internal/connector/failure.go     ConnectError、Reason、失败文案
 apps/desktop/cmd/desklink-connect/main.go      无界面控制端命令
@@ -37,7 +39,7 @@ Moonlight 的工作目录为 DeskLink 独立配置目录。
 
 ## 独立配置目录
 ### 功能描述
-DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。它同时在当前平台的配置文件 `[General]` 中写入 `mdns=false`（已有其他键时保留原内容与行尾），关闭 Moonlight 的局域网发现，避免启动时监听 UDP 5353 触发 Windows 防火墙与 macOS 本地网络权限弹窗，决定见 `docs/decisions.md` 第 61 条。
+DeskLink 使用自己的 Moonlight 配置，不读写用户自己安装的 Moonlight 配置。`EnsureConfigDir` 创建目录并写入空文件 `portable.dat`，Moonlight 以该目录为工作目录启动，看到 `portable.dat` 后把配置保存在工作目录里。`Pair` 与 `Stream` 每次启动前都会调用它，所以首次连接不需要单独初始化。它同时在当前平台的配置文件 `[General]` 中写入三项固定设置（已有其他键时保留原内容与行尾，同名键改为固定值）：`language=3` 使用简体中文界面，决定见 `docs/decisions.md` 第 64 条；`mdns=false` 关闭 Moonlight 的局域网发现，避免启动时监听 UDP 5353 触发 Windows 防火墙与 macOS 本地网络权限弹窗，决定见第 61 条；`confwarnings=false`（2026-12-12 起）关闭串流开始时的配置警告提示（如"所选分辨率高于显示器"），决定见第 76 条。`connwarnings` 保持 Moonlight 默认开启，串流窗口内的网络不佳提示对用户有用。
 
 ### 路径
 | 项 | 值 |
@@ -61,6 +63,62 @@ Moonlight 的 `pair` 与 `stream` 命令先按地址在已保存的主机中查�
 5. 保存了证书时，再用 `[General]` 中的 `certificate`、`key`、`uniqueid` 经 `https://<地址>:<端口-5>/serverinfo` 核验：被控端出示的证书必须与 `srvcert` 一致，响应 `PairStatus=1` 才算已配对；被控端返回 401/403、TLS 拒绝客户端证书、证书不一致或 `PairStatus` 不为 1 时按未配对返回；网络错误时只记录 Warn 日志，按配置判断。被控端撤销或禁用配对后 Moonlight 会报未配对，而 DeskLink 与 Moonlight 配置仍显示已配对，这一步让三方状态以被控端为准。
 
 连接器据此处理：被控端记录已配对、但 Moonlight 没有当前被控端的配对证书时，先调用 `ForgetPairing`、结束本次会话，再重新调用一次 `ConnectDevice` 取得 PIN 并走自动配对。读取 serverinfo 或配置失败只记录 Warn 日志，按被控端记录继续连接。连接失败时记录失败阶段与原因。
+
+## 串流前预检与日志监视（2026-12-12 起）
+### 功能描述
+Moonlight 6.2.0 命令行模式下，主窗口（`app/gui/main.qml:37-51`）、进度文案、错误对话框与"主机正在运行其他应用"的退出确认都没有参数或配置可以关闭，对话框关闭后以 0 退出。本轮不修改 Moonlight 源码（决定 76），改为 DeskLink 在启动前预检、在串流中读取日志，尽量不让 Moonlight 弹出对话框，并用 DeskLink 自己的中文提示代替。
+
+### 串流前预检
+`moonlightAdapter.StreamWithArgs` 在每次启动 `stream`（首次串流、`Restream`、`RestreamWithSwitch` 与被控端切换显示器后的重连）前调用 `Launcher.CheckStreamReady(ctx, address, appName)`，不通过时不启动 Moonlight，返回 `*StreamFailure`（`errors.Is(err, ErrStreamUnavailable)`），连接器按 `ReasonStreamFailed` 显示其文案。
+
+| 顺序 | 检查 | 接口 | 失败文案 |
+| --- | --- | --- | --- |
+| 1 | 配置目录可创建、Moonlight 可执行文件存在 | 本机 | 配置目录错误原样返回；缺少可执行文件返回 `ErrStreamLaunchFailed`，文案为"画面组件启动失败" |
+| 2 | 被控端在线可达 | `http://<address>/serverinfo` 读取 `uniqueid`，上限 5 秒 | 对方电脑的画面服务没有响应，请确认对方 DeskLink 正在运行后重试 |
+| 3 | 本机已配对（证书判定） | Moonlight 配置中该 `uniqueid` 的有效 `srvcert` 与 `[General]` 客户端证书 | 本机与对方电脑的配对已失效，请重新连接以自动配对 |
+| 4 | 被控端承认配对 | 用客户端证书经 `https://<地址>:<端口-5>/serverinfo`，被控端证书必须与 `srvcert` 一致且 `PairStatus=1` | 同上；网络错误按第 2 行文案 |
+| 5 | 目标应用存在 | 同一 HTTPS 身份读取 `/applist`，`AppTitle` 忽略大小写等于 `appName` | 对方电脑没有可串流的应用 Desktop，请重新安装对方电脑上的 DeskLink |
+| 6 | 被控端没有运行其他应用 | 第 4 步 serverinfo 的 `currentgame` 为 0 或等于目标应用 `ID` | 对方电脑正在串流应用 {名称}，请在对方电脑上结束后重试；应用编号不在列表中时为"正在串流其他应用" |
+
+接口选择依据：这些正是 Moonlight 启动串流前自己检查的条件与数据来源（`app/cli/startstream.cpp` 的 `ComputerFound` 要求 `PS_PAIRED`、`getAppIndex` 按名称忽略大小写查找、`isNotStreaming` 与 `isStreamingApp` 判断 `currentGameId`），数据来自被控端 Sunshine 的 `serverinfo` 与 `applist`（desk-link-sunshine `src/nvhttp.cpp` 的 `serverinfo` 写入 `PairStatus`、`currentgame`，`applist` 写入 `AppTitle`、`ID`）。DeskLink 远程接口没有应用列表与当前应用字段，新增接口需要改 proto 与被控端，且结果仍取自同一 Sunshine，所以直接用 Moonlight 的客户端身份经回环地址访问。被控端运行其他应用时只提示，不代为结束（决定 76）。
+
+### 串流期间的日志监视
+`Stream` 启动进程后每 500 毫秒（`defaultLogPollInterval`）读取本次 Moonlight 进程的日志新增行：macOS 为工作目录中文件名时间戳不早于启动时刻的 `Moonlight-<秒>.log`（Moonlight 发行版写在 `Path::getLogDir()`，portable 模式即工作目录，`app/main.cpp:459-470`、`app/path.cpp:108`），Windows 为 DeskLink 重定向的 `Moonlight-desklink-<毫秒>.log`。匹配到下表的标记时记录失败、结束 Moonlight（会话已经结束，此时 Moonlight 只剩错误对话框），`Wait` 返回 `*StreamFailure`（`ErrStreamTerminated`），`DeskService` 把 `Error()` 作为 `desk:session-ended` 的 `errorMessage`，串流页提示"与 {设备名} 的连接已断开：{文案}"。启动观察期内出现标记时 `Stream` 直接返回该失败，不按"画面组件启动失败"处理。用户在轮询前自己关掉对话框使 Moonlight 退出时，退出前再读一次日志；被 `Stop` 结束的进程不再读。
+
+| 日志标记 | 来源 | 界面文案 |
+| --- | --- | --- |
+| `Connection terminated: -100`（`ML_ERROR_NO_VIDEO_TRAFFIC`） | `app/streaming/session.cpp:98-106,136-138` | 没有收到对方电脑的画面数据，连接已中断，请重试 |
+| `Connection terminated: -101`（`ML_ERROR_NO_VIDEO_FRAME`） | 同上 | 网络状况不佳，画面无法连续传输，连接已中断；可降低画质后重试 |
+| `Connection terminated: -102`、`-103`（`UNEXPECTED_EARLY_TERMINATION`、`PROTECTED_CONTENT`） | 同上 | 对方电脑开始串流时出错，连接已中断；请关闭对方电脑上受版权保护的内容或重启对方电脑后重试 |
+| `Connection terminated: -104`（`ML_ERROR_FRAME_CONVERSION`） | 同上 | 对方电脑画面编码出错，连接已中断；可关闭 HDR 或更换分辨率后重试 |
+| `Connection terminated: <其他非 0>` | 同上 | 画面连接已中断（错误码 N），请重试；多次失败可导出诊断信息 |
+| `Connection terminated: 0` | 正常结束 | 不处理 |
+| 单独一行 `failed: <N>`（前一行为 `Starting <阶段>...`） | moonlight-common-c `src/Connection.c` 各阶段失败 | 建立画面连接失败（错误码 N），请重试；多次失败可导出诊断信息 |
+| `"launch"` 或 `"resume"` `request failed with error`、`Aborting timed out request for .../launch?` 或 `/resume?` | `app/backend/nvhttp.cpp:536,551` | 对方电脑没有响应启动画面的请求，请重试；多次失败可导出诊断信息 |
+
+错误码数值见 moonlight-common-c `src/Limelight.h` 的 `ML_ERROR_*`（-100 到 -104），本机核对的是 desk-link-sunshine 构建目录中同一子模块的头文件。`serverinfo` 等轮询请求的超时与失败不处理，Moonlight 不会因此结束会话。
+
+被控端切换显示器重启 Sunshine 时，Moonlight 记录 `Connection terminated` 后停在对话框上；结束进程后 `ActiveConnection.Wait` 照常调用退出检查钩子，判定为切换显示器时在 5 秒期限内重新串流，不再等待用户点击对话框。
+
+### 仍会出现的 Moonlight 界面
+以下界面没有可匹配的日志或无法在启动前排除，Moonlight 对话框或窗口仍会出现：
+
+| 界面 | 出现时机 | 说明 |
+| --- | --- | --- |
+| Moonlight 主窗口与进度文案（"正在连接""正在启动"） | 每次 `pair` 与 `stream` | `main.qml` 总会显示，无参数关闭 |
+| 配对窗口的 PIN 提示 | 每次自动配对 | 见下节 |
+| 配对成功提示 | 配对成功 | DeskLink 检测到新证书后立即结束进程，提示只短暂出现 |
+| "Failed to connect to X"、"Computer X has not been paired"、"Failed to find application X"、"Quitting app failed" | 预检通过后被控端状态又变化 | CLI 只弹框不写日志；预检已覆盖启动时的状态 |
+| 其他应用运行中的退出确认 | 预检通过后、Moonlight 读取主机状态前被控端启动了其他应用 | 同上 |
+| `Host returned error: ...`（被控端 launch 返回非 200） | 被控端拒绝启动串流 | `GfeHttpResponseException` 不写日志 |
+| 启动参数校验错误（解码器不支持、4K 以上 H.264 等，`session.cpp:1222-1243`） | 画质参数与本机解码能力不符 | 只弹框；画质计算已按本机能力限制可选项 |
+| "Unable to initialize video decoder"（`session.cpp:2222`） | 串流中解码器初始化失败 | 只弹框 |
+| 串流窗口内的连接质量提示（`connwarnings`） | 网络不佳 | 有意保留 |
+
+### 配对窗口中的 PIN
+现状：`moonlight pair` 在 `CliPair.qml:12` 显示"请在 {主机} 上输入 '{PIN}'"，PIN 为明文。DeskLink 不隐藏该窗口，它出现在控制端本机屏幕上，从显示到 DeskLink 检测到新证书后结束进程，通常持续数秒；配对失败时 DeskLink 在 1 秒内按日志标记结束进程（决定 75）。被控端屏幕上不显示 PIN。
+
+风险：控制端屏幕前的人或屏幕录制软件能看到这次的 4 位 PIN。PIN 每次配对随机生成、只在被控端 30 秒配对窗口内有效，且被控端只向本控制端 Moonlight 的 `uniqueid` 对应的待配对请求提交 PIN（`d31485f`），第三方拿到 PIN 也需要在窗口期内从同一客户端标识发起配对，风险低。DeskLink 自身不在日志、错误信息与界面中输出 PIN：`Pair` 的输出摘要把 PIN 替换为 `****`，日志标记只取固定英文文本。彻底不显示 PIN 需要修改 `CliPair.qml`，列为后续源码补丁选项。
 
 ## Locate
 ### 功能描述
@@ -89,16 +147,29 @@ macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 
 ### 功能描述
 | 方法 | 命令 | 说明 |
 | --- | --- | --- |
-| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时以配置中是否有证书判定结果 |
-| `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；`extraArgs` 按顺序追加在 `appName` 之后，可为 nil |
+| `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒先检查 Moonlight 日志，出现配对失败标记时终止进程并返回 `ErrPairFailed`，再检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时同样先看日志标记，再以配置中是否有新证书判定结果 |
+| `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> --display-mode windowed --capture-system-keys always [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；两个固定参数让串流以窗口模式启动，并在鼠标已捕获、窗口有焦点时把 Win 与 Command 等系统键发给被控端（决定 64）；`extraArgs` 按顺序追加在固定参数之后，可为 nil |
 
-Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
+Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。开启 Moonlight 输出日志时，写入 `Moonlight-desklink-*.log` 的输出同样经 `pinMaskingWriter` 把 PIN 替换为 `****`，跨两次写入的 PIN 也会替换（2026-12-12 修复，此前日志文件保留 PIN 明文，回归用例见 `test_cases/desktop/regression/moonlight_pin_log_mask_test_cases.md`）。
+
+#### 配对失败日志标记（2026-12-12 起）
+Moonlight 配对失败后停在需要点击的错误对话框上，不会自行退出，配置里也不会出现证书，旧实现要等满 70 秒配对期限才报超时。`Pair` 按下表读取本次 Moonlight 进程的日志：macOS 为工作目录中文件名时间戳不早于进程启动时刻的 `Moonlight-<秒>.log`，Windows 为 DeskLink 重定向标准输出与标准错误的 `Moonlight-desklink-<毫秒>.log`。日志标记优先于证书判定，即使配置中出现有效证书也判定失败。
+
+| 日志标记 | 来源（moonlight-qt 6.2.0） | 说明 |
+| --- | --- | --- |
+| `Failed pairing at stage #N` | `app/backend/nvpairingmanager.cpp` 第 1 到第 5 阶段 | 配对在第 N 阶段失败 |
+| `Incorrect PIN` | 同上 | 配对 PIN 与被控端不一致 |
+| `MITM detected` | 同上 | 被控端证书签名校验失败 |
+| `Server likely already pairing` | 同上 | 被控端正在处理另一个配对请求 |
+| `"pair" request failed with error` | `app/backend/nvhttp.cpp` | 配对请求没有得到被控端响应 |
+
+源码核实：Moonlight 只在第 5 阶段 HTTPS `pairchallenge` 成功后才把被控端证书交给 `NvComputer` 并写入 `[hosts]`（`nvpairingmanager.cpp:370`、`computermanager.cpp:615-619`），第 5 阶段失败时配置中只有空 PEM 模板，详见 `test_cases/desktop/regression/moonlight_pair_stage_failure_test_cases.md`。
 
 ### 返回与异常
 | 错误 | 触发条件 |
 | --- | --- |
 | `ErrStreamLaunchFailed` | `Stream` 的 exec 失败，或进程启动后 3 秒内以非零状态退出；`Pair` 的 exec 失败也包装它 |
-| `ErrPairFailed` | `Pair` 进程退出时配置中没有被控端证书，信息含退出码（非零时）与前 512 字节输出 |
+| `ErrPairFailed` | `Pair` 进程退出时配置中没有被控端证书，信息含退出码（非零时）与前 512 字节输出；或日志出现配对失败标记，信息为标记对应的中文说明，不含 PIN |
 | `context` 错误 | 调用方取消 ctx：`Pair` 终止命令，`Stream` 在启动观察期内终止进程 |
 
 `Stream` 在 3 秒观察期内以退出码 0 结束视为正常，返回的句柄 `Wait` 立即返回。观察期结束后进程继续运行，退出不再算启动失败。`Stream` 启动的进程不随 ctx 取消结束，只由 `Stop` 或用户关闭窗口结束。
@@ -120,7 +191,7 @@ Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退�
 ### StreamProcess
 | 方法 | 说明 |
 | --- | --- |
-| `Wait() error` | 阻塞到进程退出；正常退出与被 `Stop` 终止返回 nil，其余返回退出错误 |
+| `Wait() error` | 阻塞到进程退出；日志出现串流失败标记时返回 `*StreamFailure`（`ErrStreamTerminated`），正常退出与被 `Stop` 终止返回 nil，其余返回退出错误 |
 | `Stop() error` | 先请求正常结束（macOS 发 SIGTERM，Windows 直接结束进程），3 秒内未退出则强制结束；可重复调用 |
 
 ## 连接流程
@@ -228,14 +299,17 @@ Moonlight 退出 (非 Restream、非 Stop)
 ### 文案表
 | Reason | 来源 | Stage | 文案 |
 | --- | --- | --- | --- |
-| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线；按 IP 直连（`ConnectByCode`）时改为 `BuildDirectUnreachableMessage`：连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网 |
+| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线；设备 ID 连接时 {设备名} 为 3-3-3 分组的设备 ID。（作废，2026-12-12：按 IP 直连时的 `BuildDirectUnreachableMessage`） |
+| `ReasonDeviceNotFound` | `DEVICE_NOT_FOUND` | 检查网络 | 设备 ID {设备名} 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网 |
+| `ReasonIncompatibleVersion` | `INCOMPATIBLE_VERSION` | 验证身份 | 对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接 |
 | `ReasonRemoteControlDisabled` | `REMOTE_CONTROL_DISABLED` | 验证身份 | {设备名} 没有开启'允许被远程控制' |
-| `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用连接码连接 |
+| `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用设备 ID 和验证码连接 |
 | `ReasonPeerBusy` | `PEER_BUSY` | 验证身份 | {设备名} 正在被 {另一设备名} 控制；`busy_client_name` 为空时为"正在被其他设备控制" |
 | `ReasonPeerPermissionMissing` | `PEER_PERMISSION_MISSING` | 验证身份 | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
 | `ReasonPairingTimeout` | `PAIRING_TIMEOUT` 或 70 秒总时长耗尽 | 配对 | 自动配对超时，请重试；多次失败可导出诊断信息 |
 | `ReasonMoonlightLaunchFailed` | `ErrStreamLaunchFailed` | 启动画面 | 画面组件启动失败，请重新安装 DeskLink 或导出诊断信息 |
 | `ReasonPairingFailed` | `ErrPairFailed`（PRD 未列出，本任务补充） | 配对 | 自动配对失败，请重试；多次失败可导出诊断信息 |
+| `ReasonStreamFailed` | `*moonlight.StreamFailure`：串流前预检失败或启动观察期内日志出现失败标记（2026-12-12 起） | 启动画面 | 取 `StreamFailure.Message`，见"串流前预检与日志监视" |
 | `ReasonUnknown` | 没有可识别的详情，如 tailnet 未启动 | 当前步骤 | {设备名} 连接失败，请重试；多次失败可导出诊断信息 |
 
 ## desklink-connect 命令

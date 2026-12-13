@@ -1,6 +1,6 @@
 // 连接失败原因解析与失败文案的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-12
 
 package connector
 
@@ -25,7 +25,7 @@ func TestBuildFailureMessageMatchesPRDTable(t *testing.T) {
 	}{
 		{"对端不在线", ReasonPeerOffline, "", "办公室电脑 已离线"},
 		{"对端关闭被控", ReasonRemoteControlDisabled, "", "办公室电脑 没有开启'允许被远程控制'"},
-		{"账号不一致", ReasonAccountMismatch, "", "办公室电脑 不属于当前账号，请改用连接码连接"},
+		{"账号不一致", ReasonAccountMismatch, "", "办公室电脑 不属于当前账号，请改用设备 ID 和验证码连接"},
 		{"对端正被控", ReasonPeerBusy, "客厅电脑", "办公室电脑 正在被 客厅电脑 控制"},
 		{"对端缺权限", ReasonPeerPermissionMissing, "", "办公室电脑 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权"},
 		{"配对超时", ReasonPairingTimeout, "", "自动配对超时，请重试；多次失败可导出诊断信息"},
@@ -33,6 +33,8 @@ func TestBuildFailureMessageMatchesPRDTable(t *testing.T) {
 		{"配对被拒绝", ReasonPairingFailed, "", "自动配对失败，请重试；多次失败可导出诊断信息"},
 		{"未知原因", ReasonUnknown, "", "办公室电脑 连接失败，请重试；多次失败可导出诊断信息"},
 		{"对端正被控但没有名称", ReasonPeerBusy, "", "办公室电脑 正在被其他设备控制"},
+		{"设备 ID 不存在", ReasonDeviceNotFound, "", "设备 ID 办公室电脑 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网"},
+		{"版本不兼容", ReasonIncompatibleVersion, "", "对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接"},
 	}
 
 	for _, testCase := range tests {

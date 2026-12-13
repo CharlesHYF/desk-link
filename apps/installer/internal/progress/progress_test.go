@@ -1,6 +1,6 @@
 // 步骤进度类型与步骤标题的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-04
+// 修改日期：2026-12-12
 
 package progress
 
@@ -24,7 +24,7 @@ func TestInstallStepsHaveChineseTitles(t *testing.T) {
 
 func TestUninstallStepsHaveChineseTitles(t *testing.T) {
 	steps := UninstallSteps()
-	assert.Len(t, steps, 9)
+	assert.Len(t, steps, 10)
 
 	for _, stepID := range steps {
 		title := TitleOf(stepID)
@@ -41,7 +41,8 @@ func TestStepIDValues(t *testing.T) {
 	}, InstallSteps())
 	assert.Equal(t, []string{
 		"stop-processes", "remove-service-sunshine", "remove-service-core", "remove-firewall-rules",
-		"remove-virtual-display", "remove-program-files", "remove-shortcuts", "remove-uninstall-entry", "remove-data",
+		"remove-virtual-display", "remove-program-files", "remove-shortcuts", "remove-uninstall-entry",
+		"remove-webview-cache", "remove-data",
 	}, UninstallSteps())
 }
 

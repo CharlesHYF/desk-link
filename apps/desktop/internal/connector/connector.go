@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-13
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -56,6 +55,9 @@ func (stage Stage) String() string {
 // pairingTimeout 是自动配对的总时长上限，覆盖被控端 30 秒的配对窗口与网络往返。
 const pairingTimeout = 70 * time.Second
 
+// deviceCodeLength 是设备 ID 的数字位数。
+const deviceCodeLength = 9
+
 // endConnectionTimeout 是会话清理调用的时长上限。
 const endConnectionTimeout = 10 * time.Second
 
@@ -95,6 +97,11 @@ type HostPreparer interface {
 	PrepareHost(ctx context.Context, address string) (bool, error)
 }
 
+// ClientIdentityProvider 在配对前提供控制端 Moonlight 的 uniqueid，被控端据此只向该客户端的待配对请求提交 PIN。
+type ClientIdentityProvider interface {
+	EnsureClientUniqueID() (string, error)
+}
+
 // QualityRunner 是支持追加串流参数的 Moonlight 启动器，画质参数与会话中重新串流依赖它。
 type QualityRunner interface {
 	// StreamWithArgs 启动串流进程，extraArgs 追加在 stream <address> <appName> 之后。
@@ -108,10 +115,10 @@ var ErrQualityUnsupported = errors.New("当前 Moonlight 启动器不支持画�
 // 返回 true 时附带按新显示器重算的画质选择，连接据此重新启动 Moonlight。
 type ExitChecker func(ctx context.Context) (quality.Selection, bool)
 
-// ConnectOption 是 Connect 与 ConnectByCode 的可选项。
+// ConnectOption 是 Connect 与 ConnectByDeviceCode 的可选项。
 type ConnectOption func(settings *connectSettings)
 
-// connectSettings 汇总 Connect 与 ConnectByCode 的可选项。
+// connectSettings 汇总 Connect 与 ConnectByDeviceCode 的可选项。
 type connectSettings struct {
 	isQualitySet bool
 	selection    quality.Selection
@@ -141,6 +148,10 @@ func (adapter *moonlightAdapter) Pair(ctx context.Context, address string, pin s
 	return adapter.launcher.Pair(ctx, address, pin)
 }
 
+func (adapter *moonlightAdapter) EnsureClientUniqueID() (string, error) {
+	return adapter.launcher.EnsureClientUniqueID()
+}
+
 func (adapter *moonlightAdapter) Stream(ctx context.Context, address string, appName string) (StreamHandle, error) {
 	return adapter.StreamWithArgs(ctx, address, appName, nil)
 }
@@ -159,7 +170,12 @@ func (adapter *moonlightAdapter) PrepareHost(ctx context.Context, address string
 	return state.IsPaired, nil
 }
 
+// StreamWithArgs 先预检被控端，避免 Moonlight 弹出未配对、找不到应用或退出其他应用的对话框，预检通过后启动串流。
 func (adapter *moonlightAdapter) StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (StreamHandle, error) {
+	if err := adapter.launcher.CheckStreamReady(ctx, address, appName); err != nil {
+		return nil, err
+	}
+
 	process, err := adapter.launcher.Stream(ctx, address, appName, extraArgs)
 
 	if err != nil {
@@ -236,53 +252,47 @@ func (connector *Connector) Connect(ctx context.Context, deviceID string, reques
 	return connector.connectWith(ctx, request, deviceID, requestedName, report, settings)
 }
 
-// ConnectByCode 用临时连接码或固定密码按 IP 直连被控端，后续配对与串流步骤与 Connect 相同，IP 同时作为设备 ID。
-// peerFingerprint 是用户从被控端界面核对过的证书指纹，为空时被控端不会收到凭据。
-// options 里的 WithQuality 与 Connect 一样透传 display_id 与档位，并把画质参数追加到串流命令。
-func (connector *Connector) ConnectByCode(ctx context.Context, address string, method desklinkv1.AuthMethod, credential string, peerFingerprint string, report ProgressReporter, options ...ConnectOption) (*ActiveConnection, error) {
+// ConnectByDeviceCode 用设备 ID 与验证码或固定密码直连被控端，后续配对与串流步骤与 Connect 相同，去掉空白后的设备 ID 同时作为连接标识。
+// peerFingerprint 是用户确认继续时对方出示的新证书指纹，首次连接传空串。
+func (connector *Connector) ConnectByDeviceCode(ctx context.Context, deviceCode string, credential string, peerFingerprint string, report ProgressReporter, options ...ConnectOption) (*ActiveConnection, error) {
 	settings := connectSettings{}
 
 	for _, option := range options {
 		option(&settings)
 	}
 
-	peerID := normalizePeerAddress(address)
+	peerID := normalizeDeviceCode(deviceCode)
 	request := &desklinkv1.ConnectDeviceRequest{
-		DeviceId:      peerID,
-		PeerAddress:   peerID,
-		AuthMethod:    method,
-		Credential:    credential,
-		QualityPreset: convertQualityPreset(settings.selection.Preset),
-		DisplayId:     settings.displayID,
+		DeviceId:       peerID,
+		PeerDeviceCode: peerID,
+		Credential:     credential,
+		QualityPreset:  convertQualityPreset(settings.selection.Preset),
+		DisplayId:      settings.displayID,
 
 		PeerCertificateFingerprint: peerFingerprint,
 	}
 
-	active, err := connector.connectWith(ctx, request, peerID, address, report, settings)
-
-	if err == nil {
-		return active, nil
-	}
-
-	var connectError *ConnectError
-
-	if errors.As(err, &connectError) && connectError.Reason == ReasonPeerOffline {
-		connectError.Message = BuildDirectUnreachableMessage(address)
-	}
-
-	return nil, err
+	return connector.connectWith(ctx, request, peerID, FormatDeviceCode(peerID), report, settings)
 }
 
-// normalizePeerAddress 把用户输入的 IP 转为服务端登记连接时使用的规范形式，无法解析时原样返回。
-// 服务端按规范形式登记连接，配对、结束与忘记配对必须用同一个标识才能命中。
-func normalizePeerAddress(address string) string {
-	parsed, err := netip.ParseAddr(strings.TrimSpace(address))
+// normalizeDeviceCode 去掉设备 ID 里的全部空白，格式校验由服务端完成。
+func normalizeDeviceCode(deviceCode string) string {
+	return strings.Join(strings.Fields(deviceCode), "")
+}
 
-	if err != nil {
-		return address
+// FormatDeviceCode 把 9 位数字设备 ID 按 3-3-3 分组显示，其他输入原样返回。
+func FormatDeviceCode(deviceCode string) string {
+	if len(deviceCode) != deviceCodeLength {
+		return deviceCode
 	}
 
-	return parsed.Unmap().String()
+	for _, character := range deviceCode {
+		if character < '0' || character > '9' {
+			return deviceCode
+		}
+	}
+
+	return deviceCode[0:3] + " " + deviceCode[3:6] + " " + deviceCode[6:9]
 }
 
 // connectWith 按请求申请会话并完成配对与启动画面，deviceID 是清理会话与回滚配对时使用的设备标识。
@@ -432,11 +442,33 @@ func convertQualityPreset(preset quality.Preset) desklinkv1.QualityPreset {
 	}
 }
 
+// getClientUniqueID 获取控制端 Moonlight 的 uniqueid，启动器不支持或读取失败时返回空串，被控端按旧规则选择待配对请求。
+func (connector *Connector) getClientUniqueID(deviceID string) string {
+	provider, isSupported := connector.runner.(ClientIdentityProvider)
+
+	if !isSupported {
+		return ""
+	}
+
+	uniqueID, err := provider.EnsureClientUniqueID()
+
+	if err != nil {
+		slog.Warn("读取 Moonlight 客户端 uniqueid 失败，被控端将无法按客户端绑定配对请求", "device_id", deviceID, "error", err)
+
+		return ""
+	}
+
+	slog.Info("配对使用的 Moonlight 客户端 uniqueid", "device_id", deviceID, "client_unique_id", uniqueID)
+
+	return uniqueID
+}
+
 // pair 并发执行 Moonlight 配对与 PairDevice，二者都成功才算成功，任一失败取消另一方。
 func (connector *Connector) pair(ctx context.Context, deviceID string, address string, pin string) error {
 	pairCtx, cancel := context.WithTimeoutCause(ctx, connector.pairingTimeout, errPairingDeadline)
 	defer cancel()
 
+	clientUniqueID := connector.getClientUniqueID(deviceID)
 	results := make(chan error, 2)
 
 	go func() {
@@ -444,7 +476,7 @@ func (connector *Connector) pair(ctx context.Context, deviceID string, address s
 	}()
 
 	go func() {
-		_, err := connector.client.PairDevice(pairCtx, connect.NewRequest(&desklinkv1.PairDeviceRequest{DeviceId: deviceID}))
+		_, err := connector.client.PairDevice(pairCtx, connect.NewRequest(&desklinkv1.PairDeviceRequest{DeviceId: deviceID, ClientUniqueId: clientUniqueID}))
 		results <- err
 	}()
 

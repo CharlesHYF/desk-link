@@ -134,8 +134,8 @@
 **理由**：清理不可逆，宁可多残留一次也不误删用户数据；失败重试依赖服务保留，但 pf 规则只在内存里、重启后本就失效，没必要为它阻塞整个卸载。
 **影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
 
-## 待定：macOS 防窥路线
-防窥模式已推迟到后续版本（见 31），路线选择随后续版本再定；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`（提交 89be477e）。
+## （已定）macOS 防窥路线
+2026-12-12 选定路线 B 遮罩窗口，见 64 与 66；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`。
 
 ## macOS 部署子命令与删除监视接入（T3）
 **决定**：
@@ -412,7 +412,7 @@
 - 位置保留只在内存，进程重启后回到主显示器顶部居中；工作区宽度不大于窗口宽度时靠左，避免负坐标。
 - 托盘"断开远程控制"在后台调用 `EndActiveSession`，超时 5 秒，不阻塞菜单所在的主线程；托盘自己记录是否有会话，没有会话时不调用。
 - 关闭到托盘的开关用原子变量缓存，启动取 `Store.Get()`，之后由 `OnChange` 更新；托盘"退出"与关闭到托盘关闭时的退出都先置"正在退出"标志，保证退出过程触发的窗口关闭事件不再被拦截。
-- 登录项始终注册并带 `--background`，是否在登录后显示主窗口由启动时读到的 `isOpenWindowAtLogin` 决定：`--background` 且该设置为 false 时主窗口隐藏创建。因此设置开关不需要增删登录项，也不需要提权。
+- （已由决定 65 作废）登录项始终注册并带 `--background`，是否在登录后显示主窗口由启动时读到的 `isOpenWindowAtLogin` 决定：`--background` 且该设置为 false 时主窗口隐藏创建。因此设置开关不需要增删登录项，也不需要提权。
 - macOS 登录项 plist 与 Windows Run 值都是内容一致则不写入，可执行文件路径变化时覆盖；开发构建（版本为 `dev` 或以 `-dev` 结尾，默认版本 `0.0.0-dev` 属于此类）不注册。
 - Windows 注册表直接使用 `golang.org/x/sys/windows/registry`，它已经在 `apps/desktop/go.mod` 的依赖里（间接依赖），本任务没有改 `go.mod`，所以该行保留 `// indirect` 标记。
 - macOS 清理放在 host-service 步骤 6：枚举到的每个用户目录下追加删除 `Library/LaunchAgents/com.desklink.desktop.plist`，沿用 `removeOwnedPath` 的归属校验。
@@ -485,3 +485,94 @@
 **理由**：原型 A(项目方 tailnet 加随安装包分发的可复用 auth key)接近 Tailscale 服务条款 2.3 禁止的 "resell, rent or lease use of the Services"，Personal 计划限定非商业用途，可复用 key 泄漏等于公开；原型 B(设备共享)要求接收方有 Tailscale 账号并逐对接受邀请，做不到只输入设备 ID 与验证码，且共享节点默认隔离不能主动发起连接。两种方案都要改写 `packages/core/tailnet/identity.go` 中拒绝带标签设备与他人共享设备的核验。条款原文与核对方式见 `docs/notes.md`。
 **影响**：不同账号的两台设备只能通过连接码在同一局域网内连接；跨网跨账号需求暂不满足。
 **放弃的方案**：内置可复用 auth key 的原型 A；依赖 Tailscale 共享邀请的原型 B；零服务器发放一次性 key(需要后端完成授权码交换，且官方说明该流程只在单个 tailnet 内有效)。
+## 64. 内置 Moonlight 使用简体中文界面、窗口模式启动并转发系统键（2026-12-11）
+**选择**：`EnsureConfigDir` 在 DeskLink 独立的 Moonlight 配置 `[General]` 中写入 `language=3`（简体中文）；`Stream` 固定传入 `--display-mode windowed` 与 `--capture-system-keys always`。呼出鼠标的快捷键与窗口最大化不改。
+**理由**：设备主人要求 Moonlight 显示中文、默认窗口模式、能把 Win 键发到被控端。Moonlight 6.2.0 的界面语言没有命令行参数，只能写配置；窗口模式与系统键都有命令行参数，不需要写配置。DeskLink 已经在独立配置里写 `mdns=false` 与主机条目，不影响用户自己安装的 Moonlight。
+**影响**：PRD"DeskLink 不修改 Moonlight 内部设置文件"一句改为只写独立配置中的固定项；用户在 Moonlight 里改了语言，下次启动串流会被改回简体中文。系统键只在鼠标已捕获且窗口有焦点时转发，macOS 控制端按 Command 键对应被控端的 Win 键。
+**放弃的方案**：维护 Moonlight 分支把呼出鼠标的快捷键改为 Ctrl+Command（Windows 为 Ctrl+Alt），快捷键在源码中固定为 Ctrl+Alt+Shift+Z，改动需要自行编译两个平台的 Moonlight 并随发行提供 GPL 源码，设备主人决定保持默认；窗口启动即最大化在 Moonlight 中没有设置项，设备主人决定只改为窗口模式。
+
+## 65. 开机自启开关改为控制登录项，登录启动一律只常驻托盘（2026-12-12）
+**选择**：设置字段 `isOpenWindowAtLogin` 改名为 `isLaunchAtLogin`，界面文案改为"开机自动启动"，默认仍为关闭。开启时注册登录项（macOS `~/Library/LaunchAgents/com.desklink.desktop.plist`，Windows HKCU Run `DeskLink`），关闭时删除；启动时与每次保存设置后各同步一次。登录项带 `--background` 启动时主窗口一律隐藏，只常驻托盘或菜单栏。旧设置文件只有 `isOpenWindowAtLogin` 时取其值迁移。
+**理由**：原实现登录项始终注册，开关只决定登录后是否弹出窗口，用户关闭开关后应用仍随登录启动，与"开机自启"字面含义不符。网易 UU 远程的"开机自启动"是登录后在后台启动、托盘常驻、不弹主窗口，按此统一后一个开关只有一个含义。登录项是用户级位置，增删不需要提权；旧字段为 true 的用户明确想要登录后看到 DeskLink，迁移为开启不会让他们失去自启。
+**影响**：默认关闭意味着升级后旧字段为 false 的用户不再随登录启动桌面应用，desk-link 后台服务仍随系统启动，本机照常可被远程控制。作废决定 56 中"登录项始终注册""设置开关不需要增删登录项"两条。注册或删除失败只记日志，下次启动或保存时重试。
+**放弃的方案**：保留字段名只改语义，字段名与行为不符；保留"登录后打开窗口"作为第二个开关，UU 远程与 Raycast 都没有这一项，增加理解成本。
+
+## 66. Windows 卸载总是清理 WebView2 用户数据目录，安装器的放到临时目录（2026-12-12）
+**选择**：卸载新增 `remove-webview-cache` 步骤，删除每个用户 `%APPDATA%` 下以 `desklink` 开头、以 `.exe` 结尾的目录（Wails 默认的 WebView2 用户数据目录），不受"保留我的数据"影响；`stop-processes` 同时结束界面进程的后代（`msedgewebview2.exe`）。桌面端仍用默认位置 `%APPDATA%\desklink.exe`；安装器与卸载程序改为 `%TEMP%\DeskLink\webview2-<进程号>`，窗口关闭后自行删除。
+**理由**：该目录只有界面缓存与 localStorage（主题、引导完成标记），不是设置、连接记录或配对信息，网易 UU 远程等应用卸载后也不留界面缓存。桌面端不改位置，否则已安装用户升级后丢失 localStorage，引导页会重新出现。安装器每次以不同文件名运行（下载文件名带版本，卸载副本带进程号），默认位置会不断新增目录，且运行中无法删除自己的目录。按名称前缀匹配与 `layout.IsOwnedDir` 的归属规则一致。
+**影响**：保留数据后重新安装，主题恢复默认、引导完成标记丢失，首次打开会再走一遍引导。`%APPDATA%\uninstall.exe` 这类名称不属于 DeskLink 的旧目录不自动删除。
+**放弃的方案**：桌面端改用 `%LOCALAPPDATA%\DeskLink\WebView2`，升级丢失 localStorage；按 `--user-data-dir` 命令行匹配 `msedgewebview2.exe`，需要读取其他进程的命令行，实现与权限都更复杂。
+
+## 67. 安装、卸载与 macOS 服务更新显示加载状态与当前步骤文案（2026-12-13）
+**选择**：Windows 安装与卸载进度页在步骤列表下显示旋转图标加"正在"与当前 `running` 步骤标题，收到第一条进度前显示"正在准备安装…"或"正在准备卸载…"，主按钮禁用；覆盖安装的标题改为"正在覆盖安装"。macOS 覆盖安装后的"后台服务需要更新"弹窗与引导页首次部署在等待授权与替换期间显示一条加载文案，禁用"稍后""上一步"，弹窗不能关闭。
+**理由**：参照网易 UU 远程，安装与卸载期间只显示一个进度和当前动作，不让用户误以为卡住或重复点击。步骤标题已由后台按步骤推送，前端拼"正在"即可，不需要新增事件字段。macOS 部署是一次管理员授权调用，后台没有分步进度，所以只显示固定文案。
+**影响**：macOS 卸载没有界面（删除应用后由后台服务在 60 秒确认后清理），不显示加载状态。
+**放弃的方案**：后台另外推送一条"当前动作"文案，需要改 InstallerService 事件载荷与 Go 测试，信息与步骤标题重复；在 macOS 卸载时弹出系统通知显示进度，应用已删除，没有可显示的界面。
+
+## 68. 防窥模式恢复为被控端设置开关，两端都用遮罩窗口（2026-12-12）
+**选择**：
+- 需求变更恢复 prd.md 3.10：被控端设置页"被控"分区新增"防窥模式"开关，默认关闭，保存在 `remote-control.json` 的 `is_privacy_mode_enabled`；开启后每次会话在被控端所有物理显示器上显示黑色遮罩与提示文字，串流画面不受影响。
+- Windows 与 macOS 都用 Sunshine 进程内的置顶遮罩窗口，并把遮罩排除出抓屏；不安装虚拟显示驱动，不关闭物理显示器，不切换抓屏显示器。
+- 控制端不能开关被控端防窥，`SessionService.SetPrivacyMode` 继续返回未实现；画质计算中的防窥虚拟显示器分支保持现状，不由本功能触发。
+- 本条作废决定 31 中"防窥模式推迟到后续版本"与"后端不改"两部分；31 中网络唤醒的部分不变。前端设置页不恢复独立的 PrivacySection 与侧栏项，开关放在已有的 HostSection。
+**理由**：设备主人要求做出与网易 UU 远程隐私屏相同的效果。遮罩窗口不改变显示布局，会话结束只需移除窗口，异常时由系统随进程回收窗口，恢复路径比"关闭物理屏再恢复布局"短得多，也不需要安装驱动。
+**代价**：鼠标指针、Windows 安全桌面、macOS 系统通知与权限弹窗可能露出；会话中新接入的显示器不遮挡；本地用户不能自行取消遮罩。
+**影响**：`docs/modules/host-service/privacy-mode.md`；prd.md 3.10、验收 23 与 24 改写；`LocalService` 新增 `SetPrivacyModeEnabled`，`GetLocalStatusResponse` 新增 `is_privacy_mode_enabled`（字段号 5）。
+**放弃的方案**：沿用原 3.10 的 Windows 虚拟显示器加关闭物理屏，需要维护 Indirect Display Driver 与显示布局回滚；控制端会话面板开关，需要协议、界面与被控端授权三处改动，且被控端用户无法决定自己的屏幕是否被遮挡。
+
+## 69. Windows 防窥用 Sunshine 进程内的 WDA_EXCLUDEFROMCAPTURE 遮罩窗口（2026-12-12）
+**选择**：Sunshine 分支新增 `src/platform/windows/desklink_privacy_overlay.cpp`：专用线程运行消息循环，抓屏开始时为每个显示器创建 `WS_POPUP` 窗口（`WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`，不透明度 255），显示前调用 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`，调用失败时销毁该窗口，串流不遮挡；抓屏结束 5 秒后或会话开关关闭时立即销毁。
+**依据**（2026-12-12 在 Windows 虚拟机实测，10.0.26300 ARM64，1024x768 单显示器，交互会话 1，数据见 notes.md 调查记录"Windows 防窥原型"）：
+- 不设置排除时，DDA、BitBlt、BitBlt+CAPTUREBLT 三种抓屏都抓到遮罩（平均亮度 31.4，黑色占 86.3%）；设置 `WDA_EXCLUDEFROMCAPTURE` 后三种抓屏都只抓到下层白色背景（平均亮度 255.0），`GetWindowDisplayAffinity` 读回 0x11。
+- 带 `WS_EX_TRANSPARENT` 时 `WindowFromPoint` 命中下层窗口，模拟点击 1 次全部落到下层，遮罩收到 0 次；去掉该样式的对照组遮罩收到点击。
+- 用 `TerminateProcess` 结束遮罩进程后，DDA 首次抓到无遮罩画面用时 16.7 至 31.4 ms，BitBlt 43.3 至 76.1 ms，50 ms 采样的上限 46.5 至 218 ms。
+- 创建、设置排除并显示用时 3.0 至 9.8 ms；设置排除前后抓屏帧率与耗时没有可测差异。
+**理由**：Sunshine 在整个抓屏期间都在运行，遮罩随抓屏开始与结束，进程退出时系统立即回收窗口，满足 3 秒恢复；`WDA_EXCLUDEFROMCAPTURE` 是公开接口，对 Sunshine 使用的 DDA 与 GDI 抓屏都有效。
+**代价**：需要 Windows 10 2004 及以上；没有在物理显示器、多显示器、独立显卡与 Sunshine 进程内实测；本仓库无法本机编译 Windows 版 Sunshine，依赖 GitHub windows-2022 构建验证；安全桌面（UAC、锁屏）不在遮罩范围内。
+**放弃的方案**：desk-link 服务创建遮罩，服务以 LocalSystem 运行在会话 0，无法在用户桌面创建窗口，需要另起会话内辅助进程；单独的遮罩辅助程序，需要额外的进程管理与崩溃恢复，且要用排除接口时仍必须把窗口放在用户会话；虚拟显示器方案，见 64。
+
+## 70. desk-link 通过 Sunshine 运行时接口设置会话防窥，macOS 无托盘时运行主线程事件循环（2026-12-12）
+**选择**：
+- Sunshine 分支新增 `GET/POST /api/desklink/privacy-mode`（与其他管理接口相同的认证与 CSRF 校验），正文 `{"enabled":bool}`；遮罩生效条件为 `desklink_privacy_mode` 配置或会话开关任一为真，会话开关关闭时立即移除遮罩，不等 5 秒。
+- desk-link 在会话建立后（`RequestSession` 返回前）按设置调用，会话结束时在 `CloseApp` 之前关闭，Sunshine 启动后关闭，会话中切换显示器重启 Sunshine 后按设置恢复；失败只记录日志。
+- macOS 上 DeskLink 写入 `system_tray = disabled`，上游 `main.cpp` 此时只等待退出事件、不运行主线程事件循环，遮罩创建任务投递到主队列后永远不执行，3 秒后超时。改为未启用托盘时运行 CFRunLoop，直到退出事件触发。
+- macOS 遮罩覆盖所有 `NSScreen`，不再只覆盖被抓屏的显示器；Windows 同样覆盖所有显示器。
+**理由**：写配置要重启 Sunshine 才生效，会中断串流并多一次启动耗时；运行时接口让设置在下一次会话立即生效，会话结束时 desk-link 能直接移除遮罩，满足"主动断开 3 秒内恢复"。主线程事件循环问题经 `main.cpp` 与 `packages/core/sunshine/config.go` 对照确认，复现测试 `DeskLinkMainLoopTest.RunsMainQueueTasksUntilStopped` 在旧实现下失败。
+**代价**：Sunshine 版本过旧时接口返回 404，desk-link 记录"当前版本的 Sunshine 缺少防窥接口"并照常串流；会话开关只在内存中，Sunshine 重启后为关闭，由 desk-link 在需要时重新设置。
+**放弃的方案**：desk-link 写 `desklink_privacy_mode` 后重启 Sunshine；在托盘开启时才支持防窥，DeskLink 关闭托盘是为了不在菜单栏显示 Sunshine 图标。
+
+## 71. 设备 ID + 验证码保留全局 1 小时 20 次暂停规则（2026-12-12）
+**选择**：在新增的"同一来源连续 5 次锁 5 分钟并刷新验证码、24 小时累计 10 次锁 30 分钟"之外，保留"全局 1 小时累计输错 20 次暂停全部验证码与固定密码连接并刷新验证码，需设备主人手动恢复"。
+**理由**：来源锁定按 IP 计算，同一局域网里能换 IP 的攻击者每个来源只试 4 次就永远不会触发锁定与刷新，同一个验证码可以被成百次猜测；全局上限是唯一不依赖来源的限制。正常使用一小时内输错 20 次几乎不会发生。
+**影响**：遭到大规模猜测时需要设备主人点"恢复连接"；暂停状态只在内存，重启服务也会恢复。
+**放弃的方案**：去掉全局规则只留来源规则，无法限制多来源猜测；改成自动恢复的全局冷却，会让攻击者按冷却周期持续猜测。
+
+## 72. 设备 ID 在局域网用 UDP 广播发现，"不存在"与"离线"按本机是否见过区分（2026-12-12）
+**选择**：被控端在 UDP 47980 上应答带本机设备 ID 的 JSON 发现请求（只对匹配的设备 ID 单播应答，被控开关关闭时也应答并标明）；控制端向受限广播与各网卡定向广播发送请求，1.5 秒内收集应答，同时在已登录时对 tailnet 在线对端调用公开的 `GetDeviceIdentity`。找不到时，本机设备记录里有该设备 ID 上次的地址则提示离线，否则提示设备 ID 不存在。解析做成 `DeviceResolver` 接口，跨账号解析另行实现。
+**理由**：本轮没有中心登记服务（跨账号与项目方 tailnet 推迟，见负责人 2026-12-12 调研结论），局域网内只能靠广播找到对方；mDNS 需要额外依赖且决定 61 已为 Moonlight 关闭 mDNS 以避免系统弹窗，自定义 UDP 端口与局域网接口同号，防火墙规则已按程序放行全部协议。没有登记服务就无法证明一个设备 ID 不存在，按"见过"区分是能给出的最准确提示。
+**影响**：从未连过且当前不在同一网段的设备 ID 会提示不存在，文案同时提示检查网络；发现报文不认证，伪造应答只能把控制端引向错误地址，凭据校验、`host_device_code` 核对与证书固定仍然生效。
+**放弃的方案**：把设备 ID 写进 tsnet 主机名（改变设备列表显示名，未登录时无效）；mDNS/DNS-SD（引入依赖并触发系统本地网络权限弹窗）。
+
+## 73. 挑战-响应绑定局域网证书指纹，旧验证码只认 10 分钟且不计输错（2026-12-12）
+**选择**：校验值的 transcript 包含控制端校验通过的被控端 TLS 证书指纹（tailnet 路径为空串）；被控端保留最近 3 个刷新掉的验证码摘要各 10 分钟，命中时提示"验证码已过期"且不计输错；质询无效也不计输错；没有固定密码时只能选仅使用临时验证码，清除固定密码时自动改回；控制端拒绝低于 19 MiB、2 次迭代或高于 64 MiB、4 次迭代的 argon2id 参数。
+**理由**：绑定证书指纹后，首次连接时的局域网中间人即使转发质询也无法把校验值用到真被控端（指纹不同），把中间人的收益限制在离线猜测；旧码只有看到过它的人才知道，计入输错会让刚被刷新的正常用户被锁；参数限制防止伪装的被控端调低成本以便离线猜测固定密码，或调高耗尽控制端内存。
+**影响**：被控端更换局域网证书后旧的校验值自然失效；固定密码哈希输出与密码等价，`connect-code.json` 泄露时需重设固定密码（文件仍为 0600）。
+**放弃的方案**：PAKE（SPAKE2/OPAQUE）需要引入新的密码学依赖，验证码只有在线猜测场景，收益有限；被控端存明文验证码历史，与摘要方案等价但暴露面更大。
+
+## 74. 设备 ID 文件损坏时改名保留并重新生成（2026-12-12）
+**选择**：`device-id.json` 内容无法解析或不是 9 位数字时，改名为 `device-id.json.corrupt` 并重新生成；写入失败时服务启动失败。设备 ID 放在服务数据目录，随数据目录的保留与删除规则走。
+**理由**：设备 ID 不是凭据，重新生成只影响伙伴需要重新索取 ID，而拒绝启动会让本机无法被控；写入失败时如果只用内存值，每次启动都会变化，比启动失败更难排查。
+**影响**：Windows 卸载默认清除数据，重新安装后设备 ID 改变；macOS 删除应用即清除。
+**放弃的方案**：从硬件信息派生设备 ID（跨重装不变，但会暴露硬件标识且无法由用户通过清除数据重置）。
+
+## 75. 配对结果以 Moonlight 日志的失败标记优先，其次才看新保存的被控端证书（2026-12-12）
+**选择**：`Pair` 在轮询与进程退出时先读取本次 Moonlight 进程的日志，出现 `Failed pairing at stage #N`、`Incorrect PIN`、`MITM detected`、`Server likely already pairing`、`"pair" request failed with error` 任一标记即结束 Moonlight 并判定配对失败；没有标记时仍按决定 60 与 #74 以配置中新保存的有效证书判定成功。
+**理由**：moonlight-qt 6.2.0 源码核实只在第 5 阶段 HTTPS `pairchallenge` 成功后才写入被控端证书（`app/backend/nvpairingmanager.cpp:370`、`app/backend/computermanager.cpp:615-619`），所以当前版本"证书有效但第 5 阶段失败"不会出现；实际问题是任一阶段失败后 Moonlight 停在错误对话框，DeskLink 等满 70 秒才报超时。日志标记由 Moonlight 在返回失败前同步写入，比要求被控端确认更直接：被控端 Sunshine 在第 4 阶段就已记录客户端（desk-link-sunshine `src/nvhttp.cpp:912`），第 5 阶段失败时它仍会报告已配对，不能作为成功依据。标记优先于证书，也挡住以后版本改变保存时机后的误报。
+**影响**：配对失败从约 70 秒缩短到 1 秒内提示"自动配对失败"；PairDevice 随之被取消，连接器回滚 DeskLink 的配对记录。日志标记只有固定英文文本，不含 PIN。
+**放弃的方案**：经被控端已配对客户端列表或 `PairDevice` 返回值确认，二者在第 4 阶段后即为成功，无法区分第 5 阶段失败。
+
+## 76. 本轮不修改 Moonlight 源码，由 DeskLink 预检、监视日志并接管错误显示（2026-12-12）
+**选择**：不修改 Moonlight 的 C++/QML 源码。DeskLink 在独立配置中写入 `confwarnings=false`；每次启动 `stream` 前用 Moonlight 的客户端身份经回环地址读取被控端 Sunshine 的 `serverinfo` 与 `applist`，检查在线、已配对、目标应用存在、没有其他应用在运行，不通过时用 DeskLink 的中文提示且不启动 Moonlight；串流中每 500 毫秒读取 Moonlight 日志，出现 `Connection terminated`（非 0）、连接阶段 `failed: N`、`launch`/`resume` 请求失败或超时时结束 Moonlight，并以对应中文原因结束会话。被控端有其他应用在运行时只提示，不代为结束；`connwarnings` 保持开启。
+**理由**：修改源码需要维护 macOS 与 Windows 两套 Moonlight 构建与新仓库，按 GPL 提供对应源码，每次升级上游都要重打补丁；预检使用的正是 Moonlight 启动前自己检查的条件与数据（`app/cli/startstream.cpp`），日志标记由 Moonlight 在弹出对话框前写入，DeskLink 侧即可覆盖大部分错误对话框。其他应用可能是对方本机用户或另一个 Moonlight 客户端正在使用，代为结束会中断别人的串流；DeskLink 同账号连接已由被控端的 PEER_BUSY 拦截，出现其他应用属于少见情况，提示后由对方处理更稳妥。连接质量提示显示在串流窗口内，不是需要点击的对话框，对用户判断网络有帮助。
+**影响**：Moonlight 主窗口与进度文案、配对窗口中的明文 PIN、无日志标记的对话框（如被控端 launch 返回错误、解码器初始化失败）仍会出现，清单见 `docs/modules/desktop/moonlight.md`。每次串流前多 3 个回环请求，通常在百毫秒内完成。源码补丁作为后续选项保留，改动面约 5 到 8 个文件、150 到 250 行。
+**放弃的方案**：维护 Moonlight 分支隐藏主窗口与对话框；有其他应用在运行时经 HTTPS `/cancel` 自动结束。

@@ -1,6 +1,6 @@
 // 在隔离回环端口为确认请求核验压测提供真实接口与管理器
 // 创建日期：2026-12-09
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package localservice
 
@@ -18,7 +18,6 @@ import (
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
-	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
 )
 
@@ -37,7 +36,7 @@ func TestConnectRequestVerificationStressServer(t *testing.T) {
 	events := manager.WatchRequests(ctx)
 
 	go func() {
-		_ = manager.VerifyCredential(ctx, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, code, "192.0.2.4:9", nil)
+		_ = verifyTemporaryCode(ctx, manager, code, "192.0.2.4:9")
 	}()
 
 	var pending connectcode.ConfirmEvent

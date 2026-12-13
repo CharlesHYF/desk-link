@@ -1,6 +1,6 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 package deskservice
 
@@ -79,6 +79,9 @@ const (
 	reasonMoonlightLaunchFailed = "moonlight-launch-failed"
 	reasonCredentialRejected    = "credential-rejected"
 	reasonCertificateUnverified = "certificate-unverified"
+	reasonStreamFailed          = "stream-failed"
+	reasonDeviceNotFound        = "device-not-found"
+	reasonIncompatibleVersion   = "incompatible-version"
 	reasonCancelled             = "cancelled"
 	reasonUnknown               = "unknown"
 )
@@ -97,6 +100,7 @@ type LocalStatusResponse struct {
 	IsRemoteControlAllowed bool     `json:"isRemoteControlAllowed"`
 	HasActiveSession       bool     `json:"hasActiveSession"`
 	ActiveClientName       string   `json:"activeClientName"`
+	IsPrivacyModeEnabled   bool     `json:"isPrivacyModeEnabled"`
 }
 
 // PeerLinkResponse 是一台对端的链路类型与最近延迟。
@@ -328,6 +332,12 @@ func convertReason(reason connector.Reason) string {
 		return reasonCredentialRejected
 	case connector.ReasonCertificateUnverified:
 		return reasonCertificateUnverified
+	case connector.ReasonStreamFailed:
+		return reasonStreamFailed
+	case connector.ReasonDeviceNotFound:
+		return reasonDeviceNotFound
+	case connector.ReasonIncompatibleVersion:
+		return reasonIncompatibleVersion
 	default:
 		return reasonUnknown
 	}
@@ -351,6 +361,7 @@ func buildLocalStatusResponse(message *desklinkv1.GetLocalStatusResponse, goos s
 		IsRemoteControlAllowed: message.GetIsRemoteControlAllowed(),
 		HasActiveSession:       message.GetHasActiveSession(),
 		ActiveClientName:       message.GetActiveClientName(),
+		IsPrivacyModeEnabled:   message.GetIsPrivacyModeEnabled(),
 	}
 }
 

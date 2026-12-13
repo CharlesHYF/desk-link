@@ -81,7 +81,7 @@
 | LogDir | `/Library/Logs/DeskLink` |
 | InstallRecordFile | `<DataDir>/install.json` |
 | PauseMarkerFile | `<DataDir>/watch-pause.json` |
-| UserDataPaths(home) | `<home>/Library/Application Support/DeskLink`、`<home>/Library/Caches/com.desklink.app`、`<home>/Library/Logs/DeskLink`、`<home>/Library/Preferences/com.desklink.app.plist`，不加 root 前缀 |
+| UserDataPaths(home) | `<home>/Library/Application Support/DeskLink`、`<home>/Library/Caches/com.desklink.app`、`<home>/Library/Logs/DeskLink`、`<home>/Library/Preferences/com.desklink.app.plist`、`<home>/Library/WebKit/com.desklink.app`（WKWebView 网站数据，含界面 localStorage），不加 root 前缀 |
 | SystemPath(path) | 把带 root 的路径还原为系统根下的路径，plist 内容使用 |
 
 部署后的文件布局（路径相对 root，括号内为 Layout 方法名）：
@@ -113,6 +113,7 @@
  +-- Caches/com.desklink.app
  +-- Logs/DeskLink                              桌面应用日志 desklink.log
  +-- Preferences/com.desklink.app.plist
+ +-- WebKit/com.desklink.app                    WKWebView 网站数据（localStorage 等）
 ```
 
 图注：DeskLink.app 本身不在 Layout 内，路径由 `install.json` 的 `appBundlePath` 记录。

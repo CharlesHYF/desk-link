@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-11
+修改日期：2026-12-12
 -->
 <template>
 	<div
@@ -250,7 +250,7 @@ const windowKind = computed(() => route.meta.layout ?? "main");
 
 const activeNav = computed(() => String(route.name ?? ""));
 
-const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用连接码"));
+const accountText = computed(() => (prototypeState.isSignedIn ? deskData.account.email : "未登录，仅可用设备 ID 连接"));
 
 onMounted(() => {
 	if (windowKind.value === "banner" || windowKind.value === "installer") {

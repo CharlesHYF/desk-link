@@ -1,6 +1,6 @@
 // Moonlight 定位、配置目录与配对命令的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 package moonlight
 
@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -46,6 +47,9 @@ const helperSettingsPathEnv = "DESKLINK_TEST_MOONLIGHT_SETTINGS_PATH"
 
 // helperSettingsContentEnv 是假 Moonlight 写入配置的内容。
 const helperSettingsContentEnv = "DESKLINK_TEST_MOONLIGHT_SETTINGS_CONTENT"
+
+// helperLogEnv 是假 Moonlight 写入工作目录 Moonlight-<秒>.log 并输出到标准错误的日志内容，在等待之前写入。
+const helperLogEnv = "DESKLINK_TEST_MOONLIGHT_LOG"
 
 // testWait 是等待异步结果的上限，只在测试失败时才会耗尽。
 const testWait = 5 * time.Second
@@ -84,6 +88,13 @@ func runHelper() {
 
 	if output := os.Getenv(helperOutputEnv); output != "" {
 		_, _ = os.Stdout.WriteString(output)
+	}
+
+	// macOS 版 Moonlight 把日志写在工作目录，Windows 版在标准错误被重定向时只写标准错误，两处都写以覆盖两个平台。
+	if logContent := os.Getenv(helperLogEnv); logContent != "" {
+		logName := "Moonlight-" + strconv.FormatInt(time.Now().Unix(), 10) + ".log"
+		_ = os.WriteFile(filepath.Join(workingDir, logName), []byte(logContent), 0o600)
+		_, _ = os.Stderr.WriteString(logContent)
 	}
 
 	if delay, err := strconv.Atoi(os.Getenv(helperDelayEnv)); err == nil {
@@ -529,6 +540,54 @@ func TestPairWritesMoonlightOutputToLogFileWhenOutputLogged(t *testing.T) {
 	require.ErrorIs(t, err, ErrPairFailed)
 	assert.Contains(t, err.Error(), "Incorrect PIN", "日志文件之外仍保留输出用于错误信息")
 	assert.Contains(t, readOutputLogs(t, launcher.options.ConfigDir), "Incorrect PIN")
+}
+
+func TestPairMasksPinInOutputLog(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	launcher.isOutputLogged = true
+	t.Setenv(helperExitEnv, "1")
+	t.Setenv(helperOutputEnv, "pairing with pin 4821 rejected")
+
+	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
+
+	require.ErrorIs(t, err, ErrPairFailed)
+	assert.NotContains(t, err.Error(), "4821")
+
+	logs := readOutputLogs(t, launcher.options.ConfigDir)
+
+	assert.Contains(t, logs, "pairing with pin **** rejected")
+	assert.NotContains(t, logs, "4821", "Moonlight 输出日志不得出现配对 PIN 明文")
+}
+
+func TestPinMaskingWriterMasksPinSplitAcrossWrites(t *testing.T) {
+	var target strings.Builder
+	writer := newPinMaskingWriter(&target, "4821")
+
+	for _, chunk := range []string{"pin 48", "21 end 4", "821"} {
+		written, err := writer.Write([]byte(chunk))
+
+		require.NoError(t, err)
+		assert.Equal(t, len(chunk), written)
+	}
+
+	writer.Flush()
+
+	assert.Equal(t, "pin **** end ****", target.String())
+}
+
+func TestPinMaskingWriterWritesTailThatCannotStartPin(t *testing.T) {
+	var target strings.Builder
+	writer := newPinMaskingWriter(&target, "4821")
+
+	_, err := writer.Write([]byte("Failed pairing at stage #5\n"))
+	require.NoError(t, err)
+
+	assert.Equal(t, "Failed pairing at stage #5\n", target.String(), "末尾不是 PIN 开头时整段立即写出，日志监视才能及时读到失败标记")
+
+	_, err = writer.Write([]byte("pin 48"))
+	require.NoError(t, err)
+
+	assert.Equal(t, "Failed pairing at stage #5\npin ", target.String(), "末尾可能是 PIN 开头时才暂存")
 }
 
 func TestPairKeepsLatestOutputLogsOnly(t *testing.T) {

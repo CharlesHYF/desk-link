@@ -1,7 +1,7 @@
 <!--
 设备列表首页：本机卡片、同账号设备、搜索筛选、未登录引导与连接进度
 创建日期：2026-12-04
-修改日期：2026-12-10
+修改日期：2026-12-12
 -->
 <template>
 	<div
@@ -27,7 +27,7 @@
 				type="info"
 				title="未登录 Tailscale"
 			>
-				登录后可以看到同账号下的所有设备并一键连接；未登录时只能用"IP + 连接码"连接。
+				登录后可以看到同账号下的所有设备并一键连接；未登录时只能用"设备 ID + 验证码"连接。
 
 				<div
 					class="devices__signin-actions"
@@ -46,7 +46,7 @@
 						data-action="go-connect-code"
 						@click="router.push('/connect-code')"
 					>
-						用连接码连接
+						用设备 ID 连接
 					</ChButton>
 				</div>
 			</ChAlert>
@@ -75,6 +75,39 @@
 					<div
 						class="devices__tools"
 					>
+						<span
+							v-if="isRefreshing"
+							class="devices__refresh-status desk-faint"
+							data-testid="refresh-status"
+						>
+							刷新中
+						</span>
+
+						<ChTooltip
+							content="刷新"
+						>
+							<ChButton
+								icon
+								size="sm"
+								variant="ghost"
+								aria-label="刷新设备列表"
+								data-action="refresh-devices"
+								:disabled="isRefreshing"
+								:aria-busy="isRefreshing"
+								@click="refreshDeviceList"
+							>
+								<span
+									class="devices__refresh-icon"
+									:class="{
+										'desk-spin': isRefreshing,
+									}"
+									data-testid="refresh-icon"
+									v-html="ICONS.rotate"
+								>
+								</span>
+							</ChButton>
+						</ChTooltip>
+
 						<ChInput
 							v-model="keyword"
 							class="devices__search"
@@ -157,8 +190,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import { toast } from "@/components";
 import { DEVICE_FILTER_OPTIONS } from "@/constants";
-import { deskData, deskStatus, prototypeState, startDevicePolling, stopDevicePolling } from "@/store";
+import { deskData, deskStatus, prototypeState, refreshDevices, startDevicePolling, stopDevicePolling } from "@/store";
 import { filterDeskDevices } from "@/utils/deskDevice";
 import { ICONS } from "@/utils/icons";
 import ConnectOverlay from "@/views/Devices/components/ConnectOverlay/index.vue";
@@ -171,6 +205,11 @@ const EMPTY_LIST_TEXT = "同一账号下还没有其他设备。在另一台电�
 
 const SERVICE_FALLBACK_TEXT = "桌面服务没有响应，DeskLink 会自动重试";
 
+const REFRESH_FAILED_TEXT = "刷新失败，请稍后重试";
+
+// 手动刷新时图标的最短旋转时长，读取过快时避免动画一闪而过
+const MIN_REFRESH_SPIN_MS = 500;
+
 const router = useRouter();
 
 const keyword = ref("");
@@ -180,6 +219,8 @@ const filter = ref<string | number | boolean>("all");
 const filterItems = [...DEVICE_FILTER_OPTIONS];
 
 const connectingDevice = ref<DeskDevice | null>(null);
+
+const isRefreshing = ref(false);
 
 const serviceText = computed(() => deskStatus.serviceMessage === "" ? SERVICE_FALLBACK_TEXT : deskStatus.serviceMessage);
 
@@ -209,6 +250,41 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	stopDevicePolling();
 });
+
+/**
+ * 等待指定毫秒数
+ * @param durationMs 等待时长
+ */
+function waitMs(durationMs: number): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(resolve, durationMs);
+	});
+}
+
+/**
+ * 手动刷新设备列表与在线状态，刷新中跳过重复点击，失败时保留原列表并提示
+ */
+async function refreshDeviceList(): Promise<void> {
+	if (isRefreshing.value) {
+		return;
+	}
+
+	isRefreshing.value = true;
+
+	try {
+		await Promise.all([
+			refreshDevices(),
+
+			waitMs(MIN_REFRESH_SPIN_MS),
+		]);
+	} finally {
+		isRefreshing.value = false;
+	}
+
+	if (deskStatus.devicesError !== "") {
+		toast.error(REFRESH_FAILED_TEXT);
+	}
+}
 
 /**
  * 打开连接进度遮罩
@@ -269,8 +345,28 @@ function enterStream(device: DeskDevice): void {
 	gap: 10px;
 }
 
+.devices__refresh-status {
+	display: none;
+	font-size: 13px;
+}
+
+.devices__refresh-icon {
+	display: flex;
+}
+
+.devices__refresh-icon :deep(svg) {
+	width: 16px;
+	height: 16px;
+}
+
 .devices__search {
 	width: 220px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.devices__refresh-status {
+		display: inline;
+	}
 }
 
 .devices__grid {

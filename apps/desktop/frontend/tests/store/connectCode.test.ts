@@ -1,7 +1,7 @@
 /**
- * 连接码状态操作与本机确认事件的单元测试
+ * 设备 ID 与验证码状态操作、验证方式与本机确认事件的单元测试
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,7 @@ import {
 	resumeConnectCode,
 	saveConfirmRequired,
 	saveFixedPassword,
+	saveVerificationMode,
 	startWatchConnectRequests,
 } from "@/store";
 
@@ -32,6 +33,7 @@ const sourceCalls = vi.hoisted(() => ({
 	subscribeConnectRequests: vi.fn(),
 	verifyConnectRequest: vi.fn(),
 	unsubscribe: vi.fn(),
+	setVerificationMode: vi.fn(),
 }));
 
 let stopWatchRequests: (() => void) | undefined;
@@ -40,7 +42,9 @@ vi.mock("@/services", () => {
 	const source: ConnectCodeDataSource = {
 		async getConnectCodeInfo() {
 			return {
-				temporaryCode: "123456",
+				deviceCode: "541995352",
+				verificationMode: "any",
+				temporaryCode: "PC4WKYFT",
 				hasFixedPassword: true,
 				isConfirmRequired: false,
 				isSuspended: true,
@@ -49,8 +53,9 @@ vi.mock("@/services", () => {
 			};
 		},
 		async refreshConnectCode() {
-			return "654321";
+			return "HX7KM2QR";
 		},
+		setVerificationMode: sourceCalls.setVerificationMode,
 		async setFixedPassword() {},
 		async clearFixedPassword() {},
 		async setConfirmRequired() {},
@@ -111,11 +116,13 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-describe("连接码状态", () => {
-	it("读取状态后同步临时码、固定密码、确认开关、暂停与局域网 IP", async () => {
+describe("设备 ID 与验证码状态", () => {
+	it("读取状态后同步设备 ID、验证方式、临时验证码、固定密码、确认开关、暂停与局域网 IP", async () => {
 		await loadConnectCodeInfo();
 
-		expect(prototypeState.connectCode).toBe("123456");
+		expect(prototypeState.deviceCode).toBe("541995352");
+		expect(prototypeState.verificationMode).toBe("any");
+		expect(prototypeState.connectCode).toBe("PC4WKYFT");
 		expect(prototypeState.hasFixedPassword).toBe(true);
 		expect(prototypeState.isConfirmRequired).toBe(false);
 		expect(prototypeState.isConnectCodeSuspended).toBe(true);
@@ -124,17 +131,34 @@ describe("连接码状态", () => {
 
 	it("刷新、设置、清除与确认开关都会更新界面状态", async () => {
 		await refreshConnectCode();
-		expect(prototypeState.connectCode).toBe("654321");
+		expect(prototypeState.connectCode).toBe("HX7KM2QR");
 
 		prototypeState.hasFixedPassword = false;
 		await saveFixedPassword("Passw0rdLong");
 		expect(prototypeState.hasFixedPassword).toBe(true);
 
+		prototypeState.verificationMode = "any";
 		await clearFixedPassword();
 		expect(prototypeState.hasFixedPassword).toBe(false);
+		expect(prototypeState.verificationMode).toBe("temporary-code");
 
 		await saveConfirmRequired(true);
 		expect(prototypeState.isConfirmRequired).toBe(true);
+	});
+
+	it("保存验证方式成功后更新界面，失败时保留原方式并抛出原因", async () => {
+		sourceCalls.setVerificationMode.mockReset().mockResolvedValue(undefined);
+		prototypeState.verificationMode = "temporary-code";
+
+		await saveVerificationMode("fixed-password");
+
+		expect(sourceCalls.setVerificationMode).toHaveBeenCalledWith("fixed-password");
+		expect(prototypeState.verificationMode).toBe("fixed-password");
+
+		sourceCalls.setVerificationMode.mockRejectedValue(new Error("请先设置固定密码"));
+
+		await expect(saveVerificationMode("any")).rejects.toThrow("请先设置固定密码");
+		expect(prototypeState.verificationMode).toBe("fixed-password");
 	});
 
 	it("恢复连接后重新读取状态", async () => {
@@ -189,7 +213,7 @@ describe("本机确认请求", () => {
 		sourceCalls.handler?.(buildSnapshot(1, null));
 		await flushPromises();
 
-		expect(prototypeState.connectCode).toBe("123456");
+		expect(prototypeState.connectCode).toBe("PC4WKYFT");
 		expect(prototypeState.isConnectCodeSuspended).toBe(true);
 		expect(connectRequestState.pending).toEqual(request);
 	});

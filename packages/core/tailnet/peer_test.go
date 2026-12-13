@@ -1,6 +1,6 @@
-// FindPeer 方法的单元测试
+// FindPeer 与 ListPeers 方法的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-12
 
 package tailnet
 
@@ -112,4 +112,20 @@ func TestFindPeerWrapsStatusError(t *testing.T) {
 	_, err := node.FindPeer(context.Background(), "nOffice1CNTRL")
 
 	assert.ErrorIs(t, err, backend.statusErr)
+}
+
+func TestListPeersReturnsAllPeers(t *testing.T) {
+	node := newStartedNode(t, newPeerBackend())
+
+	peers, err := node.ListPeers(context.Background())
+
+	require.NoError(t, err)
+
+	names := make(map[string]bool)
+
+	for _, peer := range peers {
+		names[peer.DeviceID] = peer.IsOnline
+	}
+
+	assert.Equal(t, map[string]bool{"nOffice1CNTRL": true, "nLaptop1CNTRL": true, "nPhone1CNTRL": false}, names)
 }

@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService、ConnectionService 与 LocalTransferService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -77,7 +77,10 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 	provider.Refresh(ctx)
 
-	codes, err := connectcode.NewManager(connectcode.Options{SettingsPath: options.ConnectCodeSettingsPath})
+	codes, err := connectcode.NewManager(connectcode.Options{
+		SettingsPath:   options.ConnectCodeSettingsPath,
+		DeviceCodePath: options.DeviceCodePath,
+	})
 
 	if err != nil {
 		cancel()
@@ -93,8 +96,9 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		links: &lazyLinkSource{},
 	}
 
-	sessions.SetEndHandler(buildSessionEndHandler(recording.store, stream))
+	sessions.SetEndHandler(buildSessionEndHandler(logger, recording.store, stream, codes))
 	sessions.SetReplaceHandler(buildSessionReplaceHandler(recording.store, stream))
+	sessions.SetOpenHandler(buildSessionOpenHandler(stream))
 
 	transfer := newTransferDependencies(logger, options)
 
@@ -109,6 +113,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}()
 
 	stream.BindRemoteControl(provider)
+	stream.BindPrivacyMode(provider)
 	waitGroup.Add(1)
 
 	go func() {
@@ -124,6 +129,10 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 		stream.WatchRemoteControl(ctx)
 	}()
+
+	if options.LANDiscoveryAddress != "" {
+		startLANDiscovery(ctx, logger, &waitGroup, options.LANDiscoveryAddress, &lanDiscoverySource{codes: codes, stream: stream})
+	}
 
 	if options.RemoteAPIAddress != "" {
 		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, switcher, sessions, stream, codes, recording, transfer, options); err != nil {
@@ -255,7 +264,7 @@ func newRecordStore(options Options, logger *slog.Logger) *records.Store {
 }
 
 // newDiagnosticsCollector 创建诊断信息导出器，日志目录取 GetLogDir 与服务写日志的目录一致，目录解析失败或 Sunshine 配置目录没有配置时压缩包不含对应日志。
-func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links localservice.PeerLinkSource, store *records.Store, stream *hostStream, options Options) *diagnostics.Collector {
+func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links localservice.PeerLinkSource, store *records.Store, paths diagnostics.PathSource, stream *hostStream, options Options) *diagnostics.Collector {
 	logDir, err := GetLogDir()
 	if err != nil {
 		logger.Warn("解析服务日志目录失败，诊断包不含服务日志", "error", err)
@@ -267,6 +276,7 @@ func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links locals
 		Node:              node,
 		Ports:             &streamPortsSource{stream: stream},
 		Records:           store,
+		Paths:             paths,
 		SunshineVersion:   newSunshineVersionReader(stream),
 	}
 
@@ -354,13 +364,26 @@ func (instance *managerInstance) IsReusedLastBase() bool {
 	return instance.manager.IsReusedLastBase()
 }
 
-// buildSessionEndHandler 创建会话结束处理函数：先补全连接记录，配置了 Sunshine 时再关闭串流。
-func buildSessionEndHandler(store *records.Store, stream *hostStream) func(session.Session) {
+// buildSessionEndHandler 创建会话结束处理函数：补全连接记录，配置了 Sunshine 时关闭串流，最后刷新临时验证码。
+func buildSessionEndHandler(logger *slog.Logger, store *records.Store, stream *hostStream, codes *connectcode.Manager) func(session.Session) {
 	return func(endedSession session.Session) {
 		store.HandleSessionEnd(endedSession)
 
 		if stream.isEnabled() {
 			stream.HandleSessionEnd(endedSession)
+		}
+
+		if _, err := codes.RefreshCode(); err != nil {
+			logger.Warn("会话结束后刷新临时验证码失败", "error", err)
+		}
+	}
+}
+
+// buildSessionOpenHandler 创建会话建立处理函数，配置了 Sunshine 时按防窥设置设置 Sunshine 的会话防窥开关。
+func buildSessionOpenHandler(stream *hostStream) func(session.Session) {
+	return func(openedSession session.Session) {
+		if stream.isEnabled() {
+			stream.HandleSessionOpen(openedSession)
 		}
 	}
 }
@@ -502,6 +525,7 @@ func (controller *streamOutputController) SetOutputName(ctx context.Context, dis
 	setErr := controller.setSunshineOutput(ctx, setter, displayID)
 
 	controller.stream.syncPortSet(context.WithoutCancel(ctx), instance)
+	controller.stream.restoreActiveSessionPrivacy()
 
 	return setErr
 }
@@ -651,13 +675,19 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 		return err
 	}
 
-	loopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: node})
+	loopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{
+		Tailnet: node,
+		Options: ports.ForwardOptions{Logger: logger.With("forwarder", forwarderNameLoopbackTailnet)},
+	})
 
 	if err != nil {
 		return fmt.Errorf("创建回环转发管理器失败: %w", err)
 	}
 
-	directLoopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: ports.LocalTransport{}})
+	directLoopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{
+		Tailnet: ports.LocalTransport{},
+		Options: ports.ForwardOptions{Logger: logger.With("forwarder", forwarderNameLoopbackDirect)},
+	})
 
 	if err != nil {
 		return fmt.Errorf("创建直连回环转发管理器失败: %w", err)
@@ -711,8 +741,9 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 
 	mux := http.NewServeMux()
 	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
+	localService.WithPrivacyMode(provider)
 	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
-	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, stream, options))
+	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, connectionService, stream, options))
 	if runtime.GOOS == "darwin" || options.SunshineCapture != nil {
 		localService.WithSunshinePermissions(stream)
 	}

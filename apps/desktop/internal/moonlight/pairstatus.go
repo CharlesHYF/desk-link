@@ -1,6 +1,6 @@
-// 用 Moonlight 保存的客户端证书核验被控端 Sunshine 是否仍承认本机配对
+// 用 Moonlight 保存的客户端证书经 HTTPS 访问被控端 Sunshine，核验其是否仍承认本机配对
 // 创建日期：2026-12-10
-// 修改日期：2026-12-10
+// 修改日期：2026-12-13
 
 package moonlight
 
@@ -55,63 +55,10 @@ func (launcher *Launcher) verifyServerPairing(ctx context.Context, address strin
 		return err
 	}
 
-	host, port, err := net.SplitHostPort(address)
+	body, err := requestWithPairing(ctx, address, identity, "/serverinfo")
 
 	if err != nil {
-		return fmt.Errorf("解析 Moonlight 地址 %q 失败: %w", address, err)
-	}
-
-	httpPort, err := strconv.Atoi(port)
-
-	if err != nil || httpPort <= httpsPortOffset {
-		return fmt.Errorf("地址 %q 的端口无效", address)
-	}
-
-	requestCtx, cancel := context.WithTimeout(ctx, serverInfoTimeout)
-	defer cancel()
-
-	nonce := make([]byte, 16)
-
-	if _, err := rand.Read(nonce); err != nil {
-		return fmt.Errorf("生成 serverinfo 请求标识失败: %w", err)
-	}
-
-	url := "https://" + net.JoinHostPort(host, strconv.Itoa(httpPort-httpsPortOffset)) + "/serverinfo?uniqueid=" + identity.clientUniqueID + "&uuid=" + hex.EncodeToString(nonce)
-	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, url, nil)
-
-	if err != nil {
-		return fmt.Errorf("创建 serverinfo 请求失败: %w", err)
-	}
-
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: buildPinnedTLSConfig(identity)}}
-	defer client.CloseIdleConnections()
-
-	response, err := client.Do(request)
-
-	if err != nil {
-		if isTLSRejection(err) {
-			return fmt.Errorf("%w: %w", errPairingRejected, err)
-		}
-
-		return fmt.Errorf("经 HTTPS 读取被控端 serverinfo 失败: %w", err)
-	}
-
-	defer func() {
-		_ = response.Body.Close()
-	}()
-
-	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
-		return fmt.Errorf("%w: HTTP %d", errPairingRejected, response.StatusCode)
-	}
-
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("经 HTTPS 读取被控端 serverinfo 失败: HTTP %d", response.StatusCode)
-	}
-
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxServerInfoBytes))
-
-	if err != nil {
-		return fmt.Errorf("经 HTTPS 读取被控端 serverinfo 失败: %w", err)
+		return err
 	}
 
 	var status pairStatusResponse
@@ -125,6 +72,71 @@ func (launcher *Launcher) verifyServerPairing(ctx context.Context, address strin
 	}
 
 	return nil
+}
+
+// requestWithPairing 用 Moonlight 客户端证书经 HTTPS 请求被控端 path 并返回响应正文。
+// 被控端拒绝客户端证书、证书不一致或返回 401/403 时返回 errPairingRejected。
+func requestWithPairing(ctx context.Context, address string, identity pairingIdentity, path string) ([]byte, error) {
+	host, port, err := net.SplitHostPort(address)
+
+	if err != nil {
+		return nil, fmt.Errorf("解析 Moonlight 地址 %q 失败: %w", address, err)
+	}
+
+	httpPort, err := strconv.Atoi(port)
+
+	if err != nil || httpPort <= httpsPortOffset {
+		return nil, fmt.Errorf("地址 %q 的端口无效", address)
+	}
+
+	requestCtx, cancel := context.WithTimeout(ctx, serverInfoTimeout)
+	defer cancel()
+
+	nonce := make([]byte, 16)
+
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, fmt.Errorf("生成 %s 请求标识失败: %w", path, err)
+	}
+
+	url := "https://" + net.JoinHostPort(host, strconv.Itoa(httpPort-httpsPortOffset)) + path + "?uniqueid=" + identity.clientUniqueID + "&uuid=" + hex.EncodeToString(nonce)
+	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, url, nil)
+
+	if err != nil {
+		return nil, fmt.Errorf("创建 %s 请求失败: %w", path, err)
+	}
+
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: buildPinnedTLSConfig(identity)}}
+	defer client.CloseIdleConnections()
+
+	response, err := client.Do(request)
+
+	if err != nil {
+		if isTLSRejection(err) {
+			return nil, fmt.Errorf("%w: %w", errPairingRejected, err)
+		}
+
+		return nil, fmt.Errorf("经 HTTPS 读取被控端 %s 失败: %w", path, err)
+	}
+
+	defer func() {
+		_ = response.Body.Close()
+	}()
+
+	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+		return nil, fmt.Errorf("%w: HTTP %d", errPairingRejected, response.StatusCode)
+	}
+
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("经 HTTPS 读取被控端 %s 失败: HTTP %d", path, response.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxServerInfoBytes))
+
+	if err != nil {
+		return nil, fmt.Errorf("经 HTTPS 读取被控端 %s 失败: %w", path, err)
+	}
+
+	return body, nil
 }
 
 // buildPinnedTLSConfig 使用 Moonlight 的客户端证书，并像 Moonlight 一样只接受保存过的被控端证书。

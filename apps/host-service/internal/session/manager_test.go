@@ -1,6 +1,6 @@
 // 会话管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package session
 
@@ -409,6 +409,49 @@ func TestReplaceHandlerNotCalledWhenOpenIsRejected(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrSessionActive)
 	assert.Zero(t, callCount)
+}
+
+func TestOpenHandlerRunsAfterEndHandlerForExpiredSession(t *testing.T) {
+	manager, clock := newClockedManager()
+	events := []string{}
+
+	manager.SetEndHandler(func(endedSession Session) {
+		events = append(events, "end:"+endedSession.ClientID)
+	})
+	manager.SetOpenHandler(func(openedSession Session) {
+		events = append(events, "open:"+openedSession.ClientID)
+
+		active, hasActive := manager.GetActive()
+		assert.True(t, hasActive, "建立处理函数在锁外执行")
+		assert.Equal(t, openedSession.ID, active.ID)
+	})
+
+	_, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+
+	clock.Advance(time.Minute)
+	_, err = manager.Open("client-2", "other-mac", "100.64.0.2")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"open:client-1", "end:client-1", "open:client-2"}, events)
+}
+
+func TestOpenHandlerRunsForReplacementButNotForRejectedOpen(t *testing.T) {
+	manager, _ := newClockedManager()
+	openedIDs := []string{}
+
+	manager.SetOpenHandler(func(openedSession Session) {
+		openedIDs = append(openedIDs, openedSession.ID)
+	})
+
+	first, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	second, err := manager.Open("client-1", "work-mac", "100.64.0.1")
+	require.NoError(t, err)
+	_, err = manager.Open("client-2", "other-mac", "100.64.0.2")
+	require.ErrorIs(t, err, ErrSessionActive)
+
+	assert.Equal(t, []string{first.ID, second.ID}, openedIDs)
 }
 
 func TestEndHandlerRunsOutsideLock(t *testing.T) {

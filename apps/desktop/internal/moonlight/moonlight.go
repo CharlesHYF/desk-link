@@ -1,6 +1,6 @@
 // 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
 // 创建日期：2026-12-05
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 // Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
 package moonlight
@@ -85,6 +85,8 @@ type Launcher struct {
 	options     Options
 	launchGrace time.Duration
 	stopGrace   time.Duration
+	// logPollInterval 是串流期间读取 Moonlight 日志的间隔。
+	logPollInterval time.Duration
 	// isOutputLogged 为 true 时把 Moonlight 的标准输出与标准错误写入配置目录的日志文件。
 	isOutputLogged bool
 }
@@ -208,9 +210,10 @@ func isExistingFile(path string) bool {
 // NewLauncher 创建启动器，不检查路径是否存在。
 func NewLauncher(options Options) *Launcher {
 	return &Launcher{
-		options:     options,
-		launchGrace: defaultLaunchGrace,
-		stopGrace:   defaultStopGrace,
+		options:         options,
+		launchGrace:     defaultLaunchGrace,
+		stopGrace:       defaultStopGrace,
+		logPollInterval: defaultLogPollInterval,
 		// Windows 上 Moonlight 发现标准错误被重定向时不写自己的日志文件，由 DeskLink 记录输出。
 		isOutputLogged: runtime.GOOS == "windows",
 	}
@@ -254,7 +257,7 @@ func removeOldOutputLogs(configDir string) {
 	}
 }
 
-// EnsureConfigDir 创建配置目录并写入空的 portable.dat，使 Moonlight 使用 DeskLink 独立配置，并关闭 mDNS 发现。
+// EnsureConfigDir 创建配置目录并写入空的 portable.dat，使 Moonlight 使用 DeskLink 独立配置，并写入固定设置。
 func (launcher *Launcher) EnsureConfigDir() error {
 	if err := os.MkdirAll(launcher.options.ConfigDir, 0o700); err != nil {
 		return fmt.Errorf("创建 Moonlight 配置目录失败: %w", err)
@@ -271,11 +274,11 @@ func (launcher *Launcher) EnsureConfigDir() error {
 		return fmt.Errorf("关闭 %s 失败: %w", portableFileName, err)
 	}
 
-	return launcher.disableMdns()
+	return launcher.applyFixedSettings()
 }
 
 // Pair 执行 <bin> pair <address> --pin <pin>，在 Moonlight 保存被控端证书后立即结束配对窗口，不等待用户关闭成功提示。
-// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否新保存了被控端证书为准；PIN 不写入日志与错误信息。
+// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否新保存了被控端证书为准，日志出现配对失败标记时优先判定失败；PIN 不写入日志与错误信息。
 func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) error {
 	if err := launcher.EnsureConfigDir(); err != nil {
 		return err
@@ -293,15 +296,24 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 
 	var output lockedBuffer
 	var writer io.Writer = &output
+	outputLogPath := ""
+	var maskedLog *pinMaskingWriter
 
 	if logFile := launcher.openOutputLog(); logFile != nil {
-		defer func() { _ = logFile.Close() }()
+		maskedLog = newPinMaskingWriter(logFile, pin)
 
-		writer = io.MultiWriter(&output, logFile)
+		defer func() {
+			maskedLog.Flush()
+			_ = logFile.Close()
+		}()
+
+		writer = io.MultiWriter(&output, maskedLog)
+		outputLogPath = logFile.Name()
 	}
 
 	command.Stdout = writer
 	command.Stderr = writer
+	tail := newLogTail(launcher.options.ConfigDir, outputLogPath, time.Now())
 
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("启动 Moonlight 配对失败: %w: %w", ErrStreamLaunchFailed, err)
@@ -325,8 +337,26 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 
 			return fmt.Errorf("配对被取消: %w", ctx.Err())
 		case <-process.done:
+			// 进程已退出，先写出暂存字节，日志监视才能读到完整的最后一行。
+			if maskedLog != nil {
+				maskedLog.Flush()
+			}
+
+			if detail, isFailed := tail.queryPairFailure(); isFailed {
+				return fmt.Errorf("%w: %s", ErrPairFailed, detail)
+			}
+
 			return launcher.checkPairExit(ctx, address, serverUUID, snapshot, process.exitError, strings.ReplaceAll(output.String(), pin, "****"))
 		case <-ticker.C:
+		}
+
+		// Moonlight 配对失败后停在需要点击的错误对话框上不退出，按日志标记立即结束，不等到配对期限。
+		if detail, isFailed := tail.queryPairFailure(); isFailed {
+			if err := process.Stop(); err != nil {
+				slog.Warn("结束 Moonlight 配对进程失败", "error", err)
+			}
+
+			return fmt.Errorf("%w: %s", ErrPairFailed, detail)
 		}
 
 		if serverUUID == "" {
@@ -392,6 +422,69 @@ func (launcher *Launcher) checkPairExit(ctx context.Context, address string, ser
 	}
 
 	return fmt.Errorf("%w: Moonlight 已退出但没有保存被控端证书: %s", ErrPairFailed, detail)
+}
+
+// pinMaskingWriter 把写入内容里的配对 PIN 替换为星号后再写入目标，跨两次写入的 PIN 也能替换。
+type pinMaskingWriter struct {
+	mutex   sync.Mutex
+	target  io.Writer
+	pin     []byte
+	mask    []byte
+	pending []byte
+}
+
+// newPinMaskingWriter 创建替换 pin 的写入器，pin 为空时原样写入。
+func newPinMaskingWriter(target io.Writer, pin string) *pinMaskingWriter {
+	return &pinMaskingWriter{
+		target: target,
+		pin:    []byte(pin),
+		mask:   bytes.Repeat([]byte("*"), len(pin)),
+	}
+}
+
+// Write 替换已完整出现的 PIN 后写出，只有末尾恰好是 PIN 开头几位时才暂存到下一次写入。
+func (writer *pinMaskingWriter) Write(content []byte) (int, error) {
+	writer.mutex.Lock()
+	defer writer.mutex.Unlock()
+
+	if len(writer.pin) == 0 {
+		return writer.target.Write(content)
+	}
+
+	combined := append(writer.pending, content...)
+	combined = bytes.ReplaceAll(combined, writer.pin, writer.mask)
+	keep := getPinPrefixSuffixLength(combined, writer.pin)
+	writer.pending = append([]byte(nil), combined[len(combined)-keep:]...)
+
+	if _, err := writer.target.Write(combined[:len(combined)-keep]); err != nil {
+		return 0, err
+	}
+
+	return len(content), nil
+}
+
+// getPinPrefixSuffixLength 计算 content 末尾与 PIN 开头相同的最长字节数，不含完整 PIN。
+func getPinPrefixSuffixLength(content []byte, pin []byte) int {
+	for length := min(len(pin)-1, len(content)); length > 0; length-- {
+		if bytes.HasSuffix(content, pin[:length]) {
+			return length
+		}
+	}
+
+	return 0
+}
+
+// Flush 写出暂存的末尾字节，进程结束后调用。
+func (writer *pinMaskingWriter) Flush() {
+	writer.mutex.Lock()
+	defer writer.mutex.Unlock()
+
+	if len(writer.pending) == 0 {
+		return
+	}
+
+	_, _ = writer.target.Write(writer.pending)
+	writer.pending = nil
 }
 
 // lockedBuffer 是可并发写入的 limitedBuffer，进程运行期间也会读取。

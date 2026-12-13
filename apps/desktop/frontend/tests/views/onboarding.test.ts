@@ -1,7 +1,7 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-13
  */
 import { flushPromises, mount } from "@vue/test-utils";
 
@@ -95,7 +95,7 @@ function createTestRouter() {
 				component: STUB_COMPONENT,
 				meta: {
 					layout: "main",
-					title: "连接码连接",
+					title: "设备 ID 连接",
 				},
 			},
 
@@ -345,9 +345,15 @@ describe("部署步骤", () => {
 
 		expect(setupState.isDeploying).toBe(true);
 		expect(wrapper.find('[data-action="deploy"]').classes().join(" ")).toContain("loading");
+		expect(wrapper.find('[data-action="deploy-prev"]').attributes("disabled")).toBeDefined();
+		expect(wrapper.get('[data-testid="deploy-progress"]').text()).toContain("正在部署后台服务");
+		expect(wrapper.find('[data-testid="deploy-progress"] .ch-spinner').exists()).toBe(true);
 
 		finishDeploy();
 		await flushPromises();
+
+		expect(setupState.isDeploying).toBe(false);
+		expect(wrapper.find('[data-testid="deploy-progress"]').exists()).toBe(false);
 		wrapper.unmount();
 	});
 
@@ -361,6 +367,8 @@ describe("部署步骤", () => {
 		await clickAction(wrapper, "deploy");
 
 		expect(wrapper.find('[data-testid="deploy-error"]').text()).toContain("已取消管理员授权，点继续重试");
+		expect(wrapper.find('[data-testid="deploy-progress"]').exists()).toBe(false);
+		expect(wrapper.find('[data-action="deploy-prev"]').attributes("disabled")).toBeUndefined();
 		expect(wrapper.text()).toContain("部署后台服务");
 
 		wrapper.unmount();
@@ -693,6 +701,66 @@ describe("Shell 启动检查", () => {
 		wrapper.unmount();
 	});
 
+	it("覆盖安装后更新后台服务期间显示加载文案，稍后与关闭不可用，完成后加载状态结束", async () => {
+		setDeployState("outdated", "后台服务需要更新");
+
+		let finishDeploy: () => void = () => undefined;
+		vi.spyOn(deskSetupSource, "deploy").mockImplementation(() => {
+			return new Promise((resolve) => {
+				finishDeploy = () => {
+					setDeployState("ready");
+					resolve(setupState.deployStatus);
+				};
+			});
+		});
+
+		const { wrapper } = await mountShell("/devices");
+
+		document.body.querySelector('[data-action="service-update"]')?.dispatchEvent(new Event("click"));
+		await flushPromises();
+
+		const laterButton = document.body.querySelector('[data-action="service-update-later"]');
+
+		expect(setupState.isDeploying).toBe(true);
+		expect(document.body.querySelector('[data-testid="service-update-progress"]')?.textContent).toContain("正在更新后台服务");
+		expect(document.body.querySelector('[data-testid="service-update-progress"] .ch-spinner')).not.toBeNull();
+		expect(laterButton?.hasAttribute("disabled")).toBe(true);
+
+		window.dispatchEvent(new KeyboardEvent("keydown", {
+			key: "Escape",
+		}));
+		await flushPromises();
+
+		expect(setupState.isServiceUpdateOpen).toBe(true);
+
+		finishDeploy();
+		await flushPromises();
+
+		expect(setupState.isDeploying).toBe(false);
+		expect(setupState.isServiceUpdateOpen).toBe(false);
+		expect(document.body.querySelector('[data-testid="service-update-progress"]')).toBeNull();
+
+		wrapper.unmount();
+	});
+
+	it("更新后台服务失败时结束加载状态并显示原因", async () => {
+		setDeployState("outdated", "后台服务需要更新");
+		vi.spyOn(deskSetupSource, "deploy").mockRejectedValue(new Error("已取消管理员授权"));
+
+		const { wrapper } = await mountShell("/devices");
+
+		document.body.querySelector('[data-action="service-update"]')?.dispatchEvent(new Event("click"));
+		await flushPromises();
+
+		expect(setupState.isDeploying).toBe(false);
+		expect(setupState.isServiceUpdateOpen).toBe(true);
+		expect(document.body.querySelector('[data-testid="service-update-progress"]')).toBeNull();
+		expect(document.body.querySelector('[data-testid="service-update-error"]')?.textContent).toContain("已取消管理员授权");
+		expect(document.body.querySelector('[data-action="service-update-later"]')?.hasAttribute("disabled")).toBe(false);
+
+		wrapper.unmount();
+	});
+
 	it("stopped 时同样显示后台服务需要更新弹窗", async () => {
 		setDeployState("stopped", "后台服务已部署但没有运行");
 
@@ -937,10 +1005,10 @@ describe("引导页登录步骤", () => {
 		wrapper.unmount();
 	});
 
-	it("不登录用连接码连接时跳转 /connect-code 并写入完成标记", async () => {
+	it("不登录用设备 ID 连接时跳转 /connect-code 并写入完成标记", async () => {
 		const wrapper = await mountAtLoginStep();
 
-		expect(wrapper.find('[data-action="skip-login"]').text()).toBe("不登录，用连接码连接");
+		expect(wrapper.find('[data-action="skip-login"]').text()).toBe("不登录，用设备 ID 连接");
 
 		await clickAction(wrapper, "skip-login");
 

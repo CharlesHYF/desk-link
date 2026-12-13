@@ -1,6 +1,6 @@
 // DeskLink Windows 安装器与卸载器入口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package main
 
@@ -42,6 +42,13 @@ const (
 
 	exitCodeFailure = 1
 	exitCodeUsage   = 2
+)
+
+// 安装器 WebView2 用户数据目录的命名与退出后删除的重试，WebView2 子进程在窗口关闭后约数秒内退出。
+const (
+	webViewDataDirPrefix       = "webview2-"
+	webViewRemoveAttempts      = 10
+	webViewRemoveRetryInterval = 500 * time.Millisecond
 )
 
 // launchMode 是安装器的运行模式。
@@ -313,6 +320,37 @@ func runSilentUpgrade(logger *slog.Logger, system winsys.System, systemErr error
 	return 0
 }
 
+// buildWebViewDataDir 返回本次安装器进程的 WebView2 用户数据目录，放在临时目录且按进程号区分，不使用 Wails 默认的 %APPDATA%\<exe 名>。
+func buildWebViewDataDir(tempDir string, pid int) string {
+	return filepath.Join(tempDir, logDirName, fmt.Sprintf("%s%d", webViewDataDirPrefix, pid))
+}
+
+// removeWebViewDataDir 删除本次安装器的 WebView2 用户数据目录，被占用时等待后重试，次数用完返回最后一次错误。
+func removeWebViewDataDir(path string, removeAll func(string) error, attempts int, wait func()) error {
+	var lastErr error
+
+	for attempt := 1; attempt <= attempts; attempt++ {
+		lastErr = removeAll(path)
+		if lastErr == nil {
+			return nil
+		}
+
+		if attempt < attempts {
+			wait()
+		}
+	}
+
+	return lastErr
+}
+
+// cleanWebViewDataDir 在窗口关闭后删除本次的 WebView2 用户数据目录，失败只记录日志。
+func cleanWebViewDataDir(logger *slog.Logger, path string) {
+	err := removeWebViewDataDir(path, os.RemoveAll, webViewRemoveAttempts, func() { time.Sleep(webViewRemoveRetryInterval) })
+	if err != nil {
+		logger.Warn("删除安装器界面缓存失败", "dir", path, "error", err)
+	}
+}
+
 // runWindow 创建 Wails 应用与安装窗口并运行到窗口关闭，返回退出码。
 func runWindow(logger *slog.Logger, mode launchMode, system winsys.System, systemErr error, selfExePath string, logPath string) int {
 	assets, err := desktop.FrontendAssets()
@@ -348,6 +386,8 @@ func runWindow(logger *slog.Logger, mode launchMode, system winsys.System, syste
 	}
 
 	service := app.NewInstallerService(serviceOptions)
+	webViewDataDir := buildWebViewDataDir(os.TempDir(), os.Getpid())
+	defer cleanWebViewDataDir(logger, webViewDataDir)
 
 	wailsApp := application.New(application.Options{
 		Name:        "DeskLink 安装程序",
@@ -361,6 +401,9 @@ func runWindow(logger *slog.Logger, mode launchMode, system winsys.System, syste
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+		Windows: application.WindowsOptions{
+			WebviewUserDataPath: webViewDataDir,
 		},
 	})
 	bridge.application = wailsApp

@@ -1,7 +1,7 @@
 /**
  * 界面展示的设备、账号、本机数据、连接状态、剪贴板同步与文件传输，以及登录、设备刷新、连接和传输动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 import { reactive } from "vue";
 
@@ -9,6 +9,7 @@ import { CLIPBOARD_SKIPPED_TEXT, DEVICE_POLL_INTERVAL_MS, LOCAL_STATUS_POLL_INTE
 import { connectCodeDataSource, connectionRecordDataSource, connectRequestDataSource, deskDataSource, installerDataSource } from "@/services";
 import { prototypeState } from "@/store/modules/prototype";
 import { buildCodePeerDevice, buildDeskDevice, sortDeskDevices } from "@/utils/deskDevice";
+import { formatDeviceCode, normalizeDeviceCode } from "@/utils/deviceCode";
 import { calculatePercent } from "@/utils/transfer";
 
 import type {
@@ -16,7 +17,7 @@ import type {
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
-	ConnectByCodeReqVO,
+	ConnectByDeviceCodeReqVO,
 	ConnectCodeInfo,
 	ConnectFinishedRespVO,
 	ConnectionRecordFilterReqVO,
@@ -50,6 +51,7 @@ import type {
 	UninstallReqVO,
 	ValidateInstallDirReqVO,
 	ValidateInstallDirRespVO,
+	VerificationMode,
 } from "@/types";
 
 interface ConnectRequestReply {
@@ -108,6 +110,7 @@ export interface DeskStatus {
 	hasActiveSession: boolean;
 	activeClientName: string;
 	isLanConnectAllowed: boolean;
+	isPrivacyModeEnabled: boolean;
 	devicesError: string;
 	// isDevicesLoaded 表示设备列表已完成首次读取，之前列表为空不代表账号下没有设备
 	isDevicesLoaded: boolean;
@@ -148,6 +151,7 @@ export const deskStatus = reactive<DeskStatus>({
 	hasActiveSession: false,
 	activeClientName: "",
 	isLanConnectAllowed: true,
+	isPrivacyModeEnabled: false,
 	devicesError: "",
 	isDevicesLoaded: false,
 	connect: {
@@ -256,6 +260,7 @@ function applyLocalStatus(status: LocalStatusRespVO): void {
 	deskStatus.isRemoteControlAllowed = status.isRemoteControlAllowed;
 	deskStatus.hasActiveSession = status.hasActiveSession;
 	deskStatus.activeClientName = status.activeClientName;
+	deskStatus.isPrivacyModeEnabled = status.isPrivacyModeEnabled ?? false;
 	deskData.account.email = status.accountLoginName;
 	deskData.account.tailnetName = status.tailnetName;
 
@@ -912,6 +917,24 @@ export async function setRemoteControlAllowed(isAllowed: boolean): Promise<void>
 }
 
 /**
+ * 设置被控时本机屏幕是否显示遮罩，失败时回滚开关并抛出错误
+ * @param isEnabled 是否开启防窥模式
+ */
+export async function savePrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+	const previousValue = deskStatus.isPrivacyModeEnabled;
+
+	deskStatus.isPrivacyModeEnabled = isEnabled;
+
+	try {
+		await deskDataSource.setPrivacyModeEnabled(isEnabled);
+	} catch (error) {
+		deskStatus.isPrivacyModeEnabled = previousValue;
+
+		throw error;
+	}
+}
+
+/**
  * 设置剪贴板同步开关，失败时回滚开关并抛出错误
  * @param isEnabled 是否开启同步
  */
@@ -1016,14 +1039,16 @@ export async function connectDevice(deviceId: string): Promise<void> {
 }
 
 /**
- * 用连接码或固定密码按 IP 连接，进度与结果经事件写入 deskStatus.connect，发起失败时直接标记失败
- * @param request 对方 IP、认证方式与凭据
+ * 用设备 ID 与验证码或固定密码连接，进度与结果经事件写入 deskStatus.connect，发起失败时直接标记失败
+ * @param request 对方设备 ID、凭据与用户确认继续的新证书指纹
  */
-export async function connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+export async function connectByDeviceCode(request: ConnectByDeviceCodeReqVO): Promise<void> {
+	const deviceCode = normalizeDeviceCode(request.deviceCode);
+
 	lastConnectDeviceId = "";
-	codePeerState.device = buildCodePeerDevice(request.address);
-	deskStatus.connect.deviceId = request.address;
-	deskStatus.connect.deviceName = request.address;
+	codePeerState.device = buildCodePeerDevice(deviceCode);
+	deskStatus.connect.deviceId = deviceCode;
+	deskStatus.connect.deviceName = formatDeviceCode(deviceCode);
 	deskStatus.connect.stage = "network";
 	deskStatus.connect.status = "running";
 	deskStatus.connect.reason = "";
@@ -1031,7 +1056,10 @@ export async function connectByCode(request: ConnectByCodeReqVO): Promise<void> 
 	deskStatus.connect.peerCertificateFingerprint = "";
 
 	try {
-		await deskDataSource.connectByCode(request);
+		await deskDataSource.connectByDeviceCode({
+			...request,
+			deviceCode,
+		});
 	} catch (error) {
 		// 先写入原因与文案再切换状态，监听状态的页面才能读到完整失败信息
 		deskStatus.connect.reason = UNKNOWN_REASON;
@@ -1166,10 +1194,12 @@ export function quitInstaller(): Promise<void> {
 }
 
 /**
- * 把连接码状态同步到界面状态与本机信息
- * @param info 数据源返回的连接码状态
+ * 把设备 ID、验证方式与验证码状态同步到界面状态与本机信息
+ * @param info 数据源返回的验证码状态
  */
 function applyConnectCodeInfo(info: ConnectCodeInfo): void {
+	prototypeState.deviceCode = info.deviceCode;
+	prototypeState.verificationMode = info.verificationMode;
 	prototypeState.connectCode = info.temporaryCode;
 	prototypeState.hasFixedPassword = info.hasFixedPassword;
 	prototypeState.isConfirmRequired = info.isConfirmRequired;
@@ -1187,10 +1217,19 @@ export async function loadConnectCodeInfo(): Promise<void> {
 }
 
 /**
- * 手动刷新临时连接码
+ * 手动刷新临时验证码
  */
 export async function refreshConnectCode(): Promise<void> {
 	prototypeState.connectCode = await connectCodeDataSource.refreshConnectCode();
+}
+
+/**
+ * 保存验证方式，没有固定密码时只能使用临时验证码，失败时抛出带原因的错误
+ * @param mode 新的验证方式
+ */
+export async function saveVerificationMode(mode: VerificationMode): Promise<void> {
+	await connectCodeDataSource.setVerificationMode(mode);
+	prototypeState.verificationMode = mode;
 }
 
 /**
@@ -1208,6 +1247,7 @@ export async function saveFixedPassword(password: string): Promise<void> {
 export async function clearFixedPassword(): Promise<void> {
 	await connectCodeDataSource.clearFixedPassword();
 	prototypeState.hasFixedPassword = false;
+	prototypeState.verificationMode = "temporary-code";
 }
 
 /**
@@ -1220,7 +1260,7 @@ export async function saveConfirmRequired(isRequired: boolean): Promise<void> {
 }
 
 /**
- * 手动恢复被暂停的连接码连接，并读取最新的临时码
+ * 手动恢复被暂停的验证码连接，并读取最新的临时验证码
  */
 export async function resumeConnectCode(): Promise<void> {
 	await connectCodeDataSource.resumeConnectCode();
