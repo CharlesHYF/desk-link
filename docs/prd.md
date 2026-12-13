@@ -336,7 +336,8 @@ sequenceDiagram
 
 - 默认档位在设置里改，存的是档位名，不是具体数值；每台设备可以单独记一个档位（设备卡片"更多 → 画质"）。自定义参数按设备记，被控端能力变化后某项不再可选时，降到最接近的可选值并提示"{项} 已调整为 {值}：{原因}"。
 - **中继自动降档**：链路为中继时，无论设置为何都按"流畅"档发起，且码率不超过 10 Mbps（M? 实测后修正，依据中继实测带宽）；会话中由直连变成中继时，界面提示"已切换到中继，画质降为流畅"，并以流畅档重新协商（需要重启串流，约数秒黑屏，见待实测）。由中继变回直连时不自动升档，界面提供"恢复为 {原档位}"按钮，避免来回抖动。
-- 参数全部通过 Moonlight 命令行传入（`--resolution`、`--fps`、`--bitrate`、`--video-codec`、`--hdr`），DeskLink 不修改 Moonlight 内部设置文件。
+- 画质参数全部通过 Moonlight 命令行传入（`--resolution`、`--fps`、`--bitrate`、`--video-codec`、`--hdr`）。DeskLink 只在自己独立的 Moonlight 配置中写入固定项（关闭局域网发现、简体中文界面），不读写用户自己安装的 Moonlight 配置，见 `docs/decisions.md` 第 64 条。
+- 串流窗口固定以窗口模式启动（`--display-mode windowed`），窗口大小沿用 Moonlight 规则；固定传入 `--capture-system-keys always`，鼠标已捕获且窗口有焦点时，Win 键（macOS 上为 Command 键）发给被控端。呼出鼠标的快捷键沿用 Moonlight 默认的 Ctrl+Alt+Shift+Z（macOS 为 Ctrl+Option+Shift+Z）。
 
 #### 延迟目标
 "延迟几乎为 0"落成下面的可测目标（项目目标值，不是文献值）：
