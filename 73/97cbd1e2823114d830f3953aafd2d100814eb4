@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/privacy-screen",
+ "verified_sha": "7397cbd1e2823114d830f3953aafd2d100814eb4",
+ "base_sha": "98b823ca3101bc8c3bff69c63426d29346d0f826",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a7c33bb19b187e07a",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/privacy-screen:7397cbd1e282",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "19f29da6092c3514720600a8126bc7c7b88b9e6f9bae6ed8fa58b003768997c3",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.290s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.676s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/daemon/... ./packages/core/sunshine/... -count=1 -run 'Privacy'",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "84adfab9407fe3fe4eaf1a1d3a5f26eb8673bfd4b35ed8784db3d1a4516ec0e8",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t0.654s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t1.087s"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "66b1e5f59e4f0a67abe35e3d13125fe140334e3bc90b872bdd6f77c72af47bcc",
+   "output_tail": "    maxFps: \u001b[33m60\u001b[39m,\n    supportsTenBit: \u001b[33mfalse\u001b[39m\n  },\n  regionName: \u001b[32m''\u001b[39m,\n  isLinkKnown: \u001b[33mtrue\u001b[39m\n} ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 44d7595cd8547883438d7ab731038a1bcb2ca579",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "desk-link:apps/host-service/internal/daemon/privacy_mode.go",
+   "line": 0,
+   "description": "服务崩溃而 Sunshine 存活时，Sunshine 中会话防窥开关保持开启，再次抓屏会重新显示遮罩，直到服务重启调用 resetSunshinePrivacy；不会永久锁在黑屏。",
+   "evidence": "hoststream.go:288 只在 startInstance 里 resetSunshinePrivacy。"
+  },
+  {
+   "severity": "minor",
+   "file": "desk-link:apps/host-service/internal/daemon/privacy_mode.go",
+   "line": 0,
+   "description": "非切换显示器原因重启 Sunshine 时进行中会话防窥静默失效，属于安全侧失败。",
+   "evidence": "restoreActiveSessionPrivacy 只被 apiservers.go:516 调用。"
+  },
+  {
+   "severity": "minor",
+   "file": "sunshine:src/platform/windows/desklink_privacy_overlay.cpp",
+   "line": 0,
+   "description": "遮罩只在抓屏开始时按显示器列表创建一次；SetWindowDisplayAffinity 失败时只记日志。",
+   "evidence": "create_overlay_windows；已写进 docs/modules/windows-privacy.md。"
+  },
+  {
+   "severity": "minor",
+   "file": "sunshine:src/platform/windows/desklink_privacy_overlay.cpp",
+   "line": 0,
+   "description": "CreateEventW 失败时遮罩线程以 INFINITE 等待，极端边缘情况，主线程等待有 3 秒超时。",
+   "evidence": "run() 中 handle_count=0。"
+  },
+  {
+   "severity": "minor",
+   "file": "desk-link:docs/decisions.md",
+   "line": 471,
+   "description": "第 64 至 66 条与另一分支编号重复，合并时需重新编号。",
+   "evidence": "docs/decisions.md:471、482、493。"
+  },
+  {
+   "severity": "minor",
+   "file": "sunshine:src/confighttp.cpp",
+   "line": 0,
+   "description": "/api/desklink/privacy-mode GET 与 POST 都认证，POST 校验 CSRF 与 content-type，严格解析 enabled。",
+   "evidence": "已运行 test_sunshine --gtest_filter='*DeskLink*:*Privacy*:*privacy*:*MainLoop*'，40 个测试通过。"
+  },
+  {
+   "severity": "minor",
+   "file": "sunshine:src/main.cpp",
+   "line": 160,
+   "description": "macOS 主线程事件循环只改无托盘路径，每 0.2 秒轮询退出条件。",
+   "evidence": "src/main.cpp:160-171；desklink_main_loop.mm:21-55。"
+  },
+  {
+   "severity": "minor",
+   "file": "desk-link:apps/host-service/internal/hostinfo/provider.go",
+   "line": 0,
+   "description": "开关默认 false，旧文件无字段按关闭处理，恢复路径均有测试，check.sh 通过。",
+   "evidence": "TestExpiredSessionClearsPrivacy、TestSwitchOutputRestoresPrivacyForActiveSession、TestSunshineStartClearsLeftoverPrivacy、TestPrivacyFailureDoesNotBlockSession。"
+  }
+ ],
+ "summary": "desk-link 与 Sunshine 两仓都未发现阻塞缺陷：开关默认关闭并持久化，会话结束、过期、切换显示器、Sunshine 启动各路径都有恢复，新接口有认证与 CSRF，遮罩失败时串流照常。Windows 遮罩无法在本机运行，只做了静态审阅。",
+ "created_at": "2026-12-13T09:06:33Z"
+}
