@@ -577,3 +577,9 @@
 **理由**：原型 A(项目方 tailnet 加随安装包分发的可复用 auth key)接近 Tailscale 服务条款 2.3 禁止的 "resell, rent or lease use of the Services"，Personal 计划限定非商业用途，可复用 key 泄漏等于公开；原型 B(设备共享)要求接收方有 Tailscale 账号并逐对接受邀请，做不到只输入设备 ID 与验证码，且共享节点默认隔离不能主动发起连接。两种方案都要改写 `packages/core/tailnet/identity.go` 中拒绝带标签设备与他人共享设备的核验。条款原文与核对方式见 `docs/notes.md`。
 **影响**：不同账号的两台设备只能通过连接码在同一局域网内连接；跨网跨账号需求暂不满足。
 **放弃的方案**：内置可复用 auth key 的原型 A；依赖 Tailscale 共享邀请的原型 B；零服务器发放一次性 key(需要后端完成授权码交换，且官方说明该流程只在单个 tailnet 内有效)。
+
+## 80. macOS Sunshine 本轮保持 ad-hoc 签名，界面引导删除失效的授权条目（2026-12-13）
+**选择**：内置 Sunshine.app 继续用 ad-hoc 签名；权限列表在用户点"已在系统设置授权，重新检查"后仍未授权时，以及更新后重新授权弹框中，提示在系统设置里选中"Sunshine"点"-"删除后再点"去授权"重新添加。打包时同一 Sunshine 提交只构建一次并复用同一份 Sunshine.app，只更新 DeskLink 时不改变 Sunshine 的签名。
+**理由**：ad-hoc 签名的指定要求是 `cdhash H"..."`，每次重建都会变化(2026-12-11 版为 `b8eedd37...`，2026-12-13 版为 `7113285...`)；TCC 按授权时记录的指定要求核对进程，旧条目在系统设置里仍显示打开但对新构建无效，Sunshine 启动时再次请求录屏，形成每次重新检查都弹出系统录屏提示的循环。稳定的指定要求需要受信任的签名证书：本机没有任何有效签名身份(`security find-identity -p codesigning -v` 为 0)，自签证书在未设为受信任时 codesign 报 `no identity found`，设为受信任需要修改设备主人的证书信任设置。
+**影响**：Sunshine 每换一次构建，设备主人需要删除旧条目并重新授权一次；DeskLink 自身更新不受影响。改用 Developer ID Application 证书签名后指定要求按团队与证书固定，升级不再需要重新授权，这需要设备主人的付费开发者账号，列为待确认。
+**放弃的方案**：ad-hoc 签名附带只含 identifier 的显式指定要求，任何自签同一 identifier 的程序都能继承录屏与键鼠权限；自动执行 `tccutil reset` 清除授权，属于替用户改动系统权限。

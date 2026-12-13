@@ -508,6 +508,36 @@ describe("系统权限步骤", () => {
 		wrapper.unmount();
 	});
 
+	it("重新检查后仍未授权时提示删除系统设置里失效的 Sunshine 条目后重新添加", async () => {
+		vi.spyOn(deskSetupSource, "updatePermissionCheck").mockResolvedValue(undefined);
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("missing", "missing"));
+		const wrapper = await mountAtPermissionStep();
+
+		expect(wrapper.find('[data-testid="stale-grant-hint"]').exists()).toBe(false);
+
+		await clickAction(wrapper, "restart-for-permissions");
+
+		const hint = wrapper.find('[data-testid="stale-grant-hint"]');
+
+		expect(hint.exists()).toBe(true);
+		expect(hint.text()).toContain("Sunshine");
+		expect(hint.text()).toContain("删除");
+
+		wrapper.unmount();
+	});
+
+	it("重新检查后已全部授权时不显示失效条目提示", async () => {
+		vi.spyOn(deskSetupSource, "updatePermissionCheck").mockResolvedValue(undefined);
+		const wrapper = await mountAtPermissionStep();
+
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "granted"));
+		await clickAction(wrapper, "restart-for-permissions");
+
+		expect(wrapper.find('[data-testid="stale-grant-hint"]').exists()).toBe(false);
+
+		wrapper.unmount();
+	});
+
 	it("页面从后台切回前台时重新检测权限，仍在后台时不检测", async () => {
 		const wrapper = await mountAtPermissionStep();
 		const permissionSpy = vi.mocked(deskSetupSource.getPermissionStatus);
@@ -792,6 +822,7 @@ describe("Shell 启动检查", () => {
 		expect(setupState.isReauthOpen).toBe(true);
 		expect(document.body.textContent).toContain("更新后需要重新授权");
 		expect(document.body.textContent).toContain("新的签名身份");
+		expect(document.body.textContent).toContain("点\"-\"删除");
 		expect(document.body.textContent).toContain("键鼠控制");
 		expect(document.body.querySelector('[data-action="grant-input"]')).not.toBeNull();
 
