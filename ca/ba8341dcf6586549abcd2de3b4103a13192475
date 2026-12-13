@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/permission-stale-grant",
+ "verified_sha": "caba8341dcf6586549abcd2de3b4103a13192475",
+ "base_sha": "2aec86c1056f1c5ed5e6b11756866497d5a649aa",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a286b2f5f9575e658",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/permission-stale-grant:caba8341dcf6",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "631206efdd93570bad213f3020c724dec018be7e83e7914fb340c9ac4c14ad32",
+  "output_tail": "[case] 核心脱敏规则对齐 packages/core/redact\n[case] redact_log_file\n[case] slice_log_window\n[case] read_go_buildinfo\n[case] 时间窗口参数\n[case] main 完整采集\n[OK] 证据采集脚本测试全部通过\n[OK] 测试执行完毕(实际执行 7 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "cd /private/tmp/claude-501/s/393044261570/scratchpad/vwt/permission-stale-grant/apps/desktop/frontend && npx vitest run tests/views/onboarding.test.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e1cdbeb7b33a99ece7f6d13297ba42c7935dc72680a2d1849797d350674496b9",
+   "output_tail": "\n ✓ tests/views/onboarding.test.ts (60 tests) 710ms\n\n Test Files  1 passed (1)\n      Tests  60 passed (60)\n   Start at  21:31:14\n   Duration  4.25s (transform 2.25s, setup 13ms, collect 2.93s, tests 710ms, environment 324ms, prepare 82ms)\n"
+  },
+  {
+   "cmd": "cd /private/tmp/claude-501/s/393044261570/scratchpad/vwt/permission-stale-grant && bash scripts/check.sh --changed 2aec86c1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskPermissionList/index.vue",
+   "line": 189,
+   "description": "updatePermissionCheck 在 pending 时提前返回不会区分，按钮 disabled 使其实际无法触发。",
+   "evidence": "src/store/modules/setup.ts:187-189；index.vue:29"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/desktop/frontend/src/components/DeskPermissionList/index.vue",
+   "line": 191,
+   "description": "标志只在下次复查时重置，授权后又失效时提示会直接出现。",
+   "evidence": "index.vue:144-145"
+  }
+ ],
+ "summary": "两版 Sunshine 的指定要求确为不同 cdhash，根因推理成立；提示只在复查后仍未授权时出现，文案、决定 80 编号与规范均无阻塞问题。",
+ "created_at": "2026-12-13T13:31:23Z"
+}
