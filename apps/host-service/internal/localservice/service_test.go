@@ -1,6 +1,6 @@
 // LocalService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package localservice
 
@@ -364,14 +364,13 @@ func newLocalEnvWithCodes(t *testing.T) (*localEnv, *connectcode.Manager) {
 	return env, codes
 }
 
-func TestEndActiveSessionRefreshesTemporaryCodeAndNotifiesStateChange(t *testing.T) {
+func TestEndActiveSessionLeavesCodeRefreshToSessionEndHandler(t *testing.T) {
 	env, codes := newLocalEnvWithCodes(t)
 	codeBefore := codes.GetInfo().TemporaryCode
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	events := codes.WatchRequests(ctx)
+	endCount := 0
+	env.sessions.SetEndHandler(func(_ session.Session) {
+		endCount++
+	})
 
 	_, err := env.sessions.Open("client-1", "home-pc", "100.64.0.1")
 	require.NoError(t, err)
@@ -379,14 +378,8 @@ func TestEndActiveSessionRefreshesTemporaryCodeAndNotifiesStateChange(t *testing
 	_, err = env.client.EndActiveSession(context.Background(), connect.NewRequest(&desklinkv1.EndActiveSessionRequest{}))
 	require.NoError(t, err)
 
-	assert.NotEqual(t, codeBefore, codes.GetInfo().TemporaryCode, "本机断开后临时码必须刷新")
-
-	select {
-	case event := <-events:
-		assert.True(t, event.IsStateChanged)
-	case <-time.After(time.Second):
-		t.Fatal("本机断开后没有收到 is_state_changed 通知")
-	}
+	assert.Equal(t, 1, endCount, "本机断开经会话结束处理函数统一刷新验证码")
+	assert.Equal(t, codeBefore, codes.GetInfo().TemporaryCode, "本地接口不再重复刷新")
 }
 
 func TestEndActiveSessionWithoutSessionKeepsTemporaryCode(t *testing.T) {

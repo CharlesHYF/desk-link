@@ -1,7 +1,7 @@
 /**
  * 对端链路转设备、链路文案、设备排序与过滤的单元测试
  * 创建日期：2026-12-06
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 import { describe, expect, it } from "vitest";
 
@@ -237,11 +237,11 @@ describe("filterDeskDevices", () => {
 });
 
 describe("buildCodePeerDevice", () => {
-	it("以 IP 作为设备 ID 与名称，链路未知时显示检测中", () => {
-		const device = buildCodePeerDevice("192.168.1.41");
+	it("以设备 ID 作为标识、分组后的设备 ID 作为名称，链路未知时显示检测中", () => {
+		const device = buildCodePeerDevice("541995352");
 
-		expect(device.id).toBe("192.168.1.41");
-		expect(device.name).toBe("192.168.1.41");
+		expect(device.id).toBe("541995352");
+		expect(device.name).toBe("541 995 352");
 		expect(device.isOnline).toBe(true);
 		expect(buildLinkText(device)).toBe("检测中");
 	});

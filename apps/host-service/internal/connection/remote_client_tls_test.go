@@ -1,6 +1,6 @@
 // 控制端直连非 tailnet 地址时传输加密与证书固定的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package connection
 
@@ -95,19 +95,33 @@ func (listener *capturedListener) Accept() (net.Conn, error) {
 	return &capturedConn{Conn: conn, capture: listener.capture}, nil
 }
 
-// recordingSessionHandler 记录收到的凭据与会话令牌。
+// recordingSessionHandler 只允许固定密码，记录收到的固定密码校验值与会话令牌。
 type recordingSessionHandler struct {
 	desklinkv1connect.UnimplementedSessionServiceHandler
 
-	mutex       sync.Mutex
-	credentials []string
-	tokens      []string
+	mutex          sync.Mutex
+	passwordProofs [][]byte
+	tokens         []string
 }
 
-// RequestSession 记录凭据并返回固定令牌。
+// CreateAuthChallenge 返回与假被控端相同的固定质询，验证方式为仅固定密码。
+func (handler *recordingSessionHandler) CreateAuthChallenge(_ context.Context, _ *connect.Request[desklinkv1.CreateAuthChallengeRequest]) (*connect.Response[desklinkv1.CreateAuthChallengeResponse], error) {
+	return connect.NewResponse(&desklinkv1.CreateAuthChallengeResponse{
+		ChallengeId:         testChallengeID,
+		Nonce:               testChallengeNonce,
+		ChallengeSalt:       testChallengeSalt,
+		HostDeviceCode:      testHostDeviceCode,
+		VerificationMode:    desklinkv1.VerificationMode_VERIFICATION_MODE_FIXED_PASSWORD,
+		PasswordKdf:         testPasswordKDF,
+		AuthProtocolVersion: 2,
+		ExpiresInSeconds:    60,
+	}), nil
+}
+
+// RequestSession 记录固定密码校验值并返回固定令牌。
 func (handler *recordingSessionHandler) RequestSession(_ context.Context, request *connect.Request[desklinkv1.RequestSessionRequest]) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
 	handler.mutex.Lock()
-	handler.credentials = append(handler.credentials, request.Msg.GetCredential())
+	handler.passwordProofs = append(handler.passwordProofs, request.Msg.GetPasswordProof())
 	handler.mutex.Unlock()
 
 	return connect.NewResponse(&desklinkv1.RequestSessionResponse{
@@ -205,8 +219,8 @@ func getServerFingerprint(server *httptest.Server) string {
 // requestWithPassword 用客户端发送一次携带固定密码的会话申请。
 func requestWithPassword(client desklinkv1connect.SessionServiceClient) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
 	return client.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
-		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
-		Credential: tlsTestPassword,
+		AuthMethod:    desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE,
+		PasswordProof: []byte(tlsTestPassword),
 	}))
 }
 
@@ -231,9 +245,9 @@ func TestDefaultSessionClientEncryptsDirectCredential(t *testing.T) {
 	handler.mutex.Lock()
 	defer handler.mutex.Unlock()
 
-	assert.Equal(t, []string{tlsTestPassword}, handler.credentials, "被控端应收到明文凭据")
+	assert.Equal(t, [][]byte{[]byte(tlsTestPassword)}, handler.passwordProofs, "被控端应收到校验值")
 	assert.Equal(t, []string{tlsTestSessionToken}, handler.tokens, "被控端应收到会话令牌")
-	assert.False(t, capture.contains(tlsTestPassword), "线路上不应出现固定密码明文")
+	assert.False(t, capture.contains(tlsTestPassword), "线路上不应出现校验值明文")
 	assert.False(t, capture.contains(tlsTestSessionToken), "线路上不应出现会话令牌明文")
 }
 
@@ -277,7 +291,7 @@ func TestDefaultSessionClientWithholdsCredentialUntilFingerprintVerified(t *test
 	handler.mutex.Lock()
 	defer handler.mutex.Unlock()
 
-	assert.Empty(t, handler.credentials)
+	assert.Empty(t, handler.passwordProofs)
 	assert.False(t, capture.contains(tlsTestPassword))
 }
 
@@ -308,7 +322,7 @@ func TestDefaultSessionClientRejectsCertificateDifferentFromVerifiedFingerprint(
 	attackerHandler.mutex.Lock()
 	defer attackerHandler.mutex.Unlock()
 
-	assert.Empty(t, attackerHandler.credentials, "证书不符时不应把凭据发给对端")
+	assert.Empty(t, attackerHandler.passwordProofs, "证书不符时不应把校验值发给对端")
 	assert.False(t, attackerCapture.contains(tlsTestPassword))
 }
 
@@ -328,7 +342,7 @@ func TestDefaultSessionClientKeepsFingerprintCheckAfterFactoryRecreated(t *testi
 	attackerHandler.mutex.Lock()
 	defer attackerHandler.mutex.Unlock()
 
-	assert.Empty(t, attackerHandler.credentials)
+	assert.Empty(t, attackerHandler.passwordProofs)
 }
 
 func TestDefaultSessionClientRefusesPlaintextServerOnDirectAddress(t *testing.T) {
@@ -348,7 +362,7 @@ func TestDefaultSessionClientRefusesPlaintextServerOnDirectAddress(t *testing.T)
 	handler.mutex.Lock()
 	defer handler.mutex.Unlock()
 
-	assert.Empty(t, handler.credentials)
+	assert.Empty(t, handler.passwordProofs)
 }
 
 func TestDefaultSessionClientUsesTailnetDialerWithoutTLS(t *testing.T) {

@@ -1,6 +1,6 @@
 // 局域网接口与局域网端口转发的单元测试，覆盖未登录时用连接码直连被控端的链路
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/authproof"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/localapi"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
@@ -35,6 +36,34 @@ func newLANTestHTTPClient() *http.Client {
 		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
 		ForceAttemptHTTP2: true,
 	}}
+}
+
+// newLANCodeSessionRequest 经局域网接口获取质询，用验证码与局域网证书指纹计算校验值后组装申请会话请求。
+func newLANCodeSessionRequest(t *testing.T, client desklinkv1connect.SessionServiceClient, clientName string, code string, channelBinding string) *connect.Request[desklinkv1.RequestSessionRequest] {
+	t.Helper()
+
+	created, err := client.CreateAuthChallenge(context.Background(), connect.NewRequest(&desklinkv1.CreateAuthChallengeRequest{
+		ClientId:            "client-1",
+		AuthProtocolVersion: authproof.ProtocolVersion,
+	}))
+	require.NoError(t, err)
+
+	normalized, _ := authproof.NormalizeCode(code)
+	transcript := authproof.Transcript{
+		ChallengeID:    created.Msg.GetChallengeId(),
+		Nonce:          created.Msg.GetNonce(),
+		HostDeviceCode: created.Msg.GetHostDeviceCode(),
+		ClientID:       "client-1",
+		ChannelBinding: channelBinding,
+	}
+
+	return connect.NewRequest(&desklinkv1.RequestSessionRequest{
+		ClientId:    "client-1",
+		ClientName:  clientName,
+		AuthMethod:  desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE,
+		ChallengeId: created.Msg.GetChallengeId(),
+		CodeProof:   authproof.ComputeCodeProof(authproof.DigestCode(normalized), created.Msg.GetChallengeSalt(), transcript),
+	})
 }
 
 // pickFreeLoopbackAddress 返回一个当前空闲的回环地址与端口。
@@ -70,21 +99,15 @@ func TestRunServesRequestSessionOnLANAddress(t *testing.T) {
 	require.NoError(t, err)
 
 	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+options.LANRemoteAPIAddress)
-	_, err = lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
-		ClientId:   "client-1",
-		ClientName: "Control PC",
-		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential: "000000",
-	}))
+	fingerprint := info.Msg.GetCertificateFingerprint()
+	_, err = lanClient.RequestSession(context.Background(), newLANCodeSessionRequest(t, lanClient, "Control PC", "BBBBBBBB", fingerprint))
 
-	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "错误的临时码应被拒绝")
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "错误的验证码应被拒绝")
 
-	response, err := lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
-		ClientId:   "client-1",
-		ClientName: "Control PC",
-		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential: info.Msg.GetTemporaryCode(),
-	}))
+	_, err = lanClient.RequestSession(context.Background(), newLANCodeSessionRequest(t, lanClient, "Control PC", info.Msg.GetTemporaryCode(), ""))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "局域网入口的校验值必须绑定证书指纹")
+
+	response, err := lanClient.RequestSession(context.Background(), newLANCodeSessionRequest(t, lanClient, "Control PC", info.Msg.GetTemporaryCode(), fingerprint))
 
 	require.NoError(t, err)
 	assert.NotEmpty(t, response.Msg.GetSessionToken())
@@ -366,15 +389,10 @@ func TestLANRequestSessionRecordsLANControlledRecordsWithoutSecrets(t *testing.T
 
 	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+options.LANRemoteAPIAddress)
 	request := func(credential string) *connect.Request[desklinkv1.RequestSessionRequest] {
-		return connect.NewRequest(&desklinkv1.RequestSessionRequest{
-			ClientId:   "client-1",
-			ClientName: "Control PC",
-			AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-			Credential: credential,
-		})
+		return newLANCodeSessionRequest(t, lanClient, "Control PC", credential, info.Msg.GetCertificateFingerprint())
 	}
 
-	_, err = lanClient.RequestSession(context.Background(), request("000000"))
+	_, err = lanClient.RequestSession(context.Background(), request("BBBBBBBB"))
 	require.Error(t, err)
 
 	_, err = lanClient.RequestSession(context.Background(), request(info.Msg.GetTemporaryCode()))
@@ -399,7 +417,7 @@ func TestLANRequestSessionRecordsLANControlledRecordsWithoutSecrets(t *testing.T
 	content, err := os.ReadFile(getConnectionRecordsPath(options))
 	require.NoError(t, err)
 	assert.NotContains(t, string(content), info.Msg.GetTemporaryCode(), "记录文件不得出现连接码")
-	assert.NotContains(t, string(content), "000000", "记录文件不得出现输错的连接码")
+	assert.NotContains(t, string(content), "BBBBBBBB", "记录文件不得出现输错的验证码")
 
 	reloaded, err := records.New(records.Options{Path: getConnectionRecordsPath(options)})
 	require.NoError(t, err)
@@ -418,12 +436,7 @@ func TestClearConnectionRecordsThroughLocalAPIPersistsEmptyList(t *testing.T) {
 	localClient, stop := runUntilLocalAPIReady(t, options)
 
 	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+options.LANRemoteAPIAddress)
-	_, err := lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
-		ClientId:   "client-1",
-		ClientName: "Control PC",
-		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential: "000000",
-	}))
+	_, err := lanClient.RequestSession(context.Background(), newLANCodeSessionRequest(t, lanClient, "Control PC", "BBBBBBBB", ""))
 	require.Error(t, err)
 
 	_, err = localClient.ClearConnectionRecords(context.Background(), connect.NewRequest(&desklinkv1.ClearConnectionRecordsRequest{}))

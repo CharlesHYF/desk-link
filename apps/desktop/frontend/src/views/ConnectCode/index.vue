@@ -1,7 +1,7 @@
 <!--
-连接码连接：输入对方 IP 与临时连接码或固定密码后发起连接
+设备 ID 连接：输入伙伴的设备 ID，再在弹窗中输入验证码或固定密码后发起连接
 创建日期：2026-12-04
-修改日期：2026-12-10
+修改日期：2026-12-12
 -->
 <template>
 	<div
@@ -13,13 +13,13 @@
 			<h2
 				class="code-page__title"
 			>
-				用连接码连接
+				用设备 ID 连接
 			</h2>
 
 			<p
 				class="desk-muted code-page__lead"
 			>
-				对方没有登录同一账号时使用。请对方打开 DeskLink，在首页把"IP + 临时连接码"告诉你。
+				对方没有登录同一账号时使用。请对方打开 DeskLink，在首页把"设备 ID + 验证码"告诉你。
 			</p>
 		</header>
 
@@ -30,49 +30,15 @@
 			<form
 				class="code-page__form"
 				novalidate
-				@submit.prevent="submit"
+				@submit.prevent="openCodeDialog"
 			>
 				<ChInput
-					v-model="ipInput"
-					label="对方 IP 地址"
-					placeholder="例如 192.168.1.41 或 100.88.41.17"
-					:error="ipError"
+					v-model="deviceInput"
+					label="伙伴的设备 ID"
+					placeholder="例如 541 995 352"
 					:disabled="phase === 'connecting'"
-					data-testid="ip-input"
+					data-testid="device-input"
 				/>
-
-				<ChTabs
-					v-model="credentialType"
-					:items="CREDENTIAL_ITEMS"
-					variant="pill"
-				/>
-
-				<Transition
-					name="desk-swap"
-					mode="out-in"
-				>
-					<ChInput
-						v-if="credentialType === 'code'"
-						key="code"
-						v-model="secretInput"
-						label="6 位临时连接码"
-						placeholder="000000"
-						:error="secretError"
-						:disabled="phase === 'connecting'"
-						data-testid="code-input"
-					/>
-
-					<ChInput
-						v-else
-						key="password"
-						v-model="secretInput"
-						label="固定密码"
-						type="password"
-						show-password
-						:error="secretError"
-						:disabled="phase === 'connecting'"
-					/>
-				</Transition>
 
 				<div
 					class="desk-expand"
@@ -100,7 +66,7 @@
 									<p
 										class="code-page__verify-text"
 									>
-										可能是对方重装了 DeskLink，也可能有人冒充对方电脑。连接码还没有发送，确认对方重装过再继续，否则请取消。
+										可能是对方重装了 DeskLink，也可能有人冒充对方电脑。验证码还没有发送，确认对方重装过再继续，否则请取消。
 									</p>
 
 									<div
@@ -129,7 +95,8 @@
 									v-else-if="phase === 'error'"
 									key="error"
 									type="danger"
-									:title="`无法连接到 ${ipInput || '对方'}`"
+									:title="`无法连接到 ${formattedDeviceCode || '对方'}`"
+									data-testid="connect-error"
 								>
 									{{ errorMessage || FALLBACK_ERROR_MESSAGE }}
 								</ChAlert>
@@ -147,22 +114,15 @@
 					</div>
 				</div>
 
-				<p
-					v-if="phase === 'connecting'"
-					class="desk-muted code-page__progress"
-					data-testid="connect-progress"
-				>
-					正在连接对方电脑，已等待 {{ waitedSeconds }} 秒，对方不在线时约 {{ CONNECT_TIMEOUT_HINT_SECONDS }} 秒后提示
-				</p>
-
 				<div
 					class="code-page__actions"
 				>
 					<ChButton
 						native-type="submit"
+						:disabled="!isDeviceCodeReady"
 						:loading="phase === 'connecting'"
 						:success="phase === 'success'"
-						data-action="submit-code"
+						data-action="open-code-dialog"
 					>
 						{{ phase === "connecting" ? "连接中" : "连接" }}
 					</ChButton>
@@ -188,6 +148,64 @@
 			</form>
 		</ChCard>
 
+		<ChModal
+			v-model="isCodeDialogOpen"
+			title="输入验证码"
+			width="420px"
+			:close-on-overlay="phase !== 'connecting'"
+			:show-close="phase !== 'connecting'"
+		>
+			<form
+				class="code-page__dialog"
+				novalidate
+				@submit.prevent="submitCode"
+			>
+				<p
+					class="desk-muted code-page__dialog-tip"
+				>
+					请输入 {{ formattedDeviceCode }} 上显示的验证码；对方只使用固定密码时请输入固定密码。
+				</p>
+
+				<ChInput
+					v-model="secretInput"
+					label="验证码或固定密码"
+					placeholder="例如 PC4WKYFT"
+					:error="dialogError"
+					:disabled="phase === 'connecting'"
+					data-testid="code-input"
+				/>
+
+				<p
+					v-if="phase === 'connecting'"
+					class="desk-muted code-page__progress"
+					data-testid="connect-progress"
+				>
+					正在连接对方电脑，已等待 {{ waitedSeconds }} 秒，对方不在线时约 {{ CONNECT_TIMEOUT_HINT_SECONDS }} 秒后提示
+				</p>
+			</form>
+
+			<template
+				#footer
+			>
+				<ChButton
+					variant="secondary"
+					:disabled="phase === 'connecting'"
+					data-action="cancel-code"
+					@click="closeCodeDialog"
+				>
+					取消
+				</ChButton>
+
+				<ChButton
+					:loading="phase === 'connecting'"
+					data-action="submit-code"
+					@click="submitCode"
+				>
+					{{ phase === "connecting" ? "连接中" : "连接" }}
+				</ChButton>
+			</template>
+		</ChModal>
+
 		<section
 			class="code-page__recent"
 		>
@@ -200,12 +218,12 @@
 			<DeskStatePane
 				:skeleton-count="2"
 				empty-title="还没有连接记录"
-				empty-description="用连接码连过的电脑会出现在这里，方便下次填写"
+				empty-description="用设备 ID 连过的电脑会出现在这里，方便下次填写"
 			>
 				<ChEmpty
 					v-if="recentRecords.length === 0"
 					title="还没有连接记录"
-					description="用连接码连过的电脑会出现在这里，方便下次填写"
+					description="用设备 ID 连过的电脑会出现在这里，方便下次填写"
 					data-testid="recent-empty"
 				/>
 
@@ -249,30 +267,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
-import { CONNECT_CODE_LENGTH } from "@/constants";
-import { connectByCode, deskStatus, loadRecentConnectionRecords, prototypeState, recordsState } from "@/store";
+import { connectByDeviceCode, deskStatus, loadRecentConnectionRecords, prototypeState, recordsState } from "@/store";
 import { padNumber } from "@/utils/date";
-import { isValidIpAddress } from "@/utils/ipAddress";
+import { formatDeviceCode, isCompleteDeviceCode, normalizeDeviceCode } from "@/utils/deviceCode";
 
 import type { ConnectionRecordRespVO, ViewState } from "@/types";
 
 type CodePhase = "form" | "connecting" | "success" | "error" | "verify";
 
-const CREDENTIAL_ITEMS = [
-	{
-		label: "临时连接码",
-		value: "code",
-	},
-
-	{
-		label: "固定密码",
-		value: "password",
-	},
-];
-
 const CERTIFICATE_UNVERIFIED_REASON = "certificate-unverified";
 
-const CODE_PATTERN = new RegExp(`^\\d{${CONNECT_CODE_LENGTH}}$`);
+const CREDENTIAL_REJECTED_REASON = "credential-rejected";
 
 const SUCCESS_ENTER_DELAY_MS = 700;
 
@@ -282,11 +287,11 @@ const PROGRESS_TICK_MS = 1000;
 
 const CONNECT_TIMEOUT_HINT_SECONDS = 20;
 
-const TAILSCALE_HINT = "没有登录 Tailscale 时，只能连接同一局域网内的电脑，或有公网 IP 且放行了端口的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。";
+const TAILSCALE_HINT = "没有登录 Tailscale 时，只能按设备 ID 找到同一局域网内的电脑。跨网络连接请两边都登录同一个 Tailscale 账号。";
 
-const LOCK_RULE_HINT = "同一来源连续输错 5 次，会锁定 5 分钟；1 小时内累计输错 20 次，对方会暂停连接码连接并刷新临时码。";
+const LOCK_RULE_HINT = "同一来源连续输错 5 次锁定 5 分钟并刷新验证码，累计输错 10 次锁定 30 分钟；1 小时内全部来源累计输错 20 次，对方会暂停验证码连接。";
 
-const FALLBACK_ERROR_MESSAGE = "连接码方式只能连到同一局域网或有公网 IP 的电脑；对方在路由器或公司网络后面时，请双方登录同一 Tailscale 账号。";
+const FALLBACK_ERROR_MESSAGE = "按设备 ID 只能连到同一局域网或同一 Tailscale 账号下的电脑；对方在其他网络时，请双方登录同一 Tailscale 账号。";
 
 const VIEW_TO_PHASE: Record<ViewState, CodePhase> = {
 	empty: "form",
@@ -297,15 +302,13 @@ const VIEW_TO_PHASE: Record<ViewState, CodePhase> = {
 
 const router = useRouter();
 
-const ipInput = ref("");
+const deviceInput = ref("");
 
 const secretInput = ref("");
 
-const credentialType = ref<string | number | boolean>("code");
+const dialogError = ref("");
 
-const ipError = ref("");
-
-const secretError = ref("");
+const isCodeDialogOpen = ref(false);
 
 const phase = ref<CodePhase>("form");
 
@@ -315,18 +318,22 @@ const peerFingerprint = ref("");
 
 const waitedSeconds = ref(0);
 
-let pendingAddress = "";
+let pendingDeviceCode = "";
 
 let enterTimer: ReturnType<typeof setTimeout> | null = null;
 
 let progressTimer: ReturnType<typeof setInterval> | null = null;
+
+const isDeviceCodeReady = computed(() => isCompleteDeviceCode(deviceInput.value) && phase.value !== "connecting");
+
+const formattedDeviceCode = computed(() => formatDeviceCode(deviceInput.value.trim()));
 
 const recentRecords = computed(() => {
 	const records: ConnectionRecordRespVO[] = [];
 	const seenPeerNames = new Set<string>();
 
 	for (const record of recordsState.recentRecords) {
-		if (!isValidIpAddress(record.peerName) || seenPeerNames.has(record.peerName)) {
+		if (!isCompleteDeviceCode(record.peerName) || seenPeerNames.has(record.peerName)) {
 			continue;
 		}
 
@@ -349,39 +356,31 @@ watch(() => prototypeState.viewState, (state) => {
 	phase.value = VIEW_TO_PHASE[state];
 
 	if (state === "empty") {
-		ipInput.value = "";
+		deviceInput.value = "";
 		secretInput.value = "";
 	}
 });
 
 watch(() => deskStatus.connect.status, (status) => {
-	if (pendingAddress === "" || deskStatus.connect.deviceId !== pendingAddress) {
+	if (pendingDeviceCode === "" || deskStatus.connect.deviceId !== pendingDeviceCode) {
 		return;
 	}
 
 	if (status === "failed") {
-		pendingAddress = "";
-		errorMessage.value = deskStatus.connect.message;
-
-		if (deskStatus.connect.reason === CERTIFICATE_UNVERIFIED_REASON && deskStatus.connect.peerCertificateFingerprint !== "") {
-			peerFingerprint.value = deskStatus.connect.peerCertificateFingerprint;
-			phase.value = "verify";
-
-			return;
-		}
-
-		phase.value = "error";
+		pendingDeviceCode = "";
+		handleConnectFailure();
 
 		return;
 	}
 
 	if (status === "success") {
-		const address = pendingAddress;
+		const deviceCode = pendingDeviceCode;
 
-		pendingAddress = "";
+		pendingDeviceCode = "";
+		isCodeDialogOpen.value = false;
 		phase.value = "success";
 		enterTimer = setTimeout(() => {
-			void router.push(`/stream/${address}`);
+			void router.push(`/stream/${deviceCode}`);
 		}, SUCCESS_ENTER_DELAY_MS);
 	}
 }, {
@@ -403,12 +402,7 @@ watch(phase, (currentPhase) => {
 	flush: "sync",
 });
 
-watch(credentialType, () => {
-	secretInput.value = "";
-	secretError.value = "";
-});
-
-watch(ipInput, () => {
+watch(deviceInput, () => {
 	peerFingerprint.value = "";
 });
 
@@ -435,48 +429,97 @@ function stopProgressTimer(): void {
 }
 
 /**
- * 用历史记录填入 IP
- * @param ip 对方 IP
+ * 用历史记录填入设备 ID
+ * @param deviceCode 记录里分组显示的设备 ID
  */
-function fillRecord(ip: string): void {
-	ipInput.value = ip;
-	ipError.value = "";
+function fillRecord(deviceCode: string): void {
+	deviceInput.value = deviceCode;
 }
 
 /**
- * 校验输入，返回是否通过
+ * 按失败原因展示结果：凭据被拒时留在弹窗内提示，证书变化时询问是否继续，其余关闭弹窗并在页面提示
  */
-function validate(): boolean {
-	ipError.value = isValidIpAddress(ipInput.value) ? "" : "请输入正确的 IP 地址";
+function handleConnectFailure(): void {
+	const message = deskStatus.connect.message;
 
-	if (credentialType.value === "code") {
-		secretError.value = CODE_PATTERN.test(secretInput.value.trim()) ? "" : "连接码是 6 位数字";
-	} else {
-		secretError.value = secretInput.value ? "" : "请输入固定密码";
-	}
+	if (deskStatus.connect.reason === CREDENTIAL_REJECTED_REASON) {
+		phase.value = "form";
+		dialogError.value = message;
 
-	return !ipError.value && !secretError.value;
-}
-
-/**
- * 发起连接：向被控端提交 IP 与连接码或固定密码，结果由连接状态变化驱动，成功后进入串流页
- * 对方证书变化且用户确认继续后才带上新指纹，否则被控端不会收到凭据
- */
-async function submit(): Promise<void> {
-	if (phase.value === "connecting" || !validate()) {
 		return;
 	}
 
-	const address = ipInput.value.trim();
+	isCodeDialogOpen.value = false;
+	errorMessage.value = message;
+
+	if (deskStatus.connect.reason === CERTIFICATE_UNVERIFIED_REASON && deskStatus.connect.peerCertificateFingerprint !== "") {
+		peerFingerprint.value = deskStatus.connect.peerCertificateFingerprint;
+		phase.value = "verify";
+
+		return;
+	}
+
+	phase.value = "error";
+}
+
+/**
+ * 设备 ID 输满 9 位后打开验证码弹窗
+ */
+function openCodeDialog(): void {
+	if (!isDeviceCodeReady.value) {
+		return;
+	}
+
+	secretInput.value = "";
+	dialogError.value = "";
+	errorMessage.value = "";
+	phase.value = "form";
+	isCodeDialogOpen.value = true;
+}
+
+/**
+ * 关闭验证码弹窗，连接进行中时不关闭
+ */
+function closeCodeDialog(): void {
+	if (phase.value === "connecting") {
+		return;
+	}
+
+	isCodeDialogOpen.value = false;
+}
+
+/**
+ * 校验弹窗里的验证码后发起连接
+ */
+async function submitCode(): Promise<void> {
+	if (phase.value === "connecting") {
+		return;
+	}
+
+	if (secretInput.value.trim() === "") {
+		dialogError.value = "请输入验证码或固定密码";
+
+		return;
+	}
+
+	dialogError.value = "";
+	await startConnect();
+}
+
+/**
+ * 向被控端提交设备 ID 与凭据，结果由连接状态变化驱动，成功后进入串流页
+ * 用户确认对方证书变化后才带上新指纹，否则证书变化时不会发出校验值
+ */
+async function startConnect(): Promise<void> {
+	const deviceCode = normalizeDeviceCode(deviceInput.value);
 
 	errorMessage.value = "";
 	phase.value = "connecting";
-	pendingAddress = address;
+	pendingDeviceCode = deviceCode;
 
-	await connectByCode({
-		address,
-		method: credentialType.value === "code" ? "code" : "password",
-		credential: credentialType.value === "code" ? secretInput.value.trim() : secretInput.value,
+	await connectByDeviceCode({
+		deviceCode,
+		credential: secretInput.value,
 		peerFingerprint: peerFingerprint.value,
 	});
 }
@@ -485,7 +528,7 @@ async function submit(): Promise<void> {
  * 用户确认对方证书变化属于预期（例如对方重装）后，信任新指纹重新发起连接
  */
 async function confirmFingerprint(): Promise<void> {
-	await submit();
+	await startConnect();
 }
 
 /**
@@ -498,7 +541,7 @@ function rejectFingerprint(): void {
 }
 
 onBeforeUnmount(() => {
-	pendingAddress = "";
+	pendingDeviceCode = "";
 	stopProgressTimer();
 
 	if (enterTimer !== null) {
@@ -553,6 +596,16 @@ onBeforeUnmount(() => {
 .code-page__hint {
 	margin: 0;
 	font-size: 12px;
+	line-height: 1.6;
+}
+
+.code-page__dialog {
+	display: grid;
+	gap: 14px;
+}
+
+.code-page__dialog-tip {
+	margin: 0;
 	line-height: 1.6;
 }
 

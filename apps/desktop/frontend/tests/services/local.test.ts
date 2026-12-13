@@ -1,7 +1,7 @@
 /**
  * 本机服务 ConnectRPC 客户端的单元测试，使用假的 fetch
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -31,9 +31,11 @@ describe("本机服务客户端", () => {
 		expect(fetchMock.mock.calls[0][1].signal?.aborted).toBe(true);
 	});
 
-	it("读取连接码状态时 POST JSON 并转换字段", async () => {
+	it("读取验证码状态时 POST JSON 并转换字段", async () => {
 		const fetchMock = vi.fn(async () => Response.json({
-			temporaryCode: "123456",
+			deviceCode: "541995352",
+			verificationMode: "VERIFICATION_MODE_ANY",
+			temporaryCode: "PC4WKYFT",
 			hasFixedPassword: true,
 			isConfirmRequired: true,
 			lanIps: ["192.168.1.5"],
@@ -46,7 +48,9 @@ describe("本机服务客户端", () => {
 		const info = await localConnectCodeDataSource.getConnectCodeInfo();
 
 		expect(info).toEqual({
-			temporaryCode: "123456",
+			deviceCode: "541995352",
+			verificationMode: "any",
+			temporaryCode: "PC4WKYFT",
 			hasFixedPassword: true,
 			isConfirmRequired: true,
 			isSuspended: false,
@@ -127,14 +131,31 @@ describe("本机服务客户端", () => {
 		await expect(localConnectCodeDataSource.refreshConnectCode()).rejects.toThrow("本机服务返回 401");
 	});
 
-	it("读取连接码状态时没有局域网字段按不允许处理", async () => {
+	it("读取验证码状态时没有局域网字段按不允许处理，没有验证方式按仅临时验证码处理", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-			temporaryCode: "123456",
+			temporaryCode: "PC4WKYFT",
 		})));
 
 		const info = await localConnectCodeDataSource.getConnectCodeInfo();
 
 		expect(info.isLanConnectAllowed).toBe(false);
+		expect(info.verificationMode).toBe("temporary-code");
+		expect(info.deviceCode).toBe("");
+	});
+
+	it("设置验证方式时把界面取值转换为枚举名", async () => {
+		const fetchMock = vi.fn(async () => Response.json({}));
+
+		vi.stubGlobal("fetch", fetchMock);
+
+		await localConnectCodeDataSource.setVerificationMode("fixed-password");
+
+		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+
+		expect(url).toBe(`${BASE_PATH}/SetVerificationMode`);
+		expect(JSON.parse(String(init.body))).toEqual({
+			mode: "VERIFICATION_MODE_FIXED_PASSWORD",
+		});
 	});
 });
 

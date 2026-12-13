@@ -1,6 +1,6 @@
 // 连接路径判定、日志与历史保留的单元测试
 // 创建日期：2026-12-12
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 package connection
 
@@ -124,13 +124,11 @@ func TestClassifyEndpoint(t *testing.T) {
 }
 
 func TestConnectByCodeRecordsLANPathOnConnectAndRelease(t *testing.T) {
-	const credential = "654321"
-
 	testHarness := newHarness(t)
 	testHarness.useDirectLoopback()
 	logBuffer := captureServiceLogs(testHarness)
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, credential)
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 	require.NoError(t, err)
 
 	connected := testHarness.service.ListConnectionPaths()
@@ -161,7 +159,7 @@ func TestConnectByCodeRecordsLANPathOnConnectAndRelease(t *testing.T) {
 	assert.Equal(t, PathChannelLAN, pathLogs[0]["channel"])
 	assert.Equal(t, testLanAddress, pathLogs[0]["endpoint"])
 	assert.Equal(t, AddressScopePrivate, pathLogs[0]["endpoint_scope"])
-	assert.NotContains(t, logBuffer.getText(), credential, "日志不含连接码")
+	assert.NotContains(t, logBuffer.getText(), testCode, "日志不含验证码")
 }
 
 func TestConnectDeviceRecordsTailnetDirectPath(t *testing.T) {
@@ -269,7 +267,7 @@ func TestConnectByCodeWithTailnetAddressUsesTailnetPath(t *testing.T) {
 		},
 	}
 
-	_, err := testHarness.connectByCode(testPeerAddress.String(), desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testPeerAddress.String(), desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 	require.NoError(t, err)
 
 	paths := testHarness.service.ListConnectionPaths()
@@ -410,7 +408,7 @@ func TestConnectByCodeOnLANDoesNotWatchLinkChanges(t *testing.T) {
 	testHarness.useDirectLoopback()
 	testHarness.service.pathWatchInterval = testPathWatchInterval
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 	require.NoError(t, err)
 
 	testHarness.links.setLinks([]tailnet.PeerLink{

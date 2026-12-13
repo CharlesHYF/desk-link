@@ -1,6 +1,6 @@
 // 连接编排接口文档与服务端实现、桌面端失败文案的一致性测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-12
 
 package connection
 
@@ -44,8 +44,8 @@ var failureMessageCases = []failureMessageCase{
 	},
 	{
 		reasonName:    "CONNECT_FAILURE_REASON_ACCOUNT_MISMATCH",
-		docText:       "{设备名} 不属于当前账号，请改用连接码连接",
-		sourceLiteral: `deviceName + " 不属于当前账号，请改用连接码连接"`,
+		docText:       "{设备名} 不属于当前账号，请改用设备 ID 和验证码连接",
+		sourceLiteral: `deviceName + " 不属于当前账号，请改用设备 ID 和验证码连接"`,
 	},
 	{
 		reasonName:    "CONNECT_FAILURE_REASON_PEER_BUSY",
@@ -61,6 +61,16 @@ var failureMessageCases = []failureMessageCase{
 		reasonName:    "CONNECT_FAILURE_REASON_PAIRING_TIMEOUT",
 		docText:       "自动配对超时，请重试；多次失败可导出诊断信息",
 		sourceLiteral: `"自动配对超时，请重试；多次失败可导出诊断信息"`,
+	},
+	{
+		reasonName:    "CONNECT_FAILURE_REASON_DEVICE_NOT_FOUND",
+		docText:       "设备 ID {ID} 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网",
+		sourceLiteral: `"设备 ID " + deviceName + " 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网"`,
+	},
+	{
+		reasonName:    "CONNECT_FAILURE_REASON_INCOMPATIBLE_VERSION",
+		docText:       "对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接",
+		sourceLiteral: `"对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接"`,
 	},
 }
 

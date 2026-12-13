@@ -1,6 +1,6 @@
-// 固定密码的格式校验与 argon2id 哈希核验
+// 固定密码的格式校验、argon2id 哈希生成与哈希串解析
 // 创建日期：2026-12-07
-// 修改日期：2026-12-07
+// 修改日期：2026-12-12
 
 package connectcode
 
@@ -14,6 +14,8 @@ import (
 	"unicode"
 
 	"golang.org/x/crypto/argon2"
+
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/authproof"
 )
 
 // MinPasswordLength 与 MaxPasswordLength 是固定密码允许的字符数范围。
@@ -83,12 +85,18 @@ func hashPassword(password string) (string, error) {
 	), nil
 }
 
-// verifyPassword 核验密码与哈希串是否一致，哈希串格式不合法时返回 false。
-func verifyPassword(password string, encodedHash string) bool {
+// parsedPasswordHash 是从 PHC 串解析出的盐、参数与哈希输出。
+type parsedPasswordHash struct {
+	params authproof.KDFParams
+	key    []byte
+}
+
+// parsePasswordHash 解析 PHC 格式的 argon2id 哈希串，格式不合法时返回 false。
+func parsePasswordHash(encodedHash string) (parsedPasswordHash, bool) {
 	parts := strings.Split(encodedHash, "$")
 
 	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false
+		return parsedPasswordHash{}, false
 	}
 
 	var version int
@@ -97,26 +105,47 @@ func verifyPassword(password string, encodedHash string) bool {
 	var threads uint8
 
 	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
-		return false
+		return parsedPasswordHash{}, false
 	}
 
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil {
-		return false
+		return parsedPasswordHash{}, false
 	}
 
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 
 	if err != nil {
+		return parsedPasswordHash{}, false
+	}
+
+	key, err := base64.RawStdEncoding.DecodeString(parts[5])
+
+	if err != nil || len(key) == 0 {
+		return parsedPasswordHash{}, false
+	}
+
+	return parsedPasswordHash{
+		params: authproof.KDFParams{
+			Salt:        salt,
+			MemoryKiB:   memory,
+			Iterations:  iterations,
+			Parallelism: threads,
+			KeyLength:   uint32(len(key)),
+		},
+		key: key,
+	}, true
+}
+
+// verifyPassword 核验密码与哈希串是否一致，哈希串格式不合法时返回 false，测试用它核对保存的哈希。
+func verifyPassword(password string, encodedHash string) bool {
+	parsed, isValid := parsePasswordHash(encodedHash)
+
+	if !isValid {
 		return false
 	}
 
-	expected, err := base64.RawStdEncoding.DecodeString(parts[5])
+	params := parsed.params
+	actual := argon2.IDKey([]byte(password), params.Salt, params.Iterations, params.MemoryKiB, params.Parallelism, params.KeyLength)
 
-	if err != nil || len(expected) == 0 {
-		return false
-	}
-
-	actual := argon2.IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(expected)))
-
-	return subtle.ConstantTimeCompare(actual, expected) == 1
+	return subtle.ConstantTimeCompare(actual, parsed.key) == 1
 }

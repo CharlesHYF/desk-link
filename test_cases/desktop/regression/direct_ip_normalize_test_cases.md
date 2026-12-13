@@ -10,4 +10,4 @@
 | R-03 | 输入无法解析为 IP | 原样发送，服务端返回参数错误，EndConnection 使用原输入 |
 | R-04 | 界面事件的 deviceId | 仍为用户输入的原文，前端按输入匹配进度事件 |
 
-测试代码：`apps/desktop/internal/connector/connector_test.go`，对应 `TestConnectByCodeNormalizesAddressForAllLaterCalls`、`TestConnectByCodeAbortUsesNormalizedAddressWhenPairingFails`、`TestConnectByCodeKeepsTypedAddressWhenNotParsable`。
+测试代码：`apps/desktop/internal/connector/connector_test.go`，对应 `TestConnectByCodeNormalizesAddressForAllLaterCalls`、`TestConnectByCodeAbortUsesNormalizedAddressWhenPairingFails`、`TestConnectByCodeKeepsTypedAddressWhenNotParsable`。（作废，2026-12-12：桌面端不再按 IP 直连，改为按设备 ID 连接，规范化改为去掉设备 ID 中的空格，对应 `TestConnectByDeviceCodeSendsNormalizedDeviceCodeAndCredential`、`TestConnectByDeviceCodeAbortUsesNormalizedDeviceCodeWhenPairingFails`，见 docs/modules/host-service/connect-code.md）

@@ -1260,7 +1260,9 @@ describe("局域网连接开关与诊断导出", () => {
 	it("读取连接码状态后同步局域网连接开关", async () => {
 		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
 		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo").mockResolvedValue({
-			temporaryCode: "123456",
+			deviceCode: "541995352",
+			verificationMode: "temporary-code",
+			temporaryCode: "PC4WKYFT",
 			hasFixedPassword: false,
 			isConfirmRequired: true,
 			isSuspended: false,

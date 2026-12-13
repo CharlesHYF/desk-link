@@ -1,7 +1,7 @@
 /**
  * DeskLink 原型的选项、阶段与导航配置
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 import { ICONS } from "@/utils/icons";
 
@@ -145,7 +145,7 @@ export const DEVICE_POLL_INTERVAL_MS = 5000;
 // 本机状态轮询间隔，用于及时发现被控会话的开始与结束
 export const LOCAL_STATUS_POLL_INTERVAL_MS = 2000;
 
-export const CONNECT_CODE_LENGTH = 6;
+export const VERIFY_CODE_LENGTH = 8;
 
 export const CLIPBOARD_SKIPPED_TEXT = "剪贴板内容过大，未同步";
 
@@ -180,7 +180,7 @@ export const MAIN_NAV_GROUPS: SideGroup[] = [
 			},
 
 			{
-				label: "连接码连接",
+				label: "设备 ID 连接",
 				value: "connect-code",
 				icon: ICONS.key,
 			},

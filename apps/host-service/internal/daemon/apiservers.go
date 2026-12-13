@@ -77,7 +77,10 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 	provider.Refresh(ctx)
 
-	codes, err := connectcode.NewManager(connectcode.Options{SettingsPath: options.ConnectCodeSettingsPath})
+	codes, err := connectcode.NewManager(connectcode.Options{
+		SettingsPath:   options.ConnectCodeSettingsPath,
+		DeviceCodePath: options.DeviceCodePath,
+	})
 
 	if err != nil {
 		cancel()
@@ -93,7 +96,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 		links: &lazyLinkSource{},
 	}
 
-	sessions.SetEndHandler(buildSessionEndHandler(recording.store, stream))
+	sessions.SetEndHandler(buildSessionEndHandler(logger, recording.store, stream, codes))
 	sessions.SetReplaceHandler(buildSessionReplaceHandler(recording.store, stream))
 	sessions.SetOpenHandler(buildSessionOpenHandler(stream))
 
@@ -126,6 +129,10 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 		stream.WatchRemoteControl(ctx)
 	}()
+
+	if options.LANDiscoveryAddress != "" {
+		startLANDiscovery(ctx, logger, &waitGroup, options.LANDiscoveryAddress, &lanDiscoverySource{codes: codes, stream: stream})
+	}
 
 	if options.RemoteAPIAddress != "" {
 		if err := startRemoteAPI(ctx, logger, &waitGroup, serviceNode, provider, switcher, sessions, stream, codes, recording, transfer, options); err != nil {
@@ -357,13 +364,17 @@ func (instance *managerInstance) IsReusedLastBase() bool {
 	return instance.manager.IsReusedLastBase()
 }
 
-// buildSessionEndHandler 创建会话结束处理函数：先补全连接记录，配置了 Sunshine 时再关闭串流。
-func buildSessionEndHandler(store *records.Store, stream *hostStream) func(session.Session) {
+// buildSessionEndHandler 创建会话结束处理函数：补全连接记录，配置了 Sunshine 时关闭串流，最后刷新临时验证码。
+func buildSessionEndHandler(logger *slog.Logger, store *records.Store, stream *hostStream, codes *connectcode.Manager) func(session.Session) {
 	return func(endedSession session.Session) {
 		store.HandleSessionEnd(endedSession)
 
 		if stream.isEnabled() {
 			stream.HandleSessionEnd(endedSession)
+		}
+
+		if _, err := codes.RefreshCode(); err != nil {
+			logger.Warn("会话结束后刷新临时验证码失败", "error", err)
 		}
 	}
 }

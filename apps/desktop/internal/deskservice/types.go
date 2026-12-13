@@ -79,6 +79,8 @@ const (
 	reasonMoonlightLaunchFailed = "moonlight-launch-failed"
 	reasonCredentialRejected    = "credential-rejected"
 	reasonCertificateUnverified = "certificate-unverified"
+	reasonDeviceNotFound        = "device-not-found"
+	reasonIncompatibleVersion   = "incompatible-version"
 	reasonCancelled             = "cancelled"
 	reasonUnknown               = "unknown"
 )
@@ -329,6 +331,10 @@ func convertReason(reason connector.Reason) string {
 		return reasonCredentialRejected
 	case connector.ReasonCertificateUnverified:
 		return reasonCertificateUnverified
+	case connector.ReasonDeviceNotFound:
+		return reasonDeviceNotFound
+	case connector.ReasonIncompatibleVersion:
+		return reasonIncompatibleVersion
 	default:
 		return reasonUnknown
 	}

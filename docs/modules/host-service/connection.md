@@ -42,6 +42,7 @@
 | Peers | 必填 | 对端目录 |
 | Loopback | 必填 | 回环转发 |
 | StatePath | 空 | 设备记录 JSON 文件路径，为空时只在内存中保存 |
+| Resolver | 同一 tailnet 加局域网的组合解析器 | `DeviceResolver.ResolveDevice(ctx, deviceCode)`：按 9 位设备 ID 查找被控端地址，先查同一 tailnet 在线对端（逐个调用 `GetDeviceIdentity`，需要 `Peers` 实现 `ListPeers`），再经 UDP 47980 局域网广播查找；不做跨账号解析，跨账号以后新增实现即可，见 docs/modules/host-service/connect-code.md |
 | NewSessionClient | tailnet 地址经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，其余地址访问 `https://<peer>:ports.RemoteAPIPort` 且只信任指纹等于入参 `fingerprint` 的证书 | 按对端地址与用户核对过的证书指纹创建 SessionService 客户端，测试用于指向假被控端 |
 | NewHostInfoClient | 经 `Peers.Dial` 访问 `http://<peer>:ports.RemoteAPIPort`，只走 tailnet，与 SessionService 的 tailnet 客户端共用同一个传输 | 按对端 tailnet 地址创建 HostInfoService 客户端 |
 | PairingTimeout | 70 秒 | PairDevice 等待上限：被控端排队最长 30 秒、30 秒配对锁，再留 10 秒余量 |
@@ -387,6 +388,14 @@ releaseConnection(releaseByHeartbeat)
 本地接口的 mux 在 LocalService 之外注册 `NewConnectionServiceHandler(connection.NewService(...))`：`Peers` 为 tailnet 节点（`daemon.ServiceNode` 要求节点同时满足 `PeerDirectory` 与 `ports.Transport`），`Loopback` 为 `ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: node})`，`StatePath` 为 `daemon.Options.ConnectionStatePath`（默认数据目录下的 `connections.json`）。与 LocalService 共用同一个 `localapi.NewGuard` 令牌，无令牌返回 HTTP 401。本地接口服务退出后 daemon 调用 `Service.Close` 结束进行中的连接，再调用 `LoopbackManager.CloseAll` 关闭全部回环转发。
 
 被控端 `RequestSession` 返回 `Aborted` 时附带 `SessionBusyDetail`，`busy_client_name` 会被填充；`SubmitPairingPin` 把配对超时映射为 `DeadlineExceeded`，`ErrInvalidPairingRequest` 映射为 `InvalidArgument`，其余提交失败为 `Unavailable`。
+
+## 按设备 ID 连接
+`ConnectDevice` 的 `peer_device_code` 非空时按设备 ID 连接，完整流程、挑战-响应字段与算法见 docs/modules/host-service/connect-code.md。本模块负责的部分：
+
+- 去掉空格后校验为首位非 0 的 9 位数字，不合格返回 `InvalidArgument`，不发出网络请求。
+- 经 `Resolver` 查找地址；查不到时读取本机记录的 `last_address`，有记录返回 `PEER_OFFLINE`（曾经连上过），没有记录返回 `DEVICE_NOT_FOUND`。
+- 被控端返回的 `host_device_code` 与输入不一致时按 `DEVICE_NOT_FOUND` 处理；凭据协议版本不是 2、验证方式无法识别或调用 `CreateAuthChallenge` 返回 `Unimplemented` 时返回 `INCOMPATIBLE_VERSION`。
+- 连接成功后把解析到的地址写入该设备记录的 `last_address`，记录键为 9 位设备 ID。
 
 ## 测试
 单元测试在 `apps/host-service/internal/connection/` 下，远端用 `httptest` 起假 SessionService，回环转发与对端目录用假实现，用例清单见 `test_cases/host-service/unit/connection_test_cases.md`。执行：`cd apps/host-service && go test -race ./internal/connection/...`。

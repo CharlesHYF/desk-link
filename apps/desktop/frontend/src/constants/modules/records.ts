@@ -1,7 +1,7 @@
 /**
  * 连接记录页的筛选选项与枚举展示文案
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 import type {
 	ConnectionDirection,
@@ -72,7 +72,7 @@ export const CONNECTION_DIRECTION_TEXT: Record<ConnectionDirection, string> = {
 
 export const CONNECTION_METHOD_TEXT: Record<ConnectionMethod, string> = {
 	"same-account": "同账号",
-	"temporary-code": "临时连接码",
+	"temporary-code": "临时验证码",
 	"fixed-password": "固定密码",
 	unknown: "未知",
 };

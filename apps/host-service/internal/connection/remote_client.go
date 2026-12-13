@@ -1,6 +1,6 @@
 // 控制端访问被控端 SessionService、ClipboardService 与 FileService 的客户端构造及远端错误映射
 // 创建日期：2026-12-05
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package connection
 
@@ -372,7 +372,7 @@ func (service *Service) NewFileClient(session ActiveSession) desklinkv1connect.F
 	return service.newFileClient(session.PeerAddress, session.PeerFingerprint)
 }
 
-// mapCodeSessionError 把用连接码直连时 RequestSession 的失败映射为带原因的 connect 错误，凭据类失败保留被控端文案。
+// mapCodeSessionError 把挑战-响应申请会话的失败映射为带原因的 connect 错误，凭据类失败保留被控端文案。
 func mapCodeSessionError(err error) error {
 	var remoteError *connect.Error
 
@@ -389,7 +389,31 @@ func mapCodeSessionError(err error) error {
 		return newConnectFailureError(remoteError.Code(), desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED, "", errors.New(remoteError.Message()))
 	case connect.CodeUnavailable:
 		return newConnectFailureError(connect.CodeUnavailable, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "", err)
+	case connect.CodeUnimplemented:
+		return newIncompatibleVersionError(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}
+}
+
+// mapChallengeError 把获取质询的失败映射为带原因的 connect 错误：对方没有该接口或拒绝协议版本时按版本不兼容。
+func mapChallengeError(err error) error {
+	var certificateError *DirectCertificateError
+
+	if errors.As(err, &certificateError) {
+		return err
+	}
+
+	var remoteError *connect.Error
+
+	if errors.As(err, &remoteError) && (remoteError.Code() == connect.CodeUnimplemented || remoteError.Code() == connect.CodeInvalidArgument) {
+		return newIncompatibleVersionError(err)
+	}
+
+	return mapCodeSessionError(err)
+}
+
+// newIncompatibleVersionError 创建对方 DeskLink 不支持挑战-响应的错误。
+func newIncompatibleVersionError(cause error) error {
+	return newConnectFailureError(connect.CodeFailedPrecondition, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_INCOMPATIBLE_VERSION, "", cause)
 }

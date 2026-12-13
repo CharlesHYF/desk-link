@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package remoteapi
 
@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/authproof"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/pairing"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
@@ -25,6 +26,9 @@ import (
 
 // pairingPinLength 是 Sunshine 要求的配对 PIN 位数。
 const pairingPinLength = 4
+
+// incompatibleVersionMessage 是旧版控制端提交明文凭据或协议版本不符时的文案。
+const incompatibleVersionMessage = "双方 DeskLink 版本不兼容，请把本机 DeskLink 升级到最新版本后再连接"
 
 // sessionService 实现 SessionService，可选依赖为 nil 时对应接口返回未实现。
 type sessionService struct {
@@ -39,12 +43,68 @@ type sessionService struct {
 	canAcceptSession func(context.Context) bool
 }
 
+// GetDeviceIdentity 返回本机设备 ID、凭据协议版本与被控开关，凭据校验器未接入时返回未实现。
+func (service *sessionService) GetDeviceIdentity(_ context.Context, _ *connect.Request[desklinkv1.GetDeviceIdentityRequest]) (*connect.Response[desklinkv1.GetDeviceIdentityResponse], error) {
+	if service.credentials == nil {
+		return nil, newUnimplementedError("设备 ID")
+	}
+
+	return connect.NewResponse(&desklinkv1.GetDeviceIdentityResponse{
+		DeviceCode:             service.credentials.GetDeviceCode(),
+		AuthProtocolVersion:    authproof.ProtocolVersion,
+		IsRemoteControlAllowed: service.settings.IsRemoteControlAllowed(),
+	}), nil
+}
+
+// CreateAuthChallenge 为来源创建一次性质询，被控开关关闭、来源锁定或协议版本不符时拒绝。
+func (service *sessionService) CreateAuthChallenge(ctx context.Context, request *connect.Request[desklinkv1.CreateAuthChallengeRequest]) (*connect.Response[desklinkv1.CreateAuthChallengeResponse], error) {
+	if service.credentials == nil {
+		return nil, newUnimplementedError("验证码与固定密码认证")
+	}
+
+	if request.Msg.GetAuthProtocolVersion() != authproof.ProtocolVersion {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(incompatibleVersionMessage))
+	}
+
+	if !service.settings.IsRemoteControlAllowed() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("对方没有开启允许被远程控制"))
+	}
+
+	challenge, err := service.credentials.CreateChallenge(getCaller(ctx).RemoteAddr, request.Msg.GetClientId())
+
+	if err != nil {
+		return nil, convertCredentialError(err)
+	}
+
+	response := &desklinkv1.CreateAuthChallengeResponse{
+		ChallengeId:         challenge.ChallengeID,
+		Nonce:               challenge.Nonce,
+		ChallengeSalt:       challenge.Salt,
+		HostDeviceCode:      challenge.HostDeviceCode,
+		VerificationMode:    challenge.Mode,
+		AuthProtocolVersion: authproof.ProtocolVersion,
+		ExpiresInSeconds:    uint32(challenge.ExpiresIn.Seconds()),
+	}
+
+	if challenge.PasswordKDF != nil {
+		response.PasswordKdf = &desklinkv1.PasswordKdfParams{
+			Salt:        challenge.PasswordKDF.Salt,
+			MemoryKib:   challenge.PasswordKDF.MemoryKiB,
+			Iterations:  challenge.PasswordKDF.Iterations,
+			Parallelism: uint32(challenge.PasswordKDF.Parallelism),
+			KeyLength:   challenge.PasswordKDF.KeyLength,
+		}
+	}
+
+	return connect.NewResponse(response), nil
+}
+
 // RequestSession 校验申请并建立会话，每次有效申请无论成败都记录一条被控侧连接记录。
 func (service *sessionService) RequestSession(ctx context.Context, request *connect.Request[desklinkv1.RequestSessionRequest]) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
 	startedAt := time.Now()
-	response, opened, err := service.openSession(ctx, request.Msg)
+	response, opened, matchedMethod, err := service.openSession(ctx, request.Msg)
 
-	service.recordAttempt(ctx, request.Msg, startedAt, opened, err)
+	service.recordAttempt(ctx, request.Msg, matchedMethod, startedAt, opened, err)
 
 	if err != nil {
 		return nil, err
@@ -53,17 +113,28 @@ func (service *sessionService) RequestSession(ctx context.Context, request *conn
 	return connect.NewResponse(response), nil
 }
 
-// openSession 执行申请会话的全部校验与建立步骤，成功时同时返回新会话。
-func (service *sessionService) openSession(ctx context.Context, message *desklinkv1.RequestSessionRequest) (*desklinkv1.RequestSessionResponse, *session.Session, error) {
+// openSession 执行申请会话的全部校验与建立步骤，成功时同时返回新会话；第三个返回值是凭据实际匹配的认证方式，没有匹配时为 UNSPECIFIED。
+func (service *sessionService) openSession(ctx context.Context, message *desklinkv1.RequestSessionRequest) (*desklinkv1.RequestSessionResponse, *session.Session, desklinkv1.AuthMethod, error) {
+	unspecified := desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED
 	clientName := strings.TrimSpace(message.GetClientName())
 
 	if clientName == "" {
-		return nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_name 不能为空"))
+		return nil, nil, unspecified, connect.NewError(connect.CodeInvalidArgument, errors.New("client_name 不能为空"))
 	}
 
-	if err := service.verifyRequester(ctx, message); err != nil {
-		return nil, nil, err
+	matchedMethod, err := service.verifyRequester(ctx, message)
+
+	if err != nil {
+		return nil, nil, unspecified, err
 	}
+
+	response, opened, err := service.createSession(ctx, message, clientName)
+
+	return response, opened, matchedMethod, err
+}
+
+// createSession 在申请人通过核验后预检可连接、切换显示器并创建会话。
+func (service *sessionService) createSession(ctx context.Context, message *desklinkv1.RequestSessionRequest, clientName string) (*desklinkv1.RequestSessionResponse, *session.Session, error) {
 
 	peerHost := parsePeerHost(getCaller(ctx).RemoteAddr)
 
@@ -94,8 +165,6 @@ func (service *sessionService) openSession(ctx context.Context, message *desklin
 	if isCredentialMethod(message.GetAuthMethod()) {
 		service.sessions.MarkPairingRevocable(opened.ID)
 	}
-
-	service.completeConnection(message.GetAuthMethod())
 
 	// 在返回响应前记录已有待配对请求，控制端收到响应后才会启动 Moonlight 配对。
 	if service.pairing != nil {
@@ -229,7 +298,7 @@ func (service *sessionService) Heartbeat(ctx context.Context, request *connect.R
 
 // recordAttempt 记录一次申请：成功的记录标记为进行中并登记到会话，失败的记录带失败结果。
 // 缺少设备名或认证方式无效的申请不是有效的连接尝试，不记录；记录失败只写日志，不影响申请结果。
-func (service *sessionService) recordAttempt(ctx context.Context, message *desklinkv1.RequestSessionRequest, startedAt time.Time, opened *session.Session, requestErr error) {
+func (service *sessionService) recordAttempt(ctx context.Context, message *desklinkv1.RequestSessionRequest, matchedMethod desklinkv1.AuthMethod, startedAt time.Time, opened *session.Session, requestErr error) {
 	recording := getRecording(ctx)
 
 	if recording.Recorder == nil {
@@ -237,7 +306,7 @@ func (service *sessionService) recordAttempt(ctx context.Context, message *deskl
 	}
 
 	clientName := strings.TrimSpace(message.GetClientName())
-	method := records.ConvertMethod(message.GetAuthMethod())
+	method := records.ConvertMethod(resolveRecordMethod(message, matchedMethod))
 
 	if clientName == "" || method == desklinkv1.ConnectionMethod_CONNECTION_METHOD_UNSPECIFIED {
 		return
@@ -278,6 +347,23 @@ func (service *sessionService) recordAttempt(ctx context.Context, message *deskl
 	if err := recording.Recorder.Finish(recordID, time.Now(), desklinkv1.ConnectionEndReason_CONNECTION_END_REASON_HOST_LOCAL_ENDED); err != nil {
 		service.logger.Warn("补全连接记录失败", "error", err)
 	}
+}
+
+// resolveRecordMethod 返回连接记录的认证方式：挑战-响应匹配成功取实际方式，失败时只带固定密码校验值按固定密码，其余按临时验证码。
+func resolveRecordMethod(message *desklinkv1.RequestSessionRequest, matchedMethod desklinkv1.AuthMethod) desklinkv1.AuthMethod {
+	if message.GetAuthMethod() != desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE {
+		return message.GetAuthMethod()
+	}
+
+	if matchedMethod != desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED {
+		return matchedMethod
+	}
+
+	if len(message.GetCodeProof()) == 0 && len(message.GetPasswordProof()) > 0 {
+		return desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD
+	}
+
+	return desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE
 }
 
 // resolveLink 返回申请来源的链路：局域网入口固定为局域网，tailnet 入口按链路快照判定，没有快照时为未知。
@@ -389,20 +475,10 @@ func convertRequestDisplayError(err error) error {
 	return connect.NewError(connect.CodeUnavailable, wrapped)
 }
 
-// isCredentialMethod 判断认证方式是否为临时连接码或固定密码。
+// isCredentialMethod 判断认证方式是否为验证码或固定密码，这类会话结束时取消新增的配对。
 func isCredentialMethod(method desklinkv1.AuthMethod) bool {
-	return method == desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE || method == desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD
-}
-
-// completeConnection 在会话建立后通知凭据校验器，临时码连接据此更换临时码，失败时只记录日志。
-func (service *sessionService) completeConnection(method desklinkv1.AuthMethod) {
-	if service.credentials == nil {
-		return
-	}
-
-	if err := service.credentials.CompleteConnection(method); err != nil {
-		service.logger.Warn("更换临时连接码失败", "error", err)
-	}
+	return method == desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE || method == desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD ||
+		method == desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE
 }
 
 // getCertificateFingerprint 返回 Sunshine 证书指纹，未接入或读取失败时返回空串并记录日志。
@@ -459,26 +535,32 @@ func parsePeerHost(remoteAddr string) string {
 	return host
 }
 
-// verifyRequester 按认证方式核验申请人：同账号看 WhoIs 结果，连接码与固定密码交给凭据校验器。
-func (service *sessionService) verifyRequester(ctx context.Context, message *desklinkv1.RequestSessionRequest) error {
+// verifyRequester 按认证方式核验申请人：同账号看 WhoIs 结果，挑战-响应交给凭据校验器，旧版明文凭据按版本不兼容拒绝；返回凭据实际匹配的认证方式。
+func (service *sessionService) verifyRequester(ctx context.Context, message *desklinkv1.RequestSessionRequest) (desklinkv1.AuthMethod, error) {
+	unspecified := desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED
+
 	switch message.GetAuthMethod() {
 	case desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT:
 		if getCaller(ctx).IsSameAccount {
-			return nil
+			return desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, nil
 		}
 
-		return connect.NewError(connect.CodePermissionDenied, errors.New("连接来源不是同一 Tailscale 账号"))
+		return unspecified, connect.NewError(connect.CodePermissionDenied, errors.New("连接来源不是同一 Tailscale 账号"))
 	case desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD:
+		return unspecified, connect.NewError(connect.CodePermissionDenied, errors.New(incompatibleVersionMessage))
+	case desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE:
 		return service.verifyCredential(ctx, message)
 	default:
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("auth_method 取值无效"))
+		return unspecified, connect.NewError(connect.CodeInvalidArgument, errors.New("auth_method 取值无效"))
 	}
 }
 
-// verifyCredential 校验临时码或固定密码，凭据校验器未接入时返回未实现。
-func (service *sessionService) verifyCredential(ctx context.Context, message *desklinkv1.RequestSessionRequest) error {
+// verifyCredential 用凭据校验器核验挑战-响应，未接入时返回未实现。
+func (service *sessionService) verifyCredential(ctx context.Context, message *desklinkv1.RequestSessionRequest) (desklinkv1.AuthMethod, error) {
+	unspecified := desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED
+
 	if service.credentials == nil {
-		return newUnimplementedError("连接码与固定密码认证")
+		return unspecified, newUnimplementedError("验证码与固定密码认证")
 	}
 
 	caller := getCaller(ctx)
@@ -488,13 +570,27 @@ func (service *sessionService) verifyCredential(ctx context.Context, message *de
 		return service.checkConnectable(ctx, message.GetClientId(), peerHost)
 	}
 
-	err := service.credentials.VerifyCredential(ctx, message.GetAuthMethod(), message.GetCredential(), caller.RemoteAddr, checkConnectable)
+	matchedMethod, err := service.credentials.VerifyCredential(ctx, CredentialRequest{
+		ChallengeID:    message.GetChallengeId(),
+		ClientID:       message.GetClientId(),
+		CodeProof:      message.GetCodeProof(),
+		PasswordProof:  message.GetPasswordProof(),
+		RemoteAddr:     caller.RemoteAddr,
+		ChannelBinding: getChannelBinding(ctx),
+	}, checkConnectable)
 
+	if err != nil {
+		return unspecified, convertCredentialError(err)
+	}
+
+	return matchedMethod, nil
+}
+
+// convertCredentialError 把凭据校验器的错误转换为 Connect 错误：锁定为 ResourceExhausted，凭据错误为 Unauthenticated，本机拒绝与超时分别为 PermissionDenied 与 DeadlineExceeded。
+func convertCredentialError(err error) error {
 	var connectErr *connect.Error
 
 	switch {
-	case err == nil:
-		return nil
 	case errors.As(err, &connectErr):
 		return connectErr
 	case errors.Is(err, ErrCredentialLocked):
