@@ -284,3 +284,9 @@
 - Sunshine 分支 `src/rtsp.cpp` `session_raise`：收到 `/launch` 后按 `config::stream.ping_timeout` 设定启动会话过期，默认 10 秒（`src/config.cpp`），配置项 `ping_timeout` 单位毫秒；同一个值也用于串流中等待客户端心跳。
 - 实机：macOS 控制端连接 Windows 被控端，链路直连约 440 ms，RTSP 每个请求耗时 1 到 6 秒，握手约 11 秒后失败，失败步骤不固定；被控端日志出现 "Initial Ping Timeout"。
 - 决定：DeskLink 自有实例写入 `ping_timeout = 30000`。取 30 秒能覆盖 440 ms 链路下约 20 秒的握手；会话结束由 DeskLink 主动关闭，客户端异常消失时 Sunshine 多保留 20 秒会话，影响可接受。
+
+## 调查记录：双向连接失败是否出在转发链路（2026-12-13）
+
+- 此前"证据指向转发链路而不是 Sunshine"的结论证据不足，已改写为待验证假设，逐条事实与引用见 `docs/guides/forwarding-hypothesis.md`。
+- 现状：支持事实 5 条、反驳事实 5 条、未确认 4 项。Windows 控制 Mac 方向的失败在 Mac Sunshine 管理接口与配对一侧；Mac 控制 Windows 方向的 HTTPS 响应没有按时回到 Moonlight，但现有日志区分不了转发回程丢失与 Sunshine 单线程排队。
+- 后续复现按 `docs/guides/real-device-test.md` 执行，失败时两端用 `tools/diagnostics/` 的采集脚本按同一时间窗口导出证据包；脚本说明见 `docs/modules/tools/evidence-collection.md`。
