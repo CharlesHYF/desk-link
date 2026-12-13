@@ -218,6 +218,75 @@
 
 映射表、字段取值与保留策略见 `docs/modules/host-service/records.md`。记录失败只写日志，不影响连接结果。
 
+## 连接路径
+### 走哪条通道（2026-12-12 按代码核实）
+控制端只按 `ConnectDeviceRequest.peer_address` 与对端地址段决定通道，不探测、不回退：
+
+| 条件 | 通道 | 依据 |
+| --- | --- | --- |
+| `peer_address` 为空（同账号按设备连接） | tailnet：会话请求经 `Peers.Dial`，回环转发用 `Loopback`（tsnet 拨号） | `service.go:287` 分支到 `connectByDevice`；`connectByDevice` 固定用 `service.loopback` |
+| `peer_address` 非空，且地址落在 `100.64.0.0/10` 或 `fd7a:115c:a1e0::/48` | tailnet：连接码或固定密码的会话请求同样经 `Peers.Dial` 走明文 HTTP，回环转发用 `Loopback` | `remote_client.go:223` 地址段、`:229` `isTailnetAddress`、`:203` 选客户端；`direct.go:48` `pickLoopback` |
+| `peer_address` 非空，且地址不在上述地址段 | DeskLink 局域网通道：会话请求直接拨 `https://<IP>:47980` 并校验证书指纹，回环转发用 `DirectLoopback`（`ports.LocalTransport`，普通套接字拨号） | `remote_client.go:207`；`direct.go:49` 到 `:53`；`daemon/apiservers.go:665` 创建 `DirectLoopback` |
+
+- `peer_address` 只由桌面端 `Connector.ConnectByCode` 填写（`apps/desktop/internal/connector/connector.go:252`），即用户在"连接码连接"里输入对方 IP；同账号设备列表发起的连接一律为空。
+- 局域网通道并不要求对方真在同一局域网：用户输入公网 IP 且被控端端口可达时同样按局域网通道连接，`endpoint_scope` 会记为 `public`。
+- 被控端侧：局域网接口（`:47980` TLS）与局域网 Sunshine 端口转发由 `shouldForwardOnLAN`（`daemon/hoststream.go:631` 到 `:637`）决定，没有 tailnet 节点或未登录时总是开启，已登录时取"允许局域网连接码连接"设置（`daemon/hoststream.go:352`，`Options.IsLANForwardingEnabled` 默认 true，`daemon/options.go:143`）；调用点 `daemon/hoststream.go:515`（局域网接口）与 `:554`（局域网转发）。
+
+tailnet 通道的链路类型取 `tailnet.LinkMonitor` 每 5 秒一次的快照，判定规则在 `packages/core/tailnet/link.go:80` `ClassifyLink`：ping 结果有 `Endpoint` 为直连，有 `PeerRelay` 为对端中继，有 `DERPRegionCode` 为 DERP 中继；ping 失败时退回对端状态的 `CurAddr`（直连端点）、`PeerRelay`、`Relay`（DERP 区域，必须有 `LastWrite` 才算正在使用）。字段出处为 tailscale.com v1.102.4 `ipn/ipnstate/ipnstate.go:265` 到 `:272`（`PeerStatus.CurAddr`、`Relay`、`PeerRelay`、`LastWrite`）与 `:727` 到 `:753`（`PingResult.Endpoint`、`PeerRelay`、`DERPRegionCode`）。
+
+### 记录内容
+每次有效发起（参数校验通过后）在结果确定时记录一次，连接释放时再记录一次，写入服务日志并保留在内存中最近 `MaxPathCount`（20）条，经 `Service.ListConnectionPaths` 供诊断包 `connection-paths.json` 导出。实现见 `path.go`。
+
+| 字段 | 取值 |
+| --- | --- |
+| `stage` | `connected` 发起成功、`failed` 发起失败、`changed` 会话期间链路变化、`released` 连接释放 |
+| `peer_name` | 与连接记录相同：同账号为设备名，局域网通道为对方 IP |
+| `peer_address` | 控制端拨号的对端地址：局域网通道为用户输入的 IP，tailnet 为对端 tailnet IP，查找对端失败时为空 |
+| `channel` | `lan` 或 `tailnet` |
+| `tailnet_link` | 只在 tailnet 通道有值：`direct`、`relay`（DERP）、`peer-relay`、`offline`、`unknown`（没有快照或快照里找不到该对端） |
+| `relay_region` | 只在 DERP 中继时有值，区域显示名 |
+| `endpoint` | 数据实际发往的地址：局域网通道为对方 IP，tailnet 直连为 WireGuard 端点 `ip:port`，中继时为空 |
+| `endpoint_family` | `ipv4` 或 `ipv6`，IPv4 映射的 IPv6 地址按 `ipv4` 记 |
+| `endpoint_scope` | 按 `net/netip` 判定：`loopback`（`IsLoopback`）、`link-local`（`IsLinkLocalUnicast`）、`private`（`IsPrivate`，即 10/8、172.16/12、192.168/16、fc00::/7）、`shared`（100.64.0.0/10 运营商级 NAT）、`public`（其余 `IsGlobalUnicast`）、`unknown` |
+
+日志消息为 `记录连接路径`，字段同上表，`connected`、`changed` 与 `released` 为 INFO，`failed` 为 WARN 并附 `error`。日志与诊断包只含地址与链路类型，不含连接码、固定密码、会话令牌、PIN 与 tailnet 认证密钥；诊断包导出时 IP 末段按 `redact.RedactText` 替换为 `x`，`endpoint_family` 与 `endpoint_scope` 保留。示例（脱敏后）：
+
+```text
+level=INFO msg=记录连接路径 stage=connected peer_name=home-pc peer_address=100.64.0.x channel=tailnet tailnet_link=direct relay_region="" endpoint=203.0.113.x:41641 endpoint_family=ipv4 endpoint_scope=public
+level=INFO msg=记录连接路径 stage=connected peer_name=192.168.1.x peer_address=192.168.1.x channel=lan tailnet_link="" relay_region="" endpoint=192.168.1.x endpoint_family=ipv4 endpoint_scope=private
+```
+
+### 会话期间的链路变化
+tailnet 通道的连接建立后，`watchPathChanges`（`path.go`）每 2 秒（`defaultPathWatchInterval`）读一次链路快照，与上一次记录的链路对比，下列情况记一条 `changed`，其余不记：
+
+- `tailnet_link` 在 `direct`、`relay`、`peer-relay`、`offline` 之间变化，含建立时为 `unknown`、之后首次取到快照。
+- DERP 中继区域变化。
+- 直连端点的 `endpoint_family` 或 `endpoint_scope` 变化（例如从公网端点换到局域网端点）；同一范围内只换端口或换地址不记。
+
+快照暂时找不到该对端（`unknown`）不算变化，避免快照刷新失败时成对记录；局域网通道不经 tailnet，不监视。监视协程在连接释放时退出，`released` 一条总在最后。快照本身每 5 秒刷新一次，记录的变化时间最多滞后约 7 秒。桌面端中继监视（`docs/modules/desktop/streaming.md`）独立运行，用于界面提示，不写这里的记录。
+
+```text
+level=INFO msg=记录连接路径 stage=changed peer_name=home-pc peer_address=100.64.0.x channel=tailnet tailnet_link=relay relay_region=东京 endpoint="" endpoint_family="" endpoint_scope=""
+```
+
+### 会话 tsnet UDP 统计
+tailnet 会话建立时读取一次本机 tsnet 内置 gVisor netstack 的 UDP 累计计数，连接释放并关闭回环转发后再读一次，记录差值：
+
+| 字段 | 含义 |
+| --- | --- |
+| `udp_packets_received` | netstack 收到的 UDP 数据报数 |
+| `udp_receive_buffer_errors` | 因套接字接收缓冲满被丢弃的 UDP 数据报数，即控制端回环转发从 tsnet 读视频回程不够快时丢的包 |
+| `udp_packets_sent`、`udp_packet_send_errors` | netstack 发出的 UDP 数据报数与发送失败数 |
+| `dropped_packets` | netstack 丢弃的全部数据包数 |
+
+日志消息为 `记录会话 tsnet UDP 统计`，`udp_receive_buffer_errors`、`udp_packet_send_errors` 或 `dropped_packets` 大于 0 时为 WARN，否则 INFO；局域网通道、会话开始时没读到计数时不记录，结束时读取失败记一行 INFO 说明跳过。计数是本机 netstack 的合计，同时有多个 tailnet 会话时差值包含其他会话。
+
+```text
+level=WARN msg="记录会话 tsnet UDP 统计" peer_name=home-pc udp_packets_received=60000 udp_receive_buffer_errors=840 udp_packets_sent=3000 udp_packet_send_errors=0 dropped_packets=2
+```
+
+计数来源：`tailnet.Node.GetNetstackUDPStats`（`packages/core/tailnet/netstack_stats.go`）经 `tsnet.Server.Sys()` 取 `*netstack.Impl`，读它的 `ExpVar()` 中 `counter_udp_receive_buffer_errors` 等键（tailscale.com v1.102.4 `wgengine/netstack/netstack.go:2216`、`:2340` 到 `:2349`）。tailscale 没有其他公开接口暴露该计数，tailscaled 只把它注册为 `expvar` 的 `netstack`（`cmd/tailscaled/netstack.go:37`），tsnet 不注册；`tsnet.Server.Sys` 注释注明不是稳定接口（`tsnet/tsnet.go:2247`），升级 tailscale 后取不到时只跳过统计，不影响连接。
+
 ## 心跳
 - 间隔：首次未知时 10 秒；每次心跳成功后取远端 `lease_seconds` 的三分之一，租约为 0 时沿用上次间隔。
 - 请求：带 `session_id` 与请求头 `x-desklink-session-token`，单次超时 10 秒。

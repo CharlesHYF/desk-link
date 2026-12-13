@@ -1,6 +1,6 @@
 // 在监听端点与目标端点之间转发 TCP 连接和 UDP 数据报
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package ports
 
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -26,6 +27,9 @@ const DefaultDialTimeout = 5 * time.Second
 
 // DefaultUDPIdleTimeout 是 UDP 会话无数据后被回收的时间，串流暂停时不会误回收。
 const DefaultUDPIdleTimeout = 2 * time.Minute
+
+// DefaultUDPSummaryInterval 是 UDP 会话流量汇总日志的默认间隔。
+const DefaultUDPSummaryInterval = 30 * time.Second
 
 // maxDatagramSize 是单个 UDP 数据报的读取缓冲大小。
 const maxDatagramSize = 64 * 1024
@@ -72,12 +76,18 @@ type Route struct {
 	Network       string
 	ListenAddress string
 	TargetAddress string
+	// Purpose 是端口用途（https、http、rtsp、video、control、audio），只写入诊断日志。
+	Purpose string
 }
 
 // ForwardOptions 是转发器的可调参数，零值取默认。
 type ForwardOptions struct {
 	DialTimeout    time.Duration
 	UDPIdleTimeout time.Duration
+	// UDPSummaryInterval 是 UDP 会话流量汇总日志的间隔，零值取 DefaultUDPSummaryInterval。
+	UDPSummaryInterval time.Duration
+	// Logger 记录每条 TCP 连接与每个 UDP 会话的诊断日志，为 nil 时不记录。
+	Logger *slog.Logger
 }
 
 // Forwarder 持有一组正在运行的转发，Close 后全部停止。
@@ -93,6 +103,10 @@ type Forwarder struct {
 	activeConns map[net.Conn]struct{}
 	waitGroup   sync.WaitGroup
 	closeSignal chan struct{}
+	// traffic 按路由顺序累计流量，未设置 Logger 时为空，只在 StartForwarder 内追加。
+	traffic []*routeTraffic
+	// summaryMutex 串行化流量汇总，保证每次汇总的增量不重叠。
+	summaryMutex sync.Mutex
 }
 
 // StartForwarder 在 listenOn 上监听全部路由并转发到 dialTo；任一路由监听失败时回滚已开的监听。
@@ -103,6 +117,10 @@ func StartForwarder(listenOn Transport, dialTo Transport, routes []Route, option
 
 	if options.UDPIdleTimeout <= 0 {
 		options.UDPIdleTimeout = DefaultUDPIdleTimeout
+	}
+
+	if options.UDPSummaryInterval <= 0 {
+		options.UDPSummaryInterval = DefaultUDPSummaryInterval
 	}
 
 	forwarder := &Forwarder{
@@ -126,7 +144,7 @@ func StartForwarder(listenOn Transport, dialTo Transport, routes []Route, option
 	return forwarder, nil
 }
 
-// Close 关闭全部监听与活动连接并等待转发协程退出，重复调用无副作用。
+// Close 关闭全部监听与活动连接并等待转发协程退出，设置了 Logger 时记录一次流量汇总，重复调用无副作用。
 func (forwarder *Forwarder) Close() error {
 	forwarder.mutex.Lock()
 
@@ -153,12 +171,19 @@ func (forwarder *Forwarder) Close() error {
 
 	forwarder.mutex.Unlock()
 	forwarder.waitGroup.Wait()
+	forwarder.LogTrafficSummary(summaryReasonForwarderClosed)
 
 	return nil
 }
 
 // startRoute 按协议开启一条路由的监听与转发协程。
 func (forwarder *Forwarder) startRoute(route Route) error {
+	traffic := newRouteTraffic(forwarder.options.Logger, route)
+
+	if traffic != nil {
+		forwarder.traffic = append(forwarder.traffic, traffic)
+	}
+
 	switch route.Network {
 	case NetworkTCP:
 		listener, err := forwarder.listenOn.Listen(NetworkTCP, route.ListenAddress)
@@ -173,7 +198,7 @@ func (forwarder *Forwarder) startRoute(route Route) error {
 
 		forwarder.waitGroup.Add(1)
 
-		go forwarder.acceptTCP(listener, route.TargetAddress)
+		go forwarder.acceptTCP(listener, route, traffic)
 
 		return nil
 	case NetworkUDP:
@@ -191,7 +216,7 @@ func (forwarder *Forwarder) startRoute(route Route) error {
 
 		forwarder.waitGroup.Add(1)
 
-		go forwarder.serveUDP(packetConn, route.TargetAddress)
+		go forwarder.serveUDP(packetConn, route, traffic)
 
 		return nil
 	default:
@@ -257,7 +282,7 @@ func (forwarder *Forwarder) untrackConn(connection net.Conn) {
 }
 
 // acceptTCP 接收连接并为每个连接启动转发协程，监听关闭后退出。
-func (forwarder *Forwarder) acceptTCP(listener net.Listener, targetAddress string) {
+func (forwarder *Forwarder) acceptTCP(listener net.Listener, route Route, traffic *routeTraffic) {
 	defer forwarder.waitGroup.Done()
 
 	for {
@@ -269,12 +294,12 @@ func (forwarder *Forwarder) acceptTCP(listener net.Listener, targetAddress strin
 
 		forwarder.waitGroup.Add(1)
 
-		go forwarder.relayTCP(clientConn, targetAddress)
+		go forwarder.relayTCP(clientConn, route, traffic)
 	}
 }
 
-// relayTCP 连接目标并双向复制数据，任一方向结束后半关闭对端写入。
-func (forwarder *Forwarder) relayTCP(clientConn net.Conn, targetAddress string) {
+// relayTCP 连接目标并双向复制数据，任一方向结束后半关闭对端写入；设置了 Logger 时记录连接建立与结束。
+func (forwarder *Forwarder) relayTCP(clientConn net.Conn, route Route, traffic *routeTraffic) {
 	defer forwarder.waitGroup.Done()
 
 	if !forwarder.trackConn(clientConn) {
@@ -283,36 +308,55 @@ func (forwarder *Forwarder) relayTCP(clientConn net.Conn, targetAddress string) 
 
 	defer forwarder.untrackConn(clientConn)
 
+	traffic.addConnection()
+	trace := newTCPTrace(forwarder.options.Logger, route, clientConn.RemoteAddr(), traffic)
 	dialContext, cancel := context.WithTimeout(context.Background(), forwarder.options.DialTimeout)
 	defer cancel()
 
-	targetConn, err := forwarder.dialTo.Dial(dialContext, NetworkTCP, targetAddress)
+	targetConn, err := forwarder.dialTo.Dial(dialContext, NetworkTCP, route.TargetAddress)
+	trace.markDialed()
 
 	if err != nil {
+		traffic.addDialFailure()
+		trace.recordEnd(closeReasonDialFailed, err)
+		trace.logEnd()
+
 		return
 	}
 
 	if !forwarder.trackConn(targetConn) {
+		trace.recordEnd(closeReasonForwarderClosed, nil)
+		trace.logEnd()
+
 		return
 	}
 
 	defer forwarder.untrackConn(targetConn)
 
+	trace.logStart()
+
 	var copyGroup sync.WaitGroup
 
 	copyGroup.Add(2)
 
-	go copyAndHalfClose(&copyGroup, targetConn, clientConn)
-	go copyAndHalfClose(&copyGroup, clientConn, targetConn)
+	go forwarder.copyAndHalfClose(&copyGroup, trace, traffic, directionFromPeer, targetConn, clientConn)
+	go forwarder.copyAndHalfClose(&copyGroup, trace, traffic, directionFromTarget, clientConn, targetConn)
 
 	copyGroup.Wait()
+	trace.logEnd()
 }
 
-// copyAndHalfClose 把 source 的数据复制到 destination，结束后通知 destination 不再有数据。
-func copyAndHalfClose(copyGroup *sync.WaitGroup, destination net.Conn, source net.Conn) {
+// copyAndHalfClose 把 source 的数据复制到 destination，结束后通知 destination 不再有数据；trace 非 nil 时统计字节、读写错误并记录结束原因。
+func (forwarder *Forwarder) copyAndHalfClose(copyGroup *sync.WaitGroup, trace *tcpTrace, traffic *routeTraffic, direction trafficDirection, destination net.Conn, source net.Conn) {
 	defer copyGroup.Done()
 
-	_, _ = io.Copy(destination, source)
+	if trace == nil {
+		_, _ = io.Copy(destination, source)
+	} else {
+		isWriteError, err := trace.copyCounting(direction, destination, source)
+		forwarder.countIOError(traffic, err, isWriteError)
+		trace.recordEnd(forwarder.classifyCopyEnd(direction, err), err)
+	}
 
 	halfCloser, isHalfCloser := destination.(interface{ CloseWrite() error })
 
@@ -325,18 +369,72 @@ func copyAndHalfClose(copyGroup *sync.WaitGroup, destination net.Conn, source ne
 	_ = destination.Close()
 }
 
-// udpSession 是一个客户端地址对应的上游连接。
+// classifyCopyEnd 按复制方向与错误判断连接结束原因，转发器已关闭时一律记为转发器关闭。
+func (forwarder *Forwarder) classifyCopyEnd(direction trafficDirection, err error) string {
+	if forwarder.isClosing() {
+		return closeReasonForwarderClosed
+	}
+
+	if err == nil && direction == directionFromPeer {
+		return closeReasonPeerEOF
+	}
+
+	if err == nil {
+		return closeReasonTargetEOF
+	}
+
+	if isIdleTimeout(err) {
+		return closeReasonTimeout
+	}
+
+	return closeReasonError
+}
+
+// countIOError 累计一次读或写错误，转发器关闭引起的错误与读超时不计入。
+func (forwarder *Forwarder) countIOError(traffic *routeTraffic, err error, isWriteError bool) {
+	if err == nil || forwarder.isClosing() || isIdleTimeout(err) {
+		return
+	}
+
+	if isWriteError {
+		traffic.addWriteError()
+
+		return
+	}
+
+	traffic.addReadError()
+}
+
+// isClosing 判断 Close 是否已经开始。
+func (forwarder *Forwarder) isClosing() bool {
+	select {
+	case <-forwarder.closeSignal:
+		return true
+	default:
+		return false
+	}
+}
+
+// udpSession 是一个客户端地址对应的上游连接，trace 在未设置 Logger 时为 nil。
 type udpSession struct {
 	upstream     net.Conn
 	lastActiveAt atomic.Int64
+	trace        *udpTrace
+	traffic      *routeTraffic
 }
 
 // serveUDP 读取客户端数据报并按客户端地址分发到各自的上游连接。
 // sessions 由本协程与回程协程共同读写，经 sessionMutex 同步。
-func (forwarder *Forwarder) serveUDP(packetConn net.PacketConn, targetAddress string) {
+func (forwarder *Forwarder) serveUDP(packetConn net.PacketConn, route Route, traffic *routeTraffic) {
 	defer forwarder.waitGroup.Done()
 
 	var sessionMutex sync.Mutex
+
+	dialFailures := udpDialFailureLog{
+		logger:   forwarder.options.Logger,
+		route:    route,
+		interval: forwarder.options.UDPSummaryInterval,
+	}
 
 	sessions := make(map[string]*udpSession)
 	buffer := make([]byte, maxDatagramSize)
@@ -345,6 +443,8 @@ func (forwarder *Forwarder) serveUDP(packetConn net.PacketConn, targetAddress st
 		size, clientAddr, err := packetConn.ReadFrom(buffer)
 
 		if err != nil {
+			forwarder.countIOError(traffic, err, false)
+
 			return
 		}
 
@@ -355,11 +455,20 @@ func (forwarder *Forwarder) serveUDP(packetConn net.PacketConn, targetAddress st
 		sessionMutex.Unlock()
 
 		if session == nil {
-			session = forwarder.openUDPSession(targetAddress)
+			openedSession, err := forwarder.openUDPSession(route, clientAddr, traffic)
 
-			if session == nil {
+			if err != nil {
+				traffic.addDialFailure()
+				dialFailures.record(clientAddr, err)
+
 				continue
 			}
+
+			if openedSession == nil {
+				continue
+			}
+
+			session = openedSession
 
 			sessionMutex.Lock()
 			sessions[clientKey] = session
@@ -377,34 +486,49 @@ func (forwarder *Forwarder) serveUDP(packetConn net.PacketConn, targetAddress st
 			forwarder.waitGroup.Add(1)
 
 			go forwarder.relayUDPReplies(packetConn, clientAddr, session, removeSession)
+
+			if session.trace != nil {
+				forwarder.waitGroup.Add(1)
+
+				go forwarder.summarizeUDPSession(session.trace)
+			}
 		}
 
 		session.lastActiveAt.Store(time.Now().UnixNano())
-		_, _ = session.upstream.Write(buffer[:size])
+		_, writeErr := session.upstream.Write(buffer[:size])
+		forwarder.countIOError(traffic, writeErr, true)
+		session.trace.addPacket(directionFromPeer, size)
 	}
 }
 
-// openUDPSession 连接上游并创建会话，失败时返回 nil 丢弃该数据报。
-func (forwarder *Forwarder) openUDPSession(targetAddress string) *udpSession {
+// openUDPSession 连接上游并创建会话，拨号失败返回错误，转发器已关闭时返回 nil 会话，两种情况都丢弃该数据报。
+func (forwarder *Forwarder) openUDPSession(route Route, clientAddr net.Addr, traffic *routeTraffic) (*udpSession, error) {
 	dialContext, cancel := context.WithTimeout(context.Background(), forwarder.options.DialTimeout)
 	defer cancel()
 
-	upstream, err := forwarder.dialTo.Dial(dialContext, NetworkUDP, targetAddress)
+	dialStartedAt := time.Now()
+	upstream, err := forwarder.dialTo.Dial(dialContext, NetworkUDP, route.TargetAddress)
 
 	if err != nil {
-		return nil
+		return nil, err
 	}
 
 	configureUDPBuffers(upstream)
 
 	if !forwarder.trackConn(upstream) {
-		return nil
+		return nil, nil
 	}
 
-	session := &udpSession{upstream: upstream}
+	traffic.addConnection()
+	session := &udpSession{
+		upstream: upstream,
+		trace:    newUDPTrace(forwarder.options.Logger, route, clientAddr, time.Since(dialStartedAt), forwarder.options.UDPSummaryInterval, traffic),
+		traffic:  traffic,
+	}
 	session.lastActiveAt.Store(time.Now().UnixNano())
+	session.trace.logStart()
 
-	return session
+	return session, nil
 }
 
 // relayUDPReplies 把上游回包写回客户端，连续空闲超过阈值后回收会话。
@@ -422,7 +546,9 @@ func (forwarder *Forwarder) relayUDPReplies(packetConn net.PacketConn, clientAdd
 
 		if err == nil {
 			session.lastActiveAt.Store(time.Now().UnixNano())
-			_, _ = packetConn.WriteTo(buffer[:size], clientAddr)
+			_, writeErr := packetConn.WriteTo(buffer[:size], clientAddr)
+			forwarder.countIOError(session.traffic, writeErr, true)
+			session.trace.addPacket(directionFromTarget, size)
 
 			continue
 		}
@@ -433,7 +559,20 @@ func (forwarder *Forwarder) relayUDPReplies(packetConn net.PacketConn, clientAdd
 			if idleDuration < forwarder.options.UDPIdleTimeout {
 				continue
 			}
+
+			session.trace.finish(closeReasonIdleTimeout, nil)
+
+			return
 		}
+
+		if forwarder.isClosing() {
+			session.trace.finish(closeReasonForwarderClosed, nil)
+
+			return
+		}
+
+		session.traffic.addReadError()
+		session.trace.finish(closeReasonError, err)
 
 		return
 	}

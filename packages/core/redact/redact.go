@@ -1,8 +1,8 @@
 // 日志与诊断文本的敏感信息脱敏
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
-// Package redact 提供邮箱、IP、私钥与凭据字段的脱敏函数，被控端服务与桌面端导出诊断包时共用。
+// Package redact 提供邮箱、IP、私钥、凭据字段与配对参数的脱敏函数，被控端服务与桌面端导出诊断包时共用。
 package redact
 
 import (
@@ -28,7 +28,12 @@ var (
 	emailPattern           = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	ipv4Pattern            = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 	credentialFieldPattern = regexp.MustCompile(`(?i)((?:code|password|pin|token|credential|secret)\b"?\s*[:=]\s*)("(?:[^"\\]|\\.)*"|[^\s,;&}\]]+)`)
+	pairingParamPattern    = regexp.MustCompile(`(?i)\b(` + pairingParamNames + `)(=| -- )[^\s&"'<]+`)
+	pairingElementPattern  = regexp.MustCompile(`(?i)<(` + pairingParamNames + `)>[^<]+</`)
 )
+
+// pairingParamNames 是 Moonlight 配对与启动请求中可用于离线穷举 PIN 或解密串流输入的参数名，长名排在前缀相同的短名之前。
+const pairingParamNames = `serverchallengeresp|serverchallenge|clientchallenge|clientpairingsecret|clientcert|challengeresponse|pairingsecret|plaincert|salt|rikey`
 
 // MaskEmail 保留邮箱首字符与域名，其余替换为 ***，例如 alice@example.com 变为 a***@example.com。
 func MaskEmail(email string) string {
@@ -66,7 +71,7 @@ func MaskIP(address string) string {
 	return maskIPv6Text(address)
 }
 
-// RedactText 依次脱敏文本中的 PEM 私钥、密钥串、邮箱、IP 与凭据字段，设备名、回环地址与端口号保持原样。
+// RedactText 依次脱敏文本中的 PEM 私钥、密钥串、邮箱、IP、配对参数与凭据字段，设备名、回环地址与端口号保持原样。
 func RedactText(text string) string {
 	if text == "" {
 		return text
@@ -88,6 +93,8 @@ func RedactText(text string) string {
 
 	text = ipv4Pattern.ReplaceAllStringFunc(text, redactIPv4Match)
 	text = replaceIPv6Candidates(text)
+	text = pairingParamPattern.ReplaceAllString(text, "${1}${2}"+maskedValue)
+	text = pairingElementPattern.ReplaceAllString(text, "<${1}>"+maskedValue+"</")
 	text = credentialFieldPattern.ReplaceAllStringFunc(text, redactCredentialField)
 
 	return text
