@@ -13,7 +13,7 @@
 | DD-007 | P1 | 返回值空值处理 | 假运行时返回 null | listPeerLinks、getLocalStatus | 空数组替代 null，tailscaleIps 补为空数组 | 与预计一致 | Pass | `desk.test.ts` |
 | DD-008 | P0 | 十一个 desk:* 事件订阅与取消订阅 | 假运行时 | 十一个 onXxx（含 clipboard-state、clipboard-synced、clipboard-skipped、transfer-started、transfer-progress、transfer-finished） | 订阅对应事件名，载荷交给处理函数，取消订阅调用运行时返回的取消函数；运行时加载前取消则不订阅 | 与预计一致 | Pass | `desk.test.ts` Wails 数据源事件订阅 |
 | DD-009 | P0 | 数据源选择 | 无 Wails、已注入、宿主存在但未注入 | 读取本机状态 | 无 Wails 用模拟实现，已注入用真实服务，未注入时等待 wails:runtime-config-ready | 与预计一致 | Pass | `desk.test.ts` 桌面数据源选择与快照合并 |
-| DD-010 | P0 | 快照只含真实字段 | Wails 环境，真实服务返回运行中状态与设备 | loadSnapshot | 账号、本机名称/系统/tailnet IP、设备来自真实服务；局域网 IP、连接码、固定密码、证书指纹、控制端、连接记录、传输、组件版本、更新说明、安装/卸载任务为空值或安全默认值，串流统计为空；不合并模拟数据 | 与预计一致 | Pass | `desk.test.ts` Wails 窗口内快照只含真实服务字段，没有真实来源的字段为空值或安全默认值 |
+| DD-010 | P0 | 快照只含真实字段 | Wails 环境，真实服务返回运行中状态与设备 | loadSnapshot | 账号、本机名称/系统/tailnet IP、设备来自真实服务；局域网 IP、连接码、固定密码、证书指纹、控制端、连接记录、传输、更新说明、安装/卸载任务为空值或安全默认值，串流统计为空；不合并模拟数据 | 与预计一致 | Pass | `desk.test.ts` Wails 窗口内快照只含真实服务字段，没有真实来源的字段为空值或安全默认值 |
 | DD-011 | P1 | 快照边界 | 节点未运行；真实服务失败 | loadSnapshot | 未运行不请求设备；失败时账号、设备、连接记录为空，连接码为空 | 与预计一致 | Pass | `desk.test.ts` 真实服务读取失败时快照退回空账号、空设备与空连接记录 |
 | DD-012 | P0 | 模拟登录 | 浏览器模式，假定时器 | startLogin、等待 3 秒 | 先推送 needs-login 与登录链接，3 秒后推送 isLoginFinished；期间退出账号则不再自动完成 | 与预计一致 | Pass | `desk.test.ts` 浏览器模拟实现 |
 | DD-013 | P0 | 模拟连接四步 | 浏览器模式，假定时器 | connectDevice | 依次推送 network、identity、pairing、streaming，最后推送成功 | 与预计一致 | Pass | `desk.test.ts` |

@@ -1,6 +1,6 @@
 // 测试用 Sunshine 替身，由测试二进制自身按 Sunshine 命令行约定冒充
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package sunshine
 
@@ -54,8 +54,12 @@ type fakeState struct {
 	Password string `json:"password"`
 }
 
-// TestMain 在替身模式下直接运行替身，否则运行正常测试。
+// TestMain 在替身模式或锁定端口子进程模式下直接运行对应逻辑，否则运行正常测试。
 func TestMain(m *testing.M) {
+	if os.Getenv(reserveBaseChildEnv) != "" {
+		os.Exit(runReserveBaseChild())
+	}
+
 	mode := os.Getenv(fakeModeEnv)
 
 	if mode != "" {

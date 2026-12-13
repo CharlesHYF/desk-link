@@ -58,7 +58,7 @@
 | FE-055 | P0 | 更新操作的成功与失败 | spy updateDataSource | checkUpdateNow、startUpdateInstall、changeAutoCheck | 检查成功写状态；失败记录 actionError 并重读状态；检查中重复调用只请求一次；开始更新被拒绝记录错误；开关保存失败时恢复后端实际值 | 与预计一致 | Pass | 同上 |
 | FE-056 | P0 | 右上角新版本入口 | 模拟更新状态，挂载 Shell | 无新版本、available、事件推送、点击入口 | 无新版本不显示；显示"有新版本 {版本号}"；收到事件后出现；点击打开弹窗并展示更新说明 | 与预计一致 | Pass | `tests/views/update.test.ts` |
 | FE-057 | P0 | 更新弹窗各阶段 | 设置 available、downloading、waiting-session、failed | 打开弹窗，点下载并安装、稍后、重试 | available 显示"下载并安装"与"稍后"，点下载调用 StartUpdate，点稍后只关闭；下载中显示百分比且无开始按钮；waiting-session 显示"会话结束后将自动安装更新"；failed 显示校验失败文案并可重试；StartUpdate 被拒绝时显示错误 | 与预计一致 | Pass | 同上 |
-| FE-058 | P0 | 设置页更新区 | 挂载 UpdateSection | 空闲、立即检查、检查失败、切换自动检查、发现新版本 | 显示当前版本与"尚未检查"；立即检查调用 CheckUpdate 并显示"查看更新"；失败显示后端原因；没有检查错误时显示 installResultMessage；开关反映后端值并调用 SetAutoCheck；组件版本标注"随 DeskLink {版本} 更新" | 与预计一致 | Pass | 同上 |
+| FE-058 | P0 | 设置页更新区 | 挂载 UpdateSection | 空闲、立即检查、检查失败、切换自动检查、发现新版本 | 显示当前版本与"尚未检查"；立即检查调用 CheckUpdate 并显示"查看更新"；失败显示后端原因；没有检查错误时显示 installResultMessage；开关反映后端值并调用 SetAutoCheck；不显示组件版本区块（2026-12-11 去掉） | 与预计一致 | Pass | 同上 |
 | FE-059 | P0 | 画质数据源的 Wails 绑定调用 | mock Call.ByName | 调用 getQualityOptions、stopWatchingHostInfo、saveQualitySelection、getDefaultPreset、setDefaultPreset、switchDisplay、restorePreset | 绑定全名为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/streaming.Service.<方法>`，请求对象原样传入，GetDefaultPreset 不带参数；后端返回错误时抛给调用方 | 与预计一致 | Pass | `tests/services/quality.test.ts` |
 | FE-060 | P0 | 画质事件订阅与取消 | mock Events.On | 订阅 quality:options、quality:relay-downgraded、quality:direct-restored；订阅完成前取消 | 事件名正确并转发 event.data，取消后释放订阅；订阅完成前取消不再注册 | 与预计一致 | Pass | 同上 |
 | FE-061 | P0 | 画质数据源选择 | 有无 window._wails.environment | 导入 services/index.ts 调用 qualityDataSource | 有 environment 走 Wails 并订阅 Wails 事件，无则走模拟实现且不调用 Wails | 与预计一致 | Pass | 同上 |
@@ -105,3 +105,4 @@
 | FE-102 | P1 | 浏览器模拟的连接记录、局域网开关与诊断导出 | 非 Wails 环境 | 调用 mockConnectionRecordDataSource、mockDeskDataSource.exportDiagnostics | 按方向与结果筛选，清空后为空；局域网开关写入连接码状态；诊断导出返回保存路径；结束被控会话推送无会话事件 | 与预计一致 | Pass | `tests/services/desk.test.ts` |
 | FE-103 | P0 | 被控分区不含防窥开关 | 设置数据源为假实现，防窥推迟到后续版本（2026-12-08 负责人决定，decisions.md 31），界面入口与 `isPrivacyAutoOn` 字段删除 | 挂载被控分区 | 找不到 `host-privacy-auto-on`，文本不含"防窥" | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
 | FE-104 | P0 | （作废）被控时自动开启防窥开关保存与回滚 | 原 FE-094 中的防窥开关两个用例（保存到设置、失败回滚），决策 31 删除入口 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |
+| FE-105 | P1 | 设置页关于区不含卸载区块 | 挂载 AboutSection | 无 | 显示 DeskLink 与开源组件许可，不出现"卸载"文字与 macOS 卸载说明（2026-12-11 去掉卸载区块） | 与预计一致 | Pass | `tests/views/aboutSection.test.ts` |

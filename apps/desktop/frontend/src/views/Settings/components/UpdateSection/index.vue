@@ -1,7 +1,7 @@
 <!--
-更新设置：检查更新、组件版本、自动检查开关与串流中推迟安装
+更新设置：检查更新、自动检查开关与串流中推迟安装
 创建日期：2026-12-04
-修改日期：2026-12-07
+修改日期：2026-12-11
 -->
 <template>
 	<div
@@ -57,42 +57,6 @@
 		</ChCard>
 
 		<ChCard
-			title="组件版本"
-			subtitle="均随安装包离线内置，一起更新"
-			:reveal="false"
-		>
-			<div
-				v-for="component in deskData.componentVersions"
-				:key="component.name"
-				class="update-section__row"
-			>
-				<span
-					class="update-section__name"
-				>
-					{{ component.name }}
-				</span>
-
-				<span
-					class="desk-mono desk-faint"
-				>
-					{{ component.current }}
-				</span>
-
-				<Transition
-					name="desk-swap"
-					mode="out-in"
-				>
-					<ChTag
-						:key="`${component.name}-${hasNewVersion}`"
-						:type="hasNewVersion ? 'primary' : 'success'"
-					>
-						{{ hasNewVersion ? `随 DeskLink ${updateState.status.latestVersion} 更新` : "已是最新" }}
-					</ChTag>
-				</Transition>
-			</div>
-		</ChCard>
-
-		<ChCard
 			:reveal="false"
 		>
 			<SettingRow
@@ -123,7 +87,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { changeAutoCheck, checkUpdateNow, deskData, hasNewVersion, prototypeState, updateDownloadPercent, updateState } from "@/store";
+import { changeAutoCheck, checkUpdateNow, hasNewVersion, prototypeState, updateDownloadPercent, updateState } from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
 
 interface StatusText {
@@ -234,28 +198,5 @@ const statusText = computed<StatusText>(() => {
 .update-section__status {
 	display: grid;
 	gap: var(--desk-space-1);
-}
-
-.update-section__row {
-	display: grid;
-	grid-template-columns: 1fr 120px 150px;
-	align-items: center;
-	padding: var(--desk-settings-row-pad) 0;
-}
-
-.update-section__row + .update-section__row {
-	border-top: 1px solid var(--ch-border);
-}
-
-.update-section__row:first-child {
-	padding-top: 0;
-}
-
-.update-section__row:last-child {
-	padding-bottom: 0;
-}
-
-.update-section__name {
-	font-weight: 500;
 }
 </style>
