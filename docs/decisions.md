@@ -583,3 +583,8 @@
 **理由**：设备主人要求控制端不再出现显示明文 PIN 的 Moonlight 窗口。配对协议、客户端身份与主机条目格式都能从 moonlight-qt 源码逐项核实（`docs/notes.md` 的"Moonlight 配对协议与主机条目格式"调查记录），DeskLink 用的是 Moonlight 自己的身份与配置，Moonlight 串流时读到的状态与它自己配对后完全相同；不改 Moonlight 源码，也就没有分支维护与 GPL 源码提供的负担。直接调用协议还能精确区分 PIN 错误、签名失败、证书不一致与被控端忙，不再依赖日志文本。
 **影响**：配对期间控制端不出现任何 Moonlight 窗口，PIN 不再出现在命令行参数、进程输出与日志中。失败原因仍包装 `ErrPairFailed`，连接器与界面无需改动。DeskLink 需要跟随 Moonlight 升级核对配对协议与 `Moonlight.ini` 的键名，Moonlight 升级属于依赖升级，须走回归。Moonlight 接受 DeskLink 写入的主机条目直接串流尚待两台真机实测。
 **放弃的方案**：修改 Moonlight 源码隐藏配对窗口（需要维护两套构建与 GPL 源码，每次升级重打补丁）；用系统手段隐藏 Moonlight 窗口（macOS 与 Windows 各需一套窗口操作，窗口仍会短暂闪现，且依赖窗口标题等不稳定特征）。
+## 80. macOS Sunshine 本轮保持 ad-hoc 签名，界面引导删除失效的授权条目（2026-12-13）
+**选择**：内置 Sunshine.app 继续用 ad-hoc 签名；权限列表在用户点"已在系统设置授权，重新检查"后仍未授权时，以及更新后重新授权弹框中，提示在系统设置里选中"Sunshine"点"-"删除后再点"去授权"重新添加。打包时同一 Sunshine 提交只构建一次并复用同一份 Sunshine.app，只更新 DeskLink 时不改变 Sunshine 的签名。
+**理由**：ad-hoc 签名的指定要求是 `cdhash H"..."`，每次重建都会变化(2026-12-11 版为 `b8eedd37...`，2026-12-13 版为 `7113285...`)；TCC 按授权时记录的指定要求核对进程，旧条目在系统设置里仍显示打开但对新构建无效，Sunshine 启动时再次请求录屏，形成每次重新检查都弹出系统录屏提示的循环。稳定的指定要求需要受信任的签名证书：本机没有任何有效签名身份(`security find-identity -p codesigning -v` 为 0)，自签证书在未设为受信任时 codesign 报 `no identity found`，设为受信任需要修改设备主人的证书信任设置。
+**影响**：Sunshine 每换一次构建，设备主人需要删除旧条目并重新授权一次；DeskLink 自身更新不受影响。改用 Developer ID Application 证书签名后指定要求按团队与证书固定，升级不再需要重新授权，这需要设备主人的付费开发者账号，列为待确认。
+**放弃的方案**：ad-hoc 签名附带只含 identifier 的显式指定要求，任何自签同一 identifier 的程序都能继承录屏与键鼠权限；自动执行 `tccutil reset` 清除授权，属于替用户改动系统权限。
