@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/autostart-uninstall",
+ "verified_sha": "ca67d516aa7a4a71604f2e682d80cf2499ae9aa6",
+ "base_sha": "1d2eabb559dcb0772babfe85d336d9a94224af0f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:afb57e141818f945b",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/autostart-uninstall:ca67d516aa7a",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "0449f42f4771e2f46a520e72032b989ed4a3ff2e6d57ab470c3443b4a4a58558",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.262s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t5.925s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/presence/... ./apps/desktop/internal/settings/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "89d70a18f114df07000ea93ff8281739e3d3bb81d2fc281758e8125a0f856c30",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-548740175/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "go test ./apps/installer/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "517990abd281484d149ed75ddb589fc854a1bd77d195e4ff3a2cf487ab7e09a7",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-721510027/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "GOOS=windows go vet ./apps/installer/... ./apps/desktop/...",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "go test ./apps/host-service/internal/cleanup/... ./packages/core/macdeploy/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7df79a4378890ad9c38d3bea5e0d8df3c59f395443d07755f507631f12d31d4a",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/cleanup\t0.813s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/macdeploy\t4.839s"
+  },
+  {
+   "cmd": "cd apps/desktop/frontend && npx vitest run tests/views/installer.test.ts tests/views/uninstaller.test.ts tests/views/onboarding.test.ts",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "acd7f0f7eddd8b2935c35e5f24251141fbd06a3d7149892f0bb1592b14d3c715",
+   "output_tail": " ✓ tests/views/installer.test.ts (18 tests) 139ms\n ✓ tests/views/onboarding.test.ts (58 tests) 400ms\n\n Test Files  3 passed (3)\n      Tests  87 passed (87)\n   Start at  16:54:13\n   Duration  2.31s (transform 1.33s, setup 17ms, collect 4.48s, tests 610ms, environment 647ms, prepare 97ms)\n"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 44d7595cd8547883438d7ab731038a1bcb2ca579",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/host-service/internal/cleanup/users.go",
+   "line": 91,
+   "description": "符号链接防护只校验 userPath 的父目录链，userPath 自身是链接时依赖 os.RemoveAll 只删链接；检查与删除之间有低风险 TOCTOU 窗口。",
+   "evidence": "checkUserPathParent 用 EvalSymlinks；residue_test.go 覆盖父目录为链接的场景。"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/installer/internal/winsys/winsys.go",
+   "line": 0,
+   "description": "创建时间读取失败时不算后代，可能漏杀但不会误杀。",
+   "evidence": "CreatedAt 为 0 时 continue；Windows 真实实现只经交叉 vet。"
+  }
+ ],
+ "summary": "四项改动的实现、测试与文档一致，未发现阻塞缺陷。Go 的 presence/settings、installer、cleanup、macdeploy 测试，GOOS=windows 的 vet，前端 vitest 三个文件（87 项）与 scripts/check.sh 增量校验均实跑通过。",
+ "created_at": "2026-12-13T08:54:29Z"
+}
