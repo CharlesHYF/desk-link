@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/ci-flaky-tests",
+ "verified_sha": "e655aebf70e308e82f238d1b5e1763018398080f",
+ "base_sha": "adbb8a34bf4af9e879b3529d59c6dbe14df999a1",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:ad284dbfd3724f5a4",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/ci-flaky-tests:e655aebf70e3",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "a8a8b655140c6f8124a89c172b9bba592f74bcabc0cda01cdd48fac122a76c19",
+  "output_tail": "[case] 核心脱敏规则对齐 packages/core/redact\n[case] redact_log_file\n[case] slice_log_window\n[case] read_go_buildinfo\n[case] 时间窗口参数\n[case] main 完整采集\n[OK] 证据采集脚本测试全部通过\n[OK] 测试执行完毕(实际执行 7 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./packages/core/ports/ -race -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "0c9d36354a851e540636e777773e07b52b2594968efc40689c96a233771b1784",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t3.414s"
+  },
+  {
+   "cmd": "go test ./packages/core/ports/ -run TestForwarderTrafficSummaryReportsDeltaSinceLastSummary -count=1000",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a516dbc0e274c5b137fa11ad7c52f755fa6a03576df2d93566093bffd0d0ff5a",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t1.223s"
+  },
+  {
+   "cmd": "go test ./packages/core/sunshine/ -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "42eb7383c663b80605e90d8184818c6a4576fa44972be512d6b11e4252b80a9b",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t15.355s"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed adbb8a34",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/core/ports/forward.go",
+   "line": 548,
+   "description": "新增注释可更简短。",
+   "evidence": "check.sh 通过。"
+  }
+ ],
+ "summary": "784d0e2 只调整 UDP 两个方向的计数与写出顺序，根因成立，writeErrors 计数与空闲续期未变，与文档字段定义一致；此前核过的端口候选与事件推送修复仍成立。",
+ "created_at": "2026-12-13T11:32:12Z"
+}
