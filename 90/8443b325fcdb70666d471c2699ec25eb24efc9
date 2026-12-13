@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-ui-errors",
+ "verified_sha": "908443b325fcdb70666d471c2699ec25eb24efc9",
+ "base_sha": "3e28ce8f3813f5dee9a745644d7731e48330aa91",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a5e11ab71775efa14",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-ui-errors:908443b325fc",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "8fb6557265bf63ad22618786b9b073eff51c5c89e3bd6637321e3e52a974e1ed",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t(cached)\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t(cached)\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/ -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "150539a71370fb1f9c67ac957de3f1af063028e8ba05df4b0cea1712f4931d05",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t9.407s"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/ -race -run 'PinMasking|StageFive|EmptyCertificate' -count=3",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "a50894bad8120fcf03a8587f87b398d50e435747dfe8f5c58677940772b899d3",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.941s"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed origin/main",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/moonlight_test.go",
+   "line": 578,
+   "description": "仓库内没有自重复 PIN（如 1212）跨写入拆分的回归用例，验证者用临时测试确认实现正确。",
+   "evidence": "临时检出中 PIN 1212、1111、1213 在每个拆分点切成两次写入后输出均为 a****b。"
+  }
+ ],
+ "summary": "原因分析成立：Windows 日志监视读 outputLogPath，旧写入器总是暂存末尾 PIN 长度减 1 字节，失败行末尾要等进程退出后才写出。新规则只暂存末尾与 PIN 开头相同的最长后缀，跨写入拆分的 PIN（含自重复 PIN）仍被脱敏，Flush 不重复也不丢字节；新测试在修复前失败、修复后通过。",
+ "created_at": "2026-12-13T10:02:13Z"
+}
