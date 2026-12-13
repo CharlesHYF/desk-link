@@ -1,6 +1,6 @@
 // 启动 tailnet 接口与本地接口（含 LocalService、ConnectionService 与 LocalTransferService）两个 ConnectRPC 服务
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -255,7 +255,7 @@ func newRecordStore(options Options, logger *slog.Logger) *records.Store {
 }
 
 // newDiagnosticsCollector 创建诊断信息导出器，日志目录取 GetLogDir 与服务写日志的目录一致，目录解析失败或 Sunshine 配置目录没有配置时压缩包不含对应日志。
-func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links localservice.PeerLinkSource, store *records.Store, stream *hostStream, options Options) *diagnostics.Collector {
+func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links localservice.PeerLinkSource, store *records.Store, paths diagnostics.PathSource, stream *hostStream, options Options) *diagnostics.Collector {
 	logDir, err := GetLogDir()
 	if err != nil {
 		logger.Warn("解析服务日志目录失败，诊断包不含服务日志", "error", err)
@@ -267,6 +267,7 @@ func newDiagnosticsCollector(logger *slog.Logger, node ServiceNode, links locals
 		Node:              node,
 		Ports:             &streamPortsSource{stream: stream},
 		Records:           store,
+		Paths:             paths,
 		SunshineVersion:   newSunshineVersionReader(stream),
 	}
 
@@ -651,13 +652,19 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 		return err
 	}
 
-	loopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: node})
+	loopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{
+		Tailnet: node,
+		Options: ports.ForwardOptions{Logger: logger.With("forwarder", forwarderNameLoopbackTailnet)},
+	})
 
 	if err != nil {
 		return fmt.Errorf("创建回环转发管理器失败: %w", err)
 	}
 
-	directLoopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{Tailnet: ports.LocalTransport{}})
+	directLoopback, err := ports.NewLoopbackManager(ports.LoopbackConfig{
+		Tailnet: ports.LocalTransport{},
+		Options: ports.ForwardOptions{Logger: logger.With("forwarder", forwarderNameLoopbackDirect)},
+	})
 
 	if err != nil {
 		return fmt.Errorf("创建直连回环转发管理器失败: %w", err)
@@ -712,7 +719,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 	mux := http.NewServeMux()
 	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
 	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
-	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, stream, options))
+	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, connectionService, stream, options))
 	if runtime.GOOS == "darwin" || options.SunshineCapture != nil {
 		localService.WithSunshinePermissions(stream)
 	}
