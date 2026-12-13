@@ -1,6 +1,6 @@
 // 在监听端点与目标端点之间转发 TCP 连接和 UDP 数据报
 // 创建日期：2026-12-04
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 package ports
 
@@ -495,9 +495,9 @@ func (forwarder *Forwarder) serveUDP(packetConn net.PacketConn, route Route, tra
 		}
 
 		session.lastActiveAt.Store(time.Now().UnixNano())
+		session.trace.addPacket(directionFromPeer, size)
 		_, writeErr := session.upstream.Write(buffer[:size])
 		forwarder.countIOError(traffic, writeErr, true)
-		session.trace.addPacket(directionFromPeer, size)
 	}
 }
 
@@ -546,9 +546,10 @@ func (forwarder *Forwarder) relayUDPReplies(packetConn net.PacketConn, clientAdd
 
 		if err == nil {
 			session.lastActiveAt.Store(time.Now().UnixNano())
+			// 读到回包即计数，写回之后再计数时客户端可能先收到数据而汇总还没包含这一包
+			session.trace.addPacket(directionFromTarget, size)
 			_, writeErr := packetConn.WriteTo(buffer[:size], clientAddr)
 			forwarder.countIOError(session.traffic, writeErr, true)
-			session.trace.addPacket(directionFromTarget, size)
 
 			continue
 		}

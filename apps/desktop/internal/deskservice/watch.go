@@ -1,6 +1,6 @@
 // 后台监视本机节点状态，向界面推送状态事件并在服务断开后按退避重连
 // 创建日期：2026-12-06
-// 修改日期：2026-12-09
+// 修改日期：2026-12-13
 
 package deskservice
 
@@ -46,7 +46,7 @@ func (service *DeskService) ServiceStartup(ctx context.Context, options applicat
 	return nil
 }
 
-// ServiceShutdown 取消本地任务，Wails 主线程无需等待后台停止。
+// ServiceShutdown 取消本地任务并等待进行中的事件推送结束，Wails 主线程无需等待后台停止。
 func (service *DeskService) ServiceShutdown() error {
 	service.beginShutdown(context.Background(), false, false)
 
@@ -69,6 +69,9 @@ func PrepareQuit(ctx context.Context, service *DeskService, hasVerifiedCoreStop 
 }
 
 func (service *DeskService) beginShutdown(ctx context.Context, isNativeQuit bool, hasVerifiedCoreStop bool) <-chan struct{} {
+	service.emitMutex.Lock()
+	defer service.emitMutex.Unlock()
+
 	service.mutex.Lock()
 	isRetry := service.shutdownDone != nil
 	if isRetry {
