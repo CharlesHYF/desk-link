@@ -1,7 +1,7 @@
 /**
  * 桌面设置的界面状态，读取、保存全量设置并选择文件接收目录
  * 创建日期：2026-12-08
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { reactive } from "vue";
 
@@ -18,7 +18,7 @@ export interface SettingsState {
 
 export const settingsState = reactive<SettingsState>({
 	settings: {
-		isOpenWindowAtLogin: false,
+		isLaunchAtLogin: false,
 		isCloseToTray: true,
 		language: "zh-CN",
 		fileReceiveDir: "",

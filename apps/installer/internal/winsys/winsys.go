@@ -1,6 +1,6 @@
 // Windows 系统操作接口、数据类型、错误与命令行及卸载项参数的组装函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 // Package winsys 为安装与卸载引擎提供可替换的 Windows 系统操作接口。
 package winsys
@@ -8,6 +8,7 @@ package winsys
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -52,6 +53,15 @@ const (
 
 // userProfileSIDPrefixes 是本地与域用户、微软账户用户的 SID 前缀，系统服务账户的 SID 不在其中。
 var userProfileSIDPrefixes = []string{"S-1-5-21-", "S-1-12-1-"}
+
+// userRoamingRelativeDir 是用户配置目录下 Roaming 目录的相对路径，Wails 默认把 WebView2 用户数据放在这里。
+var userRoamingRelativeDir = []string{"AppData", "Roaming"}
+
+// webViewDataDirNamePrefix 与 webViewDataDirNameSuffix 限定 WebView2 用户数据目录名，Wails 以 exe 文件名命名该目录。
+const (
+	webViewDataDirNamePrefix = "desklink"
+	webViewDataDirNameSuffix = ".exe"
+)
 
 // userAppDataRelativeDirs 是用户配置目录下 DeskLink 目录的相对路径，Roaming 存界面设置，Local 存桌面端日志。
 var userAppDataRelativeDirs = [][]string{
@@ -205,6 +215,8 @@ type SystemInfo interface {
 	FreeBytes(path string) (uint64, error)
 	// UserAppDataDirs 返回每个本地用户已存在的 AppData\Roaming\DeskLink 与 AppData\Local\DeskLink 目录。
 	UserAppDataDirs() ([]string, error)
+	// UserWebViewDataDirs 返回每个本地用户 AppData\Roaming 下 DeskLink 程序的 WebView2 用户数据目录。
+	UserWebViewDataDirs() ([]string, error)
 }
 
 // FileController 处理需要系统权限的文件操作。
@@ -457,4 +469,102 @@ func BuildUserAppDataDirs(profilePaths []string, isDirectory func(path string) b
 	}
 
 	return appDataDirs
+}
+
+// IsWebViewDataDirName 判断目录名是否为 DeskLink 程序的 WebView2 用户数据目录名，即以 desklink 开头、以 .exe 结尾且不区分大小写。
+func IsWebViewDataDirName(name string) bool {
+	lowerName := strings.ToLower(name)
+
+	return strings.HasPrefix(lowerName, webViewDataDirNamePrefix) && strings.HasSuffix(lowerName, webViewDataDirNameSuffix)
+}
+
+// BuildUserWebViewDataDirs 返回各用户 AppData\Roaming 下名称属于 DeskLink 程序的 WebView2 用户数据目录，跳过空路径。
+func BuildUserWebViewDataDirs(profilePaths []string, listSubdirNames func(dir string) []string) []string {
+	webViewDirs := []string{}
+
+	for _, profilePath := range profilePaths {
+		if profilePath == "" {
+			continue
+		}
+
+		roamingDir := filepath.Join(append([]string{profilePath}, userRoamingRelativeDir...)...)
+
+		for _, subdirName := range listSubdirNames(roamingDir) {
+			if !IsWebViewDataDirName(subdirName) {
+				continue
+			}
+
+			webViewDirs = append(webViewDirs, filepath.Join(roamingDir, subdirName))
+		}
+	}
+
+	return webViewDirs
+}
+
+// ProcessEntry 是进程快照中的一项，CreatedAt 为进程创建时间，读取失败时为 0。
+type ProcessEntry struct {
+	PID       uint32
+	ParentPID uint32
+	CreatedAt int64
+}
+
+// CollectDescendantPIDs 返回 rootPIDs 在快照中的全部后代进程号，跳过 excludedPID 及其后代。
+// 子进程创建时间早于父进程或任一方未知时不算后代，避免父进程号被复用后误伤无关进程。
+func CollectDescendantPIDs(entries []ProcessEntry, rootPIDs []uint32, excludedPID uint32) []uint32 {
+	createdAtByPID := map[uint32]int64{}
+
+	for _, entry := range entries {
+		createdAtByPID[entry.PID] = entry.CreatedAt
+	}
+
+	visitedPIDs := map[uint32]bool{}
+
+	for _, rootPID := range rootPIDs {
+		visitedPIDs[rootPID] = true
+	}
+
+	pendingPIDs := append([]uint32{}, rootPIDs...)
+	descendantPIDs := []uint32{}
+
+	for len(pendingPIDs) > 0 {
+		parentPID := pendingPIDs[0]
+		pendingPIDs = pendingPIDs[1:]
+		parentCreatedAt := createdAtByPID[parentPID]
+
+		for _, entry := range entries {
+			if entry.ParentPID != parentPID || entry.PID == excludedPID || visitedPIDs[entry.PID] {
+				continue
+			}
+
+			if parentCreatedAt == 0 || entry.CreatedAt == 0 || entry.CreatedAt < parentCreatedAt {
+				continue
+			}
+
+			visitedPIDs[entry.PID] = true
+			descendantPIDs = append(descendantPIDs, entry.PID)
+			pendingPIDs = append(pendingPIDs, entry.PID)
+		}
+	}
+
+	return descendantPIDs
+}
+
+// listSubdirNames 列出目录下的子目录名，目录不存在或不可读时返回空列表。
+func listSubdirNames(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+
+	subdirNames := []string{}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		subdirNames = append(subdirNames, entry.Name())
+	}
+
+	return subdirNames
 }

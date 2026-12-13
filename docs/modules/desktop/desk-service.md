@@ -312,13 +312,15 @@ LocalService.ExportDiagnostics (带重试规则)
 ```
 先取诊断包再打开对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`，本机服务不可用时也不必让用户先选路径。
 
+本机服务条目原样复制，其中 `connection-paths.json`（每次连接走 DeskLink 局域网通道还是 tailnet、tailnet 直连还是中继、直连端点的地址族与范围）与 `logs/desk-link/` 里的端口转发诊断日志由本机服务生成，见 `docs/modules/host-service/diagnostics.md` 与 `docs/modules/host-service/connection.md` 的"连接路径"。
+
 ### desktop/ 日志规则
 | 项 | 规则 |
 | --- | --- |
 | 日志目录 | `DiagnosticsOptions.DesktopLogDir`，为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)` |
 | 范围 | 目录顶层、修改时间在最近 7 天内的 `desklink.log` 及其轮转备份 `desklink.log.1..3`（`logging.ListRecentLogFiles`，匹配 `*.log` 与 `*.log.<数字>`），条目名为 `desktop/<文件名>` |
 | 大小 | 每个文件只取末尾 10 MB，截断点不在文件开头时丢弃第一个换行符之前的不完整行，避免截断点落在凭据字段或 IP 中间而绕过脱敏 |
-| 脱敏 | 内容经 `packages/core/redact.RedactText`，邮箱只保留首字符与域名，IP 末段替换为 x，`code`、`password`、`pin`、`token`、`credential`、`secret` 等字段值替换为 `***` |
+| 脱敏 | 内容经 `packages/core/redact.RedactText`，邮箱只保留首字符与域名，IP 末段替换为 x，`code`、`password`、`pin`、`token`、`credential`、`secret` 等字段值替换为 `***`；Moonlight 日志请求 URL 中的配对参数（`salt`、`clientcert`、`clientchallenge`、`serverchallengeresp`、`clientpairingsecret`）与 `rikey` 值替换为 `***` |
 | 读取失败 | 单个文件读取失败或目录无法读取不让导出失败，原因写入 `desktop/errors.txt`；写入压缩包本身失败才返回错误 |
 
 ### 桌面端日志目录

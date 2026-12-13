@@ -56,7 +56,7 @@ vi.mock("@/services", () => ({
 }));
 
 const STORED_SETTINGS: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",

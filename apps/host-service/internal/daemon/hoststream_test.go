@@ -298,6 +298,20 @@ func (forwarding *fakeForwarding) Close() error {
 	return nil
 }
 
+// summarizingForwarding 是支持流量汇总的假转发，记录每次汇总的原因。
+type summarizingForwarding struct {
+	recorder *callRecorder
+	name     string
+}
+
+func (forwarding *summarizingForwarding) Close() error {
+	return nil
+}
+
+func (forwarding *summarizingForwarding) LogTrafficSummary(reason string) {
+	forwarding.recorder.record(forwarding.name + "-summary-" + reason)
+}
+
 // fakeLANForwarding 是假的局域网转发，关闭时记录调用。
 type fakeLANForwarding struct {
 	recorder *callRecorder
@@ -665,6 +679,7 @@ func TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4(t *testing.T) {
 	assert.Equal(t, netip.MustParseAddr("100.64.0.5"), configs[0].TailnetAddress)
 	assert.Equal(t, fixture.instance.portSet, configs[0].ActualSet)
 	assert.Same(t, fixture.node, configs[0].Tailnet)
+	assert.NotNil(t, configs[0].Options.Logger, "被控端 tailnet 转发必须记录逐连接诊断日志")
 
 	stop()
 
@@ -782,6 +797,27 @@ func TestHandleSessionEndLogsFailureWithoutPanic(t *testing.T) {
 
 	assert.Equal(t, 1, fixture.instance.api.getCloseCount())
 	assert.Contains(t, fixture.output.String(), "关闭 Sunshine 串流失败")
+}
+
+func TestHandleSessionEndLogsTrafficSummaryOfBothForwardings(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.forwarding = &summarizingForwarding{recorder: fixture.recorder, name: "tailnet"}
+	stream.lanForward = &summarizingForwarding{recorder: fixture.recorder, name: "lan"}
+
+	stream.HandleSessionEnd(session.Session{ID: "ended"})
+
+	assert.Equal(t, []string{"tailnet-summary-session_end", "lan-summary-session_end"}, fixture.recorder.getCalls())
+}
+
+func TestHandleSessionEndSkipsForwardingWithoutSummary(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.forwarding = &fakeForwarding{recorder: fixture.recorder}
+
+	stream.HandleSessionEnd(session.Session{ID: "ended"})
+
+	assert.Empty(t, fixture.recorder.getCalls(), "不支持汇总的转发器不调用，也不关闭")
 }
 
 func TestGetCertificateFingerprintReportsErrors(t *testing.T) {

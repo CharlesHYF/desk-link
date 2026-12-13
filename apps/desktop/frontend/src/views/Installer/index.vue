@@ -1,7 +1,7 @@
 <!--
 Windows 安装向导：欢迎与许可、安装位置、安装进度、完成
 创建日期：2026-12-04
-修改日期：2026-12-10
+修改日期：2026-12-13
 -->
 <template>
 	<InstallerFrame
@@ -135,7 +135,7 @@ Windows 安装向导：欢迎与许可、安装位置、安装进度、完成
 			<h2
 				class="installer__title"
 			>
-				{{ failure ? "安装没有完成" : "正在安装" }}
+				{{ progressTitle }}
 			</h2>
 
 			<ChProgress
@@ -175,6 +175,20 @@ Windows 安装向导：欢迎与许可、安装位置、安装进度、完成
 					</span>
 				</li>
 			</ol>
+
+			<p
+				v-if="!failure"
+				class="desk-muted installer__caption"
+				data-testid="progress-caption"
+			>
+				<ChSpinner
+					:size="14"
+				/>
+
+				<span>
+					{{ progressCaption }}
+				</span>
+			</p>
 
 			<ChAlert
 				v-if="failure"
@@ -376,6 +390,24 @@ const spaceItems = computed(() => [
 		value: validation.value && !validation.value.errorMessage ? formatBytes(validation.value.freeBytes) : "--",
 	},
 ]);
+
+const progressTitle = computed(() => {
+	if (failure.value) {
+		return "安装没有完成";
+	}
+
+	return isUpgrade.value ? "正在覆盖安装" : "正在安装";
+});
+
+const progressCaption = computed(() => {
+	const runningRow = stepRows.value.find((row) => row.state === "running");
+
+	if (runningRow) {
+		return `正在${runningRow.title}`;
+	}
+
+	return stepRows.value.length === 0 ? "正在准备安装…" : "正在安装…";
+});
 
 const canGoNext = computed(() => {
 	if (step.value === 0) {
@@ -659,6 +691,14 @@ async function finish(): Promise<void> {
 
 .installer__path > :first-child {
 	flex: 1;
+}
+
+.installer__caption {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 13px;
 }
 
 .installer__steps {

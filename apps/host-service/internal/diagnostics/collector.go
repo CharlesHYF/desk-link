@@ -1,6 +1,6 @@
-// 收集端口、tailnet、连接记录与日志并生成脱敏的诊断压缩包
+// 收集端口、tailnet、连接记录、连接路径与日志并生成脱敏的诊断压缩包
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 // Package diagnostics 生成用户导出的诊断信息 zip，所有内容写入前经 redact.RedactText 脱敏。
 package diagnostics
@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connection"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/localservice"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/logging"
@@ -37,6 +38,7 @@ const (
 	portsEntryName    = "ports.json"
 	tailnetEntryName  = "tailnet.json"
 	recordsEntryName  = "connection-records.json"
+	pathsEntryName    = "connection-paths.json"
 	logsEntryPrefix   = "logs/"
 )
 
@@ -76,6 +78,11 @@ type RecordSource interface {
 	List(filter records.Filter, limit int) []records.Record
 }
 
+// PathSource 提供控制端最近的连接路径，由 connection.Service 实现。
+type PathSource interface {
+	ListConnectionPaths() []connection.ConnectionPath
+}
+
 // Options 是 Collector 的数据来源，除 Now 与 SystemInfo 外都允许为空，缺失的部分在压缩包中留空。
 type Options struct {
 	// LogDir 是 desk-link 服务日志目录，包含 desk-link.log 及轮转备份，macOS 下还含 launchd 输出的 core.log 与 sunshine.log。
@@ -88,6 +95,8 @@ type Options struct {
 	Links                  LinkSource
 	Ports                  PortsSource
 	Records                RecordSource
+	// Paths 提供连接路径，为 nil 时 connection-paths.json 写入空列表。
+	Paths PathSource
 	// SunshineVersion 返回 Sunshine 版本，为 nil 或返回空串时 manifest 中留空。
 	SunshineVersion func(ctx context.Context) (string, error)
 	// Now 返回当前时间，为 nil 时使用 time.Now。
@@ -169,6 +178,7 @@ func (collector *Collector) Export(ctx context.Context) ([]byte, string, error) 
 		{name: portsEntryName, run: func() error { return collector.addPorts(builder) }},
 		{name: tailnetEntryName, run: func() error { return collector.addTailnet(ctx, builder) }},
 		{name: recordsEntryName, run: func() error { return collector.addRecords(builder) }},
+		{name: pathsEntryName, run: func() error { return collector.addPaths(builder) }},
 	}
 
 	for _, step := range steps {
@@ -302,6 +312,17 @@ func (collector *Collector) addRecords(builder *archiveBuilder) error {
 	}
 
 	return builder.AddJSON(recordsEntryName, recordList)
+}
+
+// addPaths 写入 connection-paths.json，最多 connection.MaxPathCount 条，最新的在前，IP 由全文脱敏掩码末段。
+func (collector *Collector) addPaths(builder *archiveBuilder) error {
+	paths := []connection.ConnectionPath{}
+
+	if collector.options.Paths != nil {
+		paths = collector.options.Paths.ListConnectionPaths()
+	}
+
+	return builder.AddJSON(pathsEntryName, paths)
 }
 
 // addLogs 写入服务日志目录与 Sunshine 配置目录最近 7 天的 .log 与 .log.<数字> 文件末尾，返回读取失败的原因列表。

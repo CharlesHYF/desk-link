@@ -1,6 +1,6 @@
 // 校验诊断包的内容结构、脱敏结果、日志截取与部分失败时的降级
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package diagnostics
 
@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connection"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/ports"
 	"github.com/CharlesHYF/desk-link/packages/core/redact"
@@ -68,6 +69,15 @@ type fakeRecords struct {
 
 func (source fakeRecords) List(_ records.Filter, _ int) []records.Record {
 	return source.items
+}
+
+// fakePaths 返回固定连接路径的假来源。
+type fakePaths struct {
+	paths []connection.ConnectionPath
+}
+
+func (source fakePaths) ListConnectionPaths() []connection.ConnectionPath {
+	return source.paths
 }
 
 // newTestOptions 创建带假数据与写入了敏感内容的日志目录的选项。
@@ -132,6 +142,7 @@ func TestExportBuildsArchiveWithAllParts(t *testing.T) {
 		"ports.json",
 		"tailnet.json",
 		"connection-records.json",
+		"connection-paths.json",
 		"logs/desk-link/desk-link-2026-12-08.log",
 		"logs/sunshine/sunshine.log",
 	} {
@@ -166,6 +177,61 @@ func TestExportBuildsArchiveWithAllParts(t *testing.T) {
 	assert.Equal(t, []tailnetPeerEntry{{Name: "work-pc", LinkKind: "direct"}}, tailnetContent.Peers)
 }
 
+func TestExportWritesConnectionPathsWithMaskedAddresses(t *testing.T) {
+	options := newTestOptions(t)
+	recordedAt := time.Date(2026, 12, 12, 9, 30, 0, 0, time.UTC)
+	options.Paths = fakePaths{paths: []connection.ConnectionPath{
+		{
+			RecordedAt:     recordedAt,
+			Stage:          connection.PathStageConnected,
+			PeerName:       "work-pc",
+			PeerAddress:    "100.64.9.9",
+			Channel:        connection.PathChannelTailnet,
+			TailnetLink:    string(tailnet.LinkKindDirect),
+			Endpoint:       "203.0.113.5:41641",
+			EndpointFamily: connection.AddressFamilyIPv4,
+			EndpointScope:  connection.AddressScopePublic,
+		},
+		{
+			RecordedAt:     recordedAt,
+			Stage:          connection.PathStageConnected,
+			PeerName:       "192.168.1.41",
+			PeerAddress:    "192.168.1.41",
+			Channel:        connection.PathChannelLAN,
+			Endpoint:       "192.168.1.41",
+			EndpointFamily: connection.AddressFamilyIPv4,
+			EndpointScope:  connection.AddressScopePrivate,
+		},
+	}}
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	content := readZipEntries(t, archive)["connection-paths.json"]
+
+	var paths []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(content), &paths))
+	require.Len(t, paths, 2)
+
+	assert.Equal(t, connection.PathChannelTailnet, paths[0]["channel"])
+	assert.Equal(t, "direct", paths[0]["tailnet_link"])
+	assert.Equal(t, "100.64.9.x", paths[0]["peer_address"])
+	assert.Equal(t, "203.0.113.x:41641", paths[0]["endpoint"])
+	assert.Equal(t, connection.AddressFamilyIPv4, paths[0]["endpoint_family"])
+	assert.Equal(t, connection.AddressScopePublic, paths[0]["endpoint_scope"])
+	assert.Equal(t, connection.PathChannelLAN, paths[1]["channel"])
+	assert.Equal(t, "192.168.1.x", paths[1]["endpoint"])
+	assert.Equal(t, connection.AddressScopePrivate, paths[1]["endpoint_scope"])
+	assert.NotContains(t, content, "192.168.1.41")
+}
+
+func TestExportWritesEmptyConnectionPathsWithoutSource(t *testing.T) {
+	archive, _, err := NewCollector(newTestOptions(t)).Export(context.Background())
+	require.NoError(t, err)
+
+	assert.JSONEq(t, "[]", readZipEntries(t, archive)["connection-paths.json"])
+}
+
 func TestExportArchiveContainsNoSecrets(t *testing.T) {
 	collector := NewCollector(newTestOptions(t))
 
@@ -177,6 +243,31 @@ func TestExportArchiveContainsNoSecrets(t *testing.T) {
 			assert.NotContains(t, content, secret, "%s 含有 %s", name, secret)
 		}
 	}
+}
+
+func TestExportMasksPairingParametersInSunshineDebugLog(t *testing.T) {
+	options := newTestOptions(t)
+	salt := "3fb3e35f0a1b2c3d4e5f60718293a4b5"
+	clientSecret := "c98dec7e8899aabbccddeeff00112233"
+	remoteInputKey := "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+	debugLog := "[2026-12-11 15:45:15.123]: Debug: DESTINATION :: /pair\n" +
+		"[2026-12-11 15:45:15.123]: Debug: uniqueid -- a2bf2351c0ffee00\n" +
+		"[2026-12-11 15:45:15.123]: Debug: salt -- " + salt + "\n" +
+		"[2026-12-11 15:45:18.123]: Debug: clientpairingsecret -- " + clientSecret + "\n" +
+		"[2026-12-11 15:45:19.123]: Debug: rikey -- " + remoteInputKey + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(options.SunshineConfigDir, "sunshine.log"), []byte(debugLog), 0o600))
+
+	archive, _, err := NewCollector(options).Export(context.Background())
+	require.NoError(t, err)
+
+	sunshineLog := readZipEntries(t, archive)["logs/sunshine/sunshine.log"]
+
+	assert.NotContains(t, sunshineLog, salt)
+	assert.NotContains(t, sunshineLog, clientSecret)
+	assert.NotContains(t, sunshineLog, remoteInputKey)
+	assert.Contains(t, sunshineLog, "Debug: salt -- ***")
+	assert.Contains(t, sunshineLog, "Debug: uniqueid -- a2bf2351c0ffee00", "保留定位字段")
+	assert.Contains(t, sunshineLog, "DESTINATION :: /pair")
 }
 
 func TestExportKeepsDeviceNamesAndLoopbackInLogs(t *testing.T) {

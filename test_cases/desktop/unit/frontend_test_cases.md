@@ -93,7 +93,7 @@
 | FE-090 | P0 | 设置数据源 | Wails 运行时替换为桩 | getSettings、saveSettings、chooseFileReceiveDir；环境选择 | Call.ByName 的方法名为 internal/settings.SettingsService.<方法>，保存请求原样传入，错误原样抛出；非 Wails 环境用模拟实现且不调用 Wails | 与预计一致 | Pass | `tests/services/settings.test.ts` |
 | FE-091 | P0 | 设置状态读取与保存 | 设置数据源为假实现 | loadSettings；saveSettings 成功、保存中、失败；chooseFileReceiveDir 选择、取消、失败 | 保存合并为全量请求并以返回值为准，保存期间先显示新值；失败回滚界面值并 toast.error 错误原文；选择目录后保存，取消不保存不提示，失败提示原文 | 与预计一致 | Pass | `tests/store/settings.test.ts` |
 | FE-092 | P0 | 权限引导状态 | setup 与 desk 数据源为假实现，假定时器 | requestRemoteControlAllowed 的关闭、已授权、不需要、缺权限；轮询、焦点、暂不授权、只打开引导 | 缺权限不调用后台并打开引导；轮询与焦点检测通过后自动允许并关闭；暂不授权后停止检测；只打开引导时授权后不改开关；检测未返回时不叠加 | 与预计一致 | Pass | `tests/store/permissionGuide.test.ts` |
-| FE-093 | P0 | 通用设置页 | 设置数据源为假实现 | 挂载；切换开机打开窗口；选择退出；选择语言；保存失败 | 读取后反映设置值，没有启动时最小化与 English；本机设备名只读；关闭窗口选项按系统显示菜单栏或托盘；保存为全量请求，失败回滚并提示原文 | 与预计一致 | Pass | `tests/views/generalSection.test.ts` |
+| FE-093 | P0 | 通用设置页 | 设置数据源为假实现 | 挂载；切换开机自动启动；选择退出；选择语言；保存失败 | 读取后反映设置值，没有启动时最小化与 English；本机设备名只读；关闭窗口选项按系统显示菜单栏或托盘；保存为全量请求，失败回滚并提示原文 | 与预计一致 | Pass | `tests/views/generalSection.test.ts` |
 | FE-094 | P0 | 被控设置页其他设置项 | 设置、连接码、连接记录数据源为假实现 | 文件接收目录更改；局域网连接码开关；临时码确认；固定密码设置与清除；检查连接记录卡片 | 更改经目录选择框保存，取消不保存；局域网开关调用 setLanConnectAllowed，失败回滚并提示；固定密码校验强度与一致性后保存，清除按钮只在已设置时出现；连接记录卡片已移出 | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
 | FE-095 | P0 | 诊断导出 | deskDataSource.exportDiagnostics 为假实现 | 点导出诊断包：成功、取消、失败、导出中再次点击 | 没有内容勾选项并说明只保存在本机；导出中显示进度且不重复调用；成功显示返回的 filePath；取消不提示；失败提示错误原文并可重试 | 与预计一致 | Pass | `tests/views/diagnosticsSection.test.ts` |
 | FE-096 | P0 | 连接记录页 | 连接记录数据源为假实现 | 挂载；失败与进行中记录；按方向与结果筛选；清空确认与取消；清空失败；空列表与读取失败 | 列依次为时间（精确到秒）、方向、对端、方式、链路、时长、结果、断开原因；失败记录时长为空，进行中显示进行中；筛选以对应参数调用 ListConnectionRecords；确认后才调用清空，失败提示原文；空列表用 DeskStatePane | 与预计一致 | Pass | `tests/views/records.test.ts` |
@@ -106,6 +106,13 @@
 | FE-103 | P0 | （作废）被控分区不含防窥开关 | 2026-12-12 需求变更恢复防窥模式（decisions.md 68），被控分区新增"防窥模式"开关，本用例改为 FE-113 | 无 | 用例作废，对应测试改为 FE-113 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |
 | FE-104 | P0 | （作废）被控时自动开启防窥开关保存与回滚 | 原 FE-094 中的防窥开关两个用例（保存到设置、失败回滚），决策 31 删除入口 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |
 | FE-105 | P1 | 设置页关于区不含卸载区块 | 挂载 AboutSection | 无 | 显示 DeskLink 与开源组件许可，不出现"卸载"文字与 macOS 卸载说明（2026-12-11 去掉卸载区块） | 与预计一致 | Pass | `tests/views/aboutSection.test.ts` |
+| FE-106 | P0 | 覆盖安装加载状态 | 安装信息 isUpgrade 为 true | 点安装，依次推送 stop-services running、done，copy-files running，再推送成功结束事件 | 标题"正在覆盖安装"；主按钮禁用并显示"安装中…"；progress-caption 带旋转图标，依次为"正在准备安装…""正在停止已有服务""正在复制程序文件"；成功后进入完成页，caption 消失 | 与预计一致 | Pass | `tests/views/installer.test.ts` |
+| FE-107 | P0 | 全新安装失败结束加载状态 | 全新安装 | 推送 register-services running，再推送失败结束事件 | 标题"正在安装"，caption 为"正在注册后台服务"；失败后 caption 消失，标题"安装没有完成"，按钮变为可用的"重试" | 与预计一致 | Pass | 同上 |
+| FE-108 | P0 | 卸载加载状态 | 卸载向导已读取卸载信息 | 点卸载，推送 stop-processes running、done，remove-program-files running，再推送成功结束事件 | 卸载中按钮禁用，caption 依次为"正在准备卸载…""正在结束相关进程""正在删除程序文件"并带旋转图标；结束后 caption 与禁用按钮消失，关闭按钮可用 | 与预计一致 | Pass | `tests/views/uninstaller.test.ts` |
+| FE-109 | P1 | 开始卸载请求失败结束加载状态 | 卸载请求返回错误"服务忙" | 点卸载 | caption 与卸载中按钮消失，完成页显示"无法开始卸载：服务忙" | 与预计一致 | Pass | 同上 |
+| FE-110 | P0 | macOS 覆盖安装后更新后台服务的加载状态 | 部署状态 outdated，部署请求挂起 | 点立即更新，按 Escape，再让部署成功 | 进行中显示 service-update-progress"正在更新后台服务"与旋转图标，稍后按钮禁用，Escape 不关闭弹窗；完成后加载状态结束并关闭弹窗 | 与预计一致 | Pass | `tests/views/onboarding.test.ts` |
+| FE-111 | P1 | 更新后台服务失败结束加载状态 | 部署请求返回"已取消管理员授权" | 点立即更新 | 加载文案消失，弹窗保持打开并显示原因，稍后按钮可用 | 与预计一致 | Pass | 同上 |
+| FE-112 | P1 | 首次部署加载状态 | 引导页部署步骤，部署请求挂起 | 点继续，再让部署成功或失败 | 进行中继续按钮加载、上一步禁用、deploy-progress 显示"正在部署后台服务"；结束后 deploy-progress 消失，失败时上一步恢复可用 | 与预计一致 | Pass | 同上 |
 | FE-113 | P0 | 被控分区显示默认关闭的防窥模式开关 | 设置数据源为假实现，deskStatus.isPrivacyModeEnabled 为 false | 挂载被控分区 | 显示"防窥模式"与说明"被控时本机屏幕显示黑屏，远程画面不受影响"，`host-privacy-mode` 未选中，找不到 `host-privacy-auto-on` | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
 | FE-114 | P0 | 防窥开关跟随本机服务 | deskStatus.isPrivacyModeEnabled 为 true | 挂载被控分区 | `host-privacy-mode` 为选中 | 与预计一致 | Pass | 同上 |
 | FE-115 | P0 | 打开防窥开关 | 数据源 setPrivacyModeEnabled 成功 | 点击 `host-privacy-mode` | 以 true 调用 1 次，deskStatus 与开关为开启 | 与预计一致 | Pass | 同上 |

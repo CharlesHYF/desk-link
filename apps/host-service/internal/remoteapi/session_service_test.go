@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package remoteapi
 
@@ -337,6 +337,16 @@ func TestSubmitPairingPinForwardsSessionID(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, sessionID, env.pairing.lastSessionID)
+}
+
+func TestSubmitPairingPinForwardsClientUniqueID(t *testing.T) {
+	env := newTestEnv(t, true)
+	sessionID, token := env.openSession(t)
+
+	_, err := env.sessionClient().SubmitPairingPin(context.Background(), withToken(&desklinkv1.SubmitPairingPinRequest{SessionId: sessionID, Pin: "0420", ClientName: "home-pc", ClientUniqueId: " c10cd87664bb3d6c "}, token))
+
+	require.NoError(t, err)
+	assert.Equal(t, "c10cd87664bb3d6c", env.pairing.lastUniqueID)
 }
 
 func TestSubmitPairingPinValidatesAndForwards(t *testing.T) {

@@ -132,7 +132,9 @@ Moonlight 不是常驻服务，由界面在发起连接时作为独立进程启�
    - 创建名称以"DeskLink"开头的防火墙规则，只放行 DeskLink 自己的程序。Sunshine 只监听回环地址，所以不为 Sunshine 开任何入站端口；tsnet 是用户态网络，不需要额外入站规则（打洞用的 UDP 由 Windows 防火墙对出站流量的有状态放行处理，见待实测项）。
    - 写入"应用和功能"卸载项：显示名 DeskLink、版本号、图标、发布者"DeskLink 项目"、卸载命令、安装位置、占用大小。
    - 开始菜单快捷方式；可选桌面快捷方式（默认勾选）。
-4. 覆盖安装（已装旧版时）：先停两个服务，替换文件，保留数据，再启动服务。
+4. 覆盖安装（已装旧版时）：先停两个服务，替换文件，保留数据，再启动服务。进度页标题为"正在覆盖安装"（全新安装为"正在安装"）。
+   - 执行期间显示加载状态（2026-12-13 起，参照网易 UU 远程）：主按钮禁用并显示"安装中…"，进度条与步骤列表下方用旋转图标加当前步骤文案（"正在"加步骤名，如"正在停止已有服务""正在复制程序文件"），收到第一条进度前显示"正在准备安装…"。
+   - 完成或失败后加载状态结束：成功进入完成页，失败时去掉当前步骤文案，主按钮变为"重试"。
 5. 安装失败（服务创建失败、磁盘不足、文件被占用）：回滚已写入的文件、服务、规则与注册表项，提示失败原因与诊断日志路径。
 
 #### Windows 卸载
@@ -140,9 +142,10 @@ Moonlight 不是常驻服务，由界面在发起连接时作为独立进程启�
 
 1. 弹出卸载确认，含一个复选框"保留我的数据（设置、连接记录、配对信息）"，默认不勾选。
 2. 若有正在进行的远程会话，提示"有一个远程会话正在进行，卸载会立即断开它"，确认后才继续。
-3. 依次：结束 Moonlight 与界面进程 → 停止并删除 `desk-link-sunshine`、`desk-link` 服务 → 删除 DeskLink 防火墙规则 → 卸载虚拟显示驱动（若装过）→ 删除程序目录、快捷方式、卸载项 → 按用户选择删除或保留 `ProgramData\DeskLink` 与 `%APPDATA%\DeskLink`。
+3. 依次：结束 Moonlight 与界面进程及其 WebView2 子进程 → 停止并删除 `desk-link-sunshine`、`desk-link` 服务 → 删除 DeskLink 防火墙规则 → 卸载虚拟显示驱动（若装过）→ 删除程序目录、快捷方式、卸载项 → 删除各用户的界面缓存（`%APPDATA%\desklink.exe` 等 WebView2 用户数据目录，不论是否保留数据）→ 按用户选择删除或保留 `ProgramData\DeskLink`、`%APPDATA%\DeskLink` 与 `%LOCALAPPDATA%\DeskLink`。
 4. 只删除名字明确属于 DeskLink 的服务、规则、目录。用户自己安装的 Sunshine（服务名 `SunshineService`）、Tailscale、Moonlight 一概不碰。
 5. 某一步失败（如文件被占用）时继续其余步骤，最后列出没删干净的项目和手动处理方法；被占用文件登记为下次重启删除。
+6. 卸载执行期间显示加载状态（2026-12-13 起）：主按钮禁用并显示"卸载中…"，用旋转图标加当前步骤文案（如"正在结束相关进程""正在删除程序文件"），收到第一条进度前显示"正在准备卸载…"；结束后进入完成页。
 
 #### macOS 安装
 1. 用户下载 `DeskLink-<版本>-macos-universal.dmg`，把 DeskLink.app 拖进"应用程序"。
@@ -150,6 +153,7 @@ Moonlight 不是常驻服务，由界面在发起连接时作为独立进程启�
 3. 首次启动进入"部署"页：说明要安装两个后台服务，点"继续"后弹出系统管理员授权，DeskLink 把 `desk-link` 服务程序复制到 `/Library/PrivilegedHelperTools/com.desklink.core`（放在应用包外，删除应用后仍能负责清理），把 Sunshine 分支复制到 `/Library/Application Support/DeskLink`，写入 `/Library/LaunchDaemons/com.desklink.core.plist` 与 `com.desklink.sunshine.plist` 并加载。
 4. 部署完成后进入权限引导（3.2），再进入登录页（3.3）。
 5. 每次启动检查后台的部署版本与注册状态。普通打开可恢复已注册且版本一致的后台，部署缺失或版本不一致需要修复或更新时才请求管理员授权。
+6. 覆盖安装（替换 DeskLink.app 后后台服务版本落后）：打开"后台服务需要更新"弹窗；首次部署在引导页"部署后台服务"。点按钮后等待管理员授权与服务替换期间，按钮显示加载，"稍后""上一步"禁用，弹窗不能经关闭按钮或遮罩关闭，下方显示"正在更新后台服务，请在系统授权框中输入本机密码"（首次部署为"正在部署后台服务…"）；完成或失败后结束。部署是一次授权调用，没有分步进度，所以只显示一条文案（2026-12-13 起）。
 
 #### macOS 卸载
 macOS 上不提供应用内"卸载"菜单。卸载就是用户按 Mac 的通常习惯，把"应用程序"里的 DeskLink.app 删掉（拖进废纸篓或用访达"移到废纸篓"），清理全部自动完成，不需要用户再做任何事。
@@ -160,7 +164,7 @@ macOS 上不提供应用内"卸载"菜单。卸载就是用户按 Mac 的通常�
 2. **判定**：应用包从记录的路径消失，或出现在废纸篓里，进入等待期 60 秒（调研决定：覆盖用户误删后马上"放回原处"的时间，又不让残留服务长时间运行）。等待期结束后，用 LaunchServices / Spotlight 按应用标识 `com.desklink.app` 查找废纸篓以外的副本；Spotlight 被关闭时再扫描 `/Applications` 与每个用户的 `~/Applications`。
 3. **只是移动了位置**：找到废纸篓外的副本时，改为监视新路径，什么都不删。
 4. **放回原处**：等待期内应用被从废纸篓放回，什么都不删。
-5. **确认删除**：找不到副本时依次执行：结束 DeskLink 界面与 Moonlight 进程（会话随之断开）→ 停止并移除 `com.desklink.sunshine` 的 LaunchDaemon 与其 plist → 删除 `/Library/Application Support/DeskLink`（Sunshine 分支、配置、证书、凭据、连接记录）与 `/Library/Logs/DeskLink` → 移除防窥预留的虚拟显示或遮罩辅助程序（1.0 不安装，有则清理，没有则跳过）→ 若写过 pf 规则则删除 → 删除每个本地用户的 `~/Library/Application Support/DeskLink`、`~/Library/Caches/com.desklink.app`、`~/Library/Logs/DeskLink`、`~/Library/Preferences/com.desklink.app.plist` → 尝试用 `tccutil reset` 清除屏幕录制与辅助功能授权记录（清不掉不影响其余步骤，实现时验证）→ 最后删除自己的 plist `com.desklink.core.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.core`，卸载自身后退出。
+5. **确认删除**：找不到副本时依次执行：结束 DeskLink 界面与 Moonlight 进程（会话随之断开）→ 停止并移除 `com.desklink.sunshine` 的 LaunchDaemon 与其 plist → 删除 `/Library/Application Support/DeskLink`（Sunshine 分支、配置、证书、凭据、连接记录）与 `/Library/Logs/DeskLink` → 移除防窥预留的虚拟显示或遮罩辅助程序（1.0 不安装，有则清理，没有则跳过）→ 若写过 pf 规则则删除 → 删除每个本地用户的 `~/Library/Application Support/DeskLink`、`~/Library/Caches/com.desklink.app`、`~/Library/Logs/DeskLink`、`~/Library/Preferences/com.desklink.app.plist`、`~/Library/WebKit/com.desklink.app` 与桌面应用登录项（父目录经过符号链接的跳过）→ 尝试用 `tccutil reset` 清除屏幕录制与辅助功能授权记录（清不掉不影响其余步骤，实现时验证）→ 最后删除自己的 plist `com.desklink.core.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.core`，卸载自身后退出。
 6. 清理只针对名字明确属于 DeskLink 的服务、文件与目录，用户自己的 Sunshine、Tailscale、Moonlight 一概不碰。
 7. 某一步失败时继续其余步骤，失败项写入系统日志（`/Library/Logs` 已删时写统一日志），下次开机由残留的服务再试一次；服务本身已删除的情况下，重新安装 DeskLink 时首次部署会检测并清理旧残留。
 8. **更新不触发清理**：应用自我更新替换应用包前先通知服务暂停监视，替换完成后恢复，避免更新被误判为删除。
@@ -207,6 +211,7 @@ DMG 背景图与 README 写明："卸载：把 DeskLink 从'应用程序'中删�
 - 每张卡片显示：设备名、系统（macOS / Windows）、在线状态、链路类型与延迟、是否允许被控、是否在会话中。
 - 排序：在线在前；在线设备按最近连接时间倒序，离线设备按最后在线时间倒序。
 - 顶部有搜索框，按设备名过滤。
+- 标题栏右侧、搜索框左边有刷新按钮（悬停提示"刷新"）：点击后立即重新获取设备列表与在线状态，刷新期间图标旋转且按钮不可再点，至少旋转约 0.5 秒；刷新失败保留原列表并提示"刷新失败，请稍后重试"。系统开启"减少动态效果"时图标不旋转，改为显示"刷新中"。
 - 状态取值：
 
 | 状态 | 显示 | 卡片主按钮 |
@@ -335,7 +340,8 @@ sequenceDiagram
 
 - 默认档位在设置里改，存的是档位名，不是具体数值；每台设备可以单独记一个档位（设备卡片"更多 → 画质"）。自定义参数按设备记，被控端能力变化后某项不再可选时，降到最接近的可选值并提示"{项} 已调整为 {值}：{原因}"。
 - **中继自动降档**：链路为中继时，无论设置为何都按"流畅"档发起，且码率不超过 10 Mbps（M? 实测后修正，依据中继实测带宽）；会话中由直连变成中继时，界面提示"已切换到中继，画质降为流畅"，并以流畅档重新协商（需要重启串流，约数秒黑屏，见待实测）。由中继变回直连时不自动升档，界面提供"恢复为 {原档位}"按钮，避免来回抖动。
-- 参数全部通过 Moonlight 命令行传入（`--resolution`、`--fps`、`--bitrate`、`--video-codec`、`--hdr`），DeskLink 不修改 Moonlight 内部设置文件。
+- 画质参数全部通过 Moonlight 命令行传入（`--resolution`、`--fps`、`--bitrate`、`--video-codec`、`--hdr`）。DeskLink 只在自己独立的 Moonlight 配置中写入固定项（关闭局域网发现、简体中文界面），不读写用户自己安装的 Moonlight 配置，见 `docs/decisions.md` 第 64 条。
+- 串流窗口固定以窗口模式启动（`--display-mode windowed`），窗口大小沿用 Moonlight 规则；固定传入 `--capture-system-keys always`，鼠标已捕获且窗口有焦点时，Win 键（macOS 上为 Command 键）发给被控端。呼出鼠标的快捷键沿用 Moonlight 默认的 Ctrl+Alt+Shift+Z（macOS 为 Ctrl+Option+Shift+Z）。
 
 #### 延迟目标
 "延迟几乎为 0"落成下面的可测目标（项目目标值，不是文献值）：
@@ -474,7 +480,7 @@ tsnet 的日志上传在启动前关闭（设置 `TS_NO_LOGS_NO_SUPPORT=true` �
 
 | 分组 | 内容 |
 | --- | --- |
-| 通用 | 开机自动启动界面（默认关；后台服务始终随系统启动）、关闭窗口时最小化到托盘/菜单栏（默认开）、本机设备名、界面语言（1.0 只有简体中文） |
+| 通用 | 开机自动启动（默认关；开启后登录系统时在后台启动、只显示托盘或菜单栏图标，不打开窗口；关闭时移除登录项；后台服务始终随系统启动，不受此开关控制）、关闭窗口时最小化到托盘/菜单栏（默认开）、本机设备名、界面语言（1.0 只有简体中文） |
 | 账号 | 当前 Tailscale 账号、tailnet 名称、退出登录 |
 | 被控 | 允许被远程控制、固定密码设置与清除、临时码连接需本机确认、文件接收目录、允许局域网连接码连接 |
 | 画质 | 默认档位（高清 / 均衡 / 流畅，具体数值连接时按设备现算）、默认编码格式（自动） |
@@ -522,7 +528,7 @@ tsnet 的日志上传在启动前关闭（设置 `TS_NO_LOGS_NO_SUPPORT=true` �
 
 ### 安装、卸载、更新
 1. 断网的 Windows 电脑上运行安装器能完整安装，两个服务处于运行状态，"应用和功能"里能看到 DeskLink 的名称、版本、图标与发布者。
-2. Windows 卸载（不保留数据）后：`sc query` 查不到 `desk-link` 与 `desk-link-sunshine`；防火墙规则里没有名称以 DeskLink 开头的规则；`Program Files\DeskLink`、`ProgramData\DeskLink`、`%APPDATA%\DeskLink` 都不存在；用户事先装好的 Sunshine 服务与 Tailscale 仍在运行。
+2. Windows 卸载（不保留数据）后：`sc query` 查不到 `desk-link` 与 `desk-link-sunshine`；防火墙规则里没有名称以 DeskLink 开头的规则；`Program Files\DeskLink`、`ProgramData\DeskLink`、`%APPDATA%\DeskLink`、`%LOCALAPPDATA%\DeskLink`、`%APPDATA%\desklink.exe` 都不存在；用户事先装好的 Sunshine 服务与 Tailscale 仍在运行。
 3. macOS 在有会话进行时把 DeskLink.app 拖进废纸篓，不清空废纸篓、不做其他操作，90 秒内（等待期 60 秒加清理 30 秒）：`pgrep -fi desklink` 与 `pgrep -fi sunshine` 查不到 DeskLink 的进程；`launchctl print system/com.desklink.core` 与 `system/com.desklink.sunshine` 均报不存在；`/Library/LaunchDaemons` 中没有 DeskLink 的 plist；`/Library/PrivilegedHelperTools/com.desklink.core`、`/Library/Application Support/DeskLink` 与每个用户的 `~/Library/Application Support/DeskLink`、缓存、日志目录都不存在；用户事先装好的 Sunshine 与 Tailscale 仍在运行。
 4. macOS 把 DeskLink.app 拖进废纸篓后 30 秒内放回原处，或把它移到另一个文件夹：服务、数据与配对全部保留，DeskLink 照常可用。
 5. macOS 更新后两项权限失效时，DeskLink 启动 10 秒内弹出重新授权引导，按引导操作后能正常被控。

@@ -1,6 +1,6 @@
 // 渲染并原子写入 Sunshine 实例的配置文件与目录结构
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package sunshine
 
@@ -28,6 +28,9 @@ const systemTrayDisabled = "disabled"
 
 // pingTimeoutMs 是启动会话等待 RTSP 握手完成与串流中等待客户端心跳的毫秒数，高延迟链路上默认 10 秒不够完成握手。
 const pingTimeoutMs = "30000"
+
+// minLogLevel 是自有实例的 Sunshine 日志级别；debug 虽记录每个 HTTP 请求，但会逐条记录串流输入的键码与文字，因此固定为 info。
+const minLogLevel = "info"
 
 // instanceHostName 是该实例在 Moonlight 中显示的主机名，与用户自己的 Sunshine 区分。
 const instanceHostName = "DeskLink"
@@ -78,6 +81,7 @@ func (layout Layout) RenderConfigWithOutput(base int, outputName string) (string
 		{"ping_timeout", pingTimeoutMs},
 		{"sunshine_name", instanceHostName},
 		{"system_tray", systemTrayDisabled},
+		{"min_log_level", minLogLevel},
 		{"file_state", layout.StateFile()},
 		{"credentials_file", layout.StateFile()},
 		{"pkey", layout.KeyFile()},

@@ -1,6 +1,6 @@
 // 主窗口的关闭到托盘、重新打开与退出行为，随设置变更立即生效
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package presence
 
@@ -123,13 +123,9 @@ func (lifecycle *WindowLifecycle) Quit() {
 	lifecycle.quit()
 }
 
-// ShouldShowMainWindow 判断启动时是否显示主窗口，只有后台启动且未开启登录后打开窗口时才不显示。
-func ShouldShowMainWindow(isBackgroundStart bool, current settings.Settings) bool {
-	if !isBackgroundStart {
-		return true
-	}
-
-	return current.IsOpenWindowAtLogin
+// ShouldShowMainWindow 判断启动时是否显示主窗口，登录项的后台启动只常驻托盘。
+func ShouldShowMainWindow(isBackgroundStart bool) bool {
+	return !isBackgroundStart
 }
 
 // WailsMainWindow 把 Wails 主窗口适配为 MainWindow。

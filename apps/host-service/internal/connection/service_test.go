@@ -1,6 +1,6 @@
 // 连接服务的连接、配对、结束与忘记配对行为测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package connection
 
@@ -455,6 +455,16 @@ func TestPairDeviceSubmitsPinAndSavesPairedState(t *testing.T) {
 
 	require.True(t, reconnected.GetIsPaired())
 	require.Empty(t, reconnected.GetPairingPin())
+}
+
+func TestPairDeviceForwardsClientUniqueID(t *testing.T) {
+	testHarness := newHarness(t)
+	testHarness.mustConnect(t)
+
+	_, err := testHarness.service.PairDevice(context.Background(), connect.NewRequest(&desklinkv1.PairDeviceRequest{DeviceId: testDeviceID, ClientUniqueId: "c10cd87664bb3d6c"}))
+
+	require.NoError(t, err)
+	require.Equal(t, "c10cd87664bb3d6c", testHarness.remote.getPairingMessages()[0].GetClientUniqueId())
 }
 
 func TestPairDeviceReturnsSuccessWithoutRemoteCallWhenPaired(t *testing.T) {

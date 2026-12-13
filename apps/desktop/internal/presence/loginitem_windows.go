@@ -1,8 +1,8 @@
 //go:build windows
 
-// Windows 登录项注册器，写入当前用户 HKCU Run 键
+// Windows 登录项注册器，读写当前用户 HKCU Run 键
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package presence
 
@@ -63,6 +63,27 @@ func (registryRunStore) SetRunValue(name string, value string) error {
 
 	if err := key.SetStringValue(name, value); err != nil {
 		return fmt.Errorf("写入 Run 值 %s 失败: %w", name, err)
+	}
+
+	return nil
+}
+
+// DeleteRunValue 删除 Run 键下的值，键或值不存在时返回 nil。
+func (registryRunStore) DeleteRunValue(name string) error {
+	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
+
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("打开 Run 键失败: %w", err)
+	}
+
+	defer key.Close()
+
+	if err := key.DeleteValue(name); err != nil && !errors.Is(err, registry.ErrNotExist) {
+		return fmt.Errorf("删除 Run 值 %s 失败: %w", name, err)
 	}
 
 	return nil
