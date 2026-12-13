@@ -1,6 +1,6 @@
 // 发现文件读取、令牌失效重试与返回结构转换的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -258,7 +258,7 @@ func TestLocalStatusJSONFieldNames(t *testing.T) {
 
 	wantKeys := []string{
 		"state", "authUrl", "hostname", "dnsName", "tailscaleIps", "accountLoginName", "tailnetName",
-		"deviceId", "os", "isRemoteControlAllowed", "hasActiveSession", "activeClientName",
+		"deviceId", "os", "isRemoteControlAllowed", "hasActiveSession", "activeClientName", "isPrivacyModeEnabled",
 	}
 
 	assert.Len(t, fields, len(wantKeys))

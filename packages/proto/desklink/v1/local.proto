@@ -1,6 +1,6 @@
 // 桌面界面与本机 desk-link 服务之间的本地接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 syntax = "proto3";
 
@@ -29,6 +29,8 @@ service LocalService {
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   // SetRemoteControlAllowed 设置是否允许被远程控制。
   rpc SetRemoteControlAllowed(SetRemoteControlAllowedRequest) returns (SetRemoteControlAllowedResponse);
+  // SetPrivacyModeEnabled 设置被控时本机屏幕是否显示遮罩，从下一次会话开始生效。
+  rpc SetPrivacyModeEnabled(SetPrivacyModeEnabledRequest) returns (SetPrivacyModeEnabledResponse);
   // EndActiveSession 由本机用户断开当前会话，没有会话时返回 NotFound。
   rpc EndActiveSession(EndActiveSessionRequest) returns (EndActiveSessionResponse);
   // ListPeerLinks 获取同一 tailnet 中各对端的链路类型与延迟。
@@ -161,6 +163,8 @@ message GetLocalStatusResponse {
   bool has_active_session = 3;
   // 当前会话的控制端名称，没有会话时为空
   string active_client_name = 4;
+  // 被控时本机屏幕是否显示遮罩，默认关闭
+  bool is_privacy_mode_enabled = 5;
 }
 
 message WatchNodeStateRequest {}
@@ -185,6 +189,12 @@ message SetRemoteControlAllowedRequest {
 }
 
 message SetRemoteControlAllowedResponse {}
+
+message SetPrivacyModeEnabledRequest {
+  bool is_enabled = 1;
+}
+
+message SetPrivacyModeEnabledResponse {}
 
 message EndActiveSessionRequest {}
 

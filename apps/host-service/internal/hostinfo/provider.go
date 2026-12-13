@@ -1,6 +1,6 @@
-// 被控端设备信息提供者，保存被控开关并在变化时通知订阅者
+// 被控端设备信息提供者，保存被控开关与防窥设置并在变化时通知订阅者
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 // Package hostinfo 提供 HostInfoService 使用的被控端设备信息与变化通知。
 package hostinfo
@@ -23,7 +23,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// SettingsFileName 是数据目录下保存被控开关的文件名。
+// SettingsFileName 是数据目录下保存被控开关与防窥设置的文件名。
 const SettingsFileName = "remote-control.json"
 
 // settingsFileMode 是开关文件权限，仅服务账号可读写。
@@ -32,6 +32,8 @@ const settingsFileMode = 0o600
 // storedSettings 是开关文件的内容。
 type storedSettings struct {
 	IsRemoteControlAllowed bool `json:"is_remote_control_allowed"`
+	// IsPrivacyModeEnabled 缺省为 false，旧版本写入的文件没有该字段时防窥保持关闭。
+	IsPrivacyModeEnabled bool `json:"is_privacy_mode_enabled"`
 }
 
 // 轮询与查询的默认间隔和超时。
@@ -108,6 +110,7 @@ type Provider struct {
 
 	mu                    sync.Mutex
 	isRemoteAllowed       bool
+	isPrivacyModeEnabled  bool
 	remoteDisableRevision uint64
 	subscribers           map[chan struct{}]struct{}
 	operatingSystemName   string
@@ -165,6 +168,7 @@ func NewPersistentProvider(deviceName string, settingsPath string, options ...Op
 	}
 
 	provider.isRemoteAllowed = settings.IsRemoteControlAllowed
+	provider.isPrivacyModeEnabled = settings.IsPrivacyModeEnabled
 
 	return provider, nil
 }
@@ -195,7 +199,7 @@ func (provider *Provider) SetRemoteControlAllowed(isAllowed bool) error {
 		return nil
 	}
 
-	if err := provider.saveSettings(isAllowed); err != nil {
+	if err := provider.saveSettings(storedSettings{IsRemoteControlAllowed: isAllowed, IsPrivacyModeEnabled: provider.isPrivacyModeEnabled}); err != nil {
 		return err
 	}
 
@@ -206,6 +210,32 @@ func (provider *Provider) SetRemoteControlAllowed(isAllowed bool) error {
 	}
 
 	provider.notifyLocked()
+
+	return nil
+}
+
+// IsPrivacyModeEnabled 返回被控时是否让本机屏幕显示遮罩，默认关闭。
+func (provider *Provider) IsPrivacyModeEnabled() bool {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+
+	return provider.isPrivacyModeEnabled
+}
+
+// SetPrivacyModeEnabled 保存防窥设置，从下一次会话开始生效；保存失败时保持原值并返回错误。
+func (provider *Provider) SetPrivacyModeEnabled(isEnabled bool) error {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+
+	if provider.isPrivacyModeEnabled == isEnabled {
+		return nil
+	}
+
+	if err := provider.saveSettings(storedSettings{IsRemoteControlAllowed: provider.isRemoteAllowed, IsPrivacyModeEnabled: isEnabled}); err != nil {
+		return err
+	}
+
+	provider.isPrivacyModeEnabled = isEnabled
 
 	return nil
 }
@@ -257,12 +287,12 @@ func (provider *Provider) WatchChanges(ctx context.Context) <-chan struct{} {
 }
 
 // saveSettings 原子写入开关文件，没有配置路径时跳过。
-func (provider *Provider) saveSettings(isAllowed bool) error {
+func (provider *Provider) saveSettings(settings storedSettings) error {
 	if provider.settingsPath == "" {
 		return nil
 	}
 
-	content, err := json.Marshal(storedSettings{IsRemoteControlAllowed: isAllowed})
+	content, err := json.Marshal(settings)
 
 	if err != nil {
 		return fmt.Errorf("序列化被控开关失败: %w", err)

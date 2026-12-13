@@ -66,11 +66,12 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 
 | 方法 | 类型 | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- | --- |
-| GetLocalStatus | 一元 | 无 | `node`（NodeStatus）、`is_remote_control_allowed`、`has_active_session`、`active_client_name` | 本机节点状态、被控开关与当前会话 |
+| GetLocalStatus | 一元 | 无 | `node`（NodeStatus）、`is_remote_control_allowed`、`has_active_session`、`active_client_name`、`is_privacy_mode_enabled` | 本机节点状态、被控开关、当前会话与防窥设置 |
 | WatchNodeState | 服务端流 | 无 | state、auth_url、is_login_finished、error_message | 先推送当前状态，之后状态或登录链接变化时推送；流在调用方取消或节点事件流结束时关闭 |
 | Login | 一元 | 无 | 空 | 发起 Tailscale 登录，登录链接经 WatchNodeState 的 auth_url 返回，界面用系统浏览器打开 |
 | Logout | 一元 | 无 | 空 | 退出登录并清除凭据 |
 | SetRemoteControlAllowed | 一元 | is_allowed | 空 | 设置允许被远程控制，立即反映到 `HostInfoService` 与 `RequestSession`，并通过 `WatchHostInfo` 推送 |
+| SetPrivacyModeEnabled | 一元 | is_enabled | 空 | 设置被控时本机屏幕是否显示遮罩，保存在 `remote-control.json`，下一次会话生效；未接入设置返回 `Unimplemented`，保存失败返回 `Internal`，见 docs/modules/host-service/privacy-mode.md |
 | EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话，断开原因记为被控端本地断开；成功后刷新临时连接码并经 `WatchConnectRequests` 推送 `is_state_changed`；没有会话时返回 `NotFound` 且不刷新 |
 | ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
 

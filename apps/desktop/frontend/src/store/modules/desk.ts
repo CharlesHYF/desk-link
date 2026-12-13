@@ -1,7 +1,7 @@
 /**
  * 界面展示的设备、账号、本机数据、连接状态、剪贴板同步与文件传输，以及登录、设备刷新、连接和传输动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 import { reactive } from "vue";
 
@@ -108,6 +108,7 @@ export interface DeskStatus {
 	hasActiveSession: boolean;
 	activeClientName: string;
 	isLanConnectAllowed: boolean;
+	isPrivacyModeEnabled: boolean;
 	devicesError: string;
 	// isDevicesLoaded 表示设备列表已完成首次读取，之前列表为空不代表账号下没有设备
 	isDevicesLoaded: boolean;
@@ -148,6 +149,7 @@ export const deskStatus = reactive<DeskStatus>({
 	hasActiveSession: false,
 	activeClientName: "",
 	isLanConnectAllowed: true,
+	isPrivacyModeEnabled: false,
 	devicesError: "",
 	isDevicesLoaded: false,
 	connect: {
@@ -256,6 +258,7 @@ function applyLocalStatus(status: LocalStatusRespVO): void {
 	deskStatus.isRemoteControlAllowed = status.isRemoteControlAllowed;
 	deskStatus.hasActiveSession = status.hasActiveSession;
 	deskStatus.activeClientName = status.activeClientName;
+	deskStatus.isPrivacyModeEnabled = status.isPrivacyModeEnabled ?? false;
 	deskData.account.email = status.accountLoginName;
 	deskData.account.tailnetName = status.tailnetName;
 
@@ -906,6 +909,24 @@ export async function setRemoteControlAllowed(isAllowed: boolean): Promise<void>
 	} catch (error) {
 		deskStatus.isRemoteControlAllowed = previousValue;
 		prototypeState.isAllowRemote = previousValue;
+
+		throw error;
+	}
+}
+
+/**
+ * 设置被控时本机屏幕是否显示遮罩，失败时回滚开关并抛出错误
+ * @param isEnabled 是否开启防窥模式
+ */
+export async function savePrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+	const previousValue = deskStatus.isPrivacyModeEnabled;
+
+	deskStatus.isPrivacyModeEnabled = isEnabled;
+
+	try {
+		await deskDataSource.setPrivacyModeEnabled(isEnabled);
+	} catch (error) {
+		deskStatus.isPrivacyModeEnabled = previousValue;
 
 		throw error;
 	}

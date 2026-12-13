@@ -1,7 +1,7 @@
 /**
  * desk-link tailnet 接口与本地接口的 k6 压测脚本
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 
 import http from 'k6/http';
@@ -125,6 +125,15 @@ export const options = {
 			maxVUs: 20,
 			exec: 'toggleLANConnectAllowed',
 		},
+		privacy_mode_toggle: {
+			executor: 'constant-arrival-rate',
+			rate: 10,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 2,
+			maxVUs: 20,
+			exec: 'togglePrivacyModeEnabled',
+		},
 		diagnostics_export: {
 			executor: 'constant-arrival-rate',
 			rate: 2,
@@ -158,6 +167,8 @@ export const options = {
 		'http_req_failed{scenario:records_clear}': ['rate<0.01'],
 		'http_req_duration{scenario:lan_connect_toggle}': ['p(95)<100'],
 		'http_req_failed{scenario:lan_connect_toggle}': ['rate<0.01'],
+		'http_req_duration{scenario:privacy_mode_toggle}': ['p(95)<100'],
+		'http_req_failed{scenario:privacy_mode_toggle}': ['rate<0.01'],
 		'http_req_duration{scenario:diagnostics_export}': ['p(95)<1500'],
 		'http_req_failed{scenario:diagnostics_export}': ['rate<0.01'],
 		checks: ['rate>0.99'],
@@ -313,6 +324,14 @@ export function toggleLANConnectAllowed() {
 
 	check(disable, { 'SetLANConnectAllowed 关闭返回 200': (reply) => reply.status === 200 });
 	check(enable, { 'SetLANConnectAllowed 开启返回 200': (reply) => reply.status === 200 });
+}
+
+export function togglePrivacyModeEnabled() {
+	const enable = http.post(`${LOCAL_URL}/desklink.v1.LocalService/SetPrivacyModeEnabled`, JSON.stringify({ isEnabled: true }), { headers: LOCAL_HEADERS });
+	const disable = http.post(`${LOCAL_URL}/desklink.v1.LocalService/SetPrivacyModeEnabled`, JSON.stringify({ isEnabled: false }), { headers: LOCAL_HEADERS });
+
+	check(enable, { 'SetPrivacyModeEnabled 开启返回 200': (reply) => reply.status === 200 });
+	check(disable, { 'SetPrivacyModeEnabled 关闭返回 200': (reply) => reply.status === 200 });
 }
 
 export function exportDiagnostics() {

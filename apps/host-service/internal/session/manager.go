@@ -1,6 +1,6 @@
 // 被控端会话的创建、令牌校验、租约回收与结束，同一时刻只允许一个会话
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 // Package session 管理被控端的当前会话与会话令牌。
 package session
@@ -81,6 +81,7 @@ type Manager struct {
 	leaseDuration  time.Duration
 	now            func() time.Time
 	endHandler     func(Session)
+	openHandler    func(Session)
 	replaceHandler func(replaced Session, opened Session)
 	subscribers    map[chan ActiveState]struct{}
 }
@@ -111,6 +112,15 @@ func (manager *Manager) SetEndHandler(handler func(Session)) {
 	defer manager.mu.Unlock()
 
 	manager.endHandler = handler
+}
+
+// SetOpenHandler 设置会话建立后的处理函数，Open 成功时在结束与替换处理之后调用一次。
+// 处理函数在锁外由 Open 的调用方同步执行，传 nil 取消。
+func (manager *Manager) SetOpenHandler(handler func(Session)) {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+
+	manager.openHandler = handler
 }
 
 // SetReplaceHandler 设置同一设备重连替换旧会话时的处理函数，参数为被替换的旧会话与新会话。
@@ -151,6 +161,7 @@ func (manager *Manager) Open(clientID string, clientName string, peerHost string
 	defer func() {
 		manager.notifyEnded(ended)
 		manager.notifyReplaced(replaced, opened)
+		manager.notifyOpened(opened)
 	}()
 
 	manager.mu.Lock()
@@ -459,6 +470,23 @@ func (manager *Manager) notifyReplaced(replaced *Session, opened Session) {
 	}
 
 	handler(*replaced, opened)
+}
+
+// notifyOpened 在锁外对新建立的会话调用一次建立处理函数，Open 失败时不调用。
+func (manager *Manager) notifyOpened(opened Session) {
+	if opened.ID == "" {
+		return
+	}
+
+	manager.mu.Lock()
+	handler := manager.openHandler
+	manager.mu.Unlock()
+
+	if handler == nil {
+		return
+	}
+
+	handler(opened)
 }
 
 // clearCurrentLocked 清除当前会话并关闭结束通道，调用方必须持有锁。

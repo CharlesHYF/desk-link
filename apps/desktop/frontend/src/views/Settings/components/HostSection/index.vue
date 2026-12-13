@@ -1,7 +1,7 @@
 <!--
-被控设置：允许被控、固定密码、临时码确认、文件接收目录与局域网连接
+被控设置：允许被控、固定密码、临时码确认、文件接收目录、局域网连接与防窥模式
 创建日期：2026-12-04
-修改日期：2026-12-09
+修改日期：2026-12-12
 -->
 <template>
 	<div
@@ -108,6 +108,17 @@
 								@change="changeLanConnectAllowed"
 							/>
 						</SettingRow>
+
+						<SettingRow
+							title="防窥模式"
+							desc="被控时本机屏幕显示黑屏，远程画面不受影响"
+						>
+							<ChSwitch
+								:model-value="deskStatus.isPrivacyModeEnabled"
+								data-testid="host-privacy-mode"
+								@change="changePrivacyModeEnabled"
+							/>
+						</SettingRow>
 					</div>
 				</div>
 			</div>
@@ -176,6 +187,7 @@ import {
 	saveConfirmRequired,
 	saveFixedPassword,
 	saveLanConnectAllowed,
+	savePrivacyModeEnabled,
 	settingsState,
 } from "@/store";
 import SettingRow from "@/views/Settings/components/SettingRow/index.vue";
@@ -248,6 +260,18 @@ async function changeConfirmRequired(isRequired: boolean): Promise<void> {
 async function changeLanConnectAllowed(isAllowed: boolean): Promise<void> {
 	try {
 		await saveLanConnectAllowed(isAllowed);
+	} catch (error) {
+		toast.error(readErrorText(error, "保存设置失败"));
+	}
+}
+
+/**
+ * 保存防窥模式开关，失败时由 store 回滚开关并在此提示原因
+ * @param isEnabled 是否开启防窥模式
+ */
+async function changePrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+	try {
+		await savePrivacyModeEnabled(isEnabled);
 	} catch (error) {
 		toast.error(readErrorText(error, "保存设置失败"));
 	}

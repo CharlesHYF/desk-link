@@ -1,6 +1,6 @@
 // DeskService 的测试替身与登录、退出、权限设置等方法的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -238,6 +238,8 @@ type fakeLocal struct {
 	endSessionCalls int
 	watchCalls      int
 	allowedValues   []bool
+	privacyFunc     func(ctx context.Context, isEnabled bool) error
+	privacyValues   []bool
 }
 
 func (fake *fakeLocal) GetLocalStatus(ctx context.Context, request *connect.Request[desklinkv1.GetLocalStatusRequest]) (*connect.Response[desklinkv1.GetLocalStatusResponse], error) {
@@ -317,6 +319,20 @@ func (fake *fakeLocal) SetRemoteControlAllowed(ctx context.Context, request *con
 	}
 
 	return connect.NewResponse(&desklinkv1.SetRemoteControlAllowedResponse{}), nil
+}
+
+func (fake *fakeLocal) SetPrivacyModeEnabled(ctx context.Context, request *connect.Request[desklinkv1.SetPrivacyModeEnabledRequest]) (*connect.Response[desklinkv1.SetPrivacyModeEnabledResponse], error) {
+	fake.mutex.Lock()
+	fake.privacyValues = append(fake.privacyValues, request.Msg.GetIsEnabled())
+	fake.mutex.Unlock()
+
+	if fake.privacyFunc != nil {
+		if err := fake.privacyFunc(ctx, request.Msg.GetIsEnabled()); err != nil {
+			return nil, err
+		}
+	}
+
+	return connect.NewResponse(&desklinkv1.SetPrivacyModeEnabledResponse{}), nil
 }
 
 func (fake *fakeLocal) EndActiveSession(ctx context.Context, request *connect.Request[desklinkv1.EndActiveSessionRequest]) (*connect.Response[desklinkv1.EndActiveSessionResponse], error) {
@@ -606,6 +622,36 @@ func TestSetRemoteControlAllowedReturnsError(t *testing.T) {
 	}
 
 	assert.Error(t, fix.service.SetRemoteControlAllowed(context.Background(), true))
+}
+
+func TestSetPrivacyModeEnabledForwardsValue(t *testing.T) {
+	fix := newFixture(t)
+
+	require.NoError(t, fix.service.SetPrivacyModeEnabled(context.Background(), true))
+	require.NoError(t, fix.service.SetPrivacyModeEnabled(context.Background(), false))
+
+	assert.Equal(t, []bool{true, false}, fix.local.privacyValues)
+}
+
+func TestSetPrivacyModeEnabledReturnsError(t *testing.T) {
+	fix := newFixture(t)
+	fix.local.privacyFunc = func(ctx context.Context, isEnabled bool) error {
+		return connect.NewError(connect.CodeInternal, errors.New("保存失败"))
+	}
+
+	assert.Error(t, fix.service.SetPrivacyModeEnabled(context.Background(), true))
+}
+
+func TestGetLocalStatusReportsPrivacyMode(t *testing.T) {
+	fix := newFixture(t)
+	fix.local.statusFunc = func(ctx context.Context) (*desklinkv1.GetLocalStatusResponse, error) {
+		return &desklinkv1.GetLocalStatusResponse{Node: &desklinkv1.NodeStatus{}, IsPrivacyModeEnabled: true}, nil
+	}
+
+	status, err := fix.service.GetLocalStatus(context.Background())
+	require.NoError(t, err)
+
+	assert.True(t, status.IsPrivacyModeEnabled)
 }
 
 func TestEndActiveSessionCallsLocalService(t *testing.T) {

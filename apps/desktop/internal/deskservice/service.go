@@ -1,6 +1,6 @@
 // 桌面界面经 Wails 绑定调用的 DeskService，转交本机 desk-link 服务的账号、设备与权限操作
 // 创建日期：2026-12-06
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 // Package deskservice 在桌面应用 Go 侧持有本地接口令牌，把服务数据与连接流程转交给界面。
 package deskservice
@@ -338,6 +338,17 @@ func (service *DeskService) Logout(ctx context.Context) error {
 func (service *DeskService) SetRemoteControlAllowed(ctx context.Context, isAllowed bool) error {
 	_, err := callWithRetry(service.provider, func(clients Clients) (struct{}, error) {
 		_, callErr := clients.Local.SetRemoteControlAllowed(ctx, connect.NewRequest(&desklinkv1.SetRemoteControlAllowedRequest{IsAllowed: isAllowed}))
+
+		return struct{}{}, callErr
+	})
+
+	return err
+}
+
+// SetPrivacyModeEnabled 设置被控时本机屏幕是否显示遮罩。
+func (service *DeskService) SetPrivacyModeEnabled(ctx context.Context, isEnabled bool) error {
+	_, err := callWithRetry(service.provider, func(clients Clients) (struct{}, error) {
+		_, callErr := clients.Local.SetPrivacyModeEnabled(ctx, connect.NewRequest(&desklinkv1.SetPrivacyModeEnabledRequest{IsEnabled: isEnabled}))
 
 		return struct{}{}, callErr
 	})

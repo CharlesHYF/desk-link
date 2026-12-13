@@ -95,6 +95,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 
 	sessions.SetEndHandler(buildSessionEndHandler(recording.store, stream))
 	sessions.SetReplaceHandler(buildSessionReplaceHandler(recording.store, stream))
+	sessions.SetOpenHandler(buildSessionOpenHandler(stream))
 
 	transfer := newTransferDependencies(logger, options)
 
@@ -109,6 +110,7 @@ func startAPIServers(parentCtx context.Context, logger *slog.Logger, node Tailne
 	}()
 
 	stream.BindRemoteControl(provider)
+	stream.BindPrivacyMode(provider)
 	waitGroup.Add(1)
 
 	go func() {
@@ -366,6 +368,15 @@ func buildSessionEndHandler(store *records.Store, stream *hostStream) func(sessi
 	}
 }
 
+// buildSessionOpenHandler 创建会话建立处理函数，配置了 Sunshine 时按防窥设置设置 Sunshine 的会话防窥开关。
+func buildSessionOpenHandler(stream *hostStream) func(session.Session) {
+	return func(openedSession session.Session) {
+		if stream.isEnabled() {
+			stream.HandleSessionOpen(openedSession)
+		}
+	}
+}
+
 // buildSessionReplaceHandler 创建同设备替换旧会话的处理函数：先结束旧会话的连接记录，配置了 Sunshine 时再转交配对。
 func buildSessionReplaceHandler(store *records.Store, stream *hostStream) func(session.Session, session.Session) {
 	return func(replacedSession session.Session, openedSession session.Session) {
@@ -503,6 +514,7 @@ func (controller *streamOutputController) SetOutputName(ctx context.Context, dis
 	setErr := controller.setSunshineOutput(ctx, setter, displayID)
 
 	controller.stream.syncPortSet(context.WithoutCancel(ctx), instance)
+	controller.stream.restoreActiveSessionPrivacy()
 
 	return setErr
 }
@@ -718,6 +730,7 @@ func startLocalAPI(ctx context.Context, logger *slog.Logger, waitGroup *sync.Wai
 
 	mux := http.NewServeMux()
 	localService := localservice.New(node, provider, sessions, links).WithConnectCodes(codes).WithCertificateFingerprint(stream.GetLANCertificateFingerprint)
+	localService.WithPrivacyMode(provider)
 	localService.WithRecords(recording.store).WithLANConnectChangeHandler(func() { stream.HandleLANConnectChanged(ctx) })
 	localService.WithDiagnostics(newDiagnosticsCollector(logger, node, links, recording.store, connectionService, stream, options))
 	if runtime.GOOS == "darwin" || options.SunshineCapture != nil {
