@@ -1,6 +1,6 @@
 // Sunshine 包测试共用的目录、端口与替身辅助函数
 // 创建日期：2026-12-04
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 package sunshine
 
@@ -27,6 +27,12 @@ import (
 
 // reserveBaseChildEnv 非空时测试二进制作为另一个测试进程运行，锁定一个基准端口后等待标准输入关闭。
 const reserveBaseChildEnv = "DESKLINK_TEST_RESERVE_BASE_CHILD"
+
+// firstTestCandidateBase 是测试候选基准端口的起点，避开其他进程出站连接随机占用的临时端口。
+const firstTestCandidateBase = 21989
+
+// linuxEphemeralPortStart 是 Linux 默认临时端口段的起点，macOS 与 Windows 的起点 49152 更高。
+const linuxEphemeralPortStart = 32768
 
 // errNoReservableBase 表示全部候选基准端口都被其他测试进程锁定或端口被占用。
 var errNoReservableBase = errors.New("没有可锁定的空闲候选基准端口")
@@ -57,10 +63,21 @@ func pickFreeBase(t *testing.T) int {
 	return base
 }
 
+// testCandidateBases 返回测试使用的候选基准端口，间隔与数量同 ports.CandidateBases，整组端口低于各系统临时端口段。
+func testCandidateBases() []int {
+	bases := make([]int, 0, ports.CandidateCount)
+
+	for index := range ports.CandidateCount {
+		bases = append(bases, firstTestCandidateBase+index*ports.CandidateStep)
+	}
+
+	return bases
+}
+
 // reserveFreeBase 按候选顺序锁定第一个未被其他测试进程锁定且整组端口空闲的基准端口，返回释放锁的函数。
 // 并行运行的测试进程都从同一组候选里选端口，只探测空闲会在替身监听前被另一个进程选中同一组。
 func reserveFreeBase() (int, func(), error) {
-	for _, base := range ports.CandidateBases() {
+	for _, base := range testCandidateBases() {
 		portSet, err := ports.DerivePortSet(base)
 
 		if err != nil {
@@ -109,6 +126,7 @@ func newFakeManager(t *testing.T, mode string, freeBase int) *Manager {
 		IsPortSetFree: func(portSet ports.PortSet) bool {
 			return portSet.Base == freeBase && IsPortSetFree(portSet)
 		},
+		CandidateBases: testCandidateBases(),
 	})
 	require.NoError(t, err)
 
@@ -204,6 +222,13 @@ func TestPickFreeBaseSkipsBaseReservedByAnotherProcess(t *testing.T) {
 	base := pickFreeBase(t)
 
 	assert.NotEqual(t, childBase, base, "其他测试进程已选定的基准端口不得再被选中")
+}
+
+func TestPickFreeBaseStaysBelowEphemeralPortRange(t *testing.T) {
+	portSet, err := ports.DerivePortSet(pickFreeBase(t))
+	require.NoError(t, err)
+
+	assert.Less(t, portSet.TCP[3], linuxEphemeralPortStart, "测试端口组落入临时端口段时，其他进程的出站连接会占用其中端口")
 }
 
 func TestNewFakeManagerStopsProcessAfterTestEnds(t *testing.T) {

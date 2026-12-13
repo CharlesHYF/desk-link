@@ -1,6 +1,6 @@
 // Sunshine 实例管理器的启动、停止与健康检查单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-13
 
 package sunshine
 
@@ -58,6 +58,7 @@ func TestNewManagerValidatesBinaryAndConfigDir(t *testing.T) {
 	assert.Equal(t, defaultStartTimeout, manager.options.StartTimeout)
 	assert.Equal(t, defaultStopTimeout, manager.options.StopTimeout)
 	assert.NotNil(t, manager.options.IsPortSetFree)
+	assert.Equal(t, ports.CandidateBases(), manager.options.CandidateBases)
 }
 
 func TestDefaultStartTimeoutCoversSlowEncoderProbe(t *testing.T) {
@@ -869,6 +870,7 @@ func newServiceManagerWithBinary(t *testing.T, control *fakeServiceControl, free
 		IsPortSetFree: func(portSet ports.PortSet) bool {
 			return portSet.Base == freeBase && IsPortSetFree(portSet)
 		},
+		CandidateBases: testCandidateBases(),
 	})
 	require.NoError(t, err)
 
@@ -1233,6 +1235,7 @@ func TestServiceModeWritesConfigToConfigFileOverride(t *testing.T) {
 		IsPortSetFree: func(portSet ports.PortSet) bool {
 			return portSet.Base == base && IsPortSetFree(portSet)
 		},
+		CandidateBases: testCandidateBases(),
 	})
 	require.NoError(t, err)
 

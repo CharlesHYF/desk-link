@@ -1,12 +1,13 @@
 // 节点状态监视、断线退避重连与服务关闭的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-06
+// 修改日期：2026-12-13
 
 package deskservice
 
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,6 +17,63 @@ import (
 
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
+
+// inFlightEmitHold 是推送被拦住后等待 ServiceShutdown 提前返回的时长，只影响修复前的复现率。
+const inFlightEmitHold = 100 * time.Millisecond
+
+// blockingEmitter 在第一次推送指定事件时停住，测试放行后才交给内层推送器记录。
+type blockingEmitter struct {
+	inner     EventEmitter
+	eventName string
+	entered   chan struct{}
+	release   chan struct{}
+	left      chan struct{}
+	once      sync.Once
+}
+
+// newBlockingEmitter 创建在第一次推送 eventName 时停住的推送器。
+func newBlockingEmitter(inner EventEmitter, eventName string) *blockingEmitter {
+	return &blockingEmitter{
+		inner:     inner,
+		eventName: eventName,
+		entered:   make(chan struct{}),
+		release:   make(chan struct{}),
+		left:      make(chan struct{}),
+	}
+}
+
+func (emitter *blockingEmitter) Emit(name string, payloads ...any) bool {
+	isBlocked := false
+
+	if name == emitter.eventName {
+		emitter.once.Do(func() {
+			isBlocked = true
+		})
+	}
+
+	if !isBlocked {
+		return emitter.inner.Emit(name, payloads...)
+	}
+
+	close(emitter.entered)
+	<-emitter.release
+
+	isCancelled := emitter.inner.Emit(name, payloads...)
+	close(emitter.left)
+
+	return isCancelled
+}
+
+// waitForClosed 等待通道关闭，超过 testWait 时以 message 失败。
+func waitForClosed(t *testing.T, channel <-chan struct{}, message string) {
+	t.Helper()
+
+	select {
+	case <-channel:
+	case <-time.After(testWait):
+		t.Fatal(message)
+	}
+}
 
 // applicationServiceOptions 返回 ServiceStartup 需要的空选项。
 func applicationServiceOptions() application.ServiceOptions {
@@ -225,6 +283,47 @@ func TestServiceShutdownDuringBackoffDoesNotEmit(t *testing.T) {
 
 	assert.Equal(t, eventCount, len(fix.emitter.getEvents()))
 	assert.Equal(t, watchCalls, fix.local.getWatchCalls())
+}
+
+func TestServiceShutdownWaitsForInFlightEmit(t *testing.T) {
+	var emitter *blockingEmitter
+
+	fix := newFixtureWithOptions(t, func(options *Options) {
+		emitter = newBlockingEmitter(options.Emitter, EventNodeState)
+		options.Emitter = emitter
+	})
+	stream := newFakeStream(context.Background())
+	fix.local.watchFunc = func(ctx context.Context, callCount int) (NodeStateStream, error) {
+		return stream, nil
+	}
+
+	require.NoError(t, fix.service.ServiceStartup(context.Background(), applicationServiceOptions()))
+
+	stream.push(&desklinkv1.WatchNodeStateResponse{State: desklinkv1.NodeState_NODE_STATE_RUNNING})
+	waitForClosed(t, emitter.entered, "节点状态事件没有开始推送")
+
+	shutdownDone := make(chan struct{})
+
+	go func() {
+		_ = fix.service.ServiceShutdown()
+		close(shutdownDone)
+	}()
+
+	var eventCount int
+
+	select {
+	case <-shutdownDone:
+		eventCount = len(fix.emitter.getEvents())
+		close(emitter.release)
+	case <-time.After(inFlightEmitHold):
+		close(emitter.release)
+		waitForClosed(t, shutdownDone, "推送放行后 ServiceShutdown 没有返回")
+		eventCount = len(fix.emitter.getEvents())
+	}
+
+	waitForClosed(t, emitter.left, "被拦住的推送没有结束")
+
+	assert.Equal(t, eventCount, len(fix.emitter.getEvents()), "ServiceShutdown 返回后不再推送事件")
 }
 
 func TestServiceStartupContextCancelStopsLoop(t *testing.T) {
