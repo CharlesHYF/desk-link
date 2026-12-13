@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -258,6 +258,8 @@ export interface LocalStatusRespVO {
 	isRemoteControlAllowed: boolean;
 	hasActiveSession: boolean;
 	activeClientName: string;
+	// isPrivacyModeEnabled 缺省时按关闭处理，旧版本机服务不返回该字段
+	isPrivacyModeEnabled?: boolean;
 }
 
 export interface PeerLinkRespVO {
@@ -429,6 +431,7 @@ export interface DeskDataSource {
 	openLoginPage(): Promise<void>;
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
+	setPrivacyModeEnabled(isEnabled: boolean): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
 	connectByCode(request: ConnectByCodeReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;

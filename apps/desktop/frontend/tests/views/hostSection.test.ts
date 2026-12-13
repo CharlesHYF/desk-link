@@ -1,7 +1,7 @@
 /**
- * 设置页被控设置区的单元测试：允许被控开关与权限引导、固定密码、确认、接收目录与局域网连接
+ * 设置页被控设置区的单元测试：允许被控开关与权限引导、固定密码、确认、接收目录、局域网连接与防窥模式
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 
@@ -17,6 +17,7 @@ import type { SettingsRespVO } from "@/types";
 
 const fakeSource = vi.hoisted(() => ({
 	setRemoteControlAllowed: vi.fn(),
+	setPrivacyModeEnabled: vi.fn(),
 	getPermissionStatus: vi.fn(),
 		updatePermissionCheck: vi.fn(),
 	getSettings: vi.fn(),
@@ -32,6 +33,7 @@ const fakeSource = vi.hoisted(() => ({
 vi.mock("@/services", () => ({
 	deskDataSource: {
 		setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
+		setPrivacyModeEnabled: fakeSource.setPrivacyModeEnabled,
 	},
 	deskSetupSource: {
 		getPermissionStatus: fakeSource.getPermissionStatus,
@@ -89,6 +91,7 @@ function mountSection(): VueWrapper {
 
 beforeEach(() => {
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
+	fakeSource.setPrivacyModeEnabled.mockReset().mockResolvedValue(undefined);
 	fakeSource.getPermissionStatus.mockReset().mockResolvedValue(READY_STATUS);
 	fakeSource.getSettings.mockReset().mockResolvedValue(STORED_SETTINGS);
 	fakeSource.saveSettings.mockReset().mockImplementation(async (request: SettingsRespVO) => request);
@@ -115,6 +118,7 @@ beforeEach(() => {
 	prototypeState.isConfirmRequired = true;
 	deskStatus.isRemoteControlAllowed = true;
 	deskStatus.isLanConnectAllowed = true;
+	deskStatus.isPrivacyModeEnabled = false;
 });
 
 afterEach(() => {
@@ -256,13 +260,53 @@ describe("设置页被控其他设置项", () => {
 		expect(fakeSource.saveSettings).not.toHaveBeenCalled();
 	});
 
-	it("被控分区不提供防窥开关，页面不出现防窥字样", async () => {
+	it("被控分区提供默认关闭的防窥模式开关，不提供自动开启防窥选项", async () => {
 		const section = mountSection();
 
 		await flushPromises();
 
 		expect(section.find("[data-testid=\"host-privacy-auto-on\"]").exists()).toBe(false);
-		expect(section.text()).not.toContain("防窥");
+		expect(section.text()).toContain("防窥模式");
+		expect(section.text()).toContain("被控时本机屏幕显示黑屏，远程画面不受影响");
+		expect(section.find("[data-testid=\"host-privacy-mode\"]").attributes("aria-checked")).toBe("false");
+	});
+
+	it("防窥开关跟随本机服务返回的设置", async () => {
+		deskStatus.isPrivacyModeEnabled = true;
+
+		const section = mountSection();
+
+		await flushPromises();
+
+		expect(section.find("[data-testid=\"host-privacy-mode\"]").attributes("aria-checked")).toBe("true");
+	});
+
+	it("打开防窥开关调用 setPrivacyModeEnabled 并更新开关", async () => {
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-testid=\"host-privacy-mode\"]").trigger("click");
+		await flushPromises();
+
+		expect(fakeSource.setPrivacyModeEnabled).toHaveBeenCalledWith(true);
+		expect(deskStatus.isPrivacyModeEnabled).toBe(true);
+		expect(section.find("[data-testid=\"host-privacy-mode\"]").attributes("aria-checked")).toBe("true");
+	});
+
+	it("防窥开关保存失败时回滚并提示失败原因", async () => {
+		const errorSpy = vi.spyOn(toast, "error");
+
+		fakeSource.setPrivacyModeEnabled.mockRejectedValue(new Error("本机服务未启动"));
+
+		const section = mountSection();
+
+		await flushPromises();
+		await section.find("[data-testid=\"host-privacy-mode\"]").trigger("click");
+		await flushPromises();
+
+		expect(errorSpy).toHaveBeenCalledWith("本机服务未启动");
+		expect(deskStatus.isPrivacyModeEnabled).toBe(false);
+		expect(section.find("[data-testid=\"host-privacy-mode\"]").attributes("aria-checked")).toBe("false");
 	});
 
 	it("局域网连接码开关调用 setLanConnectAllowed", async () => {

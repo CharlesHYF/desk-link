@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -97,6 +97,10 @@ type fakeSunshineAPI struct {
 	// onSubmit 与 onUnpair 在持有 mutex 时调用，模拟 Sunshine 同步更新状态文件。
 	onSubmit func(api *fakeSunshineAPI)
 	onUnpair func(api *fakeSunshineAPI, uuid string)
+	// privacyCalls 按顺序记录会话防窥开关的设置值，privacyCloseCounts 记录每次设置时已关闭串流的次数。
+	privacyCalls       []bool
+	privacyCloseCounts []int
+	privacyErr         error
 }
 
 func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
@@ -211,6 +215,23 @@ func (api *fakeSunshineAPI) CloseApp(_ context.Context) error {
 	api.closeCount++
 
 	return api.closeErr
+}
+
+func (api *fakeSunshineAPI) SetPrivacyMode(_ context.Context, isEnabled bool) error {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.privacyCalls = append(api.privacyCalls, isEnabled)
+	api.privacyCloseCounts = append(api.privacyCloseCounts, api.closeCount)
+
+	return api.privacyErr
+}
+
+func (api *fakeSunshineAPI) getPrivacyCalls() ([]bool, []int) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return append([]bool(nil), api.privacyCalls...), append([]int(nil), api.privacyCloseCounts...)
 }
 
 func (api *fakeSunshineAPI) getCloseCount() int {

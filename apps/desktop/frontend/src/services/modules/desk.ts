@@ -1,7 +1,7 @@
 /**
  * 桌面真实数据源，经 Wails 运行时调用 DeskService 并订阅 desk:* 事件
  * 创建日期：2026-12-06
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { buildDeskDevice } from "@/utils/deskDevice";
 
@@ -174,6 +174,10 @@ export const wailsDeskDataSource = {
 
 	async setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void> {
 		await callService<void>("SetRemoteControlAllowed", request.isAllowed);
+	},
+
+	async setPrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+		await callService<void>("SetPrivacyModeEnabled", isEnabled);
 	},
 
 	async endActiveSession(): Promise<void> {

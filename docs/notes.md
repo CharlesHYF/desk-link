@@ -284,3 +284,23 @@
 - Sunshine 分支 `src/rtsp.cpp` `session_raise`：收到 `/launch` 后按 `config::stream.ping_timeout` 设定启动会话过期，默认 10 秒（`src/config.cpp`），配置项 `ping_timeout` 单位毫秒；同一个值也用于串流中等待客户端心跳。
 - 实机：macOS 控制端连接 Windows 被控端，链路直连约 440 ms，RTSP 每个请求耗时 1 到 6 秒，握手约 11 秒后失败，失败步骤不固定；被控端日志出现 "Initial Ping Timeout"。
 - 决定：DeskLink 自有实例写入 `ping_timeout = 30000`。取 30 秒能覆盖 440 ms 链路下约 20 秒的握手；会话结束由 DeskLink 主动关闭，客户端异常消失时 Sunshine 多保留 20 秒会话，影响可接受。
+
+## 调查记录：macOS 防窥遮罩现状核实（2026-12-12）
+
+核实对象为 Sunshine 分支 master `925dc085` 与 desk-link main `f3e78d91`，结论用于决定 64 至 66。
+- 触发：遮罩只由 Sunshine 配置 `desklink_privacy_mode` 打开（`src/config.h:148-149`，默认 false 见 `src/config.cpp:778-779`，解析见 `src/config.cpp:1773-1774`）。ScreenCaptureKit 抓屏开始时在 `captureVideo` 中先显示遮罩再建过滤器（`src/platform/macos/sc_capture.mm:245-246`），过滤器用 `initWithDisplay:excludingWindows:` 排除遮罩（同文件 264 行），抓屏对象释放时安排 5 秒后移除（同文件 122 行）。AVFoundation 回退路径无法排除窗口，按未防护上报并不显示遮罩（`src/platform/macos/display.mm:572-573`）。
+- 窗口：`NSWindow` 无边框、`CGShieldingWindowLevel`、黑色不透明、`ignoresMouseEvents = YES`、加入所有空间（`src/platform/macos/desklink_privacy_overlay.mm:33-72`）。只覆盖被抓屏的那一个显示器。
+- 线程：创建与销毁经 `dispatch_async` 与 `dispatch_after` 投递到主队列（同文件 86-105 行），主线程 3 秒无响应按失败处理（`MAIN_THREAD_TIMEOUT`），移除宽限 5 秒（`HIDE_GRACE_PERIOD`）。
+- DeskLink 是否调用：desk-link 写入的 `sunshine.conf` 没有 `desklink_privacy_mode`，而且写入 `system_tray = disabled`（`packages/core/sunshine/config.go:80`）。上游 `src/main.cpp:152-162` 在托盘关闭时只调用 `shutdown_event->view()` 等待退出，不运行主线程事件循环，主队列任务永远不执行，即使打开配置，遮罩也会在 3 秒后超时失败。结论：1.0 现有版本中 DeskLink 从未启用遮罩，配置路径在 DeskLink 部署下也不可用。
+- Sunshine 在 macOS 以 LaunchAgent 运行在用户的 Aqua 会话（`packages/core/macdeploy/plist.go:79`），可以创建窗口。
+- 补齐：未启用托盘时运行 CFRunLoop（Sunshine 分支 `src/platform/macos/desklink_main_loop.mm`）；遮罩覆盖所有 `NSScreen`；新增运行时接口供 desk-link 按会话设置。
+
+## 调查记录：Windows 防窥原型（2026-12-12）
+
+- 环境：Windows 虚拟机 10.0.26300 ARM64，显示适配器 Microsoft Basic Render Driver，单显示器 1024x768；原型用 Go 编写，经计划任务以交互方式在会话 1 运行，只在临时目录操作，运行后退出并删除计划任务，未修改系统设置。
+- DDA 可用：`DuplicateOutput` 返回 0。场景 A 白色背景无遮罩，三种抓屏（DDA、BitBlt、BitBlt+CAPTUREBLT）平均亮度 255。场景 B 遮罩不设排除：三种抓屏平均亮度 31.4（黑色 86.3%，白字 11.1%）。场景 C 设置 `WDA_EXCLUDEFROMCAPTURE`：`SetWindowDisplayAffinity` 返回 1、`GetLastError` 为 0、读回 0x11，三种抓屏平均亮度 255.0；去掉 `WS_EX_LAYERED` 的变体结果相同。
+- 输入穿透：带 `WS_EX_TRANSPARENT` 时 `WindowFromPoint` 返回下层窗口，模拟点击下层收到 1 次、遮罩 0 次；不带该样式的对照组遮罩收到点击。
+- 进程被 `TerminateProcess` 结束后恢复：DDA 首次抓到无遮罩帧 31.4 ms 与 16.7 ms（第 3、4 轮），BitBlt 76.1 ms 与 43.3 ms；以 50 ms 间隔采样的上限 46.5 至 218 ms。
+- 创建窗口、设置排除并显示：3.0、3.8、9.8 ms。抓屏性能：第 2 轮无遮罩 46.0 fps、平均 16.15 ms、最大 32.67 ms，有排除遮罩 47.3 fps、16.65 ms、33.63 ms；第 3、4 轮同样没有可测差异，虚拟机本身帧率波动较大。
+- 第 1 轮无效：背景窗口被遮挡，一次点击落到资源管理器列表，已丢弃。
+- 未验证：物理显示器上肉眼可见效果、多显示器、独立显卡、在 Sunshine 进程内运行、安全桌面。原型源码与原始输出不随仓库提交。

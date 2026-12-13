@@ -103,6 +103,13 @@
 | FE-100 | P1 | 连接记录与提示条路由 | 真实路由表 | 导航到 /records、/control-banner | /records 为 main 布局、/control-banner 为 banner 布局且不被引导守卫重定向；侧边导航含连接记录项 | 与预计一致 | Pass | `tests/router/index.test.ts` |
 | FE-101 | P0 | 被控会话事件与连接记录状态 | desk 数据源为假实现 | startActiveSessionWatch；loadConnectionRecords；loadRecentConnectionRecords；clearConnectionRecords；saveLanConnectAllowed；exportDiagnostics | 事件写入控制端名称并可取消；按筛选读取，晚返回的旧请求被丢弃，失败保留原列表；清空成功后列表为空，失败保留；局域网开关失败回滚；诊断导出原样返回结果 | 与预计一致 | Pass | `tests/store/desk.test.ts` |
 | FE-102 | P1 | 浏览器模拟的连接记录、局域网开关与诊断导出 | 非 Wails 环境 | 调用 mockConnectionRecordDataSource、mockDeskDataSource.exportDiagnostics | 按方向与结果筛选，清空后为空；局域网开关写入连接码状态；诊断导出返回保存路径；结束被控会话推送无会话事件 | 与预计一致 | Pass | `tests/services/desk.test.ts` |
-| FE-103 | P0 | 被控分区不含防窥开关 | 设置数据源为假实现，防窥推迟到后续版本（2026-12-08 负责人决定，decisions.md 31），界面入口与 `isPrivacyAutoOn` 字段删除 | 挂载被控分区 | 找不到 `host-privacy-auto-on`，文本不含"防窥" | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
+| FE-103 | P0 | （作废）被控分区不含防窥开关 | 2026-12-12 需求变更恢复防窥模式（decisions.md 64），被控分区新增"防窥模式"开关，本用例改为 FE-106 | 无 | 用例作废，对应测试改为 FE-106 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |
 | FE-104 | P0 | （作废）被控时自动开启防窥开关保存与回滚 | 原 FE-094 中的防窥开关两个用例（保存到设置、失败回滚），决策 31 删除入口 | 无 | 用例作废，对应测试已删除 | 不适用 | 作废 | `tests/views/hostSection.test.ts` |
 | FE-105 | P1 | 设置页关于区不含卸载区块 | 挂载 AboutSection | 无 | 显示 DeskLink 与开源组件许可，不出现"卸载"文字与 macOS 卸载说明（2026-12-11 去掉卸载区块） | 与预计一致 | Pass | `tests/views/aboutSection.test.ts` |
+| FE-106 | P0 | 被控分区显示默认关闭的防窥模式开关 | 设置数据源为假实现，deskStatus.isPrivacyModeEnabled 为 false | 挂载被控分区 | 显示"防窥模式"与说明"被控时本机屏幕显示黑屏，远程画面不受影响"，`host-privacy-mode` 未选中，找不到 `host-privacy-auto-on` | 与预计一致 | Pass | `tests/views/hostSection.test.ts` |
+| FE-107 | P0 | 防窥开关跟随本机服务 | deskStatus.isPrivacyModeEnabled 为 true | 挂载被控分区 | `host-privacy-mode` 为选中 | 与预计一致 | Pass | 同上 |
+| FE-108 | P0 | 打开防窥开关 | 数据源 setPrivacyModeEnabled 成功 | 点击 `host-privacy-mode` | 以 true 调用 1 次，deskStatus 与开关为开启 | 与预计一致 | Pass | 同上 |
+| FE-109 | P0 | 防窥开关保存失败回滚 | 数据源 setPrivacyModeEnabled 失败"本机服务未启动" | 点击 `host-privacy-mode` | toast 提示"本机服务未启动"，deskStatus 与开关回到关闭 | 与预计一致 | Pass | 同上，异常 |
+| FE-110 | P0 | 本机状态同步防窥设置 | 假 getLocalStatus | 返回不含 isPrivacyModeEnabled；返回 true | 不含时为 false，返回 true 时为 true | 与预计一致 | Pass | `tests/store/desk.test.ts`，边界 |
+| FE-111 | P0 | store 保存防窥设置 | 假数据源成功与失败 | savePrivacyModeEnabled(true) | 成功后为 true；失败时抛出错误并回到 false | 与预计一致 | Pass | `tests/store/desk.test.ts`，异常 |
+| FE-112 | P1 | Wails 数据源调用 | 假 Wails 运行时 | setPrivacyModeEnabled(true) | 调用 `DeskService.SetPrivacyModeEnabled`，参数 [true] | 与预计一致 | Pass | `tests/services/desk.test.ts` |

@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -1014,6 +1014,7 @@ const mockDeskState = {
 	clipboardTimer: null as ReturnType<typeof setInterval> | null,
 	receiveDirectoryIndex: 0,
 	isRemoteControlAllowed: true,
+	isPrivacyModeEnabled: false,
 	activeDeviceId: "",
 	isConnecting: false,
 	hasActiveSession: false,
@@ -1452,6 +1453,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			isRemoteControlAllowed: mockDeskState.isRemoteControlAllowed,
 			hasActiveSession: mockDeskState.hasActiveSession,
 			activeClientName: "",
+			isPrivacyModeEnabled: mockDeskState.isPrivacyModeEnabled,
 		};
 	},
 
@@ -1499,6 +1501,10 @@ export const mockDeskDataSource: DeskDataSource = {
 
 	async setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void> {
 		mockDeskState.isRemoteControlAllowed = request.isAllowed;
+	},
+
+	async setPrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+		mockDeskState.isPrivacyModeEnabled = isEnabled;
 	},
 
 	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {
