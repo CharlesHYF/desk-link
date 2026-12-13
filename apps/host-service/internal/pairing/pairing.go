@@ -1,6 +1,6 @@
 // 被控端串行自动配对提交器，向本机 Sunshine 提交控制端生成的 PIN
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 // Package pairing 把控制端的 PIN 与客户端名串行提交给本机 Sunshine。
 package pairing
@@ -122,7 +122,7 @@ func (submitter *Submitter) RecordExistingPairings(ctx context.Context, sessionI
 
 // SubmitPairingPin 在配对锁内等待该会话之后新出现的待配对请求并提交 PIN。
 // 排队等锁只受 ctx 约束，拿到锁后才开始超时计时。
-func (submitter *Submitter) SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string) error {
+func (submitter *Submitter) SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string, clientUniqueID string) error {
 	name, err := validateRequest(pin, clientName)
 	if err != nil {
 		return err
@@ -144,7 +144,7 @@ func (submitter *Submitter) SubmitPairingPin(ctx context.Context, sessionID stri
 
 	baseline := submitter.getBaseline(sessionID)
 
-	pairingID, err := submitter.pollPendingPairing(ctx, pairCtx, client, baseline)
+	pairingID, err := submitter.pollPendingPairing(ctx, pairCtx, client, baseline, sessionID, strings.TrimSpace(clientUniqueID))
 	if err != nil {
 		return err
 	}
@@ -232,9 +232,9 @@ func (submitter *Submitter) getClient() (SunshineClient, error) {
 	return client, nil
 }
 
-// pollPendingPairing 按间隔查询待配对请求，返回基线之后新出现且未提交过的最后一个 pairing_id。
+// pollPendingPairing 按间隔查询待配对请求，返回基线之后新出现、未提交过且属于该控制端的 pairing_id。
 // baseline 为 nil 表示基线缺失，此时把第一次成功查询的结果作为基线，查询出错时继续重试。
-func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx context.Context, client SunshineClient, baseline map[string]struct{}) (string, error) {
+func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx context.Context, client SunshineClient, baseline map[string]struct{}, sessionID string, clientUniqueID string) (string, error) {
 	var lastListErr error
 
 	for {
@@ -248,8 +248,10 @@ func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx cont
 		case baseline == nil:
 			baseline = buildPairingIDSet(pairings)
 		default:
-			pairingID := submitter.pickPairingID(pairings, baseline)
+			pairingID, rule := submitter.pickPairingID(pairings, baseline, clientUniqueID)
 			if pairingID != "" {
+				logPairingSelection(sessionID, clientUniqueID, pairingID, rule, pairings)
+
 				return pairingID, nil
 			}
 		}
@@ -262,28 +264,99 @@ func (submitter *Submitter) pollPendingPairing(ctx context.Context, pairCtx cont
 	}
 }
 
-// pickPairingID 取列表中最后一个不在基线且未提交过的 pairing_id，没有时返回空串。
-func (submitter *Submitter) pickPairingID(pairings []sunshine.PendingPairing, baseline map[string]struct{}) string {
-	for index := len(pairings) - 1; index >= 0; index-- {
-		pairingID := pairings[index].PairingID
-		if pairingID == "" {
+// selectionRuleUniqueID 表示按 Moonlight uniqueid 选中了该控制端自己的待配对请求。
+const selectionRuleUniqueID = "unique_id"
+
+// selectionRuleNoServerUniqueID 表示 Sunshine 待配对请求不带 unique_id，只能取最后一个新请求。
+const selectionRuleNoServerUniqueID = "latest_without_server_unique_id"
+
+// selectionRuleNoClientUniqueID 表示控制端没有提供 uniqueid，只能取最后一个新请求。
+const selectionRuleNoClientUniqueID = "latest_without_client_unique_id"
+
+// pickPairingID 在基线之后新出现且未提交过的请求中选出该控制端的 pairing_id，没有时返回空串。
+// 请求带 unique_id 时只选与 clientUniqueID 相同的最后一个，不回退到其他客户端的请求；双方任一缺少 uniqueid 时取最后一个。
+func (submitter *Submitter) pickPairingID(pairings []sunshine.PendingPairing, baseline map[string]struct{}, clientUniqueID string) (string, string) {
+	var latestPairingID string
+	var matchedPairingID string
+	hasServerUniqueID := false
+
+	for _, pending := range pairings {
+		if !submitter.isCandidate(pending.PairingID, baseline) {
 			continue
 		}
 
-		_, isExisting := baseline[pairingID]
-		if isExisting {
+		latestPairingID = pending.PairingID
+
+		if pending.UniqueID == "" {
 			continue
 		}
 
-		_, isSubmitted := submitter.submittedSet[pairingID]
-		if isSubmitted {
-			continue
-		}
+		hasServerUniqueID = true
 
-		return pairingID
+		if clientUniqueID != "" && strings.EqualFold(pending.UniqueID, clientUniqueID) {
+			matchedPairingID = pending.PairingID
+		}
 	}
 
-	return ""
+	if latestPairingID == "" {
+		return "", ""
+	}
+
+	if clientUniqueID == "" {
+		return latestPairingID, selectionRuleNoClientUniqueID
+	}
+
+	if !hasServerUniqueID {
+		return latestPairingID, selectionRuleNoServerUniqueID
+	}
+
+	if matchedPairingID == "" {
+		return "", ""
+	}
+
+	return matchedPairingID, selectionRuleUniqueID
+}
+
+// isCandidate 判断 pairing_id 非空、不在基线中且本进程未提交过。
+func (submitter *Submitter) isCandidate(pairingID string, baseline map[string]struct{}) bool {
+	if pairingID == "" {
+		return false
+	}
+
+	_, isExisting := baseline[pairingID]
+	if isExisting {
+		return false
+	}
+
+	_, isSubmitted := submitter.submittedSet[pairingID]
+
+	return !isSubmitted
+}
+
+// logPairingSelection 记录选中的待配对请求、选择规则与全部候选的 pairing_id/unique_id/地址，不记录 PIN。
+func logPairingSelection(sessionID string, clientUniqueID string, pairingID string, rule string, pairings []sunshine.PendingPairing) {
+	candidates := make([]string, 0, len(pairings))
+
+	for _, pending := range pairings {
+		candidates = append(candidates, pending.PairingID+"/"+pending.UniqueID+"/"+pending.Address)
+	}
+
+	attributes := []any{
+		"session_id", sessionID,
+		"client_unique_id", clientUniqueID,
+		"selected_pairing_id", pairingID,
+		"rule", rule,
+		"candidates", strings.Join(candidates, ","),
+	}
+
+	switch rule {
+	case selectionRuleNoClientUniqueID:
+		slog.Warn("控制端没有提供 Moonlight uniqueid，按最后一个新请求提交 PIN", attributes...)
+	case selectionRuleNoServerUniqueID:
+		slog.Warn("Sunshine 待配对请求没有 unique_id，按最后一个新请求提交 PIN", attributes...)
+	default:
+		slog.Info("按 Moonlight uniqueid 选中待配对请求", attributes...)
+	}
 }
 
 // buildPairingIDSet 汇总列表中非空的 pairing_id，列表为空时返回空集合而不是 nil。

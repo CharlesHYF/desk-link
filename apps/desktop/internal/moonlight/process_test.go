@@ -47,7 +47,7 @@ func TestStreamPassesArgumentsAndRunsInConfigDir(t *testing.T) {
 	actualDir, err := filepath.EvalSymlinks(record.WorkingDir)
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{"stream", "127.0.0.1:47989", "Desktop"}, record.Args)
+	assert.Equal(t, []string{"stream", "127.0.0.1:47989", "Desktop", "--display-mode", "windowed", "--capture-system-keys", "always"}, record.Args)
 	assert.Equal(t, expectedDir, actualDir)
 	assert.FileExists(t, filepath.Join(launcher.options.ConfigDir, "portable.dat"))
 }
@@ -81,7 +81,7 @@ func TestStreamAppendsExtraArgsAfterAppName(t *testing.T) {
 	defer func() { _ = process.Stop() }()
 
 	record := readRecord(t, recordPath)
-	expected := append([]string{"stream", "127.0.0.1:47989", "Desktop"}, extraArgs...)
+	expected := append([]string{"stream", "127.0.0.1:47989", "Desktop", "--display-mode", "windowed", "--capture-system-keys", "always"}, extraArgs...)
 
 	assert.Equal(t, expected, record.Args)
 }

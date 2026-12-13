@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -32,6 +32,22 @@ const sunshineStopTimeout = 15 * time.Second
 
 // closeStreamTimeout 是会话结束时请求 Sunshine 关闭串流的超时。
 const closeStreamTimeout = 5 * time.Second
+
+// 转发器名称，写入转发诊断日志的 forwarder 字段，区分被控端 tailnet、被控端局域网、控制端 tailnet 与控制端连接码直连转发。
+const (
+	forwarderNameHostTailnet     = "host-tailnet"
+	forwarderNameHostLAN         = "host-lan"
+	forwarderNameLoopbackTailnet = "loopback-tailnet"
+	forwarderNameLoopbackDirect  = "loopback-direct"
+)
+
+// summaryReasonSessionEnd 是会话结束时转发流量汇总的 reason 字段。
+const summaryReasonSessionEnd = "session_end"
+
+// trafficSummarizer 是能按需记录流量汇总的转发器，*ports.Forwarder 满足它。
+type trafficSummarizer interface {
+	LogTrafficSummary(reason string)
+}
 
 // revokePairingsTimeout 是启动与退出时取消残留配对的总超时。
 const revokePairingsTimeout = 10 * time.Second
@@ -702,7 +718,7 @@ func (stream *hostStream) openLANForwarding(actualSet ports.PortSet) (io.Closer,
 		return stream.options.StartLANForwarding(actualSet)
 	}
 
-	forwarder, err := ports.StartLANForwarding(actualSet, ports.ForwardOptions{})
+	forwarder, err := ports.StartLANForwarding(actualSet, ports.ForwardOptions{Logger: stream.logger.With("forwarder", forwarderNameHostLAN)})
 
 	if err != nil {
 		return nil, err
@@ -753,6 +769,7 @@ func (stream *hostStream) startTailnetForwarding(status tailnet.NodeStatus, actu
 		Tailnet:        stream.node,
 		TailnetAddress: address,
 		ActualSet:      actualSet,
+		Options:        ports.ForwardOptions{Logger: stream.logger.With("forwarder", forwarderNameHostTailnet)},
 	})
 
 	if err != nil {
@@ -810,9 +827,11 @@ func (stream *hostStream) HandleSessionReplaced(replacedSession session.Session,
 	tracker.transferSessionPairings(ctx, replacedSession, openedSession.ID)
 }
 
-// HandleSessionEnd 在会话结束后请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该会话新增的配对，失败只记录日志。
+// HandleSessionEnd 在会话结束后记录转发流量汇总并请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该会话新增的配对，失败只记录日志。
 // 同账号会话保留配对，连接码会话取消配对后必须重新经 RequestSession 校验并配对才能再次串流。
 func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
+	stream.logForwardingTrafficSummary()
+
 	client, err := stream.newSunshineClient()
 
 	if err != nil {
@@ -823,6 +842,26 @@ func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 
 	stream.closeStreaming(client, endedSession)
 	stream.unpairSessionClient(client, endedSession)
+}
+
+// logForwardingTrafficSummary 记录 tailnet 与局域网转发自上次汇总以来的流量，被控端转发跨会话常驻，按会话结束切分统计。
+func (stream *hostStream) logForwardingTrafficSummary() {
+	stream.mutex.Lock()
+	forwardings := []io.Closer{
+		stream.forwarding,
+		stream.lanForward,
+	}
+	stream.mutex.Unlock()
+
+	for _, forwarding := range forwardings {
+		summarizer, isSummarizer := forwarding.(trafficSummarizer)
+
+		if !isSummarizer {
+			continue
+		}
+
+		summarizer.LogTrafficSummary(summaryReasonSessionEnd)
+	}
 }
 
 // closeStreaming 请求 Sunshine 关闭串流，失败只记录日志。

@@ -14,7 +14,7 @@
 | MO-008 | P0 | pair 失败且不泄露 PIN | 假 Moonlight 退出码 1 并输出含 PIN 的文本 | Pair | 返回 ErrPairFailed，含退出码，错误信息不含 PIN，保留其余输出 | 与预计一致 | Pass | TestPairReturnsErrPairFailedWithoutLeakingPin（`moonlight_test.go`） |
 | MO-009 | P0 | pair 启动失败 | 可执行文件不存在 | Pair | 返回 ErrStreamLaunchFailed，错误信息不含 PIN | 与预计一致 | Pass | TestPairReturnsLaunchFailedWhenBinaryMissing（`moonlight_test.go`） |
 | MO-010 | P1 | pair 被取消 | 假 Moonlight 一直不退出，ctx 200 毫秒超时 | Pair | 返回 context.DeadlineExceeded 并终止进程 | 与预计一致 | Pass | TestPairStopsWhenContextCanceled（`moonlight_test.go`） |
-| MO-011 | P0 | stream 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Stream(地址，DefaultAppName) | 参数为 stream、地址、Desktop，工作目录为配置目录 | 与预计一致 | Pass | TestStreamPassesArgumentsAndRunsInConfigDir（`process_test.go`） |
+| MO-011 | P0 | stream 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Stream(地址，DefaultAppName) | 参数为 stream、地址、Desktop、--display-mode windowed、--capture-system-keys always，工作目录为配置目录 | 与预计一致 | Pass | TestStreamPassesArgumentsAndRunsInConfigDir（`process_test.go`） |
 | MO-012 | P0 | stream exec 失败 | 可执行文件不存在 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenBinaryMissing（`process_test.go`） |
 | MO-013 | P0 | stream 观察期内非零退出 | 假 Moonlight 立即以退出码 3 退出 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenExitsNonZeroWithinGrace（`process_test.go`） |
 | MO-014 | P1 | stream 观察期内零退出 | 假 Moonlight 立即以退出码 0 退出 | Stream 后 Wait | Stream 不报错，Wait 返回 nil | 与预计一致 | Pass | TestStreamAcceptsZeroExitWithinGrace（`process_test.go`） |
@@ -37,6 +37,7 @@
 | MO-031 | P0 | 全部缺失返回 ErrMoonlightNotFound 并列出路径 | Windows 与 macOS 各一组，内置与系统位置都不存在 | locateBinaryIn | errors.Is 匹配 ErrMoonlightNotFound，信息含内置路径与系统路径 | 与预计一致 | Pass | TestLocateBinaryInListsEveryCheckedPathWhenNotFound、TestLocateBinaryInListsMacOSPathsWhenNotFound（`moonlight_test.go`） |
 | MO-032 | P1 | ProgramFiles 为空且全部缺失 | Windows，内置位置不存在 | locateBinaryIn | 返回 ErrMoonlightNotFound，信息注明 ProgramFiles 为空 | 与预计一致 | Pass | TestLocateBinaryInReportsSkippedProgramFilesWhenNotFound（`moonlight_test.go`） |
 | MO-033 | P2 | 当前程序路径未知 | 当前程序路径为空，系统位置存在 | locateBinaryIn | 跳过内置位置，返回系统路径 | 与预计一致 | Pass | TestLocateBinaryInSkipsBundledWhenExecutableUnknown（`moonlight_test.go`） |
+| MO-034 | P0 | 配置改为简体中文界面 | 独立配置已有 language=1 与 mdns=false | EnsureConfigDir | `[General]` 中 language 改为 3，mdns 保持 false；新建配置时写入 language=3 与 mdns=false | 与预计一致 | Pass | TestEnsureConfigDirOverridesLanguageWithSimplifiedChinese、TestEnsureConfigDirDisablesMdnsInNewSettings（`preferences_test.go`） |
 | CN-001 | P0 | 未配对时四步进度顺序 | 假服务端 is_paired 为 false，PIN 4821 | Connect | 进度依次为检查网络、验证身份、配对、启动画面；Pair 参数为地址与 PIN，Stream 参数为地址与 Desktop；PairDevice 调用 1 次，未调用 EndConnection | 与预计一致 | Pass | TestConnectReportsFourStagesInOrderWhenUnpaired（`connector_test.go`） |
 | CN-002 | P0 | 已配对跳过配对阶段 | 假服务端 is_paired 为 true | Connect | 进度为检查网络、验证身份、启动画面；不调用 Moonlight pair 与 PairDevice | 与预计一致 | Pass | TestConnectSkipsPairingWhenAlreadyPaired（`connector_test.go`） |
 | CN-003 | P2 | 进度回调为 nil | - | Connect(report 为 nil) | 不 panic，连接成功 | 与预计一致 | Pass | TestConnectAcceptsNilReporter（`connector_test.go`） |
@@ -71,7 +72,7 @@
 | FL-004 | P1 | 接口原因转换 | - | convertReason | 六个取值与未指定都转换到对应 Reason | 与预计一致 | Pass | TestConvertReasonMapsEveryReason（`failure_test.go`） |
 | FL-005 | P2 | 已是 ConnectError 的错误不重复包装 | 错误链里已有 ConnectError | newConnectError | 返回原来的 ConnectError | 与预计一致 | Pass | TestNewConnectErrorKeepsExistingConnectError（`failure_test.go`） |
 | FL-006 | P2 | ConnectError 保留底层错误 | - | errors.Is 与 Error() | 能匹配底层错误，Error() 等于文案 | 与预计一致 | Pass | TestConnectErrorUnwrapsCause（`failure_test.go`） |
-| MO-020 | P0 | stream 追加额外参数 | 假 Moonlight 记录参数 | Stream(地址，DefaultAppName，--resolution 等画质参数) | 参数依次为 stream、地址、Desktop，其后按顺序为全部额外参数 | 与预计一致 | Pass | TestStreamAppendsExtraArgsAfterAppName（`process_test.go`） |
+| MO-020 | P0 | stream 追加额外参数 | 假 Moonlight 记录参数 | Stream(地址，DefaultAppName，--resolution 等画质参数) | 参数依次为 stream、地址、Desktop、两个固定参数，其后按顺序为全部额外参数 | 与预计一致 | Pass | TestStreamAppendsExtraArgsAfterAppName（`process_test.go`） |
 | CN-029 | P0 | Connect 传递画质参数与 display_id | 假服务端已配对，假启动器支持 QualityRunner | Connect(WithQuality(选择，display-2)) | ConnectDevice 请求带 display_id 与档位枚举；Stream 收到 BuildMoonlightArgs 生成的参数；Selection() 为传入值 | 与预计一致 | Pass | TestConnectPassesQualityArgsAndDisplayID（`connector_test.go`） |
 | CN-030 | P1 | 不传画质参数保持原行为 | 假服务端已配对 | Connect 不带选项 | 走 Stream 且没有额外参数，display_id 为空 | 与预计一致 | Pass | TestConnectWithoutQualityKeepsPlainStream（`connector_test.go`） |
 | CN-031 | P0 | Restream 停旧启新且不重新配对 | 未配对连接成功后 | Restream(新选择) | 旧进程 Stop 一次；新进程用新参数在同一地址启动；配对只发生 1 次；不调用 EndConnection；期间 Wait 不返回；Stop 后 Wait 返回并清理一次 | 与预计一致 | Pass | TestRestreamStopsOldProcessAndStartsNewWithoutPairing（`connector_test.go`） |

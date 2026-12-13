@@ -1,6 +1,6 @@
 // remoteapi 包测试共用的假依赖与测试服务器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package remoteapi
 
@@ -87,6 +87,7 @@ type fakePairing struct {
 	lastSessionID     string
 	lastPin           string
 	lastClient        string
+	lastUniqueID      string
 }
 
 func (pairing *fakePairing) RecordExistingPairings(_ context.Context, sessionID string) {
@@ -94,8 +95,9 @@ func (pairing *fakePairing) RecordExistingPairings(_ context.Context, sessionID 
 	pairing.recordCount++
 }
 
-func (pairing *fakePairing) SubmitPairingPin(_ context.Context, sessionID string, pin string, clientName string) error {
+func (pairing *fakePairing) SubmitPairingPin(_ context.Context, sessionID string, pin string, clientName string, clientUniqueID string) error {
 	pairing.lastSessionID = sessionID
+	pairing.lastUniqueID = clientUniqueID
 	pairing.lastPin = pin
 	pairing.lastClient = clientName
 

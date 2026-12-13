@@ -67,6 +67,7 @@ apps/desktop/
 - 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
 - 设备列表完成首次读取前（`deskStatus.isDevicesLoaded` 为 false，读取成功或失败都算完成，退出账号后重置）显示"正在加载设备"，不显示空列表原文，避免用户误以为账号下没有设备（2026-12-10 起）。
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
+- "我的设备"标题栏右侧、搜索框左边有刷新图标按钮，悬停提示"刷新"（2026-12-12 起）。点击后调用 `refreshDevices()` 立即重新读取设备列表与在线状态，不新增数据通道，轮询照常进行。刷新期间图标用全局 `desk-spin` 动画持续旋转并禁用按钮，处理函数同时检查刷新中标记，连点只发起一次读取；旋转至少保持 `MIN_REFRESH_SPIN_MS`（500 ms），读取完成且达到最短时长后才停止，避免一闪而过。读取结束后 `deskStatus.devicesError` 非空视为失败：保留原列表，`toast.error('刷新失败，请稍后重试')`，列表上方的错误提示照常显示；成功不提示。系统开启"减少动态效果"（`prefers-reduced-motion: reduce`）时 `desk-spin` 不旋转，改为在按钮左侧显示"刷新中"文字，刷新结束后隐藏，两种状态都只用 CSS 切换。用例见 `test_cases/desktop/unit/devices_connect_test_cases.md` DV-011 至 DV-016
 - 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有任何操作（网络唤醒推迟到后续版本，`DeskDevice` 没有 `canWake` 与 `wakeRelayName` 字段）
 - 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `requestRemoteControlAllowed`，"缺少权限，不能被控制"标签点击调用 `openPermissionGuide` 打开权限引导，失败时 store 回滚开关，卡片提示"设置失败：原因"
 - 本机卡片不显示证书指纹。（作废，2026-12-10：本机卡片默认收起的"连接详情"与连接码页引导核对指纹的提示，见 docs/decisions.md 第 59 条。）连接码页只在对方证书与上次连接时不同时警告，说明可能是对方重装或有人冒充，用户选"仍然连接"才信任新证书。用例见 `test_cases/desktop/regression/local_fingerprint_collapse_test_cases.md`

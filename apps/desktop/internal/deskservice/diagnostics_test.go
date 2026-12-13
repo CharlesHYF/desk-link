@@ -1,6 +1,6 @@
 // 诊断包导出的单元测试，使用假本地客户端与假保存对话框
 // 创建日期：2026-12-08
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -201,6 +201,29 @@ func TestExportDiagnosticsIncludesRedactedMoonlightLogs(t *testing.T) {
 	assert.Contains(t, entries, "desktop/moonlight/Moonlight-desklink-1796923100.log")
 	assert.NotContains(t, entries, "desktop/moonlight/Moonlight-1700000000.log", "只导出最近 7 天")
 	assert.NotContains(t, entries, "desktop/moonlight/Moonlight.ini", "配置文件含客户端私钥，不导出")
+}
+
+func TestExportDiagnosticsMasksMoonlightPairingParameters(t *testing.T) {
+	fix := newDiagnosticsFixture(t)
+	salt := "3fb3e35f0a1b2c3d4e5f60718293a4b5"
+	clientChallenge := "49ca825b00112233445566778899aabb"
+	serverChallengeResponse := "7d06ab65ccddeeff0011223344556677"
+	requestPrefix := `Qt Info: Executing request: "http://[::1]:41989/pair?uniqueid=a2bf2351c0ffee00&uuid=4d3661a2&devicename=roth&updateState=1`
+	logContent := requestPrefix + `&phrase=getservercert&salt=` + salt + `&clientcert=2d2d2d2d"` + "\n" +
+		requestPrefix + `&clientchallenge=` + clientChallenge + `"` + "\n" +
+		requestPrefix + `&serverchallengeresp=` + serverChallengeResponse + `"` + "\n"
+	fix.writeMoonlightLog(t, "Moonlight-1796975029.log", logContent, time.Now())
+
+	_, err := fix.service.ExportDiagnostics(context.Background())
+
+	require.NoError(t, err)
+
+	moonlightLog := readTestArchive(t, fix.dialog.path)["desktop/moonlight/Moonlight-1796975029.log"]
+	assert.NotContains(t, moonlightLog, salt)
+	assert.NotContains(t, moonlightLog, clientChallenge)
+	assert.NotContains(t, moonlightLog, serverChallengeResponse)
+	assert.Contains(t, moonlightLog, "&salt=***&clientcert=***")
+	assert.Contains(t, moonlightLog, "uniqueid=a2bf2351c0ffee00&uuid=4d3661a2&devicename=roth", "保留定位字段")
 }
 
 func TestExportDiagnosticsCancelledWritesNothing(t *testing.T) {

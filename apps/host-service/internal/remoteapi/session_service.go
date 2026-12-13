@@ -1,6 +1,6 @@
 // SessionService 的服务端实现，校验申请条件、签发会话令牌并转交会话内操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package remoteapi
 
@@ -152,7 +152,7 @@ func (service *sessionService) SubmitPairingPin(ctx context.Context, request *co
 		clientName = info.Session.ClientName
 	}
 
-	if err := service.pairing.SubmitPairingPin(ctx, message.GetSessionId(), message.GetPin(), clientName); err != nil {
+	if err := service.pairing.SubmitPairingPin(ctx, message.GetSessionId(), message.GetPin(), clientName, strings.TrimSpace(message.GetClientUniqueId())); err != nil {
 		return nil, convertPairingError(err)
 	}
 

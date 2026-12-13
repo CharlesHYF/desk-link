@@ -29,6 +29,8 @@
 | HS-023 | P0 | 本机断开关闭串流 | 已有会话 | 本地接口 EndActiveSession | CloseApp 恰好一次 | 与预计一致 | Pass | TestSessionEndedLocallyClosesStreaming |
 | HS-024 | P0 | 租约过期定时回收并关闭串流 | 假时钟，会话管理器注册结束处理函数 | 时钟推进 31 秒，RunExpiryCheck 间隔 5 毫秒 | 会话被回收，CloseApp 恰好一次 | 与预计一致 | Pass | TestExpiredSessionClosesStreamingThroughEndHandler |
 | HS-025 | P1 | 关闭串流失败只记录日志 | CloseApp 返回错误；Sunshine 尚未启动 | HandleSessionEnd | 不 panic，日志含"关闭 Sunshine 串流失败"或"Sunshine 不可用" | 与预计一致 | Pass | TestHandleSessionEndLogsFailureWithoutPanic |
+| HS-054 | P0 | 会话结束时汇总两组转发的流量 | tailnet 与局域网转发都支持流量汇总 | HandleSessionEnd | 先 tailnet 后局域网各调用一次 LogTrafficSummary，reason=session_end | 与预计一致 | Pass | TestHandleSessionEndLogsTrafficSummaryOfBothForwardings |
+| HS-055 | P1 | 转发不支持汇总时跳过 | tailnet 转发只实现 Close | HandleSessionEnd | 不调用汇总也不关闭转发 | 与预计一致 | Pass | TestHandleSessionEndSkipsForwardingWithoutSummary |
 | HS-026 | P1 | 证书指纹读取失败 | Sunshine 没有运行；证书文件不存在；文件不含 CERTIFICATE | GetCertificateFingerprint | 均返回错误 | 与预计一致 | Pass | TestGetCertificateFingerprintReportsErrors |
 | HS-027 | P1 | 未配置二进制时串流为空操作 | SunshineBinaryPath 为空 | Start、HandleTailnetEvent、Stop | 无任何调用，配对提交器与证书来源为 nil | 与预计一致 | Pass | TestHostStreamIsInertWithoutSunshineBinary |
 | HS-028 | P0 | 应用包监视随服务启动并随 ctx 退出 | 注入假 AppWatch，阻塞到 ctx 取消 | 启动 Run 后取消 ctx | AppWatch.Run 被调用一次，取消后 Run 等待其退出再返回 nil | 与预计一致 | Pass | TestRunStartsAppWatchAndWaitsForItToExit |

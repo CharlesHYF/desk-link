@@ -68,6 +68,8 @@ ConnectionService（本地接口）中的 GetPeerHostInfo 只压测本地代理�
 
 ## 首页证书指纹默认收起（桌面前端）
 仅调整本机卡片与连接码页的前端展示，不新增或改动接口、写操作与批量导入导出，压测：不适用。
+## 设备页刷新按钮（桌面前端）
+只在设备页增加手动刷新按钮，复用已有的 `refreshDevices` 读取设备列表，不新增或改动接口、写操作与批量导入导出，刷新期间禁止重复点击，压测：不适用。
 ## 桌面临时码连接确认
 
 `bash test_cases/stress/verify_connect_request.sh` 独立执行本机 `VerifyConnectRequest` 压测。测试进程在随机回环端口启动由现有令牌校验保护的真实 LocalService，创建一条等待确认的请求。k6 以每秒 100 轮读取待处理 ID 和未知 ID，持续 15 秒。阈值为 p95 < 50 毫秒、HTTP 失败率 < 1%、检查通过率 > 99%、丢弃轮数为零，见 `report.md`。桌面进程内转发事件、断线重连与退出取消由 `test_cases/desktop/regression/connect_request_event_delivery_test_cases.md` 覆盖。

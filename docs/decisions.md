@@ -486,3 +486,8 @@
 **理由**：参照网易 UU 远程，安装与卸载期间只显示一个进度和当前动作，不让用户误以为卡住或重复点击。步骤标题已由后台按步骤推送，前端拼"正在"即可，不需要新增事件字段。macOS 部署是一次管理员授权调用，后台没有分步进度，所以只显示固定文案。
 **影响**：macOS 卸载没有界面（删除应用后由后台服务在 60 秒确认后清理），不显示加载状态。
 **放弃的方案**：后台另外推送一条"当前动作"文案，需要改 InstallerService 事件载荷与 Go 测试，信息与步骤标题重复；在 macOS 卸载时弹出系统通知显示进度，应用已删除，没有可显示的界面。
+## 64. 内置 Moonlight 使用简体中文界面、窗口模式启动并转发系统键（2026-12-11）
+**选择**：`EnsureConfigDir` 在 DeskLink 独立的 Moonlight 配置 `[General]` 中写入 `language=3`（简体中文）；`Stream` 固定传入 `--display-mode windowed` 与 `--capture-system-keys always`。呼出鼠标的快捷键与窗口最大化不改。
+**理由**：设备主人要求 Moonlight 显示中文、默认窗口模式、能把 Win 键发到被控端。Moonlight 6.2.0 的界面语言没有命令行参数，只能写配置；窗口模式与系统键都有命令行参数，不需要写配置。DeskLink 已经在独立配置里写 `mdns=false` 与主机条目，不影响用户自己安装的 Moonlight。
+**影响**：PRD"DeskLink 不修改 Moonlight 内部设置文件"一句改为只写独立配置中的固定项；用户在 Moonlight 里改了语言，下次启动串流会被改回简体中文。系统键只在鼠标已捕获且窗口有焦点时转发，macOS 控制端按 Command 键对应被控端的 Win 键。
+**放弃的方案**：维护 Moonlight 分支把呼出鼠标的快捷键改为 Ctrl+Command（Windows 为 Ctrl+Alt），快捷键在源码中固定为 Ctrl+Alt+Shift+Z，改动需要自行编译两个平台的 Moonlight 并随发行提供 GPL 源码，设备主人决定保持默认；窗口启动即最大化在 Moonlight 中没有设置项，设备主人决定只改为窗口模式。

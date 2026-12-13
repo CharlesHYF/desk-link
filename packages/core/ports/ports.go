@@ -1,6 +1,6 @@
 // Sunshine 弹性端口的推导与选择
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 // Package ports 由基准端口推导 Sunshine 使用的整组端口，并在候选基准中选出全部空闲的一组。
 package ports
@@ -27,6 +27,30 @@ const (
 	MinBase = 1029
 	MaxBase = 65514
 )
+
+// Sunshine 各端口的用途，写入转发路由的 Purpose 供诊断日志区分。
+const (
+	PurposeHTTPS   = "https"
+	PurposeHTTP    = "http"
+	PurposeRTSP    = "rtsp"
+	PurposeVideo   = "video"
+	PurposeControl = "control"
+	PurposeAudio   = "audio"
+)
+
+// forwardedTCPPurposes 与 ForwardedTCPPorts 的 P-5、P、P+21 一一对应。
+var forwardedTCPPurposes = [3]string{
+	PurposeHTTPS,
+	PurposeHTTP,
+	PurposeRTSP,
+}
+
+// udpPurposes 与 PortSet.UDP 的 P+9、P+10、P+11 一一对应。
+var udpPurposes = [3]string{
+	PurposeVideo,
+	PurposeControl,
+	PurposeAudio,
+}
 
 // ErrBaseOutOfRange 表示基准端口超出 Sunshine 允许的范围。
 var ErrBaseOutOfRange = errors.New("基准端口超出范围")

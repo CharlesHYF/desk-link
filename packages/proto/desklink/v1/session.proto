@@ -1,6 +1,6 @@
 // 会话申请、配对与会话内操作接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 syntax = "proto3";
 
@@ -68,6 +68,8 @@ message SubmitPairingPinRequest {
   // 必须是 4 位数字
   string pin = 2;
   string client_name = 3;
+  // 控制端 Moonlight 的 uniqueid，Sunshine 待配对请求带 unique_id 时只选择相同值的请求；为空时按旧规则选择
+  string client_unique_id = 4;
 }
 
 message SubmitPairingPinResponse {}
