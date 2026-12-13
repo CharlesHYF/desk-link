@@ -219,6 +219,8 @@ JSON 字段为小驼峰。
 
 本地 ad-hoc 签名的代码要求可能随 Sunshine 构建变化，重建后可能需要重新授权。采集和投递仍以最终运行的 Sunshine 进程为准。
 
+ad-hoc 签名的 Sunshine 重建后，系统设置里旧的 Sunshine 条目仍显示打开，但 TCC 按旧的 cdhash 核对，新进程读到的仍是未授权，开关看起来已打开却不生效(决定 80)。权限列表在用户点"已在系统设置授权，重新检查"且复查后仍有未授权项、没有权限操作错误时，显示提示：在系统设置的列表中选中"Sunshine"，点"-"删除后再点"去授权"重新添加；重新授权弹框的说明文字给出同样的步骤。提示只在用户主动复查之后出现，首次进入权限列表不显示。
+
 ## 开发调试
 - `DESKLINK_HELPER_BINARY`：覆盖 helper 来源，只影响部署时复制的 desk-link 服务程序。
 - 开发构建指版本恰好为 `0.0.0-dev` 的构建，部署时自动追加 `--allow-missing-sunshine`，应用包缺少 Sunshine.app 时也能完成部署；非开发版本缺少 Sunshine.app 会在授权前报错。Makefile 的 `VERSION` 默认取 `git describe`，默认版本的 `make` 产物不会追加该参数；构建开发包须执行 `make build-desktop VERSION=0.0.0-dev`，或不带 ldflags 直接 `go build`；`make build-macos-app` 与 `make run-desktop` 在未给 `SUNSHINE_APP` 且未显式给 `VERSION` 时默认以 `0.0.0-dev` 构建，给了 `SUNSHINE_APP` 时取 `git describe`。
