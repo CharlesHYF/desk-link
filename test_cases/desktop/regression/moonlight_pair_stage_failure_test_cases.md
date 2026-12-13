@@ -7,6 +7,7 @@
 | --- | --- | --- |
 | R-01 | Moonlight 配对在 HTTPS 第 5 阶段（pairchallenge）或更早阶段失败后停在需要点击的错误对话框上，DeskLink 一直等到 70 秒配对期限，最终提示"自动配对超时"，而不是立即提示配对失败 | `Launcher.Pair` 只按配置中是否新保存有效被控端证书判定结果，Moonlight 失败后不退出，配置里也不会出现证书 |
 | R-02 | 若配置中出现有效证书而日志记录了配对阶段失败，DeskLink 会报告配对成功 | 判定只看证书，不看 Moonlight 日志的失败标记 |
+| R-03 | Windows 上 C-01、C-02 失败：DeskLink 读不到 Moonlight 输出日志里完整的失败标记行 | 合并配对参数脱敏后，输出日志经 PIN 脱敏写入器写出，写入器总是暂存末尾 PIN 长度减 1 个字节，失败行末尾 `#5` 与换行要等进程结束后的 Flush 才写出；Windows 的 Moonlight 日志就是这份输出日志 |
 
 ## 源码核实（moonlight-qt 6.2.0）
 - `app/backend/nvpairingmanager.cpp:263` 只把未验证的被控端证书设置到配对专用的 `NvHTTP` 副本（`NvPairingManager` 构造时 `m_Http(computer)` 复制证书，`app/backend/nvhttp.cpp:48`），不改 `NvComputer`。
@@ -23,9 +24,10 @@
 | C-03 | Moonlight 只保存空 PEM 主机条目后以 0 退出 | 返回 `ErrPairFailed` | `TestPairReportsFailureWhenMoonlightExitsAfterSavingEmptyCertificate` |
 | C-04 | `Failed pairing at stage #N`、`Incorrect PIN`、`MITM detected`、`Server likely already pairing`、`"pair" request failed with error` | 都识别为配对失败；普通信息行不识别 | `apps/desktop/internal/moonlight/logwatch_test.go` `TestParsePairFailureRecognizesMoonlightMarkers` |
 | C-05 | 配置目录同时有旧的 Moonlight 日志与 DeskLink 输出日志 | 只读取进程启动后 Moonlight 新建的日志 | `TestFindMoonlightLogSkipsOlderAndDeskLinkLogs`、`TestLogTailWaitsForMoonlightLogToAppear` |
+| C-06 | 脱敏写入器收到末尾不是 PIN 开头的内容，或末尾是 PIN 开头几位 | 前者立即整段写出；后者只暂存与 PIN 开头相同的字节；进程退出后先写出暂存字节再读日志 | `apps/desktop/internal/moonlight/moonlight_test.go` `TestPinMaskingWriterWritesTailThatCannotStartPin` |
 
 ## 复现测试先失败的记录
-修复前在 `1d25f24` 上执行 `go test ./internal/moonlight/ -run 'StageFive|EmptyCertificate' -v`：C-01 到 3 秒期限才返回 `context deadline exceeded`，期望 `执行 Moonlight 配对失败`；C-02 返回 nil，即 DeskLink 报告配对成功。C-03 修复前已通过。
+修复前在 `1d25f24` 上执行 `go test ./internal/moonlight/ -run 'StageFive|EmptyCertificate' -v`：C-01 到 3 秒期限才返回 `context deadline exceeded`，期望 `执行 Moonlight 配对失败`；C-02 返回 nil，即 DeskLink 报告配对成功。C-03 修复前已通过。R-03：PR #86 的 Windows CI（运行 49094688934）中 C-01、C-02 失败；C-06 在修复前的本机执行输出 `actual  : "Failed pairing at stage "`。
 
 ## 空 PEM 回归
 `moonlight_empty_certificate_test_cases.md` 的 C-01 至 C-04 在 #74（只认本次新保存的证书）之后仍保留并有效：临时把 `getCertificateDigest` 改为不解析 X.509 后，`TestHostEntryRejectsInvalidServerCertificates`、`TestReconcileHostRejectsEmptyCertificateInWindowsSettings`、`TestPairKeepsWaitingWhenMoonlightSavesEmptyCertificate` 全部失败，恢复后通过。本次的 C-03 补上空 PEM 在进程退出路径上的覆盖。

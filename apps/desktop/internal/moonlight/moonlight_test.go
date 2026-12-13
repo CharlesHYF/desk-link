@@ -575,6 +575,21 @@ func TestPinMaskingWriterMasksPinSplitAcrossWrites(t *testing.T) {
 	assert.Equal(t, "pin **** end ****", target.String())
 }
 
+func TestPinMaskingWriterWritesTailThatCannotStartPin(t *testing.T) {
+	var target strings.Builder
+	writer := newPinMaskingWriter(&target, "4821")
+
+	_, err := writer.Write([]byte("Failed pairing at stage #5\n"))
+	require.NoError(t, err)
+
+	assert.Equal(t, "Failed pairing at stage #5\n", target.String(), "末尾不是 PIN 开头时整段立即写出，日志监视才能及时读到失败标记")
+
+	_, err = writer.Write([]byte("pin 48"))
+	require.NoError(t, err)
+
+	assert.Equal(t, "Failed pairing at stage #5\npin ", target.String(), "末尾可能是 PIN 开头时才暂存")
+}
+
 func TestPairKeepsLatestOutputLogsOnly(t *testing.T) {
 	launcher, _ := newTestLauncher(t)
 	launcher.isOutputLogged = true
