@@ -1,6 +1,6 @@
 // 控制端连接服务，向被控端申请会话、准备回环转发、转交配对 PIN 并维护会话心跳
 // 创建日期：2026-12-05
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 // Package connection 实现控制端本机的 ConnectionService，是唯一同时持有 tsnet 节点与回环转发的编排入口。
 package connection
@@ -91,6 +91,8 @@ type Options struct {
 	Recorder ConnectionRecorder
 	// Links 提供对端链路快照，为 nil 时经 tailnet 的连接记录链路为未知。
 	Links PeerLinkSource
+	// Resolver 按 9 位设备 ID 查找被控端，nil 时同时在同一 tailnet 与局域网内查找。
+	Resolver DeviceResolver
 }
 
 // connection 是与一台被控端的进行中连接。
@@ -146,6 +148,7 @@ type Service struct {
 	cancelBase           context.CancelFunc
 	recorder             ConnectionRecorder
 	links                PeerLinkSource
+	resolver             DeviceResolver
 	now                  func() time.Time
 
 	mutex       sync.Mutex
@@ -219,6 +222,12 @@ func NewService(options Options) (*Service, error) {
 		}
 	}
 
+	resolver := options.Resolver
+
+	if resolver == nil {
+		resolver = newDefaultDeviceResolver(options.Peers, newSessionClient)
+	}
+
 	baseContext, cancelBase := context.WithCancel(context.Background())
 
 	return &Service{
@@ -240,6 +249,7 @@ func NewService(options Options) (*Service, error) {
 		cancelBase:           cancelBase,
 		recorder:             options.Recorder,
 		links:                options.Links,
+		resolver:             resolver,
 		now:                  time.Now,
 		connections:          make(map[string]*connection),
 		deviceLocks:          make(map[string]*sync.Mutex),
@@ -274,7 +284,9 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 	var response *connect.Response[desklinkv1.ConnectDeviceResponse]
 	var err error
 
-	if strings.TrimSpace(request.Msg.GetPeerAddress()) != "" {
+	if strings.TrimSpace(request.Msg.GetPeerDeviceCode()) != "" {
+		response, err = service.connectByDeviceCode(ctx, request.Msg, attempt)
+	} else if strings.TrimSpace(request.Msg.GetPeerAddress()) != "" {
 		response, err = service.connectByAddress(ctx, request.Msg, attempt)
 	} else {
 		response, err = service.connectByDevice(ctx, request.Msg, attempt)

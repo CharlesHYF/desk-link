@@ -1,6 +1,6 @@
 // 解析 desk-link 服务的数据目录、设备名等默认运行配置
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -157,6 +157,8 @@ func buildDefaultOptions(dataDir string, hostname string, appWatch AppWatcher, l
 		DisplayLister:          hostinfo.SelectDisplayLister(),
 
 		ConnectCodeSettingsPath: filepath.Join(dataDir, connectcode.SettingsFileName),
+		DeviceCodePath:          filepath.Join(dataDir, connectcode.DeviceCodeFileName),
+		LANDiscoveryAddress:     fmt.Sprintf(":%d", ports.RemoteAPIPort),
 	}
 }
 

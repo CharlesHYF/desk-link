@@ -1,6 +1,6 @@
-// 按设备 ID 在当前 tailnet 中查找对端
+// 按设备 ID 在当前 tailnet 中查找对端，或列出全部对端
 // 创建日期：2026-12-05
-// 修改日期：2026-12-05
+// 修改日期：2026-12-12
 
 package tailnet
 
@@ -58,6 +58,33 @@ func (node *Node) FindPeer(ctx context.Context, deviceID string) (PeerInfo, erro
 	}
 
 	return PeerInfo{}, fmt.Errorf("设备 %s: %w", deviceID, ErrPeerNotFound)
+}
+
+// ListPeers 列出当前 tailnet 中的全部对端，供按 DeskLink 设备 ID 查找对端时逐个询问。
+func (node *Node) ListPeers(ctx context.Context) ([]PeerInfo, error) {
+	if err := node.validateStarted(); err != nil {
+		return nil, err
+	}
+
+	status, err := node.backend.GetStatus(ctx, true)
+
+	if err != nil {
+		return nil, fmt.Errorf("读取对端状态失败: %w", err)
+	}
+
+	peers := make([]PeerInfo, 0, len(status.Peer))
+
+	for _, peer := range status.Peer {
+		peers = append(peers, PeerInfo{
+			DeviceID: string(peer.ID),
+			Name:     pickPeerName(peer),
+			DNSName:  strings.TrimSuffix(peer.DNSName, "."),
+			Address:  pickPeerIPv4Address(peer.TailscaleIPs),
+			IsOnline: peer.Online,
+		})
+	}
+
+	return peers, nil
 }
 
 // pickPeerIPv4Address 返回地址列表中第一个 IPv4 地址，没有时返回零值。

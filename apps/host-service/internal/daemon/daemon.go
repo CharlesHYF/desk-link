@@ -1,6 +1,6 @@
 // desk-link 后台服务的运行主流程
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 // Package daemon 负责 desk-link 后台服务的启动、运行与退出。
 package daemon
@@ -68,8 +68,12 @@ type Options struct {
 	SunshineSignature   string
 	SunshineCapture     sunshineCaptureSession
 	IsInstalledMacOS    bool
-	// ConnectCodeSettingsPath 是固定密码哈希与本机确认开关文件的路径，为空时只保存在内存。
+	// ConnectCodeSettingsPath 是固定密码哈希、验证方式与本机确认开关文件的路径，为空时只保存在内存。
 	ConnectCodeSettingsPath string
+	// DeviceCodePath 是设备 ID 文件的路径，为空时每次启动生成新的设备 ID，只用于测试。
+	DeviceCodePath string
+	// LANDiscoveryAddress 是局域网设备 ID 发现的 UDP 监听地址，为空时不应答发现请求。
+	LANDiscoveryAddress string
 	// ConnectionStatePath 是控制端设备记录文件的路径，为空时只保存在内存。
 	ConnectionStatePath string
 	// RevocablePairingsPath 是待取消配对记录文件的路径，为空时只保存在内存，服务异常退出后无法取消残留配对。

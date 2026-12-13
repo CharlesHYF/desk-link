@@ -1,7 +1,7 @@
 /**
- * 连接记录页的单元测试：表格列、时长规则、方向与结果筛选、清空二次确认、空状态与连接码页最近连接
+ * 连接记录页的单元测试：表格列、时长规则、方向与结果筛选、清空二次确认、空状态与设备 ID 连接页最近连接
  * 创建日期：2026-12-08
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -309,19 +309,19 @@ describe("清空连接记录", () => {
 	});
 });
 
-describe("连接码页最近连接", () => {
-	it("读取本机控制成功的记录，只列出 IP 对端并按 IP 去重，点击填入 IP", async () => {
+describe("设备 ID 连接页最近连接", () => {
+	it("读取本机控制成功的记录，只列出设备 ID 对端并去重，点击填入设备 ID", async () => {
 		fakeSource.listConnectionRecords.mockResolvedValue([
 			buildRecord({
 				recordId: "a",
 				direction: "control",
-				peerName: "192.168.1.41",
+				peerName: "541 995 352",
 			}),
 
 			buildRecord({
 				recordId: "b",
 				direction: "control",
-				peerName: "192.168.1.41",
+				peerName: "541 995 352",
 			}),
 
 			buildRecord({
@@ -354,10 +354,10 @@ describe("连接码页最近连接", () => {
 		const items = wrapper.findAll(".code-page__item");
 
 		expect(items).toHaveLength(1);
-		expect(items[0].text()).toContain("192.168.1.41");
+		expect(items[0].text()).toContain("541 995 352");
 
 		await items[0].trigger("click");
 
-		expect((wrapper.find("[data-testid=\"ip-input\"] input").element as HTMLInputElement).value).toBe("192.168.1.41");
+		expect((wrapper.find("[data-testid=\"device-input\"] input").element as HTMLInputElement).value).toBe("541 995 352");
 	});
 });

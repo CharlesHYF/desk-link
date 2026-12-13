@@ -1,6 +1,6 @@
 // SessionService 服务端实现的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package remoteapi
 
@@ -30,14 +30,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newRequestSession 构造申请会话请求。
+// newRequestSession 构造申请会话请求，临时验证码与固定密码按挑战-响应提交，假校验器按校验值字段区分方式。
 func newRequestSession(method desklinkv1.AuthMethod, credential string) *connect.Request[desklinkv1.RequestSessionRequest] {
-	return connect.NewRequest(&desklinkv1.RequestSessionRequest{
+	message := &desklinkv1.RequestSessionRequest{
 		ClientId:   "client-1",
 		ClientName: "home-pc",
 		AuthMethod: method,
-		Credential: credential,
-	})
+	}
+
+	switch method {
+	case desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE:
+		message.AuthMethod = desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE
+		message.ChallengeId = "challenge-1"
+		message.CodeProof = []byte(credential)
+	case desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD:
+		message.AuthMethod = desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE
+		message.ChallengeId = "challenge-1"
+		message.PasswordProof = []byte(credential)
+	}
+
+	return connect.NewRequest(message)
 }
 
 func TestRequestSessionSameAccountReturnsTokenAndPort(t *testing.T) {
@@ -255,10 +267,91 @@ func TestRequestSessionCredentialMethodsMapVerifierResults(t *testing.T) {
 	response, err := client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, "secret-pass1"))
 	require.NoError(t, err)
 	assert.NotEmpty(t, response.Msg.GetSessionToken())
-	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.lastMethod)
-	assert.Equal(t, "secret-pass1", env.credentials.lastCredential)
-	assert.Equal(t, 1, env.credentials.completedCount)
-	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, env.credentials.completedBy)
+	assert.Equal(t, "challenge-1", env.credentials.lastRequest.ChallengeID)
+	assert.Equal(t, []byte("secret-pass1"), env.credentials.lastRequest.PasswordProof)
+	assert.Equal(t, "client-1", env.credentials.lastRequest.ClientID)
+	assert.Empty(t, env.credentials.lastRequest.ChannelBinding, "tailnet 入口的通道绑定为空串")
+}
+
+func TestRequestSessionRejectsLegacyPlaintextCredentialAsIncompatible(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+
+	for _, method := range []desklinkv1.AuthMethod{desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD} {
+		_, err := env.sessionClient().RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
+			ClientId:   "client-1",
+			ClientName: "old-pc",
+			AuthMethod: method,
+			Credential: "123456",
+		}))
+
+		requireCode(t, err, connect.CodePermissionDenied)
+		assert.Contains(t, err.Error(), "双方 DeskLink 版本不兼容")
+	}
+
+	assert.Empty(t, env.credentials.lastRequest.ChallengeID, "旧版明文请求不交给凭据校验器")
+}
+
+func TestRequestSessionPassesChannelBindingFromEntry(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+	handler, err := NewHandler(env.deps)
+	require.NoError(t, err)
+
+	server := httptest.NewServer(WithChannelBinding(handler, func() string {
+		return "LAN-CERT-FINGERPRINT"
+	}))
+	t.Cleanup(server.Close)
+
+	client := desklinkv1connect.NewSessionServiceClient(http.DefaultClient, server.URL)
+	_, err = client.RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "proof"))
+
+	require.NoError(t, err)
+	assert.Equal(t, "LAN-CERT-FINGERPRINT", env.credentials.lastRequest.ChannelBinding)
+}
+
+func TestGetDeviceIdentityAndCreateAuthChallenge(t *testing.T) {
+	env := newTestEnv(t, true)
+	env.verifier.setSameAccount(false)
+	client := env.sessionClient()
+
+	identity, err := client.GetDeviceIdentity(context.Background(), connect.NewRequest(&desklinkv1.GetDeviceIdentityRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, "541995352", identity.Msg.GetDeviceCode())
+	assert.Equal(t, uint32(2), identity.Msg.GetAuthProtocolVersion())
+
+	challenge, err := client.CreateAuthChallenge(context.Background(), connect.NewRequest(&desklinkv1.CreateAuthChallengeRequest{
+		ClientId:            "client-1",
+		AuthProtocolVersion: 2,
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, "challenge-1", challenge.Msg.GetChallengeId())
+	assert.Equal(t, uint32(60), challenge.Msg.GetExpiresInSeconds())
+	assert.Nil(t, challenge.Msg.GetPasswordKdf())
+
+	env.credentials.challengeErr = ErrCredentialLocked
+	_, err = client.CreateAuthChallenge(context.Background(), connect.NewRequest(&desklinkv1.CreateAuthChallengeRequest{
+		ClientId:            "client-1",
+		AuthProtocolVersion: 2,
+	}))
+	requireCode(t, err, connect.CodeResourceExhausted)
+
+	_, err = client.CreateAuthChallenge(context.Background(), connect.NewRequest(&desklinkv1.CreateAuthChallengeRequest{
+		ClientId:            "client-1",
+		AuthProtocolVersion: 1,
+	}))
+	requireCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestDeviceIdentityAndChallengeAreUnimplementedWithoutVerifier(t *testing.T) {
+	env := newTestEnv(t, false)
+	client := env.sessionClient()
+
+	_, err := client.GetDeviceIdentity(context.Background(), connect.NewRequest(&desklinkv1.GetDeviceIdentityRequest{}))
+	requireCode(t, err, connect.CodeUnimplemented)
+
+	_, err = client.CreateAuthChallenge(context.Background(), connect.NewRequest(&desklinkv1.CreateAuthChallengeRequest{AuthProtocolVersion: 2}))
+	requireCode(t, err, connect.CodeUnimplemented)
 }
 
 func TestRequestSessionCredentialRemoteControlOffFailsBeforeCompleting(t *testing.T) {
@@ -269,7 +362,6 @@ func TestRequestSessionCredentialRemoteControlOffFailsBeforeCompleting(t *testin
 	_, err := env.sessionClient().RequestSession(context.Background(), newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"))
 
 	requireCode(t, err, connect.CodeFailedPrecondition)
-	assert.Equal(t, 0, env.credentials.completedCount)
 }
 
 func TestRequestSessionCredentialWhileBusyFailsBeforeCompleting(t *testing.T) {
@@ -280,7 +372,6 @@ func TestRequestSessionCredentialWhileBusyFailsBeforeCompleting(t *testing.T) {
 	require.NoError(t, err)
 
 	env.verifier.setSameAccount(false)
-	completedBefore := env.credentials.completedCount
 
 	other := newRequestSession(desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
 	other.Msg.ClientId = "client-2"
@@ -288,7 +379,6 @@ func TestRequestSessionCredentialWhileBusyFailsBeforeCompleting(t *testing.T) {
 	_, err = client.RequestSession(context.Background(), other)
 
 	requireCode(t, err, connect.CodeAborted)
-	assert.Equal(t, completedBefore, env.credentials.completedCount)
 }
 
 func TestRequestSessionCredentialMethodsAreUnimplementedWithoutVerifier(t *testing.T) {

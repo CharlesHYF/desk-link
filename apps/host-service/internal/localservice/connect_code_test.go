@@ -1,6 +1,6 @@
-// LocalService 连接码接口的集成测试，使用真实的连接码管理器
+// LocalService 设备 ID、验证码与固定密码接口的集成测试，使用真实的凭据管理器
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package localservice
 
@@ -16,8 +16,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/authproof"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/hostinfo"
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/session"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 	"github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect"
@@ -50,13 +52,39 @@ func newRealManager(t *testing.T, confirmTimeout time.Duration) *connectcode.Man
 	return manager
 }
 
+// verifyTemporaryCode 按控制端算法获取质询并提交临时验证码校验值。
+func verifyTemporaryCode(ctx context.Context, manager *connectcode.Manager, code string, source string) error {
+	challenge, err := manager.CreateChallenge(source, "client-1")
+
+	if err != nil {
+		return err
+	}
+
+	transcript := authproof.Transcript{
+		ChallengeID:    challenge.ChallengeID,
+		Nonce:          challenge.Nonce,
+		HostDeviceCode: challenge.HostDeviceCode,
+		ClientID:       "client-1",
+	}
+	_, err = manager.VerifyCredential(ctx, remoteapi.CredentialRequest{
+		ChallengeID: challenge.ChallengeID,
+		ClientID:    "client-1",
+		CodeProof:   authproof.ComputeCodeProof(authproof.DigestCode(code), challenge.Salt, transcript),
+		RemoteAddr:  source,
+	}, nil)
+
+	return err
+}
+
 func TestConnectCodeInfoRefreshAndSettings(t *testing.T) {
 	client := newConnectCodeClient(t, newRealManager(t, 0))
 	ctx := context.Background()
 
 	info, err := client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
 	require.NoError(t, err)
-	assert.Regexp(t, `^\d{6}$`, info.Msg.GetTemporaryCode())
+	assert.Regexp(t, `^[2-9A-HJKMNP-Z]{8}$`, info.Msg.GetTemporaryCode())
+	assert.Regexp(t, `^[1-9][0-9]{8}$`, info.Msg.GetDeviceCode())
+	assert.Equal(t, desklinkv1.VerificationMode_VERIFICATION_MODE_TEMPORARY_CODE, info.Msg.GetVerificationMode())
 	assert.False(t, info.Msg.GetHasFixedPassword())
 	assert.True(t, info.Msg.GetIsConfirmRequired())
 	assert.False(t, info.Msg.GetIsSuspended())
@@ -70,7 +98,7 @@ func TestConnectCodeInfoRefreshAndSettings(t *testing.T) {
 
 	refreshed, err := client.RefreshConnectCode(ctx, connect.NewRequest(&desklinkv1.RefreshConnectCodeRequest{}))
 	require.NoError(t, err)
-	assert.Regexp(t, `^\d{6}$`, refreshed.Msg.GetTemporaryCode())
+	assert.Regexp(t, `^[2-9A-HJKMNP-Z]{8}$`, refreshed.Msg.GetTemporaryCode())
 
 	_, err = client.SetFixedPassword(ctx, connect.NewRequest(&desklinkv1.SetFixedPasswordRequest{Password: "Passw0rdLong"}))
 	require.NoError(t, err)
@@ -83,6 +111,13 @@ func TestConnectCodeInfoRefreshAndSettings(t *testing.T) {
 	assert.True(t, info.Msg.GetHasFixedPassword())
 	assert.False(t, info.Msg.GetIsConfirmRequired())
 
+	_, err = client.SetVerificationMode(ctx, connect.NewRequest(&desklinkv1.SetVerificationModeRequest{Mode: desklinkv1.VerificationMode_VERIFICATION_MODE_ANY}))
+	require.NoError(t, err)
+
+	info, err = client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, desklinkv1.VerificationMode_VERIFICATION_MODE_ANY, info.Msg.GetVerificationMode())
+
 	_, err = client.ClearFixedPassword(ctx, connect.NewRequest(&desklinkv1.ClearFixedPasswordRequest{}))
 	require.NoError(t, err)
 	_, err = client.ResumeConnectCode(ctx, connect.NewRequest(&desklinkv1.ResumeConnectCodeRequest{}))
@@ -91,6 +126,22 @@ func TestConnectCodeInfoRefreshAndSettings(t *testing.T) {
 	info, err = client.GetConnectCodeInfo(ctx, connect.NewRequest(&desklinkv1.GetConnectCodeInfoRequest{}))
 	require.NoError(t, err)
 	assert.False(t, info.Msg.GetHasFixedPassword())
+	assert.Equal(t, desklinkv1.VerificationMode_VERIFICATION_MODE_TEMPORARY_CODE, info.Msg.GetVerificationMode(), "清除固定密码后改回仅临时验证码")
+}
+
+func TestSetVerificationModeMapsErrors(t *testing.T) {
+	client := newConnectCodeClient(t, newRealManager(t, 0))
+	ctx := context.Background()
+
+	_, err := client.SetVerificationMode(ctx, connect.NewRequest(&desklinkv1.SetVerificationModeRequest{Mode: desklinkv1.VerificationMode_VERIFICATION_MODE_FIXED_PASSWORD}))
+	requireConnectCode(t, err, connect.CodeFailedPrecondition)
+
+	_, err = client.SetVerificationMode(ctx, connect.NewRequest(&desklinkv1.SetVerificationModeRequest{}))
+	requireConnectCode(t, err, connect.CodeInvalidArgument)
+
+	unimplemented := newConnectCodeClient(t, nil)
+	_, err = unimplemented.SetVerificationMode(ctx, connect.NewRequest(&desklinkv1.SetVerificationModeRequest{Mode: desklinkv1.VerificationMode_VERIFICATION_MODE_ANY}))
+	requireConnectCode(t, err, connect.CodeUnimplemented)
 }
 
 func TestConnectCodeInfoReportsCertificateFingerprint(t *testing.T) {
@@ -167,7 +218,7 @@ func TestWatchConnectRequestsAndRespond(t *testing.T) {
 	ready := manager.WatchRequests(ctx)
 
 	go func() {
-		result <- manager.VerifyCredential(ctx, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, code, "192.168.1.8:9", nil)
+		result <- verifyTemporaryCode(ctx, manager, code, "192.168.1.8:9")
 	}()
 
 	<-ready
@@ -202,7 +253,7 @@ func TestVerifyConnectRequestConfirmsHostStateBeforeStreamIsConsumed(t *testing.
 	code := manager.GetInfo().TemporaryCode
 
 	go func() {
-		result <- manager.VerifyCredential(ctx, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, code, "192.0.2.4:9", nil)
+		result <- verifyTemporaryCode(ctx, manager, code, "192.0.2.4:9")
 	}()
 
 	var pending connectcode.ConfirmEvent

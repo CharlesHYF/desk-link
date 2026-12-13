@@ -1,7 +1,7 @@
 /**
  * desk-link tailnet 接口与本地接口的 k6 压测脚本
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 
 import http from 'k6/http';
@@ -12,6 +12,10 @@ const DISCOVERY = JSON.parse(open(__ENV.DISCOVERY_FILE));
 const REMOTE_URL = `http://${__ENV.REMOTE_ADDR}`;
 const LOCAL_URL = `http://${DISCOVERY.address}`;
 const DURATION = '20s';
+
+const VERIFY_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/;
+const DEVICE_CODE_PATTERN = /^[1-9]\d{8}$/;
+const WRONG_PROOF = encoding.b64encode('stress-wrong-proof-0123456789abc');
 
 const JSON_HEADERS = {
 	'Content-Type': 'application/json',
@@ -96,7 +100,34 @@ export const options = {
 			duration: DURATION,
 			preAllocatedVUs: 5,
 			maxVUs: 50,
-			exec: 'requestSessionWithWrongCode',
+			exec: 'requestSessionWithWrongProof',
+		},
+		legacy_plaintext: {
+			executor: 'constant-arrival-rate',
+			rate: 20,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 5,
+			maxVUs: 50,
+			exec: 'requestSessionWithLegacyCode',
+		},
+		device_identity: {
+			executor: 'constant-arrival-rate',
+			rate: 100,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 10,
+			maxVUs: 50,
+			exec: 'getDeviceIdentity',
+		},
+		verification_mode_set: {
+			executor: 'constant-arrival-rate',
+			rate: 10,
+			timeUnit: '1s',
+			duration: DURATION,
+			preAllocatedVUs: 2,
+			maxVUs: 10,
+			exec: 'setVerificationMode',
 		},
 		records_list: {
 			executor: 'constant-arrival-rate',
@@ -152,6 +183,11 @@ export const options = {
 		'http_req_duration{scenario:fixed_password_cycle}': ['p(95)<500'],
 		'http_req_failed{scenario:fixed_password_cycle}': ['rate<0.01'],
 		'http_req_duration{scenario:code_wrong_attempts}': ['p(95)<50'],
+		'http_req_duration{scenario:legacy_plaintext}': ['p(95)<50'],
+		'http_req_duration{scenario:device_identity}': ['p(95)<50'],
+		'http_req_failed{scenario:device_identity}': ['rate<0.01'],
+		'http_req_duration{scenario:verification_mode_set}': ['p(95)<100'],
+		'http_req_failed{scenario:verification_mode_set}': ['rate<0.01'],
 		'http_req_duration{scenario:records_list}': ['p(95)<50'],
 		'http_req_failed{scenario:records_list}': ['rate<0.01'],
 		'http_req_duration{scenario:records_clear}': ['p(95)<100'],
@@ -264,7 +300,8 @@ export function getConnectCodeInfo() {
 
 	check(response, {
 		'GetConnectCodeInfo 返回 200': (reply) => reply.status === 200,
-		'GetConnectCodeInfo 临时码为 6 位': (reply) => /^\d{6}$/.test(reply.json('temporaryCode')),
+		'GetConnectCodeInfo 验证码为 8 位字母和数字': (reply) => VERIFY_CODE_PATTERN.test(reply.json('temporaryCode')),
+		'GetConnectCodeInfo 设备 ID 为 9 位数字': (reply) => DEVICE_CODE_PATTERN.test(reply.json('deviceCode')),
 	});
 }
 
@@ -273,7 +310,7 @@ export function refreshConnectCode() {
 
 	check(response, {
 		'RefreshConnectCode 返回 200': (reply) => reply.status === 200,
-		'RefreshConnectCode 临时码为 6 位': (reply) => /^\d{6}$/.test(reply.json('temporaryCode')),
+		'RefreshConnectCode 验证码为 8 位字母和数字': (reply) => VERIFY_CODE_PATTERN.test(reply.json('temporaryCode')),
 	});
 }
 
@@ -285,14 +322,61 @@ export function setAndClearFixedPassword() {
 	check(clearResponse, { 'ClearFixedPassword 返回 200': (reply) => reply.status === 200 });
 }
 
-export function requestSessionWithWrongCode() {
+export function requestSessionWithWrongProof() {
+	const challenge = http.post(
+		`${REMOTE_URL}/desklink.v1.SessionService/CreateAuthChallenge`,
+		JSON.stringify({ clientId: 'stress-code', authProtocolVersion: 2 }),
+		{ headers: JSON_HEADERS, responseCallback: http.expectedStatuses(200, 429) },
+	);
+
+	check(challenge, { 'CreateAuthChallenge 返回 200 或 429': (reply) => reply.status === 200 || reply.status === 429 });
+
+	if (challenge.status !== 200) {
+		return;
+	}
+
 	const response = http.post(
 		`${REMOTE_URL}/desklink.v1.SessionService/RequestSession`,
-		JSON.stringify({ clientId: 'stress-code', clientName: 'stress', authMethod: 'AUTH_METHOD_TEMPORARY_CODE', credential: 'wrong' }),
+		JSON.stringify({
+			clientId: 'stress-code',
+			clientName: 'stress',
+			authMethod: 'AUTH_METHOD_CHALLENGE_RESPONSE',
+			challengeId: challenge.json('challengeId'),
+			codeProof: WRONG_PROOF,
+		}),
 		{ headers: JSON_HEADERS, responseCallback: http.expectedStatuses(401, 429) },
 	);
 
-	check(response, { '错误连接码被拒绝为 401 或 429': (reply) => reply.status === 401 || reply.status === 429 });
+	check(response, { '错误校验值被拒绝为 401 或 429': (reply) => reply.status === 401 || reply.status === 429 });
+}
+
+export function requestSessionWithLegacyCode() {
+	const response = http.post(
+		`${REMOTE_URL}/desklink.v1.SessionService/RequestSession`,
+		JSON.stringify({ clientId: 'stress-legacy', clientName: 'stress', authMethod: 'AUTH_METHOD_TEMPORARY_CODE', credential: 'wrong' }),
+		{ headers: JSON_HEADERS, responseCallback: http.expectedStatuses(403) },
+	);
+
+	check(response, { '旧版明文凭据被拒绝为 403': (reply) => reply.status === 403 });
+}
+
+export function getDeviceIdentity() {
+	const response = http.post(`${REMOTE_URL}/desklink.v1.SessionService/GetDeviceIdentity`, '{}', { headers: JSON_HEADERS });
+
+	check(response, {
+		'GetDeviceIdentity 返回 200': (reply) => reply.status === 200,
+		'GetDeviceIdentity 设备 ID 为 9 位数字': (reply) => DEVICE_CODE_PATTERN.test(reply.json('deviceCode')),
+	});
+}
+
+export function setVerificationMode() {
+	const response = http.post(
+		`${LOCAL_URL}/desklink.v1.LocalService/SetVerificationMode`,
+		JSON.stringify({ mode: 'VERIFICATION_MODE_TEMPORARY_CODE' }),
+		{ headers: LOCAL_HEADERS },
+	);
+
+	check(response, { 'SetVerificationMode 返回 200': (reply) => reply.status === 200 });
 }
 
 export function listConnectionRecords() {

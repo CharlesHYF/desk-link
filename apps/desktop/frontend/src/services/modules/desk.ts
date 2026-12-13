@@ -1,7 +1,7 @@
 /**
  * 桌面真实数据源，经 Wails 运行时调用 DeskService 并订阅 desk:* 事件
  * 创建日期：2026-12-06
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { buildDeskDevice } from "@/utils/deskDevice";
 
@@ -10,7 +10,7 @@ import type {
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
-	ConnectByCodeReqVO,
+	ConnectByDeviceCodeReqVO,
 	ConnectDeviceReqVO,
 	ConnectFinishedRespVO,
 	ConnectProgressRespVO,
@@ -200,8 +200,8 @@ export const wailsDeskDataSource = {
 		await callService<void>("ConnectDevice", request.deviceId, request.deviceName);
 	},
 
-	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
-		await callService<void>("ConnectByCode", request.address, request.method, request.credential, request.peerFingerprint);
+	async connectByDeviceCode(request: ConnectByDeviceCodeReqVO): Promise<void> {
+		await callService<void>("ConnectByDeviceCode", request.deviceCode, request.credential, request.peerFingerprint);
 	},
 
 	async cancelConnect(): Promise<void> {

@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录、连接、剪贴板与文件传输
  * 创建日期：2026-12-06
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -136,13 +136,12 @@ describe("Wails 数据源方法调用", () => {
 		},
 
 		{
-			method: "connectByCode",
-			serviceMethod: "ConnectByCode",
-			args: ["192.168.1.41", "code", "123456", "ab12"],
-			call: (source) => source.connectByCode({
-				address: "192.168.1.41",
-				method: "code",
-				credential: "123456",
+			method: "connectByDeviceCode",
+			serviceMethod: "ConnectByDeviceCode",
+			args: ["541995352", "PC4WKYFT", "ab12"],
+			call: (source) => source.connectByDeviceCode({
+				deviceCode: "541995352",
+				credential: "PC4WKYFT",
 				peerFingerprint: "ab12",
 			}),
 		},
@@ -474,12 +473,12 @@ describe("桌面数据源选择与快照合并", () => {
 		expect(wailsRuntime.callByName).not.toHaveBeenCalled();
 	});
 
-	it("浏览器预览的快照仍返回模拟的串流统计与连接码", async () => {
+	it("浏览器预览的快照仍返回模拟的串流统计与验证码", async () => {
 		const { deskDataSource } = await loadModules();
 
 		const snapshot = await deskDataSource.loadSnapshot();
 
-		expect(snapshot.localMachine.connectCode).toBe("482913");
+		expect(snapshot.localMachine.connectCode).toBe("PC4WKYFT");
 		expect(snapshot.streamStats).not.toBeNull();
 		expect(snapshot.streamStats?.bitrateHistory.length).toBeGreaterThan(0);
 	});
@@ -764,35 +763,34 @@ describe("浏览器模拟实现", () => {
 		}
 	});
 
-	it("连接码直连走完四步后成功并以 IP 作为设备 ID", async () => {
+	it("设备 ID 直连走完四步后成功并以去掉空格的设备 ID 作为标识", async () => {
 		vi.useFakeTimers();
 		const { mockDataSource, progressEvents, finishedEvents } = await collectConnectEvents();
 
-		await mockDataSource.connectByCode({
-			address: "192.168.1.41",
-			method: "code",
-			credential: "123456",
+		await mockDataSource.connectByDeviceCode({
+			deviceCode: "541 995 352",
+			credential: "PC4WKYFT",
 			peerFingerprint: MOCK_FINGERPRINT,
 		});
 		await vi.advanceTimersByTimeAsync(5000);
 
 		expect(progressEvents.length).toBe(4);
-		expect(progressEvents[0].deviceId).toBe("192.168.1.41");
+		expect(progressEvents[0].deviceId).toBe("541995352");
 		expect(finishedEvents.length).toBe(1);
 		expect(finishedEvents[0].isSuccess).toBe(true);
-		expect(finishedEvents[0].deviceId).toBe("192.168.1.41");
+		expect(finishedEvents[0].deviceId).toBe("541995352");
+		expect(finishedEvents[0].deviceName).toBe("541 995 352");
 
 		await mockDataSource.endConnection();
 	});
 
-	it("连接码直连首次连接没有保存指纹时信任对端证书，不在验证身份步骤因指纹失败", async () => {
+	it("设备 ID 直连首次连接没有指纹时信任对端证书，不在验证身份步骤因指纹失败", async () => {
 		vi.useFakeTimers();
 		const { mockDataSource, finishedEvents } = await collectConnectEvents();
 
-		await mockDataSource.connectByCode({
-			address: "192.168.1.41",
-			method: "code",
-			credential: "123456",
+		await mockDataSource.connectByDeviceCode({
+			deviceCode: "541995352",
+			credential: "PC4WKYFT",
 			peerFingerprint: "",
 		});
 		await vi.advanceTimersByTimeAsync(5000);
@@ -801,14 +799,13 @@ describe("浏览器模拟实现", () => {
 		expect(finishedEvents[0].reason).not.toBe("certificate-unverified");
 	});
 
-	it("连接码直连核对的指纹与对端不一致时失败", async () => {
+	it("设备 ID 直连确认的指纹与对端不一致时失败", async () => {
 		vi.useFakeTimers();
 		const { mockDataSource, finishedEvents } = await collectConnectEvents();
 
-		await mockDataSource.connectByCode({
-			address: "192.168.1.41",
-			method: "code",
-			credential: "123456",
+		await mockDataSource.connectByDeviceCode({
+			deviceCode: "541995352",
+			credential: "PC4WKYFT",
 			peerFingerprint: "ABCD",
 		});
 		await vi.advanceTimersByTimeAsync(5000);
@@ -816,22 +813,70 @@ describe("浏览器模拟实现", () => {
 		expect(finishedEvents[0].reason).toBe("certificate-unverified");
 	});
 
-	it("连接码直连使用演示用错误凭据时在验证身份步骤失败", async () => {
+	it("演示用错误或过期验证码在验证身份步骤失败并给出各自的文案", async () => {
 		vi.useFakeTimers();
-		const { mockDataSource, finishedEvents } = await collectConnectEvents();
+		const credentialCases = [
+			{
+				credential: "ZZZZZZZZ",
+				message: "验证码错误，还可以再试 4 次",
+			},
 
-		await mockDataSource.connectByCode({
-			address: "192.168.1.41",
-			method: "code",
-			credential: "000000",
-			peerFingerprint: MOCK_FINGERPRINT,
-		});
-		await vi.advanceTimersByTimeAsync(5000);
+			{
+				credential: "YYYYYYYY",
+				message: "验证码已过期，请向对方索取新的验证码",
+			},
+		];
 
-		expect(finishedEvents.length).toBe(1);
-		expect(finishedEvents[0].isSuccess).toBe(false);
-		expect(finishedEvents[0].stage).toBe("identity");
-		expect(finishedEvents[0].reason).toBe("credential-rejected");
+		for (const credentialCase of credentialCases) {
+			const { mockDataSource, finishedEvents } = await collectConnectEvents();
+
+			await mockDataSource.connectByDeviceCode({
+				deviceCode: "541995352",
+				credential: credentialCase.credential,
+				peerFingerprint: MOCK_FINGERPRINT,
+			});
+			await vi.advanceTimersByTimeAsync(5000);
+
+			expect(finishedEvents.length).toBe(1);
+			expect(finishedEvents[0].stage).toBe("identity");
+			expect(finishedEvents[0].reason).toBe("credential-rejected");
+			expect(finishedEvents[0].message).toBe(credentialCase.message);
+		}
+	});
+
+	it("演示用设备 ID 分别给出不存在、离线与未开启远程协助的失败原因", async () => {
+		vi.useFakeTimers();
+		const deviceCases = [
+			{
+				deviceCode: "100000000",
+				reason: "device-not-found",
+			},
+
+			{
+				deviceCode: "200000000",
+				reason: "peer-offline",
+			},
+
+			{
+				deviceCode: "300000000",
+				reason: "remote-control-disabled",
+			},
+		];
+
+		for (const deviceCase of deviceCases) {
+			const { mockDataSource, finishedEvents } = await collectConnectEvents();
+
+			await mockDataSource.connectByDeviceCode({
+				deviceCode: deviceCase.deviceCode,
+				credential: "PC4WKYFT",
+				peerFingerprint: "",
+			});
+			await vi.advanceTimersByTimeAsync(5000);
+
+			expect(finishedEvents.length).toBe(1);
+			expect(finishedEvents[0].isSuccess).toBe(false);
+			expect(finishedEvents[0].reason).toBe(deviceCase.reason);
+		}
 	});
 
 	it("已有连接进行时再次连接被拒绝", async () => {

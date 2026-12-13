@@ -1,6 +1,6 @@
 // LocalService 的服务端实现，把本机节点与被控开关暴露给桌面界面
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 // Package localservice 实现桌面界面调用的本地接口，鉴权由 packages/core/localapi 的校验中间件完成。
 package localservice
@@ -161,8 +161,6 @@ func (service *Service) EndActiveSession(_ context.Context, _ *connect.Request[d
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 
-	service.refreshCodeAfterLocalEnd()
-
 	return connect.NewResponse(&desklinkv1.EndActiveSessionResponse{}), nil
 }
 
@@ -189,17 +187,6 @@ func (service *Service) WatchActiveSession(ctx context.Context, _ *connect.Reque
 		case <-ctx.Done():
 			return nil
 		}
-	}
-}
-
-// refreshCodeAfterLocalEnd 在本机断开会话后刷新临时连接码，刷新会经 WatchConnectRequests 通知界面，失败只记录日志。
-func (service *Service) refreshCodeAfterLocalEnd() {
-	if service.codes == nil {
-		return
-	}
-
-	if _, err := service.codes.RefreshCode(); err != nil {
-		slog.Warn("本机断开会话后刷新临时连接码失败", "error", err)
 	}
 }
 

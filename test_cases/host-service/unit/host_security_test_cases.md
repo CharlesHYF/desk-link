@@ -27,7 +27,7 @@
 | HS-021 | P0 | 关闭被控开关 1 秒内结束会话并停止 Sunshine | 会话进行中，假 Sunshine | SetRemoteControlAllowed(false)，再开启 | 会话在 1 秒内结束，令牌失效，Sunshine 先收到 CloseApp 再收到 Stop，记录原因 REMOTE_CONTROL_DISABLED；重新开启后收到 Start，可再次建立会话 | 与预计一致 | Pass | TestDisablingRemoteControlEndsSessionWithinOneSecondAndStopsSunshine |
 | HS-022 | P1 | 启动时开关关闭不启动 Sunshine | 开关文件为关闭 | 启动，再开启 | 关闭时没有 Start，开启后 Start 一次 | 与预计一致 | Pass | TestRemoteControlDisabledAtStartupDoesNotStartSunshineUntilEnabled |
 | HS-023 | P1 | 没有会话时关闭开关也停止 Sunshine | 无会话 | SetRemoteControlAllowed(false) | Stop 一次，不调用 CloseApp | 与预计一致 | Pass | TestDisablingRemoteControlWithoutSessionStillStopsSunshine |
-| HS-024 | P0 | 本机断开后刷新临时码并通知 | 真实连接码管理器，会话进行中，已订阅 | EndActiveSession | 临时码变化，订阅收到 is_state_changed | 与预计一致 | Pass | TestEndActiveSessionRefreshesTemporaryCodeAndNotifiesStateChange |
+| HS-024 | P0 | 本机断开后由会话结束处理统一刷新验证码 | 真实验证码管理器，会话进行中 | EndActiveSession | EndActiveSession 本身不刷新验证码，验证码在会话结束处理中刷新一次，避免重复刷新（2026-12-12 起，原先在 EndActiveSession 中直接刷新） | 与预计一致 | Pass | TestEndActiveSessionLeavesCodeRefreshToSessionEndHandler |
 | HS-025 | P0 | 没有会话返回 NotFound 且不刷新 | 无会话 | EndActiveSession | NotFound，临时码不变 | 与预计一致 | Pass | TestEndActiveSessionWithoutSessionKeepsTemporaryCode |
 | HS-026 | P1 | 本机断开原因 | 会话进行中 | EndActiveSession | 结束处理函数收到 EndReasonHostLocalEnded | 与预计一致 | Pass | TestEndActiveSessionPassesHostLocalEndedReason |
 | HS-027 | P0 | 局域网开关持久化并停止监听 | 已登录 tailnet，局域网接口监听中 | SetLANConnectAllowed(false)，停止后重启 | 立即停止监听与局域网转发；重启后 is_lan_connect_allowed 为 false 且不监听、不转发；重新允许后恢复 | 与预计一致 | Pass | TestLANConnectSettingPersistsAndStopsLANAPIAfterRestart |

@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -382,11 +382,8 @@ export interface ConnectDeviceReqVO {
 	deviceName: string;
 }
 
-export type ConnectCodeMethod = "code" | "password";
-
-export interface ConnectByCodeReqVO {
-	address: string;
-	method: ConnectCodeMethod;
+export interface ConnectByDeviceCodeReqVO {
+	deviceCode: string;
 	credential: string;
 	peerFingerprint: string;
 }
@@ -430,7 +427,7 @@ export interface DeskDataSource {
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
-	connectByCode(request: ConnectByCodeReqVO): Promise<void>;
+	connectByDeviceCode(request: ConnectByDeviceCodeReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;
 	endConnection(): Promise<void>;
 	endActiveSession(): Promise<void>;
@@ -457,9 +454,13 @@ export interface DeskDataSource {
 }
 
 /**
- * 被控端连接码状态，来自本机服务的 GetConnectCodeInfo，isLanConnectAllowed 缺省时按允许局域网连接处理
+ * 被控端设备 ID 与验证码状态，来自本机服务的 GetConnectCodeInfo，isLanConnectAllowed 缺省时按允许局域网连接处理
  */
+export type VerificationMode = "temporary-code" | "fixed-password" | "any";
+
 export interface ConnectCodeInfo {
+	deviceCode: string;
+	verificationMode: VerificationMode;
 	temporaryCode: string;
 	hasFixedPassword: boolean;
 	isConfirmRequired: boolean;
@@ -490,6 +491,7 @@ export interface ConnectRequestsRespVO {
 export interface ConnectCodeDataSource {
 	getConnectCodeInfo(): Promise<ConnectCodeInfo>;
 	refreshConnectCode(): Promise<string>;
+	setVerificationMode(mode: VerificationMode): Promise<void>;
 	setFixedPassword(password: string): Promise<void>;
 	clearFixedPassword(): Promise<void>;
 	setConfirmRequired(isRequired: boolean): Promise<void>;

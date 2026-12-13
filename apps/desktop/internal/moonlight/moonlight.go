@@ -1,6 +1,6 @@
 // 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
 // 创建日期：2026-12-05
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 // Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
 package moonlight
@@ -295,9 +295,14 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 	var writer io.Writer = &output
 
 	if logFile := launcher.openOutputLog(); logFile != nil {
-		defer func() { _ = logFile.Close() }()
+		maskedLog := newPinMaskingWriter(logFile, pin)
 
-		writer = io.MultiWriter(&output, logFile)
+		defer func() {
+			maskedLog.Flush()
+			_ = logFile.Close()
+		}()
+
+		writer = io.MultiWriter(&output, maskedLog)
 	}
 
 	command.Stdout = writer
@@ -392,6 +397,58 @@ func (launcher *Launcher) checkPairExit(ctx context.Context, address string, ser
 	}
 
 	return fmt.Errorf("%w: Moonlight 已退出但没有保存被控端证书: %s", ErrPairFailed, detail)
+}
+
+// pinMaskingWriter 把写入内容里的配对 PIN 替换为星号后再写入目标，跨两次写入的 PIN 也能替换。
+type pinMaskingWriter struct {
+	mutex   sync.Mutex
+	target  io.Writer
+	pin     []byte
+	mask    []byte
+	pending []byte
+}
+
+// newPinMaskingWriter 创建替换 pin 的写入器，pin 为空时原样写入。
+func newPinMaskingWriter(target io.Writer, pin string) *pinMaskingWriter {
+	return &pinMaskingWriter{
+		target: target,
+		pin:    []byte(pin),
+		mask:   bytes.Repeat([]byte("*"), len(pin)),
+	}
+}
+
+// Write 替换已完整出现的 PIN 后写出，末尾可能是 PIN 前半段的字节暂存到下一次写入。
+func (writer *pinMaskingWriter) Write(content []byte) (int, error) {
+	writer.mutex.Lock()
+	defer writer.mutex.Unlock()
+
+	if len(writer.pin) == 0 {
+		return writer.target.Write(content)
+	}
+
+	combined := append(writer.pending, content...)
+	combined = bytes.ReplaceAll(combined, writer.pin, writer.mask)
+	keep := min(len(writer.pin)-1, len(combined))
+	writer.pending = append([]byte(nil), combined[len(combined)-keep:]...)
+
+	if _, err := writer.target.Write(combined[:len(combined)-keep]); err != nil {
+		return 0, err
+	}
+
+	return len(content), nil
+}
+
+// Flush 写出暂存的末尾字节，进程结束后调用。
+func (writer *pinMaskingWriter) Flush() {
+	writer.mutex.Lock()
+	defer writer.mutex.Unlock()
+
+	if len(writer.pending) == 0 {
+		return
+	}
+
+	_, _ = writer.target.Write(writer.pending)
+	writer.pending = nil
 }
 
 // lockedBuffer 是可并发写入的 limitedBuffer，进程运行期间也会读取。

@@ -1,7 +1,7 @@
 /**
  * 首次启动引导、启动检查弹窗与本机卡片权限提示的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 
@@ -95,7 +95,7 @@ function createTestRouter() {
 				component: STUB_COMPONENT,
 				meta: {
 					layout: "main",
-					title: "连接码连接",
+					title: "设备 ID 连接",
 				},
 			},
 
@@ -937,10 +937,10 @@ describe("引导页登录步骤", () => {
 		wrapper.unmount();
 	});
 
-	it("不登录用连接码连接时跳转 /connect-code 并写入完成标记", async () => {
+	it("不登录用设备 ID 连接时跳转 /connect-code 并写入完成标记", async () => {
 		const wrapper = await mountAtLoginStep();
 
-		expect(wrapper.find('[data-action="skip-login"]').text()).toBe("不登录，用连接码连接");
+		expect(wrapper.find('[data-action="skip-login"]').text()).toBe("不登录，用设备 ID 连接");
 
 		await clickAction(wrapper, "skip-login");
 

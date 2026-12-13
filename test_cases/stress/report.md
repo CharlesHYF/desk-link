@@ -187,3 +187,23 @@ upload 场景全部阈值通过，检查项全部成功，100 个文件共 400 M
 | 丢弃轮次 | 0 | 0 |
 
 原始输出和共享锁执行记录见调查目录 `review-83f/connection-k6.log`、`review-83f/connection-k6-result.json`。
+
+## 设备 ID 与验证码（2026-12-12）
+
+在 macOS 26.5.1 arm64（Go 1.27.2、k6 2.3.0）执行 `DESKLINK_STRESS_REMOTE_PORT=47991 bash test_cases/stress/run.sh remote_api`，退出码 0。端口改为 47991 只为避开本机可能运行的 DeskLink，脚本与阈值不受影响。
+
+本次改动：`code_wrong_attempts` 改为先 CreateAuthChallenge 再提交错误校验值；新增 `legacy_plaintext`（旧版明文凭据，期望 403）、`device_identity`（GetDeviceIdentity）与 `verification_mode_set`（SetVerificationMode，写操作）三个场景，共十六个场景；`connect_code_info` 与 `connect_code_refresh` 的检查改为 8 位验证码与 9 位设备 ID。原有场景阈值没有改动。
+
+| 场景 | p95 实测 | 阈值 | 失败率 |
+| --- | --- | --- | --- |
+| code_wrong_attempts | 0.63 ms | < 50 ms | 期望 401 或 429，检查全部通过 |
+| legacy_plaintext | 14.18 ms | < 50 ms | 期望 403，检查全部通过 |
+| device_identity | 0.44 ms | < 50 ms | 0.00% |
+| verification_mode_set | 0.53 ms | < 100 ms | 0.00% |
+| connect_code_info | 0.59 ms | < 50 ms | 0.00% |
+| connect_code_refresh | 0.54 ms | < 50 ms | 0.00% |
+| fixed_password_cycle | 50 ms | < 500 ms | 0.00% |
+
+全部十六个场景的阈值通过，检查项 39958 次全部成功（100.00%），HTTP 请求 21217 次。
+
+范围与局限：服务与 k6 在同一台电脑经回环通信，不含局域网 TLS 与 tailnet 加密开销；错误校验值场景很快触发锁定，之后的请求走锁定分支，测得的是拒绝路径的开销，不代表固定密码 argon2id 派生的耗时（该耗时在控制端，由 `fixed_password_cycle` 的服务端哈希间接反映）。局域网 UDP 发现只在本机网段广播，单次查询等待 1.5 秒，不属于吞吐场景，压测：不适用，正确性由 `apps/host-service/internal/discovery/discovery_test.go` 覆盖。

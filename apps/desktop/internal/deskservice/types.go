@@ -1,6 +1,6 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -79,6 +79,8 @@ const (
 	reasonMoonlightLaunchFailed = "moonlight-launch-failed"
 	reasonCredentialRejected    = "credential-rejected"
 	reasonCertificateUnverified = "certificate-unverified"
+	reasonDeviceNotFound        = "device-not-found"
+	reasonIncompatibleVersion   = "incompatible-version"
 	reasonCancelled             = "cancelled"
 	reasonUnknown               = "unknown"
 )
@@ -328,6 +330,10 @@ func convertReason(reason connector.Reason) string {
 		return reasonCredentialRejected
 	case connector.ReasonCertificateUnverified:
 		return reasonCertificateUnverified
+	case connector.ReasonDeviceNotFound:
+		return reasonDeviceNotFound
+	case connector.ReasonIncompatibleVersion:
+		return reasonIncompatibleVersion
 	default:
 		return reasonUnknown
 	}

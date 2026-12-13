@@ -1,6 +1,6 @@
-// 连接码直连的单元测试，覆盖参数校验、凭据透传、失败映射与回环转发选择
+// 按 IP 凭据直连的单元测试，覆盖参数校验、校验值计算、失败映射与回环转发选择
 // 创建日期：2026-12-07
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package connection
 
@@ -20,12 +20,21 @@ import (
 
 const testLanAddress = "192.168.1.41"
 
-// connectByCode 以连接码方式调用 ConnectDevice。
+// testCode 与 testOtherCode 是格式合法的临时验证码。
+const (
+	testCode      = "PC4WKYFT"
+	testOtherCode = "HX7KM2QR"
+)
+
+// connectByCode 按 IP 直连，method 为固定密码时假被控端只允许固定密码，其余只允许临时验证码。
 func (testHarness *harness) connectByCode(address string, method desklinkv1.AuthMethod, credential string) (*desklinkv1.ConnectDeviceResponse, error) {
+	if method == desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD {
+		testHarness.remote.setVerificationMode(desklinkv1.VerificationMode_VERIFICATION_MODE_FIXED_PASSWORD)
+	}
+
 	response, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
 		DeviceId:    address,
 		PeerAddress: address,
-		AuthMethod:  method,
 		Credential:  credential,
 	}))
 
@@ -48,7 +57,7 @@ func TestConnectByCodeSendsCredentialAndUsesDirectLoopback(t *testing.T) {
 	testHarness := newHarness(t)
 	direct := testHarness.useDirectLoopback()
 
-	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.NoError(t, err)
 	require.Equal(t, "[::1]:"+strconv.Itoa(testRemoteActualBase), response.GetMoonlightAddress())
@@ -58,8 +67,11 @@ func TestConnectByCodeSendsCredentialAndUsesDirectLoopback(t *testing.T) {
 
 	message := testHarness.remote.getRequestMessages()[0]
 
-	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, message.GetAuthMethod())
-	require.Equal(t, "123456", message.GetCredential())
+	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE, message.GetAuthMethod())
+	require.Empty(t, message.GetCredential(), "验证码不发给被控端")
+	require.Equal(t, testChallengeID, message.GetChallengeId())
+	require.Equal(t, buildExpectedCodeProof(testCode, ""), message.GetCodeProof())
+	require.Empty(t, message.GetPasswordProof())
 	require.Equal(t, testLocalID, message.GetClientId())
 	require.Equal(t, testLanAddress, direct.getOpenedArgs()[0].String())
 	require.Empty(t, testHarness.loopback.getOpenedArgs())
@@ -75,14 +87,18 @@ func TestConnectByCodeUsesTailnetLoopbackForTailnetAddress(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, testHarness.loopback.getOpenedArgs(), 1)
 	require.Empty(t, direct.getOpenedArgs())
-	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, testHarness.remote.getRequestMessages()[0].GetAuthMethod())
+	message := testHarness.remote.getRequestMessages()[0]
+
+	require.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_CHALLENGE_RESPONSE, message.GetAuthMethod())
+	require.Empty(t, message.GetCodeProof())
+	require.Equal(t, buildExpectedPasswordProof(t, "secret-pass1", ""), message.GetPasswordProof())
 }
 
 func TestConnectByCodeFallsBackToHostnameIdentityWhenNotLoggedIn(t *testing.T) {
 	testHarness := newHarness(t)
 	testHarness.peers.statusErr = errors.New("尚未登录")
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.NoError(t, err)
 
@@ -99,9 +115,7 @@ func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
 		method     desklinkv1.AuthMethod
 		credential string
 	}{
-		{"地址不是 IP", "office-pc", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456"},
-		{"同账号方式不允许直连", testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "123456"},
-		{"未指定认证方式", testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED, "123456"},
+		{"地址不是 IP", "office-pc", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode},
 		{"凭据为空", testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, ""},
 	}
 
@@ -113,6 +127,7 @@ func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
 
 			require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 			require.Equal(t, 0, testHarness.recorder.count("remote-request"))
+			require.Equal(t, 0, testHarness.recorder.count("remote-challenge"))
 		})
 	}
 }
@@ -127,10 +142,10 @@ func TestConnectByCodeMapsRemoteFailures(t *testing.T) {
 	}{
 		{
 			name:         "码错误保留被控端文案",
-			remoteError:  connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次")),
+			remoteError:  connect.NewError(connect.CodeUnauthenticated, errors.New("验证码错误，还可以再试 4 次")),
 			expectedCode: connect.CodeUnauthenticated,
 			reason:       desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
-			message:      "连接码或密码不正确，还可以再试 4 次",
+			message:      "验证码错误，还可以再试 4 次",
 		},
 		{
 			name:         "来源被锁定",
@@ -174,7 +189,7 @@ func TestConnectByCodeMapsRemoteFailures(t *testing.T) {
 				return testCase.remoteError
 			})
 
-			_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+			_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 			requireFailure(t, err, testCase.expectedCode, testCase.reason)
 
@@ -194,7 +209,7 @@ func TestConnectByCodePairsAndEndsOnDirectLoopback(t *testing.T) {
 	testHarness := newHarness(t)
 	direct := testHarness.useDirectLoopback()
 
-	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	response, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.NoError(t, err)
 	require.NoError(t, testHarness.pairDevice(testLanAddress))
@@ -210,7 +225,7 @@ func TestConnectByCodeEndsRemoteSessionWhenLoopbackFails(t *testing.T) {
 	direct := testHarness.useDirectLoopback()
 	direct.openError = errors.New("端口耗尽")
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
 	require.Equal(t, []string{"session-1"}, testHarness.remote.getEndSessionIDs())
@@ -246,7 +261,7 @@ func TestConnectByCodeRequiresPairingAgainAfterPreviousSession(t *testing.T) {
 	testHarness := newHarness(t)
 	testHarness.useDirectLoopback()
 
-	first, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	first, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.NoError(t, err)
 	require.False(t, first.GetIsPaired())
@@ -256,10 +271,10 @@ func TestConnectByCodeRequiresPairingAgainAfterPreviousSession(t *testing.T) {
 
 	require.NoError(t, err)
 
-	second, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "654321")
+	second, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testOtherCode)
 
 	require.NoError(t, err)
-	require.False(t, second.GetIsPaired(), "被控端在连接码会话结束后取消配对，再次直连必须重新配对")
+	require.False(t, second.GetIsPaired(), "被控端在验证码会话结束后取消配对，再次直连必须重新配对")
 	require.Regexp(t, fourDigitPattern, second.GetPairingPin())
 	require.NoError(t, testHarness.pairDevice(testLanAddress))
 	require.Equal(t, 2, testHarness.recorder.count("remote-pair"))
@@ -272,8 +287,7 @@ func TestConnectByCodeForwardsDisplayAndQuality(t *testing.T) {
 	_, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
 		DeviceId:      testLanAddress,
 		PeerAddress:   testLanAddress,
-		AuthMethod:    desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential:    "123456",
+		Credential:    testCode,
 		DisplayId:     " display-2 ",
 		QualityPreset: desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH,
 	}))
@@ -291,7 +305,7 @@ func TestConnectByCodeKeepsDisplayEmptyWhenNotSelected(t *testing.T) {
 	testHarness := newHarness(t)
 	testHarness.useDirectLoopback()
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.NoError(t, err)
 	require.Empty(t, testHarness.remote.getRequestMessages()[0].GetDisplayId())
@@ -318,8 +332,7 @@ func TestConnectByCodeWaitsForConfirmWindowPlusDisplaySwitch(t *testing.T) {
 	response, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
 		DeviceId:    testLanAddress,
 		PeerAddress: testLanAddress,
-		AuthMethod:  desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential:  "123456",
+		Credential:  testCode,
 		DisplayId:   "display-2",
 	}))
 
@@ -345,7 +358,7 @@ func TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch(t *testing.T) 
 		return ctx.Err()
 	})
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.Error(t, err)
 	require.Equal(t, 0, testHarness.recorder.count("loopback-open"))
@@ -369,7 +382,7 @@ func TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch(t *testing.T) 
 		return nil
 	})
 
-	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, remainingTimeout, remoteConfirmWindow+testHarness.service.displaySwitchTimeout-5*time.Second)
@@ -385,8 +398,7 @@ func TestConnectByCodePassesThroughInvalidArgumentWhenDisplayRejected(t *testing
 	_, err := testHarness.service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
 		DeviceId:    testLanAddress,
 		PeerAddress: testLanAddress,
-		AuthMethod:  desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential:  "123456",
+		Credential:  testCode,
 		DisplayId:   "display-9",
 	}))
 
@@ -395,7 +407,7 @@ func TestConnectByCodePassesThroughInvalidArgumentWhenDisplayRejected(t *testing
 }
 
 func TestConnectByCodeRecordsLANControlRecordWithoutCredential(t *testing.T) {
-	const credential = "654321"
+	const credential = testOtherCode
 
 	testHarness := newHarness(t)
 	testHarness.useDirectLoopback()
@@ -465,7 +477,7 @@ func TestConnectByCodeInvalidArgumentsAreNotRecorded(t *testing.T) {
 	_, err := testHarness.connectByCode(testLanAddress, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "")
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
-	_, err = testHarness.connectByCode("not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, "123456")
+	_, err = testHarness.connectByCode("not-an-ip", desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, testCode)
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
 	require.Empty(t, testHarness.listRecords())

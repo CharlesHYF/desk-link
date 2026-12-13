@@ -68,7 +68,7 @@ Vue 界面          DeskService            LocalService        系统浏览器
 ```
 `StartLogin` 在调用 `Login` 之前先置位，第一个非空 authUrl 只打开一次浏览器，界面可用 `OpenLoginPage` 重新打开。状态变为 `running` 或收到 `isLoginFinished` 后，store 把 `isLoginPending` 置为 false 并调用 `refreshLocalStatus` 与 `refreshDevices`（`apps/desktop/frontend/src/store/modules/desk.ts` 的 `handleNodeState`），引导页检测到 `nodeState` 为 `running` 进入下一步，点"进入设备列表"后跳转 `/devices`。
 
-用户在等待登录时点"不登录，用连接码连接"，引导页调用 `cancelLoginWait` 清除 `isLoginPending` 与 `loginError`，不调用 `Logout`，`lastAuthURL` 与节点状态保持不变；再次进入登录步骤可重新调用 `StartLogin` 或 `OpenLoginPage`，旧浏览器随后完成登录时仍经 `desk:node-state` 的 `running` 同步账号。
+用户在等待登录时点"不登录，用设备 ID 连接"，引导页调用 `cancelLoginWait` 清除 `isLoginPending` 与 `loginError`，不调用 `Logout`，`lastAuthURL` 与节点状态保持不变；再次进入登录步骤可重新调用 `StartLogin` 或 `OpenLoginPage`，旧浏览器随后完成登录时仍经 `desk:node-state` 的 `running` 同步账号。
 
 前端仅在 `OpenLoginPage` 返回时仍处于发出请求的登录轮次，才根据结果更新 `loginError`。放弃等待或再次发起登录都会结束上一轮。
 
@@ -173,7 +173,7 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
 | GetConnectRequests | 无 | ConnectRequestsResponse | 读取桌面进程缓存的确认请求，用于窗口加载和恢复前台。没有有效请求时 `pending` 为 `null` |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
-| ConnectByCode | address: string, method: "code" 或 "password", credential: string | 无 | 用临时连接码或固定密码按 IP 异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送，设备 ID 与设备名为 IP；认证方式取值无效、地址或凭据为空时返回错误 |
+| ConnectByDeviceCode | deviceCode: string, credential: string, peerFingerprint: string | 无 | 用设备 ID 与验证码或固定密码异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送；连接标识为去掉空格的 9 位设备 ID，设备名为 3-3-3 分组的设备 ID；设备 ID 不是首位非 0 的 9 位数字或凭据为空时返回错误。失败原因新增 `device-not-found` 与 `incompatible-version`。（作废，2026-12-12：`ConnectByCode` 按 IP 加认证方式直连，见 docs/modules/host-service/connect-code.md） |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 | ExportDiagnostics | 无 | DiagnosticsExportResponse{filePath, isCancelled} | 导出诊断包，用户在保存对话框取消时 isCancelled 为 true、filePath 为空；详见导出诊断包一节 |

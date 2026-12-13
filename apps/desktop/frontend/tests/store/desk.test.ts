@@ -1,7 +1,7 @@
 /**
  * 界面数据读取、本机状态同步、设备刷新、登录、连接、剪贴板同步与文件传输事件的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-12
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1218,7 +1218,9 @@ describe("局域网连接开关与诊断导出", () => {
 	it("读取连接码状态后同步局域网连接开关", async () => {
 		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
 		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo").mockResolvedValue({
-			temporaryCode: "123456",
+			deviceCode: "541995352",
+			verificationMode: "temporary-code",
+			temporaryCode: "PC4WKYFT",
 			hasFixedPassword: false,
 			isConfirmRequired: true,
 			isSuspended: false,

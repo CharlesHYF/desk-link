@@ -1,6 +1,6 @@
 // remoteapi 包测试共用的假依赖与测试服务器
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package remoteapi
 
@@ -54,29 +54,47 @@ func (verifier *fakeVerifier) setSameAccount(isSameAccount bool) {
 
 // fakeCredentials 返回预设的凭据校验结果并记录最近一次调用。
 type fakeCredentials struct {
-	result         error
-	lastMethod     desklinkv1.AuthMethod
-	lastCredential string
-	completedCount int
-	completedBy    desklinkv1.AuthMethod
+	result       error
+	challengeErr error
+	lastRequest  CredentialRequest
 }
 
-func (credentials *fakeCredentials) VerifyCredential(_ context.Context, method desklinkv1.AuthMethod, credential string, _ string, checkConnectable func() error) error {
-	credentials.lastMethod = method
-	credentials.lastCredential = credential
+func (credentials *fakeCredentials) GetDeviceCode() string {
+	return "541995352"
+}
 
-	if credentials.result != nil {
-		return credentials.result
+func (credentials *fakeCredentials) CreateChallenge(_ string, _ string) (AuthChallenge, error) {
+	if credentials.challengeErr != nil {
+		return AuthChallenge{}, credentials.challengeErr
 	}
 
-	return checkConnectable()
+	return AuthChallenge{
+		ChallengeID:    "challenge-1",
+		Nonce:          []byte("nonce"),
+		Salt:           []byte("salt"),
+		HostDeviceCode: "541995352",
+		Mode:           desklinkv1.VerificationMode_VERIFICATION_MODE_TEMPORARY_CODE,
+		ExpiresIn:      time.Minute,
+	}, nil
 }
 
-func (credentials *fakeCredentials) CompleteConnection(method desklinkv1.AuthMethod) error {
-	credentials.completedCount++
-	credentials.completedBy = method
+// VerifyCredential 记录请求，带验证码校验值时按临时验证码匹配，否则按固定密码匹配。
+func (credentials *fakeCredentials) VerifyCredential(_ context.Context, request CredentialRequest, checkConnectable func() error) (desklinkv1.AuthMethod, error) {
+	credentials.lastRequest = request
 
-	return nil
+	if credentials.result != nil {
+		return desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED, credentials.result
+	}
+
+	if err := checkConnectable(); err != nil {
+		return desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED, err
+	}
+
+	if len(request.CodeProof) > 0 {
+		return desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, nil
+	}
+
+	return desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, nil
 }
 
 // fakePairing 记录基线记录与提交的 PIN。
@@ -278,6 +296,7 @@ type testEnv struct {
 	clock       *fakeClock
 	provider    *hostinfo.Provider
 	credentials *fakeCredentials
+	deps        Dependencies
 	pairing     *fakePairing
 	certificate *fakeCertificate
 	ports       *fakeSunshinePorts
@@ -333,6 +352,7 @@ func newTestEnv(t *testing.T, withOptional bool) *testEnv {
 		deps.Clipboard = env.clipboard
 	}
 
+	env.deps = deps
 	baseHandler, err := NewHandler(deps)
 	require.NoError(t, err)
 

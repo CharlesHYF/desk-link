@@ -1,8 +1,10 @@
 /**
  * 把后台对端链路转换为界面设备，并提供设备排序、过滤与链路文案
  * 创建日期：2026-12-06
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
+import { formatDeviceCode } from "@/utils/deviceCode";
+
 import type { DeskDevice, EncoderCapability, PeerLinkRespVO } from "@/types";
 
 const PEER_RELAY_REGION_NAME = "对等中继";
@@ -50,13 +52,13 @@ export function buildDeskDevice(peerLink: PeerLinkRespVO): DeskDevice {
 }
 
 /**
- * 把用连接码直连的对方 IP 转换为设备，设备 ID 与名称都取 IP，链路类型未知时显示检测中
- * @param address 对方 IP
+ * 把按设备 ID 直连的对方转换为设备，名称取 3-3-3 分组的设备 ID，链路类型未知时显示检测中
+ * @param deviceCode 去掉空白后的对方设备 ID
  */
-export function buildCodePeerDevice(address: string): DeskDevice {
+export function buildCodePeerDevice(deviceCode: string): DeskDevice {
 	return buildDeskDevice({
-		deviceId: address,
-		name: address,
+		deviceId: deviceCode,
+		name: formatDeviceCode(deviceCode),
 		dnsName: "",
 		kind: "unknown",
 		regionName: "",

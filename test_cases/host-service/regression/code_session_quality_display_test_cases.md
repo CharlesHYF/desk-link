@@ -21,9 +21,9 @@
 | RG-CDQ-004 | 确认窗口 100ms、切换上限 200ms，被控端一直阻塞 | 无 | 返回 Unavailable，上限仍生效 | TestConnectByCodeTimesOutAfterConfirmWindowPlusDisplaySwitch |
 | RG-CDQ-005 | 默认配置下读取请求 ctx 剩余期限 | 约 40 秒 | 不小于确认窗口加切换上限减 5 秒 | TestConnectByCodeDefaultTimeoutCoversConfirmAndDisplaySwitch |
 | RG-CDQ-006 | 被控端对不存在的显示器返回 InvalidArgument | 无 | ConnectDevice 透传 InvalidArgument | TestConnectByCodePassesThroughInvalidArgumentWhenDisplayRejected |
-| RG-CDQ-007 | ConnectByCode 带 WithQuality(selection, "display-2") | 请求不含 display_id 与档位 | 请求含 display_id 与档位，Moonlight 参数等于 BuildMoonlightArgs | TestConnectByCodePassesQualityArgsAndDisplayID |
-| RG-CDQ-008 | ConnectByCode 不带选项 | 无 | 保持原始串流，请求不含 display_id 与档位 | TestConnectByCodeWithoutQualityKeepsPlainStream |
-| RG-CDQ-009 | deskservice 连接码连接，BuildConnectQuality 成功 | ConnectByCode 收不到画质可选项 | ConnectByCode 收到 display-2 与画质 | TestConnectByCodeAppliesQualityArgsAndDisplay |
-| RG-CDQ-010 | deskservice 连接码连接，BuildConnectQuality 失败 | 无 | 按默认画质连接，降级日志只记录一次 | TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce |
+| RG-CDQ-007 | ConnectByDeviceCode 带 WithQuality(selection, "display-2") | 请求不含 display_id 与档位 | 请求含 display_id 与档位，Moonlight 参数等于 BuildMoonlightArgs | TestConnectByDeviceCodePassesQualityArgsAndDisplayID（2026-12-12 由 ConnectByCode 改名） |
+| RG-CDQ-008 | ConnectByDeviceCode 不带选项 | 无 | 保持原始串流，请求不含 display_id 与档位 | TestConnectByDeviceCodeWithoutQualityKeepsPlainStream |
+| RG-CDQ-009 | deskservice 连接码连接，BuildConnectQuality 成功 | ConnectByDeviceCode 收不到画质可选项 | ConnectByDeviceCode 收到 display-2 与画质 | TestConnectByDeviceCodeAppliesQualityArgsAndDisplay |
+| RG-CDQ-010 | deskservice 连接码连接，BuildConnectQuality 失败 | 无 | 按默认画质连接，降级日志只记录一次 | TestConnectByDeviceCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce |
 
 测试代码：`apps/host-service/internal/connection/direct_test.go`、`apps/desktop/internal/connector/connector_test.go`、`apps/desktop/internal/deskservice/connect_test.go`。

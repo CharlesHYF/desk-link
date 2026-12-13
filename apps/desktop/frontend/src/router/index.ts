@@ -1,7 +1,7 @@
 /**
  * 原型路由表，按窗口布局区分主界面、全屏页和安装器
  * 创建日期：2026-12-04
- * 修改日期：2026-12-08
+ * 修改日期：2026-12-12
  */
 import { createRouter, createWebHashHistory } from "vue-router";
 
@@ -52,7 +52,7 @@ const ROUTES: RouteRecordRaw[] = [
 		component: () => import("@/views/ConnectCode/index.vue"),
 		meta: {
 			layout: "main",
-			title: "连接码连接",
+			title: "设备 ID 连接",
 		},
 	},
 

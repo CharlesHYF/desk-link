@@ -32,7 +32,7 @@ packages/core/tailnet/
   identity.go           VerifySameAccount：WhoIs 同账号核验
   listen.go             Listen：在 tailnet 地址上监听
   transport.go          Dial、ListenPacket：拨号与监听 UDP，使 *Node 满足 ports.Transport
-  peer.go               FindPeer：按设备 ID 查找对端
+  peer.go               FindPeer：按设备 ID 查找对端；ListPeers：列出全部对端
   link.go               ClassifyLink、区域名、LatencyTracker
   monitor.go            LinkMonitor：周期读取对端状态并 ping
   tsnet_backend.go      tsnet 真实后端与 DisableLogUpload
@@ -186,8 +186,8 @@ VerifySameAccount(remoteAddr)
 | 错误 | 触发条件 | 处理方式 |
 | --- | --- | --- |
 | `ErrNotStarted` | 节点未启动 | 拒绝连接 |
-| `ErrNotLoggedIn` | 本机未登录 | 拒绝同账号连接，仍可走连接码 |
-| `ErrPeerNotFound` | 远端地址不属于 tailnet | 拒绝，按连接码流程处理 |
+| `ErrNotLoggedIn` | 本机未登录 | 拒绝同账号连接，仍可用设备 ID 与验证码连接 |
+| `ErrPeerNotFound` | 远端地址不属于 tailnet | 拒绝，按设备 ID 与验证码流程处理 |
 | `ErrNotSameAccount` | 上述任一不通过条件 | 拒绝免码连接 |
 
 ## 在 tailnet 上监听
@@ -232,6 +232,15 @@ tailnet 包不 import `ports`，避免反向依赖；`transport_test.go` 里的�
 | `ErrDialUnsupported` | 后端不支持拨号 | 只会出现在测试后端 |
 | `ErrListenUnsupported` | 后端不支持监听 UDP | 只会出现在测试后端 |
 | 包装的后端错误 | 对端不可达、端口被占用 | 调用方记录并按场景降级或报错 |
+
+## 列出全部对端
+### 功能描述
+`ListPeers` 返回当前 tailnet 的全部对端（不含本机），字段与 `FindPeer` 的 `PeerInfo` 相同。只读取状态，不发起网络探测。host-service 的 tailnet 设备 ID 解析器用它逐个询问在线对端的 `GetDeviceIdentity`，见 docs/modules/host-service/connect-code.md。
+
+| 项 | 值 |
+| --- | --- |
+| 函数 | `func (node *Node) ListPeers(ctx context.Context) ([]PeerInfo, error)` |
+| 失败 | 节点未启动返回 `ErrNotStarted`；读取状态失败返回包装的后端错误 |
 
 ## 按设备 ID 查找对端
 ### 功能描述

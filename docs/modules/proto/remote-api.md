@@ -58,7 +58,7 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 
 | 策略 | 含义 | 适用接口 |
 | --- | --- | --- |
-| 公开 | 传输层不检查，由接口自己校验凭据 | `SessionService.RequestSession` |
+| 公开 | 传输层不检查，由接口自己校验凭据 | `SessionService.GetDeviceIdentity`、`CreateAuthChallenge`、`RequestSession` |
 | 同账号或令牌 | WhoIs 同账号，或令牌有效 | `HostInfoService.GetHostInfo`、`WatchHostInfo` |
 | 令牌 | 令牌有效，且请求里的 `session_id` 与令牌对应的会话一致 | `SubmitPairingPin`、`SwitchDisplay`、`SetPrivacyMode`、`EndSession`、`Heartbeat`、`ClipboardService.Sync`、`FileService.PrepareUpload`、`Upload`、`Download` |
 | 同账号 | 只接受 WhoIs 同账号 | `WakeService.WakePeer` |
@@ -94,6 +94,27 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
         +-- 满足 --------------------------------> 附加调用方信息后进入处理器
 ```
 
+## GetDeviceIdentity
+### 功能描述
+返回被控端 9 位设备 ID、凭据协议版本（挑战-响应为 2）与被控开关，控制端按设备 ID 在 tailnet 内查找对端时调用（2026-12-12 新增）。设备 ID 不是凭据，公开返回；没有接入凭据校验器时返回 `Unimplemented`。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| device_code | string | 9 位数字，首位不为 0 |
+| auth_protocol_version | uint32 | 2 |
+| is_remote_control_allowed | bool | 被控开关 |
+
+## CreateAuthChallenge
+### 功能描述
+为一次临时验证码或固定密码校验创建一次性质询（2026-12-12 新增）。消息字段、算法、质询规则与威胁模型见 docs/modules/host-service/connect-code.md 的"挑战-响应协议"。
+
+| 错误码 | 触发条件 | 文案 |
+| --- | --- | --- |
+| `FailedPrecondition` | 被控开关关闭 | 对方没有开启允许被远程控制 |
+| `ResourceExhausted` | 来源被锁定、全部暂停、未使用质询超过上限 | 尝试次数过多，请 {m} 分钟后再试 / 对方已暂停验证码连接... / 对方正忙，请稍后再试 |
+| `InvalidArgument` | `auth_protocol_version` 不是 2 | 双方 DeskLink 版本不兼容... |
+| `Unimplemented` | 没有接入凭据校验器 | 不会在正常运行中出现 |
+
 ## RequestSession
 ### 功能描述
 控制端申请会话。校验认证方式、被控开关与当前会话，通过后创建会话并返回会话令牌。同一时刻只允许一个会话；已有会话时，来自同一设备（`client_id` 相同且来源主机相同）的申请视为重连，直接替换旧会话，旧令牌立即失效，其他申请返回 `Aborted`。占用判断通过后、创建会话前，按 `display_id` 切换 Sunshine 的串流显示器，同一设备重连也会执行，其他设备被拒绝时不会切换。
@@ -109,8 +130,10 @@ host-service 启动 tailnet 节点后，在节点的 tailnet 地址上监听 TCP
 | --- | --- | --- | --- | --- |
 | client_id | string | 否 | - | 控制端设备 ID，后续用于绑定配对记录 |
 | client_name | string | 是 | 去掉首尾空白后非空 | 控制端名称，显示在被控端提示条与"正被 {名称} 控制" |
-| auth_method | AuthMethod | 是 | SAME_ACCOUNT、TEMPORARY_CODE、FIXED_PASSWORD 之一 | UNSPECIFIED 返回 `InvalidArgument` |
-| credential | string | 连接码与密码方式必填 | 由凭据校验器判断 | 同账号方式留空 |
+| auth_method | AuthMethod | 是 | SAME_ACCOUNT 或 CHALLENGE_RESPONSE；旧版 TEMPORARY_CODE、FIXED_PASSWORD 返回 `PermissionDenied`（版本不兼容） | UNSPECIFIED 返回 `InvalidArgument` |
+| challenge_id | string | CHALLENGE_RESPONSE 必填 | 本来源未使用且未过期的质询 | 无论成败都被删除 |
+| code_proof / password_proof | bytes | CHALLENGE_RESPONSE 至少一个 | 32 字节 | 计算方法见 connect-code.md |
+| credential | string | 否 | 不再读取 | 旧版明文凭据字段，只为兼容保留编号 |
 | quality_preset | QualityPreset | 否 | - | 请求的档位，被控端实现不读取该字段，只随请求发送 |
 | display_id | string | 否 | - | 请求串流的显示器。非空时切换 Sunshine 到该显示器；留空且会话操作器支持切回主屏时切到主屏；没有注入会话操作器（没有配置 Sunshine）时不切换 |
 
@@ -135,8 +158,10 @@ RequestSession
   |
   +-- 按 auth_method 校验申请人
   |     +-- SAME_ACCOUNT: 来源不是同账号 -------------> PermissionDenied
-  |     +-- TEMPORARY_CODE / FIXED_PASSWORD
+  |     +-- TEMPORARY_CODE / FIXED_PASSWORD（旧版控制端） -> PermissionDenied（版本不兼容，不计输错）
+  |     +-- CHALLENGE_RESPONSE
   |     |     +-- 未接入凭据校验器 -------------------> Unimplemented
+  |     |     +-- 质询无效或校验值不符、旧验证码 -----> Unauthenticated
   |     |     +-- 被锁定 -----------------------------> ResourceExhausted
   |     |     +-- 凭据不正确 -------------------------> Unauthenticated
   |     |     +-- 其他错误 ---------------------------> Internal
@@ -163,9 +188,10 @@ RequestSession
 | 错误码 | 触发条件 | 界面文案对应（PRD 3.4） |
 | --- | --- | --- |
 | `InvalidArgument` | client_name 为空、auth_method 未指定、display_id 指定的显示器不存在 | 内部错误，不展示 |
-| `PermissionDenied` | 同账号方式但来源不是同账号 | "不属于当前账号，请改用连接码连接" |
-| `Unauthenticated` | 连接码或密码不正确 | "连接码或密码不正确，还可以再试 {n} 次" |
-| `ResourceExhausted` | 来源被锁定或连接码连接被暂停 | "尝试次数过多，请 {m} 分钟后再试" |
+| `PermissionDenied` | 同账号方式但来源不是同账号 | "不属于当前账号，请改用设备 ID 和验证码连接" |
+| `PermissionDenied` | 旧版控制端用明文 TEMPORARY_CODE 或 FIXED_PASSWORD | "双方 DeskLink 版本不兼容，请把本机 DeskLink 升级到最新版本后再连接" |
+| `Unauthenticated` | 验证码或固定密码不正确、验证码已过期、质询已失效 | "验证码错误，还可以再试 {n} 次"等，见 connect-code.md |
+| `ResourceExhausted` | 来源被锁定或验证码连接被暂停 | "尝试次数过多，请 {m} 分钟后再试" |
 | `PermissionDenied` | 临时码连接时本机拒绝 | "对方拒绝了连接请求" |
 | `DeadlineExceeded` | 临时码连接时本机 30 秒无响应 | "对方没有响应，请让对方点击'允许'" |
 | `FailedPrecondition` | 对方关闭了允许被远程控制 | "没有开启允许被远程控制" |

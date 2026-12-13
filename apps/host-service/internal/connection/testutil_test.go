@@ -1,6 +1,6 @@
 // connection 包测试共用的假依赖、假被控端与测试装配
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package connection
 
@@ -36,6 +36,23 @@ const (
 	testPeerSecret = "token-1"
 	// testRemoteActualBase 是假对端 Sunshine 的实际基准端口。
 	testRemoteActualBase = 41989
+	// testHostDeviceCode 是假被控端的 9 位设备 ID。
+	testHostDeviceCode = "541995352"
+	// testChallengeID 是假被控端发放的质询编号。
+	testChallengeID = "challenge-1"
+)
+
+// 假被控端质询使用的随机数、盐与固定密码哈希参数。
+var (
+	testChallengeNonce = []byte("nonce-0123456789")
+	testChallengeSalt  = []byte("salt-0123456789a")
+	testPasswordKDF    = &desklinkv1.PasswordKdfParams{
+		Salt:        []byte("password-salt-16"),
+		MemoryKib:   19 * 1024,
+		Iterations:  2,
+		Parallelism: 1,
+		KeyLength:   32,
+	}
 )
 
 // testPeerAddress 是假对端的 tailnet 地址。
@@ -248,6 +265,131 @@ type fakeRemote struct {
 	// actualBase 为 0 时返回 testRemoteActualBase，isActualBaseMissing 为 true 时返回 0。
 	actualBase          uint32
 	isActualBaseMissing bool
+	// verificationMode 为 UNSPECIFIED 时按仅临时验证码返回。
+	verificationMode desklinkv1.VerificationMode
+	// hostDeviceCode 为空时返回 testHostDeviceCode。
+	hostDeviceCode    string
+	protocolVersion   uint32
+	challengeErr      error
+	challengeCount    int
+	passwordKDF       *desklinkv1.PasswordKdfParams
+	isKDFOverridden   bool
+	challengeRequests []*desklinkv1.CreateAuthChallengeRequest
+}
+
+// CreateAuthChallenge 返回固定内容的质询，challengeErr 非空时返回该错误。
+func (remote *fakeRemote) CreateAuthChallenge(_ context.Context, request *connect.Request[desklinkv1.CreateAuthChallengeRequest]) (*connect.Response[desklinkv1.CreateAuthChallengeResponse], error) {
+	remote.recorder.add("remote-challenge")
+	remote.mutex.Lock()
+	defer remote.mutex.Unlock()
+
+	remote.challengeCount++
+	remote.challengeRequests = append(remote.challengeRequests, request.Msg)
+
+	if remote.challengeErr != nil {
+		return nil, remote.challengeErr
+	}
+
+	mode := remote.verificationMode
+
+	if mode == desklinkv1.VerificationMode_VERIFICATION_MODE_UNSPECIFIED {
+		mode = desklinkv1.VerificationMode_VERIFICATION_MODE_TEMPORARY_CODE
+	}
+
+	hostDeviceCode := remote.hostDeviceCode
+
+	if hostDeviceCode == "" {
+		hostDeviceCode = testHostDeviceCode
+	}
+
+	version := remote.protocolVersion
+
+	if version == 0 {
+		version = 2
+	}
+
+	response := &desklinkv1.CreateAuthChallengeResponse{
+		ChallengeId:         testChallengeID,
+		Nonce:               testChallengeNonce,
+		ChallengeSalt:       testChallengeSalt,
+		HostDeviceCode:      hostDeviceCode,
+		VerificationMode:    mode,
+		AuthProtocolVersion: version,
+		ExpiresInSeconds:    60,
+	}
+
+	if mode != desklinkv1.VerificationMode_VERIFICATION_MODE_TEMPORARY_CODE {
+		response.PasswordKdf = testPasswordKDF
+	}
+
+	if remote.isKDFOverridden {
+		response.PasswordKdf = remote.passwordKDF
+	}
+
+	return connect.NewResponse(response), nil
+}
+
+// GetDeviceIdentity 返回假被控端的设备 ID。
+func (remote *fakeRemote) GetDeviceIdentity(_ context.Context, _ *connect.Request[desklinkv1.GetDeviceIdentityRequest]) (*connect.Response[desklinkv1.GetDeviceIdentityResponse], error) {
+	remote.mutex.Lock()
+	defer remote.mutex.Unlock()
+
+	hostDeviceCode := remote.hostDeviceCode
+
+	if hostDeviceCode == "" {
+		hostDeviceCode = testHostDeviceCode
+	}
+
+	return connect.NewResponse(&desklinkv1.GetDeviceIdentityResponse{
+		DeviceCode:             hostDeviceCode,
+		AuthProtocolVersion:    2,
+		IsRemoteControlAllowed: true,
+	}), nil
+}
+
+// setVerificationMode 设置假被控端的验证方式。
+func (remote *fakeRemote) setVerificationMode(mode desklinkv1.VerificationMode) {
+	remote.mutex.Lock()
+	defer remote.mutex.Unlock()
+
+	remote.verificationMode = mode
+}
+
+// setChallengeError 设置获取质询返回的错误。
+func (remote *fakeRemote) setChallengeError(err error) {
+	remote.mutex.Lock()
+	defer remote.mutex.Unlock()
+
+	remote.challengeErr = err
+}
+
+// fakeResolver 按预设表解析设备 ID，没有预设时返回 ErrDeviceUnresolved。
+type fakeResolver struct {
+	mutex   sync.Mutex
+	devices map[string]ResolvedDevice
+	calls   []string
+}
+
+func (resolver *fakeResolver) ResolveDevice(_ context.Context, deviceCode string) (ResolvedDevice, error) {
+	resolver.mutex.Lock()
+	defer resolver.mutex.Unlock()
+
+	resolver.calls = append(resolver.calls, deviceCode)
+	device, isFound := resolver.devices[deviceCode]
+
+	if !isFound {
+		return ResolvedDevice{}, ErrDeviceUnresolved
+	}
+
+	return device, nil
+}
+
+// setDevice 预设设备 ID 的解析结果。
+func (resolver *fakeResolver) setDevice(deviceCode string, device ResolvedDevice) {
+	resolver.mutex.Lock()
+	defer resolver.mutex.Unlock()
+
+	resolver.devices[deviceCode] = device
 }
 
 func (remote *fakeRemote) RequestSession(ctx context.Context, request *connect.Request[desklinkv1.RequestSessionRequest]) (*connect.Response[desklinkv1.RequestSessionResponse], error) {
@@ -447,6 +589,7 @@ type harness struct {
 	peers     *fakePeers
 	loopback  *fakeLoopback
 	remote    *fakeRemote
+	resolver  *fakeResolver
 	recorder  *eventRecorder
 	server    *httptest.Server
 	statePath string
@@ -471,12 +614,15 @@ func newHarness(t *testing.T) *harness {
 	recordStore, err := records.New(records.Options{Now: clock.now})
 	require.NoError(t, err)
 
+	resolver := &fakeResolver{devices: make(map[string]ResolvedDevice)}
+
 	service, err := NewService(Options{
 		Peers:     peers,
 		Loopback:  loopback,
 		StatePath: statePath,
 		Recorder:  recordStore,
 		Links:     links,
+		Resolver:  resolver,
 		NewSessionClient: func(_ netip.Addr, _ string) desklinkv1connect.SessionServiceClient {
 			return desklinkv1connect.NewSessionServiceClient(server.Client(), server.URL)
 		},
@@ -500,6 +646,7 @@ func newHarness(t *testing.T) *harness {
 		peers:     peers,
 		loopback:  loopback,
 		remote:    remote,
+		resolver:  resolver,
 		recorder:  recorder,
 		server:    server,
 		statePath: statePath,
