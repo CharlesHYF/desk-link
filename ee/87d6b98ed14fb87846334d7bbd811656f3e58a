@@ -25,23 +25,23 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "e3905e6f526b25db3945e186c28194e93212bbdd6a117931b897e805b49b09cb",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/authproof\t0.764s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t1.504s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t7.770s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t2.515s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/discovery\t2.154s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t6.591s"
+   "output_sha256": "8945151f6746fa11f1c768ff570582dc17f8a1e6df901fea7d87c4cc66c13b22",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/authproof\t0.728s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connectcode\t1.426s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t7.092s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t1.717s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/discovery\t2.914s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t6.799s"
   },
   {
    "cmd": "go test ./apps/desktop/internal/connector/... ./apps/desktop/internal/moonlight/... -count=1",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "9b8c6620020494bc446fe41d8529192f3923075b47b462634aeaf6cd776b461b",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.616s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.755s"
+   "output_sha256": "6ff3b588521e6f483aaa0e622883cbad9aefe5d19ca4d4fcc70d5a5ba7efc6c3",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t1.617s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.579s"
   },
   {
    "cmd": "cd apps/desktop/frontend && npx vitest run tests",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "e9d922f19f49c154a68a9fa0866b14b6c119746f58386069bb772de550d17a24",
+   "output_sha256": "e8ce03739f6f253d59351dc9657c96c8c2215413daa066cca145813202055379",
    "output_tail": "    maxFps: \u001b[33m60\u001b[39m,\n    supportsTenBit: \u001b[33mfalse\u001b[39m\n  },\n  regionName: \u001b[32m''\u001b[39m,\n  isLinkKnown: \u001b[33mtrue\u001b[39m\n} ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n"
   },
   {
@@ -70,5 +70,5 @@
   }
  ],
  "summary": "11 项需求在代码中均有实现和测试，没有发现 blocking 问题。两条限速规则（连续 5 次锁 5 分钟、累计 10 次锁 30 分钟）和全局 1 小时 20 次规则都在代码里。Windows 安装器按程序放行、不限协议和端口，已覆盖新增的 UDP 47980 监听。Go 与前端测试及 check.sh 均通过。",
- "created_at": "2026-12-13T09:24:36Z"
+ "created_at": "2026-12-13T09:39:08Z"
 }
