@@ -33,7 +33,15 @@ type StreamProcess struct {
 	stopMutex sync.Mutex
 }
 
-// Stream 执行 <bin> stream <address> <appName> [extraArgs...]，extraArgs 追加在 appName 之后，启动失败返回 ErrStreamLaunchFailed。
+// streamFixedArgs 是每次串流都传入的参数：窗口化启动，窗口有焦点且鼠标已捕获时把 Win 与 Command 等系统键发给被控端。
+var streamFixedArgs = []string{
+	"--display-mode",
+	"windowed",
+	"--capture-system-keys",
+	"always",
+}
+
+// Stream 执行 <bin> stream <address> <appName> [固定参数...] [extraArgs...]，extraArgs 追加在 appName 之后，启动失败返回 ErrStreamLaunchFailed。
 // 进程在启动观察时长内以非零状态退出也算启动失败；退出码为 0 视为已正常结束，返回的句柄 Wait 立即返回。
 func (launcher *Launcher) Stream(ctx context.Context, address string, appName string, extraArgs []string) (*StreamProcess, error) {
 	if err := launcher.EnsureConfigDir(); err != nil {
@@ -45,7 +53,8 @@ func (launcher *Launcher) Stream(ctx context.Context, address string, appName st
 		return nil, fmt.Errorf("启动串流被取消: %w", err)
 	}
 
-	arguments := append([]string{"stream", address, appName}, extraArgs...)
+	arguments := append([]string{"stream", address, appName}, streamFixedArgs...)
+	arguments = append(arguments, extraArgs...)
 	command := exec.Command(launcher.options.BinaryPath, arguments...)
 	command.Dir = launcher.options.ConfigDir
 	logFile := launcher.openOutputLog()

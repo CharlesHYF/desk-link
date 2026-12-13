@@ -468,3 +468,8 @@
 **影响**：用户本来就能写入的目录（其他磁盘、`C:\` 下自建的目录）都可以作为接收目录；`C:\Windows`、`C:\Program Files` 和其他用户的配置目录，标准用户没有写入权限，仍被拒绝；`C:\ProgramData` 根目录对 Users 组开放新建文件与子目录，现在可以作为接收目录，用户本来就能写入，不构成越权。访问控制从已打开的目录句柄读取。没有用户登录控制台时，仍然所有目录都不允许。
 **放弃的方案**：去掉 Windows 的位置校验，服务会以 SYSTEM 身份写入任意目录；维护允许的磁盘或目录白名单，需要用户另外配置，也挡不住白名单内用户无权写入的目录。
 
+## 64. 内置 Moonlight 使用简体中文界面、窗口模式启动并转发系统键（2026-12-11）
+**选择**：`EnsureConfigDir` 在 DeskLink 独立的 Moonlight 配置 `[General]` 中写入 `language=3`（简体中文）；`Stream` 固定传入 `--display-mode windowed` 与 `--capture-system-keys always`。呼出鼠标的快捷键与窗口最大化不改。
+**理由**：设备主人要求 Moonlight 显示中文、默认窗口模式、能把 Win 键发到被控端。Moonlight 6.2.0 的界面语言没有命令行参数，只能写配置；窗口模式与系统键都有命令行参数，不需要写配置。DeskLink 已经在独立配置里写 `mdns=false` 与主机条目，不影响用户自己安装的 Moonlight。
+**影响**：PRD"DeskLink 不修改 Moonlight 内部设置文件"一句改为只写独立配置中的固定项；用户在 Moonlight 里改了语言，下次启动串流会被改回简体中文。系统键只在鼠标已捕获且窗口有焦点时转发，macOS 控制端按 Command 键对应被控端的 Win 键。
+**放弃的方案**：维护 Moonlight 分支把呼出鼠标的快捷键改为 Ctrl+Command（Windows 为 Ctrl+Alt），快捷键在源码中固定为 Ctrl+Alt+Shift+Z，改动需要自行编译两个平台的 Moonlight 并随发行提供 GPL 源码，设备主人决定保持默认；窗口启动即最大化在 Moonlight 中没有设置项，设备主人决定只改为窗口模式。
