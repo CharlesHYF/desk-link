@@ -318,3 +318,16 @@
 - 创建窗口、设置排除并显示：3.0、3.8、9.8 ms。抓屏性能：第 2 轮无遮罩 46.0 fps、平均 16.15 ms、最大 32.67 ms，有排除遮罩 47.3 fps、16.65 ms、33.63 ms；第 3、4 轮同样没有可测差异，虚拟机本身帧率波动较大。
 - 第 1 轮无效：背景窗口被遮挡，一次点击落到资源管理器列表，已丢弃。
 - 未验证：物理显示器上肉眼可见效果、多显示器、独立显卡、在 Sunshine 进程内运行、安全桌面。原型源码与原始输出不随仓库提交。
+
+## 调查记录：Moonlight 配对协议与主机条目格式（2026-12-13）
+
+用 `gh api "repos/moonlight-stream/moonlight-qt/contents/<路径>?ref=v6.2.0"` 读取源码，Qt 写入 INI 的规则读取 qt/qtbase 6.8 分支 `src/corelib/io/qsettings.cpp`，被控端行为读取 LizardByte/Sunshine `v2026.914.233613` 的 `src/nvhttp.cpp`。结论用于决定 81。
+- 哈希与密钥：被控端 `appversion` 主版本不小于 7 用 SHA-256，否则 SHA-1（`app/backend/nvpairingmanager.cpp:209-225`）；盐 16 字节，AES 密钥为盐加 PIN 的哈希前 16 字节（同文件 227-231）；加解密为 AES-128-ECB 且不填充（同文件 55-106）。第 230 行经 `constData()` 构造，哈希前 16 字节含 0 时 Moonlight 的密钥会被截断，Sunshine 用完整哈希（Sunshine `src/nvhttp.cpp:738`），DeskLink 按完整哈希实现。
+- 第 1 阶段：HTTP `pair` 带 `devicename=roth&updateState=1&phrase=getservercert&salt=<十六进制>&clientcert=<证书 PEM 的十六进制>`，不设请求期限（`nvpairingmanager.cpp:233-237`）；`paired` 不为 1 判失败且不发 unpair（239-243）；`plaincert` 为空判为被控端正在配对并发 unpair（245-250）。上游 Sunshine 对同一 `uniqueid` 已有会话返回 `status_code` 409，会话已满返回 503（Sunshine `src/nvhttp.cpp:990-999`），Moonlight 对非 200 抛异常（`app/backend/nvhttp.cpp:353-388`）。
+- 第 2、3 阶段：`clientchallenge` 为加密的 16 字节随机挑战（`nvpairingmanager.cpp:265-278`）；解密 `challengeresponse` 后前一个哈希长度为服务端响应，其后 16 字节为服务端挑战（280-291）；`serverchallengeresp` 为对"服务端挑战 + 客户端证书签名 + 16 字节客户端密钥"的哈希补齐到 32 字节后加密（287-302）；`pairingsecret` 前 16 字节为服务端密钥，其余为签名，用被控端证书公钥按 SHA-256 校验，失败记 `MITM detected`（311-328、150-178）；本地按"随机挑战 + 被控端证书签名 + 服务端密钥"计算的哈希与服务端响应不一致即 `Incorrect PIN`（330-339）。
+- 第 4、5 阶段：`clientpairingsecret` 为客户端密钥加上用客户端私钥按 SHA-256 的签名（341-349、180-198）；最后经 HTTPS 发送 `phrase=pairchallenge`，只接受第 1 阶段出示的证书（358-368、`nvhttp.cpp:435-455`）；第 2 到第 5 阶段 `paired` 不为 1 时都发 unpair；成功后才保存证书（370）。上游 Sunshine 没有 `/unpair` 路由，返回 404（`src/nvhttp.cpp:1710-1720`）。
+- 请求参数：每个请求带 `uniqueid=<客户端 uniqueid>&uuid=<随机 16 字节十六进制>`，Sunshine 主机使用真实 uniqueid（`nvhttp.cpp:496-498`、`app/backend/nvcomputer.cpp:202`）；单个请求上限 5 秒（`nvpairingmanager.cpp:12`）。
+- 客户端身份：`[General]` 的 `certificate`、`key`、`uniqueid`（`app/backend/identitymanager.cpp:11-13`）；RSA 2048（35）、X.509 v3、序列号 0、有效期 `60*60*24*365*20` 秒（52-60）、CN 与签发者为 `NVIDIA GameStream Client`、SHA-256 签名（64-73）；私钥用 `PEM_write_bio_PrivateKey` 写成 PKCS#8（77）；缺失或无法解析时重新生成（116-127）；uniqueid 为 64 位随机数的十六进制（138-151）。
+- 主机条目：键名 `hostname`、`uuid`、`manualaddress`、`manualport`、`srvcert` 等（`nvcomputer.cpp:10-24`），加载时缺失的键取默认值，端口默认 47989（26-41），`srvcert` 为证书 PEM 的 `QByteArray`（93）。`[hosts]` 按 `uuid` 载入（`app/backend/computermanager.cpp:170-185`），`stream` 按名称、uuid 或任一地址匹配主机（`app/backend/computerseeker.cpp:50-66`），添加主机时按 uuid 取出已保存证书做 HTTPS serverinfo（`computermanager.cpp:860-878`），`stream` 要求 `PS_PAIRED`（`app/cli/startstream.cpp:82-93`）。存在 `[hostsbackup]` 时 Moonlight 优先读取它（`computermanager.cpp:170-176`），DeskLink 不写该小节。
+- Qt 写法：`QByteArray` 写成 `@ByteArray(...)`（`qsettings.cpp:383`），以 `@` 开头的字符串前面再补 `@`（402）；`iniEscapedString` 对 `\0`、`\a` 等控制字符、引号与反斜杠转义，`@ByteArray` 中 0x7F 以上字节写成 `\x` 十六进制，十六进制转义后紧跟的十六进制数字也转义，值含 `;`、`,`、`=` 或首尾有空格时整体加引号（593-668）。
+- 未确认：Moonlight 是否接受 DeskLink 写入的主机条目直接串流、首次由 DeskLink 生成的客户端证书在 macOS SecureTransport 与 Windows 上能否被 Moonlight 加载，都需两台真机实测。

@@ -577,3 +577,9 @@
 **理由**：原型 A(项目方 tailnet 加随安装包分发的可复用 auth key)接近 Tailscale 服务条款 2.3 禁止的 "resell, rent or lease use of the Services"，Personal 计划限定非商业用途，可复用 key 泄漏等于公开；原型 B(设备共享)要求接收方有 Tailscale 账号并逐对接受邀请，做不到只输入设备 ID 与验证码，且共享节点默认隔离不能主动发起连接。两种方案都要改写 `packages/core/tailnet/identity.go` 中拒绝带标签设备与他人共享设备的核验。条款原文与核对方式见 `docs/notes.md`。
 **影响**：不同账号的两台设备只能通过连接码在同一局域网内连接；跨网跨账号需求暂不满足。
 **放弃的方案**：内置可复用 auth key 的原型 A；依赖 Tailscale 共享邀请的原型 B；零服务器发放一次性 key(需要后端完成授权码交换，且官方说明该流程只在单个 tailnet 内有效)。
+
+## 81. 配对不再启动 Moonlight，由 DeskLink 用 Moonlight 的客户端身份完成配对协议（2026-12-13）
+**选择**：`Launcher.Pair` 不再执行 `Moonlight pair`。DeskLink 读取或按 Moonlight 的格式生成独立配置 `[General]` 中的客户端证书、私钥与 `uniqueid`，在 Go 里按 moonlight-qt 6.2.0 的五个阶段与被控端 Sunshine 配对，成功后把被控端证书、`uuid`、主机名与手动地址端口写入 `[hosts]`，再经 HTTPS 核验被控端承认后才返回成功；之后 `Moonlight stream` 直接视为已配对。本条取代决定 76 中"配对窗口中的明文 PIN 仍会出现"这一部分，决定 75 的日志标记判定随之不再用于配对。
+**理由**：设备主人要求控制端不再出现显示明文 PIN 的 Moonlight 窗口。配对协议、客户端身份与主机条目格式都能从 moonlight-qt 源码逐项核实（`docs/notes.md` 的"Moonlight 配对协议与主机条目格式"调查记录），DeskLink 用的是 Moonlight 自己的身份与配置，Moonlight 串流时读到的状态与它自己配对后完全相同；不改 Moonlight 源码，也就没有分支维护与 GPL 源码提供的负担。直接调用协议还能精确区分 PIN 错误、签名失败、证书不一致与被控端忙，不再依赖日志文本。
+**影响**：配对期间控制端不出现任何 Moonlight 窗口，PIN 不再出现在命令行参数、进程输出与日志中。失败原因仍包装 `ErrPairFailed`，连接器与界面无需改动。DeskLink 需要跟随 Moonlight 升级核对配对协议与 `Moonlight.ini` 的键名，Moonlight 升级属于依赖升级，须走回归。Moonlight 接受 DeskLink 写入的主机条目直接串流尚待两台真机实测。
+**放弃的方案**：修改 Moonlight 源码隐藏配对窗口（需要维护两套构建与 GPL 源码，每次升级重打补丁）；用系统手段隐藏 Moonlight 窗口（macOS 与 Windows 各需一套窗口操作，窗口仍会短暂闪现，且依赖窗口标题等不稳定特征）。
