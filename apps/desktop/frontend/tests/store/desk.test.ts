@@ -32,6 +32,7 @@ import {
 	reopenLoginPage,
 	retryConnect,
 	saveLanConnectAllowed,
+	savePrivacyModeEnabled,
 	sendFiles,
 	setClipboardSyncEnabled,
 	setRemoteControlAllowed,
@@ -54,6 +55,7 @@ const fakeSource = vi.hoisted(() => ({
 	openLoginPage: vi.fn(),
 	logout: vi.fn(),
 	setRemoteControlAllowed: vi.fn(),
+	setPrivacyModeEnabled: vi.fn(),
 	connectDevice: vi.fn(),
 	cancelConnect: vi.fn(),
 	endConnection: vi.fn(),
@@ -97,6 +99,7 @@ vi.mock("@/services", async () => {
 			openLoginPage: fakeSource.openLoginPage,
 			logout: fakeSource.logout,
 			setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
+			setPrivacyModeEnabled: fakeSource.setPrivacyModeEnabled,
 			connectDevice: fakeSource.connectDevice,
 			cancelConnect: fakeSource.cancelConnect,
 			endConnection: fakeSource.endConnection,
@@ -184,6 +187,7 @@ beforeEach(async () => {
 	fakeSource.openLoginPage.mockReset().mockResolvedValue(undefined);
 	fakeSource.logout.mockReset().mockResolvedValue(undefined);
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
+	fakeSource.setPrivacyModeEnabled.mockReset().mockResolvedValue(undefined);
 	fakeSource.connectDevice.mockReset().mockResolvedValue(undefined);
 	fakeSource.cancelConnect.mockReset().mockResolvedValue(undefined);
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
@@ -837,6 +841,44 @@ describe("被控开关", () => {
 
 		expect(deskStatus.isRemoteControlAllowed).toBe(true);
 		expect(prototypeState.isAllowRemote).toBe(true);
+	});
+});
+
+describe("防窥模式开关", () => {
+	it("本机服务未返回防窥字段时按关闭处理", async () => {
+		deskStatus.isPrivacyModeEnabled = true;
+
+		await loadDeskData();
+
+		expect(deskStatus.isPrivacyModeEnabled).toBe(false);
+	});
+
+	it("读取本机状态时同步防窥设置", async () => {
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			isPrivacyModeEnabled: true,
+		}));
+
+		await loadDeskData();
+
+		expect(deskStatus.isPrivacyModeEnabled).toBe(true);
+	});
+
+	it("设置成功后更新 deskStatus", async () => {
+		deskStatus.isPrivacyModeEnabled = false;
+
+		await savePrivacyModeEnabled(true);
+
+		expect(fakeSource.setPrivacyModeEnabled).toHaveBeenCalledWith(true);
+		expect(deskStatus.isPrivacyModeEnabled).toBe(true);
+	});
+
+	it("设置失败时回滚开关并抛出错误", async () => {
+		deskStatus.isPrivacyModeEnabled = false;
+		fakeSource.setPrivacyModeEnabled.mockRejectedValue(new Error("设置失败"));
+
+		await expect(savePrivacyModeEnabled(true)).rejects.toThrow("设置失败");
+
+		expect(deskStatus.isPrivacyModeEnabled).toBe(false);
 	});
 });
 

@@ -1,10 +1,11 @@
 # 压测说明
-> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService、FileService 上传）与本地接口（LocalService 含连接记录、局域网连接开关与诊断导出，ConnectionService.GetPeerHostInfo）。其余应用与模块没有对外接口，不适用压测。
+> 覆盖对象：desk-link 的 tailnet 接口（HostInfoService、SessionService、FileService 上传）与本地接口（LocalService 含连接记录、局域网连接开关、防窥模式开关与诊断导出，ConnectionService.GetPeerHostInfo）。其余应用与模块没有对外接口，不适用压测。
 
 ## 脚本与运行
 | 文件 | 说明 |
 | --- | --- |
 | `remote_api.js` | k6 脚本，十六个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
+| `remote_api.js` | k6 脚本，十四个并行场景，阈值写在脚本的 `options.thresholds`，由 k6 自动判定 |
 | `file_upload.js` | k6 脚本，经 gRPC 协议明文 HTTP/2 调用 FileService 的 PrepareUpload 与 Upload，两个并行场景，阈值写在脚本里 |
 | `run.sh` | 编译并启动压测服务（`apps/host-service/internal/daemon/stress_server_test.go`，走真实的 `startAPIServers` 接线），读取发现文件后运行 k6，结束清理 |
 
@@ -28,6 +29,7 @@
 | records_list | 本地接口 ListConnectionRecords，恒定 50 请求每秒 | p95 < 50 ms，失败率 < 1% |
 | records_clear | 本地接口 ClearConnectionRecords（写操作，整文件原子替换），恒定 10 请求每秒 | p95 < 100 ms，失败率 < 1% |
 | lan_connect_toggle | 本地接口 SetLANConnectAllowed 每轮先关闭再开启（写操作），恒定 10 轮每秒 | p95 < 100 ms，失败率 < 1% |
+| privacy_mode_toggle | 本地接口 SetPrivacyModeEnabled 每轮先开启再关闭（写操作），恒定 10 轮每秒 | p95 < 100 ms，失败率 < 1% |
 | diagnostics_export | 本地接口 ExportDiagnostics，固定 2 个约 1 MiB 的测试日志，恒定 2 请求每秒，校验文件名格式与 zip 文件头 | p95 < 1500 ms，失败率 < 1% |
 | file_upload.upload | 4 个虚拟用户各上传 25 个 4 MiB 文件（先 PrepareUpload 再 Upload，共享一个会话） | PrepareUpload p95 < 100 ms，单文件上传 p95 < 3000 ms，单流吞吐 p5 > 2 MiB/s，失败率 < 1% |
 | file_upload.heartbeat | 1 个虚拟用户每 5 秒 Heartbeat 保持会话租约 | 检查项通过率 > 99% |

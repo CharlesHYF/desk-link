@@ -134,8 +134,8 @@
 **理由**：清理不可逆，宁可多残留一次也不误删用户数据；失败重试依赖服务保留，但 pf 规则只在内存里、重启后本就失效，没必要为它阻塞整个卸载。
 **影响**：二进制 plist 的 DeskLink.app 被替换成别的应用时不会被识别为"已消失"，靠路径不存在才触发等待期。
 
-## 待定：macOS 防窥路线
-防窥模式已推迟到后续版本（见 31），路线选择随后续版本再定；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`（提交 89be477e）。
+## （已定）macOS 防窥路线
+2026-12-12 选定路线 B 遮罩窗口，见 64 与 66；macOS 预研结论见 Sunshine 分支 `docs/modules/macos-privacy.md`。
 
 ## macOS 部署子命令与删除监视接入（T3）
 **决定**：
@@ -468,7 +468,6 @@
 **影响**：用户本来就能写入的目录（其他磁盘、`C:\` 下自建的目录）都可以作为接收目录；`C:\Windows`、`C:\Program Files` 和其他用户的配置目录，标准用户没有写入权限，仍被拒绝；`C:\ProgramData` 根目录对 Users 组开放新建文件与子目录，现在可以作为接收目录，用户本来就能写入，不构成越权。访问控制从已打开的目录句柄读取。没有用户登录控制台时，仍然所有目录都不允许。
 **放弃的方案**：去掉 Windows 的位置校验，服务会以 SYSTEM 身份写入任意目录；维护允许的磁盘或目录白名单，需要用户另外配置，也挡不住白名单内用户无权写入的目录。
 
-
 ## 64. 内置 Moonlight 使用简体中文界面、窗口模式启动并转发系统键（2026-12-11）
 **选择**：`EnsureConfigDir` 在 DeskLink 独立的 Moonlight 配置 `[General]` 中写入 `language=3`（简体中文）；`Stream` 固定传入 `--display-mode windowed` 与 `--capture-system-keys always`。呼出鼠标的快捷键与窗口最大化不改。
 **理由**：设备主人要求 Moonlight 显示中文、默认窗口模式、能把 Win 键发到被控端。Moonlight 6.2.0 的界面语言没有命令行参数，只能写配置；窗口模式与系统键都有命令行参数，不需要写配置。DeskLink 已经在独立配置里写 `mdns=false` 与主机条目，不影响用户自己安装的 Moonlight。
@@ -492,6 +491,38 @@
 **理由**：参照网易 UU 远程，安装与卸载期间只显示一个进度和当前动作，不让用户误以为卡住或重复点击。步骤标题已由后台按步骤推送，前端拼"正在"即可，不需要新增事件字段。macOS 部署是一次管理员授权调用，后台没有分步进度，所以只显示固定文案。
 **影响**：macOS 卸载没有界面（删除应用后由后台服务在 60 秒确认后清理），不显示加载状态。
 **放弃的方案**：后台另外推送一条"当前动作"文案，需要改 InstallerService 事件载荷与 Go 测试，信息与步骤标题重复；在 macOS 卸载时弹出系统通知显示进度，应用已删除，没有可显示的界面。
+
+## 68. 防窥模式恢复为被控端设置开关，两端都用遮罩窗口（2026-12-12）
+**选择**：
+- 需求变更恢复 prd.md 3.10：被控端设置页"被控"分区新增"防窥模式"开关，默认关闭，保存在 `remote-control.json` 的 `is_privacy_mode_enabled`；开启后每次会话在被控端所有物理显示器上显示黑色遮罩与提示文字，串流画面不受影响。
+- Windows 与 macOS 都用 Sunshine 进程内的置顶遮罩窗口，并把遮罩排除出抓屏；不安装虚拟显示驱动，不关闭物理显示器，不切换抓屏显示器。
+- 控制端不能开关被控端防窥，`SessionService.SetPrivacyMode` 继续返回未实现；画质计算中的防窥虚拟显示器分支保持现状，不由本功能触发。
+- 本条作废决定 31 中"防窥模式推迟到后续版本"与"后端不改"两部分；31 中网络唤醒的部分不变。前端设置页不恢复独立的 PrivacySection 与侧栏项，开关放在已有的 HostSection。
+**理由**：设备主人要求做出与网易 UU 远程隐私屏相同的效果。遮罩窗口不改变显示布局，会话结束只需移除窗口，异常时由系统随进程回收窗口，恢复路径比"关闭物理屏再恢复布局"短得多，也不需要安装驱动。
+**代价**：鼠标指针、Windows 安全桌面、macOS 系统通知与权限弹窗可能露出；会话中新接入的显示器不遮挡；本地用户不能自行取消遮罩。
+**影响**：`docs/modules/host-service/privacy-mode.md`；prd.md 3.10、验收 23 与 24 改写；`LocalService` 新增 `SetPrivacyModeEnabled`，`GetLocalStatusResponse` 新增 `is_privacy_mode_enabled`（字段号 5）。
+**放弃的方案**：沿用原 3.10 的 Windows 虚拟显示器加关闭物理屏，需要维护 Indirect Display Driver 与显示布局回滚；控制端会话面板开关，需要协议、界面与被控端授权三处改动，且被控端用户无法决定自己的屏幕是否被遮挡。
+
+## 69. Windows 防窥用 Sunshine 进程内的 WDA_EXCLUDEFROMCAPTURE 遮罩窗口（2026-12-12）
+**选择**：Sunshine 分支新增 `src/platform/windows/desklink_privacy_overlay.cpp`：专用线程运行消息循环，抓屏开始时为每个显示器创建 `WS_POPUP` 窗口（`WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`，不透明度 255），显示前调用 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`，调用失败时销毁该窗口，串流不遮挡；抓屏结束 5 秒后或会话开关关闭时立即销毁。
+**依据**（2026-12-12 在 Windows 虚拟机实测，10.0.26300 ARM64，1024x768 单显示器，交互会话 1，数据见 notes.md 调查记录"Windows 防窥原型"）：
+- 不设置排除时，DDA、BitBlt、BitBlt+CAPTUREBLT 三种抓屏都抓到遮罩（平均亮度 31.4，黑色占 86.3%）；设置 `WDA_EXCLUDEFROMCAPTURE` 后三种抓屏都只抓到下层白色背景（平均亮度 255.0），`GetWindowDisplayAffinity` 读回 0x11。
+- 带 `WS_EX_TRANSPARENT` 时 `WindowFromPoint` 命中下层窗口，模拟点击 1 次全部落到下层，遮罩收到 0 次；去掉该样式的对照组遮罩收到点击。
+- 用 `TerminateProcess` 结束遮罩进程后，DDA 首次抓到无遮罩画面用时 16.7 至 31.4 ms，BitBlt 43.3 至 76.1 ms，50 ms 采样的上限 46.5 至 218 ms。
+- 创建、设置排除并显示用时 3.0 至 9.8 ms；设置排除前后抓屏帧率与耗时没有可测差异。
+**理由**：Sunshine 在整个抓屏期间都在运行，遮罩随抓屏开始与结束，进程退出时系统立即回收窗口，满足 3 秒恢复；`WDA_EXCLUDEFROMCAPTURE` 是公开接口，对 Sunshine 使用的 DDA 与 GDI 抓屏都有效。
+**代价**：需要 Windows 10 2004 及以上；没有在物理显示器、多显示器、独立显卡与 Sunshine 进程内实测；本仓库无法本机编译 Windows 版 Sunshine，依赖 GitHub windows-2022 构建验证；安全桌面（UAC、锁屏）不在遮罩范围内。
+**放弃的方案**：desk-link 服务创建遮罩，服务以 LocalSystem 运行在会话 0，无法在用户桌面创建窗口，需要另起会话内辅助进程；单独的遮罩辅助程序，需要额外的进程管理与崩溃恢复，且要用排除接口时仍必须把窗口放在用户会话；虚拟显示器方案，见 64。
+
+## 70. desk-link 通过 Sunshine 运行时接口设置会话防窥，macOS 无托盘时运行主线程事件循环（2026-12-12）
+**选择**：
+- Sunshine 分支新增 `GET/POST /api/desklink/privacy-mode`（与其他管理接口相同的认证与 CSRF 校验），正文 `{"enabled":bool}`；遮罩生效条件为 `desklink_privacy_mode` 配置或会话开关任一为真，会话开关关闭时立即移除遮罩，不等 5 秒。
+- desk-link 在会话建立后（`RequestSession` 返回前）按设置调用，会话结束时在 `CloseApp` 之前关闭，Sunshine 启动后关闭，会话中切换显示器重启 Sunshine 后按设置恢复；失败只记录日志。
+- macOS 上 DeskLink 写入 `system_tray = disabled`，上游 `main.cpp` 此时只等待退出事件、不运行主线程事件循环，遮罩创建任务投递到主队列后永远不执行，3 秒后超时。改为未启用托盘时运行 CFRunLoop，直到退出事件触发。
+- macOS 遮罩覆盖所有 `NSScreen`，不再只覆盖被抓屏的显示器；Windows 同样覆盖所有显示器。
+**理由**：写配置要重启 Sunshine 才生效，会中断串流并多一次启动耗时；运行时接口让设置在下一次会话立即生效，会话结束时 desk-link 能直接移除遮罩，满足"主动断开 3 秒内恢复"。主线程事件循环问题经 `main.cpp` 与 `packages/core/sunshine/config.go` 对照确认，复现测试 `DeskLinkMainLoopTest.RunsMainQueueTasksUntilStopped` 在旧实现下失败。
+**代价**：Sunshine 版本过旧时接口返回 404，desk-link 记录"当前版本的 Sunshine 缺少防窥接口"并照常串流；会话开关只在内存中，Sunshine 重启后为关闭，由 desk-link 在需要时重新设置。
+**放弃的方案**：desk-link 写 `desklink_privacy_mode` 后重启 Sunshine；在托盘开启时才支持防窥，DeskLink 关闭托盘是为了不在菜单栏显示 Sunshine 图标。
 
 ## 71. 设备 ID + 验证码保留全局 1 小时 20 次暂停规则（2026-12-12）
 **选择**：在新增的"同一来源连续 5 次锁 5 分钟并刷新验证码、24 小时累计 10 次锁 30 分钟"之外，保留"全局 1 小时累计输错 20 次暂停全部验证码与固定密码连接并刷新验证码，需设备主人手动恢复"。

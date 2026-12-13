@@ -252,7 +252,7 @@ RequestSession
 4. 同一设备崩溃重启后立即重连，不必等待租约到期：`client_id` 与来源主机都相同时直接替换旧会话。`client_id` 为空或来源主机无法判断时不替换，避免另一台同账号设备冒用设备编号抢占会话。
 5. 本机用户也可以经本地接口 `EndActiveSession` 主动断开当前会话，见 local-api.md。
 
-回收清理会话记录与令牌，并触发会话结束处理：`session.Manager.SetEndHandler` 注册的函数在 `EndSession`、租约过期回收、本机 `EndActiveSession` 三种情况下于锁外各调用一次，同一设备重连替换旧会话不触发。daemon 注册的处理函数调用 Sunshine `CloseApp`（`POST /api/apps/close`）结束串流，失败只记录日志，不影响会话结束；没有配置 Sunshine 二进制时不注册处理函数。租约过期由 `Manager.RunExpiryCheck` 每 5 秒主动回收，串流不会因为没人再访问接口而一直保留。恢复防窥显示器等其他副作用属于后续任务，可复用同一处理函数。
+回收清理会话记录与令牌，并触发会话结束处理：`session.Manager.SetEndHandler` 注册的函数在 `EndSession`、租约过期回收、本机 `EndActiveSession` 三种情况下于锁外各调用一次，同一设备重连替换旧会话不触发。daemon 注册的处理函数调用 Sunshine `CloseApp`（`POST /api/apps/close`）结束串流，失败只记录日志，不影响会话结束；没有配置 Sunshine 二进制时不注册处理函数。租约过期由 `Manager.RunExpiryCheck` 每 5 秒主动回收，串流不会因为没人再访问接口而一直保留。处理函数在 `CloseApp` 之前关闭 Sunshine 的会话防窥开关，移除被控端物理屏遮罩，见 docs/modules/host-service/privacy-mode.md。
 
 ## 其他服务
 | 服务 | 方法 | 策略 | 当前行为 |

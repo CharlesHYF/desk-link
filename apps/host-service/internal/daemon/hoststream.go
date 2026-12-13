@@ -1,6 +1,6 @@
 // 被控端串流：启动本机 Sunshine、转发 tailnet 标准端口、提交配对 PIN 并在会话结束时关闭串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 package daemon
 
@@ -158,6 +158,8 @@ type hostStream struct {
 	lanAPI     *lanAPIServer
 	pairings   *sessionPairingTracker
 	sessions   ActiveSessionSource
+	// privacyMode 提供被控时本机屏幕是否显示遮罩的设置，未绑定时按关闭处理。
+	privacyMode PrivacyModeSource
 	// revocations 保存尚未取消的连接码会话配对编号，只在配置了 Sunshine 时创建。
 	revocations *revocablePairingStore
 }
@@ -299,6 +301,7 @@ func (stream *hostStream) startInstance(ctx context.Context, instance SunshineIn
 	}
 
 	stream.removeDuplicateIdentities(ctx, instance, nil)
+	stream.resetSunshinePrivacy(instance)
 
 	stream.mutex.Lock()
 	stream.instance = instance
@@ -827,7 +830,7 @@ func (stream *hostStream) HandleSessionReplaced(replacedSession session.Session,
 	tracker.transferSessionPairings(ctx, replacedSession, openedSession.ID)
 }
 
-// HandleSessionEnd 在会话结束后记录转发流量汇总并请求 Sunshine 关闭串流，连接码与固定密码建立的会话还取消该会话新增的配对，失败只记录日志。
+// HandleSessionEnd 在会话结束后记录转发流量汇总、关闭 Sunshine 的会话防窥开关并请求关闭串流，连接码与固定密码建立的会话还取消该会话新增的配对，失败只记录日志。
 // 同账号会话保留配对，连接码会话取消配对后必须重新经 RequestSession 校验并配对才能再次串流。
 func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 	stream.logForwardingTrafficSummary()
@@ -840,6 +843,7 @@ func (stream *hostStream) HandleSessionEnd(endedSession session.Session) {
 		return
 	}
 
+	stream.clearSessionPrivacy(client, endedSession)
 	stream.closeStreaming(client, endedSession)
 	stream.unpairSessionClient(client, endedSession)
 }

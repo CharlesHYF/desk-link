@@ -1,6 +1,6 @@
 // 设备信息提供者的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-12
 
 package hostinfo
 
@@ -143,6 +143,60 @@ func TestPersistentProviderKeepsOldValueWhenSaveFails(t *testing.T) {
 
 	require.Error(t, err)
 	assert.True(t, provider.IsRemoteControlAllowed())
+}
+
+func TestPrivacyModeIsOffByDefault(t *testing.T) {
+	assert.False(t, NewProvider("work-mac").IsPrivacyModeEnabled())
+
+	provider, err := NewPersistentProvider("work-mac", filepath.Join(t.TempDir(), SettingsFileName))
+	require.NoError(t, err)
+	assert.False(t, provider.IsPrivacyModeEnabled())
+}
+
+func TestPersistentProviderKeepsPrivacyModeAfterRestart(t *testing.T) {
+	settingsPath := filepath.Join(t.TempDir(), SettingsFileName)
+
+	first, err := NewPersistentProvider("work-mac", settingsPath)
+	require.NoError(t, err)
+	require.NoError(t, first.SetPrivacyModeEnabled(true))
+	require.NoError(t, first.SetRemoteControlAllowed(false))
+
+	second, err := NewPersistentProvider("work-mac", settingsPath)
+	require.NoError(t, err)
+	assert.True(t, second.IsPrivacyModeEnabled())
+	assert.False(t, second.IsRemoteControlAllowed())
+
+	require.NoError(t, second.SetPrivacyModeEnabled(false))
+
+	third, err := NewPersistentProvider("work-mac", settingsPath)
+	require.NoError(t, err)
+	assert.False(t, third.IsPrivacyModeEnabled())
+	assert.False(t, third.IsRemoteControlAllowed())
+}
+
+func TestPersistentProviderReadsOldSettingsFileWithPrivacyOff(t *testing.T) {
+	settingsPath := filepath.Join(t.TempDir(), SettingsFileName)
+	require.NoError(t, os.WriteFile(settingsPath, []byte(`{"is_remote_control_allowed":true}`), 0o600))
+
+	provider, err := NewPersistentProvider("work-mac", settingsPath)
+	require.NoError(t, err)
+
+	assert.True(t, provider.IsRemoteControlAllowed())
+	assert.False(t, provider.IsPrivacyModeEnabled())
+}
+
+func TestPersistentProviderKeepsOldPrivacyModeWhenSaveFails(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, []byte("x"), 0o600))
+
+	provider, err := NewPersistentProvider("work-mac", filepath.Join(t.TempDir(), SettingsFileName))
+	require.NoError(t, err)
+
+	provider.settingsPath = filepath.Join(blocker, SettingsFileName)
+	err = provider.SetPrivacyModeEnabled(true)
+
+	require.Error(t, err)
+	assert.False(t, provider.IsPrivacyModeEnabled())
 }
 
 // fakeDisplayLister 返回可替换的显示器列表并统计调用次数。

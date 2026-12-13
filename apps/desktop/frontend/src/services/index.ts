@@ -231,6 +231,10 @@ export const deskDataSource: DeskDataSource = {
 		await (await resolveDeskDataSource()).setRemoteControlAllowed(request);
 	},
 
+	async setPrivacyModeEnabled(isEnabled: boolean) {
+		await (await resolveDeskDataSource()).setPrivacyModeEnabled(isEnabled);
+	},
+
 	async endActiveSession() {
 		await (await resolveDeskDataSource()).endActiveSession();
 	},

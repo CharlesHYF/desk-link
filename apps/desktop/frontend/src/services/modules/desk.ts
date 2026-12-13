@@ -176,6 +176,10 @@ export const wailsDeskDataSource = {
 		await callService<void>("SetRemoteControlAllowed", request.isAllowed);
 	},
 
+	async setPrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+		await callService<void>("SetPrivacyModeEnabled", isEnabled);
+	},
+
 	async endActiveSession(): Promise<void> {
 		await callService<void>("EndActiveSession");
 	},

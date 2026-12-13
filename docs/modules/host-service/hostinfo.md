@@ -2,7 +2,7 @@
 > 模块职责：被控端 HostInfoService 的数据来源，缓存并推送本机显示器与 Sunshine 编码能力，维护当前串流显示器并执行会话内切换显示器
 > 负责人：Claude Sonnet 5.5
 > 所属应用：apps/host-service
-> 关联表：无，被控开关保存在数据目录的 JSON 文件
+> 关联表：无，被控开关与防窥设置保存在数据目录的 `remote-control.json`（防窥见 docs/modules/host-service/privacy-mode.md）
 > 关联服务：`remoteapi.HostInfoSource`、`remoteapi.SessionOperator`（接口见 docs/modules/proto/host-info.md 与 remote-api.md），显示器查询见 docs/modules/core/display.md，Sunshine 见 docs/modules/core/sunshine.md
 > 需求来源：docs/prd.md 3.6 能力上报与多显示器、3.15 GetHostInfo 与 WatchHostInfo
 
@@ -23,7 +23,7 @@
 
 ### 目录结构
 ```text
-apps/host-service/internal/hostinfo/provider.go    设备名、系统、被控开关、订阅通知与构造选项
+apps/host-service/internal/hostinfo/provider.go    设备名、系统、被控开关、防窥设置、订阅通知与构造选项
 apps/host-service/internal/hostinfo/displays.go    显示器轮询缓存、当前显示器计算、转换为接口结构
 apps/host-service/internal/hostinfo/console_displays*.go  Windows 服务在会话 0 时以控制台用户身份运行 list-displays 子命令查询显示器
 apps/host-service/internal/hostinfo/encoder.go     编码能力来源、降级结果与刷新

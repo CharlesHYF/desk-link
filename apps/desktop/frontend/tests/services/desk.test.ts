@@ -126,6 +126,13 @@ describe("Wails 数据源方法调用", () => {
 		},
 
 		{
+			method: "setPrivacyModeEnabled",
+			serviceMethod: "SetPrivacyModeEnabled",
+			args: [true],
+			call: (source) => source.setPrivacyModeEnabled(true),
+		},
+
+		{
 			method: "connectDevice",
 			serviceMethod: "ConnectDevice",
 			args: ["peer-1", "家里 NUC"],

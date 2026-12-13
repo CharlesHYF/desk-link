@@ -258,6 +258,8 @@ export interface LocalStatusRespVO {
 	isRemoteControlAllowed: boolean;
 	hasActiveSession: boolean;
 	activeClientName: string;
+	// isPrivacyModeEnabled 缺省时按关闭处理，旧版本机服务不返回该字段
+	isPrivacyModeEnabled?: boolean;
 }
 
 export interface PeerLinkRespVO {
@@ -426,6 +428,7 @@ export interface DeskDataSource {
 	openLoginPage(): Promise<void>;
 	logout(): Promise<void>;
 	setRemoteControlAllowed(request: SetRemoteControlReqVO): Promise<void>;
+	setPrivacyModeEnabled(isEnabled: boolean): Promise<void>;
 	connectDevice(request: ConnectDeviceReqVO): Promise<void>;
 	connectByDeviceCode(request: ConnectByDeviceCodeReqVO): Promise<void>;
 	cancelConnect(): Promise<void>;

@@ -99,6 +99,7 @@ type LocalStatusResponse struct {
 	IsRemoteControlAllowed bool     `json:"isRemoteControlAllowed"`
 	HasActiveSession       bool     `json:"hasActiveSession"`
 	ActiveClientName       string   `json:"activeClientName"`
+	IsPrivacyModeEnabled   bool     `json:"isPrivacyModeEnabled"`
 }
 
 // PeerLinkResponse 是一台对端的链路类型与最近延迟。
@@ -357,6 +358,7 @@ func buildLocalStatusResponse(message *desklinkv1.GetLocalStatusResponse, goos s
 		IsRemoteControlAllowed: message.GetIsRemoteControlAllowed(),
 		HasActiveSession:       message.GetHasActiveSession(),
 		ActiveClientName:       message.GetActiveClientName(),
+		IsPrivacyModeEnabled:   message.GetIsPrivacyModeEnabled(),
 	}
 }
 

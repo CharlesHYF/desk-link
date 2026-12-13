@@ -1099,8 +1099,10 @@ type GetLocalStatusResponse struct {
 	HasActiveSession       bool                   `protobuf:"varint,3,opt,name=has_active_session,json=hasActiveSession,proto3" json:"has_active_session,omitempty"`
 	// 当前会话的控制端名称，没有会话时为空
 	ActiveClientName string `protobuf:"bytes,4,opt,name=active_client_name,json=activeClientName,proto3" json:"active_client_name,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 被控时本机屏幕是否显示遮罩，默认关闭
+	IsPrivacyModeEnabled bool `protobuf:"varint,5,opt,name=is_privacy_mode_enabled,json=isPrivacyModeEnabled,proto3" json:"is_privacy_mode_enabled,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetLocalStatusResponse) Reset() {
@@ -1159,6 +1161,13 @@ func (x *GetLocalStatusResponse) GetActiveClientName() string {
 		return x.ActiveClientName
 	}
 	return ""
+}
+
+func (x *GetLocalStatusResponse) GetIsPrivacyModeEnabled() bool {
+	if x != nil {
+		return x.IsPrivacyModeEnabled
+	}
+	return false
 }
 
 type WatchNodeStateRequest struct {
@@ -1489,6 +1498,86 @@ func (*SetRemoteControlAllowedResponse) Descriptor() ([]byte, []int) {
 	return file_desklink_v1_local_proto_rawDescGZIP(), []int{17}
 }
 
+type SetPrivacyModeEnabledRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IsEnabled     bool                   `protobuf:"varint,1,opt,name=is_enabled,json=isEnabled,proto3" json:"is_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPrivacyModeEnabledRequest) Reset() {
+	*x = SetPrivacyModeEnabledRequest{}
+	mi := &file_desklink_v1_local_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPrivacyModeEnabledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPrivacyModeEnabledRequest) ProtoMessage() {}
+
+func (x *SetPrivacyModeEnabledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_local_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPrivacyModeEnabledRequest.ProtoReflect.Descriptor instead.
+func (*SetPrivacyModeEnabledRequest) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetPrivacyModeEnabledRequest) GetIsEnabled() bool {
+	if x != nil {
+		return x.IsEnabled
+	}
+	return false
+}
+
+type SetPrivacyModeEnabledResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPrivacyModeEnabledResponse) Reset() {
+	*x = SetPrivacyModeEnabledResponse{}
+	mi := &file_desklink_v1_local_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPrivacyModeEnabledResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPrivacyModeEnabledResponse) ProtoMessage() {}
+
+func (x *SetPrivacyModeEnabledResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_desklink_v1_local_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPrivacyModeEnabledResponse.ProtoReflect.Descriptor instead.
+func (*SetPrivacyModeEnabledResponse) Descriptor() ([]byte, []int) {
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{19}
+}
+
 type EndActiveSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1497,7 +1586,7 @@ type EndActiveSessionRequest struct {
 
 func (x *EndActiveSessionRequest) Reset() {
 	*x = EndActiveSessionRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[18]
+	mi := &file_desklink_v1_local_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1598,7 @@ func (x *EndActiveSessionRequest) String() string {
 func (*EndActiveSessionRequest) ProtoMessage() {}
 
 func (x *EndActiveSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[18]
+	mi := &file_desklink_v1_local_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1611,7 @@ func (x *EndActiveSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndActiveSessionRequest.ProtoReflect.Descriptor instead.
 func (*EndActiveSessionRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{18}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{20}
 }
 
 type EndActiveSessionResponse struct {
@@ -1533,7 +1622,7 @@ type EndActiveSessionResponse struct {
 
 func (x *EndActiveSessionResponse) Reset() {
 	*x = EndActiveSessionResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[19]
+	mi := &file_desklink_v1_local_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1545,7 +1634,7 @@ func (x *EndActiveSessionResponse) String() string {
 func (*EndActiveSessionResponse) ProtoMessage() {}
 
 func (x *EndActiveSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[19]
+	mi := &file_desklink_v1_local_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1558,7 +1647,7 @@ func (x *EndActiveSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndActiveSessionResponse.ProtoReflect.Descriptor instead.
 func (*EndActiveSessionResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{19}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{21}
 }
 
 type ListPeerLinksRequest struct {
@@ -1569,7 +1658,7 @@ type ListPeerLinksRequest struct {
 
 func (x *ListPeerLinksRequest) Reset() {
 	*x = ListPeerLinksRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[20]
+	mi := &file_desklink_v1_local_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1581,7 +1670,7 @@ func (x *ListPeerLinksRequest) String() string {
 func (*ListPeerLinksRequest) ProtoMessage() {}
 
 func (x *ListPeerLinksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[20]
+	mi := &file_desklink_v1_local_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1594,7 +1683,7 @@ func (x *ListPeerLinksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPeerLinksRequest.ProtoReflect.Descriptor instead.
 func (*ListPeerLinksRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{20}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{22}
 }
 
 type ListPeerLinksResponse struct {
@@ -1606,7 +1695,7 @@ type ListPeerLinksResponse struct {
 
 func (x *ListPeerLinksResponse) Reset() {
 	*x = ListPeerLinksResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[21]
+	mi := &file_desklink_v1_local_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1618,7 +1707,7 @@ func (x *ListPeerLinksResponse) String() string {
 func (*ListPeerLinksResponse) ProtoMessage() {}
 
 func (x *ListPeerLinksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[21]
+	mi := &file_desklink_v1_local_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1631,7 +1720,7 @@ func (x *ListPeerLinksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPeerLinksResponse.ProtoReflect.Descriptor instead.
 func (*ListPeerLinksResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{21}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListPeerLinksResponse) GetPeerLinks() []*PeerLink {
@@ -1657,7 +1746,7 @@ type PeerLink struct {
 
 func (x *PeerLink) Reset() {
 	*x = PeerLink{}
-	mi := &file_desklink_v1_local_proto_msgTypes[22]
+	mi := &file_desklink_v1_local_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1669,7 +1758,7 @@ func (x *PeerLink) String() string {
 func (*PeerLink) ProtoMessage() {}
 
 func (x *PeerLink) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[22]
+	mi := &file_desklink_v1_local_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +1771,7 @@ func (x *PeerLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerLink.ProtoReflect.Descriptor instead.
 func (*PeerLink) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{22}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PeerLink) GetName() string {
@@ -1735,7 +1824,7 @@ type GetConnectCodeInfoRequest struct {
 
 func (x *GetConnectCodeInfoRequest) Reset() {
 	*x = GetConnectCodeInfoRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[23]
+	mi := &file_desklink_v1_local_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1836,7 @@ func (x *GetConnectCodeInfoRequest) String() string {
 func (*GetConnectCodeInfoRequest) ProtoMessage() {}
 
 func (x *GetConnectCodeInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[23]
+	mi := &file_desklink_v1_local_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1849,7 @@ func (x *GetConnectCodeInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectCodeInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectCodeInfoRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{23}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{25}
 }
 
 type GetConnectCodeInfoResponse struct {
@@ -1787,7 +1876,7 @@ type GetConnectCodeInfoResponse struct {
 
 func (x *GetConnectCodeInfoResponse) Reset() {
 	*x = GetConnectCodeInfoResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[24]
+	mi := &file_desklink_v1_local_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +1888,7 @@ func (x *GetConnectCodeInfoResponse) String() string {
 func (*GetConnectCodeInfoResponse) ProtoMessage() {}
 
 func (x *GetConnectCodeInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[24]
+	mi := &file_desklink_v1_local_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +1901,7 @@ func (x *GetConnectCodeInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectCodeInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetConnectCodeInfoResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{24}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetConnectCodeInfoResponse) GetTemporaryCode() string {
@@ -1886,7 +1975,7 @@ type RefreshConnectCodeRequest struct {
 
 func (x *RefreshConnectCodeRequest) Reset() {
 	*x = RefreshConnectCodeRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[25]
+	mi := &file_desklink_v1_local_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1898,7 +1987,7 @@ func (x *RefreshConnectCodeRequest) String() string {
 func (*RefreshConnectCodeRequest) ProtoMessage() {}
 
 func (x *RefreshConnectCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[25]
+	mi := &file_desklink_v1_local_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1911,7 +2000,7 @@ func (x *RefreshConnectCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshConnectCodeRequest.ProtoReflect.Descriptor instead.
 func (*RefreshConnectCodeRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{25}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{27}
 }
 
 type RefreshConnectCodeResponse struct {
@@ -1923,7 +2012,7 @@ type RefreshConnectCodeResponse struct {
 
 func (x *RefreshConnectCodeResponse) Reset() {
 	*x = RefreshConnectCodeResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[26]
+	mi := &file_desklink_v1_local_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1935,7 +2024,7 @@ func (x *RefreshConnectCodeResponse) String() string {
 func (*RefreshConnectCodeResponse) ProtoMessage() {}
 
 func (x *RefreshConnectCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[26]
+	mi := &file_desklink_v1_local_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1948,7 +2037,7 @@ func (x *RefreshConnectCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshConnectCodeResponse.ProtoReflect.Descriptor instead.
 func (*RefreshConnectCodeResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{26}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RefreshConnectCodeResponse) GetTemporaryCode() string {
@@ -1967,7 +2056,7 @@ type SetFixedPasswordRequest struct {
 
 func (x *SetFixedPasswordRequest) Reset() {
 	*x = SetFixedPasswordRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[27]
+	mi := &file_desklink_v1_local_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1979,7 +2068,7 @@ func (x *SetFixedPasswordRequest) String() string {
 func (*SetFixedPasswordRequest) ProtoMessage() {}
 
 func (x *SetFixedPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[27]
+	mi := &file_desklink_v1_local_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1992,7 +2081,7 @@ func (x *SetFixedPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFixedPasswordRequest.ProtoReflect.Descriptor instead.
 func (*SetFixedPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{27}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetFixedPasswordRequest) GetPassword() string {
@@ -2010,7 +2099,7 @@ type SetFixedPasswordResponse struct {
 
 func (x *SetFixedPasswordResponse) Reset() {
 	*x = SetFixedPasswordResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[28]
+	mi := &file_desklink_v1_local_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2022,7 +2111,7 @@ func (x *SetFixedPasswordResponse) String() string {
 func (*SetFixedPasswordResponse) ProtoMessage() {}
 
 func (x *SetFixedPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[28]
+	mi := &file_desklink_v1_local_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2035,7 +2124,7 @@ func (x *SetFixedPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFixedPasswordResponse.ProtoReflect.Descriptor instead.
 func (*SetFixedPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{28}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{30}
 }
 
 type ClearFixedPasswordRequest struct {
@@ -2046,7 +2135,7 @@ type ClearFixedPasswordRequest struct {
 
 func (x *ClearFixedPasswordRequest) Reset() {
 	*x = ClearFixedPasswordRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[29]
+	mi := &file_desklink_v1_local_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2058,7 +2147,7 @@ func (x *ClearFixedPasswordRequest) String() string {
 func (*ClearFixedPasswordRequest) ProtoMessage() {}
 
 func (x *ClearFixedPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[29]
+	mi := &file_desklink_v1_local_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2071,7 +2160,7 @@ func (x *ClearFixedPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearFixedPasswordRequest.ProtoReflect.Descriptor instead.
 func (*ClearFixedPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{29}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{31}
 }
 
 type ClearFixedPasswordResponse struct {
@@ -2082,7 +2171,7 @@ type ClearFixedPasswordResponse struct {
 
 func (x *ClearFixedPasswordResponse) Reset() {
 	*x = ClearFixedPasswordResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[30]
+	mi := &file_desklink_v1_local_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2094,7 +2183,7 @@ func (x *ClearFixedPasswordResponse) String() string {
 func (*ClearFixedPasswordResponse) ProtoMessage() {}
 
 func (x *ClearFixedPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[30]
+	mi := &file_desklink_v1_local_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2107,7 +2196,7 @@ func (x *ClearFixedPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearFixedPasswordResponse.ProtoReflect.Descriptor instead.
 func (*ClearFixedPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{30}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{32}
 }
 
 type SetVerificationModeRequest struct {
@@ -2119,7 +2208,7 @@ type SetVerificationModeRequest struct {
 
 func (x *SetVerificationModeRequest) Reset() {
 	*x = SetVerificationModeRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[31]
+	mi := &file_desklink_v1_local_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2131,7 +2220,7 @@ func (x *SetVerificationModeRequest) String() string {
 func (*SetVerificationModeRequest) ProtoMessage() {}
 
 func (x *SetVerificationModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[31]
+	mi := &file_desklink_v1_local_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2144,7 +2233,7 @@ func (x *SetVerificationModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVerificationModeRequest.ProtoReflect.Descriptor instead.
 func (*SetVerificationModeRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{31}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetVerificationModeRequest) GetMode() VerificationMode {
@@ -2162,7 +2251,7 @@ type SetVerificationModeResponse struct {
 
 func (x *SetVerificationModeResponse) Reset() {
 	*x = SetVerificationModeResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[32]
+	mi := &file_desklink_v1_local_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2174,7 +2263,7 @@ func (x *SetVerificationModeResponse) String() string {
 func (*SetVerificationModeResponse) ProtoMessage() {}
 
 func (x *SetVerificationModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[32]
+	mi := &file_desklink_v1_local_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2187,7 +2276,7 @@ func (x *SetVerificationModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVerificationModeResponse.ProtoReflect.Descriptor instead.
 func (*SetVerificationModeResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{32}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{34}
 }
 
 type SetConnectConfirmRequiredRequest struct {
@@ -2199,7 +2288,7 @@ type SetConnectConfirmRequiredRequest struct {
 
 func (x *SetConnectConfirmRequiredRequest) Reset() {
 	*x = SetConnectConfirmRequiredRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[33]
+	mi := &file_desklink_v1_local_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2211,7 +2300,7 @@ func (x *SetConnectConfirmRequiredRequest) String() string {
 func (*SetConnectConfirmRequiredRequest) ProtoMessage() {}
 
 func (x *SetConnectConfirmRequiredRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[33]
+	mi := &file_desklink_v1_local_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2224,7 +2313,7 @@ func (x *SetConnectConfirmRequiredRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetConnectConfirmRequiredRequest.ProtoReflect.Descriptor instead.
 func (*SetConnectConfirmRequiredRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{33}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetConnectConfirmRequiredRequest) GetIsRequired() bool {
@@ -2242,7 +2331,7 @@ type SetConnectConfirmRequiredResponse struct {
 
 func (x *SetConnectConfirmRequiredResponse) Reset() {
 	*x = SetConnectConfirmRequiredResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[34]
+	mi := &file_desklink_v1_local_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2254,7 +2343,7 @@ func (x *SetConnectConfirmRequiredResponse) String() string {
 func (*SetConnectConfirmRequiredResponse) ProtoMessage() {}
 
 func (x *SetConnectConfirmRequiredResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[34]
+	mi := &file_desklink_v1_local_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2267,7 +2356,7 @@ func (x *SetConnectConfirmRequiredResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetConnectConfirmRequiredResponse.ProtoReflect.Descriptor instead.
 func (*SetConnectConfirmRequiredResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{34}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{36}
 }
 
 type ResumeConnectCodeRequest struct {
@@ -2278,7 +2367,7 @@ type ResumeConnectCodeRequest struct {
 
 func (x *ResumeConnectCodeRequest) Reset() {
 	*x = ResumeConnectCodeRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[35]
+	mi := &file_desklink_v1_local_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2290,7 +2379,7 @@ func (x *ResumeConnectCodeRequest) String() string {
 func (*ResumeConnectCodeRequest) ProtoMessage() {}
 
 func (x *ResumeConnectCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[35]
+	mi := &file_desklink_v1_local_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2303,7 +2392,7 @@ func (x *ResumeConnectCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeConnectCodeRequest.ProtoReflect.Descriptor instead.
 func (*ResumeConnectCodeRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{35}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{37}
 }
 
 type ResumeConnectCodeResponse struct {
@@ -2314,7 +2403,7 @@ type ResumeConnectCodeResponse struct {
 
 func (x *ResumeConnectCodeResponse) Reset() {
 	*x = ResumeConnectCodeResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[36]
+	mi := &file_desklink_v1_local_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2326,7 +2415,7 @@ func (x *ResumeConnectCodeResponse) String() string {
 func (*ResumeConnectCodeResponse) ProtoMessage() {}
 
 func (x *ResumeConnectCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[36]
+	mi := &file_desklink_v1_local_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2339,7 +2428,7 @@ func (x *ResumeConnectCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeConnectCodeResponse.ProtoReflect.Descriptor instead.
 func (*ResumeConnectCodeResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{36}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{38}
 }
 
 type WatchConnectRequestsRequest struct {
@@ -2350,7 +2439,7 @@ type WatchConnectRequestsRequest struct {
 
 func (x *WatchConnectRequestsRequest) Reset() {
 	*x = WatchConnectRequestsRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[37]
+	mi := &file_desklink_v1_local_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2362,7 +2451,7 @@ func (x *WatchConnectRequestsRequest) String() string {
 func (*WatchConnectRequestsRequest) ProtoMessage() {}
 
 func (x *WatchConnectRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[37]
+	mi := &file_desklink_v1_local_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2375,7 +2464,7 @@ func (x *WatchConnectRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchConnectRequestsRequest.ProtoReflect.Descriptor instead.
 func (*WatchConnectRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{37}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{39}
 }
 
 type WatchConnectRequestsResponse struct {
@@ -2395,7 +2484,7 @@ type WatchConnectRequestsResponse struct {
 
 func (x *WatchConnectRequestsResponse) Reset() {
 	*x = WatchConnectRequestsResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[38]
+	mi := &file_desklink_v1_local_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2407,7 +2496,7 @@ func (x *WatchConnectRequestsResponse) String() string {
 func (*WatchConnectRequestsResponse) ProtoMessage() {}
 
 func (x *WatchConnectRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[38]
+	mi := &file_desklink_v1_local_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2420,7 +2509,7 @@ func (x *WatchConnectRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchConnectRequestsResponse.ProtoReflect.Descriptor instead.
 func (*WatchConnectRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{38}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *WatchConnectRequestsResponse) GetRequestId() string {
@@ -2467,7 +2556,7 @@ type VerifyConnectRequestRequest struct {
 
 func (x *VerifyConnectRequestRequest) Reset() {
 	*x = VerifyConnectRequestRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[39]
+	mi := &file_desklink_v1_local_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2479,7 +2568,7 @@ func (x *VerifyConnectRequestRequest) String() string {
 func (*VerifyConnectRequestRequest) ProtoMessage() {}
 
 func (x *VerifyConnectRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[39]
+	mi := &file_desklink_v1_local_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2492,7 +2581,7 @@ func (x *VerifyConnectRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyConnectRequestRequest.ProtoReflect.Descriptor instead.
 func (*VerifyConnectRequestRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{39}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *VerifyConnectRequestRequest) GetRequestId() string {
@@ -2511,7 +2600,7 @@ type VerifyConnectRequestResponse struct {
 
 func (x *VerifyConnectRequestResponse) Reset() {
 	*x = VerifyConnectRequestResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[40]
+	mi := &file_desklink_v1_local_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2523,7 +2612,7 @@ func (x *VerifyConnectRequestResponse) String() string {
 func (*VerifyConnectRequestResponse) ProtoMessage() {}
 
 func (x *VerifyConnectRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[40]
+	mi := &file_desklink_v1_local_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2536,7 +2625,7 @@ func (x *VerifyConnectRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyConnectRequestResponse.ProtoReflect.Descriptor instead.
 func (*VerifyConnectRequestResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{40}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *VerifyConnectRequestResponse) GetIsPending() bool {
@@ -2556,7 +2645,7 @@ type RespondConnectRequestRequest struct {
 
 func (x *RespondConnectRequestRequest) Reset() {
 	*x = RespondConnectRequestRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[41]
+	mi := &file_desklink_v1_local_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2568,7 +2657,7 @@ func (x *RespondConnectRequestRequest) String() string {
 func (*RespondConnectRequestRequest) ProtoMessage() {}
 
 func (x *RespondConnectRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[41]
+	mi := &file_desklink_v1_local_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2581,7 +2670,7 @@ func (x *RespondConnectRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondConnectRequestRequest.ProtoReflect.Descriptor instead.
 func (*RespondConnectRequestRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{41}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RespondConnectRequestRequest) GetRequestId() string {
@@ -2606,7 +2695,7 @@ type RespondConnectRequestResponse struct {
 
 func (x *RespondConnectRequestResponse) Reset() {
 	*x = RespondConnectRequestResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[42]
+	mi := &file_desklink_v1_local_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2618,7 +2707,7 @@ func (x *RespondConnectRequestResponse) String() string {
 func (*RespondConnectRequestResponse) ProtoMessage() {}
 
 func (x *RespondConnectRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[42]
+	mi := &file_desklink_v1_local_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2631,7 +2720,7 @@ func (x *RespondConnectRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondConnectRequestResponse.ProtoReflect.Descriptor instead.
 func (*RespondConnectRequestResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{42}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{44}
 }
 
 // ConnectionRecord 是一次连接申请的记录，不含连接码、密码、令牌与密钥。
@@ -2658,7 +2747,7 @@ type ConnectionRecord struct {
 
 func (x *ConnectionRecord) Reset() {
 	*x = ConnectionRecord{}
-	mi := &file_desklink_v1_local_proto_msgTypes[43]
+	mi := &file_desklink_v1_local_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2670,7 +2759,7 @@ func (x *ConnectionRecord) String() string {
 func (*ConnectionRecord) ProtoMessage() {}
 
 func (x *ConnectionRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[43]
+	mi := &file_desklink_v1_local_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2683,7 +2772,7 @@ func (x *ConnectionRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionRecord.ProtoReflect.Descriptor instead.
 func (*ConnectionRecord) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{43}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ConnectionRecord) GetRecordId() string {
@@ -2775,7 +2864,7 @@ type ListConnectionRecordsRequest struct {
 
 func (x *ListConnectionRecordsRequest) Reset() {
 	*x = ListConnectionRecordsRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[44]
+	mi := &file_desklink_v1_local_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2787,7 +2876,7 @@ func (x *ListConnectionRecordsRequest) String() string {
 func (*ListConnectionRecordsRequest) ProtoMessage() {}
 
 func (x *ListConnectionRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[44]
+	mi := &file_desklink_v1_local_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2800,7 +2889,7 @@ func (x *ListConnectionRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionRecordsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectionRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{44}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListConnectionRecordsRequest) GetDirection() ConnectionDirection {
@@ -2833,7 +2922,7 @@ type ListConnectionRecordsResponse struct {
 
 func (x *ListConnectionRecordsResponse) Reset() {
 	*x = ListConnectionRecordsResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[45]
+	mi := &file_desklink_v1_local_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2845,7 +2934,7 @@ func (x *ListConnectionRecordsResponse) String() string {
 func (*ListConnectionRecordsResponse) ProtoMessage() {}
 
 func (x *ListConnectionRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[45]
+	mi := &file_desklink_v1_local_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2858,7 +2947,7 @@ func (x *ListConnectionRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionRecordsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectionRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{45}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListConnectionRecordsResponse) GetRecords() []*ConnectionRecord {
@@ -2876,7 +2965,7 @@ type ClearConnectionRecordsRequest struct {
 
 func (x *ClearConnectionRecordsRequest) Reset() {
 	*x = ClearConnectionRecordsRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[46]
+	mi := &file_desklink_v1_local_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2888,7 +2977,7 @@ func (x *ClearConnectionRecordsRequest) String() string {
 func (*ClearConnectionRecordsRequest) ProtoMessage() {}
 
 func (x *ClearConnectionRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[46]
+	mi := &file_desklink_v1_local_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2901,7 +2990,7 @@ func (x *ClearConnectionRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearConnectionRecordsRequest.ProtoReflect.Descriptor instead.
 func (*ClearConnectionRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{46}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{48}
 }
 
 type ClearConnectionRecordsResponse struct {
@@ -2912,7 +3001,7 @@ type ClearConnectionRecordsResponse struct {
 
 func (x *ClearConnectionRecordsResponse) Reset() {
 	*x = ClearConnectionRecordsResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[47]
+	mi := &file_desklink_v1_local_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2924,7 +3013,7 @@ func (x *ClearConnectionRecordsResponse) String() string {
 func (*ClearConnectionRecordsResponse) ProtoMessage() {}
 
 func (x *ClearConnectionRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[47]
+	mi := &file_desklink_v1_local_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2937,7 +3026,7 @@ func (x *ClearConnectionRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearConnectionRecordsResponse.ProtoReflect.Descriptor instead.
 func (*ClearConnectionRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{47}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{49}
 }
 
 type SetLANConnectAllowedRequest struct {
@@ -2949,7 +3038,7 @@ type SetLANConnectAllowedRequest struct {
 
 func (x *SetLANConnectAllowedRequest) Reset() {
 	*x = SetLANConnectAllowedRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[48]
+	mi := &file_desklink_v1_local_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2961,7 +3050,7 @@ func (x *SetLANConnectAllowedRequest) String() string {
 func (*SetLANConnectAllowedRequest) ProtoMessage() {}
 
 func (x *SetLANConnectAllowedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[48]
+	mi := &file_desklink_v1_local_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2974,7 +3063,7 @@ func (x *SetLANConnectAllowedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLANConnectAllowedRequest.ProtoReflect.Descriptor instead.
 func (*SetLANConnectAllowedRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{48}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SetLANConnectAllowedRequest) GetIsAllowed() bool {
@@ -2992,7 +3081,7 @@ type SetLANConnectAllowedResponse struct {
 
 func (x *SetLANConnectAllowedResponse) Reset() {
 	*x = SetLANConnectAllowedResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[49]
+	mi := &file_desklink_v1_local_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +3093,7 @@ func (x *SetLANConnectAllowedResponse) String() string {
 func (*SetLANConnectAllowedResponse) ProtoMessage() {}
 
 func (x *SetLANConnectAllowedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[49]
+	mi := &file_desklink_v1_local_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +3106,7 @@ func (x *SetLANConnectAllowedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLANConnectAllowedResponse.ProtoReflect.Descriptor instead.
 func (*SetLANConnectAllowedResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{49}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{51}
 }
 
 type WatchActiveSessionRequest struct {
@@ -3028,7 +3117,7 @@ type WatchActiveSessionRequest struct {
 
 func (x *WatchActiveSessionRequest) Reset() {
 	*x = WatchActiveSessionRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[50]
+	mi := &file_desklink_v1_local_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3040,7 +3129,7 @@ func (x *WatchActiveSessionRequest) String() string {
 func (*WatchActiveSessionRequest) ProtoMessage() {}
 
 func (x *WatchActiveSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[50]
+	mi := &file_desklink_v1_local_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3053,7 +3142,7 @@ func (x *WatchActiveSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchActiveSessionRequest.ProtoReflect.Descriptor instead.
 func (*WatchActiveSessionRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{50}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{52}
 }
 
 type WatchActiveSessionResponse struct {
@@ -3068,7 +3157,7 @@ type WatchActiveSessionResponse struct {
 
 func (x *WatchActiveSessionResponse) Reset() {
 	*x = WatchActiveSessionResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[51]
+	mi := &file_desklink_v1_local_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3080,7 +3169,7 @@ func (x *WatchActiveSessionResponse) String() string {
 func (*WatchActiveSessionResponse) ProtoMessage() {}
 
 func (x *WatchActiveSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[51]
+	mi := &file_desklink_v1_local_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3093,7 +3182,7 @@ func (x *WatchActiveSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchActiveSessionResponse.ProtoReflect.Descriptor instead.
 func (*WatchActiveSessionResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{51}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *WatchActiveSessionResponse) GetHasActiveSession() bool {
@@ -3125,7 +3214,7 @@ type ExportDiagnosticsRequest struct {
 
 func (x *ExportDiagnosticsRequest) Reset() {
 	*x = ExportDiagnosticsRequest{}
-	mi := &file_desklink_v1_local_proto_msgTypes[52]
+	mi := &file_desklink_v1_local_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3137,7 +3226,7 @@ func (x *ExportDiagnosticsRequest) String() string {
 func (*ExportDiagnosticsRequest) ProtoMessage() {}
 
 func (x *ExportDiagnosticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[52]
+	mi := &file_desklink_v1_local_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3150,7 +3239,7 @@ func (x *ExportDiagnosticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportDiagnosticsRequest.ProtoReflect.Descriptor instead.
 func (*ExportDiagnosticsRequest) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{52}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{54}
 }
 
 type ExportDiagnosticsResponse struct {
@@ -3164,7 +3253,7 @@ type ExportDiagnosticsResponse struct {
 
 func (x *ExportDiagnosticsResponse) Reset() {
 	*x = ExportDiagnosticsResponse{}
-	mi := &file_desklink_v1_local_proto_msgTypes[53]
+	mi := &file_desklink_v1_local_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3176,7 +3265,7 @@ func (x *ExportDiagnosticsResponse) String() string {
 func (*ExportDiagnosticsResponse) ProtoMessage() {}
 
 func (x *ExportDiagnosticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_desklink_v1_local_proto_msgTypes[53]
+	mi := &file_desklink_v1_local_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3189,7 +3278,7 @@ func (x *ExportDiagnosticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportDiagnosticsResponse.ProtoReflect.Descriptor instead.
 func (*ExportDiagnosticsResponse) Descriptor() ([]byte, []int) {
-	return file_desklink_v1_local_proto_rawDescGZIP(), []int{53}
+	return file_desklink_v1_local_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ExportDiagnosticsResponse) GetArchive() []byte {
@@ -3244,12 +3333,13 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2#.desklink.v1.SunshinePermissionKindR\x04kind\"F\n" +
 	"!RequestSunshinePermissionResponse\x12!\n" +
 	"\fis_requested\x18\x01 \x01(\bR\visRequested\"\x17\n" +
-	"\x15GetLocalStatusRequest\"\xdc\x01\n" +
+	"\x15GetLocalStatusRequest\"\x93\x02\n" +
 	"\x16GetLocalStatusResponse\x12+\n" +
 	"\x04node\x18\x01 \x01(\v2\x17.desklink.v1.NodeStatusR\x04node\x129\n" +
 	"\x19is_remote_control_allowed\x18\x02 \x01(\bR\x16isRemoteControlAllowed\x12,\n" +
 	"\x12has_active_session\x18\x03 \x01(\bR\x10hasActiveSession\x12,\n" +
-	"\x12active_client_name\x18\x04 \x01(\tR\x10activeClientName\"\x17\n" +
+	"\x12active_client_name\x18\x04 \x01(\tR\x10activeClientName\x125\n" +
+	"\x17is_privacy_mode_enabled\x18\x05 \x01(\bR\x14isPrivacyModeEnabled\"\x17\n" +
 	"\x15WatchNodeStateRequest\"\xb2\x01\n" +
 	"\x16WatchNodeStateResponse\x12,\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x16.desklink.v1.NodeStateR\x05state\x12\x19\n" +
@@ -3263,7 +3353,11 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\x1eSetRemoteControlAllowedRequest\x12\x1d\n" +
 	"\n" +
 	"is_allowed\x18\x01 \x01(\bR\tisAllowed\"!\n" +
-	"\x1fSetRemoteControlAllowedResponse\"\x19\n" +
+	"\x1fSetRemoteControlAllowedResponse\"=\n" +
+	"\x1cSetPrivacyModeEnabledRequest\x12\x1d\n" +
+	"\n" +
+	"is_enabled\x18\x01 \x01(\bR\tisEnabled\"\x1f\n" +
+	"\x1dSetPrivacyModeEnabledResponse\"\x19\n" +
 	"\x17EndActiveSessionRequest\"\x1a\n" +
 	"\x18EndActiveSessionResponse\"\x16\n" +
 	"\x14ListPeerLinksRequest\"M\n" +
@@ -3428,7 +3522,7 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"&CONNECTION_END_REASON_CONTROLLER_ENDED\x10\x01\x12*\n" +
 	"&CONNECTION_END_REASON_HOST_LOCAL_ENDED\x10\x02\x12&\n" +
 	"\"CONNECTION_END_REASON_NETWORK_LOST\x10\x03\x121\n" +
-	"-CONNECTION_END_REASON_REMOTE_CONTROL_DISABLED\x10\x042\xc9\x14\n" +
+	"-CONNECTION_END_REASON_REMOTE_CONTROL_DISABLED\x10\x042\xb9\x15\n" +
 	"\fLocalService\x12Y\n" +
 	"\x0eGetLocalStatus\x12\".desklink.v1.GetLocalStatusRequest\x1a#.desklink.v1.GetLocalStatusResponse\x12\x80\x01\n" +
 	"\x1bGetSunshinePermissionStatus\x12/.desklink.v1.GetSunshinePermissionStatusRequest\x1a0.desklink.v1.GetSunshinePermissionStatusResponse\x12\x86\x01\n" +
@@ -3437,7 +3531,8 @@ const file_desklink_v1_local_proto_rawDesc = "" +
 	"\x0eWatchNodeState\x12\".desklink.v1.WatchNodeStateRequest\x1a#.desklink.v1.WatchNodeStateResponse0\x01\x12>\n" +
 	"\x05Login\x12\x19.desklink.v1.LoginRequest\x1a\x1a.desklink.v1.LoginResponse\x12A\n" +
 	"\x06Logout\x12\x1a.desklink.v1.LogoutRequest\x1a\x1b.desklink.v1.LogoutResponse\x12t\n" +
-	"\x17SetRemoteControlAllowed\x12+.desklink.v1.SetRemoteControlAllowedRequest\x1a,.desklink.v1.SetRemoteControlAllowedResponse\x12_\n" +
+	"\x17SetRemoteControlAllowed\x12+.desklink.v1.SetRemoteControlAllowedRequest\x1a,.desklink.v1.SetRemoteControlAllowedResponse\x12n\n" +
+	"\x15SetPrivacyModeEnabled\x12).desklink.v1.SetPrivacyModeEnabledRequest\x1a*.desklink.v1.SetPrivacyModeEnabledResponse\x12_\n" +
 	"\x10EndActiveSession\x12$.desklink.v1.EndActiveSessionRequest\x1a%.desklink.v1.EndActiveSessionResponse\x12V\n" +
 	"\rListPeerLinks\x12!.desklink.v1.ListPeerLinksRequest\x1a\".desklink.v1.ListPeerLinksResponse\x12e\n" +
 	"\x12GetConnectCodeInfo\x12&.desklink.v1.GetConnectCodeInfoRequest\x1a'.desklink.v1.GetConnectCodeInfoResponse\x12e\n" +
@@ -3469,7 +3564,7 @@ func file_desklink_v1_local_proto_rawDescGZIP() []byte {
 }
 
 var file_desklink_v1_local_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_desklink_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_desklink_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_desklink_v1_local_proto_goTypes = []any{
 	(NodeState)(0),                                // 0: desklink.v1.NodeState
 	(LinkKind)(0),                                 // 1: desklink.v1.LinkKind
@@ -3499,43 +3594,45 @@ var file_desklink_v1_local_proto_goTypes = []any{
 	(*LogoutResponse)(nil),                        // 25: desklink.v1.LogoutResponse
 	(*SetRemoteControlAllowedRequest)(nil),        // 26: desklink.v1.SetRemoteControlAllowedRequest
 	(*SetRemoteControlAllowedResponse)(nil),       // 27: desklink.v1.SetRemoteControlAllowedResponse
-	(*EndActiveSessionRequest)(nil),               // 28: desklink.v1.EndActiveSessionRequest
-	(*EndActiveSessionResponse)(nil),              // 29: desklink.v1.EndActiveSessionResponse
-	(*ListPeerLinksRequest)(nil),                  // 30: desklink.v1.ListPeerLinksRequest
-	(*ListPeerLinksResponse)(nil),                 // 31: desklink.v1.ListPeerLinksResponse
-	(*PeerLink)(nil),                              // 32: desklink.v1.PeerLink
-	(*GetConnectCodeInfoRequest)(nil),             // 33: desklink.v1.GetConnectCodeInfoRequest
-	(*GetConnectCodeInfoResponse)(nil),            // 34: desklink.v1.GetConnectCodeInfoResponse
-	(*RefreshConnectCodeRequest)(nil),             // 35: desklink.v1.RefreshConnectCodeRequest
-	(*RefreshConnectCodeResponse)(nil),            // 36: desklink.v1.RefreshConnectCodeResponse
-	(*SetFixedPasswordRequest)(nil),               // 37: desklink.v1.SetFixedPasswordRequest
-	(*SetFixedPasswordResponse)(nil),              // 38: desklink.v1.SetFixedPasswordResponse
-	(*ClearFixedPasswordRequest)(nil),             // 39: desklink.v1.ClearFixedPasswordRequest
-	(*ClearFixedPasswordResponse)(nil),            // 40: desklink.v1.ClearFixedPasswordResponse
-	(*SetVerificationModeRequest)(nil),            // 41: desklink.v1.SetVerificationModeRequest
-	(*SetVerificationModeResponse)(nil),           // 42: desklink.v1.SetVerificationModeResponse
-	(*SetConnectConfirmRequiredRequest)(nil),      // 43: desklink.v1.SetConnectConfirmRequiredRequest
-	(*SetConnectConfirmRequiredResponse)(nil),     // 44: desklink.v1.SetConnectConfirmRequiredResponse
-	(*ResumeConnectCodeRequest)(nil),              // 45: desklink.v1.ResumeConnectCodeRequest
-	(*ResumeConnectCodeResponse)(nil),             // 46: desklink.v1.ResumeConnectCodeResponse
-	(*WatchConnectRequestsRequest)(nil),           // 47: desklink.v1.WatchConnectRequestsRequest
-	(*WatchConnectRequestsResponse)(nil),          // 48: desklink.v1.WatchConnectRequestsResponse
-	(*VerifyConnectRequestRequest)(nil),           // 49: desklink.v1.VerifyConnectRequestRequest
-	(*VerifyConnectRequestResponse)(nil),          // 50: desklink.v1.VerifyConnectRequestResponse
-	(*RespondConnectRequestRequest)(nil),          // 51: desklink.v1.RespondConnectRequestRequest
-	(*RespondConnectRequestResponse)(nil),         // 52: desklink.v1.RespondConnectRequestResponse
-	(*ConnectionRecord)(nil),                      // 53: desklink.v1.ConnectionRecord
-	(*ListConnectionRecordsRequest)(nil),          // 54: desklink.v1.ListConnectionRecordsRequest
-	(*ListConnectionRecordsResponse)(nil),         // 55: desklink.v1.ListConnectionRecordsResponse
-	(*ClearConnectionRecordsRequest)(nil),         // 56: desklink.v1.ClearConnectionRecordsRequest
-	(*ClearConnectionRecordsResponse)(nil),        // 57: desklink.v1.ClearConnectionRecordsResponse
-	(*SetLANConnectAllowedRequest)(nil),           // 58: desklink.v1.SetLANConnectAllowedRequest
-	(*SetLANConnectAllowedResponse)(nil),          // 59: desklink.v1.SetLANConnectAllowedResponse
-	(*WatchActiveSessionRequest)(nil),             // 60: desklink.v1.WatchActiveSessionRequest
-	(*WatchActiveSessionResponse)(nil),            // 61: desklink.v1.WatchActiveSessionResponse
-	(*ExportDiagnosticsRequest)(nil),              // 62: desklink.v1.ExportDiagnosticsRequest
-	(*ExportDiagnosticsResponse)(nil),             // 63: desklink.v1.ExportDiagnosticsResponse
-	(VerificationMode)(0),                         // 64: desklink.v1.VerificationMode
+	(*SetPrivacyModeEnabledRequest)(nil),          // 28: desklink.v1.SetPrivacyModeEnabledRequest
+	(*SetPrivacyModeEnabledResponse)(nil),         // 29: desklink.v1.SetPrivacyModeEnabledResponse
+	(*EndActiveSessionRequest)(nil),               // 30: desklink.v1.EndActiveSessionRequest
+	(*EndActiveSessionResponse)(nil),              // 31: desklink.v1.EndActiveSessionResponse
+	(*ListPeerLinksRequest)(nil),                  // 32: desklink.v1.ListPeerLinksRequest
+	(*ListPeerLinksResponse)(nil),                 // 33: desklink.v1.ListPeerLinksResponse
+	(*PeerLink)(nil),                              // 34: desklink.v1.PeerLink
+	(*GetConnectCodeInfoRequest)(nil),             // 35: desklink.v1.GetConnectCodeInfoRequest
+	(*GetConnectCodeInfoResponse)(nil),            // 36: desklink.v1.GetConnectCodeInfoResponse
+	(*RefreshConnectCodeRequest)(nil),             // 37: desklink.v1.RefreshConnectCodeRequest
+	(*RefreshConnectCodeResponse)(nil),            // 38: desklink.v1.RefreshConnectCodeResponse
+	(*SetFixedPasswordRequest)(nil),               // 39: desklink.v1.SetFixedPasswordRequest
+	(*SetFixedPasswordResponse)(nil),              // 40: desklink.v1.SetFixedPasswordResponse
+	(*ClearFixedPasswordRequest)(nil),             // 41: desklink.v1.ClearFixedPasswordRequest
+	(*ClearFixedPasswordResponse)(nil),            // 42: desklink.v1.ClearFixedPasswordResponse
+	(*SetVerificationModeRequest)(nil),            // 43: desklink.v1.SetVerificationModeRequest
+	(*SetVerificationModeResponse)(nil),           // 44: desklink.v1.SetVerificationModeResponse
+	(*SetConnectConfirmRequiredRequest)(nil),      // 45: desklink.v1.SetConnectConfirmRequiredRequest
+	(*SetConnectConfirmRequiredResponse)(nil),     // 46: desklink.v1.SetConnectConfirmRequiredResponse
+	(*ResumeConnectCodeRequest)(nil),              // 47: desklink.v1.ResumeConnectCodeRequest
+	(*ResumeConnectCodeResponse)(nil),             // 48: desklink.v1.ResumeConnectCodeResponse
+	(*WatchConnectRequestsRequest)(nil),           // 49: desklink.v1.WatchConnectRequestsRequest
+	(*WatchConnectRequestsResponse)(nil),          // 50: desklink.v1.WatchConnectRequestsResponse
+	(*VerifyConnectRequestRequest)(nil),           // 51: desklink.v1.VerifyConnectRequestRequest
+	(*VerifyConnectRequestResponse)(nil),          // 52: desklink.v1.VerifyConnectRequestResponse
+	(*RespondConnectRequestRequest)(nil),          // 53: desklink.v1.RespondConnectRequestRequest
+	(*RespondConnectRequestResponse)(nil),         // 54: desklink.v1.RespondConnectRequestResponse
+	(*ConnectionRecord)(nil),                      // 55: desklink.v1.ConnectionRecord
+	(*ListConnectionRecordsRequest)(nil),          // 56: desklink.v1.ListConnectionRecordsRequest
+	(*ListConnectionRecordsResponse)(nil),         // 57: desklink.v1.ListConnectionRecordsResponse
+	(*ClearConnectionRecordsRequest)(nil),         // 58: desklink.v1.ClearConnectionRecordsRequest
+	(*ClearConnectionRecordsResponse)(nil),        // 59: desklink.v1.ClearConnectionRecordsResponse
+	(*SetLANConnectAllowedRequest)(nil),           // 60: desklink.v1.SetLANConnectAllowedRequest
+	(*SetLANConnectAllowedResponse)(nil),          // 61: desklink.v1.SetLANConnectAllowedResponse
+	(*WatchActiveSessionRequest)(nil),             // 62: desklink.v1.WatchActiveSessionRequest
+	(*WatchActiveSessionResponse)(nil),            // 63: desklink.v1.WatchActiveSessionResponse
+	(*ExportDiagnosticsRequest)(nil),              // 64: desklink.v1.ExportDiagnosticsRequest
+	(*ExportDiagnosticsResponse)(nil),             // 65: desklink.v1.ExportDiagnosticsResponse
+	(VerificationMode)(0),                         // 66: desklink.v1.VerificationMode
 }
 var file_desklink_v1_local_proto_depIdxs = []int32{
 	0,  // 0: desklink.v1.NodeStatus.state:type_name -> desklink.v1.NodeState
@@ -3547,10 +3644,10 @@ var file_desklink_v1_local_proto_depIdxs = []int32{
 	4,  // 6: desklink.v1.RequestSunshinePermissionRequest.kind:type_name -> desklink.v1.SunshinePermissionKind
 	10, // 7: desklink.v1.GetLocalStatusResponse.node:type_name -> desklink.v1.NodeStatus
 	0,  // 8: desklink.v1.WatchNodeStateResponse.state:type_name -> desklink.v1.NodeState
-	32, // 9: desklink.v1.ListPeerLinksResponse.peer_links:type_name -> desklink.v1.PeerLink
+	34, // 9: desklink.v1.ListPeerLinksResponse.peer_links:type_name -> desklink.v1.PeerLink
 	1,  // 10: desklink.v1.PeerLink.kind:type_name -> desklink.v1.LinkKind
-	64, // 11: desklink.v1.GetConnectCodeInfoResponse.verification_mode:type_name -> desklink.v1.VerificationMode
-	64, // 12: desklink.v1.SetVerificationModeRequest.mode:type_name -> desklink.v1.VerificationMode
+	66, // 11: desklink.v1.GetConnectCodeInfoResponse.verification_mode:type_name -> desklink.v1.VerificationMode
+	66, // 12: desklink.v1.SetVerificationModeRequest.mode:type_name -> desklink.v1.VerificationMode
 	5,  // 13: desklink.v1.ConnectionRecord.direction:type_name -> desklink.v1.ConnectionDirection
 	6,  // 14: desklink.v1.ConnectionRecord.method:type_name -> desklink.v1.ConnectionMethod
 	7,  // 15: desklink.v1.ConnectionRecord.link:type_name -> desklink.v1.ConnectionLink
@@ -3558,7 +3655,7 @@ var file_desklink_v1_local_proto_depIdxs = []int32{
 	9,  // 17: desklink.v1.ConnectionRecord.end_reason:type_name -> desklink.v1.ConnectionEndReason
 	5,  // 18: desklink.v1.ListConnectionRecordsRequest.direction:type_name -> desklink.v1.ConnectionDirection
 	8,  // 19: desklink.v1.ListConnectionRecordsRequest.result:type_name -> desklink.v1.ConnectionResult
-	53, // 20: desklink.v1.ListConnectionRecordsResponse.records:type_name -> desklink.v1.ConnectionRecord
+	55, // 20: desklink.v1.ListConnectionRecordsResponse.records:type_name -> desklink.v1.ConnectionRecord
 	18, // 21: desklink.v1.LocalService.GetLocalStatus:input_type -> desklink.v1.GetLocalStatusRequest
 	11, // 22: desklink.v1.LocalService.GetSunshinePermissionStatus:input_type -> desklink.v1.GetSunshinePermissionStatusRequest
 	14, // 23: desklink.v1.LocalService.UpdateSunshinePermissionCheck:input_type -> desklink.v1.UpdateSunshinePermissionCheckRequest
@@ -3567,50 +3664,52 @@ var file_desklink_v1_local_proto_depIdxs = []int32{
 	22, // 26: desklink.v1.LocalService.Login:input_type -> desklink.v1.LoginRequest
 	24, // 27: desklink.v1.LocalService.Logout:input_type -> desklink.v1.LogoutRequest
 	26, // 28: desklink.v1.LocalService.SetRemoteControlAllowed:input_type -> desklink.v1.SetRemoteControlAllowedRequest
-	28, // 29: desklink.v1.LocalService.EndActiveSession:input_type -> desklink.v1.EndActiveSessionRequest
-	30, // 30: desklink.v1.LocalService.ListPeerLinks:input_type -> desklink.v1.ListPeerLinksRequest
-	33, // 31: desklink.v1.LocalService.GetConnectCodeInfo:input_type -> desklink.v1.GetConnectCodeInfoRequest
-	35, // 32: desklink.v1.LocalService.RefreshConnectCode:input_type -> desklink.v1.RefreshConnectCodeRequest
-	37, // 33: desklink.v1.LocalService.SetFixedPassword:input_type -> desklink.v1.SetFixedPasswordRequest
-	39, // 34: desklink.v1.LocalService.ClearFixedPassword:input_type -> desklink.v1.ClearFixedPasswordRequest
-	41, // 35: desklink.v1.LocalService.SetVerificationMode:input_type -> desklink.v1.SetVerificationModeRequest
-	43, // 36: desklink.v1.LocalService.SetConnectConfirmRequired:input_type -> desklink.v1.SetConnectConfirmRequiredRequest
-	45, // 37: desklink.v1.LocalService.ResumeConnectCode:input_type -> desklink.v1.ResumeConnectCodeRequest
-	47, // 38: desklink.v1.LocalService.WatchConnectRequests:input_type -> desklink.v1.WatchConnectRequestsRequest
-	49, // 39: desklink.v1.LocalService.VerifyConnectRequest:input_type -> desklink.v1.VerifyConnectRequestRequest
-	51, // 40: desklink.v1.LocalService.RespondConnectRequest:input_type -> desklink.v1.RespondConnectRequestRequest
-	54, // 41: desklink.v1.LocalService.ListConnectionRecords:input_type -> desklink.v1.ListConnectionRecordsRequest
-	56, // 42: desklink.v1.LocalService.ClearConnectionRecords:input_type -> desklink.v1.ClearConnectionRecordsRequest
-	58, // 43: desklink.v1.LocalService.SetLANConnectAllowed:input_type -> desklink.v1.SetLANConnectAllowedRequest
-	60, // 44: desklink.v1.LocalService.WatchActiveSession:input_type -> desklink.v1.WatchActiveSessionRequest
-	62, // 45: desklink.v1.LocalService.ExportDiagnostics:input_type -> desklink.v1.ExportDiagnosticsRequest
-	19, // 46: desklink.v1.LocalService.GetLocalStatus:output_type -> desklink.v1.GetLocalStatusResponse
-	13, // 47: desklink.v1.LocalService.GetSunshinePermissionStatus:output_type -> desklink.v1.GetSunshinePermissionStatusResponse
-	15, // 48: desklink.v1.LocalService.UpdateSunshinePermissionCheck:output_type -> desklink.v1.UpdateSunshinePermissionCheckResponse
-	17, // 49: desklink.v1.LocalService.RequestSunshinePermission:output_type -> desklink.v1.RequestSunshinePermissionResponse
-	21, // 50: desklink.v1.LocalService.WatchNodeState:output_type -> desklink.v1.WatchNodeStateResponse
-	23, // 51: desklink.v1.LocalService.Login:output_type -> desklink.v1.LoginResponse
-	25, // 52: desklink.v1.LocalService.Logout:output_type -> desklink.v1.LogoutResponse
-	27, // 53: desklink.v1.LocalService.SetRemoteControlAllowed:output_type -> desklink.v1.SetRemoteControlAllowedResponse
-	29, // 54: desklink.v1.LocalService.EndActiveSession:output_type -> desklink.v1.EndActiveSessionResponse
-	31, // 55: desklink.v1.LocalService.ListPeerLinks:output_type -> desklink.v1.ListPeerLinksResponse
-	34, // 56: desklink.v1.LocalService.GetConnectCodeInfo:output_type -> desklink.v1.GetConnectCodeInfoResponse
-	36, // 57: desklink.v1.LocalService.RefreshConnectCode:output_type -> desklink.v1.RefreshConnectCodeResponse
-	38, // 58: desklink.v1.LocalService.SetFixedPassword:output_type -> desklink.v1.SetFixedPasswordResponse
-	40, // 59: desklink.v1.LocalService.ClearFixedPassword:output_type -> desklink.v1.ClearFixedPasswordResponse
-	42, // 60: desklink.v1.LocalService.SetVerificationMode:output_type -> desklink.v1.SetVerificationModeResponse
-	44, // 61: desklink.v1.LocalService.SetConnectConfirmRequired:output_type -> desklink.v1.SetConnectConfirmRequiredResponse
-	46, // 62: desklink.v1.LocalService.ResumeConnectCode:output_type -> desklink.v1.ResumeConnectCodeResponse
-	48, // 63: desklink.v1.LocalService.WatchConnectRequests:output_type -> desklink.v1.WatchConnectRequestsResponse
-	50, // 64: desklink.v1.LocalService.VerifyConnectRequest:output_type -> desklink.v1.VerifyConnectRequestResponse
-	52, // 65: desklink.v1.LocalService.RespondConnectRequest:output_type -> desklink.v1.RespondConnectRequestResponse
-	55, // 66: desklink.v1.LocalService.ListConnectionRecords:output_type -> desklink.v1.ListConnectionRecordsResponse
-	57, // 67: desklink.v1.LocalService.ClearConnectionRecords:output_type -> desklink.v1.ClearConnectionRecordsResponse
-	59, // 68: desklink.v1.LocalService.SetLANConnectAllowed:output_type -> desklink.v1.SetLANConnectAllowedResponse
-	61, // 69: desklink.v1.LocalService.WatchActiveSession:output_type -> desklink.v1.WatchActiveSessionResponse
-	63, // 70: desklink.v1.LocalService.ExportDiagnostics:output_type -> desklink.v1.ExportDiagnosticsResponse
-	46, // [46:71] is the sub-list for method output_type
-	21, // [21:46] is the sub-list for method input_type
+	28, // 29: desklink.v1.LocalService.SetPrivacyModeEnabled:input_type -> desklink.v1.SetPrivacyModeEnabledRequest
+	30, // 30: desklink.v1.LocalService.EndActiveSession:input_type -> desklink.v1.EndActiveSessionRequest
+	32, // 31: desklink.v1.LocalService.ListPeerLinks:input_type -> desklink.v1.ListPeerLinksRequest
+	35, // 32: desklink.v1.LocalService.GetConnectCodeInfo:input_type -> desklink.v1.GetConnectCodeInfoRequest
+	37, // 33: desklink.v1.LocalService.RefreshConnectCode:input_type -> desklink.v1.RefreshConnectCodeRequest
+	39, // 34: desklink.v1.LocalService.SetFixedPassword:input_type -> desklink.v1.SetFixedPasswordRequest
+	41, // 35: desklink.v1.LocalService.ClearFixedPassword:input_type -> desklink.v1.ClearFixedPasswordRequest
+	43, // 36: desklink.v1.LocalService.SetVerificationMode:input_type -> desklink.v1.SetVerificationModeRequest
+	45, // 37: desklink.v1.LocalService.SetConnectConfirmRequired:input_type -> desklink.v1.SetConnectConfirmRequiredRequest
+	47, // 38: desklink.v1.LocalService.ResumeConnectCode:input_type -> desklink.v1.ResumeConnectCodeRequest
+	49, // 39: desklink.v1.LocalService.WatchConnectRequests:input_type -> desklink.v1.WatchConnectRequestsRequest
+	51, // 40: desklink.v1.LocalService.VerifyConnectRequest:input_type -> desklink.v1.VerifyConnectRequestRequest
+	53, // 41: desklink.v1.LocalService.RespondConnectRequest:input_type -> desklink.v1.RespondConnectRequestRequest
+	56, // 42: desklink.v1.LocalService.ListConnectionRecords:input_type -> desklink.v1.ListConnectionRecordsRequest
+	58, // 43: desklink.v1.LocalService.ClearConnectionRecords:input_type -> desklink.v1.ClearConnectionRecordsRequest
+	60, // 44: desklink.v1.LocalService.SetLANConnectAllowed:input_type -> desklink.v1.SetLANConnectAllowedRequest
+	62, // 45: desklink.v1.LocalService.WatchActiveSession:input_type -> desklink.v1.WatchActiveSessionRequest
+	64, // 46: desklink.v1.LocalService.ExportDiagnostics:input_type -> desklink.v1.ExportDiagnosticsRequest
+	19, // 47: desklink.v1.LocalService.GetLocalStatus:output_type -> desklink.v1.GetLocalStatusResponse
+	13, // 48: desklink.v1.LocalService.GetSunshinePermissionStatus:output_type -> desklink.v1.GetSunshinePermissionStatusResponse
+	15, // 49: desklink.v1.LocalService.UpdateSunshinePermissionCheck:output_type -> desklink.v1.UpdateSunshinePermissionCheckResponse
+	17, // 50: desklink.v1.LocalService.RequestSunshinePermission:output_type -> desklink.v1.RequestSunshinePermissionResponse
+	21, // 51: desklink.v1.LocalService.WatchNodeState:output_type -> desklink.v1.WatchNodeStateResponse
+	23, // 52: desklink.v1.LocalService.Login:output_type -> desklink.v1.LoginResponse
+	25, // 53: desklink.v1.LocalService.Logout:output_type -> desklink.v1.LogoutResponse
+	27, // 54: desklink.v1.LocalService.SetRemoteControlAllowed:output_type -> desklink.v1.SetRemoteControlAllowedResponse
+	29, // 55: desklink.v1.LocalService.SetPrivacyModeEnabled:output_type -> desklink.v1.SetPrivacyModeEnabledResponse
+	31, // 56: desklink.v1.LocalService.EndActiveSession:output_type -> desklink.v1.EndActiveSessionResponse
+	33, // 57: desklink.v1.LocalService.ListPeerLinks:output_type -> desklink.v1.ListPeerLinksResponse
+	36, // 58: desklink.v1.LocalService.GetConnectCodeInfo:output_type -> desklink.v1.GetConnectCodeInfoResponse
+	38, // 59: desklink.v1.LocalService.RefreshConnectCode:output_type -> desklink.v1.RefreshConnectCodeResponse
+	40, // 60: desklink.v1.LocalService.SetFixedPassword:output_type -> desklink.v1.SetFixedPasswordResponse
+	42, // 61: desklink.v1.LocalService.ClearFixedPassword:output_type -> desklink.v1.ClearFixedPasswordResponse
+	44, // 62: desklink.v1.LocalService.SetVerificationMode:output_type -> desklink.v1.SetVerificationModeResponse
+	46, // 63: desklink.v1.LocalService.SetConnectConfirmRequired:output_type -> desklink.v1.SetConnectConfirmRequiredResponse
+	48, // 64: desklink.v1.LocalService.ResumeConnectCode:output_type -> desklink.v1.ResumeConnectCodeResponse
+	50, // 65: desklink.v1.LocalService.WatchConnectRequests:output_type -> desklink.v1.WatchConnectRequestsResponse
+	52, // 66: desklink.v1.LocalService.VerifyConnectRequest:output_type -> desklink.v1.VerifyConnectRequestResponse
+	54, // 67: desklink.v1.LocalService.RespondConnectRequest:output_type -> desklink.v1.RespondConnectRequestResponse
+	57, // 68: desklink.v1.LocalService.ListConnectionRecords:output_type -> desklink.v1.ListConnectionRecordsResponse
+	59, // 69: desklink.v1.LocalService.ClearConnectionRecords:output_type -> desklink.v1.ClearConnectionRecordsResponse
+	61, // 70: desklink.v1.LocalService.SetLANConnectAllowed:output_type -> desklink.v1.SetLANConnectAllowedResponse
+	63, // 71: desklink.v1.LocalService.WatchActiveSession:output_type -> desklink.v1.WatchActiveSessionResponse
+	65, // 72: desklink.v1.LocalService.ExportDiagnostics:output_type -> desklink.v1.ExportDiagnosticsResponse
+	47, // [47:73] is the sub-list for method output_type
+	21, // [21:47] is the sub-list for method input_type
 	21, // [21:21] is the sub-list for extension type_name
 	21, // [21:21] is the sub-list for extension extendee
 	0,  // [0:21] is the sub-list for field type_name
@@ -3628,7 +3727,7 @@ func file_desklink_v1_local_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_desklink_v1_local_proto_rawDesc), len(file_desklink_v1_local_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   54,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

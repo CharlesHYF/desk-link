@@ -59,6 +59,9 @@ const (
 	// LocalServiceSetRemoteControlAllowedProcedure is the fully-qualified name of the LocalService's
 	// SetRemoteControlAllowed RPC.
 	LocalServiceSetRemoteControlAllowedProcedure = "/desklink.v1.LocalService/SetRemoteControlAllowed"
+	// LocalServiceSetPrivacyModeEnabledProcedure is the fully-qualified name of the LocalService's
+	// SetPrivacyModeEnabled RPC.
+	LocalServiceSetPrivacyModeEnabledProcedure = "/desklink.v1.LocalService/SetPrivacyModeEnabled"
 	// LocalServiceEndActiveSessionProcedure is the fully-qualified name of the LocalService's
 	// EndActiveSession RPC.
 	LocalServiceEndActiveSessionProcedure = "/desklink.v1.LocalService/EndActiveSession"
@@ -130,6 +133,8 @@ type LocalServiceClient interface {
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	// SetRemoteControlAllowed 设置是否允许被远程控制。
 	SetRemoteControlAllowed(context.Context, *connect.Request[v1.SetRemoteControlAllowedRequest]) (*connect.Response[v1.SetRemoteControlAllowedResponse], error)
+	// SetPrivacyModeEnabled 设置被控时本机屏幕是否显示遮罩，从下一次会话开始生效。
+	SetPrivacyModeEnabled(context.Context, *connect.Request[v1.SetPrivacyModeEnabledRequest]) (*connect.Response[v1.SetPrivacyModeEnabledResponse], error)
 	// EndActiveSession 由本机用户断开当前会话，没有会话时返回 NotFound。
 	EndActiveSession(context.Context, *connect.Request[v1.EndActiveSessionRequest]) (*connect.Response[v1.EndActiveSessionResponse], error)
 	// ListPeerLinks 获取同一 tailnet 中各对端的链路类型与延迟。
@@ -223,6 +228,12 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+LocalServiceSetRemoteControlAllowedProcedure,
 			connect.WithSchema(localServiceMethods.ByName("SetRemoteControlAllowed")),
+			connect.WithClientOptions(opts...),
+		),
+		setPrivacyModeEnabled: connect.NewClient[v1.SetPrivacyModeEnabledRequest, v1.SetPrivacyModeEnabledResponse](
+			httpClient,
+			baseURL+LocalServiceSetPrivacyModeEnabledProcedure,
+			connect.WithSchema(localServiceMethods.ByName("SetPrivacyModeEnabled")),
 			connect.WithClientOptions(opts...),
 		),
 		endActiveSession: connect.NewClient[v1.EndActiveSessionRequest, v1.EndActiveSessionResponse](
@@ -340,6 +351,7 @@ type localServiceClient struct {
 	login                         *connect.Client[v1.LoginRequest, v1.LoginResponse]
 	logout                        *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
 	setRemoteControlAllowed       *connect.Client[v1.SetRemoteControlAllowedRequest, v1.SetRemoteControlAllowedResponse]
+	setPrivacyModeEnabled         *connect.Client[v1.SetPrivacyModeEnabledRequest, v1.SetPrivacyModeEnabledResponse]
 	endActiveSession              *connect.Client[v1.EndActiveSessionRequest, v1.EndActiveSessionResponse]
 	listPeerLinks                 *connect.Client[v1.ListPeerLinksRequest, v1.ListPeerLinksResponse]
 	getConnectCodeInfo            *connect.Client[v1.GetConnectCodeInfoRequest, v1.GetConnectCodeInfoResponse]
@@ -397,6 +409,11 @@ func (c *localServiceClient) Logout(ctx context.Context, req *connect.Request[v1
 // SetRemoteControlAllowed calls desklink.v1.LocalService.SetRemoteControlAllowed.
 func (c *localServiceClient) SetRemoteControlAllowed(ctx context.Context, req *connect.Request[v1.SetRemoteControlAllowedRequest]) (*connect.Response[v1.SetRemoteControlAllowedResponse], error) {
 	return c.setRemoteControlAllowed.CallUnary(ctx, req)
+}
+
+// SetPrivacyModeEnabled calls desklink.v1.LocalService.SetPrivacyModeEnabled.
+func (c *localServiceClient) SetPrivacyModeEnabled(ctx context.Context, req *connect.Request[v1.SetPrivacyModeEnabledRequest]) (*connect.Response[v1.SetPrivacyModeEnabledResponse], error) {
+	return c.setPrivacyModeEnabled.CallUnary(ctx, req)
 }
 
 // EndActiveSession calls desklink.v1.LocalService.EndActiveSession.
@@ -502,6 +519,8 @@ type LocalServiceHandler interface {
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	// SetRemoteControlAllowed 设置是否允许被远程控制。
 	SetRemoteControlAllowed(context.Context, *connect.Request[v1.SetRemoteControlAllowedRequest]) (*connect.Response[v1.SetRemoteControlAllowedResponse], error)
+	// SetPrivacyModeEnabled 设置被控时本机屏幕是否显示遮罩，从下一次会话开始生效。
+	SetPrivacyModeEnabled(context.Context, *connect.Request[v1.SetPrivacyModeEnabledRequest]) (*connect.Response[v1.SetPrivacyModeEnabledResponse], error)
 	// EndActiveSession 由本机用户断开当前会话，没有会话时返回 NotFound。
 	EndActiveSession(context.Context, *connect.Request[v1.EndActiveSessionRequest]) (*connect.Response[v1.EndActiveSessionResponse], error)
 	// ListPeerLinks 获取同一 tailnet 中各对端的链路类型与延迟。
@@ -591,6 +610,12 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		LocalServiceSetRemoteControlAllowedProcedure,
 		svc.SetRemoteControlAllowed,
 		connect.WithSchema(localServiceMethods.ByName("SetRemoteControlAllowed")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceSetPrivacyModeEnabledHandler := connect.NewUnaryHandler(
+		LocalServiceSetPrivacyModeEnabledProcedure,
+		svc.SetPrivacyModeEnabled,
+		connect.WithSchema(localServiceMethods.ByName("SetPrivacyModeEnabled")),
 		connect.WithHandlerOptions(opts...),
 	)
 	localServiceEndActiveSessionHandler := connect.NewUnaryHandler(
@@ -713,6 +738,8 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceLogoutHandler.ServeHTTP(w, r)
 		case LocalServiceSetRemoteControlAllowedProcedure:
 			localServiceSetRemoteControlAllowedHandler.ServeHTTP(w, r)
+		case LocalServiceSetPrivacyModeEnabledProcedure:
+			localServiceSetPrivacyModeEnabledHandler.ServeHTTP(w, r)
 		case LocalServiceEndActiveSessionProcedure:
 			localServiceEndActiveSessionHandler.ServeHTTP(w, r)
 		case LocalServiceListPeerLinksProcedure:
@@ -786,6 +813,10 @@ func (UnimplementedLocalServiceHandler) Logout(context.Context, *connect.Request
 
 func (UnimplementedLocalServiceHandler) SetRemoteControlAllowed(context.Context, *connect.Request[v1.SetRemoteControlAllowedRequest]) (*connect.Response[v1.SetRemoteControlAllowedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.LocalService.SetRemoteControlAllowed is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) SetPrivacyModeEnabled(context.Context, *connect.Request[v1.SetPrivacyModeEnabledRequest]) (*connect.Response[v1.SetPrivacyModeEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("desklink.v1.LocalService.SetPrivacyModeEnabled is not implemented"))
 }
 
 func (UnimplementedLocalServiceHandler) EndActiveSession(context.Context, *connect.Request[v1.EndActiveSessionRequest]) (*connect.Response[v1.EndActiveSessionResponse], error) {
