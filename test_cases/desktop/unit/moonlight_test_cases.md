@@ -1,6 +1,9 @@
 # Moonlight 管理与连接流程单元测试用例
 > 测试代码：`apps/desktop/internal/moonlight/`、`apps/desktop/internal/connector/`（Go 测试与源码同目录）
 > 执行命令：`cd apps/desktop && go test -race ./internal/...`
+> 修改日期：2026-12-13
+
+**作废说明**：MO-007、MO-008、MO-010 作废（2026-12-13，决定 81）：`Pair` 不再执行 `Moonlight pair`，改由 DeskLink 按配对协议完成，替代用例为 MO-048 至 MO-059。MO-009、MO-021 继续有效。
 
 | 测试编号 | 优先级 | 测试用例 | 前置条件 | 输入内容 | 预计结果 | 实际结果 | 是否通过 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -10,10 +13,10 @@
 | MO-004 | P1 | 环境变量优先于默认位置 | 环境变量非空且默认位置不存在 | 调用 locateBinaryIn | 返回环境变量值 | 与预计一致 | Pass | TestLocateBinaryInPrefersEnvOverDefault（`moonlight_test.go`） |
 | MO-005 | P0 | EnsureConfigDir 写出 portable.dat | 配置目录不存在 | 连续调用两次 | 目录与空文件 portable.dat 存在，重复调用不报错 | 与预计一致 | Pass | TestEnsureConfigDirWritesEmptyPortableFile（`moonlight_test.go`） |
 | MO-006 | P1 | EnsureConfigDir 目录不可创建 | 配置目录的父路径是普通文件 | 调用 EnsureConfigDir | 返回错误 | 与预计一致 | Pass | TestEnsureConfigDirFailsWhenParentIsFile（`moonlight_test.go`） |
-| MO-007 | P0 | pair 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Pair(地址 127.0.0.1:47989，PIN 4821) | 参数为 pair、地址、--pin、4821，工作目录为配置目录，portable.dat 已写出 | 与预计一致 | Pass | TestPairPassesArgumentsAndRunsInConfigDir（`moonlight_test.go`） |
-| MO-008 | P0 | pair 失败且不泄露 PIN | 假 Moonlight 退出码 1 并输出含 PIN 的文本 | Pair | 返回 ErrPairFailed，含退出码，错误信息不含 PIN，保留其余输出 | 与预计一致 | Pass | TestPairReturnsErrPairFailedWithoutLeakingPin（`moonlight_test.go`） |
+| MO-007（作废） | P0 | pair 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Pair(地址 127.0.0.1:47989，PIN 4821) | 参数为 pair、地址、--pin、4821，工作目录为配置目录，portable.dat 已写出 | 与预计一致 | Pass | TestPairPassesArgumentsAndRunsInConfigDir（`moonlight_test.go`） |
+| MO-008（作废） | P0 | pair 失败且不泄露 PIN | 假 Moonlight 退出码 1 并输出含 PIN 的文本 | Pair | 返回 ErrPairFailed，含退出码，错误信息不含 PIN，保留其余输出 | 与预计一致 | Pass | TestPairReturnsErrPairFailedWithoutLeakingPin（`moonlight_test.go`） |
 | MO-009 | P0 | pair 启动失败 | 可执行文件不存在 | Pair | 返回 ErrStreamLaunchFailed，错误信息不含 PIN | 与预计一致 | Pass | TestPairReturnsLaunchFailedWhenBinaryMissing（`moonlight_test.go`） |
-| MO-010 | P1 | pair 被取消 | 假 Moonlight 一直不退出，ctx 200 毫秒超时 | Pair | 返回 context.DeadlineExceeded 并终止进程 | 与预计一致 | Pass | TestPairStopsWhenContextCanceled（`moonlight_test.go`） |
+| MO-010（作废） | P1 | pair 被取消 | 假 Moonlight 一直不退出，ctx 200 毫秒超时 | Pair | 返回 context.DeadlineExceeded 并终止进程 | 与预计一致 | Pass | TestPairStopsWhenContextCanceled（`moonlight_test.go`） |
 | MO-011 | P0 | stream 参数与工作目录 | 假 Moonlight 记录参数与 cwd | Stream(地址，DefaultAppName) | 参数为 stream、地址、Desktop、--display-mode windowed、--capture-system-keys always，工作目录为配置目录 | 与预计一致 | Pass | TestStreamPassesArgumentsAndRunsInConfigDir（`process_test.go`） |
 | MO-012 | P0 | stream exec 失败 | 可执行文件不存在 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenBinaryMissing（`process_test.go`） |
 | MO-013 | P0 | stream 观察期内非零退出 | 假 Moonlight 立即以退出码 3 退出 | Stream | 返回 ErrStreamLaunchFailed，句柄为 nil | 与预计一致 | Pass | TestStreamReturnsLaunchFailedWhenExitsNonZeroWithinGrace（`process_test.go`） |
@@ -93,5 +96,19 @@
 | MO-045 | P0 | 观察期内出现阶段失败 | 假 Moonlight 写入 RTSP handshake failed 后停住 | Stream | 返回 ErrStreamTerminated 与建立画面连接失败文案，不是 ErrStreamLaunchFailed | 与预计一致 | Pass | TestStreamReturnsFailureWhenLogShowsErrorDuringLaunchGrace（`stream_logwatch_test.go`） |
 | MO-046 | P1 | 用户先关掉错误对话框 | 假 Moonlight 写入中断标记后自行退出，轮询尚未执行 | Stream 后 Wait | 退出时补读日志，Wait 返回对应文案 | 与预计一致 | Pass | TestStreamReportsFailureWhenUserClosesErrorDialogBeforePoll（`stream_logwatch_test.go`） |
 | MO-047 | P1 | 正常结束标记 | 假 Moonlight 写入 Connection terminated: 0 后停住 | Stream，300 毫秒后 Stop | 不结束 Moonlight；Stop 后 Wait 返回 nil | 与预计一致 | Pass | TestStreamKeepsRunningAfterGracefulTerminationLog（`stream_logwatch_test.go`） |
+| MO-048 | P0 | 配对成功且不启动 Moonlight | 配置已有客户端证书、私钥与 uniqueid；假被控端按协议响应，PIN 一致 | Pair(假被控端地址，PIN) | 返回 nil；假 Moonlight 未被启动（没有启动记录）；被控端记录的是已有客户端证书；全部配对请求的 uniqueid 为配置中的值；主机条目的 manualaddress、manualport、hostname、uuid 正确，size=1；readPairingIdentity 读回被控端证书，isPaired 与 HTTPS 核验均通过 | 与预计一致 | Pass | TestPairSavesServerCertificateWithoutLaunchingMoonlight（`pairing_test.go`） |
+| MO-049 | P0 | 首次使用生成客户端证书 | 配置文件不存在 | Pair | [General] 写入 @ByteArray 格式的证书与 PKCS#8 私钥及 uniqueid；证书 CN 与签发者为 NVIDIA GameStream Client、v3、序列号 0、SHA256WithRSA、RSA 2048、有效期 20 个 365 天、自签名；被控端记录该证书；再次读取不重新生成；配置文件权限 0600（Windows 除外） | 与预计一致 | Pass | TestPairGeneratesClientIdentityWhenSettingsMissing（`pairing_test.go`） |
+| MO-050 | P1 | 客户端证书无法解析 | [General] 的 certificate 与 key 为无效内容，uniqueid 已有 | Pair | 重新生成证书并配对成功，uniqueid 保持不变 | 与预计一致 | Pass | TestPairRegeneratesUnreadableClientIdentity（`pairing_test.go`） |
+| MO-051 | P0 | PIN 错误 | 被控端提交的 PIN 与本机不同 | Pair | ErrPairFailed，说明为 PIN 不一致，错误信息不含任一 PIN；发送 unpair 1 次；被控端未记录客户端；不写入证书；不启动 Moonlight | 与预计一致 | Pass | TestPairReportsIncorrectPin（`pairing_test.go`） |
+| MO-052 | P0 | 某阶段 paired=0 | 假被控端在第 1 到第 5 阶段之一返回 paired=0 | Pair | ErrPairFailed，说明为第 N 阶段失败；第 1 阶段不发送 unpair，其余阶段发送 1 次；不写入证书 | 与预计一致 | Pass | TestPairReportsStageFailureWhenServerReturnsUnpaired（`pairing_test.go`） |
+| MO-053 | P0 | 被控端正在处理其他配对 | 第 1 阶段 status_code 为 409 或 503，或 paired=1 但不出示证书 | Pair | ErrPairFailed，说明为被控端正在处理另一个配对请求；只有不出示证书时发送 unpair；不写入证书 | 与预计一致 | Pass | TestPairReportsAlreadyPairingWhenServerBusy（`pairing_test.go`） |
+| MO-054 | P0 | 被控端签名被篡改或 HTTPS 证书不一致 | 第 3 阶段签名被篡改；或 HTTPS 出示与第 1 阶段不同的证书 | Pair | ErrPairFailed，说明分别为签名校验失败、证书不一致；签名失败时不发送客户端密钥；不写入证书 | 与预计一致 | Pass | TestPairRejectsTamperedServerSignature、TestPairRejectsHTTPSCertificateDifferentFromPlainCert（`pairing_test.go`） |
+| MO-055 | P0 | 旧证书不当作本次成功 | 配置已有同一被控端的旧证书，PIN 错误 | Pair | 返回 ErrPairFailed | 与预计一致 | Pass | TestPairDoesNotTreatStaleCertificateAsSuccess（`pairing_test.go`） |
+| MO-056 | P0 | 替换旧条目 | 两种布局的配置都有同一被控端旧条目，当前布局另有同一地址的其他被控端与其他地址的无关被控端 | Pair | 同一被控端旧条目与同一地址的其他被控端条目被删除，无关条目保留，新条目在末尾，size=2；被控端证书为本次配对的证书 | 与预计一致 | Pass | TestPairReplacesStaleEntriesOfSameServerAndAddress（`pairing_test.go`） |
+| MO-057 | P0 | 写入后被控端不承认 | HTTPS serverinfo 返回 PairStatus 0 | Pair | ErrPairFailed，说明为被控端不承认刚完成的配对；刚写入的主机条目被删除 | 与预计一致 | Pass | TestPairRemovesEntryWhenServerDoesNotConfirmPairing（`pairing_test.go`） |
+| MO-058 | P0 | 日志与错误不含 PIN 与私钥 | 捕获全部 slog 输出 | 首次配对成功后再用错误 PIN 配对 | 日志与错误信息都不含 PIN、PRIVATE KEY 标记与私钥内容片段 | 与预计一致 | Pass | TestPairDoesNotLogPinOrPrivateKey（`pairing_test.go`） |
+| MO-059 | P1 | 配对被取消与被控端无响应 | 被控端第 1 阶段一直不响应，ctx 200 毫秒超时；或 serverinfo 返回 503 | Pair | 前者返回 context.DeadlineExceeded 且不是 ErrPairFailed，不写入证书；后者返回 ErrPairFailed，说明为配对请求没有得到被控端响应 | 与预计一致 | Pass | TestPairStopsWhenContextCanceled、TestPairReportsFailureWhenServerInfoUnavailable（`pairing_test.go`） |
+| MO-060 | P1 | Qt INI 值的写法 | - | encodeQtByteArrayValue、encodeQtStringValue | 控制字符、NUL 后的数字、0x7F 以上字节、引号与反斜杠按 Qt 规则转义，含 = ; , 或首尾空格时加引号，字符串以 @ 开头时写成 @@；写出的 @ByteArray 经 decodeQtByteArray 还原为原始字节 | 与预计一致 | Pass | TestEncodeQtByteArrayValueMatchesQtAndRoundTrips、TestEncodeQtStringValueFollowsQtRules（`pairing_test.go`） |
+| MO-061 | P2 | 输出日志只保留最新 10 个 | 目录里已有 12 个 DeskLink 输出日志 | Stream（假 Moonlight 以 1 退出） | 只保留 10 个，最旧的被删除 | 与预计一致 | Pass | TestStreamKeepsLatestOutputLogsOnly（`moonlight_test.go`） |
 | CN-036 | P0 | 预检失败文案 | 启动器返回 *StreamFailure | Connect | 启动画面阶段失败，原因 ReasonStreamFailed，文案取 StreamFailure.Message，EndConnection 调用 1 次 | 与预计一致 | Pass | TestConnectShowsPreflightMessageWhenStreamUnavailable（`connector_test.go`） |
 | CN-037 | P0 | 串流中断文案透传 | 进程 Wait 返回 *StreamFailure | ActiveConnection.Wait | 错误文本等于 StreamFailure.Message，会话清理 1 次 | 与预计一致 | Pass | TestActiveConnectionWaitReturnsStreamFailureMessage（`connector_test.go`） |

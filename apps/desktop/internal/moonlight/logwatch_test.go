@@ -15,6 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// stageFiveFailureLog 是 Moonlight 6.2.0 第 5 阶段 HTTPS pairchallenge 失败时写入的日志。
+const stageFiveFailureLog = "00:00:01 - Qt Info: Pairing with server generation: 7\n00:00:02 - Qt Critical: Failed pairing at stage #5\n"
+
 func TestParsePairFailureRecognizesMoonlightMarkers(t *testing.T) {
 	cases := []struct {
 		line   string

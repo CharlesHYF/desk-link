@@ -1,4 +1,4 @@
-// Moonlight 定位、配置目录与配对命令的单元测试
+// Moonlight 定位、配置目录、输出日志与配对入口的单元测试
 // 创建日期：2026-12-05
 // 修改日期：2026-12-13
 
@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -437,160 +436,7 @@ func TestLocateReturnsErrorWhenUserConfigDirUnavailable(t *testing.T) {
 	assert.Equal(t, Options{}, options)
 }
 
-// pairedSettingsContent 返回 Moonlight 配对成功后保存的主机配置。
-func pairedSettingsContent(t *testing.T, serverUUID string) string {
-	t.Helper()
-
-	certificate := encodeQtByteArray(buildTestKeyPair(t, "Sunshine Gamestream Host").certificatePEM)
-
-	return "[hosts]\n1\\hostname=DeskLink\n1\\srvcert=" + certificate + "\n1\\uuid=" + serverUUID + "\nsize=1\n"
-}
-
-// setHelperSavesPairing 让假 Moonlight 在 delayMs 毫秒后保存被控端证书，然后停在成功提示上不退出。
-func setHelperSavesPairing(t *testing.T, launcher *Launcher, delayMs string) {
-	t.Helper()
-
-	t.Setenv(helperDelayEnv, delayMs)
-	t.Setenv(helperHangEnv, "1")
-	t.Setenv(helperSettingsPathEnv, filepath.Join(launcher.options.ConfigDir, "moonlight-stream.com", "Moonlight.ini"))
-	t.Setenv(helperSettingsContentEnv, pairedSettingsContent(t, testServerUUID))
-}
-
-func TestPairEndsMoonlightOnceServerCertificateSaved(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	address := startServerInfo(t, testServerUUID)
-	setHelperSavesPairing(t, launcher, "300")
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	err := launcher.Pair(ctx, address, "4821")
-
-	require.NoError(t, err, "Moonlight 保存证书后应立即结束配对，不等待用户关闭成功提示")
-}
-
-func TestPairReportsFailureWhenMoonlightExitsWithoutCertificate(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	address := startServerInfo(t, testServerUUID)
-
-	err := launcher.Pair(context.Background(), address, "4821")
-
-	require.ErrorIs(t, err, ErrPairFailed, "Moonlight 配对失败也以 0 退出，没有保存证书时必须判定失败")
-}
-
-func TestPairRemovesStaleEntryOfSameServerBeforePairing(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	address := startServerInfo(t, testServerUUID)
-	settingsPath := filepath.Join(launcher.options.ConfigDir, "moonlight-stream.com", "Moonlight.ini")
-	require.NoError(t, os.MkdirAll(filepath.Dir(settingsPath), 0o700))
-	require.NoError(t, os.WriteFile(settingsPath, []byte(pairedSettingsContent(t, testServerUUID)), 0o600))
-	t.Setenv(helperHangEnv, "1")
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-
-	err := launcher.Pair(ctx, address, "4821")
-
-	require.ErrorIs(t, err, context.DeadlineExceeded, "旧证书不能被当作本次配对成功")
-
-	content, readErr := os.ReadFile(settingsPath)
-	require.NoError(t, readErr)
-	assert.NotContains(t, string(content), testServerUUID, "Moonlight 保留旧证书时会以已经配对拒绝配对，配对前必须删除")
-}
-
-func TestPairPassesArgumentsAndRunsInConfigDir(t *testing.T) {
-	launcher, recordPath := newTestLauncher(t)
-	address := startServerInfo(t, testServerUUID)
-	setHelperSavesPairing(t, launcher, "0")
-
-	require.NoError(t, launcher.Pair(context.Background(), address, "4821"))
-
-	record := readRecord(t, recordPath)
-	expectedDir, err := filepath.EvalSymlinks(launcher.options.ConfigDir)
-	require.NoError(t, err)
-	actualDir, err := filepath.EvalSymlinks(record.WorkingDir)
-	require.NoError(t, err)
-
-	assert.Equal(t, []string{"pair", address, "--pin", "4821"}, record.Args)
-	assert.Equal(t, expectedDir, actualDir)
-	assert.FileExists(t, filepath.Join(launcher.options.ConfigDir, "portable.dat"))
-}
-
-func TestPairReturnsErrPairFailedWithoutLeakingPin(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	t.Setenv(helperExitEnv, "1")
-	t.Setenv(helperOutputEnv, "pairing with pin 4821 rejected")
-
-	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
-
-	require.ErrorIs(t, err, ErrPairFailed)
-	assert.Contains(t, err.Error(), "退出码 1")
-	assert.NotContains(t, err.Error(), "4821")
-	assert.Contains(t, err.Error(), "rejected")
-}
-
-func TestPairWritesMoonlightOutputToLogFileWhenOutputLogged(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	launcher.isOutputLogged = true
-	t.Setenv(helperExitEnv, "1")
-	t.Setenv(helperOutputEnv, "Incorrect PIN")
-
-	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
-
-	require.ErrorIs(t, err, ErrPairFailed)
-	assert.Contains(t, err.Error(), "Incorrect PIN", "日志文件之外仍保留输出用于错误信息")
-	assert.Contains(t, readOutputLogs(t, launcher.options.ConfigDir), "Incorrect PIN")
-}
-
-func TestPairMasksPinInOutputLog(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	launcher.isOutputLogged = true
-	t.Setenv(helperExitEnv, "1")
-	t.Setenv(helperOutputEnv, "pairing with pin 4821 rejected")
-
-	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
-
-	require.ErrorIs(t, err, ErrPairFailed)
-	assert.NotContains(t, err.Error(), "4821")
-
-	logs := readOutputLogs(t, launcher.options.ConfigDir)
-
-	assert.Contains(t, logs, "pairing with pin **** rejected")
-	assert.NotContains(t, logs, "4821", "Moonlight 输出日志不得出现配对 PIN 明文")
-}
-
-func TestPinMaskingWriterMasksPinSplitAcrossWrites(t *testing.T) {
-	var target strings.Builder
-	writer := newPinMaskingWriter(&target, "4821")
-
-	for _, chunk := range []string{"pin 48", "21 end 4", "821"} {
-		written, err := writer.Write([]byte(chunk))
-
-		require.NoError(t, err)
-		assert.Equal(t, len(chunk), written)
-	}
-
-	writer.Flush()
-
-	assert.Equal(t, "pin **** end ****", target.String())
-}
-
-func TestPinMaskingWriterWritesTailThatCannotStartPin(t *testing.T) {
-	var target strings.Builder
-	writer := newPinMaskingWriter(&target, "4821")
-
-	_, err := writer.Write([]byte("Failed pairing at stage #5\n"))
-	require.NoError(t, err)
-
-	assert.Equal(t, "Failed pairing at stage #5\n", target.String(), "末尾不是 PIN 开头时整段立即写出，日志监视才能及时读到失败标记")
-
-	_, err = writer.Write([]byte("pin 48"))
-	require.NoError(t, err)
-
-	assert.Equal(t, "Failed pairing at stage #5\npin ", target.String(), "末尾可能是 PIN 开头时才暂存")
-}
-
-func TestPairKeepsLatestOutputLogsOnly(t *testing.T) {
+func TestStreamKeepsLatestOutputLogsOnly(t *testing.T) {
 	launcher, _ := newTestLauncher(t)
 	launcher.isOutputLogged = true
 	t.Setenv(helperExitEnv, "1")
@@ -601,7 +447,7 @@ func TestPairKeepsLatestOutputLogsOnly(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(launcher.options.ConfigDir, name), []byte("旧日志"), 0o600))
 	}
 
-	_ = launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
+	_, _ = launcher.Stream(context.Background(), "127.0.0.1:47989", DefaultAppName, nil)
 
 	paths, err := filepath.Glob(filepath.Join(launcher.options.ConfigDir, outputLogPrefix+"*.log"))
 	require.NoError(t, err)
@@ -619,20 +465,6 @@ func TestPairReturnsLaunchFailedWhenBinaryMissing(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrStreamLaunchFailed)
 	assert.NotContains(t, err.Error(), "4821")
-}
-
-func TestPairStopsWhenContextCanceled(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	t.Setenv(helperHangEnv, "1")
-
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-
-	startedAt := time.Now()
-	err := launcher.Pair(ctx, "127.0.0.1:47989", "4821")
-
-	require.ErrorIs(t, err, context.DeadlineExceeded)
-	assert.Less(t, time.Since(startedAt), testWait)
 }
 
 // readOutputLogs 读取配置目录里 DeskLink 记录的全部 Moonlight 输出日志。

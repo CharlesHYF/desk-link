@@ -1,25 +1,20 @@
-// 定位 Moonlight 可执行文件、维护 DeskLink 独立配置目录并执行配对命令
+// 定位 Moonlight 可执行文件并维护 DeskLink 独立的 Moonlight 配置目录
 // 创建日期：2026-12-05
 // 修改日期：2026-12-13
 
-// Package moonlight 在用户会话里以独立进程启动 Moonlight，执行配对与串流命令。
+// Package moonlight 在用户会话里以独立进程启动 Moonlight 串流，并在 DeskLink 内完成与被控端的配对。
 package moonlight
 
 import (
-	"bytes"
-	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -51,17 +46,11 @@ const windowsBundledBinaryName = "Moonlight.exe"
 // macOSBundledRelativePath 是 Moonlight.app 相对 DeskLink.app 的 Contents 目录的内置位置。
 const macOSBundledRelativePath = "Resources/Moonlight.app/Contents/MacOS/Moonlight"
 
-// pairPollInterval 是配对期间检查 Moonlight 配置的间隔。
-const pairPollInterval = 200 * time.Millisecond
-
 // outputLogPrefix 是 DeskLink 记录 Moonlight 输出的日志文件名前缀，诊断包按 Moonlight-*.log 收集。
 const outputLogPrefix = "Moonlight-desklink-"
 
 // maxOutputLogFiles 是配置目录里保留的 DeskLink 输出日志个数，超出时删除最旧的。
 const maxOutputLogFiles = 10
-
-// maxOutputBytes 是保留的 Moonlight 输出长度，用于拼进错误信息。
-const maxOutputBytes = 512
 
 // ErrMoonlightNotFound 表示环境变量、内置位置与系统安装位置都没有找到 Moonlight 可执行文件。
 var ErrMoonlightNotFound = errors.New("未找到 Moonlight 可执行文件")
@@ -69,7 +58,7 @@ var ErrMoonlightNotFound = errors.New("未找到 Moonlight 可执行文件")
 // ErrStreamLaunchFailed 表示 Moonlight 进程无法启动，或启动后很快以非零状态退出。
 var ErrStreamLaunchFailed = errors.New("启动 Moonlight 失败")
 
-// ErrPairFailed 表示 Moonlight 配对命令以非零状态退出。
+// ErrPairFailed 表示配对没有成功：PIN 错误、被控端拒绝或没有响应、签名或证书校验失败、被控端正在处理其他配对。
 var ErrPairFailed = errors.New("执行 Moonlight 配对失败")
 
 // Options 是启动 Moonlight 所需的路径。
@@ -275,257 +264,4 @@ func (launcher *Launcher) EnsureConfigDir() error {
 	}
 
 	return launcher.applyFixedSettings()
-}
-
-// Pair 执行 <bin> pair <address> --pin <pin>，在 Moonlight 保存被控端证书后立即结束配对窗口，不等待用户关闭成功提示。
-// Moonlight 配对成功与失败都弹窗并以 0 退出，所以结果以配置中是否新保存了被控端证书为准，日志出现配对失败标记时优先判定失败；PIN 不写入日志与错误信息。
-func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) error {
-	if err := launcher.EnsureConfigDir(); err != nil {
-		return err
-	}
-
-	serverUUID := launcher.prepareServerForPairing(ctx, address)
-	snapshot, err := launcher.queryCertificateSnapshot()
-
-	if err != nil {
-		return fmt.Errorf("读取 Moonlight 配对前证书失败: %w", err)
-	}
-
-	command := exec.Command(launcher.options.BinaryPath, "pair", address, "--pin", pin)
-	command.Dir = launcher.options.ConfigDir
-
-	var output lockedBuffer
-	var writer io.Writer = &output
-	outputLogPath := ""
-	var maskedLog *pinMaskingWriter
-
-	if logFile := launcher.openOutputLog(); logFile != nil {
-		maskedLog = newPinMaskingWriter(logFile, pin)
-
-		defer func() {
-			maskedLog.Flush()
-			_ = logFile.Close()
-		}()
-
-		writer = io.MultiWriter(&output, maskedLog)
-		outputLogPath = logFile.Name()
-	}
-
-	command.Stdout = writer
-	command.Stderr = writer
-	tail := newLogTail(launcher.options.ConfigDir, outputLogPath, time.Now())
-
-	if err := command.Start(); err != nil {
-		return fmt.Errorf("启动 Moonlight 配对失败: %w: %w", ErrStreamLaunchFailed, err)
-	}
-
-	process := &StreamProcess{
-		command:   command,
-		done:      make(chan struct{}),
-		stopGrace: launcher.stopGrace,
-	}
-
-	go process.waitExit()
-
-	ticker := time.NewTicker(pairPollInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			_ = process.Stop()
-
-			return fmt.Errorf("配对被取消: %w", ctx.Err())
-		case <-process.done:
-			// 进程已退出，先写出暂存字节，日志监视才能读到完整的最后一行。
-			if maskedLog != nil {
-				maskedLog.Flush()
-			}
-
-			if detail, isFailed := tail.queryPairFailure(); isFailed {
-				return fmt.Errorf("%w: %s", ErrPairFailed, detail)
-			}
-
-			return launcher.checkPairExit(ctx, address, serverUUID, snapshot, process.exitError, strings.ReplaceAll(output.String(), pin, "****"))
-		case <-ticker.C:
-		}
-
-		// Moonlight 配对失败后停在需要点击的错误对话框上不退出，按日志标记立即结束，不等到配对期限。
-		if detail, isFailed := tail.queryPairFailure(); isFailed {
-			if err := process.Stop(); err != nil {
-				slog.Warn("结束 Moonlight 配对进程失败", "error", err)
-			}
-
-			return fmt.Errorf("%w: %s", ErrPairFailed, detail)
-		}
-
-		if serverUUID == "" {
-			serverUUID, _ = queryServerUUID(ctx, address)
-		}
-
-		if serverUUID == "" {
-			continue
-		}
-
-		isPaired, err := launcher.isServerNewlyPairedInSettings(serverUUID, snapshot)
-
-		if err != nil || !isPaired {
-			continue
-		}
-
-		// 配置已写入被控端证书，结束进程以关闭等待点击的成功提示；结束失败不影响配对结果。
-		if err := process.Stop(); err != nil {
-			slog.Warn("结束 Moonlight 配对进程失败", "error", err)
-		}
-
-		return nil
-	}
-}
-
-// prepareServerForPairing 读取被控端标识并删除 Moonlight 中该被控端的旧条目，读取失败时返回空串，配对过程中再重试。
-func (launcher *Launcher) prepareServerForPairing(ctx context.Context, address string) string {
-	serverUUID, err := queryServerUUID(ctx, address)
-
-	if err != nil {
-		return ""
-	}
-
-	removedCount, err := launcher.forgetServerInSettings(serverUUID)
-
-	if err != nil {
-		slog.Warn("配对前删除 Moonlight 旧主机失败", "address", address, "error", err)
-	} else if removedCount > 0 {
-		slog.Info("配对前已删除 Moonlight 中该被控端的旧条目", "address", address, "count", removedCount)
-	}
-
-	return serverUUID
-}
-
-// checkPairExit 在 Moonlight 配对进程自行退出后，按配置中是否保存了启动前不存在的被控端证书判定结果。
-func (launcher *Launcher) checkPairExit(ctx context.Context, address string, serverUUID string, snapshot certificateSnapshot, exitError error, detail string) error {
-	if serverUUID == "" {
-		serverUUID, _ = queryServerUUID(ctx, address)
-	}
-
-	if serverUUID != "" {
-		isPaired, err := launcher.isServerNewlyPairedInSettings(serverUUID, snapshot)
-
-		if err == nil && isPaired {
-			return nil
-		}
-	}
-
-	var exitCodeError *exec.ExitError
-
-	if errors.As(exitError, &exitCodeError) {
-		return fmt.Errorf("%w: 退出码 %d: %s", ErrPairFailed, exitCodeError.ExitCode(), detail)
-	}
-
-	return fmt.Errorf("%w: Moonlight 已退出但没有保存被控端证书: %s", ErrPairFailed, detail)
-}
-
-// pinMaskingWriter 把写入内容里的配对 PIN 替换为星号后再写入目标，跨两次写入的 PIN 也能替换。
-type pinMaskingWriter struct {
-	mutex   sync.Mutex
-	target  io.Writer
-	pin     []byte
-	mask    []byte
-	pending []byte
-}
-
-// newPinMaskingWriter 创建替换 pin 的写入器，pin 为空时原样写入。
-func newPinMaskingWriter(target io.Writer, pin string) *pinMaskingWriter {
-	return &pinMaskingWriter{
-		target: target,
-		pin:    []byte(pin),
-		mask:   bytes.Repeat([]byte("*"), len(pin)),
-	}
-}
-
-// Write 替换已完整出现的 PIN 后写出，只有末尾恰好是 PIN 开头几位时才暂存到下一次写入。
-func (writer *pinMaskingWriter) Write(content []byte) (int, error) {
-	writer.mutex.Lock()
-	defer writer.mutex.Unlock()
-
-	if len(writer.pin) == 0 {
-		return writer.target.Write(content)
-	}
-
-	combined := append(writer.pending, content...)
-	combined = bytes.ReplaceAll(combined, writer.pin, writer.mask)
-	keep := getPinPrefixSuffixLength(combined, writer.pin)
-	writer.pending = append([]byte(nil), combined[len(combined)-keep:]...)
-
-	if _, err := writer.target.Write(combined[:len(combined)-keep]); err != nil {
-		return 0, err
-	}
-
-	return len(content), nil
-}
-
-// getPinPrefixSuffixLength 计算 content 末尾与 PIN 开头相同的最长字节数，不含完整 PIN。
-func getPinPrefixSuffixLength(content []byte, pin []byte) int {
-	for length := min(len(pin)-1, len(content)); length > 0; length-- {
-		if bytes.HasSuffix(content, pin[:length]) {
-			return length
-		}
-	}
-
-	return 0
-}
-
-// Flush 写出暂存的末尾字节，进程结束后调用。
-func (writer *pinMaskingWriter) Flush() {
-	writer.mutex.Lock()
-	defer writer.mutex.Unlock()
-
-	if len(writer.pending) == 0 {
-		return
-	}
-
-	_, _ = writer.target.Write(writer.pending)
-	writer.pending = nil
-}
-
-// lockedBuffer 是可并发写入的 limitedBuffer，进程运行期间也会读取。
-type lockedBuffer struct {
-	mutex  sync.Mutex
-	buffer limitedBuffer
-}
-
-func (locked *lockedBuffer) Write(content []byte) (int, error) {
-	locked.mutex.Lock()
-	defer locked.mutex.Unlock()
-
-	return locked.buffer.Write(content)
-}
-
-func (locked *lockedBuffer) String() string {
-	locked.mutex.Lock()
-	defer locked.mutex.Unlock()
-
-	return locked.buffer.String()
-}
-
-// limitedBuffer 只保留前 maxOutputBytes 字节的输出，超出部分丢弃。
-type limitedBuffer struct {
-	buffer bytes.Buffer
-}
-
-func (limited *limitedBuffer) Write(content []byte) (int, error) {
-	remaining := maxOutputBytes - limited.buffer.Len()
-
-	if remaining > 0 {
-		if len(content) < remaining {
-			remaining = len(content)
-		}
-
-		limited.buffer.Write(content[:remaining])
-	}
-
-	return len(content), nil
-}
-
-func (limited *limitedBuffer) String() string {
-	return strings.TrimSpace(limited.buffer.String())
 }

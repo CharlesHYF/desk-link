@@ -1,5 +1,8 @@
 # Moonlight 输出日志隐藏配对 PIN 回归用例
 > 创建日期：2026-12-12
+> 修改日期：2026-12-13
+
+**作废说明**：C-01、C-02 作废（2026-12-13，决定 81）：`Pair` 不再启动 Moonlight，PIN 不再出现在任何命令行参数或进程输出中，`pinMaskingWriter` 与对应测试已删除；PIN 与私钥不进入日志和错误信息改由 `unit/moonlight_test_cases.md` 的 MO-058 覆盖。
 
 ## 问题
 
