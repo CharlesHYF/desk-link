@@ -199,6 +199,7 @@ DeskLink 在自有实例的 `sunshine.conf` 中固定写入 `system_tray = disab
 | Options.StartTimeout | time.Duration | 否 | 默认 90 秒 | 等待健康检查通过的上限；Sunshine 完成编码器探测后才监听，实机 Windows x64 探测约 35 秒（2026-12-10 由 30 秒调整） |
 | Options.StopTimeout | time.Duration | 否 | 默认 10 秒 | 等待进程退出的上限，超时强制结束 |
 | Options.IsPortSetFree | func(ports.PortSet) bool | 否 | 默认 `IsPortSetFree` | 端口探测，测试时注入 |
+| Options.CandidateBases | []int | 否 | 为空时使用 `ports.CandidateBases()` | 候选基准端口；测试注入低于各系统临时端口段的候选，避免其他进程的出站连接占用测试端口 |
 | Options.ServiceControl | ServiceControl | 否 | nil 为子进程模式，非 nil 为服务模式 | 见下文"服务模式" |
 
 ### 业务流程
@@ -208,7 +209,7 @@ Start(ctx)
   +-- 已在运行 -----------------------------------------> ErrAlreadyRunning
   |
   +-- 创建配置目录，读取或生成凭据
-  +-- ports.SelectPortSet(LastBase, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
+  +-- ports.SelectPortSetFrom(LastBase, CandidateBases, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
   +-- WriteConfig(base)
   +-- 执行 `sunshine <conf> --creds <user> <pass>` --失败--> ErrCredentialsFailed
   +-- 启动 `sunshine <conf>`，环境重定向 HOME 与 XDG
@@ -261,7 +262,7 @@ Start(ctx)
   |
   +-- 已在运行 -----------------------------------------> ErrAlreadyRunning
   +-- 创建配置目录，读取或生成凭据
-  +-- ports.SelectPortSet(LastBase, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
+  +-- ports.SelectPortSetFrom(LastBase, CandidateBases, IsPortSetFree) --失败--> 包装 ErrNoFreePortSet
   +-- WriteConfig(base)  ------------------------失败--> 返回，不调用 ServiceControl
   +-- ServiceControl.Stop  清掉上次残留 ---------失败--> ErrServiceControlFailed
   +-- BinaryPath 非空时执行 --creds ------------失败--> ErrCredentialsFailed，不调用 Start

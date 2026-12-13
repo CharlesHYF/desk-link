@@ -1,6 +1,6 @@
 // 启动、停止并检查 DeskLink 自有 Sunshine 的健康状态，支持子进程与系统服务两种模式
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-13
 
 package sunshine
 
@@ -57,6 +57,8 @@ type Options struct {
 	StopTimeout time.Duration
 	// IsPortSetFree 为 nil 时使用 IsPortSetFree。
 	IsPortSetFree func(ports.PortSet) bool
+	// CandidateBases 为空时使用 ports.CandidateBases。
+	CandidateBases []int
 	// ServiceControl 为 nil 时以子进程运行 Sunshine，非 nil 时启停系统服务。
 	ServiceControl ServiceControl
 	RuntimeUser    *macdeploy.ConsoleUser
@@ -152,6 +154,10 @@ func NewManager(options Options) (*Manager, error) {
 		options.IsPortSetFree = IsPortSetFree
 	}
 
+	if len(options.CandidateBases) == 0 {
+		options.CandidateBases = ports.CandidateBases()
+	}
+
 	return &Manager{
 		options: options,
 		layout:  layout,
@@ -203,7 +209,7 @@ func (manager *Manager) Start(ctx context.Context) (ports.PortSet, error) {
 		return ports.PortSet{}, err
 	}
 
-	portSet, err := ports.SelectPortSet(instance.LastBase, manager.options.IsPortSetFree)
+	portSet, err := ports.SelectPortSetFrom(instance.LastBase, manager.options.CandidateBases, manager.options.IsPortSetFree)
 
 	if err != nil {
 		return ports.PortSet{}, fmt.Errorf("选择端口组失败: %w", err)
