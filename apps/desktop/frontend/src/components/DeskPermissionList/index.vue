@@ -28,7 +28,7 @@
 			variant="secondary"
 			:disabled="setupState.isPermissionActionPending"
 			data-action="restart-for-permissions"
-			@click="recheckPermissions"
+			@click="updatePermissionCheck('restart')"
 		>
 			{{ restartText }}
 		</ChButton>
@@ -36,7 +36,7 @@
 		<ChAlert
 			v-if="isStaleGrantHintVisible"
 			type="info"
-			title="系统设置里已打开仍显示未授权"
+			title="系统设置里已打开，这里仍显示未授权？"
 			data-testid="stale-grant-hint"
 		>
 			Sunshine 更新后系统会保留旧的授权条目，但它已失效。请在系统设置的列表中选中"Sunshine"，点"-"删除后，再点"去授权"重新添加。
@@ -100,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import { hasMissingPermission, openPermissionSettings, setupState, updatePermissionCheck } from "@/store";
 import { ICONS } from "@/utils/icons";
@@ -139,10 +139,6 @@ const CHECK_MESSAGES: Partial<Record<PermissionCheckState, string>> = {
 // 运行中的 Sunshine 读不到之后授予的权限，已在系统设置授权时需重启后复查
 const restartText = computed(() => (setupState.permissionStatus.isRestartRequired ? "重启 Sunshine 并复查" : "已在系统设置授权，重新检查"));
 
-// 用户点过重新检查但仍未授权时才提示，避免首次进入就提示删除条目
-const isRecheckedStillMissing = ref(false);
-const isStaleGrantHintVisible = computed(() => isRecheckedStillMissing.value && hasMissingPermission.value);
-
 const checkMessage = computed(() => CHECK_MESSAGES[setupState.permissionStatus.checkStatus]);
 const isStartAvailable = computed(() => ["idle", "expired", "unavailable"].includes(setupState.permissionStatus.checkStatus));
 
@@ -166,6 +162,9 @@ const permissionItems = computed<PermissionItem[]>(() => [
 	},
 ]);
 
+// 有可申请的未授权项时始终提示，Sunshine 换构建后系统设置里的旧条目仍显示打开但已失效
+const isStaleGrantHintVisible = computed(() => permissionItems.value.some((item) => item.canRequest));
+
 function buildPermissionItem(item: PermissionItemRespVO): Pick<PermissionItem, "state" | "settingsEntryName" | "canRequest" | "tagType"> {
 	const isMissing = item.status === "missing" || item.status === "not-determined";
 	let tagType: PermissionItem["tagType"] = "info";
@@ -182,14 +181,6 @@ function buildPermissionItem(item: PermissionItemRespVO): Pick<PermissionItem, "
 		canRequest: item.isRequired && item.isVerifiable && item.isRequestable && isMissing,
 		tagType,
 	};
-}
-
-/**
- * 重启 Sunshine 复查权限，复查完成后记录是否仍有未授权项
- */
-async function recheckPermissions(): Promise<void> {
-	await updatePermissionCheck("restart");
-	isRecheckedStillMissing.value = hasMissingPermission.value && setupState.permissionError === "";
 }
 
 /**

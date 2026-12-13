@@ -508,14 +508,9 @@ describe("系统权限步骤", () => {
 		wrapper.unmount();
 	});
 
-	it("重新检查后仍未授权时提示删除系统设置里失效的 Sunshine 条目后重新添加", async () => {
-		vi.spyOn(deskSetupSource, "updatePermissionCheck").mockResolvedValue(undefined);
+	it("仍有可申请的未授权项时直接提示删除系统设置里失效的 Sunshine 条目后重新添加", async () => {
 		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("missing", "missing"));
 		const wrapper = await mountAtPermissionStep();
-
-		expect(wrapper.find('[data-testid="stale-grant-hint"]').exists()).toBe(false);
-
-		await clickAction(wrapper, "restart-for-permissions");
 
 		const hint = wrapper.find('[data-testid="stale-grant-hint"]');
 
@@ -526,12 +521,22 @@ describe("系统权限步骤", () => {
 		wrapper.unmount();
 	});
 
-	it("重新检查后已全部授权时不显示失效条目提示", async () => {
+	it("全部授权后不显示失效条目提示", async () => {
 		vi.spyOn(deskSetupSource, "updatePermissionCheck").mockResolvedValue(undefined);
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("missing", "missing"));
 		const wrapper = await mountAtPermissionStep();
 
 		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("granted", "granted"));
 		await clickAction(wrapper, "restart-for-permissions");
+
+		expect(wrapper.find('[data-testid="stale-grant-hint"]').exists()).toBe(false);
+
+		wrapper.unmount();
+	});
+
+	it("权限无需授权时不显示失效条目提示", async () => {
+		vi.mocked(deskSetupSource.getPermissionStatus).mockResolvedValue(buildPermissionStatus("not-required", "not-required"));
+		const wrapper = await mountAtPermissionStep();
 
 		expect(wrapper.find('[data-testid="stale-grant-hint"]').exists()).toBe(false);
 
