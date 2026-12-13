@@ -89,3 +89,5 @@ macOS 用户会话日志导出使用 `DESKLINK_STRESS_SUNSHINE_RUNTIME_LOG=1 bas
 `bash test_cases/stress/runtime_lifecycle.sh` 使用随机回环地址和临时目录运行实际的生命周期认证、状态及停止受理。每轮核对当前操作、幂等重传、无令牌拒绝，阈值由 k6 判断。进程停止及系统恢复由实际安装态验收。
 
 `bash test_cases/stress/runtime_lifecycle.sh connection_quit` 使用隔离的本机会话接口及替身对端。压测带原编号的停止重传和替代会话校验，阈值见 `connection_quit.js`。
+
+实机证据采集脚本(`tools/diagnostics/`)是在单台设备上一次性运行的只读命令行脚本，没有对外接口、写操作或批量导入导出，压测：不适用。

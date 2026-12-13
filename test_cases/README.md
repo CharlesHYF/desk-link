@@ -10,6 +10,7 @@ test_cases/
   installer/unit/       Windows 安装器单元测试用例(app、layout、payload、setup、teardown、winsys)
   installer/regression/ Windows 安装器回归用例
   installer/manual/     Windows 安装器真机手工验证步骤
+  tools/unit/           仓库工具脚本单元测试用例(实机证据采集脚本)
   proto/                接口定义由 make proto-check 校验，接口行为测试在 host-service 与 core 的用例中
   stress/               压测脚本与报告，见 stress/README.md
 ```
