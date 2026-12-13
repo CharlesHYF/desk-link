@@ -105,20 +105,36 @@ apps/desktop/internal/presence/loginitem_other.go   其他系统空实现
 | Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `DeskLink` 值 | `"<当前 exe 路径>" --background` |
 | 其他 | 无 | 空实现 |
 
-- 应用启动时 `Presence.Start` 幂等注册：目标内容与现有内容一致时不写入，可执行文件路径变化（例如应用被移动）时覆盖。
-- 开发构建（版本为 `dev` 或以 `-dev` 结尾）跳过注册，避免开发时把临时二进制写进用户登录项。
-- 注册失败（路径为空、目录不可写、注册表拒绝）只记 Warn 日志，不影响启动。
-- 登录项始终注册，是否在登录后显示主窗口由 `isOpenWindowAtLogin` 决定：参数含 `--background` 且该设置为 false 时主窗口以隐藏状态创建，只常驻托盘；为 true 或不带参数时正常显示。
+- 登录项只在开机自启开关 `isLaunchAtLogin` 开启时存在。`Presence.Start` 按启动时读到的设置同步一次，之后每次设置保存成功（`OnChange`）再同步一次：开启时幂等注册，目标内容与现有内容一致时不写入，可执行文件路径变化（例如应用被移动）时覆盖；关闭时删除 plist 或 Run 值，不存在视为成功。
+- 开发构建（版本为 `dev` 或以 `-dev` 结尾）既不注册也不删除，避免开发时改动已安装版本的登录项。
+- 注册或删除失败（路径为空、目录不可写、注册表拒绝）只记 Warn 日志，不影响启动与设置保存，下次启动或保存时再同步。
+- 登录项启动带 `--background`，主窗口一律以隐藏状态创建，只常驻托盘或菜单栏；不带参数的普通启动正常显示。macOS 删除 plist 不卸载本次登录已加载的 launchd 作业，作业没有 `KeepAlive`，下次登录不再加载。
 
 ```ascii
 启动
   |
   +-- 参数含 --background? --否--> 显示主窗口
   |是
-  +-- isOpenWindowAtLogin? --是--> 显示主窗口
-  |否
   +-- 主窗口隐藏创建，只常驻托盘
+
+Start / 设置保存
+  |
+  +-- 开发构建? --是--> 跳过
+  |否
+  +-- isLaunchAtLogin? --是--> Register(当前可执行文件)
+  |否
+  +-- Unregister()
 ```
+
+### 与后台服务的区别
+开机自启开关只控制桌面应用（界面与托盘）的登录项，不影响 desk-link 后台服务：
+
+| 平台 | 后台服务的开机启动 | 依据 |
+| --- | --- | --- |
+| macOS | `/Library/LaunchDaemons/com.desklink.core.plist` 的 `RunAtLoad` 为 true，系统启动即运行；Sunshine 由 core 按需加载到用户会话 | `packages/core/macdeploy/plist.go` `writeDaemonEntries` |
+| Windows | 服务 `desk-link` 自动启动，`desk-link-sunshine` 手动启动并由 `desk-link` 启停 | `docs/modules/installer/layout.md` 服务定义 |
+
+所以关闭开机自启后本机仍可被远程控制，只是登录后没有托盘图标，被控提示条由下次打开的桌面应用显示。
 
 ## 卸载清理
 | 平台 | 清理 |
@@ -233,4 +249,4 @@ macOS 在最终核验期间可能短暂启动安装检查进程。先核对原�
 
 ### 普通打开与后台启动
 
-无 `--background` 的普通启动、用户点托盘"打开 DeskLink"、macOS 收到明确的 `ApplicationShouldHandleReopen` 时才可执行一次恢复流程。`--background` 来自现有登录项。即使 `isOpenWindowAtLogin=true` 让其显示窗口，该次启动仍只读取状态。窗口获焦、确认请求唤起窗口、状态轮询、权限检查和重连均只使用现有已运行的端点。恢复过程和安装状态见 [部署与恢复](setup.md#普通打开恢复)。退出开始后，同一桌面实例拒绝恢复。即使退出从原生菜单发起，排队的确认窗口更新、Dock 重新打开和托盘打开也都复核同一退出状态。已显示的确认提示随清空快照移除。另一个明确打开的桌面实例如果遇到 core 正在停止，等待旧实例结束后才可尝试恢复，整个等待受恢复预算限制。恢复预算为 120 秒：core 等 Sunshine 健康检查通过（上限 90 秒）后才报告 `running`，实测 Windows x64 从服务启动到 `running` 约 40 秒；原先 25 秒的预算会先提示后台超时再自行恢复（2026-12-10 调整）。
+无 `--background` 的普通启动、用户点托盘"打开 DeskLink"、macOS 收到明确的 `ApplicationShouldHandleReopen` 时才可执行一次恢复流程。`--background` 来自现有登录项。该次启动不显示主窗口，只读取状态。窗口获焦、确认请求唤起窗口、状态轮询、权限检查和重连均只使用现有已运行的端点。恢复过程和安装状态见 [部署与恢复](setup.md#普通打开恢复)。退出开始后，同一桌面实例拒绝恢复。即使退出从原生菜单发起，排队的确认窗口更新、Dock 重新打开和托盘打开也都复核同一退出状态。已显示的确认提示随清空快照移除。另一个明确打开的桌面实例如果遇到 core 正在停止，等待旧实例结束后才可尝试恢复，整个等待受恢复预算限制。恢复预算为 120 秒：core 等 Sunshine 健康检查通过（上限 90 秒）后才报告 `running`，实测 Windows x64 从服务启动到 `running` 约 40 秒；原先 25 秒的预算会先提示后台超时再自行恢复（2026-12-10 调整）。

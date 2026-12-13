@@ -1,7 +1,7 @@
 /**
  * 设置页通用设置区的单元测试：设置读取与保存、失败回滚、关闭窗口行为、本机设备名与语言选项
  * 创建日期：2026-12-08
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,13 +34,13 @@ vi.mock("@/services", () => ({
 }));
 
 const STORED_SETTINGS: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",
 };
 
-const OPEN_AT_LOGIN_SELECTOR = "[data-testid=\"open-window-at-login\"]";
+const LAUNCH_AT_LOGIN_SELECTOR = "[data-testid=\"launch-at-login\"]";
 
 let wrapper: VueWrapper | null = null;
 
@@ -83,7 +83,7 @@ describe("通用设置读取", () => {
 	it("挂载时经设置服务读取，开关与关闭窗口行为反映读取到的值", async () => {
 		fakeSource.getSettings.mockResolvedValue({
 			...STORED_SETTINGS,
-			isOpenWindowAtLogin: true,
+			isLaunchAtLogin: true,
 			isCloseToTray: false,
 		});
 
@@ -91,15 +91,17 @@ describe("通用设置读取", () => {
 		const radios = section.findAll("[data-testid=\"close-action\"] input[type=\"radio\"]");
 
 		expect(fakeSource.getSettings).toHaveBeenCalledTimes(1);
-		expect(section.find(OPEN_AT_LOGIN_SELECTOR).attributes("aria-checked")).toBe("true");
+		expect(section.find(LAUNCH_AT_LOGIN_SELECTOR).attributes("aria-checked")).toBe("true");
 		expect((radios[0].element as HTMLInputElement).checked).toBe(false);
 		expect((radios[1].element as HTMLInputElement).checked).toBe(true);
 	});
 
-	it("显示开机打开窗口与关闭窗口时，不再有启动时最小化与 English 选项", async () => {
+	it("显示开机自动启动与关闭窗口时，不再有启动时最小化与 English 选项", async () => {
 		const section = await mountSection();
 
-		expect(section.text()).toContain("开机时打开 DeskLink 窗口");
+		expect(section.text()).toContain("开机自动启动");
+		expect(section.text()).toContain("登录系统后在后台启动，不打开窗口");
+		expect(section.text()).not.toContain("开机时打开 DeskLink 窗口");
 		expect(section.text()).toContain("关闭窗口时");
 		expect(section.text()).not.toContain("启动时最小化到菜单栏");
 		expect(section.text()).not.toContain("开机时启动 DeskLink");
@@ -142,17 +144,17 @@ describe("通用设置读取", () => {
 });
 
 describe("通用设置保存", () => {
-	it("切换开机打开窗口保存全量设置", async () => {
+	it("切换开机自动启动保存全量设置", async () => {
 		const section = await mountSection();
 
-		await section.find(OPEN_AT_LOGIN_SELECTOR).trigger("click");
+		await section.find(LAUNCH_AT_LOGIN_SELECTOR).trigger("click");
 		await flushPromises();
 
 		expect(fakeSource.saveSettings).toHaveBeenCalledWith({
 			...STORED_SETTINGS,
-			isOpenWindowAtLogin: true,
+			isLaunchAtLogin: true,
 		});
-		expect(settingsState.settings.isOpenWindowAtLogin).toBe(true);
+		expect(settingsState.settings.isLaunchAtLogin).toBe(true);
 	});
 
 	it("选择退出保存 isCloseToTray 为 false", async () => {
@@ -187,11 +189,11 @@ describe("通用设置保存", () => {
 
 		const section = await mountSection();
 
-		await section.find(OPEN_AT_LOGIN_SELECTOR).trigger("click");
+		await section.find(LAUNCH_AT_LOGIN_SELECTOR).trigger("click");
 		await flushPromises();
 
 		expect(errorSpy).toHaveBeenCalledWith("设置文件不可写");
-		expect(settingsState.settings.isOpenWindowAtLogin).toBe(false);
-		expect(section.find(OPEN_AT_LOGIN_SELECTOR).attributes("aria-checked")).toBe("false");
+		expect(settingsState.settings.isLaunchAtLogin).toBe(false);
+		expect(section.find(LAUNCH_AT_LOGIN_SELECTOR).attributes("aria-checked")).toBe("false");
 	});
 });

@@ -1,7 +1,7 @@
 <!--
 Windows 卸载向导：确认并选择是否保留用户数据、执行卸载、完成
 创建日期：2026-12-04
-修改日期：2026-12-04
+修改日期：2026-12-13
 -->
 <template>
 	<InstallerFrame
@@ -100,6 +100,19 @@ Windows 卸载向导：确认并选择是否保留用户数据、执行卸载、
 					</span>
 				</li>
 			</ol>
+
+			<p
+				class="desk-muted uninstaller__caption"
+				data-testid="progress-caption"
+			>
+				<ChSpinner
+					:size="14"
+				/>
+
+				<span>
+					{{ progressCaption }}
+				</span>
+			</p>
 		</template>
 
 		<template
@@ -197,6 +210,7 @@ Windows 卸载向导：确认并选择是否保留用户数据、执行卸载、
 			<ChButton
 				v-else-if="step === 1"
 				disabled
+				data-action="uninstall-busy"
 			>
 				卸载中…
 			</ChButton>
@@ -262,6 +276,16 @@ const finished = ref<UninstallFinishedRespVO | null>(null);
 const unsubscribeHandlers: InstallerUnsubscribe[] = [];
 
 const canStartUninstall = computed(() => !hasActiveSession.value || isSessionConfirmed.value);
+
+const progressCaption = computed(() => {
+	const runningRow = stepRows.value.find((row) => row.state === "running");
+
+	if (runningRow) {
+		return `正在${runningRow.title}`;
+	}
+
+	return stepRows.value.length === 0 ? "正在准备卸载…" : "正在卸载…";
+});
 
 onMounted(() => {
 	unsubscribeHandlers.push(subscribeUninstallProgress(applyProgress));
@@ -393,6 +417,14 @@ async function quit(): Promise<void> {
 	display: inline-flex;
 	width: 14px;
 	height: 14px;
+}
+
+.uninstaller__caption {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 13px;
 }
 
 .uninstaller__leftovers {

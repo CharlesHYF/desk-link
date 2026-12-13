@@ -1,6 +1,6 @@
 // Windows 真实实现的系统入口、COM 初始化、系统目录查询与文件权限操作
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package winsys
 
@@ -179,6 +179,26 @@ func findExistingPath(path string) string {
 
 // UserAppDataDirs 从 ProfileList 枚举本地用户配置目录，只返回已存在的 AppData\Roaming\DeskLink 与 AppData\Local\DeskLink。
 func (systemInfo) UserAppDataDirs() ([]string, error) {
+	profilePaths, err := listUserProfilePaths()
+	if err != nil {
+		return nil, err
+	}
+
+	return BuildUserAppDataDirs(profilePaths, isExistingDir), nil
+}
+
+// UserWebViewDataDirs 从 ProfileList 枚举本地用户配置目录，返回 AppData\Roaming 下 DeskLink 程序的 WebView2 用户数据目录。
+func (systemInfo) UserWebViewDataDirs() ([]string, error) {
+	profilePaths, err := listUserProfilePaths()
+	if err != nil {
+		return nil, err
+	}
+
+	return BuildUserWebViewDataDirs(profilePaths, listSubdirNames), nil
+}
+
+// listUserProfilePaths 从 ProfileList 读取本地与域用户、微软账户用户的配置目录，读取失败的用户跳过。
+func listUserProfilePaths() ([]string, error) {
 	profileList, err := registry.OpenKey(registry.LOCAL_MACHINE, profileListRegistryPath, registry.ENUMERATE_SUB_KEYS|registry.WOW64_64KEY)
 	if err != nil {
 		return nil, fmt.Errorf("打开用户配置列表失败: %w", err)
@@ -205,7 +225,7 @@ func (systemInfo) UserAppDataDirs() ([]string, error) {
 		profilePaths = append(profilePaths, profilePath)
 	}
 
-	return BuildUserAppDataDirs(profilePaths, isExistingDir), nil
+	return profilePaths, nil
 }
 
 // isExistingDir 判断路径是否存在且是目录。

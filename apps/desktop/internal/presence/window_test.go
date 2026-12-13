@@ -1,6 +1,6 @@
 // 主窗口关闭到托盘、退出与后台启动显示判断的测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package presence
 
@@ -128,23 +128,6 @@ func TestShowMainWindowShowsWindow(t *testing.T) {
 }
 
 func TestShouldShowMainWindow(t *testing.T) {
-	testCases := []struct {
-		name              string
-		isBackgroundStart bool
-		isOpenAtLogin     bool
-		expected          bool
-	}{
-		{name: "正常启动总是显示", isBackgroundStart: false, isOpenAtLogin: false, expected: true},
-		{name: "正常启动且开启登录后打开窗口", isBackgroundStart: false, isOpenAtLogin: true, expected: true},
-		{name: "后台启动未开启登录后打开窗口不显示", isBackgroundStart: true, isOpenAtLogin: false, expected: false},
-		{name: "后台启动且开启登录后打开窗口显示", isBackgroundStart: true, isOpenAtLogin: true, expected: true},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			current := settings.Settings{IsOpenWindowAtLogin: testCase.isOpenAtLogin}
-
-			assert.Equal(t, testCase.expected, ShouldShowMainWindow(testCase.isBackgroundStart, current))
-		})
-	}
+	assert.True(t, ShouldShowMainWindow(false), "正常启动显示主窗口")
+	assert.False(t, ShouldShowMainWindow(true), "登录项后台启动只常驻托盘")
 }

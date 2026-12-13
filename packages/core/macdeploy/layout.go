@@ -1,6 +1,6 @@
 // macOS 部署目录布局与 DeskLink 自有路径校验
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-13
 
 package macdeploy
 
@@ -141,6 +141,7 @@ func (layout Layout) UserDataPaths(home string) []string {
 		filepath.Join(home, "Library", "Caches", AppBundleID),
 		filepath.Join(home, "Library", "Logs", "DeskLink"),
 		filepath.Join(home, "Library", "Preferences", AppBundleID+".plist"),
+		filepath.Join(home, "Library", "WebKit", AppBundleID),
 	}
 }
 
