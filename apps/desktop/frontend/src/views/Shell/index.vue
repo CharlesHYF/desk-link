@@ -1,7 +1,7 @@
 <!--
 桌面窗口外壳，按路由布局切换主界面、全屏页和安装器窗口
 创建日期：2026-12-04
-修改日期：2026-12-10
+修改日期：2026-12-11
 -->
 <template>
 	<div
@@ -545,5 +545,10 @@ async function disconnectController(): Promise<void> {
 	min-width: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
+	scrollbar-width: none;
+}
+
+.shell__content::-webkit-scrollbar {
+	display: none;
 }
 </style>

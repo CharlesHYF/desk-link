@@ -1,7 +1,7 @@
 /**
  * DeskLink 设备、连接、串流与原型状态的类型
  * 创建日期：2026-12-04
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-11
  */
 
 export type ViewState = "empty" | "loading" | "success" | "error";
@@ -132,12 +132,6 @@ export interface TransferBatch {
 	failedCount: number;
 }
 
-export interface ComponentVersion {
-	name: string;
-	current: string;
-	latest: string;
-}
-
 export interface InstallTask {
 	id: string;
 	title: string;
@@ -159,7 +153,6 @@ export interface DeskSnapshot {
 	devices: DeskDevice[];
 	transfers: TransferItem[];
 	controller: ControllerCapability;
-	componentVersions: ComponentVersion[];
 	releaseNotes: string[];
 	installTasks: InstallTask[];
 	uninstallTasks: InstallTask[];

@@ -1,6 +1,6 @@
 // tailnet 接口依赖的外部能力接口与哨兵错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 // Package remoteapi 在被控端 tailnet 地址上提供 ConnectRPC 接口，并按 WhoIs 或会话令牌鉴权。
 package remoteapi
@@ -69,7 +69,7 @@ type CredentialVerifier interface {
 type PairingSubmitter interface {
 	// RecordExistingPairings 在申请会话时记录 Sunshine 里已有的待配对请求，失败时不返回错误。
 	RecordExistingPairings(ctx context.Context, sessionID string)
-	SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string) error
+	SubmitPairingPin(ctx context.Context, sessionID string, pin string, clientName string, clientUniqueID string) error
 }
 
 // CertificateSource 提供本机 Sunshine 证书的指纹，未接入或读取失败时申请会话的响应不带指纹。

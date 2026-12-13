@@ -374,7 +374,7 @@ LocalService.ExportDiagnostics (带重试规则)
 | account、localMachine.name、os、tailnetIp、devices | 真实：`GetLocalStatus` 与 `ListPeerLinks` |
 | localMachine.lanIp、certificateFingerprint | 空字符串，随后由连接码状态读取写入 |
 | localMachine.connectCode、hasFixedPassword | 空字符串与 false，随后由连接码状态读取写入 |
-| connectionRecords、transfers、incomingFileNames、componentVersions、releaseNotes、installTasks、uninstallTasks | 空数组 |
+| connectionRecords、transfers、incomingFileNames、releaseNotes、installTasks、uninstallTasks | 空数组 |
 | controller | displayText 为空、1080p、60 Hz、无 HDR、decoderCodecs 为空 |
 | streamStats | null，后台暂无串流统计 |
 
