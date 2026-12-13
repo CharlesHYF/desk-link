@@ -25,24 +25,24 @@
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "6ca61bd177b2ca20a4e42926c9c84b11130ed61599cff00e3038f0a61e0b9f12",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/redact\t0.574s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t3.065s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t7.005s"
+   "output_sha256": "88874bce429e16711e817b69199364733c819a96dd0a52cbb8ddb182f3155e6d",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/redact\t0.558s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/ports\t3.559s\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/tailnet\t7.365s"
   },
   {
    "cmd": "go test ./packages/core/sunshine/... -count=1",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "1075c02211f373c6458311c3aaba8bf2063e26a2fa2a927f9051e7ce700cd3a7",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t17.889s"
+   "output_sha256": "c45305ba6c64433cc59ddf37e5fc2c36fd38796443be03e51aa6f1b5ae40f6b2",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t17.055s"
   },
   {
    "cmd": "go test ./apps/host-service/internal/connection/... ./apps/host-service/internal/diagnostics/... ./apps/host-service/internal/daemon/... -count=1",
    "claimed_exit": 0,
    "exit_code": 0,
    "replayed": true,
-   "output_sha256": "c33b1f04e37a820008fafc85245dcefc20c08a2be4a6adb5dd060678c674bf6c",
-   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t5.608s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/diagnostics\t6.077s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t8.063s"
+   "output_sha256": "3361680c5426637488903a95f89ccf7c356675b5dcc286da4c6a1b7c8e868fa9",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t5.520s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/diagnostics\t4.390s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/daemon\t8.013s"
   },
   {
    "cmd": "bash scripts/check.sh --changed 25e2a56b6e5e129d75205a024c96e9437fc6755f",
@@ -78,5 +78,5 @@
   }
  ],
  "summary": "配对参数脱敏、转发链路日志、连接路径记录均符合需求。redact、ports、tailnet、sunshine、connection、diagnostics、daemon 各包测试通过，scripts/check.sh --changed 通过，没有发现阻断问题。局域网通道的判定与源码一致。",
- "created_at": "2026-12-13T08:36:46Z"
+ "created_at": "2026-12-13T08:39:57Z"
 }
