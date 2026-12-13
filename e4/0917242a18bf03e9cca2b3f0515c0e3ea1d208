@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/moonlight-ui-errors",
+ "verified_sha": "e40917242a18bf03e9cca2b3f0515c0e3ea1d208",
+ "base_sha": "3e28ce8f3813f5dee9a745644d7731e48330aa91",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a2e83838a30521d0b",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/moonlight-ui-errors:e40917242a18",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "4dd02eea29ca80841e463934d6802f0e2ed082cb059a04bd0cd4538e73161b53",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t4.896s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.117s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/... ./apps/desktop/internal/connector/... ./apps/desktop/internal/deskservice/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "743924eff5ce434390d9111cf544cbdfdcd218193d712ae136c9684420907670",
+   "output_tail": "ld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000045.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000046.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000047.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000048.o) was built for newer 'macOS' version (26.0) than being linked (11.0)\nld: warning: object file (/private/var/folders/28/80hktq310x59_81_9n5y1qqh0000gn/T/go-link-3396374049/000049.o) was built for newer 'macOS' version (26.0) than being linked (11.0)"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 42bd836f7d3eed0021e37ff35d708ee7cc9888fa",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "go vet ./apps/desktop/internal/moonlight/",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/ -race -run 'Pair|Stream|LogTail|Preflight|CheckStream' -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "4308999ba1e42e245b01dc572b53b1ddde4c9391b0d569a88c7a1aed079a1485",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t13.751s"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/desktop/internal/moonlight/logwatch.go",
+   "line": 126,
+   "description": "macOS 按文件名秒级时间戳定位日志，同一秒另有 Moonlight 进程时可能读错，概率极低。",
+   "evidence": "findMoonlightLog；Moonlight main.cpp:467。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/decisions.md",
+   "line": 476,
+   "description": "决定 75 引用的 desk-link-sunshine src/nvhttp.cpp:912 不在检出内，未核对。",
+   "evidence": "moonlight-qt nvpairingmanager.cpp:359-370、computermanager.cpp PAIRED 分支已核对。"
+  }
+ ],
+ "summary": "作者引用的 Moonlight 源码属实：第 5 阶段 HTTPS pairchallenge 失败时不保存证书，真正问题是错误框停留导致等满超时。修复让日志失败标记优先于证书判定，且有测试覆盖；预检、日志监视、结束进程、PIN 与私钥保护均核对无缺陷，规范校验通过，指定测试与 -race 均通过。",
+ "created_at": "2026-12-13T09:46:51Z"
+}
