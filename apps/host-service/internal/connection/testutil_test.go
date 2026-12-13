@@ -571,13 +571,25 @@ func (clock *testClock) advance(duration time.Duration) {
 	clock.current = clock.current.Add(duration)
 }
 
-// fakeLinks 返回预设的对端链路快照。
+// fakeLinks 返回预设的对端链路快照，会话期间经 setLinks 替换。
 type fakeLinks struct {
+	mutex sync.Mutex
 	links []tailnet.PeerLink
 }
 
 func (links *fakeLinks) GetLinks() []tailnet.PeerLink {
+	links.mutex.Lock()
+	defer links.mutex.Unlock()
+
 	return links.links
+}
+
+// setLinks 替换链路快照，可与读取并发。
+func (links *fakeLinks) setLinks(peerLinks []tailnet.PeerLink) {
+	links.mutex.Lock()
+	defer links.mutex.Unlock()
+
+	links.links = peerLinks
 }
 
 // harness 是一套装配好的连接服务与全部假依赖。

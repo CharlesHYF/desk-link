@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-12
+ * 修改日期：2026-12-13
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -566,6 +566,11 @@ const MOCK_UNINSTALL_STEPS = [
 	{
 		stepId: "remove-program-files",
 		title: "删除程序文件",
+	},
+
+	{
+		stepId: "remove-webview-cache",
+		title: "删除界面缓存",
 	},
 
 	{
@@ -2610,7 +2615,7 @@ export const mockConnectionRecordDataSource: ConnectionRecordDataSource = {
 };
 
 const mockSettings: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "~/Downloads/DeskLink",

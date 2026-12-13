@@ -97,8 +97,10 @@ type Options struct {
 
 // connection 是与一台被控端的进行中连接。
 type connection struct {
-	deviceID     string
-	peerAddress  netip.Addr
+	deviceID    string
+	peerAddress netip.Addr
+	// peerName 是写入连接路径的对端名称，与连接记录的 peer_name 一致。
+	peerName     string
 	clientName   string
 	sessionID    string
 	sessionToken string
@@ -110,6 +112,11 @@ type connection struct {
 	cancel          context.CancelFunc
 	// heartbeatDone 在心跳协程退出后关闭。
 	heartbeatDone chan struct{}
+	// pathWatchDone 在链路变化监视协程退出后关闭。
+	pathWatchDone chan struct{}
+	// netstackAtStart 是会话开始时 tsnet netstack 的 UDP 累计计数，hasNetstackAtStart 为 false 表示没有读到。
+	netstackAtStart    tailnet.NetstackUDPStats
+	hasNetstackAtStart bool
 	// pin 只在尚未配对时有值，由 Service.mutex 保护。
 	pin string
 	// recordID 是该连接对应的连接记录编号，没有记录时为空。
@@ -150,6 +157,8 @@ type Service struct {
 	links                PeerLinkSource
 	resolver             DeviceResolver
 	now                  func() time.Time
+	paths                pathHistory
+	pathWatchInterval    time.Duration
 
 	mutex       sync.Mutex
 	isClosed    bool
@@ -244,6 +253,7 @@ func NewService(options Options) (*Service, error) {
 		remoteTimeout:        defaultRemoteTimeout,
 		displaySwitchTimeout: defaultDisplaySwitchTimeout,
 		heartbeatInterval:    defaultHeartbeatInterval,
+		pathWatchInterval:    defaultPathWatchInterval,
 		logger:               logger,
 		baseContext:          baseContext,
 		cancelBase:           cancelBase,
@@ -277,7 +287,7 @@ func (service *Service) Close(ctx context.Context) {
 	service.closeIdle()
 }
 
-// ConnectDevice 申请被控端会话、开启回环转发，尚未配对时生成 PIN，每次发起无论成败都记录一条控制侧连接记录。
+// ConnectDevice 申请被控端会话、开启回环转发，尚未配对时生成 PIN，每次发起无论成败都记录一条控制侧连接记录与连接路径。
 func (service *Service) ConnectDevice(ctx context.Context, request *connect.Request[desklinkv1.ConnectDeviceRequest]) (*connect.Response[desklinkv1.ConnectDeviceResponse], error) {
 	attempt := &connectAttempt{startedAt: service.now()}
 
@@ -294,9 +304,12 @@ func (service *Service) ConnectDevice(ctx context.Context, request *connect.Requ
 
 	if err != nil {
 		service.recordFailedAttempt(attempt, err)
+		service.recordAttemptPath(attempt, err)
 
 		return nil, err
 	}
+
+	service.recordAttemptPath(attempt, nil)
 
 	return response, nil
 }
@@ -546,7 +559,7 @@ func (service *Service) openLoopback(ctx context.Context, loopback LoopbackForwa
 	return ports.LoopbackForward{}, connect.NewError(connect.CodeInternal, fmt.Errorf("开启回环转发失败: %w", err))
 }
 
-// startConnection 登记连接、记录成功的连接，非 tailnet 地址记录已核对指纹并启动心跳协程。
+// startConnection 登记连接、记录成功的连接与会话开始时的 netstack 计数，非 tailnet 地址记录已核对指纹，并启动心跳与链路变化监视协程。
 func (service *Service) startConnection(deviceID string, peerAddress netip.Addr, clientName string, client desklinkv1connect.SessionServiceClient, loopback LoopbackForwarder, session *desklinkv1.RequestSessionResponse, pin string, attempt *connectAttempt) {
 	connectionContext, cancel := context.WithCancel(service.baseContext)
 	peerFingerprint := ""
@@ -559,6 +572,7 @@ func (service *Service) startConnection(deviceID string, peerAddress netip.Addr,
 	conn := &connection{
 		deviceID:        deviceID,
 		peerAddress:     peerAddress,
+		peerName:        attempt.peerName,
 		clientName:      clientName,
 		sessionID:       session.GetSessionId(),
 		sessionToken:    session.GetSessionToken(),
@@ -568,6 +582,7 @@ func (service *Service) startConnection(deviceID string, peerAddress netip.Addr,
 		context:         connectionContext,
 		cancel:          cancel,
 		heartbeatDone:   make(chan struct{}),
+		pathWatchDone:   make(chan struct{}),
 		pin:             pin,
 		recordID:        service.recordSucceededAttempt(attempt),
 	}
@@ -576,9 +591,12 @@ func (service *Service) startConnection(deviceID string, peerAddress netip.Addr,
 	service.connections[deviceID] = conn
 	service.mutex.Unlock()
 
+	conn.netstackAtStart, conn.hasNetstackAtStart = service.readNetstackStats(conn.peerAddress)
+
 	service.publishSessionEvent(SessionEstablished, conn)
 
 	go service.runHeartbeat(conn)
+	go service.watchPathChanges(conn, service.findLink(conn.peerAddress))
 }
 
 // submitPairingPin 在 PairingTimeout 内把 PIN 与控制端 Moonlight uniqueid 提交给被控端，连接结束时中止等待。
@@ -633,7 +651,7 @@ func (service *Service) endExistingConnection(ctx context.Context, deviceID stri
 	service.releaseConnection(ctx, conn, releaseByCaller)
 }
 
-// releaseConnection 停止心跳并移除连接，主动结束时还会通知被控端，仍是当前连接时才关闭回环转发。
+// releaseConnection 停止心跳与链路监视并移除连接、记录释放时的连接路径，主动结束时还会通知被控端，仍是当前连接时才关闭回环转发，最后记录本次会话的 netstack 计数增量。
 func (service *Service) releaseConnection(ctx context.Context, conn *connection, reason releaseReason) {
 	conn.cancel()
 
@@ -647,6 +665,8 @@ func (service *Service) releaseConnection(ctx context.Context, conn *connection,
 	service.mutex.Unlock()
 
 	service.finishRecord(conn, reason)
+	<-conn.pathWatchDone
+	service.recordPath(service.describePath(PathStageReleased, conn.peerName, conn.peerAddress, isLANPeer(conn.peerAddress)), nil)
 
 	if isCurrent {
 		service.publishSessionEvent(SessionReleased, conn)
@@ -663,6 +683,8 @@ func (service *Service) releaseConnection(ctx context.Context, conn *connection,
 	if isCurrent {
 		conn.loopback.Close(conn.deviceID)
 	}
+
+	service.logNetstackStats(conn)
 }
 
 // endRemoteSession 尽力结束被控端会话，失败只记录日志。

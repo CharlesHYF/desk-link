@@ -35,6 +35,10 @@
 | TN-029 | P0 | 延迟中位数 | - | 0、1、2、3、4、含离群值共六组样本 | 0、本身、平均、中位数、只用最近 3 次、离群值不影响 | 与预计一致 | Pass | TestLatencyTrackerMedian |
 | TN-030 | P1 | 对端隔离与清理 | 两个对端 | Record 后 Retain 其一 | 各自独立，未保留的对端记录被清除 | 与预计一致 | Pass | TestLatencyTrackerKeepsPeersSeparateAndRetains |
 | TN-031 | P0 | 链路快照 | 三个对端：直连、中继、离线 | Refresh | 按设备名排序；直连 12 ms、中继·东京 86 ms、离线延迟 0 且无地址 | 与预计一致 | Pass | TestRefreshBuildsLinksSortedByName |
+| TN-059 | P0 | 解析 netstack UDP 计数 | ExpVar 集合含 5 个计数键与无关键 | parseNetstackUDPStats | 5 个字段取对应值，无关键忽略 | 与预计一致 | Pass | TestParseNetstackUDPStatsReadsCounters |
+| TN-060 | P1 | netstack 计数缺失或类型不符 | 缺键、值为字符串、变量不是集合 | parseNetstackUDPStats | 均返回 ErrNetstackStatsUnavailable | 与预计一致 | Pass | TestParseNetstackUDPStatsRejectsMissingOrInvalidCounter，异常 |
+| TN-061 | P1 | 计数增量 | 结束值与开始值 | Subtract | 逐字段相减 | 与预计一致 | Pass | TestNetstackUDPStatsSubtract |
+| TN-062 | P0 | 节点读取 netstack 计数 | 未启动节点；不支持计数的假后端；返回固定计数的假后端 | GetNetstackUDPStats | 依次返回 ErrNotStarted、ErrNetstackStatsUnavailable、固定计数 | 与预计一致 | Pass | TestNodeGetNetstackUDPStats |
 | TN-032 | P1 | 离线对端不 ping | 同上 | Refresh | 离线对端 ping 次数为 0 | 与预计一致 | Pass | TestRefreshDoesNotPingOfflinePeers |
 | TN-033 | P0 | 最近 3 次中位数 | 同一对端连续 4 次 ping 100、10、20、30 ms | 连续 Refresh 4 次 | 依次为 100、55、20、20 ms | 与预计一致 | Pass | TestRefreshReportsMedianOfLastThreePings |
 | TN-034 | P1 | ping 失败降级 | 后端 ping 全部失败 | Refresh | 按状态判定，延迟为 0 | 与预计一致 | Pass | TestRefreshFallsBackToStatusWhenPingFails |

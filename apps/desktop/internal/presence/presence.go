@@ -1,6 +1,6 @@
 // 把本机被控会话状态分发给提示条窗口与托盘图标，并装配关闭到托盘与登录项
 // 创建日期：2026-12-08
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 // Package presence 负责被控端在场反馈：正在被控提示条、托盘菜单栏、关闭到托盘与登录项。
 package presence
@@ -99,12 +99,12 @@ func NewPresence(options Options) (*Presence, error) {
 	}, nil
 }
 
-// Start 安装托盘菜单、主窗口关闭处理，订阅设置与会话变化，并幂等注册登录项。
+// Start 安装托盘菜单、主窗口关闭处理，订阅设置与会话变化，并按开机自启开关同步登录项。
 // 需在 StartSessionWatch 之前调用，保证第一条会话状态不会漏掉。
 func (presence *Presence) Start() {
 	presence.options.MainWindow.SetCloseHandler(presence.window.HandleClosing)
 	presence.options.MainWindow.SetReopenHandler(presence.openMainWindow)
-	presence.options.Settings.OnChange(presence.window.ApplySettings)
+	presence.options.Settings.OnChange(presence.applySettings)
 
 	presence.tray.Install(TrayHandlers{
 		OpenMainWindow: presence.openMainWindow,
@@ -116,7 +116,18 @@ func (presence *Presence) Start() {
 		presence.options.ConnectRequests.AddConnectRequestListener(presence.scheduleConnectRequestWindow)
 	}
 
-	RegisterLoginItem(presence.options.LoginItem, presence.options.ExecutablePath, presence.options.Version, presence.logger)
+	presence.syncLoginItem(presence.options.Settings.Get())
+}
+
+// applySettings 让保存后的设置立即作用于关闭行为与登录项。
+func (presence *Presence) applySettings(current settings.Settings) {
+	presence.window.ApplySettings(current)
+	presence.syncLoginItem(current)
+}
+
+// syncLoginItem 按开机自启开关注册或移除登录项。
+func (presence *Presence) syncLoginItem(current settings.Settings) {
+	SyncLoginItem(presence.options.LoginItem, current.IsLaunchAtLogin, presence.options.ExecutablePath, presence.options.Version, presence.logger)
 }
 
 // OpenMainWindow 处理用户再次启动应用的打开操作，行为与托盘的"打开 DeskLink"一致，需在主线程调用。

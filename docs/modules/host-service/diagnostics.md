@@ -30,6 +30,7 @@ LocalService.ExportDiagnostics
 | ports.json | `base_port`（tailnet 对外基准端口，即标准基准端口）、`actual_set`（Sunshine 实际端口组，没有运行时为零值）、`is_reused_previous`（最近一次启动 Sunshine 时实际基准端口等于启动前保存的 `LastBase`，取自 `sunshine.Manager.IsReusedLastBase`；首次启动、回退到其他候选或 Sunshine 没有运行时为 false） |
 | tailnet.json | `login_state`、`account`（经 MaskEmail）、`tailnet_name`（经 RedactText）、`tailnet_ips`（经 MaskIP）、`peers`（每个对端的 `name` 与 `link_kind`，不含对端 IP 与直连端点） |
 | connection-records.json | 最近 `MaxRecordCount`（50）条连接记录，最新的在前 |
+| connection-paths.json | 控制端最近 `connection.MaxPathCount`（20）条连接路径，最新的在前：每次发起成功、失败、会话期间链路变化与连接释放各一条，字段为 `recorded_at`、`stage`、`peer_name`、`peer_address`、`channel`（`lan` 或 `tailnet`）、`tailnet_link`、`relay_region`、`endpoint`、`endpoint_family`、`endpoint_scope`，取值见 `docs/modules/host-service/connection.md` 的"连接路径"；只保存在内存，服务重启后为空列表，同样内容也写在 `logs/desk-link/` 的 `记录连接路径` 日志里 |
 | logs/desk-link/ | 服务日志目录（`daemon.GetLogDir()`）中最近 7 天修改过的 `desk-link.log` 及轮转备份 `desk-link.log.1..3`；macOS 该目录还含 launchd 输出的 `core.log`、`sunshine.log`，一并采集 |
 | logs/sunshine/ | macOS 已登记用户会话只读取 `sunshine/runtime/sunshine.log`，沿固定目录描述符打开并核验普通文件、归属和链接数。Windows 与开发模式保留顶层 `.log` 与 `.log.<数字>`。均只采集最近 7 天修改的文件 |
 
@@ -42,9 +43,13 @@ LocalService.ExportDiagnostics
 | --- | --- |
 | 账号邮箱 | `a***@example.com` |
 | tailnet IP、公网 IP | 末段替换为 `x`，回环地址与端口号保持原样 |
+| 连接路径的对端地址与直连端点 | IP 末段替换为 `x`，`endpoint_family` 与 `endpoint_scope` 保留，用于区分 IPv4/IPv6 与局域网/公网 |
 | 设备名 | 保留 |
 | 连接码、固定密码、令牌、凭据字段 | 值替换为 `***` |
+| Moonlight 与 Sunshine 日志里的配对参数（`salt`、`clientcert`、`clientchallenge`、`serverchallengeresp`、`clientpairingsecret` 等）与 `rikey` | 值替换为 `***`，保留参数名与 `uniqueid`、`uuid`、`devicename`、`phrase` |
 | PEM 私钥块、`tskey-`、`nodekey:`、`privkey:` | 整体替换为占位文字 |
+
+Sunshine 自有实例日志级别固定为 `info`，不打印请求参数；以后若改为 `debug`，`logs/sunshine/` 中 `salt -- <值>` 这类行同样经上述规则替换，见 `TestExportMasksPairingParametersInSunshineDebugLog`。端口转发诊断日志（`TCP 转发连接已结束` 等）写在 `logs/desk-link/`，只含地址、字节数与耗时，IP 按上表掩码。
 
 不读取：连接码、固定密码哈希（`connect-code.json`）、`local-api.json` 令牌、tsnet 状态目录、Sunshine 凭据与证书私钥。读取范围只有上表的来源。用户会话日志缺失时略过，路径或文件核验失败时写入 manifest。
 
@@ -64,7 +69,7 @@ LocalService.ExportDiagnostics
 | logging.RecentLogRetentionDays | 7 | 日志时间窗，以导出时间为基准，按文件修改时间判断，列表函数为 `logging.ListRecentLogFiles` |
 
 ## 接线
-- `daemon/apiservers.go` 的 `newDiagnosticsCollector` 创建 Collector 并经 `localservice.WithDiagnostics` 注入；日志目录为 `daemon.GetLogDir()`，与 `cmd/desk-link` 写日志的目录是同一个：设置了 `DESKLINK_DATA_DIR` 时为其下 `logs`，macOS 为 `/Library/Logs/DeskLink`，Windows 为数据目录下 `logs`；目录解析失败时记录警告并不含服务日志。
+- `daemon/apiservers.go` 的 `newDiagnosticsCollector` 创建 Collector，`Paths` 取本地接口的 `connection.Service` 并经 `localservice.WithDiagnostics` 注入；日志目录为 `daemon.GetLogDir()`，与 `cmd/desk-link` 写日志的目录是同一个：设置了 `DESKLINK_DATA_DIR` 时为其下 `logs`，macOS 为 `/Library/Logs/DeskLink`，Windows 为数据目录下 `logs`；目录解析失败时记录警告并不含服务日志。
 - `cmd/desk-link/main.go` 运行后台服务时日志写入 `GetLogDir()` 下按大小轮转的 `desk-link.log`（备份 `desk-link.log.1..3`，见 `docs/modules/core/logging.md`），日志文件无法打开时只写 stderr。deploy 等一次性子命令不写日志文件。
 - `sunshine_version` 经运行中 Sunshine 的 `/serverinfo` 读取 `appversion`，超时 2 秒；Sunshine 没有运行时为空串且不记录错误，读取失败时为空串并在 `errors` 记录原因。
 

@@ -354,7 +354,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 1. 并行调用 `loadDeployStatus` 与 `refreshPermissionStatus`，不串行等待，两个调用都是本机进程内调用，远小于验收要求的 10 秒。
 2. `unsupported`：结束，不显示任何部署与权限界面。
 3. `not-deployed` 或 `bundle-not-installed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`；`bundle-not-installed` 时部署页显示后端文案（请先把 DeskLink 拖进应用程序再打开）并禁用继续。
-4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。
+4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。`setupState.isDeploying` 期间"立即更新"显示加载，"稍后"禁用，隐藏关闭按钮且点遮罩不关闭，`data-testid="service-update-progress"` 显示"正在更新后台服务，请在系统授权框中输入本机密码"；引导页"部署后台服务"一步同样禁用"上一步"并显示 `deploy-progress`"正在部署后台服务，请在系统授权框中输入本机密码"。macOS 卸载没有界面入口（删除应用后由后台服务清理），不需要加载状态。
 5. `isReauthRequired` 为 true：打开 `ReauthDialog`"更新后需要重新授权"，文案写明先移除旧的 DeskLink 条目再重新添加并勾选；"去授权"打开屏幕录制设置，"稍后"调用 `acknowledgeReauth` 并关闭；弹窗打开期间窗口重新获得焦点会重新检测，授权恢复后自动关闭。
 6. 查询失败不阻塞界面，错误写入 `deployError` 或 `permissionError`。
 
@@ -420,7 +420,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 
 ## 设置页数据接入
 ### 设置服务
-设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isOpenWindowAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
+设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isLaunchAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
 
 `store/modules/settings.ts`：
 | 动作 | 行为 |
@@ -458,14 +458,14 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | --- | --- |
 | 欢迎与许可 | GPL-3.0 全文（`GetLicenseText("product")`）、所含组件及各自许可，勾选同意后才能下一步 |
 | 安装位置 | 默认 `C:\Program Files\DeskLink`，可手输或点浏览；显示所需与可用空间，空间不足或目录无效时禁止下一步；创建桌面快捷方式默认勾选；覆盖安装时路径只读并显示旧版本 |
-| 安装进度 | 按 `installer:progress` 显示步骤状态；失败时显示原因与诊断日志路径，可重试或退出 |
+| 安装进度 | 标题全新安装为"正在安装"、覆盖安装为"正在覆盖安装"；按 `installer:progress` 显示步骤状态；执行期间主按钮禁用并显示"安装中…"，`data-testid="progress-caption"` 显示旋转图标与当前步骤文案：有 `running` 步骤时为"正在"加该步骤标题，尚无进度时为"正在准备安装…"；失败时去掉当前步骤文案，显示原因与诊断日志路径，可重试或退出 |
 | 完成 | 立即启动 DeskLink 默认勾选，点完成调用 `LaunchDesktop`（普通权限）后退出；启动失败时显示原因并停留 |
 
 ### 卸载向导
 | 步骤 | 内容 |
 | --- | --- |
 | 确认 | "保留我的数据（设置、连接记录、配对信息）"默认不勾选；有活动会话时显示"有一个远程会话正在进行，卸载会立即断开它"，勾选确认后才能卸载 |
-| 卸载 | 按 `uninstaller:progress` 显示步骤状态 |
+| 卸载 | 按 `uninstaller:progress` 显示步骤状态；主按钮禁用并显示"卸载中…"；`progress-caption` 显示旋转图标与当前步骤文案，规则同安装向导，尚无进度时为"正在准备卸载…"；收到结束事件后进入完成页 |
 | 完成 | 列出残留项的项目、原因与手动处理方法，需要重启时提示，保留数据时列出数据目录；前置校验失败时显示原因与日志路径 |
 
 ### 访问边界

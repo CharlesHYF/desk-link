@@ -2,7 +2,7 @@
 
 // 校验部署布局的路径拼接与自有路径判定
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-13
 
 package macdeploy
 
@@ -85,6 +85,7 @@ func TestLayoutUserDataPaths(t *testing.T) {
 		"/Users/alice/Library/Caches/com.desklink.app",
 		"/Users/alice/Library/Logs/DeskLink",
 		"/Users/alice/Library/Preferences/com.desklink.app.plist",
+		"/Users/alice/Library/WebKit/com.desklink.app",
 	}, paths)
 
 	for _, path := range paths {

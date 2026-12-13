@@ -1,6 +1,6 @@
 // 暴露给桌面界面的设置读取、保存与文件接收目录选择
 // 创建日期：2026-12-08
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package settings
 
@@ -22,18 +22,18 @@ const chooseDirectoryTitle = "选择文件接收目录"
 
 // SettingsResponse 是返回给界面的全部设置。
 type SettingsResponse struct {
-	IsOpenWindowAtLogin bool   `json:"isOpenWindowAtLogin"`
-	IsCloseToTray       bool   `json:"isCloseToTray"`
-	Language            string `json:"language"`
-	FileReceiveDir      string `json:"fileReceiveDir"`
+	IsLaunchAtLogin bool   `json:"isLaunchAtLogin"`
+	IsCloseToTray   bool   `json:"isCloseToTray"`
+	Language        string `json:"language"`
+	FileReceiveDir  string `json:"fileReceiveDir"`
 }
 
 // SettingsSaveRequest 是界面提交的全量设置。
 type SettingsSaveRequest struct {
-	IsOpenWindowAtLogin bool   `json:"isOpenWindowAtLogin"`
-	IsCloseToTray       bool   `json:"isCloseToTray"`
-	Language            string `json:"language"`
-	FileReceiveDir      string `json:"fileReceiveDir"`
+	IsLaunchAtLogin bool   `json:"isLaunchAtLogin"`
+	IsCloseToTray   bool   `json:"isCloseToTray"`
+	Language        string `json:"language"`
+	FileReceiveDir  string `json:"fileReceiveDir"`
 }
 
 // SettingsService 是暴露给界面的 Wails 服务，方法名与 JSON 字段名是界面的调用契约，不得改名。

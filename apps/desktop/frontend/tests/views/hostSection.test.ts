@@ -1,7 +1,7 @@
 /**
  * 设置页被控设置区的单元测试：允许被控开关与权限引导、固定密码、确认、接收目录与局域网连接
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 
@@ -54,7 +54,7 @@ vi.mock("@/services", () => ({
 }));
 
 const STORED_SETTINGS: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "/Users/demo/Downloads/DeskLink",

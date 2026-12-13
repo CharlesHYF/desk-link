@@ -21,7 +21,7 @@
 
 ## 执行步骤
 ### 功能描述
-`cleanup.Run` 按下表顺序执行。Sunshine 停止失败时立即返回并保留部署数据以便重试。
+`cleanup.Run` 按下表顺序执行。步骤 2 有任何失败（停止失败或 plist 删除失败）时立即返回并保留部署数据以便重试。
 
 | 步骤 | 动作 | 成功判定 |
 | --- | --- | --- |
@@ -30,14 +30,16 @@
 | 3 删除数据与日志 | 删除 `/Library/Application Support/DeskLink` 与 `/Library/Logs/DeskLink` | 路径不存在视为成功 |
 | 4 移除防窥辅助程序 | `launchctl bootout system/com.desklink.privacy`，删除 `/Library/LaunchDaemons/com.desklink.privacy.plist` 与 `/Library/PrivilegedHelperTools/com.desklink.privacy` | 命令报告服务未加载（退出码 3、5、113 等）与路径不存在均视为成功 |
 | 5 清除 pf 规则 | 仅当 `/etc/pf.anchors/com.desklink` 存在时执行 `pfctl -a com.desklink -F all` 并删除该文件 | pfctl 失败仍删除文件，失败计入报告 |
-| 6 删除用户数据 | 枚举 UsersRoot 下含 `Library` 目录的用户，删除 `Layout.UserDataPaths(home)` 的四个路径与桌面应用登录项 `Library/LaunchAgents/com.desklink.desktop.plist` | 路径不存在视为成功 |
+| 6 删除用户数据 | 枚举 UsersRoot 下含 `Library` 目录的用户，删除 `Layout.UserDataPaths(home)` 的五个路径（含 `Library/WebKit/com.desklink.app`）与桌面应用登录项 `Library/LaunchAgents/com.desklink.desktop.plist`；删除前解析父目录，从主目录到父目录之间有符号链接时跳过该路径并记为失败 | 路径或父目录不存在视为成功 |
 | 7 清除授权记录 | `tccutil reset ScreenCapture com.desklink.app` 与 `tccutil reset Accessibility com.desklink.app` | 失败只记日志，不计入失败步骤 |
 | 8 移除自身 | 删除 CorePlist 与 HelperBinary，最后执行 `launchctl bootout system/com.desklink.core` | 该命令会终止本进程，所以放最后 |
 
 规则：
 
 - 每次删除前调用 `macdeploy.ValidateOwnedPath`，不通过则跳过并记为失败；删除符号链接时只删链接本身，不进入指向的目录。
-- 步骤 1 至 6 有任一失败时跳过步骤 8，保留服务，下次开机 appwatch 会再次走判定与清理。
+- 步骤 1 至 6 有任一失败时跳过步骤 8，保留服务；core plist 的 `StartInterval` 每 300 秒唤醒一次，下次唤醒或开机时 appwatch 再次走判定与清理。
+- 用户主目录下的路径由用户自己控制，清理以 root 运行，`os.RemoveAll` 会跟随父目录中的符号链接；所以步骤 6 用 `filepath.EvalSymlinks` 比较主目录与父目录的相对路径，不一致即跳过，避免删除主目录外同名的 `DeskLink` 目录。检查与删除之间仍有极短的竞态窗口。
+- 卸载后不能由应用删除的内容：屏幕录制与辅助功能授权记录只能尝试 `tccutil reset`，效果未在真机核实；本次登录已加载的 `gui/<uid>/com.desklink.desktop` launchd 作业在注销前仍在内存中（plist 已删除，没有 `KeepAlive`，下次登录不再加载）。DeskLink 不写钥匙串，没有钥匙串条目需要清理。
 - 残留模式（`IsResidueMode = true`，重新安装时清理旧残留）跳过步骤 1、7 与 8。
 - 失败项先用 Logger 记录；步骤 3 删除日志目录之后改为执行 `logger -t desk-link <消息>` 写入系统统一日志，该命令失败时回退到 Logger。
 - 保留不碰：`/Applications/Sunshine.app`、`~/Library/Application Support/Tailscale`、用户自己的 Moonlight 与其配置，以及 Sunshine 的系统授权记录。

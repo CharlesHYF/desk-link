@@ -356,5 +356,19 @@ Run: 立即 Refresh 一次，之后每 interval 一次；失败时记录日志�
 | `ErrNotStarted` | 节点未启动 | 调用方先 Start |
 | 包装的后端错误 | 读取状态失败（如控制服务器不可达） | `Run` 记录日志并保留上一次列表，界面显示"无法连接 Tailscale 服务器，设备列表可能不是最新的" |
 
+## netstack UDP 计数
+### 功能描述
+`Node.GetNetstackUDPStats` 读取 tsnet 内置 gVisor netstack 自启动以来的 UDP 累计计数（`NetstackUDPStats`：`PacketsReceived`、`ReceiveBufferErrors`、`PacketsSent`、`PacketSendErrors`、`DroppedPackets`），`Subtract` 计算两次读取的差值。控制端连接服务在会话开始与结束各读一次，记录本次会话 tsnet 侧接收缓冲溢出的数据报数，见 `docs/modules/host-service/connection.md` 的"会话 tsnet UDP 统计"。实现在 `netstack_stats.go`。
+
+### 实现依据
+- 经 `tsnet.Server.Sys()` 取 `tsd.System.Netstack`，断言为 `*netstack.Impl` 后读 `ExpVar()`，键名 `counter_udp_packets_received`、`counter_udp_receive_buffer_errors`、`counter_udp_packets_sent`、`counter_udp_packet_send_errors`、`counter_dropped_packets`（tailscale.com v1.102.4 `wgengine/netstack/netstack.go:2216`、`:2340` 到 `:2349`）。
+- tailscale 没有暴露这些计数的公开接口；`tsnet.Server.Sys` 注明不是稳定接口（`tsnet/tsnet.go:2247`）。升级 tailscale 后类型或键名变化时返回 `ErrNetstackStatsUnavailable`，调用方跳过统计，不影响连接；升级时用 `netstack_stats_test.go` 与本机离线启动 tsnet 读取一次核对。
+
+### 异常与错误码
+| 错误 | 触发条件 |
+| --- | --- |
+| `ErrNotStarted` | 节点未启动 |
+| `ErrNetstackStatsUnavailable` | 后端不是 tsnet（测试假后端）、`Sys()` 中没有 netstack、ExpVar 不是集合或缺少计数键 |
+
 ## 测试
 单元测试在 `packages/core/tailnet/*_test.go`（监听见 `listen_test.go`，拨号与 UDP 监听见 `transport_test.go`，对端查找见 `peer_test.go`），用例清单见 `test_cases/core/unit/tailnet_test_cases.md`。真实 tsnet 后端需要 Tailscale 账号与网络，单元测试覆盖其配置构造、日志上传关闭与登录链接不进日志(用 testcontrol 控制服务器跑真实后端)，登录、WhoIs、ping 的真实行为需要实机验证。
