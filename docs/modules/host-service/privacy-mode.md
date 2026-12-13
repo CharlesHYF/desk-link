@@ -4,7 +4,7 @@
 > 所属应用：apps/host-service（设置保存、会话接线）、apps/desktop（设置页开关）、Sunshine 分支（遮罩窗口）
 > 关联表：无，设置保存在 `remote-control.json`
 > 关联服务：`hostinfo.Provider`、`session.Manager`、`daemon.hostStream`、`packages/core/sunshine.Client`、Sunshine 分支 `/api/desklink/privacy-mode`
-> 需求来源：docs/prd.md 3.10，验收标准 23、24；取舍见 docs/decisions.md 64 至 66
+> 需求来源：docs/prd.md 3.10，验收标准 23、24；取舍见 docs/decisions.md 68 至 70
 
 ## 总览
 ```ascii

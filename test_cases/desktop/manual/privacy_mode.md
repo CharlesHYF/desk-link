@@ -1,6 +1,6 @@
 # 被控端防窥模式两台真机实测步骤
 > 用途：两台真机上验证 PRD 3.10 防窥模式与验收标准 23、24，覆盖 `docs/modules/host-service/privacy-mode.md` 与 Sunshine 分支 `docs/modules/macos-privacy.md`、`docs/modules/windows-privacy.md` 描述的行为
-> 类型：手工实测，没有对应的自动化测试代码；单元测试用例见 `test_cases/host-service/unit/privacy_mode_test_cases.md` 与 `test_cases/desktop/unit/frontend_test_cases.md` FE-106 至 FE-112
+> 类型：手工实测，没有对应的自动化测试代码；单元测试用例见 `test_cases/host-service/unit/privacy_mode_test_cases.md` 与 `test_cases/desktop/unit/frontend_test_cases.md` FE-113 至 FE-119
 
 ## 前置条件
 - 两台电脑，被控端分别用 macOS 14 及以上与 Windows 10 2004 及以上各测一遍，控制端任意系统。

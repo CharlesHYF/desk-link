@@ -468,7 +468,7 @@
 **影响**：用户本来就能写入的目录（其他磁盘、`C:\` 下自建的目录）都可以作为接收目录；`C:\Windows`、`C:\Program Files` 和其他用户的配置目录，标准用户没有写入权限，仍被拒绝；`C:\ProgramData` 根目录对 Users 组开放新建文件与子目录，现在可以作为接收目录，用户本来就能写入，不构成越权。访问控制从已打开的目录句柄读取。没有用户登录控制台时，仍然所有目录都不允许。
 **放弃的方案**：去掉 Windows 的位置校验，服务会以 SYSTEM 身份写入任意目录；维护允许的磁盘或目录白名单，需要用户另外配置，也挡不住白名单内用户无权写入的目录。
 
-## 64. 防窥模式恢复为被控端设置开关，两端都用遮罩窗口（2026-12-12）
+## 68. 防窥模式恢复为被控端设置开关，两端都用遮罩窗口（2026-12-12）
 **选择**：
 - 需求变更恢复 prd.md 3.10：被控端设置页"被控"分区新增"防窥模式"开关，默认关闭，保存在 `remote-control.json` 的 `is_privacy_mode_enabled`；开启后每次会话在被控端所有物理显示器上显示黑色遮罩与提示文字，串流画面不受影响。
 - Windows 与 macOS 都用 Sunshine 进程内的置顶遮罩窗口，并把遮罩排除出抓屏；不安装虚拟显示驱动，不关闭物理显示器，不切换抓屏显示器。
@@ -479,7 +479,7 @@
 **影响**：`docs/modules/host-service/privacy-mode.md`；prd.md 3.10、验收 23 与 24 改写；`LocalService` 新增 `SetPrivacyModeEnabled`，`GetLocalStatusResponse` 新增 `is_privacy_mode_enabled`（字段号 5）。
 **放弃的方案**：沿用原 3.10 的 Windows 虚拟显示器加关闭物理屏，需要维护 Indirect Display Driver 与显示布局回滚；控制端会话面板开关，需要协议、界面与被控端授权三处改动，且被控端用户无法决定自己的屏幕是否被遮挡。
 
-## 65. Windows 防窥用 Sunshine 进程内的 WDA_EXCLUDEFROMCAPTURE 遮罩窗口（2026-12-12）
+## 69. Windows 防窥用 Sunshine 进程内的 WDA_EXCLUDEFROMCAPTURE 遮罩窗口（2026-12-12）
 **选择**：Sunshine 分支新增 `src/platform/windows/desklink_privacy_overlay.cpp`：专用线程运行消息循环，抓屏开始时为每个显示器创建 `WS_POPUP` 窗口（`WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`，不透明度 255），显示前调用 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`，调用失败时销毁该窗口，串流不遮挡；抓屏结束 5 秒后或会话开关关闭时立即销毁。
 **依据**（2026-12-12 在 Windows 虚拟机实测，10.0.26300 ARM64，1024x768 单显示器，交互会话 1，数据见 notes.md 调查记录"Windows 防窥原型"）：
 - 不设置排除时，DDA、BitBlt、BitBlt+CAPTUREBLT 三种抓屏都抓到遮罩（平均亮度 31.4，黑色占 86.3%）；设置 `WDA_EXCLUDEFROMCAPTURE` 后三种抓屏都只抓到下层白色背景（平均亮度 255.0），`GetWindowDisplayAffinity` 读回 0x11。
@@ -490,7 +490,7 @@
 **代价**：需要 Windows 10 2004 及以上；没有在物理显示器、多显示器、独立显卡与 Sunshine 进程内实测；本仓库无法本机编译 Windows 版 Sunshine，依赖 GitHub windows-2022 构建验证；安全桌面（UAC、锁屏）不在遮罩范围内。
 **放弃的方案**：desk-link 服务创建遮罩，服务以 LocalSystem 运行在会话 0，无法在用户桌面创建窗口，需要另起会话内辅助进程；单独的遮罩辅助程序，需要额外的进程管理与崩溃恢复，且要用排除接口时仍必须把窗口放在用户会话；虚拟显示器方案，见 64。
 
-## 66. desk-link 通过 Sunshine 运行时接口设置会话防窥，macOS 无托盘时运行主线程事件循环（2026-12-12）
+## 70. desk-link 通过 Sunshine 运行时接口设置会话防窥，macOS 无托盘时运行主线程事件循环（2026-12-12）
 **选择**：
 - Sunshine 分支新增 `GET/POST /api/desklink/privacy-mode`（与其他管理接口相同的认证与 CSRF 校验），正文 `{"enabled":bool}`；遮罩生效条件为 `desklink_privacy_mode` 配置或会话开关任一为真，会话开关关闭时立即移除遮罩，不等 5 秒。
 - desk-link 在会话建立后（`RequestSession` 返回前）按设置调用，会话结束时在 `CloseApp` 之前关闭，Sunshine 启动后关闭，会话中切换显示器重启 Sunshine 后按设置恢复；失败只记录日志。

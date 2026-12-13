@@ -287,7 +287,7 @@
 
 ## 调查记录：macOS 防窥遮罩现状核实（2026-12-12）
 
-核实对象为 Sunshine 分支 master `925dc085` 与 desk-link main `f3e78d91`，结论用于决定 64 至 66。
+核实对象为 Sunshine 分支 master `925dc085` 与 desk-link main `f3e78d91`，结论用于决定 68 至 70。
 - 触发：遮罩只由 Sunshine 配置 `desklink_privacy_mode` 打开（`src/config.h:148-149`，默认 false 见 `src/config.cpp:778-779`，解析见 `src/config.cpp:1773-1774`）。ScreenCaptureKit 抓屏开始时在 `captureVideo` 中先显示遮罩再建过滤器（`src/platform/macos/sc_capture.mm:245-246`），过滤器用 `initWithDisplay:excludingWindows:` 排除遮罩（同文件 264 行），抓屏对象释放时安排 5 秒后移除（同文件 122 行）。AVFoundation 回退路径无法排除窗口，按未防护上报并不显示遮罩（`src/platform/macos/display.mm:572-573`）。
 - 窗口：`NSWindow` 无边框、`CGShieldingWindowLevel`、黑色不透明、`ignoresMouseEvents = YES`、加入所有空间（`src/platform/macos/desklink_privacy_overlay.mm:33-72`）。只覆盖被抓屏的那一个显示器。
 - 线程：创建与销毁经 `dispatch_async` 与 `dispatch_after` 投递到主队列（同文件 86-105 行），主线程 3 秒无响应按失败处理（`MAIN_THREAD_TIMEOUT`），移除宽限 5 秒（`HIDE_GRACE_PERIOD`）。
