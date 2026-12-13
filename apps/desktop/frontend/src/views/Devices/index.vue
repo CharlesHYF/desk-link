@@ -27,7 +27,7 @@
 				type="info"
 				title="未登录 Tailscale"
 			>
-				登录后可以看到同账号下的所有设备并一键连接；未登录时只能用"IP + 连接码"连接。
+				登录后可以看到同账号下的所有设备并一键连接；未登录时只能用"设备 ID + 验证码"连接。
 
 				<div
 					class="devices__signin-actions"
@@ -46,7 +46,7 @@
 						data-action="go-connect-code"
 						@click="router.push('/connect-code')"
 					>
-						用连接码连接
+						用设备 ID 连接
 					</ChButton>
 				</div>
 			</ChAlert>

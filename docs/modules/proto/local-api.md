@@ -75,11 +75,12 @@ apps/host-service/internal/daemon/apiservers.go   监听、写发现文件与启
 | EndActiveSession | 一元 | 无 | 空 | 本机用户断开当前会话，令牌立即失效，允许下一个会话，断开原因记为被控端本地断开；成功后刷新临时连接码并经 `WatchConnectRequests` 推送 `is_state_changed`；没有会话时返回 `NotFound` 且不刷新 |
 | ListPeerLinks | 一元 | 无 | peer_links：name、dns_name、kind、region_name、latency_ms | 对端链路类型与最近延迟，取自链路监视器的最近快照，每 5 秒刷新 |
 
-| GetConnectCodeInfo | 一元 | 无 | temporary_code、has_fixed_password、is_confirm_required、is_suspended、lan_ips、certificate_fingerprint、is_lan_connect_allowed | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地、100.64.0.0/10 与 fd7a:115c:a1e0::/48 地址，按私网 IPv4（192.168、10、172.16）、其他 IPv4、ULA、其他 IPv6 排序，界面只取第一个；certificate_fingerprint 是局域网接口 TLS 证书的 SHA-256，大写十六进制，供控制端核对，局域网接口没有创建时为空；is_lan_connect_allowed 是否允许局域网连接码连接，默认 true |
-| RefreshConnectCode | 一元 | 无 | temporary_code | 手动刷新临时连接码 |
+| GetConnectCodeInfo | 一元 | 无 | temporary_code、device_code、verification_mode、has_fixed_password、is_confirm_required、is_suspended、lan_ips、certificate_fingerprint、is_lan_connect_allowed | 连接码页面与设置读取状态，lan_ips 不含回环、链路本地、100.64.0.0/10 与 fd7a:115c:a1e0::/48 地址，按私网 IPv4（192.168、10、172.16）、其他 IPv4、ULA、其他 IPv6 排序，界面只取第一个；certificate_fingerprint 是局域网接口 TLS 证书的 SHA-256，大写十六进制，供控制端核对，局域网接口没有创建时为空；is_lan_connect_allowed 是否允许局域网连接码连接，默认 true；temporary_code 是 8 位临时验证码（2026-12-12 起，原 6 位数字连接码作废），device_code 是 9 位设备 ID，verification_mode 是验证方式（见 connect-code.md） |
+| RefreshConnectCode | 一元 | 无 | temporary_code | 手动刷新临时验证码 |
+| SetVerificationMode | 一元 | mode | 空 | 设置验证方式；没有固定密码时设为仅固定密码或均可返回 `FailedPrecondition`，UNSPECIFIED 返回 `InvalidArgument`，保存失败返回 `Internal`（2026-12-12 新增） |
 | SetFixedPassword | 一元 | password | 空 | 设置或修改固定密码，不满足 8 到 64 位且含字母与数字时返回 `InvalidArgument` |
 | ClearFixedPassword | 一元 | 无 | 空 | 清除固定密码 |
-| SetConnectConfirmRequired | 一元 | is_required | 空 | 设置临时码连接是否需要本机确认 |
+| SetConnectConfirmRequired | 一元 | is_required | 空 | 设置临时验证码连接是否需要本机确认 |
 | ResumeConnectCode | 一元 | 无 | 空 | 设备主人手动恢复被全局暂停的连接码连接，并清空输错记录 |
 | WatchConnectRequests | 服务端流 | 无 | request_id、source_host、expires_at_unix_ms、is_resolved、is_state_changed | 先推送等待中的确认请求，之后推送新请求与结束事件；临时码更换、全局暂停与恢复时推送 is_state_changed 为 true 的事件，界面据此重读状态；流在调用方取消时关闭 |
 | VerifyConnectRequest | 一元，只读 | request_id | is_pending | 在主机连接码管理器内核验指定请求仍是当前请求、未答复且未过期。空编号返回 `InvalidArgument`，未知或已结束返回 `false`。只经本机认证接口，供答复失败后的重试核验 |

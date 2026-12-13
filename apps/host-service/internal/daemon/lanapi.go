@@ -1,6 +1,6 @@
 // 被控端局域网接口的 TLS 监听生命周期，按被控开关与登录状态开启或关闭监听
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -37,7 +37,7 @@ type lanAPIServer struct {
 }
 
 // newLANAPIServer 创建局域网接口，地址为空、创建处理器或证书失败时返回 nil，失败只记录告警。
-// 局域网上的临时码、固定密码与会话令牌必须加密传输，证书无法就绪时宁可不提供直连。
+// 局域网上的校验值与会话令牌必须加密传输，校验值还绑定证书指纹，证书无法就绪时不提供直连。
 func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, recording remoteapi.RecordingOptions, address string, certificatePath string) *lanAPIServer {
 	if address == "" {
 		return nil
@@ -53,7 +53,6 @@ func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, r
 	}
 
 	recording.IsLANEntry = true
-	handler := remoteapi.WithRecording(baseHandler, recording)
 	certificate, err := loadOrCreateLANCertificate(logger, certificatePath)
 
 	if err != nil {
@@ -61,6 +60,12 @@ func newLANAPIServer(logger *slog.Logger, dependencies remoteapi.Dependencies, r
 
 		return nil
 	}
+
+	channelBinding := getCertificateFingerprint(certificate)
+	bindingHandler := remoteapi.WithChannelBinding(baseHandler, func() string {
+		return channelBinding
+	})
+	handler := remoteapi.WithRecording(bindingHandler, recording)
 
 	return &lanAPIServer{
 		logger:      logger,
@@ -111,6 +116,14 @@ func (server *lanAPIServer) Start(parentCtx context.Context) {
 			server.logger.Error("局域网接口异常退出", "error", err)
 		}
 	}()
+}
+
+// IsListening 判断局域网接口是否正在监听。
+func (server *lanAPIServer) IsListening() bool {
+	server.mutex.Lock()
+	defer server.mutex.Unlock()
+
+	return server.cancel != nil
 }
 
 // Stop 停止监听并等待服务退出，没有在监听时不做任何事。

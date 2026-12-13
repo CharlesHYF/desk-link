@@ -1,6 +1,6 @@
 // 被控端转发随被控开关与登录状态启停、会话结束后取消配对的单元测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -142,12 +142,7 @@ func (fixture *streamFixture) openCodeSessionAs(t *testing.T, clientName string)
 	require.NoError(t, err)
 
 	lanClient := desklinkv1connect.NewSessionServiceClient(newLANTestHTTPClient(), "https://"+fixture.options.LANRemoteAPIAddress)
-	response, err := lanClient.RequestSession(context.Background(), connect.NewRequest(&desklinkv1.RequestSessionRequest{
-		ClientId:   "client-1",
-		ClientName: clientName,
-		AuthMethod: desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE,
-		Credential: info.Msg.GetTemporaryCode(),
-	}))
+	response, err := lanClient.RequestSession(context.Background(), newLANCodeSessionRequest(t, lanClient, clientName, info.Msg.GetTemporaryCode(), info.Msg.GetCertificateFingerprint()))
 	require.NoError(t, err)
 
 	return response.Msg

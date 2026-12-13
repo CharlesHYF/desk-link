@@ -450,7 +450,7 @@
 						data-action="skip-login"
 						@click="skipLogin"
 					>
-						不登录，用连接码连接
+						不登录，用设备 ID 连接
 					</ChButton>
 				</section>
 
@@ -468,7 +468,7 @@
 					<p
 						class="onboard__lead onboard__lead--left"
 					>
-						开启后，你的其他设备可以直接连接这台电脑；其他人需要输入本机的临时连接码或固定密码。随时可以在设置里关闭。
+						开启后，你的其他设备可以直接连接这台电脑；其他人需要输入本机的设备 ID 与验证码或固定密码。随时可以在设置里关闭。
 					</p>
 
 					<ChCard
@@ -498,19 +498,19 @@
 									<span
 										class="desk-faint"
 									>
-										本机临时连接码
+										本机设备 ID 与验证码
 									</span>
 
 									<b
 										class="desk-mono onboard__code-value"
 									>
-										{{ prototypeState.connectCode }}
+										{{ formatDeviceCode(prototypeState.deviceCode) }} / {{ prototypeState.connectCode }}
 									</b>
 
 									<span
 										class="desk-faint"
 									>
-										每 5 分钟自动更换，也可以在首页手动刷新
+										验证码在每次远控结束后自动更换，也可以在首页手动刷新
 									</span>
 								</div>
 							</div>
@@ -599,6 +599,7 @@ import {
 	setupState,
 	startLogin,
 } from "@/store";
+import { formatDeviceCode } from "@/utils/deviceCode";
 import { ICONS } from "@/utils/icons";
 
 type LoginPhase = "idle" | "waiting" | "approval" | "success" | "error";
@@ -619,7 +620,7 @@ const FEATURES = [
 	},
 
 	{
-		title: "IP + 连接码",
+		title: "设备 ID + 验证码",
 		desc: "不登录也能临时协助",
 		icon: ICONS.key,
 	},
@@ -712,7 +713,7 @@ const loginPhase = computed<LoginPhase>(() => {
 const summaryItems = computed(() => [
 	{
 		label: "账号",
-		value: deskStatus.nodeState === "running" ? deskData.account.email : "未登录（仅连接码）",
+		value: deskStatus.nodeState === "running" ? deskData.account.email : "未登录（仅设备 ID 连接）",
 	},
 
 	{
@@ -881,7 +882,7 @@ async function reopenLogin(): Promise<void> {
 }
 
 /**
- * 跳过登录并跳转连接码页面，同时清除本次登录等待与错误
+ * 跳过登录并跳转设备 ID 连接页面，同时清除本次登录等待与错误
  */
 function skipLogin(): void {
 	cancelLoginWait();

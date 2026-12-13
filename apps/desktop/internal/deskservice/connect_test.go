@@ -1,6 +1,6 @@
 // 设备连接、取消、结束会话与连接事件推送的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -896,10 +896,10 @@ func TestConnectDeviceQualityBuildFailureStillConnects(t *testing.T) {
 	assert.Equal(t, ConnectQuality{}, watches[0].plan, "构建失败时 plan 为零值")
 }
 
-func TestConnectByCodeSendsCodeRequestAndEmitsSuccess(t *testing.T) {
+func TestConnectByDeviceCodeSendsRequestAndEmitsSuccess(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	require.NoError(t, fix.service.ConnectByDeviceCode("541 995 352", "PC4WKYFT", ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	fix.connection.mutex.Lock()
@@ -907,38 +907,28 @@ func TestConnectByCodeSendsCodeRequestAndEmitsSuccess(t *testing.T) {
 	fix.connection.mutex.Unlock()
 
 	require.Len(t, requests, 1)
-	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
-	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE, requests[0].GetAuthMethod())
-	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, "541995352", requests[0].GetPeerDeviceCode())
+	assert.Equal(t, "541995352", requests[0].GetDeviceId())
+	assert.Equal(t, "PC4WKYFT", requests[0].GetCredential())
 	assert.Equal(t, []any{
-		ConnectFinishedEvent{DeviceID: "192.168.1.41", DeviceName: "办公室电脑", IsSuccess: true, Stage: "streaming"},
+		ConnectFinishedEvent{DeviceID: "541995352", DeviceName: "办公室电脑", IsSuccess: true, Stage: "streaming"},
 	}, fix.emitter.getNamed(EventConnectFinished))
 }
 
-func TestConnectByCodeUsesFixedPasswordMethod(t *testing.T) {
+func TestConnectByDeviceCodeRejectsInvalidArguments(t *testing.T) {
 	fix := newFixture(t)
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1", ""))
-	fix.emitter.waitForCount(t, EventConnectFinished, 1)
-
-	fix.connection.mutex.Lock()
-	defer fix.connection.mutex.Unlock()
-
-	assert.Equal(t, desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD, fix.connection.requests[0].GetAuthMethod())
-}
-
-func TestConnectByCodeRejectsInvalidArguments(t *testing.T) {
-	fix := newFixture(t)
-
-	require.Error(t, fix.service.ConnectByCode("", CodeMethodTemporary, "123456", ""))
-	require.Error(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "", ""))
-	require.Error(t, fix.service.ConnectByCode("192.168.1.41", "unknown", "123456", ""))
+	require.Error(t, fix.service.ConnectByDeviceCode("", "PC4WKYFT", ""))
+	require.Error(t, fix.service.ConnectByDeviceCode("54199535", "PC4WKYFT", ""))
+	require.Error(t, fix.service.ConnectByDeviceCode("041995352", "PC4WKYFT", ""))
+	require.Error(t, fix.service.ConnectByDeviceCode("54199535a", "PC4WKYFT", ""))
+	require.Error(t, fix.service.ConnectByDeviceCode("541995352", "", ""))
 	assert.Equal(t, 0, fix.connection.connectCalls)
 }
 
-func TestConnectByCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
+func TestConnectByDeviceCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
 	fix := newFixture(t)
-	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("连接码或密码不正确，还可以再试 4 次"))
+	remoteError := connect.NewError(connect.CodeUnauthenticated, errors.New("验证码已过期，请向对方索取新的验证码"))
 	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
 		Reason: desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CREDENTIAL_REJECTED,
 	})
@@ -949,24 +939,24 @@ func TestConnectByCodeReportsCredentialRejectedWithRemoteMessage(t *testing.T) {
 		return nil, remoteError
 	}
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "000000", ""))
+	require.NoError(t, fix.service.ConnectByDeviceCode("541995352", "PC4WKYFT", ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	assert.Equal(t, []any{
 		ConnectFinishedEvent{
-			DeviceID:   "192.168.1.41",
-			DeviceName: "192.168.1.41",
+			DeviceID:   "541995352",
+			DeviceName: "541 995 352",
 			Stage:      "identity",
 			Reason:     "credential-rejected",
-			Message:    "连接码或密码不正确，还可以再试 4 次",
+			Message:    "验证码已过期，请向对方索取新的验证码",
 		},
 	}, fix.emitter.getNamed(EventConnectFinished))
 }
 
-func TestConnectByCodeReportsCertificateUnverifiedWithFingerprint(t *testing.T) {
+func TestConnectByDeviceCodeReportsCertificateUnverifiedWithFingerprint(t *testing.T) {
 	fix := newFixture(t)
 	fingerprint := strings.Repeat("CD", 32)
-	remoteError := connect.NewError(connect.CodeFailedPrecondition, errors.New("尚未核对对方电脑的证书指纹，凭据没有发送"))
+	remoteError := connect.NewError(connect.CodeFailedPrecondition, errors.New("对方电脑的证书与上次连接时不同"))
 	detail, err := connect.NewErrorDetail(&desklinkv1.ConnectFailure{
 		Reason:                     desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED,
 		PeerCertificateFingerprint: fingerprint,
@@ -978,61 +968,76 @@ func TestConnectByCodeReportsCertificateUnverifiedWithFingerprint(t *testing.T) 
 		return nil, remoteError
 	}
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodPassword, "secret-pass1", ""))
+	require.NoError(t, fix.service.ConnectByDeviceCode("541995352", "secret-pass1", ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
 	assert.Equal(t, []any{
 		ConnectFinishedEvent{
-			DeviceID:                   "192.168.1.41",
-			DeviceName:                 "192.168.1.41",
+			DeviceID:                   "541995352",
+			DeviceName:                 "541 995 352",
 			Stage:                      "identity",
 			Reason:                     "certificate-unverified",
-			Message:                    "尚未核对对方电脑的证书指纹，凭据没有发送",
+			Message:                    "对方电脑的证书与上次连接时不同",
 			PeerCertificateFingerprint: fingerprint,
 		},
 	}, fix.emitter.getNamed(EventConnectFinished))
 }
 
-func TestConnectByCodePeerUnreachableEmitsPRDMessage(t *testing.T) {
-	fix := newFixture(t)
-	failure := newFailure(t, desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, "")
-	fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
-		return nil, failure
+func TestConnectByDeviceCodeEmitsDistinctResolveReasons(t *testing.T) {
+	testCases := []struct {
+		reason     desklinkv1.ConnectFailureReason
+		wantReason string
+		message    string
+	}{
+		{desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_DEVICE_NOT_FOUND, reasonDeviceNotFound, "设备 ID 541 995 352 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网"},
+		{desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_PEER_OFFLINE, reasonPeerOffline, "541 995 352 已离线"},
+		{desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_REMOTE_CONTROL_DISABLED, reasonRemoteControlDisabled, "541 995 352 没有开启'允许被远程控制'"},
+		{desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_INCOMPATIBLE_VERSION, reasonIncompatibleVersion, "对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接"},
 	}
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
-	fix.emitter.waitForCount(t, EventConnectFinished, 1)
+	for _, testCase := range testCases {
+		t.Run(testCase.wantReason, func(t *testing.T) {
+			fix := newFixture(t)
+			failure := newFailure(t, testCase.reason, "")
+			fix.connection.connectFunc = func(ctx context.Context) (*desklinkv1.ConnectDeviceResponse, error) {
+				return nil, failure
+			}
 
-	event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+			require.NoError(t, fix.service.ConnectByDeviceCode("541995352", "PC4WKYFT", ""))
+			fix.emitter.waitForCount(t, EventConnectFinished, 1)
 
-	require.True(t, isEvent)
-	assert.Equal(t, "连接不到 192.168.1.41。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网", event.Message)
-	assert.Equal(t, reasonPeerOffline, event.Reason)
+			event, isEvent := fix.emitter.getNamed(EventConnectFinished)[0].(ConnectFinishedEvent)
+
+			require.True(t, isEvent)
+			assert.Equal(t, testCase.message, event.Message)
+			assert.Equal(t, testCase.wantReason, event.Reason)
+		})
+	}
 }
 
-func TestConnectByCodeAppliesQualityArgsAndDisplay(t *testing.T) {
+func TestConnectByDeviceCodeAppliesQualityArgsAndDisplay(t *testing.T) {
 	fix := newFixture(t)
 	plan := newSmoothPlan()
 	fakeQuality := newFakeSessionQuality(plan)
 	fix.useQuality(fakeQuality)
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	require.NoError(t, fix.service.ConnectByDeviceCode("541995352", "PC4WKYFT", ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 	<-fakeQuality.watchStarted
 
 	requests := fix.connection.getRequests()
 
 	require.Len(t, requests, 1)
-	assert.Equal(t, "192.168.1.41", requests[0].GetPeerAddress())
-	assert.Equal(t, "123456", requests[0].GetCredential())
+	assert.Equal(t, "541995352", requests[0].GetPeerDeviceCode())
+	assert.Equal(t, "PC4WKYFT", requests[0].GetCredential())
 	assert.Equal(t, "display-2", requests[0].GetDisplayId())
 	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_SMOOTH, requests[0].GetQualityPreset())
 	assert.Equal(t, [][]string{quality.BuildMoonlightArgs(plan.Selection)}, fix.runner.getStreamArgs())
 	assert.Zero(t, fix.runner.getPlainStarts())
-	assert.Equal(t, []string{"192.168.1.41"}, fakeQuality.buildDevices)
+	assert.Equal(t, []string{"541995352"}, fakeQuality.buildDevices)
 }
 
-func TestConnectByCodeQualityUnavailableLogsInfoInsteadOfWarn(t *testing.T) {
+func TestConnectByDeviceCodeQualityUnavailableLogsInfoInsteadOfWarn(t *testing.T) {
 	fix := newFixture(t)
 	fakeQuality := newFakeSessionQuality(ConnectQuality{})
 	fakeQuality.buildError = ErrConnectQualityUnavailable
@@ -1042,7 +1047,7 @@ func TestConnectByCodeQualityUnavailableLogsInfoInsteadOfWarn(t *testing.T) {
 
 	fix.service.logger = slog.New(slog.NewTextHandler(&logOutput, nil))
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	require.NoError(t, fix.service.ConnectByDeviceCode("541995352", "PC4WKYFT", ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 	<-fakeQuality.watchStarted
 
@@ -1052,7 +1057,7 @@ func TestConnectByCodeQualityUnavailableLogsInfoInsteadOfWarn(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(logOutput.String(), "level=INFO msg=局域网直连按默认画质连接"))
 }
 
-func TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce(t *testing.T) {
+func TestConnectByDeviceCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce(t *testing.T) {
 	fix := newFixture(t)
 	fakeQuality := newFakeSessionQuality(ConnectQuality{})
 	fakeQuality.buildError = errors.New("读取被控端信息失败")
@@ -1062,7 +1067,7 @@ func TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce(t *tes
 
 	fix.service.logger = slog.New(slog.NewTextHandler(&logOutput, nil))
 
-	require.NoError(t, fix.service.ConnectByCode("192.168.1.41", CodeMethodTemporary, "123456", ""))
+	require.NoError(t, fix.service.ConnectByDeviceCode("541995352", "PC4WKYFT", ""))
 	fix.emitter.waitForCount(t, EventConnectFinished, 1)
 	<-fakeQuality.watchStarted
 

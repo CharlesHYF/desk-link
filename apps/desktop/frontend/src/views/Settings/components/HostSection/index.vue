@@ -12,7 +12,7 @@
 		>
 			<SettingRow
 				title="允许本机被远程控制"
-				desc="关闭后同账号设备和连接码都无法连接本机"
+				desc="关闭后同账号设备和设备 ID 都无法连接本机"
 			>
 				<ChSwitch
 					:key="permissionGuideState.resetNonce"
@@ -36,7 +36,7 @@
 					>
 						<SettingRow
 							title="固定密码"
-							:desc="prototypeState.hasFixedPassword ? '已设置，其他人可用 IP + 固定密码长期连接' : '未设置，只能使用临时连接码连接'"
+							:desc="prototypeState.hasFixedPassword ? '已设置，其他人可用设备 ID + 固定密码长期连接' : '未设置，只能使用临时验证码连接'"
 						>
 							<div
 								class="host__password-actions"
@@ -63,8 +63,8 @@
 						</SettingRow>
 
 						<SettingRow
-							title="临时连接码连接需要本机确认"
-							desc="开启后，有人用临时连接码连接时需要在本机点击允许，30 秒无响应按拒绝处理；固定密码连接不弹确认"
+							title="临时验证码连接需要本机确认"
+							desc="开启后，有人用临时验证码连接时需要在本机点击允许，30 秒无响应按拒绝处理；固定密码连接不弹确认"
 						>
 							<ChSwitch
 								:model-value="prototypeState.isConfirmRequired"
@@ -99,7 +99,7 @@
 						</SettingRow>
 
 						<SettingRow
-							title="允许局域网连接码连接"
+							title="允许局域网验证码连接"
 							desc="关闭后本机不再监听局域网，只能经 Tailscale 连接"
 						>
 							<ChSwitch
@@ -242,7 +242,7 @@ async function clearPassword(): Promise<void> {
 }
 
 /**
- * 保存临时连接码连接是否需要本机确认
+ * 保存临时验证码连接是否需要本机确认
  * @param isRequired 是否需要确认
  */
 async function changeConfirmRequired(isRequired: boolean): Promise<void> {
@@ -254,7 +254,7 @@ async function changeConfirmRequired(isRequired: boolean): Promise<void> {
 }
 
 /**
- * 保存是否允许局域网连接码连接，失败时由 store 回滚开关并在此提示原因
+ * 保存是否允许局域网验证码连接，失败时由 store 回滚开关并在此提示原因
  * @param isAllowed 是否允许
  */
 async function changeLanConnectAllowed(isAllowed: boolean): Promise<void> {

@@ -6,6 +6,8 @@ syntax = "proto3";
 
 package desklink.v1;
 
+import "desklink/v1/session.proto";
+
 option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1;desklinkv1";
 
 // LocalService 只在本机回环地址上监听，请求必须携带本机访问令牌。
@@ -35,14 +37,16 @@ service LocalService {
   rpc EndActiveSession(EndActiveSessionRequest) returns (EndActiveSessionResponse);
   // ListPeerLinks 获取同一 tailnet 中各对端的链路类型与延迟。
   rpc ListPeerLinks(ListPeerLinksRequest) returns (ListPeerLinksResponse);
-  // GetConnectCodeInfo 获取本机 IP、临时连接码与固定密码、本机确认、暂停状态。
+  // GetConnectCodeInfo 获取本机 IP、设备 ID、临时验证码、验证方式、固定密码、本机确认与暂停状态。
   rpc GetConnectCodeInfo(GetConnectCodeInfoRequest) returns (GetConnectCodeInfoResponse);
-  // RefreshConnectCode 手动刷新临时连接码。
+  // RefreshConnectCode 手动刷新临时验证码。
   rpc RefreshConnectCode(RefreshConnectCodeRequest) returns (RefreshConnectCodeResponse);
   // SetFixedPassword 设置或修改固定密码，不满足 8 到 64 位且含字母和数字时返回 InvalidArgument。
   rpc SetFixedPassword(SetFixedPasswordRequest) returns (SetFixedPasswordResponse);
   // ClearFixedPassword 清除固定密码。
   rpc ClearFixedPassword(ClearFixedPasswordRequest) returns (ClearFixedPasswordResponse);
+  // SetVerificationMode 设置验证方式，没有固定密码时只能设为仅使用临时验证码，否则返回 FailedPrecondition。
+  rpc SetVerificationMode(SetVerificationModeRequest) returns (SetVerificationModeResponse);
   // SetConnectConfirmRequired 设置临时码连接是否需要本机确认。
   rpc SetConnectConfirmRequired(SetConnectConfirmRequiredRequest) returns (SetConnectConfirmRequiredResponse);
   // ResumeConnectCode 由设备主人手动恢复被暂停的连接码连接。
@@ -220,7 +224,7 @@ message PeerLink {
 message GetConnectCodeInfoRequest {}
 
 message GetConnectCodeInfoResponse {
-  // 6 位数字临时连接码
+  // 8 位临时验证码，由大写字母和数字组成，不含 0、O、1、I、L
   string temporary_code = 1;
   bool has_fixed_password = 2;
   // 临时码连接是否需要本机确认
@@ -233,6 +237,9 @@ message GetConnectCodeInfoResponse {
   string certificate_fingerprint = 6;
   // 是否允许局域网连接码连接，默认允许
   bool is_lan_connect_allowed = 7;
+  // 本机 9 位数字设备 ID，首位不为 0，首次启动生成后不变
+  string device_code = 8;
+  VerificationMode verification_mode = 9;
 }
 
 message RefreshConnectCodeRequest {}
@@ -250,6 +257,12 @@ message SetFixedPasswordResponse {}
 message ClearFixedPasswordRequest {}
 
 message ClearFixedPasswordResponse {}
+
+message SetVerificationModeRequest {
+  VerificationMode mode = 1;
+}
+
+message SetVerificationModeResponse {}
 
 message SetConnectConfirmRequiredRequest {
   bool is_required = 1;

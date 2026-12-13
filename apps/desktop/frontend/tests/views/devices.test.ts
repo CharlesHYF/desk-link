@@ -189,7 +189,7 @@ afterEach(() => {
 });
 
 describe("设备页未登录", () => {
-	it("不渲染设备标题、搜索框与设备卡片，显示登录引导与连接码入口", async () => {
+	it("不渲染设备标题、搜索框与设备卡片，显示登录引导与设备 ID 连接入口", async () => {
 		prototypeState.isSignedIn = false;
 
 		const { page } = await mountDevices();
@@ -202,10 +202,10 @@ describe("设备页未登录", () => {
 		expect(page.text()).not.toContain(EMPTY_LIST_TEXT);
 		expect(page.text()).toContain("未登录 Tailscale");
 		expect(page.text()).toContain("去登录");
-		expect(page.text()).toContain("用连接码连接");
+		expect(page.text()).toContain("用设备 ID 连接");
 	});
 
-	it("去登录与用连接码连接按钮是提示框的后代节点", async () => {
+	it("去登录与用设备 ID 连接按钮是提示框的后代节点", async () => {
 		prototypeState.isSignedIn = false;
 
 		const { page } = await mountDevices();
@@ -215,10 +215,10 @@ describe("设备页未登录", () => {
 		expect(alertElement.find("[data-action=\"go-login\"]").exists()).toBe(true);
 		expect(alertElement.find("[data-action=\"go-connect-code\"]").exists()).toBe(true);
 		expect(alertElement.text()).toContain("去登录");
-		expect(alertElement.text()).toContain("用连接码连接");
+		expect(alertElement.text()).toContain("用设备 ID 连接");
 	});
 
-	it("点击去登录与用连接码连接分别跳转引导页与连接码页", async () => {
+	it("点击去登录与用设备 ID 连接分别跳转引导页与设备 ID 连接页", async () => {
 		prototypeState.isSignedIn = false;
 
 		const { page, pushSpy } = await mountDevices();

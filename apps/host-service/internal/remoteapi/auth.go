@@ -1,6 +1,6 @@
 // tailnet 接口的鉴权拦截器，按调用的接口决定需要同账号还是会话令牌
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-12
 
 package remoteapi
 
@@ -38,21 +38,23 @@ const (
 	accessSameAccount
 )
 
-// accessPolicies 登记每个接口的访问策略，RequestSession 自行校验凭据，所以对传输层公开。
+// accessPolicies 登记每个接口的访问策略，RequestSession 与 CreateAuthChallenge 自行校验凭据，GetDeviceIdentity 只返回公开信息，所以对传输层公开。
 var accessPolicies = map[string]accessPolicy{
-	desklinkv1connect.SessionServiceRequestSessionProcedure:   accessPublic,
-	desklinkv1connect.HostInfoServiceGetHostInfoProcedure:     accessSameAccountOrToken,
-	desklinkv1connect.HostInfoServiceWatchHostInfoProcedure:   accessSameAccountOrToken,
-	desklinkv1connect.SessionServiceSubmitPairingPinProcedure: accessToken,
-	desklinkv1connect.SessionServiceSwitchDisplayProcedure:    accessToken,
-	desklinkv1connect.SessionServiceSetPrivacyModeProcedure:   accessToken,
-	desklinkv1connect.SessionServiceEndSessionProcedure:       accessToken,
-	desklinkv1connect.SessionServiceHeartbeatProcedure:        accessToken,
-	desklinkv1connect.ClipboardServiceSyncProcedure:           accessToken,
-	desklinkv1connect.FileServicePrepareUploadProcedure:       accessToken,
-	desklinkv1connect.FileServiceUploadProcedure:              accessToken,
-	desklinkv1connect.FileServiceDownloadProcedure:            accessToken,
-	desklinkv1connect.WakeServiceWakePeerProcedure:            accessSameAccount,
+	desklinkv1connect.SessionServiceRequestSessionProcedure:      accessPublic,
+	desklinkv1connect.SessionServiceGetDeviceIdentityProcedure:   accessPublic,
+	desklinkv1connect.SessionServiceCreateAuthChallengeProcedure: accessPublic,
+	desklinkv1connect.HostInfoServiceGetHostInfoProcedure:        accessSameAccountOrToken,
+	desklinkv1connect.HostInfoServiceWatchHostInfoProcedure:      accessSameAccountOrToken,
+	desklinkv1connect.SessionServiceSubmitPairingPinProcedure:    accessToken,
+	desklinkv1connect.SessionServiceSwitchDisplayProcedure:       accessToken,
+	desklinkv1connect.SessionServiceSetPrivacyModeProcedure:      accessToken,
+	desklinkv1connect.SessionServiceEndSessionProcedure:          accessToken,
+	desklinkv1connect.SessionServiceHeartbeatProcedure:           accessToken,
+	desklinkv1connect.ClipboardServiceSyncProcedure:              accessToken,
+	desklinkv1connect.FileServicePrepareUploadProcedure:          accessToken,
+	desklinkv1connect.FileServiceUploadProcedure:                 accessToken,
+	desklinkv1connect.FileServiceDownloadProcedure:               accessToken,
+	desklinkv1connect.WakeServiceWakePeerProcedure:               accessSameAccount,
 }
 
 // callerKey 是调用方信息在 context 中的键。

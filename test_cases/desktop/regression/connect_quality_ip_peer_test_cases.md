@@ -13,8 +13,8 @@
 | 编号 | 场景 | 期望 | 对应测试 |
 | --- | --- | --- | --- |
 | C-01 | IPv4、IPv6、tailnet IP 作设备 ID 构建连接画质 | 返回 `ErrConnectQualityUnavailable`，不查询对端设备信息 | `apps/desktop/internal/streaming/service_test.go` `TestBuildConnectQualityReturnsUnavailableForIPAddressWithoutQueryingPeer` |
-| C-02 | 连接码直连拿到 `ErrConnectQualityUnavailable` | 按默认画质连接，只记一条 INFO，不记 WARN | `apps/desktop/internal/deskservice/connect_test.go` `TestConnectByCodeQualityUnavailableLogsInfoInsteadOfWarn` |
-| C-03 | 其他构建失败 | 仍记一条 WARN 并按默认画质连接 | `TestConnectByCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce` |
+| C-02 | 连接码直连拿到 `ErrConnectQualityUnavailable` | 按默认画质连接，只记一条 INFO，不记 WARN | `apps/desktop/internal/deskservice/connect_test.go` `TestConnectByDeviceCodeQualityUnavailableLogsInfoInsteadOfWarn`（2026-12-12 由 `TestConnectByCodeQualityUnavailableLogsInfoInsteadOfWarn` 改名） |
+| C-03 | 其他构建失败 | 仍记一条 WARN 并按默认画质连接 | `TestConnectByDeviceCodeQualityBuildFailureConnectsWithDefaultsAndWarnsOnce` |
 
 ## 复现测试先失败的记录
 - C-01、C-02 修复前编译失败：`undefined: deskservice.ErrConnectQualityUnavailable`、`undefined: ErrConnectQualityUnavailable`。

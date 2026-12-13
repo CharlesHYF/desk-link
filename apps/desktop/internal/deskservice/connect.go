@@ -1,6 +1,6 @@
 // 异步执行设备连接并推送进度、结果与会话结束事件
 // 创建日期：2026-12-06
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -8,18 +8,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/CharlesHYF/desk-link/apps/desktop/internal/connector"
-	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
-const (
-	// CodeMethodTemporary 是界面传入的临时连接码认证方式。
-	CodeMethodTemporary = "code"
-	// CodeMethodPassword 是界面传入的固定密码认证方式。
-	CodeMethodPassword = "password"
-)
+// deviceCodeDigits 是设备 ID 的数字位数。
+const deviceCodeDigits = 9
 
 // messageSessionEndedTransfer 是会话结束时中断进行中传输的结束文案。
 const messageSessionEndedTransfer = "会话已结束，传输中断"
@@ -33,10 +29,10 @@ type connectAttempt struct {
 	deviceName string
 	cancel     context.CancelFunc
 
-	// codeMethod 与 credential 只在用连接码直连时有值，codeMethod 为空表示按设备 ID 连接。
-	codeMethod desklinkv1.AuthMethod
-	credential string
-	// peerFingerprint 是用户核对过的被控端证书指纹，为空时被控端不会收到凭据。
+	// isDeviceCode 为 true 时按设备 ID 与凭据直连，否则按同账号设备连接。
+	isDeviceCode bool
+	credential   string
+	// peerFingerprint 是用户确认继续时对方出示的新证书指纹，首次连接为空。
 	peerFingerprint string
 
 	mutex       sync.Mutex
@@ -88,36 +84,42 @@ func (service *DeskService) ConnectDevice(deviceID string, deviceName string) er
 	return service.startAttempt(&connectAttempt{deviceID: deviceID, deviceName: deviceName})
 }
 
-// ConnectByCode 用临时连接码或固定密码按 IP 异步直连被控端并立即返回，进度与结果经事件推送，IP 同时作为设备 ID。
-// method 取 CodeMethodTemporary 或 CodeMethodPassword，peerFingerprint 是用户核对过的被控端证书指纹，首次连接传空串以取得对端指纹。
-func (service *DeskService) ConnectByCode(address string, method string, credential string, peerFingerprint string) error {
-	if address == "" {
-		return errors.New("对方 IP 不能为空")
+// ConnectByDeviceCode 用设备 ID 与验证码或固定密码异步直连被控端并立即返回，进度与结果经事件推送。
+// deviceCode 允许带空格，peerFingerprint 是用户确认继续时对方出示的新证书指纹，首次连接传空串。
+func (service *DeskService) ConnectByDeviceCode(deviceCode string, credential string, peerFingerprint string) error {
+	normalized := strings.Join(strings.Fields(deviceCode), "")
+
+	if !isDeviceCodeFormat(normalized) {
+		return errors.New("设备 ID 是 9 位数字")
 	}
 
 	if credential == "" {
-		return errors.New("连接码或密码不能为空")
-	}
-
-	var authMethod desklinkv1.AuthMethod
-
-	switch method {
-	case CodeMethodTemporary:
-		authMethod = desklinkv1.AuthMethod_AUTH_METHOD_TEMPORARY_CODE
-	case CodeMethodPassword:
-		authMethod = desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD
-	default:
-		return errors.New("认证方式只能是 code 或 password")
+		return errors.New("验证码或密码不能为空")
 	}
 
 	return service.startAttempt(&connectAttempt{
-		deviceID:   address,
-		deviceName: address,
-		codeMethod: authMethod,
-		credential: credential,
+		deviceID:     normalized,
+		deviceName:   connector.FormatDeviceCode(normalized),
+		isDeviceCode: true,
+		credential:   credential,
 
 		peerFingerprint: peerFingerprint,
 	})
+}
+
+// isDeviceCodeFormat 判断是否为首位不为 0 的 9 位数字。
+func isDeviceCodeFormat(deviceCode string) bool {
+	if len(deviceCode) != deviceCodeDigits || deviceCode[0] == '0' {
+		return false
+	}
+
+	for _, character := range deviceCode {
+		if character < '0' || character > '9' {
+			return false
+		}
+	}
+
+	return true
 }
 
 // startAttempt 占用 DeskService 并在后台执行连接，已有连接时返回 errConnectBusy。
@@ -261,8 +263,8 @@ func (service *DeskService) runConnect(ctx context.Context, attempt *connectAtte
 
 	var active *connector.ActiveConnection
 
-	if attempt.codeMethod != desklinkv1.AuthMethod_AUTH_METHOD_UNSPECIFIED {
-		active, err = deskConnector.ConnectByCode(ctx, deviceID, attempt.codeMethod, attempt.credential, attempt.peerFingerprint, reportProgress, connectOptions...)
+	if attempt.isDeviceCode {
+		active, err = deskConnector.ConnectByDeviceCode(ctx, deviceID, attempt.credential, attempt.peerFingerprint, reportProgress, connectOptions...)
 	} else {
 		active, err = deskConnector.Connect(ctx, deviceID, attempt.deviceName, reportProgress, connectOptions...)
 	}

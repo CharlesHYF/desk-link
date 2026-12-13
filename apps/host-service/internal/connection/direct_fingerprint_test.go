@@ -1,6 +1,6 @@
-// 连接码直连按用户核对过的证书指纹放行的服务层测试，覆盖未核对、已核对、持久化与证书被替换
+// 凭据直连按用户核对过的证书指纹放行的服务层测试，覆盖未核对、已核对、持久化、证书被替换与指纹绑定
 // 创建日期：2026-12-07
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package connection
 
@@ -49,7 +49,6 @@ func connectDirect(service *Service, fingerprint string) error {
 	_, err := service.ConnectDevice(context.Background(), connect.NewRequest(&desklinkv1.ConnectDeviceRequest{
 		DeviceId:                   "127.0.0.1",
 		PeerAddress:                "127.0.0.1",
-		AuthMethod:                 desklinkv1.AuthMethod_AUTH_METHOD_FIXED_PASSWORD,
 		Credential:                 tlsTestPassword,
 		PeerCertificateFingerprint: fingerprint,
 	}))
@@ -113,10 +112,10 @@ func TestConnectByCodeTrustsCertificateOnFirstUse(t *testing.T) {
 	require.NoError(t, connectDirect(service, ""))
 
 	handler.mutex.Lock()
-	credentials := append([]string(nil), handler.credentials...)
+	proofs := append([][]byte(nil), handler.passwordProofs...)
 	handler.mutex.Unlock()
 
-	assert.Equal(t, []string{tlsTestPassword}, credentials, "首次连接只在 TLS 握手成功后发出一次凭据")
+	assert.Equal(t, [][]byte{buildExpectedPasswordProof(t, tlsTestPassword, getServerFingerprint(server))}, proofs, "首次连接只在 TLS 握手成功后发出一次校验值，且校验值绑定证书指纹")
 	assert.Equal(t, getServerFingerprint(server), service.store.getRecord("127.0.0.1").PeerFingerprint)
 }
 
@@ -130,8 +129,8 @@ func TestConnectByCodeSendsCredentialAfterFingerprintVerified(t *testing.T) {
 	handler.mutex.Lock()
 	defer handler.mutex.Unlock()
 
-	assert.Equal(t, []string{tlsTestPassword}, handler.credentials)
-	assert.False(t, capture.contains(tlsTestPassword), "凭据只经 TLS 传输")
+	assert.Equal(t, [][]byte{buildExpectedPasswordProof(t, tlsTestPassword, getServerFingerprint(server))}, handler.passwordProofs)
+	assert.False(t, capture.contains(tlsTestPassword), "固定密码明文不出现在网络上")
 }
 
 func TestConnectByCodeRejectsWrongFingerprint(t *testing.T) {
@@ -148,7 +147,7 @@ func TestConnectByCodeRejectsWrongFingerprint(t *testing.T) {
 	handler.mutex.Lock()
 	defer handler.mutex.Unlock()
 
-	assert.Empty(t, handler.credentials)
+	assert.Empty(t, handler.passwordProofs)
 }
 
 func TestConnectByCodeRejectsMalformedFingerprint(t *testing.T) {
@@ -164,7 +163,7 @@ func TestConnectByCodeRejectsMalformedFingerprint(t *testing.T) {
 	handler.mutex.Lock()
 	defer handler.mutex.Unlock()
 
-	assert.Empty(t, handler.credentials)
+	assert.Empty(t, handler.passwordProofs)
 }
 
 func TestConnectByCodeReusesVerifiedFingerprintAfterRestart(t *testing.T) {
@@ -208,6 +207,6 @@ func TestConnectByCodeRejectsReplacedCertificateAfterRestart(t *testing.T) {
 	attackerHandler.mutex.Lock()
 	defer attackerHandler.mutex.Unlock()
 
-	assert.Empty(t, attackerHandler.credentials, "中间人不应拿到凭据")
+	assert.Empty(t, attackerHandler.passwordProofs, "中间人不应拿到校验值")
 	assert.False(t, attackerCapture.contains(tlsTestPassword))
 }
