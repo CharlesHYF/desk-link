@@ -1,6 +1,6 @@
-// 验证配对判定拒绝空证书并等待 Moonlight 完成握手
+// 验证主机条目中的空证书与无效证书不被当作已配对
 // 创建日期：2026-12-11
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 package moonlight
 
@@ -10,11 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// emptyCertificateSettings 是 Moonlight 添加主机后、配对完成前保存的主机条目，srvcert 为空 PEM 模板。
+const emptyCertificateSettings = "[hosts]\n1\\hostname=DeskLink\n1\\srvcert=@ByteArray(-----BEGIN CERTIFICATE-----\\n-----END CERTIFICATE-----\\n)\n1\\uuid=" + testServerUUID + "\nsize=1\n"
 
 func TestHostEntryRejectsInvalidServerCertificates(t *testing.T) {
 	cases := []struct {
@@ -68,18 +70,4 @@ func TestReconcileHostRejectsEmptyCertificateInWindowsSettings(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.False(t, isPaired)
-}
-
-func TestPairKeepsWaitingWhenMoonlightSavesEmptyCertificate(t *testing.T) {
-	launcher, _ := newTestLauncher(t)
-	address := startServerInfo(t, testServerUUID)
-	t.Setenv(helperHangEnv, "1")
-	t.Setenv(helperSettingsPathEnv, filepath.Join(launcher.options.ConfigDir, "Moonlight Game Streaming Project", "Moonlight.ini"))
-	t.Setenv(helperSettingsContentEnv, "[hosts]\n1\\uuid="+testServerUUID+"\n1\\srvcert=@ByteArray(-----BEGIN CERTIFICATE-----\\n-----END CERTIFICATE-----\\n)\nsize=1\n")
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-
-	err := launcher.Pair(ctx, address, "4821")
-
-	require.ErrorIs(t, err, context.DeadlineExceeded, "空证书不能导致提前结束 Moonlight 并报告成功")
 }

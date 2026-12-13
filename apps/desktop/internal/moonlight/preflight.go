@@ -63,7 +63,7 @@ func (launcher *Launcher) CheckStreamReady(ctx context.Context, address string, 
 		return newStreamUnavailable(messageNotPaired, err)
 	}
 
-	statusBody, err := requestWithPairing(ctx, address, identity, "/serverinfo")
+	statusBody, err := requestWithPairing(ctx, address, identity, "/serverinfo", "")
 
 	if err != nil {
 		return buildRequestFailure(err)
@@ -79,7 +79,7 @@ func (launcher *Launcher) CheckStreamReady(ctx context.Context, address string, 
 		return newStreamUnavailable(messageNotPaired, fmt.Errorf("%w: PairStatus=%s", errPairingRejected, strings.TrimSpace(status.PairStatus)))
 	}
 
-	appListBody, err := requestWithPairing(ctx, address, identity, "/applist")
+	appListBody, err := requestWithPairing(ctx, address, identity, "/applist", "")
 
 	if err != nil {
 		return buildRequestFailure(err)

@@ -55,7 +55,7 @@ func (launcher *Launcher) verifyServerPairing(ctx context.Context, address strin
 		return err
 	}
 
-	body, err := requestWithPairing(ctx, address, identity, "/serverinfo")
+	body, err := requestWithPairing(ctx, address, identity, "/serverinfo", "")
 
 	if err != nil {
 		return err
@@ -74,9 +74,9 @@ func (launcher *Launcher) verifyServerPairing(ctx context.Context, address strin
 	return nil
 }
 
-// requestWithPairing 用 Moonlight 客户端证书经 HTTPS 请求被控端 path 并返回响应正文。
+// requestWithPairing 用 Moonlight 客户端证书经 HTTPS 请求被控端 path 并返回响应正文，arguments 非空时追加在查询参数末尾。
 // 被控端拒绝客户端证书、证书不一致或返回 401/403 时返回 errPairingRejected。
-func requestWithPairing(ctx context.Context, address string, identity pairingIdentity, path string) ([]byte, error) {
+func requestWithPairing(ctx context.Context, address string, identity pairingIdentity, path string, arguments string) ([]byte, error) {
 	host, port, err := net.SplitHostPort(address)
 
 	if err != nil {
@@ -99,6 +99,11 @@ func requestWithPairing(ctx context.Context, address string, identity pairingIde
 	}
 
 	url := "https://" + net.JoinHostPort(host, strconv.Itoa(httpPort-httpsPortOffset)) + path + "?uniqueid=" + identity.clientUniqueID + "&uuid=" + hex.EncodeToString(nonce)
+
+	if arguments != "" {
+		url += "&" + arguments
+	}
+
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, url, nil)
 
 	if err != nil {
@@ -283,6 +288,14 @@ func decodeQtByteArray(value string) ([]byte, bool) {
 		index++
 
 		switch text[index] {
+		case 'a':
+			decoded = append(decoded, '\a')
+		case 'b':
+			decoded = append(decoded, '\b')
+		case 'f':
+			decoded = append(decoded, '\f')
+		case 'v':
+			decoded = append(decoded, '\v')
 		case 'n':
 			decoded = append(decoded, '\n')
 		case 'r':
@@ -312,6 +325,80 @@ func decodeQtByteArray(value string) ([]byte, bool) {
 	}
 
 	return decoded, true
+}
+
+// encodeQtByteArrayValue 按 Qt 写入 INI 的规则把字节写成 @ByteArray(...) 值，与 decodeQtByteArray 对称。
+func encodeQtByteArrayValue(content []byte) string {
+	return encodeQtIniValue("@ByteArray("+string(content)+")", true)
+}
+
+// encodeQtStringValue 按 Qt 写入 INI 的规则转义字符串值，以 @ 开头时再补一个 @，避免被读成特殊类型。
+func encodeQtStringValue(text string) string {
+	if strings.HasPrefix(text, "@") {
+		text = "@" + text
+	}
+
+	return encodeQtIniValue(text, false)
+}
+
+// encodeQtIniValue 按 qsettings.cpp 的 iniEscapedString 转义值，isByteArray 为 true 时 0x7F 及以上的字节也写成十六进制转义。
+func encodeQtIniValue(text string, isByteArray bool) string {
+	var builder strings.Builder
+	isQuoted := false
+	isNextDigitEscaped := false
+
+	for index := 0; index < len(text); index++ {
+		character := text[index]
+
+		if character == ';' || character == ',' || character == '=' {
+			isQuoted = true
+		}
+
+		// 十六进制转义后紧跟的十六进制数字也要转义，否则 Qt 读取时会把它并入前一个转义值。
+		if isNextDigitEscaped && isHexDigit(character) {
+			builder.WriteString(`\x` + strconv.FormatUint(uint64(character), 16))
+
+			continue
+		}
+
+		isNextDigitEscaped = false
+		namedEscape, isNamed := qtNamedEscapes[character]
+
+		switch {
+		case character == 0:
+			builder.WriteString(`\0`)
+			isNextDigitEscaped = true
+		case isNamed:
+			builder.WriteString(namedEscape)
+		case character == '"' || character == '\\':
+			builder.WriteByte('\\')
+			builder.WriteByte(character)
+		case character <= 0x1F || (character >= 0x7F && isByteArray):
+			builder.WriteString(`\x` + strconv.FormatUint(uint64(character), 16))
+			isNextDigitEscaped = true
+		default:
+			builder.WriteByte(character)
+		}
+	}
+
+	encoded := builder.String()
+
+	if isQuoted || strings.HasPrefix(encoded, " ") || strings.HasSuffix(encoded, " ") {
+		return `"` + encoded + `"`
+	}
+
+	return encoded
+}
+
+// qtNamedEscapes 是 Qt 写入 INI 时用字母表示的控制字符转义。
+var qtNamedEscapes = map[byte]string{
+	'\a': `\a`,
+	'\b': `\b`,
+	'\f': `\f`,
+	'\n': `\n`,
+	'\r': `\r`,
+	'\t': `\t`,
+	'\v': `\v`,
 }
 
 // isHexDigit 判断字符是否为十六进制数字。

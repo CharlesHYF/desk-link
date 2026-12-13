@@ -1,6 +1,6 @@
 // 串流前按被控端 Sunshine 的实际标识核对 Moonlight 已保存的主机
 // 创建日期：2026-12-10
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 package moonlight
 
@@ -60,9 +60,11 @@ type HostState struct {
 	RemovedCount int
 }
 
-// serverInfoResponse 是 serverinfo 响应中用到的字段。
+// serverInfoResponse 是 serverinfo 响应中用到的字段，appversion 的主版本决定配对使用的哈希算法。
 type serverInfoResponse struct {
-	UniqueID string `xml:"uniqueid"`
+	UniqueID   string `xml:"uniqueid"`
+	Hostname   string `xml:"hostname"`
+	AppVersion string `xml:"appversion"`
 }
 
 // hostEntry 是 [hosts] 小节里一个主机的全部键，keys 保留原始顺序，不含编号前缀。
@@ -122,26 +124,37 @@ func (launcher *Launcher) ReconcileHost(ctx context.Context, address string) (Ho
 
 // queryServerUUID 通过 HTTP 读取 address 上 Sunshine 的 serverinfo，返回其唯一标识。
 func queryServerUUID(ctx context.Context, address string) (string, error) {
+	info, err := queryServerInfo(ctx, address)
+
+	if err != nil {
+		return "", err
+	}
+
+	return info.UniqueID, nil
+}
+
+// queryServerInfo 通过 HTTP 读取 address 上 Sunshine 的 serverinfo，唯一标识为空时返回错误。
+func queryServerInfo(ctx context.Context, address string) (serverInfoResponse, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, serverInfoTimeout)
 	defer cancel()
 
 	nonce := make([]byte, 16)
 
 	if _, err := rand.Read(nonce); err != nil {
-		return "", fmt.Errorf("生成 serverinfo 请求标识失败: %w", err)
+		return serverInfoResponse{}, fmt.Errorf("生成 serverinfo 请求标识失败: %w", err)
 	}
 
 	url := "http://" + address + "/serverinfo?uniqueid=" + clientUniqueID + "&uuid=" + hex.EncodeToString(nonce)
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, url, nil)
 
 	if err != nil {
-		return "", fmt.Errorf("创建 serverinfo 请求失败: %w", err)
+		return serverInfoResponse{}, fmt.Errorf("创建 serverinfo 请求失败: %w", err)
 	}
 
 	response, err := http.DefaultClient.Do(request)
 
 	if err != nil {
-		return "", fmt.Errorf("读取被控端 serverinfo 失败: %w", err)
+		return serverInfoResponse{}, fmt.Errorf("读取被控端 serverinfo 失败: %w", err)
 	}
 
 	defer func() {
@@ -149,28 +162,30 @@ func queryServerUUID(ctx context.Context, address string) (string, error) {
 	}()
 
 	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("读取被控端 serverinfo 失败: HTTP %d", response.StatusCode)
+		return serverInfoResponse{}, fmt.Errorf("读取被控端 serverinfo 失败: HTTP %d", response.StatusCode)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxServerInfoBytes))
 
 	if err != nil {
-		return "", fmt.Errorf("读取被控端 serverinfo 失败: %w", err)
+		return serverInfoResponse{}, fmt.Errorf("读取被控端 serverinfo 失败: %w", err)
 	}
 
 	var info serverInfoResponse
 
 	if err := xml.Unmarshal(body, &info); err != nil {
-		return "", fmt.Errorf("解析被控端 serverinfo 失败: %w", err)
+		return serverInfoResponse{}, fmt.Errorf("解析被控端 serverinfo 失败: %w", err)
 	}
 
-	uniqueID := strings.TrimSpace(info.UniqueID)
+	info.UniqueID = strings.TrimSpace(info.UniqueID)
+	info.Hostname = strings.TrimSpace(info.Hostname)
+	info.AppVersion = strings.TrimSpace(info.AppVersion)
 
-	if uniqueID == "" {
-		return "", errors.New("被控端 serverinfo 没有唯一标识")
+	if info.UniqueID == "" {
+		return serverInfoResponse{}, errors.New("被控端 serverinfo 没有唯一标识")
 	}
 
-	return uniqueID, nil
+	return info, nil
 }
 
 // reconcileSettingsFile 核对一个 Moonlight 配置文件，文件不存在时视为没有保存任何主机。
@@ -461,75 +476,6 @@ func (entry *hostEntry) getCertificateDigest() (string, bool) {
 	digest := sha256.Sum256(block.Bytes)
 
 	return hex.EncodeToString(digest[:]), true
-}
-
-// certificateSnapshot 记录配对进程启动前各被控端已保存的有效证书摘要，键为小写被控端标识。
-type certificateSnapshot map[string]map[string]bool
-
-// queryCertificateSnapshot 读取各配置文件中全部被控端的有效证书摘要，只保存摘要不保存证书正文。
-func (launcher *Launcher) queryCertificateSnapshot() (certificateSnapshot, error) {
-	snapshot := certificateSnapshot{}
-
-	for _, relativePath := range settingsRelativePaths {
-		file, err := readHostsFile(filepath.Join(launcher.options.ConfigDir, relativePath))
-
-		if err != nil {
-			return snapshot, err
-		}
-
-		if file == nil {
-			continue
-		}
-
-		for _, entry := range file.entries {
-			digest, isValid := entry.getCertificateDigest()
-
-			if !isValid {
-				continue
-			}
-
-			serverKey := strings.ToLower(entry.values["uuid"])
-
-			if snapshot[serverKey] == nil {
-				snapshot[serverKey] = map[string]bool{}
-			}
-
-			snapshot[serverKey][digest] = true
-		}
-	}
-
-	return snapshot, nil
-}
-
-// isServerNewlyPairedInSettings 判断指定被控端是否保存了快照中不存在的有效证书，启动前残留的旧证书不算本次配对成功。
-func (launcher *Launcher) isServerNewlyPairedInSettings(serverUUID string, snapshot certificateSnapshot) (bool, error) {
-	previousDigests := snapshot[strings.ToLower(serverUUID)]
-
-	for _, relativePath := range settingsRelativePaths {
-		file, err := readHostsFile(filepath.Join(launcher.options.ConfigDir, relativePath))
-
-		if err != nil {
-			return false, err
-		}
-
-		if file == nil {
-			continue
-		}
-
-		for _, entry := range file.entries {
-			if !strings.EqualFold(entry.values["uuid"], serverUUID) {
-				continue
-			}
-
-			digest, isValid := entry.getCertificateDigest()
-
-			if isValid && !previousDigests[digest] {
-				return true, nil
-			}
-		}
-	}
-
-	return false, nil
 }
 
 // isServerPairedInSettings 判断各配置文件中指定标识的被控端是否已保存配对证书。

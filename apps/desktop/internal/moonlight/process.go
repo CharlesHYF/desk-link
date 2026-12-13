@@ -36,7 +36,7 @@ type StreamProcess struct {
 	isStopped bool
 	stopMutex sync.Mutex
 
-	// logTail 为空时不监视日志，配对进程不监视。
+	// logTail 为空时不监视日志。
 	logTail         *logTail
 	logPollInterval time.Duration
 	// failure 是日志中出现的串流失败，在 stopMutex 下读写。
