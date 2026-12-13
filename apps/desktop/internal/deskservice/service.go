@@ -1,6 +1,6 @@
 // 桌面界面经 Wails 绑定调用的 DeskService，转交本机 desk-link 服务的账号、设备与权限操作
 // 创建日期：2026-12-06
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 // Package deskservice 在桌面应用 Go 侧持有本地接口令牌，把服务数据与连接流程转交给界面。
 package deskservice
@@ -115,6 +115,9 @@ type DeskService struct {
 	clipboard    *clipboard.Agent
 	sender       *transfer.Sender
 
+	// emitMutex 让关闭等待进行中的推送结束，ServiceShutdown 返回后不再推送事件。
+	emitMutex sync.RWMutex
+
 	mutex              sync.Mutex
 	lifecycleCtx       context.Context
 	cancelLifecycle    context.CancelFunc
@@ -220,6 +223,9 @@ func sleepWithContext(ctx context.Context, delay time.Duration) bool {
 
 // emit 向界面推送事件，服务关闭后不再推送。
 func (service *DeskService) emit(name string, payload any) {
+	service.emitMutex.RLock()
+	defer service.emitMutex.RUnlock()
+
 	service.mutex.Lock()
 	isClosed := service.isClosed
 	service.mutex.Unlock()

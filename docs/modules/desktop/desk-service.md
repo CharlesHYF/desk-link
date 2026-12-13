@@ -243,7 +243,7 @@ connector.Connect(deviceId, deviceName, WithQuality)
 
 ## 节点状态监视
 ### 功能描述
-实现 Wails v3 服务生命周期：`ServiceStartup` 在应用启动后创建后台循环，`ServiceShutdown` 在应用退出时取消循环并结束进行中的连接，之后不再推送任何事件。
+实现 Wails v3 服务生命周期：`ServiceStartup` 在应用启动后创建后台循环，`ServiceShutdown` 在应用退出时取消循环并结束进行中的连接，等待进行中的事件推送结束后返回，之后不再推送任何事件。
 
 ### 重连规则
 | 项 | 值 |
