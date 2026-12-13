@@ -479,3 +479,9 @@
 **理由**：moonlight-qt 6.2.0 源码核实只在第 5 阶段 HTTPS `pairchallenge` 成功后才写入被控端证书（`app/backend/nvpairingmanager.cpp:370`、`app/backend/computermanager.cpp:615-619`），所以当前版本"证书有效但第 5 阶段失败"不会出现；实际问题是任一阶段失败后 Moonlight 停在错误对话框，DeskLink 等满 70 秒才报超时。日志标记由 Moonlight 在返回失败前同步写入，比要求被控端确认更直接：被控端 Sunshine 在第 4 阶段就已记录客户端（desk-link-sunshine `src/nvhttp.cpp:912`），第 5 阶段失败时它仍会报告已配对，不能作为成功依据。标记优先于证书，也挡住以后版本改变保存时机后的误报。
 **影响**：配对失败从约 70 秒缩短到 1 秒内提示"自动配对失败"；PairDevice 随之被取消，连接器回滚 DeskLink 的配对记录。日志标记只有固定英文文本，不含 PIN。
 **放弃的方案**：经被控端已配对客户端列表或 `PairDevice` 返回值确认，二者在第 4 阶段后即为成功，无法区分第 5 阶段失败。
+
+## 76. 本轮不修改 Moonlight 源码，由 DeskLink 预检、监视日志并接管错误显示（2026-12-12）
+**选择**：不修改 Moonlight 的 C++/QML 源码。DeskLink 在独立配置中写入 `confwarnings=false`；每次启动 `stream` 前用 Moonlight 的客户端身份经回环地址读取被控端 Sunshine 的 `serverinfo` 与 `applist`，检查在线、已配对、目标应用存在、没有其他应用在运行，不通过时用 DeskLink 的中文提示且不启动 Moonlight；串流中每 500 毫秒读取 Moonlight 日志，出现 `Connection terminated`（非 0）、连接阶段 `failed: N`、`launch`/`resume` 请求失败或超时时结束 Moonlight，并以对应中文原因结束会话。被控端有其他应用在运行时只提示，不代为结束；`connwarnings` 保持开启。
+**理由**：修改源码需要维护 macOS 与 Windows 两套 Moonlight 构建与新仓库，按 GPL 提供对应源码，每次升级上游都要重打补丁；预检使用的正是 Moonlight 启动前自己检查的条件与数据（`app/cli/startstream.cpp`），日志标记由 Moonlight 在弹出对话框前写入，DeskLink 侧即可覆盖大部分错误对话框。其他应用可能是对方本机用户或另一个 Moonlight 客户端正在使用，代为结束会中断别人的串流；DeskLink 同账号连接已由被控端的 PEER_BUSY 拦截，出现其他应用属于少见情况，提示后由对方处理更稳妥。连接质量提示显示在串流窗口内，不是需要点击的对话框，对用户判断网络有帮助。
+**影响**：Moonlight 主窗口与进度文案、配对窗口中的明文 PIN、无日志标记的对话框（如被控端 launch 返回错误、解码器初始化失败）仍会出现，清单见 `docs/modules/desktop/moonlight.md`。每次串流前多 3 个回环请求，通常在百毫秒内完成。源码补丁作为后续选项保留，改动面约 5 到 8 个文件、150 到 250 行。
+**放弃的方案**：维护 Moonlight 分支隐藏主窗口与对话框；有其他应用在运行时经 HTTPS `/cancel` 自动结束。

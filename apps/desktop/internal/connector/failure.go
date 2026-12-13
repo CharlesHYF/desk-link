@@ -1,6 +1,6 @@
 // 解析连接失败原因并生成界面显示的失败文案
 // 创建日期：2026-12-05
-// 修改日期：2026-12-07
+// 修改日期：2026-12-13
 
 package connector
 
@@ -39,6 +39,8 @@ const (
 	ReasonCredentialRejected
 	// ReasonCertificateUnverified 表示直连对端的证书指纹尚未核对或与已核对的不一致，凭据没有发出。
 	ReasonCertificateUnverified
+	// ReasonStreamFailed 表示串流前预检没有通过，或 Moonlight 日志出现了会话失败标记。
+	ReasonStreamFailed
 )
 
 // ConnectError 是连接失败的结构化结果，Message 可直接显示给用户。
@@ -171,7 +173,7 @@ func getReasonStage(reason Reason, fallbackStage Stage) Stage {
 		return StageVerifyIdentity
 	case ReasonPairingTimeout, ReasonPairingFailed:
 		return StagePairing
-	case ReasonMoonlightLaunchFailed:
+	case ReasonMoonlightLaunchFailed, ReasonStreamFailed:
 		return StageStartStream
 	default:
 		return fallbackStage
@@ -211,6 +213,13 @@ func newConnectError(fallbackStage Stage, deviceName string, cause error) *Conne
 	}
 
 	message := BuildFailureMessage(reason, deviceName, busyClientName)
+	var streamFailure *moonlight.StreamFailure
+
+	// 预检与日志监视的文案已说明具体原因，直接显示。
+	if errors.As(cause, &streamFailure) {
+		reason = ReasonStreamFailed
+		message = streamFailure.Message
+	}
 
 	if reason == ReasonCredentialRejected || reason == ReasonCertificateUnverified {
 		message = getRemoteMessage(cause, message)

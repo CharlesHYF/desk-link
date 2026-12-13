@@ -1,6 +1,6 @@
 // 验证用 Moonlight 客户端证书核验被控端是否仍承认配对
 // 创建日期：2026-12-10
-// 修改日期：2026-12-10
+// 修改日期：2026-12-13
 
 package moonlight
 
@@ -97,8 +97,19 @@ func listenPortPair(t *testing.T) (net.Listener, net.Listener) {
 	return nil, nil
 }
 
-// startFakeSunshine 启动假被控端，HTTPS 只对 acceptedClients 中的客户端证书返回 PairStatus 1，其余返回 401。
+// testDesktopAppList 是假被控端默认的应用列表，与 Sunshine 默认 apps.json 一样只有 Desktop。
+const testDesktopAppList = `<root status_code="200"><App><AppTitle>Desktop</AppTitle><ID>881448767</ID></App></root>`
+
+// startFakeSunshine 启动没有应用在运行、只有 Desktop 应用的假被控端。
 func startFakeSunshine(t *testing.T, acceptedClients ...[]byte) *fakeSunshine {
+	t.Helper()
+
+	return startFakeSunshineWithApps(t, "0", testDesktopAppList, acceptedClients...)
+}
+
+// startFakeSunshineWithApps 启动假被控端，HTTPS 只对 acceptedClients 中的客户端证书响应，其余返回 401。
+// /applist 返回 appListXML，/serverinfo 返回 PairStatus 1 与 currentGame。
+func startFakeSunshineWithApps(t *testing.T, currentGame string, appListXML string, acceptedClients ...[]byte) *fakeSunshine {
 	t.Helper()
 
 	sunshine := &fakeSunshine{
@@ -124,7 +135,13 @@ func startFakeSunshine(t *testing.T, acceptedClients ...[]byte) *fakeSunshine {
 				return
 			}
 
-			_, _ = writer.Write([]byte(`<root status_code="200"><uniqueid>` + testServerUUID + `</uniqueid><PairStatus>1</PairStatus></root>`))
+			if request.URL.Path == "/applist" {
+				_, _ = writer.Write([]byte(appListXML))
+
+				return
+			}
+
+			_, _ = writer.Write([]byte(`<root status_code="200"><uniqueid>` + testServerUUID + `</uniqueid><PairStatus>1</PairStatus><currentgame>` + currentGame + `</currentgame></root>`))
 		}),
 		TLSConfig: &tls.Config{
 			Certificates: []tls.Certificate{

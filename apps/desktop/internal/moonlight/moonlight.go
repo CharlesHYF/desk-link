@@ -85,6 +85,8 @@ type Launcher struct {
 	options     Options
 	launchGrace time.Duration
 	stopGrace   time.Duration
+	// logPollInterval 是串流期间读取 Moonlight 日志的间隔。
+	logPollInterval time.Duration
 	// isOutputLogged 为 true 时把 Moonlight 的标准输出与标准错误写入配置目录的日志文件。
 	isOutputLogged bool
 }
@@ -208,9 +210,10 @@ func isExistingFile(path string) bool {
 // NewLauncher 创建启动器，不检查路径是否存在。
 func NewLauncher(options Options) *Launcher {
 	return &Launcher{
-		options:     options,
-		launchGrace: defaultLaunchGrace,
-		stopGrace:   defaultStopGrace,
+		options:         options,
+		launchGrace:     defaultLaunchGrace,
+		stopGrace:       defaultStopGrace,
+		logPollInterval: defaultLogPollInterval,
 		// Windows 上 Moonlight 发现标准错误被重定向时不写自己的日志文件，由 DeskLink 记录输出。
 		isOutputLogged: runtime.GOOS == "windows",
 	}

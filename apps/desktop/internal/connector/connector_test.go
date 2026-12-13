@@ -1,6 +1,6 @@
 // 连接编排流程的单元测试，使用假 ConnectionService 与假 Moonlight 启动器
 // 创建日期：2026-12-05
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 package connector
 
@@ -706,6 +706,41 @@ func TestConnectReturnsLaunchFailedMessageWhenStreamFails(t *testing.T) {
 	assert.Equal(t, ReasonMoonlightLaunchFailed, connectError.Reason)
 	assert.Equal(t, "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息", connectError.Message)
 	assert.ErrorIs(t, err, moonlight.ErrStreamLaunchFailed)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestConnectShowsPreflightMessageWhenStreamUnavailable(t *testing.T) {
+	client := newPairedClient()
+	failure := &moonlight.StreamFailure{Message: "对方电脑正在串流应用 Steam Big Picture，请在对方电脑上结束后重试"}
+	runner := &fakeRunner{streamError: failure}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.Nil(t, active)
+
+	var connectError *ConnectError
+	require.ErrorAs(t, err, &connectError)
+	assert.Equal(t, StageStartStream, connectError.Stage)
+	assert.Equal(t, ReasonStreamFailed, connectError.Reason)
+	assert.Equal(t, failure.Message, connectError.Message)
+	assert.Equal(t, 1, client.getEndCallCount())
+}
+
+func TestActiveConnectionWaitReturnsStreamFailureMessage(t *testing.T) {
+	client := newPairedClient()
+	handle := newFakeHandle()
+	handle.waitError = &moonlight.StreamFailure{Message: "网络状况不佳，画面无法连续传输，连接已中断；可降低画质后重试"}
+	runner := &fakeRunner{handle: handle}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	handle.exit()
+
+	waitError := active.Wait()
+
+	require.Error(t, waitError)
+	assert.Equal(t, "网络状况不佳，画面无法连续传输，连接已中断；可降低画质后重试", waitError.Error(), "会话结束事件直接显示该文案")
 	assert.Equal(t, 1, client.getEndCallCount())
 }
 

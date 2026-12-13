@@ -84,3 +84,40 @@ func TestLogTailWaitsForMoonlightLogToAppear(t *testing.T) {
 	assert.True(t, isFailed)
 	assert.Equal(t, "配对在第 5 阶段失败", detail)
 }
+
+func TestParseStreamFailureMapsMoonlightMarkers(t *testing.T) {
+	cases := []struct {
+		line    string
+		message string
+	}{
+		{line: "00:01:05 - SDL Error (0): Connection terminated: -100", message: "没有收到对方电脑的画面数据，连接已中断，请重试"},
+		{line: "00:01:05 - SDL Error (0): Connection terminated: -101", message: "网络状况不佳，画面无法连续传输，连接已中断；可降低画质后重试"},
+		{line: "00:01:05 - SDL Error (0): Connection terminated: -102", message: "对方电脑开始串流时出错，连接已中断；请关闭对方电脑上受版权保护的内容或重启对方电脑后重试"},
+		{line: "00:01:05 - SDL Error (0): Connection terminated: -103", message: "对方电脑开始串流时出错，连接已中断；请关闭对方电脑上受版权保护的内容或重启对方电脑后重试"},
+		{line: "00:01:05 - SDL Error (0): Connection terminated: -104", message: "对方电脑画面编码出错，连接已中断；可关闭 HDR 或更换分辨率后重试"},
+		{line: "00:01:05 - SDL Error (0): Connection terminated: 10054", message: "画面连接已中断（错误码 10054），请重试；多次失败可导出诊断信息"},
+		{line: "00:00:02 - SDL Info (0): failed: -1", message: "建立画面连接失败（错误码 -1），请重试；多次失败可导出诊断信息"},
+		{line: `00:00:02 - Qt Warning: "launch" request failed with error: QNetworkReply::RemoteHostClosedError`, message: messageLaunchRequestFailed},
+		{line: `00:00:02 - Qt Warning: "resume" request failed with error: QNetworkReply::TimeoutError`, message: messageLaunchRequestFailed},
+		{line: "00:00:02 - Qt Warning: Aborting timed out request for https://[::1]:47984/launch?uniqueid=0123", message: messageLaunchRequestFailed},
+	}
+
+	for _, testCase := range cases {
+		failure := parseStreamFailure(testCase.line, "RTSP handshake")
+
+		require.NotNil(t, failure, testCase.line)
+		assert.Equal(t, testCase.message, failure.Message)
+		assert.ErrorIs(t, failure, ErrStreamTerminated)
+	}
+
+	ignoredLines := []string{
+		"00:01:05 - SDL Error (0): Connection terminated: 0",
+		"00:00:02 - Qt Warning: Aborting timed out request for https://[::1]:47984/serverinfo?uniqueid=0123",
+		`00:00:02 - Qt Warning: "serverinfo" request failed with error: QNetworkReply::TimeoutError`,
+		"00:00:02 - SDL Error (0): SDL_InitSubSystem(SDL_INIT_VIDEO) failed: no display",
+	}
+
+	for _, line := range ignoredLines {
+		assert.Nil(t, parseStreamFailure(line, ""), line)
+	}
+}
