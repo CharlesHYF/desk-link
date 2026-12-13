@@ -1,6 +1,6 @@
-// 在 DeskLink 的 Moonlight 配置中写入固定设置：关闭局域网发现并使用简体中文界面
+// 在 DeskLink 的 Moonlight 配置中写入固定设置：关闭局域网发现、关闭启动配置警告并使用简体中文界面
 // 创建日期：2026-12-10
-// 修改日期：2026-12-11
+// 修改日期：2026-12-13
 
 package moonlight
 
@@ -18,8 +18,9 @@ import (
 )
 
 // fixedGeneralSettings 是每次启动前写入 [General] 的设置，按键名顺序排列。
-// language=3 是 Moonlight 的简体中文界面；mdns=false 关闭局域网发现，DeskLink 总是显式传入被控端地址。
+// confwarnings=false 关闭串流开始时的配置警告提示；language=3 是简体中文界面；mdns=false 关闭局域网发现。
 var fixedGeneralSettings = [][2]string{
+	{"confwarnings", "false"},
 	{"language", "3"},
 	{"mdns", "false"},
 }

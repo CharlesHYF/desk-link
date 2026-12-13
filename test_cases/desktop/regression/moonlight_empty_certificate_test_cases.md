@@ -1,6 +1,6 @@
 # Moonlight 空证书模板误判已配对回归用例
 > 创建日期：2026-12-11
-> 修改日期：2026-12-11
+> 修改日期：2026-12-13
 
 ## 问题
 
@@ -16,6 +16,7 @@
 | C-02 | 有效证书（含带引号写法） | 判为已配对 | `TestHostEntryAcceptsValidServerCertificate` |
 | C-03 | Windows CRLF 配置中同一主机为空 PEM | 核对与配对轮询都返回未配对 | `TestReconcileHostRejectsEmptyCertificateInWindowsSettings` |
 | C-04 | Moonlight 写入空 PEM 后继续等待 | 不提前结束 Moonlight，到调用方期限返回超时 | `TestPairKeepsWaitingWhenMoonlightSavesEmptyCertificate` |
+| C-05 | Moonlight 写入空 PEM 后以 0 退出 | 返回配对失败 | `TestPairReportsFailureWhenMoonlightExitsAfterSavingEmptyCertificate`（2026-12-12 补充，见 `moonlight_pair_stage_failure_test_cases.md`） |
 
 ## 复现测试先失败的记录
 - C-01、C-03、C-04 修复前失败；C-04 得到 nil，期望 `context.DeadlineExceeded`。

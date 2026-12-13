@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -170,7 +170,12 @@ func (adapter *moonlightAdapter) PrepareHost(ctx context.Context, address string
 	return state.IsPaired, nil
 }
 
+// StreamWithArgs 先预检被控端，避免 Moonlight 弹出未配对、找不到应用或退出其他应用的对话框，预检通过后启动串流。
 func (adapter *moonlightAdapter) StreamWithArgs(ctx context.Context, address string, appName string, extraArgs []string) (StreamHandle, error) {
+	if err := adapter.launcher.CheckStreamReady(ctx, address, appName); err != nil {
+		return nil, err
+	}
+
 	process, err := adapter.launcher.Stream(ctx, address, appName, extraArgs)
 
 	if err != nil {

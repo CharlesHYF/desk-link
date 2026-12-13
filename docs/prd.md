@@ -265,6 +265,9 @@ sequenceDiagram
 | 对端缺权限 | "{设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权" |
 | 配对超时 | "自动配对超时，请重试；多次失败可导出诊断信息" |
 | Moonlight 启动失败 | "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息" |
+| 启动画面前预检不通过（2026-12-12 起） | 按原因显示："对方电脑的画面服务没有响应，请确认对方 DeskLink 正在运行后重试" / "本机与对方电脑的配对已失效，请重新连接以自动配对" / "对方电脑没有可串流的应用 Desktop，请重新安装对方电脑上的 DeskLink" / "对方电脑正在串流应用 {名称}，请在对方电脑上结束后重试" |
+
+7. Moonlight 只保留串流窗口（2026-12-12 起，决定 76）：DeskLink 不修改 Moonlight 源码，启动画面前自行预检上表的条件，预检不通过时不启动 Moonlight；串流中 Moonlight 日志出现会话中断标记时由 DeskLink 结束 Moonlight，并在 DeskLink 界面提示"与 {设备名} 的连接已断开：{原因}"；配对失败时 1 秒内结束 Moonlight 并提示自动配对失败。Moonlight 主窗口、配对窗口中的 PIN 与无日志可识别的对话框仍会出现，清单见 `docs/modules/desktop/moonlight.md`。
 
 ### 3.5 未登录时的设备 ID 连接
 用于对方不登录 Tailscale（例如帮家人处理问题）的场景。2026-12-12 起由"IP + 6 位临时连接码"改为"设备 ID + 验证码"，交互对齐网易 UU 远程，详细设计见 docs/modules/host-service/connect-code.md。
@@ -345,7 +348,7 @@ sequenceDiagram
 
 - 默认档位在设置里改，存的是档位名，不是具体数值；每台设备可以单独记一个档位（设备卡片"更多 → 画质"）。自定义参数按设备记，被控端能力变化后某项不再可选时，降到最接近的可选值并提示"{项} 已调整为 {值}：{原因}"。
 - **中继自动降档**：链路为中继时，无论设置为何都按"流畅"档发起，且码率不超过 10 Mbps（M? 实测后修正，依据中继实测带宽）；会话中由直连变成中继时，界面提示"已切换到中继，画质降为流畅"，并以流畅档重新协商（需要重启串流，约数秒黑屏，见待实测）。由中继变回直连时不自动升档，界面提供"恢复为 {原档位}"按钮，避免来回抖动。
-- 画质参数全部通过 Moonlight 命令行传入（`--resolution`、`--fps`、`--bitrate`、`--video-codec`、`--hdr`）。DeskLink 只在自己独立的 Moonlight 配置中写入固定项（关闭局域网发现、简体中文界面），不读写用户自己安装的 Moonlight 配置，见 `docs/decisions.md` 第 64 条。
+- 画质参数全部通过 Moonlight 命令行传入（`--resolution`、`--fps`、`--bitrate`、`--video-codec`、`--hdr`）。DeskLink 只在自己独立的 Moonlight 配置中写入固定项（关闭局域网发现、简体中文界面，2026-12-12 起增加关闭启动配置警告），不读写用户自己安装的 Moonlight 配置，见 `docs/decisions.md` 第 64、76 条。
 - 串流窗口固定以窗口模式启动（`--display-mode windowed`），窗口大小沿用 Moonlight 规则；固定传入 `--capture-system-keys always`，鼠标已捕获且窗口有焦点时，Win 键（macOS 上为 Command 键）发给被控端。呼出鼠标的快捷键沿用 Moonlight 默认的 Ctrl+Alt+Shift+Z（macOS 为 Ctrl+Option+Shift+Z）。
 
 #### 延迟目标

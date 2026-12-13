@@ -157,7 +157,7 @@ Vue 界面          DeskService          connector / ConnectionService      Moon
 | `desk:transfer-progress` | `TransferProgressEvent{transferId, fileId, sentBytes, sizeBytes, bytesPerSecond, remainingSeconds, status, message}` | 同一文件 250 ms 内最多一次，状态变化立即推送；status 取 `running`、`done`、`failed`、`cancelled`，remainingSeconds 为 -1 表示无法估算 |
 | `desk:transfer-finished` | `TransferFinishedEvent{transferId, status, message, fileCount, failedCount}` | 整批结束推送一次，status 取 `done`、`cancelled`、`failed`、`rejected`；会话结束中断时 message 为 `会话已结束，传输中断` |
 
-reason 取值：`peer-offline`、`remote-control-disabled`、`account-mismatch`、`peer-busy`、`peer-permission-missing`、`pairing-timeout`、`pairing-failed`、`moonlight-launch-failed`、`cancelled`、`unknown`。
+reason 取值：`peer-offline`、`remote-control-disabled`、`account-mismatch`、`peer-busy`、`peer-permission-missing`、`pairing-timeout`、`pairing-failed`、`moonlight-launch-failed`、`credential-rejected`、`certificate-unverified`、`stream-failed`（2026-12-12 起，串流前预检失败或启动观察期内 Moonlight 日志出现失败标记，文案取预检或日志对应的原因）、`cancelled`、`unknown`。
 
 ## 方法
 Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。

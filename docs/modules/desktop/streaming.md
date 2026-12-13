@@ -171,6 +171,7 @@ apps/desktop/internal/streaming/relay.go              SessionRegistry、RelayMon
 - 会话登记的 `DisplayID` 非空，且不在 `host.Displays` 中或与 `host.ActiveDisplayId` 不同，说明被控端切换了显示器（含主屏被拔掉后被控端重启 Sunshine 到新主屏）：按 `ActiveDisplayId` 与会话当前档位重算画质，更新会话的 `DisplayID` 与 `Selection`，返回给连接用新画质在 5 秒期限内重新启动 Moonlight，细节见 `moonlight.md`。
 - 显示器没有变化（用户关闭窗口）、`ActiveDisplayId` 为空，或会话没有登记显示器（只有画质计划构建失败时才会出现）时钩子返回未变化，会话立即结束，不增加延迟。
 - 该恢复流程只更新会话登记，不改写 `quality.json` 里保存的显示器。
+- 2026-12-12 起：被控端重启 Sunshine 时 Moonlight 记录 `Connection terminated` 后停在错误对话框上，`moonlight.StreamProcess` 的日志监视随即结束进程，钩子不必等用户点击对话框就开始检查；判定为切换显示器时日志监视的失败文案被丢弃，否则作为会话结束原因显示。重新启动前同样经过串流前预检，被控端 Sunshine 尚未就绪时预检失败，按重试间隔在 5 秒期限内重试。见 `moonlight.md` 的"串流前预检与日志监视"。
 
 ## 设计取舍
 - `GetPeerHostInfo`、`WatchPeerHostInfo`、`SwitchPeerDisplay` 属于 `ConnectionService`，`ListPeerLinks` 属于 `LocalService`，所以 `Clients` 同时持有两个客户端；每次调用都重新读取发现文件，令牌变化后无需重启，代价是每次多读一个小文件。
