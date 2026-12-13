@@ -49,8 +49,8 @@ apps/desktop/
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
 | `/onboarding` | 首次启动引导 | macOS：欢迎、部署、系统权限、登录 Tailscale、允许被控、完成，登录步骤接入真实 desk-link 服务；unsupported 时去掉部署步骤，权限页只显示无需授权说明。`?step=deploy` 直接定位到部署步骤；见下文"首次启动引导与账号登录" |
-| `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与连接码入口；连接进度遮罩，详见下文设备页一节 |
-| `/connect-code` | 连接码连接 | 对方 IP 加临时码或固定密码；最近连接读取本机控制过且成功的记录，只列出 IP 对端并按 IP 去重，最多 5 条 |
+| `/devices` | 设备列表 | 本机卡片固定第一位；已登录显示同账号设备、搜索与在线离线筛选，未登录只显示登录引导与设备 ID 连接入口；连接进度遮罩，详见下文设备页一节 |
+| `/connect-code` | 设备 ID 连接 | 先输入伙伴的设备 ID（允许空格，输满 9 位才能连接），再在弹窗中输入验证码或固定密码；验证码错误或过期时弹窗保持打开并显示提示，设备 ID 不存在、对方离线、未开启远程协助与版本不兼容时关闭弹窗在页面提示；最近连接只列出设备 ID 对端并去重，最多 5 条 |
 | `/records` | 连接记录 | 侧边导航第三项，布局 main；按方向与结果筛选，清空需二次确认，见下文"连接记录页" |
 | `/stream/:deviceId` | 串流中 | 会话面板、画质、显示器、文件传输 |
 | `/settings/:section` | 设置 | 通用、网络（账号登录与退出已接入真实服务）、被控、画质、剪贴板与文件、更新、诊断、关于（网络唤醒与防窥已推迟到后续版本，见 decisions.md 31，没有设置分组）；通用、被控、诊断已接入真实设置与诊断导出，见下文"设置页数据接入" |
@@ -64,13 +64,14 @@ apps/desktop/
 ### 功能描述
 `/devices` 只从 `@/store` 读取数据，需求来源 PRD 3.3 与 3.4：
 - 挂载时 `startDevicePolling()`，卸载时 `stopDevicePolling()`；列表来自 `deskData.devices`，用 `filterDeskDevices` 按设备名与 DNS 名过滤，再按在线、离线标签筛选
-- 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用连接码连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
+- 未登录（`prototypeState.isSignedIn` 为 false）只显示本机卡片与"未登录 Tailscale"提示框，提示框内放"去登录"（`/onboarding`）与"用设备 ID 连接"（`/connect-code`）两个按钮，不渲染"我的设备"标题、搜索框、设备网格与空列表
 - 设备列表完成首次读取前（`deskStatus.isDevicesLoaded` 为 false，读取成功或失败都算完成，退出账号后重置）显示"正在加载设备"，不显示空列表原文，避免用户误以为账号下没有设备（2026-12-10 起）。
 - 已登录且列表为空且无列表错误时显示 PRD 空列表原文；有列表错误（`deskStatus.devicesError`）时在列表上方显示"无法连接 Tailscale 服务器，设备列表可能不是最新的"与原始错误，并保留上次列表；服务不可用（`isServiceAvailable` 为 false）时显示 `serviceMessage`
 - "我的设备"标题栏右侧、搜索框左边有刷新图标按钮，悬停提示"刷新"（2026-12-12 起）。点击后调用 `refreshDevices()` 立即重新读取设备列表与在线状态，不新增数据通道，轮询照常进行。刷新期间图标用全局 `desk-spin` 动画持续旋转并禁用按钮，处理函数同时检查刷新中标记，连点只发起一次读取；旋转至少保持 `MIN_REFRESH_SPIN_MS`（500 ms），读取完成且达到最短时长后才停止，避免一闪而过。读取结束后 `deskStatus.devicesError` 非空视为失败：保留原列表，`toast.error('刷新失败，请稍后重试')`，列表上方的错误提示照常显示；成功不提示。系统开启"减少动态效果"（`prefers-reduced-motion: reduce`）时 `desk-spin` 不旋转，改为在按钮左侧显示"刷新中"文字，刷新结束后隐藏，两种状态都只用 CSS 切换。用例见 `test_cases/desktop/unit/devices_connect_test_cases.md` DV-011 至 DV-016
 - 设备卡片显示设备名、在线状态与 `buildLinkText` 文案；中继卡片用警告色，悬停提示 PRD 原文；`isLinkKnown` 为 false 显示"检测中"；`os` 为 `unknown` 显示通用设备图标并隐藏系统文字；在线设备主按钮"连接"调用 `connectDevice`，离线设备没有任何操作（网络唤醒推迟到后续版本，`DeskDevice` 没有 `canWake` 与 `wakeRelayName` 字段）
 - 本机卡片显示"本机"标签与 `deskData.localMachine` 的名称、tailnet IP；"允许被远程控制"开关调用 `requestRemoteControlAllowed`，"缺少权限，不能被控制"标签点击调用 `openPermissionGuide` 打开权限引导，失败时 store 回滚开关，卡片提示"设置失败：原因"
-- 本机卡片不显示证书指纹。（作废，2026-12-10：本机卡片默认收起的"连接详情"与连接码页引导核对指纹的提示，见 docs/decisions.md 第 59 条。）连接码页只在对方证书与上次连接时不同时警告，说明可能是对方重装或有人冒充，用户选"仍然连接"才信任新证书。用例见 `test_cases/desktop/regression/local_fingerprint_collapse_test_cases.md`
+- 本机卡片显示 3-3-3 分组的设备 ID 与"复制并分享"按钮（文案"DeskLink 设备 ID：541 995 352，验证码：PC4WKYFT"，仅使用固定密码时只含设备 ID）；验证码默认明文，眼睛图标切换显示与隐藏，刷新按钮手动换码，标注"每次远控结束后自动更换"；验证方式为仅使用固定密码时不显示验证码；固定密码一行下方是"验证方式"入口，弹窗三选一，没有固定密码时只能选仅使用临时验证码（2026-12-12，原"临时连接码"一栏作废）。用例见 `test_cases/desktop/unit/device_code_ui_test_cases.md`
+- 本机卡片不显示证书指纹。（作废，2026-12-10：本机卡片默认收起的"连接详情"与连接码页引导核对指纹的提示，见 docs/decisions.md 第 59 条。）设备 ID 连接页只在对方证书与上次连接时不同时警告，说明可能是对方重装或有人冒充，用户选"仍然连接"才信任新证书。用例见 `test_cases/desktop/regression/local_fingerprint_collapse_test_cases.md`
 
 ### 连接进度
 `ConnectOverlay` 不再自带计时，四步（检查网络、验证身份、配对、启动画面）由 `deskStatus.connect` 驱动：
@@ -112,6 +113,7 @@ Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不
 | localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
 | localMachine.lanIp、connectCode、hasFixedPassword、certificateFingerprint | 空值，由 `loadConnectCodeInfo` 经连接码数据源写入 |
 | 局域网连接码连接开关 `deskStatus.isLanConnectAllowed` | 真实：`GetConnectCodeInfo.isLanConnectAllowed`，修改经 `SetLANConnectAllowed` |
+| 防窥模式开关 `deskStatus.isPrivacyModeEnabled` | 真实：`GetLocalStatus.isPrivacyModeEnabled`（缺省按关闭），修改经 `DeskService.SetPrivacyModeEnabled` |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
 | 连接记录 `recordsState` | 真实：`LocalService.ListConnectionRecords`、`ClearConnectionRecords`，不属于 `DeskSnapshot` |
 | releaseNotes | 空数组，暂无真实来源 |
@@ -284,13 +286,13 @@ services/index.ts --> Wails 窗口内 --> services/modules/desk.ts
 ### 引导流程
 | 步骤 | 行为 |
 | --- | --- |
-| 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用连接码连接"先调用 `cancelLoginWait` 清除本次等待与错误再跳转 `/connect-code`，之后重新进入引导页登录步骤显示可点击的"登录 Tailscale"，不退出账号，旧浏览器随后完成登录时仍按 `running` 同步 |
+| 登录 | 主按钮"登录 Tailscale"调用 `startLogin`，之后显示"请在浏览器中完成登录"与"重新打开登录页"（`reopenLoginPage`）；`deskStatus.nodeState` 变为 `running` 自动进入下一步；`deskStatus.loginError` 或异常消息显示在错误区，点"重试"再次登录；`needs-machine-auth` 显示"等待 tailnet 管理员批准本设备"；`isServiceAvailable` 为 false 时登录按钮置灰并显示 `serviceMessage`；次要入口"不登录，用设备 ID 连接"先调用 `cancelLoginWait` 清除本次等待与错误再跳转 `/connect-code`，之后重新进入引导页登录步骤显示可点击的"登录 Tailscale"，不退出账号，旧浏览器随后完成登录时仍按 `running` 同步 |
 | 欢迎、部署、系统权限 | 步骤顺序与权限真实检测见下文"部署与权限数据源"的引导流程；权限由 `setup.Service` 检测，打开系统设置经 setup store 的 `openPermissionSettings(kind)`，失败写入 `setupState.permissionError` 并在权限页显示，不再显示"无法自动检测" |
 | 允许被控 | 开关调用 `requestRemoteControlAllowed`（`store/modules/permissionGuide.ts`）；macOS 缺屏幕录制或辅助功能权限时不调用后台，开关保持关闭并打开 Shell 挂载的权限引导；Windows 或权限齐全时调用 `setRemoteControlAllowed`，失败时 toast 提示，开关由 store 回滚，详见下文"被控权限引导" |
 | 完成 | 点"进入设备列表"跳转 `/devices` |
 
 ### 引导完成标记与路由守卫
-- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点"进入设备列表"、"不登录，用连接码连接"；权限页的"暂不授权"只进入登录步骤，不写入
+- 本地存储键 `desklink.onboarding.completed`（常量 `ONBOARDING_COMPLETED_KEY`，由 `router/index.ts` 导出）由引导页写入，写入时机：点"进入设备列表"、"不登录，用设备 ID 连接"；权限页的"暂不授权"只进入登录步骤，不写入
 - `router.beforeEach` 对 `/` 与 `/devices`：无完成标记且 `deskStatus.nodeState` 不是 `running` 时重定向到 `/onboarding`；`/installer`、`/uninstaller` 及其他路由不受影响
 - 本地存储不可用（读取抛出异常）时视为已完成，避免进入设备列表后被循环跳回引导页
 
@@ -353,7 +355,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 1. 并行调用 `loadDeployStatus` 与 `refreshPermissionStatus`，不串行等待，两个调用都是本机进程内调用，远小于验收要求的 10 秒。
 2. `unsupported`：结束，不显示任何部署与权限界面。
 3. `not-deployed` 或 `bundle-not-installed`：当前不在引导页时 `router.replace` 到 `/onboarding?step=deploy`；`bundle-not-installed` 时部署页显示后端文案（请先把 DeskLink 拖进应用程序再打开）并禁用继续。
-4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。
+4. `outdated` 或 `stopped`：打开 `ServiceUpdateDialog`"后台服务需要更新"，"立即更新"触发 `runDeploy`（一次授权完成替换），成功后关闭。`setupState.isDeploying` 期间"立即更新"显示加载，"稍后"禁用，隐藏关闭按钮且点遮罩不关闭，`data-testid="service-update-progress"` 显示"正在更新后台服务，请在系统授权框中输入本机密码"；引导页"部署后台服务"一步同样禁用"上一步"并显示 `deploy-progress`"正在部署后台服务，请在系统授权框中输入本机密码"。macOS 卸载没有界面入口（删除应用后由后台服务清理），不需要加载状态。
 5. `isReauthRequired` 为 true：打开 `ReauthDialog`"更新后需要重新授权"，文案写明先移除旧的 DeskLink 条目再重新添加并勾选；"去授权"打开屏幕录制设置，"稍后"调用 `acknowledgeReauth` 并关闭；弹窗打开期间窗口重新获得焦点会重新检测，授权恢复后自动关闭。
 6. 查询失败不阻塞界面，错误写入 `deployError` 或 `permissionError`。
 
@@ -415,11 +417,11 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 - 筛选：方向（全部、控制其他设备、被其他设备控制）与结果（全部与六种结果）经接口筛选，选择全部时请求不带对应字段；较早发出的请求晚返回时丢弃。
 - 清空：点"清空记录"弹出确认框，确认后调用 `ClearConnectionRecords`，成功后列表变空并提示"已清空连接记录"，失败提示错误原文并保留列表；列表为空时按钮禁用。
 - 空列表与读取失败用 `DeskStatePane` 的空状态与错误状态。
-- 连接码页的"最近连接"读取 `direction=control`、`result=success` 的记录，只列出对端为 IP 的记录并按 IP 去重，点击填入 IP。
+- 设备 ID 连接页的"最近连接"读取 `direction=control`、`result=success` 的记录，只列出对端为 9 位设备 ID 的记录并去重，点击填入设备 ID。
 
 ## 设置页数据接入
 ### 设置服务
-设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isOpenWindowAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
+设置经 `services/modules/settings.ts` 调用 `SettingsService`（服务名 `github.com/CharlesHYF/desk-link/apps/desktop/internal/settings.SettingsService`，契约见 `settings.md`）：`GetSettings`、`SaveSettings(request)`、`ChooseFileReceiveDir`。类型 `SettingsRespVO`、`SettingsSaveReqVO` 字段为 `isLaunchAtLogin`、`isCloseToTray`、`language`（只有 `zh-CN`）、`fileReceiveDir`。浏览器开发模式由 `mockSettingsDataSource` 提供。
 
 `store/modules/settings.ts`：
 | 动作 | 行为 |
@@ -432,7 +434,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | 分区 | 内容 |
 | --- | --- |
 | 通用 | 开机时打开 DeskLink 窗口（默认关）；关闭窗口时（最小化到菜单栏或托盘 / 退出，标签随系统）；本机设备名（只读，来自本机状态 `hostname`）；外观（沿用主题逻辑）；语言（只有简体中文）。"启动时最小化到菜单栏"与 English 选项已作废并删除 |
-| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
+| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；文件接收目录（显示路径与"更改"）；允许局域网验证码连接（`SetLANConnectAllowed`，失败回滚）；防窥模式（`SetPrivacyModeEnabled`，默认关闭，失败回滚，见 docs/modules/host-service/privacy-mode.md）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
 | 诊断 | 内容固定，没有勾选项；说明"导出的压缩包只保存在本机，不会自动上传"；导出中显示不确定进度，成功显示返回的 `filePath` 并 `toast.success`，用户取消不提示，失败 `toast.error(错误原文)` |
 
 ## 临时码连接确认
@@ -457,14 +459,14 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | --- | --- |
 | 欢迎与许可 | GPL-3.0 全文（`GetLicenseText("product")`）、所含组件及各自许可，勾选同意后才能下一步 |
 | 安装位置 | 默认 `C:\Program Files\DeskLink`，可手输或点浏览；显示所需与可用空间，空间不足或目录无效时禁止下一步；创建桌面快捷方式默认勾选；覆盖安装时路径只读并显示旧版本 |
-| 安装进度 | 按 `installer:progress` 显示步骤状态；失败时显示原因与诊断日志路径，可重试或退出 |
+| 安装进度 | 标题全新安装为"正在安装"、覆盖安装为"正在覆盖安装"；按 `installer:progress` 显示步骤状态；执行期间主按钮禁用并显示"安装中…"，`data-testid="progress-caption"` 显示旋转图标与当前步骤文案：有 `running` 步骤时为"正在"加该步骤标题，尚无进度时为"正在准备安装…"；失败时去掉当前步骤文案，显示原因与诊断日志路径，可重试或退出 |
 | 完成 | 立即启动 DeskLink 默认勾选，点完成调用 `LaunchDesktop`（普通权限）后退出；启动失败时显示原因并停留 |
 
 ### 卸载向导
 | 步骤 | 内容 |
 | --- | --- |
 | 确认 | "保留我的数据（设置、连接记录、配对信息）"默认不勾选；有活动会话时显示"有一个远程会话正在进行，卸载会立即断开它"，勾选确认后才能卸载 |
-| 卸载 | 按 `uninstaller:progress` 显示步骤状态 |
+| 卸载 | 按 `uninstaller:progress` 显示步骤状态；主按钮禁用并显示"卸载中…"；`progress-caption` 显示旋转图标与当前步骤文案，规则同安装向导，尚无进度时为"正在准备卸载…"；收到结束事件后进入完成页 |
 | 完成 | 列出残留项的项目、原因与手动处理方法，需要重启时提示，保留数据时列出数据目录；前置校验失败时显示原因与日志路径 |
 
 ### 访问边界

@@ -1,6 +1,6 @@
 // 控制端回环转发管理器的单元测试
 // 创建日期：2026-12-04
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package ports
 
@@ -25,12 +25,12 @@ func TestBuildLoopbackRoutesListensOnRemoteActualPortsAtIPv6Loopback(t *testing.
 	routes := BuildLoopbackRoutes(remoteActualSet, testRemoteAddress, standardSet)
 
 	assert.Equal(t, []Route{
-		{Network: NetworkTCP, ListenAddress: "[::1]:41984", TargetAddress: "100.64.0.2:47984"},
-		{Network: NetworkTCP, ListenAddress: "[::1]:41989", TargetAddress: "100.64.0.2:47989"},
-		{Network: NetworkTCP, ListenAddress: "[::1]:42010", TargetAddress: "100.64.0.2:48010"},
-		{Network: NetworkUDP, ListenAddress: "[::1]:41998", TargetAddress: "100.64.0.2:47998"},
-		{Network: NetworkUDP, ListenAddress: "[::1]:41999", TargetAddress: "100.64.0.2:47999"},
-		{Network: NetworkUDP, ListenAddress: "[::1]:42000", TargetAddress: "100.64.0.2:48000"},
+		{Network: NetworkTCP, ListenAddress: "[::1]:41984", TargetAddress: "100.64.0.2:47984", Purpose: PurposeHTTPS},
+		{Network: NetworkTCP, ListenAddress: "[::1]:41989", TargetAddress: "100.64.0.2:47989", Purpose: PurposeHTTP},
+		{Network: NetworkTCP, ListenAddress: "[::1]:42010", TargetAddress: "100.64.0.2:48010", Purpose: PurposeRTSP},
+		{Network: NetworkUDP, ListenAddress: "[::1]:41998", TargetAddress: "100.64.0.2:47998", Purpose: PurposeVideo},
+		{Network: NetworkUDP, ListenAddress: "[::1]:41999", TargetAddress: "100.64.0.2:47999", Purpose: PurposeControl},
+		{Network: NetworkUDP, ListenAddress: "[::1]:42000", TargetAddress: "100.64.0.2:48000", Purpose: PurposeAudio},
 	}, routes)
 }
 

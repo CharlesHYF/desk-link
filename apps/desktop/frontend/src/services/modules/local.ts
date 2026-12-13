@@ -1,7 +1,7 @@
 /**
  * 本机 desk-link 服务的 ConnectRPC 客户端，经桌面应用的 /api/local 代理访问 LocalService
  * 创建日期：2026-12-07
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-12
  */
 import type {
 	ConnectCodeDataSource,
@@ -14,6 +14,7 @@ import type {
 	ConnectionRecordFilterReqVO,
 	ConnectionRecordRespVO,
 	ConnectionResult,
+	VerificationMode,
 } from "@/types";
 
 const LOCAL_SERVICE_PATH = "/api/local/desklink.v1.LocalService";
@@ -60,6 +61,18 @@ const RESULT_TO_WIRE: Record<ConnectionResult, string> = {
 	locked: "CONNECTION_RESULT_LOCKED",
 };
 
+const VERIFICATION_MODE_FROM_WIRE: Record<string, VerificationMode> = {
+	VERIFICATION_MODE_TEMPORARY_CODE: "temporary-code",
+	VERIFICATION_MODE_FIXED_PASSWORD: "fixed-password",
+	VERIFICATION_MODE_ANY: "any",
+};
+
+const VERIFICATION_MODE_TO_WIRE: Record<VerificationMode, string> = {
+	"temporary-code": "VERIFICATION_MODE_TEMPORARY_CODE",
+	"fixed-password": "VERIFICATION_MODE_FIXED_PASSWORD",
+	any: "VERIFICATION_MODE_ANY",
+};
+
 const END_REASON_FROM_WIRE: Record<string, ConnectionEndReason> = {
 	CONNECTION_END_REASON_CONTROLLER_ENDED: "controller-ended",
 	CONNECTION_END_REASON_HOST_LOCAL_ENDED: "host-local-ended",
@@ -77,6 +90,8 @@ interface VerifyConnectRequestRespVO {
 }
 
 interface RawConnectCodeInfo {
+	deviceCode?: string;
+	verificationMode?: string;
 	temporaryCode?: string;
 	hasFixedPassword?: boolean;
 	isConfirmRequired?: boolean;
@@ -152,6 +167,8 @@ async function callUnary<T>(method: string, body: object = {}, signal?: AbortSig
  */
 function parseConnectCodeInfo(raw: RawConnectCodeInfo): ConnectCodeInfo {
 	return {
+		deviceCode: raw.deviceCode ?? "",
+		verificationMode: VERIFICATION_MODE_FROM_WIRE[raw.verificationMode ?? ""] ?? "temporary-code",
 		temporaryCode: raw.temporaryCode ?? "",
 		hasFixedPassword: raw.hasFixedPassword ?? false,
 		isConfirmRequired: raw.isConfirmRequired ?? false,
@@ -209,6 +226,12 @@ export const localConnectCodeDataSource: ConnectCodeDataSource = {
 		const response = await callUnary<RawConnectCodeInfo>("RefreshConnectCode");
 
 		return response.temporaryCode ?? "";
+	},
+
+	async setVerificationMode(mode) {
+		await callUnary("SetVerificationMode", {
+			mode: VERIFICATION_MODE_TO_WIRE[mode],
+		});
 	},
 
 	async setFixedPassword(password) {

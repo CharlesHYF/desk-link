@@ -26,7 +26,7 @@
 | PR-020 | P0 | 设置变更立即生效 | 初始开启 | ApplySettings 改为关闭再改回开启，分别关闭 | 变更后的第一次关闭请求按新值处理 | 与预计一致 | Pass | TestSettingsChangeTakesEffectOnNextClose、TestSettingsChangeBackToCloseToTrayHidesAgain |
 | PR-021 | P0 | 托盘退出不被关闭到托盘拦截 | isCloseToTray 为 true | Quit 后关闭请求 | 退出 1 次，关闭请求放行，不隐藏 | 与预计一致 | Pass | TestQuitFromTrayIsNotInterceptedByCloseToTray |
 | PR-022 | P1 | 显示主窗口 | 无 | ShowMainWindow | 窗口显示 1 次 | 与预计一致 | Pass | TestShowMainWindowShowsWindow |
-| PR-023 | P0 | 后台启动是否显示主窗口 | 四种组合 | 是否后台启动与 isOpenWindowAtLogin | 只有后台启动且 isOpenWindowAtLogin 为 false 时不显示 | 与预计一致 | Pass | TestShouldShowMainWindow 四个子用例 |
+| PR-023 | P0 | 后台启动是否显示主窗口 | 无 | 普通启动、后台启动 | 普通启动显示，后台启动不显示 | 与预计一致 | Pass | TestShouldShowMainWindow |
 | PR-024 | P0 | macOS 写入 plist 且含 --background | 临时 HOME | Register | `Library/LaunchAgents/com.desklink.desktop.plist` 含 Label、可执行文件路径、`--background`、RunAtLoad | 与预计一致 | Pass | TestLaunchAgentRegistrarWritesPlistWithBackgroundArg（`loginitem_test.go`） |
 | PR-025 | P0 | 重复注册不重复写入 | 已注册，文件时间回拨 1 小时 | 再次 Register | 文件修改时间不变 | 与预计一致 | Pass | TestLaunchAgentRegistrarIsIdempotent |
 | PR-026 | P1 | 路径变化时覆盖 | 已注册 | 用新路径 Register | plist 含新路径，不含旧路径 | 与预计一致 | Pass | TestLaunchAgentRegistrarRewritesWhenExecutablePathChanged |
@@ -35,16 +35,18 @@
 | PR-029 | P0 | Windows 写入 Run 值 | 假注册表 | Register | `DeskLink` 值为 `"<exe>" --background`，写入 1 次 | 与预计一致 | Pass | TestRunKeyRegistrarWritesQuotedCommandWithBackgroundArg |
 | PR-030 | P0 | Run 值重复注册不重复写入 | 已注册 | 再次 Register | 写入次数仍为 1；路径变化时再写 1 次 | 与预计一致 | Pass | TestRunKeyRegistrarIsIdempotent、TestRunKeyRegistrarUpdatesWhenPathChanged |
 | PR-031 | P1 | 注册表读写失败 | 假注册表返回错误 | Register | 返回错误 | 与预计一致 | Pass | TestRunKeyRegistrarReturnsStoreErrors |
-| PR-032 | P0 | 开发构建跳过注册 | 版本 `0.0.0-dev` 与 `dev` | RegisterLoginItem | 不调用注册器 | 与预计一致 | Pass | TestRegisterLoginItemSkipsDevBuild |
-| PR-033 | P0 | 注册失败只记日志 | 注册器返回错误 | RegisterLoginItem | 不 panic，不影响调用方 | 与预计一致 | Pass | TestRegisterLoginItemFailureOnlyLogsAndDoesNotPanic |
-| PR-034 | P1 | 发布构建注册、无注册器跳过 | 版本 1.0.0；注册器为空 | RegisterLoginItem | 调用 1 次；空注册器不 panic | 与预计一致 | Pass | TestRegisterLoginItemRegistersReleaseBuild、TestRegisterLoginItemWithoutRegistrarIsNoop |
+| PR-032 | P0 | 开发构建跳过同步 | 版本 `0.0.0-dev` 与 `dev` | SyncLoginItem 开启与关闭 | 不调用 Register 与 Unregister | 与预计一致 | Pass | TestSyncLoginItemSkipsDevBuild |
+| PR-033 | P0 | 注册或移除失败只记日志 | 注册器返回错误 | SyncLoginItem 开启与关闭 | 不 panic，不影响调用方 | 与预计一致 | Pass | TestSyncLoginItemFailureOnlyLogsAndDoesNotPanic |
+| PR-034 | P0 | 开关决定注册或移除、无注册器跳过 | 版本 1.0.0；注册器为空 | SyncLoginItem 开启；关闭 | 开启时 Register 1 次，关闭时 Unregister 1 次；空注册器不 panic | 与预计一致 | Pass | TestSyncLoginItemRegistersWhenEnabled、TestSyncLoginItemUnregistersWhenDisabled、TestSyncLoginItemWithoutRegistrarIsNoop |
 | PR-035 | P1 | 解析 --background 参数与开发版本判断 | 无 | 多组参数与版本 | 仅精确匹配 `--background`；`dev` 与 `-dev` 后缀为开发版本 | 与预计一致 | Pass | TestParseBackgroundArg、TestIsDevVersion |
-| PR-036 | P0 | Start 安装托盘、关闭处理并注册登录项 | 全部假依赖 | Start | 托盘安装 1 次，空闲图标，关闭与重新打开处理函数已登记，登录项注册 1 次，登记 1 个会话监听方 | 与预计一致 | Pass | TestStartInstallsTrayAndRegistersLoginItem（`presence_test.go`） |
+| PR-036 | P0 | Start 安装托盘、关闭处理并按默认设置移除登录项 | 全部假依赖，开机自启关闭 | Start | 托盘安装 1 次，空闲图标，关闭与重新打开处理函数已登记，不注册且 Unregister 1 次，登记 1 个会话监听方 | 与预计一致 | Pass | TestStartInstallsTrayAndRemovesLoginItemByDefault（`presence_test.go`） |
+| PR-036A | P0 | 开机自启开启时 Start 注册登录项 | isLaunchAtLogin 为 true | Start | Register 1 次，不调用 Unregister | 与预计一致 | Pass | TestStartRegistersLoginItemWhenLaunchAtLoginEnabled |
+| PR-036B | P0 | 移除 plist 与 Run 值 | 已注册 | Unregister 两次 | 登录项不存在，第二次也返回 nil；Run 值删除失败返回错误 | 与预计一致 | Pass | TestLaunchAgentRegistrarUnregisterRemovesPlist、TestRunKeyRegistrarUnregisterDeletesRunValue、TestRunKeyRegistrarUnregisterReturnsStoreError（`loginitem_test.go`） |
 | PR-037 | P1 | 缺少依赖 | Options 为空 | NewPresence | 返回 ErrOptionsIncomplete | 与预计一致 | Pass | TestNewPresenceRejectsIncompleteOptions |
 | PR-038 | P0 | 会话状态同时驱动提示条与托盘 | 已 Start | 会话开始再结束 | 提示条创建后关闭，托盘断开菜单先启用后禁用 | 与预计一致 | Pass | TestSessionStartAndEndDriveBannerAndTray |
 | PR-039 | P0 | 设置保存后关闭行为立即变化 | 已 Start，开启关闭到托盘 | 关闭请求，保存为关闭，再关闭请求 | 第一次隐藏，第二次退出 | 与预计一致 | Pass | TestSettingsChangeAfterStartAppliesToWindowClose |
 | PR-040 | P1 | Dock 重新打开与托盘打开显示主窗口，托盘退出 | 已 Start | 触发两个处理函数与托盘退出 | 显示 2 次；退出 1 次且后续关闭放行 | 与预计一致 | Pass | TestReopenAndTrayOpenShowMainWindow、TestTrayQuitQuitsEvenWhenCloseToTrayEnabled |
-| PR-041 | P0 | 开发构建 Start 不注册登录项 | 版本 0.0.0-dev | Start | 登录项不注册 | 与预计一致 | Pass | TestStartSkipsLoginItemForDevBuild |
+| PR-041 | P0 | 开发构建 Start 不改动登录项 | 版本 0.0.0-dev | Start | 不注册也不移除 | 与预计一致 | Pass | TestStartSkipsLoginItemForDevBuild |
 | PR-042 | P0 | 清理删除每个用户的登录项 plist | 两个用户都有 plist 与无关 plist | removeUserData | 登录项 plist 被删除，无关 plist 保留，无失败 | 与预计一致 | Pass | TestRemoveUserDataDeletesLoginItemPlistOfEveryUser（`apps/host-service/internal/cleanup/users_test.go`） |
 | PR-043 | P0 | 登录项 plist 不存在不报错 | 用户目录没有 plist | removeUserData | 无失败记录 | 与预计一致 | Pass | TestRemoveUserDataWithoutLoginItemPlistReportsNoFailure |
 | PR-044 | P0 | 卸载删除当前用户与其他已加载用户的 Run 值 | 两个用户配置单元都有 DeskLink 值 | teardown.Run | 两处值都被删除，无残留 | 与预计一致 | Pass | TestRunRemovesEverythingWhenNotKeepingData（`apps/installer/internal/teardown/teardown_test.go`）、TestRegistryDeletesUserRunValueFromEveryHive（`winsysfake`） |

@@ -150,7 +150,7 @@ macOS 用 `make build-macos-app MOONLIGHT_APP=<Moonlight.app 路径>` 把整个 
 | `Pair(ctx, address, pin)` | `<bin> pair <address> --pin <pin>` | 启动前删除配置中同一被控端标识的旧条目；运行中每 200 毫秒先检查 Moonlight 日志，出现配对失败标记时终止进程并返回 `ErrPairFailed`，再检查配置，被控端证书写入后终止进程并返回成功；进程自行退出时同样先看日志标记，再以配置中是否有新证书判定结果 |
 | `Stream(ctx, address, appName, extraArgs)` | `<bin> stream <address> <appName> --display-mode windowed --capture-system-keys always [extraArgs...]` | 返回 `*StreamProcess`，默认应用名常量 `DefaultAppName = "Desktop"`；两个固定参数让串流以窗口模式启动，并在鼠标已捕获、窗口有焦点时把 Win 与 Command 等系统键发给被控端（决定 64）；`extraArgs` 按顺序追加在固定参数之后，可为 nil |
 
-Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。
+Moonlight 6.2.0 配对成功与失败都弹出需要点击的提示并以 0 退出，所以 `Pair` 不以退出码判断成功，也不等待用户关闭提示。启动前删除旧条目是因为 Moonlight 保存了旧证书时会提示"已经配对"并且不提交 PIN，被控端会一直等到配对超时。PIN 只通过命令行参数传递，不写日志；`Pair` 失败时错误信息里附带的 Moonlight 输出会把 PIN 替换为 `****`。开启 Moonlight 输出日志时，写入 `Moonlight-desklink-*.log` 的输出同样经 `pinMaskingWriter` 把 PIN 替换为 `****`，跨两次写入的 PIN 也会替换（2026-12-12 修复，此前日志文件保留 PIN 明文，回归用例见 `test_cases/desktop/regression/moonlight_pin_log_mask_test_cases.md`）。
 
 #### 配对失败日志标记（2026-12-12 起）
 Moonlight 配对失败后停在需要点击的错误对话框上，不会自行退出，配置里也不会出现证书，旧实现要等满 70 秒配对期限才报超时。`Pair` 按下表读取本次 Moonlight 进程的日志：macOS 为工作目录中文件名时间戳不早于进程启动时刻的 `Moonlight-<秒>.log`，Windows 为 DeskLink 重定向标准输出与标准错误的 `Moonlight-desklink-<毫秒>.log`。日志标记优先于证书判定，即使配置中出现有效证书也判定失败。
@@ -299,9 +299,11 @@ Moonlight 退出 (非 Restream、非 Stop)
 ### 文案表
 | Reason | 来源 | Stage | 文案 |
 | --- | --- | --- | --- |
-| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线；按 IP 直连（`ConnectByCode`）时改为 `BuildDirectUnreachableMessage`：连接不到 {IP}。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网 |
+| `ReasonPeerOffline` | `PEER_OFFLINE` | 检查网络 | {设备名} 已离线；设备 ID 连接时 {设备名} 为 3-3-3 分组的设备 ID。（作废，2026-12-12：按 IP 直连时的 `BuildDirectUnreachableMessage`） |
+| `ReasonDeviceNotFound` | `DEVICE_NOT_FOUND` | 检查网络 | 设备 ID {设备名} 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网 |
+| `ReasonIncompatibleVersion` | `INCOMPATIBLE_VERSION` | 验证身份 | 对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接 |
 | `ReasonRemoteControlDisabled` | `REMOTE_CONTROL_DISABLED` | 验证身份 | {设备名} 没有开启'允许被远程控制' |
-| `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用连接码连接 |
+| `ReasonAccountMismatch` | `ACCOUNT_MISMATCH` | 验证身份 | {设备名} 不属于当前账号，请改用设备 ID 和验证码连接 |
 | `ReasonPeerBusy` | `PEER_BUSY` | 验证身份 | {设备名} 正在被 {另一设备名} 控制；`busy_client_name` 为空时为"正在被其他设备控制" |
 | `ReasonPeerPermissionMissing` | `PEER_PERMISSION_MISSING` | 验证身份 | {设备名} 尚未授予屏幕录制或辅助功能权限，请在那台电脑上打开 DeskLink 完成授权 |
 | `ReasonPairingTimeout` | `PAIRING_TIMEOUT` 或 70 秒总时长耗尽 | 配对 | 自动配对超时，请重试；多次失败可导出诊断信息 |

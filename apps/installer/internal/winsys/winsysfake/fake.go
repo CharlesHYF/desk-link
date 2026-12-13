@@ -1,6 +1,6 @@
 // winsys 全部接口的内存实现，按调用顺序记录调用并支持预置状态与按方法注入错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 // Package winsysfake 供安装与卸载引擎的测试替换真实 Windows 系统操作。
 package winsysfake
@@ -38,6 +38,7 @@ const (
 	MethodInfoFolders              = "info.folders"
 	MethodInfoFreeBytes            = "info.free-bytes"
 	MethodInfoUserAppDataDirs      = "info.user-appdata-dirs"
+	MethodInfoUserWebViewDataDirs  = "info.user-webview-data-dirs"
 	MethodFileScheduleDelete       = "file.schedule-delete"
 	MethodFileSecureDataDir        = "file.secure-data-dir"
 )
@@ -63,6 +64,7 @@ type Fake struct {
 	folders           winsys.Folders
 	freeBytes         uint64
 	userAppDataDirs   []string
+	webViewDataDirs   []string
 	rebootDeletePaths []string
 	securedDataDirs   []string
 }
@@ -211,6 +213,14 @@ func (fake *Fake) SetUserAppDataDirs(dirs []string) {
 	defer fake.mutex.Unlock()
 
 	fake.userAppDataDirs = append([]string{}, dirs...)
+}
+
+// SetUserWebViewDataDirs 设置 Info.UserWebViewDataDirs 的返回值。
+func (fake *Fake) SetUserWebViewDataDirs(dirs []string) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	fake.webViewDataDirs = append([]string{}, dirs...)
 }
 
 // HasService 判断服务是否存在。
@@ -782,6 +792,19 @@ func (controller infoFake) UserAppDataDirs() ([]string, error) {
 	}
 
 	return append([]string{}, fake.userAppDataDirs...), nil
+}
+
+// UserWebViewDataDirs 返回预置的 WebView2 用户数据目录。
+func (controller infoFake) UserWebViewDataDirs() ([]string, error) {
+	fake := controller.fake
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	if err := fake.begin(MethodInfoUserWebViewDataDirs, ""); err != nil {
+		return nil, err
+	}
+
+	return append([]string{}, fake.webViewDataDirs...), nil
 }
 
 // fileFake 实现 winsys.FileController。

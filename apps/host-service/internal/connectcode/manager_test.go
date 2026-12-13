@@ -1,6 +1,6 @@
-// 连接码管理器的临时码、固定密码、锁定与本机确认测试
+// 凭据管理器的临时验证码、固定密码、锁定与本机确认测试
 // 创建日期：2026-12-07
-// 修改日期：2026-12-09
+// 修改日期：2026-12-12
 
 package connectcode
 
@@ -85,43 +85,28 @@ func respondWhenPending(t *testing.T, manager *Manager, isAllowed bool) <-chan C
 	return events
 }
 
-func TestTemporaryCodeIsSixDigitsAndRefreshes(t *testing.T) {
+func TestTemporaryCodeIsEightCharactersAndManualRefreshChangesIt(t *testing.T) {
 	manager, _ := newTestManager(t, Options{})
-	pattern := regexp.MustCompile(`^\d{6}$`)
+	pattern := regexp.MustCompile(`^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$`)
 
 	first := manager.GetInfo().TemporaryCode
 	assert.Regexp(t, pattern, first)
 
-	refreshed := false
-
-	for attempt := 0; attempt < 5; attempt++ {
-		code, err := manager.RefreshCode()
-		require.NoError(t, err)
-		assert.Regexp(t, pattern, code)
-		assert.Equal(t, code, manager.GetInfo().TemporaryCode)
-
-		if code != first {
-			refreshed = true
-		}
-	}
-
-	assert.True(t, refreshed)
+	code, err := manager.RefreshCode()
+	require.NoError(t, err)
+	assert.Regexp(t, pattern, code)
+	assert.Equal(t, code, manager.GetInfo().TemporaryCode)
+	assert.NotEqual(t, first, code)
 }
 
-func TestTemporaryCodeRefreshesOnlyAfterConnectionCompletes(t *testing.T) {
+func TestSuccessfulVerificationDoesNotRefreshCode(t *testing.T) {
 	manager, _ := newTestManager(t, Options{})
 	require.NoError(t, manager.SetConfirmRequired(false))
 	code := manager.GetInfo().TemporaryCode
 
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil))
 	assert.Equal(t, code, manager.GetInfo().TemporaryCode)
-
-	require.NoError(t, manager.CompleteConnection(methodPassword))
-	assert.Equal(t, code, manager.GetInfo().TemporaryCode)
-
-	require.NoError(t, manager.CompleteConnection(methodCode))
-	assert.NotEqual(t, code, manager.GetInfo().TemporaryCode)
-	assert.Regexp(t, `^\d{6}$`, manager.GetInfo().TemporaryCode)
 }
 
 func TestWrongCodeReportsRemainingAttemptsThenLocks(t *testing.T) {
@@ -129,20 +114,20 @@ func TestWrongCodeReportsRemainingAttemptsThenLocks(t *testing.T) {
 	require.NoError(t, manager.SetConfirmRequired(false))
 
 	for remaining := 4; remaining >= 1; remaining-- {
-		err := manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+		err := verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 
 		require.ErrorIs(t, err, remoteapi.ErrCredentialRejected)
-		assert.Contains(t, err.Error(), "还可以再试")
+		assert.Contains(t, err.Error(), "验证码错误，还可以再试")
 		assert.Contains(t, err.Error(), string(rune('0'+remaining)))
 	}
 
-	err := manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 
 	require.ErrorIs(t, err, remoteapi.ErrCredentialLocked)
 	assert.Equal(t, "尝试次数过多，请 5 分钟后再试", err.Error())
 
 	correct := manager.GetInfo().TemporaryCode
-	err = manager.VerifyCredential(context.Background(), methodCode, correct, sourceAddress, nil)
+	err = verifyWith(manager, context.Background(), methodCode, correct, sourceAddress, nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialLocked)
 }
 
@@ -151,17 +136,17 @@ func TestSourceLockExpiresAfterFiveMinutes(t *testing.T) {
 	require.NoError(t, manager.SetConfirmRequired(false))
 
 	for attempt := 0; attempt < 5; attempt++ {
-		_ = manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+		_ = verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 	}
 
 	clock.Advance(4*time.Minute + 30*time.Second)
-	err := manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialLocked)
 	assert.Equal(t, "尝试次数过多，请 1 分钟后再试", err.Error())
 
 	clock.Advance(31 * time.Second)
 	code := manager.GetInfo().TemporaryCode
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil))
 }
 
 func TestLockIsPerSourceAndSuccessResetsCount(t *testing.T) {
@@ -169,21 +154,21 @@ func TestLockIsPerSourceAndSuccessResetsCount(t *testing.T) {
 	require.NoError(t, manager.SetConfirmRequired(false))
 
 	for attempt := 0; attempt < 4; attempt++ {
-		_ = manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+		_ = verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 	}
 
 	code := manager.GetInfo().TemporaryCode
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil))
 
-	err := manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 	assert.Contains(t, err.Error(), "还可以再试 4 次")
 
 	for attempt := 0; attempt < 5; attempt++ {
-		_ = manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, nil)
+		_ = verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil)
 	}
 
 	otherCode := manager.GetInfo().TemporaryCode
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, otherCode, "192.168.1.99:1", nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, otherCode, "192.168.1.99:1", nil))
 }
 
 func TestGlobalFailuresSuspendAndResume(t *testing.T) {
@@ -196,7 +181,7 @@ func TestGlobalFailuresSuspendAndResume(t *testing.T) {
 
 	for _, host := range hosts {
 		for attempt := 0; attempt < 4; attempt++ {
-			lastErr = manager.VerifyCredential(context.Background(), methodCode, "bad", host, nil)
+			lastErr = verifyWith(manager, context.Background(), methodCode, wrongCode, host, nil)
 		}
 	}
 
@@ -204,12 +189,12 @@ func TestGlobalFailuresSuspendAndResume(t *testing.T) {
 	assert.True(t, manager.GetInfo().IsSuspended)
 	assert.NotEqual(t, codeBefore, manager.GetInfo().TemporaryCode)
 
-	err := manager.VerifyCredential(context.Background(), methodCode, manager.GetInfo().TemporaryCode, "10.0.0.9:1", nil)
+	err := verifyWith(manager, context.Background(), methodCode, manager.GetInfo().TemporaryCode, "10.0.0.9:1", nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialLocked)
 
 	manager.Resume()
 	assert.False(t, manager.GetInfo().IsSuspended)
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, manager.GetInfo().TemporaryCode, "10.0.0.9:1", nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, manager.GetInfo().TemporaryCode, "10.0.0.9:1", nil))
 }
 
 func TestGlobalFailuresOutsideWindowAreNotCounted(t *testing.T) {
@@ -219,7 +204,7 @@ func TestGlobalFailuresOutsideWindowAreNotCounted(t *testing.T) {
 	for round := 0; round < 3; round++ {
 		for attempt := 0; attempt < 4; attempt++ {
 			host := "10.1." + string(rune('0'+round)) + ".1:1"
-			_ = manager.VerifyCredential(context.Background(), methodCode, "bad", host, nil)
+			_ = verifyWith(manager, context.Background(), methodCode, wrongCode, host, nil)
 		}
 
 		clock.Advance(30 * time.Minute)
@@ -243,41 +228,35 @@ func TestFixedPasswordValidation(t *testing.T) {
 func TestFixedPasswordConnectSkipsConfirmAndKeepsCode(t *testing.T) {
 	manager, _ := newTestManager(t, Options{ConfirmTimeout: 50 * time.Millisecond})
 	require.NoError(t, manager.SetFixedPassword(validPassword))
+	require.NoError(t, manager.SetVerificationMode(modeAny))
 	code := manager.GetInfo().TemporaryCode
 
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodPassword, validPassword, sourceAddress, nil))
 	assert.Equal(t, code, manager.GetInfo().TemporaryCode)
 
-	err := manager.VerifyCredential(context.Background(), methodPassword, "Wrong1234", sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodPassword, "Wrong1234", sourceAddress, nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialRejected)
+	assert.Contains(t, err.Error(), "验证码或固定密码错误，还可以再试 4 次")
 }
 
 func TestFixedPasswordRejectedWhenNotSetOrCleared(t *testing.T) {
 	manager, _ := newTestManager(t, Options{})
 
-	err := manager.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodPassword, validPassword, sourceAddress, nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialRejected)
 
 	require.NoError(t, manager.SetFixedPassword(validPassword))
 	require.NoError(t, manager.ClearFixedPassword())
-	err = manager.VerifyCredential(context.Background(), methodPassword, validPassword, "10.2.2.2:1", nil)
+	err = verifyWith(manager, context.Background(), methodPassword, validPassword, "10.2.2.2:1", nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialRejected)
 }
 
-func TestUnknownMethodIsRejected(t *testing.T) {
-	manager, _ := newTestManager(t, Options{})
-
-	err := manager.VerifyCredential(context.Background(), desklinkv1.AuthMethod_AUTH_METHOD_SAME_ACCOUNT, "x", sourceAddress, nil)
-
-	require.ErrorIs(t, err, remoteapi.ErrCredentialRejected)
-}
-
-func TestConfirmAllowedConnectsAndKeepsCodeUntilCompleted(t *testing.T) {
+func TestConfirmAllowedConnectsAndKeepsCode(t *testing.T) {
 	manager, _ := newTestManager(t, Options{})
 	code := manager.GetInfo().TemporaryCode
 	respondWhenPending(t, manager, true)
 
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil))
 	assert.Equal(t, code, manager.GetInfo().TemporaryCode)
 }
 
@@ -290,7 +269,7 @@ func TestCheckConnectableRunsAfterMatchAndBeforeConfirm(t *testing.T) {
 	checkCount := 0
 	checkFailed := errors.New("对方没有开启允许被远程控制")
 
-	err := manager.VerifyCredential(context.Background(), methodCode, "bad", sourceAddress, func() error {
+	err := verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, func() error {
 		checkCount++
 
 		return nil
@@ -298,7 +277,7 @@ func TestCheckConnectableRunsAfterMatchAndBeforeConfirm(t *testing.T) {
 	require.ErrorIs(t, err, remoteapi.ErrCredentialRejected)
 	assert.Equal(t, 0, checkCount)
 
-	err = manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, func() error {
+	err = verifyWith(manager, context.Background(), methodCode, code, sourceAddress, func() error {
 		checkCount++
 
 		return checkFailed
@@ -317,43 +296,47 @@ func TestCheckConnectableRunsAfterMatchAndBeforeConfirm(t *testing.T) {
 
 func TestConcurrentWrongAttemptsFromOneSourceAreCappedAtLimit(t *testing.T) {
 	manager, _ := newTestManager(t, Options{})
-	require.NoError(t, manager.SetFixedPassword(validPassword))
+	require.NoError(t, manager.SetConfirmRequired(false))
 
-	const attemptCount = 15
+	for attempt := 0; attempt < maxConsecutiveFailures-1; attempt++ {
+		require.ErrorIs(t, verifyWith(manager, context.Background(), methodCode, wrongCode, sourceAddress, nil), remoteapi.ErrCredentialRejected)
+	}
+
+	challenges := make([]remoteapi.AuthChallenge, 0, 2)
+
+	for range 2 {
+		challenge, err := manager.CreateChallenge(sourceAddress, testClientID)
+		require.NoError(t, err)
+
+		challenges = append(challenges, challenge)
+	}
 
 	var waitGroup sync.WaitGroup
-	var mu sync.Mutex
-	rejectedCount := 0
-	lockedCount := 0
+	results := make([]error, len(challenges))
 
-	for attempt := 0; attempt < attemptCount; attempt++ {
+	for index, challenge := range challenges {
 		waitGroup.Add(1)
 
 		go func() {
 			defer waitGroup.Done()
 
-			err := manager.VerifyCredential(context.Background(), methodPassword, "Wrong1234", sourceAddress, nil)
-
-			mu.Lock()
-			defer mu.Unlock()
-
-			if errors.Is(err, remoteapi.ErrCredentialRejected) {
-				rejectedCount++
-			}
-
-			if errors.Is(err, remoteapi.ErrCredentialLocked) {
-				lockedCount++
-			}
+			codeProof, _ := buildTestProof(challenge, methodCode, wrongCode, "")
+			_, results[index] = manager.VerifyCredential(context.Background(), remoteapi.CredentialRequest{
+				ChallengeID: challenge.ChallengeID,
+				ClientID:    testClientID,
+				CodeProof:   codeProof,
+				RemoteAddr:  sourceAddress,
+			}, nil)
 		}()
 	}
 
 	waitGroup.Wait()
 
-	assert.LessOrEqual(t, rejectedCount, maxSourceFailures-1)
-	assert.Equal(t, attemptCount, rejectedCount+lockedCount)
-	assert.False(t, manager.GetInfo().IsSuspended)
+	for _, result := range results {
+		require.ErrorIs(t, result, remoteapi.ErrCredentialLocked, "第五次及并发的输错都应按锁定处理")
+	}
 
-	err := manager.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodCode, manager.GetInfo().TemporaryCode, sourceAddress, nil)
 	require.ErrorIs(t, err, remoteapi.ErrCredentialLocked)
 }
 
@@ -377,17 +360,16 @@ func TestStateChangedEventsAnnounceCodeRefreshSuspendAndResume(t *testing.T) {
 		}
 	}
 
-	code := manager.GetInfo().TemporaryCode
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil))
-	require.NoError(t, manager.CompleteConnection(methodCode))
-	requireStateChanged("连接成功后更换临时码")
+	_, err := manager.RefreshCode()
+	require.NoError(t, err)
+	requireStateChanged("手动刷新临时验证码")
 
 	codeBeforeSuspend := manager.GetInfo().TemporaryCode
 	hosts := []string{"10.0.0.1:1", "10.0.0.2:1", "10.0.0.3:1", "10.0.0.4:1", "10.0.0.5:1"}
 
 	for _, host := range hosts {
 		for attempt := 0; attempt < 4; attempt++ {
-			_ = manager.VerifyCredential(context.Background(), methodCode, "bad", host, nil)
+			_ = verifyWith(manager, context.Background(), methodCode, wrongCode, host, nil)
 		}
 	}
 
@@ -404,7 +386,7 @@ func TestConfirmDeniedKeepsCodeAndReportsDenied(t *testing.T) {
 	code := manager.GetInfo().TemporaryCode
 	respondWhenPending(t, manager, false)
 
-	err := manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 
 	require.ErrorIs(t, err, remoteapi.ErrConnectDenied)
 	assert.Equal(t, "对方拒绝了连接请求", err.Error())
@@ -415,7 +397,7 @@ func TestConfirmTimeoutIsTreatedAsDenied(t *testing.T) {
 	manager, _ := newTestManager(t, Options{ConfirmTimeout: 50 * time.Millisecond})
 	code := manager.GetInfo().TemporaryCode
 
-	err := manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+	err := verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 
 	require.ErrorIs(t, err, remoteapi.ErrConnectTimeout)
 	assert.Contains(t, err.Error(), "点击'允许'")
@@ -433,7 +415,7 @@ func TestConfirmCanBeDisabled(t *testing.T) {
 	require.NoError(t, manager.SetConfirmRequired(false))
 	assert.False(t, manager.GetInfo().IsConfirmRequired)
 
-	require.NoError(t, manager.VerifyCredential(context.Background(), methodCode, manager.GetInfo().TemporaryCode, sourceAddress, nil))
+	require.NoError(t, verifyWith(manager, context.Background(), methodCode, manager.GetInfo().TemporaryCode, sourceAddress, nil))
 }
 
 func TestConfirmContextCancelReturnsContextError(t *testing.T) {
@@ -441,7 +423,7 @@ func TestConfirmContextCancelReturnsContextError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := manager.VerifyCredential(ctx, methodCode, manager.GetInfo().TemporaryCode, sourceAddress, nil)
+	err := verifyWith(manager, ctx, methodCode, manager.GetInfo().TemporaryCode, sourceAddress, nil)
 
 	require.ErrorIs(t, err, context.Canceled)
 }
@@ -455,7 +437,7 @@ func TestConfirmEventsAnnounceRequestAndResolution(t *testing.T) {
 	result := make(chan error, 1)
 
 	go func() {
-		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+		result <- verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 	}()
 
 	requested := <-events
@@ -512,11 +494,11 @@ func TestSecondConfirmWhilePendingIsDenied(t *testing.T) {
 	first := make(chan error, 1)
 
 	go func() {
-		first <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+		first <- verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 	}()
 
 	requested := <-events
-	err := manager.VerifyCredential(context.Background(), methodCode, code, "192.168.1.30:1", nil)
+	err := verifyWith(manager, context.Background(), methodCode, code, "192.168.1.30:1", nil)
 	require.ErrorIs(t, err, remoteapi.ErrConnectDenied)
 
 	require.NoError(t, manager.RespondRequest(requested.RequestID, true))
@@ -532,7 +514,7 @@ func TestRepeatedRespondReturnsUnknownRequestWithoutDeadlock(t *testing.T) {
 	result := make(chan error, 1)
 
 	go func() {
-		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+		result <- verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 	}()
 
 	requested := <-events
@@ -569,6 +551,7 @@ func TestSettingsPersistAcrossRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sub", SettingsFileName)
 	manager, _ := newTestManager(t, Options{SettingsPath: path})
 	require.NoError(t, manager.SetFixedPassword(validPassword))
+	require.NoError(t, manager.SetVerificationMode(modeAny))
 	require.NoError(t, manager.SetConfirmRequired(false))
 
 	info, err := os.Stat(path)
@@ -587,7 +570,8 @@ func TestSettingsPersistAcrossRestart(t *testing.T) {
 	restarted, _ := newTestManager(t, Options{SettingsPath: path})
 	assert.True(t, restarted.GetInfo().HasFixedPassword)
 	assert.False(t, restarted.GetInfo().IsConfirmRequired)
-	require.NoError(t, restarted.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil))
+	assert.Equal(t, modeAny, restarted.GetInfo().VerificationMode)
+	require.NoError(t, verifyWith(restarted, context.Background(), methodPassword, validPassword, sourceAddress, nil))
 }
 
 func TestClearedPasswordStaysClearedAfterRestart(t *testing.T) {
@@ -599,7 +583,7 @@ func TestClearedPasswordStaysClearedAfterRestart(t *testing.T) {
 	restarted, _ := newTestManager(t, Options{SettingsPath: path})
 
 	assert.False(t, restarted.GetInfo().HasFixedPassword)
-	require.ErrorIs(t, restarted.VerifyCredential(context.Background(), methodPassword, validPassword, sourceAddress, nil), remoteapi.ErrCredentialRejected)
+	require.ErrorIs(t, verifyWith(restarted, context.Background(), methodPassword, validPassword, sourceAddress, nil), remoteapi.ErrCredentialRejected)
 }
 
 func TestClearPasswordSaveFailureKeepsPassword(t *testing.T) {
@@ -665,7 +649,7 @@ func TestRequestArrivingWithoutSubscriberIsDeliveredToLaterSubscriber(t *testing
 	result := make(chan error, 1)
 
 	go func() {
-		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+		result <- verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 	}()
 
 	waitPending(t, manager)
@@ -696,7 +680,7 @@ func TestRequestArrivingBetweenSubscriptionsIsResentAndTimesOutAsDenied(t *testi
 	result := make(chan error, 1)
 
 	go func() {
-		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+		result <- verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 	}()
 
 	waitPending(t, manager)
@@ -723,7 +707,7 @@ func TestRepeatedResubscribeKeepsSinglePendingRequestAndRemovesSubscribers(t *te
 	result := make(chan error, 1)
 
 	go func() {
-		result <- manager.VerifyCredential(context.Background(), methodCode, code, sourceAddress, nil)
+		result <- verifyWith(manager, context.Background(), methodCode, code, sourceAddress, nil)
 	}()
 
 	waitPending(t, manager)

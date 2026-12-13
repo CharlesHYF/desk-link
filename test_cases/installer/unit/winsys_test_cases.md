@@ -31,7 +31,8 @@
 | WS-024 | P0 | 防火墙规则同名替换、前缀列出与删除 | Windows 管理员 | Add 两次、ListNames、Delete 两次 | 同名只有一条；删除两次都成功；删除后列表为空 | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |
 | WS-025 | P0 | 卸载项写入、读取与删除 | Windows 管理员 | Write、Read、Delete 两次、再 Read | 读取与写入一致；删除两次都成功；再读 found 为 false | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |
 | WS-026 | P1 | 快捷方式创建与删除 | Windows | 在不存在的子目录创建，再删除两次 | 文件生成；两次删除都成功；文件消失 | 未验证（未在 Windows 实跑） | 未验证 | 非提权也能跑 |
-| WS-027 | P0 | 只结束目录内的进程 | Windows | 在两个目录各复制 cmd.exe 并启动，对其中一个目录调用 TerminateUnderDir | 只返回并结束目录内进程，另一个仍运行 | 未验证（未在 Windows 实跑） | 未验证 | 非提权也能跑 |
+| WS-027 | P0 | 结束目录内的进程及其子进程 | Windows | 在两个目录各复制 cmd.exe 运行 ping，对其中一个目录调用 TerminateUnderDir | 返回并结束目录内 cmd 与它的子进程 ping.exe；另一个目录的 cmd 与它的 ping 仍运行 | 2026-12-12 在 Windows 11 ARM64 虚拟机实跑通过 | Pass | TestTerminateUnderDirEndsProcessesInsideDirectoryAndTheirChildren，非提权也能跑 |
+| WS-027A | P1 | 真实用户的界面缓存目录 | Windows | UserWebViewDataDirs | 每项名称以 desklink 开头、以 .exe 结尾，父目录为 AppData\Roaming | 2026-12-12 在 Windows 11 ARM64 虚拟机实跑通过 | Pass | TestUserWebViewDataDirsReturnsOnlyDeskLinkExeNamedDirectories |
 | WS-028 | P1 | 登记重启后删除 | Windows 管理员 | 对已存在的临时文件调用 | 返回 nil | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过，文件会在重启后删除 |
 | WS-029 | P1 | 保护数据目录 | Windows 管理员 | 对不存在的多级目录调用 SecureDataDir | 目录被创建且无错误，DACL 为保护型：SYSTEM 与管理员完全控制，Users 只读根目录下的文件 | 未验证（未在 Windows 实跑） | 未验证 | 非提权时跳过 |
 | WS-030 | P0 | 数据目录只给 Users 授予根目录文件读取 | Windows 管理员；根目录与 sunshine 子目录下各有预先存在的文件 | SecureDataDir 后在根目录与 sunshine 下各新建一个文件，读取各对象的 DACL | 根目录 DACL 为保护型；根目录及其下已有与新建文件都有 Users 允许 FILE_GENERIC_READ 的 ACE 且无写入权限位；sunshine 子目录及其文件没有 Users ACE | 未验证（未在 Windows 实跑） | 未验证 | 回归，TestSecureDataDirGrantsUsersReadOnRootFilesOnly，非提权时跳过 |

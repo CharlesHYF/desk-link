@@ -258,7 +258,7 @@ func TestLocalStatusJSONFieldNames(t *testing.T) {
 
 	wantKeys := []string{
 		"state", "authUrl", "hostname", "dnsName", "tailscaleIps", "accountLoginName", "tailnetName",
-		"deviceId", "os", "isRemoteControlAllowed", "hasActiveSession", "activeClientName",
+		"deviceId", "os", "isRemoteControlAllowed", "hasActiveSession", "activeClientName", "isPrivacyModeEnabled",
 	}
 
 	assert.Len(t, fields, len(wantKeys))

@@ -1,7 +1,7 @@
 /**
  * 设置页画质区的单元测试：设备列表为空时的空态提示，真实设备显示器列表为空时的默认显示器回退
  * 创建日期：2026-12-07
- * 修改日期：2026-12-07
+ * 修改日期：2026-12-12
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ vi.mock("@/services", () => ({
 	installerDataSource: {},
 }));
 
-const EMPTY_TEXT = "暂无可设置画质的设备，登录或用连接码连接后可设置";
+const EMPTY_TEXT = "暂无可设置画质的设备，登录或用设备 ID 连接后可设置";
 
 let wrapper: VueWrapper | null = null;
 

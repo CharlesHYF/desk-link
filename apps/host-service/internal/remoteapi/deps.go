@@ -1,6 +1,6 @@
 // tailnet 接口依赖的外部能力接口与哨兵错误
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 // Package remoteapi 在被控端 tailnet 地址上提供 ConnectRPC 接口，并按 WhoIs 或会话令牌鉴权。
 package remoteapi
@@ -11,13 +11,14 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/CharlesHYF/desk-link/apps/host-service/internal/authproof"
 	"github.com/CharlesHYF/desk-link/apps/host-service/internal/records"
 	"github.com/CharlesHYF/desk-link/packages/core/tailnet"
 	desklinkv1 "github.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1"
 )
 
-// ErrCredentialRejected 表示临时码或固定密码不正确。
-var ErrCredentialRejected = errors.New("连接码或密码不正确")
+// ErrCredentialRejected 表示临时验证码或固定密码不正确、已过期，或质询已失效。
+var ErrCredentialRejected = errors.New("验证码或密码不正确")
 
 // ErrCredentialLocked 表示来源因多次输错被锁定。
 var ErrCredentialLocked = errors.New("尝试次数过多，已被锁定")
@@ -56,13 +57,38 @@ type RemoteControlSettings interface {
 	IsRemoteControlAllowed() bool
 }
 
-// CredentialVerifier 校验临时码与固定密码，未接入时对应认证方式返回未实现。
+// AuthChallenge 是一次挑战-响应的质询内容，由凭据校验器生成。
+type AuthChallenge struct {
+	ChallengeID    string
+	Nonce          []byte
+	Salt           []byte
+	HostDeviceCode string
+	Mode           desklinkv1.VerificationMode
+	// PasswordKDF 只在验证方式允许固定密码且已设置固定密码时有值。
+	PasswordKDF *authproof.KDFParams
+	ExpiresIn   time.Duration
+}
+
+// CredentialRequest 是 RequestSession 中挑战-响应方式的校验输入。
+type CredentialRequest struct {
+	ChallengeID   string
+	ClientID      string
+	CodeProof     []byte
+	PasswordProof []byte
+	RemoteAddr    string
+	// ChannelBinding 由处理器按入口注入：局域网入口为本机局域网证书指纹，tailnet 入口为空串。
+	ChannelBinding string
+}
+
+// CredentialVerifier 生成质询并校验临时验证码与固定密码的挑战-响应，未接入时对应接口返回未实现。
 // 实现返回 ErrCredentialRejected 或 ErrCredentialLocked 表示拒绝。
 type CredentialVerifier interface {
-	// VerifyCredential 在凭据匹配后、等待本机确认前调用 checkConnectable，其返回的错误原样返回给调用方。
-	VerifyCredential(ctx context.Context, method desklinkv1.AuthMethod, credential string, remoteAddr string, checkConnectable func() error) error
-	// CompleteConnection 在会话建立成功后调用，临时码连接据此更换临时码。
-	CompleteConnection(method desklinkv1.AuthMethod) error
+	// GetDeviceCode 返回本机 9 位设备 ID。
+	GetDeviceCode() string
+	// CreateChallenge 为来源创建一次性质询，来源被锁定或质询过多时返回错误。
+	CreateChallenge(remoteAddr string, clientID string) (AuthChallenge, error)
+	// VerifyCredential 核验校验值，匹配后、等待本机确认前调用 checkConnectable，返回实际匹配的认证方式。
+	VerifyCredential(ctx context.Context, request CredentialRequest, checkConnectable func() error) (desklinkv1.AuthMethod, error)
 }
 
 // PairingSubmitter 把 PIN 与客户端名提交给本机 Sunshine，未接入时返回未实现。
@@ -141,6 +167,29 @@ func WithRecording(handler http.Handler, options RecordingOptions) http.Handler 
 
 		handler.ServeHTTP(writer, request.WithContext(ctx))
 	})
+}
+
+// channelBindingContextKey 是上下文中通道绑定取值函数的键。
+type channelBindingContextKey struct{}
+
+// WithChannelBinding 返回在请求上下文里附带通道绑定取值函数的处理器，局域网入口用它注入本机证书指纹。
+func WithChannelBinding(handler http.Handler, getBinding func() string) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		ctx := context.WithValue(request.Context(), channelBindingContextKey{}, getBinding)
+
+		handler.ServeHTTP(writer, request.WithContext(ctx))
+	})
+}
+
+// getChannelBinding 读取请求入口的通道绑定，没有注入时为空串，即 tailnet 入口。
+func getChannelBinding(ctx context.Context) string {
+	getBinding, isFound := ctx.Value(channelBindingContextKey{}).(func() string)
+
+	if !isFound || getBinding == nil {
+		return ""
+	}
+
+	return getBinding()
 }
 
 // getRecording 读取上下文中的连接记录依赖，未附加时返回零值，即不记录。

@@ -35,12 +35,16 @@ const (
 	ReasonPairingFailed
 	// ReasonMoonlightLaunchFailed 表示 Moonlight 进程无法启动。
 	ReasonMoonlightLaunchFailed
-	// ReasonCredentialRejected 表示连接码或固定密码被拒绝、被锁定、被对方拒绝或确认超时。
+	// ReasonCredentialRejected 表示验证码或固定密码错误、已过期、被锁定、被对方拒绝或确认超时。
 	ReasonCredentialRejected
-	// ReasonCertificateUnverified 表示直连对端的证书指纹尚未核对或与已核对的不一致，凭据没有发出。
+	// ReasonCertificateUnverified 表示直连对端的证书指纹与已核对的不一致，校验值没有发出。
 	ReasonCertificateUnverified
 	// ReasonStreamFailed 表示串流前预检没有通过，或 Moonlight 日志出现了会话失败标记。
 	ReasonStreamFailed
+	// ReasonDeviceNotFound 表示局域网与 tailnet 内都找不到该设备 ID，且本机没有连通过。
+	ReasonDeviceNotFound
+	// ReasonIncompatibleVersion 表示对方 DeskLink 版本过旧，不支持挑战-响应校验。
+	ReasonIncompatibleVersion
 )
 
 // ConnectError 是连接失败的结构化结果，Message 可直接显示给用户。
@@ -75,7 +79,7 @@ func BuildFailureMessage(reason Reason, deviceName string, busyClientName string
 	case ReasonRemoteControlDisabled:
 		return deviceName + " 没有开启'允许被远程控制'"
 	case ReasonAccountMismatch:
-		return deviceName + " 不属于当前账号，请改用连接码连接"
+		return deviceName + " 不属于当前账号，请改用设备 ID 和验证码连接"
 	case ReasonPeerBusy:
 		if busyClientName == "" {
 			return deviceName + " 正在被其他设备控制"
@@ -91,17 +95,16 @@ func BuildFailureMessage(reason Reason, deviceName string, busyClientName string
 	case ReasonMoonlightLaunchFailed:
 		return "画面组件启动失败，请重新安装 DeskLink 或导出诊断信息"
 	case ReasonCredentialRejected:
-		return "连接码或密码未通过校验，请确认后重试"
+		return "验证码或密码未通过校验，请确认后重试"
 	case ReasonCertificateUnverified:
-		return "尚未核对对方电脑的证书指纹，请与对方 DeskLink 首页显示的指纹核对一致后再连接"
+		return "对方电脑的证书与上次连接时不同，请确认对方重装过 DeskLink 后再连接"
+	case ReasonDeviceNotFound:
+		return "设备 ID " + deviceName + " 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网"
+	case ReasonIncompatibleVersion:
+		return "对方的 DeskLink 版本过旧，请让对方升级到最新版本后再连接"
 	default:
 		return deviceName + " 连接失败，请重试；多次失败可导出诊断信息"
 	}
-}
-
-// BuildDirectUnreachableMessage 生成按 IP 直连时连不上对方的文案，对应 PRD 3.5 的连不上提示。
-func BuildDirectUnreachableMessage(address string) string {
-	return "连接不到 " + address + "。请确认对方电脑已打开 DeskLink，并且两台电脑在同一局域网"
 }
 
 // parseConnectFailure 从 connect 错误详情里取出 ConnectFailure，没有时返回 nil。
@@ -159,6 +162,10 @@ func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 		return ReasonCredentialRejected
 	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_CERTIFICATE_UNVERIFIED:
 		return ReasonCertificateUnverified
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_DEVICE_NOT_FOUND:
+		return ReasonDeviceNotFound
+	case desklinkv1.ConnectFailureReason_CONNECT_FAILURE_REASON_INCOMPATIBLE_VERSION:
+		return ReasonIncompatibleVersion
 	default:
 		return ReasonUnknown
 	}
@@ -167,9 +174,9 @@ func convertReason(reason desklinkv1.ConnectFailureReason) Reason {
 // getReasonStage 返回失败原因对应的步骤，没有对应关系时返回 fallbackStage。
 func getReasonStage(reason Reason, fallbackStage Stage) Stage {
 	switch reason {
-	case ReasonPeerOffline:
+	case ReasonPeerOffline, ReasonDeviceNotFound:
 		return StageCheckNetwork
-	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing, ReasonCredentialRejected, ReasonCertificateUnverified:
+	case ReasonRemoteControlDisabled, ReasonAccountMismatch, ReasonPeerBusy, ReasonPeerPermissionMissing, ReasonCredentialRejected, ReasonCertificateUnverified, ReasonIncompatibleVersion:
 		return StageVerifyIdentity
 	case ReasonPairingTimeout, ReasonPairingFailed:
 		return StagePairing

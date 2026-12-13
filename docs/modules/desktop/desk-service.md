@@ -46,7 +46,7 @@ apps/desktop/internal/deskservice/receivedir.go 接收目录读取、选择与�
                    |
                    +-- 读取 local-api.json 获取地址与令牌
 ```
-Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。界面经 `@wailsio/runtime` 的 `Call.ByName` 调用方法，经 `Events.On` 订阅 `desk:*` 事件；`LocalService` 的 `GetLocalStatus`、`WatchNodeState`、`Login`、`Logout`、`SetRemoteControlAllowed`、`EndActiveSession`、`ListPeerLinks` 由 DeskService 的同名方法转交，`ConnectionService` 的 `ConnectDevice`、`PairDevice`、`EndConnection` 由 `connector` 在连接流程中调用。
+Wails 绑定名固定为 `github.com/CharlesHYF/desk-link/apps/desktop/internal/deskservice.DeskService`。界面经 `@wailsio/runtime` 的 `Call.ByName` 调用方法，经 `Events.On` 订阅 `desk:*` 事件；`LocalService` 的 `GetLocalStatus`、`WatchNodeState`、`Login`、`Logout`、`SetRemoteControlAllowed`、`SetPrivacyModeEnabled`、`EndActiveSession`、`ListPeerLinks` 由 DeskService 的同名方法转交，`ConnectionService` 的 `ConnectDevice`、`PairDevice`、`EndConnection` 由 `connector` 在连接流程中调用。
 
 ### 登录时序
 ```ascii
@@ -68,7 +68,7 @@ Vue 界面          DeskService            LocalService        系统浏览器
 ```
 `StartLogin` 在调用 `Login` 之前先置位，第一个非空 authUrl 只打开一次浏览器，界面可用 `OpenLoginPage` 重新打开。状态变为 `running` 或收到 `isLoginFinished` 后，store 把 `isLoginPending` 置为 false 并调用 `refreshLocalStatus` 与 `refreshDevices`（`apps/desktop/frontend/src/store/modules/desk.ts` 的 `handleNodeState`），引导页检测到 `nodeState` 为 `running` 进入下一步，点"进入设备列表"后跳转 `/devices`。
 
-用户在等待登录时点"不登录，用连接码连接"，引导页调用 `cancelLoginWait` 清除 `isLoginPending` 与 `loginError`，不调用 `Logout`，`lastAuthURL` 与节点状态保持不变；再次进入登录步骤可重新调用 `StartLogin` 或 `OpenLoginPage`，旧浏览器随后完成登录时仍经 `desk:node-state` 的 `running` 同步账号。
+用户在等待登录时点"不登录，用设备 ID 连接"，引导页调用 `cancelLoginWait` 清除 `isLoginPending` 与 `loginError`，不调用 `Logout`，`lastAuthURL` 与节点状态保持不变；再次进入登录步骤可重新调用 `StartLogin` 或 `OpenLoginPage`，旧浏览器随后完成登录时仍经 `desk:node-state` 的 `running` 同步账号。
 
 前端仅在 `OpenLoginPage` 返回时仍处于发出请求的登录轮次，才根据结果更新 `loginError`。放弃等待或再次发起登录都会结束上一轮。
 
@@ -170,10 +170,11 @@ Go 方法的第一个参数 `ctx` 由 Wails 提供，界面调用时不传。
 | OpenLoginPage | 无 | 无 | 用浏览器重新打开最近一次 authUrl，没有时报错 `还没有登录链接，请先点击登录 Tailscale` |
 | Logout | 无 | 无 | 退出账号并清除最近的登录链接 |
 | SetRemoteControlAllowed | isAllowed: bool | 无 | 设置允许被远程控制 |
+| SetPrivacyModeEnabled | isEnabled: bool | 无 | 设置被控时本机屏幕是否显示遮罩；`GetLocalStatus` 返回的 `isPrivacyModeEnabled` 为当前设置 |
 | EndActiveSession | 无 | 无 | 结束正在控制本机的会话，后台结束 Sunshine 串流；后台返回 `NotFound`(没有会话)时视为成功返回 nil，其他错误原样返回 |
 | GetConnectRequests | 无 | ConnectRequestsResponse | 读取桌面进程缓存的确认请求，用于窗口加载和恢复前台。没有有效请求时 `pending` 为 `null` |
 | ConnectDevice | deviceId: string, deviceName: string | 无 | 异步连接，立即返回，进度与结果经事件推送；deviceName 用于失败文案，为空时退回 deviceId |
-| ConnectByCode | address: string, method: "code" 或 "password", credential: string | 无 | 用临时连接码或固定密码按 IP 异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送，设备 ID 与设备名为 IP；认证方式取值无效、地址或凭据为空时返回错误 |
+| ConnectByDeviceCode | deviceCode: string, credential: string, peerFingerprint: string | 无 | 用设备 ID 与验证码或固定密码异步直连，不要求本机登录 tailnet，进度与结果经同一组事件推送；连接标识为去掉空格的 9 位设备 ID，设备名为 3-3-3 分组的设备 ID；设备 ID 不是首位非 0 的 9 位数字或凭据为空时返回错误。失败原因新增 `device-not-found` 与 `incompatible-version`。（作废，2026-12-12：`ConnectByCode` 按 IP 加认证方式直连，见 docs/modules/host-service/connect-code.md） |
 | CancelConnect | 无 | 无 | 取消进行中的连接并推送 `reason=cancelled` 的结束事件，没有进行中的连接时返回 nil |
 | EndConnection | 无 | 无 | 终止 Moonlight 并清理服务端会话，没有会话时返回 nil |
 | ExportDiagnostics | 无 | DiagnosticsExportResponse{filePath, isCancelled} | 导出诊断包，用户在保存对话框取消时 isCancelled 为 true、filePath 为空；详见导出诊断包一节 |
@@ -311,13 +312,15 @@ LocalService.ExportDiagnostics (带重试规则)
 ```
 先取诊断包再打开对话框，因为默认文件名来自本机服务返回的 `suggested_file_name`，本机服务不可用时也不必让用户先选路径。
 
+本机服务条目原样复制，其中 `connection-paths.json`（每次连接走 DeskLink 局域网通道还是 tailnet、tailnet 直连还是中继、直连端点的地址族与范围）与 `logs/desk-link/` 里的端口转发诊断日志由本机服务生成，见 `docs/modules/host-service/diagnostics.md` 与 `docs/modules/host-service/connection.md` 的"连接路径"。
+
 ### desktop/ 日志规则
 | 项 | 规则 |
 | --- | --- |
 | 日志目录 | `DiagnosticsOptions.DesktopLogDir`，为空时取 `logging.DesktopLogDir(runtime.GOOS, home, LOCALAPPDATA)` |
 | 范围 | 目录顶层、修改时间在最近 7 天内的 `desklink.log` 及其轮转备份 `desklink.log.1..3`（`logging.ListRecentLogFiles`，匹配 `*.log` 与 `*.log.<数字>`），条目名为 `desktop/<文件名>` |
 | 大小 | 每个文件只取末尾 10 MB，截断点不在文件开头时丢弃第一个换行符之前的不完整行，避免截断点落在凭据字段或 IP 中间而绕过脱敏 |
-| 脱敏 | 内容经 `packages/core/redact.RedactText`，邮箱只保留首字符与域名，IP 末段替换为 x，`code`、`password`、`pin`、`token`、`credential`、`secret` 等字段值替换为 `***` |
+| 脱敏 | 内容经 `packages/core/redact.RedactText`，邮箱只保留首字符与域名，IP 末段替换为 x，`code`、`password`、`pin`、`token`、`credential`、`secret` 等字段值替换为 `***`；Moonlight 日志请求 URL 中的配对参数（`salt`、`clientcert`、`clientchallenge`、`serverchallengeresp`、`clientpairingsecret`）与 `rikey` 值替换为 `***` |
 | 读取失败 | 单个文件读取失败或目录无法读取不让导出失败，原因写入 `desktop/errors.txt`；写入压缩包本身失败才返回错误 |
 
 ### 桌面端日志目录

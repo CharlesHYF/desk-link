@@ -1,6 +1,6 @@
 // 被控端串流接线的单元测试，使用假 Sunshine、假转发与假 tailnet 节点
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-12
 
 package daemon
 
@@ -97,6 +97,10 @@ type fakeSunshineAPI struct {
 	// onSubmit 与 onUnpair 在持有 mutex 时调用，模拟 Sunshine 同步更新状态文件。
 	onSubmit func(api *fakeSunshineAPI)
 	onUnpair func(api *fakeSunshineAPI, uuid string)
+	// privacyCalls 按顺序记录会话防窥开关的设置值，privacyCloseCounts 记录每次设置时已关闭串流的次数。
+	privacyCalls       []bool
+	privacyCloseCounts []int
+	privacyErr         error
 }
 
 func (api *fakeSunshineAPI) ListClients(_ context.Context) ([]sunshine.PairedClient, error) {
@@ -213,6 +217,23 @@ func (api *fakeSunshineAPI) CloseApp(_ context.Context) error {
 	return api.closeErr
 }
 
+func (api *fakeSunshineAPI) SetPrivacyMode(_ context.Context, isEnabled bool) error {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	api.privacyCalls = append(api.privacyCalls, isEnabled)
+	api.privacyCloseCounts = append(api.privacyCloseCounts, api.closeCount)
+
+	return api.privacyErr
+}
+
+func (api *fakeSunshineAPI) getPrivacyCalls() ([]bool, []int) {
+	api.mutex.Lock()
+	defer api.mutex.Unlock()
+
+	return append([]bool(nil), api.privacyCalls...), append([]int(nil), api.privacyCloseCounts...)
+}
+
 func (api *fakeSunshineAPI) getCloseCount() int {
 	api.mutex.Lock()
 	defer api.mutex.Unlock()
@@ -275,6 +296,20 @@ func (forwarding *fakeForwarding) Close() error {
 	forwarding.recorder.record("forwarding-close")
 
 	return nil
+}
+
+// summarizingForwarding 是支持流量汇总的假转发，记录每次汇总的原因。
+type summarizingForwarding struct {
+	recorder *callRecorder
+	name     string
+}
+
+func (forwarding *summarizingForwarding) Close() error {
+	return nil
+}
+
+func (forwarding *summarizingForwarding) LogTrafficSummary(reason string) {
+	forwarding.recorder.record(forwarding.name + "-summary-" + reason)
 }
 
 // fakeLANForwarding 是假的局域网转发，关闭时记录调用。
@@ -644,6 +679,7 @@ func TestHostForwardingStartsOnlyAfterTailnetRunningWithIPv4(t *testing.T) {
 	assert.Equal(t, netip.MustParseAddr("100.64.0.5"), configs[0].TailnetAddress)
 	assert.Equal(t, fixture.instance.portSet, configs[0].ActualSet)
 	assert.Same(t, fixture.node, configs[0].Tailnet)
+	assert.NotNil(t, configs[0].Options.Logger, "被控端 tailnet 转发必须记录逐连接诊断日志")
 
 	stop()
 
@@ -761,6 +797,27 @@ func TestHandleSessionEndLogsFailureWithoutPanic(t *testing.T) {
 
 	assert.Equal(t, 1, fixture.instance.api.getCloseCount())
 	assert.Contains(t, fixture.output.String(), "关闭 Sunshine 串流失败")
+}
+
+func TestHandleSessionEndLogsTrafficSummaryOfBothForwardings(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.forwarding = &summarizingForwarding{recorder: fixture.recorder, name: "tailnet"}
+	stream.lanForward = &summarizingForwarding{recorder: fixture.recorder, name: "lan"}
+
+	stream.HandleSessionEnd(session.Session{ID: "ended"})
+
+	assert.Equal(t, []string{"tailnet-summary-session_end", "lan-summary-session_end"}, fixture.recorder.getCalls())
+}
+
+func TestHandleSessionEndSkipsForwardingWithoutSummary(t *testing.T) {
+	fixture := newStreamFixture(t)
+	stream := newHostStream(slog.New(slog.NewTextHandler(fixture.output, nil)), fixture.node, fixture.options)
+	stream.forwarding = &fakeForwarding{recorder: fixture.recorder}
+
+	stream.HandleSessionEnd(session.Session{ID: "ended"})
+
+	assert.Empty(t, fixture.recorder.getCalls(), "不支持汇总的转发器不调用，也不关闭")
 }
 
 func TestGetCertificateFingerprintReportsErrors(t *testing.T) {

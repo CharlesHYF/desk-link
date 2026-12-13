@@ -1,6 +1,6 @@
 // 会话申请、配对与会话内操作接口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 syntax = "proto3";
 
@@ -10,6 +10,10 @@ option go_package = "github.com/CharlesHYF/desk-link/packages/proto/gen/go/deskl
 
 // SessionService 由被控端提供，控制端用它申请会话、提交配对 PIN 并在会话中操作。
 service SessionService {
+  // GetDeviceIdentity 返回本机 9 位设备 ID 与凭据协议版本，控制端按设备 ID 查找对端时调用，传输层公开。
+  rpc GetDeviceIdentity(GetDeviceIdentityRequest) returns (GetDeviceIdentityResponse);
+  // CreateAuthChallenge 为一次临时验证码或固定密码校验创建一次性质询，返回随机盐、质询值与验证方式。
+  rpc CreateAuthChallenge(CreateAuthChallengeRequest) returns (CreateAuthChallengeResponse);
   // RequestSession 申请会话，校验通过后返回只对本次会话有效的会话令牌。
   rpc RequestSession(RequestSessionRequest) returns (RequestSessionResponse);
   // SubmitPairingPin 提交控制端生成的 PIN 与客户端名，由被控端代为提交给 Sunshine。
@@ -28,8 +32,23 @@ enum AuthMethod {
   AUTH_METHOD_UNSPECIFIED = 0;
   // 同一 Tailscale 账号，由被控端对请求来源做 WhoIs
   AUTH_METHOD_SAME_ACCOUNT = 1;
+  // 旧版明文临时码，2026-12-12 起被控端一律按版本不兼容拒绝，只用于连接记录的方式
   AUTH_METHOD_TEMPORARY_CODE = 2;
+  // 旧版明文固定密码，2026-12-12 起被控端一律按版本不兼容拒绝，只用于连接记录的方式
   AUTH_METHOD_FIXED_PASSWORD = 3;
+  // 临时验证码或固定密码的挑战-响应，先调用 CreateAuthChallenge 取得质询
+  AUTH_METHOD_CHALLENGE_RESPONSE = 4;
+}
+
+// VerificationMode 是被控端允许的验证方式。
+enum VerificationMode {
+  VERIFICATION_MODE_UNSPECIFIED = 0;
+  // 仅使用临时验证码，默认值
+  VERIFICATION_MODE_TEMPORARY_CODE = 1;
+  // 仅使用固定密码
+  VERIFICATION_MODE_FIXED_PASSWORD = 2;
+  // 临时验证码和固定密码均可
+  VERIFICATION_MODE_ANY = 3;
 }
 
 enum QualityPreset {
@@ -39,16 +58,64 @@ enum QualityPreset {
   QUALITY_PRESET_SMOOTH = 3;
 }
 
+message GetDeviceIdentityRequest {}
+
+message GetDeviceIdentityResponse {
+  // 9 位数字设备 ID，首位不为 0
+  string device_code = 1;
+  // 被控端支持的凭据协议版本，挑战-响应为 2
+  uint32 auth_protocol_version = 2;
+  bool is_remote_control_allowed = 3;
+}
+
+message CreateAuthChallengeRequest {
+  // 控制端设备 ID，与随后 RequestSession 的 client_id 一致
+  string client_id = 1;
+  // 控制端使用的凭据协议版本，当前为 2
+  uint32 auth_protocol_version = 2;
+}
+
+// PasswordKdfParams 是固定密码 argon2id 哈希的盐与参数，控制端据此在本机派生密钥。
+message PasswordKdfParams {
+  bytes salt = 1;
+  uint32 memory_kib = 2;
+  uint32 iterations = 3;
+  uint32 parallelism = 4;
+  uint32 key_length = 5;
+}
+
+message CreateAuthChallengeResponse {
+  // 一次性质询编号，60 秒内有效，只能用于一次 RequestSession
+  string challenge_id = 1;
+  // 32 字节随机质询值
+  bytes nonce = 2;
+  // 16 字节随机盐，派生临时验证码与固定密码的校验密钥
+  bytes challenge_salt = 3;
+  // 被控端 9 位设备 ID，控制端核对与用户输入一致
+  string host_device_code = 4;
+  VerificationMode verification_mode = 5;
+  // 固定密码的哈希参数，验证方式不允许固定密码或没有设置固定密码时为空
+  PasswordKdfParams password_kdf = 6;
+  uint32 auth_protocol_version = 7;
+  uint32 expires_in_seconds = 8;
+}
+
 message RequestSessionRequest {
   // 控制端设备 ID，用于绑定配对记录
   string client_id = 1;
   string client_name = 2;
   AuthMethod auth_method = 3;
-  // 临时码或固定密码，同账号方式留空
+  // 旧版明文凭据，2026-12-12 起不再使用，被控端收到 TEMPORARY_CODE 或 FIXED_PASSWORD 时返回版本不兼容
   string credential = 4;
   QualityPreset quality_preset = 5;
   // 请求串流的显示器编号，留空表示主屏
   string display_id = 6;
+  // CHALLENGE_RESPONSE 方式必填，取自 CreateAuthChallenge
+  string challenge_id = 7;
+  // 临时验证码的 HMAC-SHA256 校验值，用户输入不是验证码格式或验证方式不允许时为空
+  bytes code_proof = 8;
+  // 固定密码的 HMAC-SHA256 校验值，验证方式不允许固定密码时为空
+  bytes password_proof = 9;
 }
 
 message RequestSessionResponse {

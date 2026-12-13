@@ -1,6 +1,6 @@
 // 登录项 plist 与 Run 值的写入、幂等与跳过规则测试
 // 创建日期：2026-12-08
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package presence
 
@@ -50,14 +50,31 @@ func (store *fakeRunStore) SetRunValue(name string, value string) error {
 	return nil
 }
 
-// recordingRegistrar 记录 Register 调用的可执行文件路径。
+func (store *fakeRunStore) DeleteRunValue(name string) error {
+	if store.setErr != nil {
+		return store.setErr
+	}
+
+	delete(store.values, name)
+
+	return nil
+}
+
+// recordingRegistrar 记录 Register 调用的可执行文件路径与 Unregister 调用次数。
 type recordingRegistrar struct {
-	paths []string
-	err   error
+	paths           []string
+	unregisterCount int
+	err             error
 }
 
 func (registrar *recordingRegistrar) Register(executablePath string) error {
 	registrar.paths = append(registrar.paths, executablePath)
+
+	return registrar.err
+}
+
+func (registrar *recordingRegistrar) Unregister() error {
+	registrar.unregisterCount++
 
 	return registrar.err
 }
@@ -186,35 +203,77 @@ func TestRunKeyRegistrarReturnsStoreErrors(t *testing.T) {
 	assert.ErrorIs(t, RunKeyRegistrar{Store: newFakeRunStore()}.Register(""), ErrExecutablePathEmpty)
 }
 
-func TestRegisterLoginItemSkipsDevBuild(t *testing.T) {
+func TestLaunchAgentRegistrarUnregisterRemovesPlist(t *testing.T) {
+	registrar := LaunchAgentRegistrar{HomeDir: t.TempDir()}
+	require.NoError(t, registrar.Register(testExecutablePath))
+
+	require.NoError(t, registrar.Unregister())
+
+	assert.NoFileExists(t, GetLaunchAgentPath(registrar.HomeDir))
+	assert.NoError(t, registrar.Unregister(), "plist 不存在时视为已移除")
+}
+
+func TestRunKeyRegistrarUnregisterDeletesRunValue(t *testing.T) {
+	store := newFakeRunStore()
+	registrar := RunKeyRegistrar{Store: store}
+	require.NoError(t, registrar.Register(`C:\DeskLink\desklink.exe`))
+
+	require.NoError(t, registrar.Unregister())
+
+	_, isFound := store.values[RunValueName]
+	assert.False(t, isFound)
+	assert.NoError(t, registrar.Unregister(), "值不存在时视为已移除")
+}
+
+func TestRunKeyRegistrarUnregisterReturnsStoreError(t *testing.T) {
+	store := newFakeRunStore()
+	store.setErr = errors.New("拒绝访问")
+
+	assert.Error(t, RunKeyRegistrar{Store: store}.Unregister())
+}
+
+func TestSyncLoginItemSkipsDevBuild(t *testing.T) {
 	registrar := &recordingRegistrar{}
 
-	RegisterLoginItem(registrar, testExecutablePath, "0.0.0-dev", newDiscardLogger())
-	RegisterLoginItem(registrar, testExecutablePath, "dev", newDiscardLogger())
+	SyncLoginItem(registrar, true, testExecutablePath, "0.0.0-dev", newDiscardLogger())
+	SyncLoginItem(registrar, false, testExecutablePath, "dev", newDiscardLogger())
 
 	assert.Empty(t, registrar.paths)
+	assert.Zero(t, registrar.unregisterCount)
 }
 
-func TestRegisterLoginItemRegistersReleaseBuild(t *testing.T) {
+func TestSyncLoginItemRegistersWhenEnabled(t *testing.T) {
 	registrar := &recordingRegistrar{}
 
-	RegisterLoginItem(registrar, testExecutablePath, "1.0.0", newDiscardLogger())
+	SyncLoginItem(registrar, true, testExecutablePath, "1.0.0", newDiscardLogger())
 
 	assert.Equal(t, []string{testExecutablePath}, registrar.paths)
+	assert.Zero(t, registrar.unregisterCount)
 }
 
-func TestRegisterLoginItemFailureOnlyLogsAndDoesNotPanic(t *testing.T) {
+func TestSyncLoginItemUnregistersWhenDisabled(t *testing.T) {
+	registrar := &recordingRegistrar{}
+
+	SyncLoginItem(registrar, false, testExecutablePath, "1.0.0", newDiscardLogger())
+
+	assert.Empty(t, registrar.paths)
+	assert.Equal(t, 1, registrar.unregisterCount)
+}
+
+func TestSyncLoginItemFailureOnlyLogsAndDoesNotPanic(t *testing.T) {
 	registrar := &recordingRegistrar{err: errors.New("目录不可写")}
 
 	assert.NotPanics(t, func() {
-		RegisterLoginItem(registrar, testExecutablePath, "1.0.0", newDiscardLogger())
+		SyncLoginItem(registrar, true, testExecutablePath, "1.0.0", newDiscardLogger())
+		SyncLoginItem(registrar, false, testExecutablePath, "1.0.0", newDiscardLogger())
 	})
 	assert.Len(t, registrar.paths, 1)
+	assert.Equal(t, 1, registrar.unregisterCount)
 }
 
-func TestRegisterLoginItemWithoutRegistrarIsNoop(t *testing.T) {
+func TestSyncLoginItemWithoutRegistrarIsNoop(t *testing.T) {
 	assert.NotPanics(t, func() {
-		RegisterLoginItem(nil, testExecutablePath, "1.0.0", newDiscardLogger())
+		SyncLoginItem(nil, true, testExecutablePath, "1.0.0", newDiscardLogger())
 	})
 }
 

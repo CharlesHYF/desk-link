@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -539,6 +540,39 @@ func TestPairWritesMoonlightOutputToLogFileWhenOutputLogged(t *testing.T) {
 	require.ErrorIs(t, err, ErrPairFailed)
 	assert.Contains(t, err.Error(), "Incorrect PIN", "日志文件之外仍保留输出用于错误信息")
 	assert.Contains(t, readOutputLogs(t, launcher.options.ConfigDir), "Incorrect PIN")
+}
+
+func TestPairMasksPinInOutputLog(t *testing.T) {
+	launcher, _ := newTestLauncher(t)
+	launcher.isOutputLogged = true
+	t.Setenv(helperExitEnv, "1")
+	t.Setenv(helperOutputEnv, "pairing with pin 4821 rejected")
+
+	err := launcher.Pair(context.Background(), "127.0.0.1:47989", "4821")
+
+	require.ErrorIs(t, err, ErrPairFailed)
+	assert.NotContains(t, err.Error(), "4821")
+
+	logs := readOutputLogs(t, launcher.options.ConfigDir)
+
+	assert.Contains(t, logs, "pairing with pin **** rejected")
+	assert.NotContains(t, logs, "4821", "Moonlight 输出日志不得出现配对 PIN 明文")
+}
+
+func TestPinMaskingWriterMasksPinSplitAcrossWrites(t *testing.T) {
+	var target strings.Builder
+	writer := newPinMaskingWriter(&target, "4821")
+
+	for _, chunk := range []string{"pin 48", "21 end 4", "821"} {
+		written, err := writer.Write([]byte(chunk))
+
+		require.NoError(t, err)
+		assert.Equal(t, len(chunk), written)
+	}
+
+	writer.Flush()
+
+	assert.Equal(t, "pin **** end ****", target.String())
 }
 
 func TestPairKeepsLatestOutputLogsOnly(t *testing.T) {

@@ -14,3 +14,8 @@
 | RD-008 | P1 | 不误伤时间与非法 IPv4 | 无 | 12:30:45、999.1.1.1 | 原样保留 | 与预计一致 | Pass | TestRedactText 的时间、非法 IPv4 子用例 |
 | RD-009 | P1 | 同一行多种敏感内容 | 无 | 邮箱、IP、code=、password= 同行 | 全部被处理 | 与预计一致 | Pass | TestRedactTextHandlesMultipleSecretsInOneLine |
 | RD-010 | P0 | 幂等 | 无 | 对已脱敏文本再次脱敏 | 结果不变，不出现 ::xx | 与预计一致 | Pass | TestRedactTextIsIdempotent |
+| RD-011 | P0 | Moonlight 请求 URL 中的配对参数被替换 | 无 | `/pair?...&salt=...&clientcert=...`、`&clientchallenge=`、`&serverchallengeresp=`、`&clientpairingsecret=`、`/launch?...&rikey=...&rikeyid=12345` | 参数值替换为 ***，`uniqueid`、`uuid`、`devicename`、`updateState`、`rikeyid` 原样保留 | 与预计一致 | Pass | TestRedactTextMasksPairingParametersInMoonlightRequests，安全回归 |
+| RD-012 | P0 | Sunshine debug 日志的 `name -- value` 配对参数被替换 | 无 | salt、clientcert、clientchallenge、serverchallengeresp、clientpairingsecret、rikey 各一行，另有 uniqueid、devicename、phrase | 前六项值替换为 ***，后三项保留 | 与预计一致 | Pass | TestRedactTextMasksPairingParametersInSunshineDebugLog，安全回归 |
+| RD-013 | P0 | XML 响应中的配对值被替换 | 无 | `<challengeresponse>...</challengeresponse><pairingsecret>...</pairingsecret>` | 元素内容替换为 ***，`<paired>1</paired>` 保留 | 与预计一致 | Pass | TestRedactTextMasksPairingValuesInResponseXML，安全回归 |
+| RD-014 | P1 | 配对定位字段不误伤 | 无 | `/pair?uniqueid=...&uuid=...&devicename=roth&updateState=1&phrase=pairchallenge` | 原样保留 | 与预计一致 | Pass | TestRedactTextKeepsPairingLocatorFields |
+| RD-015 | P1 | 配对参数脱敏幂等 | 无 | 含 salt、clientpairingsecret、serverchallenge 的文本脱敏两次 | 两次结果相同，三个明文值都不出现 | 与预计一致 | Pass | TestRedactTextMasksPairingParametersIdempotently |

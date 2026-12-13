@@ -1,7 +1,7 @@
 /**
  * 界面数据读取、本机状态同步、设备刷新、登录、连接、剪贴板同步与文件传输事件的单元测试
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-12
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +32,7 @@ import {
 	reopenLoginPage,
 	retryConnect,
 	saveLanConnectAllowed,
+	savePrivacyModeEnabled,
 	sendFiles,
 	setClipboardSyncEnabled,
 	setRemoteControlAllowed,
@@ -54,6 +55,7 @@ const fakeSource = vi.hoisted(() => ({
 	openLoginPage: vi.fn(),
 	logout: vi.fn(),
 	setRemoteControlAllowed: vi.fn(),
+	setPrivacyModeEnabled: vi.fn(),
 	connectDevice: vi.fn(),
 	cancelConnect: vi.fn(),
 	endConnection: vi.fn(),
@@ -97,6 +99,7 @@ vi.mock("@/services", async () => {
 			openLoginPage: fakeSource.openLoginPage,
 			logout: fakeSource.logout,
 			setRemoteControlAllowed: fakeSource.setRemoteControlAllowed,
+			setPrivacyModeEnabled: fakeSource.setPrivacyModeEnabled,
 			connectDevice: fakeSource.connectDevice,
 			cancelConnect: fakeSource.cancelConnect,
 			endConnection: fakeSource.endConnection,
@@ -184,6 +187,7 @@ beforeEach(async () => {
 	fakeSource.openLoginPage.mockReset().mockResolvedValue(undefined);
 	fakeSource.logout.mockReset().mockResolvedValue(undefined);
 	fakeSource.setRemoteControlAllowed.mockReset().mockResolvedValue(undefined);
+	fakeSource.setPrivacyModeEnabled.mockReset().mockResolvedValue(undefined);
 	fakeSource.connectDevice.mockReset().mockResolvedValue(undefined);
 	fakeSource.cancelConnect.mockReset().mockResolvedValue(undefined);
 	fakeSource.endConnection.mockReset().mockResolvedValue(undefined);
@@ -840,6 +844,44 @@ describe("被控开关", () => {
 	});
 });
 
+describe("防窥模式开关", () => {
+	it("本机服务未返回防窥字段时按关闭处理", async () => {
+		deskStatus.isPrivacyModeEnabled = true;
+
+		await loadDeskData();
+
+		expect(deskStatus.isPrivacyModeEnabled).toBe(false);
+	});
+
+	it("读取本机状态时同步防窥设置", async () => {
+		fakeSource.getLocalStatus.mockResolvedValue(buildStatus({
+			isPrivacyModeEnabled: true,
+		}));
+
+		await loadDeskData();
+
+		expect(deskStatus.isPrivacyModeEnabled).toBe(true);
+	});
+
+	it("设置成功后更新 deskStatus", async () => {
+		deskStatus.isPrivacyModeEnabled = false;
+
+		await savePrivacyModeEnabled(true);
+
+		expect(fakeSource.setPrivacyModeEnabled).toHaveBeenCalledWith(true);
+		expect(deskStatus.isPrivacyModeEnabled).toBe(true);
+	});
+
+	it("设置失败时回滚开关并抛出错误", async () => {
+		deskStatus.isPrivacyModeEnabled = false;
+		fakeSource.setPrivacyModeEnabled.mockRejectedValue(new Error("设置失败"));
+
+		await expect(savePrivacyModeEnabled(true)).rejects.toThrow("设置失败");
+
+		expect(deskStatus.isPrivacyModeEnabled).toBe(false);
+	});
+});
+
 describe("endActiveSession", () => {
 	it("成功后先调用数据源再刷新本机状态，横幅取刷新后的会话状态", async () => {
 		prototypeState.isBeingControlled = true;
@@ -1218,7 +1260,9 @@ describe("局域网连接开关与诊断导出", () => {
 	it("读取连接码状态后同步局域网连接开关", async () => {
 		const mockModule = await vi.importActual<typeof import("@/services/modules/mock")>("@/services/modules/mock");
 		const spy = vi.spyOn(mockModule.mockConnectCodeDataSource, "getConnectCodeInfo").mockResolvedValue({
-			temporaryCode: "123456",
+			deviceCode: "541995352",
+			verificationMode: "temporary-code",
+			temporaryCode: "PC4WKYFT",
 			hasFixedPassword: false,
 			isConfirmRequired: true,
 			isSuspended: false,

@@ -1,6 +1,6 @@
 // winsys Windows 真实实现的集成测试，需要管理员权限的用例在非提权时跳过，CI 设置 DESKLINK_REQUIRE_ELEVATED 后改为失败
 // 创建日期：2026-12-04
-// 修改日期：2026-12-08
+// 修改日期：2026-12-12
 
 package winsys
 
@@ -529,7 +529,7 @@ func TestCheckHResultMapsAccessDenied(t *testing.T) {
 	assert.NotErrorIs(t, err, ErrAccessDenied)
 }
 
-func TestTerminateUnderDirEndsOnlyProcessesInsideDirectory(t *testing.T) {
+func TestTerminateUnderDirEndsProcessesInsideDirectoryAndTheirChildren(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testOperationWait)
 	defer cancel()
 
@@ -538,14 +538,36 @@ func TestTerminateUnderDirEndsOnlyProcessesInsideDirectory(t *testing.T) {
 
 	inside := startCopiedProcess(t, targetDir)
 	outside := startCopiedProcess(t, otherDir)
+	insideChildPID := waitChildPID(t, uint32(inside.Process.Pid), "ping.exe")
+	outsideChildPID := waitChildPID(t, uint32(outside.Process.Pid), "ping.exe")
 
 	terminated, err := newTestSystem(t).Processes.TerminateUnderDir(ctx, targetDir)
 	require.NoError(t, err)
-	require.Len(t, terminated, 1)
+	require.NotEmpty(t, terminated)
 	assert.Equal(t, uint32(inside.Process.Pid), terminated[0].PID)
 	assert.True(t, IsPathUnderDir(terminated[0].ImagePath, targetDir), terminated[0].ImagePath)
 
+	terminatedPIDs := []uint32{}
+
+	for _, process := range terminated {
+		terminatedPIDs = append(terminatedPIDs, process.PID)
+	}
+
+	assert.Contains(t, terminatedPIDs, insideChildPID, "目录外的子进程 ping.exe 一并结束")
+	assert.NotContains(t, terminatedPIDs, outsideChildPID)
+
 	assert.Nil(t, outside.ProcessState)
+	assert.True(t, isProcessAlive(outsideChildPID), "目录外进程的子进程不受影响")
+}
+
+func TestUserWebViewDataDirsReturnsOnlyDeskLinkExeNamedDirectories(t *testing.T) {
+	dirs, err := newTestSystem(t).Info.UserWebViewDataDirs()
+	require.NoError(t, err)
+
+	for _, dir := range dirs {
+		assert.True(t, IsWebViewDataDirName(filepath.Base(dir)), dir)
+		assert.True(t, strings.HasSuffix(strings.ToLower(filepath.Dir(dir)), `appdata\roaming`), dir)
+	}
 }
 
 func TestScheduleDeleteOnRebootAcceptsExistingFile(t *testing.T) {
@@ -697,4 +719,46 @@ func startCopiedProcess(t *testing.T, dir string) *exec.Cmd {
 	})
 
 	return command
+}
+
+// waitChildPID 等待 parentPID 下映像名为 imageName 的子进程出现并返回其进程号。
+func waitChildPID(t *testing.T, parentPID uint32, imageName string) uint32 {
+	t.Helper()
+
+	deadline := time.Now().Add(testOperationWait)
+
+	for time.Now().Before(deadline) {
+		entries, err := listProcessEntries()
+		require.NoError(t, err)
+
+		for _, entry := range entries {
+			if entry.ParentPID != parentPID {
+				continue
+			}
+
+			imagePath, err := queryProcessImagePath(entry.PID)
+			if err == nil && strings.EqualFold(filepath.Base(imagePath), imageName) {
+				return entry.PID
+			}
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	t.Fatalf("进程 %d 没有启动子进程 %s", parentPID, imageName)
+
+	return 0
+}
+
+// isProcessAlive 判断进程是否仍在运行。
+func isProcessAlive(processID uint32) bool {
+	handle, err := windows.OpenProcess(windows.SYNCHRONIZE, false, processID)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(handle)
+
+	waitResult, err := windows.WaitForSingleObject(handle, 0)
+
+	return err == nil && waitResult == uint32(windows.WAIT_TIMEOUT)
 }

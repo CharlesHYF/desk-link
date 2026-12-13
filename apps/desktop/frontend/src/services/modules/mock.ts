@@ -1,7 +1,7 @@
 /**
  * 界面模拟数据源，不发起任何网络请求
  * 创建日期：2026-12-04
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-13
  */
 import {
 	CLIPBOARD_SKIPPED_TEXT,
@@ -16,7 +16,9 @@ import {
 	TRANSFER_NO_FILE_TEXT,
 	TRANSFER_SESSION_ENDED_TEXT,
 	TRANSFER_TOO_MANY_TEXT,
+	VERIFY_CODE_LENGTH,
 } from "@/constants";
+import { formatDeviceCode, normalizeDeviceCode } from "@/utils/deviceCode";
 import { normalizeFingerprint } from "@/utils/fingerprint";
 
 import type {
@@ -24,7 +26,7 @@ import type {
 	ClipboardSkippedRespVO,
 	ClipboardStateRespVO,
 	ClipboardSyncedRespVO,
-	ConnectByCodeReqVO,
+	ConnectByDeviceCodeReqVO,
 	ConnectCodeDataSource,
 	ConnectCodeInfo,
 	ConnectDeviceReqVO,
@@ -98,7 +100,7 @@ const MOCK_LOCAL_MACHINE: LocalMachine = {
 	os: "macos",
 	lanIp: "192.168.1.23",
 	tailnetIp: "100.101.12.8",
-	connectCode: "482913",
+	connectCode: "PC4WKYFT",
 	hasFixedPassword: false,
 	certificateFingerprint: MOCK_CERTIFICATE_FINGERPRINT,
 };
@@ -567,6 +569,11 @@ const MOCK_UNINSTALL_STEPS = [
 	},
 
 	{
+		stepId: "remove-webview-cache",
+		title: "删除界面缓存",
+	},
+
+	{
 		stepId: "remove-data",
 		title: "删除数据目录",
 	},
@@ -877,7 +884,34 @@ const MOCK_AUTH_URL = "https://login.tailscale.com/a/mock-login";
 
 const MOCK_FAILURE_PEER_PREFIX = "mock-fail-";
 
-const MOCK_REJECTED_CREDENTIAL = "000000";
+const MOCK_REJECTED_CREDENTIAL = "ZZZZZZZZ";
+
+const MOCK_EXPIRED_CREDENTIAL = "YYYYYYYY";
+
+const MOCK_LOCAL_DEVICE_CODE = "541995352";
+
+const MOCK_CODE_FAILURES: Record<string, { reason: string; stage: ConnectStage; message: string }> = {
+	"100000000": {
+		reason: "device-not-found",
+		stage: "network",
+		message: "设备 ID 100 000 000 不存在，请核对后重新输入；如果确认无误，请让对方打开 DeskLink 并与你连到同一局域网",
+	},
+	"200000000": {
+		reason: "peer-offline",
+		stage: "network",
+		message: "200 000 000 已离线",
+	},
+	"300000000": {
+		reason: "remote-control-disabled",
+		stage: "identity",
+		message: "300 000 000 没有开启'允许被远程控制'",
+	},
+};
+
+const MOCK_CREDENTIAL_FAILURES: Record<string, string> = {
+	[MOCK_REJECTED_CREDENTIAL]: "验证码错误，还可以再试 4 次",
+	[MOCK_EXPIRED_CREDENTIAL]: "验证码已过期，请向对方索取新的验证码",
+};
 
 const MOCK_FAILURES: Array<{ reason: string; stage: ConnectStage; name: string; message: string }> = [
 	{
@@ -1014,6 +1048,7 @@ const mockDeskState = {
 	clipboardTimer: null as ReturnType<typeof setInterval> | null,
 	receiveDirectoryIndex: 0,
 	isRemoteControlAllowed: true,
+	isPrivacyModeEnabled: false,
 	activeDeviceId: "",
 	isConnecting: false,
 	hasActiveSession: false,
@@ -1139,14 +1174,18 @@ async function playMockConnect(deviceId: string, connectToken: number): Promise<
 }
 
 /**
- * 模拟连接码直连：凭据为 MOCK_REJECTED_CREDENTIAL 时在验证身份步骤失败，其余走完四步成功
+ * 模拟按设备 ID 直连：MOCK_CODE_FAILURES 里的设备 ID 与 MOCK_CREDENTIAL_FAILURES 里的凭据按预设原因失败，其余走完四步成功
  * @param request 直连请求
  * @param connectToken 本次连接的序号，被取消后不再推送结果
  */
-async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: number): Promise<void> {
+async function playMockCodeConnect(request: ConnectByDeviceCodeReqVO, connectToken: number): Promise<void> {
+	const deviceId = normalizeDeviceCode(request.deviceCode);
+	const deviceName = formatDeviceCode(deviceId);
+	const codeFailure = MOCK_CODE_FAILURES[deviceId];
+
 	for (const stage of CONNECT_STAGES) {
 		mockConnectProgressRegistry.emit({
-			deviceId: request.address,
+			deviceId,
 			stage: stage.key,
 		});
 
@@ -1156,11 +1195,26 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 			return;
 		}
 
+		if (codeFailure !== undefined && stage.key === codeFailure.stage) {
+			mockDeskState.isConnecting = false;
+			mockConnectFinishedRegistry.emit({
+				deviceId,
+				deviceName,
+				isSuccess: false,
+				stage: codeFailure.stage,
+				reason: codeFailure.reason,
+				message: codeFailure.message,
+				peerCertificateFingerprint: "",
+			});
+
+			return;
+		}
+
 		if (stage.key === "identity" && request.peerFingerprint !== "" && normalizeFingerprint(request.peerFingerprint) !== MOCK_CERTIFICATE_FINGERPRINT) {
 			mockDeskState.isConnecting = false;
 			mockConnectFinishedRegistry.emit({
-				deviceId: request.address,
-				deviceName: request.address,
+				deviceId,
+				deviceName,
 				isSuccess: false,
 				stage: "identity",
 				reason: "certificate-unverified",
@@ -1171,15 +1225,17 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 			return;
 		}
 
-		if (stage.key === "identity" && request.credential === MOCK_REJECTED_CREDENTIAL) {
+		const credentialMessage = MOCK_CREDENTIAL_FAILURES[request.credential];
+
+		if (stage.key === "identity" && credentialMessage !== undefined) {
 			mockDeskState.isConnecting = false;
 			mockConnectFinishedRegistry.emit({
-				deviceId: request.address,
-				deviceName: request.address,
+				deviceId,
+				deviceName,
 				isSuccess: false,
 				stage: "identity",
 				reason: "credential-rejected",
-				message: "连接码或密码不正确，还可以再试 4 次",
+				message: credentialMessage,
 				peerCertificateFingerprint: "",
 			});
 
@@ -1190,8 +1246,8 @@ async function playMockCodeConnect(request: ConnectByCodeReqVO, connectToken: nu
 	mockDeskState.isConnecting = false;
 	mockDeskState.hasActiveSession = true;
 	mockConnectFinishedRegistry.emit({
-		deviceId: request.address,
-		deviceName: request.address,
+		deviceId,
+		deviceName,
 		isSuccess: true,
 		stage: "streaming",
 		reason: "",
@@ -1452,6 +1508,7 @@ export const mockDeskDataSource: DeskDataSource = {
 			isRemoteControlAllowed: mockDeskState.isRemoteControlAllowed,
 			hasActiveSession: mockDeskState.hasActiveSession,
 			activeClientName: "",
+			isPrivacyModeEnabled: mockDeskState.isPrivacyModeEnabled,
 		};
 	},
 
@@ -1501,6 +1558,10 @@ export const mockDeskDataSource: DeskDataSource = {
 		mockDeskState.isRemoteControlAllowed = request.isAllowed;
 	},
 
+	async setPrivacyModeEnabled(isEnabled: boolean): Promise<void> {
+		mockDeskState.isPrivacyModeEnabled = isEnabled;
+	},
+
 	async connectDevice(request: ConnectDeviceReqVO): Promise<void> {
 		if (mockDeskState.isConnecting || mockDeskState.hasActiveSession) {
 			throw new Error("已有连接正在进行");
@@ -1512,13 +1573,13 @@ export const mockDeskDataSource: DeskDataSource = {
 		void playMockConnect(request.deviceId, mockDeskState.connectToken);
 	},
 
-	async connectByCode(request: ConnectByCodeReqVO): Promise<void> {
+	async connectByDeviceCode(request: ConnectByDeviceCodeReqVO): Promise<void> {
 		if (mockDeskState.isConnecting || mockDeskState.hasActiveSession) {
 			throw new Error("已有连接正在进行");
 		}
 
 		mockDeskState.isConnecting = true;
-		mockDeskState.activeDeviceId = request.address;
+		mockDeskState.activeDeviceId = normalizeDeviceCode(request.deviceCode);
 		mockDeskState.connectToken += 1;
 		void playMockCodeConnect(request, mockDeskState.connectToken);
 	},
@@ -2450,9 +2511,11 @@ export const mockQualityDataSource: QualityDataSource = {
 	onDirectRestored: mockDirectRestoredRegistry.subscribe,
 };
 
-const MOCK_CODE_DIGITS = 6;
+const MOCK_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 const mockCodeState: ConnectCodeInfo = {
+	deviceCode: MOCK_LOCAL_DEVICE_CODE,
+	verificationMode: "temporary-code",
 	temporaryCode: MOCK_LOCAL_MACHINE.connectCode,
 	hasFixedPassword: false,
 	isConfirmRequired: true,
@@ -2487,13 +2550,13 @@ function filterMockRecords(filter: ConnectionRecordFilterReqVO): ConnectionRecor
 }
 
 /**
- * 生成模拟的 6 位临时连接码
+ * 生成模拟的 8 位临时验证码，模拟数据不要求安全随机数
  */
 function buildMockCode(): string {
 	let code = "";
 
-	for (let index = 0; index < MOCK_CODE_DIGITS; index++) {
-		code += String(Math.floor(Math.random() * 10));
+	for (let index = 0; index < VERIFY_CODE_LENGTH; index++) {
+		code += MOCK_CODE_ALPHABET[Math.floor(Math.random() * MOCK_CODE_ALPHABET.length)];
 	}
 
 	return code;
@@ -2510,12 +2573,21 @@ export const mockConnectCodeDataSource: ConnectCodeDataSource = {
 		return mockCodeState.temporaryCode;
 	},
 
+	async setVerificationMode(mode) {
+		if (mode !== "temporary-code" && !mockCodeState.hasFixedPassword) {
+			throw new Error("请先设置固定密码");
+		}
+
+		mockCodeState.verificationMode = mode;
+	},
+
 	async setFixedPassword() {
 		mockCodeState.hasFixedPassword = true;
 	},
 
 	async clearFixedPassword() {
 		mockCodeState.hasFixedPassword = false;
+		mockCodeState.verificationMode = "temporary-code";
 	},
 
 	async setConfirmRequired(isRequired) {
@@ -2549,7 +2621,7 @@ export const mockConnectionRecordDataSource: ConnectionRecordDataSource = {
 };
 
 const mockSettings: SettingsRespVO = {
-	isOpenWindowAtLogin: false,
+	isLaunchAtLogin: false,
 	isCloseToTray: true,
 	language: "zh-CN",
 	fileReceiveDir: "~/Downloads/DeskLink",

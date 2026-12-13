@@ -1,20 +1,20 @@
 <!--
-通用设置：开机打开窗口、关闭窗口行为、本机设备名、外观与语言
+通用设置：开机自动启动、关闭窗口行为、本机设备名、外观与语言
 创建日期：2026-12-04
-修改日期：2026-12-08
+修改日期：2026-12-12
 -->
 <template>
 	<ChCard
 		:reveal="false"
 	>
 		<SettingRow
-			title="开机时打开 DeskLink 窗口"
-			desc="关闭时开机后只在后台运行，本机仍可被远程控制"
+			title="开机自动启动"
+			desc="登录系统后在后台启动，不打开窗口；关闭后本机仍可被远程控制"
 		>
 			<ChSwitch
-				:model-value="settingsState.settings.isOpenWindowAtLogin"
-				data-testid="open-window-at-login"
-				@change="changeOpenWindowAtLogin"
+				:model-value="settingsState.settings.isLaunchAtLogin"
+				data-testid="launch-at-login"
+				@change="changeLaunchAtLogin"
 			/>
 		</SettingRow>
 
@@ -126,12 +126,12 @@ function changeAppearance(value: OptionValue): void {
 }
 
 /**
- * 保存开机时是否打开窗口
- * @param isEnabled 是否打开
+ * 保存是否开机自动启动
+ * @param isEnabled 是否启动
  */
-async function changeOpenWindowAtLogin(isEnabled: boolean): Promise<void> {
+async function changeLaunchAtLogin(isEnabled: boolean): Promise<void> {
 	await saveSettings({
-		isOpenWindowAtLogin: isEnabled,
+		isLaunchAtLogin: isEnabled,
 	});
 }
 

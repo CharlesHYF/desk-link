@@ -1,6 +1,6 @@
 // 被控端在 tailnet 地址上监听 Sunshine 标准端口并转发到本机实际端口
 // 创建日期：2026-12-04
-// 修改日期：2026-12-07
+// 修改日期：2026-12-12
 
 package ports
 
@@ -57,6 +57,7 @@ func buildForwardRoutes(listenHost string, standardSet PortSet, actualSet PortSe
 			Network:       NetworkTCP,
 			ListenAddress: net.JoinHostPort(listenHost, strconv.Itoa(standardPort)),
 			TargetAddress: net.JoinHostPort(LoopbackHost, strconv.Itoa(actualTCP[index])),
+			Purpose:       forwardedTCPPurposes[index],
 		})
 	}
 
@@ -65,6 +66,7 @@ func buildForwardRoutes(listenHost string, standardSet PortSet, actualSet PortSe
 			Network:       NetworkUDP,
 			ListenAddress: net.JoinHostPort(listenHost, strconv.Itoa(standardPort)),
 			TargetAddress: net.JoinHostPort(LoopbackHost, strconv.Itoa(actualSet.UDP[index])),
+			Purpose:       udpPurposes[index],
 		})
 	}
 
