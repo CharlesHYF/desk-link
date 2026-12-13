@@ -9,6 +9,7 @@ docs/modules/
   installer/      apps/installer 的模块文档(overview.md、layout.md、payload.md、winsys.md、setup.md、teardown.md)
   core/           packages/core 的模块文档(ports.md、tailnet.md、sunshine.md、macdeploy.md、updater.md、display.md、ciworkflow.md、logging.md、redact.md；localapi 见 proto/local-api.md)
   proto/          packages/proto 的模块文档(host-info.md、remote-api.md、local-api.md、connection-api.md、mobile-client.md、local-transfer.md)
+  tools/          仓库工具脚本的模块文档(evidence-collection.md)
 ```
 
 ## 要求
@@ -28,3 +29,4 @@ docs/modules/
 - `host-service/file-receive.md`：被控端文件接收器，接收目录、预检、`.desklink-part` 写盘与重命名
 - `proto/local-transfer.md`：桌面端调用本机 desk-link 的 LocalTransferService 接口与限额常量
 - 端到端数据流图见 `docs/diagrams/clipboard-file.drawio`（同名 PNG 为导出图）
+- `tools/evidence-collection.md`：实机证据采集脚本，macOS 与 Windows 按时间窗口只读采集版本、日志与系统概况并输出脱敏 zip

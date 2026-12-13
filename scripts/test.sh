@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 测试总入口，覆盖桌面前端与 Go 工作区全部模块
+# 测试总入口，覆盖桌面前端、Go 工作区全部模块与 macOS 证据采集脚本
 # 创建日期：2026-07-29
-# 修改日期：2026-12-06
+# 修改日期：2026-12-12
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,6 +46,18 @@ if [ -f go.work ]; then
 
 		RAN=$((RAN + 1))
 	done < <(go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p')
+fi
+
+# 证据采集脚本依赖 ditto、sw_vers 与 macOS 自带 awk，只在 macOS 上执行；Windows 脚本测试见 tools/diagnostics/tests 下的 ps1
+if [ -f tools/diagnostics/tests/collect_evidence_macos_test.sh ]; then
+
+	if [ "$(uname -s)" = "Darwin" ]; then
+		echo "macOS 证据采集脚本测试(tools/diagnostics/tests)..."
+		bash tools/diagnostics/tests/collect_evidence_macos_test.sh
+		RAN=$((RAN + 1))
+	else
+		echo "[SKIP] 非 macOS 系统，跳过 macOS 证据采集脚本测试。"
+	fi
 fi
 
 # 交付红线:至少跑过一种测试;确无测试的原型/脚本项目须显式 ALLOW_NO_TESTS=1

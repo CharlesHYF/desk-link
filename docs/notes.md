@@ -285,6 +285,20 @@
 - 实机：macOS 控制端连接 Windows 被控端，链路直连约 440 ms，RTSP 每个请求耗时 1 到 6 秒，握手约 11 秒后失败，失败步骤不固定；被控端日志出现 "Initial Ping Timeout"。
 - 决定：DeskLink 自有实例写入 `ping_timeout = 30000`。取 30 秒能覆盖 440 ms 链路下约 20 秒的握手；会话结束由 DeskLink 主动关闭，客户端异常消失时 Sunshine 多保留 20 秒会话，影响可接受。
 
+## 调查记录：双向连接失败是否出在转发链路（2026-12-13）
+
+- 此前"证据指向转发链路而不是 Sunshine"的结论证据不足，已改写为待验证假设，逐条事实与引用见 `docs/guides/forwarding-hypothesis.md`。
+- 现状：支持事实 5 条、反驳事实 5 条、未确认 4 项。Windows 控制 Mac 方向的失败在 Mac Sunshine 管理接口与配对一侧；Mac 控制 Windows 方向的 HTTPS 响应没有按时回到 Moonlight，但现有日志区分不了转发回程丢失与 Sunshine 单线程排队。
+- 后续复现按 `docs/guides/real-device-test.md` 执行，失败时两端用 `tools/diagnostics/` 的采集脚本按同一时间窗口导出证据包；脚本说明见 `docs/modules/tools/evidence-collection.md`。
+
+## 调查记录：跨账号连接的 Tailscale 条款与可行性（2026-12-12）
+
+- 核对方式：用 curl 取回官方页面 HTML 抽取原文核对，搜索摘要只作线索；本记录不构成法律意见。
+- 服务条款 https://tailscale.com/terms （最后更新 2026-08-25）：2.1 限定 "solely for your own personal use or internal business purposes"；2.3 不得 "commercially exploit any part of the Services"，不得 "sell, resell, rent or lease use of the Services"；条款没有关于 auth key 分发或嵌入 tsnet 的专门条目。定价页 FAQ 写明 Personal 计划只适用于非商业用途。
+- 可复用 auth key：https://tailscale.com/kb/1085/auth-keys 提醒可复用 key 被盗后很危险；标签文档建议终端设备用用户身份认证，且设备不能同时带标签与用户身份。不买服务器时无法为每台新设备自动发放一次性 key，OAuth 设备发放流程需要后端完成授权码交换，且只在单个 tailnet 内有效。
+- 设备共享 https://tailscale.com/docs/features/sharing ：所有计划可用；接收方须登录 Tailscale 账号接受邀请；带标签的设备不能跨 tailnet 共享；共享设备默认隔离，不能主动发起连接，双向访问需要互相共享。
+- 代码现状：`packages/core/tailnet/identity.go:45`、`:58`、`:63` 拒绝本机带标签、来源带标签与来源为他人共享的设备，任一跨账号方案都要改写该核验。
+- 结论用于决定 79；共享节点跨 NAT 的直连与 DERP 行为官方未说明，未实测。
 ## 调查记录：macOS 防窥遮罩现状核实（2026-12-12）
 
 核实对象为 Sunshine 分支 master `925dc085` 与 desk-link main `f3e78d91`，结论用于决定 68 至 70。
