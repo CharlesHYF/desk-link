@@ -15,6 +15,12 @@
 | DV-008 | P1 | 本机卡片位置与内容 | 已登录 | 挂载设备页 | 本机卡片在设备网格之前，标"本机"，名称与 tailnet IP 取自 `deskData.localMachine` | 与预计一致 | Pass | 同上 |
 | DV-009 | P0 | 允许被远程控制开关 | 开关为开，数据源 `setRemoteControlAllowed` 成功 | 点击开关 | 以 `{isAllowed:false}` 调用数据源，开关变为关，toast 提示已关闭被控 | 与预计一致 | Pass | 同上 |
 | DV-010 | P0 | 开关保存失败回滚 | 数据源 `setRemoteControlAllowed` 抛出"服务未响应" | 点击开关 | `prototypeState.isAllowRemote` 与 `deskStatus.isRemoteControlAllowed` 回到 true，开关 `aria-checked` 为 true，toast.error 为"设置失败：服务未响应" | 与预计一致 | Pass | 同上 |
+| DV-011 | P1 | 刷新按钮位置与提示 | 已登录 | 挂载设备页 | 标题栏工具区有刷新按钮，位于搜索框之前，悬停提示内容为"刷新"，初始不旋转、不禁用 | 与预计一致 | Pass | `devices.test.ts` |
+| DV-012 | P0 | 最短旋转时长 | 使用 fake timers，`listPeerLinks` 立即返回 1 台设备 | 点击刷新，推进 499 ms，再推进 1 ms | 点击后 `listPeerLinks` 调用 1 次，列表更新为 1 台，图标带 `desk-spin`、按钮禁用、"刷新中"出现；499 ms 时仍旋转且禁用；满 500 ms 后停止旋转、按钮恢复、"刷新中"消失 | 与预计一致 | Pass | 同上 |
+| DV-013 | P0 | 读取较慢时旋转到读取完成 | 使用 fake timers，`listPeerLinks` 挂起 | 点击刷新，推进 1500 ms，再让读取返回 | 读取返回前一直旋转且禁用；返回后停止旋转并恢复按钮 | 与预计一致 | Pass | 同上 |
+| DV-014 | P0 | 防重复点击 | 使用 fake timers | 同一时刻连点两次，按钮禁用后再点一次；推进 500 ms 后再点一次 | 刷新期间只调用 1 次 `listPeerLinks`；刷新结束后再点调用第 2 次 | 与预计一致 | Pass | 同上 |
+| DV-015 | P0 | 刷新失败保留原列表并提示 | 列表有 3 台设备，`listPeerLinks` 抛出"dial tcp: connection refused" | 点击刷新，推进 500 ms | 最短时长内不提示；结束后仍显示 3 台设备，停止旋转，`toast.error` 调用 1 次且文案为"刷新失败，请稍后重试"，列表上方警告显示原始错误 | 与预计一致 | Pass | 同上 |
+| DV-016 | P1 | 刷新成功不提示 | `listPeerLinks` 返回空列表 | 点击刷新，推进 500 ms | 不调用 `toast.error`，停止旋转 | 与预计一致 | Pass | 同上 |
 | DC-001 | P0 | 直连卡片 | 直连设备，延迟 12 ms | 挂载卡片 | 徽标"直连 12 ms"，状态"在线"，无 `is-relay` 与悬停提示 | 与预计一致 | Pass | `deviceCard.test.ts` |
 | DC-002 | P0 | 中继卡片 | 中继设备，区域香港，延迟 86 ms | 挂载卡片 | 徽标"中继·香港 86 ms"，卡片带 `is-relay`，状态点 `is-warn`，标签为警告色，悬停提示为 PRD 原文"无法直连，正在通过 Tailscale 中继服务器转发，延迟较高，画质会自动降到流畅档" | 与预计一致 | Pass | 同上 |
 | DC-003 | P1 | 对等中继卡片 | `peer-relay` 设备 | 挂载卡片 | 徽标"中继·对等中继 40 ms"，带 `is-relay` | 与预计一致 | Pass | 同上 |
@@ -47,3 +53,4 @@
 ## 手工确认项
 - jsdom 不执行 CSS 过渡，失败提示的展开收起动画、中继卡片的警告边框颜色与悬停提示的位置需在浏览器开发模式（`make frontend-dev`）人工确认。
 - 设备页未登录引导的"去登录"跳转 `/onboarding` 与"用连接码连接"跳转 `/connect-code` 的路由级行为已由 `devices.test.ts` 覆盖，真机窗口内的页面切换未验证。
+- 刷新按钮的旋转动画与"减少动态效果"下改为显示"刷新中"依赖 CSS（jsdom 不计算媒体查询），需在 `make frontend-dev` 中人工确认：正常模式点击刷新图标旋转约 0.5 秒后停止；系统开启"减少动态效果"后点击刷新，图标不旋转，按钮左侧显示"刷新中"约 0.5 秒。
