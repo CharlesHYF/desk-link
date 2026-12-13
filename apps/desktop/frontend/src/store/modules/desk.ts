@@ -1,7 +1,7 @@
 /**
  * 界面展示的设备、账号、本机数据、连接状态、剪贴板同步与文件传输，以及登录、设备刷新、连接和传输动作
  * 创建日期：2026-12-04
- * 修改日期：2026-12-10
+ * 修改日期：2026-12-11
  */
 import { reactive } from "vue";
 
@@ -82,7 +82,6 @@ export const deskData = reactive<DeskSnapshot>({
 		hasHdrDisplay: false,
 		decoderCodecs: [],
 	},
-	componentVersions: [],
 	releaseNotes: [],
 	installTasks: [],
 	uninstallTasks: [],

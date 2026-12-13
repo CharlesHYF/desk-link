@@ -1,7 +1,7 @@
 /**
  * 界面数据源、连接码数据源、设置数据源、部署权限数据源、安装器数据源、更新数据源与画质数据源的唯一入口，按运行环境选择 Wails 实现或模拟数据
  * 创建日期：2026-12-04
- * 修改日期：2026-12-09
+ * 修改日期：2026-12-11
  */
 import { wailsDeskDataSource } from "@/services/modules/desk";
 import { isWailsEnvironment, isWailsHost, waitForWailsEnvironment, wailsInstallerDataSource } from "@/services/modules/installer";
@@ -170,7 +170,6 @@ function buildEmptySnapshot(): DeskSnapshot {
 			hasHdrDisplay: false,
 			decoderCodecs: [],
 		},
-		componentVersions: [],
 		releaseNotes: [],
 		installTasks: [],
 		uninstallTasks: [],
