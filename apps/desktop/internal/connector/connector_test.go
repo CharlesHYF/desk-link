@@ -1,6 +1,6 @@
 // 连接编排流程的单元测试，使用假 ConnectionService 与假 Moonlight 启动器
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 package connector
 
@@ -44,6 +44,7 @@ type fakeClient struct {
 	endError        error
 	pairCallCount   int
 	pairDeviceIDs   []string
+	pairUniqueIDs   []string
 	endCallCount    int
 	endDeviceIDs    []string
 	forgetError     error
@@ -84,6 +85,7 @@ func (fake *fakeClient) PairDevice(ctx context.Context, request *connect.Request
 	fake.mutex.Lock()
 	fake.pairCallCount++
 	fake.pairDeviceIDs = append(fake.pairDeviceIDs, request.Msg.GetDeviceId())
+	fake.pairUniqueIDs = append(fake.pairUniqueIDs, request.Msg.GetClientUniqueId())
 	fake.mutex.Unlock()
 
 	if fake.pairFunc != nil {
@@ -1946,4 +1948,38 @@ func TestConnectByCodeWithoutQualityKeepsPlainStream(t *testing.T) {
 	assert.Empty(t, runner.streamArgs)
 	assert.Empty(t, client.connectRequests[0].GetDisplayId())
 	assert.Equal(t, desklinkv1.QualityPreset_QUALITY_PRESET_UNSPECIFIED, client.connectRequests[0].GetQualityPreset())
+}
+
+// identityRunner 是能提供 Moonlight 客户端 uniqueid 的假启动器。
+type identityRunner struct {
+	*fakeRunner
+	uniqueID      string
+	uniqueIDError error
+}
+
+func (runner *identityRunner) EnsureClientUniqueID() (string, error) {
+	return runner.uniqueID, runner.uniqueIDError
+}
+
+func TestConnectSendsMoonlightUniqueIDWithPairDevice(t *testing.T) {
+	client := newUnpairedClient()
+	runner := &identityRunner{fakeRunner: &fakeRunner{handle: newFakeHandle()}, uniqueID: "c10cd87664bb3d6c"}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	require.NotNil(t, active)
+	assert.Equal(t, []string{"c10cd87664bb3d6c"}, client.pairUniqueIDs)
+}
+
+func TestConnectPairsWithoutUniqueIDWhenMoonlightIdentityUnreadable(t *testing.T) {
+	client := newUnpairedClient()
+	runner := &identityRunner{fakeRunner: &fakeRunner{handle: newFakeHandle()}, uniqueIDError: errors.New("读取失败")}
+
+	active, err := New(client, runner).Connect(context.Background(), testDeviceID, "", nil)
+
+	require.NoError(t, err)
+	require.NotNil(t, active)
+	assert.Equal(t, []string{""}, client.pairUniqueIDs)
+	assert.Equal(t, 1, runner.pairCallCount)
 }

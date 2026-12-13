@@ -5,12 +5,15 @@
 package moonlight
 
 import (
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -55,6 +58,42 @@ func (launcher *Launcher) applyFixedSettings() error {
 	}
 
 	return writeFileAtomically(settingsPath, []byte(updated))
+}
+
+// EnsureClientUniqueID 读取当前平台配置 [General] 中的 Moonlight 客户端 uniqueid，没有时按 Moonlight 的格式生成并写入。
+// 预先写入后 Moonlight 启动时直接沿用该值，控制端无需等待 Moonlight 进程生成即可把 uniqueid 交给被控端。
+func (launcher *Launcher) EnsureClientUniqueID() (string, error) {
+	settingsPath := filepath.Join(launcher.options.ConfigDir, getSettingsRelativePath(runtime.GOOS))
+	content, err := os.ReadFile(settingsPath)
+
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("读取 Moonlight 配置失败: %w", err)
+	}
+
+	lines := strings.Split(strings.ReplaceAll(string(content), "\r\n", "\n"), "\n")
+	uniqueID := strings.TrimSpace(readSectionValues(lines, generalSectionHeader)["uniqueid"])
+
+	if uniqueID != "" {
+		return uniqueID, nil
+	}
+
+	var randomBytes [8]byte
+
+	if _, err := rand.Read(randomBytes[:]); err != nil {
+		return "", fmt.Errorf("生成 Moonlight 客户端标识失败: %w", err)
+	}
+
+	uniqueID = strconv.FormatUint(binary.LittleEndian.Uint64(randomBytes[:]), 16)
+
+	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
+		return "", fmt.Errorf("创建 Moonlight 配置目录失败: %w", err)
+	}
+
+	if err := writeFileAtomically(settingsPath, []byte(buildSettingsWithGeneralValue(string(content), "uniqueid", uniqueID))); err != nil {
+		return "", err
+	}
+
+	return uniqueID, nil
 }
 
 // buildSettingsWithGeneralValue 返回把 [General] 中 key 设为 value 后的配置内容，保留其余行与原行尾。
