@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/evidence-collection",
+ "verified_sha": "b7ec154d5929318810d7d4e72011cd329645e252",
+ "base_sha": "aa8211c2aca1153591625369b4b43aa120126887",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:a1934355204fc19a3",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/evidence-collection:b7ec154d5929",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "506a69f6513f9c15b006d4853bdc2828fcc84f662fb4faa664545a26158890d1",
+  "output_tail": "[case] 核心脱敏规则对齐 packages/core/redact\n[case] redact_log_file\n[case] slice_log_window\n[case] read_go_buildinfo\n[case] 时间窗口参数\n[case] main 完整采集\n[OK] 证据采集脚本测试全部通过\n[OK] 测试执行完毕(实际执行 7 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "bash tools/diagnostics/tests/collect_evidence_macos_test.sh",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "9984fa08554ff2fea18373d26b240fbabe341f61abb077545d38fe142c4222dc",
+   "output_tail": "[case] 核心脱敏规则对齐 packages/core/redact\n[case] redact_log_file\n[case] slice_log_window\n[case] read_go_buildinfo\n[case] 时间窗口参数\n[case] main 完整采集\n[OK] 证据采集脚本测试全部通过"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 44d7595cd8547883438d7ab731038a1bcb2ca579",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  },
+  {
+   "cmd": "bash -n tools/diagnostics/collect-evidence-macos.sh",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "output_tail": ""
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "tools/diagnostics/collect-evidence-windows.ps1",
+   "line": 0,
+   "description": "Windows 采集脚本及其 ps1 测试没有自动化入口，本机未运行。",
+   "evidence": "scripts/test.sh 只调用 macOS 测试；ps1 静态检查只有 New-Item 创建临时包目录。"
+  },
+  {
+   "severity": "minor",
+   "file": "tools/diagnostics/collect-evidence-macos.sh",
+   "line": 667,
+   "description": "权限不足时提示 sudo 重新运行，sudo 下输出目录归属未实测。",
+   "evidence": "SUDO_USER 取采集对象用户(1554-1567 行)，输出目录缺省为用户 Desktop(1660 行)。"
+  }
+ ],
+ "summary": "三项交付均满足需求。macOS 采集脚本只读，只在输出目录和临时工作目录写入，不改用户配置、权限或防火墙。脱敏、时间窗口过滤、SHA256SUMS 生成均有对应测试。假设文档的行号引用经抽查属实，实机测试文档把首帧出现且输入可用定为成功标准。Windows 脚本与测试未在本机执行，只做了静态检查。",
+ "created_at": "2026-12-13T10:14:29Z"
+}
