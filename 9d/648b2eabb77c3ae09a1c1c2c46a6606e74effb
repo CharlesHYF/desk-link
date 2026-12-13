@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "scope": "feature/pairing-client-binding",
+ "verified_sha": "9d648b2eabb77c3ae09a1c1c2c46a6606e74effb",
+ "base_sha": "7faca4d021f1f536405ef8af43acd6090a9cc94f",
+ "verdict": "pass",
+ "verifier": {
+  "agent_id": "verifier:aef12a628823b9dd8",
+  "model": "sonnet"
+ },
+ "author": {
+  "agent_id": "lead:feature/pairing-client-binding:9d648b2eabb7",
+  "model": "claude-opus-5-5"
+ },
+ "ci": {
+  "cmd": "make verify",
+  "exit_code": 0,
+  "output_sha256": "0a557ab0ee9c423c82a1db705e3e022b43d959cc5d08c54e4adce1de992741fe",
+  "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/updater\t3.763s\tcoverage: 90.5% of statements\nok  \tgithub.com/CharlesHYF/desk-link/packages/core/version\t6.766s\tcoverage: 100.0% of statements\n0 issues.\nGo 检查与测试(./packages/proto)...\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1\t\tcoverage: 0.0% of statements\n\tgithub.com/CharlesHYF/desk-link/packages/proto/gen/go/desklink/v1/desklinkv1connect\t\tcoverage: 0.0% of statements\n0 issues.\n[OK] 测试执行完毕(实际执行 6 类)。"
+ },
+ "commands": [
+  {
+   "cmd": "go test ./apps/host-service/internal/pairing/... ./apps/host-service/internal/connection/... ./apps/host-service/internal/remoteapi/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "278812fba1997f8e43654d9355c9aaf4908230a06e201027fa14516aae528f56",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/pairing\t4.126s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/connection\t4.468s\nok  \tgithub.com/CharlesHYF/desk-link/apps/host-service/internal/remoteapi\t1.258s"
+  },
+  {
+   "cmd": "go test ./apps/desktop/internal/moonlight/... ./apps/desktop/internal/connector/... -count=1",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "aebedae2c204afbb05f5a33c1218fae2d177db8e396b1bbc0417b5c381aec3fc",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/moonlight\t8.116s\nok  \tgithub.com/CharlesHYF/desk-link/apps/desktop/internal/connector\t3.164s"
+  },
+  {
+   "cmd": "go test ./packages/core/sunshine/... -count=1 -run Pin",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "30e061f4108d3ec70703dd55d6b53735c2bc8648e2f92f86e20470a9b8c69e58",
+   "output_tail": "ok  \tgithub.com/CharlesHYF/desk-link/packages/core/sunshine\t1.776s"
+  },
+  {
+   "cmd": "bash scripts/check.sh --changed 7faca4d021f1f536405ef8af43acd6090a9cc94f",
+   "claimed_exit": 0,
+   "exit_code": 0,
+   "replayed": true,
+   "output_sha256": "7a852644e3e7e0e7df3bc7d67334327a3a3629a729d004e96d3da8b89d9644b0",
+   "output_tail": "[11/15] 检查测试代码位置(集中放 tests/)...\n[12/15] 检查压测脚本...\n  [SKIP] test_cases/stress/README.md 已声明压测：不适用。\n[13/15] 检查集合写法(推导式 / Stream / 集合回调链)...\n[14/15] 检查 Python 函数类型注解...\n[15/15] 检查 Rust 错误处理(非测试代码禁止 .unwrap())...\n===============================\n[OK] 规范校验通过。"
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "packages/proto/gen/go/desklink/v1/session.pb.go",
+   "line": 0,
+   "description": "生成代码一致性由 CI 的 proto-check 确认。",
+   "evidence": "connection.proto:99 client_unique_id=2、session.proto:72 client_unique_id=4，编号未占用。"
+  },
+  {
+   "severity": "minor",
+   "file": "docs/modules/host-service/pairing.md",
+   "line": 0,
+   "description": "候选中混有无 unique_id 的请求时被忽略，文档未说明。",
+   "evidence": "pickPairingID 中 UniqueID 为空 continue。"
+  },
+  {
+   "severity": "minor",
+   "file": "test_cases/host-service/regression/pairing_client_binding_test_cases.md",
+   "line": 0,
+   "description": "上游 Sunshine 不返回 unique_id 时走旧规则，已列为未覆盖。",
+   "evidence": "未覆盖一节。"
+  }
+ ],
+ "summary": "修复符合需求。被控端按 unique_id 只选同一客户端的请求，不回退到其他客户端，任一方缺少 uniqueid 时取最后一个并记录 WARN。proto 字段编号无冲突，日志不含 PIN，文档与 test_cases 已同步。未跑 make proto-check（需联网拉取 buf），生成代码只做了阅读。",
+ "created_at": "2026-12-13T08:12:51Z"
+}
