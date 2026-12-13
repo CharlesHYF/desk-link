@@ -219,7 +219,7 @@ JSON 字段为小驼峰。
 
 本地 ad-hoc 签名的代码要求可能随 Sunshine 构建变化，重建后可能需要重新授权。采集和投递仍以最终运行的 Sunshine 进程为准。
 
-ad-hoc 签名的 Sunshine 重建后，系统设置里旧的 Sunshine 条目仍显示打开，但 TCC 按旧的 cdhash 核对，新进程读到的仍是未授权，开关看起来已打开却不生效(决定 80)。权限列表在用户点"已在系统设置授权，重新检查"且复查后仍有未授权项、没有权限操作错误时，显示提示：在系统设置的列表中选中"Sunshine"，点"-"删除后再点"去授权"重新添加；重新授权弹框的说明文字给出同样的步骤。提示只在用户主动复查之后出现，首次进入权限列表不显示。
+ad-hoc 签名的 Sunshine 重建后，系统设置里旧的 Sunshine 条目仍显示打开，但 TCC 按旧的 cdhash 核对，新进程读到的仍是未授权，开关看起来已打开却不生效(决定 80)。权限列表只要有可申请的未授权项就显示提示：在系统设置的列表中选中"Sunshine"，点"-"删除后再点"去授权"重新添加；重新授权弹框的说明文字给出同样的步骤。2026-12-13 起不再等用户点"已在系统设置授权，重新检查"后才显示（原规则作废）：设备主人看到开关已打开就不会去点复查，提示也就一直不出现；当天本机 tccd 日志记录 `Failed to match existing code requirement for subject dev.lizardbyte.app.Sunshine and service kTCCServiceScreenCapture`（PostEvent 同样），证实旧条目对新构建无效。
 
 ## 开发调试
 - `DESKLINK_HELPER_BINARY`：覆盖 helper 来源，只影响部署时复制的 desk-link 服务程序。
