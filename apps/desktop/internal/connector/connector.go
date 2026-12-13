@@ -1,6 +1,6 @@
 // 编排控制端连接流程：检查网络、验证身份、自动配对与启动 Moonlight 串流
 // 创建日期：2026-12-05
-// 修改日期：2026-12-10
+// 修改日期：2026-12-11
 
 // Package connector 把 ConnectionService 与 Moonlight 启动器串成一次完整的设备连接。
 package connector
@@ -95,6 +95,11 @@ type HostPreparer interface {
 	PrepareHost(ctx context.Context, address string) (bool, error)
 }
 
+// ClientIdentityProvider 在配对前提供控制端 Moonlight 的 uniqueid，被控端据此只向该客户端的待配对请求提交 PIN。
+type ClientIdentityProvider interface {
+	EnsureClientUniqueID() (string, error)
+}
+
 // QualityRunner 是支持追加串流参数的 Moonlight 启动器，画质参数与会话中重新串流依赖它。
 type QualityRunner interface {
 	// StreamWithArgs 启动串流进程，extraArgs 追加在 stream <address> <appName> 之后。
@@ -139,6 +144,10 @@ func NewMoonlightRunner(launcher *moonlight.Launcher) MoonlightRunner {
 
 func (adapter *moonlightAdapter) Pair(ctx context.Context, address string, pin string) error {
 	return adapter.launcher.Pair(ctx, address, pin)
+}
+
+func (adapter *moonlightAdapter) EnsureClientUniqueID() (string, error) {
+	return adapter.launcher.EnsureClientUniqueID()
 }
 
 func (adapter *moonlightAdapter) Stream(ctx context.Context, address string, appName string) (StreamHandle, error) {
@@ -432,11 +441,33 @@ func convertQualityPreset(preset quality.Preset) desklinkv1.QualityPreset {
 	}
 }
 
+// getClientUniqueID 获取控制端 Moonlight 的 uniqueid，启动器不支持或读取失败时返回空串，被控端按旧规则选择待配对请求。
+func (connector *Connector) getClientUniqueID(deviceID string) string {
+	provider, isSupported := connector.runner.(ClientIdentityProvider)
+
+	if !isSupported {
+		return ""
+	}
+
+	uniqueID, err := provider.EnsureClientUniqueID()
+
+	if err != nil {
+		slog.Warn("读取 Moonlight 客户端 uniqueid 失败，被控端将无法按客户端绑定配对请求", "device_id", deviceID, "error", err)
+
+		return ""
+	}
+
+	slog.Info("配对使用的 Moonlight 客户端 uniqueid", "device_id", deviceID, "client_unique_id", uniqueID)
+
+	return uniqueID
+}
+
 // pair 并发执行 Moonlight 配对与 PairDevice，二者都成功才算成功，任一失败取消另一方。
 func (connector *Connector) pair(ctx context.Context, deviceID string, address string, pin string) error {
 	pairCtx, cancel := context.WithTimeoutCause(ctx, connector.pairingTimeout, errPairingDeadline)
 	defer cancel()
 
+	clientUniqueID := connector.getClientUniqueID(deviceID)
 	results := make(chan error, 2)
 
 	go func() {
@@ -444,7 +475,7 @@ func (connector *Connector) pair(ctx context.Context, deviceID string, address s
 	}()
 
 	go func() {
-		_, err := connector.client.PairDevice(pairCtx, connect.NewRequest(&desklinkv1.PairDeviceRequest{DeviceId: deviceID}))
+		_, err := connector.client.PairDevice(pairCtx, connect.NewRequest(&desklinkv1.PairDeviceRequest{DeviceId: deviceID, ClientUniqueId: clientUniqueID}))
 		results <- err
 	}()
 

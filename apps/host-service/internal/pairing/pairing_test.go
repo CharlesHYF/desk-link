@@ -1,6 +1,6 @@
 // 串行自动配对提交器的单元测试
 // 创建日期：2026-12-05
-// 修改日期：2026-12-09
+// 修改日期：2026-12-11
 
 package pairing
 
@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -170,7 +172,7 @@ func TestSubmitPairingPinRejectsInvalidRequest(t *testing.T) {
 			fake := &fakeSunshine{}
 			submitter := newTestSubmitter(fake, time.Second)
 
-			err := submitter.SubmitPairingPin(context.Background(), testSessionID, testCase.pin, testCase.clientName)
+			err := submitter.SubmitPairingPin(context.Background(), testSessionID, testCase.pin, testCase.clientName, "")
 
 			require.ErrorIs(t, err, ErrInvalidPairingRequest)
 			assert.Zero(t, fake.getListCallCount())
@@ -184,7 +186,7 @@ func TestSubmitPairingPinReturnsUnavailableWhenSourceFails(t *testing.T) {
 		return nil, sourceErr
 	}, Options{Timeout: time.Second, PollInterval: time.Millisecond})
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrSunshineUnavailable)
 	assert.ErrorIs(t, err, sourceErr)
@@ -197,17 +199,17 @@ func TestSubmitPairingPinReturnsUnavailableWhenSourceFails(t *testing.T) {
 		return fake, nil
 	}
 	recordBaseline(submitter, fake, testSessionID)
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 }
 
 func TestSubmitPairingPinReturnsUnavailableWhenSourceMissing(t *testing.T) {
 	missing := NewSubmitter(nil, Options{})
-	require.ErrorIs(t, missing.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"), ErrSunshineUnavailable)
+	require.ErrorIs(t, missing.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""), ErrSunshineUnavailable)
 
 	nilClient := NewSubmitter(func() (SunshineClient, error) {
 		return nil, nil
 	}, Options{})
-	require.ErrorIs(t, nilClient.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"), ErrSunshineUnavailable)
+	require.ErrorIs(t, nilClient.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""), ErrSunshineUnavailable)
 }
 
 func TestSubmitPairingPinSubmitsWhenPairingAppearsOnNthPoll(t *testing.T) {
@@ -222,7 +224,7 @@ func TestSubmitPairingPinSubmitsWhenPairingAppearsOnNthPoll(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "4321", "  Control Mac  ")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "4321", "  Control Mac  ", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, appearOnCall, fake.getListCallCount())
@@ -235,7 +237,7 @@ func TestSubmitPairingPinSkipsSubmittedPairingIDs(t *testing.T) {
 	}}
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1111", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1111", "Control Mac", ""))
 
 	// 第二次列表里仍有被放弃的 pairing-1，只有 pairing-2 出现后才提交。
 	recordBaseline(submitter, fake, testSessionID)
@@ -250,7 +252,7 @@ func TestSubmitPairingPinSkipsSubmittedPairingIDs(t *testing.T) {
 	}
 	fake.mu.Unlock()
 
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "2222", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "2222", "Control Mac", ""))
 
 	submitted := fake.getSubmitted()
 	require.Len(t, submitted, 2)
@@ -266,7 +268,7 @@ func TestSubmitPairingPinPicksLastPendingPairing(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
 
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 
 	submitted := fake.getSubmitted()
 	require.Len(t, submitted, 1)
@@ -280,7 +282,7 @@ func TestSubmitPairingPinIgnoresEmptyPairingID(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
 
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 
 	assert.Equal(t, "pairing-1", fake.getSubmitted()[0].PairingID)
 }
@@ -296,7 +298,7 @@ func TestSubmitPairingPinRetriesTransientListErrors(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
 
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 
 	assert.Equal(t, 3, fake.getListCallCount())
 }
@@ -314,7 +316,7 @@ func TestSubmitPairingPinReturnsSubmitError(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, submitErr)
 	assert.NotErrorIs(t, err, ErrPairingTimeout)
@@ -327,7 +329,7 @@ func TestSubmitPairingPinReturnsSubmitError(t *testing.T) {
 		return pendingOf("pairing-1", "pairing-2"), nil
 	}
 	fake.mu.Unlock()
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 	assert.Equal(t, "pairing-2", fake.getSubmitted()[1].PairingID)
 }
 
@@ -338,7 +340,7 @@ func TestSubmitPairingPinTimesOutWhenNoPairingAppears(t *testing.T) {
 	}}
 	submitter := newTestSubmitter(fake, 50*time.Millisecond)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	assert.ErrorIs(t, err, listErr)
@@ -351,7 +353,7 @@ func TestSubmitPairingPinTimesOutWhenNoPairingAppears(t *testing.T) {
 	}
 	fake.mu.Unlock()
 	recordBaseline(submitter, fake, testSessionID)
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 }
 
 func TestSubmitPairingPinKeepsListErrorWhenInFlightQueryIsCancelled(t *testing.T) {
@@ -364,7 +366,7 @@ func TestSubmitPairingPinKeepsListErrorWhenInFlightQueryIsCancelled(t *testing.T
 	}
 	submitter := newTestSubmitter(fake, 50*time.Millisecond)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	require.ErrorIs(t, err, listErr)
@@ -386,7 +388,7 @@ func TestSubmitPairingPinTimesOutWhenSubmitHangs(t *testing.T) {
 	submitter := newTestSubmitter(fake, 50*time.Millisecond)
 	recordBaseline(submitter, fake, testSessionID)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 }
@@ -398,7 +400,7 @@ func TestSubmitPairingPinReturnsCancelWhenCallerCancelsWhilePolling(t *testing.T
 	resultCh := make(chan error, 1)
 
 	go func() {
-		resultCh <- submitter.SubmitPairingPin(ctx, testSessionID, "1234", "Control Mac")
+		resultCh <- submitter.SubmitPairingPin(ctx, testSessionID, "1234", "Control Mac", "")
 	}()
 
 	require.Eventually(t, func() bool {
@@ -444,7 +446,7 @@ func TestSubmitPairingPinSerializesConcurrentRequests(t *testing.T) {
 	recordBaseline(submitter, fake, "session-a")
 
 	go func() {
-		firstResultCh <- submitter.SubmitPairingPin(context.Background(), "session-a", "1111", "Mac A")
+		firstResultCh <- submitter.SubmitPairingPin(context.Background(), "session-a", "1111", "Mac A", "")
 	}()
 	<-firstEntered
 
@@ -452,7 +454,7 @@ func TestSubmitPairingPinSerializesConcurrentRequests(t *testing.T) {
 	recordBaseline(submitter, fake, "session-b")
 
 	go func() {
-		secondResultCh <- submitter.SubmitPairingPin(context.Background(), "session-b", "2222", "Mac B")
+		secondResultCh <- submitter.SubmitPairingPin(context.Background(), "session-b", "2222", "Mac B", "")
 	}()
 
 	// 第一个请求持锁期间，第二个请求既不进入提交阶段，也不查询待配对。
@@ -503,14 +505,14 @@ func TestSubmitPairingPinReturnsImmediatelyWhenQueuedContextCanceled(t *testing.
 	recordBaseline(submitter, fake, "session-a")
 
 	go func() {
-		firstResultCh <- submitter.SubmitPairingPin(context.Background(), "session-a", "1111", "Mac A")
+		firstResultCh <- submitter.SubmitPairingPin(context.Background(), "session-a", "1111", "Mac A", "")
 	}()
 	<-firstEntered
 
 	queuedCtx, cancelQueued := context.WithCancel(context.Background())
 	queuedResultCh := make(chan error, 1)
 	go func() {
-		queuedResultCh <- submitter.SubmitPairingPin(queuedCtx, testSessionID, "2222", "Mac B")
+		queuedResultCh <- submitter.SubmitPairingPin(queuedCtx, testSessionID, "2222", "Mac B", "")
 	}()
 
 	// 等排队请求阻塞在锁上，再取消它。
@@ -530,7 +532,7 @@ func TestSubmitPairingPinReturnsImmediatelyWhenQueuedContextCanceled(t *testing.
 	close(releaseFirst)
 	require.NoError(t, <-firstResultCh)
 	recordBaseline(submitter, fake, "session-c")
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), "session-c", "3333", "Mac C"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), "session-c", "3333", "Mac C", ""))
 
 	submitted := fake.getSubmitted()
 	require.Len(t, submitted, 2)
@@ -544,7 +546,7 @@ func TestSubmitPairingPinRejectsCanceledContextEvenWhenLockIsFree(t *testing.T) 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := submitter.SubmitPairingPin(ctx, testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(ctx, testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Zero(t, fake.getListCallCount())
@@ -566,7 +568,7 @@ func TestSubmitPairingPinSkipsPairingExistingBeforeSession(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID, "stale")
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, []sunshine.SubmitPinRequest{{PairingID: "fresh", PIN: "1234", Name: "Control Mac"}}, fake.getSubmitted())
@@ -580,7 +582,7 @@ func TestSubmitPairingPinSubmitsFreshOnFirstQueryWhenBaselineEmpty(t *testing.T)
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, fake.getListCallCount())
@@ -599,7 +601,7 @@ func TestSubmitPairingPinUsesFirstQueryAsBaselineWhenRecordFailed(t *testing.T) 
 	submitter := newTestSubmitter(fake, testWait)
 
 	submitter.RecordExistingPairings(context.Background(), testSessionID)
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, 4, fake.getListCallCount())
@@ -619,7 +621,7 @@ func TestSubmitPairingPinUsesFirstQueryAsBaselineWhenClientMissingAtRecord(t *te
 
 	submitter.RecordExistingPairings(context.Background(), testSessionID)
 	isSourceAvailable = true
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "fresh", fake.getSubmitted()[0].PairingID)
@@ -630,7 +632,7 @@ func TestSubmitPairingPinUsesFirstQueryAsBaselineWhenSessionMismatch(t *testing.
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, "session-old")
 
-	err := submitter.SubmitPairingPin(context.Background(), "session-new", "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), "session-new", "1234", "Control Mac", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, []sunshine.SubmitPinRequest{{PairingID: "fresh", PIN: "1234", Name: "Control Mac"}}, fake.getSubmitted())
@@ -643,7 +645,7 @@ func TestSubmitPairingPinTimesOutWhenOnlyBaselinePairingRemains(t *testing.T) {
 	submitter := newTestSubmitter(fake, 50*time.Millisecond)
 	recordBaseline(submitter, fake, testSessionID, "stale")
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	assert.Empty(t, fake.getSubmitted())
@@ -655,7 +657,7 @@ func TestSubmitPairingPinTimesOutWhenBaselineMissingAndNoNewPairing(t *testing.T
 	}}
 	submitter := newTestSubmitter(fake, 50*time.Millisecond)
 
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	assert.Empty(t, fake.getSubmitted())
@@ -665,12 +667,12 @@ func TestSubmitPairingPinClearsBaselineAfterSuccess(t *testing.T) {
 	fake := &fakeSunshine{listFunc: listStaleThenFresh(0)}
 	submitter := newTestSubmitter(fake, 50*time.Millisecond)
 	recordBaseline(submitter, fake, testSessionID, "stale")
-	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.NoError(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 
 	assert.Nil(t, submitter.getBaseline(testSessionID))
 
 	// 基线已清除，同一会话再次提交时以第一次查询为基线，没有新请求就超时。
-	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac")
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", "")
 
 	require.ErrorIs(t, err, ErrPairingTimeout)
 	assert.Len(t, fake.getSubmitted(), 1)
@@ -686,7 +688,7 @@ func TestSubmitPairingPinKeepsBaselineAfterSubmitFailure(t *testing.T) {
 	submitter := newTestSubmitter(fake, testWait)
 	recordBaseline(submitter, fake, testSessionID, "stale")
 
-	require.Error(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac"))
+	require.Error(t, submitter.SubmitPairingPin(context.Background(), testSessionID, "1234", "Control Mac", ""))
 
 	assert.Contains(t, submitter.getBaseline(testSessionID), "stale")
 }
@@ -757,4 +759,256 @@ func TestRecordSubmittedKeepsLatestEntries(t *testing.T) {
 	assert.NotContains(t, submitter.submittedSet, "pairing-4")
 	assert.Contains(t, submitter.submittedSet, "pairing-5")
 	assert.Contains(t, submitter.submittedSet, fmt.Sprintf("pairing-%d", maxSubmittedCount+extraCount-1))
+}
+
+// clientUniqueIDA 与 clientUniqueIDB 是两台控制端 Moonlight 的 uniqueid，两者的客户端名都是 roth。
+const (
+	clientUniqueIDA = "c10cd87664bb3d6c"
+	clientUniqueIDB = "7e3a90b1d24f5c08"
+)
+
+// uniquePIN 是绑定测试提交的 PIN，日志断言据此确认 PIN 没有被写出。
+const uniquePIN = "7395"
+
+// pendingFor 创建带客户端 uniqueid 的 Moonlight 待配对请求，名称固定为 Moonlight v6.2.0 发送的 roth。
+func pendingFor(pairingID string, uniqueID string) sunshine.PendingPairing {
+	return sunshine.PendingPairing{PairingID: pairingID, Name: "roth", Address: "100.64.0.9", UniqueID: uniqueID}
+}
+
+// pendingQueue 模拟 Sunshine 的待配对列表，PIN 提交后对应请求从列表中消失。
+type pendingQueue struct {
+	mu       sync.Mutex
+	pairings []sunshine.PendingPairing
+}
+
+func (queue *pendingQueue) set(pairings ...sunshine.PendingPairing) {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
+
+	queue.pairings = append([]sunshine.PendingPairing(nil), pairings...)
+}
+
+func (queue *pendingQueue) list(int) ([]sunshine.PendingPairing, error) {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
+
+	return append([]sunshine.PendingPairing(nil), queue.pairings...), nil
+}
+
+func (queue *pendingQueue) remove(_ context.Context, request sunshine.SubmitPinRequest) error {
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
+
+	var remaining []sunshine.PendingPairing
+	for _, pending := range queue.pairings {
+		if pending.PairingID == request.PairingID {
+			continue
+		}
+
+		remaining = append(remaining, pending)
+	}
+	queue.pairings = remaining
+
+	return nil
+}
+
+// captureLogs 把默认日志改写到缓冲区，测试结束时恢复。
+func captureLogs(t *testing.T) *lockedLogBuffer {
+	t.Helper()
+
+	buffer := &lockedLogBuffer{}
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(buffer, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() {
+		slog.SetDefault(previous)
+	})
+
+	return buffer
+}
+
+// lockedLogBuffer 是可并发写入的日志缓冲区。
+type lockedLogBuffer struct {
+	mu     sync.Mutex
+	buffer strings.Builder
+}
+
+func (locked *lockedLogBuffer) Write(content []byte) (int, error) {
+	locked.mu.Lock()
+	defer locked.mu.Unlock()
+
+	return locked.buffer.Write(content)
+}
+
+func (locked *lockedLogBuffer) String() string {
+	locked.mu.Lock()
+	defer locked.mu.Unlock()
+
+	return locked.buffer.String()
+}
+
+func TestSubmitPairingPinBindsConcurrentClientsByUniqueID(t *testing.T) {
+	queue := &pendingQueue{}
+	fake := &fakeSunshine{listFunc: queue.list, submitFunc: queue.remove}
+	submitter := newTestSubmitter(fake, testWait)
+	firstResultCh := make(chan error, 1)
+	secondResultCh := make(chan error, 1)
+
+	recordBaseline(submitter, fake, "session-a")
+	go func() {
+		firstResultCh <- submitter.SubmitPairingPin(context.Background(), "session-a", "1111", "Mac A", clientUniqueIDA)
+	}()
+	require.Eventually(t, func() bool {
+		return fake.getListCallCount() > 0
+	}, testWait, time.Millisecond)
+
+	recordBaseline(submitter, fake, "session-b")
+	go func() {
+		secondResultCh <- submitter.SubmitPairingPin(context.Background(), "session-b", "2222", "Mac B", clientUniqueIDB)
+	}()
+
+	// B 的请求排在最后，按旧规则 A 会错拿 B 的请求。
+	queue.set(pendingFor("pairing-a", clientUniqueIDA), pendingFor("pairing-b", clientUniqueIDB))
+
+	require.NoError(t, <-firstResultCh)
+	require.NoError(t, <-secondResultCh)
+	assert.ElementsMatch(t, []sunshine.SubmitPinRequest{
+		{PairingID: "pairing-a", PIN: "1111", Name: "Mac A"},
+		{PairingID: "pairing-b", PIN: "2222", Name: "Mac B"},
+	}, fake.getSubmitted())
+}
+
+func TestSubmitPairingPinSkipsBaselineRequestOfSameClient(t *testing.T) {
+	queue := &pendingQueue{}
+	queue.set(pendingFor("stale-a", clientUniqueIDA))
+	fake := &fakeSunshine{listFunc: queue.list, submitFunc: queue.remove}
+	submitter := newTestSubmitter(fake, testWait)
+	recordBaseline(submitter, fake, testSessionID, "stale-a")
+	resultCh := make(chan error, 1)
+
+	go func() {
+		resultCh <- submitter.SubmitPairingPin(context.Background(), testSessionID, uniquePIN, "Control Mac", clientUniqueIDA)
+	}()
+	require.Eventually(t, func() bool {
+		return fake.getListCallCount() > 2
+	}, testWait, time.Millisecond)
+	assert.Empty(t, fake.getSubmitted())
+
+	queue.set(pendingFor("fresh-a", clientUniqueIDA), pendingFor("stale-a", clientUniqueIDA))
+
+	require.NoError(t, <-resultCh)
+	assert.Equal(t, []sunshine.SubmitPinRequest{{PairingID: "fresh-a", PIN: uniquePIN, Name: "Control Mac"}}, fake.getSubmitted())
+}
+
+func TestSubmitPairingPinSelectsSameUniqueIDAmongSameNamedClients(t *testing.T) {
+	fake := &fakeSunshine{listFunc: func(int) ([]sunshine.PendingPairing, error) {
+		return []sunshine.PendingPairing{
+			pendingFor("pairing-b1", clientUniqueIDB),
+			pendingFor("pairing-a", clientUniqueIDA),
+			pendingFor("pairing-b2", clientUniqueIDB),
+		}, nil
+	}}
+	submitter := newTestSubmitter(fake, testWait)
+	recordBaseline(submitter, fake, testSessionID)
+
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, uniquePIN, "Control Mac", clientUniqueIDA)
+
+	require.NoError(t, err)
+	assert.Equal(t, []sunshine.SubmitPinRequest{{PairingID: "pairing-a", PIN: uniquePIN, Name: "Control Mac"}}, fake.getSubmitted())
+}
+
+func TestSubmitPairingPinNeverFallsBackToOtherClientRequest(t *testing.T) {
+	fake := &fakeSunshine{listFunc: func(int) ([]sunshine.PendingPairing, error) {
+		return []sunshine.PendingPairing{pendingFor("pairing-b", clientUniqueIDB)}, nil
+	}}
+	submitter := newTestSubmitter(fake, 50*time.Millisecond)
+	recordBaseline(submitter, fake, testSessionID)
+
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, uniquePIN, "Control Mac", clientUniqueIDA)
+
+	require.ErrorIs(t, err, ErrPairingTimeout)
+	assert.Empty(t, fake.getSubmitted())
+	assert.Greater(t, fake.getListCallCount(), 1)
+}
+
+func TestSubmitPairingPinRetriesAfterCancelWithoutTakingOtherClientRequest(t *testing.T) {
+	queue := &pendingQueue{}
+	queue.set(pendingFor("pairing-b", clientUniqueIDB))
+	fake := &fakeSunshine{listFunc: queue.list, submitFunc: queue.remove}
+	submitter := newTestSubmitter(fake, testWait)
+	recordBaseline(submitter, fake, "session-first")
+	ctx, cancel := context.WithCancel(context.Background())
+	resultCh := make(chan error, 1)
+
+	go func() {
+		resultCh <- submitter.SubmitPairingPin(ctx, "session-first", "1111", "Control Mac", clientUniqueIDA)
+	}()
+	require.Eventually(t, func() bool {
+		return fake.getListCallCount() > 2
+	}, testWait, time.Millisecond)
+	cancel()
+	require.ErrorIs(t, <-resultCh, context.Canceled)
+	assert.Empty(t, fake.getSubmitted())
+
+	// 重试申请新会话时 B 的请求已在基线里，A 的新请求随后出现。
+	recordBaseline(submitter, fake, "session-retry", "pairing-b")
+	queue.set(pendingFor("pairing-b", clientUniqueIDB), pendingFor("pairing-a", clientUniqueIDA))
+
+	err := submitter.SubmitPairingPin(context.Background(), "session-retry", "2222", "Control Mac", clientUniqueIDA)
+
+	require.NoError(t, err)
+	assert.Equal(t, []sunshine.SubmitPinRequest{{PairingID: "pairing-a", PIN: "2222", Name: "Control Mac"}}, fake.getSubmitted())
+}
+
+func TestSubmitPairingPinFallsBackWhenSunshineHasNoUniqueID(t *testing.T) {
+	logs := captureLogs(t)
+	fake := &fakeSunshine{listFunc: func(int) ([]sunshine.PendingPairing, error) {
+		return pendingOf("pairing-1", "pairing-2"), nil
+	}}
+	submitter := newTestSubmitter(fake, testWait)
+	recordBaseline(submitter, fake, testSessionID)
+
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, uniquePIN, "Control Mac", clientUniqueIDA)
+
+	require.NoError(t, err)
+	assert.Equal(t, "pairing-2", fake.getSubmitted()[0].PairingID)
+	assert.Contains(t, logs.String(), "level=WARN")
+	assert.Contains(t, logs.String(), "Sunshine 待配对请求没有 unique_id")
+	assert.NotContains(t, logs.String(), uniquePIN)
+}
+
+func TestSubmitPairingPinFallsBackWhenClientUniqueIDMissing(t *testing.T) {
+	logs := captureLogs(t)
+	fake := &fakeSunshine{listFunc: func(int) ([]sunshine.PendingPairing, error) {
+		return []sunshine.PendingPairing{pendingFor("pairing-a", clientUniqueIDA), pendingFor("pairing-b", clientUniqueIDB)}, nil
+	}}
+	submitter := newTestSubmitter(fake, testWait)
+	recordBaseline(submitter, fake, testSessionID)
+
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, uniquePIN, "Control Mac", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, "pairing-b", fake.getSubmitted()[0].PairingID)
+	assert.Contains(t, logs.String(), "level=WARN")
+	assert.Contains(t, logs.String(), "控制端没有提供 Moonlight uniqueid")
+	assert.NotContains(t, logs.String(), uniquePIN)
+}
+
+func TestSubmitPairingPinLogsCandidateSummaryWithoutPin(t *testing.T) {
+	logs := captureLogs(t)
+	fake := &fakeSunshine{listFunc: func(int) ([]sunshine.PendingPairing, error) {
+		return []sunshine.PendingPairing{pendingFor("pairing-b", clientUniqueIDB), pendingFor("pairing-a", clientUniqueIDA)}, nil
+	}}
+	submitter := newTestSubmitter(fake, testWait)
+	recordBaseline(submitter, fake, testSessionID)
+
+	err := submitter.SubmitPairingPin(context.Background(), testSessionID, uniquePIN, "Control Mac", clientUniqueIDA)
+
+	require.NoError(t, err)
+	output := logs.String()
+	assert.Contains(t, output, "pairing-b/"+clientUniqueIDB+"/100.64.0.9")
+	assert.Contains(t, output, "pairing-a/"+clientUniqueIDA+"/100.64.0.9")
+	assert.Contains(t, output, "selected_pairing_id=pairing-a")
+	assert.Contains(t, output, "rule=unique_id")
+	assert.Contains(t, output, "client_unique_id="+clientUniqueIDA)
+	assert.NotContains(t, output, uniquePIN)
 }
