@@ -1,6 +1,6 @@
 // 桌面界面与 DeskService 之间的返回结构、事件载荷与取值转换
 // 创建日期：2026-12-06
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 package deskservice
 
@@ -97,6 +97,7 @@ type LocalStatusResponse struct {
 	IsRemoteControlAllowed bool     `json:"isRemoteControlAllowed"`
 	HasActiveSession       bool     `json:"hasActiveSession"`
 	ActiveClientName       string   `json:"activeClientName"`
+	IsPrivacyModeEnabled   bool     `json:"isPrivacyModeEnabled"`
 }
 
 // PeerLinkResponse 是一台对端的链路类型与最近延迟。
@@ -351,6 +352,7 @@ func buildLocalStatusResponse(message *desklinkv1.GetLocalStatusResponse, goos s
 		IsRemoteControlAllowed: message.GetIsRemoteControlAllowed(),
 		HasActiveSession:       message.GetHasActiveSession(),
 		ActiveClientName:       message.GetActiveClientName(),
+		IsPrivacyModeEnabled:   message.GetIsPrivacyModeEnabled(),
 	}
 }
 

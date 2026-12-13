@@ -1,6 +1,6 @@
-// LocalService 的服务端实现，把本机节点与被控开关暴露给桌面界面
+// LocalService 的服务端实现，把本机节点、被控开关与防窥设置暴露给桌面界面
 // 创建日期：2026-12-04
-// 修改日期：2026-12-11
+// 修改日期：2026-12-12
 
 // Package localservice 实现桌面界面调用的本地接口，鉴权由 packages/core/localapi 的校验中间件完成。
 package localservice
@@ -32,6 +32,12 @@ type RemoteControlSwitch interface {
 	SetRemoteControlAllowed(isAllowed bool) error
 }
 
+// PrivacyModeSwitch 读写被控时本机屏幕是否显示遮罩，由 hostinfo.Provider 实现。
+type PrivacyModeSwitch interface {
+	IsPrivacyModeEnabled() bool
+	SetPrivacyModeEnabled(isEnabled bool) error
+}
+
 // ActiveSessionSource 返回、结束并订阅当前会话，由 session.Manager 实现。
 type ActiveSessionSource interface {
 	GetActive() (session.Session, bool)
@@ -53,6 +59,7 @@ type runningPeerLinkSource interface {
 type Service struct {
 	node                      NodeController
 	remote                    RemoteControlSwitch
+	privacy                   PrivacyModeSwitch
 	sessions                  ActiveSessionSource
 	links                     PeerLinkSource
 	codes                     ConnectCodeController
@@ -73,6 +80,13 @@ func New(node NodeController, remote RemoteControlSwitch, sessions ActiveSession
 	}
 }
 
+// WithPrivacyMode 接入防窥设置，未接入时状态里的防窥开关为 false，设置接口返回未实现。
+func (service *Service) WithPrivacyMode(privacy PrivacyModeSwitch) *Service {
+	service.privacy = privacy
+
+	return service
+}
+
 func (service *Service) GetLocalStatus(ctx context.Context, _ *connect.Request[desklinkv1.GetLocalStatusRequest]) (*connect.Response[desklinkv1.GetLocalStatusResponse], error) {
 	status, err := service.node.GetStatus(ctx)
 
@@ -83,6 +97,10 @@ func (service *Service) GetLocalStatus(ctx context.Context, _ *connect.Request[d
 	response := &desklinkv1.GetLocalStatusResponse{
 		Node:                   buildNodeStatus(status),
 		IsRemoteControlAllowed: service.remote.IsRemoteControlAllowed(),
+	}
+
+	if service.privacy != nil {
+		response.IsPrivacyModeEnabled = service.privacy.IsPrivacyModeEnabled()
 	}
 
 	active, hasActive := service.sessions.GetActive()
@@ -148,6 +166,18 @@ func (service *Service) SetRemoteControlAllowed(_ context.Context, request *conn
 	}
 
 	return connect.NewResponse(&desklinkv1.SetRemoteControlAllowedResponse{}), nil
+}
+
+func (service *Service) SetPrivacyModeEnabled(_ context.Context, request *connect.Request[desklinkv1.SetPrivacyModeEnabledRequest]) (*connect.Response[desklinkv1.SetPrivacyModeEnabledResponse], error) {
+	if service.privacy == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("本机服务未接入防窥模式"))
+	}
+
+	if err := service.privacy.SetPrivacyModeEnabled(request.Msg.GetIsEnabled()); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("保存防窥设置失败: %w", err))
+	}
+
+	return connect.NewResponse(&desklinkv1.SetPrivacyModeEnabledResponse{}), nil
 }
 
 func (service *Service) EndActiveSession(_ context.Context, _ *connect.Request[desklinkv1.EndActiveSessionRequest]) (*connect.Response[desklinkv1.EndActiveSessionResponse], error) {

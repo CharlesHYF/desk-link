@@ -1,7 +1,7 @@
 /**
  * 桌面数据源的单元测试：Wails 调用与事件订阅、环境选择、快照合并、浏览器模拟登录、连接、剪贴板与文件传输
  * 创建日期：2026-12-06
- * 修改日期：2026-12-11
+ * 修改日期：2026-12-12
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -123,6 +123,13 @@ describe("Wails 数据源方法调用", () => {
 			call: (source) => source.setRemoteControlAllowed({
 				isAllowed: false,
 			}),
+		},
+
+		{
+			method: "setPrivacyModeEnabled",
+			serviceMethod: "SetPrivacyModeEnabled",
+			args: [true],
+			call: (source) => source.setPrivacyModeEnabled(true),
 		},
 
 		{

@@ -1,5 +1,16 @@
 # 接口压测报告
 
+## 防窥模式开关（2026-12-12）
+
+在 Apple M5、macOS 26.5.1（Go 1.27.2、k6 v2.3.0）执行 `bash test_cases/stress/run.sh remote_api`，退出码 0。新增 `privacy_mode_toggle` 场景：本地接口 SetPrivacyModeEnabled 每轮先开启再关闭（写操作），恒定 10 轮每秒，持续 20 秒；其余十三个场景与阈值没有改动，同一次运行全部通过。压测服务未配置 `RemoteSettingsPath`，设置只写内存，不含写文件耗时。
+
+| 指标 | 实测 | 阈值 |
+| --- | --- | --- |
+| HTTP 请求数 | 402 | 10 轮每秒，每轮 2 次 |
+| p95 | 10.2 ms | < 100 ms |
+| HTTP 失败率 | 0.00%（0/402） | < 1% |
+| 全部检查项 | 100.00%（28507/28507） | > 99% |
+
 ## 本机确认请求核验（2026-12-09）
 
 在 macOS 26.5.1 arm64（Go 1.27.2、k6 2.3.0）执行 `env GOMAXPROCS=4 GOFLAGS=-p=4 bash test_cases/stress/verify_connect_request.sh`，退出码 0。测试进程在随机回环端口运行令牌保护的真实 LocalService 和连接码管理器。每轮核验一个有效待确认 ID 和一个未知 ID，持续 15 秒。

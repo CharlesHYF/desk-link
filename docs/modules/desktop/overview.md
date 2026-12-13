@@ -112,6 +112,7 @@ Wails 窗口内 `loadDeskSnapshot` 先构造空快照再合并真实字段，不
 | localMachine.name、os、tailnetIp | 真实：`hostname`、`os`、`tailscaleIps[0]` |
 | localMachine.lanIp、connectCode、hasFixedPassword、certificateFingerprint | 空值，由 `loadConnectCodeInfo` 经连接码数据源写入 |
 | 局域网连接码连接开关 `deskStatus.isLanConnectAllowed` | 真实：`GetConnectCodeInfo.isLanConnectAllowed`，修改经 `SetLANConnectAllowed` |
+| 防窥模式开关 `deskStatus.isPrivacyModeEnabled` | 真实：`GetLocalStatus.isPrivacyModeEnabled`（缺省按关闭），修改经 `DeskService.SetPrivacyModeEnabled` |
 | devices | 真实：`listPeerLinks` 经 `buildDeskDevice` 转换，节点未运行时为空 |
 | 连接记录 `recordsState` | 真实：`LocalService.ListConnectionRecords`、`ClearConnectionRecords`，不属于 `DeskSnapshot` |
 | releaseNotes | 空数组，暂无真实来源 |
@@ -432,7 +433,7 @@ macOS 需要先部署两个后台服务（DeskLink 服务、DeskLink Sunshine）
 | 分区 | 内容 |
 | --- | --- |
 | 通用 | 开机时打开 DeskLink 窗口（默认关）；关闭窗口时（最小化到菜单栏或托盘 / 退出，标签随系统）；本机设备名（只读，来自本机状态 `hostname`）；外观（沿用主题逻辑）；语言（只有简体中文）。"启动时最小化到菜单栏"与 English 选项已作废并删除 |
-| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
+| 被控 | 允许被远程控制（走权限引导）；固定密码设置与清除；临时码连接需本机确认；文件接收目录（显示路径与"更改"）；允许局域网连接码连接（`SetLANConnectAllowed`，失败回滚）；防窥模式（`SetPrivacyModeEnabled`，默认关闭，失败回滚，见 docs/modules/host-service/privacy-mode.md）。原有"同账号设备连接时"单选（无后台实现）与连接记录卡片已移出，连接记录见 `/records` |
 | 诊断 | 内容固定，没有勾选项；说明"导出的压缩包只保存在本机，不会自动上传"；导出中显示不确定进度，成功显示返回的 `filePath` 并 `toast.success`，用户取消不提示，失败 `toast.error(错误原文)` |
 
 ## 临时码连接确认
