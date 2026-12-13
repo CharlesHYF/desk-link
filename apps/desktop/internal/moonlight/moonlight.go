@@ -297,9 +297,10 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 	var output lockedBuffer
 	var writer io.Writer = &output
 	outputLogPath := ""
+	var maskedLog *pinMaskingWriter
 
 	if logFile := launcher.openOutputLog(); logFile != nil {
-		maskedLog := newPinMaskingWriter(logFile, pin)
+		maskedLog = newPinMaskingWriter(logFile, pin)
 
 		defer func() {
 			maskedLog.Flush()
@@ -336,6 +337,11 @@ func (launcher *Launcher) Pair(ctx context.Context, address string, pin string) 
 
 			return fmt.Errorf("配对被取消: %w", ctx.Err())
 		case <-process.done:
+			// 进程已退出，先写出暂存字节，日志监视才能读到完整的最后一行。
+			if maskedLog != nil {
+				maskedLog.Flush()
+			}
+
 			if detail, isFailed := tail.queryPairFailure(); isFailed {
 				return fmt.Errorf("%w: %s", ErrPairFailed, detail)
 			}
@@ -436,7 +442,7 @@ func newPinMaskingWriter(target io.Writer, pin string) *pinMaskingWriter {
 	}
 }
 
-// Write 替换已完整出现的 PIN 后写出，末尾可能是 PIN 前半段的字节暂存到下一次写入。
+// Write 替换已完整出现的 PIN 后写出，只有末尾恰好是 PIN 开头几位时才暂存到下一次写入。
 func (writer *pinMaskingWriter) Write(content []byte) (int, error) {
 	writer.mutex.Lock()
 	defer writer.mutex.Unlock()
@@ -447,7 +453,7 @@ func (writer *pinMaskingWriter) Write(content []byte) (int, error) {
 
 	combined := append(writer.pending, content...)
 	combined = bytes.ReplaceAll(combined, writer.pin, writer.mask)
-	keep := min(len(writer.pin)-1, len(combined))
+	keep := getPinPrefixSuffixLength(combined, writer.pin)
 	writer.pending = append([]byte(nil), combined[len(combined)-keep:]...)
 
 	if _, err := writer.target.Write(combined[:len(combined)-keep]); err != nil {
@@ -455,6 +461,17 @@ func (writer *pinMaskingWriter) Write(content []byte) (int, error) {
 	}
 
 	return len(content), nil
+}
+
+// getPinPrefixSuffixLength 计算 content 末尾与 PIN 开头相同的最长字节数，不含完整 PIN。
+func getPinPrefixSuffixLength(content []byte, pin []byte) int {
+	for length := min(len(pin)-1, len(content)); length > 0; length-- {
+		if bytes.HasSuffix(content, pin[:length]) {
+			return length
+		}
+	}
+
+	return 0
 }
 
 // Flush 写出暂存的末尾字节，进程结束后调用。
