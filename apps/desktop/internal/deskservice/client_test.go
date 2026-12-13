@@ -1,6 +1,6 @@
 // 发现文件读取、令牌失效重试与返回结构转换的单元测试
 // 创建日期：2026-12-06
-// 修改日期：2026-12-12
+// 修改日期：2026-12-13
 
 package deskservice
 
@@ -456,6 +456,7 @@ func TestConvertReason(t *testing.T) {
 		{connector.ReasonPairingTimeout, "pairing-timeout"},
 		{connector.ReasonPairingFailed, "pairing-failed"},
 		{connector.ReasonMoonlightLaunchFailed, "moonlight-launch-failed"},
+		{connector.ReasonStreamFailed, "stream-failed"},
 		{connector.ReasonUnknown, "unknown"},
 		{connector.Reason(99), "unknown"},
 	}
