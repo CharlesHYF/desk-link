@@ -487,8 +487,8 @@ fn close_reason_text_for(err: &ConnectionError, en: bool) -> String {
         CLOSE_STOPPED => tr_for(en, "对方电脑的远控程序已关闭", "DeskLink is closed on the computer."),
         CLOSE_TAKEN_OVER => tr_for(en, "已被另一台设备接管", "Taken over by another device."),
         rc_proto::proto::CLOSE_CONTROL_OFF => tr_for(
-            en, "对方关闭了「允许本设备被控」，请在对方电脑的设置里打开",
-            "The computer has \"Allow control of this device\" turned off in its settings.",
+            en, "对方关闭了「允许被控」，请在对方电脑的设置里打开",
+            "The computer has \"Allow Being Controlled\" turned off in its settings.",
         ),
         rc_proto::proto::CLOSE_NEED_SECRET => tr_for(
             en, "需要输入对方电脑的验证码或固定密码",
