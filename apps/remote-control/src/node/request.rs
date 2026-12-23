@@ -492,7 +492,9 @@ impl Node {
             out += &format!("relay\t{}\t{state}\t{}\t{ms}\n", url_list(g), via.unwrap_or_default());
         }
         if let Some(h) = &st.hosting {
-            out += &format!("hosting\t{}\t{}\n", h.id, h.name);
+            // `lost`: its connection broke, and its place is kept for a while.
+            let state = if h.uses == 0 { "lost" } else { "" };
+            out += &format!("hosting\t{}\t{}\t{state}\n", h.id, h.name);
         }
         if let Some(a) = &st.asking {
             out += &format!("asking\t{a}\n");

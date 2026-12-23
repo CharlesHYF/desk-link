@@ -583,10 +583,11 @@ impl App {
         dev_reveal(ui, Id::new("card-busy"), busy.is_some(), GAP, |ui| banner(ui, Tint::Blue, Lead::Spin, &text, |_| {}));
 
         if let Some(n) = &snap.hosting {
-            self.cards.hosting = if is_en() {
-                format!("\"{n}\" is controlling this PC")
-            } else {
-                format!("「{n}」正在控制本机")
+            self.cards.hosting = match (is_en(), snap.is_hosting_lost) {
+                (true, false) => format!("\"{n}\" is controlling this PC"),
+                (true, true) => format!("\"{n}\" lost its connection and can come back within a minute"),
+                (false, false) => format!("「{n}」正在控制本机"),
+                (false, true) => format!("「{n}」的连接断了，一分钟内可以重新连上"),
             };
         }
         let text = self.cards.hosting.clone();

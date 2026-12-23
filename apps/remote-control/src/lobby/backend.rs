@@ -67,6 +67,8 @@ pub struct Snap {
     /// The update of this app under way, or how the last one went.
     pub update: crate::update::Progress,
     pub hosting: Option<String>,
+    /// The connection of `hosting` broke; its place is kept until it is back.
+    pub is_hosting_lost: bool,
     pub asking: Option<String>,
     pub notice: Option<(String, String)>,
     pub suggest: Option<String>,
@@ -370,7 +372,10 @@ fn parse_snap(text: &str) -> (Snap, bool, bool) {
             "files-active" => s.files_active = true,
             "files-supported" => s.files_supported = true,
             "update" => s.update = crate::update::Progress::parse(&f[1..]),
-            "hosting" => s.hosting = Some(g(2)),
+            "hosting" => {
+                s.hosting = Some(g(2));
+                s.is_hosting_lost = g(3) == "lost";
+            }
             "asking" => s.asking = Some(g(1)),
             "notice" => s.notice = Some((g(1), g(2))),
             "suggest" => s.suggest = Some(g(1)),
