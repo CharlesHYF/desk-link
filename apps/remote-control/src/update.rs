@@ -589,6 +589,10 @@ fn canonical_state_dir(explicit: Option<&Path>, target: &Path, service: bool) ->
     if let Some(dir) = explicit {
         return dir.to_path_buf();
     }
+    // Writing anything into an app bundle breaks its signature.
+    if cfg!(target_os = "macos") {
+        return crate::service::data_dir();
+    }
     target.parent().map(Path::to_path_buf).unwrap_or_else(crate::service::data_dir)
 }
 
@@ -1485,6 +1489,14 @@ mod tests {
         drop(lock1);
         let _lock2 = acquire_update_lock(&dir).expect("lock after release");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn update_state_stays_out_of_the_signed_app_bundle() {
+        let target = Path::new("/Applications/DeskLink.app/Contents/MacOS/desklink");
+        assert!(!canonical_state_dir(None, target, false).starts_with("/Applications/DeskLink.app"));
+        assert_eq!(canonical_state_dir(Some(Path::new("/tmp/state")), target, false), Path::new("/tmp/state"));
     }
 
     #[test]
