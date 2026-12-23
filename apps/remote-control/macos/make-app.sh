@@ -80,15 +80,7 @@ fi
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# The icon: the Windows .ico's largest picture, at every size an .icns has.
-sips -s format png "$root/apps/remote-control/assets/icon.ico" --out "$tmp/icon.png" >/dev/null
-mkdir "$tmp/AppIcon.iconset"
-for s in 16 32 128 256 512; do
-    sips -z $s $s "$tmp/icon.png" --out "$tmp/AppIcon.iconset/icon_${s}x${s}.png" >/dev/null
-    d=$((s * 2))
-    sips -z $d $d "$tmp/icon.png" --out "$tmp/AppIcon.iconset/icon_${s}x${s}@2x.png" >/dev/null
-done
-iconutil -c icns "$tmp/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+cp "$root/apps/remote-control/assets/icon.icns" "$app/Contents/Resources/AppIcon.icns"
 
 # codesign only finds an identity in the keychain search list. That list is
 # per home directory, so a throwaway home leaves the user's own list alone.

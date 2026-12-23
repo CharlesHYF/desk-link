@@ -1,24 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-<!-- The design as drawn spans x 18-238, y 30-224; scaled by 12/11 about its centre it spans x 8-248, near the edges like Windows' own app icons, so it looks as big as they do. Rendered at 32, 40, 48, 64 and 256 px into icon.ico. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="DeskLink">
+<title>DeskLink</title>
 <defs>
-  <linearGradient id="bg-back" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B5D2F2"/><stop offset="1" stop-color="#7DA6D8"/></linearGradient>
-  <linearGradient id="bg-front" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4C76AD"/><stop offset="1" stop-color="#2E5180"/></linearGradient>
-  <linearGradient id="bg-inner" x1="0" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#223B61" stop-opacity="0.84"/><stop offset="1" stop-color="#1A2F4F" stop-opacity="0.84"/></linearGradient>
-  <linearGradient id="rim-hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/></linearGradient>
-  <clipPath id="cp-front"><rect x="18" y="92" width="166" height="132" rx="24"/></clipPath>
+<linearGradient id="icon-bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#10264A"/>
+<stop offset="1" stop-color="#060D1C"/>
+</linearGradient>
+<radialGradient id="icon-glow-blue" cx="0.38" cy="0.44" r="0.42">
+<stop offset="0" stop-color="#0168EF" stop-opacity="0.42"/>
+<stop offset="1" stop-color="#0168EF" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="icon-glow-teal" cx="0.62" cy="0.58" r="0.40">
+<stop offset="0" stop-color="#00BFB6" stop-opacity="0.34"/>
+<stop offset="1" stop-color="#00BFB6" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="icon-rim" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.04"/>
+<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+</linearGradient>
+<clipPath id="icon-clip">
+<path d="M381.3 100H642.7C723.7 100 764.2 104.1 807.8 113.8C855.4 131.1 892.9 168.6 910.2 216.2C919.9 259.8 924 300.3 924 381.3V642.7C924 723.7 919.9 764.2 910.2 807.8C892.9 855.4 855.4 892.9 807.8 910.2C764.2 919.9 723.7 924 642.7 924H381.3C300.3 924 259.8 919.9 216.2 910.2C168.6 892.9 131.1 855.4 113.8 807.8C104.1 764.2 100 723.7 100 642.7V381.3C100 300.3 104.1 259.8 113.8 216.2C131.1 168.6 168.6 131.1 216.2 113.8C259.8 104.1 300.3 100 381.3 100Z"/>
+</clipPath>
 </defs>
-<g transform="translate(-11.636 -10.545) scale(1.0909)">
-  <rect x="86" y="30" width="152" height="116" rx="22" fill="url(#bg-back)"/>
-  <rect x="98" y="60" width="128" height="74" rx="10" fill="#FFFFFF" fill-opacity="0.38"/>
-  <rect x="18" y="92" width="166" height="132" rx="24" fill="url(#bg-front)"/>
-  <rect x="86" y="30" width="152" height="116" rx="22" fill="#FFFFFF" fill-opacity="0.10" clip-path="url(#cp-front)"/>
-  <rect x="33" y="104" width="20" height="11" rx="4" fill="#9EC8F7"/>
-  <rect x="30" y="124" width="142" height="88" rx="11" fill="url(#bg-inner)"/>
-  <rect x="20" y="94" width="162" height="128" rx="22" fill="none" stroke="url(#rim-hi)" stroke-width="3.5"/>
-  <g shape-rendering="crispEdges">
-    <path fill="#1A2F4E" d="M155,121h6.4v6.4h-6.4zM155,127.4h12.8v6.4h-12.8zM155,133.8h6.4v6.4h-6.4zM167.8,133.8h6.4v6.4h-6.4zM155,140.2h6.4v6.4h-6.4zM174.2,140.2h6.4v6.4h-6.4zM155,146.6h6.4v6.4h-6.4zM180.6,146.6h6.4v6.4h-6.4zM155,153h6.4v6.4h-6.4zM187,153h6.4v6.4h-6.4zM155,159.4h6.4v6.4h-6.4zM193.4,159.4h6.4v6.4h-6.4zM155,165.8h6.4v6.4h-6.4zM199.8,165.8h6.4v6.4h-6.4zM155,172.2h6.4v6.4h-6.4zM187,172.2h19.2v6.4h-19.2zM155,178.6h6.4v6.4h-6.4zM167.8,178.6h6.4v6.4h-6.4zM187,178.6h6.4v6.4h-6.4zM155,185h12.8v6.4h-12.8zM174.2,185h6.4v6.4h-6.4zM193.4,185h6.4v6.4h-6.4zM174.2,191.4h6.4v6.4h-6.4zM193.4,191.4h6.4v6.4h-6.4zM180.6,197.8h12.8v6.4h-12.8z"/>
-    <path fill="#FFFFFF" d="M161.4,133.8h6.4v6.4h-6.4zM161.4,140.2h12.8v6.4h-12.8zM161.4,146.6h19.2v6.4h-19.2zM161.4,153h25.6v6.4h-25.6zM161.4,159.4h32v6.4h-32zM161.4,165.8h19.2v6.4h-19.2zM161.4,172.2h19.2v6.4h-19.2zM161.4,178.6h6.4v6.4h-6.4zM174.2,178.6h6.4v6.4h-6.4zM180.6,185h6.4v6.4h-6.4zM180.6,191.4h6.4v6.4h-6.4z"/>
-    <path fill="#C6DEF8" d="M180.6,165.8h19.2v6.4h-19.2zM180.6,172.2h6.4v6.4h-6.4zM180.6,178.6h6.4v6.4h-6.4zM187,185h6.4v6.4h-6.4zM187,191.4h6.4v6.4h-6.4z"/>
-  </g>
+<path d="M381.3 100H642.7C723.7 100 764.2 104.1 807.8 113.8C855.4 131.1 892.9 168.6 910.2 216.2C919.9 259.8 924 300.3 924 381.3V642.7C924 723.7 919.9 764.2 910.2 807.8C892.9 855.4 855.4 892.9 807.8 910.2C764.2 919.9 723.7 924 642.7 924H381.3C300.3 924 259.8 919.9 216.2 910.2C168.6 892.9 131.1 855.4 113.8 807.8C104.1 764.2 100 723.7 100 642.7V381.3C100 300.3 104.1 259.8 113.8 216.2C131.1 168.6 168.6 131.1 216.2 113.8C259.8 104.1 300.3 100 381.3 100Z" fill="url(#icon-bg)"/>
+<g clip-path="url(#icon-clip)">
+<rect x="100" y="100" width="824" height="824" fill="url(#icon-glow-blue)"/>
+<rect x="100" y="100" width="824" height="824" fill="url(#icon-glow-teal)"/>
+</g>
+<path d="M381.3 100H642.7C723.7 100 764.2 104.1 807.8 113.8C855.4 131.1 892.9 168.6 910.2 216.2C919.9 259.8 924 300.3 924 381.3V642.7C924 723.7 919.9 764.2 910.2 807.8C892.9 855.4 855.4 892.9 807.8 910.2C764.2 919.9 723.7 924 642.7 924H381.3C300.3 924 259.8 919.9 216.2 910.2C168.6 892.9 131.1 855.4 113.8 807.8C104.1 764.2 100 723.7 100 642.7V381.3C100 300.3 104.1 259.8 113.8 216.2C131.1 168.6 168.6 131.1 216.2 113.8C259.8 104.1 300.3 100 381.3 100Z" fill="none" stroke="url(#icon-rim)" stroke-width="4"/>
+<g transform="translate(512 512) scale(0.7000) translate(-476 -484)">
+<defs>
+<mask id="icon-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+<rect width="1024" height="1024" fill="#FFFFFF"/>
+<path d="M260 548H300A72 72 0 0 0 372 476A72 72 0 0 1 444 404H604" fill="none" stroke="#000000" stroke-width="120" stroke-linecap="round"/>
+</mask>
+</defs>
+<g mask="url(#icon-gap)">
+<rect x="384" y="368" width="528" height="336" rx="72" fill="#00BFB6"/>
+</g>
+<rect x="624" y="700" width="48" height="44" fill="#00BFB6"/>
+<rect x="536" y="740" width="224" height="44" rx="22" fill="#00BFB6"/>
+<path d="M604 344V292A72 72 0 0 0 532 220H148A72 72 0 0 0 76 292V476A72 72 0 0 0 148 548H300A72 72 0 0 0 372 476A72 72 0 0 1 444 404H604" fill="none" stroke="#0168EF" stroke-width="72" stroke-linejoin="round"/>
+<circle cx="604" cy="404" r="36" fill="#0168EF"/>
+<rect x="236" y="580" width="40" height="44" fill="#0168EF"/>
+<rect x="168" y="620" width="176" height="40" rx="20" fill="#0168EF"/>
+<path d="M720 480Q734 542 796 556Q734 570 720 632Q706 570 644 556Q706 542 720 480Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+<path d="M764 460V428M801 475L823 453M816 512H848" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
 </g>
 </svg>
