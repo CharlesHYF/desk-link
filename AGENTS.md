@@ -23,7 +23,9 @@ DeskLink 重做版，在 [remote-control](https://github.com/Peteroooooooo/remot
 
 ## 交付前
 - 跑受影响模块的 `cargo test --locked`，全部通过才算完成。
-- 两个系统都要编译通过。Windows 版在虚拟机里和上一版对比，帧率下降超过 5% 不合入。
+- 两个系统都要编译通过。在 Mac 上编 Windows 版用 `x86_64-pc-windows-gnu` 目标，需要 Homebrew 的 `mingw-w64`。
+- Windows 版在虚拟机里和上一版对比，帧率下降超过 5% 不合入。用 `tools/vm_compare.py run` 各跑几次，再用 `diff` 比较；跑的时候本机不要同时编译。
+- `apps/rc-relay/tests/relay.rs` 里有一个测试要用 `127.0.0.2`，macOS 默认没有这个地址，要编成 Windows 程序在虚拟机里跑。
 - 没有实跑的检查写成未验证，不写成通过。
 - 旧的 `make verify` 和推送前钩子已随旧代码移走，新的 CI 在方案第 3 步补上。在那之前不合入 `main`。
 
