@@ -129,3 +129,6 @@ mod macviewer;
 #[cfg(target_os = "macos")]
 #[path = "mac/cleaner.rs"]
 mod cleaner;
+#[cfg(target_os = "macos")]
+#[path = "mac/virtual_screen.rs"]
+mod virtual_screen;

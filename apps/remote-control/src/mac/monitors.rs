@@ -215,7 +215,7 @@ pub(crate) fn normalize_refresh_hz(raw: u32) -> u16 {
     }
 }
 
-fn stable_id(d: CGDirectDisplayID) -> String {
+pub(crate) fn stable_id(d: CGDirectDisplayID) -> String {
     unsafe {
         let (v, m, s) = (macsys::CGDisplayVendorNumber(d), macsys::CGDisplayModelNumber(d), macsys::CGDisplaySerialNumber(d));
         if macsys::CGDisplayIsBuiltin(d) != 0 {
@@ -328,7 +328,26 @@ fn online_displays() -> Result<Vec<CGDirectDisplayID>> {
 }
 
 fn enumerate() -> Result<Vec<MonitorDesc>> {
-    enumerate_snapshot(macsys::try_active_displays(), || online_displays().map(|ids| !ids.is_empty()), asleep, describe)
+    let active = macsys::try_active_displays().map(|ids| hide_placeholders(ids, crate::virtual_screen::is_placeholder));
+    enumerate_snapshot(active, || online_displays().map(|ids| !ids.is_empty()), asleep, describe)
+}
+
+/// Without a display macOS makes up a 1080p one. It stays in the list beside
+/// the virtual screen, but nothing is ever shown on it then.
+fn hide_placeholders(ids: Vec<CGDirectDisplayID>, placeholder: impl Fn(CGDirectDisplayID) -> bool) -> Vec<CGDirectDisplayID> {
+    if ids.iter().all(|&d| placeholder(d)) {
+        return ids;
+    }
+    ids.into_iter().filter(|&d| !placeholder(d)).collect()
+}
+
+#[test]
+fn a_placeholder_is_offered_only_when_it_is_the_only_display() {
+    let placeholder = |d| d == 1;
+    assert_eq!(hide_placeholders(vec![1], placeholder), [1]);
+    assert_eq!(hide_placeholders(vec![1, 7], placeholder), [7]);
+    assert_eq!(hide_placeholders(vec![7, 8], placeholder), [7, 8]);
+    assert!(hide_placeholders(Vec::new(), placeholder).is_empty());
 }
 
 fn enumerate_snapshot(ids: Result<Vec<CGDirectDisplayID>>, online: impl FnOnce() -> Result<bool>,

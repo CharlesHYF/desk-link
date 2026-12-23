@@ -925,6 +925,7 @@ pub fn run(cfg: PipeConfig, tx: Arc<VideoTx>, sh: Arc<PipeShared>, info: Notific
     let mut awake = None;
     let mut quirks = Quirks::default();
     let mut auto = AutoSize::default();
+    let mut own_screen = crate::virtual_screen::SessionScreen::default();
     while !sh.stop.load(Ordering::Relaxed) {
         let generation = sh.output.generation();
         if !sh.output.permits(generation) {
@@ -937,8 +938,12 @@ pub fn run(cfg: PipeConfig, tx: Arc<VideoTx>, sh: Arc<PipeShared>, info: Notific
             continue;
         }
         if sh.wait_paused(&tx, generation, None, &mut awake).map_err(|e| sh.recovery().failure(e))? { continue; }
+        if crate::macsck::ensure_permission().is_ok() {
+            let q = *sh.quality.lock().unwrap();
+            own_screen.follow(&sh.monitors, (q.fit_w as u32, q.fit_h as u32), q.fps as u32, &sh.stop);
+        }
         sh.recovery().begin(generation, Instant::now());
-        let result = run_once(cfg, &tx, &sh, &info, &mut quirks, &mut auto, generation, &mut awake);
+        let result = run_once(cfg, &tx, &sh, &info, &mut quirks, &mut auto, generation, &mut awake, &own_screen);
         crate::monitors::invalidate(&sh.monitors);
         if sh.stop.load(Ordering::Relaxed) { break; }
         let Err(e) = result else { continue };
@@ -1017,6 +1022,7 @@ fn run_once(
     auto: &mut AutoSize,
     generation: u64,
     awake: &mut Option<crate::power::DisplayAwakeGuard>,
+    own_screen: &crate::virtual_screen::SessionScreen,
 ) -> Result<()> {
     crate::macsck::ensure_permission()?;
     sh.recovery().check(Instant::now())?;
@@ -1051,7 +1057,7 @@ fn run_once(
         if sh.wait_paused(tx, generation, cap.as_ref(), awake)? { continue; }
         sh.recovery().check(Instant::now())?;
         if let Next::Capture = stream(cfg, tx, sh, info, quirks, auto, &mut cap, &target,
-            (cw, ch), generation, &mut source, &mut rect, awake)? {
+            (cw, ch), generation, &mut source, &mut rect, awake, own_screen)? {
             break;
         }
     }
@@ -1096,6 +1102,7 @@ fn stream(
     source: &mut crate::monitors::Source,
     rect: &mut Rect,
     awake: &mut Option<crate::power::DisplayAwakeGuard>,
+    own_screen: &crate::virtual_screen::SessionScreen,
 ) -> Result<Next> {
     let mut quality = {
         let g = sh.quality.lock().unwrap();
@@ -1221,6 +1228,10 @@ fn stream(
             checked = Instant::now();
             crate::macsck::ensure_permission()?;
             if source.should_reopen(false)? {
+                return Ok(Next::Capture);
+            }
+            if own_screen.should_switch() {
+                log!("a display was plugged in or unplugged: choosing the source again");
                 return Ok(Next::Capture);
             }
             if crate::desktop::screen_locked() != locked {
