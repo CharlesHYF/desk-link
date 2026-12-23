@@ -21,6 +21,7 @@ preview = ["desktop"]
 default = ["desktop", "wayland-host"]
 wayland-host = ["desktop", "dep:pipewire", "dep:ashpd"]
 desktop = [
+    "dep:aes-gcm",
     "dep:egui",
     "dep:egui-winit",
     "dep:winit",
@@ -45,6 +46,8 @@ desktop = [
 ]
 
 [dependencies]
+# Encrypts the passwords the user chose to remember (`assist::vault`); Windows uses its own data protection.
+aes-gcm = { version = "0.10.3", optional = true }
 anyhow = "1.0.104"
 # Checking codes and passwords without sending them (`access`): Argon2id, SPAKE2 and the confirmation.
 argon2 = { version = "0.6", default-features = false, features = ["alloc"] }

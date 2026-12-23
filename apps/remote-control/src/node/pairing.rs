@@ -176,14 +176,14 @@ impl Shared {
                 self.befriend(st, from, event == meet::EVENT_ASK);
                 let text = if crate::i18n::is_en() {
                     if event == meet::EVENT_ASK {
-                        format!("You and \"{name}\" remembered each other")
+                        format!("\"{name}\" is now one of your devices")
                     } else {
-                        format!("\"{name}\" agreed; you remembered each other")
+                        format!("\"{name}\" agreed and is now one of your devices")
                     }
                 } else if event == meet::EVENT_ASK {
-                    format!("已和「{name}」互相记住")
+                    format!("已添加「{name}」为我的设备")
                 } else {
-                    format!("「{name}」同意了，已互相记住")
+                    format!("「{name}」同意了，已添加为我的设备")
                 };
                 self.notice(st, text);
             }

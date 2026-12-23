@@ -40,14 +40,7 @@ pub fn load(path: &Path) -> Result<Option<Verifier>> {
 /// 保存核对依据，只有当前账号能读。
 pub fn save(path: &Path, verifier: &Verifier) -> Result<()> {
     let saved = Saved { version: FORMAT_VERSION, salt: verifier.salt, key: verifier.key };
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    crate::store::write_atomic_with(path, &serde_json::to_vec(&saved)?, &options)
+    crate::store::write_atomic_with(path, &serde_json::to_vec(&saved)?, &super::private_file())
 }
 
 #[cfg(test)]

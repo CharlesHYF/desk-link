@@ -20,7 +20,7 @@ use crate::assist::{
     find_id::FindId,
     limiter::Limiter,
     password_file,
-    secret::{self, PasswordProblem, SecretKind, Verifier},
+    secret::{self, SecretKind, Verifier},
     share::{self, Target},
 };
 use crate::i18n::tr;
@@ -317,11 +317,21 @@ impl Shared {
         };
         let (info, kind) = match target {
             VisitTarget::Id(id) => self.visit_by_id(id, typed).await?,
-            VisitTarget::Device(device) => self.visit_by_address(device, None, typed).await?,
+            VisitTarget::Device(device) if self.is_known(&device) => self.visit_by_address(device, None, typed).await?,
+            VisitTarget::Device(device) => {
+                let (info, kind) = self.visit_by_id(FindId::of_device(&device), typed).await?;
+                anyhow::ensure!(info.device == device, "the host named another device");
+                (info, kind)
+            }
             VisitTarget::Address(address) => self.visit_by_address(address.device, Some(address), typed).await?,
         };
         self.remember_host(&info);
         Ok((info, kind))
+    }
+
+    /// 判断本次运行中是否有这台电脑的地址，重启后的最近连接没有。
+    fn is_known(&self, device: &EndpointId) -> bool {
+        self.st.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).peers.contains_key(device)
     }
 
     async fn visit_by_id(self: &Arc<Self>, id: FindId, typed: &str) -> Result<(HostInfo, SecretKind)> {
@@ -432,7 +442,7 @@ impl Shared {
                 if verdict.wait_secs > 0 {
                     bail!("{}", pause_text(verdict.wait_secs));
                 }
-                bail!("{}", wrong_text(verdict.tries_left));
+                bail!("{}{}", crate::assist::WRONG_SECRET, wrong_text(verdict.tries_left));
             };
             if !exchange.is_genuine(&accepted) {
                 bail!(
@@ -507,7 +517,7 @@ impl Node {
     /// 保存固定密码并打开开关，用旧密码进来的控制立即断开。
     pub(super) fn save_password(&self, typed: &str) -> Result<String> {
         let password =
-            secret::check_password(typed).map_err(|problem| anyhow!("{}", password_problem_text(problem)))?;
+            secret::check_password(typed).map_err(|problem| anyhow!("{}", problem.text()))?;
         let verifier = Verifier::create(SecretKind::Password, password)?;
         password_file::save(&password_file::password_path(&self.sh.opts.key), &verifier)?;
         self.sh.st.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).assist.password = Some(verifier);
@@ -666,16 +676,5 @@ fn wrong_text(tries_left: u32) -> String {
         format!("Wrong code or password, {tries_left} tries left")
     } else {
         format!("验证码或密码不对，还可以试 {tries_left} 次")
-    }
-}
-
-fn password_problem_text(problem: PasswordProblem) -> &'static str {
-    match problem {
-        PasswordProblem::TooShort => tr("固定密码至少 8 位", "Use at least 8 characters"),
-        PasswordProblem::TooLong => tr("固定密码最多 64 位", "Use at most 64 characters"),
-        PasswordProblem::BadCharacter => {
-            tr("固定密码只能用英文字母、数字和符号", "Use only English letters, digits and symbols")
-        }
-        PasswordProblem::NeedsLetterAndDigit => tr("固定密码要同时有字母和数字", "Use both letters and digits"),
     }
 }

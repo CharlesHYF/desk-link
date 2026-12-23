@@ -8,6 +8,8 @@ use anyhow::{Result, anyhow};
 use argon2::{Algorithm, Argon2, Params, Version};
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::tr;
+
 pub const SALT_BYTES: usize = 16;
 pub const KEY_BYTES: usize = 32;
 pub const CODE_LENGTH: usize = 8;
@@ -54,6 +56,19 @@ pub enum PasswordProblem {
     /// 含空格、中文或其他不能直接输入的字符
     BadCharacter,
     NeedsLetterAndDigit,
+}
+
+impl PasswordProblem {
+    pub fn text(self) -> &'static str {
+        match self {
+            PasswordProblem::TooShort => tr("固定密码至少 8 位", "Use at least 8 characters"),
+            PasswordProblem::TooLong => tr("固定密码最多 64 位", "Use at most 64 characters"),
+            PasswordProblem::BadCharacter => {
+                tr("固定密码只能用英文字母、数字和符号", "Use only English letters, digits and symbols")
+            }
+            PasswordProblem::NeedsLetterAndDigit => tr("固定密码要同时有字母和数字", "Use both letters and digits"),
+        }
+    }
 }
 
 /// 被控端保存的核对依据，不含原文。
