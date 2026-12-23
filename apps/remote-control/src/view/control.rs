@@ -85,10 +85,11 @@ pub(super) fn spawn_ctrl_read(
                     HOST_POPOUTS.store(s.detached_display_supported, Ordering::Release);
                     HOST_PRIVATE_SWITCH.store(s.private_primary_switch, Ordering::Release);
                     log!(
-                        "host streams {width}x{height} at up to {} fps and {:.1} Mbps, {}",
+                        "host streams {width}x{height} at up to {} fps and {:.1} Mbps, {}{}",
                         s.fps,
                         s.max_kbps as f64 / 1000.0,
-                        if s.yuv444 { "4:4:4" } else if s.can444 { "4:2:0 (4:4:4 on offer)" } else { "4:2:0" }
+                        if s.yuv444 { "4:4:4" } else if s.can444 { "4:2:0 (4:4:4 on offer)" } else { "4:2:0" },
+                        if s.reduced { ", reduced for a slow link" } else { "" }
                     );
                     crate::quality::set_streaming((width as u32, height as u32), s);
                     let _ = info_tx.send((width as u32, height as u32, encoder));

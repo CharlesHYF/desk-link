@@ -715,23 +715,37 @@ pub fn egress_kind(addr: SocketAddr) -> rc_net::select::EgressKind {
     kind
 }
 
-fn describe_ip(sa: &SocketAddr) -> String {
-    let is_tailnet = is_tailnet(sa.ip());
-    let prefix = if is_tailnet && egress_kind(*sa) == rc_net::select::EgressKind::VirtualOverlay {
-        "Tailscale "
-    } else if is_lan(sa.ip()) || is_tailnet {
-        match egress_kind(*sa) {
-            rc_net::select::EgressKind::VirtualOverlay => crate::i18n::tr("虚拟局域网 ", "Virtual LAN "),
-            rc_net::select::EgressKind::PhysicalOnLink | rc_net::select::EgressKind::Other => {
-                if is_lan(sa.ip()) {
-                    crate::i18n::tr("局域网 ", "LAN ")
-                } else {
-                    crate::i18n::tr("虚拟局域网 ", "Virtual LAN ")
-                }
-            }
+/// The network a direct path runs over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DirectVia {
+    Lan,
+    /// Through Tailscale, which may relay it itself.
+    Tailscale,
+    VirtualLan,
+    Internet,
+}
+
+impl DirectVia {
+    pub fn of(sa: &SocketAddr) -> Self {
+        let (is_tailnet, is_lan) = (is_tailnet(sa.ip()), is_lan(sa.ip()));
+        if !is_tailnet && !is_lan {
+            return DirectVia::Internet;
         }
-    } else {
-        ""
+        let is_virtual = egress_kind(*sa) == rc_net::select::EgressKind::VirtualOverlay;
+        match (is_virtual, is_tailnet, is_lan) {
+            (true, true, _) => DirectVia::Tailscale,
+            (false, _, true) => DirectVia::Lan,
+            _ => DirectVia::VirtualLan,
+        }
+    }
+}
+
+fn describe_ip(sa: &SocketAddr) -> String {
+    let prefix = match DirectVia::of(sa) {
+        DirectVia::Lan => crate::i18n::tr("局域网 ", "LAN "),
+        DirectVia::Tailscale => "Tailscale ",
+        DirectVia::VirtualLan => crate::i18n::tr("虚拟局域网 ", "Virtual LAN "),
+        DirectVia::Internet => "",
     };
     format!("{prefix}{sa}")
 }

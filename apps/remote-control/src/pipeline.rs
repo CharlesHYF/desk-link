@@ -369,6 +369,11 @@ impl AutoSize {
         steps[self.level]
     }
 
+    /// Whether `pick` gives less than the picture chosen.
+    fn is_reduced(&self) -> bool {
+        self.level > 0
+    }
+
     /// Whether the rate now asks for another picture (then `pick` gives it).
     /// Only a link that holds the rate under `max_bps` counts: a highest
     /// bitrate the viewer chose keeps its picture.
@@ -1920,11 +1925,12 @@ fn stream(
         enc.name,
         bridge.tag(),
     );
+    let reduced = auto.is_reduced();
     let info_msg = |enc: &Encoder, can444: bool| Msg::Info {
         width: w as u16,
         height: h as u16,
         encoder: enc.name.clone(),
-        streaming: Streaming { fps: fps.min(255) as u8, max_kbps: max_bps / 1000, can444, yuv444, detached_display_supported: true, private_primary_switch: true, multi_touch_supported: false, host_mac: false },
+        streaming: Streaming { fps: fps.min(255) as u8, max_kbps: max_bps / 1000, can444, yuv444, detached_display_supported: true, private_primary_switch: true, multi_touch_supported: false, host_mac: false, reduced },
     };
     let _ = info.send(info_msg(&enc, can444));
     if let Some(name) = desktop {

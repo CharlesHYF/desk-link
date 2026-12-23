@@ -208,22 +208,41 @@ fn format_first_frame(english: bool, metrics: Option<FirstFrameMetrics>) -> Stri
     }
 }
 
+/// What the session runs over, for the connection info.
+struct LinkInfo {
+    path: net::PathKind,
+    rtt_ms: f64,
+    /// The network of a direct path.
+    via: Option<net::DirectVia>,
+    /// The host streams less than the picture chosen (`Streaming::reduced`).
+    reduced: bool,
+}
+
+impl From<(net::PathKind, f64)> for LinkInfo {
+    fn from((path, rtt_ms): (net::PathKind, f64)) -> Self {
+        LinkInfo { path, rtt_ms, via: None, reduced: false }
+    }
+}
+
 fn stats_panel(
     english: bool,
     paused: bool,
     (sw, sh): (u32, u32),
     (fps, mbps, skipped): (u64, f64, f64),
-    (path, path_rtt): (net::PathKind, f64),
+    link: impl Into<LinkInfo>,
     [host_ms, net_ms, local_ms]: [f64; 3],
     input_ms: f64,
     first_frame: Option<FirstFrameMetrics>,
 ) -> StatsPanel {
-    use net::PathKind;
+    use net::{DirectVia, PathKind};
     use toolbar::Tone;
 
     let tr = |zh, en| if english { en } else { zh };
+    let LinkInfo { path, rtt_ms: path_rtt, via, reduced } = link.into();
     let (path_ui, tone) = match path {
         PathKind::None => (tr("无通路", "No path"), Tone::Bad),
+        // Tailscale may relay it without telling: not called direct.
+        PathKind::Direct if via == Some(DirectVia::Tailscale) => ("Tailscale", Tone::Good),
         PathKind::Direct => (tr("直连", "Direct"), Tone::Good),
         PathKind::Relay => (tr("中转", "Relay"), Tone::Fair),
         PathKind::Public => (tr("公共节点", "Public relay"), Tone::Bad),
@@ -235,12 +254,20 @@ fn stats_panel(
             format!("{path_rtt:.0} ms")
         }
     });
+    let route_name = match via {
+        Some(DirectVia::Lan) => tr("局域网直连", "Direct over LAN"),
+        Some(DirectVia::VirtualLan) => tr("虚拟局域网", "Virtual LAN"),
+        Some(DirectVia::Internet) => tr("公网直连", "Direct over the internet"),
+        Some(DirectVia::Tailscale) | None => path_ui,
+    };
     let route = match &rtt {
-        Some(ms) => format!("{path_ui} · {} {ms}", tr("往返", "RTT")),
-        None => path_ui.to_string(),
+        Some(ms) => format!("{route_name} · {} {ms}", tr("往返", "RTT")),
+        None => route_name.to_string(),
     };
     let (tone, badge) = match (path, &rtt) {
         _ if paused => (Tone::Bad, tr("正在找直连…", "Finding direct path…").to_string()),
+        (PathKind::Relay, _) if reduced => (Tone::Fair, tr("正在中转，画质已降低", "Relayed, lower quality").to_string()),
+        (PathKind::Direct, _) if reduced => (Tone::Fair, tr("线路慢，画质已降低", "Slow link, lower quality").to_string()),
         (PathKind::Direct | PathKind::Relay, Some(ms)) => (tone, format!("{path_ui} · {ms}")),
         _ => (tone, path_ui.to_string()),
     };
@@ -356,7 +383,12 @@ pub(super) async fn stats_loop(
             paused,
             stream,
             (r.presented, mbps, skipped),
-            (path, path_rtt),
+            LinkInfo {
+                path,
+                rtt_ms: path_rtt,
+                via: net::direct_addr(&conn).map(|sa| net::DirectVia::of(&sa)),
+                reduced: crate::quality::streaming().is_some_and(|(_, s)| s.reduced),
+            },
             [host_ms, net_ms, local_ms],
             in50,
             first_frame,
@@ -671,6 +703,22 @@ mod tests {
             assert_eq!(panel.rows[3].1, expected);
             assert_eq!(panel.rows[4].1, "—");
         }
+    }
+
+    #[test]
+    fn connection_info_names_the_network_and_a_lowered_picture() {
+        let panel = |path, via, reduced| {
+            let link = LinkInfo { path, rtt_ms: 20.0, via, reduced };
+            let p = stats_panel(false, false, (1280, 720), (30, 2.0, 0.0), link, [1.0, 2.0, 3.0], 4.8, None);
+            (p.badge, p.rows[1].1.clone())
+        };
+        let text = |badge: &str, route: &str| (badge.to_string(), route.to_string());
+        use net::DirectVia::*;
+        assert_eq!(panel(PathKind::Direct, Some(Lan), false), text("直连 · 20 ms", "局域网直连 · 往返 20 ms"));
+        assert_eq!(panel(PathKind::Direct, Some(Internet), false), text("直连 · 20 ms", "公网直连 · 往返 20 ms"));
+        assert_eq!(panel(PathKind::Direct, Some(Tailscale), false), text("Tailscale · 20 ms", "Tailscale · 往返 20 ms"));
+        assert_eq!(panel(PathKind::Direct, Some(Internet), true), text("线路慢，画质已降低", "公网直连 · 往返 20 ms"));
+        assert_eq!(panel(PathKind::Relay, None, true), text("正在中转，画质已降低", "中转 · 往返 20 ms"));
     }
 
     #[test]

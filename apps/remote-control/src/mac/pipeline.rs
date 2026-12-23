@@ -355,6 +355,11 @@ impl AutoSize {
         steps[self.level]
     }
 
+    /// Whether `pick` gives less than the picture chosen.
+    fn is_reduced(&self) -> bool {
+        self.level > 0
+    }
+
     /// Whether the rate now asks for another picture (then `pick` gives it).
     /// Only a link that holds the rate under `max_bps` counts: a highest
     /// bitrate the viewer chose keeps its picture.
@@ -1137,6 +1142,7 @@ fn stream(
         enc.name,
         setup_t0.elapsed().as_millis()
     );
+    let reduced = auto.is_reduced();
     let info_msg = |enc: &Encoder| Msg::Info {
         width: w as u16,
         height: h as u16,
@@ -1151,6 +1157,7 @@ fn stream(
             private_primary_switch: false,
             multi_touch_supported: false,
             host_mac: true,
+            reduced,
         },
     };
     let mut sent_info = false;
