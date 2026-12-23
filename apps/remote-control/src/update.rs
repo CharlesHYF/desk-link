@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 
 pub use crate::release::{APP_VERSION, GITHUB_URL, manifest_urls};
 
-const UPDATE_PUBLIC_KEY_HEX: &str = "9690e91c5328bd0ab4199ade23d4db93a66d37c9fc83a8baeb5efee017841686";
+const UPDATE_PUBLIC_KEY_HEX: &str = "4b1c40b9d864c423121bb5c2825a2ad6580fe7036d49c181ea1fa8d9fa055c57";
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 // Keep total mirror download budget strictly under the controller's 190 s reply wait.
@@ -1404,7 +1404,7 @@ mod tests {
             sha256: "0".repeat(64),
             notes: "test".into(),
             urls: vec!["https://github.com/CharlesHYF/desk-link/releases/download/v0.3.1/desklink.exe".into()],
-            sig: "fc107aa84f23e17d30fa3bdf4088801a508d40269e7465e2eb3ce6aa70f24c5319a42156cd07255f733fe97c20832466d13a9c8feb9381510362f2076f27ae0c".into(),
+            sig: "99b70f0c5a0057165b15c978a79e772fb514a572ff32bd127632ef3e3eaddc1e01328f4c2ee28aca0bfb734697949d7e5d5c015903d4e402e1d72eb06fdddc04".into(),
         };
         verify_manifest_with_key(&m, UPDATE_PUBLIC_KEY_HEX).expect("valid signature");
 
