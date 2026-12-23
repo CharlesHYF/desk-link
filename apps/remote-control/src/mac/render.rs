@@ -9,6 +9,7 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+use objc2::rc::autoreleasepool;
 
 use super::{Shared, maybe_request_key};
 use crate::{
@@ -47,7 +48,8 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
     let mut last_key_req: Option<Instant> = None;
     let mut last_shown: Option<Instant> = None;
     let mut last_pic: Option<Cf> = None;
-    while !sh.quit.load(Ordering::Relaxed) {
+    // The pool releases what CoreAnimation and VideoToolbox autorelease on this thread.
+    while !sh.quit.load(Ordering::Relaxed) && autoreleasepool(|_| {
         // `--script` `shot FILE`: the picture shown now, half size.
         if let Some(pic) = &last_pic
             && let Some(path) = sh.shot.lock().unwrap().take()
@@ -56,7 +58,7 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
             log!("shot {}: {r:?}", path.display());
         }
         let Some(batch) = frames.take_wait(Duration::from_millis(50)) else {
-            break;
+            return false;
         };
         let start = decode_batch_start(&batch);
         let mut newest = None;
@@ -84,12 +86,12 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
             let displayed = pic.0.clone();
             let result = win.show(pic);
             if result == ShowResult::Skipped {
-                continue;
+                return true;
             }
             crate::window::set_stream(size);
             last_pic = Some(displayed);
             if result != ShowResult::Presented {
-                continue;
+                return true;
             }
             crate::trace::mark(f.frame, "shown", None);
             let mut rs = sh.render.lock().unwrap();
@@ -109,7 +111,8 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
                 sh.on_first_frame();
             });
         }
-    }
+        true
+    }) {}
     Ok(())
 }
 

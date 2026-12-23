@@ -406,7 +406,8 @@ impl Clipboard {
             // the pasteboard says so once more (our own write, or a clipboard
             // sharer such as a VM's or another remote tool putting it back).
             let mut synced: Option<u64> = None;
-            loop {
+            // One pool a round: what AppKit autoreleases here would pile up for the whole session.
+            while objc2::rc::autoreleasepool(|_| {
                 match set_rx.recv_timeout(Duration::from_millis(250)) {
                     Ok(Some(c)) => {
                         match write(&pb, &c) {
@@ -418,7 +419,7 @@ impl Clipboard {
                         }
                         seen = pb.changeCount();
                     }
-                    Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => return false,
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
                 let now = pb.changeCount();
@@ -428,15 +429,16 @@ impl Clipboard {
                         let digest = c.digest();
                         // Files are listed again on each copy: they may have changed.
                         if synced == Some(digest) && !matches!(c, Content::Files(_)) {
-                            continue;
+                            return true;
                         }
                         synced = Some(digest);
                         if changed.send(c).is_err() {
-                            return;
+                            return false;
                         }
                     }
                 }
-            }
+                true
+            }) {}
         })?;
         Ok(Clipboard { set_tx, thread: Some(thread) })
     }
