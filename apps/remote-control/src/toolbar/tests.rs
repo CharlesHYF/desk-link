@@ -370,6 +370,7 @@ fn test_look() -> Look {
         audio_enabled: true,
         audio_mute_host: false,
         host_mac: false,
+        send_files: Some(String::new()),
     }
 }
 
@@ -514,7 +515,7 @@ fn mac_host_menus_offer_no_virtual_displays_or_ctrl_alt_del() {
 
     let more = more_menu_layout(&px, &st, &look, &PAL_DARK);
     let hits = paint_hits(&more, &st);
-    for want in [MonAction::ToggleLockOnDisconnect, MonAction::MoreOpenMacKeys, MonAction::MoreSendSas, MonAction::MoreTerminal, MonAction::MoreOpenGuide] {
+    for want in [MonAction::ToggleLockOnDisconnect, MonAction::MoreOpenMacKeys, MonAction::MoreSendSas, MonAction::MoreSendFiles, MonAction::MoreTerminal, MonAction::MoreOpenGuide] {
         assert!(hits.iter().any(|(a, _)| *a == want), "{want:?}");
     }
     assert!(!texts(&more).iter().any(|t| t.contains("Ctrl+Alt+Del") || t.contains("PowerShell")));

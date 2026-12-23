@@ -41,6 +41,8 @@ mod confirm;
 mod devices;
 mod doctor;
 mod card_files;
+#[cfg(windows)]
+pub(crate) use card_files::pick_files;
 #[cfg(target_os = "macos")]
 #[path = "../../mac/lobby_permissions.rs"]
 mod mac_permissions;

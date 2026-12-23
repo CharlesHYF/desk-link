@@ -86,7 +86,7 @@ pub(crate) async fn run<F>(
 
 impl Client {
     fn error(&self, message: impl std::fmt::Display) {
-        (self.emit)(FileUiEvent::Error { message: message.to_string() });
+        (self.emit)(FileUiEvent::Error { peer: self.peer, message: message.to_string() });
     }
 
     fn notify(&self) {

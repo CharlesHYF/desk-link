@@ -728,6 +728,11 @@ pub(super) fn run_mon_action(st: &mut State, action: MonAction) -> Option<usize>
             st.more_guide = false;
             window::send_sas();
         }
+        MonAction::MoreSendFiles => {
+            st.more_menu = false;
+            st.more_guide = false;
+            crate::view::send_files::choose();
+        }
         MonAction::MoreTerminal => {
             st.more_menu = false;
             st.more_guide = false;

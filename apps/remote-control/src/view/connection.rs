@@ -355,6 +355,10 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
     let auth_ready = Instant::now();
     log!("viewer startup: session credentials ready at {} ms", t_start.elapsed().as_millis());
     if a.popout_pipe { crate::popout_link::start_reader()?; }
+    #[cfg(feature = "desktop")]
+    if a.proof_stdin && a.parent.is_none() {
+        send_files::listen();
+    }
     window::set_parent(a.parent.unwrap_or(0));
     if let Some(display) = a.display.clone() {
         window::set_detached(&display);

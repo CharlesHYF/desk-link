@@ -421,6 +421,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             return LRESULT(0);
         }
         WM_APP_FULLSCREEN if !super::boss_hidden() => toggle_fullscreen_on_ui(hwnd),
+        super::WM_APP_NOTICE => super::show_waiting_notice(),
         super::WM_APP_SESSION_SHORTCUT => {
             if let Some(&action) = crate::hotkeys::Action::ALL.get(wparam.0) {
                 super::input::run_shortcut(action);

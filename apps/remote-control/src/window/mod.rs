@@ -208,6 +208,22 @@ const WM_APP_GAME_MOUSE: u32 = WM_APP + 5;
 const WM_APP_LOCK_KEYS: u32 = WM_APP + 6;
 const WM_APP_PICK_MONITOR: u32 = WM_APP + 7;
 const WM_APP_SESSION_SHORTCUT: u32 = WM_APP + 8;
+const WM_APP_NOTICE: u32 = WM_APP + 9;
+
+/// The notice `WM_APP_NOTICE` shows.
+static WAITING_NOTICE: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+/// Shows a notice over the picture for a few seconds (any thread).
+pub fn show_notice(title: &str, line: &str) {
+    *WAITING_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((title.to_owned(), line.to_owned()));
+    let _ = unsafe { PostMessageW(Some(hwnd()), WM_APP_NOTICE, WPARAM(0), LPARAM(0)) };
+}
+
+fn show_waiting_notice() {
+    if let Some((title, line)) = WAITING_NOTICE.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        notice::show(&title, &line, Duration::from_secs(4));
+    }
+}
 
 // Shared registered-message and profile contract with the lobby tray.
 use crate::hotkeys::win as hotkey_win;

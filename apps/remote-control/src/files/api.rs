@@ -38,7 +38,7 @@ impl FileCommand {
 pub enum FileUiEvent {
     Jobs { peer: EndpointId, jobs: Vec<TransferSnapshot> },
     Text { from: String, text: String },
-    Error { message: String },
+    Error { peer: EndpointId, message: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

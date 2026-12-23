@@ -364,6 +364,10 @@ pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look,
         items.push((ActionIconKind::SendSas, tr("Mac 快捷键", "Mac shortcuts"), Some(tr("切换应用等 ›", "App switcher… ›")), MonAction::MoreOpenMacKeys));
         items.push((ActionIconKind::ForceQuit, tr("强制退出应用", "Force Quit"), Some(mac_keys::FORCE_QUIT_PC), MonAction::MoreSendSas));
     }
+    if let Some(progress) = &look.send_files {
+        let hint = (!progress.is_empty()).then_some(progress.as_str());
+        items.push((ActionIconKind::SendFiles, tr("发送文件…", "Send files…"), hint, MonAction::MoreSendFiles));
+    }
     items.push((ActionIconKind::Terminal, tr("打开远程终端", "Open remote terminal"), Some("zsh"), MonAction::MoreTerminal));
     items.push((ActionIconKind::Guide, tr("使用指南", "User guide"), Some(tr("按键对应 ›", "Key map ›")), MonAction::MoreOpenGuide));
 

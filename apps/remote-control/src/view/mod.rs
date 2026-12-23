@@ -53,6 +53,8 @@ mod control;
 mod decode;
 #[cfg(target_os = "macos")]
 mod reaction;
+#[cfg(feature = "desktop")]
+pub(crate) mod send_files;
 mod session;
 mod stats;
 
@@ -136,6 +138,7 @@ pub struct ViewArgs {
     /// `monitor next|prev|N` (N from 1, may be out of range), `probe` (as --probe, now),
     /// `shot FILE.bmp` (save the picture shown now, half size), `picture res|fps|mbps|sharp|route V`
     /// (as the Display menu, see `picture_line`), `full` (full screen on or off),
+    /// `send-files PATH...` (as the Session menu, without the picker),
     /// and on a Mac `react X Y` (click there and time how long the picture takes to change),
     /// `mackeys KEY...` (Mac key codes in hex, `+` down or `-` up, typed into the window)
     /// and `stall SECONDS` (block the window's thread).
@@ -830,6 +833,7 @@ pub fn run_preview(name: &str, no_display: bool, start_full: bool) -> Result<()>
     crate::i18n::init_from_key(&key);
     crate::theme::init_from_key(&key);
     window::set_preview_mode();
+    send_files::listen();
 
     let (stamped_tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<StampedMsg>();
     let ctrl_tx = CtrlTx::new(stamped_tx.clone(), Instant::now());

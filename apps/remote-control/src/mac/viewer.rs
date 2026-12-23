@@ -27,6 +27,8 @@ mod command_keys;
 use command_keys::{CommandKeys, KeyStroke};
 #[path = "display_meter.rs"]
 pub(crate) mod display_meter;
+#[path = "notice.rs"]
+pub(crate) mod notice;
 #[path = "system_keys.rs"]
 mod system_keys;
 #[path = "test_input.rs"]
@@ -43,7 +45,7 @@ use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
     NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSMenuItemValidation, NSResponder,
     NSScreen, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask, NSApplicationPresentationOptions,
-    NSAlert, NSMenuDelegate, NSMenuToolbarItem, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
+    NSAlert, NSMenuDelegate, NSMenuToolbarItem, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
     NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarItemIdentifier, NSWindowToolbarStyle,
 };
 use objc2_foundation::{NSArray, NSDate, NSDefaultRunLoopMode, NSNotification, NSPoint, NSRect, NSSize, NSString};
@@ -1179,6 +1181,15 @@ define_class!(
             } else if action == Some(sel!(toggleSharp:)) {
                 item.setState(on(crate::quality::choice().sharp));
                 crate::quality::streaming().is_some_and(|(_, s)| s.can444)
+            } else if action == Some(sel!(sendFiles:)) {
+                let progress = crate::view::send_files::progress();
+                let title = if progress.is_empty() {
+                    tr("发送文件…", "Send Files…").to_owned()
+                } else {
+                    format!("{} ({} {progress})", tr("发送文件…", "Send Files…"), tr("正在发送", "sending"))
+                };
+                item.setTitle(&NSString::from_str(&title));
+                crate::view::send_files::is_available()
             } else if action == Some(sel!(toggleCmdAsCtrl:)) {
                 item.setState(on(CMD_AS_CTRL.load(Ordering::Relaxed)));
                 true
@@ -1407,6 +1418,11 @@ define_class!(
             crate::term::open_for_session();
         }
 
+        #[unsafe(method(sendFiles:))]
+        fn send_files(&self, _sender: Option<&AnyObject>) {
+            choose_files(self.mtm());
+        }
+
         #[unsafe(method(toggleLockOnDisconnect:))]
         fn toggle_lock_on_disconnect(&self, _sender: Option<&AnyObject>) {
             if window::input() && window::privacy_allowed() && !window::privacy_screen() {
@@ -1507,6 +1523,7 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
     keys_item.setSubmenu(Some(&keys));
     keys_item.setHidden(true);
     session.addItem(&keys_item);
+    session.addItem(&item(mtm, tr("发送文件…", "Send Files…"), Some(sel!(sendFiles:)), "", Some(target)));
     session.addItem(&item(
         mtm,
         tr("打开远程终端", "Open Remote Terminal"),
@@ -1739,6 +1756,26 @@ fn update_chrome(win: &NSWindow, target: &Target) {
     }
 }
 
+/// 会话菜单的发送文件：在会话窗口上打开系统的选文件窗口。
+fn choose_files(mtm: MainThreadMarker) {
+    let window = UI.with_borrow(|slot| slot.as_ref().map(|ui| ui.window.clone()));
+    let Some(window) = window.filter(|window| window.attachedSheet().is_none()) else { return };
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setCanChooseFiles(true);
+    panel.setCanChooseDirectories(true);
+    panel.setAllowsMultipleSelection(true);
+    panel.setPrompt(Some(&NSString::from_str(tr("发送", "Send"))));
+    let chosen = panel.clone();
+    let done = block2::RcBlock::new(move |answer: NSModalResponse| {
+        if answer != NSModalResponseOK {
+            return;
+        }
+        let paths: Vec<std::path::PathBuf> = chosen.URLs().iter().filter_map(|url| url.to_file_path()).collect();
+        crate::view::send_files::send(&paths);
+    });
+    panel.beginSheetModalForWindow_completionHandler(&window, &done);
+}
+
 fn reset_local_cursor() {
     NSCursor::arrowCursor().set();
     cursor_changed();
@@ -1952,6 +1989,7 @@ pub fn run_loop() {
                 win.toggleFullScreen(None);
             }
             test_input::run_queued(&app, &win);
+            notice::update(&view, mtm);
             system_keys::update(input_active() && win.isKeyWindow() && app.isActive() && !TRANSITION.load(Ordering::Acquire));
             if CHROME_DIRTY.swap(false, Ordering::Relaxed) {
                 update_chrome(&win, &target);

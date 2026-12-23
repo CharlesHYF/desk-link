@@ -5,6 +5,7 @@
 mod backend;
 mod diagnostics;
 mod licenses;
+mod session_files;
 #[cfg(windows)]
 pub(crate) mod handoff;
 #[cfg_attr(target_os = "macos", path = "../mac/lobby_host.rs")]
@@ -18,6 +19,8 @@ pub(crate) use tray::{ViewerSocket, profile_id};
 pub mod shots;
 mod ui;
 mod visit;
+#[cfg(windows)]
+pub(crate) use ui::pick_files;
 
 use std::path::PathBuf;
 

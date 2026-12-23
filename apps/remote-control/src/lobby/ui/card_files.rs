@@ -191,6 +191,12 @@ pub(super) fn start_picker(ui: &Ui, folder: bool) -> PickResult {
     rx
 }
 
+/// The system's file picker, over the window `owner`.
+#[cfg(windows)]
+pub(crate) fn pick_files(owner: isize) -> Result<Vec<PathBuf>> {
+    pick(false, owner)
+}
+
 #[cfg(windows)]
 fn pick(folder: bool, owner: isize) -> Result<Vec<PathBuf>> {
     use std::{ffi::OsString, os::windows::ffi::OsStringExt};

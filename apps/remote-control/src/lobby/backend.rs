@@ -18,6 +18,7 @@ use anyhow::{Context, Result, anyhow};
 use iroh::{EndpointId, SecretKey};
 
 use super::diagnostics::{self, Material};
+use super::session_files::SessionFiles;
 use super::visit::{self, VisitFailure, VisitRequest, VisitSlot, Visited};
 use crate::{
     assist::{recent::{Recent, RecentList}, vault::Vault},
@@ -492,6 +493,7 @@ struct SessionEntry {
     route: Option<SessionRoute>,
     child_pid: Option<u32>,
     cancelled: bool,
+    files: Option<SessionFiles>,
 }
 
 /// A deletion that waits for its toast to go (or for the window/app to close).
@@ -689,7 +691,34 @@ impl Sh {
         }
     }
 
+    /// The session window with `peer` asks for files to be sent (`list`: a JSON array of paths).
+    fn send_from_session(&self, peer: EndpointId, list: &str) {
+        let sources = serde_json::from_str(list).context("bad file list");
+        self.tell_session(peer, SessionFiles::begin);
+        let sent = sources.and_then(|sources| {
+            let handle = self.file_transfer().ok_or_else(|| {
+                anyhow!("{}", crate::i18n::tr("文件传输不可用", "File transfer unavailable"))
+            })?;
+            handle.request(crate::files::api::FileCommand::Send { peer, sources })
+        });
+        if let Err(e) = sent {
+            log!("lobby: files from the session with {}: {e:#}", peer.fmt_short());
+            self.tell_session(peer, |files| files.report_problem(&format!("{e:#}")));
+        }
+    }
+
+    fn tell_session(&self, peer: EndpointId, tell: impl FnOnce(&mut SessionFiles)) {
+        if let Some(files) = self.sessions.lock().unwrap().get_mut(&peer).and_then(|e| e.files.as_mut()) {
+            tell(files);
+        }
+    }
+
     fn file_event(&self, event: FileUiEvent) {
+        match &event {
+            FileUiEvent::Jobs { peer, jobs } => self.tell_session(*peer, |files| files.follow(jobs)),
+            FileUiEvent::Error { peer, message } => self.tell_session(*peer, |files| files.report_problem(message)),
+            FileUiEvent::Text { .. } => {}
+        }
         let mut events = self.file_events.lock().unwrap();
         if let FileUiEvent::Jobs { peer, jobs } = &event {
             let mut peers = self.file_task_peers.lock().unwrap();
@@ -1020,7 +1049,7 @@ impl Backend {
                 // 笔记本 controlled, 台式机 waiting for its user; 无头服务器
                 // controlled, dropping into a reconnect after 3 s.
                 let id = |n: u8| SecretKey::from_bytes(&[n; 32]).public();
-                let entry = |name: &str, state| SessionEntry { name: name.into(), state, since: Instant::now(), route: None, child_pid: None, cancelled: false };
+                let entry = |name: &str, state| SessionEntry { name: name.into(), state, since: Instant::now(), route: None, child_pid: None, cancelled: false, files: None };
                 let mut s = sh.sessions.lock().unwrap();
                 s.insert(id(1), entry("笔记本", SessionState::Connected));
                 s.insert(id(3), entry("无头服务器", SessionState::Connected));
@@ -1571,6 +1600,7 @@ impl Backend {
                     route: None,
                     child_pid: None,
                     cancelled: false,
+                    files: None,
                 },
             );
         }
@@ -2137,6 +2167,9 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
     {
         let mut stdin = child.stdin.take().expect("piped");
         writeln!(stdin, "{}\n{proof}", hex(&session_key.to_bytes()))?;
+        if let Some(e) = sh.sessions.lock().unwrap().get_mut(&id) {
+            e.files = Some(SessionFiles::new(stdin));
+        }
     }
     let out = child.stdout.take().expect("piped");
     let t = Instant::now();
@@ -2144,6 +2177,11 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
     let mut first_frame_logged = false;
     for line in std::io::BufReader::new(out).lines() {
         let Ok(line) = line else { break };
+        // Not in the log: it holds local paths.
+        if let Some(list) = line.strip_prefix(crate::view::send_files::REQUEST) {
+            sh.send_from_session(id, list);
+            continue;
+        }
         if let Some(file) = &mut log_file {
             let _ = writeln!(file, "{line}");
         }

@@ -45,6 +45,7 @@ pub(super) enum ActionIconKind {
     PullWindow,
     GameMouse,
     SendSas,
+    SendFiles,
     Terminal,
     Guide,
     /// Mac host: Force Quit.
@@ -1361,6 +1362,10 @@ pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look,
             MonAction::MoreSendSas,
         ));
     }
+    if let Some(progress) = &look.send_files {
+        let hint = (!progress.is_empty()).then_some(progress.as_str());
+        items.push((ActionIconKind::SendFiles, tr("发送文件…", "Send files…"), hint, MonAction::MoreSendFiles));
+    }
     items.push((
         ActionIconKind::Terminal,
         tr("打开远程终端", "Open remote terminal"),
@@ -1665,6 +1670,12 @@ fn paint_action_icon(c: &Canvas, px: &dyn Fn(i32) -> i32, cx: i32, cy: i32, kind
             ln(&[(1.5, 2.5), (12.5, 2.5), (12.5, 11.5), (1.5, 11.5), (1.5, 2.5)]);
             ln(&[(3.8, 5.5), (6.0, 7.2), (3.8, 8.9)]);
             ln(&[(7.2, 9.2), (10.2, 9.2)]);
+        }
+        ActionIconKind::SendFiles => {
+            // Arrow up out of a tray.
+            ln(&[(7.0, 9.0), (7.0, 1.8)]);
+            ln(&[(4.2, 4.6), (7.0, 1.8), (9.8, 4.6)]);
+            ln(&[(1.8, 8.6), (1.8, 12.2), (12.2, 12.2), (12.2, 8.6)]);
         }
         ActionIconKind::Guide => {
             // Open book / guide glyph.

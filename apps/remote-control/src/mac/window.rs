@@ -367,6 +367,11 @@ pub fn remote_cursor(m: Msg) {
     crate::macviewer::cursor_changed();
 }
 
+/// Shows a notice over the picture for a few seconds (any thread).
+pub fn show_notice(title: &str, line: &str) {
+    crate::macviewer::notice::show(title, line);
+}
+
 /// The host's name, as the title shows it.
 pub fn name() -> String {
     STATE.get().map(|s| s.title.lock().unwrap().clone()).unwrap_or_default()

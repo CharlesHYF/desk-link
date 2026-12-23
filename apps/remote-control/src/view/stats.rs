@@ -644,6 +644,12 @@ async fn script_line(sh: &Shared, line: &str) {
             window::toggle_fullscreen();
             true
         }
+        #[cfg(feature = "desktop")]
+        Some("send-files") => {
+            let paths: Vec<PathBuf> = f[1..].iter().map(PathBuf::from).collect();
+            send_files::send(&paths);
+            !paths.is_empty()
+        }
         _ => false,
     };
     log!("script: {line}{}", if ok { "" } else { " (not understood)" });
