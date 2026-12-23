@@ -1660,8 +1660,8 @@ pub fn picture() -> Handle {
     Handle { layer: LAYER.load(Ordering::SeqCst) }
 }
 
-/// One stream pixel per screen pixel (or a whole multiple), so text stays
-/// sharp; shrunk only when that does not fit the main screen.
+/// Fills the main screen. One stream pixel per screen pixel (or a whole
+/// multiple) keeps text sharp, so that is used when it fills most of it.
 pub fn initial_client_size(stream: (u32, u32)) -> (u32, u32) {
     let (avail, density) = MainThreadMarker::new()
         .and_then(NSScreen::mainScreen)
@@ -1673,19 +1673,24 @@ pub fn initial_client_size(stream: (u32, u32)) -> (u32, u32) {
 /// Height of the title bar and toolbar, in points.
 const CHROME_HEIGHT: f64 = 60.0;
 
+/// How much of the largest size that fits a pixel-for-pixel picture has to take.
+const MIN_EXACT_SHARE: f64 = 0.75;
+
 fn fit_client_size(stream: (u32, u32), avail: NSSize, density: f64) -> (u32, u32) {
     let (sw, sh) = (stream.0.max(1) as f64, stream.1.max(1) as f64);
     let fit = (avail.width / sw).min((avail.height - CHROME_HEIGHT) / sh);
     let exact = 1.0 / density.max(1.0);
-    let scale = if fit < exact { fit } else { (fit / exact).floor() * exact };
+    let whole = (fit / exact).floor() * exact;
+    let scale = if whole < fit * MIN_EXACT_SHARE { fit } else { whole };
     (((sw * scale) as u32).max(320), ((sh * scale) as u32).max(180))
 }
 
 #[test]
-fn session_window_opens_pixel_for_pixel_when_it_fits() {
+fn session_window_fills_the_screen_or_opens_pixel_for_pixel() {
     let air = NSSize::new(1470.0, 890.0);
     assert_eq!(fit_client_size((2304, 1440), air, 2.0), (1152, 720));
-    assert_eq!(fit_client_size((1920, 1080), air, 2.0), (960, 540));
+    // Half its size would take only two thirds of the screen: too small to read.
+    assert_eq!(fit_client_size((1920, 1080), air, 2.0), (1470, 826));
     // Small pictures use a whole multiple, large ones are shrunk to fit.
     assert_eq!(fit_client_size((1024, 768), air, 2.0), (1024, 768));
     assert_eq!(fit_client_size((2880, 1800), air, 2.0), (1328, 830));
