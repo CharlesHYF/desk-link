@@ -318,6 +318,8 @@ pub(super) fn run_connected(
         last_heard: Mutex::new(Instant::now()),
         silent: AtomicBool::new(false),
         shot: Mutex::default(),
+        #[cfg(target_os = "macos")]
+        reaction: Mutex::default(),
         waiting: AtomicBool::new(false),
         paused: PauseStatus::default(),
         hint: Default::default(),

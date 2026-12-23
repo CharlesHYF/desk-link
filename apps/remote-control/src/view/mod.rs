@@ -51,6 +51,8 @@ mod connection;
 mod control;
 #[cfg(windows)]
 mod decode;
+#[cfg(target_os = "macos")]
+mod reaction;
 mod session;
 mod stats;
 
@@ -134,7 +136,10 @@ pub struct ViewArgs {
     /// `monitor next|prev|N` (N from 1, may be out of range), `probe` (as --probe, now),
     /// `shot FILE.bmp` (save the picture shown now, half size), `picture res|fps|mbps|sharp|route V`
     /// (as the Display menu, see `picture_line`), `full` (full screen on or off),
-    /// `privacy on|off` (toggle host privacy screen).
+    /// `privacy on|off` (toggle host privacy screen), and on a Mac `react X Y`
+    /// (click there and time how long the picture takes to change),
+    /// `mackeys KEY...` (Mac key codes in hex, `+` down or `-` up, typed into the window)
+    /// and `stall SECONDS` (block the window's thread).
     #[arg(long)]
     script: Option<PathBuf>,
     /// The keyboard hook also takes injected keys marked as test keys, and
@@ -344,6 +349,9 @@ struct Shared {
     silent: AtomicBool,
     /// `shot` from `--script`: where to save the next shown picture.
     shot: Mutex<Option<PathBuf>>,
+    /// `react` from `--script`: the click being timed.
+    #[cfg(target_os = "macos")]
+    reaction: reaction::ReactionSlot,
     /// The host asks its user first (`Msg::Waiting`).
     waiting: AtomicBool,
     /// The host paused the picture: only a public relay between us.

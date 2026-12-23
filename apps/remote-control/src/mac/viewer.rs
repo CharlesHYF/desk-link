@@ -25,8 +25,12 @@ use session_menu::{Action, Row};
 #[path = "command_keys.rs"]
 mod command_keys;
 use command_keys::{CommandKeys, KeyStroke, ReleaseChord};
+#[path = "display_meter.rs"]
+pub(crate) mod display_meter;
 #[path = "system_keys.rs"]
 mod system_keys;
+#[path = "test_input.rs"]
+pub(crate) mod test_input;
 
 use anyhow::{Result, bail};
 use objc2::{
@@ -107,6 +111,7 @@ impl Handle {
         CATransaction::setDisableActions(true);
         unsafe { layer.setContents(Some(&*(surface as *const AnyObject))) };
         CATransaction::commit();
+        display_meter::count_submitted();
         shown.push_back(pic);
         while shown.len() > 3 {
             shown.pop_front();
@@ -2017,6 +2022,7 @@ pub fn run_loop() {
             {
                 win.toggleFullScreen(None);
             }
+            test_input::run_queued(&app, &win);
             system_keys::update(input_active() && win.isKeyWindow() && app.isActive() && !TRANSITION.load(Ordering::Acquire));
             if CHROME_DIRTY.swap(false, Ordering::Relaxed) {
                 update_chrome(&win, &target);

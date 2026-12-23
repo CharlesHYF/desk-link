@@ -57,6 +57,9 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
             let r = save_bmp(&Picture(pic.clone()), &path);
             log!("shot {}: {r:?}", path.display());
         }
+        if let Some(pic) = &last_pic {
+            super::reaction::record_baseline(&sh.reaction, |x, y| sample(&Picture(pic.clone()), x, y));
+        }
         let Some(batch) = frames.take_wait(Duration::from_millis(50)) else {
             return false;
         };
@@ -89,6 +92,8 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
                 return true;
             }
             crate::window::set_stream(size);
+            let number = crate::macviewer::display_meter::submitted_count();
+            super::reaction::check_change(&sh.reaction, number, |x, y| sample(&Picture(displayed.clone()), x, y));
             last_pic = Some(displayed);
             if result != ShowResult::Presented {
                 return true;
@@ -114,6 +119,36 @@ pub fn render_loop(sh: &Shared, frames: Arc<FrameQueue>, win: Handle) -> Result<
         true
     }) {}
     Ok(())
+}
+
+/// Average colour (B, G, R) of the pixels around a point of the picture.
+fn sample(pic: &Picture, x: u16, y: u16) -> Option<[i32; 3]> {
+    const RADIUS: usize = 4;
+    let pb = pic.pixel_buffer();
+    let mut sum = [0i32; 3];
+    let mut count = 0;
+    unsafe {
+        if CVPixelBufferLockBaseAddress(pb, 1) != 0 {
+            return None;
+        }
+        let base = CVPixelBufferGetBaseAddress(pb);
+        let pitch = CVPixelBufferGetBytesPerRow(pb);
+        let (w, h) = (CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb));
+        let (cx, cy) = (x as usize * w / 65536, y as usize * h / 65536);
+        if !base.is_null() {
+            for py in cy.saturating_sub(RADIUS)..(cy + RADIUS).min(h) {
+                let row = std::slice::from_raw_parts(base.add(py * pitch), w * 4);
+                for px in cx.saturating_sub(RADIUS)..(cx + RADIUS).min(w) {
+                    for (total, value) in sum.iter_mut().zip(&row[px * 4..px * 4 + 3]) {
+                        *total += i32::from(*value);
+                    }
+                    count += 1;
+                }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(pb, 1);
+    }
+    (count > 0).then(|| sum.map(|total| total / count))
 }
 
 /// Saves a decoded (BGRA) picture as a 24-bit BMP, every other pixel.
