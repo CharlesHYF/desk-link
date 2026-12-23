@@ -55,86 +55,6 @@ fn one_way_reach_shows_on_both_sides() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Over the internet: a stranger with a connection code meets the code's
-/// owner through the owner's relay (the code without addresses, so only
-/// that relay can carry the first packets), and does not make that relay
-/// its home. `own`: the stranger's own relay, if it has one (an address
-/// nothing answers at does). RC_TEST_RELAY is a relay (its address) that
-/// the key in RC_TEST_OWNER_KEY owns. Run with `--ignored`.
-fn stranger_meets_through_the_owners_relay(name: &str, own: Option<&str>) {
-    let relay = std::env::var("RC_TEST_RELAY").expect("RC_TEST_RELAY");
-    let owner = std::env::var("RC_TEST_OWNER_KEY").expect("RC_TEST_OWNER_KEY");
-    let dir = std::env::temp_dir().join(format!("rc-{name}-{}", std::process::id()));
-    let (a, b) = (dir.join("a"), dir.join("b"));
-    std::fs::create_dir_all(&a).unwrap();
-    std::fs::create_dir_all(&b).unwrap();
-    std::fs::copy(&owner, a.join("device.key")).unwrap();
-    std::fs::write(a.join("settings.txt"), format!("relay={relay}\npublic_relays=1\n")).unwrap();
-    let b_own = own.map(|u| format!("relay={u}\n")).unwrap_or_default();
-    std::fs::write(b.join("settings.txt"), format!("{b_own}public_relays=1\n")).unwrap();
-    let opts = |d: &std::path::Path| {
-        let mut o = test_options();
-        o.key = d.join("device.key");
-        o.lan = false;
-        o
-    };
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-    let na = rt.block_on(Node::start(opts(&a))).unwrap();
-    let nb = rt.block_on(Node::start(opts(&b))).unwrap();
-    let ask = |n: &Node, req: &str| {
-        let r = n.request(req);
-        r.strip_prefix("ok\t").unwrap_or_else(|| panic!("{req}: {r}")).to_string()
-    };
-    let t = Instant::now();
-    while !ask(&na, "snapshot").contains("\thome\n") {
-        assert!(t.elapsed() < Duration::from_secs(20), "own relay not reached");
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    let (c, _) = ConnCode::find(&ask(&na, "code")).unwrap();
-    assert_eq!(c.device, na.sh.me, "the code names its owner");
-    let Find::Relay(at) = &c.find else { panic!("{:?}", c.find) };
-    let theirs = at.clone();
-    let code = ConnCode { addrs: Vec::new(), ..c }.encode();
-    ask(&nb, &format!("paste\t{code}"));
-    let online = |n: &Node, id: EndpointId, what: &str| {
-        let t = Instant::now();
-        loop {
-            let s = ask(n, "snapshot");
-            let row = s.lines().find(|l| l.starts_with(&format!("dev\t{id}\t")));
-            if let Some(r) = row.filter(|r| r.contains("\tonline\t")) {
-                println!("{what}: {r}");
-                break;
-            }
-            assert!(t.elapsed() < Duration::from_secs(30), "{what}: not reached:\n{s}");
-            std::thread::sleep(Duration::from_millis(300));
-        }
-    };
-    online(&nb, na.sh.me, "the stranger sees the owner");
-    online(&na, nb.sh.me, "the owner sees the stranger");
-    let home = net::home_relay(&nb.sh.ep());
-    println!("the stranger's home relay: {home:?}");
-    assert!(home.is_none_or(|h| !theirs.contains(&h)), "the owner's relay became the stranger's home");
-    let told = na.sh.st.lock().unwrap().peers[&nb.sh.me].home.clone();
-    assert!(!told.iter().any(|h| theirs.contains(h)), "the stranger says it is at the owner's relay: {told:?}");
-    rt.block_on(async {
-        na.goodbye(0).await;
-        nb.goodbye(0).await;
-    });
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-#[ignore]
-fn a_stranger_meets_through_the_owners_relay() {
-    stranger_meets_through_the_owners_relay("invite", None);
-}
-
-#[test]
-#[ignore]
-fn a_stranger_with_an_own_relay_meets_through_the_owners_relay() {
-    stranger_meets_through_the_owners_relay("invite-own", Some("https://127.0.0.1:9/"));
-}
-
 /// Over the internet: the owner's relay forwards for a stranger met with
 /// a code, and stops once the owner forgets it (its lobby closed). The
 /// owner: RC_TEST_OWNER_KEY at the relay RC_TEST_RELAY, or a new key that
@@ -181,11 +101,13 @@ fn the_relay_stops_forwarding_for_a_forgotten_stranger() {
     wait("the owner at its relay", &|| {
         let s = ask(&na, "snapshot");
         println!("{}", s.lines().filter(|l| l.starts_with("relay")).collect::<Vec<_>>().join(" | "));
-        s.contains("\thome\n")
+        s.lines().any(|l| l.starts_with("relay\t") && (l.contains("\thome\t") || l.contains("\ton\t")))
     });
     let (c, _) = ConnCode::find(&ask(&na, "code")).unwrap();
     let Find::Relay(relay) = c.find.clone() else { panic!("{:?}", c.find) };
     let ida = na.sh.me;
+    // Only a relay in its own settings is dialed (`trusted_relays`).
+    std::fs::write(b.join("settings.txt"), format!("relay={}\npublic_relays=0\nlan_visible=0\n", relay[0])).unwrap();
     let nb = rt.block_on(Node::start(opts(&b))).unwrap();
     ask(&nb, &format!("paste\t{}", ConnCode { addrs: Vec::new(), ..c }.encode()));
     let online = |n: &Node, id: EndpointId| {

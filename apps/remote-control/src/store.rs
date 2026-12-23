@@ -237,8 +237,9 @@ fn addrs(field: Option<&str>) -> Vec<SocketAddr> {
     field.map_or(Vec::new(), |a| a.split(',').filter_map(|s| s.trim().parse().ok()).collect())
 }
 
-/// Relay URLs separated by commas or spaces, bad ones left out. Their
-/// certificate pins (see `rc_relay::tls`) are trusted from now on.
+/// Relay URLs separated by commas or spaces, bad ones left out. The list may
+/// come from another device, so its certificate pins are not trusted here: that
+/// is up to whoever connects (`rc_relay::tls::learn_all`).
 pub fn relay_urls(field: &str) -> Vec<RelayUrl> {
     let mut v: Vec<RelayUrl> = Vec::new();
     for u in field.split([',', ' ']).filter_map(|s| s.trim().parse::<RelayUrl>().ok()) {
@@ -246,7 +247,6 @@ pub fn relay_urls(field: &str) -> Vec<RelayUrl> {
             v.push(u);
         }
     }
-    rc_relay::tls::learn_all(&v);
     v
 }
 
@@ -516,6 +516,7 @@ impl Settings {
                     Some(("name", v)) => s.name = clean(v),
                     Some(("relay", v)) => {
                         let urls = relay_urls(v);
+                        rc_relay::tls::learn_all(&urls);
                         if !urls.is_empty() && !s.relays.iter().flatten().any(|u| urls.contains(u)) {
                             s.relays.push(urls);
                         }

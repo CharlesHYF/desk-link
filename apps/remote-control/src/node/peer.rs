@@ -1,6 +1,6 @@
 use super::*;
 use super::hosting::serve_term;
-use super::relay::their_relay;
+use super::relay::{their_relay, trusted_relays};
 
 /// A device not seen on the LAN for this long loses its LAN card (if not listed).
 const LAN_FORGET: Duration = Duration::from_secs(10);
@@ -119,8 +119,9 @@ impl Shared {
         }
     }
 
-    /// Where to look for `id`: its addresses, and relays (its home, this
-    /// computer's own relay, and the public ones every other round when its
+    /// Where to look for `id`: its addresses, and relays (its home if this
+    /// computer trusts it, see `trusted_relays`, this computer's own relay,
+    /// and the public ones every other round when its
     /// home is unknown or did not work; only every `net::PUBLIC_EVERY_SELF_HOSTED`
     /// rounds when its home is a self-hosted relay).
     pub(super) fn dial_plan(&self, st: &St, id: &EndpointId, round: u32) -> (Vec<SocketAddr>, Vec<RelayUrl>) {
@@ -149,7 +150,7 @@ impl Shared {
         let mut relays: Vec<RelayUrl> = Vec::new();
         if let Some(c) = pending {
             match &c.find {
-                Find::Relay(urls) => relays.extend(urls.iter().filter(|u| public_ok || net::public_index(u).is_none()).cloned()),
+                Find::Relay(urls) => relays.extend(trusted_relays(&st.settings, urls).into_iter().filter(|u| public_ok || net::public_index(u).is_none())),
                 Find::Public(n) if public_ok => relays.extend(net::public_relay(*n)),
                 _ => {}
             }
@@ -158,6 +159,7 @@ impl Shared {
             Some(h) => h.clone(),
             None => d.map(|d| d.relays.clone()).unwrap_or_default(),
         };
+        let home = trusted_relays(&st.settings, &home);
         relays.extend(home.iter().filter(|h| public_ok || net::public_index(h).is_none()).cloned());
         relays.extend(own_map(&st.settings.relays, &st.relay_active).unwrap_or_default());
         if public_ok && net::public_round(&home, round) {
@@ -182,9 +184,10 @@ impl Shared {
         if live.is_some() || lan.is_some() {
             addrs = net::merge_live_addrs(live, lan, &addrs);
         }
-        let home = peer.and_then(|p| p.home.first())
-            .or_else(|| st.store.get(id).and_then(|d| d.relays.first()));
-        if home.is_some_and(|u| net::public_index(u).is_none()) {
+        let home = peer.map(|p| &p.home).filter(|h| !h.is_empty())
+            .or_else(|| st.store.get(id).map(|d| &d.relays))
+            .and_then(|h| trusted_relays(&st.settings, h).into_iter().next());
+        if home.is_some_and(|u| net::public_index(&u).is_none()) {
             relays.retain(|u| net::public_index(u).is_none());
         } else if st.settings.public_relays {
             for u in net::public_relays() {
@@ -297,7 +300,8 @@ async fn peer_loop(sh: Arc<Shared>, id: EndpointId, wake: Arc<Notify>, delay: Du
                 addrs,
                 relays,
                 lan_fallback,
-                st.peers.get(&id).and_then(|p| Some((p.invite.clone()?, p.token?))),
+                st.peers.get(&id).and_then(|p| Some((p.invite.clone()?, p.token?)))
+                    .filter(|(relay, _)| trusted_relays(&st.settings, relay) == *relay),
                 st.peers.get(&id).map_or(0, |p| p.redial),
             )
         };

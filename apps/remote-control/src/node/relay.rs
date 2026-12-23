@@ -232,6 +232,28 @@ fn advertised_relays(s: &Settings, active: &BTreeMap<String, RelayUrl>, home: Op
     urls
 }
 
+/// The relays among `urls` this computer connects to: the public ones and
+/// those in its own settings, each as this computer spells it (its port and
+/// certificate). Any other relay the other side names is left out: connecting
+/// signs a challenge, which a hostile relay can use to take this device's place
+/// at its real relay (GHSA-6c8f-xpqm-ff3v, fixed in iroh 1.6 with a new handshake).
+pub(super) fn trusted_relays(s: &Settings, urls: &[RelayUrl]) -> Vec<RelayUrl> {
+    let mut out: Vec<RelayUrl> = Vec::new();
+    for u in urls {
+        let known = match net::public_index(u) {
+            Some(n) => net::public_relay(n),
+            None => {
+                let mut own = s.relays.iter().flatten();
+                own.clone().find(|v| *v == u).or_else(|| own.find(|v| rc_net::select::same_relay(u, v))).cloned()
+            }
+        };
+        if let Some(k) = known.filter(|k| !out.contains(k)) {
+            out.push(k);
+        }
+    }
+    out
+}
+
 /// Whether `u` is an address of the relay at `urls`: the same certificate pin.
 pub(super) fn same_relay(u: &RelayUrl, urls: &[RelayUrl]) -> bool {
     rc_relay::tls::pin_of(u).is_some_and(|p| urls.iter().any(|v| rc_relay::tls::pin_of(v) == Some(p)))
@@ -713,8 +735,8 @@ pub(super) async fn keep_loop(sh: Arc<Shared>) {
                     if saved.is_none() && p.met != Some(Met::Code) {
                         return None;
                     }
-                    their_relay(p, saved).filter(|r| {
-                        keep_wanted(net::through_relay(c, r), p.since.map(|t| t.elapsed()))
+                    their_relay(p, saved).map(|r| trusted_relays(settings, &r)).filter(|r| {
+                        !r.is_empty() && keep_wanted(net::through_relay(c, r), p.since.map(|t| t.elapsed()))
                     })
                 });
                 if let (Some(r), Some(k)) = (&want, &mut p.keeper)

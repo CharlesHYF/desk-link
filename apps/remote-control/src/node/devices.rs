@@ -220,7 +220,6 @@ impl Node {
             Find::Relay(u) if u.iter().all(|u| net::public_index(u).is_none()) => Some(u.clone()),
             _ => None,
         };
-        rc_relay::tls::learn_all(&p.home);
         // Found on the LAN before: its code makes it a device met with a code
         // (it stays when the LAN no longer shows it).
         p.met = Some(Met::Code);

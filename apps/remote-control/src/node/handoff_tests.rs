@@ -12,7 +12,7 @@ use super::peer::{
     SAVED_PORT_REFRESH_EVERY, is_lan_temp, saved_refresh_addrs,
     saved_refresh_due, should_upgrade_public_relay,
 };
-use super::relay::{Track, relays_of};
+use super::relay::{Track, relays_of, trusted_relays};
 use super::state::clear_lan_discovery_peers;
 
 fn wait(what: &str, ok: &dyn Fn() -> bool) {
@@ -666,7 +666,11 @@ fn dial_preserves_other_buckets_and_falls_back_to_all_public_relays() {
     assert_eq!(relays.len(), net::public_relays().len());
 
     // The advertised public home is usable even if dead own relays follow it.
-    node.sh.st.lock().unwrap().peers.get_mut(&peer).unwrap().home = vec![pub0.clone(), own_r.clone()];
+    {
+        let mut st = node.sh.st.lock().unwrap();
+        st.settings.relays = vec![vec![own_r.clone()]];
+        st.peers.get_mut(&peer).unwrap().home = vec![pub0.clone(), own_r.clone()];
+    }
     let fallback = node.request(&format!("dial\t{peer}"));
     let via = fallback.split('\t').nth(2).unwrap().split(',').collect::<Vec<_>>();
     assert_eq!(via[0], pub0.to_string());
@@ -688,6 +692,46 @@ fn dial_preserves_other_buckets_and_falls_back_to_all_public_relays() {
     let fields2: Vec<&str> = body2.split('\t').collect();
     let relays2: Vec<&str> = fields2[1].split(',').filter(|s| !s.is_empty()).collect();
     assert_eq!(relays2, vec![own_r.to_string()]);
+
+    rt.block_on(node.stop());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn relays_only_the_other_side_names_are_never_dialed() {
+    let dir = temp_dir("foreign_relay");
+    std::fs::write(dir.join("settings.txt"), "public_relays=1\nlan_visible=0\n").unwrap();
+    let mut opts = test_options();
+    opts.key = dir.join("device.key");
+    opts.lan = false;
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let node = rt.block_on(Node::start(opts)).unwrap();
+    let peer = id(74);
+    let foreign: RelayUrl = "https://203.0.113.66:7843/?rc-cert=deadbeef".parse().unwrap();
+    let mine: RelayUrl = "https://203.0.113.99:7843/?rc-cert=abc".parse().unwrap();
+    let public = net::public_relays();
+    let addr: SocketAddr = "198.51.100.4:47820".parse().unwrap();
+
+    let mut st = node.sh.st.lock().unwrap();
+    st.store.add(peer).addrs = vec![addr];
+    // Named by the saved record, by its hello, or by both: only the public ones are left.
+    for (saved, hello) in [(vec![foreign.clone()], vec![]), (vec![], vec![foreign.clone()]), (vec![foreign.clone()], vec![foreign.clone(), public[1].clone()])] {
+        st.store.get_mut(&peer).unwrap().relays = saved;
+        st.peers.entry(peer).or_insert_with(Peer::new).home = hello;
+        for (addrs, relays) in [node.sh.dial_plan(&st, &peer, 0), node.sh.session_plan(&st, &peer)] {
+            assert_eq!(addrs, [addr]);
+            assert!(!relays.is_empty() && relays.iter().all(|u| public.contains(u)), "{relays:?}");
+        }
+    }
+
+    // A public relay is dialed as this computer knows it, whatever port or certificate the other side adds.
+    let spoofed: RelayUrl = "https://use1-1.relay.n0.iroh.link:9443/?rc-cert=deadbeef".parse().unwrap();
+    assert_eq!(trusted_relays(&st.settings, &[foreign.clone(), spoofed]), [public[0].clone()]);
+    // The same for the relay in this computer's own settings.
+    st.settings.relays = vec![vec![mine.clone()]];
+    let same_host: RelayUrl = "https://203.0.113.99:7843/?rc-cert=deadbeef".parse().unwrap();
+    assert_eq!(trusted_relays(&st.settings, &[foreign, same_host]), [mine]);
+    drop(st);
 
     rt.block_on(node.stop());
     let _ = std::fs::remove_dir_all(dir);
