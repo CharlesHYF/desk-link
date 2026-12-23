@@ -754,7 +754,8 @@ fn detach_in(display: &str, label: &str, private_grant: Option<&str>, cancelled:
     if let Some(caps) = spec.caps.get() {
         args.extend(["--hevc-caps".into(), normalize_hevc_caps(*caps.borrow()).to_string()]);
     }
-    log!("a window for {title} ({label}): {}", args.join(" "));
+    let shown: Vec<&str> = args.iter().map(String::as_str).filter(|arg| *arg != title).collect();
+    log!("a window for {label}: {}", shown.join(" "));
     // The window's own output goes to `popout-<display>.log`, as the lobby's
     // windows have theirs: a window that dies at once leaves the reason there,
     // and a second display's window does not truncate the first one's.

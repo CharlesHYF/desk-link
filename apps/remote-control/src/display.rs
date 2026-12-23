@@ -223,7 +223,7 @@ impl PrivacyController {
             };
         }
         let private = owner.is_some();
-        vd.restore_remote_displays(peer, name, req, || cancelled() || self.is_recovering() || (private && !self.is_active()), |spec| {
+        vd.restore_remote_displays(peer, req, || cancelled() || self.is_recovering() || (private && !self.is_active()), |spec| {
             let info = vd.add_remote_with_options(peer, name, DisplayKind::Temporary,
                 spec.width, spec.height, spec.hz, spec.dpi_percent, !private);
             if private { self.verify_after_display_change(vd)?; }

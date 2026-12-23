@@ -190,7 +190,7 @@ impl Shared {
             Remember::Prompt => {
                 if let Some(p) = st.peers.get_mut(&from) {
                     p.ask = Ask::In;
-                    log!("{} ({name}) asks to remember each other", from.fmt_short());
+                    log!("{} asks to remember each other", from.fmt_short());
                 }
                 #[cfg(win_mac_desktop)]
                 let lobby_ui_visible = st.lobby_seen.is_some_and(|t| t.elapsed() < LOBBY_GONE);
@@ -216,7 +216,7 @@ impl Shared {
                                 Answer::NoAnswer
                             }
                         };
-                        log!("headless remember answer for {req_name}: {answer:?}");
+                        log!("headless remember answer for {}: {answer:?}", from.fmt_short());
                         {
                             let mut st = sh.st.lock().unwrap();
                             if st.asking.as_deref() == Some(req_name.as_str()) {
@@ -262,11 +262,11 @@ impl Shared {
                         self.save(st);
                     }
                     log!(
-                        "{} ({name}) declined remember prompt; keeping local auto-accept authorization",
+                        "{} declined remember prompt; keeping local auto-accept authorization",
                         from.fmt_short()
                     );
                 } else if ask == Ask::Out || listed {
-                    log!("{} ({name}) did not agree to remember each other", from.fmt_short());
+                    log!("{} did not agree to remember each other", from.fmt_short());
                     if listed && st.store.remove(&from) {
                         self.save(st);
                     }
@@ -696,14 +696,14 @@ impl Shared {
             if let Some(r) = refuse {
                 // Welcome without it all the same when known on the LAN.
                 if !known(&st) {
-                    log!("{} ({name}) brought a code: refused ({})", from.fmt_short(), meet::refusal_text(r));
+                    log!("{} brought a code: refused ({})", from.fmt_short(), meet::refusal_text(r));
                     return Msg::MeetRefuse { reason: r };
                 }
             } else {
                 if let Some(c) = st.codes.iter_mut().find(|c| c.token == t) {
                     c.by = Some(from);
                 }
-                log!("{} ({name}) used a connection code", from.fmt_short());
+                log!("{} used a connection code", from.fmt_short());
                 if st.store.is_forgotten(&from) {
                     st.store.remove(&from);
                     self.save(&mut st);
@@ -830,7 +830,7 @@ impl Shared {
         if st.peers.get(&from).is_none_or(|p| !p.running || p.conn.is_none()) {
             self.ensure(&mut st, from);
         }
-        log!("{} ({clean_name}) batch-enrolled (newly={newly_enrolled})", from.fmt_short());
+        log!("{} batch-enrolled (newly={newly_enrolled})", from.fmt_short());
         let w = Msg::MeetWelcome {
             name: st.settings.shown_name(),
             home: url_list(&self.home_list(&st)),

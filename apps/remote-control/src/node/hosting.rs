@@ -200,7 +200,7 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
     if wake_on_admission(new_slot, hello.vdisplay.read_only, hello.caps) {
         crate::power::wake_screen();
     }
-    log!("desktop request from {name} ({})", device.fmt_short());
+    log!("desktop request from {}", device.fmt_short());
     sh.changed();
     if hello.caps & proto::CAN_DETACHED_DISPLAY == 0 {
         sh.files.desktops.lock().unwrap().insert(conn.stable_id(), (device, hello.vdisplay.read_only));
@@ -229,11 +229,11 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
     crate::sessions::take_taken_over(&conn);
     sh.files.desktops.lock().unwrap().remove(&conn.stable_id());
     match r {
-        Ok(()) => log!("{name} left"),
-        Err(e) => log!("session with {name} ended: {e:#}"),
+        Ok(()) => log!("{} left", device.fmt_short()),
+        Err(e) => log!("session with {} ended: {e:#}", device.fmt_short()),
     }
     if end_desktop_use(&mut sh.st.lock().unwrap(), device, &token, conn.close_reason().as_ref()) {
-        log!("the connection to {name} was lost: reserving its slot for {} s", LINGER.as_secs());
+        log!("the connection to {} was lost: reserving its slot for {} s", device.fmt_short(), LINGER.as_secs());
     }
     sh.finish_visit(device, conn.close_reason().as_ref());
     sh.changed();
@@ -1209,11 +1209,8 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
                 host::track(&conn);
                 st.settings.ai_admin
             };
-            log!(
-                "{name} ({}): {what:?}{}",
-                device.fmt_short(),
-                if what == term::What::Exec { format!(" {:?}", open.text) } else { String::new() }
-            );
+            // The command itself goes to the audit file only.
+            log!("{}: {what:?}", device.fmt_short());
             sh.changed();
             let r = term::serve(
                 open.clone(), conn.clone(), send, recv, sh.opts.service, ai_admin,
@@ -1228,7 +1225,7 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
             #[cfg(not(win_mac_desktop))]
             host::remove(&conn);
             if let Err(e) = &r {
-                log!("{what:?} for {name}: {e:#}");
+                log!("{what:?} for {}: {e:#}", device.fmt_short());
             }
             append_agent_audit(&sh.opts.key, device, &name, &open, &r, started.elapsed().as_millis() as u64);
         });
@@ -1401,7 +1398,7 @@ pub(super) async fn admit_inner(
         match &st.hosting {
             Some(h) if h.id != device => {
                 if can_yield_idle_hosting(h.id, h.uses, device, auto_accept) {
-                    log!("yielding idle LINGER for {} to auto-accept device {name} ({})", h.name, device.fmt_short());
+                    log!("yielding idle LINGER for {} to auto-accept device {}", h.id.fmt_short(), device.fmt_short());
                     yielded_from = Some(h.id);
                     st.hosting = None;
                 } else if can_preempt_active_hosting(h.id, h.uses, st.active_terms, device, auto_accept, allow_preempt) {

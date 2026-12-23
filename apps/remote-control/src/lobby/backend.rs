@@ -2030,7 +2030,8 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
     }
     args.extend(sh.view_args.iter().cloned());
     let log_path = sh.key.with_file_name(format!("session-{}.log", id.fmt_short()));
-    log!("lobby: session to {name}: {}", args.join(" "));
+    let shown: Vec<&str> = args.iter().map(String::as_str).filter(|arg| *arg != name).collect();
+    log!("lobby: session to {}: {}", id.fmt_short(), shown.join(" "));
     if sh.sessions.lock().unwrap().get(&id).is_some_and(|e| e.cancelled) {
         return Ok(());
     }
@@ -2154,7 +2155,7 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
         }
     }
     let status = child.wait()?;
-    log!("lobby: session to {name} ended after {:.1} s ({status})", t.elapsed().as_secs_f64());
+    log!("lobby: session to {} ended after {:.1} s ({status})", id.fmt_short(), t.elapsed().as_secs_f64());
     if sh.sessions.lock().unwrap().get(&id).is_some_and(|e| e.cancelled) {
         return Ok(());
     }

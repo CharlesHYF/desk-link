@@ -1028,7 +1028,7 @@ impl Shared {
                 .map_err(|code| anyhow!("{}", crate::net::close_text(code)))?;
             self.shown_name(&st, &from)
         };
-        log!("{} asked by {name} ({})", action.word(), from.fmt_short());
+        log!("{} asked by {}", action.word(), from.fmt_short());
         let service = self.opts.service;
         tokio::task::spawn_blocking(move || crate::device_power::run(action, &name, service)).await?
     }

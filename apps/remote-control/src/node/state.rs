@@ -266,7 +266,7 @@ impl Shared {
         let st = self.st.lock().unwrap();
         match addr {
             IncomingAddr::Relay { url, endpoint_id } => {
-                format!("{} ({}) via {url}", endpoint_id.fmt_short(), self.shown_name(&st, endpoint_id))
+                format!("{} via {url}", endpoint_id.fmt_short())
             }
             IncomingAddr::Ip(sa) => {
                 let seen = |id: &EndpointId| {
@@ -276,7 +276,7 @@ impl Shared {
                 };
                 let ids = st.peers.keys().chain(st.store.devices.iter().map(|d| &d.id));
                 match ids.into_iter().find(|id| seen(id)) {
-                    Some(id) => format!("{sa} ({}, {})", id.fmt_short(), self.shown_name(&st, id)),
+                    Some(id) => format!("{sa} ({})", id.fmt_short()),
                     None => sa.to_string(),
                 }
             }
@@ -328,7 +328,7 @@ pub(super) async fn discovery_loop(sh: Arc<Shared>) {
             }
             for (f, found_is_physical) in found_classified {
                 if logged.insert(f.id) {
-                    log!("found {} ({}) on the LAN at {}", f.name, f.id.fmt_short(), f.addr);
+                    log!("found {} on the LAN at {}", f.id.fmt_short(), f.addr);
                 }
                 let forgotten = st.store.is_forgotten(&f.id);
                 let p = st.peers.entry(f.id).or_insert_with(Peer::new);
@@ -506,7 +506,7 @@ fn lapse_asks(sh: &Shared, st: &mut St) -> bool {
     }
     for id in unanswered {
         let name = sh.shown_name(st, &id);
-        log!("{} ({name}) went away without answering the request to remember each other", id.fmt_short());
+        log!("{} went away without answering the request to remember each other", id.fmt_short());
         let msg = if crate::i18n::is_en() {
             format!("\"{name}\" did not respond")
         } else {

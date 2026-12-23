@@ -568,7 +568,7 @@ async fn talk(sh: &Arc<Shared>, id: EndpointId, conn: &Connection, wake: &Notify
                 }
                 if first {
                     let (k, addr, rtt) = net::selected_path(conn);
-                    log!("met {} ({name}) via {} {addr}, {rtt:.0} ms", id.fmt_short(), net::path_label(k));
+                    log!("met {} via {} {addr}, {rtt:.0} ms", id.fmt_short(), net::path_label(k));
                     if rtt > 240.0 {
                         tokio::spawn(rc_net::net::settle_rtt(conn.clone()));
                     }
@@ -746,7 +746,7 @@ async fn serve_meet(sh: Arc<Shared>, conn: Connection) {
                     !sh.knows(&st, &from) && !st.store.is_forgotten(&from) && st.settings.lan_visible
                 };
                 if wait_lan && net::wait_lan_addr(&conn, Duration::from_millis(1500)).await.is_none() {
-                    log!("{} ({name}) is not on this LAN yet: {}", from.fmt_short(), net::describe_paths(&conn));
+                    log!("{} is not on this LAN yet: {}", from.fmt_short(), net::describe_paths(&conn));
                 }
                 let reply = sh.on_hi(from, &conn, name, home, token, event, platform, form, version, direct_wan_candidates);
                 let welcomed = matches!(reply, Msg::MeetWelcome { .. });

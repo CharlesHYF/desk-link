@@ -778,11 +778,10 @@ impl VirtualDisplayManager {
             st.displays.sort_by_key(|d| d.slot);
         });
         log!(
-            "vdisplay: created {:?} slot {} ({}) for {} on {} {}x{}@{}Hz (dpi={})",
+            "vdisplay: created {:?} slot {} ({}) on {} {}x{}@{}Hz (dpi={})",
             info.kind,
             info.slot,
             info.id,
-            peer_name,
             info.device_name,
             info.width,
             info.height,
@@ -1005,7 +1004,6 @@ impl VirtualDisplayManager {
     pub fn restore_remote_displays(
         &self,
         peer_id: &str,
-        peer_name: &str,
         requested: &[crate::proto::VdisplaySpec],
         should_cancel: impl Fn() -> bool,
         mut create: impl FnMut(crate::proto::VdisplaySpec) -> Result<VirtualDisplayInfo>,
@@ -1035,9 +1033,7 @@ impl VirtualDisplayManager {
         let mut first_err: Option<String> = None;
         for (idx, spec) in plan.to_create {
             if should_cancel() {
-                log!(
-                    "vdisplay: cancelled remaining remembered restore for {peer_name} after disconnect"
-                );
+                log!("vdisplay: cancelled remaining remembered restore after disconnect");
                 break;
             }
             match create(spec) {
@@ -1048,7 +1044,7 @@ impl VirtualDisplayManager {
                     matched += 1;
                 }
                 Err(e) => {
-                    log!("vdisplay: failed to restore remembered slot {idx} for {peer_name}: {e:#}");
+                    log!("vdisplay: failed to restore remembered slot {idx}: {e:#}");
                     first_err.get_or_insert_with(|| format!("{e:#}"));
                 }
             }
