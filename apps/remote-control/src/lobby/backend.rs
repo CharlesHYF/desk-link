@@ -1000,7 +1000,7 @@ impl Backend {
         }
         self.sh.snap.lock().unwrap().asking = Some(name.to_string());
         self.sh.changed();
-        let asking = crate::consent::ask(name, crate::consent::Kind::Trusted, Duration::from_secs(30));
+        let asking = crate::consent::ask(name, crate::consent::Kind::Remember, Duration::from_secs(30));
         let sh = self.sh.clone();
         let _ = std::thread::Builder::new().name("preview-ask".into()).spawn(move || {
             let answer = asking.rx.blocking_recv().unwrap_or(crate::consent::Answer::Cancelled);

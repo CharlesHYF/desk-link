@@ -363,7 +363,9 @@ fn remembering_takes_both_sides(name: &str, one_way: bool) {
     wait("B lists A", &|| is(&nb, ida, true, "-") && (notice(&nb).contains("同意了") || notice(&nb).contains("agreed")));
     std::thread::sleep(Duration::from_secs(3));
     assert!(is(&na, idb, true, "-") && is(&nb, ida, true, "-"), "a side changed its mind");
-    assert!(!na.sh.st.lock().unwrap().store.get(&idb).unwrap().auto_accept, "trusted, not 我的电脑");
+    for (node, other) in [(&na, idb), (&nb, ida)] {
+        assert!(node.sh.st.lock().unwrap().store.get(&other).unwrap().auto_accept, "agreeing makes them 我的设备");
+    }
 
     wait("a code from C", &|| ConnCode::find(&ask(&nc, "code")).is_some_and(|(c, _)| !c.addrs.is_empty()));
     ask(&nb, &format!("paste\t{}", ask(&nc, "code")));

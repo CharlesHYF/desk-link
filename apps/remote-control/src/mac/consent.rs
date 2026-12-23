@@ -19,8 +19,6 @@ use crate::i18n::{is_en, tr};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    New { via_code: bool },
-    Trusted,
     Remember,
     Files,
     Text,
@@ -30,8 +28,6 @@ pub enum Kind {
 #[allow(clippy::enum_variant_names)]
 pub enum Answer {
     Allow,
-    /// Allow, and from now on without asking (makes it "my device").
-    AllowAlways,
     Deny,
     NoAnswer,
     Cancelled,
@@ -68,23 +64,15 @@ pub fn ask_with_preview(name: &str, kind: Kind, wait: Duration, preview: &str) -
     let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let wait_s = wait.as_secs().max(1);
     let heading = match (kind, is_en()) {
-        (Kind::Remember, true) => format!("{name} wants to remember this Mac"),
-        (Kind::Remember, false) => format!("{name} 请求互相记住本机"),
+        (Kind::Remember, true) => format!("{name} wants to add this Mac to its devices"),
+        (Kind::Remember, false) => format!("{name} 想把本机添加为它的设备"),
         (Kind::Text, true) => format!("{name} wants to send text"),
         (Kind::Text, false) => format!("{name} 想发送文字"),
         (Kind::Files, true) => format!("{name} wants to send files"),
         (Kind::Files, false) => format!("{name} 想给本机发送文件"),
-        (_, true) => format!("{name} wants to control this Mac"),
-        (_, false) => format!("{name} 请求控制本机"),
     };
     let what = match kind {
-        Kind::Trusted => tr(
-            "信任设备（「始终允许」将设为我的设备，免确认远控及远程管理）",
-            "Trusted device (\"Always Allow\" adds to My Devices for unattended control & management)",
-        ),
-        Kind::New { via_code: true } => tr("临时设备 · 经连接码", "Temporary device · via code"),
-        Kind::New { via_code: false } => tr("临时设备 · 来自局域网", "Temporary device · on LAN"),
-        Kind::Remember => tr("同意后仅互相可见，控制仍需确认", "Visible after agreeing; control still asks"),
+        Kind::Remember => tr("同意后两台电脑可以随时互相控制", "Once agreed, either computer can control the other at any time"),
         Kind::Text => preview,
         Kind::Files => tr("仅本次允许接收文件", "Accept files for this connection only"),
     };
@@ -95,14 +83,7 @@ pub fn ask_with_preview(name: &str, kind: Kind, wait: Duration, preview: &str) -
     };
     let allow = if kind == Kind::Remember { tr("同意", "Agree") } else { tr("允许", "Allow") };
     let deny = tr("拒绝", "Deny");
-    let always = tr("始终允许", "Always Allow");
-    // Only a remembered device can become "my device"; a temporary one is
-    // remembered first.
-    let buttons = if kind == Kind::Trusted {
-        format!("{{{}, {}, {}}}", quote(deny), quote(always), quote(allow))
-    } else {
-        format!("{{{}, {}}}", quote(deny), quote(allow))
-    };
+    let buttons = format!("{{{}, {}}}", quote(deny), quote(allow));
     let script = format!(
         "display dialog {} with title {} buttons {} default button {} cancel button {} giving up after {} with icon caution",
         quote(&format!("{heading}\n\n{left}")),
@@ -152,8 +133,6 @@ pub fn ask_with_preview(name: &str, kind: Kind, wait: Duration, preview: &str) -
                 Answer::Cancelled
             } else if out.contains("gave up:true") {
                 Answer::NoAnswer
-            } else if status.is_some_and(|s| s.success()) && out.contains(&format!("button returned:{always}")) {
-                Answer::AllowAlways
             } else if status.is_some_and(|s| s.success()) && out.contains(&format!("button returned:{allow}")) {
                 Answer::Allow
             } else {

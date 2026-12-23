@@ -88,7 +88,7 @@ impl Shared {
     }
 
     /// `id` and this computer remember each other now: in the device list as
-    /// a trusted device. `tell`: it does not list this computer yet.
+    /// one of this computer's own devices. `tell`: it does not list this computer yet.
     pub(super) fn befriend(self: &Arc<Self>, st: &mut St, id: EndpointId, tell: bool) {
         let name = st.peers.get(&id).map(|p| p.name.clone()).unwrap_or_default();
         let phone = st.peers.get(&id).map(|p| p.phone);
@@ -106,12 +106,15 @@ impl Shared {
             d.form = form;
         }
         d.tell = tell;
+        // DeskLink: agreeing is all it takes, on both computers, to control
+        // each other from then on.
+        d.auto_accept = true;
         if let Some(p) = st.peers.get_mut(&id) {
             p.ask = Ask::None;
             p.say_no = false;
         }
         self.save(st);
-        log!("{} and this computer remember each other now (trusted)", id.fmt_short());
+        log!("{} and this computer remember each other now (my devices)", id.fmt_short());
         self.ensure(st, id);
     }
 
@@ -223,7 +226,7 @@ impl Shared {
                                 && st.store.get(&from).is_none() && st.peers.get(&from).is_some_and(|p| p.ask == Ask::In);
                             if still_pending {
                                 match answer {
-                                    Answer::Allow | Answer::AllowAlways => sh.befriend(&mut st, from, true),
+                                    Answer::Allow => sh.befriend(&mut st, from, true),
                                     Answer::Deny => {
                                         if let Some(p) = st.peers.get_mut(&from) {
                                             p.ask = Ask::None;

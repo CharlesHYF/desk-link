@@ -42,10 +42,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// Not in the device list: met with a connection code, or on the LAN.
-    New { via_code: bool },
-    Trusted,
-    /// Headless / closed-lobby request to remember each other (`meet::EVENT_ASK`).
+    /// Headless / closed-lobby request to add each other as own devices (`meet::EVENT_ASK`).
     Remember,
     Files,
     Text,
@@ -57,9 +54,6 @@ pub enum Kind {
 #[allow(clippy::enum_variant_names)]
 pub enum Answer {
     Allow,
-    /// Allow and stop asking (the Mac popup's "Always allow"; never here).
-    #[allow(dead_code)]
-    AllowAlways,
     Deny,
     NoAnswer,
     /// Closed by the program (the viewer gave up).
@@ -647,22 +641,17 @@ fn draw(hwnd: HWND, p: &mut Popup) -> bool {
     let font = |v: f32| (v * g.k).round() as i32;
     let (title, body, button) = (c.font_weight(font(15.0), 600), c.font(font(13.0), false), c.font(font(13.0), false));
     let heading = match (p.kind, is_en()) {
-        (Kind::Remember, true) => format!("{} wants to remember this PC", p.name),
-        (Kind::Remember, false) => format!("{} 请求互相记住本机", p.name),
+        (Kind::Remember, true) => format!("{} wants to add this PC to its devices", p.name),
+        (Kind::Remember, false) => format!("{} 想把本机添加为它的设备", p.name),
         (Kind::Text, true) => format!("{} wants to send text · {}s", p.name, p.left_s),
         (Kind::Text, false) => format!("{} 想发送文字 · {} 秒后自动拒绝", p.name, p.left_s),
         (Kind::Files, true) => format!("{} wants to send files", p.name),
         (Kind::Files, false) => format!("{} 想给本机发送文件", p.name),
-        (_, true) => format!("{} wants to control this PC", p.name),
-        (_, false) => format!("{} 请求控制本机", p.name),
     };
     // 20 from the top; lines 20.25 and 19.5 high, 4 apart.
     c.text(&g.rect([PAD, 20.0, WIDTH - PAD, 40.25]), &heading, title, look.title, false);
     let what = match p.kind {
-        Kind::Trusted => tr("信任设备", "Trusted device"),
-        Kind::New { via_code: true } => tr("临时设备 · 经连接码", "Temporary device · via code"),
-        Kind::New { via_code: false } => tr("临时设备 · 来自局域网", "Temporary device · on LAN"),
-        Kind::Remember => tr("同意后仅互相可见，控制仍需确认", "Visible after agreeing; control still asks"),
+        Kind::Remember => tr("同意后两台电脑可以随时互相控制", "Once agreed, either computer can control the other at any time"),
         Kind::Text => &p.preview,
         Kind::Files => tr("仅本次允许接收文件", "Accept files for this connection only"),
     };
