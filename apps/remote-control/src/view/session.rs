@@ -1045,7 +1045,7 @@ fn peer_close_text(code: u64, reason: &[u8]) -> String {
     if code == u64::from(crate::proto::CLOSE_CAPTURE_FAILED) {
         return rc_viewer::session::capture_failure_text(close_text(code as u32), reason);
     }
-    close_text(code as u32).into()
+    net::close_reason_text(code as u32, reason)
 }
 
 /// Why the connection ended, for the window title; None when this side closed it.

@@ -140,7 +140,7 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
         Ok(a) => a,
         Err(code) => {
             log!("refused a session from {} (close code {code})", device.fmt_short());
-            conn.close(code.into(), b"refused");
+            conn.close(code.into(), &refusal_reason(&sh, &device, code));
             return;
         }
     };
@@ -1166,7 +1166,7 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
             Ok(a) => a,
             Err(code) => {
                 log!("refused a terminal request from {} (close code {code})", device.fmt_short());
-                return conn.close(code.into(), b"refused");
+                return conn.close(code.into(), &refusal_reason(&sh, &device, code));
             }
         };
 
@@ -1328,6 +1328,17 @@ pub(super) fn check_access(
     }
     if !st.settings.lock_control && !unlocked() { return Err(net::CLOSE_LOCKED); }
     Ok(())
+}
+
+/// What a refused device is told besides the code: one of this computer's own
+/// devices learns who is controlling it, nobody else does.
+fn refusal_reason(sh: &Shared, device: &EndpointId, code: u32) -> Vec<u8> {
+    let st = sh.st.lock().unwrap();
+    let is_own = st.store.get(device).is_some_and(|d| d.auto_accept);
+    match &st.hosting {
+        Some(h) if code == net::CLOSE_BUSY && is_own && h.id != *device => net::busy_reason(&h.name),
+        _ => b"refused".to_vec(),
+    }
 }
 
 #[cfg(win_mac_desktop)]

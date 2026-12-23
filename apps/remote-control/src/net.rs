@@ -63,6 +63,45 @@ pub fn close_text(code: u32) -> &'static str {
     }
 }
 
+const BUSY_WITH: &str = "busy with ";
+/// A close reason has to fit in one packet.
+const BUSY_NAME_MAX: usize = 40;
+
+/// The reason sent with `CLOSE_BUSY` to a device that may know who is in control.
+pub fn busy_reason(name: &str) -> Vec<u8> {
+    let name: String = name.chars().filter(|c| !c.is_control()).take(BUSY_NAME_MAX).collect();
+    format!("{BUSY_WITH}{name}").into_bytes()
+}
+
+/// Why the host closed the connection, in words, with the name it gave for `CLOSE_BUSY`.
+pub fn close_reason_text(code: u32, reason: &[u8]) -> String {
+    let name = std::str::from_utf8(reason).ok().and_then(|text| text.strip_prefix(BUSY_WITH));
+    match name.map(str::trim) {
+        Some(name) if code == CLOSE_BUSY && !name.is_empty() && !name.contains(char::is_control) => {
+            if crate::i18n::is_en() {
+                format!("Remote PC is being controlled by \"{name}\"")
+            } else {
+                format!("对方正被「{name}」控制")
+            }
+        }
+        _ => close_text(code).into(),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_busy_close_names_the_controller() {
+    let reason = busy_reason("书房\n电脑");
+    assert_eq!(reason, "busy with 书房电脑".as_bytes());
+    assert!(close_reason_text(CLOSE_BUSY, &reason).contains("书房电脑"));
+    assert_eq!(close_reason_text(CLOSE_DENIED, &reason), close_text(CLOSE_DENIED));
+    for other in [&b"refused"[..], b"", b"busy with ", b"busy with a\nb", b"busy with \xff"] {
+        assert_eq!(close_reason_text(CLOSE_BUSY, other), close_text(CLOSE_BUSY));
+    }
+    // 40 个四字节字符也放得进一个包。
+    assert!(busy_reason(&"𠮷".repeat(200)).len() <= 170);
+}
+
 pub fn node_protocols() -> Vec<Vec<u8>> {
     vec![
         #[cfg(feature = "desktop")]

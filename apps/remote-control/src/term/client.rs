@@ -303,7 +303,7 @@ fn bye_on_console_exit(conn: &Connection, ep: &iroh::Endpoint) {
 pub(crate) fn refused(conn: &Connection, e: &dyn std::fmt::Display) -> anyhow::Error {
     match conn.close_reason() {
         Some(iroh::endpoint::ConnectionError::ApplicationClosed(c)) => {
-            anyhow!("{}", crate::net::close_text(c.error_code.into_inner() as u32))
+            anyhow!("{}", crate::net::close_reason_text(c.error_code.into_inner() as u32, &c.reason))
         }
         _ => anyhow!("{}{e}", tr("连接断开：", "Connection lost: ")),
     }
