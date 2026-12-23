@@ -585,125 +585,85 @@ impl App {
         if self.remote_cfg.is_none() {
             return;
         }
-        let screen = ctx.content_rect();
-        let scrim = if theme::light() { rgba(0xe4e5e9, 0.38) } else { rgba(0x020308, 0.48) };
-        egui::Area::new(Id::new("remote-cfg-veil"))
-            .order(Order::Foreground)
-            .fixed_pos(screen.min)
-            .fade_in(false)
-            .show(ctx, |ui| {
-                let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click());
-                ui.painter().rect_filled(r, 0.0, scrim);
-            });
-
-        let width = 440.0f32.min(screen.width() * 0.92);
         let mut close_modal = false;
         let mut do_save = false;
         let mut save_payload: Option<(EndpointId, String)> = None;
 
-        egui::Area::new(Id::new("remote-cfg-dlg"))
-            .order(Order::Tooltip)
-            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-            .fade_in(false)
-            .show(ctx, |ui| {
-                let bg = ui.painter().add(egui::Shape::Noop);
-                let frame = Frame::new().inner_margin(22).show(ui, |ui| {
-                    ui.set_width(width - 44.0);
-                    let m = self.remote_cfg.as_mut().unwrap();
-                    let title = if is_en() {
-                        format!("Remote Config · {}", m.name)
-                    } else {
-                        format!("远程配置 · {}", m.name)
-                    };
-                    ui.add(egui::Label::new(RichText::new(title).font(bold(16.0)).color(pal().text)).wrap());
-                    let meta = if m.loading {
-                        tr("正在读取对方配置…", "Loading remote config…").to_string()
-                    } else {
-                        let ver = if m.version.is_empty() { "?" } else { m.version.as_str() };
-                        format!("v{ver} · {} · {} {}", m.platform_label(), m.relay_count, tr("个自建中转", "private relay(s)"))
-                    };
-                    ui.add(egui::Label::new(RichText::new(meta).size(12.5).color(pal().text2)).wrap());
-                    ui.add_space(12.0);
+        chrome_dialog(ctx, "remote-cfg", 440.0, |ui| {
+            let m = self.remote_cfg.as_mut().unwrap();
+            let title = if is_en() {
+                format!("Remote Config · {}", m.name)
+            } else {
+                format!("远程配置 · {}", m.name)
+            };
+            ui.add(egui::Label::new(RichText::new(title).font(bold(16.0)).color(pal().text)).wrap());
+            let meta = if m.loading {
+                tr("正在读取对方配置…", "Loading remote config…").to_string()
+            } else {
+                let ver = if m.version.is_empty() { "?" } else { m.version.as_str() };
+                format!("v{ver} · {} · {} {}", m.platform_label(), m.relay_count, tr("个自建中转", "private relay(s)"))
+            };
+            ui.add(egui::Label::new(RichText::new(meta).size(12.5).color(pal().text2)).wrap());
+            ui.add_space(12.0);
 
-                    if let Some(err) = &m.error {
-                        ui.add(egui::Label::new(RichText::new(err).size(12.5).color(pal().danger)).wrap());
-                        ui.add_space(10.0);
-                    }
+            if let Some(err) = &m.error {
+                ui.add(egui::Label::new(RichText::new(err).size(12.5).color(pal().danger)).wrap());
+                ui.add_space(10.0);
+            }
 
-                    if !m.loading && m.error.is_none() {
-                        let boot_label = if m.platform == PLATFORM_MACOS {
-                            tr("登录后自动上线", "Start at Login")
-                        } else {
-                            tr("开机自启", "Start with Windows")
-                        };
-                        let rows = [
-                            ("rc-pub", tr("公网中转辅助", "Public relay assist"), &mut m.public_relays),
-                            ("rc-lan", tr("局域网发现", "LAN discovery"), &mut m.lan_visible),
-                            ("rc-boot", boot_label, &mut m.boot_online),
-                            ("rc-lock", tr("锁屏状态允许控制", "Control on lock screen"), &mut m.lock_control),
-                            ("rc-awake", tr("插电时保持唤醒", "Keep awake on AC power"), &mut m.stay_awake),
-                            ("rc-overlay", tr("隐私屏兼容模式（黑屏遮罩）", "Privacy screen compatibility mode (black overlay)"), &mut m.privacy_overlay),
-                            ("rc-host", tr("仅被控模式（隐藏主控入口）", "Host-only mode"), &mut m.host_only),
-                            ("rc-sync", tr("同时把本机中转列表同步过去", "Also sync this PC's relay list"), &mut m.sync_local_relays),
-                        ];
-                        for (id_tag, label, val) in rows {
-                            let Some(val) = val else { continue };
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(label).size(13.0).color(pal().text));
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    switch(ui, val, !m.saving, id_tag);
-                                });
-                            });
-                            ui.add_space(6.0);
-                        }
-                    }
-
-                    ui.add_space(14.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        ui.add_space(ui.available_width() - 2.0 * 96.0 - 8.0);
-                        if Btn::new(tr("取消", "Cancel")).height(36.0).min_width(96.0).show(ui).clicked() {
-                            close_modal = true;
-                        }
-                        let save_lbl = if m.saving { tr("保存中…", "Saving…") } else { tr("保存配置", "Save") };
-                        if Btn::new(save_lbl)
-                            .look(Look::Primary)
-                            .enabled(!m.loading && !m.saving && m.error.is_none())
-                            .height(36.0)
-                            .min_width(96.0)
-                            .show(ui)
-                            .clicked()
-                        {
-                            do_save = true;
-                        }
-                    });
-
-                    if do_save {
-                        m.saving = true;
-                        save_payload = Some((m.id, m.save_payload(snap)));
-                    }
-                });
-                let rect = frame.response.rect;
-                let (far, near) = if theme::light() {
-                    (
-                        chrome_shadow(rect.shrink(24.0).translate(vec2(0.0, 40.0)), 22.0, 200.0, rgba(0x282c36, 0.32)),
-                        chrome_shadow(rect.translate(vec2(0.0, 10.0)), 22.0, 60.0, rgba(0x282c36, 0.1)),
-                    )
+            if !m.loading && m.error.is_none() {
+                let boot_label = if m.platform == PLATFORM_MACOS {
+                    tr("登录后自动上线", "Start at Login")
                 } else {
-                    (
-                        chrome_shadow(rect.shrink(20.0).translate(vec2(0.0, 40.0)), 22.0, 200.0, rgba(0x000000, 0.7)),
-                        chrome_shadow(rect.translate(vec2(0.0, 12.0)), 22.0, 64.0, rgba(0x000000, 0.35)),
-                    )
+                    tr("开机自启", "Start with Windows")
                 };
-                let fill = egui::Shape::Rect(egui::epaint::RectShape::new(
-                    rect,
-                    22.0,
-                    pal().pop,
-                    Stroke::new(1.0, pal().stroke),
-                    StrokeKind::Inside,
-                ));
-                ui.painter().set(bg, egui::Shape::Vec(vec![far, near, fill, chrome_top_light(rect, 22.0, pal().btn_rim)]));
+                let rows = [
+                    ("rc-pub", tr("公网中转辅助", "Public relay assist"), &mut m.public_relays),
+                    ("rc-lan", tr("局域网发现", "LAN discovery"), &mut m.lan_visible),
+                    ("rc-boot", boot_label, &mut m.boot_online),
+                    ("rc-lock", tr("锁屏状态允许控制", "Control on lock screen"), &mut m.lock_control),
+                    ("rc-awake", tr("插电时保持唤醒", "Keep awake on AC power"), &mut m.stay_awake),
+                    ("rc-overlay", tr("隐私屏兼容模式（黑屏遮罩）", "Privacy screen compatibility mode (black overlay)"), &mut m.privacy_overlay),
+                    ("rc-host", tr("仅被控模式（隐藏主控入口）", "Host-only mode"), &mut m.host_only),
+                    ("rc-sync", tr("同时把本机中转列表同步过去", "Also sync this PC's relay list"), &mut m.sync_local_relays),
+                ];
+                for (id_tag, label, val) in rows {
+                    let Some(val) = val else { continue };
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(label).size(13.0).color(pal().text));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            switch(ui, val, !m.saving, id_tag);
+                        });
+                    });
+                    ui.add_space(6.0);
+                }
+            }
+
+            ui.add_space(14.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                ui.add_space(ui.available_width() - 2.0 * 96.0 - 8.0);
+                if Btn::new(tr("取消", "Cancel")).height(36.0).min_width(96.0).show(ui).clicked() {
+                    close_modal = true;
+                }
+                let save_lbl = if m.saving { tr("保存中…", "Saving…") } else { tr("保存配置", "Save") };
+                if Btn::new(save_lbl)
+                    .look(Look::Primary)
+                    .enabled(!m.loading && !m.saving && m.error.is_none())
+                    .height(36.0)
+                    .min_width(96.0)
+                    .show(ui)
+                    .clicked()
+                {
+                    do_save = true;
+                }
             });
+
+            if do_save {
+                m.saving = true;
+                save_payload = Some((m.id, m.save_payload(snap)));
+            }
+        });
 
         if close_modal {
             self.remote_cfg = None;

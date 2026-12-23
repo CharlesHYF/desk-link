@@ -92,29 +92,6 @@ pub(super) fn text_card(ctx: &egui::Context, pending: &mut Option<(String, Strin
     }
 }
 
-/// The send row cannot depend on a Segoe icon font on macOS or Linux.
-#[cfg(not(windows))]
-pub(super) fn send_icon(p: &egui::Painter, center: egui::Pos2, index: usize, color: egui::Color32) {
-    let pt = |x: f32, y: f32| center + egui::vec2(x, y);
-    let pen = egui::Stroke::new(1.5, color);
-    match index {
-        0 => {
-            p.add(egui::Shape::closed_line(vec![pt(-6., -8.), pt(2., -8.), pt(6., -4.), pt(6., 8.), pt(-6., 8.)], pen));
-            p.line_segment([pt(-3., 2.), pt(3., 2.)], pen);
-        }
-        1 => {
-            p.add(egui::Shape::closed_line(vec![
-                pt(-8., -6.), pt(-2., -6.), pt(0., -4.), pt(8., -4.), pt(8., 6.), pt(-8., 6.),
-            ], pen));
-        }
-        _ => {
-            for y in [-5., 0., 5.] {
-                p.line_segment([pt(-7., y), pt(if y > 0. { 2. } else { 7. }, y)], pen);
-            }
-        }
-    }
-}
-
 pub(super) fn folder_message() -> &'static str {
     tr("仅在线电脑支持发送文件夹", "Folders can only be sent to online computers")
 }

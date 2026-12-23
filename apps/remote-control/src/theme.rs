@@ -93,28 +93,10 @@ pub fn set_icon(hwnd: HWND) {
     }
 }
 
-/// Whether the lobby's window has the system's acrylic backdrop attached.
-static BACKDROP: AtomicBool = AtomicBool::new(false);
-/// Whether the lobby's active DXGI swap chain preserves alpha for DWM glass
-/// (`Sequential` = true, `FlipDiscard` with `DXGI_ALPHA_MODE_IGNORE` = false).
-static LOBBY_SWAP_ALPHA: AtomicBool = AtomicBool::new(true);
 /// Whether Windows' system-wide "Transparency effects" toggle is on
 /// (`Personalize\EnableTransparency`). Read once and again on `WM_SETTINGCHANGE`.
 static SYS_TRANSPARENCY: AtomicBool = AtomicBool::new(true);
 static SYS_TRANSPARENCY_READ: Once = Once::new();
-
-/// Updates whether the lobby's swap chain can composite alpha onto the DWM
-/// acrylic backdrop. When false, [`glass`] returns false so the lobby paints
-/// its opaque `solid` surface instead of premultiplied low-alpha RGB.
-pub fn set_lobby_swap_alpha(enabled: bool) {
-    LOBBY_SWAP_ALPHA.store(enabled, Ordering::Relaxed);
-}
-
-/// Whether the lobby window has `DWMSBT_TRANSIENTWINDOW` attached (regardless
-/// of whether Windows' transparency effects toggle is currently enabled).
-pub fn has_backdrop() -> bool {
-    BACKDROP.load(Ordering::Relaxed)
-}
 
 /// Whether Windows' "Transparency effects" setting is enabled.
 pub fn transparency_enabled() -> bool {
@@ -138,14 +120,6 @@ fn read_system_transparency() -> bool {
         .map_or(true, |v| v != 0)
 }
 
-/// Whether the lobby's window currently shows the system's translucent acrylic
-/// backdrop; when false (older Windows, failed DWM call, Windows'
-/// "Transparency effects" disabled, or an opaque `FlipDiscard` swap chain),
-/// the lobby paints its opaque `solid` surface.
-pub fn glass() -> bool {
-    has_backdrop() && transparency_enabled() && LOBBY_SWAP_ALPHA.load(Ordering::Relaxed)
-}
-
 #[cfg(windows)]
 fn win_build() -> u32 {
     crate::reg::Key::open(crate::reg::HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
@@ -163,49 +137,6 @@ fn suppress_caption_color(hwnd: HWND) {
     if !set_ok(hwnd, DWMWA_CAPTION_COLOR, &DWMWA_COLOR_NONE) {
         set(hwnd, DWMWA_CAPTION_COLOR, &DWMWA_COLOR_DEFAULT);
     }
-}
-
-/// Puts the system's acrylic backdrop behind the whole window (the frame
-/// extended into the client area) and says whether it took. Needs Windows 11
-/// 22H2 (build 22621); older systems and failed calls keep the window opaque.
-/// While Windows' transparency effects are off, [`glass`] returns false so the
-/// lobby paints its clean opaque palette, and switches back to acrylic live
-/// when transparency is re-enabled.
-#[cfg(windows)]
-pub fn backdrop(hwnd: HWND) -> bool {
-    let build = win_build();
-    if build < 22621 {
-        crate::log!("lobby: backdrop: build {build} < 22621, staying opaque");
-        return false;
-    }
-    let all = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
-    let ok = unsafe {
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_SYSTEMBACKDROP_TYPE,
-            &DWMSBT_TRANSIENTWINDOW as *const _ as *const _,
-            size_of::<DWM_SYSTEMBACKDROP_TYPE>() as u32,
-        )
-        .is_ok()
-            && DwmExtendFrameIntoClientArea(hwnd, &all).is_ok()
-    };
-    let trans = transparency_enabled();
-    crate::log!(
-        "lobby: backdrop: {}",
-        if ok {
-            if trans { "acrylic" } else { "acrylic attached (system transparency off, painting solid)" }
-        } else {
-            "failed, staying opaque"
-        }
-    );
-    if ok {
-        // Suppress DWM's caption fill (`DWMWA_COLOR_NONE`) instead of
-        // `DWMWA_COLOR_DEFAULT`, which paints the user's accent color across
-        // the caption zone when `DWM\ColorPrevalence = 1`.
-        suppress_caption_color(hwnd);
-        BACKDROP.store(true, Ordering::Relaxed);
-    }
-    ok
 }
 
 /// Applies Windows 11 native Acrylic (`DWMSBT_TRANSIENTWINDOW`), borderless frame
@@ -489,6 +420,8 @@ static PREF_INIT: Once = Once::new();
 static AXES: AtomicU64 = AtomicU64::new(ThemeAxes::DEFAULT.pack());
 static SYS_LIGHT: AtomicBool = AtomicBool::new(false);
 static SYS_LIGHT_READ: Once = Once::new();
+static MOTION_REDUCED: AtomicBool = AtomicBool::new(false);
+static MOTION_READ: Once = Once::new();
 
 fn ensure_pref() {
     PREF_INIT.call_once(|| {
@@ -606,10 +539,47 @@ fn read_system_transparency() -> bool {
 /// macOS: light unless the system appearance is Dark (`AppleInterfaceStyle`).
 #[cfg(target_os = "macos")]
 fn read_system_light() -> bool {
-    std::process::Command::new("/usr/bin/defaults")
-        .args(["read", "-g", "AppleInterfaceStyle"])
-        .output()
-        .map_or(true, |o| !String::from_utf8_lossy(&o.stdout).trim().eq_ignore_ascii_case("dark"))
+    use objc2_foundation::{NSString, NSUserDefaults};
+    let style = NSUserDefaults::standardUserDefaults().stringForKey(&NSString::from_str("AppleInterfaceStyle"));
+    style.is_none_or(|style| !style.to_string().eq_ignore_ascii_case("dark"))
+}
+
+/// Whether the system asks programs not to animate: "Reduce motion" on macOS,
+/// "Animation effects" off on Windows.
+pub fn is_motion_reduced() -> bool {
+    MOTION_READ.call_once(|| MOTION_REDUCED.store(read_motion_reduced(), Ordering::Relaxed));
+    MOTION_REDUCED.load(Ordering::Relaxed)
+}
+
+/// Reads that setting again; true if it changed.
+pub fn refresh_motion() -> bool {
+    let before = is_motion_reduced();
+    let now = read_motion_reduced();
+    MOTION_REDUCED.store(now, Ordering::Relaxed);
+    now != before
+}
+
+#[cfg(target_os = "macos")]
+fn read_motion_reduced() -> bool {
+    objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
+#[cfg(windows)]
+fn read_motion_reduced() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    let mut is_animated = windows::core::BOOL(1);
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL to the pointer, which lives past the call.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut is_animated).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    read.is_ok() && !is_animated.as_bool()
 }
 
 #[cfg(test)]

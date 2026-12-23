@@ -17,7 +17,12 @@ use std::{
 use anyhow::{Context, Result, anyhow};
 use iroh::{EndpointId, SecretKey};
 
-use crate::{files::api::{FileTransferHandle, FileUiEvent, TransferState}, host::HostArgs, install, log, net::{self, PathKind}, node, unreachable::Cause};
+use super::visit::{self, VisitFailure, VisitRequest, VisitSlot, Visited};
+use crate::{
+    assist::{recent::{Recent, RecentList}, vault::Vault},
+    files::api::{FileTransferHandle, FileUiEvent, TransferState},
+    host::HostArgs, install, log, net::{self, PathKind}, node, unreachable::Cause,
+};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snap {
@@ -47,6 +52,9 @@ pub struct Snap {
     /// "My computers" may open terminals and run commands here, and as administrator.
     pub allow_commands: bool,
     pub allow_admin: bool,
+    pub assist: AssistSnap,
+    /// The built-in Tailscale; `None` where this build has no helper for it.
+    pub tailscale: Option<TailscaleSnap>,
     /// User dismissed the lobby banner suggesting enabling Windows transparency effects.
     pub hide_trans_tip: bool,
     /// Show fleet management & batch deployment UI (enabled via `desklink set fleet on`).
@@ -68,6 +76,32 @@ pub struct Snap {
     pub vdisplay_recovery: bool,
     pub vdriver: Option<VDriverSnap>,
     pub vdisplays: Vec<VDispSnap>,
+}
+
+/// Remote assistance on this computer: who has the code or the password may come in.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AssistSnap {
+    pub allowed: bool,
+    /// Empty while assistance is off.
+    pub code: String,
+    /// The device ID; empty without the public nodes, which it is looked up through.
+    pub id: String,
+    pub allow_password: bool,
+    pub has_password: bool,
+    /// Too many wrong tries: nobody new comes in for this long.
+    pub pause_secs: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TailscaleSnap {
+    pub on: bool,
+    /// Tailscale's own word for it ("NeedsLogin", "Starting", "Running"); empty while it is not running.
+    pub state: String,
+    pub login_url: String,
+    pub address: String,
+    pub account: String,
+    pub key_expiry: String,
+    pub problem: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -199,6 +233,10 @@ fn preview_snap() -> String {
     let id = |n: u8| SecretKey::from_bytes(&[n; 32]).public();
     let mut t = format!("me\t{}\t0\t{}\n", id(9), crate::discovery::local_device_form());
     t.push_str("settings\t主力机\t主力机\t1\t1\t0\t0\t0\tzh\t0\tauto\n");
+    t.push_str("control\t1\t0\t0\n");
+    let paused = if std::env::var_os("RC_PREVIEW_STATES").is_some() { 540 } else { 0 };
+    t.push_str(&format!("assist\t1\tK7MP3XQ9\t493 327 013\t0\t0\t{paused}\n"));
+    t.push_str("tailscale\t0\t\t\t\t\t\t\n");
     t.push_str("relay\thttps://relay-a.example.com\thome\t\t23\n");
     t.push_str("relay\thttps://relay-b.example.com\ton\t\t41\n");
     // (n, listed, auto, status, rtt, path, on_lan, name, ask, phone, form)
@@ -228,6 +266,19 @@ fn preview_snap() -> String {
         t.push_str(&format!("code\t{tok_b}\t900\t{txt_b}\n"));
     }
     t
+}
+
+/// The preview's stand-in for going into another computer: `WRNG2345` is a wrong code.
+fn preview_visit(target: &str, typed: &str) -> Result<Visited> {
+    std::thread::sleep(Duration::from_millis(1200));
+    anyhow::ensure!(
+        !typed.replace(' ', "").eq_ignore_ascii_case("WRNG2345"),
+        "{}{}",
+        crate::assist::WRONG_SECRET,
+        crate::i18n::tr("验证码或密码不对，还可以试 4 次", "Wrong code or password, 4 tries left")
+    );
+    let device = target.trim().parse().unwrap_or_else(|_| SecretKey::from_bytes(&[42; 32]).public());
+    Ok(Visited { device, name: crate::i18n::tr("客厅电脑", "Living Room PC").into(), is_password: typed.len() != 8 })
 }
 
 /// Builds a structurally valid `rc1...` connection code for preview builds.
@@ -293,6 +344,27 @@ fn parse_snap(text: &str) -> (Snap, bool, bool, bool) {
                 s.privacy_overlay = on(17);
             }
             "control" => (s.allow_control, s.allow_commands, s.allow_admin) = (g(1) == "1", g(2) == "1", g(3) == "1"),
+            "assist" => {
+                s.assist = AssistSnap {
+                    allowed: g(1) == "1",
+                    code: g(2),
+                    id: g(3),
+                    allow_password: g(4) == "1",
+                    has_password: g(5) == "1",
+                    pause_secs: g(6).parse().unwrap_or(0),
+                };
+            }
+            "tailscale" => {
+                s.tailscale = Some(TailscaleSnap {
+                    on: g(1) == "1",
+                    state: g(2),
+                    login_url: g(3),
+                    address: g(4),
+                    account: g(5),
+                    key_expiry: g(6),
+                    problem: g(7),
+                });
+            }
             "relay" => s.relays.push(Relay { url: g(1), state: g(2), via: g(3), rtt_ms: g(4).parse().ok() }),
             "files-active" => s.files_active = true,
             "files-supported" => s.files_supported = true,
@@ -474,6 +546,10 @@ struct Sh {
     /// The lobby's own messages (sessions, install), not yet shown.
     notes: Mutex<Vec<Note>>,
     job: Mutex<Option<Job>>,
+    visit: Mutex<VisitSlot>,
+    recents: Mutex<RecentList>,
+    /// The passwords the user chose to remember.
+    vault: Vault,
     undoables: Mutex<Vec<(u64, Undoable)>>,
     /// Cached SCM status so UI frames never block on SCM RPCs.
     service_installed: AtomicBool,
@@ -888,6 +964,7 @@ impl Sh {
 impl Backend {
     pub fn start(key: PathBuf, view_args: Vec<String>, lan: bool, visible: bool, own_node: bool) -> Result<Backend> {
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+        let (recents, vault) = (RecentList::beside(&key), Vault::beside(&key));
         let sh = Arc::new(Sh {
             key,
             lan,
@@ -909,6 +986,9 @@ impl Backend {
             vdisplay_recover_failed: AtomicBool::new(false),
             notes: Mutex::default(),
             job: Mutex::default(),
+            visit: Mutex::default(),
+            recents: Mutex::new(recents),
+            vault,
             undoables: Mutex::default(),
             service_installed: AtomicBool::new(false),
             service_other: AtomicBool::new(false),
@@ -1078,11 +1158,10 @@ impl Backend {
 
     /// A request whose answer only matters if it failed (shown as a notice).
     pub fn act(&self, line: &str) {
-        if PREVIEW
-            && let Some(tok) = line.strip_prefix("revoke\t")
-        {
-            self.sh.snap.lock().unwrap().codes.retain(|c| c.token != tok);
-            self.sh.changed();
+        if PREVIEW {
+            if self.preview_request(line).is_none() {
+                self.preview_only();
+            }
             return;
         }
         self.sh.snap_gen.fetch_add(1, Ordering::SeqCst);
@@ -1137,18 +1216,192 @@ impl Backend {
     }
 
     pub fn request(&self, line: &str) -> Result<String> {
-        if PREVIEW && line == "code" {
-            let mut token = [0u8; 8];
-            let _ = getrandom::fill(&mut token);
-            let (tok_hex, text) = preview_make_code(token);
-            self.sh.snap.lock().unwrap().codes.push(Code { token: tok_hex, age_s: 0, text: text.clone() });
-            self.sh.changed();
-            return Ok(text);
+        if PREVIEW && let Some(answer) = self.preview_request(line) {
+            return Ok(answer);
         }
         self.sh.snap_gen.fetch_add(1, Ordering::SeqCst);
         let r = self.sh.request(line);
         self.refresh();
         r
+    }
+
+    /// The preview's answer to a request that only changes what the window shows.
+    fn preview_request(&self, line: &str) -> Option<String> {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let mut snap = self.sh.snap.lock().unwrap();
+        let mut answer = String::new();
+        match fields[..] {
+            ["revoke", token] => snap.codes.retain(|c| c.token != token),
+            ["code"] => {
+                let mut token = [0u8; 8];
+                let _ = getrandom::fill(&mut token);
+                let (token, text) = preview_make_code(token);
+                snap.codes.push(Code { token, age_s: 0, text: text.clone() });
+                answer = text;
+            }
+            ["renew-code"] => {
+                answer = crate::assist::secret::create_code().unwrap_or_default();
+                snap.assist.code = answer.clone();
+            }
+            ["share-address"] => answer = preview_make_code([0xA5; 8]).1,
+            ["remember", _] => {}
+            ["save-password", _] => (snap.assist.has_password, snap.assist.allow_password) = (true, true),
+            ["tailscale-login"] => {
+                snap.tailscale = Some(TailscaleSnap {
+                    on: true,
+                    state: "NeedsLogin".into(),
+                    login_url: "https://login.tailscale.com/".into(),
+                    ..TailscaleSnap::default()
+                });
+            }
+            ["tailscale-logout"] => snap.tailscale = Some(TailscaleSnap::default()),
+            ["set", key, value] => {
+                let on = value == "1";
+                match key {
+                    "allow-control" => snap.allow_control = on,
+                    "allow-commands" => snap.allow_commands = on,
+                    "allow-assist" => {
+                        snap.assist.allowed = on;
+                        snap.assist.code =
+                            if on { crate::assist::secret::create_code().unwrap_or_default() } else { String::new() };
+                    }
+                    "allow-password" => snap.assist.allow_password = on,
+                    "public" => snap.public = on,
+                    "lan" => snap.lan = on,
+                    "boot" => snap.boot = on,
+                    "lock" => snap.lock = on,
+                    "awake" => snap.awake = on,
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        }
+        drop(snap);
+        self.sh.changed();
+        Some(answer)
+    }
+
+    /// Goes into another computer with a code or a password, on a thread;
+    /// `take_visit` tells how it went. Does nothing while one is under way.
+    pub fn start_visit(&self, request: VisitRequest) {
+        let Some(number) = self.sh.visit.lock().unwrap().begin() else { return };
+        self.sh.changed();
+        let b = self.clone();
+        let started = std::thread::Builder::new().name("visit".into()).spawn(move || {
+            let result = b.visit(&request).map_err(|e| VisitFailure::read(&format!("{e:#}")));
+            if let (Err(failure), None, Some(device)) = (&result, &request.typed, &request.device)
+                && failure.is_wrong_secret
+            {
+                b.drop_remembered(device);
+            }
+            if let Ok(visited) = &result
+                && b.sh.visit.lock().unwrap().is_current(number)
+            {
+                b.keep_visit(&request, visited);
+            }
+            b.sh.visit.lock().unwrap().finish(number, result);
+            b.sh.changed();
+        });
+        if let Err(e) = started {
+            self.sh.visit.lock().unwrap().finish(number, Err(VisitFailure::read(&e.to_string())));
+        }
+    }
+
+    pub fn is_visiting(&self) -> bool {
+        self.sh.visit.lock().unwrap().is_running()
+    }
+
+    pub fn take_visit(&self) -> Option<Result<Visited, VisitFailure>> {
+        self.sh.visit.lock().unwrap().take()
+    }
+
+    /// The answer of the one under way is not wanted any more.
+    pub fn cancel_visit(&self) {
+        self.sh.visit.lock().unwrap().cancel();
+        self.sh.changed();
+    }
+
+    fn visit(&self, request: &VisitRequest) -> Result<Visited> {
+        let typed = match (&request.typed, request.device) {
+            (Some(typed), _) => typed.clone(),
+            (None, Some(device)) => self.sh.vault.read(&device)?.unwrap_or_default(),
+            (None, None) => String::new(),
+        };
+        anyhow::ensure!(
+            !typed.is_empty(),
+            "{}",
+            crate::i18n::tr("请输入验证码或固定密码", "Enter the code or the password")
+        );
+        if PREVIEW {
+            return preview_visit(&request.target, &typed);
+        }
+        let answer = self.sh.request(&format!("visit\t{}\t{typed}", request.target.replace(['\t', '\r', '\n'], " ")))?;
+        self.refresh();
+        visit::parse_visited(&answer).with_context(|| format!("bad answer: {answer}"))
+    }
+
+    /// Notes the computer among the recent ones, and its password if the user wants that.
+    fn keep_visit(&self, request: &VisitRequest, visited: &Visited) {
+        let id = visited.device;
+        let has_saved = request.typed.is_none() && visited.is_password;
+        let mut is_remembered = has_saved;
+        if let Some(typed) = request.typed.as_ref().filter(|_| request.should_remember && visited.is_password) {
+            match self.sh.vault.save(&id, typed.trim()) {
+                Ok(()) => is_remembered = true,
+                Err(e) => {
+                    log!("lobby: remember the password: {e:#}");
+                    let text = crate::i18n::tr("没能记住固定密码，下次需要重新输入", "The password could not be remembered; type it again next time");
+                    self.sh.note(Tone::Warn, text);
+                }
+            }
+        }
+        let (platform, form) = self
+            .snap()
+            .devs
+            .iter()
+            .find(|d| d.id == id)
+            .map_or((rc_proto::proto::PLATFORM_PC, 0), |d| (d.platform, d.form));
+        let seen_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut recents = self.sh.recents.lock().unwrap();
+        // Coming in with a code does not take away the password remembered earlier.
+        is_remembered |= recents.items().iter().any(|r| r.device == id && r.is_remembered);
+        let recent = Recent { device: id, name: visited.name.clone(), platform, form, seen_at, is_remembered };
+        match recents.record(recent) {
+            Ok(dropped) => {
+                for old in dropped {
+                    self.forget_password(&old);
+                }
+            }
+            Err(e) => log!("lobby: recent computers: {e:#}"),
+        }
+    }
+
+    fn forget_password(&self, device: &EndpointId) {
+        if let Err(e) = self.sh.vault.remove(device) {
+            log!("lobby: forget the password: {e:#}");
+        }
+    }
+
+    pub fn recents(&self) -> Vec<Recent> {
+        self.sh.recents.lock().unwrap().items().to_vec()
+    }
+
+    /// Takes a computer off the recent ones, with its remembered password.
+    pub fn forget_recent(&self, device: &EndpointId) {
+        self.forget_password(device);
+        if let Err(e) = self.sh.recents.lock().unwrap().remove(device) {
+            log!("lobby: recent computers: {e:#}");
+        }
+        self.sh.changed();
+    }
+
+    /// The remembered password does not let us in any more: the next try asks for one.
+    fn drop_remembered(&self, device: &EndpointId) {
+        self.forget_password(device);
+        if let Err(e) = self.sh.recents.lock().unwrap().set_remembered(device, false) {
+            log!("lobby: recent computers: {e:#}");
+        }
+        self.sh.changed();
     }
 
     /// Runs `line` on a thread; `job` tells how it went.
@@ -2136,6 +2389,25 @@ mod tests {
         assert!(line.contains("init=relay (1200.0 ms)"));
         assert!(line.contains("frame=direct (3.0 ms)"));
         assert!(line.contains("flags=waited_approval"));
+    }
+
+    #[test]
+    fn assist_and_tailscale_lines_are_read() {
+        let snap = parse("assist\t1\tK7MP3XQ9\t493 327 013\t1\t1\t600\ntailscale\t1\tRunning\t\t100.64.0.1\ta@example.com\t2027-01-01T00:00:00Z\t\n");
+        let assist = AssistSnap {
+            allowed: true,
+            code: "K7MP3XQ9".into(),
+            id: "493 327 013".into(),
+            allow_password: true,
+            has_password: true,
+            pause_secs: 600,
+        };
+        assert_eq!(snap.assist, assist);
+        let tailscale = snap.tailscale.unwrap();
+        assert!(tailscale.on && tailscale.problem.is_empty());
+        assert_eq!((tailscale.state.as_str(), tailscale.address.as_str()), ("Running", "100.64.0.1"));
+        let older = parse("control\t1\t0\t0\n");
+        assert_eq!((older.assist, older.tailscale), (AssistSnap::default(), None));
     }
 
     #[test]

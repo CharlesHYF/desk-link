@@ -3,10 +3,7 @@
 //! its traffic lights over a transparent title bar; the lobby draws the rest.
 
 use std::{
-    sync::{
-        Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -112,32 +109,13 @@ fn record_event(key: &winit::event::KeyEvent, mods: ModifiersState, synthetic: b
 
 pub struct Config {
     pub title: &'static str,
+    /// The window's one size, in points.
     pub inner_size: [f64; 2],
-    pub min_inner_size: [f64; 2],
     pub hidden: bool,
 }
 
-/// The title bar's height, and each caption button's width, in points.
+/// The title bar's height in points.
 pub const CAPTION_H: f32 = 36.0;
-pub const CAPTION_BTN_W: f32 = 46.0;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum CaptionBtn {
-    Min,
-    Max,
-    Close,
-}
-
-/// The window's own traffic lights are the caption buttons on a Mac.
-pub fn caption_hot() -> Option<CaptionBtn> {
-    None
-}
-
-static MAXIMIZED: AtomicBool = AtomicBool::new(false);
-
-pub fn maximized() -> bool {
-    MAXIMIZED.load(Ordering::Relaxed)
-}
 
 enum UserEvent {
     RequestRepaint { when: Instant },
@@ -304,9 +282,26 @@ struct ActiveHost<A: LobbyApp> {
     next_repaint: Option<Instant>,
     modifiers: ModifiersState,
     restore_lobby: bool,
+    /// When the system's appearance was last looked at.
+    look_at: Instant,
 }
 
+/// How often the system's appearance is looked at while the window is drawn.
+const LOOK_EVERY: Duration = Duration::from_secs(1);
+
 impl<A: LobbyApp> ActiveHost<A> {
+    /// Follows the system's light or dark appearance and "Reduce motion".
+    fn follow_system_look(&mut self) {
+        if self.look_at.elapsed() < LOOK_EVERY {
+            return;
+        }
+        self.look_at = Instant::now();
+        theme::refresh_motion();
+        if theme::refresh_light() {
+            self.window.set_theme(Some(winit_theme()));
+        }
+    }
+
     fn schedule_repaint(&mut self, when: Instant) {
         self.next_repaint = Some(match self.next_repaint {
             Some(prev) => prev.min(when),
@@ -331,7 +326,7 @@ impl<A: LobbyApp> ActiveHost<A> {
             return;
         }
         self.gpu.resize(size.width, size.height);
-        MAXIMIZED.store(self.window.is_maximized(), Ordering::Relaxed);
+        self.follow_system_look();
 
         egui_winit::update_viewport_info(&mut self.viewport_info, &self.egui_ctx, &self.window, false);
         let mut raw_input = self.egui_state.take_egui_input(&self.window);
@@ -488,7 +483,7 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, usize) -> A> Runner<A, F> {
         let attrs = Window::default_attributes()
             .with_title(self.cfg.title)
             .with_inner_size(LogicalSize::new(self.cfg.inner_size[0], self.cfg.inner_size[1]))
-            .with_min_inner_size(LogicalSize::new(self.cfg.min_inner_size[0], self.cfg.min_inner_size[1]))
+            .with_resizable(false)
             .with_theme(Some(winit_theme()))
             .with_visible(false)
             .with_titlebar_transparent(true)
@@ -533,6 +528,7 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, usize) -> A> Runner<A, F> {
             next_repaint: None,
             modifiers: ModifiersState::empty(),
             restore_lobby: false,
+            look_at: Instant::now(),
         };
         // The first frame while hidden, so the window appears already drawn.
         host.paint(event_loop);

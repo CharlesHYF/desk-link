@@ -254,25 +254,22 @@ impl App {
         // The page spaces its parts itself (the demo's margins); put back at the end.
         let spacing = ui.spacing().item_spacing;
         ui.spacing_mut().item_spacing.y = 0.0;
-        set_title(ui, tr("设置", "Settings"));
+        page_head(ui, tr("设置", "Settings"), tr("改动立即生效", "Changes take effect at once"), |_| {});
+        ui.add_space(20.0);
         let b = self.b.clone();
 
         set_head(ui, tr("本机", "This Device"), None);
         let self_hi = self.settings_highlight(ui.ctx(), SettingsTarget::SelfName);
         let focus_name = std::mem::take(&mut self.focus_name);
-        let mut open_trans_settings = false;
-        let mut theme_toast: Option<String> = None;
-        let theme_diy_open = &mut self.theme_diy_open;
-        let theme_save_due = &mut self.theme_save_due;
-        let show_trans_row = theme::has_backdrop() && !theme::transparency_enabled();
+        let mut copied: Option<String> = None;
         let self_resp = group_highlighted(ui, self_hi, |ui| {
             let name = &mut self.name;
             let saved = &mut self.saved;
             let mut name_row = Item::new(Lead::Icon(ic::RENAME), tr("设备名称", "Device Name"));
-            if snap.me.is_empty() {
+            if snap.assist.id.is_empty() {
                 name_row = name_row.desc(tr("其他设备看到的本机名称", "Name shown to other devices"));
             } else {
-                name_row.device_id = Some(&snap.me);
+                name_row.device_id = Some(&snap.assist.id);
             }
             let copy_id = name_row
                 .first(true)
@@ -313,14 +310,14 @@ impl App {
                     }
                 });
             if copy_id.is_some_and(|r| r.clicked()) {
-                ui.ctx().copy_text(snap.me.clone());
-                theme_toast = Some(tr("已复制本机设备 ID", "Device ID copied").into());
+                ui.ctx().copy_text(snap.assist.id.clone());
+                copied = Some(tr("已复制设备 ID", "Device ID copied").into());
             }
             let cur_lang = i18n::pref();
             Item::new(Lead::Icon(ic::GLOBE), tr("语言", "Language"))
                 .desc(tr(
-                    "界面显示语言（默认跟随 Windows 系统语言）",
-                    "Interface language (Auto follows Windows UI language)",
+                    "界面显示语言，默认跟随系统",
+                    "Interface language; Auto follows the system",
                 ))
                 .right_width(276.0)
                 .show(ui, |ui| {
@@ -334,8 +331,8 @@ impl App {
             let cur_theme = theme::pref();
             Item::new(Lead::Icon(ic::THEME), tr("主题", "Theme"))
                 .desc(tr(
-                    "界面外观（默认跟随 Windows 系统主题）",
-                    "Interface appearance (Auto follows Windows theme)",
+                    "界面外观，默认跟随系统",
+                    "Interface appearance; Auto follows the system",
                 ))
                 .right_width(220.0)
                 .show(ui, |ui| {
@@ -347,93 +344,18 @@ impl App {
                         ui.ctx().request_repaint();
                     }
                 });
-            let cur_axes = theme::axes();
-            let preset_name = theme::PRESETS
-                .iter()
-                .find(|p| cur_axes.matches_preset(p))
-                .map(|p| if is_en() { p.en } else { p.zh });
-            let ambient_desc = match preset_name {
-                Some(name) if is_en() => format!("{name} · ambient glass tint and accent"),
-                Some(name) => format!("当前：{name} · 为毛玻璃添加柔和色彩与动效"),
-                None if is_en() => format!("Custom ({}°) · expand 5-axis tuner", cur_axes.hue),
-                None => format!("自定义（色相 {}°）· 展开 5 根自由轴微调", cur_axes.hue),
-            };
-            Item::new(Lead::Icon(ic::BRUSH), tr("氛围配色", "Ambient Color"))
-                .desc(&ambient_desc)
-                .right_width(280.0)
-                .show(ui, |ui| {
-                    let open_lbl = tr("自定义", "Customize");
-                    let close_lbl = tr("收起", "Hide");
-                    let toggle_min_w = {
-                        let w1 = ui.painter().layout_no_wrap(open_lbl.into(), font(12.0), Color32::PLACEHOLDER).size().x;
-                        let w2 = ui.painter().layout_no_wrap(close_lbl.into(), font(12.0), Color32::PLACEHOLDER).size().x;
-                        // Match Btn::height(28.0) metrics: trail_icon (11 + 5) + horizontal padding (2 * 10).
-                        w1.max(w2) + 36.0
-                    };
-                    let (toggle_label, toggle_icon) = if *theme_diy_open {
-                        (close_lbl, ic::CHEVRON_UP)
-                    } else {
-                        (open_lbl, ic::CHEVRON_DOWN)
-                    };
-                    if Btn::new(toggle_label).trail_icon(toggle_icon).min_width(toggle_min_w).height(28.0).show(ui).clicked() {
-                        *theme_diy_open = !*theme_diy_open;
-                    }
-                    ui.add_space(4.0);
-                    if let Some(picked) = theme_swatch_strip(ui, cur_axes) {
-                        *theme_save_due = None;
-                        b.set_theme_axes(picked);
-                        ui.ctx().request_repaint();
-                    }
-                });
-            if *theme_diy_open
-                && let Some(action) = theme_diy_drawer(ui, cur_axes, !show_trans_row)
-            {
-                match action {
-                    ThemeDiyAction::Drag(next) => {
-                        theme::set_axes(next);
-                        *theme_save_due = Some((next, Instant::now()));
-                        ui.ctx().request_repaint();
-                    }
-                    ThemeDiyAction::Save(next, msg) => {
-                        *theme_save_due = None;
-                        b.set_theme_axes(next);
-                        ui.ctx().request_repaint();
-                        if let Some(m) = msg {
-                            theme_toast = Some(m);
-                        }
-                    }
-                    ThemeDiyAction::CopyCode(code) => {
-                        ui.ctx().copy_text(code);
-                        theme_toast = Some(
-                            tr("已复制主题码，粘贴到任意位置即可应用", "Theme code copied — paste anywhere to apply").into(),
-                        );
-                    }
-                }
-            }
-            if show_trans_row {
-                Item::new(Lead::Icon(ic::INFO), tr("透明效果未开启", "Transparency Effects Off"))
-                    .desc(tr(
-                        "Windows 已关闭「透明效果」，当前以纯色显示；开启后将实时切换为毛玻璃",
-                        "Windows \"Transparency effects\" is off, showing a solid surface; turning it on switches to glass live",
-                    ))
-                    .right_width(150.0)
-                    .show(ui, |ui| {
-                        if Btn::new(tr("打开系统设置", "Open Settings")).show(ui).clicked() {
-                            open_trans_settings = true;
-                        }
-                    });
-            }
         });
-        if let Some(msg) = theme_toast {
+        if let Some(msg) = copied {
             self.toast(Tone::Ok, msg);
-        }
-        if open_trans_settings {
-            self.open_transparency_settings();
         }
         if self.scroll_to_settings == Some(SettingsTarget::SelfName) {
             self.scroll_to_settings = None;
             ui.scroll_to_rect(self_resp.rect, Some(Align::Center));
         }
+
+        ui.add_space(22.0);
+        self.control_settings(ui, snap);
+        self.tailscale_settings(ui, snap);
 
         if !backend::PREVIEW {
             ui.add_space(22.0);
@@ -1075,6 +997,93 @@ impl App {
 
     /// 设置 → 自建中转: the relays this computer owns, tried top to bottom.
     /// A relay code pasted under them adds one; each can go (with 撤回).
+    /// Who may control this computer, and how.
+    fn control_settings(&mut self, ui: &mut egui::Ui, snap: &Snap) {
+        set_head(ui, tr("远程控制", "Remote Control"), None);
+        let b = self.b.clone();
+        let toggle = |ui: &mut egui::Ui, mut on: bool, enabled: bool, key: &str, name: &str| {
+            if switch(ui, &mut on, enabled, name).changed() {
+                b.act(&format!("set\t{key}\t{}", on as u8));
+            }
+        };
+        group(ui, |ui| {
+            let title = tr("允许被控", "Allow Being Controlled");
+            Item::new(Lead::Icon(ic::DESKTOP), title)
+                .desc(tr("关闭后，任何电脑都不能控制本机", "Off: no computer can control this one"))
+                .first(true)
+                .show(ui, |ui| toggle(ui, snap.allow_control, true, "allow-control", title));
+            let title = tr("允许协助", "Allow Assistance");
+            Item::new(Lead::Icon(ic::ASSIST), title)
+                .desc(tr("别人输入验证码后可以控制本机", "Others can control this computer with the code"))
+                .enabled(snap.allow_control)
+                .show(ui, |ui| toggle(ui, snap.assist.allowed, snap.allow_control, "allow-assist", title));
+            Item::new(Lead::Icon(ic::KEY), tr("固定密码", "Password"))
+                .desc(tr("知道设备 ID 和密码的人可以随时控制本机", "Anyone with the ID and the password can control this computer"))
+                .enabled(snap.allow_control)
+                .show(ui, |ui| self.password_controls(ui, snap));
+            let title = tr("允许远程命令", "Allow Remote Commands");
+            Item::new(Lead::Icon(ic::TERM), title)
+                .desc(tr("我的设备可以在本机打开终端和执行命令", "My devices can open a terminal and run commands here"))
+                .enabled(snap.allow_control)
+                .show(ui, |ui| toggle(ui, snap.allow_commands, snap.allow_control, "allow-commands", title));
+        });
+    }
+
+    /// The built-in Tailscale: signed in or not.
+    fn tailscale_settings(&mut self, ui: &mut egui::Ui, snap: &Snap) {
+        let Some(tailscale) = &snap.tailscale else { return };
+        ui.add_space(22.0);
+        set_head(ui, "Tailscale", Some(tr("在外面直连不通时使用", "For when a direct connection fails")));
+        let is_running = tailscale.state == "Running";
+        let has_page = tailscale.login_url.starts_with("https://");
+        let is_starting = tailscale.on && !is_running && !has_page && tailscale.problem.is_empty();
+        let (title, desc) = if !tailscale.problem.is_empty() {
+            (tr("Tailscale 出错", "Tailscale has a problem").to_owned(), tailscale.problem.clone())
+        } else if !tailscale.on {
+            let desc = tr(
+                "两台电脑都登录同一个账号后，在外面也能连回家，不用另外安装 Tailscale",
+                "Sign both computers in to one account to reach home from anywhere; no separate Tailscale needed",
+            );
+            (tr("未登录", "Not signed in").to_owned(), desc.to_owned())
+        } else if is_running {
+            let until = tailscale.key_expiry.get(..10).unwrap_or("");
+            let mut desc = format!("{} · {}", tailscale.account, tailscale.address);
+            if !until.is_empty() {
+                desc += &if is_en() { format!(" · sign in again by {until}") } else { format!(" · 登录到 {until} 有效") };
+            }
+            (tr("已登录", "Signed in").to_owned(), desc)
+        } else if has_page {
+            let desc = tr("请在浏览器里完成登录", "Finish signing in in the browser");
+            (tr("等待登录", "Waiting for sign-in").to_owned(), desc.to_owned())
+        } else {
+            (tr("正在启动…", "Starting…").to_owned(), tr("稍等几秒", "A few seconds").to_owned())
+        };
+        let b = self.b.clone();
+        group(ui, |ui| {
+            let lead = if is_starting { Lead::Spin } else { Lead::Icon(ic::GLOBE) };
+            Item::new(lead, &title).desc(&desc).first(true).right_width(230.0).show(ui, |ui| {
+                if !tailscale.on {
+                    if Btn::new(tr("登录", "Sign In")).look(Look::Primary).show(ui).clicked() {
+                        self.is_signing_in = true;
+                        b.act("tailscale-login");
+                    }
+                    return;
+                }
+                let label = if is_running { tr("退出登录", "Sign Out") } else { tr("取消", "Cancel") };
+                if Btn::new(label).show(ui).clicked() {
+                    self.is_signing_in = false;
+                    b.act("tailscale-logout");
+                }
+                if has_page
+                    && !is_running
+                    && Btn::new(tr("打开登录页", "Open Sign-in Page")).look(Look::Primary).show(ui).clicked()
+                {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(tailscale.login_url.as_str()));
+                }
+            });
+        });
+    }
+
     pub(super) fn relays(&mut self, ui: &mut egui::Ui, snap: &Snap) {
         let job = self.b.job().filter(|j| j.what.starts_with("relay-"));
         let running = job.as_ref().is_some_and(|j| j.answer.is_none());

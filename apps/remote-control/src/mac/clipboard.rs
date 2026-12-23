@@ -467,9 +467,3 @@ pub fn print_copied_files() -> Result<()> {
     }
     Ok(())
 }
-
-/// Copies an RGBA image to the clipboard (the lobby's QR code "copy").
-pub fn copy_image<W>(_window: W, img: &Image) -> Result<()> {
-    let pb = NSPasteboard::generalPasteboard();
-    write(&pb, &Content::Image(img.clone()))
-}

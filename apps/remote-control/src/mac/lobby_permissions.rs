@@ -152,7 +152,7 @@ impl App {
         let step = self.permissions.step;
         dev_reveal(ui, Id::new("card-permissions"), step.is_some(), gap, |ui| {
             let Some(step) = step else { return };
-            let result = Frame::new().fill(w_accent_tint()).corner_radius(16).inner_margin(14).show(ui, |ui| {
+            let result = Frame::new().fill(w_accent_tint()).corner_radius(FIELD_RADIUS).inner_margin(14).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 self.permissions.card(ui, step)
             }).inner;

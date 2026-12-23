@@ -66,23 +66,27 @@ use windows::{
                 DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_SWAP_EFFECT_SEQUENTIAL, DXGI_USAGE_RENDER_TARGET_OUTPUT,
                 IDXGIDevice, IDXGIFactory2, IDXGISwapChain1,
             },
-            Gdi::{CreateSolidBrush, DeleteObject, HBRUSH, InvalidateRect, ScreenToClient},
+            Gdi::{
+                CreateSolidBrush, DeleteObject, GetMonitorInfoW, HBRUSH, InvalidateRect, MONITOR_DEFAULTTONEAREST,
+                MONITORINFO, MonitorFromWindow, ScreenToClient,
+            },
         },
         UI::{
             HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow},
             Input::KeyboardAndMouse::{GetKeyState, TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent},
             WindowsAndMessaging::{
                 CallWindowProcW, EnableMenuItem, GCLP_HBRBACKGROUND, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC,
-                GetClientRect, GetSystemMenu, GetWindowLongPtrW, GetWindowLongW, GetWindowRect, HTCAPTION, HTCLIENT,
-                HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, IsIconic, IsWindowVisible, IsZoomed, MF_BYCOMMAND,
+                GetClientRect, GetSystemMenu, GetWindowLongPtrW, GetWindowLongW, GetWindowRect, HTBORDER, HTBOTTOMRIGHT,
+                HTCAPTION, HTCLIENT, HTCLOSE, HTLEFT, HTMINBUTTON, IsIconic, IsWindowVisible, MF_BYCOMMAND,
                 MF_ENABLED, MF_GRAYED, MINMAXINFO, NCCALCSIZE_PARAMS, PostMessageW, SC_CLOSE, SC_KEYMENU,
                 SC_MAXIMIZE, SC_MINIMIZE, SC_MOVE, SC_RESTORE, SC_SIZE, STYLESTRUCT, SWP_FRAMECHANGED,
                 SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetClassLongPtrW, SetMenuDefaultItem,
                 SetWindowLongPtrW, SetWindowLongW, SetWindowPos, TPM_NONOTIFY, TPM_RETURNCMD, TrackPopupMenu,
                 WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CLOSE, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED,
-                WM_ERASEBKGND, WM_GETMINMAXINFO, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
+                WM_ERASEBKGND, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
                 WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_NCRBUTTONUP, WM_SETTINGCHANGE,
-                WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_STYLECHANGING, WM_SYSCOMMAND, WNDPROC, WS_SYSMENU,
+                WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_STYLECHANGING, WM_SYSCOMMAND, WNDPROC, WS_MAXIMIZEBOX,
+                WS_SYSMENU,
             },
         },
     },
@@ -126,8 +130,8 @@ pub trait LobbyApp {
 
 pub struct Config {
     pub title: &'static str,
+    /// The window's one size, in points.
     pub inner_size: [f64; 2],
-    pub min_inner_size: [f64; 2],
     pub hidden: bool,
 }
 
@@ -161,12 +165,12 @@ fn chrome_brush() -> HBRUSH {
 // ---------------------------------------------------------------------------
 //
 // The system's caption is folded into the client area (`WM_NCCALCSIZE`), so
-// the glass and the lobby's tint run up to the window's top edge; the left,
-// right and bottom frame stay the system's (resize edges, shadow, round
-// corners). The lobby draws the title bar (`ui.rs`); hit testing here makes
-// it move the window, and its buttons the caption buttons, so Windows 11
-// shows the snap layouts over the maximize button. `WS_SYSMENU` stays off:
-// with it, DWM draws its own caption buttons under the translucent tint.
+// the lobby's colour runs up to the window's top edge; the left, right and
+// bottom frame stay the system's (shadow, round corners). The lobby draws the
+// title bar (`ui.rs`); hit testing here makes it move the window, and its
+// buttons the caption buttons. The window has one size: it is not resized,
+// maximized or snapped. `WS_SYSMENU` stays off: with it, DWM draws its own
+// caption buttons.
 
 /// The title bar's height, and each caption button's width, in points.
 pub const CAPTION_H: f32 = 36.0;
@@ -175,7 +179,6 @@ pub const CAPTION_BTN_W: f32 = 46.0;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum CaptionBtn {
     Min,
-    Max,
     Close,
 }
 
@@ -183,7 +186,6 @@ impl CaptionBtn {
     fn from_hit(hit: u32) -> Option<Self> {
         match hit {
             HTMINBUTTON => Some(Self::Min),
-            HTMAXBUTTON => Some(Self::Max),
             HTCLOSE => Some(Self::Close),
             _ => None,
         }
@@ -193,16 +195,14 @@ impl CaptionBtn {
         match b {
             None => 0,
             Some(Self::Min) => 1,
-            Some(Self::Max) => 2,
-            Some(Self::Close) => 3,
+            Some(Self::Close) => 2,
         }
     }
 
     fn of_code(c: u8) -> Option<Self> {
         match c {
             1 => Some(Self::Min),
-            2 => Some(Self::Max),
-            3 => Some(Self::Close),
+            2 => Some(Self::Close),
             _ => None,
         }
     }
@@ -213,17 +213,12 @@ impl CaptionBtn {
 static CAPTION_HOT: AtomicU8 = AtomicU8::new(0);
 static CAPTION_DOWN: AtomicU8 = AtomicU8::new(0);
 static LOBBY_HWND: AtomicIsize = AtomicIsize::new(0);
-/// The lobby's smallest client size in points (`WM_GETMINMAXINFO`).
-static MIN_W: AtomicU32 = AtomicU32::new(0);
-static MIN_H: AtomicU32 = AtomicU32::new(0);
+/// The lobby's client size in points (`WM_GETMINMAXINFO`).
+static FIXED_W: AtomicU32 = AtomicU32::new(0);
+static FIXED_H: AtomicU32 = AtomicU32::new(0);
 
 pub fn caption_hot() -> Option<CaptionBtn> {
     CaptionBtn::of_code(CAPTION_HOT.load(Ordering::Relaxed))
-}
-
-pub fn maximized() -> bool {
-    let h = LOBBY_HWND.load(Ordering::Relaxed);
-    h != 0 && unsafe { IsZoomed(HWND(h as *mut _)) }.as_bool()
 }
 
 /// Re-applies the DWM dark/light frame & border to the lobby window and schedules a repaint.
@@ -239,7 +234,7 @@ pub fn refresh_frame() {
 }
 
 /// The frame's thickness at the left, right and bottom: what the system
-/// keeps around the client area of a resizable window.
+/// keeps around the client area.
 fn frame_insets(hwnd: HWND) -> (i32, i32, i32) {
     let mut r = RECT::default();
     unsafe {
@@ -279,6 +274,20 @@ fn set_client_size(hwnd: HWND, w: i32, h: i32) {
     }
 }
 
+/// The client size in points: `wanted`, or less on a screen too small for it.
+fn fit_on_screen(hwnd: HWND, wanted: [f64; 2], scale: f64) -> [f64; 2] {
+    const MARGIN: f64 = 16.0;
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: `hwnd` is this thread's window, and `info` lives past the call with its size set.
+    let is_known = unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool();
+    if !is_known {
+        return wanted;
+    }
+    let room = |low: i32, high: i32| (f64::from(high - low) / scale - 2.0 * MARGIN).floor().max(320.0);
+    let area = info.rcWork;
+    [wanted[0].min(room(area.left, area.right)), wanted[1].min(room(area.top, area.bottom))]
+}
+
 /// What the pointer at `screen` is over, for a point in the client area.
 fn caption_hit(hwnd: HWND, screen: POINT) -> u32 {
     let mut pt = screen;
@@ -289,15 +298,10 @@ fn caption_hit(hwnd: HWND, screen: POINT) -> u32 {
     if pt.y < 0 || pt.y as f32 >= CAPTION_H * s {
         return HTCLIENT;
     }
-    // The top edge still resizes, as thick as the frame on the other sides.
-    if !unsafe { IsZoomed(hwnd) }.as_bool() && pt.y < frame_insets(hwnd).2 {
-        return HTTOP;
-    }
     let from_right = (client_size(hwnd).0 - 1 - pt.x) as f32 / s;
     match (from_right / CAPTION_BTN_W).floor() as i32 {
         0 => HTCLOSE,
-        1 => HTMAXBUTTON,
-        2 => HTMINBUTTON,
+        1 => HTMINBUTTON,
         _ => HTCAPTION,
     }
 }
@@ -313,8 +317,6 @@ fn set_caption_hot(hwnd: HWND, b: Option<CaptionBtn>) {
 fn caption_click(hwnd: HWND, b: CaptionBtn) {
     let (msg, cmd) = match b {
         CaptionBtn::Min => (WM_SYSCOMMAND, SC_MINIMIZE),
-        CaptionBtn::Max if unsafe { IsZoomed(hwnd) }.as_bool() => (WM_SYSCOMMAND, SC_RESTORE),
-        CaptionBtn::Max => (WM_SYSCOMMAND, SC_MAXIMIZE),
         CaptionBtn::Close => (WM_CLOSE, 0),
     };
     unsafe {
@@ -322,7 +324,7 @@ fn caption_click(hwnd: HWND, b: CaptionBtn) {
     }
 }
 
-/// The window menu (move, size, maximize…), which `WS_SYSMENU` being off
+/// The window menu (move, minimize, close), which `WS_SYSMENU` being off
 /// takes away from the title bar's right click and from Alt+Space.
 fn system_menu(hwnd: HWND, x: i32, y: i32) {
     unsafe {
@@ -330,13 +332,11 @@ fn system_menu(hwnd: HWND, x: i32, y: i32) {
         if menu.is_invalid() {
             return;
         }
-        let zoomed = IsZoomed(hwnd).as_bool();
-        let on = |b: bool| if b { MF_ENABLED } else { MF_GRAYED };
-        let _ = EnableMenuItem(menu, SC_RESTORE, MF_BYCOMMAND | on(zoomed));
-        let _ = EnableMenuItem(menu, SC_MOVE, MF_BYCOMMAND | on(!zoomed));
-        let _ = EnableMenuItem(menu, SC_SIZE, MF_BYCOMMAND | on(!zoomed));
+        for command in [SC_RESTORE, SC_SIZE, SC_MAXIMIZE] {
+            let _ = EnableMenuItem(menu, command, MF_BYCOMMAND | MF_GRAYED);
+        }
+        let _ = EnableMenuItem(menu, SC_MOVE, MF_BYCOMMAND | MF_ENABLED);
         let _ = EnableMenuItem(menu, SC_MINIMIZE, MF_BYCOMMAND | MF_ENABLED);
-        let _ = EnableMenuItem(menu, SC_MAXIMIZE, MF_BYCOMMAND | on(!zoomed));
         let _ = EnableMenuItem(menu, SC_CLOSE, MF_BYCOMMAND | MF_ENABLED);
         let _ = SetMenuDefaultItem(menu, SC_CLOSE, 0);
         let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, x, y, None, hwnd, None).0;
@@ -411,23 +411,24 @@ unsafe extern "system" fn no_erase_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM,
         WM_STYLECHANGING if wparam.0 as i32 == GWL_STYLE.0 => {
             // winit puts the style back whenever it changes a flag.
             let ss = lparam.0 as *mut STYLESTRUCT;
-            unsafe { (*ss).styleNew &= !WS_SYSMENU.0 };
+            unsafe { (*ss).styleNew &= !(WS_SYSMENU.0 | WS_MAXIMIZEBOX.0) };
         }
         WM_NCCALCSIZE if wparam.0 != 0 => {
-            // The system's frame without its caption. Maximized, the window
-            // hangs past the screen by the frame's thickness on every side:
-            // the top keeps that much out of view too.
+            // The system's frame without its caption.
             let params = lparam.0 as *mut NCCALCSIZE_PARAMS;
             let top = unsafe { (*params).rgrc[0].top };
             let r = call(wparam);
-            let inset = if unsafe { IsZoomed(hwnd) }.as_bool() { frame_insets(hwnd).2 } else { 0 };
-            unsafe { (*params).rgrc[0].top = top + inset };
+            unsafe { (*params).rgrc[0].top = top };
             return r;
         }
         WM_NCHITTEST => {
             let r = call(wparam);
             if r.0 as u32 == HTCLIENT {
                 return LRESULT(caption_hit(hwnd, screen()) as isize);
+            }
+            // The edges do not resize it.
+            if matches!(r.0 as u32, HTLEFT..=HTBOTTOMRIGHT) {
+                return LRESULT(HTBORDER as isize);
             }
             return r;
         }
@@ -486,16 +487,18 @@ unsafe extern "system" fn no_erase_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM,
         WM_GETMINMAXINFO => {
             // winit counts the caption that is no longer there.
             let r = call(wparam);
-            let (mw, mh) = (MIN_W.load(Ordering::Relaxed), MIN_H.load(Ordering::Relaxed));
+            let (mw, mh) = (FIXED_W.load(Ordering::Relaxed), FIXED_H.load(Ordering::Relaxed));
             if mw > 0 {
                 let s = unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0;
                 let (l, rr, b) = frame_insets(hwnd);
                 let mmi = lparam.0 as *mut MINMAXINFO;
                 unsafe {
-                    (*mmi).ptMinTrackSize = POINT {
+                    let size = POINT {
                         x: (mw as f32 * s).round() as i32 + l + rr,
                         y: (mh as f32 * s).round() as i32 + b,
                     };
+                    (*mmi).ptMinTrackSize = size;
+                    (*mmi).ptMaxTrackSize = size;
                 }
             }
             return r;
@@ -507,7 +510,7 @@ unsafe extern "system" fn no_erase_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM,
             let old_dpi = unsafe { GetDpiForWindow(hwnd) };
             let r = call(wparam);
             let new_dpi = (wparam.0 & 0xffff) as u32;
-            if old_dpi != 0 && new_dpi != old_dpi && !unsafe { IsZoomed(hwnd) }.as_bool() {
+            if old_dpi != 0 && new_dpi != old_dpi {
                 let k = new_dpi as f32 / old_dpi as f32;
                 set_client_size(hwnd, (old.0 as f32 * k).round() as i32, (old.1 as f32 * k).round() as i32);
             }
@@ -515,23 +518,17 @@ unsafe extern "system" fn no_erase_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM,
         }
         _ => {}
     }
-    // Windows swaps the backdrop for a plain colour while the window is
-    // inactive. Telling the frame it is always active keeps the backdrop; the
-    // title bar then always looks active too.
-    if msg == WM_NCACTIVATE && theme::has_backdrop() {
-        return call(WPARAM(1));
-    }
-    // System appearance or transparency changed (light/dark, "Transparency
-    // effects", or "Show accent color on title bars"), or window re-activated
-    // after returning from Windows Settings: re-apply frame attributes and
-    // repaint so the lobby switches live.
+    // System appearance changed (light/dark, "Animation effects", or "Show
+    // accent color on title bars"), or window re-activated after returning
+    // from Windows Settings: re-apply frame attributes and repaint so the
+    // lobby switches live.
     if msg == WM_DWMCOLORIZATIONCOLORCHANGED
         || msg == WM_SETTINGCHANGE
         || (msg == WM_ACTIVATE && (wparam.0 & 0xffff) != 0)
     {
         let light_changed = theme::refresh_light();
-        let trans_changed = theme::refresh_transparency();
-        if light_changed || trans_changed || msg == WM_DWMCOLORIZATIONCOLORCHANGED {
+        let motion_changed = theme::refresh_motion();
+        if light_changed || motion_changed || msg == WM_DWMCOLORIZATIONCOLORCHANGED {
             theme::lobby_frame(hwnd);
             unsafe {
                 let _ = InvalidateRect(Some(hwnd), None, false);
@@ -1116,7 +1113,6 @@ impl Renderer {
         let size = (size.0.max(1), size.1.max(1));
         let swap_mode = SwapMode::Sequential;
         let gpu = create_gpu_core(hwnd, size, swap_mode)?;
-        theme::set_lobby_swap_alpha(swap_mode == SwapMode::Sequential);
         Ok(Self {
             hwnd,
             size,
@@ -1157,7 +1153,6 @@ impl Renderer {
         self.gpu.swap = Some(swap);
         self.gpu.rtv = Some(rtv);
         self.swap_mode = mode;
-        theme::set_lobby_swap_alpha(mode == SwapMode::Sequential);
         Ok(())
     }
 
@@ -1801,7 +1796,6 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, HWND) -> A> Runner<A, F> {
         let attrs = Window::default_attributes()
             .with_title(self.cfg.title)
             .with_inner_size(LogicalSize::new(self.cfg.inner_size[0], self.cfg.inner_size[1]))
-            .with_min_inner_size(LogicalSize::new(self.cfg.min_inner_size[0], self.cfg.min_inner_size[1]))
             .with_theme(Some(if theme::light() { Theme::Light } else { Theme::Dark }))
             .with_visible(false);
         let window = Arc::new(event_loop.create_window(attrs).context("create lobby window")?);
@@ -1813,13 +1807,15 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, HWND) -> A> Runner<A, F> {
 
         install_no_erase(hwnd);
         LOBBY_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
-        MIN_W.store(self.cfg.min_inner_size[0] as u32, Ordering::Relaxed);
-        MIN_H.store(self.cfg.min_inner_size[1] as u32, Ordering::Relaxed);
+        let s = window.scale_factor();
+        let [width, height] = fit_on_screen(hwnd, self.cfg.inner_size, s);
+        FIXED_W.store(width as u32, Ordering::Relaxed);
+        FIXED_H.store(height as u32, Ordering::Relaxed);
         // The frame again, now without its caption (and `WS_SYSMENU`), and
         // the client size asked for: winit sized the window for a caption.
         unsafe {
             let style = GetWindowLongW(hwnd, GWL_STYLE);
-            SetWindowLongW(hwnd, GWL_STYLE, style & !(WS_SYSMENU.0 as i32));
+            SetWindowLongW(hwnd, GWL_STYLE, style & !((WS_SYSMENU.0 | WS_MAXIMIZEBOX.0) as i32));
             let _ = SetWindowPos(
                 hwnd,
                 None,
@@ -1830,12 +1826,9 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, HWND) -> A> Runner<A, F> {
                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
             );
         }
-        let s = window.scale_factor();
-        set_client_size(hwnd, (self.cfg.inner_size[0] * s).round() as i32, (self.cfg.inner_size[1] * s).round() as i32);
+        set_client_size(hwnd, (width * s).round() as i32, (height * s).round() as i32);
         theme::frame(hwnd, theme::CHROME);
         theme::lobby_frame(hwnd);
-        // Acrylic behind the window where the system has it; opaque otherwise.
-        theme::backdrop(hwnd);
         theme::set_icon(hwnd);
         super::tray::set_window(hwnd);
 

@@ -7,12 +7,12 @@ mod backend;
 pub(crate) mod handoff;
 #[cfg_attr(target_os = "macos", path = "../mac/lobby_host.rs")]
 mod host;
-mod qr;
 #[cfg_attr(target_os = "macos", path = "../mac/lobby_tray.rs")]
 mod tray;
 #[cfg(target_os = "macos")]
 pub(crate) use tray::{ViewerSocket, profile_id};
 mod ui;
+mod visit;
 
 use std::path::PathBuf;
 

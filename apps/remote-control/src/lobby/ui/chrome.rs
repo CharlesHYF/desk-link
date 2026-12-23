@@ -1,11 +1,9 @@
 use super::*;
 
-/// What every popup menu does once a frame, from its first line: the light
-/// along its top edge, the wide part of the demo's `--sh-md` (the popup
-/// shadow is the near part only: a wide blur breaks on a small tooltip),
-/// and the demo's `pop` as it opens (from 90 % and 6 points up, out of its
-/// top right corner; out of the bottom when it opened upwards), on the
-/// spring-soft curve.
+/// What every popup menu does once a frame, from its first line: the wide
+/// part of its shadow (the popup shadow is the near part only: a wide blur
+/// breaks on a small tooltip), and the way it opens (from 96 % and 6 points
+/// up, out of its top right corner; out of the bottom when it opened upwards).
 pub(super) fn chrome_menu_motion(ui: &egui::Ui) {
     let ctx = ui.ctx();
     let layer = ui.layer_id();
@@ -17,30 +15,71 @@ pub(super) fn chrome_menu_motion(ui: &egui::Ui) {
     ctx.data_mut(|d| d.insert_temp(key, pass));
     let Some(st) = egui::AreaState::load(ctx, layer.id) else { return };
     let frame = if st.size.is_some() { st.rect() } else { ui.max_rect().expand(6.0) };
-    ctx.layer_painter(layer).add(chrome_top_light(frame, 14.0, pal().btn_rim));
-    let t = st.last_became_visible_at.map_or(1.0, |t0| ((ctx.input(|i| i.time) - t0) / 0.38) as f32);
-    let p = chrome_spring_soft(t.clamp(0.0, 1.0));
+    let t = st.last_became_visible_at.map_or(1.0, |t0| ((ctx.input(|i| i.time) - t0) / 0.28) as f32);
+    let t = if theme::is_motion_reduced() { 1.0 } else { t };
+    let p = chrome_ease_out(t.clamp(0.0, 1.0));
     // Under every foreground layer, so under the menu.
-    let shade = egui::LayerId::new(Order::Middle, Id::new(("chrome-menu-shade", layer.id)));
-    let (rect, color) = if theme::light() {
-        (frame.shrink(10.0).translate(vec2(0.0, 18.0)), rgba(0x282c36, 0.26))
-    } else {
-        (frame.shrink(8.0).translate(vec2(0.0, 18.0)), rgba(0x000000, 0.6))
-    };
-    ctx.layer_painter(shade).add(chrome_shadow(rect, 14.0, 92.0, color.gamma_multiply(p.clamp(0.0, 1.0))));
+    let below = egui::LayerId::new(Order::Middle, Id::new(("chrome-menu-shade", layer.id)));
+    ctx.layer_painter(below).add(w_shadows(frame, FIELD_RADIUS, shadow_medium(), p));
     if t >= 1.0 {
         ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
-        ctx.set_transform_layer(shade, egui::emath::TSTransform::IDENTITY);
+        ctx.set_transform_layer(below, egui::emath::TSTransform::IDENTITY);
         return;
     }
     ctx.request_repaint();
     let up = ctx.input(|i| i.pointer.press_origin()).is_some_and(|o| frame.bottom() <= o.y + 1.0);
     let origin = if up { frame.right_bottom() } else { frame.right_top() };
-    let s = 0.9 + 0.1 * p;
+    let s = 0.96 + 0.04 * p;
     let dy = if up { 6.0 } else { -6.0 } * (1.0 - p);
     let lift = egui::emath::TSTransform::new(origin.to_vec2() * (1.0 - s) + vec2(0.0, dy), s);
     ctx.set_transform_layer(layer, lift);
-    ctx.set_transform_layer(shade, lift);
+    ctx.set_transform_layer(below, lift);
+}
+
+/// A dialog (`.ch-modal`) `width` wide in the middle of the dimmed window; it
+/// rises into place. True when the dimmed part was clicked.
+pub(super) fn chrome_dialog(ctx: &egui::Context, id: &str, width: f32, add: impl FnOnce(&mut egui::Ui)) -> bool {
+    let screen = ctx.content_rect();
+    let now = ctx.input(|i| i.time);
+    let shown_for = |id: Id| {
+        let since = egui::AreaState::load(ctx, id).and_then(|s| s.last_became_visible_at).map_or(0.0, |t| (now - t) as f32);
+        if theme::is_motion_reduced() { 1.0 } else { (since / 0.46).min(1.0) }
+    };
+    let c = pal();
+    let veil = Id::new((id, "veil"));
+    let fade = chrome_ease_demo((shown_for(veil) * 1.6).min(1.0));
+    let mut outside = false;
+    egui::Area::new(veil).order(Order::Foreground).fixed_pos(screen.min).fade_in(false).show(ctx, |ui| {
+        let (rect, response) = ui.allocate_exact_size(screen.size(), Sense::click());
+        ui.painter().rect_filled(rect, 0.0, c.scrim.gamma_multiply(fade));
+        outside = response.clicked();
+    });
+    let panel = Id::new((id, "panel"));
+    let progress = shown_for(panel);
+    let p = chrome_spring(progress);
+    if progress < 1.0 {
+        ctx.request_repaint();
+    }
+    let width = width.min(screen.width() * 0.92);
+    let shown = egui::Area::new(panel).order(Order::Tooltip).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fade_in(false).show(ctx, |ui| {
+        ui.set_opacity(p.clamp(0.0, 1.0));
+        let under = ui.painter().add(egui::Shape::Noop);
+        let frame = Frame::new().inner_margin(24).show(ui, |ui| {
+            ui.set_width(width - 48.0);
+            add(ui);
+        });
+        let rect = frame.response.rect;
+        let fill = egui::epaint::RectShape::new(rect, CARD_RADIUS, c.pop, Stroke::new(1.0, c.stroke), StrokeKind::Inside);
+        ui.painter().set(under, egui::Shape::Vec(vec![w_shadows(rect, CARD_RADIUS, shadow_large(), 1.0), fill.into()]));
+    });
+    let s = 0.96 + 0.04 * p;
+    let lift = if progress >= 1.0 {
+        egui::emath::TSTransform::IDENTITY
+    } else {
+        egui::emath::TSTransform::new(shown.response.rect.center().to_vec2() * (1.0 - s) + vec2(0.0, 12.0 * (1.0 - p)), s)
+    };
+    ctx.set_transform_layer(shown.response.layer_id, lift);
+    outside
 }
 
 // ---- The window's shell: title bar, motion curves, small painting helpers ----
@@ -89,20 +128,16 @@ pub(super) fn chrome_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
 pub(super) fn chrome_ease(t: f32) -> f32 {
     chrome_bezier(0.25, 0.1, 0.25, 1.0, t)
 }
-/// The demo's `--ease` and `--spring` (`desktop.css` `:root`).
+/// ch-template's `--ch-ease`, `--ch-spring` and `--ch-ease-out`.
 pub(super) fn chrome_ease_demo(t: f32) -> f32 {
-    chrome_bezier(0.2, 0.8, 0.2, 1.0, t)
+    chrome_bezier(0.32, 0.72, 0.0, 1.0, t)
 }
 pub(super) fn chrome_spring(t: f32) -> f32 {
-    chrome_bezier(0.34, 1.56, 0.64, 1.0, t)
+    chrome_bezier(0.34, 1.25, 0.64, 1.0, t)
 }
 pub(super) fn chrome_ease_out(t: f32) -> f32 {
     chrome_bezier(0.16, 1.0, 0.3, 1.0, t)
 }
-pub(super) fn chrome_spring_soft(t: f32) -> f32 {
-    chrome_bezier(0.25, 1.25, 0.4, 1.0, t)
-}
-
 /// A CSS transition: the value heads for `target` over `dur` seconds along
 /// `ease`, from wherever it is when the target changes.
 #[derive(Clone, Copy)]
@@ -123,6 +158,10 @@ impl ChromeTween {
 
 pub(super) fn chrome_tween(ctx: &egui::Context, id: Id, target: f32, dur: f32, ease: fn(f32) -> f32) -> f32 {
     let now = ctx.input(|i| i.time);
+    if theme::is_motion_reduced() {
+        ctx.data_mut(|d| d.insert_temp(id, ChromeTween { from: target, to: target, t0: now - 1.0, dur: 1.0, ease }));
+        return target;
+    }
     let old = ctx.data_mut(|d| d.get_temp::<ChromeTween>(id));
     let tw = match old {
         Some(tw) if tw.to == target => tw,
@@ -146,63 +185,6 @@ pub(super) fn chrome_press(ctx: &egui::Context, id: Id, down: bool) -> f32 {
 /// Scales what is painted by `s` about `c`.
 pub(super) fn chrome_scale_about(c: Pos2, s: f32) -> egui::emath::TSTransform {
     egui::emath::TSTransform::new(c.to_vec2() * (1.0 - s), s)
-}
-
-/// The side pane's colours that `Pal` does not have.
-pub(super) fn chrome_row_hover() -> Color32 {
-    if theme::light() { rgba(0xffffff, 0.5) } else { rgba(0xffffff, 0.035) }
-}
-pub(super) fn chrome_count_on() -> Color32 {
-    let c = pal();
-    if c.tinted {
-        c.av_tint
-    } else if theme::light() {
-        rgba(0x000000, 0.07)
-    } else {
-        rgba(0xffffff, 0.18)
-    }
-}
-pub(super) fn chrome_accent_text() -> Color32 {
-    pal().accent_text
-}
-pub(super) fn chrome_nav_shadow() -> Color32 {
-    if theme::light() { pal().shadow } else { rgba(0x000000, 0.25) }
-}
-
-/// A blurred rounded rect, `blur` the width of its soft edge (CSS blur
-/// radius × 2 looks alike). epaint's soft edge breaks into streaks at the
-/// corners once it nears the rect's short side: past 60 % of it, the rect
-/// grows and the edge narrows by as much, so the shadow reaches as far.
-pub(super) fn chrome_shadow(rect: Rect, radius: f32, blur: f32, color: Color32) -> egui::Shape {
-    let side = rect.width().min(rect.height()).max(0.0);
-    let grow = ((blur - 0.6 * side) / 3.2).max(0.0);
-    egui::epaint::RectShape::filled(rect.expand(grow), radius + grow, color).with_blur_width(blur - 2.0 * grow).into()
-}
-
-/// `box-shadow: inset 0 1px 0 color`: a light along the top inner edge,
-/// thinning out round the corners.
-pub(super) fn chrome_top_light(rect: Rect, radius: f32, color: Color32) -> egui::Shape {
-    use egui::epaint::{CornerRadiusF32, PathShape, PathStroke, tessellator::path::rounded_rectangle};
-    let mut points = Vec::new();
-    let r = rect.shrink(0.5);
-    let rad = (radius - 0.5).max(0.0);
-    rounded_rectangle(&mut points, r, CornerRadiusF32::same(rad));
-    let points: Vec<Pos2> = points.into_iter().filter(|q| q.y <= r.top() + rad + 0.01).collect();
-    let stroke = PathStroke::new_uv(1.0, move |_, q| {
-        let k = if rad <= 0.0 { 1.0 } else { ((r.top() + rad - q.y) / rad).clamp(0.0, 1.0) };
-        color.gamma_multiply(k * k)
-    });
-    egui::Shape::Path(PathShape { points, closed: false, fill: Color32::TRANSPARENT, stroke })
-}
-
-/// The demo's `devices` icon (a screen and a phone), 16 points × `k`,
-/// centred on `at`: the icon font has no such glyph.
-pub(super) fn chrome_icon_devices(p: &egui::Painter, at: Pos2, k: f32, color: Color32) {
-    let q = |x: f32, y: f32| at + vec2((x - 8.0) * k, (y - 8.0) * k);
-    let stroke = Stroke::new(1.6 * k, color);
-    p.rect_stroke(Rect::from_min_max(q(1.5, 3.0), q(10.5, 9.5)), 1.0 * k, stroke, StrokeKind::Middle);
-    p.line_segment([q(4.0, 11.5) - vec2(0.8 * k, 0.0), q(8.0, 11.5) + vec2(0.8 * k, 0.0)], stroke);
-    p.rect_stroke(Rect::from_min_max(q(10.0, 6.5), q(14.5, 13.5)), 0.8 * k, stroke, StrokeKind::Middle);
 }
 
 /// A status dot (`.pdot`), 7 points, with `box-shadow: 0 0 6px` in its
@@ -231,52 +213,12 @@ pub(super) fn chrome_dot(p: &egui::Painter, at: Pos2, color: Color32, glow: bool
     p.circle_filled(at, 3.5, color);
 }
 
-/// The slider under the side pane's page shown (`.nav-ind`): when the page
-/// changes it runs to the new line, stretching on the way (`placeNavInd`).
+/// Under the side pane's page shown: when the page changes it glides to the
+/// new line (`.ch-sidebar__indicator`).
 pub(super) fn chrome_nav_ind(ui: &egui::Ui, slot: egui::layers::ShapeIdx, on: Rect) {
-    #[derive(Clone, Copy)]
-    struct Ind {
-        at: f32,
-        from: f32,
-        t0: f64,
-    }
-    let ctx = ui.ctx();
-    let id = Id::new("chrome-nav-ind");
-    let now = ctx.input(|i| i.time);
-    let mut st = ctx.data_mut(|d| d.get_temp::<Ind>(id)).unwrap_or(Ind { at: f32::NAN, from: on.top(), t0: f64::NEG_INFINITY });
-    if st.at != on.top() {
-        st = if st.at.is_nan() { Ind { at: on.top(), ..st } } else { Ind { at: on.top(), from: st.at, t0: now } };
-        ctx.data_mut(|d| d.insert_temp(id, st));
-    }
-    let t = ((now - st.t0) / 0.56) as f32;
-    let (y, sx, sy) = if t >= 1.0 {
-        (on.top(), 1.0, 1.0)
-    } else {
-        ctx.request_repaint();
-        // The easing runs over the whole animation; the key frames are
-        // linear between them, and the overshoot runs past the last one.
-        let p = chrome_bezier(0.3, 1.2, 0.45, 1.0, t);
-        let mid = st.from + (on.top() - st.from) * 0.62;
-        let lerp = |a: f32, b: f32, k: f32| a + (b - a) * k;
-        if p <= 0.45 {
-            let k = p / 0.45;
-            (lerp(st.from, mid, k), lerp(1.0, 0.97, k), lerp(1.0, 1.22, k))
-        } else {
-            let k = (p - 0.45) / 0.55;
-            (lerp(mid, on.top(), k), lerp(0.97, 1.0, k), lerp(1.22, 1.0, k))
-        }
-    };
-    let rect = Rect::from_center_size(pos2(on.center().x, y + on.height() / 2.0), vec2(on.width() * sx, on.height() * sy));
-    let c = pal();
-    let shadow = chrome_shadow(rect.shrink(4.0).translate(vec2(0.0, 4.0)), 6.0, 28.0, chrome_nav_shadow());
-    let fill = egui::Shape::rect_filled(rect, 10.0, c.nav_ind);
-    let mut shapes = vec![shadow, fill, chrome_top_light(rect, 10.0, c.btn_rim)];
-    if c.tinted {
-        let bar = Rect::from_center_size(pos2(rect.left() + 4.5, rect.center().y), vec2(3.0, 18.0));
-        shapes.push(chrome_shadow(bar, 1.5, 8.0, c.accent_glow));
-        shapes.push(egui::Shape::rect_filled(bar, 1.5, c.accent));
-    }
-    ui.painter().set(slot, egui::Shape::Vec(shapes));
+    let y = chrome_tween(ui.ctx(), Id::new("chrome-nav-ind"), on.top(), 0.46, chrome_spring);
+    let rect = Rect::from_min_size(pos2(on.left(), y), on.size());
+    ui.painter().set(slot, egui::Shape::rect_filled(rect, CONTROL_RADIUS, pal().accent_tint));
 }
 
 /// The page's scroll bar (`.sbar-track`): a thin thumb at the right edge,
@@ -366,61 +308,38 @@ pub(super) fn chrome_scrollbar(ui: &mut egui::Ui, out: &egui::scroll_area::Scrol
     }
 }
 
-/// A toast's icon and its colour, tuned for both the light and dark capsules.
+/// A toast's icon and its colour.
 pub(super) fn chrome_toast_tone(t: Tone) -> (char, Color32) {
-    if theme::light() {
-        match t {
-            Tone::Ok => (ic::OK, hex(0x24a148)),
-            Tone::Info => (ic::INFO, hex(0x0066d6)),
-            Tone::Warn => (ic::WARN, hex(0xd97706)),
-            Tone::Err => (ic::ERR, hex(0xe0352b)),
-        }
-    } else {
-        match t {
-            Tone::Ok => (ic::OK, hex(0x30d158)),
-            Tone::Info => (ic::INFO, hex(0x6cb6ff)),
-            Tone::Warn => (ic::WARN, hex(0xffb340)),
-            Tone::Err => (ic::ERR, hex(0xff6961)),
-        }
+    let c = pal();
+    match t {
+        Tone::Ok => (ic::OK, c.green),
+        Tone::Info => (ic::INFO, c.accent_text),
+        Tone::Warn => (ic::WARN, c.amber),
+        Tone::Err => (ic::ERR, c.red),
     }
 }
 
-/// A toast's close button, 24 round, bare at rest and softly lit on hover.
+/// A toast's close button, 24 square, bare at rest and softly lit on hover.
 pub(super) fn chrome_toast_close(ui: &mut egui::Ui) -> egui::Response {
     let (rect, r) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr("关闭", "Close")));
     let ctx = ui.ctx().clone();
     let hot = chrome_tween(&ctx, r.id.with("bg"), r.hovered() as u8 as f32, 0.2, chrome_ease_demo);
     let press = chrome_press_btn(&ctx, r.id, r.is_pointer_button_down_on());
-    let (hover_bg, fg_idle, fg_hot) = if theme::light() {
-        (rgba(0x000000, 0.07), rgba(0x1d1d1f, 0.45), hex(0x1d1d1f))
-    } else {
-        (rgba(0xffffff, 0.12), rgba(0xffffff, 0.55), Color32::WHITE)
-    };
+    let c = pal();
     ui.with_visual_transform(chrome_scale_about(rect.center(), press), |ui| {
         let p = ui.painter();
         if hot > 0.0 {
-            p.rect_filled(rect, 12.0, hover_bg.gamma_multiply(hot));
+            p.rect_filled(rect, CONTROL_RADIUS, c.fill.gamma_multiply(hot));
         }
-        chrome_icon_close(p, rect.center(), 12.0, fg_idle.lerp_to_gamma(fg_hot, hot));
+        paint_icon(p, rect.center(), ic::CLOSE, 14.0, c.text3.lerp_to_gamma(c.text, hot), 0.0);
     });
     r.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// The demo's `close` icon, `size` points square.
-pub(super) fn chrome_icon_close(p: &egui::Painter, at: Pos2, size: f32, color: Color32) {
-    let k = size / 16.0;
-    let q = |x: f32, y: f32| at + vec2((x - 8.0) * k, (y - 8.0) * k);
-    let stroke = Stroke::new(1.6 * k, color);
-    // Round caps: each end half the stroke further.
-    let d = vec2(0.8, 0.8) * k * std::f32::consts::FRAC_1_SQRT_2;
-    p.line_segment([q(3.5, 3.5) - d, q(12.5, 12.5) + d], stroke);
-    p.line_segment([q(12.5, 3.5) + vec2(d.x, -d.y), q(3.5, 12.5) - vec2(d.x, -d.y)], stroke);
-}
-
-/// `button:active { transform: scale(.93) }`.
+/// `button:active { transform: scale(.96) }`.
 pub(super) fn chrome_press_btn(ctx: &egui::Context, id: Id, down: bool) -> f32 {
-    chrome_tween(ctx, id.with("chrome-press"), if down { 0.93 } else { 1.0 }, if down { 0.1 } else { 0.45 }, chrome_spring)
+    chrome_tween(ctx, id.with("chrome-press"), if down { 0.96 } else { 1.0 }, if down { 0.09 } else { 0.46 }, chrome_spring)
 }
 
 /// A card at the foot of the side pane (`.relays`): its title with 管理
@@ -438,13 +357,13 @@ pub(super) fn chrome_side_card(ui: &mut egui::Ui, title: &str, lines: &[(Color32
     let press = chrome_press(&ctx, r.id, r.is_pointer_button_down_on());
     ui.with_visual_transform(chrome_scale_about(card.center(), press), |ui| {
         let p = ui.painter();
-        p.rect(card, 14.0, pal().card.lerp_to_gamma(pal().fill_hover, bg), Stroke::new(1.0, pal().stroke), StrokeKind::Inside);
-        p.add(chrome_top_light(card, 14.0, pal().btn_rim));
+        let border = Stroke::new(1.0, pal().stroke.lerp_to_gamma(pal().stroke_hover, bg));
+        p.rect(card, FIELD_RADIUS, pal().card, border, StrokeKind::Inside);
         let (x0, x1) = (card.left() + 10.0, card.right() - 10.0);
         let hy = card.top() + 10.0 + 8.7;
         p.text(pos2(x0, hy), Align2::LEFT_CENTER, title, font(12.0), pal().text2);
         if go_a > 0.0 {
-            p.text(pos2(x1 + go_x, hy), Align2::RIGHT_CENTER, tr("管理", "Manage"), font(11.0), chrome_accent_text().gamma_multiply(go_a));
+            p.text(pos2(x1 + go_x, hy), Align2::RIGHT_CENTER, tr("管理", "Manage"), font(11.0), pal().accent_text.gamma_multiply(go_a));
         }
         for (i, (dot, glow, left, right)) in lines.iter().enumerate() {
             let cy = card.top() + 10.0 + 17.4 + 4.0 + 22.0 * i as f32 + 11.0;
@@ -459,165 +378,68 @@ pub(super) fn chrome_side_card(ui: &mut egui::Ui, title: &str, lines: &[(Color32
     r.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// A convex polygon filled with a colour that varies with the position
-/// (a gradient), its edge anti-aliased like egui's own fills.
-pub(super) fn chrome_fill_convex(p: &egui::Painter, points: &[Pos2], color_at: impl Fn(Pos2) -> Color32) {
-    let n = points.len();
-    if n < 3 {
-        return;
-    }
-    let area: f32 = (0..n).map(|i| points[i].x * points[(i + 1) % n].y - points[(i + 1) % n].x * points[i].y).sum();
-    let out = if area > 0.0 { -1.0 } else { 1.0 };
-    let feather = 1.0 / p.ctx().pixels_per_point();
-    let mut mesh = egui::Mesh::default();
-    for i in 0..n {
-        let prev = points[(i + n - 1) % n];
-        let cur = points[i];
-        let next = points[(i + 1) % n];
-        let edge_n = |a: Pos2, b: Pos2| {
-            let d = (b - a).normalized();
-            vec2(d.y, -d.x) * out
-        };
-        let n0 = edge_n(prev, cur);
-        let n1 = edge_n(cur, next);
-        let mut nm = (n0 + n1).normalized();
-        let cos = nm.dot(n1).max(0.3);
-        nm /= cos;
-        let c = color_at(cur);
-        mesh.colored_vertex(cur - nm * 0.5 * feather, c);
-        mesh.colored_vertex(cur + nm * 0.5 * feather, Color32::TRANSPARENT);
-    }
-    for i in 1..n as u32 - 1 {
-        mesh.add_triangle(0, 2 * i, 2 * (i + 1));
-    }
-    for i in 0..n as u32 {
-        let j = (i + 1) % n as u32;
-        mesh.add_triangle(2 * i, 2 * i + 1, 2 * j);
-        mesh.add_triangle(2 * j, 2 * i + 1, 2 * j + 1);
-    }
-    p.add(mesh);
+/// DeskLink's own icon, `size` points square, centred on `at`.
+pub(super) fn chrome_app_icon(ui: &egui::Ui, at: Pos2, size: f32) {
+    let key = Id::new("chrome-app-icon");
+    let ctx = ui.ctx();
+    let texture = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(|| {
+        let handle = ctx.load_texture("app-icon", read_app_icon(), egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(key, handle.clone()));
+        handle
+    });
+    let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    ui.painter().image(texture.id(), Rect::from_center_size(at, Vec2::splat(size)), whole, Color32::WHITE);
 }
 
-/// The app's icon (`appIconSvg` in the demo), 16 points square at `at`.
-pub(super) fn chrome_app_icon(p: &egui::Painter, at: Pos2) {
-    use egui::epaint::{CornerRadiusF32, tessellator::path::rounded_rectangle};
-    let r = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(at + vec2(x, y), vec2(w, h));
-    let mut pts = Vec::new();
-    let back = r(5.0, 1.0, 10.0, 8.5);
-    rounded_rectangle(&mut pts, back, CornerRadiusF32::same(1.6));
-    let (ba, bb) = (hex(0xb5d2f2), hex(0x7da6d8));
-    chrome_fill_convex(p, &pts, |q| {
-        let t = (((q.x - back.left()) / back.width() + (q.y - back.top()) / back.height()) / 2.0).clamp(0.0, 1.0);
-        ba.lerp_to_gamma(bb, t)
-    });
-    p.rect_filled(r(6.0, 3.5, 8.0, 4.8), 0.7, Color32::from_white_alpha(97));
-
-    let body = r(0.5, 5.0, 11.5, 10.0);
-    pts.clear();
-    rounded_rectangle(&mut pts, body, CornerRadiusF32::same(1.8));
-    let (a, b) = (hex(0x4c76ad), hex(0x2e5180));
-    chrome_fill_convex(p, &pts, |q| {
-        let t = (((q.x - body.left()) / body.width() + (q.y - body.top()) / body.height()) / 2.0).clamp(0.0, 1.0);
-        a.lerp_to_gamma(b, t)
-    });
-    p.rect_filled(r(2.0, 6.1, 2.2, 1.0), 0.5, hex(0x9ec8f7));
-    p.rect_filled(r(1.7, 8.0, 9.1, 5.8), 0.8, hex(0x1f375b).gamma_multiply(0.78));
-
-    // The pixel pointer: outline, white fill, and cool shade pixel.
-    for (x, y, w) in [
-        (10, 8, 1), (10, 9, 2), (10, 10, 1), (12, 10, 1), (10, 11, 1), (13, 11, 1), (10, 12, 1), (15, 12, 1),
-        (10, 13, 1), (12, 13, 1), (14, 13, 2), (10, 14, 2), (13, 14, 1), (15, 14, 1), (14, 15, 2),
-    ] {
-        p.rect_filled(r(x as f32, y as f32, w as f32, 1.0), 0.0, hex(0x1a2f4e));
+/// The icon's pixels; an empty picture if the file in the program cannot be read.
+fn read_app_icon() -> egui::ColorImage {
+    let blank = || egui::ColorImage::filled([1, 1], Color32::TRANSPARENT);
+    let bytes: &[u8] = include_bytes!("../../../assets/icon-128.png");
+    let Ok(mut reader) = png::Decoder::new(std::io::Cursor::new(bytes)).read_info() else { return blank() };
+    let mut pixels = vec![0; reader.output_buffer_size()];
+    let Ok(info) = reader.next_frame(&mut pixels) else { return blank() };
+    if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+        return blank();
     }
-    for (x, y, w) in [(11, 10, 1), (11, 11, 2), (11, 12, 2), (11, 13, 1), (13, 13, 1), (14, 14, 1)] {
-        p.rect_filled(r(x as f32, y as f32, w as f32, 1.0), 0.0, Color32::WHITE);
-    }
-    p.rect_filled(r(13.0, 12.0, 2.0, 1.0), 0.0, hex(0xc6def8));
+    egui::ColorImage::from_rgba_unmultiplied([info.width as usize, info.height as usize], &pixels[..info.buffer_size()])
 }
 
-/// The title bar (`#win .titlebar`): the app's icon and name on the left,
-/// the caption buttons on the right. It is the window's own surface; the
-/// host makes it drag the window and hands it the buttons' pointer state.
+/// The title bar: it drags the window, and on Windows has the minimize and
+/// close buttons. The window has one size, so there is nothing to maximize.
 pub(super) fn chrome_titlebar(ui: &mut egui::Ui) {
     let bar = ui.max_rect();
-    // macOS: the window's own traffic lights are on the left; the bar moves
-    // the window, a double click zooms it.
+    // macOS: the window's own traffic lights are on the left; the bar moves the window.
     #[cfg(target_os = "macos")]
     {
         let r = ui.interact(bar, Id::new("chrome-drag"), Sense::click_and_drag());
         if r.drag_started_by(egui::PointerButton::Primary) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
         }
-        if r.double_clicked() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!host::maximized()));
-        }
-        let p = ui.painter();
-        chrome_app_icon(p, pos2(bar.left() + 84.0, bar.center().y - 8.0));
-        p.text(
-            pos2(bar.left() + 109.0, bar.center().y),
-            Align2::LEFT_CENTER,
-            "DeskLink",
-            FontId::new(12.0, FontFamily::Name(CHROME_LATIN.into())),
-            pal().text2,
-        );
-        return;
     }
-    #[allow(unreachable_code)]
-    let p = ui.painter();
-    chrome_app_icon(p, pos2(bar.left() + 14.0, bar.center().y - 8.0));
-    p.text(
-        pos2(bar.left() + 39.0, bar.center().y),
-        Align2::LEFT_CENTER,
-        "DeskLink",
-        FontId::new(12.0, FontFamily::Name(CHROME_LATIN.into())),
-        pal().text2,
-    );
-    let hot = host::caption_hot();
-    let maxed = host::maximized();
-    for (i, b) in [host::CaptionBtn::Close, host::CaptionBtn::Max, host::CaptionBtn::Min].into_iter().enumerate() {
-        let rect = Rect::from_min_max(
-            pos2(bar.right() - host::CAPTION_BTN_W * (i + 1) as f32, bar.top()),
-            pos2(bar.right() - host::CAPTION_BTN_W * i as f32, bar.bottom()),
-        );
-        let t = ui.ctx().animate_bool_with_time_and_easing(Id::new(("chrome-cap", i)), hot == Some(b), 0.12, chrome_ease);
-        let close = b == host::CaptionBtn::Close;
-        let (fill, on) = if close { (hex(0xc42b1c), Color32::WHITE) } else { (pal().fill, pal().text) };
-        if t > 0.0 {
-            p.rect_filled(rect, 0.0, fill.gamma_multiply(t));
-        }
-        let color = pal().text2.lerp_to_gamma(on, t);
-        // Windows 11 caption glyphs (~10pt wide, 1.1pt stroke) matching the viewer toolbar.
-        let c = rect.center();
-        let s = 4.8;
-        let stroke = Stroke::new(1.1, color);
-        match b {
-            host::CaptionBtn::Min => {
-                p.line_segment([c - vec2(s, 0.0), c + vec2(s, 0.0)], stroke);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let p = ui.painter();
+        let hot = host::caption_hot();
+        for (i, b) in [host::CaptionBtn::Close, host::CaptionBtn::Min].into_iter().enumerate() {
+            let rect = Rect::from_min_max(
+                pos2(bar.right() - host::CAPTION_BTN_W * (i + 1) as f32, bar.top()),
+                pos2(bar.right() - host::CAPTION_BTN_W * i as f32, bar.bottom()),
+            );
+            let t = ui.ctx().animate_bool_with_time_and_easing(Id::new(("chrome-cap", i)), hot == Some(b), 0.12, chrome_ease);
+            let close = b == host::CaptionBtn::Close;
+            let (fill, on) = if close { (hex(0xc42b1c), Color32::WHITE) } else { (pal().fill_hover, pal().text) };
+            if t > 0.0 {
+                p.rect_filled(rect, 0.0, fill.gamma_multiply(t));
             }
-            host::CaptionBtn::Max if maxed => {
-                // Overlapping double-square restore icon: 8x8 front square + 2pt offset back L.
-                let o = 2.0;
-                let front = Rect::from_min_max(c + vec2(-s, -s + o), c + vec2(s - o, s));
-                p.rect_stroke(front, 1.0, stroke, StrokeKind::Middle);
-                p.add(egui::Shape::line(
-                    vec![
-                        c + vec2(-s + o, -s + o),
-                        c + vec2(-s + o, -s),
-                        c + vec2(s, -s),
-                        c + vec2(s, s - o),
-                        c + vec2(s - o, s - o),
-                    ],
-                    stroke,
-                ));
-            }
-            host::CaptionBtn::Max => {
-                let sq = Rect::from_center_size(c, vec2(s * 2.0, s * 2.0));
-                p.rect_stroke(sq, 1.2, stroke, StrokeKind::Middle);
-            }
-            host::CaptionBtn::Close => {
+            // Windows 11 caption glyphs (~10pt wide, 1.1pt stroke) matching the viewer toolbar.
+            let c = rect.center();
+            let s = 4.8;
+            let stroke = Stroke::new(1.1, pal().text2.lerp_to_gamma(on, t));
+            if close {
                 p.line_segment([c + vec2(-s, -s), c + vec2(s, s)], stroke);
                 p.line_segment([c + vec2(s, -s), c + vec2(-s, s)], stroke);
+            } else {
+                p.line_segment([c - vec2(s, 0.0), c + vec2(s, 0.0)], stroke);
             }
         }
     }
@@ -627,63 +449,42 @@ pub(super) fn chrome_titlebar(ui: &mut egui::Ui) {
 impl App {
     pub(super) fn left(&mut self, ui: &mut egui::Ui, snap: &Snap) {
         ui.spacing_mut().item_spacing.y = 0.0;
-        let ctx = ui.ctx().clone();
-        // This computer (`.me`): a click goes to its name in Settings.
-        let (rect, me) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
-        me.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr("修改本机设备名称", "Change this device's name")));
-        let bg = chrome_tween(&ctx, me.id.with("bg"), me.hovered() as u8 as f32, 0.2, chrome_ease_demo);
-        let press = chrome_press(&ctx, me.id, me.is_pointer_button_down_on());
-        ui.with_visual_transform(chrome_scale_about(rect.center(), press), |ui| {
-            let p = ui.painter();
-            if bg > 0.0 {
-                p.rect_filled(rect, 14.0, pal().fill.gamma_multiply(bg));
-            }
-            let c = pal();
-            let av = Rect::from_min_size(pos2(rect.left() + 8.0, rect.center().y - 20.0), Vec2::splat(40.0));
-            let (av_bg, av_edge, av_fg) = if c.tinted { (c.av_tint, c.av_ring, c.av_fg) } else { (c.av, c.stroke, c.text) };
-            p.rect(av, 10.0, av_bg, Stroke::new(1.0, av_edge), StrokeKind::Inside);
-            glyph(p, av.center(), self_form_icon(snap.form), 17.0, av_fg);
-            let x = av.right() + 12.0;
-            let name = if snap.name.is_empty() { "…" } else { &snap.name };
-            let g = one_line(ui, name, bold(16.0), pal().text, rect.right() - x - 8.0);
-            p.galley(pos2(x, rect.top() + 19.3 - g.size().y / 2.0), g, pal().text);
-            let state = if snap.me.is_empty() {
-                tr("本机 · 正在启动", "This PC · Starting")
-            } else if snap.host_only {
-                tr("本机 · 只被控", "This PC · Host Only")
-            } else {
-                tr("本机", "This PC")
-            };
-            p.text(pos2(x, rect.top() + 38.0), Align2::LEFT_CENTER, state, font(12.0), pal().text2);
-        });
-        if me
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(tr("点击前往设置修改设备名称", "Click to change device name in Settings"))
-            .clicked()
-        {
-            self.jump_settings(SettingsTarget::SelfName);
-        }
-        ui.add_space(14.0);
+        let (brand, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
+        chrome_app_icon(ui, pos2(brand.left() + 22.0, brand.center().y), 32.0);
+        ui.painter().text(pos2(brand.left() + 46.0, brand.center().y), Align2::LEFT_CENTER, "DeskLink", bold(17.0), pal().text);
+        ui.add_space(18.0);
 
         // The slider goes under the lines, where the page shown is.
         let ind = ui.painter().add(egui::Shape::Noop);
-        let dev = nav(ui, ic::DEVICES, tr("设备", "Devices"), self.page == Page::Devices, Some(snap.devs.len()));
-        ui.add_space(3.0);
-        let set = nav(ui, ic::GEAR, tr("设置", "Settings"), self.page == Page::Settings, None);
-        chrome_nav_ind(ui, ind, if self.page == Page::Devices { dev.rect } else { set.rect });
-        if dev.clicked() {
-            self.set_page(Page::Devices);
+        let asks = snap.devs.iter().filter(|d| d.ask == Ask::In).count();
+        let mut on = None;
+        for (page, icon, label) in [
+            (Page::Assist, ic::ASSIST, tr("远程协助", "Remote Assistance")),
+            (Page::Devices, ic::DEVICES, tr("我的设备", "My Devices")),
+            (Page::Settings, ic::GEAR, tr("设置", "Settings")),
+        ] {
+            if snap.host_only && page == Page::Devices && self.page != page && asks == 0 {
+                continue;
+            }
+            let count = (page == Page::Devices && asks > 0).then_some(asks);
+            let line = nav(ui, icon, label, self.page == page, count);
+            ui.add_space(4.0);
+            if self.page == page {
+                on = Some(line.rect);
+            }
+            if line.clicked() {
+                self.set_page(page);
+            }
         }
-        if set.clicked() {
-            self.set_page(Page::Settings);
+        if let Some(rect) = on {
+            chrome_nav_ind(ui, ind, rect);
         }
 
-        // At the foot: the virtual displays on, then the relays.
+        // At the foot: this computer, over it the relays, then the virtual displays on.
         let relays: Vec<_> = snap.relays.iter().filter(|r| !self.hidden_relay(&r.url)).collect();
-        if relays.is_empty() && snap.vdisplays.is_empty() {
-            return;
-        }
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            self.this_computer(ui, snap);
+            ui.add_space(8.0);
             if !relays.is_empty() {
                 let lines: Vec<_> = relays
                     .iter()
@@ -713,7 +514,7 @@ impl App {
                     .iter()
                     .map(|vd| {
                         let name = if is_en() { format!("Virtual {}", vd.slot) } else { format!("虚拟屏 {}", vd.slot) };
-                        (chrome_accent_text(), true, name, format!("{}×{}", vd.width, vd.height))
+                        (pal().accent_text, true, name, format!("{}×{}", vd.width, vd.height))
                     })
                     .collect();
                 let r = chrome_side_card(ui, tr("虚拟屏", "Virtual Displays"), &lines, tr("管理虚拟屏", "Manage virtual displays"));
@@ -724,6 +525,39 @@ impl App {
                 }
             }
         });
+    }
+
+    /// This computer at the foot of the side pane: its name and whether it
+    /// can be controlled. A click goes to its name in Settings.
+    fn this_computer(&mut self, ui: &mut egui::Ui, snap: &Snap) {
+        let ctx = ui.ctx().clone();
+        let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tr("修改本机设备名称", "Change this device's name")));
+        let hot = chrome_tween(&ctx, r.id.with("bg"), r.hovered() as u8 as f32, 0.18, chrome_ease_demo);
+        let c = pal();
+        let (dot, state) = if snap.me.is_empty() {
+            (c.gone, tr("正在启动", "Starting"))
+        } else if !snap.allow_control {
+            (c.gone, tr("不允许被控", "Control is off"))
+        } else if self.b.trouble().is_some() {
+            (c.amber, tr("未连接网络", "Not connected"))
+        } else {
+            (c.green, tr("可以被控制", "Ready to be controlled"))
+        };
+        let p = ui.painter();
+        p.rect_filled(rect, FIELD_RADIUS, c.fill.gamma_multiply(0.6 + 0.4 * hot));
+        let tile = Rect::from_min_size(pos2(rect.left() + 9.0, rect.center().y - 17.0), Vec2::splat(34.0));
+        p.rect_filled(tile, CONTROL_RADIUS, c.accent_tint);
+        glyph(p, tile.center(), self_form_icon(snap.form), 16.0, c.accent_text);
+        let x = tile.right() + 10.0;
+        let name = if snap.name.is_empty() { "…" } else { &snap.name };
+        let name = one_line(ui, name, bold(13.5), c.text, rect.right() - x - 8.0);
+        p.galley(pos2(x, rect.center().y - 9.0 - name.size().y / 2.0), name, c.text);
+        chrome_dot(p, pos2(x + 3.5, rect.center().y + 10.0), dot, false);
+        p.text(pos2(x + 13.0, rect.center().y + 10.0), Align2::LEFT_CENTER, state, font(11.5), c.text2);
+        if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            self.jump_settings(SettingsTarget::SelfName);
+        }
     }
 
     /// What is going on now, above the device list; each banner folds away
@@ -832,60 +666,12 @@ impl App {
         });
         self.update_later |= later;
 
-        let show_trans_tip = theme::has_backdrop()
-            && !theme::transparency_enabled()
-            && !snap.hide_trans_tip
-            && !self.trans_tip_dismissed
-            && snap.hosting.is_none();
-        let mut open_trans = false;
-        let mut dismiss_trans = false;
-        dev_reveal(ui, Id::new("card-trans"), show_trans_tip, GAP, |ui| {
-            banner(
-                ui,
-                Tint::Blue,
-                Lead::Icon(ic::THEME),
-                tr(
-                    "开启 Windows「透明效果」可体验毛玻璃界面",
-                    "Turn on Windows \"Transparency effects\" for the translucent glass look",
-                ),
-                |ui| {
-                    if Btn::new(tr("去开启", "Open Settings")).look(Look::Primary).show(ui).clicked() {
-                        open_trans = true;
-                    }
-                    if Btn::new(tr("不再提示", "Dismiss")).look(Look::Ghost).show(ui).clicked() {
-                        dismiss_trans = true;
-                    }
-                },
-            )
-        });
-        if open_trans {
-            self.open_transparency_settings();
-        }
-        if dismiss_trans {
-            self.trans_tip_dismissed = true;
-            b.act("set\thide-trans-tip\t1");
-        }
-
     }
 
-    pub(super) fn open_transparency_settings(&mut self) {
-        let res = crate::doctor::open_shell_target("ms-settings:easeofaccess-visualeffects")
-            .or_else(|_| crate::doctor::open_shell_target("ms-settings:personalization-colors"));
-        if let Err(e) = res {
-            let msg = if is_en() {
-                format!("Could not open Windows Settings: {e:#}")
-            } else {
-                format!("无法打开 Windows 设置：{e:#}")
-            };
-            self.toast(Tone::Err, msg);
-        }
-    }
-
-
-    /// The toasts (`.toast`): dark islands stacked under the title bar, in
-    /// the middle of the window, the newest at the bottom. One opens out of
-    /// its top like the demo's `island` and shrinks away upwards (`.out`).
-    pub(super) fn toasts(&mut self, ctx: &egui::Context, _area: Rect) {
+    /// The toasts (`.ch-toast`): cards stacked under the title bar, in the
+    /// middle of the window, the newest at the bottom. One drops in from
+    /// above and goes back up.
+    pub(super) fn toasts(&mut self, ctx: &egui::Context, area: Rect) {
         if self.toasts.is_empty() {
             return;
         }
@@ -902,20 +688,20 @@ impl App {
             t.last_tick = now;
             let age = t.born.elapsed().as_secs_f32();
             animating |= age < TOAST_IN || t.closing.is_some();
-            // In: the transform eases over the whole .6 s; the opacity is
-            // full by 45 % of it (`@keyframes island`).
-            let p = chrome_spring_soft((age / TOAST_IN).min(1.0));
-            let (mut sx, mut sy, mut ty) = (0.35 + 0.65 * p, 0.5 + 0.5 * p, -14.0 * (1.0 - p));
-            let mut alpha = chrome_spring_soft((age / (0.45 * TOAST_IN)).min(1.0)).clamp(0.0, 1.0);
+            // In: the movement takes the whole time; the opacity is full by 45 % of it.
+            let still = theme::is_motion_reduced();
+            let p = if still { 1.0 } else { chrome_spring((age / TOAST_IN).min(1.0)) };
+            let (mut sx, mut sy, mut ty) = (0.94 + 0.06 * p, 0.94 + 0.06 * p, -18.0 * (1.0 - p));
+            let mut alpha = if still { 1.0 } else { chrome_ease_out((age / (0.45 * TOAST_IN)).min(1.0)) };
             if let Some(c) = t.closing {
                 // Out: `opacity .25s`, `transform .3s var(--ease)`, cut off
                 // when the toast is taken away.
                 let s = c.elapsed().as_secs_f32();
                 let k = chrome_ease_demo((s / 0.3).min(1.0));
-                (sx, sy, ty) = (sx * (1.0 - 0.15 * k), sy * (1.0 - 0.4 * k), ty - 10.0 * k);
+                (sx, sy, ty) = (sx * (1.0 - 0.04 * k), sy * (1.0 - 0.04 * k), ty - 10.0 * k);
                 alpha *= 1.0 - chrome_ease((s / 0.25).min(1.0));
             }
-            let origin = pos2(screen.center().x, y);
+            let origin = pos2(area.center().x, y);
             let content_k = 0.5 * (sx + sy);
             let lift = egui::emath::TSTransform::new(origin.to_vec2() * (1.0 - content_k) + vec2(0.0, sy * ty), content_k);
             let (mut close, mut undo) = (false, false);
@@ -928,9 +714,7 @@ impl App {
                 .show(ctx, |ui| {
                     ui.set_opacity(alpha);
                     let bg = ui.painter().add(egui::Shape::Noop);
-                    let light = theme::light();
-                    let text_col = if light { hex(0x1d1d1f) } else { hex(0xf5f5f7) };
-                    let undo_col = if light { hex(0x0066d6) } else { hex(0x6cb6ff) };
+                    let (text_col, undo_col) = (pal().text, pal().accent_text);
                     let inner = ui.with_visual_transform(lift, |ui| {
                         let v = if t.undo.is_some() { 3 } else { 4 };
                         Frame::new().inner_margin(Margin { left: 12, right: 6, top: v, bottom: v }).show(ui, |ui| {
@@ -952,26 +736,19 @@ impl App {
                             });
                         })
                     });
-                    // Light frosted capsule with an outside-only soft drop shadow.
                     let rect = inner.inner.response.rect;
                     let rect = Rect::from_min_size(rect.min, vec2(rect.width(), rect.height().max(34.0)));
                     let q = |p: Pos2| pos2(origin.x + sx * (p.x - origin.x), origin.y + sy * (p.y - origin.y + ty));
                     let island = Rect::from_min_max(q(rect.min), q(rect.max));
-                    let rad = (island.height() / 2.0).min(17.0 * sx.min(sy));
-                    let (bg_col, border_col, rim_col, sh_col) = if light {
-                        (rgba(0xffffff, 0.86), rgba(0x000000, 0.08), rgba(0xffffff, 0.90), rgba(0x282c36, 0.12))
-                    } else {
-                        (rgba(0x2c303c, 0.72), rgba(0xffffff, 0.16), rgba(0xffffff, 0.14), rgba(0x000000, 0.24))
-                    };
-                    let shadow = w_shadow(island, rad, WShadow::outer(0.0, 6.0, 18.0, -2.0, sh_col));
-                    let fill = egui::Shape::Rect(egui::epaint::RectShape::new(
+                    let fill = egui::epaint::RectShape::new(
                         island,
-                        rad,
-                        bg_col,
-                        Stroke::new(1.0, border_col),
+                        FIELD_RADIUS,
+                        pal().pop,
+                        Stroke::new(1.0, pal().stroke),
                         StrokeKind::Inside,
-                    ));
-                    ui.painter().set(bg, egui::Shape::Vec(vec![shadow, fill, chrome_top_light(island, rad, rim_col)]));
+                    );
+                    let shadow = w_shadows(island, FIELD_RADIUS, shadow_medium(), 1.0);
+                    ui.painter().set(bg, egui::Shape::Vec(vec![shadow, fill.into()]));
                 });
             let hovered = r.response.contains_pointer();
             if t.closing.is_none() {

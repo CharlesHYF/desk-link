@@ -1,12 +1,10 @@
-//! The lobby window (egui), drawn after `docs/devices-mockup.html`: this
-//! computer and the page switch on the left, a page on the right. The
-//! devices page: copying this computer's connection code, a field for the
-//! other side's, then 我的电脑, 信任设备 and 临时设备 (`devices-and-relay.md`
-//! 3). The settings page: grouped lines, Windows 11 style. Messages come
-//! and go as toasts at the top of the page; deleting a code or a relay can
-//! be taken back while its toast shows (the request goes out when the
-//! toast is gone), deleting a device is asked first. It only draws
-//! `backend::Snap` and calls `Backend`.
+//! The lobby window (egui): the page switch and this computer on the left, a
+//! page on the right. 远程协助: this computer's ID, code and password, and a
+//! form for going into another computer. 我的设备: the computers that control
+//! each other directly. 设置: grouped lines. Messages come and go as toasts at
+//! the top of the page; deleting a relay can be taken back while its toast
+//! shows (the request goes out when the toast is gone), deleting a device is
+//! asked first. It only draws `backend::Snap` and calls `Backend`.
 
 use std::{
     sync::{Arc, Mutex},
@@ -19,21 +17,14 @@ use egui::{
     WidgetType, pos2, text::{LayoutJob, TextFormat}, vec2,
 };
 use iroh::EndpointId;
-use rc_ident::conn_code::ConnCode;
 #[cfg(windows)]
-use windows::Win32::{
-    Foundation::HWND,
-    UI::WindowsAndMessaging::{
-        SPI_GETWHEELSCROLLLINES, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
-    },
+use windows::Win32::UI::WindowsAndMessaging::{
+    SPI_GETWHEELSCROLLLINES, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
-/// macOS: the lobby window as the host knows it (unused but for the clipboard's signature).
-#[cfg(not(windows))]
-type HWND = usize;
 
 use super::{
     backend::{self, Ask, Backend, Dev, SessionInfo, SessionState, Snap, Status, Tone, Undoable},
-    host, qr,
+    host,
 };
 use crate::{
     files::api::{FileCommand, FileUiEvent, TransferSnapshot, TransferState},
@@ -43,6 +34,7 @@ use crate::{
     theme::{self, ThemePref},
 };
 
+mod assist;
 mod chrome;
 mod devices;
 mod doctor;
@@ -50,23 +42,28 @@ mod card_files;
 #[cfg(target_os = "macos")]
 #[path = "../../mac/lobby_permissions.rs"]
 mod mac_permissions;
+mod icon;
 mod palette;
 mod remote_admin;
 mod settings;
 mod widgets;
 
 use self::{
+    assist::AssistPage,
     card_files::TextSendModal,
     chrome::*,
     devices::*,
     doctor::*,
+    icon::{ic, paint_icon},
     palette::*,
     remote_admin::*,
     widgets::*,
 };
+pub(super) use self::palette::setup;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
+    Assist,
     Devices,
     Settings,
 }
@@ -233,29 +230,20 @@ impl SelfUpdate {
 }
 
 
-struct QrPop {
-    pub(super) code: String,
-    pub(super) matrix: qr::QrCode,
-    pub(super) split_rect: Rect,
-    pub(super) opened_at: Instant,
-    pub(super) fresh_at: Instant,
-    pub(super) copied_text_at: Option<Instant>,
-    pub(super) copied_img_at: Option<Instant>,
-    pub(super) seen_in_snap: bool,
-    pub(super) just_opened: bool,
-}
-
 pub struct App {
-    pub(super) hwnd: HWND,
     pub(super) b: Backend,
     page: Page,
+    /// Where Esc goes back to from the settings.
+    page_before: Page,
+    assist: AssistPage,
+    /// When 刷新 was last clicked.
+    refreshed_at: Option<Instant>,
+    /// 登录 was clicked: its page opens in the browser once there is one.
+    is_signing_in: bool,
     hotkeys: Option<crate::hotkeys::Hotkeys>,
     hotkeys_load_failed: bool,
     recording: Option<settings::HotkeyRecording>,
     hotkeys_open: bool,
-    pub(super) paste: String,
-    pub(super) copied: Option<Instant>,
-    qr: Option<QrPop>,
     toasts: Vec<Toast>,
     pub(super) next_id: u64,
     /// The node's notice already shown.
@@ -263,8 +251,6 @@ pub struct App {
     cards: Cards,
     /// 「以后」 on the banner saying so, until the window closes.
     pub(super) update_later: bool,
-    /// 「不再提示」 on the Windows transparency-effects banner (also persisted in settings).
-    pub(super) trans_tip_dismissed: bool,
     #[cfg(target_os = "macos")]
     permissions: mac_permissions::PermissionGuide,
     pub(super) renaming: Option<(EndpointId, String)>,
@@ -299,8 +285,6 @@ pub struct App {
     pub(super) vdisp_h: String,
     pub(super) vdisp_hz: String,
     pub(super) vdisp_form_init: bool,
-    pub(super) theme_diy_open: bool,
-    pub(super) theme_save_due: Option<(theme::ThemeAxes, Instant)>,
     pub(super) hosting_active: bool,
     file_picker: Option<(Option<EndpointId>, card_files::PickResult)>,
     file_jobs: std::collections::HashMap<EndpointId, Vec<TransferSnapshot>>,
@@ -311,146 +295,113 @@ pub struct App {
     deploy_opts: DeployExportOpts,
 }
 
+/// The window does not resize: the pages are laid out for this size.
+pub(super) const WINDOW_SIZE: [f64; 2] = [960.0, 640.0];
+const SIDE_WIDTH: f32 = 208.0;
+const PAGE_MARGIN: f32 = 28.0;
+
 /// `hidden`: started at sign-in, with only the icon in the tray.
 pub fn run(b: Backend, hidden: bool) -> anyhow::Result<()> {
     host::run(
         host::Config {
             // The preview's own title: nothing that looks for the real lobby's window finds it.
             title: if super::backend::PREVIEW { "DeskLink 预览" } else { "DeskLink" },
-            // The demo's window, title bar included (it is drawn here).
-            inner_size: [940.0, 624.0],
-            min_inner_size: [720.0, 496.0],
+            // Its only size, title bar included (it is drawn here).
+            inner_size: WINDOW_SIZE,
             hidden,
         },
-        move |ctx, hwnd| {
+        move |ctx, _hwnd| {
             setup(ctx);
             let repaint_ctx = ctx.clone();
             b.on_change(move || repaint_ctx.request_repaint());
-            App {
-                hwnd,
-                b,
-                page: Page::Devices,
-                hotkeys: None,
-                hotkeys_load_failed: false,
-                recording: None,
-                hotkeys_open: false,
-                paste: String::new(),
-                copied: None,
-                qr: None,
-                toasts: Vec::new(),
-                next_id: 1,
-                seen_notice: None,
-                cards: Cards::default(),
-                renaming: None,
-                why: None,
-                confirm: None,
-                text_send: None,
-                incoming_text: None,
-                name: String::new(),
-                saved: None,
-                adding_relay: false,
-                relay_paste: String::new(),
-                update_later: false,
-                trans_tip_dismissed: false,
-                #[cfg(target_os = "macos")]
-                permissions: mac_permissions::PermissionGuide::default(),
-                relay_probe_at: None,
-                page_anim: None,
-                scroll_to_dev: None,
-                highlight_dev: None,
-                scroll_to_settings: None,
-                highlight_settings: None,
-                focus_name: false,
-                skill_state: crate::term::skill_state(),
-                self_update: SelfUpdate::default(),
-                net_check: NetCheck::default(),
-                host_only: false,
-                fleet_mode: false,
-                vdisp_info_open: false,
-                vdisp_err_open: false,
-                vdisp_add_open: false,
-                vdisp_w: "1920".into(),
-                vdisp_h: "1080".into(),
-                vdisp_hz: "60".into(),
-                vdisp_form_init: false,
-                theme_diy_open: false,
-                theme_save_due: None,
-                hosting_active: false,
-                file_picker: None,
-                file_jobs: Default::default(),
-                remote_cfg: None,
-                remote_cfg_generation: 0,
-                admin_events: Arc::new(Mutex::new(Vec::new())),
-                remote_update: Default::default(),
-                deploy_opts: DeployExportOpts::default(),
-            }
+            App::new(b)
         },
     )
     .map_err(|e| anyhow::anyhow!("lobby window: {e}"))
 }
 
+impl App {
+    pub(super) fn new(b: Backend) -> App {
+        App {
+            b,
+            page: Page::Assist,
+            page_before: Page::Assist,
+            assist: AssistPage::default(),
+            refreshed_at: None,
+            is_signing_in: false,
+            hotkeys: None,
+            hotkeys_load_failed: false,
+            recording: None,
+            hotkeys_open: false,
+            toasts: Vec::new(),
+            next_id: 1,
+            seen_notice: None,
+            cards: Cards::default(),
+            renaming: None,
+            why: None,
+            confirm: None,
+            text_send: None,
+            incoming_text: None,
+            name: String::new(),
+            saved: None,
+            adding_relay: false,
+            relay_paste: String::new(),
+            update_later: false,
+            #[cfg(target_os = "macos")]
+            permissions: mac_permissions::PermissionGuide::default(),
+            relay_probe_at: None,
+            page_anim: None,
+            scroll_to_dev: None,
+            highlight_dev: None,
+            scroll_to_settings: None,
+            highlight_settings: None,
+            focus_name: false,
+            skill_state: crate::term::skill_state(),
+            self_update: SelfUpdate::default(),
+            net_check: NetCheck::default(),
+            host_only: false,
+            fleet_mode: false,
+            vdisp_info_open: false,
+            vdisp_err_open: false,
+            vdisp_add_open: false,
+            vdisp_w: "1920".into(),
+            vdisp_h: "1080".into(),
+            vdisp_hz: "60".into(),
+            vdisp_form_init: false,
+            hosting_active: false,
+            file_picker: None,
+            file_jobs: Default::default(),
+            remote_cfg: None,
+            remote_cfg_generation: 0,
+            admin_events: Arc::new(Mutex::new(Vec::new())),
+            remote_update: Default::default(),
+            deploy_opts: DeployExportOpts::default(),
+        }
+    }
+}
 
 impl host::LobbyApp for App {
-    /// Under everything: the window's tint over the backdrop, or its solid
-    /// colour where there is none; premultiplied.
+    /// Under everything, premultiplied.
     fn clear_color(&self) -> [f32; 4] {
-        if glass() { pal().tint } else { pal().solid }.to_normalized_gamma_f32()
+        pal().solid.to_normalized_gamma_f32()
     }
 
     fn bg_ambient(&self) -> host::BgAmbient {
-        let axes = theme::axes().clamped();
-        let light = theme::light();
-        let solid = !glass();
-        let d = theme::derive_theme(axes, light);
-        let to_f32 = |c: [u8; 3]| [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0];
-        if !d.tinted {
-            let base = if solid {
-                let s = if light { LIGHT.solid } else { DARK.solid };
-                [s.r() as f32 / 255.0, s.g() as f32 / 255.0, s.b() as f32 / 255.0]
-            } else if light {
-                [0xf8 as f32 / 255.0, 0xf9 as f32 / 255.0, 0xfc as f32 / 255.0]
-            } else {
-                [0x0a as f32 / 255.0, 0x0c as f32 / 255.0, 0x14 as f32 / 255.0]
-            };
-            return host::BgAmbient {
-                c1: base,
-                c2: base,
-                c3: base,
-                base,
-                base_alpha: if solid { 1.0 } else { 0.30 },
-                glow_boost: 0.0,
-                angle_rad: 0.0,
-                vivid: 0.0,
-                style: axes.style.to_u8() as u32,
-                solid,
-                motion_speed: 0.0,
-                animate: false,
-            };
-        }
-        let v = axes.vivid as f32 / 100.0;
-        let base_alpha = if solid {
-            1.0
-        } else if light {
-            0.28 + 0.10 * v
-        } else {
-            0.30 + 0.11 * v
-        };
-        let glow_boost = (if solid { 0.46 } else { 0.36 }) * v.powf(0.9);
-        let motion_speed = if axes.motion == 0 { 0.0 } else { 0.18 + (axes.motion as f32 / 100.0) * 1.15 };
-        let animate = axes.motion > 0 && axes.vivid > 3 && self.b.sessions().is_empty() && !self.hosting_active;
+        let [red, green, blue, _] = pal().solid.to_normalized_gamma_f32();
+        let plain = [red, green, blue];
         host::BgAmbient {
-            c1: to_f32(d.c1),
-            c2: to_f32(d.c2),
-            c3: to_f32(d.c3),
-            base: to_f32(if solid { d.solid_base } else { d.base_tint }),
-            base_alpha,
-            glow_boost,
-            angle_rad: (axes.angle as f32 - 90.0).to_radians(),
-            vivid: v,
-            style: axes.style.to_u8() as u32,
-            solid,
-            motion_speed,
-            animate,
+            c1: plain,
+            c2: plain,
+            c3: plain,
+            base: plain,
+            base_alpha: 1.0,
+            glow_boost: 0.0,
+            angle_rad: 0.0,
+            vivid: 0.0,
+            style: 0,
+            solid: true,
+            motion_speed: 0.0,
+            animate: false,
         }
     }
 
@@ -466,7 +417,6 @@ impl host::LobbyApp for App {
 
     fn on_exit(&mut self) {
         self.cancel_hotkey_recording();
-        self.flush_theme_save();
         self.b.flush_undoables();
     }
 
@@ -504,14 +454,6 @@ impl host::LobbyApp for App {
         if STYLED_LIGHT.swap(light, std::sync::atomic::Ordering::Relaxed) != light || ctx.theme() != if light { egui::Theme::Light } else { egui::Theme::Dark } {
             apply_theme(&ctx);
         }
-        if let Some((axes, at)) = self.theme_save_due {
-            if at.elapsed() >= Duration::from_millis(220) {
-                self.theme_save_due = None;
-                self.b.set_theme_axes(axes);
-            } else {
-                ctx.request_repaint_after(Duration::from_millis(60));
-            }
-        }
         // The preview's demo states, on keys (F6: incoming consent, F8: host control capsule).
         #[cfg(feature = "preview")]
         if ctx.input(|i| i.key_pressed(egui::Key::F6)) {
@@ -526,6 +468,8 @@ impl host::LobbyApp for App {
         self.fleet_mode = snap.fleet_mode;
         self.hosting_active = snap.hosting.is_some();
         self.take_notices(&snap);
+        self.take_visit_result();
+        self.open_sign_in_page(&ctx, &snap);
         for event in self.b.take_file_events(self.incoming_text.is_some()) {
             match event {
                 FileUiEvent::Text { from, text } => self.incoming_text = Some((from, text)),
@@ -620,23 +564,29 @@ impl host::LobbyApp for App {
                 }
             }
         }
-        if self.confirm.is_none() && self.text_send.is_none() {
+        if self.confirm.is_none() && self.text_send.is_none() && !self.assist.has_dialog() {
             self.paste_anywhere(&ctx);
         }
-        let esc = ctx.memory(|m| m.focused().is_none()) && ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        if esc && self.remote_cfg.is_some() {
-            self.remote_cfg = None;
-        } else if esc && self.confirm.is_some() {
-            self.confirm = None;
-        } else if esc && self.qr.is_some() {
-            self.qr = None;
-        } else if esc && self.page == Page::Settings {
-            self.set_page(Page::Devices);
+        let has_focus = ctx.memory(|m| m.focused().is_some());
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        if esc && (!has_focus || self.assist.has_dialog()) {
+            if self.remote_cfg.is_some() {
+                self.remote_cfg = None;
+            } else if self.confirm.is_some() {
+                self.confirm = None;
+            } else if !self.close_assist_dialog() && self.page == Page::Settings {
+                self.set_page(self.page_before);
+            }
         }
         if self.page != Page::Devices {
             self.renaming = None;
-            self.qr = None;
         }
+
+        // The side pane is a sheet of its own from the top edge down.
+        let side = Rect::from_min_size(ui.max_rect().min, vec2(SIDE_WIDTH, ui.max_rect().height()));
+        ui.painter().rect_filled(side, 0.0, pal().card);
+        let edge = Rect::from_min_max(pos2(side.right() - 1.0, side.top()), side.right_bottom());
+        ui.painter().rect_filled(edge, 0.0, pal().sep);
 
         egui::Panel::top("chrome-title")
             .resizable(false)
@@ -647,16 +597,14 @@ impl host::LobbyApp for App {
         egui::Panel::left("me")
             .resizable(false)
             .show_separator_line(false)
-            .exact_size(240.0)
+            .exact_size(SIDE_WIDTH)
             .frame(Frame::new().inner_margin(Margin { left: 12, right: 12, top: 4, bottom: 14 }))
             .show(ui, |ui| self.left(ui, &snap));
-        // The cards lie on the window's tint, no sheet under them
-        // (`lobby7.css`); `.scroll` pads them 18 / 26 / 26 / 14.
-        let layer = Frame::new().inner_margin(Margin { left: 14, right: 0, top: 0, bottom: 0 });
+        let layer = Frame::new().inner_margin(Margin { left: PAGE_MARGIN as i8, right: 0, top: 0, bottom: 0 });
         // A new page fades in and rises 12 points (`.scroll.page-enter`:
         // `page-in` .42 s and `rise` .5 s, both `--ease-out`), from the top.
         let (fade, rise) = match self.page_anim.map(|t0| t0.elapsed().as_secs_f32()) {
-            Some(s) if s < 0.5 => {
+            Some(s) if s < 0.5 && !theme::is_motion_reduced() => {
                 ctx.request_repaint();
                 let b = chrome_ease_out(s / 0.5);
                 (chrome_ease_out((s / 0.42).min(1.0)) * b, 12.0 * (1.0 - b))
@@ -667,11 +615,11 @@ impl host::LobbyApp for App {
             }
             None => (1.0, 0.0),
         };
-        let on_devices = self.page == Page::Devices;
+        let page = self.page;
         let page_changed = ctx.data_mut(|d| {
-            let was = d.get_temp::<bool>(Id::new("chrome-page"));
-            d.insert_temp(Id::new("chrome-page"), on_devices);
-            was.is_some_and(|was| was != on_devices)
+            let was = d.get_temp::<Page>(Id::new("chrome-page"));
+            d.insert_temp(Id::new("chrome-page"), page);
+            was.is_some_and(|was| was != page)
         });
         let content = egui::CentralPanel::default()
             .frame(layer)
@@ -691,14 +639,15 @@ impl host::LobbyApp for App {
                 let out = area.show(ui, |ui| {
                     // The padding is inside the scrolled part, so rows scroll
                     // up to the edges.
-                    ui.set_width(ui.available_width() - 26.0);
+                    ui.set_width(ui.available_width() - PAGE_MARGIN);
                     let lift = egui::emath::TSTransform::from_translation(vec2(0.0, rise));
                     ui.with_visual_transform(lift, |ui| {
                         if fade < 1.0 {
                             ui.multiply_opacity(fade);
                         }
-                        ui.add_space(18.0);
+                        ui.add_space(6.0);
                         match self.page {
+                            Page::Assist => self.assist_page(ui, &snap),
                             Page::Devices => self.devices(ui, &snap),
                             Page::Settings => self.settings(ui, &snap),
                         }
@@ -709,11 +658,12 @@ impl host::LobbyApp for App {
             })
             .response
             .rect;
-        self.qr_popover(&ctx, &snap);
         self.toasts(&ctx, content);
-        if self.text_send.is_none() && self.confirm.is_none() && self.remote_cfg.is_none() && self.qr.is_none() {
+        if self.text_send.is_none() && self.confirm.is_none() && self.remote_cfg.is_none() && !self.assist.has_dialog() {
             card_files::text_card(&ctx, &mut self.incoming_text);
         }
+        self.add_device_dialog(&ctx);
+        self.password_dialog(&ctx, &snap);
         self.confirm_dialog(&ctx);
         self.text_send_dialog(&ctx);
         self.remote_config_dialog(&ctx, &snap);
@@ -732,15 +682,8 @@ impl App {
         }
     }
 
-    fn flush_theme_save(&mut self) {
-        if let Some((axes, _)) = self.theme_save_due.take() {
-            self.b.set_theme_axes(axes);
-        }
-    }
-
     /// Closing the window: it goes to the tray, and counts as closed.
     fn hide_to_tray(&mut self, ctx: &egui::Context) {
-        self.flush_theme_save();
         self.b.flush_undoables();
         self.toasts.clear();
         self.renaming = None;
@@ -748,7 +691,7 @@ impl App {
         if self.text_send.take().is_some() {
             card_files::clear_text_input(ctx);
         }
-        self.qr = None;
+        while self.close_assist_dialog() {}
         self.update_later = false;
         super::tray::hide();
         self.b.set_visible(false);
@@ -828,6 +771,7 @@ impl App {
                 self.renaming = None;
             }
             if page == Page::Settings {
+                self.page_before = self.page;
                 self.skill_state = crate::term::skill_state();
             }
             self.page = page;
@@ -885,25 +829,15 @@ impl App {
         {
             self.seen_notice = Some(n.clone());
             self.b.act(&format!("dismiss\t{n}"));
-            let remembered = text.contains("互相记住") || text.contains("remembered each other");
-            let tone = if remembered { Tone::Ok } else { Tone::Warn };
-            let msg = if remembered && !text.contains("我的设备") && !text.contains("My Devices") {
-                if is_en() {
-                    format!("{text}; if this is your own device, set it as \"My Devices\" via ···")
-                } else {
-                    format!("{text}；若为本人设备，可在 ··· 设为「我的设备」")
-                }
-            } else {
-                text.clone()
-            };
-            self.toast(tone, msg);
+            let is_added = text.contains("我的设备") || text.contains("one of your devices");
+            self.toast(if is_added { Tone::Ok } else { Tone::Warn }, text.clone());
         }
         for n in self.b.take_notices() {
             self.toast(n.tone, n.text);
         }
     }
 
-    /// Ctrl+V with no text field focused: a connection code or `rc-theme:` code goes in.
+    /// Ctrl+V with no text field focused: a shared message goes in.
     fn paste_anywhere(&mut self, ctx: &egui::Context) {
         if ctx.memory(|m| m.focused().is_some()) {
             return;
@@ -915,64 +849,20 @@ impl App {
             })
         });
         if let Some(t) = pasted {
-            let is_theme = t.trim().to_ascii_lowercase().starts_with("rc-theme:");
-            if !self.host_only || is_theme {
-                self.submit_code(&t);
+            if !self.host_only {
+                self.take_pasted_share(&t);
             }
         }
     }
 
-    fn submit_code(&mut self, text: &str) {
-        if text.trim().to_ascii_lowercase().starts_with("rc-theme:") {
-            match theme::ThemeAxes::parse(text) {
-                Some(axes) => {
-                    self.theme_save_due = None;
-                    self.b.set_theme_axes(axes);
-                    self.paste.clear();
-                    self.toast(Tone::Ok, tr("已应用主题配色", "Theme palette applied"));
-                }
-                None => {
-                    self.toast(Tone::Err, tr("主题码格式无效", "Invalid theme code"));
-                }
-            }
-            return;
-        }
-        let line = match ConnCode::find(text) {
-            Some((c, _)) => c.encode(),
-            None => text.split_whitespace().collect::<Vec<_>>().join(" "),
-        };
-        match self.b.request(&format!("paste\t{line}")) {
-            Ok(id) => {
-                self.paste.clear();
-                self.set_page(Page::Devices);
-                let trimmed = id.trim();
-                if let Ok(eid) = trimmed.parse::<EndpointId>() {
-                    self.scroll_to_dev = Some(eid);
-                    self.highlight_dev = Some((eid, Instant::now()));
-                }
-                // The card may have been there already (found on the LAN): say it went in.
-                let snap = self.b.snap();
-                let dev = snap.devs.iter().find(|d| d.id.to_string() == trimmed);
-                let text = match dev {
-                    Some(d) if matches!(d.status, Status::Online { .. }) => {
-                        if is_en() {
-                            format!("Added \"{}\". Click \"Control\" to start or \"Remember\" to save", d.name)
-                        } else {
-                            format!("已添加「{}」，点「控制」开始或点「记住」保存", d.name)
-                        }
-                    }
-                    Some(d) => {
-                        if is_en() {
-                            format!("Added \"{}\", finding connection…", d.name)
-                        } else {
-                            format!("已添加「{}」，正在查找连接…", d.name)
-                        }
-                    }
-                    None => tr("已提交连接码，正在查找对方…", "Connection code submitted, looking up device…").to_string(),
-                };
-                self.toast(Tone::Ok, text);
-            }
-            Err(e) => self.toast(Tone::Err, format!("{e:#}")),
+    /// The browser goes to Tailscale's own sign-in page, once per 登录.
+    fn open_sign_in_page(&mut self, ctx: &egui::Context, snap: &Snap) {
+        let Some(tailscale) = snap.tailscale.as_ref().filter(|_| self.is_signing_in) else { return };
+        if tailscale.state == "Running" {
+            self.is_signing_in = false;
+        } else if tailscale.login_url.starts_with("https://") {
+            self.is_signing_in = false;
+            ctx.open_url(egui::OpenUrl::new_tab(tailscale.login_url.as_str()));
         }
     }
 }
