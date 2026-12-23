@@ -119,12 +119,6 @@ enum UpdatePhase {
     Checking,
     UpToDate,
     Available(crate::update::Manifest),
-    Downloading {
-        version: String,
-        done: u64,
-        total: Option<u64>,
-    },
-    ReadyToApply(std::path::PathBuf, String, String),
     Error(String),
 }
 
@@ -136,17 +130,6 @@ struct SelfUpdate {
 impl SelfUpdate {
     fn snapshot(&self) -> UpdatePhase {
         self.state.lock().unwrap().clone()
-    }
-
-    fn take_ready(&self) -> Option<(std::path::PathBuf, String, String)> {
-        let mut s = self.state.lock().unwrap();
-        if let UpdatePhase::ReadyToApply(path, ver, sha) = &*s {
-            let out = (path.clone(), ver.clone(), sha.clone());
-            *s = UpdatePhase::Idle;
-            Some(out)
-        } else {
-            None
-        }
     }
 
     fn fail(&self, msg: String) {
@@ -168,7 +151,7 @@ impl SelfUpdate {
         }
         {
             let mut s = self.state.lock().unwrap();
-            if matches!(*s, UpdatePhase::Checking | UpdatePhase::Downloading { .. } | UpdatePhase::ReadyToApply(..)) {
+            if matches!(*s, UpdatePhase::Checking) {
                 return;
             }
             *s = UpdatePhase::Checking;
@@ -181,43 +164,6 @@ impl SelfUpdate {
                 Ok(rt) => match rt.block_on(crate::update::check()) {
                     Ok(crate::update::CheckResult::UpToDate { .. }) => UpdatePhase::UpToDate,
                     Ok(crate::update::CheckResult::Available(m)) => UpdatePhase::Available(m),
-                    Err(e) => UpdatePhase::Error(format!("{e:#}")),
-                },
-                Err(e) => UpdatePhase::Error(format!("{e:#}")),
-            };
-            *state.lock().unwrap() = next;
-            worker_ctx.request_repaint();
-        });
-        self.handle_spawn(ctx, result);
-    }
-
-    fn start_download(&self, ctx: &egui::Context, manifest: crate::update::Manifest) {
-        let version = manifest.version.trim().trim_start_matches('v').to_string();
-        {
-            let mut s = self.state.lock().unwrap();
-            if matches!(*s, UpdatePhase::Downloading { .. } | UpdatePhase::ReadyToApply(..)) {
-                return;
-            }
-            *s = UpdatePhase::Downloading { version: version.clone(), done: 0, total: None };
-        }
-        ctx.request_repaint();
-        let state = self.state.clone();
-        let worker_ctx = ctx.clone();
-        let result = std::thread::Builder::new().name("update-dl".into()).spawn(move || {
-            let mut last_repaint = Instant::now();
-            let next = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
-                Ok(rt) => match rt.block_on(crate::update::download_and_stage(&manifest, |done, total| {
-                    *state.lock().unwrap() = UpdatePhase::Downloading {
-                        version: version.clone(),
-                        done,
-                        total,
-                    };
-                    if last_repaint.elapsed() >= Duration::from_millis(80) || Some(done) == total {
-                        last_repaint = Instant::now();
-                        worker_ctx.request_repaint();
-                    }
-                })) {
-                    Ok(path) => UpdatePhase::ReadyToApply(path, version.clone(), manifest.sha256.clone()),
                     Err(e) => UpdatePhase::Error(format!("{e:#}")),
                 },
                 Err(e) => UpdatePhase::Error(format!("{e:#}")),
@@ -248,6 +194,8 @@ pub struct App {
     pub(super) next_id: u64,
     /// The node's notice already shown.
     pub(super) seen_notice: Option<String>,
+    /// The window said how the last update went.
+    update_told: bool,
     cards: Cards,
     /// 「以后」 on the banner saying so, until the window closes.
     pub(super) update_later: bool,
@@ -336,6 +284,7 @@ impl App {
             toasts: Vec::new(),
             next_id: 1,
             seen_notice: None,
+            update_told: false,
             cards: Cards::default(),
             renaming: None,
             why: None,
@@ -536,34 +485,7 @@ impl host::LobbyApp for App {
                 }
             }
         }
-        if let Some((stage, expected_ver, expected_sha)) = self.self_update.take_ready() {
-            let controlling_others = !self.b.sessions().is_empty();
-            let being_controlled = snap.hosting.is_some();
-            if controlling_others {
-                let msg = tr("当前正在远控其他设备，请先关闭远控窗口后再更新", "Close active viewer windows before updating");
-                self.self_update.fail(msg.into());
-                self.toast(Tone::Warn, msg);
-            } else {
-                let svc = self.b.service_installed() && !self.b.service_other();
-                if being_controlled
-                    && let Err(e) = crate::update::can_apply_unattended(svc)
-                {
-                    let msg = format!("{e:#}");
-                    self.self_update.fail(msg.clone());
-                    self.toast(Tone::Warn, msg);
-                } else if let Err(e) = crate::update::spawn_apply_for_attempt(
-                    &stage, svc, true, Some(&expected_ver), Some(&expected_sha), None, None,
-                ) {
-                    let msg = format!("{e:#}");
-                    self.self_update.fail(msg.clone());
-                    self.toast(Tone::Err, msg);
-                } else {
-                    self.b.prepare_for_self_update();
-                    crate::goaway::done();
-                    std::process::exit(0);
-                }
-            }
-        }
+        self.tell_update(&snap);
         if self.confirm.is_none() && self.text_send.is_none() && !self.assist.has_dialog() {
             self.paste_anywhere(&ctx);
         }
@@ -886,17 +808,11 @@ mod tests {
     }
 
     #[test]
-    fn failed_update_worker_spawn_leaves_both_busy_phases() {
+    fn failed_update_worker_spawn_leaves_the_busy_phase() {
         let update = SelfUpdate::default();
-        let ctx = egui::Context::default();
-        for phase in [
-            UpdatePhase::Checking,
-            UpdatePhase::Downloading { version: "test".into(), done: 0, total: None },
-        ] {
-            *update.state.lock().unwrap() = phase;
-            update.handle_spawn(&ctx, Err(std::io::Error::other("spawn failed")));
-            assert!(matches!(update.snapshot(), UpdatePhase::Error(msg) if msg == "spawn failed"));
-        }
+        *update.state.lock().unwrap() = UpdatePhase::Checking;
+        update.handle_spawn(&egui::Context::default(), Err(std::io::Error::other("spawn failed")));
+        assert!(matches!(update.snapshot(), UpdatePhase::Error(msg) if msg == "spawn failed"));
     }
 
     #[test]

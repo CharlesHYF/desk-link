@@ -63,6 +63,8 @@ pub struct Snap {
     pub relays: Vec<Relay>,
     /// Configured preference, independent of probe/guest-list status.
     pub relay_primary: bool,
+    /// The update of this app under way, or how the last one went.
+    pub update: crate::update::Progress,
     pub hosting: Option<String>,
     pub asking: Option<String>,
     pub notice: Option<(String, String)>,
@@ -358,6 +360,7 @@ fn parse_snap(text: &str) -> (Snap, bool, bool) {
             "relay" => s.relays.push(Relay { url: g(1), state: g(2), via: g(3), rtt_ms: g(4).parse().ok() }),
             "files-active" => s.files_active = true,
             "files-supported" => s.files_supported = true,
+            "update" => s.update = crate::update::Progress::parse(&f[1..]),
             "hosting" => s.hosting = Some(g(2)),
             "asking" => s.asking = Some(g(1)),
             "notice" => s.notice = Some((g(1), g(2))),
@@ -1815,19 +1818,10 @@ impl Backend {
         std::process::exit(0);
     }
 
-    pub fn prepare_for_self_update(&self) {
+    /// The node downloads and installs the newer version; `Snap::update` follows it.
+    pub fn start_update(&self) {
         self.flush_undoables();
-        let is_remote = matches!(*self.sh.mode.lock().unwrap(), Mode::Remote(_));
-        if is_remote {
-            // Ask the background service helper to close hosted sessions with
-            // `CLOSE_HANDOFF` so viewers automatically reconnect once the
-            // updated service comes back up.
-            if crate::pipe::call(node::PIPE, "prepare-update", Duration::from_secs(3)).is_err() {
-                let _ = crate::pipe::call(node::PIPE, &format!("lobby-closed\t{}", self.sh.window_id()), Duration::from_secs(1));
-            }
-        } else {
-            self.sh.stop_local_handoff();
-        }
+        self.act("update-start");
     }
 
     /// The window closes: sessions hosted here end with `code` (the

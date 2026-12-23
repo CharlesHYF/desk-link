@@ -3,6 +3,10 @@ pub const APP_VERSION: &str = env!("RC_APP_VERSION");
 #[cfg(any(test, win_mac_desktop))]
 pub const GITHUB_URL: &str = "https://github.com/CharlesHYF/desk-link";
 
+/// Set only in a build made to update from a test server (`tools/vm_update.py`).
+#[cfg(any(test, win_mac_desktop))]
+pub const TEST_BASE_URL: Option<&str> = option_env!("RC_UPDATE_BASE_URL");
+
 #[cfg(windows)]
 pub const MANIFEST: &str = "latest.json";
 #[cfg(target_os = "macos")]
@@ -17,7 +21,10 @@ pub fn manifest_urls() -> Vec<String> {
 
 #[cfg(any(test, win_mac_desktop))]
 pub fn manifest_urls_for(manifest: &str) -> Vec<String> {
-    vec![format!("{GITHUB_URL}/releases/latest/download/{manifest}")]
+    match TEST_BASE_URL {
+        Some(base) => vec![format!("{base}/{manifest}")],
+        None => vec![format!("{GITHUB_URL}/releases/latest/download/{manifest}")],
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]

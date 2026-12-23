@@ -57,7 +57,7 @@ fn ready(pid: u32, hidden: bool) -> bool {
         }
 }
 
-pub(crate) struct Lobby {
+struct Lobby {
     pid: u32,
     // Pin the original process, not just its PID, across replacement and restart.
     process: OwnedHandle,
@@ -75,9 +75,9 @@ impl Lobby {
     }
 }
 
-/// Match only this installation's tray on this desktop, before swapping files.
+/// Match only this installation's tray on this desktop.
 /// A service, helper or viewer sharing the same binary never owns a tray.
-pub(crate) fn capture(target: &Path) -> Result<Option<Lobby>> {
+fn capture(target: &Path) -> Result<Option<Lobby>> {
     let mut lobby = None;
     for (_, pid) in windows(TRAY_CLASS, PCWSTR::null()) {
         let Some(image) = install::process_image_path(pid) else { continue };
@@ -88,39 +88,40 @@ pub(crate) fn capture(target: &Path) -> Result<Option<Lobby>> {
     Ok(lobby)
 }
 
-pub(crate) fn handoff(
-    old: Option<Lobby>, was_open: bool, target: &Path, backup: &Path,
-    launch: impl FnOnce(bool) -> Result<u32>,
-) -> Result<()> {
-    let Some(old) = old else {
-        ensure!(!was_open, "could not identify the previous lobby");
-        return Ok(()); // No lobby was running. Don't create one on unattended hosts.
-    };
-    ensure!(old.running(), "previous lobby already exited");
-    ensure!(install::process_image_path(old.pid).is_some_and(|p| install::same_file(&p, backup)),
-        "previous lobby is not using this update's backup");
-    let hidden = !visible(old.pid).context("previous lobby window unavailable")?;
+/// Ends the lobby running from `target` the way Windows would, before the
+/// installer replaces its file. Some: there was one, and whether it only
+/// showed its tray icon.
+pub(crate) fn close(target: &Path) -> Result<Option<bool>> {
+    let Some(old) = capture(target)? else { return Ok(None) };
+    ensure!(old.running(), "the lobby already exited");
+    let hidden = !visible(old.pid).context("the lobby window is unavailable")?;
     let exit = window(old.pid, goaway::WINDOW_CLASS, PCWSTR::null()).context("no lobby shutdown window")?;
     // WM_CLOSE on the *goaway* window runs goodbye(), not tray Quit (which
-    // would stop the freshly updated service). This also works on older versions.
-    install::active_console_session()?;
+    // would stop the service). This also works on older versions.
     let mut owner = 0;
     unsafe { GetWindowThreadProcessId(exit, Some(&mut owner)); }
     ensure!(owner == old.pid && old.running() && window(owner, TRAY_CLASS, PCWSTR::null()).is_some(),
-        "previous lobby changed during handoff");
+        "the lobby changed while it was closing");
     unsafe { PostMessageW(Some(exit), WM_CLOSE, Default::default(), Default::default())?; }
     let handle = HANDLE(old.process.as_raw_handle());
-    ensure!(unsafe { WaitForSingleObject(handle, 5_000) } == WAIT_OBJECT_0, "previous lobby did not exit");
+    ensure!(unsafe { WaitForSingleObject(handle, 5_000) } == WAIT_OBJECT_0, "the lobby did not exit");
+    Ok(Some(hidden))
+}
 
-    let pid = launch(hidden)?;
-    let replacement = Lobby::open(pid)?;
-    ensure!(install::process_image_path(pid).is_some_and(|p| install::same_file(&p, target)),
-        "replacement lobby image mismatch");
+/// Opens the lobby in the console user's session and waits until it is there.
+pub(crate) fn open(target: &Path, hidden: bool) -> Result<()> {
+    let pid = install::spawn_in_active_console_user(target, hidden)?;
+    wait_ready(pid, target, hidden)
+}
+
+fn wait_ready(pid: u32, target: &Path, hidden: bool) -> Result<()> {
+    let lobby = Lobby::open(pid)?;
+    ensure!(install::process_image_path(pid).is_some_and(|p| install::same_file(&p, target)), "lobby image mismatch");
     let deadline = Instant::now() + Duration::from_secs(8);
     loop {
-        ensure!(replacement.running(), "replacement lobby exited before startup");
-        if ready(pid, hidden) && replacement.running() { return Ok(()); }
-        ensure!(Instant::now() < deadline, "replacement lobby did not become ready");
+        ensure!(lobby.running(), "the lobby exited before startup");
+        if ready(pid, hidden) && lobby.running() { return Ok(()); }
+        ensure!(Instant::now() < deadline, "the lobby did not become ready");
         std::thread::sleep(Duration::from_millis(100));
     }
 }

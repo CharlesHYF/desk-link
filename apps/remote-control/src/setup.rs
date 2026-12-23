@@ -40,7 +40,7 @@ use crate::{
 };
 
 /// 安装目录里主程序的文件名。
-const PROGRAM: &str = "desklink.exe";
+pub(crate) const PROGRAM: &str = "desklink.exe";
 
 /// 系统记录各用户目录位置的注册表项。
 const PROFILE_LIST: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
@@ -77,7 +77,8 @@ pub fn run(command: SetupCmd) -> Result<()> {
     }
 }
 
-fn close_programs(dir: &Path) -> Result<()> {
+/// 停止服务并结束从安装目录运行的程序，等到文件可以被替换。
+pub(crate) fn close_programs(dir: &Path) -> Result<()> {
     install::stop_service_if_any()?;
     let programs = [dir.join(PROGRAM), dir.join(tailnet::PROGRAM)];
     for pid in find_processes(&programs) {

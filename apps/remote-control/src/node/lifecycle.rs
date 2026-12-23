@@ -323,8 +323,10 @@ impl Node {
             #[cfg(target_os = "linux")]
             listener: Mutex::default(),
             lock: Mutex::new(Some(lock)),
-            #[cfg(windows)]
+            #[cfg(win_mac_desktop)]
             pending_update: tokio::sync::Semaphore::new(1),
+            #[cfg(win_mac_desktop)]
+            update: Default::default(),
             stopped: Default::default(),
             leaving: Default::default(),
             sending_guests: Default::default(),

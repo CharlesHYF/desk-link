@@ -64,12 +64,16 @@ impl Node {
             }
             "version" => return format!("ok\n{}\n", crate::release::APP_VERSION),
             #[cfg(not(win_mac_desktop))]
-            "prepare-update" | "admin-check-update" | "admin-trigger-update" => {
+            "update-start" | "admin-check-update" | "admin-trigger-update" => {
                 return "err\tself-update is not supported on Linux\n".into();
             }
+            // The window's 更新: it follows the snapshot's `update` line from here.
             #[cfg(win_mac_desktop)]
-            "prepare-update" => {
-                self.sh.rt.block_on(self.stop_for_handoff());
+            "update-start" => {
+                let sh = self.sh.clone();
+                self.sh.rt.spawn(async move {
+                    let _ = sh.run_update(crate::update::DOWNLOAD_LIMIT, |_| Ok(()), |_| Ok(())).await;
+                });
                 return "ok\n".into();
             }
             "admin-get-config" => {
@@ -448,6 +452,10 @@ impl Node {
         );
         out += &format!("control\t{}\t{}\t{}\n", s.allow_control as u8, s.allow_commands as u8, s.ai_admin as u8);
         out += &self.assist_line(&st);
+        #[cfg(win_mac_desktop)]
+        {
+            out += &sh.update_line();
+        }
         if let Some(tailnet) = sh.tailnet.get().filter(|_| crate::tailnet::Tailnet::is_available()) {
             let t = tailnet.status();
             let is_on = s.builtin_tailscale as u8;
@@ -913,50 +921,94 @@ impl Shared {
         check_update_idle(st.active_terms, files, controller, from, self.privacy.blocks_remote_update(owner.as_deref()))
     }
 
+    /// The update a controller asked for: only while nobody else is using this computer.
     #[cfg(windows)]
     async fn trigger_update(self: &Arc<Self>, from: EndpointId, controller_version: &str) -> Result<String> {
+        self.run_update(crate::update::REMOTE_DOWNLOAD_LIMIT, |latest| {
+            // A newer release may have appeared after the controller's preflight.
+            if let Some(latest) = latest { crate::update::check_controller_version(controller_version, latest)?; }
+            Ok(())
+        }, |st| self.ensure_update_idle(st, from)).await
+    }
+
+    /// Downloads and installs a newer version. `accept` sees its version (first
+    /// None, before asking for one); `ensure_idle` runs before the download and
+    /// again when this program is about to end.
+    #[cfg(win_mac_desktop)]
+    async fn run_update(
+        self: &Arc<Self>,
+        limit: Duration,
+        accept: impl Fn(Option<&str>) -> Result<()>,
+        ensure_idle: impl Fn(&St) -> Result<()>,
+    ) -> Result<String> {
+        use crate::update::{Phase, Progress};
         let _permit = self.pending_update.try_acquire()
             .map_err(|_| anyhow!("{}", crate::i18n::tr("更新正在进行", "An update is already in progress")))?;
-        self.ensure_update_idle(&self.st.lock().unwrap(), from)?;
-        let svc = self.opts.service;
-        crate::update::can_apply_unattended(svc)?;
-        let manifest = match crate::update::check().await? {
-            crate::update::CheckResult::UpToDate { current } => return Ok(format!("up_to_date\t{current}")),
-            crate::update::CheckResult::Available(m) => m,
-        };
-        // A newer release may have appeared after the controller's preflight.
-        crate::update::check_controller_version(controller_version, &manifest.version)?;
-        self.ensure_update_idle(&self.st.lock().unwrap(), from)?;
-        let stage = crate::update::download_and_stage(&manifest, |_, _| {}).await?;
-        let next_ver = manifest.version.trim().trim_start_matches('v');
-        let mut nonce = [0; 16];
-        getrandom::fill(&mut nonce).map_err(|e| anyhow!("update receipt: {e}"))?;
-        let attempt = hex(&nonce);
-        {
-            // Downloads do not block sessions. Serialize only the final busy
-            // check and successful handoff with admission, including pooled streams.
-            let st = self.st.lock().unwrap();
-            self.ensure_update_idle(&st, from)?;
-            crate::update::spawn_apply_for_attempt(
-                &stage,
-                svc,
-                !svc || self.lobby_open(&st),
-                Some(next_ver),
-                Some(&manifest.sha256),
-                self.opts.key.parent(),
-                Some(&attempt),
-            )?;
-            // Admission sees CLOSE_HANDOFF immediately, before the reply grace period.
-            self.pending_update.close();
+        let show = |progress: Progress| *self.update.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = progress;
+        let result = async {
+            show(Progress { phase: Phase::Checking, ..Progress::default() });
+            accept(None)?;
+            ensure_idle(&self.st.lock().unwrap())?;
+            crate::update::can_install()?;
+            let manifest = match crate::update::check().await? {
+                crate::update::CheckResult::UpToDate { current } => {
+                    show(Progress::default());
+                    return Ok(format!("up_to_date\t{current}"));
+                }
+                crate::update::CheckResult::Available(m) => m,
+            };
+            accept(Some(&manifest.version))?;
+            ensure_idle(&self.st.lock().unwrap())?;
+            let next_ver = manifest.version.trim().trim_start_matches('v').to_string();
+            let at = |phase, done, total: Option<u64>| {
+                show(Progress { phase, version: next_ver.clone(), done, total: total.unwrap_or(0), problem: String::new() });
+            };
+            let package = crate::update::download_package(&manifest, limit, |done, total| at(Phase::Downloading, done, total)).await?;
+            at(Phase::Installing, 0, None);
+            let mut nonce = [0; 16];
+            getrandom::fill(&mut nonce).map_err(|e| anyhow!("update receipt: {e}"))?;
+            let attempt = hex(&nonce);
+            let program = {
+                let (package, version) = (package.clone(), next_ver.clone());
+                tokio::task::spawn_blocking(move || crate::update::prepare(&package, &version)).await??
+            };
+            {
+                // Downloads do not block sessions. Serialize only the final busy
+                // check and successful handoff with admission, including pooled streams.
+                let st = self.st.lock().unwrap();
+                ensure_idle(&st)?;
+                let state_dir = self.opts.key.parent().context("data directory")?;
+                crate::update::spawn_updater(&program, &manifest, &package, state_dir, &attempt)?;
+                // Admission sees CLOSE_HANDOFF immediately, before the reply grace period.
+                self.pending_update.close();
+            }
+            let node = Node { sh: self.clone() };
+            tokio::spawn(async move {
+                // The window shows 正在安装 before it goes.
+                tokio::time::sleep(Duration::from_millis(700)).await;
+                node.stop_for_handoff().await;
+                crate::goaway::done();
+                std::process::exit(0);
+            });
+            Ok(format!("updating\t{next_ver}\t{attempt}"))
+        }.await;
+        if let Err(e) = &result {
+            log!("update: {e:#}");
+            show(Progress::failed(&format!("{e:#}")));
         }
-        let node = Node { sh: self.clone() };
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(250)).await;
-            node.stop_for_handoff().await;
-            crate::goaway::done();
-            std::process::exit(0);
-        });
-        Ok(format!("updating\t{next_ver}\t{attempt}"))
+        result
+    }
+
+    /// The snapshot's line about an update, if there is anything to say.
+    #[cfg(win_mac_desktop)]
+    fn update_line(&self) -> String {
+        let progress = self.update.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        let shown = if progress.phase == crate::update::Phase::Idle {
+            self.opts.key.parent().and_then(crate::update::recent_outcome)
+        } else {
+            Some(progress)
+        };
+        shown.map_or_else(String::new, |progress| format!("update\t{}\n", progress.line()))
     }
 
     pub(super) async fn handle_admin(self: &Arc<Self>, from: EndpointId, kind: u8, payload: String) -> Msg {

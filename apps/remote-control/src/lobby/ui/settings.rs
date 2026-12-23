@@ -893,55 +893,6 @@ impl App {
             });
         }
 
-        let phase = self.self_update.snapshot();
-        let controlling_others = !self.b.sessions().is_empty();
-        let being_controlled = snap.hosting.is_some();
-        let title = format!("DeskLink v{}", crate::update::APP_VERSION);
-        let desc = match &phase {
-            UpdatePhase::Idle => tr("仅支持手动检查更新，不在后台自动弹窗", "Check for updates manually; never prompts in background").to_string(),
-            UpdatePhase::Checking => tr("正在检查更新…", "Checking for updates…").to_string(),
-            UpdatePhase::UpToDate => tr("已是最新版本", "You are on the latest version").to_string(),
-            UpdatePhase::Available(m) => {
-                let next = m.version.trim().trim_start_matches('v');
-                let note = m.notes.lines().next().map(str::trim).unwrap_or("");
-                if is_en() {
-                    if note.is_empty() {
-                        format!("New version v{next} available")
-                    } else {
-                        format!("New version v{next} available · {note}")
-                    }
-                } else if note.is_empty() {
-                    format!("发现新版本 v{next}")
-                } else {
-                    format!("发现新版本 v{next} · {note}")
-                }
-            }
-            UpdatePhase::Downloading { version, done, total } => match total.filter(|&t| t > 0) {
-                Some(t) => {
-                    let pct = done.saturating_mul(100) / t;
-                    if is_en() {
-                        format!("Downloading v{version} · {pct}% ({:.1} / {:.1} MB)", *done as f64 / 1e6, t as f64 / 1e6)
-                    } else {
-                        format!("正在下载 v{version} · {pct}%（{:.1} / {:.1} MB）", *done as f64 / 1e6, t as f64 / 1e6)
-                    }
-                }
-                None => {
-                    if is_en() {
-                        format!("Downloading v{version} ({:.1} MB)…", *done as f64 / 1e6)
-                    } else {
-                        format!("正在下载 v{version}（{:.1} MB）…", *done as f64 / 1e6)
-                    }
-                }
-            },
-            UpdatePhase::ReadyToApply(..) => tr("正在应用更新并重启…", "Applying update and restarting…").to_string(),
-            UpdatePhase::Error(e) => {
-                if is_en() {
-                    format!("Update check failed: {e}")
-                } else {
-                    format!("更新失败：{e}")
-                }
-            }
-        };
         let mut open_repo = false;
         set_head_with(ui, tr("关于", "About"), None, 0.0, |ui| {
             if set_head_link(ui, "GitHub", crate::update::GITHUB_URL).clicked() {
@@ -951,62 +902,88 @@ impl App {
         if open_repo && let Err(e) = crate::doctor::open_shell_target(crate::update::GITHUB_URL) {
             self.toast(Tone::Warn, format!("{e:#}"));
         }
-        group(ui, |ui| {
-            Item::new(Lead::Icon(ic::INFO), &title).desc(&desc).first(true).show(ui, |ui| match &phase {
-                UpdatePhase::Idle => {
-                    if Btn::new(tr("检查更新", "Check for Updates")).show(ui).clicked() {
-                        self.self_update.start_check(ui.ctx());
-                    }
-                }
-                UpdatePhase::Checking => {
-                    Btn::new(tr("检查中…", "Checking…")).enabled(false).show(ui);
-                }
-                UpdatePhase::UpToDate => {
-                    if Btn::new(tr("重新检查", "Check Again")).show(ui).clicked() {
-                        self.self_update.start_check(ui.ctx());
-                    }
-                }
-                UpdatePhase::Available(m) => {
-                    if Btn::new(tr("重新检查", "Recheck")).show(ui).clicked() {
-                        self.self_update.start_check(ui.ctx());
-                    }
-                    if Btn::new(tr("立即更新", "Update Now")).look(Look::Primary).show(ui).clicked() {
-                        if controlling_others {
-                            self.toast(
-                                Tone::Warn,
-                                tr("当前正在远控其他设备，请先关闭远控窗口后再更新", "Close active viewer windows before updating"),
-                            );
-                        } else {
-                            let svc = self.b.service_installed() && !self.b.service_other();
-                            if being_controlled
-                                && let Err(e) = crate::update::can_apply_unattended(svc)
-                            {
-                                self.toast(Tone::Warn, format!("{e:#}"));
-                            } else {
-                                if being_controlled {
-                                    self.toast(
-                                        Tone::Info,
-                                        tr("正在下载更新，完成后将短暂断开并自动重连", "Downloading update; remote session will reconnect automatically"),
-                                    );
-                                }
-                                self.self_update.start_download(ui.ctx(), m.clone());
-                            }
-                        }
-                    }
-                }
-                UpdatePhase::Downloading { .. } | UpdatePhase::ReadyToApply(..) => {
-                    Btn::new(tr("更新中…", "Updating…")).enabled(false).show(ui);
-                }
-                UpdatePhase::Error(_) => {
-                    if Btn::new(tr("重试", "Retry")).show(ui).clicked() {
-                        self.self_update.start_check(ui.ctx());
-                    }
-                }
-            });
-        });
+        self.update_row(ui, snap);
         ui.spacing_mut().item_spacing = spacing;
     }
 
+    /// Says once, after a restart, whether the update went through.
+    pub(super) fn tell_update(&mut self, snap: &Snap) {
+        use crate::update::{APP_VERSION, Phase};
+        if self.update_told { return; }
+        let version = &snap.update.version;
+        let (tone, text) = match snap.update.phase {
+            Phase::Installed if is_en() => (Tone::Ok, format!("Updated to v{APP_VERSION}")),
+            Phase::Installed => (Tone::Ok, format!("已更新到 v{APP_VERSION}")),
+            Phase::Restored if is_en() => (Tone::Err, format!("v{version} did not start; v{APP_VERSION} is back")),
+            Phase::Restored => (Tone::Err, format!("v{version} 没能启动，已恢复到 v{APP_VERSION}")),
+            _ => return,
+        };
+        self.update_told = true;
+        self.toast(tone, text);
+    }
+
+    /// 关于: the version, and 检查更新. The node downloads and installs; this
+    /// row only shows how far it is.
+    fn update_row(&mut self, ui: &mut egui::Ui, snap: &Snap) {
+        use crate::update::{APP_VERSION, Phase};
+        let title = format!("DeskLink v{APP_VERSION}");
+        let running = &snap.update;
+        let checked = self.self_update.snapshot();
+        let desc = match running.phase {
+            Phase::Checking => tr("正在检查更新…", "Checking for updates…").to_owned(),
+            Phase::Downloading => downloading_text(running),
+            Phase::Installing if is_en() => format!("Installing v{}; DeskLink restarts by itself…", running.version),
+            Phase::Installing => format!("正在安装 v{}，完成后会自动重新打开…", running.version),
+            Phase::Failed if is_en() => format!("Update failed: {}", running.problem),
+            Phase::Failed => format!("更新失败：{}", running.problem),
+            Phase::Idle | Phase::Installed | Phase::Restored => checked_text(&checked, running),
+        };
+        let mut wants_check = false;
+        let mut wants_update = false;
+        group(ui, |ui| {
+            Item::new(Lead::Icon(ic::INFO), &title).desc(&desc).first(true).show(ui, |ui| {
+                if running.phase.is_running() {
+                    Btn::new(tr("更新中…", "Updating…")).enabled(false).show(ui);
+                    return;
+                }
+                if running.phase == Phase::Failed {
+                    wants_update = Btn::new(tr("重试", "Retry")).show(ui).clicked();
+                    return;
+                }
+                match &checked {
+                    UpdatePhase::Checking => {
+                        Btn::new(tr("检查中…", "Checking…")).enabled(false).show(ui);
+                    }
+                    UpdatePhase::Available(_) => {
+                        wants_check = Btn::new(tr("重新检查", "Recheck")).show(ui).clicked();
+                        wants_update = Btn::new(tr("立即更新", "Update Now")).look(Look::Primary).show(ui).clicked();
+                    }
+                    UpdatePhase::Idle => wants_check = Btn::new(tr("检查更新", "Check for Updates")).show(ui).clicked(),
+                    UpdatePhase::UpToDate => wants_check = Btn::new(tr("重新检查", "Check Again")).show(ui).clicked(),
+                    UpdatePhase::Error(_) => wants_check = Btn::new(tr("重试", "Retry")).show(ui).clicked(),
+                }
+            });
+        });
+        if wants_check {
+            self.self_update.start_check(ui.ctx());
+        }
+        if wants_update {
+            self.start_update(snap);
+        }
+    }
+
+    fn start_update(&mut self, snap: &Snap) {
+        if !self.b.sessions().is_empty() {
+            let text = tr("当前正在远控其他设备，请先关闭远控窗口后再更新", "Close active viewer windows before updating");
+            self.toast(Tone::Warn, text);
+            return;
+        }
+        if snap.hosting.is_some() {
+            let text = tr("下载完成后会短暂断开并自动重连", "The session reconnects by itself after a short break");
+            self.toast(Tone::Info, text);
+        }
+        self.b.start_update();
+    }
 
     /// 设置 → 自建中转: the relays this computer owns, tried top to bottom.
     /// A relay code pasted under them adds one; each can go (with 撤回).
@@ -1551,4 +1528,46 @@ impl App {
         }
     }
 
+}
+
+fn downloading_text(progress: &crate::update::Progress) -> String {
+    let (version, done, total) = (&progress.version, progress.done as f64 / 1e6, progress.total as f64 / 1e6);
+    if progress.total == 0 {
+        return if is_en() {
+            format!("Downloading v{version} ({done:.1} MB)…")
+        } else {
+            format!("正在下载 v{version}（{done:.1} MB）…")
+        };
+    }
+    let percent = progress.done.saturating_mul(100) / progress.total;
+    if is_en() {
+        format!("Downloading v{version} · {percent}% ({done:.1} / {total:.1} MB)")
+    } else {
+        format!("正在下载 v{version} · {percent}%（{done:.1} / {total:.1} MB）")
+    }
+}
+
+fn checked_text(checked: &UpdatePhase, last: &crate::update::Progress) -> String {
+    match checked {
+        UpdatePhase::Idle if last.phase == crate::update::Phase::Restored => {
+            if is_en() {
+                format!("v{} did not start: {}", last.version, last.problem)
+            } else {
+                format!("v{} 没能启动：{}", last.version, last.problem)
+            }
+        }
+        UpdatePhase::Idle => {
+            tr("仅支持手动检查更新，不在后台自动弹窗", "Check for updates manually; never prompts in background").to_owned()
+        }
+        UpdatePhase::Checking => tr("正在检查更新…", "Checking for updates…").to_owned(),
+        UpdatePhase::UpToDate => tr("已是最新版本", "You are on the latest version").to_owned(),
+        UpdatePhase::Available(manifest) => {
+            let next = manifest.version.trim().trim_start_matches('v');
+            let note = manifest.notes.lines().next().map(str::trim).unwrap_or("");
+            let found = if is_en() { format!("New version v{next} available") } else { format!("发现新版本 v{next}") };
+            if note.is_empty() { found } else { format!("{found} · {note}") }
+        }
+        UpdatePhase::Error(e) if is_en() => format!("Update check failed: {e}"),
+        UpdatePhase::Error(e) => format!("检查更新失败：{e}"),
+    }
 }

@@ -267,8 +267,11 @@ struct St {
 struct Shared {
     opts: Options,
     files: crate::files::Host,
-    #[cfg(windows)]
+    /// Taken while an update is under way, closed once its updater started.
+    #[cfg(win_mac_desktop)]
     pending_update: tokio::sync::Semaphore,
+    #[cfg(win_mac_desktop)]
+    update: Mutex<crate::update::Progress>,
     secret: SecretKey,
     me: EndpointId,
     /// Replaced when IPv6 comes or goes (`renew`); see `ep()`.

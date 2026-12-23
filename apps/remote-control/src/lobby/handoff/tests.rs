@@ -69,50 +69,32 @@ fn exercise(root: &Path, hidden: bool) -> Result<()> {
     let dir = root.join(if hidden { "tray" } else { "visible" });
     fs::create_dir(&dir)?;
     let target = dir.join("fixture.exe");
-    let backup = dir.join("fixture.exe.update-backup");
-    let staged = dir.join("fixture.new.exe");
+    let other = dir.join("other.exe");
     let exe = std::env::current_exe()?;
-    let spawn = |hidden| {
+    fs::copy(&exe, &target).context("copy the fixture")?;
+    fs::copy(&exe, &other).context("copy another fixture")?;
+    let spawn = || {
         Command::new(&target)
             .args(["--exact", "lobby::handoff::tests::lobby_child", "--ignored"])
             .env("RC_TEST_LOBBY_HIDDEN", if hidden { "1" } else { "0" })
             .creation_flags(0x08000000) // CREATE_NO_WINDOW
             .spawn()
     };
-    {
-        fs::copy(&exe, &target).context("copy initial fixture")?;
-        fs::copy(&exe, &staged).context("copy replacement fixture")?;
-        assert!(capture(&target)?.is_none());
-        handoff(None, false, &target, &backup, |_| panic!("must not open an absent lobby"))?;
-        assert!(handoff(None, true, &target, &backup, |_| unreachable!()).is_err());
-        let mut child = spawn(hidden).context("start initial lobby")?;
-        let pid = child.id();
-        let deadline = Instant::now() + Duration::from_secs(8);
-        while visible(pid) != Some(!hidden) || window(pid, goaway::WINDOW_CLASS, PCWSTR::null()).is_none() {
-            ensure!(Instant::now() < deadline && child.try_wait()?.is_none(), "fixture did not start");
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        assert!(capture(&staged)?.is_none());
-        let old = capture(&target)?.context("capture original tray")?;
-        assert_eq!(old.pid, pid);
-        crate::update::replace_installed(&target, &staged, &backup)?;
-        eprintln!("old PID={pid}, mapped={:?}", install::process_image_path(pid));
-        let mut new_child = None;
-        handoff(Some(old), !hidden, &target, &backup, |background| {
-            assert_eq!(background, hidden);
-            let new = spawn(background).context("start replacement lobby")?;
-            let new_pid = new.id();
-            new_child = Some(new);
-            Ok(new_pid)
-        })?;
-        assert!(child.wait()?.success());
-        let mut new = new_child.unwrap();
-        assert_ne!(new.id(), pid);
-        assert_eq!(visible(new.id()), Some(!hidden));
-        eprintln!("new PID={}, visible={}, graceful exit confirmed", new.id(), !hidden);
-        let exit = window(new.id(), goaway::WINDOW_CLASS, PCWSTR::null()).context("new exit window")?;
-        unsafe { PostMessageW(Some(exit), WM_CLOSE, Default::default(), LPARAM(0))?; }
-        assert!(new.wait()?.success());
-    }
+    assert_eq!(close(&target)?, None);
+
+    let mut child = spawn().context("start the lobby")?;
+    wait_ready(child.id(), &target, hidden)?;
+    // A lobby of another installation stays open.
+    assert_eq!(close(&other)?, None);
+    assert!(child.try_wait()?.is_none());
+    assert_eq!(close(&target)?, Some(hidden));
+    assert!(child.wait()?.success());
+
+    // The file is free now: an update can replace it and open it again.
+    fs::copy(&other, &target).context("replace the fixture")?;
+    let mut next = spawn().context("start the lobby again")?;
+    wait_ready(next.id(), &target, hidden)?;
+    assert_eq!(close(&target)?, Some(hidden));
+    assert!(next.wait()?.success());
     Ok(())
 }
