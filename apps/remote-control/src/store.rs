@@ -455,9 +455,9 @@ pub struct Settings {
     pub fleet_mode: bool,
     /// Allow remote AI / CLI `exec --admin` requests to elevate to Administrator in service mode.
     pub ai_admin: bool,
-    /// Mac viewer controlling a PC: ⌘ is sent as Ctrl and ⌃ as the Windows
-    /// key (Mac habits: ⌘C copies). Off: the keys go where they sit, ⌘ is the
-    /// Windows key and ⌃ is Ctrl. A Mac host always gets ⌘ as ⌘.
+    /// Mac viewer controlling a PC: ⌘ chords are translated (⌘C is Ctrl+C,
+    /// ⌘Tab is Alt+Tab, ⌘ alone is the Windows key). Off: the keys go where
+    /// they sit, ⌘ is the Windows key. A Mac host always gets ⌘ as ⌘.
     pub cmd_as_ctrl: bool,
     pub file_save_dir: Option<String>,
     pub(crate) hotkeys: hotkeys::Hotkeys,
@@ -484,7 +484,7 @@ impl Default for Settings {
             hide_service_tip: false,
             fleet_mode: false,
             ai_admin: true,
-            cmd_as_ctrl: false,
+            cmd_as_ctrl: true,
             file_save_dir: None,
             hotkeys: hotkeys::Hotkeys::default(),
         }
@@ -546,7 +546,7 @@ impl Settings {
                     Some(("hide_service_tip", v)) => s.hide_service_tip = v.trim() == "1",
                     Some(("fleet_mode", v)) => s.fleet_mode = v.trim() == "1",
                     Some(("ai_admin", v)) => s.ai_admin = v.trim() != "0",
-                    Some(("cmd_as_ctrl", v)) => s.cmd_as_ctrl = v.trim() == "1",
+                    Some(("cmd_as_ctrl", v)) => s.cmd_as_ctrl = v.trim() != "0",
                     Some(("file_save_dir", v)) if !v.contains(['\t', '\r', '\0']) && Path::new(v).is_absolute() => {
                         s.file_save_dir = Some(v.to_owned());
                     }

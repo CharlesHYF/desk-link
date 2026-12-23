@@ -2,9 +2,10 @@
 //! view whose layer shows the decoded IOSurface (`Handle::show`, from the
 //! render thread). Keyboard and mouse go to the host as on Windows. On a PC
 //! the modifiers go where they sit: ⌘ is the Windows key, ⌃ is Ctrl, ⌥ is
-//! Alt (or, with `Settings::cmd_as_ctrl`, ⌘ is Ctrl and ⌃ the Windows key);
-//! a Mac host gets ⌘ as ⌘. Shortcuts with both ⌃ and ⌘ stay on the Mac (the
-//! Session menu: full screen ⌃⌘F, Ctrl+Alt+Del ⌃⌘⌫, disconnect ⌃⌘W).
+//! Alt (with `Settings::cmd_as_ctrl`, ⌘ chords are translated, see
+//! `command_keys`); a Mac host gets ⌘ as ⌘. Shortcuts with both ⌃ and ⌘ stay
+//! on the Mac (the Session menu: full screen ⌃⌘F, Ctrl+Alt+Del ⌃⌘⌫,
+//! disconnect ⌃⌘W), and ⌃⌘ alone gives keyboard and mouse back.
 
 #![allow(dead_code)]
 
@@ -21,6 +22,9 @@ use std::{
 #[path = "session_menu.rs"]
 mod session_menu;
 use session_menu::{Action, Row};
+#[path = "command_keys.rs"]
+mod command_keys;
+use command_keys::{CommandKeys, KeyStroke, ReleaseChord};
 
 use anyhow::{Result, bail};
 use objc2::{
@@ -31,7 +35,7 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
-    NSEvent, NSEventMask, NSEventModifierFlags, NSImage, NSMenu, NSMenuItem, NSMenuItemValidation, NSResponder,
+    NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSMenuItemValidation, NSResponder,
     NSScreen, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask, NSApplicationPresentationOptions,
     NSAlert, NSMenuDelegate, NSMenuToolbarItem, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
     NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarItemIdentifier, NSWindowToolbarStyle,
@@ -226,6 +230,8 @@ thread_local! {
     static ROUTER: RefCell<KeyRouter> = RefCell::new(KeyRouter::default());
     static HOTKEYS: Cell<Hotkeys> = Cell::new(Hotkeys::default());
     static RESUME_CLICK: Cell<Option<u8>> = const { Cell::new(None) };
+    static COMMAND: RefCell<CommandKeys> = RefCell::new(CommandKeys::default());
+    static CHORD: Cell<ReleaseChord> = const { Cell::new(ReleaseChord::Idle) };
 }
 
 static PROFILE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
@@ -233,7 +239,7 @@ static INPUT_RELEASED: AtomicBool = AtomicBool::new(false);
 static MINIMIZE_LOCAL: AtomicBool = AtomicBool::new(false);
 
 /// `Settings::cmd_as_ctrl`, and the settings file it is kept in.
-static CMD_AS_CTRL: AtomicBool = AtomicBool::new(false);
+static CMD_AS_CTRL: AtomicBool = AtomicBool::new(true);
 static SETTINGS: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
 
 /// Local shortcuts use physical modifiers regardless of the PC command-key preference.
@@ -266,12 +272,10 @@ fn set_cmd_as_ctrl(on: bool) -> Result<()> {
 
 /// The PC key a Mac key is sent as. `mac_to_scan` is the inverse of what a
 /// Mac host does (Ctrl is ⌘, Win is ⌃), so a Mac host gets ⌘ as ⌘. A PC
-/// gets the keys where they sit (⌘ is the Windows key, ⌃ is Ctrl), unless
-/// ⌘ should act as Ctrl there (`cmd_as_ctrl`).
+/// gets the keys where they sit (⌘ is the Windows key, ⌃ is Ctrl).
 fn key_scan(key: u16) -> Option<u16> {
     let scan = mac_to_scan(key)?;
-    let host_mac = crate::quality::streaming().is_some_and(|(_, s)| s.host_mac);
-    if host_mac || CMD_AS_CTRL.load(Ordering::Relaxed) {
+    if crate::quality::host_mac() {
         return Some(scan);
     }
     Some(match scan {
@@ -283,11 +287,31 @@ fn key_scan(key: u16) -> Option<u16> {
     })
 }
 
+/// Whether ⌘ chords are translated for the host (`Settings::cmd_as_ctrl`).
+fn translates_command() -> bool {
+    CMD_AS_CTRL.load(Ordering::Relaxed) && !crate::quality::host_mac()
+}
+
+fn send_strokes(strokes: Vec<KeyStroke>) {
+    for (scan, down) in strokes {
+        window::send_input(Msg::Key { scan, down });
+    }
+}
+
+/// A key, button or wheel ends both a lone ⌘ and the ⌃⌘ chord.
+fn interrupt_chords() {
+    COMMAND.with_borrow_mut(CommandKeys::interrupt);
+    let mut chord = CHORD.get();
+    chord.interrupt();
+    CHORD.set(chord);
+}
+
 fn reset_keys() {
     ROUTER.with_borrow_mut(|router| {
         router.clear();
         router.reset_shortcuts();
     });
+    COMMAND.with_borrow_mut(CommandKeys::clear);
 }
 
 fn release_all() {
@@ -446,6 +470,7 @@ define_class!(
 
         #[unsafe(method(performKeyEquivalent:))]
         fn perform_key_equivalent(&self, ev: &NSEvent) -> bool {
+            interrupt_chords();
             let mods = local_mods(ev);
             if (mods.ctrl && mods.win || INPUT_RELEASED.load(Ordering::Acquire)) && custom_shortcut(ev).is_none() {
                 false // Leave AppKit menu equivalents available.
@@ -465,14 +490,17 @@ define_class!(
             if down == Some(false) {
                 ROUTER.with_borrow_mut(KeyRouter::reset_shortcuts);
             }
-            if INPUT_RELEASED.load(Ordering::Acquire) { return; }
-            let Some(scan) = key_scan(key) else { return };
-            if key == 0x39 {
-                // Caps Lock: one event per toggle.
-                window::send_input(Msg::Key { scan, down: true });
-                window::send_input(Msg::Key { scan, down: false });
-            } else if let Some(down) = down {
-                window::send_input(Msg::Key { scan, down });
+            let mods = local_mods(ev);
+            let mut chord = CHORD.get();
+            let toggles_input = chord.change(mods) && window::input();
+            CHORD.set(chord);
+            let was_released = INPUT_RELEASED.load(Ordering::Acquire);
+            if !was_released {
+                self.modifier(key, down, mods);
+            }
+            if toggles_input {
+                reset_keys();
+                set_released(!was_released);
             }
         }
 
@@ -540,6 +568,7 @@ define_class!(
 
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, ev: &NSEvent) {
+            interrupt_chords();
             if INPUT_RELEASED.load(Ordering::Acquire) { return; }
             // Windows units: 120 a notch (3 lines); content follows the
             // fingers as the Mac's own scrolling does.
@@ -581,7 +610,31 @@ impl PictureView {
         unsafe { msg_send![super(this), initWithFrame: frame] }
     }
 
+    fn modifier(&self, key: u16, down: Option<bool>, mods: Mods) {
+        let Some(scan) = key_scan(key) else { return };
+        if key == 0x39 {
+            // Caps Lock: one event per toggle.
+            window::send_input(Msg::Key { scan, down: true });
+            window::send_input(Msg::Key { scan, down: false });
+            return;
+        }
+        let Some(down) = down else { return };
+        if matches!(key, 0x36 | 0x37) && translates_command() {
+            if down {
+                COMMAND.with_borrow_mut(|c| c.press(mods.ctrl || mods.alt || mods.shift));
+            } else if !mods.win {
+                send_strokes(COMMAND.with_borrow_mut(CommandKeys::release));
+            }
+            return;
+        }
+        COMMAND.with_borrow_mut(CommandKeys::interrupt);
+        window::send_input(Msg::Key { scan, down });
+    }
+
     fn key(&self, ev: &NSEvent, down: bool) {
+        if down {
+            interrupt_chords();
+        }
         let key = ev.keyCode();
         let Some(scan) = key_scan(key) else { return };
         let vk = u32::from(crate::hotkeys::mac::vk(key).unwrap_or(0));
@@ -604,6 +657,9 @@ impl PictureView {
                 window::pick_monitor(m);
             }
             Route::Remote { scan, down } if !INPUT_RELEASED.load(Ordering::Acquire) => {
+                if down && !repeat && translates_command() {
+                    send_strokes(COMMAND.with_borrow_mut(|c| c.prepare_key(scan, mods)));
+                }
                 window::send_input(Msg::Key { scan, down });
             }
             _ => {}
@@ -618,6 +674,7 @@ impl PictureView {
     }
 
     fn button(&self, ev: &NSEvent, button: u8, down: bool) {
+        interrupt_chords();
         if INPUT_RELEASED.load(Ordering::Acquire) {
             if down && button == 0 && !TRANSITION.load(Ordering::Acquire) {
                 let p = self.convertPoint_fromView(ev.locationInWindow(), None);
@@ -633,6 +690,9 @@ impl PictureView {
             if !down { return; }
         }
         self.pointer(ev);
+        if down && translates_command() {
+            send_strokes(COMMAND.with_borrow_mut(|c| c.prepare_click(local_mods(ev))));
+        }
         window::send_input(Msg::MouseButton { button, down });
     }
 }
@@ -1196,6 +1256,7 @@ define_class!(
         fn window_did_resign_key(&self, _n: &NSNotification) {
             // Keys held when the window loses the keyboard would stay down on the host.
             release_all();
+            CHORD.set(ReleaseChord::Idle);
             RESUME_CLICK.set(None);
             reset_local_cursor();
             if let Some(s) = window::STATE.get() {
@@ -1306,15 +1367,15 @@ define_class!(
                 shortcuts.push_str(&format!("{title}   {key}\n"));
             }
             shortcuts.push_str(tr(
-                "切换显示器   Ctrl+Option+Shift+← / → / 1–9\n菜单：⌃⌘F 全屏，⌃⌘W / ⌃⌘Q 断开",
-                "Switch display   Ctrl+Option+Shift+← / → / 1–9\nMenu: ⌃⌘F full screen, ⌃⌘W / ⌃⌘Q disconnect",
+                "放开 / 恢复键鼠   只按 ⌃⌘ 再松开\n切换显示器   Ctrl+Option+Shift+← / → / 1–9\n菜单：⌃⌘F 全屏，⌃⌘W / ⌃⌘Q 断开",
+                "Release / resume input   press only ⌃⌘, then let go\nSwitch display   Ctrl+Option+Shift+← / → / 1–9\nMenu: ⌃⌘F full screen, ⌃⌘W / ⌃⌘Q disconnect",
             ));
             let keys = if crate::quality::host_mac() {
                 tr("⌘、⌃、⌥ 原样发送到另一台 Mac。", "⌘, ⌃ and ⌥ retain their meanings on the remote Mac.")
             } else if CMD_AS_CTRL.load(Ordering::Relaxed) {
                 tr(
-                    "⌃⌘⌫ 发送 Ctrl+Alt+Del；⌘ → Ctrl，⌃ → Win，⌥ → Alt。",
-                    "⌃⌘⌫ sends Ctrl+Alt+Del; ⌘ → Ctrl, ⌃ → Win, ⌥ → Alt.",
+                    "⌃⌘⌫ 发送 Ctrl+Alt+Del；单按 ⌘ → Win；⌘ 加 C、X、V、A、Z、F、S、W → Ctrl；⌘Tab → Alt+Tab；⌘ 加其他键 → Win；⌃ → Ctrl，⌥ → Alt。",
+                    "⌃⌘⌫ sends Ctrl+Alt+Del; ⌘ alone → Win; ⌘ with C, X, V, A, Z, F, S, W → Ctrl; ⌘Tab → Alt+Tab; ⌘ with other keys → Win; ⌃ → Ctrl, ⌥ → Alt.",
                 )
             } else {
                 tr(
@@ -1536,7 +1597,7 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
     session.setDelegate(Some(ProtocolObject::from_ref(target)));
     let cmd = item(
         mtm,
-        tr("⌘ 当作 Ctrl（Mac 习惯，控制 Windows 时）", "⌘ Acts as Ctrl (Mac Habits, on Windows)"),
+        tr("转换 ⌘ 组合键（⌘C → Ctrl+C，⌘Tab → Alt+Tab）", "Translate ⌘ Shortcuts (⌘C → Ctrl+C, ⌘Tab → Alt+Tab)"),
         Some(sel!(toggleCmdAsCtrl:)),
         "",
         Some(target),
@@ -1725,7 +1786,7 @@ fn update_chrome(win: &NSWindow, target: &Target) {
     if let Some(why) = &info.closed {
         title = format!("{title} — {why}");
     } else if INPUT_RELEASED.load(Ordering::Acquire) {
-        title = format!("{title} — {}", tr("键鼠已释放，点击画面恢复", "Input released; click the picture to resume"));
+        title = format!("{title} — {}", tr("键鼠已释放，点击画面或再按 ⌃⌘ 恢复", "Input released; click the picture or press ⌃⌘ again to resume"));
     } else if !info.badge.is_empty() {
         title = format!("{title} — {}", info.badge);
     }
@@ -1871,6 +1932,29 @@ impl GroupWindows {
     }
 }
 
+/// AppKit drops the key-up of every ⌘ chord, and the key-down of ⌘Tab and
+/// ⌘` (its own window switching): those go past it.
+fn dispatch_event(app: &NSApplication, ev: &NSEvent, mtm: MainThreadMarker) {
+    const TAB: u16 = 0x30;
+    const GRAVE: u16 = 0x32;
+    if ev.modifierFlags().contains(NSEventModifierFlags::Command)
+        && let Some(win) = ev.window(mtm)
+    {
+        if ev.r#type() == NSEventType::KeyUp {
+            win.sendEvent(ev);
+            return;
+        }
+        if ev.r#type() == NSEventType::KeyDown
+            && matches!(ev.keyCode(), TAB | GRAVE)
+            && let Some(focused) = win.firstResponder()
+        {
+            focused.keyDown(ev);
+            return;
+        }
+    }
+    app.sendEvent(ev);
+}
+
 /// Runs the window's events until it is closed.
 pub fn run_loop() {
     let Some(mtm) = MainThreadMarker::new() else { return };
@@ -1890,7 +1974,7 @@ pub fn run_loop() {
             let until = NSDate::dateWithTimeIntervalSinceNow(0.03);
             let mode = unsafe { NSDefaultRunLoopMode };
             if let Some(ev) = app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&until), mode, true) {
-                app.sendEvent(&ev);
+                dispatch_event(&app, &ev, mtm);
             }
             let mac = crate::quality::host_mac();
             let generation = window::CURSORS.lock().unwrap().as_ref().map_or(0, |c| c.generation);
