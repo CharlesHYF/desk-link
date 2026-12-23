@@ -712,8 +712,10 @@ pub fn egress_kind(addr: SocketAddr) -> rc_net::select::EgressKind {
 }
 
 fn describe_ip(sa: &SocketAddr) -> String {
-    let is_cgnat = matches!(sa.ip(), IpAddr::V4(v4) if matches!(v4.octets(), [100, 64..=127, _, _]));
-    let prefix = if is_lan(sa.ip()) || is_cgnat {
+    let is_tailnet = is_tailnet(sa.ip());
+    let prefix = if is_tailnet && egress_kind(*sa) == rc_net::select::EgressKind::VirtualOverlay {
+        "Tailscale "
+    } else if is_lan(sa.ip()) || is_tailnet {
         match egress_kind(*sa) {
             rc_net::select::EgressKind::VirtualOverlay => crate::i18n::tr("虚拟局域网 ", "Virtual LAN "),
             rc_net::select::EgressKind::PhysicalOnLink | rc_net::select::EgressKind::Other => {

@@ -41,6 +41,16 @@ pub(super) fn bounded_wan_candidates(addrs: impl IntoIterator<Item = SocketAddr>
     out
 }
 
+/// What a regular hello says about where this computer is: its Tailscale
+/// address first (one is enough, IPv4 before IPv6: both use the same tunnel),
+/// then the public candidates. The wire format holds
+/// `MAX_MEET_WAN_CANDIDATES` in all; a version without Tailscale support
+/// drops the first one as not public.
+pub(super) fn meet_candidates(local: &[SocketAddr], wan: &[SocketAddr]) -> Vec<SocketAddr> {
+    let tailnet = local.iter().filter(|a| net::is_tailnet(a.ip())).min_by_key(|a| a.is_ipv6());
+    tailnet.into_iter().chain(wan).copied().take(proto::MAX_MEET_WAN_CANDIDATES).collect()
+}
+
 /// Only for dial-live-wan. The current selected path is independent of the
 /// last hello's lifetime, but neither source may introduce a new WAN IP.
 pub(super) fn fresh_wan_hints(st: &St, id: &EndpointId) -> Vec<SocketAddr> {
@@ -303,12 +313,28 @@ impl Shared {
         let observed = report.as_ref().into_iter().flat_map(|r| {
             [r.global_v4.map(SocketAddr::V4), r.global_v6.map(SocketAddr::V6)].into_iter().flatten()
         }).filter(|sa| addr.ip_addrs().any(|current| current == sa));
-        bounded_wan_candidates(observed.chain(addr.ip_addrs().copied()))
+        let local: Vec<SocketAddr> = addr.ip_addrs().copied().collect();
+        meet_candidates(&local, &bounded_wan_candidates(observed.chain(local.iter().copied())))
+    }
+
+    /// Keeps the Tailscale address a listed device announces, so that it can be
+    /// reached with no public relay at all. Unlike a WAN hint it does not change
+    /// between networks. A Tailscale path in use already records its own address.
+    fn receive_meet_tailnet(&self, st: &mut St, conn: &Connection, advertised: &[SocketAddr]) {
+        if net::direct_addr(conn).is_some_and(|a| net::is_tailnet(a.ip())) { return; }
+        let Some(device) = st.store.get_mut(&conn.remote_id()).filter(|d| !d.tell) else { return };
+        let mut changed = false;
+        for &a in advertised {
+            changed |= net::remember_tailnet_addr(&mut device.addrs, a);
+        }
+        if changed { self.save(st); }
     }
 
     /// Only a port refresh, never a license to try a new WAN IP. A listed
     /// entry can include a user-supplied address, not only validated paths.
+    /// The Tailscale address in the same list is kept (`receive_meet_tailnet`).
     pub(super) fn receive_meet_wan(&self, st: &mut St, conn: &Connection, advertised: Vec<SocketAddr>) {
+        self.receive_meet_tailnet(st, conn, &advertised);
         let id = conn.remote_id();
         let Some(device) = st.store.get(&id).filter(|d| !d.tell) else { return };
         let Some(p) = st.peers.get_mut(&id) else { return };

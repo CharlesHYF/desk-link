@@ -7,7 +7,7 @@ use super::lifecycle::{
     GOODBYE_BUDGET, HANDOFF_TTL_SECS, handoff_path,
     load_handoff_at, on_addr_change, write_handoff,
 };
-use super::pairing::{bounded_wan_candidates, fresh_wan_hints, live_wan_candidates, public_wan_socket};
+use super::pairing::{bounded_wan_candidates, fresh_wan_hints, live_wan_candidates, meet_candidates, public_wan_socket};
 use super::peer::{
     SAVED_PORT_REFRESH_EVERY, is_lan_temp, saved_refresh_addrs,
     saved_refresh_due, should_upgrade_public_relay,
@@ -568,6 +568,62 @@ fn issue28_existing_meet_hands_only_same_saved_wan_ip_to_local_viewer() {
         node.stop().await;
     });
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn announced_tailnet_addr_is_saved_and_dialed_without_public_relays() {
+    let dir = temp_dir("tailnet-addr");
+    std::fs::write(dir.join("settings.txt"), "public_relays=0\nlan_visible=0\n").unwrap();
+    let mut opts = test_options();
+    opts.key = dir.join("device.key");
+    opts.lan = false;
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let node = Node::start(opts).await.unwrap();
+        let ep = node.sh.ep();
+        let peer = Endpoint::builder(iroh::endpoint::presets::Minimal)
+            .alpns(vec![meet::ALPN.to_vec()]).relay_mode(iroh::RelayMode::Disabled)
+            .bind_addr("127.0.0.1:0").unwrap().bind().await.unwrap();
+        let id = peer.id();
+        let addr = peer.bound_sockets().into_iter().find(|sa| sa.is_ipv4() && sa.ip().is_loopback()).unwrap();
+        let (conn, _server) = tokio::time::timeout(Duration::from_secs(8), async {
+            tokio::join!(ep.connect(net::dial_addr(id, &[addr], &[]), meet::ALPN),
+                async { peer.accept().await.unwrap().await.unwrap() })
+        }).await.expect("local Meet");
+        let conn = conn.unwrap();
+        let sa = |s: &str| s.parse::<SocketAddr>().unwrap();
+        let (lan, tail, wan) = (sa("192.168.1.5:47820"), sa("100.64.0.7:47820"), sa("8.8.8.8:47820"));
+        {
+            let mut st = node.sh.st.lock().unwrap();
+            st.peers.entry(id).or_insert_with(Peer::new).conn = Some(conn.clone());
+            node.sh.receive_meet_wan(&mut st, &conn, vec![tail]);
+            assert!(st.store.get(&id).is_none(), "an unlisted peer stays unlisted");
+            st.store.add(id).addrs = vec![lan];
+            st.store.get_mut(&id).unwrap().tell = true;
+            node.sh.receive_meet_wan(&mut st, &conn, vec![tail]);
+            assert_eq!(st.store.get(&id).unwrap().addrs, [lan], "not mutually remembered");
+            st.store.get_mut(&id).unwrap().tell = false;
+            node.sh.receive_meet_wan(&mut st, &conn, vec![tail, wan]);
+            assert_eq!(st.store.get(&id).unwrap().addrs, [lan, tail], "only the Tailscale address is kept");
+        }
+        assert_eq!(store::Store::load(&dir.join("devices.txt")).unwrap().get(&id).unwrap().addrs, [lan, tail]);
+        let dial = node.request(&format!("dial\t{id}"));
+        assert!(dial.contains(&tail.to_string()), "{dial}");
+        conn.close(0u32.into(), b"test done");
+        peer.close().await;
+        node.stop().await;
+    });
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn meet_candidates_put_the_tailnet_addr_first_and_stay_bounded() {
+    let sa = |s: &str| s.parse::<SocketAddr>().unwrap();
+    let wan = [sa("8.8.8.8:1"), sa("8.8.8.8:2"), sa("8.8.8.8:3"), sa("8.8.8.8:4")];
+    let (tail4, tail6, lan) = (sa("100.64.0.7:47820"), sa("[fd7a:115c:a1e0::7]:47820"), sa("192.168.1.5:47820"));
+    assert_eq!(meet_candidates(&[tail6, lan, tail4], &wan), [tail4, wan[0], wan[1], wan[2]]);
+    assert_eq!(meet_candidates(&[lan, tail6], &wan[..1]), [tail6, wan[0]]);
+    assert_eq!(meet_candidates(&[lan], &wan), wan);
 }
 
 #[test]

@@ -212,13 +212,24 @@ enum AddrBucket {
     WanV4,
     V6,
     OverlayV6,
+    TailnetV4,
+    TailnetV6,
+}
+
+/// Whether `ip` is one Tailscale gives to a device: `100.64.0.0/10` or
+/// `fd7a:115c:a1e0::/48`. It stays the same on every network the device joins.
+pub fn is_tailnet(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => matches!(v4.octets(), [100, 64..=127, _, _]),
+        IpAddr::V6(v6) => v6.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0],
+    }
 }
 
 fn addr_bucket_with(addr: SocketAddr, classify: fn(SocketAddr) -> crate::select::EgressKind) -> AddrBucket {
     match addr.ip() {
         IpAddr::V4(v4) => {
-            if matches!(v4.octets(), [100, 64..=127, _, _]) {
-                AddrBucket::OverlayV4
+            if is_tailnet(addr.ip()) {
+                AddrBucket::TailnetV4
             } else if v4.is_private() || v4.is_link_local() {
                 if classify(addr) == crate::select::EgressKind::VirtualOverlay {
                     AddrBucket::OverlayV4
@@ -230,7 +241,9 @@ fn addr_bucket_with(addr: SocketAddr, classify: fn(SocketAddr) -> crate::select:
             }
         }
         IpAddr::V6(_) => {
-            if classify(addr) == crate::select::EgressKind::VirtualOverlay {
+            if is_tailnet(addr.ip()) {
+                AddrBucket::TailnetV6
+            } else if classify(addr) == crate::select::EgressKind::VirtualOverlay {
                 AddrBucket::OverlayV6
             } else {
                 AddrBucket::V6
@@ -248,7 +261,7 @@ fn remember_direct_addr_with(
     addr: SocketAddr,
     classify: fn(SocketAddr) -> crate::select::EgressKind,
 ) -> bool {
-    const MAX_BUCKETS: usize = 5;
+    const MAX_BUCKETS: usize = 7;
     let b = addr_bucket_with(addr, classify);
     if addrs.first() == Some(&addr)
         && addrs.iter().skip(1).all(|a| addr_bucket_with(*a, classify) != b)
@@ -263,8 +276,8 @@ fn remember_direct_addr_with(
 }
 
 /// Records `addr` as the latest direct address for a peer, keeping at most one
-/// address per bucket (LAN IPv4, overlay IPv4, WAN IPv4, IPv6, overlay IPv6;
-/// max 5 entries, newest first). Replacing older entries in the same bucket
+/// address per bucket (LAN IPv4, overlay IPv4, WAN IPv4, IPv6, overlay IPv6,
+/// Tailscale IPv4 and IPv6; max 7 entries, newest first). Replacing older entries in the same bucket
 /// avoids accumulating stale NAT or proxy ports across network switches while
 /// keeping overlay routes and physical LAN addresses isolated from each other.
 /// Returns `true` if `addrs` changed.
@@ -272,12 +285,26 @@ pub fn remember_direct_addr(addrs: &mut Vec<SocketAddr>, addr: SocketAddr) -> bo
     remember_direct_addr_with(addrs, addr, crate::select::egress_kind)
 }
 
+/// Records the Tailscale address a peer says it has, behind the routes that
+/// were really used. It is the way to the peer when the public relays are out
+/// of reach, so it is kept before it was ever dialed. Returns `true` if
+/// `addrs` changed.
+pub fn remember_tailnet_addr(addrs: &mut Vec<SocketAddr>, addr: SocketAddr) -> bool {
+    if addr.port() == 0 || !is_tailnet(addr.ip()) || addrs.contains(&addr) {
+        return false;
+    }
+    let bucket = addr_bucket(addr);
+    addrs.retain(|a| addr_bucket(*a) != bucket);
+    addrs.push(addr);
+    true
+}
+
 // Do not hold a potentially fast LAN/overlay path behind relay startup.
 // Stale cached routes still get only the primary part of the dial budget.
 fn has_fast_local_addr(addrs: &[SocketAddr]) -> bool {
     addrs.iter().any(|a| match a.ip() {
         IpAddr::V4(v4) => {
-            v4.is_private() || v4.is_loopback() || matches!(v4.octets(), [100, 64..=127, _, _])
+            v4.is_private() || v4.is_loopback() || is_tailnet(a.ip())
         }
         IpAddr::V6(v6) => v6.is_loopback() || (v6.segments()[0] & 0xfe00) == 0xfc00,
     })
@@ -476,9 +503,9 @@ pub async fn connect_with_fallback(
     for &addr in addrs {
         match addr_bucket(addr) {
             AddrBucket::LanV4 => funnel.lan_v4 += 1,
-            AddrBucket::OverlayV4 => funnel.overlay_v4 += 1,
+            AddrBucket::OverlayV4 | AddrBucket::TailnetV4 => funnel.overlay_v4 += 1,
             AddrBucket::WanV4 => funnel.wan_v4 += 1,
-            AddrBucket::V6 | AddrBucket::OverlayV6 => funnel.ipv6 += 1,
+            AddrBucket::V6 | AddrBucket::OverlayV6 | AddrBucket::TailnetV6 => funnel.ipv6 += 1,
         }
     }
     let mut result = dial_once(ep, id, addrs, relays, alpn, make_opts(), primary_deadline, &mut funnel).await;
@@ -905,6 +932,39 @@ mod tests {
             vec![overlay_v6, phys_v6, wan, zt2, phys_lan],
             "overlay IPv6 gets its own slot without evicting physical IPv6 or physical LAN"
         );
+    }
+
+    #[test]
+    fn tailnet_addr_keeps_its_own_slot_behind_used_routes() {
+        use crate::select::EgressKind;
+
+        let sa = |s: &str| s.parse::<SocketAddr>().unwrap();
+        for yes in ["100.64.0.1:1", "100.127.255.254:1", "[fd7a:115c:a1e0::5]:1"] {
+            assert!(is_tailnet(sa(yes).ip()), "{yes}");
+        }
+        for no in ["100.63.0.1:1", "100.128.0.1:1", "192.168.1.5:1", "[fd12::1]:1", "[2400:100::1]:1"] {
+            assert!(!is_tailnet(sa(no).ip()), "{no}");
+        }
+
+        let (lan, tail, tail_moved) = (sa("192.168.1.5:47820"), sa("100.64.0.7:47820"), sa("100.64.0.7:51000"));
+        let mut addrs = vec![lan];
+        assert!(remember_tailnet_addr(&mut addrs, tail));
+        assert_eq!(addrs, [lan, tail], "an announced address goes behind the routes that were used");
+        assert!(!remember_tailnet_addr(&mut addrs, tail), "no disk write for the same address");
+        assert!(remember_tailnet_addr(&mut addrs, tail_moved));
+        assert_eq!(addrs, [lan, tail_moved]);
+        for bad in ["100.64.0.7:0", "10.1.2.3:47820", "8.8.8.8:47820"] {
+            assert!(!remember_tailnet_addr(&mut addrs, sa(bad)), "{bad}");
+        }
+
+        // Another virtual LAN in use must not push the Tailscale address out.
+        let zerotier = sa("10.147.20.5:47820");
+        let classify = |a: SocketAddr| match a.ip() {
+            IpAddr::V4(v4) if v4.octets()[0] == 192 => EgressKind::PhysicalOnLink,
+            _ => EgressKind::VirtualOverlay,
+        };
+        assert!(remember_direct_addr_with(&mut addrs, zerotier, classify));
+        assert_eq!(addrs, [zerotier, lan, tail_moved]);
     }
 
     #[test]
