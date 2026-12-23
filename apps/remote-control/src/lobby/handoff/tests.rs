@@ -90,7 +90,8 @@ fn exercise(root: &Path, hidden: bool) -> Result<()> {
     assert_eq!(close(&target)?, Some(hidden));
     assert!(child.wait()?.success());
 
-    // The file is free now: an update can replace it and open it again.
+    // The file is free soon: the installer waits for that, replaces it and opens it again.
+    crate::setup::wait_for_release(&target)?;
     fs::copy(&other, &target).context("replace the fixture")?;
     let mut next = spawn().context("start the lobby again")?;
     wait_ready(next.id(), &target, hidden)?;

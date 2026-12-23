@@ -114,7 +114,7 @@ pub(crate) fn close_programs(dir: &Path) -> Result<()> {
 }
 
 /// 等到文件可以被替换。
-fn wait_for_release(path: &Path) -> Result<()> {
+pub(crate) fn wait_for_release(path: &Path) -> Result<()> {
     let deadline = Instant::now() + FILE_RELEASE_LIMIT;
     loop {
         match OpenOptions::new().write(true).share_mode(0).open(path) {
