@@ -61,12 +61,12 @@ pub(super) fn tip(part: Part, look: &Look) -> Option<String> {
             if window::detached() {
                 tr("更多：Ctrl+Alt+Del、终端、指南", "More: Ctrl+Alt+Del, terminal, guide").into()
             } else {
-                let base = tr("更多：隐私屏、锁屏、Ctrl+Alt+Del、终端", "More: privacy screen, auto-lock, Ctrl+Alt+Del, terminal");
+                let base = tr("更多：断开后锁屏、Ctrl+Alt+Del、终端", "More: lock on disconnect, Ctrl+Alt+Del, terminal");
                 if look.privacy_screen {
                     if is_en() {
-                        format!("Privacy screen ON (physical display off) · {base}")
+                        format!("Privacy screen on · {base}")
                     } else {
-                        format!("隐私屏已开启 · {base}")
+                        format!("防窥已开启 · {base}")
                     }
                 } else {
                     base.into()

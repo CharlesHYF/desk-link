@@ -2,36 +2,6 @@ use super::*;
 use super::recovery::structs_from_hex;
 
 #[test]
-fn issue11_only_an_unchanged_screen_can_resume_after_privacy_preflight_refusal() {
-    let key = std::env::temp_dir().join(iroh::SecretKey::generate().public().to_string()).join("device.key");
-    let p = PrivacyController::new(key, false, None);
-    let err = p.enable("owner", "test", None, PrivacyRequest::Manual, || panic!("must not mutate")).unwrap_err();
-    let fence = crate::video_tx::OutputFence::default();
-    let screen = crate::proto::MonitorDesc { id: "monitor-a".into(), name: "DISPLAY1".into(), ..Default::default() };
-    let swapped = crate::proto::MonitorDesc { id: "monitor-b".into(), ..screen.clone() };
-    assert!(fence.block());
-    let blocked = fence.generation();
-    let same = || Some(screen.clone());
-    p.resume_failed_enable(&anyhow!("rollback"), &fence, blocked, &screen, same);
-    p.resume_failed_enable(&err, &fence, blocked, &screen, || None);
-    p.resume_failed_enable(&err, &fence, blocked, &screen, || Some(swapped));
-    for id in ["", screen.name.as_str()] {
-        let unstable = crate::proto::MonitorDesc { id: id.into(), ..screen.clone() };
-        p.resume_failed_enable(&err, &fence, blocked, &unstable, || Some(unstable.clone()));
-    }
-    assert_eq!(fence.generation(), blocked);
-    p.resume_failed_enable(&err, &fence, blocked, &screen, same);
-    assert!(fence.permits(blocked + 1));
-    assert!(fence.block());
-    p.resume_failed_enable(&err, &fence, blocked, &screen, same);
-    *p.inner.recovery.lock().unwrap() = Some(PendingRestore {
-        owner: None, target: None, lock_first: true, keep_extra: None,
-    });
-    p.resume_failed_enable(&err, &fence, blocked + 2, &screen, same);
-    assert_eq!(fence.generation(), blocked + 2);
-}
-
-#[test]
 fn private_primary_previous_source_retires_after_exact_capture_binds_or_session_ends() {
     let bound = Arc::new(AtomicBool::new(false));
     let ticket = ("A".to_string(), Arc::downgrade(&bound));
@@ -1304,7 +1274,7 @@ fn issue68_overlay_signal_parsing_and_monitor_rect_normalization() {
 }
 
 #[test]
-fn issue68_overlay_mode_flag_and_compat_hint() {
+fn issue68_overlay_mode_flag() {
     let key = std::env::temp_dir()
         .join(iroh::SecretKey::generate().public().to_string())
         .join("device.key");
@@ -1316,6 +1286,4 @@ fn issue68_overlay_mode_flag_and_compat_hint() {
     assert!(p.overlay_mode());
     p.set_overlay_mode(false);
     assert!(!p.overlay_mode());
-    let hint = super::driver::overlay_compat_hint();
-    assert!(hint.contains("黑屏遮罩") || hint.contains("Black Overlay"));
 }

@@ -87,6 +87,11 @@ impl Assist {
         self.visitors.contains_key(device)
     }
 
+    /// 判断来访设备是不是用固定密码进来的。
+    pub(super) fn is_password_visitor(&self, device: &EndpointId) -> bool {
+        self.visitors.get(device).is_some_and(|visitor| visitor.kind == SecretKind::Password)
+    }
+
     /// 来访设备开始控制，没有许可时返回 false。
     pub(super) fn begin_visit(&mut self, device: &EndpointId) -> bool {
         let Some(visitor) = self.visitors.get_mut(device) else { return false };

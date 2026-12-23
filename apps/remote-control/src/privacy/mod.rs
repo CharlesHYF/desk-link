@@ -307,10 +307,11 @@ impl PrivacyController {
             .is_some_and(|a| a.overlay_guard.as_ref().is_some_and(overlay::OverlayGuard::is_alive))
     }
 
-    /// Immediately tears down an active overlay privacy session when protection
-    /// is lost (e.g. Winlogon/UAC secure desktop switch or overlay process exit).
+    /// Ends a session's cover that stopped or did not start. The computer is
+    /// locked first: its screens no longer hide the desktop.
     pub fn disable_overlay_on_break(&self, reason: &str) {
         let _op = self.inner.op_lock.lock().unwrap();
+        let locked = lock_workstation_and_wait(self.inner.service);
         let active = {
             let mut st = self.inner.state.lock().unwrap();
             if st.as_ref().is_some_and(|a| a.overlay_guard.is_some()) {
@@ -320,7 +321,7 @@ impl PrivacyController {
             }
         };
         if let Some(mut a) = active {
-            log!("privacy: overlay protection broken ({reason}); stopping overlay and input blocker");
+            log!("privacy: overlay protection broken ({reason}, locked={locked}); stopping overlay and input blocker");
             self.inner.grace_gen.fetch_add(1, Ordering::SeqCst);
             self.inner.session_gen.fetch_add(1, Ordering::SeqCst);
             drop(a.input_blocker.take());
@@ -402,7 +403,7 @@ impl PrivacyController {
                 .map_err(|e| anyhow!("{}: {e:#}", restore_incomplete()))?;
         }
         if self.inner.state.lock().unwrap().as_ref().is_some_and(|a| a.owner_peer_id != peer) {
-            bail!("{}", tr("另一台设备正在使用隐私屏", "Privacy screen belongs to a different controller"));
+            bail!("{}", tr("防窥正由另一台设备使用", "Privacy screen belongs to a different controller"));
         }
         // Do not supersede a queued disconnect until handoff has succeeded.
         let prepared = |active| {
@@ -413,16 +414,16 @@ impl PrivacyController {
             return prepared(false);
         }
         if self.is_overlay_active() {
-            if self.overlay_alive() && crate::desktop::user_desktop_shown() {
+            if self.overlay_alive() {
                 return prepared(true);
             }
-            log!("privacy: overlay not active or desktop switched on reconnect; disabling overlay privacy");
-            self.disable_locked(false)?;
+            log!("privacy: overlay ended before the reconnect; locking");
+            self.disable_locked(true)?;
             bail!(
                 "{}",
                 tr(
-                    "黑屏遮罩兼容模式已因桌面切换或遮罩退出而关闭，请重新连接",
-                    "Black-screen overlay mode ended due to desktop switch or overlay exit. Please reconnect."
+                    "防窥意外中断，对方电脑已锁屏，请重新连接",
+                    "The privacy screen stopped, and the computer was locked. Please reconnect."
                 )
             );
         }
@@ -570,23 +571,10 @@ impl PrivacyController {
         }
     }
 
-    // A rollback or a rejected owner is not evidence that the old capture is still authorized.
-    pub(crate) fn resume_failed_enable(&self, err: &anyhow::Error, fence: &crate::video_tx::OutputFence,
-        blocked: u64, before: &crate::proto::MonitorDesc, observe: impl FnOnce() -> Option<crate::proto::MonitorDesc>) {
-        if err.is::<PrivacyUnavailable>() && let Ok(_op) = self.inner.op_lock.try_lock() && !self.is_active() {
-            // A recycled GDI name alone does not identify the original physical monitor.
-            fence.resume_verified(blocked, !before.id.is_empty() && before.id != before.name && observe().as_ref() == Some(before));
-        }
-    }
-
     /// Turns privacy screen ON: ensures 1 SudoVDA virtual display exists, saves
     /// the physical display layout + desktop icons + recovery marker, disables
     /// all physical display paths via `SetDisplayConfig`, and blocks local input.
     /// Returns the protected target, or None if a manual request found only virtual outputs.
-    pub fn enable(&self, peer_id: &str, peer_name: &str, preferred: Option<VdisplaySpec>, request: PrivacyRequest, close_detached: impl FnOnce()) -> Result<Option<String>> {
-        self.enable_inner(None, peer_id, peer_name, preferred, request, close_detached)
-    }
-
     pub(crate) fn enable_for_session(&self, session_id: usize, peer_id: &str, peer_name: &str, preferred: Option<VdisplaySpec>, request: PrivacyRequest, close_detached: impl FnOnce()) -> Result<Option<String>> {
         self.enable_inner(Some(session_id), peer_id, peer_name, preferred, request, close_detached)
     }
@@ -596,7 +584,7 @@ impl PrivacyController {
         if let Some(sid) = session_id
             && (crate::sessions::is_taken_over_id(sid) || !crate::host::unique_primary(peer_id, sid))
         {
-            bail!("{}", tr("会话已结束，已取消开启隐私屏", "Session ended; cancelled enabling privacy screen"));
+            bail!("{}", tr("会话已结束，已取消开启防窥", "Session ended; cancelled enabling privacy screen"));
         }
         if self.inner.recovery.lock().unwrap().is_some() { bail!("{}", restore_incomplete()); }
         let existing_active = {
@@ -613,7 +601,7 @@ impl PrivacyController {
                 )),
                 Some(_) => bail!(
                     "{}",
-                    tr("另一台设备正在使用隐私屏", "Privacy screen is already active for another controller")
+                    tr("防窥正由另一台设备使用", "Privacy screen is already active for another controller")
                 ),
                 None => None,
             }
@@ -626,16 +614,16 @@ impl PrivacyController {
             // Cancel any pending grace timer if re-enabled.
             self.inner.grace_gen.fetch_add(1, Ordering::SeqCst);
             if is_overlay {
-                if self.overlay_alive() && crate::desktop::user_desktop_shown() {
+                if self.overlay_alive() {
                     return reenabled(String::new());
                 }
-                log!("privacy: overlay exited or desktop switched on enable; disabling");
-                self.disable_locked(false)?;
+                log!("privacy: overlay ended before it was asked for again; locking");
+                self.disable_locked(true)?;
                 bail!(
                     "{}",
                     tr(
-                        "黑屏遮罩窗口已失效，已关闭隐私屏，请重试",
-                        "Black-screen overlay is no longer active; privacy screen was turned off. Please retry."
+                        "防窥意外中断，对方电脑已锁屏，请重新连接",
+                        "The privacy screen stopped, and the computer was locked. Please reconnect."
                     )
                 );
             }
@@ -728,14 +716,13 @@ impl PrivacyController {
             bail!(PrivacyUnavailable(tr("当前模式不支持虚拟屏与隐私屏", "Virtual display manager is unavailable in this mode").to_owned()));
         };
         if vd.driver_state(true) != DriverState::Installed {
-            bail!(PrivacyUnavailable(format!(
-                "{}。{}",
+            bail!(PrivacyUnavailable(
                 tr(
                     "需要先安装虚拟屏驱动（SudoVDA）才能开启隐私屏",
                     "Install the virtual display driver (SudoVDA) first to enable privacy screen",
-                ),
-                driver::overlay_compat_hint()
-            )));
+                )
+                .to_owned()
+            ));
         }
 
         // Query the current input desktop, before closing any existing windows.
@@ -1036,16 +1023,11 @@ impl PrivacyController {
         self.disable_locked(lock_first)
     }
 
-    pub fn disable_from_peer(&self, peer: &str, lock_first: bool) -> Result<()> {
-        let _op = self.inner.op_lock.lock().unwrap();
-        self.disable_from_peer_locked(peer, lock_first)
-    }
-
     fn disable_from_peer_locked(&self, peer: &str, lock_first: bool) -> Result<()> {
         if lock_first && !self.is_active() { return Ok(()); }
         if self.inner.state.lock().unwrap().as_ref().is_some_and(|a| a.owner_peer_id != peer)
             || self.inner.recovery.lock().unwrap().as_ref().is_some_and(|p| p.owner.as_deref() != Some(peer)) {
-            bail!("仅原主控可关闭隐私屏 / Only the owning controller may disable privacy screen");
+            bail!("仅原主控可关闭防窥 / Only the owning controller may disable privacy screen");
         }
         self.disable_locked(lock_first)
     }

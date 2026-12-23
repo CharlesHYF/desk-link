@@ -41,7 +41,7 @@ pub struct Snap {
     pub lock: bool,
     pub awake: bool,
     pub wake_display_on_connect: bool,
-    pub privacy_overlay: bool,
+    pub privacy_screen: bool,
     pub language: crate::i18n::LangPref,
     pub theme: crate::theme::ThemePref,
     /// 只被控: no way of controlling other devices in the window.
@@ -341,7 +341,7 @@ fn parse_snap(text: &str) -> (Snap, bool, bool) {
                 relay_primary = f.get(13).map(|&v| v == "1");
                 // Older nodes omit this field. Only an explicit 0 opts out.
                 s.wake_display_on_connect = f.get(14) != Some(&"0");
-                s.privacy_overlay = on(15);
+                s.privacy_screen = on(15);
             }
             "control" => (s.allow_control, s.allow_commands, s.allow_admin) = (g(1) == "1", g(2) == "1", g(3) == "1"),
             "assist" => {

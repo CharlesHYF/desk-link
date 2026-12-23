@@ -1,4 +1,4 @@
-//! macOS privacy screen: while a controller asks for it, every physical
+//! macOS privacy screen: while this Mac's own setting asks for it, every
 //! display shows a cover ("this Mac is being controlled") and the Mac's own
 //! keyboard and mouse do nothing, while the controller still sees and uses
 //! the real desktop.
@@ -11,8 +11,8 @@
 //! every input event but those the host injects (`inject` marks them with
 //! `INJECTED_MARK`).
 //!
-//! The rules are those of the Windows privacy screen: turned off by the
-//! controller, the cover goes at once; when the controller drops, the host
+//! The rules are those of the Windows privacy screen: the cover is up from
+//! the start of a session to its end. When the controller drops, the host
 //! waits `RECONNECT_GRACE` for it to come back, then locks the screen first
 //! and only then takes the cover away, so nobody at the Mac sees the
 //! unlocked desktop. The cover does the same by itself when the host goes
@@ -103,7 +103,7 @@ pub(crate) fn preferred_spec(_hello: &VdisplayHello) -> Option<VdisplaySpec> {
 pub(crate) struct LayoutNotReady;
 impl std::fmt::Display for LayoutNotReady {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(tr("隐私屏副窗尚未就绪", "Private displays are not ready"))
+        f.write_str(tr("独立窗口尚未就绪", "Private displays are not ready"))
     }
 }
 impl std::error::Error for LayoutNotReady {}
@@ -113,7 +113,7 @@ impl std::error::Error for LayoutNotReady {}
 pub(crate) struct PrivatePopoutNeedsGrant;
 impl std::fmt::Display for PrivatePopoutNeedsGrant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(tr("此副窗未获得隐私屏授权", "This window has no private display authorization"))
+        f.write_str(tr("这个独立窗口没有防窥授权", "This window has no private display authorization"))
     }
 }
 impl std::error::Error for PrivatePopoutNeedsGrant {}
@@ -136,29 +136,13 @@ fn no_virtual_displays() -> anyhow::Error {
 struct CoverNotStarted;
 impl std::fmt::Display for CoverNotStarted {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(tr("隐私屏没能打开", "The privacy screen did not start"))
+        f.write_str(tr("防窥没能打开", "The privacy screen did not start"))
     }
 }
 
 // These tests observe or advance the process-wide cover generation.
 #[cfg(test)]
 static TEST_COVER_TRANSITION: Mutex<()> = Mutex::new(());
-
-#[test]
-fn only_a_confirmed_failed_cover_can_reopen_the_same_output_epoch() {
-    let _transition = TEST_COVER_TRANSITION.lock().unwrap();
-    let privacy = PrivacyController::default();
-    let output = crate::video_tx::OutputFence::default();
-    let epoch = cover_gen();
-    let failure = anyhow!("startup timeout").context(CoverNotStarted);
-    assert!(output.block());
-    privacy.resume_failed_cover(&anyhow!("unknown child state"), epoch, &output, 1);
-    privacy.resume_failed_cover(&failure, epoch.wrapping_add(1), &output, 1);
-    privacy.resume_failed_cover(&failure, epoch, &output, 3);
-    assert_eq!(output.generation(), 1);
-    privacy.resume_failed_cover(&failure, epoch, &output, 1);
-    assert!(output.permits(2));
-}
 
 struct Active {
     // Immutable for this helper; grace cancellation changes Control::generation.
@@ -444,9 +428,10 @@ fn ready(child: &mut Child, deadline: Instant, cancelled: impl Fn() -> bool) -> 
             Err(e) => return Err(e).context("waiting for privacy cover"),
         }
     };
+    // None yet is fine: a Mac without a screen, whose cover takes the first one that comes.
     let count = line.strip_prefix("ready: ").and_then(|s| s.split_whitespace().next())
-        .and_then(|n| n.parse::<usize>().ok()).unwrap_or_default();
-    if count == 0 || child.try_wait()?.is_some() {
+        .and_then(|n| n.parse::<usize>().ok());
+    if count.is_none() || child.try_wait()?.is_some() {
         bail!("privacy cover not ready: {line}");
     }
     child.stdin.take().context("no cover stdin")
@@ -489,7 +474,7 @@ impl PrivacyController {
         log!("privacy: helper lost; remote desktop stopped, cover not confirmed");
         let _ = thread::Builder::new().name("privacy-notice".into()).spawn(|| {
             let script = tr(
-                r#"display notification "隐私屏意外中断，远程桌面已停止。请检查这台 Mac。" with title "DeskLink""#,
+                r#"display notification "防窥意外中断，远程桌面已停止。请检查这台 Mac。" with title "DeskLink""#,
                 r#"display notification "Privacy screen interrupted. Remote desktop stopped. Check this Mac." with title "DeskLink""#,
             );
             if !Command::new("/usr/bin/osascript").args(["-e", script]).status().is_ok_and(|s| s.success()) {
@@ -505,10 +490,6 @@ impl PrivacyController {
         state.cover = Cover::Unconfirmed { owner: lost.owner_peer_id, child: lost.child, lock_pending: exit.lock_pending };
         state
     }
-
-    pub fn set_overlay_mode(&self, _on: bool) {}
-
-    pub fn overlay_mode(&self) -> bool { false }
 
     pub fn is_active(&self) -> bool {
         matches!(self.checked(None).cover, Cover::Active(_))
@@ -556,7 +537,7 @@ impl PrivacyController {
         match &state.cover {
             Cover::Idle => {}
             Cover::Active(a) if trusted && a.owner_peer_id == peer => {}
-            Cover::Active(_) => bail!("{}", tr("隐私屏已被占用或未获授权", "Privacy screen busy or not authorized")),
+            Cover::Active(_) => bail!("{}", tr("防窥已被占用或未获授权", "Privacy screen busy or not authorized")),
             _ => bail!("{}", restore_incomplete()),
         }
         Ok(state.connected(peer))
@@ -687,22 +668,13 @@ impl PrivacyController {
         self.cover(Some(session_id), peer_id, peer_name).map(Some)
     }
 
-    pub(crate) fn resume_failed_cover(&self, err: &anyhow::Error, epoch: u64,
-        output: &crate::video_tx::OutputFence, blocked: u64) {
-        if err.is::<CoverNotStarted>() && let Ok(state) = self.op_lock.try_lock()
-            && cover_gen() == epoch && matches!(state.cover, Cover::Idle)
-        {
-            output.resume_verified(blocked, true);
-        }
-    }
-
     fn cover(&self, session_id: Option<usize>, peer_id: &str, peer_name: &str) -> Result<String> {
         {
             let mut state = self.checked(None);
             if let Some(sid) = session_id
                 && (crate::sessions::is_taken_over_id(sid) || !crate::host::unique_primary(peer_id, sid))
             {
-                return Err(anyhow!("{}", tr("会话已结束，已取消开启隐私屏", "Session ended; cancelled enabling privacy screen")).context(CoverNotStarted));
+                return Err(anyhow!("{}", tr("会话已结束，已取消开启防窥", "Session ended; cancelled enabling privacy screen")).context(CoverNotStarted));
             }
             match &state.cover {
                 Cover::Active(a) if a.owner_peer_id == peer_id => {
@@ -800,7 +772,7 @@ impl PrivacyController {
                 Cover::Active(a) => &a.owner_peer_id,
             };
             if peer.is_some_and(|p| p != owner) {
-                bail!("仅原主控可关闭隐私屏 / Only the owning controller may disable privacy screen");
+                bail!("仅原主控可关闭防窥 / Only the owning controller may disable privacy screen");
             }
             if let Cover::Starting { cancelled, lock_first: requested, .. } = &mut state.cover {
                 *cancelled = true;
@@ -1547,7 +1519,6 @@ pub fn run_cover(name: &str) -> Result<()> {
     std::io::stdout().flush()?;
 
     let mut screens = screen_frames(mtm);
-    let mut checked = Instant::now();
     loop {
         autoreleasepool(|_| {
             let until = NSDate::dateWithTimeIntervalSinceNow(0.2);
@@ -1572,18 +1543,17 @@ pub fn run_cover(name: &str) -> Result<()> {
             }
             _ => {}
         }
-        // Displays come and go: cover what there is now.
-        if checked.elapsed() >= Duration::from_secs(1) {
-            checked = Instant::now();
+        // Displays come and go: cover what there is now, the new windows before the old
+        // ones leave. A change also wakes the event wait above, so this follows at once.
+        autoreleasepool(|_| {
             let now = screen_frames(mtm);
-            if now != screens {
-                screens = now;
-                for w in &windows {
-                    w.orderOut(None);
-                }
-                windows = cover_windows(mtm, name);
+            if now == screens { return; }
+            screens = now;
+            let old = std::mem::replace(&mut windows, cover_windows(mtm, name));
+            for window in old {
+                window.orderOut(None);
             }
-        }
+        });
     }
 }
 
@@ -1608,12 +1578,15 @@ fn cover_windows(mtm: objc2::MainThreadMarker, name: &str) -> Vec<objc2::rc::Ret
     };
     use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
-    let title = tr("这台 Mac 正在被远程控制", "This Mac is being controlled remotely");
-    let sub = if crate::i18n::is_en() {
-        format!("Privacy screen is on for \"{name}\". The keyboard and mouse here are paused.")
+    let title = if crate::i18n::is_en() {
+        format!("\"{name}\" is controlling this Mac")
     } else {
-        format!("「{name}」开启了隐私屏，本机键盘鼠标暂时不可用")
+        format!("「{name}」正在控制这台 Mac")
     };
+    let sub = tr(
+        "防窥已开启，本机键盘和鼠标暂时不可用",
+        "The privacy screen is on. The keyboard and mouse here are paused.",
+    );
     let mut out = Vec::new();
     for screen in NSScreen::screens(mtm).iter() {
         let frame = screen.frame();
@@ -1650,8 +1623,8 @@ fn cover_windows(mtm: objc2::MainThreadMarker, name: &str) -> Vec<objc2::rc::Ret
                 l.setFrame(NSRect::new(NSPoint::new(0.0, y), NSSize::new(w, height)));
                 view.addSubview(&l);
             };
-            label(title, NSFont::boldSystemFontOfSize(34.0), 0.92, h / 2.0 + 4.0, 46.0);
-            label(&sub, NSFont::systemFontOfSize(17.0), 0.6, h / 2.0 - 34.0, 26.0);
+            label(&title, NSFont::boldSystemFontOfSize(34.0), 0.92, h / 2.0 + 4.0, 46.0);
+            label(sub, NSFont::systemFontOfSize(17.0), 0.6, h / 2.0 - 34.0, 26.0);
         }
         win.orderFrontRegardless();
         out.push(win);

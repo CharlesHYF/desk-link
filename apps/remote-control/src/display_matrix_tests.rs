@@ -544,24 +544,6 @@ fn matrix_monitor_selection_privacy_and_detached_roster() {
     assert_eq!(det.active_id().as_deref(), Some("vdisp-2"));
 }
 
-/// 9. Toolbar privacy_pending Gating Invariant (None vs Some(true) vs Some(false)).
-#[test]
-fn matrix_toolbar_privacy_pending_button_gating() {
-    // Mirrors toolbar.rs & view.rs gating logic:
-    // - Adding virtual display is blocked ONLY while privacy is actively enabling (Some(true))
-    // - Opening New Window is blocked during ANY privacy transition (Some(true) or Some(false))
-    let can_add_vdisp = |privacy_pending: Option<bool>| privacy_pending != Some(true);
-    let can_open_new_window = |privacy_pending: Option<bool>| privacy_pending.is_none();
-
-    assert!(can_add_vdisp(None));
-    assert!(can_open_new_window(None));
-
-    assert!(!can_add_vdisp(Some(true)));
-    assert!(!can_open_new_window(Some(true)));
-
-    assert!(can_add_vdisp(Some(false)));
-    assert!(!can_open_new_window(Some(false)));
-}
 
 /// 10. End-to-End ROG Dual-GPU Sequence: Privacy ON -> Create 2nd VDisp -> New Window -> Privacy OFF.
 #[test]

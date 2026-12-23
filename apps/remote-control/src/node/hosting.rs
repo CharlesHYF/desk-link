@@ -58,10 +58,20 @@ pub(super) fn can_register(st: &St, device: EndpointId, token: &HostingToken) ->
 }
 
 /// A locally approved desktop keeps the viewer's requested mode. The separate
-/// auto-accept grant is still required for host maintenance.
+/// auto-accept grant is still required for host maintenance. Whether the screens
+/// here are covered is this computer's own choice, whatever the viewer asks for.
 #[cfg(feature = "desktop")]
-pub(super) fn admitted_desktop(hello: host::Hello, auto_accept: bool) -> (host::Hello, bool) {
+pub(super) fn admitted_desktop(mut hello: host::Hello, auto_accept: bool, covers_screens: bool) -> (host::Hello, bool) {
+    hello.vdisplay.auto_privacy = covers_screens;
     (hello, auto_accept)
+}
+
+/// Whether the screens here go black for this visitor: the setting is on, and nobody
+/// has to watch here (your own devices and the password; not a one-time code, nor a
+/// request approved at this computer).
+#[cfg(win_mac_desktop)]
+pub(super) fn covers_screens(st: &St, device: &EndpointId, auto_accept: bool) -> bool {
+    st.settings.privacy_screen && (auto_accept || st.assist.is_password_visitor(device))
 }
 
 #[cfg(feature = "desktop")]
@@ -144,7 +154,11 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
             return;
         }
     };
-    let (hello, allow_privacy) = admitted_desktop(hello.0, auto_accept);
+    #[cfg(win_mac_desktop)]
+    let is_covered = covers_screens(&sh.st.lock().unwrap(), &device, auto_accept);
+    #[cfg(linux_desktop)]
+    let is_covered = false;
+    let (hello, allow_privacy) = admitted_desktop(hello.0, auto_accept, is_covered);
     #[cfg(linux_desktop)]
     let _ = (allow_privacy, new_slot);
     #[cfg(linux_desktop)]

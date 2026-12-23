@@ -63,8 +63,8 @@ pub use detached::{
 pub(crate) use displays::{active_monitor_dpi, can_switch_private, supports_dpi};
 pub use displays::{
     clear_privacy_error, clear_vdisplay_error, monitors, monitors_list, move_window_to_monitor, no_display,
-    on_vdisplay_memory, pending_privacy, pick_monitor, privacy_allowed, privacy_error, privacy_screen,
-    remote_windows, request_privacy_screen, request_remote_windows, reset_session_monitor_dpi,
+    on_vdisplay_memory, pick_monitor, privacy_allowed, privacy_error, privacy_screen,
+    remote_windows, request_remote_windows, reset_session_monitor_dpi,
     reset_vdisplay_memory, select_monitor_index, set_monitor_dpi, set_monitors, set_no_display,
     set_privacy_screen, set_remote_windows, set_stream, set_vdisplay_error, set_vdriver_status,
     toggle_remember_monitor_dpi, toggle_remember_vdisplays, vdisplay_error, vdisplay_memory_supported,

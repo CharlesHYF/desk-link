@@ -629,25 +629,6 @@ impl App {
                         }
                     });
             }
-            #[cfg(windows)]
-            {
-                let mut v = snap.privacy_overlay;
-                let title = tr(
-                    "隐私屏兼容模式（黑屏遮罩）",
-                    "Privacy Screen Compatibility Mode (Black Overlay)",
-                );
-                let desc = tr(
-                    "物理熄屏被显卡驱动拒绝或未装虚拟屏时启用；仅遮罩桌面，不遮挡锁屏与 UAC，显示器背光保持开启",
-                    "Use when GPU drivers reject turning off physical monitors or without a virtual display; covers the desktop only (not lock screen/UAC) and keeps backlight on",
-                );
-                Item::new(Lead::Icon(ic::DESKTOP), title)
-                    .desc(desc)
-                    .show(ui, |ui| {
-                        if switch(ui, &mut v, true, title).changed() {
-                            b.act(&format!("set\tprivacy-overlay\t{}", v as u8));
-                        }
-                    });
-            }
         });
 
         // A Mac makes its own virtual screen when it has none; there is no driver to install.
@@ -1017,6 +998,19 @@ impl App {
                 .desc(tr("我的设备可以在本机打开终端和执行命令", "My devices can open a terminal and run commands here"))
                 .enabled(snap.allow_control)
                 .show(ui, |ui| toggle(ui, snap.allow_commands, snap.allow_control, "allow-commands", title));
+            let title = tr("防窥", "Privacy Screen");
+            Item::new(Lead::Icon(ic::EYE_OFF), title)
+                .desc(tr(
+                    "你远程控制本机时，屏幕变黑、键鼠暂停，断开后锁屏；别人来协助时不会",
+                    "Blacks out and pauses this computer while you control it, then locks it; not when others help",
+                ))
+                .enabled(snap.allow_control)
+                .show(ui, |ui| {
+                    toggle(ui, snap.privacy_screen, snap.allow_control, "privacy-screen", title);
+                    if snap.hosting.is_some() {
+                        ui.label(RichText::new(tr("下次连接起生效", "From the next session")).font(font(12.5)).color(pal().text3));
+                    }
+                });
         });
     }
 

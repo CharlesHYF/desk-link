@@ -1,7 +1,7 @@
 /*!
  * 在两个真实节点之间测试验证码、固定密码和临时许可
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use iroh::{EndpointAddr, endpoint::presets::Minimal};
@@ -220,6 +220,34 @@ fn a_changed_or_disabled_password_stops_working_at_once() {
     assert!(pair.visit("Second-pass2").is_err());
     let saved = std::fs::read_to_string(pair.folder.join("host/assist-password.json")).unwrap();
     assert!(!saved.contains("Second-pass2"));
+    pair.stop();
+}
+
+/// 防窥只对自己的设备和用固定密码进来的控制生效。
+#[cfg(win_mac_desktop)]
+#[test]
+fn the_privacy_screen_is_only_for_own_devices_and_the_password() {
+    let pair = Pair::start("assist-privacy");
+    let guest = pair.guest.sh.me;
+    let is_covered = |device: EndpointId, is_own: bool| {
+        super::hosting::covers_screens(&pair.host.sh.st.lock().unwrap(), &device, is_own)
+    };
+    let own = SecretKey::generate().public();
+    assert!(!is_covered(own, true), "off until it is turned on here");
+    answer(&pair.host, "set\tprivacy-screen\t1").unwrap();
+    assert!(is_covered(own, true));
+    assert!(!is_covered(own, false), "someone at this computer approves such a request");
+
+    pair.visit(&pair.code("")).unwrap();
+    assert!(!is_covered(guest, false), "whoever is being helped has to see the screen");
+    answer(&pair.host, "save-password\tFirst-pass1").unwrap();
+    pair.visit("First-pass1").unwrap();
+    assert!(is_covered(guest, false));
+
+    answer(&pair.host, "set\tprivacy-screen\t0").unwrap();
+    assert!(!is_covered(own, true) && !is_covered(guest, false));
+    let saved = std::fs::read_to_string(pair.folder.join("host/settings.txt")).unwrap();
+    assert!(saved.contains("privacy_screen=0"));
     pair.stop();
 }
 

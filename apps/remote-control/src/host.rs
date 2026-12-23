@@ -402,17 +402,6 @@ fn handoff_before_close(sh: &PipeShared, privacy: &crate::privacy::PrivacyContro
     anyhow::bail!("没有可安全切换的虚拟屏，已保留当前屏 / No safe replacement; current display kept")
 }
 
-#[cfg(windows)]
-fn uncovered_screen(sh: &PipeShared) -> Option<crate::proto::MonitorDesc> {
-    if sh.target_window.load(Ordering::Acquire) != 0 || sh.no_display.load(Ordering::Relaxed)
-        || sh.monitors.requires_exact_output() || crate::monitors::switch_pending(&sh.monitors)
-    {
-        return None;
-    }
-    let Msg::Monitors { list, current } = crate::monitors::message(&sh.monitors) else { return None };
-    list.get(current as usize).cloned()
-}
-
 fn during_private_display_change<T>(conn: &Connection, sh: &PipeShared, privacy: &crate::privacy::PrivacyController,
     vd: Option<&VirtualDisplayManager>, change: impl FnOnce() -> T) -> T {
     let blocked = (privacy.is_active() && sh.monitors.requires_exact_output() && sh.output.block())
@@ -634,11 +623,10 @@ impl SessionConn for Connection {
     }
 }
 
-// Automatic privacy owns its temporary output. Never pre-create an ordinary Auto
-// display for it; a remembered first slot instead belongs to the controller.
+// The cover makes no output of its own: a computer without a screen gets the same
+// display with it as without it.
 fn headless_target(hello: &VdisplayHello, first: Option<VdisplaySpec>) -> Option<(DisplayKind, VdisplaySpec)> {
     if let Some(spec) = first { return Some((DisplayKind::Temporary, spec)); }
-    if hello.auto_privacy { return None; }
     match hello.auto_mode {
         1 => Some((DisplayKind::Auto, hello.auto_spec)),
         2 => Some((DisplayKind::Auto, hello.saved_spec)),
@@ -769,6 +757,15 @@ fn settle_private(seq: u64, deadline: Instant, current: impl Fn() -> bool,
     }
 }
 
+/// Why the session does not start uncovered, and what to do about it.
+fn cover_refusal(cause: &anyhow::Error) -> String {
+    let advice = crate::i18n::tr(
+        "对方电脑开着防窥，但屏幕没能遮住，已停止连接。可以在那台电脑的设置里关掉防窥再连",
+        "That computer's privacy screen is on but could not cover its screens, so the connection stopped. Turn it off in that computer's settings to connect",
+    );
+    format!("{advice} ({cause:#})")
+}
+
 async fn refuse_private_start(conn: &Connection, send: &mut SendStream, reason: String, allowed: bool, restricted: bool) -> Result<()> {
     refuse_private_start_with_reason(conn, send, reason, allowed, restricted, b"privacy screen unavailable").await
 }
@@ -891,6 +888,8 @@ async fn stream(
     let private_grant = hello.private_grant.as_deref();
     let read_only = vdisp_hello.read_only;
     let allow_privacy = shared_services && allow_privacy && !read_only;
+    // `node::hosting` put this computer's own setting here, not the viewer's wish.
+    let auto_privacy = shared_services && !read_only && vdisp_hello.auto_privacy;
     let sh = Arc::new(PipeShared {
         #[cfg(windows)]
         read_only,
@@ -898,6 +897,14 @@ async fn stream(
         privacy: Some(privacy.clone()),
         #[cfg(windows)]
         allow_privacy,
+        #[cfg(windows)]
+        start_cover: auto_privacy.then(|| {
+            let (p, peer, name, sid) = (privacy.clone(), peer_id.clone(), peer_name.clone(), conn.stable_id());
+            Box::new(move || {
+                p.enable_for_session(sid, &peer, &name, None, crate::privacy::PrivacyRequest::Automatic,
+                    || close_detached_for_privacy(sid)).map(drop)
+            }) as Box<dyn Fn() -> Result<()> + Send + Sync>
+        }),
         #[cfg(windows)]
         recover_private: if allow_privacy {
             let (p, peer, c) = (privacy.clone(), peer_id.clone(), conn.clone());
@@ -1003,7 +1010,7 @@ async fn stream(
     *sh.quality.lock().unwrap() = hello.quality;
     let active_for_peer = if shared_services {
         let (p, peer) = (privacy.clone(), peer_id.clone());
-        let mut task = tokio::task::spawn_blocking(move || p.prepare_primary(&peer, allow_privacy));
+        let mut task = tokio::task::spawn_blocking(move || p.prepare_primary(&peer, allow_privacy || auto_privacy));
         let prepared = tokio::select! {
             biased;
             reason = conn.closed() => {
@@ -1027,13 +1034,18 @@ async fn stream(
     if private_grant.is_none() && let Some(vd) = &vdisplay {
         vd.on_peer_connected(&peer_id);
     }
-    // Read-only and detached clients may echo the saved preference; neither can enable it.
-    let auto_privacy = shared_services && !read_only && vdisp_hello.auto_privacy;
-    if auto_privacy && !allow_privacy {
-        let reason = crate::i18n::tr("仅免确认设备可自动开启隐私屏", "Only auto-accept devices can start a private session");
-        return refuse_private_start(conn, &mut send, reason.into(), false, privacy.is_active()).await;
-    }
-    let needs_private_target = auto_privacy || active_for_peer || private_grant.is_some();
+    // The lock screen and UAC are never covered, and without a screen there is nothing
+    // to hide: the capture thread then starts the cover once the user's desktop shows.
+    #[cfg(windows)]
+    let starts_covered = auto_privacy && {
+        let sh = sh.clone();
+        tokio::task::spawn_blocking(move || {
+            crate::desktop::user_desktop_shown() && !crate::monitors::observe_now(&sh.monitors).is_empty()
+        }).await?
+    };
+    #[cfg(target_os = "macos")]
+    let starts_covered = auto_privacy;
+    let needs_private_target = starts_covered || active_for_peer || private_grant.is_some();
     let preferred_spec = crate::privacy::preferred_spec(&vdisp_hello);
 
     let rdp_active = tokio::select! {
@@ -1111,13 +1123,13 @@ async fn stream(
         }).await?;
         match prepared {
             Ok(target) => target,
-            Err(e) if auto_privacy =>
-                return refuse_private_start(conn, &mut send, format!("{e:#}"), allow_privacy, privacy.is_active()).await,
+            Err(e) if starts_covered =>
+                return refuse_private_start(conn, &mut send, cover_refusal(&e), allow_privacy, privacy.is_active()).await,
             Err(e) => { log!("vdisplay: could not prepare a headless output: {e:#}"); None }
         }
     } else { None };
 
-    let privacy_target_id = if auto_privacy {
+    let privacy_target_id = if starts_covered {
         let p = privacy.clone();
         let cid = peer_id.clone();
         let pname = peer_name.clone();
@@ -1127,10 +1139,9 @@ async fn stream(
         match tokio::task::spawn_blocking(move || p.enable_for_session(sid, &cid, &pname, spec, request, || close_detached_for_privacy(sid))).await {
             Ok(Ok(Some(target))) => Some(target),
             Ok(Ok(None)) => return refuse_private_start(conn, &mut send,
-                crate::i18n::tr("未能开启自动隐私屏，连接已停止", "Automatic privacy did not start; connection stopped").into(),
-                true, privacy.is_active()).await,
-            Ok(Err(e)) => return refuse_private_start(conn, &mut send, format!("{e:#}"), true, privacy.is_active()).await,
-            Err(e) => return refuse_private_start(conn, &mut send, format!("internal error: {e}"), true, privacy.is_active()).await,
+                cover_refusal(&anyhow::anyhow!("not started")), allow_privacy, privacy.is_active()).await,
+            Ok(Err(e)) => return refuse_private_start(conn, &mut send, cover_refusal(&e), allow_privacy, privacy.is_active()).await,
+            Err(e) => return refuse_private_start(conn, &mut send, cover_refusal(&e.into()), allow_privacy, privacy.is_active()).await,
         }
     } else if private_grant.is_some() {
         Some(vdisp_hello.last_display_id.clone())
@@ -1180,18 +1191,16 @@ async fn stream(
     let overlay_ready = {
         #[cfg(windows)]
         { overlay_privacy_active && privacy.overlay_alive() && !initial_mons.is_empty() }
-        #[cfg(not(windows))]
-        { false }
+        // A Mac without a screen shows nothing; the cover is up and takes any that comes.
+        #[cfg(target_os = "macos")]
+        { initial_mons.is_empty() && privacy.is_active() }
     };
     if needs_private_target && !overlay_ready && !private_target_ready(privacy_target_id.as_deref(), &initial_mons) {
         if overlay_privacy_active {
             #[cfg(windows)]
             privacy.disable_overlay_on_break("overlay_not_ready_on_start");
-            let reason = crate::i18n::tr(
-                "未确认黑屏遮罩兼容模式已就绪或没有可用显示器，已停止连接",
-                "Could not confirm black-screen overlay compatibility mode is ready or an active display is available; session stopped",
-            );
-            return refuse_private_start(conn, &mut send, reason.into(), allow_privacy, false).await;
+            let reason = cover_refusal(&anyhow::anyhow!("not confirmed"));
+            return refuse_private_start(conn, &mut send, reason, allow_privacy, false).await;
         }
         let reason = crate::i18n::tr(
             "未确认隐私虚拟屏已就绪且物理屏已关闭，已停止连接",
@@ -1540,7 +1549,6 @@ async fn stream(
         &privacy,
         &peer_id,
         &peer_name,
-        preferred_spec,
         eligible_parent,
         conn,
         allow_privacy,
@@ -1965,7 +1973,6 @@ async fn control_loop(
     privacy: &crate::privacy::PrivacyController,
     peer_id: &str,
     peer_name: &str,
-    preferred_spec: Option<VdisplaySpec>,
     eligible_parent: Option<&Connection>,
     conn: &Connection,
     allow_privacy: bool,
@@ -2559,147 +2566,13 @@ async fn control_loop(
                     }
                 }
             }
-            Msg::SetPrivacyScreen { on } if shared_services => {
-                #[cfg(target_os = "macos")]
-                if on && !sh.monitors.pin_for_privacy(generation) {
-                    let error = crate::i18n::tr("显示来源尚未确认，请等画面出现后再开启隐私屏。",
-                        "Display not confirmed. Wait for the first frame before enabling privacy mode.");
-                    let _ = wtx.send(Msg::PrivacyScreenState { on: privacy.is_active(), error: error.into(), allowed: allow_privacy });
-                    continue;
-                }
-                #[cfg(target_os = "macos")]
-                let previous = if on && sh.output.permits(generation) && !privacy.is_active() {
-                    sh.uncovered_output().map(|screen| (crate::privacy::cover_gen(), screen))
-                } else { None };
-                let acquired = sh.output.block();
-                if !acquired { break Err(crate::monitors::DisplayUnavailable.into()); }
-                sh.notify_wake();
-                sh.wake_win_watch();
-                let p = privacy.clone();
-                let cid = peer_id.to_string();
-                let pname = peer_name.to_string();
-                if on {
-                    #[cfg(windows)]
-                    let state = sh.clone();
-                    let res = tokio::task::spawn_blocking(move || {
-                        #[cfg(windows)]
-                        let previous = if !p.is_active() {
-                            uncovered_screen(&state).zip(crate::desktop::follow().ok())
-                        } else { None };
-                        let result = p.enable_for_session(session_id, &cid, &pname, preferred_spec, crate::privacy::PrivacyRequest::Manual,
-                            || close_detached_for_privacy(session_id));
-                        #[cfg(windows)]
-                        if let Err(e) = &result && let Some((before, desktop)) = previous {
-                            p.resume_failed_enable(e, &state.output, generation | 1, &before, || {
-                                if crate::desktop::follow().ok()? != desktop || uncovered_screen(&state)? != before { return None; }
-                                crate::monitors::observe_now(&state.monitors).into_iter().find(|m| m.id == before.id)
-                            });
-                        }
-                        result
-                    }).await;
-                    match res {
-                        Ok(Ok(None)) => {
-                            sh.output.resume();
-                            let notice = crate::i18n::tr("当前只有虚拟屏在显示，本次未开启隐私屏。", "Only virtual displays are active. Privacy mode was not turned on.");
-                            let _ = wtx.send(Msg::PrivacyScreenState { on: false, error: notice.into(), allowed: allow_privacy });
-                        }
-                        Ok(Ok(Some(target_id))) => {
-                            // The Mac and Windows black-screen overlay mode return an empty id.
-                            let has_target = !target_id.is_empty();
-                            #[cfg(windows)]
-                            let overlay_broken = !has_target
-                                && (sh.stop.load(Ordering::Acquire)
-                                    || !privacy.is_overlay_active()
-                                    || !privacy.overlay_alive()
-                                    || !crate::desktop::user_desktop_shown());
-                            #[cfg(not(windows))]
-                            let overlay_broken = false;
-                            if overlay_broken {
-                                sh.output.block();
-                                #[cfg(windows)]
-                                privacy.disable_overlay_on_break("enable_post_check");
-                                let _ = wtx.send(Msg::PrivacyScreenState {
-                                    on: false,
-                                    error: crate::i18n::tr(
-                                        "黑屏遮罩窗口已失效或切换到安全桌面，隐私屏已自动关闭",
-                                        "Black-screen overlay exited or switched to a secure desktop; privacy screen was turned off",
-                                    )
-                                    .into(),
-                                    allowed: allow_privacy,
-                                });
-                            } else {
-                                if has_target {
-                                    sh.target_window.store(0, Ordering::Release);
-                                    sh.monitors.protect(target_id, true);
-                                }
-                                sh.output.resume();
-                                let _ = wtx.send(Msg::PrivacyScreenState { on: true, error: String::new(), allowed: allow_privacy });
-                                if has_target
-                                    && let Some(c) = eligible_parent
-                                    && let Some(msg) = privacy.popout_grant(peer_id, c)
-                                {
-                                    let _ = wtx.send(msg);
-                                }
-                                tokio::time::sleep(Duration::from_millis(150)).await;
-                                let _ = wtx.send(crate::monitors::refresh_after_change(&sh.monitors));
-                            }
-                        }
-                        Ok(Err(e)) => {
-                            let _ = wtx.send(Msg::PrivacyScreenState {
-                                on: privacy.is_active(),
-                                error: format!("{e:#}"),
-                                allowed: allow_privacy,
-                            });
-                            #[cfg(target_os = "macos")]
-                            if let Some((epoch, screen)) = previous && sh.uncovered_output() == Some(screen) {
-                                privacy.resume_failed_cover(&e, epoch, &sh.output, generation | 1);
-                            }
-                        }
-                        Err(e) => {
-                            let _ = wtx.send(Msg::PrivacyScreenState {
-                                on: privacy.is_active(),
-                                error: format!("internal error: {e}"),
-                                allowed: allow_privacy,
-                            });
-                        }
-                    }
-                } else {
-                    let state = sh.clone();
-                    let res = tokio::task::spawn_blocking(move || {
-                        state.monitors.restore_privacy(|| p.disable_from_peer(&cid, false))
-                    }).await;
-                    match res {
-                        Ok(Ok(())) => {
-                            sh.target_window.store(0, Ordering::Release);
-                            sh.output.resume();
-                            let _ = wtx.send(Msg::PrivacyScreenState { on: false, error: String::new(), allowed: allow_privacy });
-                            let _ = wtx.send(crate::monitors::refresh_after_change(&sh.monitors));
-                        }
-                        Ok(Err(e)) => {
-                            let _ = wtx.send(Msg::PrivacyScreenState {
-                                on: privacy.is_active(),
-                                error: format!("{e:#}"),
-                                allowed: allow_privacy,
-                            });
-                            if privacy.is_recovering() {
-                                tokio::time::sleep(Duration::from_millis(50)).await;
-                                stop_desktops_for_recovery();
-                            }
-                        }
-                        Err(e) => {
-                            let _ = wtx.send(Msg::PrivacyScreenState {
-                                on: privacy.is_active(),
-                                error: format!("internal error: {e}"),
-                                allowed: allow_privacy,
-                            });
-                        }
-                    }
-                }
-                if sh.output.generation() & 1 != 0 {
-                    break Err(crate::monitors::DisplayUnavailable.into());
-                }
-                sh.notify_wake();
-                sh.wake_win_watch();
+            // Only this computer's own settings page turns the privacy screen on or off.
+            Msg::SetPrivacyScreen { .. } if shared_services => {
+                let error = crate::i18n::tr(
+                    "防窥要在对方电脑的设置里开关",
+                    "The privacy screen is turned on or off in that computer's own settings",
+                );
+                let _ = wtx.send(Msg::PrivacyScreenState { on: privacy.is_active(), error: error.into(), allowed: allow_privacy });
             }
             Msg::SetLockOnDisconnect { on } => {
                 if allow_privacy {
@@ -3171,7 +3044,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn issue11_headless_auto_privacy_never_precreates_an_auto_display() {
+    fn headless_display_is_the_same_with_the_privacy_screen() {
         use super::{DisplayKind, VdisplayHello, VdisplaySpec, headless_target};
         let mut hello = VdisplayHello {
             auto_spec: VdisplaySpec { width: 1920, ..Default::default() },
@@ -3183,7 +3056,7 @@ mod tests {
             hello.auto_privacy = false;
             assert_eq!(headless_target(&hello, None), expected.map(|s| (DisplayKind::Auto, s)));
             hello.auto_privacy = true;
-            assert_eq!(headless_target(&hello, None), None);
+            assert_eq!(headless_target(&hello, None), expected.map(|s| (DisplayKind::Auto, s)));
             assert_eq!(headless_target(&hello, Some(hello.saved_spec)), Some((DisplayKind::Temporary, hello.saved_spec)));
         }
     }

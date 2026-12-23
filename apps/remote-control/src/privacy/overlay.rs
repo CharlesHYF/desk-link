@@ -14,16 +14,20 @@
 //!   window. On `WM_DISPLAYCHANGE`, `WM_DWMCOMPOSITIONCHANGED`, or
 //!   `TaskbarCreated`, replacement windows are created hidden, configured with
 //!   `WDA_EXCLUDEFROMCAPTURE`, and shown BEFORE old windows are destroyed.
-//! - Both active shutdown (`QUIT\n` over stdin) and crash backstops (stdin EOF
-//!   -> `WM_QUIT` plus `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) ensure the host
-//!   user can never be left stuck behind an orphaned black screen.
+//! - `QUIT\n` over stdin ends the overlay at once: the host has already locked
+//!   the computer where it had to. When the host goes without a word (stdin
+//!   EOF: it crashed or was killed), the overlay locks the computer first and
+//!   leaves after that, or after `LOCK_WAIT` at the latest, so nobody is left
+//!   behind a black screen.
+//! - The windows stay on the user's desktop while the lock screen or UAC shows;
+//!   those are never covered.
 
 use std::{
     cell::RefCell,
     ffi::c_void,
     fs::File,
     io::{BufRead, BufReader, Write},
-    os::windows::{io::AsRawHandle, process::CommandExt},
+    os::windows::process::CommandExt,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -38,19 +42,15 @@ use anyhow::{Context, Result, anyhow, bail};
 use windows::{
     Win32::{
         Foundation::{
-            COLORREF, CloseHandle, HANDLE, HWND, LPARAM, LRESULT, RECT, WAIT_OBJECT_0, WPARAM,
+            COLORREF, HWND, LPARAM, LRESULT, RECT, WAIT_OBJECT_0, WPARAM,
         },
         Graphics::Gdi::{
             BLACK_BRUSH, BeginPaint, EndPaint, EnumDisplayMonitors, FillRect, GetMonitorInfoW,
             GetStockObject, HBRUSH, HDC, HMONITOR, MONITORINFO, PAINTSTRUCT, UpdateWindow,
         },
         System::{
-            JobObjects::{
-                AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-                SetInformationJobObject, TerminateJobObject,
-            },
             LibraryLoader::GetModuleHandleW,
+            Shutdown::LockWorkStation,
             Threading::{CREATE_NO_WINDOW, GetCurrentThreadId, WaitForSingleObject},
         },
         UI::WindowsAndMessaging::{
@@ -77,6 +77,21 @@ const TOPMOST_TIMER_ID: usize = 1;
 const TOPMOST_TIMER_MS: u32 = 250;
 const READY_TIMEOUT: Duration = Duration::from_secs(5);
 const STOP_WAIT_MS: u32 = 500;
+/// How long the overlay waits for the lock screen once the host is gone.
+const LOCK_WAIT: Duration = Duration::from_secs(4);
+
+/// Locks the computer before the overlay leaves: the host ended without a word.
+fn lock_before_leaving() {
+    // SAFETY: LockWorkStation takes no arguments; this process runs on the user's desktop.
+    if let Err(e) = unsafe { LockWorkStation() } {
+        eprintln!("lock failed: {e}");
+        return;
+    }
+    let deadline = Instant::now() + LOCK_WAIT;
+    while Instant::now() < deadline && crate::desktop::user_desktop_shown() {
+        thread::sleep(Duration::from_millis(50));
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum OverlaySignal {
@@ -418,7 +433,10 @@ fn serve_inner() -> Result<()> {
             loop {
                 line.clear();
                 match reader.read_line(&mut line) {
-                    Ok(0) | Err(_) => break,
+                    Ok(0) | Err(_) => {
+                        lock_before_leaving();
+                        break;
+                    }
                     Ok(_) => {
                         if line.trim().eq_ignore_ascii_case("QUIT") {
                             break;
@@ -493,51 +511,6 @@ fn serve_inner() -> Result<()> {
     Ok(())
 }
 
-struct OwnedJob(HANDLE);
-unsafe impl Send for OwnedJob {}
-unsafe impl Sync for OwnedJob {}
-
-impl OwnedJob {
-    fn create_kill_on_close() -> Result<Self> {
-        unsafe {
-            let job = CreateJobObjectW(None, PCWSTR::null()).context("CreateJobObjectW")?;
-            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            let size = size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32;
-            if let Err(e) = SetInformationJobObject(
-                job,
-                JobObjectExtendedLimitInformation,
-                &info as *const _ as *const c_void,
-                size,
-            ) {
-                let _ = CloseHandle(job);
-                return Err(e).context("SetInformationJobObject");
-            }
-            Ok(Self(job))
-        }
-    }
-
-    fn assign(&self, proc: HANDLE) -> Result<()> {
-        unsafe { AssignProcessToJobObject(self.0, proc) }.context("AssignProcessToJobObject")
-    }
-
-    fn terminate(&self) {
-        unsafe {
-            let _ = TerminateJobObject(self.0, 1);
-        }
-    }
-}
-
-impl Drop for OwnedJob {
-    fn drop(&mut self) {
-        if !self.0.is_invalid() && !self.0.0.is_null() {
-            unsafe {
-                let _ = CloseHandle(self.0);
-            }
-        }
-    }
-}
-
 enum OverlayChild {
     Service {
         proc: term_proc::Proc,
@@ -546,7 +519,6 @@ enum OverlayChild {
     User {
         child: Child,
         stdin: Option<ChildStdin>,
-        job: Option<OwnedJob>,
     },
 }
 
@@ -562,7 +534,7 @@ impl OverlayChild {
                     proc.kill();
                 }
             }
-            OverlayChild::User { child, stdin, job } => {
+            OverlayChild::User { child, stdin } => {
                 if let Some(mut s) = stdin.take() {
                     let _ = s.write_all(b"QUIT\n").and_then(|()| s.flush());
                 }
@@ -579,9 +551,6 @@ impl OverlayChild {
                     }
                 }
                 if !exited {
-                    if let Some(j) = job.as_ref() {
-                        j.terminate();
-                    }
                     let _ = child.kill();
                     let _ = child.wait();
                 }
@@ -611,6 +580,8 @@ impl OverlayGuard {
             let term_proc::Exec { proc, stdin, stdout, stderr, .. } =
                 term_proc::self_piped("privacy-overlay")
                     .context("failed to start privacy-overlay in console user session")?;
+            // Killed along with this process, it could not lock the computer first.
+            proc.outlive_host()?;
             (
                 OverlayChild::Service { proc, stdin: Some(stdin) },
                 Box::new(stdout),
@@ -628,26 +599,11 @@ impl OverlayGuard {
                 .stderr(Stdio::piped())
                 .spawn()
                 .with_context(|| format!("spawn {} privacy-overlay", exe.display()))?;
-            let job = match OwnedJob::create_kill_on_close() {
-                Ok(j) => {
-                    let proc_handle = HANDLE(proc_child.as_raw_handle());
-                    if let Err(e) = j.assign(proc_handle) {
-                        log!("privacy-overlay: job assign failed (stdin EOF backstop active): {e:#}");
-                        None
-                    } else {
-                        Some(j)
-                    }
-                }
-                Err(e) => {
-                    log!("privacy-overlay: job create failed (stdin EOF backstop active): {e:#}");
-                    None
-                }
-            };
             let stdin = proc_child.stdin.take();
             let stdout = proc_child.stdout.take().ok_or_else(|| anyhow!("missing overlay stdout"))?;
             let stderr = proc_child.stderr.take().ok_or_else(|| anyhow!("missing overlay stderr"))?;
             (
-                OverlayChild::User { child: proc_child, stdin, job },
+                OverlayChild::User { child: proc_child, stdin },
                 Box::new(stdout),
                 Box::new(stderr),
             )

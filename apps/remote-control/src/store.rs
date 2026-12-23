@@ -437,8 +437,9 @@ pub struct Settings {
     pub stay_awake: bool,
     /// Wake a sleeping display on connection, independently of mains power.
     pub wake_display_on_connect: bool,
-    /// Use black-screen overlay compatibility mode (`WDA_EXCLUDEFROMCAPTURE`) instead of CCD physical-off.
-    pub privacy_overlay: bool,
+    /// Cover this computer's screens and pause its keyboard and mouse while it
+    /// is controlled (not while someone helps with a one-time code).
+    pub privacy_screen: bool,
     /// UI language preference (auto follows Windows UI language).
     pub language: crate::i18n::LangPref,
     /// UI appearance preference (auto follows Windows app theme).
@@ -482,7 +483,7 @@ impl Default for Settings {
             lock_control: true,
             stay_awake: true,
             wake_display_on_connect: true,
-            privacy_overlay: false,
+            privacy_screen: false,
             language: crate::i18n::LangPref::Auto,
             theme: crate::theme::ThemePref::Auto,
             host_only: false,
@@ -547,7 +548,7 @@ impl Settings {
                         "1" => s.wake_display_on_connect = true,
                         _ => {}
                     },
-                    Some(("privacy_overlay", v)) => s.privacy_overlay = v.trim() == "1",
+                    Some(("privacy_screen", v)) => s.privacy_screen = v.trim() == "1",
                     Some(("language", v)) => s.language = crate::i18n::LangPref::parse(v),
                     Some(("theme", v)) => s.theme = crate::theme::ThemePref::parse(v),
                     Some(("host_only", v)) => s.host_only = v.trim() == "1",
@@ -594,14 +595,14 @@ impl Settings {
         }
         text += &format!("relay_primary={}\n", self.primary as u8);
         text += &format!(
-            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\nhost_only={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\nallow_assist={}\nallow_password={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
+            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_screen={}\nlanguage={}\ntheme={}\nhost_only={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\nallow_assist={}\nallow_password={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
             self.public_relays as u8,
             self.lan_visible as u8,
             self.boot_online as u8,
             self.lock_control as u8,
             self.stay_awake as u8,
             self.wake_display_on_connect as u8,
-            self.privacy_overlay as u8,
+            self.privacy_screen as u8,
             self.language.as_str(),
             self.theme.as_str(),
             self.host_only as u8,
@@ -1060,7 +1061,7 @@ mod tests {
         assert!(Settings::default().boot_online);
         assert!(Settings::default().lock_control);
         assert!(Settings::default().stay_awake);
-        assert!(!Settings::default().privacy_overlay);
+        assert!(!Settings::default().privacy_screen);
         assert!(!Settings::default().host_only);
         assert!(!Settings::default().hide_service_tip);
         // A phase 1 file, and switches that are gone.
@@ -1079,7 +1080,7 @@ mod tests {
             lock_control: false,
             stay_awake: true,
             wake_display_on_connect: false,
-            privacy_overlay: true,
+            privacy_screen: true,
             language: crate::i18n::LangPref::En,
             theme: crate::theme::ThemePref::Light,
             host_only: true,

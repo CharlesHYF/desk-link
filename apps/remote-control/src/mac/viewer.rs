@@ -748,36 +748,13 @@ struct TargetState {
     guide: Cell<Option<Retained<NSWindow>>>,
 }
 
-fn privacy_status() -> session_menu::PrivacyStatus {
-    session_menu::privacy_status(session_menu::PrivacyState {
-        input: window::input(),
-        allowed: window::privacy_allowed(),
-        pending: window::pending_privacy(),
-        on: window::privacy_screen(),
-        mac: crate::quality::host_mac(),
-        driver: window::vdriver_status().0,
-    })
-}
-
-/// Tags of the rows under "Privacy Screen" in a session menu (found again by
-/// tag, also in a copy AppKit makes of a toolbar menu).
+/// Tag of the row that says the host's screens are covered (found again by tag,
+/// also in a copy AppKit makes of a toolbar menu).
 const PRIVACY_NOTE_TAG: isize = 0x5243_0100;
-const PRIVACY_INSTALL_TAG: isize = 0x5243_0101;
-/// The "Privacy Screen" item's tag: what clicking it asks for, as shown when the
-/// menu opened (the state may change before the click).
-const PRIVACY_TURN_ON: isize = 1;
-const PRIVACY_TURN_OFF: isize = 2;
 
-fn update_privacy_rows(menu: &NSMenu) {
-    let status = privacy_status();
+fn update_privacy_row(menu: &NSMenu) {
     if let Some(note) = menu.itemWithTag(PRIVACY_NOTE_TAG) {
-        note.setTitle(&NSString::from_str(status.note));
-    }
-    if let Some(install) = menu.itemWithTag(PRIVACY_INSTALL_TAG) {
-        if let Some(title) = status.install {
-            install.setTitle(&NSString::from_str(title));
-        }
-        install.setHidden(status.install.is_none());
+        note.setHidden(!window::privacy_screen());
     }
 }
 
@@ -947,8 +924,6 @@ fn panel_rows(kind: Panel, window_baseline: Option<u64>) -> Vec<Row> {
                 list: &list,
                 scale,
                 remember: pref.remember_monitor_dpi,
-                privacy: window::privacy_screen() || window::pending_privacy().is_some(),
-                can_switch: window::other_displays_selectable(&list),
                 closing: &window::closing_displays(),
                 driver,
                 follow: quality::follow_vdisplay_spec(),
@@ -1141,8 +1116,8 @@ define_class!(
                 add_panel_tag(self.mtm(), menu, kind);
                 add_rows(self.mtm(), menu, self, panel_rows(kind, self.ivars().window_baseline.get()));
             } else {
-                // A session menu (menubar or toolbar): its privacy rows.
-                update_privacy_rows(menu);
+                // A session menu (menubar or toolbar): its privacy row.
+                update_privacy_row(menu);
             }
         }
 
@@ -1194,20 +1169,7 @@ define_class!(
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             let on = |b: bool| if b { NSControlStateValueOn } else { NSControlStateValueOff };
             let action = item.action();
-            if action == Some(sel!(togglePrivacy:)) {
-                let status = privacy_status();
-                item.setTitle(&NSString::from_str(status.title));
-                item.setState(on(window::privacy_screen()));
-                item.setTag(if window::privacy_screen() { PRIVACY_TURN_OFF } else { PRIVACY_TURN_ON });
-                status.enabled
-            } else if action == Some(sel!(installDriver:)) {
-                privacy_status().install.is_some()
-            } else if action == Some(sel!(toggleAutoPrivacy:)) {
-                let auto = crate::quality::current_device_id()
-                    .is_some_and(|dev| crate::quality::vdisp_pref(&dev).auto_privacy);
-                item.setState(on(auto));
-                window::input() && window::privacy_allowed()
-            } else if action == Some(sel!(toggleLockOnDisconnect:)) {
+            if action == Some(sel!(toggleLockOnDisconnect:)) {
                 item.setState(on(crate::quality::lock_on_disconnect()));
                 window::input() && window::privacy_allowed() && !window::privacy_screen()
             } else if action == Some(sel!(sendSas:)) {
@@ -1438,38 +1400,11 @@ define_class!(
             crate::quality::choose(|c| c.sharp = !c.sharp);
         }
 
-        #[unsafe(method(togglePrivacy:))]
-        fn toggle_privacy(&self, sender: Option<&NSMenuItem>) {
-            let on = window::privacy_screen();
-            // What the menu offered: if the host changed it meanwhile, do not
-            // send the opposite of what was chosen.
-            let want = match sender.map(|it| it.tag()) {
-                Some(PRIVACY_TURN_ON) => true,
-                Some(PRIVACY_TURN_OFF) => false,
-                _ => !on,
-            };
-            if want != on && privacy_status().enabled {
-                window::request_privacy_screen(want);
-            }
-        }
-
-        #[unsafe(method(installDriver:))]
-        fn install_driver_now(&self, _sender: Option<&AnyObject>) {
-            install_driver();
-        }
-
         /// A Terminal window with `desklink shell` to the host (as the
         /// Windows viewer's "Open remote terminal"; the host decides whether to allow it).
         #[unsafe(method(openTerminal:))]
         fn open_terminal(&self, _sender: Option<&AnyObject>) {
             crate::term::open_for_session();
-        }
-
-        #[unsafe(method(toggleAutoPrivacy:))]
-        fn toggle_auto_privacy(&self, _sender: Option<&AnyObject>) {
-            if window::input() && window::privacy_allowed() {
-                crate::quality::toggle_auto_privacy();
-            }
         }
 
         #[unsafe(method(toggleLockOnDisconnect:))]
@@ -1580,24 +1515,12 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
         Some(target),
     ));
     session.addItem(&NSMenuItem::separatorItem(mtm));
-    // The privacy screen, in the menubar's and the toolbar's session menu alike.
-    session.addItem(&item(mtm, tr("隐私屏", "Privacy Screen"), Some(sel!(togglePrivacy:)), "", Some(target)));
-    let note = item(mtm, "", None, "", None);
+    // Whether the host's screens are covered; its own setting decides.
+    let covered = tr("防窥已开启：对方屏幕已变黑，断开后会锁屏", "Privacy Screen On: Its Screens Are Black and It Locks on Disconnect");
+    let note = item(mtm, covered, None, "", None);
     note.setTag(PRIVACY_NOTE_TAG);
     note.setEnabled(false);
-    note.setIndentationLevel(1);
     session.addItem(&note);
-    let install = item(mtm, "", Some(sel!(installDriver:)), "", Some(target));
-    install.setTag(PRIVACY_INSTALL_TAG);
-    install.setIndentationLevel(1);
-    session.addItem(&install);
-    session.addItem(&item(
-        mtm,
-        tr("连接时自动开启隐私屏", "Privacy Screen on Connect"),
-        Some(sel!(toggleAutoPrivacy:)),
-        "",
-        Some(target),
-    ));
     session.addItem(&item(
         mtm,
         tr("断开后锁屏", "Lock on Disconnect"),
@@ -1606,7 +1529,7 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
         Some(target),
     ));
     session.addItem(&NSMenuItem::separatorItem(mtm));
-    update_privacy_rows(&session);
+    update_privacy_row(&session);
     session.setDelegate(Some(ProtocolObject::from_ref(target)));
     let cmd = item(
         mtm,

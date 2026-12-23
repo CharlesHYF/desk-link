@@ -117,7 +117,7 @@ fn popout_buttons_align_vertically_across_physical_and_virtual_rows() {
 }
 
 #[test]
-fn private_popout_click_does_not_wait_for_grant_or_hide_for_physical_neighbors() {
+fn a_covered_host_keeps_every_popout_and_a_private_display_only_its_siblings() {
     let st = test_state();
     let mut look = test_look();
     let ids = |look: &Look, supported| paint_hits(&monitor_menu_layout_inner(&|v| v, &st, look, &PAL_DARK, supported), &st)
@@ -125,18 +125,11 @@ fn private_popout_click_does_not_wait_for_grant_or_hide_for_physical_neighbors()
     let all = ids(&look, true);
     assert_eq!(all.len(), 3);
     look.monitor_idx = 1;
-    for (on, pending) in [(false, Some(true)), (true, None)] {
-        look.privacy_screen = on;
-        look.privacy_pending = pending;
-        assert_eq!(ids(&look, true), vec!["virt-2"]);
-        assert!(ids(&look, false).is_empty());
-    }
     look.privacy_screen = true;
-    look.privacy_pending = Some(false);
-    assert!(ids(&look, true).is_empty());
-    look.privacy_screen = false;
-    look.privacy_pending = None;
     assert_eq!(ids(&look, true), all);
+    look.private_popout_primary = Some("virt-1".into());
+    assert_eq!(ids(&look, true), vec!["virt-2"]);
+    assert!(ids(&look, false).is_empty());
 }
 
 #[test]
@@ -149,9 +142,6 @@ fn issue34_headless_owner_can_only_pop_the_other_virtual_display() {
     let hits = |look: &Look| paint_hits(&monitor_menu_layout_inner(&|v| v, &st, look, &PAL_DARK, true), &st)
         .into_iter().filter_map(|(a, _)| if let MonAction::Detach(id, ..) = a { Some(id) } else { None }).collect::<Vec<_>>();
     assert_eq!(hits(&look), vec![look.monitor_list[1].id.clone()]);
-    look.privacy_pending = Some(false);
-    assert!(hits(&look).is_empty());
-    look.privacy_pending = None;
     look.monitor_list[1].is_virtual = false;
     assert!(hits(&look).is_empty());
 }
@@ -160,10 +150,12 @@ fn issue34_headless_owner_can_only_pop_the_other_virtual_display() {
 fn private_primary_switch_menu_requires_new_host_and_all_virtual_roster() {
     let st = test_state();
     let mut look = test_look();
-    look.privacy_screen = true;
     let selectable = |look: &Look| paint_hits(
         &monitor_menu_layout_inner(&|v| v, &st, look, &PAL_DARK, false), &st).iter()
         .any(|(a, _)| matches!(a, MonAction::SelectMonitor(_, id) if id == "virt-2"));
+    look.privacy_screen = true;
+    assert!(selectable(&look), "a cover does not limit the choice of displays");
+    look.private_popout_primary = Some("virt-1".into());
     look.private_switch = true;
     assert!(!selectable(&look)); // old mixed roster has no actionable secondary row
     look.monitor_list.retain(|m| m.is_virtual);
@@ -181,6 +173,7 @@ fn close_hit_is_disabled_only_for_the_current_private_screen() {
     let px = |v: i32| v;
     for on in [false, true, false] {
         look.privacy_screen = on;
+        look.private_popout_primary = on.then(|| "virt-1".into());
         let layout = monitor_menu_layout_inner(&px, &st, &look, &PAL_DARK, false);
         let hits = paint_hits(&layout, &st);
         assert_eq!(hits.iter().any(|(a, _)| matches!(a, MonAction::CloseVirtual(id) if id == "virt-1")), !on);
@@ -368,12 +361,10 @@ fn test_look() -> Look {
         private_popout_primary: None,
         private_switch: false,
         privacy_allowed: true,
-        privacy_auto: false,
         lock_on_disconnect: false,
         remember_vdisplays: false,
         remembered_vdisplay_count: 0,
         vdisplay_memory_supported: true,
-        privacy_pending: None,
         privacy_error: None,
         no_display: false,
         audio_enabled: true,
@@ -423,44 +414,28 @@ fn mon_hit_prefers_close_over_row() {
 }
 
 #[test]
-fn more_menu_exposes_privacy_and_lock_on_disconnect() {
-    let mut st = test_state();
+fn more_menu_shows_the_privacy_screen_but_only_offers_lock_on_disconnect() {
+    let st = test_state();
     let mut look = test_look();
     let px = |v: i32| v;
-    let mon_hits = paint_hits(&monitor_menu_layout(&px, &st, &look, &PAL_DARK), &st);
-    assert!(!mon_hits.iter().any(|(a, _)| matches!(a, MonAction::TogglePrivacy)));
-
-    let layout = more_menu_layout(&px, &st, &look, &PAL_DARK);
-    let hits = paint_hits(&layout, &st);
-    let toggle_rect = hits
-        .iter()
-        .find_map(|(a, r)| matches!(a, MonAction::TogglePrivacy).then_some(*r))
-        .expect("privacy toggle button hit rect");
-    assert!(hits.iter().any(|(a, _)| matches!(a, MonAction::ToggleAutoPrivacy)));
-    assert!(hits.iter().any(|(a, _)| matches!(a, MonAction::ToggleLockOnDisconnect)));
-    assert!(hits.iter().any(|(a, _)| matches!(a, MonAction::MoreOpenGuide)));
-    st.mon_hits = hits;
-    let cx = (toggle_rect.left + toggle_rect.right) / 2;
-    let cy = (toggle_rect.top + toggle_rect.bottom) / 2;
-    let lp = LPARAM(((cy & 0xffff) << 16) as isize | (cx & 0xffff) as isize);
-    let idx = mon_hit_at(&st, lp).expect("privacy hit");
-    assert_eq!(st.mon_hits[idx].0, MonAction::TogglePrivacy);
-
-    // Active privacy screen keeps toggle & auto-enable clickable, and disables lock-on-disconnect (forced on).
-    look.privacy_screen = true;
-    let hits_on = paint_hits(&more_menu_layout(&px, &st, &look, &PAL_DARK), &st);
-    assert!(hits_on.iter().any(|(a, _)| matches!(a, MonAction::TogglePrivacy)));
-    assert!(hits_on.iter().any(|(a, _)| matches!(a, MonAction::ToggleAutoPrivacy)));
-    assert!(!hits_on.iter().any(|(a, _)| matches!(a, MonAction::ToggleLockOnDisconnect)));
-
-    // Disallowed state disables toggle and hides auto-enable & lock-on-disconnect rows.
-    look.privacy_allowed = false;
-    look.privacy_screen = false;
-    let hits_denied = paint_hits(&more_menu_layout(&px, &st, &look, &PAL_DARK), &st);
-    assert!(!hits_denied.iter().any(|(a, _)| matches!(a, MonAction::TogglePrivacy)));
-    assert!(!hits_denied.iter().any(|(a, _)| matches!(a, MonAction::ToggleAutoPrivacy)));
-    assert!(!hits_denied.iter().any(|(a, _)| matches!(a, MonAction::ToggleLockOnDisconnect)));
-    assert!(hits_denied.iter().any(|(a, _)| matches!(a, MonAction::MoreOpenGuide)));
+    let offers_lock = |look: &Look| paint_hits(&more_menu_layout(&px, &st, look, &PAL_DARK), &st).iter()
+        .any(|(a, _)| matches!(a, MonAction::ToggleLockOnDisconnect));
+    let says_covered = |look: &Look| texts(&more_menu_layout(&px, &st, look, &PAL_DARK)).iter()
+        .any(|t| t == tr("防窥已开启", "Privacy screen on"));
+    for host_mac in [false, true] {
+        look.host_mac = host_mac;
+        look.privacy_allowed = true;
+        look.privacy_screen = false;
+        assert!(offers_lock(&look) && !says_covered(&look));
+        // Covered: it locks on disconnect anyway.
+        look.privacy_screen = true;
+        assert!(!offers_lock(&look) && says_covered(&look));
+        // Not one of its own devices: the state shows, the choice does not.
+        look.privacy_allowed = false;
+        assert!(!offers_lock(&look) && says_covered(&look));
+        look.privacy_screen = false;
+        assert!(!offers_lock(&look) && !says_covered(&look));
+    }
 }
 
 #[test]
@@ -539,7 +514,7 @@ fn mac_host_menus_offer_no_virtual_displays_or_ctrl_alt_del() {
 
     let more = more_menu_layout(&px, &st, &look, &PAL_DARK);
     let hits = paint_hits(&more, &st);
-    for want in [MonAction::TogglePrivacy, MonAction::MoreOpenMacKeys, MonAction::MoreSendSas, MonAction::MoreTerminal, MonAction::MoreOpenGuide] {
+    for want in [MonAction::ToggleLockOnDisconnect, MonAction::MoreOpenMacKeys, MonAction::MoreSendSas, MonAction::MoreTerminal, MonAction::MoreOpenGuide] {
         assert!(hits.iter().any(|(a, _)| *a == want), "{want:?}");
     }
     assert!(!texts(&more).iter().any(|t| t.contains("Ctrl+Alt+Del") || t.contains("PowerShell")));

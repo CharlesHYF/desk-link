@@ -10,7 +10,7 @@ use std::{
         Arc, LazyLock, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::Result;
@@ -64,7 +64,6 @@ static NO_DISPLAY: AtomicBool = AtomicBool::new(false);
 static PRIVACY_SCREEN: AtomicBool = AtomicBool::new(false);
 static PRIVACY_ALLOWED: AtomicBool = AtomicBool::new(true);
 static PRIVACY_ERR: Mutex<Option<String>> = Mutex::new(None);
-static PRIVACY_REQUEST: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
 static MONITORS: Mutex<(usize, Vec<MonitorDesc>)> = Mutex::new((0, Vec::new()));
 // A row token is only valid for the particular list from which it was built.
 static REMOTE_WINDOWS: Mutex<(u64, Vec<WindowDesc>)> = Mutex::new((0, Vec::new()));
@@ -175,7 +174,6 @@ pub fn no_display() -> bool {
 }
 
 pub fn set_privacy_screen(on: bool, error: String, allowed: bool) {
-    *PRIVACY_REQUEST.lock().unwrap() = None;
     PRIVACY_SCREEN.store(on, Ordering::SeqCst);
     PRIVACY_ALLOWED.store(allowed, Ordering::SeqCst);
     *PRIVACY_ERR.lock().unwrap() = (!error.is_empty()).then_some(error);
@@ -192,26 +190,6 @@ pub fn privacy_allowed() -> bool {
 
 pub fn privacy_error() -> Option<String> {
     PRIVACY_ERR.lock().unwrap().clone()
-}
-
-/// A privacy screen request the host has not answered yet (dropped after 15 s).
-pub fn pending_privacy() -> Option<bool> {
-    let mut request = PRIVACY_REQUEST.lock().unwrap();
-    if request.is_some_and(|(_, when)| when.elapsed().as_secs() >= 15) {
-        *request = None;
-        *PRIVACY_ERR.lock().unwrap() = Some(crate::i18n::tr("主机尚未确认，请重试", "No confirmation from host. Try again.").into());
-    }
-    request.map(|(on, _)| on)
-}
-
-pub fn request_privacy_screen(on: bool) {
-    if pending_privacy().is_some() {
-        return;
-    }
-    *PRIVACY_ERR.lock().unwrap() = None;
-    if STATE.get().is_some_and(|s| s.ctrl.send(Msg::SetPrivacyScreen { on }).is_ok()) {
-        *PRIVACY_REQUEST.lock().unwrap() = Some((on, Instant::now()));
-    }
 }
 
 pub fn clear_privacy_error() {
@@ -277,11 +255,7 @@ pub(crate) fn request_close_virtual(id: &str) {
     if id.is_empty() || !input() || crate::quality::host_mac() || is_closed() {
         return;
     }
-    let (current, monitors) = monitors_list();
-    if !monitors.iter().any(|m| m.is_virtual && m.id == id)
-        || pending_privacy().is_some()
-        || (privacy_screen() && (!other_displays_selectable(&monitors) || monitors.get(current).is_none_or(|m| m.id == id)))
-    {
+    if !monitors_list().1.iter().any(|m| m.is_virtual && m.id == id) {
         return;
     }
     if !CLOSING_DISPLAYS.lock().unwrap().insert(id.to_owned()) {
@@ -301,46 +275,17 @@ pub fn request_remote_windows(on: bool) {
     send_ctrl(Msg::WatchWindows { mode: if on { WIN_WATCH_LIST } else { WIN_WATCH_OFF } });
 }
 
-/// A Mac host covers all physical screens, so switching does not remove privacy.
-/// Other hosts need private switching and a nonempty, all-virtual display list.
-pub(crate) fn other_displays_selectable(list: &[MonitorDesc]) -> bool {
-    displays_selectable(
-        list,
-        pending_privacy().is_some(),
-        privacy_screen(),
-        crate::quality::host_mac(),
-        input(),
-        privacy_allowed(),
-        crate::view::HOST_PRIVATE_SWITCH.load(Ordering::Acquire),
-    )
-}
-
-fn displays_selectable(
-    list: &[MonitorDesc],
-    pending: bool,
-    privacy_on: bool,
-    host_mac: bool,
-    input: bool,
-    privacy_allowed: bool,
-    host_private_switch: bool,
-) -> bool {
-    !pending && (!privacy_on || host_mac || (input && privacy_allowed && host_private_switch
-        && !list.is_empty() && list.iter().all(|m| m.is_virtual)))
-}
-
 pub fn select_monitor_index(index: usize) {
     let (current, list) = monitors_list();
-    if index == current || index > u8::MAX as usize || list.get(index).is_none()
-        || !other_displays_selectable(&list)
-    {
+    if index == current || index > u8::MAX as usize || list.get(index).is_none() {
         return;
     }
     // Wait for a host-reported selection rather than persisting a request that might fail.
     let _ = try_send_ctrl(Msg::SelectMonitor { index: index as u8 });
 }
 
-fn remember_reported_monitor(pref: &mut crate::quality::VdisplayPref, m: &MonitorDesc, host_mac: bool) {
-    if !m.id.is_empty() && (!pref.auto_privacy || m.is_virtual || host_mac || pref.last_display_id.is_empty()) {
+fn remember_reported_monitor(pref: &mut crate::quality::VdisplayPref, m: &MonitorDesc) {
+    if !m.id.is_empty() {
         m.id.clone_into(&mut pref.last_display_id);
     }
 }
@@ -353,7 +298,7 @@ pub fn set_monitors(current: usize, list: &[MonitorDesc]) {
     if !list.is_empty() {
         NO_DISPLAY.store(false, Ordering::SeqCst);
         if let (Some(dev), Some(m)) = (crate::quality::current_device_id(), list.get(current)) {
-            crate::quality::save_vdisp_pref(&dev, |p| remember_reported_monitor(p, m, crate::quality::host_mac()));
+            crate::quality::save_vdisp_pref(&dev, |p| remember_reported_monitor(p, m));
         }
     }
     crate::toolbar::refresh();
@@ -564,51 +509,18 @@ mod dpi_tests {
     use super::*;
 
     #[test]
-    fn privacy_switch_on_mac_allows_physical_screens_but_never_while_pending() {
-        let physical = [MonitorDesc::default()];
-        assert!(displays_selectable(&physical, false, true, true, false, false, false));
-        let virtuals = [MonitorDesc { is_virtual: true, ..Default::default() }];
-        for mac in [false, true] {
-            assert!(displays_selectable(&physical, false, false, mac, false, false, false));
-            for privacy_on in [false, true] {
-                assert!(!displays_selectable(&virtuals, true, privacy_on, mac, true, true, true));
-            }
-        }
-    }
-
-    #[test]
-    fn private_switch_on_other_hosts_requires_all_permissions_and_only_virtual_screens() {
-        let mixed = [MonitorDesc { is_virtual: true, ..Default::default() }, MonitorDesc::default()];
-        let virtuals = &mixed[..1];
-        let selectable = |list: &[MonitorDesc], input, allowed, switch| {
-            displays_selectable(list, false, true, false, input, allowed, switch)
-        };
-        assert!(selectable(virtuals, true, true, true));
-        assert!(!selectable(virtuals, false, true, true));
-        assert!(!selectable(virtuals, true, false, true));
-        assert!(!selectable(virtuals, true, true, false));
-        assert!(!selectable(&mixed, true, true, true));
-        assert!(!selectable(&[], true, true, true));
-    }
-
-    #[test]
     fn remember_host_reported_physical_and_virtual_displays() {
-        // auto privacy, Mac host, virtual display, previous ID, reported ID, expected ID
-        for (auto_privacy, host_mac, is_virtual, previous, id, expected) in [
-            (true, true, false, "old", "physical", "physical"),
-            (true, false, false, "old", "physical", "old"),
-            (true, false, false, "", "first", "first"),
-            (true, false, true, "old", "virtual", "virtual"),
-            (false, false, false, "old", "physical", "physical"),
-            (false, false, false, "old", "", "old"),
-            (true, true, false, "old", "", "old"),
+        // virtual display, previous ID, reported ID, expected ID
+        for (is_virtual, previous, id, expected) in [
+            (false, "old", "physical", "physical"),
+            (false, "", "first", "first"),
+            (true, "old", "virtual", "virtual"),
+            (false, "old", "", "old"),
         ] {
-            let mut pref = crate::quality::VdisplayPref {
-                auto_privacy, last_display_id: previous.into(), ..Default::default()
-            };
+            let mut pref = crate::quality::VdisplayPref { last_display_id: previous.into(), ..Default::default() };
             let monitor = MonitorDesc { id: id.into(), is_virtual, ..Default::default() };
-            remember_reported_monitor(&mut pref, &monitor, host_mac);
-            assert_eq!(pref.last_display_id, expected, "reported {id:?}, host_mac={host_mac}");
+            remember_reported_monitor(&mut pref, &monitor);
+            assert_eq!(pref.last_display_id, expected, "reported {id:?}");
         }
     }
 

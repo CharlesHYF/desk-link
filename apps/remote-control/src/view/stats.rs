@@ -644,17 +644,6 @@ async fn script_line(sh: &Shared, line: &str) {
             window::toggle_fullscreen();
             true
         }
-        Some("privacy") => match f.get(1).copied() {
-            Some("on") => {
-                window::request_privacy_screen(true);
-                true
-            }
-            Some("off") => {
-                window::request_privacy_screen(false);
-                true
-            }
-            _ => false,
-        },
         _ => false,
     };
     log!("script: {line}{}", if ok { "" } else { " (not understood)" });

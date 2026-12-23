@@ -342,7 +342,6 @@ pub struct VdisplayPref {
     pub custom_w: u16,
     pub custom_h: u16,
     pub custom_hz: u16,
-    pub auto_privacy: bool,
     pub lock_on_disconnect: bool,
     pub remember_vdisplays: bool,
     pub remembered_vdisplays: Vec<VdisplaySpec>,
@@ -359,7 +358,6 @@ impl Default for VdisplayPref {
             custom_w: crate::vdisplay::DEFAULT_WIDTH,
             custom_h: crate::vdisplay::DEFAULT_HEIGHT,
             custom_hz: crate::vdisplay::DEFAULT_HZ,
-            auto_privacy: false,
             lock_on_disconnect: false,
             remember_vdisplays: false,
             remembered_vdisplays: Vec::new(),
@@ -403,14 +401,14 @@ fn format_vdisp_pref_line(device: &str, p: &VdisplayPref) -> String {
     let clean_id = p.last_display_id.replace(['\t', '\r', '\n'], "");
     let remembered = format_remembered_vdisplays(&p.remembered_vdisplays);
     let dpi = serde_json::to_string(&p.monitor_dpi).expect("string keys and integer values");
+    // The 0 is a field no longer used (it asked the host for its privacy screen).
     format!(
-        "{device}\t{clean_id}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{remembered}\t{dpi}\t{}",
+        "{device}\t{clean_id}\t{}\t{}\t{}\t{}\t{}\t0\t{}\t{}\t{remembered}\t{dpi}\t{}",
         p.has_auto as u8,
         p.auto_mode as u8,
         p.custom_w,
         p.custom_h,
         p.custom_hz,
-        p.auto_privacy as u8,
         p.lock_on_disconnect as u8,
         p.remember_vdisplays as u8,
         p.remember_monitor_dpi as u8,
@@ -435,7 +433,6 @@ fn parse_vdisp_pref_line(line: &str) -> Option<(&str, VdisplayPref)> {
             custom_w: f[4].parse().unwrap_or(crate::vdisplay::DEFAULT_WIDTH),
             custom_h: f[5].parse().unwrap_or(crate::vdisplay::DEFAULT_HEIGHT),
             custom_hz: f.get(6).and_then(|s| s.parse().ok()).unwrap_or(crate::vdisplay::DEFAULT_HZ),
-            auto_privacy: f.get(7).is_some_and(|s| *s == "1"),
             lock_on_disconnect: f.get(8).is_some_and(|s| *s == "1"),
             remember_vdisplays: f.get(9).is_some_and(|s| *s == "1"),
             remembered_vdisplays: f.get(10).map(|s| parse_remembered_vdisplays(s)).unwrap_or_default(),
@@ -514,21 +511,9 @@ pub fn build_vdisp_hello(device: &str, read_only: bool) -> VdisplayHello {
         saved_spec: custom,
         last_display_id: pref.last_display_id,
         read_only,
-        auto_privacy: pref.auto_privacy,
+        auto_privacy: false,
         rejoin: false,
     }
-}
-
-pub fn toggle_auto_privacy() -> bool {
-    let Some(dev) = current_device_id() else {
-        return false;
-    };
-    let mut next = false;
-    save_vdisp_pref(&dev, |p| {
-        p.auto_privacy = !p.auto_privacy;
-        next = p.auto_privacy;
-    });
-    next
 }
 
 pub fn lock_on_disconnect() -> bool {

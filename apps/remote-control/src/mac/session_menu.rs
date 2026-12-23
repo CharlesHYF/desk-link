@@ -115,62 +115,6 @@ pub(super) fn sound(c: AudioCfg, vol: u8, host_vol: u8, interactive: bool, foote
     ]
 }
 
-/// What the privacy screen items depend on.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct PrivacyState {
-    pub input: bool,
-    pub allowed: bool,
-    pub pending: Option<bool>,
-    pub on: bool,
-    pub mac: bool,
-    pub driver: u8,
-}
-
-/// Presentation of an existing action, never a request to the host.
-pub(super) struct PrivacyStatus {
-    pub title: &'static str,
-    /// Why it cannot be used, or what it does (as the Windows viewer says).
-    pub note: &'static str,
-    pub enabled: bool,
-    /// A Windows host needs its virtual display driver first: the item that installs it.
-    pub install: Option<&'static str>,
-}
-
-pub(super) fn privacy_status(s: PrivacyState) -> PrivacyStatus {
-    let title = match s.pending {
-        Some(true) => tr("正在开启…", "Turning on…"),
-        Some(false) => tr("正在关闭…", "Turning off…"),
-        None => tr("隐私屏", "Privacy Screen"),
-    };
-    // A Mac covers its own displays; Windows draws the cover on a virtual display.
-    let needs_driver = !s.mac && !s.on && s.driver != VDRIVER_INSTALLED;
-    let note = if !s.allowed {
-        tr("仅免确认设备（我的设备）可用", "Only auto-accept devices (My devices)")
-    } else if !s.input {
-        tr("只读会话不能更改隐私屏", "Privacy screen is unavailable in a read-only session")
-    } else if needs_driver && s.driver == VDRIVER_INSTALLING {
-        tr("对方正在安装虚拟屏驱动，装好后即可开启", "The host is installing its virtual display driver")
-    } else if needs_driver {
-        tr("开启隐私屏需要对方先安装虚拟屏驱动", "The host must install its virtual display driver first")
-    } else if s.on && s.mac {
-        tr("断开后先锁屏再移除遮挡", "Locks the Mac before uncovering it")
-    } else if s.on {
-        tr("断开后自动锁屏并恢复对方显示", "Locks PC and restores display on disconnect")
-    } else if s.mac {
-        tr("开启后，Mac 屏幕被遮挡且本机键鼠失效", "Covers the Mac's screens and blocks its input")
-    } else {
-        tr("开启后，对方屏幕熄屏且本地键鼠失效", "Blacks out remote screen and blocks local input")
-    };
-    let install = (needs_driver && s.input && s.allowed && s.driver != VDRIVER_INSTALLING).then(|| {
-        if s.driver == VDRIVER_FAILED {
-            tr("重试安装虚拟屏驱动", "Retry Driver Install")
-        } else {
-            tr("远程安装虚拟屏驱动", "Install Driver on Host")
-        }
-    });
-    PrivacyStatus { title, note, enabled: s.input && s.allowed && s.pending.is_none() && !needs_driver, install }
-}
-
 // Cap advertised by the Windows vdisplay provider; the wire protocol has no limit field.
 pub(super) const HOST_VDISPLAY_LIMIT: usize = crate::vdisplay::MAX_VIRTUAL_DISPLAYS;
 
@@ -181,8 +125,6 @@ pub(super) struct DisplayState<'a> {
     pub list: &'a [MonitorDesc],
     pub scale: u16,
     pub remember: bool,
-    pub privacy: bool,
-    pub can_switch: bool,
     pub closing: &'a std::collections::HashSet<String>,
     pub driver: u8,
     pub follow: VdisplaySpec,
@@ -211,11 +153,11 @@ pub(super) fn displays(s: &DisplayState<'_>) -> Vec<Row> {
         };
         let scale = if m.dpi_percent == 0 { String::new() } else { format!(" · {}%", m.dpi_percent) };
         let title = format!("{name} · {}×{} · {} Hz{scale}", m.width, m.height, m.hz);
-        rows.push(opt(title, Action::Display(idx, m.id.clone()), idx == s.current, s.can_switch && idx != s.current));
+        rows.push(opt(title, Action::Display(idx, m.id.clone()), idx == s.current, idx != s.current));
         if !s.mac && m.is_virtual && !m.id.is_empty() {
             let pending = s.closing.contains(&m.id);
             let title = if pending { format!("{name} · {}", tr("正在关闭…", "Closing…")) } else { name };
-            closes.push(opt(title, Action::Close(m.id.clone()), false, s.input && !pending && (!s.privacy || (s.can_switch && idx != s.current))));
+            closes.push(opt(title, Action::Close(m.id.clone()), false, s.input && !pending));
         }
     }
     if s.list.is_empty() {
@@ -324,37 +266,6 @@ mod tests {
     }
 
     #[test]
-    fn privacy_status_disables_pending_or_unavailable_actions() {
-        let ready = PrivacyState {
-            input: true,
-            allowed: true,
-            pending: None,
-            on: false,
-            mac: false,
-            driver: VDRIVER_INSTALLED,
-        };
-        for pending in [Some(true), Some(false)] {
-            assert!(!privacy_status(PrivacyState { pending, ..ready }).enabled);
-        }
-        for s in [PrivacyState { input: false, ..ready }, PrivacyState { allowed: false, ..ready }] {
-            let status = privacy_status(s);
-            assert!(!status.enabled && status.install.is_none());
-        }
-        let status = privacy_status(ready);
-        assert!(status.enabled && status.install.is_none());
-        // A Windows host without the driver: not yet, but it can be installed from here.
-        let missing = PrivacyState { driver: crate::proto::VDRIVER_NOT_INSTALLED, ..ready };
-        let status = privacy_status(missing);
-        assert!(!status.enabled && status.install.is_some());
-        assert!(privacy_status(PrivacyState { driver: VDRIVER_FAILED, ..ready }).install.is_some());
-        assert!(privacy_status(PrivacyState { driver: VDRIVER_INSTALLING, ..ready }).install.is_none());
-        // Turning it off never needs the driver; a Mac host never does.
-        assert!(privacy_status(PrivacyState { on: true, ..missing }).enabled);
-        let mac = privacy_status(PrivacyState { mac: true, ..missing });
-        assert!(mac.enabled && mac.install.is_none());
-    }
-
-    #[test]
     fn picture_tracks_choice_and_capabilities() {
         let c = Choice { fps: 120, ..Default::default() };
         let items = picture(c, false, false, String::new());
@@ -381,8 +292,6 @@ mod tests {
             list: &list,
             scale: 150,
             remember: true,
-            privacy: true,
-            can_switch: false,
             closing: &Default::default(),
             driver: VDRIVER_INSTALLED,
             follow: Default::default(),
@@ -390,7 +299,7 @@ mod tests {
         let rows = displays(&s);
         assert!(has(&rows, &|a, on, _| matches!(a, Action::Dpi(_, 150)) && on));
         assert!(!has(&rows, &|a, _, _| matches!(a, Action::Dpi(_, 100))));
-        assert!(has(&rows, &|a, _, enabled| matches!(a, Action::Close(_)) && !enabled));
+        assert!(has(&rows, &|a, _, enabled| matches!(a, Action::Close(_)) && enabled));
         s.mac = true;
         assert!(!has(&displays(&s), &|a, _, _| matches!(a, Action::Dpi(..) | Action::Create(..) | Action::Close(_))));
         s.mac = false;
@@ -404,7 +313,7 @@ mod tests {
         monitor.dpi_min_percent = 0;
         let state = DisplayState {
             mac: false, input: true, current: 0, list: std::slice::from_ref(&monitor),
-            scale: 150, remember: true, privacy: false, can_switch: true,
+            scale: 150, remember: true,
             closing: &["mirror".to_string()].into_iter().collect(), driver: VDRIVER_INSTALLED, follow: Default::default(),
         };
         let rows = displays(&state);
@@ -420,12 +329,11 @@ mod tests {
             .collect();
         let state = DisplayState {
             mac: false, input: true, current: 0, list: &list, scale: 0, remember: false,
-            privacy: true, can_switch: false, closing: &Default::default(),
+            closing: &Default::default(),
             driver: VDRIVER_INSTALLED, follow: Default::default(),
         };
         let rows = displays(&state);
         assert!(!has(&rows, &|a, _, en| matches!(a, Action::Create(..)) && en));
-        assert!(!has(&rows, &|a, _, en| matches!(a, Action::Display(i, _) if *i != 0) && en));
     }
 
     #[test]
@@ -437,8 +345,6 @@ mod tests {
             list: &[],
             scale: 0,
             remember: false,
-            privacy: false,
-            can_switch: true,
             closing: &Default::default(),
             driver: crate::proto::VDRIVER_NOT_INSTALLED,
             follow: Default::default(),

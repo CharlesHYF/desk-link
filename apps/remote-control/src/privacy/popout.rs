@@ -47,7 +47,7 @@ pub(crate) struct PrivatePopoutNeedsGrant;
 
 impl std::fmt::Display for PrivatePopoutNeedsGrant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(tr("此副窗未获得隐私屏授权。请用支持隐私副窗的新版主控重新连接，再点「新窗口」",
+        f.write_str(tr("这个独立窗口没有防窥授权，请重新连接后再打开",
             "This window has no private display authorization. Reconnect with an updated controller that supports private pop-outs, then open a new window"))
     }
 }
@@ -80,7 +80,7 @@ pub(crate) fn evaluate_create_display_policy(
     kind: DisplayKind,
 ) -> Result<CreateDisplayPolicy> {
     if is_recovering {
-        bail!("正在恢复隐私屏前的显示布局，请稍后再新建虚拟屏");
+        bail!("正在恢复防窥前的显示布局，请稍后再新建虚拟屏");
     }
     if kind == DisplayKind::Auto && ((privacy_active && privacy_had_physical) || live_has_physical) {
         bail!("当前主机存在物理显示器，不能新建自动虚拟屏");
@@ -145,6 +145,8 @@ impl PrivacyController {
         let state = self.inner.state.lock().unwrap();
         match (state.as_ref(), grant) {
             (None, None) if self.inner.recovery.lock().unwrap().is_none() => register(None),
+            // A cover leaves the displays where they are: any of them may have its own window.
+            (Some(a), None) if !peer.is_empty() && a.owner_peer_id == peer && a.overlay_guard.is_some() => register(None),
             (Some(a), None) if !peer.is_empty() && a.owner_peer_id == peer =>
                 return Err(PrivatePopoutNeedsGrant.into()),
             (Some(a), Some(token)) => {

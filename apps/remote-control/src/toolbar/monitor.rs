@@ -387,7 +387,8 @@ pub(super) fn monitor_menu_layout_inner(
     pal: &Pal,
     popouts_supported: bool,
 ) -> MonLayout {
-    let private = look.privacy_screen || look.privacy_pending == Some(true);
+    // The host moved everything to a private virtual display; a cover leaves its displays alone.
+    let private = look.private_popout_primary.is_some();
     let mut c = Canvas::offscreen(1, 1, rgb(pal.pop_bg));
     let f = c.font(px(13), false);
     let f_sm = c.font(px(12), false);
@@ -399,7 +400,7 @@ pub(super) fn monitor_menu_layout_inner(
     let any_closing = !st.mon_closing.is_empty()
         && look.monitor_list.iter().any(|m| m.is_virtual && st.mon_closing.contains(&m.id));
     let mut close_w = c.text_width(close_txt, f_xs);
-    if look.privacy_screen {
+    if private {
         close_w = close_w.max(c.text_width(protected_txt, f_xs));
     }
     if any_closing {
@@ -472,8 +473,7 @@ pub(super) fn monitor_menu_layout_inner(
         let tag_w = tag.map_or(0, |(t, _, _)| px(6) + c.text_width(t, f_xs) + px(14));
         let is_opening = popouts_supported && opening.contains(&mon.id);
         let did_fail = popouts_supported && !is_opening && failed.contains(&mon.id);
-        let detach = popouts_supported && look.privacy_pending != Some(false)
-            && !mon.id.is_empty() && !is_opening && !did_fail
+        let detach = popouts_supported && !mon.id.is_empty() && !is_opening && !did_fail
             && (!private || crate::view::private_target(mon, look.monitor_idx == idx, look.private_popout_primary.as_deref()));
         let detach_need = if detach {
             px(8) + detach_w
@@ -701,7 +701,7 @@ pub(super) fn monitor_menu_layout_inner(
                 action: MonAction::SelectMonitor(row.idx, look.monitor_list[row.idx].id.clone()),
                 style: BtnStyle::Row,
                 active: false,
-                disabled: look.privacy_screen && !active &&
+                disabled: private && !active &&
                     !(look.private_switch && look.monitor_list.iter().all(|m| m.is_virtual)),
                 font: MonFont::Regular,
             });
@@ -746,7 +746,7 @@ pub(super) fn monitor_menu_layout_inner(
                 let cl = w - pad - px(8) - close_w;
                 let ct = y + (rh - ch) / 2;
                 let id = look.monitor_list[row.idx].id.clone();
-                let protected = look.privacy_screen && look.monitor_idx == row.idx;
+                let protected = private && look.monitor_idx == row.idx;
                 let closing = !protected && st.mon_closing.contains(&id);
                 let disabled = protected || closing;
                 let text = if protected {
@@ -1268,6 +1268,68 @@ fn more_guide_layout(px: &dyn Fn(i32) -> i32, pal: &Pal) -> MonLayout {
     MonLayout { size: (w, y + pad), radius: px(12), elems }
 }
 
+/// At the top of the More menu: whether the host's screens are covered (its own setting
+/// decides), or the choice to lock it when this window disconnects.
+pub(super) fn privacy_section(
+    elems: &mut Vec<MonElem>, px: &dyn Fn(i32) -> i32, look: &Look, pal: &Pal, pad: i32, w: i32, y: &mut i32,
+) {
+    let row_h = if look.privacy_screen {
+        px(44)
+    } else if look.privacy_allowed {
+        px(34)
+    } else {
+        return;
+    };
+    let card = rect(pad + px(4), *y, w - pad - px(4), *y + row_h);
+    elems.push(MonElem::Fill {
+        r: card,
+        radius: px(8),
+        fill: Some(if look.privacy_screen { pal.green_tint } else { pal.hover }),
+        outline: look.privacy_screen.then_some((pal.green, 1)),
+    });
+    if look.privacy_screen {
+        let lines = [
+            (tr("防窥已开启", "Privacy screen on"), px(5), px(23), MonFont::Bold),
+            (
+                tr("对方屏幕已变黑，断开后对方电脑会锁屏", "Its screens are black; it locks on disconnect"),
+                px(23), px(39), MonFont::Tiny,
+            ),
+        ];
+        for (text, top, bottom, font) in lines {
+            elems.push(MonElem::Text {
+                r: rect(pad + px(12), *y + top, w - pad - px(12), *y + bottom),
+                text: text.into(),
+                color: pal.green_fg,
+                center: false,
+                font,
+            });
+        }
+    } else {
+        let right = w - pad - px(12);
+        elems.push(MonElem::Button {
+            r: card,
+            radius: px(8),
+            text: String::new(),
+            action: MonAction::ToggleLockOnDisconnect,
+            style: BtnStyle::Row,
+            active: false,
+            disabled: false,
+            font: MonFont::Tiny,
+        });
+        elems.push(MonElem::Text {
+            r: rect(pad + px(12), *y + px(4), right - px(36), *y + row_h - px(4)),
+            text: tr("断开后锁定对方电脑", "Lock that computer on disconnect").into(),
+            color: pal.text2,
+            center: false,
+            font: MonFont::Small,
+        });
+        mac_host::switch(elems, px, pal, right, *y, row_h, look.lock_on_disconnect);
+    }
+    *y += row_h + px(6);
+    elems.push(MonElem::Line { l: pad + px(6), r: w - pad - px(6), y: *y });
+    *y += px(4);
+}
+
 pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look, pal: &Pal) -> MonLayout {
     if look.host_mac {
         return mac_host::more_menu_layout(px, st, look, pal);
@@ -1351,144 +1413,8 @@ pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look,
         y += bh + px(6);
     }
 
-    // Privacy & auto-lock section at top of More (`...`) menu (main window only).
     if look.input && !is_detached {
-        let pv_top_h = px(44);
-        let sw_row_h = px(30);
-        let pv_h = pv_top_h + if look.privacy_allowed { sw_row_h * 2 } else { 0 };
-        let btn_txt = match look.privacy_pending {
-            Some(true) => tr("正在开启…", "Turning on…"),
-            Some(false) => tr("正在关闭…", "Turning off…"),
-            None if look.privacy_screen => tr("关闭", "Turn off"),
-            None => tr("开启", "Turn on"),
-        };
-        let btn_w = c.text_width(btn_txt, f_xs) + px(22);
-        let btn_h = px(24);
-        let btn_l = w - pad - px(8) - btn_w;
-        let btn_t = y + (pv_top_h - btn_h) / 2;
-        elems.push(MonElem::Fill {
-            r: rect(pad + px(4), y, w - pad - px(4), y + pv_h),
-            radius: px(8),
-            fill: Some(if look.privacy_screen { pal.green_tint } else { pal.hover }),
-            outline: look.privacy_screen.then_some((pal.green, 1)),
-        });
-        elems.push(MonElem::Text {
-            r: rect(pad + px(12), y + px(5), btn_l - px(8), y + px(23)),
-            text: if look.privacy_screen { tr("隐私屏已开启", "Privacy screen on") } else { tr("隐私屏", "Privacy screen") }.into(),
-            color: if look.privacy_screen { pal.green_fg } else if look.privacy_allowed { pal.text } else { pal.text2 },
-            center: false,
-            font: MonFont::Bold,
-        });
-        let pv_sub = if !look.privacy_allowed {
-            tr("仅免确认设备（我的设备）可用", "Only auto-accept devices (My devices)")
-        } else if look.privacy_screen {
-            tr("断开后自动锁屏并恢复对方显示", "Locks PC and restores display on disconnect")
-        } else {
-            tr("开启后，对方屏幕熄屏且本地键鼠失效", "Blacks out remote screen and blocks local input")
-        };
-        elems.push(MonElem::Text {
-            r: rect(pad + px(12), y + px(23), btn_l - px(8), y + px(39)),
-            text: pv_sub.into(),
-            color: if look.privacy_screen { pal.green_fg } else { pal.text3 },
-            center: false,
-            font: MonFont::Tiny,
-        });
-        elems.push(MonElem::Button {
-            r: rect(btn_l, btn_t, btn_l + btn_w, btn_t + btn_h),
-            radius: btn_h / 2,
-            text: btn_txt.into(),
-            action: MonAction::TogglePrivacy,
-            style: if look.privacy_screen { BtnStyle::Danger } else { BtnStyle::Chip },
-            active: !look.privacy_screen && look.privacy_allowed && look.privacy_pending.is_none(),
-            disabled: !look.privacy_allowed || look.privacy_pending.is_some(),
-            font: MonFont::Tiny,
-        });
-        if look.privacy_allowed {
-            let sw_w = px(28);
-            let sw_h = px(16);
-            let sw_r = w - pad - px(12);
-            let sw_l = sw_r - sw_w;
-            let knob_d = px(12);
-
-            // Row 1: Auto-enable privacy screen on connect (per-host).
-            let ay = y + pv_top_h;
-            elems.push(MonElem::Line { l: pad + px(12), r: w - pad - px(12), y: ay });
-            elems.push(MonElem::Button {
-                r: rect(pad + px(4), ay, w - pad - px(4), ay + sw_row_h),
-                radius: px(6),
-                text: String::new(),
-                action: MonAction::ToggleAutoPrivacy,
-                style: BtnStyle::Row,
-                active: false,
-                disabled: false,
-                font: MonFont::Tiny,
-            });
-            let sw_t1 = ay + (sw_row_h - sw_h) / 2;
-            elems.push(MonElem::Text {
-                r: rect(pad + px(12), ay + px(4), sw_l - px(8), ay + sw_row_h - px(4)),
-                text: tr("连接此电脑时自动开启", "Auto-enable on connect").into(),
-                color: pal.text2,
-                center: false,
-                font: MonFont::Small,
-            });
-            elems.push(MonElem::Fill {
-                r: rect(sw_l, sw_t1, sw_r, sw_t1 + sw_h),
-                radius: sw_h / 2,
-                fill: Some(if look.privacy_auto { pal.green } else { pal.slider_track }),
-                outline: None,
-            });
-            let knob_x1 = if look.privacy_auto { sw_r - px(2) - knob_d } else { sw_l + px(2) };
-            elems.push(MonElem::Fill {
-                r: rect(knob_x1, sw_t1 + px(2), knob_x1 + knob_d, sw_t1 + px(2) + knob_d),
-                radius: knob_d / 2,
-                fill: Some(pal.slider_knob),
-                outline: None,
-            });
-
-            // Row 2: Lock host on disconnect (per-host; forced on while privacy screen is active).
-            let ly = ay + sw_row_h;
-            let lock_effective = look.privacy_screen || look.lock_on_disconnect;
-            elems.push(MonElem::Line { l: pad + px(12), r: w - pad - px(12), y: ly });
-            elems.push(MonElem::Button {
-                r: rect(pad + px(4), ly, w - pad - px(4), ly + sw_row_h),
-                radius: px(6),
-                text: String::new(),
-                action: MonAction::ToggleLockOnDisconnect,
-                style: BtnStyle::Row,
-                active: false,
-                disabled: look.privacy_screen,
-                font: MonFont::Tiny,
-            });
-            let sw_t2 = ly + (sw_row_h - sw_h) / 2;
-            elems.push(MonElem::Text {
-                r: rect(pad + px(12), ly + px(4), sw_l - px(8), ly + sw_row_h - px(4)),
-                text: if look.privacy_screen {
-                    tr("断开后自动锁屏（隐私屏已强制开启）", "Auto-lock on disconnect (forced by privacy)")
-                } else {
-                    tr("断开后自动锁屏（不开隐私屏也生效）", "Auto-lock on disconnect (even without privacy)")
-                }
-                .into(),
-                color: if look.privacy_screen { pal.text3 } else { pal.text2 },
-                center: false,
-                font: MonFont::Small,
-            });
-            elems.push(MonElem::Fill {
-                r: rect(sw_l, sw_t2, sw_r, sw_t2 + sw_h),
-                radius: sw_h / 2,
-                fill: Some(if lock_effective { pal.green } else { pal.slider_track }),
-                outline: None,
-            });
-            let knob_x2 = if lock_effective { sw_r - px(2) - knob_d } else { sw_l + px(2) };
-            elems.push(MonElem::Fill {
-                r: rect(knob_x2, sw_t2 + px(2), knob_x2 + knob_d, sw_t2 + px(2) + knob_d),
-                radius: knob_d / 2,
-                fill: Some(pal.slider_knob),
-                outline: None,
-            });
-        }
-        y += pv_h + px(6);
-        elems.push(MonElem::Line { l: pad + px(6), r: w - pad - px(6), y });
-        y += px(4);
+        privacy_section(&mut elems, px, look, pal, pad, w, &mut y);
     }
 
     let rh = px(34);

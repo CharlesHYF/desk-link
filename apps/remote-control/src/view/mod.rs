@@ -136,8 +136,7 @@ pub struct ViewArgs {
     /// `monitor next|prev|N` (N from 1, may be out of range), `probe` (as --probe, now),
     /// `shot FILE.bmp` (save the picture shown now, half size), `picture res|fps|mbps|sharp|route V`
     /// (as the Display menu, see `picture_line`), `full` (full screen on or off),
-    /// `privacy on|off` (toggle host privacy screen), and on a Mac `react X Y`
-    /// (click there and time how long the picture takes to change),
+    /// and on a Mac `react X Y` (click there and time how long the picture takes to change),
     /// `mackeys KEY...` (Mac key codes in hex, `+` down or `-` up, typed into the window)
     /// and `stall SECONDS` (block the window's thread).
     #[arg(long)]
@@ -499,8 +498,7 @@ pub fn detach_display(display: String, label: String, private_intent: bool) {
     let epoch = PRIVATE_EPOCH.load(Ordering::Acquire);
     let (selected, monitors) = window::monitors_list();
     let Some(idx) = monitors.iter().position(|m| m.id == display) else { return };
-    if window::pending_privacy() == Some(false) { return; }
-    let private = private_intent || window::privacy_screen() || window::pending_privacy() == Some(true);
+    let private = private_intent || private_popout_primary().is_some();
     if private && !private_target(&monitors[idx], idx == selected, private_popout_primary().as_deref()) { return; }
     let action = reserve_popout(&mut OPENING.lock().unwrap_or_else(|e| e.into_inner()), &display,
         || window::tracked_child(&display));
@@ -544,14 +542,10 @@ fn publish_popout_scope(confirmed: bool) {
     use crate::popout_link::{Mode, Scope};
     if window::detached() { return; }
     let (_, monitors) = window::monitors_list();
-    let (mode, targets) = if window::privacy_screen() {
-        match PARENT_GRANT.lock().unwrap().as_ref() {
-            Some((grant, primary)) => (Mode::Private(grant.clone()), monitors.into_iter()
-                .filter(|m| m.is_virtual && m.id != *primary).map(|m| m.id).collect()),
-            None => (Mode::Waiting, Vec::new()),
-        }
-    } else {
-        (Mode::Ordinary, monitors.into_iter().map(|m| m.id).collect())
+    let (mode, targets) = match PARENT_GRANT.lock().unwrap().as_ref() {
+        Some((grant, primary)) => (Mode::Private(grant.clone()), monitors.into_iter()
+            .filter(|m| m.is_virtual && m.id != *primary).map(|m| m.id).collect()),
+        None => (Mode::Ordinary, monitors.into_iter().map(|m| m.id).collect()),
     };
     crate::popout_link::publish(Scope { mode, targets }, confirmed);
 }

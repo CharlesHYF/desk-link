@@ -305,6 +305,15 @@ impl Proc {
         self.process.0
     }
 
+    /// Lets the process live on for a moment when this one ends without a word.
+    pub fn outlive_host(&self) -> Result<()> {
+        let info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        let size = size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32;
+        // SAFETY: `info` lives through the call and `size` is its size; the job is ours.
+        unsafe { SetInformationJobObject(self.job.0, JobObjectExtendedLimitInformation, &info as *const _ as *const c_void, size) }
+            .context("SetInformationJobObject")
+    }
+
     /// Ends the whole tree.
     pub fn kill(&self) {
         unsafe {

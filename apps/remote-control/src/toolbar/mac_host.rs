@@ -40,13 +40,13 @@ pub(super) fn tip(part: Part, look: &Look) -> Option<String> {
             Some(tr("更多：Mac 快捷键、终端、指南", "More: Mac shortcuts, terminal, guide").into())
         }
         Part::More => {
-            let base = tr("更多：隐私屏、锁屏、Mac 快捷键、终端", "More: privacy screen, auto-lock, Mac shortcuts, terminal");
+            let base = tr("更多：断开后锁屏、Mac 快捷键、终端", "More: lock on disconnect, Mac shortcuts, terminal");
             Some(if !look.privacy_screen {
                 base.into()
             } else if is_en() {
-                format!("Privacy screen ON · {base}")
+                format!("Privacy screen on · {base}")
             } else {
-                format!("隐私屏已开启 · {base}")
+                format!("防窥已开启 · {base}")
             })
         }
         _ => None,
@@ -153,7 +153,7 @@ fn key_row(c: &Canvas, f_xs: HFONT, elems: &mut Vec<MonElem>, px: &dyn Fn(i32) -
 }
 
 /// An on/off switch at the right of a row.
-fn switch(elems: &mut Vec<MonElem>, px: &dyn Fn(i32) -> i32, pal: &Pal, right: i32, y: i32, rh: i32, on: bool) {
+pub(super) fn switch(elems: &mut Vec<MonElem>, px: &dyn Fn(i32) -> i32, pal: &Pal, right: i32, y: i32, rh: i32, on: bool) {
     let sw_w = px(28);
     let sw_h = px(16);
     let knob_d = px(12);
@@ -340,7 +340,7 @@ pub(super) fn monitor_menu_layout(px: &dyn Fn(i32) -> i32, _st: &State, look: &L
     MonLayout { size: (w, y + pad), radius: px(12), elems }
 }
 
-/// ···: privacy screen, game mouse, Mac shortcuts, Force Quit, terminal, guide.
+/// ···: privacy screen state, game mouse, Mac shortcuts, Force Quit, terminal, guide.
 pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look, pal: &Pal) -> MonLayout {
     if st.more_guide {
         return guide_layout(px, pal);
@@ -381,101 +381,8 @@ pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look,
         error_banner(&mut elems, px, pal, pad, w, &mut y, err);
     }
 
-    // The privacy screen: as on Windows, but the Mac covers its own displays.
     if look.input && !is_detached {
-        let pv_top_h = px(44);
-        let sw_row_h = px(30);
-        let pv_h = pv_top_h + if look.privacy_allowed { sw_row_h * 2 } else { 0 };
-        let btn_txt = match look.privacy_pending {
-            Some(true) => tr("正在开启…", "Turning on…"),
-            Some(false) => tr("正在关闭…", "Turning off…"),
-            None if look.privacy_screen => tr("关闭", "Turn off"),
-            None => tr("开启", "Turn on"),
-        };
-        let btn_w = c.text_width(btn_txt, f_xs) + px(22);
-        let btn_h = px(24);
-        let btn_l = w - pad - px(8) - btn_w;
-        let btn_t = y + (pv_top_h - btn_h) / 2;
-        elems.push(MonElem::Fill {
-            r: rect(pad + px(4), y, w - pad - px(4), y + pv_h),
-            radius: px(8),
-            fill: Some(if look.privacy_screen { pal.green_tint } else { pal.hover }),
-            outline: look.privacy_screen.then_some((pal.green, 1)),
-        });
-        elems.push(MonElem::Text {
-            r: rect(pad + px(12), y + px(5), btn_l - px(8), y + px(23)),
-            text: if look.privacy_screen { tr("隐私屏已开启", "Privacy screen on") } else { tr("隐私屏", "Privacy screen") }.into(),
-            color: if look.privacy_screen { pal.green_fg } else if look.privacy_allowed { pal.text } else { pal.text2 },
-            center: false,
-            font: MonFont::Bold,
-        });
-        let pv_sub = if !look.privacy_allowed {
-            tr("仅免确认设备（我的设备）可用", "Only auto-accept devices (My devices)")
-        } else if look.privacy_screen {
-            tr("断开后先锁屏再移除遮挡", "Locks the Mac before uncovering it")
-        } else {
-            tr("开启后，Mac 屏幕被遮挡且本机键鼠失效", "Covers the Mac's screens and blocks its input")
-        };
-        elems.push(MonElem::Text {
-            r: rect(pad + px(12), y + px(23), btn_l - px(8), y + px(39)),
-            text: pv_sub.into(),
-            color: if look.privacy_screen { pal.green_fg } else { pal.text3 },
-            center: false,
-            font: MonFont::Tiny,
-        });
-        elems.push(MonElem::Button {
-            r: rect(btn_l, btn_t, btn_l + btn_w, btn_t + btn_h),
-            radius: btn_h / 2,
-            text: btn_txt.into(),
-            action: MonAction::TogglePrivacy,
-            style: if look.privacy_screen { BtnStyle::Danger } else { BtnStyle::Chip },
-            active: !look.privacy_screen && look.privacy_allowed && look.privacy_pending.is_none(),
-            disabled: !look.privacy_allowed || look.privacy_pending.is_some(),
-            font: MonFont::Tiny,
-        });
-        if look.privacy_allowed {
-            let sw_r = w - pad - px(12);
-            let sw_l = sw_r - px(28);
-            let rows = [
-                (MonAction::ToggleAutoPrivacy, tr("连接此 Mac 时自动开启", "Auto-enable on connect"), look.privacy_auto, false),
-                (
-                    MonAction::ToggleLockOnDisconnect,
-                    if look.privacy_screen {
-                        tr("断开后自动锁屏（隐私屏已强制开启）", "Auto-lock on disconnect (forced by privacy)")
-                    } else {
-                        tr("断开后自动锁屏", "Auto-lock on disconnect")
-                    },
-                    look.privacy_screen || look.lock_on_disconnect,
-                    look.privacy_screen,
-                ),
-            ];
-            let mut ry = y + pv_top_h;
-            for (action, label, on, disabled) in rows {
-                elems.push(MonElem::Line { l: pad + px(12), r: w - pad - px(12), y: ry });
-                elems.push(MonElem::Button {
-                    r: rect(pad + px(4), ry, w - pad - px(4), ry + sw_row_h),
-                    radius: px(6),
-                    text: String::new(),
-                    action,
-                    style: BtnStyle::Row,
-                    active: false,
-                    disabled,
-                    font: MonFont::Tiny,
-                });
-                elems.push(MonElem::Text {
-                    r: rect(pad + px(12), ry + px(4), sw_l - px(8), ry + sw_row_h - px(4)),
-                    text: label.into(),
-                    color: if disabled { pal.text3 } else { pal.text2 },
-                    center: false,
-                    font: MonFont::Small,
-                });
-                switch(&mut elems, px, pal, sw_r, ry, sw_row_h, on);
-                ry += sw_row_h;
-            }
-        }
-        y += pv_h + px(6);
-        elems.push(MonElem::Line { l: pad + px(6), r: w - pad - px(6), y });
-        y += px(4);
+        monitor::privacy_section(&mut elems, px, look, pal, pad, w, &mut y);
     }
 
     let rh = px(34);

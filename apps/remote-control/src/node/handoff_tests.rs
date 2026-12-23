@@ -45,7 +45,11 @@ fn desktop_manual_allow_preserves_viewer_mode_and_maintenance_grant() {
             vdisplay: proto::VdisplayHello { read_only, ..Default::default() },
             restore_vdisplays: Vec::new(),
         };
-        let (hello, allow_privacy) = super::hosting::admitted_desktop(hello, auto_accept);
+        // What the viewer asks for does not matter: only this computer's own setting does.
+        let mut hello = hello;
+        hello.vdisplay.auto_privacy = !auto_accept;
+        let (hello, allow_privacy) = super::hosting::admitted_desktop(hello, auto_accept, auto_accept);
+        assert_eq!(hello.vdisplay.auto_privacy, auto_accept);
         assert_eq!(hello.vdisplay.read_only, read_only, "viewer mode for auto_accept={auto_accept}");
         assert_eq!(allow_privacy, auto_accept, "host maintenance grant for read_only={read_only}");
     }

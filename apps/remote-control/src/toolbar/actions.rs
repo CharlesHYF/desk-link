@@ -23,7 +23,7 @@ use crate::{
     audio, gdi,
     i18n::tr,
     log,
-    proto::{Msg, VDRIVER_INSTALLED},
+    proto::Msg,
     quality, theme,
     vdisplay::{DEFAULT_HEIGHT, DEFAULT_HZ, DEFAULT_WIDTH},
     window,
@@ -692,28 +692,6 @@ pub(super) fn run_mon_action(st: &mut State, action: MonAction) -> Option<usize>
         MonAction::DismissErr => {
             window::clear_vdisplay_error();
             window::clear_privacy_error();
-        }
-        MonAction::TogglePrivacy => {
-            if !window::privacy_allowed() {
-                return None;
-            }
-            // A Mac covers its displays itself; no driver to install first.
-            if !window::privacy_screen() && !quality::host_mac() && window::vdriver_status().0 != VDRIVER_INSTALLED {
-                st.more_menu = false;
-                st.monitor_menu = true;
-                st.mon_view = MonView::Create;
-                st.mon_hover = None;
-                st.mon_pressed = None;
-            } else {
-                window::clear_vdisplay_error();
-                window::request_privacy_screen(!window::privacy_screen());
-            }
-        }
-        MonAction::ToggleAutoPrivacy => {
-            if !window::privacy_allowed() {
-                return None;
-            }
-            quality::toggle_auto_privacy();
         }
         MonAction::ToggleLockOnDisconnect => {
             if !window::privacy_allowed() || window::privacy_screen() {

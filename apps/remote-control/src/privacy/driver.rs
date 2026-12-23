@@ -457,20 +457,9 @@ pub(super) fn confirm_or_suppress(can_restore: bool, mut confirmed: impl FnMut()
     if !can_restore { bail!("仍有无法识别的活动输出 / An unidentified display is active"); }
     suppress()?;
     if !confirmed()? {
-        bail!(
-            "{}。{}",
-            tr("无法确认所有物理屏已关闭", "A physical display is still active after re-suppression"),
-            overlay_compat_hint()
-        );
+        bail!("{}", tr("无法确认所有物理屏已关闭", "A physical display is still active after re-suppression"));
     }
     Ok(())
-}
-
-pub(super) fn overlay_compat_hint() -> &'static str {
-    tr(
-        "可在被控端「设置」中开启「隐私屏兼容模式（黑屏遮罩）」",
-        "You can enable \"Privacy Screen Compatibility Mode (Black Overlay)\" in host Settings",
-    )
 }
 
 #[test]
@@ -739,11 +728,7 @@ fn disable_physical_keep_virtual(
     // IMPORTANT: omit SDC_SAVE_TO_DATABASE so a power loss or reboot restores physical monitors automatically.
     let rc = set_display_config(Some(&virt_paths), Some(&modes), SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES);
     if rc != ERROR_SUCCESS.0 as i32 {
-        bail!(
-            "{} (SetDisplayConfig={rc})。{}",
-            tr("无法关闭物理显示器", "Failed to disable physical displays"),
-            overlay_compat_hint()
-        );
+        bail!("{} (SetDisplayConfig={rc})", tr("无法关闭物理显示器", "Failed to disable physical displays"));
     }
     Ok(())
 }

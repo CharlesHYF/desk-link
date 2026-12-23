@@ -218,7 +218,7 @@ impl PrivacyController {
         if self.is_recovering() || owner == Some(false) {
             return vdisplay::RestoreOutcome {
                 snapshot: vd.owned_temporary_snapshot_matched(peer, req),
-                error: (!req.is_empty()).then(|| tr("隐私屏由其他会话使用或正在恢复",
+                error: (!req.is_empty()).then(|| tr("防窥由其他会话使用或正在恢复",
                     "Private display unavailable or recovering").into()),
             };
         }
@@ -297,10 +297,6 @@ impl PrivacyController {
         if let Err(recovery) = self.restore_locked(true, true) {
             return Err(e.context(format!("{}: {recovery:#}", restore_incomplete())));
         }
-        Err(e.context(format!(
-            "{}。{}",
-            tr("无法保持隐私，已停止远程画面", "Could not keep the desktop private; streaming stopped"),
-            driver::overlay_compat_hint()
-        )))
+        Err(e.context(tr("无法保持隐私，已停止远程画面", "Could not keep the desktop private; streaming stopped")))
     }
 }

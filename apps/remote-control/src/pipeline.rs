@@ -84,6 +84,9 @@ pub struct PipeShared {
     /// Only installed by the authorized, writable primary session.
     pub(crate) recover_private: Option<Box<dyn Fn(&PipeShared, &str, u64, Instant, bool) -> Result<bool> + Send + Sync>>,
     pub(crate) privacy: Option<crate::privacy::PrivacyController>,
+    /// Covers this computer's screens (its own setting asks for that): called when
+    /// the user's desktop shows without a cover, as after signing in remotely.
+    pub(crate) start_cover: Option<Box<dyn Fn() -> Result<()> + Send + Sync>>,
     pub(crate) allow_privacy: bool,
     pub want_key: Arc<AtomicBool>,
     pub stop: AtomicBool,
@@ -123,6 +126,7 @@ impl Default for PipeShared {
             output: Default::default(),
             recover_private: None,
             privacy: None,
+            start_cover: None,
             allow_privacy: false,
             want_key: Arc::new(AtomicBool::new(false)),
             stop: AtomicBool::new(false),
@@ -656,46 +660,40 @@ fn overlay_active(sh: &PipeShared) -> bool {
     sh.privacy.as_ref().is_some_and(|p| p.is_overlay_active())
 }
 
+/// Keeps this computer's screens covered while its own setting asks for that.
+/// The lock screen and UAC are left alone; the cover stays on the user's desktop under them.
 fn check_overlay_integrity(sh: &PipeShared, info: &UnboundedSender<Msg>, users_desktop: bool) -> Result<()> {
     let Some(p) = &sh.privacy else { return Ok(()); };
-    if !p.is_overlay_active() {
-        return Ok(());
-    }
-    let broken = if !users_desktop || !crate::desktop::user_desktop_shown() {
-        Some((
-            "secure_desktop",
-            "Overlay privacy ended on secure desktop",
-            crate::i18n::tr(
-                "已切换到锁屏或 UAC 安全桌面，黑屏遮罩兼容模式已自动关闭并停止画面",
-                "Switched to lock screen or UAC secure desktop; black-screen overlay mode was disabled and streaming stopped",
-            ),
-        ))
-    } else if !p.overlay_alive() {
-        Some((
+    if !users_desktop || !crate::desktop::user_desktop_shown() { return Ok(()); }
+    let (reason, code, user_msg) = if p.is_overlay_active() {
+        if p.overlay_alive() { return Ok(()); }
+        (
             "overlay_exited",
-            "Overlay privacy process exited",
+            "Privacy screen stopped",
             crate::i18n::tr(
-                "黑屏遮罩窗口异常退出，隐私保护已中断并停止画面",
-                "Black-screen overlay exited unexpectedly; privacy protection stopped",
-            ),
-        ))
+                "防窥意外中断，对方电脑已锁屏",
+                "The privacy screen stopped, and the computer was locked",
+            ).to_owned(),
+        )
     } else {
-        None
+        let Some(start_cover) = &sh.start_cover else { return Ok(()); };
+        // Without a screen there is nothing to cover yet.
+        if crate::monitors::observe_now(&sh.monitors).is_empty() { return Ok(()); }
+        match start_cover() {
+            Ok(()) => {
+                let _ = info.send(Msg::PrivacyScreenState { on: true, error: String::new(), allowed: sh.allow_privacy });
+                return Ok(());
+            }
+            Err(e) => ("overlay_not_started", "Privacy screen did not start", format!("{e:#}")),
+        }
     };
-    if let Some((reason, code, user_msg)) = broken {
-        sh.output.block();
-        sh.stop.store(true, Ordering::Release);
-        sh.notify_wake();
-        p.disable_overlay_on_break(reason);
-        let _ = info.send(Msg::PrivacyScreenState {
-            on: false,
-            error: user_msg.into(),
-            allowed: sh.allow_privacy,
-        });
-        std::thread::sleep(Duration::from_millis(50));
-        return Err(OverlayPrivacyBroken(code).into());
-    }
-    Ok(())
+    sh.output.block();
+    sh.stop.store(true, Ordering::Release);
+    sh.notify_wake();
+    p.disable_overlay_on_break(reason);
+    let _ = info.send(Msg::PrivacyScreenState { on: false, error: user_msg, allowed: sh.allow_privacy });
+    std::thread::sleep(Duration::from_millis(50));
+    Err(OverlayPrivacyBroken(code).into())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1654,7 +1652,8 @@ fn run_once(
     let bound = sh.monitors.needs_output_bound_capture();
     let exact = sh.monitors.requires_exact_output() || bound;
     check_overlay_integrity(sh, info, users_desktop)?;
-    let overlay_on = overlay_active(sh);
+    // The cover is not on the lock screen's desktop, so any backend may show that one.
+    let overlay_on = users_desktop && overlay_active(sh);
     let wgc_target = recovery.wgc_target(&sh.monitors, &snapshot, exact, target_hwnd,
         users_desktop && (desktop.is_some() || crate::desktop::user_desktop_shown()));
     recovery.prepare_wgc(wgc_target.as_ref(), &display_name)?;
@@ -1758,7 +1757,7 @@ fn run_once(
     }
     // GDI captures a rectangle on the combined desktop, not a display-bound
     // surface. A layout change could put another monitor in that rectangle.
-    if cap.is_gdi() && (sh.monitors.requires_exact_output() || sh.monitors.needs_output_bound_capture() || overlay_active(sh)) {
+    if cap.is_gdi() && (sh.monitors.requires_exact_output() || sh.monitors.needs_output_bound_capture() || overlay_on) {
         return Err(anyhow::Error::new(crate::monitors::DisplayUnavailable).context("open:gdi_fallback"));
     }
     // This receipt belongs to the exact DXGI output opened above, not the newest menu click.

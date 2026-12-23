@@ -54,21 +54,6 @@ impl Selection {
         set_wanted_id(self, Some(id), trigger_switch);
     }
 
-    /// A manual cover may keep an accepted source or an explicit pin, never a preference.
-    pub(crate) fn pin_for_privacy(&self, generation: u64) -> bool {
-        let mut s = self.0.lock().unwrap();
-        if s.ready == Some((generation, s.revision)) {
-            let Some(m) = s.list.get(s.current) else { return false; };
-            let (id, name) = (m.id.clone(), m.name.clone());
-            s.wanted_id = Some(id);
-            s.wanted_name = Some(name);
-        } else if s.wanted_id.as_deref().is_none_or(str::is_empty) {
-            return false;
-        }
-        s.preferred_id = None;
-        true
-    }
-
     pub fn protect_sibling(&self, _id: &str, _primary: &str, _owner: &str, _physical_at_start: bool) {}
 
     pub(crate) fn update_private_witness(&self, _owner: &str, _old: &str, _new_id: &str) {}
@@ -654,14 +639,14 @@ mod tests {
     }
 
     #[test]
-    fn preferred_display_unplugged_before_open_pins_only_on_acceptance() {
+    fn an_unplugged_preference_shows_the_fallback_only_once_accepted() {
         let sh = crate::pipeline::PipeShared::default();
         set_preferred_id(&sh.monitors, "dock".into());
         let mut list = vec![monitor("dock", "1"), monitor("builtin", "2")];
         list[1].primary = true;
         let mut s = sh.monitors.0.lock().unwrap();
         assert_eq!(s.select_source(&list).unwrap(), (0, false));
-        let dock = list.remove(0);
+        list.remove(0);
         assert_eq!(s.select_source(&list).unwrap(), (0, true));
         drop(s);
         let rect = Rect { right: 800, bottom: 600, ..Default::default() };
@@ -669,19 +654,9 @@ mod tests {
         sh.no_display.store(true, std::sync::atomic::Ordering::Release);
         source.submit(&sh, 0, rect, || SubmitOutcome::Rejected);
         assert!(sh.no_display.load(std::sync::atomic::Ordering::Acquire));
-        assert!(!sh.monitors.pin_for_privacy(0));
         assert_eq!(sh.monitors.0.lock().unwrap().preferred_id.as_deref(), Some("dock"));
         source.submit(&sh, 0, rect, || SubmitOutcome::Accepted(1));
         assert!(!sh.no_display.load(std::sync::atomic::Ordering::Acquire));
-        assert!(sh.monitors.pin_for_privacy(0));
-        invalidate(&sh.monitors);
-        assert!(sh.monitors.pin_for_privacy(2)); // The explicit pin survives a reopen.
-        let mut s = sh.monitors.0.lock().unwrap();
-        assert!(s.preferred_id.is_none());
-        assert_eq!(s.wanted_id.as_deref(), Some("builtin"));
-        assert_eq!(s.wanted_name.as_deref(), Some("2"));
-        assert!(s.select_source(&[dock]).unwrap_err().is::<DisplayUnavailable>());
-        assert!(s.select_source(&[monitor("builtin", "9")]).unwrap_err().is::<DisplayUnavailable>());
     }
 
     #[test]
