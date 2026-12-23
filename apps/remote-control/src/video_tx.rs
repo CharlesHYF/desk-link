@@ -446,6 +446,8 @@ impl VideoTx {
         SubmitOutcome::Accepted(f)
     }
 
+    /// Only VideoToolbox gives up on a picture without an error.
+    #[cfg(target_os = "macos")]
     pub fn on_encoder_drop(&self) {
         self.st.lock().unwrap().sec.encoder_drops += 1;
     }
