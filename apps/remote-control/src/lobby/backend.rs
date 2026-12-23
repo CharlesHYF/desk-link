@@ -1996,7 +1996,7 @@ fn parse_session_route(text: &str) -> Option<SessionRoute> {
     Some(SessionRoute { path, rtt_tenths_ms })
 }
 
-fn format_startup_ledger(name: &str, text: &str, click_to_frame_ms: u64) -> Option<String> {
+fn format_startup_ledger(device: &str, text: &str, click_to_frame_ms: u64) -> Option<String> {
     let f: Vec<&str> = text.split('\t').collect();
     if f.len() < 7 {
         return None;
@@ -2016,7 +2016,7 @@ fn format_startup_ledger(name: &str, text: &str, click_to_frame_ms: u64) -> Opti
         format!(", flags={flags}")
     };
     Some(format!(
-        "lobby: startup ledger for {name}: launch_est={launch_est_ms} ms, dial={dial_ms} ms, conn_to_frame={conn_to_frame_ms} ms, click_to_frame={click_to_frame_ms} ms, init={init_path} ({init_rtt}), frame={frame_path} ({frame_rtt}){flags_part}"
+        "lobby: startup ledger for {device}: launch_est={launch_est_ms} ms, dial={dial_ms} ms, conn_to_frame={conn_to_frame_ms} ms, click_to_frame={click_to_frame_ms} ms, init={init_path} ({init_rtt}), frame={frame_path} ({frame_rtt}){flags_part}"
     ))
 }
 
@@ -2149,7 +2149,7 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
                 first_frame_logged = true;
                 #[cfg(target_os = "macos")]
                 super::host::hand_front_to(child.id());
-                if let Some(ledger) = format_startup_ledger(name, text, click_at.elapsed().as_millis() as u64) {
+                if let Some(ledger) = format_startup_ledger(&id.fmt_short().to_string(), text, click_at.elapsed().as_millis() as u64) {
                     log!("{ledger}");
                     if let Some(file) = &mut log_file {
                         let _ = writeln!(file, "{ledger}");
