@@ -51,6 +51,10 @@ pub fn close_text(code: u32) -> &'static str {
             "对方关闭了「允许本设备被控」，请在对方电脑的设置里打开",
             "The other computer has \"Allow control of this device\" turned off in its settings",
         ),
+        crate::proto::CLOSE_NEED_SECRET => tr(
+            "需要输入对方的验证码或固定密码",
+            "The other computer's code or fixed password is needed",
+        ),
         crate::proto::CLOSE_COMMANDS_OFF => tr(
             "对方没有打开「允许远程终端和命令」，请在对方电脑的设置里打开",
             "The other computer has \"Allow remote terminal and commands\" turned off in its settings",
@@ -66,6 +70,7 @@ pub fn node_protocols() -> Vec<Vec<u8>> {
         crate::meet::ALPN.to_vec(),
         crate::term::ALPN.to_vec(),
         rc_proto::files::FILES_ALPN.to_vec(),
+        crate::assist::exchange::ALPN.to_vec(),
     ]
 }
 

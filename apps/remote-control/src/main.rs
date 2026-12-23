@@ -8,6 +8,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+mod assist;
 mod batch;
 mod cc;
 mod discovery;

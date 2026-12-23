@@ -80,6 +80,8 @@ pub const CLOSE_TAKEN_OVER: u32 = 13;
 pub const CLOSE_CONTROL_OFF: u32 = 32;
 /// DeskLink: the host does not allow remote terminals and commands.
 pub const CLOSE_COMMANDS_OFF: u32 = 33;
+/// DeskLink: the device must enter the host's code or fixed password first.
+pub const CLOSE_NEED_SECRET: u32 = 34;
 
 
 /// Largest control message accepted. Bulk data (clipboard) goes on its own streams.

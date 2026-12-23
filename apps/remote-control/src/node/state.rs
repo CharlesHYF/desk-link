@@ -406,7 +406,8 @@ pub(super) async fn housekeeping(sh: Arc<Shared>) {
         }
         let over = hosting_over(&mut st);
         let lapsed = lapse_asks(&sh, &mut st);
-        if sh.lobby_check(&mut st) || over || lapsed {
+        let assist = sh.check_assist(&mut st);
+        if sh.lobby_check(&mut st) || over || lapsed || assist {
             drop(st);
             sh.changed();
         }

@@ -708,6 +708,9 @@ pub(super) async fn accept_loop(sh: Arc<Shared>, ep: Endpoint) {
                 serve_term(sh, conn).await;
             } else if conn.alpn() == rc_proto::files::FILES_ALPN {
                 super::hosting::serve_files(sh, conn).await;
+            } else if conn.alpn() == crate::assist::exchange::ALPN {
+                let local = sh.me;
+                super::assist::serve_assist(sh, conn, local).await;
             } else {
                 conn.close(0u32.into(), b"unknown protocol");
             }

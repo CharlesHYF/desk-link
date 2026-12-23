@@ -611,6 +611,7 @@ impl Shared {
     /// device list, or it was met while the lobby is open.
     pub(super) fn knows(&self, st: &St, id: &EndpointId) -> bool {
         st.store.get(id).is_some()
+            || st.assist.is_visitor(id)
             || st.peers.get(id).is_some_and(|p| match p.met {
                 Some(Met::Code) => self.lobby_open(st),
                 Some(Met::Lan) => self.lan_open(st) && p.lan_active(),

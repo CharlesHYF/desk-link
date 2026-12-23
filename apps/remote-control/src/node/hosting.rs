@@ -18,6 +18,7 @@ impl Shared {
         if let Some(h) = st.hosting.take() {
             h.cut.store(true, std::sync::atomic::Ordering::SeqCst);
         }
+        st.assist.revoke_visits(peer);
         host::close_sessions(net::CLOSE_DISCONNECTED);
         self.files.disconnect(peer);
         #[cfg(all(windows, win_mac_desktop))]
@@ -109,7 +110,7 @@ fn wake_on_admission_is_only_for_a_new_interactive_primary() {
 pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crate::cc::Floor) {
     let remote = conn.remote_id();
     let streams = tokio::time::timeout(Duration::from_secs(5), conn.accept_bi()).await;
-    let Ok(Ok((mut send, mut recv))) = streams else {
+    let Ok(Ok((send, mut recv))) = streams else {
         return log!("desktop connection from {}: no control stream", remote.fmt_short());
     };
     let hello = match tokio::time::timeout(Duration::from_secs(5), read_msg(&mut recv)).await {
@@ -134,7 +135,7 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
     };
     let allow_preempt = manual_primary_request(&hello.0);
     let (name, auto_accept, token, new_slot) = match admit_inner(
-        &sh, device, &conn, &mut send, &Msg::Waiting.encode(), Access::Desktop, allow_preempt,
+        &sh, device, &conn, Access::Desktop, allow_preempt,
     ).await {
         Ok(a) => a,
         Err(code) => {
@@ -160,6 +161,7 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
             conn.close(net::CLOSE_DISCONNECTED.into(), b"permission revoked");
             #[cfg(win_mac_desktop)]
             sh.privacy.restore_dpi_if_idle();
+            sh.finish_visit(device, conn.close_reason().as_ref());
             sh.changed();
             return;
         }
@@ -219,6 +221,7 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
     if end_desktop_use(&mut sh.st.lock().unwrap(), device, &token, conn.close_reason().as_ref()) {
         log!("the connection to {name} was lost: reserving its slot for {} s", LINGER.as_secs());
     }
+    sh.finish_visit(device, conn.close_reason().as_ref());
     sh.changed();
 }
 
@@ -435,12 +438,18 @@ fn file_grant(sh: &Shared, st: &St, peer: EndpointId, #[cfg(linux_desktop)] unlo
     let busy = st.hosting.as_ref().is_some_and(|h| h.id != peer && h.uses > 0);
     let candidate = if own {
         Ok(FileAccess::Own)
-    } else if saved.is_some() || sh.wanted(st, &peer) && st.peers.get(&peer).is_some_and(|p| p.met.is_some()) {
+    } else if saved.is_some() || is_visiting(st, &peer) {
         Ok(FileAccess::Ask)
     } else {
         Err(net::CLOSE_NOT_MET)
     };
     inbound_desktop_grant(candidate, unlocked, st.settings.lock_control, private, busy)
+}
+
+/// Whether `peer` came in with a code or password and controls this computer now.
+#[cfg(feature = "desktop")]
+fn is_visiting(st: &St, peer: &EndpointId) -> bool {
+    st.assist.is_visitor(peer) && st.hosting.as_ref().is_some_and(|h| h.id == *peer && h.uses > 0)
 }
 
 #[cfg(feature = "desktop")]
@@ -562,7 +571,8 @@ async fn admit_files(sh: &Shared, conn: &Connection, peer: EndpointId, preview: 
     let name = {
         let (access, mut st) = file_access(sh, peer).await?;
         let name = sh.shown_name(&st, &peer);
-        if access != FileAccess::Ask { return Ok((access, name)); }
+        // Its code or password already covers files while it controls this computer.
+        if access != FileAccess::Ask || is_visiting(&st, &peer) { return Ok((access, name)); }
         if st.asking.is_some() { return Err(net::CLOSE_BUSY); }
         st.asking = Some(name.clone());
         name
@@ -872,8 +882,13 @@ async fn file_identity_keeps_direct_peers_and_checks_service_delegation() -> Res
     Ok(())
 }
 
+fn is_unknown_protocol(error: &impl std::fmt::Display) -> bool {
+    let text = format!("{error:#}");
+    text.contains("no application protocol") || text.contains("ALPN")
+}
+
 /// Dial over this node's already-warm, authenticated endpoint.
-async fn dial_fresh(sh: &Arc<Shared>, target: EndpointId, alpn: &[u8]) -> Result<Connection> {
+pub(super) async fn dial_fresh(sh: &Arc<Shared>, target: EndpointId, alpn: &[u8]) -> Result<Connection> {
     let ((addrs, relays), redial) = {
         let st = sh.st.lock().unwrap();
         (sh.session_plan(&st, &target), st.peers.get(&target).map(|p| p.redial))
@@ -896,7 +911,14 @@ async fn dial_fresh(sh: &Arc<Shared>, target: EndpointId, alpn: &[u8]) -> Result
     match outcome.result {
         net::DialResult::Connected(c) => Ok(c),
         net::DialResult::Failed(e) if alpn == rc_proto::files::FILES_ALPN => Err(e.into()),
-        net::DialResult::Failed(e) if format!("{e:#}").contains("no application protocol") || format!("{e:#}").contains("ALPN") => {
+        net::DialResult::Failed(e) if alpn == crate::assist::exchange::ALPN && is_unknown_protocol(&e) => bail!(
+            "{}",
+            crate::i18n::tr(
+                "对方的 DeskLink 版本太旧，不能用验证码连接，请对方更新",
+                "The other computer's DeskLink is too old to accept codes; ask them to update",
+            )
+        ),
+        net::DialResult::Failed(e) if is_unknown_protocol(&e) => {
             bail!(
                 "{}",
                 crate::i18n::tr(
@@ -1107,7 +1129,7 @@ impl Drop for HostingUseGuard {
 /// pooled multi-stream v2 clients reusing one QUIC connection.
 pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
     let remote = conn.remote_id();
-    let Ok(Ok((mut send, mut recv))) = tokio::time::timeout(Duration::from_secs(5), conn.accept_bi()).await else {
+    let Ok(Ok((send, mut recv))) = tokio::time::timeout(Duration::from_secs(5), conn.accept_bi()).await else {
         return log!("terminal connection from {}: no stream", remote.fmt_short());
     };
     let open = match tokio::time::timeout(Duration::from_secs(5), term::read_frame(&mut recv)).await {
@@ -1126,7 +1148,7 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
     };
     let access = Access::terminal(open.what);
     let (name, _, token, _) =
-        match admit_inner(&sh, device, &conn, &mut send, &term::frame(term::WAITING, &[]), access, false).await {
+        match admit_inner(&sh, device, &conn, access, false).await {
             Ok(a) => a,
             Err(code) => {
                 log!("refused a terminal request from {} (close code {code})", device.fmt_short());
@@ -1199,7 +1221,7 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
             _ = conn.closed() => break,
             res = tokio::time::timeout(wait, conn.accept_bi()) => {
                 match res {
-                    Ok(Ok((mut s2, mut r2))) => {
+                    Ok(Ok((s2, mut r2))) => {
                         let open2 = match tokio::time::timeout(Duration::from_secs(5), term::read_frame(&mut r2)).await {
                             Ok(Ok(Some((term::OPEN, b)))) => term::Open::decode(&b).ok(),
                             _ => None,
@@ -1208,8 +1230,7 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
                             // A pooled transport is not a grant. Re-read this host's
                             // saved permissions and lock policy for every new stream.
                             let (name, _, token, _) = match admit_inner(
-                                &sh, device, &conn, &mut s2, &term::frame(term::WAITING, &[]),
-                                Access::terminal(open2.what), false,
+                                &sh, device, &conn, Access::terminal(open2.what), false,
                             ).await {
                                 Ok(a) => a,
                                 Err(code) => {
@@ -1312,23 +1333,18 @@ fn only_committed_update_hands_off_new_sessions() {
     assert_eq!(check_update_handoff(&update), Err(net::CLOSE_HANDOFF));
 }
 
-async fn admit_inner(
+pub(super) async fn admit_inner(
     sh: &Arc<Shared>,
     device: EndpointId,
     conn: &Connection,
-    send: &mut iroh::endpoint::SendStream,
-    waiting: &[u8],
     access: Access,
     allow_preempt: bool,
 ) -> Result<(String, bool, HostingToken, bool), u32> {
-    #[cfg(win_mac_desktop)]
-    let prompt;
-    let desktop_shown;
     {
         // Order A→B and B→C transfers, without holding the node lock during OS work.
         static ADMISSION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
         let _admission = ADMISSION.lock().await;
-        desktop_shown = unlock_check(sh, access).await;
+        let desktop_shown = unlock_check(sh, access).await;
         let mut st = sh.st.lock().unwrap();
         if device == sh.me {
             return Err(net::CLOSE_NOT_MET);
@@ -1407,99 +1423,22 @@ async fn admit_inner(
         }
         // Linux paired devices reach the local approval UI, not an implicit
         // grant. This branch is unreachable for a non-auto terminal.
-        #[cfg(not(win_mac_desktop))]
-        {
-            let _ = (conn, send, waiting);
-            #[cfg(linux_desktop)]
-            if access == Access::Desktop && listed.is_some() {
-                let token = start_hosting(sh, &mut st, device, &name, access);
-                return Ok((name, auto_accept, token, new_slot));
-            }
-            return Err(net::CLOSE_LOCKED);
+        #[cfg(linux_desktop)]
+        if access == Access::Desktop && listed.is_some() {
+            let token = start_hosting(sh, &mut st, device, &name, access);
+            return Ok((name, auto_accept, token, new_slot));
+        }
+        // DeskLink: nobody is asked here. Whoever is not one of this computer's
+        // own devices needs its code or fixed password (`assist`).
+        #[cfg(win_mac_desktop)]
+        if access == Access::Desktop && st.assist.begin_visit(&device) {
+            let token = start_hosting(sh, &mut st, device, &name, access);
+            return Ok((name, false, token, new_slot));
         }
         #[cfg(win_mac_desktop)]
-        {
-            if !desktop_shown() {
-                return Err(net::CLOSE_LOCKED);
-            }
-            let met = st.peers.get(&device).and_then(|p| p.met).filter(|m| match m {
-                Met::Lan => sh.lan_open(&st),
-                Met::Code => sh.lobby_open(&st),
-            });
-            // A device asking from the LAN is met on the LAN, as its hello would
-            // be (`on_hi`), even if its lobby connection just went away.
-            let met = met.or_else(|| {
-                let on_lan = st.peers.get(&device).is_some_and(|p| p.on_lan()) || net::lan_addr(conn).is_some();
-                (on_lan && st.settings.lan_visible && !st.store.is_forgotten(&device)).then(|| {
-                    st.peers.entry(device).or_insert_with(Peer::new).met = Some(Met::Lan);
-                    Met::Lan
-                })
-            });
-            let kind = match (&listed, met) {
-                (Some(_), _) => Kind::Trusted,
-                (None, Some(m)) => Kind::New { via_code: m == Met::Code },
-                (None, None) => return Err(net::CLOSE_NOT_MET),
-            };
-            if st.asking.is_some() {
-                return Err(net::CLOSE_BUSY);
-            }
-            st.asking = Some(name.clone());
-            let visibility = (kind == Kind::New { via_code: false }).then(|| sh.lan_visibility.subscribe());
-            prompt = (kind, name, visibility);
-        }
-    }
-    #[cfg(win_mac_desktop)]
-    {
-        let (kind, name, mut visibility) = prompt;
-        sh.changed();
-        let _ = send.write_all(waiting).await;
-        log!("asking whether {name} ({}) may control this computer", device.fmt_short());
-        let mut asking = consent::ask(&name, kind, ASK_WAIT);
-        let answer = tokio::select! {
-            a = &mut asking.rx => a.unwrap_or(Answer::Cancelled),
-            _ = lan_visibility_changed(&mut visibility) => {
-                asking.cancel();
-                Answer::Cancelled
-            }
-            _ = conn.closed() => {
-                asking.cancel();
-                Answer::Cancelled
-            }
-            _ = tokio::time::sleep(ASK_WAIT + Duration::from_secs(2)) => {
-                asking.cancel();
-                Answer::NoAnswer
-            }
-        };
-        log!("answer for {name}: {answer:?}");
-        let mut st = sh.st.lock().unwrap();
-        st.asking = None;
-        #[cfg(windows)]
-        check_update_handoff(&sh.pending_update)?;
-        if !desktop_shown() { return Err(net::CLOSE_LOCKED); }
-        match answer {
-            Answer::Deny => return Err(net::CLOSE_DENIED),
-            Answer::NoAnswer | Answer::Cancelled => return Err(net::CLOSE_NO_ANSWER),
-            Answer::Allow => {}
-            Answer::AllowAlways => {
-                // As if the user had made it "my device" in the lobby.
-                if let Some(d) = st.store.get_mut(&device).filter(|d| !d.auto_accept) {
-                    d.auto_accept = true;
-                    sh.save(&mut st);
-                    log!("{name} ({}) is now allowed without asking", device.fmt_short());
-                    sh.ensure(&mut st, device);
-                }
-            }
-        }
-        if conn.close_reason().is_some() || lan_consent_expired(st.settings.lan_visible, visibility.as_ref()) {
-            return Err(net::CLOSE_NO_ANSWER);
-        }
-        if st.hosting.as_ref().is_some_and(|h| h.id != device) {
-            return Err(net::CLOSE_BUSY);
-        }
-        let auto_accept = st.store.get(&device).is_some_and(|d| d.auto_accept);
-        let new_slot = st.hosting.is_none();
-        let token = start_hosting(sh, &mut st, device, &name, access);
-        Ok((name, auto_accept, token, new_slot))
+        return Err(proto::CLOSE_NEED_SECRET);
+        #[cfg(not(win_mac_desktop))]
+        Err(net::CLOSE_LOCKED)
     }
 }
 
@@ -1577,7 +1516,7 @@ fn start_hosting(_sh: &Arc<Shared>, st: &mut St, id: EndpointId, name: &str, acc
 /// One use of the hosting ended. `linger`: it was a command or a copy, or a
 /// desktop whose connection was lost. The slot is only for scheduling;
 /// every new use still has to pass the host's current admission policy.
-fn end_use(st: &mut St, token: &HostingToken, linger: bool) {
+pub(super) fn end_use(st: &mut St, token: &HostingToken, linger: bool) {
     let Some(h) = st.hosting.as_mut().filter(|h| Arc::ptr_eq(&h.cut, token)) else { return };
     h.uses = h.uses.saturating_sub(1);
     if h.uses > 0 {

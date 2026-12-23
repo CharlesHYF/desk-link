@@ -22,7 +22,7 @@ pub use cli::{shot, ui, windows};
 pub use skill::{SkillState, install_skill, skill_state, uninstall_skill};
 pub use client::devices;
 pub use host::{ServeOutcome, serve};
-pub use protocol::{ALPN, ERROR, OPEN, Open, ShellKind, WAITING, What, encode_hex_32, frame, read_frame, read_frame_io, write_frame, write_frame_io};
+pub use protocol::{ALPN, ERROR, OPEN, Open, ShellKind, What, encode_hex_32, read_frame, read_frame_io, write_frame, write_frame_io};
 #[cfg(test)]
 pub use cli::truncate_output;
 #[cfg(test)]

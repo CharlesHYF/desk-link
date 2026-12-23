@@ -172,6 +172,10 @@ impl Node {
             "batch-code-reuse" => self.issue_batch_code(crate::batch::DEFAULT_TTL_HOURS, crate::batch::DEFAULT_MAX_DEVICES, true),
             "batch-revoke" => self.revoke_batch_code(),
             "revoke" => self.revoke(f.get(1).copied().unwrap_or("")),
+            "visit" => self.visit(f.get(1).copied().unwrap_or(""), f.get(2).copied().unwrap_or("")),
+            "renew-code" => self.renew_code(),
+            "save-password" => self.save_password(f.get(1).copied().unwrap_or("")),
+            "share-address" => Ok(self.share_address()),
             "paste" => self.paste(f.get(1).copied().unwrap_or("")),
             "rename" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.rename(i, f.get(2).copied().unwrap_or(""))),
             "remove" => id(1).ok_or_else(|| anyhow!("bad id")).and_then(|i| self.remove(i)),
@@ -255,6 +259,8 @@ impl Node {
                     "ai-admin" => Ok(self.settings(|s| s.ai_admin = on)),
                     "allow-control" => Ok(self.set_allow_control(on)),
                     "allow-commands" => Ok(self.set_allow_commands(on)),
+                    "allow-assist" => Ok(self.set_allow_assist(on)),
+                    "allow-password" => self.set_allow_password(on),
                     _ => Err(anyhow!("unknown settings key {key}")),
                 }
             }
@@ -449,6 +455,7 @@ impl Node {
             s.privacy_overlay as u8,
         );
         out += &format!("control\t{}\t{}\t{}\n", s.allow_control as u8, s.allow_commands as u8, s.ai_admin as u8);
+        out += &self.assist_line(&st);
         if let Some(tailnet) = sh.tailnet.get().filter(|_| crate::tailnet::Tailnet::is_available()) {
             let t = tailnet.status();
             let is_on = s.builtin_tailscale as u8;

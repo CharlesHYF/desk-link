@@ -5,7 +5,7 @@ use super::relay::{relay_error, relays_of, same_relay};
 /// IPv6 first, then the IPv4 of a network with a default gateway, then
 /// other IPv4 (virtual LANs); never loopback, link-local, temporary IPv6 or
 /// networks that only reach virtual machines on this computer.
-fn code_addrs(ep: &Endpoint) -> Vec<SocketAddr> {
+pub(super) fn code_addrs(ep: &Endpoint) -> Vec<SocketAddr> {
     let socks = ep.bound_sockets();
     let port4 = socks.iter().find(|a| a.is_ipv4()).map(|a| a.port());
     let port6 = socks.iter().find(|a| a.is_ipv6()).map(|a| a.port());
@@ -53,7 +53,7 @@ fn code_addrs(ep: &Endpoint) -> Vec<SocketAddr> {
         .collect()
 }
 
-fn code_find(mut home: Vec<RelayUrl>) -> Find {
+pub(super) fn code_find(mut home: Vec<RelayUrl>) -> Find {
     if let Some(n) = home.first().and_then(net::public_index) {
         return Find::Public(n);
     }

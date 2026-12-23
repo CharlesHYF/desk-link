@@ -64,6 +64,7 @@ use crate::{
     term,
 };
 
+mod assist;
 mod devices;
 mod hosting;
 mod lifecycle;
@@ -228,6 +229,8 @@ struct St {
     codes: Vec<Issued>,
     batch: Option<crate::batch::ActiveBatch>,
     pending_enrolls: crate::batch::PendingEnrolls,
+    /// Verification codes, the fixed password and who came in with them.
+    assist: assist::Assist,
     /// The confirmation popup is up, for this device.
     asking: Option<String>,
     hosting: Option<Hosting>,
@@ -349,6 +352,8 @@ fn test_options() -> Options {
     Options { key: PathBuf::new(), service: false, allow: Vec::new(), lan: true }
 }
 
+#[cfg(all(test, win_mac_desktop))]
+mod assist_tests;
 #[cfg(test)]
 mod handoff_tests;
 #[cfg(test)]

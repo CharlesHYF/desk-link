@@ -490,6 +490,10 @@ fn close_reason_text_for(err: &ConnectionError, en: bool) -> String {
             en, "对方关闭了「允许本设备被控」，请在对方电脑的设置里打开",
             "The computer has \"Allow control of this device\" turned off in its settings.",
         ),
+        rc_proto::proto::CLOSE_NEED_SECRET => tr_for(
+            en, "需要输入对方电脑的验证码或固定密码",
+            "The computer's code or fixed password is needed.",
+        ),
         CLOSE_DENIED => tr_for(en, "电脑端未允许此连接", "The computer denied this connection."),
         CLOSE_NO_ANSWER => tr_for(en, "电脑端未确认连接请求", "The computer did not confirm the connection request."),
         CLOSE_LOCKED => tr_for(

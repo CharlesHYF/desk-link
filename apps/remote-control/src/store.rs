@@ -460,6 +460,10 @@ pub struct Settings {
     /// Let "my computers" open terminals here, run commands, copy files with
     /// `cp` and change this computer's settings.
     pub allow_commands: bool,
+    /// Let others in with the code shown in the lobby.
+    pub allow_assist: bool,
+    /// Let others in with the fixed password, once one is set.
+    pub allow_password: bool,
     /// Mac viewer controlling a PC: ⌘ chords are translated (⌘C is Ctrl+C,
     /// ⌘Tab is Alt+Tab, ⌘ alone is the Windows key). Off: the keys go where
     /// they sit, ⌘ is the Windows key. A Mac host always gets ⌘ as ⌘.
@@ -493,6 +497,8 @@ impl Default for Settings {
             ai_admin: false,
             allow_control: true,
             allow_commands: false,
+            allow_assist: true,
+            allow_password: false,
             cmd_as_ctrl: true,
             builtin_tailscale: false,
             file_save_dir: None,
@@ -562,6 +568,8 @@ impl Settings {
                     Some(("ai_admin", v)) => s.ai_admin = v.trim() == "1",
                     Some(("allow_control", v)) => s.allow_control = v.trim() != "0",
                     Some(("allow_commands", v)) => s.allow_commands = v.trim() == "1",
+                    Some(("allow_assist", v)) => s.allow_assist = v.trim() == "1",
+                    Some(("allow_password", v)) => s.allow_password = v.trim() == "1",
                     Some(("cmd_as_ctrl", v)) => s.cmd_as_ctrl = v.trim() != "0",
                     Some(("builtin_tailscale", v)) => s.builtin_tailscale = v.trim() == "1",
                     Some(("file_save_dir", v)) if !v.contains(['\t', '\r', '\0']) && Path::new(v).is_absolute() => {
@@ -598,7 +606,7 @@ impl Settings {
         }
         text += &format!("relay_primary={}\n", self.primary as u8);
         text += &format!(
-            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
+            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\nallow_assist={}\nallow_password={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
             self.public_relays as u8,
             self.lan_visible as u8,
             self.boot_online as u8,
@@ -616,6 +624,8 @@ impl Settings {
             self.ai_admin as u8,
             self.allow_control as u8,
             self.allow_commands as u8,
+            self.allow_assist as u8,
+            self.allow_password as u8,
             self.cmd_as_ctrl as u8,
             self.builtin_tailscale as u8,
         );
@@ -1102,6 +1112,8 @@ mod tests {
             ai_admin: true,
             allow_control: false,
             allow_commands: true,
+            allow_assist: false,
+            allow_password: true,
             cmd_as_ctrl: false,
             builtin_tailscale: true,
             file_save_dir: Some(if cfg!(windows) { "D:/收到的文件/Receipts=2026" } else { "/tmp/收到的文件/Receipts=2026" }.into()),

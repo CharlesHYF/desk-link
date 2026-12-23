@@ -283,6 +283,7 @@ impl Node {
             codes,
             batch,
             pending_enrolls,
+            assist: super::assist::Assist::load(&opts.key),
             asking: None,
             hosting: None,
             active_terms: 0,
@@ -372,6 +373,7 @@ impl Node {
             tokio::spawn(discovery_loop(sh.clone()));
         }
         tokio::spawn(housekeeping(sh.clone()));
+        tokio::spawn(super::assist::find_id_loop(sh.clone()));
         tokio::spawn(guests_loop(sh.clone()));
         tokio::spawn(fallback_loop(sh.clone()));
         tokio::spawn(keep_loop(sh.clone()));

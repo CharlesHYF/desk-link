@@ -46,6 +46,9 @@ desktop = [
 
 [dependencies]
 anyhow = "1.0.104"
+# Checking codes and passwords without sending them (`access`): Argon2id, SPAKE2 and the confirmation.
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
+blake3 = "1.8"
 bytes = "1.12.1"
 clap = { version = "4.6.7", features = ["derive"] }
 # The lobby: egui + winit + our own D3D11 renderer (`DXGI_SWAP_EFFECT_SEQUENTIAL`)
@@ -80,6 +83,7 @@ rusty-opus = { version = "1.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = { version = "0.11", optional = true }
+spake2 = { version = "0.4", features = ["getrandom"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "ansi"] }
 
