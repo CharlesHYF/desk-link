@@ -238,22 +238,27 @@ fn preview_snap() -> String {
     t.push_str("tailscale\t0\t\t\t\t\t\t\n");
     t.push_str("relay\thttps://relay-a.example.com\thome\t\t23\n");
     t.push_str("relay\thttps://relay-b.example.com\ton\t\t41\n");
-    // (n, listed, auto, status, rtt, path, on_lan, name, ask, phone, form)
+    // (n, listed, auto, status, rtt, path, on_lan, name, ask, phone, form, platform)
     let devs = [
-        (1, "1", "1", "online", "9.0", "1", "0", "笔记本", "-", "0", "2"),
-        (2, "1", "1", "online", "12.0", "1", "0", "我的手机", "-", "1", "3"),
-        (3, "1", "1", "online", "4.0", "1", "0", "无头服务器", "-", "0", "1"),
-        (4, "1", "0", "online", "3.0", "1", "0", "台式机", "-", "0", "1"),
-        (5, "1", "0", "unreachable", "0", "0", "0", "公司电脑", "-", "0", "1"),
-        (6, "0", "0", "online", "1.0", "1", "1", "书房笔记本", "in", "0", "2"),
+        (1, "1", "1", "online", "9.0", "1", "0", "笔记本", "-", "0", "2", 2),
+        (2, "1", "1", "online", "12.0", "1", "0", "我的手机", "-", "1", "3", 1),
+        (3, "1", "1", "online", "4.0", "1", "0", "无头服务器", "-", "0", "1", 4),
+        (4, "1", "0", "online", "3.0", "1", "0", "台式机", "-", "0", "1", 3),
+        (5, "1", "0", "unreachable", "0", "0", "0", "公司电脑", "-", "0", "1", 2),
+        (6, "0", "0", "online", "1.0", "1", "1", "书房笔记本", "in", "0", "2", 2),
     ];
     // `RC_PREVIEW_EMPTY=1`: no devices (the empty page); `RC_PREVIEW_STATES=1`:
-    // more of what a card can show (see `Backend::start`).
+    // more of what a card can show (see `Backend::start`); `RC_PREVIEW_EXTRA`:
+    // more snapshot lines, with `|` between fields and `;` between lines.
+    if let Ok(extra) = std::env::var("RC_PREVIEW_EXTRA") {
+        t.push_str(&extra.replace('|', "\t").replace(';', "\n"));
+        t.push('\n');
+    }
     if std::env::var_os("RC_PREVIEW_EMPTY").is_some() {
         return t;
     }
-    for (n, listed, auto, st, rtt, path, lan, name, ask, phone, form) in devs {
-        t.push_str(&format!("dev\t{}\t{listed}\t{auto}\tlan\t{st}\t{rtt}\t{path}\t{lan}\t{name}\t{ask}\t{phone}\t{form}\t\t0\tlocal-tailscale\n", id(n)));
+    for (n, listed, auto, st, rtt, path, lan, name, ask, phone, form, platform) in devs {
+        t.push_str(&format!("dev\t{}\t{listed}\t{auto}\tlan\t{st}\t{rtt}\t{path}\t{lan}\t{name}\t{ask}\t{phone}\t{form}\t\t{platform}\tlocal-tailscale\n", id(n)));
     }
     if std::env::var_os("RC_PREVIEW_STATES").is_some() {
         t.push_str(&format!("dev\t{}\t0\t0\tlan\tonline\t2.0\t1\t1\t会议室电脑\t-\t0\t1\n", id(7)));

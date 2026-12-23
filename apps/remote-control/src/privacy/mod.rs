@@ -81,6 +81,12 @@ pub(crate) use popout::{
 };
 use popout::pending_source;
 pub use recovery::recovery_path;
+
+/// Locks the console session; true once Windows reports it locked.
+pub(crate) fn lock_computer(service: bool) -> bool {
+    lock_workstation_and_wait(service)
+}
+
 pub(crate) use recovery::{physical_recovery_snapshot, should_spawn_unlock_restore};
 #[cfg(test)]
 pub(crate) use {

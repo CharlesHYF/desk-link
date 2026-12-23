@@ -11,6 +11,8 @@ use clap::{Parser, Subcommand};
 mod assist;
 mod batch;
 mod cc;
+#[cfg(win_mac_desktop)]
+mod device_power;
 mod discovery;
 mod files;
 #[cfg(feature = "desktop")]

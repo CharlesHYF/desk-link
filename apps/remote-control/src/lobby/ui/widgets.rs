@@ -1298,9 +1298,9 @@ pub(super) fn menu_item(ui: &mut egui::Ui, icon: Option<char>, text: &str, sub: 
     menu_item_enabled(ui, icon, text, sub, tick, danger, true)
 }
 
-/// Top horizontal 3-tile send bar inside a device card menu.
+/// A row of 3 tiles inside a device card menu; `salt` tells two rows apart.
 /// Returns the clicked tile index (0..3) if any enabled tile was clicked.
-pub(super) fn menu_send_tiles(ui: &mut egui::Ui, tiles: [(char, &str, bool, Option<&str>); 3]) -> Option<usize> {
+pub(super) fn menu_tiles(ui: &mut egui::Ui, salt: &str, tiles: [(char, &str, bool, Option<&str>); 3]) -> Option<usize> {
     chrome_menu_motion(ui);
     let pad_x = 4.0;
     let gap = 5.0;
@@ -1314,7 +1314,7 @@ pub(super) fn menu_send_tiles(ui: &mut egui::Ui, tiles: [(char, &str, bool, Opti
     for (idx, (icon, label, enabled, hint)) in tiles.into_iter().enumerate() {
         let left = row_rect.left() + pad_x + idx as f32 * (tile_w + gap);
         let rect = Rect::from_min_size(pos2(left, row_rect.top() + 2.0), vec2(tile_w, height));
-        let id = ui.id().with(("send_tile", idx));
+        let id = ui.id().with((salt, idx));
         let mut r = ui.interact(rect, id, if enabled { Sense::click() } else { Sense::hover() });
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, label));
         let hot = enabled && ui.rect_contains_pointer(rect);

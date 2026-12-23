@@ -1077,8 +1077,9 @@ impl App {
             } else {
                 None
             };
-            if let Some(choice) = menu_send_tiles(
+            if let Some(choice) = menu_tiles(
                 ui,
+                "send",
                 [
                     (ic::FILE, tr("文件", "Files"), can_file, offline_hint),
                     (ic::FOLDER, tr("文件夹", "Folder"), can_folder, folder_hint),
@@ -1117,7 +1118,7 @@ impl App {
                 let updating = job.as_ref().is_some_and(|j| j.targets.contains(&d.id));
                 let title = if updating { tr("升级中…", "Updating…") } else { tr("远程升级", "Remote Update") };
                 let sub = if updating { None } else { upd_sub };
-                if menu_item_enabled(ui, Some(ic::REFRESH), title, sub, false, false, online && job.is_none()).clicked() {
+                if menu_item_enabled(ui, Some(ic::UPDATE), title, sub, false, false, online && job.is_none()).clicked() {
                     ui.close();
                     self.trigger_remote_update(ui.ctx(), d.id, d.name.clone());
                 }
@@ -1128,6 +1129,7 @@ impl App {
                 ui.close();
                 self.open_remote_config(ui.ctx(), d.id, d.name.clone(), d.platform);
             }
+            self.power_tiles(ui, d, online);
         }
         if d.listed {
             if menu_item(ui, Some(ic::RENAME), tr("重命名", "Rename"), None, false, false).clicked() {
@@ -1173,42 +1175,7 @@ impl App {
         if menu_item(ui, Some(ic::DEL), tr("删除", "Remove"), None, false, true).clicked() {
             ui.close();
             let there = matches!(d.status, Status::Online { .. } | Status::Unreachable);
-            self.confirm = Some(Confirm { id: d.id, name: d.name.clone(), there });
-        }
-    }
-
-    /// 删除 asks first.
-    pub(super) fn confirm_dialog(&mut self, ctx: &egui::Context) {
-        let Some(c) = self.confirm.clone() else { return };
-        let (mut cancel, mut delete) = (false, false);
-        chrome_dialog(ctx, "confirm", 400.0, |ui| {
-            ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
-                ui.spacing_mut().item_spacing.x = 14.0;
-                let (badge, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
-                ui.painter().rect_filled(badge, FIELD_RADIUS, pal().red_tint);
-                glyph(ui.painter(), badge.center(), ic::DEL, 19.0, pal().danger);
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 4.0;
-                    let title = if is_en() { format!("Remove \"{}\"?", c.name) } else { format!("删除「{}」？", c.name) };
-                    ui.add(egui::Label::new(RichText::new(title).font(bold(17.0)).color(pal().text)).wrap());
-                    let what = tr(
-                        "两台电脑会互相移除对方。以后要控制它，需要重新输入验证码。",
-                        "Each computer forgets the other. To control it later, enter a verification code again.",
-                    );
-                    ui.add(egui::Label::new(RichText::new(what).size(13.0).color(pal().text2)).wrap());
-                });
-            });
-            ui.add_space(20.0);
-            dialog_buttons(ui, |ui| {
-                delete = Btn::new(tr("删除", "Remove")).look(Look::Danger).height(36.0).min_width(88.0).show(ui).clicked();
-                cancel = Btn::new(tr("取消", "Cancel")).height(36.0).min_width(88.0).show(ui).clicked();
-            });
-        });
-        if delete {
-            self.confirm = None;
-            self.delete(c);
-        } else if cancel {
-            self.confirm = None;
+            self.confirm = Some(Confirm { id: d.id, name: d.name.clone(), what: ConfirmWhat::Remove { there } });
         }
     }
 

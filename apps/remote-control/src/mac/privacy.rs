@@ -1411,6 +1411,11 @@ fn cover_screen_locked() -> bool {
     crate::desktop::screen_locked()
 }
 
+/// Locks this Mac; true once the lock screen is up.
+pub(crate) fn lock_computer(_service: bool) -> bool {
+    lock_and_wait(Duration::from_secs(4))
+}
+
 /// Locks the screen and waits (up to `wait`) until the lock screen is up.
 fn lock_and_wait(wait: Duration) -> bool {
     lock_screen();

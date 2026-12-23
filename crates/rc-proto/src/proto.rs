@@ -850,6 +850,8 @@ pub const ADMIN_GET_CONFIG: u8 = 1;
 pub const ADMIN_SET_CONFIG: u8 = 2;
 pub const ADMIN_TRIGGER_UPDATE: u8 = 3;
 pub const ADMIN_CHECK_UPDATE: u8 = 4;
+/// Payload `lock`, `restart` or `shutdown`.
+pub const ADMIN_POWER: u8 = 5;
 
 /// True when the peer is a mobile device (Android phone or tablet).
 pub fn is_mobile(platform: u8, form: u8) -> bool {

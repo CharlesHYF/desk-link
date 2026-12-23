@@ -27,6 +27,7 @@ use super::{
     host,
 };
 use crate::{
+    device_power::PowerAction,
     files::api::{FileCommand, FileUiEvent, TransferSnapshot, TransferState},
     i18n::{self, LangPref, is_en, tr},
     meet,
@@ -36,6 +37,7 @@ use crate::{
 
 mod assist;
 mod chrome;
+mod confirm;
 mod devices;
 mod doctor;
 mod card_files;
@@ -103,13 +105,19 @@ struct Cards {
     pub(super) asking: String,
 }
 
-/// A device to delete once the user says so.
+/// What is done to a device once the user says so.
 #[derive(Clone)]
 struct Confirm {
     pub(super) id: EndpointId,
     pub(super) name: String,
-    /// The other side can be told now.
-    pub(super) there: bool,
+    pub(super) what: ConfirmWhat,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ConfirmWhat {
+    /// `there`: the other side can be told now.
+    Remove { there: bool },
+    Power(PowerAction),
 }
 
 #[derive(Clone, Default)]
@@ -664,20 +672,20 @@ impl App {
 
     /// Deleting a device takes effect at once, on both sides: waiting for an
     /// undo would leave the other side showing it for as long.
-    fn delete(&mut self, c: Confirm) {
+    fn delete(&mut self, c: Confirm, there: bool) {
         if self.renaming.as_ref().is_some_and(|(id, _)| *id == c.id) {
             self.renaming = None;
         }
         self.b.act(&format!("remove\t{}", c.id));
         let msg = if is_en() {
-            let there = if c.there {
+            let there = if there {
                 "also removed from the remote device"
             } else {
                 "it will also remove this device when back online"
             };
             format!("Removed \"{}\"; {there}", c.name)
         } else {
-            let there = if c.there { "已同步从对端移除本机" } else { "对端上线后将自动移除本机" };
+            let there = if there { "已同步从对端移除本机" } else { "对端上线后将自动移除本机" };
             format!("已删除「{}」，{there}", c.name)
         };
         self.toast(Tone::Ok, msg);

@@ -89,6 +89,15 @@ impl Node {
                     None => "err\tbad id\n".into(),
                 };
             }
+            // 设备菜单 → 锁屏, 重启, 关机.
+            #[cfg(win_mac_desktop)]
+            "admin-power" => {
+                let action = f.get(2).copied().unwrap_or("").to_owned();
+                return match parse_id(1) {
+                    Some(id) => self.format_admin_res(self.admin_call(id, proto::ADMIN_POWER, action, Duration::from_secs(15))),
+                    None => "err\tbad id\n".into(),
+                };
+            }
             #[cfg(win_mac_desktop)]
             "admin-check-update" => {
                 return match parse_id(1) {
@@ -1011,6 +1020,25 @@ impl Shared {
         shown.map_or_else(String::new, |progress| format!("update\t{}\n", progress.line()))
     }
 
+    /// Locks, restarts or shuts down this computer for one of its own devices
+    /// (`handle_admin` checked that), if that device could control it now.
+    #[cfg(win_mac_desktop)]
+    async fn run_power(&self, from: EndpointId, word: &str) -> Result<()> {
+        use crate::device_power::PowerAction;
+        let action = PowerAction::parse(word).with_context(|| format!("unknown power action {word:?}"))?;
+        let name = {
+            let st = self.st.lock().unwrap();
+            // Locking a locked computer changes nothing, so it needs no unlocked desktop.
+            let unlocked = || action == PowerAction::Lock || desktop::user_desktop_shown();
+            hosting::check_access(&st, &from, Access::Desktop, unlocked)
+                .map_err(|code| anyhow!("{}", crate::net::close_text(code)))?;
+            self.shown_name(&st, &from)
+        };
+        log!("{} asked by {name} ({})", action.word(), from.fmt_short());
+        let service = self.opts.service;
+        tokio::task::spawn_blocking(move || crate::device_power::run(action, &name, service)).await?
+    }
+
     pub(super) async fn handle_admin(self: &Arc<Self>, from: EndpointId, kind: u8, payload: String) -> Msg {
         let authorized = {
             let st = self.st.lock().unwrap();
@@ -1050,6 +1078,11 @@ impl Shared {
             #[cfg(windows)]
             proto::ADMIN_TRIGGER_UPDATE => match self.trigger_update(from, &payload).await {
                 Ok(reply) => Msg::AdminResp { ok: true, payload: reply },
+                Err(e) => Msg::AdminResp { ok: false, payload: format!("{e:#}") },
+            },
+            #[cfg(win_mac_desktop)]
+            proto::ADMIN_POWER => match self.run_power(from, &payload).await {
+                Ok(()) => Msg::AdminResp { ok: true, payload: String::new() },
                 Err(e) => Msg::AdminResp { ok: false, payload: format!("{e:#}") },
             },
             _ => Msg::AdminResp { ok: false, payload: format!("unknown admin kind {kind}") },
