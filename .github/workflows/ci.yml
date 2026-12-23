@@ -1,0 +1,60 @@
+# 自动测试：Windows、macOS 与内置 Tailscale 后台程序
+name: 测试
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: 公共模块测试
+        shell: bash
+        run: cargo test --locked -p rc-ident -p rc-proto -p rc-stream -p rc-net -p rc-node -p rc-viewer
+      - name: 桌面程序测试
+        shell: bash
+        run: cargo test --locked -p remote-control --bin desklink
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: 公共模块测试
+        run: cargo test --locked -p rc-ident -p rc-proto -p rc-stream -p rc-net -p rc-node -p rc-viewer
+      - name: 桌面程序测试
+        run: cargo test --locked -p remote-control --bin desklink --bin desklink-cleanup
+
+  tailnet-helper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/tailnet-helper
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/tailnet-helper/go.mod
+          cache-dependency-path: apps/tailnet-helper/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
