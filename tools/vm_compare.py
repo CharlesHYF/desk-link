@@ -118,7 +118,8 @@ public class MotionForm : Form {
         frame.Tick += (s, e) => { step++; Invalidate(); };
         frame.Start();
         var save = new Timer { Interval = 300 };
-        save.Tick += (s, e) => File.WriteAllText(output, input.Text);
+        // 杀毒软件或检查脚本正在读文件时会写入失败，下一次再写
+        save.Tick += (s, e) => { try { File.WriteAllText(output, input.Text); } catch (IOException) { } };
         save.Start();
         var end = new Timer { Interval = seconds * 1000 };
         end.Tick += (s, e) => Close();
@@ -242,8 +243,8 @@ class VmRun:
         """
         text = self.run_windows('chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\remote-control.exe" doctor')
         (self.out / "doctor.txt").write_text(text, encoding="utf-8")
-        found = re.search(r'best_https:Some\(\("[^"]+", (\d+)\)\)', text)
-        self.result["relay_https_ms"] = int(found.group(1)) if found else None
+        found = re.search(r"best_qad_ms:Some\((\d+)\)", text) or re.search(r'best_https:Some\(\("[^"]+", (\d+)\)\)', text)
+        self.result["relay_ms"] = int(found.group(1)) if found else None
 
     def run_session(self) -> None:
         """
