@@ -43,3 +43,4 @@
 | `src/net_report.rs` | IPv4 和 IPv6 的 QAD 地址观察任务跟随端点关闭和保留连接的生命周期；提前收齐报告只取消其余探测 | 避免已保留的连接停止跟踪公网映射变化 |
 | `src/socket.rs` | 依据同一份网卡快照过滤 DAD 失败的 IPv6 直连候选，包括显式绑定和同 IP 的缓存 QAD；保留可用的临时 IPv6 | 避免发布已冲突的地址、占用直连候选名额 |
 | `src/socket/remote_map/remote_state.rs` | `local_candidates()` 用 `peek()` 读取快照，只有主循环的 `local_direct_addrs.updated()` 消费更新并同步到全部连接 | 防止远端地址事件触发打洞或新连接初始化时提前消费本地更新，导致已有 QUIC 连接漏掉新的 QAD 候选 |
+| `src/socket/transports/relay.rs` | 移植官方 1.4.2 的改动（2026-12-23）：忽略中转发来的空数据报 | `iroh-relay` 移植 1.4.2 后会照常转发空数据报，这里要一起改，否则会被当成超长分段处理。官方 1.4.2 对 `relay/actor.rs` 的改动没有移植，那部分在本仓库已经重写 |
