@@ -576,8 +576,9 @@ where
 
 /// macOS paste: the whole file `index` of the other side's copy into `dest`
 /// (made anew), with its last write time. Blocks until it is all there.
+/// `received` hears of each piece and may stop the transfer.
 #[cfg(target_os = "macos")]
-pub fn fetch_file(src: &Source, index: u32, entry: &Entry, dest: &Path) -> Result<()> {
+pub fn fetch_file(src: &Source, index: u32, entry: &Entry, dest: &Path, received: &dyn Fn(u64) -> Result<()>) -> Result<()> {
     use std::io::Write as _;
     let mut f = std::fs::File::create(dest).with_context(|| dest.display().to_string())?;
     src.rt.block_on(async {
@@ -589,6 +590,7 @@ pub fn fetch_file(src: &Source, index: u32, entry: &Entry, dest: &Path) -> Resul
                 Ok(Some(k)) => {
                     f.write_all(&buf[..k])?;
                     left -= k as u64;
+                    received(k as u64)?;
                 }
                 Ok(None) => bail!("the transfer ended {left} bytes early"),
                 Err(e) => return Err(anyhow!(e)),

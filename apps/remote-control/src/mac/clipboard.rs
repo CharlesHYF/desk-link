@@ -3,7 +3,8 @@
 //! it pastes). The other side's files go on the pasteboard as file URLs whose
 //! data comes when asked for: when Finder pastes, AppKit asks (on the main
 //! thread, which must run its run loop) and the files come over then, into a
-//! temporary folder Finder copies from. `NSPasteboard` has no change
+//! temporary folder Finder copies from. What takes too long goes on in the
+//! background and is pasted with a second paste (see `paste`). `NSPasteboard` has no change
 //! notification: its `changeCount` is polled every 250 ms.
 
 #![allow(dead_code)]
@@ -11,7 +12,11 @@
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
     path::PathBuf,
-    sync::{Arc, mpsc},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
     thread::JoinHandle,
     time::Duration,
 };
@@ -24,15 +29,22 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSPasteboard, NSPasteboardItem, NSPasteboardItemDataProvider, NSPasteboardTypePNG, NSPasteboardTypeString,
-    NSPasteboardTypeTIFF,
+    NSPasteboardTypeTIFF, NSRunningApplication,
 };
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
 use tokio::sync::mpsc::UnboundedSender;
 
+use self::paste::Fetch;
 use crate::{
     clipfiles::{self, Entry, Source},
+    i18n::tr,
     log,
 };
+
+#[path = "paste.rs"]
+mod paste;
+#[path = "paste_panel.rs"]
+mod paste_panel;
 
 pub const MAX_TEXT: usize = 16 << 20;
 pub const MAX_PIXELS: u64 = 40_000_000;
@@ -252,15 +264,7 @@ fn write(pb: &NSPasteboard, c: &Content) -> Result<()> {
                 let arr = NSArray::from_retained_slice(&objs);
                 pb.writeObjects(&arr);
             }
-            Content::Remote(r) => {
-                let items = paste_items(r)?;
-                pb.clearContents();
-                let objs: Vec<Retained<ProtocolObject<dyn objc2_app_kit::NSPasteboardWriting>>> =
-                    items.into_iter().map(ProtocolObject::from_retained).collect();
-                if !pb.writeObjects(&NSArray::from_retained_slice(&objs)) {
-                    bail!("NSPasteboard refused the files");
-                }
-            }
+            Content::Remote(_) => bail!("the other side's files are offered, not written"),
         }
     }
     Ok(())
@@ -277,83 +281,53 @@ fn paste_root() -> PathBuf {
 /// A private type on each pasteboard item: which top-level entry it is.
 const ENTRY_TYPE: &str = "com.charleshyf.desklink.entry";
 const FILE_URL: &str = "public.file-url";
-
-/// One copy of the other side's, as the pasteboard items' data provider.
-struct PasteJob {
-    src: Arc<Source>,
-    entries: Arc<Vec<Entry>>,
-    dir: PathBuf,
-    /// Top-level entries already fetched (Finder may ask more than once).
-    done: std::sync::Mutex<Vec<usize>>,
-}
-
-impl PasteJob {
-    /// Fetches top-level entry `top` (a file, or a folder with all in it)
-    /// into `dir`, and says where it is.
-    fn fetch(&self, top: usize) -> Result<PathBuf> {
-        let root = self.entries.get(top).context("no such entry")?;
-        let path = self.dir.join(&root.rel);
-        if self.done.lock().unwrap().contains(&top) {
-            return Ok(path);
-        }
-        let t0 = std::time::Instant::now();
-        let prefix = format!("{}/", root.rel);
-        let mut bytes = 0u64;
-        for (i, e) in self.entries.iter().enumerate() {
-            if i != top && !e.rel.starts_with(&prefix) {
-                continue;
-            }
-            let dest = self.dir.join(&e.rel);
-            if e.dir {
-                std::fs::create_dir_all(&dest)?;
-            } else {
-                if let Some(parent) = dest.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                clipfiles::fetch_file(&self.src, i as u32, e, &dest)?;
-                bytes += e.size;
-            }
-        }
-        self.done.lock().unwrap().push(top);
-        log!("clipboard: pasted {} ({:.1} MB in {} ms)", root.rel, bytes as f64 / 1e6, t0.elapsed().as_millis());
-        Ok(path)
-    }
-}
+/// Clipboard managers leave items with this type alone (nspasteboard.org):
+/// reading ours would fetch the files.
+const TRANSIENT_TYPE: &str = "org.nspasteboard.TransientType";
 
 define_class!(
     // SAFETY: NSObject has no subclassing requirements; the ivars are Rust's own.
     #[unsafe(super(NSObject))]
     #[name = "RcPasteProvider"]
-    #[ivars = PasteJob]
+    #[ivars = Arc<Fetch>]
     struct PasteProvider;
 
     unsafe impl NSObjectProtocol for PasteProvider {}
 
     unsafe impl NSPasteboardItemDataProvider for PasteProvider {
-        /// Finder pastes: the file comes over now (AppKit asks on the main
-        /// thread and waits for it).
+        /// Finder pastes: the files come over now (AppKit asks on the main
+        /// thread and waits; it asks only once per item). What takes longer
+        /// goes on in the background, see `paste`.
         #[unsafe(method(pasteboard:item:provideDataForType:))]
         fn provide(&self, _pb: Option<&NSPasteboard>, item: &NSPasteboardItem, ty: &NSString) {
             let top = item.stringForType(&NSString::from_str(ENTRY_TYPE)).and_then(|s| s.to_string().parse::<usize>().ok());
             let Some(top) = top else { return };
-            match self.ivars().fetch(top) {
-                Ok(path) => {
-                    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-                    if let Some(s) = url.absoluteString() {
-                        item.setString_forType(&s, ty);
-                    }
+            // Nobody pastes here while working in the session window: this is
+            // a clipboard manager, which must not fetch every copy made there.
+            if is_frontmost() {
+                self.ivars().refuse();
+                return;
+            }
+            if let Some(path) = self.ivars().paste(top) {
+                let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+                if let Some(s) = url.absoluteString() {
+                    item.setString_forType(&s, ty);
                 }
-                Err(e) => log!("clipboard: could not paste the other side's files: {e:#}"),
             }
         }
     }
 );
 
 impl PasteProvider {
-    fn new(job: PasteJob) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(job);
+    fn new(fetch: Arc<Fetch>) -> Retained<Self> {
+        let this = Self::alloc().set_ivars(fetch);
         unsafe { msg_send![super(this), init] }
     }
+}
+
+/// This process has the active window (any thread).
+fn is_frontmost() -> bool {
+    NSRunningApplication::currentApplication().isActive()
 }
 
 /// The provider of the files on the pasteboard now (it holds the session's
@@ -363,15 +337,37 @@ struct Held(#[allow(dead_code)] Retained<PasteProvider>);
 unsafe impl Send for Held {}
 static HELD: std::sync::Mutex<Option<Held>> = std::sync::Mutex::new(None);
 
-/// One pasteboard item per top-level file or folder of the other side's
-/// copy, each a file URL that is fetched when pasted.
-fn paste_items(r: &Remote) -> Result<Vec<Retained<NSPasteboardItem>>> {
+/// Copies whose files are still coming in: their folders stay.
+static FETCHING: std::sync::Mutex<Vec<std::sync::Weak<Fetch>>> = std::sync::Mutex::new(Vec::new());
+
+/// Puts the other side's copy on the pasteboard: one item per top-level file or
+/// folder, each a file URL that is fetched when pasted.
+fn offer(pb: &NSPasteboard, r: &Remote, orders: &mpsc::Sender<Order>) -> Result<Arc<Fetch>> {
     let root = paste_root();
-    let _ = std::fs::remove_dir_all(&root);
-    let dir = root.join(format!("{}-{}", std::process::id(), r.src.seq));
+    let mut fetching = FETCHING.lock().unwrap_or_else(|e| e.into_inner());
+    fetching.retain(|fetch| fetch.strong_count() > 0);
+    let in_use: Vec<PathBuf> = fetching.iter().filter_map(|fetch| fetch.upgrade()).filter(|fetch| fetch.is_running()).map(|fetch| fetch.folder().to_owned()).collect();
+    paste::clean_folders(&root, &in_use);
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let dir = root.join(format!("{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&dir).with_context(|| dir.display().to_string())?;
-    let job = PasteJob { src: r.src.clone(), entries: r.entries.clone(), dir, done: std::sync::Mutex::new(Vec::new()) };
-    let provider = PasteProvider::new(job);
+    let src = r.src.clone();
+    let get = move |index: u32, entry: &Entry, dest: &std::path::Path, received: &dyn Fn(u64) -> Result<()>| {
+        clipfiles::fetch_file(&src, index, entry, dest, received)
+    };
+    let orders = orders.clone();
+    let finished = move |fetch: &Arc<Fetch>, result: Result<Vec<PathBuf>>| match result {
+        Ok(paths) => {
+            if let Err(mpsc::SendError(_)) = orders.send(Order::Fetched(fetch.clone(), paths.clone())) {
+                paste::keep(fetch, &paths);
+            }
+        }
+        Err(_) => paste::tell_failure(fetch, tr("请在对方电脑上重新复制后再粘贴", "Copy it again on the other computer, then paste")),
+    };
+    let fetch = Fetch::new(r.entries.clone(), dir, Box::new(get), Box::new(finished));
+    fetching.push(Arc::downgrade(&fetch));
+    drop(fetching);
+    let provider = PasteProvider::new(fetch.clone());
     let types = NSArray::from_retained_slice(&[NSString::from_str(FILE_URL)]);
     let mut items = Vec::new();
     for (i, e) in r.entries.iter().enumerate() {
@@ -380,37 +376,71 @@ fn paste_items(r: &Remote) -> Result<Vec<Retained<NSPasteboardItem>>> {
         }
         let item = NSPasteboardItem::new();
         item.setString_forType(&NSString::from_str(&i.to_string()), &NSString::from_str(ENTRY_TYPE));
+        item.setString_forType(&NSString::new(), &NSString::from_str(TRANSIENT_TYPE));
         if !item.setDataProvider_forTypes(ProtocolObject::from_ref(&*provider), &types) {
             bail!("NSPasteboardItem refused the data provider");
         }
-        items.push(item);
+        items.push(ProtocolObject::from_retained(item));
     }
+    pb.clearContents();
+    let items: Vec<Retained<ProtocolObject<dyn objc2_app_kit::NSPasteboardWriting>>> = items;
+    if !pb.writeObjects(&NSArray::from_retained_slice(&items)) {
+        bail!("NSPasteboard refused the files");
+    }
+    fetch.set_offered(pb.changeCount());
     *HELD.lock().unwrap() = Some(Held(provider));
-    Ok(items)
+    Ok(fetch)
+}
+
+/// What the clipboard thread is told to do.
+enum Order {
+    Set(Content),
+    /// A paste that went on in the background has all its files now.
+    Fetched(Arc<Fetch>, Vec<PathBuf>),
+    Stop,
+}
+
+/// The pasteboard shared with the other side. Tests name one of their own, to
+/// leave the user's alone.
+fn shared_pasteboard() -> Retained<NSPasteboard> {
+    match std::env::var("RC_TEST_PASTEBOARD") {
+        Ok(name) => NSPasteboard::pasteboardWithName(&NSString::from_str(&name)),
+        Err(_) => NSPasteboard::generalPasteboard(),
+    }
 }
 
 /// The clipboard thread. Dropping it stops the thread.
 pub struct Clipboard {
-    set_tx: mpsc::Sender<Option<Content>>,
+    set_tx: mpsc::Sender<Order>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Clipboard {
     /// Local changes arrive on `changed`.
     pub fn start(changed: UnboundedSender<Content>, _service: bool) -> Result<Clipboard> {
-        let (set_tx, set_rx) = mpsc::channel::<Option<Content>>();
+        let (set_tx, set_rx) = mpsc::channel::<Order>();
+        let orders = set_tx.clone();
         let thread = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
-            let pb = NSPasteboard::generalPasteboard();
+            let pb = shared_pasteboard();
             let mut seen = pb.changeCount();
             // What both sides have now (sent or written): not sent again when
             // the pasteboard says so once more (our own write, or a clipboard
             // sharer such as a VM's or another remote tool putting it back).
             let mut synced: Option<u64> = None;
+            // The other side's copy on the pasteboard now.
+            let mut offered: Option<(Remote, Arc<Fetch>)> = None;
             // One pool a round: what AppKit autoreleases here would pile up for the whole session.
             while objc2::rc::autoreleasepool(|_| {
                 match set_rx.recv_timeout(Duration::from_millis(250)) {
-                    Ok(Some(c)) => {
-                        match write(&pb, &c) {
+                    Ok(Order::Set(c)) => {
+                        let written = match &c {
+                            Content::Remote(r) => offer(&pb, r, &orders).map(|fetch| offered = Some((r.clone(), fetch))),
+                            _ => {
+                                offered = None;
+                                write(&pb, &c)
+                            }
+                        };
+                        match written {
                             Ok(()) => {
                                 synced = Some(c.digest());
                                 log!("clipboard: set {}", c.describe());
@@ -419,8 +449,31 @@ impl Clipboard {
                         }
                         seen = pb.changeCount();
                     }
-                    Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => return false,
+                    // The user copied something else meanwhile: it stays, and the files are kept.
+                    Ok(Order::Fetched(fetch, paths)) if !fetch.is_offered(pb.changeCount()) => paste::keep(&fetch, &paths),
+                    Ok(Order::Fetched(fetch, paths)) => {
+                        let roots = paths.clone();
+                        match write(&pb, &Content::Files(paths)) {
+                            Ok(()) => paste::tell_ready(&fetch),
+                            Err(e) => {
+                                log!("clipboard: {e:#}");
+                                paste::keep(&fetch, &roots);
+                            }
+                        }
+                        seen = pb.changeCount();
+                    }
+                    Ok(Order::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => return false,
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
+                // Refused while the session window was active: AppKit does not
+                // ask again, so the files are offered anew for a real paste.
+                let is_due = offered.as_ref().is_some_and(|(_, fetch)| fetch.is_refused() && fetch.is_offered(pb.changeCount()));
+                if is_due && !is_frontmost() && let Some((r, _)) = offered.take() {
+                    match offer(&pb, &r, &orders) {
+                        Ok(fetch) => offered = Some((r, fetch)),
+                        Err(e) => log!("clipboard: {e:#}"),
+                    }
+                    seen = pb.changeCount();
                 }
                 let now = pb.changeCount();
                 if now != seen {
@@ -445,13 +498,13 @@ impl Clipboard {
 
     /// Puts what the other side copied on the local clipboard.
     pub fn set(&self, c: Content) {
-        let _ = self.set_tx.send(Some(c));
+        let _ = self.set_tx.send(Order::Set(c));
     }
 }
 
 impl Drop for Clipboard {
     fn drop(&mut self) {
-        let _ = self.set_tx.send(None);
+        let _ = self.set_tx.send(Order::Stop);
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
