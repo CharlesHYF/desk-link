@@ -1025,7 +1025,7 @@ async fn no_direct_text(id: EndpointId, reason: &ConnectionError) -> Option<Stri
     if c.error_code != net::CLOSE_NO_DIRECT.into() {
         return None;
     }
-    local_cause(id).await.map(|cause| cause.message())
+    local_cause(id).await.map(|cause| cause.after_contact().message())
 }
 
 fn silent_text() -> &'static str {

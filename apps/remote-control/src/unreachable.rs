@@ -62,6 +62,14 @@ impl Cause {
         }
     }
 
+    /// 会话已经连上过对方，这时后台还没有对方的状态或状态已过时，不能说对方不在线。
+    pub fn after_contact(self) -> Self {
+        match self {
+            Cause::NoNetwork | Cause::NoRelay | Cause::PeerOffline => Cause::Blocked,
+            Cause::LocalTailscale | Cause::PeerTailscale | Cause::Blocked => self,
+        }
+    }
+
     /// 后台进程传给界面和会话窗口的代号。
     pub fn code(self) -> &'static str {
         match self {
@@ -134,6 +142,16 @@ mod tests {
         has_tailscale: true,
         has_peer_tailscale: Some(true),
     };
+
+    #[test]
+    fn peer_a_session_has_reached_is_never_called_offline() {
+        for cause in Cause::ALL {
+            let after = cause.after_contact();
+            assert_eq!(after.title(), Cause::Blocked.title());
+            assert!(after == cause || after == Cause::Blocked);
+        }
+        assert_eq!(Cause::PeerTailscale.after_contact(), Cause::PeerTailscale);
+    }
 
     #[test]
     fn peer_that_answers_is_never_called_offline() {
