@@ -194,8 +194,6 @@ impl Node {
         crate::i18n::set_pref(settings.language);
         #[cfg(win_mac_desktop)]
         crate::theme::set_pref(settings.theme);
-        #[cfg(win_mac_desktop)]
-        crate::theme::set_axes(settings.theme_axes);
         // Publishing a guessed empty list would revoke all relay guests.
         let mut store = Store::load(&store::devices_path(&opts.key))?;
         let mut dirty = false;

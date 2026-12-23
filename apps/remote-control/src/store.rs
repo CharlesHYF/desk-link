@@ -443,12 +443,8 @@ pub struct Settings {
     pub language: crate::i18n::LangPref,
     /// UI appearance preference (auto follows Windows app theme).
     pub theme: crate::theme::ThemePref,
-    /// Five-axis perceptual color & ambient motion settings.
-    pub theme_axes: crate::theme::ThemeAxes,
     /// 只被控: the lobby leaves out every way of controlling other devices.
     pub host_only: bool,
-    /// User dismissed the lobby banner suggesting enabling Windows transparency effects.
-    pub hide_trans_tip: bool,
     /// User dismissed the lobby banner suggesting installing the background service.
     pub hide_service_tip: bool,
     /// Show fleet management & batch deployment UI in Settings and device menus (enabled via `set fleet on`).
@@ -489,9 +485,7 @@ impl Default for Settings {
             privacy_overlay: false,
             language: crate::i18n::LangPref::Auto,
             theme: crate::theme::ThemePref::Auto,
-            theme_axes: crate::theme::ThemeAxes::default(),
             host_only: false,
-            hide_trans_tip: false,
             hide_service_tip: false,
             fleet_mode: false,
             ai_admin: false,
@@ -556,13 +550,7 @@ impl Settings {
                     Some(("privacy_overlay", v)) => s.privacy_overlay = v.trim() == "1",
                     Some(("language", v)) => s.language = crate::i18n::LangPref::parse(v),
                     Some(("theme", v)) => s.theme = crate::theme::ThemePref::parse(v),
-                    Some(("theme_axis", v)) => {
-                        if let Some(a) = crate::theme::ThemeAxes::parse(v) {
-                            s.theme_axes = a;
-                        }
-                    }
                     Some(("host_only", v)) => s.host_only = v.trim() == "1",
-                    Some(("hide_trans_tip", v)) => s.hide_trans_tip = v.trim() == "1",
                     Some(("hide_service_tip", v)) => s.hide_service_tip = v.trim() == "1",
                     Some(("fleet_mode", v)) => s.fleet_mode = v.trim() == "1",
                     Some(("ai_admin", v)) => s.ai_admin = v.trim() == "1",
@@ -606,7 +594,7 @@ impl Settings {
         }
         text += &format!("relay_primary={}\n", self.primary as u8);
         text += &format!(
-            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\nallow_assist={}\nallow_password={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
+            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\nhost_only={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\nallow_assist={}\nallow_password={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
             self.public_relays as u8,
             self.lan_visible as u8,
             self.boot_online as u8,
@@ -616,9 +604,7 @@ impl Settings {
             self.privacy_overlay as u8,
             self.language.as_str(),
             self.theme.as_str(),
-            self.theme_axes.as_str(),
             self.host_only as u8,
-            self.hide_trans_tip as u8,
             self.hide_service_tip as u8,
             self.fleet_mode as u8,
             self.ai_admin as u8,
@@ -1076,7 +1062,6 @@ mod tests {
         assert!(Settings::default().stay_awake);
         assert!(!Settings::default().privacy_overlay);
         assert!(!Settings::default().host_only);
-        assert!(!Settings::default().hide_trans_tip);
         assert!(!Settings::default().hide_service_tip);
         // A phase 1 file, and switches that are gone.
         std::fs::write(&p, "name=客厅\nallow_control=1\naccept_new=0\nclipboard=0\n").unwrap();
@@ -1097,16 +1082,7 @@ mod tests {
             privacy_overlay: true,
             language: crate::i18n::LangPref::En,
             theme: crate::theme::ThemePref::Light,
-            theme_axes: crate::theme::ThemeAxes {
-                hue: 196,
-                harmony: 56,
-                vivid: 64,
-                angle: 300,
-                motion: 40,
-                style: crate::theme::ThemeStyle::Aurora,
-            },
             host_only: true,
-            hide_trans_tip: true,
             hide_service_tip: true,
             fleet_mode: true,
             ai_admin: true,

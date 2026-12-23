@@ -254,7 +254,6 @@ impl Node {
                     },
                     "privacy-overlay" => Ok(self.settings(|s| s.privacy_overlay = on)),
                     "host-only" => Ok(self.settings(|s| s.host_only = on)),
-                    "hide-trans-tip" => Ok(self.settings(|s| s.hide_trans_tip = on)),
                     "fleet" => Ok(self.settings(|s| s.fleet_mode = on)),
                     "ai-admin" => Ok(self.settings(|s| s.ai_admin = on)),
                     "allow-control" => Ok(self.set_allow_control(on)),
@@ -283,11 +282,6 @@ impl Node {
             "set-name" => Ok(self.settings(|s| s.name = clean(f.get(1).copied().unwrap_or("")))),
             "set-language" => Ok(self.settings(|s| s.language = crate::i18n::LangPref::parse(f.get(1).copied().unwrap_or("")))),
             "set-theme" => Ok(self.settings(|s| s.theme = crate::theme::ThemePref::parse(f.get(1).copied().unwrap_or("")))),
-            "set-theme-axes" => Ok(self.settings(|s| {
-                if let Some(a) = crate::theme::ThemeAxes::parse(f.get(1).copied().unwrap_or("")) {
-                    s.theme_axes = a;
-                }
-            })),
             "set-public" => Ok(self.settings(|s| s.public_relays = f.get(1) == Some(&"1"))),
             "relay-claim" => self.claim_relay(f.get(1).copied().unwrap_or("")),
             "relay-use" => self.use_relay(f.get(1).copied().unwrap_or("")),
@@ -435,7 +429,7 @@ impl Node {
         }
         let s = &st.settings;
         out += &format!(
-            "settings\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "settings\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             s.shown_name(),
             s.name,
             s.public_relays as u8,
@@ -446,8 +440,6 @@ impl Node {
             s.language.as_str(),
             s.host_only as u8,
             s.theme.as_str(),
-            s.hide_trans_tip as u8,
-            s.theme_axes.as_str(),
             s.fleet_mode as u8,
             s.file_save_dir.as_deref().unwrap_or(""),
             s.primary as u8,

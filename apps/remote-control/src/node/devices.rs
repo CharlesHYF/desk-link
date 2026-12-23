@@ -597,8 +597,6 @@ impl Node {
         #[cfg(win_mac_desktop)]
         crate::theme::set_pref(st.settings.theme);
         #[cfg(win_mac_desktop)]
-        crate::theme::set_axes(st.settings.theme_axes);
-        #[cfg(win_mac_desktop)]
         if self.sh.opts.service
             && before_boot != st.settings.boot_online
             && let Err(e) = crate::install::set_auto_start(st.settings.boot_online)

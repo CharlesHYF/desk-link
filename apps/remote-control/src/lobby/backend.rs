@@ -44,7 +44,6 @@ pub struct Snap {
     pub privacy_overlay: bool,
     pub language: crate::i18n::LangPref,
     pub theme: crate::theme::ThemePref,
-    pub theme_axes: crate::theme::ThemeAxes,
     /// 只被控: no way of controlling other devices in the window.
     pub host_only: bool,
     /// Other devices may control this computer.
@@ -55,8 +54,6 @@ pub struct Snap {
     pub assist: AssistSnap,
     /// The built-in Tailscale; `None` where this build has no helper for it.
     pub tailscale: Option<TailscaleSnap>,
-    /// User dismissed the lobby banner suggesting enabling Windows transparency effects.
-    pub hide_trans_tip: bool,
     /// Show fleet management & batch deployment UI (enabled via `desklink set fleet on`).
     pub fleet_mode: bool,
     pub file_save_dir: String,
@@ -298,11 +295,10 @@ fn preview_make_code(token: [u8; 8]) -> (String, String) {
     (tok_hex, code.encode())
 }
 
-fn parse_snap(text: &str) -> (Snap, bool, bool, bool) {
+fn parse_snap(text: &str) -> (Snap, bool, bool) {
     let mut s = Snap { wake_display_on_connect: true, ..Snap::default() };
     let mut has_lang = false;
     let mut has_theme = false;
-    let mut has_axes = false;
     let mut relay_primary = None;
     for line in text.lines() {
         let f: Vec<&str> = line.split('\t').collect();
@@ -330,18 +326,12 @@ fn parse_snap(text: &str) -> (Snap, bool, bool, bool) {
                     s.theme = crate::theme::ThemePref::parse(&theme_field);
                     has_theme = true;
                 }
-                s.hide_trans_tip = on(11);
-                let axes_field = g(12);
-                if let Some(a) = crate::theme::ThemeAxes::parse(&axes_field) {
-                    s.theme_axes = a;
-                    has_axes = true;
-                }
-                s.fleet_mode = on(13);
-                s.file_save_dir = g(14);
-                relay_primary = f.get(15).map(|&v| v == "1");
+                s.fleet_mode = on(11);
+                s.file_save_dir = g(12);
+                relay_primary = f.get(13).map(|&v| v == "1");
                 // Older nodes omit this field. Only an explicit 0 opts out.
-                s.wake_display_on_connect = f.get(16) != Some(&"0");
-                s.privacy_overlay = on(17);
+                s.wake_display_on_connect = f.get(14) != Some(&"0");
+                s.privacy_overlay = on(15);
             }
             "control" => (s.allow_control, s.allow_commands, s.allow_admin) = (g(1) == "1", g(2) == "1", g(3) == "1"),
             "assist" => {
@@ -446,7 +436,7 @@ fn parse_snap(text: &str) -> (Snap, bool, bool, bool) {
     s.relay_primary = relay_primary.unwrap_or_else(|| {
         s.relays.first().is_some_and(|r| matches!(r.state.as_str(), "home" | "pdown"))
     });
-    (s, has_lang, has_theme, has_axes)
+    (s, has_lang, has_theme)
 }
 
 #[allow(dead_code)]
@@ -895,7 +885,7 @@ impl Sh {
                             Err(e) => log!("lobby: receive text: {e}"),
                         }
                     }
-                    let (s, has_lang, has_theme, has_axes) = parse_snap(&text);
+                    let (s, has_lang, has_theme) = parse_snap(&text);
                     let shown = self.shown.load(Ordering::SeqCst);
                     if self.visible.load(Ordering::SeqCst)
                         && (shown != files_shown || Instant::now() >= next_files)
@@ -921,9 +911,6 @@ impl Sh {
                         }
                         if has_theme && crate::theme::set_pref(s.theme) {
                             super::host::refresh_frame();
-                        }
-                        if has_axes {
-                            crate::theme::set_axes(s.theme_axes);
                         }
                         if *cur != s {
                             // This edge is a transfer session, not proof that a file was saved.
@@ -1502,22 +1489,12 @@ impl Backend {
         self.act(&format!("set-theme\t{}", pref.as_str()));
     }
 
-    pub fn set_theme_axes(&self, axes: crate::theme::ThemeAxes) {
-        crate::theme::set_axes(axes);
-        if PREVIEW {
-            self.sh.snap.lock().unwrap().theme_axes = axes;
-            self.sh.changed();
-            return;
-        }
-        self.act(&format!("set-theme-axes\t{}", axes.as_str()));
-    }
-
     /// Takes a new snapshot now rather than at the next poll.
     fn refresh(&self) {
         let seq = self.sh.snap_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let ask = self.sh.snapshot_query();
         if let Ok(t) = self.sh.request(&ask) {
-            let (s, has_lang, has_theme, has_axes) = parse_snap(&t);
+            let (s, has_lang, has_theme) = parse_snap(&t);
             let mut cur = self.sh.snap.lock().unwrap();
             if self.sh.snap_gen.load(Ordering::SeqCst) == seq {
                 if has_lang {
@@ -1525,9 +1502,6 @@ impl Backend {
                 }
                 if has_theme && crate::theme::set_pref(s.theme) {
                     super::host::refresh_frame();
-                }
-                if has_axes {
-                    crate::theme::set_axes(s.theme_axes);
                 }
                 *cur = s;
             }
@@ -2475,7 +2449,7 @@ mod tests {
 
     #[test]
     fn parse_snap_relay_primary_uses_probe_state_only_when_field_is_absent() {
-        let row = "settings\tPC\t\t1\t1\t1\t1\t1\tauto\t0\tauto\t0\t\t1\tfolder";
+        let row = "settings\tPC\t\t1\t1\t1\t1\t1\tauto\t0\tauto\t1\tfolder";
         for (field, state, expected) in [
             ("\t1", "wait", true), ("\t1", "fail", true), ("\t0", "home", false),
             ("\t0", "pdown", false), ("", "home", true), ("", "pdown", true), ("", "wait", false),
@@ -2489,7 +2463,7 @@ mod tests {
 
     #[test]
     fn parse_snap_reads_wake_display_after_relay_primary_and_defaults_on_for_older_helpers() {
-        let old = "settings\tHost\t\t1\t1\t0\t1\t0\ten\t0\tauto\t0\t\t1\t/tmp/files\t0";
+        let old = "settings\tHost\t\t1\t1\t0\t1\t0\ten\t0\tauto\t1\t/tmp/files\t0";
         for (suffix, wake) in [("", true), ("\t", true), ("\tbad", true), ("\t0", false), ("\t1", true)] {
             let snap = parse(&format!("{old}{suffix}\n"));
             assert!(!snap.awake);
@@ -2497,8 +2471,8 @@ mod tests {
             assert_eq!(snap.file_save_dir, "/tmp/files");
             assert_eq!(snap.wake_display_on_connect, wake);
         }
-        assert!(parse("settings\tHost\t\t1\t1\t0\t1\t0\ten\t0\tauto\t0\t\t1\t/tmp/files\n").wake_display_on_connect);
-        assert!(!parse("settings\tHost\t\t1\t1\t0\t1\t1\ten\t0\tauto\t0\t\t0\t\t0\t0\n").wake_display_on_connect);
+        assert!(parse("settings\tHost\t\t1\t1\t0\t1\t0\ten\t0\tauto\t1\t/tmp/files\n").wake_display_on_connect);
+        assert!(!parse("settings\tHost\t\t1\t1\t0\t1\t1\ten\t0\tauto\t0\t\t0\t0\n").wake_display_on_connect);
     }
 
     #[test]
