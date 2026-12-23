@@ -1,4 +1,4 @@
-//! Network diagnostics for `remote-control doctor` and Lobby Settings → Network Check.
+//! Network diagnostics for `desklink doctor` and Lobby Settings → Network Check.
 //!
 //! Strictly respects the user's relay settings: never contacts public relays
 //! when `public_relays` is disabled.
@@ -41,7 +41,7 @@ use crate::{
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]
-const FIREWALL_ALLOW_RULE: &str = "remote-control-allow";
+const FIREWALL_ALLOW_RULE: &str = "desklink-allow";
 #[cfg(windows)]
 const OS_NAME: &str = "Windows";
 #[cfg(target_os = "macos")]
@@ -49,9 +49,9 @@ const OS_NAME: &str = "macOS";
 #[cfg(target_os = "linux")]
 const OS_NAME: &str = "Linux";
 const CLASH_DIRECT_RULE: &str = if cfg!(windows) {
-    "PROCESS-NAME,remote-control.exe,DIRECT"
+    "PROCESS-NAME,desklink.exe,DIRECT"
 } else {
-    "PROCESS-NAME,remote-control,DIRECT"
+    "PROCESS-NAME,desklink,DIRECT"
 };
 const CAPTIVE_PORTAL_URL: &str = "http://captive.apple.com/hotspot-detect.html";
 
@@ -160,7 +160,7 @@ impl DoctorReport {
             Level::Info => "[INFO]",
         };
         out.push_str(&format!(
-            "Remote Control {} — {} ({} ms)\n",
+            "DeskLink {} — {} ({} ms)\n",
             crate::release::APP_VERSION,
             tr("网络诊断报告", "Network Diagnostics"),
             self.elapsed_ms
@@ -209,7 +209,7 @@ impl DoctorReport {
     }
 }
 
-/// CLI `remote-control doctor`.
+/// CLI `desklink doctor`.
 #[derive(Args)]
 pub struct DoctorArgs {
     /// Device key path (used to locate settings.txt; default: this user's).
@@ -217,7 +217,7 @@ pub struct DoctorArgs {
     pub key: Option<PathBuf>,
 }
 
-/// Hidden elevated helper: `remote-control fix-net ...`.
+/// Hidden elevated helper: `desklink fix-net ...`.
 #[cfg(win_mac_desktop)]
 #[derive(Args)]
 pub struct FixNetArgs {
@@ -246,7 +246,7 @@ pub enum FixNetCmd {
     },
 }
 
-/// Runs `remote-control doctor` from CLI and prints the bilingual report.
+/// Runs `desklink doctor` from CLI and prints the bilingual report.
 pub fn run_cli(args: DoctorArgs) -> Result<()> {
     let key = args.key.unwrap_or_else(net::default_key_path);
     let settings = store::Settings::load(&store::settings_path(&key));
@@ -269,7 +269,7 @@ pub fn run_cli(args: DoctorArgs) -> Result<()> {
     Ok(())
 }
 
-/// Executes a whitelisted elevated system fix (`remote-control fix-net ...`).
+/// Executes a whitelisted elevated system fix (`desklink fix-net ...`).
 #[cfg(win_mac_desktop)]
 pub fn run_fix_net(args: FixNetArgs) -> Result<()> {
     if let Some(lang) = args.lang.as_deref() {
@@ -294,7 +294,7 @@ pub fn run_fix_net(args: FixNetArgs) -> Result<()> {
     res.map(|_| ())
 }
 
-/// Launches `remote-control fix-net` elevated via UAC and returns the result message.
+/// Launches `desklink fix-net` elevated via UAC and returns the result message.
 #[cfg(windows)]
 pub fn run_fix_elevated(action: &FixAction) -> Result<String> {
     use windows::{
@@ -1450,7 +1450,7 @@ fn check_network_profile_state() -> Result<(NetProfileState, Vec<PublicNetwork>)
 }
 
 // ---------------------------------------------------------------------------
-// Elevated system fixes (invoked via `remote-control fix-net ...`)
+// Elevated system fixes (invoked via `desklink fix-net ...`)
 // ---------------------------------------------------------------------------
 
 #[cfg(windows)]
@@ -1977,7 +1977,7 @@ fn build_report(
             let label = sys_brand_label.as_deref().unwrap_or("");
             if is_en() {
                 format!(
-                    "Both System Proxy ({label}) and a TUN/VPN adapter are active. For personal proxy apps, turning OFF TUN mode and keeping System Proxy is easiest (Remote Control bypasses system proxies). For corporate VPNs, follow IT policy or ignore if checks below pass."
+                    "Both System Proxy ({label}) and a TUN/VPN adapter are active. For personal proxy apps, turning OFF TUN mode and keeping System Proxy is easiest (DeskLink bypasses system proxies). For corporate VPNs, follow IT policy or ignore if checks below pass."
                 )
             } else {
                 format!(
@@ -1986,14 +1986,14 @@ fn build_report(
             }
         } else if fake_ip.is_some() {
             tr(
-                "最简单通用解法（无需写任何规则）：在 Clash / v2rayN 等代理软件中关闭「TUN 模式 / 虚拟网卡」，只保留「系统代理」——本软件会自动绕过系统代理，上网与远程控制互不干扰。若必须开 TUN，请为 Remote Control 添加进程直连，并将 *.relay.n0.iroh.link 及自建中转域名加入 fake-ip-filter。",
-                "Simplest zero-rule fix: turn OFF TUN / Virtual NIC mode in Clash/v2rayN and keep only System Proxy — Remote Control bypasses system proxies automatically. If you must keep TUN on, exclude Remote Control and add *.relay.n0.iroh.link (and your private relay domain) to fake-ip-filter.",
+                "最简单通用解法（无需写任何规则）：在 Clash / v2rayN 等代理软件中关闭「TUN 模式 / 虚拟网卡」，只保留「系统代理」——本软件会自动绕过系统代理，上网与远程控制互不干扰。若必须开 TUN，请为 DeskLink 添加进程直连，并将 *.relay.n0.iroh.link 及自建中转域名加入 fake-ip-filter。",
+                "Simplest zero-rule fix: turn OFF TUN / Virtual NIC mode in Clash/v2rayN and keep only System Proxy — DeskLink bypasses system proxies automatically. If you must keep TUN on, exclude DeskLink and add *.relay.n0.iroh.link (and your private relay domain) to fake-ip-filter.",
             )
             .into()
         } else {
             tr(
-                "若为个人代理软件，最简单做法是关闭「TUN 模式 / 虚拟网卡」仅保留「系统代理」（本程序自动绕过系统代理）；若必须开 TUN，请将 Remote Control 设为进程直连。若为企业 VPN，请按 IT 规范处理，下方检测正常可忽略。",
-                "For personal proxy apps, turning OFF TUN / Virtual NIC mode and keeping System Proxy is easiest (Remote Control bypasses system proxies). If you must keep TUN on, exclude Remote Control. For corporate VPNs, follow IT policy or ignore if checks below pass.",
+                "若为个人代理软件，最简单做法是关闭「TUN 模式 / 虚拟网卡」仅保留「系统代理」（本程序自动绕过系统代理）；若必须开 TUN，请将 DeskLink 设为进程直连。若为企业 VPN，请按 IT 规范处理，下方检测正常可忽略。",
+                "For personal proxy apps, turning OFF TUN / Virtual NIC mode and keeping System Proxy is easiest (DeskLink bypasses system proxies). If you must keep TUN on, exclude DeskLink. For corporate VPNs, follow IT policy or ignore if checks below pass.",
             )
             .into()
         };
@@ -2070,7 +2070,7 @@ fn build_report(
             .into(),
             detail: tr(
                 "检测到系统代理已开启，本软件默认直连不走系统代理，无需关闭",
-                "The system proxy is active; Remote Control bypasses it automatically",
+                "The system proxy is active; DeskLink bypasses it automatically",
             )
             .into(),
             guidance: String::new(),
@@ -2526,8 +2526,8 @@ fn build_report(
                     format!("出网 IPv6 经过虚拟网卡 {tun_name}（{src}），非本机公网地址")
                 },
                 guidance: tr(
-                    "若为个人代理软件，可关闭「TUN 模式」仅保留「系统代理」（本程序自动绕过系统代理）；如需保留 TUN，请在 TUN 设置中关闭 IPv6 或为 Remote Control 添加直连规则。若为企业 VPN，请按 IT 规范处理。",
-                    "For personal proxy apps, turn OFF TUN mode and keep System Proxy only (Remote Control bypasses system proxies); to keep TUN on, disable IPv6 in TUN settings or exclude Remote Control. For corporate VPNs, follow IT policy.",
+                    "若为个人代理软件，可关闭「TUN 模式」仅保留「系统代理」（本程序自动绕过系统代理）；如需保留 TUN，请在 TUN 设置中关闭 IPv6 或为 DeskLink 添加直连规则。若为企业 VPN，请按 IT 规范处理。",
+                    "For personal proxy apps, turn OFF TUN mode and keep System Proxy only (DeskLink bypasses system proxies); to keep TUN on, disable IPv6 in TUN settings or exclude DeskLink. For corporate VPNs, follow IT policy.",
                 )
                 .into(),
                 actions: vec![FixAction::CopyText {
@@ -3228,7 +3228,7 @@ fn build_report(
 
     let mut raw_lines = Vec::new();
     raw_lines.push(format!(
-        "app=Remote Control v{} ({OS_NAME}; iroh QUIC P2P + optional rc-relay TCP/7843 WebSocket & UDP/7842 QAD)",
+        "app=DeskLink v{} ({OS_NAME}; iroh QUIC P2P + optional rc-relay TCP/7843 WebSocket & UDP/7842 QAD)",
         crate::release::APP_VERSION
     ));
     raw_lines.push(format!(
@@ -3368,9 +3368,9 @@ mod tests {
     #[test]
     fn normalize_exe_path_expands_env_vars() {
         let sysroot = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-        let expected = format!(r"{}\system32\remote-control.exe", sysroot.to_ascii_lowercase());
-        assert_eq!(normalize_exe_path(r"%SystemRoot%\System32\remote-control.exe"), expected);
-        assert_eq!(normalize_exe_path(r"\\?\D:\Apps\Remote-Control.exe"), r"d:\apps\remote-control.exe");
+        let expected = format!(r"{}\system32\desklink.exe", sysroot.to_ascii_lowercase());
+        assert_eq!(normalize_exe_path(r"%SystemRoot%\System32\desklink.exe"), expected);
+        assert_eq!(normalize_exe_path(r"\\?\D:\Apps\Remote-Control.exe"), r"d:\apps\desklink.exe");
     }
 
     #[test]
@@ -3548,7 +3548,7 @@ mod tests {
         let id = "aabbccdd-1234-5678-9abc-def012345678";
         for lang in ["en", "zh"] {
             let cli = crate::Cli::try_parse_from([
-                "remote-control", "fix-net", "--report", "fix log.txt", "--lang", lang,
+                "desklink", "fix-net", "--report", "fix log.txt", "--lang", lang,
                 "set-private-network", "--network-id", id,
             ]).unwrap();
             let Some(crate::Cmd::Desktop(crate::DesktopCmd::FixNet(args))) = cli.cmd else {
@@ -3560,12 +3560,12 @@ mod tests {
         }
         for action in ["allow-firewall", "enable-ipv6"] {
             crate::Cli::try_parse_from([
-                "remote-control", "fix-net", "--lang", "zh", "--report", "fix.txt", action,
+                "desklink", "fix-net", "--lang", "zh", "--report", "fix.txt", action,
             ]).unwrap();
         }
-        let missing = crate::Cli::try_parse_from(["remote-control", "fix-net", "set-private-network"]);
+        let missing = crate::Cli::try_parse_from(["desklink", "fix-net", "set-private-network"]);
         assert!(matches!(missing, Err(e) if e.kind() == clap::error::ErrorKind::MissingRequiredArgument));
-        assert!(crate::Cli::try_parse_from(["remote-control", "fix-net", "allow-firewall"]).is_ok());
+        assert!(crate::Cli::try_parse_from(["desklink", "fix-net", "allow-firewall"]).is_ok());
     }
 
     #[test]
@@ -4098,7 +4098,7 @@ mod tests {
 
     #[test]
     fn inbound_block_cleanup_targets_only_enabled_inbound_blocks_for_self() {
-        let me = r"c:\tools\remote-control.exe";
+        let me = r"c:\tools\desklink.exe";
         assert!(is_target_inbound_block_rule(true, true, true, Some(me), me));
         // Outbound Block rules must never be touched.
         assert!(!is_target_inbound_block_rule(true, false, true, Some(me), me));
@@ -4118,20 +4118,20 @@ mod tests {
     #[test]
     fn inbound_block_cleanup_avoids_name_collision_and_partial_enum() {
         let mut non_targets = std::collections::HashSet::new();
-        non_targets.insert("remote-control".to_string());
+        non_targets.insert("desklink".to_string());
 
         assert_eq!(
-            plan_inbound_block_cleanup(true, Some("remote-control-block-only"), &non_targets),
+            plan_inbound_block_cleanup(true, Some("desklink-block-only"), &non_targets),
             InboundBlockCleanupAction::RemoveByName,
         );
         // Same friendly name shared with a non-target (e.g. outbound or Allow) rule -> disable only.
         assert_eq!(
-            plan_inbound_block_cleanup(true, Some("remote-control"), &non_targets),
+            plan_inbound_block_cleanup(true, Some("desklink"), &non_targets),
             InboundBlockCleanupAction::DisableRule,
         );
         // Incomplete enumeration or missing name -> disable exact rule instance only.
         assert_eq!(
-            plan_inbound_block_cleanup(false, Some("remote-control-block-only"), &non_targets),
+            plan_inbound_block_cleanup(false, Some("desklink-block-only"), &non_targets),
             InboundBlockCleanupAction::DisableRule,
         );
         assert_eq!(

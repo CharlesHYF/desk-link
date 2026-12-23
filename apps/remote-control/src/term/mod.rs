@@ -172,8 +172,8 @@ mod tests {
     fn skill_state_transitions() {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let home = std::env::temp_dir().join(format!("rc-skill-test-{}-{nanos}", std::process::id()));
-        let exe_a = Path::new(r"C:\a\remote-control.exe");
-        let exe_b = Path::new(r"C:\b\remote-control.exe");
+        let exe_a = Path::new(r"C:\a\desklink.exe");
+        let exe_b = Path::new(r"C:\b\desklink.exe");
 
         let _ = std::fs::remove_dir_all(&home);
         assert_eq!(skill_state_in(&home, exe_a), SkillState::NotInstalled);
@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(skill_state_in(&home, exe_b), SkillState::Outdated);
 
         // Removing one target leaves it Outdated; uninstalling cleans up the rest.
-        std::fs::remove_file(home.join(".claude").join("skills").join("remote-control").join("SKILL.md")).unwrap();
+        std::fs::remove_file(home.join(".claude").join("skills").join("desklink").join("SKILL.md")).unwrap();
         assert_eq!(skill_state_in(&home, exe_a), SkillState::Outdated);
 
         uninstall_skill_in(&home).unwrap();

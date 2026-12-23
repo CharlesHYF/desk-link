@@ -63,7 +63,7 @@ pub fn run(args: ViewArgs) -> Result<()> {
     let rx = tx.clone();
     let mut task = None;
     let result = gui::run(
-        format!("{} · {}", tr("远程控制", "Remote Control"), args.id),
+        format!("{} · {}", "DeskLink", args.id),
         [1120., 720.],
         |proxy| {
             let shared = Shared {

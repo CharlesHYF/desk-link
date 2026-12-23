@@ -15,14 +15,14 @@ use crate::{
 /// One request to the running node; its answer without the `ok`.
 fn ask(req: &str) -> Result<String> {
     #[cfg(not(win_mac_desktop))]
-    let a = node::call(req).map_err(|e| anyhow!("cannot contact the local node (start remote-control host): {e:#}"))?;
+    let a = node::call(req).map_err(|e| anyhow!("cannot contact the local node (start desklink host): {e:#}"))?;
     #[cfg(windows)]
     let a = node::call(req).map_err(|_| {
         anyhow!(
             "{}",
             tr(
-                "remote-control 没在运行：先打开大厅窗口（或装后台服务）",
-                "remote-control is not running: open the lobby window first (or install the background service)",
+                "desklink 没在运行：先打开大厅窗口（或装后台服务）",
+                "desklink is not running: open the lobby window first (or install the background service)",
             )
         )
     })?;
@@ -31,8 +31,8 @@ fn ask(req: &str) -> Result<String> {
         anyhow!(
             "{}",
             tr(
-                "remote-control 没在运行：先打开大厅窗口",
-                "remote-control is not running: open the lobby window first",
+                "desklink 没在运行：先打开大厅窗口",
+                "desklink is not running: open the lobby window first",
             )
         )
     })?;
@@ -335,8 +335,8 @@ pub async fn connect(id: iroh::EndpointId, mut open: Open) -> Result<Session> {
             bail!(
                 "{}",
                 tr(
-                    "对方的 remote-control 版本太旧，没有终端功能，请对方更新",
-                    "The remote peer's remote-control version is too old and lacks terminal support; ask them to update",
+                    "对方的 desklink 版本太旧，没有终端功能，请对方更新",
+                    "The remote peer's desklink version is too old and lacks terminal support; ask them to update",
                 )
             )
         }

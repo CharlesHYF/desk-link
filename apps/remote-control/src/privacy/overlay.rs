@@ -2,7 +2,7 @@
 //!
 //! Covers every active monitor with a fullscreen, topmost, pure-black,
 //! click-through layered window excluded from WGC/DXGI desktop capture.
-//! Runs in a dedicated child process (`remote-control privacy-overlay`) inside
+//! Runs in a dedicated child process (`desklink privacy-overlay`) inside
 //! the active console user session so `SetWindowDisplayAffinity` works under
 //! DWM even when the host runs as a Session 0 `SYSTEM` service.
 //!
@@ -71,7 +71,7 @@ use windows::{
 
 use crate::{log, term_proc};
 
-const CLASS_NAME: PCWSTR = w!("RemoteControlPrivacyOverlay");
+const CLASS_NAME: PCWSTR = w!("DeskLinkPrivacyOverlay");
 const WM_APP_REBUILD: u32 = WM_APP + 1;
 const TOPMOST_TIMER_ID: usize = 1;
 const TOPMOST_TIMER_MS: u32 = 250;
@@ -360,7 +360,7 @@ fn schedule_rebuild() {
     });
 }
 
-/// Entry point for the `remote-control privacy-overlay` child process.
+/// Entry point for the `desklink privacy-overlay` child process.
 pub fn serve() -> Result<()> {
     let res = serve_inner();
     if let Err(e) = &res {

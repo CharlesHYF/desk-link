@@ -18,7 +18,7 @@
 #   apps/remote-control/macos/dev-cert.sh --remove   delete it again
 set -euo pipefail
 
-name="Remote Control Dev"
+name="DeskLink Dev"
 kc="$HOME/Library/Keychains/rc-dev-signing.keychain-db"
 pwfile="$HOME/Library/Keychains/rc-dev-signing.password"
 

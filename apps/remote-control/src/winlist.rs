@@ -1285,7 +1285,7 @@ fn friendly_app_name(app_key: &str) -> String {
         "notepad" => Some("记事本"),
         "notepad++" => Some("Notepad++"),
         "steam" | "steamwebhelper" => Some("Steam"),
-        "remote-control" => Some("远程控制"),
+        "desklink" => Some("DeskLink"),
         "systemsettings" => Some("设置"),
         "calculatorapp" => Some("计算器"),
         "mspaint" => Some("画图"),

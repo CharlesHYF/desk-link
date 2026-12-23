@@ -31,7 +31,7 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
-pub(super) const CLASS: PCWSTR = w!("remote-control-tray");
+pub(super) const CLASS: PCWSTR = w!("desklink-tray");
 /// From the icon (`uCallbackMessage`).
 const WM_TRAY: u32 = WM_APP + 1;
 /// From a second lobby: show the window.
@@ -43,7 +43,7 @@ const WM_BIND_BOSS: u32 = WM_APP + 3;
 const WM_TRAY_HINT: u32 = WM_APP + 4;
 const WM_TRAY_TEXT: u32 = WM_APP + 5;
 // Read by viewers spawned while the group is hidden.
-const BOSS_HIDDEN_PROP: PCWSTR = w!("remote-control.boss-hidden");
+const BOSS_HIDDEN_PROP: PCWSTR = w!("desklink.boss-hidden");
 use crate::hotkeys::{Action, Hotkey, Hotkeys, win};
 
 thread_local! {
@@ -282,7 +282,7 @@ fn icon_data(hwnd: HWND) -> NOTIFYICONDATAW {
             nid.hIcon = HICON(icon.0);
         }
     }
-    let tip: Vec<u16> = "Remote Control".encode_utf16().collect();
+    let tip: Vec<u16> = "DeskLink".encode_utf16().collect();
     nid.szTip[..tip.len()].copy_from_slice(&tip);
     nid
 }
@@ -330,11 +330,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
     match msg {
         WM_TRAY_HINT if tray_visible() && !TOLD.swap(true, Ordering::SeqCst) => notify(
             hwnd,
-            crate::i18n::tr("Remote Control 还在运行", "Remote Control is still running"),
+            crate::i18n::tr("DeskLink 还在运行", "DeskLink is still running"),
             crate::i18n::tr("点这里的图标打开窗口，右键可以退出", "Click this icon to open the window, or right-click to quit"),
         ),
         WM_TRAY_TEXT if tray_visible() => notify(
-            hwnd, "Remote Control", crate::i18n::tr("收到新文字，点击查看", "New text received. Click to view."),
+            hwnd, "DeskLink", crate::i18n::tr("收到新文字，点击查看", "New text received. Click to view."),
         ),
         WM_TRAY => match (lp.0 & 0xffff) as u32 {
             WM_LBUTTONUP | NIN_BALLOONUSERCLICK if tray_visible() => show(),

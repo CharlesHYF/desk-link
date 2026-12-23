@@ -2,7 +2,7 @@
 //!
 //! Runs 100% in-process against the production state-machine & layout-planning
 //! functions without touching any real Win32 display API or occupying the main
-//! desktop screen. Invoked by `remote-control-experiment-lab`:
+//! desktop screen. Invoked by `desklink-experiment-lab`:
 //!   `python lab.py run display-matrix-sim`
 
 use std::cell::Cell;

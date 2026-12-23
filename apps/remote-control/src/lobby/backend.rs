@@ -44,7 +44,7 @@ pub struct Snap {
     pub host_only: bool,
     /// User dismissed the lobby banner suggesting enabling Windows transparency effects.
     pub hide_trans_tip: bool,
-    /// Show fleet management & batch deployment UI (enabled via `remote-control set fleet on`).
+    /// Show fleet management & batch deployment UI (enabled via `desklink set fleet on`).
     pub fleet_mode: bool,
     pub file_save_dir: String,
     pub files_active: bool,
@@ -942,12 +942,12 @@ impl Backend {
         sh.refresh_service_cache();
         let s2 = sh.clone();
         std::thread::Builder::new().name("lobby-poll".into()).spawn(move || s2.poll())?;
-        // `remote-control ctl` reaches the node in this process here.
+        // `desklink ctl` reaches the node in this process here.
         if own_node {
             return Ok(Backend { sh });
         }
         let s3 = sh.clone();
-        let pipe = format!(r"\\.\pipe\remote-control-node-s{}", my_session());
+        let pipe = format!(r"\\.\pipe\desklink-node-s{}", my_session());
         std::thread::Builder::new().name("lobby-pipe".into()).spawn(move || {
             let b = Backend { sh: s3 };
             let r = crate::pipe::serve(&pipe, crate::pipe::Access::Owner, move |req| {

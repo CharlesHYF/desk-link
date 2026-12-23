@@ -55,7 +55,7 @@ pub(super) const SESSION_CLASS: &str = crate::hotkeys::win::SESSION_CLASS;
 /// Window property storing the root (main) session HWND shared by a main
 /// window and every display window popped out of it, isolating drag handoff
 /// and sibling focus checks when controlling multiple hosts simultaneously.
-const SESSION_GROUP_PROP: PCWSTR = w!("remote-control.session-group");
+const SESSION_GROUP_PROP: PCWSTR = w!("desklink.session-group");
 
 struct DetachedManager {
     /// Set in a window popped out for one host display: it shows that display
@@ -131,7 +131,7 @@ fn is_same_session_group(w: HWND) -> bool {
 fn display_prop(id: &str) -> Option<HSTRING> {
     // Keys are host-generated UUIDs or GDI names; don't let a malformed ID alias a property.
     (!id.is_empty() && !id.contains('\0') && id.encode_utf16().count() < 224)
-        .then(|| HSTRING::from(format!("remote-control.display.{id}")))
+        .then(|| HSTRING::from(format!("desklink.display.{id}")))
 }
 
 fn set_display_prop(hwnd: HWND, old: Option<&str>, new: Option<&str>) {
@@ -652,7 +652,7 @@ mod tests {
     fn private_popout_native_wait_window_can_cancel() {
         use windows::Win32::Foundation::{LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IDCANCEL, IsWindowVisible, PostMessageW, WM_COMMAND};
-        let title = format!("Remote Control private pop-out test {}", std::process::id());
+        let title = format!("DeskLink private pop-out test {}", std::process::id());
         preparing_display(&title, |cancelled| {
             let deadline = Instant::now() + Duration::from_secs(5);
             let hwnd = loop {

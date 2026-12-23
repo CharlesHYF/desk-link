@@ -378,7 +378,7 @@ impl HostPermission {
     }
 }
 
-const BUNDLE_ID: &str = "com.rc.remote-control";
+const BUNDLE_ID: &str = "com.charleshyf.desklink";
 
 /// Do not point at another installed copy or reset its permissions from a bare CLI.
 fn running_app() -> anyhow::Result<objc2::rc::Retained<objc2_foundation::NSURL>> {
@@ -386,7 +386,7 @@ fn running_app() -> anyhow::Result<objc2::rc::Retained<objc2_foundation::NSURL>>
     anyhow::ensure!(
         bundle.bundleIdentifier().is_some_and(|id| id.to_string() == BUNDLE_ID)
             && bundle.bundlePath().to_string().ends_with(".app"),
-        "Launch Remote Control.app first"
+        "Launch DeskLink.app first"
     );
     Ok(bundle.bundleURL())
 }

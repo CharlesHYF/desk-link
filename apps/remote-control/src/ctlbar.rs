@@ -462,7 +462,7 @@ unsafe extern "system" fn tab_wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
 fn run(mut st: State, hwnd_out: &AtomicIsize, gone: &AtomicBool) -> windows::core::Result<()> {
     unsafe {
         let inst = GetModuleHandleW(None)?;
-        let class = w!("remote-control-bar");
+        let class = w!("desklink-bar");
         let wc = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: inst.into(),
@@ -471,7 +471,7 @@ fn run(mut st: State, hwnd_out: &AtomicIsize, gone: &AtomicBool) -> windows::cor
             ..Default::default()
         };
         RegisterClassW(&wc);
-        let tab_class = w!("remote-control-bar-tab");
+        let tab_class = w!("desklink-bar-tab");
         let tab_wc = WNDCLASSW {
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(tab_wndproc),
@@ -480,7 +480,7 @@ fn run(mut st: State, hwnd_out: &AtomicIsize, gone: &AtomicBool) -> windows::cor
             ..Default::default()
         };
         RegisterClassW(&tab_wc);
-        let tip_class = w!("remote-control-bar-tip");
+        let tip_class = w!("desklink-bar-tip");
         let tip_wc = WNDCLASSW {
             lpfnWndProc: Some(tip_wndproc),
             hInstance: inst.into(),
@@ -1276,11 +1276,11 @@ mod tests {
                 let mut class = [0u16; 64];
                 let len = unsafe { GetClassNameW(hwnd, &mut class) } as usize;
                 match String::from_utf16_lossy(&class[..len]).as_str() {
-                    "remote-control-bar-tab" => {
+                    "desklink-bar-tab" => {
                         state.tab = hwnd;
                         state.children.push(hwnd);
                     }
-                    "remote-control-bar-tip" => state.children.push(hwnd),
+                    "desklink-bar-tip" => state.children.push(hwnd),
                     _ => {}
                 }
             }

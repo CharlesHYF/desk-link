@@ -1,5 +1,5 @@
-//! Service mode. `remote-control service` is started by the SCM as SYSTEM in
-//! session 0, which has no screen. It keeps one helper (`remote-control
+//! Service mode. `desklink service` is started by the SCM as SYSTEM in
+//! session 0, which has no screen. It keeps one helper (`desklink
 //! helper`, the real host with desktop following on) alive in the active
 //! console session, as SYSTEM so the helper may open the Winlogon desktop, and
 //! answers Ctrl+Alt+Del requests on a pipe: SendSAS only works when called by
@@ -53,31 +53,15 @@ use windows_service::{
 
 use crate::{goaway, log, pipe};
 
-pub const SERVICE_NAME: &str = "remote-control";
-const SVC_PIPE: &str = r"\\.\pipe\remote-control-svc";
-
-fn known_folder(var: &str, fallback: &str) -> PathBuf {
-    std::env::var_os(var).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(fallback))
-}
-
-/// Where older versions put a copy of the exe (`C:\Program Files\remote-control`).
-pub fn old_install_dir() -> PathBuf {
-    known_folder("ProgramFiles", r"C:\Program Files").join("remote-control")
-}
-
-/// Where older versions kept the service's copies of the key, device list
-/// and settings, and its logs (`C:\ProgramData\remote-control`).
-pub fn old_data_dir() -> PathBuf {
-    known_folder("ProgramData", r"C:\ProgramData").join("remote-control")
-}
+pub const SERVICE_NAME: &str = "DeskLink";
+const SVC_PIPE: &str = r"\\.\pipe\desklink-svc";
 
 /// The device key the service and its helper use (`--key`).
 static KEY: OnceLock<PathBuf> = OnceLock::new();
 
-/// The service's or the helper's `--key`; without one (a service installed
-/// by an older version), the old data folder's.
+/// The service's or the helper's `--key` (install always sets it).
 pub fn set_key(key: Option<PathBuf>) -> &'static Path {
-    KEY.get_or_init(|| key.unwrap_or_else(|| old_data_dir().join("device.key")))
+    KEY.get_or_init(|| key.unwrap_or_else(crate::net::default_key_path))
 }
 
 pub fn key_path() -> PathBuf {
@@ -86,7 +70,7 @@ pub fn key_path() -> PathBuf {
 
 /// The folder of the key: the service's and the helper's logs go there too.
 pub fn data_dir() -> PathBuf {
-    key_path().parent().map_or_else(old_data_dir, Path::to_path_buf)
+    key_path().parent().map_or_else(PathBuf::new, Path::to_path_buf)
 }
 
 /// Sends stdout and stderr (`log!`, tracing) to `<data dir>\<name>.log`;
@@ -494,7 +478,7 @@ struct Helper {
 }
 
 impl Helper {
-    /// Starts `remote-control helper` in `session` with a copy of the
+    /// Starts `desklink helper` in `session` with a copy of the
     /// service's SYSTEM token, on the interactive window station.
     fn spawn(session: u32) -> Result<Helper> {
         let exe = crate::install::live_exe()?;

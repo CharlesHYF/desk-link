@@ -36,13 +36,13 @@ pub(super) fn hint_text(what: u8) -> Option<(&'static str, Vec<(String, String)>
                 row(
                     tr("对方操作", "On the Mac"),
                     tr(
-                        "系统设置 › 隐私与安全性 › 录屏与系统录音，打开 Remote Control，再重新打开它",
-                        "System Settings › Privacy & Security › Screen & System Audio Recording: turn on Remote Control, then reopen it",
+                        "系统设置 › 隐私与安全性 › 录屏与系统录音，打开 DeskLink，再重新打开它",
+                        "System Settings › Privacy & Security › Screen & System Audio Recording: turn on DeskLink, then reopen it",
                     ),
                 ),
                 row(
                     tr("键鼠", "Input"),
-                    tr("同一页的「辅助功能」也要打开 Remote Control", "Also turn it on under Accessibility on the same page"),
+                    tr("同一页的「辅助功能」也要打开 DeskLink", "Also turn it on under Accessibility on the same page"),
                 ),
             ],
         ),

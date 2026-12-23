@@ -254,7 +254,7 @@ fn maybe_isolate_window(hwnd: u64, vdisplay: bool, mons: &[rc_proto::proto::Moni
         return Ok(());
     }
     let Some(vidx) = find_virtual_monitor(mons) else {
-        bail!("--vdisplay requested, but no active SudoVDA virtual display found (create one via `remote-control vdisplay add 1920 1080`)");
+        bail!("--vdisplay requested, but no active SudoVDA virtual display found (create one via `desklink vdisplay add 1920 1080`)");
     };
     winlist::move_window_to_monitor(hwnd, vidx, mons);
     std::thread::sleep(std::time::Duration::from_millis(80));

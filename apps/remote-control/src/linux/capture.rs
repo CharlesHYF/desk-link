@@ -143,7 +143,7 @@ pub(super) async fn run(fd: OwnedFd, node: u32, frames: Sender<Frame>, geometry:
     let main = pw::main_loop::MainLoopRc::new(None)?;
     let context = pw::context::ContextRc::new(&main, None)?;
     let core = context.connect_fd_rc(fd, None)?;
-    let stream = pw::stream::StreamBox::new(&core, "Remote Control",
+    let stream = pw::stream::StreamBox::new(&core, "DeskLink",
         pw::properties::properties! { *pw::keys::MEDIA_TYPE => "Video", *pw::keys::MEDIA_CATEGORY => "Capture", *pw::keys::MEDIA_ROLE => "Screen" })?;
     let failure = Rc::new(Cell::new(None));
     let state = Capture { frames, geometry, format: None, failure: failure.clone() };

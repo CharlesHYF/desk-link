@@ -37,13 +37,13 @@ pub struct LobbyArgs {
 struct Tray(EventLoopProxy<Wake>);
 impl ksni::Tray for Tray {
     fn id(&self) -> String {
-        "remote-control".into()
+        "desklink".into()
     }
     fn icon_name(&self) -> String {
         "computer".into()
     }
     fn title(&self) -> String {
-        tr("远程控制", "Remote Control").into()
+        "DeskLink".into()
     }
     fn activate(&mut self, _: i32, _: i32) {
         let _ = self.0.send_event(Wake::Show);
@@ -52,7 +52,7 @@ impl ksni::Tray for Tray {
         use ksni::menu::StandardItem;
         vec![
             StandardItem {
-                label: tr("打开远程控制", "Open Remote Control").into(),
+                label: tr("打开远程控制", "Open DeskLink").into(),
                 activate: Box::new(|t: &mut Self| {
                     let _ = t.0.send_event(Wake::Show);
                 }),
@@ -84,7 +84,7 @@ pub fn run(args: LobbyArgs) -> Result<()> {
         .seconds
         .and_then(|s| Instant::now().checked_add(Duration::from_secs(s)));
     let mut tray = None;
-    let result = gui::run(tr("远程控制", "Remote Control").into(), [820., 580.], |proxy| {
+    let result = gui::run("DeskLink".into(), [820., 580.], |proxy| {
         // GNOME may not have a StatusNotifier watcher. Never hide the only
         // available control surface on close when the tray is unavailable.
         tray = Tray(proxy.clone()).spawn().ok();
@@ -345,7 +345,7 @@ impl gui::App for Lobby {
     }
     fn ui(&mut self, ui: &mut egui::Ui, w: &Window) {
         ui.add_space(10.);
-        ui.heading(tr("远程控制", "Remote Control"));
+        ui.heading("DeskLink");
         ui.add_space(8.);
         if let Some((r, since)) = &self.request {
             ui.heading(tr("收到连接请求", "Incoming request"));

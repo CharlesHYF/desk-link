@@ -98,10 +98,10 @@ pub fn stay_awake_on_mains() {
                     unsafe { IOPMAssertionRelease(id) };
                 }
                 if state == Some(true) {
-                    held = assert("PreventUserIdleSystemSleep", "remote-control: stay reachable on mains power");
+                    held = assert("PreventUserIdleSystemSleep", "desklink: stay reachable on mains power");
                 }
                 match state {
-                    Some(true) if held.is_some() => log!("on mains power: no sleep while remote-control runs"),
+                    Some(true) if held.is_some() => log!("on mains power: no sleep while desklink runs"),
                     Some(true) => log!("on mains power: the Mac would not stay awake (IOPMAssertionCreateWithName failed)"),
                     Some(false) => log!("on battery: sleeps as usual"),
                     None => log!("stay awake disabled: sleeps as usual"),
@@ -246,7 +246,7 @@ impl WakeLease {
 }
 
 fn declare_activity(held: &mut Option<IOPMAssertionID>) -> bool {
-    let Some(name) = cfstr("remote-control: display wake") else { return false; };
+    let Some(name) = cfstr("desklink: display wake") else { return false; };
     // IOPM takes the previous ID on renewal and may return another ID.
     let mut id = held.unwrap_or(0);
     let ok = unsafe { IOPMAssertionDeclareUserActivity(name.ptr(), 0 /* kIOPMUserActiveLocal */, &mut id) == 0 };
@@ -417,9 +417,9 @@ pub struct DisplayAwakeGuard {
 impl DisplayAwakeGuard {
     pub fn enter() -> Self {
         let mut ids = Vec::new();
-        ids.extend(assert("PreventUserIdleDisplaySleep", "remote-control: someone is connected"));
+        ids.extend(assert("PreventUserIdleDisplaySleep", "desklink: someone is connected"));
         if STAY_AWAKE.load(Ordering::Relaxed) {
-            ids.extend(assert("PreventUserIdleSystemSleep", "remote-control: someone is connected"));
+            ids.extend(assert("PreventUserIdleSystemSleep", "desklink: someone is connected"));
         }
         DisplayAwakeGuard { ids }
     }

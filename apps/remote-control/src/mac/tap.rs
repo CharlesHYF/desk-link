@@ -247,7 +247,7 @@ fn create_tap(syms: &TapSymbols) -> Result<(u32, String)> {
 
 fn create_aggregate_device(tap_uid: &str) -> Result<u32> {
     let agg_uid = format!(
-        "com.rc.remote-control.tap.{}.{}",
+        "com.charleshyf.desklink.tap.{}.{}",
         std::process::id(),
         AGG_COUNTER.fetch_add(1, Ordering::Relaxed)
     );

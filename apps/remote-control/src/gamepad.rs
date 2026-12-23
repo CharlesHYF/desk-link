@@ -151,7 +151,7 @@ pub async fn install_driver() -> Result<()> {
         .context("TLS setup for ViGEmBus download")?;
     let http = reqwest::Client::builder()
         .tls_backend_preconfigured(tls)
-        .user_agent(format!("remote-control/{}", crate::update::APP_VERSION))
+        .user_agent(format!("desklink/{}", crate::update::APP_VERSION))
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(120))
         .build()

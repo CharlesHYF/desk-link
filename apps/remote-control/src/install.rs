@@ -4,9 +4,7 @@
 //!
 //! The service runs the exe it was installed from, where it is, with the
 //! user's device key, device list and settings where the lobby keeps them:
-//! nothing is copied. Older versions copied the exe to Program Files and the
-//! data to ProgramData; install and uninstall move the data back and remove
-//! those copies.
+//! nothing is copied.
 
 use std::{
     path::{Path, PathBuf},
@@ -46,22 +44,22 @@ use crate::reg::{Key, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
 use crate::{
     net,
-    service::{SERVICE_NAME, old_data_dir, old_install_dir},
+    service::SERVICE_NAME,
     store::{self, Store},
 };
 
 const POLICY_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
 const POLICY_VALUE: &str = "SoftwareSASGeneration";
 /// Where install keeps the policy value it replaced, for uninstall.
-const BACKUP_KEY: &str = r"SOFTWARE\remote-control";
-const FIREWALL_RULE: &str = "remote-control-service";
+const BACKUP_KEY: &str = r"SOFTWARE\com.charleshyf.desklink";
+const FIREWALL_RULE: &str = "DeskLink Host";
 /// Interactive users may start and stop the service (the lobby starts it,
 /// its tray menu stops it), only SYSTEM and administrators change or remove it.
 const SERVICE_SDDL: &str =
     "D:(A;;CCDCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPWPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
 /// The lobby, hidden in the tray, at logon while the service is installed.
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const RUN_VALUE: &str = "remote-control";
+const RUN_VALUE: &str = "com.charleshyf.desklink";
 
 fn require_admin() -> Result<()> {
     if unsafe { windows::Win32::UI::Shell::IsUserAnAdmin() }.as_bool() {
@@ -111,7 +109,7 @@ fn wait_stopped(svc: &windows_service::service::Service) -> Result<()> {
     bail!("timed out waiting for service {SERVICE_NAME} to stop (state: {state:?})")
 }
 
-/// The exe in a service command line (`"C:\…\remote-control.exe" service --key …`).
+/// The exe in a service command line (`"C:\…\desklink.exe" service --key …`).
 fn exe_of(command: &str) -> PathBuf {
     let c = command.trim();
     if let Some(rest) = c.strip_prefix('"') {
@@ -154,7 +152,7 @@ fn service_key_of(command: &std::ffi::OsStr) -> Result<Option<PathBuf>> {
         let cli = crate::Cli::try_parse_from(args).context("parse service command line")?;
         match cli.cmd {
             Some(crate::Cmd::Desktop(crate::DesktopCmd::Service { key })) => Ok(key),
-            _ => bail!("configured command does not start remote-control service"),
+            _ => bail!("configured command does not start desklink service"),
         }
     };
 
@@ -729,56 +727,13 @@ pub fn report_to_lobby(user_key: Option<&Path>) -> Result<()> {
     }
 }
 
-/// An older version's service kept copies of the device list and settings
-/// (changed while it ran) in ProgramData: they go back next to the user's
-/// key, then its copies of the exe and the data are removed.
-fn move_old_copies_back(user_key: &Path) -> Result<()> {
-    let old_key = old_data_dir().join("device.key");
-    if old_key.exists() {
-        if let Some(dir) = user_key.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        if !user_key.exists() {
-            std::fs::copy(&old_key, user_key).context("copy the device key back")?;
-        }
-        for (to, from) in [
-            (store::devices_path(user_key), store::devices_path(&old_key)),
-            (store::settings_path(user_key), store::settings_path(&old_key)),
-        ] {
-            if from.exists() {
-                std::fs::copy(&from, &to).with_context(|| format!("copy {} back", from.display()))?;
-            }
-        }
-        println!("  device list and settings back in {}", user_key.parent().unwrap_or(user_key).display());
-    }
-    let me = live_exe()?;
-    for dir in [old_install_dir(), old_data_dir()] {
-        if !dir.exists() || me.starts_with(&dir) {
-            continue;
-        }
-        // A process that just ended may hold its exe or log for a moment.
-        let mut r = std::fs::remove_dir_all(&dir);
-        for _ in 0..10 {
-            if r.is_ok() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(300));
-            r = std::fs::remove_dir_all(&dir);
-        }
-        r.with_context(|| format!("remove {}", dir.display()))?;
-        println!("  removed {} (an older version's copy)", dir.display());
-    }
-    Ok(())
-}
-
-/// The exes a service's helpers may run from: the service's own, this exe (in
-/// case it was renamed while running) and an older version's copy.
+/// The exes a service's helpers may run from: the service's own and this exe (in
+/// case it was renamed while running).
 fn helper_exes() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = service_exe().into_iter().collect();
     if let Ok(me) = live_exe() {
         v.push(me);
     }
-    v.push(old_install_dir().join("remote-control.exe"));
     v
 }
 
@@ -792,7 +747,6 @@ pub fn install(allow: &[EndpointId], user_key: Option<&Path>, lobby: Option<u32>
     let exes = helper_exes();
     let exists = stop_service(&mgr)?;
     kill_leftover_helpers(&exes, lobby);
-    move_old_copies_back(&user_key)?;
     let id = net::load_key(&user_key)?.public();
     if !allow.is_empty() {
         let mut s = Store::load(&store::devices_path(&user_key))?;
@@ -807,7 +761,7 @@ pub fn install(allow: &[EndpointId], user_key: Option<&Path>, lobby: Option<u32>
 
     let info = ServiceInfo {
         name: SERVICE_NAME.into(),
-        display_name: "remote-control host".into(),
+        display_name: "DeskLink".into(),
         service_type: ServiceType::OWN_PROCESS,
         start_type: ServiceStartType::AutoStart,
         error_control: ServiceErrorControl::Normal,
@@ -858,7 +812,6 @@ pub fn uninstall(user_key: Option<&Path>, lobby: Option<u32>) -> Result<()> {
         println!("  service not installed");
     }
     kill_leftover_helpers(&exes, lobby);
-    move_old_copies_back(&user_key)?;
     restore_sas_policy()?;
     remove_firewall_rule();
     println!("  removed the firewall rule");
@@ -874,7 +827,7 @@ pub fn status() -> Result<()> {
             let command = s.query_config()?.executable_path;
             println!("command: {}", command.display());
             service_key_of(command.as_os_str())?
-                .unwrap_or_else(|| crate::service::old_data_dir().join("device.key"))
+                .unwrap_or_else(net::default_key_path)
         }
         Err(windows_service::Error::Winapi(e))
             if e.raw_os_error() == Some(windows::Win32::Foundation::ERROR_SERVICE_DOES_NOT_EXIST.0 as i32) =>
@@ -919,14 +872,14 @@ mod tests {
     fn exe_of_a_service_command_line() {
         let p = |s: &str| PathBuf::from(s);
         assert_eq!(
-            exe_of(r#""D:\a b\remote-control.exe" service --key "C:\Users\x\device.key""#),
-            p(r"D:\a b\remote-control.exe")
+            exe_of(r#""D:\a b\desklink.exe" service --key "C:\Users\x\device.key""#),
+            p(r"D:\a b\desklink.exe")
         );
         assert_eq!(
-            exe_of(r#""C:\Users\x\Downloads\remote-control (1).exe" service --key "C:\Users\x\device.key""#),
-            p(r"C:\Users\x\Downloads\remote-control (1).exe")
+            exe_of(r#""C:\Users\x\Downloads\desklink (1).exe" service --key "C:\Users\x\device.key""#),
+            p(r"C:\Users\x\Downloads\desklink (1).exe")
         );
-        assert_eq!(exe_of(r"C:\Program Files\remote-control\remote-control.exe service"), p(r"C:\Program Files\remote-control\remote-control.exe"));
+        assert_eq!(exe_of(r"C:\Program Files\desklink\desklink.exe service"), p(r"C:\Program Files\desklink\desklink.exe"));
         assert_eq!(exe_of(r"C:\x\rc.EXE"), p(r"C:\x\rc.EXE"));
     }
 
@@ -934,26 +887,26 @@ mod tests {
     fn service_key_from_scm_command() {
         let key = |s: &str| service_key_of(std::ffi::OsStr::new(s)).unwrap();
         assert_eq!(
-            key(r#""D:\a b\remote-control.exe" service --key "C:\Users\测试 Account\device.key""#),
+            key(r#""D:\a b\desklink.exe" service --key "C:\Users\测试 Account\device.key""#),
             Some(PathBuf::from(r"C:\Users\测试 Account\device.key"))
         );
         assert_eq!(
-            key(r"C:\RC\remote-control.exe service --key C:\Data\device.key"),
+            key(r"C:\RC\desklink.exe service --key C:\Data\device.key"),
             Some(PathBuf::from(r"C:\Data\device.key"))
         );
         assert_eq!(
-            key(r"C:\Program Files\remote-control\remote-control.exe service --key C:\Data\device.key"),
+            key(r"C:\Program Files\desklink\desklink.exe service --key C:\Data\device.key"),
             Some(PathBuf::from(r"C:\Data\device.key"))
         );
         assert_eq!(
-            key(r"C:\foo.exe bar\remote-control.exe service --key C:\Data\device.key"),
+            key(r"C:\foo.exe bar\desklink.exe service --key C:\Data\device.key"),
             Some(PathBuf::from(r"C:\Data\device.key"))
         );
         assert_eq!(
-            key(r"C:\RC\remote-control service --key C:\Data\device.exe"),
+            key(r"C:\RC\desklink service --key C:\Data\device.exe"),
             Some(PathBuf::from(r"C:\Data\device.exe"))
         );
-        assert_eq!(key(r#""D:\a b\remote-control.exe" service"#), None);
+        assert_eq!(key(r#""D:\a b\desklink.exe" service"#), None);
         assert_eq!(
             key(r#"rc.exe service --key="C:\Data Folder\device.key""#),
             Some(PathBuf::from(r"C:\Data Folder\device.key"))
@@ -977,11 +930,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
 
-        let renamed = root.join("remote-control.exe");
-        let missing_old = root.join("remote-control (1).exe");
-        let existing_other = root.join("remote-control-v2.exe");
-        let update_backup = root.join("remote-control.exe.old");
-        let update_backup_n = root.join("remote-control.exe.old.1");
+        let renamed = root.join("desklink.exe");
+        let missing_old = root.join("desklink (1).exe");
+        let existing_other = root.join("desklink-v2.exe");
+        let update_backup = root.join("desklink.exe.old");
+        let update_backup_n = root.join("desklink.exe.old.1");
         assert!(retired_image(&update_backup));
         assert!(retired_image(&update_backup_n));
         assert!(retired_image(&root.join("RC.EXE.update-backup")));

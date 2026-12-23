@@ -92,7 +92,7 @@ pub fn settings_path(key: &Path) -> PathBuf {
     data_dir(key).join("settings.txt")
 }
 
-const HEADER: &str = "# remote-control devices v2: id, flags (a = may control without asking, f = deleted, other side not told yet, t = added, other side not told yet, p = a phone, W/M/L/A = Windows/macOS/Linux/Android), name, relay addresses, addresses";
+const HEADER: &str = "# desklink devices v2: id, flags (a = may control without asking, f = deleted, other side not told yet, t = added, other side not told yet, p = a phone, W/M/L/A = Windows/macOS/Linux/Android), name, relay addresses, addresses";
 
 /// Names go in a tab-separated line.
 pub fn clean(name: &str) -> String {
@@ -266,7 +266,7 @@ impl Store {
             Err(e) => return Err(e).with_context(|| format!("read {}", path.display())),
         };
         let mut devices = Vec::new();
-        let v2 = text.starts_with("# remote-control devices v2");
+        let v2 = text.starts_with("# desklink devices v2");
         for line in text.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')) {
             let f: Vec<&str> = line.split('\t').collect();
             let id: EndpointId =
@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(t.devices, s.devices);
         assert!(t.get(&id(1)).unwrap().phone && !t.get(&id(2)).unwrap().phone);
         // A list written before phones were kept: no `p`, every device a computer.
-        std::fs::write(&p, format!("# remote-control devices v2: id, flags, name, relay addresses, addresses\n{}\tat\tOPPO\t\t\n", id(3))).unwrap();
+        std::fs::write(&p, format!("# desklink devices v2: id, flags, name, relay addresses, addresses\n{}\tat\tOPPO\t\t\n", id(3))).unwrap();
         let d = Store::load(&p).unwrap().devices.remove(0);
         assert!(d.auto_accept && d.tell && !d.phone);
         let _ = std::fs::remove_dir_all(dir);
@@ -857,7 +857,7 @@ mod tests {
             assert_eq!(d.platform, platform);
             assert_eq!(d.phone, platform == proto::PLATFORM_ANDROID);
         }
-        std::fs::write(&p, format!("# remote-control devices v2\n{}\ta\told\n{}\tA\tandroid\n{}\tWA\tconflict\n", id(1), id(4), id(5))).unwrap();
+        std::fs::write(&p, format!("# desklink devices v2\n{}\ta\told\n{}\tA\tandroid\n{}\tWA\tconflict\n", id(1), id(4), id(5))).unwrap();
         let old = Store::load(&p).unwrap();
         assert_eq!(old.get(&id(1)).unwrap().platform, proto::PLATFORM_PC);
         assert!(old.get(&id(1)).unwrap().auto_accept);

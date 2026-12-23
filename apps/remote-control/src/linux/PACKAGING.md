@@ -12,16 +12,16 @@ The first two target glibc 2.28. Packaging rejects newer glibc requirements and 
 
 ## Install or run
 
-Desktop flavors are published as `.deb` packages: use `sudo apt install ./remote-control-desktop_1.3.3_amd64-legacy.deb` with your actual filename. Both desktop flavors install the same Debian package, `remote-control-desktop`, which conflicts with `remote-control-headless`. The legacy suffix distinguishes files, not installed package names. The packages use xz compression for older dpkg versions.
+Desktop flavors are published as `.deb` packages: use `sudo apt install ./remote-control-desktop_1.3.3_amd64-legacy.deb` with your actual filename. Both desktop flavors install the same Debian package, `desklink-desktop`, which conflicts with `remote-control-headless`. The legacy suffix distinguishes files, not installed package names. The packages use xz compression for older dpkg versions.
 
 Headless builds are published as portable `.tar.gz` archives:
 
 ```sh
 tar -xzf remote-control-headless_1.3.3_amd64.tar.gz
 cd remote-control-headless_1.3.3_amd64
-ldd ./remote-control
-./remote-control --version
-./remote-control --help
+ldd ./desklink
+./desklink --version
+./desklink --help
 ```
 
 Tarballs are not static builds (they link glibc and `libgcc_s`).
@@ -31,7 +31,7 @@ Tarballs are not static builds (they link glibc and `libgcc_s`).
 From a trusted checkout, run the packaging script on the matching native Debian/Ubuntu host, using the binary's version without a leading `v`. For example:
 
 ```sh
-bash .github/scripts/package-linux.sh path/to/remote-control desktop amd64 1.3.3 dist --max-glibc 2.28 --suffix -legacy
+bash .github/scripts/package-linux.sh path/to/desklink desktop amd64 1.3.3 dist --max-glibc 2.28 --suffix -legacy
 ```
 
 For headless use `headless` and omit the suffix. For modern desktop omit both flags. Each local invocation produces both a `.deb` and a `.tar.gz`; the Release workflow publishes `.tar.gz` for `headless` and `.deb` for `desktop` / `desktop-legacy` (6 Linux artifacts total across amd64 and arm64). Release CI checks the `headless` tarballs on AlmaLinux 8, Debian 11/12, and Ubuntu 20.04/22.04/24.04, installs `desktop-legacy` `.deb` packages on Debian 11/12 and Ubuntu 20.04/22.04/24.04, and installs modern `desktop` `.deb` packages on Ubuntu 24.04 (running `selftest-codec` for all desktop packages). These checks do not exercise a live display session.

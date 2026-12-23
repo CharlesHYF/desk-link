@@ -112,7 +112,7 @@ fn first_lobby(key: &std::path::Path) -> bool {
         core::{HSTRING, w},
     };
     let name = HSTRING::from(format!(
-        r"Local\remote-control-lobby-{}",
+        r"Local\desklink-lobby-{}",
         key.to_string_lossy().to_lowercase().replace('\\', "/")
     ));
     let deadline = Instant::now() + Duration::from_secs(8);
@@ -135,7 +135,7 @@ fn first_lobby(key: &std::path::Path) -> bool {
                 return false;
             }
             if Instant::now() >= deadline {
-                if let Ok(win) = FindWindowW(None, w!("Remote Control")) {
+                if let Ok(win) = FindWindowW(None, w!("DeskLink")) {
                     if IsIconic(win).as_bool() {
                         let _ = ShowWindow(win, SW_RESTORE);
                     }

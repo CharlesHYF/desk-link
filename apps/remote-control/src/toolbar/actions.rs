@@ -209,10 +209,10 @@ pub fn create(owner: HWND) {
 fn open(owner: HWND) -> windows::core::Result<()> {
     unsafe {
         let inst = GetModuleHandleW(None)?;
-        let bar_class = w!("remote-control-toolbar");
-        let pop_class = w!("remote-control-toolbar-pop");
-        let tip_class = w!("remote-control-toolbar-tip");
-        let tab_class = w!("remote-control-toolbar-tab");
+        let bar_class = w!("desklink-toolbar");
+        let pop_class = w!("desklink-toolbar-pop");
+        let tip_class = w!("desklink-toolbar-tip");
+        let tab_class = w!("desklink-toolbar-tab");
         let arrow = LoadCursorW(None, IDC_ARROW)?;
         for (cls, proc, cur) in [
             (bar_class, Some(wndproc as unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT), Some(arrow)),

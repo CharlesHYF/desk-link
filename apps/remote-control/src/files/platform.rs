@@ -25,7 +25,7 @@ pub(crate) fn default_dir(home: &Path, configured: Option<&str>, create: bool) -
     } else {
         home.join("Downloads")
     };
-    let dest = downloads.join("RemoteControl");
+    let dest = downloads.join("DeskLink");
     if create {
         Dir::open(&downloads, true)?;
         Dir::open(&dest, true)?;
@@ -36,7 +36,7 @@ pub(crate) fn default_dir(home: &Path, configured: Option<&str>, create: bool) -
 #[cfg(windows)]
 pub(crate) fn public_download_dir() -> Result<PathBuf> {
     let public = PathBuf::from(std::env::var_os("PUBLIC").context("missing Public folder")?);
-    let dest = public.join("Downloads").join("RemoteControl");
+    let dest = public.join("Downloads").join("DeskLink");
     Dir::open(&dest, true)?;
     Ok(dest)
 }

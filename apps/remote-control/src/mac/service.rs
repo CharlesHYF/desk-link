@@ -1,6 +1,6 @@
 //! macOS: where the device key, device list, settings and logs live
-//! (`~/Library/Application Support/remote-control`), and log redirection.
-//! There is no system service on the Mac yet: the lobby (or `remote-control
+//! (`~/Library/Application Support/com.charleshyf.desklink`), and log redirection.
+//! There is no system service on the Mac yet: the lobby (or `desklink
 //! host` started by a LaunchAgent) is the host. Ctrl+Alt+Del has no meaning here.
 
 use std::{
@@ -15,20 +15,12 @@ use anyhow::{Result, bail};
 
 use crate::log;
 
-pub const SERVICE_NAME: &str = "remote-control";
+pub const SERVICE_NAME: &str = "DeskLink";
 
-/// `~/Library/Application Support/remote-control`: the device key and
+/// `~/Library/Application Support/com.charleshyf.desklink`: the device key and
 /// everything next to it.
 pub fn user_data_dir() -> PathBuf {
-    crate::macsys::home_dir().join("Library").join("Application Support").join("remote-control")
-}
-
-pub fn old_install_dir() -> PathBuf {
-    user_data_dir()
-}
-
-pub fn old_data_dir() -> PathBuf {
-    user_data_dir()
+    crate::macsys::home_dir().join("Library").join("Application Support").join("com.charleshyf.desklink")
 }
 
 static KEY: OnceLock<PathBuf> = OnceLock::new();

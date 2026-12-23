@@ -440,7 +440,7 @@ impl App {
             set_head(ui, tr("文件传输", "File transfer"), None);
             group(ui, |ui| {
                 let custom = !snap.file_save_dir.is_empty();
-                let path = if custom { snap.file_save_dir.as_str() } else { tr("下载 / RemoteControl", "Downloads / RemoteControl") };
+                let path = if custom { snap.file_save_dir.as_str() } else { tr("下载 / DeskLink", "Downloads / DeskLink") };
                 Item::new(Lead::Icon(ic::FOLDER), tr("文件默认保存位置", "Default download folder"))
                     .desc(path)
                     .first(true)
@@ -728,7 +728,7 @@ impl App {
         let skill_desc = match self.skill_state {
             crate::term::SkillState::NotInstalled => tr(
                 "为 Claude Code、Codex 安装远程控制 Skill，支持通过终端操作设备",
-                "Install the remote-control Skill for Claude Code & Codex",
+                "Install the desklink Skill for Claude Code & Codex",
             ),
             crate::term::SkillState::Installed => tr("已安装 · 支持 Claude Code、Codex", "Installed · Claude Code & Codex"),
             crate::term::SkillState::Outdated => tr("已安装（当前程序路径或版本已变更）", "Installed (executable path or version changed)"),
@@ -961,7 +961,7 @@ impl App {
         let phase = self.self_update.snapshot();
         let controlling_others = !self.b.sessions().is_empty();
         let being_controlled = snap.hosting.is_some();
-        let title = format!("Remote Control v{}", crate::update::APP_VERSION);
+        let title = format!("DeskLink v{}", crate::update::APP_VERSION);
         let desc = match &phase {
             UpdatePhase::Idle => tr("仅支持手动检查更新，不在后台自动弹窗", "Check for updates manually; never prompts in background").to_string(),
             UpdatePhase::Checking => tr("正在检查更新…", "Checking for updates…").to_string(),
@@ -1338,7 +1338,7 @@ impl App {
             });
             reveal(ui, Id::new("vd-err"), failed && self.vdisp_err_open, 0.0, |ui| {
                 let msg = if fail_err.is_empty() {
-                    tr("安装未完成，可尝试以管理员身份运行 remote-control vdisplay install", "Install did not complete; try running remote-control vdisplay install as administrator").to_string()
+                    tr("安装未完成，可尝试以管理员身份运行 desklink vdisplay install", "Install did not complete; try running desklink vdisplay install as administrator").to_string()
                 } else {
                     fail_err.to_string()
                 };

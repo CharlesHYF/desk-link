@@ -271,11 +271,11 @@ fn write(pb: &NSPasteboard, c: &Content) -> Result<()> {
 /// Where pasted files of the other side land before Finder copies them on
 /// (one folder per copy; older ones go when a newer copy arrives).
 fn paste_root() -> PathBuf {
-    std::env::temp_dir().join("remote-control-paste")
+    std::env::temp_dir().join("desklink-paste")
 }
 
 /// A private type on each pasteboard item: which top-level entry it is.
-const ENTRY_TYPE: &str = "com.rc.remote-control.entry";
+const ENTRY_TYPE: &str = "com.charleshyf.desklink.entry";
 const FILE_URL: &str = "public.file-url";
 
 /// One copy of the other side's, as the pasteboard items' data provider.

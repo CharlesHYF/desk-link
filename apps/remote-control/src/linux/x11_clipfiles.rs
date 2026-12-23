@@ -13,7 +13,7 @@ use tokio::{sync::{oneshot, watch}, time::Instant};
 
 use crate::{clipfiles::{self, LINUX_MAX_STAGING_BYTES}, host::RemoteFiles};
 
-const PREFIX: &str = "remote-control-clipfiles-v1";
+const PREFIX: &str = "desklink-clipfiles-v1";
 const GRACE: Duration = Duration::from_secs(59);
 static RESERVED: AtomicU64 = AtomicU64::new(0);
 static WORKERS: AtomicUsize = AtomicUsize::new(0);

@@ -77,14 +77,14 @@ impl PermissionGuide {
         ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
         ui.label(RichText::new(title).size(15.0).strong().color(pal().text));
         let path = tr("系统设置 → 隐私与安全性", "System Settings → Privacy & Security");
-        let toggle = tr("打开 Remote Control 旁的开关。", "Turn on Remote Control.");
+        let toggle = tr("打开 DeskLink 旁的开关。", "Turn on DeskLink.");
         ui.label(format!("{path} → {name}\n{toggle} {hint}"));
 
         if self.details == Details::ConfirmReset {
             ui.label(if is_en() {
-                format!("Reset only Remote Control’s {name} permission? You’ll need to grant it again.")
+                format!("Reset only DeskLink’s {name} permission? You’ll need to grant it again.")
             } else {
-                format!("仅重置 Remote Control 的「{name}」权限？重置后需要重新授权。")
+                format!("仅重置 DeskLink 的「{name}」权限？重置后需要重新授权。")
             });
             return ui.horizontal_wrapped(|ui| {
                 if Btn::new(tr("取消", "Cancel")).show(ui).clicked() {
@@ -129,7 +129,7 @@ impl PermissionGuide {
         }).inner?;
         if self.details == Details::Help {
             ui.label(tr(
-                "列表中没有 Remote Control？点「+」添加访达中选中的应用。若已开启但仍无效，请先退出并重新打开应用。",
+                "列表中没有 DeskLink？点「+」添加访达中选中的应用。若已开启但仍无效，请先退出并重新打开应用。",
                 "Not listed? Use + to add the app shown in Finder. If already enabled, quit and reopen the app before resetting.",
             ));
             ui.horizontal_wrapped(|ui| -> anyhow::Result<()> {

@@ -3,7 +3,7 @@
 //! keyboard and mouse do nothing, while the controller still sees and uses
 //! the real desktop.
 //!
-//! The cover is a process of its own (`remote-control privacy-cover`): AppKit
+//! The cover is a process of its own (`desklink privacy-cover`): AppKit
 //! windows need a main thread with an event loop, which a headless host does
 //! not have. Its windows sit above everything (menu bar, Dock, full-screen
 //! apps), let clicks through to what is under them, and are left out of the
@@ -489,8 +489,8 @@ impl PrivacyController {
         log!("privacy: helper lost; remote desktop stopped, cover not confirmed");
         let _ = thread::Builder::new().name("privacy-notice".into()).spawn(|| {
             let script = tr(
-                r#"display notification "隐私屏意外中断，远程桌面已停止。请检查这台 Mac。" with title "Remote Control""#,
-                r#"display notification "Privacy screen interrupted. Remote desktop stopped. Check this Mac." with title "Remote Control""#,
+                r#"display notification "隐私屏意外中断，远程桌面已停止。请检查这台 Mac。" with title "DeskLink""#,
+                r#"display notification "Privacy screen interrupted. Remote desktop stopped. Check this Mac." with title "DeskLink""#,
             );
             if !Command::new("/usr/bin/osascript").args(["-e", script]).status().is_ok_and(|s| s.success()) {
                 log!("privacy: local notification unavailable");
@@ -1507,7 +1507,7 @@ static LAST_PING: Mutex<Option<Instant>> = Mutex::new(None);
 /// 1: take the cover away; 2: lock first, then take it away.
 static EXIT: AtomicU32 = AtomicU32::new(0);
 
-/// `remote-control privacy-cover --name <controller>`: the cover itself,
+/// `desklink privacy-cover --name <controller>`: the cover itself,
 /// until the host says "off" or "lock" (or goes away).
 pub fn run_cover(name: &str) -> Result<()> {
     use objc2::{MainThreadMarker, rc::autoreleasepool};

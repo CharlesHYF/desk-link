@@ -22,8 +22,8 @@ pub const MAX_TTL_HOURS: u64 = 720;
 pub const DEFAULT_MAX_DEVICES: usize = 50;
 pub const MAX_DEVICES_CAP: usize = 5000;
 
-const BATCH_HEADER: &str = "# remote-control batch-enroll v1";
-const PENDING_HEADER: &str = "# remote-control pending-enroll v1";
+const BATCH_HEADER: &str = "# desklink batch-enroll v1";
+const PENDING_HEADER: &str = "# desklink pending-enroll v1";
 
 pub fn batch_path(key: &Path) -> PathBuf {
     key.with_file_name("batch-enroll.txt")

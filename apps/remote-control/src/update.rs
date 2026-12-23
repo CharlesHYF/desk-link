@@ -93,7 +93,7 @@ struct UpdateState {
 fn canonical_payload(version: &str, sha256: &str) -> Vec<u8> {
     let v = version.trim().trim_start_matches('v');
     let h = sha256.trim().to_ascii_lowercase();
-    format!("remote-control-update-v1\n{v}\n{h}\n").into_bytes()
+    format!("desklink-update-v1\n{v}\n{h}\n").into_bytes()
 }
 
 fn decode_hex(s: &str, out: &mut [u8]) -> Result<()> {
@@ -188,7 +188,7 @@ fn http_client(timeout: Duration) -> Result<reqwest::Client> {
         .context("TLS setup")?;
     reqwest::Client::builder()
         .tls_backend_preconfigured(tls)
-        .user_agent(format!("remote-control/{APP_VERSION}"))
+        .user_agent(format!("desklink/{APP_VERSION}"))
         .connect_timeout(Duration::from_secs(8))
         .timeout(timeout)
         .build()
@@ -1403,7 +1403,7 @@ mod tests {
             version: "0.3.1".into(),
             sha256: "0".repeat(64),
             notes: "test".into(),
-            urls: vec!["https://github.com/Peteroooooooo/remote-control/releases/download/v0.3.1/remote-control.exe".into()],
+            urls: vec!["https://github.com/CharlesHYF/desk-link/releases/download/v0.3.1/desklink.exe".into()],
             sig: "fc107aa84f23e17d30fa3bdf4088801a508d40269e7465e2eb3ce6aa70f24c5319a42156cd07255f733fe97c20832466d13a9c8feb9381510362f2076f27ae0c".into(),
         };
         verify_manifest_with_key(&m, UPDATE_PUBLIC_KEY_HEX).expect("valid signature");
@@ -1435,7 +1435,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rc-update-rollback-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let target = dir.join("remote-control.exe");
+        let target = dir.join("desklink.exe");
         let staged = with_suffix(&target, ".new");
         let backup = with_suffix(&target, ".update-backup");
         std::fs::write(&target, b"old-binary-v133").unwrap();
@@ -1489,11 +1489,11 @@ mod tests {
 
     #[test]
     fn retired_exe_path_detection() {
-        assert!(!is_retired_exe_path(Path::new(r"D:\Desktop\remote-control.exe")));
-        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\remote-control.exe.update-backup")));
-        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\remote-control.exe.old")));
-        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\remote-control.exe.old.2")));
-        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\remote-control.exe.failed")));
+        assert!(!is_retired_exe_path(Path::new(r"D:\Desktop\desklink.exe")));
+        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\desklink.exe.update-backup")));
+        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\desklink.exe.old")));
+        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\desklink.exe.old.2")));
+        assert!(is_retired_exe_path(Path::new(r"D:\Desktop\desklink.exe.failed")));
     }
 
     #[test]
@@ -1501,8 +1501,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rc-update-legacy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let target = dir.join("remote-control.exe");
-        let legacy_me = dir.join("remote-control.abcd1234.new.exe");
+        let target = dir.join("desklink.exe");
+        let legacy_me = dir.join("desklink.abcd1234.new.exe");
         std::fs::write(&target, b"old-bin").unwrap();
         std::fs::write(&legacy_me, b"new-bin-from-v133").unwrap();
 
@@ -1515,7 +1515,7 @@ mod tests {
 
     #[test]
     fn parse_version_and_pipe_replies() {
-        assert_eq!(parse_version_output("remote-control 1.2.12\n"), Some("1.2.12".into()));
+        assert_eq!(parse_version_output("desklink 1.2.12\n"), Some("1.2.12".into()));
         assert_eq!(parse_version_output("v1.2.13"), Some("1.2.13".into()));
         assert_eq!(parse_pipe_version("ok\n1.2.12\n"), Some("1.2.12".into()));
         assert_eq!(parse_pipe_version("err\tboom\n"), None);

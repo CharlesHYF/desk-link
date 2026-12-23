@@ -204,7 +204,7 @@ impl PersistentConfig {
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
-        let mut out = String::from("# remote-control virtual displays v1\n");
+        let mut out = String::from("# desklink virtual displays v1\n");
         out += &format!(
             "last\t{}\t{}\t{}\n",
             self.last_width, self.last_height, self.last_hz

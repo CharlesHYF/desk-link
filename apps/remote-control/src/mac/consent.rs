@@ -106,7 +106,7 @@ pub fn ask_with_preview(name: &str, kind: Kind, wait: Duration, preview: &str) -
     let script = format!(
         "display dialog {} with title {} buttons {} default button {} cancel button {} giving up after {} with icon caution",
         quote(&format!("{heading}\n\n{left}")),
-        quote(tr("远程控制", "Remote Control")),
+        quote("DeskLink"),
         buttons,
         quote(deny),
         quote(deny),

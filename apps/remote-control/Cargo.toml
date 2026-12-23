@@ -4,6 +4,10 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "desklink"
+path = "src/main.rs"
+
 [features]
 # A lobby that draws a made-up device list and does nothing else: no node,
 # no service, no network, no tray icon. For trying out the look next to the

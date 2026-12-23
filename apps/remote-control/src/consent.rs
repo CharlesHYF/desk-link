@@ -85,7 +85,7 @@ impl Asking {
     }
 }
 
-const CLASS: PCWSTR = w!("remote-control-consent");
+const CLASS: PCWSTR = w!("desklink-consent");
 /// Asks the popup to pulse; let through from other processes (the lobby,
 /// when the service's helper shows it).
 const WM_PEEK: u32 = WM_APP + 1;
@@ -407,7 +407,7 @@ fn run(mut popup: Popup, hwnd_out: &AtomicIsize, cancelled: &AtomicBool) -> wind
         let hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST,
             CLASS,
-            &HSTRING::from(tr("远程控制", "Remote Control")),
+            &HSTRING::from("DeskLink"),
             WS_POPUP,
             0,
             0,

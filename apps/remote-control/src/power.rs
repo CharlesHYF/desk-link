@@ -89,7 +89,7 @@ pub struct DisplayAwakeGuard {
 
 impl DisplayAwakeGuard {
     pub fn enter() -> Self {
-        let mut reason: Vec<u16> = "Remote Control session active\0".encode_utf16().collect();
+        let mut reason: Vec<u16> = "DeskLink session active\0".encode_utf16().collect();
         // WinNT.h: `#define POWER_REQUEST_CONTEXT_VERSION 0`
         const POWER_REQUEST_CONTEXT_VERSION: u32 = 0;
         let ctx = REASON_CONTEXT {

@@ -3,7 +3,7 @@
 //! Uses official Windows Shell COM (`IShellWindows` -> `IShellBrowser` ->
 //! `IFolderView2`) — no memory injection into `explorer.exe`. In service mode
 //! (`SYSTEM`), delegates snapshot/restore to a short-lived console-user child
-//! process (`remote-control desktop-icons <snapshot|restore>`), matching the
+//! process (`desklink desktop-icons <snapshot|restore>`), matching the
 //! existing `clip-files` pattern.
 
 use std::{
@@ -292,7 +292,7 @@ fn schedule_restore_inner(
     }
 }
 
-/// Hidden CLI entry point (`remote-control desktop-icons <snapshot|restore>`)
+/// Hidden CLI entry point (`desklink desktop-icons <snapshot|restore>`)
 /// spawned in the console user's session by the SYSTEM service helper.
 pub fn run_cli(action: &str) -> Result<()> {
     crate::stats::QUIET.store(true, Ordering::Relaxed);

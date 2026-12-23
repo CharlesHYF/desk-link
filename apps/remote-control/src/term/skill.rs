@@ -6,18 +6,18 @@ use crate::i18n::tr;
 
 /// The skill that teaches Claude Code and Codex the commands; `{exe}` is this program.
 const SKILL: &str = r#"---
-name: remote-control
-description: Run commands on, inspect, fix, and copy files to or from the user's other Windows computers (the devices in the remote-control lobby, e.g. a laptop or a family member's PC). Use when the user asks to do anything on another computer.
+name: desklink
+description: Run commands on, inspect, fix, and copy files to or from the user's other Windows computers (the devices in the desklink lobby, e.g. a laptop or a family member's PC). Use when the user asks to do anything on another computer.
 ---
 
-# Control Another Computer (remote-control)
+# Control Another Computer (desklink)
 
-Executable: `{exe}` (written below as `remote-control`). It reuses the running lobby's persistent connection pool and permissions.
+Executable: `{exe}` (written below as `desklink`). It reuses the running lobby's persistent connection pool and permissions.
 
 ## 1. Discover Devices
 
 ```
-remote-control devices [--json]
+desklink devices [--json]
 ```
 
 Pass the device name (case-insensitive, unique partial match) or device ID as `<device>`.
@@ -25,12 +25,12 @@ Pass the device name (case-insensitive, unique partial match) or device ID as `<
 ## 2. Run Commands (`exec`)
 
 ```
-remote-control exec <device> 'git status'
-remote-control exec <device> --cwd 'D:\proj' --shell cmd 'dir /b'
-remote-control exec <device> --shell wsl 'uname -a'
-remote-control exec <device> --timeout 60 --max-output 32768 'cargo test'
-remote-control exec <device> --detach 'cargo build --release'
-remote-control exec <device> --stdin << 'EOF'
+desklink exec <device> 'git status'
+desklink exec <device> --cwd 'D:\proj' --shell cmd 'dir /b'
+desklink exec <device> --shell wsl 'uname -a'
+desklink exec <device> --timeout 60 --max-output 32768 'cargo test'
+desklink exec <device> --detach 'cargo build --release'
+desklink exec <device> --stdin << 'EOF'
 $files = Get-ChildItem -Name
 $files | Select-Object -First 20
 EOF
@@ -46,9 +46,9 @@ EOF
 ## 3. Copy Files (`cp`)
 
 ```
-remote-control cp .\report.pdf <device>:Desktop
-remote-control cp --exclude .git --exclude target --exclude node_modules .\proj <device>:D:\proj
-remote-control cp --exclude '*.log' --max-size 200 '<device>:D:\logs' .\logs
+desklink cp .\report.pdf <device>:Desktop
+desklink cp --exclude .git --exclude target --exclude node_modules .\proj <device>:D:\proj
+desklink cp --exclude '*.log' --max-size 200 '<device>:D:\logs' .\logs
 ```
 
 Specify the remote side as `device:path` (relative paths start from remote user's home). Always pass `--exclude` when copying repositories or project folders to avoid transferring build artifacts.
@@ -58,16 +58,16 @@ Specify the remote side as `device:path` (relative paths start from remote user'
 When interacting with GUI apps (no CLI available) or inspecting visual errors:
 
 ```
-remote-control windows <device> [--filter Chrome] [--wait 5] [--json]
-remote-control ui tree <device> --hwnd <HWND> [--max-depth 6] [--json]
-remote-control ui invoke <device> --hwnd <HWND> --name 'Save'
-remote-control ui set-value <device> --hwnd <HWND> --auto-id 'txtPath' 'D:\out.txt'
-remote-control shot <device> [out.jpg] [--hwnd <HWND> | --monitor 0 | --region x,y,w,h] [--format jpg|png --quality 82] [--vdisplay]
-remote-control ui click <device> <x> <y> [--hwnd <HWND>] [--bg] [--double] [--vdisplay]
-remote-control ui type <device> 'hello 你好' [--hwnd <HWND>] [--enter] [--raw-keys]
-remote-control ui key <device> 'ctrl+s' [--hwnd <HWND>]
-remote-control ui scroll <device> <x> <y> -360
-remote-control ui focus <device> --hwnd <HWND> [--vdisplay]
+desklink windows <device> [--filter Chrome] [--wait 5] [--json]
+desklink ui tree <device> --hwnd <HWND> [--max-depth 6] [--json]
+desklink ui invoke <device> --hwnd <HWND> --name 'Save'
+desklink ui set-value <device> --hwnd <HWND> --auto-id 'txtPath' 'D:\out.txt'
+desklink shot <device> [out.jpg] [--hwnd <HWND> | --monitor 0 | --region x,y,w,h] [--format jpg|png --quality 82] [--vdisplay]
+desklink ui click <device> <x> <y> [--hwnd <HWND>] [--bg] [--double] [--vdisplay]
+desklink ui type <device> 'hello 你好' [--hwnd <HWND>] [--enter] [--raw-keys]
+desklink ui key <device> 'ctrl+s' [--hwnd <HWND>]
+desklink ui scroll <device> <x> <y> -360
+desklink ui focus <device> --hwnd <HWND> [--vdisplay]
 ```
 
 - **UIA first, screenshot as fallback**: Always run `windows` (with `--wait` after launching an app instead of sleeping) -> `ui tree` first (fast, low-token, exact coordinates & zero-focus `ui invoke` / `ui set-value`). Use `shot` (JPEG by default, ~4× smaller than PNG) only when UIA lacks labels (Electron/Canvas/popups) or to visually verify results, then inspect the saved image with your local image reader. `ui type` automatically uses clipboard paste + restore for long or multiline text (`--raw-keys` forces per-key input).
@@ -96,7 +96,7 @@ fn skill_home() -> Result<PathBuf> {
 }
 
 fn skill_dirs(home: &Path) -> [(&'static str, PathBuf); 2] {
-    [".claude", ".agents"].map(|dir| (dir, home.join(dir).join("skills").join("remote-control")))
+    [".claude", ".agents"].map(|dir| (dir, home.join(dir).join("skills").join("desklink")))
 }
 
 fn rendered_skill(exe: &Path) -> String {
@@ -155,7 +155,7 @@ pub(super) fn skill_state_in(home: &Path, exe: &Path) -> SkillState {
     }
 }
 
-/// Checks whether the remote-control skill is installed for both Claude Code
+/// Checks whether the desklink skill is installed for both Claude Code
 /// and Codex and matches this executable's path and current template.
 #[cfg(win_mac_desktop)]
 pub fn skill_state() -> SkillState {
@@ -177,7 +177,7 @@ pub(super) fn uninstall_skill_in(home: &Path) -> Result<()> {
 }
 
 #[cfg(win_mac_desktop)]
-/// Removes the installed remote-control skill from Claude Code and Codex.
+/// Removes the installed desklink skill from Claude Code and Codex.
 pub fn uninstall_skill() -> Result<()> {
     let home = skill_home()?;
     uninstall_skill_in(&home)

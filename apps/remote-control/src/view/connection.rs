@@ -828,7 +828,7 @@ mod tests {
     fn cli_link(flags: &[&str]) -> Link {
         use clap::Parser;
         let id = SecretKey::from_bytes(&[9; 32]).public().to_string();
-        let cmd = ["remote-control", "view", &id, "--key", "test-no-public/device.key", "--addr", "192.168.1.5:1111"];
+        let cmd = ["desklink", "view", &id, "--key", "test-no-public/device.key", "--addr", "192.168.1.5:1111"];
         let cli = crate::Cli::try_parse_from(cmd.into_iter().chain(flags.iter().copied())).unwrap();
         let Some(crate::Cmd::View(args)) = cli.cmd else { unreachable!() };
         Link::new(&args, SecretKey::from_bytes(&[7; 32]), "proof".into())

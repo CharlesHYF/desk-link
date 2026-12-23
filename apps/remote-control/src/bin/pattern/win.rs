@@ -539,7 +539,7 @@ pub fn main() -> Result<()> {
             (WS_POPUP | WS_VISIBLE, 0, 0, screen_w, screen_h)
         };
 
-        let title = w!("remote-control pattern benchmark");
+        let title = w!("desklink pattern benchmark");
         // Topmost: started from a background process, the window would
         // otherwise open behind whatever has the focus and never be composed.
         let hwnd = CreateWindowExW(

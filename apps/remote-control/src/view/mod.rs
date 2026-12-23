@@ -1,4 +1,4 @@
-//! `remote-control view <id>`: connects to a host and shows its screen in a window.
+//! `desklink view <id>`: connects to a host and shows its screen in a window.
 
 use std::{
     collections::HashSet,
@@ -904,7 +904,7 @@ pub fn run_preview(name: &str, no_display: bool, start_full: bool) -> Result<()>
                 hwnd: 0x1001,
                 app_key: "code".into(),
                 app_name: "VS Code".into(),
-                title: "toolbar.rs — remote-control".into(),
+                title: "toolbar.rs — desklink".into(),
                 monitor: 1,
                 minimized: false,
                 ..Default::default()
@@ -1120,7 +1120,7 @@ mod tests {
         use clap::Parser;
         let id = SecretKey::from_bytes(&[1; 32]).public().to_string();
         let parse = |extra: &[&str]| {
-            let cli = crate::Cli::try_parse_from(["remote-control", "view", id.as_str()].into_iter().chain(extra.iter().copied()))?;
+            let cli = crate::Cli::try_parse_from(["desklink", "view", id.as_str()].into_iter().chain(extra.iter().copied()))?;
             let Some(crate::Cmd::View(a)) = cli.cmd else { panic!("not a view command") };
             Ok::<_, clap::Error>(a.hevc_caps)
         };

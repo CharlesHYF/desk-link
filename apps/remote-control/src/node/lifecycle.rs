@@ -47,7 +47,7 @@ pub(super) fn write_handoff(
     now_unix: u64,
 ) -> Result<()> {
     let expires_unix = now_unix.saturating_add(HANDOFF_TTL_SECS);
-    let mut text = format!("# remote-control handoff v1\nexpires\t{expires_unix}\n");
+    let mut text = format!("# desklink handoff v1\nexpires\t{expires_unix}\n");
     if let Some((id, name)) = hosting {
         text += &format!("hosting\t{id}\t{}\t{expires_unix}\n", clean(name));
     }
@@ -786,7 +786,7 @@ pub(super) async fn renew(sh: &Arc<Shared>, detoured: bool) -> Result<()> {
     Ok(())
 }
 
-/// The node of `remote-control host` and of the service's helper: no window.
+/// The node of `desklink host` and of the service's helper: no window.
 pub(crate) async fn start_local(opts: Options) -> Result<Node> {
     // Bind before going online: a bad runtime directory or an occupied
     // socket must fail startup, not leave an unreachable background node.

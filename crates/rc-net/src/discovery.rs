@@ -1,4 +1,4 @@
-//! LAN UDP discovery packets (`RCD1`, port 47821).
+//! LAN UDP discovery packets (`DLK1`, port 47831).
 
 use std::{
     collections::BTreeMap,
@@ -13,8 +13,8 @@ use iroh::Endpoint;
 use iroh_base::PublicKey;
 use tokio::{io::ReadBuf, net::UdpSocket};
 
-pub const PORT: u16 = 47821;
-const MAGIC: &[u8; 4] = b"RCD1";
+pub const PORT: u16 = 47831;
+const MAGIC: &[u8; 4] = b"DLK1";
 const QUERY: u8 = 1;
 const ANSWER: u8 = 2;
 

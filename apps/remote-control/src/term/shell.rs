@@ -203,7 +203,7 @@ pub fn open_for_session() {
     }
 }
 
-/// A terminal window with `remote-control shell` to `id`: Windows Terminal, else a console window.
+/// A terminal window with `desklink shell` to `id`: Windows Terminal, else a console window.
 #[cfg(windows)]
 pub fn open_window(id: iroh::EndpointId, _name: &str) -> Result<()> {
     use std::os::windows::process::CommandExt;
@@ -214,7 +214,7 @@ pub fn open_window(id: iroh::EndpointId, _name: &str) -> Result<()> {
     // Pass a fixed title to wt.exe because wt parses `;` in `--title` as a subcommand separator;
     // `shell_inner` sets the sanitized `{name} · 终端` title via OSC 0 once connected.
     // A GUI-subsystem child does not receive ConPTY automatically; `cmd /c start /wait /b`
-    // hosts the ConPTY and waits while `remote-control shell` attaches to it.
+    // hosts the ConPTY and waits while `desklink shell` attaches to it.
     // Never inherit the caller's stdio (a viewer window's stdout is piped to the lobby for `@status`).
     let wt = std::process::Command::new("wt.exe")
         .args(["-w", "new", "new-tab", "--title", tr("终端", "Terminal"), "cmd.exe", "/d", "/c", "start", "remote control", "/wait", "/b"])
@@ -249,7 +249,7 @@ pub fn open_window(id: iroh::EndpointId, _name: &str) -> Result<()> {
     Ok(())
 }
 
-/// macOS: a Terminal window with `remote-control shell` to `id`.
+/// macOS: a Terminal window with `desklink shell` to `id`.
 #[cfg(target_os = "macos")]
 pub fn open_window(id: iroh::EndpointId, _name: &str) -> Result<()> {
     use std::process::Stdio;
@@ -361,7 +361,7 @@ fn ensure_console() {
 #[cfg(unix)]
 fn ensure_console() {}
 
-/// `remote-control shell`: PowerShell there, in this console window. A
+/// `desklink shell`: PowerShell there, in this console window. A
 /// failure stays on screen until a key, since the window closes after.
 pub fn shell(device: &str) -> Result<i32> {
     crate::i18n::init_from_key(&net::default_key_path());

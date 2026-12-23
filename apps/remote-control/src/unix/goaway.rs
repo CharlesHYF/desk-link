@@ -18,11 +18,11 @@ mod power;
 
 /// Windows service events; unused on Unix.
 #[cfg(target_os = "macos")]
-pub const HELPER_STOP: &str = "remote-control-helper-stop";
+pub const HELPER_STOP: &str = "desklink-helper-stop";
 #[cfg(target_os = "macos")]
-pub const HELPER_SHUTDOWN: &str = "remote-control-helper-shutdown";
+pub const HELPER_SHUTDOWN: &str = "desklink-helper-shutdown";
 #[cfg(target_os = "macos")]
-pub const HELPER_HANDOFF: &str = "remote-control-helper-handoff";
+pub const HELPER_HANDOFF: &str = "desklink-helper-handoff";
 
 /// Time for the sessions' close frames to go out before the process ends.
 const GRACE: Duration = Duration::from_secs(2);

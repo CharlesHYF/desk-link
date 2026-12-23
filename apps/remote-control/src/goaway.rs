@@ -42,16 +42,16 @@ use windows::{
 
 use crate::{log, net};
 
-pub(crate) const WINDOW_CLASS: windows::core::PCWSTR = w!("remote-control-goaway");
+pub(crate) const WINDOW_CLASS: windows::core::PCWSTR = w!("desklink-goaway");
 
 /// Set by the service to stop its helper (service stopped).
-pub const HELPER_STOP: &str = r"Global\remote-control-helper-stop";
+pub const HELPER_STOP: &str = r"Global\desklink-helper-stop";
 /// Set by the service when Windows is shutting down.
-pub const HELPER_SHUTDOWN: &str = r"Global\remote-control-helper-shutdown";
+pub const HELPER_SHUTDOWN: &str = r"Global\desklink-helper-shutdown";
 /// Set by the service when the active console session moved (e.g. unlocking
 /// from Winlogon or switching user) so the helper hands off seamlessly and
 /// viewers automatically reconnect instead of exiting.
-pub const HELPER_HANDOFF: &str = r"Global\remote-control-helper-handoff";
+pub const HELPER_HANDOFF: &str = r"Global\desklink-helper-handoff";
 
 /// Windows ends the process soon after the handler returns: this long for
 /// the sessions' close frames to go out.
@@ -247,7 +247,7 @@ fn window_thread() -> windows::core::Result<()> {
         let hwnd = CreateWindowExW(
             WS_EX_TOOLWINDOW,
             class,
-            &HSTRING::from("remote-control"),
+            &HSTRING::from("desklink"),
             WS_POPUP,
             0,
             0,

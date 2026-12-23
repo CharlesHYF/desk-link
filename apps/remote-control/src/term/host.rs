@@ -290,8 +290,8 @@ async fn serve_exec(
     let elevated = open.is_elevated();
     if elevated && service && !ai_admin {
         let msg = tr(
-            "目标设备未允许 AI 管理员提权（可在被控端执行 remote-control set ai-admin on 开启）",
-            "Remote host has AI admin elevation disabled (enable via `remote-control set ai-admin on`)",
+            "目标设备未允许 AI 管理员提权（可在被控端执行 desklink set ai-admin on 开启）",
+            "Remote host has AI admin elevation disabled (enable via `desklink set ai-admin on`)",
         );
         let _ = out.send((STDERR, format!("{msg}\n").into_bytes())).await;
         let _ = out.send(exit_frame(1)).await;

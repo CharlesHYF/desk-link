@@ -30,7 +30,7 @@ pub fn user_data_dir() -> PathBuf {
     env::var_os("XDG_DATA_HOME").map(PathBuf::from)
         .filter(|dir| dir.is_absolute())
         .unwrap_or_else(|| home_dir().join(".local/share"))
-        .join("remote-control")
+        .join("desklink")
 }
 
 static KEY: OnceLock<PathBuf> = OnceLock::new();

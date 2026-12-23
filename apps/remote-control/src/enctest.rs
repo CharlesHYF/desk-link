@@ -1,4 +1,4 @@
-//! `remote-control enc-test`: checks, on this machine's encoder, how closely
+//! `desklink enc-test`: checks, on this machine's encoder, how closely
 //! encoded frames follow the bitrate the sender asks for: after a lasting
 //! change, and for a single frame. No network. The content is the screen
 //! captured once and then scrolled a little every frame (like scrolling a

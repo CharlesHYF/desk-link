@@ -5,7 +5,7 @@
 //!
 //! WGC does not start as SYSTEM (0x80070424) and cannot see the Winlogon
 //! desktop (lock, login and UAC screens). So the service's helper (SYSTEM)
-//! runs `remote-control capture-agent` as the console user, which captures
+//! runs `desklink capture-agent` as the console user, which captures
 //! and hands every frame over in a texture shared on the graphics card,
 //! guarded by a keyed mutex (key 0: the agent's turn, 1: the helper's). On
 //! Winlogon the helper duplicates with DXGI as before (`capture`).
@@ -448,7 +448,7 @@ fn drain_agent_cmds(cmds: impl IntoIterator<Item = AgentCmd>) -> (Option<String>
     (open_next, paused)
 }
 
-/// `remote-control capture-agent <target>`, started by the helper as the
+/// `desklink capture-agent <target>`, started by the helper as the
 /// console user: captures the target into the shared ring and tells the
 /// helper about each frame on stdout. A line `open <target>` on stdin moves
 /// it to another display or window (new ring textures follow), so switching

@@ -1,4 +1,4 @@
-//! Per-device audio settings kept in `%APPDATA%\remote-control\audio.txt`:
+//! Per-device audio settings kept in `%APPDATA%\com.charleshyf.desklink\audio.txt`:
 //! `<device_id>\t<enabled 0|1>\t<mono|stereo>\t<host_muted 0|1>[\t<opus|lossless>[\t<vol 0..=100>[\t<host_vol 0..=100>]]]`.
 //! Non-default entries only.
 

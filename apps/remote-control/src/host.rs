@@ -87,7 +87,7 @@ pub struct HostArgs {
 }
 
 impl HostArgs {
-    /// The defaults of `remote-control host` (for the lobby).
+    /// The defaults of `desklink host` (for the lobby).
     pub fn defaults() -> HostArgs {
         #[derive(clap::Parser)]
         struct P {

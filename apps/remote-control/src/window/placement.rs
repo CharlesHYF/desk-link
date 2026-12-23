@@ -15,7 +15,7 @@ use crate::{log, vp::letterbox};
 
 use super::{WM_APP_FULLSCREEN, hwnd, install_hook, picture, pinned_display, refresh_cursor, set_focused};
 
-/// Per-device viewer window placement kept in `%APPDATA%\remote-control\window.txt`:
+/// Per-device viewer window placement kept in `%APPDATA%\com.charleshyf.desklink\window.txt`:
 /// `<device_id>\t<left>\t<top>\t<right>\t<bottom>\t<maximized 0|1>\t<fullscreen 0|1>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct WindowPref {

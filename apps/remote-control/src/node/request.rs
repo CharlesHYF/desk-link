@@ -1199,12 +1199,12 @@ fn row(st: &St, id: &EndpointId, listed: bool, auto: bool, name: &str, network: 
 }
 
 /// The pipe the lobby uses to reach the node in the service's helper.
-pub const PIPE: &str = r"\\.\pipe\remote-control-node";
+pub const PIPE: &str = r"\\.\pipe\desklink-node";
 
 /// The pipe of a node without the service (in the lobby or `host`) in
-/// Windows session `session`, for `remote-control ctl`.
+/// Windows session `session`, for `desklink ctl`.
 fn user_pipe(session: u32) -> String {
-    format!(r"\\.\pipe\remote-control-node-s{session}")
+    format!(r"\\.\pipe\desklink-node-s{session}")
 }
 
 /// `RC_NODE_PIPE` (tests): a second node with its own device key next to
@@ -1277,7 +1277,7 @@ pub fn call(req: &str) -> Result<String> {
             sessions.push(console);
         }
     }
-    let mut last = anyhow!("no remote-control is running");
+    let mut last = anyhow!("no desklink is running");
     for s in sessions {
         match crate::pipe::call(&user_pipe(s), req, wait) {
             Ok(a) => return Ok(a),

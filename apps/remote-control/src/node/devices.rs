@@ -68,8 +68,8 @@ impl Node {
             // A code issued while the lobby is closed cannot admit a guest.
             if !self.sh.lobby_open(&st) {
                 return Err(anyhow!("{}", crate::i18n::tr(
-                    "请先打开 Remote Control 大厅，再生成连接码",
-                    "Open the Remote Control lobby before generating a connection code",
+                    "请先打开 DeskLink 大厅，再生成连接码",
+                    "Open the DeskLink lobby before generating a connection code",
                 )));
             }
             let mut token = [0u8; 8];
@@ -165,8 +165,8 @@ impl Node {
             if BatchCode::find(text).is_some() || text.contains("rcb1") {
                 #[cfg(win_mac_desktop)]
                 return Err(anyhow!("{}", crate::i18n::tr(
-                    "这是批量注册码，请通过 `remote-control set allow <注册码>` 或 deploy.toml 使用",
-                    "This is a batch enrollment code; use `remote-control set allow <code>` or deploy.toml",
+                    "这是批量注册码，请通过 `desklink set allow <注册码>` 或 deploy.toml 使用",
+                    "This is a batch enrollment code; use `desklink set allow <code>` or deploy.toml",
                 )));
                 #[cfg(not(win_mac_desktop))]
                 return Err(anyhow!("{}", crate::i18n::tr(

@@ -111,7 +111,7 @@ async fn ask(peer: &str, peer_id: Option<EndpointId>, purpose: &str, preview: Op
     // The foreground host has no lobby. Use the installed desktop's question
     // dialog, never a background default. Cancelling the future closes it.
     let device_label = crate::i18n::tr("设备", "Device");
-    let title = format!("--title={}", crate::i18n::tr("远程控制", "Remote Control"));
+    let title = format!("--title={}", crate::i18n::"DeskLink");
     let text = format!("{device_label}: {peer}\n\n{purpose}");
     let mut prompt = tokio::process::Command::new("zenity");
     prompt.args(["--question", "--no-markup", "--default-cancel", &title, "--text", &text]);

@@ -53,7 +53,7 @@ impl Pulse {
         let deadline = Instant::now() + Duration::from_secs(3);
         ensure!(running(), "audio stopped");
         let mut mainloop = Mainloop::new().context("PulseAudio mainloop")?;
-        let mut ctx = Context::new(&mainloop, "Remote Control").context("PulseAudio context")?;
+        let mut ctx = Context::new(&mainloop, "DeskLink").context("PulseAudio context")?;
         ctx.connect(None, context::FlagSet::NOAUTOSPAWN, None)?;
         while ctx.get_state() != context::State::Ready {
             pause(running, deadline)?;

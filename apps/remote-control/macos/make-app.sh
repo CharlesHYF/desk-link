@@ -1,11 +1,11 @@
 #!/bin/bash
-# Wraps a macOS remote-control binary into "Remote Control.app" (Info.plist,
+# Wraps a macOS desklink binary into "DeskLink.app" (Info.plist,
 # icon, code signature). macOS grants Screen Recording and Accessibility to
 # the app, so hosting needs the bundle; viewing works from the bare binary too.
 #
 #   apps/remote-control/macos/make-app.sh [binary] [output dir]
 #
-# binary:     default target/debug/remote-control (build it first)
+# binary:     default target/debug/desklink (build it first)
 # output dir: default target/macos
 # RC_BUILD_VERSION   the version to write (default: the workspace version)
 # RC_SIGN_MODE       debug (default for local builds and existing CI artifacts)
@@ -17,7 +17,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-bin=${1:-$root/target/debug/remote-control}
+bin=${1:-$root/target/debug/desklink}
 out=${2:-$root/target/macos}
 version=${RC_BUILD_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)}
 mode=${RC_SIGN_MODE-debug}
@@ -29,7 +29,7 @@ case "$mode" in
         dev_pw="$HOME/Library/Keychains/rc-dev-signing.password"
         if [ -z "$identity" ] && [ -f "$dev_kc" ] && [ -f "$dev_pw" ]; then
             security unlock-keychain -p "$(cat "$dev_pw")" "$dev_kc"
-            identity="Remote Control Dev"
+            identity="DeskLink Dev"
             sign_args=(--keychain "$dev_kc")
         fi
         identity=${identity:--}
@@ -51,7 +51,7 @@ esac
 # Build on the destination filesystem. Nothing touches the old app until
 # the new bundle has passed verification.
 mkdir -p "$out"
-dest="$out/Remote Control.app"
+dest="$out/DeskLink.app"
 if [[ -L "$dest" || ( -e "$dest" && ! -d "$dest" ) ]]; then
     echo "refusing to replace non-directory or symbolic link: $dest" >&2
     exit 1
@@ -59,9 +59,9 @@ fi
 tmp=$(mktemp -d "$out/.rc-app.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-app="$tmp/Remote Control.app"
+app="$tmp/DeskLink.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin" "$app/Contents/MacOS/remote-control"
+cp "$bin" "$app/Contents/MacOS/desklink"
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
@@ -75,7 +75,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$tmp/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier com.rc.remote-control "$app"
+codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier com.charleshyf.desklink "$app"
 if [ "$mode" = release ]; then
     # Check the resolved leaf too; the supplied identity is only a search string.
     codesign --verify --strict -R='anchor apple generic and certificate leaf[subject.CN] = "Developer ID Application:"*' "$app"
@@ -91,7 +91,7 @@ import Darwin
 let src = CommandLine.arguments[1], dst = CommandLine.arguments[2]
 let flags = access(dst, F_OK) == 0 ? RENAME_SWAP : RENAME_EXCL
 if renamex_np(src, dst, UInt32(flags)) != 0 {
-    perror("cannot install Remote Control.app")
+    perror("cannot install DeskLink.app")
     exit(1)
 }
 SWIFT

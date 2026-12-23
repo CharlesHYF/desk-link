@@ -4,7 +4,7 @@
 use super::*;
 use crate::gdi::{self, Canvas, rect, rgb};
 
-const CLASS: PCWSTR = w!("remote-control-notice");
+const CLASS: PCWSTR = w!("desklink-notice");
 const HIDE_TIMER: usize = 1;
 const BG: u32 = 0x1f2228;
 

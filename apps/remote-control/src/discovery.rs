@@ -68,7 +68,7 @@ fn detect_windows_form() -> u8 {
 pub type Answerer = Arc<dyn Fn(Option<EndpointId>) -> Option<String> + Send + Sync>;
 
 /// Answers queries until the endpoint closes. Logs and gives up if the port
-/// is taken (another remote-control on this computer answers already).
+/// is taken (another desklink on this computer answers already).
 pub fn respond(ep: Endpoint, answer: Answerer) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let form = local_device_form();

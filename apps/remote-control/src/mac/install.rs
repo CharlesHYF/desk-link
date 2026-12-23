@@ -34,7 +34,7 @@ pub fn service_running() -> Option<bool> {
     None
 }
 
-const AGENT_LABEL: &str = "com.remote-control.lobby";
+const AGENT_LABEL: &str = "com.charleshyf.desklink.lobby";
 
 fn agent_plist() -> PathBuf {
     crate::macsys::home_dir().join("Library/LaunchAgents").join(format!("{AGENT_LABEL}.plist"))
@@ -118,7 +118,7 @@ pub fn report_to_lobby(_user_key: Option<&Path>) -> Result<()> {
 
 pub fn install(_allow: &[EndpointId], _user_key: Option<&Path>, _lobby: Option<u32>) -> Result<()> {
     bail!(
-        "the background service is Windows only; on a Mac, `remote-control set boot on` (or the lobby's settings) starts the lobby at login"
+        "the background service is Windows only; on a Mac, `desklink set boot on` (or the lobby's settings) starts the lobby at login"
     )
 }
 

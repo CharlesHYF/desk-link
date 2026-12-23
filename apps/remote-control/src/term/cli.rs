@@ -29,12 +29,12 @@ command (124 on timeout, 255 on local/connection error). Remote exec requires au
 allows it.
 
 Examples:
-  remote-control exec laptop \"git status\"
-  remote-control exec laptop --shell cmd \"dir /b\"
-  remote-control exec laptop --shell wsl \"uname -a\"
-  remote-control exec laptop --cwd D:\\proj --timeout 60 \"cargo test\"
-  remote-control exec laptop --detach \"cargo build --release\"
-  remote-control exec laptop --stdin << 'EOF'
+  desklink exec laptop \"git status\"
+  desklink exec laptop --shell cmd \"dir /b\"
+  desklink exec laptop --shell wsl \"uname -a\"
+  desklink exec laptop --cwd D:\\proj --timeout 60 \"cargo test\"
+  desklink exec laptop --detach \"cargo build --release\"
+  desklink exec laptop --stdin << 'EOF'
     $x = 'no quoting pain'
     Write-Output $x
   EOF";
@@ -46,11 +46,11 @@ and ~ refers to that folder. Folders are copied recursively, and existing files 
 Use --exclude (repeatable) to skip directories/globs like .git, target, node_modules, or *.log.
 
 Examples:
-  remote-control cp ./report.pdf laptop:Desktop
-  remote-control cp --exclude .git --exclude target .\\proj laptop:D:\\proj
-  remote-control cp --exclude node_modules --max-size 200 laptop:D:\\app .\\app";
+  desklink cp ./report.pdf laptop:Desktop
+  desklink cp --exclude .git --exclude target .\\proj laptop:D:\\proj
+  desklink cp --exclude node_modules --max-size 200 laptop:D:\\app .\\app";
 
-/// Options for CLI `remote-control exec`.
+/// Options for CLI `desklink exec`.
 #[derive(Clone, Debug)]
 pub struct ExecCliOpts {
     pub cwd: Option<String>,
@@ -82,7 +82,7 @@ impl Default for ExecCliOpts {
     }
 }
 
-/// Options for CLI `remote-control cp`.
+/// Options for CLI `desklink cp`.
 #[derive(Clone, Debug, Default)]
 pub struct CpCliOpts {
     pub excludes: Vec<String>,
@@ -119,7 +119,7 @@ pub fn truncate_output(bytes: &[u8], max_bytes: usize) -> (Vec<u8>, bool) {
     (out, true)
 }
 
-/// `remote-control exec`: runs one command/script on `device` with full v2 agent options.
+/// `desklink exec`: runs one command/script on `device` with full v2 agent options.
 pub fn exec_with_opts(device: &str, command: &str, opts: ExecCliOpts) -> Result<i32> {
     use std::io::IsTerminal;
     crate::i18n::init_from_key(&net::default_key_path());
@@ -173,8 +173,8 @@ pub fn exec_with_opts(device: &str, command: &str, opts: ExecCliOpts) -> Result<
             bail!(
                 "{}",
                 tr(
-                    "对方的 remote-control 版本较旧，不支持 --stdin / --detach / --shell 等新参数，请更新对方客户端",
-                    "Remote peer is running an older remote-control version that does not support --stdin / --detach / --shell; please update the remote peer",
+                    "对方的 desklink 版本较旧，不支持 --stdin / --detach / --shell 等新参数，请更新对方客户端",
+                    "Remote peer is running an older desklink version that does not support --stdin / --detach / --shell; please update the remote peer",
                 )
             );
         }
@@ -316,9 +316,9 @@ pub fn exec_with_opts(device: &str, command: &str, opts: ExecCliOpts) -> Result<
                 eprintln!(
                     "{}",
                     if is_en() {
-                        format!("remote-control: command timed out after {}s (exit 124)", opts.timeout_secs)
+                        format!("desklink: command timed out after {}s (exit 124)", opts.timeout_secs)
                     } else {
-                        format!("remote-control: 命令执行超时（{} 秒，退出码 124）", opts.timeout_secs)
+                        format!("desklink: 命令执行超时（{} 秒，退出码 124）", opts.timeout_secs)
                     }
                 );
             }
@@ -333,7 +333,7 @@ pub(super) fn remote_side(s: &str) -> Option<(&str, &str)> {
     (d.chars().count() > 1).then_some((d, p))
 }
 
-/// `remote-control cp`: one side is `device:path`. A folder goes with everything in it.
+/// `desklink cp`: one side is `device:path`. A folder goes with everything in it.
 pub fn cp_with_opts(from: &str, to: &str, opts: CpCliOpts) -> Result<()> {
     crate::i18n::init_from_key(&net::default_key_path());
     let (what, device, remote, local) = match (remote_side(from), remote_side(to)) {
@@ -372,7 +372,7 @@ pub fn cp_with_opts(from: &str, to: &str, opts: CpCliOpts) -> Result<()> {
             bail!(
                 "{}",
                 tr(
-                    "对方的 remote-control 版本较旧，不支持下载时使用 --exclude / --max-size，请更新对方客户端",
+                    "对方的 desklink 版本较旧，不支持下载时使用 --exclude / --max-size，请更新对方客户端",
                     "Remote peer is running an older version that does not support --exclude / --max-size on download; please update the remote peer",
                 )
             );
@@ -439,7 +439,7 @@ fn gui_call(device: &str, req: &crate::agent_gui::GuiReq) -> Result<(serde_json:
             bail!(
                 "{}",
                 tr(
-                    "对方的 remote-control 版本较旧，不支持 GUI 远控命令（windows/shot/ui），请更新对方客户端",
+                    "对方的 desklink 版本较旧，不支持 GUI 远控命令（windows/shot/ui），请更新对方客户端",
                     "Remote peer is running an older version without GUI agent commands (windows/shot/ui); please update the remote peer",
                 )
             );
@@ -467,7 +467,7 @@ fn gui_call(device: &str, req: &crate::agent_gui::GuiReq) -> Result<(serde_json:
     })
 }
 
-/// `remote-control windows <device>`
+/// `desklink windows <device>`
 #[cfg(win_mac_desktop)]
 pub fn windows(device: &str, filter: Option<&str>, wait_secs: f64, json: bool) -> Result<()> {
     let wait_ms = (wait_secs.clamp(0.0, 30.0) * 1000.0) as u32;
@@ -534,7 +534,7 @@ pub fn parse_region(s: &str) -> Result<[i32; 4]> {
 }
 
 #[cfg(win_mac_desktop)]
-/// `remote-control shot <device>`
+/// `desklink shot <device>`
 #[allow(clippy::too_many_arguments)]
 pub fn shot(
     device: &str,
@@ -607,7 +607,7 @@ pub fn shot(
     Ok(())
 }
 
-/// `remote-control ui <device> ...`
+/// `desklink ui <device> ...`
 #[cfg(win_mac_desktop)]
 pub fn ui(device: &str, req: crate::agent_gui::GuiReq, json: bool) -> Result<()> {
     let is_tree = matches!(req, crate::agent_gui::GuiReq::UiTree { .. });

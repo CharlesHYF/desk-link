@@ -67,15 +67,15 @@ pub(super) fn set_drawable(drawable: bool) {
 // No clipboard/file contents, peer names or user strings in notification previews.
 pub(super) fn notify_text() {
     notify(tr(
-        r#"display notification "收到新文字，请打开大厅查看" with title "Remote Control""#,
-        r#"display notification "New text received. Open the lobby to view it." with title "Remote Control""#,
+        r#"display notification "收到新文字，请打开大厅查看" with title "DeskLink""#,
+        r#"display notification "New text received. Open the lobby to view it." with title "DeskLink""#,
     ));
 }
 
 pub(super) fn notify_transfer() {
     notify(tr(
-        r#"display notification "有新的传输会话，请打开大厅查看" with title "Remote Control""#,
-        r#"display notification "A transfer session has started. Open the lobby to view it." with title "Remote Control""#,
+        r#"display notification "有新的传输会话，请打开大厅查看" with title "DeskLink""#,
+        r#"display notification "A transfer session has started. Open the lobby to view it." with title "DeskLink""#,
     ));
 }
 
@@ -249,7 +249,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
     if let Some(button) = item.button(mtm) {
         let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
             &NSString::from_str("display.2"),
-            Some(&NSString::from_str("Remote Control")),
+            Some(&NSString::from_str("DeskLink")),
         );
         match image {
             Some(img) => {
@@ -258,9 +258,9 @@ pub(crate) fn install(mtm: MainThreadMarker) {
             }
             None => button.setTitle(&NSString::from_str("RC")),
         }
-        button.setToolTip(Some(&NSString::from_str("Remote Control")));
+        button.setToolTip(Some(&NSString::from_str("DeskLink")));
     }
-    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Remote Control"));
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("DeskLink"));
     let entry = |title: &str, action, key: &str| {
         let it = unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(title), Some(action), &NSString::from_str(key))
@@ -268,7 +268,7 @@ pub(crate) fn install(mtm: MainThreadMarker) {
         unsafe { it.setTarget(Some(&target)) };
         it
     };
-    menu.addItem(&entry(tr("打开 Remote Control", "Open Remote Control"), sel!(openLobby:), ""));
+    menu.addItem(&entry(tr("打开 DeskLink", "Open DeskLink"), sel!(openLobby:), ""));
     menu.addItem(&entry(tr("恢复最小化窗口", "Restore minimized windows"), sel!(restoreWindows:), ""));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu.addItem(&entry(tr("退出", "Quit"), sel!(quitLobby:), ""));

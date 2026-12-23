@@ -1,4 +1,4 @@
-//! remote-control: a shared node and CLI, plus host/viewer windows in desktop builds.
+//! desklink: a shared node and CLI, plus host/viewer windows in desktop builds.
 //! With no arguments the desktop opens the lobby; headless builds show help.
 
 #![cfg_attr(not(test), windows_subsystem = "windows")]
@@ -791,7 +791,7 @@ fn exit_with(r: Result<i32>) -> Result<()> {
     match r {
         Ok(code) => std::process::exit(code),
         Err(e) => {
-            eprintln!("remote-control: {e:#}");
+            eprintln!("desklink: {e:#}");
             std::process::exit(255)
         }
     }

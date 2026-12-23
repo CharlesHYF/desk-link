@@ -484,7 +484,7 @@ fn close_reason_text_for(err: &ConnectionError, en: bool) -> String {
             "The computer is already being controlled or waiting for approval.",
         ),
         CLOSE_SHUTDOWN => tr_for(en, "对方电脑正在关机或重启", "The computer is shutting down or restarting."),
-        CLOSE_STOPPED => tr_for(en, "对方电脑的远控程序已关闭", "Remote Control is closed on the computer."),
+        CLOSE_STOPPED => tr_for(en, "对方电脑的远控程序已关闭", "DeskLink is closed on the computer."),
         CLOSE_TAKEN_OVER => tr_for(en, "已被另一台设备接管", "Taken over by another device."),
         CLOSE_DENIED => tr_for(en, "电脑端未允许此连接", "The computer denied this connection."),
         CLOSE_NO_ANSWER => tr_for(en, "电脑端未确认连接请求", "The computer did not confirm the connection request."),
@@ -523,8 +523,8 @@ fn hint_text_for(what: u8, en: bool) -> &'static str {
         HINT_LOCKED => tr_for(en, "对方电脑已锁屏", "The computer is locked."),
         HINT_MAC_PERMISSION => tr_for(
             en,
-            "对方的 Mac 还没允许录制屏幕：请对方在 系统设置 › 隐私与安全性 › 录屏与系统录音（及辅助功能）里打开 Remote Control，再重新打开它",
-            "On the Mac, open System Settings › Privacy & Security. Allow Remote Control under Screen & System Audio Recording and Accessibility, then reopen the app.",
+            "对方的 Mac 还没允许录制屏幕：请对方在 系统设置 › 隐私与安全性 › 录屏与系统录音（及辅助功能）里打开 DeskLink，再重新打开它",
+            "On the Mac, open System Settings › Privacy & Security. Allow DeskLink under Screen & System Audio Recording and Accessibility, then reopen the app.",
         ),
         HINT_ELEVATED => tr_for(
             en,

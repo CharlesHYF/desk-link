@@ -151,8 +151,8 @@ async fn join_tailnet(ep: &Endpoint) {
     let _ = tokio::time::timeout(TAILNET_WAIT, joined).await;
 }
 
-/// Stable listener for paired LAN/VPN peers. UDP 47821 is reserved for discovery.
-pub(crate) const NODE_UDP_PORT: u16 = 47820;
+/// Stable listener for paired LAN/VPN peers. UDP 47831 is reserved for discovery.
+pub(crate) const NODE_UDP_PORT: u16 = 47830;
 
 /// The node's long-lived endpoint: lobby links, and the host side of sessions.
 pub async fn node_endpoint(secret: SecretKey, relays: &Relays) -> Result<Endpoint> {
@@ -197,11 +197,11 @@ pub fn home_relay(ep: &Endpoint) -> Option<RelayUrl> {
     ep.addr().relay_urls().next().cloned()
 }
 
-/// `%APPDATA%\remote-control\device.key` unless overridden.
+/// `%APPDATA%\com.charleshyf.desklink\device.key` unless overridden.
 #[cfg(windows)]
 pub fn default_key_path() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-    base.join("remote-control").join("device.key")
+    base.join("com.charleshyf.desklink").join("device.key")
 }
 
 /// The platform's per-user data directory unless overridden.
@@ -235,7 +235,7 @@ impl IdLock {
                 Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => {
                     if std::time::Instant::now() >= until {
                         return Err(anyhow!(
-                            "another remote-control process is online with this device key ({})",
+                            "another desklink process is online with this device key ({})",
                             key.display()
                         ));
                     }
@@ -270,7 +270,7 @@ impl IdLock {
             }
             if std::time::Instant::now() >= until {
                 return Err(anyhow!(
-                    "another remote-control process is online with this device key ({})",
+                    "another desklink process is online with this device key ({})",
                     key.display()
                 ));
             }

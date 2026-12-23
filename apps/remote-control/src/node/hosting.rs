@@ -899,8 +899,8 @@ async fn dial_fresh(sh: &Arc<Shared>, target: EndpointId, alpn: &[u8]) -> Result
             bail!(
                 "{}",
                 crate::i18n::tr(
-                    "对方的 remote-control 版本太旧，没有终端功能，请对方更新",
-                    "The remote peer's remote-control version is too old and lacks terminal support; ask them to update",
+                    "对方的 desklink 版本太旧，没有终端功能，请对方更新",
+                    "The remote peer's desklink version is too old and lacks terminal support; ask them to update",
                 )
             )
         }

@@ -359,7 +359,7 @@ impl Drop for Clipboard {
 fn create_window() -> Result<HWND> {
     unsafe {
         let inst = GetModuleHandleW(None)?;
-        let class = w!("remote-control-clipboard");
+        let class = w!("desklink-clipboard");
         let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
         // Fails harmlessly when an earlier session registered it.
         RegisterClassW(&wc);
@@ -475,7 +475,7 @@ fn read(hwnd: HWND) -> Result<Option<Content>> {
     r
 }
 
-/// Copied files on the clipboard, one path per line on stdout (`remote-control
+/// Copied files on the clipboard, one path per line on stdout (`desklink
 /// clip-files`). Run as the user by a host running as SYSTEM, which Windows
 /// does not show the files that programs copy through OLE (Explorer, for one).
 pub fn print_copied_files() -> Result<()> {

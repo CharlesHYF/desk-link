@@ -3,7 +3,7 @@
 //! Lets an administrator export a single `deploy.toml` (or PowerShell snippet)
 //! containing pre-authorized controllers (`allow`), private relay codes
 //! (`relays`), and unattended host settings, then drop it next to
-//! `remote-control.exe` (or pass it to `remote-control deploy --config ...`)
+//! `desklink.exe` (or pass it to `desklink deploy --config ...`)
 //! for zero-touch provisioning with manual-only update policy.
 
 use std::path::{Path, PathBuf};
@@ -27,7 +27,7 @@ use crate::{
 
 #[derive(Args)]
 pub struct DeployArgs {
-    /// Path to deploy.toml (default: deploy.toml next to remote-control.exe).
+    /// Path to deploy.toml (default: deploy.toml next to desklink.exe).
     #[arg(short = 'c', long)]
     pub config: Option<PathBuf>,
     /// Override device key path (default: device.key in the current user's app data directory).
@@ -240,8 +240,8 @@ fn quote(s: &str) -> String {
 /// Renders a clean, human-readable `deploy.toml` file for batch provisioning.
 pub fn render_deploy_toml(cfg: &DeployConfig) -> String {
     let mut out = String::new();
-    out.push_str("# Remote Control batch deployment config (manual-only updates)\n");
-    out.push_str("# Place next to remote-control.exe or run: remote-control.exe deploy --config deploy.toml\n\n");
+    out.push_str("# DeskLink batch deployment config (manual-only updates)\n");
+    out.push_str("# Place next to desklink.exe or run: desklink.exe deploy --config deploy.toml\n\n");
     if let Some(name) = &cfg.name
         && !name.is_empty()
     {
@@ -287,7 +287,7 @@ pub fn render_deploy_toml(cfg: &DeployConfig) -> String {
 pub fn export_config(cfg: &DeployConfig) -> Result<PathBuf> {
     #[cfg(windows)]
     let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")
-        .context("cannot locate the current user's local app data")?).join("remote-control");
+        .context("cannot locate the current user's local app data")?).join("com.charleshyf.desklink");
     #[cfg(unix)]
     let base = crate::service::user_data_dir();
     let path = base.join("deploy-export").join("deploy.toml");
@@ -304,7 +304,7 @@ pub fn export_config(cfg: &DeployConfig) -> Result<PathBuf> {
 /// Use a private, one-use temp file; never leave a live bootstrap beside the executable.
 pub fn render_powershell_command(cfg: &DeployConfig) -> String {
     let toml = render_deploy_toml(cfg);
-    format!("$cfg = @'\n{toml}'@\n$p = New-TemporaryFile -ErrorAction Stop\ntry {{\n  Set-Content -Encoding UTF8 -LiteralPath $p.FullName -Value $cfg -ErrorAction Stop\n  $proc = Start-Process -FilePath '.\\remote-control.exe' -ArgumentList ('deploy --config \"' + $p.FullName + '\"') -PassThru -ErrorAction Stop\n  $proc.WaitForExit()\n  if ($proc.ExitCode -ne 0) {{ throw \"Deployment failed ($($proc.ExitCode))\" }}\n}} finally {{ Remove-Item -LiteralPath $p.FullName -Force }}")
+    format!("$cfg = @'\n{toml}'@\n$p = New-TemporaryFile -ErrorAction Stop\ntry {{\n  Set-Content -Encoding UTF8 -LiteralPath $p.FullName -Value $cfg -ErrorAction Stop\n  $proc = Start-Process -FilePath '.\\desklink.exe' -ArgumentList ('deploy --config \"' + $p.FullName + '\"') -PassThru -ErrorAction Stop\n  $proc.WaitForExit()\n  if ($proc.ExitCode -ne 0) {{ throw \"Deployment failed ($($proc.ExitCode))\" }}\n}} finally {{ Remove-Item -LiteralPath $p.FullName -Force }}")
 }
 
 fn find_to_relays(find: Find) -> Vec<RelayUrl> {

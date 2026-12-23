@@ -393,25 +393,25 @@ pub(crate) mod win {
 
     use super::{ALT, CTRL, Hotkey, SHIFT, WIN};
 
-    pub(crate) const TRAY_CLASS: &str = "remote-control-tray";
-    pub(crate) const SESSION_CLASS: &str = "remote-control-session";
-    const PROFILE_PROP: PCWSTR = w!("remote-control.profile-hash");
+    pub(crate) const TRAY_CLASS: &str = "desklink-tray";
+    pub(crate) const SESSION_CLASS: &str = "desklink-session";
+    const PROFILE_PROP: PCWSTR = w!("desklink.profile-hash");
 
     pub(crate) fn wm_reload_hotkeys() -> u32 {
         static MSG: OnceLock<u32> = OnceLock::new();
         *MSG.get_or_init(|| unsafe {
-            RegisterWindowMessageW(w!("remote-control.hotkeys.reload"))
+            RegisterWindowMessageW(w!("desklink.hotkeys.reload"))
         })
     }
 
     pub(crate) fn wm_boss_toggle() -> u32 {
         static MSG: OnceLock<u32> = OnceLock::new();
-        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("remote-control.boss.toggle")) })
+        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("desklink.boss.toggle")) })
     }
 
     pub(crate) fn wm_boss_set() -> u32 {
         static MSG: OnceLock<u32> = OnceLock::new();
-        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("remote-control.boss.set")) })
+        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("desklink.boss.set")) })
     }
 
     pub(crate) fn win32_mods(hotkey: Hotkey) -> HOT_KEY_MODIFIERS {

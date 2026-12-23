@@ -147,10 +147,10 @@ pub fn code(a: CodeArgs) -> Result<()> {
     if a.batch {
         if a.revoke {
             let reply = node::call_here("batch-revoke").with_context(|| {
-                "cannot reach a local Remote Control node; start the lobby, the background service, or `remote-control host` in this session"
+                "cannot reach a local DeskLink node; start the lobby, the background service, or `desklink host` in this session"
             })?;
             if reply.trim() == "err\tunknown request batch-revoke" {
-                bail!("update and restart the running Remote Control service, lobby, or host to match this CLI");
+                bail!("update and restart the running DeskLink service, lobby, or host to match this CLI");
             }
             if reply.starts_with("err\t") {
                 bail!("the node could not revoke the active batch code");
@@ -174,13 +174,13 @@ pub fn code(a: CodeArgs) -> Result<()> {
             bail!("max-devices must be between 1 and {}", crate::batch::MAX_DEVICES_CAP);
         }
         let reply = node::call_here(&format!("batch-code\t{ttl}\t{max_devices}")).with_context(|| {
-            "cannot reach a local Remote Control node; start the lobby, the background service, or `remote-control host` in this session"
+            "cannot reach a local DeskLink node; start the lobby, the background service, or `desklink host` in this session"
         })?;
         println!("{}", format_batch_code_output(&reply, ttl, max_devices, a.json)?);
         return Ok(());
     }
     let reply = node::call_here("code-cli").with_context(|| {
-        "cannot reach a local Remote Control node; start the lobby, the background service, or `remote-control host` in this session"
+        "cannot reach a local DeskLink node; start the lobby, the background service, or `desklink host` in this session"
     })?;
     println!("{}", format_code_output(&reply, a.json)?);
     Ok(())
@@ -188,7 +188,7 @@ pub fn code(a: CodeArgs) -> Result<()> {
 
 fn format_batch_code_output(reply: &str, ttl_hours: u64, max_devices: usize, json: bool) -> Result<String> {
     if reply.trim().starts_with("err\tunknown request batch-code") {
-        bail!("update and restart the running Remote Control service, lobby, or host to match this CLI");
+        bail!("update and restart the running DeskLink service, lobby, or host to match this CLI");
     }
     if reply.starts_with("err\t") {
         bail!("the node could not issue a batch enrollment code");
@@ -223,10 +223,10 @@ fn format_batch_code_output(reply: &str, ttl_hours: u64, max_devices: usize, jso
 fn format_code_output(reply: &str, json: bool) -> Result<String> {
     // Never echo a malformed reply: it may still contain a usable invitation.
     if reply.trim() == "err\tunknown request code-cli" {
-        bail!("update and restart the running Remote Control service, lobby, or host to match this CLI");
+        bail!("update and restart the running DeskLink service, lobby, or host to match this CLI");
     }
     if reply.starts_with("err\t") {
-        bail!("the node could not issue a connection code; in service mode, open the Remote Control lobby first");
+        bail!("the node could not issue a connection code; in service mode, open the DeskLink lobby first");
     }
     let code = reply.strip_prefix("ok\t").ok_or_else(|| anyhow!("unexpected node reply to code request"))?.trim();
     let parsed = ConnCode::decode(code).map_err(|_| anyhow!("invalid connection code returned by node"))?;
@@ -295,7 +295,7 @@ The running lobby or background service takes them at once; with neither
 running they are saved for the next start. Settings belong to the current user.
 
 Example:
-  remote-control set relay rcr1… public off host-only on allow <controller-id-or-rc1-code>";
+  desklink set relay rcr1… public off host-only on allow <controller-id-or-rc1-code>";
 
 #[derive(Args)]
 pub struct SetArgs {
@@ -332,7 +332,7 @@ fn parse_device_target(value: &str) -> Result<DeviceTarget<'_>> {
         let addrs = code.addrs.into_iter().map(|a| a.to_string()).collect();
         return Ok(DeviceTarget::Normal { id: code.device, relays, addrs });
     }
-    bail!("expected a device ID (from `remote-control id` or Settings), connection code, or valid batch enrollment code");
+    bail!("expected a device ID (from `desklink id` or Settings), connection code, or valid batch enrollment code");
 }
 
 /// The node requests for `set`'s pairs, each with what it sets: the name
@@ -380,7 +380,7 @@ fn set_requests(items: &[String]) -> Result<Vec<(String, String)>> {
                     devices.push((format!("revoke {}", id.fmt_short()), format!("revoke-device\t{id}")));
                 }
                 DeviceTarget::Batch { .. } => {
-                    bail!("`revoke` needs a device ID or a single-use connection code; `remote-control code --batch --revoke` revokes an enrollment code");
+                    bail!("`revoke` needs a device ID or a single-use connection code; `desklink code --batch --revoke` revokes an enrollment code");
                 }
             },
             "name" => name.push((format!("name {value}"), format!("set-name\t{value}"))),
@@ -414,7 +414,7 @@ pub fn set(a: SetArgs) -> Result<()> {
         if let Some(k) = a.key {
             opts.key = k;
         }
-        let n = rt.block_on(node::Node::start(opts)).context("start remote-control")?;
+        let n = rt.block_on(node::Node::start(opts)).context("start desklink")?;
         here = Some((rt, n));
     }
     let result = submit_set_requests(&requests, |line| match &here {
@@ -435,7 +435,7 @@ fn submit_set_requests(requests: &[(String, String)], mut request: impl FnMut(&s
     if needs_batch {
         let capability = request("batch-capable").context("could not check batch enrollment support on the local node")?;
         if capability.trim() != "ok" {
-            bail!("update and restart the running Remote Control service, lobby, or host before using a batch enrollment code");
+            bail!("update and restart the running DeskLink service, lobby, or host before using a batch enrollment code");
         }
     }
     for (what, line) in requests {
@@ -662,7 +662,7 @@ fn vdisplay_add(cfg_path: &std::path::Path, width: u16, height: u16, hz: u16) ->
         }
         Err(_) => {
             if !vdisplay_driver::driver_installed() {
-                bail!("未安装虚拟屏驱动（请先运行 remote-control vdisplay install）");
+                bail!("未安装虚拟屏驱动（请先运行 desklink vdisplay install）");
             }
             let mut cfg = vdisplay::PersistentConfig::load(cfg_path);
             let Some(slot) = cfg.next_free_slot() else {
@@ -681,7 +681,7 @@ fn vdisplay_add(cfg_path: &std::path::Path, width: u16, height: u16, hz: u16) ->
             cfg.displays.sort_by_key(|d| d.slot);
             cfg.save(cfg_path)?;
             println!("已保存 虚拟屏 {slot}（{w}×{h} · {hz}Hz，常驻）");
-            println!("提示：当前未运行后台服务或主程序，启动 remote-control 后将自动创建该屏幕。");
+            println!("提示：当前未运行后台服务或主程序，启动 desklink 后将自动创建该屏幕。");
             Ok(())
         }
     }
@@ -876,8 +876,8 @@ mod tests {
     fn code_output_explains_old_node_and_closed_lobby() {
         let old = format_code_output("err\tunknown request code-cli\r\n", false).unwrap_err();
         assert!(old.to_string().contains("update and restart"));
-        let closed = format_code_output("err\tOpen the Remote Control lobby before generating a connection code", true);
-        assert!(closed.unwrap_err().to_string().contains("open the Remote Control lobby"));
+        let closed = format_code_output("err\tOpen the DeskLink lobby before generating a connection code", true);
+        assert!(closed.unwrap_err().to_string().contains("open the DeskLink lobby"));
     }
 
     #[test]

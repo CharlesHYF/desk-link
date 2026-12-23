@@ -214,7 +214,7 @@ fn xvfb_clipfiles_lazy_paste_echo_and_revocation() -> Result<()> {
 }
 
 async fn inbound(runtime: &Path) -> Result<()> {
-    let base = runtime.join("remote-control-clipfiles-v1");
+    let base = runtime.join("desklink-clipfiles-v1");
     let temp = Temp::new()?;
     let dir = temp.0.join(NAME);
     fs::create_dir(&dir)?;

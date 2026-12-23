@@ -532,7 +532,7 @@ impl Capture {
         let cfg = stream_config(c, has_sound);
         let delegate = ProtocolObject::<dyn SCStreamDelegate>::from_ref(&*output);
         let stream = unsafe { SCStream::initWithFilter_configuration_delegate(SCStream::alloc(), &filter, &cfg, Some(delegate)) };
-        let queue = DispatchQueue::new("remote-control.capture", None);
+        let queue = DispatchQueue::new("desklink.capture", None);
         let out = ProtocolObject::<dyn SCStreamOutput>::from_ref(&*output);
         unsafe {
             // A stream with only sound still needs its screen output added,

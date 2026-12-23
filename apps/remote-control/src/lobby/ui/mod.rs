@@ -290,7 +290,7 @@ pub struct App {
     net_check: NetCheck,
     /// 只被控 in this frame's snapshot: no way of controlling other devices.
     pub(super) host_only: bool,
-    /// 远程运维与批量部署 UI 开关（默认隐藏，通过 `remote-control set fleet on` 开启）。
+    /// 远程运维与批量部署 UI 开关（默认隐藏，通过 `desklink set fleet on` 开启）。
     pub(super) fleet_mode: bool,
     pub(super) vdisp_info_open: bool,
     pub(super) vdisp_err_open: bool,
@@ -316,7 +316,7 @@ pub fn run(b: Backend, hidden: bool) -> anyhow::Result<()> {
     host::run(
         host::Config {
             // The preview's own title: nothing that looks for the real lobby's window finds it.
-            title: if super::backend::PREVIEW { "Remote Control 预览" } else { "Remote Control" },
+            title: if super::backend::PREVIEW { "DeskLink 预览" } else { "DeskLink" },
             // The demo's window, title bar included (it is drawn here).
             inner_size: [940.0, 624.0],
             min_inner_size: [720.0, 496.0],

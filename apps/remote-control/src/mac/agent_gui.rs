@@ -1,4 +1,4 @@
-//! macOS: the agent GUI requests (`remote-control windows / shot / ui …` sent
+//! macOS: the agent GUI requests (`desklink windows / shot / ui …` sent
 //! to this Mac). The request and answer types are the ones `agent_gui.rs`
 //! uses on Windows; window listing and screenshots work, UI Automation
 //! trees (`ui tree / invoke / set-value`) have no macOS counterpart yet.

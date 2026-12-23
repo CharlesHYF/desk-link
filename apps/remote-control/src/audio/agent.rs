@@ -50,7 +50,7 @@ fn encode_red_cmd(level: u8) -> [u8; 9] {
     pkt
 }
 
-/// `remote-control audio-agent`: captures system audio in the logged-in user's
+/// `desklink audio-agent`: captures system audio in the logged-in user's
 /// session and writes framed audio packets to stdout.
 pub fn serve() -> Result<()> {
     crate::stats::LOG_STDERR.store(true, Ordering::Relaxed);

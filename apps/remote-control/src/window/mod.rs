@@ -211,7 +211,7 @@ const WM_APP_SESSION_SHORTCUT: u32 = WM_APP + 8;
 
 // Shared registered-message and profile contract with the lobby tray.
 use crate::hotkeys::win as hotkey_win;
-const BOSS_HIDDEN_PROP: PCWSTR = w!("remote-control.boss-hidden");
+const BOSS_HIDDEN_PROP: PCWSTR = w!("desklink.boss-hidden");
 static PROFILE_HASH: OnceLock<usize> = OnceLock::new();
 
 static HOTKEY_PATH: OnceLock<std::path::PathBuf> = OnceLock::new();
@@ -444,7 +444,7 @@ pub fn create(state: Arc<WindowState>, title: &str, client: (u32, u32)) -> Resul
             ..Default::default()
         };
         RegisterClassW(&wc);
-        let pic_class = w!("remote-control-picture");
+        let pic_class = w!("desklink-picture");
         let wc = WNDCLASSW {
             lpfnWndProc: Some(picture_proc),
             hInstance: inst.into(),

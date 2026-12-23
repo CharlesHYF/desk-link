@@ -1457,7 +1457,7 @@ define_class!(
             install_driver();
         }
 
-        /// A Terminal window with `remote-control shell` to the host (as the
+        /// A Terminal window with `desklink shell` to the host (as the
         /// Windows viewer's "Open remote terminal"; the host decides whether to allow it).
         #[unsafe(method(openTerminal:))]
         fn open_terminal(&self, _sender: Option<&AnyObject>) {
@@ -1519,11 +1519,11 @@ fn build_menus(mtm: MainThreadMarker, app: &NSApplication, target: &Target) {
     let bar = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(""));
     let ctl_cmd = NSEventModifierFlags::Control | NSEventModifierFlags::Command;
 
-    let app_menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Remote Control"));
+    let app_menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("DeskLink"));
     let quit = item(mtm, tr("断开并退出", "Disconnect and Quit"), Some(sel!(disconnect:)), "q", Some(target));
     quit.setKeyEquivalentModifierMask(ctl_cmd);
     app_menu.addItem(&quit);
-    let app_item = item(mtm, "Remote Control", None, "", None);
+    let app_item = item(mtm, "DeskLink", None, "", None);
     app_item.setSubmenu(Some(&app_menu));
     bar.addItem(&app_item);
 
