@@ -235,9 +235,9 @@ impl Link {
     }
 }
 
-/// A failed start says why within this time: the first dial, then one retry
-/// with fresh addresses in what is left.
-const DIAL_LIMIT: Duration = Duration::from_secs(15);
+/// The first dial, then one retry with fresh addresses in what is left. A
+/// failed start says why within 15 seconds, the time to ask the node included.
+const DIAL_LIMIT: Duration = Duration::from_secs(14);
 const FIRST_DIAL_LIMIT: Duration = Duration::from_secs(9);
 
 /// How long 只走中转 tries the relay before it goes 自动 again; never with a
@@ -483,11 +483,13 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
     }.map_or_else(|| no_answer.to_string(), Cause::message);
     let connected = match first {
         net::DialResult::Connected(conn) => Ok(conn),
-        // The handshake gave up: quinn's idle timeout.
-        net::DialResult::Failed(e) if format!("{e:#}").contains("timed out") => Err(anyhow!(no_answer)),
+        // The handshake gave up (quinn's idle timeout), or there was no address to try.
+        net::DialResult::Failed(e) if target.is_empty() || format!("{e:#}").contains("timed out") => Err(anyhow!(no_answer)),
         net::DialResult::Failed(e) => Err(anyhow!("{}{e:#}", tr("连不上对方：", "Cannot connect: "))),
         net::DialResult::TimedOut => Err(anyhow!(no_answer)),
     };
+    // Without a connection there is no goodbye to deliver: do not hold back the reason.
+    let close_limit = Duration::from_millis(if connected.is_ok() { 2000 } else { 200 });
     let r = connected.and_then(|conn| {
         let connected_at = Instant::now();
         let dial_ms = connected_at.duration_since(t_start).as_millis() as u64;
@@ -553,7 +555,7 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
         )
     });
     rt.block_on(async {
-        let _ = tokio::time::timeout(Duration::from_secs(2), ep.close()).await;
+        let _ = tokio::time::timeout(close_limit, ep.close()).await;
     });
     r
 }
