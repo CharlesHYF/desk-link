@@ -1663,15 +1663,36 @@ pub fn picture() -> Handle {
     Handle { layer: LAYER.load(Ordering::SeqCst) }
 }
 
-/// 85% of the main screen, with the stream's aspect.
+/// One stream pixel per screen pixel (or a whole multiple), so text stays
+/// sharp; shrunk only when that does not fit the main screen.
 pub fn initial_client_size(stream: (u32, u32)) -> (u32, u32) {
-    let avail = MainThreadMarker::new()
+    let (avail, density) = MainThreadMarker::new()
         .and_then(NSScreen::mainScreen)
-        .map(|s| s.visibleFrame().size)
-        .unwrap_or(NSSize::new(1280.0, 800.0));
+        .map(|s| (s.visibleFrame().size, s.backingScaleFactor()))
+        .unwrap_or((NSSize::new(1280.0, 800.0), 1.0));
+    fit_client_size(stream, avail, density)
+}
+
+/// Height of the title bar and toolbar, in points.
+const CHROME_HEIGHT: f64 = 60.0;
+
+fn fit_client_size(stream: (u32, u32), avail: NSSize, density: f64) -> (u32, u32) {
     let (sw, sh) = (stream.0.max(1) as f64, stream.1.max(1) as f64);
-    let scale = (avail.width * 0.85 / sw).min(avail.height * 0.85 / sh);
+    let fit = (avail.width / sw).min((avail.height - CHROME_HEIGHT) / sh);
+    let exact = 1.0 / density.max(1.0);
+    let scale = if fit < exact { fit } else { (fit / exact).floor() * exact };
     (((sw * scale) as u32).max(320), ((sh * scale) as u32).max(180))
+}
+
+#[test]
+fn session_window_opens_pixel_for_pixel_when_it_fits() {
+    let air = NSSize::new(1470.0, 890.0);
+    assert_eq!(fit_client_size((2304, 1440), air, 2.0), (1152, 720));
+    assert_eq!(fit_client_size((1920, 1080), air, 2.0), (960, 540));
+    // Small pictures use a whole multiple, large ones are shrunk to fit.
+    assert_eq!(fit_client_size((1024, 768), air, 2.0), (1024, 768));
+    assert_eq!(fit_client_size((2880, 1800), air, 2.0), (1328, 830));
+    assert_eq!(fit_client_size((1920, 1080), NSSize::new(2560.0, 1415.0), 1.0), (1920, 1080));
 }
 
 pub fn fullscreen() -> bool {
