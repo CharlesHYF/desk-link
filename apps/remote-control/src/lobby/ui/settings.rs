@@ -957,7 +957,7 @@ impl App {
         }
     }
 
-    /// 诊断包: a text file for whoever looks into a problem. It stays on this computer.
+    /// 诊断包: a text file for whoever looks into a problem; it stays on this computer. 开源许可: the licenses.
     fn support_rows(&self, ui: &mut egui::Ui) {
         let desc = tr(
             "保存运行日志和设置，已去掉 IP、设备 ID、电脑名和密码；只存在本机，不会上传",
@@ -969,6 +969,12 @@ impl App {
             if Btn::new(text).enabled(!is_exporting).show(ui).clicked() {
                 let (_, _, report, _) = self.net_check.snapshot();
                 self.b.export_diagnostics(report.map(|report| report.to_plain_text()));
+            }
+        });
+        let desc = tr("DeskLink 用到的第三方代码和它们的许可", "Third-party code in DeskLink and its licenses");
+        Item::new(Lead::Icon(ic::TEXT), tr("开源许可", "Open-Source Licenses")).desc(desc).show(ui, |ui| {
+            if Btn::new(tr("查看", "View")).show(ui).clicked() {
+                self.b.open_licenses();
             }
         });
     }

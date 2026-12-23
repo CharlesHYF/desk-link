@@ -1741,6 +1741,16 @@ impl Backend {
         }
     }
 
+    /// Shows the licenses of the third-party code in the system's text editor.
+    pub fn open_licenses(&self) {
+        if PREVIEW {
+            return self.preview_only();
+        }
+        if let Err(e) = super::licenses::open(&crate::store::data_dir(&self.sh.key)) {
+            self.sh.note(Tone::Err, format!("{e:#}"));
+        }
+    }
+
     pub fn vdisplay_busy(&self) -> bool {
         self.sh.vdisplay_busy.load(Ordering::SeqCst)
     }
