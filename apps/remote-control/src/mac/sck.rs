@@ -60,7 +60,15 @@ pub struct Sound {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Cause { Permission, Stopped, Topology, Other }
+pub(crate) enum Cause {
+    Permission,
+    /// The person at this Mac stopped the sharing.
+    Stopped,
+    /// macOS stopped the stream itself, as it can when the screen locks or sleeps.
+    Interrupted,
+    Topology,
+    Other,
+}
 
 #[derive(Clone, Debug)]
 enum Failure {
@@ -86,7 +94,8 @@ impl Failure {
         }
         match Code(code) {
             Code::UserDeclined | Code::MissingEntitlements => Cause::Permission,
-            Code::UserStopped | Code::SystemStoppedStream => Cause::Stopped,
+            Code::UserStopped => Cause::Stopped,
+            Code::SystemStoppedStream => Cause::Interrupted,
             Code::NoDisplayList | Code::NoCaptureSource => Cause::Topology,
             _ => Cause::Other,
         }
@@ -142,7 +151,8 @@ fn domain_and_code_not_localized_descriptions_classify_capture_errors() {
     let domain = unsafe { objc2_screen_capture_kit::SCStreamErrorDomain }.to_string();
     let err = |code| Failure::Sck { stage: "test", domain: domain.clone(), code };
     for code in [-3801, -3803] { assert_eq!(err(code).cause(), Cause::Permission); }
-    for code in [-3817, -3821] { assert_eq!(err(code).cause(), Cause::Stopped); }
+    assert_eq!(err(-3817).cause(), Cause::Stopped);
+    assert_eq!(err(-3821).cause(), Cause::Interrupted);
     for code in [-3814, -3815] {
         assert_eq!(err(code).cause(), Cause::Topology);
         assert_eq!(Failure::Sck { stage: "test", domain: "Other".into(), code }.cause(), Cause::Other);

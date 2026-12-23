@@ -412,7 +412,14 @@ fn wake_lease_coalesces_holds_without_delaying_fallback() {
 /// Keeps the system and display awake while alive (a session is streaming).
 pub struct DisplayAwakeGuard {
     ids: Vec<IOPMAssertionID>,
+    /// The lock screen turns the display off by itself after a short while,
+    /// whatever the assertions above say; only user activity keeps it lit.
+    lit: Option<IOPMAssertionID>,
+    lit_at: Option<Instant>,
 }
+
+/// Well below the 30 s or so after which the lock screen goes dark.
+const LOCK_SCREEN_ACTIVITY: Duration = Duration::from_secs(10);
 
 impl DisplayAwakeGuard {
     pub fn enter() -> Self {
@@ -421,13 +428,22 @@ impl DisplayAwakeGuard {
         if STAY_AWAKE.load(Ordering::Relaxed) {
             ids.extend(assert("PreventUserIdleSystemSleep", "desklink: someone is connected"));
         }
-        DisplayAwakeGuard { ids }
+        DisplayAwakeGuard { ids, lit: None, lit_at: None }
+    }
+
+    /// Called several times a second while the picture shows the lock screen.
+    pub fn keep_lock_screen_lit(&mut self) {
+        let now = Instant::now();
+        if self.lit_at.is_none_or(|at| now.saturating_duration_since(at) >= LOCK_SCREEN_ACTIVITY) {
+            self.lit_at = Some(now);
+            declare_activity(&mut self.lit);
+        }
     }
 }
 
 impl Drop for DisplayAwakeGuard {
     fn drop(&mut self) {
-        for id in self.ids.drain(..) {
+        for id in self.ids.drain(..).chain(self.lit.take()) {
             unsafe { IOPMAssertionRelease(id) };
         }
     }

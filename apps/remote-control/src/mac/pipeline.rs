@@ -559,7 +559,7 @@ impl RetryReason {
         if e.is::<NoDisplay>() { Some(Self::Empty) }
         else if e.is::<DisplayPending>() { Some(Self::Pending) }
         else if e.is::<DisplayQueryFailed>() { Some(Self::Unconfirmed) }
-        else if crate::macsck::cause(e) == Cause::Topology {
+        else if matches!(crate::macsck::cause(e), Cause::Topology | Cause::Interrupted) {
             Some(if asleep() { Self::Sleeping } else { Self::Unconfirmed })
         } else { None }
     }
@@ -688,7 +688,7 @@ impl Recovery {
             (false, Cause::Permission) => "Screen recording permission denied",
             (true, Cause::Permission) => "Screen recording permission revoked",
             (false, Cause::Stopped) => "Screen capture stopped before the first frame",
-            (true, Cause::Stopped) => "Screen capture stopped by user or system",
+            (true, Cause::Stopped) => "Screen capture stopped by the user",
             (false, _) => "Video capture could not start",
             (true, _) => "Video capture interrupted",
         };
@@ -1180,6 +1180,7 @@ fn stream(
     let mut frames = 0u64;
     let mut checked = Instant::now();
     let cover_gen = crate::privacy::cover_gen();
+    let locked = crate::desktop::screen_locked();
     while !sh.stop.load(Ordering::Relaxed) {
         cap.check_running()?;
         if !sh.output.permits(generation) {
@@ -1221,6 +1222,13 @@ fn stream(
             crate::macsck::ensure_permission()?;
             if source.should_reopen(false)? {
                 return Ok(Next::Capture);
+            }
+            if crate::desktop::screen_locked() != locked {
+                log!("the screen was {}: capturing again", if locked { "unlocked" } else { "locked" });
+                return Ok(Next::Capture);
+            }
+            if locked && let Some(awake) = awake.as_mut() {
+                awake.keep_lock_screen_lit();
             }
             if crate::privacy::cover_gen() != cover_gen {
                 log!("privacy screen cover changed: capturing again without it");
