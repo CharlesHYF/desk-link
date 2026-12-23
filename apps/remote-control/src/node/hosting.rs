@@ -410,7 +410,8 @@ fn file_grant(sh: &Shared, st: &St, peer: EndpointId, #[cfg(linux_desktop)] unlo
         return Err(net::CLOSE_NOT_MET);
     }
     let saved = st.store.get(&peer);
-    let own = saved.is_some_and(|d| d.auto_accept);
+    // Nobody controls this computer: files wait for its user, from anyone.
+    let own = saved.is_some_and(|d| d.auto_accept) && st.settings.allow_control;
     #[cfg(windows)]
     let unlocked = desktop::session_locked(sh.opts.service) == Some(false) && desktop::user_desktop_shown();
     #[cfg(target_os = "macos")]
@@ -1275,10 +1276,15 @@ pub(super) async fn unlock_check(_sh: &Shared, _access: Access) -> impl Fn() -> 
 pub(super) fn check_access(
     st: &St, device: &EndpointId, access: Access, unlocked: impl FnOnce() -> bool,
 ) -> Result<(), u32> {
+    // Only devices this computer knows learn that it is turned off.
+    if !st.settings.allow_control {
+        return Err(st.store.get(device).map_or(net::CLOSE_NOT_MET, |_| proto::CLOSE_CONTROL_OFF));
+    }
     match access {
         Access::Shell | Access::Command | Access::AdminWrite => {
             let saved = st.store.get(device).ok_or(net::CLOSE_NOT_MET)?;
             if !saved.auto_accept { return Err(net::CLOSE_LOCKED); }
+            if !st.settings.allow_commands { return Err(proto::CLOSE_COMMANDS_OFF); }
         }
         #[cfg(linux_desktop)]
         Access::Desktop => return st.store.get(device).map(|_| ()).ok_or(net::CLOSE_NOT_MET),

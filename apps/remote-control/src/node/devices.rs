@@ -564,6 +564,25 @@ impl Node {
         Ok(String::new())
     }
 
+    /// Turning it off also ends what is going on.
+    pub(super) fn set_allow_control(&self, on: bool) -> String {
+        let answer = self.settings(|s| s.allow_control = on);
+        if !on {
+            self.sh.disconnect_hosting(self.sh.st.lock().unwrap(), None);
+        }
+        answer
+    }
+
+    /// Turning it off also ends the terminals and commands running here.
+    pub(super) fn set_allow_commands(&self, on: bool) -> String {
+        let answer = self.settings(|s| s.allow_commands = on);
+        let st = self.sh.st.lock().unwrap();
+        if !on && st.active_terms > 0 {
+            self.sh.disconnect_hosting(st, None);
+        }
+        answer
+    }
+
     pub(super) fn settings(&self, f: impl FnOnce(&mut Settings)) -> String {
         let mut st = self.sh.st.lock().unwrap();
         let before = relays_of(&st.settings, &st.relay_active);

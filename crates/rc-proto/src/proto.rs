@@ -75,6 +75,11 @@ pub const CLOSE_DISPLAY_UNAVAILABLE: u32 = 11;
 pub const CLOSE_CAPTURE_FAILED: u32 = 12;
 /// Another auto-accept authorized device manually took over this remote session.
 pub const CLOSE_TAKEN_OVER: u32 = 13;
+/// DeskLink: the host's user turned off being controlled at all. (From 32 on,
+/// so that codes added upstream later do not clash.)
+pub const CLOSE_CONTROL_OFF: u32 = 32;
+/// DeskLink: the host does not allow remote terminals and commands.
+pub const CLOSE_COMMANDS_OFF: u32 = 33;
 
 
 /// Largest control message accepted. Bulk data (clipboard) goes on its own streams.

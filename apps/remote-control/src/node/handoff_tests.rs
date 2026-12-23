@@ -1898,6 +1898,11 @@ fn terminal_and_admin_writes_require_current_owner_and_lock_policy() -> Result<(
         st.store.add(removed).auto_accept = true;
         st.store.forget(&removed);
         st.handoff_host = Some((paired, String::new(), Instant::now() + Duration::from_secs(30)));
+        // Off unless the user turned it on, even for "my computers".
+        for access in [Access::Shell, Access::Command, Access::AdminWrite] {
+            assert_eq!(check_access(&st, &allowed, access, || true), Err(proto::CLOSE_COMMANDS_OFF));
+        }
+        st.settings.allow_commands = true;
         for lock_control in [false, true] {
             st.settings.lock_control = lock_control;
             #[cfg(linux_desktop)]
@@ -1922,6 +1927,15 @@ fn terminal_and_admin_writes_require_current_owner_and_lock_policy() -> Result<(
                 assert_eq!(check_access(&st, &allowed, access, || true), Err(net::CLOSE_LOCKED));
                 st.store.get_mut(&allowed).unwrap().auto_accept = true;
             }
+        }
+        #[cfg(feature = "desktop")]
+        let all = [Access::Desktop, Access::Shell, Access::Command, Access::AdminWrite];
+        #[cfg(not(feature = "desktop"))]
+        let all = [Access::Shell, Access::Command, Access::AdminWrite];
+        st.settings.allow_control = false;
+        for access in all {
+            assert_eq!(check_access(&st, &allowed, access, || true), Err(proto::CLOSE_CONTROL_OFF));
+            assert_eq!(check_access(&st, &id(96), access, || true), Err(net::CLOSE_NOT_MET));
         }
     }
     rt.block_on(node.stop());

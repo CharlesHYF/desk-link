@@ -253,6 +253,8 @@ impl Node {
                     "hide-trans-tip" => Ok(self.settings(|s| s.hide_trans_tip = on)),
                     "fleet" => Ok(self.settings(|s| s.fleet_mode = on)),
                     "ai-admin" => Ok(self.settings(|s| s.ai_admin = on)),
+                    "allow-control" => Ok(self.set_allow_control(on)),
+                    "allow-commands" => Ok(self.set_allow_commands(on)),
                     _ => Err(anyhow!("unknown settings key {key}")),
                 }
             }
@@ -446,6 +448,7 @@ impl Node {
             s.wake_display_on_connect as u8,
             s.privacy_overlay as u8,
         );
+        out += &format!("control\t{}\t{}\t{}\n", s.allow_control as u8, s.allow_commands as u8, s.ai_admin as u8);
         if let Some(tailnet) = sh.tailnet.get().filter(|_| crate::tailnet::Tailnet::is_available()) {
             let t = tailnet.status();
             let is_on = s.builtin_tailscale as u8;
@@ -1021,6 +1024,7 @@ async fn relay_sync_replaces_groups_and_primary_regardless_of_line_order() {
         let mut st = sh.st.lock().unwrap();
         st.store.add(from).auto_accept = true;
         st.settings.lock_control = true;
+        st.settings.allow_commands = true;
     }
     for payload in [replace, format!("relay={group}\nrelay_primary=1\nclear_relays=1")] {
         sh.apply_admin_config(from, "relay=https://127.0.0.1:17402/").await.unwrap();

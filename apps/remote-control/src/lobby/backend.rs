@@ -42,6 +42,11 @@ pub struct Snap {
     pub theme_axes: crate::theme::ThemeAxes,
     /// 只被控: no way of controlling other devices in the window.
     pub host_only: bool,
+    /// Other devices may control this computer.
+    pub allow_control: bool,
+    /// "My computers" may open terminals and run commands here, and as administrator.
+    pub allow_commands: bool,
+    pub allow_admin: bool,
     /// User dismissed the lobby banner suggesting enabling Windows transparency effects.
     pub hide_trans_tip: bool,
     /// Show fleet management & batch deployment UI (enabled via `desklink set fleet on`).
@@ -287,6 +292,7 @@ fn parse_snap(text: &str) -> (Snap, bool, bool, bool) {
                 s.wake_display_on_connect = f.get(16) != Some(&"0");
                 s.privacy_overlay = on(17);
             }
+            "control" => (s.allow_control, s.allow_commands, s.allow_admin) = (g(1) == "1", g(2) == "1", g(3) == "1"),
             "relay" => s.relays.push(Relay { url: g(1), state: g(2), via: g(3), rtt_ms: g(4).parse().ok() }),
             "files-active" => s.files_active = true,
             "files-supported" => s.files_supported = true,

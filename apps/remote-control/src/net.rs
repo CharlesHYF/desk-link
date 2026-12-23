@@ -47,6 +47,14 @@ pub fn close_text(code: u32) -> &'static str {
         CLOSE_DISCONNECTED => tr("对方已断开连接", "Disconnected by remote PC"),
         CLOSE_HANDOFF => tr("对方正在切换后台服务", "Remote PC is switching to background service"),
         CLOSE_TAKEN_OVER => tr("已被另一台设备接管", "Taken over by another device"),
+        crate::proto::CLOSE_CONTROL_OFF => tr(
+            "对方关闭了「允许本设备被控」，请在对方电脑的设置里打开",
+            "The other computer has \"Allow control of this device\" turned off in its settings",
+        ),
+        crate::proto::CLOSE_COMMANDS_OFF => tr(
+            "对方没有打开「允许远程终端和命令」，请在对方电脑的设置里打开",
+            "The other computer has \"Allow remote terminal and commands\" turned off in its settings",
+        ),
         _ => tr("连接已断开", "Session disconnected"),
     }
 }

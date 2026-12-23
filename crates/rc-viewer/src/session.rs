@@ -486,6 +486,10 @@ fn close_reason_text_for(err: &ConnectionError, en: bool) -> String {
         CLOSE_SHUTDOWN => tr_for(en, "对方电脑正在关机或重启", "The computer is shutting down or restarting."),
         CLOSE_STOPPED => tr_for(en, "对方电脑的远控程序已关闭", "DeskLink is closed on the computer."),
         CLOSE_TAKEN_OVER => tr_for(en, "已被另一台设备接管", "Taken over by another device."),
+        rc_proto::proto::CLOSE_CONTROL_OFF => tr_for(
+            en, "对方关闭了「允许本设备被控」，请在对方电脑的设置里打开",
+            "The computer has \"Allow control of this device\" turned off in its settings.",
+        ),
         CLOSE_DENIED => tr_for(en, "电脑端未允许此连接", "The computer denied this connection."),
         CLOSE_NO_ANSWER => tr_for(en, "电脑端未确认连接请求", "The computer did not confirm the connection request."),
         CLOSE_LOCKED => tr_for(

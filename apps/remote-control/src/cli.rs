@@ -289,7 +289,9 @@ Settings (as on the Settings page; the ones not given stay as they are):
   awake on|off         keep awake on AC power (background service)
   host-only on|off     only be controlled: the lobby leaves out every way of controlling others
   fleet on|off         show fleet management & batch deploy UI in Settings and device menus (off by default)
-  ai-admin on|off      allow remote AI / CLI `exec --admin` elevation in service mode (on by default)
+  ai-admin on|off      allow remote AI / CLI `exec --admin` elevation in service mode (off by default)
+  allow-control on|off let other devices control this computer (on by default)
+  allow-commands on|off  let your own devices open terminals, run commands and `cp` here (off by default)
 
 The running lobby or background service takes them at once; with neither
 running they are saved for the next start. Settings belong to the current user.
@@ -390,10 +392,10 @@ fn set_requests(items: &[String]) -> Result<Vec<(String, String)>> {
                 }
                 switches.push((format!("language {value}"), format!("set-language\t{value}")));
             }
-            "public" | "lan" | "boot" | "lock" | "awake" | "host-only" | "fleet" | "ai-admin" => {
+            "public" | "lan" | "boot" | "lock" | "awake" | "host-only" | "fleet" | "ai-admin" | "allow-control" | "allow-commands" => {
                 switches.push((format!("{key} {value}"), format!("set\t{key}\t{}", on()?)));
             }
-            _ => bail!("unknown setting `{key}` (one of relay, allow, revoke, public, lan, name, language, boot, lock, awake, host-only, fleet, ai-admin)"),
+            _ => bail!("unknown setting `{key}` (one of relay, allow, revoke, public, lan, name, language, boot, lock, awake, host-only, fleet, ai-admin, allow-control, allow-commands)"),
         }
     }
     relays.reverse();

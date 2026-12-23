@@ -455,6 +455,11 @@ pub struct Settings {
     pub fleet_mode: bool,
     /// Allow remote AI / CLI `exec --admin` requests to elevate to Administrator in service mode.
     pub ai_admin: bool,
+    /// Let other devices control this computer at all.
+    pub allow_control: bool,
+    /// Let "my computers" open terminals here, run commands, copy files with
+    /// `cp` and change this computer's settings.
+    pub allow_commands: bool,
     /// Mac viewer controlling a PC: ⌘ chords are translated (⌘C is Ctrl+C,
     /// ⌘Tab is Alt+Tab, ⌘ alone is the Windows key). Off: the keys go where
     /// they sit, ⌘ is the Windows key. A Mac host always gets ⌘ as ⌘.
@@ -485,7 +490,9 @@ impl Default for Settings {
             hide_trans_tip: false,
             hide_service_tip: false,
             fleet_mode: false,
-            ai_admin: true,
+            ai_admin: false,
+            allow_control: true,
+            allow_commands: false,
             cmd_as_ctrl: true,
             builtin_tailscale: false,
             file_save_dir: None,
@@ -495,8 +502,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Settings that cannot be read must not open this computer to others.
     pub fn load(path: &Path) -> Settings {
-        Self::try_load(path).ok().flatten().unwrap_or_default()
+        Self::try_load(path).map(Option::unwrap_or_default).unwrap_or_else(|e| {
+            crate::log!("settings: {e:#}; nobody may control this computer until they can be read");
+            Settings { allow_control: false, ..Settings::default() }
+        })
     }
 
     /// A missing profile may be created. A read failure must never turn into
@@ -548,7 +559,9 @@ impl Settings {
                     Some(("hide_trans_tip", v)) => s.hide_trans_tip = v.trim() == "1",
                     Some(("hide_service_tip", v)) => s.hide_service_tip = v.trim() == "1",
                     Some(("fleet_mode", v)) => s.fleet_mode = v.trim() == "1",
-                    Some(("ai_admin", v)) => s.ai_admin = v.trim() != "0",
+                    Some(("ai_admin", v)) => s.ai_admin = v.trim() == "1",
+                    Some(("allow_control", v)) => s.allow_control = v.trim() != "0",
+                    Some(("allow_commands", v)) => s.allow_commands = v.trim() == "1",
                     Some(("cmd_as_ctrl", v)) => s.cmd_as_ctrl = v.trim() != "0",
                     Some(("builtin_tailscale", v)) => s.builtin_tailscale = v.trim() == "1",
                     Some(("file_save_dir", v)) if !v.contains(['\t', '\r', '\0']) && Path::new(v).is_absolute() => {
@@ -585,7 +598,7 @@ impl Settings {
         }
         text += &format!("relay_primary={}\n", self.primary as u8);
         text += &format!(
-            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
+            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\nallow_control={}\nallow_commands={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
             self.public_relays as u8,
             self.lan_visible as u8,
             self.boot_online as u8,
@@ -601,6 +614,8 @@ impl Settings {
             self.hide_service_tip as u8,
             self.fleet_mode as u8,
             self.ai_admin as u8,
+            self.allow_control as u8,
+            self.allow_commands as u8,
             self.cmd_as_ctrl as u8,
             self.builtin_tailscale as u8,
         );
@@ -1084,8 +1099,10 @@ mod tests {
             hide_trans_tip: true,
             hide_service_tip: true,
             fleet_mode: true,
-            ai_admin: false,
-            cmd_as_ctrl: true,
+            ai_admin: true,
+            allow_control: false,
+            allow_commands: true,
+            cmd_as_ctrl: false,
             builtin_tailscale: true,
             file_save_dir: Some(if cfg!(windows) { "D:/收到的文件/Receipts=2026" } else { "/tmp/收到的文件/Receipts=2026" }.into()),
             hotkeys: hotkeys::Hotkeys::default()

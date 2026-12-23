@@ -31,6 +31,7 @@ fn terminal_close_code(reason: &ConnectionError) -> Option<u32> {
                 | net::CLOSE_DISCONNECTED
                 | net::CLOSE_STOPPED
                 | net::CLOSE_TAKEN_OVER
+                | crate::proto::CLOSE_CONTROL_OFF
                 | crate::proto::CLOSE_DISPLAY_UNAVAILABLE
                 | crate::proto::CLOSE_CAPTURE_FAILED
                 // Asked its user again and got no answer: asking once more
