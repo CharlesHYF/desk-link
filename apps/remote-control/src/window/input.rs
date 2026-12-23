@@ -12,7 +12,8 @@ use windows::Win32::{
         Input::KeyboardAndMouse::{
             GetAsyncKeyState, GetFocus, GetKeyState, MAPVK_VK_TO_VSC_EX, MapVirtualKeyW, ReleaseCapture,
             SetCapture, VIRTUAL_KEY, VK_CAPITAL, VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_MBUTTON,
-            VK_LWIN, VK_MENU, VK_NUMLOCK, VK_PACKET, VK_RBUTTON, VK_RWIN, VK_SCROLL, VK_SHIFT,
+            VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_NUMLOCK, VK_PACKET, VK_RBUTTON,
+            VK_RCONTROL, VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SHIFT,
         },
         WindowsAndMessaging::*,
     },
@@ -23,6 +24,7 @@ use crate::{
     keys::{self, KeyRouter, Mods, Route},
     log,
     proto::Msg,
+    release_chord::ReleaseChord,
     vp::letterbox,
 };
 
@@ -57,6 +59,11 @@ struct UiInputState {
     router: KeyRouter,
     pending_surrogate: Option<u16>,
     ordinary_shortcuts: HashSet<u32>,
+    /// Ctrl+Alt alone, which gives keyboard and mouse back (or takes them again).
+    chord: ReleaseChord,
+    /// Physical modifiers the hook saw go down: what it swallows never
+    /// reaches the system's own key state.
+    hooked_mods: Mods,
     /// Suppresses WM_CAPTURECHANGED when we call ReleaseCapture ourselves.
     releasing_capture: bool,
 }
@@ -201,6 +208,7 @@ pub(super) fn remove_hook() {
 
 /// Input goes to the host again (a click on the picture).
 pub(super) fn capture() {
+    clear_release_chord();
     let pic = picture();
     if let Some(s) = STATE.get() {
         s.invalidate_absolute_position();
@@ -240,6 +248,7 @@ pub(super) fn release() {
     clear_router();
     SKIP_UP.set(0);
     remove_hook();
+    clear_release_chord();
     release_mouse_capture();
     log!("input released");
     show_title(hwnd());
@@ -308,6 +317,7 @@ pub(super) fn deactivate() {
     game_mouse::hide_lock_notice();
     SKIP_UP.set(0);
     remove_hook();
+    clear_release_chord();
     release_mouse_capture();
     if let Some(s) = STATE.get()
         && s.input
@@ -408,9 +418,48 @@ fn decode_vk_packet(pending_surrogate: &mut Option<u16>, scan_code: u32, down: b
     }
 }
 
+/// Which modifier of the Ctrl+Alt chord a key is. The right Alt counts as an
+/// ordinary key: with AltGr layouts Windows adds a left Ctrl to it.
+fn chord_modifier(mods: &mut Mods, vk: u32) -> Option<&mut bool> {
+    match VIRTUAL_KEY(vk as u16) {
+        VK_CONTROL | VK_LCONTROL | VK_RCONTROL => Some(&mut mods.ctrl),
+        VK_MENU | VK_LMENU => Some(&mut mods.alt),
+        VK_SHIFT | VK_LSHIFT | VK_RSHIFT => Some(&mut mods.shift),
+        VK_LWIN | VK_RWIN => Some(&mut mods.win),
+        _ => None,
+    }
+}
+
+/// Feeds one hooked key to the Ctrl+Alt chord; true when it completes it.
+fn track_release_chord(vk: u32, down: bool) -> bool {
+    UI_INPUT.with_borrow_mut(|ui| {
+        let Some(held) = chord_modifier(&mut ui.hooked_mods, vk) else {
+            if down {
+                ui.chord.interrupt();
+            }
+            return false;
+        };
+        *held = down;
+        ui.chord.change(ui.hooked_mods)
+    })
+}
+
+/// A mouse button or the wheel makes it a chord of its own (Ctrl+Alt+drag).
+pub(super) fn interrupt_release_chord() {
+    UI_INPUT.with_borrow_mut(|ui| ui.chord.interrupt());
+}
+
+fn clear_release_chord() {
+    UI_INPUT.with_borrow_mut(|ui| {
+        ui.chord.clear();
+        ui.hooked_mods = Mods::default();
+    });
+}
+
 /// True to keep the event from the local system.
 fn hook_key(kb: &KBDLLHOOKSTRUCT) -> bool {
     if crate::toolbar::wants_keyboard() || crate::toolbar::has_popup() {
+        clear_release_chord();
         return false;
     }
     let hook_test = STATE.get().is_some_and(|s| s.hook_test);
@@ -447,6 +496,12 @@ fn hook_key(kb: &KBDLLHOOKSTRUCT) -> bool {
         bindings = bindings.with(Action::Boss, None).unwrap_or(bindings);
     }
     let route = UI_INPUT.with_borrow_mut(|ui| ui.router.route(kb.vkCode, scan, down, local, bindings));
+    // The host still gets the key-up below; the window lets go afterwards.
+    if scan != 0 && track_release_chord(kb.vkCode, down) {
+        unsafe {
+            let _ = PostMessageW(Some(hwnd), super::WM_APP_SESSION_SHORTCUT, WPARAM(Action::Release as usize), LPARAM(0));
+        }
+    }
     if hook_test {
         log!(
             "hook: vk {:#04x} scan {scan:#06x} {} -> {route:?}",
@@ -531,6 +586,9 @@ pub(super) fn button(pic: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) {
         _ => return,
     };
     let bit = 1u8 << b;
+    if pressed {
+        interrupt_release_chord();
+    }
     if game_mouse::stale_button_up(bit, pressed) {
         return;
     }
@@ -622,6 +680,24 @@ pub(super) fn key(wparam: WPARAM, lparam: LPARAM, pressed: bool) -> bool {
     if pressed && mods.ctrl && mods.alt && mods.shift && !mods.win && let Some(m) = keys::monitor_key(vk) {
         pick_monitor(m);
         return true;
+    }
+    if !captured() && super::input() && !repeated {
+        // Released: the same chord takes keyboard and mouse again.
+        let resumes = UI_INPUT.with_borrow_mut(|ui| {
+            if vk == u32::from(VK_MENU.0) || vk == u32::from(VK_CONTROL.0) || vk == u32::from(VK_SHIFT.0) {
+                let is_left_alt = down(VK_LMENU);
+                let chord_mods = Mods { alt: is_left_alt, shift: mods.shift || (mods.alt && !is_left_alt), ..mods };
+                return ui.chord.change(chord_mods);
+            }
+            if pressed {
+                ui.chord.interrupt();
+            }
+            false
+        });
+        if resumes {
+            capture();
+            return true;
+        }
     }
     if !active() {
         return false;

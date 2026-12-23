@@ -107,48 +107,6 @@ impl CommandKeys {
     }
 }
 
-/// 识别只按 Ctrl 和 Command 再松开的操作。
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
-pub enum ReleaseChord {
-    #[default]
-    Idle,
-    /// 只按了其中一个。
-    Partial,
-    /// 两个都按过，全部松开后生效。
-    Armed,
-    /// 中途按了其他键，全部松开前不再生效。
-    Spoiled,
-}
-
-impl ReleaseChord {
-    /// 修饰键变化时调用，刚好完成一次操作时返回 true。
-    pub fn change(&mut self, mods: Mods) -> bool {
-        if !(mods.ctrl || mods.win || mods.alt || mods.shift) {
-            return std::mem::take(self) == Self::Armed;
-        }
-        if mods.alt || mods.shift {
-            *self = Self::Spoiled;
-        } else if mods.ctrl && mods.win && *self != Self::Spoiled {
-            *self = Self::Armed;
-        } else if *self == Self::Idle {
-            *self = Self::Partial;
-        }
-        false
-    }
-
-    /// 按了普通键、鼠标键或滚轮。
-    pub fn interrupt(&mut self) {
-        if *self != Self::Idle {
-            *self = Self::Spoiled;
-        }
-    }
-
-    /// 窗口不再接收键盘，之后收不到松开的事件。
-    pub fn clear(&mut self) {
-        *self = Self::Idle;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,44 +194,5 @@ mod tests {
         keys.press(false);
         keys.clear();
         assert_eq!(keys.release(), vec![]);
-    }
-
-    #[test]
-    fn chord_fires_once_after_both_are_released() {
-        let ctrl = Mods { ctrl: true, ..NONE };
-        for first in [ctrl, COMMAND] {
-            for last in [ctrl, COMMAND] {
-                let mut chord = ReleaseChord::default();
-                assert!(!chord.change(first));
-                assert!(!chord.change(CTRL_COMMAND));
-                assert!(!chord.change(last));
-                assert!(chord.change(NONE));
-                assert!(!chord.change(NONE));
-            }
-        }
-    }
-
-    #[test]
-    fn chord_ignores_combinations_with_other_keys() {
-        let mut chord = ReleaseChord::default();
-        chord.interrupt();
-        assert!(!chord.change(CTRL_COMMAND));
-        chord.interrupt();
-        assert!(!chord.change(COMMAND));
-        assert!(!chord.change(CTRL_COMMAND));
-        assert!(!chord.change(NONE));
-
-        for extra in [Mods { alt: true, ..CTRL_COMMAND }, Mods { shift: true, ..CTRL_COMMAND }] {
-            assert!(!chord.change(CTRL_COMMAND));
-            assert!(!chord.change(extra));
-            assert!(!chord.change(CTRL_COMMAND));
-            assert!(!chord.change(NONE));
-        }
-
-        assert!(!chord.change(CTRL_COMMAND));
-        chord.clear();
-        assert!(!chord.change(NONE));
-        assert!(!chord.change(COMMAND));
-        assert!(!chord.change(NONE));
     }
 }

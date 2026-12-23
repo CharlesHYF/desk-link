@@ -1143,7 +1143,10 @@ fn more_guide_layout(px: &dyn Fn(i32) -> i32, pal: &Pal) -> MonLayout {
     let shortcuts = [
         (tr("老板模式", "Boss mode"), label(Action::Boss)),
         (tr("全屏 / 退出全屏", "Toggle fullscreen"), label(Action::Fullscreen)),
-        (tr("释放键鼠（切回本机）", "Release mouse & keyboard"), label(Action::Release)),
+        (
+            tr("放开 / 恢复键鼠", "Release / resume input"),
+            tr("只按 Ctrl+Alt 再松开", "Only Ctrl+Alt, then let go").to_owned(),
+        ),
         (tr("切换游戏鼠标", "Toggle game mouse"), label(Action::GameMouse)),
         (tr("退出游戏鼠标", "Leave game mouse"), tr("长按 Esc", "Hold Esc").to_owned()),
         (tr("退出远程会话", "Close remote session"), label(Action::Quit)),

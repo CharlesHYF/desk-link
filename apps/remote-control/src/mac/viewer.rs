@@ -24,7 +24,7 @@ mod session_menu;
 use session_menu::{Action, Row};
 #[path = "command_keys.rs"]
 mod command_keys;
-use command_keys::{CommandKeys, KeyStroke, ReleaseChord};
+use command_keys::{CommandKeys, KeyStroke};
 #[path = "display_meter.rs"]
 pub(crate) mod display_meter;
 #[path = "system_keys.rs"]
@@ -57,6 +57,7 @@ use crate::{
     lobby::{ViewerSocket, profile_id},
     macdecode::Picture,
     proto::Msg,
+    release_chord::ReleaseChord,
     window::{self, WindowState},
 };
 
