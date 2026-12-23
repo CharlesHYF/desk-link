@@ -119,6 +119,8 @@ pub use self::{
 #[cfg(not(wasm_browser))]
 use crate::socket::transports::IpConfig;
 use crate::socket::transports::TransportConfig;
+#[cfg(not(wasm_browser))]
+pub use crate::socket::transports::tunnel::{TunnelNetwork, TunnelToken};
 pub use crate::{net_report::NetReportConfig, portmapper::PortmapperConfig};
 
 /// Builder for [`Endpoint`].
@@ -1068,6 +1070,34 @@ impl Endpoint {
             return Err(std::io::ErrorKind::NotConnected.into());
         }
         self.inner.stun_binding(server).await
+    }
+
+    /// Hands IPv4 datagrams for some peers to a tunnel program on this computer.
+    ///
+    /// The program listens on the loopback address `program` and knows this
+    /// endpoint by `token`. It answers with the address this endpoint has in the
+    /// tunnel and the peers it can reach; from then on datagrams for those peers
+    /// go through it, and datagrams it delivers look as if they came straight from
+    /// the peer. Call this again every few seconds to stay registered and to learn
+    /// about changes. The address is only returned, not advertised: see
+    /// [`Endpoint::add_external_addr`]. Unanswered requests are sent again until
+    /// the future is dropped.
+    #[cfg(not(wasm_browser))]
+    pub async fn join_tunnel(
+        &self,
+        program: std::net::SocketAddrV4,
+        token: &TunnelToken,
+    ) -> std::io::Result<TunnelNetwork> {
+        if self.is_closed() {
+            return Err(std::io::ErrorKind::NotConnected.into());
+        }
+        self.inner.join_tunnel(program, token).await
+    }
+
+    /// Stops using the program given to [`Endpoint::join_tunnel`].
+    #[cfg(not(wasm_browser))]
+    pub fn leave_tunnel(&self) {
+        self.inner.leave_tunnel();
     }
 
     // # Methods for establishing connectivity.

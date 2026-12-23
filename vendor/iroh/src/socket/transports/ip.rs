@@ -16,6 +16,7 @@ use tracing::{debug, info, trace};
 use super::{
     RecvInfo, Transmit,
     stun::{Pending, StunSocket},
+    tunnel::{Tunnel, TunnelSocket},
 };
 use crate::metrics::{EndpointMetrics, SocketMetrics};
 
@@ -26,6 +27,7 @@ pub(crate) struct IpTransport {
     socket: Arc<UdpSocket>,
     local_addr: Watchable<SocketAddr>,
     stun: Arc<Pending>,
+    tunnel: Arc<Tunnel>,
     metrics: Arc<SocketMetrics>,
 }
 
@@ -205,6 +207,7 @@ impl IpTransport {
             socket: Arc::new(socket),
             local_addr,
             stun: Arc::default(),
+            tunnel: Arc::default(),
             metrics,
         })
     }
@@ -229,6 +232,7 @@ impl IpTransport {
                 for i in 0..n {
                     let meta = &mut metas[i];
                     let recv_info = &mut recv_infos[i];
+                    self.tunnel.unwrap(meta, &mut bufs[i]);
                     if meta.addr.is_ipv4() {
                         // The AsyncUdpSocket is an AF_INET6 socket and needs to show this
                         // as coming from an IPv4-mapped IPv6 addresses, since Noq will
@@ -266,6 +270,13 @@ impl IpTransport {
         }
     }
 
+    fn tunnel_socket(&self) -> TunnelSocket {
+        TunnelSocket {
+            socket: Arc::downgrade(&self.socket),
+            tunnel: self.tunnel.clone(),
+        }
+    }
+
     pub(super) fn local_addr_watch(&self) -> n0_watcher::Direct<SocketAddr> {
         self.local_addr.watch()
     }
@@ -298,6 +309,7 @@ impl IpTransport {
         IpSender {
             config: self.config,
             sender,
+            tunnel: self.tunnel.clone(),
             metrics: self.metrics.clone(),
         }
     }
@@ -331,6 +343,7 @@ pub(super) struct IpSender {
     config: Config,
     #[pin]
     sender: UdpSender,
+    tunnel: Arc<Tunnel>,
     metrics: Arc<SocketMetrics>,
 }
 
@@ -361,16 +374,27 @@ impl IpSender {
         transmit: &Transmit<'_>,
     ) -> Poll<io::Result<()>> {
         let total_bytes = transmit.contents.len() as u64;
-        let res = Pin::new(&mut self.sender).poll_send(
-            &noq_udp::Transmit {
-                destination: Self::canonical_addr(dst),
+        let destination = Self::canonical_addr(dst);
+        let wrapped = self
+            .tunnel
+            .wrap(destination, src, transmit.contents, transmit.segment_size);
+        let outgoing = match &wrapped {
+            Some(wrapped) => noq_udp::Transmit {
+                destination: wrapped.program,
+                ecn: None,
+                contents: &wrapped.contents,
+                segment_size: wrapped.segment_size,
+                src_ip: None,
+            },
+            None => noq_udp::Transmit {
+                destination,
                 ecn: transmit.ecn,
                 contents: transmit.contents,
                 segment_size: transmit.segment_size,
                 src_ip: src,
             },
-            cx,
-        );
+        };
+        let res = Pin::new(&mut self.sender).poll_send(&outgoing, cx);
 
         match res {
             Poll::Ready(Ok(res)) => {
@@ -449,6 +473,12 @@ impl IpTransports {
     pub(super) fn stun_socket(&self) -> Option<StunSocket> {
         let index = self.default_v4_index.unwrap_or(0);
         self.v4.get(index).map(IpTransport::stun_socket)
+    }
+
+    /// The IPv4 socket that can hand datagrams to a tunnel program.
+    pub(super) fn tunnel_socket(&self) -> Option<TunnelSocket> {
+        let index = self.default_v4_index.unwrap_or(0);
+        self.v4.get(index).map(IpTransport::tunnel_socket)
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &IpTransport> {

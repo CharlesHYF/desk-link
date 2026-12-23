@@ -30,6 +30,8 @@ mod ip;
 mod relay;
 #[cfg(not(wasm_browser))]
 pub(crate) mod stun;
+#[cfg(not(wasm_browser))]
+pub(crate) mod tunnel;
 
 use custom::{CustomEndpoint, CustomSender, CustomTransport};
 
@@ -429,6 +431,12 @@ impl Transports {
     #[cfg(not(wasm_browser))]
     pub(crate) fn stun_socket(&self) -> Option<stun::StunSocket> {
         self.ip.stun_socket()
+    }
+
+    /// See [`crate::Endpoint::join_tunnel`].
+    #[cfg(not(wasm_browser))]
+    pub(crate) fn tunnel_socket(&self) -> Option<tunnel::TunnelSocket> {
+        self.ip.tunnel_socket()
     }
 
     /// Returns the configured bind addresses for IP transports.

@@ -268,6 +268,8 @@ pub(crate) struct EndpointInner {
     preferred_sockets: Vec<Arc<netwatch::UdpSocket>>,
     #[cfg(not(wasm_browser))]
     stun_socket: Option<transports::stun::StunSocket>,
+    #[cfg(not(wasm_browser))]
+    tunnel_socket: Option<transports::tunnel::TunnelSocket>,
     // empty when shutdown
     actor_task: Mutex<Option<AbortOnDropHandle<()>>>,
     /// Channel to send to the internal actor.
@@ -1113,6 +1115,8 @@ impl EndpointInner {
         let preferred_sockets = transports.preferred_sockets();
         #[cfg(not(wasm_browser))]
         let stun_socket = transports.stun_socket();
+        #[cfg(not(wasm_browser))]
+        let tunnel_socket = transports.tunnel_socket();
 
         let runtime = Arc::new(Runtime::new(secret_key.public()));
 
@@ -1210,6 +1214,8 @@ impl EndpointInner {
             preferred_sockets,
             #[cfg(not(wasm_browser))]
             stun_socket,
+            #[cfg(not(wasm_browser))]
+            tunnel_socket,
             actor_sender,
             actor_task,
             endpoint,
@@ -1398,6 +1404,27 @@ impl EndpointInner {
         match &self.stun_socket {
             Some(socket) => socket.binding(server).await,
             None => Err(io::ErrorKind::Unsupported.into()),
+        }
+    }
+
+    /// See [`crate::Endpoint::join_tunnel`].
+    #[cfg(not(wasm_browser))]
+    pub(crate) async fn join_tunnel(
+        &self,
+        program: std::net::SocketAddrV4,
+        token: &transports::tunnel::TunnelToken,
+    ) -> io::Result<transports::tunnel::TunnelNetwork> {
+        match &self.tunnel_socket {
+            Some(socket) => socket.join(program, token).await,
+            None => Err(io::ErrorKind::Unsupported.into()),
+        }
+    }
+
+    /// See [`crate::Endpoint::leave_tunnel`].
+    #[cfg(not(wasm_browser))]
+    pub(crate) fn leave_tunnel(&self) {
+        if let Some(socket) = &self.tunnel_socket {
+            socket.leave();
         }
     }
 
