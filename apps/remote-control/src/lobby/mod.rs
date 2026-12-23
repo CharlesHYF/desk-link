@@ -177,11 +177,16 @@ fn first_lobby(key: &std::path::Path) -> Result<Option<std::fs::File>> {
     use std::{fs::TryLockError, time::{Duration, Instant}};
 
     let path = crate::store::data_dir(key).join("lobby.lock");
-    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path)?;
+    let mut lock = std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(path)?;
     let deadline = Instant::now() + Duration::from_secs(8);
     loop {
         match lock.try_lock() {
             Ok(()) => return Ok(Some(lock)),
+            // Started by launchd beside a running lobby: take over if that one
+            // crashes or is killed, and leave with it when it quits.
+            Err(TryLockError::WouldBlock) if crate::login_item::is_started_by_system(crate::install::AGENT_LABEL) => {
+                return Ok(crate::login_item::wait_for_crash(&mut lock)?.then_some(lock));
+            }
             Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(e)) => return Err(e.into()),
         }
@@ -240,7 +245,9 @@ pub fn run(a: LobbyArgs) -> Result<()> {
         return Ok(());
     }
     #[cfg(target_os = "macos")]
-    let Some(_lobby_lock) = first_lobby(&key)? else { return Ok(()) };
+    let Some(lobby_lock) = first_lobby(&key)? else { return Ok(()) };
+    #[cfg(target_os = "macos")]
+    crate::login_item::keep_lock(lobby_lock)?;
     #[cfg(windows)]
     if leave_own_console(&log) {
         let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };

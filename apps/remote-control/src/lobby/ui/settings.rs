@@ -590,6 +590,15 @@ impl App {
                 ),
             ] {
                 let mut v = if on { value } else { false };
+                #[cfg(target_os = "macos")]
+                let blocked = key == "boot" && value && b.is_boot_blocked();
+                #[cfg(not(target_os = "macos"))]
+                let blocked = false;
+                let desc = if blocked {
+                    tr("系统设置的「登录项」里关掉了 DeskLink，登录后不会自动上线", "DeskLink is turned off in System Settings › Login Items")
+                } else {
+                    desc
+                };
                 let shown_desc = if on { desc } else { tr("安装后台服务后可用", "Available after installing the background service") };
                 Item::new(Lead::Icon(icon), title)
                     .desc(shown_desc)
@@ -598,6 +607,10 @@ impl App {
                     .show(ui, |ui| {
                         if switch(ui, &mut v, on, title).changed() {
                             b.act(&format!("set\t{key}\t{}", v as u8));
+                        }
+                        #[cfg(target_os = "macos")]
+                        if blocked && Btn::new(tr("打开系统设置", "Open System Settings")).show(ui).clicked() {
+                            crate::login_item::open_settings();
                         }
                     });
             }

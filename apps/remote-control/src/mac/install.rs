@@ -34,7 +34,7 @@ pub fn service_running() -> Option<bool> {
     None
 }
 
-const AGENT_LABEL: &str = "com.charleshyf.desklink.lobby";
+pub(crate) const AGENT_LABEL: &str = "com.charleshyf.desklink.lobby";
 
 fn agent_plist() -> PathBuf {
     crate::macsys::home_dir().join("Library/LaunchAgents").join(format!("{AGENT_LABEL}.plist"))
@@ -63,8 +63,13 @@ pub fn restart_service() -> Result<()> {
 
 pub fn set_autostart(exe: &Path, on: bool) -> Result<()> {
     let plist = agent_plist();
+    // Only the installed app gets a process that takes over after a crash.
+    let installed = crate::cleaner::find_installed_app(exe).is_some();
     if !on {
         if plist.exists() {
+            if installed {
+                crate::login_item::stop_standby(AGENT_LABEL)?;
+            }
             std::fs::remove_file(&plist).with_context(|| format!("remove {}", plist.display()))?;
         }
         return Ok(());
@@ -102,8 +107,19 @@ pub fn set_autostart(exe: &Path, on: bool) -> Result<()> {
     if let Some(dir) = plist.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(&plist, body).with_context(|| format!("write {}", plist.display()))?;
+    let changed = std::fs::read_to_string(&plist).ok().as_deref() != Some(body.as_str());
+    if changed {
+        std::fs::write(&plist, body).with_context(|| format!("write {}", plist.display()))?;
+    }
+    if installed && !autostart_blocked() {
+        crate::login_item::start_standby(AGENT_LABEL, &plist, changed)?;
+    }
     Ok(())
+}
+
+/// Turned off in System Settings (Login Items), where the app cannot turn it on again.
+pub fn autostart_blocked() -> bool {
+    crate::login_item::read_state(&agent_plist()) == crate::login_item::LoginItem::Blocked
 }
 
 /// Whether the lobby starts at login.

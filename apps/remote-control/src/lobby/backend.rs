@@ -546,6 +546,9 @@ struct Sh {
     service_other: AtomicBool,
     service_missing: AtomicBool,
     retired: AtomicBool,
+    /// Start at login is on here but turned off in System Settings.
+    #[cfg(target_os = "macos")]
+    boot_blocked: AtomicBool,
     /// Whether the window shows (not only the tray icon).
     visible: AtomicBool,
     /// Counts the window's showings: the node takes a window shown again as
@@ -825,6 +828,8 @@ impl Sh {
                 Err(e) => log!("lobby: start at logon: {e:#}"),
             }
         }
+        #[cfg(target_os = "macos")]
+        self.boot_blocked.store(want && install::autostart_blocked(), Ordering::Relaxed);
     }
 
     /// Keeps the mode in line with the service (also when it is installed or
@@ -981,6 +986,8 @@ impl Backend {
             service_other: AtomicBool::new(false),
             service_missing: AtomicBool::new(false),
             retired: AtomicBool::new(false),
+            #[cfg(target_os = "macos")]
+            boot_blocked: AtomicBool::new(false),
             visible: visible.into(),
             shown: Default::default(),
         });
@@ -1144,6 +1151,11 @@ impl Backend {
     }
 
     /// A request whose answer only matters if it failed (shown as a notice).
+    #[cfg(target_os = "macos")]
+    pub fn is_boot_blocked(&self) -> bool {
+        self.sh.boot_blocked.load(Ordering::Relaxed)
+    }
+
     pub fn act(&self, line: &str) {
         if PREVIEW {
             if self.preview_request(line).is_none() {

@@ -5,14 +5,13 @@
  */
 
 use std::{
-    ffi::CStr,
     fs,
-    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
 };
 
 use anyhow::{Context, Result, bail};
+
+use crate::login_item::{build_domain, is_real_home, run_launchctl};
 
 const LABEL: &str = "com.charleshyf.desklink.cleanup";
 
@@ -29,11 +28,11 @@ pub fn register() -> Result<()> {
         return Ok(());
     };
 
-    let home = crate::macsys::home_dir();
-    if Some(&home) != find_account_home().as_ref() {
+    if !is_real_home() {
         return Ok(());
     }
 
+    let home = crate::macsys::home_dir();
     let source = program.with_file_name(PROGRAM);
     let folder = home.join("Library/Application Support").join(LABEL);
     let target = folder.join(PROGRAM);
@@ -67,24 +66,11 @@ pub fn register() -> Result<()> {
 }
 
 /// 查找正在运行的应用包，只认 "应用程序" 目录里的。
-fn find_installed_app(program: &Path) -> Option<PathBuf> {
+pub(crate) fn find_installed_app(program: &Path) -> Option<PathBuf> {
     let app = program.parent()?.parent()?.parent()?;
     let folder = app.parent()?;
     let is_applications = folder.file_name().is_some_and(|name| name == "Applications");
     (app.extension().is_some_and(|extension| extension == "app") && is_applications).then(|| app.to_path_buf())
-}
-
-/// 获取当前账号的个人目录，测试时环境变量 HOME 会指向别处。
-fn find_account_home() -> Option<PathBuf> {
-    // SAFETY: getpwuid 返回的内容在下次调用前有效，这里立即复制。
-    unsafe {
-        let entry = libc::getpwuid(libc::getuid());
-        if entry.is_null() || (*entry).pw_dir.is_null() {
-            return None;
-        }
-
-        Some(PathBuf::from(std::ffi::OsStr::from_bytes(CStr::from_ptr((*entry).pw_dir).to_bytes())))
-    }
 }
 
 fn is_same_content(first: &Path, second: &Path) -> Result<bool> {
@@ -92,24 +78,8 @@ fn is_same_content(first: &Path, second: &Path) -> Result<bool> {
     Ok(fs::read(second).is_ok_and(|current| current == expected))
 }
 
-fn build_domain() -> String {
-    // SAFETY: 没有参数，也不会失败。
-    format!("gui/{}", unsafe { libc::getuid() })
-}
-
 fn is_loaded() -> bool {
     run_launchctl(&["print", &format!("{}/{LABEL}", build_domain())]).unwrap_or(false)
-}
-
-fn run_launchctl(arguments: &[&str]) -> Result<bool> {
-    let status = Command::new("/bin/launchctl")
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .context("run launchctl")?;
-    Ok(status.success())
 }
 
 fn build_plist(program: &Path, app: &Path) -> String {

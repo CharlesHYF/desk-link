@@ -130,5 +130,8 @@ mod macviewer;
 #[path = "mac/cleaner.rs"]
 mod cleaner;
 #[cfg(target_os = "macos")]
+#[path = "mac/login_item.rs"]
+mod login_item;
+#[cfg(target_os = "macos")]
 #[path = "mac/virtual_screen.rs"]
 mod virtual_screen;
