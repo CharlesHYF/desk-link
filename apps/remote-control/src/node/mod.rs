@@ -309,6 +309,8 @@ struct Shared {
     privacy: crate::privacy::PrivacyController,
     /// Local loopback proxy for pooled `rc/term/1` CLI connections (`(addr, token)`).
     term_proxy: Mutex<Option<(SocketAddr, [u8; 32])>>,
+    /// The built-in Tailscale, set right after the node is made.
+    tailnet: std::sync::OnceLock<crate::tailnet::Tailnet>,
     /// Pooled outbound `rc/term/1` QUIC connections keyed by target device, with last-used timestamp.
     term_pool: Arc<tokio::sync::Mutex<HashMap<EndpointId, (Connection, Instant)>>>,
 }

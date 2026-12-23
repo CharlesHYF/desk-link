@@ -339,8 +339,10 @@ impl Node {
             #[cfg(win_mac_desktop)]
             privacy,
             term_proxy: Mutex::default(),
+            tailnet: Default::default(),
             term_pool: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
         });
+        start_tailnet(&sh);
         #[cfg(win_mac_desktop)]
         if let Some(vd) = &sh.vdisplay {
             let weak = Arc::downgrade(&sh);
@@ -595,9 +597,33 @@ async fn network_loop(sh: Arc<Shared>, ep: Endpoint) {
 
 /// What runs on each endpoint until it closes: taking connections,
 /// following its addresses, answering LAN discovery with its port.
+/// The built-in Tailscale runs only once someone signed in with it.
+fn start_tailnet(sh: &Arc<Shared>) {
+    let weak = Arc::downgrade(sh);
+    let (is_wanted, name) = {
+        let st = sh.st.lock().unwrap();
+        (st.settings.builtin_tailscale, st.settings.shown_name())
+    };
+    let options = crate::tailnet::Options {
+        state_dir: sh.opts.key.with_file_name("tailnet"),
+        hostname: format!("desklink-{name}"),
+        node_port: net::NODE_UDP_PORT,
+    };
+    let tailnet = crate::tailnet::Tailnet::new(options, is_wanted, move || {
+        if let Some(sh) = weak.upgrade() {
+            sh.changed();
+        }
+    });
+    let _ = sh.tailnet.set(tailnet);
+}
+
 fn serve_endpoint(sh: &Arc<Shared>, ep: &Endpoint) {
     tokio::spawn(accept_loop(sh.clone(), ep.clone()));
     tokio::spawn(network_loop(sh.clone(), ep.clone()));
+    if let Some(tailnet) = sh.tailnet.get().cloned() {
+        let get_ticket = move || std::future::ready(tailnet.node_ticket());
+        tokio::spawn(rc_net::tunnel::keep_joined(ep.clone(), get_ticket, tokio::sync::oneshot::channel().0));
+    }
     let s2 = sh.clone();
     tokio::spawn(rc_net::stun::keep_public_addr(ep.clone(), move || s2.st.lock().unwrap().settings.public_relays));
     if sh.opts.lan {

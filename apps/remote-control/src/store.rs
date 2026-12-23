@@ -459,6 +459,8 @@ pub struct Settings {
     /// ⌘Tab is Alt+Tab, ⌘ alone is the Windows key). Off: the keys go where
     /// they sit, ⌘ is the Windows key. A Mac host always gets ⌘ as ⌘.
     pub cmd_as_ctrl: bool,
+    /// Someone signed in with the built-in Tailscale (`crate::tailnet`).
+    pub builtin_tailscale: bool,
     pub file_save_dir: Option<String>,
     pub(crate) hotkeys: hotkeys::Hotkeys,
 }
@@ -485,6 +487,7 @@ impl Default for Settings {
             fleet_mode: false,
             ai_admin: true,
             cmd_as_ctrl: true,
+            builtin_tailscale: false,
             file_save_dir: None,
             hotkeys: hotkeys::Hotkeys::default(),
         }
@@ -547,6 +550,7 @@ impl Settings {
                     Some(("fleet_mode", v)) => s.fleet_mode = v.trim() == "1",
                     Some(("ai_admin", v)) => s.ai_admin = v.trim() != "0",
                     Some(("cmd_as_ctrl", v)) => s.cmd_as_ctrl = v.trim() != "0",
+                    Some(("builtin_tailscale", v)) => s.builtin_tailscale = v.trim() == "1",
                     Some(("file_save_dir", v)) if !v.contains(['\t', '\r', '\0']) && Path::new(v).is_absolute() => {
                         s.file_save_dir = Some(v.to_owned());
                     }
@@ -581,7 +585,7 @@ impl Settings {
         }
         text += &format!("relay_primary={}\n", self.primary as u8);
         text += &format!(
-            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\ncmd_as_ctrl={}\n",
+            "public_relays={}\nlan_visible={}\nboot_online={}\nlock_control={}\nstay_awake={}\nwake_display_on_connect={}\nprivacy_overlay={}\nlanguage={}\ntheme={}\ntheme_axis={}\nhost_only={}\nhide_trans_tip={}\nhide_service_tip={}\nfleet_mode={}\nai_admin={}\ncmd_as_ctrl={}\nbuiltin_tailscale={}\n",
             self.public_relays as u8,
             self.lan_visible as u8,
             self.boot_online as u8,
@@ -598,6 +602,7 @@ impl Settings {
             self.fleet_mode as u8,
             self.ai_admin as u8,
             self.cmd_as_ctrl as u8,
+            self.builtin_tailscale as u8,
         );
         if let Some(dir) = &self.file_save_dir {
             anyhow::ensure!(!dir.contains(['\t', '\r', '\n', '\0']), "invalid file save directory");
@@ -1081,6 +1086,7 @@ mod tests {
             fleet_mode: true,
             ai_admin: false,
             cmd_as_ctrl: true,
+            builtin_tailscale: true,
             file_save_dir: Some(if cfg!(windows) { "D:/收到的文件/Receipts=2026" } else { "/tmp/收到的文件/Receipts=2026" }.into()),
             hotkeys: hotkeys::Hotkeys::default()
                 .with(hotkeys::Action::Boss, None).unwrap()

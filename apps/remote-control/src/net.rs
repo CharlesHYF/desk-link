@@ -127,11 +127,32 @@ pub async fn endpoint(secret: SecretKey, relays: &Relays, ip: bool) -> Result<En
     if ip && relays.public {
         tokio::spawn(rc_net::stun::keep_public_addr(ep.clone(), || true));
     }
+    #[cfg(all(win_mac_desktop, not(test)))]
+    if ip {
+        join_tailnet(&ep).await;
+    }
     Ok(ep)
 }
 
+/// How long a session waits for the built-in Tailscale before it dials without it.
+#[cfg(all(win_mac_desktop, not(test)))]
+const TAILNET_WAIT: Duration = Duration::from_millis(500);
+
+/// Uses this computer's built-in Tailscale, which the node runs (`crate::tailnet`).
+#[cfg(all(win_mac_desktop, not(test)))]
+async fn join_tailnet(ep: &Endpoint) {
+    async fn ask_node() -> Option<rc_net::tunnel::Ticket> {
+        let ask = || crate::node::call_here_with_wait("tunnel", Duration::from_millis(250));
+        let answer = tokio::task::spawn_blocking(ask).await.ok()?.ok()?;
+        answer.strip_prefix("ok\t")?.trim().parse().ok()
+    }
+    let (ready, joined) = tokio::sync::oneshot::channel();
+    tokio::spawn(rc_net::tunnel::keep_joined(ep.clone(), ask_node, ready));
+    let _ = tokio::time::timeout(TAILNET_WAIT, joined).await;
+}
+
 /// Stable listener for paired LAN/VPN peers. UDP 47821 is reserved for discovery.
-const NODE_UDP_PORT: u16 = 47820;
+pub(crate) const NODE_UDP_PORT: u16 = 47820;
 
 /// The node's long-lived endpoint: lobby links, and the host side of sessions.
 pub async fn node_endpoint(secret: SecretKey, relays: &Relays) -> Result<Endpoint> {
@@ -680,6 +701,10 @@ fn classify_egress(
 /// interface/scope verification) with a 5 s per-destination cache so hot-path
 /// path selection performs zero syscalls on cache hit.
 pub fn egress_kind(addr: SocketAddr) -> rc_net::select::EgressKind {
+    // The built-in Tailscale has no network interface of its own.
+    if rc_net::tunnel::is_peer(addr.ip()) {
+        return rc_net::select::EgressKind::VirtualOverlay;
+    }
     let scope_id = match addr {
         SocketAddr::V4(_) => 0,
         SocketAddr::V6(v6) => v6.scope_id(),

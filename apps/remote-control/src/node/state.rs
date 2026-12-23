@@ -135,6 +135,10 @@ impl Shared {
     pub(super) async fn close_endpoint(&self, wait: Duration) {
         // Do not release the identity lock while a replacement is still binding.
         let _gate = self.applied_relays.lock().await;
+        // Its folder goes to the next process with the identity lock.
+        if let Some(tailnet) = self.tailnet.get().cloned() {
+            let _ = tokio::task::spawn_blocking(move || tailnet.close()).await;
+        }
         let t = Instant::now();
         let ep = self.ep();
         match tokio::time::timeout(wait, ep.close()).await {

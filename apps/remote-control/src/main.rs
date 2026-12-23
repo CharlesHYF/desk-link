@@ -33,6 +33,7 @@ mod service;
 mod sessions;
 mod stats;
 mod store;
+mod tailnet;
 mod term;
 #[cfg_attr(unix, path = "unix/term_proc.rs")]
 mod term_proc;

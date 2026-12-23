@@ -230,6 +230,9 @@ impl Node {
                 (_, None) => Err(anyhow!("bad addr")),
             },
             "term-proxy" => self.ensure_term_proxy(),
+            "tunnel" => self.tailnet().and_then(|t| t.issue_ticket()).map(|ticket| ticket.to_string()),
+            "tailscale-login" => self.sign_in_tailscale(),
+            "tailscale-logout" => self.sign_out_tailscale(),
             "clear-addrs" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.clear_addrs(i)),
             "set" => {
                 let key = f.get(1).copied().unwrap_or("");
@@ -376,6 +379,21 @@ impl Node {
         String::new()
     }
 
+    fn tailnet(&self) -> Result<&crate::tailnet::Tailnet> {
+        self.sh.tailnet.get().ok_or_else(|| anyhow!("the built-in Tailscale is not ready"))
+    }
+
+    /// Starts the built-in Tailscale; the page to sign in on follows in the snapshot.
+    fn sign_in_tailscale(&self) -> Result<String> {
+        self.tailnet()?.login()?;
+        Ok(self.settings(|s| s.builtin_tailscale = true))
+    }
+
+    fn sign_out_tailscale(&self) -> Result<String> {
+        self.settings(|s| s.builtin_tailscale = false);
+        self.tailnet()?.logout().map(|()| String::new())
+    }
+
     /// Everything the lobby shows. `seen`: from the lobby window, which is
     /// open then; `window` names that window (its process and showing,
     /// `pid-n`), so a window closed and opened again within `LOBBY_GONE`
@@ -428,6 +446,12 @@ impl Node {
             s.wake_display_on_connect as u8,
             s.privacy_overlay as u8,
         );
+        if let Some(tailnet) = sh.tailnet.get().filter(|_| crate::tailnet::Tailnet::is_available()) {
+            let t = tailnet.status();
+            let is_on = s.builtin_tailscale as u8;
+            out += &format!("tailscale\t{is_on}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                t.state, t.login_url, t.address, t.account, t.key_expiry, t.problem.replace(['\t', '\r', '\n'], " "));
+        }
         // In the order of the list. home: the primary, answering; pdown: the
         // primary, not answering (the 4th field: the relay with the shortest
         // round trip that answers, carrying the data meanwhile); on / down:
