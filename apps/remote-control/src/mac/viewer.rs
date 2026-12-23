@@ -25,6 +25,8 @@ use session_menu::{Action, Row};
 #[path = "command_keys.rs"]
 mod command_keys;
 use command_keys::{CommandKeys, KeyStroke, ReleaseChord};
+#[path = "system_keys.rs"]
+mod system_keys;
 
 use anyhow::{Result, bail};
 use objc2::{
@@ -339,6 +341,9 @@ fn set_released(released: bool) {
         release_all();
     }
     INPUT_RELEASED.store(released, Ordering::Release);
+    if released {
+        system_keys::resume();
+    }
     if let Some(s) = window::STATE.get() {
         s.focused.store(s.input && !released, Ordering::Relaxed);
     }
@@ -1237,6 +1242,7 @@ define_class!(
                 window::request_remote_windows(false);
             }
             release_all();
+            system_keys::resume();
             reset_local_cursor();
             CLOSED.store(true, Ordering::SeqCst);
             if let Some(s) = window::STATE.get() {
@@ -1254,6 +1260,7 @@ define_class!(
 
         #[unsafe(method(windowDidResignKey:))]
         fn window_did_resign_key(&self, _n: &NSNotification) {
+            system_keys::resume();
             // Keys held when the window loses the keyboard would stay down on the host.
             release_all();
             CHORD.set(ReleaseChord::Idle);
@@ -2010,6 +2017,7 @@ pub fn run_loop() {
             {
                 win.toggleFullScreen(None);
             }
+            system_keys::update(input_active() && win.isKeyWindow() && app.isActive() && !TRANSITION.load(Ordering::Acquire));
             if CHROME_DIRTY.swap(false, Ordering::Relaxed) {
                 update_chrome(&win, &target);
             }
