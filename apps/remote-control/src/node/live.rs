@@ -393,6 +393,88 @@ fn remembering_over_the_other_sides_connection() {
     remembering_takes_both_sides("remember1", true);
 }
 
+/// Two devices that remember each other and then lose every other way to
+/// each other (no relay, no LAN discovery, all other addresses forgotten)
+/// meet again at the Tailscale address they told each other. This computer
+/// needs an address in 100.64.0.0/10 on one of its adapters. Run with
+/// `--ignored`.
+#[test]
+#[ignore]
+fn remembered_devices_meet_again_over_tailscale_addresses_alone() {
+    let dir = std::env::temp_dir().join(format!("rc-tailnet-{}", std::process::id()));
+    let (a, b) = (dir.join("a"), dir.join("b"));
+    for d in [&a, &b] {
+        std::fs::create_dir_all(d).unwrap();
+        std::fs::write(d.join("settings.txt"), "public_relays=0\nlan_visible=0\n").unwrap();
+    }
+    let opts = |d: &std::path::Path| {
+        let mut o = test_options();
+        o.key = d.join("device.key");
+        o.lan = false;
+        o
+    };
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let ask = |n: &Node, req: &str| {
+        let r = n.request(req);
+        r.strip_prefix("ok\t").unwrap_or_else(|| panic!("{req}: {r}")).to_string()
+    };
+    let wait = |what: &str, ok: &dyn Fn() -> bool| {
+        let t = Instant::now();
+        while !ok() {
+            assert!(t.elapsed() < Duration::from_secs(60), "not in 60 s: {what}");
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    };
+    let row_has = |n: &Node, id: EndpointId, field: &str| {
+        ask(n, "snapshot").lines().any(|l| l.starts_with(&format!("dev\t{id}\t")) && l.split('\t').any(|f| f == field))
+    };
+    let saved = |d: &std::path::Path, id: &EndpointId| {
+        let store = store::Store::load(&d.join("devices.txt")).unwrap();
+        store.get(id).map(|d| d.addrs.clone()).unwrap_or_default().into_iter().find(|a| net::is_tailnet(a.ip()))
+    };
+
+    let na = rt.block_on(Node::start(opts(&a))).unwrap();
+    let nb = rt.block_on(Node::start(opts(&b))).unwrap();
+    let (ida, idb) = (na.sh.me, nb.sh.me);
+    wait("a code with addresses", &|| ConnCode::find(&ask(&na, "code")).is_some_and(|(c, _)| !c.addrs.is_empty()));
+    ask(&nb, &format!("paste\t{}", ask(&na, "code")));
+    wait("both met", &|| row_has(&nb, ida, "online") && row_has(&na, idb, "online"));
+    ask(&nb, &format!("remember\t{ida}"));
+    wait("A is asked", &|| row_has(&na, idb, "in"));
+    ask(&na, &format!("agree\t{idb}"));
+    wait("B saved A's Tailscale address", &|| saved(&b, &ida).is_some());
+    let tailnet = saved(&b, &ida).unwrap();
+    rt.block_on(async {
+        na.goodbye(0).await;
+        nb.goodbye(0).await;
+    });
+
+    // Only B can call, and only at that address. New folders: a key stays
+    // marked online in its own one until the node is dropped.
+    let (a2, b2) = (dir.join("a2"), dir.join("b2"));
+    for (from, to, id, addrs) in [(&a, &a2, idb, vec![]), (&b, &b2, ida, vec![tailnet])] {
+        std::fs::create_dir_all(to).unwrap();
+        for name in ["device.key", "devices.txt", "settings.txt"] {
+            std::fs::copy(from.join(name), to.join(name)).unwrap();
+        }
+        let mut store = store::Store::load(&to.join("devices.txt")).unwrap();
+        store.get_mut(&id).unwrap().addrs = addrs;
+        store.save().unwrap();
+    }
+    let na = rt.block_on(Node::start(opts(&a2))).unwrap();
+    let nb = rt.block_on(Node::start(opts(&b2))).unwrap();
+    assert_eq!(nb.sh.dial_plan(&nb.sh.st.lock().unwrap(), &ida, 0), (vec![tailnet], vec![]));
+    assert!(na.sh.dial_plan(&na.sh.st.lock().unwrap(), &idb, 0).0.is_empty());
+    wait("B reaches A again", &|| row_has(&nb, ida, "online") && row_has(&na, idb, "online"));
+    println!("met again, first dialed at {tailnet}");
+
+    rt.block_on(async {
+        na.goodbye(0).await;
+        nb.goodbye(0).await;
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Both click 记住 at the same moment: they remember each other.
 #[test]
 fn both_asking_remember_each_other() {
