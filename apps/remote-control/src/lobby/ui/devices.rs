@@ -562,7 +562,11 @@ impl App {
 
     /// The page's title, 刷新 and 添加设备.
     fn devices_head(&mut self, ui: &mut egui::Ui, snap: &Snap) {
-        let subtitle = tr("点一下就能控制，不用输入验证码", "One click to control, no code needed");
+        let subtitle = if snap.host_only {
+            tr("这台电脑只被控制，不能控制别的电脑", "This computer can only be controlled")
+        } else {
+            tr("点一下就能控制，不用输入验证码", "One click to control, no code needed")
+        };
         page_head(ui, tr("我的设备", "My Devices"), subtitle, |ui| {
             if !snap.host_only
                 && Btn::new(tr("添加设备", "Add Device")).icon(ic::PLUS).look(Look::Primary).height(36.0).show(ui).clicked()

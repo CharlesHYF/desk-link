@@ -574,7 +574,7 @@ impl App {
                     "lock",
                     ic::LOCK,
                     tr("允许锁屏控制", "Allow Lock Screen Control"),
-                    tr("仅允许「我的设备」在锁屏状态下免确认连入", "Auto-accept connections from \"My Devices\" only"),
+                    tr("关闭后，本机锁屏时谁都连不进来", "Off: nobody can connect while this computer is locked"),
                     snap.lock,
                 ),
                 (
@@ -650,8 +650,11 @@ impl App {
             }
         });
 
-        ui.add_space(22.0);
-        self.vdisplays(ui, snap);
+        // A Mac makes its own virtual screen when it has none; there is no driver to install.
+        if cfg!(windows) {
+            ui.add_space(22.0);
+            self.vdisplays(ui, snap);
+        }
 
         ui.add_space(22.0);
         enum SkillAct {
@@ -746,8 +749,8 @@ impl App {
                     tr("远程运维", "Fleet Management")
                 },
                 Some(tr(
-                    "仅对已设本机为「我的设备」（免确认）的在线电脑生效，升级均为手动触发",
-                    "Applies only to online PCs that auto-accept this computer; updates are strictly manual",
+                    "只列出在线、并且允许本机直接控制的电脑，不会自动升级",
+                    "Online computers that let this one connect directly; nothing updates by itself",
                 )),
             );
             group(ui, |ui| {
@@ -985,8 +988,6 @@ impl App {
         self.b.start_update();
     }
 
-    /// 设置 → 自建中转: the relays this computer owns, tried top to bottom.
-    /// A relay code pasted under them adds one; each can go (with 撤回).
     /// Who may control this computer, and how.
     fn control_settings(&mut self, ui: &mut egui::Ui, snap: &Snap) {
         set_head(ui, tr("远程控制", "Remote Control"), None);
@@ -1074,6 +1075,8 @@ impl App {
         });
     }
 
+    /// 设置 → 自建中转: the relays this computer owns, tried top to bottom.
+    /// A relay code pasted under them adds one; each can go (with 撤回).
     pub(super) fn relays(&mut self, ui: &mut egui::Ui, snap: &Snap) {
         let job = self.b.job().filter(|j| j.what.starts_with("relay-"));
         let running = job.as_ref().is_some_and(|j| j.answer.is_none());

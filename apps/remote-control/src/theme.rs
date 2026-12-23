@@ -332,6 +332,10 @@ pub fn refresh_motion() -> bool {
 
 #[cfg(target_os = "macos")]
 fn read_motion_reduced() -> bool {
+    // The preview's pictures of the pages without animation.
+    if cfg!(feature = "preview") && std::env::var_os("RC_PREVIEW_STILL").is_some() {
+        return true;
+    }
     objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 

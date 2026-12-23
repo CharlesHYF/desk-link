@@ -236,8 +236,11 @@ fn preview_snap() -> String {
     let paused = if std::env::var_os("RC_PREVIEW_STATES").is_some() { 540 } else { 0 };
     t.push_str(&format!("assist\t1\tK7MP3XQ9\t493 327 013\t0\t0\t{paused}\n"));
     t.push_str("tailscale\t0\t\t\t\t\t\t\n");
-    t.push_str("relay\thttps://relay-a.example.com\thome\t\t23\n");
-    t.push_str("relay\thttps://relay-b.example.com\ton\t\t41\n");
+    // `RC_PREVIEW_RELAYS=0`: the usual case, no relay of one's own.
+    if std::env::var("RC_PREVIEW_RELAYS").as_deref() != Ok("0") {
+        t.push_str("relay\thttps://relay-a.example.com\thome\t\t23\n");
+        t.push_str("relay\thttps://relay-b.example.com\ton\t\t41\n");
+    }
     // (n, listed, auto, status, rtt, path, on_lan, name, ask, phone, form, platform)
     let devs = [
         (1, "1", "1", "online", "9.0", "1", "0", "笔记本", "-", "0", "2", 2),
