@@ -642,6 +642,7 @@ async fn listen_by_id(sh: &Arc<Shared>) -> Result<(Endpoint, JoinHandle<()>)> {
 /// 设备 ID 只通过公共节点查找，不暴露本机 IP。
 fn relay_only() -> Builder {
     Endpoint::builder(presets::Minimal)
+        .dns_resolver(rc_net::dns::build_resolver())
         .relay_mode(RelayMode::Custom(RelayMap::from_iter(net::public_relays())))
         .clear_ip_transports()
 }
