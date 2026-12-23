@@ -1041,11 +1041,25 @@ async fn handle_term_proxy_conn(sh: Arc<Shared>, stream: tokio::net::TcpStream, 
         }
         let _ = q_send.finish();
     });
+    let from = conn.clone();
     let down = tokio::spawn(async move {
-        while let Ok(Some((k, p))) = term::read_frame(&mut q_recv).await {
-            if term::write_frame_io(&mut tcp_w, k, &p).await.is_err() {
-                break;
+        let mut answered = false;
+        let end = loop {
+            match term::read_frame(&mut q_recv).await {
+                Ok(Some((k, p))) => {
+                    answered |= k != term::WAITING;
+                    if term::write_frame_io(&mut tcp_w, k, &p).await.is_err() {
+                        return;
+                    }
+                }
+                Ok(None) => break anyhow!("{}", crate::i18n::tr("对方结束了连接", "remote peer closed the connection")),
+                Err(e) => break e,
             }
+        };
+        if !answered {
+            let why = term::refused(&from, &end);
+            log!("command stream to {} refused: {why:#}", target.fmt_short());
+            let _ = term::write_frame_io(&mut tcp_w, term::ERROR, format!("{why:#}").as_bytes()).await;
         }
     });
     let _ = down.await;

@@ -298,6 +298,17 @@ fn bye_on_console_exit(conn: &Connection, ep: &iroh::Endpoint) {
     });
 }
 
+/// Why a stream ended before the host answered: the code the host closed the
+/// connection with, or else `e`.
+pub(crate) fn refused(conn: &Connection, e: &dyn std::fmt::Display) -> anyhow::Error {
+    match conn.close_reason() {
+        Some(iroh::endpoint::ConnectionError::ApplicationClosed(c)) => {
+            anyhow!("{}", crate::net::close_text(c.error_code.into_inner() as u32))
+        }
+        _ => anyhow!("{}{e}", tr("连接断开：", "Connection lost: ")),
+    }
+}
+
 /// Connects to `id` with a session key of its own (and the node's proof for it), as a session window does, and opens `open`.
 pub async fn connect(id: iroh::EndpointId, mut open: Open) -> Result<Session> {
     use std::time::Duration;
@@ -352,10 +363,6 @@ pub async fn connect(id: iroh::EndpointId, mut open: Open) -> Result<Session> {
         ),
     };
     bye_on_console_exit(&conn, &ep);
-    let refused = |conn: &Connection, e: &dyn std::fmt::Display| match conn.close_reason() {
-        Some(iroh::endpoint::ConnectionError::ApplicationClosed(c)) => anyhow!("{}", crate::net::close_text(c.error_code.into_inner() as u32)),
-        _ => anyhow!("{}{e}", tr("连接断开：", "Connection lost: ")),
-    };
     let (mut send, mut recv) = conn.open_bi().await.map_err(|e| refused(&conn, &e))?;
     open.proof = proof;
     write_frame(&mut send, OPEN, &open.encode()).await.map_err(|e| refused(&conn, &e))?;
