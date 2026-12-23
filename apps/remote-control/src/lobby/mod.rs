@@ -3,6 +3,7 @@
 //! notification area: closing the window hides it, 退出 there quits.
 
 mod backend;
+mod diagnostics;
 #[cfg(windows)]
 pub(crate) mod handoff;
 #[cfg_attr(target_os = "macos", path = "../mac/lobby_host.rs")]
@@ -227,6 +228,13 @@ fn local_time() -> (i32, u32, u32, u32, u32, u32) {
     }
 }
 
+#[cfg(windows)]
+fn local_time() -> (i32, u32, u32, u32, u32, u32) {
+    // SAFETY: it only returns the time.
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    (t.wYear as i32, t.wMonth as u32, t.wDay as u32, t.wHour as u32, t.wMinute as u32, t.wSecond as u32)
+}
+
 pub fn run(a: LobbyArgs) -> Result<()> {
     // The preview keeps away from the real lobby's folder.
     let key = match (backend::PREVIEW, a.key) {
@@ -248,22 +256,6 @@ pub fn run(a: LobbyArgs) -> Result<()> {
     let Some(lobby_lock) = first_lobby(&key)? else { return Ok(()) };
     #[cfg(target_os = "macos")]
     crate::login_item::keep_lock(lobby_lock)?;
-    #[cfg(windows)]
-    if leave_own_console(&log) {
-        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-        crate::log!(
-            "==== lobby started {:04}-{:02}-{:02} {:02}:{:02}:{:02}, v{}, pid {}",
-            t.wYear,
-            t.wMonth,
-            t.wDay,
-            t.wHour,
-            t.wMinute,
-            t.wSecond,
-            crate::update::APP_VERSION,
-            std::process::id()
-        );
-    }
-    #[cfg(not(windows))]
     if leave_own_console(&log) {
         let (y, mo, d, h, mi, se) = local_time();
         crate::log!(

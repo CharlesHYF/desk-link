@@ -17,6 +17,7 @@ use std::{
 use anyhow::{Context, Result, anyhow};
 use iroh::{EndpointId, SecretKey};
 
+use super::diagnostics::{self, Material};
 use super::visit::{self, VisitFailure, VisitRequest, VisitSlot, Visited};
 use crate::{
     assist::{recent::{Recent, RecentList}, vault::Vault},
@@ -543,6 +544,8 @@ struct Sh {
     busy: Mutex<Option<String>>,
     /// Creating, closing or installing virtual display / driver.
     vdisplay_busy: AtomicBool,
+    /// Writing the diagnostics file.
+    exporting: AtomicBool,
     vdisplay_recover_failed: AtomicBool,
     /// The lobby's own messages (sessions, install), not yet shown.
     notes: Mutex<Vec<Note>>,
@@ -986,6 +989,7 @@ impl Backend {
             sessions: Mutex::default(),
             busy: Mutex::default(),
             vdisplay_busy: AtomicBool::new(false),
+            exporting: AtomicBool::new(false),
             vdisplay_recover_failed: AtomicBool::new(false),
             notes: Mutex::default(),
             job: Mutex::default(),
@@ -1696,6 +1700,45 @@ impl Backend {
 
     pub fn service_missing(&self) -> bool {
         self.sh.service_missing.load(Ordering::SeqCst)
+    }
+
+    pub fn is_exporting(&self) -> bool {
+        self.sh.exporting.load(Ordering::SeqCst)
+    }
+
+    /// Saves the logs and settings without names, addresses and codes, and shows the file in its folder.
+    /// `network_report`: the last network check, if there was one.
+    pub fn export_diagnostics(&self, network_report: Option<String>) {
+        if PREVIEW {
+            return self.preview_only();
+        }
+        if self.sh.exporting.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        self.sh.changed();
+        let b = self.clone();
+        let spawned = std::thread::Builder::new().name("diagnostics".into()).spawn(move || {
+            let snap = b.snap();
+            // Only administrators can open the service's log; the service hands out the end of it.
+            let service_log = snap.service.then(|| b.sh.request("log\t5000").unwrap_or_else(|e| format!("({e:#})")));
+            let material = Material {
+                data_dir: crate::store::data_dir(&b.sh.key),
+                snap,
+                recents: b.recents(),
+                network_report,
+                service_log,
+            };
+            match diagnostics::export(&material).and_then(|path| diagnostics::reveal(&path)) {
+                Ok(()) => b.sh.note(Tone::Ok, crate::i18n::tr("诊断包已保存到本机", "Diagnostics saved on this computer")),
+                Err(e) => b.sh.note(Tone::Err, format!("{}: {e:#}", crate::i18n::tr("导出诊断包失败", "Export failed"))),
+            }
+            b.sh.exporting.store(false, Ordering::SeqCst);
+            b.sh.changed();
+        });
+        if let Err(e) = spawned {
+            self.sh.exporting.store(false, Ordering::SeqCst);
+            self.sh.note(Tone::Err, e.to_string());
+        }
     }
 
     pub fn vdisplay_busy(&self) -> bool {

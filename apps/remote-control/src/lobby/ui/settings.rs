@@ -947,6 +947,7 @@ impl App {
                     UpdatePhase::Error(_) => wants_check = Btn::new(tr("重试", "Retry")).show(ui).clicked(),
                 }
             });
+            self.support_rows(ui);
         });
         if wants_check {
             self.self_update.start_check(ui.ctx());
@@ -954,6 +955,22 @@ impl App {
         if wants_update {
             self.start_update(snap);
         }
+    }
+
+    /// 诊断包: a text file for whoever looks into a problem. It stays on this computer.
+    fn support_rows(&self, ui: &mut egui::Ui) {
+        let desc = tr(
+            "保存运行日志和设置，已去掉 IP、设备 ID、电脑名和密码；只存在本机，不会上传",
+            "Logs and settings without IPs, device IDs, names or passwords; never uploaded",
+        );
+        let is_exporting = self.b.is_exporting();
+        Item::new(Lead::Icon(ic::FILE), tr("诊断包", "Diagnostics")).desc(desc).show(ui, |ui| {
+            let text = if is_exporting { tr("导出中…", "Exporting…") } else { tr("导出", "Export") };
+            if Btn::new(text).enabled(!is_exporting).show(ui).clicked() {
+                let (_, _, report, _) = self.net_check.snapshot();
+                self.b.export_diagnostics(report.map(|report| report.to_plain_text()));
+            }
+        });
     }
 
     fn start_update(&mut self, snap: &Snap) {
