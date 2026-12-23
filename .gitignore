@@ -21,3 +21,8 @@ target/
 /target-*/
 /video/
 .agent-bridge/
+
+# DeskLink 本机文件
+.DS_Store
+/.claude/
+/.charles-coding/
