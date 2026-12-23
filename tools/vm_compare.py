@@ -242,8 +242,8 @@ class VmRun:
         """
         text = self.run_windows('chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\remote-control.exe" doctor')
         (self.out / "doctor.txt").write_text(text, encoding="utf-8")
-        found = re.search(r"best_https:Some\(([\d.]+)", text)
-        self.result["relay_https_ms"] = float(found.group(1)) if found else None
+        found = re.search(r'best_https:Some\(\("[^"]+", (\d+)\)\)', text)
+        self.result["relay_https_ms"] = int(found.group(1)) if found else None
 
     def run_session(self) -> None:
         """
