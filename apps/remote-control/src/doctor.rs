@@ -3370,7 +3370,7 @@ mod tests {
         let sysroot = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
         let expected = format!(r"{}\system32\desklink.exe", sysroot.to_ascii_lowercase());
         assert_eq!(normalize_exe_path(r"%SystemRoot%\System32\desklink.exe"), expected);
-        assert_eq!(normalize_exe_path(r"\\?\D:\Apps\Remote-Control.exe"), r"d:\apps\desklink.exe");
+        assert_eq!(normalize_exe_path(r"\\?\D:\Apps\DeskLink.exe"), r"d:\apps\desklink.exe");
     }
 
     #[test]

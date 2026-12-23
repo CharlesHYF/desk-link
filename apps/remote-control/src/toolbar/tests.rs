@@ -483,7 +483,7 @@ fn more_menu_opens_and_closes_user_guide_subview() {
             _ => None,
         })
         .collect();
-    assert!(texts.contains(&"Ctrl+Alt+Shift+Z"));
+    assert!(texts.contains(&tr("只按 Ctrl+Alt 再松开", "Only Ctrl+Alt, then let go")));
     assert!(texts.contains(&"Ctrl+Alt+Shift+G"));
     assert!(texts.contains(&tr("长按 Esc", "Hold Esc")));
     assert!(texts.contains(&"Ctrl+Alt+Shift+Q"));

@@ -1570,7 +1570,7 @@ fn agent_cli_v2_pooled_multistream_e2e() {
     let ctrl_dir = root.join("ctrl");
     for dir in [&host_dir, &ctrl_dir] {
         std::fs::create_dir_all(dir).unwrap();
-        std::fs::write(dir.join("settings.txt"), "public_relays=0\nlan_visible=0\n").unwrap();
+        std::fs::write(dir.join("settings.txt"), "public_relays=0\nlan_visible=0\nallow_commands=1\n").unwrap();
     }
 
     let make_opts = |dir: &Path| {
