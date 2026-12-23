@@ -787,7 +787,9 @@ fn run_desktop(cmd: DesktopCmd) -> Result<()> {
         DesktopCmd::PreviewView { name, no_display, fullscreen } => view::run_preview(&name, no_display, fullscreen),
         #[cfg(all(target_os = "macos", feature = "preview"))]
         DesktopCmd::PreviewShots { out } => lobby::shots::run(&std::io::read_to_string(std::io::stdin())?, &out),
-        #[cfg(feature = "preview")]
+        #[cfg(all(target_os = "macos", feature = "preview"))]
+        DesktopCmd::PreviewCtlbar { name } => ctlbar::preview::run(&name),
+        #[cfg(all(windows, feature = "preview"))]
         DesktopCmd::PreviewCtlbar { name } => {
             let key = net::default_key_path();
             crate::i18n::init_from_key(&key);
