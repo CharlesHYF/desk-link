@@ -1,0 +1,194 @@
+// 用本机的测试控制服务器检查两个节点登录后能互相收发数据
+// 创建日期：2026-12-23
+// 修改日期：2026-12-23
+
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http/httptest"
+	"net/netip"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/tstest/integration"
+	"tailscale.com/tstest/integration/testcontrol"
+	"tailscale.com/types/key"
+	"tailscale.com/types/logger"
+)
+
+const loginTimeout = 20 * time.Second
+
+// runningHelper 是测试里启动的一个后台程序。
+type runningHelper struct {
+	input    io.WriteCloser
+	address  string
+	statuses chan nodeStatus
+	finished chan error
+}
+
+// startHelper 启动后台程序并读取它的事件。
+func startHelper(t *testing.T, name string, controlURL string) *runningHelper {
+	t.Helper()
+
+	inputReader, inputWriter := io.Pipe()
+	outputReader, outputWriter := io.Pipe()
+	started := &runningHelper{
+		input:    inputWriter,
+		statuses: make(chan nodeStatus, 64),
+		finished: make(chan error, 1),
+	}
+	config := nodeConfig{
+		stateDir:   t.TempDir(),
+		hostname:   name,
+		controlURL: controlURL,
+	}
+
+	go func() {
+		started.finished <- run(config, inputReader, outputWriter)
+		_ = outputWriter.Close()
+	}()
+
+	scanner := bufio.NewScanner(outputReader)
+	require.True(t, scanner.Scan())
+	ready := readyEvent{}
+	require.NoError(t, json.Unmarshal(scanner.Bytes(), &ready))
+	require.Equal(t, "ready", ready.Event)
+	started.address = ready.Address
+
+	go func() {
+		for scanner.Scan() {
+			event := statusEvent{}
+
+			if json.Unmarshal(scanner.Bytes(), &event) == nil && event.Event == "status" {
+				started.statuses <- event.nodeStatus
+			}
+		}
+	}()
+
+	t.Cleanup(func() {
+		_ = inputWriter.Close()
+		require.NoError(t, <-started.finished)
+	})
+
+	return started
+}
+
+// waitPeer 等待节点登录并看到另一台设备，返回本机地址。
+func (helper *runningHelper) waitPeer(t *testing.T) string {
+	t.Helper()
+
+	deadline := time.After(loginTimeout)
+
+	for {
+		select {
+		case status := <-helper.statuses:
+			if status.State == "Running" && len(status.Peers) == 1 {
+				return status.Address
+			}
+		case <-deadline:
+			require.Fail(t, "没有在时限内登录并看到另一台设备")
+		}
+	}
+}
+
+func TestTwoNodesExchangeDatagrams(t *testing.T) {
+	control := &testcontrol.Server{
+		Logf:             logger.Discard,
+		DERPMap:          integration.RunDERPAndSTUN(t, logger.Discard, "127.0.0.1"),
+		AllNodesSameUser: true,
+	}
+	control.HTTPTestServer = httptest.NewUnstartedServer(control)
+	control.HTTPTestServer.Start()
+	t.Cleanup(control.HTTPTestServer.Close)
+
+	first := startHelper(t, "first", control.HTTPTestServer.URL)
+	second := startHelper(t, "second", control.HTTPTestServer.URL)
+	firstAddress, secondAddress := first.waitPeer(t), second.waitPeer(t)
+
+	firstConn := registerHelperClient(t, first, token{1})
+	secondConn := registerHelperClient(t, second, token{2})
+	message := []byte("one frame")
+
+	require.Eventually(t, func() bool {
+		sendFrame(t, firstConn, fmt.Sprintf("%s:%d", secondAddress, 47820), message)
+		received := readFrame(t, secondConn, 200*time.Millisecond)
+
+		return len(received) > addressSize &&
+			readAddress(received) == netip.MustParseAddrPort(firstAddress+":47820") &&
+			string(received[addressSize:]) == string(message)
+	}, loginTimeout, time.Millisecond)
+}
+
+func TestExpiredPeersAreNotListed(t *testing.T) {
+	status := &ipnstate.Status{
+		BackendState: "Running",
+		Self:         &ipnstate.PeerStatus{TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.1")}},
+		Peer:         map[key.NodePublic]*ipnstate.PeerStatus{},
+	}
+	status.Peer[key.NewNode().Public()] = &ipnstate.PeerStatus{
+		DNSName:      "office.example.ts.net.",
+		TailscaleIPs: []netip.Addr{netip.MustParseAddr("fd7a:115c:a1e0::5"), netip.MustParseAddr("100.64.0.5")},
+		Relay:        "hkg",
+		Active:       true,
+		Online:       true,
+	}
+	status.Peer[key.NewNode().Public()] = &ipnstate.PeerStatus{
+		TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.6")},
+		Expired:      true,
+	}
+
+	result, network := parseStatus(status)
+
+	require.Equal(t, "100.64.0.1", result.Address)
+	require.Equal(t, []peerStatus{{
+		Name:     "office",
+		Address:  "100.64.0.5",
+		IsOnline: true,
+		Route:    "relay:hkg",
+	}}, result.Peers)
+	require.Equal(t, []netip.Addr{netip.MustParseAddr("100.64.0.5")}, network.peerAddresses)
+}
+
+func TestAddressIsHiddenUntilRunning(t *testing.T) {
+	status := &ipnstate.Status{
+		BackendState: "NeedsLogin",
+		AuthURL:      "https://login.example/a/1",
+		Self:         &ipnstate.PeerStatus{TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.1")}},
+	}
+
+	result, network := parseStatus(status)
+
+	require.Equal(t, "https://login.example/a/1", result.LoginURL)
+	require.Empty(t, result.Address)
+	require.False(t, network.selfAddress.IsValid())
+}
+
+// registerHelperClient 申请 47820 端口并完成登记。
+func registerHelperClient(t *testing.T, helper *runningHelper, id token) *net.UDPConn {
+	t.Helper()
+
+	_, err := fmt.Fprintf(helper.input, "{\"command\":\"allow\",\"token\":\"%x\",\"port\":47820}\n", id)
+	require.NoError(t, err)
+	address, err := net.ResolveUDPAddr("udp4", helper.address)
+	require.NoError(t, err)
+	conn, err := net.DialUDP("udp4", nil, address)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = conn.Close()
+	})
+
+	require.Eventually(t, func() bool {
+		sendFrame(t, conn, "0.0.0.0:0", id[:])
+
+		return len(readFrame(t, conn, silenceTimeout)) > addressSize
+	}, answerTimeout, time.Millisecond)
+
+	return conn
+}
