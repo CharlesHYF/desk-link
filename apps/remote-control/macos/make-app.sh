@@ -26,6 +26,7 @@ version=${RC_BUILD_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.t
 mode=${RC_SIGN_MODE-debug}
 identity=${RC_SIGN_IDENTITY:-}
 sign_args=()
+sign_keychain=
 case "$mode" in
     debug)
         dev_kc="$HOME/Library/Keychains/desklink-signing.keychain-db"
@@ -34,6 +35,7 @@ case "$mode" in
             security unlock-keychain -p "$(cat "$dev_pw")" "$dev_kc"
             identity="DeskLink Signing"
             sign_args=(--keychain "$dev_kc")
+            sign_keychain=$dev_kc
         fi
         identity=${identity:--}
         if [ "$identity" = - ]; then
@@ -88,12 +90,20 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$tmp/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
+# codesign only finds an identity in the keychain search list. That list is
+# per home directory, so a throwaway home leaves the user's own list alone.
+sign_home=$HOME
+if [ -n "$sign_keychain" ]; then
+    sign_home="$tmp/home"
+    mkdir -p "$sign_home/Library/Preferences"
+    HOME="$sign_home" security list-keychains -d user -s "$sign_keychain"
+fi
 for program in tailnet-helper desklink-cleanup; do
     if [ -x "$app/Contents/MacOS/$program" ]; then
-        codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier "com.charleshyf.desklink.$program" "$app/Contents/MacOS/$program"
+        HOME="$sign_home" codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier "com.charleshyf.desklink.$program" "$app/Contents/MacOS/$program"
     fi
 done
-codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier com.charleshyf.desklink "$app"
+HOME="$sign_home" codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier com.charleshyf.desklink "$app"
 if [ "$mode" = release ]; then
     # Check the resolved leaf too; the supplied identity is only a search string.
     codesign --verify --strict -R='anchor apple generic and certificate leaf[subject.CN] = "Developer ID Application:"*' "$app"
