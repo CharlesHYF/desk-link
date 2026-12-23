@@ -9,6 +9,7 @@ target/
 !/docs/ios.html
 !/docs/guides/
 !/docs/images/
+!/docs/modules/
 /scripts/
 *.csv
 *.key
