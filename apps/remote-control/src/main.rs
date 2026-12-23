@@ -38,6 +38,7 @@ mod term;
 mod term_proc;
 #[cfg_attr(not(win_mac_desktop), path = "theme_settings.rs")]
 mod theme;
+mod unreachable;
 
 #[cfg(win_mac_desktop)]
 include!("desktop_modules.rs");

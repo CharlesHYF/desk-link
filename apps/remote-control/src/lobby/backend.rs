@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Context, Result, anyhow};
 use iroh::{EndpointId, SecretKey};
 
-use crate::{files::api::{FileTransferHandle, FileUiEvent, TransferState}, host::HostArgs, install, log, net::{self, PathKind}, node};
+use crate::{files::api::{FileTransferHandle, FileUiEvent, TransferState}, host::HostArgs, install, log, net::{self, PathKind}, node, unreachable::Cause};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snap {
@@ -159,6 +159,8 @@ pub struct Dev {
     pub form: u8,
     /// App version reported by the peer in MeetHi/MeetWelcome (empty for older peers).
     pub version: String,
+    /// Why it is `Offline` or `Unreachable`.
+    pub cause: Option<Cause>,
 }
 
 impl Dev {
@@ -209,11 +211,11 @@ fn preview_snap() -> String {
         return t;
     }
     for (n, listed, auto, st, rtt, path, lan, name, ask, phone, form) in devs {
-        t.push_str(&format!("dev\t{}\t{listed}\t{auto}\tlan\t{st}\t{rtt}\t{path}\t{lan}\t{name}\t{ask}\t{phone}\t{form}\n", id(n)));
+        t.push_str(&format!("dev\t{}\t{listed}\t{auto}\tlan\t{st}\t{rtt}\t{path}\t{lan}\t{name}\t{ask}\t{phone}\t{form}\t\t0\tlocal-tailscale\n", id(n)));
     }
     if std::env::var_os("RC_PREVIEW_STATES").is_some() {
         t.push_str(&format!("dev\t{}\t0\t0\tlan\tonline\t2.0\t1\t1\t会议室电脑\t-\t0\t1\n", id(7)));
-        t.push_str(&format!("dev\t{}\t1\t0\tlan\toffline\t0\t0\t0\t旧笔记本\t-\t0\t2\n", id(8)));
+        t.push_str(&format!("dev\t{}\t1\t0\tlan\toffline\t0\t0\t0\t旧笔记本\t-\t0\t2\t\t0\tpeer-offline\n", id(8)));
         t.push_str("asking\t台式机\n");
         let (tok_a, txt_a) = preview_make_code([0xA1; 8]);
         let (tok_b, txt_b) = preview_make_code([0xB2; 8]);
@@ -331,6 +333,7 @@ fn parse_snap(text: &str) -> (Snap, bool, bool, bool) {
                     form: g(12).parse().unwrap_or(0),
                     version: g(13),
                     platform: g(14).parse().unwrap_or(rc_proto::proto::PLATFORM_PC),
+                    cause: Cause::parse(&g(15)),
                 });
             }
             "vdisplay-recovery" => s.vdisplay_recovery = true,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::unreachable::Cause;
 
 pub(super) fn ago(s: u64) -> String {
     if is_en() {
@@ -110,8 +111,14 @@ pub(super) fn sub_line(d: &Dev, session: Option<SessionInfo>) -> (String, Color3
             (label, pal().text3, false)
         }
         Status::Checking => (tr("正在连接…", "Connecting…").into(), pal().text3, true),
-        Status::Offline => (tr("离线", "Offline").into(), pal().text3, false),
-        Status::Unreachable => (tr("无法连接", "Unable to connect").into(), pal().amber_text, false),
+        // A fault of this computer's own network says nothing about the device.
+        Status::Offline => match d.cause {
+            Some(cause @ (Cause::NoNetwork | Cause::NoRelay)) => (cause.title().into(), pal().amber_text, false),
+            _ => (tr("离线", "Offline").into(), pal().text3, false),
+        },
+        Status::Unreachable => {
+            (d.cause.map_or(tr("无法连接", "Unable to connect"), Cause::title).into(), pal().amber_text, false)
+        }
         Status::Refused(r) => (meet::refusal_text(r).into(), pal().amber_text, false),
     };
     (format!("{s}{via}"), color, busy)
@@ -1516,7 +1523,7 @@ impl App {
                 y += ROW_HEIGHT + DEV_GAP;
             }
             let why_id = Id::new(("dev-why", d.id));
-            if d.status == Status::Unreachable && self.why == Some(d.id) {
+            if matches!(d.status, Status::Offline | Status::Unreachable) && self.why == Some(d.id) {
                 if col != 0 {
                     col = 0;
                     y += ROW_HEIGHT + DEV_GAP;
@@ -1539,7 +1546,10 @@ impl App {
         // `slide-down .35s --ease-out`.
         let e = dev_ease_out(dev_enter(&ctx, id, true, 0.35));
         let c = pal();
-        let why = if at_own_relay {
+        let at_own_relay = at_own_relay && d.status == Status::Unreachable;
+        let why = if !at_own_relay && let Some(cause) = d.cause {
+            cause.advice()
+        } else if at_own_relay {
             tr(
                 "暂未建立直连，也未通过自建中转连上对方。可检测网络、重试，或在设置中检查自建中转状态。",
                 "Could not connect directly or via your private relay. Run Network Check, retry, or check your private relay in Settings.",
@@ -1577,7 +1587,8 @@ impl App {
             DevBtn::new(tr("检测网络", "Check Network"), DevLook::Primary, 32.0, 13.0, 14.0).icon(ic::BOLT),
             "check",
         );
-        let to_settings = next(&mut child, DevBtn::new(tr("去设置", "Go to Settings"), DevLook::Normal, 32.0, 13.0, 14.0), "settings");
+        let to_settings = d.status == Status::Unreachable
+            && next(&mut child, DevBtn::new(tr("去设置", "Go to Settings"), DevLook::Normal, 32.0, 13.0, 14.0), "settings");
         dev_transform_since(&child, mark, egui::emath::TSTransform::from_translation(vec2(0.0, -8.0 * (1.0 - e))), false);
         if retry {
             self.b.act(&format!("retry\t{}", d.id));
@@ -1769,6 +1780,8 @@ impl App {
             Tap::Why
         } else if d.phone {
             Tap::Phone
+        } else if d.status == Status::Offline && d.cause.is_some() {
+            Tap::Why
         } else if d.status == Status::Offline {
             Tap::Offline
         } else if online && !self.host_only {

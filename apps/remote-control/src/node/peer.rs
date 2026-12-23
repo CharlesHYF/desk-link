@@ -42,6 +42,7 @@ impl Peer {
             reached_at: None,
             wan_hints: None,
             view_hints: Vec::new(),
+            has_tailscale: None,
             status: Status::Checking,
             rtt_filter: MeetRtt::default(),
             since: None,

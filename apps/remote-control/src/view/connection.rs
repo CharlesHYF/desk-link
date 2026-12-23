@@ -1,5 +1,6 @@
 use super::*;
 use super::session::run_connected;
+use crate::unreachable::Cause;
 
 /// The session's own key and its device proof (see `ident`).
 fn session_key(a: &ViewArgs) -> Result<(SecretKey, String)> {
@@ -234,6 +235,11 @@ impl Link {
     }
 }
 
+/// A failed start says why within this time: the first dial, then one retry
+/// with fresh addresses in what is left.
+const DIAL_LIMIT: Duration = Duration::from_secs(15);
+const FIRST_DIAL_LIMIT: Duration = Duration::from_secs(9);
+
 /// How long 只走中转 tries the relay before it goes 自动 again; never with a
 /// primary relay set: 只走中转 then tests that relay (see [`testing_relay`]).
 pub(super) const RELAY_TRY: Duration = Duration::from_secs(10);
@@ -269,6 +275,12 @@ async fn local_node_reply(req: String) -> Option<String> {
     .ok()?
     .ok()?
     .ok()
+}
+
+/// Why the local node cannot reach `id` with a path that carries a session.
+pub(super) async fn local_cause(id: EndpointId) -> Option<Cause> {
+    let reply = local_node_reply(format!("why\t{id}")).await?;
+    Cause::parse(reply.strip_prefix("ok\t")?.trim())
 }
 
 /// Refresh the live map with the exact relay policy used when opening this route.
@@ -407,7 +419,13 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
     let (mut ep, _) = rt.block_on(link.open(relay_only))?;
     log!("viewer startup: setup {} ms, endpoint creation {} ms",
         bind_start.duration_since(auth_ready).as_millis(), bind_start.elapsed().as_millis());
-    let first_limit = if relay_only && !a.relay_only && !testing_relay() { RELAY_TRY } else { Duration::from_secs(15) };
+    let first_limit = if relay_only && !a.relay_only && !testing_relay() {
+        RELAY_TRY
+    } else if !relay_only && link.from_lobby {
+        FIRST_DIAL_LIMIT
+    } else {
+        DIAL_LIMIT
+    };
     let init_parts = link.dial_parts(relay_only);
     log!(
         "initial dial ({}): {} direct addr(s), {} relay(s)",
@@ -450,7 +468,7 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
             } else {
                 prune_replaced_wan(&mut link.addrs, &tried_addrs);
             }
-            dial_link(&ep, &mut link, false, Duration::from_secs(10)).await
+            dial_link(&ep, &mut link, false, DIAL_LIMIT.saturating_sub(dial_start.elapsed())).await
         });
     }
     let target = link.dial_target(relay_only);
@@ -458,6 +476,11 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
         "连不上对方：没有回应（对方没开机、没联网、睡着了，或者找不到通路）",
         "Cannot connect: no response (remote PC is off, offline, asleep, or unreachable)",
     );
+    let no_answer = match &first {
+        net::DialResult::Connected(_) => None,
+        _ if link.from_lobby => rt.block_on(local_cause(link.id)),
+        _ => None,
+    }.map_or_else(|| no_answer.to_string(), Cause::message);
     let connected = match first {
         net::DialResult::Connected(conn) => Ok(conn),
         // The handshake gave up: quinn's idle timeout.

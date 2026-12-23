@@ -1,5 +1,5 @@
 use super::*;
-use super::connection::{RELAY_TRY, Route, testing_relay};
+use super::connection::{RELAY_TRY, Route, local_cause, testing_relay};
 use super::control::{
     coalesce_ctrl, drain_stale_inputs_for_reconnect, encode_stamped_batch, spawn_ctrl_read,
     spawn_watchdog,
@@ -522,7 +522,8 @@ pub(super) fn run_connected(
                 && c.reason.as_ref() == crate::host::POPOUT_CAPTURE_UNAVAILABLE)) {
             println!("@popout-capture-failed {}", std::process::id());
         }
-        bail!("{}", closed.and_then(|r| refusal(r, privacy_error.as_deref()))
+        let no_direct = closed.as_ref().and_then(|r| rt.block_on(no_direct_text(conn.remote_id(), r)));
+        bail!("{}", no_direct.or_else(|| closed.and_then(|r| refusal(r, privacy_error.as_deref())))
             .or(open_err).unwrap_or_else(|| tr("连接失败", "Connection failed").into()));
     };
 
@@ -678,7 +679,8 @@ pub(super) fn run_connected(
                                 window::close();
                                 return;
                             }
-                            let why = why_closed(&reason).or_else(|| silent.then(|| silent_text().into()));
+                            let why = no_direct_text(conn.remote_id(), &reason).await
+                                .or_else(|| why_closed(&reason)).or_else(|| silent.then(|| silent_text().into()));
                             let Some(why) = why else { return };
                             let since = sh.last_picture.lock().unwrap().map_or(f64::NAN, |t| t.elapsed().as_secs_f64());
                             log!("connection closed: {reason} ({why}); last picture {since:.2} s before");
@@ -1015,6 +1017,15 @@ pub(super) fn run_connected(
         let _ = tokio::time::timeout(Duration::from_secs(2), final_ep.close()).await;
     });
     Ok(())
+}
+
+/// Why there was no direct path, when the host ended the session for that.
+async fn no_direct_text(id: EndpointId, reason: &ConnectionError) -> Option<String> {
+    let ConnectionError::ApplicationClosed(c) = reason else { return None };
+    if c.error_code != net::CLOSE_NO_DIRECT.into() {
+        return None;
+    }
+    local_cause(id).await.map(|cause| cause.message())
 }
 
 fn silent_text() -> &'static str {

@@ -133,6 +133,8 @@ struct Peer {
     wan_hints: Option<MeetWanHints>,
     // Observed on independent viewer sockets, not validated by this node.
     view_hints: Vec<(SocketAddr, Instant)>,
+    /// Whether its last regular hello came with a Tailscale address.
+    has_tailscale: Option<bool>,
     status: Status,
     rtt_filter: MeetRtt,
     /// When the current meet connection came up.

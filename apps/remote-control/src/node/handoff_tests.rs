@@ -206,6 +206,17 @@ fn persisted_platform_survives_restart_for_offline_windows_row() {
     let fields: Vec<_> = snapshot.lines().find(|line| line.starts_with(&prefix)).unwrap().split('\t').collect();
     assert_eq!(fields[5], "offline");
     assert_eq!(fields[14].parse::<u8>().unwrap(), proto::PLATFORM_WINDOWS);
+    // No relay at all: whether it is online cannot be known.
+    let why = |status| {
+        node.sh.st.lock().unwrap().peers.get_mut(&peer).unwrap().status = status;
+        node.request(&format!("why\t{peer}"))
+    };
+    let unknown = why(Status::Offline);
+    assert!(["ok\tno-relay", "ok\tno-network"].contains(&unknown.trim()), "{unknown}");
+    assert_eq!(format!("ok\t{}", fields[15]), unknown.trim());
+    assert_eq!(why(Status::Unreachable).trim(), "ok\tblocked", "it never said whether it has Tailscale");
+    let direct = Status::Online { rtt_ms: 1.0, path: PathKind::Direct };
+    assert_eq!(why(direct), "ok\t");
     rt.block_on(node.stop());
     drop(node);
     drop(rt);
@@ -605,6 +616,9 @@ fn announced_tailnet_addr_is_saved_and_dialed_without_public_relays() {
             st.store.get_mut(&id).unwrap().tell = false;
             node.sh.receive_meet_wan(&mut st, &conn, vec![tail, wan]);
             assert_eq!(st.store.get(&id).unwrap().addrs, [lan, tail], "only the Tailscale address is kept");
+            assert_eq!(st.peers[&id].has_tailscale, Some(true));
+            node.sh.receive_meet_wan(&mut st, &conn, vec![wan]);
+            assert_eq!(st.peers[&id].has_tailscale, Some(false), "signed out since");
         }
         assert_eq!(store::Store::load(&dir.join("devices.txt")).unwrap().get(&id).unwrap().addrs, [lan, tail]);
         let dial = node.request(&format!("dial\t{id}"));

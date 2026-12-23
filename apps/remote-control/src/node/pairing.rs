@@ -338,6 +338,7 @@ impl Shared {
         let id = conn.remote_id();
         let Some(device) = st.store.get(&id).filter(|d| !d.tell) else { return };
         let Some(p) = st.peers.get_mut(&id) else { return };
+        p.has_tailscale = Some(advertised.iter().any(|a| net::is_tailnet(a.ip())));
         if conn.close_reason().is_some() || p.conn.as_ref().is_some_and(|other|
             other.stable_id() != conn.stable_id() && other.close_reason().is_none()) {
             return;

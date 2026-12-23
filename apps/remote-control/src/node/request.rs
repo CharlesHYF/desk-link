@@ -3,6 +3,7 @@ use super::hosting::{self, Access, term_proxy_loop};
 use super::pairing::{LOCAL_PLATFORM, fresh_wan_hints};
 use super::relay::relays_of;
 use super::state::process_alive;
+use crate::unreachable::{Cause, Facts};
 
 // A tray poll can receive text without making the window "open" for codes.
 // A replacement node must receive a fresh poll, even in the same process.
@@ -185,6 +186,10 @@ impl Node {
             "agree" => id(1).ok_or_else(|| anyhow!("bad id")).and_then(|i| self.agree(i)),
             "refuse" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.refuse(i)),
             "cancel-remember" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.cancel_remember(i)),
+            "why" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| {
+                let network = LocalNetwork::of(&self.sh.ep());
+                network.cause(&self.sh.st.lock().unwrap(), &i).map_or("", Cause::code).to_string()
+            }),
             "retry" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.retry(i)),
             "proof" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| ident::issue(&self.sh.secret, i)),
             "dial" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.dial(i)),
@@ -470,8 +475,9 @@ impl Node {
         }
         let open = sh.lobby_open(&st);
         let mut rows: Vec<String> = Vec::new();
+        let network = LocalNetwork::of(&sh.ep());
         for d in st.store.listed() {
-            rows.push(row(&st, &d.id, true, d.auto_accept, &self.sh.shown_name(&st, &d.id)));
+            rows.push(row(&st, &d.id, true, d.auto_accept, &self.sh.shown_name(&st, &d.id), &network));
         }
         for (id, p) in &st.peers {
             if st.store.get(id).is_some() || st.store.is_forgotten(id) || !open {
@@ -483,7 +489,7 @@ impl Node {
                 None => false,
             };
             if shown {
-                rows.push(row(&st, id, false, false, &self.sh.shown_name(&st, id)));
+                rows.push(row(&st, id, false, false, &self.sh.shown_name(&st, id), &network));
             }
         }
         for r in rows {
@@ -1097,8 +1103,44 @@ fn format_vdisp_row(d: &crate::vdisplay::VirtualDisplayInfo) -> String {
     )
 }
 
+/// What this computer's own network says about a device that is not reached.
+struct LocalNetwork {
+    has_network: bool,
+    has_relay: bool,
+    has_tailscale: bool,
+}
+
+impl LocalNetwork {
+    fn of(ep: &Endpoint) -> Self {
+        let addr = ep.addr();
+        let is_tailscale = |a: &&SocketAddr| net::is_tailnet(a.ip());
+        LocalNetwork {
+            has_network: addr.ip_addrs().any(|a| !is_tailscale(&a) && !a.ip().is_loopback()),
+            has_relay: ep.home_relay_status().get().iter().any(|s| s.is_connected()),
+            has_tailscale: addr.ip_addrs().any(|a| is_tailscale(&a)),
+        }
+    }
+
+    /// None while a path that can carry a session is up.
+    fn cause(&self, st: &St, id: &EndpointId) -> Option<Cause> {
+        let p = st.peers.get(id);
+        let is_peer_online = match p.map(|p| p.status) {
+            Some(Status::Online { path: PathKind::Direct | PathKind::Relay, .. }) => return None,
+            Some(Status::Online { .. } | Status::Unreachable) => true,
+            _ => false,
+        };
+        Some(Cause::from_facts(Facts {
+            has_network: self.has_network,
+            has_relay: self.has_relay,
+            is_peer_online,
+            has_tailscale: self.has_tailscale,
+            has_peer_tailscale: p.and_then(|p| p.has_tailscale),
+        }))
+    }
+}
+
 /// One `dev` line of the snapshot.
-fn row(st: &St, id: &EndpointId, listed: bool, auto: bool, name: &str) -> String {
+fn row(st: &St, id: &EndpointId, listed: bool, auto: bool, name: &str, network: &LocalNetwork) -> String {
     let p = st.peers.get(id);
     let (status, rtt, path) = match p.map_or(Status::Checking, |p| p.status) {
         Status::Checking => ("checking".to_string(), 0.0, 0),
@@ -1127,7 +1169,9 @@ fn row(st: &St, id: &EndpointId, listed: bool, auto: bool, name: &str) -> String
     let version = p.map(|p| p.version.as_str()).unwrap_or("");
     let platform = p.map(|p| p.platform).filter(|&platform| platform != proto::PLATFORM_PC)
         .or_else(|| st.store.get(id).map(|d| d.platform)).unwrap_or(proto::PLATFORM_PC);
-    format!("dev\t{id}\t{}\t{}\t{met}\t{status}\t{rtt:.1}\t{path}\t{lan}\t{name}\t{ask}\t{phone}\t{form}\t{version}\t{platform}\n", listed as u8, auto as u8)
+    let is_out_of_reach = matches!(p.map(|p| p.status), Some(Status::Offline | Status::Unreachable));
+    let cause = is_out_of_reach.then(|| network.cause(st, id)).flatten().map_or("", Cause::code);
+    format!("dev\t{id}\t{}\t{}\t{met}\t{status}\t{rtt:.1}\t{path}\t{lan}\t{name}\t{ask}\t{phone}\t{form}\t{version}\t{platform}\t{cause}\n", listed as u8, auto as u8)
 }
 
 /// The pipe the lobby uses to reach the node in the service's helper.
