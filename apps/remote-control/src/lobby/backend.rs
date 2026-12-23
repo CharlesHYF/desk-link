@@ -740,6 +740,13 @@ impl Sh {
             }
             s.boot
         };
+        // What removes the app's traces once the app itself is deleted.
+        #[cfg(target_os = "macos")]
+        if last.is_none()
+            && let Err(e) = crate::cleaner::register()
+        {
+            log!("lobby: register the cleanup: {e:#}");
+        }
         #[cfg(not(target_os = "macos"))]
         let want = match install::service_exe() {
             Some(exe) if install::same_file(&me, &exe) => self.snap.lock().unwrap().boot,

@@ -125,3 +125,6 @@ mod macdecode;
 #[cfg(target_os = "macos")]
 #[path = "mac/viewer.rs"]
 mod macviewer;
+#[cfg(target_os = "macos")]
+#[path = "mac/cleaner.rs"]
+mod cleaner;

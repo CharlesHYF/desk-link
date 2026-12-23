@@ -8,6 +8,11 @@ publish.workspace = true
 name = "desklink"
 path = "src/main.rs"
 
+# Runs outside the app, after the app was deleted from the Mac.
+[[bin]]
+name = "desklink-cleanup"
+path = "src/bin/cleanup.rs"
+
 [features]
 # A lobby that draws a made-up device list and does nothing else: no node,
 # no service, no network, no tray icon. For trying out the look next to the

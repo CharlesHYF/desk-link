@@ -3,10 +3,12 @@
 # icon, code signature). macOS grants Screen Recording and Accessibility to
 # the app, so hosting needs the bundle; viewing works from the bare binary too.
 #
-#   apps/remote-control/macos/make-app.sh [binary] [output dir]
+#   apps/remote-control/macos/make-app.sh [binary] [output dir] [tailnet-helper]
 #
 # binary:     default target/debug/desklink (build it first)
 # output dir: default target/macos
+# tailnet-helper: the built-in Tailscale node (apps/tailnet-helper/build.sh);
+#             default: next to the binary, and left out when it is not there
 # RC_BUILD_VERSION   the version to write (default: the workspace version)
 # RC_SIGN_MODE       debug (default for local builds and existing CI artifacts)
 #                    or release (requires a Developer ID Application identity).
@@ -19,17 +21,18 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 bin=${1:-$root/target/debug/desklink}
 out=${2:-$root/target/macos}
+helper=${3:-$(dirname "$bin")/tailnet-helper}
 version=${RC_BUILD_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)}
 mode=${RC_SIGN_MODE-debug}
 identity=${RC_SIGN_IDENTITY:-}
 sign_args=()
 case "$mode" in
     debug)
-        dev_kc="$HOME/Library/Keychains/rc-dev-signing.keychain-db"
-        dev_pw="$HOME/Library/Keychains/rc-dev-signing.password"
+        dev_kc="$HOME/Library/Keychains/desklink-signing.keychain-db"
+        dev_pw="$HOME/Library/Keychains/desklink-signing.password"
         if [ -z "$identity" ] && [ -f "$dev_kc" ] && [ -f "$dev_pw" ]; then
             security unlock-keychain -p "$(cat "$dev_pw")" "$dev_kc"
-            identity="DeskLink Dev"
+            identity="DeskLink Signing"
             sign_args=(--keychain "$dev_kc")
         fi
         identity=${identity:--}
@@ -46,6 +49,10 @@ case "$mode" in
     *) echo "RC_SIGN_MODE must be debug or release" >&2; exit 1 ;;
 esac
 
+if [ $# -ge 3 ] && [ ! -x "$helper" ]; then
+    echo "no tailnet-helper at $helper (apps/tailnet-helper/build.sh first)" >&2
+    exit 1
+fi
 [ -x "$bin" ] || { echo "no binary at $bin (cargo build -p remote-control first)" >&2; exit 1; }
 
 # Build on the destination filesystem. Nothing touches the old app until
@@ -62,6 +69,12 @@ trap 'exit 1' HUP INT TERM
 app="$tmp/DeskLink.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/desklink"
+cp "$(dirname "$bin")/desklink-cleanup" "$app/Contents/MacOS/desklink-cleanup"
+if [ -x "$helper" ]; then
+    cp "$helper" "$app/Contents/MacOS/tailnet-helper"
+else
+    echo "warning: no tailnet-helper, this build has no built-in Tailscale" >&2
+fi
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
@@ -75,6 +88,11 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$tmp/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
+for program in tailnet-helper desklink-cleanup; do
+    if [ -x "$app/Contents/MacOS/$program" ]; then
+        codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier "com.charleshyf.desklink.$program" "$app/Contents/MacOS/$program"
+    fi
+done
 codesign --force --sign "$identity" ${sign_args[@]+"${sign_args[@]}"} --identifier com.charleshyf.desklink "$app"
 if [ "$mode" = release ]; then
     # Check the resolved leaf too; the supplied identity is only a search string.
