@@ -407,6 +407,8 @@ pub struct HostStats {
     /// Encoded frame size as a percentage of the size asked for: median and largest.
     pub size_p50_pct: u16,
     pub size_max_pct: u16,
+    /// Pictures the encoder gave nothing for. Optional trailing field.
+    pub encoder_drops: u16,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1201,6 +1203,7 @@ impl Msg {
                 w.u32(s.frame_rtt_p50_us).u32(s.frame_rtt_p95_us).u32(s.host_p50_us).u32(s.host_p95_us);
                 w.u32(s.encode_p50_us).u32(s.encode_p95_us);
                 w.u8(s.path).u32(s.path_rtt_us).u32(s.rate_kbps).u16(s.size_p50_pct).u16(s.size_max_pct);
+                w.u16(s.encoder_drops);
             }
             Msg::CursorShape { id, image: i } => {
                 w.u32(*id).u16(i.width).u16(i.height).u16(i.hot_x).u16(i.hot_y);
@@ -1418,6 +1421,7 @@ impl Msg {
                 rate_kbps: r.u32()?,
                 size_p50_pct: r.u16()?,
                 size_max_pct: r.u16()?,
+                encoder_drops: if r.0.is_empty() { 0 } else { r.u16()? },
             }),
             12 => Msg::Probe { x: r.u16()?, y: r.u16()? },
             13 => Msg::ProbeReply { x: r.u16()?, y: r.u16()? },
@@ -1713,7 +1717,7 @@ mod tests {
             Msg::Info { width: 2560, height: 1440, encoder: "NVIDIA".into(), streaming: Streaming { fps: 120, max_kbps: 50_000, can444: true, yuv444: false, detached_display_supported: true, private_primary_switch: true, multi_touch_supported: true, host_mac: false, reduced: true } },
             Msg::Info { width: 1920, height: 1080, encoder: "Intel® H.264".into(), streaming: Streaming { fps: 60, max_kbps: 20_000, can444: true, yuv444: true, detached_display_supported: false, private_primary_switch: false, multi_touch_supported: false, host_mac: false, reduced: false } },
             Msg::Info { width: 3456, height: 2234, encoder: "Apple HEVC".into(), streaming: Streaming { fps: 120, max_kbps: 80_000, can444: true, yuv444: false, detached_display_supported: false, private_primary_switch: false, multi_touch_supported: false, host_mac: true, reduced: false } },
-            Msg::Stats(HostStats { fps: 60, kbps: 19_000, path: 1, host_p95_us: 9_000, rate_kbps: 20_000, size_max_pct: 340, ..Default::default() }),
+            Msg::Stats(HostStats { fps: 60, kbps: 19_000, path: 1, host_p95_us: 9_000, rate_kbps: 20_000, size_max_pct: 340, encoder_drops: 3, ..Default::default() }),
             Msg::Probe { x: 100, y: 200 },
             Msg::ProbeReply { x: 101, y: 199 },
             Msg::SendSas,

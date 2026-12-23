@@ -83,6 +83,8 @@ pub enum Plan {
 struct Second {
     sent: u64,
     skipped: u64,
+    /// Pictures the encoder took and gave nothing for.
+    encoder_drops: u64,
     bytes: u64,
     frame_rtt: Vec<f64>,
     host_us: Vec<f64>,
@@ -444,6 +446,10 @@ impl VideoTx {
         SubmitOutcome::Accepted(f)
     }
 
+    pub fn on_encoder_drop(&self) {
+        self.st.lock().unwrap().sec.encoder_drops += 1;
+    }
+
     /// Counters for the last second; resets them. Also writes one line to the
     /// host's log, for diagnosing the sending side.
     pub fn take_stats(&self) -> HostStats {
@@ -490,6 +496,7 @@ impl VideoTx {
             rate_kbps: (rate / 1000.0) as u32,
             size_p50_pct: pct(percentile(&sec.size_ratio, 50.0)),
             size_max_pct: pct(sec.size_ratio.iter().copied().fold(0.0, f64::max)),
+            encoder_drops: sec.encoder_drops.min(u16::MAX as u64) as u16,
         }
     }
 

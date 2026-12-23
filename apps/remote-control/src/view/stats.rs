@@ -127,7 +127,7 @@ pub(super) fn hint_text(what: u8) -> Option<(&'static str, Vec<(String, String)>
     })
 }
 
-const CSV_HEADER: &str = "t_s,fps,mbps,rate_mbps,path,path_rtt_ms,frame_rtt_p50_ms,frame_rtt_p95_ms,host_p50_ms,host_p95_ms,encode_p50_ms,decode_p50_ms,local_p50_ms,local_p95_ms,total_est_ms,input_p50_ms,input_p95_ms,skipped_pct,size_p50_pct,size_max_pct,key_requests,lost,decode_errors,recovered,failed,sim_dropped,fec_pct,max_gap_ms,resend_asked,resend_saved,displayed_fps,display_gap_p50_ms,display_gap_p95_ms,display_gap_max_ms";
+const CSV_HEADER: &str = "t_s,fps,mbps,rate_mbps,path,path_rtt_ms,frame_rtt_p50_ms,frame_rtt_p95_ms,host_p50_ms,host_p95_ms,encode_p50_ms,decode_p50_ms,local_p50_ms,local_p95_ms,total_est_ms,input_p50_ms,input_p95_ms,skipped_pct,size_p50_pct,size_max_pct,key_requests,lost,decode_errors,recovered,failed,sim_dropped,fec_pct,max_gap_ms,resend_asked,resend_saved,displayed_fps,display_gap_p50_ms,display_gap_p95_ms,display_gap_max_ms,encoder_drops";
 
 /// One outstanding local write per viewer. A stalled helper cannot block stats,
 /// decoding, or shutdown. Retry failure at most three times per refresh period.
@@ -393,7 +393,7 @@ pub(super) async fn stats_loop(
         let stream = *wstate.stream.lock().unwrap();
         let paused = sh.paused.load(Ordering::Relaxed);
         let first_frame = *sh.startup.first_frame.lock().unwrap();
-        let StatsPanel { tone, badge, rows } = stats_panel(
+        let StatsPanel { tone, badge, mut rows } = stats_panel(
             is_en(),
             paused,
             stream,
@@ -408,6 +408,10 @@ pub(super) async fn stats_loop(
             in50,
             first_frame,
         );
+        if host.encoder_drops > 0 {
+            let per_second = format!("{} {}", host.encoder_drops, tr("帧/秒", "fps"));
+            rows.push((tr("编码器丢帧", "Dropped by the encoder").to_string(), per_second));
+        }
         let raw_hint = sh.hint.load(Ordering::Relaxed);
         let hint = hint_text(raw_hint);
         let no_sas = sh.no_sas.lock().unwrap().is_some_and(|t| t.elapsed() < NO_SAS_SHOWN);
@@ -440,7 +444,7 @@ pub(super) async fn stats_loop(
         if let Some(f) = file.as_mut() {
             writeln!(
                 f,
-                "{t},{},{mbps:.2},{rate_mbps:.2},{},{path_rtt:.2},{frame_rtt:.2},{:.2},{host_ms:.2},{:.2},{:.2},{decode_ms:.2},{local_ms:.2},{:.2},{total:.2},{in50:.2},{in95:.2},{skipped:.1},{},{},{},{},{},{},{},{},{},{:.1},{},{},{}",
+                "{t},{},{mbps:.2},{rate_mbps:.2},{},{path_rtt:.2},{frame_rtt:.2},{:.2},{host_ms:.2},{:.2},{:.2},{decode_ms:.2},{local_ms:.2},{:.2},{total:.2},{in50:.2},{in95:.2},{skipped:.1},{},{},{},{},{},{},{},{},{},{:.1},{},{},{},{}",
                 r.presented,
                 net::path_label(path),
                 ms(host.frame_rtt_p95_us),
@@ -460,6 +464,7 @@ pub(super) async fn stats_loop(
                 k.resend_asked,
                 k.resend_saved,
                 displayed_columns(),
+                host.encoder_drops,
             )?;
         }
         if t == 1 {

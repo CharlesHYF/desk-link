@@ -1188,6 +1188,8 @@ fn stream(
     let mut checked = Instant::now();
     let cover_gen = crate::privacy::cover_gen();
     let locked = crate::desktop::screen_locked();
+    // The encoder gave nothing for the waiting picture, which gets one more try.
+    let mut encoder_retry = false;
     while !sh.stop.load(Ordering::Relaxed) {
         cap.check_running()?;
         if !sh.output.permits(generation) {
@@ -1278,6 +1280,7 @@ fn stream(
             have_image = true;
             last_new_frame = Instant::now();
             refining = false;
+            encoder_retry = false;
         } else if !have_image && !wake_checked && stream_start.elapsed() >= Duration::from_millis(500) {
             wake_checked = true;
             sh.wake_if_asleep(tx, generation)?;
@@ -1337,8 +1340,15 @@ fn stream(
         let e = match enc.encode(frame.pixel_buffer(), sh.limit(ENCODE_TIMEOUT)) {
             Ok(Some(e)) => e,
             Ok(None) => {
+                tx.on_encoder_drop();
                 if !sent_info {
                     sh.want_key.store(true, Ordering::Relaxed);
+                }
+                // On a still screen no later picture would replace this one.
+                encoder_retry = !encoder_retry;
+                if encoder_retry {
+                    pending = Some(shown_at);
+                    due = None;
                 }
                 continue;
             }
@@ -1351,6 +1361,7 @@ fn stream(
             }
             Err(err) => return Err(anyhow!(err)),
         };
+        encoder_retry = false;
         let encoded_ns = macsys::host_time_ns();
         frames += 1;
         let encode_us = t_enc.elapsed().as_micros() as u32;
