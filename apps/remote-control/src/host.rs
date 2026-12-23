@@ -1569,10 +1569,13 @@ async fn stream(
         );
     }
     // Close first: writes still waiting on the link (lossless audio) end at once.
-    if result.as_ref().is_err_and(|e| e.is::<crate::monitors::DisplayUnavailable>()) {
-        conn.close(crate::proto::CLOSE_DISPLAY_UNAVAILABLE.into(), b"privacy screen unavailable");
-    } else {
-        conn.close(0u32.into(), b"bye");
+    // Closing again would replace the viewer's reason, which `hosting` still needs.
+    if peer_close.is_none() {
+        if result.as_ref().is_err_and(|e| e.is::<crate::monitors::DisplayUnavailable>()) {
+            conn.close(crate::proto::CLOSE_DISPLAY_UNAVAILABLE.into(), b"privacy screen unavailable");
+        } else {
+            conn.close(0u32.into(), b"bye");
+        }
     }
     if let Some(audio_host) = audio_host {
         let _ = tokio::task::spawn_blocking(move || drop(audio_host)).await;
