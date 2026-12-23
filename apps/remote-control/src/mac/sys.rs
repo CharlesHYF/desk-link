@@ -6,6 +6,27 @@
 
 use std::ffi::c_void;
 
+/// Frees what system calls autoreleased since `enter`. For loops that leave
+/// an iteration in many places, where a closure would not fit.
+pub(crate) struct AutoreleasePool {
+    context: *mut c_void,
+    // Pools are a stack per thread: never send one to another thread.
+    _thread: std::marker::PhantomData<*mut ()>,
+}
+
+impl AutoreleasePool {
+    pub fn enter() -> Self {
+        Self { context: unsafe { objc2::ffi::objc_autoreleasePoolPush() }, _thread: std::marker::PhantomData }
+    }
+}
+
+impl Drop for AutoreleasePool {
+    fn drop(&mut self) {
+        // SAFETY: a scope guard, so pools on this thread are left in reverse order.
+        unsafe { objc2::ffi::objc_autoreleasePoolPop(self.context) }
+    }
+}
+
 /// A rectangle on the global desktop, in points (CoreGraphics global display
 /// coordinates: origin at the top-left of the main display, y down). The same
 /// field names as Win32's `RECT` so the shared host code reads the same.

@@ -927,6 +927,7 @@ pub fn run(cfg: PipeConfig, tx: Arc<VideoTx>, sh: Arc<PipeShared>, info: Notific
     let mut auto = AutoSize::default();
     let mut own_screen = crate::virtual_screen::SessionScreen::default();
     while !sh.stop.load(Ordering::Relaxed) {
+        let _pool = crate::macsys::AutoreleasePool::enter();
         let generation = sh.output.generation();
         if !sh.output.permits(generation) {
             awake = None;
@@ -1191,6 +1192,7 @@ fn stream(
     // The encoder gave nothing for the waiting picture, which gets one more try.
     let mut encoder_retry = false;
     while !sh.stop.load(Ordering::Relaxed) {
+        let _pool = macsys::AutoreleasePool::enter();
         cap.check_running()?;
         if !sh.output.permits(generation) {
             return Ok(Next::Capture);
