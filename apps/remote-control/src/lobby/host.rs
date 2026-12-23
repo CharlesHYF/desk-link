@@ -274,6 +274,24 @@ fn set_client_size(hwnd: HWND, w: i32, h: i32) {
     }
 }
 
+/// Puts the window in the middle of its screen, clear of the taskbar.
+fn center_on_screen(hwnd: HWND) {
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let mut frame = RECT::default();
+    // SAFETY: `hwnd` is this thread's window, and both structs live past the calls.
+    unsafe {
+        if !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info).as_bool()
+            || GetWindowRect(hwnd, &mut frame).is_err()
+        {
+            return;
+        }
+        let area = info.rcWork;
+        let left = area.left + (area.right - area.left - (frame.right - frame.left)) / 2;
+        let top = area.top + (area.bottom - area.top - (frame.bottom - frame.top)) / 2;
+        let _ = SetWindowPos(hwnd, None, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
 /// The client size in points: `wanted`, or less on a screen too small for it.
 fn fit_on_screen(hwnd: HWND, wanted: [f64; 2], scale: f64) -> [f64; 2] {
     const MARGIN: f64 = 16.0;
@@ -1827,6 +1845,7 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, HWND) -> A> Runner<A, F> {
             );
         }
         set_client_size(hwnd, (width * s).round() as i32, (height * s).round() as i32);
+        center_on_screen(hwnd);
         theme::frame(hwnd, theme::CHROME);
         theme::lobby_frame(hwnd);
         theme::set_icon(hwnd);
