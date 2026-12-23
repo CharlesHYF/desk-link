@@ -18,8 +18,11 @@ import sys
 import time
 from pathlib import Path
 
-# 被控端监听端口。
-HOST_PORT = 47820
+# 程序文件名对应的服务名、数据目录名、端口和防火墙规则名，改名前后的两个版本都要能测。
+PRODUCTS = {
+    "remote-control": ("remote-control", "remote-control", 47820, "remote-control*"),
+    "desklink": ("DeskLink", "com.charleshyf.desklink", 47830, "DeskLink Host*"),
+}
 
 # 会话总时长，单位秒。
 SESSION_SECONDS = 30
@@ -46,17 +49,18 @@ TEXT_BOX_POSITION = "0.3613 0.2409"
 INSTALL_SCRIPT = r"""param([string]$MacId)
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $dir = "$env:ProgramFiles\rc-vmtest"
-$exe = "$dir\remote-control.exe"
-if ((Get-Service remote-control -EA 0) -or (Test-Path "$env:APPDATA\remote-control")) {
+$exe = "$dir\@PROGRAM@.exe"
+if ((Get-Service @SERVICE@ -EA 0) -or (Test-Path "$env:APPDATA\@DATA@")) {
   'BUSY'
   exit 1
 }
 New-Item $dir -ItemType Directory -Force | Out-Null
-Copy-Item "$HOME\rc-vmtest\remote-control.exe" $exe -Force
+Copy-Item "$HOME\rc-vmtest\@PROGRAM@.exe" $exe -Force
 & $exe install-service --allow $MacId | Out-String
 "INSTALL_EXIT $LASTEXITCODE"
+if ('@PROGRAM@' -eq 'desklink') { & $exe set allow-commands on | Out-Null }
 for ($i = 0; $i -lt 20; $i++) {
-  if (Get-NetUDPEndpoint -LocalPort 47820 -EA 0) { break }
+  if (Get-NetUDPEndpoint -LocalPort @PORT@ -EA 0) { break }
   Start-Sleep -Milliseconds 500
 }
 & $exe service-status | Out-String
@@ -64,19 +68,19 @@ for ($i = 0; $i -lt 20; $i++) {
 
 REMOVE_SCRIPT = r"""[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $dir = "$env:ProgramFiles\rc-vmtest"
-$exe = "$dir\remote-control.exe"
-Get-Process remote-control -EA 0 | Where-Object { $_.Path -eq $exe -and $_.SessionId -ne 0 } | Stop-Process -Force
+$exe = "$dir\@PROGRAM@.exe"
+Get-Process @PROGRAM@ -EA 0 | Where-Object { $_.Path -eq $exe -and $_.SessionId -ne 0 } | Stop-Process -Force
 if (Test-Path $exe) { & $exe uninstall-service | Out-Null }
 Start-Sleep 2
 Get-NetFirewallApplicationFilter -Program $exe -EA 0 | Get-NetFirewallRule | Remove-NetFirewallRule
-Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'remote-control*' -EA 0
-Remove-Item $dir, "$env:APPDATA\remote-control", "$HOME\rc-vmtest" -Recurse -Force -EA 0
+Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name '@DATA@*' -EA 0
+Remove-Item $dir, "$env:APPDATA\@DATA@", "$HOME\rc-vmtest" -Recurse -Force -EA 0
 $left = @()
-if (Get-Service remote-control -EA 0) { $left += 'service' }
-if (Get-Process remote-control -EA 0) { $left += 'process' }
-if (Get-NetFirewallRule -DisplayName 'remote-control*' -EA 0) { $left += 'firewall' }
+if (Get-Service @SERVICE@ -EA 0) { $left += 'service' }
+if (Get-Process @PROGRAM@ -EA 0) { $left += 'process' }
+if (Get-NetFirewallRule -DisplayName '@RULE@' -EA 0) { $left += 'firewall' }
 if (Test-Path $dir) { $left += 'program' }
-if (Test-Path "$env:APPDATA\remote-control") { $left += 'data' }
+if (Test-Path "$env:APPDATA\@DATA@") { $left += 'data' }
 "LEFT [$($left -join ',')]"
 """
 
@@ -158,7 +162,12 @@ class VmRun:
         self.mac_bin = Path(args.mac_bin).resolve()
         self.out = Path(args.out).resolve() / args.label
         self.home = self.out / "home"
-        self.address = f"{self.ssh_target.split('@')[-1]}:{HOST_PORT}"
+        self.program = self.win_exe.stem
+        if self.program not in PRODUCTS:
+            raise SystemExit(f"[ERROR] 程序文件名只能是 {'、'.join(PRODUCTS)}.exe")
+
+        self.service, self.data_name, self.port, self.rule = PRODUCTS[self.program]
+        self.address = f"{self.ssh_target.split('@')[-1]}:{self.port}"
         self.host_id = ""
         self.result: dict[str, object] = {"label": args.label}
 
@@ -199,6 +208,20 @@ class VmRun:
         line = f"powershell -NoProfile -ExecutionPolicy Bypass -File rc-vmtest\\{name} {' '.join(arguments)}"
         return self.run_windows(line, timeout)
 
+    def fill_names(self, body: str) -> str:
+        """
+        把脚本里的占位符换成这个版本使用的名称
+        """
+        for mark, value in (
+            ("@PROGRAM@", self.program),
+            ("@SERVICE@", self.service),
+            ("@DATA@", self.data_name),
+            ("@PORT@", str(self.port)),
+            ("@RULE@", self.rule),
+        ):
+            body = body.replace(mark, value)
+        return body
+
     def upload(self) -> None:
         """
         把程序和脚本传进虚拟机
@@ -215,11 +238,11 @@ class VmRun:
         for name, body in scripts.items():
             path = self.out / name
             # Windows PowerShell 只有看到 BOM 才按 UTF-8 读取脚本
-            path.write_text(body, encoding="utf-8-sig")
+            path.write_text(self.fill_names(body), encoding="utf-8-sig")
             sources.append(str(path))
 
         self.run_windows("if not exist rc-vmtest mkdir rc-vmtest")
-        executable = f"{self.ssh_target}:rc-vmtest/remote-control.exe"
+        executable = f"{self.ssh_target}:rc-vmtest/{self.program}.exe"
         subprocess.run(["scp", "-q", "-o", "BatchMode=yes", str(self.win_exe), executable], check=True, timeout=60)
         subprocess.run(["scp", "-q", "-o", "BatchMode=yes", *sources, f"{self.ssh_target}:rc-vmtest/"], check=True, timeout=30)
 
@@ -241,7 +264,7 @@ class VmRun:
         """
         记录被控端到公共节点的最快延迟，连不上时为空
         """
-        text = self.run_windows('chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\remote-control.exe" doctor')
+        text = self.run_windows(f'chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\{self.program}.exe" doctor')
         (self.out / "doctor.txt").write_text(text, encoding="utf-8")
         found = re.search(r"best_qad_ms:Some\((\d+)\)", text) or re.search(r'best_https:Some\(\("[^"]+", (\d+)\)\)', text)
         self.result["relay_ms"] = int(found.group(1)) if found else None
