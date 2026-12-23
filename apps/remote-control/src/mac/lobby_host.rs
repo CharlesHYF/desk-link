@@ -426,6 +426,20 @@ fn activate_app() {
     }
 }
 
+/// Gives the front to a session window this lobby started. Since macOS 14 a
+/// program cannot take it by itself: the app in front has to hand it over.
+pub fn hand_front_to(pid: u32) {
+    use objc2::{msg_send, runtime::NSObjectProtocol, sel};
+    use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+    let Some(session) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32) else { return };
+    if session.respondsToSelector(sel!(activateFromApplication:options:)) {
+        let me = NSRunningApplication::currentApplication();
+        let _: bool = unsafe {
+            msg_send![&*session, activateFromApplication: &*me, options: NSApplicationActivationOptions::empty()]
+        };
+    }
+}
+
 /// Clicking the Dock icon while the window is hidden shows it again: the app
 /// becomes active then (winit does not pass `applicationShouldHandleReopen`).
 /// Manually restoring a boss-minimized lobby window from the Dock also clears

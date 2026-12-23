@@ -1839,6 +1839,8 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
         if word == "first_frame" {
             if !first_frame_logged {
                 first_frame_logged = true;
+                #[cfg(target_os = "macos")]
+                super::host::hand_front_to(child.id());
                 if let Some(ledger) = format_startup_ledger(name, text, click_at.elapsed().as_millis() as u64) {
                     log!("{ledger}");
                     if let Some(file) = &mut log_file {
