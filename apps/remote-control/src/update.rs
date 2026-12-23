@@ -270,6 +270,38 @@ fn verify_manifest_with_key(manifest: &Manifest, pubkey_hex: &str) -> Result<()>
         .map_err(|_| anyhow!("manifest signature verification failed"))
 }
 
+/// Why no source gave what was asked for, in words for the person updating;
+/// the errors themselves go to the log.
+fn explain_sources(errors: &[(String, anyhow::Error)]) -> anyhow::Error {
+    for (source, error) in errors {
+        crate::log!("update: {source}: {error:#}");
+    }
+    let unreachable =
+        || crate::i18n::tr("连不上更新服务器，请检查网络后重试", "Cannot reach the update server; check the network and try again").to_owned();
+    anyhow!("{}", errors.first().map_or_else(unreachable, |(_, error)| explain_source(error)))
+}
+
+fn explain_source(error: &anyhow::Error) -> String {
+    use crate::i18n::tr;
+    if let Some(request) = error.downcast_ref::<reqwest::Error>() {
+        return match request.status() {
+            Some(reqwest::StatusCode::NOT_FOUND) => tr("还没有发布可以下载的版本", "No version has been published yet").into(),
+            Some(status) => {
+                let text = tr("更新服务器出错，请稍后再试", "The update server has a problem; try again later");
+                format!("{text} ({})", status.as_u16())
+            }
+            None => tr("连不上更新服务器，请检查网络后重试", "Cannot reach the update server; check the network and try again").into(),
+        };
+    }
+    if error.is::<tokio::time::error::Elapsed>() {
+        return tr("下载中断，请检查网络后重试", "The download stopped; check the network and try again").into();
+    }
+    if let Some(problem) = error.downcast_ref::<std::io::Error>() {
+        return format!("{}{problem}", tr("保存下载的文件时出错：", "Cannot save the download: "));
+    }
+    tr("下载的内容没有通过校验，没有更新", "The download did not pass its checks; nothing was updated").into()
+}
+
 fn http_client(timeout: Duration) -> Result<reqwest::Client> {
     let tls = rc_relay::tls::ca()
         .client_config(iroh_relay::tls::default_provider())
@@ -355,11 +387,11 @@ async fn latest_manifest(urls: Vec<String>) -> Result<Manifest> {
                     grace_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
                 }
             }
-            Ok((url, Err(e))) => errors.push(format!("{url}: {e:#}")),
-            Err(e) => errors.push(format!("task failed: {e}")),
+            Ok((url, Err(e))) => errors.push((url, e)),
+            Err(e) => crate::log!("update: a check failed: {e}"),
         }
     }
-    select_newest_manifest(valid).ok_or_else(|| anyhow!("all update sources failed: {}", errors.join("; ")))
+    select_newest_manifest(valid).ok_or_else(|| explain_sources(&errors))
 }
 
 struct UpdateLock {
@@ -441,8 +473,7 @@ pub async fn download_package(
     for url in manifest.urls.iter().filter(|url| is_allowed_url(url)) {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining < Duration::from_secs(5) {
-            errors.push("download time budget exceeded".into());
-            break;
+            bail!("{}", crate::i18n::tr("下载太慢，已经停止；请换个网络再试", "The download was too slow and has stopped; try another network"));
         }
         let client = http_client(remaining)?;
         match download_one(&client, url, &part, &manifest.sha256, &mut on_progress).await {
@@ -452,12 +483,12 @@ pub async fn download_package(
             }
             Err(e) => {
                 let _ = std::fs::remove_file(&part);
-                errors.push(format!("{url}: {e:#}"));
+                errors.push((url.clone(), e));
             }
         }
     }
 
-    bail!("download failed from all sources: {}", errors.join("; "))
+    Err(explain_sources(&errors))
 }
 
 async fn download_one(
@@ -892,6 +923,10 @@ mod tests {
 
     /// Answers every request with `body`, on a port of its own.
     async fn serve(body: &'static [u8]) -> String {
+        serve_status("200 OK", body).await
+    }
+
+    async fn serve_status(status: &'static str, body: &'static [u8]) -> String {
         use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/package", listener.local_addr().unwrap());
@@ -899,12 +934,27 @@ mod tests {
             while let Ok((mut stream, _)) = listener.accept().await {
                 let mut request = [0u8; 1024];
                 let _ = stream.read(&mut request).await;
-                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                 let _ = stream.write_all(head.as_bytes()).await;
                 let _ = stream.write_all(body).await;
             }
         });
         url
+    }
+
+    /// The text for the person updating never holds an address or a library's error.
+    #[tokio::test]
+    async fn a_failed_check_says_what_to_do() {
+        let gone = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+        for (url, wanted) in [
+            (serve_status("404 Not Found", b"").await, ["还没有发布", "has been published"]),
+            (serve_status("503 Service Unavailable", b"").await, ["出错，请稍后再试 (503)", "try again later (503)"]),
+            (serve(b"{}").await, ["没有通过校验", "did not pass its checks"]),
+            (format!("http://{gone}/latest.json"), ["连不上更新服务器", "Cannot reach the update server"]),
+        ] {
+            let text = format!("{:#}", latest_manifest(vec![url]).await.unwrap_err());
+            assert!(wanted.iter().any(|part| text.contains(part)) && !text.contains("http"), "{text}");
+        }
     }
 
     #[tokio::test]

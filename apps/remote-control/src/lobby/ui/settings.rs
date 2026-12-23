@@ -1571,9 +1571,9 @@ fn checked_text(checked: &UpdatePhase, last: &crate::update::Progress) -> String
     match checked {
         UpdatePhase::Idle if last.phase == crate::update::Phase::Restored => {
             if is_en() {
-                format!("v{} did not start: {}", last.version, last.problem)
+                format!("v{} did not start; the previous version is back", last.version)
             } else {
-                format!("v{} 没能启动：{}", last.version, last.problem)
+                format!("v{} 没能启动，已恢复原来的版本", last.version)
             }
         }
         UpdatePhase::Idle => {
