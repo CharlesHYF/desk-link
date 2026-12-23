@@ -10,11 +10,14 @@
 # tailnet-helper: the built-in Tailscale node (apps/tailnet-helper/build.sh);
 #             default: next to the binary, and left out when it is not there
 # RC_BUILD_VERSION   the version to write (default: the workspace version)
-# RC_SIGN_MODE       debug (default for local builds and existing CI artifacts)
-#                    or release (requires a Developer ID Application identity).
+# RC_SIGN_MODE       debug (default): ad hoc unless RC_SIGN_IDENTITY names one.
+#                    Uses no keychain; macOS asks for the grants again after
+#                    every build.
+#                    dev-cert: the fixed dev-cert.sh identity, which keeps TCC
+#                    grants. Unlocks that keychain, so it is never a default.
+#                    release: requires a Developer ID Application identity.
 #                    This is independent of Cargo's optimization profile.
-# RC_SIGN_IDENTITY   codesign identity. In debug mode, prefer the fixed
-#                    dev-cert.sh identity to keep TCC grants, else ad hoc.
+# RC_SIGN_IDENTITY   codesign identity.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,18 +32,22 @@ sign_args=()
 sign_keychain=
 case "$mode" in
     debug)
-        dev_kc="$HOME/Library/Keychains/desklink-signing.keychain-db"
-        dev_pw="$HOME/Library/Keychains/desklink-signing.password"
-        if [ -z "$identity" ] && [ -f "$dev_kc" ] && [ -f "$dev_pw" ]; then
-            security unlock-keychain -p "$(cat "$dev_pw")" "$dev_kc"
-            identity="DeskLink Signing"
-            sign_args=(--keychain "$dev_kc")
-            sign_keychain=$dev_kc
-        fi
         identity=${identity:--}
         if [ "$identity" = - ]; then
             echo "warning: debug ad-hoc signature, not for distribution (use RC_SIGN_MODE=release with RC_SIGN_IDENTITY)" >&2
         fi
+        ;;
+    dev-cert)
+        dev_kc="$HOME/Library/Keychains/desklink-signing.keychain-db"
+        dev_pw="$HOME/Library/Keychains/desklink-signing.password"
+        if [ ! -f "$dev_kc" ] || [ ! -f "$dev_pw" ]; then
+            echo "no signing keychain at $dev_kc (dev-cert.sh first)" >&2
+            exit 1
+        fi
+        security unlock-keychain -p "$(cat "$dev_pw")" "$dev_kc"
+        identity="DeskLink Signing"
+        sign_args=(--keychain "$dev_kc")
+        sign_keychain=$dev_kc
         ;;
     release)
         if [[ "$identity" != "Developer ID Application:"*[![:space:]]* ]]; then
@@ -48,7 +55,7 @@ case "$mode" in
             exit 1
         fi
         ;;
-    *) echo "RC_SIGN_MODE must be debug or release" >&2; exit 1 ;;
+    *) echo "RC_SIGN_MODE must be debug, dev-cert or release" >&2; exit 1 ;;
 esac
 
 if [ $# -ge 3 ] && [ ! -x "$helper" ]; then

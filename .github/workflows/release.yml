@@ -106,7 +106,7 @@ jobs:
       - name: 打包
         run: |
           version=${RC_BUILD_VERSION#v}
-          RC_BUILD_VERSION=$version bash apps/remote-control/macos/make-app.sh build/desklink build/app build/tailnet-helper
+          RC_BUILD_VERSION=$version RC_SIGN_MODE=dev-cert bash apps/remote-control/macos/make-app.sh build/desklink build/app build/tailnet-helper
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             codesign -dvv build/app/DeskLink.app 2>&1 | grep -q "Authority=DeskLink Signing"
           fi
