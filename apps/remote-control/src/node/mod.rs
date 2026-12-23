@@ -267,6 +267,8 @@ struct St {
 struct Shared {
     opts: Options,
     files: crate::files::Host,
+    /// Codes and passwords being checked at once (`assist::serve_assist`).
+    checks: tokio::sync::Semaphore,
     /// Taken while an update is under way, closed once its updater started.
     #[cfg(win_mac_desktop)]
     pending_update: tokio::sync::Semaphore,

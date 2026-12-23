@@ -319,6 +319,7 @@ impl Node {
         let sh = Arc::new(Shared { opts, secret, me, ep: std::sync::RwLock::new(ep.clone()), st: Mutex::new(st), repaint: Mutex::default(), rt: tokio::runtime::Handle::current(),
             lan_visibility,
             files: Default::default(),
+            checks: tokio::sync::Semaphore::new(assist::MAX_CHECKS),
             detoured: detoured.into(),
             meets: Mutex::default(),
             #[cfg(target_os = "linux")]

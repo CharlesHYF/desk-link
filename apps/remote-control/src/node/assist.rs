@@ -9,7 +9,7 @@ use iroh::{
     endpoint::{Builder, ConnectionError, presets},
 };
 use serde::{Deserialize, Serialize};
-use tokio::{sync::Semaphore, task::JoinHandle};
+use tokio::task::JoinHandle;
 
 use super::devices::{code_addrs, code_find};
 use super::hosting::dial_fresh;
@@ -32,7 +32,7 @@ const VISIT_GAP: Duration = Duration::from_secs(120);
 /// 被控端完成一次核对的总时限。
 const CHECK_LIMIT: Duration = Duration::from_secs(20);
 /// 同时进行的核对数量上限，防止占用大量内存。
-const MAX_CHECKS: usize = 4;
+pub(super) const MAX_CHECKS: usize = 4;
 /// 按设备 ID 查找的时限。
 const FIND_LIMIT: Duration = Duration::from_secs(20);
 /// 登记设备 ID 失败后，等这么久再试。
@@ -576,8 +576,7 @@ impl Node {
 
 /// 处理一条核对连接。
 pub(super) async fn serve_assist(sh: Arc<Shared>, connection: Connection, local: EndpointId) {
-    static CHECKS: Semaphore = Semaphore::const_new(MAX_CHECKS);
-    let Ok(permit) = CHECKS.try_acquire() else {
+    let Ok(permit) = sh.checks.try_acquire() else {
         return connection.close(net::CLOSE_BUSY.into(), b"too many checks");
     };
     let remote = connection.remote_id();
