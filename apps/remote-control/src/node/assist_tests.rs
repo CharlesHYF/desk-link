@@ -12,7 +12,7 @@ use super::*;
 
 const WAIT: Duration = Duration::from_secs(20);
 
-/// 一台被控电脑和一台控制电脑，只用本机网络。
+/// 一台被控电脑和一台控制电脑，默认只用本机网络。
 struct Pair {
     runtime: tokio::runtime::Runtime,
     folder: PathBuf,
@@ -22,13 +22,18 @@ struct Pair {
 
 impl Pair {
     fn start(name: &str) -> Pair {
+        Pair::start_with(name, false)
+    }
+
+    fn start_with(name: &str, has_public_relays: bool) -> Pair {
         let folder = temp_dir(name);
         let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
         let start = |role: &str| {
             let home = folder.join(role);
             std::fs::create_dir_all(&home).unwrap();
-            std::fs::write(home.join("settings.txt"), format!("name={role}\npublic_relays=0\nlan_visible=0\n"))
-                .unwrap();
+            let public = has_public_relays as u8;
+            let settings = format!("name={role}\npublic_relays={public}\nlan_visible=0\n");
+            std::fs::write(home.join("settings.txt"), settings).unwrap();
             let mut options = test_options();
             options.key = home.join("device.key");
             options.lan = false;
@@ -103,6 +108,33 @@ fn closed_by_viewer(reason: &'static [u8]) -> iroh::endpoint::ConnectionError {
         error_code: 0u32.into(),
         reason: reason.into(),
     })
+}
+
+/// 两台电脑只凭设备 ID 经公共节点找到对方，需要能访问外网，所以不在平时运行。
+#[test]
+#[ignore = "needs the public relays"]
+fn a_device_id_finds_the_host_over_the_public_relays() {
+    let pair = Pair::start_with("assist-find-id", true);
+    let started = Instant::now();
+    let id = loop {
+        let id = assist_field(&pair.host, 3);
+        if !id.is_empty() {
+            break id;
+        }
+        assert!(started.elapsed() < WAIT, "the host has no device ID");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    println!("device ID after {} ms", started.elapsed().as_millis());
+    let code = pair.code("");
+    for round in 1..=3 {
+        let asked = Instant::now();
+        let entered = answer(&pair.guest, &format!("visit\t{id}\t{code}")).unwrap();
+        assert_eq!(entered, format!("{}\tcode\thost", pair.host.sh.me));
+        println!("round {round}: entered after {} ms", asked.elapsed().as_millis());
+    }
+    let wrong = if code.starts_with('A') { code.replacen('A', "B", 1) } else { format!("A{}", &code[1..]) };
+    assert!(answer(&pair.guest, &format!("visit\t{id}\t{wrong}")).is_err());
+    pair.stop();
 }
 
 #[test]
