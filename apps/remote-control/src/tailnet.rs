@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::log;
 
 /// 后台程序的文件名，和主程序放在同一个目录。
-const PROGRAM: &str = if cfg!(windows) { "tailnet-helper.exe" } else { "tailnet-helper" };
+pub const PROGRAM: &str = if cfg!(windows) { "tailnet-helper.exe" } else { "tailnet-helper" };
 
 /// 后台程序异常退出后，重新启动前的最短和最长等待。
 const RESTART_WAIT_MIN: Duration = Duration::from_secs(1);

@@ -205,11 +205,15 @@ pub fn home_relay(ep: &Endpoint) -> Option<RelayUrl> {
     ep.addr().relay_urls().next().cloned()
 }
 
+/// The data directory's name, in each user's application data.
+#[cfg(windows)]
+pub const DATA_DIR_NAME: &str = "com.charleshyf.desklink";
+
 /// `%APPDATA%\com.charleshyf.desklink\device.key` unless overridden.
 #[cfg(windows)]
 pub fn default_key_path() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-    base.join("com.charleshyf.desklink").join("device.key")
+    base.join(DATA_DIR_NAME).join("device.key")
 }
 
 /// The platform's per-user data directory unless overridden.

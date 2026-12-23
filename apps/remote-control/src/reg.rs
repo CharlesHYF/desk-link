@@ -7,11 +7,11 @@ use windows::{
         System::Registry::{
             KEY_ALL_ACCESS, KEY_READ, REG_DWORD, REG_DWORD_BIG_ENDIAN, REG_EXPAND_SZ, REG_MULTI_SZ,
             REG_OPTION_NON_VOLATILE, REG_QWORD, REG_SZ, REG_VALUE_TYPE,
-            RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
+            RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW,
             RegSetValueExW,
         },
     },
-    core::{HSTRING, PCWSTR},
+    core::{HSTRING, PCWSTR, PWSTR},
 };
 
 pub(crate) use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS};
@@ -78,6 +78,23 @@ impl Key {
             }
             bytes.truncate(size as usize);
             return Ok((ty, bytes));
+        }
+    }
+
+    /// The names of the keys right below this one.
+    pub(crate) fn subkeys(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        // A key name has at most 255 characters.
+        let mut name = [0u16; 256];
+        loop {
+            let mut len = name.len() as u32;
+            let status = unsafe {
+                RegEnumKeyExW(self.0, names.len() as u32, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None)
+            };
+            if status != ERROR_SUCCESS {
+                return names;
+            }
+            names.push(String::from_utf16_lossy(&name[..len as usize]));
         }
     }
 

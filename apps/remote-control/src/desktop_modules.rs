@@ -68,6 +68,8 @@ mod privacy;
 mod qsv;
 mod quality;
 #[cfg(windows)]
+mod setup;
+#[cfg(windows)]
 mod snapshot;
 #[cfg_attr(target_os = "macos", path = "mac/toolbar.rs")]
 mod toolbar;

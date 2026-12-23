@@ -40,7 +40,7 @@ use windows_service::{
     service::{ServiceAccess, ServiceErrorControl, ServiceInfo, ServiceStartType, ServiceState, ServiceType},
     service_manager::{ServiceManager, ServiceManagerAccess},
 };
-use crate::reg::{Key, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+use crate::reg::{Key, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS};
 
 use crate::{
     net,
@@ -93,6 +93,12 @@ fn stop_service(mgr: &ServiceManager) -> Result<bool> {
         println!("  stopped the service");
     }
     Ok(true)
+}
+
+/// The same without the caller holding a service manager.
+pub fn stop_service_if_any() -> Result<bool> {
+    require_admin()?;
+    stop_service(&ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?)
 }
 
 fn wait_stopped(svc: &windows_service::service::Service) -> Result<()> {
@@ -413,22 +419,26 @@ fn add_firewall_rule(exe: &Path) -> Result<()> {
         println!("  firewall: removed {removed} blocking rule(s) for {}", exe.display());
     }
     remove_firewall_rule();
-    run(
-        "netsh",
-        &[
-            "advfirewall",
-            "firewall",
-            "add",
-            "rule",
-            &format!("name={FIREWALL_RULE}"),
-            "dir=in",
-            "action=allow",
-            &format!("program={}", exe.display()),
-            "enable=yes",
-            "profile=any",
-        ],
-    )?;
-    println!("  firewall: allowed incoming connections to {}", exe.display());
+    // The built-in Tailscale node takes direct connections of its own.
+    let helper = exe.with_file_name(crate::tailnet::PROGRAM);
+    for program in std::iter::once(exe).chain(helper.exists().then_some(helper.as_path())) {
+        run(
+            "netsh",
+            &[
+                "advfirewall",
+                "firewall",
+                "add",
+                "rule",
+                &format!("name={FIREWALL_RULE}"),
+                "dir=in",
+                "action=allow",
+                &format!("program={}", program.display()),
+                "enable=yes",
+                "profile=any",
+            ],
+        )?;
+        println!("  firewall: allowed incoming connections to {}", program.display());
+    }
     Ok(())
 }
 
@@ -718,6 +728,22 @@ pub fn set_autostart(exe: &Path, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// Another user's start at logon, if that user is signed in; of the others
+/// nothing starts once the program is gone.
+pub fn remove_autostart_of(sid: &str) {
+    if let Ok(run) = Key::create(HKEY_USERS, &format!(r"{sid}\{RUN_KEY}"))
+        && run.value_exists(RUN_VALUE).is_ok()
+        && let Err(e) = run.delete_value(RUN_VALUE)
+    {
+        println!("  start at logon of {sid}: {e}");
+    }
+}
+
+/// Nothing of the program is left in the registry after this.
+pub fn remove_backup_key() {
+    let _ = crate::reg::delete_tree(HKEY_LOCAL_MACHINE, BACKUP_KEY);
+}
+
 /// Run elevated by the lobby: the output goes to a file next to the user's
 /// key that the lobby reads, since it cannot see this process's console.
 pub fn report_to_lobby(user_key: Option<&Path>) -> Result<()> {
@@ -800,9 +826,8 @@ pub fn install(allow: &[EndpointId], user_key: Option<&Path>, lobby: Option<u32>
 }
 
 /// The exe, the device list and settings stay where they are.
-pub fn uninstall(user_key: Option<&Path>, lobby: Option<u32>) -> Result<()> {
+pub fn uninstall(_user_key: Option<&Path>, lobby: Option<u32>) -> Result<()> {
     require_admin()?;
-    let user_key = user_key.map(Path::to_path_buf).unwrap_or_else(net::default_key_path);
     let mgr = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
     let exes = helper_exes();
     if stop_service(&mgr)? {

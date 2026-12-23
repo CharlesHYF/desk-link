@@ -270,6 +270,10 @@ enum DesktopCmd {
     },
     /// Show whether the service is installed and running, and its device id.
     ServiceStatus,
+    /// Internal: what the Windows installer and uninstaller call.
+    #[cfg(windows)]
+    #[command(hide = true, subcommand)]
+    Setup(setup::SetupCmd),
     /// Restart the installed background service.
     RestartService,
     /// Manage the SudoVDA virtual display driver and local virtual displays.
@@ -724,6 +728,8 @@ fn run_desktop(cmd: DesktopCmd) -> Result<()> {
             install::uninstall(from_lobby.as_deref(), lobby_pid)
         }
         DesktopCmd::ServiceStatus => install::status(),
+        #[cfg(windows)]
+        DesktopCmd::Setup(command) => setup::run(command),
         DesktopCmd::RestartService => install::restart_service(),
         DesktopCmd::Vdisplay(a) => cli::vdisplay(a),
         DesktopCmd::Update(a) => update::run_cli(a),
