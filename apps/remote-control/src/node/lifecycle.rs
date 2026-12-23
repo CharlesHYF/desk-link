@@ -598,6 +598,8 @@ async fn network_loop(sh: Arc<Shared>, ep: Endpoint) {
 fn serve_endpoint(sh: &Arc<Shared>, ep: &Endpoint) {
     tokio::spawn(accept_loop(sh.clone(), ep.clone()));
     tokio::spawn(network_loop(sh.clone(), ep.clone()));
+    let s2 = sh.clone();
+    tokio::spawn(rc_net::stun::keep_public_addr(ep.clone(), move || s2.st.lock().unwrap().settings.public_relays));
     if sh.opts.lan {
         let s2 = sh.clone();
         discovery::respond(

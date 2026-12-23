@@ -13,7 +13,10 @@ use netwatch::{UdpSender, UdpSocket};
 use pin_project::pin_project;
 use tracing::{debug, info, trace};
 
-use super::{RecvInfo, Transmit};
+use super::{
+    RecvInfo, Transmit,
+    stun::{Pending, StunSocket},
+};
 use crate::metrics::{EndpointMetrics, SocketMetrics};
 
 #[derive(Debug)]
@@ -22,6 +25,7 @@ pub(crate) struct IpTransport {
     release_on_close: bool,
     socket: Arc<UdpSocket>,
     local_addr: Watchable<SocketAddr>,
+    stun: Arc<Pending>,
     metrics: Arc<SocketMetrics>,
 }
 
@@ -200,6 +204,7 @@ impl IpTransport {
             release_on_close: addr.port() == 0 && preferred_port != 0,
             socket: Arc::new(socket),
             local_addr,
+            stun: Arc::default(),
             metrics,
         })
     }
@@ -239,6 +244,10 @@ impl IpTransport {
                     *recv_info = RecvInfo::from_addr(
                         SocketAddr::new(meta.addr.ip().to_canonical(), meta.addr.port()).into(),
                     );
+                    if let super::Addr::Ip(from) = recv_info.remote() {
+                        let first = meta.len.min(meta.stride);
+                        self.stun.receive(*from, &bufs[i][..first]);
+                    }
                 }
                 Poll::Ready(Ok(n))
             }
@@ -248,6 +257,13 @@ impl IpTransport {
 
     pub(super) fn preferred_socket(&self) -> Option<Arc<UdpSocket>> {
         self.release_on_close.then(|| self.socket.clone())
+    }
+
+    fn stun_socket(&self) -> StunSocket {
+        StunSocket {
+            socket: Arc::downgrade(&self.socket),
+            pending: self.stun.clone(),
+        }
     }
 
     pub(super) fn local_addr_watch(&self) -> n0_watcher::Direct<SocketAddr> {
@@ -427,6 +443,12 @@ impl IpTransports {
             v6: ip_v6,
             default_v6_index: self.default_v6_index,
         }
+    }
+
+    /// The IPv4 socket for destinations without a route of their own.
+    pub(super) fn stun_socket(&self) -> Option<StunSocket> {
+        let index = self.default_v4_index.unwrap_or(0);
+        self.v4.get(index).map(IpTransport::stun_socket)
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &IpTransport> {

@@ -28,6 +28,8 @@ pub(crate) mod custom;
 #[cfg(not(wasm_browser))]
 mod ip;
 mod relay;
+#[cfg(not(wasm_browser))]
+pub(crate) mod stun;
 
 use custom::{CustomEndpoint, CustomSender, CustomTransport};
 
@@ -421,6 +423,12 @@ impl Transports {
     #[cfg(not(wasm_browser))]
     pub(crate) fn preferred_sockets(&self) -> Vec<Arc<netwatch::UdpSocket>> {
         self.ip.iter().filter_map(|t| t.preferred_socket()).collect()
+    }
+
+    /// The IPv4 socket to ask STUN servers from, if there is one.
+    #[cfg(not(wasm_browser))]
+    pub(crate) fn stun_socket(&self) -> Option<stun::StunSocket> {
+        self.ip.stun_socket()
     }
 
     /// Returns the configured bind addresses for IP transports.

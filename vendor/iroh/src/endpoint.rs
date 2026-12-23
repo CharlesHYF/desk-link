@@ -1053,6 +1053,23 @@ impl Endpoint {
         self.inner.remove_external_addr(addr).await
     }
 
+    /// Asks a STUN server for the public address of this endpoint's IPv4 socket.
+    ///
+    /// The request goes out from the socket that carries QUIC, so the answer is
+    /// the NAT mapping peers can reach. It is only returned, not advertised: see
+    /// [`Endpoint::add_external_addr`]. Unanswered requests are sent again until
+    /// the future is dropped.
+    #[cfg(not(wasm_browser))]
+    pub async fn stun_binding(
+        &self,
+        server: std::net::SocketAddrV4,
+    ) -> std::io::Result<std::net::SocketAddrV4> {
+        if self.is_closed() {
+            return Err(std::io::ErrorKind::NotConnected.into());
+        }
+        self.inner.stun_binding(server).await
+    }
+
     // # Methods for establishing connectivity.
 
     /// Connects to a remote [`Endpoint`].

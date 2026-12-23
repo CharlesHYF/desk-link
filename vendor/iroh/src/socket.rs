@@ -266,6 +266,8 @@ pub(crate) struct EndpointInner {
     // with a preferred port after draining instead of waiting for the final clone.
     #[cfg(not(wasm_browser))]
     preferred_sockets: Vec<Arc<netwatch::UdpSocket>>,
+    #[cfg(not(wasm_browser))]
+    stun_socket: Option<transports::stun::StunSocket>,
     // empty when shutdown
     actor_task: Mutex<Option<AbortOnDropHandle<()>>>,
     /// Channel to send to the internal actor.
@@ -1109,6 +1111,8 @@ impl EndpointInner {
         let transports_network_change = transports.create_network_change_sender();
         #[cfg(not(wasm_browser))]
         let preferred_sockets = transports.preferred_sockets();
+        #[cfg(not(wasm_browser))]
+        let stun_socket = transports.stun_socket();
 
         let runtime = Arc::new(Runtime::new(secret_key.public()));
 
@@ -1204,6 +1208,8 @@ impl EndpointInner {
             sock,
             #[cfg(not(wasm_browser))]
             preferred_sockets,
+            #[cfg(not(wasm_browser))]
+            stun_socket,
             actor_sender,
             actor_task,
             endpoint,
@@ -1381,6 +1387,18 @@ impl EndpointInner {
             .send(ActorMessage::DirectAddrRefresh)
             .await
             .ok();
+    }
+
+    /// See [`crate::Endpoint::stun_binding`].
+    #[cfg(not(wasm_browser))]
+    pub(crate) async fn stun_binding(
+        &self,
+        server: std::net::SocketAddrV4,
+    ) -> io::Result<std::net::SocketAddrV4> {
+        match &self.stun_socket {
+            Some(socket) => socket.binding(server).await,
+            None => Err(io::ErrorKind::Unsupported.into()),
+        }
     }
 
     /// Removes a configured external address. Returns `true` if it was present.

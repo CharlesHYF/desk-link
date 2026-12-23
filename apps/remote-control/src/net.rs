@@ -123,7 +123,11 @@ pub async fn endpoint(secret: SecretKey, relays: &Relays, ip: bool) -> Result<En
     if !ip {
         b = b.clear_ip_transports();
     }
-    bind(b, relays).await
+    let ep = bind(b, relays).await?;
+    if ip && relays.public {
+        tokio::spawn(rc_net::stun::keep_public_addr(ep.clone(), || true));
+    }
+    Ok(ep)
 }
 
 /// Stable listener for paired LAN/VPN peers. UDP 47821 is reserved for discovery.
