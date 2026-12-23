@@ -335,6 +335,13 @@ enum DesktopCmd {
         #[arg(long)]
         fullscreen: bool,
     },
+    /// Draws the lobby to PNG files by a script on stdin, without a window.
+    #[cfg(all(target_os = "macos", feature = "preview"))]
+    #[command(hide = true)]
+    PreviewShots {
+        #[arg(long)]
+        out: std::path::PathBuf,
+    },
     /// Standalone host "being controlled" floating capsule preview.
     #[cfg(feature = "preview")]
     #[command(hide = true)]
@@ -778,6 +785,8 @@ fn run_desktop(cmd: DesktopCmd) -> Result<()> {
         DesktopCmd::PrivacyOverlay => anyhow::bail!("privacy-overlay is only used on Windows"),
         #[cfg(feature = "preview")]
         DesktopCmd::PreviewView { name, no_display, fullscreen } => view::run_preview(&name, no_display, fullscreen),
+        #[cfg(all(target_os = "macos", feature = "preview"))]
+        DesktopCmd::PreviewShots { out } => lobby::shots::run(&std::io::read_to_string(std::io::stdin())?, &out),
         #[cfg(feature = "preview")]
         DesktopCmd::PreviewCtlbar { name } => {
             let key = net::default_key_path();

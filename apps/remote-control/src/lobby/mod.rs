@@ -11,6 +11,9 @@ mod host;
 mod tray;
 #[cfg(target_os = "macos")]
 pub(crate) use tray::{ViewerSocket, profile_id};
+#[cfg(all(target_os = "macos", feature = "preview"))]
+#[path = "../mac/lobby_shots.rs"]
+pub mod shots;
 mod ui;
 mod visit;
 
