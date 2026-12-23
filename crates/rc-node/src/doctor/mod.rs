@@ -36,6 +36,7 @@ pub async fn net_report(urls: &[RelayUrl], ca: CaTlsConfig, disable_v6: bool) ->
     let map = RelayMap::from_iter(urls.iter().cloned().map(RelayConfig::from));
     let mut builder = Endpoint::builder(presets::Minimal)
         .ca_tls_config(ca)
+        .dns_resolver(rc_net::dns::build_resolver())
         .relay_mode(RelayMode::Custom(map));
     if disable_v6 {
         builder = builder

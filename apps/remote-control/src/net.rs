@@ -152,6 +152,7 @@ fn builder(secret: SecretKey, transport: QuicTransportConfig) -> iroh::endpoint:
         .alpns(node_protocols())
         .transport_config(transport)
         .ca_tls_config(rc_relay::tls::ca())
+        .dns_resolver(rc_net::dns::build_resolver())
         .path_selector(Arc::new(rc_net::select::Prefer::new(is_public)));
     #[cfg(all(test, windows))]
     if std::env::var_os(POOLED_CLI_TEST_CHILD).as_deref() == Some(std::ffi::OsStr::new("1")) {
