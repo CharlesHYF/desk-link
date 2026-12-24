@@ -1,7 +1,7 @@
 /*!
  * 让网络端点经本机的隧道程序收发数据，并对外告知它在隧道里的地址
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -229,10 +229,7 @@ mod tests {
 
     #[test]
     fn debug_text_hides_the_token() {
-        let ticket = Ticket {
-            program: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 50123),
-            token: [0xab; 16],
-        };
+        let ticket = Ticket { program: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 50123), token: [0xab; 16] };
         assert_eq!(format!("{ticket:?}"), "Ticket(127.0.0.1:50123)");
     }
 

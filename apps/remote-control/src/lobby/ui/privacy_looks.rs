@@ -81,10 +81,8 @@ impl LookPreview {
 fn paint_mac_text(painter: &egui::Painter, area: Rect) {
     let scale = area.width() / 1440.0;
     let title = tr("「书房电脑」正在控制这台 Mac", "\"Study PC\" is controlling this Mac");
-    let text = tr(
-        "防窥已开启，本机键盘和鼠标暂时不可用",
-        "The privacy screen is on. The keyboard and mouse here are paused.",
-    );
+    let text =
+        tr("防窥已开启，本机键盘和鼠标暂时不可用", "The privacy screen is on. The keyboard and mouse here are paused.");
     let at = area.center();
     let white = |alpha: f32| Color32::WHITE.gamma_multiply(alpha);
     painter.text(at - vec2(0.0, 27.0 * scale), Align2::CENTER_CENTER, title, bold(34.0 * scale), white(0.92));

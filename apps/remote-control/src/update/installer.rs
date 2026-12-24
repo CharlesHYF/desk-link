@@ -1,7 +1,7 @@
 /*!
  * Windows 更新：静默运行新版安装包，新版没有正常启动时放回旧版文件
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -99,8 +99,8 @@ pub(super) fn restore(version: &str) -> Result<()> {
         fs::copy(entry.path(), &target).with_context(|| format!("put back {}", target.display()))?;
     }
 
-    if let Err(error) = Key::create(HKEY_LOCAL_MACHINE, UNINSTALL_KEY)
-        .and_then(|key| key.set_text("DisplayVersion", version))
+    if let Err(error) =
+        Key::create(HKEY_LOCAL_MACHINE, UNINSTALL_KEY).and_then(|key| key.set_text("DisplayVersion", version))
     {
         log!("update: write the version in the list of installed apps: {error}");
     }

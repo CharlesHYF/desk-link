@@ -176,8 +176,11 @@ impl Stage {
     }
 
     fn drag(&mut self, from: Pos2, to: Pos2, should_release: bool) {
-        let button = |pos, pressed| {
-            Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
         };
         self.draw_frame(vec![Event::PointerMoved(from)]);
         self.draw_frame(vec![button(from, true)]);

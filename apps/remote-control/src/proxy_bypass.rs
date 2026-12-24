@@ -29,24 +29,12 @@ const MAX_SOURCES: usize = 256;
 
 /// 用来判断默认线路的公网地址，只查询路由，不发送数据。
 const IPV4_TARGET: Ipv4Addr = Ipv4Addr::new(223, 5, 5, 5);
-const IPV6_TARGETS: [Ipv6Addr; 2] = [
-    Ipv6Addr::new(0x2400, 0x3200, 0, 0, 0, 0, 0, 1),
-    Ipv6Addr::new(0x2001, 0x4860, 0x4860, 0, 0, 0, 0, 0x8888),
-];
+const IPV6_TARGETS: [Ipv6Addr; 2] =
+    [Ipv6Addr::new(0x2400, 0x3200, 0, 0, 0, 0, 0, 1), Ipv6Addr::new(0x2001, 0x4860, 0x4860, 0, 0, 0, 0, 0x8888)];
 
 /// 代理软件的虚拟网卡名称或描述里会出现的词，不包括 VPN 软件。
-const PROXY_WORDS: [&str; 10] = [
-    "clash",
-    "mihomo",
-    "meta tunnel",
-    "sing-box",
-    "singbox",
-    "sing-tun",
-    "v2ray",
-    "xray",
-    "nekoray",
-    "shadowsocks",
-];
+const PROXY_WORDS: [&str; 10] =
+    ["clash", "mihomo", "meta tunnel", "sing-box", "singbox", "sing-tun", "v2ray", "xray", "nekoray", "shadowsocks"];
 
 static IS_ENABLED: AtomicBool = AtomicBool::new(true);
 
@@ -247,10 +235,10 @@ fn read_interfaces() -> Vec<Interface> {
         let ipv4 = found.ipv4.iter().map(|network| IpAddr::V4(network.addr()));
         let ipv6 = found.ipv6.iter().map(|network| IpAddr::V6(network.addr()));
         let addresses: Vec<IpAddr> = ipv4.chain(ipv6).collect();
-        #[cfg(windows)]
-        use netdev_snapshot::interface::types::InterfaceType;
         #[cfg(target_os = "macos")]
         use netdev::interface::types::InterfaceType;
+        #[cfg(windows)]
+        use netdev_snapshot::interface::types::InterfaceType;
         let is_tunnel = matches!(found.if_type, InterfaceType::Tunnel | InterfaceType::ProprietaryVirtual);
         interfaces.push(Interface {
             index: found.index,
@@ -396,7 +384,16 @@ mod tests {
 
     #[test]
     fn local_and_fake_targets_are_not_checked() {
-        for text in ["127.0.0.1", "169.254.1.1", "224.0.0.251", "255.255.255.255", "198.18.0.7", "::1", "fe80::1", "fdfe:dcba:9876::1"] {
+        for text in [
+            "127.0.0.1",
+            "169.254.1.1",
+            "224.0.0.251",
+            "255.255.255.255",
+            "198.18.0.7",
+            "::1",
+            "fe80::1",
+            "fdfe:dcba:9876::1",
+        ] {
             assert!(!is_worth_checking(ip(text)), "{text}");
         }
         for text in ["8.8.8.8", "192.168.50.2", "100.64.0.9", "2400:3200::1"] {

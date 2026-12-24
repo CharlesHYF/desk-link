@@ -232,9 +232,7 @@ impl Drop for RepeatCheck {
     fn drop(&mut self) {
         let Usage { frames, compared, skipped, compare_time } = self.usage;
         let average = compare_time.as_secs_f64() * 1e3 / f64::from(compared.max(1));
-        log!(
-            "animated cover: {frames} frames, {compared} compared ({average:.1} ms each), {skipped} not encoded"
-        );
+        log!("animated cover: {frames} frames, {compared} compared ({average:.1} ms each), {skipped} not encoded");
     }
 }
 

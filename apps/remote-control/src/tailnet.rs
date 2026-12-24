@@ -546,7 +546,10 @@ mod tests {
         assert_eq!(serde_json::to_string(&allow).unwrap(), r#"{"command":"allow","token":"00ff","port":47820}"#);
         let identity = Identity { device_id: "a1".into(), device_name: "书".repeat(70), blocked: vec!["b2".into()] };
         let line = serde_json::to_string(&Request::identity(&identity)).unwrap();
-        let expected = format!(r#"{{"command":"identity","device_id":"a1","device_name":"{}","blocked":["b2"]}}"#, "书".repeat(66));
+        let expected = format!(
+            r#"{{"command":"identity","device_id":"a1","device_name":"{}","blocked":["b2"]}}"#,
+            "书".repeat(66)
+        );
         assert_eq!(line, expected);
         let restored = serde_json::to_string(&Request::interfaces(RealInterfaces { ipv4: 8, ipv6: 0 })).unwrap();
         assert_eq!(restored, r#"{"command":"interfaces","ipv4":8,"ipv6":0}"#);
@@ -554,11 +557,8 @@ mod tests {
 
     #[test]
     fn nothing_runs_until_someone_signs_in() {
-        let options = Options {
-            state_dir: PathBuf::from("unused"),
-            hostname: "desklink-test".into(),
-            node_port: 47820,
-        };
+        let options =
+            Options { state_dir: PathBuf::from("unused"), hostname: "desklink-test".into(), node_port: 47820 };
         let tailnet = Tailnet::new(options, false, || {});
         assert_eq!(tailnet.status(), Status::default());
         assert!(tailnet.node_ticket().is_none());

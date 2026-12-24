@@ -1,7 +1,7 @@
 /*!
  * 在每次屏幕刷新时检查画面是否更换，统计真正显示的帧数和显示间隔
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -16,8 +16,7 @@ use std::{
 use crate::log;
 
 type DisplayLinkRef = *mut c_void;
-type RefreshFn =
-    unsafe extern "C" fn(DisplayLinkRef, *const c_void, *const c_void, u64, *mut u64, *mut c_void) -> i32;
+type RefreshFn = unsafe extern "C" fn(DisplayLinkRef, *const c_void, *const c_void, u64, *mut u64, *mut c_void) -> i32;
 
 #[link(name = "CoreVideo", kind = "framework")]
 unsafe extern "C" {

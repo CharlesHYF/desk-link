@@ -235,7 +235,7 @@ impl CoverArt {
             for row in self.pixels.chunks_exact_mut(self.width).take(rows.end).skip(rows.start) {
                 let shade = shades[(place >> 16).min(shades.len() - 1)];
                 place += step;
-                let color = shade.map(|channel| channel * strength >> 8);
+                let color = shade.map(|channel| (channel * strength) >> 8);
                 for pixel in &mut row[columns.clone()] {
                     *pixel = add_color(*pixel, color);
                 }

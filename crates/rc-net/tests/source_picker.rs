@@ -60,9 +60,7 @@ async fn every_direct_datagram_asks_for_its_source() {
     assert!(was_asked(caller_socket), "接受连接的一方");
 
     let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let SocketAddr::V4(address) = server.local_addr().unwrap() else {
-        panic!("IPv4")
-    };
+    let SocketAddr::V4(address) = server.local_addr().unwrap() else { panic!("IPv4") };
     let query = caller.stun_binding(SocketAddrV4::new(*address.ip(), address.port()));
     let mut request = [0; 64];
     tokio::select! {

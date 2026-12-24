@@ -10,8 +10,7 @@ use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained, runtime::AnyObject};
 use objc2_app_kit::{NSView, NSWindow};
 use objc2_core_foundation::{CFData, CFRetained, CGRect};
 use objc2_core_graphics::{
-    CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo,
-    CGImageByteOrderInfo,
+    CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
 };
 use objc2_quartz_core::{CALayer, CATransaction, kCAFilterNearest, kCAGravityTopLeft};
 

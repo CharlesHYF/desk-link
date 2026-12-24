@@ -122,7 +122,11 @@ pub(super) async fn send_listing(out: &mut SendStream, home: &Path, path: &str, 
 
 /// 回复 `Fetch`，续传时文件变了就回复 412。
 pub(super) async fn send_requested(
-    out: &mut SendStream, path: &str, offset: u64, len: u64, modified_ms: i64,
+    out: &mut SendStream,
+    path: &str,
+    offset: u64,
+    len: u64,
+    modified_ms: i64,
 ) -> Result<()> {
     let (mut file, stamp) = match Dir::source(Path::new(path)) {
         Ok(source) => source,

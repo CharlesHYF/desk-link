@@ -323,9 +323,7 @@ pub(super) fn reveal(record: &Record) {
 }
 
 /// 用临时密钥连接对方，`ask` 向本机节点要对方的地址和这台设备的签名。
-pub(super) async fn dial(
-    peer: EndpointId, ask: impl Fn(&str) -> Result<String> + Send + 'static,
-) -> Result<FileLink> {
+pub(super) async fn dial(peer: EndpointId, ask: impl Fn(&str) -> Result<String> + Send + 'static) -> Result<FileLink> {
     let secret = SecretKey::generate();
     let session = secret.public();
     let (plan, proof) = tokio::task::spawn_blocking(move || {
@@ -392,7 +390,11 @@ pub(super) struct TransferWindows(Arc<Mutex<HashMap<EndpointId, OpenWindow>>>);
 impl TransferWindows {
     /// 打开和 `peer` 的窗口，已经打开时放到最前面。`on_crash` 收到日志文件的位置。
     pub(super) fn open(
-        &self, peer: EndpointId, name: &str, key: &Path, on_crash: impl FnOnce(&Path) + Send + 'static,
+        &self,
+        peer: EndpointId,
+        name: &str,
+        key: &Path,
+        on_crash: impl FnOnce(&Path) + Send + 'static,
     ) -> Result<()> {
         let mut windows = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(window) = windows.get_mut(&peer) {

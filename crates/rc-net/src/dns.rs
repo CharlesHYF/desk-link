@@ -1,7 +1,7 @@
 /*!
  * 为网络端点解析域名，自带解析器查不到地址时改用操作系统的解析结果
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -59,9 +59,7 @@ impl FallbackResolver {
         T: Send + 'static,
     {
         tokio::pin!(primary);
-        let mut primary_result = tokio::time::timeout(PRIMARY_HEAD_START, &mut primary)
-            .await
-            .ok();
+        let mut primary_result = tokio::time::timeout(PRIMARY_HEAD_START, &mut primary).await.ok();
         if let Some(Ok(addrs)) = &mut primary_result
             && !addrs.is_empty()
         {
@@ -152,10 +150,7 @@ impl Resolver for FallbackResolver {
 
     fn reset(&self) -> Box<dyn Resolver> {
         self.primary.reset();
-        Box::new(Self {
-            primary: self.primary.clone(),
-            system: self.system,
-        })
+        Box::new(Self { primary: self.primary.clone(), system: self.system })
     }
 }
 
@@ -206,11 +201,7 @@ mod tests {
                 }
 
                 // VMware 的 NAT 会原样带回 OPT 记录却不计入附加段，解析方因此读不到后面的 A 记录
-                let question_end = if mode == ReplyMode::MalformedEdns {
-                    len
-                } else {
-                    len - OPT_LEN
-                };
+                let question_end = if mode == ReplyMode::MalformedEdns { len } else { len - OPT_LEN };
                 let mut reply = query[..question_end].to_vec();
                 reply[2..HEADER_LEN].copy_from_slice(&[0x84, 0, 0, 1, 0, 1, 0, 0, 0, 0]);
                 reply.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 5, 0, 4, 192, 0, 2, 7]);
@@ -222,12 +213,7 @@ mod tests {
 
     /// 代替操作系统解析，同时返回 IPv4 与 IPv6 地址。
     fn query_fake_system(_host: String) -> BoxFuture<io::Result<Vec<IpAddr>>> {
-        Box::pin(async {
-            Ok(vec![
-                "203.0.113.9".parse().unwrap(),
-                "2001:db8::9".parse().unwrap(),
-            ])
-        })
+        Box::pin(async { Ok(vec!["203.0.113.9".parse().unwrap(), "2001:db8::9".parse().unwrap()]) })
     }
 
     async fn build_test_resolver(mode: ReplyMode) -> DnsResolver {
@@ -238,16 +224,8 @@ mod tests {
     #[tokio::test]
     async fn malformed_edns_reply_uses_system_addresses() {
         let resolver = build_test_resolver(ReplyMode::MalformedEdns).await;
-        let ipv4: Vec<IpAddr> = resolver
-            .lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT)
-            .await
-            .unwrap()
-            .collect();
-        let ipv6: Vec<IpAddr> = resolver
-            .lookup_ipv6("relay.example.com.", LOOKUP_TIMEOUT)
-            .await
-            .unwrap()
-            .collect();
+        let ipv4: Vec<IpAddr> = resolver.lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT).await.unwrap().collect();
+        let ipv6: Vec<IpAddr> = resolver.lookup_ipv6("relay.example.com.", LOOKUP_TIMEOUT).await.unwrap().collect();
         assert_eq!(ipv4, vec!["203.0.113.9".parse::<IpAddr>().unwrap()]);
         assert_eq!(ipv6, vec!["2001:db8::9".parse::<IpAddr>().unwrap()]);
     }
@@ -255,35 +233,23 @@ mod tests {
     #[tokio::test]
     async fn silent_nameserver_uses_system_addresses() {
         let resolver = build_test_resolver(ReplyMode::Silent).await;
-        let ipv4: Vec<IpAddr> = resolver
-            .lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT)
-            .await
-            .unwrap()
-            .collect();
+        let ipv4: Vec<IpAddr> = resolver.lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT).await.unwrap().collect();
         assert_eq!(ipv4, vec!["203.0.113.9".parse::<IpAddr>().unwrap()]);
     }
 
     #[tokio::test]
     async fn empty_results_on_both_sides_stay_empty() {
         let nameserver = spawn_nameserver(ReplyMode::MalformedEdns).await;
-        let resolver = build_with_fallback(DnsResolver::with_nameserver(nameserver), |_host| {
-            Box::pin(async { Ok(Vec::new()) })
-        });
-        let mut ipv4 = resolver
-            .lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT)
-            .await
-            .unwrap();
+        let resolver =
+            build_with_fallback(DnsResolver::with_nameserver(nameserver), |_host| Box::pin(async { Ok(Vec::new()) }));
+        let mut ipv4 = resolver.lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT).await.unwrap();
         assert_eq!(ipv4.next(), None);
     }
 
     #[tokio::test]
     async fn primary_answer_is_used_first() {
         let resolver = build_test_resolver(ReplyMode::Healthy).await;
-        let ipv4: Vec<IpAddr> = resolver
-            .lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT)
-            .await
-            .unwrap()
-            .collect();
+        let ipv4: Vec<IpAddr> = resolver.lookup_ipv4("relay.example.com.", LOOKUP_TIMEOUT).await.unwrap().collect();
         assert_eq!(ipv4, vec!["192.0.2.7".parse::<IpAddr>().unwrap()]);
     }
 }

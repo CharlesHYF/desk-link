@@ -1,7 +1,7 @@
 /*!
  * 校验监听端收到伪造的首个 QUIC 数据包后仍能接受正常连接
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{net::SocketAddr, time::Duration};
@@ -33,13 +33,7 @@ const RESERVED_BITS: u8 = 0x0c;
 /// 组装一个加密正确的 Initial 包，`reserved_bits` 用来制造协议错误。
 fn build_initial(number: u8, reserved_bits: u8, frames: &[u8], size: usize) -> Vec<u8> {
     let suite = TLS13_AES_128_GCM_SHA256.tls13().unwrap();
-    let keys = Keys::initial(
-        Version::V1,
-        suite,
-        suite.quic.unwrap(),
-        &DST_CID,
-        Side::Client,
-    );
+    let keys = Keys::initial(Version::V1, suite, suite.quic.unwrap(), &DST_CID, Side::Client);
 
     let mut packet = vec![0xc0 | reserved_bits, 0, 0, 0, 1, DST_CID.len() as u8];
     packet.extend_from_slice(&DST_CID);
@@ -53,21 +47,14 @@ fn build_initial(number: u8, reserved_bits: u8, frames: &[u8], size: usize) -> V
 
     let mut payload = frames.to_vec();
     payload.resize(size - packet.len() - TAG_LEN, 0);
-    let tag = keys
-        .local
-        .packet
-        .encrypt_in_place(u64::from(number), &packet, &mut payload)
-        .unwrap();
+    let tag = keys.local.packet.encrypt_in_place(u64::from(number), &packet, &mut payload).unwrap();
     packet.extend_from_slice(&payload);
     packet.extend_from_slice(tag.as_ref());
 
     let sample_offset = number_offset + 4;
     let sample = packet[sample_offset..sample_offset + SAMPLE_LEN].to_vec();
     let (head, tail) = packet.split_at_mut(number_offset);
-    keys.local
-        .header
-        .encrypt_in_place(&sample, &mut head[0], &mut tail[..1])
-        .unwrap();
+    keys.local.header.encrypt_in_place(&sample, &mut head[0], &mut tail[..1]).unwrap();
     packet
 }
 
@@ -95,27 +82,14 @@ async fn listener_survives_forged_initial_packets() {
     // 第一个包让连接进入关闭流程，同一数据报里的第二个包再触发协议错误
     let half = MIN_INITIAL_SIZE / 2;
     let mut datagram = build_initial(0, 0, &CONNECTION_CLOSE_FRAME, half);
-    datagram.extend(build_initial(
-        1,
-        RESERVED_BITS,
-        &PING_FRAME,
-        MIN_INITIAL_SIZE - half,
-    ));
+    datagram.extend(build_initial(1, RESERVED_BITS, &PING_FRAME, MIN_INITIAL_SIZE - half));
     let attacker = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     attacker.send_to(&datagram, addr).await.unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!accepting.is_finished(), "监听任务已经退出");
 
-    let client = Endpoint::builder(Minimal)
-        .relay_mode(RelayMode::Disabled)
-        .bind()
-        .await
-        .unwrap();
+    let client = Endpoint::builder(Minimal).relay_mode(RelayMode::Disabled).bind().await.unwrap();
     let target = EndpointAddr::from_parts(host_id, [TransportAddr::Ip(addr)]);
-    let connected =
-        tokio::time::timeout(Duration::from_secs(5), client.connect(target, ALPN)).await;
-    assert!(
-        matches!(connected, Ok(Ok(_))),
-        "伪造数据包之后无法再连接：{connected:?}"
-    );
+    let connected = tokio::time::timeout(Duration::from_secs(5), client.connect(target, ALPN)).await;
+    assert!(matches!(connected, Ok(Ok(_))), "伪造数据包之后无法再连接：{connected:?}");
 }

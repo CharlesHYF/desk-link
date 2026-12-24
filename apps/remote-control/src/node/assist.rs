@@ -1,7 +1,7 @@
 /*!
  * 核对来访设备输入的验证码或固定密码，并管理它们的临时许可
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use iroh::{
@@ -521,8 +521,7 @@ impl Node {
 
     /// 保存固定密码并打开开关，用旧密码进来的控制立即断开。
     pub(super) fn save_password(&self, typed: &str) -> Result<String> {
-        let password =
-            secret::check_password(typed).map_err(|problem| anyhow!("{}", problem.text()))?;
+        let password = secret::check_password(typed).map_err(|problem| anyhow!("{}", problem.text()))?;
         let verifier = Verifier::create(SecretKind::Password, password)?;
         password_file::save(&password_file::password_path(&self.sh.opts.key), &verifier)?;
         self.sh.st.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).assist.password = Some(verifier);

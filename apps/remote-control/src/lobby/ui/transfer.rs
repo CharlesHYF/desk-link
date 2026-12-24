@@ -562,9 +562,7 @@ fn describe(record: &Record) -> (String, Color32) {
         TransferState::Interrupted => {
             (tr("连接断开，正在重连", "Connection lost, reconnecting").to_owned(), c.amber_text)
         }
-        TransferState::Complete => {
-            (format!("{}   {}", tr("已完成", "Done"), size_text(record.total)), c.green)
-        }
+        TransferState::Complete => (format!("{}   {}", tr("已完成", "Done"), size_text(record.total)), c.green),
         TransferState::Cancelled => (tr("已取消", "Cancelled").to_owned(), c.text3),
         TransferState::Failed => {
             let reason = record.problem.clone();
@@ -839,7 +837,8 @@ impl TransferWindow {
         if records.iter().any(Record::is_over) {
             let row = head.shrink2(vec2(10.0, 8.0));
             let mut row = ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::right_to_left(Align::Center)));
-            if Btn::new(tr("清空已完成", "Clear Finished")).look(Look::Ghost).height(28.0).show(&mut row).clicked() {
+            if Btn::new(tr("清空已完成", "Clear Finished")).look(Look::Ghost).height(28.0).show(&mut row).clicked()
+            {
                 self.transfers.clear_finished();
             }
         }

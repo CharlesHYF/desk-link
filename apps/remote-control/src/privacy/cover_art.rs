@@ -8,9 +8,7 @@ use std::{cell::RefCell, collections::HashMap, time::Instant};
 
 use windows::Win32::{
     Foundation::{HWND, RECT},
-    Graphics::Gdi::{
-        BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HDC, InvalidateRect, SRCCOPY, StretchDIBits,
-    },
+    Graphics::Gdi::{BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HDC, InvalidateRect, SRCCOPY, StretchDIBits},
     UI::WindowsAndMessaging::GetClientRect,
 };
 
