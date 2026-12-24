@@ -29,7 +29,7 @@ function Start-Quiet([string]$path, [string]$arguments) {
   $process = Start-Process $path -ArgumentList $arguments -PassThru
   $process | Wait-Process -Timeout 90
   # 卸载程序把自己复制到临时目录再运行，第一个进程很快就退出
-  while ((Get-Process 'Un_*' -EA 0) -and $watch.Elapsed.TotalSeconds -lt 90) { Start-Sleep -Milliseconds 200 }
+  while ((Get-Process 'Un', 'Un_*' -EA 0) -and $watch.Elapsed.TotalSeconds -lt 90) { Start-Sleep -Milliseconds 200 }
   $process.ExitCode
   [math]::Round($watch.Elapsed.TotalSeconds, 1)
 }
@@ -126,7 +126,7 @@ class InstallerCheck:
         if not found:
             raise RuntimeError(f"{step} 没有返回结果：{text.strip()[-600:]}")
 
-        result = json.loads(found.group(0))
+        result: dict[str, object] = json.loads(found.group(0))
         print(f"{step}: {json.dumps(result, ensure_ascii=False)}")
         return result
 
