@@ -37,6 +37,8 @@
 | Windows | 10 或 11，64 位 | 运行安装包，点一次管理员授权 |
 | macOS | 13 或更高 | 解压后把 DeskLink 拖进 "应用程序"，按提示打开录屏和辅助功能两项权限 |
 
+Mac 的安装包没有苹果签名，第一次打开会被系统拦下，在 "系统设置 → 隐私与安全性" 页面底部点 "仍要打开"。
+
 安装包在 [Releases](https://github.com/CharlesHYF/desk-link/releases) 页面，还没有发布时请按 [开发](#开发) 一节自己编译。
 
 ### 连接
@@ -78,6 +80,7 @@
 | [应用内更新](docs/modules/app-update.md) | 更新来源、签名核对和退回 |
 | [诊断包](docs/modules/diagnostics.md) | 包含什么、去掉了什么 |
 | [macOS 说明](docs/guides/macos.md) | 权限、按键对应和打包 |
+| [真机验收](docs/guides/acceptance.md) | 要在真电脑上测的场景和达标线 |
 
 ## 开发
 ### 目录
