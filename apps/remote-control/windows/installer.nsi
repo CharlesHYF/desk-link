@@ -134,18 +134,19 @@ Function CheckFolder
 
   ${GetFileName} $INSTDIR $1
   ${If} $1 != "${PRODUCT}"
+    ; $INSTDIR 末尾的反斜杠会被自动去掉，只有 "D:\" 这样的磁盘根目录保留
     StrCpy $2 $INSTDIR 1 -1
-    ${If} $2 != "\"
-      StrCpy $INSTDIR "$INSTDIR\"
+    ${If} $2 == "\"
+      StrCpy $INSTDIR "$INSTDIR${PRODUCT}"
+    ${Else}
+      StrCpy $INSTDIR "$INSTDIR\${PRODUCT}"
     ${EndIf}
-
-    StrCpy $INSTDIR "$INSTDIR${PRODUCT}"
   ${EndIf}
 
   ; 3 是本机磁盘，8 表示磁盘支持权限设置
   StrCpy $1 $INSTDIR 3
   System::Call 'kernel32::GetDriveTypeW(w r1) i .r2'
-  System::Call 'kernel32::GetVolumeInformationW(w r1, p 0, i 0, p 0, p 0, *i 0 .r3, p 0, i 0)'
+  System::Call 'kernel32::GetVolumeInformationW(w r1, p 0, i 0, p 0, p 0, *i .r3, p 0, i 0)'
   IntOp $3 $3 & 8
   ${If} $2 != 3
   ${OrIf} $3 = 0
@@ -174,8 +175,11 @@ Function CheckFolder
     ${AndIf} $2 != "${PROGRAM}"
     ${AndIf} $2 != "${PROGRAM}.old"
     ${AndIf} $2 != "${HELPER}"
+    ${AndIf} $2 != "${HELPER}.old"
     ${AndIf} $2 != "${UNINSTALLER}"
+    ${AndIf} $2 != "${UNINSTALLER}.old"
     ${AndIf} $2 != "LICENSE.txt"
+    ${AndIf} $2 != "LICENSE.txt.old"
       StrCpy $0 "$(HasOtherFiles)"
     ${EndIf}
 
@@ -192,10 +196,11 @@ Function LeaveFolderPage
   ${EndIf}
 FunctionEnd
 
-; 其他磁盘上的文件夹默认谁都能改，改成只有管理员和系统能写。失败时 $0 不是 0。
+; 其他位置的文件夹默认谁都能改，第一次装进去时改成只有管理员和系统能写。失败时 $0 不是 0。
 Function ProtectFolder
   StrCpy $0 0
   ${If} $INSTDIR == "${DEFAULT_DIR}"
+  ${OrIf} $INSTDIR == $Previous
     Return
   ${EndIf}
 
@@ -218,27 +223,33 @@ Function ProtectFolder
   ${EndIf}
 FunctionEnd
 
+; 还删不掉的文件先改名再留到重启时删，不影响重启前重新安装。
+!macro RemoveLater FILE
+  ${If} ${FileExists} "${FILE}"
+    Rename "${FILE}" "${FILE}.old"
+    Delete /REBOOTOK "${FILE}.old"
+  ${EndIf}
+!macroend
+
 ; 删除一个位置上的程序，不动其他文件。
 !macro RemovePrograms DIR
   ; 程序刚退出时文件可能还被占用，最多等 5 秒
   ${ForEach} $4 1 20 + 1
     ClearErrors
     Delete "${DIR}\${PROGRAM}"
+    Delete "${DIR}\${HELPER}"
+    Delete "${DIR}\${UNINSTALLER}"
+    Delete "${DIR}\LICENSE.txt"
     ${IfNot} ${Errors}
       ${ExitFor}
     ${EndIf}
     Sleep 250
   ${Next}
 
-  ; 还删不掉就先改名再留到重启时删，不影响重启前重新安装
-  ${If} ${FileExists} "${DIR}\${PROGRAM}"
-    Rename "${DIR}\${PROGRAM}" "${DIR}\${PROGRAM}.old"
-    Delete /REBOOTOK "${DIR}\${PROGRAM}.old"
-  ${EndIf}
-
-  Delete /REBOOTOK "${DIR}\${HELPER}"
-  Delete /REBOOTOK "${DIR}\LICENSE.txt"
-  Delete /REBOOTOK "${DIR}\${UNINSTALLER}"
+  !insertmacro RemoveLater "${DIR}\${PROGRAM}"
+  !insertmacro RemoveLater "${DIR}\${HELPER}"
+  !insertmacro RemoveLater "${DIR}\${UNINSTALLER}"
+  !insertmacro RemoveLater "${DIR}\LICENSE.txt"
   RMDir /r /REBOOTOK "${DIR}\update"
   RMDir /REBOOTOK "${DIR}"
 !macroend
