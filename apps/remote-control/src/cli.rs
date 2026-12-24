@@ -114,7 +114,8 @@ async fn scan(total: Duration, s: &Store, me: &iroh::EndpointId) -> Result<()> {
                 let listed = s.get(&f.id).is_some();
                 // The addresses are what this command is asked for; `log!` would hide them.
                 let listed = if listed { ", in the device list" } else { "" };
-                println!("[{:>8.3}] found {} {:<16} at {}{listed}", crate::stats::now_us() as f64 / 1e6, f.id, f.name, f.addr);
+                let time = crate::stats::now_us() as f64 / 1e6;
+                println!("[{time:>8.3}] found {} {:<16} at {}{listed}", f.id, f.name, f.addr);
             }
         }
     }
@@ -423,7 +424,10 @@ fn node_answers(key: &std::path::Path, wait: Duration, mut answers: impl FnMut()
             return Ok(false);
         }
         if std::time::Instant::now() >= until {
-            bail!("DeskLink is running on this computer but does not answer: try again in a moment, or restart it");
+            bail!(
+                "DeskLink is running on this computer, maybe in another login session, but does not answer: \
+                 try again in a moment, or restart it"
+            );
         }
         std::thread::sleep(Duration::from_millis(200));
     }
