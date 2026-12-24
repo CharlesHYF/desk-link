@@ -1,7 +1,7 @@
 /*!
  * 判断一台设备连不上的原因，并给出对应的提示和解决办法
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use crate::i18n::tr;
@@ -111,12 +111,12 @@ impl Cause {
                 "It may be off, asleep, without a network, or not running this app. It shows as online here once it is back.",
             ),
             Cause::LocalTailscale => tr(
-                "对方在线，但无法直连，这台电脑也没有登录 Tailscale。请在两台电脑上打开 Tailscale，并登录同一个账号。",
-                "It is online but cannot be reached directly, and this computer is not signed in to Tailscale. Open Tailscale on both computers with the same account.",
+                "对方在线，但无法直连，这台电脑也没有登录 Tailscale。请在两台电脑的 DeskLink 设置里登录同一个 Tailscale 账号。",
+                "It is online but cannot be reached directly, and this computer is not signed in to Tailscale. Sign in to the same Tailscale account in the DeskLink settings on both computers.",
             ),
             Cause::PeerTailscale => tr(
-                "对方在线，但无法直连，对方也没有登录 Tailscale。请在两台电脑上打开 Tailscale，并登录同一个账号。",
-                "It is online but cannot be reached directly, and it is not signed in to Tailscale. Open Tailscale on both computers with the same account.",
+                "对方在线，但无法直连，对方也没有登录 Tailscale。请在两台电脑的 DeskLink 设置里登录同一个 Tailscale 账号。",
+                "It is online but cannot be reached directly, and it is not signed in to Tailscale. Sign in to the same Tailscale account in the DeskLink settings on both computers.",
             ),
             Cause::Blocked => tr(
                 "对方在线，但无法直连。请换个网络再试，例如手机热点；如果是自己的电脑，请确认两边登录的是同一个 Tailscale 账号。",
