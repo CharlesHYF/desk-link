@@ -28,6 +28,7 @@ DeskLink 重做版，在 [remote-control](https://github.com/Peteroooooooo/remot
 - `apps/rc-relay/tests/relay.rs` 里有一个测试要用 `127.0.0.2`，macOS 默认没有这个地址，要编成 Windows 程序在虚拟机里跑。
 - 没有实跑的检查写成未验证，不写成通过。
 - 改了安装、更新或远程协助，再跑 `tools/vm_installer.py`、`tools/vm_update.py`、`tools/vm_assist.py`，它们在 Windows 测试虚拟机里检查，跑完会自己清理。
+- 改了防窥、电源操作或后台服务，跑 `tools/vm_host.py`。它会锁屏、重启和关机，跑之前先备份虚拟机，跑完用备份还原
 - 改了依赖，用 `python3 tools/build_licenses.py` 重新生成第三方许可清单。
 - CI 在 `.github/workflows/ci.yml`，还没有推送运行过。CI 全部通过之前不合入 `main`。
 

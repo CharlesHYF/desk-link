@@ -205,7 +205,9 @@ class AssistRun(vm_compare.VmRun):
         ):
             path = self.out / name
             path.write_text(body, encoding="utf-8-sig")
-            subprocess.run(["scp", "-q", "-o", "BatchMode=yes", str(path), f"{self.ssh_target}:rc-vmtest/"], check=True, timeout=30)
+            subprocess.run(
+                ["scp", "-q", "-o", "BatchMode=yes", str(path), f"{self.ssh_target}:rc-vmtest/"], check=True, timeout=30
+            )
 
         self.run_mac("set", "lan", "off")
         log = self.out / "guest_node.txt"
@@ -236,7 +238,9 @@ class AssistRun(vm_compare.VmRun):
         self.expect("验证码错误连不进", "wrong-secret" in answer, answer[:120])
         return address, code
 
-    def check_session(self, name: str, target: str, secret: str, log_name: str, seconds: int = 60) -> subprocess.Popen[bytes]:
+    def check_session(
+        self, name: str, target: str, secret: str, log_name: str, seconds: int = 60
+    ) -> subprocess.Popen[bytes]:
         """
         核对密码并打开会话，检查从开始到出画面的时间
         """
@@ -252,7 +256,7 @@ class AssistRun(vm_compare.VmRun):
 
     def close_view(self, viewer: subprocess.Popen[bytes]) -> None:
         """
-        像关窗口那样正常结束会话
+        直接结束会话程序，被控端要等连接超时才知道
         """
         viewer.terminate()
         viewer.wait(timeout=10)
@@ -265,7 +269,9 @@ class AssistRun(vm_compare.VmRun):
         started = time.monotonic()
         while time.monotonic() - started < CUT_LIMIT + 5:
             text = log.read_text(encoding="utf-8", errors="replace")
-            if viewer.poll() is not None or re.search(r"closed by the host|@status (closed|ended|failed)|close code", text):
+            if viewer.poll() is not None or re.search(
+                r"closed by the host|@status (closed|ended|failed)|close code", text
+            ):
                 break
             time.sleep(0.1)
 
@@ -329,7 +335,11 @@ class AssistRun(vm_compare.VmRun):
         code = self.wait_code("")
         answer = self.visit(address, code)
         paused = self.read_assist()[5]
-        self.expect("连续输错后输对也连不上", self.host_id not in answer and int(paused) > 500, f"{answer[:80]}，还剩 {paused} 秒")
+        self.expect(
+            "连续输错后输对也连不上",
+            self.host_id not in answer and int(paused) > 500,
+            f"{answer[:80]}，还剩 {paused} 秒",
+        )
         self.home = self.own_home
         done = self.run_mac("view", self.host_id, "--addr", self.address, "--no-public", "--seconds", "5", timeout=40)
         self.home = self.guest_home
