@@ -218,7 +218,9 @@ pub fn display_pixels(d: CGDirectDisplayID) -> (u32, u32) {
     let (pw, ph) = unsafe {
         let mode = CGDisplayCopyDisplayMode(d);
         if mode.is_null() {
-            (CGDisplayPixelsWide(d) as u32, CGDisplayPixelsHigh(d) as u32)
+            // The process that made a virtual screen cannot read that screen's mode.
+            crate::virtual_screen::find_mode(d)
+                .map_or((CGDisplayPixelsWide(d) as u32, CGDisplayPixelsHigh(d) as u32), |(width, height, _)| (width, height))
         } else {
             let r = (CGDisplayModeGetPixelWidth(mode) as u32, CGDisplayModeGetPixelHeight(mode) as u32);
             CGDisplayModeRelease(mode);
@@ -278,7 +280,7 @@ pub fn display_hz(d: CGDirectDisplayID) -> u32 {
     unsafe {
         let mode = CGDisplayCopyDisplayMode(d);
         if mode.is_null() {
-            return 60;
+            return crate::virtual_screen::find_mode(d).map_or(60, |(_, _, hz)| hz);
         }
         let hz = CGDisplayModeGetRefreshRate(mode);
         CGDisplayModeRelease(mode);

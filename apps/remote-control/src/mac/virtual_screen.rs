@@ -137,6 +137,24 @@ struct VirtualScreen {
 // SAFETY: 对象只在建立和释放时访问，外面有锁，不会同时在两个线程使用。
 unsafe impl Send for VirtualScreen {}
 
+/// 建好的屏幕编号和规格。建屏的进程自己读不到它的显示模式，要从这里取像素大小和刷新率
+static MADE: Mutex<Vec<(CGDirectDisplayID, ScreenSpec)>> = Mutex::new(Vec::new());
+
+fn lock_made() -> MutexGuard<'static, Vec<(CGDirectDisplayID, ScreenSpec)>> {
+    MADE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// 自己建的屏幕的宽、高和刷新率，不是自己建的返回空
+pub(crate) fn find_mode(id: CGDirectDisplayID) -> Option<(u32, u32, u32)> {
+    lock_made().iter().find(|(made, _)| *made == id).map(|(_, spec)| (spec.width, spec.height, spec.hz))
+}
+
+impl Drop for VirtualScreen {
+    fn drop(&mut self) {
+        lock_made().retain(|(made, _)| *made != self.id);
+    }
+}
+
 impl VirtualScreen {
     /// 建屏并等它出现，系统没有公开这组接口，任何一步不符合预期都返回错误
     fn create(spec: ScreenSpec) -> Result<Self> {
@@ -194,6 +212,7 @@ impl VirtualScreen {
         let id: CGDirectDisplayID = unsafe { msg_send![&*display, displayID] };
         ensure!(id != 0, "虚拟屏没有编号");
         ensure!(apply_mode(&display, spec)?, "系统不接受虚拟屏的分辨率 {spec:?}");
+        lock_made().push((id, spec));
         Ok(Self { _display: display, id, spec })
     }
 }
@@ -433,8 +452,8 @@ mod tests {
     #[ignore = "changes the display arrangement for two seconds"]
     fn a_virtual_screen_comes_online_and_goes_away() {
         let before = macsys::active_displays();
-        for size in [(2560, 1440), (3840, 2160)] {
-            let spec = ScreenSpec::from_viewer(size, 60);
+        for (size, fps) in [((2560, 1440), 60), ((3840, 2160), 120)] {
+            let spec = ScreenSpec::from_viewer(size, fps);
             let screen = VirtualScreen::create(spec).expect("a virtual screen");
             let bounds = macsys::display_bounds(screen.id);
             println!(
@@ -442,6 +461,8 @@ mod tests {
                 macsys::display_pixels(screen.id),
                 macsys::display_hz(screen.id)
             );
+            assert_eq!(macsys::display_pixels(screen.id), (spec.width, spec.height));
+            assert_eq!(macsys::display_hz(screen.id), spec.hz);
             assert_eq!((bounds.width() as u32, bounds.height() as u32), spec.points());
             assert!(is_own(screen.id) && !is_placeholder(screen.id));
             let id = screen.id;
