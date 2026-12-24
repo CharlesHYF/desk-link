@@ -29,6 +29,8 @@ pub(crate) mod custom;
 mod ip;
 mod relay;
 #[cfg(not(wasm_browser))]
+pub(crate) mod source;
+#[cfg(not(wasm_browser))]
 pub(crate) mod stun;
 #[cfg(not(wasm_browser))]
 pub(crate) mod tunnel;

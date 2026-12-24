@@ -391,7 +391,7 @@ impl IpSender {
                 ecn: transmit.ecn,
                 contents: transmit.contents,
                 segment_size: transmit.segment_size,
-                src_ip: src,
+                src_ip: super::source::pick(destination, src),
             },
         };
         let res = Pin::new(&mut self.sender).poll_send(&outgoing, cx);

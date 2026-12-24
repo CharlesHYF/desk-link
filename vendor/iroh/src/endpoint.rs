@@ -120,6 +120,8 @@ pub use self::{
 use crate::socket::transports::IpConfig;
 use crate::socket::transports::TransportConfig;
 #[cfg(not(wasm_browser))]
+pub use crate::socket::transports::source::{SourcePicker, set_source_picker};
+#[cfg(not(wasm_browser))]
 pub use crate::socket::transports::tunnel::{TunnelNetwork, TunnelToken};
 pub use crate::{net_report::NetReportConfig, portmapper::PortmapperConfig};
 

@@ -1,7 +1,7 @@
 /*!
  * 从承载 QUIC 的 IPv4 端口发送 STUN 查询（RFC 8489），核对并解析应答
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -112,7 +112,7 @@ impl StunSocket {
                 ecn: None,
                 contents: &request,
                 segment_size: None,
-                src_ip: None,
+                src_ip: super::source::pick(server.into(), None),
             });
             drop(socket);
             if let Err(err) = sent

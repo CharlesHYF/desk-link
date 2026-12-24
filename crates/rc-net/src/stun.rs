@@ -1,17 +1,25 @@
 /*!
  * 向国内外的 STUN 服务器查询本机的公网 IPv4 地址，并交给网络端点用来直连
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
     collections::BTreeSet,
-    net::{Ipv4Addr, SocketAddr, SocketAddrV4},
+    net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4},
+    sync::{
+        LazyLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
-use iroh::{Endpoint, EndpointAddr, Watcher};
+use iroh::{
+    Endpoint, EndpointAddr, Watcher,
+    dns::{DnsResolver, NameserverConfig},
+};
 use tokio::{
+    sync::Notify,
     task::JoinSet,
     time::{Instant, sleep, timeout, timeout_at},
 };
@@ -41,6 +49,29 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(300);
 /// 网卡地址变化后等待其余变化到达的时间。
 const NETWORK_SETTLE: Duration = Duration::from_millis(500);
 
+/// 加密 DNS 的地址，它们的证书包含 IP 地址，不需要先解析域名。
+const ENCRYPTED_DNS: [Ipv4Addr; 2] = [Ipv4Addr::new(223, 5, 5, 5), Ipv4Addr::new(1, 12, 12, 12)];
+
+static ENCRYPTED_RESOLVER: LazyLock<DnsResolver> = LazyLock::new(|| {
+    let servers = ENCRYPTED_DNS.map(|ip| NameserverConfig::https(ip.into()));
+    DnsResolver::builder()
+        .add_nameserver_configs(servers)
+        .build()
+});
+
+/// 查询是否绕开代理软件。为真时，代理软件给出的假地址不能用来查询。
+static IS_PAST_PROXY: AtomicBool = AtomicBool::new(false);
+
+/// 绕开代理软件的状态变化后，要马上重新查询。
+static PROXY_CHANGED: Notify = Notify::const_new();
+
+/// 设置查询是否绕开代理软件，有变化时所有端点立即重新查询。
+pub fn set_past_proxy(is_past: bool) {
+    if IS_PAST_PROXY.swap(is_past, Ordering::SeqCst) != is_past {
+        PROXY_CHANGED.notify_waiters();
+    }
+}
+
 /// 一台服务器的回答。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Reply {
@@ -54,6 +85,36 @@ struct Reply {
 struct Mapping {
     mapped: SocketAddrV4,
     servers: Vec<SocketAddrV4>,
+}
+
+/// 路由器给一个端点分配公网地址的方式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nat {
+    pub mapped: SocketAddrV4,
+    /// 换一台服务器，公网地址或端口就变化。只有一台服务器回答时不知道。
+    pub is_symmetric: Option<bool>,
+}
+
+/// 询问一轮，判断端点所在网络的 NAT。没有服务器回答时返回 `None`。
+pub async fn check_nat(ep: &Endpoint) -> Option<Nat> {
+    describe_nat(&query_replies(ep).await)
+}
+
+fn describe_nat(replies: &[Reply]) -> Option<Nat> {
+    if let Some(mapping) = choose_mapping(replies) {
+        return Some(Nat {
+            mapped: mapping.mapped,
+            is_symmetric: Some(false),
+        });
+    }
+    let first = replies.iter().find(|reply| is_usable(&reply.mapped))?;
+    let is_compared = replies
+        .iter()
+        .any(|reply| reply.server.ip() != first.server.ip());
+    Some(Nat {
+        mapped: first.mapped,
+        is_symmetric: is_compared.then_some(true),
+    })
 }
 
 /// 持续维护端点的公网 IPv4 地址，直到端点关闭。`is_wanted` 为假时不联系任何服务器。
@@ -114,23 +175,48 @@ async fn confirm(ep: &Endpoint, mapping: &Mapping) -> bool {
     false
 }
 
-/// 同时解析并询问全部服务器。
 async fn query_round(ep: &Endpoint) -> Option<Mapping> {
+    choose_mapping(&query_replies(ep).await)
+}
+
+/// 同时解析并询问全部服务器。
+async fn query_replies(ep: &Endpoint) -> Vec<Reply> {
     let mut lookups = JoinSet::new();
     for (host, is_domestic) in SERVERS {
         let ep = ep.clone();
         lookups.spawn(async move {
-            let server = tokio::net::lookup_host(host)
-                .await
-                .ok()?
-                .find_map(|addr| match addr {
-                    SocketAddr::V4(addr) => Some(addr),
-                    SocketAddr::V6(_) => None,
-                })?;
+            let server = look_up(host).await?;
             ask(ep, server, is_domestic).await
         });
     }
     collect(lookups).await
+}
+
+/// 解析服务器的 IPv4 地址，`host` 带端口。
+async fn look_up(host: &str) -> Option<SocketAddrV4> {
+    let found = tokio::net::lookup_host(host).await.ok()?;
+    let server = found.into_iter().find_map(|addr| match addr {
+        SocketAddr::V4(addr) => Some(addr),
+        SocketAddr::V6(_) => None,
+    })?;
+    if !is_fake(*server.ip()) || !IS_PAST_PROXY.load(Ordering::SeqCst) {
+        return Some(server);
+    }
+    let name = host.rsplit_once(':')?.0;
+    let real = ENCRYPTED_RESOLVER
+        .lookup_ipv4(name, ROUND_LIMIT)
+        .await
+        .ok()?;
+    let ip = real.into_iter().find_map(|addr| match addr {
+        IpAddr::V4(ip) => Some(ip),
+        IpAddr::V6(_) => None,
+    })?;
+    Some(SocketAddrV4::new(ip, server.port()))
+}
+
+/// 代理软件解析域名时给出的假地址，属于 `198.18.0.0/15`。
+pub fn is_fake(ip: Ipv4Addr) -> bool {
+    matches!(ip.octets(), [198, 18..=19, ..])
 }
 
 fn ask_all(
@@ -157,7 +243,7 @@ async fn ask(ep: Endpoint, server: SocketAddrV4, is_domestic: bool) -> Option<Re
 }
 
 /// 收集回答。有国内服务器参与的一致结果立即采用，否则等到这一轮结束。
-async fn collect(mut queries: JoinSet<Option<Reply>>) -> Option<Mapping> {
+async fn collect(mut queries: JoinSet<Option<Reply>>) -> Vec<Reply> {
     let deadline = Instant::now() + ROUND_LIMIT;
     let mut replies: Vec<Reply> = Vec::new();
     while let Ok(Some(reply)) = timeout_at(deadline, queries.join_next()).await {
@@ -168,10 +254,10 @@ async fn collect(mut queries: JoinSet<Option<Reply>>) -> Option<Mapping> {
             .iter()
             .any(|r| r.is_domestic && chosen.as_ref().is_some_and(|m| m.mapped == r.mapped))
         {
-            return chosen;
+            break;
         }
     }
-    choose_mapping(&replies)
+    replies
 }
 
 /// 选出至少两台不同服务器都给出的公网地址，有国内服务器给出的优先，其次看台数。
@@ -207,7 +293,7 @@ fn is_usable(addr: &SocketAddrV4) -> bool {
         && !ip.is_unspecified()
 }
 
-/// 等到本机网卡地址变化，或等满 `limit`。
+/// 等到本机网卡地址变化、绕开代理软件的状态变化，或等满 `limit`。
 async fn wait_for_network_change(ep: &Endpoint, limit: Duration) {
     let mut watcher = ep.watch_addr();
     let before = local_ipv4(&watcher.get());
@@ -219,7 +305,11 @@ async fn wait_for_network_change(ep: &Endpoint, limit: Duration) {
         }
         std::future::pending().await
     };
-    let _ = timeout(limit, changed).await;
+    tokio::select! {
+        _ = changed => {}
+        _ = PROXY_CHANGED.notified() => {}
+        _ = sleep(limit) => {}
+    }
 }
 
 /// 网卡自己的 IPv4 地址，不含查到的公网地址，否则写入地址会被当成换了网络。
@@ -269,6 +359,33 @@ mod tests {
         assert_eq!(
             chosen(&[reply(1, true, HOME), reply(2, false, HOME)]),
             Some(addr(HOME))
+        );
+    }
+
+    #[test]
+    fn nat_is_judged_by_comparing_servers() {
+        let nat = |mapped: &str, is_symmetric| {
+            Some(Nat {
+                mapped: addr(mapped),
+                is_symmetric,
+            })
+        };
+        assert_eq!(describe_nat(&[]), None);
+        assert_eq!(
+            describe_nat(&[reply(1, true, HOME)]),
+            nat(HOME, None),
+            "只有一台时没法比较"
+        );
+        assert_eq!(
+            describe_nat(&[reply(1, true, HOME), reply(2, false, HOME)]),
+            nat(HOME, Some(false))
+        );
+        let moved = [reply(1, true, HOME), reply(2, true, "8.8.4.4:5001")];
+        assert_eq!(describe_nat(&moved), nat(HOME, Some(true)));
+        assert_eq!(
+            describe_nat(&[reply(1, true, "192.168.1.5:5000")]),
+            None,
+            "内网地址不算"
         );
     }
 
@@ -373,7 +490,7 @@ mod tests {
         let (first, second) = (serve(home, 0).await, serve(home, 0).await);
         let queries = ask_all(&ep, [(first, true), (second, false)].into_iter());
         assert!(
-            collect(queries).await.is_none(),
+            choose_mapping(&collect(queries).await).is_none(),
             "同一台机器的两个端口只算一台服务器"
         );
 
@@ -393,6 +510,50 @@ mod tests {
             .await
         );
         ep.close().await;
+    }
+
+    #[test]
+    fn only_the_proxy_range_counts_as_fake() {
+        for ip in ["198.18.0.1", "198.19.255.254"] {
+            assert!(is_fake(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in ["198.17.255.255", "198.20.0.1", "223.5.5.5"] {
+            assert!(!is_fake(ip.parse().unwrap()), "{ip}");
+        }
+    }
+
+    #[tokio::test]
+    async fn leaving_the_proxy_asks_again_at_once() {
+        let ep = local_endpoint().await;
+        let waiting = wait_for_network_change(&ep, Duration::from_secs(60));
+        let switching = async {
+            sleep(Duration::from_millis(50)).await;
+            set_past_proxy(true);
+            set_past_proxy(true);
+        };
+        let both = async { tokio::join!(waiting, switching) };
+        timeout(Duration::from_secs(5), both)
+            .await
+            .expect("立即重新查询");
+        set_past_proxy(false);
+        ep.close().await;
+    }
+
+    /// 访问真实的加密 DNS，需要能上网，用 `--ignored` 运行。
+    #[tokio::test]
+    #[ignore]
+    async fn encrypted_dns_gives_real_addresses() {
+        for ip in ENCRYPTED_DNS {
+            let server = NameserverConfig::https(ip.into());
+            let resolver = DnsResolver::builder().add_nameserver_config(server).build();
+            let found = resolver.lookup_ipv4("stun.miwifi.com", ROUND_LIMIT).await;
+            let found: Vec<IpAddr> = found.unwrap_or_else(|e| panic!("{ip}: {e:#}")).collect();
+            assert!(!found.is_empty(), "{ip}");
+            for addr in found {
+                let IpAddr::V4(addr) = addr else { continue };
+                assert!(!is_fake(addr), "{ip}: {addr}");
+            }
+        }
     }
 
     /// 访问真实服务器，需要能上网，用 `--ignored` 运行。只打印耗时和台数，不打印地址。
