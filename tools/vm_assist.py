@@ -89,8 +89,12 @@ def find_addresses(text: str) -> list[str]:
     """
     找出文字里的 IP，不含本机回环和全零地址
     """
+    # 颜色代码以字母结尾，先换掉，紧跟在后面的地址才不会被当成单词的一部分。
+    plain = re.sub(r"\x1b\[[0-9;]*m", " ", text)
+    # "relay::actor" 这样的模块名里也有 "::ac"，所以 IPv6 前后不能连着字母。
+    pattern = r"\d+\.\d+\.\d+\.\d+|(?<![0-9A-Za-z_])[0-9A-Fa-f:]+:[0-9A-Fa-f:]+(?![0-9A-Za-z_])"
     found: list[str] = []
-    for word in re.findall(r"\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f:]+:[0-9A-Fa-f:]+", text):
+    for word in re.findall(pattern, plain):
         try:
             address = ipaddress.ip_address(word)
         except ValueError:
