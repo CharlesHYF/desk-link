@@ -1,0 +1,172 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "task": "v1.0.0",
+ "base_sha": "f445d5b86af343e3810d912e232ac474ab7bda87",
+ "verified_sha": "4e8ec22f7642f332b077d4623aeeb6b688321c5c",
+ "verifier": {
+  "model": "claude-sonnet-5-6",
+  "role": "independent non-author verifier",
+  "agent_id": "claude-code:57039cec-b188-4d80-82a9-ff3c7756d29f:a8b9a520feb5ada76"
+ },
+ "scope": "对新 HEAD 4e8ec22f 实跑: 排版与 clippy 脚本、公共模块和桌面端单元测试、Go vet/test/govulncheck、在 Mac 上交叉检查 Windows 版编译。审查覆盖 f445d5b8 到 4e8ec22f: 截至 839867b9 的部分沿用本次验证者此前的审查 (当时最近 7 个提交、deny.toml 例外、ci.yml、release.yml、check_verification.py 一致性、验证码/固定密码/设备 ID、更新与安装卸载、内置 Tailscale 主要源文件、我方新增行的密钥和个人信息关键字扫描); 之后的 3 个提交 66c70502、48ed8f2c、4e8ec22f 逐行看了差异。重点复查: files/client.rs 的排队顺序、唤醒、取消和 panic 路径 (含核对 tokio 1.54.1 的信号量实现)。在仓库副本上做的验证: 66c70502 去掉修复后新测试失败; 4e8ec22f 的新测试在旧实现、只去掉提前排队、提前释放许可 (另加了 2ms 延时放大窗口) 三种变体下各 30/30 失败, 修复版 200/200 通过, browsing_lists_downloads_and_sends_into_a_chosen_folder 200/200 通过; 排队中取消、执行中取消、全部取消、任务 panic 的探针测试 50 轮无失败。没有覆盖: 上游 remote-control 代码没有逐行审查; 我方其余改动 (界面、文件传输的其他部分、代理绕行的 Rust 部分、画面、键位、诊断去敏的全部规则等) 没有逐行审查; 没有在 Windows 或虚拟机上运行任何东西; 没有实际远程会话、安装、卸载、更新; 没有实测窗口关闭; 没有跑 tools/vm_*.py 和帧率对比; 没有跑 go test -race、cargo deny (未联网核对 RUSTSEC-2026-0620 公告内容); 没有跑被标记 ignored 的 9 个测试; 没有触发 CI 和发版流程, 没有运行 import-cert.sh; bypass_other.go、bypass.go 与 Go 测试文件没有细读。",
+ "github_checks": "以下由发起方提供，本验证者没有访问 GitHub 核对: 提交 839867b9 上 windows、tailnet-helper、dependencies、independent-verification 通过，macos 失败一次 (文件传输顺序问题，即 4e8ec22f 修复的问题); 4e8ec22f 还没有推送，因此还没有 GitHub 自动检查结果。",
+ "git_state": {
+  "start": "Thu Dec 24 22:10:21 CST 2026\ngit rev-parse HEAD\n4e8ec22f7642f332b077d4623aeeb6b688321c5c\ngit status --short\n(end)\n",
+  "end": "Thu Dec 24 22:14:19 CST 2026\ngit rev-parse HEAD\n4e8ec22f7642f332b077d4623aeeb6b688321c5c\ngit status --short\n(end)\n"
+ },
+ "fixed_since_previous_review": [
+  "验证码通过会清零固定密码输错次数 (66c70502 已修复)",
+  "手动运行发版流程可能发布、版本号与标签不一致 (48ed8f2c 已修复)"
+ ],
+ "ci": {
+  "cmd": "tools/check_style.sh && cargo test (6 个公共包) && cargo test (desklink, desklink-cleanup) && go vet/test/govulncheck && cargo check windows-gnu",
+  "exit_code": 0,
+  "output_sha256": "d3bf9a1b623f255c617cb5e6c3a4c21d08e8d2c99dcb6e3690102cefce351d28",
+  "output_tail": "check_style.sh exit 0\n公共模块: 222 passed, 0 failed, 2 ignored\n桌面端: desklink 540 passed 7 ignored; desklink-cleanup 3 passed; 0 failed\ngo vet exit 0; go test ok (27 个 Test 函数); govulncheck: No vulnerabilities found.\nwindows-gnu cargo check --tests: Finished, exit 0 (有上游代码警告)"
+ },
+ "commands": [
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice bash tools/check_style.sh",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/1_style.log",
+   "exit_code": 0,
+   "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice cargo test --locked -p rc-ident -p rc-proto -p rc-stream -p rc-net -p rc-node -p rc-viewer",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/2_crates.log",
+   "exit_code": 0,
+   "log_sha256": "c513fad23ff5fe1568dba36544e1076d71210eadf9906ebde6cc7c9fa8e2261a",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice cargo test --locked -p remote-control --bin desklink --bin desklink-cleanup",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/3_desktop.log",
+   "exit_code": 0,
+   "log_sha256": "ee46131fea55944109b41cc8e11036bf8fb90e813f12484799cd23b2314f3989",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; GOTOOLCHAIN=go1.26.12 (HOME=<logdir>/fakehome) nice go vet ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/4a_govet.log",
+   "exit_code": 0,
+   "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; GOTOOLCHAIN=go1.26.12 (HOME=<logdir>/fakehome) nice go test ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/4b_gotest.log",
+   "exit_code": 0,
+   "log_sha256": "a440483ee37360130d682fa2217de36a172b416498a47a6d9f070370f67e69ed",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; GOTOOLCHAIN=go1.26.12 (HOME=<logdir>/fakehome) nice go run golang.org/x/vuln/cmd/govulncheck@latest ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/4c_govulncheck.log",
+   "exit_code": 0,
+   "log_sha256": "3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice CARGO_TARGET_DIR=$PWD/target/win cargo check --locked -p remote-control --bin desklink --bin desklink-cleanup --tests --target x86_64-pc-windows-gnu",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify3/5_wincheck.log",
+   "exit_code": 0,
+   "log_sha256": "6340b719ccfe60d2a504d6d109f72dfdc23de3d493f4bf5435b3d2d936e3d12e",
+   "claimed_exit": 0,
+   "replayed": true
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/remote-control/windows/installer.nsi",
+   "line": 129,
+   "summary": "自选安装目录时只检查并加固 DeskLink 目录本身，不检查上级目录权限。上级目录可被普通用户改名时，可以整个替换目录，让 SYSTEM 服务运行替换后的程序",
+   "evidence": "CheckFolder 和 ProtectFolder 只处理 $INSTDIR；默认的 Program Files 不受影响。阅读脚本得出，未在 Windows 上验证"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/remote-control/src/node/state.rs",
+   "line": 333,
+   "summary": "本机日志仍写入 IP，与 AGENTS.md 的 \"日志和诊断包不得包含 IP\" 不一致（另一处在 src/node/peer.rs 第 571 行）",
+   "evidence": "log!(\"found {} on the LAN at {}\", .., f.addr) 和 log!(\"met {} via {} {addr}, ..\")；诊断包导出时有去敏，本机日志文件没有"
+  },
+  {
+   "severity": "info",
+   "file": "apps/tailnet-helper/identity.go",
+   "line": 206,
+   "summary": "同一 Tailscale 账号下主机名以 desklink- 开头的设备会自动成为 \"我的设备\"（auto_accept，可无人值守控制），对方上报的设备公钥没有持有证明。账号即信任边界，属于文档写明的设计",
+   "evidence": "node.go isOwnDevice 只比较 UserID、标签和主机名前缀；node/tailnet_devices.rs 调用 befriend"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/assist/limiter.rs",
+   "line": 18,
+   "summary": "限次只在内存里，程序或服务重启后清零；设备 ID 只有 9 位，任何人可以故意输错让协助进入暂停，或占满 4 个并发核对名额",
+   "evidence": "Limiter 为 Default 初始化且不落盘；assist.rs MAX_CHECKS=4、CHECK_LIMIT=20s"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/update.rs",
+   "line": 176,
+   "summary": "更新清单的签名只覆盖版本号和 sha256，不区分平台和下载地址。两个平台的清单可以互换通过验签，结果是安装失败并回退",
+   "evidence": "canonical_payload 只含 version 和 sha256；升级方向由 is_newer 限制"
+  },
+  {
+   "severity": "info",
+   "file": ".github/workflows/release.yml",
+   "line": 78,
+   "summary": "放签名钥匙串的 macOS 任务里，第三方 action 按标签而不是提交号固定",
+   "evidence": "dtolnay/rust-toolchain@stable、Swatinem/rust-cache@v2；publish 任务只用 actions/*"
+  },
+  {
+   "severity": "info",
+   "file": ".github/scripts/check_verification.py",
+   "line": 99,
+   "summary": "task-verifier 证据还必须带 author.agent_id（且与 verifier.agent_id 不同），否则 independent-verification 检查不通过",
+   "evidence": "check_pr 的 task-verifier 分支；本证据没有写 author 和 agent_id，由调用方补"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/node/assist.rs",
+   "line": 289,
+   "summary": "固定密码启用时验证码通过不再清零输错次数，协助者用验证码时的零星输错会跨多次成功连接累计，间隔不到 24 小时的 5 次即暂停",
+   "evidence": "66c70502 的取舍，与 docs/modules/remote-assist.md 第 2 条一致；固定密码通过或安静 24 小时才重新计数。新增测试没有覆盖 \"未启用固定密码时验证码通过会清零\" 分支"
+  },
+  {
+   "severity": "info",
+   "file": ".github/workflows/release.yml",
+   "line": 91,
+   "summary": "手动运行现在会在任意所选分支上导入 Mac 签名钥匙串，签好名的应用作为构建产物上传；未合并分支也能得到带正式签名身份的安装包",
+   "evidence": "48ed8f2c 去掉了 ref_type 条件；publish 只在 push 事件运行，不会发布。能手动运行的是有写权限的人，没有扩大能接触 Secrets 的人"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/macos/import-cert.sh",
+   "line": 15,
+   "summary": "只去掉密码末尾的换行，末尾是 CRLF 时回车符仍保留，解锁会失败",
+   "evidence": "命令替换只删除末尾的 \\n；阅读得出，没有运行该脚本（它会操作钥匙串）"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/files/client.rs",
+   "line": 191,
+   "summary": "正在进行的传输被取消后，下一个任务要等本任务把取消请求发给对方（最多 2 秒）并上报完状态才开始",
+   "evidence": "4e8ec22f 把许可保留到任务移出列表之后；有超时上限，不会永久卡住"
+  }
+ ],
+ "verdict": "pass",
+ "summary": "在 4e8ec22f 上 7 条必跑命令退出码全部为 0。此前两条问题已修复，文件传输顺序修复经变异验证有效。审查范围内没有发现会造成可被陌生人利用的安全漏洞、数据丢失、无法安装或无法连接的缺陷；仍有 2 条较轻问题和若干说明项，可以合并后处理。上游代码没有逐行审查，Windows 和真实远程会话没有实测，新提交还没有 GitHub 自动检查结果。",
+ "created_at": "2026-12-24T22:14:35+08:00",
+ "author": {
+  "model": "claude-opus-5-6",
+  "agent_id": "claude-code:57039cec-b188-4d80-82a9-ff3c7756d29f"
+ }
+}
