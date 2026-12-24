@@ -1,7 +1,7 @@
 #!/bin/bash
 # 生成 Windows 安装包，在 macOS、Linux 和 Windows 的 Git Bash 里都能运行
 # 创建日期：2026-12-23
-# 修改日期：2026-12-23
+# 修改日期：2026-12-24
 #
 # 用法：make-installer.sh <desklink.exe> <tailnet-helper.exe> <版本号> <输出文件>
 set -euo pipefail
@@ -31,6 +31,7 @@ trap 'rm -rf -- "$source_dir"' EXIT
 cp "$program" "$source_dir/desklink.exe"
 cp "$helper" "$source_dir/tailnet-helper.exe"
 cp "$root/apps/remote-control/assets/icon.ico" "$source_dir/icon.ico"
+cp "$here/welcome.bmp" "$source_dir/welcome.bmp"
 cp "$root/LICENSE" "$source_dir/LICENSE.txt"
 
 to_native() {

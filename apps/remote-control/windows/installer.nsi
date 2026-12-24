@@ -1,6 +1,6 @@
 ; DeskLink 的 Windows 安装包和卸载程序，由 make-installer.sh 编译
 ; 创建日期：2026-12-23
-; 修改日期：2026-12-23
+; 修改日期：2026-12-24
 
 Unicode true
 ManifestDPIAware true
@@ -27,6 +27,10 @@ RequestExecutionLevel admin
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "${PRODUCT} ${VERSION}"
+SpaceTexts none
+; 中文语言文件默认用宋体，换成系统界面的字体
+SetFont /LANG=2052 "Microsoft YaHei UI" 9
+SetFont /LANG=1033 "Segoe UI" 9
 
 VIProductVersion "${FILE_VERSION}"
 VIAddVersionKey "ProductName" "${PRODUCT}"
@@ -38,6 +42,7 @@ VIAddVersionKey "LegalCopyright" "AGPL-3.0"
 !define MUI_ICON "${SOURCE}\icon.ico"
 !define MUI_UNICON "${SOURCE}\icon.ico"
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${SOURCE}\welcome.bmp"
 
 !define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
 !define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
