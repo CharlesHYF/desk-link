@@ -150,14 +150,33 @@ Section
     Quit
   ${EndIf}
 
+  ; 杀毒软件扫描时会短暂占用文件，写不进去就重试，最多约 10 秒
   SetOverwrite try
   SetOutPath "$INSTDIR"
-  ClearErrors
-  File "${SOURCE}\${PROGRAM}"
-  File "${SOURCE}\${HELPER}"
-  File "${SOURCE}\LICENSE.txt"
-  WriteUninstaller "$INSTDIR\${UNINSTALLER}"
-  ${If} ${Errors}
+  ${ForEach} $2 1 20 + 1
+    StrCpy $3 "failed"
+    ClearErrors
+    File "${SOURCE}\${PROGRAM}"
+    File "${SOURCE}\${HELPER}"
+    File "${SOURCE}\LICENSE.txt"
+    WriteUninstaller "$INSTDIR\${UNINSTALLER}"
+    ${IfNot} ${Errors}
+      StrCpy $3 "copied"
+      ${ExitFor}
+    ${EndIf}
+
+    Sleep 500
+  ${Next}
+
+  ${If} $3 != "copied"
+    ; 覆盖安装没装成时，让原来的后台服务继续运行
+    ReadRegStr $4 HKLM "${UNINSTALL_KEY}" "InstallLocation"
+    ${If} $4 != ""
+      nsExec::ExecToStack '"$INSTDIR\${PROGRAM}" setup install'
+      Pop $4
+      Pop $4
+    ${EndIf}
+
     MessageBox MB_OK|MB_ICONSTOP "$(CopyFailed)" /SD IDOK
     SetErrorLevel 6
     Quit

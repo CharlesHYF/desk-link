@@ -1,7 +1,7 @@
 /*!
  * Windows 安装包和卸载程序调用的命令：关闭正在运行的程序、装好后台服务、清理本机留下的内容
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -71,7 +71,10 @@ pub enum SetupCmd {
 
 pub fn run(command: SetupCmd) -> Result<()> {
     match command {
-        SetupCmd::Close { dir } => close_programs(&dir),
+        SetupCmd::Close { dir } => close_programs(&dir).inspect_err(|_| {
+            // 没关成就不会继续安装，让原来的后台服务恢复运行
+            let _ = install::start_service();
+        }),
         SetupCmd::Install => install_service(),
         SetupCmd::Uninstall { keep_data } => remove_everything(keep_data),
     }
