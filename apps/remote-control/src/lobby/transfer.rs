@@ -499,6 +499,74 @@ mod tests {
         assert_eq!(records[0].fraction(), 1.0);
     }
 
+    /// 和一台真实的电脑互传文件，用 `--ignored` 运行。先用同一个 HOME 和 TMPDIR 运行 `desklink host`，
+    /// 双方都免确认，RC_TEST_FILES_PEER 写对方的设备号。
+    #[test]
+    #[ignore]
+    fn files_go_both_ways_with_a_real_computer() -> Result<()> {
+        use rc_proto::files::PlaceKind;
+        const LIMIT: Duration = Duration::from_secs(30);
+        let peer: EndpointId = std::env::var("RC_TEST_FILES_PEER")?.parse()?;
+        let ask = |line: &str| crate::lobby::backend::parse_node_reply(&crate::node::call_here(line)?);
+        let transfers = Transfers::new(peer, move |peer| dial(peer, ask))?;
+        let there = |path: &str| {
+            transfers.open(Side::There, path).recv_timeout(LIMIT)?.map_err(|e| anyhow::anyhow!("{path}: {e}"))
+        };
+        let names = |path: &str| -> Result<Vec<String>> {
+            let Contents::Folder(listing) = there(path)? else { anyhow::bail!("{path} is not a folder") };
+            Ok(listing.items.into_iter().map(|item| item.name).collect())
+        };
+        let finish = || -> Result<()> {
+            let start = Instant::now();
+            while transfers.unfinished() > 0 {
+                ensure!(start.elapsed() < LIMIT, "{:?}", transfers.records());
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let records = transfers.records();
+            ensure!(records.iter().all(|record| record.state == TransferState::Complete), "{records:?}");
+            println!("传输用时 {:.1} 秒", start.elapsed().as_secs_f32());
+            transfers.clear_finished();
+            Ok(())
+        };
+
+        let Contents::Places(places) = there("")? else { anyhow::bail!("no places") };
+        for place in &places {
+            println!("{:?} {} {:?}：{} 项", place.kind, place.path, place.label, names(&place.path)?.len());
+        }
+        let downloads = places.iter().find(|place| place.kind == PlaceKind::Downloads).context("no downloads")?;
+
+        let work = make_work_dir()?;
+        let folder = work.join("文件传输检查");
+        std::fs::create_dir_all(folder.join("里层/空文件夹"))?;
+        let big: Vec<u8> = (0..20_000_000_u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
+        std::fs::write(folder.join("里层/big.bin"), &big)?;
+        std::fs::write(folder.join("报告 (1).txt"), "内容")?;
+        transfers.send(vec![folder.clone()], &downloads.path);
+        finish()?;
+        transfers.send(vec![folder.join("报告 (1).txt")], &downloads.path);
+        transfers.send(vec![folder.join("报告 (1).txt")], &downloads.path);
+        finish()?;
+        let Contents::Folder(listing) = there(&downloads.path)? else { anyhow::bail!("not a folder") };
+        println!("对方的下载：{:?}", listing.items.iter().map(|item| &item.name).collect::<Vec<_>>());
+
+        let back = work.join("back");
+        std::fs::create_dir(&back)?;
+        let items = listing.items.into_iter().filter(|item| item.name == "文件传输检查").collect();
+        transfers.fetch(&downloads.path, items, back.to_str().context("path")?);
+        finish()?;
+        ensure!(std::fs::read(back.join("文件传输检查/里层/big.bin"))? == big);
+        ensure!(std::fs::read_to_string(back.join("文件传输检查/报告 (1).txt"))? == "内容");
+        ensure!(back.join("文件传输检查/里层/空文件夹").is_dir());
+        std::fs::remove_dir_all(&work)?;
+        Ok(())
+    }
+
+    fn make_work_dir() -> Result<PathBuf> {
+        let dir = std::env::temp_dir().join(format!("desklink-files-{:032x}", crate::files::nonce()?));
+        std::fs::create_dir(&dir)?;
+        Ok(dir)
+    }
+
     #[test]
     fn speed_leaves_out_the_time_without_a_connection() {
         let names = ["a.txt".to_owned()];

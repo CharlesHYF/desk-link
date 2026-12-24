@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-在 Windows 测试虚拟机里检查防窥、程序被强制结束、接管、远程锁屏、重启和关机
+在 Windows 测试虚拟机里检查防窥、防窥效果、程序被强制结束、接管、远程锁屏、重启和关机
 创建日期：2026-12-24
 修改日期：2026-12-24
 
@@ -31,6 +31,12 @@ VMRUN = "/Applications/VMware Fusion.app/Contents/Library/vmrun"
 BRIGHT_LEVEL = 40
 MAX_COVERED_SHARE = 0.03
 MIN_PICTURE_SHARE = 0.1
+
+# 三种动态防窥效果，画面里亮的部分至少有这么多，占用的处理器不超过单个核心的这个比例。
+ANIMATED_LOOKS = ("code-rain", "starfield", "aurora")
+MIN_ART_SHARE = 0.002
+MAX_LOOK_CPU = 0.5
+LOOK_SECONDS = 5
 
 # 强制结束后恢复在线的时限，单位秒。
 RECOVERY_LIMIT = 15
@@ -94,6 +100,27 @@ Register-ScheduledTask rc_state -Action $action -Principal $user -Force | Out-Nu
 Start-ScheduledTask rc_state
 for ($i = 0; $i -lt 40 -and -not (Test-Path "$HOME\rc-vmtest\state.txt"); $i++) { Start-Sleep -Milliseconds 250 }
 "STATE $(Test-Path "$HOME\rc-vmtest\state.txt")"
+"""
+
+# 在用户桌面上显示一种防窥效果 5 秒，记下它用了多少秒处理器时间。
+LOOK_SCRIPT = r"""param([string]$Look)
+$info = New-Object Diagnostics.ProcessStartInfo "$env:ProgramFiles\rc-vmtest\desklink.exe", "privacy-overlay --look $Look"
+$info.UseShellExecute = $false
+$info.CreateNoWindow = $true
+$info.RedirectStandardInput = $true
+$cover = [Diagnostics.Process]::Start($info)
+Start-Sleep 5
+$cover.Refresh()
+$seconds = $cover.TotalProcessorTime.TotalSeconds.ToString('F2', [Globalization.CultureInfo]::InvariantCulture)
+$cover.StandardInput.WriteLine('QUIT')
+"$Look $seconds" | Add-Content "$HOME\rc-vmtest\looks.txt"
+"""
+
+START_LOOK = r"""param([string]$Look)
+$action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $HOME\rc-vmtest\look.ps1 $Look"
+$user = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$env:USERNAME" -LogonType Interactive
+Register-ScheduledTask rc_look -Action $action -Principal $user -Force | Out-Null
+Start-ScheduledTask rc_look
 """
 
 # 强制结束一个进程，等后台服务和主程序都是新的或没有受影响、并且能应答，输出用了多少秒。
@@ -229,6 +256,7 @@ class HostRun(AssistRun):
         self.vnc_address: str = args.vnc
         self.sockets = sockets
         self.shots = 0
+        self.last_shot = Path()
 
     def use(self, home: Path) -> None:
         """
@@ -263,7 +291,8 @@ class HostRun(AssistRun):
         看一眼被控端屏幕，返回亮的部分所占的比例
         """
         self.shots += 1
-        return VncScreen(self.vnc_address).capture(self.out / f"{self.shots:02}-{name}.png")
+        self.last_shot = self.out / f"{self.shots:02}-{name}.png"
+        return VncScreen(self.vnc_address).capture(self.last_shot)
 
     def open_own_view(self, seconds: int, name: str) -> tuple[subprocess.Popen[bytes], Path, Path]:
         """
@@ -337,7 +366,14 @@ class HostRun(AssistRun):
         self.own_home.mkdir(exist_ok=True)
         self.use(self.own_home)
         self.install()
-        for name, body in (("state.ps1", STATE_SCRIPT), ("start_state.ps1", START_STATE), ("kill.ps1", KILL_SCRIPT)):
+        scripts = {
+            "state.ps1": STATE_SCRIPT,
+            "start_state.ps1": START_STATE,
+            "kill.ps1": KILL_SCRIPT,
+            "look.ps1": LOOK_SCRIPT,
+            "start_look.ps1": START_LOOK,
+        }
+        for name, body in scripts.items():
             path = self.out / name
             path.write_text(body, encoding="utf-8-sig")
             target = f"{self.ssh_target}:rc-vmtest/"
@@ -410,6 +446,44 @@ class HostRun(AssistRun):
         seen = self.shoot(script, "locked-picture")
         self.expect("锁屏时能看到画面", seen > MIN_PICTURE_SHARE, f"亮的部分 {seen:.1%}")
         self.close_view(viewer)
+
+    def check_motion(self, name: str) -> None:
+        """
+        隔一会儿看两次被控端屏幕，检查有画面、画面在动
+        """
+        before = self.look(f"{name}-1")
+        first = self.last_shot.read_bytes()
+        time.sleep(0.5)
+        after = self.look(f"{name}-2")
+        self.expect(f"{name}有画面", min(before, after) > MIN_ART_SHARE, f"亮的部分 {before:.1%} {after:.1%}")
+        self.expect(f"{name}在动", first != self.last_shot.read_bytes())
+
+    def check_looks(self) -> None:
+        """
+        依次显示三种动态效果，再用其中一种检查真实的会话
+        """
+        for look in ANIMATED_LOOKS:
+            self.run_script("start_look.ps1", look, timeout=40)
+            self.expect(f"{look} 显示出来", self.wait_state(2, "covered", 10))
+            time.sleep(1)
+            self.check_motion(look)
+            self.wait_state(2, "open", 10)
+
+        time.sleep(1)
+        for line in self.run_windows("type rc-vmtest\\looks.txt").splitlines():
+            look, seconds = line.split()
+            share = float(seconds) / LOOK_SECONDS
+            self.expect(f"{look} 占用处理器", share < MAX_LOOK_CPU, f"单个核心的 {share:.0%}")
+
+        self.ask_windows("set", "privacy-screen", "1")
+        self.ask_windows("set", "privacy-look", ANIMATED_LOOKS[0])
+        viewer, _, script = self.open_own_view(12, "look-session")
+        time.sleep(1.5)
+        self.check_motion("会话中的效果")
+        seen = self.shoot(script, "look-picture")
+        self.expect("控制端看到桌面", seen > MIN_PICTURE_SHARE, f"亮的部分 {seen:.1%}")
+        self.expect("会话正常结束", self.wait_exit(viewer, 25))
+        self.check_uncover("断开")
 
     def check_crash(self) -> None:
         """
@@ -607,7 +681,13 @@ class HostRun(AssistRun):
         """
         try:
             self.prepare()
-            {"privacy": self.check_privacy, "crash": self.check_crash, "power": self.check_power}[name]()
+            checks = {
+                "privacy": self.check_privacy,
+                "looks": self.check_looks,
+                "crash": self.check_crash,
+                "power": self.check_power,
+            }
+            checks[name]()
         except (vm_compare.StepError, subprocess.SubprocessError, OSError) as error:
             self.expect("检查中断", False, error)
         finally:
@@ -622,7 +702,7 @@ def main() -> int:
     解析参数并运行检查
     """
     parser = argparse.ArgumentParser(description="在 Windows 测试虚拟机里检查防窥、强制结束、远程锁屏、重启和关机")
-    parser.add_argument("check", choices=("privacy", "crash", "power"), help="要做的一组检查")
+    parser.add_argument("check", choices=("privacy", "looks", "crash", "power"), help="要做的一组检查")
     parser.add_argument("--ssh", required=True, help="虚拟机的 ssh 目标，例如 user@192.168.0.2")
     parser.add_argument("--vmx", required=True, help="虚拟机的 vmx 文件，用来判断是否关机")
     parser.add_argument("--vnc", default="127.0.0.1:5901", help="虚拟机的 VNC 地址")
