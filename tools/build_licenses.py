@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """
 收集桌面端用到的第三方代码的许可原文，写成随应用一起发布的清单；依赖变化后重新运行
 创建日期：2026-12-24
@@ -58,7 +59,9 @@ SOFTWARE."""
 
 @dataclass
 class Package:
-    """一个第三方包和它的许可。"""
+    """
+    一个第三方包和它的许可
+    """
 
     name: str
     version: str
@@ -68,7 +71,9 @@ class Package:
 
 
 def run_command(command: list[str], folder: Path, extra: dict[str, str] | None = None) -> str:
-    """运行命令并返回标准输出，失败时直接结束。"""
+    """
+    运行命令并返回标准输出，失败时直接结束
+    """
     environment = dict(os.environ)
     environment.update(extra or {})
     result = subprocess.run(command, cwd=folder, env=environment, capture_output=True, text=True, check=False)
@@ -78,7 +83,9 @@ def run_command(command: list[str], folder: Path, extra: dict[str, str] | None =
 
 
 def list_license_files(folder: Path) -> list[Path]:
-    """列出包目录里的许可文件；可以任选许可的包优先用 MIT，不用 GPL。"""
+    """
+    列出包目录里的许可文件；可以任选许可的包优先用 MIT，不用 GPL
+    """
     found: list[Path] = []
     for path in sorted(folder.iterdir()):
         name = path.name.lower()
@@ -92,7 +99,9 @@ def list_license_files(folder: Path) -> list[Path]:
 
 
 def read_texts(folder: Path) -> list[str]:
-    """读取包目录里的许可原文。"""
+    """
+    读取包目录里的许可原文
+    """
     texts: list[str] = []
     for path in list_license_files(folder):
         text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip()
@@ -102,7 +111,9 @@ def read_texts(folder: Path) -> list[str]:
 
 
 def find_rust_folder(title: str) -> Path:
-    """按 cargo tree 显示的包名找到源码目录，工作区里的包后面写着路径。"""
+    """
+    按 cargo tree 显示的包名找到源码目录，工作区里的包后面写着路径
+    """
     if title.endswith(")"):
         return Path(title[title.index("(") + 1 : -1])
     name, version = title.split()[:2]
@@ -114,7 +125,9 @@ def find_rust_folder(title: str) -> Path:
 
 
 def collect_rust_packages() -> list[Package]:
-    """收集各个平台的桌面端实际编译进去的 Rust 包。"""
+    """
+    收集各个平台的桌面端实际编译进去的 Rust 包
+    """
     lines: set[str] = set()
     for target in RUST_TARGETS:
         command = ["cargo", "tree", "--offline", "-p", "remote-control", "--target", target, "-e", "normal"]
@@ -134,7 +147,9 @@ def collect_rust_packages() -> list[Package]:
 
 
 def collect_go_packages() -> list[Package]:
-    """收集 Tailscale 后台程序用到的 Go 模块。"""
+    """
+    收集 Tailscale 后台程序用到的 Go 模块
+    """
     line_format = "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}"
     lines: set[str] = set()
     for system in GO_SYSTEMS:
@@ -142,7 +157,9 @@ def collect_go_packages() -> list[Package]:
         lines.update(run_command(["go", "list", "-deps", "-f", line_format, "."], HELPER, extra).splitlines())
     root = Path(run_command(["go", "env", "GOROOT"], HELPER).strip())
     version = run_command(["go", "env", "GOVERSION"], HELPER).strip()
-    packages = [Package("Go", version, "BSD-3-Clause", "https://go.dev", [(root / "LICENSE").read_text(encoding="utf-8")])]
+    packages = [
+        Package("Go", version, "BSD-3-Clause", "https://go.dev", [(root / "LICENSE").read_text(encoding="utf-8")])
+    ]
     for line in sorted(lines):
         if line:
             name, version, folder = line.split(" ", 2)
@@ -151,7 +168,9 @@ def collect_go_packages() -> list[Package]:
 
 
 def list_bundled_packages() -> list[Package]:
-    """列出不经过包管理器的第三方内容。"""
+    """
+    列出不经过包管理器的第三方内容
+    """
     return [
         Package("SudoVDA", "", "MIT OR CC0-1.0", "https://github.com/SudoMaker/SudoVDA", [SUDOVDA_TEXT]),
         Package("uulan", "", "MIT", "https://github.com/jizizr/uulan", [UULAN_TEXT]),
@@ -159,13 +178,20 @@ def list_bundled_packages() -> list[Package]:
 
 
 def render_list(packages: list[Package]) -> str:
-    """先列出所有包，再列许可原文；相同的原文只写一次。"""
+    """
+    先列出所有包，再列许可原文；相同的原文只写一次
+    """
     lines = [HEADER]
     users: dict[str, list[str]] = {}
     originals: dict[str, str] = {}
     for package in packages:
         title = f"{package.name} {package.version}".strip()
-        details = " | ".join(filter(None, (title, package.license_name, package.address)))
+        fields: list[str] = []
+        for value in (title, package.license_name, package.address):
+            if value:
+                fields.append(value)
+
+        details = " | ".join(fields)
         lines.append(details if package.texts else f"{details} | (no license file in the package)")
         for text in package.texts:
             key = " ".join(text.split())
@@ -177,7 +203,9 @@ def render_list(packages: list[Package]) -> str:
 
 
 def main() -> None:
-    """生成清单，或用 --check 核对清单有没有过期。"""
+    """
+    生成清单，或用 --check 核对清单有没有过期
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="只核对，不改文件")
     options = parser.parse_args()

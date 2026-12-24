@@ -62,6 +62,7 @@ define_class!(
     #[ivars = RefCell<Box<dyn Fn()>>]
     struct CancelTarget;
 
+    // SAFETY: NSObjectProtocol 没有额外要求，NSObject 的子类都满足。
     unsafe impl NSObjectProtocol for CancelTarget {}
 
     impl CancelTarget {

@@ -109,8 +109,11 @@ class AssistRun(vm_compare.VmRun):
         """
         向虚拟机里的节点发一条请求
         """
-        words = " ".join(f'"{field}"' for field in fields)
-        text = self.run_windows(f'chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\{self.program}.exe" ctl {words}')
+        words = ""
+        for field in fields:
+            words += f' "{field}"'
+
+        text = self.run_windows(f'chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\{self.program}.exe" ctl{words}')
         return text.strip().removeprefix("ok\t")
 
     def ask_mac(self, *fields: str) -> str:

@@ -244,7 +244,9 @@ class VmRun:
         self.run_windows("if not exist rc-vmtest mkdir rc-vmtest")
         executable = f"{self.ssh_target}:rc-vmtest/{self.program}.exe"
         subprocess.run(["scp", "-q", "-o", "BatchMode=yes", str(self.win_exe), executable], check=True, timeout=60)
-        subprocess.run(["scp", "-q", "-o", "BatchMode=yes", *sources, f"{self.ssh_target}:rc-vmtest/"], check=True, timeout=30)
+        subprocess.run(
+            ["scp", "-q", "-o", "BatchMode=yes", *sources, f"{self.ssh_target}:rc-vmtest/"], check=True, timeout=30
+        )
 
     def install(self) -> None:
         """
@@ -266,7 +268,9 @@ class VmRun:
         """
         text = self.run_windows(f'chcp 65001 >nul & "%ProgramFiles%\\rc-vmtest\\{self.program}.exe" doctor')
         (self.out / "doctor.txt").write_text(text, encoding="utf-8")
-        found = re.search(r"best_qad_ms:Some\((\d+)\)", text) or re.search(r'best_https:Some\(\("[^"]+", (\d+)\)\)', text)
+        found = re.search(r"best_qad_ms:Some\((\d+)\)", text) or re.search(
+            r'best_https:Some\(\("[^"]+", (\d+)\)\)', text
+        )
         self.result["relay_ms"] = int(found.group(1)) if found else None
 
     def run_session(self) -> None:
@@ -287,7 +291,9 @@ class VmRun:
         command += ["--csv", str(table), "--script", str(script)]
         env = dict(os.environ, HOME=str(self.home))
         with log.open("wb") as output:
-            viewer = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+            viewer = subprocess.Popen(
+                command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT
+            )
             try:
                 self.drive_session(script, log)
                 viewer.wait(timeout=SESSION_SECONDS + 10)
@@ -488,7 +494,9 @@ def build_parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", help="安装、测试、卸载一个版本")
     run.add_argument("--ssh", required=True, help="虚拟机的 ssh 地址，例如 user@192.0.2.10")
     run.add_argument("--win-exe", required=True, help="要测的 Windows 程序")
-    run.add_argument("--mac-bin", required=True, help="要测的 Mac 程序，必须是 .app 里的那个文件，单独的可执行文件打不开会话窗口")
+    run.add_argument(
+        "--mac-bin", required=True, help="要测的 Mac 程序，必须是 .app 里的那个文件，单独的可执行文件打不开会话窗口"
+    )
     run.add_argument("--label", required=True, help="这次运行的名称，用作结果目录名")
     run.add_argument("--out", required=True, help="保存结果的目录")
     run.set_defaults(handler=run_command)

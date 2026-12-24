@@ -5,10 +5,7 @@
 修改日期：2026-12-24
 
 检查会锁屏、重启和关机，每次运行前虚拟机都要处在已登录的桌面，运行后用备份还原。
-被控端屏幕上真正显示的画面从虚拟机的 VNC 读取，VNC 发出的键鼠在 Windows 里等同于本机键鼠。虚拟机的 vmx 文件要加上：
-RemoteDisplay.vnc.enabled = "TRUE"
-RemoteDisplay.vnc.port = "5901"
-RemoteDisplay.vnc.ip = "127.0.0.1"
+虚拟机要先打开 VNC，设置见 docs/modules/privacy-screen.md 的测试一节。
 """
 
 import argparse
