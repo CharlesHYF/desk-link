@@ -30,6 +30,8 @@
 - **首页界面**：`apps/remote-control/src/lobby/ui/`、`apps/remote-control/src/lobby/backend.rs`
 - **验证码、固定密码与设备 ID**：`apps/remote-control/src/assist/`、`apps/remote-control/src/node/assist.rs`
 - **内置 Tailscale**：`apps/remote-control/src/tailnet.rs`、`crates/rc-net/src/tunnel.rs`、`vendor/iroh/src/socket/transports/tunnel.rs`
+- **快捷键转换**：`apps/remote-control/src/key_habits.rs`、`apps/remote-control/src/mac_keys.rs`
+- **绕开代理软件**：`apps/remote-control/src/proxy_bypass.rs`、`vendor/iroh/src/socket/transports/source.rs`
 - **安装、卸载与应用内更新**：`apps/remote-control/src/setup.rs`、`apps/remote-control/src/update.rs`、`apps/remote-control/src/update/`、`apps/remote-control/src/bin/cleanup.rs`
 - **会话里的文件**：`apps/remote-control/src/view/send_files.rs`、`apps/remote-control/src/mac/paste.rs`
 - **中转策略与 UDP 快速通道**：`apps/rc-relay/src/policy.rs`、`vendor/iroh-relay/src/udp_relay.rs`
@@ -57,6 +59,8 @@ gradle --no-daemon -p apps/rc-android :app:assembleDebug
 ```
 
 ### 发布构建（仅发版时使用）
+正式版由 `.github/workflows/release.yml` 构建，步骤见 `AGENTS.md`。
+
 ```bash
 # Windows 发布构建
 cargo build --release -p remote-control
