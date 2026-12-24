@@ -24,6 +24,22 @@ fn on_mains() -> bool {
     unsafe { GetSystemPowerStatus(&mut s) }.is_ok() && s.ACLineStatus == 1
 }
 
+/// The power source, for the log: a laptop on battery or with battery saver
+/// on may encode several times slower.
+pub fn describe() -> String {
+    let mut s = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut s) }.is_err() {
+        return "unknown".into();
+    }
+    let source = match s.ACLineStatus {
+        0 => "battery",
+        1 => "mains",
+        _ => "unknown source",
+    };
+    let saver = if s.SystemStatusFlag == 1 { ", battery saver on" } else { "" };
+    format!("{source}{saver}")
+}
+
 /// Keeps the computer awake while it is plugged in, from a thread of its own
 /// (the request belongs to the thread that made it).
 pub fn stay_awake_on_mains() {

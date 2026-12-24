@@ -326,6 +326,40 @@ struct PendingStep {
     dip_since: Option<Instant>,
 }
 
+/// The encoder's speed is judged over this long, and only when it was busy for
+/// this share of it: a still screen's single frames are slow on a graphics card
+/// that has clocked down, which says nothing about a moving picture.
+const LOAD_WINDOW: Duration = Duration::from_secs(3);
+const LOAD_SHARE: f64 = 0.7;
+/// Frames slower than this many times their slot do not keep up. The slot is
+/// that of 60 fps at most: 100 of 144 frames are no reason for a smaller picture.
+const LOAD_LIMIT: f64 = 1.2;
+
+/// How long the encoder took for the frames of the last few seconds.
+#[derive(Default)]
+struct EncodeLoad {
+    since: Option<Instant>,
+    busy: Duration,
+    frames: u32,
+}
+
+impl EncodeLoad {
+    /// Counts one frame. At the end of a window in which the encoder was busy: its time per frame.
+    fn add(&mut self, took: Duration, now: Instant) -> Option<Duration> {
+        let since = *self.since.get_or_insert(now);
+        self.busy += took;
+        self.frames += 1;
+        let window = now.saturating_duration_since(since);
+        if window < LOAD_WINDOW {
+            return None;
+        }
+        let per_frame = self.busy / self.frames;
+        let is_busy = self.busy.as_secs_f64() >= LOAD_SHARE * window.as_secs_f64();
+        *self = EncodeLoad { since: Some(now), ..EncodeLoad::default() };
+        is_busy.then_some(per_frame)
+    }
+}
+
 /// A slow link streams a smaller or slower picture than the one chosen, only
 /// changing the items the viewer left on 自动. At 3-5 Mbps (a phone hotspot's
 /// upload, 2026-11-24) a 1440p picture turns to blocks as soon as it moves and
@@ -340,6 +374,9 @@ struct AutoSize {
     /// The step the rate points to, and since when.
     pending: Option<PendingStep>,
     changed: Option<Instant>,
+    /// The largest picture the encoder keeps up with: a fast link does not go
+    /// back above it until the viewer picks another picture.
+    floor: usize,
 }
 
 impl AutoSize {
@@ -378,6 +415,36 @@ impl AutoSize {
         self.level > 0
     }
 
+    /// Whether an encoder that takes `per_frame` for the picture streamed now
+    /// needs a smaller one to keep up (then `pick` gives it).
+    fn shrink_for_encoder(&mut self, per_frame: Duration, now: Instant) -> bool {
+        let Some((q, full, full_fps)) = self.chosen else { return false };
+        let steps = Self::steps(q, full, full_fps);
+        let (size, fps) = steps[self.level];
+        let slot = 1.0 / fps.clamp(1, 60) as f64;
+        if per_frame.as_secs_f64() <= LOAD_LIMIT * slot {
+            return false;
+        }
+        let pixels = |(w, h): (u32, u32)| w as f64 * h as f64;
+        let smaller: Vec<usize> = (self.level + 1..steps.len()).filter(|&i| steps[i].0 != steps[i - 1].0).collect();
+        let fits = |&&i: &&usize| per_frame.as_secs_f64() * pixels(steps[i].0) / pixels(size) <= slot;
+        let Some(&level) = smaller.iter().find(fits).or(smaller.last()) else { return false };
+        log!(
+            "the encoder takes {:.1} ms per frame: streaming {}x{}@{} instead of {}x{}@{fps}",
+            per_frame.as_secs_f64() * 1e3,
+            steps[level].0.0,
+            steps[level].0.1,
+            steps[level].1,
+            size.0,
+            size.1,
+        );
+        self.level = level;
+        self.floor = level;
+        self.pending = None;
+        self.changed = Some(now);
+        true
+    }
+
     /// Whether the rate now asks for another picture (then `pick` gives it).
     /// Only a link that holds the rate under `max_bps` counts: a highest
     /// bitrate the viewer chose keeps its picture.
@@ -389,7 +456,7 @@ impl AutoSize {
         let want = if self.level + 1 < steps.len() && rate < need(self.level) && !free {
             Some((self.level + 1, SHRINK_AFTER))
         } else if self.level > 0 {
-            (0..self.level)
+            (self.floor..self.level)
                 .find(|&i| free || rate >= GROW_MARGIN * need(i))
                 .map(|target| (target, GROW_AFTER))
         } else {
@@ -969,6 +1036,7 @@ pub fn run(cfg: PipeConfig, tx: Arc<VideoTx>, sh: Arc<PipeShared>, info: Unbound
 {
     mf::init_thread().context(CaptureFailed("Media Foundation initialization failed"))?;
     let _boost = StreamingBoost::enter();
+    log!("power: {}", crate::power::describe());
     let _display_awake = crate::power::DisplayAwakeGuard::enter();
     // Keep the machine and its screen awake while someone is connected.
     unsafe {
@@ -1994,6 +2062,9 @@ fn stream(
     // Since when the encoder has been handing back nothing.
     let mut no_output_since: Option<Instant> = None;
     let mut inflight: Option<InFlightFrame> = None;
+    let mut load = EncodeLoad::default();
+    // Found after a frame was encoded: that one is still sent.
+    let mut is_too_slow = false;
     let mut frames = 0u64;
     let mut wake_stage = 0u8;
     let mut desktop_checked = Instant::now();
@@ -2025,6 +2096,7 @@ fn stream(
                 due = None;
             }
         }
+        if is_too_slow { return Ok(Next::Picture); }
         if throttle == 0 && frames > 0 && auto.step(tx.bitrate(), max_bps as f64, Instant::now()) {
             return Ok(Next::Picture);
         }
@@ -2483,7 +2555,15 @@ fn stream(
             pending = Some(frame_meta.shown_at);
             refining = false;
         }
-        let encode_us = frame_meta.t_enc.elapsed().as_micros() as u32;
+        let encode_time = frame_meta.t_enc.elapsed();
+        let encode_us = encode_time.as_micros() as u32;
+        if throttle == 0
+            && !frame_meta.refining
+            && let Some(per_frame) = load.add(encode_time, Instant::now())
+            && auto.shrink_for_encoder(per_frame, Instant::now())
+        {
+            is_too_slow = true;
+        }
         let host_us = ((qpc() - frame_meta.shown_at).max(0) as i128 * 1_000_000 / freq as i128) as u32;
         let budget = (enc.bitrate as usize / 8 / fps as usize).max(1);
         if frame_meta.refining {
@@ -2718,6 +2798,56 @@ mod tests {
         assert_eq!(a.pick(q720, small, 60), (small, 60));
         assert_eq!(super::AutoSize::steps(q720, small, 60), vec![(small, 60), (small, 30)], "fixed 720p only steps fps");
         assert_eq!(super::AutoSize::steps(q720, small, 30), vec![(small, 30)], "never below 30 fps");
+    }
+
+    /// A 2520x1680 laptop whose Intel graphics took 27 ms for each frame
+    /// (2026-12-24): 33 fps at most while the picture moved.
+    #[test]
+    fn a_slow_encoder_streams_a_smaller_picture() {
+        use crate::proto::Quality;
+        let q = Quality { fit_w: 5120, fit_h: 2880, short: 0, fps: 0, kbps: 0, yuv444: false, auto_fps: true };
+        let full = (2520, 1680);
+        let max = super::auto_bps(full.0, full.1, 60) as f64;
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let ms = Duration::from_millis;
+        let mut a = super::AutoSize::default();
+        assert_eq!(a.pick(q, full, 60), (full, 60));
+        assert!(!a.shrink_for_encoder(ms(18), at(0)), "nearly 60 fps is fast enough");
+        assert!(a.shrink_for_encoder(ms(27), at(3_000)));
+        assert_eq!(a.pick(q, full, 60), ((1620, 1080), 60));
+        assert!(a.is_reduced());
+        assert!(!a.shrink_for_encoder(ms(11), at(6_000)));
+        for s in 7..60 {
+            assert!(!a.step(max, max, at(s * 1000)), "a fast link must not bring the slow picture back");
+        }
+        // One that is slower still skips the step that would not be enough.
+        let mut a = super::AutoSize::default();
+        a.pick(q, full, 60);
+        assert!(a.shrink_for_encoder(ms(60), at(0)));
+        assert_eq!(a.pick(q, full, 60), ((1080, 720), 60));
+        assert!(!a.shrink_for_encoder(ms(60), at(3_000)), "nothing smaller is left");
+        // A picture the viewer chose stays, and another choice starts afresh.
+        let native = Quality { fit_w: 0, fit_h: 0, ..q };
+        assert_eq!(a.pick(native, full, 60), (full, 60));
+        assert!(!a.shrink_for_encoder(ms(60), at(6_000)));
+        assert!(!a.is_reduced());
+    }
+
+    #[test]
+    fn encoder_speed_counts_only_while_the_picture_moves() {
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let run = |every: u64, took: u64| {
+            let mut load = super::EncodeLoad::default();
+            (0..=3_000 / every).find_map(|i| load.add(Duration::from_millis(took), at(i * every)))
+        };
+        assert_eq!(run(30, 27), Some(Duration::from_millis(27)));
+        // A blinking caret on a graphics card that has clocked down.
+        assert_eq!(run(500, 40), None);
+        // Before a window is over there is no verdict.
+        let mut load = super::EncodeLoad::default();
+        assert!((0..90).all(|i| load.add(Duration::from_millis(27), at(i * 30)).is_none()));
     }
 
     #[test]

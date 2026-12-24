@@ -267,7 +267,7 @@ fn stats_panel(
     let (tone, badge) = match (path, &rtt) {
         _ if paused => (Tone::Bad, tr("正在找直连…", "Finding direct path…").to_string()),
         (PathKind::Relay, _) if reduced => (Tone::Fair, tr("正在中转，画质已降低", "Relayed, lower quality").to_string()),
-        (PathKind::Direct, _) if reduced => (Tone::Fair, tr("线路慢，画质已降低", "Slow link, lower quality").to_string()),
+        (PathKind::Direct, _) if reduced => (Tone::Fair, tr("画质已自动降低", "Lower quality for now").to_string()),
         (PathKind::Direct | PathKind::Relay, Some(ms)) => (tone, format!("{path_ui} · {ms}")),
         _ => (tone, path_ui.to_string()),
     };
@@ -758,7 +758,7 @@ mod tests {
         assert_eq!(panel(PathKind::Direct, Some(Lan), false), text("直连 · 20 ms", "局域网直连 · 往返 20 ms"));
         assert_eq!(panel(PathKind::Direct, Some(Internet), false), text("直连 · 20 ms", "公网直连 · 往返 20 ms"));
         assert_eq!(panel(PathKind::Direct, Some(Tailscale), false), text("Tailscale · 20 ms", "Tailscale · 往返 20 ms"));
-        assert_eq!(panel(PathKind::Direct, Some(Internet), true), text("线路慢，画质已降低", "公网直连 · 往返 20 ms"));
+        assert_eq!(panel(PathKind::Direct, Some(Internet), true), text("画质已自动降低", "公网直连 · 往返 20 ms"));
         assert_eq!(panel(PathKind::Relay, None, true), text("正在中转，画质已降低", "中转 · 往返 20 ms"));
     }
 
