@@ -18,14 +18,22 @@ REMOTE_DIR = "desklink-setup-check"
 
 DEFAULT_DIR = r"C:\Program Files\DeskLink"
 
-# 换位置时指定的文件夹，安装程序会在里面建 DeskLink 文件夹。
-MOVED_ROOT = r"C:\desklink-move-check"
+# 换位置时用的文件夹，直接放在磁盘根目录下。
+MOVED_DIR = r"C:\DeskLink"
+
+# 普通用户能给它改名的文件夹，安装程序要拒绝。
+UNSAFE_ROOT = r"C:\desklink-unsafe-check"
+
+# 里面放有用户文件的文件夹，安装程序要拒绝。
+USED_ROOT = r"C:\Program Files\desklink-used-check"
 
 CHECK_SCRIPT = r"""param([string]$Step)
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $name = 'com.charleshyf.desklink'
 $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
-$moved = 'C:\desklink-move-check'
+$moved = 'C:\DeskLink'
+$unsafe = 'C:\desklink-unsafe-check'
+$used = "$env:ProgramFiles\desklink-used-check"
 $setup = "$HOME\desklink-setup-check\setup.exe"
 
 function Start-Quiet([string]$path, [string]$arguments) {
@@ -66,7 +74,7 @@ function Get-State {
     service = "$($service.State) $($service.StartMode)"
     command = "$($service.PathName)"
     dir = $dir
-    leftover = @("$env:ProgramFiles\DeskLink", "$moved\DeskLink" | Where-Object { $_ -ne $dir -and (Test-Path $_) })
+    leftover = @("$env:ProgramFiles\DeskLink", $moved | Where-Object { $_ -ne $dir -and (Test-Path $_) })
     writers = @(Get-Writers $dir) + @(Get-Writers $exe)
     ruleDirs = @(Get-NetFirewallRule -DisplayName 'DeskLink Host' -EA 0 | Get-NetFirewallApplicationFilter | ForEach-Object { Split-Path $_.Program } | Sort-Object -Unique)
     sessions = @($programs | ForEach-Object { $_.SessionId } | Sort-Object -Unique)
@@ -89,11 +97,16 @@ $exe = "$dir\desklink.exe"
 switch ($Step) {
   'install' { $result.exit, $result.seconds = Start-Quiet $setup '/S' }
   'move' { $result.exit, $result.seconds = Start-Quiet $setup "/S /D=$moved" }
-  'move-refused' {
-    New-Item "$moved\other\DeskLink" -ItemType Directory -Force | Out-Null
-    Set-Content "$moved\other\DeskLink\photo.txt" 'user file'
-    $result.exit, $result.seconds = Start-Quiet $setup "/S /D=$moved\other"
-    $result.kept = Test-Path "$moved\other\DeskLink\photo.txt"
+  'move-used' {
+    New-Item "$used\DeskLink" -ItemType Directory -Force | Out-Null
+    Set-Content "$used\DeskLink\photo.txt" 'user file'
+    $result.exit, $result.seconds = Start-Quiet $setup "/S /D=$used"
+    $result.kept = Test-Path "$used\DeskLink\photo.txt"
+  }
+  'move-unsafe' {
+    New-Item $unsafe -ItemType Directory -Force | Out-Null
+    $result.exit, $result.seconds = Start-Quiet $setup "/S /D=$unsafe"
+    $result.created = Test-Path "$unsafe\DeskLink"
   }
   'uninstall' { $result.exit, $result.seconds = Start-Quiet "$dir\uninstall.exe" '/S' }
   'uninstall-keep' { $result.exit, $result.seconds = Start-Quiet "$dir\uninstall.exe" '/S /KEEPDATA' }
@@ -245,21 +258,24 @@ class InstallerCheck:
             if not state["autostart"]:
                 self.failures.append("打开首页：没有设置自启动")
             self.expect("覆盖安装", "设备号", self.check_installed("覆盖安装", self.run_step("install")), device)
-            moved_dir = rf"{MOVED_ROOT}\DeskLink"
             for name, step in (("换位置", "move"), ("换位置后更新", "install")):
-                self.expect(name, "设备号", self.check_installed(name, self.run_step(step), moved_dir), device)
-                opened = self.run_step("lobby")["state"]
-                assert isinstance(opened, dict)
-                self.expect(name, "自启动的程序", moved_dir.lower() in str(opened["autostart"]).lower(), True)
-            refused = self.run_step("move-refused")
-            self.expect("位置里有其他文件", "退出码", refused.pop("exit"), 8)
-            self.expect("位置里有其他文件", "用户的文件", refused["kept"], True)
-            self.check_installed("位置里有其他文件", refused, moved_dir)
+                self.expect(name, "设备号", self.check_installed(name, self.run_step(step), MOVED_DIR), device)
+                state = self.run_step("lobby")["state"]
+                assert isinstance(state, dict)
+                self.expect(name, "自启动的程序", MOVED_DIR.lower() in str(state["autostart"]).lower(), True)
+            used = self.run_step("move-used")
+            self.expect("位置里有其他文件", "退出码", used.pop("exit"), 8)
+            self.expect("位置里有其他文件", "用户的文件", used["kept"], True)
+            self.check_installed("位置里有其他文件", used, MOVED_DIR)
+            unsafe = self.run_step("move-unsafe")
+            self.expect("普通用户能改上级文件夹", "退出码", unsafe.pop("exit"), 8)
+            self.expect("普通用户能改上级文件夹", "建了文件夹", unsafe["created"], False)
+            self.check_installed("普通用户能改上级文件夹", unsafe, MOVED_DIR)
             self.check_removed("保留数据卸载", self.run_step("uninstall-keep"), True)
             self.expect("重新安装", "设备号", self.check_installed("重新安装", self.run_step("install")), device)
         finally:
             self.check_removed("卸载", self.run_step("uninstall"), False)
-            self.run_windows(f"rmdir /s /q {REMOTE_DIR} & rmdir /s /q {MOVED_ROOT}")
+            self.run_windows(f'rmdir /s /q {REMOTE_DIR} & rmdir /s /q {UNSAFE_ROOT} & rmdir /s /q "{USED_ROOT}"')
 
 
 def main() -> int:
