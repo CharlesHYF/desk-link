@@ -1,0 +1,161 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "task": "v1.0.1",
+ "base_sha": "0f17d10c8e942452211fb3e6e2b81c39c4924e17",
+ "verified_sha": "75c55e260419addf547ea653e7110bd36ae924d9",
+ "verifier": {
+  "model": "claude-sonnet-5-6",
+  "role": "independent non-author verifier",
+  "agent_id": "claude-code:57039cec-b188-4d80-82a9-ff3c7756d29f:aa1d25ad3810332a9"
+ },
+ "scope": "结论针对整个 0f17d10c..75c55e26。在 75c55e26 上全部重新实跑必跑命令: 排版与 clippy 脚本、公共模块和桌面端单元测试、Go vet/test、Mac 上交叉检查 Windows 版编译、mypy 和 ruff (用原来的 HOME 读 uv 离线缓存)。e32cbeed..75c55e26 只改了 tools/vm_assist.py 的 find_addresses，逐行看过，并抽出改动前后的函数对比实跑 (<logdir>/9_find.log)。其余代码与 e32cbeed 相同，沿用本验证者在那一版的读代码结论和实跑: id 子命令的退出码和去 IP (含标准错误读端关闭)、print_error 和 panic hook 探针、makensis 编译 installer.nsi (在 verify101d)；以及更早的 log_address.rs 边界探针和变异验证。--protected 不误拒绝正常安装是按权限位推算。198.18.0.0/15 单独分类按发起方说明是有意的。以下由作者 (发起方) 运行，本验证者没有验证、没有看日志: Windows 虚拟机里用 e32cbeed 的发布版跑 tools/vm_installer.py、用 e32cbeed 的调试版跑 tools/vm_update.py (1.0.0 到 1.0.1)，作者称全部通过；tools/vm_assist.py 作者称除模块名误报外全部通过，75c55e26 的修正版是否在虚拟机里重跑过本验证者不知道。本验证者没有覆盖: 没有在 Windows 或虚拟机上运行任何东西；location.rs 单元测试没有执行；本机没有 Linux 目标，Linux 编译只读代码判断未发现问题；没有启动桌面端节点、首页、会话窗口或 tailnet-helper；没有跑 govulncheck、cargo deny 和 ignored 测试；没有访问 GitHub。",
+ "git_state": {
+  "start": "Fri Dec 25 00:45:23 CST 2026\ngit rev-parse HEAD\n75c55e260419addf547ea653e7110bd36ae924d9\ngit status --short\n(end)\n",
+  "end": "Fri Dec 25 00:48:10 CST 2026\ngit rev-parse HEAD\n75c55e260419addf547ea653e7110bd36ae924d9\ngit status --short\n(end)\n"
+ },
+ "ci": {
+  "cmd": "tools/check_style.sh && cargo test (6 个公共包) && cargo test (desklink, desklink-cleanup) && go vet/test && cargo check windows-gnu && mypy && ruff",
+  "exit_code": 0,
+  "output_sha256": "be032f4752e4a48c4c77b0644bea0e475861fec32775d7a1b8ee71d2c98196f7",
+  "output_tail": "check_style.sh exit 0\n公共模块: 222 passed, 0 failed, 2 ignored\n桌面端: desklink 544 passed 7 ignored; desklink-cleanup 3 passed; 0 failed\ngo vet exit 0; go test ok\nwindows-gnu cargo check --tests: Finished, exit 0 (有上游代码警告)\nmypy --strict: Success; ruff format --check: 2 files already formatted"
+ },
+ "commands": [
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice bash tools/check_style.sh",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/1_style.log",
+   "exit_code": 0,
+   "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice cargo test --locked -p rc-ident -p rc-proto -p rc-stream -p rc-net -p rc-node -p rc-viewer",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/2_crates.log",
+   "exit_code": 0,
+   "log_sha256": "0ec46739c41567f9db603a8986bd9c9da731ec24013e464a7da6a149a72e87a3",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice cargo test --locked -p remote-control --bin desklink --bin desklink-cleanup",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/3_desktop.log",
+   "exit_code": 0,
+   "log_sha256": "93bffdf369fc31caaad6bda78d0c3b4322d9bb9c9d0c9f8e9c5e1903c94687ff",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; (HOME=<logdir>/fakehome) GOTOOLCHAIN=go1.26.12 nice go vet ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/4a_govet.log",
+   "exit_code": 0,
+   "log_sha256": "4416bdeb934a6e53825f9f13757b96566dacd042530907e80eda6478a49226fb",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; (HOME=<logdir>/fakehome) GOTOOLCHAIN=go1.26.12 nice go test ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/4b_gotest.log",
+   "exit_code": 0,
+   "log_sha256": "b1b3b5ae26e60ae5d348c99e80addb1d864e68eac5918b67bd2de2e499ef7087",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice CARGO_TARGET_DIR=$PWD/target/win cargo check --locked -p remote-control --bin desklink --bin desklink-cleanup --tests --target x86_64-pc-windows-gnu",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/5_wincheck.log",
+   "exit_code": 0,
+   "log_sha256": "48108d7fadf9b5b8af3f874a06a6089ac3824ee68d0f5ef09b7150f3e678602b",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "(原来的 HOME) nice uvx --offline mypy --strict tools/vm_assist.py tools/vm_installer.py",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/6a_mypy.log",
+   "exit_code": 0,
+   "log_sha256": "f9b031e5c45aa702cd4fef028d465551cb20a2c4698e0913c7b00766b20ac4d8",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "(原来的 HOME) nice uvx --offline ruff format --line-length 120 --check tools/vm_assist.py tools/vm_installer.py",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify101e/6b_ruff.log",
+   "exit_code": 0,
+   "log_sha256": "3bc53bf3e981a98a34a852e175bf9b77af841edea74fca595d9aedcbaf9a4938",
+   "claimed_exit": 0,
+   "replayed": true
+  }
+ ],
+ "findings": [
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/setup/location.rs",
+   "line": 91,
+   "summary": "--protected 检查链接属性和读权限是两次按路径访问，读权限会跟随链接。普通用户若在收紧权限期间换上自己的文件夹，再在这两次调用之间换成指向管理员文件夹的联接，仍可能通过。窗口只有两次系统调用之间，属理论风险；要彻底排除可用不跟随链接打开的同一个句柄读属性和权限",
+   "evidence": "91 行 symlink_metadata，103 行 read_access 调 GetNamedSecurityInfoW。读代码和接口语义得出，未在 Windows 上复现"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/setup/location.rs",
+   "line": 257,
+   "summary": "测试注释写 '不存在的也不行'，实际只在上级会下传改名权限时拒绝；例如 Program Files 下不存在的文件夹带 --protected 会通过。安装流程里文件夹已经建好，不受影响",
+   "evidence": "循环对不存在的文件夹只置 is_missing，上级通过即返回成功"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/windows/installer.nsi",
+   "line": 384,
+   "summary": "设好权限后的复查不通过时 (退出码 6，会恢复原来的后台服务)，提示是 '没能写入，请重启电脑后再安装'，和原因不符；新建的 DeskLink 文件夹会留下",
+   "evidence": "ProtectFolder 返回非 0 后跳过复制，走 CopyFailed 分支"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/windows/installer.nsi",
+   "line": 209,
+   "summary": "check-dir 因任何原因失败都提示 '普通用户可以改名或替换上级文件夹'；磁盘根目录本身权限不安全时仍建议装到根目录",
+   "evidence": "nsExec 返回值按字符串和 0 比较，启动失败按拒绝处理"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/log_address.rs",
+   "line": 46,
+   "summary": "识别规则的少量误伤和漏网：'<T>::add(' 和单独的 'add::bad' 会被换成公网 IPv6；四段且每段不超过 255 的驱动版本号会被当成 IP；不带方括号、后接 5 位端口的 IPv6 原样保留 (Rust 和 Go 的默认格式都带方括号)",
+   "evidence": "log_address.rs 自第一次验证没有改动，沿用那次的探针实跑结果"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/main.rs",
+   "line": 575,
+   "summary": "标准错误不是终端时，panic 信息即使设置 RUST_BACKTRACE 也没有调用栈",
+   "evidence": "自定义 hook 只打印线程名和 PanicHookInfo"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/tailnet.rs",
+   "line": 488,
+   "summary": "日志去 IP 的接线 (log! 宏、print_error、panic hook、会话和弹出窗口日志、后台程序日志转发) 和安装程序的复查分支没有单元测试；后台程序日志在终端里运行时改到标准输出，QUIET 时丢弃，本进程退出时最后几行可能来不及写；v1.0.0 已写下的旧日志里的 IP 不会被清掉",
+   "evidence": "读代码得出"
+  },
+  {
+   "severity": "info",
+   "file": "tools/vm_assist.py",
+   "line": 95,
+   "summary": "日志查 IP 的检查仍有少量漏网：紧贴字母或下划线的 IPv6 (如 'xfe80::1'、'_fe80::1'、'fe80::1s') 现在查不到，改动前能查到；后面紧跟冒号的 IPv6 ('2001:db8::1: refused') 改动前后都查不到。前一类里下划线开头的写法，产品代码会过滤而检查发现不了漏过滤。日志里常见的写法不受影响",
+   "evidence": "抽出改动前后的 find_addresses 对同一组输入实跑 (9_find.log)：颜色代码后、方括号里、等号后、带 %en0 或 %12 的地址都能查到；'at:2001:db8::1' 和 'udp4:192.168.1.2' 改动前查不到、现在能查到"
+  },
+  {
+   "severity": "info",
+   "file": "tools/vm_assist.py",
+   "line": 95,
+   "summary": "检查仍有误报的可能：'<T>::add(' 会被当成 IPv6；'[::ffff:127.0.0.1]' 被截成 '::ffff:127' 当成非回环地址",
+   "evidence": "同上 (9_find.log)，改动前后结果相同"
+  }
+ ],
+ "verdict": "pass",
+ "summary": "必跑命令退出码全部为 0。没有阻止合并的问题，也没有较轻问题，只有说明项。本验证者没有实测 Windows 上的行为，虚拟机结果由作者运行。",
+ "created_at": "2026-12-25T00:48:11+08:00",
+ "author": {
+  "model": "claude-opus-5-6",
+  "agent_id": "claude-code:57039cec-b188-4d80-82a9-ff3c7756d29f"
+ }
+}
