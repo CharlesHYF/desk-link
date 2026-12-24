@@ -5,6 +5,8 @@
 // macOS: Windows-only parts of shared modules (service, drivers, D3D) are left unused.
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 
+use std::io::IsTerminal;
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
@@ -558,13 +560,24 @@ fn setup_process() {
 }
 
 fn main() -> std::process::ExitCode {
+    // Outside a terminal stderr ends up in a log file (often the parent's),
+    // which gets no addresses.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if std::io::stderr().is_terminal() {
+            default_hook(info);
+        } else {
+            eprintln!("{}", log_address::hide_addresses(&info.to_string()));
+        }
+    }));
     let Err(e) = run() else {
         return std::process::ExitCode::SUCCESS;
     };
     let text = format!("Error: {e:?}");
-    // The log file gets no addresses; the user's own terminal shows them.
-    if !service::write_log_line(&log_address::hide_addresses(&text)) {
+    if std::io::stderr().is_terminal() {
         eprintln!("{text}");
+    } else {
+        eprintln!("{}", log_address::hide_addresses(&text));
     }
     std::process::ExitCode::FAILURE
 }
