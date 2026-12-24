@@ -37,7 +37,10 @@ use windows::{
     core::PWSTR,
 };
 use windows_service::{
-    service::{ServiceAccess, ServiceErrorControl, ServiceInfo, ServiceStartType, ServiceState, ServiceType},
+    service::{
+        ServiceAccess, ServiceAction, ServiceActionType, ServiceErrorControl, ServiceFailureActions,
+        ServiceFailureResetPeriod, ServiceInfo, ServiceStartType, ServiceState, ServiceType,
+    },
     service_manager::{ServiceManager, ServiceManagerAccess},
 };
 use crate::reg::{Key, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS};
@@ -113,6 +116,22 @@ fn wait_stopped(svc: &windows_service::service::Service) -> Result<()> {
         return Ok(());
     }
     bail!("timed out waiting for service {SERVICE_NAME} to stop (state: {state:?})")
+}
+
+/// Windows starts the service again when its process ends without stopping
+/// first (killed, crashed). Later failures on the same day wait longer.
+fn restart_on_failure(svc: &windows_service::service::Service) -> Result<()> {
+    let restart = |seconds| ServiceAction {
+        action_type: ServiceActionType::Restart,
+        delay: Duration::from_secs(seconds),
+    };
+    svc.update_failure_actions(ServiceFailureActions {
+        reset_period: ServiceFailureResetPeriod::After(Duration::from_secs(24 * 60 * 60)),
+        reboot_msg: None,
+        command: None,
+        actions: Some(vec![restart(1), restart(5), restart(10)]),
+    })
+    .context("set the service's restart after a failure")
 }
 
 /// The exe in a service command line (`"C:\…\desklink.exe" service --key …`).
@@ -811,6 +830,7 @@ pub fn install(allow: &[EndpointId], user_key: Option<&Path>, lobby: Option<u32>
         s
     };
     run("sc.exe", &["sdset", SERVICE_NAME, SERVICE_SDDL])?;
+    restart_on_failure(&svc)?;
     svc.start::<&str>(&[]).context("start the service")?;
     for _ in 0..25 {
         if svc.query_status()?.current_state == ServiceState::Running {

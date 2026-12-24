@@ -8,7 +8,8 @@
 //! process has loaded user32, Windows no longer sends it the console's
 //! CTRL_SHUTDOWN_EVENT); `taskkill` without /f (WM_CLOSE to that window); and
 //! for the service's helper, two events the service sets before it stops it
-//! (`HELPER_STOP`, `HELPER_SHUTDOWN`).
+//! (`HELPER_STOP`, `HELPER_SHUTDOWN`), or the service process ending without
+//! setting any.
 
 use std::{
     sync::{
@@ -29,7 +30,10 @@ use windows::{
                 DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, PowerRegisterSuspendResumeNotification,
                 RegisterSuspendResumeNotification, UnregisterSuspendResumeNotification,
             },
-            Threading::{INFINITE, OpenEventW, SYNCHRONIZATION_SYNCHRONIZE, WaitForMultipleObjects},
+            Threading::{
+                INFINITE, OpenEventW, OpenProcess, PROCESS_SYNCHRONIZE, SYNCHRONIZATION_SYNCHRONIZE,
+                WaitForMultipleObjects,
+            },
         },
         UI::WindowsAndMessaging::{
             CreateWindowExW, DEVICE_NOTIFY_CALLBACK, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DispatchMessageW,
@@ -313,28 +317,37 @@ fn service_events() {
         }
     };
     let handoff = open(HELPER_HANDOFF).ok();
+    // A killed service sets no event. Windows starts it again with a new helper,
+    // which needs the port and the node's pipe this one holds.
+    let service = crate::install::service_pid()
+        .and_then(|pid| unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }.ok());
+    if service.is_none() {
+        log!("cannot watch the service process: this helper stays if the service is killed");
+    }
     let mut handles = vec![stop, shutdown];
-    if let Some(h) = handoff {
+    let mut codes = vec![net::CLOSE_STOPPED, net::CLOSE_SHUTDOWN];
+    for h in [handoff, service].into_iter().flatten() {
         handles.push(h);
+        codes.push(net::CLOSE_HANDOFF);
     }
     let r = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
-    let c = match r.0.wrapping_sub(WAIT_OBJECT_0.0) {
-        0 => net::CLOSE_STOPPED,
-        1 => net::CLOSE_SHUTDOWN,
-        2 => net::CLOSE_HANDOFF,
-        _ => return log!("waiting for the service's stop events failed: {r:?}"),
+    let signaled = r.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
+    let Some(&c) = codes.get(signaled) else {
+        return log!("waiting for the service's stop events failed: {r:?}");
     };
-    let why = match c {
-        net::CLOSE_STOPPED => "stop",
-        net::CLOSE_HANDOFF => "hand off to new console session",
-        _ => "go: Windows is shutting down",
-    };
-    log!("the service asks the helper to {why}");
+    if service.is_some() && signaled == handles.len() - 1 {
+        log!("the service process is gone: handing off to the one Windows starts next");
+    } else {
+        let why = match c {
+            net::CLOSE_STOPPED => "stop",
+            net::CLOSE_HANDOFF => "hand off to new console session",
+            _ => "go: Windows is shutting down",
+        };
+        log!("the service asks the helper to {why}");
+    }
     request(c);
     unsafe {
-        let _ = CloseHandle(stop);
-        let _ = CloseHandle(shutdown);
-        if let Some(h) = handoff {
+        for h in handles {
             let _ = CloseHandle(h);
         }
     }
