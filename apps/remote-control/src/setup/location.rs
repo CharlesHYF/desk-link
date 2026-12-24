@@ -1,7 +1,7 @@
 /*!
  * 检查安装位置的上级文件夹，普通用户能改名或替换它们时不能安装
  * 创建日期：2026-12-24
- * 修改日期：2026-12-24
+ * 修改日期：2026-12-25
  */
 
 use std::{
@@ -80,10 +80,10 @@ impl Access {
 }
 
 /// 后台服务以系统权限运行，只有管理员和系统能改动它的路径时才能安装。
-/// 程序所在的文件夹由安装程序设置权限，这里检查它的各级上级文件夹。
-pub(super) fn check_parents(dir: &Path) -> Result<()> {
+/// 程序所在的文件夹由安装程序设置权限，设好之前只检查它的各级上级文件夹。
+pub(super) fn check_folders(dir: &Path, is_protected: bool) -> Result<()> {
     let mut is_missing = false;
-    for folder in dir.ancestors().skip(1) {
+    for folder in dir.ancestors().skip(usize::from(!is_protected)) {
         if !matches!(folder.components().next(), Some(Component::Prefix(_))) {
             bail!("{} is not a full path", dir.display());
         }
@@ -245,14 +245,19 @@ mod tests {
     #[test]
     fn real_folders_are_judged_by_every_level() {
         for dir in [r"C:\DeskLink", r"C:\Program Files\DeskLink", r"C:\Program Files\desklink-new\sub\DeskLink"] {
-            assert!(check_parents(Path::new(dir)).is_ok(), "{dir}: {:?}", check_parents(Path::new(dir)));
+            assert!(check_folders(Path::new(dir), false).is_ok(), "{dir}: {:?}", check_folders(Path::new(dir), false));
         }
         // 桌面归用户所有；C 盘下新建的文件夹会继承 "修改" 权限；"Documents and Settings" 是链接
         let desktop = std::env::var("USERPROFILE").map(|home| format!(r"{home}\Desktop\DeskLink")).unwrap_or_default();
         for dir in
             [desktop.as_str(), r"C:\desklink-new\DeskLink", r"C:\Documents and Settings\DeskLink", r"tools\DeskLink"]
         {
-            assert!(check_parents(Path::new(dir)).is_err(), "{dir}");
+            assert!(check_folders(Path::new(dir), false).is_err(), "{dir}");
+        }
+        // 设好权限后连文件夹自己一起检查：用户自己的文件夹不行，不存在的也不行
+        assert!(check_folders(Path::new(r"C:\Program Files"), true).is_ok());
+        for dir in [desktop.trim_end_matches(r"\DeskLink"), r"C:\desklink-new"] {
+            assert!(check_folders(Path::new(dir), true).is_err(), "{dir}");
         }
     }
 }

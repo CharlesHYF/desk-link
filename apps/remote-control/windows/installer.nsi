@@ -253,7 +253,7 @@ Function ProtectFolder
   ${If} $0 == 0
     Call CheckContents
     ${If} $0 == ""
-      nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup check-dir --dir "$INSTDIR"'
+      nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup check-dir --protected --dir "$INSTDIR"'
       Pop $0
       Pop $2
     ${EndIf}
