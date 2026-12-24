@@ -1,6 +1,6 @@
 use super::*;
 use api::{FileCommand, FileUiEvent, TransferSnapshot, TransferState};
-use std::{collections::{HashMap, VecDeque}, pin::Pin, time::Instant};
+use std::{collections::{HashMap, VecDeque}, pin::Pin, task::{Poll, Waker}, time::Instant};
 use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 
 #[derive(Clone)]
@@ -72,7 +72,7 @@ struct Client {
     /// The one connection all browsing shares.
     browsing: tokio::sync::Mutex<Option<FileLink>>,
     /// Transfers of a browsing window go one after another.
-    turn: tokio::sync::Semaphore,
+    turn: Arc<tokio::sync::Semaphore>,
 }
 
 #[cfg(win_mac_desktop)]
@@ -130,7 +130,7 @@ impl Client {
     fn new(peer: EndpointId, dial: Arc<Dial>, emit: Arc<dyn Fn(FileUiEvent) + Send + Sync>) -> Arc<Self> {
         Arc::new(Self {
             peer, dial, emit, jobs: Mutex::default(), pending: Mutex::default(),
-            browsing: Default::default(), turn: tokio::sync::Semaphore::new(1),
+            browsing: Default::default(), turn: Arc::new(tokio::sync::Semaphore::new(1)),
         })
     }
 
@@ -149,6 +149,18 @@ impl Client {
         self.notify();
     }
 
+    /// Lines up for `turn` before returning, so the order is that of the calls and not of the threads they start.
+    fn line_up(&self) -> impl Future<Output = Result<tokio::sync::OwnedSemaphorePermit>> + Send + use<> {
+        let mut place = Box::pin(tokio::task::unconstrained(self.turn.clone().acquire_owned()));
+        let first = place.as_mut().poll(&mut std::task::Context::from_waker(Waker::noop()));
+        async move {
+            Ok(match first {
+                Poll::Ready(turn) => turn?,
+                Poll::Pending => place.await?,
+            })
+        }
+    }
+
     fn enqueue(self: &Arc<Self>, id: u128, task: Task) -> Result<()> {
         let label = task.label()?;
         let cancel = Arc::new(Notify::new());
@@ -156,12 +168,17 @@ impl Client {
             id, label, bytes_done: 0, bytes_total: 0, state: TransferState::Queued,
         }, cancel.clone()));
         self.notify();
+        let turn = (task.link() == Use::Browse).then(|| self.line_up());
         let client = self.clone();
         let rt = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(move || rt.block_on(async {
-            let mut active = None;
+            let (mut active, mut held) = (None, None);
+            let work = async {
+                if let Some(turn) = turn { held = Some(turn.await?); }
+                client.perform(id, task, &mut active).await
+            };
             let state = tokio::select! {
-                result = client.perform(id, task, &mut active) => match result {
+                result = work => match result {
                     Ok(()) => TransferState::Complete,
                     Err(e) => {
                         client.error(user_text(&e));
@@ -175,6 +192,8 @@ impl Client {
             }
             client.change(id, |job| job.state = state);
             client.jobs.lock().unwrap().retain(|(item, _)| item.id != id);
+            // The next transfer starts once this one has been reported.
+            drop(held);
         }));
         Ok(())
     }
@@ -343,7 +362,6 @@ pub(crate) async fn collect(
 impl Client {
     async fn perform(&self, id: u128, task: Task, active: &mut Option<(FileLink, u128)>) -> Result<()> {
         let link = task.link();
-        let _turn = if link == Use::Browse { Some(self.turn.acquire().await?) } else { None };
         match task {
             Task::Upload { sources, into } => self.upload(id, sources, into, active).await,
             Task::Text(text) => {
@@ -800,6 +818,31 @@ mod tests {
         assert_eq!(fs::read_dir(&saved)?.count(), 0);
         conn.close(0u32.into(), b"");
         timeout(Duration::from_secs(5), host).await???;
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn transfers_of_a_window_go_in_the_order_they_were_added() -> Result<()> {
+        let root = test_dir();
+        let source = root.join("a.txt");
+        fs::write(&source, b"a")?;
+        let (events, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        let browser = Browser::new(iroh::SecretKey::generate().public(), move |event| { let _ = events.send(event); },
+            |_| async { Err::<FileLink, _>(anyhow!("offline")) });
+        let ids: Vec<u128> = (1..=40).collect();
+        for &id in &ids { browser.send(id, vec![source.clone()], "/".into())?; }
+        let mut ended = Vec::new();
+        timeout(Duration::from_secs(12), async {
+            while ended.len() < ids.len() {
+                let FileUiEvent::Jobs { jobs, .. } = inbox.recv().await.context("browser stopped")? else { continue };
+                for job in jobs {
+                    if matches!(job.state, TransferState::Failed) && !ended.contains(&job.id) { ended.push(job.id); }
+                }
+            }
+            anyhow::Ok(())
+        }).await??;
+        assert_eq!(ended, ids);
         fs::remove_dir_all(root)?;
         Ok(())
     }
