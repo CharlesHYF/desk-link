@@ -171,6 +171,7 @@ pub(super) unsafe extern "system" fn picture_proc(hwnd: HWND, msg: u32, wparam: 
         WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
             if active() && !crate::toolbar::has_modal_popup() && !crate::toolbar::has_popup() {
                 super::input::interrupt_release_chord();
+                super::input::prepare_wheel();
                 let delta = ((wparam.0 >> 16) & 0xffff) as u16 as i16;
                 send(Msg::Wheel { delta, horizontal: msg == WM_MOUSEHWHEEL });
             }

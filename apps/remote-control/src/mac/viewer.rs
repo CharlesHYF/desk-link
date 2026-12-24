@@ -1,9 +1,9 @@
 //! macOS viewer: the session window (AppKit). The picture is a layer-backed
 //! view whose layer shows the decoded IOSurface (`Handle::show`, from the
-//! render thread). Keyboard and mouse go to the host as on Windows. On a PC
-//! the modifiers go where they sit: ⌘ is the Windows key, ⌃ is Ctrl, ⌥ is
-//! Alt (with `Settings::cmd_as_ctrl`, ⌘ chords are translated, see
-//! `command_keys`); a Mac host gets ⌘ as ⌘. Shortcuts with both ⌃ and ⌘ stay
+//! render thread). Keyboard and mouse go to the host as on Windows. For a PC
+//! Mac shortcuts become the PC's (`key_habits`); with `Settings::cmd_as_ctrl`
+//! off the modifiers go where they sit: ⌘ is the Windows key, ⌃ is Ctrl, ⌥ is
+//! Alt. A Mac host gets ⌘ as ⌘. Shortcuts with both ⌃ and ⌘ stay
 //! on the Mac (the Session menu: full screen ⌃⌘F, Ctrl+Alt+Del ⌃⌘⌫,
 //! disconnect ⌃⌘W), and ⌃⌘ alone gives keyboard and mouse back.
 
@@ -22,9 +22,6 @@ use std::{
 #[path = "session_menu.rs"]
 mod session_menu;
 use session_menu::{Action, Row};
-#[path = "command_keys.rs"]
-mod command_keys;
-use command_keys::{CommandKeys, KeyStroke};
 #[path = "display_meter.rs"]
 pub(crate) mod display_meter;
 #[path = "notice.rs"]
@@ -56,6 +53,7 @@ use crate::{
     i18n::tr,
     log,
     hotkeys::{Action as Shortcut, Hotkeys},
+    key_habits::{Habit, KeyHabits, KeyStroke},
     keys::{self, KeyRouter, Mods, Route},
     lobby::{ViewerSocket, profile_id},
     macdecode::Picture,
@@ -154,9 +152,8 @@ struct Ui {
     cursor_gen: u64,
 }
 
-/// Session menu items that depend on the host: a PC gets Ctrl+Alt+Del and
-/// "⌘ acts as Ctrl", a Mac gets its shortcuts (which this Mac would keep for
-/// itself if typed).
+/// Session menu items that depend on the host: a PC gets Ctrl+Alt+Del and the
+/// switch for Mac shortcuts, and each kind of host its own list of shortcuts.
 #[derive(Clone)]
 struct HostMenus {
     pc_only: Vec<Retained<NSMenuItem>>,
@@ -241,7 +238,7 @@ thread_local! {
     static ROUTER: RefCell<KeyRouter> = RefCell::new(KeyRouter::default());
     static HOTKEYS: Cell<Hotkeys> = Cell::new(Hotkeys::default());
     static RESUME_CLICK: Cell<Option<u8>> = const { Cell::new(None) };
-    static COMMAND: RefCell<CommandKeys> = RefCell::new(CommandKeys::default());
+    static HABITS: RefCell<KeyHabits> = RefCell::new(KeyHabits::default());
     static CHORD: Cell<ReleaseChord> = const { Cell::new(ReleaseChord::Idle) };
 }
 
@@ -298,9 +295,13 @@ fn key_scan(key: u16) -> Option<u16> {
     })
 }
 
-/// Whether ⌘ chords are translated for the host (`Settings::cmd_as_ctrl`).
-fn translates_command() -> bool {
-    CMD_AS_CTRL.load(Ordering::Relaxed) && !crate::quality::host_mac()
+/// Sends a key the way the user of this Mac means it (`Settings::cmd_as_ctrl`).
+pub(crate) fn send_key(scan: u16, down: bool) {
+    let translates = CMD_AS_CTRL.load(Ordering::Relaxed) && !crate::quality::host_mac();
+    send_strokes(HABITS.with_borrow_mut(|habits| {
+        habits.set_habit(if translates { Habit::MacToPc } else { Habit::Same });
+        habits.key(scan, down)
+    }));
 }
 
 fn send_strokes(strokes: Vec<KeyStroke>) {
@@ -311,7 +312,7 @@ fn send_strokes(strokes: Vec<KeyStroke>) {
 
 /// A key, button or wheel ends both a lone ⌘ and the ⌃⌘ chord.
 fn interrupt_chords() {
-    COMMAND.with_borrow_mut(CommandKeys::interrupt);
+    HABITS.with_borrow_mut(KeyHabits::interrupt);
     let mut chord = CHORD.get();
     chord.interrupt();
     CHORD.set(chord);
@@ -322,7 +323,7 @@ fn reset_keys() {
         router.clear();
         router.reset_shortcuts();
     });
-    COMMAND.with_borrow_mut(CommandKeys::clear);
+    HABITS.with_borrow_mut(KeyHabits::clear);
 }
 
 fn release_all() {
@@ -525,7 +526,7 @@ define_class!(
             CHORD.set(chord);
             let was_released = INPUT_RELEASED.load(Ordering::Acquire);
             if !was_released {
-                self.modifier(key, down, mods);
+                self.modifier(key, down);
             }
             if toggles_input {
                 reset_keys();
@@ -609,6 +610,9 @@ define_class!(
             acc.0 -= v;
             acc.1 -= h;
             drop(acc);
+            if v != 0.0 || h != 0.0 {
+                send_strokes(HABITS.with_borrow_mut(KeyHabits::prepare_wheel));
+            }
             if v != 0.0 {
                 window::send_input(Msg::Wheel { delta: v.clamp(-32000.0, 32000.0) as i16, horizontal: false });
             }
@@ -639,7 +643,7 @@ impl PictureView {
         unsafe { msg_send![super(this), initWithFrame: frame] }
     }
 
-    fn modifier(&self, key: u16, down: Option<bool>, mods: Mods) {
+    fn modifier(&self, key: u16, down: Option<bool>) {
         let Some(scan) = key_scan(key) else { return };
         if key == 0x39 {
             // Caps Lock: one event per toggle.
@@ -648,16 +652,7 @@ impl PictureView {
             return;
         }
         let Some(down) = down else { return };
-        if matches!(key, 0x36 | 0x37) && translates_command() {
-            if down {
-                COMMAND.with_borrow_mut(|c| c.press(mods.ctrl || mods.alt || mods.shift));
-            } else if !mods.win {
-                send_strokes(COMMAND.with_borrow_mut(CommandKeys::release));
-            }
-            return;
-        }
-        COMMAND.with_borrow_mut(CommandKeys::interrupt);
-        window::send_input(Msg::Key { scan, down });
+        send_key(scan, down);
     }
 
     fn key(&self, ev: &NSEvent, down: bool) {
@@ -677,7 +672,7 @@ impl PictureView {
             }
         });
         if let Some(scan) = release && !INPUT_RELEASED.load(Ordering::Acquire) {
-            window::send_input(Msg::Key { scan, down: false });
+            send_key(scan, false);
         }
         match route {
             Route::Shortcut(action) => run_shortcut(action),
@@ -685,12 +680,7 @@ impl PictureView {
                 release_all();
                 window::pick_monitor(m);
             }
-            Route::Remote { scan, down } if !INPUT_RELEASED.load(Ordering::Acquire) => {
-                if down && !repeat && translates_command() {
-                    send_strokes(COMMAND.with_borrow_mut(|c| c.prepare_key(scan, mods)));
-                }
-                window::send_input(Msg::Key { scan, down });
-            }
+            Route::Remote { scan, down } if !INPUT_RELEASED.load(Ordering::Acquire) => send_key(scan, down),
             _ => {}
         }
     }
@@ -719,8 +709,8 @@ impl PictureView {
             if !down { return; }
         }
         self.pointer(ev);
-        if down && translates_command() {
-            send_strokes(COMMAND.with_borrow_mut(|c| c.prepare_click(local_mods(ev))));
+        if down {
+            send_strokes(HABITS.with_borrow_mut(KeyHabits::prepare_click));
         }
         window::send_input(Msg::MouseButton { button, down });
     }
@@ -1193,7 +1183,7 @@ define_class!(
             } else if action == Some(sel!(sendSas:)) {
                 input_active() && !crate::quality::host_mac()
             } else if action == Some(sel!(sendShortcut:)) {
-                input_active() && crate::quality::host_mac()
+                input_active()
             } else if action == Some(sel!(toggleSharp:)) {
                 item.setState(on(crate::quality::choice().sharp));
                 crate::quality::streaming().is_some_and(|(_, s)| s.can444)
@@ -1377,8 +1367,8 @@ define_class!(
                 tr("⌘、⌃、⌥ 原样发送到另一台 Mac。", "⌘, ⌃ and ⌥ retain their meanings on the remote Mac.")
             } else if CMD_AS_CTRL.load(Ordering::Relaxed) {
                 tr(
-                    "⌃⌘⌫ 发送 Ctrl+Alt+Del；单按 ⌘ → Win；⌘ 加 C、X、V、A、Z、F、S、W → Ctrl；⌘Tab → Alt+Tab；⌘ 加其他键 → Win；⌃ → Ctrl，⌥ → Alt。",
-                    "⌃⌘⌫ sends Ctrl+Alt+Del; ⌘ alone → Win; ⌘ with C, X, V, A, Z, F, S, W → Ctrl; ⌘Tab → Alt+Tab; ⌘ with other keys → Win; ⌃ → Ctrl, ⌥ → Alt.",
+                    "按 Mac 的习惯使用快捷键，会自动换成 Windows 的：⌘C → Ctrl+C，⌘Tab → Alt+Tab，⌘Q → Alt+F4，⌘← / → 到行首 / 行尾，⌥← / → 按词移动，单按 ⌘ 打开开始菜单。\nWin+E 等在 “会话” 菜单的 “发送快捷键” 里。⌃⌘⌫ 发送 Ctrl+Alt+Del。",
+                    "Use Mac shortcuts; they become the Windows ones: ⌘C → Ctrl+C, ⌘Tab → Alt+Tab, ⌘Q → Alt+F4, ⌘← / → line start / end, ⌥← / → by word, ⌘ alone opens Start.\nWin+E and others are under Send Shortcut in the Session menu. ⌃⌘⌫ sends Ctrl+Alt+Del.",
                 )
             } else {
                 tr(
@@ -1402,13 +1392,14 @@ define_class!(
             run_shortcut(Shortcut::Sas);
         }
 
-        /// A Mac host's shortcut (`mac_keys::SHORTCUTS[tag]`).
+        /// One of the host's shortcuts (`mac_keys::SHORTCUTS` or `PC_SHORTCUTS`).
         #[unsafe(method(sendShortcut:))]
         fn send_shortcut(&self, sender: Option<&NSMenuItem>) {
-            if !input_active() || !crate::quality::host_mac() {
+            if !input_active() {
                 return;
             }
-            let Some(k) = sender.and_then(|it| crate::mac_keys::SHORTCUTS.get(it.tag().max(0) as usize)) else { return };
+            let list = if crate::quality::host_mac() { crate::mac_keys::SHORTCUTS } else { crate::mac_keys::PC_SHORTCUTS };
+            let Some(k) = sender.and_then(|it| list.get(it.tag().max(0) as usize)) else { return };
             release_all();
             for &scan in k.scans {
                 window::send_input(Msg::Key { scan, down: true });
@@ -1532,16 +1523,20 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
     );
     sas.setKeyEquivalentModifierMask(ctl_cmd);
     session.addItem(&sas);
-    let keys = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(tr("发送快捷键", "Send Shortcut")));
-    for (i, k) in crate::mac_keys::SHORTCUTS.iter().enumerate() {
-        let it = item(mtm, &format!("{}（{}）", k.label(), k.mac), Some(sel!(sendShortcut:)), "", Some(target));
-        it.setTag(i as isize);
-        keys.addItem(&it);
-    }
-    let keys_item = item(mtm, tr("发送快捷键", "Send Shortcut"), None, "", None);
-    keys_item.setSubmenu(Some(&keys));
-    keys_item.setHidden(true);
-    session.addItem(&keys_item);
+    // Only the one for this kind of host shows (`HostMenus`).
+    let [mac_keys, pc_keys] = [crate::mac_keys::SHORTCUTS, crate::mac_keys::PC_SHORTCUTS].map(|list| {
+        let keys = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(tr("发送快捷键", "Send Shortcut")));
+        for (i, k) in list.iter().enumerate() {
+            let written = if k.mac.is_empty() { k.pc } else { k.mac };
+            let it = item(mtm, &format!("{}（{written}）", k.label()), Some(sel!(sendShortcut:)), "", Some(target));
+            it.setTag(i as isize);
+            keys.addItem(&it);
+        }
+        let keys_item = item(mtm, tr("发送快捷键", "Send Shortcut"), None, "", None);
+        keys_item.setSubmenu(Some(&keys));
+        session.addItem(&keys_item);
+        keys_item
+    });
     session.addItem(&item(mtm, tr("发送文件…", "Send Files…"), Some(sel!(sendFiles:)), "", Some(target)));
     session.addItem(&item(
         mtm,
@@ -1569,7 +1564,7 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
     session.setDelegate(Some(ProtocolObject::from_ref(target)));
     let cmd = item(
         mtm,
-        tr("转换 ⌘ 组合键（⌘C → Ctrl+C，⌘Tab → Alt+Tab）", "Translate ⌘ Shortcuts (⌘C → Ctrl+C, ⌘Tab → Alt+Tab)"),
+        tr("使用 Mac 的快捷键习惯（⌘C → Ctrl+C，⌘Q → Alt+F4）", "Use Mac Shortcuts (⌘C → Ctrl+C, ⌘Q → Alt+F4)"),
         Some(sel!(toggleCmdAsCtrl:)),
         "",
         Some(target),
@@ -1597,7 +1592,7 @@ fn session(mtm: MainThreadMarker, target: &Target, shortcuts: bool, keep: bool) 
     close.setKeyEquivalentModifierMask(ctl_cmd);
     session.addItem(&close);
 
-    let items = HostMenus { pc_only: vec![sas, cmd, cmd_sep], mac_only: vec![keys_item] };
+    let items = HostMenus { pc_only: vec![sas, pc_keys, cmd, cmd_sep], mac_only: vec![mac_keys] };
     items.show(crate::quality::host_mac());
     if keep {
         target.ivars().sessions.borrow_mut().push(items);

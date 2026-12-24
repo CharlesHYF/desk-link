@@ -17,23 +17,30 @@ Mac 版和 Windows 版是同一个程序、同一套协议，Mac 专用的代码
 - 通过 ssh 启动的程序拿不到录屏权限，远程调试时用 `open` 启动应用。
 
 ## 按键对应
+快捷键都按手上这台电脑的习惯使用，DeskLink 会换成对方系统的。下面是常用的，完整的对照表见 [键位转换](../modules/keyboard.md)。Mac 控制 Mac 时按键原样传递。
+
 ### Mac 控制 Windows
 | 在 Mac 上按 | Windows 收到 |
 | --- | --- |
-| Command 加 C、X、V、A、Z、F、S、W | Ctrl 加同一个字母 |
+| Command 加字母、数字等 | Ctrl 加同一个键 |
 | Command+Tab | Alt+Tab |
-| 单独按 Command，或加其他键 | Win 键 |
-| Control | Ctrl |
-| Option | Alt |
+| Command+Q | Alt+F4 |
+| Command 加左、右方向键 | Home、End |
+| Option 加左、右方向键 | Ctrl 加左、右方向键 |
+| 单独按 Command | Win 键 |
 
-会话菜单里的 "⌘ 当作 Ctrl" 关掉后，Command 一律按 Win 键发送。Mac 控制 Mac 时按键原样传递。
+Win+E、Win+D 这类快捷键在会话菜单的 "发送快捷键" 里点选。会话菜单里的 "使用 Mac 的快捷键习惯" 关掉后，Command 一律按 Win 键发送。
 
 ### Windows 控制 Mac
 | 在 Windows 上按 | Mac 收到 |
 | --- | --- |
-| Ctrl | Command |
-| Win | Control |
-| Alt | Option |
+| Ctrl 加字母、数字等 | Command 加同一个键 |
+| Alt+Tab | Command+Tab |
+| Alt+F4 | Command+Q |
+| Home、End | Command 加左、右方向键 |
+| Ctrl 加左、右方向键 | Option 加左、右方向键 |
+| 单独按 Win 键 | 打开聚焦搜索 |
+| Win 加其他键 | Control 加同一个键 |
 
 ### 会话窗口自己的快捷键
 | 按键 | 作用 |

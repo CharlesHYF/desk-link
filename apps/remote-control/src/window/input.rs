@@ -21,6 +21,7 @@ use windows::Win32::{
 
 use crate::{
     hotkeys::Action,
+    key_habits::{Habit, KeyHabits, KeyStroke},
     keys::{self, KeyRouter, Mods, Route},
     log,
     proto::Msg,
@@ -57,6 +58,7 @@ pub fn set_inject_loop_guard(tag: usize) {
 struct UiInputState {
     hook: Option<HHOOK>,
     router: KeyRouter,
+    habits: KeyHabits,
     pending_surrogate: Option<u16>,
     ordinary_shortcuts: HashSet<u32>,
     /// Ctrl+Alt alone, which gives keyboard and mouse back (or takes them again).
@@ -122,8 +124,29 @@ pub fn request_game_mouse() {
 pub(super) fn clear_router() {
     UI_INPUT.with_borrow_mut(|ui| {
         ui.router.clear();
+        ui.habits.clear();
         ui.pending_surrogate = None;
     });
+}
+
+/// Sends a key the way the user of this PC means it: a Mac host gets the Mac's shortcuts.
+fn send_key(scan: u16, down: bool) {
+    let habit = if crate::quality::host_mac() { Habit::PcToMac } else { Habit::Same };
+    send_strokes(UI_INPUT.with_borrow_mut(|ui| {
+        ui.habits.set_habit(habit);
+        ui.habits.key(scan, down)
+    }));
+}
+
+fn send_strokes(strokes: Vec<KeyStroke>) {
+    for (scan, down) in strokes {
+        send(Msg::Key { scan, down });
+    }
+}
+
+/// The wheel turns with only the modifiers held here.
+pub(super) fn prepare_wheel() {
+    send_strokes(UI_INPUT.with_borrow_mut(|ui| ui.habits.prepare_wheel()));
 }
 
 /// Ctrl+Alt+Del on the host (needs its service).
@@ -296,10 +319,10 @@ pub(super) fn set_focused(on: bool) {
 pub(super) fn release_on_focus_loss() {
     game_mouse::stop("focus lost");
     if sibling_foreground_state(true).0 {
-        let held = UI_INPUT.with_borrow_mut(|ui| ui.router.drain_remote());
-        for scan in held {
-            send(Msg::Key { scan, down: false });
-        }
+        send_strokes(UI_INPUT.with_borrow_mut(|ui| {
+            let held = ui.router.drain_remote();
+            ui.habits.release_all(held)
+        }));
     } else {
         send(Msg::ReleaseAll);
         clear_router();
@@ -446,7 +469,10 @@ fn track_release_chord(vk: u32, down: bool) -> bool {
 
 /// A mouse button or the wheel makes it a chord of its own (Ctrl+Alt+drag).
 pub(super) fn interrupt_release_chord() {
-    UI_INPUT.with_borrow_mut(|ui| ui.chord.interrupt());
+    UI_INPUT.with_borrow_mut(|ui| {
+        ui.chord.interrupt();
+        ui.habits.interrupt();
+    });
 }
 
 fn clear_release_chord() {
@@ -495,7 +521,13 @@ fn hook_key(kb: &KBDLLHOOKSTRUCT) -> bool {
     if !super::boss_available() {
         bindings = bindings.with(Action::Boss, None).unwrap_or(bindings);
     }
-    let route = UI_INPUT.with_borrow_mut(|ui| ui.router.route(kb.vkCode, scan, down, local, bindings));
+    let route = UI_INPUT.with_borrow_mut(|ui| {
+        let route = ui.router.route(kb.vkCode, scan, down, local, bindings);
+        if down && !matches!(route, Route::Remote { .. }) {
+            ui.habits.interrupt();
+        }
+        route
+    });
     // The host still gets the key-up below; the window lets go afterwards.
     if scan != 0 && track_release_chord(kb.vkCode, down) {
         unsafe {
@@ -512,7 +544,7 @@ fn hook_key(kb: &KBDLLHOOKSTRUCT) -> bool {
     match route {
         Route::Local => false,
         Route::Remote { scan, down } => {
-            send(Msg::Key { scan, down });
+            send_key(scan, down);
             // Our own keyboard must see the lock toggle too, or refocusing would undo it.
             // The hook still forwards it here, in order before the next keypad key.
             !(lock_keys_enabled()
@@ -623,6 +655,9 @@ pub(super) fn button(pic: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) {
             release_mouse_capture();
         }
     }
+    if pressed {
+        send_strokes(UI_INPUT.with_borrow_mut(|ui| ui.habits.prepare_click()));
+    }
     if let Some(s) = STATE.get() {
         s.queue_pointer(mouse_move(pic, lparam), Some(Msg::MouseButton { button: b, down: pressed }));
     }
@@ -706,7 +741,7 @@ pub(super) fn key(wparam: WPARAM, lparam: LPARAM, pressed: bool) -> bool {
     if scan == 0 {
         return true;
     }
-    send(Msg::Key { scan, down: pressed });
+    send_key(scan, pressed);
     true
 }
 

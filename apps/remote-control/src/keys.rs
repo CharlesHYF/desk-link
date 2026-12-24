@@ -253,7 +253,7 @@ impl KeyRouter {
                 let focused = crate::window::STATE.get().is_some_and(|s| s.focused.load(std::sync::atomic::Ordering::Relaxed));
                 self.release_command_keys(|scan| {
                     if focused {
-                        crate::window::send_input(crate::proto::Msg::Key { scan, down: false });
+                        crate::macviewer::send_key(scan, false);
                     }
                 });
             }
