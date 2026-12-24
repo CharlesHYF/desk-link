@@ -507,5 +507,6 @@ pub fn extract_app_icon_png(hwnd: u64) -> Option<Vec<u8>> {
 /// A live thumbnail of the window (the hub's window cards), the same size as
 /// the Windows host sends; none before macOS 14.
 pub fn capture_window_thumb_png(hwnd: u64) -> Option<Vec<u8>> {
-    crate::macsck::window_png(hwnd as u32, 360, 225)
+    // The watcher thread lives as long as the session and has no pool of its own.
+    autoreleasepool(|_| crate::macsck::window_png(hwnd as u32, 360, 225))
 }
