@@ -409,15 +409,15 @@ class HostRun(AssistRun):
         self.expect("控制端鼠标起作用", moved != after, f"{after} -> {moved}")
         return viewer
 
-    def check_uncover(self, name: str) -> None:
+    def check_uncover(self, name: str, start: int = 0) -> None:
         """
-        遮罩撤掉之前必须已经锁屏
+        遮罩撤掉之前必须已经锁屏，只看第 start 次记录之后的状态
         """
         is_locked = self.wait_state(3, "locked", 90)
         self.expect(f"{name}后锁屏", is_locked)
         self.wait_state(2, "open", 10)
         time.sleep(0.5)
-        rows = self.read_states()
+        rows = self.read_states()[start:]
         first = len(rows)
         for index, row in enumerate(rows):
             if row[2] == "covered":
@@ -477,13 +477,15 @@ class HostRun(AssistRun):
 
         self.ask_windows("set", "privacy-screen", "1")
         self.ask_windows("set", "privacy-look", ANIMATED_LOOKS[0])
+        # 前面单独显示效果时桌面本来就会露出来，不能算进会话
+        start = len(self.read_states())
         viewer, _, script = self.open_own_view(12, "look-session")
         time.sleep(1.5)
         self.check_motion("会话中的效果")
         seen = self.shoot(script, "look-picture")
         self.expect("控制端看到桌面", seen > MIN_PICTURE_SHARE, f"亮的部分 {seen:.1%}")
         self.expect("会话正常结束", self.wait_exit(viewer, 25))
-        self.check_uncover("断开")
+        self.check_uncover("断开", start)
 
     def check_crash(self) -> None:
         """
