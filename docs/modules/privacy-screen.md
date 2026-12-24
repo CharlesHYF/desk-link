@@ -1,6 +1,6 @@
 # 防窥
 > 模块职责：远程控制期间让被控电脑的屏幕变黑、本机键盘鼠标暂停，断开后锁屏
-> 代码位置：`apps/remote-control/src/privacy/`（Windows）、`apps/remote-control/src/mac/privacy.rs`（Mac）
+> 代码位置：`apps/remote-control/src/privacy/`（Windows）、`apps/remote-control/src/mac/privacy.rs`（Mac）、`apps/remote-control/src/privacy_look.rs`（效果）
 > 设置位置：被控端的设置页 "防窥"，保存在 `settings.txt` 的 `privacy_screen`，默认关闭
 
 ## 谁能打开
@@ -39,13 +39,29 @@
 - 遮罩是独立的进程。主程序崩溃或被强制结束时，遮罩进程发现标准输入关闭，先锁屏再退出。
 - 遮罩窗口不进入采集画面：Windows 用 `WDA_EXCLUDEFROMCAPTURE`，Mac 用采集过滤器排除遮罩进程的窗口。控制端看到的画面和键鼠不受影响，切换屏幕和独立窗口也照常可用。
 - Windows 11 锁屏时先显示一页时间封面，它和用户桌面在同一个系统桌面上，这时连接也会盖住。
-- 遮罩显示控制端的设备名。显示器背光不会关，漏光严重的屏幕在暗处能看出是亮着的。
+- Mac 的遮罩上写着控制端的设备名，Windows 的没有文字。显示器背光不会关，漏光严重的屏幕在暗处能看出是亮着的。
+
+## 效果
+被控端的设置页 "防窥效果" 可以预览和更换遮罩上的画面，保存在 `settings.txt` 的 `privacy_look`，下次被控制时生效。
+
+| 名称 | 设置值 | 画面 |
+| --- | --- | --- |
+| 默认 | `plain` | Windows 是纯黑，Mac 是深色底 |
+| 代码雨 | `code-rain` | 绿色字符一列列往下滚动 |
+| 星空 | `starfield` | 星星从中间向外飞 |
+| 极光 | `aurora` | 绿色和紫色的光带慢慢飘动 |
+
+- 两个平台和设置页的预览都用 `CoverArt` 画出的像素，预览和实际显示一致。
+- 画面只由经过的时间决定，不读取屏幕内容，也不会露出桌面。
+- 按 540 行左右的高度计算再整数倍放大，每秒 24 次，4K 屏幕不会多占处理器。
+- 设置里的名称认不出时用默认效果。画不出来时 Windows 填黑，Mac 露出深色底，屏幕始终是遮住的。
 
 ## 上游的独占虚拟屏方式
 上游在 Windows 上默认关掉所有实体屏、只留一块虚拟屏。这种方式要装驱动，部分显卡会拒绝关屏，现在固定使用遮罩（`node/lifecycle.rs` 启动时设置）。独占方式的代码和测试保留，没有入口能打开。
 
 ## 测试
-- `cargo test -p remote-control --bin desklink privacy`：设置读写、哪些来访会遮、旧版控制端的请求被拒绝、工具栏只显示状态。
+- `cargo test -p remote-control --bin desklink privacy`：设置读写、哪些来访会遮、旧版控制端的请求被拒绝、工具栏只显示状态、每种效果会动并铺满各种尺寸的屏幕。
+- `cargo test -p remote-control --bin desklink cover_art`：Mac 图层显示的像素和画出来的一致。
 - `tools/vm_host.py privacy` 和 `tools/vm_host.py crash`：在 Windows 虚拟机里检查屏幕变黑、本机鼠标不起作用、断开和强制结束时先锁屏再撤遮罩。被控端屏幕上真正显示的画面从虚拟机的 VNC 读取，VNC 发出的键鼠在 Windows 里等同于本机键鼠。先在虚拟机的 `.vmx` 文件里加上：
 
   ```text

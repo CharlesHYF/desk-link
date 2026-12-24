@@ -65,6 +65,9 @@ mod present;
 mod popout_link;
 #[cfg_attr(target_os = "macos", path = "mac/privacy.rs")]
 mod privacy;
+#[cfg(target_os = "macos")]
+#[path = "mac/cover_art.rs"]
+mod cover_art;
 #[cfg(windows)]
 mod qsv;
 mod quality;

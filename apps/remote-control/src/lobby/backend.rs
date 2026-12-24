@@ -44,6 +44,7 @@ pub struct Snap {
     pub awake: bool,
     pub wake_display_on_connect: bool,
     pub privacy_screen: bool,
+    pub privacy_look: crate::privacy_look::CoverLook,
     pub language: crate::i18n::LangPref,
     pub theme: crate::theme::ThemePref,
     /// 只被控: no way of controlling other devices in the window.
@@ -346,6 +347,7 @@ fn parse_snap(text: &str) -> (Snap, bool, bool) {
                 // Older nodes omit this field. Only an explicit 0 opts out.
                 s.wake_display_on_connect = f.get(14) != Some(&"0");
                 s.privacy_screen = on(15);
+                s.privacy_look = crate::privacy_look::CoverLook::parse(&g(16));
             }
             "control" => (s.allow_control, s.allow_commands, s.allow_admin) = (g(1) == "1", g(2) == "1", g(3) == "1"),
             "assist" => {
@@ -1319,6 +1321,8 @@ impl Backend {
                     "boot" => snap.boot = on,
                     "lock" => snap.lock = on,
                     "awake" => snap.awake = on,
+                    "privacy-screen" => snap.privacy_screen = on,
+                    "privacy-look" => snap.privacy_look = crate::privacy_look::CoverLook::parse(value),
                     _ => return None,
                 }
             }

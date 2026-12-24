@@ -270,6 +270,10 @@ impl Node {
                         _ => Err(anyhow!("wake-display expects 0 or 1")),
                     },
                     "privacy-screen" => Ok(self.settings(|s| s.privacy_screen = on)),
+                    "privacy-look" => {
+                        let look = crate::privacy_look::CoverLook::parse(f.get(2).copied().unwrap_or(""));
+                        Ok(self.settings(|s| s.privacy_look = look))
+                    }
                     "host-only" => Ok(self.settings(|s| s.host_only = on)),
                     "fleet" => Ok(self.settings(|s| s.fleet_mode = on)),
                     "ai-admin" => Ok(self.settings(|s| s.ai_admin = on)),
@@ -449,7 +453,7 @@ impl Node {
         }
         let s = &st.settings;
         out += &format!(
-            "settings\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "settings\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             s.shown_name(),
             s.name,
             s.public_relays as u8,
@@ -465,6 +469,7 @@ impl Node {
             s.primary as u8,
             s.wake_display_on_connect as u8,
             s.privacy_screen as u8,
+            s.privacy_look.as_str(),
         );
         out += &format!("control\t{}\t{}\t{}\n", s.allow_control as u8, s.allow_commands as u8, s.ai_admin as u8);
         out += &self.assist_line(&st);

@@ -48,6 +48,7 @@ pub(crate) use card_files::pick_files;
 mod mac_permissions;
 mod icon;
 mod palette;
+mod privacy_looks;
 mod remote_admin;
 mod settings;
 mod widgets;
@@ -60,6 +61,7 @@ use self::{
     doctor::*,
     icon::{ic, paint_icon},
     palette::*,
+    privacy_looks::LookPicker,
     remote_admin::*,
     widgets::*,
 };
@@ -215,6 +217,7 @@ pub struct App {
     /// The unreachable device whose explanation is open.
     pub(super) why: Option<EndpointId>,
     confirm: Option<Confirm>,
+    look_picker: Option<LookPicker>,
     text_send: Option<TextSendModal>,
     incoming_text: Option<(String, String)>,
     /// The name in the settings while it is edited.
@@ -299,6 +302,7 @@ impl App {
             renaming: None,
             why: None,
             confirm: None,
+            look_picker: None,
             text_send: None,
             incoming_text: None,
             name: String::new(),
@@ -506,6 +510,8 @@ impl host::LobbyApp for App {
                 self.remote_cfg = None;
             } else if self.confirm.is_some() {
                 self.confirm = None;
+            } else if self.look_picker.is_some() {
+                self.look_picker = None;
             } else if !self.close_assist_dialog() && self.page == Page::Settings {
                 self.set_page(self.page_before);
             }
@@ -597,6 +603,7 @@ impl host::LobbyApp for App {
         self.add_device_dialog(&ctx);
         self.password_dialog(&ctx, &snap);
         self.confirm_dialog(&ctx);
+        self.privacy_look_dialog(&ctx);
         self.text_send_dialog(&ctx);
         self.remote_config_dialog(&ctx, &snap);
         ctx.request_repaint_after(Duration::from_secs(1));
@@ -620,6 +627,7 @@ impl App {
         self.toasts.clear();
         self.renaming = None;
         self.confirm = None;
+        self.look_picker = None;
         if self.text_send.take().is_some() {
             card_files::clear_text_input(ctx);
         }

@@ -1,6 +1,6 @@
 //! Black-screen overlay compatibility mode (`WDA_EXCLUDEFROMCAPTURE`).
 //!
-//! Covers every active monitor with a fullscreen, topmost, pure-black,
+//! Covers every active monitor with a fullscreen, topmost, opaque (black, or a `privacy_look` animation),
 //! click-through layered window excluded from WGC/DXGI desktop capture.
 //! Runs in a dedicated child process (`desklink privacy-overlay`) inside
 //! the active console user session so `SetWindowDisplayAffinity` works under
@@ -69,7 +69,8 @@ use windows::{
     core::{BOOL, PCWSTR, w},
 };
 
-use crate::{log, term_proc};
+use super::cover_art;
+use crate::{log, privacy_look::CoverLook, term_proc};
 
 const CLASS_NAME: PCWSTR = w!("DeskLinkPrivacyOverlay");
 const WM_APP_REBUILD: u32 = WM_APP + 1;
@@ -194,7 +195,9 @@ unsafe fn destroy_windows(hwnds: Vec<HWND>) {
     for (i, hwnd) in hwnds.into_iter().enumerate() {
         if i == 0 {
             let _ = unsafe { KillTimer(Some(hwnd), TOPMOST_TIMER_ID) };
+            let _ = unsafe { KillTimer(Some(hwnd), cover_art::TIMER_ID) };
         }
+        cover_art::forget(hwnd);
         let _ = unsafe { DestroyWindow(hwnd) };
     }
 }
@@ -287,6 +290,9 @@ unsafe fn create_and_show_windows(hinstance: windows::Win32::Foundation::HMODULE
 
     if let Some(&first) = created.first() {
         let _ = unsafe { SetTimer(Some(first), TOPMOST_TIMER_ID, TOPMOST_TIMER_MS, None) };
+        if cover_art::is_animated() {
+            let _ = unsafe { SetTimer(Some(first), cover_art::TIMER_ID, cover_art::TIMER_MS, None) };
+        }
     }
 
     Ok(created)
@@ -312,8 +318,10 @@ unsafe extern "system" fn wnd_proc(
             let mut ps = PAINTSTRUCT::default();
             let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
             if !hdc.is_invalid() {
-                let brush = HBRUSH(unsafe { GetStockObject(BLACK_BRUSH) }.0);
-                let _ = unsafe { FillRect(hdc, &ps.rcPaint, brush) };
+                if !cover_art::paint(hwnd, hdc) {
+                    let brush = HBRUSH(unsafe { GetStockObject(BLACK_BRUSH) }.0);
+                    let _ = unsafe { FillRect(hdc, &ps.rcPaint, brush) };
+                }
                 let _ = unsafe { EndPaint(hwnd, &ps) };
             }
             LRESULT(0)
@@ -340,6 +348,14 @@ unsafe extern "system" fn wnd_proc(
                     )
                 };
             }
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == cover_art::TIMER_ID => {
+            LOOP_STATE.with(|cell| {
+                if let Some(st) = cell.borrow().as_ref() {
+                    cover_art::repaint(&st.windows);
+                }
+            });
             LRESULT(0)
         }
         WM_DISPLAYCHANGE | WM_DWMCOMPOSITIONCHANGED => {
@@ -376,7 +392,8 @@ fn schedule_rebuild() {
 }
 
 /// Entry point for the `desklink privacy-overlay` child process.
-pub fn serve() -> Result<()> {
+pub fn serve(look: &str) -> Result<()> {
+    cover_art::start(CoverLook::parse(look));
     let res = serve_inner();
     if let Err(e) = &res {
         let single_line = format!("{e:#}").replace(['\r', '\n'], " ");
@@ -578,7 +595,7 @@ impl OverlayGuard {
             Box<dyn std::io::Read + Send>,
         ) = if service {
             let term_proc::Exec { proc, stdin, stdout, stderr, .. } =
-                term_proc::self_piped("privacy-overlay")
+                term_proc::self_piped(&format!("privacy-overlay --look {}", CoverLook::selected().as_str()))
                     .context("failed to start privacy-overlay in console user session")?;
             // Killed along with this process, it could not lock the computer first.
             proc.outlive_host()?;
@@ -592,7 +609,7 @@ impl OverlayGuard {
                 .or_else(|_| std::env::current_exe().map_err(anyhow::Error::from))
                 .context("resolve executable for privacy-overlay")?;
             let mut proc_child = Command::new(&exe)
-                .arg("privacy-overlay")
+                .args(["privacy-overlay", "--look", CoverLook::selected().as_str()])
                 .creation_flags(CREATE_NO_WINDOW.0)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())

@@ -209,6 +209,7 @@ impl Shared {
     /// point at where this computer no longer is.
     pub(super) fn publish_settings(self: &Arc<Self>, st: &mut St, before: net::Relays) {
         self.tell_tailnet(st);
+        st.settings.privacy_look.select();
         let visible = self.lan_open(st);
         let toggled = self.lan_visibility.send_if_modified(|old| {
             if *old == visible { return false; }

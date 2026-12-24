@@ -1035,6 +1035,7 @@ impl App {
                         ui.label(RichText::new(tr("下次连接起生效", "From the next session")).font(font(12.5)).color(pal().text3));
                     }
                 });
+            self.privacy_look_row(ui, snap);
         });
     }
 

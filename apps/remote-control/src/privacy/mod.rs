@@ -40,6 +40,7 @@ use crate::{
 #[path = "../display.rs"]
 mod display;
 mod driver;
+mod cover_art;
 pub(crate) mod overlay;
 mod popout;
 mod recovery;

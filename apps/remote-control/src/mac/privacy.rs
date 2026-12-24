@@ -37,8 +37,10 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 
 use crate::{
+    cover_art::ArtLayer,
     i18n::tr,
     log,
+    privacy_look::{self, CoverLook},
     proto::{VdisplayHello, VdisplaySpec},
     vdisplay::{self, DisplayKind, VirtualDisplayInfo, VirtualDisplayManager},
 };
@@ -690,7 +692,7 @@ impl PrivacyController {
         }
         let deadline = Instant::now() + STOP_BUDGET;
         let spawn = std::env::current_exe().and_then(|exe| Command::new(exe)
-            .args(["privacy-cover", "--name", peer_name])
+            .args(["privacy-cover", "--name", peer_name, "--look", CoverLook::selected().as_str()])
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn());
         let mut child = match spawn {
             Ok(child) => child,
@@ -1486,7 +1488,7 @@ static EXIT: AtomicU32 = AtomicU32::new(0);
 
 /// `desklink privacy-cover --name <controller>`: the cover itself,
 /// until the host says "off" or "lock" (or goes away).
-pub fn run_cover(name: &str) -> Result<()> {
+pub fn run_cover(name: &str, look: &str) -> Result<()> {
     use objc2::{MainThreadMarker, rc::autoreleasepool};
     use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEventMask};
     use objc2_foundation::{NSDate, NSDefaultRunLoopMode};
@@ -1513,7 +1515,10 @@ pub fn run_cover(name: &str) -> Result<()> {
         EXIT.store(2, Ordering::SeqCst);
     })?;
 
-    let mut windows = cover_windows(mtm, name);
+    let look = CoverLook::parse(look);
+    let started = Instant::now();
+    let wait = if look.is_animated() { 1.0 / f64::from(privacy_look::FRAMES_PER_SECOND) } else { 0.2 };
+    let (mut windows, mut layers) = cover_windows(mtm, name, look);
     let level = block_local_input().context("privacy cover cannot block local input")?;
     println!("ready: {} display(s), local input blocked ({level} tap)", windows.len());
     std::io::stdout().flush()?;
@@ -1521,7 +1526,10 @@ pub fn run_cover(name: &str) -> Result<()> {
     let mut screens = screen_frames(mtm);
     loop {
         autoreleasepool(|_| {
-            let until = NSDate::dateWithTimeIntervalSinceNow(0.2);
+            for layer in &mut layers {
+                layer.draw(started);
+            }
+            let until = NSDate::dateWithTimeIntervalSinceNow(wait);
             let mode = unsafe { NSDefaultRunLoopMode };
             if let Some(ev) = app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&until), mode, true) {
                 app.sendEvent(&ev);
@@ -1549,7 +1557,9 @@ pub fn run_cover(name: &str) -> Result<()> {
             let now = screen_frames(mtm);
             if now == screens { return; }
             screens = now;
-            let old = std::mem::replace(&mut windows, cover_windows(mtm, name));
+            let (now_windows, now_layers) = cover_windows(mtm, name, look);
+            layers = now_layers;
+            let old = std::mem::replace(&mut windows, now_windows);
             for window in old {
                 window.orderOut(None);
             }
@@ -1570,7 +1580,9 @@ fn screen_frames(mtm: objc2::MainThreadMarker) -> Vec<(i64, i64, i64, i64)> {
 /// One cover window per screen: above everything, on every Space, clicks
 /// pass through, never key or main (the controller's typing goes to the app
 /// under it).
-fn cover_windows(mtm: objc2::MainThreadMarker, name: &str) -> Vec<objc2::rc::Retained<objc2_app_kit::NSWindow>> {
+fn cover_windows(
+    mtm: objc2::MainThreadMarker, name: &str, look: CoverLook,
+) -> (Vec<objc2::rc::Retained<objc2_app_kit::NSWindow>>, Vec<ArtLayer>) {
     use objc2::{MainThreadOnly, rc::Retained};
     use objc2_app_kit::{
         NSBackingStoreType, NSColor, NSFont, NSScreen, NSTextAlignment, NSTextField, NSWindow, NSWindowCollectionBehavior,
@@ -1588,6 +1600,7 @@ fn cover_windows(mtm: objc2::MainThreadMarker, name: &str) -> Vec<objc2::rc::Ret
         "The privacy screen is on. The keyboard and mouse here are paused.",
     );
     let mut out = Vec::new();
+    let mut layers = Vec::new();
     for screen in NSScreen::screens(mtm).iter() {
         let frame = screen.frame();
         let win: Retained<NSWindow> = unsafe {
@@ -1613,6 +1626,7 @@ fn cover_windows(mtm: objc2::MainThreadMarker, name: &str) -> Vec<objc2::rc::Ret
                 | NSWindowCollectionBehavior::FullScreenAuxiliary,
         );
         win.setFrame_display(frame, false);
+        layers.extend(ArtLayer::attach(&win, look, mtm));
         if let Some(view) = win.contentView() {
             let (w, h) = (frame.size.width, frame.size.height);
             let label = |text: &str, font: Retained<NSFont>, alpha: f64, y: f64, height: f64| {
@@ -1629,5 +1643,5 @@ fn cover_windows(mtm: objc2::MainThreadMarker, name: &str) -> Vec<objc2::rc::Ret
         win.orderFrontRegardless();
         out.push(win);
     }
-    out
+    (out, layers)
 }

@@ -26,6 +26,8 @@ mod net;
 mod node;
 #[cfg_attr(unix, path = "unix/pipe.rs")]
 mod pipe;
+#[cfg_attr(not(win_mac_desktop), allow(dead_code))]
+mod privacy_look;
 mod proto;
 #[cfg(windows)]
 mod reg;
@@ -309,6 +311,9 @@ enum DesktopCmd {
         /// The controller's name, shown on the cover.
         #[arg(long, default_value = "")]
         name: String,
+        /// What the cover shows (`privacy_look`).
+        #[arg(long, default_value = "")]
+        look: String,
     },
     /// Started by the helper as the user: capture this display (`\\.\DISPLAY1`)
     /// with the pointer left out, for the helper.
@@ -325,7 +330,11 @@ enum DesktopCmd {
     DesktopIcons { action: String },
     /// Started by the host as the user: show WDA_EXCLUDEFROMCAPTURE black-screen privacy overlays.
     #[command(hide = true)]
-    PrivacyOverlay,
+    PrivacyOverlay {
+        /// What the overlay shows (`privacy_look`).
+        #[arg(long, default_value = "")]
+        look: String,
+    },
     /// Simulated session window for UI preview builds.
     #[cfg(feature = "preview")]
     #[command(hide = true)]
@@ -562,7 +571,7 @@ fn main() -> Result<()> {
     #[cfg(win_mac_desktop)]
     let audio_agent = matches!(
         parsed.cmd,
-        Some(Cmd::Desktop(DesktopCmd::AudioAgent | DesktopCmd::PrivacyOverlay))
+        Some(Cmd::Desktop(DesktopCmd::AudioAgent | DesktopCmd::PrivacyOverlay { .. }))
     );
     #[cfg(not(win_mac_desktop))]
     let audio_agent = false;
@@ -751,7 +760,7 @@ fn run_desktop(cmd: DesktopCmd) -> Result<()> {
             service::run(key)
         }
         #[cfg(target_os = "macos")]
-        DesktopCmd::PrivacyCover { name } => privacy::run_cover(&name),
+        DesktopCmd::PrivacyCover { name, look } => privacy::run_cover(&name, &look),
         DesktopCmd::Helper(mut a) => {
             service::set_key(a.key.clone());
             service::redirect_output("helper")?;
@@ -782,9 +791,9 @@ fn run_desktop(cmd: DesktopCmd) -> Result<()> {
         #[cfg(target_os = "macos")]
         DesktopCmd::DesktopIcons { .. } => anyhow::bail!("desktop-icons is only used on Windows"),
         #[cfg(windows)]
-        DesktopCmd::PrivacyOverlay => privacy::overlay::serve(),
+        DesktopCmd::PrivacyOverlay { look } => privacy::overlay::serve(&look),
         #[cfg(target_os = "macos")]
-        DesktopCmd::PrivacyOverlay => anyhow::bail!("privacy-overlay is only used on Windows"),
+        DesktopCmd::PrivacyOverlay { .. } => anyhow::bail!("privacy-overlay is only used on Windows"),
         #[cfg(feature = "preview")]
         DesktopCmd::PreviewView { name, no_display, fullscreen } => view::run_preview(&name, no_display, fullscreen),
         #[cfg(all(target_os = "macos", feature = "preview"))]

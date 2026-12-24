@@ -622,7 +622,9 @@ fn start_tailnet(sh: &Arc<Shared>) {
         }
     });
     let _ = sh.tailnet.set(tailnet);
-    sh.tell_tailnet(&sh.st.lock().unwrap());
+    let st = sh.st.lock().unwrap();
+    sh.tell_tailnet(&st);
+    st.settings.privacy_look.select();
 }
 
 fn serve_endpoint(sh: &Arc<Shared>, ep: &Endpoint) {

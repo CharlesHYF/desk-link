@@ -440,6 +440,8 @@ pub struct Settings {
     /// Cover this computer's screens and pause its keyboard and mouse while it
     /// is controlled (not while someone helps with a one-time code).
     pub privacy_screen: bool,
+    /// What those screens show meanwhile.
+    pub privacy_look: crate::privacy_look::CoverLook,
     /// UI language preference (auto follows Windows UI language).
     pub language: crate::i18n::LangPref,
     /// UI appearance preference (auto follows Windows app theme).
@@ -486,6 +488,7 @@ impl Default for Settings {
             stay_awake: true,
             wake_display_on_connect: true,
             privacy_screen: false,
+            privacy_look: Default::default(),
             language: crate::i18n::LangPref::Auto,
             theme: crate::theme::ThemePref::Auto,
             host_only: false,
@@ -552,6 +555,7 @@ impl Settings {
                         _ => {}
                     },
                     Some(("privacy_screen", v)) => s.privacy_screen = v.trim() == "1",
+                    Some(("privacy_look", v)) => s.privacy_look = crate::privacy_look::CoverLook::parse(v),
                     Some(("language", v)) => s.language = crate::i18n::LangPref::parse(v),
                     Some(("theme", v)) => s.theme = crate::theme::ThemePref::parse(v),
                     Some(("host_only", v)) => s.host_only = v.trim() == "1",
@@ -622,6 +626,7 @@ impl Settings {
             self.cmd_as_ctrl as u8,
             self.builtin_tailscale as u8,
         );
+        text += &format!("privacy_look={}\n", self.privacy_look.as_str());
         if !self.tailnet_blocked.is_empty() {
             let ids: Vec<String> = self.tailnet_blocked.iter().map(ToString::to_string).collect();
             text += &format!("tailnet_blocked={}\n", ids.join(","));
@@ -1091,6 +1096,7 @@ mod tests {
             stay_awake: true,
             wake_display_on_connect: false,
             privacy_screen: true,
+            privacy_look: crate::privacy_look::CoverLook::CodeRain,
             language: crate::i18n::LangPref::En,
             theme: crate::theme::ThemePref::Light,
             host_only: true,
