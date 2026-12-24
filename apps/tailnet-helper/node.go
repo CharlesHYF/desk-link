@@ -75,6 +75,8 @@ type tailnetNode struct {
 	server *tsnet.Server
 	client *local.Client
 	finder *identityFinder
+	// listener 用来指定 UDP 端口使用的网卡，不需要时为空。
+	listener *realListener
 
 	mutex sync.Mutex
 	// warnings 是最近一次通知里 Tailscale 自己发现的问题。
@@ -113,11 +115,19 @@ func startNode(config nodeConfig, device tun.Device, finder *identityFinder) (*t
 		return nil, fmt.Errorf("启动 Tailscale 节点失败: %w", err)
 	}
 
-	return &tailnetNode{
+	node := &tailnetNode{
 		server: server,
 		client: client,
 		finder: finder,
-	}, nil
+	}
+
+	if needsBypass {
+		if err := node.prepareBypass(); err != nil {
+			log.Printf("[ERROR] 不能绕开代理软件: %v", err)
+		}
+	}
+
+	return node, nil
 }
 
 // ignoreLog 丢弃 tsnet 的用户日志，其中含有一次性登录链接。

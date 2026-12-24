@@ -29,6 +29,8 @@ mod pipe;
 #[cfg_attr(not(win_mac_desktop), allow(dead_code))]
 mod privacy_look;
 mod proto;
+#[cfg(win_mac_desktop)]
+mod proxy_bypass;
 #[cfg(windows)]
 mod reg;
 mod release;

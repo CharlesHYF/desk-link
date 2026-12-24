@@ -38,6 +38,8 @@ pub struct Snap {
     pub set_name: String,
     pub public: bool,
     pub lan: bool,
+    /// Direct connections go past a proxy program's virtual adapter.
+    pub bypass_proxy: bool,
     /// The service's options.
     pub boot: bool,
     pub lock: bool,
@@ -353,6 +355,8 @@ fn parse_snap(text: &str) -> (Snap, bool, bool) {
                 s.wake_display_on_connect = f.get(14) != Some(&"0");
                 s.privacy_screen = on(15);
                 s.privacy_look = crate::privacy_look::CoverLook::parse(&g(16));
+                // Older nodes omit this field and never go past a proxy.
+                s.bypass_proxy = on(17);
             }
             "control" => (s.allow_control, s.allow_commands, s.allow_admin) = (g(1) == "1", g(2) == "1", g(3) == "1"),
             "assist" => {
@@ -1318,6 +1322,7 @@ impl Backend {
                     "allow-password" => snap.assist.allow_password = on,
                     "public" => snap.public = on,
                     "lan" => snap.lan = on,
+                    "bypass-proxy" => snap.bypass_proxy = on,
                     "boot" => snap.boot = on,
                     "lock" => snap.lock = on,
                     "awake" => snap.awake = on,
@@ -2595,6 +2600,14 @@ mod tests {
         }
         assert!(parse("settings\tHost\t\t1\t1\t0\t1\t0\ten\t0\tauto\t1\t/tmp/files\n").wake_display_on_connect);
         assert!(!parse("settings\tHost\t\t1\t1\t0\t1\t1\ten\t0\tauto\t0\t\t0\t0\n").wake_display_on_connect);
+    }
+
+    #[test]
+    fn parse_snap_reads_bypass_proxy_and_older_helpers_never_do_it() {
+        let old = "settings\tHost\t\t1\t1\t0\t1\t0\ten\t0\tauto\t1\t/tmp/files\t0\t1\t0\taurora";
+        for (suffix, expected) in [("", false), ("\t0", false), ("\t1", true)] {
+            assert_eq!(parse(&format!("{old}{suffix}\n")).bypass_proxy, expected, "{suffix:?}");
+        }
     }
 
     #[test]

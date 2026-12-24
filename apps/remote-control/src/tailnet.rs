@@ -66,6 +66,13 @@ pub struct Identity {
     pub blocked: Vec<String>,
 }
 
+/// 代理软件接管默认网卡时要改用的网卡编号，0 表示由 Tailscale 自己决定。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RealInterfaces {
+    pub ipv4: u32,
+    pub ipv6: u32,
+}
+
 /// 后台程序报告的状态。
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(default)]
@@ -123,6 +130,10 @@ struct Request<'a> {
     device_name: &'a str,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     blocked: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ipv4: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ipv6: Option<u32>,
 }
 
 impl<'a> Request<'a> {
@@ -138,6 +149,10 @@ impl<'a> Request<'a> {
             blocked: &identity.blocked,
             ..Self::default()
         }
+    }
+
+    fn interfaces(real: RealInterfaces) -> Self {
+        Self { command: "interfaces", ipv4: Some(real.ipv4), ipv6: Some(real.ipv6), ..Self::default() }
     }
 }
 
@@ -160,6 +175,7 @@ struct Inner {
     program: Option<SocketAddrV4>,
     node_ticket: Option<Ticket>,
     identity: Identity,
+    real_interfaces: RealInterfaces,
     status: Status,
 }
 
@@ -239,6 +255,17 @@ impl Tailnet {
         }
         inner.identity = identity;
         inner.send_identity();
+    }
+
+    /// 更新要改用的网卡，没有变化时不发送。只有 Windows 需要。
+    #[cfg_attr(not(win_mac_desktop), allow(dead_code))]
+    pub fn set_real_interfaces(&self, real: RealInterfaces) {
+        let mut inner = self.shared.lock();
+        if inner.real_interfaces == real {
+            return;
+        }
+        inner.real_interfaces = real;
+        inner.send_real_interfaces();
     }
 
     /// 忘掉一台设备的身份，它仍然愿意回答时会重新出现在状态里。
@@ -351,6 +378,9 @@ impl Shared {
                     Err(e) => log!("tailnet: node ticket: {e:#}"),
                 }
                 inner.send_identity();
+                if inner.real_interfaces != RealInterfaces::default() {
+                    inner.send_real_interfaces();
+                }
                 log!("tailnet: ready");
             }
             Event::Status(status) => {
@@ -402,6 +432,16 @@ impl Inner {
         let identity = self.identity.clone();
         if let Err(e) = self.send(&Request::identity(&identity)) {
             log!("tailnet: identity: {e:#}");
+        }
+    }
+
+    /// 后台程序没有运行时不发送，等它启动后再发。
+    fn send_real_interfaces(&mut self) {
+        if self.program.is_none() {
+            return;
+        }
+        if let Err(e) = self.send(&Request::interfaces(self.real_interfaces)) {
+            log!("tailnet: interfaces: {e:#}");
         }
     }
 
@@ -508,6 +548,8 @@ mod tests {
         let line = serde_json::to_string(&Request::identity(&identity)).unwrap();
         let expected = format!(r#"{{"command":"identity","device_id":"a1","device_name":"{}","blocked":["b2"]}}"#, "书".repeat(66));
         assert_eq!(line, expected);
+        let restored = serde_json::to_string(&Request::interfaces(RealInterfaces { ipv4: 8, ipv6: 0 })).unwrap();
+        assert_eq!(restored, r#"{"command":"interfaces","ipv4":8,"ipv6":0}"#);
     }
 
     #[test]

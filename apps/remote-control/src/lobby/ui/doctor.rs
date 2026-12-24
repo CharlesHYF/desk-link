@@ -110,6 +110,7 @@ impl App {
         let input = crate::doctor::DoctorInput {
             public_relays: public_override.unwrap_or(snap.public),
             lan_visible: lan_override.unwrap_or(snap.lan),
+            bypass_proxy: snap.bypass_proxy,
             own_relays,
         };
         self.net_check.start(ctx, input);

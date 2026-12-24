@@ -191,6 +191,10 @@ pub fn set_primary(relay: Vec<RelayUrl>) {
 
 /// An endpoint for dialing one session or terminal (the viewer, `exec`).
 pub async fn endpoint(secret: SecretKey, relays: &Relays, ip: bool) -> Result<Endpoint> {
+    #[cfg(all(win_mac_desktop, not(test)))]
+    if ip {
+        follow_bypass_setting().await;
+    }
     let mut b = builder(secret, transport_config());
     if !ip {
         b = b.clear_ip_transports();
@@ -204,6 +208,18 @@ pub async fn endpoint(secret: SecretKey, relays: &Relays, ip: bool) -> Result<En
         join_tailnet(&ep).await;
     }
     Ok(ep)
+}
+
+/// Asks the node on this computer: with the background service this process
+/// cannot read the settings itself. An older node leaves the default.
+#[cfg(all(win_mac_desktop, not(test)))]
+async fn follow_bypass_setting() {
+    let ask = || crate::node::call_here_with_wait("bypass-proxy", Duration::from_millis(250));
+    if let Ok(Ok(answer)) = tokio::task::spawn_blocking(ask).await
+        && let Some(value) = answer.strip_prefix("ok\t")
+    {
+        crate::proxy_bypass::set_enabled(value.trim() != "0");
+    }
 }
 
 /// How long a session waits for the built-in Tailscale before it dials without it.
@@ -239,11 +255,24 @@ async fn bind(b: iroh::endpoint::Builder, relays: &Relays) -> Result<Endpoint> {
     b.relay_mode(RelayMode::Custom(map)).bind().await.map_err(|e| anyhow!("bind: {e:#}"))
 }
 
+/// [`rc_net::net::ipv6_detour`], unless the detour is a proxy program on this
+/// computer that direct connections go around (`crate::proxy_bypass`).
+pub fn ipv6_detour() -> Option<std::net::Ipv6Addr> {
+    let detour = rc_net::net::ipv6_detour()?;
+    #[cfg(win_mac_desktop)]
+    if crate::proxy_bypass::can_use_ipv6() {
+        return None;
+    }
+    Some(detour)
+}
+
 #[cfg(all(test, windows))]
 pub(crate) const POOLED_CLI_TEST_CHILD: &str = "RC_TEST_ISOLATED_POOLED_CLI";
 
 fn builder(secret: SecretKey, transport: QuicTransportConfig) -> iroh::endpoint::Builder {
     rc_net::select::set_egress_classifier(egress_kind);
+    #[cfg(win_mac_desktop)]
+    crate::proxy_bypass::install();
     let b = Endpoint::builder(presets::Minimal)
         .secret_key(secret)
         .alpns(node_protocols())
@@ -575,6 +604,8 @@ const EGRESS_RESULT_CAP: usize = 128;
 /// Invalidates the cached interface snapshot and per-destination route results
 /// used by [`egress_kind`] (called on OS address/interface changes).
 pub fn invalidate_egress_cache() {
+    #[cfg(win_mac_desktop)]
+    crate::proxy_bypass::refresh();
     *EGRESS_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
     EGRESS_RESULT_CACHE.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
@@ -653,10 +684,24 @@ fn classify_route_by_index(
 }
 
 #[cfg(windows)]
-fn windows_best_route(addr: SocketAddr) -> Option<(u32, bool)> {
+pub(crate) struct WindowsRoute {
+    pub index: u32,
+    /// No gateway hop.
+    pub is_on_link: bool,
+    /// The local address Windows would send from.
+    pub source: Option<IpAddr>,
+    /// Route and interface metric together: lower is preferred.
+    pub metric: u32,
+}
+
+/// The route Windows takes to `addr`, or the best one through the interface `via`.
+#[cfg(windows)]
+pub(crate) fn windows_best_route(addr: SocketAddr, via: Option<u32>) -> Option<WindowsRoute> {
     use windows::Win32::{
         Foundation::NO_ERROR,
-        NetworkManagement::IpHelper::{GetBestRoute2, MIB_IPFORWARD_ROW2},
+        NetworkManagement::IpHelper::{
+            GetBestRoute2, GetIpInterfaceEntry, InitializeIpInterfaceEntry, MIB_IPFORWARD_ROW2, MIB_IPINTERFACE_ROW,
+        },
         Networking::WinSock::{
             AF_INET, AF_INET6, IN_ADDR, IN_ADDR_0, IN6_ADDR, IN6_ADDR_0, SOCKADDR_IN, SOCKADDR_IN6,
             SOCKADDR_IN6_0, SOCKADDR_INET,
@@ -686,7 +731,7 @@ fn windows_best_route(addr: SocketAddr) -> Option<(u32, bool)> {
     }
     let mut route: MIB_IPFORWARD_ROW2 = unsafe { std::mem::zeroed() };
     let mut best_src: SOCKADDR_INET = unsafe { std::mem::zeroed() };
-    let err = unsafe { GetBestRoute2(None, 0, None, &dest, 0, &mut route, &mut best_src) };
+    let err = unsafe { GetBestRoute2(None, via.unwrap_or(0), None, &dest, 0, &mut route, &mut best_src) };
     if err != NO_ERROR || route.InterfaceIndex == 0 {
         return None;
     }
@@ -699,7 +744,27 @@ fn windows_best_route(addr: SocketAddr) -> Option<(u32, bool)> {
             false
         }
     };
-    Some((route.InterfaceIndex, next_hop_on_link))
+    let source = unsafe {
+        match best_src.si_family {
+            AF_INET => Some(IpAddr::from(best_src.Ipv4.sin_addr.S_un.S_addr.to_ne_bytes())),
+            AF_INET6 => Some(IpAddr::from(best_src.Ipv6.sin6_addr.u.Byte)),
+            _ => None,
+        }
+    };
+    let mut interface = MIB_IPINTERFACE_ROW::default();
+    unsafe { InitializeIpInterfaceEntry(&mut interface) };
+    interface.Family = if addr.is_ipv4() { AF_INET } else { AF_INET6 };
+    interface.InterfaceIndex = route.InterfaceIndex;
+    let interface_metric = match unsafe { GetIpInterfaceEntry(&mut interface) } {
+        NO_ERROR => interface.Metric,
+        _ => 0,
+    };
+    Some(WindowsRoute {
+        index: route.InterfaceIndex,
+        is_on_link: next_hop_on_link,
+        source,
+        metric: route.Metric.saturating_add(interface_metric),
+    })
 }
 
 #[cfg(not(windows))]
@@ -781,6 +846,11 @@ pub fn egress_kind(addr: SocketAddr) -> rc_net::select::EgressKind {
     if rc_net::tunnel::is_peer(addr.ip()) {
         return rc_net::select::EgressKind::VirtualOverlay;
     }
+    // Leaves from a real interface, whatever the routing table says.
+    #[cfg(win_mac_desktop)]
+    if crate::proxy_bypass::is_bypassed(addr) {
+        return rc_net::select::EgressKind::Other;
+    }
     let scope_id = match addr {
         SocketAddr::V4(_) => 0,
         SocketAddr::V6(v6) => v6.scope_id(),
@@ -796,8 +866,8 @@ pub fn egress_kind(addr: SocketAddr) -> rc_net::select::EgressKind {
     }
     let ifaces = egress_snapshot();
     #[cfg(windows)]
-    let kind = match windows_best_route(addr) {
-        Some((if_index, next_hop_on_link)) => classify_route_by_index(if_index, next_hop_on_link, &ifaces),
+    let kind = match windows_best_route(addr, None) {
+        Some(route) => classify_route_by_index(route.index, route.is_on_link, &ifaces),
         None => rc_net::select::EgressKind::Other,
     };
     #[cfg(not(windows))]

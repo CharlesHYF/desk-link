@@ -410,6 +410,18 @@ impl App {
                         b.act(&format!("set\tlan\t{}", lan as u8));
                     }
                 });
+            let mut bypass = snap.bypass_proxy;
+            let bypass_title = tr("绕开代理软件", "Go Around Proxy Apps");
+            Item::new(Lead::Icon(ic::ROUTE), bypass_title)
+                .desc(tr(
+                    "Clash 等软件开着 TUN 模式时，远程画面仍直接从 Wi-Fi 或网线发送",
+                    "With TUN mode on in Clash or a similar app, sessions still go straight out over Wi-Fi or Ethernet",
+                ))
+                .show(ui, |ui| {
+                    if switch(ui, &mut bypass, true, bypass_title).changed() {
+                        b.act(&format!("set\tbypass-proxy\t{}", bypass as u8));
+                    }
+                });
             let check_desc: String = if let Some(what) = &check_fixing {
                 if is_en() {
                     format!("Applying fix: {what}…")

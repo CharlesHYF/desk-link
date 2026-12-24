@@ -429,6 +429,9 @@ pub struct Settings {
     pub public_relays: bool,
     /// Answer LAN discovery for strangers and accept incoming LAN connections from them.
     pub lan_visible: bool,
+    /// Send direct connections past a proxy program's virtual network adapter
+    /// (see `crate::proxy_bypass`).
+    pub bypass_proxy: bool,
     /// Automatically start service when Windows boots.
     pub boot_online: bool,
     /// Allow remote control while the computer is locked.
@@ -483,6 +486,7 @@ impl Default for Settings {
             primary: false,
             public_relays: true,
             lan_visible: true,
+            bypass_proxy: true,
             boot_online: true,
             lock_control: true,
             stay_awake: true,
@@ -546,6 +550,7 @@ impl Settings {
                     Some(("public_relays", v)) => s.public_relays = v.trim() != "0",
                     Some(("relay_primary", v)) => s.primary = v.trim() == "1",
                     Some(("lan_visible", v)) => s.lan_visible = v.trim() != "0",
+                    Some(("bypass_proxy", v)) => s.bypass_proxy = v.trim() != "0",
                     Some(("boot_online", v)) => s.boot_online = v.trim() != "0",
                     Some(("lock_control", v)) => s.lock_control = v.trim() != "0",
                     Some(("stay_awake", v)) => s.stay_awake = v.trim() != "0",
@@ -627,6 +632,7 @@ impl Settings {
             self.builtin_tailscale as u8,
         );
         text += &format!("privacy_look={}\n", self.privacy_look.as_str());
+        text += &format!("bypass_proxy={}\n", self.bypass_proxy as u8);
         if !self.tailnet_blocked.is_empty() {
             let ids: Vec<String> = self.tailnet_blocked.iter().map(ToString::to_string).collect();
             text += &format!("tailnet_blocked={}\n", ids.join(","));
@@ -1073,6 +1079,7 @@ mod tests {
         assert_eq!(Settings::load(&p), Settings::default());
         assert!(Settings::default().public_relays);
         assert!(Settings::default().lan_visible);
+        assert!(Settings::default().bypass_proxy);
         assert!(Settings::default().boot_online);
         assert!(Settings::default().lock_control);
         assert!(Settings::default().stay_awake);
@@ -1091,6 +1098,7 @@ mod tests {
             primary: true,
             public_relays: false,
             lan_visible: false,
+            bypass_proxy: false,
             boot_online: true,
             lock_control: false,
             stay_awake: true,

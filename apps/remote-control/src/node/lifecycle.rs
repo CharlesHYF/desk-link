@@ -219,6 +219,11 @@ impl Node {
             store.save()?;
         }
         let handoff = load_handoff(&handoff_path(&opts.key));
+        #[cfg(win_mac_desktop)]
+        {
+            crate::proxy_bypass::set_enabled(settings.bypass_proxy);
+            crate::proxy_bypass::install();
+        }
         let detoured = net::ipv6_detour().is_some();
         net::set_primary(rc_node::peer_book::primary_of(&settings.relays, settings.primary).cloned().unwrap_or_default());
         let relays = relays_of(&settings, &BTreeMap::new());
@@ -661,6 +666,13 @@ async fn v6_loop(sh: Arc<Shared>) {
         tokio::time::sleep(Duration::from_secs(2)).await;
         if sh.is_stopped() || sh.leaving.load(SeqCst) {
             return;
+        }
+        // Elsewhere a proxy does not change the interface Tailscale picks.
+        #[cfg(win_mac_desktop)]
+        if cfg!(windows)
+            && let Some(tailnet) = sh.tailnet.get()
+        {
+            tailnet.set_real_interfaces(crate::proxy_bypass::real_interfaces());
         }
         let now = net::ipv6_detour().is_some();
         if now == sh.detoured.load(SeqCst) {

@@ -59,6 +59,8 @@ const CAPTIVE_PORTAL_URL: &str = "http://captive.apple.com/hotspot-detect.html";
 pub struct DoctorInput {
     pub public_relays: bool,
     pub lan_visible: bool,
+    /// Direct connections go past a proxy program's virtual adapter.
+    pub bypass_proxy: bool,
     /// Configured self-hosted relays; each inner Vec holds one relay's URLs (e.g. v4 + v6).
     pub own_relays: Vec<Vec<RelayUrl>>,
 }
@@ -261,6 +263,7 @@ pub fn run_cli(args: DoctorArgs) -> Result<()> {
     let input = DoctorInput {
         public_relays: settings.public_relays,
         lan_visible: settings.lan_visible,
+        bypass_proxy: settings.bypass_proxy,
         own_relays: settings.relays,
     };
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
@@ -484,6 +487,8 @@ struct LocalEnv {
     /// Set when `ipv6_detour` originates from a local TUN/VPN adapter (e.g. Clash TUN with IPv6)
     /// rather than an external side router.
     ipv6_detour_tun: Option<String>,
+    /// DeskLink's direct connections go past the proxy's virtual adapter (`crate::proxy_bypass`).
+    proxy_bypassed: bool,
     system_proxy: Option<String>,
     firewall: FirewallState,
     net_profile: NetProfileState,
@@ -514,6 +519,12 @@ struct OwnRelayProbe {
 /// Runs the full local + network diagnostic suite.
 pub async fn diagnose(input: DoctorInput) -> DoctorReport {
     let started = Instant::now();
+    // This process may have no endpoint of its own that already did this.
+    #[cfg(win_mac_desktop)]
+    {
+        crate::proxy_bypass::set_enabled(input.bypass_proxy);
+        crate::proxy_bypass::install();
+    }
     let mut local = tokio::task::spawn_blocking(inspect_local_env).await.unwrap_or_default();
 
     // Build probe URLs strictly honoring `input.public_relays`.
@@ -534,11 +545,16 @@ pub async fn diagnose(input: DoctorInput) -> DoctorReport {
 
     let gw_v4 = local.primary_physical.as_ref().and_then(|a| a.gateway_v4);
     let has_v6_detour = local.ipv6_detour.is_some();
-    let (dns_anomaly, net_report, router_url) = tokio::join!(
+    let is_past_proxy = local.proxy_bypassed && input.public_relays;
+    let (dns_anomaly, mut net_report, router_url, nat) = tokio::join!(
         probes::check_dns_anomaly(&all_probe_urls),
         probes::net_report(&all_probe_urls, rc_relay::tls::ca(), has_v6_detour),
         probe_router_url(gw_v4),
+        async { if is_past_proxy { probes::nat_past_proxy().await } else { None } },
     );
+    if let (Some(report), Some(nat)) = (&mut net_report, nat) {
+        use_nat_past_proxy(report, nat);
+    }
     local.router_url = router_url;
 
     // Per-own-relay detailed status (concurrent follow-up for HTTPS errors & missed QAD probes).
@@ -869,6 +885,20 @@ fn format_adapter_label(friendly: &str, desc: &str) -> String {
     }
 }
 
+/// Sessions go around the proxy, so its own NAT and UDP policy do not matter.
+fn use_nat_past_proxy(report: &mut NetReport, nat: rc_net::stun::Nat) {
+    report.udp_v4 = true;
+    report.global_v4 = Some(nat.mapped);
+    report.mapping_varies_by_dest_ipv4 = nat.is_symmetric;
+}
+
+fn is_proxy_bypassed() -> bool {
+    #[cfg(win_mac_desktop)]
+    return crate::proxy_bypass::is_bypassed(([1, 1, 1, 1], 53).into());
+    #[cfg(not(win_mac_desktop))]
+    false
+}
+
 fn inspect_local_env() -> LocalEnv {
     let egress_v4_domestic = probe_egress_v4("223.5.5.5:53");
     let egress_v4_intl = probe_egress_v4("1.1.1.1:53");
@@ -1049,6 +1079,7 @@ fn inspect_local_env() -> LocalEnv {
         ipv6_reg_disabled: check_ipv6_registry_disabled(),
         ipv6_detour,
         ipv6_detour_tun,
+        proxy_bypassed: is_proxy_bypassed(),
         system_proxy: read_system_proxy(),
         firewall: check_firewall_state(),
         net_profile,
@@ -1940,7 +1971,33 @@ fn build_report(
     }
 
     // 2. Proxy / TUN / Virtual LAN
-    if local.tun_adapter_name.is_some() || fake_ip.is_some() {
+    if local.proxy_bypassed {
+        let adapter = local.tun_adapter_name.as_ref().or(local.split_tun_adapter_name.as_ref());
+        items.push(CheckItem {
+            id: "proxy",
+            level: Level::Ok,
+            title: tr(
+                "代理软件开着 TUN 模式，DeskLink 已自动绕开",
+                "A proxy app has TUN mode on; DeskLink goes around it",
+            )
+            .into(),
+            detail: match adapter {
+                Some(name) if is_en() => format!("The proxy uses {name}; sessions go straight out over the real network adapter"),
+                Some(name) => format!("代理软件使用 {name}，远程画面直接从真实网卡发送"),
+                None => tr(
+                    "远程画面直接从真实网卡发送",
+                    "Sessions go straight out over the real network adapter",
+                )
+                .into(),
+            },
+            guidance: tr(
+                "不需要处理。这个功能可以在设置的「绕开代理软件」里关闭。",
+                "Nothing to do. This can be turned off under \"Go Around Proxy Apps\" in Settings.",
+            )
+            .into(),
+            actions: Vec::new(),
+        });
+    } else if local.tun_adapter_name.is_some() || fake_ip.is_some() {
         let mut detail_parts = Vec::new();
         if let Some(name) = &local.tun_adapter_name {
             detail_parts.push(if is_en() {
@@ -3381,7 +3438,7 @@ mod tests {
 
     #[test]
     fn report_uses_native_platform_and_only_observed_network_settings() {
-        let input = DoctorInput { public_relays: true, lan_visible: true, own_relays: vec![] };
+        let input = DoctorInput { public_relays: true, lan_visible: true, bypass_proxy: true, own_relays: vec![] };
         let local = LocalEnv {
             firewall: if cfg!(target_os = "linux") { FirewallState::Unknown } else { FirewallState::Disabled },
             system_proxy: Some("127.0.0.1:7890".into()),
@@ -3432,6 +3489,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: None,
             firewall: FirewallState::Allowed,
             net_profile: NetProfileState::PrivateOrDomain,
@@ -3444,6 +3502,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: false,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![vec!["https://relay.example.com:7843/".parse().unwrap()]],
         };
         let own = vec![OwnRelayProbe {
@@ -3484,7 +3543,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn single_public_network_targets_its_guid_and_keeps_settings() {
-        let input = DoctorInput { public_relays: true, lan_visible: true, own_relays: vec![] };
+        let input = DoctorInput { public_relays: true, lan_visible: true, bypass_proxy: true, own_relays: vec![] };
         let id = windows::core::GUID::from_u128(0xaabbccdd_1234_5678_9abc_def012345678);
         let local = LocalEnv {
             net_profile: NetProfileState::Public,
@@ -3508,7 +3567,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn multiple_public_networks_list_names_and_only_offer_settings() {
-        let input = DoctorInput { public_relays: true, lan_visible: true, own_relays: vec![] };
+        let input = DoctorInput { public_relays: true, lan_visible: true, bypass_proxy: true, own_relays: vec![] };
         let local = LocalEnv {
             net_profile: NetProfileState::Public,
             public_networks: vec![
@@ -3592,6 +3651,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: None,
             firewall: FirewallState::Blocked,
             net_profile: NetProfileState::Public,
@@ -3605,6 +3665,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: true,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![],
         };
         let mut nr = NetReport::default();
@@ -3653,6 +3714,32 @@ mod tests {
     }
 
     #[test]
+    fn a_proxy_that_blocks_udp_does_not_matter_when_gone_around() {
+        let mut report = NetReport::default();
+        report.global_v4 = Some("9.9.9.9:6000".parse().unwrap());
+        report.mapping_varies_by_dest_ipv4 = Some(true);
+        let mapped = "8.8.4.4:5000".parse().unwrap();
+        use_nat_past_proxy(&mut report, rc_net::stun::Nat { mapped, is_symmetric: Some(false) });
+        assert!(report.udp_v4);
+        assert_eq!(report.global_v4, Some(mapped));
+        assert_eq!(report.mapping_varies_by_dest_ipv4, Some(false));
+    }
+
+    #[test]
+    fn a_proxy_that_is_gone_around_needs_no_action() {
+        let input = DoctorInput { public_relays: true, lan_visible: true, bypass_proxy: true, own_relays: vec![] };
+        let fake_ip = || DnsAnomaly::FakeIp { host: "aps1-1.relay.n0.iroh.link".into(), ip: Ipv4Addr::new(198, 18, 0, 12) };
+        for proxy_bypassed in [true, false] {
+            let local = LocalEnv { tun_adapter_name: Some("Meta".into()), proxy_bypassed, ..LocalEnv::default() };
+            let rep = build_report(&input, &local, Some(fake_ip()), None, 4, &[], None, None, 200);
+            let proxy: Vec<_> = rep.items.iter().filter(|i| i.id == "proxy").collect();
+            assert_eq!(proxy.len(), 1);
+            assert_eq!(proxy[0].level == Level::Ok, proxy_bypassed);
+            assert_eq!(proxy[0].actions.is_empty(), proxy_bypassed);
+        }
+    }
+
+    #[test]
     fn probe_own_relay_https_reports_real_error_never_builder_error() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -3692,6 +3779,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: None,
             firewall: FirewallState::Allowed,
             net_profile: NetProfileState::PrivateOrDomain,
@@ -3701,6 +3789,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: true,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![],
         };
         let mut nr = NetReport::default();
@@ -3753,6 +3842,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: None,
             firewall: FirewallState::Allowed,
             net_profile: NetProfileState::PrivateOrDomain,
@@ -3762,6 +3852,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: true,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![],
         };
 
@@ -3900,6 +3991,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: None,
             firewall: FirewallState::OutboundBlocked,
             net_profile: NetProfileState::PrivateOrDomain,
@@ -3909,6 +4001,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: false,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![vec!["https://relay.example.com:7843/".parse().unwrap()]],
         };
         let mut nr = NetReport::default();
@@ -3970,6 +4063,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: None,
             firewall: FirewallState::Allowed,
             net_profile: NetProfileState::PrivateOrDomain,
@@ -3979,6 +4073,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: true,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![vec!["https://sg-relay.example.com:7843/".parse().unwrap()]],
         };
         let mut nr = NetReport::default();
@@ -4044,6 +4139,7 @@ mod tests {
             ipv6_reg_disabled: false,
             ipv6_detour: None,
             ipv6_detour_tun: None,
+            proxy_bypassed: false,
             system_proxy: Some("127.0.0.1:7897".into()),
             firewall: FirewallState::Allowed,
             net_profile: NetProfileState::PrivateOrDomain,
@@ -4053,6 +4149,7 @@ mod tests {
         let input = DoctorInput {
             public_relays: false,
             lan_visible: true,
+            bypass_proxy: true,
             own_relays: vec![vec!["https://sg.example.com:7843/".parse().unwrap()]],
         };
         let mut nr = NetReport::default();

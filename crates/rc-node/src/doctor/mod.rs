@@ -55,6 +55,23 @@ pub async fn net_report(urls: &[RelayUrl], ca: CaTlsConfig, disable_v6: bool) ->
     report
 }
 
+/// The router's NAT as this computer sees it when it goes around a proxy's TUN adapter.
+/// Relay probes cannot tell: the proxy answers their names with fake addresses.
+pub async fn nat_past_proxy() -> Option<rc_net::stun::Nat> {
+    let builder = Endpoint::builder(presets::Minimal)
+        .relay_mode(RelayMode::Disabled)
+        .clear_ip_transports()
+        .bind_addr("0.0.0.0:0".parse::<SocketAddr>().expect("valid"))
+        .expect("valid bind address");
+    let ep = tokio::time::timeout(Duration::from_secs(3), builder.bind())
+        .await
+        .ok()?
+        .ok()?;
+    let nat = rc_net::stun::check_nat(&ep).await;
+    let _ = tokio::time::timeout(Duration::from_secs(1), ep.close()).await;
+    nat
+}
+
 #[derive(Default)]
 pub struct RelayTimings {
     pub https_ms: Option<u64>,

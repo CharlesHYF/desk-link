@@ -247,6 +247,7 @@ impl Node {
                 (_, None) => Err(anyhow!("bad addr")),
             },
             "term-proxy" => self.ensure_term_proxy(),
+            "bypass-proxy" => Ok((self.sh.st.lock().unwrap().settings.bypass_proxy as u8).to_string()),
             "tunnel" => self.tailnet().and_then(|t| t.issue_ticket()).map(|ticket| ticket.to_string()),
             "tailscale-login" => self.sign_in_tailscale(),
             "tailscale-logout" => self.sign_out_tailscale(),
@@ -261,6 +262,7 @@ impl Node {
                 match key {
                     "public" => Ok(self.settings(|s| s.public_relays = on)),
                     "lan" => Ok(self.settings(|s| s.lan_visible = on)),
+                    "bypass-proxy" => Ok(self.settings(|s| s.bypass_proxy = on)),
                     "boot" => Ok(self.settings(|s| s.boot_online = on)),
                     "lock" => Ok(self.settings(|s| s.lock_control = on)),
                     "awake" => Ok(self.settings(|s| s.stay_awake = on)),
@@ -453,7 +455,7 @@ impl Node {
         }
         let s = &st.settings;
         out += &format!(
-            "settings\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "settings\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             s.shown_name(),
             s.name,
             s.public_relays as u8,
@@ -470,6 +472,7 @@ impl Node {
             s.wake_display_on_connect as u8,
             s.privacy_screen as u8,
             s.privacy_look.as_str(),
+            s.bypass_proxy as u8,
         );
         out += &format!("control\t{}\t{}\t{}\n", s.allow_control as u8, s.allow_commands as u8, s.ai_admin as u8);
         out += &self.assist_line(&st);

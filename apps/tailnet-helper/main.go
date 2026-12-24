@@ -32,7 +32,7 @@ var errInvalidCommand = errors.New("命令无效")
 
 // command 是父进程从标准输入发来的一行 JSON。
 type command struct {
-	// Name 为 allow、revoke、identity、forget、scan、login 或 logout。
+	// Name 为 allow、revoke、identity、interfaces、forget、scan、login 或 logout。
 	Name string `json:"command"`
 	// Token 是十六进制令牌，用于 allow 和 revoke。
 	Token string `json:"token"`
@@ -41,6 +41,8 @@ type command struct {
 	deviceIdentity
 	// Blocked 是不再自动添加的设备公钥，用于 identity。
 	Blocked []string `json:"blocked"`
+	// realInterfaces 用于 interfaces，两个编号都为 0 表示恢复原来的方式。
+	realInterfaces
 }
 
 // readyEvent 在回环端口可用后发出一次。
@@ -247,6 +249,10 @@ func runCommand(ctx context.Context, received command, relay *loopback, node *ta
 		}
 
 		node.finder.setSelf(received.deviceIdentity, received.Blocked)
+
+		return nil
+	case "interfaces":
+		node.useInterfaces(received.realInterfaces)
 
 		return nil
 	case "forget":

@@ -282,6 +282,7 @@ Settings (as on the Settings page; the ones not given stay as they are):
   revoke <id|rc1…>     remove an authorized controller from the device list (repeatable)
   public on|off        public relay assist
   lan on|off           LAN discovery
+  bypass-proxy on|off  send direct connections past a proxy program's virtual adapter (on by default)
   name <name>          this computer's name (\"\" for the computer name)
   language auto|zh|en
   boot on|off          start with Windows (service) or at login (macOS)
@@ -394,10 +395,10 @@ fn set_requests(items: &[String]) -> Result<Vec<(String, String)>> {
                 }
                 switches.push((format!("language {value}"), format!("set-language\t{value}")));
             }
-            "public" | "lan" | "boot" | "lock" | "awake" | "host-only" | "fleet" | "ai-admin" | "allow-control" | "allow-commands" | "allow-assist" | "allow-password" => {
+            "public" | "lan" | "bypass-proxy" | "boot" | "lock" | "awake" | "host-only" | "fleet" | "ai-admin" | "allow-control" | "allow-commands" | "allow-assist" | "allow-password" => {
                 switches.push((format!("{key} {value}"), format!("set\t{key}\t{}", on()?)));
             }
-            _ => bail!("unknown setting `{key}` (one of relay, allow, revoke, public, lan, name, language, boot, lock, awake, host-only, fleet, ai-admin, allow-control, allow-commands, allow-assist, allow-password)"),
+            _ => bail!("unknown setting `{key}` (one of relay, allow, revoke, public, lan, bypass-proxy, name, language, boot, lock, awake, host-only, fleet, ai-admin, allow-control, allow-commands, allow-assist, allow-password)"),
         }
     }
     relays.reverse();
@@ -786,6 +787,7 @@ mod tests {
             "the name first, the first relay last (it ends up the chosen one)"
         );
         assert_eq!(lines(&["lan", "on", "language", "en", "name", ""]), ["set-name\t", "set\tlan\t1", "set-language\ten"]);
+        assert_eq!(lines(&["bypass-proxy", "off"]), ["set\tbypass-proxy\t0"]);
         assert_eq!(lines(&["name", "a\tb"]), ["set-name\ta b"]);
     }
 

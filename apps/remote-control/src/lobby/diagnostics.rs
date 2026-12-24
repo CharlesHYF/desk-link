@@ -142,6 +142,7 @@ fn write_settings(output: &mut String, snap: &Snap) {
         ("wake_display", snap.wake_display_on_connect),
         ("public_nodes", snap.public),
         ("lan_visible", snap.lan),
+        ("bypass_proxy", snap.bypass_proxy),
         ("host_only", snap.host_only),
         ("being_controlled", snap.hosting.is_some()),
     ];
