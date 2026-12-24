@@ -1096,7 +1096,7 @@ fn is_vm_adapter(label_lower: &str) -> bool {
     [
         "vethernet",
         "wsl",
-        "hyper-v",
+        "hyper-v virtual",
         "vmware",
         "virtualbox",
         "vbox",

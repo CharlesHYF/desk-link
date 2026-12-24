@@ -85,11 +85,12 @@ pub fn respond(ep: Endpoint, answer: Answerer) -> tokio::task::JoinHandle<()> {
 
 /// Whether an adapter label looks like a local host-only / VM virtual switch
 /// (WSL, Hyper-V, VMware, VirtualBox, Docker) that should never shadow a
-/// physical LAN reply from the same peer.
+/// physical LAN reply from the same peer. Inside a Hyper-V machine the main
+/// network card is "Microsoft Hyper-V Network Adapter", which is not one.
 pub(crate) fn is_virtual_adapter_label(label: &str) -> bool {
     let lower = label.to_lowercase();
     let name = lower.split_whitespace().next().unwrap_or_default();
-    ["vethernet", "wsl", "hyper-v", "vmware", "virtualbox", "docker"]
+    ["vethernet", "wsl", "hyper-v virtual", "vmware", "virtualbox", "docker"]
         .iter().any(|k| lower.contains(k))
         || ["veth", "virbr", "vmnet", "vboxnet", "br-", "lxcbr", "podman"]
             .iter().any(|prefix| name.starts_with(prefix))
@@ -219,6 +220,12 @@ pub(crate) fn usable_ipv4(addr: Ipv4Addr) -> bool {
         }
         for label in ["wlan0", "utun2", "tailscale0", "ZeroTier One", "Ethernet Wireless Bridge"] {
             assert!(!is_virtual_adapter_label(label), "{label}");
+        }
+        for label in ["以太网 Microsoft Hyper-V Network Adapter", "Ethernet 2 Microsoft Hyper-V Network Adapter #2"] {
+            assert!(!is_virtual_adapter_label(label), "{label}");
+        }
+        for label in ["vEthernet (Default Switch) Hyper-V Virtual Ethernet Adapter", "以太网 3 Hyper-V Virtual Ethernet Adapter"] {
+            assert!(is_virtual_adapter_label(label), "{label}");
         }
         for ip in ["198.18.0.1", "198.19.255.254", "169.254.2.4", "127.0.0.1"] {
             assert!(!usable_ipv4(ip.parse().unwrap()), "{ip}");
