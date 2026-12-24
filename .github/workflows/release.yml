@@ -89,7 +89,6 @@ jobs:
           cp target/release/desklink target/release/desklink-cleanup build/
           bash apps/tailnet-helper/build.sh darwin arm64 build/tailnet-helper
       - name: 放好签名钥匙串
-        if: github.ref_type == 'tag'
         env:
           KEYCHAIN: ${{ secrets.MAC_SIGNING_KEYCHAIN }}
           KEYCHAIN_PASSWORD: ${{ secrets.MAC_SIGNING_KEYCHAIN_PASSWORD }}
@@ -98,9 +97,7 @@ jobs:
         run: |
           version=${RC_BUILD_VERSION#v}
           RC_BUILD_VERSION=$version RC_SIGN_MODE=dev-cert bash apps/remote-control/macos/make-app.sh build/desklink build/app build/tailnet-helper
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            codesign -dvv build/app/DeskLink.app 2>&1 | grep -q "Authority=DeskLink Signing"
-          fi
+          codesign -dvv build/app/DeskLink.app 2>&1 | grep -q "Authority=DeskLink Signing"
           mkdir -p dist
           ditto -c -k --norsrc --noextattr --keepParent build/app/DeskLink.app "dist/DeskLink-$version-macos.zip"
           bash apps/remote-control/macos/make-dmg.sh build/app/DeskLink.app "dist/DeskLink-$version-macos.dmg"
@@ -111,7 +108,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: [installer, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 20
