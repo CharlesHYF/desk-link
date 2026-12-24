@@ -72,6 +72,8 @@ mod cover_art;
 mod qsv;
 mod quality;
 #[cfg(windows)]
+mod repeat_frame;
+#[cfg(windows)]
 mod setup;
 #[cfg(windows)]
 mod snapshot;

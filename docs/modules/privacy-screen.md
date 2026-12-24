@@ -53,6 +53,7 @@
 
 - 两个平台和设置页的预览都用 `CoverArt` 画出的像素，预览和实际显示一致。
 - 画面只由经过的时间决定，不读取屏幕内容，也不会露出桌面。
+- Windows 上遮罩每重画一次，系统就送来一帧采集画面。`repeat_frame.rs` 在显卡上和上一帧比较，完全相同就不编码，桌面不动时不占编码器和带宽。画面一直在动时每半秒才比较一次，避免拖慢帧率。
 - 按 540 行左右的高度计算再整数倍放大，每秒 24 次，4K 屏幕不会多占处理器。
 - 设置里的名称认不出时用默认效果。画不出来时 Windows 填黑，Mac 露出深色底，屏幕始终是遮住的。
 
@@ -62,7 +63,7 @@
 ## 测试
 - `cargo test -p remote-control --bin desklink privacy`：设置读写、哪些来访会遮、旧版控制端的请求被拒绝、工具栏只显示状态、每种效果会动并铺满各种尺寸的屏幕。
 - `cargo test -p remote-control --bin desklink cover_art`：Mac 图层显示的像素和画出来的一致。
-- `tools/vm_host.py privacy` 和 `tools/vm_host.py crash`：在 Windows 虚拟机里检查屏幕变黑、本机鼠标不起作用、断开和强制结束时先锁屏再撤遮罩。`tools/vm_host.py looks` 检查三种动态效果有画面、在动、占用的处理器不多，控制端看到的仍是桌面。被控端屏幕上真正显示的画面从虚拟机的 VNC 读取，VNC 发出的键鼠在 Windows 里等同于本机键鼠。先在虚拟机的 `.vmx` 文件里加上：
+- `tools/vm_host.py privacy` 和 `tools/vm_host.py crash`：在 Windows 虚拟机里检查屏幕变黑、本机鼠标不起作用、断开和强制结束时先锁屏再撤遮罩。`tools/vm_host.py looks` 检查三种动态效果有画面、在动、占用的处理器不多，控制端看到的仍是桌面，桌面不动时不重复编码。被控端屏幕上真正显示的画面从虚拟机的 VNC 读取，VNC 发出的键鼠在 Windows 里等同于本机键鼠。先在虚拟机的 `.vmx` 文件里加上：
 
   ```text
   RemoteDisplay.vnc.enabled = "TRUE"

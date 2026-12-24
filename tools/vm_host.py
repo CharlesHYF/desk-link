@@ -38,6 +38,9 @@ MIN_ART_SHARE = 0.002
 MAX_LOOK_CPU = 0.5
 LOOK_SECONDS = 5
 
+# 桌面没有变化时控制端每秒最多收到几帧，时钟和光标仍会偶尔更新画面。
+MAX_STILL_FPS = 5
+
 # 强制结束后恢复在线的时限，单位秒。
 RECOVERY_LIMIT = 15
 
@@ -479,13 +482,27 @@ class HostRun(AssistRun):
         self.ask_windows("set", "privacy-look", ANIMATED_LOOKS[0])
         # 前面单独显示效果时桌面本来就会露出来，不能算进会话
         start = len(self.read_states())
-        viewer, _, script = self.open_own_view(12, "look-session")
+        viewer, log, script = self.open_own_view(12, "look-session")
         time.sleep(1.5)
         self.check_motion("会话中的效果")
         seen = self.shoot(script, "look-picture")
         self.expect("控制端看到桌面", seen > MIN_PICTURE_SHARE, f"亮的部分 {seen:.1%}")
         self.expect("会话正常结束", self.wait_exit(viewer, 25))
+        rate = self.read_still_rate(log)
+        self.expect("桌面不动时不重复编码", 0 <= rate <= MAX_STILL_FPS, f"每秒 {rate} 帧")
         self.check_uncover("断开", start)
+
+    @staticmethod
+    def read_still_rate(log: Path) -> int:
+        """
+        会话后一半时间里每秒帧数的中位数，开头几秒在补清晰度所以不算，没有数据时返回 -1
+        """
+        text = log.read_text(encoding="utf-8", errors="replace")
+        rates: list[int] = []
+        for rate in re.findall(r"^ +\d+s +(\d+) fps", text, re.MULTILINE):
+            rates.append(int(rate))
+        later = sorted(rates[len(rates) // 2 :])
+        return later[len(later) // 2] if later else -1
 
     def check_crash(self) -> None:
         """

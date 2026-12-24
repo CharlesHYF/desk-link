@@ -1938,6 +1938,18 @@ fn stream(
     }
     sh.want_key.store(true, Ordering::Relaxed);
 
+    // Every repaint of an animated cover brings a captured frame, though the
+    // cover is not in it: a still screen would be encoded over and over.
+    let mut repeats = (overlay_active(sh) && crate::privacy_look::CoverLook::selected().is_animated())
+        .then(|| {
+            let sources = match cap.agent_ring() {
+                Some(ring) => ring,
+                None => vec![cap.image(gpu)?.clone()],
+            };
+            crate::repeat_frame::RepeatCheck::new(gpu, &sources)
+        })
+        .and_then(|check| check.inspect_err(|e| log!("frames of a still screen are encoded again: {e:#}")).ok());
+
     let freq = qpc_freq();
     let mut cur_pace_fps = effective_pace_fps(fps, sh.throttle_fps.load(Ordering::Relaxed));
     let mut pace = Pace::new(cur_pace_fps, refresh);
@@ -2054,6 +2066,7 @@ fn stream(
             verify_on_resume = true;
             cap.set_paused(true);
             pending = None;
+            if let Some(check) = &mut repeats { check.forget(); }
             refine_until = None;
             no_output_since = None;
             due = None;
@@ -2098,16 +2111,26 @@ fn stream(
             if throttle > 0 { wait.min(Duration::from_millis(50)) } else { wait }
         };
         let wait_ms = wait.as_micros().div_ceil(1000) as u32;
+        let mut is_repeat = false;
         let grab = match &conv {
             // The agent's slot is converted when it is encoded (below), not on
             // every captured frame: a 144 Hz screen streamed at 60 fps brings
             // more than twice as many.
             Convert::Nv12Agent(_, _) | Convert::AyuvAgent(_, _) => cap
-                .grab_agent_with(wait_ms, |_| {})
+                .grab_agent_with(wait_ms, |slot| {
+                    is_repeat = repeats.as_mut().is_some_and(|check| check.is_repeat(gpu, slot, Instant::now()));
+                })
                 .expect("agent conversions are only constructed for Agent capture"),
-            _ => cap.grab(gpu, wait_ms),
+            _ => {
+                let grab = cap.grab(gpu, wait_ms);
+                if matches!(grab, Ok(Grab::New { .. })) {
+                    is_repeat = repeats.as_mut().is_some_and(|check| check.is_repeat(gpu, 0, Instant::now()));
+                }
+                grab
+            }
         }.context(backend)?;
         match grab {
+            Grab::New { .. } if is_repeat => {}
             Grab::New { present_qpc } => {
                 pending = Some(present_qpc);
                 have_image = true;
@@ -2286,6 +2309,7 @@ fn stream(
                         if pic_slots.ready_idx.is_none() {
                             have_image = false;
                         }
+                        if let Some(check) = &mut repeats { check.forget(); }
                         pic_dirty = false;
                         pending = None;
                         refining = false;
@@ -2301,6 +2325,7 @@ fn stream(
                         if pic_slots.ready_idx.is_none() {
                             have_image = false;
                         }
+                        if let Some(check) = &mut repeats { check.forget(); }
                         pic_dirty = false;
                         pending = None;
                         refining = false;
