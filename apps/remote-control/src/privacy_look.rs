@@ -12,6 +12,10 @@ use crate::i18n::tr;
 const BASE_HEIGHT: u32 = 540;
 /// 极光左右方向变化平缓，相邻两列用同样的颜色，只算一次。
 const AURORA_COLUMN: usize = 2;
+/// 光带下沿以下淡出的高度，占画面高度的比例。
+const CURTAIN_EDGE: f32 = 0.04;
+/// 光带的颜色分成多少级，每帧算一次，画每个像素时直接取。
+const SHADE_STEPS: usize = 256;
 /// 每秒画多少次。
 pub const FRAMES_PER_SECOND: u32 = 24;
 
@@ -197,16 +201,17 @@ impl CoverArt {
             let position = ((noise(star, 3) * width) as i32, (noise(star, 4) * height) as i32);
             self.add(position.0, position.1, [150.0 * twinkle, 165.0 * twinkle, 190.0 * twinkle]);
         }
+        let shades = curtain_shades();
         for x in (0..self.width).step_by(AURORA_COLUMN) {
             let along = x as f32 / width;
             for curtain in 0..3 {
-                self.draw_curtain(x, along, curtain as f32, seconds);
+                self.draw_curtain(x, along, curtain as f32, seconds, &shades);
             }
         }
     }
 
     /// 一条光带从第 `x` 列开始的两列：下沿清楚，往上慢慢变淡并从绿变紫。
-    fn draw_curtain(&mut self, x: usize, along: f32, curtain: f32, seconds: f32) {
+    fn draw_curtain(&mut self, x: usize, along: f32, curtain: f32, seconds: f32, shades: &Shades) {
         let time = seconds * (0.16 + 0.05 * curtain) + curtain * 9.0;
         let sway = (along * 4.3 + time).sin() * 0.09 + (along * 9.7 - time * 1.7).sin() * 0.035;
         let base = 0.48 + 0.13 * curtain + sway;
@@ -218,21 +223,38 @@ impl CoverArt {
 
         let reach = 0.26 + 0.16 * (along * 7.0 + time * 1.1).sin().abs();
         let height = self.height as f32;
-        let top = ((base - reach) * height).max(0.0) as usize;
-        let bottom = ((base + 0.04) * height).clamp(0.0, height) as usize;
+        let to_row = |place: f32| (place * height).ceil().clamp(0.0, height) as usize;
+        let (top, middle, bottom) = (to_row(base - reach), to_row(base), to_row(base + CURTAIN_EDGE));
         let columns = x..(x + AURORA_COLUMN).min(self.width);
-        for y in top..bottom {
-            let above = base - y as f32 / height;
-            let light = if above >= 0.0 { 1.0 - above / reach } else { 1.0 + above / 0.04 };
-            let light = light.clamp(0.0, 1.0).powi(2) * strength;
-            let violet = (above / reach).clamp(0.0, 1.0);
-            let color = [30.0 + 120.0 * violet, 210.0 - 150.0 * violet, 120.0 + 70.0 * violet];
-            let color = color.map(|channel| (channel * light) as u32);
-            for pixel in &mut self.pixels[y * self.width..][columns.clone()] {
-                *pixel = add_color(*pixel, color);
+        let strength = (strength * 256.0) as u32;
+        // 每往下一行，在颜色表里前进固定的距离，用带 16 位小数的整数表示，避免逐行换算小数
+        let to_shade = |ratio: f32| (ratio * SHADE_STEPS as f32 * 65536.0) as usize;
+        for (rows, size) in [(top..middle, reach), (middle..bottom, CURTAIN_EDGE)] {
+            let mut place = to_shade(1.0 + (rows.start as f32 / height - base) / size);
+            let step = to_shade(1.0 / (size * height));
+            for row in self.pixels.chunks_exact_mut(self.width).take(rows.end).skip(rows.start) {
+                let shade = shades[(place >> 16).min(shades.len() - 1)];
+                place += step;
+                let color = shade.map(|channel| channel * strength >> 8);
+                for pixel in &mut row[columns.clone()] {
+                    *pixel = add_color(*pixel, color);
+                }
             }
         }
     }
+}
+
+/// 光带从上端到下沿的颜色，前一半在下沿以上，后一半是下沿以下的淡出。
+type Shades = [[u32; 3]; SHADE_STEPS * 2];
+
+fn curtain_shades() -> Shades {
+    std::array::from_fn(|step| {
+        let place = step as f32 / SHADE_STEPS as f32;
+        let light = (1.0 - (1.0 - place).abs()).powi(2);
+        let violet = (1.0 - place).max(0.0);
+        let color = [30.0 + 120.0 * violet, 210.0 - 150.0 * violet, 120.0 + 70.0 * violet];
+        color.map(|channel| (channel * light) as u32)
+    })
 }
 
 fn green(brightness: f32) -> [f32; 3] {
