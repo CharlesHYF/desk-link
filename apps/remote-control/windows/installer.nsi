@@ -76,8 +76,8 @@ LangString FolderText ${LANG_SIMPCHINESE} "选择 ${PRODUCT} 的安装位置，�
 LangString FolderText ${LANG_ENGLISH} "Choose where to install ${PRODUCT}. It goes into a ${PRODUCT} folder there. Choosing another place moves an existing installation."
 LangString WrongDisk ${LANG_SIMPCHINESE} "${PRODUCT} 只能装在这台电脑的 NTFS 磁盘上，不能是 U 盘或网络磁盘。"
 LangString WrongDisk ${LANG_ENGLISH} "${PRODUCT} can only be installed on an NTFS disk of this computer, not on a removable or network drive."
-LangString HasOtherFiles ${LANG_SIMPCHINESE} "$INSTDIR 里已经有其他文件，请换一个位置。"
-LangString HasOtherFiles ${LANG_ENGLISH} "$INSTDIR already holds other files. Choose another place."
+LangString HasOtherFiles ${LANG_SIMPCHINESE} "$INSTDIR 里已经有其他文件，或者它是指向别处的链接，请换一个位置。"
+LangString HasOtherFiles ${LANG_ENGLISH} "$INSTDIR already holds other files or is a link. Choose another place."
 LangString FinishRun ${LANG_SIMPCHINESE} "打开 ${PRODUCT}"
 LangString FinishRun ${LANG_ENGLISH} "Open ${PRODUCT}"
 LangString NeedsWindows ${LANG_SIMPCHINESE} "${PRODUCT} 需要 64 位的 Windows 10 或更新的系统。"
@@ -154,6 +154,15 @@ Function CheckFolder
   ${EndIf}
 
   ${If} $INSTDIR == $Previous
+    Return
+  ${EndIf}
+
+  ; 链接本身仍归创建它的人所有，之后能改到别处，1024 表示是链接
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r2'
+  IntOp $1 $2 & 1024
+  ${If} $2 != -1
+  ${AndIf} $1 <> 0
+    StrCpy $0 "$(HasOtherFiles)"
     Return
   ${EndIf}
 
