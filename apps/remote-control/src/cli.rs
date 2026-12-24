@@ -14,7 +14,7 @@ use rc_ident::{
 };
 
 use crate::{
-    log, net, node,
+    net, node,
     store::{self, Settings, Store},
     vdisplay, vdisplay_driver,
 };
@@ -112,7 +112,9 @@ async fn scan(total: Duration, s: &Store, me: &iroh::EndpointId) -> Result<()> {
         for f in crate::discovery::scan(Duration::from_secs(1), me).await? {
             if seen.insert(f.id) {
                 let listed = s.get(&f.id).is_some();
-                log!("found {} {:<16} at {}{}", f.id, f.name, f.addr, if listed { ", in the device list" } else { "" });
+                // The addresses are what this command is asked for; `log!` would hide them.
+                let listed = if listed { ", in the device list" } else { "" };
+                println!("[{:>8.3}] found {} {:<16} at {}{listed}", crate::stats::now_us() as f64 / 1e6, f.id, f.name, f.addr);
             }
         }
     }

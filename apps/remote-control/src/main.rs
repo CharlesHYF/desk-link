@@ -21,6 +21,7 @@ mod doctor;
 mod goaway;
 mod i18n;
 mod ident;
+mod log_address;
 mod meet;
 mod net;
 mod node;
@@ -71,7 +72,8 @@ mod headless;
 macro_rules! log {
     ($($t:tt)*) => {{
         if !$crate::stats::QUIET.load(std::sync::atomic::Ordering::Relaxed) {
-            let line = format!("[{:>8.3}] {}", $crate::stats::now_us() as f64 / 1e6, format!($($t)*));
+            let text = $crate::log_address::hide_addresses(&format!($($t)*));
+            let line = format!("[{:>8.3}] {text}", $crate::stats::now_us() as f64 / 1e6);
             if $crate::stats::LOG_STDERR.load(std::sync::atomic::Ordering::Relaxed) {
                 eprintln!("{line}");
             } else if !$crate::service::write_log_line(&line) {
@@ -583,9 +585,9 @@ fn main() -> Result<()> {
     let audio_agent = false;
     let tracing = tracing_subscriber::fmt().with_max_level(level);
     if audio_agent {
-        tracing.with_writer(std::io::stderr).init();
+        tracing.with_writer(|| log_address::AddressFilter(std::io::stderr())).init();
     } else {
-        tracing.init();
+        tracing.with_writer(|| log_address::AddressFilter(std::io::stdout())).init();
     }
     stats::now_us();
     setup_process();
