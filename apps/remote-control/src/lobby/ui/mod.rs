@@ -254,7 +254,7 @@ pub struct App {
 }
 
 /// The window does not resize: the pages are laid out for this size.
-pub(super) const WINDOW_SIZE: [f64; 2] = [960.0, 640.0];
+pub(super) const WINDOW_SIZE: [f64; 2] = [1080.0, 760.0];
 const SIDE_WIDTH: f32 = 208.0;
 const PAGE_MARGIN: f32 = 28.0;
 

@@ -470,6 +470,17 @@ fn watch_activation(proxy: EventLoopProxy<UserEvent>) {
     std::mem::forget(restore_token);
 }
 
+/// The window size in points: `wanted`, or less on a screen too small for it.
+fn fit_on_screen(wanted: [f64; 2]) -> [f64; 2] {
+    const MARGIN: f64 = 16.0;
+    let Some(screen) = objc2::MainThreadMarker::new().and_then(objc2_app_kit::NSScreen::mainScreen) else {
+        return wanted;
+    };
+    let room = screen.visibleFrame().size;
+    let fit = |wanted: f64, room: f64| wanted.min((room - 2.0 * MARGIN).floor().max(320.0));
+    [fit(wanted[0], room.width), fit(wanted[1], room.height)]
+}
+
 struct Runner<A: LobbyApp, F: FnOnce(&egui::Context, usize) -> A> {
     cfg: Config,
     proxy: EventLoopProxy<UserEvent>,
@@ -480,9 +491,10 @@ struct Runner<A: LobbyApp, F: FnOnce(&egui::Context, usize) -> A> {
 
 impl<A: LobbyApp, F: FnOnce(&egui::Context, usize) -> A> Runner<A, F> {
     fn create_host(&mut self, event_loop: &ActiveEventLoop) -> Result<ActiveHost<A>> {
+        let [width, height] = fit_on_screen(self.cfg.inner_size);
         let attrs = Window::default_attributes()
             .with_title(self.cfg.title)
-            .with_inner_size(LogicalSize::new(self.cfg.inner_size[0], self.cfg.inner_size[1]))
+            .with_inner_size(LogicalSize::new(width, height))
             .with_resizable(false)
             .with_theme(Some(winit_theme()))
             .with_visible(false)
