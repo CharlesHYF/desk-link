@@ -1,4 +1,6 @@
-# 自动测试：Windows、macOS 与内置 Tailscale 后台程序
+# 自动测试 Windows、macOS 与内置 Tailscale 后台程序
+# 创建日期：2026-12-23
+# 修改日期：2026-12-24
 name: 测试
 
 on:

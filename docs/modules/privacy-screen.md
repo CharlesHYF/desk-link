@@ -46,5 +46,11 @@
 
 ## 测试
 - `cargo test -p remote-control --bin desklink privacy`：设置读写、哪些来访会遮、旧版控制端的请求被拒绝、工具栏只显示状态。
-- `tools/vm_host.py privacy` 和 `tools/vm_host.py crash`：在 Windows 虚拟机里检查屏幕变黑、本机鼠标不起作用、断开和强制结束时先锁屏再撤遮罩。被控端屏幕上真正显示的画面从虚拟机的 VNC 读取。
+- `tools/vm_host.py privacy` 和 `tools/vm_host.py crash`：在 Windows 虚拟机里检查屏幕变黑、本机鼠标不起作用、断开和强制结束时先锁屏再撤遮罩。被控端屏幕上真正显示的画面从虚拟机的 VNC 读取，VNC 发出的键鼠在 Windows 里等同于本机键鼠。先在虚拟机的 `.vmx` 文件里加上：
+
+  ```text
+  RemoteDisplay.vnc.enabled = "TRUE"
+  RemoteDisplay.vnc.port = "5901"
+  RemoteDisplay.vnc.ip = "127.0.0.1"
+  ```
 - 插拔显示器和 Mac 的防窥在真机验收时测。

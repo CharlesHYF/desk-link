@@ -1,0 +1,10 @@
+# 统一换行符，避免 Windows 和 macOS 之间产生差异
+* text=auto eol=lf
+
+# Windows 脚本保留 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 上游的这个文件混用两种换行，保持原样
+apps/rc-android/recovery-test.init.gradle -text

@@ -92,7 +92,6 @@ apps/tailnet-helper/   内置 Tailscale 的后台程序，用 Go 编写
 crates/                协议、网络、视频流、音频等公共模块
 vendor/                带补丁的网络库，补丁说明在各自的 PATCHES.md
 tools/                 虚拟机检查、清单签名等脚本
-old/                   旧版实现，只作参考
 ```
 
 安卓、iOS、Linux 和自建中转的源码来自上游，保留但不修改，也不发布。
