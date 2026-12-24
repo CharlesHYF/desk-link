@@ -26,6 +26,41 @@ impl std::ops::Deref for FileLink {
     fn deref(&self) -> &Connection { &self.conn }
 }
 
+/// What the other side is told a connection is for.
+#[derive(Clone, Copy, PartialEq)]
+enum Use { Send, Text, Browse }
+
+enum Task {
+    /// `into`: a folder there, else the one it saves received files to.
+    Upload { sources: Vec<PathBuf>, into: Option<String> },
+    Text(String),
+    /// `items` of the other computer's `folder`.
+    Download { folder: String, items: Vec<Entry>, dest: PathBuf },
+}
+
+impl Task {
+    fn link(&self) -> Use {
+        match self {
+            Self::Text(_) => Use::Text,
+            Self::Upload { into: None, .. } => Use::Send,
+            Self::Upload { .. } | Self::Download { .. } => Use::Browse,
+        }
+    }
+
+    fn label(&self) -> Result<String> {
+        let (first, count) = match self {
+            Self::Text(_) => return Ok(crate::i18n::tr("文字", "Text").into()),
+            Self::Upload { sources, .. } =>
+                (sources.first().and_then(|p| p.file_name()?.to_str()).context("no selection")?, sources.len()),
+            Self::Download { items, .. } => (items.first().context("no selection")?.name.as_str(), items.len()),
+        };
+        Ok(if count > 1 { format!("{first} +{}", count - 1) } else { first.to_owned() })
+    }
+}
+
+/// How long a cut transfer keeps trying to reach the other computer again.
+const RECONNECT_WAIT: Duration = Duration::from_secs(90);
+
 type Dial = dyn Fn(EndpointId) -> Pin<Box<dyn Future<Output = Result<FileLink>> + Send>> + Send + Sync;
 
 struct Client {
@@ -34,6 +69,10 @@ struct Client {
     emit: Arc<dyn Fn(FileUiEvent) + Send + Sync>,
     jobs: Mutex<Vec<(TransferSnapshot, Arc<Notify>)>>,
     pending: Mutex<Vec<TransferSnapshot>>,
+    /// The one connection all browsing shares.
+    browsing: tokio::sync::Mutex<Option<FileLink>>,
+    /// Transfers of a browsing window go one after another.
+    turn: tokio::sync::Semaphore,
 }
 
 #[cfg(win_mac_desktop)]
@@ -55,9 +94,7 @@ pub(crate) async fn run<F>(
     let mut peers = HashMap::new();
     while let Some(cmd) = rx.recv().await {
         let peer = cmd.peer();
-        let client = peers.entry(peer).or_insert_with(|| Arc::new(Client {
-            peer, dial: dial.clone(), emit: emit.clone(), jobs: Mutex::default(), pending: Mutex::default(),
-        })).clone();
+        let client = peers.entry(peer).or_insert_with(|| Client::new(peer, dial.clone(), emit.clone())).clone();
         if let FileCommand::Cancel { job, .. } = cmd
             && let Some((_, cancel)) = client.jobs.lock().unwrap().iter().find(|(item, _)| item.id == job) {
             cancel.notify_one();
@@ -72,7 +109,12 @@ pub(crate) async fn run<F>(
                 if !empty || !old.is_empty() { client.notify(); }
             }
             Ok((Ok(None), cmd)) => {
-                if let Err(e) = client.enqueue(cmd) { client.error(e); }
+                let task = match cmd {
+                    FileCommand::Send { sources, .. } => Task::Upload { sources, into: None },
+                    FileCommand::SendText { text, .. } => Task::Text(text),
+                    FileCommand::Refresh { .. } | FileCommand::Cancel { .. } => unreachable!(),
+                };
+                if let Err(e) = nonce().and_then(|id| client.enqueue(id, task)) { client.error(e); }
             }
             Ok((Err(e), FileCommand::Refresh { .. })) => crate::log!("file refresh: {e:#}"),
             Ok((Err(e), _)) => client.error(e),
@@ -85,6 +127,13 @@ pub(crate) async fn run<F>(
 }
 
 impl Client {
+    fn new(peer: EndpointId, dial: Arc<Dial>, emit: Arc<dyn Fn(FileUiEvent) + Send + Sync>) -> Arc<Self> {
+        Arc::new(Self {
+            peer, dial, emit, jobs: Mutex::default(), pending: Mutex::default(),
+            browsing: Default::default(), turn: tokio::sync::Semaphore::new(1),
+        })
+    }
+
     fn error(&self, message: impl std::fmt::Display) {
         (self.emit)(FileUiEvent::Error { peer: self.peer, message: message.to_string() });
     }
@@ -100,17 +149,8 @@ impl Client {
         self.notify();
     }
 
-    fn enqueue(self: &Arc<Self>, cmd: FileCommand) -> Result<()> {
-        let label = match &cmd {
-            FileCommand::Send { sources, .. } => {
-                let mut label = sources.first().and_then(|p| p.file_name()?.to_str()).context("no selection")?.to_owned();
-                if sources.len() > 1 { label.push_str(&format!(" +{}", sources.len() - 1)); }
-                label
-            }
-            FileCommand::SendText { .. } => crate::i18n::tr("文字", "Text").into(),
-            _ => unreachable!(),
-        };
-        let id = nonce()?;
+    fn enqueue(self: &Arc<Self>, id: u128, task: Task) -> Result<()> {
+        let label = task.label()?;
         let cancel = Arc::new(Notify::new());
         self.jobs.lock().unwrap().push((TransferSnapshot {
             id, label, bytes_done: 0, bytes_total: 0, state: TransferState::Queued,
@@ -121,10 +161,10 @@ impl Client {
         tokio::task::spawn_blocking(move || rt.block_on(async {
             let mut active = None;
             let state = tokio::select! {
-                result = client.upload(id, cmd, &mut active) => match result {
+                result = client.perform(id, task, &mut active) => match result {
                     Ok(()) => TransferState::Complete,
                     Err(e) => {
-                        client.error(format!("{e:#}"));
+                        client.error(user_text(&e));
                         TransferState::Failed
                     }
                 },
@@ -139,13 +179,60 @@ impl Client {
         Ok(())
     }
 
-    async fn connect(&self, text: bool) -> Result<FileLink> {
-        let c = (self.dial)(self.peer).await?;
-        ensure!(c.remote_id() == self.peer && c.alpn() == FILES_ALPN, "wrong file peer");
-        let proof = if text { format!("text:{}", c.proof) } else { c.proof.clone() };
-        crate::net::send_file_identity(&c, &proof).await?;
+    async fn connect(&self, link: Use) -> Result<FileLink> {
+        if link != Use::Browse { return self.dial(link).await; }
+        let mut shared = self.browsing.lock().await;
+        if let Some(c) = shared.as_ref().filter(|c| c.close_reason().is_none()) { return Ok(c.clone()); }
+        let c = self.dial(link).await?;
+        *shared = Some(c.clone());
         Ok(c)
     }
+
+    async fn dial(&self, link: Use) -> Result<FileLink> {
+        let c = (self.dial)(self.peer).await?;
+        ensure!(c.remote_id() == self.peer && c.alpn() == FILES_ALPN, "wrong file peer");
+        let intent = match link { Use::Send => "", Use::Text => "text:", Use::Browse => BROWSE };
+        crate::net::send_file_identity(&c, &format!("{intent}{}", c.proof)).await?;
+        Ok(c)
+    }
+
+    /// After `e`: a new connection if the old one was cut, else why it ended.
+    async fn reconnect(
+        &self, id: u128, conn: &FileLink, e: anyhow::Error, since: &mut Option<Instant>, link: Use,
+    ) -> Result<FileLink> {
+        use iroh::endpoint::ConnectionError;
+        let since = *match conn.close_reason() {
+            Some(ConnectionError::TimedOut | ConnectionError::Reset) => since.get_or_insert_with(Instant::now),
+            _ => return Err(closed_reason(conn, link).unwrap_or(e)),
+        };
+        if since.elapsed() >= RECONNECT_WAIT { return Err(e); }
+        self.change(id, |job| job.state = TransferState::Interrupted);
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            match self.connect(link).await {
+                Err(_) if since.elapsed() < RECONNECT_WAIT => {}
+                result => return result,
+            }
+        }
+    }
+}
+
+/// Why the other side closed `conn`, in the user's words.
+fn closed_reason(conn: &Connection, link: Use) -> Option<anyhow::Error> {
+    use crate::{i18n::tr, net};
+    let Some(iroh::endpoint::ConnectionError::ApplicationClosed(reason)) = conn.close_reason() else { return None };
+    let text = match reason.error_code.into_inner() as u32 {
+        net::CLOSE_NOT_MET if link == Use::Browse => tr(
+            "对方的 DeskLink 版本太旧，或者已经删除了这台电脑",
+            "The other computer runs an older DeskLink, or has removed this computer",
+        ),
+        net::CLOSE_DENIED if link == Use::Browse => tr(
+            "对方没有把这台电脑加为自己的设备，不能浏览文件",
+            "This computer is not one of the other computer's own devices, so it can't browse files there",
+        ),
+        code => net::close_text(code),
+    };
+    Some(anyhow!("{text}"))
 }
 
 async fn start(c: &Connection, request: Request) -> Result<(SendStream, RecvStream, Reply)> {
@@ -174,6 +261,26 @@ impl std::error::Error for RemoteError {}
 
 fn remote_error(code: u16, message: String) -> anyhow::Error {
     RemoteError { code, message }.into()
+}
+
+/// An error of reading or writing files, in the user's words.
+fn user_text(e: &anyhow::Error) -> String {
+    use crate::i18n::tr;
+    use std::io::ErrorKind;
+    if let Some(error) = e.downcast_ref::<RemoteError>() {
+        return match error.code {
+            403 => tr("对方电脑不允许访问这个位置", "The other computer doesn't allow access to this location").into(),
+            404 => tr("对方电脑上找不到这个位置", "This location no longer exists on the other computer").into(),
+            507 => tr("对方电脑的磁盘空间不足", "The other computer is out of disk space").into(),
+            _ => error.to_string(),
+        };
+    }
+    match e.downcast_ref::<std::io::Error>().map(|e| e.kind()) {
+        Some(ErrorKind::PermissionDenied) => tr("没有权限访问本机的这个位置", "No permission to access this location here").into(),
+        Some(ErrorKind::NotFound) => tr("本机上找不到这个位置", "This location no longer exists here").into(),
+        Some(ErrorKind::StorageFull) => tr("本机的磁盘空间不足", "This computer is out of disk space").into(),
+        _ => format!("{e:#}"),
+    }
 }
 
 pub(crate) async fn collect(
@@ -234,17 +341,25 @@ pub(crate) async fn collect(
 }
 
 impl Client {
-    async fn upload(&self, id: u128, cmd: FileCommand, active: &mut Option<(FileLink, u128)>) -> Result<()> {
-        let sources = match cmd {
-            FileCommand::SendText { text, .. } => {
-                let conn = self.connect(true).await?;
+    async fn perform(&self, id: u128, task: Task, active: &mut Option<(FileLink, u128)>) -> Result<()> {
+        let link = task.link();
+        let _turn = if link == Use::Browse { Some(self.turn.acquire().await?) } else { None };
+        match task {
+            Task::Upload { sources, into } => self.upload(id, sources, into, active).await,
+            Task::Text(text) => {
+                let conn = self.connect(link).await?;
                 self.change(id, |job| job.state = TransferState::Running);
                 ensure!(exchange(&conn, Request::PutText { id, text }).await? == Reply::Done, "text receipt not confirmed");
-                return Ok(());
+                Ok(())
             }
-            FileCommand::Send { sources, .. } => sources,
-            _ => unreachable!(),
-        };
+            Task::Download { folder, items, dest } => self.download(id, &folder, items, &dest).await,
+        }
+    }
+
+    async fn upload(
+        &self, id: u128, sources: Vec<PathBuf>, into: Option<String>, active: &mut Option<(FileLink, u128)>,
+    ) -> Result<()> {
+        let link = if into.is_some() { Use::Browse } else { Use::Send };
         let dest = FilePath { relative: String::new() };
         let mut pending = VecDeque::new();
         for local in sources {
@@ -286,7 +401,7 @@ impl Client {
         let mut done = 0;
         self.change(id, |item| item.bytes_total = total);
         // A new connection per batch: trusting a previous send must not silently approve this one.
-        let mut conn = self.connect(false).await?;
+        let mut conn = self.connect(link).await?;
         for (local, remote, directory, len) in plan {
             let file_id = nonce()?;
             let mut original = None;
@@ -300,9 +415,11 @@ impl Client {
                         ensure!(stamp.len == len && original.get_or_insert_with(|| stamp.clone()) == stamp, "upload source changed");
                         platform::modified(&file.metadata()?)?
                     } else { 0 };
-                    let (mut out, mut input, answer) = start(&conn, Request::PutInit {
-                        id: file_id, file: remote.clone(), len, modified_ms,
-                        kind: if directory { EntryKind::Directory } else { EntryKind::File },
+                    let kind = if directory { EntryKind::Directory } else { EntryKind::File };
+                    let file = remote.clone();
+                    let (mut out, mut input, answer) = start(&conn, match into.clone() {
+                        Some(dir) => Request::PutInto { dir, id: file_id, file, len, modified_ms, kind },
+                        None => Request::PutInit { id: file_id, file, len, modified_ms, kind },
                     }).await?;
                     if let Reply::Error { code, message } = answer { return Err(remote_error(code, message)); }
                     let Reply::Ready { len: size, modified_ms: time, resume_offset } = answer else { bail!("expected Ready") };
@@ -331,24 +448,15 @@ impl Client {
                 match result {
                     Ok(()) => break,
                     Err(e) if skipped_io(&e) => { skipped += 1; break; }
-                    Err(e) => {
-                        use iroh::endpoint::ConnectionError;
-                        match conn.close_reason() {
-                            Some(ConnectionError::TimedOut | ConnectionError::Reset)
-                                if interrupted.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(90) => {
-                                self.change(id, |job| job.state = TransferState::Interrupted);
-                                tokio::time::sleep(Duration::from_secs(1)).await;
-                                conn = self.connect(false).await?;
-                            }
-                            Some(ConnectionError::ApplicationClosed(reason)) =>
-                                bail!("{}", crate::net::close_text(reason.error_code.into_inner() as u32)),
-                            _ => return Err(e),
-                        }
-                    }
+                    Err(e) => conn = self.reconnect(id, &conn, e, &mut interrupted, link).await?,
                 }
             }
             *active = None;
         }
+        self.report_skipped(skipped, count)
+    }
+
+    fn report_skipped(&self, skipped: usize, count: usize) -> Result<()> {
         if skipped > 0 {
             let msg = format!("{}: {skipped}", crate::i18n::tr("已跳过无法访问的文件或目录", "Skipped inaccessible files or folders"));
             ensure!(skipped < count, "{msg}");
@@ -356,12 +464,224 @@ impl Client {
         }
         Ok(())
     }
+
+    async fn places(&self) -> Result<Vec<Place>> {
+        let conn = self.connect(Use::Browse).await?;
+        let request = Request::List { path: String::new(), recursive: false };
+        let result = match exchange(&conn, request).await {
+            Ok(Reply::Places(places)) => return Ok(places),
+            Ok(Reply::Error { code, message }) => Err(remote_error(code, message)),
+            Ok(_) => Err(anyhow!("unexpected list of places")),
+            Err(e) => Err(e),
+        };
+        result.map_err(|e| closed_reason(&conn, Use::Browse).unwrap_or(e))
+    }
+
+    async fn list(&self, path: &str, recursive: bool) -> Result<browse::Listing> {
+        let conn = self.connect(Use::Browse).await?;
+        let result = async {
+            let request = Request::List { path: path.to_owned(), recursive };
+            let (_out, mut input, mut answer) = start(&conn, request).await?;
+            let mut listing = browse::Listing::default();
+            loop {
+                let (items, skipped, more) = match answer {
+                    Reply::Entries { items, skipped, more } => (items, skipped, more),
+                    Reply::Error { code, message } => return Err(remote_error(code, message)),
+                    _ => bail!("unexpected folder contents"),
+                };
+                listing.items.extend(items);
+                listing.skipped = skipped;
+                ensure!(listing.items.len() <= browse::MAX_ENTRIES, "folder too large");
+                if !more { return Ok(listing); }
+                answer = Reply::decode(read(&mut input).await?)?;
+            }
+        }.await;
+        result.map_err(|e| closed_reason(&conn, Use::Browse).unwrap_or(e))
+    }
+
+    async fn download(&self, id: u128, folder: &str, items: Vec<Entry>, dest: &Path) -> Result<()> {
+        let (mut plan, mut skipped) = (Vec::new(), 0);
+        for item in items {
+            let inner = if item.kind == EntryKind::Directory {
+                self.list(&browse::join(folder, &item.name), true).await?
+            } else {
+                browse::Listing::default()
+            };
+            skipped += inner.skipped as usize;
+            let top = item.name.clone();
+            plan.push(item);
+            plan.extend(inner.items.into_iter().map(|entry| Entry { name: format!("{top}/{}", entry.name), ..entry }));
+        }
+        let count = plan.len() + skipped;
+        let mut fetch = Fetching {
+            client: self, id, conn: self.connect(Use::Browse).await?, last: Instant::now(), done: 0,
+            total: plan.iter().fold(0, |sum, entry| sum.saturating_add(entry.len)),
+        };
+        self.change(id, |job| (job.bytes_total, job.state) = (fetch.total, TransferState::Running));
+        for entry in plan {
+            // The names are the other computer's: `resolve` keeps them below `dest`.
+            let Ok(target) = platform::resolve(dest, &entry.name) else {
+                skipped += 1;
+                continue;
+            };
+            let result = if entry.kind == EntryKind::Directory {
+                Dir::open(&target, true).map(|_| target)
+            } else {
+                fetch.file(&browse::join(folder, &entry.name), entry.len, &target).await
+            };
+            match result {
+                Ok(saved) => self.change(id, |job| {
+                    job.bytes_done = fetch.done;
+                    if count == 1 && let Some(name) = saved.file_name().and_then(|name| name.to_str()) {
+                        job.label = name.to_owned();
+                    }
+                }),
+                Err(e) if e.downcast_ref::<RemoteError>().is_some_and(|e| matches!(e.code, 403 | 404)) => skipped += 1,
+                Err(e) => return Err(e),
+            }
+        }
+        self.report_skipped(skipped, count)
+    }
+}
+
+/// A download under way: one connection, one file at a time.
+struct Fetching<'a> {
+    client: &'a Client,
+    id: u128,
+    conn: FileLink,
+    last: Instant,
+    done: u64,
+    total: u64,
+}
+
+impl Fetching<'_> {
+    /// `listed`: its size in the folder's list, already counted in `total`.
+    async fn file(&mut self, path: &str, listed: u64, target: &Path) -> Result<PathBuf> {
+        let mut counted = listed;
+        let mut kept: Option<(Part, u64, i64)> = None;
+        let mut interrupted = None;
+        loop {
+            match self.attempt(path, &mut counted, target, &mut kept).await {
+                Ok(Some(saved)) => {
+                    self.done += counted;
+                    return Ok(saved);
+                }
+                // The source changed since the cut: once more from its start.
+                Ok(None) => kept = None,
+                Err(e) if e.is::<RemoteError>() || e.is::<std::io::Error>() => return Err(e),
+                Err(e) => {
+                    let (client, conn) = (self.client, self.conn.clone());
+                    self.conn = client.reconnect(self.id, &conn, e, &mut interrupted, Use::Browse).await?;
+                }
+            }
+        }
+    }
+
+    async fn attempt(
+        &mut self, path: &str, counted: &mut u64, target: &Path, kept: &mut Option<(Part, u64, i64)>,
+    ) -> Result<Option<PathBuf>> {
+        let (offset, len, modified_ms) = match kept {
+            Some((part, len, modified_ms)) => (part.file.metadata()?.len(), *len, *modified_ms),
+            None => (0, 0, 0),
+        };
+        let request = Request::Fetch { path: path.to_owned(), offset, len, modified_ms };
+        let (_out, mut input, answer) = start(&self.conn, request).await?;
+        let (len, modified_ms) = match answer {
+            Reply::Ready { len, modified_ms, resume_offset } if resume_offset == offset => (len, modified_ms),
+            Reply::Error { code: 412, .. } if offset > 0 => return Ok(None),
+            Reply::Error { code, message } => return Err(remote_error(code, message)),
+            _ => bail!("expected Ready"),
+        };
+        if offset == 0 {
+            *kept = Some((Part::create(target, len)?, len, modified_ms));
+        }
+        self.total = (self.total - *counted).saturating_add(len);
+        *counted = len;
+        let (client, id, total) = (self.client, self.id, self.total);
+        client.change(id, |job| (job.bytes_total, job.state) = (total, TransferState::Running));
+        let part = &mut kept.as_mut().context("no file to write to")?.0;
+        let (done, last) = (self.done, &mut self.last);
+        receive_file(&mut input, Some(part), len, offset, |offset| {
+            if last.elapsed() >= Duration::from_millis(125) {
+                *last = Instant::now();
+                client.change(id, |job| job.bytes_done = done + offset);
+            }
+        }).await?;
+        part.sync(len)?;
+        part.publish().map(Some)
+    }
+}
+
+/// The other computer's folders, for the file window.
+#[derive(Clone)]
+pub(crate) struct Browser(Arc<Client>);
+
+impl Browser {
+    pub(crate) fn new<F>(
+        peer: EndpointId, on_event: impl Fn(FileUiEvent) + Send + Sync + 'static,
+        dial: impl Fn(EndpointId) -> F + Send + Sync + 'static,
+    ) -> Self where F: Future<Output = Result<FileLink>> + Send + 'static {
+        Self(Client::new(peer, Arc::new(move |id| Box::pin(dial(id))), Arc::new(on_event)))
+    }
+
+    /// The disks and the user's folders. The error is what the user is told, as `list`'s.
+    pub(crate) async fn places(&self) -> Result<Vec<Place>, String> {
+        self.0.places().await.map_err(|e| user_text(&e))
+    }
+
+    pub(crate) async fn list(&self, path: &str) -> Result<browse::Listing, String> {
+        self.0.list(path, false).await.map_err(|e| user_text(&e))
+    }
+
+    /// Called on a tokio runtime, as `fetch`. `id` names the transfer in the events.
+    pub(crate) fn send(&self, id: u128, sources: Vec<PathBuf>, folder: String) -> Result<()> {
+        self.0.enqueue(id, Task::Upload { sources, into: Some(folder) })
+    }
+
+    pub(crate) fn fetch(&self, id: u128, folder: String, items: Vec<Entry>, dest: PathBuf) -> Result<()> {
+        self.0.enqueue(id, Task::Download { folder, items, dest })
+    }
+
+    pub(crate) fn cancel(&self, id: u128) {
+        if let Some((_, cancel)) = self.0.jobs.lock().unwrap().iter().find(|(item, _)| item.id == id) {
+            cancel.notify_one();
+        }
+    }
+}
+
+/// `Browser::places` for this computer.
+pub(crate) fn places_here() -> Result<Vec<Place>, String> {
+    crate::term_proc::as_file_user(false, |home| Ok(places::list(home))).map_err(|e| user_text(&e))
+}
+
+/// `Browser::list` for this computer.
+pub(crate) fn list_here(path: &str) -> Result<browse::Listing, String> {
+    browse::list(path).map_err(|e| user_text(&e))
 }
 
 fn skipped_io(e: &anyhow::Error) -> bool {
     e.downcast_ref::<std::io::Error>().is_some_and(|e|
         matches!(e.kind(), std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::NotFound)
         || cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
+}
+
+/// 两个本机端点，以及从第一个到第二个的 `count` 条文件连接。
+#[cfg(any(test, all(target_os = "macos", feature = "preview")))]
+pub(crate) async fn loopback_links(count: usize) -> Result<(Vec<(Connection, Connection)>, [iroh::Endpoint; 2])> {
+    use iroh::{Endpoint, RelayMode, endpoint::presets::Minimal};
+    let bind = || Endpoint::builder(Minimal).alpns(vec![FILES_ALPN.to_vec()])
+        .relay_mode(RelayMode::Disabled).bind_addr("127.0.0.1:0");
+    let (near, far) = tokio::try_join!(bind()?.bind(), bind()?.bind())?;
+    let addr = far.bound_sockets().into_iter().find(|a| a.is_ipv4() && a.ip().is_loopback()).context("addr")?;
+    let mut links = Vec::new();
+    for _ in 0..count {
+        let (client, server) = tokio::join!(
+            near.connect(crate::net::dial_addr(far.id(), &[addr], &[]), FILES_ALPN),
+            async { anyhow::Ok(far.accept().await.context("closed")?.await?) },
+        );
+        links.push((client?, server?));
+    }
+    Ok((links, [near, far]))
 }
 
 #[cfg(test)]
@@ -409,6 +729,123 @@ mod tests {
         Ok(())
     }
 
+    fn names(listing: &browse::Listing) -> Vec<&str> {
+        let mut names: Vec<&str> = listing.items.iter().map(|item| item.name.as_str()).collect();
+        names.sort_unstable();
+        names
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn browsing_lists_downloads_and_sends_into_a_chosen_folder() -> Result<()> {
+        let root = test_dir();
+        let [theirs, saved, mine] = ["theirs", "saved", "mine"].map(|name| root.join(name));
+        for path in [&theirs, &saved, &mine] { fs::create_dir(path)?; }
+        fs::create_dir_all(theirs.join("docs/deep/empty"))?;
+        let data: Vec<u8> = (0..MAX_CHUNK * 3 + 17).map(|i| (i % 251) as u8).collect();
+        fs::write(theirs.join("docs/deep/big.bin"), &data)?;
+        fs::write(theirs.join("docs/a.txt"), b"one")?;
+        fs::write(theirs.join("b.txt"), b"two")?;
+        fs::write(mine.join("b.txt"), b"mine")?;
+
+        let (links, _endpoints) = loopback_links(1).await?;
+        let (conn, server) = links.into_iter().next().context("link")?;
+        let configured = saved.to_str().map(str::to_owned);
+        let host = tokio::spawn(async move {
+            Host::default().serve(&server, server.remote_id(), false, configured, Purpose::Browse, async || Some(true)).await
+        });
+        let (events, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        let link = conn.clone();
+        let browser = Browser::new(conn.remote_id(), move |event| { let _ = events.send(event); }, move |_| {
+            let link = link.clone();
+            async move { Ok(FileLink::direct(link)) }
+        });
+        let listed = async |path: &str| browser.list(path).await.map_err(|e| anyhow!(e));
+        let there = theirs.to_str().context("path")?.to_owned();
+
+        assert!(browser.places().await.is_ok_and(|places| !places.is_empty()));
+        let top = listed(&there).await?;
+        assert_eq!(names(&top), ["b.txt", "docs"]);
+        assert_eq!(browser.list(&browse::join(&there, "gone")).await.unwrap_err(),
+            crate::i18n::tr("对方电脑上找不到这个位置", "This location no longer exists on the other computer"));
+        let all = browser.0.list(&there, true).await?;
+        assert_eq!(names(&all), ["b.txt", "docs", "docs/a.txt", "docs/deep", "docs/deep/big.bin", "docs/deep/empty"]);
+
+        browser.fetch(1, there.clone(), top.items, mine.clone())?;
+        browser.send(2, vec![mine.join("b.txt")], browse::join(&there, "docs"))?;
+        let total = data.len() as u64 + 6;
+        timeout(Duration::from_secs(12), async {
+            let mut finished = Vec::new();
+            while finished.len() < 2 {
+                match inbox.recv().await.context("browser stopped")? {
+                    FileUiEvent::Jobs { jobs, .. } => for job in jobs {
+                        assert!(job.bytes_done <= job.bytes_total);
+                        if matches!(job.state, TransferState::Complete) && !finished.contains(&job.id) {
+                            assert_eq!(job.bytes_done, if job.id == 1 { total } else { 4 });
+                            finished.push(job.id);
+                        }
+                    }
+                    event => bail!("{event:?}"),
+                }
+            }
+            assert_eq!(finished, [1, 2]);
+            Ok(())
+        }).await??;
+        assert_eq!(fs::read(mine.join("docs/deep/big.bin"))?, data);
+        assert_eq!(fs::read(mine.join("docs/a.txt"))?, b"one");
+        assert!(mine.join("docs/deep/empty").is_dir());
+        // 同名文件不覆盖
+        assert_eq!(fs::read(mine.join("b.txt"))?, b"mine");
+        assert_eq!(fs::read(mine.join("b (1).txt"))?, b"two");
+        assert_eq!(fs::read(theirs.join("docs/b.txt"))?, b"mine");
+        assert_eq!(fs::read_dir(&saved)?.count(), 0);
+        conn.close(0u32.into(), b"");
+        timeout(Duration::from_secs(5), host).await???;
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_kind_of_connection_keeps_to_its_requests_and_fetching_resumes() -> Result<()> {
+        let root = test_dir();
+        let source = root.join("a.bin");
+        fs::write(&source, b"abcdef")?;
+        let path = source.to_str().context("path")?.to_owned();
+        let (links, _endpoints) = loopback_links(2).await?;
+        let mut tasks = Vec::new();
+        let mut conns = Vec::new();
+        for ((conn, server), purpose) in links.into_iter().zip([Purpose::Upload, Purpose::Browse]) {
+            let configured = root.to_str().map(str::to_owned);
+            tasks.push(tokio::spawn(async move {
+                Host::default().serve(&server, server.remote_id(), false, configured, purpose, async || Some(true)).await
+            }));
+            conns.push(conn);
+        }
+        let [sending, browsing] = &conns[..] else { bail!("two connections") };
+        let refused = async |conn: &Connection, request: Request| {
+            Ok::<_, anyhow::Error>(matches!(start(conn, request).await?.2, Reply::Error { .. }))
+        };
+        let fetch = |offset, len, modified_ms| Request::Fetch { path: path.clone(), offset, len, modified_ms };
+        let put = Request::PutInit { id: 1, file: FilePath { relative: "x".into() },
+            len: 1, modified_ms: 1, kind: EntryKind::File };
+        assert!(refused(sending, Request::List { path: String::new(), recursive: false }).await?);
+        assert!(refused(sending, fetch(0, 0, 0)).await?);
+        assert!(refused(browsing, put).await?);
+
+        let (_out, mut input, answer) = start(browsing, fetch(0, 0, 0)).await?;
+        let Reply::Ready { len: 6, modified_ms, resume_offset: 0 } = answer else { bail!("{answer:?}") };
+        assert_eq!(read(&mut input).await?.payload.as_ref(), b"abcdef");
+        let (_out, mut input, answer) = start(browsing, fetch(4, 6, modified_ms)).await?;
+        assert_eq!(answer, Reply::Ready { len: 6, modified_ms, resume_offset: 4 });
+        assert_eq!(read(&mut input).await?.payload.as_ref(), b"ef");
+        fs::write(&source, b"changed!")?;
+        let answer = start(browsing, fetch(4, 6, modified_ms)).await?.2;
+        assert!(matches!(answer, Reply::Error { code: 412, .. }));
+        for conn in &conns { conn.close(0u32.into(), b""); }
+        for task in tasks { timeout(Duration::from_secs(5), task).await???; }
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn loopback_push_empty_folder_and_resume() -> Result<()> {
         use iroh::{Endpoint, RelayMode, endpoint::presets::Minimal};
@@ -436,7 +873,7 @@ mod tests {
         let allowed = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let grant = allowed.clone();
         let task = tokio::spawn(async move {
-            host.serve(&server, server.remote_id(), false, Some(target), async move || {
+            host.serve(&server, server.remote_id(), false, Some(target), Purpose::Upload, async move || {
                 grant.load(std::sync::atomic::Ordering::SeqCst).then_some(true)
             }).await
         });

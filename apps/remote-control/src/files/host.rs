@@ -257,6 +257,14 @@ impl Scope {
     }
 }
 
+/// One file or folder a peer sends.
+struct Incoming {
+    file: FilePath,
+    len: u64,
+    modified_ms: i64,
+    kind: EntryKind,
+}
+
 struct Peer {
     scope: Scope,
     #[cfg(win_mac_desktop)]
@@ -276,8 +284,17 @@ struct Job {
 enum Transfer {
     #[default]
     Fresh,
-    Put { file: FilePath, len: u64, modified_ms: i64, part: Part },
-    Finished { file: FilePath, len: u64, modified_ms: i64, directory: bool, stored: Reply },
+    Put { path: PathBuf, len: u64, modified_ms: i64, part: Part },
+    Finished { path: PathBuf, len: u64, modified_ms: i64, directory: bool, stored: Reply },
+}
+
+/// What an admitted connection may ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    /// Files into the folder this computer saves to.
+    Upload,
+    /// Any folder its signed-in user can open. Own devices only.
+    Browse,
 }
 
 const KEEP: Duration = Duration::from_secs(120);
@@ -458,7 +475,7 @@ impl Host {
     }
 
     pub(crate) async fn serve(
-        &self, conn: &Connection, id: EndpointId, service: bool, configured: Option<String>,
+        &self, conn: &Connection, id: EndpointId, service: bool, configured: Option<String>, purpose: Purpose,
         // None denies access; Some records whether a locked/public destination is allowed.
         access: impl AsyncFn() -> Option<bool> + Send + Sync + 'static,
     ) -> Result<()> {
@@ -524,7 +541,7 @@ impl Host {
                             tokio::select! {
                                 biased;
                                 _ = stopped.changed() => bail!("file access ended"),
-                                result = state.process(&mut out, &mut input, &*valid) => result,
+                                result = state.process(&mut out, &mut input, purpose, &*valid) => result,
                             }
                         }));
                         if let Err(err) = outcome {
@@ -573,9 +590,14 @@ impl Peer {
         for (_, (_, job)) in self.jobs.lock().unwrap().drain() { job.cancel.notify_one(); }
     }
 
-    async fn process(&self, out: &mut SendStream, input: &mut RecvStream, valid: &impl AsyncFn() -> bool) -> Result<()> {
+    async fn process(
+        &self, out: &mut SendStream, input: &mut RecvStream, purpose: Purpose, valid: &impl AsyncFn() -> bool,
+    ) -> Result<()> {
         let request = Request::decode(read(input).await?)?;
         ensure!(!self.revoked.load(Ordering::Acquire), "file access revoked");
+        if purpose == Purpose::Browse {
+            return self.browse(request, out, input, valid).await;
+        }
         if self.scope.home.is_none() && !matches!(&request,
             Request::PutInit { file, kind: EntryKind::File, .. } if !file.relative.contains('/'))
             && !matches!(request, Request::Cancel { .. }) {
@@ -583,85 +605,116 @@ impl Peer {
         }
         let response = match request {
             Request::Cancel { id } => {
-                if let Some((_, job)) = self.jobs.lock().unwrap().remove(&id) { job.cancel.notify_one(); }
+                self.cancel(id);
                 Reply::Done
             }
-            Request::PutInit { id, .. } => {
-                let job = {
-                    let mut jobs = self.jobs.lock().unwrap();
-                    if jobs.len() >= 64 && !jobs.contains_key(&id) {
-                        let key = jobs.iter().filter(|(_, (_, j))| Arc::strong_count(j) == 1)
-                            .min_by_key(|(_, (t, _))| t).context("too many active transfers")?.0.to_owned();
-                        jobs.remove(&key);
-                    }
-                    let entry = jobs.entry(id).or_insert_with(|| (Instant::now(), Arc::new(Job::default())));
-                    entry.0 = Instant::now();
-                    entry.1.clone()
-                };
-                let mut state = timeout(Duration::from_secs(5), job.transfer.lock()).await.context("transfer already active")?;
-                tokio::select! {
-                    biased;
-                    _ = job.cancel.notified() => Reply::Error { code: 499, message: "transfer cancelled".into() },
-                    result = async {
-                        let _permit = timeout(IO_WAIT, self.slots.acquire()).await??;
-                        self.transfer(&mut state, request, out, input, valid).await
-                    } => result?,
-                }
+            Request::PutInit { id, file, len, modified_ms, kind } => {
+                self.receive(&self.scope.dest, id, Incoming { file, len, modified_ms, kind }, out, input, valid).await?
             }
             _ => bail!("invalid upload request"),
         };
         reply(out, response).await
     }
 
-    async fn transfer(&self, state: &mut Transfer, request: Request, out: &mut SendStream,
-                      input: &mut RecvStream, valid: &impl AsyncFn() -> bool) -> Result<Reply> {
-        match request {
-            Request::PutInit { mut file, len, modified_ms, kind, .. } => {
-                let directory = kind == EntryKind::Directory;
-                ensure!(!file.relative.is_empty(), "missing destination name");
-                let path = platform::resolve(&self.scope.dest, &file.relative)?;
-                if let Transfer::Finished { file: previous, len: old, modified_ms: time, directory: was_dir, stored } = state {
-                    ensure!(*previous == file && *old == len && *time == modified_ms && *was_dir == directory, "transfer id reused");
-                    reply(out, Reply::Ready { len, modified_ms, resume_offset: len }).await?;
-                    receive_file(input, None, len, len, |_| {}).await?;
-                    return Ok(stored.clone());
-                }
-                let requested = file.clone();
-                if directory {
-                    ensure!(matches!(state, Transfer::Fresh), "transfer id reused");
-                    reply(out, Reply::Ready { len, modified_ms, resume_offset: 0 }).await?;
-                    receive_file(input, None, 0, 0, |_| {}).await?;
-                    ensure!(valid().await, "file access revoked");
-                    Dir::open(&path, true)?;
-                } else {
-                    if matches!(state, Transfer::Fresh) {
-                        *state = Transfer::Put { file: file.clone(), len, modified_ms, part: Part::create(&path, len)? };
-                    }
-                    let Transfer::Put { file: old, len: old_len, modified_ms: old_time, part } = state else { bail!("transfer id reused") };
-                    if *old != file || *old_len != len || *old_time != modified_ms {
-                        *state = Transfer::Fresh;
-                        return Ok(Reply::Error { code: 412, message: "upload source changed".into() });
-                    }
-                    #[cfg(win_mac_desktop)]
-                    let _receiving = self.receiving.upgrade();
-                    let offset = part.file.metadata()?.len();
-                    reply(out, Reply::Ready { len, modified_ms, resume_offset: offset }).await?;
-                    receive_file(input, Some(part), len, offset, |_| {}).await?;
-                    part.sync(len)?;
-                    ensure!(valid().await, "file access revoked");
-                    let saved = part.publish()?;
-                    let name = saved.file_name().unwrap().to_str().unwrap();
-                    file.relative = match file.relative.rsplit_once('/') {
-                        Some((parent, _)) => format!("{parent}/{name}"),
-                        None => name.to_owned(),
-                    };
-                }
-                let stored = Reply::Stored { file };
-                *state = Transfer::Finished { file: requested, len, modified_ms, directory, stored: stored.clone() };
-                Ok(stored)
+    async fn browse(
+        &self, request: Request, out: &mut SendStream, input: &mut RecvStream, valid: &impl AsyncFn() -> bool,
+    ) -> Result<()> {
+        let Some(home) = &self.scope.home else {
+            return reply(out, Reply::Error { code: 403, message: "no user is signed in".into() }).await;
+        };
+        let response = match request {
+            Request::Cancel { id } => {
+                self.cancel(id);
+                Reply::Done
             }
-            _ => unreachable!(),
+            Request::List { path, recursive } => return browse::send_listing(out, home, &path, recursive).await,
+            Request::Fetch { path, offset, len, modified_ms } => {
+                let _permit = timeout(IO_WAIT, self.slots.acquire()).await??;
+                return browse::send_requested(out, &path, offset, len, modified_ms).await;
+            }
+            Request::PutInto { dir, id, file, len, modified_ms, kind } => {
+                self.receive(Path::new(&dir), id, Incoming { file, len, modified_ms, kind }, out, input, valid).await?
+            }
+            _ => bail!("invalid browsing request"),
+        };
+        reply(out, response).await
+    }
+
+    fn cancel(&self, id: u128) {
+        if let Some((_, job)) = self.jobs.lock().unwrap().remove(&id) { job.cancel.notify_one(); }
+    }
+
+    /// One file or folder below `root`; its `Job` outlives the stream, to resume.
+    async fn receive(
+        &self, root: &Path, id: u128, item: Incoming, out: &mut SendStream, input: &mut RecvStream,
+        valid: &impl AsyncFn() -> bool,
+    ) -> Result<Reply> {
+        let job = {
+            let mut jobs = self.jobs.lock().unwrap();
+            if jobs.len() >= 64 && !jobs.contains_key(&id) {
+                let key = jobs.iter().filter(|(_, (_, j))| Arc::strong_count(j) == 1)
+                    .min_by_key(|(_, (t, _))| t).context("too many active transfers")?.0.to_owned();
+                jobs.remove(&key);
+            }
+            let entry = jobs.entry(id).or_insert_with(|| (Instant::now(), Arc::new(Job::default())));
+            entry.0 = Instant::now();
+            entry.1.clone()
+        };
+        let mut state = timeout(Duration::from_secs(5), job.transfer.lock()).await.context("transfer already active")?;
+        tokio::select! {
+            biased;
+            _ = job.cancel.notified() => Ok(Reply::Error { code: 499, message: "transfer cancelled".into() }),
+            result = async {
+                let _permit = timeout(IO_WAIT, self.slots.acquire()).await??;
+                self.transfer(&mut state, root, item, out, input, valid).await
+            } => result,
         }
+    }
+
+    async fn transfer(&self, state: &mut Transfer, root: &Path, item: Incoming, out: &mut SendStream,
+                      input: &mut RecvStream, valid: &impl AsyncFn() -> bool) -> Result<Reply> {
+        let Incoming { mut file, len, modified_ms, kind } = item;
+        let directory = kind == EntryKind::Directory;
+        ensure!(!file.relative.is_empty(), "missing destination name");
+        let path = platform::resolve(root, &file.relative)?;
+        if let Transfer::Finished { path: previous, len: old, modified_ms: time, directory: was_dir, stored } = state {
+            ensure!(*previous == path && *old == len && *time == modified_ms && *was_dir == directory, "transfer id reused");
+            reply(out, Reply::Ready { len, modified_ms, resume_offset: len }).await?;
+            receive_file(input, None, len, len, |_| {}).await?;
+            return Ok(stored.clone());
+        }
+        if directory {
+            ensure!(matches!(state, Transfer::Fresh), "transfer id reused");
+            reply(out, Reply::Ready { len, modified_ms, resume_offset: 0 }).await?;
+            receive_file(input, None, 0, 0, |_| {}).await?;
+            ensure!(valid().await, "file access revoked");
+            Dir::open(&path, true)?;
+        } else {
+            if matches!(state, Transfer::Fresh) {
+                *state = Transfer::Put { path: path.clone(), len, modified_ms, part: Part::create(&path, len)? };
+            }
+            let Transfer::Put { path: old, len: old_len, modified_ms: old_time, part } = state else { bail!("transfer id reused") };
+            if *old != path || *old_len != len || *old_time != modified_ms {
+                *state = Transfer::Fresh;
+                return Ok(Reply::Error { code: 412, message: "upload source changed".into() });
+            }
+            #[cfg(win_mac_desktop)]
+            let _receiving = self.receiving.upgrade();
+            let offset = part.file.metadata()?.len();
+            reply(out, Reply::Ready { len, modified_ms, resume_offset: offset }).await?;
+            receive_file(input, Some(part), len, offset, |_| {}).await?;
+            part.sync(len)?;
+            ensure!(valid().await, "file access revoked");
+            let saved = part.publish()?;
+            let name = saved.file_name().unwrap().to_str().unwrap();
+            file.relative = match file.relative.rsplit_once('/') {
+                Some((parent, _)) => format!("{parent}/{name}"),
+                None => name.to_owned(),
+            };
+        }
+        let stored = Reply::Stored { file };
+        *state = Transfer::Finished { path, len, modified_ms, directory, stored: stored.clone() };
+        Ok(stored)
     }
 }
 
@@ -921,7 +974,7 @@ mod tests {
         });
         host.peers.lock().unwrap().insert(a.id(), replacement.clone());
         let dest = std::env::temp_dir().to_string_lossy().into_owned();
-        host.serve(&server, a.id(), false, Some(dest), async || Some(true)).await?;
+        host.serve(&server, a.id(), false, Some(dest), Purpose::Upload, async || Some(true)).await?;
         assert!(!replacement.revoked.load(Ordering::Acquire));
         assert!(Arc::ptr_eq(&host.peers.lock().unwrap()[&a.id()], &replacement));
         Ok(())

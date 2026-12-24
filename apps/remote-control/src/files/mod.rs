@@ -1,14 +1,16 @@
 //! One authenticated peer per connection, one file or metadata operation per stream.
 #[cfg(any(feature = "desktop", test))]
 pub mod api;
+pub(crate) mod browse;
 #[cfg(any(feature = "desktop", test))]
 pub(crate) mod client;
 mod host;
+pub(crate) mod places;
 pub(crate) mod platform;
 #[cfg(linux_desktop)]
 pub(crate) use platform::{clip_child, clip_fd_path, clip_parent};
 
-pub(crate) use host::Host;
+pub(crate) use host::{Host, Purpose};
 #[cfg(feature = "desktop")]
 pub(crate) use platform::default_dir as default_download_dir;
 #[cfg(all(windows, feature = "desktop"))]
@@ -16,7 +18,7 @@ pub(crate) use platform::public_download_dir;
 
 use std::{
     io::{Read, Seek, SeekFrom, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -27,7 +29,18 @@ use rc_proto::files::*;
 use tokio::time::timeout;
 use platform::{Dir, Part};
 
-fn nonce() -> Result<u128> {
+/// 给用户看的大小。
+#[cfg(any(feature = "desktop", test))]
+pub(crate) fn size_text(bytes: u64) -> String {
+    match bytes as f64 {
+        size if size >= 1e9 => format!("{:.2} GB", size / 1e9),
+        size if size >= 1e6 => format!("{:.1} MB", size / 1e6),
+        size if size >= 1e3 => format!("{:.0} KB", size / 1e3),
+        _ => format!("{bytes} B"),
+    }
+}
+
+pub(crate) fn nonce() -> Result<u128> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).map_err(|e| anyhow!("{e}"))?;
     Ok(u128::from_be_bytes(bytes))
@@ -40,6 +53,9 @@ pub(crate) fn child(base: &FilePath, name: &str) -> Result<FilePath> {
     ensure!(relative.len() <= MAX_PATH, "path too long");
     Ok(FilePath { relative })
 }
+
+/// Before the identity of a connection that browses (see `docs/modules/file-transfer.md`).
+pub(crate) const BROWSE: &str = "browse:";
 
 const IO_WAIT: Duration = Duration::from_secs(45);
 

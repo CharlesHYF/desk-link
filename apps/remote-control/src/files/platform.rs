@@ -340,7 +340,7 @@ pub(super) struct Part {
 impl Part {
     pub fn create(path: &Path, len: u64) -> Result<Self> {
         let (dir, name) = Dir::parent(path)?;
-        ensure!(dir.free()? >= len, "not enough disk space");
+        if dir.free()? < len { return Err(io::Error::from(io::ErrorKind::StorageFull).into()); }
         let temp = format!(".{:032x}.rcpart", nonce()?);
         let file = dir.open_file(&temp, true, true)?;
         Ok(Self { dir, target: name.into(), temp, file })

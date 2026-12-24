@@ -8,6 +8,8 @@ pub const MAX_CHUNK: usize = 64 * 1024;
 pub const MAX_TEXT: usize = 64 * 1024;
 pub const MAX_PATH: usize = 4096;
 pub const MAX_OFFERS: usize = 128;
+/// One `Entries` reply is sent once its names reach this many bytes.
+pub const ENTRIES_BATCH: usize = 128 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
@@ -23,6 +25,9 @@ pub enum Kind {
     Reply = 9,
     Error = 10,
     PutText = 11,
+    List = 12,
+    Fetch = 13,
+    PutInto = 14,
 }
 
 impl TryFrom<u8> for Kind {
@@ -41,6 +46,9 @@ impl TryFrom<u8> for Kind {
             9 => Self::Reply,
             10 => Self::Error,
             11 => Self::PutText,
+            12 => Self::List,
+            13 => Self::Fetch,
+            14 => Self::PutInto,
             _ => anyhow::bail!("unknown file frame kind {value}"),
         })
     }
@@ -156,6 +164,12 @@ pub enum Request {
     PutText { id: u128, text: String },
     GetInit { id: u128, offset: u64 },
     Cancel { id: u128 },
+    /// Browsing connections only, as the next two. An empty path asks for the usual places.
+    List { path: String, recursive: bool },
+    /// `len` and `modified_ms` as seen before: checked when resuming (`offset` > 0).
+    Fetch { path: String, offset: u64, len: u64, modified_ms: i64 },
+    /// `PutInit` into a folder of the sender's choice.
+    PutInto { dir: String, id: u128, file: FilePath, len: u64, modified_ms: i64, kind: EntryKind },
 }
 
 impl Request {
@@ -189,6 +203,28 @@ impl Request {
                 out.put_u128(*id);
                 Kind::Cancel
             }
+            Self::List { path, recursive } => {
+                put_native_path(&mut out, path)?;
+                out.put_u8(u8::from(*recursive));
+                Kind::List
+            }
+            Self::Fetch { path, offset, len, modified_ms } => {
+                put_native_path(&mut out, path)?;
+                out.put_u64(*offset);
+                out.put_u64(*len);
+                out.put_i64(*modified_ms);
+                Kind::Fetch
+            }
+            Self::PutInto { dir, id, file, len, modified_ms, kind } => {
+                kind.check_file(*len)?;
+                put_native_path(&mut out, dir)?;
+                out.put_u128(*id);
+                put_path(&mut out, file)?;
+                out.put_u64(*len);
+                out.put_i64(*modified_ms);
+                out.put_u8(*kind as u8);
+                Kind::PutInto
+            }
         };
         Ok(Frame { kind, payload: out.freeze() })
     }
@@ -212,9 +248,24 @@ impl Request {
                 offset: p.try_get_u64()?,
             },
             Kind::Cancel => Self::Cancel { id: p.try_get_u128()? },
+            Kind::List => Self::List { path: get_native_path(&mut p)?, recursive: p.try_get_u8()? == 1 },
+            Kind::Fetch => Self::Fetch {
+                path: get_native_path(&mut p)?,
+                offset: p.try_get_u64()?,
+                len: p.try_get_u64()?,
+                modified_ms: p.try_get_i64()?,
+            },
+            Kind::PutInto => Self::PutInto {
+                dir: get_native_path(&mut p)?,
+                id: p.try_get_u128()?,
+                file: get_path(&mut p)?,
+                len: p.try_get_u64()?,
+                modified_ms: p.try_get_i64()?,
+                kind: EntryKind::read(&mut p)?,
+            },
             kind => anyhow::bail!("unexpected file request kind {kind:?}"),
         };
-        if let Self::PutInit { kind, len, .. } = request { kind.check_file(len)?; }
+        if let Self::PutInit { kind, len, .. } | Self::PutInto { kind, len, .. } = request { kind.check_file(len)?; }
         ensure!(!p.has_remaining(), "trailing bytes in file request");
         Ok(request)
     }
@@ -229,6 +280,18 @@ fn get_path(input: &mut Bytes) -> Result<FilePath> {
     let relative = get_text(input)?;
     let _ = path_parts(&relative)?;
     Ok(FilePath { relative })
+}
+
+/// A path as the browsed computer writes it: only that computer can check it.
+fn put_native_path(out: &mut BytesMut, path: &str) -> Result<()> {
+    ensure!(!path.contains('\0'), "invalid path");
+    put_text(out, path)
+}
+
+fn get_native_path(input: &mut Bytes) -> Result<String> {
+    let path = get_text(input)?;
+    ensure!(!path.contains('\0'), "invalid path");
+    Ok(path)
 }
 
 fn put_text(out: &mut BytesMut, text: &str) -> Result<()> {
@@ -253,6 +316,45 @@ pub struct Offer {
     pub modified_ms: i64,
 }
 
+/// One line of a listed folder. `name` is relative to it ("sub/a.txt" in a
+/// recursive list).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Entry {
+    pub name: String,
+    pub kind: EntryKind,
+    pub len: u64,
+    pub modified_ms: i64,
+}
+
+/// What a `Place` is. Its reader names and draws it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum PlaceKind { Disk = 0, Home = 1, Desktop = 2, Documents = 3, Downloads = 4, Pictures = 5, Videos = 6, Music = 7 }
+
+impl PlaceKind {
+    fn read(p: &mut Bytes) -> Result<Self> {
+        Ok(match p.try_get_u8()? {
+            0 => Self::Disk,
+            1 => Self::Home,
+            2 => Self::Desktop,
+            3 => Self::Documents,
+            4 => Self::Downloads,
+            5 => Self::Pictures,
+            6 => Self::Videos,
+            7 => Self::Music,
+            kind => anyhow::bail!("invalid place kind {kind}"),
+        })
+    }
+}
+
+/// A folder to start browsing from. `label`: a disk's own name, may be empty.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Place {
+    pub kind: PlaceKind,
+    pub path: String,
+    pub label: String,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Reply {
     Pending(Vec<Offer>),
@@ -261,6 +363,10 @@ pub enum Reply {
     Stored { file: FilePath },
     Done,
     Text(String),
+    /// `more`: another one follows. `skipped`: left out so far.
+    Entries { items: Vec<Entry>, skipped: u32, more: bool },
+    /// To `List` with an empty path.
+    Places(Vec<Place>),
     Error { code: u16, message: String },
 }
 
@@ -297,6 +403,28 @@ impl Reply {
                 out.put_u8(6);
                 out.extend_from_slice(text.as_bytes());
             }
+            Self::Entries { items, skipped, more } => {
+                out.put_u8(7);
+                out.put_u8(u8::from(*more));
+                out.put_u32(*skipped);
+                out.put_u32(items.len() as u32);
+                for item in items {
+                    item.kind.check_file(item.len)?;
+                    put_native_path(&mut out, &item.name)?;
+                    out.put_u8(item.kind as u8);
+                    out.put_u64(item.len);
+                    out.put_i64(item.modified_ms);
+                }
+            }
+            Self::Places(places) => {
+                out.put_u8(8);
+                put_count(&mut out, places.len())?;
+                for place in places {
+                    out.put_u8(place.kind as u8);
+                    put_native_path(&mut out, &place.path)?;
+                    put_text(&mut out, &place.label)?;
+                }
+            }
             Self::Error { code, message } => {
                 out.put_u16(*code);
                 put_text(&mut out, message)?;
@@ -332,6 +460,26 @@ impl Reply {
                 4 => Self::Stored { file: get_path(&mut p)? },
                 5 => Self::Done,
                 6 => Self::Text(read_body(&mut p)?),
+                7 => {
+                    let more = p.try_get_u8()? == 1;
+                    let skipped = p.try_get_u32()?;
+                    // The count is the sender's word: nothing is reserved for it.
+                    let items = (0..p.try_get_u32()?).map(|_| {
+                        let name = get_native_path(&mut p)?;
+                        let kind = EntryKind::read(&mut p)?;
+                        let item = Entry { name, kind, len: p.try_get_u64()?, modified_ms: p.try_get_i64()? };
+                        ensure!(!item.name.is_empty(), "missing entry name");
+                        item.kind.check_file(item.len)?;
+                        Ok(item)
+                    }).collect::<Result<_>>()?;
+                    Self::Entries { items, skipped, more }
+                }
+                8 => Self::Places((0..get_count(&mut p)?).map(|_| {
+                    let kind = PlaceKind::read(&mut p)?;
+                    let place = Place { kind, path: get_native_path(&mut p)?, label: get_text(&mut p)? };
+                    ensure!(!place.path.is_empty(), "missing place path");
+                    Ok(place)
+                }).collect::<Result<_>>()?),
                 tag => anyhow::bail!("unknown file reply kind {tag}"),
             },
             kind => anyhow::bail!("unexpected file reply kind {kind:?}"),
@@ -428,6 +576,42 @@ mod tests {
         assert!(Reply::Ready { len: 1, modified_ms: 0, resume_offset: 2 }.encode().is_err());
         let bad = Frame { kind: Kind::Reply, payload: Bytes::from_static(&[2, 0, 129]) };
         assert!(Reply::decode(bad).is_err());
+    }
+
+    #[test]
+    fn browsing_requests_and_entries_are_exact() {
+        let requests = [
+            Request::List { path: String::new(), recursive: false },
+            Request::List { path: r"C:\Users\me\文档".into(), recursive: true },
+            Request::Fetch { path: "/Users/me/a.txt".into(), offset: 3, len: 9, modified_ms: -1 },
+            Request::PutInto {
+                dir: "/Users/me".into(), id: 7, file: FilePath { relative: "a/b.txt".into() },
+                len: 5, modified_ms: 6, kind: EntryKind::File,
+            },
+        ];
+        for request in requests {
+            assert_eq!(Request::decode(request.encode().unwrap()).unwrap(), request);
+            let mut frame = request.encode().unwrap();
+            frame.payload.truncate(frame.payload.len() - 1);
+            assert!(Request::decode(frame).is_err());
+        }
+        assert!(Request::List { path: "a\0b".into(), recursive: false }.encode().is_err());
+        assert!(Request::List { path: "a".repeat(MAX_PATH + 1), recursive: false }.encode().is_err());
+
+        let file = Entry { name: "sub/报告.pdf".into(), kind: EntryKind::File, len: 512, modified_ms: 42 };
+        let folder = Entry { name: "sub".into(), kind: EntryKind::Directory, len: 0, modified_ms: 1 };
+        let reply = Reply::Entries { items: vec![folder.clone(), file], skipped: 2, more: true };
+        assert_eq!(Reply::decode(reply.encode().unwrap()).unwrap(), reply);
+        let wrong = Reply::Entries { items: vec![Entry { len: 1, ..folder }], skipped: 0, more: false };
+        assert!(wrong.encode().is_err());
+        let disk = Place { kind: PlaceKind::Disk, path: r"D:\".into(), label: "数据".into() };
+        let music = Place { kind: PlaceKind::Music, path: "/Users/me/Music".into(), label: String::new() };
+        let reply = Reply::Places(vec![disk.clone(), music]);
+        assert_eq!(Reply::decode(reply.encode().unwrap()).unwrap(), reply);
+        let nowhere = Reply::Places(vec![Place { path: String::new(), ..disk }]);
+        assert!(Reply::decode(nowhere.encode().unwrap()).is_err());
+        let endless = Bytes::from_static(&[7, 0, 0, 0, 0, 0, 255, 255, 255, 255]);
+        assert!(Reply::decode(Frame { kind: Kind::Reply, payload: endless }).is_err());
     }
 
     #[test]

@@ -196,8 +196,8 @@ impl Fetch {
             title: format!("{} {}", tr("正在下载", "Downloading"), self.describe()),
             detail: format!(
                 "{} / {}  {}",
-                size_text(received),
-                size_text(total),
+                files::size_text(received),
+                files::size_text(total),
                 tr("下载完再按一次 ⌘V", "Press ⌘V again when done")
             ),
             share: if total == 0 { 0.0 } else { received as f64 / total as f64 },
@@ -213,14 +213,6 @@ impl Fetch {
             (_, others) if crate::i18n::is_en() => format!("{} items", others + 1),
             (_, others) => format!("{} 项", others + 1),
         }
-    }
-}
-
-fn size_text(bytes: u64) -> String {
-    match bytes as f64 {
-        size if size >= 1e9 => format!("{:.2} GB", size / 1e9),
-        size if size >= 1e6 => format!("{:.1} MB", size / 1e6),
-        size => format!("{:.0} KB", size / 1e3),
     }
 }
 

@@ -745,7 +745,7 @@ async fn accept_text(_: &Shared, _: &Connection, _: EndpointId, _: String) -> Re
 }
 
 #[derive(Debug, PartialEq)]
-enum FileIntent { Upload, Pending, Text }
+enum FileIntent { Upload, Pending, Text, Browse }
 
 async fn file_device(conn: &Connection) -> Result<(EndpointId, FileIntent)> {
     let proof = net::read_file_identity(conn).await?;
@@ -753,6 +753,8 @@ async fn file_device(conn: &Connection) -> Result<(EndpointId, FileIntent)> {
         (s, FileIntent::Pending)
     } else if let Some(s) = proof.strip_prefix("text:") {
         (s, FileIntent::Text)
+    } else if let Some(s) = proof.strip_prefix(crate::files::BROWSE) {
+        (s, FileIntent::Browse)
     } else {
         (proof.as_str(), FileIntent::Upload)
     };
@@ -834,13 +836,24 @@ pub(super) async fn serve_files(sh: Arc<Shared>, conn: Connection) {
         }
         return;
     }
-    let (grant, _name) = match admit_files(&sh, &conn, peer, None).await {
-        Ok(permit) => permit,
-        Err(code) => return reject(peer, code, "file permission refused"),
+    let is_browsing = intent == FileIntent::Browse;
+    let (grant, _name) = if is_browsing {
+        // Never by asking here: browsing reaches everything this user can open.
+        match file_access(&sh, peer).await {
+            Ok((FileAccess::Own, _st)) => (FileAccess::Own, String::new()),
+            Ok(_) => return reject(peer, net::CLOSE_DENIED, "browsing is for own devices"),
+            Err(code) => return reject(peer, code, "browsing refused"),
+        }
+    } else {
+        match admit_files(&sh, &conn, peer, None).await {
+            Ok(permit) => permit,
+            Err(code) => return reject(peer, code, "file permission refused"),
+        }
     };
     // Only an admitted upload postpones this peer's lock-on-disconnect: locking would cut it.
+    // A browsing window stays open for as long as its user likes, so it does not.
     #[cfg(target_os = "macos")]
-    let _file_session = sh.privacy.file_session(&peer.to_string());
+    let _file_session = (!is_browsing).then(|| sh.privacy.file_session(&peer.to_string()));
     let node = sh.clone();
     let access = async move || {
         let (access, st) = file_access(&node, peer).await.ok()?;
@@ -860,7 +873,9 @@ pub(super) async fn serve_files(sh: Arc<Shared>, conn: Connection) {
         Some(ctlbar::show(&_name, move || sh.files.disconnect(Some(peer))))
     } else { None };
     sh.changed();
-    if let Err(e) = sh.files.serve(&conn, peer, sh.opts.service, configured, access).await {
+    use crate::files::Purpose;
+    let purpose = if is_browsing { Purpose::Browse } else { Purpose::Upload };
+    if let Err(e) = sh.files.serve(&conn, peer, sh.opts.service, configured, purpose, access).await {
         log!("file transfer from {}: {e:#}", peer.fmt_short());
         reject(peer, net::CLOSE_DENIED, "file scope unavailable");
     }
