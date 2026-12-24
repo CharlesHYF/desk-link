@@ -737,7 +737,7 @@ impl App {
             }
             egui::Popup::menu(&more).align(RectAlign::BOTTOM_END).gap(4.0).show(|ui| {
                 ui.set_width(MENU_WIDTH);
-                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.spacing_mut().item_spacing.y = ITEM_GAP;
                 if menu_item(ui, Some(ic::PLUS), tr("添加为我的设备", "Add to My Devices"), None, false, false)
                     .clicked()
                 {
@@ -782,7 +782,7 @@ impl App {
             }
             egui::Popup::menu(&more).align(RectAlign::BOTTOM_END).gap(4.0).show(|ui| {
                 ui.set_width(MENU_WIDTH);
-                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.spacing_mut().item_spacing.y = ITEM_GAP;
                 if device.is_some_and(|device| device.ask == Ask::None)
                     && menu_item(ui, Some(ic::PLUS), tr("添加为我的设备", "Add to My Devices"), None, false, false)
                         .clicked()

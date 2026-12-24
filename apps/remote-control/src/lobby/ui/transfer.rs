@@ -263,7 +263,7 @@ impl Pane {
         let mut chosen = None;
         egui::Popup::menu(&button).anchor(field).align(RectAlign::BOTTOM_START).gap(4.0).show(|ui| {
             ui.set_width(field.width() - ui.spacing().menu_margin.sum().x);
-            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.spacing_mut().item_spacing.y = ITEM_GAP;
             if menu_item(ui, Some(ic::DESKTOP), this_computer(), None, self.path.is_empty(), false).clicked() {
                 chosen = Some(String::new());
             }
@@ -375,7 +375,7 @@ impl Pane {
                 let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
                 response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &title));
                 if response.hovered() {
-                    ui.painter().rect_filled(row.shrink2(vec2(6.0, 1.0)), CONTROL_RADIUS, c.fill);
+                    ui.painter().rect_filled(row.shrink2(vec2(6.0, ITEM_GAP / 2.0)), CONTROL_RADIUS, c.fill);
                 }
                 let half = row.width() / 2.0;
                 glyph(ui.painter(), pos2(row.left() + 24.0, row.center().y), icon, 15.0, c.accent_text);
@@ -498,7 +498,7 @@ fn show_row(ui: &mut egui::Ui, item: &Entry, is_selected: bool) -> egui::Respons
     let response = ui.interact(area, ui.id().with(("row", &item.name)), Sense::click_and_drag());
     let icon = if is_folder { ic::FOLDER } else { ic::FILE };
     response.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, is_selected, &item.name));
-    let back = area.shrink2(vec2(6.0, 1.0));
+    let back = area.shrink2(vec2(6.0, ITEM_GAP / 2.0));
     if is_selected {
         ui.painter().rect_filled(back, CONTROL_RADIUS, c.accent_tint);
     } else if response.hovered() {

@@ -1116,13 +1116,13 @@ impl App {
         } else {
             egui::Popup::menu(&more).align(RectAlign::BOTTOM_END).gap(4.0).show(|ui| {
                 ui.set_width(MENU_WIDTH);
-                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.spacing_mut().item_spacing.y = ITEM_GAP;
                 self.row_menu(ui, d);
             });
         }
         egui::Popup::context_menu(&card).show(|ui| {
             ui.set_width(MENU_WIDTH);
-            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.spacing_mut().item_spacing.y = ITEM_GAP;
             self.row_menu(ui, d);
         });
     }

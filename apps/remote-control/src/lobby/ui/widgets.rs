@@ -1216,6 +1216,9 @@ pub(super) fn set_num(ui: &mut egui::Ui, text: &mut String) {
     text.retain(|c| c.is_ascii_digit());
 }
 
+/// Space between the backgrounds of two items in a list, so that the hovered one never touches the selected one.
+pub(super) const ITEM_GAP: f32 = 4.0;
+
 /// A line of the side pane (`.nav`): an icon, the page's name, `count` in a
 /// pill on the right. `on`: the page shown; the slider under it is drawn
 /// by the pane (`chrome_nav_ind`).
@@ -1373,12 +1376,12 @@ pub(super) fn menu_toggle(ui: &mut egui::Ui, icon: char, text: &str, on: bool, w
     r.on_hover_text(hint).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// `.menu .sep`: a hairline, 5 points above and below.
+/// `.menu .sep`: a hairline, 5 points above and below with the menu's `ITEM_GAP`.
 pub(super) fn menu_sep(ui: &mut egui::Ui) {
     chrome_menu_motion(ui);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 11.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 3.0), Sense::hover());
     ui.painter().rect_filled(
-        Rect::from_min_max(pos2(rect.left() + 8.0, rect.top() + 5.0), pos2(rect.right() - 8.0, rect.top() + 6.0)),
+        Rect::from_min_max(pos2(rect.left() + 8.0, rect.top() + 1.0), pos2(rect.right() - 8.0, rect.top() + 2.0)),
         0.0,
         pal().sep,
     );

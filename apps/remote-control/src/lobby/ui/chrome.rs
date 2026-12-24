@@ -468,7 +468,7 @@ impl App {
             }
             let count = (page == Page::Devices && asks > 0).then_some(asks);
             let line = nav(ui, icon, label, self.page == page, count);
-            ui.add_space(4.0);
+            ui.add_space(ITEM_GAP);
             if self.page == page {
                 on = Some(line.rect);
             }

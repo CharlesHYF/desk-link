@@ -155,7 +155,7 @@ fn layout(px: &dyn Fn(i32) -> i32, m: &Metrics, h: i32, x0: i32, badge_w: i32, e
     for &p in icons {
         let w = px(m.icon_w);
         parts.push((p, rect(x, t, x + w, b)));
-        x += w + px(2);
+        x += w + px(4);
     }
     if look.full {
         x += px(6);
