@@ -10,6 +10,8 @@ use crate::i18n::tr;
 
 /// 画面按这个高度计算，再按整数倍放大到屏幕，占用的处理器不随分辨率增加。
 const BASE_HEIGHT: u32 = 540;
+/// 极光左右方向变化平缓，相邻两列用同样的颜色，只算一次。
+const AURORA_COLUMN: usize = 2;
 /// 每秒画多少次。
 pub const FRAMES_PER_SECOND: u32 = 24;
 
@@ -121,7 +123,7 @@ impl CoverArt {
             return;
         }
         let pixel = &mut self.pixels[y as usize * self.width + x as usize];
-        *pixel = add_color(*pixel, color);
+        *pixel = add_color(*pixel, color.map(|channel| channel as u32));
     }
 
     fn draw_code_rain(&mut self, seconds: f32) {
@@ -195,7 +197,7 @@ impl CoverArt {
             let position = ((noise(star, 3) * width) as i32, (noise(star, 4) * height) as i32);
             self.add(position.0, position.1, [150.0 * twinkle, 165.0 * twinkle, 190.0 * twinkle]);
         }
-        for x in 0..self.width {
+        for x in (0..self.width).step_by(AURORA_COLUMN) {
             let along = x as f32 / width;
             for curtain in 0..3 {
                 self.draw_curtain(x, along, curtain as f32, seconds);
@@ -203,24 +205,32 @@ impl CoverArt {
         }
     }
 
-    /// 一条光带在第 `x` 列的部分：下沿清楚，往上慢慢变淡并从绿变紫。
+    /// 一条光带从第 `x` 列开始的两列：下沿清楚，往上慢慢变淡并从绿变紫。
     fn draw_curtain(&mut self, x: usize, along: f32, curtain: f32, seconds: f32) {
         let time = seconds * (0.16 + 0.05 * curtain) + curtain * 9.0;
         let sway = (along * 4.3 + time).sin() * 0.09 + (along * 9.7 - time * 1.7).sin() * 0.035;
         let base = 0.48 + 0.13 * curtain + sway;
         let folds = 0.6 + 0.4 * (along * 46.0 + (along * 11.0 + time * 2.0).sin() * 3.0 + time * 3.0).sin();
         let strength = folds * (0.45 + 0.55 * (along * 2.6 - time * 1.3 + curtain).sin()).max(0.0);
+        if strength == 0.0 {
+            return;
+        }
+
         let reach = 0.26 + 0.16 * (along * 7.0 + time * 1.1).sin().abs();
         let height = self.height as f32;
         let top = ((base - reach) * height).max(0.0) as usize;
         let bottom = ((base + 0.04) * height).clamp(0.0, height) as usize;
+        let columns = x..(x + AURORA_COLUMN).min(self.width);
         for y in top..bottom {
             let above = base - y as f32 / height;
             let light = if above >= 0.0 { 1.0 - above / reach } else { 1.0 + above / 0.04 };
             let light = light.clamp(0.0, 1.0).powi(2) * strength;
             let violet = (above / reach).clamp(0.0, 1.0);
             let color = [30.0 + 120.0 * violet, 210.0 - 150.0 * violet, 120.0 + 70.0 * violet];
-            self.add(x as i32, y as i32, color.map(|channel| channel * light));
+            let color = color.map(|channel| (channel * light) as u32);
+            for pixel in &mut self.pixels[y * self.width..][columns.clone()] {
+                *pixel = add_color(*pixel, color);
+            }
         }
     }
 }
@@ -230,8 +240,8 @@ fn green(brightness: f32) -> [f32; 3] {
     [20.0 * level, 225.0 * level, 80.0 * level]
 }
 
-fn add_color(pixel: u32, [red, green, blue]: [f32; 3]) -> u32 {
-    let mix = |shift: u32, extra: f32| ((pixel >> shift & 0xff) + extra as u32).min(255) << shift;
+fn add_color(pixel: u32, [red, green, blue]: [u32; 3]) -> u32 {
+    let mix = |shift: u32, extra: u32| ((pixel >> shift & 0xff) + extra).min(255) << shift;
     mix(16, red) | mix(8, green) | mix(0, blue)
 }
 
