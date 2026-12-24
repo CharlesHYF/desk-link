@@ -190,6 +190,22 @@ fn too_many_wrong_tries_pause_codes_but_not_own_devices() {
 }
 
 #[test]
+fn a_code_does_not_forget_wrong_passwords() {
+    let pair = Pair::start("assist-code-reset");
+    let pause = || assist_field(&pair.host, 6).parse::<u64>().unwrap();
+    answer(&pair.host, "save-password\tFirst-pass1").unwrap();
+    let wrong_tries = |count: u32| (0..count).for_each(|_| assert!(pair.visit("Wrong-pass1").is_err()));
+    wrong_tries(4);
+    pair.visit("First-pass1").unwrap();
+    wrong_tries(4);
+    assert_eq!(pause(), 0, "the right password starts over");
+    pair.visit(&pair.code("")).unwrap();
+    wrong_tries(1);
+    assert!(pause() > 500);
+    pair.stop();
+}
+
+#[test]
 fn a_changed_or_disabled_password_stops_working_at_once() {
     use std::sync::atomic::Ordering;
 

@@ -285,7 +285,10 @@ impl Shared {
             log!("{} brought a wrong code or password, {tries_left} tries left", device.fmt_short());
             return Ok(Verdict { accepted: None, tries_left, wait_secs: pause.map_or(0, |left| left.as_secs()) });
         };
-        st.assist.limiter.record_success();
+        // 固定密码开着时，验证码通过不清零，否则拿到过验证码的人可以一直猜固定密码。
+        if shared.kind == SecretKind::Password || current.iter().all(|verifier| verifier.kind == SecretKind::Code) {
+            st.assist.limiter.record_success();
+        }
         let lapses = (!st.is_controlling(&device)).then(|| now + VISIT_GAP);
         st.assist.visitors.insert(device, Visitor { kind: shared.kind, lapses });
         let name = clean(&knock.name);
