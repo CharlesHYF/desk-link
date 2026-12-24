@@ -542,7 +542,7 @@ impl App {
         } else if self.b.trouble().is_some() {
             (c.amber, tr("未连接网络", "Not connected"))
         } else {
-            (c.green, tr("可以被控制", "Ready to be controlled"))
+            (c.green, tr("可以被控制", "Can be controlled"))
         };
         let p = ui.painter();
         p.rect_filled(rect, FIELD_RADIUS, c.fill.gamma_multiply(0.6 + 0.4 * hot));
