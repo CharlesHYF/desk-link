@@ -55,12 +55,21 @@ pub(super) fn package_dir() -> Result<PathBuf> {
 
 /// 退出前先解压并核对，安装包有问题时应用照常运行。
 pub(super) fn prepare(package: &Path, version: &str) -> Result<PathBuf> {
+    if let Err(error) = unpack(package, version) {
+        log!("update: {error:#}");
+        clean_up();
+        bail!("{}", tr("下载的新版不完整，没有更新", "The new version is incomplete; nothing was updated"));
+    }
+
+    Ok(std::env::current_exe()?)
+}
+
+fn unpack(package: &Path, version: &str) -> Result<()> {
     let folder = staged_dir()?;
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder)?;
     run(Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(package).arg(&folder)).context("unpack the update")?;
-    check_app(&folder.join(APP_NAME), version)?;
-    Ok(std::env::current_exe()?)
+    check_app(&folder.join(APP_NAME), version)
 }
 
 pub(super) fn install(_package: &Path, version: &str) -> Result<()> {

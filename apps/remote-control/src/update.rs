@@ -699,11 +699,8 @@ fn move_file_replace(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 fn parse_pipe_version(reply: &str) -> Option<String> {
-    let mut lines = reply.lines();
-    if lines.next()?.trim() != "ok" {
-        return None;
-    }
-    let ver = lines.next()?.trim().trim_start_matches('v');
+    // The window's pipe answers `ok<tab>` in front of the version, the node's `ok` on its own line.
+    let ver = reply.strip_prefix("ok")?.trim().trim_start_matches('v');
     (!ver.is_empty()).then(|| ver.to_string())
 }
 
@@ -712,7 +709,7 @@ fn wait_until_ready(version: &str) -> Result<()> {
     let deadline = Instant::now() + READY_TIMEOUT;
     let mut last_err = String::from("no answer");
     while Instant::now() < deadline {
-        match crate::pipe::call(crate::node::PIPE, "version", Duration::from_secs(2)) {
+        match crate::node::call_here("version") {
             Ok(reply) => match parse_pipe_version(&reply) {
                 Some(running) if running == version => return Ok(()),
                 Some(running) => last_err = format!("version {running} is running"),
@@ -812,7 +809,7 @@ pub fn run_cli(args: UpdateArgs) -> Result<()> {
     }
 
     // The running DeskLink has the rights and the sessions to end.
-    let reply = crate::pipe::call(crate::node::PIPE, "update-start", Duration::from_secs(5))
+    let reply = crate::node::call_here_with_wait("update-start", Duration::from_secs(5))
         .context("DeskLink is not running; open it and try again")?;
     match reply.split_once('\t') {
         Some(("err", why)) => bail!("{}", why.trim()),
@@ -979,6 +976,8 @@ mod tests {
     #[test]
     fn parses_the_version_the_node_answers() {
         assert_eq!(parse_pipe_version("ok\n1.2.12\n"), Some("1.2.12".into()));
+        assert_eq!(parse_pipe_version("ok\t1.2.12\n"), Some("1.2.12".into()));
+        assert_eq!(parse_pipe_version("ok\n"), None);
         assert_eq!(parse_pipe_version("err\tboom\n"), None);
     }
 
