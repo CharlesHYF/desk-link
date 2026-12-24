@@ -63,11 +63,15 @@ apps/remote-control/macos/make-app.sh
 open target/macos/DeskLink.app
 ```
 
-`make-app.sh` 默认用临时签名，不使用钥匙串。发布时要压缩成 zip，用下面的命令，避免扩展属性让签名失效：
+`make-app.sh` 默认用临时签名，不使用钥匙串。发布时做两个文件：
 
 ```bash
+apps/remote-control/macos/make-dmg.sh target/macos/DeskLink.app DeskLink.dmg
 ditto -c -k --norsrc --noextattr --keepParent target/macos/DeskLink.app DeskLink.zip
 ```
+
+- **dmg** 给用户下载，打开后把图标拖到 "应用程序"。窗口的背景和图标位置在 `macos/dmg/`，改动后要在 Mac 上运行一次 `macos/dmg/layout.sh` 重新生成 `DS_Store`，它会短暂打开访达窗口。
+- **zip** 给应用内更新用。`ditto` 的两个参数去掉扩展属性，避免解压后签名失效。
 
 调试时可以直接运行 `target/debug/desklink`，但会话窗口和被控都要从应用包里的程序启动。
 

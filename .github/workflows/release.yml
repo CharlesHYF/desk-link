@@ -112,6 +112,7 @@ jobs:
           fi
           mkdir -p dist
           ditto -c -k --norsrc --noextattr --keepParent build/app/DeskLink.app "dist/DeskLink-$version-macos.zip"
+          bash apps/remote-control/macos/make-dmg.sh build/app/DeskLink.app "dist/DeskLink-$version-macos.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: package-macos

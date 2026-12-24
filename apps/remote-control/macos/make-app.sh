@@ -88,6 +88,8 @@ sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
 cp "$root/apps/remote-control/assets/icon.icns" "$app/Contents/Resources/AppIcon.icns"
+# The picture behind the icons in the installer image (make-dmg.sh).
+cp "$here/dmg/background.tiff" "$app/Contents/Resources/background.tiff"
 
 # codesign only finds an identity in the keychain search list. That list is
 # per home directory, so a throwaway home leaves the user's own list alone.
