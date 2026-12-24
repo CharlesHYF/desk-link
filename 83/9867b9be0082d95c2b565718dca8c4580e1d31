@@ -1,0 +1,149 @@
+{
+ "schema": 1,
+ "role": "task-verifier",
+ "task": "v1.0.0",
+ "base_sha": "f445d5b86af343e3810d912e232ac474ab7bda87",
+ "verified_sha": "839867b9be0082d95c2b565718dca8c4580e1d31",
+ "verifier": {
+  "model": "claude-sonnet-5-6",
+  "role": "independent non-author verifier",
+  "agent_id": "claude-code:57039cec-b188-4d80-82a9-ff3c7756d29f:a8b9a520feb5ada76"
+ },
+ "scope": "实跑: 排版与 clippy 脚本、公共模块和桌面端单元测试、Go vet/test/govulncheck、在 Mac 上交叉检查 Windows 版编译。审查: 最近 7 个提交 (deny.toml 例外与 curve25519-dalek 4.1.3 的 build.rs/backend 和 Cargo.lock 依赖方、ci.yml、release.yml、check_verification.py 与 f445d5b8 一致性); 验证码/固定密码/设备 ID (assist/ 和 node/assist.rs 及相关准入代码)、更新与安装卸载 (update.rs、update/、setup.rs、cleanup、installer.nsi)、内置 Tailscale (主要 go 源文件和 tailnet.rs、tailnet_devices.rs); 我方提交新增行的私钥、令牌、IP、邮箱关键字扫描。没有覆盖: 上游 remote-control 代码没有逐行审查; 我方其余改动 (界面、文件传输、代理绕行的 Rust 部分、画面、键位、诊断去敏的全部规则等) 没有逐行审查; 没有在 Windows 或虚拟机上运行任何东西; 没有实际远程会话、安装、卸载、更新; 没有跑 tools/vm_*.py 和帧率对比; 没有跑 go test -race、cargo deny (未联网核对 RUSTSEC-2026-0620 公告内容); 没有跑被标记 ignored 的 9 个测试; 没有触发 CI 和发版流程; bypass_other.go、bypass.go 与 Go 测试文件没有细读。",
+ "ci": {
+  "cmd": "tools/check_style.sh && cargo test (6 个公共包) && cargo test (desklink, desklink-cleanup) && go vet/test/govulncheck && cargo check windows-gnu",
+  "exit_code": 0,
+  "output_sha256": "228dc5368caf70ab81e7dda29c75f09246428230d57f0c05980b7f8eb75d1084",
+  "output_tail": "check_style.sh exit 0\n公共模块: 222 passed, 0 failed, 2 ignored\n桌面端: desklink 538 passed 7 ignored; desklink-cleanup 3 passed; 0 failed\ngo vet exit 0; go test ok (27 个 Test 函数); govulncheck: No vulnerabilities found.\nwindows-gnu cargo check --tests: Finished, exit 0 (有上游代码警告)"
+ },
+ "commands": [
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice bash tools/check_style.sh",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/1_style.log",
+   "exit_code": 0,
+   "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice cargo test --locked -p rc-ident -p rc-proto -p rc-stream -p rc-net -p rc-node -p rc-viewer",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/2_crates.log",
+   "exit_code": 0,
+   "log_sha256": "d05365365ee51d694f2321e060f0194bc2bb37cbec117b6a547477c319b50754",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice cargo test --locked -p remote-control --bin desklink --bin desklink-cleanup",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/3_desktop.log",
+   "exit_code": 0,
+   "log_sha256": "b921bbbb865c9bbe5b7e1886b4cd64a585cc22685f4aa4b66627a6b60bbb9e1f",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; GOTOOLCHAIN=go1.26.12 (HOME=<logdir>/fakehome) nice go vet ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/4a_govet.log",
+   "exit_code": 0,
+   "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; GOTOOLCHAIN=go1.26.12 (HOME=<logdir>/fakehome) nice go test ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/4b_gotest.log",
+   "exit_code": 0,
+   "log_sha256": "f47aa1e7df81f16b680219b7475f68b259ba9294cab11d754822c66394b7fda0",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "cd apps/tailnet-helper; GOTOOLCHAIN=go1.26.12 (HOME=<logdir>/fakehome) nice go run golang.org/x/vuln/cmd/govulncheck@latest ./...",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/4c_govulncheck.log",
+   "exit_code": 0,
+   "log_sha256": "3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5",
+   "claimed_exit": 0,
+   "replayed": true
+  },
+  {
+   "cmd": "export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=5 (HOME=<logdir>/fakehome); nice CARGO_TARGET_DIR=$PWD/target/win cargo check --locked -p remote-control --bin desklink --bin desklink-cleanup --tests --target x86_64-pc-windows-gnu",
+   "log": "/private/tmp/claude-501/s/051347364163/scratchpad/verify/5_wincheck.log",
+   "exit_code": 0,
+   "log_sha256": "ed647231404234d1272ada5d4785e043bb694ec08f0fae8d7ec1529dc0644b2b",
+   "claimed_exit": 0,
+   "replayed": true
+  }
+ ],
+ "findings": [
+  {
+   "severity": "minor",
+   "file": "apps/remote-control/src/node/assist.rs",
+   "line": 288,
+   "summary": "验证码核对成功会清零固定密码的输错次数（两者共用一个 Limiter）。拿到过临时验证码的人可以每猜错 4 次固定密码就用验证码通过一次，绕过限次",
+   "evidence": "judge_visitor 对任意类型通过都调用 limiter.record_success()（limiter.rs 第 71 行整体清零）；验证码在许可失效或会话结束前不更换。阅读代码得出，未写复现"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/remote-control/windows/installer.nsi",
+   "line": 129,
+   "summary": "自选安装目录时只检查并加固 DeskLink 目录本身，不检查上级目录权限。上级目录可被普通用户改名时，可以整个替换目录，让 SYSTEM 服务运行替换后的程序",
+   "evidence": "CheckFolder 和 ProtectFolder 只处理 $INSTDIR；默认的 Program Files 不受影响。阅读脚本得出，未在 Windows 上验证"
+  },
+  {
+   "severity": "minor",
+   "file": "apps/remote-control/src/node/state.rs",
+   "line": 333,
+   "summary": "本机日志仍写入 IP，与 AGENTS.md 的 \"日志和诊断包不得包含 IP\" 不一致（另一处在 src/node/peer.rs 第 571 行）",
+   "evidence": "log!(\"found {} on the LAN at {}\", .., f.addr) 和 log!(\"met {} via {} {addr}, ..\")；诊断包导出时有去敏，本机日志文件没有"
+  },
+  {
+   "severity": "minor",
+   "file": ".github/workflows/release.yml",
+   "line": 114,
+   "summary": "手动运行 workflow_dispatch 时如果选的是 v 标签，会走签名和发布，与文件头 \"手动运行时只构建不发布\" 不符；inputs.version 与标签不同时，清单版本和程序内版本会不一致",
+   "evidence": "发布条件只有 github.ref_type == 'tag'；RC_BUILD_VERSION 优先取 inputs.version，清单版本取 GITHUB_REF_NAME"
+  },
+  {
+   "severity": "info",
+   "file": "apps/tailnet-helper/identity.go",
+   "line": 206,
+   "summary": "同一 Tailscale 账号下主机名以 desklink- 开头的设备会自动成为 \"我的设备\"（auto_accept，可无人值守控制），对方上报的设备公钥没有持有证明。账号即信任边界，属于文档写明的设计",
+   "evidence": "node.go isOwnDevice 只比较 UserID、标签和主机名前缀；node/tailnet_devices.rs 调用 befriend"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/assist/limiter.rs",
+   "line": 18,
+   "summary": "限次只在内存里，程序或服务重启后清零；设备 ID 只有 9 位，任何人可以故意输错让协助进入暂停，或占满 4 个并发核对名额",
+   "evidence": "Limiter 为 Default 初始化且不落盘；assist.rs MAX_CHECKS=4、CHECK_LIMIT=20s"
+  },
+  {
+   "severity": "info",
+   "file": "apps/remote-control/src/update.rs",
+   "line": 176,
+   "summary": "更新清单的签名只覆盖版本号和 sha256，不区分平台和下载地址。两个平台的清单可以互换通过验签，结果是安装失败并回退",
+   "evidence": "canonical_payload 只含 version 和 sha256；升级方向由 is_newer 限制"
+  },
+  {
+   "severity": "info",
+   "file": ".github/workflows/release.yml",
+   "line": 78,
+   "summary": "放签名钥匙串的 macOS 任务里，第三方 action 按标签而不是提交号固定",
+   "evidence": "dtolnay/rust-toolchain@stable、Swatinem/rust-cache@v2；publish 任务只用 actions/*"
+  },
+  {
+   "severity": "info",
+   "file": ".github/scripts/check_verification.py",
+   "line": 99,
+   "summary": "task-verifier 证据还必须带 author.agent_id（且与 verifier.agent_id 不同），否则 independent-verification 检查不通过",
+   "evidence": "check_pr 的 task-verifier 分支；本证据没有写 author 和 agent_id，由调用方补"
+  }
+ ],
+ "verdict": "pass",
+ "summary": "7 条必跑命令退出码全部为 0。审查范围内没有发现会造成可被陌生人利用的安全漏洞、数据丢失、无法安装或无法连接的缺陷；有 4 条较轻问题和若干说明项，可以合并后处理。上游代码没有逐行审查，Windows 和真实远程会话没有实测。",
+ "created_at": "2026-12-24T21:58:29+08:00",
+ "author": {
+  "model": "claude-opus-5-6",
+  "agent_id": "claude-code:57039cec-b188-4d80-82a9-ff3c7756d29f"
+ }
+}
