@@ -1,7 +1,7 @@
 /*!
- * 把首页画到图片文件，不打开窗口，只在 preview 构建里使用
+ * 把首页或文件传输窗口画到图片文件，不打开窗口，只在 preview 构建里使用
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -15,9 +15,11 @@ use egui_wgpu::wgpu;
 
 use super::{
     backend::Backend,
-    host::LobbyApp as _,
-    ui::{self, App},
+    host::LobbyApp,
+    transfer::Transfers,
+    ui::{self, App, TransferWindow},
 };
+use crate::files::{Host, Purpose, client};
 
 const SCALE: f32 = 2.0;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
@@ -122,7 +124,7 @@ impl Canvas {
 
 struct Stage {
     context: egui::Context,
-    app: App,
+    app: Box<dyn LobbyApp>,
     canvas: Canvas,
     started: Instant,
 }
@@ -173,6 +175,20 @@ impl Stage {
         }
     }
 
+    fn drag(&mut self, from: Pos2, to: Pos2, should_release: bool) {
+        let button = |pos, pressed| {
+            Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
+        };
+        self.draw_frame(vec![Event::PointerMoved(from)]);
+        self.draw_frame(vec![button(from, true)]);
+        for step in 1..=10 {
+            self.draw_frame(vec![Event::PointerMoved(from.lerp(to, step as f32 / 10.0))]);
+        }
+        if should_release {
+            self.draw_frame(vec![button(to, false)]);
+        }
+    }
+
     fn press(&mut self, key: Key) {
         for pressed in [true, false] {
             let event = Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
@@ -192,6 +208,18 @@ impl Stage {
                     self.draw_frame(vec![Event::PointerMoved(at)]);
                 }
             }
+            "drag" | "hold" => {
+                let numbers: Vec<f32> = value.split(' ').map(str::parse).collect::<Result<_, _>>()?;
+                let [x1, y1, x2, y2] = numbers[..] else { bail!("{command} needs four numbers") };
+                self.drag(pos2(x1, y1), pos2(x2, y2), command == "drag");
+            }
+            "release" => {
+                let at = self.context.pointer_latest_pos().unwrap_or_default();
+                let button = PointerButton::Primary;
+                let modifiers = Modifiers::NONE;
+                self.draw_frame(vec![Event::PointerButton { pos: at, button, pressed: false, modifiers }]);
+            }
+            "close" => self.app.on_close(&self.context),
             "scroll" => {
                 let delta = vec2(0.0, value.parse()?);
                 let unit = egui::MouseWheelUnit::Point;
@@ -213,18 +241,42 @@ impl Stage {
     }
 }
 
-/// 按脚本操作首页并存图，每行一步：click X Y、move X Y、scroll N、type 文字、paste 文字、key 名称、wait 秒、shot 文件名。
+/// 文件传输窗口，右边连到同一进程里的接收端，两边都是这个用户的文件夹。
+fn open_transfer_window() -> Result<TransferWindow> {
+    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new()?));
+    let (mut links, endpoints) = runtime.block_on(client::loopback_links(1))?;
+    let (near, far) = links.pop().context("no loopback link")?;
+    let peer = near.remote_id();
+    runtime.spawn(async move {
+        let _endpoints = endpoints;
+        let host = Host::default();
+        let served = host.serve(&far, far.remote_id(), false, None, Purpose::Browse, async || Some(true)).await;
+        println!("file host ended: {served:?}");
+    });
+    let dial = move |_| {
+        let link = near.clone();
+        async { Ok(client::FileLink::direct(link)) }
+    };
+    Ok(TransferWindow::new(Transfers::new(peer, dial)?, "书房电脑".into()))
+}
+
+/// 按脚本操作窗口并存图，每行一步。
+/// 鼠标：click X Y、move X Y、drag X Y X Y、hold X Y X Y（不松开）、release、scroll N。
+/// 其他：type 文字、paste 文字、key 名称、wait 秒、close、shot 文件名。
 pub fn run(script: &str, folder: &Path) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     let key = folder.join("device.key");
     crate::i18n::init_from_key(&key);
     crate::theme::init_from_key(&key);
-    let backend = Backend::start(key, Vec::new(), true, true, false)?;
     let context = egui::Context::default();
     ui::setup(&context);
     let [width, height] = ui::WINDOW_SIZE;
     let size = [(width as f32 * SCALE) as u32, (height as f32 * SCALE) as u32];
-    let app = App::new(backend);
+    let app: Box<dyn LobbyApp> = if std::env::var("RC_PREVIEW_WINDOW").as_deref() == Ok("files") {
+        Box::new(open_transfer_window()?)
+    } else {
+        Box::new(App::new(Backend::start(key, Vec::new(), true, true, false)?))
+    };
     let mut stage = Stage { context, app, canvas: Canvas::new(size)?, started: Instant::now() };
     stage.run_for(SETTLE_SECONDS);
     for step in script.lines().map(str::trim).filter(|line| !line.is_empty()) {

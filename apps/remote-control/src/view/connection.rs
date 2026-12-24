@@ -357,6 +357,7 @@ pub(super) fn run_inner(a: &ViewArgs) -> Result<()> {
     if a.popout_pipe { crate::popout_link::start_reader()?; }
     #[cfg(feature = "desktop")]
     if a.proof_stdin && a.parent.is_none() {
+        send_files::set_can_browse(a.browse_files);
         send_files::listen();
     }
     window::set_parent(a.parent.unwrap_or(0));

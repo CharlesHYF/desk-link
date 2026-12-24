@@ -129,7 +129,7 @@ pub trait LobbyApp {
 }
 
 pub struct Config {
-    pub title: &'static str,
+    pub title: String,
     /// The window's one size, in points.
     pub inner_size: [f64; 2],
     pub hidden: bool,
@@ -1812,7 +1812,7 @@ struct Runner<A: LobbyApp, F: FnOnce(&egui::Context, HWND) -> A> {
 impl<A: LobbyApp, F: FnOnce(&egui::Context, HWND) -> A> Runner<A, F> {
     fn create_host(&mut self, event_loop: &ActiveEventLoop) -> Result<ActiveHost<A>> {
         let attrs = Window::default_attributes()
-            .with_title(self.cfg.title)
+            .with_title(self.cfg.title.clone())
             .with_inner_size(LogicalSize::new(self.cfg.inner_size[0], self.cfg.inner_size[1]))
             .with_theme(Some(if theme::light() { Theme::Light } else { Theme::Dark }))
             .with_visible(false);

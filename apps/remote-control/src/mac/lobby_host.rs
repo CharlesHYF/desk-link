@@ -108,7 +108,7 @@ fn record_event(key: &winit::event::KeyEvent, mods: ModifiersState, synthetic: b
 }
 
 pub struct Config {
-    pub title: &'static str,
+    pub title: String,
     /// The window's one size, in points.
     pub inner_size: [f64; 2],
     pub hidden: bool,
@@ -493,7 +493,7 @@ impl<A: LobbyApp, F: FnOnce(&egui::Context, usize) -> A> Runner<A, F> {
     fn create_host(&mut self, event_loop: &ActiveEventLoop) -> Result<ActiveHost<A>> {
         let [width, height] = fit_on_screen(self.cfg.inner_size);
         let attrs = Window::default_attributes()
-            .with_title(self.cfg.title)
+            .with_title(self.cfg.title.clone())
             .with_inner_size(LogicalSize::new(width, height))
             .with_resizable(false)
             .with_theme(Some(winit_theme()))

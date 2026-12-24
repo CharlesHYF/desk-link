@@ -515,6 +515,37 @@ pub(super) fn mobile_uncontrollable_msg(form: u8) -> &'static str {
 }
 
 
+/// An icon button at the right end of a card, ending at `x`: it slides in when `shown`.
+/// `x` moves to its left.
+#[allow(clippy::too_many_arguments)]
+fn card_icon(
+    ui: &mut egui::Ui, id: Id, x: &mut f32, cy: f32, icon: char, label: &str, shown: bool, open: bool,
+) -> egui::Response {
+    let c = pal();
+    let ctx = ui.ctx().clone();
+    let to = shown as u8 as f32;
+    let width = dev_tween(&ctx, id.with("w"), to, 0.25, dev_ease);
+    let opacity = dev_tween(&ctx, id.with("o"), to, 0.15, dev_css_ease);
+    let rect = Rect::from_min_max(pos2(*x - 28.0 * width, cy - 14.0), pos2(*x, cy + 14.0));
+    *x -= 32.0 * width;
+    let r = ui.interact(rect, id, if shown && width > 0.5 { Sense::click() } else { Sense::hover() });
+    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+    if opacity > 0.0 {
+        let hot = shown && (r.hovered() || open);
+        let fill = dev_tween(&ctx, id.with("hot"), hot as u8 as f32, 0.15, dev_css_ease);
+        let down = shown && r.is_pointer_button_down_on();
+        let scale = dev_tween(&ctx, id.with("down"), if down { 0.96 } else { 1.0 }, if down { 0.09 } else { 0.46 }, dev_spring);
+        let mark = dev_mark(ui);
+        let p = ui.painter();
+        let p = if width < 0.995 { p.with_clip_rect(p.clip_rect().intersect(rect)) } else { p.clone() };
+        p.rect_filled(rect, CONTROL_RADIUS, c.fill_hover.gamma_multiply(fill * opacity));
+        let fg = if hot { c.text } else { c.text2 };
+        dev_glyph(&p, rect.center(), icon, 14.0, fg.gamma_multiply(opacity), 0.0);
+        dev_transform_since(ui, mark, dev_scale_about(rect.center(), scale), false);
+    }
+    r
+}
+
 impl App {
     pub(super) fn devices(&mut self, ui: &mut egui::Ui, snap: &Snap) {
         ui.scope(|ui| {
@@ -900,29 +931,19 @@ impl App {
         let cancel_remember = !asked && !d.listed && d.ask == Ask::Out && session.is_none();
         let cancel_ctl = !asked && matches!(state, Some(SessionState::Connecting | SessionState::Waiting)) && !reconnecting;
         let hide_more = asked || cancel_remember || cancel_ctl;
-        let more_to = if hide_more { 0.0 } else { shown as u8 as f32 };
         let cy = rect.center().y;
         let mut x = rect.right() - 8.0;
-        let mw = dev_tween(&ctx, more_id.with("w"), more_to, 0.25, dev_ease);
-        let mo = dev_tween(&ctx, more_id.with("o"), more_to, 0.15, dev_css_ease);
-        let more_rect = Rect::from_min_max(pos2(x - 28.0 * mw, cy - 14.0), pos2(x, cy + 14.0));
-        x -= 32.0 * mw - 4.0;
-        let more = ui.interact(more_rect, more_id, if !hide_more && mw > 0.5 { Sense::click() } else { Sense::hover() });
         let more_label = if is_en() { format!("More for {}", d.name) } else { format!("更多 {}", d.name) };
-        more.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &more_label));
-        if mo > 0.0 {
-            let mhot = !hide_more && (more.hovered() || menu_open);
-            let mh = dev_tween(&ctx, more_id.with("hot"), mhot as u8 as f32, 0.15, dev_css_ease);
-            let mdown = !hide_more && more.is_pointer_button_down_on();
-            let ms = dev_tween(&ctx, more_id.with("down"), if mdown { 0.96 } else { 1.0 }, if mdown { 0.09 } else { 0.46 }, dev_spring);
-            let mark = dev_mark(ui);
-            let mp = if mw < 0.995 { p.with_clip_rect(p.clip_rect().intersect(more_rect)) } else { p.clone() };
-            mp.rect_filled(more_rect, CONTROL_RADIUS, c.fill_hover.gamma_multiply(mh * mo));
-            let fg = if mhot { c.text } else { c.text2 };
-            dev_glyph(&mp, more_rect.center(), ic::MORE, 14.0, fg.gamma_multiply(mo), 0.0);
-            dev_transform_since(ui, mark, dev_scale_about(more_rect.center(), ms), false);
+        let more = card_icon(ui, more_id, &mut x, cy, ic::MORE, &more_label, shown && !hide_more, menu_open && !hide_more);
+        if d.can_browse() && online {
+            let label = if is_en() { format!("File transfer with {}", d.name) } else { format!("文件传输 {}", d.name) };
+            let button = card_icon(ui, id.with("files"), &mut x, cy, ic::TRANSFER, &label, shown && !hide_more, false);
+            if button.on_hover_text(tr("文件传输", "File transfer")).clicked() {
+                self.b.open_transfer(d.id, &d.name);
+            }
         }
 
+        x += 4.0;
         let mut btns: Vec<(&str, DevLook, Option<char>, Act, String)> = Vec::new();
         let named = |zh: &str, en: &str| if is_en() { format!("{en} {}", d.name) } else { format!("{zh} {}", d.name) };
         if asked {
@@ -1140,6 +1161,11 @@ impl App {
                 }
             }
             menu_sep(ui);
+        }
+        let transfer = tr("文件传输", "File Transfer");
+        if d.can_browse() && menu_item_enabled(ui, Some(ic::TRANSFER), transfer, None, false, false, online).clicked() {
+            ui.close();
+            self.b.open_transfer(d.id, &d.name);
         }
         if can_term && menu_item_enabled(ui, Some(ic::TERM), tr("终端", "Terminal"), None, false, false, online).clicked() {
             ui.close();

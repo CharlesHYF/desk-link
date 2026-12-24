@@ -6,6 +6,7 @@ mod backend;
 mod diagnostics;
 mod licenses;
 mod session_files;
+pub mod transfer;
 #[cfg(windows)]
 pub(crate) mod handoff;
 #[cfg_attr(target_os = "macos", path = "../mac/lobby_host.rs")]

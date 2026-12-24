@@ -115,6 +115,11 @@ pub(super) unsafe extern "system" fn picture_proc(hwnd: HWND, msg: u32, wparam: 
         }
     }
     match msg {
+        #[cfg(feature = "desktop")]
+        WM_DROPFILES => {
+            crate::view::send_files::take_drop(windows::Win32::UI::Shell::HDROP(wparam.0 as *mut _));
+            return LRESULT(0);
+        }
         WM_INPUT => {
             game_mouse::raw(lparam);
             return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };

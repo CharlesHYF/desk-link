@@ -51,6 +51,7 @@ mod palette;
 mod privacy_looks;
 mod remote_admin;
 mod settings;
+mod transfer;
 mod widgets;
 
 use self::{
@@ -65,7 +66,9 @@ use self::{
     remote_admin::*,
     widgets::*,
 };
-pub(super) use self::palette::setup;
+pub(super) use self::{palette::setup, transfer::run as run_transfer};
+#[cfg(all(target_os = "macos", feature = "preview"))]
+pub(super) use self::transfer::TransferWindow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
@@ -266,7 +269,7 @@ pub fn run(b: Backend, hidden: bool) -> anyhow::Result<()> {
     host::run(
         host::Config {
             // The preview's own title: nothing that looks for the real lobby's window finds it.
-            title: if super::backend::PREVIEW { "DeskLink 预览" } else { "DeskLink" },
+            title: if super::backend::PREVIEW { "DeskLink 预览" } else { "DeskLink" }.to_owned(),
             // Its only size, title bar included (it is drawn here).
             inner_size: WINDOW_SIZE,
             hidden,
@@ -279,6 +282,26 @@ pub fn run(b: Backend, hidden: bool) -> anyhow::Result<()> {
         },
     )
     .map_err(|e| anyhow::anyhow!("lobby window: {e}"))
+}
+
+/// One colour under everything.
+fn plain_background() -> host::BgAmbient {
+    let [red, green, blue, _] = pal().solid.to_normalized_gamma_f32();
+    let plain = [red, green, blue];
+    host::BgAmbient {
+        c1: plain,
+        c2: plain,
+        c3: plain,
+        base: plain,
+        base_alpha: 1.0,
+        glow_boost: 0.0,
+        angle_rad: 0.0,
+        vivid: 0.0,
+        style: 0,
+        solid: true,
+        motion_speed: 0.0,
+        animate: false,
+    }
 }
 
 impl App {
@@ -350,22 +373,7 @@ impl host::LobbyApp for App {
     }
 
     fn bg_ambient(&self) -> host::BgAmbient {
-        let [red, green, blue, _] = pal().solid.to_normalized_gamma_f32();
-        let plain = [red, green, blue];
-        host::BgAmbient {
-            c1: plain,
-            c2: plain,
-            c3: plain,
-            base: plain,
-            base_alpha: 1.0,
-            glow_boost: 0.0,
-            angle_rad: 0.0,
-            vivid: 0.0,
-            style: 0,
-            solid: true,
-            motion_speed: 0.0,
-            animate: false,
-        }
+        plain_background()
     }
 
     fn on_close(&mut self, ctx: &egui::Context) {

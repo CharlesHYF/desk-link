@@ -45,6 +45,7 @@ use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
     NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSMenuItemValidation, NSResponder,
     NSScreen, NSView, NSWindow, NSWindowDelegate, NSWindowStyleMask, NSApplicationPresentationOptions,
+    NSDraggingDestination, NSDraggingInfo, NSDragOperation, NSPasteboardTypeFileURL,
     NSAlert, NSMenuDelegate, NSMenuToolbarItem, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
     NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarItemIdentifier, NSWindowToolbarStyle,
 };
@@ -454,6 +455,21 @@ define_class!(
     struct PictureView;
 
     unsafe impl NSObjectProtocol for PictureView {}
+
+    // Files dropped on the picture go to the folder the host saves to.
+    unsafe impl NSDraggingDestination for PictureView {
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, _drag: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            if crate::view::send_files::is_available() { NSDragOperation::Copy } else { NSDragOperation::None }
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(&self, drag: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            let paths = crate::clipboard::files_on(&drag.draggingPasteboard());
+            crate::view::send_files::send(&paths);
+            !paths.is_empty()
+        }
+    }
 
     impl PictureView {
         #[unsafe(method(isFlipped))]
@@ -1183,10 +1199,11 @@ define_class!(
                 crate::quality::streaming().is_some_and(|(_, s)| s.can444)
             } else if action == Some(sel!(sendFiles:)) {
                 let progress = crate::view::send_files::progress();
+                let name = crate::view::send_files::menu_title();
                 let title = if progress.is_empty() {
-                    tr("发送文件…", "Send Files…").to_owned()
+                    name.to_owned()
                 } else {
-                    format!("{} ({} {progress})", tr("发送文件…", "Send Files…"), tr("正在发送", "sending"))
+                    format!("{name} ({} {progress})", tr("正在发送", "sending"))
                 };
                 item.setTitle(&NSString::from_str(&title));
                 crate::view::send_files::is_available()
@@ -1420,7 +1437,9 @@ define_class!(
 
         #[unsafe(method(sendFiles:))]
         fn send_files(&self, _sender: Option<&AnyObject>) {
-            choose_files(self.mtm());
+            if !crate::view::send_files::open_window() {
+                choose_files(self.mtm());
+            }
         }
 
         #[unsafe(method(toggleLockOnDisconnect:))]
@@ -1626,6 +1645,7 @@ pub fn create(state: Arc<WindowState>, title: &str, client: (u32, u32)) -> Resul
     win.setDelegate(Some(ProtocolObject::from_ref(&*target)));
     win.setAcceptsMouseMovedEvents(true);
     let view = PictureView::new(mtm, rect);
+    view.registerForDraggedTypes(&NSArray::from_slice(&[unsafe { NSPasteboardTypeFileURL }]));
     view.setWantsLayer(true);
     let layer = view.layer().ok_or_else(|| anyhow::anyhow!("the picture view has no layer"))?;
     layer.setContentsGravity(unsafe { kCAGravityResizeAspect });

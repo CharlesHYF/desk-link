@@ -1364,7 +1364,7 @@ pub(super) fn more_menu_layout(px: &dyn Fn(i32) -> i32, st: &State, look: &Look,
     }
     if let Some(progress) = &look.send_files {
         let hint = (!progress.is_empty()).then_some(progress.as_str());
-        items.push((ActionIconKind::SendFiles, tr("发送文件…", "Send files…"), hint, MonAction::MoreSendFiles));
+        items.push((ActionIconKind::SendFiles, crate::view::send_files::menu_title(), hint, MonAction::MoreSendFiles));
     }
     items.push((
         ActionIconKind::Terminal,

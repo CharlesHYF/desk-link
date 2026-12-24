@@ -171,24 +171,27 @@ pub fn png_decode(data: &[u8]) -> Result<Image> {
     Ok(Image { width: w, height: h, rgba })
 }
 
+/// The files on a pasteboard, copied or being dragged.
+pub(crate) fn files_on(pb: &NSPasteboard) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for item in pb.pasteboardItems().iter().flat_map(|items| items.iter()) {
+        if let Some(s) = item.stringForType(&NSString::from_str("public.file-url"))
+            && let Some(url) = NSURL::URLWithString(&s)
+            && let Some(p) = url.path()
+        {
+            files.push(PathBuf::from(p.to_string()));
+        }
+    }
+    files
+}
+
 /// What the pasteboard holds now: copied files first (Finder also puts their
 /// names as text), then an image, then text.
 fn read(pb: &NSPasteboard) -> Option<Content> {
     unsafe {
-        if let Some(items) = pb.pasteboardItems() {
-            let mut files = Vec::new();
-            for item in items.iter() {
-                if let Some(s) = item.stringForType(&NSString::from_str("public.file-url")) {
-                    if let Some(url) = NSURL::URLWithString(&s)
-                        && let Some(p) = url.path()
-                    {
-                        files.push(PathBuf::from(p.to_string()));
-                    }
-                }
-            }
-            if !files.is_empty() {
-                return Some(Content::Files(files));
-            }
+        let files = files_on(pb);
+        if !files.is_empty() {
+            return Some(Content::Files(files));
         }
         for ty in [NSPasteboardTypePNG, NSPasteboardTypeTIFF] {
             if let Some(data) = pb.dataForType(ty) {

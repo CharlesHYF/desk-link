@@ -212,6 +212,11 @@ impl Dev {
         self.listed && !self.phone && self.platform == rc_proto::proto::PLATFORM_WINDOWS
     }
 
+    /// The file transfer window opens for the user's own computers.
+    pub(super) fn can_browse(&self) -> bool {
+        self.listed && self.auto && !self.phone
+    }
+
     /// Online sends now, offline queues only for My Devices. None disables submission.
     pub(super) fn send_online(&self) -> Option<bool> {
         let online = matches!(self.status, Status::Online { .. });
@@ -564,6 +569,7 @@ struct Sh {
     /// The passwords the user chose to remember.
     vault: Vault,
     undoables: Mutex<Vec<(u64, Undoable)>>,
+    transfers: super::transfer::TransferWindows,
     /// Cached SCM status so UI frames never block on SCM RPCs.
     service_installed: AtomicBool,
     service_other: AtomicBool,
@@ -593,7 +599,7 @@ pub struct Backend {
     sh: Arc<Sh>,
 }
 
-fn parse_node_reply(answer: &str) -> Result<String> {
+pub(super) fn parse_node_reply(answer: &str) -> Result<String> {
     // Admin replies use a newline before the payload, which can contain tabs.
     if let Some(payload) = answer.strip_prefix("ok\n") {
         return Ok(payload.to_string());
@@ -693,6 +699,19 @@ impl Sh {
         }
     }
 
+    /// Opens the file transfer window with `peer`, or brings the open one to the front.
+    fn open_transfer(self: &Arc<Self>, peer: EndpointId, name: &str) {
+        let sh = self.clone();
+        let on_crash = move |log_path: &Path| {
+            let why = crate::i18n::tr("文件传输窗口异常退出，详情见", "The file transfer window exited unexpectedly; see");
+            sh.note(Tone::Err, format!("{why} {}", log_path.display()));
+        };
+        if let Err(e) = self.transfers.open(peer, name, &self.key, on_crash) {
+            let why = crate::i18n::tr("无法打开文件传输窗口", "Could not open the file transfer window");
+            self.note(Tone::Err, format!("{why}: {e:#}"));
+        }
+    }
+
     /// The session window with `peer` asks for files to be sent (`list`: a JSON array of paths).
     fn send_from_session(&self, peer: EndpointId, list: &str) {
         let sources = serde_json::from_str(list).context("bad file list");
@@ -759,40 +778,13 @@ impl Sh {
     }
 
     async fn dial_service_files(self: Arc<Self>, peer: EndpointId) -> Result<crate::files::client::FileLink> {
+        anyhow::ensure!(
+            self.file_transfer().is_some() && matches!(*self.mode.lock().unwrap(), Mode::Remote(_)),
+            "file transfer is not available in this lobby"
+        );
         // Reuse the same signed identity as a lobby-launched viewer without giving the
         // service any local pathname or reading its long-lived device key.
-        let secret = SecretKey::generate();
-        let session = secret.public();
-        let (plan, proof) = tokio::task::spawn_blocking(move || {
-            anyhow::ensure!(
-                self.file_transfer().is_some() && matches!(*self.mode.lock().unwrap(), Mode::Remote(_)),
-                "file transfer is not available in this lobby"
-            );
-            let plan = self.request(&format!("dial\t{peer}"))?;
-            let proof = self.request(&format!("proof\t{session}"))?;
-            anyhow::ensure!(!proof.is_empty(), "missing service device proof");
-            Ok::<_, anyhow::Error>((plan, proof))
-        }).await??;
-        let mut f = plan.split('\t');
-        let addrs: Vec<_> = f.next().unwrap_or("").split(',').filter_map(|s| s.parse().ok()).collect();
-        let mut via: Vec<_> = f.next().unwrap_or("").split(',').filter_map(|s| s.parse().ok()).collect();
-        let own: Vec<_> = f.next().unwrap_or("").split(',').filter_map(|s| s.parse().ok()).collect();
-        let public = f.next() == Some("1");
-        if via.is_empty() {
-            via = own.clone();
-            if public && via.is_empty() { via.extend(net::public_relays()); }
-        }
-        let relays = net::Relays { own: own.clone(), public, theirs: via.clone(), token: Some(proof.clone()), keep: false };
-        let endpoint = net::endpoint(secret, &relays, true).await?;
-        let result = net::connect_with_fallback(
-            &endpoint, peer, &addrs, &via, &[], rc_proto::files::FILES_ALPN, Duration::from_secs(15), || None,
-        ).await;
-        let conn = match result.result {
-            net::DialResult::Connected(conn) => conn,
-            net::DialResult::Failed(e) => return Err(e.into()),
-            _ => anyhow::bail!("could not reach the file peer"),
-        };
-        Ok(crate::files::client::FileLink::delegated(conn, endpoint, proof))
+        super::transfer::dial(peer, move |line| self.request(line)).await
     }
 
     fn stop_local(&self) {
@@ -1033,6 +1025,7 @@ impl Backend {
             recents: Mutex::new(recents),
             vault,
             undoables: Mutex::default(),
+            transfers: Default::default(),
             service_installed: AtomicBool::new(false),
             service_other: AtomicBool::new(false),
             service_missing: AtomicBool::new(false),
@@ -1110,6 +1103,13 @@ impl Backend {
     }
 
     /// The preview's answer to anything that would act on the computer.
+    pub fn open_transfer(&self, peer: EndpointId, name: &str) {
+        if PREVIEW {
+            return self.preview_only();
+        }
+        self.sh.open_transfer(peer, name);
+    }
+
     pub fn preview_only(&self) {
         self.sh.note(Tone::Info, crate::i18n::tr("预览版不执行这个操作", "The preview does not do this"));
     }
@@ -1990,7 +1990,7 @@ fn hex(b: &[u8]) -> String {
 
 /// Keep the most recent two lobby attempts for a device. Do not truncate the
 /// current file: a successful retry used to destroy the only record of failure.
-fn open_session_log(latest: &Path) -> std::io::Result<std::fs::File> {
+pub(super) fn open_session_log(latest: &Path) -> std::io::Result<std::fs::File> {
     use std::io::ErrorKind;
     let previous = latest.with_extension("previous.log");
     for _ in 0..4 {
@@ -2104,6 +2104,9 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
     let session_key = SecretKey::generate();
     let proof = sh.request(&format!("proof\t{}", session_key.public()))?;
     let mut args: Vec<String> = vec!["view".into(), id.to_string(), "--name".into(), name.into(), "--proof-stdin".into()];
+    if sh.snap.lock().unwrap().devs.iter().any(|d| d.id == id && d.can_browse()) {
+        args.push("--browse-files".into());
+    }
     for a in &addrs {
         args.extend(["--addr".into(), a.clone()]);
     }
@@ -2184,6 +2187,10 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
         // Not in the log: it holds local paths.
         if let Some(list) = line.strip_prefix(crate::view::send_files::REQUEST) {
             sh.send_from_session(id, list);
+            continue;
+        }
+        if line == crate::view::send_files::BROWSE_REQUEST {
+            sh.open_transfer(id, name);
             continue;
         }
         if let Some(file) = &mut log_file {

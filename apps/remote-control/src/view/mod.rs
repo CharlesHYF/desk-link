@@ -102,6 +102,9 @@ pub struct ViewArgs {
     /// line (the lobby; with the service, only the service can read the device key).
     #[arg(long)]
     proof_stdin: bool,
+    /// The host is one of the user's own computers: the menu opens the file transfer window.
+    #[arg(long, hide = true)]
+    browse_files: bool,
     /// Show only this display, in a window of its own: the Display menu's
     /// "New window" (the host's display id, see `MonitorDesc::id`).
     #[arg(long)]

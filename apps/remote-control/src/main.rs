@@ -97,6 +97,10 @@ enum Cmd {
     #[cfg(feature = "desktop")]
     /// Diagnose P2P hole-punching, IPv6, proxy/TUN, firewall and relay connectivity.
     Doctor(doctor::DoctorArgs),
+    #[cfg(win_mac_desktop)]
+    /// The window that moves files to and from another of the user's computers (the lobby opens it).
+    #[command(hide = true)]
+    Files(lobby::transfer::TransferArgs),
     /// Show this device's id.
     Id {
         #[arg(long)]
@@ -598,6 +602,8 @@ fn main() -> Result<()> {
         }
         #[cfg(feature = "desktop")]
         Cmd::Doctor(a) => doctor::run_cli(a),
+        #[cfg(win_mac_desktop)]
+        Cmd::Files(a) => lobby::transfer::run(a),
         Cmd::Id { key } => {
             let k = net::load_key(&key.unwrap_or_else(net::default_key_path))?;
             println!("{}", k.public());
