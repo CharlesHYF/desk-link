@@ -435,8 +435,10 @@ class VmRun:
 @contextlib.contextmanager
 def separate_sockets() -> Iterator[None]:
     """
-    让测试用的 Mac 程序用单独的套接字目录，否则命令会发给用户正在运行的 DeskLink，改掉对方的设置和设备列表
+    让测试用的 Mac 程序用单独的套接字目录，否则命令会发给用户正在运行的 DeskLink，改掉对方的设置和设备列表。
+    剪贴板也用单独的，避免覆盖用户复制的内容
     """
+    os.environ["RC_TEST_PASTEBOARD"] = "desklink-vmtest"
     before = os.environ.get("TMPDIR")
     with tempfile.TemporaryDirectory(dir="/tmp") as folder:
         os.environ["TMPDIR"] = f"{folder}/"
