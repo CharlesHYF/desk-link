@@ -1,4 +1,5 @@
-# Remote Control 项目速查
+# DeskLink 项目速查
+约定见 `AGENTS.md`，各功能的规则见 `docs/modules/`。
 
 ## Workspace 结构
 
@@ -15,7 +16,8 @@
   - `crates/rc-android`：薄 JNI 桥接层（`src/lib.rs` → `librc_android.so`），委托给 `rc-mobile`
   - `crates/rc-ios`：薄 C ABI 桥接层（`src/lib.rs` → `librc_ios.a`），独立于 `rc-android`，委托给 `rc-mobile`
 - **各端应用与服务端（`apps/`）**
-  - `apps/remote-control`：Windows / macOS 主控 + 被控桌面端（大厅、远程桌面、音频、终端、后台服务、CLI；macOS 平台实现在 `src/mac/`，打包脚本 `macos/make-app.sh`）
+  - `apps/remote-control`：Windows / macOS 主控 + 被控桌面端，生成的程序叫 `desklink`（首页、远程桌面、音频、终端、后台服务、CLI；macOS 平台实现在 `src/mac/`，打包脚本 `macos/make-app.sh`、`windows/make-installer.sh`）
+  - `apps/tailnet-helper`：内置 Tailscale 的后台程序（Go + tsnet，编译脚本 `build.sh`）
   - `apps/rc-relay`：自建私有中转服务器（Docker 镜像 + TUI 管理）
   - `apps/rc-android`：Android 主控端（Kotlin + Jetpack Compose + Gradle）
   - `apps/rc-ios`：iOS / iPadOS 主控端（Swift / Xcode，桥接校验 `scripts/check-bridge.py`）
@@ -27,6 +29,11 @@
 - **节点、通讯录与网络诊断**：`crates/rc-node/src/`、`apps/remote-control/src/node/`
 - **桌面端主控会话与窗口/工具栏**：`crates/rc-viewer/src/session.rs`、`apps/remote-control/src/view/`、`apps/remote-control/src/window/`、`apps/remote-control/src/toolbar/`
 - **桌面端被控会话与平台适配**：`apps/remote-control/src/host.rs`、`apps/remote-control/src/inject.rs`、`apps/remote-control/src/vdisplay/`、`apps/remote-control/src/privacy/`、`apps/remote-control/src/mac/`
+- **首页界面**：`apps/remote-control/src/lobby/ui/`、`apps/remote-control/src/lobby/backend.rs`
+- **验证码、固定密码与设备 ID**：`apps/remote-control/src/assist/`、`apps/remote-control/src/node/assist.rs`
+- **内置 Tailscale**：`apps/remote-control/src/tailnet.rs`、`crates/rc-net/src/tunnel.rs`、`vendor/iroh/src/socket/transports/tunnel.rs`
+- **安装、卸载与应用内更新**：`apps/remote-control/src/setup.rs`、`apps/remote-control/src/update.rs`、`apps/remote-control/src/update/`、`apps/remote-control/src/bin/cleanup.rs`
+- **会话里的文件**：`apps/remote-control/src/view/send_files.rs`、`apps/remote-control/src/mac/paste.rs`
 - **中转策略与 UDP 快速通道**：`apps/rc-relay/src/policy.rs`、`vendor/iroh-relay/src/udp_relay.rs`
 - **Android 触控手势与全屏界面**：`apps/rc-android/app/src/main/java/com/rc/android/ui/TouchGestureLogic.kt`、`apps/rc-android/app/src/main/java/com/rc/android/ui/FullscreenScreen.kt`（及同目录拆分模块）
 - **Android 前台保活服务**：`apps/rc-android/app/src/main/java/com/rc/android/state/SessionService.kt`
@@ -39,10 +46,13 @@
 ### 日常调试（默认）
 
 ```bash
-# Windows：快速类型检查 / 单元测试 / 调试构建（在 tools/remote-control 目录下）
+# 桌面端：快速类型检查 / 单元测试 / 调试构建
 cargo check -p remote-control
 cargo test -p rc-ident -p rc-proto -p rc-stream -p remote-control
-cargo build -p remote-control
+cargo build -p remote-control --bins
+
+# 在 Mac 上编译 Windows 版，需要 mingw-w64
+cargo build -p remote-control --bin desklink --target x86_64-pc-windows-gnu
 
 # Android：Rust 调试动态库（不加 --release / --profile）+ 调试 APK（跳过 R8 混淆）
 cargo ndk -t arm64-v8a -P 29 -o apps/rc-android/app/src/main/jniLibs build -p rc-android

@@ -9,8 +9,8 @@
 在主控端运行以下命令开启设置页的批量部署面板和右键「远程配置」（即时生效，无需重启）：
 
 ```powershell
-remote-control.exe set fleet on     # 显示运维界面
-remote-control.exe set fleet off    # 隐藏界面（命令行照常可用）
+desklink.exe set fleet on     # 显示运维界面
+desklink.exe set fleet off    # 隐藏界面（命令行照常可用）
 ```
 
 ![远程运维与批量部署设置面板](images/fleet-deploy-settings.png)
@@ -23,8 +23,8 @@ remote-control.exe set fleet off    # 隐藏界面（命令行照常可用）
 
 ### 方式 1：导出 `deploy.toml`（发给他人双击安装）
 
-1. 主控端打开 **设置 → 远程运维与批量部署**，按需勾选 **仅被控模式** 和 **安装后台服务**，点 **导出 `deploy.toml`**（保存在 `%LOCALAPPDATA%\remote-control\deploy-export\deploy.toml`，自动填入批量码与当前中转）。
-2. 将 `remote-control.exe` 与 `deploy.toml` 放进同一文件夹发给目标电脑，双击 `remote-control.exe` 即可自动完成配置、安装服务并上线入组。
+1. 主控端打开 **设置 → 远程运维与批量部署**，按需勾选 **仅被控模式** 和 **安装后台服务**，点 **导出 `deploy.toml`**（保存在 `%LOCALAPPDATA%\com.charleshyf.desklink\deploy-export\deploy.toml`，自动填入批量码与当前中转）。
+2. 将 `desklink.exe` 与 `deploy.toml` 放进同一文件夹发给目标电脑，双击 `desklink.exe` 即可自动完成配置、安装服务并上线入组。
 3. 生效后原 `deploy.toml` 会自动删除，同目录仅保留不含任何凭据的 `deploy.toml.applied` 完成回执（可直接删掉）。
 
 ### 方式 2：复制 PowerShell 一键命令
@@ -36,19 +36,19 @@ remote-control.exe set fleet off    # 隐藏界面（命令行照常可用）
 **主控端**生成或作废批量码：
 
 ```powershell
-remote-control.exe code --batch                               # 默认 24 小时、50 台
-remote-control.exe code --batch --ttl 48 --max-devices 100    # 自定义有效期与上限
-remote-control.exe code --batch --revoke                      # 随时作废（不影响已入组设备）
+desklink.exe code --batch                               # 默认 24 小时、50 台
+desklink.exe code --batch --ttl 48 --max-devices 100    # 自定义有效期与上限
+desklink.exe code --batch --revoke                      # 随时作废（不影响已入组设备）
 ```
 
 **被控端**应用配置并装服务（纯局域网可省去 `relay rcr1…`）：
 
 ```powershell
-remote-control.exe set relay rcr1… public off host-only on allow <主控批量码>
-remote-control.exe install-service
+desklink.exe set relay rcr1… public off host-only on allow <主控批量码>
+desklink.exe install-service
 ```
 
-> **两条注意**：跨网部署时请带上自建中转码 `rcr1…`；使用 Ghost / Sysprep 克隆系统母盘时**不要打包 `%APPDATA%\remote-control\device.key`**，避免克隆机设备 ID 冲突。
+> **两条注意**：跨网部署时请带上自建中转码 `rcr1…`；使用 Ghost / Sysprep 克隆系统母盘时**不要打包 `%APPDATA%\com.charleshyf.desklink\device.key`**，避免克隆机设备 ID 冲突。
 
 ---
 
@@ -65,10 +65,10 @@ remote-control.exe install-service
 
 ```powershell
 # 新增主控（推荐用新主控生成的批量码 rcb1…，被控机会主动报到，自动出现在对方列表，同网跨网通用）
-remote-control.exe set allow <新主控的批量码 rcb1…>
+desklink.exe set allow <新主控的批量码 rcb1…>
 
-# 移除旧主控并立即断开连接（可在旧主控端用 remote-control id 查看其 64 位 ID）
-remote-control.exe set revoke <旧主控的64位ID>
+# 移除旧主控并立即断开连接（可在旧主控端用 desklink id 查看其 64 位 ID）
+desklink.exe set revoke <旧主控的64位ID>
 ```
 
 > **为什么推荐用批量码，什么时候才用 64 位设备 ID？**
@@ -78,7 +78,7 @@ remote-control.exe set revoke <旧主控的64位ID>
 
 - **主控端推送**：单台在线设备右键 → **远程升级**；批量升级在 **设置 → 远程运维与批量部署 → 升级旧版设备**（仅手动触发、不弹窗打扰，升级失败自动回滚）。
 - **远控中更新**：在被控电脑的 **设置 → 关于 → 检查更新 → 立即更新**，重启后自动重连（最长等待 45 秒）。
-- **旧版（0.57 / 1.0.4 等）首次升级**：在远程终端执行 `& "C:\路径\remote-control.exe" update -y`，升完后即可走界面操作。
+- **旧版（0.57 / 1.0.4 等）首次升级**：在远程终端执行 `& "C:\路径\desklink.exe" update -y`，升完后即可走界面操作。
 - **UAC 说明**：程序放在 `C:\Program Files` 等受保护目录时建议安装后台服务，否则远控中无法点击 UAC 弹窗。
 
 ---
@@ -90,7 +90,7 @@ remote-control.exe set revoke <旧主控的64位ID>
 | 名称 | 格式 | 用途 | 有效期与限制 |
 | --- | --- | --- | --- |
 | **中转码** | `rcr1…` | 加入自建中转 | 长期有效，所有设备共用 |
-| **连接码** | `rc1…` | 临时连接单台电脑（`remote-control code`） | 1 小时，单次有效 |
+| **连接码** | `rc1…` | 临时连接单台电脑（`desklink code`） | 1 小时，单次有效 |
 | **批量码** | `rcb1…` | 主控端批量装机自动入组（`code --batch`） | 默认 24 小时 / 50 台，可随时作废 |
 | **设备 ID** | 64 位字母数字 | 电脑永久身份，用于 `revoke` 或命令行指定目标 | 永久不变 |
 
@@ -129,27 +129,27 @@ open_lobby = false
 
 ```powershell
 # 身份与连接码
-remote-control.exe id
-remote-control.exe code [--json]
-remote-control.exe code --batch [--ttl 24] [--max-devices 50] [--json]
-remote-control.exe code --batch --revoke
+desklink.exe id
+desklink.exe code [--json]
+desklink.exe code --batch [--ttl 24] [--max-devices 50] [--json]
+desklink.exe code --batch --revoke
 
 # 部署与配置
-remote-control.exe deploy --config .\deploy.toml [--no-service]
-remote-control.exe set relay rcr1… public off host-only on allow <rcb1…>
-remote-control.exe set revoke <旧主控ID>
-remote-control.exe set fleet on
+desklink.exe deploy --config .\deploy.toml [--no-service]
+desklink.exe set relay rcr1… public off host-only on allow <rcb1…>
+desklink.exe set revoke <旧主控ID>
+desklink.exe set fleet on
 
 # 后台服务与升级
-remote-control.exe install-service / uninstall-service / service-status
-remote-control.exe update --check
-remote-control.exe update -y
+desklink.exe install-service / uninstall-service / service-status
+desklink.exe update --check
+desklink.exe update -y
 
 # 远程管理（脚本批量调用）
-remote-control.exe ctl admin-get-config <目标设备ID>
-remote-control.exe ctl admin-set-config <目标设备ID> "host_only=1\nstay_awake=0"
-remote-control.exe ctl admin-check-update <目标设备ID>
-remote-control.exe ctl admin-trigger-update <目标设备ID>
+desklink.exe ctl admin-get-config <目标设备ID>
+desklink.exe ctl admin-set-config <目标设备ID> "host_only=1\nstay_awake=0"
+desklink.exe ctl admin-check-update <目标设备ID>
+desklink.exe ctl admin-trigger-update <目标设备ID>
 ```
 
 ### 常见问题
@@ -158,6 +158,6 @@ remote-control.exe ctl admin-trigger-update <目标设备ID>
 | :--- | :--- | :--- |
 | 部署后主控列表没出现该电脑 | 批量码过期/满额/已作废，或跨网漏填 `rcr1…` 中转码 | 主控重新生成批量码，并确认配置含自建中转码 |
 | 远程升级或改配置提示「无权限」 | 对方未将本机设为「我的设备」 | 在对方设为「我的设备」，或重新用 `deploy.toml` / `set allow` 授权 |
-| 克隆后的电脑互相顶下线 | 系统母盘打包了 `device.key` | 删除 `%APPDATA%\remote-control\device.key` 后重启服务 |
-| 在线但无版本号、远程管理超时 | 对方仍为旧版本 | 在远程终端执行一次 `remote-control.exe update -y` |
-| 本机隔离测试不想影响现有服务 | 默认共用 `%APPDATA%\remote-control\device.key` | 加 `--key C:\Temp\test\device.key`（部署加 `--no-service`，大厅加 `--own-node`） |
+| 克隆后的电脑互相顶下线 | 系统母盘打包了 `device.key` | 删除 `%APPDATA%\com.charleshyf.desklink\device.key` 后重启服务 |
+| 在线但无版本号、远程管理超时 | 对方仍为旧版本 | 在远程终端执行一次 `desklink.exe update -y` |
+| 本机隔离测试不想影响现有服务 | 默认共用 `%APPDATA%\com.charleshyf.desklink\device.key` | 加 `--key C:\Temp\test\device.key`（部署加 `--no-service`，大厅加 `--own-node`） |

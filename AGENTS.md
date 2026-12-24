@@ -27,9 +27,13 @@ DeskLink 重做版，在 [remote-control](https://github.com/Peteroooooooo/remot
 - Windows 版在虚拟机里和上一版对比，帧率下降超过 5% 不合入。用 `tools/vm_compare.py run` 各跑几次，再用 `diff` 比较；跑的时候本机不要同时编译。
 - `apps/rc-relay/tests/relay.rs` 里有一个测试要用 `127.0.0.2`，macOS 默认没有这个地址，要编成 Windows 程序在虚拟机里跑。
 - 没有实跑的检查写成未验证，不写成通过。
-- 旧的 `make verify` 和推送前钩子已随旧代码移走，新的 CI 在方案第 3 步补上。在那之前不合入 `main`。
+- 改了安装、更新或远程协助，再跑 `tools/vm_installer.py`、`tools/vm_update.py`、`tools/vm_assist.py`，它们在 Windows 测试虚拟机里检查，跑完会自己清理。
+- 改了依赖，用 `python3 tools/build_licenses.py` 重新生成第三方许可清单。
+- CI 在 `.github/workflows/ci.yml`，还没有推送运行过。CI 全部通过之前不合入 `main`。
 
 ## 安全底线
 - 不读写、不停止用户自己装的 Sunshine、Tailscale、Moonlight 和 UU 远程。
 - 不加遥测。
 - 日志和诊断包不得包含验证码、固定密码、私钥、连接码和 IP。
+- 程序和脚本默认不读写 macOS 钥匙串，`make-app.sh` 默认用临时签名。`RC_SIGN_MODE=dev-cert` 会用到钥匙串，用户同意后才能用。
+- 更新签名的私钥只放在仓库外，不提交，不写进日志。
