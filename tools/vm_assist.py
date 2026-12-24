@@ -2,7 +2,7 @@
 """
 在 Windows 测试虚拟机里检查验证码、固定密码和设备 ID 连接
 创建日期：2026-12-23
-修改日期：2026-12-23
+修改日期：2026-12-24
 """
 
 import argparse
@@ -410,7 +410,9 @@ def main() -> int:
     parser.add_argument("--mac-bin", required=True, help="Mac 端程序的路径")
     parser.add_argument("--label", default="assist", help="结果目录名")
     parser.add_argument("--out", required=True, help="保存日志的目录")
-    result = AssistRun(parser.parse_args()).run()
+    args = parser.parse_args()
+    with vm_compare.separate_sockets():
+        result = AssistRun(args).run()
     print(json.dumps(result, ensure_ascii=False))
     return 1 if result["failed"] else 0
 

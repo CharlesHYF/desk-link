@@ -2,10 +2,11 @@
 """
 在 Windows 测试虚拟机里实跑一个版本并和另一个版本对比
 创建日期：2026-12-23
-修改日期：2026-12-23
+修改日期：2026-12-24
 """
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import json
@@ -15,7 +16,9 @@ import secrets
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 # 程序文件名对应的服务名、数据目录名、端口和防火墙规则名，改名前后的两个版本都要能测。
@@ -429,6 +432,23 @@ class VmRun:
         return self.result
 
 
+@contextlib.contextmanager
+def separate_sockets() -> Iterator[None]:
+    """
+    让测试用的 Mac 程序用单独的套接字目录，否则命令会发给用户正在运行的 DeskLink，改掉对方的设置和设备列表
+    """
+    before = os.environ.get("TMPDIR")
+    with tempfile.TemporaryDirectory(dir="/tmp") as folder:
+        os.environ["TMPDIR"] = f"{folder}/"
+        try:
+            yield
+        finally:
+            if before is None:
+                del os.environ["TMPDIR"]
+            else:
+                os.environ["TMPDIR"] = before
+
+
 def find_failures(result: dict[str, object]) -> list[str]:
     """
     列出一次运行里没有通过的项目
@@ -456,7 +476,8 @@ def run_command(args: argparse.Namespace) -> int:
     """
     测试一个版本
     """
-    result = VmRun(args).run()
+    with separate_sockets():
+        result = VmRun(args).run()
     print(json.dumps(result, ensure_ascii=False, indent=2))
     failures = find_failures(result)
     print(f"[ERROR] 没有通过：{'、'.join(failures)}" if failures else "[OK] 全部通过")
