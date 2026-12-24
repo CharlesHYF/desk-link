@@ -196,7 +196,9 @@ impl Gpu {
                 let Ok(desc) = adapter.GetDesc1() else {
                     continue;
                 };
-                if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32) != 0 {
+                // Without a display driver Microsoft Basic Render Driver comes without the software flag.
+                let basic_render = desc.VendorId == 0x1414 && desc.DeviceId == 0x8c;
+                if basic_render || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32) != 0 {
                     continue;
                 }
                 if desc.AdapterLuid.LowPart == exclude_luid.LowPart
