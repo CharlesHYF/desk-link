@@ -17,7 +17,8 @@
 - **临时协助**：告诉对方设备 ID 和验证码就能连，对方不用点同意，协助结束后验证码作废。
 - **固定密码**：设置后可以随时连回没有配对过的电脑，连续输错会暂停。
 - **画面和声音**：硬件编码和解码，工具栏写明当前线路，网络变差时自动降低画质。
-- **键盘快捷键**：Mac 控制 Windows 时，Command 加 C、V、Z 等常用组合换成 Ctrl，Command+Tab 换成 Alt+Tab；Win 键等系统快捷键都发给对方。
+- **绕开代理软件**：电脑开着 Clash 等软件的 TUN 模式时，远程画面仍然直接从 Wi-Fi 或网线发送，可以在设置里关掉。
+- **键盘快捷键**：按手上这台电脑的习惯使用，自动换成对方系统的。例如在 Mac 上按 Command+C，Windows 收到 Ctrl+C；在 Windows 上按 Alt+Tab，Mac 收到 Command+Tab。
 - **文件**：自己的电脑之间有双栏的文件传输窗口，两边的文件夹都能浏览。也可以复制后直接粘贴，或把文件拖进远程画面。
 - **锁屏和登录界面**：Windows 重启后没有登录也能连；Mac 锁屏后能连。
 - **防窥**：控制自己的电脑时，那台电脑的屏幕变黑或显示动画、本机键鼠暂停，断开后锁屏。默认关闭。
@@ -82,6 +83,8 @@ Claude Code 和 Codex 也能用这些命令操作你的其他电脑：在 "设�
 | [会话里的文件](docs/modules/session-files.md) | 发送文件和粘贴大文件 |
 | [防窥](docs/modules/privacy-screen.md) | 几种效果、什么时候遮住、什么时候锁屏 |
 | [Mac 作为被控端](docs/modules/mac-host.md) | 锁屏、没有显示器和意外退出时怎么保持可用 |
+| [键位转换](docs/modules/keyboard.md) | 两个系统的快捷键怎样对应 |
+| [绕开代理软件](docs/modules/proxy-bypass.md) | 开着 Clash 的 TUN 模式时怎样直连 |
 | [应用内更新](docs/modules/app-update.md) | 更新来源、签名核对和退回 |
 | [诊断包](docs/modules/diagnostics.md) | 包含什么、去掉了什么 |
 | [macOS 说明](docs/guides/macos.md) | 权限、按键对应和打包 |
