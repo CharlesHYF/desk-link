@@ -1014,15 +1014,6 @@ impl PrivacyController {
         self.stop_for_lost_isolation(crate::monitors::DisplayUnavailable.into())
     }
 
-    /// Turns privacy screen OFF.
-    /// - `lock_first = false`: active turn-off by controller (restores directly).
-    /// - `lock_first = true`: disconnect grace expired / forced stop — locks Windows
-    ///   FIRST so the unlocked desktop is never exposed on the physical monitor.
-    pub fn disable(&self, lock_first: bool) -> Result<()> {
-        let _op = self.inner.op_lock.lock().unwrap();
-        self.disable_locked(lock_first)
-    }
-
     fn disable_from_peer_locked(&self, peer: &str, lock_first: bool) -> Result<()> {
         if lock_first && !self.is_active() { return Ok(()); }
         if self.inner.state.lock().unwrap().as_ref().is_some_and(|a| a.owner_peer_id != peer)
@@ -1032,6 +1023,10 @@ impl PrivacyController {
         self.disable_locked(lock_first)
     }
 
+    /// Turns privacy screen OFF.
+    /// - `lock_first = false`: restores directly.
+    /// - `lock_first = true`: disconnect grace expired / forced stop — locks Windows
+    ///   FIRST so the unlocked desktop is never exposed on the physical monitor.
     fn disable_locked(&self, lock_first: bool) -> Result<()> {
         self.restore_locked(lock_first, false)
     }
@@ -1301,13 +1296,6 @@ impl PrivacyController {
         match peer {
             Some(id) => self.disable_from_peer_locked(id, true),
             None => self.disable_locked(true),
-        }
-    }
-
-    /// Called when the host explicitly disconnects or revokes the active controller.
-    pub fn on_host_disconnect(&self) {
-        if self.is_active() && let Err(e) = self.disable(true) {
-            log!("privacy: disconnect restore failed: {e:#}");
         }
     }
 
