@@ -2199,7 +2199,7 @@ fn session(sh: &Arc<Sh>, id: EndpointId, name: &str, click_at: Instant) -> Resul
             continue;
         }
         if let Some(file) = &mut log_file {
-            let _ = writeln!(file, "{line}");
+            let _ = writeln!(file, "{}", crate::log_address::hide_addresses(&line));
         }
         let Some(st) = line.strip_prefix("@status ") else { continue };
         let (word, text) = st.split_once('\t').unwrap_or((st, ""));

@@ -5,7 +5,7 @@
 // macOS: Windows-only parts of shared modules (service, drivers, D3D) are left unused.
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Write};
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -559,26 +559,31 @@ fn setup_process() {
     }
 }
 
+/// Outside a terminal stderr ends up in a log file (often the parent's),
+/// which gets no addresses. Nobody may be reading it any more: not an error.
+fn print_error(text: &str) {
+    let mut stderr = std::io::stderr();
+    let _ = if stderr.is_terminal() {
+        writeln!(stderr, "{text}")
+    } else {
+        writeln!(stderr, "{}", log_address::hide_addresses(text))
+    };
+}
+
 fn main() -> std::process::ExitCode {
-    // Outside a terminal stderr ends up in a log file (often the parent's),
-    // which gets no addresses.
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if std::io::stderr().is_terminal() {
             default_hook(info);
         } else {
-            eprintln!("{}", log_address::hide_addresses(&info.to_string()));
+            let thread = std::thread::current();
+            print_error(&format!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>")));
         }
     }));
     let Err(e) = run() else {
         return std::process::ExitCode::SUCCESS;
     };
-    let text = format!("Error: {e:?}");
-    if std::io::stderr().is_terminal() {
-        eprintln!("{text}");
-    } else {
-        eprintln!("{}", log_address::hide_addresses(&text));
-    }
+    print_error(&format!("Error: {e:?}"));
     std::process::ExitCode::FAILURE
 }
 

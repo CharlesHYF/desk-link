@@ -824,7 +824,10 @@ pub fn run(a: ViewArgs) -> Result<()> {
     window::init_hotkeys(&key);
     let r = run_inner(&a);
     if let Err(e) = &r {
-        status(&format!("failed\t{e:#}"));
+        let why = format!("failed\t{e:#}");
+        // A popped-out window prints into its log file; the lobby shows the
+        // user what the others print.
+        status(&if a.popout_pipe { crate::log_address::hide_addresses(&why) } else { why });
     }
     r
 }
