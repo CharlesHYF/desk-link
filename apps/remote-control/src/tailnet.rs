@@ -1,14 +1,14 @@
 /*!
  * 管理内置 Tailscale 的后台程序：启动、登录、读取状态、给本机的网络端点发凭据
  * 创建日期：2026-12-23
- * 修改日期：2026-12-24
+ * 修改日期：2026-12-25
  */
 
 use std::{
     io::{BufRead, BufReader, Write},
     net::SocketAddrV4,
     path::PathBuf,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStderr, ChildStdin, Command, Stdio},
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -351,6 +351,7 @@ impl Shared {
     fn run_once(&self) -> Result<()> {
         let mut child = spawn(&self.options)?;
         let stdout = child.stdout.take().context("no stdout")?;
+        forward_log(child.stderr.take().context("no stderr")?)?;
         {
             let mut inner = self.lock();
             if inner.is_wanted && !inner.is_closed {
@@ -470,7 +471,7 @@ fn spawn(options: &Options) -> Result<Child> {
         .arg(&options.hostname)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
+        .stderr(Stdio::piped());
     if let Some(url) = std::env::var_os("RC_TEST_TAILNET_CONTROL") {
         command.arg("-control-url").arg(url);
     }
@@ -481,6 +482,17 @@ fn spawn(options: &Options) -> Result<Child> {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command.spawn().with_context(|| format!("start {}", path.display()))
+}
+
+/// 后台程序的日志里可能有 IP，逐行交给 `log!`，由它去掉。
+fn forward_log(stderr: ChildStderr) -> Result<()> {
+    let forward = move || {
+        for line in BufReader::new(stderr).split(b'\n').map_while(std::io::Result::ok) {
+            log!("{PROGRAM}: {}", String::from_utf8_lossy(&line).trim_end());
+        }
+    };
+    std::thread::Builder::new().name("tailnet-log".into()).spawn(forward).context("read the helper's log")?;
+    Ok(())
 }
 
 /// 输出已经关闭，等进程退出，超过时限就结束它。

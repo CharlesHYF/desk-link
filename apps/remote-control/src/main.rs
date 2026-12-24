@@ -557,7 +557,19 @@ fn setup_process() {
     }
 }
 
-fn main() -> Result<()> {
+fn main() -> std::process::ExitCode {
+    let Err(e) = run() else {
+        return std::process::ExitCode::SUCCESS;
+    };
+    let text = format!("Error: {e:?}");
+    // The log file gets no addresses; the user's own terminal shows them.
+    if !service::write_log_line(&log_address::hide_addresses(&text)) {
+        eprintln!("{text}");
+    }
+    std::process::ExitCode::FAILURE
+}
+
+fn run() -> Result<()> {
     #[cfg(windows)]
     if needs_parent_console() {
         attach_parent_console();

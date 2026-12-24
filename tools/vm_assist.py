@@ -2,7 +2,7 @@
 """
 在 Windows 测试虚拟机里检查验证码、固定密码和设备 ID 连接
 创建日期：2026-12-23
-修改日期：2026-12-24
+修改日期：2026-12-25
 """
 
 import argparse
@@ -395,16 +395,15 @@ class AssistRun(vm_compare.VmRun):
         """
         两端的日志里都不能有 IP，本机回环和全零地址除外
         """
-        logs = [*self.out.glob("host_*.log"), self.out / "guest_node.txt", self.out / "no_secret.txt"]
+        logs = [*self.out.glob("host_*.log"), *self.out.glob("*.txt")]
         found: list[str] = []
         for path in logs:
-            if not path.exists():
-                continue
-
             for address in find_addresses(path.read_text(encoding="utf-8", errors="replace")):
                 found.append(f"{path.name}: {address}")
 
-        self.expect("日志里没有 IP", bool(logs) and not found, found[:5])
+        names = [path.name for path in logs]
+        is_complete = "host_helper.log" in names and "guest_node.txt" in names
+        self.expect("日志里没有 IP", is_complete and not found, found[:5] or names)
 
     def run(self) -> dict[str, object]:
         """
