@@ -1,7 +1,7 @@
 /*!
  * 管理内置 Tailscale 的后台程序：启动、登录、读取状态、给本机的网络端点发凭据
  * 创建日期：2026-12-23
- * 修改日期：2026-12-23
+ * 修改日期：2026-12-24
  */
 
 use std::{
@@ -100,8 +100,6 @@ fn is_zero(port: &u16) -> bool {
 struct Inner {
     is_wanted: bool,
     is_closed: bool,
-    /// 后台程序启动好以后要不要立即登录。
-    is_login_due: bool,
     stdin: Option<ChildStdin>,
     /// 后台程序的本机端口，启动好以后才有。
     program: Option<SocketAddrV4>,
@@ -155,10 +153,9 @@ impl Tailnet {
         }
         let mut inner = self.shared.lock();
         inner.is_wanted = true;
+        // 后台程序启动时没有登录就会自己申请链接，再申请一次会让已有的登录失效
         if inner.program.is_some() {
             inner.send(&Request::plain("login"))?;
-        } else {
-            inner.is_login_due = true;
         }
         self.shared.changed.notify_all();
         Ok(())
@@ -168,7 +165,6 @@ impl Tailnet {
     pub fn logout(&self) -> Result<()> {
         let mut inner = self.shared.lock();
         inner.is_wanted = false;
-        inner.is_login_due = false;
         let sent = match inner.program {
             Some(_) => inner.send(&Request::plain("logout")),
             None => Ok(()),
@@ -264,11 +260,6 @@ impl Shared {
                 match inner.allow(self.options.node_port) {
                     Ok(ticket) => inner.node_ticket = Some(ticket),
                     Err(e) => log!("tailnet: node ticket: {e:#}"),
-                }
-                if std::mem::take(&mut inner.is_login_due)
-                    && let Err(e) = inner.send(&Request::plain("login"))
-                {
-                    log!("tailnet: login: {e:#}");
                 }
                 log!("tailnet: ready");
             }
