@@ -7,7 +7,7 @@ use crate::i18n::tr;
 /// The skill that teaches Claude Code and Codex the commands; `{exe}` is this program.
 const SKILL: &str = r#"---
 name: desklink
-description: Run commands on, inspect, fix, and copy files to or from the user's other Windows computers (the devices in the desklink lobby, e.g. a laptop or a family member's PC). Use when the user asks to do anything on another computer.
+description: Run commands on, inspect, fix, and copy files to or from the user's other Windows and Mac computers (the devices in the desklink lobby, e.g. a laptop or a family member's PC). Use when the user asks to do anything on another computer.
 ---
 
 # Control Another Computer (desklink)
@@ -37,7 +37,7 @@ EOF
 ```
 
 - **Zero-escaping scripts**: Whenever a command is multiline, contains `$`, quotes, or exceeds a few lines, ALWAYS use `--stdin` with a single-quoted heredoc (`<< 'EOF'`) or `--file <script>` to avoid shell quoting bugs and Windows command-line limits.
-- **Shells**: Default is PowerShell (`pwsh` / 5.1, UTF-8). Use `--shell cmd` for fast simple commands (skips PowerShell startup), or `--shell wsl` to run directly inside remote WSL2.
+- **Shells**: Default is PowerShell (`pwsh` / 5.1, UTF-8) on a Windows device and the user's login shell on a Mac. On Windows, use `--shell cmd` for fast simple commands (skips PowerShell startup), or `--shell wsl` to run directly inside remote WSL2.
 - **Timeouts & Exit Codes**: Default timeout is 120s (`--timeout 0` for unlimited). Exit `124` = timed out (partial output preserved); `255` = local/connection error; otherwise matches the remote command's exit code.
 - **Background Jobs**: Use `--detach` for builds, servers, or long-running tasks. It returns `pid=<PID>` and `log=<path>` immediately without killing the process on disconnect; inspect logs later with a normal `exec`.
 - **Token Saving**: Pass `--max-output <bytes>` (e.g. `32768`) on noisy commands to keep head + tail cleanly truncated. Pass `--json` for structured `{exit_code, timed_out, duration_ms, stdout, stderr, truncated}`.
@@ -55,7 +55,7 @@ Specify the remote side as `device:path` (relative paths start from remote user'
 
 ## 4. GUI & Screen Control (`windows`, `ui`, `shot`)
 
-When interacting with GUI apps (no CLI available) or inspecting visual errors:
+`ui` and `shot` work on Windows devices only. When interacting with GUI apps (no CLI available) or inspecting visual errors:
 
 ```
 desklink windows <device> [--filter Chrome] [--wait 5] [--json]
@@ -89,8 +89,8 @@ pub enum SkillState {
 }
 
 #[cfg(win_mac_desktop)]
-fn skill_home() -> Result<PathBuf> {
-    std::env::var_os("USERPROFILE")
+pub(super) fn skill_home() -> Result<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .ok_or_else(|| anyhow!("{}", tr("找不到用户文件夹", "User home folder not found")))
 }
@@ -109,7 +109,7 @@ pub(super) fn install_skill_in(home: &Path, exe: &Path) -> Result<String> {
     for (dir, d) in skill_dirs(home) {
         std::fs::create_dir_all(&d).map_err(|e| anyhow!("{}{}{e}", d.display(), tr("：", ": ")))?;
         std::fs::write(d.join("SKILL.md"), &text).map_err(|e| anyhow!("{}{}{e}", d.display(), tr("：", ": ")))?;
-        done.push(format!("~\\{dir}\\skills"));
+        done.push(Path::new("~").join(dir).join("skills").display().to_string());
     }
     Ok(done.join(tr(" 和 ", " and ")))
 }

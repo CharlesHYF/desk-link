@@ -170,6 +170,12 @@ mod tests {
     }
 
     #[test]
+    fn skill_is_installed_in_the_users_home() {
+        let home = skill::skill_home().unwrap();
+        assert!(home.is_dir(), "{}", home.display());
+    }
+
+    #[test]
     fn skill_state_transitions() {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let home = std::env::temp_dir().join(format!("rc-skill-test-{}-{nanos}", std::process::id()));
@@ -180,7 +186,8 @@ mod tests {
         assert_eq!(skill_state_in(&home, exe_a), SkillState::NotInstalled);
 
         let where_msg = install_skill_in(&home, exe_a).unwrap();
-        assert_eq!(where_msg, format!(r"~\.claude\skills{}~\.agents\skills", tr(" 和 ", " and ")));
+        let expected = format!("~/.claude/skills{}~/.agents/skills", tr(" 和 ", " and "));
+        assert_eq!(where_msg.replace('\\', "/"), expected);
         assert_eq!(skill_state_in(&home, exe_a), SkillState::Installed);
         assert_eq!(skill_state_in(&home, exe_b), SkillState::Outdated);
 
