@@ -1,6 +1,6 @@
 // 用本机的测试控制服务器检查两个节点登录后能互相收发数据
 // 创建日期：2026-12-23
-// 修改日期：2026-12-23
+// 修改日期：2026-12-24
 
 package main
 
@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"tailscale.com/health"
 	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/tsconst"
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 	"tailscale.com/types/key"
@@ -168,6 +170,42 @@ func TestAddressIsHiddenUntilRunning(t *testing.T) {
 	require.Equal(t, "https://login.example/a/1", result.LoginURL)
 	require.Empty(t, result.Address)
 	require.False(t, network.selfAddress.IsValid())
+}
+
+func TestOnlyRealProblemsAreReported(t *testing.T) {
+	starting := health.UnhealthyState{WarnableCode: "warming-up", Text: "Tailscale is starting. Please wait."}
+	signedOut := health.UnhealthyState{WarnableCode: tsconst.HealthWarnableLoginState, Text: "You are logged out."}
+	failedLogin := signedOut
+	failedLogin.Args = health.Args{health.ArgError: "no route to host"}
+	offline := health.UnhealthyState{WarnableCode: tsconst.HealthWarnableNetworkStatus, ImpactsConnectivity: true}
+	noRelay := health.UnhealthyState{WarnableCode: tsconst.HealthWarnableNoDERPHome, ImpactsConnectivity: true}
+
+	cases := []struct {
+		name     string
+		warnings []health.UnhealthyState
+		state    string
+		problem  string
+	}{
+		{name: "启动中", warnings: []health.UnhealthyState{starting}, state: "NoState"},
+		{name: "未登录", warnings: []health.UnhealthyState{signedOut}, state: "NeedsLogin"},
+		{name: "正在连接", warnings: []health.UnhealthyState{noRelay}, state: "Starting"},
+		{name: "登录失败", warnings: []health.UnhealthyState{failedLogin}, state: "NeedsLogin", problem: "login-state"},
+		{name: "没有联网", warnings: []health.UnhealthyState{offline, failedLogin}, state: "Starting", problem: "network-status"},
+		{name: "登录后没有中转", warnings: []health.UnhealthyState{starting, noRelay}, state: "Running", problem: "no-derp-home"},
+	}
+
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			warnings := map[health.WarnableCode]health.UnhealthyState{}
+
+			for _, warning := range item.warnings {
+				warnings[warning.WarnableCode] = warning
+			}
+
+			problem, _ := pickProblem(warnings, item.state)
+			require.Equal(t, item.problem, problem)
+		})
+	}
 }
 
 // registerHelperClient 申请 47820 端口并完成登记。

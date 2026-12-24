@@ -17,7 +17,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use rc_net::tunnel::Ticket;
 use serde::{Deserialize, Serialize};
 
-use crate::log;
+use crate::{i18n::tr, log};
 
 /// 后台程序的文件名，和主程序放在同一个目录。
 pub const PROGRAM: &str = if cfg!(windows) { "tailnet-helper.exe" } else { "tailnet-helper" };
@@ -63,9 +63,29 @@ pub struct Status {
     pub address: String,
     pub account: String,
     pub key_expiry: String,
+    /// 影响连接的问题代号，见 `describe_problem`。
     pub problem: String,
+    /// 英文原因，只写进日志。
+    pub problem_detail: String,
     pub peers: Vec<Peer>,
 }
+
+/// 问题代号对应的说明，没有问题时为空。
+pub fn describe_problem(problem: &str) -> &'static str {
+    match problem {
+        "" => "",
+        "network-status" => tr("本机没有联网", "This computer is offline"),
+        "login-state" => tr("连不上 Tailscale 的登录服务器", "Tailscale's sign-in server cannot be reached"),
+        "no-derp-home" | "no-derp-connection" => {
+            tr("连不上 Tailscale 的中转服务器", "Tailscale's relay servers cannot be reached")
+        }
+        PROBLEM_COMMAND => tr("登录请求没有发出去，请重试", "The sign-in request failed; try again"),
+        _ => tr("Tailscale 的网络连接有问题", "Tailscale has a network problem"),
+    }
+}
+
+/// 后台程序没有执行成功一条命令，下一次状态变化时清除。
+const PROBLEM_COMMAND: &str = "command";
 
 /// 后台程序写到标准输出的一行。
 #[derive(Deserialize)]
@@ -268,11 +288,14 @@ impl Shared {
                 if inner.status.state != status.state {
                     log!("tailnet: {}", status.state);
                 }
+                if inner.status.problem != status.problem {
+                    log!("tailnet: problem: [{}] {}", status.problem, status.problem_detail);
+                }
                 inner.status = status;
             }
             Event::Error { command, message } => {
                 log!("tailnet: {command}: {message}");
-                self.lock().status.problem = message;
+                self.lock().status.problem = PROBLEM_COMMAND.to_owned();
             }
         }
         (self.notify)();
@@ -369,16 +392,26 @@ mod tests {
         assert_eq!(address.port(), 50123);
 
         let running = r#"{"event":"status","state":"Running","address":"100.64.0.1","account":"me",
+            "problem":"no-derp-home","problem_detail":"no relay",
             "peers":[{"name":"home","address":"100.64.0.2","is_online":true,"route":"relay:tok"},
                      {"name":"office","address":"100.64.0.3","is_online":false}]}"#;
         let Ok(Event::Status(status)) = serde_json::from_str(running) else { panic!("status") };
         assert_eq!((status.state.as_str(), status.login_url.as_str()), ("Running", ""));
+        assert_eq!((status.problem.as_str(), status.problem_detail.as_str()), ("no-derp-home", "no relay"));
         assert_eq!(status.peers.len(), 2);
         assert_eq!((status.peers[0].route.as_str(), status.peers[1].is_online), ("relay:tok", false));
 
         let error = r#"{"event":"error","command":"login","message":"no network"}"#;
         let Ok(Event::Error { command, message }) = serde_json::from_str(error) else { panic!("error") };
         assert_eq!((command.as_str(), message.as_str()), ("login", "no network"));
+    }
+
+    #[test]
+    fn every_problem_has_a_description() {
+        assert_eq!(describe_problem(""), "");
+        for problem in ["network-status", "login-state", "no-derp-home", PROBLEM_COMMAND, "not-known-yet"] {
+            assert!(!describe_problem(problem).is_empty(), "{problem}");
+        }
     }
 
     #[test]

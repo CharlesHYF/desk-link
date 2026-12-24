@@ -790,7 +790,8 @@ impl App {
     /// The browser goes to Tailscale's own sign-in page, once per 登录.
     fn open_sign_in_page(&mut self, ctx: &egui::Context, snap: &Snap) {
         let Some(tailscale) = snap.tailscale.as_ref().filter(|_| self.is_signing_in) else { return };
-        if tailscale.state == "Running" {
+        // The request failed, or it is signed in already.
+        if !tailscale.on || tailscale.state == "Running" {
             self.is_signing_in = false;
         } else if tailscale.login_url.starts_with("https://") {
             self.is_signing_in = false;

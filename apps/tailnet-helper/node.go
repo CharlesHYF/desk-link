@@ -1,6 +1,6 @@
 // 启动内置的 Tailscale 节点，处理登录并持续报告状态和可以访问的设备
 // 创建日期：2026-12-23
-// 修改日期：2026-12-23
+// 修改日期：2026-12-24
 
 package main
 
@@ -12,16 +12,19 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tailscale/wireguard-go/tun"
 	"tailscale.com/client/local"
 	"tailscale.com/envknob"
+	"tailscale.com/health"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/logtail"
 	"tailscale.com/net/netns"
 	"tailscale.com/tailcfg"
+	"tailscale.com/tsconst"
 	"tailscale.com/tsnet"
 )
 
@@ -54,15 +57,22 @@ type nodeStatus struct {
 	Address  string `json:"address,omitempty"`
 	Account  string `json:"account,omitempty"`
 	// KeyExpiry 是登录到期时间，未登录或不会到期时为空。
-	KeyExpiry string       `json:"key_expiry,omitempty"`
-	Problem   string       `json:"problem,omitempty"`
-	Peers     []peerStatus `json:"peers"`
+	KeyExpiry string `json:"key_expiry,omitempty"`
+	// Problem 是影响连接的问题代号，启动中、未登录这类正常过程不算问题。
+	Problem string `json:"problem,omitempty"`
+	// ProblemDetail 是 Tailscale 给出的英文原因，只写进日志。
+	ProblemDetail string       `json:"problem_detail,omitempty"`
+	Peers         []peerStatus `json:"peers"`
 }
 
 // tailnetNode 持有 tsnet 服务和它的本地接口。
 type tailnetNode struct {
 	server *tsnet.Server
 	client *local.Client
+
+	mutex sync.Mutex
+	// warnings 是最近一次通知里 Tailscale 自己发现的问题。
+	warnings map[health.WarnableCode]health.UnhealthyState
 }
 
 // startNode 启动节点并立即返回，需要登录时由状态给出链接。
@@ -151,7 +161,9 @@ func (node *tailnetNode) watch(ctx context.Context, report func(nodeStatus, loca
 		status, err := node.client.Status(ctx)
 
 		if err == nil {
-			report(parseStatus(status))
+			result, network := parseStatus(status)
+			result.Problem, result.ProblemDetail = pickProblem(node.currentWarnings(), result.State)
+			report(result, network)
 		}
 
 		select {
@@ -166,7 +178,7 @@ func (node *tailnetNode) watch(ctx context.Context, report func(nodeStatus, loca
 // notifyChanges 在登录、连接状态或设备列表变化时发出通知，连接断开后重新订阅。
 func (node *tailnetNode) notifyChanges(ctx context.Context, changed chan<- struct{}) {
 	for ctx.Err() == nil {
-		watcher, err := node.client.WatchIPNBus(ctx, ipn.NotifyInitialState)
+		watcher, err := node.client.WatchIPNBus(ctx, ipn.NotifyInitialState|ipn.NotifyInitialHealthState)
 
 		if err != nil {
 			waitOrDone(ctx, time.Second)
@@ -175,10 +187,14 @@ func (node *tailnetNode) notifyChanges(ctx context.Context, changed chan<- struc
 		}
 
 		for {
-			_, err := watcher.Next()
+			notification, err := watcher.Next()
 
 			if err != nil {
 				break
+			}
+
+			if notification.Health != nil {
+				node.rememberWarnings(notification.Health.Warnings)
 			}
 
 			select {
@@ -189,6 +205,46 @@ func (node *tailnetNode) notifyChanges(ctx context.Context, changed chan<- struc
 
 		_ = watcher.Close()
 	}
+}
+
+func (node *tailnetNode) rememberWarnings(warnings map[health.WarnableCode]health.UnhealthyState) {
+	node.mutex.Lock()
+	defer node.mutex.Unlock()
+
+	node.warnings = warnings
+}
+
+func (node *tailnetNode) currentWarnings() map[health.WarnableCode]health.UnhealthyState {
+	node.mutex.Lock()
+	defer node.mutex.Unlock()
+
+	return node.warnings
+}
+
+// pickProblem 选出要告诉用户的问题代号和原因，没有时都为空。
+func pickProblem(warnings map[health.WarnableCode]health.UnhealthyState, state string) (string, string) {
+	if warning, isFound := warnings[tsconst.HealthWarnableNetworkStatus]; isFound {
+		return string(warning.WarnableCode), warning.Text
+	}
+
+	// 还没有登录时也有这一项，带有错误原因才说明登录请求失败
+	if warning, isFound := warnings[tsconst.HealthWarnableLoginState]; isFound && warning.Args[health.ArgError] != "" {
+		return string(warning.WarnableCode), warning.Text
+	}
+
+	if state != ipn.Running.String() {
+		return "", ""
+	}
+
+	problem, detail := "", ""
+
+	for code, warning := range warnings {
+		if warning.ImpactsConnectivity && (problem == "" || string(code) < problem) {
+			problem, detail = string(code), warning.Text
+		}
+	}
+
+	return problem, detail
 }
 
 func waitOrDone(ctx context.Context, duration time.Duration) {
@@ -203,7 +259,6 @@ func parseStatus(status *ipnstate.Status) (nodeStatus, localNetwork) {
 	result := nodeStatus{
 		State:    status.BackendState,
 		LoginURL: status.AuthURL,
-		Problem:  strings.Join(status.Health, "\n"),
 		Peers:    []peerStatus{},
 	}
 	network := localNetwork{}

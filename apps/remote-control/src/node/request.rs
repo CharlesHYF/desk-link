@@ -469,7 +469,7 @@ impl Node {
             let t = tailnet.status();
             let is_on = s.builtin_tailscale as u8;
             out += &format!("tailscale\t{is_on}\t{}\t{}\t{}\t{}\t{}\t{}\n",
-                t.state, t.login_url, t.address, t.account, t.key_expiry, t.problem.replace(['\t', '\r', '\n'], " "));
+                t.state, t.login_url, t.address, t.account, t.key_expiry, crate::tailnet::describe_problem(&t.problem));
         }
         // In the order of the list. home: the primary, answering; pdown: the
         // primary, not answering (the 4th field: the relay with the shortest

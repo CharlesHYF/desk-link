@@ -1,5 +1,6 @@
 use super::*;
 use crate::hotkeys::Action;
+use crate::lobby::backend::TailscaleSnap;
 
 #[derive(Clone, Copy)]
 pub(super) struct HotkeyRecording {
@@ -1044,31 +1045,10 @@ impl App {
         set_head(ui, "Tailscale", Some(tr("在外面直连不通时使用", "For when a direct connection fails")));
         let is_running = tailscale.state == "Running";
         let has_page = tailscale.login_url.starts_with("https://");
-        let is_starting = tailscale.on && !is_running && !has_page && tailscale.problem.is_empty();
-        let (title, desc) = if !tailscale.problem.is_empty() {
-            (tr("Tailscale 出错", "Tailscale has a problem").to_owned(), tailscale.problem.clone())
-        } else if !tailscale.on {
-            let desc = tr(
-                "两台电脑都登录同一个账号后，在外面也能连回家，不用另外安装 Tailscale",
-                "Sign both computers in to one account to reach home from anywhere; no separate Tailscale needed",
-            );
-            (tr("未登录", "Not signed in").to_owned(), desc.to_owned())
-        } else if is_running {
-            let until = tailscale.key_expiry.get(..10).unwrap_or("");
-            let mut desc = format!("{} · {}", tailscale.account, tailscale.address);
-            if !until.is_empty() {
-                desc += &if is_en() { format!(" · sign in again by {until}") } else { format!(" · 登录到 {until} 有效") };
-            }
-            (tr("已登录", "Signed in").to_owned(), desc)
-        } else if has_page {
-            let desc = tr("请在浏览器里完成登录", "Finish signing in in the browser");
-            (tr("等待登录", "Waiting for sign-in").to_owned(), desc.to_owned())
-        } else {
-            (tr("正在启动…", "Starting…").to_owned(), tr("稍等几秒", "A few seconds").to_owned())
-        };
+        let (title, desc) = tailscale_text(tailscale, self.is_signing_in);
         let b = self.b.clone();
         group(ui, |ui| {
-            let lead = if is_starting { Lead::Spin } else { Lead::Icon(ic::GLOBE) };
+            let lead = if tailscale.on && !is_running { Lead::Spin } else { Lead::Icon(ic::GLOBE) };
             Item::new(lead, &title).desc(&desc).first(true).right_width(230.0).show(ui, |ui| {
                 if !tailscale.on {
                     if Btn::new(tr("登录", "Sign In")).look(Look::Primary).show(ui).clicked() {
@@ -1589,5 +1569,67 @@ fn checked_text(checked: &UpdatePhase, last: &crate::update::Progress) -> String
         }
         UpdatePhase::Error(e) if is_en() => format!("Update check failed: {e}"),
         UpdatePhase::Error(e) => format!("检查更新失败：{e}"),
+    }
+}
+/// The title and description of the built-in Tailscale's row.
+fn tailscale_text(tailscale: &TailscaleSnap, is_signing_in: bool) -> (String, String) {
+    let (title, desc) = if !tailscale.on {
+        let desc = tr(
+            "两台电脑都登录同一个账号后，在外面也能连回家，不用另外安装 Tailscale",
+            "Sign both computers in to one account to reach home from anywhere; no separate Tailscale needed",
+        );
+        (tr("未登录", "Not signed in"), desc)
+    } else if tailscale.state == "Running" {
+        if !tailscale.problem.is_empty() {
+            return (tr("已登录，连接有问题", "Signed in, with a problem").to_owned(), tailscale.problem.clone());
+        }
+        let until = tailscale.key_expiry.get(..10).unwrap_or("");
+        let mut desc = format!("{} · {}", tailscale.account, tailscale.address);
+        if !until.is_empty() {
+            desc += &if is_en() { format!(" · sign in again by {until}") } else { format!(" · 登录到 {until} 有效") };
+        }
+        return (tr("已登录", "Signed in").to_owned(), desc);
+    } else if !tailscale.problem.is_empty() {
+        let title = tr("暂时连不上 Tailscale，正在重试…", "Tailscale cannot be reached; trying again…");
+        (title, tailscale.problem.as_str())
+    } else if tailscale.login_url.starts_with("https://") {
+        let desc = tr("请在浏览器里完成登录，完成后这里会自动更新", "Finish in the browser; this updates by itself");
+        (tr("等待登录…", "Waiting for sign-in…"), desc)
+    } else if is_signing_in {
+        let desc = tr("稍等几秒，浏览器会自动打开", "The browser opens in a few seconds");
+        (tr("正在打开登录页…", "Opening the sign-in page…"), desc)
+    } else {
+        (tr("正在连接…", "Connecting…"), tr("稍等几秒", "A few seconds"))
+    };
+    (title.to_owned(), desc.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signing_in_is_never_shown_as_a_failure() {
+        let title = |tailscale: &TailscaleSnap, is_signing_in| tailscale_text(tailscale, is_signing_in).0;
+        let mut tailscale = TailscaleSnap::default();
+        assert_eq!(title(&tailscale, false), tr("未登录", "Not signed in"));
+
+        tailscale.on = true;
+        assert_eq!(title(&tailscale, true), tr("正在打开登录页…", "Opening the sign-in page…"));
+        tailscale.state = "NeedsLogin".into();
+        tailscale.login_url = "https://login.example/a/1".into();
+        assert_eq!(title(&tailscale, false), tr("等待登录…", "Waiting for sign-in…"));
+        tailscale.state = "Starting".into();
+        tailscale.login_url.clear();
+        assert_eq!(title(&tailscale, false), tr("正在连接…", "Connecting…"));
+        tailscale.state = "Running".into();
+        tailscale.account = "a@example.com".into();
+        assert_eq!(tailscale_text(&tailscale, false).1, "a@example.com · ");
+
+        tailscale.problem = "offline".into();
+        let shown = tailscale_text(&tailscale, false);
+        assert_eq!(shown, (tr("已登录，连接有问题", "Signed in, with a problem").into(), "offline".into()));
+        tailscale.state = "NeedsLogin".into();
+        assert_eq!(tailscale_text(&tailscale, true).1, "offline");
     }
 }
