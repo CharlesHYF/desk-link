@@ -66,6 +66,17 @@ pub(super) fn modified(meta: &Metadata) -> Result<i64> {
     Ok(meta.modified()?.duration_since(UNIX_EPOCH)?.as_millis().try_into()?)
 }
 
+// A cloud drive's own folder (OneDrive) looks like a link where its parent lists it,
+// and like the plain folder it is once opened. A real link looks like one either way.
+pub(super) fn entry_metadata(item: &std::fs::DirEntry) -> io::Result<Metadata> {
+    let meta = item.metadata()?;
+    #[cfg(windows)]
+    if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+        return fs::symlink_metadata(item.path());
+    }
+    Ok(meta)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Identity {
     key: (u64, u64),
@@ -245,7 +256,7 @@ impl Dir {
         for item in fs::read_dir(&self.path)? {
             seen += 1;
             let Ok(item) = item else { continue };
-            if let (Ok(name), Ok(meta)) = (item.file_name().into_string(), item.metadata()) { add(name, meta); }
+            if let (Ok(name), Ok(meta)) = (item.file_name().into_string(), entry_metadata(&item)) { add(name, meta); }
         }
         #[cfg(unix)]
         {

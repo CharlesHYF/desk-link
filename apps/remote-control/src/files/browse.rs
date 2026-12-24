@@ -30,7 +30,7 @@ fn read_folder(path: &Path, with_hidden: bool) -> Result<Listing> {
     let mut listing = Listing::default();
     for item in std::fs::read_dir(&folder.path)? {
         let item = item?;
-        let Ok(meta) = item.metadata() else {
+        let Ok(meta) = platform::entry_metadata(&item) else {
             listing.skipped += 1;
             continue;
         };

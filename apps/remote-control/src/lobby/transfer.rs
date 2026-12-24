@@ -500,7 +500,7 @@ mod tests {
     }
 
     /// 和一台真实的电脑互传文件，用 `--ignored` 运行。先用同一个 HOME 和 TMPDIR 运行 `desklink host`，
-    /// 双方都免确认，RC_TEST_FILES_PEER 写对方的设备号。
+    /// 双方都免确认，RC_TEST_FILES_PEER 写对方的设备号，RC_TEST_FILES_FOLDER 写另外要列出的文件夹。
     #[test]
     #[ignore]
     fn files_go_both_ways_with_a_real_computer() -> Result<()> {
@@ -523,7 +523,8 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(50));
             }
             let records = transfers.records();
-            ensure!(records.iter().all(|record| record.state == TransferState::Complete), "{records:?}");
+            let is_done = |record: &Record| matches!(record.state, TransferState::Complete);
+            ensure!(records.iter().all(is_done), "{records:?}");
             println!("传输用时 {:.1} 秒", start.elapsed().as_secs_f32());
             transfers.clear_finished();
             Ok(())
@@ -535,7 +536,8 @@ mod tests {
         }
         let downloads = places.iter().find(|place| place.kind == PlaceKind::Downloads).context("no downloads")?;
 
-        let work = make_work_dir()?;
+        // macOS 的 /tmp 是链接，传输时不接受
+        let work = make_work_dir()?.canonicalize()?;
         let folder = work.join("文件传输检查");
         std::fs::create_dir_all(folder.join("里层/空文件夹"))?;
         let big: Vec<u8> = (0..20_000_000_u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
@@ -546,6 +548,14 @@ mod tests {
         transfers.send(vec![folder.join("报告 (1).txt")], &downloads.path);
         transfers.send(vec![folder.join("报告 (1).txt")], &downloads.path);
         finish()?;
+        if let Ok(extra) = std::env::var("RC_TEST_FILES_FOLDER") {
+            let (parent, name) = extra.rsplit_once(['\\', '/']).context("no parent")?;
+            ensure!(names(parent)?.iter().any(|item| item == name), "{extra} is not listed");
+            transfers.send(vec![folder.clone()], &extra);
+            finish()?;
+            println!("{extra}：{:?}", names(&extra)?);
+        }
+
         let Contents::Folder(listing) = there(&downloads.path)? else { anyhow::bail!("not a folder") };
         println!("对方的下载：{:?}", listing.items.iter().map(|item| &item.name).collect::<Vec<_>>());
 
