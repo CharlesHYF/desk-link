@@ -19,10 +19,14 @@ SetCompressor /SOLID lzma
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.charleshyf.desklink"
 !define OLD_UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DeskLink"
 !define INSTALL_MUTEX "Global\com.charleshyf.desklink.setup"
+!define DEFAULT_DIR "$PROGRAMFILES64\${PRODUCT}"
+
+; 这台电脑上已经装好的位置，没有装过时为空
+Var Previous
 
 Name "${PRODUCT}"
 OutFile "${OUTPUT}"
-InstallDir "$PROGRAMFILES64\${PRODUCT}"
+InstallDir "${DEFAULT_DIR}"
 RequestExecutionLevel admin
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
@@ -47,7 +51,11 @@ VIAddVersionKey "LegalCopyright" "AGPL-3.0"
 !define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
 !define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$(FolderText)"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE LeaveFolderPage
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "$(FinishRun)"
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenProgram
@@ -62,8 +70,14 @@ VIAddVersionKey "LegalCopyright" "AGPL-3.0"
 
 LangString WelcomeTitle ${LANG_SIMPCHINESE} "安装 ${PRODUCT}"
 LangString WelcomeTitle ${LANG_ENGLISH} "Install ${PRODUCT}"
-LangString WelcomeText ${LANG_SIMPCHINESE} "${PRODUCT} 会装到 $INSTDIR，并装好开机启动的后台服务和防火墙规则，这样电脑停在登录界面时也能远程操作。$\r$\n$\r$\n已经安装过的话，设备列表和设置会保留。"
-LangString WelcomeText ${LANG_ENGLISH} "${PRODUCT} will be installed to $INSTDIR, with a background service that starts with Windows and its firewall rules, so that this computer can be controlled at the sign-in screen too.$\r$\n$\r$\nAn existing device list and settings are kept."
+LangString WelcomeText ${LANG_SIMPCHINESE} "除了程序，还会装好开机启动的后台服务和防火墙规则，这样电脑停在登录界面时也能远程操作。$\r$\n$\r$\n已经安装过的话，设备列表和设置会保留。"
+LangString WelcomeText ${LANG_ENGLISH} "${PRODUCT} comes with a background service that starts with Windows and its firewall rules, so that this computer can be controlled at the sign-in screen too.$\r$\n$\r$\nAn existing device list and settings are kept."
+LangString FolderText ${LANG_SIMPCHINESE} "选择 ${PRODUCT} 的安装位置，程序放在其中的 ${PRODUCT} 文件夹里。已经安装过时换一个位置，程序会移过去。"
+LangString FolderText ${LANG_ENGLISH} "Choose where to install ${PRODUCT}. It goes into a ${PRODUCT} folder there. Choosing another place moves an existing installation."
+LangString WrongDisk ${LANG_SIMPCHINESE} "${PRODUCT} 只能装在这台电脑的 NTFS 磁盘上，不能是 U 盘或网络磁盘。"
+LangString WrongDisk ${LANG_ENGLISH} "${PRODUCT} can only be installed on an NTFS disk of this computer, not on a removable or network drive."
+LangString HasOtherFiles ${LANG_SIMPCHINESE} "$INSTDIR 里已经有其他文件，请换一个位置。"
+LangString HasOtherFiles ${LANG_ENGLISH} "$INSTDIR already holds other files. Choose another place."
 LangString FinishRun ${LANG_SIMPCHINESE} "打开 ${PRODUCT}"
 LangString FinishRun ${LANG_ENGLISH} "Open ${PRODUCT}"
 LangString NeedsWindows ${LANG_SIMPCHINESE} "${PRODUCT} 需要 64 位的 Windows 10 或更新的系统。"
@@ -101,7 +115,124 @@ Function .onInit
     SetErrorLevel 3
     Quit
   ${EndIf}
+
+  ; 更新时沿用原来的位置，用 /D= 指定了其他位置的除外
+  ReadRegStr $Previous HKLM "${UNINSTALL_KEY}" "InstallLocation"
+  ${If} $Previous != ""
+  ${AndIf} $INSTDIR == "${DEFAULT_DIR}"
+    StrCpy $INSTDIR $Previous
+  ${EndIf}
 FunctionEnd
+
+; 后台服务以系统权限运行，所以只能装在能限制写入权限、没有其他文件的文件夹里。
+; 不能安装时 $0 是原因，否则为空。
+Function CheckFolder
+  StrCpy $0 ""
+  ${If} $INSTDIR == "${DEFAULT_DIR}"
+    Return
+  ${EndIf}
+
+  ${GetFileName} $INSTDIR $1
+  ${If} $1 != "${PRODUCT}"
+    StrCpy $2 $INSTDIR 1 -1
+    ${If} $2 != "\"
+      StrCpy $INSTDIR "$INSTDIR\"
+    ${EndIf}
+
+    StrCpy $INSTDIR "$INSTDIR${PRODUCT}"
+  ${EndIf}
+
+  ; 3 是本机磁盘，8 表示磁盘支持权限设置
+  StrCpy $1 $INSTDIR 3
+  System::Call 'kernel32::GetDriveTypeW(w r1) i .r2'
+  System::Call 'kernel32::GetVolumeInformationW(w r1, p 0, i 0, p 0, p 0, *i 0 .r3, p 0, i 0)'
+  IntOp $3 $3 & 8
+  ${If} $2 != 3
+  ${OrIf} $3 = 0
+    StrCpy $0 "$(WrongDisk)"
+    Return
+  ${EndIf}
+
+  ${If} $INSTDIR == $Previous
+    Return
+  ${EndIf}
+
+  ; 只允许有上次没删干净的程序文件
+  FindFirst $1 $2 "$INSTDIR\*.*"
+  ${DoWhile} $2 != ""
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+    ${AndIf} $2 != "${PROGRAM}"
+    ${AndIf} $2 != "${PROGRAM}.old"
+    ${AndIf} $2 != "${HELPER}"
+    ${AndIf} $2 != "${UNINSTALLER}"
+    ${AndIf} $2 != "LICENSE.txt"
+      StrCpy $0 "$(HasOtherFiles)"
+    ${EndIf}
+
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+FunctionEnd
+
+Function LeaveFolderPage
+  Call CheckFolder
+  ${If} $0 != ""
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$0"
+    Abort
+  ${EndIf}
+FunctionEnd
+
+; 其他磁盘上的文件夹默认谁都能改，改成只有管理员和系统能写。失败时 $0 不是 0。
+Function ProtectFolder
+  StrCpy $0 0
+  ${If} $INSTDIR == "${DEFAULT_DIR}"
+    Return
+  ${EndIf}
+
+  CreateDirectory "$INSTDIR"
+  StrCpy $1 '"$SYSDIR\icacls.exe" "$INSTDIR"'
+  nsExec::ExecToStack '$1 /setowner *S-1-5-32-544 /T /Q'
+  Pop $0
+  Pop $2
+  ${If} $0 == 0
+    nsExec::ExecToStack '$1 /reset /T /Q'
+    Pop $0
+    Pop $2
+  ${EndIf}
+
+  ${If} $0 == 0
+    StrCpy $2 "*S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX"
+    nsExec::ExecToStack '$1 /inheritance:r /grant:r $2 /Q'
+    Pop $0
+    Pop $2
+  ${EndIf}
+FunctionEnd
+
+; 删除一个位置上的程序，不动其他文件。
+!macro RemovePrograms DIR
+  ; 程序刚退出时文件可能还被占用，最多等 5 秒
+  ${ForEach} $4 1 20 + 1
+    ClearErrors
+    Delete "${DIR}\${PROGRAM}"
+    ${IfNot} ${Errors}
+      ${ExitFor}
+    ${EndIf}
+    Sleep 250
+  ${Next}
+
+  ; 还删不掉就先改名再留到重启时删，不影响重启前重新安装
+  ${If} ${FileExists} "${DIR}\${PROGRAM}"
+    Rename "${DIR}\${PROGRAM}" "${DIR}\${PROGRAM}.old"
+    Delete /REBOOTOK "${DIR}\${PROGRAM}.old"
+  ${EndIf}
+
+  Delete /REBOOTOK "${DIR}\${HELPER}"
+  Delete /REBOOTOK "${DIR}\LICENSE.txt"
+  Delete /REBOOTOK "${DIR}\${UNINSTALLER}"
+  RMDir /r /REBOOTOK "${DIR}\update"
+  RMDir /REBOOTOK "${DIR}"
+!macroend
 
 ; 旧版的卸载程序会先把自己复制到临时目录再运行，所以按卸载项是否还在来判断有没有完成。
 Function RemoveOldVersion
@@ -136,6 +267,12 @@ FunctionEnd
 Section
   SetShellVarContext all
   Call RemoveOldVersion
+  Call CheckFolder
+  ${If} $0 != ""
+    MessageBox MB_OK|MB_ICONSTOP "$0" /SD IDOK
+    SetErrorLevel 8
+    Quit
+  ${EndIf}
 
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
@@ -143,6 +280,14 @@ Section
   nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup close --dir "$INSTDIR"'
   Pop $0
   Pop $1
+  ${If} $0 == 0
+  ${AndIf} $Previous != ""
+  ${AndIf} $Previous != $INSTDIR
+    nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup close --dir "$Previous"'
+    Pop $0
+    Pop $1
+  ${EndIf}
+
   ${If} $0 != 0
     DetailPrint "$1"
     MessageBox MB_OK|MB_ICONSTOP "$(CloseFailed)" /SD IDOK
@@ -152,9 +297,14 @@ Section
 
   ; 杀毒软件扫描时会短暂占用文件，写不进去就重试，最多约 10 秒
   SetOverwrite try
+  Call ProtectFolder
   SetOutPath "$INSTDIR"
+  StrCpy $3 "failed"
   ${ForEach} $2 1 20 + 1
-    StrCpy $3 "failed"
+    ${If} $0 != 0
+      ${ExitFor}
+    ${EndIf}
+
     ClearErrors
     File "${SOURCE}\${PROGRAM}"
     File "${SOURCE}\${HELPER}"
@@ -170,9 +320,8 @@ Section
 
   ${If} $3 != "copied"
     ; 覆盖安装没装成时，让原来的后台服务继续运行
-    ReadRegStr $4 HKLM "${UNINSTALL_KEY}" "InstallLocation"
-    ${If} $4 != ""
-      nsExec::ExecToStack '"$INSTDIR\${PROGRAM}" setup install'
+    ${If} $Previous != ""
+      nsExec::ExecToStack '"$Previous\${PROGRAM}" setup install'
       Pop $4
       Pop $4
     ${EndIf}
@@ -206,6 +355,12 @@ Section
     MessageBox MB_OK|MB_ICONSTOP "$(ServiceFailed)$\r$\n$1" /SD IDOK
     SetErrorLevel 7
     Quit
+  ${EndIf}
+
+  ; 换了位置，新位置能用之后再删掉原来的程序
+  ${If} $Previous != ""
+  ${AndIf} $Previous != $INSTDIR
+    !insertmacro RemovePrograms "$Previous"
   ${EndIf}
 SectionEnd
 
@@ -249,26 +404,6 @@ Section "-un.Remove"
 
   Delete "$SMPROGRAMS\${PRODUCT}.lnk"
   Delete "$DESKTOP\${PRODUCT}.lnk"
-  ; 程序刚退出时文件可能还被占用，最多等 5 秒
-  ${ForEach} $4 1 20 + 1
-    ClearErrors
-    Delete "$INSTDIR\${PROGRAM}"
-    ${IfNot} ${Errors}
-      ${ExitFor}
-    ${EndIf}
-    Sleep 250
-  ${Next}
-
-  ; 还删不掉就先改名再留到重启时删，不影响重启前重新安装
-  ${If} ${FileExists} "$INSTDIR\${PROGRAM}"
-    Rename "$INSTDIR\${PROGRAM}" "$INSTDIR\${PROGRAM}.old"
-    Delete /REBOOTOK "$INSTDIR\${PROGRAM}.old"
-  ${EndIf}
-
-  Delete /REBOOTOK "$INSTDIR\${HELPER}"
-  Delete /REBOOTOK "$INSTDIR\LICENSE.txt"
-  Delete /REBOOTOK "$INSTDIR\${UNINSTALLER}"
-  RMDir /r /REBOOTOK "$INSTDIR\update"
-  RMDir /REBOOTOK "$INSTDIR"
+  !insertmacro RemovePrograms "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
 SectionEnd

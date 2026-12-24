@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-在 Windows 测试虚拟机里检查安装包：杀毒软件扫描、全新安装、覆盖安装和卸载
+在 Windows 测试虚拟机里检查安装包：杀毒软件扫描、全新安装、覆盖安装、换安装位置和卸载
 创建日期：2026-12-23
 修改日期：2026-12-24
 """
@@ -16,12 +16,16 @@ from pathlib import Path
 # 虚拟机用户目录下的工作目录，检查完删除。
 REMOTE_DIR = "desklink-setup-check"
 
+DEFAULT_DIR = r"C:\Program Files\DeskLink"
+
+# 换位置时指定的文件夹，安装程序会在里面建 DeskLink 文件夹。
+MOVED_ROOT = r"C:\desklink-move-check"
+
 CHECK_SCRIPT = r"""param([string]$Step)
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$dir = "$env:ProgramFiles\DeskLink"
-$exe = "$dir\desklink.exe"
 $name = 'com.charleshyf.desklink'
 $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
+$moved = 'C:\desklink-move-check'
 $setup = "$HOME\desklink-setup-check\setup.exe"
 
 function Start-Quiet([string]$path, [string]$arguments) {
@@ -34,7 +38,25 @@ function Start-Quiet([string]$path, [string]$arguments) {
   [math]::Round($watch.Elapsed.TotalSeconds, 1)
 }
 
+function Get-InstallDir {
+  $location = (Get-ItemProperty $key -EA 0).InstallLocation
+  if ($location) { $location } else { "$env:ProgramFiles\DeskLink" }
+}
+
+# 除了系统和管理员，还有谁能修改程序文件
+function Get-Writers([string]$path) {
+  $write = [Security.AccessControl.FileSystemRights]'WriteData, AppendData, Delete, ChangePermissions, TakeOwnership'
+  $trusted = 'S-1-5-18', 'S-1-5-32-544', 'S-1-3-0', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
+  if (-not (Test-Path $path)) { return }
+  foreach ($rule in (Get-Acl $path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    $canWrite = $rule.AccessControlType -eq 'Allow' -and ($rule.FileSystemRights -band $write)
+    if ($canWrite -and $rule.IdentityReference.Value -notin $trusted) { $rule.IdentityReference.Value }
+  }
+}
+
 function Get-State {
+  $dir = Get-InstallDir
+  $exe = "$dir\desklink.exe"
   $service = Get-CimInstance Win32_Service -Filter "Name='DeskLink'"
   $programs = @(Get-Process desklink, tailnet-helper -EA 0 | Where-Object { $_.Path -like "$dir\*" })
   $rules = @(Get-NetFirewallRule -DisplayName 'DeskLink Host' -EA 0 | Get-NetFirewallApplicationFilter | ForEach-Object { Split-Path $_.Program -Leaf })
@@ -43,6 +65,10 @@ function Get-State {
   @{
     service = "$($service.State) $($service.StartMode)"
     command = "$($service.PathName)"
+    dir = $dir
+    leftover = @("$env:ProgramFiles\DeskLink", "$moved\DeskLink" | Where-Object { $_ -ne $dir -and (Test-Path $_) })
+    writers = @(Get-Writers $dir) + @(Get-Writers $exe)
+    ruleDirs = @(Get-NetFirewallRule -DisplayName 'DeskLink Host' -EA 0 | Get-NetFirewallApplicationFilter | ForEach-Object { Split-Path $_.Program } | Sort-Object -Unique)
     sessions = @($programs | ForEach-Object { $_.SessionId } | Sort-Object -Unique)
     rules = @($rules | Sort-Object)
     version = "$((Get-ItemProperty $key -EA 0).DisplayVersion)"
@@ -58,8 +84,17 @@ function Get-State {
 }
 
 $result = @{}
+$dir = Get-InstallDir
+$exe = "$dir\desklink.exe"
 switch ($Step) {
   'install' { $result.exit, $result.seconds = Start-Quiet $setup '/S' }
+  'move' { $result.exit, $result.seconds = Start-Quiet $setup "/S /D=$moved" }
+  'move-refused' {
+    New-Item "$moved\other\DeskLink" -ItemType Directory -Force | Out-Null
+    Set-Content "$moved\other\DeskLink\photo.txt" 'user file'
+    $result.exit, $result.seconds = Start-Quiet $setup "/S /D=$moved\other"
+    $result.kept = Test-Path "$moved\other\DeskLink\photo.txt"
+  }
   'uninstall' { $result.exit, $result.seconds = Start-Quiet "$dir\uninstall.exe" '/S' }
   'uninstall-keep' { $result.exit, $result.seconds = Start-Quiet "$dir\uninstall.exe" '/S /KEEPDATA' }
   'lobby' {
@@ -153,7 +188,7 @@ class InstallerCheck:
         if actual != expected:
             self.failures.append(f"{step}：{name} 应为 {expected}，实际是 {actual}")
 
-    def check_installed(self, step: str, result: dict[str, object]) -> str:
+    def check_installed(self, step: str, result: dict[str, object], folder: str = DEFAULT_DIR) -> str:
         """
         核对装好之后的状态并返回设备号
         """
@@ -162,6 +197,11 @@ class InstallerCheck:
         if "exit" in result:
             self.expect(step, "退出码", result["exit"], 0)
         self.expect(step, "服务", state["service"], "Running Auto")
+        self.expect(step, "安装位置", state["dir"], folder)
+        self.expect(step, "服务的程序", folder.lower() in str(state["command"]).lower(), True)
+        self.expect(step, "防火墙规则的位置", state["ruleDirs"], [folder])
+        self.expect(step, "其他位置留下的文件夹", state["leftover"], [])
+        self.expect(step, "普通用户能修改程序", state["writers"], [])
         self.expect(step, "防火墙规则", state["rules"], ["desklink.exe", "tailnet-helper.exe"])
         self.expect(step, "监听端口", state["listening"], True)
         self.expect(step, "开始菜单", state["startMenu"], True)
@@ -183,7 +223,7 @@ class InstallerCheck:
         assert isinstance(state, dict)
         self.expect(step, "退出码", result["exit"], 0)
         self.expect(step, "服务", state["service"], " ")
-        for name in ("sessions", "rules", "files"):
+        for name in ("sessions", "rules", "files", "leftover"):
             self.expect(step, name, state[name], [])
         for name in ("startMenu", "desktop", "backup", "listening"):
             self.expect(step, name, state[name], False)
@@ -205,11 +245,21 @@ class InstallerCheck:
             if not state["autostart"]:
                 self.failures.append("打开首页：没有设置自启动")
             self.expect("覆盖安装", "设备号", self.check_installed("覆盖安装", self.run_step("install")), device)
+            moved_dir = rf"{MOVED_ROOT}\DeskLink"
+            for name, step in (("换位置", "move"), ("换位置后更新", "install")):
+                self.expect(name, "设备号", self.check_installed(name, self.run_step(step), moved_dir), device)
+                opened = self.run_step("lobby")["state"]
+                assert isinstance(opened, dict)
+                self.expect(name, "自启动的程序", moved_dir.lower() in str(opened["autostart"]).lower(), True)
+            refused = self.run_step("move-refused")
+            self.expect("位置里有其他文件", "退出码", refused.pop("exit"), 8)
+            self.expect("位置里有其他文件", "用户的文件", refused["kept"], True)
+            self.check_installed("位置里有其他文件", refused, moved_dir)
             self.check_removed("保留数据卸载", self.run_step("uninstall-keep"), True)
             self.expect("重新安装", "设备号", self.check_installed("重新安装", self.run_step("install")), device)
         finally:
             self.check_removed("卸载", self.run_step("uninstall"), False)
-            self.run_windows(f"rmdir /s /q {REMOTE_DIR}")
+            self.run_windows(f"rmdir /s /q {REMOTE_DIR} & rmdir /s /q {MOVED_ROOT}")
 
 
 def main() -> int:
