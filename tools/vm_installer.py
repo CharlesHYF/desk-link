@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-在 Windows 测试虚拟机里检查安装包：全新安装、覆盖安装和卸载
+在 Windows 测试虚拟机里检查安装包：杀毒软件扫描、全新安装、覆盖安装和卸载
 创建日期：2026-12-23
-修改日期：2026-12-23
+修改日期：2026-12-24
 """
 
 import argparse
@@ -116,6 +116,22 @@ class InstallerCheck:
                 target = f"{self.ssh_target}:{REMOTE_DIR}/{name}"
                 subprocess.run(["scp", "-q", "-o", "BatchMode=yes", str(source), target], check=True, timeout=120)
 
+    def scan(self) -> None:
+        """
+        用系统自带的杀毒软件扫描安装包，只看结果，不让它删除
+        """
+        program = r"%ProgramFiles%\Windows Defender\MpCmdRun.exe"
+        file = rf"%USERPROFILE%\{REMOTE_DIR}\setup.exe"
+        text = self.run_windows(
+            f'chcp 65001 >nul & "{program}" -Scan -ScanType 3 -File "{file}" -DisableRemediation', 90
+        )
+        found = re.search(r"Threat\s+: (.+)", text)
+        result = "没有发现威胁" if "found no threats" in text else text.strip()[-200:]
+        if found:
+            result = found.group(1).strip()
+        print(f"scan: {result}")
+        self.expect("杀毒软件扫描", "结果", result, "没有发现威胁")
+
     def run_step(self, step: str) -> dict[str, object]:
         """
         执行一步并返回之后的系统状态
@@ -180,6 +196,7 @@ class InstallerCheck:
         执行全部步骤
         """
         self.upload()
+        self.scan()
         try:
             device = self.check_installed("全新安装", self.run_step("install"))
             opened = self.run_step("lobby")
