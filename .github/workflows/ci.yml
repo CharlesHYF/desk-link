@@ -20,6 +20,20 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  independent-verification:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: 拉取证据
+        run: git fetch origin "+refs/notes/charles-coding-verify:refs/notes/charles-coding-verify"
+      - name: 核对不是作者本人做的验证
+        run: python3 .github/scripts/check_verification.py --base origin/main --head HEAD
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -40,7 +54,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+      - name: 新增文件的排版和 clippy
+        run: bash tools/check_style.sh
       - name: 公共模块测试
         run: cargo test --locked -p rc-ident -p rc-proto -p rc-stream -p rc-net -p rc-node -p rc-viewer
       - name: 桌面程序测试
@@ -77,3 +95,19 @@ jobs:
       - name: Go 依赖漏洞扫描
         working-directory: apps/tailnet-helper
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # 主分支的合并规则只认这个名称，新增的测试要写进 needs。
+  ci:
+    if: always()
+    needs: [windows, macos, tailnet-helper, dependencies]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 汇总结果
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

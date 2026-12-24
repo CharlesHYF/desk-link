@@ -7,7 +7,7 @@ DeskLink 重做版，在 [remote-control](https://github.com/Peteroooooooo/remot
 - `docs/rebuild-plan.md` 含家庭网络信息，本仓库是公开的，不要提交它。
 
 ## 改动范围
-- 只构建和发布 macOS 与 Windows。安卓、iOS、鸿蒙、Linux 的源码保留，不修改。
+- 只构建和发布 macOS（Apple 芯片）与 Windows。安卓、iOS、鸿蒙、Linux 的源码保留，不修改。
 - 上游已有的文件保持上游的写法，不整体重排，不补文件头。只动需要的行，便于以后挑上游的修复。
 - 我们新增的文件遵循下面的 "代码写法"，动手前必须读。没有写到的细则看 charles-coding 对应语言的分册。
 - 界面用 egui 实现，布局、配色、组件样子和动画参考 `/Library/CodeProject/ch-template`，不引入 Vue 或 React。
@@ -40,7 +40,7 @@ Python 第一行是 `# -*- coding: utf-8 -*-`，文件头和函数说明用独�
 | Python | 参数和返回值都写类型；用显式循环，不用推导式、`map()`、`filter()` 和海象运算符；通过 `ruff format --line-length 120` 和 `mypy --strict` |
 | Go | 通过 `gofmt` 和 `go vet`；不自写 `Map`、`Filter` 这类辅助函数 |
 
-上游没有统一跑过 `cargo fmt` 和 `clippy`，不要对整个仓库执行格式化。
+上游没有统一跑过 `cargo fmt` 和 `clippy`，不要对整个仓库执行格式化。新增的 Rust 文件用 `tools/check_style.sh` 检查排版和 `clippy`，单个文件排版用 `rustfmt --config-path rustfmt.toml < 文件`。
 
 ### 组织
 - 含义不直观、多处使用或可能调整的数字写成常量，其余直接写。
@@ -77,7 +77,8 @@ Python 第一行是 `# -*- coding: utf-8 -*-`，文件头和函数说明用独�
 - 改了安装、更新或远程协助，再跑 `tools/vm_installer.py`、`tools/vm_update.py`、`tools/vm_assist.py`，它们在 Windows 测试虚拟机里检查，跑完会自己清理。
 - 改了防窥、电源操作或后台服务，跑 `tools/vm_host.py`。它会锁屏、重启和关机，跑之前先备份虚拟机，跑完用备份还原。
 - 改了依赖，用 `python3 tools/build_licenses.py` 重新生成第三方许可清单。
-- CI 在 `.github/workflows/ci.yml`，还没有推送运行过。CI 全部通过之前不合入 `main`。
+- CI 在 `.github/workflows/ci.yml`。合入 `main` 要经过 PR，`ci` 和 `independent-verification` 两项检查都通过，后者读取 `refs/notes/charles-coding-verify` 里由另一个模型写的验证证据。
+- 发布前在 `CHANGELOG.md` 写好这个版本的一节，再推送 `v` 开头的标签，`release.yml` 会测试、构建、签名并发布。
 
 ## 安全底线
 - 不读写、不停止用户自己装的 Sunshine、Tailscale、Moonlight 和 UU 远程。

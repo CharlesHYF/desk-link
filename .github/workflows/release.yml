@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "安装包里写的版本号，例如 1.4.0"
+        description: "安装包里写的版本号，例如 1.0.0"
         required: true
 
 permissions:
@@ -75,8 +75,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           key: release
@@ -84,19 +82,12 @@ jobs:
         with:
           go-version-file: apps/tailnet-helper/go.mod
           cache-dependency-path: apps/tailnet-helper/go.sum
-      - name: 构建两种处理器的程序并合并
+      - name: 构建
         run: |
           mkdir -p build
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked --target "$target" -p remote-control --bin desklink --bin desklink-cleanup
-          done
-          for program in desklink desklink-cleanup; do
-            lipo -create -output "build/$program" \
-              "target/aarch64-apple-darwin/release/$program" "target/x86_64-apple-darwin/release/$program"
-          done
-          bash apps/tailnet-helper/build.sh darwin arm64 build/helper-arm64
-          bash apps/tailnet-helper/build.sh darwin amd64 build/helper-amd64
-          lipo -create -output build/tailnet-helper build/helper-arm64 build/helper-amd64
+          cargo build --release --locked -p remote-control --bin desklink --bin desklink-cleanup
+          cp target/release/desklink target/release/desklink-cleanup build/
+          bash apps/tailnet-helper/build.sh darwin arm64 build/tailnet-helper
       - name: 放好签名钥匙串
         if: github.ref_type == 'tag'
         env:
@@ -148,4 +139,9 @@ jobs:
           options=()
           # 预览版不会成为 latest，已安装的正式版不会收到它。
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes "${options[@]}"
+          # 发布说明取更新记录里这个版本的一节，没有写时停止。
+          awk -v title="## $GITHUB_REF_NAME" '$0 == title { found = 1; next } /^#/ { found = 0 } found' \
+            CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "DeskLink ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md "${options[@]}"
