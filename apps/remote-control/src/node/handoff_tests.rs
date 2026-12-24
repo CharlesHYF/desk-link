@@ -109,7 +109,7 @@ fn linux_rejects_updater_ipc_without_stopping_the_node() {
     opts.lan = false;
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let node = rt.block_on(Node::start(opts)).unwrap();
-    for verb in ["prepare-update", "admin-check-update", "admin-trigger-update"] {
+    for verb in ["update-start", "admin-check-update", "admin-trigger-update"] {
         let reply = node.request(verb);
         assert!(reply.starts_with("err\tself-update"), "{verb}: {reply}");
     }
