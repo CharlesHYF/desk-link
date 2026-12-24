@@ -133,9 +133,18 @@ Function UnpackProgram
   File "${SOURCE}\${PROGRAM}"
 FunctionEnd
 
-; 只允许有上次没删干净的程序文件，有其他文件时 $0 是原因，否则为空。
-Function CheckOtherFiles
+; 安装文件夹不能是链接，里面只允许有上次没删干净的程序文件。不符合时 $0 是原因，否则为空。
+Function CheckContents
   StrCpy $0 ""
+  ; 链接本身仍归创建它的人所有，之后能改到别处，1024 表示是链接
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r2'
+  IntOp $1 $2 & 1024
+  ${If} $2 != -1
+  ${AndIf} $1 <> 0
+    StrCpy $0 "$(HasOtherFiles)"
+    Return
+  ${EndIf}
+
   FindFirst $1 $2 "$INSTDIR\*.*"
   ${DoWhile} $2 != ""
     ${If} $2 != "."
@@ -190,16 +199,7 @@ Function CheckFolder
     Return
   ${EndIf}
 
-  ; 链接本身仍归创建它的人所有，之后能改到别处，1024 表示是链接
-  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r2'
-  IntOp $1 $2 & 1024
-  ${If} $2 != -1
-  ${AndIf} $1 <> 0
-    StrCpy $0 "$(HasOtherFiles)"
-    Return
-  ${EndIf}
-
-  Call CheckOtherFiles
+  Call CheckContents
   ${If} $0 != ""
     Return
   ${EndIf}
@@ -249,9 +249,9 @@ Function ProtectFolder
     Pop $2
   ${EndIf}
 
-  ; 从检查到设好权限之间，别人可能抢先建好上级文件夹或放进文件，所以再查一遍
+  ; 从检查到设好权限之间，别人可能抢先建好上级文件夹、放进文件或换成链接，所以再查一遍
   ${If} $0 == 0
-    Call CheckOtherFiles
+    Call CheckContents
     ${If} $0 == ""
       nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup check-dir --dir "$INSTDIR"'
       Pop $0
