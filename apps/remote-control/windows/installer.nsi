@@ -229,6 +229,7 @@ Section "-un.Remove"
   Delete /REBOOTOK "$INSTDIR\${HELPER}"
   Delete /REBOOTOK "$INSTDIR\LICENSE.txt"
   Delete /REBOOTOK "$INSTDIR\${UNINSTALLER}"
+  RMDir /r /REBOOTOK "$INSTDIR\update"
   RMDir /REBOOTOK "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
 SectionEnd
