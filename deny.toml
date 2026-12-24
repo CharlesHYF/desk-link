@@ -1,0 +1,5 @@
+# 依赖漏洞扫描的例外，每一条都要写明为什么不受影响。
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2026-0620", reason = "只影响 AVX-512 实现。spake2 0.4.0 固定使用 curve25519-dalek 4.x，这一系列只有用 nightly 编译才会启用它，DeskLink 只用稳定版编译。其余依赖已经是修复后的 5.1.0" },
+]

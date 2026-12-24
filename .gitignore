@@ -1,66 +1,29 @@
-# --- 编译与构建 ---
-# Wails v3 的 build/ 目录存放打包配置，只忽略仓库根的 build/ 与各处的 bin/
-/build/
-bin/
-dist/
-out/
-*.class
-*.jar
-*.war
-*.exe
-*.dll
-
-# --- 安装器离线组件包 ---
-# 由 make bundle 生成，只提交占位文件
-apps/installer/internal/payload/bundle/*
-!apps/installer/internal/payload/bundle/.gitkeep
-
-# --- 依赖 ---
-node_modules/
-.pnpm-store/
-vendor/
-
-# --- Python ---
-__pycache__/
-*.py[cod]
-*.pyc
-*.egg-info/
-.venv/
-.venv-brand/
-venv/
-
-# --- Go ---
-*.test
-*.out
-
-# --- 环境与 IDE ---
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-
-# --- AI 工具残留 ---
-.superpower/
-.claude/
-.cursor/
-.codex/
-.agents/
-.opencode/
-
-# --- 操作系统 ---
-.DS_Store
-Thumbs.db
-Desktop.ini
+target/
+/rc-relay-state/
+/measurements-raw
+/docs/*
+!/docs/index.html
+!/docs/desktop.html
+!/docs/android.html
+!/docs/macos.html
+!/docs/ios.html
+!/docs/guides/
+!/docs/images/
+!/docs/modules/
+/scripts/
+*.csv
+*.key
 *.lnk
 
-# --- 日志 ---
-*.log
-logs/
+# Local release output
+/dist/
 
-# --- 运行时 ---
-.env
-.env.local
-.env.*.local
-*.pid
-coverage/
+# Local scratch build dirs
+/target-*/
+/video/
+.agent-bridge/
+
+# DeskLink 本机文件
+.DS_Store
+/.claude/
+/.charles-coding/

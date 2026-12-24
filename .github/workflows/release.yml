@@ -1,0 +1,144 @@
+# 发版：推送 v 开头的标签后测试、构建、签名并发布，手动运行时只构建不发布
+name: 发版
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "安装包里写的版本号，例如 1.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RC_BUILD_VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - name: 构建
+        run: cargo build --release --locked -p remote-control --bin desklink
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-program
+          path: target/release/desklink.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  installer:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/tailnet-helper/go.mod
+          cache-dependency-path: apps/tailnet-helper/go.sum
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-program
+          path: build
+      - name: 生成安装包
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis
+          version=${RC_BUILD_VERSION#v}
+          bash apps/tailnet-helper/build.sh windows amd64 build/tailnet-helper.exe
+          bash apps/remote-control/windows/make-installer.sh build/desklink.exe build/tailnet-helper.exe \
+            "$version" "dist/DeskLink-$version-windows-x64-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/tailnet-helper/go.mod
+          cache-dependency-path: apps/tailnet-helper/go.sum
+      - name: 构建
+        run: |
+          mkdir -p build
+          cargo build --release --locked -p remote-control --bin desklink --bin desklink-cleanup
+          cp target/release/desklink target/release/desklink-cleanup build/
+          bash apps/tailnet-helper/build.sh darwin arm64 build/tailnet-helper
+      - name: 放好签名钥匙串
+        env:
+          KEYCHAIN: ${{ secrets.MAC_SIGNING_KEYCHAIN }}
+          KEYCHAIN_PASSWORD: ${{ secrets.MAC_SIGNING_KEYCHAIN_PASSWORD }}
+        run: bash apps/remote-control/macos/import-cert.sh
+      - name: 打包
+        run: |
+          version=${RC_BUILD_VERSION#v}
+          RC_BUILD_VERSION=$version RC_SIGN_MODE=dev-cert bash apps/remote-control/macos/make-app.sh build/desklink build/app build/tailnet-helper
+          codesign -dvv build/app/DeskLink.app 2>&1 | grep -q "Authority=DeskLink Signing"
+          mkdir -p dist
+          ditto -c -k --norsrc --noextattr --keepParent build/app/DeskLink.app "dist/DeskLink-$version-macos.zip"
+          bash apps/remote-control/macos/make-dmg.sh build/app/DeskLink.app "dist/DeskLink-$version-macos.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [installer, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: 生成更新清单
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          node tools/build_manifest.mjs "$version" "dist/DeskLink-$version-windows-x64-setup.exe" "$base" dist/latest.json
+          node tools/build_manifest.mjs "$version" "dist/DeskLink-$version-macos.zip" "$base" dist/latest-macos.json
+      - name: 发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=()
+          # 预览版不会成为 latest，已安装的正式版不会收到它。
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          # 发布说明取更新记录里这个版本的一节，没有写时停止。
+          awk -v title="## $GITHUB_REF_NAME" '$0 == title { found = 1; next } /^#/ { found = 0 } found' \
+            CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "DeskLink ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md "${options[@]}"

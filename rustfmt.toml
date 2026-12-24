@@ -1,0 +1,4 @@
+# 只用来排版我们新增的 Rust 文件，上游文件不整体重排，见 AGENTS.md
+edition = "2024"
+max_width = 120
+use_small_heuristics = "Max"

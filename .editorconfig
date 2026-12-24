@@ -1,6 +1,4 @@
-# EditorConfig -- 统一编辑器的缩进 / 行尾 / 编码
-# 落地 charles-coding skill 的"编辑与格式"全局约定
-# https://editorconfig.org
+# 统一缩进、换行和编码
 root = true
 
 # 默认：Tab 缩进、显示宽度 2、LF 行尾、UTF-8、去行尾空格、文件末尾留空行
