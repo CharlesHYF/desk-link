@@ -1,6 +1,6 @@
 ; DeskLink 的 Windows 安装包和卸载程序，由 make-installer.sh 编译
 ; 创建日期：2026-12-23
-; 修改日期：2026-12-24
+; 修改日期：2026-12-25
 
 Unicode true
 ManifestDPIAware true
@@ -133,6 +133,29 @@ Function UnpackProgram
   File "${SOURCE}\${PROGRAM}"
 FunctionEnd
 
+; 只允许有上次没删干净的程序文件，有其他文件时 $0 是原因，否则为空。
+Function CheckOtherFiles
+  StrCpy $0 ""
+  FindFirst $1 $2 "$INSTDIR\*.*"
+  ${DoWhile} $2 != ""
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+    ${AndIf} $2 != "${PROGRAM}"
+    ${AndIf} $2 != "${PROGRAM}.old"
+    ${AndIf} $2 != "${HELPER}"
+    ${AndIf} $2 != "${HELPER}.old"
+    ${AndIf} $2 != "${UNINSTALLER}"
+    ${AndIf} $2 != "${UNINSTALLER}.old"
+    ${AndIf} $2 != "LICENSE.txt"
+    ${AndIf} $2 != "LICENSE.txt.old"
+      StrCpy $0 "$(HasOtherFiles)"
+    ${EndIf}
+
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+FunctionEnd
+
 ; 后台服务以系统权限运行，所以只能装在能限制写入权限、没有其他文件的文件夹里。
 ; 不能安装时 $0 是原因，否则为空。
 Function CheckFolder
@@ -176,25 +199,7 @@ Function CheckFolder
     Return
   ${EndIf}
 
-  ; 只允许有上次没删干净的程序文件
-  FindFirst $1 $2 "$INSTDIR\*.*"
-  ${DoWhile} $2 != ""
-    ${If} $2 != "."
-    ${AndIf} $2 != ".."
-    ${AndIf} $2 != "${PROGRAM}"
-    ${AndIf} $2 != "${PROGRAM}.old"
-    ${AndIf} $2 != "${HELPER}"
-    ${AndIf} $2 != "${HELPER}.old"
-    ${AndIf} $2 != "${UNINSTALLER}"
-    ${AndIf} $2 != "${UNINSTALLER}.old"
-    ${AndIf} $2 != "LICENSE.txt"
-    ${AndIf} $2 != "LICENSE.txt.old"
-      StrCpy $0 "$(HasOtherFiles)"
-    ${EndIf}
-
-    FindNext $1 $2
-  ${Loop}
-  FindClose $1
+  Call CheckOtherFiles
   ${If} $0 != ""
     Return
   ${EndIf}
@@ -242,6 +247,16 @@ Function ProtectFolder
     nsExec::ExecToStack '$1 /inheritance:r /grant:r $2 /Q'
     Pop $0
     Pop $2
+  ${EndIf}
+
+  ; 从检查到设好权限之间，别人可能抢先建好上级文件夹或放进文件，所以再查一遍
+  ${If} $0 == 0
+    Call CheckOtherFiles
+    ${If} $0 == ""
+      nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup check-dir --dir "$INSTDIR"'
+      Pop $0
+      Pop $2
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
