@@ -222,17 +222,17 @@ fn closed_reason(conn: &Connection, link: Use) -> Option<anyhow::Error> {
     use crate::{i18n::tr, net};
     let Some(iroh::endpoint::ConnectionError::ApplicationClosed(reason)) = conn.close_reason() else { return None };
     let text = match reason.error_code.into_inner() as u32 {
-        net::CLOSE_NOT_MET if link == Use::Browse => tr(
+        net::CLOSE_NOT_MET if link == Use::Browse && reason.reason != net::BAD_PROOF.as_bytes() => tr(
             "对方的 DeskLink 版本太旧，或者已经删除了这台电脑",
             "The other computer runs an older DeskLink, or has removed this computer",
-        ),
+        ).into(),
         net::CLOSE_DENIED if link == Use::Browse => tr(
             "对方没有把这台电脑加为自己的设备，不能浏览文件",
             "This computer is not one of the other computer's own devices, so it can't browse files there",
-        ),
-        code => net::close_text(code),
+        ).into(),
+        code => net::close_reason_text(code, &reason.reason),
     };
-    Some(anyhow!("{text}"))
+    Some(anyhow!(text))
 }
 
 async fn start(c: &Connection, request: Request) -> Result<(SendStream, RecvStream, Reply)> {

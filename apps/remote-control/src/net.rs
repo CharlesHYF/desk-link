@@ -73,8 +73,19 @@ pub fn busy_reason(name: &str) -> Vec<u8> {
     format!("{BUSY_WITH}{name}").into_bytes()
 }
 
+/// The reason sent with `CLOSE_NOT_MET` when the device proof does not hold.
+/// Proofs last hours, so in practice one of the two clocks is wrong.
+pub const BAD_PROOF: &str = "bad proof";
+
 /// Why the host closed the connection, in words, with the name it gave for `CLOSE_BUSY`.
 pub fn close_reason_text(code: u32, reason: &[u8]) -> String {
+    if code == CLOSE_NOT_MET && reason == BAD_PROOF.as_bytes() {
+        return crate::i18n::tr(
+            "两台电脑的系统时间相差太大，请把两边的时间都校准后重试",
+            "The clocks of the two computers are too far apart. Correct them, then try again",
+        )
+        .into();
+    }
     let name = std::str::from_utf8(reason).ok().and_then(|text| text.strip_prefix(BUSY_WITH));
     match name.map(str::trim) {
         Some(name) if code == CLOSE_BUSY && !name.is_empty() && !name.contains(char::is_control) => {
@@ -100,6 +111,15 @@ fn only_a_busy_close_names_the_controller() {
     }
     // 40 个四字节字符也放得进一个包。
     assert!(busy_reason(&"𠮷".repeat(200)).len() <= 170);
+}
+
+#[cfg(test)]
+#[test]
+fn a_wrong_clock_is_not_reported_as_an_unknown_computer() {
+    let text = close_reason_text(CLOSE_NOT_MET, BAD_PROOF.as_bytes());
+    assert_ne!(text, close_text(CLOSE_NOT_MET));
+    assert_eq!(close_reason_text(CLOSE_NOT_MET, b"expected hello"), close_text(CLOSE_NOT_MET));
+    assert_eq!(close_reason_text(CLOSE_DENIED, BAD_PROOF.as_bytes()), close_text(CLOSE_DENIED));
 }
 
 pub fn node_protocols() -> Vec<Vec<u8>> {

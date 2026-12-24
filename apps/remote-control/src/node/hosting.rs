@@ -139,7 +139,7 @@ pub(super) async fn serve_desktop(sh: Arc<Shared>, conn: Connection, floor: crat
         Ok(d) => d,
         Err(e) => {
             log!("desktop connection from {}: {e:#}", remote.fmt_short());
-            conn.close(net::CLOSE_NOT_MET.into(), b"bad proof");
+            conn.close(net::CLOSE_NOT_MET.into(), net::BAD_PROOF.as_bytes());
             return;
         }
     };
@@ -747,8 +747,9 @@ async fn accept_text(_: &Shared, _: &Connection, _: EndpointId, _: String) -> Re
 #[derive(Debug, PartialEq)]
 enum FileIntent { Upload, Pending, Text, Browse }
 
-async fn file_device(conn: &Connection) -> Result<(EndpointId, FileIntent)> {
-    let proof = net::read_file_identity(conn).await?;
+/// The error is the reason the other side is told.
+async fn file_device(conn: &Connection) -> Result<(EndpointId, FileIntent), &'static str> {
+    let proof = net::read_file_identity(conn).await.map_err(|_| "invalid file identity")?;
     let (identity, intent) = if let Some(s) = proof.strip_prefix("pending:") {
         (s, FileIntent::Pending)
     } else if let Some(s) = proof.strip_prefix("text:") {
@@ -758,7 +759,7 @@ async fn file_device(conn: &Connection) -> Result<(EndpointId, FileIntent)> {
     } else {
         (proof.as_str(), FileIntent::Upload)
     };
-    Ok((ident::identify(conn.remote_id(), identity)?, intent))
+    Ok((ident::identify(conn.remote_id(), identity).map_err(|_| net::BAD_PROOF)?, intent))
 }
 
 struct FileConnectionGuard<'a> {
@@ -793,7 +794,7 @@ pub(super) async fn serve_files(sh: Arc<Shared>, conn: Connection) {
     };
     let (peer, intent) = match file_device(&conn).await {
         Ok(peer) => peer,
-        Err(_) => return reject(conn.remote_id(), net::CLOSE_NOT_MET, "invalid file identity"),
+        Err(reason) => return reject(conn.remote_id(), net::CLOSE_NOT_MET, reason),
     };
     if intent == FileIntent::Text {
         let _tracked = {
@@ -1186,7 +1187,7 @@ pub(super) async fn serve_term(sh: Arc<Shared>, conn: Connection) {
         Ok(d) => d,
         Err(e) => {
             log!("terminal connection from {}: {e:#}", remote.fmt_short());
-            return conn.close(net::CLOSE_NOT_MET.into(), b"bad proof");
+            return conn.close(net::CLOSE_NOT_MET.into(), net::BAD_PROOF.as_bytes());
         }
     };
     let access = Access::terminal(open.what);
