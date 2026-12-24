@@ -225,7 +225,22 @@ Section "-un.Remove"
 
   Delete "$SMPROGRAMS\${PRODUCT}.lnk"
   Delete "$DESKTOP\${PRODUCT}.lnk"
-  Delete /REBOOTOK "$INSTDIR\${PROGRAM}"
+  ; 程序刚退出时文件可能还被占用，最多等 5 秒
+  ${ForEach} $4 1 20 + 1
+    ClearErrors
+    Delete "$INSTDIR\${PROGRAM}"
+    ${IfNot} ${Errors}
+      ${ExitFor}
+    ${EndIf}
+    Sleep 250
+  ${Next}
+
+  ; 还删不掉就先改名再留到重启时删，不影响重启前重新安装
+  ${If} ${FileExists} "$INSTDIR\${PROGRAM}"
+    Rename "$INSTDIR\${PROGRAM}" "$INSTDIR\${PROGRAM}.old"
+    Delete /REBOOTOK "$INSTDIR\${PROGRAM}.old"
+  ${EndIf}
+
   Delete /REBOOTOK "$INSTDIR\${HELPER}"
   Delete /REBOOTOK "$INSTDIR\LICENSE.txt"
   Delete /REBOOTOK "$INSTDIR\${UNINSTALLER}"
