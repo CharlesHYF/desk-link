@@ -208,6 +208,7 @@ impl Shared {
     /// Another relay in use voids the connection codes not used yet: they
     /// point at where this computer no longer is.
     pub(super) fn publish_settings(self: &Arc<Self>, st: &mut St, before: net::Relays) {
+        self.tell_tailnet(st);
         let visible = self.lan_open(st);
         let toggled = self.lan_visibility.send_if_modified(|old| {
             if *old == visible { return false; }

@@ -555,7 +555,7 @@ impl App {
             let empty = !any && !snap.me.is_empty();
             dev_enter(ui.ctx(), Id::new("dev-empty"), empty, 0.5);
             if empty {
-                self.dev_empty(ui, snap.host_only);
+                self.dev_empty(ui, snap);
             }
         });
     }
@@ -583,6 +583,9 @@ impl App {
             let label = tr("刷新设备状态", "Refresh device status");
             if turning_icon_button(ui, ic::REFRESH, 36.0, turn * std::f32::consts::TAU, label).clicked() && !is_turning {
                 self.refreshed_at = Some(Instant::now());
+                if snap.tailscale.as_ref().is_some_and(|tailscale| tailscale.on) {
+                    self.b.act("tailscale-scan");
+                }
                 for device in snap.devs.iter().filter(|device| device.listed) {
                     self.b.act(&format!("retry\t{}", device.id));
                 }
@@ -694,12 +697,28 @@ impl App {
     }
 
     /// No devices yet: what to do about it.
-    pub(super) fn dev_empty(&mut self, ui: &mut egui::Ui, host_only: bool) {
+    pub(super) fn dev_empty(&mut self, ui: &mut egui::Ui, snap: &Snap) {
+        let tailscale = snap.tailscale.as_ref();
+        let is_signed_in = tailscale.is_some_and(|tailscale| tailscale.state == "Running");
+        let is_signing_in = !is_signed_in && tailscale.is_some_and(|tailscale| tailscale.on);
+        let can_sign_in = !snap.host_only && tailscale.is_some_and(|tailscale| !tailscale.on);
         let e = dev_ease_out(dev_enter(ui.ctx(), Id::new("dev-empty"), true, 0.5));
         let c = pal();
         let w = ui.available_width();
         let top = ui.cursor().min;
-        let hint = if host_only {
+        let hint = if is_signed_in {
+            tr(
+                "在另一台电脑上打开 DeskLink 并登录同一个 Tailscale 账号，它会自动出现在这里",
+                "Open DeskLink on another computer with the same Tailscale account; it appears here by itself",
+            )
+        } else if is_signing_in {
+            tr("登录后，同一账号的电脑会自动出现在这里", "Computers with the same account appear here after sign-in")
+        } else if can_sign_in {
+            tr(
+                "几台电脑登录同一个 Tailscale 账号后会自动出现在这里，点一下就能互相控制",
+                "Computers signed in to one Tailscale account appear here by themselves, one click to control",
+            )
+        } else if snap.host_only {
             tr("这台电脑只被控制，不控制别的电脑", "This computer is only controlled")
         } else {
             tr(
@@ -707,10 +726,17 @@ impl App {
                 "Add another computer of yours; then each controls the other with one click",
             )
         };
-        let title = dev_text(ui, tr("还没有设备", "No devices yet"), 16.0, true, c.text);
+        let title = if is_signed_in {
+            tr("正在查找你的电脑…", "Looking for your computers…")
+        } else if is_signing_in {
+            tr("正在登录 Tailscale…", "Signing in to Tailscale…")
+        } else {
+            tr("还没有设备", "No devices yet")
+        };
+        let title = dev_text(ui, title, 16.0, true, c.text);
         let desc = ui.painter().layout(hint.to_string(), font(13.0), c.text2, w - 40.0);
         let (th, dh) = (title.size().y, desc.size().y);
-        let h = 76.0 + 64.0 + 16.0 + th + 6.0 + dh + 24.0;
+        let h = 76.0 + 64.0 + 16.0 + th + 6.0 + dh + 24.0 + if can_sign_in { 36.0 + 20.0 } else { 0.0 };
         let area = Rect::from_min_size(top, vec2(w, h));
         let mut child = ui.new_child(UiBuilder::new().max_rect(area));
         child.multiply_opacity(e);
@@ -721,8 +747,23 @@ impl App {
         p.rect_filled(icon, CARD_RADIUS, c.accent_tint);
         dev_glyph(&p, icon.center(), ic::DEVICES, 28.0, c.accent_text, 0.0);
         let y = icon.bottom() + 16.0;
-        p.galley(pos2(cx - title.size().x / 2.0, y), title, c.text);
+        if is_signed_in || is_signing_in {
+            const SPIN_SPACE: f32 = 22.0;
+            let left = cx - (title.size().x + SPIN_SPACE) / 2.0;
+            dev_spin(&child, pos2(left + 6.0, y + th / 2.0));
+            p.galley(pos2(left + SPIN_SPACE, y), title, c.text);
+        } else {
+            p.galley(pos2(cx - title.size().x / 2.0, y), title, c.text);
+        }
         p.galley(pos2(cx - desc.size().x / 2.0, y + th + 6.0), desc, c.text2);
+        if can_sign_in {
+            let button = DevBtn::new(tr("登录 Tailscale", "Sign In to Tailscale"), DevLook::Primary, 36.0, 14.0, 18.0);
+            let right = cx + button.width(&child) / 2.0;
+            if button.show_at(&mut child, Id::new("dev-empty-sign-in"), right, y + th + 6.0 + dh + 20.0 + 18.0).clicked() {
+                self.is_signing_in = true;
+                self.b.act("tailscale-login");
+            }
+        }
         dev_transform_since(&child, mark, egui::emath::TSTransform::from_translation(vec2(0.0, 16.0 * (1.0 - e))), false);
         ui.advance_cursor_after_rect(area);
     }

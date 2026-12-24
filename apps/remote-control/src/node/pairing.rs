@@ -114,6 +114,7 @@ impl Shared {
             p.say_no = false;
         }
         self.save(st);
+        self.unblock_tailnet_device(st, id);
         log!("{} and this computer remember each other now (my devices)", id.fmt_short());
         self.ensure(st, id);
     }
@@ -302,6 +303,7 @@ impl Shared {
                     self.notice(st, msg);
                 }
                 self.revoke_file_offers(st, from);
+                self.forget_tailnet_device(from);
             }
             Remember::Ignore => {}
         }

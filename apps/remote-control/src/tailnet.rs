@@ -51,6 +51,19 @@ pub struct Peer {
     pub is_online: bool,
     #[serde(default)]
     pub route: String,
+    /// 同一账号里装了 DeskLink 的电脑才有，是十六进制的设备公钥。
+    #[serde(default)]
+    pub device_id: String,
+    #[serde(default)]
+    pub device_name: String,
+}
+
+/// 告诉同一账号其他电脑的本机身份，以及不再自动添加的设备。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Identity {
+    pub device_id: String,
+    pub device_name: String,
+    pub blocked: Vec<String>,
 }
 
 /// 后台程序报告的状态。
@@ -97,19 +110,41 @@ enum Event {
 }
 
 /// 发给后台程序的一行命令。
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 struct Request<'a> {
     command: &'a str,
     #[serde(skip_serializing_if = "String::is_empty")]
     token: String,
     #[serde(skip_serializing_if = "is_zero")]
     port: u16,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    device_id: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    device_name: &'a str,
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    blocked: &'a [String],
 }
 
 impl<'a> Request<'a> {
     fn plain(command: &'a str) -> Self {
-        Self { command, token: String::new(), port: 0 }
+        Self { command, ..Self::default() }
     }
+
+    fn identity(identity: &'a Identity) -> Self {
+        Self {
+            command: "identity",
+            device_id: &identity.device_id,
+            device_name: short_name(&identity.device_name),
+            blocked: &identity.blocked,
+            ..Self::default()
+        }
+    }
+}
+
+/// 后台程序限制了名称的长度，太长时截短。
+fn short_name(name: &str) -> &str {
+    const MAX_NAME_SIZE: usize = 200;
+    &name[..name.floor_char_boundary(MAX_NAME_SIZE)]
 }
 
 fn is_zero(port: &u16) -> bool {
@@ -124,6 +159,7 @@ struct Inner {
     /// 后台程序的本机端口，启动好以后才有。
     program: Option<SocketAddrV4>,
     node_ticket: Option<Ticket>,
+    identity: Identity,
     status: Status,
 }
 
@@ -193,6 +229,39 @@ impl Tailnet {
         inner.stdin = None;
         self.shared.changed.notify_all();
         sent
+    }
+
+    /// 更新本机身份，内容没有变化时不发送。
+    pub fn set_identity(&self, identity: Identity) {
+        let mut inner = self.shared.lock();
+        if inner.identity == identity {
+            return;
+        }
+        inner.identity = identity;
+        inner.send_identity();
+    }
+
+    /// 忘掉一台设备的身份，它仍然愿意回答时会重新出现在状态里。
+    pub fn forget_device(&self, device_id: &str) {
+        let mut inner = self.shared.lock();
+        for peer in inner.status.peers.iter_mut().filter(|peer| peer.device_id == device_id) {
+            peer.device_id.clear();
+        }
+        if inner.program.is_some()
+            && let Err(e) = inner.send(&Request { command: "forget", device_id, ..Request::default() })
+        {
+            log!("tailnet: forget a device: {e:#}");
+        }
+    }
+
+    /// 立即查找同一账号里还没认出的电脑。
+    pub fn scan(&self) {
+        let mut inner = self.shared.lock();
+        if inner.program.is_some()
+            && let Err(e) = inner.send(&Request::plain("scan"))
+        {
+            log!("tailnet: scan: {e:#}");
+        }
     }
 
     /// 停止后台程序，不再启动。
@@ -281,6 +350,7 @@ impl Shared {
                     Ok(ticket) => inner.node_ticket = Some(ticket),
                     Err(e) => log!("tailnet: node ticket: {e:#}"),
                 }
+                inner.send_identity();
                 log!("tailnet: ready");
             }
             Event::Status(status) => {
@@ -320,8 +390,19 @@ impl Inner {
         let program = self.program.context("the helper is not running")?;
         let mut ticket = Ticket { program, token: [0; 16] };
         getrandom::fill(&mut ticket.token).map_err(|e| anyhow!("random token: {e}"))?;
-        self.send(&Request { command: "allow", token: ticket.token_text(), port })?;
+        self.send(&Request { command: "allow", token: ticket.token_text(), port, ..Request::default() })?;
         Ok(ticket)
+    }
+
+    /// 后台程序没有运行时不发送，等它启动后再发。
+    fn send_identity(&mut self) {
+        if self.program.is_none() || self.identity.device_id.is_empty() {
+            return;
+        }
+        let identity = self.identity.clone();
+        if let Err(e) = self.send(&Request::identity(&identity)) {
+            log!("tailnet: identity: {e:#}");
+        }
     }
 
     fn send(&mut self, request: &Request) -> Result<()> {
@@ -393,13 +474,16 @@ mod tests {
 
         let running = r#"{"event":"status","state":"Running","address":"100.64.0.1","account":"me",
             "problem":"no-derp-home","problem_detail":"no relay",
-            "peers":[{"name":"home","address":"100.64.0.2","is_online":true,"route":"relay:tok"},
+            "peers":[{"name":"home","address":"100.64.0.2","is_online":true,"route":"relay:tok",
+                      "device_id":"a1","device_name":"书房"},
                      {"name":"office","address":"100.64.0.3","is_online":false}]}"#;
         let Ok(Event::Status(status)) = serde_json::from_str(running) else { panic!("status") };
         assert_eq!((status.state.as_str(), status.login_url.as_str()), ("Running", ""));
         assert_eq!((status.problem.as_str(), status.problem_detail.as_str()), ("no-derp-home", "no relay"));
         assert_eq!(status.peers.len(), 2);
         assert_eq!((status.peers[0].route.as_str(), status.peers[1].is_online), ("relay:tok", false));
+        assert_eq!((status.peers[0].device_id.as_str(), status.peers[0].device_name.as_str()), ("a1", "书房"));
+        assert_eq!(status.peers[1].device_id, "");
 
         let error = r#"{"event":"error","command":"login","message":"no network"}"#;
         let Ok(Event::Error { command, message }) = serde_json::from_str(error) else { panic!("error") };
@@ -418,8 +502,12 @@ mod tests {
     fn requests_leave_out_empty_fields() {
         let login = serde_json::to_string(&Request::plain("login")).unwrap();
         assert_eq!(login, r#"{"command":"login"}"#);
-        let allow = Request { command: "allow", token: "00ff".into(), port: 47820 };
+        let allow = Request { command: "allow", token: "00ff".into(), port: 47820, ..Request::default() };
         assert_eq!(serde_json::to_string(&allow).unwrap(), r#"{"command":"allow","token":"00ff","port":47820}"#);
+        let identity = Identity { device_id: "a1".into(), device_name: "书".repeat(70), blocked: vec!["b2".into()] };
+        let line = serde_json::to_string(&Request::identity(&identity)).unwrap();
+        let expected = format!(r#"{{"command":"identity","device_id":"a1","device_name":"{}","blocked":["b2"]}}"#, "书".repeat(66));
+        assert_eq!(line, expected);
     }
 
     #[test]

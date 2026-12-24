@@ -73,6 +73,7 @@ mod peer;
 mod relay;
 mod request;
 mod state;
+mod tailnet_devices;
 
 pub use lifecycle::run_headless;
 #[cfg(linux_desktop)]

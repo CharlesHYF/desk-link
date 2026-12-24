@@ -278,6 +278,7 @@ impl Node {
             p.say_no = false;
         }
         self.sh.save(&mut st);
+        self.sh.unblock_tailnet_device(&mut st, id);
         log!("CLI allow: authorized {} as auto-accept (My PC)", id.fmt_short());
         self.sh.ensure(&mut st, id);
         Ok(id.fmt_short().to_string())

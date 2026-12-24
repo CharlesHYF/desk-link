@@ -1292,7 +1292,7 @@ impl Backend {
                 snap.assist.code = answer.clone();
             }
             ["share-address"] => answer = preview_make_code([0xA5; 8]).1,
-            ["remember", _] => {}
+            ["remember", _] | ["tailscale-scan"] => {}
             ["save-password", _] => (snap.assist.has_password, snap.assist.allow_password) = (true, true),
             ["tailscale-login"] => {
                 snap.tailscale = Some(TailscaleSnap {

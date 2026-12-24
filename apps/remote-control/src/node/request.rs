@@ -250,6 +250,10 @@ impl Node {
             "tunnel" => self.tailnet().and_then(|t| t.issue_ticket()).map(|ticket| ticket.to_string()),
             "tailscale-login" => self.sign_in_tailscale(),
             "tailscale-logout" => self.sign_out_tailscale(),
+            "tailscale-scan" => self.tailnet().map(|t| {
+                t.scan();
+                String::new()
+            }),
             "clear-addrs" => id(1).ok_or_else(|| anyhow!("bad id")).map(|i| self.clear_addrs(i)),
             "set" => {
                 let key = f.get(1).copied().unwrap_or("");
@@ -401,7 +405,10 @@ impl Node {
     /// Starts the built-in Tailscale; the page to sign in on follows in the snapshot.
     fn sign_in_tailscale(&self) -> Result<String> {
         self.tailnet()?.login()?;
-        Ok(self.settings(|s| s.builtin_tailscale = true))
+        Ok(self.settings(|s| {
+            s.builtin_tailscale = true;
+            s.tailnet_blocked.clear();
+        }))
     }
 
     fn sign_out_tailscale(&self) -> Result<String> {

@@ -615,10 +615,14 @@ fn start_tailnet(sh: &Arc<Shared>) {
     };
     let tailnet = crate::tailnet::Tailnet::new(options, is_wanted, move || {
         if let Some(sh) = weak.upgrade() {
+            if let Some(tailnet) = sh.tailnet.get() {
+                sh.add_tailnet_devices(&tailnet.status().peers);
+            }
             sh.changed();
         }
     });
     let _ = sh.tailnet.set(tailnet);
+    sh.tell_tailnet(&sh.st.lock().unwrap());
 }
 
 fn serve_endpoint(sh: &Arc<Shared>, ep: &Endpoint) {

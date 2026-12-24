@@ -1,6 +1,6 @@
 // 内置 Tailscale 的后台程序，由 DeskLink 启动，通过标准输入输出接收命令和报告状态
 // 创建日期：2026-12-23
-// 修改日期：2026-12-23
+// 修改日期：2026-12-24
 
 package main
 
@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/netip"
 	"os"
 	"reflect"
 	"sync"
@@ -31,11 +32,15 @@ var errInvalidCommand = errors.New("命令无效")
 
 // command 是父进程从标准输入发来的一行 JSON。
 type command struct {
-	// Name 为 allow、revoke、login 或 logout。
+	// Name 为 allow、revoke、identity、forget、scan、login 或 logout。
 	Name string `json:"command"`
 	// Token 是十六进制令牌，用于 allow 和 revoke。
 	Token string `json:"token"`
 	Port  uint16 `json:"port"`
+	// deviceIdentity 用于 identity 时是本机身份，用于 forget 时只看设备公钥。
+	deviceIdentity
+	// Blocked 是不再自动添加的设备公钥，用于 identity。
+	Blocked []string `json:"blocked"`
 }
 
 // readyEvent 在回环端口可用后发出一次。
@@ -127,9 +132,19 @@ func run(config nodeConfig, input io.Reader, output io.Writer) error {
 
 	defer relay.close()
 
-	device := newUDPDevice(relay.receiveFromTailnet)
+	var finder *identityFinder
+	device := newUDPDevice(func(source netip.AddrPort, localPort uint16, payload []byte) {
+		if localPort == identityPort {
+			finder.receive(source, payload)
+
+			return
+		}
+
+		relay.receiveFromTailnet(source, localPort, payload)
+	})
+	finder = newIdentityFinder(device.sendDatagram)
 	relay.send = device.sendDatagram
-	node, err := startNode(config, device)
+	node, err := startNode(config, device, finder)
 
 	if err != nil {
 		return err
@@ -224,6 +239,22 @@ func runCommand(ctx context.Context, received command, relay *loopback, node *ta
 		}
 
 		relay.revokeClient(id)
+
+		return nil
+	case "identity":
+		if !isValidIdentity(received.deviceIdentity) {
+			return fmt.Errorf("设备身份格式不对: %w", errInvalidCommand)
+		}
+
+		node.finder.setSelf(received.deviceIdentity, received.Blocked)
+
+		return nil
+	case "forget":
+		node.finder.forget(received.DeviceID)
+
+		return nil
+	case "scan":
+		node.finder.scan()
 
 		return nil
 	case "login":

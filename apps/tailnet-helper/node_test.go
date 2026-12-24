@@ -100,18 +100,47 @@ func (helper *runningHelper) waitPeer(t *testing.T) string {
 	}
 }
 
+// sendIdentity 告诉后台程序本机的身份。
+func (helper *runningHelper) sendIdentity(t *testing.T, self deviceIdentity) {
+	t.Helper()
+
+	line, err := json.Marshal(command{Name: "identity", deviceIdentity: self})
+	require.NoError(t, err)
+	_, err = helper.input.Write(append(line, '\n'))
+	require.NoError(t, err)
+}
+
+// waitIdentity 等待认出另一台电脑，返回它的身份。
+func (helper *runningHelper) waitIdentity(t *testing.T) deviceIdentity {
+	t.Helper()
+
+	deadline := time.After(loginTimeout)
+
+	for {
+		select {
+		case status := <-helper.statuses:
+			if len(status.Peers) == 1 && status.Peers[0].DeviceID != "" {
+				return status.Peers[0].deviceIdentity
+			}
+		case <-deadline:
+			require.Fail(t, "没有在时限内认出另一台电脑")
+		}
+	}
+}
+
 func TestTwoNodesExchangeDatagrams(t *testing.T) {
 	control := &testcontrol.Server{
 		Logf:             logger.Discard,
 		DERPMap:          integration.RunDERPAndSTUN(t, logger.Discard, "127.0.0.1"),
 		AllNodesSameUser: true,
+		AllOnline:        true,
 	}
 	control.HTTPTestServer = httptest.NewUnstartedServer(control)
 	control.HTTPTestServer.Start()
 	t.Cleanup(control.HTTPTestServer.Close)
 
-	first := startHelper(t, "first", control.HTTPTestServer.URL)
-	second := startHelper(t, "second", control.HTTPTestServer.URL)
+	first := startHelper(t, "desklink-first", control.HTTPTestServer.URL)
+	second := startHelper(t, "desklink-second", control.HTTPTestServer.URL)
 	firstAddress, secondAddress := first.waitPeer(t), second.waitPeer(t)
 
 	firstConn := registerHelperClient(t, first, token{1})
@@ -126,6 +155,11 @@ func TestTwoNodesExchangeDatagrams(t *testing.T) {
 			readAddress(received) == netip.MustParseAddrPort(firstAddress+":47820") &&
 			string(received[addressSize:]) == string(message)
 	}, loginTimeout, time.Millisecond)
+
+	first.sendIdentity(t, testFirst)
+	second.sendIdentity(t, testSecond)
+	require.Equal(t, testSecond, first.waitIdentity(t))
+	require.Equal(t, testFirst, second.waitIdentity(t))
 }
 
 func TestExpiredPeersAreNotListed(t *testing.T) {

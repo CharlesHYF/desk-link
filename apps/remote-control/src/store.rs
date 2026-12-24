@@ -467,6 +467,8 @@ pub struct Settings {
     pub cmd_as_ctrl: bool,
     /// Someone signed in with the built-in Tailscale (`crate::tailnet`).
     pub builtin_tailscale: bool,
+    /// Computers deleted here since that sign-in: not added again by themselves.
+    pub tailnet_blocked: Vec<EndpointId>,
     pub file_save_dir: Option<String>,
     pub(crate) hotkeys: hotkeys::Hotkeys,
 }
@@ -496,6 +498,7 @@ impl Default for Settings {
             allow_password: false,
             cmd_as_ctrl: true,
             builtin_tailscale: false,
+            tailnet_blocked: Vec::new(),
             file_save_dir: None,
             hotkeys: hotkeys::Hotkeys::default(),
         }
@@ -561,6 +564,9 @@ impl Settings {
                     Some(("allow_password", v)) => s.allow_password = v.trim() == "1",
                     Some(("cmd_as_ctrl", v)) => s.cmd_as_ctrl = v.trim() != "0",
                     Some(("builtin_tailscale", v)) => s.builtin_tailscale = v.trim() == "1",
+                    Some(("tailnet_blocked", v)) => {
+                        s.tailnet_blocked = v.split(',').filter_map(|id| id.trim().parse().ok()).collect();
+                    }
                     Some(("file_save_dir", v)) if !v.contains(['\t', '\r', '\0']) && Path::new(v).is_absolute() => {
                         s.file_save_dir = Some(v.to_owned());
                     }
@@ -616,6 +622,10 @@ impl Settings {
             self.cmd_as_ctrl as u8,
             self.builtin_tailscale as u8,
         );
+        if !self.tailnet_blocked.is_empty() {
+            let ids: Vec<String> = self.tailnet_blocked.iter().map(ToString::to_string).collect();
+            text += &format!("tailnet_blocked={}\n", ids.join(","));
+        }
         if let Some(dir) = &self.file_save_dir {
             anyhow::ensure!(!dir.contains(['\t', '\r', '\n', '\0']), "invalid file save directory");
             text += &format!("file_save_dir={dir}\n");
@@ -1093,6 +1103,7 @@ mod tests {
             allow_password: true,
             cmd_as_ctrl: false,
             builtin_tailscale: true,
+            tailnet_blocked: vec![id(8), id(9)],
             file_save_dir: Some(if cfg!(windows) { "D:/收到的文件/Receipts=2026" } else { "/tmp/收到的文件/Receipts=2026" }.into()),
             hotkeys: hotkeys::Hotkeys::default()
                 .with(hotkeys::Action::Boss, None).unwrap()

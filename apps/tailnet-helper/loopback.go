@@ -1,6 +1,6 @@
 // 在本机回环端口和 Tailscale 网络之间转发 UDP 数据报，供多个本机程序同时使用
 // 创建日期：2026-12-23
-// 修改日期：2026-12-23
+// 修改日期：2026-12-24
 
 package main
 
@@ -55,10 +55,12 @@ type client struct {
 	lastSeen time.Time
 }
 
-// localNetwork 是登记应答里要告诉本机程序的内容。
+// localNetwork 是转发和查找设备需要的地址。
 type localNetwork struct {
 	selfAddress   netip.Addr
 	peerAddresses []netip.Addr
+	// ownDevices 是同一账号里装了 DeskLink 的电脑，值表示是否在线。
+	ownDevices map[netip.Addr]bool
 }
 
 // loopback 持有回环端口和已登记的本机程序。

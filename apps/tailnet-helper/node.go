@@ -28,6 +28,9 @@ import (
 	"tailscale.com/tsnet"
 )
 
+// ownHostPrefix 是内置节点主机名的开头，由主程序设置，用来认出同一账号里装了 DeskLink 的电脑。
+const ownHostPrefix = "desklink-"
+
 // statusInterval 是没有收到通知时重新读取状态的间隔。
 const statusInterval = 3 * time.Second
 
@@ -47,6 +50,8 @@ type peerStatus struct {
 	IsOnline bool   `json:"is_online"`
 	// Route 是当前线路，直连时为对方地址，经官方中转时为 "relay:" 加中转代号，没有流量时为空。
 	Route string `json:"route,omitempty"`
+	// deviceIdentity 在这台电脑回答询问后才有内容。
+	deviceIdentity
 }
 
 // nodeStatus 是报告给父进程的节点状态。
@@ -69,6 +74,7 @@ type nodeStatus struct {
 type tailnetNode struct {
 	server *tsnet.Server
 	client *local.Client
+	finder *identityFinder
 
 	mutex sync.Mutex
 	// warnings 是最近一次通知里 Tailscale 自己发现的问题。
@@ -76,7 +82,7 @@ type tailnetNode struct {
 }
 
 // startNode 启动节点并立即返回，需要登录时由状态给出链接。
-func startNode(config nodeConfig, device tun.Device) (*tailnetNode, error) {
+func startNode(config nodeConfig, device tun.Device, finder *identityFinder) (*tailnetNode, error) {
 	// 不向 Tailscale 上传日志，两个开关分别作用于后台服务和 tsnet 的日志器
 	envknob.SetNoLogsNoSupport()
 	logtail.Disable()
@@ -110,6 +116,7 @@ func startNode(config nodeConfig, device tun.Device) (*tailnetNode, error) {
 	return &tailnetNode{
 		server: server,
 		client: client,
+		finder: finder,
 	}, nil
 }
 
@@ -152,6 +159,7 @@ func (node *tailnetNode) close() {
 func (node *tailnetNode) watch(ctx context.Context, report func(nodeStatus, localNetwork)) {
 	changed := make(chan struct{}, 1)
 
+	go node.finder.run(ctx)
 	go node.notifyChanges(ctx, changed)
 
 	ticker := time.NewTicker(statusInterval)
@@ -163,6 +171,13 @@ func (node *tailnetNode) watch(ctx context.Context, report func(nodeStatus, loca
 		if err == nil {
 			result, network := parseStatus(status)
 			result.Problem, result.ProblemDetail = pickProblem(node.currentWarnings(), result.State)
+			node.finder.updateDevices(network.selfAddress, network.ownDevices)
+
+			for index := range result.Peers {
+				address := netip.MustParseAddr(result.Peers[index].Address)
+				result.Peers[index].deviceIdentity = node.finder.identityOf(address)
+			}
+
 			report(result, network)
 		}
 
@@ -170,6 +185,7 @@ func (node *tailnetNode) watch(ctx context.Context, report func(nodeStatus, loca
 		case <-ctx.Done():
 			return
 		case <-changed:
+		case <-node.finder.changed:
 		case <-ticker.C:
 		}
 	}
@@ -261,7 +277,7 @@ func parseStatus(status *ipnstate.Status) (nodeStatus, localNetwork) {
 		LoginURL: status.AuthURL,
 		Peers:    []peerStatus{},
 	}
-	network := localNetwork{}
+	network := localNetwork{ownDevices: make(map[netip.Addr]bool)}
 
 	if status.Self != nil && status.BackendState == ipn.Running.String() {
 		network.selfAddress = pickIPv4(status.Self.TailscaleIPs)
@@ -284,6 +300,11 @@ func parseStatus(status *ipnstate.Status) (nodeStatus, localNetwork) {
 		}
 
 		network.peerAddresses = append(network.peerAddresses, address)
+
+		if network.selfAddress.IsValid() && isOwnDevice(status.Self, peer) {
+			network.ownDevices[address] = peer.Online
+		}
+
 		result.Peers = append(result.Peers, peerStatus{
 			Name:     pickPeerName(peer),
 			Address:  address.String(),
@@ -298,6 +319,12 @@ func parseStatus(status *ipnstate.Status) (nodeStatus, localNetwork) {
 	})
 
 	return result, network
+}
+
+// isOwnDevice 判断一台设备是不是同一账号里装了 DeskLink 的电脑，带标签的设备不属于任何账号。
+func isOwnDevice(self *ipnstate.PeerStatus, peer *ipnstate.PeerStatus) bool {
+	return self.UserID == peer.UserID && !self.IsTagged() && !peer.IsTagged() && !peer.ShareeNode &&
+		strings.HasPrefix(peer.HostName, ownHostPrefix)
 }
 
 // getAccountName 返回登录账号，没有资料时为空。
