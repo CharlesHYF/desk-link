@@ -36,13 +36,13 @@
 | 系统 | 要求 | 安装方式 |
 | --- | --- | --- |
 | Windows | 10 或 11，64 位 | 运行 `setup.exe`，选择安装位置，点一次管理员授权 |
-| macOS | 13 或更高 | 打开 `dmg`，把 DeskLink 拖进 "应用程序"，按提示打开录屏和辅助功能两项权限 |
+| macOS | 13 或更高，Apple 芯片 | 打开 `dmg`，把 DeskLink 拖进 "应用程序"，按提示打开录屏和辅助功能两项权限 |
 
 两个系统的安装包都没有付费签名，第一次打开会被拦下：
 - **Windows** 提示 "已保护你的电脑" 时，点 "更多信息"，再点 "仍要运行"。
 - **macOS** 在 "系统设置 → 隐私与安全性" 页面底部点 "仍要打开"。
 
-安装包在 [Releases](https://github.com/CharlesHYF/desk-link/releases) 页面，还没有发布时请按 [开发](#开发) 一节自己编译。
+安装包在 [Releases](https://github.com/CharlesHYF/desk-link/releases) 页面，每个版本的变化见 [更新记录](CHANGELOG.md)。
 
 ### 连接
 1. 两台电脑都打开 DeskLink。
@@ -78,12 +78,15 @@ Claude Code 和 Codex 也能用这些命令操作你的其他电脑：在 "设�
 ## 文档
 | 文档 | 内容 |
 | --- | --- |
+| [安装与卸载](docs/modules/install.md) | 安装位置的要求、静默安装和卸载时清理什么 |
+| [首页与电源操作](docs/modules/home.md) | 首页的页面，远程锁屏、重启和关机 |
 | [远程协助](docs/modules/remote-assist.md) | 验证码、固定密码和设备 ID |
 | [文件传输窗口](docs/modules/file-transfer.md) | 浏览两边的文件夹、双向传输和谁能浏览 |
 | [会话里的文件](docs/modules/session-files.md) | 发送文件和粘贴大文件 |
 | [防窥](docs/modules/privacy-screen.md) | 几种效果、什么时候遮住、什么时候锁屏 |
 | [Mac 作为被控端](docs/modules/mac-host.md) | 锁屏、没有显示器和意外退出时怎么保持可用 |
 | [键位转换](docs/modules/keyboard.md) | 两个系统的快捷键怎样对应 |
+| [内置 Tailscale](docs/modules/tailnet.md) | 登录状态、自动找到自己的电脑 |
 | [绕开代理软件](docs/modules/proxy-bypass.md) | 开着 Clash 的 TUN 模式时怎样直连 |
 | [应用内更新](docs/modules/app-update.md) | 更新来源、签名核对和退回 |
 | [诊断包](docs/modules/diagnostics.md) | 包含什么、去掉了什么 |
