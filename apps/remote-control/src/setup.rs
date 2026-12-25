@@ -1,8 +1,10 @@
 /*!
  * Windows 安装包和卸载程序调用的命令：关闭正在运行的程序、装好后台服务、清理本机留下的内容
  * 创建日期：2026-12-23
- * 修改日期：2026-12-24
+ * 修改日期：2026-12-25
  */
+
+mod location;
 
 use std::{
     ffi::c_void,
@@ -54,6 +56,14 @@ const FILE_RELEASE_INTERVAL: Duration = Duration::from_millis(200);
 
 #[derive(Subcommand)]
 pub enum SetupCmd {
+    /// 检查程序能不能装在指定的文件夹里，不能时以非 0 退出。
+    CheckDir {
+        #[arg(long)]
+        dir: PathBuf,
+        /// 安装程序已经设好这个文件夹的权限，连它一起检查。
+        #[arg(long)]
+        protected: bool,
+    },
     /// 停止服务，并结束从指定目录运行的程序。
     Close {
         #[arg(long)]
@@ -71,6 +81,7 @@ pub enum SetupCmd {
 
 pub fn run(command: SetupCmd) -> Result<()> {
     match command {
+        SetupCmd::CheckDir { dir, protected } => location::check_folders(&dir, protected),
         SetupCmd::Close { dir } => close_programs(&dir).inspect_err(|_| {
             // 没关成就不会继续安装，让原来的后台服务恢复运行
             let _ = install::start_service();

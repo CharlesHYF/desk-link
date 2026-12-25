@@ -4,12 +4,11 @@
  * 修改日期：2026-12-24
  */
 
-use std::{
-    collections::BTreeMap,
-    net::{IpAddr, Ipv4Addr, Ipv6Addr},
-};
+use std::collections::BTreeMap;
 
 use iroh::EndpointId;
+
+use crate::log_address::{describe_address, is_private, is_word_next, match_address, take_run};
 
 const SHORT_ID_LENGTH: usize = 10;
 const TINY_ID_LENGTH: usize = 6;
@@ -187,32 +186,8 @@ impl Redactor {
     }
 
     fn match_address(&mut self, rest: &str) -> Option<(usize, String)> {
-        let run = take_run(rest, |letter| letter.is_ascii_hexdigit() || letter == ':' || letter == '.');
-        if run.matches(':').count() >= 2 && !is_word_next(rest, run.len()) {
-            let text = run.trim_end_matches(['.', ':']);
-            // 去掉结尾的 "::" 会改变地址，所以先按原样解析。
-            for candidate in [run, text] {
-                if let Ok(address) = candidate.parse::<Ipv6Addr>() {
-                    return Some((candidate.len(), self.name_address(IpAddr::V6(address))?));
-                }
-            }
-        }
-        let run = take_run(rest, |letter| letter.is_ascii_digit() || letter == '.');
-        let text = run.trim_end_matches('.');
-        if is_word_next(rest, run.len()) {
-            return None;
-        }
-        let address = text.parse::<Ipv4Addr>().ok()?;
-        Some((text.len(), self.name_address(IpAddr::V4(address))?))
-    }
-
-    /// 本机回环和全零地址不涉及隐私，返回 None 保持原样。
-    fn name_address(&mut self, address: IpAddr) -> Option<String> {
-        let address = address.to_canonical();
-        if address.is_loopback() || address.is_unspecified() {
-            return None;
-        }
-        Some(self.name_value(describe_address(address), &address.to_string()))
+        let (length, address) = match_address(rest).filter(|(_, address)| is_private(*address))?;
+        Some((length, self.name_value(describe_address(address), &address.to_string())))
     }
 
     fn match_word(&mut self, rest: &str) -> Option<(usize, String)> {
@@ -241,31 +216,6 @@ impl Redactor {
             && word.chars().all(|letter| CODE_ALPHABET.contains(letter))
             && word.chars().any(|letter| letter.is_ascii_uppercase());
         is_code.then(|| (length, "<验证码>".to_owned()))
-    }
-}
-
-fn describe_address(address: IpAddr) -> &'static str {
-    match address {
-        IpAddr::V4(address) => {
-            let [first, second, ..] = address.octets();
-            if first == 100 && (64..128).contains(&second) {
-                "Tailscale-IP"
-            } else if address.is_private() || address.is_link_local() {
-                "内网 IP"
-            } else {
-                "公网 IP"
-            }
-        }
-        IpAddr::V6(address) => {
-            let first = address.segments()[0];
-            if address.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0] {
-                "Tailscale-IP"
-            } else if first & 0xfe00 == 0xfc00 || first & 0xffc0 == 0xfe80 {
-                "内网 IPv6"
-            } else {
-                "公网 IPv6"
-            }
-        }
     }
 }
 
@@ -365,17 +315,8 @@ fn hide_quoted(line: &str) -> String {
     line
 }
 
-fn take_run(text: &str, is_inside: impl Fn(char) -> bool) -> &str {
-    let end = text.find(|letter: char| !is_inside(letter)).unwrap_or(text.len());
-    &text[..end]
-}
-
 fn is_lower_hex(word: &str) -> bool {
     !word.is_empty() && word.chars().all(|letter| matches!(letter, '0'..='9' | 'a'..='f'))
-}
-
-fn is_word_next(text: &str, at: usize) -> bool {
-    text[at..].chars().next().is_some_and(|letter| letter.is_ascii_alphanumeric())
 }
 
 /// 英文名字两边不能紧挨着字母或数字，避免把别的单词切开。

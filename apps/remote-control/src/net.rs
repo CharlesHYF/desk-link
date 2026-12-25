@@ -324,7 +324,26 @@ pub fn default_key_path() -> PathBuf {
 /// process ends, however it ends.
 pub struct IdLock(#[allow(dead_code)] std::fs::File);
 
+/// Why [`IdLock::acquire`] gave up: another process holds the lock.
+#[derive(Debug)]
+struct IdInUse(PathBuf);
+
+impl std::fmt::Display for IdInUse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "another desklink process is online with this device key ({})", self.0.display())
+    }
+}
+
+impl std::error::Error for IdInUse {}
+
 impl IdLock {
+    /// Whether another process is online with the key. Missing files and
+    /// folders mean that none is.
+    pub fn is_held(key: &Path) -> bool {
+        key.parent().is_some_and(Path::is_dir)
+            && matches!(IdLock::acquire(key, Duration::ZERO), Err(e) if e.is::<IdInUse>())
+    }
+
     /// Waits up to `wait` for another process to let go.
     #[cfg(windows)]
     pub fn acquire(key: &Path, wait: Duration) -> Result<IdLock> {
@@ -339,10 +358,7 @@ impl IdLock {
                 Ok(f) => return Ok(IdLock(f)),
                 Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION) => {
                     if std::time::Instant::now() >= until {
-                        return Err(anyhow!(
-                            "another desklink process is online with this device key ({})",
-                            key.display()
-                        ));
+                        return Err(IdInUse(key.to_path_buf()).into());
                     }
                     std::thread::sleep(Duration::from_millis(50));
                 }
@@ -374,10 +390,7 @@ impl IdLock {
                 return Ok(IdLock(f));
             }
             if std::time::Instant::now() >= until {
-                return Err(anyhow!(
-                    "another desklink process is online with this device key ({})",
-                    key.display()
-                ));
+                return Err(IdInUse(key.to_path_buf()).into());
             }
             std::thread::sleep(Duration::from_millis(50));
         }

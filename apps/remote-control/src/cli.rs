@@ -14,7 +14,7 @@ use rc_ident::{
 };
 
 use crate::{
-    log, net, node,
+    net, node,
     store::{self, Settings, Store},
     vdisplay, vdisplay_driver,
 };
@@ -112,7 +112,10 @@ async fn scan(total: Duration, s: &Store, me: &iroh::EndpointId) -> Result<()> {
         for f in crate::discovery::scan(Duration::from_secs(1), me).await? {
             if seen.insert(f.id) {
                 let listed = s.get(&f.id).is_some();
-                log!("found {} {:<16} at {}{}", f.id, f.name, f.addr, if listed { ", in the device list" } else { "" });
+                // The addresses are what this command is asked for; `log!` would hide them.
+                let listed = if listed { ", in the device list" } else { "" };
+                let time = crate::stats::now_us() as f64 / 1e6;
+                println!("[{time:>8.3}] found {} {:<16} at {}{listed}", f.id, f.name, f.addr);
             }
         }
     }
@@ -405,12 +408,39 @@ fn set_requests(items: &[String]) -> Result<Vec<(String, String)>> {
     Ok(name.into_iter().chain(switches).chain(relays).chain(devices).collect())
 }
 
+/// How long `set` waits for a node that has the device key but does not
+/// answer yet: a starting one goes online before it opens its pipe.
+const STARTING_NODE_WAIT: Duration = Duration::from_secs(15);
+
+/// Whether a node runs here and answers. One that is still starting gets
+/// `wait` to do so.
+fn node_answers(key: &std::path::Path, wait: Duration, mut answers: impl FnMut() -> bool) -> Result<bool> {
+    let until = std::time::Instant::now() + wait;
+    loop {
+        if answers() {
+            return Ok(true);
+        }
+        if !net::IdLock::is_held(key) {
+            return Ok(false);
+        }
+        if std::time::Instant::now() >= until {
+            bail!(
+                "DeskLink is running on this computer, maybe in another login session, but does not answer: \
+                 try again in a moment, or restart it"
+            );
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 /// Hands the settings to the running node, or with none running here (or
 /// with `--key`) to one started for the purpose, which goes away again.
 pub fn set(a: SetArgs) -> Result<()> {
     let requests = set_requests(&a.items)?;
     let mut here = None;
-    if a.key.is_some() || node::call_here("peek").is_err() {
+    let is_running = a.key.is_none()
+        && node_answers(&net::default_key_path(), STARTING_NODE_WAIT, || node::call_here("peek").is_ok())?;
+    if !is_running {
         crate::stats::QUIET.store(true, std::sync::atomic::Ordering::Relaxed);
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
         let mut opts = crate::host::HostArgs::defaults().node_options(false);
@@ -769,6 +799,29 @@ mod tests {
 
     fn lines(s: &[&str]) -> Vec<String> {
         set_requests(&items(s)).unwrap().into_iter().map(|(_, l)| l).collect()
+    }
+
+    #[test]
+    fn set_waits_for_a_node_that_is_still_starting() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("desklink-starting-node-{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        let key = dir.join("device.key");
+        let wait = Duration::from_secs(5);
+        assert!(!node_answers(&key, wait, || false)?, "nothing runs here: no reason to wait");
+
+        let lock = net::IdLock::acquire(&key, Duration::ZERO)?;
+        let mut asked = 0;
+        assert!(node_answers(&key, wait, || {
+            asked += 1;
+            asked == 3
+        })?);
+        let error = node_answers(&key, Duration::ZERO, || false).unwrap_err().to_string();
+        assert!(error.contains("does not answer"), "{error}");
+
+        drop(lock);
+        assert!(!node_answers(&key, wait, || false)?, "the node is gone");
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
     }
 
     #[test]

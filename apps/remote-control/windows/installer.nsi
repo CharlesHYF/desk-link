@@ -1,6 +1,6 @@
 ; DeskLink 的 Windows 安装包和卸载程序，由 make-installer.sh 编译
 ; 创建日期：2026-12-23
-; 修改日期：2026-12-24
+; 修改日期：2026-12-25
 
 Unicode true
 ManifestDPIAware true
@@ -78,6 +78,8 @@ LangString WrongDisk ${LANG_SIMPCHINESE} "${PRODUCT} 只能装在这台电脑的
 LangString WrongDisk ${LANG_ENGLISH} "${PRODUCT} can only be installed on an NTFS disk of this computer, not on a removable or network drive."
 LangString HasOtherFiles ${LANG_SIMPCHINESE} "$INSTDIR 里已经有其他文件，或者它是指向别处的链接，请换一个位置。"
 LangString HasOtherFiles ${LANG_ENGLISH} "$INSTDIR already holds other files or is a link. Choose another place."
+LangString UnsafeFolder ${LANG_SIMPCHINESE} "不能装在 $INSTDIR，普通用户可以改名或替换它的上级文件夹，而 ${PRODUCT} 的后台服务以系统权限运行。$\r$\n$\r$\n请直接装在磁盘根目录下（例如 $1${PRODUCT}），或者用默认位置。"
+LangString UnsafeFolder ${LANG_ENGLISH} "${PRODUCT} cannot go into $INSTDIR: other users can rename or replace a folder above it, and its background service runs with system rights.$\r$\n$\r$\nInstall it right at the root of a disk ($1${PRODUCT} for example) or in the default place."
 LangString FinishRun ${LANG_SIMPCHINESE} "打开 ${PRODUCT}"
 LangString FinishRun ${LANG_ENGLISH} "Open ${PRODUCT}"
 LangString NeedsWindows ${LANG_SIMPCHINESE} "${PRODUCT} 需要 64 位的 Windows 10 或更新的系统。"
@@ -124,6 +126,45 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
+; 安装前要用到程序自带的命令，先放一份到安装程序的临时文件夹。
+Function UnpackProgram
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "${SOURCE}\${PROGRAM}"
+FunctionEnd
+
+; 安装文件夹不能是链接，里面只允许有上次没删干净的程序文件。不符合时 $0 是原因，否则为空。
+Function CheckContents
+  StrCpy $0 ""
+  ; 链接本身仍归创建它的人所有，之后能改到别处，1024 表示是链接
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r2'
+  IntOp $1 $2 & 1024
+  ${If} $2 != -1
+  ${AndIf} $1 <> 0
+    StrCpy $0 "$(HasOtherFiles)"
+    Return
+  ${EndIf}
+
+  FindFirst $1 $2 "$INSTDIR\*.*"
+  ${DoWhile} $2 != ""
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+    ${AndIf} $2 != "${PROGRAM}"
+    ${AndIf} $2 != "${PROGRAM}.old"
+    ${AndIf} $2 != "${HELPER}"
+    ${AndIf} $2 != "${HELPER}.old"
+    ${AndIf} $2 != "${UNINSTALLER}"
+    ${AndIf} $2 != "${UNINSTALLER}.old"
+    ${AndIf} $2 != "LICENSE.txt"
+    ${AndIf} $2 != "LICENSE.txt.old"
+      StrCpy $0 "$(HasOtherFiles)"
+    ${EndIf}
+
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+FunctionEnd
+
 ; 后台服务以系统权限运行，所以只能装在能限制写入权限、没有其他文件的文件夹里。
 ; 不能安装时 $0 是原因，否则为空。
 Function CheckFolder
@@ -158,34 +199,20 @@ Function CheckFolder
     Return
   ${EndIf}
 
-  ; 链接本身仍归创建它的人所有，之后能改到别处，1024 表示是链接
-  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r2'
-  IntOp $1 $2 & 1024
-  ${If} $2 != -1
-  ${AndIf} $1 <> 0
-    StrCpy $0 "$(HasOtherFiles)"
+  Call CheckContents
+  ${If} $0 != ""
     Return
   ${EndIf}
 
-  ; 只允许有上次没删干净的程序文件
-  FindFirst $1 $2 "$INSTDIR\*.*"
-  ${DoWhile} $2 != ""
-    ${If} $2 != "."
-    ${AndIf} $2 != ".."
-    ${AndIf} $2 != "${PROGRAM}"
-    ${AndIf} $2 != "${PROGRAM}.old"
-    ${AndIf} $2 != "${HELPER}"
-    ${AndIf} $2 != "${HELPER}.old"
-    ${AndIf} $2 != "${UNINSTALLER}"
-    ${AndIf} $2 != "${UNINSTALLER}.old"
-    ${AndIf} $2 != "LICENSE.txt"
-    ${AndIf} $2 != "LICENSE.txt.old"
-      StrCpy $0 "$(HasOtherFiles)"
-    ${EndIf}
-
-    FindNext $1 $2
-  ${Loop}
-  FindClose $1
+  ; 上级文件夹能被普通用户改名时，整个路径可以被换成别的程序
+  Call UnpackProgram
+  nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup check-dir --dir "$INSTDIR"'
+  Pop $2
+  Pop $1
+  ${If} $2 != 0
+    StrCpy $1 $INSTDIR 3
+    StrCpy $0 "$(UnsafeFolder)"
+  ${EndIf}
 FunctionEnd
 
 Function LeaveFolderPage
@@ -220,6 +247,16 @@ Function ProtectFolder
     nsExec::ExecToStack '$1 /inheritance:r /grant:r $2 /Q'
     Pop $0
     Pop $2
+  ${EndIf}
+
+  ; 从检查到设好权限之间，别人可能抢先建好上级文件夹、放进文件或换成链接，所以再查一遍
+  ${If} $0 == 0
+    Call CheckContents
+    ${If} $0 == ""
+      nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup check-dir --protected --dir "$INSTDIR"'
+      Pop $0
+      Pop $2
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -294,9 +331,7 @@ Section
     Quit
   ${EndIf}
 
-  InitPluginsDir
-  SetOutPath "$PLUGINSDIR"
-  File "${SOURCE}\${PROGRAM}"
+  Call UnpackProgram
   nsExec::ExecToStack '"$PLUGINSDIR\${PROGRAM}" setup close --dir "$INSTDIR"'
   Pop $0
   Pop $1

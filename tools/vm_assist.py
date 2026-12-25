@@ -2,10 +2,11 @@
 """
 在 Windows 测试虚拟机里检查验证码、固定密码和设备 ID 连接
 创建日期：2026-12-23
-修改日期：2026-12-24
+修改日期：2026-12-25
 """
 
 import argparse
+import ipaddress
 import json
 import os
 import re
@@ -82,6 +83,27 @@ foreach ($file in $files) {
 }
 "FILES $($files.Count) LOCKED $locked HITS $hits"
 """
+
+
+def find_addresses(text: str) -> list[str]:
+    """
+    找出文字里的 IP，不含本机回环和全零地址
+    """
+    # 颜色代码以字母结尾，先换掉，紧跟在后面的地址才不会被当成单词的一部分。
+    plain = re.sub(r"\x1b\[[0-9;]*m", " ", text)
+    # "relay::actor" 这样的模块名里也有 "::ac"，所以 IPv6 前后不能连着字母。
+    pattern = r"\d+\.\d+\.\d+\.\d+|(?<![0-9A-Za-z_])[0-9A-Fa-f:]+:[0-9A-Fa-f:]+(?![0-9A-Za-z_])"
+    found: list[str] = []
+    for word in re.findall(pattern, plain):
+        try:
+            address = ipaddress.ip_address(word)
+        except ValueError:
+            continue
+
+        if not address.is_loopback and not address.is_unspecified:
+            found.append(word)
+
+    return found
 
 
 class AssistRun(vm_compare.VmRun):
@@ -373,6 +395,20 @@ class AssistRun(vm_compare.VmRun):
             if text:
                 (self.out / f"host_{name}").write_text(text, encoding="utf-8")
 
+    def check_addresses(self) -> None:
+        """
+        两端的日志里都不能有 IP，本机回环和全零地址除外
+        """
+        logs = [*self.out.glob("host_*.log"), *self.out.glob("*.txt")]
+        found: list[str] = []
+        for path in logs:
+            for address in find_addresses(path.read_text(encoding="utf-8", errors="replace")):
+                found.append(f"{path.name}: {address}")
+
+        names = [path.name for path in logs]
+        is_complete = "host_helper.log" in names and "guest_node.txt" in names
+        self.expect("日志里没有 IP", is_complete and not found, found[:5] or names)
+
     def run(self) -> dict[str, object]:
         """
         执行全部检查，无论成败都卸载
@@ -393,6 +429,7 @@ class AssistRun(vm_compare.VmRun):
                 self.node.wait(timeout=10)
 
             self.save_logs()
+            self.check_addresses()
             self.remove()
             self.expect("卸载无残留", bool(self.result["clean_uninstall"]), self.result.get("left", ""))
 
